@@ -102,7 +102,7 @@ describe("decision families", () => {
     }));
     const groups = groupByFamily(checks);
     expect(groups).toHaveLength(1);
-    expect(groups[0]).toMatchObject({ key: "release-guards", cause: "The release is waiting on its three independent safety checks." });
+    expect(groups[0]).toMatchObject({ cause: "The release is waiting on its three independent safety checks." });
     expect(groups[0]!.asks.map((item) => item.id)).toEqual(["network", "backup", "permissions"]);
   });
 
@@ -128,5 +128,6 @@ describe("decision families", () => {
     const first = create(AskSchema, { id: "one", decisionFamily: "release", decisionCause: "Cause A" });
     const second = create(AskSchema, { id: "two", decisionFamily: "release", decisionCause: "Cause B" });
     expect(groupByFamily([first, second]).map((group) => group.cause)).toEqual(["Cause A", "Cause B"]);
+    expect(new Set(groupByFamily([first, second]).map((group) => group.key)).size).toBe(2);
   });
 });

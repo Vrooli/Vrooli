@@ -15,8 +15,8 @@
     "withdrawn": "依頼元がこの判断を取り下げました。回答は記録されていません。",
     "closedReason": "理由:",
     "replacedBy": "この判断に代わった新しい判断を見る",
-    "defaultIn": "回答がない場合、{{time}}後に{{option}}が適用されます。",
-    "defaultWaiting": "回答がない場合、期限後かつ通知が届いてから12時間以上たってから{{option}}が適用されます。",
+    "defaultIn": "回答がない場合、この選択肢が{{time}}後に適用されます。",
+    "defaultWaiting": "回答がない場合、期限と最短回答期間の両方が過ぎてから、この選択肢が適用されます。",
     "lateRecorded": "既定の回答のあとに、後からの回答が記録されました。",
     "recordedDefault": "記録された既定の回答",
     "defaultApplied": "既定の回答が適用された時刻",
@@ -26,9 +26,12 @@
   "cover": {
     "bigPicture": "この判断が重要な理由",
     "technicalDetails": "技術的な詳細",
+    "openBrief": "判断の概要を開く",
     "more": "詳細",
     "recommended": "おすすめ",
     "due": "期限",
+    "stillOpen": "期限経過 · 回答受付中",
+    "defaultHeld": "配信の確認が取れていないため、既定の選択肢は保留されています。",
     "answerQuestions": "回答する · 質問{{count}}件",
     "history": "History",
     "historyEmpty": "No earlier pages on this subject.",
@@ -135,6 +138,12 @@
     "before": "変更前",
     "now": "変更後",
     "empty": "（空）",
+    "presentation": {
+      "kind": "決定の種類を更新",
+      "family": "決定グループを更新",
+      "questions": "回答フォームの質問文を更新",
+      "explainer": "説明ページを更新"
+    },
     "fields": {
       "question": "質問",
       "bigPicture": "この判断が重要な理由",

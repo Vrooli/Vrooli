@@ -13,6 +13,41 @@
       "const": "research-report",
       "description": "Optional self-identification; when present must be 'research-report'."
     },
+    "closeouts": {
+      "type": "object",
+      "description": "Dated results from the research closeout records.",
+      "additionalProperties": false,
+      "required": ["date", "items"],
+      "properties": {
+        "date": { "type": "string", "format": "date", "description": "Date when the steward checked the closeout records." },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Closeouts with a new result or a changed exception.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["title", "state"],
+            "properties": {
+              "title": { "type": "string", "minLength": 1, "description": "Name of the workstream or research topic." },
+              "state": {
+                "enum": ["verified", "missing", "invalid", "partial", "negative", "unknown", "overdue", "midpoint-missing"],
+                "description": "Outcome of verifying the closeout record."
+              },
+              "settled": { "type": "boolean", "description": "The exact research admission hold is closed." },
+              "summary": { "type": "string", "description": "Result or reason for the exception." },
+              "owner": { "type": "string", "description": "Owner of the next action." },
+              "disposition": { "type": "string", "description": "What should happen next." },
+              "nextDate": { "type": "string", "description": "Recorded date of the next check or action." },
+              "test": { "type": "string", "description": "Recorded acceptance-test result." },
+              "gate": { "type": "string", "description": "Portfolio gate the workstream supports." },
+              "receipt": { "type": "string", "description": "Locator of the authoritative closeout or resolution record." },
+              "evidence": { "type": "string", "description": "Locator of the cited evidence in the owner home." }
+            }
+          }
+        }
+      }
+    },
     "meta": {
       "type": "object",
       "required": [

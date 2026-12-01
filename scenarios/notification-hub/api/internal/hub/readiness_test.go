@@ -83,6 +83,49 @@ func TestBackfillGradesAnAskWrittenWithoutReadiness(t *testing.T) {
 	require.NotEqual(t, "refused", stored.QualityGrade)
 }
 
+func TestReadinessIgnoresAnEarlierRevisionReplay(t *testing.T) {
+	l := newListAsks(t)
+	ctx := context.Background()
+	first := readySpec(listNow, "ready-first", "Restructure both deletion floors?")
+	first.SubjectKey = "deletion-floors"
+	original, err := l.service.AskDecision(ctx, first, "")
+	require.NoError(t, err)
+
+	updated := first
+	updated.IdempotencyKey = "ready-updated"
+	updated.ContextURL = "http://localhost:3000/details"
+	current, err := l.service.AskDecision(ctx, updated, "")
+	require.NoError(t, err)
+	require.Equal(t, original.Ask.ID, current.Ask.ID)
+	require.Contains(t, current.Ask.QualityReport, "local_context_url")
+
+	_, err = l.service.AskDecision(ctx, first, "")
+	require.NoError(t, err)
+	stored, err := l.service.GetAsk(ctx, original.Ask.ID)
+	require.NoError(t, err)
+	require.Equal(t, current.Ask.QualityReport, stored.QualityReport)
+	_, report, err := l.service.ReassessStoredAsk(ctx, original.Ask.ID)
+	require.NoError(t, err)
+	require.Contains(t, report, "local_context_url")
+}
+
+func TestIndependentJudgmentReadinessSurvivesBackfill(t *testing.T) {
+	l := newListAsks(t)
+	ctx := context.Background()
+	spec := readySpec(listNow, "film-direction", "Which film direction should become the next edit base?")
+	spec.Recommended, spec.RecommendationReason = "", ""
+	spec.DecisionKind = "judge"
+	ask, _, err := l.service.AskWithSpec(ctx, spec)
+	require.NoError(t, err)
+	stored, err := l.service.GetAsk(ctx, ask.ID)
+	require.NoError(t, err)
+	require.NotContains(t, stored.QualityReport, "no_recommendation")
+
+	_, report, err := l.service.ReassessStoredAsk(ctx, ask.ID)
+	require.NoError(t, err)
+	require.NotContains(t, report, "no_recommendation")
+}
+
 func TestRelatedFindsSimilarOpenDecisions(t *testing.T) {
 	l := newListAsks(t)
 	ctx := context.Background()
@@ -102,6 +145,36 @@ func TestRelatedFindsSimilarOpenDecisions(t *testing.T) {
 		require.NotEmpty(t, match.Question)
 	}
 	require.NotEqual(t, first.ID, stored.Related[0].AskID, "an ask is never related to itself")
+}
+
+func TestEventReadinessReportsRelatedDecisionsWithinTheProducerSource(t *testing.T) {
+	l := newListAsks(t)
+	ctx := context.Background()
+	spec := readySpec(listNow, "event-family-one", "Should we change the host restart schedule?")
+	spec.DecisionFamily = "delivery-availability"
+	spec.DecisionCause = "The Hub is unavailable during maintenance."
+	first, err := l.service.AskDecision(ctx, spec, "")
+	require.NoError(t, err)
+
+	spec.IdempotencyKey = "event-family-other-source"
+	spec.Source = "research-desk"
+	other, err := l.service.AskDecision(ctx, spec, "")
+	require.NoError(t, err)
+
+	spec.IdempotencyKey = "event-family-two"
+	spec.Source = "agent-manager"
+	spec.Question = "Can we move the next review window?"
+	second, err := l.service.AskDecision(ctx, spec, "")
+	require.NoError(t, err)
+	require.NotEqual(t, first.Ask.ID, second.Ask.ID)
+
+	_, report, err := l.service.ReassessStoredAsk(ctx, second.Ask.ID)
+	require.NoError(t, err)
+	for _, assessment := range []string{second.Ask.QualityReport, report} {
+		require.Contains(t, assessment, hub.WarnRelatedOpen)
+		require.Contains(t, assessment, first.Ask.ID)
+		require.NotContains(t, assessment, other.Ask.ID)
+	}
 }
 
 func TestRelatedNeverCrossesTheRecipient(t *testing.T) {

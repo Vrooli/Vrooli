@@ -110,10 +110,6 @@ func isChoiceType(questionType string) bool {
 	return false
 }
 
-func isKnownQuestionType(questionType string) bool {
-	return isChoiceType(questionType) || questionType == QuestionSectionReview || questionType == QuestionText
-}
-
 func (q AskQuestion) choice(key string) (AskQuestionChoice, bool) {
 	for _, choice := range q.Choices {
 		if choice.Key == key {

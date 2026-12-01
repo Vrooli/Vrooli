@@ -137,6 +137,8 @@ func TestCheckPacketExplainerRules(t *testing.T) {
 		"no viewport":        {strings.Replace(goodExplainer, `<meta name="viewport" content="width=device-width, initial-scale=1">`, "", 1), []string{"explainer_no_viewport"}, "viewport"},
 		"form":               {strings.Replace(goodExplainer, "<h1>Plan</h1>", `<h1>Plan</h1><form><input name="x"><textarea></textarea></form>`, 1), []string{"explainer_form"}, "<form>, <input>, <textarea>"},
 		"select":             {strings.Replace(goodExplainer, "<h1>Plan</h1>", `<select><option>a</option></select>`, 1), []string{"explainer_form"}, "<select>"},
+		"note composer":      {strings.Replace(goodExplainer, "<h1>Plan</h1>", `<h1>Plan</h1><select><option>a</option></select><textarea></textarea><script>stage.onclick = () => window.hub?.prefill('$note', feedback());</script>`, 1), nil, ""},
+		"composer form":      {strings.Replace(goodExplainer, "<h1>Plan</h1>", `<h1>Plan</h1><form><textarea></textarea></form><script>stage.onclick = () => hub.prefill("$note", feedback());</script>`, 1), []string{"explainer_form"}, "<form>"},
 		"unknown image":      {strings.Replace(goodExplainer, `src="chart.png"`, `src="missing.png"`, 1), []string{"explainer_unknown_attachment"}, "missing.png"},
 		"unknown open":       {strings.Replace(goodExplainer, `data-hub-open="plan.md"`, `data-hub-open="other.md"`, 1), []string{"explainer_unknown_attachment"}, "other.md"},
 		"unknown hub.open":   {strings.Replace(goodExplainer, `hub.open("report.pdf")`, `hub.open('gone.pdf')`, 1), []string{"explainer_unknown_attachment"}, "gone.pdf"},

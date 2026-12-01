@@ -76,6 +76,11 @@ func (s *Service) runWorker() {
 // rest. Retention comes before the sweep so the blobs it frees go in the same pass.
 func (s *Service) maintain(ctx context.Context) {
 	s.safely("recover pending notifications", func() { s.recoverPending(ctx) })
+	s.safely("reconcile native consent asks", func() {
+		if err := s.ReconcileNativeConsentAsks(ctx); err != nil {
+			s.log.Printf("reconcile native consent asks: %v", err)
+		}
+	})
 	s.safely("process ask escalations", func() {
 		if err := s.ProcessEscalations(ctx); err != nil {
 			s.log.Printf("process ask escalations: %v", err)

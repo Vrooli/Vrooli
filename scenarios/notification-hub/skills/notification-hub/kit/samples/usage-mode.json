@@ -1,7 +1,7 @@
 {
  "template": "usage-mode",
  "meta": {
-  "title": "Keep OpenAI agents in low power until Friday's reset?",
+  "title": "How should OpenAI agents run until Friday’s reset?",
   "producer": "Agent Manager · model usage",
   "sentAt": "2026-11-16T18:00:00Z",
   "timezone": "UTC",
@@ -9,8 +9,8 @@
  },
  "recommendation": {
   "option": "D",
-  "headline": "I recommend option D: keep low power now and let Agent Manager switch modes on its own from here on.",
-  "why": "At the current pace the week ends near 94%. Going back to normal runs out early Wednesday and stops every OpenAI agent for two days. A standing rule ends the repeats."
+  "headline": "Keep low power now and let Agent Manager switch modes automatically.",
+  "why": "Low power is projected to use 94% of the allowance. Normal power could exhaust it two days before the reset."
  },
  "window": {
   "source": {
@@ -1123,8 +1123,8 @@
   "text": "Agent Manager has no measured safe pace for this allowance yet, so it treats every busy day as a possible run-out and asks you. You have answered “keep low power” every time. Option D turns that answer into a rule: switch to low power when the projected run-out falls before the reset, switch back once the forecast clears with a margin, and ask only when the range is too wide to call."
  },
  "noAnswer": {
-  "text": "Low power stays on until Friday 09:00, then resets to normal. Nothing stops, and you are asked again next time the forecast crosses. This question closes on its own at 18:00 tomorrow.",
-  "closesIn": "24h"
+  "text": "Low power stays on until Friday at 09:00. Then normal operation resumes.",
+  "closesIn": "This decision closes in 24 hours."
  },
  "technical": [
   {

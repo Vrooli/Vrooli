@@ -196,6 +196,19 @@ update or close it, and a stale decision closes itself. Producers use
 | `subject_key` | 1–128 of `A-Z a-z 0-9 . _ : / @ -`, first a letter or digit, e.g. `backup-failure:<destination-id>` |
 | `reassert_within_seconds` | Optional, 60 s – 30 days, needs `subject_key`. The hub closes the open decision when the producer has not re-sent it for this long |
 | `asserted_at` | Optional RFC 3339 time the producer last saw the decision was still needed; orders a request against the subject's withdrawals |
+| `retain_default` | For a content refresh on an open decision that has a default. Requires a subject key and the same answer terms. Omit the deadline, default, and reversible fields to keep their current values, including an elapsed deadline. |
+
+An accepted decision webhook response includes `quality_grade` and
+`quality_report` when the returned ask has been assessed. The report is a JSON
+string, in the same format as the report returned by `GetAsk`. A redelivery
+returns the stored assessment for the current ask. Event publishers that do not
+receive the webhook response can read the report through `GetAsk` using their
+source-scoped ask-reader identity.
+
+The assessment flags open decisions from the same producer when their questions
+are similar or they declare the same decision family. Review the linked
+decision's terms before consolidating the work. Separate decisions keep their
+own answers and history.
 
 What a request with a subject key does:
 
@@ -269,32 +282,14 @@ the requester's own open ask for that key.
 
 ### Notifications (`*.notification.v1`)
 
-The producer sends facts; the hub owns the copy. Any scenario raises a
-first-class FYI notification by publishing an event whose type ends with the
-structural suffix `.notification.v1` — no code changes here, exactly like
-`*.decision_requested.v1`. The event id is the idempotency key, and
-`dedupe_key` collapses repeats from the same producer. These neutral fields
-are the `notificationFacts` contract, parallel to `decisionFacts`.
-
-| Field | Required | Meaning |
-|---|---|---|
-| `title` (or `subject`) | no | Short headline; the hub supplies one from source branding + category when absent |
-| `body` | yes | The message shown to the recipient |
-| `urgency` | no | `low`, `normal` (default), `high` or `critical`; only `critical` can pass a quiet window, and only when that window allows it |
-| `sensitivity` | no | `public`, `private` (default), `sensitive` or `critical`. **Producer-declared**: this replaces the old incident-only derivation of sensitivity from `severity`, so the producer states privacy directly |
-| `category` | no | Per-event-type key used for recipient preferences and the settings catalog; defaults to the event type when absent |
-| `context_url` | no | Deep link into the source scenario |
-| `dedupe_key` | no | Producer-supplied dedupe key; collapses repeats. Replaces the old hardcoded `incident_id` extractor |
-| `correlation` | no | String map (at most 1 KB) echoed downstream |
-
-Every inbound notification also carries its **source scenario** and a resolved
-display identity `{name, icon, deep_link}`, resolved declared manifest → observed
-source → generic, rendered in the UI timeline and the push payload. Incidents
-become one producer of this contract; the legacy incident renderer
-(check_id/severity/message/…) is demoted to a fallback used only for events that
-do not carry neutral facts, so nothing breaks. The full specification — the
-branding manifest, the observed+declared catalog, the preference model, and the
-centralized-delivery principle — lives in [`NOTIFICATIONS.md`](NOTIFICATIONS.md).
+Any scenario can publish `*.notification.v1`; one reconciled `**.notification.v1`
+subscription routes these neutral FYI facts to the hub. Event ID is the
+idempotency key; `dedupe_key` groups distinct events, defaulting to the event type
+when omitted. A `.notification.v1` event requires an ID and non-empty body;
+malformed facts fail admission. Legacy events subscribed through `incident.**`
+still use the incident renderer. The canonical
+[`notificationFacts` contract](NOTIFICATIONS.md) owns field definitions,
+defaults, branding, catalog and preference behavior.
 
 ### Ask resolution (`notification_hub.ask.resolved.v1`)
 

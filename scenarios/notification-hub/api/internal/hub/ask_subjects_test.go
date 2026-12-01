@@ -453,6 +453,28 @@ func TestSubject_AnsweredDecisionIsReturnedForFifteenMinutesThenReopens(t *testi
 	require.NotEqual(t, first.Ask.ID, reopened.Ask.ID)
 }
 
+func TestSubjectRetainsAnElapsedDefaultWhileRevisingContent(t *testing.T) {
+	service, _ := testService(t)
+	start := time.Date(2026, 11, 13, 9, 0, 0, 0, time.UTC)
+	at(service, start)
+	original := subjectSpec(start, "original")
+	original.DefaultAnswer, original.Reversible = "retry", true
+	original.Deadline, original.DeadlineSpecified = start.Add(time.Minute), true
+	first := askSubject(t, service, original)
+
+	later := start.Add(time.Hour)
+	at(service, later)
+	refresh := subjectSpec(later, "refresh")
+	refresh.BigPicture = "Updated evidence for the same decision."
+	refresh.RetainDefault, refresh.DeadlineSpecified = true, false
+	got := askSubject(t, service, refresh)
+	require.Equal(t, hub.AskUpdated, got.Outcome)
+	require.Equal(t, first.Ask.ID, got.Ask.ID)
+	require.Equal(t, first.Ask.Deadline, got.Ask.Deadline)
+	require.Equal(t, "retry", got.Ask.DefaultAnswer)
+	require.True(t, got.Ask.Reversible)
+}
+
 func TestSubject_DefaultedDecisionIsReturnedForFifteenMinutes(t *testing.T) {
 	service, _ := testService(t)
 	service.SetPushSender(&recordingSender{})
@@ -494,6 +516,25 @@ func TestSubject_ChangedTermsAfterAnswerOpenANewDecisionImmediately(t *testing.T
 	changed.Question = "A different drive is blocked now."
 	got := askSubject(t, service, changed)
 	require.Equal(t, hub.AskCreated, got.Outcome)
+}
+
+func TestWithdrawAskRejectsDelayedSubjectReassertions(t *testing.T) {
+	service, _ := testService(t)
+	ctx := context.Background()
+	start := time.Date(2026, 11, 13, 9, 0, 0, 0, time.UTC)
+	at(service, start)
+	first := askSubject(t, service, subjectSpec(start, "evt-1"))
+
+	at(service, start.Add(time.Hour))
+	closed, err := service.WithdrawAsk(ctx, first.Ask.ID, "Backups resumed.")
+	require.NoError(t, err)
+	require.Equal(t, hub.AskWithdrawn, closed.State)
+
+	delayed := subjectSpec(start, "evt-delayed")
+	delayed.AssertedAt = start.Add(time.Minute)
+	result, err := service.AskDecision(ctx, delayed, "")
+	require.NoError(t, err)
+	require.Equal(t, hub.AskStale, result.Outcome)
 }
 
 func TestSubject_RequestAssertedBeforeTheLastWithdrawalIsStale(t *testing.T) {

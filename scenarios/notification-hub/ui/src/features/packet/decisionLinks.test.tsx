@@ -25,6 +25,13 @@ describe("isLocalFileReference", () => {
 });
 
 describe("renderDecisionText", () => {
+  it("keeps decimal and fraction ratings in prose", () => {
+    const text = "It scored 8.5 out of 10. Give it 10/10 only if it earns it.";
+    show(text, { onOpenLinkedArtifact: vi.fn() });
+    expect(screen.getByText(text)).toBeVisible();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
   it("links web addresses and Markdown links to the web, in a new tab without opener access", () => {
     show(`Docs at https://example.test/a and [${GUIDE_LABEL}](https://example.test/guide).`);
     const links = screen.getAllByRole("link");

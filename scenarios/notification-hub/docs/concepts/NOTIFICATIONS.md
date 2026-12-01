@@ -47,6 +47,7 @@ and the presentation. These fields are parallel to `decisionFacts`.
 | `sensitivity` | no | `public`, `private` (default), `sensitive` or `critical`. **Producer-declared** — see below |
 | `category` | no | Per-event-type key used for recipient preferences and the settings catalog; defaults to the event type when absent |
 | `context_url` | no | Deep link into the source scenario |
+| `scope_key` | no | Producer-supplied entity key for a recipient preference override scoped to one instance, such as a single session |
 | `dedupe_key` | no | Producer-supplied dedupe key; collapses repeats from the same producer |
 | `correlation` | no | String map (at most 1 KB) echoed downstream |
 

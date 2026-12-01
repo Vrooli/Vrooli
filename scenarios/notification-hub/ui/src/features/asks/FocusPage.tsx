@@ -20,6 +20,7 @@ import { SessionUnavailable } from "../session/SessionGate";
 import { SignedOutCard } from "../session/SignedOutCard";
 import { useSession } from "../session/useSession";
 import { askHeadline, DECISION_KIND_LABEL, optionLabel, senderLabel, urgencyLabel } from "./askView";
+import { decisionFamilyGroupKey } from "./askListView";
 import { Chip } from "../packet/Chip";
 import { DecisionText } from "../packet/DecisionText";
 import { ExplainerFrame } from "../packet/explainer/ExplainerFrame";
@@ -94,6 +95,7 @@ export function FocusPage() {
     <FocusCard
       key={current.id}
       ask={current}
+      queueAsks={asks}
       subject={subject}
       position={position}
       total={Math.max(asks.length, queue.data.totalAwaiting)}
@@ -102,7 +104,7 @@ export function FocusPage() {
   );
 }
 
-function FocusCard({ ask, subject, position, total, onNext }: { ask: Ask; subject: string; position: number; total: number; onNext: () => void }) {
+function FocusCard({ ask, queueAsks, subject, position, total, onNext }: { ask: Ask; queueAsks: readonly Ask[]; subject: string; position: number; total: number; onNext: () => void }) {
   const { t } = useTranslation();
   const { search } = useLocation();
   const navigate = useNavigate();
@@ -119,6 +121,8 @@ function FocusCard({ ask, subject, position, total, onNext }: { ask: Ask; subjec
     retry: false,
   });
   const full = detail.data ?? ask;
+  const family = decisionFamilyGroupKey(full);
+  const peers = family ? queueAsks.filter((row) => row.id !== full.id && decisionFamilyGroupKey(row) === family) : [];
   const [draft, updateDraft] = usePacketDraft(subject, ask.id);
   const flow = useAnswerFlow({ ask: full, subject, attemptSubject: subject, draft });
   const [prefilled, setPrefilled] = useState(false);
@@ -127,12 +131,12 @@ function FocusCard({ ask, subject, position, total, onNext }: { ask: Ask; subjec
   const links = { attachments: full.attachments, onOpenAttachment: openFull, onOpenLinkedArtifact: openFull };
   const explainer = explainerOf(full.attachments);
   const hasExplainer = Boolean(explainer || full.templateName);
-  const recommended = full.recommended && full.options.some((option) => option.key === full.recommended) ? full.recommended : "";
+  const recommended = full.questions.length === 0 && full.recommended && full.options.some((option) => option.key === full.recommended) ? full.recommended : "";
   const recommendedDraft = withRecommendations(full, draft);
   const canAccept = Boolean(recommended) && blockerFor(full, recommendedDraft) === null;
   const canSend = blockerFor(full, draft) === null;
   const open = full.state === "pending" || full.state === "escalated";
-  const canAnswer = open || full.state === "defaulted";
+  const canAnswer = Boolean(detail.data) && !detail.isError && (open || full.state === "defaulted");
   const due = formatDueIn(full.deadline, now);
   const urgency = urgencyLabel(full.urgency);
   const finished = flow.outcome === "recorded" || flow.outcome === "dismissed";
@@ -162,18 +166,15 @@ function FocusCard({ ask, subject, position, total, onNext }: { ask: Ask; subjec
             {urgency && <Chip tone={full.urgency === "critical" ? "danger" : full.urgency === "high" ? "attention" : "neutral"}>{t(urgency)}</Chip>}
             {due && <Chip>{t(full.closingSoon ? strings.asks.row.closesIn : strings.asks.row.dueIn, { when: due })}</Chip>}
             {kindLabel && <Chip>{t(kindLabel)}</Chip>}
-            {hasExplainer && <Chip>{t(strings.asks.focus.pageAttached)}</Chip>}
           </div>
           <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.14em] text-app-muted-foreground">
             {senderLabel(full)}
           </p>
           <h1 ref={headingRef} tabIndex={-1} id="focus-heading" className="mt-1.5 break-words text-xl font-semibold leading-tight tracking-tight outline-none focus:outline-none focus-visible:outline-none md:text-2xl">{askHeadline(full)}</h1>
-          {full.bigPicture && (
-            <DecisionText
-              value={full.bigPicture}
-              links={links}
-              className="mt-2.5 block max-w-[62ch] text-sm leading-relaxed text-app-muted-foreground md:text-[13.5px]"
-            />
+          {full.title && full.title !== full.question && (
+            <p className="mt-2 break-words text-sm leading-relaxed text-app-muted-foreground">
+              <DecisionText value={full.question} inheritText dense links={links} />
+            </p>
           )}
 
           {detail.isPending && <div className="mt-4"><SkeletonRows rows={3} /></div>}
@@ -213,6 +214,29 @@ function FocusCard({ ask, subject, position, total, onNext }: { ask: Ask; subjec
               />
               {prefilled && <p role="status" className="mt-2 text-sm text-app-muted-foreground">{t(strings.packet.explainer.prefilled)}</p>}
             </div>
+          )}
+
+          {full.bigPicture && (
+            <DecisionText
+              value={full.bigPicture}
+              links={links}
+              className="mt-2.5 block max-w-[62ch] text-sm leading-relaxed text-app-muted-foreground md:text-[13.5px]"
+            />
+          )}
+
+          {peers.length > 0 && (
+            <section aria-labelledby="focus-family-heading" className="mt-4 rounded-panel border border-app-border bg-app-surface p-3">
+              <h2 id="focus-family-heading" className="text-sm font-semibold">{full.decisionCause.trim()}</h2>
+              <ul className="mt-1">
+                {peers.map((peer) => (
+                  <li key={peer.id}>
+                    <Link to={preserveRoutedTestMode(`/asks/${encodeURIComponent(peer.id)}`, search)} className="flex min-h-11 items-center text-sm font-medium text-app-primary hover:underline">
+                      {askHeadline(peer)}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
 
           <div className="mt-5">
@@ -309,8 +333,8 @@ function FocusCard({ ask, subject, position, total, onNext }: { ask: Ask; subjec
         ) : canAnswer ? (
           <>
             {recommended && (
-              <Button type="button" variant="primary" disabled={!canAccept || frozen} onClick={() => { updateDraft(recommendedDraft); flow.submitDraft(recommendedDraft); }}>
-                {t(strings.asks.focus.accept)}
+              <Button type="button" variant="primary" className="h-auto min-h-11 min-w-0 max-w-full whitespace-normal break-words py-2" disabled={!canAccept || frozen} onClick={() => { updateDraft(recommendedDraft); flow.submitDraft(recommendedDraft); }}>
+                {t(strings.asks.focus.accept, { option: optionLabel(full, recommended) })}
               </Button>
             )}
             <Button type="button" variant={recommended ? "outline" : "primary"} disabled={!canSend || frozen} onClick={() => flow.submit()}>

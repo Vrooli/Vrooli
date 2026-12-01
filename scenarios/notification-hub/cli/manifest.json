@@ -360,6 +360,12 @@
               "local_only": true
             },
             {
+              "name": "anonymous",
+              "bool": true,
+              "description": "Send or preview without inherited credentials. Use this to revise an open ask originally sent anonymously. Does not grant access to read or wait for answers.",
+              "local_only": true
+            },
+            {
               "name": "dry-run",
               "bool": true,
               "description": "Run the packet check and show the notification the operator would get and who they would see as the sender (the name and where it came from: your --from, your session label, kept from the open ask, or named by the Hub; --json: sender and sender_source), then stop: no ask or notification is created, no file is uploaded and nothing is stored. To check the packet, the CLI does send the Hub each attachment's hash and size, and the content of the explainer page and of any Markdown file a review follows; the Hub reads them for this one check and keeps none of it. On a keyed ask the check runs on the revision merged over the open ask.",
@@ -527,7 +533,7 @@
         },
         {
           "name": "withdraw",
-          "description": "Withdraw an ask you sent, by id (`withdraw <ask-id>`) or by --subject-key; it keeps its audit record. A run waiting on the ask ends with status 5 and sees your --reason. Access: by ask id you reach the asks sent from your own conversation (your run and the runs recovered from it, spawned by it or re-attached to the same harness session); by exact --subject-key you reach the ask of any run of the same owner, and that key never lists other asks. A shell with no verified identity is refused. Withdrawing follows the same rule as reading.",
+          "description": "Withdraw an open ask by exact ID without Hub credentials. Use --subject-key when only one open ask matches, or to target your verified producer namespace. The Hub keeps the audit record, and a waiting run exits with status 5 and sees your --reason.",
           "positionals": [
             {
               "name": "id",
@@ -652,6 +658,64 @@
               "network:internal"
             ]
           }
+        },
+        {
+          "name": "decision-family",
+          "description": "List up to 100 open decisions in one exact family without Hub credentials.",
+          "positionals": [{"name": "family", "required": true, "description": "Exact decision family key."}],
+          "binding": {"kind": "local"},
+          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]}
+        },
+        {
+          "name": "queue-readiness",
+          "description": "Count open decisions by readiness in the configured inbox without Hub credentials.",
+          "binding": {"kind": "local"},
+          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]}
+        },
+        {
+          "name": "presentation-revision",
+          "description": "Read the current revision of one editable decision by exact ID or subject key without Hub credentials.",
+          "positionals": [
+            {"name": "id", "description": "The exact ask ID."}
+          ],
+          "flags": [{"name": "subject-key", "description": "Resolve one exact open decision subject in the configured inbox."}],
+          "binding": {"kind": "local"},
+          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]}
+        },
+        {
+          "name": "report-followthrough",
+          "description": "Tell the recipient what happened after a decision was answered or defaulted. Use the verified identity that created the decision or the recipient identity.",
+          "positionals": [{"name": "id", "required": true, "description": "The exact decision ID."}],
+          "flags": [
+            {"name": "state", "required": true, "description": "One of queued, running, done, stalled or failed."},
+            {"name": "summary", "required": true, "description": "What happened and what the recipient should expect next."},
+            {"name": "run-ref", "description": "Reference for the run that performed the work."},
+            {"name": "result-url", "description": "Link to the result or supporting evidence."}
+          ],
+          "binding": {"kind": "local"},
+          "governance": {"effect": "write", "run_eligible": true, "permissions": ["network:internal"]}
+        },
+        {
+          "name": "revise-presentation",
+          "description": "Update the presentation of an exact open direct decision without inherited Hub credentials.",
+          "positionals": [
+            {"name": "id", "required": true, "description": "The exact ask ID."}
+          ],
+          "flags": [
+            {"name": "revision", "required": true, "description": "The revision you reviewed."},
+            {"name": "question", "description": "Clarify the decision question while keeping its options."},
+            {"name": "form-prompt", "repeatable": true, "description": "Clarify a form question as ID=TEXT. Keeps the field and its answer rules."},
+            {"name": "option-label", "repeatable": true, "description": "Clarify an existing answer's label as KEY=LABEL. Keeps the original key."},
+            {"name": "big-picture", "description": "Replacement explanatory copy."},
+            {"name": "technical-details", "description": "Replacement technical details."},
+            {"name": "decision-kind", "description": "Operator work type."},
+            {"name": "decision-family", "description": "Stable group key for related decisions."},
+            {"name": "decision-cause", "description": "Plain-language reason these decisions belong together."},
+            {"name": "extend-to", "description": "Extend a pending decision to this future RFC 3339 timestamp."},
+            {"name": "explainer", "description": "Local HTML file replacing the existing explainer."}
+          ],
+          "binding": {"kind": "local"},
+          "governance": {"effect": "write", "run_eligible": true, "permissions": ["network:internal", "filesystem:read"]}
         },
         {
           "name": "portfolio-continuity",

@@ -1,13 +1,15 @@
 import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { BellOff, BellRing, Smartphone } from "lucide-react";
 import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import type { ConnectionStatus } from "../../api/serviceWorker";
+import { sendBrowserPushTest } from "../../api/notifications";
 import { strings } from "../../consts/strings";
 import { selectors } from "../../consts/selectors";
 import { useTranslation } from "../../i18n";
 import { Notice, type NoticeTone } from "../settings/Notice";
-import { useBrowserEnrollment, type EnrollResult } from "./useBrowserEnrollment";
+import { type useBrowserEnrollment, type EnrollResult } from "./useBrowserEnrollment";
 
 const RESULT = {
   registered: { tone: "success", copy: strings.reach.browser.result.registered },
@@ -16,6 +18,7 @@ const RESULT = {
   denied: { tone: "warning", copy: strings.reach.browser.result.denied },
   dismissed: { tone: "info", copy: strings.reach.browser.result.dismissed },
   noKey: { tone: "danger", copy: strings.reach.browser.result.noKey },
+  workerNotReady: { tone: "warning", copy: strings.reach.browser.result.workerNotReady },
   unconfirmed: { tone: "danger", copy: strings.reach.browser.result.unconfirmed },
   failed: { tone: "danger", copy: strings.reach.browser.result.failed },
 } as const satisfies Record<EnrollResult, { tone: NoticeTone; copy: string }>;
@@ -34,7 +37,7 @@ function cardState(status: ConnectionStatus | undefined, registeredHere: boolean
   if (!status) return "checking";
   if (!status.supported) return "unsupported";
   if (status.permission === "denied") return "denied";
-  return registeredHere && status.subscribed ? "active" : "inactive";
+  return registeredHere && status.subscribed && status.permission === "granted" ? "active" : "inactive";
 }
 
 /**
@@ -42,13 +45,27 @@ function cardState(status: ConnectionStatus | undefined, registeredHere: boolean
  * push, whether it is registered, and the one action that fixes the state it is
  * in. The technical readings sit behind "Details" for the rare debugging visit.
  */
-export function BrowserPushCard({ registeredHere }: { registeredHere: boolean }) {
+export function BrowserPushCard({ enrollment }: { enrollment: ReturnType<typeof useBrowserEnrollment> }) {
   const { t } = useTranslation();
-  const { status, update, phase, result, enable } = useBrowserEnrollment();
+  const { status, registration, update, phase, result, enable } = enrollment;
   const [confirming, setConfirming] = useState(false);
-  const state = cardState(status.data, registeredHere);
+  const checkingRegistration = Boolean(status.data?.endpoint && status.data.permission === "granted" && registration.isPending);
+  const state = checkingRegistration ? "checking" : cardState(status.data, Boolean(registration.data?.currentPushDeviceId));
   const busy = phase !== "idle";
+  const checkFailed = status.isError || registration.isError;
   const data = status.data;
+  const registrationMissing = state === "inactive" && data?.permission === "granted"
+    && data.subscribed && Boolean(data.endpoint) && registration.isSuccess
+    && !registration.data.currentPushDeviceId;
+  const pushTest = useMutation({
+    mutationFn: sendBrowserPushTest,
+    onSuccess: (outcome) => {
+      if (outcome === "expired") {
+        enrollment.dismissResult();
+        void registration.refetch();
+      }
+    },
+  });
 
   const headline: Record<CardState, string> = {
     checking: t(strings.reach.browser.checking),
@@ -62,7 +79,7 @@ export function BrowserPushCard({ registeredHere }: { registeredHere: boolean })
     unsupported: t(strings.reach.browser.unsupportedBody),
     denied: t(strings.reach.browser.deniedBody),
     active: t(strings.reach.browser.onBody),
-    inactive: t(strings.reach.browser.offBody),
+    inactive: t(registrationMissing ? strings.reach.browser.registrationMissing : strings.reach.browser.offBody),
   };
   const Icon = state === "active" ? BellRing : state === "inactive" || state === "checking" ? Smartphone : BellOff;
 
@@ -74,24 +91,35 @@ export function BrowserPushCard({ registeredHere }: { registeredHere: boolean })
         </span>
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2 id="reach-browser-heading" className="text-base font-semibold">{t(strings.reach.browser.title)}</h2>
-          <p className="text-sm font-medium" data-testid={selectors.reach.browserState}>{headline[state]}</p>
-          {detail[state] && <p className="text-sm text-app-muted-foreground">{detail[state]}</p>}
+          <p className="text-sm font-medium" data-testid={selectors.reach.browserState}>{checkFailed ? t(strings.reach.browser.statusUnavailable) : headline[state]}</p>
+          {!checkFailed && detail[state] && <p className="text-sm text-app-muted-foreground">{detail[state]}</p>}
         </div>
       </div>
 
-      {status.isError && <Notice tone="warning">{t(strings.reach.browser.statusUnavailable)}</Notice>}
       {phase === "asking" && <p role="status" className="text-sm text-app-muted-foreground">{t(strings.reach.browser.asking)}</p>}
       {phase === "registering" && <p role="status" className="text-sm text-app-muted-foreground">{t(strings.reach.browser.registering)}</p>}
       {result && <Notice tone={RESULT[result].tone} testId={selectors.reach.enrollResult}>{t(RESULT[result].copy)}</Notice>}
+      {pushTest.data === "accepted" && <Notice tone="info">{t(strings.reach.browser.testAccepted)}</Notice>}
+      {pushTest.data === "expired" && <Notice tone="warning">{t(strings.reach.browser.testExpired)}</Notice>}
+      {pushTest.data === "rateLimited" && <Notice tone="info">{t(strings.reach.browser.testRateLimited)}</Notice>}
+      {pushTest.isError && <Notice tone="warning">{t(strings.reach.browser.testFailed)}</Notice>}
 
       <div className="flex flex-wrap gap-2">
-        {state === "inactive" && (
-          <Button type="button" variant="primary" disabled={busy} onClick={() => setConfirming(true)} data-testid={selectors.reach.addBrowser}>
+        {state === "active" && !checkFailed && data?.endpoint && (
+          <Button type="button" variant="outline" disabled={pushTest.isPending} onClick={() => pushTest.mutate(data.endpoint)}>
+            {t(strings.reach.browser.testPush)}
+          </Button>
+        )}
+        {state === "inactive" && !checkFailed && (
+          <Button type="button" variant="primary" disabled={busy} onClick={() => { pushTest.reset(); setConfirming(true); }} data-testid={selectors.reach.addBrowser}>
             {t(strings.reach.browser.turnOn)}
           </Button>
         )}
-        {(state === "denied" || state === "unsupported") && (
-          <Button type="button" variant="outline" disabled={status.isFetching} onClick={() => void status.refetch()}>{t(strings.reach.browser.checkAgain)}</Button>
+        {(state === "denied" || state === "unsupported" || checkFailed) && (
+          <Button type="button" variant="outline" disabled={status.isFetching || registration.isFetching} onClick={() => {
+            void status.refetch();
+            if (registration.isError && data?.endpoint) void registration.refetch();
+          }}>{t(strings.reach.browser.checkAgain)}</Button>
         )}
         {data?.stale && (
           <Button type="button" variant="outline" disabled={update.isPending} onClick={() => update.mutate()}>

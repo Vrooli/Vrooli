@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "notification-hub",
   "generator": "v1.0.0",
-  "manifest_hash": "43d75f4aefd7bb08291c19578c1fb9d782ccd257ebdbf4d4db90293c0dea0d5b",
+  "manifest_hash": "ebe9b00d56ba0f7b0ff48629d6dfffd48dacf10b36ec924735a201043ffd29c1",
   "commands": [
     {
       "path": "channels status",
@@ -23,6 +23,12 @@
       "group": "conversations",
       "command": "ask",
       "binding": "ConversationsService.Ask"
+    },
+    {
+      "path": "conversations decision-family",
+      "group": "conversations",
+      "command": "decision-family",
+      "binding": "."
     },
     {
       "path": "conversations dismiss",
@@ -49,10 +55,34 @@
       "binding": "."
     },
     {
+      "path": "conversations presentation-revision",
+      "group": "conversations",
+      "command": "presentation-revision",
+      "binding": "."
+    },
+    {
+      "path": "conversations queue-readiness",
+      "group": "conversations",
+      "command": "queue-readiness",
+      "binding": "."
+    },
+    {
+      "path": "conversations report-followthrough",
+      "group": "conversations",
+      "command": "report-followthrough",
+      "binding": "."
+    },
+    {
       "path": "conversations request-context",
       "group": "conversations",
       "command": "request-context",
       "binding": "ConversationsService.RequestContext"
+    },
+    {
+      "path": "conversations revise-presentation",
+      "group": "conversations",
+      "command": "revise-presentation",
+      "binding": "."
     },
     {
       "path": "conversations stored-attachment",

@@ -213,6 +213,7 @@ CREATE TABLE IF NOT EXISTS ask_revisions (
   correlation_json TEXT NOT NULL DEFAULT '',
   deadline TEXT NOT NULL DEFAULT '',
   revised_at TEXT NOT NULL,
+  presentation_changes_json TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (ask_id, revision)
 );
 CREATE INDEX IF NOT EXISTS idx_ask_revisions_event ON ask_revisions(event_id) WHERE event_id <> '';

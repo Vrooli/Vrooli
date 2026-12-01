@@ -171,10 +171,10 @@ Summary:
   Dry run: nothing was stored and no ask was created.
   Would revise open ask <ask-id> in place; no new notification would be sent.
   Sender the operator would see: Agent run (kept from the open ask)
-Notification the operator would get:
-  Title: Decision required
+Web Push preview (where decision details are allowed):
+  Title: Ship the release today?
   Body:
-      Ship the release today?
+      Open to review your choices.
 Retrieval Hints:
   To send it, run the same command without --dry-run.
 # stderr
@@ -207,8 +207,8 @@ $ notification-hub conversations ask --subject-key gate-check --yes-no --questio
       "severity": "advice"
     }
   ],
-  "push_title": "Decision required",
-  "push_body": "Open the gate to the staging cluster?",
+  "push_title": "Open the gate to the staging cluster?",
+  "push_body": "Open to review your choices.",
   "sender": "Agent run",
   "sender_source": "agent_run"
 }
@@ -525,7 +525,7 @@ $ notification-hub conversations get --subject-key old-volume --json
         "kind": "KIND_FILE",
         "role": "ROLE_EXPLAINER",
         "sha256": "<sha256>",
-        "size_bytes": "1490",
+        "size_bytes": "<bytes>",
         "media_type": "text/plain; charset=utf-8",
         "preview_kind": "code",
         "source_status": "unknown"
@@ -598,7 +598,7 @@ $ notification-hub conversations get --subject-key release-check --json
         "kind": "KIND_FILE",
         "role": "ROLE_EXPLAINER",
         "sha256": "<sha256>",
-        "size_bytes": "1742",
+        "size_bytes": "<bytes>",
         "media_type": "text/plain; charset=utf-8",
         "preview_kind": "code",
         "source_status": "unknown"

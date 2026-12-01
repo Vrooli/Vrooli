@@ -26,7 +26,7 @@ page, and the check names what will probably break inside the sealed frame.
 | Show the situation with at least one picture: a kit decision block (`.hub-proportion`, `.hub-groups`, `table.hub-matrix`, `.hub-timeline`, `.hub-compare`, `.hub-recurrence`, `.hub-command`), a chart with `role="img"`, a table, or a screenshot. | Option cards and callouts repeat the cover in sentences. | `page_no_picture` |
 | Crop each screenshot to the part that changes (`height: 220px; object-fit: cover`). | A whole phone screenshot takes a whole screen. | `page_picture_uncropped` |
 | A command the operator runs is on the page, in `.hub-command`, not inside a sentence. | `--technical-details` is not shown on the phone. | `command_hidden` |
-| Put no form control in the page: no `<form>`, `<input>`, `<select>`, `<textarea>`. A `<button type="button">` is fine. | Only the Hub's form answers. | `explainer_form` |
+| Use `<button type="button">` for page actions. Review pages can use `<select>` and `<textarea>` to assemble feedback and explicitly stage it with `hub.prefill("$note", text)`. | The operator reviews the staged note and sends through the Hub. | `explainer_form` |
 | Never ask for the answer itself on the page. To help, call `hub.prefill`; the operator still presses send in the Hub. | A page can inform. The Hub answers. | none |
 | Keep the HTML under 2 MiB. Put large images, video and models in attachments. | The Hub does not read a larger page for the check, and the frame may not show it. | `explainer_too_large` |
 | Send one explainer per ask, as an `.html` file. | A second explainer or a folder becomes plain evidence (`attachment_explainer_limit`). A file that is not HTML is flagged and will not display as a page. | `explainer_not_html` |
@@ -99,6 +99,7 @@ check for it.
 |---|---|
 | `hub.open(name, path?)` | Opens an attachment (or a file inside an attached folder) in the Hub viewer. Any element with `data-hub-open="name"` does this on tap. Use it for videos, 3D models (`.glb`), PDFs and long files that should not sit in the page. |
 | `hub.prefill(questionId, response)` | Fills one form question in the draft. `hub.prefill("answer", "key")` fills the main option with an option key. For a form question, give a choice key or an answer in the same JSON form the form uses. The operator still presses send. |
+| `hub.prefill("$note", text)` | Stages feedback in an empty answer note or refreshes the last staged text. Operator edits are preserved. Use an explicit button to stage the note. |
 | `hub.theme` | `"light"` or `"dark"`. The page root also gets `data-theme`, so CSS can use `:root[data-theme="dark"]`. |
 | `hub.answer.set(key, label, value)` | Records one choice made on the page; the Hub's answer bar shows `label` and sends `{changes: {key: value}}` with the answer. Check that `hub.answer` exists first. |
 | `hub.answer.remove(key)` | Takes that choice back out (for example when the operator returns to the starting state). |

@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -96,6 +97,7 @@ type AskRevision struct {
 	Correlation          map[string]string
 	Deadline             string
 	RevisedAt            string
+	PresentationChanges  []string
 }
 
 func normalizeSubject(spec *AskSpec) error {
@@ -366,7 +368,7 @@ func sameSubjectContent(existing AskRecord, n Notification, spec AskSpec) bool {
 		}
 	}
 	return n.Title == spec.Title && existing.Question == spec.Question &&
-		existing.Kind == spec.Kind && existing.TemplateName == spec.TemplateName &&
+		existing.Kind == spec.Kind && sameSubjectTemplate(existing, spec) &&
 		existing.RecommendationReason == strings.TrimSpace(spec.RecommendationReason) &&
 		existing.ContextURL == strings.TrimSpace(spec.ContextURL) &&
 		existing.BigPicture == spec.BigPicture && existing.TechnicalDetails == spec.TechnicalDetails &&
@@ -375,6 +377,27 @@ func sameSubjectContent(existing AskRecord, n Notification, spec AskSpec) bool {
 		existing.AttachmentsDigest == attachmentDigest(spec.Attachments) && existing.Packet == spec.Packet &&
 		existing.DecisionFamily == spec.DecisionFamily && existing.DecisionCause == spec.DecisionCause && existing.DecisionKind == spec.DecisionKind &&
 		sameCorrelation(existing.Correlation, spec.Correlation)
+}
+
+func sameSubjectTemplate(open AskRecord, spec AskSpec) bool {
+	if open.TemplateName != spec.TemplateName {
+		return false
+	}
+	if open.TemplateName == "" {
+		return true
+	}
+	before, _ := json.Marshal(open.TemplateData)
+	after, _ := json.Marshal(spec.TemplateData)
+	return bytes.Equal(before, after)
+}
+
+func explainerHash(attachments []AskAttachment) string {
+	for _, attachment := range attachments {
+		if attachment.Role == AttachmentRoleExplainer {
+			return attachment.SHA256
+		}
+	}
+	return ""
 }
 
 // sealedPacket is the packet askSubjectTx stored a request with, and what
@@ -436,7 +459,7 @@ func (s *Service) askSubjectTx(ctx context.Context, spec AskSpec, pushSource str
 					return fail(err)
 				}
 				if err == nil {
-					if !spec.RevisionAudience.SeesByKey(target) && !s.hasSourceAttestationTx(ctx, tx, target, *spec.RevisionAudience) {
+					if !s.mayReviseDirectAsk(ctx, tx, spec, target) {
 						return AskResult{}, false, ErrNotFound
 					}
 					if target.State != AskPending {
@@ -446,7 +469,7 @@ func (s *Service) askSubjectTx(ctx context.Context, spec AskSpec, pushSource str
 				}
 			}
 		}
-		if target.ID != "" && !spec.RevisionAudience.SeesByKey(target) && !s.hasSourceAttestationTx(ctx, tx, target, *spec.RevisionAudience) {
+		if target.ID != "" && !s.mayReviseDirectAsk(ctx, tx, spec, target) {
 			return AskResult{}, false, ErrNotFound
 		}
 	}
@@ -461,7 +484,7 @@ func (s *Service) askSubjectTx(ctx context.Context, spec AskSpec, pushSource str
 	var sealErr error
 	if sealed.spec, sealed.warnings, sealErr = sealAsk(ctx, spec, openAsk, current, s.ReadAttachmentBlob); sealErr != nil {
 		if openAsk == nil && errors.Is(sealErr, ErrInvalidArgument) {
-			sealErr = explainNoOpenAskTx(ctx, tx, spec, sealErr)
+			sealErr = s.explainNoOpenAskTx(ctx, tx, spec, sealErr)
 		}
 		return AskResult{}, false, sealErr
 	}
@@ -489,6 +512,21 @@ func (s *Service) askSubjectTx(ctx context.Context, spec AskSpec, pushSource str
 	if openErr == nil {
 		return s.applyToOpenSubjectAsk(ctx, tx, open, spec, pushSource, now, asserted)
 	}
+	// A native consent subject identifies one immutable authorization request.
+	// Updating its presentation must never reopen a card the operator closed.
+	if spec.Source == nativeConsentSource && spec.SourceEventType == nativeConsentDecisionType {
+		last, err := latestSubjectAskTx(ctx, tx, spec.Source, spec.SourceEventType, spec.SubjectKey)
+		if err == nil {
+			n, err := notificationByIDTx(ctx, tx, last.NotificationID)
+			if err != nil {
+				return fail(err)
+			}
+			return AskResult{Ask: last, Notification: n, Outcome: AskSuppressed}, false, nil
+		}
+		if !errors.Is(err, ErrNotFound) {
+			return fail(err)
+		}
+	}
 	// No open decision. The subject's latest decision decides whether an
 	// identical request is suppressed, answered a moment ago, or new.
 	settled, err := settledSubjectResultTx(ctx, tx, spec, now)
@@ -504,7 +542,19 @@ func (s *Service) askSubjectTx(ctx context.Context, spec AskSpec, pushSource str
 	return s.createSubjectAsk(ctx, tx, nil, spec, pushSource, now, asserted, AskCreated)
 }
 
-func (s *Service) hasSourceAttestationTx(ctx context.Context, tx *sql.Tx, ask AskRecord, audience AskAudience) bool {
+func (s *Service) mayReviseDirectAsk(ctx context.Context, db dbTx, spec AskSpec, target AskRecord) bool {
+	if spec.RevisionAudience == nil || spec.SourceEventType != "" {
+		return true
+	}
+	audience := *spec.RevisionAudience
+	if !spec.VerifiedProducer && audience.empty() {
+		return target.Open() && target.CreatedBy == "" && target.CreatedSubject == "" &&
+			target.CreatedConversation == "" && target.Recipient == spec.Recipient
+	}
+	return audience.SeesByKey(target) || s.hasSourceAttestationTx(ctx, db, target, audience)
+}
+
+func (s *Service) hasSourceAttestationTx(ctx context.Context, tx dbTx, ask AskRecord, audience AskAudience) bool {
 	if audience.DirectSubjectSource != "portfolio-steward" || ask.SourceEventType != "" || !validPortfolioSubjectKey(ask.SubjectKey) || ask.Recipient == "" {
 		return false
 	}
@@ -516,12 +566,12 @@ func (s *Service) hasSourceAttestationTx(ctx context.Context, tx *sql.Tx, ask As
 // is a race the sender cannot see: the operator answered, or the ask closed,
 // between the sender's last look and this request. The error names what became
 // of the ask, so the sender reads the answer instead of guessing.
-func explainNoOpenAskTx(ctx context.Context, tx dbTx, spec AskSpec, cause error) error {
+func (s *Service) explainNoOpenAskTx(ctx context.Context, tx dbTx, spec AskSpec, cause error) error {
 	if !spec.Keep.Question && !spec.Keep.Options {
 		return cause
 	}
 	last, err := latestSubjectAskTx(ctx, tx, spec.Source, spec.SourceEventType, spec.SubjectKey)
-	if err != nil {
+	if err != nil || !s.mayReviseDirectAsk(ctx, tx, spec, last) {
 		return cause
 	}
 	what := "was " + last.State
@@ -687,7 +737,16 @@ func (s *Service) applyToOpenSubjectAsk(ctx context.Context, tx *sql.Tx, open As
 		}
 		asserted = lastAsserted
 	}
-	if !sameSubjectMenu(open, n, spec) {
+	sameMenu := sameSubjectMenu(open, n, spec)
+	if open.Source == nativeConsentSource && open.SourceEventType == nativeConsentDecisionType &&
+		(!sameMenu || open.ContextURL != spec.ContextURL || open.Correlation["authorization_id"] != spec.Correlation["authorization_id"] ||
+			(spec.DeadlineSpecified && open.Deadline != storedTime(spec.Deadline))) {
+		return AskResult{}, false, fmt.Errorf("%w: a native consent revision must preserve the original request", ErrAskIdentityConflict)
+	}
+	if !sameMenu {
+		if spec.RetainDefault {
+			return AskResult{}, false, fmt.Errorf("%w: retaining a default requires the same answer terms", ErrAskIdentityConflict)
+		}
 		return s.createSubjectAsk(ctx, tx, &open, spec, pushSource, now, asserted, AskReplaced)
 	}
 	// An explicit deadline from the producer applies; without one the ask keeps
@@ -763,9 +822,18 @@ func retireEventIDTx(ctx context.Context, tx dbTx, open AskRecord, latest, nowTe
 // revision is kept, the ask takes the new text, correlation and deadline, and
 // the notification the inbox shows takes the new title and body. The
 // notification is never re-dispatched, so there is no new push.
-func updateSubjectAskTx(ctx context.Context, tx dbTx, open AskRecord, n Notification, spec AskSpec, deadline string, now, asserted time.Time) error {
+func updateSubjectAskTx(ctx context.Context, tx *sql.Tx, open AskRecord, n Notification, spec AskSpec, deadline string, now, asserted time.Time) error {
 	nowText := storedTime(now)
-	if err := insertRevisionTx(ctx, tx, open, n, nowText); err != nil {
+	explainerChanged := !sameSubjectTemplate(open, spec)
+	if !explainerChanged && open.AttachmentsDigest != attachmentDigest(spec.Attachments) {
+		before, err := loadAttachmentsFrom(ctx, tx, open.ID)
+		if err != nil {
+			return err
+		}
+		explainerChanged = explainerHash(before) != explainerHash(spec.Attachments)
+	}
+	changes := presentationChangeLabels(open, spec.DecisionKind, spec.DecisionFamily, spec.DecisionCause, explainerChanged)
+	if err := insertRevisionTx(ctx, tx, open, n, nowText, changes); err != nil {
 		return err
 	}
 	if err := retireEventIDTx(ctx, tx, open, spec.IdempotencyKey, nowText); err != nil {
@@ -776,7 +844,7 @@ func updateSubjectAskTx(ctx context.Context, tx dbTx, open AskRecord, n Notifica
 		return err
 	}
 	templateData, _ := json.Marshal(spec.TemplateData)
-	if _, err := tx.ExecContext(ctx, `UPDATE asks SET question=?, recommendation_reason=?, context_url=?, big_picture=?, technical_details=?, options_json=?, questions_json=?, accepts_context_requests=?, correlation_json=?, packet=?, deadline=?, kind=?, template_name=?, template_data_json=?, decision_family=?, decision_cause=?, decision_kind=?, revision_count=revision_count+1, requester_ref=?, current_event_id=?, last_asserted_at=?, reassert_within_seconds=?, updated_at=? WHERE id=? AND state IN ('pending','escalated')`,
+	if _, err := tx.ExecContext(ctx, `UPDATE asks SET question=?, recommendation_reason=?, context_url=?, big_picture=?, technical_details=?, options_json=?, questions_json=?, accepts_context_requests=?, correlation_json=?, packet=?, deadline=?, kind=?, template_name=?, template_data_json=?, decision_family=?, decision_cause=?, decision_kind=?, quality_grade='', quality_report='', revision_count=revision_count+1, requester_ref=?, current_event_id=?, last_asserted_at=?, reassert_within_seconds=?, updated_at=? WHERE id=? AND state IN ('pending','escalated')`,
 		spec.Question, strings.TrimSpace(spec.RecommendationReason), strings.TrimSpace(spec.ContextURL), spec.BigPicture, spec.TechnicalDetails, enc.options, enc.questions, dbvalue.BoolInt(spec.AcceptsContextRequests), enc.correlation, spec.Packet, deadline, spec.Kind, spec.TemplateName, string(templateData), spec.DecisionFamily, spec.DecisionCause, spec.DecisionKind, spec.IdempotencyKey, spec.IdempotencyKey, subjectTime(asserted), int(spec.ReassertWithin/time.Second), nowText, open.ID); err != nil {
 		return err
 	}
@@ -802,7 +870,7 @@ func updateSubjectAskTx(ctx context.Context, tx dbTx, open AskRecord, n Notifica
 }
 
 // insertRevisionTx keeps the content an in-place update is about to replace.
-func insertRevisionTx(ctx context.Context, tx dbTx, open AskRecord, n Notification, now string) error {
+func insertRevisionTx(ctx context.Context, tx dbTx, open AskRecord, n Notification, now string, changes []string) error {
 	eventID := open.CurrentEventID
 	if eventID == "" {
 		eventID = open.RequesterRef
@@ -814,8 +882,13 @@ func insertRevisionTx(ctx context.Context, tx dbTx, open AskRecord, n Notificati
 		correlationJSON = string(encoded)
 	}
 	revision := open.RevisionCount + 1
-	if _, err := tx.ExecContext(ctx, `INSERT INTO ask_revisions (ask_id, revision, event_id, title, question, recommendation_reason, context_url, big_picture, technical_details, options_json, correlation_json, deadline, revised_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		open.ID, revision, eventID, n.Title, open.Question, open.RecommendationReason, open.ContextURL, open.BigPicture, open.TechnicalDetails, string(optionsJSON), correlationJSON, open.Deadline, now); err != nil {
+	var presentationJSON string
+	if len(changes) > 0 {
+		encoded, _ := json.Marshal(changes)
+		presentationJSON = string(encoded)
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO ask_revisions (ask_id, revision, event_id, title, question, recommendation_reason, context_url, big_picture, technical_details, options_json, correlation_json, deadline, revised_at, presentation_changes_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		open.ID, revision, eventID, n.Title, open.Question, open.RecommendationReason, open.ContextURL, open.BigPicture, open.TechnicalDetails, string(optionsJSON), correlationJSON, open.Deadline, now, presentationJSON); err != nil {
 		return err
 	}
 	_, err := tx.ExecContext(ctx, `DELETE FROM ask_revisions WHERE ask_id = ? AND revision <= ?`, open.ID, revision-maxRetainedRevisions)
@@ -824,7 +897,7 @@ func insertRevisionTx(ctx context.Context, tx dbTx, open AskRecord, n Notificati
 
 // ListAskRevisions returns the earlier versions of an updated ask, newest first.
 func (s *Service) ListAskRevisions(ctx context.Context, askID string) ([]AskRevision, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT revision, event_id, title, question, recommendation_reason, context_url, big_picture, technical_details, options_json, correlation_json, deadline, revised_at FROM ask_revisions WHERE ask_id = ? ORDER BY revision DESC`, strings.TrimSpace(askID))
+	rows, err := s.db.QueryContext(ctx, `SELECT revision, event_id, title, question, recommendation_reason, context_url, big_picture, technical_details, options_json, correlation_json, deadline, revised_at, presentation_changes_json FROM ask_revisions WHERE ask_id = ? ORDER BY revision DESC`, strings.TrimSpace(askID))
 	if err != nil {
 		return nil, err
 	}
@@ -832,8 +905,8 @@ func (s *Service) ListAskRevisions(ctx context.Context, askID string) ([]AskRevi
 	var out []AskRevision
 	for rows.Next() {
 		var item AskRevision
-		var optionsJSON, correlationJSON string
-		if err := rows.Scan(&item.Revision, &item.EventID, &item.Title, &item.Question, &item.RecommendationReason, &item.ContextURL, &item.BigPicture, &item.TechnicalDetails, &optionsJSON, &correlationJSON, &item.Deadline, &item.RevisedAt); err != nil {
+		var optionsJSON, correlationJSON, presentationJSON string
+		if err := rows.Scan(&item.Revision, &item.EventID, &item.Title, &item.Question, &item.RecommendationReason, &item.ContextURL, &item.BigPicture, &item.TechnicalDetails, &optionsJSON, &correlationJSON, &item.Deadline, &item.RevisedAt, &presentationJSON); err != nil {
 			return nil, err
 		}
 		if strings.TrimSpace(optionsJSON) != "" {
@@ -842,6 +915,7 @@ func (s *Service) ListAskRevisions(ctx context.Context, askID string) ([]AskRevi
 		if strings.TrimSpace(correlationJSON) != "" {
 			_ = json.Unmarshal([]byte(correlationJSON), &item.Correlation)
 		}
+		_ = json.Unmarshal([]byte(presentationJSON), &item.PresentationChanges)
 		out = append(out, item)
 	}
 	return out, rows.Err()
@@ -1032,7 +1106,7 @@ func (s *Service) withdrawSubjectOnce(ctx context.Context, in SubjectWithdrawal,
 }
 
 // WithdrawDirectSubject closes the open direct ask for a subject key, the way
-// WithdrawDirectAsk closes one by id. Naming the key is a capability for a
+// WithdrawAsk closes one by id. Naming the key is a capability for a
 // reader of the same owner (AskAudience.HoldsKey), so a reader outside the ask's
 // audience that does not hold it is told the key has no ask. source is the source
 // the requester's asks are stored under (identity.Producer.AskSource). A subject whose

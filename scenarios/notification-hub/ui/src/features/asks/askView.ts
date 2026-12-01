@@ -90,6 +90,12 @@ export function askHeadline(ask: Pick<Ask, "title" | "question">): string {
   return ask.title && ask.title !== "Decision required" ? ask.title : ask.question;
 }
 
+/** These portfolio updates expose optional changes through their embedded controls. */
+export function offersOptionalSteering(ask: Pick<Ask, "kind" | "templateName" | "questions" | "questionCount">): boolean {
+  return ask.kind === "status" && ask.questions.length === 0 && ask.questionCount === 0
+    && (ask.templateName === "daily-briefing" || ask.templateName === "opportunity-roadmap");
+}
+
 /** How loudly a waiting decision should read in a list. Settled decisions are never loud. */
 export function askTone(
   ask: Pick<Ask, "state" | "urgency" | "deadline">,

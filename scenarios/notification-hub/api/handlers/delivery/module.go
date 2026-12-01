@@ -2,6 +2,7 @@ package delivery
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"connectrpc.com/connect"
@@ -9,7 +10,6 @@ import (
 	"github.com/gorilla/mux"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/delivery"
 	connectv1 "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/delivery/delivery_v1connect"
-	shared "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/shared"
 
 	notifications "notification-hub/handlers/notifications"
 	"notification-hub/internal/hub"
@@ -48,16 +48,20 @@ func (h *handler) GetTimeline(ctx context.Context, req *connect.Request[v1.GetTi
 }
 
 func (h *handler) Deliver(ctx context.Context, req *connect.Request[v1.DeliverRequest]) (*connect.Response[v1.DeliverResponse], error) {
-	if err := h.service.Process(ctx, req.Msg.GetId()); err != nil {
+	recipient := h.service.ResolveRecipient(ctx)
+	if err := h.service.DeliverForRecipient(ctx, req.Msg.GetId(), recipient); err != nil {
+		if errors.Is(err, hub.ErrNotFound) {
+			return nil, connect.NewError(connect.CodeNotFound, err)
+		}
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	_, receipts, err := h.service.Get(ctx, req.Msg.GetId())
+	_, receipts, err := h.service.GetForRecipient(ctx, req.Msg.GetId(), recipient)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
 	out := &v1.DeliverResponse{}
 	for _, r := range receipts {
-		out.Receipts = append(out.Receipts, &shared.DeliveryReceipt{Id: r.ID, NotificationId: r.NotificationID, Channel: r.Channel, MachineId: r.MachineID, ProviderId: r.ProviderID, DeliveredAt: r.DeliveredAt})
+		out.Receipts = append(out.Receipts, notifications.ToRecipientReceiptProto(r))
 	}
 	return connect.NewResponse(out), nil
 }

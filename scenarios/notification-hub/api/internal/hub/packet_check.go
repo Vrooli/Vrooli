@@ -79,9 +79,9 @@ func CheckPacket(spec AskSpec, attachments []PacketAttachment, explainer *Packet
 		warnings = append(warnings, checkExplainer(*explainer, attached)...)
 		if readablePage(*explainer) {
 			page = parseElements(string(explainer.HTML))
-			restates := checkRestates(spec, *explainer, page)
+			restates, renderedEvidence := checkRestates(spec, *explainer, page)
 			warnings = append(warnings, restates...)
-			warnings = append(warnings, checkPictures(*explainer, page, len(restates) > 0)...)
+			warnings = append(warnings, checkPictures(*explainer, page, len(restates) > 0, renderedEvidence)...)
 		}
 	}
 	warnings = append(warnings, checkCommandShown(spec, page)...)

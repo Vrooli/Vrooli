@@ -411,11 +411,31 @@ func TestOnlyTheOwnerGetsTheSourceDriftCheck(t *testing.T) {
 	require.Equal(t, "changed", changed.Msg.GetAsk().GetAttachments()[1].GetSourceStatus())
 }
 
+func TestAnonymousProducerRevisesItsOpenSubjectWithoutCredentials(t *testing.T) {
+	ctx := context.Background()
+	f := newReaderFixture(t)
+	key := func(r *v1.AskRequest) { r.SubjectKey = "disk-pressure" }
+	id := f.ask(t, "", "first-measurement", key)
+	require.Equal(t, id, f.ask(t, "", "updated-measurement", key))
+
+	stored, err := f.client.GetAsk(ctx, reading("owner", &v1.GetAskRequest{AskId: id}))
+	require.NoError(t, err)
+	require.Equal(t, "Continue with updated-measurement?", stored.Msg.GetAsk().GetQuestion())
+	require.EqualValues(t, 1, stored.Msg.GetAsk().GetRevisionCount())
+	_, err = f.client.Answer(ctx, reading("owner", &v1.AnswerRequest{AskId: id, Answer: "yes"}))
+	require.NoError(t, err)
+	_, err = f.client.Ask(ctx, reading("", &v1.AskRequest{SubjectKey: "disk-pressure", IdempotencyKey: "after-answer"}))
+	require.Error(t, err)
+	require.NotContains(t, err.Error(), `answered "yes"`)
+}
+
 func TestSubjectRevisionRequiresAuthorityOverExistingAsk(t *testing.T) {
 	ctx := context.Background()
 	f := newReaderFixture(t)
 	subject := func(r *v1.AskRequest) { r.SubjectKey = "disk-pressure" }
 	original := f.ask(t, "run:valid-run-1", "first", subject)
+	_, err := f.client.CheckAsk(ctx, reading("", &v1.CheckAskRequest{Ask: &v1.AskRequest{SubjectKey: "disk-pressure"}}))
+	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err), "preview cannot merge in a verified producer's decision for an anonymous caller")
 	revise := func(who, idempotency string) *v1.AskResponse {
 		t.Helper()
 		response, err := f.client.Ask(ctx, reading(who, &v1.AskRequest{
@@ -438,14 +458,14 @@ func TestSubjectRevisionRequiresAuthorityOverExistingAsk(t *testing.T) {
 	require.False(t, restricted(revise("run:valid-run-1", "second")), "the creator is not warned about its own ask")
 	require.False(t, restricted(revise("run:valid-run-2", "third")),
 		"an unrelated run of the same owner holds the key, so it can read what it revised and is not warned")
-	for _, who := range []string{"run:valid-run-3+s=another-owner", "run:valid-run-4+s="} {
+	for _, who := range []string{"", "run:valid-run-3+s=another-owner", "run:valid-run-4+s="} {
 		_, err := f.client.Ask(ctx, reading(who, &v1.AskRequest{
 			Question: "Unauthorized replacement", AllowedAnswers: []string{"yes", "no"}, SubjectKey: "disk-pressure",
 			Deadline: time.Now().Add(time.Hour).UTC().Format(time.RFC3339), SensitivityLabel: "private", IdempotencyKey: "unauthorized-" + who,
 		}))
 		require.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
 	}
-	_, err := f.client.GetAsk(ctx, reading("run:valid-run-3+s=another-owner", &v1.GetAskRequest{AskId: original}))
+	_, err = f.client.GetAsk(ctx, reading("run:valid-run-3+s=another-owner", &v1.GetAskRequest{AskId: original}))
 	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
 	stored, err := f.client.GetAsk(ctx, reading("owner", &v1.GetAskRequest{AskId: original}))
 	require.NoError(t, err)
@@ -457,6 +477,32 @@ func TestSubjectRevisionRequiresAuthorityOverExistingAsk(t *testing.T) {
 		Deadline: time.Now().Add(time.Hour).UTC().Format(time.RFC3339), SensitivityLabel: "private", IdempotencyKey: "third",
 	}))
 	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err), "a replay must not disclose a settled decision")
+}
+
+func TestAnswerRefusesARevisionTheRecipientHasNotReviewed(t *testing.T) {
+	ctx := context.Background()
+	f := newReaderFixture(t)
+	key := func(r *v1.AskRequest) { r.SubjectKey = "plan-review" }
+	id := f.ask(t, "run:valid-run-1", "original-plan", key)
+	require.Equal(t, id, f.ask(t, "run:valid-run-1", "revised-plan", key))
+
+	submit := func(revision string) error {
+		request := reading("owner", &v1.AnswerRequest{AskId: id, Answer: "yes"})
+		request.Header().Set("Hub-Answer-Revision", revision)
+		_, err := f.client.Answer(ctx, request)
+		return err
+	}
+	err := submit("0")
+	var changed *connect.Error
+	require.ErrorAs(t, err, &changed)
+	require.Equal(t, connect.CodeFailedPrecondition, changed.Code())
+	require.Equal(t, "ask_changed", changed.Meta().Get("Hub-Error-Reason"))
+
+	stored, err := f.client.GetAsk(ctx, reading("owner", &v1.GetAskRequest{AskId: id}))
+	require.NoError(t, err)
+	require.Equal(t, "pending", stored.Msg.GetAsk().GetState())
+	require.EqualValues(t, 1, stored.Msg.GetAsk().GetRevisionCount())
+	require.NoError(t, submit("1"))
 }
 
 func TestARecoveredRunReadsListsAndWaitsOnItsPredecessorsAsks(t *testing.T) {
@@ -541,21 +587,16 @@ func withdrawal(askID, key string) *v1.WithdrawRequest {
 	return &v1.WithdrawRequest{AskId: askID, SubjectKey: key, Reason: "The plan changed."}
 }
 
-func TestWithdrawFollowsTheReadRule(t *testing.T) {
+func TestWithdrawBySubjectKeyResolvesInTheProducerNamespace(t *testing.T) {
 	ctx := context.Background()
 	f := newReaderFixture(t)
 	keyed := func(r *v1.AskRequest) { r.SubjectKey = "plan-review" }
 	askID := f.ask(t, "run:valid-run-1+c=thread-1", "mine", keyed)
 
-	// By id: only the conversation lineage, never an unrelated run.
-	_, err := f.client.Withdraw(ctx, reading("run:valid-run-2+c=thread-2", withdrawal(askID, "")))
-	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err), "an unrelated run may not withdraw by id")
+	var err error
 	// By subject key: a run of another owner holds no capability.
 	_, err = f.client.Withdraw(ctx, reading("run:valid-run-3+c=thread-3+s=another-owner", withdrawal("", "plan-review")))
 	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err), "a different owner is denied")
-	// An unverified caller is refused outright.
-	_, err = f.client.Withdraw(ctx, reading("", withdrawal("", "plan-review")))
-	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
 	stillOpen, err := f.client.GetAsk(ctx, reading("owner", &v1.GetAskRequest{AskId: askID}))
 	require.NoError(t, err)
 	require.Equal(t, "pending", stillOpen.Msg.GetAsk().GetState(), "no refused withdrawal closed the ask")
@@ -566,10 +607,36 @@ func TestWithdrawFollowsTheReadRule(t *testing.T) {
 	require.Equal(t, askID, closed.Msg.GetAskId())
 	require.Equal(t, "withdrawn", closed.Msg.GetState())
 
-	// By id: the lineage closes its own ask.
-	next := f.ask(t, "run:valid-run-1+c=thread-1", "next", keyed)
-	closed, err = f.client.Withdraw(ctx, reading("run:valid-run-5+c=thread-1", withdrawal(next, "")))
+}
+
+func TestAnonymousSubjectWithdrawalRequiresAnUnambiguousOpenDecision(t *testing.T) {
+	ctx := context.Background()
+	f := newReaderFixture(t)
+	keyed := func(r *v1.AskRequest) { r.SubjectKey = "plan-review" }
+	first := f.ask(t, "bearer:snd-desk", "desk-plan", keyed)
+	event, err := f.service.AskDecision(ctx, hub.AskSpec{
+		Recipient: "alice", Source: "agent-manager", SourceEventType: autohealEventType,
+		SubjectKey: "plan-review", IdempotencyKey: "other-plan",
+		Question: "Continue with the event plan?", Options: []hub.AskOption{{Key: "yes", Label: "Yes"}, {Key: "no", Label: "No"}},
+		Deadline: time.Now().Add(time.Hour), SensitivityLabel: "private",
+	}, "")
 	require.NoError(t, err)
+	second := event.Ask.ID
+	require.NotEqual(t, first, second)
+
+	_, err = f.client.Withdraw(ctx, reading("", withdrawal("", "plan-review")))
+	require.Equal(t, connect.CodeAlreadyExists, connect.CodeOf(err))
+	for _, id := range []string{first, second} {
+		ask, err := f.client.GetAsk(ctx, reading("owner", &v1.GetAskRequest{AskId: id}))
+		require.NoError(t, err)
+		require.Equal(t, "pending", ask.Msg.GetAsk().GetState())
+	}
+
+	_, err = f.client.Withdraw(ctx, reading("", withdrawal(first, "")))
+	require.NoError(t, err)
+	closed, err := f.client.Withdraw(ctx, reading("", withdrawal("", "plan-review")))
+	require.NoError(t, err)
+	require.Equal(t, second, closed.Msg.GetAskId())
 	require.Equal(t, "withdrawn", closed.Msg.GetState())
 }
 

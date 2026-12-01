@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"testing"
 
@@ -15,6 +17,86 @@ import (
 	notificationsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/notifications/notifications_v1connect"
 	shared "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/shared"
 )
+
+func TestRevisePresentationOmitsInheritedIdentity(t *testing.T) {
+	t.Setenv(cliutil.EnvIdentityToken, "configured-test-identity")
+	t.Setenv("TMPDIR", t.TempDir())
+	type payload struct {
+		Revision   int    `json:"revision"`
+		BigPicture string `json:"big_picture"`
+	}
+	submitted := make(chan payload, 1)
+	router := http.NewServeMux()
+	router.HandleFunc("PATCH /api/v1/conversations/asks/known-id/presentation", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(cliutil.HeaderAgentIdentityToken) != "" || r.Header.Get("Authorization") != "" {
+			http.Error(w, "unexpected credential", http.StatusBadRequest)
+			return
+		}
+		var body payload
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		submitted <- body
+		w.WriteHeader(http.StatusNoContent)
+	})
+	cliapptest.NewAPIServer(t, router)
+	app, err := NewApp()
+	require.NoError(t, err)
+	require.NoError(t, app.Run([]string{
+		"conversations", "revise-presentation", "known-id", "--revision", "5", "--big-picture", "New context.",
+	}))
+	require.Equal(t, payload{Revision: 5, BigPicture: "New context."}, <-submitted)
+}
+
+func TestWithdrawByExactIDDoesNotRequireConfiguredCredentials(t *testing.T) {
+	router := http.NewServeMux()
+	path, handler := conversationsconnect.NewConversationsServiceHandler(withdrawIngressStub{})
+	router.Handle(path, handler)
+	cliapptest.NewAPIServer(t, router)
+	t.Setenv("NOTIFICATION_HUB_API_TOKEN", "stale-configured-credential")
+	app, err := NewApp()
+	require.NoError(t, err)
+	require.NoError(t, app.Run([]string{
+		"conversations", "withdraw", "known-id", "--reason", "No longer applicable.",
+	}))
+}
+
+type withdrawIngressStub struct {
+	conversationsconnect.UnimplementedConversationsServiceHandler
+}
+
+func (withdrawIngressStub) Withdraw(_ context.Context, req *connect.Request[conversationsv1.WithdrawRequest]) (*connect.Response[conversationsv1.WithdrawResponse], error) {
+	if req.Msg.GetAskId() != "known-id" || req.Header().Get("Authorization") != "" || req.Header().Get(cliutil.HeaderAgentIdentityToken) != "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("wrong decision or unexpected credential"))
+	}
+	return connect.NewResponse(&conversationsv1.WithdrawResponse{AskId: req.Msg.GetAskId(), State: "withdrawn"}), nil
+}
+
+func TestReportFollowthroughUsesDecisionIDAndConfiguredToken(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	router := http.NewServeMux()
+	router.HandleFunc("POST /api/v1/conversations/asks/known-id/followthrough", func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]string
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if r.Header.Get("Authorization") != "Bearer configured-test-token" ||
+			body["state"] != "done" || body["summary"] != "Published the revised plan." {
+			http.Error(w, "unexpected request", http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	})
+	cliapptest.NewAPIServer(t, router)
+	t.Setenv("NOTIFICATION_HUB_API_TOKEN", "configured-test-token")
+	app, err := NewApp()
+	require.NoError(t, err)
+	require.NoError(t, app.Run([]string{
+		"conversations", "report-followthrough", "known-id", "--state", "done", "--summary", "Published the revised plan.",
+	}))
+}
 
 func TestHostCommandsSendAndAskWithoutIdentityOrPermission(t *testing.T) {
 	// No identity: the ask must not look up a session label for a run this shell
@@ -48,6 +130,25 @@ func TestHostCommandsSendAndAskWithoutIdentityOrPermission(t *testing.T) {
 	// The context fields are how an agent explains a decision; the CLI must carry them.
 	require.Equal(t, "Why this matters to a reader with no context.", askSeen.GetBigPicture())
 	require.Equal(t, "Run 42; packet at /tmp/x.", askSeen.GetTechnicalDetails())
+}
+
+func TestAskAnonymousOmitsInheritedIdentity(t *testing.T) {
+	t.Setenv(cliutil.EnvIdentityToken, "configured-test-identity")
+	t.Setenv("TMPDIR", t.TempDir())
+	var called bool
+	var seen conversationsv1.AskRequest
+	router := http.NewServeMux()
+	path, handler := conversationsconnect.NewConversationsServiceHandler(conversationIngressStub{askCalled: &called, seen: &seen})
+	router.Handle(path, handler)
+	cliapptest.NewAPIServer(t, router)
+
+	app, err := NewApp()
+	require.NoError(t, err)
+	require.NoError(t, app.Run([]string{
+		"conversations", "ask", "--anonymous", "--subject-key", "open-decision", "--big-picture", "Updated context.",
+	}))
+	require.True(t, called)
+	require.Equal(t, "Updated context.", seen.GetBigPicture())
 }
 
 type notificationIngressStub struct{ sendCalled *bool }

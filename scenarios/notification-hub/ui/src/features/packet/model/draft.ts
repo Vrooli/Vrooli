@@ -27,6 +27,8 @@ export interface PacketDraft {
   /** The main answer: an option key, or "other". */
   answer: string;
   note: string;
+  /** Last explainer note staged in this draft, used to preserve operator edits. */
+  stagedExplainerNote?: string;
   responses: Record<string, ResponseDraft>;
   attachmentNotes: AttachmentNoteDraft[];
   answerChanges: Record<string, { label: string; value: unknown }>;
@@ -89,7 +91,8 @@ export function normalizeDraft(value: unknown): PacketDraft | null {
       ? [{ name: item.name, sha256: item.sha256, mediaType: item.mediaType, sizeBytes: item.sizeBytes }]
       : [])
     : [];
-  return { answer: value.answer, note: value.note, responses, attachmentNotes, answerChanges, answerImages, answerAttachments };
+  const stagedExplainerNote = textOf(value.stagedExplainerNote);
+  return { answer: value.answer, note: value.note, ...(stagedExplainerNote ? { stagedExplainerNote } : {}), responses, attachmentNotes, answerChanges, answerImages, answerAttachments };
 }
 
 /** The draft with one question's response replaced. */

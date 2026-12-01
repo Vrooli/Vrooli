@@ -84,7 +84,8 @@ describe("Updates page", () => {
     renderWithProviders(<DashboardPage />);
 
     const page = await screen.findByTestId(selectors.pages.dashboard);
-    for (const value of ["Welcome", "Hello", "agent-manager", "Pending", "Held", "Routed", "Delivered", "Failed", "Unroutable", "Suppressed", "Unknown status", "A delivery adapter accepted the payload"]) {
+    expect(screen.queryByText("agent-manager", { exact: true })).not.toBeInTheDocument();
+    for (const value of ["Welcome", "Hello", "Pending", "Held", "Routed", "Accepted by delivery service", "Failed", "Unroutable", "Suppressed", "Unknown status", "The delivery service accepted the notification"]) {
       expect(page).toHaveTextContent(value);
     }
     expect(page).not.toHaveTextContent("raw adapter failure sentinel");
@@ -92,7 +93,8 @@ describe("Updates page", () => {
     const decisionLink = await screen.findByRole("link", { name: "Open decision" });
     expect(decisionLink).toHaveAttribute("href", "/asks/ask-1");
     expect(decisionLink).toHaveClass("min-h-11", "inline-flex");
-    expect(screen.getAllByRole("link", { name: "Delivery details" })).toHaveLength(9);
+    expect(screen.getAllByRole("link", { name: "Open update" })).toHaveLength(8);
+    expect(screen.getByRole("link", { name: "Delivery details" })).toHaveAttribute("href", "/delivery/delivered");
     expect(screen.queryByRole("link", { name: /Open decision/ })).toHaveAttribute("href", "/asks/ask-1");
     expect(screen.queryByRole("button", { name: /read|acknowledge/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/timeline/i)).not.toBeInTheDocument();
@@ -109,7 +111,21 @@ describe("Updates page", () => {
 
     expect(await screen.findByTestId(selectors.pages.dashboard)).toHaveTextContent("Informational update");
     expect(screen.queryByRole("link", { name: "Open decision" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Delivery details" })).toHaveAttribute("href", "/delivery/notification-1");
+    expect(screen.getByRole("link", { name: "Open update" })).toHaveAttribute("href", "/delivery/notification-1");
+  });
+
+  it("renders the reminder inbox link as readable text", async () => {
+    getTimeline.mockResolvedValue({ notifications: [{
+      id: "steward-reminder",
+      title: "Steward decision inbox reminder",
+      body: "No reply is needed. [Open Needs you](https://notification-hub.itsagitime.com/asks)",
+      state: NotificationState.DELIVERED,
+    }] } as never);
+    renderWithProviders(<DashboardPage />);
+
+    expect(await screen.findByRole("link", { name: "Open Needs you" })).toHaveAttribute("href", "https://notification-hub.itsagitime.com/asks");
+    expect(screen.getByText("No reply is needed.", { exact: false })).toBeInTheDocument();
+    expect(screen.queryByText(/\[Open Needs you\]/)).not.toBeInTheDocument();
   });
 
   it("finds the exact ask identity throughout the bounded returned lookup", async () => {

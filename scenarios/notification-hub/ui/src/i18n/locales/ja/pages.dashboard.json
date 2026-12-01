@@ -8,6 +8,7 @@
   "stale": "以前に読み込んだ内容を表示しています。更新に失敗しました。",
   "askLinksUnavailable": "どの更新に判断が紐づくか確認できないため、判断へのリンクを非表示にしています。",
   "untitled": "更新",
+  "openUpdate": "更新を開く",
   "deliveryDetails": "配信の詳細",
   "openDecision": "判断を開く",
   "emptyDetail": "エージェントから何か届くと、ここに表示されます。",

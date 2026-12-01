@@ -10,6 +10,11 @@ import (
 // producer. A re-send under the same subject key replaces it by this name.
 const InlineExplainerName = "decision.html"
 
+func inlineExplainerDigest(page string) string {
+	sum := sha256.Sum256([]byte(page))
+	return hex.EncodeToString(sum[:])
+}
+
 // storeInlineExplainer turns an inline page into the ask's explainer
 // attachment: the bytes go to the blob store like an uploaded file, and the
 // rest of the packet path (limits, the explainer rules, revisions) treats it
@@ -21,8 +26,7 @@ func (s *Service) storeInlineExplainer(ctx context.Context, spec AskSpec, check 
 	if page == "" {
 		return spec, nil
 	}
-	sum := sha256.Sum256([]byte(page))
-	sha := hex.EncodeToString(sum[:])
+	sha := inlineExplainerDigest(page)
 	if !check {
 		if _, err := s.PutAttachmentBlob(ctx, sha, "text/html", []byte(page)); err != nil {
 			return spec, []PacketWarning{attachmentWarning(WarnAttachmentBlobMissing, "explainer_html",

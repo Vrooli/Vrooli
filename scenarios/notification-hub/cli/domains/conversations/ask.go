@@ -17,6 +17,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/conversations"
+	connectv1 "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/conversations/conversations_v1connect"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
@@ -451,6 +452,14 @@ func givenSeconds(ctx cliapp.RunContext, seconds int32) *int32 {
 }
 
 func (s *service) ask(ctx cliapp.RunContext) error {
+	requestClient, uploadClient := s.client, s.uploadClient
+	if ctx.BoolFlag("anonymous") {
+		if ctx.BoolFlag("and-wait") {
+			return fmt.Errorf("--anonymous cannot be combined with --and-wait: anonymous publishing does not grant read access")
+		}
+		requestClient = s.anonymousClient(s.requestTimeout)
+		uploadClient = s.anonymousClient(uploadTimeout)
+	}
 	if ctx.BoolFlag("dry-run") && ctx.BoolFlag("and-wait") {
 		return fmt.Errorf("--dry-run creates no ask, so there is nothing to wait for; drop --and-wait (or drop --dry-run to send the ask and wait)")
 	}
@@ -460,15 +469,15 @@ func (s *service) ask(ctx cliapp.RunContext) error {
 	}
 	req := built.req
 	if ctx.BoolFlag("dry-run") {
-		return s.dryRun(ctx, built)
+		return dryRun(requestClient, ctx, built)
 	}
 	// A blob that fails to upload must not stop the decision from reaching the
 	// operator: the Hub leaves out an attachment it does not hold and says so in
 	// the packet check.
-	if err := s.uploadPacket(built.packet, ctx); err != nil {
+	if err := uploadPacket(uploadClient, built.packet, ctx); err != nil {
 		fmt.Fprintf(ctx.Stderr(), "Warning: %v\n  The ask is sent anyway; the Hub leaves out attachments it does not hold.\n", err)
 	}
-	resp, callErr := s.client.Ask(context.Background(), connect.NewRequest(req))
+	resp, callErr := requestClient.Ask(context.Background(), connect.NewRequest(req))
 	if callErr != nil {
 		return askError(callErr, req)
 	}
@@ -494,12 +503,12 @@ func (s *service) ask(ctx cliapp.RunContext) error {
 }
 
 // uploadPacket stores every file of the packet the Hub does not hold yet.
-func (s *service) uploadPacket(pkt *packet, ctx cliapp.RunContext) error {
+func uploadPacket(client connectv1.ConversationsServiceClient, pkt *packet, ctx cliapp.RunContext) error {
 	var files []localFile
 	for _, att := range pkt.attachments {
 		files = append(files, att.files()...)
 	}
-	return uploader{client: s.uploadClient, progress: ctx.Stderr()}.upload(context.Background(), files)
+	return uploader{client: client, progress: ctx.Stderr()}.upload(context.Background(), files)
 }
 
 func (s *service) requestContext(ctx cliapp.RunContext) error {
@@ -594,8 +603,8 @@ func readResponsesFile(path string) (answerFile, error) {
 // is given each attachment's SHA-256 and size, and the content of the two kinds
 // of file it reads (the explainer page and the Markdown a review follows), which
 // the Hub reads from the request and keeps nowhere.
-func (s *service) dryRun(ctx cliapp.RunContext, built askRequest) error {
-	resp, callErr := s.client.CheckAsk(context.Background(), connect.NewRequest(&v1.CheckAskRequest{
+func dryRun(client connectv1.ConversationsServiceClient, ctx cliapp.RunContext, built askRequest) error {
+	resp, callErr := client.CheckAsk(context.Background(), connect.NewRequest(&v1.CheckAskRequest{
 		Ask: built.req, FileContents: checkedContents(built),
 	}))
 	if callErr != nil {
@@ -618,7 +627,7 @@ func (s *service) dryRun(ctx cliapp.RunContext, built askRequest) error {
 	}
 	if err := ctx.RenderList(cliapp.ListReport{
 		Summary:        summary,
-		ResultsHeading: "Notification the operator would get",
+		ResultsHeading: "Web Push preview (where decision details are allowed)",
 		Results:        []string{"Title: " + msg.GetPushTitle(), "Body:\n    " + body},
 		RetrievalHints: []string{dryRunNextStep(msg.GetWarnings())},
 	}); err != nil {

@@ -140,3 +140,83 @@ func TestNativeConsent_GivenTheRequestHasItsDecisionAsk_ThenItsNoticeIsNotListed
 	require.Len(t, page.Consents, 1)
 	require.Equal(t, notice, page.Consents[0].AuthorizationID)
 }
+
+func TestNativeConsentPresentationRevisionKeepsOriginalRequest(t *testing.T) {
+	ctx := context.Background()
+	s, _ := testService(t)
+	id := uuid.NewString()
+	spec := hub.AskSpec{
+		Recipient: "alice", Source: "agent-manager", SourceEventType: "agent_manager.authorization_consent.decision_requested.v1",
+		SubjectKey: "consent:" + id, Correlation: map[string]string{"authorization_id": id},
+		ContextURL: "https://agent-manager.example.test/api/v1/authorizations/" + id + "/approve",
+		Body:       "One bounded permission request.", SensitivityLabel: "private",
+		Question: "Allow it?", Options: []hub.AskOption{{Key: "approve", Label: "Allow"}, {Key: "decline", Label: "Don't"}},
+		Deadline: time.Now().UTC().Truncate(time.Second).Add(time.Hour), DeadlineSpecified: true, IdempotencyKey: "original",
+	}
+	first, err := s.AskDecision(ctx, spec, "")
+	require.NoError(t, err)
+
+	changed := spec
+	changed.IdempotencyKey = "changed-deadline"
+	changed.Deadline = changed.Deadline.Add(time.Hour)
+	_, err = s.AskDecision(ctx, changed, "")
+	require.ErrorIs(t, err, hub.ErrAskIdentityConflict)
+
+	spec.Question = "Review this request?"
+	spec.IdempotencyKey = "revised"
+	revised, err := s.AskDecision(ctx, spec, "")
+	require.NoError(t, err)
+	require.Equal(t, hub.AskUpdated, revised.Outcome)
+	require.Equal(t, first.Ask.ID, revised.Ask.ID)
+	require.Equal(t, first.Ask.Deadline, revised.Ask.Deadline)
+
+	_, err = s.DismissAsk(ctx, first.Ask.ID, "alice", "closed")
+	require.NoError(t, err)
+	spec.IdempotencyKey = "after-dismissal"
+	spec.Question = "Review updated wording?"
+	suppressed, err := s.AskDecision(ctx, spec, "")
+	require.NoError(t, err)
+	require.Equal(t, hub.AskSuppressed, suppressed.Outcome)
+	require.Equal(t, first.Ask.ID, suppressed.Ask.ID)
+	require.Equal(t, hub.AskDismissed, suppressed.Ask.State)
+}
+
+func TestNativeConsentReconciliationUsesVerifiedSourceState(t *testing.T) {
+	ctx := context.Background()
+	s, _ := testService(t)
+	reader := &consentReader{statuses: map[string]hub.NativeConsentStatus{}}
+	s.SetNativeConsentReader(reader)
+	for _, tc := range []struct{ state, want string }{
+		{"expired", hub.AskWithdrawn},
+		{"session_ended", hub.AskWithdrawn},
+		{"pending", hub.AskPending},
+		{"unavailable", hub.AskPending},
+	} {
+		t.Run(tc.state, func(t *testing.T) {
+			id := uuid.NewString()
+			spec := hub.AskSpec{
+				Recipient: "alice", Source: "agent-manager", SourceEventType: "agent_manager.authorization_consent.decision_requested.v1",
+				SubjectKey: "consent:" + id, Correlation: map[string]string{"authorization_id": id},
+				ContextURL: "https://agent-manager.example.test/api/v1/authorizations/" + id + "/approve",
+				Body:       "One bounded permission request.", SensitivityLabel: "private",
+				Question: "Allow it?", Options: []hub.AskOption{{Key: "approve", Label: "Allow"}, {Key: "decline", Label: "Dismiss"}},
+				Deadline: time.Now().Add(time.Hour), DeadlineSpecified: true, IdempotencyKey: id,
+			}
+			raised, err := s.AskDecision(ctx, spec, "")
+			require.NoError(t, err)
+			reader.mu.Lock()
+			if tc.state != "unavailable" {
+				reader.statuses[id] = hub.NativeConsentStatus{AuthorizationID: id, State: tc.state}
+			}
+			reader.mu.Unlock()
+			require.NoError(t, s.ReconcileNativeConsentAsks(ctx))
+			current, err := s.GetAsk(ctx, raised.Ask.ID)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, current.State)
+			if tc.state == "expired" {
+				require.Contains(t, current.Reason, "expired in Agent Manager")
+				require.Empty(t, current.Answer)
+			}
+		})
+	}
+}

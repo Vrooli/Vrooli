@@ -6,7 +6,6 @@ import {
   EXPLAINER_BASE_CSS,
   EXPLAINER_CSP,
   INLINE_FILE_LIMIT,
-  OPEN_PLACEHOLDER,
   buildExplainerDocument,
   findReferences,
   planInlining,
@@ -131,12 +130,22 @@ describe("buildExplainerDocument", () => {
     const doc = parse(
       buildExplainerDocument('<video src="huge.mp4" poster="set-a.png"></video><a href="huge.mp4">get</a>', options({ dataUrls: new Map([["set-a.png", "data:image/png;base64,AAA"]]), deferred })),
     );
-    const video = doc.querySelector("video");
-    expect(video?.getAttribute("src")).toBe(OPEN_PLACEHOLDER);
-    expect(video?.getAttribute("data-hub-open")).toBe("huge.mp4");
-    expect(video?.getAttribute("poster")).toBe("data:image/png;base64,AAA");
+    expect(doc.querySelector("video")).toBeNull();
+    const button = doc.querySelector("button");
+    expect(button?.getAttribute("data-hub-open")).toBe("huge.mp4");
+    expect(button?.querySelector("img")?.getAttribute("src")).toBe("data:image/png;base64,AAA");
     expect(doc.querySelector("a")?.getAttribute("href")).toBe("#");
     expect(doc.querySelector("a")?.getAttribute("data-hub-open")).toBe("huge.mp4");
+  });
+
+  it("defers even small media and exposes nested source tags as viewer actions", () => {
+    const clip = { name: "short.mp4", mediaType: "video/mp4", folder: false, sizeBytes: 100, entries: [] };
+    const html = '<video controls aria-label="Play the short film"><source src="short.mp4"></video>';
+    const plan = planInlining(findReferences(html, [clip]));
+    expect(plan.inline).toEqual([]);
+    const doc = parse(buildExplainerDocument(html, options(plan)));
+    expect(doc.querySelector("button")?.textContent).toBe("Play the short film");
+    expect(doc.querySelector("button")?.getAttribute("data-hub-open")).toBe("short.mp4");
   });
 
   it("names a file inside a folder as name/path when it opens the viewer", () => {

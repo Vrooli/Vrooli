@@ -49,6 +49,12 @@ func (s *recordingSender) Send(_ context.Context, _ hub.PushSubscription, messag
 
 type goneSender struct{}
 
+type callbackPushSender func(context.Context, hub.PushSubscription, hub.PushMessage) (string, error)
+
+func (f callbackPushSender) Send(ctx context.Context, sub hub.PushSubscription, msg hub.PushMessage) (string, error) {
+	return f(ctx, sub, msg)
+}
+
 func (goneSender) Send(context.Context, hub.PushSubscription, hub.PushMessage) (string, error) {
 	return "", goneTestError{}
 }
@@ -157,6 +163,102 @@ func TestSend_IsIdempotentAndLeavesDurableTerminalState(t *testing.T) {
 	require.Contains(t, reason, "no recipient configured")
 }
 
+func TestDeliverForRecipientRetriesOnlyOpenUnroutableDecisions(t *testing.T) {
+	service, _ := testService(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	service.SetClockForTest(fixedClock{now: now})
+	spec := decisionSpec(now, "retry-open-decision")
+	open, _, err := service.AskWithSpec(ctx, spec)
+	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		n, _, err := service.Get(ctx, open.NotificationID)
+		return err == nil && n.State == "unroutable"
+	}, asyncWait, 10*time.Millisecond)
+
+	settled, _, err := service.AskWithSpec(ctx, decisionSpec(now, "retry-settled-decision"))
+	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		n, _, err := service.Get(ctx, settled.NotificationID)
+		return err == nil && n.State == "unroutable"
+	}, asyncWait, 10*time.Millisecond)
+	_, err = service.WithdrawAsk(ctx, settled.ID, "No longer needed")
+	require.NoError(t, err)
+
+	sender := &recordingSender{}
+	service.SetPushSender(sender)
+	registerSubscription(t, service, open.Recipient)
+	require.ErrorIs(t, service.DeliverForRecipient(ctx, open.NotificationID, "wrong-recipient"), hub.ErrNotFound)
+	require.NoError(t, service.Process(ctx, open.NotificationID))
+	require.NoError(t, service.DeliverForRecipient(ctx, settled.NotificationID, settled.Recipient))
+	require.Zero(t, sender.attempts)
+
+	lateDelivery := now.Add(2 * time.Hour)
+	service.SetClockForTest(fixedClock{now: lateDelivery})
+	require.NoError(t, service.ProcessEscalations(ctx))
+	beforeRetry, err := service.GetAsk(ctx, open.ID)
+	require.NoError(t, err)
+	require.True(t, beforeRetry.Open(), "no receipt means the overdue default is withheld")
+	require.Empty(t, beforeRetry.DefaultAppliedAt)
+
+	require.NoError(t, service.DeliverForRecipient(ctx, open.NotificationID, open.Recipient))
+	require.NoError(t, service.DeliverForRecipient(ctx, open.NotificationID, open.Recipient))
+	record, receipts, err := service.Get(ctx, open.NotificationID)
+	require.NoError(t, err)
+	require.Equal(t, "delivered", record.State)
+	require.Len(t, receipts, 1)
+	require.Equal(t, 1, sender.attempts)
+	require.Equal(t, spec.Question, sender.messages[0].Title)
+	require.True(t, strings.HasPrefix(sender.messages[0].Body, "Recommended: Re-aim at quality"))
+	require.Equal(t, "Decision required", record.Title)
+	ask, err := service.GetAsk(ctx, open.ID)
+	require.NoError(t, err)
+	require.True(t, ask.Open())
+	require.Equal(t, open.RevisionCount, ask.RevisionCount)
+
+	eligible := lateDelivery.Add(hub.DefaultAskDefaultFloor)
+	service.SetClockForTest(fixedClock{now: eligible.Add(-time.Second)})
+	require.NoError(t, service.ProcessEscalations(ctx))
+	ask, err = service.GetAsk(ctx, open.ID)
+	require.NoError(t, err)
+	require.True(t, ask.Open(), "the first late delivery starts the minimum response window")
+
+	service.SetClockForTest(fixedClock{now: eligible})
+	require.NoError(t, service.ProcessEscalations(ctx))
+	ask, err = service.GetAsk(ctx, open.ID)
+	require.NoError(t, err)
+	require.Equal(t, hub.AskDefaulted, ask.State)
+}
+
+func TestDeliveryRetryHonorsUndeliveredExpiryBeforeSweep(t *testing.T) {
+	service, _ := testService(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	service.SetClockForTest(fixedClock{now: now})
+	ask, _, err := service.AskWithSpec(ctx, decisionSpec(now, "retry-expired-before-sweep"))
+	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		n, _, err := service.Get(ctx, ask.NotificationID)
+		return err == nil && n.State == "unroutable"
+	}, asyncWait, 10*time.Millisecond)
+	require.True(t, ask.Open())
+
+	sender := &recordingSender{}
+	service.SetPushSender(sender)
+	registerSubscription(t, service, ask.Recipient)
+	deadline, err := time.Parse(time.RFC3339Nano, ask.Deadline)
+	require.NoError(t, err)
+	service.SetClockForTest(fixedClock{now: deadline.Add(7 * 24 * time.Hour)})
+
+	require.NoError(t, service.DeliverForRecipient(ctx, ask.NotificationID, ask.Recipient))
+	require.Zero(t, sender.attempts)
+	require.NoError(t, service.ProcessEscalations(ctx))
+	expired, err := service.GetAsk(ctx, ask.ID)
+	require.NoError(t, err)
+	require.Equal(t, hub.AskExpired, expired.State)
+	require.Empty(t, expired.DefaultAppliedAt)
+}
+
 func TestListDeliveryAttemptsForRecipientIsBoundedAndScoped(t *testing.T) {
 	service, db := testService(t)
 	id := insertPending(t, db, "alice", "private body", "private")
@@ -233,10 +335,74 @@ func TestProcess_WebPushCarriesSourceIconURL(t *testing.T) {
 	require.Equal(t, "https://web-console.example/public/icon-192.png", sender.messages[0].Icon)
 }
 
+func TestBrowserPushTestTargetsOnlyTheRegisteredChimesailEndpoint(t *testing.T) {
+	service, db := testService(t)
+	ctx := context.Background()
+	endpoint := registerSubscription(t, service, "alice")
+	sender := &recordingSender{}
+	service.SetPushSender(sender)
+	service.SetPushBudget(hub.PushBudgetConfig{Capacity: 1, RefillInterval: time.Hour})
+	require.Error(t, service.SendBrowserPushTest(ctx, "bob", endpoint))
+	require.NoError(t, service.SendBrowserPushTest(ctx, "alice", endpoint))
+	require.ErrorIs(t, service.SendBrowserPushTest(ctx, "alice", endpoint), hub.ErrPushTestRateLimited)
+	require.Len(t, sender.messages, 1)
+	require.Equal(t, "/settings/reach", sender.messages[0].URL)
+	_, err := db.ExecContext(ctx, `UPDATE push_subscriptions SET app_scenario='web-console' WHERE endpoint=?`, endpoint)
+	require.NoError(t, err)
+	require.Error(t, service.SendBrowserPushTest(ctx, "alice", endpoint))
+	require.Len(t, sender.messages, 1)
+}
+
+func TestBrowserPushTestRetiresOnlyPermanentlyRejectedEndpoints(t *testing.T) {
+	service, _ := testService(t)
+	ctx := context.Background()
+	endpoint := registerSubscription(t, service, "alice")
+	transient := errors.New("provider unavailable")
+	service.SetPushSender(&recordingSender{errors: []error{transient, goneTestError{}}})
+	require.ErrorIs(t, service.SendBrowserPushTest(ctx, "alice", endpoint), transient)
+	device, err := service.CurrentPushDevice(ctx, "alice", endpoint)
+	require.NoError(t, err)
+	require.NotEmpty(t, device)
+
+	require.ErrorIs(t, service.SendBrowserPushTest(ctx, "alice", endpoint), hub.ErrPushTestSubscriptionExpired)
+	device, err = service.CurrentPushDevice(ctx, "alice", endpoint)
+	require.NoError(t, err)
+	require.Empty(t, device)
+}
+
+func TestProcessRetriesARegistrationRefreshedDuringProviderRetirement(t *testing.T) {
+	service, db := testService(t)
+	ctx := context.Background()
+	endpoint := registerSubscription(t, service, "alice")
+	attempts := 0
+	service.SetPushSender(callbackPushSender(func(ctx context.Context, sub hub.PushSubscription, _ hub.PushMessage) (string, error) {
+		attempts++
+		require.Equal(t, endpoint, sub.Endpoint)
+		if attempts == 1 {
+			_, err := db.ExecContext(ctx, `UPDATE push_subscriptions SET auth='renewed', updated_at='new-version' WHERE endpoint=?`, endpoint)
+			require.NoError(t, err)
+			return "", goneTestError{}
+		}
+		require.Equal(t, "renewed", sub.Auth)
+		return "accepted", nil
+	}))
+	id := insertPending(t, db, "alice", "hello", "public")
+	require.NoError(t, service.Process(ctx, id))
+	require.Equal(t, 2, attempts)
+	notification, _, err := service.Get(ctx, id)
+	require.NoError(t, err)
+	require.Equal(t, "delivered", notification.State)
+}
+
 // [REQ:NOTIFICA-P0-001][REQ:NOTIFICA-P0-014][REQ:NOTIFICA-P0-015]
 func TestProcess_RemovesGoneSubscription(t *testing.T) {
 	service, db := testService(t)
 	endpoint := registerSubscription(t, service, "alice")
+	ctx := context.Background()
+	devices, err := service.ListDevices(ctx, "alice")
+	require.NoError(t, err)
+	require.Len(t, devices, 1)
+	require.Equal(t, []string{"web_push"}, devices[0].Channels)
 	service.SetPushSender(goneSender{})
 	id := insertPending(t, db, "alice", "hello", "public")
 
@@ -244,6 +410,10 @@ func TestProcess_RemovesGoneSubscription(t *testing.T) {
 	var subscriptions int
 	require.NoError(t, db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM push_subscriptions WHERE endpoint = ?`, endpoint).Scan(&subscriptions))
 	require.Zero(t, subscriptions)
+	devices, err = service.ListDevices(ctx, "alice")
+	require.NoError(t, err)
+	require.Len(t, devices, 1)
+	require.Empty(t, devices[0].Channels, "a retired endpoint must not confirm browser enrollment")
 	n, _, err := service.Get(context.Background(), id)
 	require.NoError(t, err)
 	require.Equal(t, "failed", n.State)
@@ -644,6 +814,12 @@ func TestRegisterPushSubscription_ReEnableRefreshesEndpoint(t *testing.T) {
 	require.NoError(t, service.RegisterPushSubscription(ctx, "alice", hub.PushSubscription{
 		Endpoint: "https://web.push.apple.com/old", P256DH: "k1", Auth: "a1", Origin: origin,
 	}))
+	addresses, err := service.ListChannelAddresses(ctx, "alice")
+	require.NoError(t, err)
+	require.Len(t, addresses, 1)
+	addresses[0].ApprovedLabels = []string{"public"}
+	_, err = service.UpdateChannelAddress(ctx, "alice", addresses[0])
+	require.NoError(t, err)
 	// Second enable: same origin (same device name), brand-new endpoint.
 	require.NoError(t, service.RegisterPushSubscription(ctx, "alice", hub.PushSubscription{
 		Endpoint: "https://web.push.apple.com/new", P256DH: "k2", Auth: "a2", Origin: origin,
@@ -662,6 +838,22 @@ func TestRegisterPushSubscription_ReEnableRefreshesEndpoint(t *testing.T) {
 		`SELECT device_id FROM push_subscriptions WHERE recipient_id=(SELECT id FROM recipients WHERE subject=?) AND endpoint=?`,
 		"alice", "https://web.push.apple.com/new").Scan(&boundDevice))
 	require.NotEmpty(t, boundDevice)
+	addresses, err = service.ListChannelAddresses(ctx, "alice")
+	require.NoError(t, err)
+	require.Len(t, addresses, 1)
+	require.Equal(t, "https://web.push.apple.com/new", addresses[0].Address)
+	require.Equal(t, []string{"public"}, addresses[0].ApprovedLabels)
+
+	// A Chimesail registration must not replace the address with an endpoint
+	// that belongs to a paired app.
+	_, err = db.ExecContext(ctx, `UPDATE push_subscriptions SET app_scenario='web-console' WHERE endpoint=?`, "https://web.push.apple.com/old")
+	require.NoError(t, err)
+	require.ErrorIs(t, service.RegisterPushSubscription(ctx, "alice", hub.PushSubscription{
+		Endpoint: "https://web.push.apple.com/old", P256DH: "k3", Auth: "a3", Origin: origin,
+	}), hub.ErrInvalidArgument)
+	addresses, err = service.ListChannelAddresses(ctx, "alice")
+	require.NoError(t, err)
+	require.Equal(t, "https://web.push.apple.com/new", addresses[0].Address)
 }
 
 // [REQ:NOTIFICA-P1-005]

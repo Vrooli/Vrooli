@@ -144,7 +144,8 @@ func TestRevision_CheckAskPreviewsTheSameMerge(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, first.ID, check.RevisesAskID)
-	require.Contains(t, check.PushBody, "Retry tonight's backup now?")
+	require.Equal(t, "Retry tonight's backup now?", check.PushTitle)
+	require.NotContains(t, check.PushBody, check.PushTitle)
 	require.Contains(t, check.PushBody, "Recommended: Retry — the drive is mounted again", "the preview carries the kept recommendation")
 }
 

@@ -148,7 +148,7 @@ func TestConversationsCodeAndManifestDeclareTheSameArguments(t *testing.T) {
 var flagMention = regexp.MustCompile(`(?:^|[^\w-])--([a-z][a-z0-9-]*)`)
 
 // helpWords are flags every command has, or that name another tool's.
-var helpWords = map[string]bool{"json": true, "help": true, "dry-run": true, "apply": true}
+var helpWords = map[string]bool{"json": true, "help": true, "dry-run": true, "apply": true, "input": true}
 
 func TestProseNamesOnlyFlagsTheManifestDeclares(t *testing.T) {
 	known := map[string]bool{}

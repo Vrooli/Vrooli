@@ -4,7 +4,7 @@
 // and flags the worker as stale when they differ — so a worker iOS refused to
 // swap is visible instead of silent. Keep this a simple literal the panel can
 // also parse out of the served source with a regex.
-const SW_VERSION = "2026-11-14.1";
+const SW_VERSION = "2026-11-28.1";
 const CACHE_NAME = "notification-hub-app-shell-v2";
 const APP_SHELL_URLS = ["./", "./public/site.webmanifest"];
 
@@ -144,7 +144,7 @@ self.addEventListener("pushsubscriptionchange", (event) => {
     // Reuse the old subscription's options so the VAPID applicationServerKey
     // carries over; subscribing without it fails.
     const options = event.oldSubscription && event.oldSubscription.options ? event.oldSubscription.options : { userVisibleOnly: true };
-    const replacement = await self.registration.pushManager.subscribe(options);
+    const replacement = event.newSubscription || await self.registration.pushManager.subscribe(options);
     await registerWithHub(replacement.toJSON());
   })());
 });
@@ -152,15 +152,16 @@ self.addEventListener("pushsubscriptionchange", (event) => {
 // Tell the hub about a replaced subscription. The owner session cookie rides
 // along (same origin), so this works with no window open; without it the hub
 // would keep the dead endpoint and the operator would silently stop hearing.
-function registerWithHub(subscription) {
+async function registerWithHub(subscription) {
   const keys = subscription.keys || {};
   const url = new URL("vrooli.notification_hub.v1.recipients.RecipientsService/RegisterPushSubscription", self.registration.scope);
-  return fetch(url.href, {
+  const response = await fetch(url.href, {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json", "Connect-Protocol-Version": "1", "X-Vrooli-Browser-Session": "1" },
     body: JSON.stringify({ endpoint: subscription.endpoint, p256dh: keys.p256dh, auth: keys.auth, origin: new URL(self.registration.scope).origin }),
   });
+  if (!response.ok) throw new Error("Chimesail could not register the replacement push subscription");
 }
 
 self.addEventListener("fetch", (event) => {

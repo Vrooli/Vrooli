@@ -60,6 +60,7 @@ func qualityInput(spec AskSpec, warnings []PacketWarning) decisionquality.Input 
 		BigPicture:           spec.BigPicture,
 		Packet:               spec.Packet,
 		QuestionCount:        len(spec.Questions),
+		IndependentJudgment:  spec.DecisionKind == "judge",
 		Refusable:            spec.AgentSent,
 	}
 	for _, warning := range warnings {
@@ -96,7 +97,7 @@ func assessQuality(spec AskSpec, warnings []PacketWarning) decisionquality.Repor
 
 // recordQuality stores the readiness report for one ask and returns the grade
 // and JSON. A failure is the caller's to log: readiness never fails a send.
-func (s *Service) recordQuality(ctx context.Context, askID string, spec AskSpec, warnings []PacketWarning) (string, string, error) {
+func (s *Service) recordQuality(ctx context.Context, ask AskRecord, spec AskSpec, warnings []PacketWarning) (string, string, error) {
 	// A status update is read, not answered: it has no options or
 	// recommendation by construction, so the answer-shape checks do not apply.
 	if spec.Kind == "status" {
@@ -107,9 +108,14 @@ func (s *Service) recordQuality(ctx context.Context, askID string, spec AskSpec,
 	if err != nil {
 		return "", "", err
 	}
-	if _, err := s.db.ExecContext(ctx,
-		`UPDATE asks SET quality_grade=?, quality_report=? WHERE id=?`,
-		string(report.Grade), string(encoded), askID); err != nil {
+	result, err := s.db.ExecContext(ctx,
+		`UPDATE asks SET quality_grade=?, quality_report=? WHERE id=? AND revision_count=?`,
+		string(report.Grade), string(encoded), ask.ID, ask.RevisionCount)
+	if err != nil {
+		return "", "", err
+	}
+	changed, err := result.RowsAffected()
+	if err != nil || changed == 0 {
 		return "", "", err
 	}
 	return string(report.Grade), string(encoded), nil
@@ -146,11 +152,14 @@ func (s *Service) BackfillQuality(ctx context.Context, limit int) (int, error) {
 		if ctx.Err() != nil {
 			return stored, ctx.Err()
 		}
-		if _, _, err := s.ReassessStoredAsk(ctx, id); err != nil {
+		grade, _, err := s.ReassessStoredAsk(ctx, id)
+		if err != nil {
 			s.log.Printf("readiness: backfill %s: %v", id, err)
 			continue
 		}
-		stored++
+		if grade != "" {
+			stored++
+		}
 	}
 	return stored, nil
 }
@@ -169,13 +178,16 @@ func (s *Service) ReassessStoredAsk(ctx context.Context, askID string) (string, 
 	}
 	spec := specFromAsk(record, attachments)
 	warnings := s.checkPacket(ctx, spec, s.ReadAttachmentBlob, askID, record.Sender)
-	return s.recordQuality(ctx, askID, spec, warnings)
+	return s.recordQuality(ctx, record, spec, warnings)
 }
 
 // specFromAsk reconstructs the request terms the packet check reads from a
 // stored record. It is not a full AskSpec: only the fields the checks use.
 func specFromAsk(record AskRecord, attachments []AskAttachment) AskSpec {
 	return AskSpec{
+		Recipient:            record.Recipient,
+		DecisionFamily:       record.DecisionFamily,
+		DecisionKind:         record.DecisionKind,
 		Question:             record.Question,
 		Title:                record.Title,
 		Options:              record.Options,
@@ -183,6 +195,7 @@ func specFromAsk(record AskRecord, attachments []AskAttachment) AskSpec {
 		RecommendationReason: record.RecommendationReason,
 		BigPicture:           record.BigPicture,
 		TechnicalDetails:     record.TechnicalDetails,
+		ContextURL:           record.ContextURL,
 		Packet:               record.Packet,
 		Kind:                 record.Kind,
 		Source:               record.Source,
@@ -194,6 +207,8 @@ func specFromAsk(record AskRecord, attachments []AskAttachment) AskSpec {
 		Sender:               record.Sender,
 		Questions:            record.Questions,
 		Attachments:          attachments,
+		TemplateName:         record.TemplateName,
+		TemplateData:         record.TemplateData,
 		// The send path distinguishes an agent/owner direct ask from a verified
 		// scenario service by identity, and only the former may be refused. A
 		// stored record keeps the identity, so the backfill reconstructs the same

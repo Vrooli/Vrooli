@@ -152,6 +152,9 @@ func (s *Service) escalateAsk(ctx context.Context, askID, notificationID string)
 				_, _ = s.db.ExecContext(ctx, `INSERT INTO receipts (id, notification_id, channel, machine_id, provider_id, delivered_at) VALUES (?, ?, ?, ?, ?, ?)`, uuid.NewString(), n.ID, target.Channel, target.MachineID, provider, nowText)
 				break
 			}
+			if target.Channel == "web_push" && isSubscriptionGone(err) {
+				break
+			}
 			if attempt < MaxAttempts {
 				select {
 				case <-ctx.Done():

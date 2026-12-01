@@ -25,7 +25,7 @@ describe("status update answer bar", () => {
     renderWithProviders(<StatusAnswerBar ask={makeAsk({ kind: "status", options: [], state: "pending" })} draft={draft} onDraftChange={() => undefined} onRefresh={onRefresh} />);
 
     await user.click(screen.getByRole("button", { name: new RegExp(strings.packet.statusBar.sendCount) }));
-    await waitFor(() => expect(conversationsClient.answer).toHaveBeenCalledWith({ askId: "ask-1", answer: "", note: "Use the Wednesday plan.", changes: { pace: { tier: "wednesday" } }, images: [] }));
+    await waitFor(() => expect(conversationsClient.answer).toHaveBeenCalledWith({ askId: "ask-1", answer: "", note: "Use the Wednesday plan.", changes: { pace: { tier: "wednesday" } }, images: [] }, { headers: { "Hub-Answer-Revision": "0" } }));
     expect(onRefresh).toHaveBeenCalledOnce();
   });
 
@@ -35,7 +35,7 @@ describe("status update answer bar", () => {
     renderWithProviders(<StatusAnswerBar ask={makeAsk({ kind: "status", options: [], state: "pending" })} draft={draft} onDraftChange={() => undefined} onRefresh={() => undefined} />);
     expect(screen.getByRole("heading", { name: new RegExp(strings.packet.statusBar.yourChanges) })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: new RegExp(strings.packet.statusBar.sendCount) }));
-    await waitFor(() => expect(conversationsClient.answer).toHaveBeenCalledWith({ askId: "ask-1", answer: "", note: "", changes: { notes: { "measure.latency": { label: "Latency", text: "Check this", attachments: [] } } }, images: [] }));
+    await waitFor(() => expect(conversationsClient.answer).toHaveBeenCalledWith({ askId: "ask-1", answer: "", note: "", changes: { notes: { "measure.latency": { label: "Latency", text: "Check this", attachments: [] } } }, images: [] }, { headers: { "Hub-Answer-Revision": "0" } }));
   });
 
   it("shows the desktop change rail with item notes and one primary send action", () => {

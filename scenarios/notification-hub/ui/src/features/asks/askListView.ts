@@ -104,21 +104,26 @@ export const TIER_LABEL = {
   low: URGENCY_LABEL.low,
 } as const satisfies Record<AttentionTier, string>;
 
+export function decisionFamilyGroupKey(ask: Pick<Ask, "decisionFamily" | "decisionCause">): string {
+  const family = ask.decisionFamily.trim();
+  const cause = ask.decisionCause.trim();
+  return family && cause ? `family:${family}\u0000${cause}` : "";
+}
+
 /** Explicit producer family only: unclassified asks remain independent. Groups follow the first ask's list position. */
 export function groupByFamily(asks: readonly Ask[]): { key: string; cause: string; asks: Ask[] }[] {
   const groups: { key: string; cause: string; asks: Ask[] }[] = [];
   const byFamily = new Map<string, { key: string; cause: string; asks: Ask[] }>();
   for (const ask of asks) {
-    const family = ask.decisionFamily.trim();
     const cause = ask.decisionCause.trim();
-    if (!family || !cause) {
+    const key = decisionFamilyGroupKey(ask);
+    if (!key) {
       groups.push({ key: `ask:${ask.id}`, cause: "", asks: [ask] });
       continue;
     }
-    const key = `${family}\u0000${cause}`;
     let group = byFamily.get(key);
     if (!group) {
-      group = { key: family, cause, asks: [] };
+      group = { key, cause, asks: [] };
       byFamily.set(key, group);
       groups.push(group);
     }

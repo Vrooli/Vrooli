@@ -65,7 +65,7 @@
   },
   "focus": {
     "progress": "{{current}} of {{total}}",
-    "accept": "Accept recommendation",
+    "accept": "Send “{{option}}”",
     "send": "Send answer",
     "later": "Answer later",
     "openPacket": "Open the full decision",
@@ -94,7 +94,7 @@
     "permissions_one": "1 permission",
     "family": "One cause, {{count}} checks",
     "family_one": "One cause, 1 check",
-    "familyHint": "Answer both",
+    "familyHint": "Answer each",
     "questions": "This decision asks {{count}} questions.",
     "questions_one": "This decision asks 1 question.",
     "answerQuestions": "Answer {{count}} questions",

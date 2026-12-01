@@ -30,7 +30,10 @@ type service struct {
 	// it long before either. Its context is bounded by that deadline.
 	waitClient connectv1.ConversationsServiceClient
 	// uploadClient serves attachment blobs of up to 64 MiB.
-	uploadClient connectv1.ConversationsServiceClient
+	uploadClient    connectv1.ConversationsServiceClient
+	anonymousClient func(time.Duration) connectv1.ConversationsServiceClient
+	apiRoot         func() string
+	requestTimeout  time.Duration
 	// httpClient and apiBase also serve the narrow portfolio-continuity route,
 	// which is an HTTP owner operation rather than a Conversations RPC.
 	httpClient connect.HTTPClient
@@ -69,9 +72,17 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	waitHTTP = hubHTTPClient(core, waitHTTP, waitBase, 0)
 	uploadHTTP = hubHTTPClient(core, uploadHTTP, uploadBase, uploadTimeout)
 	return register(&service{
-		client:                    connectv1.NewConversationsServiceClient(h, base),
-		waitClient:                connectv1.NewConversationsServiceClient(waitHTTP, waitBase),
-		uploadClient:              connectv1.NewConversationsServiceClient(uploadHTTP, uploadBase),
+		client:         connectv1.NewConversationsServiceClient(h, base),
+		waitClient:     connectv1.NewConversationsServiceClient(waitHTTP, waitBase),
+		uploadClient:   connectv1.NewConversationsServiceClient(uploadHTTP, uploadBase),
+		requestTimeout: defaultTimeout,
+		anonymousClient: func(timeout time.Duration) connectv1.ConversationsServiceClient {
+			// The process-wide default transport forwards the run's credentials.
+			// Resolve the base here, after the CLI has parsed target selection.
+			client := anonymousHTTPClient(timeout)
+			return connectv1.NewConversationsServiceClient(client, core.APIRootBase())
+		},
+		apiRoot:                   core.APIRootBase,
 		httpClient:                h,
 		apiBase:                   base,
 		now:                       time.Now,
@@ -123,7 +134,11 @@ func register(s *service, manifest []byte) (cliapp.SubcommandGroup, error) {
 			if (askID == "") == (subjectKey == "") {
 				return fmt.Errorf("give exactly one of the ask id or --subject-key")
 			}
-			resp, callErr := s.client.Withdraw(context.Background(), connect.NewRequest(&v1.WithdrawRequest{
+			client := s.client
+			if askID != "" {
+				client = s.anonymousClient(s.requestTimeout)
+			}
+			resp, callErr := client.Withdraw(context.Background(), connect.NewRequest(&v1.WithdrawRequest{
 				AskId:      askID,
 				SubjectKey: subjectKey,
 				Reason:     ctx.Flag("reason"),
@@ -153,6 +168,11 @@ func register(s *service, manifest []byte) (cliapp.SubcommandGroup, error) {
 			return cliapp.RenderProtoList(ctx, resp.Msg, askDetailReport(resp.Msg.GetAsk()))
 		},
 		"portfolio-continuity":          s.portfolioContinuity,
+		"presentation-revision":         s.presentationRevision,
+		"queue-readiness":               s.queueReadiness,
+		"decision-family":               s.decisionFamily,
+		"report-followthrough":          s.reportFollowthrough,
+		"revise-presentation":           s.revisePresentation,
 		"stored-attachment":             s.downloadStoredAttachment,
 		"ConversationsService.ListAsks": s.list,
 	})

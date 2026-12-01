@@ -21,6 +21,7 @@ import (
 	"github.com/vrooli/api-core/databasetest"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/conversations"
 	conversationsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/conversations/conversations_v1connect"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 
 	conversationsH "notification-hub/handlers/conversations"
@@ -28,6 +29,83 @@ import (
 	"notification-hub/internal/modules"
 	"notification-hub/internal/testutil/hubtest"
 )
+
+func TestOptedInEvidenceReviewStoresSealAndOptionalRating(t *testing.T) {
+	ctx := context.Background()
+	primary := databasetest.NewSQLite(t)
+	require.NoError(t, database.EnsureSchemas(ctx, primary, modules.AllSchemas()...))
+	service := hubtest.New(t, database.NewFromPrimary(primary), nil, nil)
+	service.SetAttachmentStore(hub.StaticBlobStore(blobstore.NewFilesystemBlobStore(t.TempDir())))
+	service.SetDefaultRecipient("alice")
+	router := mux.NewRouter()
+	conversationsH.Module(service).Mount(router)
+	server := httptest.NewServer(router)
+	defer server.Close()
+	client := conversationsconnect.NewConversationsServiceClient(server.Client(), server.URL, asSubject("alice"))
+
+	observations := "Tab reached the delivery selector, recipient search, deadline picker, and preview action in order. " +
+		"Shift+Tab reversed the sequence and returned focus to the heading after the modal closed. " +
+		"Escape dismissed the calendar without changing dates. Enter opened the preview without submitting the decision. " +
+		"The narrow browser run found no focus traps, clipped focus indicators, or duplicate screen-reader announcements."
+	artifact := []byte(observations)
+	fingerprint := fmt.Sprintf("%x", sha256.Sum256(artifact))
+	_, err := service.PutAttachmentBlob(ctx, fingerprint, "text/plain", artifact)
+	require.NoError(t, err)
+	deadline := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
+	data, err := structpb.NewStruct(map[string]any{
+		"review": map[string]any{"title": "Keyboard navigation trial", "version": "v2", "date": "2026-11-30",
+			"attachment": "deliverable.txt", "sha256": fingerprint, "expires": deadline,
+			"context": observations},
+		"options": []any{
+			map[string]any{"key": "approve", "label": "Approve this version", "effect": "Record approval for this version."},
+			map[string]any{"key": "revise", "label": "Request a revision", "effect": "Record feedback for the owner."},
+		},
+	})
+	require.NoError(t, err)
+	rating := &v1.AskQuestion{Id: "rating", Type: "single_choice", Prompt: "How useful is this deliverable?"}
+	for score := 1; score <= 10; score++ {
+		value := fmt.Sprint(score)
+		rating.Choices = append(rating.Choices, &v1.AskQuestionChoice{Key: value, Label: value})
+	}
+	asked, err := client.Ask(ctx, connect.NewRequest(&v1.AskRequest{
+		Kind: "decision", Question: "Is the recorded keyboard navigation trial ready to use?",
+		BigPicture: proto.String("Review the attached version and add an optional rating or note."),
+		SubjectKey: "steward-deliverable-review/local-canary", IdempotencyKey: "isolated-review", SensitivityLabel: "private",
+		Deadline: deadline, DecisionKind: proto.String("judge"), TemplateName: "evidence-decision", TemplateData: data,
+		Options:   []*v1.AskOption{{Key: "approve", Label: "Approve this version"}, {Key: "revise", Label: "Request a revision"}},
+		Questions: []*v1.AskQuestion{rating},
+		Attachments: []*v1.AskAttachment{{Name: "deliverable.txt", Role: v1.AskAttachment_ROLE_EVIDENCE, Kind: v1.AskAttachment_KIND_FILE,
+			Sha256: fingerprint, MediaType: "text/plain", SizeBytes: int64(len(artifact))}},
+	}))
+	require.NoError(t, err)
+	id := asked.Msg.GetAskId()
+	get := func() *v1.Ask {
+		response, err := client.GetAsk(ctx, connect.NewRequest(&v1.GetAskRequest{AskId: id}))
+		require.NoError(t, err)
+		return response.Msg.GetAsk()
+	}
+	stored := get()
+	require.Equal(t, "isolated-review", stored.GetRequesterRef())
+	require.Equal(t, data.AsMap(), stored.GetTemplateData().AsMap())
+	require.Len(t, stored.GetQuestions(), 1)
+	require.True(t, proto.Equal(rating, stored.GetQuestions()[0]))
+	require.False(t, stored.GetQuestions()[0].GetRequired())
+	require.Len(t, stored.GetAttachments(), 2)
+	require.Equal(t, "decision.html", stored.GetAttachments()[0].GetName())
+	require.Equal(t, v1.AskAttachment_ROLE_EXPLAINER, stored.GetAttachments()[0].GetRole())
+	require.Equal(t, fingerprint, stored.GetAttachments()[1].GetSha256())
+
+	note := "  Tab order reads well.\nKeep the button labels.  "
+	_, err = client.Answer(ctx, connect.NewRequest(&v1.AnswerRequest{
+		AskId: id, Answer: "approve", Note: note,
+		Responses: []*v1.AskQuestionResponse{{QuestionId: "rating", Selected: []string{"8"}}},
+	}))
+	require.NoError(t, err)
+	answered := get()
+	require.Equal(t, "approve", answered.GetAnswer())
+	require.Equal(t, note, answered.GetNote())
+	require.Equal(t, []string{"8"}, answered.GetResponses()[0].GetSelected())
+}
 
 func TestStatusUpdateStoresSteeringImagesAndSubjectRecurrence(t *testing.T) {
 	ctx := context.Background()

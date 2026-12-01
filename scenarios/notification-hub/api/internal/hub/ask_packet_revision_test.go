@@ -204,7 +204,7 @@ func TestCheckAsk_ARevisionPreviewsTheMergedAskAndMarksWhatIsCarriedOver(t *test
 	check, err := env.service.CheckAsk(context.Background(), revision, hub.CheckInput{})
 	require.NoError(t, err)
 	require.Equal(t, first.Ask.ID, check.RevisesAskID)
-	require.Contains(t, check.PushBody, first.Ask.Question, "the preview carries the kept question")
+	require.Equal(t, first.Ask.Question, check.PushTitle, "the preview carries the kept question")
 	require.True(t, findWarning(t, check.Warnings, "missing_big_picture").CarriedOver, "the open ask already lacked a big picture, and this revision did not touch it")
 }
 

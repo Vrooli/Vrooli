@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { conversationsClient, identityClient, recipientsClient, registerBrowserPushSubscription, sessionFetch } from "./notifications";
+import { conversationsClient, identityClient, PushWorkerNotReadyError, recipientsClient, registerBrowserPushSubscription, sessionFetch } from "./notifications";
 import { advanceSessionGeneration } from "./sessionGeneration";
 
 describe("browser push registration", () => {
@@ -41,6 +41,22 @@ describe("browser push registration", () => {
     });
   });
 
+  it("ends enrollment without registering when the worker never activates", async () => {
+    vi.useFakeTimers();
+    try {
+      Object.defineProperty(navigator, "serviceWorker", {
+        configurable: true,
+        value: { ready: new Promise(() => {}) },
+      });
+      const check = expect(registerBrowserPushSubscription(new Uint8Array([1]))).rejects.toBeInstanceOf(PushWorkerNotReadyError);
+      await vi.advanceTimersByTimeAsync(8_000);
+      await check;
+      expect(register).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("rejects a provider response that omits encryption keys", async () => {
     Object.defineProperty(navigator, "serviceWorker", {
       configurable: true,
@@ -57,6 +73,27 @@ describe("browser push registration", () => {
       "browser returned an incomplete push subscription",
     );
     expect(register).not.toHaveBeenCalled();
+  });
+
+  it("replaces a retired local subscription before registering the new endpoint", async () => {
+    const unsubscribe = vi.fn().mockResolvedValue(true);
+    const subscribe = vi.fn().mockImplementation(() => {
+      expect(unsubscribe).toHaveBeenCalledOnce();
+      return { toJSON: () => ({
+        endpoint: "https://push.example/replacement",
+        keys: { p256dh: "client-key", auth: "client-auth" },
+      }) };
+    });
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: { ready: Promise.resolve({
+        pushManager: { getSubscription: vi.fn().mockResolvedValue({ unsubscribe }), subscribe },
+      }) },
+    });
+
+    await registerBrowserPushSubscription(new Uint8Array([1]), true);
+
+    expect(register).toHaveBeenCalledWith(expect.objectContaining({ endpoint: "https://push.example/replacement" }));
   });
 
   it("announces an expired owner session on a protected API 401", async () => {

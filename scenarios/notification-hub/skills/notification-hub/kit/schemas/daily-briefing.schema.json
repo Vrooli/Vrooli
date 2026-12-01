@@ -13,6 +13,33 @@
       "const": "daily-briefing",
       "description": "Optional self-identification; when present must be 'daily-briefing'."
     },
+    "attention": {
+      "type": "object",
+      "description": "Current operator decisions and research follow-up linked to its owner.",
+      "required": ["summary", "actions", "exceptions", "exception_count"],
+      "additionalProperties": false,
+      "properties": {
+        "summary": {"type": "string", "description": "Counts by delivery and follow-through state."},
+        "note": {"type": "string", "description": "Source coverage limitation, if observed."},
+        "actions": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/attentionItem"}, "description": "Highest-priority operator actions."},
+        "exceptions": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/attentionItem"}, "description": "Highest-priority research and decision follow-up assigned to owners."},
+        "recent": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/attentionItem"}, "description": "Most recent verified research closeouts recorded within 24 hours."},
+        "answer_outcomes": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/attentionItem"}, "description": "Recent operator answers whose actions were applied or whose records need no further work."},
+        "deliverables": {
+          "type": "object",
+          "description": "Private view of owner deliverables and their review delivery.",
+          "required": ["summary", "recent", "ready", "follow_up"],
+          "additionalProperties": false,
+          "properties": {
+            "summary": {"type": "string", "description": "Delivery and review counts or an unavailable source notice."},
+            "recent": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/attentionItem"}, "description": "Recent verified versions with the owner and review status."},
+            "ready": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/attentionItem"}, "description": "Open exact-version Hub reviews."},
+            "follow_up": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/attentionItem"}, "description": "Deliverable review exceptions with the responsible owner."}
+          }
+        },
+        "exception_count": {"type": "integer", "minimum": 0, "description": "Total research follow-up items in the source view."}
+      }
+    },
     "meta": {
       "type": "object",
       "required": [
@@ -884,6 +911,17 @@
     }
   },
   "$defs": {
+    "attentionItem": {
+      "type": "object",
+      "description": "One decision or research follow-up item.",
+      "required": ["title", "detail"],
+      "additionalProperties": false,
+      "properties": {
+        "title": {"type": "string", "description": "The question or the affected workstream."},
+        "detail": {"type": "string", "description": "Likely effect of the decision or owner and next date for follow-up."},
+        "askId": {"type": "string", "minLength": 1, "description": "Private Hub conversation identity where there is an answerable copy."}
+      }
+    },
     "source": {
       "type": "object",
       "description": "Data provenance for one section, shown as a badge. 'unavailable' replaces the section's chart with a plain notice.",

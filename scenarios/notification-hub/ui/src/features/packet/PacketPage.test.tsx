@@ -174,6 +174,20 @@ describe("root reauthentication entry", () => {
 });
 
 describe("a plain decision", () => {
+  it.each(["Decision needed: Should we add the cleanup result…", "Decision required"])(
+    "shows the full decision question once with delivery title %s", async (title) => {
+      const question = "Should we add the cleanup result to the project’s disk-space tracker?";
+      vi.mocked(conversationsClient.getAsk).mockResolvedValue({
+        ask: makeAsk({ question, title }),
+      } as never);
+      renderAsk();
+
+      expect(await screen.findByRole("heading", { name: question })).toBeInTheDocument();
+      expect(screen.getAllByText(question, { exact: true })).toHaveLength(1);
+      expect(screen.queryByText(title, { exact: true })).not.toBeInTheDocument();
+    },
+  );
+
   it("allows recipient-scoped reads without a session but requires one to answer", async () => {
     vi.mocked(identityClient.getSession).mockResolvedValue({ signedIn: false } as never);
     vi.mocked(conversationsClient.getAsk).mockResolvedValue({ ask: makeAsk() } as never);
@@ -272,7 +286,7 @@ describe("a plain decision", () => {
     expect(options.map((option) => option.getAttribute("data-option-key"))).toEqual(["re-aim", "close", "other"]);
     expect(options.every((option) => !(option as HTMLInputElement).checked)).toBe(true);
     expect(within(options[0]!.parentElement!).getByText(text.form.recommended)).toBeInTheDocument();
-    expect(screen.getByTestId(selectors.asks.defaultNotice)).toHaveTextContent("Re-aim at quality applies in 3 h");
+    expect(screen.getByTestId(selectors.asks.defaultNotice)).toHaveTextContent("this option applies in 3 h");
     expect(send()).toBeDisabled();
   });
 
@@ -310,7 +324,7 @@ describe("a plain decision", () => {
     await user.click(send());
 
     await waitFor(() =>
-      expect(conversationsClient.answer).toHaveBeenCalledWith({ askId: "ask-1", answer: "other", note: "Keep it open and narrow the scope.", responses: [], attachmentNotes: [], changes: {}, images: [] }),
+      expect(conversationsClient.answer).toHaveBeenCalledWith({ askId: "ask-1", answer: "other", note: "Keep it open and narrow the scope.", responses: [], attachmentNotes: [], changes: {}, images: [] }, { headers: { "Hub-Answer-Revision": "0" } }),
     );
     expect(await screen.findByText(text.outcome.recorded.replace("{{option}}", "Other"))).toBeInTheDocument();
   });
@@ -480,6 +494,7 @@ describe("what protects the operator's answer", () => {
 
     await user.click(send());
     await waitFor(() => expect(conversationsClient.answer).toHaveBeenCalledTimes(2));
+    expect(conversationsClient.answer).toHaveBeenNthCalledWith(2, expect.anything(), { headers: { "Hub-Answer-Revision": "1" } });
     expect(screen.queryByText(text.outcome.changed)).not.toBeInTheDocument();
   });
 
@@ -747,7 +762,7 @@ describe("decision states", () => {
     await user.click(await optionByKey("close"));
     expect(conversationsClient.answer).not.toHaveBeenCalled();
     await user.click(send());
-    await waitFor(() => expect(conversationsClient.answer).toHaveBeenCalledWith({ askId: "ask-1", answer: "close", note: "", responses: [], attachmentNotes: [], changes: {}, images: [] }));
+    await waitFor(() => expect(conversationsClient.answer).toHaveBeenCalledWith({ askId: "ask-1", answer: "close", note: "", responses: [], attachmentNotes: [], changes: {}, images: [] }, { headers: { "Hub-Answer-Revision": "0" } }));
     expect(screen.queryByTestId(selectors.packet.needContext)).not.toBeInTheDocument();
   });
 
@@ -798,6 +813,49 @@ describe("decision states", () => {
     renderAsk();
     await screen.findAllByRole("radio");
     expect(screen.queryByText(text.revisions.title_one)).not.toBeInTheDocument();
+  });
+
+  it("names presentation changes that do not change the decision question", async () => {
+    const ask = makeAsk();
+    vi.mocked(conversationsClient.getAsk).mockResolvedValue({
+      ask: makeAsk({
+        revisionCount: 1,
+        revisions: [create(AskRevisionSchema, { revision: 1, question: ask.question, options: ask.options,
+          recommendationReason: ask.recommendationReason, bigPicture: ask.bigPicture, technicalDetails: ask.technicalDetails, deadline: ask.deadline,
+          revisedAt: "2026-11-13T09:00:00Z", presentationChanges: ["decision_family", "explainer", "questions"] })],
+      }),
+    } as never);
+    renderAsk();
+    expect(await screen.findByText(text.revisions.presentation.family)).toBeInTheDocument();
+    expect(screen.getByText(text.revisions.presentation.explainer)).toBeInTheDocument();
+    expect(screen.getByText(text.revisions.presentation.questions)).toBeInTheDocument();
+    const row = document.querySelector('[data-revision="1"]') as HTMLElement;
+    expect(within(row).queryByText(ask.question)).not.toBeInTheDocument();
+  });
+
+  it("shows an extended deadline in local time and retains exact timestamps", async () => {
+    const previous = "2026-11-28T18:00:00Z";
+    const extended = "2026-11-29T18:00:00Z";
+    const ask = makeAsk({ deadline: extended });
+    vi.mocked(conversationsClient.getAsk).mockResolvedValue({
+      ask: makeAsk({
+        ...ask,
+        revisionCount: 1,
+        revisions: [create(AskRevisionSchema, { revision: 1, question: ask.question, options: ask.options,
+          recommendationReason: ask.recommendationReason, bigPicture: ask.bigPicture, technicalDetails: ask.technicalDetails,
+          deadline: previous, revisedAt: "2026-11-28T12:00:00Z" })],
+      }),
+    } as never);
+    renderAsk();
+    await screen.findByText(text.revisions.title_one);
+    const row = document.querySelector('[data-revision="1"]') as HTMLElement;
+    for (const timestamp of [previous, extended]) {
+      const time = row.querySelector(`time[datetime="${timestamp}"]`);
+      expect(time).toBeInTheDocument();
+      expect(time?.textContent).not.toBe(timestamp);
+    }
+    expect(within(row).getByText(`${text.revisions.before}:`)).not.toHaveClass("sr-only");
+    expect(within(row).getByText(`${text.revisions.now}:`)).not.toHaveClass("sr-only");
   });
 });
 
@@ -864,6 +922,45 @@ describe("how a closed decision reads", () => {
     const why = screen.getByText(WHY);
     expect(heading.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(status.compareDocumentPosition(why) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("links to the delivery record when an open decision has no confirmation", async () => {
+    vi.mocked(conversationsClient.getAsk).mockResolvedValue({
+      ask: makeAsk({ notificationId: "missed-push", firstDeliveredAt: "" }),
+    } as never);
+    renderAsk();
+
+    expect(await screen.findByText("No delivery confirmation for this decision.")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Delivery details" })).toHaveAttribute("href", "/delivery/missed-push");
+  });
+
+  it("explains why an overdue decision without a delivery receipt is still open", async () => {
+    vi.mocked(conversationsClient.getAsk).mockResolvedValue({
+      ask: makeAsk({ deadline: "2000-01-01T00:00:00Z", reversible: true, defaultAnswer: "close", firstDeliveredAt: "" }),
+    } as never);
+    renderAsk();
+
+    expect(await screen.findByText("Past deadline · Still open")).toBeVisible();
+    expect(screen.getByText("The Hub has no delivery receipt, so the default is on hold.")).toBeVisible();
+  });
+
+  it("shows the late-delivery response window ahead of the decision details", async () => {
+    const now = Date.now();
+    vi.mocked(conversationsClient.getAsk).mockResolvedValue({
+      ask: makeAsk({
+        bigPicture: WHY,
+        deadline: new Date(now - 3_600_000).toISOString(),
+        firstDeliveredAt: new Date(now - 60_000).toISOString(),
+        defaultEligibleAt: new Date(now + 3 * 3_600_000).toISOString(),
+        options: makeAsk().options.map((option) => option.key === "re-aim" ? { ...option, label: "Re-aim at quality." } : option),
+      }),
+    } as never);
+    renderAsk();
+
+    const notice = await screen.findByTestId(selectors.asks.defaultNotice);
+    expect(notice).toHaveTextContent("this option applies in 3 h");
+    expect(within(notice).getByText("Re-aim at quality.", { exact: true })).toBeVisible();
+    expect(notice.compareDocumentPosition(screen.getByText(WHY)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("keeps a waiting decision as it was: the default's countdown sits below the cover", async () => {
@@ -1145,7 +1242,7 @@ describe("a decision packet", () => {
       attachmentNotes: [],
       changes: { pace: "wednesday" },
       images: [{ name: "pace.png", sha256: "a".repeat(64), mediaType: "image/png", sizeBytes: 4n }],
-    });
+    }, { headers: { "Hub-Answer-Revision": "0" } });
   });
 
   it("lists the notes pinned to files for editing, and sends them with the answer", async () => {

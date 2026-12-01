@@ -3,6 +3,8 @@ import { Code, ConnectError } from "@connectrpc/connect";
 /** Connect metadata key with which the Hub says why it refused a request that was valid when it was sent. */
 const ERROR_REASON_HEADER = "Hub-Error-Reason";
 
+export const answerRevision = (revision: number) => ({ headers: { "Hub-Answer-Revision": String(revision) } });
+
 /** The requester revised the ask while the operator was answering it. */
 export const REASON_ASK_CHANGED = "ask_changed";
 /** The ask's requester did not declare that it answers questions (or the ask is no longer open). */

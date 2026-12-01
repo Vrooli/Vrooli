@@ -45,20 +45,40 @@ describe("Delivery record", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Report ready" })).toBeInTheDocument();
     const page = screen.getByTestId(selectors.pages.deliveryDetail);
     expect(page).toHaveTextContent("record-1");
-    expect(page).toHaveTextContent("A delivery adapter accepted the payload");
+    expect(page).toHaveTextContent("The delivery service accepted the notification");
     expect(page).toHaveTextContent("push");
     expect(page).not.toHaveTextContent("phone-1");
     expect(page).not.toHaveTextContent("Machine");
     expect(page).not.toHaveTextContent("provider.example");
     expect(page).not.toHaveTextContent("raw-machine-secret");
-    expect(page).toHaveTextContent("Adapter accepted at");
-    expect(page).toHaveTextContent(/does not establish device arrival or human reading/);
+    expect(page).toHaveTextContent("Accepted at");
+    expect(page).toHaveTextContent(/cannot tell whether it appeared on your device/);
     expect(await screen.findByText(en.pages.delivery.attemptOutcome)).toBeInTheDocument();
     expect(page).toHaveTextContent("retrying");
     expect(page).toHaveTextContent(en.pages.delivery.attemptsTruncated);
     expect(page).toHaveTextContent(/not a history of changes/);
     expect(page).not.toHaveTextContent("https://secret.example/token");
     expect(screen.queryByRole("button", { name: /resend/i })).not.toBeInTheDocument();
+  });
+
+  it("shows the full notification and its decision inbox link above the delivery diagnostics", async () => {
+    getNotification.mockResolvedValue({
+      notification: {
+        id: "steward-reminder", title: "Steward decision inbox reminder", state: NotificationState.DELIVERED,
+        body: `No reply is needed to this reminder.\n\n[Open Needs you](${window.location.origin}/asks)`,
+      },
+      receipts: [],
+    } as never);
+    readAttempts.mockResolvedValue({ attempts: [], truncated: false });
+    show("steward-reminder");
+
+    const link = await screen.findByRole("link", { name: "Open Needs you" });
+    expect(link).toHaveAttribute("href", `${window.location.origin}/asks`);
+    expect(link).not.toHaveAttribute("target");
+    const message = screen.getByRole("region", { name: "Notification message" });
+    expect(message).toHaveTextContent("No reply is needed to this reminder.");
+    const status = screen.getByText("The delivery service accepted the notification");
+    expect(message.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("keeps the back link at a comfortable target size while the record loads", () => {
@@ -82,8 +102,8 @@ describe("Delivery record", () => {
 
     const page = await screen.findByTestId(selectors.pages.deliveryDetail);
     await screen.findByRole("heading", { level: 2, name: en.pages.delivery.reachUnknownTitle });
-    expect(page).toHaveTextContent("No adapter acceptance is recorded for this notification.");
-    expect(page).toHaveTextContent("A delivery adapter accepted the payload");
+    expect(page).toHaveTextContent("The delivery service has yet to confirm acceptance.");
+    expect(page).toHaveTextContent("The delivery service accepted the notification");
     expect(page).toHaveTextContent(en.pages.delivery.noReceipt);
     await waitFor(() => expect(page).not.toHaveTextContent("Delivery attempts"));
   });
@@ -100,8 +120,8 @@ describe("Delivery record", () => {
     expect(page).toHaveTextContent("No delivery success is assumed.");
     expect(page).toHaveTextContent("Last checked");
     expect(page).not.toHaveTextContent("Time unavailable");
-    expect(page).not.toHaveTextContent("A delivery adapter accepted the payload");
-    expect(page).not.toHaveTextContent("Adapter receipts");
+    expect(page).not.toHaveTextContent("The delivery service accepted the notification");
+    expect(page).not.toHaveTextContent("Delivery service confirmation");
 
     fireEvent.click(screen.getByRole("button", { name: "Refresh status" }));
     await waitFor(() => expect(getNotification).toHaveBeenCalledTimes(2));
@@ -116,10 +136,10 @@ describe("Delivery record", () => {
 
     const page = await screen.findByTestId(selectors.pages.deliveryDetail);
     await screen.findByRole("heading", { level: 2, name: en.pages.delivery.unknownStatusHeading });
-    expect(page).toHaveTextContent("Adapter accepted at");
+    expect(page).toHaveTextContent("Accepted at");
     expect(page).toHaveTextContent("push");
-    expect(page).not.toHaveTextContent("Delivered");
-    expect(page).not.toHaveTextContent("A delivery adapter accepted the payload");
+    expect(page).not.toHaveTextContent(en.pages.delivery.states.delivered);
+    expect(page).not.toHaveTextContent("The delivery service accepted the notification");
   });
 
   it("reports failed reads without leaking transport details", async () => {

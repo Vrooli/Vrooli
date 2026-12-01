@@ -8,7 +8,7 @@ import { fetchAttachment } from "../../../api/attachments";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
 import { useTheme } from "../../../theme/themeContext";
-import { BRIDGE_PROTOCOL, MIN_FRAME_HEIGHT, parseBridgeMessage } from "./bridge";
+import { BRIDGE_PROTOCOL, createPostLinkGrant, MIN_FRAME_HEIGHT, openPostLink, parseBridgeMessage } from "./bridge";
 import frameBridgeJs from "./frameBridge.js?raw";
 import { buildExplainerDocument } from "./document";
 import kitCss from "./kit/kit.css?raw";
@@ -73,7 +73,10 @@ export function ExplainerFrame({ askId, subject = "", kind, recurrence, template
     const ask = namedAskQueries[index]?.data;
     return [id, ask ? { state: ask.state, askedAt: ask.createdAt, answeredAt: ask.answeredAt, question: ask.question } : { state: "unknown", question: "" }];
   })), [namedAskIds, namedAskQueries]);
-  const kitPage = useMemo(() => templateName ? renderKitTemplate(templateName, templateData) : null, [templateName, templateData]);
+  // The sealed attachment records what the Hub published. The bundled kit
+  // can be from a different build, so it only serves asks without that copy.
+  const fallbackTemplate = explainer ? undefined : templateName;
+  const kitPage = useMemo(() => fallbackTemplate ? renderKitTemplate(fallbackTemplate, templateData) : null, [fallbackTemplate, templateData]);
   const kitErrorMessages: Record<KitTemplateError, string> = {
     noData: t(strings.packet.kitTemplate.noData),
     unavailable: t(strings.packet.kitTemplate.unavailable),
@@ -82,7 +85,8 @@ export function ExplainerFrame({ askId, subject = "", kind, recurrence, template
     slotCount: t(strings.packet.kitTemplate.slotCount),
     tooLarge: t(strings.packet.kitTemplate.tooLarge),
   };
-  const pageHtml = templateName && !explainer ? kitPage?.html || "" : page.data?.html || "";
+  const pageHtml = (explainer ? page.data?.html : kitPage?.html) ?? "";
+  const postLinks = useMemo(() => pageHtml ? createPostLinkGrant(templateName, templateData) : null, [pageHtml, templateName, templateData]);
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(MIN_FRAME_HEIGHT * 2);
   const [noteTarget, setNoteTarget] = useState<{ key: string; label: string } | null>(null);
@@ -97,12 +101,13 @@ export function ExplainerFrame({ askId, subject = "", kind, recurrence, template
             kitJs,
             bridgeJs: frameBridgeJs,
             theme: initialTheme.current,
-            dataUrls: templateName ? new Map<string, string>() : page.data?.dataUrls ?? new Map<string, string>(),
-            deferred: templateName ? [] : page.data?.deferred ?? [],
+            dataUrls: page.data?.dataUrls ?? new Map<string, string>(),
+            deferred: page.data?.deferred ?? [],
+            postLinkToken: postLinks?.token,
             context: { kind: kind ?? "decision", recurrence: recurrence ?? { count: 0, dates: [], previousAnswers: [] }, asks: namedAsksContext, asksTruncated: namedAsksTruncated },
           })
         : "",
-    [page.data, pageHtml, templateName, kind, recurrence, namedAsksContext, namedAsksTruncated],
+    [page.data, pageHtml, kind, recurrence, namedAsksContext, namedAsksTruncated, postLinks],
   );
 
   // The frame's own color-scheme is the theme the page is shown in, so the
@@ -147,6 +152,8 @@ export function ExplainerFrame({ askId, subject = "", kind, recurrence, template
       else if (message.type === "height") setHeight(message.height);
       else if (message.type === "open") {
         if (known.current.some((attachment) => attachment.name === message.name)) onOpen(message.name, message.path);
+      } else if (message.type === "open-post-link") {
+        openPostLink(message, postLinks, event.origin);
       } else if (message.type === "open-ask") onOpenAsk?.(message.askId);
       else if (message.type === "note") setNoteTarget({ key: message.key, label: message.label });
       else if (message.type === "asset") void resolveAsset(message);
@@ -155,7 +162,7 @@ export function ExplainerFrame({ askId, subject = "", kind, recurrence, template
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [onOpen, onOpenAsk, onPrefill, onAnswerChange, onAnswerCapability, resolveAsset]);
+  }, [onOpen, onOpenAsk, onPrefill, onAnswerChange, onAnswerCapability, resolveAsset, postLinks]);
 
   useEffect(() => {
     frame.current?.contentWindow?.postMessage({ hub: BRIDGE_PROTOCOL, type: "theme", theme }, "*");
@@ -177,16 +184,16 @@ export function ExplainerFrame({ askId, subject = "", kind, recurrence, template
     // The page is the main content: no label strip above it. It is still sealed
     // (sandboxed, no network, no form submission); the frame title says whose page it is.
     <section data-testid={selectors.packet.explainer} aria-label={t(strings.packet.explainer.label)} className="-mx-[var(--page-gutter)] overflow-hidden border-y border-app-border bg-app-surface md:mx-0 md:rounded-panel md:border">
-      {templateName && kitPage?.error && <p role="alert" className="px-[var(--page-gutter)] py-4 text-sm text-app-danger md:px-3">{kitErrorMessages[kitPage.error]}</p>}
-      {!templateName && page.isPending && <p role="status" className="px-[var(--page-gutter)] py-6 text-sm text-app-muted-foreground md:px-3">{t(strings.packet.explainer.loading)}</p>}
-      {!templateName && page.isError && (
+      {kitPage?.error && <p role="alert" className="px-[var(--page-gutter)] py-4 text-sm text-app-danger md:px-3">{kitErrorMessages[kitPage.error]}</p>}
+      {explainer && page.isPending && <p role="status" className="px-[var(--page-gutter)] py-6 text-sm text-app-muted-foreground md:px-3">{t(strings.packet.explainer.loading)}</p>}
+      {explainer && page.isError && (
         <div role="alert" className="flex flex-col items-start gap-3 px-[var(--page-gutter)] py-4 text-sm md:px-3">
           <p>{t(strings.packet.explainer.failed)}</p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" onClick={() => void page.refetch()}>
               {t(strings.packet.explainer.retry)}
             </Button>
-            <Button type="button" variant="outline" onClick={() => explainer && onOpen(explainer.name, "")}>
+            <Button type="button" variant="outline" onClick={() => onOpen(explainer.name, "")}>
               {t(strings.packet.explainer.openFile)}
             </Button>
           </div>

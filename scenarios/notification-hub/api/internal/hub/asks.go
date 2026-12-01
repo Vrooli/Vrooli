@@ -156,6 +156,9 @@ type AskSpec struct {
 	// value says every field, which is what an event producer sends. See
 	// keepOpenTerms.
 	Keep AskKeep
+	// RetainDefault carries an existing open decision's silence terms through a
+	// producer refresh that cannot submit the elapsed deadline as a new one.
+	RetainDefault bool
 	// ClearAttachments and ClearQuestions make a revision drop every current
 	// attachment (the explainer included) or form question before applying the
 	// ones it sends. Without them a revision keeps what it does not mention.
@@ -510,14 +513,8 @@ func normalizeAskSpec(spec AskSpec) (AskSpec, error) {
 	spec.DecisionFamily = strings.TrimSpace(spec.DecisionFamily)
 	spec.DecisionCause = normalizeExplanation(spec.DecisionCause)
 	spec.DecisionKind = strings.ToLower(strings.TrimSpace(spec.DecisionKind))
-	if !spec.Keep.DecisionFamily && !spec.Keep.DecisionCause && (spec.DecisionFamily == "") != (spec.DecisionCause == "") {
-		return spec, fmt.Errorf("%w: decision_family and decision_cause must be set together", ErrInvalidArgument)
-	}
-	if spec.DecisionFamily != "" && !operatordecision.SubjectKeyRule.MatchString(spec.DecisionFamily) {
-		return spec, fmt.Errorf("%w: decision_family must be 1-128 letters, digits, '.', '_', ':', '/', '@' or '-', starting with a letter or digit", ErrInvalidArgument)
-	}
-	if utf8.RuneCountInString(spec.DecisionCause) > 300 {
-		return spec, fmt.Errorf("%w: decision_cause must be at most 300 Unicode code points", ErrInvalidArgument)
+	if err := validateDecisionFamily(spec.DecisionFamily, spec.DecisionCause, !spec.Keep.DecisionFamily && !spec.Keep.DecisionCause); err != nil {
+		return spec, err
 	}
 	if !spec.Keep.DecisionKind && spec.DecisionKind != "" && spec.DecisionKind != "judge" && spec.DecisionKind != "approve" && spec.DecisionKind != "review" && spec.DecisionKind != "do" {
 		return spec, fmt.Errorf("%w: decision_kind must be judge, approve, review, or do", ErrInvalidArgument)
@@ -615,6 +612,11 @@ func normalizeAskSpec(spec AskSpec) (AskSpec, error) {
 		options = append(options, AskOption{Key: key, Label: label})
 	}
 	spec.Options = options
+	if spec.TemplateName == operationalDecisionTemplate {
+		if err := validateOperationalTemplateCover(spec); err != nil {
+			return spec, err
+		}
+	}
 	if spec.Recommended != "" && !seen[spec.Recommended] {
 		return spec, fmt.Errorf("%w: recommended answer %q is not one of the answers", ErrInvalidArgument, spec.Recommended)
 	}
@@ -648,6 +650,19 @@ func normalizeAskSpec(spec AskSpec) (AskSpec, error) {
 		spec.Body = renderAskBody(spec)
 	}
 	return spec, nil
+}
+
+func validateDecisionFamily(family, cause string, checkPair bool) error {
+	if checkPair && (family == "") != (cause == "") {
+		return fmt.Errorf("%w: decision_family and decision_cause must be set together", ErrInvalidArgument)
+	}
+	if family != "" && !operatordecision.SubjectKeyRule.MatchString(family) {
+		return fmt.Errorf("%w: decision_family must be 1-128 letters, digits, '.', '_', ':', '/', '@' or '-', starting with a letter or digit", ErrInvalidArgument)
+	}
+	if utf8.RuneCountInString(cause) > 300 {
+		return fmt.Errorf("%w: decision_cause must be at most 300 Unicode code points", ErrInvalidArgument)
+	}
+	return nil
 }
 
 func normalizeExplanation(value string) string {
@@ -733,10 +748,12 @@ func (s *Service) AskDecision(ctx context.Context, spec AskSpec, pushSource stri
 		result.Warnings = append(result.Warnings, findings...)
 	}
 	result.Warnings = append(warnings, result.Warnings...)
-	if err == nil && result.Ask.ID != "" && result.packet != nil {
+	// A replay can return the current ask with an older packet. A fresh write
+	// can also read a newer revision after commit. Grade only matching terms.
+	if err == nil && result.Ask.ID != "" && result.packet != nil && result.Ask.RequesterRef == result.packet.IdempotencyKey {
 		// Readiness is stored with the ask so a list row can show a grade
 		// without re-running the packet check. A failure never fails a send.
-		grade, report, qerr := s.recordQuality(ctx, result.Ask.ID, *result.packet, result.Warnings)
+		grade, report, qerr := s.recordQuality(ctx, result.Ask, *result.packet, result.Warnings)
 		if qerr == nil {
 			result.Ask.QualityGrade, result.Ask.QualityReport = grade, report
 		} else {
@@ -818,6 +835,19 @@ func (in CheckInput) reader(stored BlobReader) BlobReader {
 // the open ask of its subject, and its findings are marked the way Ask marks them.
 func (s *Service) CheckAsk(ctx context.Context, spec AskSpec, in CheckInput) (AskCheck, error) {
 	read := in.reader(s.ReadAttachmentBlob)
+	if page := spec.ExplainerHTML; page != "" {
+		sha := inlineExplainerDigest(page)
+		fallback := read
+		read = func(ctx context.Context, requested string, max int64) ([]byte, error) {
+			if requested != sha {
+				return fallback(ctx, requested, max)
+			}
+			if int64(len(page)) > max {
+				return nil, ErrBlobTooLarge
+			}
+			return []byte(page), nil
+		}
+	}
 	spec, warnings, err := s.prepareAsk(ctx, spec, true)
 	if err != nil {
 		return AskCheck{}, err
@@ -845,7 +875,7 @@ func (s *Service) checkPrepared(ctx context.Context, spec AskSpec, warnings []Pa
 	spec, sealed, err := sealAsk(ctx, spec, openAsk, current, read)
 	if err != nil {
 		if !found && errors.Is(err, ErrInvalidArgument) {
-			err = explainNoOpenAskTx(ctx, s.db, spec, err)
+			err = s.explainNoOpenAskTx(ctx, s.db, spec, err)
 		}
 		return AskCheck{}, err
 	}
@@ -856,6 +886,11 @@ func (s *Service) checkPrepared(ctx context.Context, spec AskSpec, warnings []Pa
 	sender, senderSource := senderOf(spec, kept)
 	findings := markBlocking(spec, revision.markCarriedOver(s.checkPacket(ctx, spec, read, open.ID, sender)))
 	check := AskCheck{Warnings: append(append(append([]PacketWarning(nil), warnings...), sealed...), findings...), PushTitle: spec.Title, PushBody: spec.Body}
+	if spec.Kind != "status" {
+		check.PushTitle, check.PushBody = decisionPushCopy(spec.Title, spec.Body, spec.Question, true)
+	} else {
+		check.PushBody = statusPushBody(spec.Body, spec.Question, spec.TemplateName, len(spec.Questions))
+	}
 	if found {
 		check.RevisesAskID = open.ID
 	}
@@ -1234,12 +1269,12 @@ func (s *Service) AnswerAsk(ctx context.Context, in AnswerInput) (AskRecord, err
 	if err != nil {
 		return AskRecord{}, err
 	}
-	if in.ExpectedRevision != nil && record.RevisionCount != *in.ExpectedRevision {
-		return AskRecord{}, ErrAskChanged
-	}
 	if in.Actor != record.Recipient {
 		// Only the person the ask was sent to may answer it.
 		return AskRecord{}, ErrNotFound
+	}
+	if in.ExpectedRevision != nil && record.RevisionCount != *in.ExpectedRevision {
+		return AskRecord{}, ErrAskChanged
 	}
 	if err := validateAnswerChanges(in.Changes); err != nil {
 		return AskRecord{}, err
@@ -1578,26 +1613,60 @@ func (s *Service) DismissAsk(ctx context.Context, askID, actor, note string) (As
 	return s.GetAsk(ctx, record.ID)
 }
 
-// WithdrawDirectAsk lets a direct requester close a pending ask it may read: a
-// reader outside the ask's audience is told the ask does not exist, exactly as
-// a read is. source is the source the requester's asks are stored under
-// (identity.Producer.AskSource). Provider-owned event decisions retain their
-// source-specific withdrawal contracts so an ask ID alone cannot cancel another
-// owner's workflow.
-func (s *Service) WithdrawDirectAsk(ctx context.Context, askID, source, reason string, audience AskAudience) (AskRecord, error) {
-	record, err := s.GetAsk(ctx, askID)
+// WithdrawAsk closes an open ask by exact ID while preserving its history.
+func (s *Service) WithdrawAsk(ctx context.Context, askID, reason string) (AskRecord, error) {
+	askID = strings.TrimSpace(askID)
+	if askID == "" {
+		return AskRecord{}, fmt.Errorf("%w: ask_id is required", ErrInvalidArgument)
+	}
+	tx, err := s.beginWriteTx(ctx)
 	if err != nil {
 		return AskRecord{}, err
 	}
-	source = strings.TrimSpace(source)
-	// The sender's own ask is its to withdraw even when it was stored under an
-	// earlier source: a requester that later gained its own source (the
-	// steward, once it sent as portfolio-steward) must still be able to
-	// replace the copies it sent as "operator".
-	ownAsk := audience.CreatedBy != "" && record.CreatedBy == audience.CreatedBy
-	if source == "" || (source != record.Source && !ownAsk) || record.SourceEventType != "" || !audience.Sees(record) {
+	defer tx.Rollback()
+	record, err := scanAsk(tx.QueryRowContext(ctx, askSelect+` WHERE a.id = ?`, askID))
+	if err != nil {
+		return AskRecord{}, err
+	}
+	return s.withdrawAskTx(ctx, tx, record, reason)
+}
+
+// WithdrawOpenSubject resolves an exact subject across producers for one recipient.
+func (s *Service) WithdrawOpenSubject(ctx context.Context, recipient, subject, reason string) (AskRecord, error) {
+	subject = strings.TrimSpace(subject)
+	if !operatordecision.SubjectKeyRule.MatchString(subject) {
+		return AskRecord{}, fmt.Errorf("%w: subject_key is invalid", ErrInvalidArgument)
+	}
+	tx, err := s.beginWriteTx(ctx)
+	if err != nil {
+		return AskRecord{}, err
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx, askSelect+` WHERE a.subject_key=? AND a.state IN ('pending','escalated') AND EXISTS (SELECT 1 FROM notifications n WHERE n.id=a.notification_id AND n.requested_by=?) LIMIT 2`, subject, recipient)
+	if err != nil {
+		return AskRecord{}, err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		if err := rows.Err(); err != nil {
+			return AskRecord{}, err
+		}
 		return AskRecord{}, ErrNotFound
 	}
+	record, err := scanAsk(rows)
+	if err != nil {
+		return AskRecord{}, err
+	}
+	if rows.Next() {
+		return AskRecord{}, fmt.Errorf("%w: multiple open decisions use this subject key; specify the exact ask ID", ErrAskIdentityConflict)
+	}
+	if err := rows.Err(); err != nil {
+		return AskRecord{}, err
+	}
+	return s.withdrawAskTx(ctx, tx, record, reason)
+}
+
+func (s *Service) withdrawAskTx(ctx context.Context, tx *sql.Tx, record AskRecord, reason string) (AskRecord, error) {
 	if record.State == AskWithdrawn {
 		return record, nil
 	}
@@ -1608,8 +1677,9 @@ func (s *Service) WithdrawDirectAsk(ctx context.Context, askID, source, reason s
 	if reason == "" || len(reason) > 2_000 {
 		return AskRecord{}, fmt.Errorf("%w: a withdrawal reason of 1-2000 bytes is required", ErrInvalidArgument)
 	}
-	now := storedTime(s.clock.Now())
-	result, err := s.db.ExecContext(ctx, `UPDATE asks SET state='withdrawn', reason=?, resolved_at=?, resolution_published_at='', updated_at=? WHERE id=? AND source=? AND source_event_type='' AND state IN ('pending','escalated')`, reason, now, now, record.ID, record.Source)
+	now := s.clock.Now().UTC()
+	nowText := storedTime(now)
+	result, err := tx.ExecContext(ctx, `UPDATE asks SET state='withdrawn', reason=?, resolved_at=?, resolution_published_at='', updated_at=? WHERE id=? AND state IN ('pending','escalated')`, reason, nowText, nowText, record.ID)
 	if err != nil {
 		return AskRecord{}, err
 	}
@@ -1620,8 +1690,25 @@ func (s *Service) WithdrawDirectAsk(ctx context.Context, askID, source, reason s
 	if changed != 1 {
 		return AskRecord{}, fmt.Errorf("%w: ask changed while withdrawing", ErrAskResolved)
 	}
+	if record.SubjectKey != "" {
+		withdrawal := SubjectWithdrawal{Source: record.Source, SourceEventType: record.SourceEventType, Reason: reason, AssertedAt: now}
+		if err := rememberSubjectWithdrawalTx(ctx, tx, withdrawal, record.SubjectKey, nowText); err != nil {
+			return AskRecord{}, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return AskRecord{}, err
+	}
 	s.kickResolutions(ctx)
 	return s.GetAsk(ctx, record.ID)
+}
+
+func neverDeliveredWindowElapsed(record AskRecord, now time.Time) bool {
+	if !record.Reversible || record.DefaultAnswer == "" || record.FirstDeliveredAt != "" {
+		return false
+	}
+	deadline, err := time.Parse(time.RFC3339Nano, record.Deadline)
+	return err == nil && !now.Before(deadline.Add(neverDeliveredExpiry))
 }
 
 // applyDefaultIfDue is the sweep rule for an overdue reversible ask with a
@@ -1641,7 +1728,7 @@ func (s *Service) applyDefaultIfDue(ctx context.Context, askID string) error {
 	if record.FirstDeliveredAt == "" {
 		// A default is withheld until the operator was reached, but an ask that
 		// never reached them must not stay open forever.
-		if deadline, parseErr := time.Parse(time.RFC3339Nano, record.Deadline); parseErr == nil && !now.Before(deadline.Add(neverDeliveredExpiry)) {
+		if neverDeliveredWindowElapsed(record, now) {
 			result, execErr := s.db.ExecContext(ctx, `UPDATE asks SET state='expired', reason=?, resolved_at=?, resolution_published_at='', updated_at=? WHERE id=? AND state IN ('pending','escalated')`, neverDeliveredExpiredReason, nowText, nowText, record.ID)
 			if execErr != nil {
 				return execErr

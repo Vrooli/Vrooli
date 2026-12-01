@@ -137,6 +137,31 @@ describe("withRecommendations", () => {
 });
 
 describe("withPrefill (from an explainer page)", () => {
+  it("can stage a review note without overwriting an existing note or choosing an answer", () => {
+    const draft = emptyDraft();
+    expect(withPrefill(ask, draft, "$note", " ")).toBe(draft);
+    expect(withPrefill(ask, draft, "$note", { text: "feedback" })).toBe(draft);
+    const staged = withPrefill(ask, draft, "$note", " A: X\nB1: reject ");
+    expect(staged.note).toBe("A: X\nB1: reject");
+    expect(staged.answer).toBe("");
+    expect(withPrefill(ask, staged, "$note", "changed").note).toBe("changed");
+    const edited = { ...staged, note: "My own wording" };
+    expect(withPrefill(ask, edited, "$note", "changed")).toBe(edited);
+  });
+
+  it("keeps native approval out of Hub answer drafts", () => {
+    const consent = makeAsk({
+      approvalUrl: "https://agent-manager.example.test/approve",
+      options: [{ key: "approve", label: "Approve" }, { key: "decline", label: "Dismiss" }],
+      recommended: "approve",
+    });
+    const draft = emptyDraft();
+    expect(withPrefill(consent, draft, "answer", "approve")).toBe(draft);
+    expect(withRecommendations(consent, draft).answer).toBe("");
+    expect(blockerFor(consent, { ...draft, answer: "approve" })).toBe("no-answer");
+    expect(blockerFor(consent, withPrefill(consent, draft, "answer", "decline"))).toBeNull();
+  });
+
   it("fills the main answer only with an option the requester offered", () => {
     expect(withPrefill(ask, emptyDraft(), "answer", "close").answer).toBe("close");
     const unchanged = emptyDraft();

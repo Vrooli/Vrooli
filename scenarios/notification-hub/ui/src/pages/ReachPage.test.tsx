@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { en } from "../i18n/catalog";
 import { selectors } from "../consts/selectors";
 import { setLocale } from "../i18n";
+import { PushWorkerNotReadyError } from "../api/notifications";
 import { device, hub } from "../features/settings/mocks/fakeHub";
 import { findPageHeading, go, renderSettings } from "../test-utils/settingsHarness";
 
@@ -65,8 +66,10 @@ describe("Devices and channels", () => {
 
   it("marks the device that is this browser", async () => {
     hub.reset({ devices: [device({ id: "here", name: window.location.origin, channels: ["web_push"] })] });
+    hub.state.browser.endpoint = "https://push.example.test/current";
+    hub.state.browser.registeredDeviceId = "here";
     renderSettings(PATH);
-    expect(await screen.findByTestId(selectors.reach.device({ id: "here" }))).toHaveTextContent("This browser");
+    expect(await screen.findByText("This browser")).toBeInTheDocument();
   });
 
   it("says plainly that there are no devices, and that answering decisions still works", async () => {
@@ -130,8 +133,18 @@ describe("This browser", () => {
     hub.state.browser.permission = "unsupported";
     renderSettings(PATH);
     expect(await screen.findByText(en.reach.browser.unsupportedTitle)).toBeInTheDocument();
-    expect(screen.getByText(/open Chimesail from the Home Screen/)).toBeInTheDocument();
+    expect(screen.getByText(/Add to Home Screen/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Turn on notifications" })).not.toBeInTheDocument();
+  });
+
+  it("lets the user retry an unavailable browser status check", async () => {
+    const user = userEvent.setup();
+    hub.readConnectionStatus.mockRejectedValueOnce(new Error("worker check failed"));
+    renderSettings(PATH);
+    expect(await screen.findByText(en.reach.browser.statusUnavailable)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: en.reach.browser.turnOn })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: en.reach.browser.checkAgain }));
+    expect(await screen.findByRole("button", { name: en.reach.browser.turnOn })).toBeInTheDocument();
   });
 
   it("explains blocked notifications without prompting again", async () => {
@@ -141,6 +154,16 @@ describe("This browser", () => {
     expect(await screen.findByText(en.reach.browser.deniedTitle)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Turn on notifications" })).not.toBeInTheDocument();
     expect(prompt).not.toHaveBeenCalled();
+  });
+
+  it("offers enrollment when an old subscription remains after permission resets", async () => {
+    hub.state.devices = [device({ id: "here", name: window.location.origin, channels: ["web_push"] })];
+    hub.state.browser.permission = "default";
+    hub.state.browser.subscribed = true;
+    hub.state.browser.endpoint = "https://push.example.test/old";
+    renderSettings(PATH);
+    expect(await screen.findByRole("button", { name: "Turn on notifications" })).toBeInTheDocument();
+    expect(screen.getByTestId(selectors.reach.browserState)).toHaveTextContent(en.reach.browser.offTitle);
   });
 
   it("explains the scope, asks the browser, registers, and confirms from the Hub's own list", async () => {
@@ -157,6 +180,8 @@ describe("This browser", () => {
     expect(prompt).toHaveBeenCalledTimes(1);
     expect(hub.registerBrowserPushSubscription).toHaveBeenCalledTimes(1);
     expect(await screen.findByTestId(selectors.reach.browserState)).toHaveTextContent("Notifications are on");
+    await user.click(screen.getByRole("button", { name: en.reach.browser.testPush }));
+    expect(await screen.findByText(en.reach.browser.testAccepted)).toBeInTheDocument();
   });
 
   it("registers nothing when the permission prompt is dismissed", async () => {
@@ -166,6 +191,21 @@ describe("This browser", () => {
     await turnOn(user);
     expect(await screen.findByText(en.reach.browser.result.dismissed)).toBeInTheDocument();
     expect(hub.registerBrowserPushSubscription).not.toHaveBeenCalled();
+  });
+
+  it("requests a fresh endpoint when the browser holds a subscription but the Hub has no route", async () => {
+    const user = userEvent.setup();
+    stubPermissionPrompt("granted");
+    hub.state.browser.permission = "granted";
+    hub.state.devices = [device({ id: "other", name: window.location.origin, channels: ["web_push"] })];
+    hub.state.browser.subscribed = true;
+    hub.state.browser.endpoint = "https://push.example.test/old";
+    renderSettings(PATH);
+    expect(await screen.findByText(en.reach.browser.registrationMissing)).toBeInTheDocument();
+    await turnOn(user);
+
+    expect(await screen.findByText(en.reach.browser.result.registered)).toBeInTheDocument();
+    expect(hub.registerBrowserPushSubscription).toHaveBeenCalledWith(expect.any(Uint8Array), true);
   });
 
   it("registers nothing when the prompt is refused, and stops offering the button", async () => {
@@ -181,11 +221,25 @@ describe("This browser", () => {
   it("does not claim registration when the request was accepted but the Hub's list lacks this browser", async () => {
     const user = userEvent.setup();
     stubPermissionPrompt("granted");
-    hub.registerBrowserPushSubscription.mockImplementationOnce(() => Promise.resolve({}));
+    hub.registerBrowserPushSubscription.mockImplementationOnce(() => {
+      hub.state.browser.subscribed = true;
+      hub.state.browser.endpoint = "https://push.example.test/unconfirmed";
+      return Promise.resolve({});
+    });
     renderSettings(PATH);
     await turnOn(user);
     expect(await screen.findByTestId(selectors.reach.enrollResult)).toHaveTextContent("Couldn’t confirm the registration");
     expect(screen.queryByText(en.reach.browser.result.registered)).not.toBeInTheDocument();
+  });
+
+  it("offers a retry after the background service fails to activate", async () => {
+    const user = userEvent.setup();
+    stubPermissionPrompt("granted");
+    hub.registerBrowserPushSubscription.mockRejectedValueOnce(new PushWorkerNotReadyError());
+    renderSettings(PATH);
+    await turnOn(user);
+    expect(await screen.findByText(en.reach.browser.result.workerNotReady)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Turn on notifications" })).toBeEnabled();
   });
 
   it("says it was not registered when the request failed and the Hub holds nothing", async () => {

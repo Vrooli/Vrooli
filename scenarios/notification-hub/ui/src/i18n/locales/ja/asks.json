@@ -55,7 +55,7 @@
   },
   "focus": {
     "progress": "{{current}} / {{total}}",
-    "accept": "おすすめを受け入れる",
+    "accept": "「{{option}}」を送信",
     "send": "回答を送信",
     "later": "あとで回答",
     "openPacket": "判断の全体を開く",
@@ -84,7 +84,7 @@
     "permissions_one": "権限リクエスト1件",
     "family": "同じ原因の{{count}}件",
     "family_one": "同じ原因の1件",
-    "familyHint": "まとめて回答",
+    "familyHint": "それぞれに回答",
     "questions": "この判断には{{count}}件の質問があります。",
     "questions_one": "この判断には1件の質問があります。",
     "answerQuestions": "{{count}}件の質問に回答",

@@ -75,7 +75,27 @@ describe("desktop decision room", () => {
     expect(within(list).getByText(second.title)).toBeInTheDocument();
     expect(await within(detail).findByRole("heading", { level: 2, name: first.title })).toBeInTheDocument();
     expect(within(detail).getAllByText(en.packet.cover.recommended).length).toBeGreaterThan(0);
-    expect(within(detail).getByRole("button", { name: en.asks.focus.accept })).toBeInTheDocument();
+    expect(within(detail).getByRole("button", { name: en.asks.focus.accept.replace("{{option}}", "Restructure both floors") })).toBeInTheDocument();
+  });
+
+  it("keeps choices available after the deadline when the default is on hold", async () => {
+    const overdue = {
+      ...first,
+      deadline: "2020-01-01T00:00:00Z",
+      reversible: true,
+      defaultAnswer: "leave",
+      notificationId: "original-push",
+    };
+    vi.mocked(conversationsClient.listAsks).mockImplementation(listAsksFor(() => ({ asks: [overdue], totalAwaiting: 1 })));
+    vi.mocked(conversationsClient.getAsk).mockResolvedValue({ ask: overdue } as never);
+    renderWithProviders(<TestAppRouter initialEntries={["/asks"]} />, { withoutRouter: true });
+
+    const detail = within(await screen.findByTestId(selectors.asks.desk.detail));
+    expect(await detail.findByText(en.packet.cover.stillOpen)).toBeVisible();
+    expect(detail.getByText(en.packet.cover.defaultHeld)).toBeVisible();
+    expect(detail.getByRole("link", { name: en.pages.dashboard.deliveryDetails })).toHaveAttribute("href", "/delivery/original-push");
+    expect(detail.getByRole("button", { name: en.asks.focus.accept.replace("{{option}}", "Restructure both floors") })).toBeEnabled();
+    expect(conversationsClient.answer).not.toHaveBeenCalled();
   });
 
   it("selects another decision in place without leaving the room", async () => {
@@ -95,10 +115,11 @@ describe("desktop decision room", () => {
     renderWithProviders(<TestAppRouter initialEntries={["/asks"]} />, { withoutRouter: true });
     await screen.findByRole("heading", { level: 2, name: first.title });
 
-    await user.click(screen.getByRole("button", { name: en.asks.focus.accept }));
+    await user.click(screen.getByRole("button", { name: en.asks.focus.accept.replace("{{option}}", "Restructure both floors") }));
 
     await waitFor(() => expect(conversationsClient.answer).toHaveBeenCalledWith(
       expect.objectContaining({ askId: "ask-1", answer: "restructure" }),
+      { headers: { "Hub-Answer-Revision": "0" } },
     ));
   });
 

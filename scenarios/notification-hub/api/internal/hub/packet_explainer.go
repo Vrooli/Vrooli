@@ -35,6 +35,7 @@ var (
 	scriptFetchPattern = regexp.MustCompile(`(?i)\bfetch\(\s*["'\x60]\s*((?:https?:)?//[^\s"'\x60)]*)`)
 	viewportPattern    = regexp.MustCompile(`(?i)<meta\b[^>]*\bname\s*=\s*["']?viewport\b`)
 	formElementPattern = regexp.MustCompile(`(?i)<(form|input|select|textarea)\b`)
+	notePrefillPattern = regexp.MustCompile(`\bhub(?:\?\.|\.)prefill\(\s*(?:"\$note"|'\$note')\s*,`)
 	hubOpenCallPattern = regexp.MustCompile(`\bhub\.open\(\s*["'\x60]([^"'\x60]+)["'\x60]`)
 	schemePattern      = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
 	htmlStartPattern   = regexp.MustCompile(`(?i)^\s*(?:<!doctype\s+html|<html\b)`)
@@ -63,7 +64,7 @@ func checkExplainer(explainer PacketExplainer, attached map[string]bool) []Packe
 		warnings = append(warnings, advice(WarnExplainerNoViewport, explainer.Field,
 			`the explainer has no <meta name="viewport" content="width=device-width, initial-scale=1">; it may not fit a phone`))
 	}
-	if forms := formElements(markup); len(forms) > 0 {
+	if forms := formElements(page, markup); len(forms) > 0 {
 		warnings = append(warnings, advice(WarnExplainerForm, explainer.Field,
 			fmt.Sprintf("the explainer contains form elements (%s); answers belong in the Hub form, and the page can pre-fill it through hub.prefill", strings.Join(forms, ", "))))
 	}
@@ -163,11 +164,24 @@ func networkReferences(page, markup string) []string {
 	return found
 }
 
-func formElements(markup string) []string {
+func formElements(page, markup string) []string {
+	// Review pages can collect local feedback for the operator to inspect in
+	// the Hub answer note. Form submission and unsupported controls still warn.
+	noteComposer := false
+	for _, script := range scriptBlockPattern.FindAllStringSubmatch(page, -1) {
+		if notePrefillPattern.MatchString(script[1]) {
+			noteComposer = true
+			break
+		}
+	}
 	var found []string
 	seen := map[string]bool{}
 	for _, match := range formElementPattern.FindAllStringSubmatch(markup, -1) {
-		name := "<" + strings.ToLower(match[1]) + ">"
+		tag := strings.ToLower(match[1])
+		if noteComposer && (tag == "select" || tag == "textarea") {
+			continue
+		}
+		name := "<" + tag + ">"
 		if !seen[name] {
 			seen[name] = true
 			found = append(found, name)

@@ -20,6 +20,7 @@ import {
   DELIVERY_STATE_EXCEPTIONAL, DELIVERY_STATE_LABEL, DELIVERY_STATE_MEANING, DELIVERY_STATE_TONE, deliveryStateKey,
 } from "../features/delivery/deliveryView";
 import { UpdatesTabs } from "../features/delivery/UpdatesTabs";
+import { DecisionText } from "../features/packet/DecisionText";
 import { preserveRoutedTestMode } from "../features/routedTestMode";
 import { useSession } from "../features/session/useSession";
 
@@ -105,10 +106,8 @@ function UpdateRow({ item, askId, search }: { item: Notification; askId: string 
           <h3 className="break-words text-base font-semibold leading-snug">{item.title || t(strings.pages.dashboard.untitled)}</h3>
           <StatusBadge tone={DELIVERY_STATE_TONE[state]}>{t(DELIVERY_STATE_LABEL[state])}</StatusBadge>
         </div>
-        {item.body && <p className="line-clamp-3 whitespace-pre-wrap break-words text-sm">{item.body}</p>}
+        {item.body && <DecisionText value={item.body} className="line-clamp-3" dense />}
         <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-app-muted-foreground">
-          <span className="[overflow-wrap:anywhere]">{item.requestedBy || t(strings.pages.history.unknownSource)}</span>
-          <span aria-hidden="true">·</span>
           <Time value={item.createdAt} />
           {showUrgency && <StatusBadge tone={item.urgency === "critical" ? "danger" : "warning"}>{URGENCY_LABEL[item.urgency] ? t(URGENCY_LABEL[item.urgency] as typeof strings.asks.urgency.low) : item.urgency}</StatusBadge>}
           {item.sensitivityLabel && (
@@ -125,7 +124,7 @@ function UpdateRow({ item, askId, search }: { item: Notification; askId: string 
             </Link>
           )}
           <Link to={preserveRoutedTestMode(`/delivery/${encodeURIComponent(item.id)}`, search)} className={LINK}>
-            {t(strings.pages.dashboard.deliveryDetails)}
+            {t(askId ? strings.pages.dashboard.deliveryDetails : strings.pages.dashboard.openUpdate)}
           </Link>
           {contextUrl && <SourceLink href={contextUrl} className={LINK} />}
         </div>

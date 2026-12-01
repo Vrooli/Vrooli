@@ -14,11 +14,14 @@ function safeHttpUrl(value: string): string | null {
   }
 }
 
+const NUMERIC_REFERENCE = /^\d[\d./]*$/;
+
 function filePath(value: string): string | null {
   const path = value.trim().replace(/[.,;!?]+$/, "");
   if (!path || /\s/.test(path) || /^(?:https?:|mailto:|tel:|webapp:|data:)/i.test(path)) return null;
   if (/^file:\/\//i.test(path)) return path;
   if (/^(?:~\/|\.{1,2}\/|\/)/.test(path)) return path;
+  if (NUMERIC_REFERENCE.test(path)) return null;
   if (!path.includes("/") && !/\.[a-z0-9]{1,8}$/i.test(path)) return null;
   const extension = path.replace(/:\d+$/, "").match(/\.([a-z0-9]{1,8})$/i)?.[1]?.toLowerCase();
   if (extension && ["com", "org", "net", "edu", "gov", "io", "ai", "co", "dev", "app", "us", "uk"].includes(extension)) return null;
@@ -95,10 +98,11 @@ export function renderDecisionText(value: string, links: DecisionLinks = {}): Re
     }
     const { match } = token;
     const text = match[1] ?? match[3] ?? match[4] ?? match[5] ?? "";
-    // The sender's own words stay prose; a bare path, URL or code span is shown as the literal it is.
-    const label = match[1] === undefined ? <Literal inHeading={dense}>{text}</Literal> : text;
     const httpUrl = safeHttpUrl(match[2] ?? match[3] ?? match[4] ?? "");
     const localPath = httpUrl ? null : localReference(match);
+    const label = match[1] === undefined && !(match[5] && NUMERIC_REFERENCE.test(match[5]))
+      ? <Literal inHeading={dense}>{text}</Literal>
+      : text;
     const attachment = localPath && onOpenAttachment ? findAttachmentByPath(attachments, localPath) : null;
     if (attachment && onOpenAttachment) {
       parts.push(
@@ -124,9 +128,10 @@ export function renderDecisionText(value: string, links: DecisionLinks = {}): Re
       continue;
     }
     const href = httpUrl;
+    const external = href && new URL(href).origin !== window.location.origin;
     parts.push(
       href ? (
-        <a key={`link-${index}`} href={href} data-testid={selectors.packet.textLink} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
+        <a key={`link-${index}`} href={href} data-testid={selectors.packet.textLink} target={external ? "_blank" : undefined} rel="noopener noreferrer" className={LINK_CLASS}>
           {label}
         </a>
       ) : (

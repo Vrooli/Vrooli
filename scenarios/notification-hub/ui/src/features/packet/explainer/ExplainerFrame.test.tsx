@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import daily from "../../../../../skills/notification-hub/kit/samples/daily-briefing.json?raw";
+import postSample from "../../../../../skills/notification-hub/kit/samples/evidence-decision-post.json?raw";
 
 import { fetchAttachment } from "../../../api/attachments";
 import { conversationsClient } from "../../../api/notifications";
@@ -37,9 +38,9 @@ async function renderFrame() {
   return { frame, onOpen, onOpenAsk, onPrefill };
 }
 
-const post = (frame: HTMLIFrameElement, data: unknown, source: Window | null = frame.contentWindow) => {
+const post = (frame: HTMLIFrameElement, data: unknown, source: Window | null = frame.contentWindow, origin = "null") => {
   act(() => {
-    window.dispatchEvent(new MessageEvent("message", { data, source }));
+    window.dispatchEvent(new MessageEvent("message", { data, source, origin }));
   });
 };
 
@@ -56,6 +57,46 @@ describe("ExplainerFrame", () => {
     expect(doc.querySelector("img")?.getAttribute("src")).toMatch(/^data:image\/png;base64,/);
     expect(doc.querySelector('script[data-hub="bridge"]')?.textContent).toContain("window.hub");
     expect(screen.getByTestId(selectors.packet.explainer)).toHaveAttribute("aria-label", strings.packet.explainer.label);
+  });
+
+  it("opens a sealed template page even when its stored data is incompatible with the bundled template", async () => {
+    mockAttachments();
+    renderWithProviders(<ExplainerFrame
+      askId="ask-1"
+      templateName="evidence-decision"
+      templateData={{ review: { title: "Reviewing work in Notification Hub" } }}
+      explainer={explainer}
+      attachments={attachments}
+      onOpen={vi.fn()}
+      onPrefill={vi.fn()}
+    />);
+
+    const frame = await screen.findByTitle<HTMLIFrameElement>(strings.packet.explainer.frameTitle);
+    const doc = new DOMParser().parseFromString(frame.srcdoc, "text/html");
+    expect(doc.querySelector("h1")?.textContent).toBe("Pick");
+    expect(doc.querySelector("img")?.getAttribute("src")).toMatch(/^data:image\/png;base64,/);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("offers recovery when the sealed template page cannot be loaded", async () => {
+    vi.mocked(fetchAttachment).mockRejectedValue(new Error("Page unavailable"));
+    const onOpen = vi.fn();
+    const user = userEvent.setup();
+    renderWithProviders(<ExplainerFrame
+      askId="ask-1"
+      templateName="daily-briefing"
+      templateData={JSON.parse(daily)}
+      explainer={explainer}
+      attachments={attachments}
+      onOpen={onOpen}
+      onPrefill={vi.fn()}
+    />);
+
+    expect(screen.getByRole("status")).toHaveTextContent(strings.packet.explainer.loading);
+    expect(await screen.findByRole("alert", {}, { timeout: 3000 })).toHaveTextContent(strings.packet.explainer.failed);
+    expect(screen.getByRole("button", { name: strings.packet.explainer.retry })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: strings.packet.explainer.openFile }));
+    expect(onOpen).toHaveBeenCalledWith(explainer.name, "");
   });
 
   it("lets the page pre-fill the form and open an attachment, and ignores everything else", async () => {
@@ -75,6 +116,36 @@ describe("ExplainerFrame", () => {
     post(frame, { hub: BRIDGE_PROTOCOL, type: "submit", answer: "close" });
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect(onPrefill).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens only the exact post's approved Markdown destination from its sealed frame", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const data = JSON.parse(postSample);
+    data.review.post.body = "[Read the document](https://example.test/posted?q=a#section)\n"
+      + "[Credentials](https://user:password@example.test/credentials)\n"
+      + "[Script](javascript:alert(1))\n"
+      + "\x60\x60\x60text\n[Code only](https://example.test/code)\n\x60\x60\x60";
+    try {
+      renderWithProviders(<ExplainerFrame askId="ask-1" templateName="evidence-decision" templateData={data} attachments={[]} onOpen={vi.fn()} onPrefill={vi.fn()} />);
+      const frame = await screen.findByTitle<HTMLIFrameElement>(strings.packet.explainer.frameTitle);
+      const doc = new DOMParser().parseFromString(frame.srcdoc, "text/html");
+      const token = doc.querySelector('script[data-hub="bridge"]')?.getAttribute("data-hub-post-token");
+      expect(token).toMatch(/^[a-f0-9]{32}$/);
+      const url = "https://example.test/posted?q=a#section";
+      const message = { hub: BRIDGE_PROTOCOL, type: "open-post-link", url, token };
+      post(frame, message, window);
+      post(frame, message, frame.contentWindow, "https://example.test");
+      post(frame, { ...message, token: "1".repeat(32) });
+      for (const wrongURL of ["https://example.test/other", "https://example.test/credentials", "javascript:alert(1)", "https://example.test/code"]) {
+        post(frame, { ...message, url: wrongURL });
+      }
+      expect(open).not.toHaveBeenCalled();
+      post(frame, message);
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(open).toHaveBeenCalledWith(url, "_blank", "noopener,noreferrer");
+    } finally {
+      open.mockRestore();
+    }
   });
 
   it("saves an item note through the Hub sheet into the answer changes", async () => {

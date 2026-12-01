@@ -1,8 +1,8 @@
 {
   "template": "research-report",
   "meta": {
-    "title": "GPU image work is live. Most of the rest waited on shared files and on you.",
-    "lede": "GPU image work landed before the allowance ended; two asks wait on you and parked work resumes tomorrow.",
+    "title": "GPU image generation is working",
+    "lede": "The team verified GPU image generation. Two decisions remain open. Paused work is scheduled to resume tomorrow.",
     "topic": "Local model performance",
     "producer": "Research supervisor",
     "sentAt": "2026-11-16T22:00:00Z",

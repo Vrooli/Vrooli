@@ -84,12 +84,20 @@ func coverText(spec AskSpec) string {
 }
 
 // readRestating measures a page against the cover.
-func readRestating(root *element, cover string) restateReading {
+func readRestating(root *element, cover string, visibleData ...string) restateReading {
 	known := map[string]bool{}
 	for _, word := range contentWords(cover) {
 		known[word] = true
 	}
 	var reading restateReading
+	count := func(text string) {
+		for _, word := range contentWords(text) {
+			reading.pageWords++
+			if !known[word] {
+				reading.newWords++
+			}
+		}
+	}
 	var walk func(e *element)
 	walk = func(e *element) {
 		switch e.Tag {
@@ -107,17 +115,15 @@ func readRestating(root *element, cover string) restateReading {
 		if _, hidden := e.Attrs["hidden"]; hidden {
 			return
 		}
-		for _, word := range contentWords(e.Text) {
-			reading.pageWords++
-			if !known[word] {
-				reading.newWords++
-			}
-		}
+		count(e.Text)
 		for _, child := range e.Children {
 			walk(child)
 		}
 	}
 	walk(root)
+	for _, text := range visibleData {
+		count(text)
+	}
 	return reading
 }
 
@@ -129,15 +135,19 @@ func readablePage(explainer PacketExplainer) bool {
 
 // checkRestates reports a page that mostly repeats the cover. The Hub's own
 // page (CoverPage) is never checked: it is shown only for an ask with no page.
-func checkRestates(spec AskSpec, explainer PacketExplainer, page *element) []PacketWarning {
-	reading := readRestating(page, coverText(spec))
+func checkRestates(spec AskSpec, explainer PacketExplainer, page *element) ([]PacketWarning, bool) {
+	reading, review := evidenceReviewReading(spec)
+	renderedEvidence := review && reading.media > 0
+	if !review {
+		reading = readRestating(page, coverText(spec), operationalTemplateVisibleText(spec)...)
+	}
 	if !reading.restates() {
-		return nil
+		return nil, renderedEvidence
 	}
 	return []PacketWarning{advice(WarnExplainerRestates, explainer.Field, fmt.Sprintf(
 		"the page mostly repeats the cover: of its %d words, %d say something the question, big picture and option labels do not, and it has %d pictures. "+
 			"The operator already read the cover; the page must add what it cannot hold. Show the situation: the numbers or the list as a picture "+
 			"(kit blocks hub-proportion, hub-groups, hub-matrix), real screenshots, the exact command with where/what/undo (hub-command), what each answer leads to, "+
 			"and the cause if this keeps coming back. Start from a starter in the skill's examples/ folder.",
-		reading.pageWords, reading.newWords, reading.media))}
+		reading.pageWords, reading.newWords, reading.media))}, renderedEvidence
 }

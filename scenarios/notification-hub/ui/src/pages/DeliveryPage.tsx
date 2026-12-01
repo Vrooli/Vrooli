@@ -69,8 +69,6 @@ export function DeliveryPage() {
                     >
                       <p className="line-clamp-2 break-words text-base font-semibold leading-snug">{notification.title || t(strings.pages.dashboard.untitled)}</p>
                       <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-app-muted-foreground">
-                        <span className="[overflow-wrap:anywhere]">{notification.requestedBy || t(strings.pages.history.unknownSource)}</span>
-                        <span aria-hidden="true">·</span>
                         <Time value={notification.createdAt} />
                       </p>
                       {DELIVERY_STATE_EXCEPTIONAL.has(state)

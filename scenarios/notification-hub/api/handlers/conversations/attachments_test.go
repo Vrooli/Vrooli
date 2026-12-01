@@ -110,6 +110,44 @@ func fileRef(name, hash string) *v1.AskAttachment {
 	return &v1.AskAttachment{Name: name, Kind: v1.AskAttachment_KIND_FILE, Sha256: hash}
 }
 
+func TestAnonymousPresentationPatchReplacesOnlyExplainer(t *testing.T) {
+	f := newAttachmentFixture(t)
+	ctx := context.Background()
+	original := f.put(t, "<html><body><table class=hub-matrix><tr><td>Original measurements</td><td>Twenty expired records and four manual exceptions need review before the retention policy changes.</td></tr></table><p>Archived snapshots remain recoverable for thirty days. The operations team verifies ownership and release eligibility against a separate register. Items with unresolved access requests stay in quarantine pending reviewer confirmation. A separate audit ledger captures the snapshot identifier, disposition date, authorizing team, and restoration window.</p></body></html>")
+	replacement := f.put(t, "<!doctype html><html><body><table class=hub-matrix><tr><td>Updated measurements</td><td>Forty expired records and six manual exceptions need review before retention changes.</td></tr></table><p>Archived snapshots remain recoverable for thirty days. The operations team verifies ownership and release eligibility against a separate register. Items with unresolved access requests stay in quarantine pending reviewer confirmation. A separate audit ledger captures the snapshot identifier, disposition date, authorizing team, and restoration window.</p></body></html>")
+	evidence := f.put(t, "Supporting evidence")
+	restatement := f.put(t, "<html><body>Approve the plan?</body></html>")
+	page := fileRef("review.html", original)
+	page.Role = v1.AskAttachment_ROLE_EXPLAINER
+	ask := f.ask(t, "page-repair", page, fileRef("evidence.txt", evidence))
+	path := f.url + "/api/v1/conversations/asks/" + ask.GetAskId() + "/presentation"
+	patch := func(hash string) int {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodPatch, path, strings.NewReader(`{"revision":0,"explainer_sha256":"`+hash+`"}`))
+		require.NoError(t, err)
+		resp, err := f.http.Do(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		return resp.StatusCode
+	}
+	require.Equal(t, http.StatusBadRequest, patch(evidence))
+	require.Equal(t, http.StatusBadRequest, patch(restatement))
+	require.Equal(t, http.StatusNoContent, patch(replacement))
+	require.Equal(t, http.StatusConflict, patch(original))
+
+	stored, err := f.service.GetAsk(ctx, ask.GetAskId())
+	require.NoError(t, err)
+	require.Equal(t, 1, stored.RevisionCount)
+	require.Equal(t, "Approve the plan?", stored.Question)
+	require.Equal(t, hub.AskPending, stored.State)
+	attachments, err := f.service.AskAttachmentsUnchecked(ctx, ask.GetAskId())
+	require.NoError(t, err)
+	require.Len(t, attachments, 2)
+	require.Equal(t, "review.html", attachments[0].Name)
+	require.Equal(t, replacement, attachments[0].SHA256)
+	require.Equal(t, evidence, attachments[1].SHA256)
+}
+
 func (f *attachmentFixture) get(t *testing.T, path string, headers ...string) *http.Response {
 	t.Helper()
 	return f.do(t, http.MethodGet, path, headers...)

@@ -69,9 +69,11 @@ describe("focus review", () => {
   });
 
   it("reads the decision's full detail, not only its queue row", async () => {
+    vi.mocked(conversationsClient.getAsk).mockImplementation(() => new Promise(() => {}));
     renderWithProviders(<TestAppRouter initialEntries={["/focus"]} />, { withoutRouter: true });
     await screen.findByRole("heading", { level: 1, name: first.title });
     await waitFor(() => expect(conversationsClient.getAsk).toHaveBeenCalledWith({ askId: "ask-1" }));
+    expect(screen.queryByRole("button", { name: en.asks.focus.send })).not.toBeInTheDocument();
   });
 
   it("shows the requester's decision page beside the answer", async () => {
@@ -100,7 +102,7 @@ describe("focus review", () => {
     expect(await screen.findByRole("heading", { level: 1, name: first.title })).toBeInTheDocument();
     expect(screen.getByText(PROGRESS)).toBeInTheDocument();
     expect(screen.getAllByText(en.packet.cover.recommended).length).toBeGreaterThan(0);
-    expect(screen.getByRole("radio", { name: /Re-aim at quality/ })).toBeInTheDocument();
+    expect(await screen.findByRole("radio", { name: /Re-aim at quality/ })).toBeInTheDocument();
     expect(conversationsClient.listAsks).toHaveBeenCalledWith(
       expect.objectContaining({ stateFilter: "awaiting", order: ListAsksRequest_Order.ATTENTION }),
       expect.anything(),
@@ -112,10 +114,11 @@ describe("focus review", () => {
     renderWithProviders(<TestAppRouter initialEntries={["/focus"]} />, { withoutRouter: true });
     await screen.findByRole("heading", { level: 1, name: first.title });
 
-    await user.click(screen.getByRole("button", { name: en.asks.focus.accept }));
+    await user.click(await screen.findByRole("button", { name: en.asks.focus.accept.replace("{{option}}", "Re-aim at quality") }));
 
     await waitFor(() => expect(conversationsClient.answer).toHaveBeenCalledWith(
       expect.objectContaining({ askId: "ask-1", answer: "re-aim" }),
+      { headers: { "Hub-Answer-Revision": "0" } },
     ));
     expect(await screen.findByText(RECORDED)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: en.asks.focus.next }));

@@ -279,6 +279,8 @@ func TestEventWebhookTurnsDecisionRequestIntoOneStructuredAsk(t *testing.T) {
 		require.Equal(t, http.StatusAccepted, recorder.Code, recorder.Body.String())
 		var response map[string]string
 		require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &response))
+		require.NotEmpty(t, response["quality_grade"])
+		require.Contains(t, response["quality_report"], "missing_big_picture")
 		askIDs = append(askIDs, response["ask_id"])
 	}
 	require.Equal(t, askIDs[0], askIDs[1], "a redelivered event returns the same ask")

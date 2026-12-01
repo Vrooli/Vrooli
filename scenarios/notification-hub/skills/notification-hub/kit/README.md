@@ -1,12 +1,13 @@
 # Notification Hub chart kit and page templates
 
-Six pages the operator reads on a phone are built from a template and one JSON
+These pages the operator reads on a phone are built from a template and one JSON
 object, never from hand-written HTML. A producer sends the template name and the
 data; the Hub embeds the data and shows the page sealed above the answer bar.
 
 | Template | Kind | Producer | Schema | Sample data |
 |---|---|---|---|---|
-| `evidence-decision` | Decision: one reusable image, audio, video, text, fields, UI or measurement comparison | `schemas/evidence-decision.schema.json` |
+| `evidence-decision` | Decision | Evidence comparisons and reviews of pinned deliverables, including social posts | `schemas/evidence-decision.schema.json` | `samples/evidence-decision.json`, `samples/evidence-decision-comparison.json`, `samples/evidence-decision-post.json` |
+| `operational-decision` | Decision | Research Desk operational unblocks | `schemas/operational-decision.schema.json` | `samples/operational-decision.json` |
 | `usage-mode` | decision | Agent Manager usage forecast | `schemas/usage-mode.schema.json` | `samples/usage-mode.json` |
 | `daily-briefing` | status | Portfolio steward, daily | `schemas/daily-briefing.schema.json` | `samples/daily-briefing.json` |
 | `opportunity-roadmap` | status | Portfolio steward, weekly | `schemas/opportunity-roadmap.schema.json` | `samples/opportunity-roadmap.json` |
@@ -34,6 +35,51 @@ and `--recommend`. To look at a page before sending, render it:
 node kit/tools/render.mjs daily-briefing daily.json --out page.html   # validates first
 node kit/tools/render.mjs daily-briefing --sample --out page.html     # with the sample
 notification-hub pages check page.html
+```
+
+For an operational decision, `research-desk needs-you` checks the template with
+its cover and packet in the courier's dry run. A standalone HTML check lacks
+those inputs.
+
+### Compare artifacts
+
+Use `record` for one comparison or `records` for several comparisons that inform
+one decision. Set `comparison.question` to the cover question. Add a short
+`comparison.context` when the reader needs to know what to judge and use
+`comparison.noAnswer` for the effect of silence. Match `options[].key` to the
+cover and use each `effect` for the work that answer authorizes. Put evidence
+provenance and limits in the record so they stay with the comparison.
+
+For video, set `format` to `video` and `sides.a.src` and `sides.b.src` to paths
+within an attached folder, such as `clips/image-first.webm`. Attach the folder
+with `--attach ./clips`. The comparison shows one titled clip across the
+available width, pauses it when the reader switches clips, and lets the reader
+open each exact file in the Hub viewer. Inline playback uses the Hub's 12 MiB
+per-entry limit. Larger files can open directly in the viewer. For screenshot
+comparisons, use `format: "ui"` and record each side's fidelity.
+
+```bash
+node kit/tools/render.mjs evidence-decision kit/samples/evidence-decision-comparison.json --out page.html
+```
+
+### Review a social post
+
+Set `review.post` with the publishing channel and the complete authored `body`
+from the pinned source. Add the exact `title`, `destination`, and `author` when
+recorded. Set `layout` to `forum` for a community post such as Reddit, `feed`
+for a text-first post such as X, or `caption` for a social caption such as
+Instagram or TikTok. Keep the original text or Markdown file and its SHA-256 in
+`review.attachment` and `review.sha256`. Use `review.post` in place of a JPEG
+preview.
+
+`format: "text"` preserves whitespace. `format: "markdown"` renders headings,
+paragraphs, lists, quotations, asterisk emphasis, code, and HTTP(S) links.
+A click in the Hub opens the approved link in a new tab. Bare URLs and HTML
+appear as text. The **Markdown source** disclosure retains the verbatim body
+and link destinations. **Open source** opens the pinned attachment in the Hub.
+
+```bash
+node kit/tools/render.mjs evidence-decision kit/samples/evidence-decision-post.json --out page.html
 ```
 
 **Render contract** (the Hub does the same): the template has exactly one
@@ -65,6 +111,7 @@ every page still renders and says that nothing is sent.
 | `opportunity-roadmap` | `weight.<line id>` = weight key; `ask.<line id>` = `true` |
 | `structural-change` | `answer` = option key; `checks` = list of `guardId`s to loosen, set only when it differs from the recommended set. Hard stops and checks without a `guardId` can never be selected. |
 | `evidence-decision` | `answer` = selected option key (`hub.prefill`); evidence can be rendered with `window.HubCharts.evidence.render(el, records)` in other kit pages |
+| `operational-decision` | `hub.prefill("answer", key)` fills the existing answer bar. The Hub requires the page's question, options and recommendation to match the cover and keeps the brief digest in the stored template data. |
 | `research-report` | `weight.<workstream id>` = selected weight key (default choices `hold`, `normal`, `more`); selecting the recorded current weight removes the answer. If the current weight is omitted or unknown, every choice starts unselected; the page says so, and **Clear choice** removes a pending answer. The operator's note comes from the Hub's answer bar. |
 
 The research report's scorecard levels are the supervisor's judgment: every

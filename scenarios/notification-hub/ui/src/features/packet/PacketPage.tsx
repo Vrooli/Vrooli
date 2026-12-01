@@ -225,7 +225,12 @@ function PacketBody({ ask, subject, attemptSubject, signedIn, rootRead = false, 
   );
   const settled = flow.outcome === "recorded" || flow.outcome === "dismissed";
   const hasAnswerColumn = canAnswer && (!signedIn || showForm || (flow.settling && !settled));
-  // How a closed decision ended leads the page; a waiting one only mentions its default, further down.
+  const splitPacket = hasPacket && showCover && hasAnswerColumn;
+  const packetWidth = splitPacket || explainer || ask.templateName ? "max-w-6xl" : "max-w-3xl";
+  const showPhoneAnswerBar = phone && showForm && !passwordAnswer && !flow.settling;
+  // Once the original deadline has passed, surface the remaining response window before the explainer.
+  const showResponseWindow = open && Boolean(ask.defaultAnswer) &&
+    Date.parse(ask.deadline) <= now && Date.parse(ask.defaultEligibleAt) > now;
   const status = <PacketStatus ask={ask} now={now} links={links} />;
   const prefillNotice = prefilled && (
     <p role="status" className="rounded-panel border border-app-primary/60 bg-app-primary/10 p-3 text-sm">
@@ -234,8 +239,8 @@ function PacketBody({ ask, subject, attemptSubject, signedIn, rootRead = false, 
   );
 
   return (
-    <section aria-labelledby="ask-heading" className={`mx-auto flex min-h-full w-full flex-col gap-3 md:gap-5 ${hasPacket ? "max-w-6xl" : "max-w-3xl"}`}>
-      <div className={hasPacket ? "flex flex-1 flex-col gap-4 md:gap-6 lg:grid lg:flex-none lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6" : "flex flex-1 flex-col gap-4 md:gap-5"}>
+    <section aria-labelledby="ask-heading" className={`mx-auto flex min-h-full w-full flex-col gap-3 md:gap-5 ${packetWidth} ${showPhoneAnswerBar ? "pb-[calc(6rem+env(safe-area-inset-bottom))]" : ""}`}>
+      <div className={splitPacket ? "flex flex-1 flex-col gap-4 md:gap-6 lg:grid lg:flex-none lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6" : "flex flex-1 flex-col gap-4 md:gap-5"}>
         {showCover ? (
           <div className="flex min-w-0 flex-col gap-4 md:gap-5">
             <PacketCover
@@ -244,9 +249,16 @@ function PacketBody({ ask, subject, attemptSubject, signedIn, rootRead = false, 
               navigation={<PacketNavigation navigation={navigation} />}
               links={links}
               onOpenAttachment={openAttachment}
-              outcome={open ? undefined : status}
+              outcome={!open || showResponseWindow ? status : undefined}
               afterQuestion={
                 <>
+                  {(explainer || ask.templateName) && <ExplainerFrame askId={ask.id} subject={subject} kind={ask.kind} recurrence={ask.recurrence} templateName={ask.templateName} templateData={ask.templateData} answerChanges={draft.answerChanges} explainer={explainer} attachments={ask.attachments} onOpen={onExplainerOpen} onOpenAsk={(id) => navigate(`/asks/${encodeURIComponent(id)}`)} onPrefill={onExplainerPrefill} onAnswerChange={(change) => updateDraft((current) => {
+                    const { [change.key]: _removed, ...remaining } = current.answerChanges;
+                    const answerChanges = change.operation === "remove"
+                      ? remaining
+                      : { ...remaining, [change.key]: { label: change.label, value: change.value } };
+                    return { ...current, answerChanges };
+                  })} />}
                   <ContextRequests
                     ask={ask}
                     links={links}
@@ -255,20 +267,13 @@ function PacketBody({ ask, subject, attemptSubject, signedIn, rootRead = false, 
                       document.getElementById("packet-revisions")?.scrollIntoView({ behavior: "smooth", block: "start" });
                     }}
                   />
-                  {(explainer || ask.templateName) && <ExplainerFrame askId={ask.id} subject={subject} kind={ask.kind} recurrence={ask.recurrence} templateName={ask.templateName} templateData={ask.templateData} answerChanges={draft.answerChanges} explainer={explainer} attachments={ask.attachments} onOpen={onExplainerOpen} onOpenAsk={(id) => navigate(`/asks/${encodeURIComponent(id)}`)} onPrefill={onExplainerPrefill} onAnswerChange={(change) => updateDraft((current) => {
-                    const { [change.key]: _removed, ...remaining } = current.answerChanges;
-                    const answerChanges = change.operation === "remove"
-                      ? remaining
-                      : { ...remaining, [change.key]: { label: change.label, value: change.value } };
-                    return { ...current, answerChanges };
-                  })} />}
                 </>
               }
             />
             <ObservedPacketBlock askId={ask.id} attachments={ask.attachments} />
             <AttachmentStrip askId={ask.id} attachments={ask.attachments} notedAttachments={notedAttachments} onOpen={openAttachment} />
             <Revisions ask={ask} links={links} open={revisionsOpen} onToggle={setRevisionsOpen} />
-            {open && status}
+            {open && !showResponseWindow && status}
             {resolvingArtifact && <p role="status" className="text-sm text-app-muted-foreground">{t(strings.packet.text.fileLinksLoading)}</p>}
             {linkedArtifactError && (
               <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-app-muted-foreground">
@@ -313,7 +318,7 @@ function PacketBody({ ask, subject, attemptSubject, signedIn, rootRead = false, 
           </div>
         )}
       </div>
-      {phone && showForm && !passwordAnswer && !flow.settling && (
+      {showPhoneAnswerBar && (
         <>
           <div className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex items-center gap-2 rounded-panel border border-app-border bg-app-surface p-3 shadow-lg">
             <PacketNavigationButton navigation={navigation} direction="previous" />

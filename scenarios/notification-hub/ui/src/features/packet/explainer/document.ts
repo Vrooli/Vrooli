@@ -109,7 +109,8 @@ export function findReferences(html: string, attachments: readonly ExplainerAtta
 
 /**
  * Which references are inlined and which stay placeholders. Document order
- * decides: the first files that fit the page budget are inlined.
+ * decides: the first files that fit the page budget are inlined. Audio and
+ * video open on demand in the attachment viewer.
  */
 export function planInlining(
   references: readonly ReferenceTarget[],
@@ -119,7 +120,8 @@ export function planInlining(
   const deferred: ReferenceTarget[] = [];
   let used = 0;
   for (const reference of references) {
-    if (reference.sizeBytes <= limits.file && used + reference.sizeBytes <= limits.page) {
+    const streamable = /^(audio|video)\//i.test(reference.mediaType);
+    if (!streamable && reference.sizeBytes <= limits.file && used + reference.sizeBytes <= limits.page) {
       inline.push(reference);
       used += reference.sizeBytes;
     } else {
@@ -139,6 +141,8 @@ export interface ExplainerDocumentOptions {
   dataUrls: ReadonlyMap<string, string>;
   /** The references that stay placeholders and open the viewer instead. */
   deferred: readonly ReferenceTarget[];
+  /** Private to the injected bridge until it handles a trusted post link click. */
+  postLinkToken?: string;
   /** Read-only host context made available to the sealed page bridge. */
   context?: { kind: string; recurrence: unknown; asks?: Record<string, { state: string; askedAt?: string; answeredAt?: string; question?: string }>; asksTruncated?: boolean };
 }
@@ -172,11 +176,23 @@ export function buildExplainerDocument(html: string, options: ExplainerDocumentO
       const placeholder = deferred.get(value);
       if (dataUrl) {
         node.setAttribute(attribute, dataUrl);
-      } else if (placeholder) {
+      } else if (placeholder && !(attribute === "poster" && node.matches("video"))) {
         node.setAttribute(attribute, attribute === "href" ? "#" : OPEN_PLACEHOLDER);
         node.setAttribute("data-hub-open", placeholder.path ? `${placeholder.name}/${placeholder.path}` : placeholder.name);
       }
     }
+  }
+
+  // Native media controls can swallow clicks, and an image placeholder is not
+  // a playable source. Give the viewer action its own keyboard-accessible control.
+  for (const media of doc.querySelectorAll("audio, video")) {
+    const target = media.getAttribute("data-hub-open") ?? media.querySelector("source[data-hub-open]")?.getAttribute("data-hub-open");
+    if (!target) continue;
+    const button = element(doc, "button", { type: "button", "data-hub-open": target });
+    const poster = media.getAttribute("poster");
+    if (poster?.startsWith("data:image/")) button.append(element(doc, "img", { src: poster, alt: "" }));
+    button.append(media.getAttribute("aria-label") || target.split("/").at(-1) || target);
+    media.replaceWith(button);
   }
 
   const kitOff = Boolean(doc.querySelector('meta[name="hub-kit" i][content="off" i]'));
@@ -185,7 +201,9 @@ export function buildExplainerDocument(html: string, options: ExplainerDocumentO
     element(doc, "style", { "data-hub": "base" }, EXPLAINER_BASE_CSS),
     ...(kitOff ? [] : [element(doc, "style", { "data-hub": "kit" }, inertStyle(options.kitCss))]),
     ...(options.context ? [element(doc, "script", { id: "hub-context", type: "application/json" }, JSON.stringify(options.context).replace(/</g, "\\u003c"))] : []),
-    element(doc, "script", { "data-hub": "bridge" }, inertScript(options.bridgeJs)),
+    element(doc, "script", options.postLinkToken
+      ? { "data-hub": "bridge", "data-hub-post-token": options.postLinkToken }
+      : { "data-hub": "bridge" }, inertScript(options.bridgeJs)),
     ...(kitOff || !options.kitJs ? [] : [element(doc, "script", { "data-hub": "kit" }, inertScript(options.kitJs))]),
   ];
   for (const node of [...injected].reverse()) doc.head.insertBefore(node, doc.head.firstChild);

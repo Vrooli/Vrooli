@@ -23,11 +23,6 @@ export function newStableAddressId(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** Browser push registers a device named for the origin it was enrolled from. */
-export function isThisBrowser(device: { name: string; channels: readonly string[] }): boolean {
-  return device.name === window.location.origin && device.channels.includes("web_push");
-}
-
 /** The content labels a channel can be approved for, least to most sensitive. */
 export const CONTENT_LABELS = ["public", "private", "sensitive", "critical"] as const;
 export type ContentLabel = (typeof CONTENT_LABELS)[number];

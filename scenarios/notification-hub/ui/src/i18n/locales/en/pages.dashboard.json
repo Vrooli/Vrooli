@@ -1,5 +1,6 @@
 {
   "askLinksUnavailable": "Couldn’t check which updates have a decision, so decision links are hidden.",
+  "openUpdate": "Open update",
   "deliveryDetails": "Delivery details",
   "description": "What agents told you, and whether it reached you.",
   "emptyReturned": "No updates yet",

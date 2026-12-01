@@ -8,6 +8,7 @@ import { conversationsClient } from "../../../api/notifications";
 import { answerFileUrl, answerImageUrl } from "../../../api/attachments";
 import { AnswerAttachments } from "../form/AnswerAttachments";
 import type { PacketDraft } from "../model/draft";
+import { REASON_ASK_CHANGED, answerRevision, hasHubReason } from "../hubError";
 import { PacketNavigationButton, type PacketNavigationState } from "../PacketNavigation";
 import { useMediaQuery } from "../../../hooks/useMediaQuery";
 import { strings } from "../../../consts/strings";
@@ -96,10 +97,11 @@ export function StatusAnswerBar({ ask, draft, onDraftChange, onRefresh, navigati
         changes: changesJson(draft),
         images: draft.answerImages.map((image) => ({ name: image.name, sha256: image.sha256, mediaType: image.mediaType, sizeBytes: BigInt(image.sizeBytes) })),
         ...(draft.answerAttachments.length ? { attachments: draft.answerAttachments.map((file) => ({ name: file.name, sha256: file.sha256, mediaType: file.mediaType, sizeBytes: BigInt(file.sizeBytes) })) } : {}),
-      });
+      }, answerRevision(ask.revisionCount));
       onRefresh();
     } catch (cause) {
-    setError(cause instanceof Error ? cause.message : t(strings.packet.statusBar.uploadError));
+      if (hasHubReason(cause, REASON_ASK_CHANGED)) onRefresh();
+      setError(cause instanceof Error ? cause.message : t(strings.packet.statusBar.uploadError));
     } finally {
       setBusy(false);
     }

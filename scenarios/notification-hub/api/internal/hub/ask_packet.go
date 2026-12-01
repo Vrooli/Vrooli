@@ -101,6 +101,9 @@ func (s *Service) openSubjectAsk(ctx context.Context, spec AskSpec) (AskRecord, 
 	if err != nil {
 		return AskRecord{}, false, err
 	}
+	if !s.mayReviseDirectAsk(ctx, s.db, spec, open) {
+		return AskRecord{}, false, ErrNotFound
+	}
 	return open, true, nil
 }
 
@@ -126,7 +129,21 @@ func (s *Service) openSubjectAsk(ctx context.Context, spec AskSpec) (AskRecord, 
 func sealAsk(ctx context.Context, spec AskSpec, open *AskRecord, current []AskAttachment, read BlobReader) (AskSpec, []PacketWarning, error) {
 	var warnings []PacketWarning
 	completing := spec.Keep.Any()
+	if spec.RetainDefault {
+		if open == nil || open.DefaultAnswer == "" {
+			return spec, nil, fmt.Errorf("%w: retaining a default requires an open decision with a default", ErrAskResolved)
+		}
+		spec.DefaultAnswer, spec.Reversible = open.DefaultAnswer, open.Reversible
+		completing = true
+	}
 	if open != nil {
+		// A partial edit of the cover keeps the embedded page. A producer
+		// supplying a new template or an authored explainer replaces it.
+		if (spec.Keep.Question || spec.Keep.Options) && spec.Kind == open.Kind &&
+			spec.TemplateName == "" && spec.TemplateData == nil && spec.ExplainerHTML == "" &&
+			explainerHash(spec.Attachments) == "" && !spec.ClearAttachments {
+			spec.TemplateName, spec.TemplateData = open.TemplateName, open.TemplateData
+		}
 		spec = keepOpenTerms(spec, *open)
 		if !spec.ClearAttachments {
 			kept, removal := removeAttachments(current, spec.RemoveAttachments)

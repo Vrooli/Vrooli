@@ -48,9 +48,12 @@ func (s *Service) Related(ctx context.Context, ask AskRecord, audience AskAudien
 	where := ` WHERE a.state IN ('pending','escalated') AND a.kind <> 'status' AND a.id <> ? AND ` + forRecipientSQL
 	queryArgs := append([]any{ask.ID, ask.Recipient}, args...)
 	where += visible
+	familyKey, familyCause := strings.TrimSpace(ask.DecisionFamily), strings.TrimSpace(ask.DecisionCause)
+	queryArgs = append(queryArgs, familyKey, familyKey, familyCause, familyCause)
 	rows, err := s.db.QueryContext(ctx, `SELECT a.id, a.question, a.subject_key, a.decision_family, a.decision_cause,
 		a.sender, a.state, COALESCE((SELECT n.title FROM notifications n WHERE n.id = a.notification_id), '')
-		FROM asks a`+where+` LIMIT 200`, queryArgs...)
+		FROM asks a`+where+` ORDER BY CASE WHEN ? <> '' AND a.decision_family=? AND ? <> '' AND a.decision_cause=? THEN 0 ELSE 1 END,
+		a.created_at DESC, a.id DESC LIMIT 200`, queryArgs...)
 	if err != nil {
 		s.log.Printf("related: read candidates: %v", err)
 		return nil
@@ -67,7 +70,7 @@ func (s *Service) Related(ctx context.Context, ask AskRecord, audience AskAudien
 			return nil
 		}
 		switch {
-		case ask.DecisionFamily != "" && family == ask.DecisionFamily:
+		case familyKey != "" && familyCause != "" && family == familyKey && cause == familyCause:
 			candidate.Score, candidate.Basis = 1, "family"
 		case ask.SubjectKey != "" && subject == ask.SubjectKey:
 			candidate.Score, candidate.Basis = 0.95, "subject"

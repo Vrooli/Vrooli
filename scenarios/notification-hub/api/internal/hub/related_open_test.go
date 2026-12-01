@@ -13,6 +13,7 @@ func TestRelatedOpenDecisionAdviceRespectsCreatorAndDoesNotMerge(t *testing.T) {
 	service, _ := testService(t)
 	now := time.Now().UTC()
 	first := decisionSpec(now, "related-first")
+	first.SourceEventType = ""
 	first.CreatedBy = "run:one"
 	first.VerifiedProducer = true
 	first.CreatedConversation = "thread:one"
@@ -100,7 +101,8 @@ func TestOwnerRelatedAdviceIncludesOtherSources(t *testing.T) {
 	one, err := service.AskDecision(context.Background(), first, "")
 	require.NoError(t, err)
 	second := first
-	second.IdempotencyKey, second.Source, second.CreatedBy = "owner-check", "", "owner:alice"
+	second.IdempotencyKey, second.CreatedBy = "owner-check", "owner:alice"
+	second.Source, second.SourceEventType = "", ""
 	second.Question = "Should we back up private records to the external disk?"
 	checked, err := service.CheckAsk(context.Background(), second, hub.CheckInput{})
 	require.NoError(t, err)

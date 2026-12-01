@@ -565,8 +565,22 @@
 .track { margin:0 .6rem; }.track .lbl.a,.track .lbl.b { background:none; }.track .ticklbl { font-size:10.5px; }.track .lbl { font-size:10.5px; }
 .ev-foot { display:flex; align-items:center; gap:.45rem; flex-wrap:wrap; padding:.75rem 1rem .9rem; margin-top:.6rem; border-top:1px solid var(--kc-line); }.ev-foot button { min-height:2.2rem; padding:.3rem .6rem; border:1px solid var(--hub-border); border-radius:.6rem; background:var(--hub-surface); color:var(--hub-fg); font:650 .8rem var(--kc-body); cursor:pointer; display:inline-flex; align-items:center; gap:.3rem; }.ev-grow { flex:1; }.ev-id { font:.68rem var(--kc-data); color:var(--kc-faint); }
 .ev-note,.ev-foot .ev-note { border:1px dashed var(--hub-border); background:transparent; color:var(--hub-muted); font:600 .78rem var(--kc-body); border-radius:.5rem; padding:.25rem .55rem; cursor:pointer; min-height:2.2rem; display:inline-flex; align-items:center; gap:.3rem; }.ev-note svg { width:.9rem; height:.9rem; }.ev-note.has { border-style:solid; border-color:var(--kc-accent); color:var(--kc-accent); background:var(--kc-accent-soft); }.ev-foot .ev-mark[aria-pressed="true"].ok { border-color:var(--hub-success); color:var(--hub-success); background:var(--kc-good-soft); }.ev-foot .ev-mark[aria-pressed="true"].off { border-color:var(--hub-danger); color:var(--hub-danger); background:var(--kc-crit-soft); }
+.ev-assessment { display:grid; gap:.25rem; padding:.6rem 1rem 0; overflow-wrap:anywhere; }
+.ev-video-variants .ev-seg { margin-inline:1rem; }
+.ev-video-variants .ev-seg button { min-height:2.75rem; }
+.ev-video-variants .ev-video { max-height:28rem; background:#020617; color:#f8fafc; }
+.ev-video-stage { position:relative; }
+.ev-play-video { position:absolute; inset:50% auto auto 50%; transform:translate(-50%,-50%); width:3.25rem; height:3.25rem; border:1px solid rgba(248,250,252,.65); border-radius:50%; background:rgba(2,6,23,.8); color:#f8fafc; font:600 1rem var(--kc-body); cursor:pointer; }
+.ev-video-variants .ev-empty { padding:.75rem 1rem; overflow-wrap:anywhere; }
+.ev-open-video { margin:.15rem 1rem 0; padding:.35rem 0; min-height:2.75rem; border:0; background:transparent; color:var(--hub-primary); font:600 .8rem var(--kc-body); text-align:start; }
+.ev-card > .ev-video-variants { padding-inline:0; }
+@media(max-width:520px){.ev-assessment{padding-inline:.8rem}.ev-video-variants .ev-seg,.ev-open-video{margin-inline:.8rem}}
 
 .ev-open { display:inline-flex; align-items:center; min-height:2.2rem; margin-top:.35rem; padding:.3rem .6rem; border:1px solid var(--hub-border); border-radius:.45rem; background:var(--hub-surface); color:var(--kc-accent); cursor:pointer; }
+.ev-stage-image { display:flex; flex-direction:column; }
+.ev-stage-image > .ev-image[hidden] { display:none; }
+.ev-stage-image > .ev-empty { order:1; padding:.6rem; line-height:1.45; }
+.ev-stage-image > .ev-empty ~ .ev-label { position:static; align-self:flex-start; margin:.6rem .6rem 0; overflow-wrap:anywhere; }
 .track { position:relative; height:2.6rem; margin:0 .4rem; grid-column:1/-1; }.track .axis { position:absolute; left:0; right:0; top:1.05rem; height:1px; background:var(--kc-line); }.track .dot { position:absolute; top:.72rem; width:.72rem; height:.72rem; margin-left:-.36rem; border-radius:50%; opacity:.55; }.track .med { position:absolute; top:.45rem; width:3px; height:1.25rem; margin-left:-1.5px; border-radius:2px; }.track .a { background:var(--kc-side-a); }.track .b { background:var(--kc-side-b); }
 .track .tick { position:absolute; top:.75rem; width:1px; height:.6rem; background:var(--hub-border); }.track .ticklbl { position:absolute; top:1.55rem; transform:translateX(-50%); font:10px var(--kc-data); color:var(--kc-faint); white-space:nowrap; }.track .span { position:absolute; top:1.02rem; height:2px; opacity:.35; }.track .lbl { position:absolute; top:-.35rem; transform:translateX(-50%); font:600 10px var(--kc-data); white-space:nowrap; }.track .lbl.a { color:var(--kc-side-a); }.track .lbl.b { color:var(--kc-side-b); }
 .ev-audio-lanes { display:flex; flex-direction:column; gap:.45rem; }.ev-lane { display:grid; grid-template-columns:minmax(2.6rem,auto) minmax(0,1fr); gap:.4rem .65rem; align-items:center; padding:.55rem; border:1px solid var(--hub-border); border-left:3px solid var(--kc-side-a); border-radius:.6rem; background:var(--hub-surface-muted); color:var(--hub-fg); min-width:0; }.ev-lane.b { border-left-color:var(--kc-side-b); }.ev-lane audio { width:100%; min-width:0; max-width:100%; }.ev-transcript { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:.2rem; }.ev-word { border:0; border-radius:.25rem; padding:.12rem .25rem; background:transparent; color:var(--hub-muted); font-size:.78rem; }.ev-word.now { color:var(--kc-accent); background:var(--kc-accent-soft); }.ev-word.done { color:var(--hub-fg); }.ev-video-controls { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; }.ev-video-controls input[type=range] { flex:1 1 7rem; min-width:5rem; }.ev-transport { min-height:2.2rem; border:1px solid var(--hub-border); border-radius:.45rem; background:var(--hub-surface); color:var(--hub-fg); padding:.3rem .55rem; cursor:pointer; }
@@ -719,17 +733,47 @@ details>summary{cursor:pointer;list-style:none}details>summary::-webkit-details-
 .rr-tech dd{margin:0;overflow-wrap:anywhere}
 @media(max-width:520px){.rr-range{grid-template-columns:1fr}}
 @media(max-width:480px){.rr-tabs a{flex:1 1 auto;padding:.45rem .4rem;font-size:.78rem}.rr-need{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"ico t" "ico s" "btn btn"}.rr-need .rr-btn{justify-content:center;margin-top:.4rem}}
+/* The report leads with findings and the requests they create. */
+.rr-tabs{background:transparent;border-radius:0;gap:1.25rem;padding:0}
+.rr-tabs a{display:inline-flex;align-items:center;flex:0 0 auto;border:0;border-bottom:2px solid transparent;border-radius:0;padding:.35rem .1rem}
+.rr-tabs a[aria-current="page"]{background:transparent;box-shadow:none;border-bottom-color:var(--hub-accent)}
+.rr-hero{padding-bottom:1.2rem;border-bottom:1px solid var(--hub-border);gap:.7rem}
+.rr-hero h1{font:600 clamp(1.7rem,5.4vw,2.65rem)/1.12 Georgia,"Times New Roman",serif;letter-spacing:-.025em;max-width:32ch;text-wrap:pretty}
+.rr-eyebrow{font:650 .82rem var(--kc-body);letter-spacing:normal;text-transform:none;color:var(--hub-muted)}
+.rr-lede{font-size:1rem;max-width:60ch}
+.rr-commission>summary{display:list-item;list-style:revert;color:var(--hub-muted);font-size:.85rem;min-height:2.75rem;padding:.55rem 0}
+.rr-need,.rr-need.approved{border:0;border-top:1px solid var(--hub-border);border-radius:0;background:transparent;padding:.7rem 0;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t btn" "s btn"}
+.rr-need h3{font-size:1rem}
+.rr-need p{font-size:.86rem}
+.rr-need .rr-btn{min-height:2.75rem}
+@media(max-width:480px){
+  .rr-wrap{padding-top:1rem;gap:1.45rem}
+  .rr-need,.rr-need.approved{grid-template-columns:minmax(0,1fr);grid-template-areas:"t" "s" "btn"}
+  .rr-need .rr-btn{justify-self:start}
+}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.rr-closeout-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}
+.rr-closeout-stat{border:1px solid var(--hub-border);border-radius:.8rem;padding:.8rem 1rem}
+.rr-closeout-stat strong{display:block;font:650 1.55rem/1.1 var(--kc-display);margin-bottom:.22rem}
+.rr-closeout-list{display:grid;gap:.65rem}
+.rr-closeout{display:grid;gap:.55rem;padding:.85rem 1rem;border:1px solid var(--hub-border);border-radius:.8rem;overflow-wrap:anywhere}
+.rr-closeout header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.35rem .7rem}
+.rr-closeout header h3{min-width:0}
+.rr-closeout dl,.rr-closeout dd,.rr-closeout p{margin:0}
+.rr-closeout dl{display:grid;grid-template-columns:minmax(5rem,auto) minmax(0,1fr);gap:.3rem .65rem}
+.rr-closeout dt{color:var(--hub-muted)}
+.rr-closeout details summary{display:list-item;list-style:revert;cursor:pointer;min-height:2.75rem;align-content:center;color:var(--hub-muted)}
 </style>
 </head>
 <body>
-<div class="rr-top"><nav class="rr-tabs" aria-label="Report views"><a href="#report" data-view="report">Report</a><a href="#evidence" data-view="evidence">Evidence<span class="cnt" id="ev-count"></span></a></nav></div>
+<div class="rr-top" id="report-nav"><nav class="rr-tabs" aria-label="Report views"><a href="#report" data-view="report">Report</a><a href="#evidence" data-view="evidence">Evidence<span class="cnt" id="ev-count"></span></a></nav></div>
 <main class="rr-wrap" id="view-report">
-<header class="rr-hero"><div class="rr-eyebrow" id="eyebrow">Research report</div><h1 id="title">Research report</h1><div id="report-meta" class="rr-meta"></div><p id="notice" class="rr-notice" hidden></p></header>
-<section class="rr-section" id="asks-section" aria-labelledby="h-needs"><div class="rr-section-head"><h2 id="h-needs">Waiting on you</h2><span class="rr-muted" id="asks-fresh"></span></div><div id="asks" class="rr-needs"></div></section>
-<section class="rr-section" aria-labelledby="state-title"><div class="rr-section-head"><h2 id="state-title">Workstreams</h2><a class="rr-link" href="#workstreams" data-jump="workstreams">All workstreams ↓</a></div><div id="statebar" class="rr-statebar" role="img" aria-label="Workstreams by state"></div><div id="state-legend" class="rr-legend"></div></section>
+<header class="rr-hero"><div class="rr-eyebrow" id="eyebrow">Research report</div><h1 id="title">Research report</h1><p id="report-lede" class="rr-lede" hidden></p><details class="rr-commission" id="commission-details"><summary>Commission details</summary><div id="report-meta" class="rr-meta"></div></details><p id="notice" class="rr-notice" hidden></p></header>
+<section class="rr-section" id="closeouts" aria-label="Closeout results" hidden><div class="rr-closeout-summary" id="closeout-summary"></div><div class="rr-closeout-list" id="closeout-list"></div></section>
+<section class="rr-section" id="asks-section" aria-labelledby="h-needs"><div class="rr-section-head"><h2 id="h-needs">Decisions that need you</h2><span class="rr-muted" id="asks-fresh"></span></div><div id="asks" class="rr-needs"></div></section>
 <section class="rr-section" id="changed-section" aria-labelledby="h-changed"><div class="rr-section-head"><h2 id="h-changed">What changed</h2><div class="rr-keys"><span><i class="a"></i>Before</span><span><i class="b"></i>After</span></div></div><div class="rr-panel"><div id="changed" class="rr-changes"></div></div></section>
 <section class="rr-section" id="teaser-section" aria-labelledby="h-teaser"><div class="rr-section-head"><h2 id="h-teaser">Evidence</h2><a class="rr-link" href="#evidence">Open all ›</a></div><div id="teaser" class="rr-teaser"></div></section>
+<section class="rr-section" aria-labelledby="state-title"><div class="rr-section-head"><h2 id="state-title">Workstreams</h2><a class="rr-link" href="#workstreams" data-jump="workstreams">All workstreams ↓</a></div><div id="statebar" class="rr-statebar" role="img" aria-label="Workstreams by state"></div><div id="state-legend" class="rr-legend"></div></section>
 <section class="rr-section" id="score-section" aria-labelledby="h-score"><div class="rr-section-head"><h2 id="h-score">Scorecard</h2><span class="rr-muted">Supervisor’s judgment · tap a row</span></div><div class="rr-panel"><div class="rr-ladder-key" aria-hidden="true"><span>NS</span><span>Ea</span><span>Pa</span><span>Wo</span><span>Dn</span><span style="width:1.4rem"></span></div><div id="score" class="rr-score"></div><div class="rr-legend"><span><i class="rr-swatch" style="background:var(--kc-accent)"></i>Now</span><span><i class="rr-swatch" style="box-shadow:inset 0 0 0 1.5px var(--kc-accent)"></i>Last report</span><span>Not started · Early · Partial · Working · Done</span></div></div></section>
 <section class="rr-section" id="workstreams" aria-labelledby="h-ws"><div class="rr-section-head"><h2 id="h-ws">Workstreams</h2><span class="rr-muted">Set priority for next commission</span></div><div id="ws" class="rr-ws-groups"></div><p id="ws-changes" aria-live="polite" class="rr-muted"></p></section>
 <section class="rr-section" id="receipts-section" aria-labelledby="h-fb"><div class="rr-section-head"><h2 id="h-fb">Your last feedback</h2></div><div id="receipts" class="rr-panel rr-receipts"></div></section>
@@ -1753,8 +1797,8 @@ details>summary{cursor:pointer;list-style:none}details>summary::-webkit-details-
   /* ---------- shared evidence viewers (reference.html, adapted to real attachments) ---------- */
   function ev(tag, attrs) { var n = h(tag, attrs); for (var i=2;i<arguments.length;i++) if (arguments[i]) n.appendChild(arguments[i]); return n; }
   function mediaSource(ref) { var x=hub(); if (x && typeof x.asset === "function") { try { return x.asset(ref); } catch (e) {} } return ref; }
-  function unavailableMedia(el, ref) { if(el._evMissing)return;el._evMissing=true;el.hidden=true;var box=ev("div",{class:"ev-empty",text:"Attachment unavailable in this comparison."}),x=hub(),parts=String(ref||"").split("/"),name=parts.shift(),path=parts.join("/");if(x&&typeof x.open==="function"&&name){var b=ev("button",{type:"button",class:"ev-open",text:"Open attachment"});b.addEventListener("click",function(){x.open(name,path);});box.appendChild(b);}if(el.parentNode)el.parentNode.insertBefore(box,el.nextSibling); }
-  function loadMedia(el, ref) { el.addEventListener("error",function(){unavailableMedia(el,ref);});var value=mediaSource(ref);if(value&&typeof value.then==="function"){value.then(function(url){if(url)el.src=url;else unavailableMedia(el,ref);},function(){unavailableMedia(el,ref);});}else if(value)el.src=value;else unavailableMedia(el,ref); }
+  function unavailableMedia(el, ref, hasViewer) { if(el._evMissing)return;el._evMissing=true;el.hidden=true;var box=ev("div",{class:"ev-empty",text:"Attachment unavailable in this comparison."}),x=hub(),parts=String(ref||"").split("/"),name=parts.shift(),path=parts.join("/");if(!hasViewer&&x&&typeof x.open==="function"&&name){var b=ev("button",{type:"button",class:"ev-open",text:"Open attachment"});b.addEventListener("click",function(){x.open(name,path);});box.appendChild(b);}if(el.parentNode)el.parentNode.insertBefore(box,el.nextSibling); }
+  function loadMedia(el, ref, hasViewer) { function unavailable(){unavailableMedia(el,ref,hasViewer);}el.addEventListener("error",unavailable);var value=mediaSource(ref);if(value&&typeof value.then==="function"){value.then(function(url){if(url)el.src=url;else unavailable();},unavailable);}else if(value)el.src=value;else unavailable(); }
   function evidenceSeg(options, current, pick) {
     var el = ev("div", { class: "ev-seg", role: "group", "aria-label": "View" });
     options.forEach(function (o) { var b = ev("button", { type: "button", text: o[1], "aria-pressed": String(o[0] === current) }); b.addEventListener("click", function () { current = o[0]; el.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); pick(current); }); el.appendChild(b); });
@@ -1792,7 +1836,55 @@ details>summary{cursor:pointer;list-style:none}details>summary::-webkit-details-
     function select(next){var current=active;active=next;var pos=audios[current].currentTime||0;audios[next].currentTime=pos;audios[next].dispatchEvent(new Event("timeupdate"));audios.forEach(function(a,i){a.muted=i!==next;});}
     return root;
   }
+  function videoAttachmentRef(ref) {
+    return typeof ref === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}\/[^\\?#:\x00-\x1f]+$/.test(ref) && ref.split("/").every(function (part) {
+      return part && part !== "." && part !== "..";
+    }) ? ref : null;
+  }
+  function videoVariants(spec) {
+    var root = ev("div", { class: "ev-stage ev-video-variants" });
+    var sides = [spec.sides.a, spec.sides.b];
+    var pick = evidenceSeg(sides.map(function (side, index) { return [index, side.label]; }), 0, select);
+    pick.setAttribute("aria-label", "Choose a clip to watch");
+    root.appendChild(pick);
+    var bridge = hub();
+    var panels = sides.map(function (side) {
+      var source = videoAttachmentRef(side.src);
+      var video = ev("video", { class: "ev-video", controls: true, playsinline: true, preload: "metadata", "aria-label": "Watch " + side.label, "data-no-packet-swipe": true });
+      var play = ev("button", { type: "button", class: "ev-play-video", "aria-label": "Play " + side.label, text: "▶", hidden: true });
+      play.addEventListener("click", function () {
+        video.play().then(function () { video.focus(); }, function () {});
+      });
+      video.addEventListener("loadedmetadata", function () { play.hidden = !video.paused; });
+      video.addEventListener("play", function () { play.hidden = true; });
+      video.addEventListener("pause", function () { play.hidden = !video.readyState; });
+      video.addEventListener("ended", function () { play.hidden = false; });
+      video.addEventListener("error", function () { play.hidden = true; });
+      var open = source && bridge && typeof bridge.open === "function" ? ev("button", {
+        type: "button", class: "ev-open-video", "data-hub-open": source, text: "Open " + side.label + " in viewer"
+      }) : null;
+      var stage = ev("div", { class: "ev-video-stage" }, video, play);
+      var panel = ev("div", { class: "ev-video-panel" }, stage, open);
+      root.appendChild(panel);
+      return { element: panel, video: video, source: source, loaded: false, hasViewer: !!open };
+    });
+    function select(index) {
+      panels.forEach(function (panel, i) {
+        panel.element.hidden = i !== index;
+        if (panel.element.hidden) panel.video.pause();
+      });
+      var panel = panels[index];
+      if (!panel.loaded) {
+        panel.loaded = true;
+        if (panel.source) loadMedia(panel.video, panel.source, panel.hasViewer);
+        else unavailableMedia(panel.video, null);
+      }
+    }
+    select(0);
+    return root;
+  }
   function videoViewer(spec) {
+    if (spec.individualPlayback) return videoVariants(spec);
     var root=ev("div",{class:"ev-stage ev-video-viewer"}),pair=ev("div",{class:"ev-pair"}),vids=[],playing=false,rate=1;root.appendChild(pair);
     [spec.sides.a,spec.sides.b].forEach(function(side){var v=ev("video",{preload:"metadata",playsinline:"",class:"ev-video"});pair.appendChild(ev("div",{class:"ev-media-side"},ev("strong",{text:side.label}),v));vids.push(v);loadMedia(v,side.src);});
     var maxDur=Math.max(Number(spec.sides.a.duration)||0,Number(spec.sides.b.duration)||0),fps=Math.min(Number(spec.sides.a.fps)||24,Number(spec.sides.b.fps)||24),scrub=ev("input",{type:"range",min:"0",max:"1000",value:"0","aria-label":"Video comparison position"}),play=ev("button",{type:"button",class:"ev-transport",text:"▶ Play"}),speed=evidenceSeg([[1,"1×"],[.25,"¼×"]],1,function(v){rate=Number(v);vids.forEach(function(x){x.playbackRate=rate;});}),controls=ev("div",{class:"ev-video-controls"});controls.appendChild(play);controls.appendChild(scrub);controls.appendChild(speed);var back=ev("button",{type:"button",class:"ev-transport",text:"‹ frame"}),forward=ev("button",{type:"button",class:"ev-transport",text:"frame ›"});controls.appendChild(back);controls.appendChild(forward);root.appendChild(controls);
@@ -1814,15 +1906,16 @@ details>summary{cursor:pointer;list-style:none}details>summary::-webkit-details-
   function evWho(key){var w=EV_WHO[key]||EV_WHO.agent,el=ev("span",{class:"ev-who "+w.c});el.innerHTML=w.svg;el.appendChild(ev("span",{text:w.t}));return el;}
   function evNoteButton(key,label,cls){var b=ev("button",{type:"button",class:cls||"ev-note","data-note-key":key,"aria-label":"Add a note on "+label});b.innerHTML=EV_NOTE_SVG;b.appendChild(ev("span",{text:"Note"}));b.addEventListener("click",function(){var x=hub();if(x&&typeof x.note==="function")x.note(key,label);});return b;}
   function evFact(v){if(v===null||v===undefined)return "–";if(typeof v==="object")return JSON.stringify(v);return String(v);}
-  function evCard(r,opts){opts=opts||{};var decision=opts.mode==="decision",sides=r.sides||{},la=(sides.a&&sides.a.label)||"A",lb=(sides.b&&sides.b.label)||"B",vd=r.verdict||{};
+  function evCard(r,opts){opts=opts||{};var decision=opts.mode==="decision",presentation=decision&&opts.presentation,sides=r.sides||{},la=(sides.a&&sides.a.label)||"A",lb=(sides.b&&sides.b.label)||"B",vd=r.verdict||{};
     var kick=ev("div",{class:"ev-kick"},ev("span",{class:"ev-pill",text:EV_FORMAT[r.format]||r.format}));if(r.workstream)kick.appendChild(ev("span",{class:"ev-tag",text:r.workstream}));kick.appendChild(evWho(decision?"operator":r.decidedBy));
     var verdict=ev("p",{class:"ev-verdict"});if(decision&&vd.recommendation){verdict.appendChild(ev("b",{text:"Recommended: "}));verdict.appendChild(document.createTextNode(vd.recommendation));}else{if(vd.headline)verdict.appendChild(ev("b",{text:vd.headline+" "}));verdict.appendChild(document.createTextNode(vd.text||""));}
-    var card=ev("article",{class:"ev-card","data-format":r.format,"data-who":r.decidedBy,"data-evidence-id":r.id},ev("header",{class:"ev-head"},kick,ev("h2",{text:r.title}),verdict));
-    if(sides.a&&sides.b){var spec={sides:sides,items:r.items||[],la:la,lb:lb};card.appendChild(r.format==="image"?imageViewer(spec):r.format==="audio"?audioViewer(spec):r.format==="video"?videoViewer(spec):r.format==="text"?textViewer(spec):r.format==="fields"?fieldsViewer(spec):r.format==="ui"?uiViewer(spec):measureViewer(spec));}
+    var card=ev("article",{class:"ev-card","data-format":r.format,"data-who":r.decidedBy,"data-evidence-id":r.id},ev("header",{class:"ev-head"},presentation?null:kick,ev("h2",{text:r.title}),presentation?null:verdict));
+    if(sides.a&&sides.b){var spec={sides:sides,items:r.items||[],la:la,lb:lb,individualPlayback:!!presentation};card.appendChild(r.format==="image"?imageViewer(spec):r.format==="audio"?audioViewer(spec):r.format==="video"?videoViewer(spec):r.format==="text"?textViewer(spec):r.format==="fields"?fieldsViewer(spec):r.format==="ui"?uiViewer(spec):measureViewer(spec));}
+    if(presentation){card.appendChild(ev("div",{class:"ev-assessment"},verdict,vd.recommendation&&vd.text?ev("p",{class:"kc-small kc-muted",text:vd.text}):null));}
     if(r.facts&&r.facts.length){var tb=ev("tbody");r.facts.forEach(function(f){tb.appendChild(ev("tr",{},ev("th",{scope:"row",text:f.label}),ev("td",{class:f.win==="a"?"win":null,text:evFact(f.a)}),ev("td",{class:f.win==="b"?"win":null,text:evFact(f.b)})));});card.appendChild(ev("div",{class:"ev-tablewrap"},ev("table",{class:"ev-facts"},ev("thead",{},ev("tr",{},ev("th",{text:""}),ev("th",{class:"a",scope:"col",text:la}),ev("th",{class:"b",scope:"col",text:lb}))),tb)));}
-    var lines=(r.method||[]).concat((r.limits||[]).map(function(x){return "Limit: "+x;}));if(lines.length){var ul=ev("ul");lines.forEach(function(x){ul.appendChild(ev("li",{text:x}));});card.appendChild(ev("details",{class:"ev-how"},ev("summary",{text:"How it was judged"}),ul));}
+    var lines=(r.method||[]).concat((r.limits||[]).map(function(x){return "Limit: "+x;}));if(lines.length){var ul=ev("ul");lines.forEach(function(x){ul.appendChild(ev("li",{text:x}));});card.appendChild(ev("details",{class:"ev-how"},ev("summary",{text:presentation?"Evidence details":"How it was judged"}),ul));}
     var foot=ev("footer",{class:"ev-foot"});if(!decision){var ok=ev("button",{type:"button",class:"ev-mark ok","aria-pressed":"false",text:"✓ Looks right"}),off=ev("button",{type:"button",class:"ev-mark off","aria-pressed":"false",text:"Something’s off"});var mark=function(btn,other,value){var active=btn.getAttribute("aria-pressed")==="true";btn.setAttribute("aria-pressed",String(!active));other.setAttribute("aria-pressed","false");if(active)answer.remove("evidence."+r.id);else answer.set("evidence."+r.id,r.title,value);if(value==="off"&&!active&&hub()&&typeof hub().note==="function")hub().note("evidence."+r.id,r.title+" (what’s off?)");};ok.addEventListener("click",function(){mark(ok,off,"looks-right");});off.addEventListener("click",function(){mark(off,ok,"off");});foot.appendChild(ok);foot.appendChild(off);}
-    foot.appendChild(evNoteButton("evidence."+r.id,r.title));foot.appendChild(ev("span",{class:"ev-grow"}));foot.appendChild(ev("span",{class:"ev-id",text:r.id}));card.appendChild(foot);return card;}
+    foot.appendChild(evNoteButton("evidence."+r.id,r.title));if(!presentation){foot.appendChild(ev("span",{class:"ev-grow"}));foot.appendChild(ev("span",{class:"ev-id",text:r.id}));}card.appendChild(foot);return card;}
   function renderEvidence(target, records, opts){clear(target);(records||[]).forEach(function(r){target.appendChild(evCard(r,opts));});}
 
   window.HubCharts = Object.freeze({
@@ -1892,8 +1985,9 @@ details>summary{cursor:pointer;list-style:none}details>summary::-webkit-details-
 
   /* Header */
   function renderHead() {
-    $("eyebrow").textContent = "Research report" + (topicName() ? " · " + topicName() : "");
+    $("eyebrow").textContent = topicName() || MT.producer || "Research report";
     $("title").textContent = MT.title || "Research report";
+    if (MT.lede) { $("report-lede").textContent = MT.lede; $("report-lede").hidden = false; }
     var meta = $("report-meta");
     var cl = C.label || C.id;
     if (cl) meta.appendChild(/^commission\b/i.test(cl) ? el("span", { class: "rr-num", text: cl }) : el("span", null, "Commission ", el("span", { class: "rr-num", text: cl })));
@@ -1906,6 +2000,46 @@ details>summary{cursor:pointer;list-style:none}details>summary::-webkit-details-
     document.title = MT.title || "Research report";
   }
 
+  function renderCloseouts(closeouts) {
+    var items = closeouts.items || [];
+    function settled(item) { return item.settled === undefined ? item.state === "verified" : item.settled; }
+    var count = items.filter(settled).length;
+    var labels = { verified: ["good", "Verified"], missing: ["crit", "Missing"], invalid: ["crit", "Unreadable"], partial: ["warn", "Partial result"], negative: ["crit", "Negative result"], unknown: ["warn", "Unknown"], overdue: ["crit", "Overdue"], "midpoint-missing": ["crit", "Midpoint unverified"] };
+    $("closeouts").hidden = false;
+    $("report-nav").hidden = true;
+    $("commission-details").hidden = true;
+    $("view-report").querySelectorAll(":scope > section").forEach(function (section) { section.hidden = section.id !== "closeouts"; });
+    $("eyebrow").textContent = closeouts.date;
+    [[count, "Settled"], [items.length - count, "Need follow-up"]].forEach(function (stat) {
+      $("closeout-summary").appendChild(el("div", { class: "rr-closeout-stat" },
+        el("strong", { text: String(stat[0]) }), el("span", { class: "rr-muted", text: stat[1] })));
+    });
+    function addFields(fields, parent) {
+      var values = fields.filter(function (field) { return field[1]; });
+      if (!values.length) return;
+      var list = K.h("dl", {}, parent);
+      values.forEach(function (field) {
+        K.h("dt", { text: field[0] }, list);
+        K.h("dd", { text: field[1] }, list);
+      });
+    }
+    items.forEach(function (item) {
+      var tag = labels[item.state] || labels.unknown;
+      if (settled(item) && item.state !== "verified") tag = ["good", tag[1] + " · settled"];
+      if (!settled(item) && item.state === "verified") tag = ["warn", "Verified · action open"];
+      var card = el("article", { class: "rr-closeout" },
+        el("header", null, el("h3", { text: item.title }), el("span", { class: "rr-pill " + tag[0], text: tag[1] })));
+      if (item.summary) K.h("p", { text: item.summary }, card);
+      addFields([["Acceptance test", item.test], ["Next action", item.disposition], ["Owner", item.owner], ["Next check", item.nextDate]], card);
+      if (item.gate || item.receipt || item.evidence) {
+        var details = K.h("details", {}, card);
+        K.h("summary", { text: "Evidence and portfolio gate" }, details);
+        addFields([["Gate", item.gate], ["Record", item.receipt], ["Evidence", item.evidence]], details);
+      }
+      $("closeout-list").appendChild(card);
+    });
+  }
+
   /* Waiting on you, with live state from the Hub */
   function live(a) { var ctx = K.context(); return ctx && ctx.asks && ctx.asks[a.id]; }
   function askState(a) {
@@ -1913,7 +2047,7 @@ details>summary{cursor:pointer;list-style:none}details>summary::-webkit-details-
     if (!m) return { text: "State unknown · open to check", approved: false, closed: false };
     var st = String(m.state || ""), at = m.answeredAt || m.answered_at, asked = m.askedAt || m.asked_at || a.askedAt;
     if (/approv/i.test(st)) return { text: "Approved" + (at ? " " + K.fmt.date(at) : "") + " · not run yet", approved: true, closed: false };
-    if (/answer|declin|done|closed|complete|withdrawn|expired/i.test(st)) return { text: cap(st) + (at ? " · " + K.fmt.date(at) : ""), approved: false, closed: true };
+    if (/answer|declin|done|closed|complete|withdrawn|expired|defaulted|dismissed/i.test(st)) return { text: cap(st) + (at ? " · " + K.fmt.date(at) : ""), approved: false, closed: true };
     return { text: (/pending|open|escalated/i.test(st) ? "Open" : cap(st)) + (asked ? " · asked " + ago(asked) : ""), approved: false, closed: false };
   }
   function openAsk(a) { var x = hub(); if (x && typeof x.openAsk === "function") x.openAsk(a.id); }
@@ -1923,11 +2057,11 @@ details>summary{cursor:pointer;list-style:none}details>summary::-webkit-details-
     $("asks-section").hidden = !shown.length;
     $("asks-fresh").textContent = K.context() && K.context().asks ? "State read from the Hub just now" : "";
     shown.forEach(function (a) {
-      var s = askState(a), digits = String(a.workstream || "").replace(/[^0-9]/g, "");
-      var btn = el("button", { type: "button", class: "rr-btn" + (s.approved ? "" : " primary"), text: (s.approved ? "Open action" : "Open decision") + " ›" });
+      var s = askState(a);
+      var btn = el("button", { type: "button", class: "rr-btn" + (s.approved ? "" : " primary"), text: s.approved ? "Open action" : "Open decision" });
       btn.addEventListener("click", function () { openAsk(a); });
-      var line = el("p", null, a.workstream ? el("span", { class: "rr-tag", text: a.workstream }) : null, s.text + (a.unblocks ? " · " + a.unblocks : ""));
-      var card = el("article", { class: "rr-need" + (s.approved ? " approved" : ""), title: a.question || null }, el("span", { class: "rr-need-icon", text: digits || "!" }), el("h3", { text: a.title }), btn, line);
+      var line = el("p", null, s.text + (a.unblocks ? " · " + a.unblocks : ""));
+      var card = el("article", { class: "rr-need" + (s.approved ? " approved" : ""), title: a.question || null }, el("h3", { text: a.title }), btn, line);
       box.appendChild(card);
     });
   }
@@ -2112,6 +2246,12 @@ details>summary{cursor:pointer;list-style:none}details>summary::-webkit-details-
     if (location.hash === "#report" || location.hash === "#evidence") window.scrollTo(0, 0);
   }
   document.querySelectorAll("[data-jump]").forEach(function (a) { a.addEventListener("click", function (e) { e.preventDefault(); var t = $(a.getAttribute("data-jump")); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); }); });
+  document.querySelectorAll('a[href="#report"], a[href="#evidence"]').forEach(function (link) {
+    link.addEventListener("click", function (event) {
+      event.preventDefault();
+      location.hash = link.getAttribute("href");
+    });
+  });
   window.addEventListener("hashchange", show);
   window.addEventListener("hubcontext", function () { renderAsks(); renderWorkstreams(); });
   window.addEventListener("hub:answer-restore", function (e) {
@@ -2121,7 +2261,9 @@ details>summary{cursor:pointer;list-style:none}details>summary::-webkit-details-
     renderWorkstreams(); refreshNotes();
   });
 
-  renderHead(); renderAsks(); renderState(); renderChanged(); renderTeaser(); renderScore(); renderWorkstreams(); renderReceipts(); renderRanges(); renderEvidence(); renderTech(); show();
+  renderHead();
+  if (D.closeouts) { renderCloseouts(D.closeouts); return; }
+  renderAsks(); renderState(); renderChanged(); renderTeaser(); renderScore(); renderWorkstreams(); renderReceipts(); renderRanges(); renderEvidence(); renderTech(); show();
 })();
 </script>
 </body>

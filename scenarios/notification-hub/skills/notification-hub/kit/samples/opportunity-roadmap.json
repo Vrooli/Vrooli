@@ -1,8 +1,8 @@
 {
  "template": "opportunity-roadmap",
  "meta": {
-  "title": "Fourteen opportunities and three money dates",
-  "lede": "Tap an opportunity to see its saved plan and review history. Change its weight to set the next steward planning order, then send your choices from the bar at the bottom.",
+  "title": "Fourteen opportunities, three with payment estimates",
+  "lede": "Choose an opportunity to review its plan and set its priority for the steward’s next planning round.",
   "producer": "Portfolio steward",
   "sentAt": "2026-11-16T08:00:00Z",
   "timezone": "UTC",

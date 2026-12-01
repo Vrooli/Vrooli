@@ -32,7 +32,7 @@ export function PacketEvidence({ ask }: { ask: Ask }) {
   return (
     <>
       <ReadinessPanel ask={ask} />
-      <RelatedDecisions related={ask.related} />
+      <RelatedDecisions related={ask.decisionCause.trim() ? ask.related.filter((item) => item.basis !== "family") : ask.related} />
       <ImpactFacts ask={ask} />
     </>
   );
@@ -88,14 +88,14 @@ export function ReadinessPanel({ ask }: { ask: Ask }) {
 }
 
 /** Up to three suggestions, labelled by the evidence that connects them. */
-export function RelatedDecisions({ related }: { related: RelatedAsk[] }) {
+export function RelatedDecisions({ related, familyCause }: { related: RelatedAsk[]; familyCause?: string }) {
   const { t } = useTranslation();
   const { pathname, search } = useLocation();
   if (related.length === 0) return null;
   return (
-    <section aria-labelledby="packet-related-heading" data-testid="packet-related" className="flex flex-col gap-2">
-      <h2 id="packet-related-heading" className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-app-muted-foreground">
-        {t(strings.packet.related.title)}
+    <section aria-labelledby={familyCause ? "packet-family-heading" : "packet-related-heading"} data-testid={familyCause ? "packet-family" : "packet-related"} className={familyCause ? "flex flex-col gap-2 rounded-panel border border-app-border bg-app-surface p-3" : "flex flex-col gap-2"}>
+      <h2 id={familyCause ? "packet-family-heading" : "packet-related-heading"} className={familyCause ? "text-sm font-semibold" : "font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-app-muted-foreground"}>
+        {familyCause || t(strings.packet.related.title)}
       </h2>
       <ul className="flex flex-col">
         {related.slice(0, 3).map((item) => {
@@ -117,21 +117,16 @@ export function RelatedDecisions({ related }: { related: RelatedAsk[] }) {
           );
         })}
       </ul>
-      <p className="text-xs leading-relaxed text-app-muted-foreground">{t(strings.packet.related.note)}</p>
+      {!familyCause && <p className="text-xs leading-relaxed text-app-muted-foreground">{t(strings.packet.related.note)}</p>}
     </section>
   );
 }
 
-/**
- * What the owner reported after the answer. It shows only the fields the
- * owner sent: an unanswered owner is not read as progress, and an answered
- * ask with no report says exactly that.
- */
 export function FollowthroughBanner({ ask }: { ask: Ask }) {
   const { t } = useTranslation();
   const report = ask.followthrough;
   if (!report) {
-    if (ask.state !== "answered") return null;
+    if (ask.state !== "answered" && ask.state !== "defaulted") return null;
     return (
       <section aria-labelledby="packet-followthrough-heading" data-testid="packet-followthrough" className="rounded-panel border border-app-border bg-app-surface px-3 py-2.5">
         <h2 id="packet-followthrough-heading" className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-app-muted-foreground">
@@ -148,9 +143,12 @@ export function FollowthroughBanner({ ask }: { ask: Ask }) {
       ? t(bound.key, { minutes: bound.minutes ?? 0, seconds: bound.seconds ?? 0 })
       : t(bound.key, { count: bound.count ?? 0 })
     : null;
+  const reporter = report.owner === "service:portfolio-steward"
+    ? t(strings.packet.followthrough.portfolioSteward)
+    : report.owner;
   const resultHref = report.resultUrl.trim() ? safeContextUrl(report.resultUrl) : null;
   return (
-    <section aria-labelledby="packet-followthrough-heading" data-testid="packet-followthrough" className="rounded-panel border border-app-border bg-app-surface px-3 py-2.5">
+    <section aria-labelledby="packet-followthrough-heading" data-testid="packet-followthrough" className="rounded-panel border border-app-border bg-app-surface px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <h2 id="packet-followthrough-heading" className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-app-muted-foreground">
           {t(strings.packet.followthrough.title)}
@@ -160,7 +158,7 @@ export function FollowthroughBanner({ ask }: { ask: Ask }) {
             {state ? t(FOLLOWTHROUGH_STATE_LABEL[state]) : report.state}
           </StatusBadge>
         )}
-        {report.owner && <span className="text-xs text-app-muted-foreground">{t(strings.packet.followthrough.owner, { owner: report.owner })}</span>}
+        {reporter && <span className="text-xs text-app-muted-foreground">{t(strings.packet.followthrough.owner, { owner: reporter })}</span>}
       </div>
       {(bound || report.startedAt || report.finishedAt) && (
         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-app-muted-foreground">
@@ -171,7 +169,7 @@ export function FollowthroughBanner({ ask }: { ask: Ask }) {
           {report.finishedAt && <span>{t(strings.packet.followthrough.finished)} <Time value={report.finishedAt} /></span>}
         </div>
       )}
-      {report.summary && <p className="mt-2 break-words text-sm leading-relaxed text-app-muted-foreground">{report.summary}</p>}
+      {report.summary && <p className="mt-2 break-words text-base leading-relaxed text-app-foreground">{report.summary}</p>}
       {resultHref && (
         <a href={resultHref} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-app-primary hover:underline">
           {t(strings.packet.followthrough.result)}

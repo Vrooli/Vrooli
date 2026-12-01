@@ -18,6 +18,7 @@ import { isUnauthenticated } from "../../lib/apiError";
 import { formatDueIn, formatExact } from "../../lib/ago";
 import { useClaimNavSection } from "../../layout/navSection";
 import { Chip } from "../packet/Chip";
+import { DecisionPushStatus } from "../packet/DecisionPushStatus";
 import { DecisionText } from "../packet/DecisionText";
 import { MainOptions } from "../packet/form/MainOptions";
 import { ExplainerFrame } from "../packet/explainer/ExplainerFrame";
@@ -36,6 +37,7 @@ import { SignedOutCard } from "../session/SignedOutCard";
 import { useSession } from "../session/useSession";
 import {
   closingHours as hoursOf,
+  decisionFamilyGroupKey,
   filterCount,
   groupByAttentionAndFamily,
   listViewRequest,
@@ -44,7 +46,7 @@ import {
   writeListView,
   type ListView,
 } from "./askListView";
-import { askHeadline, askTone, isAwaiting, senderLabel } from "./askView";
+import { askHeadline, askTone, isAwaiting, optionLabel, senderLabel } from "./askView";
 import { askStateKey, STATE_LABEL } from "./askState";
 import { ListControls } from "./ListControls";
 import { NativeConsents } from "./NativeConsents";
@@ -291,9 +293,14 @@ export function DeskPage() {
                   </div>
                 )}
                 <ul className="flex flex-col">
-                  {tierAsks.map((ask) => (
-                    <DeskRow key={ask.id} ask={ask} selected={ask.id === selectedId} onSelect={() => select(ask.id)} />
-                  ))}
+                  {families.flatMap((family) => [
+                    ...(family.asks.length > 1 ? [
+                      <li key={family.key} className="px-3 pb-1 pt-2 text-xs font-medium text-app-muted-foreground">{family.cause}</li>,
+                    ] : []),
+                    ...family.asks.map((ask) => (
+                      <DeskRow key={ask.id} ask={ask} grouped={family.asks.length > 1} selected={ask.id === selectedId} onSelect={() => select(ask.id)} />
+                    )),
+                  ])}
                 </ul>
               </section>
             );
@@ -348,13 +355,13 @@ function useSelectedAsk(askId: string, subject: string, signedIn: boolean) {
 }
 
 /** One compact queue row: title, and the source · cause · close line under it. */
-function DeskRow({ ask, selected, onSelect }: { ask: Ask; selected: boolean; onSelect: () => void }) {
+function DeskRow({ ask, grouped, selected, onSelect }: { ask: Ask; grouped: boolean; selected: boolean; onSelect: () => void }) {
   const { t } = useTranslation();
   const now = useNow();
   const tone = askTone(ask, now);
   const due = isAwaiting(ask) ? formatDueIn(ask.deadline, now) : null;
   const meta = [
-    ask.decisionCause.trim(),
+    grouped ? "" : ask.decisionCause.trim(),
     senderLabel(ask),
     due ? t(ask.closingSoon ? strings.asks.row.closesIn : strings.asks.row.dueIn, { when: due }) : null,
   ].filter(Boolean).join(" · ");
@@ -474,16 +481,18 @@ function DeskDecision({ ask, rows, subject, search, scrollRef, onSelect, onNext 
     : undefined;
   const readiness = readinessGrade(ask.qualityGrade);
   const due = awaiting ? formatDueIn(ask.deadline, now) : null;
+  const openPastDeadline = awaiting && Date.parse(ask.deadline) <= now;
+  const defaultHeld = openPastDeadline && ask.reversible && Boolean(ask.defaultAnswer) && !ask.firstDeliveredAt;
   const explainer = explainerOf(ask.attachments);
   const hasExplainer = Boolean(explainer || ask.templateName);
-  const family = ask.decisionFamily.trim();
-  const peers = family ? rows.filter((row) => row.decisionFamily === family && row.id !== ask.id) : [];
+  const family = decisionFamilyGroupKey(ask);
+  const peers = family ? rows.filter((row) => decisionFamilyGroupKey(row) === family && row.id !== ask.id) : [];
   const fileCount = ask.attachments.length;
   const multi = ask.questions.length > 0;
   const kicker = [
-    ask.decisionCause.trim(),
+    peers.length ? "" : ask.decisionCause.trim(),
     senderLabel(ask),
-    ask.deadline ? `${t(strings.packet.cover.due)} ${formatDueIn(ask.deadline, now) ?? ""}` : "",
+    ask.deadline && !openPastDeadline ? `${t(strings.packet.cover.due)} ${formatDueIn(ask.deadline, now) ?? ""}` : "",
   ].filter(Boolean).join(" · ");
 
   const accept = () => {
@@ -495,7 +504,8 @@ function DeskDecision({ ask, rows, subject, search, scrollRef, onSelect, onNext 
     <article aria-labelledby="desk-detail-heading" className="flex h-full min-h-0 flex-col">
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-5 xl:px-8">
         <div className="flex flex-wrap gap-1.5">
-          {ask.closingSoon && due && <Chip tone="attention"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-app-warning" />{t(strings.asks.row.closesIn, { when: due })}</Chip>}
+          {openPastDeadline && <Chip tone="attention">{t(strings.packet.cover.stillOpen)}</Chip>}
+          {!openPastDeadline && ask.closingSoon && due && <Chip tone="attention"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-app-warning" />{t(strings.asks.row.closesIn, { when: due })}</Chip>}
           {readiness && readiness !== "ready" && <Chip tone={readiness === "refused" ? "danger" : "attention"}>{t(READINESS_LABEL[readiness])}</Chip>}
           {family && peers.length > 0 && <Chip>{t(strings.asks.desk.family, { count: peers.length + 1 })}</Chip>}
           {!awaiting && <Chip>{t(STATE_LABEL[askStateKey(ask)])}</Chip>}
@@ -516,15 +526,9 @@ function DeskDecision({ ask, rows, subject, search, scrollRef, onSelect, onNext 
             <DecisionText value={ask.question} inheritText dense links={links} />
           </p>
         )}
-        {ask.bigPicture && (
-          <DecisionText
-            value={ask.bigPicture}
-            links={links}
-            className="mt-2.5 block max-w-[52ch] text-[13.5px] leading-relaxed text-app-muted-foreground"
-          />
-        )}
-        <FollowthroughBanner ask={ask} />
-
+        {defaultHeld && <p className="mt-2 text-sm text-app-muted-foreground">{t(strings.packet.cover.defaultHeld)}</p>}
+        <DecisionPushStatus ask={ask} />
+        {ask.followthrough && <div className="mt-4"><FollowthroughBanner ask={ask} /></div>}
         {hasExplainer && (
           <div className="mt-4">
             <ExplainerFrame
@@ -554,6 +558,15 @@ function DeskDecision({ ask, rows, subject, search, scrollRef, onSelect, onNext 
             {prefilled && <p role="status" className="mt-2 text-sm text-app-muted-foreground">{t(strings.packet.explainer.prefilled)}</p>}
           </div>
         )}
+
+        {ask.bigPicture && (
+          <DecisionText
+            value={ask.bigPicture}
+            links={links}
+            className="mt-2.5 block max-w-[52ch] text-[13.5px] leading-relaxed text-app-muted-foreground"
+          />
+        )}
+        {!ask.followthrough && <FollowthroughBanner ask={ask} />}
 
         {peers.length > 0 && (
           <section aria-labelledby="desk-family-heading" className="mt-4 overflow-hidden rounded-panel border border-app-border bg-app-surface">
@@ -630,8 +643,8 @@ function DeskDecision({ ask, rows, subject, search, scrollRef, onSelect, onNext 
         {awaiting && !multi ? (
           <>
             {recommended && (
-              <Button type="button" variant="primary" size="lg" disabled={!canAccept || frozen} onClick={accept}>
-                {t(strings.asks.focus.accept)}
+              <Button type="button" variant="primary" size="lg" className="h-auto min-h-11 min-w-0 max-w-full whitespace-normal break-words py-2" disabled={!canAccept || frozen} onClick={accept}>
+                {t(strings.asks.focus.accept, { option: optionLabel(ask, recommended) })}
               </Button>
             )}
             <Button type="button" variant={recommended ? "outline" : "primary"} size="lg" disabled={blocker !== null || frozen} onClick={() => flow.submit()}>
@@ -674,12 +687,13 @@ function DeskDecision({ ask, rows, subject, search, scrollRef, onSelect, onNext 
 
 /** One row of the "one cause" block: the current decision reads, its siblings select. */
 function FamilyRow({ peer, current, onSelect }: { peer: Ask; current: boolean; onSelect: () => void }) {
+  const headline = askHeadline(peer);
   const body = (
     <>
       <span aria-hidden="true" className={`mt-1 h-3.5 w-3.5 shrink-0 rounded-full border-2 border-app-primary ${current ? "bg-app-primary" : ""}`} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="break-words text-[12.5px] font-medium leading-snug text-app-foreground">{askHeadline(peer)}</span>
-        <span className="line-clamp-1 break-words text-[11px] text-app-muted-foreground">{peer.question}</span>
+        <span className="break-words text-[12.5px] font-medium leading-snug text-app-foreground">{headline}</span>
+        {peer.question.trim() !== headline.trim() && <span className="line-clamp-1 break-words text-[11px] text-app-muted-foreground">{peer.question}</span>}
       </span>
     </>
   );

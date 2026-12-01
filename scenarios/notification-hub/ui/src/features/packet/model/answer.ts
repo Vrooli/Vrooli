@@ -47,8 +47,8 @@ function jsonValue(value: unknown): value is JsonValue {
 export const OTHER_ANSWER = "other";
 
 /** The answer keys the Hub accepts: the requester's options, plus "other" which is always allowed. */
-export function allowedAnswers(ask: Pick<Ask, "options">): string[] {
-  const keys = ask.options.map((option) => option.key);
+export function allowedAnswers(ask: Pick<Ask, "options" | "approvalUrl">): string[] {
+  const keys = ask.options.map((option) => option.key).filter((key) => key !== "approve" || !ask.approvalUrl);
   return keys.includes(OTHER_ANSWER) ? keys : [...keys, OTHER_ANSWER];
 }
 
@@ -180,6 +180,7 @@ const fromInput = (question: AskQuestion, recommended: ResponseInput): ResponseD
 };
 
 function recommendedAnswer(ask: Ask): string {
+  if (ask.recommended === "approve" && ask.approvalUrl) return "";
   return ask.recommended && ask.options.some((option) => option.key === ask.recommended) ? ask.recommended : "";
 }
 
@@ -236,8 +237,15 @@ function parseResponseValue(value: unknown): ResponseInput | null {
  * an invalid or unknown target leaves the draft untouched.
  */
 export function withPrefill(ask: Ask, draft: PacketDraft, target: string, value: unknown): PacketDraft {
+  if (target === "$note") {
+    if (typeof value !== "string" || (draft.note && draft.note !== draft.stagedExplainerNote)) return draft;
+    const note = value.trim();
+    if (!note || note === draft.note) return draft;
+    return { ...draft, note, stagedExplainerNote: note };
+  }
   if (target === "answer") {
     const key = typeof value === "string" ? value : "";
+    if (key === "approve" && ask.approvalUrl) return draft;
     return ask.options.some((option) => option.key === key) ? { ...draft, answer: key } : draft;
   }
   const question = ask.questions.find((item) => item.id === target);

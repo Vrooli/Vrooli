@@ -31,8 +31,8 @@ func TestCheckAsk_PreviewsTheNotificationAndStoresNothing(t *testing.T) {
 
 	checked, err := client.CheckAsk(ctx, as("alice", &v1.CheckAskRequest{Ask: request}))
 	require.NoError(t, err)
-	require.Equal(t, "Decision required", checked.Msg.GetPushTitle())
-	require.Contains(t, checked.Msg.GetPushBody(), "[BAS] Retry S-14 tonight?")
+	require.Equal(t, request.Question, checked.Msg.GetPushTitle())
+	require.NotContains(t, checked.Msg.GetPushBody(), request.Question)
 	require.Contains(t, checked.Msg.GetPushBody(), "Recommended: Yes")
 	require.Contains(t, warningCodesOf(checked.Msg.GetWarnings()), "internal_id_in_question")
 	require.Empty(t, checked.Msg.GetRevisesAskId())

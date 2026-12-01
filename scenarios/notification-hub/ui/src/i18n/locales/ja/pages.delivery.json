@@ -4,6 +4,7 @@
   "emptyReturned": "通知はまだありません",
   "loadError": "通知を読み込めませんでした。",
   "stale": "以前に読み込んだ内容を表示しています。更新に失敗しました。",
+  "message": "通知メッセージ",
   "detailTitle": "配信記録",
   "detailLoadError": "この記録を読み込めませんでした。",
   "notFound": "この記録は見つかりませんでした。",

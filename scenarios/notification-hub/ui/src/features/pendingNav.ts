@@ -118,8 +118,19 @@ async function act(messageUrl?: string): Promise<string | null> {
  * to call once at startup; returns a disposer for tests.
  */
 export function initPendingNavigation(): () => void {
+  let hiddenLaunch: string | null = null;
+  let launchWrite = Promise.resolve();
   const onForeground = () => {
-    if (document.visibilityState === "visible") void act();
+    if (document.visibilityState !== "visible") return;
+    // A focus event can precede completion of the hidden launch's cache write.
+    // Wait for it before consuming the target, and retain an in-memory copy
+    // when Cache Storage is unavailable.
+    launchWrite = launchWrite.then(() => {
+      if (document.visibilityState !== "visible") return;
+      const target = hiddenLaunch;
+      hiddenLaunch = null;
+      return act(target ?? undefined);
+    }).then(() => undefined);
   };
   const onMessage = (event: MessageEvent) => {
     const data = event.data as { type?: string; url?: string } | null;
@@ -132,16 +143,18 @@ export function initPendingNavigation(): () => void {
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.addEventListener("message", onMessage);
   }
-  const launchQueue = (navigator as Navigator & { launchQueue?: WebAppLaunchQueue }).launchQueue;
+  const launchQueue = (window as Window & { launchQueue?: WebAppLaunchQueue }).launchQueue;
   launchQueue?.setConsumer(({ targetURL }) => {
     if (typeof targetURL !== "string") return;
     const target = sameSiteTarget(targetURL);
     if (!target) return;
     if (document.visibilityState !== "visible") {
-      void rememberPendingNav(target);
+      hiddenLaunch = target;
+      launchWrite = launchWrite.then(() => rememberPendingNav(target));
       return;
     }
-    void act(target);
+    hiddenLaunch = null;
+    launchWrite = launchWrite.then(() => act(target)).then(() => undefined);
   });
   // Boot: a cold launch from a notification tap lands here with a fresh stash.
   void act();

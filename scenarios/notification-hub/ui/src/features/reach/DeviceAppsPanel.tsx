@@ -31,6 +31,9 @@ export function DeviceAppsPanel() {
     mutationFn: async (input: Removal) => {
       const sessionNow = queryClient.getQueryData<{ signedIn?: boolean }>(sessionQueryKey);
       if (!sessionNow?.signedIn) throw new Error("owner session required");
+      const latest = await appDeliveryClient.listDeviceApps({});
+      const device = latest.devices.find((row) => row.apps.some((app) => app.subscriptionId === input.id));
+      if (!device?.apps.some((app) => !app.scenario && app.healthy)) throw new Error("Chimesail is not ready on this device");
       await appDeliveryClient.removeDeviceApp({ subscriptionId: input.id });
       return input;
     },
@@ -62,36 +65,42 @@ export function DeviceAppsPanel() {
         <QueryError error={devices.error} title={t(strings.reach.deviceApps.loadFailed)} onRetry={() => void devices.refetch()} retrying={devices.isFetching} />
       )}
       {devices.isSuccess && rows.length === 0 && <p className="px-1 text-sm">{t(strings.reach.deviceApps.empty)}</p>}
-      {rows.map((device) => (
-        <div key={device.group} className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-1">
-            <span className="text-sm font-semibold [overflow-wrap:anywhere]">{device.label}</span>
-            {lastSeen(device.lastUsed) && <span className="text-xs text-app-muted-foreground">{t(strings.reach.deviceApps.lastSeen, { date: lastSeen(device.lastUsed) })}</span>}
+      {rows.map((device) => {
+        const chimesailReady = device.apps.some((app) => !app.scenario && app.healthy);
+        return (
+          <div key={device.group} className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-1">
+              <span className="text-sm font-semibold [overflow-wrap:anywhere]">{device.label}</span>
+              {lastSeen(device.lastUsed) && <span className="text-xs text-app-muted-foreground">{t(strings.reach.deviceApps.lastSeen, { date: lastSeen(device.lastUsed) })}</span>}
+            </div>
+            {!chimesailReady && device.apps.some((app) => app.scenario) && (
+              <p className="px-1 text-sm text-app-muted-foreground">{t(strings.reach.deviceApps.enableChimesailFirst)}</p>
+            )}
+            <ListGroup>
+              {device.apps.map((app) => (
+                <ListItem key={app.subscriptionId} className="flex items-center justify-between gap-3 px-4 py-3">
+                  <span className="flex min-w-0 flex-col">
+                    <span className="font-medium [overflow-wrap:anywhere]">{app.scenario ? app.displayName : t(strings.reach.deviceApps.chimesail)}</span>
+                    <span className="text-sm text-app-muted-foreground">{app.status}</span>
+                  </span>
+                  {app.scenario && chimesailReady && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      data-testid={selectors.deviceApps.removeButton}
+                      disabled={remove.isPending}
+                      onClick={() => setConfirming({ id: app.subscriptionId, app: app.displayName, device: device.label })}
+                    >
+                      {remove.isPending && remove.variables.id === app.subscriptionId ? t(strings.reach.deviceApps.removing) : t(strings.reach.deviceApps.useChimesail)}
+                    </Button>
+                  )}
+                </ListItem>
+              ))}
+            </ListGroup>
           </div>
-          <ListGroup>
-            {device.apps.map((app) => (
-              <ListItem key={app.subscriptionId} className="flex items-center justify-between gap-3 px-4 py-3">
-                <span className="flex min-w-0 flex-col">
-                  <span className="font-medium [overflow-wrap:anywhere]">{app.scenario ? app.displayName : t(strings.reach.deviceApps.chimesail)}</span>
-                  <span className="text-sm text-app-muted-foreground">{app.status}</span>
-                </span>
-                {app.scenario && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    data-testid={selectors.deviceApps.removeButton}
-                    disabled={remove.isPending}
-                    onClick={() => setConfirming({ id: app.subscriptionId, app: app.displayName, device: device.label })}
-                  >
-                    {remove.isPending && remove.variables.id === app.subscriptionId ? t(strings.reach.deviceApps.removing) : t(strings.reach.deviceApps.useChimesail)}
-                  </Button>
-                )}
-              </ListItem>
-            ))}
-          </ListGroup>
-        </div>
-      ))}
+        );
+      })}
       <AlertDialog
         open={confirming !== null}
         title={t(strings.reach.deviceApps.confirmTitle, { app: confirming?.app ?? "", device: confirming?.device ?? "" })}

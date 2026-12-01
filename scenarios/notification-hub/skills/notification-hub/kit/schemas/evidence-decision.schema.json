@@ -1,17 +1,92 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Evidence decision page",
-  "description": "One evidence record presented as a Hub decision.",
+  "description": "Evidence comparisons or one pinned deliverable presented as a Hub decision.",
   "type": "object",
   "required": [
-    "record",
     "options"
   ],
+  "oneOf": [
+    { "required": ["record"] },
+    { "required": ["records"] },
+    { "required": ["review"] }
+  ],
+  "not": { "required": ["review", "comparison"] },
   "additionalProperties": false,
   "properties": {
     "record": {
       "$ref": "#/$defs/evidence",
       "description": "Evidence comparison presented for a decision."
+    },
+    "records": {
+      "type": "array",
+      "minItems": 2,
+      "description": "Several distinct evidence comparisons for the same one decision, in reading order.",
+      "items": { "$ref": "#/$defs/evidence" }
+    },
+    "comparison": {
+      "type": "object",
+      "description": "Decision-first presentation for an artifact comparison, including individual playback of video clips.",
+      "additionalProperties": false,
+      "required": ["question"],
+      "properties": {
+        "question": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S", "description": "The exact decision question from the cover." },
+        "context": { "type": "string", "minLength": 1, "maxLength": 320, "description": "A brief statement of what the artifacts test or which differences the operator should judge." },
+        "noAnswer": { "type": "string", "minLength": 1, "maxLength": 200, "description": "What happens if the operator leaves this unanswered." }
+      }
+    },
+    "review": {
+      "type": "object",
+      "description": "Review of a single recorded deliverable using its attached version.",
+      "additionalProperties": false,
+      "required": ["title", "version", "date", "attachment", "sha256", "expires"],
+      "not": { "required": ["preview", "post"] },
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120, "description": "Name of the deliverable." },
+        "version": { "type": "string", "minLength": 1, "description": "Version pinned by the owner's manifest." },
+        "date": { "type": "string", "format": "date", "description": "Recorded publication date." },
+        "attachment": { "type": "string", "minLength": 1, "description": "Filename of the exact copy attached to the decision." },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$", "description": "Digest of the reviewed attachment." },
+        "expires": { "type": "string", "format": "date-time", "description": "Deadline after which the optional review closes without a verdict." },
+        "context": { "type": "string", "minLength": 1, "maxLength": 1200, "description": "What the owner recorded about the work and what the operator should judge." },
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 200, "description": "The exact question the operator should judge." },
+        "preview": {
+          "type": "object",
+          "description": "Small visual derived from the exact primary attachment.",
+          "additionalProperties": false,
+          "required": ["src", "alt"],
+          "properties": {
+            "src": { "type": "string", "maxLength": 160000, "pattern": "^data:image/jpeg;base64,[A-Za-z0-9+/=]+$", "description": "Inline JPEG thumbnail from the verified primary attachment." },
+            "alt": { "type": "string", "minLength": 1, "maxLength": 140, "description": "What part of the primary attachment the thumbnail shows." }
+          }
+        },
+        "post": {
+          "type": "object",
+          "description": "Selectable social post preview from the exact attached source.",
+          "additionalProperties": false,
+          "required": ["channel", "body"],
+          "properties": {
+            "channel": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "\\S", "description": "Publishing channel name, such as Reddit, X, Instagram or TikTok." },
+            "layout": { "enum": ["forum", "feed", "caption"], "description": "Post layout. Forum emphasizes the community and title, feed emphasizes the author and text, and caption uses a compact social byline. Defaults to feed." },
+            "destination": { "type": "string", "minLength": 1, "maxLength": 100, "description": "Community, profile or placement, when known." },
+            "author": { "type": "string", "minLength": 1, "maxLength": 100, "description": "Author name or handle proposed for publication, when known." },
+            "title": { "type": "string", "minLength": 1, "maxLength": 300, "description": "Exact title of the proposed post, if one will be published." },
+            "body": { "type": "string", "minLength": 1, "maxLength": 12000, "pattern": "\\S", "description": "Complete authored post body from the pinned attachment." },
+            "format": { "enum": ["text", "markdown"], "description": "Format of the body. Defaults to text. Markdown includes a selectable source disclosure." }
+          }
+        },
+        "partner": {
+          "type": "object",
+          "description": "The exact optional partner preview and summary the operator can approve.",
+          "additionalProperties": false,
+          "required": ["attachment", "sha256", "summary"],
+          "properties": {
+            "attachment": { "type": "string", "minLength": 1, "description": "Filename of the exact attachment proposed for partner preview." },
+            "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$", "description": "Digest of the exact partner preview attachment." },
+            "summary": { "type": "string", "minLength": 1, "description": "Exact owner-written summary proposed for partner preview." }
+          }
+        }
+      }
     },
     "options": {
       "type": "array",
@@ -35,6 +110,11 @@
             "type": "string",
             "maxLength": 80,
             "description": "Choice label."
+          },
+          "effect": {
+            "type": "string",
+            "maxLength": 240,
+            "description": "What this answer records and what happens as a result."
           }
         }
       }

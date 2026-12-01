@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getInjectedConfig } from "@vrooli/api-base";
-import { recipientsClient, registerBrowserPushSubscription } from "../../api/notifications";
+import { PushWorkerNotReadyError, recipientsClient, registerBrowserPushSubscription } from "../../api/notifications";
 import { forceServiceWorkerUpdate, readConnectionStatus, type ConnectionStatus } from "../../api/serviceWorker";
 import { devicesQuery, readFresh } from "../settings/ownerQueries";
-import { base64UrlToBytes, isThisBrowser } from "./webPush";
+import { base64UrlToBytes } from "./webPush";
 
 /**
  * How an attempt to turn on notifications for this browser ended. Every ending
@@ -17,15 +17,23 @@ export type EnrollResult =
   | "denied"
   | "dismissed"
   | "noKey"
+  | "workerNotReady"
   | "unconfirmed"
   | "failed";
 
 export const CONNECTION_STATUS_KEY = ["connection-status"] as const;
 
 /** This browser's push state, and the one flow that turns notifications on. */
-export function useBrowserEnrollment() {
+export function useBrowserEnrollment(enabled = true) {
   const queryClient = useQueryClient();
-  const status = useQuery({ queryKey: CONNECTION_STATUS_KEY, queryFn: readConnectionStatus, refetchOnWindowFocus: true });
+  const status = useQuery({ queryKey: CONNECTION_STATUS_KEY, queryFn: readConnectionStatus, enabled, refetchOnWindowFocus: true });
+  const endpoint = status.data?.endpoint ?? "";
+  const registration = useQuery({
+    queryKey: ["current-push-device", endpoint],
+    queryFn: () => recipientsClient.listDevices({ currentPushEndpoint: endpoint }),
+    enabled: enabled && !!endpoint,
+    refetchOnWindowFocus: true,
+  });
   const update = useMutation({ mutationFn: forceServiceWorkerUpdate, onSuccess: () => void status.refetch() });
   const [phase, setPhase] = useState<"idle" | "asking" | "registering">("idle");
   const [result, setResult] = useState<EnrollResult | null>(null);
@@ -71,24 +79,32 @@ export function useBrowserEnrollment() {
       const key = await publicKey();
       if (!key) { setResult("noKey"); return; }
       setPhase("registering");
-      await registerBrowserPushSubscription(base64UrlToBytes(key) as unknown as BufferSource);
+      // A retired provider endpoint can still exist in the browser. Confirm
+      // that the Hub has no route before discarding that local subscription.
+      const replaceExisting = !!browser.endpoint && !(await recipientsClient.listDevices({ currentPushEndpoint: browser.endpoint })).currentPushDeviceId;
+      await registerBrowserPushSubscription(base64UrlToBytes(key) as unknown as BufferSource, replaceExisting);
       accepted = true;
-    } catch {
+    } catch (error) {
+      if (error instanceof PushWorkerNotReadyError) { setResult("workerNotReady"); return; }
       // The Hub's own list below says whether this browser is registered.
     } finally {
       setPhase("idle");
     }
 
     try {
-      const latest = await readFresh(queryClient, devicesQuery);
-      if (!latest.devices.some(isThisBrowser)) { setResult(accepted ? "unconfirmed" : "failed"); await refreshStatus(); return; }
+      const connection = await refreshStatus();
+      if (!connection?.endpoint) {
+        setResult(accepted ? "registeredNoSubscription" : "failed");
+        return;
+      }
+      const latest = await recipientsClient.listDevices({ currentPushEndpoint: connection.endpoint });
+      queryClient.setQueryData(["current-push-device", connection.endpoint], latest);
+      await readFresh(queryClient, devicesQuery);
+      setResult(latest.currentPushDeviceId ? "registered" : accepted ? "unconfirmed" : "failed");
     } catch {
       setResult(accepted ? "unconfirmed" : "failed");
-      return;
     }
-    const connection = await refreshStatus();
-    setResult(connection && !connection.subscribed ? "registeredNoSubscription" : "registered");
   };
 
-  return { status, update, phase, result, enable, dismissResult: () => setResult(null) };
+  return { status, registration, update, phase, result, enable, dismissResult: () => setResult(null) };
 }

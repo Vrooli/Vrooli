@@ -73,8 +73,43 @@ export const appDeliveryClient: Client<typeof AppDeliveryService> = createClient
 export const conversationsClient: Client<typeof ConversationsService> = createClient(ConversationsService, transport);
 export const identityClient: Client<typeof IdentityService> = createClient(IdentityService, transport);
 
-export async function registerBrowserPushSubscription(applicationServerKey: BufferSource): Promise<PushSubscriptionJSON> {
-  const registration = await navigator.serviceWorker.ready;
+export class PushWorkerNotReadyError extends Error {
+  constructor() {
+    super("Chimesail's service worker did not activate");
+  }
+}
+
+export async function sendBrowserPushTest(endpoint: string): Promise<"accepted" | "expired" | "rateLimited"> {
+  const response = await sessionFetch("/api/v1/recipients/push-test", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ endpoint }),
+  });
+  if (response.status === 404 || response.status === 410) return "expired";
+  if (response.status === 429) return "rateLimited";
+  if (!response.ok) throw new Error("Push test was not accepted");
+  return "accepted";
+}
+
+export async function registerBrowserPushSubscription(applicationServerKey: BufferSource, replaceExisting = false): Promise<PushSubscriptionJSON> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let registration: ServiceWorkerRegistration;
+  try {
+    registration = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new PushWorkerNotReadyError()), 8_000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+  if (replaceExisting) {
+    const existing = await registration.pushManager.getSubscription();
+    if (existing && !(await existing.unsubscribe()) && await registration.pushManager.getSubscription()) {
+      throw new Error("browser could not replace its expired push subscription");
+    }
+  }
   const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
   const json = subscription.toJSON();
   if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) {

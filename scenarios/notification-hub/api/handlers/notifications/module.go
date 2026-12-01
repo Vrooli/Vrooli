@@ -157,7 +157,7 @@ func (h *handler) Get(ctx context.Context, req *connect.Request[v1.GetRequest]) 
 	}
 	out := &v1.GetResponse{Notification: ToRecipientReadProto(n), NativeConsentReviewUrl: n.NativeConsentReviewURL()}
 	for _, receipt := range receipts {
-		out.Receipts = append(out.Receipts, receiptProtoForRead(receipt))
+		out.Receipts = append(out.Receipts, ToRecipientReceiptProto(receipt))
 	}
 	return connect.NewResponse(out), nil
 }
@@ -208,7 +208,7 @@ func StateProto(state string) shared.NotificationState {
 	}
 }
 
-func receiptProtoForRead(r hub.Receipt) *shared.DeliveryReceipt {
+func ToRecipientReceiptProto(r hub.Receipt) *shared.DeliveryReceipt {
 	// Provider IDs may be web-push endpoint URLs and machine IDs reveal
 	// recipient infrastructure. The configured-recipient projection exposes
 	// neither identifier, regardless of request identity.

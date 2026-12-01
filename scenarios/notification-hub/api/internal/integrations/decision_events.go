@@ -136,6 +136,7 @@ type decisionFacts struct {
 	Recommended          string            `json:"recommended"`
 	RecommendationReason string            `json:"recommendation_reason"`
 	DefaultAnswer        string            `json:"default_answer"`
+	RetainDefault        bool              `json:"retain_default"`
 	Reversible           bool              `json:"reversible"`
 	Deadline             string            `json:"deadline"`
 	Urgency              string            `json:"urgency"`
@@ -205,6 +206,9 @@ func DecisionAskSpecWithDefaults(recipient, sourceScenario, eventType, eventID s
 	}
 	deadline := now.Add(defaultDeadline)
 	deadlineSpecified := strings.TrimSpace(facts.Deadline) != ""
+	if facts.RetainDefault && (strings.TrimSpace(facts.SubjectKey) == "" || deadlineSpecified || strings.TrimSpace(facts.DefaultAnswer) != "" || facts.Reversible) {
+		return hub.AskSpec{}, fmt.Errorf("%w: retain_default requires a subject_key and no new default or deadline", hub.ErrInvalidArgument)
+	}
 	if value := strings.TrimSpace(facts.Deadline); value != "" {
 		parsed, err := time.Parse(time.RFC3339, value)
 		if err != nil {
@@ -254,6 +258,7 @@ func DecisionAskSpecWithDefaults(recipient, sourceScenario, eventType, eventID s
 		Recommended:            strings.TrimSpace(facts.Recommended),
 		RecommendationReason:   strings.TrimSpace(facts.RecommendationReason),
 		DefaultAnswer:          strings.TrimSpace(facts.DefaultAnswer),
+		RetainDefault:          facts.RetainDefault,
 		Reversible:             facts.Reversible,
 		Urgency:                facts.Urgency,
 		ContextURL:             eventContextURL(sourceScenario, eventType, facts.ContextURL),

@@ -76,24 +76,40 @@ func TestStoringAFileDoesNotNeedIdentityButInventoryReadsDo(t *testing.T) {
 	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err), "anonymous callers can upload but cannot inspect shared inventory")
 }
 
-func TestAServiceSenderWithdrawsItsOwnAskOnly(t *testing.T) {
+func TestWithdrawByExactIDNeedsNoIdentity(t *testing.T) {
 	ctx := context.Background()
 	f := newReaderFixture(t)
-	mine := f.ask(t, "bearer:snd-desk", "mine", func(m *v1.AskRequest) { m.SubjectKey = "desk/mine" })
-	other := f.ask(t, "bearer:snd-treasury", "other")
+	direct := f.ask(t, "bearer:snd-treasury", "direct")
 	event := f.eventAsk(t, "research-desk", "event")
 
-	for name, id := range map[string]string{"another sender's ask": other, "an event ask of its own source": event} {
-		_, err := f.client.Withdraw(ctx, reading("bearer:snd-desk", &v1.WithdrawRequest{AskId: id, Reason: "No longer needed."}))
-		require.Equal(t, connect.CodeNotFound, connect.CodeOf(err), name)
+	for _, id := range []string{direct, event} {
+		for range 2 {
+			closed, err := f.client.Withdraw(ctx, reading("", withdrawal(id, "")))
+			require.NoError(t, err)
+			require.Equal(t, "withdrawn", closed.Msg.GetState())
+		}
 	}
-	_, err := f.client.Withdraw(ctx, reading("", &v1.WithdrawRequest{AskId: mine, Reason: "No longer needed."}))
-	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err), "no identity, no withdrawal")
 
-	closed, err := f.client.Withdraw(ctx, reading("bearer:snd-desk", &v1.WithdrawRequest{AskId: mine, Reason: "No longer needed."}))
+	answered := f.ask(t, "bearer:snd-desk", "already answered")
+	ask, err := f.client.GetAsk(ctx, reading("owner", &v1.GetAskRequest{AskId: answered}))
 	require.NoError(t, err)
-	require.Equal(t, "withdrawn", closed.Msg.GetState())
+	option := ask.Msg.GetAsk().GetOptions()[0].GetKey()
+	answer := &v1.AnswerRequest{AskId: answered, Answer: option}
+	_, err = f.client.Answer(ctx, reading("", answer))
+	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+	_, err = f.client.Answer(ctx, reading("owner", answer))
+	require.NoError(t, err)
+	_, err = f.client.Withdraw(ctx, reading("", withdrawal(answered, "")))
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	ask, err = f.client.GetAsk(ctx, reading("owner", &v1.GetAskRequest{AskId: answered}))
+	require.NoError(t, err)
+	require.Equal(t, "answered", ask.Msg.GetAsk().GetState())
+	require.Equal(t, option, ask.Msg.GetAsk().GetAnswer())
+}
 
+func TestAServiceSenderWithdrawsBySubjectKey(t *testing.T) {
+	ctx := context.Background()
+	f := newReaderFixture(t)
 	again := f.ask(t, "bearer:snd-desk", "again", func(m *v1.AskRequest) { m.SubjectKey = "desk/again" })
 	byKey, err := f.client.Withdraw(ctx, reading("bearer:snd-desk", &v1.WithdrawRequest{SubjectKey: "desk/again", Reason: "Answered elsewhere."}))
 	require.NoError(t, err)

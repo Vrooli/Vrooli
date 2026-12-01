@@ -284,7 +284,7 @@
       "id": "conversations_withdraw",
       "path": "/vrooli.notification_hub.v1.conversations.ConversationsService/Withdraw",
       "method": "POST",
-      "summary": "Withdraw a direct ask you created",
+      "summary": "Withdraw an open ask by ID or a direct ask by subject key",
       "description": "",
       "category": "conversations"
     },

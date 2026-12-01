@@ -3,7 +3,9 @@ package recipients
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"mime"
 	"net/http"
 
 	"notification-hub/internal/hub"
@@ -31,11 +33,45 @@ func ModuleWithVerifier(service *hub.Service, verifier identity.Verifier) module
 	return module.Module{Name: "recipients", Mount: func(r *mux.Router) {
 		path, svc := connectv1.NewRecipientsServiceHandler(h)
 		r.PathPrefix(path).Handler(svc)
+		r.HandleFunc("/api/v1/recipients/push-test", h.sendBrowserPushTest).Methods(http.MethodPost)
 	}, Endpoints: Endpoints}
 }
 
 func subject(ctx context.Context, headers http.Header, verifier identity.Verifier) (string, error) {
 	return identity.Subject(ctx, headers, verifier)
+}
+
+func (h *handler) sendBrowserPushTest(w http.ResponseWriter, r *http.Request) {
+	owner, err := subject(r.Context(), r.Header, h.verifier)
+	if err != nil {
+		http.Error(w, "sign in to test push", http.StatusUnauthorized)
+		return
+	}
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		http.Error(w, "push test requires JSON", http.StatusUnsupportedMediaType)
+		return
+	}
+	var body struct {
+		Endpoint string `json:"endpoint"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+		http.Error(w, "invalid push test request", http.StatusBadRequest)
+		return
+	}
+	err = h.service.SendBrowserPushTest(r.Context(), owner, body.Endpoint)
+	switch {
+	case err == nil:
+		w.WriteHeader(http.StatusNoContent)
+	case errors.Is(err, hub.ErrNotFound), errors.Is(err, sql.ErrNoRows):
+		http.Error(w, "Chimesail push subscription not found", http.StatusNotFound)
+	case errors.Is(err, hub.ErrPushTestRateLimited):
+		http.Error(w, "wait before sending another test", http.StatusTooManyRequests)
+	case errors.Is(err, hub.ErrPushTestSubscriptionExpired):
+		http.Error(w, "the push provider retired this subscription", http.StatusGone)
+	default:
+		http.Error(w, "push provider did not accept the test", http.StatusBadGateway)
+	}
 }
 
 func (h *handler) RegisterPushSubscription(ctx context.Context, req *connect.Request[v1.RegisterPushSubscriptionRequest]) (*connect.Response[v1.RegisterPushSubscriptionResponse], error) {
@@ -80,6 +116,16 @@ func (h *handler) ListDevices(ctx context.Context, req *connect.Request[v1.ListD
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	out := &v1.ListDevicesResponse{VapidPublicKey: h.service.WebPushPublicKey()}
+	if endpoint := req.Msg.GetCurrentPushEndpoint(); endpoint != "" {
+		owner, err := subject(ctx, req.Header(), h.verifier)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeUnauthenticated, err)
+		}
+		out.CurrentPushDeviceId, err = h.service.CurrentPushDevice(ctx, owner, endpoint)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+	}
 	for _, device := range devices {
 		out.Devices = append(out.Devices, &v1.Device{Id: device.ID, Name: device.Name, MachineId: device.MachineID, Channels: device.Channels})
 	}

@@ -10,7 +10,7 @@ import { useTranslation } from "../i18n";
 import { BrowserPushCard } from "../features/reach/BrowserPushCard";
 import { DeviceAppsPanel } from "../features/reach/DeviceAppsPanel";
 import { useRouteNotice } from "../features/reach/routeNotice";
-import { isThisBrowser } from "../features/reach/webPush";
+import { useBrowserEnrollment } from "../features/reach/useBrowserEnrollment";
 import { channelLabel } from "../features/settings/channelLabel";
 import { Notice } from "../features/settings/Notice";
 import { OwnerGate } from "../features/settings/OwnerGate";
@@ -38,6 +38,8 @@ function ReachContent({ readOnly = false }: { readOnly?: boolean }) {
   const canRead = session.isSuccess;
   const devices = useQuery({ ...devicesQuery, enabled: canRead, refetchOnWindowFocus: true, refetchOnMount: "always" });
   const rows = devices.data?.devices ?? [];
+  const enrollment = useBrowserEnrollment(!readOnly && Boolean(session.data?.signedIn));
+  const currentDevice = enrollment.registration.data?.currentPushDeviceId;
 
   return (
     <>
@@ -46,7 +48,7 @@ function ReachContent({ readOnly = false }: { readOnly?: boolean }) {
           {t(notice.uncertain ? strings.reach.devices.removedUncertain : strings.reach.devices.removed, { name: notice.name })}
         </Notice>
       )}
-      {!readOnly && <BrowserPushCard registeredHere={rows.some(isThisBrowser)} />}
+      {!readOnly && <BrowserPushCard enrollment={enrollment} />}
       <section aria-labelledby="reach-devices-heading" className="mt-2 flex flex-col gap-2" data-testid={selectors.reach.root}>
         <div className="flex items-center justify-between gap-3">
           <h2 id="reach-devices-heading" className="px-1 text-base font-semibold">{t(strings.reach.devices.title)}</h2>
@@ -67,7 +69,7 @@ function ReachContent({ readOnly = false }: { readOnly?: boolean }) {
                   <ListRow
                     to={path(`/settings/reach/devices/${encodeURIComponent(device.id)}`)}
                     data-testid={selectors.reach.device({ id: device.id })}
-                    trailing={isThisBrowser(device) ? <span className="mt-0.5 shrink-0 rounded-full bg-app-surface-muted px-2 py-0.5 text-xs">{t(strings.reach.devices.thisBrowser)}</span> : undefined}
+                    trailing={currentDevice === device.id ? <span className="mt-0.5 shrink-0 rounded-full bg-app-surface-muted px-2 py-0.5 text-xs">{t(strings.reach.devices.thisBrowser)}</span> : undefined}
                   >
                     <span className="flex flex-col">
                       <span className="text-base font-semibold [overflow-wrap:anywhere]"><bdi dir="auto">{device.name}</bdi></span>

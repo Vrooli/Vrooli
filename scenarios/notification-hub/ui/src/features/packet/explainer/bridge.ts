@@ -3,6 +3,9 @@
  * messages; everything it sends is untrusted input and is validated here
  * before anything in the Hub reacts to it. The page's half is `frameBridge.js`.
  */
+import type { JsonObject } from "@bufbuild/protobuf";
+import { postMarkdownURLs } from "../../../../../skills/notification-hub/kit/post-markdown.mjs";
+
 export const BRIDGE_PROTOCOL = 1;
 
 /** Frame heights the Hub accepts, in CSS pixels. */
@@ -17,16 +20,42 @@ const MAX_ANSWER_KEY = 96;
 const MAX_ANSWER_LABEL = 160;
 const ATTACHMENT_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/;
 
+interface PostLinkGrant {
+  token: string;
+  urls: ReadonlySet<string>;
+}
+
+export function createPostLinkGrant(templateName: string | undefined, templateData: JsonObject | undefined): PostLinkGrant | null {
+  if (templateName !== "evidence-decision") return null;
+  const review = templateData?.review;
+  const post = review && typeof review === "object" && !Array.isArray(review) ? review.post : undefined;
+  if (!post || typeof post !== "object" || Array.isArray(post) || post.format !== "markdown"
+    || typeof post.body !== "string" || post.body.length > 12_000) return null;
+  const urls = postMarkdownURLs(post.body);
+  if (!urls.size) return null;
+  const token = Array.from(crypto.getRandomValues(new Uint32Array(4)), (value) => value.toString(16).padStart(8, "0")).join("");
+  return { urls, token };
+}
+
 export type BridgeMessage =
   | { type: "swipe"; direction: "previous" | "next" }
   | { type: "height"; height: number }
   | { type: "open"; name: string; path: string }
+  | { type: "open-post-link"; url: string; token: string }
   | { type: "prefill"; questionId: string; value: unknown }
   | { type: "answer"; operation: "set"; key: string; label: string; value: unknown }
   | { type: "answer"; operation: "remove"; key: string }
   | { type: "open-ask"; askId: string }
   | { type: "note"; key: string; label: string }
   | { type: "asset"; requestId: string; name: string; path: string };
+
+export function openPostLink(message: Extract<BridgeMessage, { type: "open-post-link" }>, grant: PostLinkGrant | null, origin: string): void {
+  const browser: Partial<Navigator> = navigator;
+  if (origin === "null" && grant?.token === message.token && grant.urls.has(message.url)
+    && (browser.userActivation?.isActive ?? true)) {
+    window.open(message.url, "_blank", "noopener,noreferrer");
+  }
+}
 
 /**
  * The message a frame posted, or null when it must be ignored: it did not
@@ -52,6 +81,12 @@ export function parseBridgeMessage(event: Pick<MessageEvent, "source" | "data">,
       if (typeof name !== "string" || !ATTACHMENT_NAME.test(name)) return null;
       if (path !== undefined && (typeof path !== "string" || path.length > MAX_ENTRY_PATH)) return null;
       return { type: "open", name, path: typeof path === "string" ? path : "" };
+    }
+    case "open-post-link": {
+      const { url, token } = message;
+      return typeof url === "string" && url.length <= 12_000
+        && typeof token === "string" && /^[a-f0-9]{32}$/.test(token)
+        ? { type: "open-post-link", url, token } : null;
     }
     case "prefill": {
       const { questionId, value } = message;

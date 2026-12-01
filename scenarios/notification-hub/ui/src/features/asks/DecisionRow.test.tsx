@@ -41,6 +41,18 @@ describe("DecisionRow", () => {
     expect(screen.getByTestId(selectors.asks.item)).toHaveTextContent(SENDER);
   });
 
+  it("identifies a briefing as a status update and omits its internal prompt", () => {
+    const ask = makeAsk({
+      title: "Daily briefing",
+      kind: "status",
+      templateName: "daily-briefing",
+      question: "What should the portfolio plan account for today?",
+    });
+    renderRow(ask);
+    expect(screen.getByRole("link")).toHaveAccessibleName(/Daily briefing.*Status update/);
+    expect(screen.queryByText(ask.question)).not.toBeInTheDocument();
+  });
+
   it.each([
     ["needs_work", en.asks.row.readiness.needsWork],
     ["refused", en.asks.row.readiness.returned],

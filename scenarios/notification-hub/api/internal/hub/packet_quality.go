@@ -212,8 +212,8 @@ var (
 
 // priorAsk is an earlier ask the recurring-subject rule compares with.
 type priorAsk struct {
-	id, question, subjectKey string
-	createdAt                time.Time
+	id, question, subjectKey, state string
+	createdAt                       time.Time
 }
 
 // subjectWords are a question's content words with every number made alike,
@@ -251,6 +251,12 @@ func checkRecurrence(spec AskSpec, sender string, history []priorAsk) []PacketWa
 	words := subjectWords(spec.Question)
 	var similar []priorAsk
 	for _, prior := range history {
+		// A withdrawn version with a different question is no longer an
+		// outstanding choice. Still flag identical questions that churn
+		// through withdrawal and re-creation.
+		if prior.state == AskWithdrawn && !strings.EqualFold(strings.TrimSpace(prior.question), strings.TrimSpace(spec.Question)) {
+			continue
+		}
 		if spec.SubjectKey != "" && prior.subjectKey == spec.SubjectKey || similarSubject(words, subjectWords(prior.question)) {
 			similar = append(similar, prior)
 		}
@@ -274,7 +280,7 @@ func checkRecurrence(spec AskSpec, sender string, history []priorAsk) []PacketWa
 // superseded (the same decision with a changed menu).
 func (s *Service) recentAsks(ctx context.Context, source, sender, except string, now time.Time) ([]priorAsk, error) {
 	since := storedTime(now.Add(-RecurrenceWindow))
-	rows, err := s.db.QueryContext(ctx, `SELECT id, question, subject_key, created_at FROM asks
+	rows, err := s.db.QueryContext(ctx, `SELECT id, question, subject_key, created_at, state FROM asks
 		WHERE source = ? AND sender = ? AND created_at >= ? AND id <> ? AND superseded_by_ask_id = ''
 		ORDER BY created_at`, source, sender, since, except)
 	if err != nil {
@@ -285,7 +291,7 @@ func (s *Service) recentAsks(ctx context.Context, source, sender, except string,
 	for rows.Next() {
 		var prior priorAsk
 		var created string
-		if err := rows.Scan(&prior.id, &prior.question, &prior.subjectKey, &created); err != nil {
+		if err := rows.Scan(&prior.id, &prior.question, &prior.subjectKey, &created, &prior.state); err != nil {
 			return nil, err
 		}
 		prior.createdAt, _ = time.Parse(time.RFC3339Nano, created)

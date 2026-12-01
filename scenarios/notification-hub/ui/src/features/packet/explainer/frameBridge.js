@@ -7,6 +7,7 @@
  *   hub.open(name, path?)            open an attachment in the Hub's viewer
  *   hub.prefill(questionId, value)   fill one question of the Hub form (the
  *                                    operator still sends the answer)
+ *   hub.prefill("$note", text)      stage or refresh an unedited answer note
  *   hub.answer.set(key,label,value)  put one decision in the Hub answer bar
  *   hub.answer.remove(key)           remove one decision from that bar
  *   hub.note(key, label)              open the Hub-owned note sheet for an item
@@ -23,6 +24,12 @@
   var PROTOCOL = 1;
   var NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/;
   var root = document.documentElement;
+  // This script runs before page code. Remove the capability from the DOM
+  // before any page script can read it and expose only the availability flag.
+  var bridgeScript = document.currentScript;
+  var postLinkToken = bridgeScript && bridgeScript.getAttribute("data-hub-post-token");
+  if (postLinkToken) bridgeScript.removeAttribute("data-hub-post-token");
+  var postToParent = window.parent.postMessage.bind(window.parent);
 
   function post(message) {
     message.hub = PROTOCOL;
@@ -109,7 +116,7 @@
   }
   freeze(context);
 
-  var hub = { open: open, openAsk: openAsk, note: note, asset: asset, prefill: prefill, answer: Object.freeze(answer), context: context,
+  var hub = { open: open, openAsk: openAsk, note: note, asset: asset, prefill: prefill, answer: Object.freeze(answer), context: context, postLinks: !!postLinkToken,
     choiceCapability: function (interactive) {
       if (typeof interactive === "boolean") window.parent.postMessage({ type: "hub:answer-capability", interactive: interactive }, "*");
     },
@@ -128,6 +135,18 @@
     if (slash < 0) open(value);
     else open(value.slice(0, slash), value.slice(slash + 1));
   }
+
+  function openPostLink(event) {
+    var target = event.target;
+    var link = target && target.closest ? target.closest("a[data-hub-post-link]") : null;
+    if (!link) return;
+    event.preventDefault();
+    if (postLinkToken && event.isTrusted && (event.button === 0 || event.button === 1)) {
+      postToParent({ hub: PROTOCOL, type: "open-post-link", url: link.getAttribute("data-hub-post-link"), token: postLinkToken }, "*");
+    }
+  }
+  document.addEventListener("click", openPostLink, true);
+  document.addEventListener("auxclick", openPostLink, true);
 
   document.addEventListener(
     "click",

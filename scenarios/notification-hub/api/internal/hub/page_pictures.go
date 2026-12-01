@@ -128,10 +128,10 @@ func imageName(img *element) string {
 
 // checkPictures reports a page that shows nothing, and pictures shown whole.
 // A page the restating rule already refuses gets no second finding.
-func checkPictures(explainer PacketExplainer, page *element, restates bool) []PacketWarning {
+func checkPictures(explainer PacketExplainer, page *element, restates, renderedEvidence bool) []PacketWarning {
 	pictures, uncropped := pagePictures(string(explainer.HTML), page)
 	var warnings []PacketWarning
-	if pictures == 0 && !restates {
+	if pictures == 0 && !restates && !renderedEvidence {
 		warnings = append(warnings, advice(WarnPageNoPicture, explainer.Field,
 			"the page tells the decision in sentences and shows nothing: it has no image, no chart (role=\"img\"), no table and none of the kit's "+
 				"decision blocks. Option cards and callouts repeat the cover. Show the situation instead: the numbers as .hub-proportion, the items "+

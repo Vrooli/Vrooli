@@ -51,17 +51,23 @@ func (s *Service) checkRelatedOpen(ctx context.Context, spec AskSpec, except str
 	// The full match is disclosed only to its canonical audience. A verified
 	// run can receive a content-free collision signal for another direct ask of
 	// the same owner; it cannot enumerate the ask or acquire its subject key.
-	if !spec.VerifiedProducer || spec.CreatedBy == "" || spec.Question == "" {
+	// Event requests use the same source boundary as their ask-reader principal.
+	if spec.Kind == "status" || spec.Question == "" {
 		return nil
 	}
 	audience := AskAudience{CreatedBy: spec.CreatedBy, Conversation: spec.CreatedConversation}
-	if strings.HasPrefix(spec.CreatedBy, "owner:") {
+	switch {
+	case spec.SourceEventType != "" && spec.Source != "":
+		audience = AskAudience{Source: spec.Source}
+	case !spec.VerifiedProducer || spec.CreatedBy == "":
+		return nil
+	case strings.HasPrefix(spec.CreatedBy, "owner:"):
 		audience = OwnerAudience()
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT a.id, a.question, a.subject_key, a.created_by, a.created_conversation, a.created_subject, a.source_event_type FROM asks a
+	rows, err := s.db.QueryContext(ctx, `SELECT a.id, a.question, a.subject_key, a.created_by, a.created_conversation, a.created_subject, a.source_event_type, a.source, a.decision_family FROM asks a
 		JOIN notifications n ON n.id = a.notification_id
 		WHERE n.requested_by = ? AND (? = 1 OR a.source = ? OR (a.created_subject <> '' AND a.created_subject = ? AND a.source_event_type = ''))
-		AND a.state IN ('pending', 'escalated') AND a.id <> ?
+		AND a.state IN ('pending', 'escalated') AND a.kind <> 'status' AND a.id <> ?
 		ORDER BY a.created_at DESC, a.id DESC LIMIT 200`, spec.Recipient, audience.Owner, spec.Source, spec.CreatedSubject, except)
 	if err != nil {
 		s.log.Printf("packet check: related open asks: %v", err)
@@ -74,10 +80,11 @@ func (s *Service) checkRelatedOpen(ctx context.Context, spec AskSpec, except str
 	for rows.Next() {
 		var id, question, key string
 		var candidate AskRecord
-		if err := rows.Scan(&id, &question, &key, &candidate.CreatedBy, &candidate.CreatedConversation, &candidate.CreatedSubject, &candidate.SourceEventType); err != nil {
+		if err := rows.Scan(&id, &question, &key, &candidate.CreatedBy, &candidate.CreatedConversation, &candidate.CreatedSubject, &candidate.SourceEventType, &candidate.Source, &candidate.DecisionFamily); err != nil {
 			return nil
 		}
-		if !similarSubject(words, subjectWords(question)) {
+		sameFamily := spec.DecisionFamily != "" && spec.DecisionFamily == candidate.DecisionFamily
+		if !sameFamily && !similarSubject(words, subjectWords(question)) {
 			continue
 		}
 		if audience.Sees(candidate) {

@@ -61,6 +61,23 @@ func TestConfiguredRecipientCanReadDeliveryViewsWithoutIdentity(t *testing.T) {
 	require.Empty(t, timeline.Msg.GetNotifications()[0].GetReason(), "recipient timeline must not expose raw event errors")
 	require.NotContains(t, timeline.Msg.String(), "raw adapter failure sentinel")
 
+	_, err = db.ExecContext(ctx, `INSERT INTO receipts (id, notification_id, channel, machine_id, provider_id, delivered_at)
+		VALUES ('alice-receipt', 'alice-delivery', 'web_push', 'private-machine', 'https://private.example/token', ?)`, createdAt)
+	require.NoError(t, err)
+	delivered, err := client.Deliver(ctx, connect.NewRequest(&v1.DeliverRequest{Id: "alice-delivery"}))
+	require.NoError(t, err)
+	require.Len(t, delivered.Msg.GetReceipts(), 1)
+	receipt := delivered.Msg.GetReceipts()[0]
+	require.Equal(t, "alice-receipt", receipt.GetId())
+	require.Equal(t, "web_push", receipt.GetChannel())
+	require.Empty(t, receipt.GetProviderId())
+	require.Empty(t, receipt.GetMachineId())
+	_, err = client.Deliver(ctx, connect.NewRequest(&v1.DeliverRequest{Id: "bob-delivery"}))
+	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+	other, _, err := service.Get(ctx, "bob-delivery")
+	require.NoError(t, err)
+	require.Equal(t, "pending", other.State)
+
 	analytics, err := client.GetAnalytics(ctx, connect.NewRequest(&v1.GetAnalyticsRequest{}))
 	require.NoError(t, err)
 	require.EqualValues(t, 1, analytics.Msg.GetTotalNotifications())

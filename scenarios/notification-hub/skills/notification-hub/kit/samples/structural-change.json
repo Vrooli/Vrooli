@@ -9,8 +9,8 @@
  },
  "recommendation": {
   "option": "temp",
-  "headline": "I recommend loosening the three checks that only guard things git can restore and that the guard can switch, and keeping the four that guard money, messages, secrets and unbacked data.",
-  "why": "These checks stopped 31 runs and cost about 46 agent hours this week. A single agent can't overrule them, and shouldn't. From the portfolio view they look like immature parts of our own system, not real dangers."
+  "headline": "Loosen three checks for changes we can undo. Keep the four checks that protect money, messages, secrets and data without backups.",
+  "why": "The three checks stopped 31 runs and cost about 46 agent hours this week. The two-week trial gives the team time to fix them."
  },
  "blocked": {
   "source": {

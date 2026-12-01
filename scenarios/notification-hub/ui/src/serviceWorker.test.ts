@@ -77,7 +77,7 @@ function loadWorker(windows: FakeWindow[], scope = "https://hub.example.test/") 
     caches,
     openWindow,
     fetch,
-    async changeSubscription(replacement: unknown, oldOptions: unknown) {
+    async changeSubscription(replacement: unknown, oldOptions: unknown, browserReplacement?: unknown) {
       const subscribe = vi.fn(() =>
         Promise.resolve({ toJSON: () => replacement }),
       );
@@ -85,6 +85,7 @@ function loadWorker(windows: FakeWindow[], scope = "https://hub.example.test/") 
       let settled: Promise<unknown> = Promise.resolve();
       listeners.get("pushsubscriptionchange")?.({
         oldSubscription: { options: oldOptions },
+        newSubscription: browserReplacement && { toJSON: () => browserReplacement },
         waitUntil: (promise: Promise<unknown>) => {
           settled = promise;
         },
@@ -208,6 +209,27 @@ describe("service worker notification click", () => {
     await worker.click({ id: "notification-1" });
     expect(worker.openWindow).toHaveBeenCalledWith("./");
     expect(worker.stash.has("/__pending_nav")).toBe(false);
+  });
+
+  it("registers the replacement supplied by the browser without subscribing again", async () => {
+    const worker = loadWorker([]);
+    const subscribe = await worker.changeSubscription(null, { userVisibleOnly: true }, {
+      endpoint: "https://push.example/browser-replacement",
+      keys: { p256dh: "client-key", auth: "client-auth" },
+    });
+    expect(subscribe).not.toHaveBeenCalled();
+    expect(worker.fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+      body: expect.stringContaining("https://push.example/browser-replacement"),
+    }));
+  });
+
+  it("rejects the renewal when the Hub refuses the replacement registration", async () => {
+    const worker = loadWorker([]);
+    worker.fetch.mockResolvedValueOnce({ ok: false });
+    await expect(worker.changeSubscription({
+      endpoint: "https://push.example/replacement",
+      keys: { p256dh: "client-key", auth: "client-auth" },
+    }, { userVisibleOnly: true })).rejects.toThrow("could not register the replacement push subscription");
   });
 
   it("re-registers a replaced push subscription with the hub, keeping the push key", async () => {

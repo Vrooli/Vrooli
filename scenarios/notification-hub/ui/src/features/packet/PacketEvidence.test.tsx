@@ -15,7 +15,7 @@ const RESULT_URL = "https://example.test/run/42";
 const FINDING_BLOCKER = "The brief is not attached.";
 const OWNER_RESEARCHER = "Owner: researcher";
 const FIELD_ATTACHMENTS = "Field: attachments";
-const OWNER_LINE = "Owner: Steward";
+const OWNER_LINE = "Reported by Steward";
 const SUMMARY = "Both floors were restructured.";
 const BOUND_30 = "Bound 30 min";
 const SIMILAR_WORDING = "Similar wording 0.72";
@@ -113,8 +113,19 @@ describe("follow-through", () => {
     expect(screen.getByRole("link", { name: en.packet.followthrough.result })).toHaveAttribute("href", RESULT_URL);
   });
 
+  it("shows the steward's display name on a service-authored report", () => {
+    const followthrough = create(FollowthroughSchema, { state: "done", owner: "service:portfolio-steward" });
+    show(<FollowthroughBanner ask={makeAsk({ state: "answered", followthrough })} />);
+    expect(screen.getByText("Reported by Portfolio steward")).toBeInTheDocument();
+  });
+
   it("says an answered ask has no owner report, and never invents progress", () => {
     show(<FollowthroughBanner ask={makeAsk({ state: "answered" })} />);
+    expect(screen.getByText(en.packet.followthrough.absent)).toBeInTheDocument();
+  });
+
+  it("shows the absence of an update after a default was applied", () => {
+    show(<FollowthroughBanner ask={makeAsk({ state: "defaulted" })} />);
     expect(screen.getByText(en.packet.followthrough.absent)).toBeInTheDocument();
   });
 

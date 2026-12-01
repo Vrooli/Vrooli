@@ -44,10 +44,11 @@ deliberately left out. Written 24 November 2026.
 
 ### Follow-through
 
-- `ask_followthrough` stores what the owner reported. `GetAsk` projects it; an
+- `ask_followthrough` stores what the recipient or verified producer reported. `GetAsk` projects it; an
   answered decision with no report says exactly that. Progress is never inferred.
-- `POST /api/v1/conversations/asks/{id}/followthrough` records it for the owner;
-  state and timestamps are validated, and a report is refused before the answer.
+- `POST /api/v1/conversations/asks/{id}/followthrough` accepts a report from the
+  recipient or the verified identity that created the decision. The Hub validates
+  state and timestamps and accepts reports once an answer or default is recorded.
 
 ### UI
 

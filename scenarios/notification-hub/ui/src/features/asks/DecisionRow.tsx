@@ -11,7 +11,7 @@ import { useTranslation } from "../../i18n";
 import { formatDueIn } from "../../lib/ago";
 import { preserveRoutedTestMode } from "../routedTestMode";
 import { askStateKey, STATE_LABEL, STATE_TONE, type BadgeTone } from "./askState";
-import { askHeadline, askPreview, askTone, DECISION_KIND_LABEL, isAwaiting, optionLabel, senderLabel, urgencyLabel } from "./askView";
+import { askHeadline, askPreview, askTone, DECISION_KIND_LABEL, isAwaiting, offersOptionalSteering, optionLabel, senderLabel, urgencyLabel } from "./askView";
 import { READINESS_LABEL, READINESS_TONE, readinessGrade } from "../packet/readiness";
 import { RequestPacketMeta } from "./RequestPacketMeta";
 
@@ -36,6 +36,7 @@ export function DecisionRow({ ask, queue, search, from, onOpen }: {
   const tone = askTone(ask, now);
   const headline = askHeadline(ask);
   const preview = askPreview(ask);
+  const optionalSteering = offersOptionalSteering(ask);
   const due = awaiting ? formatDueIn(ask.deadline, now) : null;
   const outcomeAt = ask.answeredAt || ask.resolvedAt || ask.defaultAppliedAt || ask.createdAt;
   const answer = ask.state === "answered" ? ask.answerLabel || (ask.answer ? optionLabel(ask, ask.answer) : "") : "";
@@ -48,11 +49,12 @@ export function DecisionRow({ ask, queue, search, from, onOpen }: {
     <ListItem tone={tone} data-testid={queue ? selectors.asks.item : undefined}>
       <ListRow data-request-id={ask.id} to={preserveRoutedTestMode(`/asks/${encodeURIComponent(ask.id)}`, search)} state={{ from }} onClick={onOpen}>
         <p className="line-clamp-2 break-words text-base font-semibold leading-snug">{headline}</p>
-        {headline !== ask.question && <span className="sr-only">{ask.question}</span>}
+        {headline !== ask.question && !optionalSteering && <span className="sr-only">{ask.question}</span>}
         {preview && <p className="mt-1 hidden line-clamp-2 text-sm text-app-muted-foreground md:block">{preview}</p>}
         <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-app-muted-foreground">
           <span className="[overflow-wrap:anywhere]">{senderLabel(ask) || t(strings.pages.history.unknownSource)}</span>
           <span aria-hidden="true">·</span>
+          {optionalSteering && <><span>{t(strings.packet.cover.statusUpdate)}</span><span aria-hidden="true">·</span></>}
           {due ? (
             <span className={`inline-flex items-center gap-1 ${dueTone === "danger" ? "text-app-danger" : dueTone === "warning" ? "text-app-warning" : ""}`}>
               <Clock size={13} aria-hidden="true" />
@@ -63,7 +65,7 @@ export function DecisionRow({ ask, queue, search, from, onOpen }: {
           )}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 empty:hidden">
-          {!queue && <StatusBadge tone={STATE_TONE[stateKey]}>{t(STATE_LABEL[stateKey])}</StatusBadge>}
+          {!queue && !optionalSteering && <StatusBadge tone={STATE_TONE[stateKey]}>{t(STATE_LABEL[stateKey])}</StatusBadge>}
           {queue && ask.state === "escalated" && <StatusBadge tone="danger">{t(strings.asks.row.escalated)}</StatusBadge>}
           {!queue && ask.state === "escalated" && <StatusBadge tone="danger">{t(strings.pages.history.escalated)}</StatusBadge>}
           {urgency && <StatusBadge tone={urgencyTone}>{t(urgency)}</StatusBadge>}

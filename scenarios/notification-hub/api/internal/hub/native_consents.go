@@ -46,6 +46,83 @@ func (s *Service) SetNativeConsentReader(reader NativeConsentReader) {
 	s.nativeConsentReader = reader
 }
 
+// ReconcileNativeConsentAsks closes Hub cards only when Agent Manager confirms
+// that the underlying request has ended. A failed lookup leaves the card open.
+func (s *Service) ReconcileNativeConsentAsks(ctx context.Context) error {
+	s.mu.RLock()
+	reader := s.nativeConsentReader
+	s.mu.RUnlock()
+	if reader == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	rows, err := s.db.QueryContext(ctx, `SELECT id, subject_key, context_url, json_extract(
+	  CASE WHEN json_valid(correlation_json) THEN correlation_json ELSE '{}' END, '$.authorization_id'
+	), revision_count FROM asks
+	WHERE source=? AND source_event_type=? AND state IN ('pending','escalated')`, nativeConsentSource, nativeConsentDecisionType)
+	if err != nil {
+		return err
+	}
+	type candidate struct {
+		id, subject, url string
+		authorizationID  *string
+		revision         int
+	}
+	var candidates []candidate
+	for rows.Next() {
+		var c candidate
+		if err := rows.Scan(&c.id, &c.subject, &c.url, &c.authorizationID, &c.revision); err != nil {
+			rows.Close()
+			return err
+		}
+		candidates = append(candidates, c)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, c := range candidates {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if c.authorizationID == nil || c.subject != "consent:"+*c.authorizationID ||
+			!validNativeConsentIdentity(NativeConsent{AuthorizationID: *c.authorizationID, ReviewURL: c.url}) {
+			continue
+		}
+		status, err := reader.ReadConsent(ctx, *c.authorizationID)
+		if err != nil || status.AuthorizationID != *c.authorizationID {
+			continue
+		}
+		var reason string
+		switch status.State {
+		case "approved":
+			reason = "Approved in Agent Manager."
+		case "revoked":
+			reason = "Revoked in Agent Manager."
+		case "expired":
+			reason = "The request expired in Agent Manager."
+		case "session_ended":
+			reason = "The requesting session ended in Agent Manager."
+		case "superseded":
+			reason = "Replaced by a newer request in Agent Manager."
+		default:
+			continue
+		}
+		now := storedTime(s.clock.Now())
+		result, err := s.db.ExecContext(ctx, `UPDATE asks SET state='withdrawn', reason=?, resolved_at=?, resolution_published_at='', updated_at=?
+			WHERE id=? AND state IN ('pending','escalated') AND revision_count=?`, reason, now, now, c.id, c.revision)
+		if err != nil {
+			return err
+		}
+		if changed, _ := result.RowsAffected(); changed > 0 {
+			s.askChanges.notify()
+			s.kickResolutions(ctx)
+		}
+	}
+	return nil
+}
+
 // ListNativeConsents projects existing recipient-owned source notifications.
 // It is not a shadow approval store. Closed records disappear only after an
 // authoritative read; unread/unknown records remain visibly unverified.
@@ -141,7 +218,7 @@ func (s *Service) ListNativeConsents(ctx context.Context, recipient, query, curs
 					c.State = "pending"
 					c.ReviewExpiresAt = status.ReviewExpiresAt
 					c.ObservedAt = storedTime(s.clock.Now())
-				case "approved", "revoked", "expired", "superseded":
+				case "approved", "revoked", "expired", "superseded", "session_ended":
 					closed[i] = true
 				}
 			}

@@ -265,6 +265,44 @@ func pushTitle(displayName, title string) string {
 	return strings.TrimSpace(displayName)
 }
 
+// statusPushBody describes optional steering when a briefing uses its
+// internal prompt as the notification body. Preserve authored summaries.
+func statusPushBody(body, question, template string, questions int) string {
+	if body != question || questions != 0 {
+		return body
+	}
+	switch template {
+	case "daily-briefing":
+		return "See what’s moving, what’s blocked, and what’s planned. Reply only if you want to change the plan."
+	case "opportunity-roadmap":
+		return "See what’s up next and what’s on hold. Reply only if you want to change the priorities."
+	default:
+		return body
+	}
+}
+
+// decisionPushCopy keeps the action visible in the limited space available
+// on a phone. The stored notification retains its original title and body.
+func decisionPushCopy(title, body, question string, approved bool) (string, string) {
+	if !approved {
+		return "Decision available", body
+	}
+	subject, generated := strings.CutPrefix(title, "Decision needed: ")
+	if title == "Decision required" || title == "Decision needed" ||
+		(generated && (subject == question ||
+			(strings.HasSuffix(subject, "…") && strings.HasPrefix(question, strings.TrimSpace(strings.TrimSuffix(subject, "…")))))) {
+		title = question
+	}
+	firstLine, remainder, _ := strings.Cut(body, "\n")
+	if title == question && strings.TrimSpace(firstLine) == question {
+		body = strings.TrimSpace(remainder)
+		if body == "" {
+			body = "Open to review your choices."
+		}
+	}
+	return title, body
+}
+
 // defaultIconURL resolves the source scenario's PWA app icon to an absolute,
 // browser-loadable URL. The icon PATH comes from the source's declared icon
 // field: an http(s) value is a full per-source override returned verbatim; a
@@ -406,6 +444,7 @@ func (s *Service) ensureAdditiveColumns(ctx context.Context) {
 		`ALTER TABLE asks ADD COLUMN template_data_json TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE asks ADD COLUMN decision_family TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE asks ADD COLUMN decision_cause TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE ask_revisions ADD COLUMN presentation_changes_json TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE asks ADD COLUMN decision_kind TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE asks ADD COLUMN quality_grade TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE asks ADD COLUMN quality_report TEXT NOT NULL DEFAULT ''`,
@@ -870,23 +909,41 @@ func (s *Service) lockNotification(id string) func() {
 }
 
 func (s *Service) Process(ctx context.Context, id string) error {
+	return s.process(ctx, id, "")
+}
+
+// DeliverForRecipient also retries an unroutable open decision that has no receipt.
+func (s *Service) DeliverForRecipient(ctx context.Context, id, recipient string) error {
+	recipient = strings.TrimSpace(recipient)
+	if recipient == "" {
+		return ErrNotFound
+	}
+	return s.process(ctx, id, recipient)
+}
+
+func (s *Service) process(ctx context.Context, id, deliveryRecipient string) error {
 	defer s.lockNotification(id)()
-	suppressDevicePush := s.takeNoDevicePush(id)
-	n, _, err := s.Get(ctx, id)
+	n, receipts, err := s.getNotification(ctx, id, deliveryRecipient)
 	if err != nil {
 		return err
 	}
-	if isTerminal(n.State) {
+	suppressDevicePush := s.takeNoDevicePush(id)
+	retrying := deliveryRecipient != "" && n.State == "unroutable" && len(receipts) == 0
+	if isTerminal(n.State) && !retrying {
 		return nil
 	}
 	ask, askErr := s.askByNotification(ctx, n.ID)
+	if askErr != nil && !errors.Is(askErr, ErrNotFound) {
+		return askErr
+	}
+	if retrying && (askErr != nil || !ask.Open() || ask.Kind == "status" || neverDeliveredWindowElapsed(ask, s.clock.Now())) {
+		return nil
+	}
 	if askErr == nil {
 		switch ask.State {
 		case AskAnswered, AskWithdrawn, AskExpired:
 			return s.appendEvent(ctx, n.ID, "suppressed", "linked ask already resolved before notification routing", storedTime(s.clock.Now()))
 		}
-	} else if !errors.Is(askErr, ErrNotFound) {
-		return askErr
 	}
 	if released, wait, err := s.releaseScheduledHold(ctx, n); err != nil {
 		return err
@@ -1016,6 +1073,14 @@ func (s *Service) Process(ctx context.Context, id string) error {
 			contentMode = "pointer"
 			body = "Notification available in notification-hub"
 		}
+		delivery := n
+		if target.Channel == "web_push" && askErr == nil {
+			if ask.Kind != "status" {
+				delivery.Title, body = decisionPushCopy(n.Title, body, ask.Question, approved)
+			} else if approved {
+				body = statusPushBody(body, ask.Question, ask.TemplateName, len(ask.Questions))
+			}
+		}
 		_, _ = s.db.ExecContext(ctx, `INSERT INTO routing_decisions (id, notification_id, channel, machine_id, approved, content_mode, reason, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, uuid.NewString(), n.ID, target.Channel, target.MachineID, dbvalue.BoolInt(approved), contentMode, func() string {
 			if target.App != "" {
 				return "delivered to the " + target.App + " app paired on this device instead of Chimesail"
@@ -1027,7 +1092,7 @@ func (s *Service) Process(ctx context.Context, id string) error {
 		}(), storedTime(s.clock.Now()))
 		for attempt := 1; attempt <= MaxAttempts; attempt++ {
 			started := storedTime(s.clock.Now())
-			provider, sendErr := s.deliverTarget(ctx, target, n, body, sender, emailSender, desktopSender, remoteSender)
+			provider, sendErr := s.deliverTarget(ctx, target, delivery, body, sender, emailSender, desktopSender, remoteSender)
 			outcome, reason := "delivered", ""
 			if sendErr != nil {
 				outcome, reason, lastErr = "failed", safeReason(sendErr), sendErr
@@ -1043,11 +1108,7 @@ func (s *Service) Process(ctx context.Context, id string) error {
 				deliveredForTarget = true
 				break
 			}
-			var gone SubscriptionGone
-			if target.Channel == "web_push" && errors.As(sendErr, &gone) && gone.Gone() {
-				if err := s.RemovePushSubscription(ctx, n.RequestedBy, target.Address); err != nil {
-					return err
-				}
+			if target.Channel == "web_push" && isSubscriptionGone(sendErr) {
 				break
 			}
 			if attempt < MaxAttempts {
@@ -1127,7 +1188,7 @@ func (s *Service) deliverTarget(ctx context.Context, target channelTarget, n Not
 	}
 	switch target.Channel {
 	case "web_push":
-		sub, err := s.pushSubscription(ctx, n.RequestedBy, target.Address)
+		sub, err := s.pushSubscription(ctx, n.RequestedBy, target.Address, target.App)
 		if err != nil {
 			return "", err
 		}
@@ -1139,7 +1200,7 @@ func (s *Service) deliverTarget(ctx context.Context, target channelTarget, n Not
 			// The OS already shows the app's own name and icon.
 			msg.Navigate = appNavigateURL(sub.Origin, n.ContextURL)
 			msg.URL = msg.Navigate
-			return push.Send(ctx, sub, msg)
+			return s.sendRegisteredPush(ctx, push, sub, msg)
 		}
 		if s.iconURL != nil {
 			msg.Icon = s.resolveIconURL(ctx, n.SourceScenario)
@@ -1149,7 +1210,7 @@ func (s *Service) deliverTarget(ctx context.Context, target channelTarget, n Not
 		} else {
 			msg.Awaiting = &awaiting
 		}
-		return push.Send(ctx, sub, msg)
+		return s.sendRegisteredPush(ctx, push, sub, msg)
 	case "email":
 		return email.Send(ctx, target.Address, n.Title, body)
 	case "macos_notification", "imessage", "linux_notification":
@@ -1165,12 +1226,6 @@ func (s *Service) deliverTarget(ctx context.Context, target channelTarget, n Not
 	default:
 		return "", fmt.Errorf("channel %q has no adapter", target.Channel)
 	}
-}
-
-func (s *Service) pushSubscription(ctx context.Context, recipient, endpoint string) (PushSubscription, error) {
-	var sub PushSubscription
-	err := s.db.QueryRowContext(ctx, `SELECT id, endpoint, p256dh, auth, origin FROM push_subscriptions WHERE recipient_id=(SELECT id FROM recipients WHERE subject=?) AND endpoint=?`, recipient, endpoint).Scan(&sub.ID, &sub.Endpoint, &sub.P256DH, &sub.Auth, &sub.Origin)
-	return sub, err
 }
 
 func (s *Service) holdUntil(ctx context.Context, notificationID string, releaseAt time.Time, reason string) error {
@@ -1242,7 +1297,13 @@ func (s *Service) ListDevices(ctx context.Context, recipient string) ([]Device, 
 	_ = rows.Close()
 	var out []Device
 	for _, device := range devices {
-		channelRows, channelErr := s.db.QueryContext(ctx, `SELECT channel FROM channel_addresses WHERE device_id=? ORDER BY channel`, device.ID)
+		channelRows, channelErr := s.db.QueryContext(ctx, `
+			SELECT a.channel FROM channel_addresses a
+			WHERE a.device_id=? AND (a.channel<>'web_push' OR EXISTS (
+				SELECT 1 FROM push_subscriptions p JOIN recipients r ON r.id=p.recipient_id
+				WHERE p.device_id=a.device_id AND r.subject=? AND p.app_scenario=''
+			))
+			ORDER BY a.channel`, device.ID, recipient)
 		if channelErr != nil {
 			return nil, channelErr
 		}
@@ -1279,6 +1340,19 @@ func (s *Service) liveSubscriptions(ctx context.Context, recipient string) ([]Pu
 	return out, rows.Err()
 }
 
+// CurrentPushDevice identifies an exact Chimesail subscription owned by the
+// recipient without returning endpoints or keys to the caller.
+func (s *Service) CurrentPushDevice(ctx context.Context, recipient, endpoint string) (string, error) {
+	var id string
+	err := s.db.QueryRowContext(ctx, `SELECT p.device_id FROM push_subscriptions p
+		JOIN recipients r ON r.id=p.recipient_id
+		WHERE r.subject=? AND p.endpoint=? AND p.app_scenario=''`, recipient, endpoint).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return id, err
+}
+
 func (s *Service) RegisterPushSubscription(ctx context.Context, recipient string, p PushSubscription) error {
 	if recipient == "" || p.Endpoint == "" || p.P256DH == "" || p.Auth == "" || p.Origin == "" {
 		return fmt.Errorf("%w: recipient and complete push subscription are required", ErrInvalidArgument)
@@ -1291,14 +1365,29 @@ func (s *Service) RegisterPushSubscription(ctx context.Context, recipient string
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx, `INSERT INTO channel_addresses (id, device_id, channel, address, approved_labels, created_at) VALUES (?, ?, 'web_push', ?, '["public","private","sensitive","critical"]', ?) ON CONFLICT(device_id, channel) DO UPDATE SET address=excluded.address, approved_labels=excluded.approved_labels`, uuid.NewString(), device.ID, p.Endpoint, now)
+	tx, err := s.beginWriteTx(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	_, err = tx.ExecContext(ctx, `INSERT INTO channel_addresses (id, device_id, channel, address, approved_labels, created_at) VALUES (?, ?, 'web_push', ?, '["public","private","sensitive","critical"]', ?) ON CONFLICT(device_id, channel) DO UPDATE SET address=excluded.address`, uuid.NewString(), device.ID, p.Endpoint, now)
 	if err != nil {
 		return err
 	}
 	// The upsert keeps device_group: a re-registration (pushsubscriptionchange,
 	// a page reload) must not unpair the device from its scenario apps.
-	_, err = s.db.ExecContext(ctx, `INSERT INTO push_subscriptions (id, recipient_id, device_id, endpoint, p256dh, auth, origin, user_agent, created_at, updated_at) VALUES (?, (SELECT id FROM recipients WHERE subject=?), ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(recipient_id, endpoint) DO UPDATE SET device_id=excluded.device_id, p256dh=excluded.p256dh, auth=excluded.auth, origin=excluded.origin, user_agent=CASE WHEN excluded.user_agent<>'' THEN excluded.user_agent ELSE push_subscriptions.user_agent END, updated_at=excluded.updated_at`, uuid.NewString(), recipient, device.ID, p.Endpoint, p.P256DH, p.Auth, p.Origin, strings.TrimSpace(p.UserAgent), now, now)
-	return err
+	stored, err := tx.ExecContext(ctx, `INSERT INTO push_subscriptions (id, recipient_id, device_id, endpoint, p256dh, auth, origin, user_agent, created_at, updated_at) VALUES (?, (SELECT id FROM recipients WHERE subject=?), ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(recipient_id, endpoint) DO UPDATE SET device_id=excluded.device_id, p256dh=excluded.p256dh, auth=excluded.auth, origin=excluded.origin, user_agent=CASE WHEN excluded.user_agent<>'' THEN excluded.user_agent ELSE push_subscriptions.user_agent END, updated_at=excluded.updated_at WHERE push_subscriptions.app_scenario=''`, uuid.NewString(), recipient, device.ID, p.Endpoint, p.P256DH, p.Auth, p.Origin, strings.TrimSpace(p.UserAgent), now, now)
+	if err != nil {
+		return err
+	}
+	count, err := stored.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count == 0 {
+		return fmt.Errorf("%w: this endpoint belongs to another app", ErrInvalidArgument)
+	}
+	return tx.Commit()
 }
 
 func (s *Service) RemovePushSubscription(ctx context.Context, recipient, endpoint string) error {
@@ -1366,9 +1455,9 @@ func (s *Service) ChannelsStatus(ctx context.Context, recipient, _ string) ([]Ch
 			add(target.Channel, machineID, "not_configured", reason)
 		}
 	}
-	if len(status) == 0 {
-		add("web_push", "local", "not_configured", "recipient has no registered channel address")
-	}
+	// A fallback channel does not replace the local push enrollment diagnostic.
+	// add keeps the status of a real local push target when one already exists.
+	add("web_push", "local", "not_configured", "no active Hub push subscription; open Chimesail on the device to enable notifications")
 	return status, nil
 }
 

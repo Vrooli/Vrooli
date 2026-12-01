@@ -15,8 +15,8 @@
     "withdrawn": "The requester withdrew this decision; no answer was recorded.",
     "closedReason": "Reason:",
     "replacedBy": "See the decision that replaced this one",
-    "defaultIn": "If you do not answer, {{option}} applies in {{time}}.",
-    "defaultWaiting": "If you do not answer, {{option}} applies after the deadline, at least 12 hours after this reached you.",
+    "defaultIn": "If you don’t answer, this option applies in {{time}}.",
+    "defaultWaiting": "If you don’t answer, this option applies after the deadline and the minimum response window.",
     "lateRecorded": "A later answer was recorded after the default.",
     "recordedDefault": "Recorded default",
     "defaultApplied": "Default applied",
@@ -26,9 +26,13 @@
   "cover": {
     "bigPicture": "Why this matters",
     "technicalDetails": "Technical details",
+    "openBrief": "Open decision brief",
     "more": "More detail",
     "recommended": "Recommended",
     "due": "Due",
+    "stillOpen": "Past deadline · Still open",
+    "deliveryUnconfirmed": "No delivery confirmation for this decision.",
+    "defaultHeld": "The Hub has no delivery receipt, so the default is on hold.",
     "answerQuestions": "Answer · {{count}} questions",
     "answerQuestions_one": "Answer · 1 question",
     "history": "History",
@@ -138,6 +142,12 @@
     "before": "Before",
     "now": "Now",
     "empty": "(empty)",
+    "presentation": {
+      "kind": "Decision type updated",
+      "family": "Decision group updated",
+      "questions": "Answer form prompts updated",
+      "explainer": "Explainer updated"
+    },
     "fields": {
       "question": "Question",
       "bigPicture": "Why this matters",
@@ -334,7 +344,7 @@
     }
   },
   "followthrough": {
-    "title": "After you answered",
+    "title": "What happened next",
     "state": {
       "queued": "Queued",
       "running": "Running",
@@ -342,13 +352,14 @@
       "stalled": "Stalled",
       "failed": "Failed"
     },
-    "owner": "Owner: {{owner}}",
+    "owner": "Reported by {{owner}}",
+    "portfolioSteward": "Portfolio steward",
     "boundSeconds": "Bound {{count}} s",
     "boundMinutes": "Bound {{count}} min",
     "boundMinutesSeconds": "Bound {{minutes}} min {{seconds}} s",
     "finished": "Finished",
     "result": "Open the result",
-    "absent": "No owner has reported a result.",
+    "absent": "There’s no update on what happened after this decision.",
     "since": "Since"
   },
   "impact": {

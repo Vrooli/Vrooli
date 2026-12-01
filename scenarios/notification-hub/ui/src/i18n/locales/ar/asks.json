@@ -63,7 +63,7 @@
   },
   "focus": {
     "progress": "{{current}} من {{total}}",
-    "accept": "قبول التوصية",
+    "accept": "إرسال «{{option}}»",
     "send": "إرسال الإجابة",
     "later": "الإجابة لاحقًا",
     "openPacket": "فتح القرار كاملًا",
@@ -92,7 +92,7 @@
     "permissions_one": "إذن واحد",
     "family": "سبب واحد، {{count}} قرارات",
     "family_one": "سبب واحد، قرار واحد",
-    "familyHint": "أجب عن الكل",
+    "familyHint": "أجب عن كل قرار",
     "questions": "هذا القرار يطرح {{count}} أسئلة.",
     "questions_one": "هذا القرار يطرح سؤالًا واحدًا.",
     "answerQuestions": "أجب عن {{count}} أسئلة",

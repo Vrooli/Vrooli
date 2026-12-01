@@ -561,13 +561,146 @@
 .track { margin:0 .6rem; }.track .lbl.a,.track .lbl.b { background:none; }.track .ticklbl { font-size:10.5px; }.track .lbl { font-size:10.5px; }
 .ev-foot { display:flex; align-items:center; gap:.45rem; flex-wrap:wrap; padding:.75rem 1rem .9rem; margin-top:.6rem; border-top:1px solid var(--kc-line); }.ev-foot button { min-height:2.2rem; padding:.3rem .6rem; border:1px solid var(--hub-border); border-radius:.6rem; background:var(--hub-surface); color:var(--hub-fg); font:650 .8rem var(--kc-body); cursor:pointer; display:inline-flex; align-items:center; gap:.3rem; }.ev-grow { flex:1; }.ev-id { font:.68rem var(--kc-data); color:var(--kc-faint); }
 .ev-note,.ev-foot .ev-note { border:1px dashed var(--hub-border); background:transparent; color:var(--hub-muted); font:600 .78rem var(--kc-body); border-radius:.5rem; padding:.25rem .55rem; cursor:pointer; min-height:2.2rem; display:inline-flex; align-items:center; gap:.3rem; }.ev-note svg { width:.9rem; height:.9rem; }.ev-note.has { border-style:solid; border-color:var(--kc-accent); color:var(--kc-accent); background:var(--kc-accent-soft); }.ev-foot .ev-mark[aria-pressed="true"].ok { border-color:var(--hub-success); color:var(--hub-success); background:var(--kc-good-soft); }.ev-foot .ev-mark[aria-pressed="true"].off { border-color:var(--hub-danger); color:var(--hub-danger); background:var(--kc-crit-soft); }
+.ev-assessment { display:grid; gap:.25rem; padding:.6rem 1rem 0; overflow-wrap:anywhere; }
+.ev-video-variants .ev-seg { margin-inline:1rem; }
+.ev-video-variants .ev-seg button { min-height:2.75rem; }
+.ev-video-variants .ev-video { max-height:28rem; background:#020617; color:#f8fafc; }
+.ev-video-stage { position:relative; }
+.ev-play-video { position:absolute; inset:50% auto auto 50%; transform:translate(-50%,-50%); width:3.25rem; height:3.25rem; border:1px solid rgba(248,250,252,.65); border-radius:50%; background:rgba(2,6,23,.8); color:#f8fafc; font:600 1rem var(--kc-body); cursor:pointer; }
+.ev-video-variants .ev-empty { padding:.75rem 1rem; overflow-wrap:anywhere; }
+.ev-open-video { margin:.15rem 1rem 0; padding:.35rem 0; min-height:2.75rem; border:0; background:transparent; color:var(--hub-primary); font:600 .8rem var(--kc-body); text-align:start; }
+.ev-card > .ev-video-variants { padding-inline:0; }
+@media(max-width:520px){.ev-assessment{padding-inline:.8rem}.ev-video-variants .ev-seg,.ev-open-video{margin-inline:.8rem}}
 
 .ev-open { display:inline-flex; align-items:center; min-height:2.2rem; margin-top:.35rem; padding:.3rem .6rem; border:1px solid var(--hub-border); border-radius:.45rem; background:var(--hub-surface); color:var(--kc-accent); cursor:pointer; }
+.ev-stage-image { display:flex; flex-direction:column; }
+.ev-stage-image > .ev-image[hidden] { display:none; }
+.ev-stage-image > .ev-empty { order:1; padding:.6rem; line-height:1.45; }
+.ev-stage-image > .ev-empty ~ .ev-label { position:static; align-self:flex-start; margin:.6rem .6rem 0; overflow-wrap:anywhere; }
 .track { position:relative; height:2.6rem; margin:0 .4rem; grid-column:1/-1; }.track .axis { position:absolute; left:0; right:0; top:1.05rem; height:1px; background:var(--kc-line); }.track .dot { position:absolute; top:.72rem; width:.72rem; height:.72rem; margin-left:-.36rem; border-radius:50%; opacity:.55; }.track .med { position:absolute; top:.45rem; width:3px; height:1.25rem; margin-left:-1.5px; border-radius:2px; }.track .a { background:var(--kc-side-a); }.track .b { background:var(--kc-side-b); }
 .track .tick { position:absolute; top:.75rem; width:1px; height:.6rem; background:var(--hub-border); }.track .ticklbl { position:absolute; top:1.55rem; transform:translateX(-50%); font:10px var(--kc-data); color:var(--kc-faint); white-space:nowrap; }.track .span { position:absolute; top:1.02rem; height:2px; opacity:.35; }.track .lbl { position:absolute; top:-.35rem; transform:translateX(-50%); font:600 10px var(--kc-data); white-space:nowrap; }.track .lbl.a { color:var(--kc-side-a); }.track .lbl.b { color:var(--kc-side-b); }
 .ev-audio-lanes { display:flex; flex-direction:column; gap:.45rem; }.ev-lane { display:grid; grid-template-columns:minmax(2.6rem,auto) minmax(0,1fr); gap:.4rem .65rem; align-items:center; padding:.55rem; border:1px solid var(--hub-border); border-left:3px solid var(--kc-side-a); border-radius:.6rem; background:var(--hub-surface-muted); color:var(--hub-fg); min-width:0; }.ev-lane.b { border-left-color:var(--kc-side-b); }.ev-lane audio { width:100%; min-width:0; max-width:100%; }.ev-transcript { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:.2rem; }.ev-word { border:0; border-radius:.25rem; padding:.12rem .25rem; background:transparent; color:var(--hub-muted); font-size:.78rem; }.ev-word.now { color:var(--kc-accent); background:var(--kc-accent-soft); }.ev-word.done { color:var(--hub-fg); }.ev-video-controls { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; }.ev-video-controls input[type=range] { flex:1 1 7rem; min-width:5rem; }.ev-transport { min-height:2.2rem; border:1px solid var(--hub-border); border-radius:.45rem; background:var(--hub-surface); color:var(--hub-fg); padding:.3rem .55rem; cursor:pointer; }
-</style></head>
-<body><main class="kc-page" id="evidence"><section role="img" aria-label="Evidence comparison" class="kc-panel"></section></main><script type="application/json" id="hub-data">{}</script><script data-kit="hub-charts">
+</style><style>
+  #evidence { gap: 1.4rem; }
+  #evidence .ev-card { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+  #evidence .ev-head { padding: .65rem 0 1rem; gap: .45rem; }
+  #evidence .ev-head h2 { font: 600 clamp(1.6rem, 5.3vw, 2.3rem)/1.12 Georgia, "Times New Roman", serif; letter-spacing: -.025em; }
+  #evidence .ev-kick, #evidence .ev-id { display: none; }
+  #evidence .ev-verdict { font-size: .96rem; }
+  #evidence .ev-head h2 + p:empty { display: none; }
+  #evidence .ev-card > .ev-stage { padding-inline: 0; }
+  #evidence .ev-how, #evidence .ev-tablewrap { margin-inline: 0; }
+  #evidence .ev-foot { padding-inline: 0; }
+  .ed-reason { color: var(--hub-muted); }
+  #evidence .ev-text-diff pre { font: inherit; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ed-choices { background: transparent; box-shadow: none; border: 0; border-radius: 0; padding: 0; border-top: 1px solid var(--hub-border); display: grid; gap: .75rem; padding-top: 1rem; }
+  .ed-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .5rem; }
+  .ed-options .kc-btn { min-height: 2.75rem; justify-content: flex-start; text-align: start; }
+  .ed-options .kc-btn[aria-pressed="true"] { outline: 2px solid var(--kc-accent); outline-offset: -2px; background: var(--kc-accent-soft); color: var(--hub-fg); }
+  .ed-choice { display: grid; gap: .45rem; align-content: start; min-width: 0; }
+  .ed-choice .kc-btn { width: 100%; }
+  .ed-choice p { overflow-wrap: anywhere; }
+  #evidence.ed-comparison { gap: 1.2rem; overflow-wrap: anywhere; }
+  .ed-comparison-records { display: grid; gap: 1rem; min-width: 0; }
+  #evidence.ed-comparison .ev-head h2 { font: 650 1.08rem/1.3 var(--kc-display); letter-spacing: -.01em; text-wrap: initial; }
+  .ed-comparison .ev-foot { border-top: 0; margin-top: 0; }
+  .ed-comparison .ed-response { border-top: 1px solid var(--hub-border, #cbd5e1); padding-top: 1rem; }
+  .ed-no-answer { color: var(--hub-muted, #475569); font-size: .82rem; }
+
+  #evidence.ed-review { gap: 1.25rem; padding-bottom: .25rem; overflow-wrap: anywhere; }
+  .ed-review-head { display: grid; gap: .6rem; }
+  .ed-review-head h1 { font: 600 clamp(1.8rem, 5vw, 2.75rem)/1.06 Georgia, serif; letter-spacing: -.045em; text-wrap: initial; }
+  .ed-review-head p { color: var(--hub-muted, #475569); }
+  .ed-review-head .ed-purpose { color: var(--kc-accent); font-size: .75rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+  .ed-review-grid { display: grid; align-items: start; gap: 1.25rem; min-width: 0; }
+  .ed-evidence { display: grid; gap: .6rem; min-width: 0; }
+  .ed-document { position: relative; margin: 0; min-width: 0; background: var(--hub-surface, #fff); color: var(--hub-fg, #0f172a); border: 1px solid var(--hub-border, #cbd5e1); border-radius: .8rem; }
+  .ed-document figcaption { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .75rem; padding: .65rem .75rem; min-width: 0; }
+  .ed-document-label { flex: 1 1 8rem; min-width: 0; }
+  .ed-document-title { display: block; font-size: .875rem; line-height: 1.25; }
+  .ed-document-meta { display: block; color: var(--hub-muted, #475569); font: .72rem/1.4 var(--kc-data); margin-top: .25rem; }
+  .ed-open { background: transparent; color: var(--kc-accent); padding: .4rem .6rem; font-size: .8rem; max-width: 100%; }
+  .ed-open > span { margin-inline-start: .3rem; }
+  .ed-document:not(.ed-post-document) .ed-open:not(:disabled)::after { content: ""; position: absolute; inset: 0; border-radius: .8rem; }
+  .ed-preview { display: grid; place-items: center; min-height: 15rem; padding: .875rem; background: var(--hub-surface-muted, #f1f5f9); color: var(--hub-muted, #475569); border-radius: .75rem .75rem 0 0; border-bottom: 1px solid var(--hub-border, #cbd5e1); }
+  .ed-preview img { display: block; height: auto; width: auto; max-width: 100%; max-height: clamp(12rem, 50vw, 19rem); border-radius: .125rem; box-shadow: 0 .4rem 1rem rgba(15, 23, 42, .25); }
+  .ed-preview-message { font-size: .83rem; }
+  .ed-post {
+    display: grid; gap: .9rem; min-width: 0; padding: clamp(.875rem, 3.5vw, 1.35rem);
+    border-block-end: 1px solid var(--hub-border, #cbd5e1); border-radius: .75rem .75rem 0 0;
+    background: var(--hub-surface, #fff); color: var(--hub-fg, #0f172a);
+  }
+  .ed-post-header { display: grid; gap: .13rem; line-height: 1.35; }
+  .ed-post-identity { font-weight: 700; }
+  .ed-post-context { font-size: .8rem; color: var(--hub-muted, #475569); }
+  .ed-post .ed-post-title { font: 700 1.15rem/1.22 var(--kc-body); letter-spacing: -.018em; white-space: pre-wrap; text-wrap: initial; }
+  .ed-post-body { display: grid; gap: .75rem; font-size: 1rem; line-height: 1.55; white-space: pre-wrap; }
+  .ed-post-link { color: var(--hub-primary, #2563eb); text-decoration: underline; text-underline-offset: .15em; }
+  a.ed-post-link { font-weight: 600; }
+  a.ed-post-link:hover { text-decoration-thickness: .13em; }
+  a.ed-post-link:focus-visible { outline: 2px solid var(--hub-accent, #0e7490); outline-offset: 3px; border-radius: .15rem; }
+  .ed-post-body > :is(h2, h3, h4, h5, h6) { margin: 0; font: 700 1em/1.35 var(--kc-body); text-wrap: initial; }
+  .ed-post-body ul, .ed-post-body ol { margin: 0; padding-inline-start: 1.35rem; }
+  .ed-post-body li + li { margin-block-start: .2rem; }
+  .ed-post-body blockquote { margin: 0; padding-inline-start: .75rem; border-inline-start: 2px solid var(--hub-border, #cbd5e1); }
+  .ed-post-body pre, .ed-post-source pre { margin: 0; padding: .625rem; white-space: pre-wrap; overflow-wrap: anywhere; font: .85em/1.5 var(--kc-data); border-radius: .35rem; background: var(--hub-surface-muted, #f1f5f9); color: var(--hub-fg, #0f172a); }
+  .ed-post-source { font-size: .8rem; color: var(--hub-muted, #475569); }
+  .ed-post-source summary { cursor: pointer; min-height: 2rem; align-content: center; }
+  .ed-post[data-layout="forum"] {
+    gap: .85rem; padding: 0 0 1rem;
+    border-block-start: 3px solid var(--kc-accent);
+  }
+  .ed-post[data-layout="forum"] .ed-post-header {
+    display: flex; align-items: center; gap: .65rem; min-width: 0;
+    padding: .75rem 1rem;
+    background: var(--hub-surface-muted, #f1f5f9); color: var(--hub-fg, #0f172a);
+    border-block-end: 1px solid var(--hub-border, #cbd5e1);
+    border-radius: .55rem .55rem 0 0;
+  }
+  .ed-post-community-icon {
+    display: grid; place-items: center; flex: 0 0 2.25rem; height: 2.25rem;
+    border-radius: .65rem; background: var(--kc-accent); color: var(--kc-on-accent);
+    font: 750 1rem/1 var(--kc-body);
+  }
+  .ed-post-community { flex: 1; min-width: 0; }
+  .ed-post-channel { color: var(--hub-muted, #475569); font-size: .73rem; }
+  .ed-post[data-layout="forum"] > :not(.ed-post-header) { margin-inline: 1rem; }
+  .ed-post[data-layout="forum"] .ed-post-title { font-size: clamp(1.13rem, 4vw, 1.45rem); letter-spacing: -.024em; }
+  .ed-post[data-layout="forum"] .ed-post-body { font-size: .95rem; }
+  .ed-post[data-layout="caption"] { gap: .65rem; }
+  .ed-post[data-layout="caption"] .ed-post-header { padding-block-end: .625rem; border-block-end: 1px solid var(--hub-border, #cbd5e1); }
+  .ed-post[data-layout="caption"] .ed-post-body { font-size: .9rem; }
+  .ed-post-document .ed-open { min-height: 2.75rem; }
+  .ed-post-document .ed-document-meta { margin-top: 0; }
+  .ed-response { display: grid; gap: .625rem; min-width: 0; }
+  .ed-response h2 { font-size: 1.1rem; }
+  .ed-answer-list { display: grid; gap: .45rem; }
+  .ed-answer { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: .55rem; width: 100%; text-align: start; border-radius: .55rem; padding: .65rem .7rem; line-height: 1.3; }
+  .ed-answer-mark { display: grid; place-items: center; width: 1rem; height: 1rem; flex: none; margin-block-start: .08rem; border: 1px solid var(--hub-border, #cbd5e1); border-radius: 50%; }
+  .ed-answer small { display: block; color: var(--hub-muted, #475569); font: 400 .77rem/1.4 var(--kc-body); margin-top: .2rem; }
+  .ed-answer[aria-pressed="true"] { border-color: var(--kc-accent); background: var(--kc-accent-soft); color: var(--hub-fg, #0f172a); }
+  .ed-answer[aria-pressed="true"] .ed-answer-mark { border-color: var(--kc-accent); }
+  .ed-answer[aria-pressed="true"] .ed-answer-mark::after { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: var(--kc-accent); }
+  .ed-open:disabled, .ed-answer:disabled { cursor: default; opacity: .65; }
+  .ed-review-details { border-top: 1px solid var(--hub-border, #cbd5e1); color: var(--hub-muted, #475569); font-size: .82rem; }
+  .ed-review-details > summary { cursor: pointer; min-height: 2.75rem; align-content: center; padding-inline: .15rem; }
+  .ed-details-body { display: grid; gap: .4rem; padding: .125rem .15rem .8rem; }
+  .ed-details-body .ed-open { justify-self: start; }
+  .ed-details-body code { overflow-wrap: anywhere; }
+  .ed-partner-summary { white-space: pre-wrap; }
+  @media (hover: hover) { .ed-open:not(:disabled):hover, .ed-answer:not(:disabled):hover { border-color: var(--kc-accent); } }
+  @media (min-width: 620px) {
+    .ed-review-grid { grid-template-columns: minmax(0, 1.13fr) minmax(0, 1fr); gap: clamp(1.25rem, 3vw, 2rem); }
+    .ed-preview { min-height: 18rem; }
+  }
+</style>
+</head>
+<body><main class="kc-page" id="evidence">
+  <section class="ed-review-head" aria-label="Review instructions">
+    <h1>Review the recorded evidence</h1>
+    <p>Open the exact version from the attachments. If there is a proposed partner preview, check that it gives an outside reader the context they need. Use your reply to point out anything that needs attention.</p>
+  </section>
+</main><script type="application/json" id="hub-data">{}</script><script data-kit="hub-charts">
 /*
  * Notification Hub chart kit: the script. Exposes window.HubCharts.
  * Source of truth for every template in kit/templates/. tools/sync.mjs copies it
@@ -1582,8 +1715,8 @@
   /* ---------- shared evidence viewers (reference.html, adapted to real attachments) ---------- */
   function ev(tag, attrs) { var n = h(tag, attrs); for (var i=2;i<arguments.length;i++) if (arguments[i]) n.appendChild(arguments[i]); return n; }
   function mediaSource(ref) { var x=hub(); if (x && typeof x.asset === "function") { try { return x.asset(ref); } catch (e) {} } return ref; }
-  function unavailableMedia(el, ref) { if(el._evMissing)return;el._evMissing=true;el.hidden=true;var box=ev("div",{class:"ev-empty",text:"Attachment unavailable in this comparison."}),x=hub(),parts=String(ref||"").split("/"),name=parts.shift(),path=parts.join("/");if(x&&typeof x.open==="function"&&name){var b=ev("button",{type:"button",class:"ev-open",text:"Open attachment"});b.addEventListener("click",function(){x.open(name,path);});box.appendChild(b);}if(el.parentNode)el.parentNode.insertBefore(box,el.nextSibling); }
-  function loadMedia(el, ref) { el.addEventListener("error",function(){unavailableMedia(el,ref);});var value=mediaSource(ref);if(value&&typeof value.then==="function"){value.then(function(url){if(url)el.src=url;else unavailableMedia(el,ref);},function(){unavailableMedia(el,ref);});}else if(value)el.src=value;else unavailableMedia(el,ref); }
+  function unavailableMedia(el, ref, hasViewer) { if(el._evMissing)return;el._evMissing=true;el.hidden=true;var box=ev("div",{class:"ev-empty",text:"Attachment unavailable in this comparison."}),x=hub(),parts=String(ref||"").split("/"),name=parts.shift(),path=parts.join("/");if(!hasViewer&&x&&typeof x.open==="function"&&name){var b=ev("button",{type:"button",class:"ev-open",text:"Open attachment"});b.addEventListener("click",function(){x.open(name,path);});box.appendChild(b);}if(el.parentNode)el.parentNode.insertBefore(box,el.nextSibling); }
+  function loadMedia(el, ref, hasViewer) { function unavailable(){unavailableMedia(el,ref,hasViewer);}el.addEventListener("error",unavailable);var value=mediaSource(ref);if(value&&typeof value.then==="function"){value.then(function(url){if(url)el.src=url;else unavailable();},unavailable);}else if(value)el.src=value;else unavailable(); }
   function evidenceSeg(options, current, pick) {
     var el = ev("div", { class: "ev-seg", role: "group", "aria-label": "View" });
     options.forEach(function (o) { var b = ev("button", { type: "button", text: o[1], "aria-pressed": String(o[0] === current) }); b.addEventListener("click", function () { current = o[0]; el.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); pick(current); }); el.appendChild(b); });
@@ -1621,7 +1754,55 @@
     function select(next){var current=active;active=next;var pos=audios[current].currentTime||0;audios[next].currentTime=pos;audios[next].dispatchEvent(new Event("timeupdate"));audios.forEach(function(a,i){a.muted=i!==next;});}
     return root;
   }
+  function videoAttachmentRef(ref) {
+    return typeof ref === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}\/[^\\?#:\x00-\x1f]+$/.test(ref) && ref.split("/").every(function (part) {
+      return part && part !== "." && part !== "..";
+    }) ? ref : null;
+  }
+  function videoVariants(spec) {
+    var root = ev("div", { class: "ev-stage ev-video-variants" });
+    var sides = [spec.sides.a, spec.sides.b];
+    var pick = evidenceSeg(sides.map(function (side, index) { return [index, side.label]; }), 0, select);
+    pick.setAttribute("aria-label", "Choose a clip to watch");
+    root.appendChild(pick);
+    var bridge = hub();
+    var panels = sides.map(function (side) {
+      var source = videoAttachmentRef(side.src);
+      var video = ev("video", { class: "ev-video", controls: true, playsinline: true, preload: "metadata", "aria-label": "Watch " + side.label, "data-no-packet-swipe": true });
+      var play = ev("button", { type: "button", class: "ev-play-video", "aria-label": "Play " + side.label, text: "▶", hidden: true });
+      play.addEventListener("click", function () {
+        video.play().then(function () { video.focus(); }, function () {});
+      });
+      video.addEventListener("loadedmetadata", function () { play.hidden = !video.paused; });
+      video.addEventListener("play", function () { play.hidden = true; });
+      video.addEventListener("pause", function () { play.hidden = !video.readyState; });
+      video.addEventListener("ended", function () { play.hidden = false; });
+      video.addEventListener("error", function () { play.hidden = true; });
+      var open = source && bridge && typeof bridge.open === "function" ? ev("button", {
+        type: "button", class: "ev-open-video", "data-hub-open": source, text: "Open " + side.label + " in viewer"
+      }) : null;
+      var stage = ev("div", { class: "ev-video-stage" }, video, play);
+      var panel = ev("div", { class: "ev-video-panel" }, stage, open);
+      root.appendChild(panel);
+      return { element: panel, video: video, source: source, loaded: false, hasViewer: !!open };
+    });
+    function select(index) {
+      panels.forEach(function (panel, i) {
+        panel.element.hidden = i !== index;
+        if (panel.element.hidden) panel.video.pause();
+      });
+      var panel = panels[index];
+      if (!panel.loaded) {
+        panel.loaded = true;
+        if (panel.source) loadMedia(panel.video, panel.source, panel.hasViewer);
+        else unavailableMedia(panel.video, null);
+      }
+    }
+    select(0);
+    return root;
+  }
   function videoViewer(spec) {
+    if (spec.individualPlayback) return videoVariants(spec);
     var root=ev("div",{class:"ev-stage ev-video-viewer"}),pair=ev("div",{class:"ev-pair"}),vids=[],playing=false,rate=1;root.appendChild(pair);
     [spec.sides.a,spec.sides.b].forEach(function(side){var v=ev("video",{preload:"metadata",playsinline:"",class:"ev-video"});pair.appendChild(ev("div",{class:"ev-media-side"},ev("strong",{text:side.label}),v));vids.push(v);loadMedia(v,side.src);});
     var maxDur=Math.max(Number(spec.sides.a.duration)||0,Number(spec.sides.b.duration)||0),fps=Math.min(Number(spec.sides.a.fps)||24,Number(spec.sides.b.fps)||24),scrub=ev("input",{type:"range",min:"0",max:"1000",value:"0","aria-label":"Video comparison position"}),play=ev("button",{type:"button",class:"ev-transport",text:"▶ Play"}),speed=evidenceSeg([[1,"1×"],[.25,"¼×"]],1,function(v){rate=Number(v);vids.forEach(function(x){x.playbackRate=rate;});}),controls=ev("div",{class:"ev-video-controls"});controls.appendChild(play);controls.appendChild(scrub);controls.appendChild(speed);var back=ev("button",{type:"button",class:"ev-transport",text:"‹ frame"}),forward=ev("button",{type:"button",class:"ev-transport",text:"frame ›"});controls.appendChild(back);controls.appendChild(forward);root.appendChild(controls);
@@ -1643,15 +1824,16 @@
   function evWho(key){var w=EV_WHO[key]||EV_WHO.agent,el=ev("span",{class:"ev-who "+w.c});el.innerHTML=w.svg;el.appendChild(ev("span",{text:w.t}));return el;}
   function evNoteButton(key,label,cls){var b=ev("button",{type:"button",class:cls||"ev-note","data-note-key":key,"aria-label":"Add a note on "+label});b.innerHTML=EV_NOTE_SVG;b.appendChild(ev("span",{text:"Note"}));b.addEventListener("click",function(){var x=hub();if(x&&typeof x.note==="function")x.note(key,label);});return b;}
   function evFact(v){if(v===null||v===undefined)return "–";if(typeof v==="object")return JSON.stringify(v);return String(v);}
-  function evCard(r,opts){opts=opts||{};var decision=opts.mode==="decision",sides=r.sides||{},la=(sides.a&&sides.a.label)||"A",lb=(sides.b&&sides.b.label)||"B",vd=r.verdict||{};
+  function evCard(r,opts){opts=opts||{};var decision=opts.mode==="decision",presentation=decision&&opts.presentation,sides=r.sides||{},la=(sides.a&&sides.a.label)||"A",lb=(sides.b&&sides.b.label)||"B",vd=r.verdict||{};
     var kick=ev("div",{class:"ev-kick"},ev("span",{class:"ev-pill",text:EV_FORMAT[r.format]||r.format}));if(r.workstream)kick.appendChild(ev("span",{class:"ev-tag",text:r.workstream}));kick.appendChild(evWho(decision?"operator":r.decidedBy));
     var verdict=ev("p",{class:"ev-verdict"});if(decision&&vd.recommendation){verdict.appendChild(ev("b",{text:"Recommended: "}));verdict.appendChild(document.createTextNode(vd.recommendation));}else{if(vd.headline)verdict.appendChild(ev("b",{text:vd.headline+" "}));verdict.appendChild(document.createTextNode(vd.text||""));}
-    var card=ev("article",{class:"ev-card","data-format":r.format,"data-who":r.decidedBy,"data-evidence-id":r.id},ev("header",{class:"ev-head"},kick,ev("h2",{text:r.title}),verdict));
-    if(sides.a&&sides.b){var spec={sides:sides,items:r.items||[],la:la,lb:lb};card.appendChild(r.format==="image"?imageViewer(spec):r.format==="audio"?audioViewer(spec):r.format==="video"?videoViewer(spec):r.format==="text"?textViewer(spec):r.format==="fields"?fieldsViewer(spec):r.format==="ui"?uiViewer(spec):measureViewer(spec));}
+    var card=ev("article",{class:"ev-card","data-format":r.format,"data-who":r.decidedBy,"data-evidence-id":r.id},ev("header",{class:"ev-head"},presentation?null:kick,ev("h2",{text:r.title}),presentation?null:verdict));
+    if(sides.a&&sides.b){var spec={sides:sides,items:r.items||[],la:la,lb:lb,individualPlayback:!!presentation};card.appendChild(r.format==="image"?imageViewer(spec):r.format==="audio"?audioViewer(spec):r.format==="video"?videoViewer(spec):r.format==="text"?textViewer(spec):r.format==="fields"?fieldsViewer(spec):r.format==="ui"?uiViewer(spec):measureViewer(spec));}
+    if(presentation){card.appendChild(ev("div",{class:"ev-assessment"},verdict,vd.recommendation&&vd.text?ev("p",{class:"kc-small kc-muted",text:vd.text}):null));}
     if(r.facts&&r.facts.length){var tb=ev("tbody");r.facts.forEach(function(f){tb.appendChild(ev("tr",{},ev("th",{scope:"row",text:f.label}),ev("td",{class:f.win==="a"?"win":null,text:evFact(f.a)}),ev("td",{class:f.win==="b"?"win":null,text:evFact(f.b)})));});card.appendChild(ev("div",{class:"ev-tablewrap"},ev("table",{class:"ev-facts"},ev("thead",{},ev("tr",{},ev("th",{text:""}),ev("th",{class:"a",scope:"col",text:la}),ev("th",{class:"b",scope:"col",text:lb}))),tb)));}
-    var lines=(r.method||[]).concat((r.limits||[]).map(function(x){return "Limit: "+x;}));if(lines.length){var ul=ev("ul");lines.forEach(function(x){ul.appendChild(ev("li",{text:x}));});card.appendChild(ev("details",{class:"ev-how"},ev("summary",{text:"How it was judged"}),ul));}
+    var lines=(r.method||[]).concat((r.limits||[]).map(function(x){return "Limit: "+x;}));if(lines.length){var ul=ev("ul");lines.forEach(function(x){ul.appendChild(ev("li",{text:x}));});card.appendChild(ev("details",{class:"ev-how"},ev("summary",{text:presentation?"Evidence details":"How it was judged"}),ul));}
     var foot=ev("footer",{class:"ev-foot"});if(!decision){var ok=ev("button",{type:"button",class:"ev-mark ok","aria-pressed":"false",text:"✓ Looks right"}),off=ev("button",{type:"button",class:"ev-mark off","aria-pressed":"false",text:"Something’s off"});var mark=function(btn,other,value){var active=btn.getAttribute("aria-pressed")==="true";btn.setAttribute("aria-pressed",String(!active));other.setAttribute("aria-pressed","false");if(active)answer.remove("evidence."+r.id);else answer.set("evidence."+r.id,r.title,value);if(value==="off"&&!active&&hub()&&typeof hub().note==="function")hub().note("evidence."+r.id,r.title+" (what’s off?)");};ok.addEventListener("click",function(){mark(ok,off,"looks-right");});off.addEventListener("click",function(){mark(off,ok,"off");});foot.appendChild(ok);foot.appendChild(off);}
-    foot.appendChild(evNoteButton("evidence."+r.id,r.title));foot.appendChild(ev("span",{class:"ev-grow"}));foot.appendChild(ev("span",{class:"ev-id",text:r.id}));card.appendChild(foot);return card;}
+    foot.appendChild(evNoteButton("evidence."+r.id,r.title));if(!presentation){foot.appendChild(ev("span",{class:"ev-grow"}));foot.appendChild(ev("span",{class:"ev-id",text:r.id}));}card.appendChild(foot);return card;}
   function renderEvidence(target, records, opts){clear(target);(records||[]).forEach(function(r){target.appendChild(evCard(r,opts));});}
 
   window.HubCharts = Object.freeze({
@@ -1670,6 +1852,302 @@
   });
 })();
 </script>
+<script data-kit="post-markdown">
+(function () {
+"use strict";
+// This parser runs in the sealed post preview and in the Hub's URL allowlist.
+function postWebURL(value) {
+  if (!/^https?:\/\/[^/\s\\?#]+/i.test(value) || /[\s\\]/.test(value)
+      || /^https?:\/\/[^/?#]*@/i.test(value)) return null;
+  try {
+    const url = new URL(value);
+    return url.hostname && !url.username && !url.password && url.href.length <= 12_000 ? url.href : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function postInlineParts(source) {
+  const markers = /\\([\\*\x60[\]!])|\x60([^\x60\n]+)\x60|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|(!?)\[([^[\]\n]+)\]\(((?:[^()\s<>]|\([^()\s<>]*\))+)\)/g;
+  const parts = [];
+  let match, end = 0;
+  while ((match = markers.exec(source))) {
+    if (match.index > end) parts.push({ kind: "text", text: source.slice(end, match.index) });
+    if (match[1]) parts.push({ kind: "text", text: match[1] });
+    else if (match[2]) parts.push({ kind: "code", text: match[2] });
+    else if (match[3]) parts.push({ kind: "strong", text: match[3] });
+    else if (match[4]) parts.push({ kind: "em", text: match[4] });
+    else {
+      const url = !match[5] && postWebURL(match[7]);
+      parts.push(url ? { kind: "link", text: match[6], url } : { kind: "text", text: match[0] });
+    }
+    end = markers.lastIndex;
+  }
+  if (end < source.length) parts.push({ kind: "text", text: source.slice(end) });
+  return parts;
+}
+
+function postFenceMarker(line) {
+  return line.match(/^(\x60{3,}|~{3,})(.*)$/);
+}
+
+function closesPostFence(marker, opening) {
+  return Boolean(marker && marker[1][0] === opening[0] && marker[1].length >= opening.length && !marker[2].trim());
+}
+
+function postMarkdownURLs(source) {
+  const urls = new Set();
+  let opening = null;
+  for (const line of source.replace(/\r\n?/g, "\n").split("\n")) {
+    const marker = postFenceMarker(line);
+    if (opening) {
+      if (closesPostFence(marker, opening)) opening = null;
+    } else if (marker) {
+      opening = marker[1];
+    } else {
+      for (const part of postInlineParts(line)) if (part.kind === "link") urls.add(part.url);
+    }
+  }
+  return urls;
+}
+window.HubPostMarkdown = Object.freeze({ postInlineParts, postFenceMarker, closesPostFence });
+})();
+</script>
 <script>
-(function(){"use strict";var d=window.HubCharts.data(),host=document.getElementById("evidence");if(!d||(!d.record&&!(d.records&&d.records.length))){host.className+=" kc-unavailable";host.textContent="No evidence record supplied.";return;}var records=d.records||[d.record];window.HubCharts.evidence.render(host,records,{mode:"decision"});var choices=document.createElement("section");choices.className="kc-panel";var title=document.createElement("h2");title.textContent="Choose";choices.appendChild(title);(d.options||[]).forEach(function(o){var b=document.createElement("button");b.type="button";b.className="kc-btn";b.textContent=o.label;b.addEventListener("click",function(){window.HubCharts.answer.prefill("answer",o.key);});choices.appendChild(b);});if(d.options&&d.options.length)host.appendChild(choices);})();
+(function () {
+  "use strict";
+  var K = window.HubCharts, d = K.data(), host = document.getElementById("evidence");
+  K.clear(host);
+  function attachmentButton(parent, name, label) {
+    var button = K.h("button", { type: "button", class: "kc-btn ed-open", "data-hub-open": name, text: label, disabled: !window.hub || typeof window.hub.open !== "function" }, parent);
+    K.h("span", { "aria-hidden": "true", text: "↗" }, button);
+  }
+  function renderPreview(parent, preview) {
+    var stage = K.h("div", { class: "ed-preview" }, parent);
+    var image = K.h("img", { alt: preview.alt, hidden: true }, stage);
+    var message = K.h("p", { class: "ed-preview-message", text: "Loading preview…" }, stage);
+    function missing() {
+      message.textContent = "Preview unavailable. Open the attachment to read it.";
+    }
+    image.addEventListener("load", function () {
+      image.hidden = false;
+      message.hidden = true;
+    });
+    image.addEventListener("error", missing);
+    if (/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(preview.src)) {
+      image.src = preview.src;
+    } else {
+      missing();
+    }
+  }
+  function postInline(parent, source) {
+    window.HubPostMarkdown.postInlineParts(source).forEach(function (part) {
+      if (part.kind === "text") {
+        parent.appendChild(document.createTextNode(part.text));
+      } else if (part.kind === "link") {
+        if (window.hub && window.hub.postLinks) {
+          K.h("a", { class: "ed-post-link", href: "#", "data-hub-post-link": part.url,
+            title: "Open " + new URL(part.url).hostname + " in a new tab", text: part.text }, parent);
+        } else {
+          K.h("span", { class: "ed-post-link", text: part.text }, parent);
+        }
+      } else {
+        K.h(part.kind, { text: part.text }, parent);
+      }
+    });
+  }
+  function postMarkdown(parent, source, headingBase) {
+    var block, fence;
+    source.replace(/\r\n?/g, "\n").split("\n").forEach(function (line) {
+      var marker = window.HubPostMarkdown.postFenceMarker(line);
+      if (fence) {
+        if (window.HubPostMarkdown.closesPostFence(marker, fence.marker)) {
+          fence.code.textContent = fence.lines.join("\n");
+          fence = null;
+        } else {
+          fence.lines.push(line);
+        }
+        return;
+      }
+      if (marker) {
+        block = null;
+        fence = { marker: marker[1], lines: [], code: K.h("code", {}, K.h("pre", {}, parent)) };
+        return;
+      }
+      var heading = line.match(/^(#{1,6})\s+(.+)$/);
+      var item = line.match(/^(?:([-*+])|(\d{1,9})[.)])\s+(.+)$/);
+      var quote = line.match(/^> ?(.*)$/);
+      if (!line.trim()) {
+        block = null;
+      } else if (heading) {
+        block = null;
+        postInline(K.h("h" + Math.min(6, headingBase + heading[1].length), {}, parent), heading[2]);
+      } else if (item) {
+        var tag = item[2] ? "OL" : "UL";
+        if (!block || block.tagName !== tag) block = K.h(tag.toLowerCase(), item[2] ? { start: item[2] } : {}, parent);
+        postInline(K.h("li", {}, block), item[3]);
+      } else {
+        var kind = quote ? "BLOCKQUOTE" : "P";
+        if (!block || block.tagName !== kind) block = K.h(kind.toLowerCase(), {}, parent);
+        else block.appendChild(document.createTextNode("\n"));
+        postInline(block, quote ? quote[1] : line);
+      }
+    });
+    if (fence) fence.code.textContent = fence.lines.join("\n");
+  }
+  function renderPost(parent, post) {
+    var layout = post.layout || "feed";
+    var article = K.h("article", { class: "ed-post", "data-layout": layout, "aria-label": post.channel + " post preview" }, parent);
+    var header = K.h("header", { class: "ed-post-header" }, article);
+    if (layout === "forum") {
+      var community = post.destination || post.channel;
+      var initial = community.replace(/^(?:r|u)\//i, "").match(/[a-z0-9]/i);
+      if (initial) K.h("span", { class: "ed-post-community-icon", "aria-hidden": "true", text: initial[0].toUpperCase() }, header);
+      var byline = K.h("div", { class: "ed-post-community" }, header);
+      K.h("p", { class: "ed-post-identity", text: community }, byline);
+      if (post.author) K.h("p", { class: "ed-post-context", text: post.author }, byline);
+      if (post.destination) K.h("span", { class: "ed-post-channel", text: post.channel }, header);
+    } else {
+      var identity = post.author || post.channel;
+      var context = [post.author && post.channel, post.destination].filter(Boolean);
+      K.h("p", { class: "ed-post-identity", text: identity }, header);
+      if (context.length) K.h("p", { class: "ed-post-context", text: context.join(" · ") }, header);
+    }
+    if (post.title) K.h("h2", { class: "ed-post-title", text: post.title }, article);
+    var body = K.h("div", { class: "ed-post-body" }, article);
+    if (post.format === "markdown") {
+      postMarkdown(body, post.body, post.title ? 2 : 1);
+      var source = K.h("details", { class: "ed-post-source" }, article);
+      K.h("summary", { text: "Markdown source" }, source);
+      K.h("pre", { text: post.body }, source);
+    } else {
+      body.textContent = post.body;
+    }
+  }
+  function renderResponse(parent, options, title) {
+    if (!options || !options.length) return;
+    var response = K.h("section", { class: "ed-response", "aria-labelledby": "ed-response-heading" }, parent);
+    K.h("h2", { id: "ed-response-heading", text: title }, response);
+    var list = K.h("div", { class: "ed-answer-list" }, response);
+    var live = K.answer.canPrefill();
+    var status = K.h("p", { class: "kc-small kc-muted", role: "status", text: live ? "" : "Respond in Notification Hub." }, response);
+    var buttons = options.map(function (option) {
+      var button = K.h("button", { type: "button", class: "kc-btn ed-answer", "aria-pressed": "false", disabled: !live }, list);
+      K.h("span", { class: "ed-answer-mark", "aria-hidden": "true" }, button);
+      var choice = K.h("span", { text: option.label }, button);
+      if (option.effect) K.h("small", { text: option.effect }, choice);
+      button.addEventListener("click", function () {
+        if (!K.answer.prefill("answer", option.key)) return;
+        buttons.forEach(function (item) { item.setAttribute("aria-pressed", String(item === button)); });
+        status.textContent = "Draft updated.";
+      });
+      return button;
+    });
+  }
+  function renderComparison(comparison, records, options) {
+    host.classList.add("ed-comparison");
+    document.title = comparison.question;
+    var header = K.h("header", { class: "ed-review-head" }, host);
+    K.h("h1", { text: comparison.question }, header);
+    if (comparison.context) K.h("p", { text: comparison.context }, header);
+    var evidence = K.h("div", { class: "ed-comparison-records" }, host);
+    K.evidence.render(evidence, records, { mode: "decision", presentation: true });
+    renderResponse(host, options, "Your choice");
+    if (comparison.noAnswer) K.h("p", { class: "ed-no-answer", text: comparison.noAnswer }, host);
+  }
+  function renderReview(review, options) {
+    host.classList.add("ed-review");
+    document.title = review.title;
+    var header = K.h("header", { class: "ed-review-head" }, host);
+    K.h("p", { class: "ed-purpose", text: "Optional review" }, header);
+    K.h("h1", { text: review.prompt || review.title }, header);
+    if (review.context && !review.post) K.h("p", { text: review.context }, header);
+
+    var grid = K.h("div", { class: "ed-review-grid" }, host);
+    var evidence = K.h("div", { class: "ed-evidence" }, grid);
+    var figure = K.h("figure", { class: review.post ? "ed-document ed-post-document" : "ed-document" }, evidence);
+    if (review.post) renderPost(figure, review.post);
+    else if (review.preview) renderPreview(figure, review.preview);
+    var caption = K.h("figcaption", {}, figure);
+    var label = K.h("div", { class: "ed-document-label" }, caption);
+    var fileType = "Attachment", openLabel = "Open attachment";
+    if (/\.(md|markdown|txt)$/i.test(review.attachment)) {
+      fileType = /\.txt$/i.test(review.attachment) ? "Text" : "Markdown";
+      openLabel = "Open source";
+    } else if (/\.pdf$/i.test(review.attachment)) {
+      fileType = "PDF";
+      openLabel = "Open PDF";
+    } else if (/\.(mp4|webm|mov|m4v)$/i.test(review.attachment)) {
+      fileType = "Video";
+      openLabel = "Watch video";
+    } else if (/\.(png|jpe?g|webp|gif|avif|svg)$/i.test(review.attachment)) {
+      fileType = "Image";
+      openLabel = "Open image";
+    }
+    if (!review.post) K.h("strong", { class: "ed-document-title", text: review.prompt ? review.title : review.attachment }, label);
+    K.h("span", { class: "ed-document-meta", text: fileType + " · " + review.version }, label);
+    attachmentButton(caption, review.attachment, openLabel);
+    if (review.context && review.post) K.h("p", { class: "kc-small kc-muted", text: review.context }, evidence);
+    if (review.partner) {
+      var partner = K.h("details", { class: "ed-review-details" }, evidence);
+      K.h("summary", { text: "Proposed partner preview" }, partner);
+      var partnerBody = K.h("div", { class: "ed-details-body" }, partner);
+      K.h("p", { class: "ed-partner-summary", text: review.partner.summary }, partnerBody);
+      attachmentButton(partnerBody, review.partner.attachment, "Open partner preview");
+    }
+    renderResponse(grid, options, "Your response");
+    var details = K.h("details", { class: "ed-review-details" }, host);
+    K.h("summary", { text: "Version and review details" }, details);
+    var detailBody = K.h("div", { class: "ed-details-body" }, details);
+    K.h("p", { text: review.attachment + " · " + review.version + " · " + review.date }, detailBody);
+    var digest = K.h("p", { text: "SHA-256 " }, detailBody);
+    K.h("code", { text: review.sha256 }, digest);
+    if (review.partner) {
+      var partnerDigest = K.h("p", { text: "Partner preview SHA-256 " }, detailBody);
+      K.h("code", { text: review.partner.sha256 }, partnerDigest);
+    }
+    K.h("p", { text: "Closes " + K.fmt.full(review.expires) + " without a verdict if unanswered." }, detailBody);
+  }
+  if (d && d.review) {
+    renderReview(d.review, d.options);
+    return;
+  }
+  var records = d && (d.records || (d.record ? [d.record] : []));
+  if (!records || !records.length) {
+    K.h("p", { class: "kc-unavailable", text: "No evidence is available for this comparison." }, host);
+    return;
+  }
+  if (d.comparison) {
+    renderComparison(d.comparison, records, d.options);
+    return;
+  }
+  K.evidence.render(host, records, { mode: "decision" });
+  records.forEach(function (record, index) {
+    var card = host.children[index], verdict = record.verdict || {};
+    if (verdict.recommendation && verdict.text) {
+      K.h("p", { class: "ed-reason", text: verdict.text }, card.querySelector(".ev-head"));
+    }
+    if (record.format === "text") {
+      var proposed = card.querySelector(".ev-seg button:last-child");
+      if (proposed) proposed.click();
+    }
+  });
+  if (!d.options || !d.options.length) return;
+  var choices = K.h("section", { class: "kc-panel ed-choices", "aria-labelledby": "ed-heading" }, host);
+  K.h("h2", { id: "ed-heading", text: "Your choice" }, choices);
+  var group = K.h("div", { class: "ed-options" }, choices);
+  var status = K.h("p", { class: "kc-small kc-muted", "aria-live": "polite", hidden: true }, choices);
+  var buttons = d.options.map(function (option) {
+    var choice = option.effect ? K.h("div", { class: "ed-choice" }, group) : group;
+    var button = K.h("button", { type: "button", class: "kc-btn", text: option.label, "aria-pressed": "false" }, choice);
+    if (option.effect) K.h("p", { class: "kc-small kc-muted", text: option.effect }, choice);
+    button.addEventListener("click", function () {
+      if (!K.answer.prefill("answer", option.key)) return;
+      buttons.forEach(function (choice) { choice.setAttribute("aria-pressed", String(choice === button)); });
+      status.textContent = "Added to your draft.";
+      status.hidden = false;
+    });
+    return button;
+  });
+})();
 </script></body></html>

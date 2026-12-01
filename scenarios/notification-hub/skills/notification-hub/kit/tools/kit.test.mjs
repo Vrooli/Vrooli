@@ -1,4 +1,4 @@
-// Tests for the Notification Hub chart kit and its four templates.
+// Tests for the Notification Hub chart kit and its templates.
 //   node --test scenarios/notification-hub/skills/notification-hub/kit/tools/kit.test.mjs
 // The browser tests run each template with its sample data in headless Chrome
 // (no Hub bridge, so read-only) and skip when Chrome is not installed.
@@ -8,14 +8,15 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { postMarkdownURLs } from "../post-markdown.mjs";
 import {
   KIT_DIR, MAX_PAGE_BYTES, embedJSON, kitSources, loadSample, loadSchema, loadTemplate, render, syncTemplate, templateNames, validate,
 } from "./kit.mjs";
 
-const TEMPLATES = ["daily-briefing", "evidence-decision", "opportunity-roadmap", "research-report", "structural-change", "usage-mode"];
+const TEMPLATES = ["daily-briefing", "evidence-decision", "operational-decision", "opportunity-roadmap", "research-report", "structural-change", "usage-mode"];
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
-test("all six templates exist, each with a schema and a sample", () => {
+test("all templates exist, each with a schema and a sample", () => {
   assert.deepEqual(templateNames(), TEMPLATES);
   for (const name of TEMPLATES) { loadSchema(name); loadSample(name); }
 });
@@ -134,6 +135,54 @@ test("evidence-decision embeds the canonical evidence record schema without drif
   assert.deepEqual(decision.$defs.evidence, standalone);
 });
 
+test("review post data needs a body, channel and pinned source", () => {
+  const schema = loadSchema("evidence-decision");
+  const sample = loadSample("evidence-decision-post");
+  assert.deepEqual(validate(schema, sample), []);
+  const blank = clone(sample);
+  blank.review.post.body = " \n\t";
+  assert.ok(validate(schema, blank).some((e) => e.includes("$.review.post.body")));
+  const noChannel = clone(sample);
+  delete noChannel.review.post.channel;
+  assert.ok(validate(schema, noChannel).some((e) => e.includes("channel")));
+  const noSource = clone(sample);
+  delete noSource.review.attachment;
+  assert.ok(validate(schema, noSource).some((e) => e.includes("attachment")));
+  const photoAndPost = clone(sample);
+  photoAndPost.review.preview = { src: "data:image/jpeg;base64,AAAA", alt: "Post screenshot" };
+  assert.ok(validate(schema, photoAndPost).some((e) => e.includes("$.review")));
+});
+
+test("artifact comparisons can group evidence under one question and answer set", () => {
+  const schema = loadSchema("evidence-decision");
+  const data = loadSample("evidence-decision-comparison");
+  assert.deepEqual(validate(schema, data), []);
+  data.records = [data.record, loadSample("evidence-decision").record];
+  assert.ok(validate(schema, data).some((e) => e.includes("expected exactly one")));
+  delete data.record;
+  assert.deepEqual(validate(schema, data), []);
+  const review = loadSample("evidence-decision-post");
+  review.comparison = data.comparison;
+  assert.ok(validate(schema, review).some((e) => e.includes("excluded")));
+});
+
+test("post destinations are parsed only from supported Markdown links", () => {
+  const source = [
+    "[Document](https://example.test/source?q=1#notes)",
+    "[Another document](http://example.test/a(b)c)",
+    "[Credentials](https://user:password@example.test/docs)",
+    "[Empty credentials](https://@example.test/docs)",
+    "[Script](javascript:alert(1)) [Relative](/docs)",
+    "![Image](https://example.test/image.png)",
+    "\\[Escaped](https://example.test/escaped)",
+    "\x60[Inline code](https://example.test/inline)\x60",
+    "\x60\x60\x60text",
+    "[Fenced code](https://example.test/fenced)",
+    "\x60\x60\x60",
+  ].join("\n");
+  assert.deepEqual([...postMarkdownURLs(source)], ["https://example.test/source?q=1#notes", "http://example.test/a(b)c"]);
+});
+
 test("every field in every schema is documented, and shared definitions agree", () => {
   const missing = [];
   function walk(node, path) {
@@ -191,7 +240,13 @@ test("templates follow the Hub page contract", () => {
     assert.doesNotMatch(html, /\b(src|href)\s*=\s*["']?(https?:)?\/\//i, `${name}: nothing loaded from the network`);
     assert.doesNotMatch(html, /@import|url\(\s*["']?(https?:)?\/\//i, `${name}: no remote CSS`);
     assert.doesNotMatch(html, /\bfetch\(|XMLHttpRequest|WebSocket|EventSource/, `${name}: no network calls`);
-    assert.match(html, /role="img"/, `${name}: static chart skeleton for the packet check`);
+    if (name === "evidence-decision") {
+      assert.match(html, /<main[^>]+id="evidence"/, "evidence chooses its comparison viewer from the supplied record");
+    } else if (name === "operational-decision") {
+      assert.match(html, /<table class="hub-matrix/, "operational evidence has a semantic table");
+    } else {
+      assert.match(html, /role="img"/, `${name}: static chart skeleton for the packet check`);
+    }
   }
 });
 
@@ -214,13 +269,13 @@ test("each daily tier with known slots has a contingency schedule with the same 
 const CHROME = ["google-chrome", "chromium", "chromium-browser"].find((c) => spawnSync(c, ["--version"]).status === 0);
 
 // Runs the page in headless Chrome. `act` runs after load; it writes its findings with report(obj).
-function runPage(name, { data, width = 400, act = "", hub = null, assets = {} } = {}) {
+function runPage(name, { data, width = 400, act = "", hub = null, assets = {}, theme = null } = {}) {
   const probe = `<script>
     window.__errors = [];
     window.addEventListener("error", function (e) { window.__errors.push(String(e.message)); });
     window.__log = [];
-    ${hub ? `var __testAssets = ${JSON.stringify(hub.assets || {})}; window.hub = { context: ${JSON.stringify(hub.context || {})}, prefill: function (q, v) { window.__log.push(["prefill", q, v]); },
-      answer: { set: function (k, l, v) { window.__log.push(["set", k, v]); }, remove: function (k) { window.__log.push(["remove", k]); } }, note: function(k,l){window.__log.push(["note",k,l]);}, openAsk: function(id){window.__log.push(["openAsk",id]);}, asset: function (ref) { window.__log.push(["asset", ref]); return Promise.resolve(__testAssets[ref] || ref); } };` : ""}
+    ${hub ? `var __testAssets = ${JSON.stringify(hub.assets || {})}; window.hub = { postLinks: ${Boolean(hub.postLinks)}, context: ${JSON.stringify(hub.context || {})}, prefill: function (q, v) { window.__log.push(["prefill", q, v]); },
+      answer: { set: function (k, l, v) { window.__log.push(["set", k, v]); }, remove: function (k) { window.__log.push(["remove", k]); } }, note: function(k,l){window.__log.push(["note",k,l]);}, open: function(){}, openAsk: function(id){window.__log.push(["openAsk",id]);}, asset: function (ref) { window.__log.push(["asset", ref]); return Promise.resolve(__testAssets[ref] || ref); } };` : ""}
   </script>`;
   const finish = `<script>
     window.addEventListener("load", function () { setTimeout(function () {
@@ -235,6 +290,10 @@ function runPage(name, { data, width = 400, act = "", hub = null, assets = {} } 
     }, 400); });
   </script>`;
   let page = render(loadTemplate(name), data || loadSample(name)).replace("<head>", "<head>" + probe).replace("</body>", finish + "</body>");
+  if (theme) {
+    const css = readFileSync(join(KIT_DIR, "../../../ui/src/features/packet/explainer/kit/kit.css"), "utf8");
+    page = page.replace(/<html\b([^>]*)>/, `<html$1 data-theme="${theme}">`).replace("<head>", `<head><style>${css}</style>`);
+  }
   const dir = mkdtempSync(join(tmpdir(), "hub-kit-"));
   try {
     const file = join(dir, "page.html");
@@ -248,6 +307,39 @@ function runPage(name, { data, width = 400, act = "", hub = null, assets = {} } 
 }
 
 const browser = { skip: CHROME ? false : "no headless Chrome on this host" };
+
+test("daily briefing leads with real decisions and owner follow-up on a phone", browser, () => {
+  const data = clone(loadSample("daily-briefing"));
+  data.attention = {
+    summary: "1 ready for your action · 1 expired",
+    actions: [{ title: "Use the existing research evidence?", detail: "Unblocks the next review.",
+      askId: "opaque-id" }],
+    exceptions: [{ title: "Book package · preview missing", detail: "Owner: Research supervisor." }],
+    exception_count: 2,
+    deliverables: {
+      summary: "1 version delivered this week · 1 ready for review",
+      recent: [{ title: "Book preview", detail: "Unjudged · Book research" }],
+      ready: [{ title: "Book preview", detail: "Review by 2026-12-03.", askId: "review-id" }],
+      follow_up: [{ title: "Work sample", detail: "Expired · Owner: Portfolio steward" }],
+    },
+  };
+  assert.deepEqual(validate(loadSchema("daily-briefing"), data), []);
+  const result = runPage("daily-briefing", { data, width: 390, hub: {}, act: `
+    const section = document.getElementById("sec-attention");
+    section.querySelector("button").click();
+    section.querySelector("#attention-review button").click();
+    report({ hidden: section.hidden, text: section.innerText,
+      beforeSchedule: section.getBoundingClientRect().top < document.getElementById("sec-sched").getBoundingClientRect().top,
+      noOverflow: document.documentElement.scrollWidth <= window.innerWidth });
+  ` });
+  assert.equal(result.hidden, false);
+  assert.ok(result.log.some(([event, id]) => event === "openAsk" && id === "opaque-id"));
+  assert.ok(result.log.some(([event, id]) => event === "openAsk" && id === "review-id"));
+  assert.match(result.text, /Unjudged · Book research/);
+  assert.match(result.text, /Research supervisor/);
+  assert.match(result.text, /1 more/);
+  assert.ok(result.beforeSchedule && result.noOverflow);
+});
 
 test("usage-mode draws the forecast and the answer cards, read-only without the Hub", browser, () => {
   const d = loadSample("usage-mode");
@@ -285,14 +377,14 @@ test("daily briefing: a faster pace switches to that tier's contingency schedule
   const d = loadSample("daily-briefing");
   const fast = d.pace.tiers.reduce((a, t) => (t.slots > a.slots ? t : a));
   const r = runPage("daily-briefing", { act: `
-    report({ before: document.getElementById("h-sched").textContent });
+    report({ before: document.getElementById("gantt").getAttribute("aria-label") });
     document.querySelector('#pace-seg button[data-v="${fast.key}"]').click();
-    report({ after: document.getElementById("h-sched").textContent, note: document.getElementById("sched-note").textContent,
+    report({ after: document.getElementById("gantt").getAttribute("aria-label"), note: document.getElementById("sched-note").textContent,
       moved: document.getElementById("moved").textContent });` });
   assert.deepEqual(r.errors, []);
   const base = d.schedules[d.pace.current].slots;
-  assert.match(r.before, new RegExp(`What the ${base} agent slots`));
-  assert.match(r.after, new RegExp(`What the ${fast.slots} agent slots`));
+  assert.match(r.before, new RegExp(`Schedule for ${base} agent slots`));
+  assert.match(r.after, new RegExp(`Schedule for ${fast.slots} agent slots`));
   assert.match(r.note, /Contingency schedule/);
   const moved = d.schedules[fast.key].movedLater || [];
   if (moved.length) assert.ok(r.moved.includes(moved[0].label));
@@ -495,13 +587,12 @@ test("opportunity roadmap weight controls stay readable at 320px and 390px", bro
       var seg = document.querySelector("#view .kc-weight .kc-seg");
       var buttons = [].slice.call(seg.querySelectorAll("button"));
       report({ columns: new Set(buttons.map(function (b) { return Math.round(b.getBoundingClientRect().left); })).size,
-        buttons: buttons.map(function (b) { return { height: b.getBoundingClientRect().height, whiteSpace: getComputedStyle(b).whiteSpace, clipped: b.scrollWidth > b.clientWidth }; }) });` });
+        buttons: buttons.map(function (b) { return { height: b.getBoundingClientRect().height, clipped: b.scrollWidth > b.clientWidth || b.scrollHeight > b.clientHeight }; }) });` });
     assert.deepEqual(r.errors, [], `${width}px page has no script errors`);
-    assert.equal(r.columns, 2, `${width}px uses a readable two-column weight selector`);
+    assert.equal(r.columns, 4, `${width}px shows all priorities in a single row`);
     assert.equal(r.buttons.length, 4);
     for (const button of r.buttons) {
       assert.ok(button.height >= 44, `${width}px controls remain touch-sized`);
-      assert.equal(button.whiteSpace, "nowrap", `${width}px weight labels do not wrap`);
       assert.equal(button.clipped, false, `${width}px weight labels are fully visible`);
     }
   }
@@ -523,7 +614,7 @@ test("opportunity roadmap weights do not invent allocation or move saved forecas
   assert.equal(r.gateBefore, r.gate);
   assert.match(r.summary, /Unknown/);
   assert.match(r.unavailable, /unavailable/i);
-  assert.match(r.effect, /next steward planning order/i);
+  assert.match(r.effect, /priority for the steward’s next plan/i);
   assert.doesNotMatch(r.effect, /Gets .* a week|Estimate:/);
   assert.match(JSON.stringify(r.log), /weight\.O5/);
 });
@@ -591,9 +682,12 @@ test("research report keeps qualitative progress, priority controls, and weight 
 test("research report links live asks and renders evidence and feedback receipts", browser, () => {
   const d = loadSample("research-report");
   const open = d.asks[0], closed = d.asks[1];
+  const defaulted = { ...open, id: "defaulted-ask" };
+  d.asks.push(defaulted);
   const ctx = { kind: "status", asks: {
     [open.id]: { state: "open", askedAt: "2026-11-16T18:00:00Z" },
     [closed.id]: { state: "approved", answeredAt: "2026-11-16T20:00:00Z" },
+    [defaulted.id]: { state: "defaulted" },
   } };
   const r = runPage("research-report", { data: d, width: 320, hub: { context: ctx }, act: `
     var asks = document.querySelectorAll("#asks .rr-need");
@@ -606,7 +700,7 @@ test("research report links live asks and renders evidence and feedback receipts
       evidenceTitle: document.querySelector("#evidence-list .ev-card h2").textContent, teaserCount: document.querySelectorAll("#teaser .rr-teaser-card").length,
       receiptCount: document.querySelectorAll("#receipts .rr-receipt").length, gauge: receipt.querySelector(".rr-gauge").getAttribute("aria-label") || receipt.querySelector(".rr-gauge").textContent, pageWidth: document.documentElement.scrollWidth, bodyWidth: document.body.scrollWidth, rightmost: Array.from(document.querySelectorAll("#view-evidence *")).filter(function(el){return el.getClientRects().length;}).reduce(function(m,el){return Math.max(m,el.getBoundingClientRect().right);},0) });` });
   assert.deepEqual(r.errors, []);
-  assert.equal(r.askCount, 2, "approved asks remain visible until their decision is run");
+  assert.equal(r.askCount, 2, "approved actions stay visible while defaulted decisions disappear");
   assert.match(r.approvedState, /Approved.*not run yet/i);
   assert.match(r.askState, /open/i);
   assert.match(r.askState, /asked/i);
@@ -647,6 +741,19 @@ test("kit folder is where the docs say", () => {
   assert.ok(readFileSync(join(KIT_DIR, "hub-charts.js"), "utf8").includes("window.HubCharts"));
 });
 
+
+test("evidence comparison labels do not overlap missing attachments at 320px", browser, () => {
+  const r = runPage("evidence-decision", { width: 320, act: `
+    var sides = Array.from(document.querySelectorAll(".ev-stage-image"));
+    report({ sides: sides.map(function (side) {
+      var label = side.querySelector(".ev-label").getBoundingClientRect();
+      var message = side.querySelector(".ev-empty").getBoundingClientRect();
+      return { labelBottom: label.bottom, messageTop: message.top };
+    }) });` });
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.sides.length, 2);
+  for (const side of r.sides) assert.ok(side.labelBottom <= side.messageTop, JSON.stringify(side));
+});
 
 test("evidence kit renders each viewer with real image, audio and video attachments at 320px", browser, () => {
   const dirAssets = {
@@ -700,4 +807,240 @@ test("evidence kit renders each viewer with real image, audio and video attachme
   assert.deepEqual(r.uiFidelity, ["Before · captured", "After · composited"]);
   assert.equal(r.viewport, 320, JSON.stringify(r));
   assert.ok(r.width <= r.viewport, `no horizontal overflow at 320px (${r.width}/${r.viewport})`);
+
+  const data = loadSample("evidence-decision-comparison");
+  const { a, b } = data.record.sides;
+  const videoData = "data:video/webm;base64," + dirAssets["media/a.webm"].toString("base64");
+  const comparison = runPage("evidence-decision", { data, width: 320, theme: "dark",
+    hub: { assets: { [a.src]: videoData, [b.src]: videoData } }, act: `
+      document.documentElement.style.width = "320px";
+      var picker = document.querySelector(".ev-video-variants .ev-seg");
+      var tabs = Array.from(picker.querySelectorAll("button"));
+      var videos = Array.from(document.querySelectorAll(".ev-video-variants video"));
+      var card = document.querySelector(".ev-card");
+      var current = () => videos.findIndex(video => !video.closest(".ev-video-panel").hidden);
+      var choice = document.querySelector(".ed-answer:last-child");
+      report({ initial: current(), initialAssetCalls: window.__log.filter(entry => entry[0] === "asset").length,
+        question: document.querySelector("h1").textContent, labels: tabs.map(tab => tab.textContent),
+        firstLoaded: videos[0].videoWidth, playLabel: videos[0].closest(".ev-video-stage").querySelector(".ev-play-video:not([hidden])").getAttribute("aria-label"), fullWidth: videos[0].clientWidth === card.clientWidth,
+        noAnswer: document.querySelector(".ed-no-answer").textContent, evidenceDetailsOpen: card.querySelector("details").open });
+      var paused = false;
+      var pause = videos[0].pause.bind(videos[0]);
+      videos[0].pause = function () { paused = true; pause(); };
+      tabs[1].click();
+      choice.click();
+      setTimeout(function () {
+        report({ current: current(), paused: paused, secondSource: videos[1].src,
+          viewerPath: videos[1].closest(".ev-video-panel").querySelector("[data-hub-open]").getAttribute("data-hub-open"),
+          controls: videos.every(video => video.controls), effect: choice.querySelector("small").textContent,
+          right: card.getBoundingClientRect().right, viewport: document.documentElement.getBoundingClientRect().width });
+      }, 0);` });
+  assert.deepEqual(comparison.errors, []);
+  assert.equal(comparison.initial, 0);
+  assert.equal(comparison.initialAssetCalls, 1);
+  assert.equal(comparison.question, data.comparison.question);
+  assert.deepEqual(comparison.labels, [a.label, b.label]);
+  assert.equal(comparison.playLabel, `Play ${a.label}`);
+  assert.ok(comparison.firstLoaded && comparison.controls && comparison.fullWidth, JSON.stringify(comparison));
+  assert.equal(comparison.secondSource, videoData);
+  assert.equal(comparison.current, 1);
+  assert.equal(comparison.paused, true);
+  assert.equal(comparison.evidenceDetailsOpen, false);
+  assert.equal(comparison.noAnswer, data.comparison.noAnswer);
+  assert.equal(comparison.viewerPath, b.src);
+  assert.equal(comparison.effect, data.options[1].effect);
+  assert.ok(comparison.right <= comparison.viewport);
+  assert.deepEqual(comparison.log.filter(([type]) => type === "asset"), [["asset", a.src], ["asset", b.src]]);
+  assert.ok(comparison.log.some(([type, field, key]) => type === "prefill" && field === "answer" && key === data.options[1].key));
+});
+
+test("operator review shows the pinned preview and drafts an answer on a phone", browser, () => {
+  const jpeg = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAACAAIDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABQb/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCJALpt/9k=";
+  const data = {
+    review: { title: "Keyboard navigation trial", version: "v2", date: "2026-11-30",
+      attachment: "deliverable.pdf", sha256: "d".repeat(64), expires: "2026-12-03T12:00:00Z",
+      prompt: "Can the revised layout be used without a mouse?",
+      context: "The guide includes the recorded tab order.",
+      preview: { src: "data:image/jpeg;base64," + jpeg, alt: "First page of the keyboard navigation guide." },
+      partner: { attachment: "partner-preview.png", sha256: "b".repeat(64), summary: "A short overview of keyboard navigation." } },
+    options: [{ key: "approve", label: "Approve this version", effect: "Record approval of this exact version." },
+      { key: "revise", label: "Request a revision", effect: "Send feedback to the steward." }],
+  };
+  assert.deepEqual(validate(loadSchema("evidence-decision"), data), []);
+  const result = runPage("evidence-decision", { data, width: 320, hub: {}, act: `
+    document.documentElement.style.width = "320px";
+    document.documentElement.dataset.theme = "dark";
+    var main = document.querySelector("main");
+    var image = document.querySelector(".ed-preview img");
+    var disclosures = [...main.querySelectorAll("details")];
+    var buttons = [...document.querySelectorAll(".ed-answer")];
+    buttons[0].click();
+    buttons[1].click();
+    report({ question: main.querySelector("h1").textContent, context: main.querySelector(".ed-review-head p:last-child").textContent, preview: !image.hidden && image.naturalWidth > 0, alt: image.alt,
+      collapsed: disclosures.every(el => !el.open), pressed: buttons.map(el => el.getAttribute("aria-pressed")),
+      status: main.querySelector('[role="status"]').textContent, attachments: [...main.querySelectorAll("[data-hub-open]")].map(el => el.getAttribute("data-hub-open")),
+      text: main.textContent,
+      width: document.body.scrollWidth, viewport: document.documentElement.clientWidth });` });
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.question, data.review.prompt);
+  assert.equal(result.context, data.review.context);
+  assert.equal(result.preview, true);
+  assert.equal(result.alt, data.review.preview.alt);
+  assert.equal(result.collapsed, true);
+  assert.deepEqual(result.pressed, ["false", "true"]);
+  assert.deepEqual(result.attachments, ["deliverable.pdf", "partner-preview.png"]);
+  assert.match(result.text, /A short overview of keyboard navigation/);
+  assert.match(result.text, /without a verdict if unanswered/);
+  assert.match(result.status, /Draft updated/);
+  assert.ok(result.width <= result.viewport);
+  assert.deepEqual(result.log, [["prefill", "answer", "approve"], ["prefill", "answer", "revise"]]);
+});
+
+test("operator can select the post, inspect its exact Markdown and reach its pinned source in both themes", browser, () => {
+  const data = loadSample("evidence-decision-post");
+  const post = data.review.post;
+  const untrusted = '</script><script>window.injected=true</script><img src="https://example.invalid/pixel">';
+  const url = "https://github.com/example/chores-workbook/blob/main/documents/printable-paper-workflow.md?plain=1#weekly-list";
+  const safeLink = `[the printable chore list](${url})`;
+  const unsupported = "[untrusted](javascript:alert(1)) [Credentials](https://user@example.test/private) ![Image](https://example.invalid/example.png) [Relative](/draft)";
+  post.body += `\n\nI put ${safeLink} in the workbook.\n\n${unsupported}`;
+  post.body += `\n\n## Results\n\n- The fridge sheet\n- A reminder\n\n> A short quote\n\n\`\`\`txt\n2 people\n\n7 days\n\`\`\`\n\n${untrusted}`;
+  for (const theme of ["light", "dark"]) {
+    const result = runPage("evidence-decision", { data, width: 320, hub: { postLinks: true }, theme, act: `
+      document.documentElement.style.width = "320px";
+      var post = document.querySelector("article.ed-post");
+      var content = post.querySelector(".ed-post-body");
+      var links = Array.from(content.querySelectorAll(".ed-post-link"));
+      var figure = post.closest("figure");
+      var context = figure.nextElementSibling;
+      var rect = content.getBoundingClientRect();
+      var hovered = document.elementFromPoint(rect.left + 4, rect.top + 4);
+      var clicked = false;
+      var attachment = document.querySelector(".ed-document figcaption button");
+      attachment.addEventListener("click", function () { clicked = true; });
+      hovered.click();
+      var selection = window.getSelection();
+      selection.selectAllChildren(content.querySelector("p"));
+      var source = post.querySelector("details");
+      var collapsed = !source.open;
+      source.querySelector("summary").click();
+      report({ identity: post.querySelector(".ed-post-identity").textContent, context: post.querySelector(".ed-post-context").textContent,
+        title: post.querySelector("h2").textContent, markdown: [post.querySelector("strong").textContent, content.querySelectorAll("li").length, content.querySelector("blockquote").textContent, content.querySelector("pre").textContent],
+        linkLabels: links.map(el => el.textContent), linkDecoration: getComputedStyle(links[0]).textDecorationLine,
+        linkTag: links[0].tagName, linkTarget: links[0].getAttribute("data-hub-post-link"),
+        platform: post.querySelector(".ed-post-channel").textContent, monogram: post.querySelector(".ed-post-community-icon").textContent,
+        contextBelowPost: context.getBoundingClientRect().top >= figure.getBoundingClientRect().bottom,
+        reviewContext: context.textContent, contextInHeader: document.querySelector(".ed-review-head").textContent,
+        source: source.querySelector("pre").textContent, selected: selection.toString(), collapsed: collapsed, opened: source.open,
+        attachment: attachment.getAttribute("data-hub-open"), sourceLabel: attachment.textContent, bodyHit: content.contains(hovered), clicked: clicked,
+        leaked: post.querySelectorAll("img, script, [src], [href]:not([href='#'])").length, injected: !!window.injected, content: content.textContent,
+        width: document.body.scrollWidth, viewport: document.documentElement.clientWidth,
+        surface: getComputedStyle(post).backgroundColor, text: getComputedStyle(content).color });` });
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.identity, post.destination);
+    assert.equal(result.context, post.author);
+    assert.equal(result.platform, post.channel);
+    assert.equal(result.monogram, "H");
+    assert.equal(result.linkTag, "A");
+    assert.equal(result.linkTarget, url);
+    assert.equal(result.title, post.title);
+    assert.deepEqual(result.linkLabels, ["the printable chore list"]);
+    assert.equal(result.linkDecoration, "underline");
+    assert.ok(result.content.includes("I put the printable chore list in the workbook."));
+    assert.ok(!result.content.includes(url));
+    assert.ok(result.content.includes(unsupported));
+    assert.equal(result.reviewContext, data.review.context);
+    assert.ok(result.contextBelowPost && !result.contextInHeader.includes(data.review.context));
+    assert.deepEqual(result.markdown, ["What made your system stick?", 2, "A short quote", "2 people\n\n7 days"]);
+    assert.equal(result.source, post.body);
+    assert.match(result.selected, /^We tried a shared app/);
+    assert.ok(result.collapsed && result.opened);
+    assert.equal(result.attachment, data.review.attachment);
+    assert.match(result.sourceLabel, /Open source/);
+    assert.ok(result.bodyHit && !result.clicked);
+    assert.ok(result.width <= result.viewport, `${theme}: post exceeds the phone width`);
+    assert.equal(result.leaked, 0);
+    assert.equal(result.injected, false);
+    assert.ok(result.content.includes(untrusted));
+    assert.equal(result.surface, theme === "dark" ? "rgb(15, 23, 42)" : "rgb(255, 255, 255)");
+    assert.equal(result.text, theme === "dark" ? "rgb(248, 250, 252)" : "rgb(15, 23, 42)");
+  }
+});
+
+test("text posts and captions keep exact spacing and omit unknown byline fields", browser, () => {
+  const data = loadSample("evidence-decision-post");
+  const body = "One line.\n\n  Two leading spaces. #SharedChores\n";
+  for (const { layout, channel, author } of [{ channel: "X" }, { layout: "caption", channel: "Instagram", author: "@paper-week" }]) {
+    data.review.post = { layout, channel, author, body };
+    const result = runPage("evidence-decision", { data, width: 390, act: `
+      var post = document.querySelector("article.ed-post");
+      var body = post.querySelector(".ed-post-body");
+      report({ layout: post.dataset.layout, identity: post.querySelector(".ed-post-identity").textContent,
+        context: post.querySelector(".ed-post-context")?.textContent || null, body: body.textContent,
+        whitespace: getComputedStyle(body).whiteSpace, extras: post.querySelectorAll("h2, details").length });` });
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.layout, layout || "feed");
+    assert.equal(result.identity, author || channel);
+    assert.equal(result.context, author ? channel : null);
+    assert.equal(result.body, body);
+    assert.equal(result.whitespace, "pre-wrap");
+    assert.equal(result.extras, 0);
+  }
+});
+
+test("research closeout separates settled results from recorded follow-up on a phone", browser, () => {
+  const data = { meta: { title: "Research closeouts" }, closeouts: { date: "2026-11-30", items: [
+    { title: "Keyboard navigation", state: "verified", test: "passed", evidence: "work/keyboard/check.txt" },
+    { title: "Import comparison", state: "negative", settled: true, test: "passed", disposition: "stop" },
+    { title: "Document export", state: "midpoint-missing", settled: false, summary: "The run ended before the midpoint was verified.",
+      owner: "Research owner", disposition: "File the dated acceptance result.", nextDate: "2026-12-01" },
+  ] } };
+  assert.deepEqual(validate(loadSchema("research-report"), data), []);
+  const result = runPage("research-report", { data, width: 390, act: `
+    document.documentElement.style.width = "390px";
+    var main = document.getElementById("view-report");
+    report({ text: main.innerText, count: main.querySelectorAll(".rr-closeout").length,
+      sampleSectionHidden: document.getElementById("workstreams").hidden,
+      width: document.body.scrollWidth, viewport: document.documentElement.clientWidth });` });
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.count, 3);
+  assert.match(result.text, /2\s+Settled/);
+  assert.match(result.text, /1\s+Need follow-up/);
+  assert.match(result.text, /Negative result · settled/i);
+  assert.match(result.text, /Midpoint unverified/i);
+  assert.match(result.text, /Research owner\s+Next check\s+2026-12-01/);
+  assert.ok(result.sampleSectionHidden);
+  assert.ok(result.width <= result.viewport);
+});
+
+test("operational decisions show evidence and use only the Hub answer key at phone widths", browser, () => {
+  const data = loadSample("operational-decision");
+  const base = readFileSync(join(KIT_DIR, "../../../ui/src/features/packet/explainer/kit/kit.css"), "utf8");
+  for (const theme of ["light", "dark"]) {
+    const result = runPage("operational-decision", { data, width: 390, hub: {}, act: `
+      document.documentElement.style.width = "390px";
+      document.documentElement.dataset.theme = ${JSON.stringify(theme)};
+      document.head.appendChild(Object.assign(document.createElement("style"), { textContent: ${JSON.stringify(base)} }));
+      const evidence = document.querySelector(".od-evidence");
+      const choices = document.getElementById("od-options");
+      const buttons = [...choices.querySelectorAll("button")];
+      buttons[0].click();
+      buttons[1].click();
+      report({ question: document.querySelector("h1").textContent,
+        facts: [...evidence.querySelectorAll("th")].map(x => x.textContent),
+        cellsAligned: [...evidence.querySelectorAll("tr")].every(row => row.cells[0].getBoundingClientRect().top === row.cells[1].getBoundingClientRect().top),
+        evidenceBeforeAnswers: evidence.getBoundingClientRect().bottom < choices.getBoundingClientRect().top,
+        pressed: buttons.map(x => x.getAttribute("aria-pressed")),
+        linkText: document.getElementById("od-status").textContent,
+        collapsed: !document.querySelector("details").open,
+        noOverflow: document.body.scrollWidth <= document.documentElement.clientWidth });
+    ` });
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.question, data.question);
+    assert.deepEqual(result.facts, data.evidence.facts.map(fact => fact.label));
+    assert.ok(result.evidenceBeforeAnswers && result.cellsAligned && result.collapsed && result.noOverflow);
+    assert.deepEqual(result.pressed, ["false", "true"]);
+    assert.match(result.linkText, /Draft updated/);
+    assert.deepEqual(result.log, [["prefill", "answer", "use-snapshot"], ["prefill", "answer", "wait"]]);
+  }
 });

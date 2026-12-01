@@ -409,7 +409,7 @@ func EventWebhookFromSecretSourceWithDecisionDefaults(service *hub.Service, secr
 			status := http.StatusInternalServerError
 			if errors.Is(specErr, hub.ErrInvalidArgument) {
 				status = http.StatusBadRequest
-			} else if errors.Is(specErr, hub.ErrAskIdentityConflict) {
+			} else if errors.Is(specErr, hub.ErrAskIdentityConflict) || errors.Is(specErr, hub.ErrAskResolved) {
 				status = http.StatusConflict
 			}
 			writeJSONError(w, status, specErr.Error())
@@ -828,6 +828,10 @@ func writeDecisionRequestResult(w http.ResponseWriter, eventID string, result hu
 	body := map[string]any{"event_id": eventID}
 	if result.Ask.ID != "" {
 		body["ask_id"] = result.Ask.ID
+	}
+	if result.Ask.QualityGrade != "" && result.Ask.QualityReport != "" {
+		body["quality_grade"] = result.Ask.QualityGrade
+		body["quality_report"] = result.Ask.QualityReport
 	}
 	if result.Outcome != "" {
 		body["outcome"] = result.Outcome

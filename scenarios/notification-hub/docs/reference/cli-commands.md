@@ -136,6 +136,7 @@ a program branches on.
 |---|---|---|
 | `ask [--from NAME]` | Raises a decision, or revises the open ask of its `--subject-key`; the CLI names the sender from your Web Console session label (`--from` overrides it), which the operator reads and filters by | `ask_id=... state=... outcome=... [idempotency_key=...] [next: ...]` |
 | `wait <ask-id>` / `wait --subject-key K` | Blocks for the answer; also `ask --and-wait` | `ask_id=... state=... [answer=...]` and an exit status |
+| `report-followthrough <ask-id> --state S --summary TEXT` | Saves the outcome after an answer or recorded default using the creating identity or recipient identity | A saved report on the decision, or the report object with `--json` |
 | `get <ask-id>` / `get --subject-key K` | Reads one ask (`--ask-id` is the same as the positional) | the whole ask |
 | `list [--open \| --state S] [--sort attention\|due\|newest\|oldest] [--urgency U]... [--sender NAME]... [--query WORDS]` | Lists your conversation's asks; `--json` adds `facets` (counts by urgency and sender) and `next_cursor` | one line per ask: `id [state] question \| from SENDER, urgency, due T`; a summary of the counts |
 | `withdraw <ask-id>` / `withdraw --subject-key K` | Closes an ask you sent, with `--reason` | `Withdrew ask ...` |
@@ -173,14 +174,22 @@ TestAgentResultsDocument -update` refreshes it.
 A host program started by a timer or service manager can create notifications and
 asks without agent identity, a sender principal, or a permission request. The Hub
 stores accepted requests even after the source's configurable device-push bucket
-is empty; only device pushes are suppressed until the bucket drains. Reading,
-waiting on, or withdrawing an ask may still require caller identity or ownership;
-see the access rules below. Keep `NEEDS-YOU.md`/`INBOX.md` available as a working
+is empty; only device pushes are suppressed until the bucket drains. Reading or
+waiting on an ask still follows the access rules below. Keep `NEEDS-YOU.md`/`INBOX.md` available as a working
 fallback until an approval is linked and actionable end to end.
+
+A credential-free direct producer can revise an open decision originally
+submitted without credentials by resending its exact subject key with a new
+idempotency key. The Hub retains the previous revision and applies the same
+packet checks it uses for other direct submissions.
 
 Who can reach an ask: by ask id, the runs of the conversation that sent it; by exact
 `--subject-key`, any run of the same owner account; `list` shows only the
-conversation's asks. Withdrawing follows the same rule as reading.
+conversation's asks. Anyone with the exact ask ID can withdraw an open ask. The
+Hub records the reason and preserves the audit history. A withdrawal by
+`--subject-key` uses the verified producer's namespace when credentials are
+present. Without credentials, it matches a single open ask for the configured
+recipient. If multiple producers use the same key, specify the exact ask ID.
 
 ## Output contracts
 

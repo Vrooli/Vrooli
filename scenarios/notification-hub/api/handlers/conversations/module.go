@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -112,6 +113,12 @@ func (h *handler) module() module.Module {
 		r.HandleFunc(linkedArtifactContentPath, h.serveLinkedArtifact).Methods(http.MethodGet, http.MethodHead)
 		r.HandleFunc("/api/v1/conversations/asks/{ask_id}/portfolio-continuity", h.attestPortfolioContinuity).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/conversations/asks/{ask_id}/followthrough", h.reportFollowthrough).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/conversations/asks/{ask_id}/classification", h.patchAskPresentation).Methods(http.MethodPatch)
+		r.HandleFunc("/api/v1/conversations/decision-family", h.readDecisionFamily).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/conversations/queue-readiness", h.queueReadiness).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/conversations/presentation-reference", h.resolvePresentationReference).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/conversations/asks/{ask_id}/presentation", h.readAskPresentationRevision).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/conversations/asks/{ask_id}/presentation", h.patchAskPresentation).Methods(http.MethodPatch)
 	}, Endpoints: Endpoints}
 }
 
@@ -279,6 +286,14 @@ func (h *handler) Answer(ctx context.Context, req *connect.Request[v1.AnswerRequ
 	if err != nil {
 		return nil, err
 	}
+	var expectedRevision *int
+	if raw := req.Header().Get("Hub-Answer-Revision"); raw != "" {
+		revision, err := strconv.Atoi(raw)
+		if err != nil || revision < 0 {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("Hub-Answer-Revision must be a nonnegative integer"))
+		}
+		expectedRevision = &revision
+	}
 	// Attribute the answer to the ACTUAL verified human (the Cloudflare Access
 	// subject/email) while keeping the recipient-only authorization check keyed on
 	// the recipient subject (actor). AnsweredBy is "" on the bearer/cookie path,
@@ -288,6 +303,7 @@ func (h *handler) Answer(ctx context.Context, req *connect.Request[v1.AnswerRequ
 		AskID:                    req.Msg.GetAskId(),
 		Answer:                   req.Msg.GetAnswer(),
 		Actor:                    actor,
+		ExpectedRevision:         expectedRevision,
 		AnsweredBy:               identity.AnsweredBy(ctx),
 		AnsweredByIdentityKind:   answerIdentityKind,
 		AnsweredByIdentitySource: answerIdentitySource,
@@ -329,22 +345,23 @@ func (h *handler) Dismiss(ctx context.Context, req *connect.Request[v1.DismissRe
 }
 
 func (h *handler) Withdraw(ctx context.Context, req *connect.Request[v1.WithdrawRequest]) (*connect.Response[v1.WithdrawResponse], error) {
-	requester, err := h.producer(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	// Withdrawing closes an ask for its sender, so it follows the rule reading
-	// does: by id, the ask must be in the caller's conversation; by subject key,
-	// naming the exact key is enough for a run of the same owner.
-	audience := requester.Audience()
 	var ask hub.AskRecord
+	var err error
 	switch {
 	case req.Msg.GetSubjectKey() != "" && req.Msg.GetAskId() != "":
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("give ask_id or subject_key, not both"))
 	case req.Msg.GetSubjectKey() != "":
-		ask, err = h.service.WithdrawDirectSubject(ctx, requester.AskSource(), req.Msg.GetSubjectKey(), req.Msg.GetReason(), audience)
+		requester, producerErr := h.directProducer(ctx, req.Header())
+		if producerErr != nil {
+			return nil, producerErr
+		}
+		if requester.Anonymous() {
+			ask, err = h.service.WithdrawOpenSubject(ctx, requester.Recipient, req.Msg.GetSubjectKey(), req.Msg.GetReason())
+		} else {
+			ask, err = h.service.WithdrawDirectSubject(ctx, requester.AskSource(), req.Msg.GetSubjectKey(), req.Msg.GetReason(), requester.Audience())
+		}
 	default:
-		ask, err = h.service.WithdrawDirectAsk(ctx, req.Msg.GetAskId(), requester.AskSource(), req.Msg.GetReason(), audience)
+		ask, err = h.service.WithdrawAsk(ctx, req.Msg.GetAskId(), req.Msg.GetReason())
 	}
 	if err != nil {
 		return nil, connectError(err)
@@ -416,19 +433,123 @@ func (h *handler) attestPortfolioContinuity(w http.ResponseWriter, r *http.Reque
 	writePortfolioContinuity(w, ask)
 }
 
-// reportFollowthrough records what the owner's run did after the answer. It is
-// the only write in the aftermath path: the projection on the ask is read-only
-// and says "no owner reported" until this is called. The reporter must be the
-// owner the ask was addressed to; a scenario service reports through the same
-// owner on this host rather than gaining a second way to read asks.
-func (h *handler) reportFollowthrough(w http.ResponseWriter, r *http.Request) {
-	askID := mux.Vars(r)["ask_id"]
-	owner, err := identity.Subject(r.Context(), r.Header, h.verifier)
-	if err != nil {
-		http.Error(w, "verified owner identity required", http.StatusUnauthorized)
+func (h *handler) readDecisionFamily(w http.ResponseWriter, r *http.Request) {
+	members, err := h.service.ReadDecisionFamily(r.Context(), r.URL.Query().Get("family"))
+	switch {
+	case errors.Is(err, hub.ErrInvalidArgument):
+		http.Error(w, err.Error(), http.StatusBadRequest)
+	case errors.Is(err, hub.ErrNotFound):
+		http.Error(w, "no decision inbox is configured", http.StatusNotFound)
+	case err != nil:
+		http.Error(w, "decision family could not be read", http.StatusInternalServerError)
+	default:
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(members)
+	}
+}
+
+func (h *handler) queueReadiness(w http.ResponseWriter, r *http.Request) {
+	counts, err := h.service.ReadQueueReadiness(r.Context())
+	if errors.Is(err, hub.ErrNotFound) {
+		http.Error(w, "no decision inbox is configured", http.StatusNotFound)
 		return
 	}
-	if _, err := h.service.GetAskForRecipient(r.Context(), askID, owner); err != nil {
+	if err != nil {
+		http.Error(w, "queue readiness could not be read", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(counts)
+}
+
+func (h *handler) resolvePresentationReference(w http.ResponseWriter, r *http.Request) {
+	id, revision, err := h.service.ResolveOpenAskPresentation(r.Context(), r.URL.Query().Get("subject_key"))
+	switch {
+	case errors.Is(err, hub.ErrNotFound):
+		http.Error(w, "open direct decision not found", http.StatusNotFound)
+	case errors.Is(err, hub.ErrAskIdentityConflict):
+		http.Error(w, "multiple open decisions use this subject key", http.StatusConflict)
+	case errors.Is(err, hub.ErrInvalidArgument):
+		http.Error(w, err.Error(), http.StatusBadRequest)
+	case err != nil:
+		http.Error(w, "decision reference could not be read", http.StatusInternalServerError)
+	default:
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(struct {
+			AskID    string `json:"ask_id"`
+			Revision int    `json:"revision"`
+		}{id, revision})
+	}
+}
+
+func (h *handler) readAskPresentationRevision(w http.ResponseWriter, r *http.Request) {
+	revision, err := h.service.OpenAskPresentationRevision(r.Context(), mux.Vars(r)["ask_id"])
+	if errors.Is(err, hub.ErrNotFound) {
+		http.Error(w, "open direct decision not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, "decision revision could not be read", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(map[string]int{"revision": revision})
+}
+
+func (h *handler) patchAskPresentation(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		hub.OpenAskPresentationPatch
+		Revision *int `json:"revision"`
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil || body.Revision == nil || *body.Revision < 0 {
+		http.Error(w, "give a nonnegative revision and presentation changes", http.StatusBadRequest)
+		return
+	}
+	err := h.service.PatchOpenAskPresentation(r.Context(), mux.Vars(r)["ask_id"], *body.Revision, body.OpenAskPresentationPatch)
+	switch {
+	case err == nil:
+		w.WriteHeader(http.StatusNoContent)
+	case errors.Is(err, hub.ErrNotFound):
+		http.Error(w, "open direct decision not found", http.StatusNotFound)
+	case errors.Is(err, hub.ErrDecisionRevisionConflict):
+		http.Error(w, "decision revision changed", http.StatusConflict)
+	case errors.Is(err, hub.ErrInvalidArgument):
+		http.Error(w, err.Error(), http.StatusBadRequest)
+	default:
+		http.Error(w, "decision presentation could not be updated", http.StatusInternalServerError)
+	}
+}
+
+// reportFollowthrough records the outcome supplied by the recipient or by the
+// verified producer that created the decision.
+func (h *handler) reportFollowthrough(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	askID := mux.Vars(r)["ask_id"]
+	audience, err := identity.ReaderFor(ctx, r.Header, h.verifier, h.services)
+	if err != nil {
+		http.Error(w, "verified recipient or decision producer identity required", http.StatusUnauthorized)
+		return
+	}
+	reporter := audience.CreatedBy
+	if audience.Owner {
+		reporter, err = identity.Subject(ctx, r.Header, h.verifier)
+		if err == nil {
+			_, err = h.service.GetAskForRecipient(ctx, askID, reporter)
+		}
+	} else {
+		ask, readErr := h.service.GetAskForRecipient(ctx, askID, h.service.ResolveRecipient(ctx))
+		err = readErr
+		if reporter == "" || ask.CreatedBy != reporter {
+			err = hub.ErrNotFound
+		}
+	}
+	if err != nil {
 		http.Error(w, "decision not found", http.StatusNotFound)
 		return
 	}
@@ -446,8 +567,7 @@ func (h *handler) reportFollowthrough(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "follow-through body must be JSON", http.StatusBadRequest)
 		return
 	}
-	reporter := strings.TrimSpace(body.Owner)
-	if reporter == "" {
+	if owner := strings.TrimSpace(body.Owner); audience.Owner && owner != "" {
 		reporter = owner
 	}
 	report, err := h.service.RecordFollowthrough(r.Context(), askID, hub.Followthrough{
@@ -596,15 +716,11 @@ func (h *handler) GetAsk(ctx context.Context, req *connect.Request[v1.GetAskRequ
 	}
 	out.Attachments = attachmentsToProto(hub.WithCoverPage(ask, attachments))
 	for _, revision := range revisions {
-		options := make([]*v1.AskOption, 0, len(revision.Options))
-		for _, option := range revision.Options {
-			options = append(options, &v1.AskOption{Key: option.Key, Label: option.Label})
-		}
 		out.Revisions = append(out.Revisions, &v1.AskRevision{
 			Revision: int32(revision.Revision), Title: revision.Title, Question: revision.Question,
 			RecommendationReason: revision.RecommendationReason, ContextUrl: revision.ContextURL,
-			BigPicture: revision.BigPicture, TechnicalDetails: revision.TechnicalDetails, Options: options,
-			Deadline: revision.Deadline, RevisedAt: revision.RevisedAt,
+			BigPicture: revision.BigPicture, TechnicalDetails: revision.TechnicalDetails, Options: displayOptions(revision.Options, ask.Kind != "status"),
+			Deadline: revision.Deadline, RevisedAt: revision.RevisedAt, PresentationChanges: revision.PresentationChanges,
 		})
 	}
 	return connect.NewResponse(&v1.GetAskResponse{Ask: out}), nil
@@ -725,16 +841,22 @@ func (h *handler) askAttachments(ctx context.Context, askID string, audience hub
 	return h.service.AskAttachmentsUnchecked(ctx, askID)
 }
 
-func (h *handler) toProto(ask hub.AskRecord) *v1.Ask {
-	options := make([]*v1.AskOption, 0, len(ask.Options)+1)
-	for _, option := range ask.Options {
+// Use the same display choices for current and historical decisions so the
+// revision comparison only reports changes to the answers shown to the reader.
+func displayOptions(stored []hub.AskOption, includeOther bool) []*v1.AskOption {
+	options := make([]*v1.AskOption, 0, len(stored)+1)
+	for _, option := range stored {
 		options = append(options, &v1.AskOption{Key: option.Key, Label: option.Label})
 	}
-	if ask.Kind != "status" && !containsAskOption(ask.Options, "other") {
+	if includeOther && !containsAskOption(stored, "other") {
 		options = append(options, &v1.AskOption{Key: "other", Label: "Other — I have a different answer"})
 	}
+	return options
+}
+
+func (h *handler) toProto(ask hub.AskRecord) *v1.Ask {
 	return &v1.Ask{
-		Id: ask.ID, NotificationId: ask.NotificationID, Question: ask.Question, Title: ask.Title, Options: options,
+		Id: ask.ID, NotificationId: ask.NotificationID, Question: ask.Question, Title: ask.Title, Options: displayOptions(ask.Options, ask.Kind != "status"),
 		Recommended: ask.Recommended, RecommendationReason: ask.RecommendationReason, DefaultAnswer: ask.DefaultAnswer,
 		Reversible: ask.Reversible, Urgency: ask.Urgency, ContextUrl: ask.ContextURL,
 		BigPicture: ask.BigPicture, TechnicalDetails: ask.TechnicalDetails, Deadline: ask.Deadline,
@@ -910,7 +1032,7 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "conversations_answer_root_with_password", Path: connectv1.ConversationsServiceAnswerRootWithPasswordProcedure, Method: http.MethodPost, Summary: "Authenticate and answer one root decision", Category: "conversations"},
 	{ID: "conversations_mark_read", Path: connectv1.ConversationsServiceMarkReadProcedure, Method: http.MethodPost, Summary: "Mark a status update as read without sending steering", Category: "conversations"},
 	{ID: "conversations_dismiss", Path: connectv1.ConversationsServiceDismissProcedure, Method: http.MethodPost, Summary: "Dismiss an ask without answering", Category: "conversations"},
-	{ID: "conversations_withdraw", Path: connectv1.ConversationsServiceWithdrawProcedure, Method: http.MethodPost, Summary: "Withdraw a direct ask you created", Category: "conversations"},
+	{ID: "conversations_withdraw", Path: connectv1.ConversationsServiceWithdrawProcedure, Method: http.MethodPost, Summary: "Withdraw an open ask by ID or a direct ask by subject key", Category: "conversations"},
 	{ID: "conversations_wait", Path: connectv1.ConversationsServiceWaitProcedure, Method: http.MethodPost, Summary: "Block until an ask is resolved or the caller's wait runs out", Category: "conversations"},
 	{ID: "conversations_request_context", Path: connectv1.ConversationsServiceRequestContextProcedure, Method: http.MethodPost, Summary: "Ask the requester for more context on an open ask", Category: "conversations"},
 	{ID: "conversations_get_ask", Path: connectv1.ConversationsServiceGetAskProcedure, Method: http.MethodPost, Summary: "Read one ask without changing it", Category: "conversations"},

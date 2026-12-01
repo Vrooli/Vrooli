@@ -128,7 +128,8 @@ describe("AttachmentViewer", () => {
     expect(await screen.findByRole("img", { name: /set-a\.png/ })).toBeInTheDocument();
     await user.click(screen.getByTestId(selectors.packet.viewerNext));
     await user.click(screen.getByTestId(selectors.packet.viewerNext));
-    expect(await screen.findByRole("button", { name: /walk/ })).toBeInTheDocument();
+    // The folder renderer is loaded on demand and can take longer in the full suite.
+    expect(await screen.findByRole("button", { name: /walk/ }, { timeout: 3_000 })).toBeInTheDocument();
     expect(screen.getByTestId(selectors.packet.viewerNext)).toBeDisabled();
   });
 

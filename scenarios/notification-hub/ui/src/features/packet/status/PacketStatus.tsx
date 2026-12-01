@@ -85,9 +85,10 @@ export function PacketStatus({ ask, now, links }: { ask: Ask; now: number; links
   const remaining = remainingUntil(ask.defaultEligibleAt, now);
   const option = optionLabel(ask, ask.defaultAnswer);
   return (
-    <p data-testid={selectors.asks.defaultNotice} className="rounded-panel bg-app-surface-muted p-3 text-sm">
-      {remaining ? t(strings.packet.status.defaultIn, { option, time: remaining }) : t(strings.packet.status.defaultWaiting, { option })}
-    </p>
+    <div data-testid={selectors.asks.defaultNotice} className="rounded-panel bg-app-surface-muted p-3 text-sm">
+      <p>{remaining ? t(strings.packet.status.defaultIn, { time: remaining }) : t(strings.packet.status.defaultWaiting)}</p>
+      <p dir="auto" className="mt-1 font-medium">{option}</p>
+    </div>
   );
 }
 

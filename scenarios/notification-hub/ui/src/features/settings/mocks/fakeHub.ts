@@ -36,6 +36,8 @@ export interface FakeBrowser {
   stale: boolean;
   subscribed: boolean;
   endpointHost: string;
+  endpoint: string;
+  registeredDeviceId?: string;
 }
 export interface FakeDeviceApps { group: string; label: string; lastUsed: string; apps: { subscriptionId: string; scenario: string; displayName: string; healthy: boolean; status: string; confirmedAt: string }[] }
 
@@ -66,7 +68,7 @@ function freshState(): State {
     vapidPublicKey: "AQAB",
     sources: [],
     preferences: [],
-    browser: { supported: true, permission: "default", controlled: true, runningVersion: "1", availableVersion: "1", stale: false, subscribed: false, endpointHost: "" },
+    browser: { supported: true, permission: "default", controlled: true, runningVersion: "1", availableVersion: "1", stale: false, subscribed: false, endpointHost: "", endpoint: "" },
     deviceApps: [],
   };
 }
@@ -129,7 +131,7 @@ class FakeHub {
   };
 
   readonly recipientsClient = {
-    listDevices: this.method("listDevices", () => ({ devices: this.state.devices.map((device) => ({ ...device, channels: [...device.channels] })), vapidPublicKey: this.state.vapidPublicKey })),
+    listDevices: this.method("listDevices", (input?: { currentPushEndpoint?: string }) => ({ currentPushDeviceId: input?.currentPushEndpoint && input.currentPushEndpoint === this.state.browser.endpoint ? this.state.browser.registeredDeviceId ?? "" : "", devices: this.state.devices.map((device) => ({ ...device, channels: [...device.channels] })), vapidPublicKey: this.state.vapidPublicKey })),
     removeDevice: this.method("removeDevice", ({ id }: { id: string }) => {
       this.state.devices = this.state.devices.filter((device) => device.id !== id);
       this.state.addresses = this.state.addresses.filter((address) => address.deviceId !== id);
@@ -179,8 +181,11 @@ class FakeHub {
   };
 
   readonly registerBrowserPushSubscription = this.method("registerBrowserPushSubscription", () => {
-    this.state.devices.push({ id: `device-${this.nextId++}`, name: window.location.origin, machineId: "", channels: ["web_push"] });
+    const id = `device-${this.nextId++}`;
+    this.state.devices.push({ id, name: window.location.origin, machineId: "", channels: ["web_push"] });
     this.state.browser.subscribed = true;
+    this.state.browser.endpoint = "https://push.example.test/current";
+    this.state.browser.registeredDeviceId = id;
     return {};
   });
 
@@ -220,7 +225,9 @@ export function quietWindow(weekday: number, over: Partial<FakeWindow> = {}): Fa
  *
  *     vi.mock("../../api/notifications", async () => (await import("./mocks/fakeHub")).notificationsModule());
  */
-export const notificationsModule = () => ({
+export const notificationsModule = async () => ({
+  PushWorkerNotReadyError: (await vi.importActual<typeof import("../../../api/notifications")>("../../../api/notifications")).PushWorkerNotReadyError,
+  sendBrowserPushTest: async () => "accepted",
   identityClient: hub.identityClient,
   recipientsClient: hub.recipientsClient,
   appDeliveryClient: hub.appDeliveryClient,

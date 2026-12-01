@@ -23,6 +23,7 @@ export interface ConnectionStatus {
   subscribed: boolean;
   /** The push endpoint host, for display (e.g. "web.push.apple.com"); "" when none. */
   endpointHost: string;
+  endpoint: string;
 }
 
 const VERSION_TIMEOUT_MS = 2000;
@@ -63,14 +64,13 @@ export async function availableServiceWorkerVersion(): Promise<string | null> {
   }
 }
 
-async function pushEndpointHost(): Promise<string> {
+async function pushEndpoint(): Promise<string> {
   if (!("serviceWorker" in navigator)) return "";
-  const registration = await navigator.serviceWorker.getRegistration();
-  const subscription = await registration?.pushManager.getSubscription();
-  const endpoint = subscription?.endpoint;
-  if (!endpoint) return "";
   try {
-    return new URL(endpoint).host;
+    const registration = await navigator.serviceWorker.getRegistration();
+    const subscription = await registration?.pushManager.getSubscription();
+    const endpoint = subscription?.endpoint;
+    return endpoint && new URL(endpoint).host ? endpoint : "";
   } catch {
     return "";
   }
@@ -80,10 +80,10 @@ async function pushEndpointHost(): Promise<string> {
 export async function readConnectionStatus(): Promise<ConnectionStatus> {
   const supported = "serviceWorker" in navigator && typeof PushManager !== "undefined";
   const controlled = "serviceWorker" in navigator && Boolean(navigator.serviceWorker.controller);
-  const [runningVersion, availableVersion, endpointHost] = await Promise.all([
+  const [runningVersion, availableVersion, endpoint] = await Promise.all([
     runningServiceWorkerVersion(),
     availableServiceWorkerVersion(),
-    pushEndpointHost(),
+    pushEndpoint(),
   ]);
   // Stale when a worker is in control, we know what version is DEPLOYED, and
   // the running worker isn't it — including a running worker too old to report
@@ -98,8 +98,9 @@ export async function readConnectionStatus(): Promise<ConnectionStatus> {
     runningVersion,
     availableVersion,
     stale,
-    subscribed: endpointHost !== "",
-    endpointHost,
+    subscribed: endpoint !== "",
+    endpointHost: endpoint ? new URL(endpoint).host : "",
+    endpoint,
   };
 }
 

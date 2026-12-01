@@ -565,8 +565,22 @@
 .track { margin:0 .6rem; }.track .lbl.a,.track .lbl.b { background:none; }.track .ticklbl { font-size:10.5px; }.track .lbl { font-size:10.5px; }
 .ev-foot { display:flex; align-items:center; gap:.45rem; flex-wrap:wrap; padding:.75rem 1rem .9rem; margin-top:.6rem; border-top:1px solid var(--kc-line); }.ev-foot button { min-height:2.2rem; padding:.3rem .6rem; border:1px solid var(--hub-border); border-radius:.6rem; background:var(--hub-surface); color:var(--hub-fg); font:650 .8rem var(--kc-body); cursor:pointer; display:inline-flex; align-items:center; gap:.3rem; }.ev-grow { flex:1; }.ev-id { font:.68rem var(--kc-data); color:var(--kc-faint); }
 .ev-note,.ev-foot .ev-note { border:1px dashed var(--hub-border); background:transparent; color:var(--hub-muted); font:600 .78rem var(--kc-body); border-radius:.5rem; padding:.25rem .55rem; cursor:pointer; min-height:2.2rem; display:inline-flex; align-items:center; gap:.3rem; }.ev-note svg { width:.9rem; height:.9rem; }.ev-note.has { border-style:solid; border-color:var(--kc-accent); color:var(--kc-accent); background:var(--kc-accent-soft); }.ev-foot .ev-mark[aria-pressed="true"].ok { border-color:var(--hub-success); color:var(--hub-success); background:var(--kc-good-soft); }.ev-foot .ev-mark[aria-pressed="true"].off { border-color:var(--hub-danger); color:var(--hub-danger); background:var(--kc-crit-soft); }
+.ev-assessment { display:grid; gap:.25rem; padding:.6rem 1rem 0; overflow-wrap:anywhere; }
+.ev-video-variants .ev-seg { margin-inline:1rem; }
+.ev-video-variants .ev-seg button { min-height:2.75rem; }
+.ev-video-variants .ev-video { max-height:28rem; background:#020617; color:#f8fafc; }
+.ev-video-stage { position:relative; }
+.ev-play-video { position:absolute; inset:50% auto auto 50%; transform:translate(-50%,-50%); width:3.25rem; height:3.25rem; border:1px solid rgba(248,250,252,.65); border-radius:50%; background:rgba(2,6,23,.8); color:#f8fafc; font:600 1rem var(--kc-body); cursor:pointer; }
+.ev-video-variants .ev-empty { padding:.75rem 1rem; overflow-wrap:anywhere; }
+.ev-open-video { margin:.15rem 1rem 0; padding:.35rem 0; min-height:2.75rem; border:0; background:transparent; color:var(--hub-primary); font:600 .8rem var(--kc-body); text-align:start; }
+.ev-card > .ev-video-variants { padding-inline:0; }
+@media(max-width:520px){.ev-assessment{padding-inline:.8rem}.ev-video-variants .ev-seg,.ev-open-video{margin-inline:.8rem}}
 
 .ev-open { display:inline-flex; align-items:center; min-height:2.2rem; margin-top:.35rem; padding:.3rem .6rem; border:1px solid var(--hub-border); border-radius:.45rem; background:var(--hub-surface); color:var(--kc-accent); cursor:pointer; }
+.ev-stage-image { display:flex; flex-direction:column; }
+.ev-stage-image > .ev-image[hidden] { display:none; }
+.ev-stage-image > .ev-empty { order:1; padding:.6rem; line-height:1.45; }
+.ev-stage-image > .ev-empty ~ .ev-label { position:static; align-self:flex-start; margin:.6rem .6rem 0; overflow-wrap:anywhere; }
 .track { position:relative; height:2.6rem; margin:0 .4rem; grid-column:1/-1; }.track .axis { position:absolute; left:0; right:0; top:1.05rem; height:1px; background:var(--kc-line); }.track .dot { position:absolute; top:.72rem; width:.72rem; height:.72rem; margin-left:-.36rem; border-radius:50%; opacity:.55; }.track .med { position:absolute; top:.45rem; width:3px; height:1.25rem; margin-left:-1.5px; border-radius:2px; }.track .a { background:var(--kc-side-a); }.track .b { background:var(--kc-side-b); }
 .track .tick { position:absolute; top:.75rem; width:1px; height:.6rem; background:var(--hub-border); }.track .ticklbl { position:absolute; top:1.55rem; transform:translateX(-50%); font:10px var(--kc-data); color:var(--kc-faint); white-space:nowrap; }.track .span { position:absolute; top:1.02rem; height:2px; opacity:.35; }.track .lbl { position:absolute; top:-.35rem; transform:translateX(-50%); font:600 10px var(--kc-data); white-space:nowrap; }.track .lbl.a { color:var(--kc-side-a); }.track .lbl.b { color:var(--kc-side-b); }
 .ev-audio-lanes { display:flex; flex-direction:column; gap:.45rem; }.ev-lane { display:grid; grid-template-columns:minmax(2.6rem,auto) minmax(0,1fr); gap:.4rem .65rem; align-items:center; padding:.55rem; border:1px solid var(--hub-border); border-left:3px solid var(--kc-side-a); border-radius:.6rem; background:var(--hub-surface-muted); color:var(--hub-fg); min-width:0; }.ev-lane.b { border-left-color:var(--kc-side-b); }.ev-lane audio { width:100%; min-width:0; max-width:100%; }.ev-transcript { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:.2rem; }.ev-word { border:0; border-radius:.25rem; padding:.12rem .25rem; background:transparent; color:var(--hub-muted); font-size:.78rem; }.ev-word.now { color:var(--kc-accent); background:var(--kc-accent-soft); }.ev-word.done { color:var(--hub-fg); }.ev-video-controls { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; }.ev-video-controls input[type=range] { flex:1 1 7rem; min-width:5rem; }.ev-transport { min-height:2.2rem; border:1px solid var(--hub-border); border-radius:.45rem; background:var(--hub-surface); color:var(--hub-fg); padding:.3rem .55rem; cursor:pointer; }
@@ -574,35 +588,42 @@
 <style>
   /* A 90-day timeline of many lines needs more room than the kit's 44rem column on a wide screen. */
   body { max-width: 66rem; }
+  .rm-head { padding-block: .75rem 1.4rem; border-bottom: 1px solid var(--hub-border); gap: .8rem; }
+  .rm-head h1 { font: 600 clamp(1.75rem, 5.6vw, 2.65rem)/1.1 Georgia, "Times New Roman", serif; letter-spacing: -.025em; max-width: 28ch; text-wrap: pretty; }
+  .rm-byline { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .65rem; color: var(--hub-muted); font-size: .82rem; }
+  .rm-byline span:first-child { color: var(--hub-fg); font-weight: 650; }
+  .rm-head .kc-lede { color: var(--hub-fg); font-size: 1rem; max-width: 58ch; }
+  .rm-view-options > summary { cursor: pointer; min-height: 2.75rem; line-height: 2.75rem; }
+  .rm-card-timeline { padding: 0 .875rem .75rem; }
+  .rm-card-priority { padding: 0 .875rem .75rem; }
+  @media (max-width: 520px) {
+    .kc-page { gap: 1rem; }
+    .rm-head { padding-block: .5rem .9rem; }
+    .kc-card__nm { white-space: normal; overflow-wrap: anywhere; }
+    .rm-card-priority .kc-weight { padding: .55rem; }
+    .rm-card-priority .kc-seg { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .rm-card-priority .kc-seg button { font-size: .76rem; padding: .35rem .1rem; white-space: normal; overflow-wrap: anywhere; }
+    #sec-lines > .kc-panel { background: transparent; border: 0; box-shadow: none; padding: 0; gap: .5rem; }
+  }
+  .kc-sum .rm-stat-unavailable { font-size: 1.2rem; }
   .rm-alloc-h { display: flex; justify-content: space-between; gap: .5rem; margin-bottom: .4rem; flex-wrap: wrap; align-items: center; }
 </style>
 </head>
 <body>
 <main class="kc-page" id="page">
-  <header class="kc-head">
-    <div class="kc-eyebrow"><b>Portfolio roadmap</b><span data-text="meta.producer">Portfolio steward</span><span id="sent"></span><span class="kc-pill is-info">Status update</span></div>
+  <header class="kc-head rm-head">
+    <div class="rm-byline"><span data-text="meta.producer">Portfolio steward</span><span id="sent"></span></div>
     <h1 data-text="meta.title">Opportunity roadmap</h1>
     <p class="kc-lede" data-text="meta.lede" data-optional></p>
-    <details class="kc-unavailable" id="data-notes"><summary>Data notes</summary><p>Recorded opportunity stages and steps show current plans. First-money ranges and current actionable-milestone ranges are separate saved facts. Missing dates stay blank, and the page does not turn elapsed hours into a payment forecast. The details below identify the records behind each section.</p><p data-text="meta.notice" data-optional></p></details>
   </header>
 
-  <div class="kc-sum" id="sum"></div>
-
-  <section class="kc-sec" id="sec-funnel" aria-labelledby="h-funnel">
-    <div class="kc-sec-head"><div class="kc-sec-row"><span class="kc-eyebrow">Measured evidence</span><span data-src hidden></span></div><h2 id="h-funnel">Work linked to opportunity steps</h2></div>
+  <section class="kc-sec" id="sec-lines" aria-labelledby="roadmap-priorities">
+    <h2 id="roadmap-priorities">Opportunity priorities</h2>
     <div class="kc-panel">
-      <div id="funnel-chart" role="img" aria-label="Measured counts of distinct roadmap steps at each evidence level"></div>
-      <p class="kc-small kc-muted" id="funnel-note">Counts are distinct recorded roadmap steps at each evidence level. Unmatched work is omitted; no conversion rate is inferred.</p>
-    </div>
-  </section>
-
-  <section class="kc-sec" id="sec-lines" aria-label="Opportunities over time">
-    <div class="kc-panel">
-      <div class="kc-controls"><div id="mode" aria-label="What to show"></div><div id="sort" aria-label="Sort"></div></div>
-      <div>
-        <div class="rm-alloc-h"><span class="kc-small kc-muted">Linked delegation elapsed time · trailing 7 days</span><span id="hours-src"></span></div>
-        <div id="alloc" role="img" aria-label="Historical linked delegation elapsed time over the trailing seven days"></div>
-      </div>
+      <details id="view-options" class="rm-view-options">
+        <summary>Timeline and sort options</summary>
+        <div class="kc-controls"><div id="mode" aria-label="What to show"></div><div id="sort" aria-label="Sort"></div></div>
+      </details>
       <div id="view" class="kc-chart kc-tl" aria-label="Timeline of every opportunity: steps, first-money range and today"><svg aria-hidden="true"></svg></div>
       <div class="kc-legend" id="legend"></div>
       <p class="kc-small kc-muted" id="model-note"></p>
@@ -611,6 +632,26 @@
 
   <section class="kc-panel kc-detail" id="detail" aria-live="polite"></section>
   <p class="kc-readonly" id="answer-note"></p>
+  <div class="kc-sum" id="sum"></div>
+
+  <section class="kc-sec" id="sec-funnel" aria-labelledby="h-funnel">
+    <div class="kc-sec-head"><div class="kc-sec-row"><span data-src hidden></span></div><h2 id="h-funnel">Work linked to opportunity steps</h2></div>
+    <div class="kc-panel">
+      <div id="funnel-chart" role="img" aria-label="Measured counts of distinct roadmap steps at each evidence level"></div>
+      <p class="kc-small kc-muted" id="funnel-note">Counts are distinct recorded roadmap steps at each evidence level. Unmatched work is omitted; no conversion rate is inferred.</p>
+    </div>
+  </section>
+
+  <section class="kc-sec" aria-labelledby="h-hours">
+    <h2 id="h-hours">Time spent on opportunities</h2>
+    <div class="kc-panel">
+      <div>
+        <div class="rm-alloc-h"><span class="kc-small kc-muted">Linked delegation elapsed time · trailing 7 days</span><span id="hours-src"></span></div>
+        <div id="alloc" role="img" aria-label="Historical linked delegation elapsed time over the trailing seven days"></div>
+      </div>
+    </div>
+  </section>
+  <details class="kc-unavailable" id="data-notes"><summary>Data notes</summary><p>Recorded opportunity stages and steps show current plans. First-money ranges and current actionable-milestone ranges are separate saved facts. Missing dates stay blank, and the page does not turn elapsed hours into a payment forecast. The details below identify the records behind each section.</p><p data-text="meta.notice" data-optional></p></details>
   <details class="kc-tech" id="tech" hidden><summary>Technical details for the agent that acts</summary><dl class="kc-kv" id="tech-kv"></dl></details>
 </main>
 
@@ -1630,8 +1671,8 @@
   /* ---------- shared evidence viewers (reference.html, adapted to real attachments) ---------- */
   function ev(tag, attrs) { var n = h(tag, attrs); for (var i=2;i<arguments.length;i++) if (arguments[i]) n.appendChild(arguments[i]); return n; }
   function mediaSource(ref) { var x=hub(); if (x && typeof x.asset === "function") { try { return x.asset(ref); } catch (e) {} } return ref; }
-  function unavailableMedia(el, ref) { if(el._evMissing)return;el._evMissing=true;el.hidden=true;var box=ev("div",{class:"ev-empty",text:"Attachment unavailable in this comparison."}),x=hub(),parts=String(ref||"").split("/"),name=parts.shift(),path=parts.join("/");if(x&&typeof x.open==="function"&&name){var b=ev("button",{type:"button",class:"ev-open",text:"Open attachment"});b.addEventListener("click",function(){x.open(name,path);});box.appendChild(b);}if(el.parentNode)el.parentNode.insertBefore(box,el.nextSibling); }
-  function loadMedia(el, ref) { el.addEventListener("error",function(){unavailableMedia(el,ref);});var value=mediaSource(ref);if(value&&typeof value.then==="function"){value.then(function(url){if(url)el.src=url;else unavailableMedia(el,ref);},function(){unavailableMedia(el,ref);});}else if(value)el.src=value;else unavailableMedia(el,ref); }
+  function unavailableMedia(el, ref, hasViewer) { if(el._evMissing)return;el._evMissing=true;el.hidden=true;var box=ev("div",{class:"ev-empty",text:"Attachment unavailable in this comparison."}),x=hub(),parts=String(ref||"").split("/"),name=parts.shift(),path=parts.join("/");if(!hasViewer&&x&&typeof x.open==="function"&&name){var b=ev("button",{type:"button",class:"ev-open",text:"Open attachment"});b.addEventListener("click",function(){x.open(name,path);});box.appendChild(b);}if(el.parentNode)el.parentNode.insertBefore(box,el.nextSibling); }
+  function loadMedia(el, ref, hasViewer) { function unavailable(){unavailableMedia(el,ref,hasViewer);}el.addEventListener("error",unavailable);var value=mediaSource(ref);if(value&&typeof value.then==="function"){value.then(function(url){if(url)el.src=url;else unavailable();},unavailable);}else if(value)el.src=value;else unavailable(); }
   function evidenceSeg(options, current, pick) {
     var el = ev("div", { class: "ev-seg", role: "group", "aria-label": "View" });
     options.forEach(function (o) { var b = ev("button", { type: "button", text: o[1], "aria-pressed": String(o[0] === current) }); b.addEventListener("click", function () { current = o[0]; el.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); pick(current); }); el.appendChild(b); });
@@ -1669,7 +1710,55 @@
     function select(next){var current=active;active=next;var pos=audios[current].currentTime||0;audios[next].currentTime=pos;audios[next].dispatchEvent(new Event("timeupdate"));audios.forEach(function(a,i){a.muted=i!==next;});}
     return root;
   }
+  function videoAttachmentRef(ref) {
+    return typeof ref === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}\/[^\\?#:\x00-\x1f]+$/.test(ref) && ref.split("/").every(function (part) {
+      return part && part !== "." && part !== "..";
+    }) ? ref : null;
+  }
+  function videoVariants(spec) {
+    var root = ev("div", { class: "ev-stage ev-video-variants" });
+    var sides = [spec.sides.a, spec.sides.b];
+    var pick = evidenceSeg(sides.map(function (side, index) { return [index, side.label]; }), 0, select);
+    pick.setAttribute("aria-label", "Choose a clip to watch");
+    root.appendChild(pick);
+    var bridge = hub();
+    var panels = sides.map(function (side) {
+      var source = videoAttachmentRef(side.src);
+      var video = ev("video", { class: "ev-video", controls: true, playsinline: true, preload: "metadata", "aria-label": "Watch " + side.label, "data-no-packet-swipe": true });
+      var play = ev("button", { type: "button", class: "ev-play-video", "aria-label": "Play " + side.label, text: "▶", hidden: true });
+      play.addEventListener("click", function () {
+        video.play().then(function () { video.focus(); }, function () {});
+      });
+      video.addEventListener("loadedmetadata", function () { play.hidden = !video.paused; });
+      video.addEventListener("play", function () { play.hidden = true; });
+      video.addEventListener("pause", function () { play.hidden = !video.readyState; });
+      video.addEventListener("ended", function () { play.hidden = false; });
+      video.addEventListener("error", function () { play.hidden = true; });
+      var open = source && bridge && typeof bridge.open === "function" ? ev("button", {
+        type: "button", class: "ev-open-video", "data-hub-open": source, text: "Open " + side.label + " in viewer"
+      }) : null;
+      var stage = ev("div", { class: "ev-video-stage" }, video, play);
+      var panel = ev("div", { class: "ev-video-panel" }, stage, open);
+      root.appendChild(panel);
+      return { element: panel, video: video, source: source, loaded: false, hasViewer: !!open };
+    });
+    function select(index) {
+      panels.forEach(function (panel, i) {
+        panel.element.hidden = i !== index;
+        if (panel.element.hidden) panel.video.pause();
+      });
+      var panel = panels[index];
+      if (!panel.loaded) {
+        panel.loaded = true;
+        if (panel.source) loadMedia(panel.video, panel.source, panel.hasViewer);
+        else unavailableMedia(panel.video, null);
+      }
+    }
+    select(0);
+    return root;
+  }
   function videoViewer(spec) {
+    if (spec.individualPlayback) return videoVariants(spec);
     var root=ev("div",{class:"ev-stage ev-video-viewer"}),pair=ev("div",{class:"ev-pair"}),vids=[],playing=false,rate=1;root.appendChild(pair);
     [spec.sides.a,spec.sides.b].forEach(function(side){var v=ev("video",{preload:"metadata",playsinline:"",class:"ev-video"});pair.appendChild(ev("div",{class:"ev-media-side"},ev("strong",{text:side.label}),v));vids.push(v);loadMedia(v,side.src);});
     var maxDur=Math.max(Number(spec.sides.a.duration)||0,Number(spec.sides.b.duration)||0),fps=Math.min(Number(spec.sides.a.fps)||24,Number(spec.sides.b.fps)||24),scrub=ev("input",{type:"range",min:"0",max:"1000",value:"0","aria-label":"Video comparison position"}),play=ev("button",{type:"button",class:"ev-transport",text:"▶ Play"}),speed=evidenceSeg([[1,"1×"],[.25,"¼×"]],1,function(v){rate=Number(v);vids.forEach(function(x){x.playbackRate=rate;});}),controls=ev("div",{class:"ev-video-controls"});controls.appendChild(play);controls.appendChild(scrub);controls.appendChild(speed);var back=ev("button",{type:"button",class:"ev-transport",text:"‹ frame"}),forward=ev("button",{type:"button",class:"ev-transport",text:"frame ›"});controls.appendChild(back);controls.appendChild(forward);root.appendChild(controls);
@@ -1691,15 +1780,16 @@
   function evWho(key){var w=EV_WHO[key]||EV_WHO.agent,el=ev("span",{class:"ev-who "+w.c});el.innerHTML=w.svg;el.appendChild(ev("span",{text:w.t}));return el;}
   function evNoteButton(key,label,cls){var b=ev("button",{type:"button",class:cls||"ev-note","data-note-key":key,"aria-label":"Add a note on "+label});b.innerHTML=EV_NOTE_SVG;b.appendChild(ev("span",{text:"Note"}));b.addEventListener("click",function(){var x=hub();if(x&&typeof x.note==="function")x.note(key,label);});return b;}
   function evFact(v){if(v===null||v===undefined)return "–";if(typeof v==="object")return JSON.stringify(v);return String(v);}
-  function evCard(r,opts){opts=opts||{};var decision=opts.mode==="decision",sides=r.sides||{},la=(sides.a&&sides.a.label)||"A",lb=(sides.b&&sides.b.label)||"B",vd=r.verdict||{};
+  function evCard(r,opts){opts=opts||{};var decision=opts.mode==="decision",presentation=decision&&opts.presentation,sides=r.sides||{},la=(sides.a&&sides.a.label)||"A",lb=(sides.b&&sides.b.label)||"B",vd=r.verdict||{};
     var kick=ev("div",{class:"ev-kick"},ev("span",{class:"ev-pill",text:EV_FORMAT[r.format]||r.format}));if(r.workstream)kick.appendChild(ev("span",{class:"ev-tag",text:r.workstream}));kick.appendChild(evWho(decision?"operator":r.decidedBy));
     var verdict=ev("p",{class:"ev-verdict"});if(decision&&vd.recommendation){verdict.appendChild(ev("b",{text:"Recommended: "}));verdict.appendChild(document.createTextNode(vd.recommendation));}else{if(vd.headline)verdict.appendChild(ev("b",{text:vd.headline+" "}));verdict.appendChild(document.createTextNode(vd.text||""));}
-    var card=ev("article",{class:"ev-card","data-format":r.format,"data-who":r.decidedBy,"data-evidence-id":r.id},ev("header",{class:"ev-head"},kick,ev("h2",{text:r.title}),verdict));
-    if(sides.a&&sides.b){var spec={sides:sides,items:r.items||[],la:la,lb:lb};card.appendChild(r.format==="image"?imageViewer(spec):r.format==="audio"?audioViewer(spec):r.format==="video"?videoViewer(spec):r.format==="text"?textViewer(spec):r.format==="fields"?fieldsViewer(spec):r.format==="ui"?uiViewer(spec):measureViewer(spec));}
+    var card=ev("article",{class:"ev-card","data-format":r.format,"data-who":r.decidedBy,"data-evidence-id":r.id},ev("header",{class:"ev-head"},presentation?null:kick,ev("h2",{text:r.title}),presentation?null:verdict));
+    if(sides.a&&sides.b){var spec={sides:sides,items:r.items||[],la:la,lb:lb,individualPlayback:!!presentation};card.appendChild(r.format==="image"?imageViewer(spec):r.format==="audio"?audioViewer(spec):r.format==="video"?videoViewer(spec):r.format==="text"?textViewer(spec):r.format==="fields"?fieldsViewer(spec):r.format==="ui"?uiViewer(spec):measureViewer(spec));}
+    if(presentation){card.appendChild(ev("div",{class:"ev-assessment"},verdict,vd.recommendation&&vd.text?ev("p",{class:"kc-small kc-muted",text:vd.text}):null));}
     if(r.facts&&r.facts.length){var tb=ev("tbody");r.facts.forEach(function(f){tb.appendChild(ev("tr",{},ev("th",{scope:"row",text:f.label}),ev("td",{class:f.win==="a"?"win":null,text:evFact(f.a)}),ev("td",{class:f.win==="b"?"win":null,text:evFact(f.b)})));});card.appendChild(ev("div",{class:"ev-tablewrap"},ev("table",{class:"ev-facts"},ev("thead",{},ev("tr",{},ev("th",{text:""}),ev("th",{class:"a",scope:"col",text:la}),ev("th",{class:"b",scope:"col",text:lb}))),tb)));}
-    var lines=(r.method||[]).concat((r.limits||[]).map(function(x){return "Limit: "+x;}));if(lines.length){var ul=ev("ul");lines.forEach(function(x){ul.appendChild(ev("li",{text:x}));});card.appendChild(ev("details",{class:"ev-how"},ev("summary",{text:"How it was judged"}),ul));}
+    var lines=(r.method||[]).concat((r.limits||[]).map(function(x){return "Limit: "+x;}));if(lines.length){var ul=ev("ul");lines.forEach(function(x){ul.appendChild(ev("li",{text:x}));});card.appendChild(ev("details",{class:"ev-how"},ev("summary",{text:presentation?"Evidence details":"How it was judged"}),ul));}
     var foot=ev("footer",{class:"ev-foot"});if(!decision){var ok=ev("button",{type:"button",class:"ev-mark ok","aria-pressed":"false",text:"✓ Looks right"}),off=ev("button",{type:"button",class:"ev-mark off","aria-pressed":"false",text:"Something’s off"});var mark=function(btn,other,value){var active=btn.getAttribute("aria-pressed")==="true";btn.setAttribute("aria-pressed",String(!active));other.setAttribute("aria-pressed","false");if(active)answer.remove("evidence."+r.id);else answer.set("evidence."+r.id,r.title,value);if(value==="off"&&!active&&hub()&&typeof hub().note==="function")hub().note("evidence."+r.id,r.title+" (what’s off?)");};ok.addEventListener("click",function(){mark(ok,off,"looks-right");});off.addEventListener("click",function(){mark(off,ok,"off");});foot.appendChild(ok);foot.appendChild(off);}
-    foot.appendChild(evNoteButton("evidence."+r.id,r.title));foot.appendChild(ev("span",{class:"ev-grow"}));foot.appendChild(ev("span",{class:"ev-id",text:r.id}));card.appendChild(foot);return card;}
+    foot.appendChild(evNoteButton("evidence."+r.id,r.title));if(!presentation){foot.appendChild(ev("span",{class:"ev-grow"}));foot.appendChild(ev("span",{class:"ev-id",text:r.id}));}card.appendChild(foot);return card;}
   function renderEvidence(target, records, opts){clear(target);(records||[]).forEach(function(r){target.appendChild(evCard(r,opts));});}
 
   window.HubCharts = Object.freeze({
@@ -1777,7 +1867,7 @@
     TARGETS.slice(0, 2).forEach(function (t) { cells.push([String(sh.filter(function (l) { return gateNow(l).from <= ms(t.t); }).length), "saved ranges start by " + fmt.date(t.t) + " (conditional ranges are marked)", "var(--hub-fg)"]); });
     cells.push([ELAPSED7D === null ? "Unknown" : fmt.n(ELAPSED7D) + " h", "linked elapsed · trailing 7 days", "var(--hub-fg)"]);
     var box = K.clear($("sum"));
-    cells.slice(0, 4).forEach(function (c) { var d = h("div", { class: "kc-stat" }, box); var b = h("span", { class: "kc-stat__big", text: c[0] }, d); b.style.color = c[2]; h("span", { class: "kc-stat__lbl", text: c[1] }, d); });
+    cells.slice(0, 4).forEach(function (c) { var d = h("div", { class: "kc-stat" }, box); var b = h("span", { class: "kc-stat__big", text: c[0] }, d); if (c[0] === "Unknown") b.classList.add("rm-stat-unavailable"); b.style.color = c[2]; h("span", { class: "kc-stat__lbl", text: c[1] }, d); });
     var measured = L.filter(function (l) { return K.num(l.elapsed7d) && l.elapsed7d > 0; });
     if (ELAPSED7D === null || !measured.length) K.unavailable($("alloc"), (D.hours || {}).source || { status: "unavailable", note: "No linked elapsed time is available." }, "Linked elapsed time");
     else K.proportion($("alloc"), { parts: measured.map(function (l) { return { label: l.id + " · " + l.name, value: l.elapsed7d, tone: l.tone }; }), unit: "h / 7d", legendEl: null, labelMin: 0.07 });
@@ -1827,13 +1917,15 @@
       if (l.w !== NORMAL) h("span", { class: "kc-wtag " + ((WF[l.w] || 0) ? "is-up" : "is-off"), text: WL[l.w] }, right);
       var dots = h("span", { class: "kc-dots", "aria-label": "Stage " + (STAGES[l.stage] || l.stage) }, right);
       STAGES.forEach(function (_, k) { h("i", { class: k <= l.stage ? "is-on" : "" }, dots); });
-      var cw = W - 30, x = function (t) { return ((t - T0) / (END - T0)) * cw; }, holder = h("div", { class: "kc-chart" }, hd);
+      if (open) fillPriority(h("div", { class: "rm-card-priority" }, c), l);
+      var timeline = h("div", { class: "rm-card-timeline" }, c);
+      var cw = W - 30, x = function (t) { return ((t - T0) / (END - T0)) * cw; }, holder = h("div", { class: "kc-chart" }, timeline);
       var svg = s("svg", { viewBox: "-2 -14 " + (cw + 4) + " 46", width: cw + 4, height: 46, role: "img", "aria-label": l.id + " timeline" }, holder);
       var hid = "rm-hatch-" + idx; K.hatchDefs(svg, hid);
       months(svg, x, [-14, -14, 30], "");
       K.roadmapMarks(s("g", {}, svg), rowMarks(l), x, 8, 9, END, hid);
       K.refLines(svg, x, -4, 20, REFS, false);
-      var sub = h("div", { class: "kc-card__sub" }, hd);
+      var sub = h("div", { class: "kc-card__sub" }, timeline);
       h("span", { text: STAGES[l.stage] || "" }, sub);
       h("span", { text: showGate(l) ? (gateNow(l).ifLaunchedNow ? "Conditional first-money range · " : "First money · ") + gateNow(l).label + ": " + fmt.date(gateNow(l).from) + "–" + (gateNow(l).to >= END ? "later" : fmt.date(gateNow(l).to)) : l.milestoneGate ? (l.milestoneGate.ifLaunchedNow ? "Conditional current milestone · " : "Current milestone · ") + l.milestoneGate.label + ": " + fmt.date(l.milestoneGate.from) + "–" + (l.milestoneGate.to >= END ? "later" : fmt.date(l.milestoneGate.to)) : (WF[l.w] || 0) === 0 ? "Paused" : !l.plan ? "No dated plan" : l.noMoneyDate || "No money date" }, sub);
       var pick = function () { sel = open ? "" : l.id; render(); };
@@ -1841,6 +1933,18 @@
       hd.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
       if (open) fillDetail(h("div", { class: "kc-card__detail kc-detail is-one" }, c), l, true);
     });
+  }
+  function fillPriority(el, l) {
+    var wt = h("div", { class: "kc-weight" }, el), wh = h("div", { style: "display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;align-items:center" }, wt);
+    h("h3", { style: "font-size:.9rem", text: "Priority" }, wh);
+    var segEl = h("div", { "aria-label": "Weight for " + l.id }, wh);
+    K.seg(segEl, WEIGHTS.map(function (w) { return { value: w.key, label: w.label }; }), l.w, function (v) {
+      l.w = v;
+      if (v === l.w0) K.answer.remove("weight." + l.id); else K.answer.set("weight." + l.id, l.id + ": " + WL[v], v);
+      render();
+    });
+    var eff = h("p", { class: "kc-effect" }, wt);
+    eff.textContent = "Your choice sets the priority for the steward’s next plan. The timeline shows the dates already on record.";
   }
   function fillDetail(el, l, compact) {
     K.clear(el);
@@ -1853,16 +1957,7 @@
       STAGES.forEach(function (st, k) { h("i", { class: k <= l.stage ? "is-on" : "", title: st }, ld); });
       h("div", { class: "kc-small kc-muted", style: "margin-top:.25rem;font-family:var(--kc-data)", text: "Stage: " + (STAGES[l.stage] || l.stage) }, hr);
     }
-    var wt = h("div", { class: "kc-weight" }, el), wh = h("div", { style: "display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;align-items:center" }, wt);
-    h("h3", { style: "font-size:.9rem", text: "Weight" }, wh);
-    var segEl = h("div", { "aria-label": "Weight for " + l.id }, wh);
-    K.seg(segEl, WEIGHTS.map(function (w) { return { value: w.key, label: w.label }; }), l.w, function (v) {
-      l.w = v;
-      if (v === l.w0) K.answer.remove("weight." + l.id); else K.answer.set("weight." + l.id, l.id + ": " + WL[v], v);
-      render();
-    });
-    var eff = h("p", { class: "kc-effect" }, wt);
-    eff.textContent = "This choice is saved for the next steward planning order. It does not change the recorded plan shown above.";
+    if (!compact) fillPriority(el, l);
     var left = h("div", { class: "kc-box" }, el);
     h("h3", { text: "Steps to first money" }, left);
     var flow = h("div", { class: "kc-flow" }, left);
@@ -1911,10 +2006,16 @@
   } else {
     K.unavailable($("sec-funnel").querySelector(".kc-panel"), FUNNEL, "The measured opportunity funnel");
   }
+  var layoutWide = null;
   function render() {
     summary();
     var W = Math.round(view.clientWidth); if (!W) return;
-    if (W < 640) { drawCards(W); $("detail").hidden = true; }
+    var wide = W >= 640;
+    if (wide !== layoutWide) {
+      $("view-options").open = wide;
+      layoutWide = wide;
+    }
+    if (!wide) { drawCards(W); $("detail").hidden = true; }
     else { drawWide(W); var l = L.filter(function (z) { return z.id === sel; })[0] || L[0]; if (!l) return; sel = l.id; $("detail").hidden = false; fillDetail($("detail"), l, false); }
   }
   if (!SPAN_OK) L = [];

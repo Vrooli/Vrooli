@@ -12,6 +12,7 @@ import (
 	"github.com/vrooli/api-core/databasetest"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/routing"
 	routingconnect "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/routing/routing_v1connect"
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/shared"
 
 	routingH "notification-hub/handlers/routing"
 	"notification-hub/internal/hub"
@@ -49,8 +50,10 @@ func TestConfiguredRecipientCanReadChannelStatusWithoutIdentity(t *testing.T) {
 	require.NoError(t, err)
 	response, err := client.ChannelsStatus(ctx, connect.NewRequest(&v1.ChannelsStatusRequest{MachineId: "another-unconfigured-id"}))
 	require.NoError(t, err)
-	require.Len(t, response.Msg.GetChannels(), 1)
+	require.Len(t, response.Msg.GetChannels(), 2)
 	require.Equal(t, "configured-machine", response.Msg.GetChannels()[0].GetMachineId(), "configured target identity remains authoritative")
+	require.Equal(t, "local", response.Msg.GetChannels()[1].GetMachineId())
+	require.Equal(t, shared.ChannelDisposition_CHANNEL_DISPOSITION_NOT_CONFIGURED, response.Msg.GetChannels()[1].GetDisposition())
 	require.NoError(t, serviceDB.QueryRowContext(ctx, `SELECT COUNT(*) FROM machine_channel_status`).Scan(&count))
 	require.Equal(t, 2, count, "unknown request IDs must not be persisted when configured targets exist")
 }

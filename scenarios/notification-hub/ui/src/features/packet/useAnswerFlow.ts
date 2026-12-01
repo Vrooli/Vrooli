@@ -4,7 +4,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import type { Ask } from "@vrooli/proto-types/notification-hub/v1/conversations/conversations_pb";
 
 import { conversationsClient } from "../../api/notifications";
-import { REASON_ASK_CHANGED, hasHubReason } from "./hubError";
+import { REASON_ASK_CHANGED, answerRevision, hasHubReason } from "./hubError";
 import { blockerFor, buildAnswer, type AnswerPayload } from "./model/answer";
 import type { PacketDraft } from "./model/draft";
 import { clearAskAttempt, clearAskDraft, readAskAttempt, writeAskAttempt } from "./model/draftStore";
@@ -66,11 +66,11 @@ export function useAnswerFlow({ ask, subject, attemptSubject, draft }: { ask: As
     mutationFn: (payload: AnswerPayload) => {
       const { attachments, ...answer } = payload;
       return conversationsClient.answer({
-      askId: ask.id,
-      ...answer,
-      images: payload.images.map((image) => ({ ...image, sizeBytes: BigInt(image.sizeBytes) })),
-      ...(attachments?.length ? { attachments: attachments.map((file) => ({ ...file, sizeBytes: BigInt(file.sizeBytes) })) } : {}),
-    });
+        askId: ask.id,
+        ...answer,
+        images: payload.images.map((image) => ({ ...image, sizeBytes: BigInt(image.sizeBytes) })),
+        ...(attachments?.length ? { attachments: attachments.map((file) => ({ ...file, sizeBytes: BigInt(file.sizeBytes) })) } : {}),
+      }, answerRevision(ask.revisionCount));
     },
     // A successful mutation response is not the displayed terminal state.
     // Confirm the saved answer from the recipient-scoped read path first.

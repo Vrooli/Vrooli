@@ -36,6 +36,8 @@ var (
 	// briefPattern is the absolute path of an example's packet brief.
 	briefPattern   = regexp.MustCompile(`/[^\s"']*/work/`)
 	versionPattern = regexp.MustCompile(`\(HTTP \d+\)`)
+	// The generated summary includes timestamps with variable fractional precision.
+	summarySizePattern = regexp.MustCompile(`("name": "decision-summary\.html",[^{}]*?"size_bytes": ")\d+(")`)
 )
 
 // canonicalJSON lays JSON documents out the same way on every run: the Go JSON
@@ -96,6 +98,7 @@ func stable(text string) string {
 	text = sourcePattern.ReplaceAllString(text, `"source_path": "<path>"`)
 	text = hostPattern.ReplaceAllString(text, `"source_host": "<host>"`)
 	text = briefPattern.ReplaceAllString(text, "<home>/work/")
+	text = summarySizePattern.ReplaceAllString(text, `${1}<bytes>${2}`)
 	return text
 }
 

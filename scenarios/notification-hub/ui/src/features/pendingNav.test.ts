@@ -119,12 +119,9 @@ describe("initPendingNavigation", () => {
     const assign = setLocation(HUB);
     mockCache();
     let consumeLaunch: ((params: { targetURL?: string }) => void) | undefined;
-    vi.stubGlobal("navigator", {
-      serviceWorker: { addEventListener: () => {}, removeEventListener: () => {} },
-      launchQueue: {
-        setConsumer: (consumer: (params: { targetURL?: string }) => void) => {
-          consumeLaunch = consumer;
-        },
+    vi.stubGlobal("launchQueue", {
+      setConsumer: (consumer: (params: { targetURL?: string }) => void) => {
+        consumeLaunch = consumer;
       },
     });
     const dispose = initPendingNavigation();
@@ -142,12 +139,9 @@ describe("initPendingNavigation", () => {
     setVisibility("hidden");
     const store = mockCache();
     let consumeLaunch: ((params: { targetURL?: string }) => void) | undefined;
-    vi.stubGlobal("navigator", {
-      serviceWorker: { addEventListener: () => {}, removeEventListener: () => {} },
-      launchQueue: {
-        setConsumer: (consumer: (params: { targetURL?: string }) => void) => {
-          consumeLaunch = consumer;
-        },
+    vi.stubGlobal("launchQueue", {
+      setConsumer: (consumer: (params: { targetURL?: string }) => void) => {
+        consumeLaunch = consumer;
       },
     });
     const dispose = initPendingNavigation();
@@ -163,6 +157,53 @@ describe("initPendingNavigation", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(assign).toHaveBeenCalledWith(targetURL);
     expect(store.has("/__pending_nav")).toBe(false);
+    dispose();
+  });
+
+  it("waits for a hidden launch's cache write when focus arrives immediately", async () => {
+    const assign = setLocation(HUB);
+    setVisibility("hidden");
+    const store = mockCache();
+    const cache = await caches.open("notification-hub-pending-nav");
+    const put = cache.put.bind(cache);
+    let finishWrite!: () => void;
+    const gate = new Promise<void>((resolve) => { finishWrite = resolve; });
+    cache.put = async (...args: Parameters<Cache["put"]>) => {
+      await gate;
+      return put(...args);
+    };
+    let consumeLaunch!: (params: { targetURL?: string }) => void;
+    vi.stubGlobal("launchQueue", { setConsumer: (consumer: typeof consumeLaunch) => { consumeLaunch = consumer; } });
+    const dispose = initPendingNavigation();
+    const targetURL = `${HUB}asks/racing-launch`;
+
+    consumeLaunch({ targetURL });
+    setVisibility("visible");
+    window.dispatchEvent(new Event("focus"));
+    window.dispatchEvent(new Event("pageshow"));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(assign).not.toHaveBeenCalled();
+    finishWrite();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(assign).toHaveBeenCalledTimes(1);
+    expect(assign).toHaveBeenCalledWith(targetURL);
+    expect(store.has("/__pending_nav")).toBe(false);
+    dispose();
+  });
+
+  it("keeps a hidden launch in memory when Cache Storage is unavailable", async () => {
+    const assign = setLocation(HUB);
+    setVisibility("hidden");
+    vi.stubGlobal("caches", undefined);
+    let consumeLaunch!: (params: { targetURL?: string }) => void;
+    vi.stubGlobal("launchQueue", { setConsumer: (consumer: typeof consumeLaunch) => { consumeLaunch = consumer; } });
+    const dispose = initPendingNavigation();
+    const targetURL = `${HUB}asks/no-cache`;
+    consumeLaunch({ targetURL });
+    setVisibility("visible");
+    window.dispatchEvent(new Event("focus"));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(assign).toHaveBeenCalledWith(targetURL);
     dispose();
   });
 

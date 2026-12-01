@@ -75,7 +75,7 @@ describe("Delivery overview", () => {
       ["Pending", "Accepted for processing"],
       ["Held", "Waiting on a routing policy"],
       ["Routed", "A channel was selected"],
-      ["Delivered", "A delivery adapter accepted the payload"],
+      ["Accepted by delivery service", "The delivery service accepted the notification"],
       ["Failed", "The attempts did not succeed"],
       ["Unroutable", "No eligible target was found"],
       ["Suppressed", "Intentionally not sent"],

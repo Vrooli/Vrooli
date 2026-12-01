@@ -46,7 +46,7 @@ describe("Apps on your devices", () => {
     expect(confirm).toHaveTextContent("Show Web Console notifications in Chimesail on iPhone?");
     expect(hub.appDeliveryClient.removeDeviceApp).not.toHaveBeenCalled();
     await user.click(within(confirm).getByRole("button", { name: "Use Chimesail instead" }));
-    expect(await screen.findByTestId(selectors.deviceApps.message)).toHaveTextContent("Web Console notifications on iPhone now arrive in Chimesail.");
+    expect(await screen.findByTestId(selectors.deviceApps.message)).toHaveTextContent("Web Console notifications on iPhone are now routed through Chimesail.");
     expect(hub.appDeliveryClient.removeDeviceApp).toHaveBeenCalledWith({ subscriptionId: "a1" });
     expect(screen.queryByTestId(selectors.deviceApps.removeButton)).not.toBeInTheDocument();
   });
@@ -72,5 +72,15 @@ describe("Apps on your devices", () => {
     hub.reset({ deviceApps: [] });
     renderWithProviders(<DeviceAppsPanel />);
     expect(await screen.findByText(en.reach.deviceApps.empty)).toBeInTheDocument();
+  });
+
+  it("explains that Chimesail must be enrolled on the same device before switching", async () => {
+    const devices = apps().map((device) => device.group === "iphone"
+      ? { ...device, apps: device.apps.filter((app) => app.scenario) }
+      : device);
+    hub.reset({ deviceApps: devices });
+    renderWithProviders(<DeviceAppsPanel />);
+    expect(await screen.findByText(en.reach.deviceApps.enableChimesailFirst)).toBeInTheDocument();
+    expect(screen.queryByTestId(selectors.deviceApps.removeButton)).not.toBeInTheDocument();
   });
 });
