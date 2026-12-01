@@ -76,7 +76,9 @@ func protoPartial(value *sttchain.PartialEvent) *sttv1.TranscribeStreamEvent {
 	if value == nil {
 		return nil
 	}
-	return &sttv1.TranscribeStreamEvent{Event: &sttv1.TranscribeStreamEvent_Partial{Partial: &sttv1.StreamPartial{Text: value.Text}}}
+	return &sttv1.TranscribeStreamEvent{Event: &sttv1.TranscribeStreamEvent_Partial{Partial: &sttv1.StreamPartial{
+		Text: value.Text, SegmentLocal: value.SegmentLocal,
+	}}}
 }
 
 func protoSegment(value *sttchain.SegmentEvent) *sttv1.TranscribeStreamEvent {

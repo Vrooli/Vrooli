@@ -8,17 +8,32 @@ const listVoicesRpc = vi.fn();
 const getStatusRpc = vi.fn();
 
 vi.mock("@connectrpc/connect", () => ({
-  createClient: () => ({
-    synthesize: (req: unknown) => synthesizeRpc(req),
+  createClient: (_schema: unknown, transport: unknown) => ({
+    synthesize: (req: unknown, options: unknown) => synthesizeRpc(req, options, transport),
     listVoices: (req: unknown) => listVoicesRpc(req),
     getStatus: (req: unknown) => getStatusRpc(req),
   }),
 }));
 
-import { synthesize, listVoices, getStatus } from "./tts";
+import { getStatus, listVoices, synthesize } from "./tts";
+import { mediaTransport } from "../api/client";
 
 beforeEach(() => {
   vi.clearAllMocks();
+});
+
+describe("hosted synthesis", () => {
+  it("sends the exact operation ID and explicit Vrooli destination only for hosted synthesis", async () => {
+    const { signal } = new AbortController();
+    const operation = "00000000-0000-4000-8000-000000047505";
+    synthesizeRpc.mockResolvedValue({ audio: new Uint8Array(), providerTier: ProviderTier.VROOLI });
+    await synthesize("preview", "voice.neutral.default", 1, "wav", signal, operation);
+    expect(synthesizeRpc).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ text: "preview", voice: "voice.neutral.default" }),
+      { signal, headers: { "X-Audio-Processing-Destination": "vrooli", "X-Audio-Operation-ID": operation } },
+      mediaTransport,
+    );
+  });
 });
 
 describe("synthesize", () => {
@@ -68,6 +83,13 @@ describe("synthesize", () => {
     synthesizeRpc.mockRejectedValue(new Error("synth down"));
     const r = await synthesize("t", "v");
     expect(r.ok).toBe(false);
+  });
+
+  it("sends synthesis through the binary media transport with the caller signal", async () => {
+    const { signal } = new AbortController();
+    synthesizeRpc.mockResolvedValue({ audio: new Uint8Array(), providerTier: ProviderTier.LOCAL });
+    await synthesize("preview", "voice", 1, "wav", signal);
+    expect(synthesizeRpc).toHaveBeenCalledWith(expect.objectContaining({ text: "preview" }), { signal }, mediaTransport);
   });
 });
 

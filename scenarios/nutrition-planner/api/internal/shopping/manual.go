@@ -312,7 +312,7 @@ func (r *sqliteRepository) ManualList(ctx context.Context, workspaceID string) (
 			remaining = decimalx.KnownInt(0)
 		}
 		line := Line{Key: item.Key, Label: item.Label, Need: quantity.String() + " " + item.Unit,
-			Missing: remaining.String() + " " + item.Unit, Unit: item.Unit, PickupAmount: remaining.String(), ItemID: item.Key, Manual: true, Aisle: item.Aisle, ManualRemoved: item.Removed}
+			Missing: remaining.String() + " " + item.Unit, Amount: quantity, Unit: item.Unit, PickupAmount: remaining.String(), ItemID: item.Key, Manual: true, Aisle: item.Aisle, ManualRemoved: item.Removed}
 		if !fulfilled.IsZero() {
 			line.ManualFulfilled = fulfilled.String() + " " + item.Unit
 		}

@@ -130,6 +130,9 @@ func measuredCohortClips(clips []intcorpus.Clip, report inteval.EvalReport) []in
 func assessQualityCell(clips []intcorpus.Clip, cell inteval.StrategyReport, measured bool, cohort intcorpus.QualityCohortReport, build string) (bool, []trustfloor.CorpusQualityMetric, []string) {
 	reasons := append([]string(nil), cohort.Reasons...)
 	reasons = qualityCellPrerequisiteReasons(reasons, cell, measured, build)
+	if reason := cell.IncompleteReason(); reason != "" {
+		return false, nil, append(reasons, reason)
+	}
 	byID := make(map[string]intcorpus.Clip, len(clips))
 	for _, clip := range clips {
 		byID[clip.ID] = clip

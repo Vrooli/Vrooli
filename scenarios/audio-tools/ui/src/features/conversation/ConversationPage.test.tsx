@@ -21,6 +21,7 @@ vi.mock("@vrooli/audio-capture-browser", () => ({
     bargeIn = vi.fn();
     mute = vi.fn();
     close = vi.fn();
+    readonly interruptEndsSession = legacyInterrupt;
 
     constructor(readonly options: GPTLiveSessionOptions) {
       clients.push(this);
@@ -38,6 +39,7 @@ type TestClient = {
 
 const clients: TestClient[] = [];
 let startup: Promise<void>;
+let legacyInterrupt: boolean;
 let navigationGuard: AppNavigationGuard | null;
 const availability = vi.mocked(getConversationAvailability);
 const copy = strings.conversation;
@@ -106,6 +108,7 @@ beforeEach(() => {
   clients.length = 0;
   availability.mockReset().mockResolvedValue(ready);
   startup = Promise.resolve();
+  legacyInterrupt = false;
   navigationGuard = null;
 });
 
@@ -217,11 +220,20 @@ describe("Conversation", () => {
     expect(screen.getByText(response)).toBeInTheDocument();
   });
 
-  it("requires fresh consent and opens a new client when interrupted context is unconfirmed", async () => {
+  it.each([false, true])("requires fresh consent after an unconfirmed interrupt with legacy mode %s", async (legacy) => {
+    legacyInterrupt = legacy;
     renderConversation();
     const old = await start();
     await screen.findByText(copy.live);
-    deliver(old, { Type: "audio_response_context_unconfirmed" });
+    if (legacy) {
+      expect(control(copy.interrupt)).toHaveAccessibleDescription(copy.interruptEndsSession);
+      fireEvent.click(control(copy.interrupt));
+      expect(old.bargeIn).toHaveBeenCalledOnce();
+      deliver(old, { Type: "closed", Closed: { Reason: "interrupted-context-unconfirmed" } });
+    } else {
+      expect(screen.queryByText(copy.interruptEndsSession)).toBeNull();
+      deliver(old, { Type: "audio_response_context_unconfirmed" });
+    }
     expect(screen.getByRole("status")).toHaveTextContent(copy.contextUnconfirmed);
     expect(old.close).toHaveBeenCalledOnce();
     expect(receipt()).toHaveFocus();

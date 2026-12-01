@@ -15,6 +15,20 @@ describe("caption export", () => {
     expect(transcriptWebVtt("Timed speech.", [], 2, true)).toBeNull();
   });
 
+  it("exports the transcript's spelling, spaces, and punctuation rather than provider tokens", () => {
+    const timings = [span(" first", 0.5, 0.9), span(" cross", 1, 1.4), span("wind", 1.4, 1.8), span(" then", 4, 4.4), span(" home", 4.4, 5)];
+    expect(transcriptWebVtt("First cross wind! Then ‘home’.", timings, 5)).toBe(
+      "WEBVTT\n\n00:00:00.500 --> 00:00:01.800\nFirst cross wind!\n\n00:00:04.000 --> 00:00:05.000\nThen ‘home’.\n",
+    );
+  });
+
+  it("keeps unspaced display text and does not split a displayed grapheme", () => {
+    expect(transcriptWebVtt("你好，世界！", [span("你", 0, 0.5), span("好", 0.5, 1), span(" 世", 1, 1.5), span("界", 1.5, 2)], 2))
+      .toBe("WEBVTT\n\n00:00:00.000 --> 00:00:02.000\n你好，世界！\n");
+    expect(transcriptWebVtt("ﬃ Café!", [span("f", 0, 0.5), span("fi", 2.5, 3), span(" CAFE", 3, 3.5), span("\u0301", 3.5, 3.5)], 4))
+      .toBe("WEBVTT\n\n00:00:00.000 --> 00:00:03.500\nﬃ Café!\n");
+  });
+
   it("keeps provider cue offsets through gaps and beyond an hour", () => {
     expect(transcriptWebVtt("First entry. Second entry.", [
       span("First", 1.2, 1.6), span("entry.", 1.6, 2),
@@ -28,7 +42,7 @@ describe("caption export", () => {
     expect(transcriptWebVtt("A cross wind blew.", [
       span(" A", 60, 60), span(" cross", 60, 60.45),
       span("wind", 60.45, 60.8), span(" blew", 60.8, 61.2), span(".", 61.2, 61.2),
-    ], 70)).toContain("00:01:00.000 --> 00:01:01.200\nA crosswind blew.");
+    ], 70)).toContain("00:01:00.000 --> 00:01:01.200\nA cross wind blew.");
     expect(transcriptWebVtt("We returned.", [
       span("We", 111, 111), span(" returned.", 112.21, 112.23),
     ], 138)).toContain("00:01:51.000 --> 00:01:52.230\nWe returned.");
@@ -59,7 +73,7 @@ describe("caption export", () => {
   });
 
   it("normalizes equivalent Unicode forms while preserving lexical marks", () => {
-    expect(transcriptWebVtt("Café", [span("CAFE\u0301", 1, 2)], 3)).toContain("CAFE\u0301");
+    expect(transcriptWebVtt("Café", [span("CAFE\u0301", 1, 2)], 3)).toContain("Café");
     expect(transcriptWebVtt("Width 12", [span("Ｗｉｄｔｈ １２", 1, 2)], 3)).not.toBeNull();
     expect(transcriptWebVtt("कि", [span("कु", 1, 2)], 3)).toBeNull();
   });

@@ -12,6 +12,7 @@ import (
 	"nutrition-planner/internal/planeligibility"
 	internal "nutrition-planner/internal/profile"
 	recipe "nutrition-planner/internal/recipe"
+	"nutrition-planner/internal/starter"
 	workspace "nutrition-planner/internal/workspace"
 )
 
@@ -198,7 +199,10 @@ func (h *connectHandler) countFits(ctx context.Context, p internal.Profile) (*v1
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	rules := eligibilityProfile(p)
-	for _, item := range items {
+	for _, item := range append(items, starter.Available(p.WorkspaceID, items)...) {
+		if item.Archived {
+			continue
+		}
 		if item.Revision == 0 {
 			counts.NeedsReviewMeals++
 			continue

@@ -1908,6 +1908,8 @@ CSV columns: item, planned need, unit, stock considered, amount to buy, selected
 
 Escape fields correctly and neutralize formula interpretation for user-controlled text. Test target spreadsheet applications; do not promise universal protection from one prefix, especially after a user re-saves the file. JSON preserves the unmodified original strings for lossless transfer. [OWASP CSV injection guidance](https://community.owasp.org/attacks/CSV_Injection)
 
+The grocery export keeps its display columns for existing readers and adds numeric quantities, the checkout estimate, and package evidence as separate columns. The numeric cells use the literal `unknown` when evidence is missing. The exporter adds an apostrophe to user-controlled text beginning with a tab, carriage return, line feed, or a formula marker (`=`, `+`, `-`, `@`) including full-width forms and markers after leading whitespace.
+
 ### 11.5 UX-DAT-05 — Portable format policy
 
 Use a namespaced format identifier and an independent schema version. Keep application build version, export-format version, entity revision, and source-provider version distinct. Section 20 contains a concrete envelope example and legacy compatibility fixture.

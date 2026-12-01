@@ -31,6 +31,13 @@
         },
         {
           "type": "test",
+          "phase": "unit",
+          "ref": "ui/src/features/today/TodayPage.test.tsx",
+          "status": "planned",
+          "notes": "Exercise independent day and week requests, retry without generating a plan, and suppression of the empty state when the saved day could not be read (ACT-022)."
+        },
+        {
+          "type": "test",
           "phase": "integration",
           "status": "planned",
           "notes": "Planned: a fresh account shows Choose a meal or Plan my week and no demo bowl; a meal with only an ordinary photo or none keeps the same actions (AT-001, AT-004, AT-005, ACT-022)."

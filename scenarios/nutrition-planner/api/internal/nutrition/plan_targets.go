@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"sort"
 	"strconv"
+	"time"
+
+	"github.com/vrooli/api-core/schedule"
 
 	"nutrition-planner/internal/decimalx"
 	"nutrition-planner/internal/nutrients"
@@ -15,8 +18,12 @@ import (
 
 const (
 	planTargetBeam            = 24
+	planTargetSearchBudget    = 2 * time.Second
 	PlanChoicesPerSlot        = 20
 	PlanTargetReferencePrefix = "nutrition-targets-impact:"
+	searchTimedOut            = "timed_out"
+	searchBounded             = "bounded"
+	searchInfeasible          = "infeasible"
 )
 
 type PlanMealChoice struct {
@@ -25,10 +32,18 @@ type PlanMealChoice struct {
 }
 
 type PlanDayFit struct {
-	Date          string          `json:"date"`
-	Status        string          `json:"status"`
-	SearchLimited bool            `json:"searchLimited"`
-	Targets       []PlanTargetFit `json:"targets"`
+	Date          string            `json:"date"`
+	Status        string            `json:"status"`
+	SearchLimited bool              `json:"searchLimited"`
+	Search        *PlanTargetSearch `json:"search,omitempty"`
+	Targets       []PlanTargetFit   `json:"targets"`
+}
+
+type PlanTargetSearch struct {
+	Outcome     string `json:"outcome"`
+	ChoiceLimit int    `json:"choiceLimit"`
+	BeamWidth   int    `json:"beamWidth"`
+	Seconds     int    `json:"seconds"`
 }
 
 type PlanTargetFit struct {
@@ -47,6 +62,12 @@ func (s CoverageService) FitPlan(ctx context.Context, workspace string, draft *p
 	if err != nil {
 		return nil, "", err
 	}
+	clock := s.TargetSearchClock
+	if clock == nil {
+		clock = schedule.System()
+	}
+	deadline := clock.Now().Add(planTargetSearchBudget)
+	stop := func() bool { return ctx.Err() != nil || !clock.Now().Before(deadline) }
 	days := make(map[string]map[string]planning.Occurrence)
 	indices := make(map[string]map[string]int)
 	for i, item := range draft.Occurrences {
@@ -115,11 +136,12 @@ func (s CoverageService) FitPlan(ctx context.Context, workspace string, draft *p
 		var fixed []contributor
 		var options [][]targetChoice
 		var optionIndices []int
-		limited := false
+		var searchOutcome string
+		optimize := !historical && hasScoredTarget(selected)
 		for _, key := range keys {
 			index, exists := indices[date][key]
 			items := choices[index]
-			if !exists || len(items) <= 1 || historical || !hasScoredTarget(selected) {
+			if !exists || len(items) <= 1 || !optimize {
 				meal, err := read.plannedMeal(slots[key])
 				if err != nil {
 					return nil, "", err
@@ -132,11 +154,17 @@ func (s CoverageService) FitPlan(ctx context.Context, workspace string, draft *p
 				continue
 			}
 			if len(items) > PlanChoicesPerSlot {
-				limited = true
+				searchOutcome = searchBounded
 				items = items[:PlanChoicesPerSlot]
 			}
 			menu := make([]targetChoice, 0, len(items))
-			for _, item := range items {
+			for choiceIndex, item := range items {
+				// The generated meal comes first. Always keep its evidence so a
+				// timeout can still return a complete draft for review.
+				if choiceIndex > 0 && stop() {
+					searchOutcome = searchTimedOut
+					break
+				}
 				facts, err := read.plannedMeal(item.Meal)
 				if err != nil {
 					return nil, "", err
@@ -146,8 +174,10 @@ func (s CoverageService) FitPlan(ctx context.Context, workspace string, draft *p
 			options, optionIndices = append(options, menu), append(optionIndices, index)
 		}
 		if len(options) != 0 {
-			best, narrowed := searchTargetDay(fixed, options, selected)
-			limited = limited || narrowed
+			best, outcome := searchTargetDay(fixed, options, selected, stop)
+			if outcome == searchTimedOut || searchOutcome == "" {
+				searchOutcome = outcome
+			}
 			for i, choice := range best {
 				current := &draft.Occurrences[optionIndices[i]]
 				if current.RecipeID != choice.Meal.RecipeID {
@@ -156,9 +186,21 @@ func (s CoverageService) FitPlan(ctx context.Context, workspace string, draft *p
 				fixed = append(fixed, choice.facts...)
 			}
 		}
-		fit := planDayFit(date, fixed, selected, limited)
+		if err := ctx.Err(); err != nil {
+			return nil, "", err
+		}
+		fit := planDayFit(date, fixed, selected)
 		if historical {
 			fit.Status = "historical"
+		} else if choices != nil {
+			if len(options) == 0 && fit.Status == "required_conflict" {
+				// Only the fixed plan was eligible for evaluation.
+				searchOutcome = searchInfeasible
+			}
+			fit.SearchLimited = searchOutcome == searchBounded || searchOutcome == searchTimedOut
+			if searchOutcome != "" {
+				fit.Search = &PlanTargetSearch{searchOutcome, PlanChoicesPerSlot, planTargetBeam, int(planTargetSearchBudget / time.Second)}
+			}
 		}
 		result = append(result, fit)
 	}
@@ -302,36 +344,77 @@ func targetDistance(part targetPart, target Target) float64 {
 	return 0
 }
 
-func searchTargetDay(fixed []contributor, options [][]targetChoice, targets []Target) ([]targetChoice, bool) {
-	states := []targetSearchState{{vector: targetVector(fixed, targets)}}
-	limited := false
+func searchTargetDay(fixed []contributor, options [][]targetChoice, targets []Target, stop func() bool) ([]targetChoice, string) {
+	initial := targetSearchState{vector: targetVector(fixed, targets)}
+	states := []targetSearchState{initial}
+	var outcome string
+	var best targetSearchState
+	timeout := func() ([]targetChoice, string) {
+		original := initial
+		for _, menu := range options {
+			original = extendTargetState(original, menu[0], targets, len(original.choices) == len(options)-1)
+		}
+		if best.choices == nil || original.rank.less(best.rank) {
+			best = original
+		}
+		return best.choices, searchTimedOut
+	}
 	for slot, menu := range options {
-		next := make([]targetSearchState, 0, len(states)*len(menu))
+		finished := slot == len(options)-1
+		var next []targetSearchState
+		if !finished {
+			next = make([]targetSearchState, 0, len(states)*len(menu))
+		}
 		for _, state := range states {
 			for _, choice := range menu {
-				vector := make([]targetPart, len(targets))
-				for i, part := range state.vector {
-					added := choice.vector[i]
-					known, _ := decimalx.Add(part.known, added.known)
-					vector[i] = targetPart{known, part.measured + added.measured, part.gaps + added.gaps}
+				if stop() {
+					return timeout()
 				}
-				rank := rankTargetState(vector, targets, state.rank.objective+choice.Rank, slot == len(options)-1)
-				next = append(next, targetSearchState{state.choices, vector, rank})
-				next[len(next)-1].choices = append(append([]targetChoice(nil), state.choices...), choice)
+				candidate := extendTargetState(state, choice, targets, finished)
+				if finished {
+					if best.choices == nil || candidate.rank.less(best.rank) {
+						best = candidate
+					}
+				} else {
+					next = append(next, candidate)
+				}
 			}
+		}
+		if finished {
+			break
 		}
 		sort.SliceStable(next, func(i, j int) bool { return next[i].rank.less(next[j].rank) })
 		if len(next) > planTargetBeam {
-			limited = limited || slot < len(options)-1
+			outcome = searchBounded
 			next = next[:planTargetBeam]
 		}
 		states = next
 	}
-	return states[0].choices, limited
+	// Required failures rank first. After exhaustive search, a required
+	// failure on the best evaluated combination proves every combination fails.
+	if outcome == "" && best.rank.requiredFails > 0 {
+		outcome = searchInfeasible
+	}
+	return best.choices, outcome
 }
 
-func planDayFit(date string, facts []contributor, targets []Target, limited bool) PlanDayFit {
-	result := PlanDayFit{Date: date, Status: "within_bounds", SearchLimited: limited}
+func extendTargetState(state targetSearchState, choice targetChoice, targets []Target, finished bool) targetSearchState {
+	vector := make([]targetPart, len(targets))
+	for i, part := range state.vector {
+		added := choice.vector[i]
+		known, _ := decimalx.Add(part.known, added.known)
+		vector[i] = targetPart{known, part.measured + added.measured, part.gaps + added.gaps}
+	}
+	return targetSearchState{
+		choices: append(append([]targetChoice(nil), state.choices...), choice),
+		vector:  vector,
+		rank:    rankTargetState(vector, targets, state.rank.objective+choice.Rank, finished),
+	}
+}
+
+func planDayFit(date string, facts []contributor, targets []Target) PlanDayFit {
+	result := PlanDayFit{Date: date, Status: "within_bounds"}
+	var incomplete, outside, requiredConflict bool
 	for _, target := range targets {
 		unit := targetUnit(facts, target.NutrientID)
 		info := CoverageNutrient{Unresolved: []string{}}
@@ -345,16 +428,17 @@ func planDayFit(date string, facts []contributor, targets []Target, limited bool
 			CoverageTarget: CoverageTarget{target.Lower.String(), target.Upper.String(), eval.Status, eval.Reason, target.Provenance, target.Enforcement},
 			NutrientID:     target.NutrientID, Unit: unit, Known: known, Complete: measured > 0 && value.Complete, Unresolved: info.Unresolved,
 		})
-		switch {
-		case eval.Status == Fail && target.Enforcement == "required":
-			result.Status = "required_conflict"
-		case result.Status != "required_conflict" && eval.Status == Unknown:
-			result.Status = "incomplete"
-		case result.Status == "within_bounds" && eval.Status == Pass && !value.Complete:
-			result.Status = "incomplete"
-		case result.Status == "within_bounds" && eval.Status == Fail:
-			result.Status = "outside_bounds"
-		}
+		incomplete = incomplete || eval.Status == Unknown || !value.Complete
+		outside = outside || eval.Status == Fail
+		requiredConflict = requiredConflict || (eval.Status == Fail && target.Enforcement == "required")
+	}
+	switch {
+	case requiredConflict:
+		result.Status = "required_conflict"
+	case incomplete:
+		result.Status = "incomplete"
+	case outside:
+		result.Status = "outside_bounds"
 	}
 	return result
 }

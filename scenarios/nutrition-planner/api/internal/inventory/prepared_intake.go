@@ -32,6 +32,7 @@ type PreparedIntake struct {
 	RecipeRevision int64            `json:"recipeRevision"`
 	CorrectionOf   string           `json:"correctionOf,omitempty"`
 	MeasuredYield  decimalx.Decimal `json:"measuredYield"`
+	Cost           *CostSummary     `json:"-"`
 }
 
 func PreparedOperationID(eventID string) string {
@@ -120,6 +121,10 @@ func (r PreparedIntakes) Record(ctx context.Context, workspaceID string, input P
 		receipt = Event{ID: id, Kind: PreparedEaten, BatchID: batch.ID, RecipeID: batch.RecipeID, Unit: batch.Unit,
 			Amount: input.Quantity, CreatedAt: time.Now().UTC(),
 			Intake: &PreparedIntake{Date: input.Meal.Date, SlotName: input.Meal.Slot, RecipeRevision: batch.RecipeRevision, MeasuredYield: batch.Yield}}
+		if batch.Cost != nil {
+			summary := batch.Cost.Summary(input.Quantity, batch.Yield)
+			receipt.Intake.Cost = &summary
+		}
 		available, _ := decimalx.Sub(batch.Available, input.Quantity)
 		return repo.appendPreparedIntake(ctx, workspaceID, receipt, available)
 	})
@@ -253,17 +258,31 @@ func (r *sqliteRepository) insertPreparedIntake(ctx context.Context, workspaceID
 	return err
 }
 
-func (r *sqliteRepository) preparedIntake(ctx context.Context, workspaceID, id string) (*PreparedIntake, error) {
+func (r *sqliteRepository) preparedIntake(ctx context.Context, workspaceID string, event Event) (*PreparedIntake, error) {
 	var item PreparedIntake
 	var yield string
-	err := r.db.QueryRowContext(ctx, `SELECT meal_date,meal_slot,recipe_revision,correction_of,measured_yield
-		FROM inventory_prepared_intakes WHERE workspace_id=? AND event_id=?`, workspaceID, id).Scan(
-		&item.Date, &item.SlotName, &item.RecipeRevision, &item.CorrectionOf, &yield)
+	var snapshot sql.NullString
+	err := r.db.QueryRowContext(ctx, `SELECT i.meal_date,i.meal_slot,i.recipe_revision,i.correction_of,i.measured_yield,c.snapshot
+		FROM inventory_prepared_intakes i LEFT JOIN inventory_preparation_costs c
+		ON c.workspace_id=i.workspace_id AND c.batch_id=?
+		WHERE i.workspace_id=? AND i.event_id=?`, event.BatchID, workspaceID, event.ID).Scan(
+		&item.Date, &item.SlotName, &item.RecipeRevision, &item.CorrectionOf, &yield, &snapshot)
 	if err != nil {
 		return nil, err
 	}
 	item.MeasuredYield, err = decimalx.Parse(yield)
-	return &item, err
+	if err != nil {
+		return nil, err
+	}
+	if snapshot.Valid {
+		var cost PreparationCost
+		if err := json.Unmarshal([]byte(snapshot.String), &cost); err != nil {
+			return nil, err
+		}
+		summary := cost.Summary(event.Amount, item.MeasuredYield)
+		item.Cost = &summary
+	}
+	return &item, nil
 }
 
 func (r PreparedIntakes) List(ctx context.Context, workspaceID, from, to string) ([]Event, error) {

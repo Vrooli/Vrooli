@@ -62,6 +62,22 @@ beforeEach(() => {
 });
 
 describe("staged recording uploads", () => {
+  it("replays a lost Begin per owner after a different owner completes the same file", async () => {
+    const first = "a".repeat(64);
+    const second = "b".repeat(64);
+    state.begin.mockImplementationOnce(() => { throw new ConnectError("begin reply lost", Code.Unavailable); })
+      .mockReturnValue(upload(size, 3, true));
+    state.submit.mockReturnValue({ jobId: "job" });
+    const file = fixtureFile();
+
+    await expect(submitStagedRecording(file, "owner-a-original", { ...options(), ownerScope: first })).rejects.toThrow("begin reply lost");
+    await submitStagedRecording(file, "owner-b-new", { ...options(), ownerScope: second });
+    await submitStagedRecording(file, "owner-a-retry", { ...options(), ownerScope: first });
+    expect(state.begin.mock.calls.map(([request, context]) => [request.requestKey, context.requestHeader.get("X-Audio-Recording-Scope")])).toEqual([
+      ["owner-a-original", first], ["owner-b-new", second], ["owner-a-original", first],
+    ]);
+    expect(state.append).not.toHaveBeenCalled();
+  });
   it("resumes from the verified cursor and submits only the sealed ID", async () => {
     sessionStorage.setItem(slot, JSON.stringify({ uploadId: "owned-upload", requestKey: "saved-key" }));
     state.get.mockReturnValue(upload(8 * mib, 2));

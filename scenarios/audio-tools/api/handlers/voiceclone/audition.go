@@ -24,10 +24,11 @@ import (
 )
 
 const (
-	Path        = "/api/v1/tts/voice-clone"
-	maxWAVBytes = 44 + 20*clone.SampleRate*2
-	minWAVBytes = 44 + 5*clone.SampleRate*2
-	ownVoice    = "self-voice-once"
+	Path          = "/api/v1/tts/voice-clone"
+	maxWAVBytes   = 44 + 20*clone.SampleRate*2
+	minWAVBytes   = 44 + 5*clone.SampleRate*2
+	ownVoice      = "self-voice-once"
+	attemptHeader = "X-Vrooli-Clone-Attempt"
 )
 
 type audition struct {
@@ -76,6 +77,11 @@ func (a audition) approve(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "explicit self-voice audition approval required", http.StatusBadRequest)
 		return
 	}
+	attempt, err := approvalAttemptID(r)
+	if err != nil {
+		replyError(w, err)
+		return
+	}
 	pcm, err := a.readReference(w, r)
 	if err != nil {
 		replyError(w, err)
@@ -88,10 +94,10 @@ func (a audition) approve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := source.String()
-	receipt, err := a.engine.ApproveOwnVoice(r.Context(), clone.Scope{
+	receipt, err := a.engine.ApproveOwnVoiceAttempt(r.Context(), clone.Scope{
 		Purpose: clone.Purpose, Provider: clone.Provider, Model: clone.Model,
 		ReferenceID: id, SHA256: sha256.Sum256(pcm),
-	})
+	}, attempt)
 	if err != nil {
 		replyError(w, err)
 		return
@@ -109,11 +115,33 @@ func (a audition) approve(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a audition) revoke(w http.ResponseWriter, r *http.Request) {
-	if err := a.engine.Revoke(r.Context(), r.Header.Get("X-Vrooli-Clone-Receipt")); err != nil {
+	attempt, err := approvalAttemptID(r)
+	token := r.Header.Get("X-Vrooli-Clone-Receipt")
+	switch {
+	case err != nil || (attempt != "" && token != ""):
+		err = clone.ErrInput
+	case attempt != "":
+		err = a.engine.RevokeOwnVoiceAttempt(r.Context(), attempt)
+	default:
+		err = a.engine.Revoke(r.Context(), token)
+	}
+	if err != nil {
 		replyError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func approvalAttemptID(r *http.Request) (string, error) {
+	value := r.Header.Get(attemptHeader)
+	if value == "" {
+		return "", nil
+	}
+	id, err := uuid.Parse(value)
+	if err != nil || id == uuid.Nil || id.String() != value {
+		return "", clone.ErrInput
+	}
+	return value, nil
 }
 
 func (a audition) synthesize(w http.ResponseWriter, r *http.Request) {

@@ -108,7 +108,7 @@ func TestPurchaseRecoveryRollsBackAndCanCorrectUnits(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, repo.RecoverPurchase(ctx, "w", "trip", "corrected", []PurchaseLine{replacement}, ""))
-	lines, err := Enrich(ctx, "w", []Line{{ItemID: "rice", Amount: decimalx.KnownInt(1000), Unit: "g"}}, stock, testCosts{}, time.Now())
+	lines, err := Enrich(ctx, "w", []Line{{ItemID: "rice", Amount: decimalx.KnownInt(1000), Unit: "g"}}, nil, stock, testCosts{}, time.Now())
 	require.NoError(t, err)
 	require.Equal(t, "900 g", lines[0].Stock)
 	require.Equal(t, "100 g", lines[0].Missing)

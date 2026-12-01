@@ -192,13 +192,17 @@ export function ConversationPage() {
               <Button type="button" variant="outline" aria-pressed={muted} disabled={phase !== "live"} onClick={toggleMute}>
                 {t(copy.mute)}
               </Button>
-              <Button type="button" variant="outline" disabled={phase !== "live"} onClick={interrupt}>
+              <Button type="button" variant="outline" disabled={phase !== "live"} onClick={interrupt}
+                aria-describedby={session.current?.interruptEndsSession ? "conversation-legacy-interrupt-help" : undefined}>
                 {t(copy.interrupt)}
               </Button>
               <Button type="button" variant="destructive" onClick={() => finish("stopped")}>
                 {t(copy.stop)}
               </Button>
             </div>
+            {session.current?.interruptEndsSession && (
+              <p id="conversation-legacy-interrupt-help" className="text-sm text-app-muted-foreground">{t(copy.interruptEndsSession)}</p>
+            )}
           </div>
         ) : ready ? (
           <form onSubmit={start} autoComplete="off" className="mt-4 grid gap-4">

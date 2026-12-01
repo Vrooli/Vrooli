@@ -78,16 +78,9 @@ type VADSegmenter struct {
 	// words forwarded as the next request's initial_prompt.
 	InitialPromptWords int
 
-	// PreviewIntervalMs is the minimum amount of NEW audio that must
-	// arrive before another in-flight preview transcription is launched.
-	// 0 disables previews entirely.
-	//
-	// Without previews this strategy emits text only at silence
-	// boundaries, so an operator speaking continuously sees nothing until
-	// they pause. That is the whole live-text experience on every host
-	// without a streaming engine — which today is every macOS and Windows
-	// host, and every Linux host without an NVIDIA GPU, because
-	// kyutai-stt is the only streaming provider and it requires CUDA.
+	// PreviewIntervalMs is the amount of new voiced audio required for
+	// a preview. An empty preview may retry after the next voiced frame.
+	// Zero disables the speculative lane.
 	//
 	// Previews are best-effort and strictly additive: they never advance
 	// segStart, never touch the committed transcript, and never surface an
@@ -165,9 +158,11 @@ func (s *vadRunState) emitVad(voiced bool, silenceElapsedMs int64, frameIdx int,
 // flushSegment emits one committed segment and compacts its consumed PCM.
 func (s *vadRunState) flushSegment(callCtx context.Context, end int) bool {
 	const sampleBytes = 2
+	s.retirePreview()
 	if !s.hasVoiced || end-s.segStart <= 0 {
 		s.segStart = end
 		s.hasVoiced = false
+		s.previewVoicedBytes = 0
 		return true
 	}
 	seg := make([]byte, end-s.segStart)
@@ -217,6 +212,7 @@ func (s *vadRunState) flushSegment(callCtx context.Context, end int) bool {
 	}
 	s.segStart = advanceWithPreRoll(end, s.preRollBytes)
 	s.hasVoiced = false
+	s.previewVoicedBytes = 0
 	if s.segStart > 0 {
 		prefix := s.segStart
 		copy(s.buf, s.buf[prefix:])
@@ -225,10 +221,6 @@ func (s *vadRunState) flushSegment(callCtx context.Context, end int) bool {
 		s.nextFrame -= prefix
 		if s.nextFrame < 0 {
 			s.nextFrame = 0
-		}
-		s.lastPreviewEnd -= prefix
-		if s.lastPreviewEnd < 0 {
-			s.lastPreviewEnd = 0
 		}
 		s.lastEmitFrameIdx -= prefix / s.frameBytes
 		if s.lastEmitFrameIdx < 0 {
@@ -267,10 +259,6 @@ func (s *vadRunState) trimSilentPrefix() {
 	if s.segStart < 0 {
 		s.segStart = 0
 	}
-	s.lastPreviewEnd -= prefix
-	if s.lastPreviewEnd < 0 {
-		s.lastPreviewEnd = 0
-	}
 	s.lastEmitFrameIdx -= prefix / s.frameBytes
 	if s.lastEmitFrameIdx < 0 {
 		s.lastEmitFrameIdx = 0
@@ -293,6 +281,7 @@ func (s *vadRunState) scan() {
 		} else {
 			s.silentFrames = 0
 			s.hasVoiced = true
+			s.previewVoicedBytes += s.frameBytes
 		}
 		currentFrameIdx := s.nextFrame / s.frameBytes
 		if !isSilent && !s.firstVoicedLogged {
@@ -371,6 +360,8 @@ func (s *vadRunState) finishSegmentCut(cut int) {
 func (s *vadRunState) run() error {
 	for {
 		select {
+		case preview := <-s.previewResult:
+			s.acceptPreview(preview)
 		case <-s.ctx.Done():
 			s.scan()
 			if flushCtx, cancel, ok := bestEffortTailContext(s.ctx); ok {

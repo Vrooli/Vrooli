@@ -61,6 +61,76 @@ func defaultTerminal(slot tiered.Slot, err error) bool {
 	return false
 }
 
+func TestCoordinator_Execute_StopsRoutingWhenTheRequestIsCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var primaryCalls, fallbackProbes, fallbackCalls int
+	coordinator := tiered.NewCoordinator(tiered.Options[req, *resp]{
+		Local: &tiered.Tier[req, *resp]{
+			IsAvailable: func(context.Context) bool { return true },
+			Execute: func(ctx context.Context, _ req) (*resp, error) {
+				primaryCalls++
+				cancel()
+				return nil, errors.New("provider disconnected")
+			},
+		},
+		BYOK: &tiered.Tier[req, *resp]{
+			IsAvailable: func(context.Context) bool { fallbackProbes++; return true },
+			Execute: func(context.Context, req) (*resp, error) {
+				fallbackCalls++
+				return &resp{Tier: "byok"}, nil
+			},
+		},
+		EnableLocal: true,
+		EnableBYOK:  true,
+		LocalFirst:  true,
+		Route:       defaultRoute,
+		AllFailed:   errAllFailed,
+	})
+	request := req{BYOKKey: "configured-test-key"}
+	_, err := coordinator.Execute(ctx, request)
+	require.ErrorIs(t, err, context.Canceled)
+	_, err = coordinator.Execute(ctx, request)
+	require.ErrorIs(t, err, context.Canceled)
+	require.Equal(t, 1, primaryCalls)
+	require.Zero(t, fallbackProbes)
+	require.Zero(t, fallbackCalls)
+}
+
+func TestCoordinator_Execute_DoesNotCacheCanceledAvailabilityProbe(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var probes, calls int
+	coordinator := tiered.NewCoordinator(tiered.Options[req, *resp]{
+		BYOK: &tiered.Tier[req, *resp]{
+			IsAvailable: func(context.Context) bool {
+				probes++
+				if probes == 1 {
+					cancel()
+					return false
+				}
+				return true
+			},
+			Execute: func(context.Context, req) (*resp, error) {
+				calls++
+				return &resp{Tier: "byok"}, nil
+			},
+		},
+		EnableBYOK: true,
+		Route:      defaultRoute,
+		AllFailed:  errAllFailed,
+	})
+	request := req{BYOKKey: "configured-test-key"}
+	_, err := coordinator.Execute(ctx, request)
+	require.ErrorIs(t, err, context.Canceled)
+	require.Zero(t, calls)
+	result, err := coordinator.Execute(context.Background(), request)
+	require.NoError(t, err)
+	require.Equal(t, "byok", result.Tier)
+	require.Equal(t, 2, probes)
+	require.Equal(t, 1, calls)
+}
+
 func TestCoordinator_Execute_Precedence(t *testing.T) {
 	cases := []struct {
 		name      string

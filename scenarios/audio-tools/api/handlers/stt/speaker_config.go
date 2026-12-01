@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -137,6 +138,8 @@ var speakerConfigAllowedPaths = map[string]struct{}{
 	"score_smoothing":               {},
 }
 
+const speakerStatusProbeTimeout = time.Second
+
 func (h *connectHandler) UpdateSpeakerConfig(ctx context.Context, req *connect.Request[sttv1.UpdateSpeakerConfigRequest]) (*connect.Response[sttv1.UpdateSpeakerConfigResponse], error) {
 	m := req.Msg
 	mask := m.GetUpdateMask()
@@ -147,6 +150,14 @@ func (h *connectHandler) UpdateSpeakerConfig(ctx context.Context, req *connect.R
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("unknown update_mask paths: %v", bad))
 	}
 	cfg := m.GetConfig()
+	if client := h.deps.SpeakerResource; client != nil && protomap.MaskHas(mask, "extraction_enabled") && cfg.GetExtractionEnabled() {
+		probeCtx, cancelProbe := context.WithTimeout(ctx, speakerStatusProbeTimeout)
+		info, err := client.Info(probeCtx)
+		cancelProbe()
+		if err == nil && info.SeparatesVocalStems() {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("target speaker extraction is unavailable with %s", info.ExtractionModel))
+		}
+	}
 	speakerCfgMu.Lock()
 	defer speakerCfgMu.Unlock()
 	d := speakerCfg
@@ -201,15 +212,37 @@ func (h *connectHandler) GetSpeakerStatus(ctx context.Context, _ *connect.Reques
 		}
 	}
 	st := &sttv1.SpeakerStatus{
-		Config:            cfg.toProto(),
-		Capability:        "available",
-		CapabilityLabel:   "Speaker store",
-		ResourceReady:     true,
-		ProfileConfigured: len(cfg.ProfileIDs) > 0,
-		ProfileExists:     len(profiles) > 0,
-		ProfileCount:      protoint.FromInt(len(profiles)),
-		Profiles:          profiles,
-		CheckedAt:         protomap.TimeToProto(h.deps.Clock.Now().UTC()),
+		Config:                 cfg.toProto(),
+		Capability:             "unavailable",
+		CapabilityLabel:        "Speaker runtime unavailable",
+		ProfileConfigured:      len(cfg.ProfileIDs) > 0,
+		ProfileExists:          len(profiles) > 0,
+		ProfileCount:           protoint.FromInt(len(profiles)),
+		Profiles:               profiles,
+		ExtractionAvailability: sttv1.SpeakerExtractionAvailability_SPEAKER_EXTRACTION_AVAILABILITY_UNAVAILABLE,
 	}
+	if client := h.deps.SpeakerResource; client != nil {
+		probeCtx, cancelProbe := context.WithTimeout(ctx, speakerStatusProbeTimeout)
+		defer cancelProbe()
+		if ready, err := client.Ready(probeCtx); err == nil && ready.Status == "ok" && ready.ModelLoaded {
+			st.ResourceReady = true
+			st.Capability = "available"
+			st.CapabilityLabel = "Speaker verification ready"
+			if info, err := client.Info(probeCtx); err == nil {
+				st.Info = &sttv1.SpeakerResourceInfo{
+					Backend: info.Backend, Model: info.Model, Device: info.Device,
+					SampleRate: protoint.FromInt(info.SampleRate), Version: info.Version,
+					EmbeddingDim: protoint.FromInt(info.EmbeddingDim), ExtractionModel: info.ExtractionModel,
+				}
+				switch {
+				case info.SeparatesVocalStems():
+					st.ExtractionAvailability = sttv1.SpeakerExtractionAvailability_SPEAKER_EXTRACTION_AVAILABILITY_UNSUPPORTED
+				case info.ExtractionModel != "":
+					st.ExtractionAvailability = sttv1.SpeakerExtractionAvailability_SPEAKER_EXTRACTION_AVAILABILITY_AVAILABLE
+				}
+			}
+		}
+	}
+	st.CheckedAt = protomap.TimeToProto(h.deps.Clock.Now().UTC())
 	return connect.NewResponse(&sttv1.GetSpeakerStatusResponse{Status: st}), nil
 }

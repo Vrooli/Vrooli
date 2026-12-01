@@ -50,6 +50,7 @@
   "omitted": [
     {"service": "NutritionService", "method": "RecordPreparedIntake", "reason": "The meal view confirms a reviewed prepared batch and the actual quantity eaten."},
     {"service": "NutritionService", "method": "UndoPreparedIntake", "reason": "The meal view identifies the specific immutable intake receipt before undo."},
+    {"service": "PlanningService", "method": "PreviewMealMove", "reason": "Week displays the destination choice and reviewed plan impact before the user applies a move."},
     {"service": "PlanningService", "method": "ExploreRecipes", "reason": "Explore serves the Meals picker with a visible eligibility review and slot context."},
     {"service": "PlanningService", "method": "ConfirmShoppingPurchases", "reason": "The purchase review shows actual quantities and the retryable confirmation before the stock write."},
     {"service": "PlanningService", "method": "PreviewShoppingPurchaseCorrection", "reason": "The Groceries receipt review shows dependent stock effects before the user explicitly confirms the correction."},
@@ -65,6 +66,7 @@
     {"service": "WorkspaceService", "method": "GetWorkspace", "reason": "Workspace bootstrap is currently owned by the web flow; CLI parity is added with the workspace collection vertical slice."},
     {"service": "RecipeService", "method": "GetRecipe", "reason": "Recipe CLI get/update parity is scheduled after the name-first collection slice."},
     {"service": "RecipeService", "method": "UpdateRecipe", "reason": "Recipe CLI commands are introduced with the durable meal collection UI slice."},
+    {"service": "RecipeService", "method": "SetRecipeArchived", "reason": "Your meals shows archive and restore with the recipe’s saved-plan and history context."},
     {"service": "RecipeService", "method": "SetRecipeFavorite", "reason": "Meals and recipe reading expose favorites as personal collection metadata through their selection and filter controls."},
     {"service": "RecipeService", "method": "ForkRecipeDraft", "reason": "Explore creates an editable draft from the selected pinned recipe and opens that draft in Your meals."},
     {"service": "RecipeService", "method": "GetStarterRecipe", "reason": "Explore lets users inspect the source, ingredients and method before deciding to save a starter recipe."},
@@ -125,6 +127,8 @@
     ,{"service": "SupplementService", "method": "CreateSchedule", "reason": "Supplement CLI parity is scheduled with the nutrition analysis surface."}
     ,{"service": "SupplementService", "method": "UpdateSchedule", "reason": "Supplement CLI parity is scheduled with the nutrition analysis surface."}
     ,{"service": "SupplementService", "method": "GetSchedule", "reason": "Supplement CLI parity is scheduled with the nutrition analysis surface."}
+    ,{"service": "SupplementService", "method": "ListIntakes", "reason": "Supplement history is exposed in Nutrition. The supplement domain has no CLI commands."}
+    ,{"service": "SupplementService", "method": "RecordIntake", "reason": "Supplement intake review and recording are exposed in Nutrition. The supplement domain has no CLI commands."}
     ,{"service": "RoutineService", "method": "ListTemplates", "reason": "Routine CLI parity is scheduled with the full-day planning surface."}
     ,{"service": "RoutineService", "method": "CreateTemplate", "reason": "Routine CLI parity is scheduled with the full-day planning surface."}
     ,{"service": "RoutineService", "method": "UpdateTemplate", "reason": "Routine CLI parity is scheduled with the full-day planning surface."}

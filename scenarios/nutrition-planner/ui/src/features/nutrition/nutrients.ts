@@ -26,6 +26,9 @@ export const nutrientOptions = [
 ] as const;
 
 export type NutritionScope = "planned" | "recorded" | "expected";
+export const massUnitExponents = { g: 0, mg: -3, ug: -6 } as const;
+export type NutritionMassUnit = keyof typeof massUnitExponents;
+export const nutritionMassUnits = Object.keys(massUnitExponents) as NutritionMassUnit[];
 
 export const scopeLabels = {
   planned: strings.nutritionPage.planned,

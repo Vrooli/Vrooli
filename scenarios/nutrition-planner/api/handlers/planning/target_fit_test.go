@@ -82,13 +82,23 @@ func TestGeneratePlanSearchesStarterMealsAndRechecksRequiredBoundsOnApply(t *tes
 		return applied.Msg, nil
 	}
 
+	h.coverage.TargetSearchClock = &steppingTargetSearchClock{now: today}
 	base, _ := generate(testDay.Format(time.DateOnly), "breakfast", "lunch", "dinner")
 	addTarget("test-protein", "protein", "required", decimalx.KnownInt(107), decimalx.KnownInt(110), testDay)
+	timedOut, _ := generate(testDay.Format(time.DateOnly), "breakfast", "lunch", "dinner")
+	require.Equal(t, base.Occurrences, timedOut.Occurrences)
+	require.Equal(t, "required_conflict", timedOut.NutritionFit[0].Status)
+	require.True(t, timedOut.NutritionFit[0].SearchLimited)
+	require.Equal(t, "timed_out", timedOut.NutritionFit[0].Search.Outcome)
+
+	h.coverage.TargetSearchClock = clock
 	fit, draft := generate(testDay.Format(time.DateOnly), "breakfast", "lunch", "dinner")
 	require.NotEqual(t, base.Occurrences, fit.Occurrences)
 	fittedMeals := map[string]string{}
+	fittedIDs := map[string]string{}
 	for _, meal := range fit.Occurrences {
 		fittedMeals[meal.SlotName] = meal.RecipeName
+		fittedIDs[meal.SlotName] = meal.RecipeID
 	}
 	require.Equal(t, map[string]string{"breakfast": "Apple & walnut yogurt", "lunch": "Crispy tofu bowls", "dinner": "Lemon salmon plate"}, fittedMeals)
 	repeated, _ := generate(testDay.Format(time.DateOnly), "breakfast", "lunch", "dinner")
@@ -104,6 +114,9 @@ func TestGeneratePlanSearchesStarterMealsAndRechecksRequiredBoundsOnApply(t *tes
 
 	partial, _ := generate(testDay.Format(time.DateOnly), "breakfast", "lunch", "dinner", "snack")
 	require.Equal(t, "incomplete", partial.NutritionFit[0].Status)
+	if search := partial.NutritionFit[0].Search; search != nil {
+		require.NotEqual(t, "infeasible", search.Outcome)
+	}
 	require.Empty(t, partial.Occurrences[3].RecipeID)
 	for _, target := range partial.NutritionFit[0].Targets {
 		if target.Enforcement == "required" {
@@ -124,9 +137,21 @@ func TestGeneratePlanSearchesStarterMealsAndRechecksRequiredBoundsOnApply(t *tes
 	addTarget("test-upper", "protein", "required", decimalx.Unknown, decimalx.KnownInt(1), gapDay)
 	_, err = apply(stale)
 	require.Equal(t, connect.CodeAborted, connect.CodeOf(err))
-	incompatible, conflict := generate(gapDay.Format(time.DateOnly), "breakfast", "lunch", "dinner")
+	// Two slots are fixed by the request. Evaluate every eligible choice for
+	// dinner before proving that the required upper bound cannot be met.
+	response, err := h.GeneratePlan(ctx, connect.NewRequest(&v1.GeneratePlanRequest{WorkspaceId: id,
+		MealSlots: []*v1.MealSlot{
+			{Date: gapDay.Format(time.DateOnly), SlotName: "breakfast", Mode: "fixed", Quantity: "1", LockedRecipeId: fittedIDs["breakfast"]},
+			{Date: gapDay.Format(time.DateOnly), SlotName: "lunch", Mode: "fixed", Quantity: "1", LockedRecipeId: fittedIDs["lunch"]},
+			{Date: gapDay.Format(time.DateOnly), SlotName: "dinner", Mode: "flexible", Quantity: "1"},
+		}, Seed: 1, EffortWeight: 1}))
+	require.NoError(t, err)
+	var incompatible draftWithPrep
+	require.NoError(t, json.Unmarshal([]byte(response.Msg.DraftJson), &incompatible))
 	require.Equal(t, "required_conflict", incompatible.NutritionFit[0].Status)
-	_, err = apply(conflict)
+	require.False(t, incompatible.NutritionFit[0].SearchLimited)
+	require.Equal(t, "infeasible", incompatible.NutritionFit[0].Search.Outcome)
+	_, err = apply(response.Msg)
 	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
 	// A recorded slot remains present and pinned, even when omitted in the request.
 	history, _ := generate(today.Format(time.DateOnly), "dinner")
@@ -139,4 +164,12 @@ func TestGeneratePlanSearchesStarterMealsAndRechecksRequiredBoundsOnApply(t *tes
 	require.NotNil(t, retained)
 	require.Equal(t, "Apple & walnut yogurt", retained.RecipeName)
 	require.EqualValues(t, 1, retained.RecipeRevision)
+}
+
+type steppingTargetSearchClock struct{ now time.Time }
+
+func (c *steppingTargetSearchClock) Now() time.Time {
+	current := c.now
+	c.now = c.now.Add(time.Minute)
+	return current
 }

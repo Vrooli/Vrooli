@@ -127,8 +127,19 @@ func (r *sqliteRepository) recordWrite(ctx context.Context, item Recipe, key, fi
 	return nil
 }
 
+const selectRecipe = `SELECT r.id,r.workspace_id,v.revision,v.name,v.notes,v.source_url,v.source_type,v.original_text,
+	v.status,v.methods_json,v.groups_json,v.required_appliances_json,v.allergen_evidence_json,
+	v.canonical_yield,v.serving_unit,v.ingredients_json,v.meal_slots_json,r.created_at,v.created_at,
+	COALESCE(m.favorite,0),COALESCE(m.source_recipe_id,''),COALESCE(m.source_revision,0),COALESCE(m.curated_source_json,''),
+	COALESCE(a.archived,(SELECT current.status='archived' FROM recipe_revisions current
+		WHERE current.recipe_id=r.id AND current.revision=r.current_revision),0)
+	FROM recipes r LEFT JOIN recipe_collection_metadata m ON m.recipe_id=r.id
+	LEFT JOIN recipe_archives a ON a.recipe_id=r.id
+	JOIN recipe_revisions v ON v.recipe_id=r.id AND v.workspace_id=r.workspace_id`
+
 func (r *sqliteRepository) List(ctx context.Context, workspaceID string) ([]Recipe, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT r.id,r.workspace_id,r.current_revision,v.name,v.notes,v.source_url,v.source_type,v.original_text,v.status,v.methods_json,v.groups_json,v.required_appliances_json,v.allergen_evidence_json,v.canonical_yield,v.serving_unit,v.ingredients_json,v.meal_slots_json,r.created_at,r.updated_at,COALESCE(m.favorite,0),COALESCE(m.source_recipe_id,''),COALESCE(m.source_revision,0),COALESCE(m.curated_source_json,'') FROM recipes r LEFT JOIN recipe_collection_metadata m ON m.recipe_id=r.id JOIN recipe_revisions v ON v.recipe_id=r.id AND v.revision=r.current_revision WHERE r.workspace_id=? ORDER BY r.updated_at DESC,r.id DESC`, workspaceID)
+	rows, err := r.db.QueryContext(ctx, selectRecipe+`
+		WHERE r.workspace_id=? AND v.revision=r.current_revision ORDER BY r.updated_at DESC,r.id DESC`, workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -141,11 +152,23 @@ func (r *sqliteRepository) List(ctx context.Context, workspaceID string) ([]Reci
 		}
 		out = append(out, v)
 	}
-	return out, rows.Err()
+	// Release the SQLite connection before reading adaptation provenance.
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	for index := range out {
+		if err := r.projectAdaptationEvidence(ctx, &out[index], false); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 func (r *sqliteRepository) Get(ctx context.Context, id, workspaceID string) (Recipe, error) {
-	row := r.db.QueryRowContext(ctx, `SELECT r.id,r.workspace_id,r.current_revision,v.name,v.notes,v.source_url,v.source_type,v.original_text,v.status,v.methods_json,v.groups_json,v.required_appliances_json,v.allergen_evidence_json,v.canonical_yield,v.serving_unit,v.ingredients_json,v.meal_slots_json,r.created_at,r.updated_at,COALESCE(m.favorite,0),COALESCE(m.source_recipe_id,''),COALESCE(m.source_revision,0),COALESCE(m.curated_source_json,'') FROM recipes r LEFT JOIN recipe_collection_metadata m ON m.recipe_id=r.id JOIN recipe_revisions v ON v.recipe_id=r.id AND v.revision=r.current_revision WHERE r.id=?`, id)
+	row := r.db.QueryRowContext(ctx, selectRecipe+` WHERE r.id=? AND v.revision=r.current_revision`, id)
 	v, err := scan(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Recipe{}, ErrNotFound{id}
@@ -156,14 +179,23 @@ func (r *sqliteRepository) Get(ctx context.Context, id, workspaceID string) (Rec
 	if v.WorkspaceID != workspaceID {
 		return Recipe{}, ErrForbidden{id}
 	}
-	return v, nil
+	err = r.projectAdaptationEvidence(ctx, &v, false)
+	return v, err
 }
 
 func (r *sqliteRepository) GetRevision(ctx context.Context, id, workspaceID string, revision int64) (Recipe, error) {
+	item, err := r.getRevision(ctx, id, workspaceID, revision)
+	if err == nil {
+		err = r.projectAdaptationEvidence(ctx, &item, false)
+	}
+	return item, err
+}
+
+func (r *sqliteRepository) getRevision(ctx context.Context, id, workspaceID string, revision int64) (Recipe, error) {
 	if revision <= 0 {
 		return Recipe{}, ErrNotFound{id}
 	}
-	row := r.db.QueryRowContext(ctx, `SELECT r.id,r.workspace_id,v.revision,v.name,v.notes,v.source_url,v.source_type,v.original_text,v.status,v.methods_json,v.groups_json,v.required_appliances_json,v.allergen_evidence_json,v.canonical_yield,v.serving_unit,v.ingredients_json,v.meal_slots_json,r.created_at,r.updated_at,COALESCE(m.favorite,0),COALESCE(m.source_recipe_id,''),COALESCE(m.source_revision,0),COALESCE(m.curated_source_json,'') FROM recipes r LEFT JOIN recipe_collection_metadata m ON m.recipe_id=r.id JOIN recipe_revisions v ON v.recipe_id=r.id AND v.workspace_id=r.workspace_id WHERE r.id=? AND r.workspace_id=? AND v.revision=?`, id, workspaceID, revision)
+	row := r.db.QueryRowContext(ctx, selectRecipe+` WHERE r.id=? AND r.workspace_id=? AND v.revision=?`, id, workspaceID, revision)
 	v, err := scan(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Recipe{}, ErrNotFound{id}
@@ -223,6 +255,10 @@ func (r *sqliteRepository) update(ctx context.Context, in UpdateInput) (Recipe, 
 	next.CanonicalYield = in.CanonicalYield
 	next.ServingUnit = in.ServingUnit
 	next.Ingredients = in.Ingredients
+	inheritComposition(cur, &next)
+	if err := r.reassessAdaptation(ctx, cur, &next, in.PublishDraft); err != nil {
+		return Recipe{}, err
+	}
 	if in.MealSlots != nil {
 		next.MealSlots = in.MealSlots
 	}
@@ -267,7 +303,7 @@ func (r *sqliteRepository) insertRevision(ctx context.Context, item Recipe) erro
 func scan(s interface{ Scan(...any) error }) (Recipe, error) {
 	var v Recipe
 	var c, u, methodsJSON, groupsJSON, appliancesJSON, evidenceJSON, ingredientsJSON, mealSlotsJSON, curatedSourceJSON string
-	if err := s.Scan(&v.ID, &v.WorkspaceID, &v.Revision, &v.Name, &v.Notes, &v.SourceURL, &v.SourceType, &v.OriginalText, &v.Status, &methodsJSON, &groupsJSON, &appliancesJSON, &evidenceJSON, &v.CanonicalYield, &v.ServingUnit, &ingredientsJSON, &mealSlotsJSON, &c, &u, &v.Favorite, &v.AdaptedFrom.RecipeID, &v.AdaptedFrom.Revision, &curatedSourceJSON); err != nil {
+	if err := s.Scan(&v.ID, &v.WorkspaceID, &v.Revision, &v.Name, &v.Notes, &v.SourceURL, &v.SourceType, &v.OriginalText, &v.Status, &methodsJSON, &groupsJSON, &appliancesJSON, &evidenceJSON, &v.CanonicalYield, &v.ServingUnit, &ingredientsJSON, &mealSlotsJSON, &c, &u, &v.Favorite, &v.AdaptedFrom.RecipeID, &v.AdaptedFrom.Revision, &curatedSourceJSON, &v.Archived); err != nil {
 		return Recipe{}, err
 	}
 	var err error

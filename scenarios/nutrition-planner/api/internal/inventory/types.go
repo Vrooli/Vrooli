@@ -131,6 +131,7 @@ type Batch struct {
 	Available      decimalx.Decimal    `json:"available"`
 	Unit           string              `json:"unit"`
 	Preparation    *PreparationReceipt `json:"preparation,omitempty"`
+	Cost           *PreparationCost    `json:"cost,omitempty"`
 }
 
 // PreparationReceipt links the immutable measurements to their raw ledger entries.

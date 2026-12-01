@@ -98,12 +98,15 @@ func TestMountedPlanExportsHonorPinnedRevisionsAndLeftovers(t *testing.T) {
 	rows, err := csv.NewReader(strings.NewReader(csvOut.Msg.ContentCsv)).ReadAll()
 	require.NoError(t, err)
 	require.Len(t, rows, 3)
-	require.Equal(t, []string{"key", "label", "need", "stock", "missing", "package_count", "price", "checked"}, rows[0])
+	require.Equal(t, []string{"key", "label", "need", "stock", "missing", "package_count", "price", "checked", "planned_need", "unit", "stock_considered",
+		"amount_to_buy", "package_size", "package_unit", "estimated_checkout_price", "currency", "price_date", "notes"}, rows[0])
 	byKey := map[string][]string{rows[1][0]: rows[1], rows[2][0]: rows[2]}
-	require.Equal(t, []string{"ingredient:rice", "Brown rice", "120 g", "unknown", "unknown", "unknown", "unknown", "true"}, byKey["ingredient:rice"])
+	require.Equal(t, []string{"ingredient:rice", "Brown rice", "120 g", "unknown", "unknown", "unknown", "unknown", "true", "120", "g", "unknown",
+		"unknown", "unknown", "unknown", "unknown", "unknown", "unknown", ""}, byKey["ingredient:rice"])
 	manualRow := byKey["manual:household"]
 	require.Len(t, manualRow, len(rows[0]))
 	require.Equal(t, []string{"manual:household", "'=household list", "2 rolls"}, manualRow[:3])
+	require.Equal(t, []string{"2", "rolls", "unknown", "2", "unknown", "unknown", "unknown", "unknown", "unknown", "Manually added"}, manualRow[8:])
 
 	pdf, err := f.client.ExportWeeklyPDF(ctx, connect.NewRequest(&v1.ExportWeeklyPDFRequest{WorkspaceId: f.source.ID, ExpectedRevision: rev, PageSize: "LETTER"}))
 	require.NoError(t, err)
@@ -120,7 +123,7 @@ func TestMountedPlanExportsHonorPinnedRevisionsAndLeftovers(t *testing.T) {
 		cmd.Stdin = bytes.NewReader(pdf.Msg.Content)
 		content, err := cmd.Output()
 		require.NoError(t, err)
-		for _, expected := range []string{"Weekly nutrition plan", "Café rice bowl", "Leftovers from 2026-12-01", "Brown rice — need 120 g", "price unknown"} {
+		for _, expected := range []string{"Weekly nutrition plan", "Café rice bowl", "Leftovers from 2026-12-01", "Brown rice", "Need 120 g", "Package price: unknown"} {
 			require.Contains(t, string(content), expected)
 		}
 		require.NotContains(t, string(content), "Later rice bowl")

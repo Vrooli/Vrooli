@@ -8,7 +8,7 @@ import (
 	"nutrition-planner/internal/recipe"
 )
 
-func TestWorkspaceBackupRestoresRecipeFavoriteAndRemapsAdaptationOrigin(t *testing.T) {
+func TestWorkspaceBackupRestoresRecipeCollectionStateAndRemapsAdaptationOrigin(t *testing.T) {
 	db := restoreDB(t)
 	ctx := context.Background()
 	clock := schedule.System()
@@ -21,6 +21,9 @@ func TestWorkspaceBackupRestoresRecipeFavoriteAndRemapsAdaptationOrigin(t *testi
 		t.Fatal(err)
 	}
 	if err := recipes.SetFavorite(ctx, "w1", source.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := recipes.SetArchived(ctx, recipe.ArchiveInput{WorkspaceID: "w1", ID: source.ID, ExpectedRevision: source.Revision, Archived: true}); err != nil {
 		t.Fatal(err)
 	}
 	origin := recipe.Origin{RecipeID: source.ID, Revision: 1}
@@ -55,7 +58,7 @@ func TestWorkspaceBackupRestoresRecipeFavoriteAndRemapsAdaptationOrigin(t *testi
 			privateSource = item
 		}
 	}
-	if privateSource.ID == source.ID || !privateSource.Favorite || privateDraft.ID == draft.ID || privateDraft.Favorite ||
+	if privateSource.ID == source.ID || !privateSource.Favorite || !privateSource.Archived || privateDraft.ID == draft.ID || privateDraft.Favorite || privateDraft.Archived ||
 		privateDraft.AdaptedFrom != (recipe.Origin{RecipeID: privateSource.ID, Revision: 1}) || privateDraft.OriginalText != source.OriginalText {
 		t.Fatalf("restored source or draft provenance is incorrect: %+v %+v", privateSource, privateDraft)
 	}

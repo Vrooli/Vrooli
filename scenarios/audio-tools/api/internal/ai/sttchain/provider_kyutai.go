@@ -49,7 +49,7 @@ const kyutaiMaxInFlightBatches = 8
 //   - client TEXT  {"type":"start","sample_rate":16000,"language":"en"}
 //   - client BINARY frames: canonical PCM s16le, 16 kHz, mono
 //   - client TEXT  {"type":"end"}
-//   - server TEXT  {"type":"partial","text":...}
+//   - server TEXT  {"type":"partial","text":...,"segment_local":true}
 //     {"type":"segment","text":...,"start_ms":..,"end_ms":..}
 //     {"type":"processed","processed_batches":N}
 //     {"type":"done"} | {"type":"error","message":...}
@@ -71,11 +71,12 @@ type KyutaiProvider struct {
 	ModelID string
 	// ProviderID lets this stable WS adapter serve another native streaming
 	// resource without duplicating its bounded backpressure implementation.
-	ProviderID        string
-	HealthPath        string
-	Doer              httpc.Doer
-	Clock             schedule.Clock
-	compositionSHA256 string
+	ProviderID           string
+	HealthPath           string
+	Doer                 httpc.Doer
+	Clock                schedule.Clock
+	compositionSHA256    string
+	segmentLocalPartials bool
 }
 
 // sentChunkQueue maps the resource's absolute processed-batches cursor back to
@@ -148,7 +149,8 @@ func NewSherpaProvider(baseURL string) *KyutaiProvider {
 	return &KyutaiProvider{
 		BaseURL: baseURL, ModelID: model, ProviderID: engineID,
 		HealthPath: healthPath, Doer: httpc.DefaultDoer(), Clock: schedule.System(),
-		compositionSHA256: composition,
+		compositionSHA256:    composition,
+		segmentLocalPartials: true,
 	}
 }
 
@@ -561,6 +563,7 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 			var msg struct {
 				Type             string `json:"type"`
 				Text             string `json:"text"`
+				SegmentLocal     bool   `json:"segment_local"`
 				StartMs          int64  `json:"start_ms"`
 				EndMs            int64  `json:"end_ms"`
 				Message          string `json:"message"`
@@ -607,7 +610,9 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 					// stop this reader from servicing resource ping/control frames or
 					// receiving the following durable segment/done events.
 					select {
-					case events <- StreamEvent{Kind: StreamEventPartial, Partial: &PartialEvent{Text: msg.Text}}:
+					case events <- StreamEvent{Kind: StreamEventPartial, Partial: &PartialEvent{
+						Text: msg.Text, SegmentLocal: p.segmentLocalPartials || msg.SegmentLocal,
+					}}:
 					default:
 					}
 				}

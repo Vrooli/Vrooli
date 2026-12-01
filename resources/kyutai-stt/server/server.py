@@ -23,7 +23,7 @@ The wire protocol on /v1/stream:
     3. TEXT frame: {"type":"end"}
 
   server -> client (each a JSON TEXT frame with a "type"):
-    {"type":"partial","text":"<interim hypothesis>"}        (optional)
+    {"type":"partial","text":"<interim hypothesis>","segment_local":true} (optional)
     {"type":"segment","text":"<committed>","start_ms":int,"end_ms":int}
     {"type":"processed","processed_batches":int}
     {"type":"done"}
@@ -252,6 +252,10 @@ class AdmissionTimedOut(Exception):
     """A queued session exceeded its explicit operator wait bound."""
 
 
+class AdmissionEarlyMessage(Exception):
+    """A queued client tried to send a message it cannot send before ready."""
+
+
 class DurableQueueOverflow(Exception):
     """A slow consumer exceeded the bounded durable-event memory budget."""
 
@@ -272,7 +276,9 @@ class FIFOAdmission:
         self._active: Optional[asyncio.Future] = None
 
     async def acquire(
-        self, on_queued: Optional[Callable[[int], Awaitable[None]]] = None
+        self,
+        on_queued: Optional[Callable[[int], Awaitable[None]]] = None,
+        watch_peer: Optional[Callable[[], Awaitable[None]]] = None,
     ) -> tuple[asyncio.Future, int]:
         future = asyncio.get_running_loop().create_future()
         async with self._guard:
@@ -288,7 +294,7 @@ class FIFOAdmission:
             # failed notification cannot strand a FIFO slot.
             if position > 1 and on_queued is not None:
                 await on_queued(position)
-            await asyncio.wait_for(asyncio.shield(future), timeout=self.max_wait_s)
+            await self._wait_for_promotion(future, watch_peer if position > 1 else None)
         except asyncio.TimeoutError as exc:
             await self.cancel(future)
             raise AdmissionTimedOut("kyutai admission wait timed out") from exc
@@ -299,6 +305,27 @@ class FIFOAdmission:
             await self.cancel(future)
             raise
         return future, position
+
+    async def _wait_for_promotion(
+        self, ticket: asyncio.Future, watch_peer: Optional[Callable[[], Awaitable[None]]]
+    ) -> None:
+        if watch_peer is None:
+            await asyncio.wait_for(asyncio.shield(ticket), timeout=self.max_wait_s)
+            return
+        peer = asyncio.ensure_future(watch_peer())
+        try:
+            done, _ = await asyncio.wait(
+                (ticket, peer), timeout=self.max_wait_s, return_when=asyncio.FIRST_COMPLETED
+            )
+            # Prefer a disconnect or protocol error already observed even if
+            # the active stream released the slot in the same loop turn.
+            if peer in done:
+                await peer
+            if ticket not in done:
+                raise asyncio.TimeoutError
+        finally:
+            peer.cancel()
+            await asyncio.gather(peer, return_exceptions=True)
 
     async def cancel(self, future: asyncio.Future) -> None:
         async with self._guard:
@@ -736,22 +763,28 @@ class StreamSession:
                     "processed_batches": self.processed_batches,
                 }))
 
-        while self._durables:
-            obj = self._durables.popleft()
-            self._durable_bytes -= len(json.dumps(obj, separators=(",", ":")))
-            # Providers treat done as terminal and stop consuming immediately.
-            # The final processed cursor must therefore cross the wire first,
-            # otherwise a fully decoded tail can remain in the browser journal
-            # despite the resource having accepted it.
-            if obj.get("type") == "done":
-                await send_processed()
-            await self.ws.send_text(json.dumps(obj))
-        await send_processed()
-        if self._latest_partial is not None and self._latest_partial != self._last_sent_partial:
-            self._last_sent_partial = self._latest_partial
-            partial = self._latest_partial
-            self._latest_partial = None
-            await self.ws.send_text(json.dumps({"type": "partial", "text": partial}))
+        while True:
+            while self._durables:
+                obj = self._durables.popleft()
+                self._durable_bytes -= len(json.dumps(obj, separators=(",", ":")))
+                # Send the final processed cursor before the terminal frame.
+                if obj.get("type") == "done":
+                    await send_processed()
+                await self.ws.send_text(json.dumps(obj))
+                if obj.get("type") == "segment":
+                    self._last_sent_partial = ""
+            await send_processed()
+            # Decode can commit a segment while a processed frame is blocked.
+            # Drain that segment before sending any preview for its successor.
+            if not self._durables:
+                break
+        partial = self._latest_partial
+        self._latest_partial = None
+        if partial is not None and partial != self._last_sent_partial:
+            self._last_sent_partial = partial
+            await self.ws.send_text(json.dumps({
+                "type": "partial", "text": partial, "segment_local": True,
+            }))
 
     async def _sender_loop(self) -> None:
         while True:
@@ -1071,15 +1104,40 @@ async def stream(ws: WebSocket) -> None:
         }))
         await ws.close()
         return
-    started = True
     admission_ticket: Optional[asyncio.Future] = None
+    pending_end = None
+
+    async def watch_queued_peer() -> None:
+        nonlocal pending_end
+        while True:
+            message = await ws.receive()
+            if message.get("type") == "websocket.disconnect":
+                raise WebSocketDisconnect(message.get("code", 1000))
+            # A user can stop while waiting. Preserve their one explicit End
+            # for the normal drain path and keep watching for a disconnect.
+            try:
+                control = json.loads(message.get("text") or "")
+            except json.JSONDecodeError:
+                control = None
+            if pending_end is None and isinstance(control, dict) and control.get("type") == "end":
+                pending_end = message
+                continue
+            raise AdmissionEarlyMessage("wait for ready before sending audio or other controls")
+
     try:
         admission_ticket, _ = await MODEL.admission.acquire(
             lambda position: ws.send_text(json.dumps({
                 "type": "queued", "position": position,
                 "message": "Waiting for the local Kyutai decoder.",
-            }))
+            })),
+            watch_peer=watch_queued_peer,
         )
+    except (WebSocketDisconnect, OSError):
+        return
+    except AdmissionEarlyMessage as exc:
+        await ws.send_text(json.dumps({"type": "error", "code": "ready_required", "message": str(exc)}))
+        await ws.close()
+        return
     except AdmissionRejected as exc:
         await ws.send_text(json.dumps({"type": "rejected", "code": "admission_full", "message": str(exc)}))
         await ws.close()
@@ -1129,7 +1187,10 @@ async def stream(ws: WebSocket) -> None:
         with mimi.streaming(1), lm_gen.streaming(1):
             await ws.send_text(json.dumps({"type": "ready"}))
             while True:
-                msg = await ws.receive()
+                if pending_end is None:
+                    msg = await ws.receive()
+                else:
+                    msg, pending_end = pending_end, None
                 if msg.get("type") == "websocket.disconnect":
                     break
                 if "text" in msg and msg["text"] is not None:
@@ -1154,9 +1215,6 @@ async def stream(ws: WebSocket) -> None:
                     else:
                         session.enqueue_error(f"unknown control type {mtype}")
                 elif "bytes" in msg and msg["bytes"] is not None:
-                    if not started:
-                        session.enqueue_error("audio before start frame")
-                        continue
                     await session.feed(msg["bytes"])
                     # Credit every accepted binary batch, including a short
                     # chunk retained as codec/model-frame remainder. The

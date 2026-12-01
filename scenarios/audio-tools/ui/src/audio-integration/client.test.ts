@@ -25,20 +25,6 @@ vi.mock("@connectrpc/connect-web", () => ({
   createConnectTransport: (opts: unknown) => createConnectTransportMock(opts),
 }));
 
-// Proto service types — just empty objects for structural purposes
-vi.mock("@vrooli/proto-types/audio-tools/v1/stt/stt_pb", () => ({
-  STTService: { typeName: "STTService" },
-}));
-vi.mock("@vrooli/proto-types/audio-tools/v1/stt/stt_admin_pb", () => ({
-  STTAdminService: { typeName: "STTAdminService" },
-}));
-vi.mock("@vrooli/proto-types/audio-tools/v1/summarize/summarize_pb", () => ({
-  SummarizeService: { typeName: "SummarizeService" },
-}));
-vi.mock("@vrooli/proto-types/audio-tools/v1/tts/tts_pb", () => ({
-  TTSService: { typeName: "TTSService" },
-}));
-
 import {
   createAudioToolsClient,
   AudioToolsProvider,
@@ -68,6 +54,7 @@ describe("createAudioToolsClient", () => {
   it("creates a connect transport internally when none is supplied", () => {
     createAudioToolsClient({ baseUrl: "http://localhost:9000" });
     expect(createConnectTransportMock).toHaveBeenCalledWith({ baseUrl: "http://localhost:9000" });
+    expect(createConnectTransportMock).toHaveBeenCalledWith({ baseUrl: "http://localhost:9000", useBinaryFormat: true });
   });
 
   it("uses the injected transport instead of creating one", () => {
@@ -75,6 +62,8 @@ describe("createAudioToolsClient", () => {
     createAudioToolsClient({ baseUrl: "http://localhost:9000", transport: fakeTransport });
     // createConnectTransport should NOT have been called
     expect(createConnectTransportMock).not.toHaveBeenCalled();
+    expect(createClientMock.mock.calls).toHaveLength(4);
+    expect(createClientMock.mock.calls.every(([, transport]) => transport === fakeTransport)).toBe(true);
   });
 });
 

@@ -79,6 +79,7 @@ type workspaceCheckpointState struct {
 	Profile             *profileRecord           `json:"profile"`
 	IntakeEvents        []intakeEventRecord      `json:"intakeEvents"`
 	SupplementSchedules []supplement.Schedule    `json:"supplementSchedules"`
+	SupplementIntakes   []supplement.Intake      `json:"supplementIntakes"`
 	CatalogRevisions    []catalog.Revision       `json:"catalogRevisions"`
 	MealIntakes         []nutrition.MealIntake   `json:"mealIntakes"`
 	Stock               *StockSnapshot           `json:"stock,omitempty"`
@@ -191,6 +192,11 @@ func (r *sqliteRestorer) ApplyReviewedWorkspace(ctx context.Context, workspaceID
 			return RestoreResult{}, ErrRestoreSnapshotChanged
 		}
 	}
+	if len(checkpoint.SupplementIntakes) > 0 &&
+		!containsString(envelope.Manifest.RecordKinds, supplementIntakeKind) &&
+		(containsString(envelope.Manifest.RecordKinds, catalogRecordKind) || containsString(envelope.Manifest.RecordKinds, "supplement_schedule")) {
+		return RestoreResult{}, errors.New("backup predates supplement intake history and would replace its pinned product or schedule revisions")
+	}
 	if checkpoint.Cooking != nil {
 		checkpoint.Cooking.CapturedAt = r.clock.Now().UTC()
 	}
@@ -210,6 +216,9 @@ func (r *sqliteRestorer) ApplyReviewedWorkspace(ctx context.Context, workspaceID
 		return RestoreResult{}, err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM recipe_collection_metadata WHERE recipe_id IN (SELECT id FROM recipes WHERE workspace_id=?)`, workspaceID); err != nil {
+		return RestoreResult{}, err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM recipe_archives WHERE recipe_id IN (SELECT id FROM recipes WHERE workspace_id=?)`, workspaceID); err != nil {
 		return RestoreResult{}, err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM recipe_revisions WHERE workspace_id=?`, workspaceID); err != nil {
@@ -263,7 +272,14 @@ func (r *sqliteRestorer) ApplyReviewedWorkspace(ctx context.Context, workspaceID
 		if _, err := tx.ExecContext(ctx, `INSERT INTO recipes(id,workspace_id,current_revision,created_at,updated_at) VALUES(?,?,?,?,?)`, mappedID, workspaceID, current[id], now, now); err != nil {
 			return RestoreResult{}, err
 		}
-		for _, item := range versions {
+	}
+	for _, id := range ids {
+		mappedID := id
+		if remap[id] != "" {
+			mappedID = remap[id]
+		}
+		for _, item := range history[id] {
+			item = remapCompositionPins(item, remap, nil)
 			item.ID = mappedID
 			for index := range item.Ingredients {
 				if mapped := catalogRemap[item.Ingredients[index].CatalogRevisionID]; mapped != "" {
@@ -299,7 +315,11 @@ func (r *sqliteRestorer) ApplyReviewedWorkspace(ctx context.Context, workspaceID
 	if err := replaceMealIntakes(ctx, tx, workspaceID, sourceWorkspace, envelope, remap); err != nil {
 		return RestoreResult{}, err
 	}
-	if err := replaceSupplementSchedules(ctx, tx, workspaceID, envelope, catalogRemap); err != nil {
+	scheduleRemap, err := replaceSupplementSchedules(ctx, tx, workspaceID, envelope, catalogRemap)
+	if err != nil {
+		return RestoreResult{}, err
+	}
+	if err := replaceSupplementIntakes(ctx, tx, workspaceID, sourceWorkspace, envelope, catalogRemap, scheduleRemap); err != nil {
 		return RestoreResult{}, err
 	}
 	if containsString(envelope.Manifest.RecordKinds, stockEventKind) {
@@ -412,6 +432,7 @@ func (snapshot workspaceCheckpointState) recordCounts() map[string]int32 {
 		"intake_event":                 int32(len(snapshot.IntakeEvents)),
 		"supplement_schedule":          0,
 		"supplement_schedule_revision": int32(len(snapshot.SupplementSchedules)),
+		supplementIntakeKind:           int32(len(snapshot.SupplementIntakes)),
 		"catalog_revision":             int32(len(snapshot.CatalogRevisions)),
 		"meal_intake":                  int32(len(snapshot.MealIntakes)),
 	}
@@ -475,6 +496,10 @@ func (r *sqliteRestorer) snapshotWorkspace(ctx context.Context, tx *sql.Tx, work
 	if err != nil {
 		return workspaceCheckpointState{}, err
 	}
+	previousSupplementIntakes, err := supplement.NewIntakeRepository(tx).List(ctx, workspaceID, "", "")
+	if err != nil {
+		return workspaceCheckpointState{}, err
+	}
 	previousCatalog, err := catalog.NewSQLiteRepository(tx, r.clock).List(ctx, workspaceID)
 	if err != nil {
 		return workspaceCheckpointState{}, err
@@ -487,8 +512,9 @@ func (r *sqliteRestorer) snapshotWorkspace(ctx context.Context, tx *sql.Tx, work
 		Recipes: previous, RecipeHistory: previousHistory, PlanRevision: previousPlanRevision,
 		PlanJSON: previousPlan, Shopping: &previousShopping, NutritionTargets: previousTargets,
 		Profile: checkpointProfile, IntakeEvents: previousIntake, SupplementSchedules: previousSchedules,
-		CatalogRevisions: append([]catalog.Revision{}, previousCatalog...),
-		MealIntakes:      append([]nutrition.MealIntake{}, previousMealIntakes...),
+		SupplementIntakes: append([]supplement.Intake{}, previousSupplementIntakes...),
+		CatalogRevisions:  append([]catalog.Revision{}, previousCatalog...),
+		MealIntakes:       append([]nutrition.MealIntake{}, previousMealIntakes...),
 	}
 	if containsString(recordKinds, stockEventKind) {
 		checkpoint.Stock, err = readStockSnapshot(ctx, tx, workspaceID)
@@ -628,6 +654,9 @@ func (r *sqliteRestorer) RecoverReviewedCheckpoint(ctx context.Context, workspac
 	if err := appendCookingRecords(&envelope, workspaceID, previous.Cooking); err != nil {
 		return CheckpointRecoveryResult{}, err
 	}
+	if err := appendSupplementIntakes(&envelope, workspaceID, previous.SupplementIntakes); err != nil {
+		return CheckpointRecoveryResult{}, err
+	}
 	envelope.Manifest.RecordKinds = append(envelope.Manifest.RecordKinds, "supplement_schedule", "supplement_schedule_revision")
 	for _, item := range previous.SupplementSchedules {
 		data, err := json.Marshal(portableSupplementSchedule(item))
@@ -717,48 +746,21 @@ func snapshotIntakeEvents(ctx context.Context, tx *sql.Tx, workspaceID string) (
 }
 
 func snapshotSupplementSchedules(ctx context.Context, tx *sql.Tx, workspaceID string) ([]supplement.Schedule, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT v.schedule_id,v.revision,v.workspace_id,v.product_revision_id,v.dose,v.dose_unit,v.weekdays_json,v.start_date,v.end_date,v.paused,v.confirmed,v.created_at FROM supplement_schedule_revisions v JOIN supplement_schedules s ON s.id=v.schedule_id WHERE s.workspace_id=? ORDER BY v.schedule_id,v.revision`, workspaceID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []supplement.Schedule
-	for rows.Next() {
-		var item supplement.Schedule
-		var dose, weekdays, created string
-		var paused, confirmed int
-		if err := rows.Scan(&item.ID, &item.Revision, &item.WorkspaceID, &item.ProductRevisionID, &dose, &item.DoseUnit, &weekdays, &item.StartDate, &item.EndDate, &paused, &confirmed, &created); err != nil {
-			return nil, err
-		}
-		item.Dose, err = decimalx.Parse(dose)
-		if err != nil {
-			return nil, err
-		}
-		if err := json.Unmarshal([]byte(weekdays), &item.Weekdays); err != nil {
-			return nil, err
-		}
-		item.Paused, item.Confirmed = paused != 0, confirmed != 0
-		item.CreatedAt, err = time.Parse(time.RFC3339Nano, created)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, item)
-	}
-	return out, rows.Err()
+	return supplement.ListRevisionHistory(ctx, tx, workspaceID)
 }
 
-func replaceSupplementSchedules(ctx context.Context, tx *sql.Tx, workspaceID string, envelope Export, catalogRemap map[string]string) error {
+func replaceSupplementSchedules(ctx context.Context, tx *sql.Tx, workspaceID string, envelope Export, catalogRemap map[string]string) (map[string]string, error) {
 	if !containsString(envelope.Manifest.RecordKinds, "supplement_schedule") {
-		return nil
+		return nil, nil
 	}
 	if !containsString(envelope.Manifest.RecordKinds, "supplement_schedule_revision") {
-		return errors.New("supplement schedule manifest is missing revision history")
+		return nil, errors.New("supplement schedule manifest is missing revision history")
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM supplement_schedule_revisions WHERE workspace_id=?`, workspaceID); err != nil {
-		return err
+		return nil, err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM supplement_schedules WHERE workspace_id=?`, workspaceID); err != nil {
-		return err
+		return nil, err
 	}
 	ids := map[string]string{}
 	for _, record := range envelope.Records {
@@ -770,7 +772,7 @@ func replaceSupplementSchedules(ctx context.Context, tx *sql.Tx, workspaceID str
 		if err == nil && owner != workspaceID {
 			ids[record.ID] = uuid.NewString()
 		} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return err
+			return nil, err
 		}
 	}
 	versions := map[string][]supplement.Schedule{}
@@ -780,7 +782,7 @@ func replaceSupplementSchedules(ctx context.Context, tx *sql.Tx, workspaceID str
 		if record.Kind == "supplement_schedule" {
 			var pointer supplementScheduleRecord
 			if err := json.Unmarshal(record.Data, &pointer); err != nil {
-				return err
+				return nil, err
 			}
 			current[record.ID] = pointer.CurrentRevision
 		}
@@ -789,17 +791,17 @@ func replaceSupplementSchedules(ctx context.Context, tx *sql.Tx, workspaceID str
 		}
 		var data supplementScheduleRevisionRecord
 		if err := json.Unmarshal(record.Data, &data); err != nil {
-			return err
+			return nil, err
 		}
 		dose, err := decimalx.Parse(data.Dose)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		at, err := time.Parse(time.RFC3339Nano, data.CreatedAt)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		item := supplement.Schedule{ID: record.ID, Revision: record.Revision, WorkspaceID: workspaceID, ProductRevisionID: remapCatalogReference(data.ProductRevisionID, catalogRemap), Dose: dose, DoseUnit: data.DoseUnit, Weekdays: data.Weekdays, StartDate: data.StartDate, EndDate: data.EndDate, Paused: data.Paused, Confirmed: data.Confirmed, CreatedAt: at}
+		item := supplement.Schedule{ID: record.ID, Revision: record.Revision, WorkspaceID: workspaceID, ProductRevisionID: remapCatalogReference(data.ProductRevisionID, catalogRemap), Dose: dose, DoseUnit: data.DoseUnit, Weekdays: data.Weekdays, LocalTimes: data.LocalTimes, StartDate: data.StartDate, EndDate: data.EndDate, Paused: data.Paused, Confirmed: data.Confirmed, CreatedAt: at}
 		mappedID := ids[record.ID]
 		if mappedID == "" {
 			mappedID = record.ID
@@ -822,26 +824,15 @@ func replaceSupplementSchedules(ctx context.Context, tx *sql.Tx, workspaceID str
 			}
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO supplement_schedules(id,workspace_id,current_revision,created_at,updated_at) VALUES(?,?,?,?,?)`, mappedID, workspaceID, revision, created[originalID], updatedAt); err != nil {
-			return err
+			return nil, err
 		}
 		for _, item := range versions[originalID] {
-			weekdays, err := json.Marshal(item.Weekdays)
-			if err != nil {
-				return err
-			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO supplement_schedule_revisions(schedule_id,revision,workspace_id,product_revision_id,dose,dose_unit,weekdays_json,start_date,end_date,paused,confirmed,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, mappedID, item.Revision, workspaceID, item.ProductRevisionID, item.Dose.String(), item.DoseUnit, string(weekdays), item.StartDate, item.EndDate, portableBoolInt(item.Paused), portableBoolInt(item.Confirmed), item.CreatedAt.UTC().Format(time.RFC3339Nano)); err != nil {
-				return err
+			if err := supplement.InsertRevision(ctx, tx, item); err != nil {
+				return nil, err
 			}
 		}
 	}
-	return nil
-}
-
-func portableBoolInt(value bool) int {
-	if value {
-		return 1
-	}
-	return 0
+	return ids, nil
 }
 
 func replaceIntakeEvents(ctx context.Context, tx *sql.Tx, workspaceID string, envelope Export, remap map[string]string) error {
@@ -1060,7 +1051,13 @@ func (r *sqliteRestorer) PreviewRecipes(ctx context.Context, workspaceID string,
 }
 
 func (r *sqliteRestorer) ApplyRecipes(ctx context.Context, workspaceID string, expectedRevision int64, idempotencyKey, policy string, envelope Export) (RecipeImportResult, error) {
-	if _, err := ImportRecipesMust(envelope); err != nil {
+	validated, err := ImportRecipesMust(envelope)
+	if err != nil {
+		return RecipeImportResult{}, err
+	}
+	envelope = validated
+	versionsByID, _, err := portableRecipeHistory(envelope)
+	if err != nil {
 		return RecipeImportResult{}, err
 	}
 	if workspaceID == "" || expectedRevision < 0 || idempotencyKey == "" {
@@ -1107,6 +1104,14 @@ func (r *sqliteRestorer) ApplyRecipes(ctx context.Context, workspaceID string, e
 	seen := map[string]bool{}
 	result := RecipeImportResult{}
 	now := r.clock.Now().UTC().Format(time.RFC3339Nano)
+	type pendingRecipeImport struct {
+		item     Recipe
+		versions []Recipe
+		replace  bool
+	}
+	var pending []pendingRecipeImport
+	remap := make(map[string]string)
+	revisions := make(map[recipe.Origin]recipe.Origin)
 	for _, incoming := range envelope.Recipes {
 		if seen[incoming.ID] {
 			result.RecipesSkipped++
@@ -1122,10 +1127,6 @@ func (r *sqliteRestorer) ApplyRecipes(ctx context.Context, workspaceID string, e
 			continue
 		}
 		item := incoming
-		versionsByID, _, historyErr := portableRecipeHistory(envelope)
-		if historyErr != nil {
-			return RecipeImportResult{}, historyErr
-		}
 		versions := versionsByID[incoming.ID]
 		if len(versions) == 0 {
 			versions = []Recipe{incoming}
@@ -1144,6 +1145,7 @@ func (r *sqliteRestorer) ApplyRecipes(ctx context.Context, workspaceID string, e
 				}
 				if incoming.Revision > 0 {
 					item.Revision = current.Revision + 1
+					revisions[recipe.Origin{RecipeID: incoming.ID, Revision: incoming.Revision}] = recipe.Origin{RecipeID: item.ID, Revision: item.Revision}
 				}
 				if current.Revision == 0 {
 					if _, err := tx.ExecContext(ctx, `DELETE FROM recipe_revisions WHERE workspace_id=? AND recipe_id=? AND revision=0`, workspaceID, current.ID); err != nil {
@@ -1161,24 +1163,46 @@ func (r *sqliteRestorer) ApplyRecipes(ctx context.Context, workspaceID string, e
 				return RecipeImportResult{}, err
 			}
 		}
-		if found && policy == "replace" {
+		if incoming.ID != item.ID {
+			remap[incoming.ID] = item.ID
+		}
+		pending = append(pending, pendingRecipeImport{item: item, versions: versions, replace: found && policy == "replace"})
+	}
+	repo := recipe.NewSQLiteRepository(tx, r.clock)
+	var installed []Recipe
+	for _, entry := range pending {
+		item := remapCompositionPins(entry.item, remap, revisions)
+		if entry.replace {
 			if err := insertPortableRecipe(ctx, tx, workspaceID, item, now, true); err != nil {
 				return RecipeImportResult{}, err
 			}
+			installed = append(installed, item)
 		} else {
-			for i := range versions {
-				versions[i].ID = item.ID
+			versions := make([]Recipe, 0, len(entry.versions))
+			for _, version := range entry.versions {
+				version = remapCompositionPins(version, remap, revisions)
+				version.ID = item.ID
+				versions = append(versions, version)
 			}
 			if err := insertPortableHistory(ctx, tx, workspaceID, versions, item.Revision, now); err != nil {
 				return RecipeImportResult{}, err
 			}
-		}
-		if item.Curated != nil && !(found && policy == "replace") {
-			if err := storeCuratedRecipeSource(ctx, tx, item.ID, item.Curated); err != nil {
-				return RecipeImportResult{}, err
+			if item.Curated != nil {
+				if err := storeCuratedRecipeSource(ctx, tx, item.ID, item.Curated); err != nil {
+					return RecipeImportResult{}, err
+				}
 			}
+			installed = append(installed, versions...)
 		}
 		result.RecipesApplied++
+	}
+	for _, item := range installed {
+		err := recipe.ValidateCompositionSnapshot(recipeDomainSnapshot(item), func(pin recipe.Origin) (recipe.Recipe, error) {
+			return repo.GetRevision(ctx, pin.RecipeID, workspaceID, pin.Revision)
+		})
+		if err != nil {
+			return RecipeImportResult{}, fmt.Errorf("cannot preserve the component revisions for %q with this conflict policy: %w", item.Name, err)
+		}
 	}
 	result.WorkspaceRevision = actualRevision + 1
 	if _, err := tx.ExecContext(ctx, `UPDATE workspaces SET revision=?,updated_at=? WHERE id=? AND revision=?`, result.WorkspaceRevision, now, workspaceID, actualRevision); err != nil {
@@ -1304,7 +1328,7 @@ func ImportWorkspaceMust(envelope Export) (Export, error) {
 }
 
 func snapshotCurrent(ctx context.Context, tx *sql.Tx, workspaceID string) ([]Recipe, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT r.id,r.current_revision,v.name,v.notes,v.source_url,v.source_type,v.original_text,v.status,v.methods_json,v.groups_json,v.required_appliances_json,v.allergen_evidence_json,v.canonical_yield,v.serving_unit,v.ingredients_json,v.meal_slots_json,COALESCE(m.favorite,0),COALESCE(m.source_recipe_id,''),COALESCE(m.source_revision,0),COALESCE(m.curated_source_json,'') FROM recipes r LEFT JOIN recipe_collection_metadata m ON m.recipe_id=r.id JOIN recipe_revisions v ON v.recipe_id=r.id AND v.revision=r.current_revision WHERE r.workspace_id=? ORDER BY r.id`, workspaceID)
+	rows, err := tx.QueryContext(ctx, `SELECT r.id,r.current_revision,v.name,v.notes,v.source_url,v.source_type,v.original_text,v.status,v.methods_json,v.groups_json,v.required_appliances_json,v.allergen_evidence_json,v.canonical_yield,v.serving_unit,v.ingredients_json,v.meal_slots_json,COALESCE(m.favorite,0),COALESCE(m.source_recipe_id,''),COALESCE(m.source_revision,0),COALESCE(m.curated_source_json,''),a.archived FROM recipes r LEFT JOIN recipe_collection_metadata m ON m.recipe_id=r.id LEFT JOIN recipe_archives a ON a.recipe_id=r.id JOIN recipe_revisions v ON v.recipe_id=r.id AND v.revision=r.current_revision WHERE r.workspace_id=? ORDER BY r.id`, workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -1314,7 +1338,7 @@ func snapshotCurrent(ctx context.Context, tx *sql.Tx, workspaceID string) ([]Rec
 		var item Recipe
 		var methods, groups, appliances, evidence, ingredientsJSON, mealSlotsJSON, curatedSourceJSON string
 		var origin recipe.Origin
-		if err := rows.Scan(&item.ID, &item.Revision, &item.Name, &item.Notes, &item.SourceURL, &item.SourceType, &item.OriginalText, &item.Status, &methods, &groups, &appliances, &evidence, &item.CanonicalYield, &item.ServingUnit, &ingredientsJSON, &mealSlotsJSON, &item.Favorite, &origin.RecipeID, &origin.Revision, &curatedSourceJSON); err != nil {
+		if err := rows.Scan(&item.ID, &item.Revision, &item.Name, &item.Notes, &item.SourceURL, &item.SourceType, &item.OriginalText, &item.Status, &methods, &groups, &appliances, &evidence, &item.CanonicalYield, &item.ServingUnit, &ingredientsJSON, &mealSlotsJSON, &item.Favorite, &origin.RecipeID, &origin.Revision, &curatedSourceJSON, &item.Archived); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(methods), &item.Methods); err != nil {

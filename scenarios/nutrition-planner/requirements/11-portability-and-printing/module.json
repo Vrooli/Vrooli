@@ -140,6 +140,13 @@
       "validation": [
         {
           "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/internal/portability/export_test.go::TestGroceriesCSVQuotesAndNeutralizesFormulaCells",
+          "notes": "Decodes the exported cells and verifies commas, quotes, line breaks and accented text round trip, formula-like labels are literal text, and absent evidence stays unknown."
+        },
+        {
+          "type": "test",
           "phase": "integration",
           "status": "planned",
           "notes": "Planned: recipe and weekly PDFs download and open with legible long text, Unicode, branches, and open slots; CSV survives commas, quotes, line breaks, non-ASCII, and formula-like cells (ACT-031, ACT-032, ACT-033)."

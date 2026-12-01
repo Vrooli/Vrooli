@@ -12,6 +12,7 @@ import (
 	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/ai/sttchain/mocks"
 	inteval "audio-tools/internal/eval"
+	trustfloor "audio-tools/internal/qualification"
 
 	"github.com/stretchr/testify/require"
 	evalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/eval"
@@ -126,9 +127,71 @@ func TestRunReportForCells_GivesRepeatedDeterministicCellsDistinctStableIDs(t *t
 	require.Equal(t, sttchain.StrategyPassthrough, report.PerStrategy[1].BaseStrategy)
 }
 
+func TestRunReportForCellsIncompleteRepeatBlocksTheCellOnly(t *testing.T) {
+	const private = "private decoder failure"
+	var calls atomic.Int32
+	provider := func(engine string) sttchain.Provider {
+		stub := mocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{
+			Stream: true, Strategies: []sttchain.StrategyKind{sttchain.StrategyPassthrough},
+		})
+		stub.StreamFn = func(_ context.Context, _ sttchain.StreamStart, chunks <-chan sttchain.AudioChunk) (<-chan sttchain.StreamEvent, error) {
+			if engine == "kyutai" && calls.Add(1) == 2 {
+				return nil, errors.New(private)
+			}
+			events := make(chan sttchain.StreamEvent, 1)
+			go func() {
+				defer close(events)
+				for range chunks {
+				}
+				events <- sttchain.StreamEvent{Kind: sttchain.StreamEventDone, Done: &sttchain.DoneEvent{FinalText: "repeat"}}
+			}()
+			return events, nil
+		}
+		return stub
+	}
+	report, err := RunReportForCells(context.Background(), Deps{NewProviderForEngine: provider},
+		[]inteval.Clip{{ID: "clip", PCM: []byte{0, 0}, SampleRate: 16_000, Reference: "repeat"}},
+		[]*experimentv1.EvaluationCell{
+			{EngineId: "kyutai", Strategy: "passthrough", ReplayLane: experimentv1.ReplayLane_REPLAY_LANE_DETERMINISTIC, RepeatCount: 2},
+			{EngineId: "other", Strategy: "passthrough", ReplayLane: experimentv1.ReplayLane_REPLAY_LANE_DETERMINISTIC, RepeatCount: 1},
+		}, 100, inteval.EvalOptions{})
+	require.NoError(t, err)
+	require.EqualValues(t, 2, calls.Load())
+	require.Len(t, report.PerStrategy, 3)
+	sibling, failed, control := report.PerStrategy[0], report.PerStrategy[1], report.PerStrategy[2]
+	require.Nil(t, sibling.PerClip[0].Err)
+	require.NotEqual(t, sibling.Strategy, failed.Strategy)
+	require.Contains(t, sibling.IncompleteReason(), "Completed 1/2 deterministic repeats")
+	require.Contains(t, failed.IncompleteReason(), "Completed 0/1 quality passes")
+	require.Empty(t, control.IncompleteReason())
+	require.Equal(t, string(control.Strategy), report.Summary.WinnerStrategy)
+	require.Len(t, report.PromotionVerdicts, 2)
+	for _, verdict := range report.PromotionVerdicts {
+		require.Equal(t, "passthrough", verdict.Strategy)
+		if verdict.EngineID == "kyutai" {
+			require.Contains(t, verdict.Reasons, sibling.IncompleteReason())
+			require.Contains(t, verdict.Reasons, failed.IncompleteReason())
+			require.Contains(t, verdict.Reasons, "missing WER evidence")
+		} else {
+			require.NotContains(t, verdict.Reasons, "missing WER evidence")
+		}
+	}
+	projected := MetricsOnlyReportToProto(report)
+	require.NotContains(t, projected.String(), private)
+	for i, row := range projected.GetPerStrategy()[:2] {
+		require.Equal(t, trustfloor.ReplayIncompleteVerdict, row.GetVerdict())
+		require.Len(t, row.GetWarnings(), 1)
+		require.Equal(t, trustfloor.ReplayIncompleteWarningCode, row.GetWarnings()[0].GetCode())
+		require.Equal(t, report.PerStrategy[i].IncompleteReason(), row.GetWarnings()[0].GetMessage())
+		require.Empty(t, row.GetPerClip()[0].GetError())
+	}
+	require.Empty(t, projected.GetPerStrategy()[2].GetWarnings())
+}
+
 func TestPromotionVerdicts_CreditsDurationButBlocksMissingQualificationCategories(t *testing.T) {
-	verdicts := promotionVerdicts(inteval.EvalReport{PerStrategy: []inteval.StrategyReport{{
+	verdicts := promotionVerdicts(inteval.EvalReport{QualityMeasured: true, PerStrategy: []inteval.StrategyReport{{
 		EngineID:   "kyutai",
+		Strategy:   sttchain.StrategyPassthrough,
 		ReplayLane: "realtime",
 		WER:        0.01,
 		PerClip: []inteval.ClipResult{{
@@ -145,8 +208,9 @@ func TestPromotionVerdicts_CreditsDurationButBlocksMissingQualificationCategorie
 }
 
 func TestPromotionVerdicts_RejectsObservedSafetyFailure(t *testing.T) {
-	verdicts := promotionVerdicts(inteval.EvalReport{PerStrategy: []inteval.StrategyReport{{
+	verdicts := promotionVerdicts(inteval.EvalReport{QualityMeasured: true, PerStrategy: []inteval.StrategyReport{{
 		EngineID:   "whisper-local",
+		Strategy:   sttchain.StrategyPassthrough,
 		ReplayLane: "realtime",
 		WER:        0.01,
 		Safety:     inteval.SafetyGateReport{Passed: false},
@@ -159,8 +223,9 @@ func TestPromotionVerdicts_RejectsObservedSafetyFailure(t *testing.T) {
 }
 
 func TestPromotionVerdicts_DoesNotCreditDeterministicDurationAsRealtimeEvidence(t *testing.T) {
-	verdicts := promotionVerdicts(inteval.EvalReport{PerStrategy: []inteval.StrategyReport{{
+	verdicts := promotionVerdicts(inteval.EvalReport{QualityMeasured: true, PerStrategy: []inteval.StrategyReport{{
 		EngineID:   "kyutai",
+		Strategy:   sttchain.StrategyPassthrough,
 		ReplayLane: "deterministic",
 		WER:        0.01,
 		PerClip: []inteval.ClipResult{{

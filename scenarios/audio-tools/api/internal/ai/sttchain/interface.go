@@ -402,6 +402,8 @@ func (e StreamEvent) IsDroppable() bool { return !e.Durable() }
 
 type PartialEvent struct {
 	Text string
+	// SegmentLocal means the next accepted finalized segment retires this preview.
+	SegmentLocal bool
 }
 
 type SegmentEvent struct {

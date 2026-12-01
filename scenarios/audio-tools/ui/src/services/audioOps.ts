@@ -49,36 +49,37 @@ export interface RunAudioOpInput {
  * AudioProcessingService Connect method and normalizes every response into one
  * of the three result shapes the panel knows how to render.
  */
-export async function runAudioOp(input: RunAudioOpInput): Promise<Result<AudioOpOutput>> {
+export async function runAudioOp(input: RunAudioOpInput, signal?: AbortSignal): Promise<Result<AudioOpOutput>> {
   return tryCall(async () => {
     try {
-      return await invoke(input);
+      return await invoke(input, signal);
     } catch (e) {
       throw normalizeConnectError(e);
     }
   });
 }
 
-async function invoke({ id, method, values }: RunAudioOpInput): Promise<AudioOpOutput> {
+async function invoke({ id, method, values }: RunAudioOpInput, signal?: AbortSignal): Promise<AudioOpOutput> {
+  const options = signal ? { signal } : undefined;
   switch (method) {
     case "transcode": {
       const res = await client.transcode({
-        audio: await fileBytes(values, "audio"),
+        audio: await fileBytes(values, "audio", signal),
         inputFormat: audioFormat(values.input_format),
         outputFormat: audioFormat(values.output_format),
         sampleRate: integer(values.sample_rate),
         channels: integer(values.channels),
         bitrate: integer(values.bitrate),
-      });
+      }, options);
       return audioOutput(id, res.audio, res.contentType, values.output_format);
     }
     case "trim": {
       const res = await client.trim({
-        audio: await fileBytes(values, "audio"),
+        audio: await fileBytes(values, "audio", signal),
         format: audioFormat(values.format),
         startSeconds: numberValue(values.start_seconds),
         endSeconds: numberValue(values.end_seconds),
-      });
+      }, options);
       return audioOutput(id, res.audio, res.contentType, values.format);
     }
     case "merge": {
@@ -87,21 +88,21 @@ async function invoke({ id, method, values }: RunAudioOpInput): Promise<AudioOpO
       const format = audioFormat(values.format);
       const res = await client.merge({
         sources: await Promise.all(
-          sources.map(async (file) => ({ audio: await bytesOf(file), format })),
+          sources.map(async (file) => ({ audio: await bytesOf(file, signal), format })),
         ),
         outputFormat: audioFormat(values.output_format),
         crossfadeSeconds: numberValue(values.crossfade_seconds),
-      });
+      }, options);
       return audioOutput(id, res.audio, res.contentType, values.output_format);
     }
     case "split": {
       const res = await client.split({
-        audio: await fileBytes(values, "audio"),
+        audio: await fileBytes(values, "audio", signal),
         format: audioFormat(values.format),
         chunkSeconds: numberValue(values.chunk_seconds),
         boundariesSeconds: numberList(values.boundaries_seconds),
         outputFormat: audioFormat(values.output_format),
-      });
+      }, options);
       const ext = formatExtension(values.output_format);
       return {
         kind: "chunks",
@@ -117,38 +118,38 @@ async function invoke({ id, method, values }: RunAudioOpInput): Promise<AudioOpO
     }
     case "fade": {
       const res = await client.fade({
-        audio: await fileBytes(values, "audio"),
+        audio: await fileBytes(values, "audio", signal),
         format: audioFormat(values.format),
         fadeInSeconds: numberValue(values.fade_in_seconds),
         fadeOutSeconds: numberValue(values.fade_out_seconds),
         outputFormat: audioFormat(values.output_format),
-      });
+      }, options);
       return audioOutput(id, res.audio, res.contentType, values.output_format);
     }
     case "volume": {
       const res = await client.volume({
-        audio: await fileBytes(values, "audio"),
+        audio: await fileBytes(values, "audio", signal),
         format: audioFormat(values.format),
         gainDb: numberValue(values.gain_db),
         outputFormat: audioFormat(values.output_format),
-      });
+      }, options);
       return audioOutput(id, res.audio, res.contentType, values.output_format);
     }
     case "normalize": {
       const res = await client.normalize({
-        audio: await fileBytes(values, "audio"),
+        audio: await fileBytes(values, "audio", signal),
         format: audioFormat(values.format),
         method: normalizationMethod(values.method),
         targetLufs: numberValue(values.target_lufs),
         outputFormat: audioFormat(values.output_format),
-      });
+      }, options);
       return audioOutput(id, res.audio, res.contentType, values.output_format);
     }
     case "extractMetadata": {
       const res = await client.extractMetadata({
-        audio: await fileBytes(values, "audio"),
+        audio: await fileBytes(values, "audio", signal),
         format: audioFormat(values.format),
-      });
+      }, options);
       return { kind: "metadata", metadata: metadataView(res.metadata) };
     }
   }
@@ -254,8 +255,8 @@ function fileValue(values: AudioOpValues, name: string): File {
   throw new Error(`${name} file is required`);
 }
 
-async function fileBytes(values: AudioOpValues, name: string): Promise<Uint8Array> {
-  return bytesOf(fileValue(values, name));
+async function fileBytes(values: AudioOpValues, name: string, signal?: AbortSignal): Promise<Uint8Array> {
+  return bytesOf(fileValue(values, name), signal);
 }
 
 function sourceFiles(values: AudioOpValues, name: string): File[] {
@@ -265,6 +266,9 @@ function sourceFiles(values: AudioOpValues, name: string): File[] {
   return [];
 }
 
-async function bytesOf(file: File): Promise<Uint8Array> {
-  return new Uint8Array(await file.arrayBuffer());
+async function bytesOf(file: File, signal?: AbortSignal): Promise<Uint8Array> {
+  signal?.throwIfAborted();
+  const bytes = await file.arrayBuffer();
+  signal?.throwIfAborted();
+  return new Uint8Array(bytes);
 }

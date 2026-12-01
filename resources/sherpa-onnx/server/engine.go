@@ -29,8 +29,8 @@ type StreamingSTT interface {
 }
 
 type STTStream interface {
-	AcceptPCM([]byte) ([]STTEvent, error)
-	Finish() ([]STTEvent, error)
+	AcceptPCM(context.Context, []byte) ([]STTEvent, error)
+	Finish(context.Context) ([]STTEvent, error)
 	Close()
 }
 

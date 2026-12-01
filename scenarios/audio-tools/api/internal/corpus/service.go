@@ -7,16 +7,21 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
+	"audio-tools/internal/audioformat"
 	"audio-tools/internal/blobbytes"
 
 	"github.com/vrooli/api-core/schedule"
 )
+
+var ErrInvalidClipInput = errors.New("invalid corpus clip input")
 
 // Service is the corpus CRUD domain logic: it ties the metadata Repository
 // to the audio BlobBytes store so a clip's bytes and row are written and
@@ -57,21 +62,41 @@ type CreateClipInput struct {
 // a metadata failure it rolls the blob back so an orphan blob can't leak.
 func (s *Service) CreateClip(ctx context.Context, in CreateClipInput) (Clip, error) {
 	if len(in.Audio) == 0 {
-		return Clip{}, fmt.Errorf("corpus: CreateClip requires audio bytes")
+		return Clip{}, fmt.Errorf("%w: audio bytes are required", ErrInvalidClipInput)
 	}
-	if err := in.TimedReference.Validate(in.DurationMs); err != nil {
-		return Clip{}, fmt.Errorf("corpus: invalid timed reference: %w", err)
+	var timingErr error
+	if audioformat.CodecFromString(in.Format).IsCanonicalPCM() {
+		if len(in.Audio)%audioformat.CanonicalBytesPerSample != 0 {
+			return Clip{}, fmt.Errorf("%w: PCM must contain complete signed 16-bit samples", ErrInvalidClipInput)
+		}
+		if in.SampleRateHz == 0 {
+			in.SampleRateHz = audioformat.CanonicalSampleRate
+		}
+		if in.SampleRateHz < 0 || in.SampleRateHz > math.MaxInt32 {
+			return Clip{}, fmt.Errorf("%w: PCM sample rate must be a positive 32-bit integer", ErrInvalidClipInput)
+		}
+		samples := int64(len(in.Audio) / audioformat.CanonicalBytesPerSample)
+		rate := int64(in.SampleRateHz)
+		in.DurationMs = (samples*1000 + rate/2) / rate
+		// The PCM endpoint is known exactly, even if displayed duration rounds
+		// to zero. The container/rounding tolerance does not apply to raw PCM.
+		timingErr = in.TimedReference.validate(float64(samples)/float64(rate), true)
+	} else {
+		timingErr = in.TimedReference.Validate(in.DurationMs)
+	}
+	if timingErr != nil {
+		return Clip{}, fmt.Errorf("%w: invalid timed reference: %w", ErrInvalidClipInput, timingErr)
 	}
 	if err := in.TimedReference.ValidateTranscript(in.ReferenceText); err != nil {
-		return Clip{}, fmt.Errorf("corpus: timed reference transcript mismatch: %w", err)
+		return Clip{}, fmt.Errorf("%w: timed reference transcript mismatch: %w", ErrInvalidClipInput, err)
 	}
 	if in.TimedReference != nil {
 		encoded, err := json.Marshal(in.TimedReference)
 		if err != nil {
-			return Clip{}, fmt.Errorf("corpus: encode timed reference: %w", err)
+			return Clip{}, fmt.Errorf("%w: encode timed reference: %w", ErrInvalidClipInput, err)
 		}
 		if len(encoded) > MaxTimedReferenceBytes {
-			return Clip{}, fmt.Errorf("corpus: timed reference exceeds %d bytes", MaxTimedReferenceBytes)
+			return Clip{}, fmt.Errorf("%w: timed reference exceeds %d bytes", ErrInvalidClipInput, MaxTimedReferenceBytes)
 		}
 	}
 	if in.ReferenceReview != nil {
@@ -80,7 +105,7 @@ func (s *Service) CreateClip(ctx context.Context, in CreateClipInput) (Clip, err
 		annotation.ReviewGroupID = ""
 		annotation.ReferenceSHA256 = ReferenceDigest(in.ReferenceText)
 		if err := annotation.Validate(in.ReferenceText); err != nil {
-			return Clip{}, fmt.Errorf("corpus: invalid reference review: %w", err)
+			return Clip{}, fmt.Errorf("%w: invalid reference review: %w", ErrInvalidClipInput, err)
 		}
 		in.ReferenceReview = &annotation
 	}

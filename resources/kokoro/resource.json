@@ -92,7 +92,7 @@
       "layout": "dir",
       "entry_path": "runtime/bin/python",
       "sha256_by_platform": {
-        "linux-amd64": "db8375fc431b025f16217596d52973acca595e681c2864cbfeab253a0c075d57"
+        "linux-amd64": "e0539b979f28d3254fb3fd1e8578cea1b3a099a8a90b8ead8ec785a36c0cebb9"
       },
       "bundle_artifact": "kokoro_${os}_${arch}"
     },
@@ -107,10 +107,11 @@
           "when": {
             "os": "linux",
             "arch": "amd64",
-            "gpu.cuda_compute": ">=8.9"
+            "gpu.cuda_compute": ">=8.9",
+            "operator.accel_preference": "!force_cpu"
           },
           "layout": "dir",
-          "artifact_sha256": "db8375fc431b025f16217596d52973acca595e681c2864cbfeab253a0c075d57",
+          "artifact_sha256": "e0539b979f28d3254fb3fd1e8578cea1b3a099a8a90b8ead8ec785a36c0cebb9",
           "runtime_env": {
             "USE_GPU": "true",
             "DEVICE": "gpu"

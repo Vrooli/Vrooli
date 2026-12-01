@@ -58,6 +58,54 @@ class BlockingWS:
         self.sent.append(json.loads(text))
 
 
+def test_active_partial_follows_prior_segment_during_processed_send():
+    _install_fake_model()
+
+    async def scenario(next_token: int):
+        class ProcessedGate:
+            def __init__(self):
+                self.entered = asyncio.Event()
+                self.release = asyncio.Event()
+                self.sent = []
+
+            async def send_text(self, text: str):
+                frame = json.loads(text)
+                if frame["type"] == "processed":
+                    self.entered.set()
+                    await self.release.wait()
+                self.sent.append(frame)
+
+        ws = ProcessedGate()
+        session = server.StreamSession(ws)
+        session.seg_tokens = [TEXT]
+        await session._emit_partial()
+        await session._drain_outbound()
+
+        session.processed_batches = 1
+        drain = asyncio.create_task(session._drain_outbound())
+        try:
+            await asyncio.wait_for(ws.entered.wait(), 1)
+            await session._commit_segment()
+            session.seg_tokens = [next_token]
+            await session._emit_partial()
+        finally:
+            ws.release.set()
+            await asyncio.wait_for(drain, 1)
+
+        await session._drain_outbound()
+        return ws.sent
+
+    for next_token in (TEXT + 1, TEXT):
+        frames = asyncio.run(scenario(next_token))
+        assert [(frame["type"], frame.get("text")) for frame in frames] == [
+            ("partial", f"w{TEXT}"),
+            ("processed", None),
+            ("segment", f"w{TEXT}"),
+            ("partial", f"w{next_token}"),
+        ]
+        assert all(frame.get("segment_local") is True for frame in (frames[0], frames[3]))
+
+
 def _install_fake_model(max_segment_frames: int = 48, silence_commit_frames: int = 16):
     m = server.MODEL
     m.text_padding_id = 3

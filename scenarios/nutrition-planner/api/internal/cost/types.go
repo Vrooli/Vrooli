@@ -79,6 +79,7 @@ func ValidateObservation(v Observation) error {
 }
 
 type ItemResult struct {
+	SelectedPackage    *Package
 	ItemID             string
 	Required           decimalx.Decimal
 	Available          decimalx.Decimal
@@ -149,7 +150,7 @@ func Calculate(requirement Requirement, stock Stock, offers []Package) (ItemResu
 		}
 	}
 	if missing.IsUnknown() {
-		return ItemResult{ItemID: requirement.ItemID, Required: requirement.Amount, Available: available, Missing: decimalx.Unknown, PackagesToBuy: decimalx.Unknown, AllocatedMinorCost: allocated, CheckoutMinorCost: decimalx.Unknown, Currency: offer.Price.Currency, PriceKnown: offer.Price.Known, Complete: false, Reason: "available stock is unknown"}, nil
+		return ItemResult{ItemID: requirement.ItemID, SelectedPackage: &offer, Required: requirement.Amount, Available: available, Missing: decimalx.Unknown, PackagesToBuy: decimalx.Unknown, AllocatedMinorCost: allocated, CheckoutMinorCost: decimalx.Unknown, Currency: offer.Price.Currency, PriceKnown: offer.Price.Known, Complete: false, Reason: "available stock is unknown"}, nil
 	}
 	packages := decimalx.KnownInt(0)
 	checkout := decimalx.KnownInt(0)
@@ -174,7 +175,7 @@ func Calculate(requirement Requirement, stock Stock, offers []Package) (ItemResu
 	if !offer.Price.Known {
 		allocated = decimalx.Unknown
 	}
-	return ItemResult{ItemID: requirement.ItemID, Required: requirement.Amount, Available: available, Missing: missing, PackagesToBuy: packages, AllocatedMinorCost: allocated, CheckoutMinorCost: checkout, Currency: offer.Price.Currency, PriceKnown: offer.Price.Known, Complete: offer.Price.Known, Reason: "selected lowest known compatible offer"}, nil
+	return ItemResult{ItemID: requirement.ItemID, SelectedPackage: &offer, Required: requirement.Amount, Available: available, Missing: missing, PackagesToBuy: packages, AllocatedMinorCost: allocated, CheckoutMinorCost: checkout, Currency: offer.Price.Currency, PriceKnown: offer.Price.Known, Complete: offer.Price.Known, Reason: "selected lowest known compatible offer"}, nil
 }
 
 // CalculateMany sums only known values and preserves an explicit list of

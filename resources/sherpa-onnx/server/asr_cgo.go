@@ -12,6 +12,7 @@ package main
 import "C"
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -253,7 +254,7 @@ func (e *nativeStreamingEngine) punctuate(text string) (string, error) {
 	return punctuated, nil
 }
 
-func (s *nativeSTTStream) AcceptPCM(pcm []byte) ([]STTEvent, error) {
+func (s *nativeSTTStream) AcceptPCM(ctx context.Context, pcm []byte) ([]STTEvent, error) {
 	if len(pcm)%2 != 0 {
 		return nil, fmt.Errorf("PCM frame has odd byte length")
 	}
@@ -273,18 +274,21 @@ func (s *nativeSTTStream) AcceptPCM(pcm []byte) ([]STTEvent, error) {
 	if s.engine.recognizer == nil || s.stream == nil {
 		return nil, fmt.Errorf("streaming recognizer is closed")
 	}
-	samples := decodePCM16LE(s.pcmScratch, pcm)
 	if !s.engine.concurrentDecode {
 		s.engine.backendMu.Lock()
 		defer s.engine.backendMu.Unlock()
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	samples := decodePCM16LE(s.pcmScratch, pcm)
 	C.SherpaOnnxOnlineStreamAcceptWaveform(s.stream, C.int32_t(streamingSampleRate), (*C.float)(unsafe.Pointer(&samples[0])), C.int32_t(len(samples)))
 	s.pcmScratch = retainPCMScratch(samples)
 	s.totalSamples += int64(len(samples))
-	return s.collectLocked(false)
+	return s.collectLocked(ctx, false)
 }
 
-func (s *nativeSTTStream) Finish() ([]STTEvent, error) {
+func (s *nativeSTTStream) Finish(ctx context.Context) ([]STTEvent, error) {
 	s.engine.mu.RLock()
 	defer s.engine.mu.RUnlock()
 	s.mu.Lock()
@@ -299,6 +303,9 @@ func (s *nativeSTTStream) Finish() ([]STTEvent, error) {
 		s.engine.backendMu.Lock()
 		defer s.engine.backendMu.Unlock()
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	// Online decoders can drop the last words when the client ends directly
 	// after speech. Feed a bounded silent tail before InputFinished so the
 	// decoder can settle its final tokens. Synthetic samples do not advance
@@ -309,12 +316,18 @@ func (s *nativeSTTStream) Finish() ([]STTEvent, error) {
 		C.SherpaOnnxOnlineStreamInputFinished(s.stream)
 	})
 	s.finished = true
-	return s.collectLocked(true)
+	return s.collectLocked(ctx, true)
 }
 
-func (s *nativeSTTStream) collectLocked(finished bool) ([]STTEvent, error) {
+func (s *nativeSTTStream) collectLocked(ctx context.Context, finished bool) ([]STTEvent, error) {
 	for C.SherpaOnnxIsOnlineStreamReady(s.engine.recognizer, s.stream) != 0 {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		C.SherpaOnnxDecodeOnlineStream(s.engine.recognizer, s.stream)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	result := C.SherpaOnnxGetOnlineStreamResult(s.engine.recognizer, s.stream)
 	if result == nil {

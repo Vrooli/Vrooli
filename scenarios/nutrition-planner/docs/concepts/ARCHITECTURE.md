@@ -6,10 +6,10 @@ person's own nutrition goals, dietary rules, effort, variety, and cost across th
 day's food and supplements. It explains every number it shows and treats unknown, zero,
 and partial data as three different facts.
 
-This document is the scenario's system map for the v2.0 redesign. It states the
-**intended** shape (specification R21–R25 and Appendix A §12, §17–§18) and, separately and
-explicitly, **what exists today** (the 2026-09-22 audit). If a concern has a dedicated
-document below, update that document and link it here.
+This document maps the scenario's architecture and retains the build's starting
+point for comparison. The design is defined in specification R21–R25 and
+Appendix A §12, §17–§18. The [progress log](../internal/PROGRESS.md) records
+current implementation and release evidence.
 
 
 This document owns:
@@ -34,8 +34,8 @@ This document does not own:
 - the build order and current-state inventory:
   [`../internal/REDESIGN_PLAN.md`](../internal/REDESIGN_PLAN.md).
 
-> **Current state (2026-09-22 audit).** The scenario has never worked end to end in the
-> local runtime. The fourteen blocking defects are catalogued as **B1–B14** in
+> **September 22, 2026 audit.** At this baseline, the scenario had never worked
+> end to end in the local runtime. The blocking defects are catalogued as **B1–B14** in
 > [`../internal/REDESIGN_PLAN.md` §3.2](../internal/REDESIGN_PLAN.md#32-blocking-defects-fix-first-in-d0).
 > The architecture-level ones:
 >
@@ -50,8 +50,7 @@ This document does not own:
 >
 > About 1.1k lines of domain logic (cost, catalog contribution, scaling, units and nutrient
 > registries, providers, AI proposal, recurring jobs, billing, legacy import) are reachable
-> only from tests. Treat every module below as **intended** unless the maturity table says
-> otherwise.
+> only from tests at that time.
 
 ## Scenario Shape
 
@@ -191,13 +190,10 @@ packages/proto/schemas/nutrition-planner/v1/<domain>/<file>.proto
        └──▶ packages/proto/gen/typescript/nutrition-planner/v1/...    (ui)
 ```
 
-**Proto is authored first.** Today there are thirteen services and 58 RPCs (workspace,
-recipe, catalog, cost, inventory, nutrition, supplement, routine, portability, profile,
-eligibility, jobs, planning). The redesign adds contracts for media and presentation,
-favourites, equipment devices, cooking sessions and timers, shopping lists and diffs,
-inventory assertions, Explore, calendar links, generation, and a plan read model (R21.3
-operation catalog). Capability endpoints describe what is actually configured, so an
-unavailable adapter produces an honest disabled state instead of a dead button (R21.3).
+**Proto is authored first.** The [generated endpoint catalog](../../.vrooli/endpoints.json)
+lists the registered procedures. The [API reference](../reference/api-endpoints.md)
+explains Connect routing and the lifecycle probe. Capability endpoints report
+which adapters are configured so the UI can explain unavailable actions (R21.3).
 
 REST is allowed only for the four `RESTReason` constants in `api/internal/module/module.go`:
 
@@ -284,8 +280,9 @@ for persistence [`DATA.md`](DATA.md); for lifecycle [`FLOWS.md`](FLOWS.md).
 
 ## Architecture Maturity
 
-Grounded in the 2026-09-22 audit. The PROGRESS log's 2026-09-18 "implemented" entries are
-unverified claims (D-035); this table is the honest baseline.
+The table records the September 22, 2026 baseline. Consult the
+[progress log](../internal/PROGRESS.md) for later implementation evidence and the
+[problems log](../internal/PROBLEMS.md) for open gaps.
 
 | Area | Maturity | Evidence | Remaining Drift |
 |---|---|---|---|

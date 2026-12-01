@@ -250,7 +250,7 @@ func ensureBackend(ctx context.Context, p *LocalProvider) error {
 	if p == nil || p.svc == nil || p.ensurer == nil || p.resource == "" || localBackendReady(ctx, p) {
 		return nil
 	}
-	if err := p.ensurer.EnsureRunning(ctx, p.resource); err != nil {
+	if err := p.ensurer.EnsureRunning(ctx, p.resource, p.svc.LocalBackendReady); err != nil {
 		return err
 	}
 	p.svc.InvalidateBackendReadiness()

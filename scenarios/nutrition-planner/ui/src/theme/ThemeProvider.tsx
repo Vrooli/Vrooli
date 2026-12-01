@@ -5,10 +5,10 @@ const STORAGE_KEY = "vrooli.theme";
 
 const readStoredChoice = (): ThemeChoice => {
   if (typeof window === "undefined") return "system";
-  const stored = window.localStorage.getItem(STORAGE_KEY);
-  if (stored === "light" || stored === "dark" || stored === "system") {
-    return stored;
-  }
+  try {
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    if (stored === "light" || stored === "dark" || stored === "system") return stored;
+  } catch { /* A browser without storage still supports this session's appearance. */ }
   return "system";
 };
 
@@ -36,7 +36,7 @@ const applyTheme = (resolved: "light" | "dark", choice: ThemeChoice) => {
 
 interface ThemeProviderProps {
   children: ReactNode;
-  /** Test override — skips localStorage and media-query reads. */
+  /** Test override independent of the persisted preference. */
   initialChoice?: ThemeChoice;
 }
 
@@ -57,11 +57,24 @@ export function ThemeProvider({ children, initialChoice }: ThemeProviderProps) {
     return () => mq.removeEventListener("change", handler);
   }, [choice]);
 
+  useEffect(() => {
+    if (typeof window === "undefined" || initialChoice !== undefined) return undefined;
+    const syncChoice = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEY && event.key !== null) return;
+      const next = readStoredChoice();
+      setChoice(next);
+      setResolved(resolveChoice(next));
+    };
+    window.addEventListener("storage", syncChoice);
+    return () => window.removeEventListener("storage", syncChoice);
+  }, [initialChoice]);
+
   const setTheme = useCallback((next: ThemeChoice) => {
     setChoice(next);
     setResolved(resolveChoice(next));
     if (typeof window !== "undefined") {
-      window.localStorage.setItem(STORAGE_KEY, next);
+      try { window.localStorage.setItem(STORAGE_KEY, next); }
+      catch { /* Apply the choice locally when saving is unavailable. */ }
     }
   }, []);
 

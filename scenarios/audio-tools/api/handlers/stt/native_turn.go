@@ -164,6 +164,7 @@ type nativeTurn struct {
 	ending                                            bool
 	err                                               error
 	accepted, status, ack, partial, failure, terminal *sttv1.TranscribeStreamEvent
+	partialCommittedCount                             int
 }
 
 type nativeFrame struct {
@@ -187,6 +188,7 @@ func (t *nativeTurn) complete(err error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.err = err
+	t.partial = nil
 	if t.timer != nil {
 		t.timer.Stop()
 	}
@@ -279,6 +281,7 @@ func (t *nativeTurn) attach(ctx context.Context, stream transcribeStreamTranspor
 		case <-attachment.changed:
 			t.mu.Lock()
 			next := [6]*sttv1.TranscribeStreamEvent{t.accepted, t.status, t.ack, t.partial, t.failure, t.terminal}
+			partialCommittedCount := t.partialCommittedCount
 			t.mu.Unlock()
 			if next[0] != nil {
 				if previous[0] == nil {
@@ -292,6 +295,12 @@ func (t *nativeTurn) attach(ctx context.Context, stream transcribeStreamTranspor
 				}
 				for index, event := range next[1:] {
 					if event == nil || event == previous[index+1] {
+						continue
+					}
+					// The ledger can advance while the attachment sends its
+					// snapshot. A scoped preview captured before a commit
+					// must not appear after that commit on the wire.
+					if event.GetPartial().GetSegmentLocal() && delivered != partialCommittedCount {
 						continue
 					}
 					if err := sendNativeAttachment(attachment, stream, event); err != nil {
@@ -467,9 +476,18 @@ func (t *nativeTurn) Send(event *sttv1.TranscribeStreamEvent) error {
 		t.ack = event
 	case event.GetPartial() != nil:
 		t.partial = event
+		if event.GetPartial().GetSegmentLocal() {
+			t.partialCommittedCount = t.ledger.MetadataSnapshot().CommittedCount
+		}
+	case event.GetSegment() != nil:
+		if t.partial.GetPartial().GetSegmentLocal() {
+			t.partial = nil
+		}
 	case event.GetDone() != nil:
+		t.partial = nil
 		t.terminal = event
 	case event.GetError() != nil:
+		t.partial = nil
 		t.failure = event
 	}
 	// Segments are already in the existing commit ledger. Sending to a

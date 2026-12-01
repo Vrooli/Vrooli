@@ -27,7 +27,7 @@ func (h *connectHandler) ListEngines(ctx context.Context, _ *connect.Request[stt
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
-	active := streamConfig.EngineID
+	pin := streamConfig.EngineID
 	// Picker inventory is a latency-sensitive read. Resolve from current,
 	// read-only provider liveness instead of shelling out to the control plane
 	// for lifecycle and accelerator facts; active stream requests retain the
@@ -38,7 +38,8 @@ func (h *connectHandler) ListEngines(ctx context.Context, _ *connect.Request[stt
 		availability[id] = available
 		return available
 	})
-	if active == "" {
+	active := pin
+	if pin == "" {
 		active = resolution.Selected
 	}
 	byID := make(map[string]sttengine.Candidate, len(resolution.Candidates))
@@ -48,8 +49,16 @@ func (h *connectHandler) ListEngines(ctx context.Context, _ *connect.Request[stt
 	for _, e := range h.deps.Registry.Engines() {
 		candidate := byID[e.ID]
 		verdict, reason := candidate.Verdict, candidate.Reason
-		if active != "" && e.ID == active && streamConfig.EngineID != "" {
-			verdict, reason = "selected", "operator_pin: StreamConfig.EngineID"
+		if pin != "" {
+			switch {
+			case e.ID == pin:
+				reason = "operator_pin: StreamConfig.EngineID; " + reason
+				if verdict != "rejected" {
+					verdict = "selected"
+				}
+			case verdict == "selected":
+				verdict, reason = "candidate", "serviceable alternative; operator pin selects "+pin
+			}
 		}
 		resp.Engines = append(resp.Engines, &sttv1.EngineInfo{
 			Id:              e.ID,

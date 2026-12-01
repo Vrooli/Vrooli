@@ -50,6 +50,10 @@
 
 Output defaults to human-readable rendering; pass `--json` for machine output (Connect-RPC wire shape).
 
+Raw corpus imports use signed 16-bit mono PCM with a declared sample rate.
+The lab calculates duration from whole samples and checks timed references
+against the exact PCM endpoint. It stores the original bytes and content digest.
+
 One-shot transcription reports the speaker-extraction outcome when extraction
 is enabled. The transcript can use separated speech or the original speaker
 mix. A speaker-policy rejection returns a withheld transcript. JSON clients

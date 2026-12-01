@@ -10,10 +10,11 @@ import (
 )
 
 var (
-	ErrNoQuietBoundary = errors.New("no quiet checkpoint boundary before the segment limit")
-	ErrRecordingLength = errors.New("recording exceeds the two-hour decoded limit")
-	ErrInvalidPCM      = errors.New("decoded recording ends inside a PCM sample")
-	ErrEmptyRecording  = errors.New("recording decoded to no audio samples")
+	ErrNoQuietBoundary  = errors.New("no quiet checkpoint boundary before the segment limit")
+	ErrRecordingLength  = errors.New("recording exceeds the two-hour decoded limit")
+	ErrInvalidPCM       = errors.New("decoded recording ends inside a PCM sample")
+	ErrEmptyRecording   = errors.New("recording decoded to no audio samples")
+	ErrCheckpointOffset = errors.New("saved checkpoint is outside the canonical recording")
 )
 
 const (
@@ -33,6 +34,38 @@ type Window struct {
 // Windows are borrowed until visit returns. A running worker retains only a
 // segment, a limited decode queue, and its encrypted transcript checkpoint.
 func DecodeWindows(ctx context.Context, engine *audioformat.Engine, codec audioformat.Codec, source io.Reader, visit func(Window) error) error {
+	return decodeWindows(ctx, engine, codec, source, 0, -1, visit)
+}
+
+// DecodeIndexedPCMWindows decodes a suffix of a complete, immutable canonical
+// PCM extent. The start point must have been committed by DecodeWindows or this
+// function. Window positions and the recording limit use the original clock.
+func DecodeIndexedPCMWindows(ctx context.Context, engine *audioformat.Engine, source *io.SectionReader, startSample int64, visit func(Window) error) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	size := source.Size()
+	if size < 0 || size%sampleBytes != 0 {
+		return ErrInvalidPCM
+	}
+	totalSamples := size / sampleBytes
+	if totalSamples > maxRecordingSamples {
+		return ErrRecordingLength
+	}
+	if startSample < 0 || startSample > totalSamples {
+		return ErrCheckpointOffset
+	}
+	if startSample == totalSamples {
+		if startSample == 0 {
+			return ErrEmptyRecording
+		}
+		return nil
+	}
+	offset := startSample * sampleBytes
+	return decodeWindows(ctx, engine, audioformat.CodecPCMS16LE, io.NewSectionReader(source, offset, size-offset), startSample, size-offset, visit)
+}
+
+func decodeWindows(ctx context.Context, engine *audioformat.Engine, codec audioformat.Codec, source io.Reader, startSample, expectedBytes int64, visit func(Window) error) error {
 	if !codec.IsCanonicalPCM() {
 		var err error
 		source, err = audioformat.PreparePCMDecodeSource(source, nil, 0)
@@ -48,7 +81,11 @@ func DecodeWindows(ctx context.Context, engine *audioformat.Engine, codec audiof
 	finished := make(chan struct{})
 	go func() {
 		defer close(finished)
-		_, writeErr = io.Copy(decoderWriter{decoder}, struct{ io.Reader }{source})
+		var written int64
+		written, writeErr = io.Copy(decoderWriter{decoder}, struct{ io.Reader }{source})
+		if writeErr == nil && expectedBytes >= 0 && written != expectedBytes {
+			writeErr = io.ErrUnexpectedEOF
+		}
 		if err := decoder.CloseInput(); writeErr == nil {
 			writeErr = err
 		}
@@ -58,7 +95,7 @@ func DecodeWindows(ctx context.Context, engine *audioformat.Engine, codec audiof
 		<-finished
 	}()
 	const segmentLimit = 75 * sampleRate
-	var cursor int64
+	cursor := startSample
 	buffer := make([]byte, 0, (segmentLimit+1)*sampleBytes)
 	produce := func(samples int) error {
 		end := cursor + int64(samples)

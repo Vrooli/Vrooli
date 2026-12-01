@@ -4,7 +4,6 @@ package corpus
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 
@@ -42,21 +41,8 @@ func (h *connectHandler) CreateClip(ctx context.Context, req *connect.Request[co
 		return nil, err
 	}
 	m := req.Msg
-	if len(m.GetAudio()) == 0 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("audio bytes are required"))
-	}
 	if timed := m.GetTimedReference(); timed != nil && len(timed.GetWords()) > intcorpus.MaxTimedReferenceWords {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("timed reference exceeds maximum word count"))
-	}
-	timedReference := timedReferenceFromProto(m.GetTimedReference())
-	if err := timedReference.Validate(m.GetDurationMs()); err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
-	}
-	if timedReference != nil {
-		encoded, err := json.Marshal(timedReference)
-		if err != nil || len(encoded) > intcorpus.MaxTimedReferenceBytes {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("timed reference exceeds encoded size limit"))
-		}
 	}
 	clip, err := svc.CreateClip(ctx, intcorpus.CreateClipInput{
 		Audio:            m.GetAudio(),
@@ -72,10 +58,13 @@ func (h *connectHandler) CreateClip(ctx context.Context, req *connect.Request[co
 		Split:            splitFromProto(m.GetSplit()),
 		NoiseCondition:   noiseConditionFromProto(m.GetNoiseCondition()),
 		SNRDB:            m.GetSnrDb(),
-		TimedReference:   timedReference,
+		TimedReference:   timedReferenceFromProto(m.GetTimedReference()),
 		ReferenceReview:  referenceReviewFromProto(m.GetReferenceReview()),
 	})
 	if err != nil {
+		if errors.Is(err, intcorpus.ErrInvalidClipInput) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(&corpusv1.CreateClipResponse{Clip: clipToProto(clip)}), nil

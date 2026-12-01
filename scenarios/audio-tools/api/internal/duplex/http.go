@@ -264,7 +264,7 @@ func handleClientMessage(ctx context.Context, handle *Handle, message clientMess
 		}
 		return true
 	case "barge_in":
-		if handle.playbackMode() != "" {
+		if mode := handle.playbackMode(); mode != "" && mode != playbackSessionEndOnInterrupt {
 			writeError("unscoped interruption unavailable")
 			return false
 		}

@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/qualification"
 )
 
 // ClipResult is the per-clip evaluation outcome for one strategy. Quality
@@ -52,6 +53,10 @@ type ClipResult struct {
 	LatencySamplesMs []float64
 
 	Err error
+
+	qualityAttempted bool
+	qualityFailed    bool
+	latencyAttempts  int
 }
 
 // FinalizationLatencyP50Ms / P95Ms summarize the per-clip latency samples.
@@ -111,7 +116,36 @@ type StrategyReport struct {
 	Reasons                []string
 	Warnings               []ReportWarning
 
-	PerClip []ClipResult
+	PerClip              []ClipResult
+	ranThroughHarness    bool
+	incompleteCellReason string
+}
+
+// IncompleteReason reports failed passes without exposing provider or clip
+// details. Unrequested passes contribute no attempts.
+func (r StrategyReport) IncompleteReason() string {
+	var qualityAttempts, qualityFailures, latencyAttempts, latencySuccesses, failedClips int
+	for _, clip := range r.PerClip {
+		if clip.qualityAttempted {
+			qualityAttempts++
+		}
+		if clip.qualityFailed {
+			qualityFailures++
+		}
+		latencyAttempts += clip.latencyAttempts
+		latencySuccesses += len(clip.LatencySamplesMs)
+		if clip.Err != nil {
+			failedClips++
+		}
+	}
+	if qualityFailures > 0 || latencySuccesses < latencyAttempts || (r.ranThroughHarness && qualityAttempts+latencyAttempts == 0) {
+		return fmt.Sprintf("Completed %d/%d quality passes and %d/%d latency repeats. %s",
+			qualityAttempts-qualityFailures, qualityAttempts, latencySuccesses, latencyAttempts, trustfloor.ReplayIncompleteMessage)
+	}
+	if failedClips > 0 {
+		return trustfloor.ReplayIncompleteReason(failedClips, len(r.PerClip))
+	}
+	return r.incompleteCellReason
 }
 
 type EvalReportSummary struct {
@@ -140,6 +174,7 @@ const (
 	warningTinyCorpus                = "tiny_corpus"
 	warningShortAudio                = "short_audio"
 	warningLatencyNotMeasured        = "latency_not_measured"
+	warningReplayIncomplete          = trustfloor.ReplayIncompleteWarningCode
 )
 
 // CommitState is one committed-text snapshot emitted by the strategy or
@@ -315,10 +350,36 @@ func explainReport(report EvalReport) EvalReport {
 
 	aggregateWinnerIndex := chooseAggregateWinner(report.PerStrategy, report.LatencyMeasured)
 	winnerIndex := chooseWinner(report.PerStrategy, report.LatencyMeasured)
+	incomplete := 0
+	for i := range report.PerStrategy {
+		row := &report.PerStrategy[i]
+		if reason := row.IncompleteReason(); reason != "" {
+			incomplete++
+			row.Verdict = trustfloor.ReplayIncompleteVerdict
+			row.Reasons = []string{reason}
+			row.Warnings = append(append([]ReportWarning(nil), row.Scaling.Warnings...), ReportWarning{
+				Code: warningReplayIncomplete, Severity: "error", Message: reason,
+			})
+		}
+	}
+	if incomplete > 0 {
+		report.AddWarning(ReportWarning{
+			Code: warningReplayIncomplete, Severity: "error",
+			Message: fmt.Sprintf("%d of %d strategy rows had incomplete replay evidence.", incomplete, len(report.PerStrategy)),
+		})
+	}
+	if winnerIndex < 0 {
+		report.Summary = EvalReportSummary{Confidence: "low", Recommendation: "No strategy completed the requested replay passes."}
+		return report
+	}
 	winner := report.PerStrategy[winnerIndex]
 	totalClips := len(winner.PerClip)
 	totalAudio := winner.WhisperAudioSeconds
 	confidence, notes := corpusConfidence(totalClips, totalAudio, report.LatencyMeasured)
+	if incomplete > 0 {
+		confidence = "low"
+		notes = append(notes, "Incomplete replay evidence limits the comparison.")
+	}
 	if totalClips < 10 {
 		report.Warnings = append(report.Warnings, ReportWarning{
 			Code:     warningTinyCorpus,
@@ -343,6 +404,9 @@ func explainReport(report EvalReport) EvalReport {
 
 	for i := range report.PerStrategy {
 		row := &report.PerStrategy[i]
+		if row.Verdict == trustfloor.ReplayIncompleteVerdict {
+			continue
+		}
 		row.WERDeltaVsWinner = row.WER - winner.WER
 		row.P95DeltaMsVsWinner = row.FinalizationLatencyP95Ms - winner.FinalizationLatencyP95Ms
 		row.CallMultiplierVsWinner = callMultiplier(row.WhisperCalls, winner.WhisperCalls)

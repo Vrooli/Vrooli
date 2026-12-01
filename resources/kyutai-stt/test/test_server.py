@@ -28,6 +28,7 @@ from pathlib import Path
 import sys
 
 import numpy as np
+import pytest
 
 # Import the server module without its torch/moshi deps (they are imported
 # lazily inside Model.load(), which we never call here).
@@ -431,6 +432,77 @@ def test_bare_websocket_cannot_reserve_decoder_admission():
     }]
     assert not admission._waiters
     assert admission._active is None
+
+
+class AdmissionWS(HandshakeWS):
+    def __init__(self):
+        super().__init__([])
+        self.incoming = asyncio.Queue()
+        self.outgoing = asyncio.Queue()
+        self.incoming.put_nowait({"type": "websocket.receive", "text": '{"type":"start","sample_rate":16000}'})
+
+    async def receive(self):
+        return await self.incoming.get()
+
+    async def send_text(self, text: str):
+        await super().send_text(text)
+        self.outgoing.put_nowait(self.sent[-1])
+
+    def end(self):
+        self.incoming.put_nowait({"type": "websocket.receive", "text": '{"type":"end"}'})
+
+
+@pytest.mark.parametrize("departure", ["disconnect", "end-then-disconnect", "early-audio", "end"])
+def test_queued_peer_releases_admission_or_preserves_end(monkeypatch, departure):
+    class EmptyDecoder:
+        def streaming(self, _batch_size):
+            return contextlib.nullcontext()
+
+    monkeypatch.setattr(server.MODEL, "loaded", True)
+    monkeypatch.setattr(server.MODEL, "admission", server.FIFOAdmission(2, 30))
+    monkeypatch.setattr(server.MODEL, "lock", asyncio.Lock())
+    monkeypatch.setattr(server.MODEL, "_mimi", EmptyDecoder())
+    monkeypatch.setattr(server.MODEL, "_lm_gen", EmptyDecoder())
+    monkeypatch.setattr(server.MODEL, "audio_delay_seconds", 0)
+
+    async def scenario():
+        async with asyncio.timeout(1):
+            active = AdmissionWS()
+            active_task = asyncio.create_task(server.stream(active))
+            assert (await active.outgoing.get())["type"] == "ready"
+            waiter = AdmissionWS()
+            waiter_task = asyncio.create_task(server.stream(waiter))
+            queued = await waiter.outgoing.get()
+            assert queued["type"] == "queued" and queued["position"] == 2
+
+            if departure in {"end", "end-then-disconnect"}:
+                waiter.end()
+            if departure in {"disconnect", "end-then-disconnect"}:
+                waiter.incoming.put_nowait({"type": "websocket.disconnect", "code": 1001})
+            if departure == "early-audio":
+                waiter.incoming.put_nowait({"type": "websocket.receive", "bytes": b"\x00\x00"})
+                assert (await waiter.outgoing.get())["code"] == "ready_required"
+
+            if departure != "end":
+                await waiter_task
+                assert not active_task.done()
+                successor = AdmissionWS()
+                successor_task = asyncio.create_task(server.stream(successor))
+                queued = await successor.outgoing.get()
+                assert queued["type"] == "queued" and queued["position"] == 2
+                successor.end()
+            else:
+                successor, successor_task = waiter, waiter_task
+
+            active.end()
+            assert (await active.outgoing.get())["type"] == "done"
+            assert (await successor.outgoing.get())["type"] == "ready"
+            assert (await successor.outgoing.get())["type"] == "done"
+            await asyncio.gather(active_task, successor_task)
+            assert not server.MODEL.admission._waiters
+            assert not server.MODEL.lock.locked()
+
+    asyncio.run(scenario())
 
 
 def test_multi_frame_decode_cooperatively_yields_to_outbound_work():

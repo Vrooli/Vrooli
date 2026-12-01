@@ -58,7 +58,7 @@ export function GroceriesPage() {
   const back = params.get("return");
   if (date && slot) return <LeftoverReview key={JSON.stringify([params.get("workspace"), date, slot])} date={date} slot={slot}
     returnPath={back && (back === "/today" || back.startsWith("/today?") || back === "/week" || back.startsWith("/week?") || back === "/week#prepared-shortfall") ? back : "/week?view=time-cost"} />;
-  return <ShoppingWorkspace key={JSON.stringify([params.get("workspace"), params.get("fromDate"), params.get("toDate"), params.get("receipt")])} />;
+  return <ShoppingWorkspace key={JSON.stringify([params.get("workspace"), params.get("fromDate"), params.get("toDate"), params.get("receipt"), params.get("afterReceipt")])} />;
 }
 
 function ShoppingWorkspace() {
@@ -67,6 +67,7 @@ function ShoppingWorkspace() {
   const fromDate = searchParams.get("fromDate") ?? undefined;
   const toDate = searchParams.get("toDate") ?? undefined;
   const requestedReceipt = searchParams.get("receipt") || undefined;
+  const afterReceipt = searchParams.get("afterReceipt") || undefined;
   const weekScoped = Boolean(fromDate && toDate);
   const [lines, setLines] = useState<ShoppingLine[]>([]);
   const [addedQuantities, setAddedQuantities] = useState<ShoppingAddedQuantity[]>([]);
@@ -189,6 +190,12 @@ function ShoppingWorkspace() {
             return { data, checkedReceipt: true };
           } catch { /* Preserve the pending confirmation and load any retained shopping list. */ }
         }
+        if (afterReceipt && !requestedReceipt && !savedPendingPurchase && !savedDraft && isOnline()) {
+          try {
+            const data = await getShoppingPreview(query, { fresh: true });
+            return { data, checkedReceipt: false, startsNewTrip: data.latestPurchaseReview?.reviewId === afterReceipt };
+          } catch { /* Keep the existing list available when the handoff cannot be verified. */ }
+        }
         return { data: await getShoppingPreview(query), checkedReceipt: false };
       }
       const [shopping, recipeList, savedBatches, savedProfile] = await Promise.all([
@@ -208,6 +215,8 @@ function ShoppingWorkspace() {
           else setError(t(strings.pickup.receiptNotFound));
         }
         const resumeDraft = Boolean(savedDraft && savedDraft.reviewId !== savedPendingPurchase?.reviewId);
+        const newTrip = "startsNewTrip" in shopping && shopping.startsNewTrip;
+        if (newTrip) setShoppingMode("shop");
         if (recoveredReceipt) {
           setMatchedReceipt(receipt);
           clearPendingPurchase(savedPendingPurchase);
@@ -223,13 +232,13 @@ function ShoppingWorkspace() {
         applyShoppingPreview(recoveredShopping);
         setTripConfirmed(recoveredReceipt && !resumeDraft && !recoveredShopping?.lines.some((line) => line.pickup)
           && (!receipt?.recoveredAt || hasRecordedPurchase(recoveredShopping))
-          || !savedPendingPurchase && !savedDraft && hasRecordedPurchase(recoveredShopping));
+          || !newTrip && !savedPendingPurchase && !savedDraft && hasRecordedPurchase(recoveredShopping));
         if (!recoveredShopping && "error" in shopping) setError(shopping.error instanceof Error ? shopping.error.message : t(strings.groceries.pendingPreviewError));
         setRecipes(recipeList); setBatches(savedBatches); setProfile(savedProfile); setState("ready");
       }
     }).catch((err: unknown) => { if (mounted) { setError(err instanceof Error ? err.message : t(strings.groceries.loadError)); setState("error"); } });
     return () => { mounted = false; };
-  }, [fromDate, toDate, requestedReceipt, t, applyShoppingPreview]);
+  }, [fromDate, toDate, requestedReceipt, afterReceipt, t, applyShoppingPreview]);
 
   useEffect(() => {
     if (requestedReceipt && matchedReceipt?.reviewId === requestedReceipt) matchedReceiptSummary.current?.focus();
@@ -396,8 +405,9 @@ function ShoppingWorkspace() {
     setPurchasePreviewOpen(true);
   }
 
-  async function refreshShopping() {
-    const preview = await getShoppingPreview({ workspaceId, expectedRevision: -1n, fromDate, toDate });
+  async function refreshShopping(purchaseReviewId?: string) {
+    const preview = await getShoppingPreview({ workspaceId, expectedRevision: -1n, fromDate, toDate,
+      ...(purchaseReviewId && { purchaseReviewId }) });
     applyShoppingPreview(preview);
     return preview;
   }
@@ -556,7 +566,9 @@ function ShoppingWorkspace() {
       submitted = true;
       await confirmShoppingPurchases({ workspaceId: request.workspaceId, reviewId: request.reviewId, lines: request.lines.map((line) => ({ ...line })) });
       commitConfirmed = true;
-      const refreshed = await refreshShopping();
+      const refreshed = await refreshShopping(request.reviewId);
+      const receipt = refreshed.purchaseLookup?.receipt ?? refreshed.latestPurchaseReview;
+      if (hasPurchaseReceipt(request, receipt)) setMatchedReceipt(receipt);
       finishPurchase(request, !refreshed.lines.some((line) => line.pickup));
     } catch (err: unknown) {
       const message = err instanceof ConnectError ? err.rawMessage : "";

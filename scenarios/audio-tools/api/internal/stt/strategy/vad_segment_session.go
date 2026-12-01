@@ -3,7 +3,6 @@ package strategy
 import (
 	"context"
 	"strings"
-	"sync"
 
 	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/logx"
@@ -41,7 +40,7 @@ type vadRunState struct {
 	lastTier                         sttchain.ProviderTier
 	lastProviderID, lastModelID      string
 	totalLatencyMs                   float64
-	lastPreviewEnd, chunkCount       int
+	chunkCount                       int
 	retryStepBytes, nextFlushAttempt int
 
 	tickSeq           uint64
@@ -50,9 +49,10 @@ type vadRunState struct {
 	anyTickEmitted    bool
 	firstVoicedLogged bool
 
-	previewWG            sync.WaitGroup
-	previewSlot          chan struct{}
-	previewRetry         chan struct{}
+	previewCancel        context.CancelFunc
+	previewResult        <-chan *sttchain.Result
+	previewRetry         bool
+	previewVoicedBytes   int
 	previewIntervalBytes int
 	previewWindowBytes   int
 }
@@ -83,7 +83,6 @@ func newVADRunState(ctx context.Context, v *VADSegmenter, start sttchain.StreamS
 		preRollBytes:        v.SampleRate * v.PreRollMs / 1000 * sampleBytes,
 		trailingPadBytes:    v.SampleRate * v.TrailingPadMs / 1000 * sampleBytes,
 		maxTextOverlapWords: maxTextOverlapWords, retryStepBytes: retryStepBytes,
-		previewSlot: make(chan struct{}, 1), previewRetry: make(chan struct{}, 1),
 		previewIntervalBytes: v.SampleRate * v.PreviewIntervalMs / 1000 * sampleBytes,
 		previewWindowBytes:   v.SampleRate * v.PreviewWindowMs / 1000 * sampleBytes,
 	}
@@ -91,13 +90,24 @@ func newVADRunState(ctx context.Context, v *VADSegmenter, start sttchain.StreamS
 
 // maybePreview launches one bounded, replaceable hypothesis asynchronously.
 func (s *vadRunState) maybePreview() {
+	if !s.hasVoiced || s.previewResult != nil {
+		return
+	}
 	window, ok := s.nextPreviewWindow()
 	if !ok {
 		return
 	}
 	req := s.previewRequest(window)
-	s.previewWG.Add(1)
-	go s.transcribePreview(req)
+	ctx, cancel := context.WithCancel(s.ctx)
+	result := make(chan *sttchain.Result, 1)
+	s.previewCancel, s.previewResult = cancel, result
+	go func() {
+		response, err := s.v.Provider.Transcribe(ctx, req)
+		if err != nil {
+			response = nil
+		}
+		result <- response
+	}()
 }
 
 // nextPreviewWindow preserves the interval, retry, and single-flight gates.
@@ -105,22 +115,12 @@ func (s *vadRunState) nextPreviewWindow() ([]byte, bool) {
 	if s.v.PreviewIntervalMs <= 0 {
 		return nil, false
 	}
+	if s.previewVoicedBytes == 0 || (!s.previewRetry && s.previewVoicedBytes < s.previewIntervalBytes) {
+		return nil, false
+	}
+	s.previewRetry = false
+	s.previewVoicedBytes = 0
 	end := len(s.buf)
-	retry := false
-	select {
-	case <-s.previewRetry:
-		retry = true
-	default:
-	}
-	if !retry && end-s.lastPreviewEnd < s.previewIntervalBytes {
-		return nil, false
-	}
-	select {
-	case s.previewSlot <- struct{}{}:
-	default:
-		return nil, false
-	}
-	s.lastPreviewEnd = end
 	windowStart := s.segStart
 	if s.previewWindowBytes > 0 && end-windowStart > s.previewWindowBytes {
 		windowStart = end - s.previewWindowBytes
@@ -142,25 +142,42 @@ func (s *vadRunState) previewRequest(window []byte) sttchain.Request {
 	}
 }
 
-func (s *vadRunState) transcribePreview(req sttchain.Request) {
-	defer s.previewWG.Done()
-	defer func() { <-s.previewSlot }()
-	res, err := s.v.Provider.Transcribe(s.ctx, req)
-	if err != nil || res == nil {
+// Only the stream loop publishes preview results, so a result from a
+// canceled hypothesis cannot overtake the segment that replaced it.
+func (s *vadRunState) acceptPreview(res *sttchain.Result) {
+	s.previewResult = nil
+	if s.previewCancel == nil {
+		return
+	}
+	s.retirePreview()
+	if s.ctx.Err() != nil || res == nil {
 		return
 	}
 	text := strings.TrimSpace(res.Text)
 	if text == "" {
-		select {
-		case s.previewRetry <- struct{}{}:
-		default:
-		}
+		s.previewRetry = true
 		return
 	}
 	select {
-	case s.events <- sttchain.StreamEvent{Kind: sttchain.StreamEventPartial, Partial: &sttchain.PartialEvent{Text: text}}:
+	case s.events <- sttchain.StreamEvent{Kind: sttchain.StreamEventPartial, Partial: &sttchain.PartialEvent{
+		Text: text, SegmentLocal: true,
+	}}:
 	case <-s.ctx.Done():
 	}
 }
 
-func (s *vadRunState) drainPreviews() { s.previewWG.Wait() }
+func (s *vadRunState) retirePreview() {
+	if s.previewCancel != nil {
+		s.previewCancel()
+		s.previewCancel = nil
+	}
+	s.previewRetry = false
+}
+
+func (s *vadRunState) drainPreviews() {
+	s.retirePreview()
+	if s.previewResult != nil {
+		<-s.previewResult
+		s.previewResult = nil
+	}
+}

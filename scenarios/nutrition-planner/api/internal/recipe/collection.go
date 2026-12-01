@@ -25,6 +25,30 @@ func (r *sqliteRepository) SetFavorite(ctx context.Context, workspaceID, id stri
 	return nil
 }
 
+func (r *sqliteRepository) SetArchived(ctx context.Context, in ArchiveInput) (Recipe, error) {
+	return r.write(ctx, func(repo *sqliteRepository) (Recipe, error) {
+		current, err := repo.Get(ctx, in.ID, in.WorkspaceID)
+		if err != nil {
+			return Recipe{}, err
+		}
+		if current.Revision != in.ExpectedRevision {
+			return Recipe{}, ErrConflict{in.ID, in.ExpectedRevision, current.Revision}
+		}
+		if current.Revision == 0 && (in.DraftUpdatedAt == nil || !current.UpdatedAt.Equal(*in.DraftUpdatedAt)) {
+			return Recipe{}, ErrDraftConflict{}
+		}
+		if current.Archived == in.Archived {
+			return current, nil
+		}
+		_, err = repo.db.ExecContext(ctx, `INSERT INTO recipe_archives(recipe_id,archived) VALUES(?,?)
+			ON CONFLICT(recipe_id) DO UPDATE SET archived=excluded.archived`, current.ID, in.Archived)
+		if err != nil {
+			return Recipe{}, err
+		}
+		return repo.Get(ctx, in.ID, in.WorkspaceID)
+	})
+}
+
 func (r *sqliteRepository) ForkDraft(ctx context.Context, workspaceID string, origin Origin, name, key string) (Recipe, error) {
 	data, err := json.Marshal(struct {
 		Origin Origin
@@ -46,6 +70,7 @@ func (r *sqliteRepository) ForkDraft(ctx context.Context, workspaceID string, or
 		source.CreatedAt, source.UpdatedAt = time.Time{}, time.Time{}
 		source.Status, source.saveDraft = pendingDraftStatus, true
 		source.Favorite, source.AdaptedFrom, source.CuratedSource = false, origin, nil
+		source.Archived = false
 		source.IdempotencyKey, source.RequestHash = key, fingerprint
 		draft, err := repo.create(ctx, source)
 		if err != nil {

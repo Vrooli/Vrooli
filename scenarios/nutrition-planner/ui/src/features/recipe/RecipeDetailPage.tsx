@@ -14,7 +14,7 @@ import { getRecipeRevision, setRecipeFavorite } from "../../api/recipes";
 import { exportRecipePDF } from "../../api/portability";
 import { listCookingSessions, startCookingSession, type CookingSession } from "../../api/cooking";
 import { MealMediaFrame } from "../media/mealMedia";
-import { buildMethodGraph, isValidYield, methodTiming, readableName, type MethodGraph } from "./methodGraph";
+import { buildMethodGraph, isValidYield, methodTiming, readableName, servingUnitForAmount, type MethodGraph } from "./methodGraph";
 import { IngredientList, RecipeMap, StepDetails } from "./RecipeMap";
 import { exceedsYield, plannedPortions } from "./scaling";
 import { RecipeNutrition, RecipePortionComparison, RecipeScaleReview, RecipeSource } from "./RecipeEvidence";
@@ -233,7 +233,7 @@ function RecipeDetail() {
   const timing = methodTiming(graph);
   const initialDisplayYield = isValidYield(requestedYield) ? requestedYield : canonicalYield;
   const readyToEat = method?.preparationMode === "ready_to_eat";
-  const methodName = method?.name || method?.id;
+  const methodName = method?.composition ? t(strings.mealComposition.assembly) : method?.name || method?.id;
   function openStep(index: number) {
     focusStep.current = index;
     setFocusedStep(index);
@@ -300,7 +300,7 @@ function RecipeDetail() {
   const less = shiftYield(displayYield, -1);
   const more = shiftYield(displayYield, 1);
   const back = <Link to={returnPath} className="recipe-back"><ArrowLeft size={16} aria-hidden /> {backLabel}</Link>;
-  const revisionLabel = <p className="recipe-revision">{pinned.sourceType === "starter" ? t(strings.meals.starterRecipe) : t(strings.recipe.kind)} · {t(strings.recipe.revision, { revision: pinned.revision.toString() })}</p>;
+  const revisionLabel = <p className="recipe-revision">{pinned.sourceType === "starter" ? t(strings.meals.starterRecipe) : t(strings.recipe.kind)} · {t(strings.recipe.revision, { revision: pinned.revision.toString() })}{pinned.archived && <> · {t(strings.meals.archivedStatus)}</>}</p>;
   const media = <MealMediaFrame workspaceId={workspaceId} className="recipe-hero-media" recipeId={pinned.id} recipeRevision={Number(pinned.revision)} label={pinned.name} fallbackText={t(strings.recipe.noPhoto)} showOnlyWhenAvailable />;
   const weekPath = "/week?" + new URLSearchParams({ workspace: workspaceId, ...(hasPlannedSource ? { date: sourceDate, start: sourceDate, view: "time-cost", range: "day" } : {}) }).toString();
   function reviewScale() {
@@ -343,13 +343,13 @@ function RecipeDetail() {
           <button type="button" className="recipe-control recipe-reset" disabled={exporting || starting || planBusy || yieldAmount === initialDisplayYield} onClick={() => updateYield(initialDisplayYield)}>{t(strings.recipe.resetServings)}</button>
         </>}
       </div>
-      {readingView && <p id="recipe-base-yield">{t(strings.recipe.baseYield, { amount: canonicalYield, unit })}</p>}
+      {readingView && <p id="recipe-base-yield">{t(strings.recipe.baseYield, { amount: canonicalYield, unit: servingUnitForAmount(unit, canonicalYield) })}</p>}
     </div>}
     {pinned.methods.length > 1 && <label>{t(strings.recipe.preparationMethod)}<select className="recipe-control" value={method?.id ?? ""} disabled={exporting || starting || planBusy} onChange={(event) => { setSelectedMethodId(event.target.value); setFocusedStep(undefined); setDownload(undefined); preview.reset(); apply.reset(); }}>
       {pinned.methods.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name || candidate.id}</option>)}
     </select></label>}
     {!validYield && <p className="recipe-warning" role="status">{t(strings.recipe.positiveYield)}</p>}
-    {overCapacity && <p className="recipe-warning" role="status">{t(strings.recipe.methodCapacityExceeded, { amount: method?.maxBatchServings, unit })}</p>}
+    {overCapacity && <p className="recipe-warning" role="status">{t(strings.recipe.methodCapacityExceeded, { amount: method?.maxBatchServings, unit: servingUnitForAmount(unit, method?.maxBatchServings ?? "") })}</p>}
   </div>;
 
   return <section aria-labelledby="recipe-detail-heading" className="recipe-page recipe-detail" data-view={view} data-testid={selectors.pages.recipe}>
@@ -359,7 +359,7 @@ function RecipeDetail() {
       <div className="recipe-hero-copy">
         {!mapView && revisionLabel}
         <h1 id="recipe-detail-heading">{pinned.name}</h1>
-        <p className="recipe-hero-meta">{[methodName, hasYield ? `${displayYield} ${unit}` : t(strings.recipe.yieldUnknown), graph.steps.length > 1 ? t(strings.recipe.stepTotal, { total: graph.steps.length }) : graph.steps.length === 1 ? t(strings.recipe.stepSingle) : ""].filter(Boolean).join(" · ")}</p>
+        <p className="recipe-hero-meta">{[methodName, hasYield ? `${displayYield} ${servingUnitForAmount(unit, displayYield)}` : t(strings.recipe.yieldUnknown), graph.steps.length > 1 ? t(strings.recipe.stepTotal, { total: graph.steps.length }) : graph.steps.length === 1 ? t(strings.recipe.stepSingle) : ""].filter(Boolean).join(" · ")}</p>
       </div>
       {readingView && media}
       {readingView && <p className="recipe-timing">
@@ -378,6 +378,15 @@ function RecipeDetail() {
     </div>
     <div className="recipe-tab-panel" id="recipe-tab-panel" role="tabpanel" aria-labelledby={`recipe-tab-${view}`}>
       {mapView && <RecipeMap graph={graph} onOpenStep={openStep} focusedStep={focusedStep} />}
+      {readingView && method?.composition && <section className="recipe-component-pins" aria-labelledby="recipe-component-pins">
+        <h2 id="recipe-component-pins">{t(strings.mealComposition.pinnedComponents)}</h2>
+        <ul>{method.composition.choices.map(({ slot, source, sourceName, servings }) => source && <li key={slot}>
+          <Link to={`/recipes/${encodeURIComponent(source.recipeId)}/revisions/${source.revision}?workspace=${encodeURIComponent(workspaceId)}`}>
+            {sourceName || source.recipeId}
+          </Link>
+          <span>{t(strings.mealComposition.pinnedPortion, { servings, revision: source.revision.toString() })}</span>
+        </li>)}</ul>
+      </section>}
       {readingView && <RecipeReading graph={graph} checked={checkedIngredients} onCheck={checkIngredient} showDisplayScale={hasYield} onStepFocus={(index, node) => { if (node) headings.current.set(index, node); else headings.current.delete(index); }} />}
       {(view === "map" || view === "read") && <>
         {!graph.steps.length && <p>{readyToEat ? t(strings.recipe.readyToEat) : t(strings.recipe.noMethod)}</p>}

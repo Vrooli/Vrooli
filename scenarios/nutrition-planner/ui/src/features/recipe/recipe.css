@@ -226,6 +226,7 @@
 .recipe-source { width: min(100%, 680px); }
 .recipe-source > .recipe-control { justify-content: space-between; }
 .recipe-target-scope { color: var(--color-muted-foreground); font-size: 13px; }
+.recipe-nutrient-units { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-block-end: 8px; color: var(--color-muted-foreground); font-size: 13px; }
 .recipe-nutrition .coverage-grid { grid-template-columns: 1fr; gap: 0; }
 .recipe-nutrition .coverage-nutrient {
   display: grid; grid-template-columns: minmax(116px, .65fr) minmax(0, 1fr);
@@ -391,4 +392,42 @@
 @media (max-height: 520px) {
   .cook-dialog-backdrop { align-items: center; padding: 12px; }
   .cook-dialog { width: min(100%, 480px); max-block-size: 76dvh; border-radius: 12px; }
+}
+
+.recipe-component-pins {
+  min-inline-size: 0;
+  padding: 1rem clamp(.9rem, 2vw, 1.3rem);
+  margin-block-end: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: .65rem;
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+
+.recipe-component-pins h2 {
+  margin: 0 0 .55rem;
+  font: 500 1.3rem/1.2 var(--font-display);
+}
+
+.recipe-component-pins ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .7rem 1rem;
+}
+
+.recipe-component-pins li {
+  display: grid;
+  gap: .2rem;
+}
+
+.recipe-component-pins a {
+  justify-self: start;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+
+.recipe-component-pins span {
+  color: var(--color-muted-foreground);
+  font-size: .86rem;
 }

@@ -18,6 +18,9 @@ func TestGroceryPDFRepeatsScopeAndPageNumbersAcrossLongA4Checklist(t *testing.T)
 			Aisle: "household", Need: "½ pack", Picked: i == 1,
 		})
 	}
+	lines[0].Stock = "2 packs"
+	lines[0].AvailableStock = "¼ pack"
+	lines[0].Remaining = "¼ pack"
 	const scope = "2026-11-30 through 2026-12-06 · Active manual items included"
 	content, err := GroceryChecklistPDF(lines, scope, "A4")
 	require.NoError(t, err)
@@ -40,6 +43,9 @@ func TestGroceryPDFRepeatsScopeAndPageNumbersAcrossLongA4Checklist(t *testing.T)
 		require.Contains(t, page, scope)
 		require.Contains(t, page, fmt.Sprintf("Page %d of %d", i+1, len(pages)))
 	}
+	require.Contains(t, pages[0], "On hand 2 packs")
+	require.Contains(t, pages[0], "Available for these meals ¼ pack")
+	require.Contains(t, pages[0], "Remaining ¼ pack")
 	require.Contains(t, pages[len(pages)-1], "Item 47 · Café towels")
 	require.Contains(t, pages[len(pages)-1], "Need ½ pack")
 }

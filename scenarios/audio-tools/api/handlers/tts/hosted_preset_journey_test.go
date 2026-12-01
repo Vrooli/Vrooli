@@ -2,6 +2,8 @@ package tts_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
 	"io"
 	"net"
 	"net/http"
@@ -43,8 +45,12 @@ func TestHostedPresetTTSJourneyClient(t *testing.T) {
 	require.NoError(t, err)
 	verifier := consumeridentity.NewVerifier(keys, issuer, 0)
 	hosted := clients.NewTTSPresetBatchClient(base, inttts.AdapterVoiceMap{"voice.neutral.default": "af_heart"})
+	journeyCase := os.Getenv("VROOLI_JOURNEY_PRESET_TTS_CASE")
+	large := journeyCase == "maximum-wav"
 	drops := &presetResponseLoss{Doer: hosted.Doer}
-	hosted.Doer = drops
+	if journeyCase != "expired-preparation" && journeyCase != "different-funding-mode" {
+		hosted.Doer = drops
+	}
 	cache := inttts.NewCache(1024 * 1024)
 	runtime := newServerWithMiddleware(t, ttsH.Deps{
 		Chain: ttschain.NewChain(ttschain.Options{EnableVrooli: true, Vrooli: ttschain.NewVrooliProvider(hosted)}),
@@ -73,7 +79,28 @@ func TestHostedPresetTTSJourneyClient(t *testing.T) {
 		req.Header().Set("Authorization", "Bearer "+bearer)
 		return req
 	}
-	const text, voice = "Café prêt", "voice.neutral.default"
+	const voice = "voice.neutral.default"
+	text := "Café prêt"
+	if large {
+		text = "maximum preset clip"
+	}
+	if journeyCase == "different-funding-mode" {
+		res, err := runtime.Synthesize(context.Background(), request(text, voice))
+		require.Nil(t, res)
+		require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+		require.Zero(t, cache.Stats().EntryCount)
+		return
+	}
+	if journeyCase == "expired-preparation" {
+		res, err := runtime.Synthesize(context.Background(), request(text, voice))
+		require.Nil(t, res)
+		require.Equal(t, connect.CodeUnavailable.String(), connect.CodeOf(err).String())
+		res, err = runtime.Synthesize(context.Background(), request(text, voice))
+		require.Nil(t, res)
+		require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+		require.Zero(t, cache.Stats().EntryCount)
+		return
+	}
 	for range 2 {
 		_, err := runtime.Synthesize(context.Background(), request(text, voice))
 		require.Equal(t, connect.CodeUnavailable, connect.CodeOf(err))
@@ -86,11 +113,16 @@ func TestHostedPresetTTSJourneyClient(t *testing.T) {
 	require.Equal(t, "fixture-preset-tts-v1", res.Msg.GetModelId())
 	require.Greater(t, len(res.Msg.GetAudio()), 44)
 	require.Equal(t, "RIFF", string(res.Msg.GetAudio()[:4]))
+	if large {
+		require.Len(t, res.Msg.GetAudio(), 2<<20)
+		require.EqualValues(t, 24_000, binary.LittleEndian.Uint32(res.Msg.GetAudio()[24:28]))
+		require.EqualValues(t, (2<<20)-44, binary.LittleEndian.Uint32(res.Msg.GetAudio()[40:44]))
+	}
 	require.Empty(t, res.Header().Get("x-audio-tools-fallback"))
 	require.EqualValues(t, 2, drops.losses.Load())
 	again, err := runtime.Synthesize(context.Background(), request(text, voice))
 	require.NoError(t, err)
-	require.Equal(t, res.Msg.GetAudio(), again.Msg.GetAudio())
+	require.Equal(t, sha256.Sum256(res.Msg.GetAudio()), sha256.Sum256(again.Msg.GetAudio()))
 	require.Equal(t, 0, cache.Stats().EntryCount)
 
 	_, err = runtime.Synthesize(context.Background(), request("contradictory input", voice))

@@ -3,7 +3,7 @@ import { selectors } from "../../../consts/selectors";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
 import { type ExperimentReportRow, type ExperimentRow } from "../../../services/experiment";
-import { ms, pct } from "../ExperimentLabFormat";
+import { hasIncompleteReplay, incompleteReplayNotes, ms, pct } from "../ExperimentLabFormat";
 import { StatusBadge, StrategyName } from "../ExperimentLabShared";
 
 function recipeDiffLines(rows: ExperimentReportRow[]): string[] {
@@ -58,9 +58,17 @@ function alignedStrategyKeys(rows: ExperimentReportRow[]): string[] {
   return Array.from(new Set(rows.flatMap((row) => row.report.perStrategy.map(strategyAlignmentKey)))).sort();
 }
 
-function strategyMetricCell(row: ExperimentReportRow, key: string): string {
+function strategyMetricCell(row: ExperimentReportRow, key: string) {
   const strategy = row.report.perStrategy.find((item) => strategyAlignmentKey(item) === key);
   if (!strategy) return "-";
+  if (hasIncompleteReplay(strategy)) {
+    return (
+      <div className="text-xs text-app-warning">
+        <span className="font-medium">incomplete</span>
+        {incompleteReplayNotes(strategy.warnings).map((note) => <p key={note} className="mt-1">{note}</p>)}
+      </div>
+    );
+  }
   const p95 = row.report.latencyMeasured ? ms(strategy.finalizationLatencyP95Ms) : "-";
   return `${pct(strategy.wer)} / ${p95}`;
 }
@@ -98,13 +106,19 @@ export function CompareResults({ rows }: { rows: ExperimentReportRow[] }) {
           <TBody>
             {rows.map((row) => {
               const winner = row.report.summary?.winnerStrategy;
-              const strategy = row.report.perStrategy.find((item) => item.strategy === winner) ?? row.report.perStrategy[0];
+              const eligible = row.report.perStrategy.filter((item) => !hasIncompleteReplay(item));
+              const strategy = eligible.find((item) => item.strategy === winner) ?? eligible[0];
+              const replayNotes = incompleteReplayNotes(row.report.warnings);
+              const replayIncomplete = eligible.length < row.report.perStrategy.length || replayNotes.length > 0;
               const latency = row.report.latencyMeasured;
               const quality = row.report.qualityMeasured;
               const unsafeWinner = strategy?.safety?.passed === false;
               return (
                 <TR key={row.experiment?.id ?? row.report.summary?.recommendation ?? "compare-row"}>
-                  <TD>{row.experiment?.name ?? row.experiment?.id ?? t(strings.common.dash)}</TD>
+                  <TD>
+                    {row.experiment?.name ?? row.experiment?.id ?? t(strings.common.dash)}
+                    {replayNotes.map((note) => <p key={note} className="mt-1 text-xs text-app-warning">{note}</p>)}
+                  </TD>
                   <TD>{row.experiment ? <StatusBadge status={row.experiment.status} /> : t(strings.common.dash)}</TD>
                   <TD className={unsafeWinner ? "text-app-warning" : undefined}>
                     {strategy ? <StrategyName kind={strategy.strategy} /> : t(strings.common.dash)}
@@ -118,7 +132,7 @@ export function CompareResults({ rows }: { rows: ExperimentReportRow[] }) {
                         {strategy.safety.passed ? t(strings.dictationStudio.safetySafe) : t(strings.dictationStudio.safetyUnsafe)}
                       </span>
                     ) : (
-                      t(strings.dictationStudio.safetyMeasured)
+                      t(!strategy && replayIncomplete ? strings.common.dash : strings.dictationStudio.safetyMeasured)
                     )}
                   </TD>
                 </TR>

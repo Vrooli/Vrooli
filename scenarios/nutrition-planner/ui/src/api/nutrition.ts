@@ -1,6 +1,7 @@
 import { createClient } from "@connectrpc/connect";
 import { NutritionService } from "@vrooli/proto-types/nutrition-planner/v1/nutrition/nutrition_pb";
 import { freshTransport, transport, type ReadOptions } from "./client";
+import { localDateString, localTimeString } from "../lib/dates";
 
 const client = createClient(NutritionService, transport);
 const freshClient = createClient(NutritionService, freshTransport);
@@ -43,7 +44,9 @@ export async function evaluateScope(input: { workspaceId: string; targetId: stri
 export type { DailyCoverage, CoverageSlice, CoverageNutrient, CoverageTarget, MealIntake } from "@vrooli/proto-types/nutrition-planner/v1/nutrition/nutrition_pb";
 
 export async function getCoverage(input: { workspaceId: string; fromDate: string; toDate: string; localDate: string; draftJson?: string }, options?: ReadOptions) {
-  return (await (options?.fresh ? freshClient : client).getCoverage(input)).days;
+  const now = new Date();
+  const localTime = input.localDate === localDateString(now) ? localTimeString(now) : undefined;
+  return (await (options?.fresh ? freshClient : client).getCoverage({ ...input, localTime })).days;
 }
 
 export async function getRecipeCoverage(input: { workspaceId: string; recipeId: string; recipeRevision: bigint; quantity: string }) {

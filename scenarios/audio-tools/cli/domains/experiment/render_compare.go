@@ -95,7 +95,19 @@ func printComparison(ctx cliapp.RunContext, experiments []*experimentv1.Compared
 		fmt.Fprintln(ctx.Stdout(), "\nNo overall ranking: runs need successful, quality-measured reports and identical recipes to compare.")
 	}
 	if anyMissingReport {
-		fmt.Fprintln(ctx.Stdout(), "Rows without a winner have no stored report yet (still running, or failed before reporting).")
+		fmt.Fprintln(ctx.Stdout(), "Some experiments have no stored report yet (still running, or failed before reporting).")
+	}
+	for _, row := range rows {
+		if !reportReplayIncomplete(row.report) {
+			continue
+		}
+		fmt.Fprintf(ctx.Stdout(), "\nIncomplete replay for %s:\n", experimentShortID(row.exp))
+		for _, warning := range row.report.GetWarnings() {
+			if warning.GetCode() == incompleteReplayWarning && warning.GetMessage() != "" {
+				fmt.Fprintf(ctx.Stdout(), "  %s\n", warning.GetMessage())
+			}
+		}
+		printIncompleteReplayNotes(ctx, row.report)
 	}
 	printRecipeDiff(ctx, rows)
 	printStrategyAlignment(ctx, rows)
@@ -114,13 +126,14 @@ func comparisonIsRankable(experiments []*experimentv1.ComparedExperiment) bool {
 		return false
 	}
 	first := experiments[0]
-	if first.GetExperiment().GetStatus() != experimentv1.ExperimentStatus_EXPERIMENT_STATUS_SUCCEEDED || !first.GetReport().GetQualityMeasured() || winnerStrategyRow(first.GetReport()) == nil {
+	if first.GetExperiment().GetStatus() != experimentv1.ExperimentStatus_EXPERIMENT_STATUS_SUCCEEDED ||
+		!first.GetReport().GetQualityMeasured() || reportReplayIncomplete(first.GetReport()) || winnerStrategyRow(first.GetReport()) == nil {
 		return false
 	}
 	for _, current := range experiments[1:] {
 		if current == nil || current.GetExperiment() == nil || current.GetReport() == nil ||
 			current.GetExperiment().GetStatus() != experimentv1.ExperimentStatus_EXPERIMENT_STATUS_SUCCEEDED ||
-			!current.GetReport().GetQualityMeasured() || winnerStrategyRow(current.GetReport()) == nil ||
+			!current.GetReport().GetQualityMeasured() || reportReplayIncomplete(current.GetReport()) || winnerStrategyRow(current.GetReport()) == nil ||
 			!proto.Equal(first.GetExperiment().GetRecipe(), current.GetExperiment().GetRecipe()) {
 			return false
 		}
@@ -284,6 +297,9 @@ func strategyMetricCell(row comparisonRow, key string) string {
 	for _, strategy := range row.report.GetPerStrategy() {
 		if strategyAlignmentKey(strategy) != key {
 			continue
+		}
+		if strategyReplayIncomplete(strategy) {
+			return "incomplete"
 		}
 		p95 := "-"
 		if row.report.GetLatencyMeasured() {

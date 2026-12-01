@@ -166,7 +166,9 @@ func (a *DeepgramSTT) TranscribeStreaming(ctx context.Context, key string, start
 					ModelID:      "nova-2",
 				}}
 			} else {
-				events <- sttchain.StreamEvent{Kind: sttchain.StreamEventPartial, Partial: &sttchain.PartialEvent{Text: text}}
+				events <- sttchain.StreamEvent{Kind: sttchain.StreamEventPartial, Partial: &sttchain.PartialEvent{
+					Text: text, SegmentLocal: true,
+				}}
 			}
 		}
 	}(streamDone)

@@ -1,13 +1,13 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 import { Loader2, Play } from "lucide-react";
 import { Panel } from "../../../components/ui/panel";
 import { Button } from "../../../components/ui/button";
 import { Input } from "@vrooli/react-component-library/Input/1.3.6";
 import { Select } from "../../../components/ui/select";
 import { ApiErrorState } from "../../../components/composites/ApiErrorState";
-import type { ApiError } from "../../../api/client";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
+import { usePreviewRequest } from "../usePreviewRequest";
 import {
   audioOps,
   type AudioOpId,
@@ -98,6 +98,11 @@ interface AudioOpsPanelProps {
   initialOperationId?: AudioOpId;
 }
 
+type Download = { filename: string; url: string };
+type PanelResult =
+  | { kind: "audio" | "chunks"; downloads: Download[] }
+  | Extract<AudioOpOutput, { kind: "metadata" }>;
+
 export function AudioOpsPanel({ initialOperationId = "transcode" }: AudioOpsPanelProps) {
   const [opId, setOpId] = useState<string>(initialOperationId);
   const op = audioOps.find((candidate) => candidate.id === opId) ?? audioOps[0];
@@ -108,48 +113,53 @@ export function AudioOpsPanel({ initialOperationId = "transcode" }: AudioOpsPane
 function AudioOpsPanelBody({ op, onSelect }: { op: AudioOpSpec; onSelect: (id: string) => void }) {
   const { t } = useTranslation();
   const [values, setValues] = useState<AudioOpValues>(() => defaultValues(op));
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<AudioOpOutput | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
+  const ownedDownloads = useRef<Download[]>([]);
+  const [result, setResult] = useState<PanelResult | null>(null);
+  const [error, setError] = useState<Error | null>(null);
+
+  const releaseResult = useCallback(() => {
+    const downloads = ownedDownloads.current;
+    ownedDownloads.current = [];
+    for (const download of downloads) URL.revokeObjectURL(download.url);
+    setResult(null);
+  }, []);
+  const { busy, cancel, start, finish } = usePreviewRequest(releaseResult);
 
   const setValue = (name: string, value: AudioOpValue) =>
     setValues((prev) => ({ ...prev, [name]: value }));
 
-  const downloads = useMemo(() => {
-    if (!result) return [];
-    if (result.kind === "audio") {
-      return [makeDownload(result.bytes, result.contentType, result.filename)];
-    }
-    if (result.kind === "chunks") {
-      return result.chunks.map((chunk) =>
-        makeDownload(chunk.bytes, chunk.contentType, chunk.filename),
-      );
-    }
-    return [];
-  }, [result]);
-
-  useEffect(() => {
-    return () => {
-      for (const download of downloads) URL.revokeObjectURL(download.url);
-    };
-  }, [downloads]);
-
   const run = async () => {
-    if (!hasAllRequired(op, values) || busy) return;
-    setBusy(true);
+    if (!hasAllRequired(op, values)) return;
+    const signal = start();
+    if (!signal) return;
     setError(null);
-    setResult(null);
-    const response = await runAudioOp({ id: op.id, method: op.method, values });
-    setBusy(false);
+    releaseResult();
+    const response = await runAudioOp({ id: op.id, method: op.method, values }, signal);
+    if (!finish(signal)) return;
     if (!response.ok) {
       setError(response.error);
       return;
     }
-    setResult(response.data);
+    const output = response.data;
+    if (output.kind === "metadata") {
+      setResult(output);
+      return;
+    }
+    try {
+      const media = output.kind === "audio" ? [output] : output.chunks;
+      for (const item of media) {
+        ownedDownloads.current.push(makeDownload(item.bytes, item.contentType, item.filename));
+      }
+      setResult({ kind: output.kind, downloads: ownedDownloads.current });
+    } catch (cause) {
+      releaseResult();
+      setError(cause instanceof Error ? cause : new Error(String(cause)));
+    }
   };
 
   const basic = op.params.filter((param) => !param.advanced);
   const advanced = op.params.filter((param) => param.advanced);
+  const downloads = result && "downloads" in result ? result.downloads : [];
   const metadataJSON =
     result?.kind === "metadata" ? JSON.stringify(result.metadata, null, 2) : "";
 
@@ -199,15 +209,13 @@ function AudioOpsPanelBody({ op, onSelect }: { op: AudioOpSpec; onSelect: (id: s
         ) : null}
 
         <div>
-          <Button onClick={() => void run()} disabled={!hasAllRequired(op, values) || busy}>
+          <Button onClick={busy ? cancel : () => void run()} disabled={!hasAllRequired(op, values) && !busy}>
             {busy ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             ) : (
               <Play className="h-4 w-4" aria-hidden="true" />
             )}
-            {busy
-              ? t(strings.diagnostics.audioOps.runningAction)
-              : t(strings.diagnostics.audioOps.runAction)}
+            {t(busy ? strings.diagnostics.transformCancel : strings.diagnostics.audioOps.runAction)}
           </Button>
         </div>
 
@@ -357,13 +365,11 @@ function renderControl(
   }
 }
 
-function makeDownload(bytes: Uint8Array, contentType: string, filename: string) {
-  // Copy into a plain ArrayBuffer so the Blob constructor accepts the bytes
-  // under TypeScript's Uint8Array<ArrayBufferLike> type.
-  const buffer = new ArrayBuffer(bytes.byteLength);
-  new Uint8Array(buffer).set(bytes);
+function makeDownload(bytes: Uint8Array, contentType: string, filename: string): Download {
+  // The Blob snapshots this exact view. Only shared-buffer views need a copy first.
+  const part = bytes.buffer instanceof ArrayBuffer ? bytes as Uint8Array<ArrayBuffer> : new Uint8Array(bytes);
   return {
     filename,
-    url: URL.createObjectURL(new Blob([buffer], { type: contentType })),
+    url: URL.createObjectURL(new Blob([part], { type: contentType })),
   };
 }

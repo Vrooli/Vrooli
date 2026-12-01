@@ -23,6 +23,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unsafe"
 )
@@ -33,19 +34,26 @@ const (
 	nativeSpeakerMinEnroll        = 3.0
 	nativeSpeakerMinVerify        = 1.0
 	nativeSpeakerDefaultThreshold = 0.5
+	nativeSpeakerAudioLimit       = 32 << 20
+	nativeSpeakerBatchLimit       = 32
+	nativeSpeakerBatchIDsLimit    = 32 << 10
 )
 
 type nativeSpeakerRuntime struct {
-	mu           sync.Mutex
-	profileMu    sync.Mutex
-	extractor    *C.SherpaOnnxSpeakerEmbeddingExtractor
-	separator    *C.SherpaOnnxOfflineSourceSeparation
-	separatorDir string
-	closed       bool
-	modelName    string
-	profileDir   string
-	modelDim     int
-	serverStart  time.Time
+	lifetime       sync.RWMutex
+	embeddingMu    sync.Mutex
+	separationMu   sync.Mutex
+	profileMu      sync.Mutex
+	extractor      *C.SherpaOnnxSpeakerEmbeddingExtractor
+	separator      *C.SherpaOnnxOfflineSourceSeparation
+	separatorDir   string
+	speakerReady   atomic.Bool
+	separationRate atomic.Int32
+	provider       string
+	modelName      string
+	profileDir     string
+	modelDim       int
+	serverStart    time.Time
 }
 
 type nativeSpeakerClip struct {
@@ -68,6 +76,36 @@ type nativeSpeakerProfile struct {
 	Clips        []nativeSpeakerClip `json:"clips"`
 	CreatedAt    string              `json:"created_at"`
 	UpdatedAt    string              `json:"updated_at"`
+}
+
+type nativeSpeakerVerification struct {
+	ProfileID     string  `json:"profile_id"`
+	Matched       bool    `json:"matched"`
+	Score         float64 `json:"score"`
+	Threshold     float64 `json:"threshold"`
+	Sufficient    bool    `json:"sufficient"`
+	VoicedSeconds float64 `json:"voiced_seconds"`
+	AudioSeconds  float64 `json:"audio_seconds"`
+	DurationMS    float64 `json:"duration_ms"`
+	Backend       string  `json:"backend"`
+	Model         string  `json:"model"`
+	ScoreAgg      string  `json:"score_agg"`
+	VADModel      string  `json:"vad_model"`
+	NClips        int     `json:"n_clips"`
+	BestClipLabel string  `json:"best_clip_label"`
+	BestClipID    string  `json:"best_clip_id"`
+	BestClipScore float64 `json:"best_clip_score"`
+}
+
+type nativeSpeakerVerificationError struct {
+	Status int    `json:"status"`
+	Error  string `json:"error"`
+	Code   string `json:"code,omitempty"`
+}
+
+type nativeSpeakerBatchResponse struct {
+	Results []*nativeSpeakerVerification            `json:"results"`
+	Errors  map[int]*nativeSpeakerVerificationError `json:"errors,omitempty"`
 }
 
 func newSpeakerRuntimeFromEnv() (SpeakerRuntime, error) {
@@ -97,7 +135,8 @@ func newSpeakerRuntimeFromEnv() (SpeakerRuntime, error) {
 	}
 
 	modelC := C.CString(modelPath)
-	providerC := C.CString(envOr("SHERPA_ONNX_PROVIDER", "cpu"))
+	provider := envOr("SHERPA_ONNX_PROVIDER", "cpu")
+	providerC := C.CString(provider)
 	var embedConfig C.SherpaOnnxSpeakerEmbeddingExtractorConfig
 	embedConfig.model = modelC
 	embedConfig.num_threads = C.int32_t(envInt("SHERPA_ONNX_THREADS", 2))
@@ -112,6 +151,7 @@ func newSpeakerRuntimeFromEnv() (SpeakerRuntime, error) {
 	runtime := &nativeSpeakerRuntime{
 		extractor:    extractor,
 		separatorDir: separatorDir,
+		provider:     provider,
 		modelName:    envOr("SHERPA_ONNX_SPEAKER_MODEL_NAME", nativeSpeakerModelName),
 		profileDir:   profileDir,
 		modelDim:     int(C.SherpaOnnxSpeakerEmbeddingExtractorDim(extractor)),
@@ -121,13 +161,15 @@ func newSpeakerRuntimeFromEnv() (SpeakerRuntime, error) {
 		runtime.Close()
 		return nil, fmt.Errorf("sherpa-onnx speaker model returned invalid embedding dimension")
 	}
+	runtime.speakerReady.Store(true)
 	return runtime, nil
 }
 
 func (s *nativeSpeakerRuntime) Close() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.closed = true
+	s.lifetime.Lock()
+	defer s.lifetime.Unlock()
+	s.speakerReady.Store(false)
+	s.separationRate.Store(0)
 	if s.separator != nil {
 		C.SherpaOnnxDestroyOfflineSourceSeparation(s.separator)
 		s.separator = nil
@@ -152,6 +194,8 @@ func (s *nativeSpeakerRuntime) ServeHTTP(w http.ResponseWriter, r *http.Request)
 		s.profileRoute(w, r)
 	case r.URL.Path == "/v1/verify" && r.Method == http.MethodPost:
 		s.verify(w, r)
+	case r.URL.Path == "/v1/verify-batch" && r.Method == http.MethodPost:
+		s.verifyBatch(w, r)
 	case r.URL.Path == "/v1/extract" && r.Method == http.MethodPost:
 		s.extract(w, r)
 	default:
@@ -160,9 +204,8 @@ func (s *nativeSpeakerRuntime) ServeHTTP(w http.ResponseWriter, r *http.Request)
 }
 
 func (s *nativeSpeakerRuntime) ready(w http.ResponseWriter, _ *http.Request) {
-	s.mu.Lock()
-	speakerLoaded, separationLoaded := s.extractor != nil, s.separator != nil
-	s.mu.Unlock()
+	speakerLoaded := s.speakerReady.Load()
+	separationLoaded := speakerLoaded && s.separationRate.Load() > 0
 	statusCode, status := http.StatusOK, "ok"
 	if !speakerLoaded {
 		statusCode, status = http.StatusServiceUnavailable, "unavailable"
@@ -171,16 +214,11 @@ func (s *nativeSpeakerRuntime) ready(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *nativeSpeakerRuntime) info(w http.ResponseWriter, _ *http.Request) {
-	s.mu.Lock()
-	separationSampleRate := 0
-	if s.separator != nil {
-		separationSampleRate = int(C.SherpaOnnxOfflineSourceSeparationGetOutputSampleRate(s.separator))
-	}
-	s.mu.Unlock()
 	s.writeJSON(w, http.StatusOK, map[string]any{
-		"backend": "sherpa-onnx", "model": s.modelName, "device": envOr("SHERPA_ONNX_PROVIDER", "cpu"),
+		"backend": "sherpa-onnx", "model": s.modelName, "device": s.provider,
 		"sample_rate": nativeSpeakerSampleRate, "version": "native-v1", "embedding_dim": s.modelDim,
-		"score_agg": "max", "extraction_model": "spleeter-2stems-fp16", "extraction_sample_rate": separationSampleRate,
+		"score_agg": "max", "extraction_model": "spleeter-2stems-fp16", "extraction_sample_rate": s.separationRate.Load(),
+		"min_verify_voiced_seconds": nativeSpeakerMinVerify,
 	})
 }
 
@@ -329,45 +367,139 @@ func (s *nativeSpeakerRuntime) verify(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusBadRequest, err.Error(), "")
 		return
 	}
-	profile, err := s.loadProfile(strings.TrimSpace(fields["profile_id"]))
-	if err != nil {
-		s.writeError(w, http.StatusInternalServerError, err.Error(), "")
+	profile, problem := s.verificationProfile(fields["profile_id"])
+	if problem != nil {
+		s.writeError(w, problem.Status, problem.Error, problem.Code)
 		return
 	}
 	if profile == nil {
 		s.writeError(w, http.StatusNotFound, "profile not found", "")
 		return
 	}
-	if profile.ModelName != s.modelName || profile.EmbeddingDim != s.modelDim {
-		s.writeError(w, http.StatusConflict, "profile requires re-enrollment under the active speaker model", "speaker_model_mismatch")
+	probe, err := s.prepareVerification(audio, 0)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, err.Error(), "")
 		return
 	}
-	threshold := nativeSpeakerDefaultThreshold
-	if raw := strings.TrimSpace(fields["threshold"]); raw != "" {
-		if value, parseErr := strconv.ParseFloat(raw, 64); parseErr == nil {
-			threshold = value
+	s.writeJSON(w, http.StatusOK, s.scoreVerification(profile, probe, verificationThreshold(fields["threshold"]), started))
+}
+
+func (s *nativeSpeakerRuntime) verifyBatch(w http.ResponseWriter, r *http.Request) {
+	started := time.Now()
+	// Leave room for multipart boundaries and metadata alongside the audio.
+	r.Body = http.MaxBytesReader(w, r.Body, nativeSpeakerAudioLimit+2*nativeSpeakerBatchIDsLimit)
+	fields, audio, err := readMultipartAudio(r)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, err.Error(), "")
+		return
+	}
+	var ids []*string
+	rawIDs := fields["profile_ids"]
+	if len(rawIDs) > nativeSpeakerBatchIDsLimit || json.Unmarshal([]byte(rawIDs), &ids) != nil ||
+		len(ids) < 2 || len(ids) > nativeSpeakerBatchLimit {
+		s.writeError(w, http.StatusBadRequest, "profile_ids must be a JSON array of 2 to 32 strings", "")
+		return
+	}
+	for _, id := range ids {
+		if id == nil {
+			s.writeError(w, http.StatusBadRequest, "profile_ids must be a JSON array of 2 to 32 strings", "")
+			return
 		}
 	}
-	samples, sampleRate, err := decodeSpeakerAudio(audio)
+
+	response := nativeSpeakerBatchResponse{
+		Results: make([]*nativeSpeakerVerification, len(ids)),
+		Errors:  make(map[int]*nativeSpeakerVerificationError),
+	}
+	type lookup struct {
+		problem *nativeSpeakerVerificationError
+		score   *nativeSpeakerVerification
+	}
+	unique := make(map[string]lookup, len(ids))
+	var probe *nativeSpeakerProbe
+	threshold := verificationThreshold(fields["threshold"])
+	for position, id := range ids {
+		key := strings.TrimSpace(*id)
+		entry, found := unique[key]
+		if !found {
+			profile, problem := s.verificationProfile(key)
+			entry.problem = problem
+			if profile != nil {
+				if probe == nil {
+					// Match the existing canonical upload bound after resampling.
+					prepared, err := s.prepareVerification(audio, nativeSpeakerAudioLimit/2)
+					if err != nil {
+						s.writeError(w, http.StatusBadRequest, err.Error(), "")
+						return
+					}
+					probe = &prepared
+				}
+				score := s.scoreVerification(profile, *probe, threshold, started)
+				entry.score = &score
+			}
+			unique[key] = entry
+		}
+		response.Results[position] = entry.score
+		if entry.problem != nil {
+			response.Errors[position] = entry.problem
+		}
+	}
+	s.writeJSON(w, http.StatusOK, response)
+}
+
+func (s *nativeSpeakerRuntime) verificationProfile(id string) (*nativeSpeakerProfile, *nativeSpeakerVerificationError) {
+	profile, err := s.loadProfile(strings.TrimSpace(id))
 	if err != nil {
-		s.writeError(w, http.StatusBadRequest, err.Error(), "")
-		return
+		return nil, &nativeSpeakerVerificationError{Status: http.StatusInternalServerError, Error: err.Error()}
+	}
+	if profile != nil && (profile.ModelName != s.modelName || profile.EmbeddingDim != s.modelDim) {
+		return nil, &nativeSpeakerVerificationError{
+			Status: http.StatusConflict, Error: "profile requires re-enrollment under the active speaker model", Code: "speaker_model_mismatch",
+		}
+	}
+	return profile, nil
+}
+
+func verificationThreshold(raw string) float64 {
+	value, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
+	if err != nil || math.IsNaN(value) || math.IsInf(value, 0) {
+		return nativeSpeakerDefaultThreshold
+	}
+	return value
+}
+
+type nativeSpeakerProbe struct {
+	embedding     []float32
+	voicedSeconds float64
+	audioSeconds  float64
+}
+
+func (s *nativeSpeakerRuntime) prepareVerification(audio []byte, maxSamples int) (nativeSpeakerProbe, error) {
+	samples, sampleRate, err := decodeSpeakerAudioLimit(audio, maxSamples)
+	if err != nil {
+		return nativeSpeakerProbe{}, err
 	}
 	voiced, voicedSeconds := trimSpeakerAudio(samples, sampleRate)
-	if voicedSeconds < nativeSpeakerMinVerify {
-		s.writeJSON(w, http.StatusOK, map[string]any{"profile_id": profile.ID, "matched": false, "score": 0, "threshold": threshold, "sufficient": false, "voiced_seconds": voicedSeconds, "audio_seconds": float64(len(samples)) / float64(sampleRate), "duration_ms": elapsedMilliseconds(started), "backend": "sherpa-onnx", "model": s.modelName, "score_agg": "max", "vad_model": "energy", "n_clips": len(profile.Clips), "best_clip_label": "", "best_clip_id": "", "best_clip_score": 0})
-		return
+	probe := nativeSpeakerProbe{voicedSeconds: voicedSeconds, audioSeconds: float64(len(samples)) / float64(sampleRate)}
+	if voicedSeconds >= nativeSpeakerMinVerify {
+		probe.embedding, err = s.embed(voiced)
 	}
-	embedding, err := s.embed(voiced)
-	if err != nil {
-		s.writeError(w, http.StatusBadRequest, err.Error(), "")
-		return
+	return probe, err
+}
+
+func (s *nativeSpeakerRuntime) scoreVerification(profile *nativeSpeakerProfile, probe nativeSpeakerProbe, threshold float64, started time.Time) nativeSpeakerVerification {
+	result := nativeSpeakerVerification{
+		ProfileID: profile.ID, Threshold: threshold, VoicedSeconds: probe.voicedSeconds, AudioSeconds: probe.audioSeconds,
+		Backend: "sherpa-onnx", Model: s.modelName, ScoreAgg: "max", VADModel: "energy", NClips: len(profile.Clips),
 	}
-	score, label, clipID := bestSpeakerMatch(embedding, profile.Clips)
-	if score < 0 {
-		score = 0
+	if probe.voicedSeconds >= nativeSpeakerMinVerify {
+		score, label, clipID := bestSpeakerMatch(probe.embedding, profile.Clips)
+		result.Sufficient = true
+		result.Score, result.BestClipLabel, result.BestClipID = math.Max(0, score), label, clipID
+		result.Matched, result.BestClipScore = result.Score >= threshold, result.Score
 	}
-	s.writeJSON(w, http.StatusOK, map[string]any{"profile_id": profile.ID, "matched": score >= threshold, "score": score, "threshold": threshold, "sufficient": true, "voiced_seconds": voicedSeconds, "audio_seconds": float64(len(samples)) / float64(sampleRate), "duration_ms": elapsedMilliseconds(started), "backend": "sherpa-onnx", "model": s.modelName, "score_agg": "max", "vad_model": "energy", "n_clips": len(profile.Clips), "best_clip_label": label, "best_clip_id": clipID, "best_clip_score": score})
+	result.DurationMS = elapsedMilliseconds(started)
+	return result
 }
 
 func (s *nativeSpeakerRuntime) extract(w http.ResponseWriter, r *http.Request) {
@@ -459,41 +591,30 @@ func (s *nativeSpeakerRuntime) deleteClip(w http.ResponseWriter, id, clipID stri
 }
 
 func (s *nativeSpeakerRuntime) embed(samples []float32) ([]float32, error) {
-	if len(samples) == 0 {
-		return nil, fmt.Errorf("audio is empty")
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.closed || s.extractor == nil {
+	s.lifetime.RLock()
+	defer s.lifetime.RUnlock()
+	if s.extractor == nil {
 		return nil, fmt.Errorf("speaker runtime is closed")
 	}
-	stream := C.SherpaOnnxSpeakerEmbeddingExtractorCreateStream(s.extractor)
-	if stream == nil {
-		return nil, fmt.Errorf("create speaker embedding stream")
-	}
-	defer C.SherpaOnnxDestroyOnlineStream(stream)
-	C.SherpaOnnxOnlineStreamAcceptWaveform(stream, C.int32_t(nativeSpeakerSampleRate), (*C.float)(unsafe.Pointer(&samples[0])), C.int32_t(len(samples)))
-	C.SherpaOnnxOnlineStreamInputFinished(stream)
-	if C.SherpaOnnxSpeakerEmbeddingExtractorIsReady(s.extractor, stream) == 0 {
-		return nil, fmt.Errorf("speaker embedding input is too short")
-	}
-	vector := C.SherpaOnnxSpeakerEmbeddingExtractorComputeEmbedding(s.extractor, stream)
-	if vector == nil {
-		return nil, fmt.Errorf("speaker embedding failed")
-	}
-	defer C.SherpaOnnxSpeakerEmbeddingExtractorDestroyEmbedding(vector)
-	values := unsafe.Slice(vector, s.modelDim)
-	return copyCFloat(values), nil
+	return s.embedWithLifetime(samples)
+}
+
+// embedWithLifetime serializes access to the shared encoder. The caller
+// holds the lifetime read lock through the complete native operation.
+func (s *nativeSpeakerRuntime) embedWithLifetime(samples []float32) ([]float32, error) {
+	s.embeddingMu.Lock()
+	defer s.embeddingMu.Unlock()
+	return s.embedLocked(samples)
 }
 
 type separationUnavailableError struct{ err error }
 
 func (e separationUnavailableError) Error() string { return e.err.Error() }
 
-// ensureSeparatorLocked initializes Spleeter only when extraction is first
-// requested. The caller holds mu, which also fences the C handle from Close.
+// ensureSeparatorLocked initializes Spleeter on first use while the caller
+// holds its separation and lifetime locks.
 func (s *nativeSpeakerRuntime) ensureSeparatorLocked() error {
-	if s.closed || s.extractor == nil {
+	if s.extractor == nil {
 		return fmt.Errorf("speaker runtime is closed")
 	}
 	if s.separator != nil {
@@ -504,17 +625,17 @@ func (s *nativeSpeakerRuntime) ensureSeparatorLocked() error {
 	}
 	vocalsPath := filepath.Join(s.separatorDir, "vocals.fp16.onnx")
 	accompanimentPath := filepath.Join(s.separatorDir, "accompaniment.fp16.onnx")
-	for label, path := range map[string]string{
-		"vocals":        vocalsPath,
-		"accompaniment": accompanimentPath,
+	for _, stem := range []struct{ label, path string }{
+		{"vocals", vocalsPath},
+		{"accompaniment", accompanimentPath},
 	} {
-		if _, err := os.Stat(path); err != nil {
-			return fmt.Errorf("source separation %s model %q is unavailable: %w", label, path, err)
+		if _, err := os.Stat(stem.path); err != nil {
+			return fmt.Errorf("source separation %s model %q is unavailable: %w", stem.label, stem.path, err)
 		}
 	}
 	vocalsC := C.CString(vocalsPath)
 	accompanimentC := C.CString(accompanimentPath)
-	providerC := C.CString(envOr("SHERPA_ONNX_PROVIDER", "cpu"))
+	providerC := C.CString(s.provider)
 	var config C.SherpaOnnxOfflineSourceSeparationConfig
 	config.model.spleeter.vocals = vocalsC
 	config.model.spleeter.accompaniment = accompanimentC
@@ -527,7 +648,13 @@ func (s *nativeSpeakerRuntime) ensureSeparatorLocked() error {
 	if separator == nil {
 		return fmt.Errorf("sherpa-onnx failed to load source separation models from %q", s.separatorDir)
 	}
+	rate := C.SherpaOnnxOfflineSourceSeparationGetOutputSampleRate(separator)
+	if rate <= 0 {
+		C.SherpaOnnxDestroyOfflineSourceSeparation(separator)
+		return fmt.Errorf("sherpa-onnx separator returned an invalid sample rate")
+	}
 	s.separator = separator
+	s.separationRate.Store(int32(rate))
 	return nil
 }
 
@@ -535,12 +662,22 @@ func (s *nativeSpeakerRuntime) separate(samples []float32, sampleRate int, clips
 	if len(samples) == 0 {
 		return nil, 0, fmt.Errorf("audio is empty")
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.lifetime.RLock()
+	defer s.lifetime.RUnlock()
+	s.separationMu.Lock()
+	defer s.separationMu.Unlock()
+
+	embedCandidate := s.embedWithLifetime
+	if s.provider != "cpu" {
+		// Accelerator models share one device. Serialize the whole operation.
+		s.embeddingMu.Lock()
+		defer s.embeddingMu.Unlock()
+		embedCandidate = s.embedLocked
+	}
 	if err := s.ensureSeparatorLocked(); err != nil {
 		return nil, 0, separationUnavailableError{err: err}
 	}
-	outputSampleRate := int(C.SherpaOnnxOfflineSourceSeparationGetOutputSampleRate(s.separator))
+	outputSampleRate := int(s.separationRate.Load())
 	resampled := resampleSpeaker(samples, sampleRate, outputSampleRate)
 	inputSamples := C.malloc(C.size_t(len(resampled)*2) * C.size_t(unsafe.Sizeof(C.float(0))))
 	if inputSamples == nil {
@@ -576,7 +713,7 @@ func (s *nativeSpeakerRuntime) separate(samples []float32, sampleRate int, clips
 		values := unsafe.Slice(channels[0], int(stem.n))
 		candidate := copyCFloat(values)
 		candidate = resampleSpeaker(candidate, int(output.sample_rate), nativeSpeakerSampleRate)
-		embedding, err := s.embedLocked(candidate)
+		embedding, err := embedCandidate(candidate)
 		if err != nil {
 			continue
 		}
@@ -592,6 +729,9 @@ func (s *nativeSpeakerRuntime) separate(samples []float32, sampleRate int, clips
 }
 
 func (s *nativeSpeakerRuntime) embedLocked(samples []float32) ([]float32, error) {
+	if len(samples) == 0 {
+		return nil, fmt.Errorf("audio is empty")
+	}
 	stream := C.SherpaOnnxSpeakerEmbeddingExtractorCreateStream(s.extractor)
 	if stream == nil {
 		return nil, fmt.Errorf("create speaker embedding stream")
@@ -673,7 +813,7 @@ func (s *nativeSpeakerRuntime) writeError(w http.ResponseWriter, status int, mes
 }
 
 func readMultipartAudio(r *http.Request) (map[string]string, []byte, error) {
-	if err := r.ParseMultipartForm(32 << 20); err != nil {
+	if err := r.ParseMultipartForm(nativeSpeakerAudioLimit); err != nil {
 		return nil, nil, fmt.Errorf("parse multipart form: %w", err)
 	}
 	fields := make(map[string]string)
@@ -687,17 +827,24 @@ func readMultipartAudio(r *http.Request) (map[string]string, []byte, error) {
 		return nil, nil, fmt.Errorf("audio upload is required: %w", err)
 	}
 	defer file.Close()
-	audio, err := io.ReadAll(io.LimitReader(file, 32<<20))
+	audio, err := io.ReadAll(io.LimitReader(file, nativeSpeakerAudioLimit+1))
 	if err != nil {
 		return nil, nil, err
 	}
 	if len(audio) == 0 {
 		return nil, nil, fmt.Errorf("empty audio upload")
 	}
+	if len(audio) > nativeSpeakerAudioLimit {
+		return nil, nil, fmt.Errorf("audio upload exceeds 32 MiB")
+	}
 	return fields, audio, nil
 }
 
 func decodeSpeakerAudio(raw []byte) ([]float32, int, error) {
+	return decodeSpeakerAudioLimit(raw, 0)
+}
+
+func decodeSpeakerAudioLimit(raw []byte, maxSamples int) ([]float32, int, error) {
 	if len(raw) >= 12 && string(raw[:4]) == "RIFF" && string(raw[8:12]) == "WAVE" {
 		pos := 12
 		channels, rate, bits := 0, 0, 0
@@ -732,10 +879,16 @@ func decodeSpeakerAudio(raw []byte) ([]float32, int, error) {
 		if channels <= 0 || rate <= 0 || bits != 16 || len(data)%2 != 0 {
 			return nil, 0, fmt.Errorf("WAV must be signed-16 PCM")
 		}
+		if maxSamples > 0 && math.Round(float64(len(data)/(2*channels))*nativeSpeakerSampleRate/float64(rate)) > float64(maxSamples) {
+			return nil, 0, fmt.Errorf("audio exceeds the decoded sample limit")
+		}
 		return resampleSpeaker(pcmBytesToFloats(data, channels), rate, nativeSpeakerSampleRate), nativeSpeakerSampleRate, nil
 	}
 	if len(raw)%2 != 0 {
 		return nil, 0, fmt.Errorf("raw PCM has odd byte length")
+	}
+	if maxSamples > 0 && len(raw)/2 > maxSamples {
+		return nil, 0, fmt.Errorf("audio exceeds the decoded sample limit")
 	}
 	return pcmBytesToFloats(raw, 1), nativeSpeakerSampleRate, nil
 }

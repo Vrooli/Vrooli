@@ -8,7 +8,7 @@ import { useTranslation } from "../../i18n";
 import { formatDate, formatList } from "../../i18n/format";
 import { scheduledSupplementNutrients } from "../../lib/supplementNutrition";
 import { weekMealId, type WeekBatchAllocation } from "./weekAllocations";
-import { mealSlotLabel, slotOrder } from "./weekCopy";
+import { mealSlotLabel, slotOrder, userControlledSlotLabel } from "./weekCopy";
 
 const copy = strings.weekNutritionDay;
 const snackSlot = "snack";
@@ -33,7 +33,7 @@ function MealNutritionEntry({ slot, meal, intake, batch, showRemaining }: {
     ? { date: meal.leftoverSourceDate, slotName: meal.leftoverSourceSlot } : undefined;
 
   return <div className="week-nutrition-entry">
-    {meal && <span>{meal.recipeName || t(copy.unassigned)}</span>}
+    {meal && <span>{meal.recipeName || t(userControlledSlotLabel(meal) ?? copy.unassigned)}</span>}
     {meal?.recipeName && meal.quantity && <small>{t(batch ? copy.plannedFromBatch : copy.plannedPortions, {
       amount: meal.quantity, yield: batch?.yield,
     })}</small>}
@@ -78,7 +78,7 @@ export function WeekNutritionDay({ meals, intakes, evidenceReady, showRemaining,
       <li className="week-nutrition-support">
         <div>
           <strong>{t(copy.snacks)}</strong>
-          {snack?.recipeId || snackIntake ? <MealNutritionEntry slot={snackSlot} meal={snack} intake={snackIntake} showRemaining={showRemaining} batch={batchFor(snack, snackSlot)} />
+          {snack?.recipeId || (snack && userControlledSlotLabel(snack)) || snackIntake ? <MealNutritionEntry slot={snackSlot} meal={snack} intake={snackIntake} showRemaining={showRemaining} batch={batchFor(snack, snackSlot)} />
             : <small>{t(copy.noSnack)}</small>}
         </div>
         <div className="week-nutrition-actions">
@@ -93,7 +93,9 @@ export function WeekNutritionDay({ meals, intakes, evidenceReady, showRemaining,
           <strong>{t(copy.supplements)}</strong>
           {schedules.length ? schedules.map((schedule) => <div className="week-nutrition-entry week-nutrition-supplement" key={`${schedule.id}:${schedule.revision}`}>
             <span>{scheduledSupplementNutrients(schedule, catalog)[0]?.productName ?? t(copy.supplement)}</span>
-            <small>{t(copy.scheduledDose, { amount: schedule.dose, unit: schedule.doseUnit })}</small>
+            <small>{t(copy.scheduledDose, { amount: schedule.dose, unit: schedule.doseUnit })}
+              {schedule.localTimes.length > 0 && <> · {formatList(schedule.localTimes)}</>}
+            </small>
           </div>) : <small>{t(copy.noSupplements)}</small>}
         </div>
         <Link className="week-nutrition-action" to={`${nutritionPath}#nutrition-supplements`}>{t(copy.supplementSchedules)}</Link>

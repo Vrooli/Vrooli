@@ -50,7 +50,7 @@ func TestPrivateBatchSpeechRequiresScopedAssertionAndBoundedPCM(t *testing.T) {
 	base := internalrouting.PrivateBatchSpeechRequest[internalrouting.PrivateBatchSpeechInput]{
 		PrivateBatchSpeechScope: internalrouting.PrivateBatchSpeechScope{
 			OperationID: "8c91694d-cd69-4233-87ba-62696d56aa8e", BusinessAccountID: "fixture-account", ActorID: "fixture-actor",
-			AppKey: internalrouting.PrivateBatchSpeechApp, FeatureID: internalrouting.PrivateBatchSpeechFeature, MaxCredits: 2,
+			AppKey: internalrouting.PrivateBatchSpeechApp, FeatureID: internalrouting.PrivateBatchSpeechFeature, MaxCredits: 2, MaxCostMicros: 30,
 		},
 		Payload: internalrouting.PrivateBatchSpeechInput{
 			Audio: make([]byte, 2*internalrouting.PrivateBatchSpeechRate), Format: internalrouting.PrivateBatchSpeechFormat,
@@ -59,7 +59,7 @@ func TestPrivateBatchSpeechRequiresScopedAssertionAndBoundedPCM(t *testing.T) {
 	}
 	expect := consumeridentity.CreditAssertionExpectation{
 		OperationID: base.OperationID, BusinessAccountID: base.BusinessAccountID, ActorID: base.ActorID,
-		AppKey: base.AppKey, FeatureID: base.FeatureID, MaxCredits: base.MaxCredits, Audience: consumeridentity.CreditGatewayAudience,
+		AppKey: base.AppKey, FeatureID: base.FeatureID, MaxCredits: base.MaxCredits, MaxCostMicros: base.MaxCostMicros, Audience: consumeridentity.CreditGatewayAudience,
 		Source: consumeridentity.CreditAssertionSource,
 	}
 	token, _, err := signer.SignCreditAssertion(expect, time.Minute)
@@ -78,6 +78,25 @@ func TestPrivateBatchSpeechRequiresScopedAssertionAndBoundedPCM(t *testing.T) {
 	wrongScope = base
 	wrongScope.MaxCredits++
 	require.Equal(t, http.StatusUnauthorized, invoke(t, wrongScope, token).Code)
+	for _, cap := range []int64{29, 31} {
+		wrongScope = base
+		wrongScope.MaxCostMicros = cap
+		require.Equal(t, http.StatusUnauthorized, invoke(t, wrongScope, token).Code)
+	}
+	body, err := json.Marshal(base)
+	require.NoError(t, err)
+	var missingCap map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(body, &missingCap))
+	delete(missingCap, "max_cost_micros")
+	require.Equal(t, http.StatusUnprocessableEntity, invoke(t, missingCap, token).Code)
+	wrongScope = base
+	wrongScope.MaxCostMicros = -1
+	require.Equal(t, http.StatusUnprocessableEntity, invoke(t, wrongScope, token).Code)
+	missingClaim := expect
+	missingClaim.MaxCostMicros = 0
+	missingClaimToken, _, err := signer.SignCreditAssertion(missingClaim, time.Minute)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusUnauthorized, invoke(t, base, missingClaimToken).Code)
 	wrongScope = base
 	wrongScope.FeatureID = "audio-tools.summarize"
 	expect.FeatureID = wrongScope.FeatureID

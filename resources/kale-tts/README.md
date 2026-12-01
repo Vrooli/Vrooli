@@ -16,8 +16,10 @@ the runtime lock, Uvicorn uses one worker with room for eight simultaneous HTTP
 requests (including health probes), and ONNX/BLAS are configured for one CPU
 thread. This bounds inference resources while keeping liveness probes from
 rejecting synthesis at the former two-request server limit.
-Requests accept up to 5,000 input characters and a 64 KiB JSON body. The server
-binds to 127.0.0.1.
+Requests accept up to 5,000 input characters and a 64 KiB JSON body. The adapter
+phonemizes complete sentences, then splits long sequences at word boundaries
+to fit Nano's 510-phoneme graph limit. An oversized span with no word boundary
+returns an invalid-request response. The server binds to 127.0.0.1.
 
 The acquisition contract fetches only the int8 ONNX graph, metadata, tokenizer,
 the ten small voice embedding pairs, the upstream Python wrapper/frontend

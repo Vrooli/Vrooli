@@ -32,9 +32,11 @@ from __future__ import annotations
 import asyncio
 import io
 import json
+import math
 import os
 import subprocess
 import tempfile
+import threading
 import time
 import uuid
 from datetime import datetime, timezone
@@ -43,7 +45,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import torch
 import torchaudio
-from fastapi import FastAPI, File, Form, UploadFile
+from anyio import CapacityLimiter, WouldBlock, to_thread
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 
 from vad import build_vad
@@ -98,6 +101,7 @@ EMBED_DENOISE = _env_bool("SPEAKER_EMBED_DENOISE", False)
 # real voices after VAD trim lands and record the chosen number in
 # scenarios/audio-tools/docs/reference/configuration.md.
 DEFAULT_VERIFY_THRESHOLD = os.environ.get("SPEAKER_DEFAULT_THRESHOLD", "0.5")
+MAX_VERIFY_BATCH_PROFILES = 32
 
 # Target-speaker extraction = source separation (split the mixture into N voices)
 # + ECAPA target-selection (pick the separated source whose embedding best
@@ -164,6 +168,38 @@ _classifier = None
 _separator = None
 _vad = None
 _model_warm_error: Optional[str] = None
+_vad_load_lock = threading.Lock()
+_encoder_lock = threading.Lock()
+
+
+class _InferenceQueue:
+    def __init__(self, capacity: int) -> None:
+        self.worker = CapacityLimiter(1)
+        self.requests = CapacityLimiter(capacity)
+
+    async def run(self, request: Request, fn, *args):
+        try:
+            self.requests.acquire_nowait()
+        except WouldBlock:
+            raise HTTPException(status_code=503, detail="speaker inference queue is full") from None
+        try:
+            async with self.worker:
+                if await request.is_disconnected():
+                    raise HTTPException(status_code=499, detail="client disconnected")
+                # Keep the slot until Torch finishes if the caller stops waiting.
+                return await to_thread.run_sync(fn, *args)
+        finally:
+            self.requests.release()
+
+
+# CPU separation and speaker encoding can run together. Reserve admission for
+# both workloads without increasing the total number of admitted requests.
+_embedding_queue = _InferenceQueue(4 if DEVICE == "cpu" else 8)
+_extraction_queue = _InferenceQueue(4) if DEVICE == "cpu" else _embedding_queue
+
+
+def _inference_refusal(error: HTTPException) -> JSONResponse:
+    return JSONResponse(status_code=error.status_code, content={"error": error.detail})
 
 
 def _now_iso() -> str:
@@ -189,8 +225,9 @@ def _load_model():
 def _get_vad():
     """Load and cache the VAD separately from the GPU-backed model."""
     global _vad
-    if _vad is None:
-        _vad = build_vad()
+    with _vad_load_lock:
+        if _vad is None:
+            _vad = build_vad()
     return _vad
 
 
@@ -198,7 +235,8 @@ def _warm_models() -> None:
     """Warm the serving models without blocking FastAPI from exposing /ready."""
     global _model_warm_error
     try:
-        _load_model()
+        with _encoder_lock:
+            _load_model()
         _get_vad()
         _model_warm_error = None
     except Exception as exc:  # noqa: BLE001 -- expose readiness failure safely
@@ -229,9 +267,8 @@ def _load_separator():
 def _embed_waveform(waveform: "torch.Tensor") -> List[float]:
     """L2-normalized 192-dim ECAPA embedding from an in-memory 16 kHz mono
     waveform tensor of shape (1, num_samples)."""
-    classifier = _load_model()
-    with torch.no_grad():
-        emb = classifier.encode_batch(waveform)
+    with _encoder_lock, torch.no_grad():
+        emb = _load_model().encode_batch(waveform)
     vec = emb.squeeze().detach().cpu()
     vec = torch.nn.functional.normalize(vec, dim=0)
     return vec.tolist()
@@ -482,11 +519,11 @@ def _save_profile(record: Dict[str, Any]) -> None:
 
 
 def _load_profile(profile_id: str) -> Optional[Dict[str, Any]]:
-    path = _profile_path(profile_id)
-    if not path.exists():
+    try:
+        with _profile_path(profile_id).open("r", encoding="utf-8") as handle:
+            return json.load(handle)
+    except FileNotFoundError:
         return None
-    with open(path, "r", encoding="utf-8") as handle:
-        return json.load(handle)
 
 
 def _list_profiles() -> List[Dict[str, Any]]:
@@ -539,7 +576,11 @@ def _public_profile(record: Dict[str, Any]) -> Dict[str, Any]:
 @app.on_event("startup")
 async def warm_models_on_startup() -> None:
     """Start model warmup without making the liveness listener unavailable."""
-    asyncio.create_task(asyncio.to_thread(_warm_models))
+    async def warm() -> None:
+        async with _embedding_queue.worker:
+            await to_thread.run_sync(_warm_models)
+
+    asyncio.create_task(warm())
 
 
 @app.get("/ready")
@@ -619,6 +660,7 @@ def list_clips(profile_id: str) -> JSONResponse:
 
 @app.post("/v1/profiles")
 async def enroll(
+    request: Request,
     profile_id: str = Form(""),
     display_name: str = Form(""),
     notes: str = Form(""),
@@ -639,7 +681,11 @@ async def enroll(
         return JSONResponse(status_code=400, content={"error": "empty audio upload"})
 
     try:
-        embedding, audio_seconds, voiced_seconds = _voiced_embedding(raw)
+        embedding, audio_seconds, voiced_seconds = await _embedding_queue.run(
+            request, _voiced_embedding, raw
+        )
+    except HTTPException as exc:
+        return _inference_refusal(exc)
     except Exception as exc:  # noqa: BLE001 -- surface decode/model failures
         return JSONResponse(
             status_code=400, content={"error": f"failed to embed audio: {exc}"}
@@ -737,104 +783,180 @@ async def enroll(
     )
 
 
+def _inference_clips(profile_id: str) -> List[Dict[str, Any]]:
+    # Read at admission so a queued request sees profile and clip deletions.
+    record = _load_profile(profile_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="profile not found")
+    return record.get("clips") or []
+
+
+def _verification_result(
+    profile_id: str,
+    clips: List[Dict[str, Any]],
+    voiced_embedding: Tuple[Optional[List[float]], float, float],
+    threshold: float,
+    start: float,
+) -> Dict[str, Any]:
+    embedding, audio_seconds, voiced_seconds = voiced_embedding
+    sufficient = embedding is not None and voiced_seconds >= MIN_VERIFY_VOICED_SECONDS
+    n_clips = sum(1 for clip in clips if clip.get("embedding"))
+    score, best_label, best_id = 0.0, "", ""
+    if sufficient:
+        score, best_label, best_id = _best_match(embedding, clips)
+        # Preserve the existing empty-profile score and label behavior.
+        if score < 0.0:
+            score = 0.0
+
+    result = {
+        "profile_id": profile_id,
+        "matched": bool(sufficient and score >= threshold),
+        "score": score,
+        "threshold": threshold,
+        "sufficient": sufficient,
+        "voiced_seconds": voiced_seconds,
+        "audio_seconds": audio_seconds,
+        "duration_ms": (time.perf_counter() - start) * 1000.0,
+        "backend": "speechbrain",
+        "model": MODEL_NAME,
+        "score_agg": "max",
+        "vad_model": _get_vad().name,
+        "n_clips": n_clips,
+        "best_clip_label": best_label,
+        "best_clip_id": best_id,
+        "best_clip_score": score,
+    }
+    if not sufficient:
+        result["min_voiced_seconds"] = MIN_VERIFY_VOICED_SECONDS
+    else:
+        print(
+            "[speaker-verification] verify "
+            f"profile={profile_id} score={score:.4f} threshold={threshold:.4f} "
+            f"voiced_seconds={voiced_seconds:.3f} audio_seconds={audio_seconds:.3f} "
+            f"vad={result['vad_model']} n_clips={n_clips} best_clip_id={best_id} "
+            f"best_clip_label={best_label!r}",
+            flush=True,
+        )
+    return result
+
+
+def _verify_audio(
+    raw: bytes, profile_ids: List[str], threshold: float, start: float
+) -> List[Optional[Dict[str, Any]]]:
+    # Load each current profile once after worker admission, including on retries.
+    records = {
+        profile_id: _load_profile(profile_id)
+        for profile_id in dict.fromkeys(profile_ids)
+        if profile_id
+    }
+    results = {}
+    voiced_embedding = None
+    for profile_id, record in records.items():
+        if record is None:
+            continue
+        if voiced_embedding is None:
+            voiced_embedding = _voiced_embedding(raw)
+        results[profile_id] = _verification_result(
+            profile_id, record.get("clips") or [], voiced_embedding, threshold, start
+        )
+    return [results.get(profile_id) for profile_id in profile_ids]
+
+
+async def _verify_upload(
+    request: Request, profile_ids: List[str], threshold: str, audio: UploadFile
+) -> List[Optional[Dict[str, Any]]]:
+    try:
+        threshold_value = float(threshold)
+        if not math.isfinite(threshold_value):
+            raise ValueError("non-finite threshold")
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="invalid threshold") from None
+
+    raw = await audio.read()
+    if not raw:
+        raise HTTPException(status_code=400, detail="empty audio upload")
+
+    try:
+        return await _embedding_queue.run(
+            request, _verify_audio, raw, profile_ids, threshold_value, time.perf_counter()
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail=f"failed to embed audio: {exc}") from exc
+
+
 @app.post("/v1/verify")
 async def verify(
+    request: Request,
     profile_id: str = Form(...),
     threshold: str = Form(DEFAULT_VERIFY_THRESHOLD),
     audio: UploadFile = File(...),
 ) -> JSONResponse:
-    record = _load_profile(profile_id.strip())
-    if record is None:
+    profile_id = profile_id.strip()
+    if _load_profile(profile_id) is None:
         return JSONResponse(status_code=404, content={"error": "profile not found"})
 
     try:
-        thr = float(threshold)
-    except (TypeError, ValueError):
-        return JSONResponse(status_code=400, content={"error": "invalid threshold"})
+        result, = await _verify_upload(request, [profile_id], threshold, audio)
+        if result is None:
+            raise HTTPException(status_code=404, detail="profile not found")
+        return JSONResponse(content=result)
+    except HTTPException as exc:
+        return _inference_refusal(exc)
 
-    raw = await audio.read()
-    if not raw:
-        return JSONResponse(status_code=400, content={"error": "empty audio upload"})
 
-    start = time.perf_counter()
+def _parse_verify_profile_ids(value: str) -> List[str]:
     try:
-        embedding, audio_seconds, voiced_seconds = _voiced_embedding(raw)
-    except Exception as exc:  # noqa: BLE001
-        return JSONResponse(
-            status_code=400, content={"error": f"failed to embed audio: {exc}"}
-        )
+        ids = json.loads(value)
+        if not isinstance(ids, list) or not 2 <= len(ids) <= MAX_VERIFY_BATCH_PROFILES:
+            raise ValueError
+        profile_ids = []
+        for profile_id in ids:
+            if not isinstance(profile_id, str):
+                raise ValueError
+            profile_id = profile_id.strip()
+            if (
+                any(character in profile_id for character in ("/", "\\", "\x00"))
+                or len(profile_id.encode("utf-8")) > 250
+            ):
+                raise ValueError
+            profile_ids.append(profile_id)
+        return profile_ids
+    except (ValueError, RecursionError):
+        raise HTTPException(
+            status_code=400,
+            detail=f"profile_ids must be a JSON array of 2–{MAX_VERIFY_BATCH_PROFILES} valid profile IDs",
+        ) from None
 
-    clips = record.get("clips") or []
-    n_clips = sum(1 for c in clips if c.get("embedding"))
 
-    # Too little voiced audio to judge: report insufficiency rather than
-    # fabricating a score the caller would treat as a real (low) match.
-    if embedding is None or voiced_seconds < MIN_VERIFY_VOICED_SECONDS:
-        duration_ms = (time.perf_counter() - start) * 1000.0
-        return JSONResponse(
-            status_code=200,
-            content={
-                "profile_id": profile_id.strip(),
-                "matched": False,
-                "score": 0.0,
-                "threshold": thr,
-                "sufficient": False,
-                "voiced_seconds": voiced_seconds,
-                "audio_seconds": audio_seconds,
-                "min_voiced_seconds": MIN_VERIFY_VOICED_SECONDS,
-                "duration_ms": duration_ms,
-                "backend": "speechbrain",
-                "model": MODEL_NAME,
-                "score_agg": "max",
-                "vad_model": _get_vad().name,
-                "n_clips": n_clips,
-                "best_clip_label": "",
-                "best_clip_id": "",
-                "best_clip_score": 0.0,
-            },
-        )
+@app.post("/v1/verify-batch")
+async def verify_batch(
+    request: Request,
+    profile_ids: str = Form(...),
+    threshold: str = Form(DEFAULT_VERIFY_THRESHOLD),
+    audio: UploadFile = File(...),
+) -> JSONResponse:
+    try:
+        ids = _parse_verify_profile_ids(profile_ids)
+        results = await _verify_upload(request, ids, threshold, audio)
+        return JSONResponse(content={"results": results})
+    except HTTPException as exc:
+        return _inference_refusal(exc)
 
-    score, best_label, best_id = _best_match(embedding, clips)
-    if score < 0.0:
-        # Profile has no clips with embeddings — surface as not-matched but
-        # sufficient, so the caller sees a real diagnostic, not a fabricated 0.
-        score = 0.0
-    duration_ms = (time.perf_counter() - start) * 1000.0
 
-    print(
-        "[speaker-verification] verify "
-        f"profile={profile_id.strip()} score={score:.4f} threshold={thr:.4f} "
-        f"voiced_seconds={voiced_seconds:.3f} audio_seconds={audio_seconds:.3f} "
-        f"vad={_get_vad().name} n_clips={n_clips} best_clip_id={best_id} "
-        f"best_clip_label={best_label!r}",
-        flush=True,
-    )
-
-    return JSONResponse(
-        status_code=200,
-        content={
-            "profile_id": profile_id.strip(),
-            "matched": bool(score >= thr),
-            "score": score,
-            "threshold": thr,
-            "sufficient": True,
-            "voiced_seconds": voiced_seconds,
-            "audio_seconds": audio_seconds,
-            "duration_ms": duration_ms,
-            "backend": "speechbrain",
-            "model": MODEL_NAME,
-            "score_agg": "max",
-            "vad_model": _get_vad().name,
-            "n_clips": n_clips,
-            "best_clip_label": best_label,
-            "best_clip_id": best_id,
-            "best_clip_score": score,
-        },
-    )
+def _extract_audio(raw: bytes, profile_id: str) -> Tuple[bytes, float, float]:
+    clips = _inference_clips(profile_id)
+    if not any(c.get("embedding") for c in clips):
+        raise HTTPException(status_code=409, detail="profile has no enrollment clips")
+    waveform, audio_seconds = _decode_to_waveform(raw)
+    cleaned_pcm, score = _extract_target(waveform, clips)
+    return cleaned_pcm, score, audio_seconds
 
 
 @app.post("/v1/extract")
 async def extract(
+    request: Request,
     profile_id: str = Form(""),
     verify: str = Form("false"),  # noqa: ARG001 -- reserved; the body IS the cleaned audio
     audio: UploadFile = File(...),
@@ -844,7 +966,8 @@ async def extract(
     body, with X-Speaker-Score / X-Speaker-Matched / X-Duration-Ms /
     X-Audio-Seconds headers — the contract the audio-tools Go client parses.
     """
-    record = _load_profile(profile_id.strip())
+    profile_id = profile_id.strip()
+    record = _load_profile(profile_id)
     if record is None:
         return JSONResponse(status_code=404, content={"error": "profile not found"})
 
@@ -860,8 +983,11 @@ async def extract(
 
     start = time.perf_counter()
     try:
-        waveform, audio_seconds = _decode_to_waveform(raw)
-        cleaned_pcm, score = _extract_target(waveform, clips)
+        cleaned_pcm, score, audio_seconds = await _extraction_queue.run(
+            request, _extract_audio, raw, profile_id
+        )
+    except HTTPException as exc:
+        return _inference_refusal(exc)
     except Exception as exc:  # noqa: BLE001 -- surface decode/model failures
         return JSONResponse(
             status_code=400, content={"error": f"extraction failed: {exc}"}

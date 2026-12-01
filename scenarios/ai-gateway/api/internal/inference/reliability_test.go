@@ -13,6 +13,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/shared"
 )
 
 // repairingRepository returns an invalid value once, then a valid one, and
@@ -169,6 +170,60 @@ func (r *countingFailingRepository) calls() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.count
+}
+
+func TestRunCPUOnlySkipsOtherProvidersAndRequiresWorkerReceipt(t *testing.T) {
+	const model = "qwen3.5:9b"
+	digest := strings.Repeat("c", 64)
+	for _, tc := range []struct {
+		name, worker string
+		verified     bool
+	}{
+		{name: "observed CPU worker", worker: `,"worker":{"model":"` + model + `","digest":"` + digest + `","processor":"cpu","size_vram_bytes":0,"observed_at":"2026-11-30T10:00:00Z"},"worker_cleanup_verified":true`, verified: true},
+		{name: "unattested output"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ollama := &providermocks.FakeRunner{}
+			other := &providermocks.FakeRunner{}
+			configureQualifiedLocalRole(ollama, "chat.quality", model, "local")
+			ollama.DefaultOK = true
+			ollama.Default = providers.Result{Stdout: `{"response":"{}","eval_count":2` + tc.worker + `}`}
+			catalog, err := rolecatalog.LoadCatalog("../../../config/inference-role-catalog.json")
+			require.NoError(t, err)
+			role := catalog.Roles["chat.quality"]
+			require.Len(t, role.Candidates, 1)
+			require.Equal(t, providers.ProviderOllama, role.Candidates[0].Provider)
+			require.Equal(t, "chat.quality", role.Candidates[0].ResourceRole)
+			role.Candidates = append(role.Candidates, rolecatalog.Candidate{
+				Provider: providers.ProviderOpenRouter, ResourceRole: "chat.quality", Reason: "synthetic hosted fallback",
+			})
+			catalog.Roles["chat.quality"] = role
+			repo, err := NewResourceRepositoryWithRightsContextSource(catalog, []providers.Adapter{
+				{Provider: providers.ProviderOpenRouter, Locality: "remote", CommandName: "resource-openrouter", Runner: other},
+				{Provider: providers.ProviderOllama, Locality: "local", CommandName: "resource-ollama", Runner: ollama},
+			}, fixtureRightsContext)
+			require.NoError(t, err)
+			response := NewService(repo).Run(t.Context(), ProviderRequest{
+				Role: "chat.quality", Profile: sharedv1.Profile_PROFILE_LOCAL_ONLY, CPUOnly: true,
+				PrivacyProvenance: "tests.explicit_internal_input", Source: "synthetic book trial",
+				SchemaJSON: `{"type":"object"}`, MaxProviderCalls: 1,
+			})
+			require.Empty(t, other.Commands)
+			require.EqualValues(t, 1, response.GetProviderCallsMade())
+			require.Equal(t, tc.verified, response.GetValidated(), "%v", response.GetError())
+			command := ollama.Commands[len(ollama.Commands)-1]
+			require.Equal(t, 9*time.Minute, command.Timeout)
+			require.Contains(t, command.String(), "--cpu-only --one-shot --timeout 8m45s")
+			if !tc.verified {
+				require.Empty(t, response.GetValueJson())
+				require.Nil(t, response.GetCpuWorker())
+				return
+			}
+			require.Equal(t, model, response.GetCpuWorker().GetModel())
+			require.Equal(t, digest, response.GetCpuWorker().GetArtifactDigestSha256())
+			require.Equal(t, "2026-11-30T10:00:00Z", response.GetCpuWorker().GetObservedAt())
+		})
+	}
 }
 
 func TestRoleTimeoutReachesTheProviderCommand(t *testing.T) {

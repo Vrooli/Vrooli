@@ -58,13 +58,14 @@ type (
 		HouseholdQuantity string   `json:"householdQuantity,omitempty"`
 	}
 	Draft struct {
-		Occurrences      []Occurrence   `json:"occurrences"`
-		Unresolved       []Unresolved   `json:"unresolved"`
-		InputReferences  []string       `json:"inputReferences"`
-		RunID            string         `json:"runId"`
-		Seed             int64          `json:"seed"`
-		ObjectiveVersion string         `json:"objectiveVersion"`
-		Evaluation       PlanEvaluation `json:"evaluation"`
+		Occurrences      []Occurrence          `json:"occurrences"`
+		Unresolved       []Unresolved          `json:"unresolved"`
+		InputReferences  []string              `json:"inputReferences"`
+		RunID            string                `json:"runId"`
+		Seed             int64                 `json:"seed"`
+		ObjectiveVersion string                `json:"objectiveVersion"`
+		Evaluation       PlanEvaluation        `json:"evaluation"`
+		CheckoutBudget   *CheckoutBudgetReview `json:"checkoutBudget,omitempty"`
 	}
 	GenerateInput struct {
 		Slots                                      []Slot
@@ -79,6 +80,7 @@ type (
 // WithoutImpactReferences drops preview receipts which are valid only for the
 // transition that was reviewed. Recipe and profile references remain pinned.
 func (d Draft) WithoutImpactReferences() Draft {
+	d.CheckoutBudget = nil
 	references := make([]string, 0, len(d.InputReferences))
 	for _, reference := range d.InputReferences {
 		kind, _, _ := strings.Cut(reference, ":")

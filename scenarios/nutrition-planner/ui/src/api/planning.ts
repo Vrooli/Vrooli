@@ -1,5 +1,5 @@
 import { createClient } from "@connectrpc/connect";
-import { PlanningService, type GetPlanResponse, type GetShoppingPreviewResponse, type ShoppingPurchaseReview as WirePurchaseReview } from "@vrooli/proto-types/nutrition-planner/v1/planning/planning_pb";
+import { MealMoveAction, PlanningService, type GetPlanResponse, type GetShoppingPreviewResponse, type ShoppingPurchaseReview as WirePurchaseReview } from "@vrooli/proto-types/nutrition-planner/v1/planning/planning_pb";
 import { freshTransport, transport, type ReadOptions } from "./client";
 import type { CuratedRecipeSource } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
 import type { CoverageSlice } from "./nutrition";
@@ -26,8 +26,23 @@ export async function exploreRecipes(workspaceId: string, recommendationDate?: s
 }
 export type PlanOccurrence = { date: string; slotName?: string; mode?: string; quantity?: string; householdQuantity?: string; recipeId: string; recipeRevision?: number; recipeName: string; leftoverSourceDate?: string; leftoverSourceSlot?: string; reason: string; locked: boolean; userSelected?: boolean };
 export type PlanNutritionTargetFit = { nutrientId: string; unit: string; known: string; complete: boolean; unresolved: string[]; lower: string; upper: string; status: string; reason: string; provenance: string; enforcement: string };
-export type PlanDayNutritionFit = { date: string; status: "within_bounds" | "outside_bounds" | "incomplete" | "required_conflict" | "historical"; searchLimited: boolean; targets: PlanNutritionTargetFit[] };
-export type PlanDraft = { occurrences: PlanOccurrence[]; unresolved: { date: string; slotName?: string; code: string; message: string; candidateIds?: string[]; quantity?: string; householdQuantity?: string }[]; inputReferences: string[]; runId: string; seed: number; currentRevision: bigint; prep?: PrepWorkload; nutritionFit?: PlanDayNutritionFit[]; evaluation?: { complete: boolean; evidenceGaps?: string[] } };
+export type PlanDayNutritionFit = {
+  date: string;
+  status: "within_bounds" | "outside_bounds" | "incomplete" | "required_conflict" | "historical";
+  searchLimited: boolean;
+  search?: { outcome: "timed_out" | "bounded" | "infeasible"; choiceLimit: number; beamWidth: number; seconds: number };
+  targets: PlanNutritionTargetFit[];
+};
+export type CheckoutBudget = { amount: string; currency: string };
+export type CheckoutBudgetReview = CheckoutBudget & {
+  fromDate: string;
+  toDate: string;
+  status: "within_budget" | "over_budget" | "incomplete";
+  knownAmount?: string;
+  unknownItems?: string[];
+  unknownSlots?: number;
+};
+export type PlanDraft = { occurrences: PlanOccurrence[]; unresolved: { date: string; slotName?: string; code: string; message: string; candidateIds?: string[]; quantity?: string; householdQuantity?: string }[]; inputReferences: string[]; runId: string; seed: number; currentRevision: bigint; prep?: PrepWorkload; nutritionFit?: PlanDayNutritionFit[]; evaluation?: { complete: boolean; evidenceGaps?: string[] }; checkoutBudget?: CheckoutBudgetReview };
 
 type DraftArrayKey = "occurrences" | "unresolved" | "inputReferences";
 type WireDraft = Omit<PlanDraft, DraftArrayKey | "currentRevision"> & {
@@ -139,11 +154,12 @@ export type DayPrepImpact = { date: string; before: PrepTiming; after: PrepTimin
 export type LeftoverChange = { meal: PrepSlot; formerSource: PrepSlot; freshCooking: boolean; disposition?: "replacement" | "unresolved"; quantity?: string; locked?: boolean; repairable?: boolean };
 export type DependentSwapChoice = PrepSlot & { replacementRecipeId?: string; replacementRecipeRevision?: bigint; leaveUnresolved?: boolean };
 
-export async function generatePlan(input: { workspaceId: string; dates: string[]; mealSlots?: { date: string; slotName: string; mode?: string; quantity?: string; lockedRecipeId?: string }[]; lockedRecipeIds?: Record<string, string> }): Promise<PlanDraft> {
+export async function generatePlan(input: { workspaceId: string; dates: string[]; mealSlots?: { date: string; slotName: string; mode?: string; quantity?: string; lockedRecipeId?: string }[]; lockedRecipeIds?: Record<string, string>; requiredCheckoutBudget?: CheckoutBudget }): Promise<PlanDraft> {
   const response = await client.generatePlan({
     workspaceId: input.workspaceId, dates: input.dates,
     mealSlots: (input.mealSlots ?? []).map((slot) => ({ date: slot.date, slotName: slot.slotName, mode: slot.mode ?? "flexible", quantity: slot.quantity ?? "1", lockedRecipeId: slot.lockedRecipeId ?? "" })),
     lockedRecipeIds: input.lockedRecipeIds ?? {}, seed: 0n, useProfilePriorities: true,
+    ...(input.requiredCheckoutBudget && { requiredCheckoutBudget: input.requiredCheckoutBudget }),
   });
   try { return decodeDraft(JSON.parse(response.draftJson) as WireDraft, response.currentRevision); } catch { throw new Error("The API returned an unreadable plan draft."); }
 }
@@ -197,6 +213,36 @@ export async function previewMealPortions(input: {
   }
 }
 
+const mealMoveActions = { move: MealMoveAction.MOVE, swap: MealMoveAction.SWAP, replace: MealMoveAction.REPLACE };
+export type MealMoveChoice = keyof typeof mealMoveActions;
+export type MealMoveReview = {
+  revision: bigint;
+  draft: PlanDraft;
+  changed: PrepSlot[];
+  shoppingChanges: SwapShoppingChange[];
+  nutritionChanges?: DayNutritionImpact[];
+  prepChanges?: DayPrepImpact[];
+};
+
+export async function previewMealMove(input: {
+  workspaceId: string; expectedRevision: bigint; source: PrepSlot; destination: PrepSlot; action: MealMoveChoice;
+}, signal: AbortSignal): Promise<MealMoveReview> {
+  const response = await freshClient.previewMealMove({ ...input, action: mealMoveActions[input.action] }, { signal });
+  try {
+    type WireReview = Omit<MealMoveReview, "revision" | "draft" | "shoppingChanges"> & {
+      draft: WireDraft;
+      shoppingChanges?: SwapShoppingChange[] | null;
+    };
+    const preview = JSON.parse(response.previewJson) as WireReview;
+    return {
+      ...preview, revision: response.revision, draft: decodeDraft(preview.draft, response.revision),
+      shoppingChanges: preview.shoppingChanges ?? [],
+    };
+  } catch {
+    throw new Error("The API returned an unreadable meal move review.");
+  }
+}
+
 export type RelatedOccurrence = { date: string; slotName: string; recipeRevision: number; recipeName: string; locked: boolean };
 export type DayNutritionImpact = { date: string; before: CoverageSlice; after: CoverageSlice; expectedBefore?: CoverageSlice; expectedAfter?: CoverageSlice };
 export type PreparedBatchImpact = { batchId: string; recipeId: string; recipeName: string; recipeRevision: number; available: string; unit: string };
@@ -232,7 +278,7 @@ export type ShoppingPickup = { id: string; amount: string; unit: string; stockCo
 export type ShoppingAddedQuantity = { lineKey: string; label: string; amount: string; unit: string };
 export type ShoppingMealAllocation = PrepSlot & { quantity: string };
 export type ShoppingPreparation = { recipeId: string; recipeRevision: bigint; recipeName: string; prepQuantity: string; source: ShoppingMealAllocation; leftovers: ShoppingMealAllocation[] };
-export type ShoppingLine = { key: string; label: string; need: string; stock: string; missing: string; packageCount: string; price: string; portionCost?: string; checkoutTotal?: string; actualSpend?: string; sourceRecipeIds: string[]; checked: boolean; haveThis: boolean; actualQuantity: string; actualUnit: string; actualPrice: string; purchaseOmitted: boolean; manual?: boolean; aisle?: string; manualFulfilled?: string; manualRemoved?: boolean; pickup?: ShoppingPickup; pickupAmount?: string; pickupUnit?: string; remainingToPickUp?: string };
+export type ShoppingLine = { key: string; label: string; need: string; stock: string; availableStock?: string; missing: string; packageCount: string; price: string; portionCost?: string; checkoutTotal?: string; actualSpend?: string; sourceRecipeIds: string[]; checked: boolean; haveThis: boolean; actualQuantity: string; actualUnit: string; actualPrice: string; purchaseOmitted: boolean; manual?: boolean; aisle?: string; manualFulfilled?: string; manualRemoved?: boolean; pickup?: ShoppingPickup; pickupAmount?: string; pickupUnit?: string; remainingToPickUp?: string };
 
 export type ShoppingPurchaseActual = { lineKey: string; itemId: string; amount: string; unit: string; price: string; omitted: boolean; label?: string; pickupId?: string; purchaseOnly?: boolean };
 export type ShoppingPurchaseReview = { reviewId: string; createdAt: string; lines: ShoppingPurchaseActual[]; recoveryAvailable: boolean; recoveredAt?: string; replacementReviewId?: string };
@@ -243,7 +289,8 @@ export type ShoppingPurchaseCorrectionPreview = {
   stockImpacts: { itemId: string; label: string; unit: string; stockBefore: string; stockAfter: string; recordedUse: string; shortfall: string }[];
 };
 
-type ShoppingPreview = { revision: bigint; lines: ShoppingLine[]; latestPurchaseReview?: ShoppingPurchaseReview; purchaseLookup?: { receipt?: ShoppingPurchaseReview }; aisleOrder: string[]; manualHistory: ShoppingLine[]; addedQuantities?: ShoppingAddedQuantity[]; preparations?: ShoppingPreparation[] };
+export type ShoppingActualSpend = Pick<NonNullable<GetShoppingPreviewResponse["actualSpend"]>, "knownAmount" | "pricedLines" | "totalLines">;
+type ShoppingPreview = { revision: bigint; lines: ShoppingLine[]; actualSpend?: ShoppingActualSpend; latestPurchaseReview?: ShoppingPurchaseReview; purchaseLookup?: { receipt?: ShoppingPurchaseReview }; aisleOrder: string[]; manualHistory: ShoppingLine[]; addedQuantities?: ShoppingAddedQuantity[]; preparations?: ShoppingPreparation[] };
 
 // Previously generated or retained response objects may lack the newer arrays.
 function decodeShoppingProjection({ addedQuantities, preparations }: Partial<Pick<GetShoppingPreviewResponse, "addedQuantities" | "preparations">>) {
@@ -263,10 +310,11 @@ export function exportGroceriesPDF(input: { workspaceId: string; expectedRevisio
 export async function getShoppingPreview(input: { workspaceId: string; expectedRevision: bigint; fromDate?: string; toDate?: string; purchaseReviewId?: string }, options?: ReadOptions): Promise<ShoppingPreview> {
   const response = await (input.purchaseReviewId || options?.fresh ? freshClient : client).getShoppingPreview({
     ...input, fromDate: input.fromDate ?? "", toDate: input.toDate ?? "",
+    ...(input.fromDate && { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   });
-  const mapLine = ({ key, label, need, stock, missing, packageCount, price, portionCost, checkoutTotal, actualSpend, sourceRecipeIds, checked, haveThis,
+  const mapLine = ({ key, label, need, stock, availableStock, missing, packageCount, price, portionCost, checkoutTotal, actualSpend, sourceRecipeIds, checked, haveThis,
     actualQuantity, actualUnit, actualPrice, purchaseOmitted, manual, aisle, manualFulfilled, manualRemoved, pickup, pickupAmount, pickupUnit, remainingToPickUp }: ShoppingLine): ShoppingLine =>
-    ({ key, label, need, stock, missing, packageCount, price, portionCost: portionCost || "unknown", checkoutTotal: checkoutTotal || "unknown",
+    ({ key, label, need, stock, availableStock, missing, packageCount, price, portionCost: portionCost || "unknown", checkoutTotal: checkoutTotal || "unknown",
       actualSpend: actualSpend || "unknown", sourceRecipeIds, checked, haveThis, actualQuantity, actualUnit, actualPrice, purchaseOmitted,
       manual, aisle, manualFulfilled, manualRemoved, pickup, pickupAmount, pickupUnit, remainingToPickUp });
   const mapReceipt = (receipt: WirePurchaseReview): ShoppingPurchaseReview => ({
@@ -276,6 +324,7 @@ export async function getShoppingPreview(input: { workspaceId: string; expectedR
   });
   return { revision: response.revision, lines: response.lines.map(mapLine), aisleOrder: response.aisleOrder, manualHistory: response.manualHistory.map(mapLine),
     ...decodeShoppingProjection(response),
+    actualSpend: response.actualSpend,
     latestPurchaseReview: response.latestPurchaseReview && mapReceipt(response.latestPurchaseReview),
     purchaseLookup: response.purchaseLookup && { receipt: response.purchaseLookup.receipt && mapReceipt(response.purchaseLookup.receipt) },
   };

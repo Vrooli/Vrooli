@@ -48,6 +48,28 @@ fails closed for compressed output when it is unavailable. Signed per-platform
 server artifacts are still required before this native resource can be
 promoted on additional targets.
 
+## Speaker verification
+
+`POST /v1/verify` verifies one enrolled profile. `POST /v1/verify-batch`
+accepts one multipart `audio` upload, the optional unary `threshold`, and
+`profile_ids` as an ordered JSON array of 2 to 32 strings. The batch decodes
+and trims the audio once and computes one embedding when the audio contains
+enough voiced speech. The same embedding is scored against each compatible
+profile.
+
+The response's `results` array matches the order and length of `profile_ids`,
+including duplicates. Each non-null entry has the unary verification fields.
+Blank, unsafe, and missing IDs produce null. A profile read failure or model
+mismatch also produces null and an entry in the optional `errors` object
+keyed by zero-based position. Each entry supplies the unary HTTP `status`,
+`error`, and optional `code`. The request accepts up to 32 MiB of audio and
+bounds decoded audio at the equivalent length of canonical 16 kHz PCM.
+
+On CPU, the source-separation model and the speaker encoder can run at the
+same time. Verification and extracted-stem scoring share a serial encoder.
+Accelerators serialize the model operations on the shared device.
+Readiness and model metadata remain available while a model runs.
+
 ## Streaming STT
 
 The same adapter exposes `/v1/stream` as a bounded WebSocket endpoint. Clients
@@ -61,6 +83,11 @@ declared sherpa punctuation model, which restores punctuation and casing.
 The runtime admits at most four concurrent streaming sessions by default;
 `SHERPA_ONNX_STREAMING_MAX_SESSIONS` can set a value from 1 to 64. Excess
 connections receive a WebSocket error before a decoder session is allocated.
+The receive window holds eight outstanding PCM messages and an `end` message.
+When the connection drops or the sender overruns that window, the decoder
+stops between native decode calls and releases the session slot. An explicit
+`end` on an open connection drains the submitted audio and sends the final
+segment before `done`.
 Separate CPU streams use the shared recognizer concurrently, while operations
 on each individual stream remain ordered. The shared punctuation model stays
 serialized, and non-CPU execution providers remain serialized until their

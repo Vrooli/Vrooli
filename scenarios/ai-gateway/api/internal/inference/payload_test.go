@@ -64,6 +64,19 @@ func TestExtractJSONValueLeavesNonJSONTextForTheValidatorToReject(t *testing.T) 
 	require.Equal(t, "{unterminated", ExtractJSONValue("{unterminated"))
 }
 
+func TestOllamaProseDecodingPreservesQuotedTextInChapter(t *testing.T) {
+	raw := `{"response":"\"Begin with: \\\"this edge is curved.\\\" Then compare both cards.\\n\\nRecord what you see.\"","eval_count":42}`
+	value, usage, err := decodeOllamaResponse(raw, "Write a chapter.")
+	require.NoError(t, err)
+	require.Equal(t, int64(42), usage.output)
+	require.JSONEq(t, `"Begin with: \"this edge is curved.\" Then compare both cards.\n\nRecord what you see."`, value)
+
+	fragment, _, err := decodeOllamaResponse(
+		`{"response":"The opening says \"this edge is curved\" and continues.","eval_count":26}`, "Write a chapter.")
+	require.NoError(t, err)
+	require.False(t, isJSONValue(fragment), "an embedded quotation must not become the entire chapter")
+}
+
 func TestBalancedJSONScannerSeparatesStringAndStructuralState(t *testing.T) {
 	scanner := balancedJSONScanner{openers: make([]rune, 0, 8)}
 	input := `{"text":"escaped \" } ] still text", "nested":[{}]}`

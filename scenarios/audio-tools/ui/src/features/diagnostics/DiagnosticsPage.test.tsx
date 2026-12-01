@@ -1,3 +1,5 @@
+import { create } from "@bufbuild/protobuf";
+import { GetOptionsResponseSchema } from "@vrooli/proto-types/audio-tools/v1/hosted/hosted_pb";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -24,10 +26,16 @@ vi.mock("../../services/tts", () => ({
   listVoices: vi.fn(),
 }));
 
+vi.mock("../../services/hostedSpeech", () => ({
+  getHostedSpeechOptions: vi.fn(),
+  cancelHostedSpeech: vi.fn(),
+}));
+
 import { DiagnosticsPage } from "./DiagnosticsPage";
 import { getLastSuiteRun, runSuite, summarize } from "../../services/diagnostics";
 import { listSummarizeModels } from "../../services/diagnostics";
 import { listVoices, synthesize } from "../../services/tts";
+import { getHostedSpeechOptions } from "../../services/hostedSpeech";
 import { makeApiError } from "../../api/client";
 
 beforeEach(() => {
@@ -43,6 +51,7 @@ beforeEach(() => {
     }],
   });
   vi.mocked(listVoices).mockResolvedValue({ ok: true, data: [] });
+  vi.mocked(getHostedSpeechOptions).mockResolvedValue({ ok: true, data: create(GetOptionsResponseSchema) });
   vi.mocked(getLastSuiteRun).mockResolvedValue({
     ok: true,
     data: {

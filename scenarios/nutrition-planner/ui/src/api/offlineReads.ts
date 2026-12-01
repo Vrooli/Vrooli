@@ -5,6 +5,7 @@ const snapshots = "nooch-read-snapshots-v1";
 const getSessionProcedure = "cooking.CookingService/GetSession";
 const saveSessionProcedure = "cooking.CookingService/SaveSession";
 const syncTimersProcedure = "cooking.CookingService/SyncTimers";
+const coverageProcedure = "nutrition.NutritionService/GetCoverage";
 const retained = new Set([
   "workspace.WorkspaceService/ListWorkspaces",
   "recipe.RecipeService/GetRecipeRevision",
@@ -16,7 +17,7 @@ const retained = new Set([
   "planning.PlanningService/GetShoppingPreview",
   "planning.PlanningService/ListShoppingAcquisitions",
   "profile.ProfileService/GetProfile",
-  "nutrition.NutritionService/GetCoverage",
+  coverageProcedure,
   "nutrition.NutritionService/GetRecipeCoverage",
   "inventory.InventoryService/ListEvents",
   "inventory.InventoryService/ListBatches",
@@ -47,6 +48,7 @@ function setCachedRead(key: string, usedSnapshot: boolean) {
 
 // The allowlist contains reads only. The full request, including workspace,
 // revision and date range, determines which successful snapshot can be reused.
+// The running clock is excluded from the retained daily coverage key.
 export const fetchWithOfflineReads: typeof fetch = (input, init) => fetchRetainedRead(input, init, true);
 export const fetchWithFreshReads: typeof fetch = (input, init) => fetchRetainedRead(input, init, false);
 
@@ -55,6 +57,19 @@ async function snapshotKey(url: URL, body: Uint8Array) {
   const key = new URL(url.href);
   key.searchParams.set("nooch-snapshot", Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join(""));
   return key.href;
+}
+
+function coverageSnapshotInput(bytes: Uint8Array) {
+  // A cached day represents the last online assessment for that local date.
+  // Clock ticks should not prevent access to that same offline snapshot.
+  try {
+    const payload = JSON.parse(new TextDecoder().decode(bytes)) as { localTime?: string };
+    if (!payload.localTime) return bytes;
+    delete payload.localTime;
+    return new TextEncoder().encode(JSON.stringify(payload));
+  } catch {
+    return bytes;
+  }
 }
 
 async function writeSnapshot(cache: Cache, key: string, response: Response) {
@@ -136,6 +151,7 @@ async function fetchRetainedRead(input: RequestInfo | URL, init: RequestInit | u
   }
 
   const bytes = typeof body === "string" ? new TextEncoder().encode(body) : new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
+  const keyBytes = procedure === coverageProcedure ? coverageSnapshotInput(bytes) : bytes;
   const startedAt = time();
   let response: Response;
   try {
@@ -144,7 +160,7 @@ async function fetchRetainedRead(input: RequestInfo | URL, init: RequestInit | u
     if (!isRead || !allowSnapshot || init.signal?.aborted) throw error;
     // Browsers can report an active network interface while this API is
     // unreachable. Reuse an exact snapshot only after a fetch failure.
-    const cached = await snapshotKey(url, bytes).then(async (key) => {
+    const cached = await snapshotKey(url, keyBytes).then(async (key) => {
       const cachedResponse = await (await caches.open(snapshots)).match(key);
       return cachedResponse ? { key, cachedResponse } : undefined;
     }).catch(() => undefined);
@@ -161,7 +177,7 @@ async function fetchRetainedRead(input: RequestInfo | URL, init: RequestInit | u
         await retainCookingSession(url, procedure, bytes, response, startedAt);
         return response;
       }
-      const key = await snapshotKey(url, bytes);
+      const key = await snapshotKey(url, keyBytes);
       setCachedRead(key, false);
       // Connect releases its request signal after parsing the network body.
       // Detach the snapshot bytes before returning the original response.

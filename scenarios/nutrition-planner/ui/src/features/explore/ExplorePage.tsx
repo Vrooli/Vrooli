@@ -102,6 +102,7 @@ export function ExplorePage() {
   const [starterOpen, setStarterOpen] = useState(false);
   const [starterSaved, setStarterSaved] = useState("");
   const starterTrigger = useRef<HTMLButtonElement>(null);
+  const replacementTrigger = useRef<HTMLButtonElement>(null);
   const starterReceipt = useRef<HTMLParagraphElement>(null);
   const [refreshDiscovery, setRefreshDiscovery] = useState(0);
   const [blockingReasons, setBlockingReasons] = useState<ExploreRecipe["fitReasons"]>([]);
@@ -397,6 +398,11 @@ export function ExplorePage() {
     } finally { setSavingRecipe(""); }
   }
 
+  function dismissReplacement() {
+    setSwapReview(undefined);
+    requestAnimationFrame(() => replacementTrigger.current?.focus());
+  }
+
   const planAction = selected?.curatedSource
     ? <button type="button" className="explore-primary-action" ref={starterTrigger} aria-describedby="explore-plan-name" onClick={() => void openStarter(selected)}>
         <Bookmark size={16} aria-hidden="true" />{t(strings.explore.starter.reviewAction)}
@@ -404,6 +410,7 @@ export function ExplorePage() {
     : selected && scopedSlot && (currentRecipeId === selected.recipeId
               ? <p className="explore-planned">{t(strings.explore.alreadyPlanned, { slot: slotLabel })}</p>
               : <button type="button" className="explore-primary-action" aria-describedby="explore-plan-name"
+                  ref={replacing ? replacementTrigger : undefined}
                   disabled={Boolean(savingRecipe || swapReview || staleContext || currentTarget?.locked)}
                   onClick={() => void (replacing ? prepareReplacement(selected) : addToOpenSlot(selected))}>
                   {replacing
@@ -443,7 +450,8 @@ export function ExplorePage() {
       {actionMessage && <p role="status" className="explore-state is-success">{actionMessage} <Link to={`/week?date=${encodeURIComponent(date)}`}>{t(strings.explore.reviewWeek)}</Link></p>}
       {swapFeedback && <SwapFeedback key={`${swapFeedback.date}:${swapFeedback.slotName}:${swapFeedback.recipeId}`} workspaceId={workspaceId} meal={swapFeedback} onDismiss={() => setSwapFeedback(undefined)} />}
       {swapReview && <ExploreReplacementReview recipeName={swapReview.recipe.name} date={date} slotName={localSlot}
-        preview={swapReview.preview} busy={Boolean(savingRecipe)} onConfirm={() => void confirmReplacement()} onClose={() => setSwapReview(undefined)} />}
+        preview={swapReview.preview} busy={Boolean(savingRecipe)}
+        onConfirm={() => void confirmReplacement()} onClose={dismissReplacement} />}
       {!profileConfigured && <p className="explore-state is-warning">{t(strings.explore.setupMissing)}</p>}
       {showSamples && <SampleRecipe key={String(requestedSamples)} initiallyOpen={requestedSamples} />}
       {starterSaved && <p role="status" ref={starterReceipt} tabIndex={-1} className="explore-state is-success">{starterSaved}</p>}
@@ -486,7 +494,7 @@ export function ExplorePage() {
           </section>}
         </>}
       {compact && planAction && <div className="explore-phone-plan">{planAction}</div>}
-      {targetsOpen && <ResponsiveDialog open onClose={() => setTargetsOpen(false)} title={t(strings.explore.chooseSlot)} closeLabel={t(strings.actions.cancel)}>
+      <ResponsiveDialog open={targetsOpen} onClose={() => setTargetsOpen(false)} title={t(strings.explore.chooseSlot)} closeLabel={t(strings.actions.cancel)}>
         <p>{t(strings.explore.chooseSlotHelp)}</p>
         {targetsLoading && <p role="status">{t(strings.explore.checking)}</p>}
         {targetError && <p role="alert">{targetError}</p>}
@@ -498,7 +506,7 @@ export function ExplorePage() {
             </Link>
           </li>)}
         </ul>)}
-      </ResponsiveDialog>}
+      </ResponsiveDialog>
     </>}
       {starterReview && <StarterRecipeReview open={starterOpen} title={starterReview.candidate.name} state={starterReview} trigger={starterTrigger}
         onClose={() => setStarterOpen(false)} onSave={() => void confirmStarter()} onRetry={() => void openStarter(starterReview.candidate)} />}

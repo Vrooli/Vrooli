@@ -33,6 +33,13 @@
           "phase": "integration",
           "status": "planned",
           "notes": "Planned: changing a display unit leaves the underlying stored quantity unchanged (ACT-039)."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "ui/src/features/recipe/RecipeDetailPage.test.tsx",
+          "notes": "The tagged Recipe Nutrition test switches the mass display, retains a trace amount and a separate unknown, preserves kcal, and issues no new calculation."
         }
       ]
     },

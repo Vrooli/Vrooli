@@ -78,7 +78,7 @@ func (h *connectHandler) CreateRecipe(ctx context.Context, q *connect.Request[v1
 	if e != nil {
 		return nil, e
 	}
-	r, e := h.s.Create(ctx, internal.CreateInput{WorkspaceID: w, Name: q.Msg.Name, Notes: q.Msg.Notes, SourceURL: q.Msg.SourceUrl, SourceType: q.Msg.SourceType, OriginalText: q.Msg.OriginalText, IdempotencyKey: q.Msg.IdempotencyKey, Methods: fromProtoMethods(q.Msg.Methods), Groups: q.Msg.Groups, RequiredAppliances: q.Msg.RequiredAppliances, AllergenEvidence: q.Msg.AllergenEvidence, CanonicalYield: q.Msg.CanonicalYield, ServingUnit: q.Msg.ServingUnit, Ingredients: fromProtoIngredients(q.Msg.Ingredients), MealSlots: q.Msg.MealSlots, SaveDraft: q.Msg.SaveDraft})
+	r, e := h.s.Create(ctx, internal.CreateInput{WorkspaceID: w, Name: q.Msg.Name, Notes: q.Msg.Notes, SourceURL: q.Msg.SourceUrl, SourceType: q.Msg.SourceType, OriginalText: q.Msg.OriginalText, IdempotencyKey: q.Msg.IdempotencyKey, Methods: fromProtoMethods(q.Msg.Methods), Groups: q.Msg.Groups, RequiredAppliances: q.Msg.RequiredAppliances, AllergenEvidence: q.Msg.AllergenEvidence, CanonicalYield: q.Msg.CanonicalYield, ServingUnit: q.Msg.ServingUnit, Ingredients: fromProtoIngredients(q.Msg.Ingredients), MealSlots: q.Msg.MealSlots, SaveDraft: q.Msg.SaveDraft, Composition: fromProtoComposition(q.Msg.Composition)})
 	if e != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, e)
 	}
@@ -169,7 +169,7 @@ func toProto(r internal.Recipe) *v1.Recipe {
 	if r.AdaptedFrom.RecipeID != "" {
 		origin = &v1.RecipeOrigin{RecipeId: r.AdaptedFrom.RecipeID, Revision: r.AdaptedFrom.Revision}
 	}
-	return &v1.Recipe{Favorite: r.Favorite, AdaptedFrom: origin, CuratedSource: CuratedSourceMessage(r.CuratedSource), Id: r.ID, Revision: r.Revision, Name: r.Name, Notes: r.Notes, SourceUrl: r.SourceURL, SourceType: r.SourceType, OriginalText: r.OriginalText, Status: r.Status, CreatedAt: timestamppb.New(r.CreatedAt), UpdatedAt: timestamppb.New(r.UpdatedAt), Methods: toProtoMethods(r.Methods), Groups: r.Groups, RequiredAppliances: r.RequiredAppliances, AllergenEvidence: r.AllergenEvidence, CanonicalYield: r.CanonicalYield, ServingUnit: r.ServingUnit, Ingredients: toProtoIngredients(r.Ingredients), MealSlots: r.MealSlots}
+	return &v1.Recipe{Favorite: r.Favorite, Archived: r.Archived, AdaptedFrom: origin, CuratedSource: CuratedSourceMessage(r.CuratedSource), Id: r.ID, Revision: r.Revision, Name: r.Name, Notes: r.Notes, SourceUrl: r.SourceURL, SourceType: r.SourceType, OriginalText: r.OriginalText, Status: r.Status, CreatedAt: timestamppb.New(r.CreatedAt), UpdatedAt: timestamppb.New(r.UpdatedAt), Methods: toProtoMethods(r.Methods), Groups: r.Groups, RequiredAppliances: r.RequiredAppliances, AllergenEvidence: r.AllergenEvidence, CanonicalYield: r.CanonicalYield, ServingUnit: r.ServingUnit, Ingredients: toProtoIngredients(r.Ingredients), MealSlots: r.MealSlots}
 }
 
 func fromProtoIngredients(items []*v1.RecipeIngredient) []internal.Ingredient {
@@ -227,7 +227,8 @@ func toProtoMethods(methods []internal.Method) []*v1.RecipeMethod {
 			RequiredAppliances: method.RequiredAppliances, RequiredCookware: method.RequiredCookware,
 			RequiredTools: method.RequiredTools, RequiredDeviceFunctions: method.RequiredDeviceFunctions,
 			Batchable: method.Batchable, ReheatMinutes: method.ReheatMinutes, MaxBatchServings: method.MaxBatchServings,
-			Steps: make([]*v1.RecipeStep, 0, len(method.Steps)),
+			Composition: toProtoComposition(method.Composition),
+			Steps:       make([]*v1.RecipeStep, 0, len(method.Steps)),
 		}
 		for _, step := range method.Steps {
 			converted := &v1.RecipeStep{Id: step.ID, Instruction: step.Instruction, DependsOn: step.DependsOn, Inputs: step.Inputs, Outputs: step.Outputs, Equipment: step.Equipment, Settings: step.Settings, Title: step.Title, ActiveMinutes: step.ActiveMinutes, PassiveMinutes: step.PassiveMinutes}
@@ -237,6 +238,35 @@ func toProtoMethods(methods []internal.Method) []*v1.RecipeMethod {
 			m.Steps = append(m.Steps, converted)
 		}
 		out = append(out, m)
+	}
+	return out
+}
+
+func fromProtoComposition(input *v1.MealComposition) *internal.MealComposition {
+	if input == nil {
+		return nil
+	}
+	out := &internal.MealComposition{Family: input.Family, AssemblyInstruction: input.AssemblyInstruction}
+	for _, choice := range input.Choices {
+		source := choice.GetSource()
+		out.Choices = append(out.Choices, internal.ComponentChoice{
+			Slot: choice.GetSlot(), MethodID: choice.GetMethodId(), Servings: choice.GetServings(),
+			Source: internal.Origin{RecipeID: source.GetRecipeId(), Revision: source.GetRevision()},
+		})
+	}
+	return out
+}
+
+func toProtoComposition(input *internal.MealComposition) *v1.MealComposition {
+	if input == nil {
+		return nil
+	}
+	out := &v1.MealComposition{Family: input.Family, AssemblyInstruction: input.AssemblyInstruction}
+	for _, choice := range input.Choices {
+		out.Choices = append(out.Choices, &v1.ComponentChoice{
+			Slot: choice.Slot, MethodId: choice.MethodID, Servings: choice.Servings, SourceName: choice.SourceName,
+			Source: &v1.RecipeOrigin{RecipeId: choice.Source.RecipeID, Revision: choice.Source.Revision},
+		})
 	}
 	return out
 }

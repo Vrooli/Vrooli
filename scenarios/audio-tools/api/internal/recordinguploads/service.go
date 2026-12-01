@@ -3,8 +3,10 @@ package recordinguploads
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -51,6 +53,30 @@ func OwnerKey(ctx context.Context) (string, bool) {
 	return string(key), true
 }
 
+// OwnerScopeHeader fences the browser's resume metadata against an account
+// change. The verified request principal still owns storage access.
+const OwnerScopeHeader = "X-Audio-Recording-Scope"
+
+type OwnerScopeKey [sha256.Size]byte
+
+func NewOwnerScopeKey(localRootKey []byte) OwnerScopeKey {
+	mac := hmac.New(sha256.New, localRootKey)
+	_, _ = mac.Write([]byte("audio-tools/recording-owner-scope/v1"))
+	var key OwnerScopeKey
+	copy(key[:], mac.Sum(nil))
+	return key
+}
+
+func (k OwnerScopeKey) For(owner string) string {
+	mac := hmac.New(sha256.New, k[:])
+	_, _ = mac.Write([]byte(owner))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+func MatchesOwnerScope(expected, actual string) bool {
+	return hmac.Equal([]byte(expected), []byte(actual))
+}
+
 type Metadata struct {
 	ID           string
 	TotalBytes   int64
@@ -69,6 +95,7 @@ type Source interface {
 }
 
 type repository interface {
+	ownerScope(string) string
 	begin(ctx context.Context, owner, key string, total int64, digest []byte, now time.Time) (Metadata, error)
 	get(ctx context.Context, owner, id string, now time.Time) (Metadata, error)
 	appendChunk(ctx context.Context, owner, id string, seq int32, data []byte, now time.Time) (Metadata, error)
@@ -87,6 +114,8 @@ type Service struct {
 func New(repo *SQLite, clock schedule.Clock) *Service {
 	return &Service{repo: repo, clock: clock}
 }
+
+func (s *Service) OwnerScope(owner string) string { return s.repo.ownerScope(owner) }
 
 func (s *Service) Begin(ctx context.Context, owner, key string, total int64, digest []byte) (Metadata, error) {
 	requestID, err := uuid.Parse(key)

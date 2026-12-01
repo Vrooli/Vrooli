@@ -4,13 +4,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jung-kurt/gofpdf"
 	"nutrition-planner/internal/recipe"
 )
 
 type GroceryChecklistLine struct {
-	Label, Aisle, Need, Stock, Remaining string
-	Picked, HaveThis                     bool
+	Label, Aisle, Need, Stock, AvailableStock, Remaining string
+	Picked, HaveThis                                     bool
 }
 
 type InvalidGroceryPageSize struct{ Value string }
@@ -71,7 +70,7 @@ func GroceryChecklistPDF(lines []GroceryChecklistLine, scope, pageSize string) (
 	return finishPDF(pdf)
 }
 
-func printGroceryLine(pdf *gofpdf.Fpdf, line GroceryChecklistLine) {
+func printGroceryLine(pdf *printPDF, line GroceryChecklistLine) {
 	x, y := pdf.GetXY()
 	pdf.SetDrawColor(92, 104, 96)
 	pdf.Rect(x+1, y+1.3, 3.5, 3.5, "D")
@@ -85,7 +84,11 @@ func printGroceryLine(pdf *gofpdf.Fpdf, line GroceryChecklistLine) {
 	pdf.SetX(x + 7)
 	pdf.SetFont("DejaVu", "", 9)
 	pdf.SetTextColor(62, 69, 64)
-	evidence := fmt.Sprintf("Need %s  ·  On hand %s  ·  Remaining %s", unknownIfEmpty(line.Need), unknownIfEmpty(line.Stock), unknownIfEmpty(line.Remaining))
+	evidence := fmt.Sprintf("Need %s  ·  On hand %s", unknownIfEmpty(line.Need), unknownIfEmpty(line.Stock))
+	if line.AvailableStock != "" && line.AvailableStock != line.Stock {
+		evidence += "  ·  Available for these meals " + line.AvailableStock
+	}
+	evidence += "  ·  Remaining " + unknownIfEmpty(line.Remaining)
 	if line.HaveThis {
 		evidence += "  ·  Marked on hand"
 	}

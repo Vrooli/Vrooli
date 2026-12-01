@@ -149,7 +149,7 @@ func main() {
 		routineH.Module(db, schedule.System(), log.Default()),
 		workspaceH.ModuleWithService(workspaceService, log.Default()),
 		recipeH.ModuleWithService(recipeService, workspaceService, log.Default(), db, clock),
-		portabilityH.ModuleWithSchedules(recipeService, workspaceService, planRepo, shoppingRepo, coverageService.Targets, profileService, coverageService.Intakes, coverageService.Supplements, internalPortability.NewSQLiteRestorer(db, schedule.System()), log.Default(), coverageService, db, costRepo),
+		portabilityH.ModuleWithSchedules(recipeService, workspaceService, planRepo, shoppingRepo, coverageService.Targets, profileService, coverageService.Intakes, coverageService.Supplements, internalPortability.NewSQLiteRestorer(db, schedule.System()), log.Default(), coverageService, db, costRepo, planningHandler.ProjectPreparation),
 		profileH.ModuleWithServices(profileService, workspaceService, recipeService, log.Default(), planReviews),
 		eligibilityH.ModuleWithWorkspace(workspaceService, log.Default()),
 		jobHandler.ModuleWithWeekly(weeklyDrafts, clock),

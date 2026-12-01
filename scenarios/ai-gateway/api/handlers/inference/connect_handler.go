@@ -67,6 +67,7 @@ func (h *connectHandler) Run(ctx context.Context, req *connect.Request[inference
 		SpendLimit:       req.Msg.GetSpendLimit(),
 		RootOperationID:  req.Msg.GetRootOperationId(),
 		BrowserSession:   req.Msg.GetBrowserSession(),
+		CPUOnly:          req.Msg.GetCpuOnly(),
 	}
 	digestRequest := proto.Clone(req.Msg).(*inferencev1.RunRequest)
 	digestRequest.RootOperationId = ""

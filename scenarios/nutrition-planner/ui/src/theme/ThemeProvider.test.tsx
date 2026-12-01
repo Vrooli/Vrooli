@@ -60,6 +60,41 @@ describe("ThemeProvider", () => {
     expect(window.localStorage.getItem(STORAGE_KEY)).toBe("dark");
   });
 
+  it("[REQ:SHELL-004] adopts the saved choice changed by another tab and returns to system when cleared", () => {
+    const { result } = renderHook(() => useTheme(), { wrapper: wrapper() });
+    act(() => {
+      window.localStorage.setItem(STORAGE_KEY, "dark");
+      window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEY, newValue: "dark" }));
+    });
+    expect(result.current.choice).toBe("dark");
+    expect(document.documentElement).toHaveAttribute("data-resolved-theme", "dark");
+    act(() => {
+      window.localStorage.clear();
+      window.dispatchEvent(new StorageEvent("storage", { key: null }));
+    });
+    expect(result.current.choice).toBe("system");
+    expect(document.documentElement).not.toHaveAttribute("data-theme");
+  });
+
+  it("[REQ:SHELL-004] can render and change the appearance when browser storage is disabled", () => {
+    const read = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("Storage is unavailable", "SecurityError");
+    });
+    const write = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Storage is unavailable", "SecurityError");
+    });
+    try {
+      const { result } = renderHook(() => useTheme(), { wrapper: wrapper() });
+      expect(result.current.choice).toBe("system");
+      act(() => result.current.setTheme("dark"));
+      expect(result.current.resolved).toBe("dark");
+      expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+    } finally {
+      read.mockRestore();
+      write.mockRestore();
+    }
+  });
+
   it("resolves system to dark when prefers-color-scheme matches", () => {
     const matchMediaSpy = vi.spyOn(window, "matchMedia").mockImplementation((q) => ({
       matches: q === "(prefers-color-scheme: dark)",

@@ -2,7 +2,6 @@ package planning
 
 import (
 	"fmt"
-	"math/rand"
 )
 
 const generatedMealReason = "Ranked using the available planning evidence"
@@ -28,7 +27,8 @@ func Generate(in GenerateInput) Draft {
 		Default:   ObjectiveWeights{Cost: in.CostWeight, Effort: in.EffortWeight, Variety: in.RepetitionWeight},
 		Temporary: in.TemporaryPriorities,
 	}
-	reverseTie := rand.New(rand.NewSource(in.Seed)).Intn(2) == 1
+	// An odd seed reverses the leading pair only when all ranking signals tie.
+	reverseTie := in.Seed%2 != 0
 	rankings := make(map[ObjectiveWeights][]ScoredCandidate)
 	used := map[string]bool{}
 	for _, slot := range in.Slots {

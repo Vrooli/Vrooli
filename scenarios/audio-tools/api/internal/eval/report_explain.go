@@ -16,9 +16,9 @@ func chooseAggregateWinner(rows []StrategyReport, latencyMeasured bool) int {
 }
 
 func chooseWinnerWithScaling(rows []StrategyReport, latencyMeasured bool, scalingAware bool) int {
-	best := 0
-	for i := 1; i < len(rows); i++ {
-		if strategyLess(rows[i], rows[best], latencyMeasured, scalingAware) {
+	best := -1
+	for i := range rows {
+		if rows[i].IncompleteReason() == "" && (best < 0 || strategyLess(rows[i], rows[best], latencyMeasured, scalingAware)) {
 			best = i
 		}
 	}

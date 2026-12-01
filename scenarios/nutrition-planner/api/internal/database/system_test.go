@@ -93,6 +93,8 @@ CREATE TABLE plans (workspace_id TEXT PRIMARY KEY, revision INTEGER NOT NULL, pl
 CREATE TABLE shopping_checks (workspace_id TEXT NOT NULL, line_key TEXT NOT NULL, checked INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, PRIMARY KEY(workspace_id,line_key));
 CREATE TABLE inventory_batches (workspace_id TEXT NOT NULL, batch_id TEXT NOT NULL, recipe_id TEXT NOT NULL DEFAULT '', recipe_revision INTEGER NOT NULL DEFAULT 0, yield_amount TEXT NOT NULL, available_amount TEXT NOT NULL, unit TEXT NOT NULL, PRIMARY KEY(workspace_id,batch_id));
 CREATE TABLE inventory_events (workspace_id TEXT NOT NULL, event_id TEXT NOT NULL, kind TEXT NOT NULL, item_id TEXT NOT NULL DEFAULT '', batch_id TEXT NOT NULL DEFAULT '', amount TEXT NOT NULL, unit TEXT NOT NULL, recipe_id TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, PRIMARY KEY(workspace_id,event_id));
+CREATE TABLE supplement_schedules (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, current_revision INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE supplement_schedule_revisions (schedule_id TEXT NOT NULL, revision INTEGER NOT NULL, workspace_id TEXT NOT NULL, product_revision_id TEXT NOT NULL, dose TEXT NOT NULL, dose_unit TEXT NOT NULL, weekdays_json TEXT NOT NULL, start_date TEXT NOT NULL, end_date TEXT NOT NULL DEFAULT '', paused INTEGER NOT NULL, confirmed INTEGER NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(schedule_id,revision));
 CREATE TABLE profiles (workspace_id TEXT PRIMARY KEY, revision INTEGER NOT NULL, preset TEXT NOT NULL, preset_version INTEGER NOT NULL, active_rules_json TEXT NOT NULL, excluded_groups_json TEXT NOT NULL, allergies_json TEXT NOT NULL, appliances_json TEXT NOT NULL, cost_weight TEXT NOT NULL, effort_weight TEXT NOT NULL, variety_weight TEXT NOT NULL, draft_json TEXT NOT NULL, updated_at TEXT NOT NULL);
 INSERT INTO workspaces VALUES ('w1','Home','subject-1',3,'2026-10-01T00:00:00Z','2026-10-02T00:00:00Z');
 INSERT INTO recipes VALUES ('r1','w1',2,'2026-10-01T00:00:00Z','2026-10-02T00:00:00Z');
@@ -102,6 +104,8 @@ INSERT INTO recipe_revisions(recipe_id,revision,workspace_id,name,source_type,st
 INSERT INTO shopping_checks VALUES ('w1','ingredient:rice',1,'checked-at');
 INSERT INTO inventory_batches VALUES ('w1','batch-1','r1',1,'unknown','unknown','serving');
 INSERT INTO inventory_events VALUES ('w1','event-1','purchase','rice','','2.5','kg','','2026-10-01T00:00:00Z');
+INSERT INTO supplement_schedules VALUES ('old-schedule','w1',1,'2026-10-01T00:00:00Z','2026-10-01T00:00:00Z');
+INSERT INTO supplement_schedule_revisions VALUES ('old-schedule',1,'w1','catalog:old-label:1','0.5','serving','[1,3,5]','2026-10-01','',0,1,'2026-10-01T00:00:00Z');
 INSERT INTO profiles VALUES ('w1',4,'everything',1,'[]','[]','[]','["oven"]','0.34','0.33','0.33','{"saved":true}','profile-updated');
 `)
 	require.NoError(t, err)
@@ -133,6 +137,11 @@ INSERT INTO profiles VALUES ('w1',4,'everything',1,'[]','[]','[]','["oven"]','0.
 	var revisionCount int
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT count(*) FROM recipe_revisions WHERE recipe_id='r1'`).Scan(&revisionCount))
 	require.Equal(t, 2, revisionCount)
+	var supplementPin, supplementDose, supplementTimes string
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT product_revision_id,dose,local_times_json FROM supplement_schedule_revisions WHERE schedule_id='old-schedule' AND revision=1`).Scan(&supplementPin, &supplementDose, &supplementTimes))
+	require.Equal(t, "catalog:old-label:1", supplementPin)
+	require.Equal(t, "0.5", supplementDose)
+	require.Equal(t, "[]", supplementTimes)
 	var checked int
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT checked FROM shopping_checks WHERE workspace_id='w1' AND line_key='ingredient:rice'`).Scan(&checked))
 	require.Equal(t, 1, checked)

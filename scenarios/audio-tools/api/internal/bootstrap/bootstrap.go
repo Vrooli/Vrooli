@@ -7,6 +7,7 @@ import (
 	"log"
 	"time"
 
+	lpbsclients "audio-tools/integrations/lpbs/clients"
 	"audio-tools/internal/byok"
 	"audio-tools/internal/capabilities"
 	"audio-tools/internal/duplex"
@@ -53,14 +54,26 @@ type Deps struct {
 	Cleanup     func() error
 }
 
-// Build wires the entire audio-tools API and returns the composed
-// *server.Server along with a cleanup closure (currently: close DB).
 // BuildWithDeps constructs the server and exposes the constructed singletons
 // to the process composition root. In particular, main uses DB to mount the
 // dev-only routed-pool service before requests reach the scenario handler.
 func BuildWithDeps(ctx context.Context) (*server.Server, *Deps, func() error, error) {
+	hosted, err := loadHostedSpeech()
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return BuildWithHostedSpeech(ctx, hosted)
+}
+
+// BuildWithHostedSpeech exposes prepared-result speech clients to an owner
+// composition that has independently qualified the matching LPBS routes.
+func BuildWithHostedSpeech(ctx context.Context, hosted HostedSpeech) (*server.Server, *Deps, func() error, error) {
 	env := Load()
 	ttsPlan, env, err := resolveTTSStartupPlan(ctx, env)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	env.hostedSpeech, err = validateHostedSpeech(hosted, env.LPBSBaseURL)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -168,6 +181,12 @@ func BuildWithDeps(ctx context.Context) (*server.Server, *Deps, func() error, er
 	recordingRuntime := recordingjobs.NewRuntime(ctx, stores.Recordings)
 	compositionDeps.RecordingJobs = recordingRuntime
 	compositionDeps.RecordingUploads = stores.RecordingUploads
+	if env.hostedSpeech.BatchSTT || len(env.hostedSpeech.PresetVoices) != 0 {
+		compositionDeps.HostedSpeechCancellation = lpbsclients.NewHostedBatchCancellation(
+			env.LPBSBaseURL, env.hostedSpeech.BatchSTT, len(env.hostedSpeech.PresetVoices) != 0,
+		)
+		compositionDeps.HostedSpeechOptions = hostedOptions(env, stores.ProviderConfig)
+	}
 	stopUploadSweep := stores.RecordingUploads.StartExpirySweep(ctx, func(err error) {
 		logger.Printf("recording upload retention sweep failed: %T", err)
 	})

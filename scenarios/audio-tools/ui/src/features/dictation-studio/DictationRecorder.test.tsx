@@ -11,7 +11,7 @@ import type { MicPermission } from "../diagnostics/useMicPermission";
 interface FakeProvider {
   onResult: ((s: string) => void) | null;
   onError: ((s: string) => void) | null;
-  onPartial: ((s: string) => void) | null;
+  onPartial: ((s: string, segmentLocal?: boolean) => void) | null;
   onSegmentFinal: ((s: string, index: number) => void) | null;
   onStatus: ((status: { code: string; message: string }) => void) | null;
   onDiagnostic: ((value: { state: string; durability: string; capturedSequence: number; sentSequence: number; processedSequence: number; doneSent?: boolean; retainedBytes: number; firstPartialLatencyMs: number | null; committedTextLagMs: number | null; terminalReason?: string }) => void) | null;
@@ -55,7 +55,7 @@ vi.mock("../../audio-integration", () => ({
   PcmVoiceStreamProvider: class {
     onResult: ((s: string) => void) | null = null;
     onError: ((s: string) => void) | null = null;
-    onPartial: ((s: string) => void) | null = null;
+    onPartial: ((s: string, segmentLocal?: boolean) => void) | null = null;
     onSegmentFinal: ((s: string, index: number) => void) | null = null;
     onStatus: ((status: { code: string; message: string }) => void) | null = null;
     onDiagnostic: FakeProvider["onDiagnostic"] = null;
@@ -475,6 +475,26 @@ describe("DictationRecorder", () => {
     expect(screen.getByTestId(selectors.dictationStudio.finalTranscript)).toHaveTextContent("a quick brown fox jumps.");
   });
 
+  it("replaces a committed segment's preview and keeps intentional repetition in the next segment", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<DictationRecorder onCaptured={() => {}} />);
+    await user.click(screen.getByTestId(selectors.dictationStudio.recordStart));
+    await waitFor(() => expect(constructed[0]).toBeTruthy());
+    const provider = constructed[0]!;
+
+    act(() => provider.onPartial?.("hello guess", true));
+    expect(screen.getByTestId(selectors.dictationStudio.interimTranscript)).toHaveTextContent("hello guess");
+    act(() => provider.onSegmentFinal?.("Hello.", 0));
+    expect(screen.getByTestId(selectors.dictationStudio.finalTranscript)).toHaveTextContent("Hello.");
+    expect(screen.queryByTestId(selectors.dictationStudio.interimTranscript)).toBeNull();
+
+    act(() => provider.onPartial?.("Hello. hello again", true));
+    expect(screen.getByTestId(selectors.dictationStudio.interimTranscript)).toHaveTextContent("Hello. hello again");
+    act(() => provider.onSegmentFinal?.("Hello again.", 1));
+    expect(screen.getByTestId(selectors.dictationStudio.finalTranscript)).toHaveTextContent("Hello. Hello again.");
+    expect(screen.queryByTestId(selectors.dictationStudio.interimTranscript)).toBeNull();
+  });
+
   it("joins committed segments without inserting a space before punctuation", async () => {
     const user = userEvent.setup();
     renderWithProviders(<DictationRecorder onCaptured={() => {}} />);
@@ -661,6 +681,7 @@ describe("DictationRecorder", () => {
     await user.click(screen.getByTestId(selectors.dictationStudio.recordStart));
     await waitFor(() => expect(constructed[0]!.start).toHaveBeenCalledTimes(1));
     expect(fetchMock).toHaveBeenCalledWith("/corpus.wav", { credentials: "same-origin" });
+    expect(constructed[0]!.preConnect).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: new RegExp(strings.dictationStudio.recordStop, "i") })).toBeInTheDocument();
 
     fetchMock.mockRestore();

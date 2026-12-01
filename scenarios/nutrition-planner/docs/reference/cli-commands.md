@@ -68,8 +68,8 @@ For environment-variable precedence and CLI config-file shape, see
 
 ## Global flags (provided by cli-core)
 
-Every command supports the following flags. **Do not reimplement them
-in scenario commands.**
+Put global options such as `--api-base` and `--auto-start` before the command.
+Use command help to see command-level flags such as `--json`.
 
 | Flag | Purpose |
 |---|---|
@@ -216,4 +216,4 @@ For a command inside an existing domain:
 - [`api-endpoints.md`](api-endpoints.md) — API endpoints these commands mirror
 - [`configuration.md`](configuration.md) — env vars and config-file precedence
 - [`../guides/troubleshooting.md`](../guides/troubleshooting.md) — fixes for "API unreachable", auth, stale binary
-- [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md#inside-the-cli-thin-wrapper-domain-organized) — CLI architecture
+- [Scenario shape](../concepts/ARCHITECTURE.md#scenario-shape) — the CLI's role and ownership

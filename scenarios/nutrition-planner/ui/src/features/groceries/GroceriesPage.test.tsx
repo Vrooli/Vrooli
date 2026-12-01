@@ -99,10 +99,13 @@ describe("GroceriesPage", () => {
     expect(screen.getByRole("heading", { name: "Confirm purchases" })).toHaveFocus();
   });
   it("retains the URL week scope on reload and requests groceries for that exact range", async () => {
-    getShoppingPreview.mockResolvedValue({ revision: 5n, lines: [{ key: "ingredient:rice", label: "rice", need: "100 g", stock: "unknown", missing: "100 g", packageCount: "unknown", price: "unknown", sourceRecipeIds: ["target-recipe"], checked: false, haveThis: false }] });
+    getShoppingPreview.mockResolvedValue({ revision: 5n, lines: [{ key: "ingredient:rice", label: "rice", need: "100 g", stock: "120 g", availableStock: "80 g", missing: "20 g", packageCount: "unknown", price: "unknown", sourceRecipeIds: ["target-recipe"], checked: false, haveThis: false }] });
     renderWithProviders(<GroceriesPage />, { routerEntries: ["/groceries?fromDate=2026-10-27&toDate=2026-11-02"] });
     expect(await screen.findByText(i18n.t(strings.groceries.weekScope, { from: "2026-10-27", to: "2026-11-02" }))).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "rice" })).toBeInTheDocument();
+    expect(screen.getByText(/120 g on hand/)).toBeVisible();
+    expect(screen.getByText(i18n.t(strings.groceries.availableStock, { quantity: "80 g" }))).toBeVisible();
+    expect(screen.getByText(i18n.t(strings.groceries.buyQuantity, { quantity: "20 g" }))).toBeVisible();
     expect(getShoppingPreview).toHaveBeenCalledWith({ workspaceId: "w1", expectedRevision: -1n, fromDate: "2026-10-27", toDate: "2026-11-02" });
   });
   it("does not treat the first known line amount as a basket estimate", async () => {
@@ -363,6 +366,28 @@ describe("GroceriesPage", () => {
     expect(screen.queryByRole("button", { name: "Preview purchase" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Start a new trip" }));
     expect(screen.getByRole("button", { name: "Preview purchase" })).toBeInTheDocument();
+  });
+
+  it.each([
+    { handoff: "first-trip", opensShop: true },
+    { handoff: "stale-trip", opensShop: false },
+  ])("opens a new Shop trip only after its matching receipt", async ({ handoff, opensShop }) => {
+    getShoppingPreview.mockResolvedValue({
+      revision: 1n,
+      lines: [{ key: "ingredient:tofu", label: "Firm tofu", need: "800 g", stock: "500 g", missing: "300 g",
+        packageCount: "unknown", price: "unknown", sourceRecipeIds: [], checked: false, pickupAmount: "300", pickupUnit: "g" }],
+      latestPurchaseReview: { reviewId: "first-trip", createdAt: "2026-12-01", lines: [] },
+    });
+    renderWithProviders(<GroceriesPage />, { routerEntries: [`/groceries?workspace=w1&afterReceipt=${handoff}`] });
+    const shop = await screen.findByRole("button", { name: "Shop" });
+    expect(shop).toHaveAttribute("aria-pressed", String(opensShop));
+    if (opensShop) {
+      expect(screen.getByRole("button", { name: "Set picked-up amount for Firm tofu" })).toBeEnabled();
+    } else {
+      expect(screen.getByRole("button", { name: "Start a new trip" })).toBeVisible();
+    }
+    expect(getShoppingPreview).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: "w1" }), { fresh: true });
+    expect(confirmShoppingPurchases).not.toHaveBeenCalled();
   });
 
   it("shows added quantities when returning to Shop while keeping the recorded receipt", async () => {

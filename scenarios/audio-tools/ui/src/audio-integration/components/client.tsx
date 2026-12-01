@@ -14,6 +14,7 @@
 // acceptable to break; consumers wrap their tree once at boot.
 /* eslint-disable react-refresh/only-export-components */
 
+import type { DescMethod } from "@bufbuild/protobuf";
 import { createClient, type Client, type Transport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { createContext, createElement, useContext, type ReactNode } from "react";
@@ -39,9 +40,26 @@ export interface CreateAudioToolsClientOptions {
   transport?: Transport;
 }
 
+const binaryMediaMethods = new Set<DescMethod>([
+  STTService.method.transcribe,
+  TTSService.method.synthesize,
+  TTSService.method.getCache,
+]);
+
+function createAudioIntegrationTransport(baseUrl: string): Transport {
+  const json = createConnectTransport({ baseUrl });
+  const binary = createConnectTransport({ baseUrl, useBinaryFormat: true });
+  return {
+    stream: json.stream,
+    unary(method, ...args) {
+      return (binaryMediaMethods.has(method) ? binary : json).unary(method, ...args);
+    },
+  };
+}
+
 export function createAudioToolsClient(options: CreateAudioToolsClientOptions): AudioToolsClient {
   const baseUrl = options.baseUrl;
-  const transport = options.transport ?? createConnectTransport({ baseUrl });
+  const transport = options.transport ?? createAudioIntegrationTransport(baseUrl);
   return {
     stt: createClient(STTService, transport),
     sttAdmin: createClient(STTAdminService, transport),

@@ -25,12 +25,45 @@ scenario starts a separate listener process.
 |---|---|---|
 | _(none)_ | — | The SQLite file location is **not** configurable through the environment. It is resolved from the scenario's own identity by `api-core/storage`, so no inherited variable can point one scenario at another's database. To relocate storage for a test run, set `VROOLI_STORAGE_ROOT`, which redirects the whole class tree and stays scenario-agnostic. |
 | `LPBS_AI_DOOR_URL` | unset in standalone mode | Registers the hosted AI door adapter. Bundled desktop apps supply their configured LPBS URL automatically; its LPBS-issued `vrooli/ai-device:key` stays in the native credential authority. |
+| `VROOLI_HOSTED_SPEECH_POLICY_PATH` | unset | Enables declared private batch speech routes using the same versioned policy file as Audio Tools and LPBS. |
 | `API_TOKEN` | unset | Shared bearer token for CLI ↔ API auth (only enforce in production deployments). |
 | `UI_BASE_URL` | (resolved by `@vrooli/api-base`) | External UI URL when the scenario is iframe-embedded. |
 
 The browser UI does not read `API_PORT` directly. It resolves API calls through
 the UI origin, and `ui/server.js` proxies `/api/*` plus the scenario's Connect
 RPC namespace to the API process using the lifecycle-provided `API_PORT`.
+
+### Private hosted speech receipt service
+
+Each declared feature pins a receipt origin, provider, model, maximum receipt
+cost, and work timeout. A missing policy leaves the private batch route
+unmounted. Gateway resolves the declared features' operator credentials from
+Credential Authority at startup under `vrooli/ai-gateway`. Use
+`hosted-stt-receipt-token` for transcription and `hosted-tts-receipt-token` for
+preset synthesis. If a declared credential or the policy is invalid, Gateway
+exits with a startup error before opening its database or inspecting resources.
+Gateway resolves the current credential again before each supplier request.
+Rotation takes effect on the next dispatch. If Credential Authority reports a
+revoked or unavailable binding, Gateway skips dispatch and returns a pending
+outcome for LPBS reconciliation.
+
+Gateway sends canonical JSON using `POST /v1/hosted-speech/transcribe` or
+`POST /v1/hosted-speech/synthesize` at the pinned origin. The destination must
+support HTTPS or explicitly use a literal loopback address for HTTP. Requests
+carry a feature-specific bearer and the operation's `Idempotency-Key`.
+
+The private request must include positive `max_cost_micros` matching the
+LPBS-signed credit assertion. Gateway sends the lower of that amount and the
+configured route limit in `X-Vrooli-Max-Cost-Micros`. The receipt service must
+enforce this limit before billable work and implement idempotent dispatch.
+Gateway rejects any successful receipt above the limit. A successful response is HTTP 200 with an
+`application/json` receipt containing the declared provider and model,
+`receipt_id`, an explicit measured `cost_micros`, and the measured
+`processed_samples` or `processed_units`. Transcription includes `text`
+and can report a contiguous input prefix. Synthesis includes complete canonical
+24 kHz mono PCM16 WAV and its declared preset, format, and language. Gateway
+checks the returned measurements and leaves invalid or uncertain results for
+LPBS reconciliation.
 
 ### Scenario-prefixed CLI variables
 

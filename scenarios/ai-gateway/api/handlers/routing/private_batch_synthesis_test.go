@@ -21,7 +21,7 @@ func TestPrivateBatchSynthesisRequiresPresetAndWholeScalarCount(t *testing.T) {
 	base := internalrouting.PrivateBatchSpeechRequest[internalrouting.PrivateBatchSynthesisInput]{
 		PrivateBatchSpeechScope: internalrouting.PrivateBatchSpeechScope{
 			OperationID: "2ca715bc-23e2-4ada-ae6c-e5d83b153e12", BusinessAccountID: "fixture-account", ActorID: "fixture-actor",
-			AppKey: internalrouting.PrivateBatchSpeechApp, FeatureID: internalrouting.PrivateBatchSynthesisFeature, MaxCredits: 2,
+			AppKey: internalrouting.PrivateBatchSpeechApp, FeatureID: internalrouting.PrivateBatchSynthesisFeature, MaxCredits: 2, MaxCostMicros: 30,
 		},
 		Payload: internalrouting.PrivateBatchSynthesisInput{Text: "Café e\u0301 🎧", Voice: "af_heart", Language: "en", Speed: 1, Format: "wav"},
 	}
@@ -29,7 +29,7 @@ func TestPrivateBatchSynthesisRequiresPresetAndWholeScalarCount(t *testing.T) {
 		t.Helper()
 		token, _, err := signer.SignCreditAssertion(consumeridentity.CreditAssertionExpectation{
 			OperationID: scope.OperationID, BusinessAccountID: scope.BusinessAccountID, ActorID: scope.ActorID,
-			AppKey: scope.AppKey, FeatureID: scope.FeatureID, MaxCredits: scope.MaxCredits, Audience: consumeridentity.CreditGatewayAudience,
+			AppKey: scope.AppKey, FeatureID: scope.FeatureID, MaxCredits: scope.MaxCredits, MaxCostMicros: scope.MaxCostMicros, Audience: consumeridentity.CreditGatewayAudience,
 			Source: consumeridentity.CreditAssertionSource,
 		}, time.Minute)
 		require.NoError(t, err)

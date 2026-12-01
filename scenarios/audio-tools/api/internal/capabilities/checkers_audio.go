@@ -87,10 +87,10 @@ func (c *WhisperChecker) Check(ctx context.Context) (Status, string) {
 	}
 	if nativeWhisper {
 		// Probe the live recognizer with a 200 ms clip, one decoding
-		// temperature, and a text-only response. Transcription retries and
-		// language probabilities add work without strengthening readiness.
+		// temperature, and a text-only response. Sixteen 20 ms context
+		// frames leave room for the whole fixture and encoder padding.
 		for _, field := range []struct{ name, value string }{
-			{"audio_ctx", "64"},
+			{"audio_ctx", "16"},
 			{"temperature_inc", "0"},
 			{"response_format", "json"},
 		} {

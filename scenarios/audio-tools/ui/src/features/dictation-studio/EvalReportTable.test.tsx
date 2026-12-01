@@ -1,8 +1,9 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { renderWithProviders as render } from "@vrooli/api-base/testing";
 import { strings } from "../../consts/strings";
+import { selectors } from "../../consts/selectors";
 import { EvalReportTable } from "./EvalReportTable";
 
 const winnerRecommendation = "Use stream";
@@ -63,6 +64,45 @@ const report = {
 } as never;
 
 describe("EvalReportTable", () => {
+  it("leaves incomplete measurements blank and shows the failed replay counts", () => {
+    const count = "Completed 0/2 quality passes and 0/4 latency repeats. Incomplete replay cannot qualify a strategy.";
+    render(<EvalReportTable report={{
+      qualityMeasured: true,
+      latencyMeasured: true,
+      warnings: [{ code: "replay_incomplete", message: "1 of 2 strategies had incomplete replay evidence." }],
+      summary: { winnerStrategy: "failed", winnerLabel: "Failed", recommendation: "Prefer failed.", reasons: [], confidenceNotes: [] },
+      perStrategy: [
+        {
+          strategy: "failed", label: "Failed", verdict: "incomplete", reasons: [count],
+          warnings: [{ code: "replay_incomplete", message: count }],
+          wer: 0, finalizationLatencyP50Ms: 0, finalizationLatencyP95Ms: 0,
+          werDeltaVsWinner: 0, p95DeltaMsVsWinner: 0, rtf: 0, whisperAudioSeconds: 0,
+          safety: { passed: true, retractionFree: true, maxDroppedSpanWords: 0, droppedSpanThresholdWords: 4 },
+          perClip: [{ clipId: "failed-clip", error: "failed pass", wer: 0, editOperations: [] }],
+          lengthCurves: [{
+            bucket: "failed-bucket", minDurationMs: 1000, maxDurationMs: 2000, clipCount: 0,
+            wer: 0, finalizationLatencyP95Ms: 0, meanTimeToFirstCommitMs: 0,
+          }],
+        },
+        {
+          strategy: "legacy", label: "Legacy", verdict: "", reasons: [], warnings: [], perClip: [],
+          wer: .08, finalizationLatencyP50Ms: 95, finalizationLatencyP95Ms: 123,
+          werDeltaVsWinner: 0, p95DeltaMsVsWinner: 0, rtf: 1, whisperAudioSeconds: 3,
+        },
+      ],
+    } as never} />);
+    const failed = screen.getByTestId(selectors.dictationStudio.evalRow({ strategy: "failed" }));
+    expect(within(failed).getByText("incomplete")).toBeVisible();
+    expect(within(failed).getByText(count)).toBeVisible();
+    expect(within(failed).queryByText("0.0%")).not.toBeInTheDocument();
+    expect(screen.queryByText("failed-bucket")).not.toBeInTheDocument();
+    expect(screen.queryByText("Prefer failed.")).not.toBeInTheDocument();
+    expect(screen.getByText(/failed pass/).closest("summary")).not.toHaveTextContent("0.0%");
+    const legacy = screen.getByTestId(selectors.dictationStudio.evalRow({ strategy: "legacy" }));
+    expect(within(legacy).getByText("8.0%")).toBeVisible();
+    expect(within(legacy).getByText("123")).toBeVisible();
+  });
+
   it("renders safety, promotion, scaling, curve, and worst-clip evidence", () => {
     render(<EvalReportTable report={report} />);
 

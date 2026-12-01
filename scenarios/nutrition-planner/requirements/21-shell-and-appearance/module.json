@@ -103,9 +103,16 @@
       "validation": [
         {
           "type": "test",
+          "phase": "unit",
+          "ref": "ui/src/theme/ThemeProvider.test.tsx",
+          "status": "planned",
+          "notes": "Exercise same-browser tab synchronization, the system fallback after storage is cleared, and session appearance changes when storage is unavailable."
+        },
+        {
+          "type": "test",
           "phase": "integration",
           "status": "planned",
-          "notes": "Planned: an appearance saved in one session is applied on a second session before first paint (AT-002)."
+          "notes": "Verify an explicit local choice before the app mounts, including while assets are delayed. A second profile or device still needs account-backed verification on an authenticated deployment (AT-002)."
         }
       ]
     },

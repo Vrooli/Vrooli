@@ -190,38 +190,32 @@ func TestTrimOpenEndedHasNoDuration(t *testing.T) {
 	require.False(t, hasDuration, "end=0 means EOF; no -t expected: %v", args)
 }
 
-func TestFadeFadeOutAnchoredToDuration(t *testing.T) {
-	const probe = `{"streams":[{"sample_rate":"16000","channels":1,"codec_name":"pcm_s16le"}],"format":{"duration":"10.0","format_name":"wav"}}`
-	fake := respondFake([]byte("OUT"), probe, nil)
+func TestFadeFadeOutAnchoredToLastDecodedSample(t *testing.T) {
+	fake := crossfadeFrameRunner(160000)
 	swapRunner(t, fake)
 
 	_, err := audio.Fade(context.Background(), []byte("X"), "wav", 0, 0.5, "")
 	require.NoError(t, err)
-	require.Len(t, fake.Calls, 2, "fade-out should probe for duration first")
+	require.Len(t, fake.Calls, 2)
 
 	filter, ok := argValue(fake.Calls[1].Args, "-af")
 	require.True(t, ok)
-	require.Contains(t, filter, "afade=t=out:st=9.5:d=0.5")
-	require.NotContains(t, filter, "areverse")
-
-	// The probe must have happened before the ffmpeg encode.
-	require.Equal(t, "ffprobe", fake.Calls[0].Name)
+	require.Equal(t, "asettb=1/sr,asetpts=N,afade=t=out:ss=151999:ns=8000", filter)
+	require.Equal(t, "ffmpeg", fake.Calls[0].Name)
+	require.True(t, hasSubsequence(fake.Calls[0].Args, "-f", "framecrc"))
+	require.Equal(t, []byte("X"), fake.Calls[0].Stdin)
 	require.Equal(t, "ffmpeg", fake.Calls[1].Name)
 }
 
-func TestFadeFadeOutFallsBackWhenProbeUnavailable(t *testing.T) {
-	fake := respondFake([]byte("OUT"), "", errors.New("ffprobe exploded"))
+func TestFadeStopsWhenSampleClockCannotBeRead(t *testing.T) {
+	failure := errors.New("decoder failed")
+	fake := mocks.NewFakeRunner(nil, failure)
 	swapRunner(t, fake)
 
-	_, err := audio.Fade(context.Background(), []byte("X"), "wav", 0, 0.5, "")
-	require.NoError(t, err)
-
-	filter, ok := argValue(fake.Calls[len(fake.Calls)-1].Args, "-af")
-	require.True(t, ok)
-	// Without a duration the reverse/fade/reverse idiom still fades the
-	// tail; st= anchored on t=0 would silence everything after 0.5s.
-	require.Contains(t, filter, "areverse")
-	require.NotContains(t, filter, "afade=t=out")
+	out, err := audio.Fade(context.Background(), []byte("X"), "wav", 0, 0.5, "")
+	require.ErrorIs(t, err, failure)
+	require.Empty(t, out)
+	require.Len(t, fake.Calls, 1)
 }
 
 func TestFadeRejectsNegativeWindows(t *testing.T) {
@@ -304,20 +298,15 @@ func TestSplitChunkCutsFromProbeDuration(t *testing.T) {
 	require.Equal(t, []float64{0, 2, 4}, []float64{chunks[0].Start, chunks[1].Start, chunks[2].Start})
 	require.Equal(t, []float64{2, 2, 2}, []float64{chunks[0].Duration, chunks[1].Duration, chunks[2].Duration})
 
-	// Second chunk must be the absolute [2,4) window: output -ss 2 plus a
-	// 2-second output duration.
-	var secondTrim []string
+	// Adjacent chunks share the same absolute boundary in the sample clock.
+	var foundSecondWindow bool
 	for _, c := range fake.Calls {
-		if c.Name != "ffmpeg" {
-			continue
-		}
-		if ss, ok := argValue(c.Args, "-ss"); ok && ss == "2" {
-			secondTrim = c.Args
+		if c.Name == "ffmpeg" && hasSubsequence(c.Args, "-i", "pipe:0", "-af", "asettb=1/sr,asetpts=N,atrim=start=2:end=4,asetpts=N") {
+			foundSecondWindow = true
 			break
 		}
 	}
-	require.NotNil(t, secondTrim, "no ffmpeg call for the second chunk: %v", fake.Calls)
-	require.True(t, hasSubsequence(secondTrim, "-i", "pipe:0", "-ss", "2", "-t", "2"), "%v", secondTrim)
+	require.True(t, foundSecondWindow, "no ffmpeg call for the second absolute window: %v", fake.Calls)
 }
 
 func TestSplitUnknownDurationReturnsSingleChunk(t *testing.T) {

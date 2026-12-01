@@ -52,6 +52,7 @@ Each selectable proto request kind declares its required input modalities, outpu
 | `browser.extract` | typed_value | 120000 | 4 |
 | `browser.locate` | typed_value | 90000 | 4 |
 | `browser.plan` | typed_value | 90000 | 4 |
+| `chat.quality` | typed_value | 240000 | 1 |
 | `chat.uncensored` | typed_value | 240000 | 1 |
 | `classify.fast` | typed_value | 45000 | 4 |
 | `decide.accurate` | decision | 120000 | 6 |
@@ -114,6 +115,7 @@ Each selectable proto request kind declares its required input modalities, outpu
 | `browser.plan` | `openrouter` | `extract.structured` | Hosted structured planning fallback under selected source. |
 | `browser.plan` | `orcarouter` | `extract.structured` | Hosted structured planning fallback under Gateway policy. |
 | `browser.plan` | `lpbs` | `extract.structured` | LPBS metered structured planning; LPBS owns reserve and settlement. |
+| `chat.quality` | `ollama` | `chat.quality` | Use the on-demand local quality role while keeping prompts on this host. |
 | `chat.uncensored` | `ollama` | `chat.uncensored` | Local-only by design: unrestricted generation stays on the host and is reachable only through explicit role selection. |
 | `classify.fast` | `ollama` | `classify.routing` | Small local classification role; the enum grammar carries most of the constraint. |
 | `classify.fast` | `openrouter` | `classify.routing` | Hosted classification fallback when the local resource is unavailable. |

@@ -36,6 +36,7 @@ type SQLite struct {
 	db             *database.RoutedDB
 	codec          chunkCodec
 	sealVerifySlot chan struct{}
+	scope          OwnerScopeKey
 }
 
 func NewSQLite(db *database.RoutedDB, localRootKey []byte) (*SQLite, error) {
@@ -48,8 +49,10 @@ func NewSQLite(db *database.RoutedDB, localRootKey []byte) (*SQLite, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &SQLite{db: db, codec: codec, sealVerifySlot: make(chan struct{}, 1)}, nil
+	return &SQLite{db: db, codec: codec, sealVerifySlot: make(chan struct{}, 1), scope: NewOwnerScopeKey(localRootKey)}, nil
 }
+
+func (r *SQLite) ownerScope(owner string) string { return r.scope.For(owner) }
 
 func (r *SQLite) begin(ctx context.Context, owner, key string, total int64, digest []byte, now time.Time) (Metadata, error) {
 	tx, err := r.db.BeginTx(ctx, nil)

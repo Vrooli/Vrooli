@@ -10,6 +10,7 @@ import { AudioFormat } from "@vrooli/proto-types/audio-tools/v1/common/common_pb
 import { STTAdminService } from "@vrooli/proto-types/audio-tools/v1/stt/stt_admin_pb";
 import {
   RejectBehavior,
+  SpeakerExtractionAvailability,
   SpeakerMode,
 } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
 
@@ -20,6 +21,21 @@ const client = createConnectClient(STTAdminService, transport);
 
 export type SpeakerModeLabel = "off" | "filter" | "advisory";
 export type RejectBehaviorLabel = "drop" | "show-muted";
+export type SpeakerExtractionAvailabilityLabel = "available" | "unsupported" | "unavailable" | "unspecified";
+
+function extractionAvailabilityToLabel(value: SpeakerExtractionAvailability | undefined): SpeakerExtractionAvailabilityLabel {
+  switch (value) {
+    case SpeakerExtractionAvailability.AVAILABLE:
+      return "available";
+    case SpeakerExtractionAvailability.UNSUPPORTED:
+      return "unsupported";
+    case SpeakerExtractionAvailability.UNSPECIFIED:
+    case undefined:
+      return "unspecified";
+    default:
+      return "unavailable";
+  }
+}
 
 function speakerModeFromLabel(s: SpeakerModeLabel): SpeakerMode {
   switch (s) {
@@ -109,6 +125,7 @@ export interface SpeakerEnrollmentResult {
 
 export interface SpeakerStatus {
   config: SpeakerConfig;
+  extractionAvailability: SpeakerExtractionAvailabilityLabel;
   capability: string;
   capabilityLabel: string;
   resourceReady: boolean;
@@ -182,6 +199,7 @@ export async function getSpeakerStatus(): Promise<SpeakerStatus> {
   if (!st) throw new Error("speaker status response missing status");
   return {
     config: decodeConfig(st.config),
+    extractionAvailability: extractionAvailabilityToLabel(st.extractionAvailability),
     capability: st.capability,
     capabilityLabel: st.capabilityLabel,
     resourceReady: st.resourceReady,

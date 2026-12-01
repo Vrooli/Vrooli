@@ -144,6 +144,9 @@ func TestDeepgramStreaming_HappyPath(t *testing.T) {
 			}
 			switch ev.Kind {
 			case sttchain.StreamEventPartial:
+				if ev.Partial == nil || !ev.Partial.SegmentLocal {
+					t.Fatal("Deepgram interim result did not carry segment scope")
+				}
 				gotPartial = true
 			case sttchain.StreamEventSegment:
 				gotSegment = true

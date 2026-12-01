@@ -61,16 +61,24 @@ func crossfadeSamples(ctx context.Context, paths, formats []string, seconds floa
 // the prefix can reach the report muxer. Restamping from sample count excludes
 // gaps and offsets in the container timeline from the proof.
 func decodedAudioPrefix(ctx context.Context, path, format string, maxMicros int64) (samples, rate int64, err error) {
-	filter := fmt.Sprintf("asettb=1/sr,asetpts=N,atrim=end=%dus,asetnsamples=n=4096:p=0", maxMicros)
+	filter := fmt.Sprintf("%s,atrim=end=%dus,asetnsamples=n=4096:p=0", decodedSampleClock, maxMicros)
 	args := append(inputFormatArgs(format), "-protocol_whitelist", "file", "-xerror", "-i", path,
-		"-map", "0:a:0", "-af", filter, "-c:a", "pcm_s16le", "-f", "framecrc", "pipe:1")
+		"-map", "0:a:0")
+	return readDecodedAudioClock(ctx, nil, args, filter)
+}
 
+const decodedSampleClock = "asettb=1/sr,asetpts=N"
+
+// readDecodedAudioClock streams small packet reports instead of buffering
+// decoded audio or depending on container duration metadata.
+func readDecodedAudioClock(ctx context.Context, input []byte, inputArgs []string, filter string) (samples, rate int64, err error) {
+	args := append(inputArgs, "-af", filter, "-c:a", "pcm_s16le", "-f", "framecrc", "pipe:1")
 	runCtx, cancel := context.WithCancel(ctx)
 	reader, writer := io.Pipe()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = writer.CloseWithError(runFfmpegToWriter(runCtx, writer, args...))
+		_ = writer.CloseWithError(runFfmpegToWriter(runCtx, input, writer, args...))
 	}()
 	defer func() {
 		cancel()
@@ -90,6 +98,10 @@ func decodedAudioPrefix(ctx context.Context, path, format string, maxMicros int6
 			fields := strings.SplitN(line, ",", 5)
 			if len(fields) < 5 {
 				return 0, 0, fmt.Errorf("%w: ffmpeg reported an incomplete audio frame", ErrFfmpegExec)
+			}
+			pts, err := strconv.ParseInt(strings.TrimSpace(fields[2]), 10, 64)
+			if err != nil || pts != samples {
+				return 0, 0, fmt.Errorf("%w: decoded audio changed sample geometry or did not have a continuous sample clock", ErrInvalidArgument)
 			}
 			count, err := strconv.ParseInt(strings.TrimSpace(fields[3]), 10, 64)
 			if err != nil || count <= 0 || count > math.MaxInt64-samples {

@@ -614,6 +614,58 @@ func TestOllamaExecutionCommandRequiresExpectedWorkerDigest(t *testing.T) {
 	}
 }
 
+func TestOllamaCPUOnlyExecutionRequiresVerifiedOneShotReceipt(t *testing.T) {
+	digest := strings.Repeat("c", 64)
+	request := ExecutionRequest{
+		Kind: sharedv1.RequestKind_REQUEST_KIND_STRUCTURED_EXTRACTION,
+		Role: "chat.quality", InputText: "Workplace English fixture",
+		ExpectedModel: "qwen3.5:9b", ExpectedArtifactDigest: digest,
+		Profile: sharedv1.Profile_PROFILE_LOCAL_ONLY, CPUOnly: true, Timeout: 90 * time.Second,
+	}
+	command := "resource-ollama gateway generate --role chat.quality --expected-model qwen3.5:9b --expected-artifact-digest " + digest +
+		" --json --prompt-stdin --require-loopback --cpu-only --one-shot --timeout 1m15s --require-worker-digest " + digest
+	valid := `{"response":"chapter","worker":{"model":"qwen3.5:9b","digest":"sha256:` + digest + `","processor":"cpu","size_vram_bytes":0,"observed_at":"2026-11-30T10:00:00Z"},"worker_cleanup_verified":true}`
+	for _, tc := range []struct {
+		name, output string
+		accept       bool
+	}{
+		{name: "verified one-shot", output: valid, accept: true},
+		{name: "missing worker", output: `{"response":"chapter"}`},
+		{name: "missing zero measurement", output: strings.Replace(valid, `"size_vram_bytes":0,`, "", 1)},
+		{name: "GPU allocation", output: strings.Replace(valid, `"size_vram_bytes":0`, `"size_vram_bytes":1`, 1)},
+		{name: "missing cleanup", output: strings.Replace(valid, `"worker_cleanup_verified":true`, `"worker_cleanup_verified":false`, 1)},
+		{name: "wrong worker digest", output: strings.Replace(valid, digest, strings.Repeat("d", 64), 1)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			runner := &fakeRunner{results: map[string]Result{command: {Stdout: tc.output}}}
+			adapter := Adapter{Provider: ProviderOllama, CommandName: "resource-ollama", Locality: "local", Runner: runner}
+			result, err := adapter.Execute(context.Background(), request)
+			if !tc.accept {
+				if err == nil || !strings.Contains(err.Error(), "CPU worker and cleanup receipt") || result.OutputText != "" {
+					t.Fatalf("expected receipt rejection with no output, got %+v, %v", result, err)
+				}
+				return
+			}
+			if err != nil || result.OutputText != valid || result.CPUWorker == nil ||
+				result.CPUWorker.Model != request.ExpectedModel || result.CPUWorker.Digest != digest || result.CPUWorker.ObservedAt.IsZero() {
+				t.Fatalf("verified CPU execution = %+v, %v", result, err)
+			}
+		})
+	}
+}
+
+func TestCPUOnlyExecutionRejectsRemoteAdapterBeforeDispatch(t *testing.T) {
+	runner := &fakeRunner{}
+	adapter := Adapter{Provider: ProviderOpenRouter, CommandName: "resource-openrouter", Locality: "remote", Runner: runner}
+	_, err := adapter.Execute(context.Background(), ExecutionRequest{
+		Kind: sharedv1.RequestKind_REQUEST_KIND_TEXT_GENERATION, Role: "chat.quality", InputText: "fixture",
+		Profile: sharedv1.Profile_PROFILE_LOCAL_ONLY, CPUOnly: true,
+	})
+	if err == nil || len(runner.Commands) != 0 {
+		t.Fatalf("CPU-only execution dispatched a remote adapter: %v, %v", runner.Commands, err)
+	}
+}
+
 func TestOpenAICompatibleProvidersShareExecutionShape(t *testing.T) { // [REQ:AIGW-PROVIDER-CLI-ONLY]
 	for _, provider := range []string{ProviderOrcaRouter, ProviderAbliteration} {
 		adapter := Adapter{Provider: provider, CommandName: "resource-" + provider, Locality: "remote"}

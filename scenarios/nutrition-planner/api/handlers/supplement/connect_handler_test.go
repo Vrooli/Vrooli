@@ -47,9 +47,13 @@ func TestSupplementConfirmationAndPauseRetainHistoricalRevisionThroughConnect(t 
 	create := &v1.CreateScheduleRequest{
 		WorkspaceId: home.ID, ProductRevisionId: "reviewed-b12-r1", Dose: "0.5", DoseUnit: "tablet",
 		Weekdays: []int32{1, 4}, StartDate: "2026-11-30", EndDate: "2026-12-31",
+		LocalTimes: []string{"20:00", "08:00"},
 	}
 	badDose := proto.CloneOf(create)
 	badDose.Dose = "half"
+	_, err = client.CreateSchedule(ctx, connect.NewRequest(badDose))
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	badDose.Dose = "-1"
 	_, err = client.CreateSchedule(ctx, connect.NewRequest(badDose))
 	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 
@@ -60,11 +64,14 @@ func TestSupplementConfirmationAndPauseRetainHistoricalRevisionThroughConnect(t 
 	require.EqualValues(t, 1, initial.Revision)
 	require.False(t, initial.Confirmed)
 	require.Equal(t, now.Format(time.RFC3339Nano), initial.CreatedAt)
+	require.Equal(t, []string{"08:00", "20:00"}, initial.LocalTimes)
 
 	change := &v1.UpdateScheduleRequest{
 		WorkspaceId: home.ID, Id: initial.Id, ExpectedRevision: initial.Revision,
 		Dose: "1.25", DoseUnit: create.DoseUnit, Weekdays: []int32{1, 3},
 		StartDate: create.StartDate, EndDate: create.EndDate, Confirmed: true,
+		ProductRevisionId: "reviewed-b12-r2",
+		Times:             &v1.ScheduleTimes{LocalTimes: []string{"09:30", "19:30"}},
 	}
 	confirmed, err := client.UpdateSchedule(ctx, connect.NewRequest(change))
 	require.NoError(t, err)
@@ -72,18 +79,22 @@ func TestSupplementConfirmationAndPauseRetainHistoricalRevisionThroughConnect(t 
 	require.True(t, confirmed.Msg.Schedule.Confirmed)
 	require.False(t, confirmed.Msg.Schedule.Paused)
 	require.Equal(t, change.Dose, confirmed.Msg.Schedule.Dose)
+	require.Equal(t, change.ProductRevisionId, confirmed.Msg.Schedule.ProductRevisionId)
 
 	pause := proto.CloneOf(change)
 	pause.ExpectedRevision = confirmed.Msg.Schedule.Revision
 	pause.Paused = true
+	pause.ProductRevisionId = ""
+	pause.Times = nil
 	paused, err := client.UpdateSchedule(ctx, connect.NewRequest(pause))
 	require.NoError(t, err)
 	current := paused.Msg.Schedule
 	require.EqualValues(t, 3, current.Revision)
 	require.True(t, current.Paused)
 	require.True(t, current.Confirmed)
-	require.Equal(t, create.ProductRevisionId, current.ProductRevisionId)
+	require.Equal(t, change.ProductRevisionId, current.ProductRevisionId)
 	require.Equal(t, change.Weekdays, current.Weekdays)
+	require.Equal(t, change.Times.LocalTimes, current.LocalTimes)
 
 	_, err = client.UpdateSchedule(ctx, connect.NewRequest(change))
 	require.Equal(t, connect.CodeAborted, connect.CodeOf(err))

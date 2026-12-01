@@ -7,6 +7,39 @@ import (
 	"testing"
 )
 
+func TestArchiveKeepsPinnedContentAndTimestamps(t *testing.T) {
+	ctx := context.Background()
+	service := NewService(repo(t))
+	first, err := service.Create(ctx, CreateInput{WorkspaceID: "home", Name: "Original soup"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := service.Update(ctx, UpdateInput{WorkspaceID: "home", ID: first.ID, ExpectedRevision: first.Revision, Name: "Updated soup"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := ArchiveInput{WorkspaceID: "home", ID: first.ID, ExpectedRevision: first.Revision, Archived: true}
+	if _, err := service.SetArchived(ctx, input); !errors.As(err, new(ErrConflict)) {
+		t.Fatalf("stale archive: %v", err)
+	}
+	input.ExpectedRevision = second.Revision
+	for range 2 {
+		archived, err := service.SetArchived(ctx, input)
+		if err != nil || !archived.Archived || archived.Revision != second.Revision || !archived.UpdatedAt.Equal(second.UpdatedAt) {
+			t.Fatalf("archive changed current revision: %+v %v", archived, err)
+		}
+	}
+	pinned, err := service.GetRevision(ctx, first.ID, "home", first.Revision)
+	if err != nil || !pinned.Archived || pinned.Name != first.Name || !pinned.UpdatedAt.Equal(first.UpdatedAt) {
+		t.Fatalf("archived pin changed: %+v %v", pinned, err)
+	}
+	input.Archived = false
+	restored, err := service.SetArchived(ctx, input)
+	if err != nil || restored.Archived || restored.Revision != second.Revision || restored.Status != second.Status {
+		t.Fatalf("restore did not recover prior collection entry: %+v %v", restored, err)
+	}
+}
+
 func TestFavoriteAndAdaptationAreSeparateFromRecipeRevision(t *testing.T) {
 	ctx := context.Background()
 	service := NewService(repo(t))

@@ -131,7 +131,7 @@ func (c *HostedDoorClient) DeviceKeyGeneration(ctx context.Context) (string, err
 	resolve := c.ResolveDeviceKey
 	if resolve == nil {
 		resolve = func(ctx context.Context) (string, error) {
-			return resolveProviderKey(ctx, DeviceKeyIdentity, DeviceKeyField)
+			return ResolveProviderKey(ctx, DeviceKeyIdentity, DeviceKeyField)
 		}
 	}
 	key, err := resolve(ctx)
@@ -243,7 +243,7 @@ func (c *HostedDoorClient) validateRun(ctx context.Context, req ExecutionRequest
 	resolve := c.ResolveDeviceKey
 	if resolve == nil {
 		resolve = func(ctx context.Context) (string, error) {
-			return resolveProviderKey(ctx, DeviceKeyIdentity, DeviceKeyField)
+			return ResolveProviderKey(ctx, DeviceKeyIdentity, DeviceKeyField)
 		}
 	}
 	key, err := resolve(ctx)

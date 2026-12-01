@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -24,9 +25,9 @@ func (*admissionTestEngine) CompositionSHA256() string { return "" }
 
 type admissionTestStream struct{ closes int }
 
-func (*admissionTestStream) AcceptPCM([]byte) ([]STTEvent, error) { return nil, nil }
-func (*admissionTestStream) Finish() ([]STTEvent, error)          { return nil, nil }
-func (s *admissionTestStream) Close()                             { s.closes++ }
+func (*admissionTestStream) AcceptPCM(context.Context, []byte) ([]STTEvent, error) { return nil, nil }
+func (*admissionTestStream) Finish(context.Context) ([]STTEvent, error)            { return nil, nil }
+func (s *admissionTestStream) Close()                                              { s.closes++ }
 
 func TestLimitedStreamingRejectsExcessAndReleasesExactlyOnce(t *testing.T) {
 	inner := &admissionTestEngine{}

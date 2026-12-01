@@ -99,6 +99,13 @@ func (h *connectHandler) applyReviewedSwap(ctx context.Context, workspaceID stri
 		return 0, "", err
 	}
 	return repo.ApplyWithUndo(ctx, workspaceID, revision, raw, evidence, func(ctx context.Context, tx database.SQLExecutor) error {
+		reader := h.swapReader(tx)
+		if err := validateArchivedAssignments(ctx, reader.recipes, workspaceID, before, proposed); err != nil {
+			return err
+		}
+		if err := reader.validateCheckoutBudget(ctx, workspaceID, before, proposed); err != nil {
+			return err
+		}
 		current, err := h.swapEvidence(ctx, tx, workspaceID, scope, before, proposed)
 		if err != nil {
 			return scopeEvidenceError(err)
@@ -106,7 +113,7 @@ func (h *connectHandler) applyReviewedSwap(ctx context.Context, workspaceID stri
 		if current != evidence {
 			return swapScopeError()
 		}
-		if err := h.swapReader(tx).validateReviewedImpactInputs(ctx, workspaceID, before, proposed); err != nil {
+		if err := reader.validateReviewedImpactInputs(ctx, workspaceID, before, proposed); err != nil {
 			var stale staleReviewInputError
 			if errors.As(err, &stale) {
 				return connect.NewError(connect.CodeAborted, err)

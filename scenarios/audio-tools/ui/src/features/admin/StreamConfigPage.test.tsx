@@ -160,6 +160,18 @@ describe("StreamConfigPage engine picker", () => {
     expect(screen.getByTestId(selectors.streamConfig.engineSelect({ id: "vosk-local" }))).toBeDisabled();
   });
 
+  it("shows a stopped active engine without the healthy badge", async () => {
+    listEngines.mockResolvedValue(ENGINES.map((engine) => engine.isActive
+      ? { ...engine, available: false, verdict: "rejected" }
+      : engine));
+    renderPage();
+    const row = await screen.findByTestId(selectors.streamConfig.engineRow({ id: "whisper-local" }));
+    expect(within(row).getByText(strings.streamConfigAdmin.engineActive, { selector: "span" }))
+      .not.toHaveClass("bg-app-success-soft");
+    expect(within(row).getByText(strings.streamConfigAdmin.engineUnavailable)).toBeInTheDocument();
+    expect(screen.getByTestId(selectors.streamConfig.engineSelect({ id: "whisper-local" }))).toBeDisabled();
+  });
+
   it("switching a non-active engine triggers the impact prompt before committing", async () => {
     getEngineSwitchImpact.mockResolvedValue({
       resource: "whisper",

@@ -35,6 +35,25 @@ function row({
 }
 
 describe("CompareResults", () => {
+  it("does not promote an incomplete row or leak its default zero metrics in alignment", () => {
+    const note = "Completed 0/2 quality passes and 0/4 latency repeats. Incomplete replay cannot qualify a strategy.";
+    const incomplete = {
+      strategy: "failed", label: "Failed", wer: 0, finalizationLatencyP95Ms: 0,
+      warnings: [{ code: "replay_incomplete", message: note }],
+    };
+    renderWithProviders(<CompareResults rows={[
+      row({ id: "failed-only", perStrategy: [incomplete] }),
+      row({ id: "mixed", winner: "failed", perStrategy: [incomplete,
+        { strategy: "legacy", label: "Legacy", wer: .14, finalizationLatencyP95Ms: 330 }] }),
+    ]} />);
+    expect(screen.getAllByText(note)[0]).toBeVisible();
+    expect(screen.queryByText("0.0%")).not.toBeInTheDocument();
+    expect(screen.queryByText("0.0% / 0")).not.toBeInTheDocument();
+    const mixed = screen.getByRole("row", { name: /mixed .*legacy/i });
+    expect(within(mixed).getByText("14.0%")).toBeVisible();
+    expect(within(mixed).getByText("330")).toBeVisible();
+  });
+
   it("renders the comparison shell without optional recipe or strategy sections", () => {
     renderWithProviders(<CompareResults rows={[]} />);
     expect(screen.getByTestId(selectors.dictationStudio.compareResults)).toBeInTheDocument();

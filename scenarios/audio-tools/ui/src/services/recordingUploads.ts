@@ -1,10 +1,10 @@
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { digestAudio, digestAudioBlobInWorker } from "@vrooli/audio-capture-browser";
-import { AudioFormat } from "@vrooli/proto-types/audio-tools/v1/common/common_pb";
 import { type RecordingUpload, RecordingUploadsService } from "@vrooli/proto-types/audio-tools/v1/stt/recording_uploads_pb";
 import { mediaTransport } from "../api/client";
 import { recordingJobs } from "./recordingJobs";
-import { isRecordingAudioFormat, readRecordingAudioFormat } from "./recordingInput";
+import { readRecordingAudioFormat } from "./recordingInput";
+import { recordingFingerprint, recordingRequestOptions, recordingSubmission } from "./recordingSubmission";
 
 export const INLINE_RECORDING_MAX_BYTES = 10 * 1024 * 1024;
 export const STAGED_RECORDING_MAX_BYTES = 256 * 1024 * 1024;
@@ -13,31 +13,6 @@ const CHUNK_BYTES = 4 * 1024 * 1024;
 const uploads = createClient(RecordingUploadsService, mediaTransport);
 
 export class SavedRecordingUploadUnavailable extends Error {}
-
-type SavedUpload = { requestKey: string; uploadId: string; format: AudioFormat };
-
-function savedUpload(slot: string): SavedUpload | undefined {
-  try {
-    const ids = JSON.parse(sessionStorage.getItem(slot) ?? "null");
-    if (typeof ids?.requestKey === "string" && typeof ids.uploadId === "string") {
-      // Pre-format tabs sent WAV for every file. Keep the original request
-      // fingerprint when the upload has already become a job.
-      const format = isRecordingAudioFormat(ids.format) ? ids.format : AudioFormat.WAV;
-      return { requestKey: ids.requestKey, uploadId: ids.uploadId, format };
-    }
-  } catch {
-    // Disabled or unusable storage does not prevent an upload in this tab.
-  }
-}
-
-function saveUpload(slot: string, value?: SavedUpload) {
-  try {
-    if (value) sessionStorage.setItem(slot, JSON.stringify(value));
-    else sessionStorage.removeItem(slot);
-  } catch {
-    // The service still accepts the in-memory idempotency key.
-  }
-}
 
 function cursor(upload: RecordingUpload, total: number, sha256: Uint8Array): number {
   const received = Number(upload.receivedBytes);
@@ -51,19 +26,21 @@ function cursor(upload: RecordingUpload, total: number, sha256: Uint8Array): num
 }
 
 export async function submitStagedRecording(file: File, requestKey: string, {
-  signal, onProgress, startNew,
-}: { signal: AbortSignal; onProgress: (received: number) => void; startNew: boolean }) {
+  signal, onProgress, startNew, ownerScope,
+}: { signal: AbortSignal; onProgress: (received: number) => void; startNew: boolean; ownerScope?: string }) {
   if (file.size > STAGED_RECORDING_MAX_BYTES) throw new RangeError("Recording exceeds staged upload limit.");
   const sha256 = new Uint8Array(await digestAudioBlobInWorker(file, signal));
   signal.throwIfAborted();
-  const fingerprint = Array.from(sha256, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const fingerprint = recordingFingerprint(sha256);
   const slot = `audio-tools.recording-upload.v1:${file.size}:${fingerprint}`;
-  const previous = startNew ? undefined : savedUpload(slot);
+  const submission = recordingSubmission(slot, ownerScope, startNew);
+  const previous = submission.previous;
   const format = previous?.format ?? await readRecordingAudioFormat(file);
   signal.throwIfAborted();
-  const options = { signal };
+  const options = recordingRequestOptions(signal, ownerScope);
+  requestKey = previous?.requestKey ?? requestKey;
   let upload: RecordingUpload;
-  if (previous) {
+  if (previous?.uploadId) {
     try {
       // The server confirms this upload belongs to the current account before
       // any previous job key is used or any audio bytes are sent.
@@ -73,12 +50,12 @@ export async function submitStagedRecording(file: File, requestKey: string, {
       if (ConnectError.from(error).code === Code.NotFound) throw new SavedRecordingUploadUnavailable();
       throw error;
     }
-    requestKey = previous.requestKey;
   } else {
+    submission.save({ requestKey, format });
     upload = await uploads.beginRecordingUpload({ requestKey, totalBytes: BigInt(file.size), sha256 }, options);
   }
   let offset = cursor(upload, file.size, sha256);
-  saveUpload(slot, { requestKey, uploadId: upload.uploadId, format });
+  submission.save({ requestKey, uploadId: upload.uploadId, format });
   onProgress(offset);
   while (offset < file.size) {
     const buffer = await file.slice(offset, offset + CHUNK_BYTES).arrayBuffer();
@@ -123,6 +100,7 @@ export async function submitStagedRecording(file: File, requestKey: string, {
     sealedUploadId: upload.uploadId,
     transcription: { format },
   }, options);
-  saveUpload(slot);
+  signal.throwIfAborted();
+  submission.complete(requestKey);
   return job;
 }

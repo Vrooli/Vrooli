@@ -25,6 +25,13 @@ export function mealSlotLabel(slot: string) {
   return key ? i18n.t(key) : slot;
 }
 
+export function userControlledSlotLabel(meal: Pick<PlanDraft["occurrences"][number], "mode" | "recipeId">) {
+  if (meal.recipeId) return undefined;
+  if (meal.mode === "open") return copy.openSlotHeading;
+  if (meal.mode === "social") return copy.socialMealHeading;
+  return undefined;
+}
+
 const translationForUnresolved = new Map<string, WeekKey>([
   ["no_eligible_meal", copy.noEligible],
   ["no_meal_slot_match", copy.noSlotMatch],
@@ -53,7 +60,7 @@ export function fitReasonMessage(reason: ExploreFitReason, slot: string) {
   return reason.message;
 }
 
-export function operationError(reason: unknown, fallback: WeekKey) {
+export function operationError(reason: unknown, fallback: WeekKey | typeof strings.mealMove.previewFailed | typeof strings.mealMove.applyFailed) {
   return reason instanceof Error && getCurrentLocale() === "en" ? reason.message : i18n.t(fallback);
 }
 
@@ -126,13 +133,14 @@ export function describeWeekChanges(before: PlanDraft | undefined, after: PlanDr
   const current = new Map(after.occurrences.map((item) => [keyOf(item), item]));
   const unresolvedDependents = new Map(after.unresolved.filter(({ code }) => code === "dependent_leftover_unresolved").map((item) => [keyOf(item), item]));
   const output: WeekChange[] = [];
-  const openSlot = i18n.t(copy.changeOpenSlot);
+  const occurrenceLabel = (item: PlanDraft["occurrences"][number]) =>
+    item.recipeName || i18n.t(item.mode === "social" ? copy.changeSocialMeal : copy.changeOpenSlot);
   for (const [key, item] of current) {
     const { date } = item;
     const slotName = item.slotName ?? "meal";
     const slot = `${dateLabel(date)} · ${mealSlotLabel(slotName)}`;
     const prior = previous.get(key);
-    if (!prior) output.push({ date, slotName, label: i18n.t(copy.changeAdded, { slot, recipe: item.recipeName || openSlot }) });
+    if (!prior) output.push({ date, slotName, label: i18n.t(copy.changeAdded, { slot, recipe: occurrenceLabel(item) }) });
     if (item.recipeId && (item.householdQuantity || prior?.householdQuantity) && (prior?.householdQuantity ?? prior?.quantity) !== (item.householdQuantity ?? item.quantity)) {
       output.push({ date, slotName, label: i18n.t(strings.household.review, { slot, amount: item.householdQuantity ?? item.quantity }) });
     }
@@ -146,9 +154,9 @@ export function describeWeekChanges(before: PlanDraft | undefined, after: PlanDr
     const mealChanged = prior.recipeId !== item.recipeId || prior.recipeRevision !== item.recipeRevision || prior.mode !== item.mode || prior.quantity !== item.quantity;
     if (mealChanged || prior.locked !== item.locked) {
       const lock = prior.locked === item.locked ? "" : i18n.t(item.locked ? copy.changeLocked : copy.changeUnlocked);
-      const afterName = item.recipeName || openSlot;
+      const afterName = occurrenceLabel(item);
       const label = mealChanged
-        ? i18n.t(copy.changeMeal, { slot, before: prior.recipeName || openSlot, after: afterName, lock })
+        ? i18n.t(copy.changeMeal, { slot, before: occurrenceLabel(prior), after: afterName, lock })
         : i18n.t(copy.changeLockOnly, { slot, recipe: afterName, lock });
       output.push({ date, slotName, label });
     }
@@ -161,7 +169,7 @@ export function describeWeekChanges(before: PlanDraft | undefined, after: PlanDr
     const quantity = gap?.householdQuantity || gap?.quantity;
     const label = quantity
       ? i18n.t(copy.changeLeaveUnresolved, { slot, portions: i18n.t(quantity === "1" ? copy.portionOne : copy.portionOther, { amount: quantity }) })
-      : i18n.t(copy.changeRemoved, { slot, recipe: item.recipeName || openSlot });
+      : i18n.t(copy.changeRemoved, { slot, recipe: occurrenceLabel(item) });
     output.push({ date: item.date, slotName, label });
   }
   return output;

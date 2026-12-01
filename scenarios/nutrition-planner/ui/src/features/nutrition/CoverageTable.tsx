@@ -1,9 +1,11 @@
 import type { CoverageSlice } from "../../api/nutrition";
 import type { DayNutritionImpact } from "../../api/planning";
 import type { TFunction } from "i18next";
+import { ListChecks } from "lucide-react";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { nutrientName, scopeLabels, unitName, type NutritionScope } from "./nutrients";
+import { formatNumber } from "../../i18n/format";
+import { massUnitExponents, nutrientName, nutritionMassUnits, scopeLabels, unitName, type NutritionMassUnit, type NutritionScope } from "./nutrients";
 
 import "./coverage.css";
 
@@ -28,11 +30,19 @@ export function NutritionScopeTabs({
 
 const essentials = ["energy_kcal", "protein", "carbohydrate", "fat", "fiber"];
 
-function amountText(t: TFunction, value: string, unit: string) {
+function isMassUnit(unit: string): unit is NutritionMassUnit {
+  return nutritionMassUnits.some((candidate) => candidate === unit);
+}
+
+function amountText(t: TFunction, value: string, unit: string, displayMassUnit?: NutritionMassUnit) {
   if (value === "unknown") return t(strings.nutritionPage.unknown);
   const number = Number(value);
+  if (displayMassUnit && isMassUnit(unit) && Number.isFinite(number)) {
+    const conversion = 10 ** (massUnitExponents[unit] - massUnitExponents[displayMassUnit]);
+    return `${formatNumber(number * conversion, { maximumSignificantDigits: 15 })} ${unitName(displayMassUnit)}`;
+  }
   const formatted = Number.isFinite(number)
-    ? new Intl.NumberFormat(undefined, { maximumFractionDigits: Math.abs(number) < 0.1 ? 6 : 3 }).format(number)
+    ? formatNumber(number, { maximumFractionDigits: Math.abs(number) < 0.1 ? 6 : 3 })
     : value;
   return `${formatted} ${unitName(unit)}`.trimEnd();
 }
@@ -52,10 +62,54 @@ function statusLabel(status: string) {
   return strings.nutritionPage.unresolvedTarget;
 }
 
+function SupplementOverlapReview({ overlaps }: { overlaps: CoverageSlice["supplementOverlaps"] }) {
+  const { t } = useTranslation();
+  const copy = strings.nutritionPage.supplementOverlap;
+  return (
+    <details className="coverage-overlap">
+      <summary>
+        <ListChecks aria-hidden="true" size={16} />
+        {t(copy.heading)}
+      </summary>
+      <p>{t(copy.description)}</p>
+      {overlaps.map((overlap, index) => (
+        <div key={index} className="coverage-overlap-product">
+          <strong>{overlap.productName}</strong>
+          <div className="coverage-overlap-sides">
+            {[
+              { title: copy.meals, entries: overlap.mealEntries, isMeal: true },
+              { title: copy.supplements, entries: overlap.supplementEntries, isMeal: false },
+            ].map(({ title, entries, isMeal }) => (
+              <div key={title}>
+                <small>{t(title)}</small>
+                <ul aria-label={t(title)}>
+                  {entries.map((entry, index) => (
+                    <li key={index}>
+                      <span>
+                        {isMeal
+                          ? entry.label
+                          : t(entry.scheduled ? copy.scheduled : copy.recorded)}
+                        {entry.scheduledLocalTime && <> · {entry.scheduledLocalTime}</>}
+                      </span>
+                      <span>{entry.quantity} {unitName(entry.unit)} · {entry.productLabel}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </details>
+  );
+}
+
 export function CoverageTable({
   coverage,
+  displayMassUnit,
 }: {
-  coverage: Pick<CoverageSlice, "nutrients" | "unresolved" | "contributions">;
+  coverage: Pick<CoverageSlice, "nutrients" | "unresolved" | "contributions"> & Partial<Pick<CoverageSlice, "supplementOverlaps">>;
+  displayMassUnit?: NutritionMassUnit;
 }) {
   const { t } = useTranslation();
   const unresolved = [...new Set(coverage.unresolved)];
@@ -71,17 +125,17 @@ export function CoverageTable({
         <dt>{nutrientName(t, item.nutrientId)}</dt>
         <dd>
           <div className="coverage-value">
-            <strong>{amountText(t, item.known, item.unit)}</strong>
+            <strong>{amountText(t, item.known, item.unit, displayMassUnit)}</strong>
             {item.known !== "unknown" && !item.complete && <span>{t(strings.nutritionPage.subtotal)}</span>}
           </div>
           {item.targets.map((target, index) => (
             <div key={index} className="coverage-target">
               <span>
                 {target.lower !== "unknown" &&
-                  t(strings.nutritionPage.minimum, { amount: amountText(t, target.lower, item.unit) })}
+                  t(strings.nutritionPage.minimum, { amount: amountText(t, target.lower, item.unit, displayMassUnit) })}
                 {target.lower !== "unknown" && target.upper !== "unknown" && " · "}
                 {target.upper !== "unknown" &&
-                  t(strings.nutritionPage.maximum, { amount: amountText(t, target.upper, item.unit) })}
+                  t(strings.nutritionPage.maximum, { amount: amountText(t, target.upper, item.unit, displayMassUnit) })}
               </span>
               <span className={`coverage-status is-${target.status}`}>
                 {t(statusLabel(target.status))}
@@ -137,6 +191,7 @@ export function CoverageTable({
   };
   return (
     <div className="nutrition-coverage">
+      {!!coverage.supplementOverlaps?.length && <SupplementOverlapReview overlaps={coverage.supplementOverlaps} />}
       <dl className="coverage-grid">{primary.map(renderRow)}</dl>
       {secondary.length > 0 && (
         <details className="coverage-expand">

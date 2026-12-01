@@ -76,7 +76,15 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: a component relationship cycle is rejected, and a shared ingredient referenced through two parent recipes does not double its contribution (ACT-044)."
+          "ref": "api/internal/recipe/composition_test.go::TestCompositionRejectsCyclicAndTooDeepSourceGraphs",
+          "notes": "Rejects a component relationship cycle and checks the nested depth limit (ACT-044)."
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "planned",
+          "ref": "api/handlers/recipe/composition_test.go::TestComposedMealKeepsSharedComponentAndRevisionPinsThroughTransfer",
+          "notes": "Checks that a component shared through two parent recipes contributes its preparation and ingredients once (ACT-044)."
         }
       ]
     },
@@ -96,9 +104,10 @@
       "validation": [
         {
           "type": "test",
-          "phase": "unit",
+          "phase": "integration",
           "status": "planned",
-          "notes": "Planned: instantiating a protein-plus-grain-plus-vegetable family produces a pinned revision whose nutrient and cost totals can be recomputed from its choices (ACT-044)."
+          "ref": "api/handlers/recipe/composition_test.go::TestComposedMealKeepsSharedComponentAndRevisionPinsThroughTransfer",
+          "notes": "Instantiates a protein, grain, and vegetable family and recomputes nutrient and cost totals from its pinned recipe revision (ACT-044)."
         }
       ]
     },

@@ -1,4 +1,5 @@
 import { Download } from "lucide-react";
+import { useMemo } from "react";
 import { Button } from "../../../components/ui/button";
 import type { TranscribeResult } from "../../../services/diagnostics";
 import { useTranslation } from "../../../i18n";
@@ -28,7 +29,11 @@ export function TranscriptResult({ result, baseName, partial = false }: {
   partial?: boolean;
 }) {
   const { t } = useTranslation();
-  const speakerStatus = result.speakerExtraction && t(speakerExtractionCopy[result.speakerExtraction]);
+  const { text, wordTimestamps, durationSeconds, speakerAttributionUnavailable, speakerExtraction } = result;
+  const speakerStatus = speakerExtraction && t(speakerExtractionCopy[speakerExtraction]);
+  const captions = useMemo(() => speakerExtraction === "rejected" ? null :
+    transcriptWebVtt(text, wordTimestamps ?? [], durationSeconds ?? 0, speakerAttributionUnavailable),
+  [text, wordTimestamps, durationSeconds, speakerAttributionUnavailable, speakerExtraction]);
   if (!result.text || result.speakerExtraction === "rejected") {
     return speakerStatus ? (
       <p role="status" className="rounded-control border border-app-border bg-app-surface-muted p-3 text-sm">
@@ -36,8 +41,6 @@ export function TranscriptResult({ result, baseName, partial = false }: {
       </p>
     ) : null;
   }
-  const captions = transcriptWebVtt(result.text, result.wordTimestamps ?? [], result.durationSeconds ?? 0,
-    result.speakerAttributionUnavailable);
   return (
     <div className="rounded-control border border-app-border bg-app-surface-muted p-3 text-sm">
       <p className="mb-1 text-xs uppercase tracking-wide text-app-muted-foreground">

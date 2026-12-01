@@ -5,11 +5,13 @@ import { Link, useHref, useLocation } from "react-router-dom";
 import { strings } from "../../consts/strings";
 import { getCurrentLocale, i18n, useTranslation } from "../../i18n";
 import { formatCurrency, formatDate, formatNumber } from "../../i18n/format";
-import { getShoppingPreview, type DayPrepImpact, type PrepTiming, type PlanDraft, type PrepMeal, type PrepSlot, type PrepTask, type ShoppingLine } from "../../api/planning";
-import { leftoverReviewPath, prepRecipePath } from "../../lib/prepLinks";
+import { listInventoryBatches, type InventoryBatch } from "../../api/inventory";
+import { getShoppingPreview, type DayPrepImpact, type PrepTiming, type PlanDraft, type PrepMeal, type PrepSlot, type PrepTask, type ShoppingActualSpend, type ShoppingLine } from "../../api/planning";
+import { isPlannedCookSession, leftoverReviewPath, prepRecipePath } from "../../lib/prepLinks";
+import { PreparationCostText } from "../cost/PreparationCostText";
 import { ScheduleMealLink } from "../calendar/ScheduleMealLink";
 import { useMealCalendarTarget } from "../calendar/mealCalendar";
-import { mealSlotLabel, slotOrder, unresolvedMessage } from "./weekCopy";
+import { mealSlotLabel, slotOrder, unresolvedMessage, userControlledSlotLabel } from "./weekCopy";
 import { weekMealId } from "./weekAllocations";
 
 const copy = strings.weekPrep;
@@ -111,6 +113,16 @@ export function WeekPrep({ draft, dates, returnPath, pending, saved, workspaceId
   const difference = separate - active;
   const fromDate = dates[0] ?? "";
   const toDate = dates[dates.length - 1] ?? "";
+  const [batchResult, setBatchResult] = useState<{ workspaceId: string; batches: InventoryBatch[] }>();
+  useEffect(() => {
+    if (!saved || pending || !workspaceId) return;
+    let active = true;
+    void listInventoryBatches(workspaceId, { fresh: true })
+      .then((batches) => { if (active) setBatchResult({ workspaceId, batches }); })
+      .catch(() => { if (active) setBatchResult(undefined); });
+    return () => { active = false; };
+  }, [draft.currentRevision, pending, saved, workspaceId]);
+  const batches = saved && !pending && batchResult?.workspaceId === workspaceId ? batchResult.batches : [];
 
   return <section className="week-prep" aria-label={t(copy.plan)}>
     {!pending && known > 0 && <a className="week-prep-jump" href={workloadHref}>
@@ -126,14 +138,18 @@ export function WeekPrep({ draft, dates, returnPath, pending, saved, workspaceId
             {slots.map(({ slot, occurrence, meal, gap }) => {
               if (!meal || !prep) return <article id={weekMealId({ date, slotName: slot })} tabIndex={-1} className="week-prep-meal week-prep-unmeasured" key={slot}>
                 <strong>{mealSlotLabel(slot)} · {occurrence.recipeName || t(
-                  occurrence.mode === "open" ? strings.week.openSlotHeading : strings.week.noMealChosen,
+                  userControlledSlotLabel(occurrence) ?? strings.week.noMealChosen,
                 )}</strong>
                 {occurrence.recipeId && <p>{t(pending ? copy.saveToRefresh : copy.missingTiming)}</p>}
                 {gap && <p>{unresolvedMessage(gap)}</p>}
               </article>;
               const activeSource = occurrence.leftoverSourceDate && occurrence.leftoverSourceSlot
                 ? { date: occurrence.leftoverSourceDate, slotName: occurrence.leftoverSourceSlot } : undefined;
-              return <PrepMealRow key={meal.slotName} date={date} meal={meal} activeSource={activeSource}
+              const sourceDate = activeSource?.date ?? date;
+              const sourceSlot = activeSource?.slotName ?? slot;
+              const prepared = batches.filter((batch) => batch.recipeId === meal.recipeId && batch.recipeRevision === BigInt(meal.revision)
+                && batch.id.startsWith("cook-session:") && isPlannedCookSession(batch.id.slice("cook-session:".length), sourceDate, sourceSlot));
+              return <PrepMealRow key={meal.slotName} date={date} meal={meal} activeSource={activeSource} prepared={prepared}
                 locked={occurrence.locked} saved={saved && !pending} pending={pending} revision={draft.currentRevision}
                 workspaceId={workspaceId} returnPath={returnPath} calendarURL={calendarURL} onReuse={onReuse}
                 tasks={(prep.tasks ?? []).filter((task) => task.slotName === meal.slotName)}
@@ -153,7 +169,7 @@ export function WeekPrep({ draft, dates, returnPath, pending, saved, workspaceId
         {pending ? <p role="status">{t(copy.saveToRefresh)}</p> : known ? <>
           <dl>
             <div><dt>{t(copy.handsOn)}</dt><dd><PrepMinutes minutes={active} /></dd></div>
-            <div><dt>{t(copy.elapsed)}</dt><dd><PrepMinutes minutes={elapsed} /></dd></div>
+            <div><dt>{t(copy.elapsed)}</dt><dd><PrepElapsed minutes={elapsed} /></dd></div>
             <div><dt>{t(difference >= 0 ? copy.savings : copy.additionalWork)}</dt><dd><PrepMinutes minutes={Math.abs(difference)} /></dd></div>
           </dl>
           <p>{t(known < scheduled.length ? copy.partialEstimate : copy.fullEstimate, {
@@ -178,11 +194,29 @@ function PrepMinutes({ minutes }: { minutes: number }) {
     components={{ unit: <span>{t(copy.minuteUnit)}</span> }} />;
 }
 
-function PrepMealRow({ date, meal, tasks, activeSource, locked, saved, pending, revision, workspaceId, returnPath, calendarURL, onReuse, overview }: {
+function PrepElapsed({ minutes }: { minutes: number }) {
+  const { t } = useTranslation();
+  if (minutes < 60) return <PrepMinutes minutes={minutes} />;
+
+  const hours = formatNumber(Math.floor(minutes / 60));
+  const remainder = minutes % 60;
+  const hourPart = <bdi className="week-prep-duration-part">
+    <Trans i18nKey={copy.hoursOnly} t={t} values={{ hours }} components={{ unit: <span>{t(copy.hourUnit)}</span> }} />
+  </bdi>;
+  if (!remainder) return hourPart;
+
+  return <Trans i18nKey={copy.hoursAndMinutes} t={t} components={{
+    hours: hourPart,
+    minutes: <bdi className="week-prep-duration-part"><PrepMinutes minutes={remainder} /></bdi>,
+  }} />;
+}
+
+function PrepMealRow({ date, meal, tasks, activeSource, prepared, locked, saved, pending, revision, workspaceId, returnPath, calendarURL, onReuse, overview }: {
   date: string;
   meal: PrepMeal;
   tasks: PrepTask[];
   activeSource?: PrepSlot;
+  prepared: InventoryBatch[];
   locked: boolean;
   saved: boolean;
   pending: boolean;
@@ -233,6 +267,10 @@ function PrepMealRow({ date, meal, tasks, activeSource, locked, saved, pending, 
       ? <Trans i18nKey={copy.batchWithLaterUses} t={t} values={{ amount: meal.batchYield, unit: batchUnit }}
           components={{ laterUses: <PrepSourceList sources={laterUses} returnPath={returnPath} /> }} />
       : t(copy.batchTotal, { amount: meal.batchYield, unit: batchUnit })}</p>}
+    {prepared.map((batch) => <p key={batch.id}>
+      {t(activeSource ? strings.preparationCost.perUnit : strings.preparationCost.batch, { unit: servingUnit(batch.unit, "1") })}
+      {" · "}<PreparationCostText cost={activeSource ? batch.costPerServing : batch.preparationCost} />
+    </p>)}
     {!locked && (activeSource || Boolean(meal.reuseOptions?.length)) && <label className="week-prep-source" htmlFor={sourceSelect}>
       {t(copy.portionSource)}
       <select id={sourceSelect} value={activeSource ? sourceKey(activeSource.date, activeSource.slotName) : ""} onChange={(event) => {
@@ -297,27 +335,44 @@ function PrepSourceList({ sources, returnPath }: { sources: PrepSlot[]; returnPa
 
 function PrepCosts({ workspaceId, revision, saved, fromDate, toDate }: { workspaceId: string; revision: bigint; saved: boolean; fromDate: string; toDate: string }) {
   const { t } = useTranslation();
-  const [result, setResult] = useState<{ key: string; lines: ShoppingLine[] }>();
+  const [result, setResult] = useState<{ key: string; lines: ShoppingLine[]; actualSpend?: ShoppingActualSpend }>();
   const key = [workspaceId, revision.toString(), fromDate, toDate].join("|");
   useEffect(() => {
     if (!saved || !workspaceId || !fromDate || !toDate) return;
     let mounted = true;
     void getShoppingPreview({ workspaceId, expectedRevision: revision, fromDate, toDate })
-      .then(({ lines }) => { if (mounted) setResult({ key, lines }); })
+      .then(({ lines, actualSpend }) => { if (mounted) setResult({ key, lines, actualSpend }); })
       .catch(() => { if (mounted) setResult({ key, lines: [] }); });
     return () => { mounted = false; };
   }, [saved, workspaceId, revision, fromDate, toDate, key]);
-  const lines = saved && result?.key === key ? result.lines : [];
+  const current = saved && result?.key === key ? result : undefined;
+  const lines = current?.lines ?? [];
+  const actualSpend = current?.actualSpend;
   const groceryQuery = new URLSearchParams({ workspace: workspaceId, fromDate, toDate }).toString();
   return <aside className="week-context-summary">
     <h2>{t(copy.checkoutAndPortionCost)}</h2>
-    {lines.length ? <dl className="week-prep-costs">
+    {lines.length || actualSpend ? <dl className="week-prep-costs">
       <div><dt>{t(copy.portionCost)}</dt><dd>{moneyCoverage(lines.map((line) => line.portionCost))}</dd></div>
       <div><dt>{t(copy.incrementalCheckout)}</dt><dd>{moneyCoverage(lines.map((line) => line.checkoutTotal))}</dd></div>
-      <div><dt>{t(copy.actualSpend)}</dt><dd>{moneyCoverage(lines.map((line) => line.actualSpend))}</dd></div>
+      <div><dt>{t(copy.actualSpend)}</dt><dd>{actualSpend ? actualSpendCoverage(actualSpend) : moneyCoverage(lines.map((line) => line.actualSpend))}</dd></div>
     </dl> : <p>{t(saved ? copy.unknownCosts : copy.saveForCosts)}</p>}
     <Link to={"/groceries?" + groceryQuery}>{t(copy.groceryQuantities)} <ArrowRight aria-hidden="true" /></Link>
   </aside>;
+}
+
+function actualSpendCoverage(spend: ShoppingActualSpend) {
+  const total = formatNumber(spend.totalLines);
+  const known = formatNumber(spend.pricedLines);
+  const [amount, currency] = spend.knownAmount.split(" ");
+  if (!amount || !currency) {
+    return spend.pricedLines > 0 ? i18n.t(copy.mixedSpendCoverage, { known, total })
+      : i18n.t(copy.unknownCostCoverage, { total });
+  }
+  const digits = amount.split(".")[1]?.length ?? 0;
+  const amounts = String(Number(amount)) === amount
+    ? formatCurrency(Number(amount), currency, { currencyDisplay: "code", maximumFractionDigits: Math.max(digits, 3) })
+    : spend.knownAmount;
+  return i18n.t(copy.knownCostCoverage, { amounts, known, total });
 }
 
 function moneyCoverage(values: (string | undefined)[]) {

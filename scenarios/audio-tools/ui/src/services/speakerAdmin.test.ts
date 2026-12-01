@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { AudioFormat } from "@vrooli/proto-types/audio-tools/v1/common/common_pb";
-import { RejectBehavior, SpeakerMode } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
+import { RejectBehavior, SpeakerExtractionAvailability, SpeakerMode } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
 
 const getSpeakerStatusRpc = vi.fn();
 const updateSpeakerConfigRpc = vi.fn();
@@ -54,6 +54,7 @@ describe("getSpeakerStatus", () => {
     getSpeakerStatusRpc.mockResolvedValue({
       status: {
         config: fullConfig,
+        extractionAvailability: SpeakerExtractionAvailability.AVAILABLE,
         capability: "speaker_id",
         capabilityLabel: "Speaker ID",
         resourceReady: true,
@@ -77,6 +78,7 @@ describe("getSpeakerStatus", () => {
     expect(out.config.mode).toBe("advisory");
     expect(out.config.rejectBehavior).toBe("show-muted");
     expect(out.config.enabled).toBe(true);
+    expect(out.extractionAvailability).toBe("available");
     expect(out.profiles[0]!.displayName).toBe("Alice");
     expect(out.profiles[0]!.createdAt).toBe("2023-11-14T22:13:20.000Z");
     expect(out.profileCount).toBe(1);
@@ -104,6 +106,19 @@ describe("getSpeakerStatus", () => {
     expect(out.config.mode).toBe("filter");
     expect(out.config.rejectBehavior).toBe("drop");
     expect(out.config.profileIds).toEqual([]);
+    expect(out.extractionAvailability).toBe("unspecified");
+  });
+
+  it.each([
+    [SpeakerExtractionAvailability.UNSPECIFIED, "unspecified"],
+    [SpeakerExtractionAvailability.UNSUPPORTED, "unsupported"],
+    [SpeakerExtractionAvailability.UNAVAILABLE, "unavailable"],
+    [999, "unavailable"],
+  ])("decodes extraction availability wire value %s as %s", async (wire, expected) => {
+    getSpeakerStatusRpc.mockResolvedValue({ status: { config: fullConfig, profiles: [], extractionAvailability: wire } });
+    const out = await getSpeakerStatus();
+    expect(out.extractionAvailability).toBe(expected);
+    expect(out.config.extractionEnabled).toBe(true);
   });
 });
 
@@ -142,6 +157,13 @@ describe("updateSpeakerConfig", () => {
     updateSpeakerConfigRpc.mockResolvedValue({ config: {} });
     await updateSpeakerConfig({});
     expect(updateSpeakerConfigRpc.mock.calls[0]![0].updateMask.paths).toEqual([]);
+  });
+
+  it("omits extraction from the mask outside an explicit preference update", async () => {
+    updateSpeakerConfigRpc.mockResolvedValue({ config: fullConfig });
+    await updateSpeakerConfig({ threshold: 0.8 });
+    expect(updateSpeakerConfigRpc.mock.calls[0]![0].updateMask.paths).toEqual(["threshold"]);
+    expect(updateSpeakerConfigRpc.mock.calls[0]![0].config).not.toHaveProperty("extractionEnabled");
   });
 
   it("maps the filter mode label", async () => {

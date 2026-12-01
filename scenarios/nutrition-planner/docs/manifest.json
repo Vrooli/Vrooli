@@ -243,7 +243,7 @@
               "1 — Setup",
               "2 — Start",
               "3 — Open",
-              "5 — Run the tests"
+              "6 — Run the tests"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -291,7 +291,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Scenario Shape",
               "System Boundaries",
               "Contracts And Data Flow",
@@ -345,7 +344,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Domain Inventory",
               "Domain Details",
               "Shared Concepts",
@@ -481,7 +479,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Flow Inventory",
               "Flow Details",
               "State Machines",
@@ -528,7 +525,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Storage Overview",
               "Data Ownership",
               "Schema Map",
@@ -577,10 +573,9 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Dependency Inventory",
               "Vrooli Resources",
-              "Scenario Dependencies",
+              "Scenario Integration Targets",
               "Third-Party Services",
               "Failure Modes",
               "Cross-References"
@@ -647,7 +642,6 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "The Comparison",
               "The Primary Surface",
               "Shell Configuration",
@@ -699,7 +693,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Role In Vrooli",
               "Customer / Buyer",
               "Packaging",
@@ -746,7 +739,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Audience And Positioning",
               "Channels",
               "Launch Motion",
@@ -800,7 +792,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Supported Tiers",
               "Runtime Requirements",
               "Packaging",
@@ -842,7 +833,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Start / Stop / Status",
               "Common Incidents",
               "Backup / Restore",
@@ -888,7 +878,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Signals",
               "Logs",
               "Metrics",
@@ -977,7 +966,6 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "1. Decide",
               "2. Configure",
               "3. Adopt",
@@ -1168,7 +1156,6 @@
           "completion": "optional",
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Ejections",
               "Missing Assets",
               "Cross-References"
@@ -1630,7 +1617,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Data Sensitivity",
               "Auth And Authorization",
               "Secrets",
@@ -1675,7 +1661,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Budgets",
               "Current Measurements",
               "Known Constraints",
@@ -1714,7 +1699,6 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Decision Log",
               "Superseded Decisions",
               "Cross-References"

@@ -18,6 +18,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/consumeridentity"
+	"github.com/vrooli/api-core/lpbsbatch"
 )
 
 const (
@@ -45,15 +46,54 @@ func TestJourneyGatewayBatchSTTServer(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	speech := &batchSpeechFixture{}
+	speech := &batchSpeechFixture{terminalRelease: make(chan struct{}, 1)}
 	synthesis := &batchSynthesisFixture{}
+	speechRoute := batchSpeechFixtureRoute(speech)
+	synthesisRoute := batchSynthesisFixtureRoute(synthesis)
+	if os.Getenv("VROOLI_JOURNEY_HOSTED_RUNTIME_RECEIPT") == "1" {
+		speechRoute, synthesisRoute, err = internalrouting.LoadHostedSpeechRoutes(t.Context(), os.Getenv(lpbsbatch.HostedSpeechPolicyPathEnv),
+			func(_ context.Context, id, field string) (string, error) {
+				if id != internalrouting.HostedReceiptCredentialIdentity {
+					return "", errors.New("invalid fixture credential identity")
+				}
+				switch field {
+				case internalrouting.HostedSTTReceiptTokenField:
+					return os.Getenv("AI_GATEWAY_HOSTED_STT_RECEIPT_TOKEN"), nil
+				case internalrouting.HostedTTSReceiptTokenField:
+					return os.Getenv("AI_GATEWAY_HOSTED_TTS_RECEIPT_TOKEN"), nil
+				default:
+					return "", errors.New("invalid fixture credential field")
+				}
+			})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !speechRoute.Configured() || !synthesisRoute.Configured() {
+			t.Fatal("hosted runtime fixture requires both receipt routes")
+		}
+	}
 	router := mux.NewRouter()
-	router.HandleFunc(privateBatchSpeechPath, privateBatchSpeechHandler(batchSpeechFixtureRoute(speech), batchSynthesisFixtureRoute(synthesis), batchSpeechFixtureVerifier(issuer, keys))).Methods(http.MethodPost)
+	Module(Deps{
+		PrivateBatchSpeech:    speechRoute,
+		PrivateBatchSynthesis: synthesisRoute,
+		CreditAssertions:      batchSpeechFixtureVerifier(issuer, keys),
+	}).Mount(router)
 	router.HandleFunc("/__journey/dispatch-count", func(w http.ResponseWriter, _ *http.Request) {
 		writePrivateJSON(w, http.StatusOK, map[string]int64{
 			"dispatch_count": speech.dispatchCount.Load(), "synthesis_dispatch_count": synthesis.dispatchCount.Load(),
+			"speech_context_cancellations": speech.contextCancellations.Load(),
+			"speech_terminal_waits":        speech.terminalWaits.Load(),
+			"speech_terminal_responses":    speech.terminalResponses.Load(),
 		})
 	}).Methods(http.MethodGet)
+	router.HandleFunc("/__journey/release-speech", func(w http.ResponseWriter, _ *http.Request) {
+		select {
+		case speech.terminalRelease <- struct{}{}:
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			w.WriteHeader(http.StatusConflict)
+		}
+	}).Methods(http.MethodPost)
 	done := make(chan struct{}, 1)
 	router.HandleFunc("/__journey/stop", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
@@ -86,13 +126,18 @@ func batchSpeechFixtureRoute(provider *batchSpeechFixture) internalrouting.Priva
 }
 
 type batchSpeechFixture struct {
-	dispatchCount atomic.Int64
+	dispatchCount        atomic.Int64
+	contextCancellations atomic.Int64
+	terminalWaits        atomic.Int64
+	terminalResponses    atomic.Int64
+	terminalRelease      chan struct{}
 }
 
-func (fixture *batchSpeechFixture) TranscribeBatch(ctx context.Context, operationID string, input internalrouting.PrivateBatchSpeechInput) (internalrouting.PrivateBatchSpeechResult, error) {
+func (fixture *batchSpeechFixture) TranscribeBatch(ctx context.Context, operationID string, _ int64, input internalrouting.PrivateBatchSpeechInput) (internalrouting.PrivateBatchSpeechResult, error) {
 	fixture.dispatchCount.Add(1)
 	samples := len(input.Audio) / 2
-	switch binary.LittleEndian.Uint16(input.Audio) {
+	marker := binary.LittleEndian.Uint16(input.Audio)
+	switch marker {
 	case 1:
 		// A partial provider result acknowledges a contiguous prefix.
 		samples = max(1, samples/2)
@@ -100,18 +145,32 @@ func (fixture *batchSpeechFixture) TranscribeBatch(ctx context.Context, operatio
 		return internalrouting.PrivateBatchSpeechResult{}, errors.New("synthetic provider response lost")
 	case 3:
 		<-ctx.Done()
+		fixture.contextCancellations.Add(1)
 		return internalrouting.PrivateBatchSpeechResult{}, ctx.Err()
 	case 4:
 		// Bound the provider's reported sample count as well as client ingress.
 		samples++
+	case 5:
+		samples = max(1, samples/2)
 	}
 	language := input.Language
 	if language == "" {
 		language = "en"
 	}
 	receipt := sha256.Sum256([]byte(operationID))
-	return internalrouting.PrivateBatchSpeechResult{
+	result := internalrouting.PrivateBatchSpeechResult{
 		Text: batchSpeechFixtureText, Language: language, ReceiptID: fmt.Sprintf("fixture-stt-%x", receipt[:16]),
 		ProcessedSamples: samples, CostMicros: int64((samples + internalrouting.PrivateBatchSpeechRate - 1) / internalrouting.PrivateBatchSpeechRate),
-	}, nil
+	}
+	if marker == 5 {
+		fixture.terminalWaits.Add(1)
+		select {
+		case <-fixture.terminalRelease:
+			fixture.terminalResponses.Add(1)
+		case <-ctx.Done():
+			fixture.contextCancellations.Add(1)
+			return internalrouting.PrivateBatchSpeechResult{}, ctx.Err()
+		}
+	}
+	return result, nil
 }

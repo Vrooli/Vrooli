@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 import { strings } from "../../consts/strings";
@@ -7,10 +7,10 @@ import { dismissWeeklyDraft, weeklyDraftQueryKey, type WeeklyDraftProposal } fro
 import { WeeklyDraftControls } from "./WeeklyDraftControls";
 import { SwapUndo } from "./SwapUndo";
 import { getCurrentLocale, getLocaleConfig, i18n, useTranslation } from "../../i18n";
-import { formatNumber } from "../../i18n/format";
+import { formatList, formatNumber } from "../../i18n/format";
 import { Trans } from "react-i18next";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { applyPlan, exploreRecipes, generatePlan, getPlan, previewSwap, type DependentSwapChoice, type PlanDraft, type PlanOccurrence, type PrepMeal, type PrepSlot, type SavedMealEligibility, type SwapShoppingChange } from "../../api/planning";
+import { applyPlan, exploreRecipes, generatePlan, getPlan, previewSwap, type CheckoutBudget, type DependentSwapChoice, type PlanDraft, type PlanOccurrence, type PrepMeal, type PrepSlot, type SavedMealEligibility, type SwapShoppingChange } from "../../api/planning";
 import { mealFromSwapChanges, type PreferenceMeal } from "../../api/preferences";
 import { SwapFeedback } from "../preferences/MealFeedback";
 import { getProfile } from "../../api/profile";
@@ -31,20 +31,22 @@ import { scopeDescriptions } from "../nutrition/nutrients";
 import { PlanNutritionReview } from "../nutrition/PlanNutritionReview";
 import { useCoverage } from "../nutrition/useCoverage";
 import { listSupplementSchedules, scheduleAppliesOnLocalDate, type SupplementSchedule } from "../../api/supplement";
-import { ArrowDownRight, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CookingPot, Download, ShoppingBasket } from "lucide-react";
+import { ArrowDownRight, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CookingPot, Download, Info, ShoppingBasket } from "lucide-react";
 import { MealMediaFrame } from "../media/mealMedia";
 import { WeekPrep } from "./WeekPrep";
+import { WeekCheckoutBudget, WeekCheckoutBudgetReview } from "./WeekCheckoutBudget";
 import { WeekNutritionDay } from "./WeekNutritionDay";
 import { SwapReview } from "./SwapReview";
+import { MealMoveDialog } from "./MealMoveDialog";
 import { WeekMealPicker } from "./WeekMealPicker";
 import { PreparedShortfall } from "./PreparedShortfall";
 import "./weekPhoneMeals.css";
 import "./weekAllocations.css";
 import "./weekEvidence.css";
-import { weekBatchAllocations, weekDayPath, weekMealId, type WeekBatchAllocation } from "./weekAllocations";
+import { sameMealSlot, weekBatchAllocations, weekDayPath, weekMealId, type WeekBatchAllocation } from "./weekAllocations";
 import {
   describeWeekChanges, evidenceGap, fitReasonMessage, formatDay, formatLongDate, formatShortDate, formatWeekday,
-  mealSlotLabel, operationError, reviewDate, shoppingFacts, slotOrder, supplementContribution, unresolvedMessage, type WeekChange,
+  mealSlotLabel, operationError, reviewDate, shoppingFacts, slotOrder, supplementContribution, unresolvedMessage, userControlledSlotLabel, type WeekChange,
 } from "./weekCopy";
 
 const copy = strings.week;
@@ -110,6 +112,9 @@ export function WeekPage() {
   const [selectedDate, setSelectedDate] = useState(searchParams.get("date") ?? "");
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
+  const [mealMove, setMealMove] = useState<{ source: PrepSlot; destination?: PrepSlot }>();
+  const [mealMoveSaved, setMealMoveSaved] = useState(false);
+  const closeMealMove = useCallback(() => setMealMove(undefined), []);
   const [swapDate, setSwapDate] = useState("");
   const [swapSlotName, setSwapSlotName] = useState("");
   const [unlockSelected, setUnlockSelected] = useState(false);
@@ -126,6 +131,8 @@ export function WeekPage() {
   const [retryDependentChoices, setRetryDependentChoices] = useState<DependentSwapChoice[]>();
   const [exporting, setExporting] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [budgetDraft, setBudgetDraft] = useState<PlanDraft>();
   const [prepNeedsRefresh, setPrepNeedsRefresh] = useState(false);
   const [staleConflict, setStaleConflict] = useState(false);
   const [refreshingConflict, setRefreshingConflict] = useState(false);
@@ -307,8 +314,9 @@ export function WeekPage() {
     return () => { current = false; };
   }, [workspaceId, swapDate, swapSlotName]);
 
-  async function makeWeekDraft(baseDraft = savedDraft) {
-    if (!workspaceId) return;
+  async function makeWeekDraft(baseDraft = savedDraft, requiredBudget: CheckoutBudget | null | undefined = draft?.checkoutBudget) {
+    if (!workspaceId || generating || saving) return;
+    setGenerating(true);
     setScheduledPeriod("");
     try {
       setError("");
@@ -329,10 +337,16 @@ export function WeekPage() {
           return savedSlots.map((occurrence) => ({ date, slotName: occurrence.slotName ?? "dinner", mode: occurrence.mode ?? "flexible", quantity: occurrence.quantity ?? "1", lockedRecipeId: occurrence.locked ? occurrence.recipeId : "" }));
         });
       }
-      setDraft(await generatePlan({ workspaceId, dates, mealSlots: initialSlots }));
+      const requiredCheckoutBudget = requiredBudget ? { amount: requiredBudget.amount, currency: requiredBudget.currency } : undefined;
+      const proposal = await generatePlan({ workspaceId, dates, mealSlots: initialSlots, requiredCheckoutBudget });
+      setBudgetDraft(proposal.checkoutBudget ? proposal : undefined);
+      setDraft(proposal);
+      if (draft?.checkoutBudget && proposal.currentRevision === baseDraft?.currentRevision) setStaleConflict(false);
       setPrepNeedsRefresh(false);
     } catch (err) {
       setError(operationError(err, copy.draftFailed));
+    } finally {
+      setGenerating(false);
     }
   }
 
@@ -561,12 +575,12 @@ export function WeekPage() {
   }
 
   async function saveWeek() {
-    if (!draft || !workspaceId) return;
+    if (!draft || !workspaceId || generating || requiredBudgetConflict) return;
     const savedChanges = describeWeekChanges(savedDraft, draft);
     setSaving(true);
     try {
       const applied = await applyPlan({ workspaceId, expectedRevision: draft.currentRevision, draft });
-      const saved = { ...draft, inputReferences: applied.inputReferences ?? draft.inputReferences, currentRevision: applied.revision };
+      const saved = { ...draft, inputReferences: applied.inputReferences ?? draft.inputReferences, currentRevision: applied.revision, checkoutBudget: undefined };
       if (prepNeedsRefresh || savedMealEligibility) void refreshPrep(applied.revision);
       setDraft(saved);
       setSavedDraft(saved);
@@ -589,15 +603,34 @@ export function WeekPage() {
     }
   }
 
-  async function downloadPDF() {
+  async function downloadPDF(pageSize: "A4" | "LETTER", trigger: HTMLButtonElement) {
     const fromDate = dates[0], toDate = dates.at(-1);
     if (!draft || !workspaceId || !fromDate || !toDate) return;
+    const picker = trigger.closest("details");
+    if (picker) {
+      picker.open = false;
+      picker.querySelector("summary")?.focus();
+    }
     setExporting(true);
-    try { const result = await exportWeeklyPDF({ workspaceId, expectedRevision: draft.currentRevision, fromDate, toDate }); const bytes = new Uint8Array(result.content); const url = URL.createObjectURL(new Blob([bytes.buffer], { type: "application/pdf" })); const anchor = document.createElement("a"); anchor.href = url; anchor.download = result.filename; anchor.click(); URL.revokeObjectURL(url); } catch (err) { setError(operationError(err, copy.exportFailed)); } finally { setExporting(false); }
+    try {
+      const result = await exportWeeklyPDF({ workspaceId, expectedRevision: draft.currentRevision, fromDate, toDate, pageSize });
+      const bytes = new Uint8Array(result.content);
+      const url = URL.createObjectURL(new Blob([bytes.buffer], { type: "application/pdf" }));
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = result.filename;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(operationError(err, copy.exportFailed));
+    } finally {
+      setExporting(false);
+    }
   }
 
   const occurrenceCount = draft?.occurrences.filter((item) => item.recipeId).length ?? 0;
-  const openCount = draft?.occurrences.filter((item) => item.mode === "open" && !item.recipeId).length ?? 0;
+  const openCount = draft?.occurrences.filter((item) => userControlledSlotLabel(item) === copy.openSlotHeading).length ?? 0;
+  const socialCount = draft?.occurrences.filter((item) => userControlledSlotLabel(item) === copy.socialMealHeading).length ?? 0;
   const lockedCount = draft?.occurrences.filter((item) => item.locked).length ?? 0;
   const slotNames = Array.from(new Set([...(draft?.occurrences ?? []).map((item) => item.slotName || "meal"), ...(draft?.unresolved ?? []).map((item) => item.slotName).filter((slot): slot is string => Boolean(slot))])).sort((a, b) => slotOrder(a) - slotOrder(b));
   const rangeLabel = dates.length ? `${formatShortDate(dates[0] ?? "")} – ${formatShortDate(dates[6] ?? "")}` : "";
@@ -620,6 +653,9 @@ export function WeekPage() {
   const draftNeedsSave = Boolean(draft && savedDraft && (draftChanges.length > 0 || (reviewingDraft && draft.unresolved.length > 0) || (!hasPlan && draft.occurrences.length > 0)));
   const displayedEligibility = savedMealEligibility?.planRevision === draft?.currentRevision ? savedMealEligibility : undefined;
   const requiredNutritionConflict = draft?.nutritionFit?.some((day) => day.status === "required_conflict");
+  const checkoutBudget = draft?.checkoutBudget;
+  const checkoutBudgetStale = Boolean(checkoutBudget && (staleConflict || draft !== budgetDraft));
+  const requiredBudgetConflict = checkoutBudget && (checkoutBudgetStale || checkoutBudget.status !== "within_budget");
   const appliedDateCount = new Set(appliedReview?.changes.map((change) => change.date)).size;
   const appliedHeading = appliedDateCount > 1
     ? t(copy.appliedHeadingMany, { countText: formatNumber(appliedDateCount) })
@@ -627,6 +663,31 @@ export function WeekPage() {
   const swapUndo = latestSwapUndoId && !reviewingDraft && !staleConflict && <SwapUndo key={latestSwapUndoId}
     workspaceId={workspaceId} undoId={latestSwapUndoId} onUndone={refreshAfterSwapUndo}
     onReviewLatest={() => { void refreshAfterSwapUndo().catch((err: unknown) => setError(operationError(err, copy.loadFailed))); }} />;
+  const moveDates = dates.filter((date) => date >= localDateString());
+  const openMealMove = hasPlan && !draftNeedsSave && !reviewingDraft && !staleConflict && !staleSwapIntent && moveDates.length
+    ? (source: PrepSlot, destination?: PrepSlot) => { setMealMoveSaved(false); setMealMove({ source, destination }); }
+    : undefined;
+
+  function applyMealMove(moved: PlanDraft, destination: PrepSlot, undoId?: string) {
+    const visible = new Set(dates);
+    const scoped = {
+      ...moved,
+      occurrences: moved.occurrences.filter((meal) => visible.has(meal.date)),
+      unresolved: moved.unresolved.filter((gap) => visible.has(gap.date)),
+    };
+    setDraft(scoped);
+    setSavedDraft(scoped);
+    setLatestSwapUndoId(undoId);
+    setAppliedReview(undefined);
+    setSwapFeedback(undefined);
+    setMealMoveSaved(true);
+    setError("");
+    setPrepNeedsRefresh(true);
+    closeMealMove();
+    updateSelectedDate(destination.date);
+    void refreshPrep(moved.currentRevision);
+    requestAnimationFrame(() => document.getElementById(weekMealId(destination))?.focus({ preventScroll: true }));
+  }
   const openSwap = (date: string, slotName: string, unlock = false) => {
     setSwapFeedback(undefined);
     setSwapDate(date);
@@ -638,16 +699,27 @@ export function WeekPage() {
   };
   const previousWeek = <button aria-label={t(copy.previousWeek)} className="week-round-button" type="button" onClick={() => changeWeek(-1)}><Previous aria-hidden="true" /></button>;
   const nextWeek = <button aria-label={t(copy.nextWeek)} className="week-round-button" type="button" onClick={() => changeWeek(1)}><Next aria-hidden="true" /></button>;
-  const replan = hasPlan && <button type="button" className={phoneMeals || boardMeals ? "week-primary-button" : "week-quiet-button"} data-testid={selectors.weekActions.replan} onClick={() => void makeWeekDraft()}>{t(copy.replan)}</button>;
+  const replan = hasPlan && <button type="button" className={phoneMeals || boardMeals ? "week-primary-button" : "week-quiet-button"} data-testid={selectors.weekActions.replan} disabled={generating || saving} onClick={() => void makeWeekDraft()}>{t(copy.replan)}</button>;
   const downloadLabel = t(exporting ? copy.exporting : copy.download);
   const iconDownload = phone || boardMeals;
-  const download = hasPlan && <button type="button" className="week-quiet-button week-download-button" onClick={() => void downloadPDF()} disabled={exporting || !draft} aria-label={iconDownload ? downloadLabel : undefined} title={iconDownload ? downloadLabel : undefined}>{iconDownload ? <Download aria-hidden="true" /> : downloadLabel}</button>;
-  const save = draftNeedsSave && <button type="button" className="week-primary-button week-save-button" data-testid={selectors.weekActions.save} onClick={() => void saveWeek()} disabled={saving || staleConflict || Boolean(staleSwapIntent) || !draft || requiredNutritionConflict}>{t(saving ? copy.saving : copy.save)}</button>;
+  const download = hasPlan && <div className="week-download-button">
+    <details className="week-pdf-picker">
+      <summary className="week-quiet-button" aria-label={iconDownload ? downloadLabel : undefined} title={iconDownload ? downloadLabel : undefined}>
+        {iconDownload ? <Download aria-hidden="true" /> : downloadLabel}
+      </summary>
+      <div className="week-pdf-options">
+        <button type="button" disabled={exporting || !draft} onClick={(event) => void downloadPDF("A4", event.currentTarget)}>{t(strings.groceries.pdfA4)}</button>
+        <button type="button" disabled={exporting || !draft} onClick={(event) => void downloadPDF("LETTER", event.currentTarget)}>{t(strings.groceries.pdfLetter)}</button>
+      </div>
+    </details>
+  </div>;
+  const save = draftNeedsSave && <button type="button" className="week-primary-button week-save-button" data-testid={selectors.weekActions.save} onClick={() => void saveWeek()} disabled={generating || saving || staleConflict || Boolean(staleSwapIntent) || !draft || requiredNutritionConflict || requiredBudgetConflict}>{t(saving ? copy.saving : copy.save)}</button>;
   const staleSwapAlert = staleSwapIntent && staleSwapError && <p role="alert" ref={staleSwapAlertRef} tabIndex={-1} className="rounded-md border border-app-danger bg-app-surface-muted p-3 text-sm text-app-danger">{staleSwapError}</p>;
   const scheduledDrafts = workspaceId && <WeeklyDraftControls workspaceId={workspaceId} preventReview={draftNeedsSave || state !== "ready"} onReview={reviewScheduledDraft} />;
   const summary = <div className="week-summary" aria-label={t(copy.summary)}>
-    <span><Trans t={t} i18nKey={copy.assignedMeals} values={{ countText: formatNumber(occurrenceCount) }} components={{ count: <strong /> }} /></span>
-    <span><Trans t={t} i18nKey={copy.intentionallyOpen} values={{ countText: formatNumber(openCount) }} components={{ count: <strong /> }} /></span>
+    <span><Trans t={t} i18nKey={copy.assignedMeals} count={occurrenceCount} values={{ countText: formatNumber(occurrenceCount) }} components={{ count: <strong /> }} /></span>
+    <span><Trans t={t} i18nKey={copy.intentionallyOpen} count={openCount} values={{ countText: formatNumber(openCount) }} components={{ count: <strong /> }} /></span>
+    {socialCount > 0 && <span>{t(copy.daySocial, { count: socialCount, countText: formatNumber(socialCount) })}</span>}
     <span><Trans t={t} i18nKey={copy.lockedCount} values={{ countText: formatNumber(lockedCount) }} components={{ count: <strong /> }} /></span>
     <Link to={groceriesPath(workspaceId, dates[0] ?? "", dates[6] ?? "")}>{t(copy.reviewGroceries)} <Next aria-hidden="true" /></Link>
   </div>;
@@ -660,12 +732,87 @@ export function WeekPage() {
     </button>)}
   </nav>;
 
+  const staleReview = staleConflict && <section className={`week-stale-review${staleSwapIntent ? " has-swap" : ""}`} aria-label={t(copy.staleRegion)}>
+      <header><h1 id="week-review-heading" tabIndex={-1} ref={staleTitle}>{t(copy.draftRetained)}</h1>
+        {staleSwapIntent && remoteDraft && savedDraft && <p>{t(copy.staleSwapRevisions, { draft: formatNumber(savedDraft.currentRevision), current: formatNumber(remoteDraft.currentRevision) })}</p>}
+      </header>
+      <div className="week-stale-banner">
+        <Info aria-hidden="true" />
+        <div><strong>{t(copy.changedWhileReviewing)}</strong><p>{t(staleSwapIntent ? copy.swapUnapplied : copy.staleHelp)}</p></div>
+      </div>
+      {!remoteDraft && <button type="button" className="week-primary-button" disabled={refreshingConflict} onClick={() => void reviewLatestWeek()}>{t(refreshingConflict ? copy.loadingLatest : copy.reviewLatest)}</button>}
+      {remoteDraft && <div className="week-stale-diffs">
+        <section className="week-stale-draft">
+          <h2>{t(copy.keepConsidering)}</h2>
+          {!staleSwapIntent && <p>{t(copy.localDraft)}</p>}
+          <ChangeList changes={describeWeekChanges(savedDraft, draft, staleSwapIntent ? formatShortDate : undefined)} empty={t(copy.noLocalChanges)} />
+        </section>
+        <section className="week-stale-latest">
+          <h2 tabIndex={-1} ref={latestChangesTitle}>{t(copy.reviewWhatChanged)}</h2>
+          {!staleSwapIntent && <p>{t(copy.latestChanges)}</p>}
+          <ChangeList changes={describeWeekChanges(savedDraft, remoteDraft, staleSwapIntent ? formatShortDate : undefined)} empty={t(copy.onlyRevisionChanged)} />
+          {mergeConflicts.length ? <div><p>{t(staleSwapIntent ? copy.swapOverlap : copy.mergeConflict)}</p>{!staleSwapIntent && <ul>{mergeConflicts.map((item) => <li key={item}>{item}</li>)}</ul>}</div> : <p>{t(copy.mergeAvailable)}</p>}
+          {staleSwapAlert}
+          <div className="week-stale-actions">
+            {!mergeConflicts.length && mergeCandidate && <button type="button" className="week-primary-button" onClick={keepMergedDraft}>{t(copy.rebase)}</button>}
+            {staleSwapIntent && mergeConflicts.length > 0 && <button type="button" className="week-primary-button" disabled={refreshingConflict} onClick={() => void reviewStaleSwapAgain(remoteDraft)}>{t(copy.reviewChangedSwap)}</button>}
+            <button type="button" className="week-quiet-button" disabled={refreshingConflict} onClick={useLatestWeek}>{t(staleSwapIntent ? strings.actions.keepPlan : copy.useLatest)}</button>
+            <button type="button" className="week-quiet-button" disabled={refreshingConflict} onClick={() => { setSavedDraft(remoteDraft); setDraft(remoteDraft); setHasPlan(remoteHasPlan); setSavedMealEligibility(remoteMealEligibility); setStaleConflict(false); setRemoteDraft(undefined); setMergeConflicts([]); setStaleSwapIntent(undefined); void makeWeekDraft(remoteDraft); }}>{t(copy.replanLatest)}</button>
+          </div>
+        </section>
+      </div>}
+      {!remoteDraft && staleSwapAlert}
+      {staleSwapIntent && staleSwapIntent.shoppingChanges.length > 0 && <details className="week-swap-detail">
+        <summary>{t(copy.staleShoppingTitle)}</summary>
+        <p>{t(copy.staleSwapHelp)}</p>
+        <ul className="week-swap-facts">{staleSwapIntent.shoppingChanges.map(({ key, before, after }) => {
+          const line = after ?? before;
+          return line && <li key={key}>{t(before && after ? copy.shoppingChanged : after ? copy.shoppingAdded : copy.shoppingRemoved)} {t(copy.shoppingHistoricalLine, shoppingFacts(line))}</li>;
+        })}</ul>
+      </details>}
+    </section>;
+  const appliedReceipt = draft && appliedReview && appliedReview.changes.length > 0 && <section className="week-applied-review" data-testid={selectors.weekActions.applied} aria-label={t(copy.savedChangesRegion)}>
+      <header className="week-applied-header">
+        <CheckCircle2 aria-hidden="true" />
+        <div><h1 id="week-review-heading" ref={appliedTitle} tabIndex={-1}>{appliedHeading}</h1>
+        <p>{t(copy.appliedRevision, { revision: formatNumber(draft.currentRevision) })}</p></div>
+      </header>
+      <div className="week-applied-summary">
+        <h2>{t(copy.planAfterChoice)}</h2>
+        <AppliedMealChanges changes={appliedReview.changes} swapDraft={appliedReview.shoppingChanges ? draft : undefined} />
+        {Boolean(appliedReview.locked?.length) && <ul className="week-applied-locked">
+          {appliedReview.locked?.map((meal) => <li key={`${meal.date}:${meal.slotName}`}>{formatShortDate(meal.date)} · {mealSlotLabel(meal.slotName ?? "meal")} · {meal.recipeName} <small>{t(copy.locked)}</small></li>)}
+        </ul>}
+      </div>
+      <aside>
+        <h2>{t(copy.reviewWhatFollows)}</h2>
+        <div className="week-applied-actions">
+          <Link className="week-primary-button" to={groceriesPath(workspaceId, dates[0] ?? "", dates[6] ?? "")}>{t(appliedReview.shoppingChanges?.length ? copy.reviewGroceryChanges : copy.reviewGroceries)} <Next aria-hidden="true" /></Link>
+          {swapUndo}
+        </div>
+        {appliedReview.shoppingChanges && appliedReview.shoppingChanges.length > 0 && <details className="week-swap-detail">
+          <summary>{t(copy.savedShoppingLines, { countText: formatNumber(appliedReview.shoppingChanges.length) })}</summary>
+          <ul className="week-swap-facts">{appliedReview.shoppingChanges.map(({ key, before, after }) => {
+            const line = after ?? before;
+            return line && <li key={key}><strong>{t(before && after ? copy.shoppingChanged : after ? copy.shoppingAdded : copy.shoppingRemoved)} {line.label}</strong>
+              <p>{t(copy.shoppingLine, shoppingFacts(line))}</p></li>;
+          })}</ul>
+        </details>}
+        <p>{t(copy.savedGroceryHelp)}</p>
+      </aside>
+    </section>;
+  const leadReview = state === "ready" && (staleReview || appliedReceipt);
+  const WeekHeading = leadReview ? "h2" : "h1";
+
   return (
-    <section data-testid={selectors.pages.week} aria-labelledby="week-heading" className={`week-page flex flex-col gap-6${phoneMeals ? " is-phone-meals" : phone ? " is-phone-evidence" : ""}${boardMeals ? " is-board-meals" : desktopWeek ? " is-desktop-evidence" : ""}`}>
+    <section data-testid={selectors.pages.week} aria-labelledby={leadReview ? "week-review-heading" : "week-heading"} className={`week-page flex flex-col gap-6${phoneMeals ? " is-phone-meals" : phone ? " is-phone-evidence" : ""}${boardMeals ? " is-board-meals" : desktopWeek ? " is-desktop-evidence" : ""}`}>
+      {leadReview}
       <header className="week-page-heading">
         <div className="week-heading-title">
-          <h1 id="week-heading" ref={weekHeading} tabIndex={-1}>{t(copy.heading)}</h1>
-          <p aria-live={phone ? "polite" : undefined}>{rangeLabel} · {t(hasPlan ? copy.savedPlan : copy.draftWeek)}</p>
+          <WeekHeading id="week-heading" ref={weekHeading} tabIndex={-1}>{t(copy.heading)}</WeekHeading>
+          <p aria-live={phone ? "polite" : undefined}>
+            {rangeLabel}{state === "ready" && ` · ${t(hasPlan ? copy.savedPlan : copy.draftWeek)}`}
+          </p>
         </div>
         {phone ? <>
           <div className="week-phone-stepper">{previousWeek}{nextWeek}</div>
@@ -687,77 +834,20 @@ export function WeekPage() {
         <article className="week-empty">
           <h2>{t(copy.noSavedMealsHeading)}</h2>
           <p>{t(copy.emptyHelp)}</p>
-          <button type="button" className="week-primary-button" onClick={() => void makeWeekDraft()}>{t(copy.planMyWeek)}</button>
+          <button type="button" className="week-primary-button" disabled={generating} onClick={() => void makeWeekDraft()}>{t(copy.planMyWeek)}</button>
         </article>
       )}
       {state === "ready" && draft && (
         <>
           {!phone && view === "meals" && summary}
           {reviewingDraft && <WeekReview draft={draft} saved={savedDraft} />}
+          {view !== "nutrition" && <WeekCheckoutBudget key={dates[0]} busy={generating || saving} onDraft={(budget) => void makeWeekDraft(savedDraft, budget)} />}
+          {checkoutBudget && <WeekCheckoutBudgetReview review={checkoutBudget} stale={checkoutBudgetStale}
+            busy={generating || saving} onRetry={() => void makeWeekDraft()} onUsePreference={() => void makeWeekDraft(savedDraft, null)} />}
           {reviewingDraft && draft.evaluation?.evidenceGaps?.map((gap) => <p key={gap} className="text-sm text-app-muted">{evidenceGap(gap)}</p>)}
           {reviewingDraft && draft.nutritionFit && <PlanNutritionReview days={draft.nutritionFit} />}
           {!appliedReview?.changes.length && swapUndo}
-          {appliedReview && appliedReview.changes.length > 0 && <section className="week-applied-review" data-testid={selectors.weekActions.applied} aria-label={t(copy.savedChangesRegion)}>
-            <header className="week-applied-header">
-              <CheckCircle2 aria-hidden="true" />
-              <div><h2 ref={appliedTitle} tabIndex={-1}>{appliedHeading}</h2>
-              <p>{t(copy.appliedRevision, { revision: formatNumber(draft.currentRevision) })}</p></div>
-            </header>
-            <div className="week-applied-summary">
-              <h3>{t(copy.planAfterChoice)}</h3>
-              <AppliedMealChanges changes={appliedReview.changes} swapDraft={appliedReview.shoppingChanges ? draft : undefined} />
-              {Boolean(appliedReview.locked?.length) && <ul className="week-applied-locked">
-                {appliedReview.locked?.map((meal) => <li key={`${meal.date}:${meal.slotName}`}>{formatShortDate(meal.date)} · {mealSlotLabel(meal.slotName ?? "meal")} · {meal.recipeName} <small>{t(copy.locked)}</small></li>)}
-              </ul>}
-            </div>
-            <aside>
-              <h3>{t(copy.reviewWhatFollows)}</h3>
-              <div className="week-applied-actions">
-                <Link className="week-primary-button" to={groceriesPath(workspaceId, dates[0] ?? "", dates[6] ?? "")}>{t(appliedReview.shoppingChanges?.length ? copy.reviewGroceryChanges : copy.reviewGroceries)} <Next aria-hidden="true" /></Link>
-                {swapUndo}
-              </div>
-              {appliedReview.shoppingChanges && appliedReview.shoppingChanges.length > 0 && <details className="week-swap-detail">
-                <summary>{t(copy.savedShoppingLines, { countText: formatNumber(appliedReview.shoppingChanges.length) })}</summary>
-                <ul className="week-swap-facts">{appliedReview.shoppingChanges.map(({ key, before, after }) => {
-                  const line = after ?? before;
-                  return line && <li key={key}><strong>{t(before && after ? copy.shoppingChanged : after ? copy.shoppingAdded : copy.shoppingRemoved)} {line.label}</strong>
-                    <p>{t(copy.shoppingLine, shoppingFacts(line))}</p></li>;
-                })}</ul>
-              </details>}
-              <p>{t(copy.savedGroceryHelp)}</p>
-            </aside>
-          </section>}
           {swapFeedback && <SwapFeedback key={`${swapFeedback.date}:${swapFeedback.slotName}:${swapFeedback.recipeId}`} workspaceId={workspaceId} meal={swapFeedback} onDismiss={() => setSwapFeedback(undefined)} />}
-          {staleConflict && <section className={`week-stale-review${staleSwapIntent ? " has-swap" : ""}`} aria-label={t(copy.staleRegion)}>
-            <header><h2 tabIndex={-1} ref={staleTitle}>{t(copy.draftRetained)}</h2>
-              {staleSwapIntent && remoteDraft && savedDraft && <p>{t(copy.staleSwapRevisions, { draft: formatNumber(savedDraft.currentRevision), current: formatNumber(remoteDraft.currentRevision) })}</p>}
-            </header>
-            <div className="week-stale-banner"><strong>{t(copy.changedWhileReviewing)}</strong><p>{t(staleSwapIntent ? copy.swapUnapplied : copy.staleHelp)}</p></div>
-            {!remoteDraft && <button type="button" className="week-primary-button" disabled={refreshingConflict} onClick={() => void reviewLatestWeek()}>{t(refreshingConflict ? copy.loadingLatest : copy.reviewLatest)}</button>}
-            {remoteDraft && <>
-              <div className="week-stale-diffs">
-                <div><h3>{t(copy.keepConsidering)}</h3>{!staleSwapIntent && <p>{t(copy.localDraft)}</p>}<ChangeList changes={describeWeekChanges(savedDraft, draft, staleSwapIntent ? formatShortDate : undefined)} empty={t(copy.noLocalChanges)} /></div>
-                <div><h3 tabIndex={-1} ref={latestChangesTitle}>{t(copy.reviewWhatChanged)}</h3>{!staleSwapIntent && <p>{t(copy.latestChanges)}</p>}<ChangeList changes={describeWeekChanges(savedDraft, remoteDraft, staleSwapIntent ? formatShortDate : undefined)} empty={t(copy.onlyRevisionChanged)} /></div>
-              </div>
-              {mergeConflicts.length ? <div><p>{t(staleSwapIntent ? copy.swapOverlap : copy.mergeConflict)}</p>{!staleSwapIntent && <ul>{mergeConflicts.map((item) => <li key={item}>{item}</li>)}</ul>}</div> : <p>{t(copy.mergeAvailable)}</p>}
-              {staleSwapAlert}
-              <div className="week-stale-actions">
-                {!mergeConflicts.length && mergeCandidate && <button type="button" className="week-primary-button" onClick={keepMergedDraft}>{t(copy.rebase)}</button>}
-                {staleSwapIntent && mergeConflicts.length > 0 && <button type="button" className="week-primary-button" disabled={refreshingConflict} onClick={() => void reviewStaleSwapAgain(remoteDraft)}>{t(copy.reviewChangedSwap)}</button>}
-                <button type="button" className="week-quiet-button" disabled={refreshingConflict} onClick={useLatestWeek}>{t(staleSwapIntent ? strings.actions.keepPlan : copy.useLatest)}</button>
-                <button type="button" className="week-quiet-button" disabled={refreshingConflict} onClick={() => { setSavedDraft(remoteDraft); setDraft(remoteDraft); setHasPlan(remoteHasPlan); setSavedMealEligibility(remoteMealEligibility); setStaleConflict(false); setRemoteDraft(undefined); setMergeConflicts([]); setStaleSwapIntent(undefined); void makeWeekDraft(remoteDraft); }}>{t(copy.replanLatest)}</button>
-              </div>
-            </>}
-            {!remoteDraft && staleSwapAlert}
-            {staleSwapIntent && staleSwapIntent.shoppingChanges.length > 0 && <details className="week-swap-detail">
-              <summary>{t(copy.staleShoppingTitle)}</summary>
-              <p>{t(copy.staleSwapHelp)}</p>
-              <ul className="week-swap-facts">{staleSwapIntent.shoppingChanges.map(({ key, before, after }) => {
-                const line = after ?? before;
-                return line && <li key={key}>{t(before && after ? copy.shoppingChanged : after ? copy.shoppingAdded : copy.shoppingRemoved)} {t(copy.shoppingHistoricalLine, shoppingFacts(line))}</li>;
-              })}</ul>
-            </details>}
-          </section>}
           {staleSwapIntent && !staleConflict && <section className="week-stale-review" aria-label={t(copy.swapNeedsReview)}>
             <h2>{t(copy.refreshSwapHeading)}</h2>
             <p>{t(copy.refreshSwapHelp)}</p>
@@ -803,6 +893,7 @@ export function WeekPage() {
                 planRevision={draft.currentRevision}
                 onSelectDate={updateSelectedDate}
                 onSwap={openSwap}
+                onMove={openMealMove}
                 onToggleLock={toggleLock}
                 onSkip={skipOccurrence}
               />}
@@ -820,6 +911,7 @@ export function WeekPage() {
                 supplements={supplements}
                 catalog={catalog}
                 onSwap={openSwap}
+                onMove={openMealMove}
                 onToggleLock={toggleLock}
                 onSkip={skipOccurrence}
               />}
@@ -875,6 +967,12 @@ export function WeekPage() {
           {view !== "meals" && summary}
         </>
       )}
+      {mealMoveSaved && <p role="status" className="sr-only">{t(strings.mealMove.saved)}</p>}
+      {mealMove && savedDraft && <MealMoveDialog
+        workspaceId={workspaceId} saved={savedDraft} source={mealMove.source} initialDestination={mealMove.destination}
+        dates={moveDates} slotNames={slotNames} onClose={closeMealMove} onApplied={applyMealMove}
+        onRefresh={() => { closeMealMove(); void refreshAfterSwapUndo().catch((err: unknown) => setError(operationError(err, copy.loadFailed))); }}
+      />}
       {swapDate && (<>
         <div className="today-swap-backdrop" aria-hidden="true" />
         <div role="dialog" aria-labelledby="swap-heading" aria-modal="true" className={`today-swap-sheet week-swap-dialog${swapPreview && (unlockSelected || swapNeedsImpactReview) ? " is-impact-review" : ""}`}>
@@ -918,6 +1016,7 @@ interface WeekOccurrenceActions {
   mealContext: { firstDate: string; lastDate: string; batches?: Map<string, WeekBatchAllocation>; prepMeals: Map<string, PrepMeal> };
   allowPriorities: boolean;
   onSwap: (date: string, slotName: string, unlock?: boolean) => void;
+  onMove?: (source: PrepSlot, destination?: PrepSlot) => void;
   onToggleLock: (date: string, slotName: string) => void;
   onSkip: (date: string, slotName: string) => void;
 }
@@ -926,13 +1025,18 @@ function WeekMealArt({ workspaceId, item, className, featured = false }: { works
   return <MealMediaFrame workspaceId={workspaceId} recipeId={item?.recipeId} recipeRevision={item?.recipeRevision} className={className} label={item?.recipeName ?? ""} fallbackText="" thumbnailOnly={!featured} decorative />;
 }
 
-function MealOccurrence({ item, unresolved, planRevision, phone = false, board = false, ...actions }: { item: PlanDraft["occurrences"][number]; unresolved?: PlanDraft["unresolved"][number]; planRevision: bigint; phone?: boolean; board?: boolean } & WeekOccurrenceActions) {
+function MealOccurrence({ item, unresolved, planRevision, phone = false, board = false, onDragMeal, onDragEnd, ...actions }: {
+  item: PlanOccurrence; unresolved?: PlanDraft["unresolved"][number]; planRevision: bigint; phone?: boolean; board?: boolean;
+  onDragMeal?: (event: DragEvent<HTMLElement>, source: PrepSlot) => void; onDragEnd?: () => void;
+} & WeekOccurrenceActions) {
   const { t } = useTranslation();
   const date = item.date;
   const slotName = item.slotName ?? "meal";
   const mealSlot = { date, slotName };
   const id = weekMealId(mealSlot);
-  const open = item.mode === "open" && !item.recipeId;
+  const canMove = Boolean(actions.onMove && item.recipeId && item.recipeRevision && !item.locked && date >= localDateString());
+  const controlledLabel = userControlledSlotLabel(item);
+  const open = controlledLabel === copy.openSlotHeading;
   const finding = actions.savedMealEligibility?.findings.find((entry) =>
     entry.date === date && entry.slotName === slotName && entry.recipeId === item.recipeId
     && Number(entry.recipeRevision) === (item.recipeRevision ?? 0));
@@ -959,8 +1063,8 @@ function MealOccurrence({ item, unresolved, planRevision, phone = false, board =
   const featured = phone && slotName.toLowerCase() === "dinner" && Boolean(item.recipeId);
   const description = <>
     <span className="week-meal-slot">{mealSlotLabel(slotName)}</span>
-    <strong>{item.recipeName || t(open ? copy.openSlotHeading : copy.recipeUnselected)}</strong>
-    {!open && <span className="week-meal-meta">{batch
+    <strong>{item.recipeName || t(controlledLabel ?? copy.recipeUnselected)}</strong>
+    {!controlledLabel && <span className="week-meal-meta">{batch
       ? t(batch.ownPortions ? copy.batchAllocation : copy.plannedBatch, { yield: portions(batch.yield), amount: batch.ownPortions, slot: mealSlotLabel(slotName) })
       : <>
         {item.quantity ? portions(item.quantity) : t(copy.unknownPortions)}
@@ -968,7 +1072,7 @@ function MealOccurrence({ item, unresolved, planRevision, phone = false, board =
         {!source && item.leftoverSourceDate && <> · {t(copy.leftoversFrom, { date: formatShortDate(item.leftoverSourceDate) })}</>}
       </>}
     </span>}
-    {(item.locked || open || !item.recipeId) && <span className={`week-meal-status${item.locked ? " is-locked" : ""}`}>{t(item.locked ? copy.locked : open ? copy.openSlot : copy.chooseMeal)}</span>}
+    {(item.locked || open || (!item.recipeId && !controlledLabel)) && <span className={`week-meal-status${item.locked ? " is-locked" : ""}`}>{t(item.locked ? copy.locked : open ? copy.openSlot : copy.chooseMeal)}</span>}
   </>;
   const review = finding ? <span className="week-meal-review">
           <strong>{t(savedPlanFindingStatusKey(finding.status))}</strong>
@@ -978,6 +1082,7 @@ function MealOccurrence({ item, unresolved, planRevision, phone = false, board =
         {recipePath && <Link to={recipePath}>{t(strings.weekPrep.openRecipe)}</Link>}
         <Link to={exploreSlotPath(date, slotName, planRevision, item.recipeId)}>{t(unresolved || finding ? copy.reviewOptions : copy.exploreOptions)}</Link>
         {item.recipeId && <button type="button" onClick={() => actions.onSwap(date, slotName, repairLock)}>{t(repairLock ? copy.unlockAndReview : copy.swapMeal)}</button>}
+        {canMove && <button type="button" onClick={() => actions.onMove?.(mealSlot)}>{t(strings.mealMove.title)}</button>}
         {!open && item.recipeId && <button type="button" onClick={() => actions.onToggleLock(date, slotName)}>{t(item.locked ? copy.unlock : copy.lock)}</button>}
         {item.recipeId && <button type="button" onClick={() => actions.onSkip(date, slotName)}>{t(copy.skip)}</button>}
         {actions.allowPriorities && date >= localDateString() && isFlexibleMeal(item) &&
@@ -1005,7 +1110,11 @@ function MealOccurrence({ item, unresolved, planRevision, phone = false, board =
   </div>;
 
   return <>
-    <article id={id} tabIndex={-1} className={`week-meal-card${item.locked ? " is-locked" : ""}${featured ? " is-featured" : ""}${batch ? " has-batch-allocation" : ""}`} data-week-occurrence="">
+    {/* The Move meal button provides the keyboard and touch path. */}
+    {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+    <article id={id} tabIndex={-1} draggable={canMove && Boolean(onDragMeal)}
+      onDragStart={canMove && onDragMeal ? (event) => onDragMeal(event, mealSlot) : undefined} onDragEnd={onDragEnd}
+      className={`week-meal-card${item.locked ? " is-locked" : ""}${featured ? " is-featured" : ""}${batch ? " has-batch-allocation" : ""}`} data-week-occurrence="">
       {(!board || item.recipeId) && <WeekMealArt workspaceId={actions.workspaceId} item={item} className="week-meal-art" featured={featured} />}
       {phone || board ? <details className="week-meal-disclosure">
         <summary><span className="week-meal-copy">{description}</span><ChevronDown aria-hidden="true" /></summary>
@@ -1030,6 +1139,18 @@ function WeekBoard({ dates, slotNames, occurrences, unresolved, selectedDate, on
   onSelectDate: (date: string) => void;
 } & WeekOccurrenceActions) {
   const { t } = useTranslation();
+  const [dragSource, setDragSource] = useState<PrepSlot>();
+  const [dragDestination, setDragDestination] = useState<PrepSlot>();
+  const endDrag = () => { setDragSource(undefined); setDragDestination(undefined); };
+  const startDrag = (event: DragEvent<HTMLElement>, source: PrepSlot) => {
+    if (event.target instanceof Element && event.target.closest("a, button, input, select")) {
+      event.preventDefault();
+      return;
+    }
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("application/vnd.nooch.meal-slot", weekMealId(source));
+    setDragSource(source);
+  };
   const slots = slotNames.length ? slotNames : ["dinner"];
   return (
     <div className="week-board-wrap">
@@ -1040,7 +1161,22 @@ function WeekBoard({ dates, slotNames, occurrences, unresolved, selectedDate, on
           {dates.map((date) => {
             const item = occurrences.find((occurrence) => occurrence.date === date && (occurrence.slotName ?? "meal") === slot);
             const unresolvedItem = unresolved.find((entry) => entry.date === date && (entry.slotName ? entry.slotName === slot : item ? entry.candidateIds?.includes(item.recipeId) : slot === slots[0]));
-            return <td key={date}>{item ? <MealOccurrence item={item} unresolved={unresolvedItem} board {...actions} /> : <div className="week-no-occurrence"><span>{unresolvedItem ? unresolvedMessage(unresolvedItem) : t(copy.noMealChosen)}</span><Link to={exploreSlotPath(date, slot, actions.planRevision, "")}>{t(copy.exploreSlot, { slot: mealSlotLabel(slot) })}</Link></div>}</td>;
+            const destination = { date, slotName: slot };
+            const dropReady = dragSource && !sameMealSlot(dragSource, destination) && !item?.locked && date >= localDateString();
+            return <td key={date}
+              data-meal-drop-ready={dropReady && dragDestination && sameMealSlot(dragDestination, destination) || undefined}
+              onDragOver={dropReady ? (event) => {
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+                if (!dragDestination || !sameMealSlot(dragDestination, destination)) setDragDestination(destination);
+              } : undefined}
+              onDragLeave={() => { if (dragDestination && sameMealSlot(dragDestination, destination)) setDragDestination(undefined); }}
+              onDrop={dropReady ? (event) => {
+                event.preventDefault();
+                actions.onMove?.(dragSource, destination);
+                endDrag();
+              } : undefined}
+            >{item ? <MealOccurrence item={item} unresolved={unresolvedItem} board onDragMeal={startDrag} onDragEnd={endDrag} {...actions} /> : <div className="week-no-occurrence"><span>{unresolvedItem ? unresolvedMessage(unresolvedItem) : t(copy.noMealChosen)}</span><Link to={exploreSlotPath(date, slot, actions.planRevision, "")}>{t(copy.exploreSlot, { slot: mealSlotLabel(slot) })}</Link></div>}</td>;
           })}
         </tr>)}</tbody>
       </table>
@@ -1067,13 +1203,15 @@ function WeekAgenda({ dates, occurrences, unresolved, selectedDate, supplements,
         const unresolvedItem = unresolvedItems[0];
         const unassignedWarnings = unresolvedItems.filter((entry) => !items.some((item) => entry.slotName ? entry.slotName === (item.slotName ?? "meal") : entry.candidateIds?.includes(item.recipeId)));
         const assignedCount = items.filter((item) => Boolean(item.recipeId)).length;
-        const openCount = items.filter((item) => item.mode === "open" && !item.recipeId).length;
-        const toChooseCount = items.length - assignedCount - openCount;
+        const openCount = items.filter((item) => userControlledSlotLabel(item) === copy.openSlotHeading).length;
+        const socialCount = items.filter((item) => userControlledSlotLabel(item) === copy.socialMealHeading).length;
+        const toChooseCount = items.length - assignedCount - openCount - socialCount;
         const scheduled = supplements.filter((item) => scheduleAppliesOnLocalDate(item, date));
         return <li key={date} className={selectedDate === date ? "is-selected" : ""}>
-          <header><time dateTime={date}>{formatLongDate(date)}</time><div className="week-day-heading-meta"><span className={`week-day-count${assignedCount && !openCount && !toChooseCount ? " is-assigned-only" : ""}`}>{items.length ? [
+          <header><time dateTime={date}>{formatLongDate(date)}</time><div className="week-day-heading-meta"><span className={`week-day-count${assignedCount === items.length && assignedCount ? " is-assigned-only" : ""}`}>{items.length ? [
             t(copy.dayAssigned, { countText: formatNumber(assignedCount) }),
             openCount && t(copy.dayOpen, { countText: formatNumber(openCount) }),
+            socialCount && t(copy.daySocial, { count: socialCount, countText: formatNumber(socialCount) }),
             toChooseCount && t(copy.dayToChoose, { countText: formatNumber(toChooseCount) }),
           ].filter(Boolean).join(" · ") : t(unresolvedItem ? copy.needsChoice : copy.noSavedMeals)}</span><span className="week-day-full-day">{t(copy.fullDay)}</span></div></header>
           {items.length ? items.map((item) => <MealOccurrence key={`${date}-${item.slotName}`} item={item} unresolved={unresolvedItems.find((entry) => entry.slotName ? entry.slotName === (item.slotName ?? "meal") : entry.candidateIds?.includes(item.recipeId))} planRevision={planRevision} phone={phone} {...actions} />) : unresolvedItems.length ? <div className="week-unresolved-day-list">{unresolvedItems.map((entry) => { const slot = entry.slotName || "dinner"; return <p key={`${entry.date}-${slot}-${entry.code}`}>{t(copy.warningLine, { subject: entry.slotName ? mealSlotLabel(entry.slotName) : t(copy.needsChoice), message: unresolvedMessage(entry) })} <Link to={exploreSlotPath(date, slot, planRevision, entry.candidateIds?.[0] ?? "")}>{t(copy.exploreSlot, { slot: mealSlotLabel(slot) })}</Link></p>; })}</div> : <p>{t(copy.noMealForDate)} <Link to={exploreSlotPath(date, "dinner", planRevision, "")}>{t(copy.exploreSlot, { slot: mealSlotLabel("dinner") })}</Link></p>}
@@ -1082,7 +1220,7 @@ function WeekAgenda({ dates, occurrences, unresolved, selectedDate, supplements,
             <header><strong>{t(copy.supplements)}</strong><span>{t(copy.optional)}</span></header>
             {scheduled.length ? scheduled.map((item) => <p key={`${item.id}:${item.revision}`}>{scheduledSupplementNutrients(item, catalog).map((contribution, index) => <span key={`${contribution.nutrientId}:${index}`}>{index > 0 ? "; " : ""}{t(copy.supplementDose, {
                   product: contribution.productName, dose: item.dose, unit: item.doseUnit, contribution: supplementContribution(contribution),
-                })}</span>)}</p>) : <p>{t(copy.noSupplements)}</p>}
+                })}</span>)}{Boolean(item.localTimes.length) && <> · {formatList(item.localTimes)}</>}</p>) : <p>{t(copy.noSupplements)}</p>}
             <small>{t(copy.scheduleOnly)}</small>
           </section>
         </li>;
@@ -1134,7 +1272,7 @@ function mergeWeekDraft(base: PlanDraft, mine: PlanDraft, latest: PlanDraft): { 
       const [date = "", code = ""] = key.split("|", 2);
       return `${reviewDate(date)} · ${code}`;
     });
-  return { draft: { ...latest, occurrences, unresolved }, conflicts };
+  return { draft: { ...latest, occurrences, unresolved, checkoutBudget: mine.checkoutBudget }, conflicts };
 }
 
 function AppliedMealChanges({ changes, swapDraft }: { changes: WeekChange[]; swapDraft?: PlanDraft }) {

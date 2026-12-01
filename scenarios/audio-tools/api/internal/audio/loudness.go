@@ -40,21 +40,7 @@ func NormalizeMeasured(ctx context.Context, audio []byte, format, method string,
 	}
 	switch method {
 	case "peak", "rms":
-		// dynaudnorm is not an EBU R128 filter, so the produced output is
-		// measured separately (best-effort) instead of trusting a target.
-		filter := "dynaudnorm"
-		if method == "rms" {
-			filter = "dynaudnorm=g=15"
-		}
-		args := append(rawPCMInputArgs(format), "-i", "pipe:0",
-			"-af", filter,
-			"-f", muxerFor(outFormat), "pipe:1",
-		)
-		out, err := runFfmpeg(ctx, audio, args...)
-		if err != nil {
-			return nil, 0, err
-		}
-		return out, measureIntegratedLoudness(ctx, out), nil
+		return normalizeSampleLevel(ctx, audio, format, method, outFormat)
 	default: // ebu r128 (including the unspecified/default method)
 		lufs := targetLUFS
 		if lufs == 0 {
@@ -70,6 +56,75 @@ func NormalizeMeasured(ctx context.Context, audio []byte, format, method string,
 		}
 		return normalizeTwoPass(ctx, audio, lufs, format, outFormat)
 	}
+}
+
+const (
+	normalizePeakDBFS = -1.0
+	normalizeRMSDBFS  = -18.0
+)
+
+// normalizeSampleLevel applies one gain across all samples and channels.
+// High crest factor material is peak-limited by reducing that common gain.
+func normalizeSampleLevel(ctx context.Context, audio []byte, format, method, outFormat string) ([]byte, float64, error) {
+	inputArgs := append(rawPCMInputArgs(format), "-i", "pipe:0")
+	var outputGeometry string
+	if outFormat == "pcm_s16le" {
+		// Raw output has no header. Analyze and encode the same canonical
+		// mono mix so the selected gain applies to the samples we return.
+		outputGeometry = fmt.Sprintf("aformat=sample_fmts=dbl:sample_rates=%d:channel_layouts=mono,", CanonicalPCMSampleRate)
+	}
+	analysisArgs := append(inputArgs, "-af", outputGeometry+"astats=measure_perchannel=none:measure_overall=Peak_level+RMS_level",
+		"-f", "null", "-")
+	_, stderr, err := runFfmpegCapture(ctx, audio, analysisArgs...)
+	if err != nil {
+		return nil, 0, err
+	}
+	peak, rms, err := parseSampleLevels(stderr)
+	if err != nil {
+		return nil, 0, err
+	}
+	var gain float64
+	// Digital silence has no finite level. Encode it at unity gain.
+	if !math.IsInf(peak, -1) {
+		gain = normalizePeakDBFS - peak
+		if method == "rms" {
+			gain = math.Min(gain, normalizeRMSDBFS-rms)
+		}
+	}
+
+	filter := fmt.Sprintf("%svolume=%gdB:precision=double", outputGeometry, gain)
+	args := append(inputArgs, "-af", filter, "-f", muxerFor(outFormat), "pipe:1")
+	out, err := runFfmpeg(ctx, audio, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	return out, measureIntegratedLoudness(ctx, out, outFormat), nil
+}
+
+func parseSampleLevels(stderr []byte) (float64, float64, error) {
+	var peakText, rmsText string
+	for line := range strings.SplitSeq(string(stderr), "\n") {
+		source, stat, ok := strings.Cut(line, "] ")
+		if !ok || !strings.HasPrefix(source, "[Parsed_astats_") {
+			continue
+		}
+		name, value, _ := strings.Cut(stat, ": ")
+		switch name {
+		case "Peak level dB":
+			peakText = value
+		case "RMS level dB":
+			rmsText = value
+		}
+	}
+	peak, peakOK := finiteLoudness(peakText)
+	rms, rmsOK := finiteLoudness(rmsText)
+	if peakOK && rmsOK {
+		return peak, rms, nil
+	}
+	if strings.TrimSpace(peakText) == "-inf" && strings.TrimSpace(rmsText) == "-inf" {
+		return math.Inf(-1), math.Inf(-1), nil
+	}
+	return 0, 0, fmt.Errorf("%w: ffmpeg did not report usable peak and RMS levels", ErrFfmpegExec)
 }
 
 // normalizeTwoPass performs EBU R128 normalisation. Measurement failure
@@ -164,8 +219,8 @@ func validateLoudnormReport(report loudnormReport) error {
 // measureIntegratedLoudness reports the integrated loudness of encoded
 // audio, or 0 when it cannot be measured. Never fails a caller: the audio
 // it measures has already been produced successfully.
-func measureIntegratedLoudness(ctx context.Context, audio []byte) float64 {
-	report, err := measureInputLoudness(ctx, audio, "")
+func measureIntegratedLoudness(ctx context.Context, audio []byte, format string) float64 {
+	report, err := measureInputLoudness(ctx, audio, format)
 	if err != nil {
 		return 0
 	}

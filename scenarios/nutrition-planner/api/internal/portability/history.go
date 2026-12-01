@@ -8,15 +8,20 @@ import (
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/schedule"
 
+	"nutrition-planner/internal/catalog"
 	"nutrition-planner/internal/shopping"
+	"nutrition-planner/internal/supplement"
 )
 
 // WorkspaceHistory keeps purchase receipts, their stock effects, and measured
 // cooking sessions on one database snapshot.
 type WorkspaceHistory struct {
-	Shopping shopping.PersistedState
-	Stock    *StockSnapshot
-	Cooking  *CookingSnapshot
+	Shopping            shopping.PersistedState
+	Stock               *StockSnapshot
+	Cooking             *CookingSnapshot
+	CatalogRevisions    []catalog.Revision
+	SupplementSchedules []supplement.Schedule
+	SupplementIntakes   []supplement.Intake
 }
 
 func ReadWorkspaceHistory(ctx context.Context, db database.SQLTxExecutor, clock schedule.Clock, workspaceID string) (WorkspaceHistory, error) {
@@ -38,10 +43,27 @@ func ReadWorkspaceHistory(ctx context.Context, db database.SQLTxExecutor, clock 
 		return WorkspaceHistory{}, fmt.Errorf("read cooking history: %w", err)
 	}
 	cooking.CapturedAt = clock.Now().UTC()
+	catalogRevisions, err := catalog.NewSQLiteRepository(tx, clock).List(ctx, workspaceID)
+	if err != nil {
+		return WorkspaceHistory{}, fmt.Errorf("read catalog revisions: %w", err)
+	}
+	supplementSchedules, err := supplement.ListRevisionHistory(ctx, tx, workspaceID)
+	if err != nil {
+		return WorkspaceHistory{}, fmt.Errorf("read supplement schedule revisions: %w", err)
+	}
+	supplementIntakes, err := supplement.NewIntakeRepository(tx).List(ctx, workspaceID, "", "")
+	if err != nil {
+		return WorkspaceHistory{}, fmt.Errorf("read supplement intake history: %w", err)
+	}
 	if err := tx.Commit(); err != nil {
 		return WorkspaceHistory{}, err
 	}
-	return WorkspaceHistory{Shopping: shoppingState, Stock: stock, Cooking: cooking}, nil
+	return WorkspaceHistory{
+		Shopping: shoppingState, Stock: stock, Cooking: cooking,
+		CatalogRevisions:    append([]catalog.Revision{}, catalogRevisions...),
+		SupplementSchedules: supplementSchedules,
+		SupplementIntakes:   append([]supplement.Intake{}, supplementIntakes...),
+	}, nil
 }
 
 func workspaceHistoryOmissions(stock *StockSnapshot, cooking *CookingSnapshot) []string {

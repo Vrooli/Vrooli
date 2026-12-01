@@ -59,7 +59,7 @@ func (h *connectHandler) persistedReplayMeasurements(ctx context.Context, anchor
 }
 
 func replayMeasurements(report *evalv1.EvalReport) []trustfloor.ReplayMeasurement {
-	if report == nil || !report.GetQualityMeasured() {
+	if report == nil {
 		return nil
 	}
 	measurements := make([]trustfloor.ReplayMeasurement, 0, len(report.GetPerStrategy()))
@@ -67,18 +67,20 @@ func replayMeasurements(report *evalv1.EvalReport) []trustfloor.ReplayMeasuremen
 		// Provider promotion is cell-scoped. Historical rows with no strategy
 		// identity remain viewable in their report but cannot establish or
 		// contaminate a provider-cell trust verdict.
-		if row.GetEngineId() == "" || row.GetStrategy() == "" {
+		reason := persistedIncompleteReason(row)
+		if row.GetEngineId() == "" || row.GetStrategy() == "" || (!report.GetQualityMeasured() && reason == "") {
 			continue
 		}
 		measurement := trustfloor.ReplayMeasurement{
-			EngineID:       row.GetEngineId(),
-			ModelID:        row.GetModelId(),
-			Strategy:       row.GetStrategy(),
-			PolicyProfile:  row.GetPolicyProfile(),
-			WER:            row.GetWer(),
-			ReplayLane:     row.GetReplayLane(),
-			SafetyObserved: row.GetSafety() != nil,
-			SafetyPassed:   row.GetSafety().GetPassed(),
+			EngineID:         row.GetEngineId(),
+			ModelID:          row.GetModelId(),
+			Strategy:         row.GetStrategy(),
+			PolicyProfile:    row.GetPolicyProfile(),
+			WER:              row.GetWer(),
+			ReplayLane:       row.GetReplayLane(),
+			SafetyObserved:   row.GetSafety() != nil,
+			SafetyPassed:     row.GetSafety().GetPassed(),
+			IncompleteReason: reason,
 		}
 		for _, clip := range row.GetPerClip() {
 			measurement.ClipDurationsMS = append(measurement.ClipDurationsMS, clip.GetAudioDurationMs())
@@ -86,6 +88,34 @@ func replayMeasurements(report *evalv1.EvalReport) []trustfloor.ReplayMeasuremen
 		measurements = append(measurements, measurement)
 	}
 	return measurements
+}
+
+// Modern reports carry a count-only warning even under metrics-only retention.
+// Older private reports still expose per-clip errors, which also disqualify
+// the row. Never copy the error contents into the promotion verdict.
+func persistedIncompleteReason(row *evalv1.StrategyReport) string {
+	incomplete := row.GetVerdict() == trustfloor.ReplayIncompleteVerdict
+	for _, warning := range row.GetWarnings() {
+		if warning.GetCode() == trustfloor.ReplayIncompleteWarningCode {
+			incomplete = true
+			if trustfloor.IsReplayIncompleteReason(warning.GetMessage()) {
+				return warning.GetMessage()
+			}
+		}
+	}
+	failed := 0
+	for _, clip := range row.GetPerClip() {
+		if clip.GetError() != "" {
+			failed++
+		}
+	}
+	if failed > 0 {
+		return trustfloor.ReplayIncompleteReason(failed, len(row.GetPerClip()))
+	}
+	if incomplete {
+		return trustfloor.ReplayIncompleteMessage
+	}
+	return ""
 }
 
 func qualificationMeasurements(machineJSON []byte, items []intexp.QualificationEvidence) []trustfloor.QualificationMeasurement {

@@ -3,6 +3,7 @@ package supplement
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,6 +18,7 @@ type Schedule struct {
 	Dose              decimalx.Decimal
 	DoseUnit          string
 	Weekdays          []int
+	LocalTimes        []string
 	StartDate         string
 	EndDate           string
 	Paused            bool
@@ -24,20 +26,14 @@ type Schedule struct {
 	CreatedAt         time.Time
 }
 
-type CreateInput struct {
-	WorkspaceID, ProductRevisionID string
-	Dose                           decimalx.Decimal
-	DoseUnit, StartDate, EndDate   string
-	Weekdays                       []int
-	Confirmed                      bool
-}
-
 type UpdateInput struct {
 	WorkspaceID, ID              string
+	ProductRevisionID            string
 	ExpectedRevision             int64
 	Dose                         decimalx.Decimal
 	DoseUnit, StartDate, EndDate string
 	Weekdays                     []int
+	LocalTimes                   *[]string
 	Paused, Confirmed            bool
 }
 
@@ -77,8 +73,8 @@ func Validate(s Schedule) error {
 	if strings.TrimSpace(s.ProductRevisionID) == "" {
 		return ErrInvalid{"product_revision_id", "must not be empty"}
 	}
-	if s.Dose.IsUnknown() || s.Dose.IsZero() {
-		return ErrInvalid{"dose", "must be known and non-zero"}
+	if value, err := decimalx.Compare(s.Dose, decimalx.KnownInt(0)); err != nil || value <= 0 {
+		return ErrInvalid{"dose", "must be greater than zero"}
 	}
 	if strings.TrimSpace(s.DoseUnit) == "" {
 		return ErrInvalid{"dose_unit", "must not be empty"}
@@ -106,7 +102,35 @@ func Validate(s Schedule) error {
 		}
 		seen[day] = true
 	}
+	return ValidateLocalTimes(s.LocalTimes)
+}
+
+func ValidateLocalTimes(times []string) error {
+	seen := make(map[string]bool, len(times))
+	for _, value := range times {
+		if !ValidLocalTime(value) || seen[value] {
+			return ErrInvalid{"local_times", "use unique 24-hour clock times in HH:MM"}
+		}
+		seen[value] = true
+	}
 	return nil
+}
+
+func ValidLocalTime(value string) bool {
+	parsed, err := time.Parse("15:04", value)
+	return err == nil && parsed.Format("15:04") == value
+}
+
+// OccurrenceTimes preserves the single untimed occurrence used by older schedules.
+func OccurrenceTimes(times []string) []string {
+	if len(times) == 0 {
+		return []string{""}
+	}
+	return times
+}
+
+func (s Schedule) IncludesTime(localTime string) bool {
+	return slices.Contains(OccurrenceTimes(s.LocalTimes), localTime)
 }
 
 func AppliesOn(s Schedule, date time.Time) bool {

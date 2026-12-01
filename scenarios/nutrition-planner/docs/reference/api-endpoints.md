@@ -97,6 +97,6 @@ contract (every Connect endpoint is bound or omitted in `cli/manifest.json`).
 
 - [`cli-commands.md`](cli-commands.md) — CLI commands that mirror these endpoints
 - [`configuration.md`](configuration.md) — env vars (e.g., `API_PORT`)
-- [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md#proto-as-the-canonical-contract) — proto bridge details
+- [Contracts and data flow](../concepts/ARCHITECTURE.md#contracts-and-data-flow) — proto bridge details
 - [`../internal/SEAMS.md`](../internal/SEAMS.md) — handler/service/repository seams
 - [`../internal/TESTING.md`](../internal/TESTING.md) — endpoint test patterns

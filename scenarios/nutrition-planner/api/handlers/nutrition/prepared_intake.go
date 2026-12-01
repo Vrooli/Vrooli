@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	inventoryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/inventory"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/nutrition"
 	"nutrition-planner/internal/inventory"
 	internal "nutrition-planner/internal/nutrition"
@@ -54,11 +55,16 @@ func (h *connectHandler) UndoPreparedIntake(ctx context.Context, req *connect.Re
 
 func preparedIntakeToProto(event inventory.Event) *v1.PreparedIntakeReceipt {
 	m := event.Intake
-	return &v1.PreparedIntakeReceipt{
+	receipt := &v1.PreparedIntakeReceipt{
 		Id: inventory.PreparedOperationID(event.ID), BatchId: event.BatchID, Date: m.Date, SlotName: m.SlotName,
 		RecipeId: event.RecipeID, RecipeRevision: m.RecipeRevision, Quantity: event.Amount.String(),
 		CorrectionOf: inventory.PreparedOperationID(m.CorrectionOf), RecordedAt: event.CreatedAt.Format(time.RFC3339Nano),
 	}
+	if summary := m.Cost; summary != nil {
+		receipt.PreparationCost = &inventoryv1.PreparationCost{KnownAmount: summary.KnownAmount, PricedIngredients: summary.Priced,
+			TotalIngredients: summary.Total, MixedCurrencies: summary.Mixed}
+	}
+	return receipt
 }
 
 func preparedIntakeError(err error) error {

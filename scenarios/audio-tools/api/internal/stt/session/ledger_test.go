@@ -159,8 +159,11 @@ func TestLedgerCommitIsIdempotentAndCompleteClearsReplay(t *testing.T) {
 	if err := ledger.Complete(); err != nil {
 		t.Fatal(err)
 	}
+	if ledger.received != nil {
+		t.Fatal("completed ledger retains the chunk index")
+	}
 	state := ledger.Snapshot()
-	if state.TerminalReason != TerminalCompleted || len(state.Replay) != 0 || state.ProcessedSequence != 1 {
+	if state.TerminalReason != TerminalCompleted || len(state.Replay) != 0 || state.ProcessedSequence != 1 || len(state.Committed) != 1 {
 		t.Fatalf("unexpected completed state: %#v", state)
 	}
 }
@@ -176,8 +179,9 @@ func TestLedgerNeverSilentlyCompletesIncompleteCoverage(t *testing.T) {
 	if err := ledger.Complete(); !errors.Is(err, ErrIncompleteCoverage) {
 		t.Fatalf("Complete error = %v; want ErrIncompleteCoverage", err)
 	}
-	if got := ledger.Snapshot().TerminalReason; got != TerminalIncompleteCoverage {
-		t.Fatalf("terminal reason = %q; want %q", got, TerminalIncompleteCoverage)
+	state := ledger.Snapshot()
+	if state.TerminalReason != TerminalIncompleteCoverage || len(state.Replay) != 1 {
+		t.Fatalf("incomplete terminal lost replay state: %#v", state)
 	}
 }
 

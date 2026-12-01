@@ -220,6 +220,7 @@ func (r *Registry) Resolve(available func(string) bool) (Resolution, error) {
 			Healthy:                available == nil,
 			ServiceabilityObserved: available != nil,
 			Serviceable:            ok,
+			Attached:               e.AttachOnly && available != nil && ok,
 			WorkloadCapable:        true,
 			Reason:                 reason,
 		}

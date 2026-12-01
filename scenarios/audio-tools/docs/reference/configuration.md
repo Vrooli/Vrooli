@@ -7,7 +7,7 @@
 | Variable | Default | Effect |
 |---|---|---|
 | `AUDIO_AI_ENABLE_BYOK` | `true` | Enables the BYOK tier in all three provider chains. |
-| `AUDIO_AI_ENABLE_VROOLI` | `false` | Enables the Vrooli/LPBS tier. Defaults off until `execute/lpbs-audio-gateway-endpoints` ships. |
+| `AUDIO_AI_ENABLE_VROOLI` | `false` | Allows the Vrooli/LPBS tier, subject to the stored provider routing setting and each route's admission rules. |
 | `AUDIO_AI_ENABLE_LOCAL` | `true` | Enables the Local tier. |
 | `AUDIO_WHISPER_URL` | `http://localhost:8090` | Local STT resource. |
 | `AUDIO_KYUTAI_URL` | `http://localhost:8094` | Local Kyutai streaming STT resource. |
@@ -17,10 +17,13 @@
 | `AUDIO_TTS_BACKEND` | `auto` | Local TTS runtime selection: `auto`, `kokoro`, `kale-onnx` (candidate evaluation), or `sherpa-onnx` (explicit shared Kokoro adapter). |
 | `AUDIO_OLLAMA_URL` | `http://localhost:11434` | Local summarize resource. |
 | `AUDIO_LPBS_BASE_URL` | `""` | LPBS base URL (Vrooli tier). |
+| `VROOLI_HOSTED_SPEECH_POLICY_PATH` | unset | Path to the owner-supplied deployment policy for hosted batch speech. Omitted features stay disabled. |
 | `AUDIO_LPBS_APP_BUNDLE_KEY` | `audio-tools` | LPBS app-bundle key for usage attribution. |
 | `AUDIO_AVAIL_TTL_BYOK` | `5m` | BYOK availability cache TTL. |
 | `AUDIO_AVAIL_TTL_VROOLI` | `30s` | Vrooli availability cache TTL. |
 | `AUDIO_SUMMARIZE_DEFAULT_MODEL` | `summarize.audio_tools` | Audio Tools scoped summarize role, resolved by resource-ollama; `resource-ollama policy resolve --role summarize.audio_tools` shows its current model. Empty or known reasoning defaults are coerced to the scoped role at startup. |
+
+The hosted batch policy declares which prepared-result transcription and preset synthesis routes this deployment may use. Unset policy paths leave both routes off. Use the same owner-reviewed policy as LPBS and AI Gateway. Audio Tools uses the declared features and maps the listed canonical voice IDs to the approved provider presets. Its LPBS origin must use HTTPS or loopback HTTP. Explicit hosted requests still require verified consumer identity, Vrooli routing enabled in both the process and stored configuration, and LPBS entitlement and credit admission.
 
 Declares optional resource dependencies (`whisper`, `kyutai-stt`, `sherpa-onnx`, `kokoro`, `kale-tts`, `ollama`, `postgres`) so Audio Tools can start without local models. Whisper uses `startup_policy=ignore` and starts on demand through batch STT recovery; Sherpa is preferred for streaming when its attached or managed runtime is serviceable. TTS resources use `startup_policy=ignore` and make bounded, single-flight starts on demand. `auto` uses the declared local TTS order: it tries Kale Nano only as a conditional candidate when the runtime reports a loaded model, then falls through to Kokoro when Kale is unavailable. That conditional route does not promote Kale; it remains a candidate pending real published weights/provenance and joined quality, lifecycle, and footprint evidence. `AUDIO_TTS_BACKEND=kale-onnx` is for controlled candidate evaluation only.
 

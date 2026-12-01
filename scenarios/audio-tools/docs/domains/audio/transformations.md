@@ -138,15 +138,20 @@ Operation semantics that are easy to get wrong:
 
 - **Trim** decodes a non-seekable pipe up to output `-ss`, then keeps
   `-t (end-start)` seconds. The same cut path handles explicit split points.
-- **Fade** anchors a fade-out at `duration - fadeOut` using the probed
-  duration. When duration is unavailable (ffprobe missing or no
-  duration metadata) it falls back to the dependency-free
-  `areverse,afade=t=in,areverse` chain rather than misplacing the fade
-  at `t=0`.
+- **Fade** ends a fade-out at the final decoded sample. A ramp longer
+  than the clip spans the clip. Compressed inputs use a streaming sample
+  count because container duration can include encoder padding or timestamp
+  gaps. Canonical raw PCM uses its byte count. The sample clock must remain
+  continuous after decoding.
 - **Split** probes duration before cutting. Explicit boundaries use a
   best-effort probe and reject cuts at or past a known end of input.
-- **Normalize** uses the FFmpeg loudness measurement for `measured_lufs`
-  when available. EBU R128 WAV output retains the known input sample rate.
+- **Normalize** applies one gain across the file and all channels in peak
+  and RMS modes. Peak targets −1 dBFS. RMS targets −18 dBFS and reduces
+  gain when needed to keep sample peaks at or below −1 dBFS before encoding.
+  Lossy encoders can change decoded peaks. Digital silence stays silent.
+  `target_lufs` configures EBU R128 only. `measured_lufs` reports integrated
+  loudness when available. EBU R128 WAV output retains the known input
+  sample rate.
 - **WAV outputs** complete stream length fields before the API returns
   buffered audio. A streamed WAV with no samples fails the transform.
 

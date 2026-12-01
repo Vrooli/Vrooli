@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/schedule"
 	_ "modernc.org/sqlite"
 	"nutrition-planner/internal/decimalx"
@@ -53,6 +54,35 @@ func TestScheduleRequiresConfirmationAndValidWeekday(t *testing.T) {
 	if AppliesOn(base, time.Date(2026, 9, 21, 0, 0, 0, 0, time.UTC)) {
 		t.Fatal("unconfirmed schedule applied")
 	}
+}
+
+func TestScheduleWritesRollBackIfRevisionInsertFails(t *testing.T) {
+	ctx := t.Context()
+	db, err := sql.Open("sqlite", ":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	_, err = db.ExecContext(ctx, Schema())
+	require.NoError(t, err)
+	r := NewSQLiteRepository(db, schedule.System())
+	dose, err := decimalx.Parse("1")
+	require.NoError(t, err)
+	original, err := r.Create(ctx, Schedule{WorkspaceID: "w", ProductRevisionID: "product:p:1", Dose: dose, DoseUnit: "serving", Weekdays: []int{1}, StartDate: "2026-09-18", Confirmed: true})
+	require.NoError(t, err)
+	_, err = db.ExecContext(ctx, `CREATE TRIGGER block_supplement_revision BEFORE INSERT ON supplement_schedule_revisions
+		BEGIN SELECT RAISE(ABORT, 'revision write failed'); END`)
+	require.NoError(t, err)
+
+	_, err = r.Update(ctx, UpdateInput{WorkspaceID: "w", ID: original.ID, ExpectedRevision: 1, ProductRevisionID: "product:p:2", Dose: dose, DoseUnit: "serving", Weekdays: []int{1}, StartDate: original.StartDate, Confirmed: true})
+	require.ErrorContains(t, err, "revision write failed")
+	schedules, err := r.List(ctx, "w")
+	require.NoError(t, err)
+	require.Equal(t, []Schedule{original}, schedules)
+
+	_, err = r.Create(ctx, Schedule{WorkspaceID: "w", ProductRevisionID: "product:q:1", Dose: dose, DoseUnit: "serving", Weekdays: []int{1}, StartDate: original.StartDate, Confirmed: true})
+	require.ErrorContains(t, err, "revision write failed")
+	var count int
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT COUNT(*) FROM supplement_schedules`).Scan(&count))
+	require.Equal(t, 1, count)
 }
 
 func TestScheduleRecurrenceUsesWorkspaceLocalCalendarDate(t *testing.T) {

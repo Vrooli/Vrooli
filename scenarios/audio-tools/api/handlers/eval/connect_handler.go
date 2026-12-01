@@ -8,6 +8,7 @@ import (
 
 	inteval "audio-tools/internal/eval"
 	"audio-tools/internal/protoint"
+	trustfloor "audio-tools/internal/qualification"
 
 	evalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/eval"
 )
@@ -49,6 +50,16 @@ func ReportToProto(r inteval.EvalReport) *evalv1.EvalReport {
 func MetricsOnlyReportToProto(r inteval.EvalReport) *evalv1.EvalReport {
 	out := proto.Clone(ReportToProto(r)).(*evalv1.EvalReport)
 	filterReportFields(out.ProtoReflect(), metricsOnlyReportFields)
+	// Regenerate the narrow count-only diagnostic after redaction. Generic
+	// warnings and per-clip provider errors may contain private text.
+	for i, row := range r.PerStrategy {
+		if reason := row.IncompleteReason(); reason != "" {
+			out.PerStrategy[i].Verdict = trustfloor.ReplayIncompleteVerdict
+			out.PerStrategy[i].Warnings = []*evalv1.ReportWarning{{
+				Code: trustfloor.ReplayIncompleteWarningCode, Severity: "error", Message: reason,
+			}}
+		}
+	}
 	out.RetentionMode = "metrics_only"
 	return out
 }

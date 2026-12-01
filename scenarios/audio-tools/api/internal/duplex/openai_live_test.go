@@ -16,6 +16,7 @@ import (
 
 	"audio-tools/internal/session"
 	"github.com/gorilla/websocket"
+	"github.com/stretchr/testify/require"
 )
 
 type testKey struct{ value string }
@@ -38,6 +39,77 @@ type blockingSink struct {
 func (s blockingSink) Emit(Event) {
 	close(s.entered)
 	<-s.release
+}
+
+func TestOpenAILiveBargeInUsesDeliveredAudioWithoutTranscript(t *testing.T) {
+	var fixtureCount, closeCount atomic.Int32
+	peer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ws, err := (&websocket.Upgrader{}).Upgrade(w, r, nil)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer ws.Close()
+		var command liveEvent
+		for ws.ReadJSON(&command) == nil {
+			switch command.Type {
+			case "session.start":
+				_ = ws.WriteJSON(liveEvent{Type: "session.started"})
+			case "session.input_audio.append":
+				_ = ws.WriteJSON(liveEvent{Type: "session.output_audio.delta", Delta: "AAA="})
+			case "session.output_audio.fixture.play":
+				fixtureCount.Add(1)
+				_ = ws.WriteJSON(liveEvent{Type: "session.output_audio.fixture.played", ClientEventID: command.EventID})
+			case "session.close":
+				closeCount.Add(1)
+				_ = ws.WriteJSON(liveEvent{Type: "session.output_audio.delta", Delta: "AQI="})
+				_ = ws.WriteJSON(liveEvent{Type: "session.output_transcript.delta", Delta: "late unscoped output"})
+				_ = ws.WriteJSON(map[string]any{"type": "session.closed", "session": map[string]string{"id": "audio-first"}, "usage": map[string]int{"seconds": 1}})
+				return
+			default:
+				t.Errorf("unexpected Live command %q", command.Type)
+				return
+			}
+		}
+	}))
+	defer peer.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	defer cancel()
+	provider := &OpenAILiveProvider{Keys: testKey{"test"}, URL: "ws" + strings.TrimPrefix(peer.URL, "http")}
+	hold, err := NewBudget(20000).Reserve(20000)
+	require.NoError(t, err)
+	coordinator, err := NewCoordinator(provider, reserveAdmissionStub{reservation: hold})
+	require.NoError(t, err)
+	handle, err := coordinator.Open(ctx, Request{Model: "gpt-live-1.1", BudgetMicros: 20000})
+	require.NoError(t, err)
+	defer handle.Close("test")
+	_, events, err := handle.Subscribe(ctx, 8)
+	require.NoError(t, err)
+	next := func() session.SessionEvent {
+		select {
+		case event := <-events:
+			return event
+		case <-ctx.Done():
+			t.Fatal("Live event missing")
+			return session.SessionEvent{}
+		}
+	}
+	handle.BargeIn(session.BargeInVAD)
+	require.Zero(t, fixtureCount.Load(), "no output exists before the first audio delta")
+	require.NoError(t, handle.SendAudio(ctx, session.AudioFrame{Bytes: []byte{0, 0}, Format: "pcm_s16le", SampleRate: 24000}))
+	audio := next()
+	require.Equal(t, session.EventAudioOutput, audio.Type)
+	require.NotEmpty(t, audio.EventID)
+	handle.BargeIn(session.BargeInExplicit)
+	interrupted := next()
+	require.Equal(t, session.EventBargeInCancel, interrupted.Type)
+	require.Equal(t, audio.EventID, interrupted.BargeInCancel.CanceledEventID)
+	terminal := next()
+	require.Equal(t, session.EventClosed, terminal.Type)
+	require.Equal(t, "interrupted-context-unconfirmed", terminal.Closed.Reason)
+	handle.BargeIn(session.BargeInExplicit)
+	require.EqualValues(t, 1, closeCount.Load(), "close is idempotent")
+	require.Zero(t, fixtureCount.Load(), "mixer drain does not establish an output boundary")
 }
 
 func TestOpenAILiveOutputDeliveryIsSerializedWithInterruption(t *testing.T) {

@@ -104,7 +104,7 @@ describe("KitchenPage", () => {
     })], nextBeforeReviewId: "" });
     renderWithProviders(<KitchenPage />);
     const prep = await screen.findByRole("region", { name: t(strings.kitchenAcquisitions.stillNeededForPrep) });
-    expect(within(prep).getByRole("link", { name: t(strings.kitchenAcquisitions.recordAnother) })).toHaveAttribute("href", "/groceries?workspace=w1");
+    expect(within(prep).getByRole("link", { name: t(strings.kitchenAcquisitions.recordAnother) })).toHaveAttribute("href", "/groceries?workspace=w1&afterReceipt=receipt-one");
     expect(within(prep).getByRole("link", { name: t(strings.kitchenAcquisitions.reviewPrep) })).toBeVisible();
   });
 

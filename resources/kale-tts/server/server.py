@@ -6,19 +6,22 @@ import threading
 import wave
 from contextlib import asynccontextmanager
 
+import anyio
 import numpy as np
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 MODEL_ID = "kale-tts-1-nano"
+# The pinned Nano runtime reserves two graph positions for padding and
+# silently slices each inference to this many phoneme IDs.
+MAX_SENTENCE_IDS = 510
 MODEL_DIR = os.environ.get("KALE_MODEL_DIR", "models/kale-tts-1-nano")
 MODEL_FILE = os.environ.get("KALE_MODEL_FILE", "kale-tts-1-nano.onnx")
 FRONTEND_DIR = os.environ.get("KALE_FRONTEND_DIR", "frontend")
 FRONTEND_BUNDLE = os.environ.get("KALE_FRONTEND_BUNDLE", "kale_frontend.js")
 _engine = None
 _engine_lock = threading.Lock()
-_synthesis_lock = threading.Lock()
 
 
 def engine():
@@ -37,8 +40,9 @@ def engine():
 
 
 @asynccontextmanager
-async def lifespan(_app):
+async def lifespan(app):
     # Keep graph/session/voice loading lazy: health probes must remain cheap.
+    app.state.synthesis_lock = anyio.Lock()
     yield
 
 
@@ -99,7 +103,7 @@ def voices():
 
 
 @app.post("/v1/audio/speech")
-def speech(request: SpeechRequest):
+async def speech(request: SpeechRequest, connection: Request):
     if request.model != MODEL_ID:
         raise HTTPException(status_code=400, detail=f"model must be {MODEL_ID}")
     fmt = request.response_format.lower()
@@ -107,42 +111,100 @@ def speech(request: SpeechRequest):
         raise HTTPException(status_code=400, detail="input must contain non-whitespace text")
     if fmt not in ("wav", "pcm"):
         raise HTTPException(status_code=400, detail="response_format must be wav or pcm")
-    try:
-        # ONNX sessions and the Python frontend are serialized to cap CPU/RAM.
-        # Consume the stream while holding the session lock. Converting each
-        # chunk avoids retaining the full float waveform and a second
-        # concatenated copy while producing the response.
-        out = io.BytesIO()
-        with _synthesis_lock:
-            tts = engine()
-            if fmt == "wav":
-                with wave.open(out, "wb") as wav:
-                    wav.setnchannels(1)
-                    wav.setsampwidth(2)
-                    wav.setframerate(24000)
-                    _write_pcm_chunks(wav, tts.stream(request.input, voice=request.voice))
-            else:
-                _write_pcm_chunks(out, tts.stream(request.input, voice=request.voice))
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"synthesis failed: {exc}") from exc
+    stopped = threading.Event()
+    data = b""
+    failure = None
+    async with anyio.create_task_group() as tasks:
+        tasks.start_soon(_watch_disconnect, connection, stopped, tasks.cancel_scope)
+        try:
+            # Waiting requests use no inference thread. A running worker keeps
+            # the lock until its current native sentence returns and it exits.
+            async with connection.app.state.synthesis_lock:
+                data = await anyio.to_thread.run_sync(_render, request, fmt, stopped)
+        except Exception as exc:
+            failure = exc
+        finally:
+            tasks.cancel_scope.cancel()
+    if stopped.is_set():
+        return Response(status_code=499)
+    if isinstance(failure, ValueError):
+        raise HTTPException(status_code=400, detail=str(failure)) from failure
+    if failure is not None:
+        raise HTTPException(status_code=500, detail=f"synthesis failed: {failure}") from failure
     if fmt == "pcm":
-        return Response(out.getvalue(), media_type="audio/pcm", headers={"X-Sample-Rate": "24000"})
-    return Response(out.getvalue(), media_type="audio/wav")
+        return Response(data, media_type="audio/pcm", headers={"X-Sample-Rate": "24000"})
+    return Response(data, media_type="audio/wav")
 
 
-def _write_pcm_chunks(target, chunks):
+async def _watch_disconnect(connection, stopped, scope):
+    while (await connection.receive())["type"] != "http.disconnect":
+        pass
+    stopped.set()
+    scope.cancel()
+
+
+def _render(request, fmt, stopped):
+    if stopped.is_set():
+        return b""
+    out = io.BytesIO()
+    chunks = _stream_nano(engine(), request.input, request.voice, stopped)
+    if fmt == "wav":
+        with wave.open(out, "wb") as wav:
+            wav.setnchannels(1)
+            wav.setsampwidth(2)
+            wav.setframerate(24000)
+            _write_pcm_chunks(wav, chunks, stopped)
+    else:
+        _write_pcm_chunks(out, chunks, stopped)
+    return b"" if stopped.is_set() else out.getvalue()
+
+
+def _stream_nano(tts, text, voice, stopped):
+    meta, _, _ = tts.voice(voice)
+    accent = meta.get("accent", "en-us")
+    word_break = tts.vocab.get(" ")
+    # Phonemize the whole sentence once, preserving pronunciation context.
+    # Nano takes the resulting IDs directly. Splitting input text before this
+    # step could change the reading of abbreviations and numbers.
+    for sentence in tts.frontend(text, accent):
+        ids = tts._ids(sentence["ipa"], accent)
+        for span in _bounded_sentence_ids(ids, word_break):
+            if stopped.is_set():
+                return
+            yield tts.speak_ids(span, voice=voice)
+
+
+def _bounded_sentence_ids(ids, word_break):
+    start = 0
+    while len(ids) - start > MAX_SENTENCE_IDS:
+        end = start + MAX_SENTENCE_IDS
+        while end > start and ids[end] != word_break:
+            end -= 1
+        if end == start:
+            raise ValueError("a speech span exceeds the Nano phoneme limit without a word boundary")
+        yield ids[start:end]
+        start = end + 1
+    if start < len(ids):
+        yield ids[start:]
+
+
+def _write_pcm_chunks(target, chunks, stopped=None):
     """Convert float audio chunks to the API's signed 16-bit little-endian PCM."""
+    if stopped is None:
+        stopped = threading.Event()
     write = target.write if isinstance(target, io.BytesIO) else target.writeframesraw
     wrote_audio = False
-    for chunk in chunks:
+    chunks = iter(chunks)
+    while not stopped.is_set():
+        chunk = next(chunks, None)
+        if chunk is None or stopped.is_set():
+            break
         # Do not modify arrays owned by the TTS library. Clipping allocates one
         # chunk-sized float array; subsequent conversion is chunk bounded.
         clipped = np.clip(np.asarray(chunk, dtype=np.float32), -1.0, 1.0)
         np.multiply(clipped, 32767.0, out=clipped)
         write(clipped.astype("<i2").tobytes())
         wrote_audio = True
-    if not wrote_audio:
+    if not wrote_audio and not stopped.is_set():
         raise ValueError("synthesis returned no audio")
 

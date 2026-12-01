@@ -134,7 +134,7 @@ export function StreamConfigPage() {
                           : t(strings.streamConfigAdmin.badgeBatch)}
                       </Badge>
                       {engine.isActive ? (
-                        <Badge variant="success">{t(strings.streamConfigAdmin.engineActive)}</Badge>
+                        <Badge variant={disabled ? "neutral" : "success"}>{t(strings.streamConfigAdmin.engineActive)}</Badge>
                       ) : null}
                     </div>
                     <span className="font-mono text-xs text-app-muted-foreground">{engine.kind}</span>

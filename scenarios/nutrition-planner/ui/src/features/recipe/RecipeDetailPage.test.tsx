@@ -8,16 +8,45 @@ import { renderWithProviders } from "../../test-utils";
 import { TestAppRouter } from "../../app/routes";
 import { i18n } from "../../i18n";
 import { strings } from "../../consts/strings";
+import { RecipeScaleReview } from "./RecipeEvidence";
 
 const getRecipeRevision = vi.hoisted(() => vi.fn());
+const getRecipeCoverage = vi.hoisted(() => vi.fn());
 const listCookingSessions = vi.hoisted(() => vi.fn());
 const startCookingSession = vi.hoisted(() => vi.fn());
 vi.mock("../../api/recipes", () => ({ getRecipeRevision }));
+vi.mock("../../api/nutrition", async (original) => ({ ...await original<typeof import("../../api/nutrition")>(), getRecipeCoverage }));
 vi.mock("../../api/cooking", () => ({ listCookingSessions, startCookingSession }));
 vi.mock("../../api/workspace", () => ({ ensureWorkspace: vi.fn().mockResolvedValue({ id: "w1" }) }));
 
 describe("RecipeDetailPage", () => {
   beforeEach(async () => { await i18n.changeLanguage("en"); vi.clearAllMocks(); listCookingSessions.mockResolvedValue([]); });
+
+  it("[REQ:NUT-001] converts displayed nutrient mass without requesting another calculation or changing energy", async () => {
+    const user = userEvent.setup();
+    getRecipeRevision.mockResolvedValue(create(RecipeSchema, { id: "r1", revision: 1n, name: "Tofu bowl", canonicalYield: "2" }));
+    getRecipeCoverage.mockResolvedValue({
+      nutrients: [
+        { nutrientId: "protein", known: "41.5", unit: "g", complete: true, sources: [], unresolved: [], targets: [] },
+        { nutrientId: "energy_kcal", known: "580", unit: "kcal", complete: true, sources: [], unresolved: [], targets: [] },
+        { nutrientId: "vitamin_b12", known: "0.002", unit: "ug", complete: true, sources: [], unresolved: [], targets: [] },
+        { nutrientId: "sodium", known: "unknown", unit: "mg", complete: false, sources: [], unresolved: ["Source omitted sodium"], targets: [] },
+      ], contributions: [], unresolved: [],
+    });
+    renderWithProviders(<TestAppRouter initialEntries={["/recipes/r1/revisions/1"]} />, { withoutRouter: true });
+    await user.click(await screen.findByRole("tab", { name: i18n.t(strings.recipe.nutrition) }));
+    expect(await screen.findByText(/^41\.5 g$/)).toBeInTheDocument();
+    const units = screen.getByRole("combobox", { name: i18n.t(strings.recipe.nutrientMassUnits) });
+    await user.selectOptions(units, "mg");
+    expect(screen.getByText(/^41,500 mg$/)).toBeInTheDocument();
+    expect(screen.getByText(/^580 kcal$/)).toBeInTheDocument();
+    await user.click(screen.getByText(i18n.t(strings.nutritionPage.moreNutrients)));
+    expect(screen.getByText(/^0\.000002 mg$/)).toBeVisible();
+    expect(screen.getByText(i18n.t(strings.nutritionPage.unknown))).toBeVisible();
+    await user.selectOptions(units, "");
+    expect(screen.getByText(/^41\.5 g$/)).toBeInTheDocument();
+    expect(getRecipeCoverage).toHaveBeenCalledTimes(1);
+  });
 
   it("loads the requested immutable revision and scales only displayed ingredients", async () => {
     const user = userEvent.setup();
@@ -58,6 +87,15 @@ describe("RecipeDetailPage", () => {
     expect(screen.getByText(i18n.t(strings.recipe.requiredAppliances)).parentElement).toHaveTextContent("oven");
     await user.click(screen.getByRole("tab", { name: "Notes" }));
     expect(screen.getByText(recipe.originalText)).toBeInTheDocument();
+  });
+
+  it.each([
+    { viewing: "2", unit: "serving", expected: "Viewing 2 servings" },
+    { viewing: "1", saved: "2", unit: "serving", expected: "Viewing 1 serving · plan 2 servings" },
+    { viewing: "2", unit: "bowls", expected: "Viewing 2 bowls" },
+  ])("labels the displayed portion as $expected", ({ viewing, saved, unit, expected }) => {
+    renderWithProviders(<RecipeScaleReview viewing={viewing} saved={saved} unit={unit} action={null} />);
+    expect(screen.getByRole("region", { name: i18n.t(strings.recipe.scaleHeading) })).toHaveTextContent(expected);
   });
 
   it("keeps a missing method explicit", async () => {
@@ -122,14 +160,16 @@ describe("RecipeDetailPage", () => {
     expect(screen.queryByRole("link", { name: "Resume active cooking session" })).not.toBeInTheDocument();
   });
 
-  it("links a cook to its planned serving and offers only the matching planned session", async () => {
-    getRecipeRevision.mockResolvedValue(create(RecipeSchema, { id: "r1", revision: 3n, name: "Soup", canonicalYield: "4", methods: [{ id: "stove", name: "Stovetop", steps: [{ id: "cook", instruction: "Cook" }] }, { id: "oven", name: "Oven", steps: [{ id: "bake", instruction: "Bake" }] }] }));
+  it("keeps an archived revision available to its matching planned cooking session", async () => {
+    getRecipeRevision.mockResolvedValue(create(RecipeSchema, { id: "r1", revision: 3n, archived: true, name: "Soup", canonicalYield: "4", methods: [{ id: "stove", name: "Stovetop", steps: [{ id: "cook", instruction: "Cook" }] }, { id: "oven", name: "Oven", steps: [{ id: "bake", instruction: "Bake" }] }] }));
     listCookingSessions.mockResolvedValue([
       create(CookingSessionSchema, { id: "unplanned-oven", recipeId: "r1", recipeRevision: 3n, methodId: "oven", scale: "6", status: "active" }),
       create(CookingSessionSchema, { id: "planned.2026-11-30.64696e6e6572.batch", recipeId: "r1", recipeRevision: 3n, methodId: "oven", scale: "6.0", status: "active" }),
     ]);
     renderWithProviders(<TestAppRouter initialEntries={["/recipes/r1/revisions/3?method=oven&yield=6&sourceDate=2026-11-30&sourceSlot=dinner&return=/week"]} />, { withoutRouter: true });
     const resume = await screen.findByRole("link", { name: "Resume active cooking session" });
+    expect(getRecipeRevision).toHaveBeenCalledWith("w1", "r1", 3n);
+    expect(screen.getByText(/Revision 3 · Archived/)).toBeVisible();
     expect(resume).toHaveAttribute("href", "/cook/planned.2026-11-30.64696e6e6572.batch?return=%2Fweek&sourceDate=2026-11-30&sourceSlot=dinner");
     expect(within(screen.getByRole("region", { name: "Soup" })).getByRole("link", { name: "Week" })).toHaveAttribute("href", "/week");
     expect(screen.getByLabelText(i18n.t(strings.recipe.displayedServings))).toHaveValue("6");

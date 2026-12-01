@@ -2,6 +2,26 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="color-scheme" content="light dark" />
+    <style>
+      /* Match the Nooch canvas while the application stylesheet loads. */
+      :root { background-color: #f7f4ee; }
+      :root[data-resolved-theme="dark"] { background-color: #191d16; }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-resolved-theme="light"]) { background-color: #191d16; }
+      }
+    </style>
+    <script>
+      // Restore an explicit choice before the first paint. ThemeProvider owns
+      // subsequent changes and follows the system when no choice is saved.
+      try {
+        const choice = localStorage.getItem("vrooli.theme");
+        if (choice === "light" || choice === "dark") {
+          document.documentElement.dataset.resolvedTheme = choice;
+          document.documentElement.style.colorScheme = choice;
+        }
+      } catch { /* The browser can still follow its color-scheme setting. */ }
+    </script>
     <!-- brand-manager:icons:start profile=web-public-v1 brand=nutrition-planner version=1 -->
     <link rel="icon" type="image/svg+xml" href="public/logo.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="public/favicon-32.png" />

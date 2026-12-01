@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -27,23 +26,28 @@ import (
 const LocalDateLayout = "2006-01-02"
 
 type CoverageService struct {
-	Recipes         recipe.Service
-	Catalog         catalog.Repository
-	Targets         TargetRepository
-	Intakes         IntakeRepository
-	MealIntakes     MealIntakeRepository
-	PreparedIntakes inventory.PreparedIntakes
-	Routines        routine.Repository
-	Supplements     supplement.Repository
+	Recipes           recipe.Service
+	Catalog           catalog.Repository
+	Targets           TargetRepository
+	Intakes           IntakeRepository
+	MealIntakes       MealIntakeRepository
+	PreparedIntakes   inventory.PreparedIntakes
+	Routines          routine.Repository
+	Supplements       supplement.Repository
+	SupplementIntakes *supplement.IntakeRepository
+	// TargetSearchClock defaults to the monotonic system clock.
+	TargetSearchClock schedule.NowSource
 }
 
-func NewSQLiteCoverageService(db database.SQLExecutor, clock schedule.Clock, recipes recipe.Service) *CoverageService {
+func NewSQLiteCoverageService(db database.SQLTxExecutor, clock schedule.Clock, recipes recipe.Service) *CoverageService {
+	intakes := supplement.NewIntakeRepository(db)
 	return &CoverageService{
 		Recipes: recipes, Catalog: catalog.NewSQLiteRepository(db, clock),
 		Targets: NewSQLiteTargetRepository(db, clock), Intakes: NewSQLiteIntakeRepository(db, clock),
 		MealIntakes:     NewMealIntakeRepository(db),
 		PreparedIntakes: inventory.NewPreparedIntakes(db),
 		Routines:        routine.NewSQLiteRepository(db, clock), Supplements: supplement.NewSQLiteRepository(db, clock),
+		SupplementIntakes: &intakes,
 	}
 }
 
@@ -73,9 +77,10 @@ type CoverageNutrient struct {
 }
 
 type CoverageSlice struct {
-	Nutrients     []CoverageNutrient `json:"nutrients"`
-	Unresolved    []string           `json:"unresolved"`
-	Contributions []string           `json:"contributions"`
+	Nutrients          []CoverageNutrient  `json:"nutrients"`
+	Unresolved         []string            `json:"unresolved"`
+	Contributions      []string            `json:"contributions"`
+	SupplementOverlaps []SupplementOverlap `json:"supplementOverlaps,omitempty"`
 }
 
 type DailyCoverage struct {
@@ -105,6 +110,7 @@ type contributor struct {
 	values  map[string]measuredNutrient
 	limited bool
 	ignored map[string]bool
+	product *coverageProduct
 }
 
 type coverageRead struct {
@@ -130,6 +136,10 @@ func (s CoverageService) RecipeCoverage(ctx context.Context, workspace, id strin
 }
 
 func (s CoverageService) Analyze(ctx context.Context, workspace string, draft planning.Draft, from, to, localDate time.Time) ([]DailyCoverage, error) {
+	return s.AnalyzeAt(ctx, workspace, draft, from, to, localDate, "")
+}
+
+func (s CoverageService) AnalyzeAt(ctx context.Context, workspace string, draft planning.Draft, from, to, localDate time.Time, localTime string) ([]DailyCoverage, error) {
 	targets, err := s.Targets.List(ctx, workspace)
 	if err != nil {
 		return nil, err
@@ -159,6 +169,10 @@ func (s CoverageService) Analyze(ctx context.Context, workspace string, draft pl
 		return nil, err
 	}
 	schedules, err := s.Supplements.List(ctx, workspace)
+	if err != nil {
+		return nil, err
+	}
+	supplementIntakes, err := s.activeSupplementIntakes(ctx, workspace, fromDate, toDate)
 	if err != nil {
 		return nil, err
 	}
@@ -328,24 +342,14 @@ func (s CoverageService) Analyze(ctx context.Context, workspace string, draft pl
 				expected = append(expected, value)
 			}
 		}
-		for _, schedule := range schedules {
-			if !supplement.AppliesOn(schedule, day) {
-				continue
-			}
-			if date < current {
-				expected = append(expected, contributor{label: "Scheduled supplement", gap: "past dose has no linked intake record"})
-				continue
-			}
-			facts, err := read.supplement(schedule)
-			if err != nil {
-				return nil, err
-			}
-			expected = append(expected, facts)
+		supplementPlanned, supplementRecorded, supplementExpected, err := read.supplementCoverage(day, current, localTime, schedules, supplementIntakes[date])
+		if err != nil {
+			return nil, err
 		}
 		days = append(days, DailyCoverage{Date: date,
-			Planned:  summarize(planned, targets, "planned_day", day),
-			Recorded: summarize(recorded, targets, "recorded_so_far", day),
-			Expected: summarize(expected, targets, "expected_day", day), MealIntakes: dayLogs, PreparedIntakes: dayPrepared})
+			Planned:  summarizeDay(planned, supplementPlanned, targets, "planned_day", day),
+			Recorded: summarizeDay(recorded, supplementRecorded, targets, "recorded_so_far", day),
+			Expected: summarizeDay(expected, supplementExpected, targets, "expected_day", day), MealIntakes: dayLogs, PreparedIntakes: dayPrepared})
 	}
 	return days, nil
 }
@@ -534,18 +538,6 @@ func (r *coverageRead) meal(id string, rev int64, label string, quantity decimal
 
 func recipeVersionKey(id string, rev int64) string { return fmt.Sprintf("%s:%d", id, rev) }
 
-func (r *coverageRead) supplement(schedule supplement.Schedule) (contributor, error) {
-	label := "Scheduled supplement"
-	parts := strings.Split(schedule.ProductRevisionID, ":")
-	if len(parts) != 3 || parts[0] != "catalog" {
-		return contributor{label: label, gap: "product is not linked to a catalog revision"}, nil
-	}
-	rev, _ := strconv.ParseInt(parts[2], 10, 64)
-	result, err := r.food(parts[1], rev, label, schedule.Dose, schedule.DoseUnit)
-	result.limited = true
-	return result, err
-}
-
 func (r *coverageRead) food(id string, rev int64, label string, quantity decimalx.Decimal, unit string) (contributor, error) {
 	result := contributor{label: label}
 	if id == "" || rev <= 0 {
@@ -589,6 +581,8 @@ func (r *coverageRead) food(id string, rev int64, label string, quantity decimal
 	}
 	if len(result.values) == 0 {
 		result.gap = "no nutrients are mapped"
+	} else {
+		result.product = newCoverageProduct(revision, label, quantity, unit)
 	}
 	return result, nil
 }

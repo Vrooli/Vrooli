@@ -128,7 +128,7 @@
     align-items: center;
     gap: .5rem;
   }
-  .is-phone-evidence .week-heading-title h1 { font-size: clamp(1.55rem, 7vw, 2rem); }
+  .is-phone-evidence .week-heading-title :is(h1,h2) { font-size: clamp(1.55rem, 7vw, 2rem); }
   .is-phone-evidence .week-save-button { grid-column: 1 / -1; }
   .is-phone-evidence .week-selected-date { display: none; }
   .is-phone-evidence :is(.week-view-tabs, .week-range-tabs) { padding: 0; }
@@ -137,4 +137,57 @@
   .is-phone-evidence .week-prep > .week-evidence-list > li { padding-block: .65rem; }
   .is-phone-evidence .week-prep > .week-evidence-list > li:first-child { padding-block-start: 0; }
   .is-phone-evidence .week-nutrition-day > ol > li { padding-block: .55rem; }
+}
+.week-pdf-picker {
+  position: relative;
+}
+
+.week-pdf-picker > summary {
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.week-pdf-picker > summary::-webkit-details-marker {
+  display: none;
+}
+
+.week-phone-tools .week-pdf-picker > summary,
+.is-board-meals .week-pdf-picker > summary {
+  inline-size: 44px;
+  padding-inline: 0;
+}
+
+.week-pdf-options {
+  position: absolute;
+  z-index: 5;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-end: 0;
+  display: grid;
+  inline-size: max-content;
+  max-inline-size: min(200px, 55vw);
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 12%);
+}
+
+.week-pdf-options button {
+  min-block-size: 44px;
+  padding: 8px 10px;
+  text-align: start;
+}
+
+.week-pdf-options button:hover {
+  background: var(--color-surface-muted);
+}
+
+.week-phone-tools .week-pdf-options {
+  inset-inline-start: 0;
+  inset-inline-end: auto;
 }

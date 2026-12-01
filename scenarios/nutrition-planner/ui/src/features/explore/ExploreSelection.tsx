@@ -47,10 +47,10 @@ export function ExploreSelection({
       <div><strong>{t(strings.explore.savedToMeals)}</strong><p>{t(strings.explore.privateRevision, { revision })}</p></div>
       <span className="explore-saved-mark"><Check size={16} aria-hidden="true" />{t(strings.explore.saved)}</span>
     </li>
-    <li>
+    {!compact && <li>
       <div><strong>{t(strings.explore.favorite)}</strong><p>{t(strings.explore.favoriteHelp)}</p></div>
       {favoriteAction}
-    </li>
+    </li>}
     {contextAction}
     <li>
       <div><strong>{t(strings.explore.replaceAnother)}</strong><p>{t(strings.explore.replaceAnotherHelp)}</p></div>

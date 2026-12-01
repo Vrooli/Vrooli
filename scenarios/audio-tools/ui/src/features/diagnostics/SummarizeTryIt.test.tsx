@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { renderWithProviders } from "../../test-utils";
@@ -54,7 +54,7 @@ describe("SummarizeTryIt", () => {
     await user.selectOptions(screen.getByRole("combobox", { name: strings.diagnostics.levelLabel }), "heavy");
     await user.type(screen.getByLabelText(strings.diagnostics.summarizeInputLabel), "text to summarize");
     await user.click(screen.getByRole("button", { name: new RegExp(strings.diagnostics.summarizeAction, "i") }));
-    await waitFor(() => expect(vi.mocked(summarize)).toHaveBeenCalledWith("text to summarize", "heavy", "summarize.audio_tools.quality"));
+    await waitFor(() => expect(vi.mocked(summarize)).toHaveBeenCalledWith("text to summarize", "heavy", "summarize.audio_tools.quality", expect.any(AbortSignal)));
     expect(await screen.findByText(/^the summary$/)).toBeInTheDocument();
     expect(onTrace).toHaveBeenCalledWith(expect.objectContaining({ providerId: "ollama" }));
   });
@@ -66,5 +66,27 @@ describe("SummarizeTryIt", () => {
     await user.type(screen.getByLabelText(strings.diagnostics.summarizeInputLabel), "x");
     await user.click(screen.getByRole("button", { name: new RegExp(strings.diagnostics.summarizeAction, "i") }));
     await waitFor(() => expect(screen.getByText(strings.apiError.loadFailedTitle)).toBeInTheDocument());
+  });
+
+  it("aborts a cancelled summary and ignores its response after a replacement starts", async () => {
+    const original = await vi.mocked(summarize).getMockImplementation()!("text");
+    let resolveOriginal!: (response: Awaited<ReturnType<typeof summarize>>) => void;
+    vi.mocked(summarize).mockImplementationOnce(() => new Promise((resolve) => { resolveOriginal = resolve; }));
+    const user = userEvent.setup();
+    const onTrace = vi.fn();
+    renderWithProviders(<SummarizeTryIt onTrace={onTrace} />);
+
+    await user.type(screen.getByLabelText(strings.diagnostics.summarizeInputLabel), "text");
+    const action = () => screen.getByRole("button", { name: strings.diagnostics.summarizeAction });
+    await user.click(action());
+    const signal = vi.mocked(summarize).mock.calls[0]?.[3];
+    expect(signal?.aborted).toBe(false);
+    await user.click(screen.getByRole("button", { name: strings.diagnostics.summarizeCancel }));
+    expect(signal?.aborted).toBe(true);
+    await user.click(action());
+
+    expect(await screen.findByText("the summary")).toBeInTheDocument();
+    await act(async () => resolveOriginal(original));
+    expect(onTrace).toHaveBeenCalledOnce();
   });
 });

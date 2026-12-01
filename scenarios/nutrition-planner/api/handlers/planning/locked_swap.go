@@ -181,7 +181,7 @@ func (readOnlyGuardExecutor) ExecContext(context.Context, string, ...any) (sql.R
 
 func (h *connectHandler) applyWithPlanHistoryFence(ctx context.Context, workspaceID string, expected int64, raw string, before, proposed internal.Draft, lockedSwap *lockedSwapReview) (int64, error) {
 	prepared := h.coverage != nil && h.coverage.PreparedIntakes.Available()
-	if lockedSwap == nil && !prepared {
+	if lockedSwap == nil && !prepared && proposed.CheckoutBudget == nil && h.planFacts == nil {
 		return h.plans.Apply(ctx, workspaceID, expected, raw)
 	}
 	repo, ok := h.plans.(internal.GuardedApplyRepository)
@@ -189,6 +189,16 @@ func (h *connectHandler) applyWithPlanHistoryFence(ctx context.Context, workspac
 		return 0, connect.NewError(connect.CodeFailedPrecondition, errors.New("guarded plan changes are unavailable in this workspace"))
 	}
 	return repo.ApplyWithGuard(ctx, workspaceID, expected, raw, func(ctx context.Context, tx database.SQLExecutor) error {
+		if h.planFacts != nil {
+			if err := validateArchivedAssignments(ctx, h.swapReader(tx).recipes, workspaceID, before, proposed); err != nil {
+				return err
+			}
+		}
+		if proposed.CheckoutBudget != nil {
+			if err := h.swapReader(tx).validateCheckoutBudget(ctx, workspaceID, before, proposed); err != nil {
+				return err
+			}
+		}
 		var preparedIntakes inventory.PreparedIntakes
 		if prepared {
 			preparedIntakes = inventory.NewPreparedIntakes(tx)
@@ -220,6 +230,29 @@ func (h *connectHandler) applyWithPlanHistoryFence(ctx context.Context, workspac
 		}
 		return nil
 	})
+}
+
+func validateArchivedAssignments(ctx context.Context, recipes recipe.Service, workspaceID string, before, proposed internal.Draft) error {
+	saved := make(map[internal.MealSlotKey]internal.Occurrence, len(before.Occurrences))
+	for _, item := range before.Occurrences {
+		saved[item.Key()] = item
+	}
+	checked := make(map[string]bool)
+	for _, item := range proposed.Occurrences {
+		prior := saved[item.Key()]
+		if item.RecipeID == "" || checked[item.RecipeID] || (item.RecipeID == prior.RecipeID && item.RecipeRevision == prior.RecipeRevision) {
+			continue
+		}
+		current, err := recipes.Get(ctx, item.RecipeID, workspaceID)
+		if err != nil {
+			return err
+		}
+		if current.Archived {
+			return connect.NewError(connect.CodeAborted, errArchivedRecipeAssignment)
+		}
+		checked[item.RecipeID] = true
+	}
+	return nil
 }
 
 func ensurePreparedHistoryUnchanged(ctx context.Context, intakes inventory.PreparedIntakes, workspaceID string, before, proposed internal.Draft) error {

@@ -46,7 +46,7 @@ export function PurchaseFields({ label, edit, locked, unitLocked, quantityLocked
   return <div className="groceries-purchase-fields">
     <label>{t(strings.groceries.actualQuantity)}<input aria-label={t(strings.groceries.actualQuantityLabel, { item: label })} inputMode="decimal" value={edit.amount} readOnly={quantityLocked} disabled={edit.omitted || locked} onChange={(event) => onEdit({ amount: event.target.value })} /></label>
     <label>{t(strings.groceries.actualUnit)}<input aria-label={t(strings.groceries.actualUnitLabel, { item: label })} value={edit.unit} readOnly={unitLocked || quantityLocked} disabled={edit.omitted || locked} onChange={(event) => onEdit({ unit: event.target.value })} /></label>
-    <label className="groceries-purchase-price">{t(strings.groceries.actualPrice)}<input aria-label={t(strings.groceries.actualPriceLabel, { item: label })} placeholder={t(strings.groceries.optional)} inputMode="decimal" value={edit.price} disabled={edit.omitted || locked} onChange={(event) => onEdit({ price: event.target.value })} /></label>
+    <label className="groceries-purchase-price">{t(strings.groceries.actualPrice)}<input aria-label={t(strings.groceries.actualPriceLabel, { item: label })} placeholder={t(strings.groceries.actualPricePlaceholder)} value={edit.price} disabled={edit.omitted || locked} onChange={(event) => onEdit({ price: event.target.value })} /></label>
     <label className="groceries-omit"><input type="checkbox" aria-label={t(strings.groceries.omitLabel, { item: label })} checked={edit.omitted} disabled={locked} onChange={(event) => onEdit({ omitted: event.target.checked })} /> {t(strings.groceries.omitted)}</label>
   </div>;
 }
@@ -90,7 +90,16 @@ export function ShoppingList(props: ShoppingListProps) {
                 ref={(element) => { if (element) element.indeterminate = partial; }}
                 aria-disabled={checkDisabled} onChange={(event) => { if (!checkDisabled) onCheck(line, event.currentTarget); }} />
             </label>}
-            <div><h4>{line.label}</h4>{line.manual ? <p>{t(strings.manualGroceries.manual)}{line.manualFulfilled && <> · {t(strings.manualGroceries.fulfilled, { quantity: line.manualFulfilled })}</>}</p> : <p>{line.need === "unknown" || !line.need ? t(strings.groceries.needUnknown) : t(strings.groceries.need, { quantity: line.need })} · {line.stock === "unknown" || !line.stock ? t(strings.groceries.stockUnknown) : t(strings.groceries.stock, { quantity: line.stock })}</p>}</div>
+            <div><h4>{line.label}</h4>
+              {line.manual
+                ? <p>{t(strings.manualGroceries.manual)}{line.manualFulfilled && <> · {t(strings.manualGroceries.fulfilled, { quantity: line.manualFulfilled })}</>}</p>
+                : <>
+                  <p>{line.need === "unknown" || !line.need ? t(strings.groceries.needUnknown) : t(strings.groceries.need, { quantity: line.need })} · {line.stock === "unknown" || !line.stock ? t(strings.groceries.stockUnknown) : t(strings.groceries.stock, { quantity: line.stock })}</p>
+                  {line.availableStock && line.availableStock !== line.stock && <p>{line.availableStock === "unknown"
+                    ? t(strings.groceries.availableStockUnknown)
+                    : t(strings.groceries.availableStock, { quantity: line.availableStock })}</p>}
+                </>}
+            </div>
           </div>
           <div className="groceries-line-quantity">
             <strong>{!reviewing && partial && line.remainingToPickUp && line.remainingToPickUp !== "unknown"

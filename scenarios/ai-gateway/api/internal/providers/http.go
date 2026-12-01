@@ -176,7 +176,7 @@ func (p *HTTPProvider) openAIRequestBody(ctx context.Context, req ExecutionReque
 	}
 	resolve := p.ResolveKey
 	if resolve == nil {
-		resolve = resolveProviderKey
+		resolve = ResolveProviderKey
 	}
 	key, err := resolve(ctx, p.Declaration.CredentialIdentity, p.Declaration.CredentialField)
 	if err != nil {
@@ -202,7 +202,8 @@ func (p *HTTPProvider) openAIRequestBody(ctx context.Context, req ExecutionReque
 	return body, key, nil
 }
 
-func resolveProviderKey(_ context.Context, id, field string) (string, error) {
+// ResolveProviderKey requires one provider credential from the Vrooli Credential Authority.
+func ResolveProviderKey(_ context.Context, id, field string) (string, error) {
 	a, err := credentialauthority.Default()
 	if err != nil {
 		return "", err

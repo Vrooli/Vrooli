@@ -23,3 +23,7 @@ CREATE TABLE IF NOT EXISTS recipe_collection_metadata (
   curated_source_json TEXT NOT NULL DEFAULT '',
   CHECK ((source_recipe_id = '' AND source_revision = 0) OR (source_recipe_id <> '' AND source_revision > 0))
 );
+CREATE TABLE IF NOT EXISTS recipe_archives (
+  recipe_id TEXT PRIMARY KEY REFERENCES recipes(id) ON DELETE CASCADE,
+  archived INTEGER NOT NULL CHECK (archived IN (0,1))
+);

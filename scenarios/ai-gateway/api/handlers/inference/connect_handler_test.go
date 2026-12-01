@@ -48,6 +48,33 @@ func TestRunIsReachableThroughGeneratedConnectClient(t *testing.T) {
 	require.NotContains(t, response.Msg.GetValueJson(), prompt, "the static gateway fixture must not echo source text")
 }
 
+func TestRunCPUOnlyCrossesConnectAndRejectsUnattestedOutput(t *testing.T) {
+	repo := &digestCaptureRepository{}
+	srv := server.New(server.Deps{Clock: schedule.System(), Logger: log.Default()},
+		handler.Module(handler.Deps{Service: inference.NewService(repo)}))
+	live := httpx.NewLiveServer(t, srv)
+	client := inferenceconnect.NewInferenceServiceClient(live.Client, live.URL)
+	request := &inferencev1.RunRequest{
+		Role: "chat.quality", Source: "synthetic book trial", SchemaJson: `{"type":"object"}`,
+		PrivacyProvenance: "connect_test.explicit_local_source", CpuOnly: true,
+	}
+
+	response, err := client.Run(t.Context(), connect.NewRequest(request))
+	require.NoError(t, err)
+	require.Equal(t, inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_INVALID_REQUEST, response.Msg.GetError().GetCode())
+	require.Empty(t, repo.requests)
+
+	request.Profile = sharedv1.Profile_PROFILE_LOCAL_ONLY
+	response, err = client.Run(t.Context(), connect.NewRequest(request))
+	require.NoError(t, err)
+	require.Len(t, repo.requests, 1)
+	require.True(t, repo.requests[0].CPUOnly)
+	require.False(t, response.Msg.GetValidated())
+	require.Empty(t, response.Msg.GetValueJson())
+	require.Nil(t, response.Msg.GetCpuWorker())
+	require.Equal(t, "cpu_only", response.Msg.GetError().GetConstruct())
+}
+
 func TestBrowserDecisionConnectRouteFailsClosedWithoutVerifiedOwnerBinding(t *testing.T) {
 	srv := server.New(
 		server.Deps{Clock: schedule.System(), Logger: log.Default()},

@@ -26,12 +26,15 @@ func (r *sqliteRepository) ConfirmBatchPreparation(ctx context.Context, workspac
 		return Batch{}, err
 	}
 	return r.withBatchTx(ctx, workspaceID, batch.ID, func(tx *sqliteRepository) (Batch, error) {
-		return tx.prepareBatch(ctx, workspaceID, input.EventID, batch, raw, reviewToken)
+		return tx.prepareBatch(ctx, workspaceID, input.EventID, batch, raw, input.UnmeasuredRawCount, reviewToken)
 	})
 }
 
 func (input PreparationInput) normalize(workspaceID string) (Batch, []Event, error) {
 	batch := Batch{ID: input.BatchID, RecipeID: input.RecipeID, RecipeRevision: input.RecipeRevision, Yield: input.Yield, Available: input.Yield, Unit: strings.TrimSpace(input.Unit)}
+	if input.UnmeasuredRawCount < 0 || input.UnmeasuredRawCount > 10000 {
+		return Batch{}, nil, errors.New("invalid unmeasured ingredient count")
+	}
 	if workspaceID == "" || strings.TrimSpace(input.EventID) == "" {
 		return Batch{}, nil, errors.New("preparation requires a workspace and event ID")
 	}
@@ -105,7 +108,7 @@ func normalizePreparation(eventID, batchID string, requirements []Event) ([]Even
 
 // An existing receipt precedes freshness checks so a lost confirmation response can
 // be retried after the batch, its raw inventory, or the plan has changed.
-func (r *sqliteRepository) existingPreparation(ctx context.Context, workspaceID, eventID string, batch Batch, raw []Event) (Batch, bool, error) {
+func (r *sqliteRepository) existingPreparation(ctx context.Context, workspaceID, eventID string, batch Batch, raw []Event, unmeasured int32) (Batch, bool, error) {
 	conflict := fmt.Errorf("preparation key %q reused with different batch details", eventID)
 	receiptBatchID, receipt, err := scanPreparation(r.db.QueryRowContext(ctx, `SELECT batch_id,event_id,initial_yield,raw_event_ids FROM inventory_batch_preparations WHERE workspace_id=? AND event_id=?`, workspaceID, eventID))
 	if err == nil {
@@ -116,7 +119,8 @@ func (r *sqliteRepository) existingPreparation(ctx context.Context, workspaceID,
 		if err != nil {
 			return Batch{}, false, err
 		}
-		if existing.RecipeID != batch.RecipeID || existing.RecipeRevision != batch.RecipeRevision || existing.Unit != batch.Unit {
+		if existing.RecipeID != batch.RecipeID || existing.RecipeRevision != batch.RecipeRevision || existing.Unit != batch.Unit ||
+			(existing.Cost != nil && existing.Cost.Unmeasured != unmeasured) {
 			return Batch{}, false, conflict
 		}
 		for i, req := range raw {
@@ -152,17 +156,28 @@ func (r *sqliteRepository) existingPreparation(ctx context.Context, workspaceID,
 	return Batch{}, false, nil
 }
 
-func (r *sqliteRepository) prepareBatch(ctx context.Context, workspaceID, eventID string, batch Batch, raw []Event, reviewToken string) (Batch, error) {
-	if existing, replay, err := r.existingPreparation(ctx, workspaceID, eventID, batch, raw); replay || err != nil {
+func (r *sqliteRepository) prepareBatch(ctx context.Context, workspaceID, eventID string, batch Batch, raw []Event, unmeasured int32, reviewToken string) (Batch, error) {
+	if existing, replay, err := r.existingPreparation(ctx, workspaceID, eventID, batch, raw, unmeasured); replay || err != nil {
 		return existing, err
 	}
 	if reviewToken != "" {
-		preview, err := r.projectBatchPreparation(ctx, workspaceID, eventID, batch, raw, false)
+		preview, err := r.projectBatchPreparation(ctx, workspaceID, eventID, batch, raw, unmeasured, false)
 		if err != nil {
 			return Batch{}, err
 		}
 		if preview.ReviewToken != reviewToken {
 			return Batch{}, ErrPreparationReviewStale
+		}
+		batch.Cost = preview.Cost
+	} else {
+		events, err := r.listEvents(ctx, workspaceID)
+		if err != nil {
+			return Batch{}, err
+		}
+		_, stockEvents := projectPreparationStock(raw, events)
+		batch.Cost, err = r.preparationCost(ctx, workspaceID, raw, stockEvents, unmeasured)
+		if err != nil {
+			return Batch{}, err
 		}
 	}
 	receipt := PreparationReceipt{EventID: eventID, InitialYield: batch.Yield}
@@ -191,6 +206,14 @@ func (r *sqliteRepository) insertBatch(ctx context.Context, workspaceID string, 
 		return err
 	}
 	_, err = r.db.ExecContext(ctx, `INSERT INTO inventory_batch_preparations(workspace_id,batch_id,event_id,initial_yield,raw_event_ids) VALUES(?,?,?,?,?)`, workspaceID, batch.ID, receipt.EventID, receipt.InitialYield.String(), string(rawIDs))
+	if err != nil || batch.Cost == nil {
+		return err
+	}
+	snapshot, err := json.Marshal(batch.Cost)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.ExecContext(ctx, `INSERT INTO inventory_preparation_costs(workspace_id,batch_id,snapshot) VALUES(?,?,?)`, workspaceID, batch.ID, string(snapshot))
 	return err
 }
 

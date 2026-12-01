@@ -4,7 +4,9 @@ package corpus
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"net/http/httptest"
 	"testing"
 	"time"
@@ -60,9 +62,11 @@ func newHandler(t *testing.T) *connectHandler {
 func TestConnectHandler_ClipRoundTrip(t *testing.T) {
 	ctx := context.Background()
 	h := newHandler(t)
+	audio := make([]byte, 32_000)
+	copy(audio, []byte{1, 2, 3, 4})
 
 	created, err := h.CreateClip(ctx, connect.NewRequest(&corpusv1.CreateClipRequest{
-		Audio:            []byte{1, 2, 3, 4},
+		Audio:            audio,
 		ReferenceText:    "hello world",
 		Tags:             []string{"smoke"},
 		SampleRateHz:     16000,
@@ -102,9 +106,9 @@ func TestConnectHandler_ClipRoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, created.Msg.GetClip().GetTimedReference(), got.Msg.GetClip().GetTimedReference())
 
-	audio, err := h.GetClipAudio(ctx, connect.NewRequest(&corpusv1.GetClipAudioRequest{Id: id}))
+	storedAudio, err := h.GetClipAudio(ctx, connect.NewRequest(&corpusv1.GetClipAudioRequest{Id: id}))
 	require.NoError(t, err)
-	require.Equal(t, []byte{1, 2, 3, 4}, audio.Msg.GetAudio())
+	require.Equal(t, audio, storedAudio.Msg.GetAudio())
 
 	_, err = h.DeleteClip(ctx, connect.NewRequest(&corpusv1.DeleteClipRequest{Id: id}))
 	require.NoError(t, err)
@@ -112,6 +116,49 @@ func TestConnectHandler_ClipRoundTrip(t *testing.T) {
 	_, err = h.GetClip(ctx, connect.NewRequest(&corpusv1.GetClipRequest{Id: id}))
 	require.Error(t, err)
 	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err), "deleted clip is not found")
+}
+
+func TestCorpusHTTPPCMGeometryIsOwnedByStoredSamples(t *testing.T) {
+	_, handler := corpusconnect.NewCorpusServiceHandler(newHandler(t))
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	client := corpusconnect.NewCorpusServiceClient(server.Client(), server.URL)
+	ctx := context.Background()
+	audio := make([]byte, 32_000)
+	copy(audio, []byte{1, 2, 3, 4})
+	input := func(end float64) *corpusv1.CreateClipRequest {
+		return &corpusv1.CreateClipRequest{
+			Audio: audio, Format: "pcm_s16le", SampleRateHz: 16_000, ReferenceText: "word", DurationMs: 99_000,
+			TimedReference: &corpusv1.TimedReference{Words: []*corpusv1.TimedWord{{Word: "word", EndSeconds: end}},
+				Provenance: &corpusv1.TimingProvenance{Status: "draft", SourceReference: "fixture"}},
+		}
+	}
+	for _, tc := range []struct {
+		name string
+		req  *corpusv1.CreateClipRequest
+	}{
+		{"inflated duration cannot admit off-audio time", input(2)},
+		{"one sample beyond PCM endpoint", input(1 + 1.0/16_000)},
+		{"partial PCM sample", &corpusv1.CreateClipRequest{Audio: []byte{1, 2, 3}, Format: "pcm_s16le"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := client.CreateClip(ctx, connect.NewRequest(tc.req))
+			require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+		})
+	}
+	good := input(1)
+	good.DurationMs = 1 // An underestimated caller hint cannot invalidate correct times either.
+	created, err := client.CreateClip(ctx, connect.NewRequest(good))
+	require.NoError(t, err)
+	clip := created.Msg.GetClip()
+	require.EqualValues(t, 1000, clip.GetDurationMs())
+	require.Equal(t, fmt.Sprintf("%x", sha256.Sum256(audio)), clip.GetContentSha256())
+	ret, err := client.GetClipAudio(ctx, connect.NewRequest(&corpusv1.GetClipAudioRequest{Id: clip.GetId()}))
+	require.NoError(t, err)
+	require.Equal(t, audio, ret.Msg.GetAudio())
+	list, err := client.ListClips(ctx, connect.NewRequest(&corpusv1.ListClipsRequest{}))
+	require.NoError(t, err)
+	require.Len(t, list.Msg.GetClips(), 1)
 }
 
 func TestConnectHandler_RejectsInvalidTimedReference(t *testing.T) {

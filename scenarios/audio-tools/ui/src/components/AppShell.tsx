@@ -33,15 +33,21 @@ export function AppShell() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const beforePageChange = useRef<(() => boolean) | undefined>();
+  const beforePageChange = useRef(new Set<() => boolean>());
   const navigationGuard = useMemo<AppNavigationGuard>(() => ({
     registerBeforePageChange(guard) {
-      beforePageChange.current = guard;
+      beforePageChange.current.add(guard);
       return () => {
-        if (beforePageChange.current === guard) beforePageChange.current = undefined;
+        beforePageChange.current.delete(guard);
       };
     },
-    shouldDelayPageChange: () => beforePageChange.current?.() === true,
+    shouldDelayPageChange() {
+      let delay = false;
+      for (const guard of [...beforePageChange.current]) {
+        if (guard()) delay = true;
+      }
+      return delay;
+    },
   }), []);
 
   useKeyboardShortcuts([

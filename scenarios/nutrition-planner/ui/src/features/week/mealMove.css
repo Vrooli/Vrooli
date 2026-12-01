@@ -1,0 +1,124 @@
+.meal-move-dialog {
+  --move-gap: 12px;
+}
+
+.meal-move-origin {
+  display: flex;
+  align-items: center;
+  gap: var(--move-gap);
+  margin-block: 16px;
+  padding: 12px;
+  background: var(--color-surface-muted);
+  border-radius: 10px;
+}
+
+.meal-move-origin svg,
+.meal-move-choices svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  color: var(--color-muted-foreground);
+}
+
+.meal-move-origin div,
+.meal-move-fields label,
+.meal-move-result li,
+.meal-move-leftovers li {
+  display: grid;
+  gap: 4px;
+}
+
+.meal-move-origin span,
+.meal-move-choices small,
+.meal-move-result span,
+.meal-move-result small,
+.meal-move-leftovers span {
+  display: block;
+  color: var(--color-muted-foreground);
+  font-size: .875rem;
+}
+
+.meal-move-fields,
+.meal-move-result {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: var(--move-gap);
+  margin-block: 12px;
+}
+
+.meal-move-fields label {
+  min-width: 0;
+  font-weight: 600;
+  font-size: .875rem;
+}
+
+.meal-move-fields select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font: inherit;
+}
+
+.meal-move-choices {
+  display: grid;
+  margin-block-start: 16px;
+  gap: 8px;
+}
+
+.meal-move-choices legend {
+  margin-block-end: 8px;
+  font-weight: 600;
+}
+
+.meal-move-choices label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.meal-move-choices label:has(input:checked) {
+  border-color: var(--color-accent);
+  background: var(--color-surface-muted);
+}
+
+.meal-move-choices input {
+  accent-color: var(--color-accent);
+}
+
+.meal-move-message {
+  margin-block: 12px;
+  font-size: .9rem;
+}
+
+.meal-move-result li {
+  background: var(--color-surface-muted);
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+}
+
+.meal-move-leftovers {
+  margin-block: 12px;
+}
+
+.meal-move-leftovers li {
+  padding-block: 8px;
+}
+
+.meal-move-dialog .week-swap-action-bar button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.week-board td[data-meal-drop-ready] {
+  outline: 2px dashed var(--color-accent);
+  outline-offset: -3px;
+}

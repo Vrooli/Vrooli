@@ -1,6 +1,6 @@
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { strings } from "../../consts/strings";
 import { renderWithProviders } from "../../test-utils";
@@ -13,9 +13,15 @@ class ObjectTestURL extends URL {
   static revokeObjectURL = vi.fn();
 }
 
+beforeEach(() => {
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+});
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.clearAllMocks();
 });
 
@@ -52,6 +58,39 @@ describe("CloneAudition", () => {
     expect(screen.queryByLabelText(strings.cloneAudition.preview)).not.toBeInTheDocument();
     expect(ObjectTestURL.revokeObjectURL).toHaveBeenCalledWith("blob:fixture");
     expect(fetch).toHaveBeenNthCalledWith(3, expect.stringMatching(/\/approval$/), expect.objectContaining({
+      method: "DELETE", headers: { "X-Vrooli-Clone-Receipt": grant.receipt },
+    }));
+  });
+
+  it("aborts and revokes a pending approval on page hide and discards a late result", async () => {
+    let completeApproval: (result: Response) => void = () => {};
+    const held = new Promise<Response>((resolve) => { completeApproval = resolve; });
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockReturnValueOnce(held)
+      .mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("URL", ObjectTestURL);
+    const user = userEvent.setup();
+    renderWithProviders(<CloneAudition />);
+    const file = new File([new Uint8Array(240_044)], "fixture.wav", { type: "audio/wav" });
+    await user.upload(await screen.findByLabelText(strings.cloneAudition.reference), file);
+    await user.click(screen.getByRole("button", { name: strings.cloneAudition.authorize }));
+    const request = fetch.mock.calls[1]?.[1] as RequestInit;
+    const attempt = new Headers(request.headers).get("X-Vrooli-Clone-Attempt");
+    expect(attempt).toBeTruthy();
+
+    act(() => window.dispatchEvent(new Event("pagehide")));
+    expect(request.signal?.aborted).toBe(true);
+    expect(ObjectTestURL.revokeObjectURL).toHaveBeenCalledWith("blob:fixture");
+    expect(fetch).toHaveBeenNthCalledWith(3, expect.stringMatching(/\/approval$/), expect.objectContaining({
+      method: "DELETE", keepalive: true, headers: { "X-Vrooli-Clone-Attempt": attempt },
+    }));
+
+    await act(async () => completeApproval(Response.json(grant, { status: 201 })));
+    expect(screen.queryByText(strings.cloneAudition.approved)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: strings.cloneAudition.run })).toBeDisabled();
+    expect(fetch).toHaveBeenNthCalledWith(4, expect.stringMatching(/\/approval$/), expect.objectContaining({
       method: "DELETE", headers: { "X-Vrooli-Clone-Receipt": grant.receipt },
     }));
   });

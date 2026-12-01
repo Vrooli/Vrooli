@@ -24,7 +24,7 @@ const createRoutineTemplate = vi.hoisted(() => vi.fn());
 const generateRoutineOccurrences = vi.hoisted(() => vi.fn());
 vi.mock("../../api/nutrition", () => ({ listTargets, createTarget, listIntakes, recordIntake, getCoverage }));
 vi.mock("../../api/catalog", () => ({ listCatalogRevisions }));
-vi.mock("../../api/supplement", () => ({ listSupplementSchedules, createSupplementSchedule, updateSupplementSchedule }));
+vi.mock("../../api/supplement", async (getOriginal) => ({ ...await getOriginal<typeof import("../../api/supplement")>(), listSupplementSchedules, createSupplementSchedule, updateSupplementSchedule, listSupplementIntakes: vi.fn().mockResolvedValue([]) }));
 vi.mock("../../api/routine", () => ({ listRoutineTemplates, createRoutineTemplate, generateRoutineOccurrences }));
 vi.mock("../../api/workspace", () => ({ ensureWorkspace: vi.fn().mockResolvedValue({ id: "w1" }) }));
 import { NutritionPage } from "./NutritionPage";
@@ -36,14 +36,15 @@ describe("NutritionPage", () => {
     ["nutrition-supplements", strings.nutritionPage.supplementSchedule],
   ] as const)("focuses the requested section after loading %s", async (fragment, headingKey) => {
     renderWithProviders(<NutritionPage />, { routerEntries: [`/nutrition?workspace=w1#${fragment}`] });
-    expect(await screen.findByRole("heading", { name: i18n.t(headingKey) })).toHaveFocus();
+    const heading = await screen.findByRole("heading", { name: i18n.t(headingKey) });
+    await waitFor(() => expect(heading).toHaveFocus());
   });
 
   it("offers pinned catalog revisions for evidence-backed supplement schedules", async () => {
     listCatalogRevisions.mockResolvedValue([create(CatalogRevisionSchema, { id: "vitamin-d", revision: 3n, name: "Vitamin D", productName: "D3 softgel", servingQuantity: "1", servingUnit: "capsule", nutrients: [create(NutrientValueSchema, { nutrientId: "vitamin_d", amount: "25", unit: "mcg", basis: "1", basisUnit: "capsule", evidence: "label" })] })]);
     renderWithProviders(<NutritionPage />);
-    await waitFor(() => expect(screen.getByLabelText(i18n.t(strings.nutritionPage.productRevision))).toHaveAttribute("list", "supplement-catalog-options"));
-    expect(document.querySelector('#supplement-catalog-options option[value="catalog:vitamin-d:3"]')).toHaveAttribute("label", "D3 softgel · revision 3");
+    const product = await screen.findByRole("combobox", { name: i18n.t(strings.nutritionPage.productRevision) });
+    expect(within(product).getByRole("option", { name: "D3 softgel · revision 3 · Vitamin D" })).toHaveValue("catalog:vitamin-d:3");
   });
 
   it("keeps an empty account honest and saves only an entered target", async () => {
@@ -214,11 +215,12 @@ describe("NutritionPage", () => {
   });
   it("creates and pauses a confirmed supplement schedule without rewriting intake", async () => {
     const today = localDateString();
-    createSupplementSchedule.mockResolvedValue({ id: "s1", revision: 1n, productRevisionId: "omega-1", dose: "1", doseUnit: "capsule", weekdays: [0, 1, 2, 3, 4, 5, 6], startDate: "2026-09-18", endDate: "", paused: false, confirmed: true, createdAt: "" });
-    updateSupplementSchedule.mockResolvedValue({ id: "s1", revision: 2n, productRevisionId: "omega-1", dose: "1", doseUnit: "capsule", weekdays: [0, 1, 2, 3, 4, 5, 6], startDate: "2026-09-18", endDate: "", paused: true, confirmed: true, createdAt: "" });
+    createSupplementSchedule.mockResolvedValue({ id: "s1", revision: 1n, productRevisionId: "omega-1", dose: "1", doseUnit: "capsule", localTimes: [], weekdays: [0, 1, 2, 3, 4, 5, 6], startDate: "2026-09-18", endDate: "", paused: false, confirmed: true, createdAt: "" });
+    updateSupplementSchedule.mockResolvedValue({ id: "s1", revision: 2n, productRevisionId: "omega-1", dose: "1", doseUnit: "capsule", localTimes: [], weekdays: [0, 1, 2, 3, 4, 5, 6], startDate: "2026-09-18", endDate: "", paused: true, confirmed: true, createdAt: "" });
     renderWithProviders(<NutritionPage />);
     await waitFor(() => expect(screen.getByRole("button", { name: i18n.t(strings.nutritionPage.saveSchedule) })).toBeInTheDocument());
-    await userEvent.type(screen.getByLabelText(i18n.t(strings.nutritionPage.productRevision)), "omega-1");
+    await userEvent.selectOptions(screen.getByLabelText(i18n.t(strings.nutritionPage.productRevision)), "manual");
+    await userEvent.type(screen.getByLabelText(i18n.t(strings.nutritionPage.productReference)), "omega-1");
     await userEvent.type(screen.getByLabelText(i18n.t(strings.nutritionPage.dose)), "1");
     const unit = screen.getByLabelText(i18n.t(strings.nutritionPage.doseUnit));
     await userEvent.clear(unit);

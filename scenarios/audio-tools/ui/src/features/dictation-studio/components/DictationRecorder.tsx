@@ -16,12 +16,13 @@ import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
 import { selectors } from "../../../consts/selectors";
 import { useMicPermission } from "../../diagnostics/useMicPermission";
-import { extractPcm16FromWav, pcm16DurationMs } from "../audioWav";
+import { extractPcm16FromWav, pcm16DurationMs, type ExtractedPcm } from "../audioWav";
 import {
   armIdleSuspend,
   installVoiceHistoryDeparture,
   installVoicePageLifecycle,
   joinTranscriptText,
+  TranscriptBuffer,
   loadWakeWordTemplate,
   PassiveListener,
   suspendSharedAudioContext,
@@ -54,13 +55,11 @@ function emptyMediaStream(): MediaStream {
   return { getTracks: () => [] } as unknown as MediaStream;
 }
 
-async function createVirtualCapture(
-  config: { url: string; shape: VirtualCaptureShape; targetSamples: number },
+function createVirtualCapture(
+  config: { shape: VirtualCaptureShape; targetSamples: number },
+  { pcm, sampleRateHz }: ExtractedPcm,
   onFrame: (samples: Float32Array, sampleRate: number) => void,
-): Promise<{ stop(): void }> {
-  const response = await fetch(config.url, { credentials: "same-origin" });
-  if (!response.ok) throw new Error(`virtual corpus request failed (${response.status})`);
-  const { pcm, sampleRateHz } = extractPcm16FromWav(await response.arrayBuffer());
+): { stop(): void } {
   const view = new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength);
   const baseSamples = pcm.byteLength / 2;
   const frameSamples = config.shape === "chunked" ? 1_600 : baseSamples;
@@ -110,6 +109,8 @@ type RecorderState = "idle" | "preparing" | "recording" | "transcribing" | "capt
 // corpus storage. It never touches MediaRecorder directly.
 export function DictationRecorder({ onCaptured, onTranscript }: Props) {
   const { t } = useTranslation();
+  const virtualCapture = virtualCaptureConfig();
+  const virtualCaptureEnabled = virtualCapture !== null;
   const navigationGuard = useOutletContext<AppNavigationGuard | null>();
   const providerRef = useRef<PcmVoiceStreamProvider | null>(null);
   const pendingCapture = useRef<PcmVoiceStreamProvider | null>(null);
@@ -130,7 +131,7 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
   const [capturedSeconds, setCapturedSeconds] = useState<number | null>(null);
   const [noAudioDetected, setNoAudioDetected] = useState(false);
   const [diagnostic, setDiagnostic] = useState<StreamTurnDiagnostic | null>(null);
-  const committedTextRef = useRef("");
+  const transcriptBuffer = useRef(new TranscriptBuffer());
   const visibleTranscriptRef = useRef("");
   const micPermission = useMicPermission();
   const wakeAttempt = useRef<{ listener: PassiveListener | null } | null>(null);
@@ -327,11 +328,23 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
 
   function ensureProvider(): PcmVoiceStreamProvider {
     if (providerRef.current === null) {
-      const virtual = virtualCaptureConfig();
+      const virtual = virtualCapture;
+      const sources = new WeakMap<MediaStream, ExtractedPcm>();
       const p = new PcmVoiceStreamProvider(virtual ? {
         fastFirstWireBatch: true,
-        getUserMedia: () => Promise.resolve(emptyMediaStream()),
-        captureFactory: (_stream, onFrame) => createVirtualCapture(virtual, onFrame),
+        getUserMedia: async () => {
+          const response = await fetch(virtual.url, { credentials: "same-origin" });
+          if (!response.ok) throw new Error(`virtual corpus request failed (${response.status})`);
+          const pcm = extractPcm16FromWav(await response.arrayBuffer());
+          const stream = emptyMediaStream();
+          sources.set(stream, pcm);
+          return stream;
+        },
+        captureFactory: (stream, onFrame) => {
+          const pcm = sources.get(stream);
+          if (!pcm) throw new Error("virtual corpus audio is unavailable");
+          return createVirtualCapture(virtual, pcm, onFrame);
+        },
         // The accelerated source is not a realtime/device claim. Preserve
         // exact sample-range accounting while reducing browser persistence
         // overhead from 100 ms to 1 s wire batches. Real microphone and BAS
@@ -347,14 +360,9 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
         // the terminal envelope. The envelope's final text is intentionally
         // empty in that case; preserve the committed composer text instead of
         // replacing it with an empty string.
-        if (text.trim()) {
-          committedTextRef.current = text;
-          setFinalText(text);
-        } else {
-          setFinalText(committedTextRef.current);
-        }
+        const transcript = text.trim() || transcriptBuffer.current.snapshot().committedText;
+        setFinalText(transcript);
         stopLevelMonitor();
-        const transcript = text.trim() || committedTextRef.current;
         onTranscript?.(transcript);
         void captureTurn(transcript);
       };
@@ -366,13 +374,16 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
         setState("failed");
         stopLevelMonitor();
       };
-      p.onPartial = (text) => {
-        if (providerRef.current === p) setPartial(text);
-      };
-      p.onSegmentFinal = (text) => {
+      p.onPartial = (text, segmentLocal) => {
         if (providerRef.current !== p) return;
-        committedTextRef.current = joinTranscriptText(committedTextRef.current, text);
-        setFinalText(committedTextRef.current);
+        setPartial(transcriptBuffer.current.partial(text, segmentLocal).interimText);
+      };
+      p.onSegmentFinal = (text, segmentIndex) => {
+        if (providerRef.current !== p) return;
+        const transcript = transcriptBuffer.current.segmentFinal(text, segmentIndex);
+        if (!transcript.accepted) return;
+        setFinalText(transcript.committedText);
+        setPartial(transcript.interimText);
       };
 
       p.onStatus = ({ code, message }) => {
@@ -390,7 +401,7 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
               key: turn?.sessionId ? TurnJournal.key(turn.sessionId, BigInt(turn.generation)) : undefined,
             });
           }
-          committedTextRef.current = "";
+          transcriptBuffer.current.reset();
           visibleTranscriptRef.current = "";
           setPartial("");
           setFinalText("");
@@ -474,8 +485,8 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
     if (wakeTurn.current) providerRef.current?.revokeMicrophonePermission();
   };
   useEffect(() => {
-    if (micPermission === "granted") ensureProviderRef.current().preConnect("en");
-  }, [micPermission]);
+    if (micPermission === "granted" && !virtualCaptureEnabled) ensureProviderRef.current().preConnect("en");
+  }, [micPermission, virtualCaptureEnabled]);
 
   const start = async (handoff?: WakeWordCaptureHandoff) => {
     if (pendingCapture.current || departureAttempt.current || state === "recording" || state === "transcribing") {
@@ -492,7 +503,7 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
     // negotiation is in progress.
     setPartial("");
     setFinalText("");
-    committedTextRef.current = "";
+    transcriptBuffer.current.reset();
     visibleTranscriptRef.current = "";
     setCaptureMissing(false);
     setCapturedSeconds(null);
@@ -522,7 +533,9 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
       // effect above cannot always warm the transport in time. Start the
       // handshake in parallel with getUserMedia; preConnect only admits the
       // stream transport and does not transmit or reserve audio capacity.
-      provider.preConnect("en");
+      // A virtual turn validates its WAV during acquisition. Delay admission
+      // until the validation succeeds so rejected fixtures occupy no slots.
+      if (!virtualCaptureEnabled) provider.preConnect("en");
       // A permission-warmed socket may already be open before the button
       // press. Do not overwrite its connected status with the initial
       // connecting label; doing so made the voice button look stalled even
@@ -618,7 +631,7 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
   // DOM before this layout effect runs. Provider callback timestamps alone
   // would hide rendering and main-thread delay from the visible-update gap.
   useLayoutEffect(() => {
-    const visibleText = partial || finalText;
+    const visibleText = joinTranscriptText(finalText, partial);
     if (!visibleText || visibleText === visibleTranscriptRef.current) return;
     visibleTranscriptRef.current = visibleText;
     providerRef.current?.recordVisibleTranscriptRevision();
@@ -686,7 +699,7 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
           onStart={() => void start()}
           onStop={stopRecording}
         />
-        {!virtualCaptureConfig() ? (
+        {!virtualCaptureEnabled ? (
           <Button
             type="button"
             variant="outline"

@@ -13,7 +13,7 @@ import (
 // BackendEnsurer is the narrow lifecycle seam used only after a local TTS
 // endpoint fails its liveness check.
 type BackendEnsurer interface {
-	EnsureRunning(context.Context, string) error
+	EnsureRunning(context.Context, string, func(context.Context) bool) error
 }
 
 const (
@@ -22,12 +22,12 @@ const (
 )
 
 // CLIBackendEnsurer starts only resources declared by the auto TTS catalog.
-// Starts are single-flight and cooldown guarded per resource.
+// Starts are single-flight and failed attempts are cooldown guarded per resource.
 type CLIBackendEnsurer struct {
 	control  *controlplane.Client
 	mu       sync.Mutex
 	inflight map[string]*ensureCall
-	last     map[string]ensureResult
+	failures map[string]ensureFailure
 	// startSlot bounds heavyweight model startup across different resources too.
 	// Per-resource single-flight alone still permits Kale and Kokoro to load at once.
 	startSlot chan struct{}
@@ -36,14 +36,16 @@ type CLIBackendEnsurer struct {
 	start     func(context.Context, string) error
 }
 
-type ensureResult struct {
+type ensureFailure struct {
 	at  time.Time
 	err error
 }
 
 type ensureCall struct {
-	done chan struct{}
-	err  error
+	done    chan struct{}
+	cancel  context.CancelFunc
+	waiters int
+	err     error
 }
 
 func NewCLIBackendEnsurer(allowedResources ...string) *CLIBackendEnsurer {
@@ -52,7 +54,7 @@ func NewCLIBackendEnsurer(allowedResources ...string) *CLIBackendEnsurer {
 
 func newCLIBackendEnsurer(c *controlplane.Client, allowedResources ...string) *CLIBackendEnsurer {
 	return &CLIBackendEnsurer{
-		control: c, allowed: resourceSet(allowedResources), inflight: map[string]*ensureCall{}, last: map[string]ensureResult{}, startSlot: make(chan struct{}, 1), now: time.Now,
+		control: c, allowed: resourceSet(allowedResources), inflight: map[string]*ensureCall{}, failures: map[string]ensureFailure{}, startSlot: make(chan struct{}, 1), now: time.Now,
 		start: func(ctx context.Context, resource string) error {
 			_, err := c.Run(ctx, "resource", "start", resource, "--no-reclaim")
 			return err
@@ -65,7 +67,7 @@ func newCLIBackendEnsurer(c *controlplane.Client, allowedResources ...string) *C
 func NewBackendEnsurerForTest(start func(context.Context, string) error, allowedResources ...string) *CLIBackendEnsurer {
 	return &CLIBackendEnsurer{
 		control: controlplane.NewForTest("test-vrooli", nil), allowed: resourceSet(allowedResources), start: start,
-		inflight: map[string]*ensureCall{}, last: map[string]ensureResult{}, startSlot: make(chan struct{}, 1), now: time.Now,
+		inflight: map[string]*ensureCall{}, failures: map[string]ensureFailure{}, startSlot: make(chan struct{}, 1), now: time.Now,
 	}
 }
 
@@ -90,11 +92,11 @@ func (e *CLIBackendEnsurer) CanAttemptStart(resource string) bool {
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	last, attempted := e.last[resource]
-	return !attempted || last.err == nil || e.now().Sub(last.at) >= ttsStartCooldown
+	last, failed := e.failures[resource]
+	return !failed || e.now().Sub(last.at) >= ttsStartCooldown
 }
 
-func (e *CLIBackendEnsurer) EnsureRunning(ctx context.Context, resource string) error {
+func (e *CLIBackendEnsurer) EnsureRunning(ctx context.Context, resource string, ready func(context.Context) bool) error {
 	if e == nil {
 		return fmt.Errorf("cannot start %q: TTS backend ensurer is not configured", resource)
 	}
@@ -104,27 +106,64 @@ func (e *CLIBackendEnsurer) EnsureRunning(ctx context.Context, resource string) 
 	if e.control == nil || !e.control.Available() {
 		return fmt.Errorf("cannot start %q: vrooli binary not found on PATH", resource)
 	}
-	now := time.Now
-	if e.now != nil {
-		now = e.now
-	}
-	e.mu.Lock()
-	if last, ok := e.last[resource]; ok && now().Sub(last.at) < ttsStartCooldown {
-		e.mu.Unlock()
-		return last.err
-	}
-	if call, ok := e.inflight[resource]; ok {
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		e.mu.Lock()
+		if last, ok := e.failures[resource]; ok && e.now().Sub(last.at) < ttsStartCooldown {
+			e.mu.Unlock()
+			return last.err
+		}
+		call := e.inflight[resource]
+		if call == nil {
+			// Each request can leave independently. Keep the owner command
+			// alive while any request still needs the resource.
+			startCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+			call = &ensureCall{done: make(chan struct{}), cancel: cancel, waiters: 1}
+			e.inflight[resource] = call
+			e.mu.Unlock()
+			go e.runStart(startCtx, resource, call, ready)
+			return e.waitForStart(ctx, resource, call)
+		}
+		if call.waiters > 0 {
+			call.waiters++
+			e.mu.Unlock()
+			return e.waitForStart(ctx, resource, call)
+		}
+		// The last waiter canceled this start. Wait for the owner command
+		// to exit before attempting a fresh start for this request.
 		e.mu.Unlock()
 		select {
 		case <-call.done:
-			return call.err
 		case <-ctx.Done():
 			return ctx.Err()
 		}
 	}
-	call := &ensureCall{done: make(chan struct{})}
-	e.inflight[resource] = call
-	e.mu.Unlock()
+}
+
+func (e *CLIBackendEnsurer) waitForStart(ctx context.Context, resource string, call *ensureCall) error {
+	select {
+	case <-call.done:
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return call.err
+	case <-ctx.Done():
+		e.mu.Lock()
+		if e.inflight[resource] == call {
+			call.waiters--
+			if call.waiters == 0 {
+				call.cancel()
+			}
+		}
+		e.mu.Unlock()
+		return ctx.Err()
+	}
+}
+
+func (e *CLIBackendEnsurer) runStart(ctx context.Context, resource string, call *ensureCall, ready func(context.Context) bool) {
+	defer call.cancel()
 	var err error
 	attempted := false
 	select {
@@ -132,14 +171,19 @@ func (e *CLIBackendEnsurer) EnsureRunning(ctx context.Context, resource string) 
 		// If cancellation and the available slot become ready together, select
 		// may choose either case. Recheck cancellation before invoking the
 		// control plane so canceled requests never start heavyweight runtimes.
+		// The backend may have become ready while this caller queued for the
+		// slot. Recheck liveness instead of caching an earlier start success.
 		if err = ctx.Err(); err == nil {
-			attempted = true
-			cctx, cancel := context.WithTimeout(ctx, ttsStartTimeout)
-			err = e.start(cctx, resource)
-			if cctx.Err() != nil {
-				err = cctx.Err()
+			isReady := ready(ctx)
+			if err = ctx.Err(); err == nil && !isReady {
+				attempted = true
+				cctx, cancel := context.WithTimeout(ctx, ttsStartTimeout)
+				err = e.start(cctx, resource)
+				if cctx.Err() != nil {
+					err = cctx.Err()
+				}
+				cancel()
 			}
-			cancel()
 		}
 		<-e.startSlot
 	case <-ctx.Done():
@@ -148,16 +192,13 @@ func (e *CLIBackendEnsurer) EnsureRunning(ctx context.Context, resource string) 
 	e.mu.Lock()
 	call.err = err
 	delete(e.inflight, resource)
-	// A request canceled before it reached the start operation did not affect
-	// resource state. Do not let that waiter suppress a later healthy request
-	// through the per-resource cooldown.
-	// Caller cancellation says nothing about backend health. In particular, a
-	// canceled single-flight leader must not suppress a fresh request for the
-	// full cooldown after it has canceled the resource start.
-	if attempted && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
-		e.last[resource] = ensureResult{at: now(), err: err}
+	// Cancellation says nothing about backend health. A successful start
+	// also cannot prevent another attempt after the backend has stopped.
+	if err == nil {
+		delete(e.failures, resource)
+	} else if attempted && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+		e.failures[resource] = ensureFailure{at: e.now(), err: err}
 	}
 	close(call.done)
 	e.mu.Unlock()
-	return err
 }

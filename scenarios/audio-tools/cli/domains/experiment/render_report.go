@@ -32,6 +32,11 @@ func printReportTable(ctx cliapp.RunContext, report *evalv1.EvalReport) {
 	fmt.Fprintf(ctx.Stdout(), "%-34s  %6s  %6s  %6s  %8s  %9s  %9s  %8s  %8s  %8s  %12s\n",
 		"STRATEGY", "WER%", "CALLS", "RTF", "AUDIO_S", "LAT_P50", "LAT_P95", "REVISES", "SAFE", "MAXDROP", "VERDICT")
 	for _, s := range report.GetPerStrategy() {
+		if strategyReplayIncomplete(s) {
+			fmt.Fprintf(ctx.Stdout(), "%-34s  %6s  %6s  %6s  %8s  %9s  %9s  %8s  %8s  %8s  %12s\n",
+				strategyLabel(s), "-", "-", "-", "-", "-", "-", "-", "-", "-", "incomplete")
+			continue
+		}
 		lat50, lat95 := "-", "-"
 		if report.GetLatencyMeasured() {
 			lat50 = fmt.Sprintf("%.0fms", s.GetFinalizationLatencyP50Ms())
@@ -53,6 +58,7 @@ func printReportTable(ctx cliapp.RunContext, report *evalv1.EvalReport) {
 			s.GetLabel(), s.GetWer()*100, s.GetWhisperCalls(), s.GetRtf(),
 			s.GetWhisperAudioSeconds(), lat50, lat95, s.GetPartialRevisions(), safe, maxDrop, verdict)
 	}
+	printIncompleteReplayNotes(ctx, report)
 	printReportWarnings(ctx, report)
 	printLengthCurves(ctx, report)
 	printScalingAnalysis(ctx, report)
@@ -72,6 +78,18 @@ func printReportSummary(ctx cliapp.RunContext, report *evalv1.EvalReport) {
 	summary := report.GetSummary()
 	if summary == nil || summary.GetRecommendation() == "" {
 		return
+	}
+	for _, row := range report.GetPerStrategy() {
+		if !strategyReplayIncomplete(row) {
+			continue
+		}
+		if winner := summary.GetWinnerStrategy(); winner != "" {
+			if row.GetStrategy() == winner {
+				return
+			}
+		} else if label := summary.GetWinnerLabel(); label != "" && row.GetLabel() == label {
+			return
+		}
 	}
 	confidence := summary.GetConfidence()
 	if confidence == "" {
@@ -109,7 +127,7 @@ func printReportWarnings(ctx cliapp.RunContext, report *evalv1.EvalReport) {
 func printLengthCurves(ctx cliapp.RunContext, report *evalv1.EvalReport) {
 	hasCurves := false
 	for _, s := range report.GetPerStrategy() {
-		if len(s.GetLengthCurves()) > 0 {
+		if !strategyReplayIncomplete(s) && len(s.GetLengthCurves()) > 0 {
 			hasCurves = true
 			break
 		}
@@ -119,7 +137,7 @@ func printLengthCurves(ctx cliapp.RunContext, report *evalv1.EvalReport) {
 	}
 	fmt.Fprintln(ctx.Stdout(), "\nLength curves:")
 	for _, s := range report.GetPerStrategy() {
-		if len(s.GetLengthCurves()) == 0 {
+		if strategyReplayIncomplete(s) || len(s.GetLengthCurves()) == 0 {
 			continue
 		}
 		fmt.Fprintf(ctx.Stdout(), "  %s\n", s.GetLabel())
@@ -139,7 +157,7 @@ func printLengthCurves(ctx cliapp.RunContext, report *evalv1.EvalReport) {
 func printScalingAnalysis(ctx cliapp.RunContext, report *evalv1.EvalReport) {
 	hasScaling := false
 	for _, s := range report.GetPerStrategy() {
-		if scalingHasSignal(s.GetScaling()) {
+		if !strategyReplayIncomplete(s) && scalingHasSignal(s.GetScaling()) {
 			hasScaling = true
 			break
 		}
@@ -151,7 +169,7 @@ func printScalingAnalysis(ctx cliapp.RunContext, report *evalv1.EvalReport) {
 	fmt.Fprintf(ctx.Stdout(), "  %-22s  %-12s  %-12s  %-10s  %-8s  %-18s  %s\n", "STRATEGY", "LATENCY", "COMPUTE", "CONF", "POINTS", "FIT", "WARNING")
 	for _, s := range report.GetPerStrategy() {
 		scaling := s.GetScaling()
-		if !scalingHasSignal(scaling) {
+		if strategyReplayIncomplete(s) || !scalingHasSignal(scaling) {
 			continue
 		}
 		fmt.Fprintf(ctx.Stdout(), "  %-22s  %-12s  %-12s  %-10s  %-8d  %-18s  %s\n",
@@ -221,7 +239,7 @@ func experimentTerminal(exp *experimentv1.Experiment) bool {
 }
 
 // winnerStrategyRow returns the report's winning strategy row, preferring the
-// summary's declared winner, then a verdict=="winner" row, then lowest WER.
+// summary's eligible winner, then a winner verdict, then lowest eligible WER.
 func winnerStrategyRow(report *evalv1.EvalReport) *evalv1.StrategyReport {
 	if report == nil {
 		return nil
@@ -233,31 +251,75 @@ func winnerStrategyRow(report *evalv1.EvalReport) *evalv1.StrategyReport {
 	if summary := report.GetSummary(); summary != nil {
 		if ws := summary.GetWinnerStrategy(); ws != "" {
 			for _, r := range rows {
-				if r.GetStrategy() == ws {
+				if r.GetStrategy() == ws && !strategyReplayIncomplete(r) {
 					return r
 				}
 			}
 		}
 		if wl := summary.GetWinnerLabel(); wl != "" {
 			for _, r := range rows {
-				if r.GetLabel() == wl {
+				if r.GetLabel() == wl && !strategyReplayIncomplete(r) {
 					return r
 				}
 			}
 		}
 	}
 	for _, r := range rows {
-		if r.GetVerdict() == "winner" {
+		if r.GetVerdict() == "winner" && !strategyReplayIncomplete(r) {
 			return r
 		}
 	}
-	best := rows[0]
-	for _, r := range rows[1:] {
-		if r.GetWer() < best.GetWer() {
+	var best *evalv1.StrategyReport
+	for _, r := range rows {
+		if r == nil || strategyReplayIncomplete(r) {
+			continue
+		}
+		if best == nil || r.GetWer() < best.GetWer() {
 			best = r
 		}
 	}
 	return best
+}
+
+const incompleteReplayWarning = "replay_incomplete"
+
+func strategyReplayIncomplete(strategy *evalv1.StrategyReport) bool {
+	if strategy.GetVerdict() == "incomplete" {
+		return true
+	}
+	for _, warning := range strategy.GetWarnings() {
+		if warning.GetCode() == incompleteReplayWarning {
+			return true
+		}
+	}
+	return false
+}
+
+func reportReplayIncomplete(report *evalv1.EvalReport) bool {
+	for _, row := range report.GetPerStrategy() {
+		if strategyReplayIncomplete(row) {
+			return true
+		}
+	}
+	for _, warning := range report.GetWarnings() {
+		if warning.GetCode() == incompleteReplayWarning {
+			return true
+		}
+	}
+	return false
+}
+
+func printIncompleteReplayNotes(ctx cliapp.RunContext, report *evalv1.EvalReport) {
+	for _, row := range report.GetPerStrategy() {
+		if !strategyReplayIncomplete(row) {
+			continue
+		}
+		for _, warning := range row.GetWarnings() {
+			if warning.GetCode() == incompleteReplayWarning && warning.GetMessage() != "" {
+				fmt.Fprintf(ctx.Stdout(), "  %s: %s\n", strategyLabel(row), warning.GetMessage())
+			}
+		}
+	}
 }
 
 func safetyLabel(safety *evalv1.SafetyGateReport) string {

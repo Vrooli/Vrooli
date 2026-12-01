@@ -23,7 +23,7 @@ func TestWorkspaceTransferRemapsPinnedFoodAndMealIntake(t *testing.T) {
 	createCatalog := func(id, workspace string, protein int64) catalog.Revision {
 		t.Helper()
 		item, err := catalogRepo.Create(ctx, catalog.Revision{ID: id, WorkspaceID: workspace, ConceptID: id,
-			Name: "Beans", ServingQuantity: decimalx.KnownInt(100), ServingUnit: "g",
+			Name: "Beans", ProductName: "Fictional beans", ServingQuantity: decimalx.KnownInt(100), ServingUnit: "g",
 			Nutrients: []catalog.NutrientValue{{NutrientID: "protein", Amount: decimalx.KnownInt(protein), Unit: "g", Basis: decimalx.KnownInt(100), BasisUnit: "g", Evidence: catalog.EvidenceLabel}},
 		})
 		if err != nil {
@@ -41,9 +41,26 @@ func TestWorkspaceTransferRemapsPinnedFoodAndMealIntake(t *testing.T) {
 	}
 	logged := nutrition.MealIntake{Date: "2026-11-30", SlotName: "dinner", RecipeID: srcRecipe.ID, RecipeRevision: 1, Quantity: decimalx.KnownInt(2), RemainingQuantity: decimalx.KnownInt(1)}
 	fixed := supplement.Schedule{ID: "fixed", Revision: 1, WorkspaceID: "source", ProductRevisionID: "catalog:shared:1", Dose: decimalx.KnownInt(100), DoseUnit: "g",
-		Weekdays: []int{1}, StartDate: "2026-11-30", Confirmed: true, CreatedAt: time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)}
+		Weekdays: []int{1}, LocalTimes: []string{"08:00", "20:00"}, StartDate: "2026-11-30", Confirmed: true, CreatedAt: time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)}
+	scheduleRepo := supplement.NewSQLiteRepository(db, clock)
+	if _, err := scheduleRepo.Create(ctx, fixed); err != nil {
+		t.Fatal(err)
+	}
+	recorded, err := supplement.RecordIntake(ctx, db, clock, supplement.Intake{
+		ID: "linked", WorkspaceID: "source", Date: fixed.StartDate, Quantity: decimalx.KnownInt(90), Unit: "g",
+		ScheduleID: fixed.ID, ScheduleRevision: fixed.Revision, ScheduledLocalTime: "08:00", ProductRevisionID: fixed.ProductRevisionID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	corrected := recorded
+	corrected.ID, corrected.CorrectionOf, corrected.Quantity = "correction", recorded.ID, decimalx.KnownInt(75)
+	corrected, err = supplement.RecordIntake(ctx, db, clock, corrected)
+	if err != nil {
+		t.Fatal(err)
+	}
 	content, err := Workspace(WorkspaceSnapshot{ID: "source", Revision: 1, Recipes: []recipe.Recipe{srcRecipe}, CatalogRevisions: []catalog.Revision{incoming},
-		MealIntakes: []nutrition.MealIntake{logged}, SupplementSchedules: []supplement.Schedule{fixed}})
+		MealIntakes: []nutrition.MealIntake{logged}, SupplementSchedules: []supplement.Schedule{fixed}, SupplementIntakes: []supplement.Intake{recorded, corrected}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,8 +94,24 @@ func TestWorkspaceTransferRemapsPinnedFoodAndMealIntake(t *testing.T) {
 	if err != nil || len(schedules) != 1 || schedules[0].ProductRevisionID != "catalog:"+ingredient.CatalogRevisionID+":1" {
 		t.Fatalf("restored supplements = %+v (%v)", schedules, err)
 	}
+	intakes, err := supplement.NewIntakeRepository(db).List(ctx, "w1", fixed.StartDate, fixed.StartDate)
+	if err != nil || len(intakes) != 2 || schedules[0].ID == fixed.ID || len(schedules[0].LocalTimes) != 2 || schedules[0].LocalTimes[1] != "20:00" {
+		t.Fatalf("restored supplement history = %+v %+v (%v)", schedules, intakes, err)
+	}
+	for _, item := range intakes {
+		if item.ScheduleID != schedules[0].ID || item.ProductRevisionID != schedules[0].ProductRevisionID || item.ScheduledLocalTime != "08:00" {
+			t.Fatalf("restored intake pin = %+v", item)
+		}
+		if item.ID == corrected.ID && (item.CorrectionOf != recorded.ID || item.Quantity.String() != "75") {
+			t.Fatalf("restored correction = %+v", item)
+		}
+	}
 	if _, err := restorer.RecoverRestoreCheckpoint(ctx, "w1", result.CheckpointID, result.WorkspaceRevision, "recover-foods"); err != nil {
 		t.Fatal(err)
+	}
+	intakes, err = supplement.NewIntakeRepository(db).List(ctx, "w1", fixed.StartDate, fixed.StartDate)
+	if err != nil || len(intakes) != 0 {
+		t.Fatalf("recovered supplement history = %+v (%v)", intakes, err)
 	}
 	catalogRows, err := catalogRepo.List(ctx, "w1")
 	if err != nil || len(catalogRows) != 1 || catalogRows[0].ID != prior.ID {

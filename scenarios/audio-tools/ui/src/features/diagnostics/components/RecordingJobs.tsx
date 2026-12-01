@@ -8,6 +8,7 @@ import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
 import { transcriptionResult, type ProviderTrace } from "../../../services/diagnostics";
 import { recordingJobs, submitRecording } from "../../../services/recordingJobs";
+import { RECORDING_SCOPE_HEADER, recordingRequestOptions } from "../../../services/recordingSubmission";
 import {
   INLINE_RECORDING_MAX_BYTES, STAGED_RECORDING_MAX_BYTES,
   SavedRecordingUploadUnavailable, submitStagedRecording,
@@ -39,6 +40,12 @@ function signInRequired(error: unknown) {
   return code === Code.Unauthenticated || code === Code.PermissionDenied;
 }
 
+function recordingOwnerChanged(error: unknown) {
+  if (!error) return false;
+  const failure = ConnectError.from(error);
+  return failure.code === Code.PermissionDenied && failure.rawMessage === "recording owner changed";
+}
+
 const failureMessages = new Map<string, (typeof copy)[keyof typeof copy]>([
   ["recording_source_requires_seek", copy.sourceRequiresSeek],
   ["checkpoint_boundary_unavailable", copy.noCheckpointBoundary],
@@ -60,64 +67,84 @@ export function RecordingJobs({ file, disabled, onTrace }: {
   const [selected, setSelected] = useState("");
   const [checkpointed, setCheckpointed] = useState(false);
   const [uploaded, setUploaded] = useState<number | null>(null);
-  const activeUpload = useRef<AbortController | null>(null);
-  useEffect(() => () => activeUpload.current?.abort(), []);
+  const activeSubmission = useRef<AbortController | null>(null);
+  useEffect(() => () => activeSubmission.current?.abort(), []);
   const needsStaging = !!file && file.size > INLINE_RECORDING_MAX_BYTES;
   const tooLarge = !!file && file.size > STAGED_RECORDING_MAX_BYTES;
-  const submissionKeys = useRef(new WeakMap<File, Map<boolean, string>>());
+  const submissionKeys = useRef(new WeakMap<File, Map<string, string>>());
   const list = useQuery({
     queryKey: listKey,
-    queryFn: ({ signal }) => recordingJobs.listRecordingJobs({}, { signal }),
+    queryFn: async ({ signal }) => {
+      let ownerScope: string | undefined;
+      const { jobs } = await recordingJobs.listRecordingJobs({}, {
+        signal,
+        onHeader(headers) {
+          const value = headers.get(RECORDING_SCOPE_HEADER);
+          if (value && /^[0-9a-f]{64}$/.test(value)) ownerScope = value;
+        },
+      });
+      return { jobs, ownerScope };
+    },
     gcTime: 0,
     retry: false,
     refetchInterval: (query) => query.state.data?.jobs.some((job) => isActive(job.status)) ? 2_500 : false,
   });
+  const ownerScope = list.data?.ownerScope;
   const selectedJob = list.data?.jobs.find((job) => job.jobId === selected);
-  const detailKey = [...listKey, selected, selectedJob?.status] as const;
+  const detailKey = [...listKey, ownerScope, selected, selectedJob?.status] as const;
   const detail = useQuery({
     queryKey: detailKey,
-    queryFn: ({ signal }) => recordingJobs.getRecordingJob({ jobId: selected }, { signal }),
+    queryFn: ({ signal }) => recordingJobs.getRecordingJob({ jobId: selected }, recordingRequestOptions(signal, ownerScope)),
     enabled: !list.isError && !!selectedJob && hasDetail(selectedJob.status, selectedJob.checkpointed),
     gcTime: 0,
     retry: false,
     refetchInterval: selectedJob && isActive(selectedJob.status) ? 2_500 : false,
   });
   const submit = useMutation({
-    mutationFn: async ({ recording, checkpointed, startNew }: { recording: File; checkpointed: boolean; startNew: boolean }) => {
-      const keys = submissionKeys.current.get(recording) ?? new Map<boolean, string>();
-      const key = (startNew ? undefined : keys.get(checkpointed)) ?? newSessionIdentity();
-      keys.set(checkpointed, key);
+    mutationFn: async ({ recording, checkpointed, startNew, ownerScope }: { recording: File; checkpointed: boolean; startNew: boolean; ownerScope?: string }) => {
+      const keys = submissionKeys.current.get(recording) ?? new Map<string, string>();
+      const bucket = `${ownerScope ?? ""}:${checkpointed}`;
+      const key = (startNew ? undefined : keys.get(bucket)) ?? newSessionIdentity();
+      keys.set(bucket, key);
       submissionKeys.current.set(recording, keys);
-      if (recording.size <= INLINE_RECORDING_MAX_BYTES) return submitRecording(recording, key, checkpointed);
       const controller = new AbortController();
-      activeUpload.current = controller;
+      activeSubmission.current = controller;
       try {
+        if (recording.size <= INLINE_RECORDING_MAX_BYTES) {
+          return await submitRecording(recording, key, checkpointed, controller.signal, ownerScope);
+        }
         return await submitStagedRecording(recording, key, {
-          startNew, signal: controller.signal, onProgress: setUploaded,
+          startNew, signal: controller.signal, onProgress: setUploaded, ownerScope,
         });
       } finally {
-        activeUpload.current = null;
+        if (activeSubmission.current === controller) activeSubmission.current = null;
       }
     },
     onSuccess: (job) => {
       setSelected(job.jobId);
       return queryClient.invalidateQueries({ queryKey: listKey });
     },
+    onError: (error) => {
+      if (recordingOwnerChanged(error)) return queryClient.invalidateQueries({ queryKey: listKey });
+    },
   });
   const transition = useMutation({
-    mutationFn: ({ jobId, action }: { jobId: string; action: "cancel" | "retry" }) =>
-      action === "cancel" ? recordingJobs.cancelRecordingJob({ jobId }) : recordingJobs.retryRecordingJob({ jobId }),
+    mutationFn: ({ jobId, action }: { jobId: string; action: "cancel" | "retry" }) => {
+      const options = recordingRequestOptions(undefined, ownerScope);
+      return action === "cancel" ? recordingJobs.cancelRecordingJob({ jobId }, options) : recordingJobs.retryRecordingJob({ jobId }, options);
+    },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: listKey }),
   });
   const savedSelection = submit.isSuccess && submit.variables.recording === file;
   const submitFile = (startNew = false) => {
     if (file) {
       setUploaded(null);
-      submit.mutate({ recording: file, checkpointed: needsStaging || checkpointed, startNew });
+      submit.mutate({ recording: file, checkpointed: needsStaging || checkpointed, startNew, ownerScope });
     }
   };
   const uploadNeedsReplacement = submit.error instanceof SavedRecordingUploadUnavailable;
-  const errorCopy = signInRequired(submit.error) ? copy.signIn
+  const errorCopy = recordingOwnerChanged(submit.error) ? copy.ownerChanged
+    : signInRequired(submit.error) ? copy.signIn
     : uploadNeedsReplacement ? copy.uploadUnavailable : needsStaging ? copy.uploadInterrupted : copy.submitError;
   const pendingDetail = detail.data && detail.data.status !== RecordingJobStatus.COMPLETED;
   const partial = !!pendingDetail && detail.data?.checkpointed === true;

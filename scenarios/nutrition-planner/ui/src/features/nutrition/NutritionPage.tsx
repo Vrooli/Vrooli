@@ -8,14 +8,6 @@ import {
   type IntakeEvent,
   type NutritionTarget,
 } from "../../api/nutrition";
-import { listCatalogRevisions, type CatalogRevision } from "../../api/catalog";
-import { catalogRevisionReference } from "../../lib/supplementNutrition";
-import {
-  createSupplementSchedule,
-  listSupplementSchedules,
-  updateSupplementSchedule,
-  type SupplementSchedule,
-} from "../../api/supplement";
 import {
   createRoutineTemplate,
   generateRoutineOccurrences,
@@ -37,6 +29,7 @@ import {
   type NutritionScope,
 } from "./nutrients";
 import { useCoverage } from "./useCoverage";
+import { SupplementSchedules } from "./SupplementSchedules";
 
 const targetScopes: Record<NutritionScope, string> = {
   planned: "planned_day",
@@ -80,12 +73,6 @@ export function NutritionPage() {
   const intakeAmountField = useRef<HTMLInputElement>(null);
   const selectedIntake = nutrientOptions.find(([id]) => id === intakeNutrient) ?? nutrientOptions[0];
   const [correctingIntake, setCorrectingIntake] = useState<IntakeEvent>();
-  const [schedules, setSchedules] = useState<SupplementSchedule[]>([]);
-  const [catalog, setCatalog] = useState<CatalogRevision[]>([]);
-  const [productRevisionId, setProductRevisionId] = useState("");
-  const [supplementDose, setSupplementDose] = useState("");
-  const [supplementUnit, setSupplementUnit] = useState("serving");
-  const [supplementStart, setSupplementStart] = useState(localDateString());
   const [routines, setRoutines] = useState<RoutineTemplate[]>([]);
   const [occurrences, setOccurrences] = useState<RoutineOccurrence[]>([]);
   const [routineSlot, setRoutineSlot] = useState("breakfast");
@@ -96,20 +83,16 @@ export function NutritionPage() {
     let mounted = true;
     async function load() {
       const workspace = await ensureWorkspace();
-      const [loadedTargets, loadedIntakes, loadedSchedules, loadedRoutines, revisions] = await Promise.all([
+      const [loadedTargets, loadedIntakes, loadedRoutines] = await Promise.all([
         listTargets(workspace.id),
         listIntakes(workspace.id),
-        listSupplementSchedules(workspace.id),
         listRoutineTemplates(workspace.id),
-        listCatalogRevisions(workspace.id).catch(() => []),
       ]);
       if (!mounted) return;
       setWorkspaceId(workspace.id);
       setTargets(loadedTargets);
       setIntakes(loadedIntakes);
-      setSchedules(loadedSchedules);
       setRoutines(loadedRoutines);
-      setCatalog(revisions);
       setState("ready");
     }
     void load().catch((err: unknown) => {
@@ -194,54 +177,6 @@ export function NutritionPage() {
       setCorrectingIntake(undefined);
     } catch (err) {
       setError(err instanceof Error ? err.message : strings.nutritionPage.intakeFailed);
-    } finally {
-      setSaving(false);
-    }
-  }
-  async function addSupplement() {
-    if (!productRevisionId.trim() || !supplementDose.trim() || !supplementUnit.trim() || !supplementStart) return;
-    setSaving(true);
-    setError("");
-    try {
-      const schedule = await createSupplementSchedule({
-        workspaceId,
-        productRevisionId: productRevisionId.trim(),
-        dose: supplementDose.trim(),
-        doseUnit: supplementUnit.trim(),
-        weekdays: [0, 1, 2, 3, 4, 5, 6],
-        startDate: supplementStart,
-        confirmed: true,
-      });
-      setSchedules((current) => [schedule, ...current]);
-      setCoverageRevision((current) => current + 1);
-      setProductRevisionId("");
-      setSupplementDose("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : strings.nutritionPage.scheduleFailed);
-    } finally {
-      setSaving(false);
-    }
-  }
-  async function toggleSupplement(schedule: SupplementSchedule) {
-    setSaving(true);
-    setError("");
-    try {
-      const updated = await updateSupplementSchedule({
-        workspaceId,
-        id: schedule.id,
-        expectedRevision: schedule.revision,
-        dose: schedule.dose,
-        doseUnit: schedule.doseUnit,
-        weekdays: schedule.weekdays,
-        startDate: schedule.startDate,
-        endDate: schedule.endDate,
-        paused: !schedule.paused,
-        confirmed: schedule.confirmed,
-      });
-      setSchedules((current) => current.map((item) => (item.id === updated.id ? updated : item)));
-      setCoverageRevision((current) => current + 1);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : strings.nutritionPage.scheduleUpdateFailed);
     } finally {
       setSaving(false);
     }
@@ -609,103 +544,15 @@ export function NutritionPage() {
               </ul>
             )}
           </div>
-          <section aria-labelledby="nutrition-supplements" className="rounded-lg border bg-app-surface p-5">
-            <h2 id="nutrition-supplements" className="font-semibold" tabIndex={-1}>
-              {t(strings.nutritionPage.supplementSchedule)}
-            </h2>
-            <p className="mt-2 text-sm text-app-muted-foreground">{t(strings.nutritionPage.scheduleDescription)}</p>
-            <label className="mt-4 block text-sm font-medium text-app-foreground" htmlFor="supplement-product">
-              {t(strings.nutritionPage.productRevision)}
-            </label>
-            <input
-              id="supplement-product"
-              list="supplement-catalog-options"
-              className="mt-1 min-h-11 rounded border px-3"
-              value={productRevisionId}
-              onChange={(event) => setProductRevisionId(event.target.value)}
-            />
-            <datalist id="supplement-catalog-options">
-              {catalog
-                .filter((revision) => revision.productName.trim() !== "")
-                .map((revision) => (
-                  <option
-                    key={`${revision.id}:${revision.revision}`}
-                    value={catalogRevisionReference(revision)}
-                    label={t(strings.nutritionPage.revisionOption, {
-                      name: revision.productName,
-                      revision: String(revision.revision),
-                    })}
-                  />
-                ))}
-            </datalist>
-            <p className="mt-1 text-xs text-slate-500">{t(strings.nutritionPage.revisionHelp)}</p>
-            <label className="mt-3 block text-sm font-medium text-app-foreground" htmlFor="supplement-dose">
-              {t(strings.nutritionPage.dose)}
-            </label>
-            <input
-              id="supplement-dose"
-              className="mt-1 min-h-11 rounded border px-3"
-              inputMode="decimal"
-              value={supplementDose}
-              onChange={(event) => setSupplementDose(event.target.value)}
-            />
-            <label className="mt-3 block text-sm font-medium text-app-foreground" htmlFor="supplement-unit">
-              {t(strings.nutritionPage.doseUnit)}
-            </label>
-            <input
-              id="supplement-unit"
-              className="mt-1 min-h-11 rounded border px-3"
-              value={supplementUnit}
-              onChange={(event) => setSupplementUnit(event.target.value)}
-            />
-            <label className="mt-3 block text-sm font-medium text-app-foreground" htmlFor="supplement-start">
-              {t(strings.nutritionPage.startDate)}
-            </label>
-            <input
-              id="supplement-start"
-              type="date"
-              className="mt-1 min-h-11 rounded border px-3"
-              value={supplementStart}
-              onChange={(event) => setSupplementStart(event.target.value)}
-            />
-            <button
-              type="button"
-              className="mt-4 min-h-11 rounded bg-app-primary px-4 font-medium text-app-primary-foreground disabled:opacity-50"
-              onClick={() => void addSupplement()}
-              disabled={
-                saving ||
-                !productRevisionId.trim() ||
-                !supplementDose.trim() ||
-                !supplementUnit.trim() ||
-                !supplementStart
-              }
-            >
-              {t(strings.nutritionPage.saveSchedule)}
-            </button>
-            {schedules.length > 0 && (
-              <ul aria-label={t(strings.nutritionPage.schedules)} className="mt-4 divide-y rounded border">
-                {schedules.map((schedule) => (
-                  <li
-                    key={`${schedule.id}:${schedule.revision}`}
-                    className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm"
-                  >
-                    <span>
-                      {schedule.productRevisionId}: {schedule.dose} {schedule.doseUnit} · {schedule.startDate} ·{" "}
-                      {schedule.paused ? t(strings.nutritionPage.paused) : t(strings.nutritionPage.active)}
-                    </span>
-                    <button
-                      type="button"
-                      className="min-h-11 rounded border px-3"
-                      onClick={() => void toggleSupplement(schedule)}
-                      disabled={saving}
-                    >
-                      {schedule.paused ? t(strings.nutritionPage.resume) : t(strings.nutritionPage.pause)}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          <SupplementSchedules
+            workspaceId={workspaceId}
+            today={today}
+            onChange={() => setCoverageRevision((current) => current + 1)}
+            onRecord={() => {
+              setScope("recorded");
+              setCoverageRevision((current) => current + 1);
+            }}
+          />
           {targets.length === 0 ? (
             <div className="rounded border border-dashed bg-app-surface p-6">
               <h2 className="font-semibold">{t(strings.nutritionPage.noTargets)}</h2>

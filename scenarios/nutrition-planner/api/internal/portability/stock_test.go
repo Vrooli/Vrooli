@@ -215,3 +215,69 @@ func TestStockRecordValidationRejectsDanglingEventAndCrossWorkspaceIdentity(t *t
 	envelope.Records[0].ID = "w2"
 	require.ErrorContains(t, validateStockRecords(envelope), "different workspace")
 }
+
+func TestWorkspaceRoundTripPreservesPurchasedPreparationCost(t *testing.T) {
+	ctx := context.Background()
+	db := restoreDB(t)
+	clock := schedule.System()
+	_, err := db.ExecContext(ctx, `INSERT INTO workspaces(id,name,owner_subject,revision,created_at,updated_at)
+		VALUES('source','Source','actor',1,'now','now')`)
+	require.NoError(t, err)
+	recipes := recipe.NewService(recipe.NewSQLiteRepository(db, clock))
+	meal, err := recipes.Create(ctx, recipe.CreateInput{ID: "rice-bowls", WorkspaceID: "source", Name: "Rice bowls"})
+	require.NoError(t, err)
+	purchases := shopping.NewSQLiteRepository(db, clock)
+	require.NoError(t, purchases.ConfirmPurchases(ctx, "source", "paid-trip", []shopping.PurchaseLine{
+		{Key: "ingredient:rice", ItemID: "rice", Amount: decimalx.KnownInt(2), Unit: "kg", Price: "USD 9.60"},
+	}))
+	stock := inventory.NewSQLiteRepositoryWithPrices(db, shopping.AcquisitionPrices)
+	reviews := stock.(inventory.PreparationReviewRepository)
+	input := inventory.PreparationInput{
+		EventID: "prep", BatchID: "batch", RecipeID: meal.ID, RecipeRevision: meal.Revision,
+		Yield: decimalx.KnownInt(3), Unit: "servings",
+		Requirements: []inventory.Event{{ItemID: "rice", Amount: decimalx.KnownInt(500), Unit: "g"}},
+	}
+	preview, err := reviews.PreviewBatchPreparation(ctx, "source", input)
+	require.NoError(t, err)
+	require.Equal(t, inventory.CostSummary{KnownAmount: "2.4 USD", Priced: 1, Total: 1}, preview.Cost.Summary(input.Yield, input.Yield))
+	prepared, err := reviews.ConfirmBatchPreparation(ctx, "source", input, preview.ReviewToken)
+	require.NoError(t, err)
+	require.Equal(t, "0.8 USD", prepared.Cost.Summary(decimalx.KnownInt(1), prepared.Yield).KnownAmount)
+
+	// A later price and batch yield correction cannot reprice the batch.
+	require.NoError(t, purchases.ConfirmPurchases(ctx, "source", "higher-cost", []shopping.PurchaseLine{
+		{Key: "ingredient:rice", ItemID: "rice", Amount: decimalx.KnownInt(2), Unit: "kg", Price: "15 USD"},
+	}))
+	batches := stock.(inventory.BatchRepository)
+	corrected, err := batches.CorrectBatchYield(ctx, "source", "correct", "batch", decimalx.KnownInt(4), "servings")
+	require.NoError(t, err)
+	require.Equal(t, "0.6 USD", corrected.Cost.Summary(decimalx.KnownInt(1), corrected.Yield).KnownAmount)
+
+	source, err := readStockSnapshot(ctx, db, "source")
+	require.NoError(t, err)
+	purchaseState, err := purchases.(shopping.PortableRepository).PersistedState(ctx, "source")
+	require.NoError(t, err)
+	content, err := Workspace(WorkspaceSnapshot{ID: "source", Recipes: []recipe.Recipe{meal}, Shopping: purchaseState, Stock: source})
+	require.NoError(t, err)
+	envelope, err := ImportWorkspace(content)
+	require.NoError(t, err)
+	for _, record := range envelope.Records {
+		if record.Kind != stockBatchKind {
+			continue
+		}
+		require.EqualValues(t, 2, record.Revision)
+		record.Revision = 1
+		require.ErrorContains(t, validateStockRecord(record), "cost must match its record version")
+	}
+	_, err = NewSQLiteRestorer(db, clock).ApplyWorkspace(ctx, "w1", 3, "import-priced-stock", envelope)
+	require.NoError(t, err)
+	copied, err := readStockSnapshot(ctx, db, "w1")
+	require.NoError(t, err)
+	require.Len(t, copied.Batches, 1)
+	cost := copied.Batches[0].Cost
+	require.Equal(t, source.Batches[0].Cost, cost)
+	require.Equal(t, "2.4 USD", cost.Summary(copied.Batches[0].Yield, copied.Batches[0].Yield).KnownAmount)
+	require.Equal(t, "0.6 USD", cost.Summary(decimalx.KnownInt(1), copied.Batches[0].Yield).KnownAmount)
+	copied.Batches[0].Cost.Raw[0].Lots[0].Used = decimalx.KnownInt(1)
+	require.ErrorContains(t, validateStockLinks(*copied), "invalid cost coverage")
+}

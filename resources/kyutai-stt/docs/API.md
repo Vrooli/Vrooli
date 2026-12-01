@@ -115,7 +115,10 @@ serializes sessions on the shared GPU model instance.
 
    The server may reply `queued` before it replies `ready`. A client MUST wait
    for `ready` before sending binary PCM; while queued it must retain/replay
-   its own canonical audio rather than relying on WebSocket buffering.
+   its own canonical audio rather than relying on WebSocket buffering. An
+   early PCM frame closes the session with `ready_required`. A queued client
+   may send one `end` for finalization after admission or close the connection
+   to release its position immediately.
 
 2. One or more **BINARY** frames, each carrying raw **little-endian 16-bit PCM,
    mono, 16 kHz** audio samples. Frames may be any length; the server buffers
@@ -134,7 +137,7 @@ Every server message is a **TEXT** frame containing a JSON object with a
 
 | Frame | Shape | Meaning |
 |---|---|---|
-| partial | `{"type":"partial","text":"<interim>"}` | Optional interim hypothesis for the in-progress utterance. Emitted as tokens arrive. |
+| partial | `{"type":"partial","text":"<interim>","segment_local":true}` | Optional, replaceable hypothesis for the current recognizer segment. Older resources may omit `segment_local`. |
 | queued | `{"type":"queued","position":<int>}` | The FIFO admission queue accepted the session; `position` is one-based. No audio is accepted yet. |
 | ready | `{"type":"ready"}` | The session owns decoder admission and may now send PCM. |
 | processed | `{"type":"processed","processed_batches":<int>}` | Monotonic count of decoded binary batches. Clients use it as bounded transport credit; it carries no audio or transcript data. |
@@ -146,13 +149,12 @@ Every server message is a **TEXT** frame containing a JSON object with a
 
 ### Frame ordering guarantees
 
-- `partial` frames (if any) precede the `segment` they refine.
+- A `segment_local` preview precedes the finalized `segment` it describes. The sender drains earlier durable segments before the latest preview, including after a blocked `processed` send.
 - `queued` and `ready` are durable admission lifecycle events. `ready` is the
   sole permission to send binary audio; receipt of `start` alone is not. The
   client sends `start` first; the server validates it before allocating a queue
   position, so an idle WebSocket cannot reserve the decoder.
-- A `segment` commits the text; subsequent `partial` frames belong to the next
-  utterance.
+- The next finalized `segment` retires its preview. Later previews belong to the next segment and can repeat the same words.
 - Exactly one `done` is sent for a well-formed session, after the final
   `segment` (if any).
 - An `error` frame is terminal.

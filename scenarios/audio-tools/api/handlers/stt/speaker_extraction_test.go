@@ -26,6 +26,12 @@ func fakeExtractResource(t *testing.T, cleaned []byte, matched bool, proof sttpi
 	t.Helper()
 	got := &extractionUploads{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/info" {
+			_ = json.NewEncoder(w).Encode(sttpipeline.SpeakerResourceInfo{
+				Backend: "speechbrain", ExtractionModel: "speechbrain/sepformer-wsj02mix",
+			})
+			return
+		}
 		f, _, err := r.FormFile("audio")
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)

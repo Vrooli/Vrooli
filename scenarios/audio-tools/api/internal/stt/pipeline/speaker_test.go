@@ -1,13 +1,20 @@
 package pipeline
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
+
+	"audio-tools/internal/audioformat"
 )
 
 // fakeVerifyClient stands up a /v1/verify endpoint that reports matched =
@@ -30,6 +37,143 @@ func fakeVerifyClient(t *testing.T, score float64) *SpeakerClient {
 	}))
 	t.Cleanup(srv.Close)
 	return &SpeakerClient{BaseURL: srv.URL, Doer: http.DefaultClient}
+}
+
+func TestEvaluateSpeakerBatchPreservesOrderedDecision(t *testing.T) {
+	profileIDs := []string{"missing", "stale", "first-match", "higher-score"}
+	audio := []byte{1, 0, 2, 0}
+	var calls atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.URL.Path != "/v1/verify-batch" {
+			t.Errorf("unexpected route %q", r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		file, _, err := r.FormFile("audio")
+		if err != nil {
+			t.Errorf("audio upload: %v", err)
+			return
+		}
+		defer file.Close()
+		raw, err := io.ReadAll(file)
+		if err != nil || !bytes.Equal(raw, audioformat.WAVFromCanonicalPCM(audio)) {
+			t.Errorf("unexpected waveform %x, err=%v", raw, err)
+		}
+		var ids []string
+		if err := json.Unmarshal([]byte(r.FormValue("profile_ids")), &ids); err != nil || !slices.Equal(ids, profileIDs) {
+			t.Errorf("unexpected profile order %v, err=%v", ids, err)
+		}
+		if got := r.FormValue("threshold"); got != "0.500000" {
+			t.Errorf("unexpected threshold %q", got)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"results": []*SpeakerVerifyResult{
+				nil,
+				nil,
+				{ProfileID: "first-match", Score: .6, Threshold: .5, Sufficient: true, Matched: true, VoicedSeconds: 2},
+				{ProfileID: "higher-score", Score: .9, Threshold: .5, Sufficient: true, Matched: true, VoicedSeconds: 2},
+			},
+			"errors": map[string]any{"1": map[string]any{
+				"status": http.StatusConflict, "code": "speaker_model_mismatch", "error": "profile requires re-enrollment",
+			}},
+		})
+	}))
+	defer srv.Close()
+
+	cfg := SpeakerConfig{Enabled: true, Mode: "filter", Threshold: .5, ProfileIDs: profileIDs}
+	got := EvaluateSpeaker(context.Background(), cfg, &SpeakerClient{BaseURL: srv.URL, Doer: srv.Client()}, audio)
+	if calls.Load() != 1 || !got.Allowed || !got.Matched || !got.Applied || got.ProfileID != profileIDs[2] || got.Score != .6 {
+		t.Fatalf("expected one batch and the first configured match, calls=%d decision=%+v", calls.Load(), got)
+	}
+}
+
+func TestEvaluateSpeakerBatchFallbackOnlyForUnavailableRoute(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		status   int
+		response string
+		fallback bool
+	}{
+		{name: "legacy missing route", status: http.StatusNotFound, fallback: true},
+		{name: "legacy rejects method", status: http.StatusMethodNotAllowed, fallback: true},
+		{name: "overloaded", status: http.StatusServiceUnavailable},
+		{name: "malformed success", status: http.StatusOK, response: `{"results":[null]}`},
+		{name: "wrong profile result", status: http.StatusOK, response: `{"results":[{"profile_id":"two","matched":true},null]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var batches, singles atomic.Int64
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/v1/verify-batch":
+					batches.Add(1)
+					w.WriteHeader(tc.status)
+					_, _ = io.WriteString(w, tc.response)
+				case "/v1/verify":
+					singles.Add(1)
+					_ = json.NewEncoder(w).Encode(SpeakerVerifyResult{
+						ProfileID: r.FormValue("profile_id"), Sufficient: true, Matched: true, Score: .8, Threshold: .5,
+					})
+				default:
+					t.Errorf("unexpected path %s", r.URL.Path)
+					http.NotFound(w, r)
+				}
+			}))
+			defer srv.Close()
+			client := &SpeakerClient{BaseURL: srv.URL, Doer: srv.Client()}
+			cfg := SpeakerConfig{Enabled: true, Mode: "filter", Threshold: .5, ProfileIDs: []string{"one", "two"}}
+			for range 2 {
+				got := EvaluateSpeaker(context.Background(), cfg, client, []byte{0, 0})
+				if got.Allowed != tc.fallback || got.Matched != tc.fallback {
+					t.Fatalf("unexpected decision: %+v", got)
+				}
+			}
+			wantBatches, wantSingles := int64(2), int64(0)
+			if tc.fallback {
+				wantBatches, wantSingles = 1, 2
+			}
+			if batches.Load() != wantBatches || singles.Load() != wantSingles {
+				t.Fatalf("batch and unary calls = %d/%d, want %d/%d", batches.Load(), singles.Load(), wantBatches, wantSingles)
+			}
+		})
+	}
+}
+
+func TestEvaluateSpeakerBatchChecksRemainingProfilesAfterFirstGroup(t *testing.T) {
+	profiles := make([]string, maxSpeakerVerifyBatch+2)
+	for i := range profiles {
+		profiles[i] = fmt.Sprintf("profile-%d", i)
+	}
+	var batches atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		batch := batches.Add(1)
+		var ids []string
+		if err := json.Unmarshal([]byte(r.FormValue("profile_ids")), &ids); err != nil {
+			t.Errorf("invalid profile batch: %v", err)
+		}
+		want := profiles[:maxSpeakerVerifyBatch]
+		if batch == 2 {
+			want = profiles[maxSpeakerVerifyBatch:]
+		}
+		if r.URL.Path != "/v1/verify-batch" || !slices.Equal(ids, want) {
+			t.Errorf("unexpected route %q or profile group %v", r.URL.Path, ids)
+		}
+		results := make([]*SpeakerVerifyResult, len(ids))
+		for i, id := range ids {
+			results[i] = &SpeakerVerifyResult{ProfileID: id, Sufficient: true, Threshold: .5, Score: .2}
+			if id == profiles[len(profiles)-1] {
+				results[i].Matched, results[i].Score = true, .8
+			}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"results": results})
+	}))
+	defer srv.Close()
+
+	cfg := SpeakerConfig{Enabled: true, Mode: "filter", Threshold: .5, ProfileIDs: profiles}
+	got := EvaluateSpeaker(context.Background(), cfg, &SpeakerClient{BaseURL: srv.URL, Doer: srv.Client()}, []byte{0, 0})
+	if batches.Load() != 2 || !got.Allowed || got.ProfileID != profiles[len(profiles)-1] {
+		t.Fatalf("calls=%d decision=%+v", batches.Load(), got)
+	}
 }
 
 // TestEvaluateSpeakerFilterMatchAndNonMatch proves the filter-mode gate: a

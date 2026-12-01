@@ -146,6 +146,10 @@ const (
 )
 
 func (r *TimedReference) Validate(durationMs int64) error {
+	return r.validate(float64(durationMs)/1000+0.05, durationMs > 0)
+}
+
+func (r *TimedReference) validate(limitSeconds float64, bounded bool) error {
 	if r == nil {
 		return nil
 	}
@@ -157,7 +161,7 @@ func (r *TimedReference) Validate(durationMs int64) error {
 	}
 	var priorStart, priorEnd float64
 	for i, word := range r.Words {
-		if err := validateTimedWord(i, word, durationMs); err != nil {
+		if err := validateTimedWord(i, word, limitSeconds, bounded); err != nil {
 			return err
 		}
 		if i > 0 && (word.StartSeconds < priorStart || word.EndSeconds < priorEnd) {
@@ -203,11 +207,11 @@ func validateHumanReviewedProvenance(p TimingProvenance, alignmentTool, alignmen
 	return nil
 }
 
-func validateTimedWord(index int, word TimedWord, durationMs int64) error {
+func validateTimedWord(index int, word TimedWord, limitSeconds float64, bounded bool) error {
 	if strings.TrimSpace(word.Word) == "" || math.IsNaN(word.StartSeconds) || math.IsInf(word.StartSeconds, 0) || math.IsNaN(word.EndSeconds) || math.IsInf(word.EndSeconds, 0) || word.StartSeconds < 0 || word.EndSeconds < word.StartSeconds {
 		return fmt.Errorf("timed reference word %d has invalid text or interval", index)
 	}
-	if durationMs > 0 && word.EndSeconds > float64(durationMs)/1000+0.05 {
+	if bounded && word.EndSeconds > limitSeconds {
 		return fmt.Errorf("timed reference word %d exceeds clip duration", index)
 	}
 	return nil

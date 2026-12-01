@@ -264,6 +264,9 @@ func (l *Ledger) Complete() error {
 		l.terminal = TerminalIncompleteCoverage
 		return ErrIncompleteCoverage
 	}
+	// Completed ledgers remain available for terminal replay. Release the
+	// empty chunk index so it does not retain capacity for the whole turn.
+	l.received = nil
 	l.terminal = TerminalCompleted
 	return nil
 }

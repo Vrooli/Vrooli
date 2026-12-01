@@ -63,8 +63,7 @@ func EvaluateSpeaker(ctx context.Context, cfg SpeakerConfig, client *SpeakerClie
 	var bestScore float64
 	var bestProfileID string
 	var lastErr error
-	for _, profileID := range cfg.ProfileIDs {
-		result, err := client.Verify(ctx, verifyAudio, profileID, cfg.Threshold)
+	for result, err := range client.verifyProfiles(ctx, verifyAudio, cfg.ProfileIDs, cfg.Threshold) {
 		if err != nil {
 			lastErr = err
 			continue
@@ -84,9 +83,6 @@ func EvaluateSpeaker(ctx context.Context, cfg SpeakerConfig, client *SpeakerClie
 		if result.Score > bestScore {
 			bestScore = result.Score
 			bestProfileID = result.ProfileID
-			if bestProfileID == "" {
-				bestProfileID = profileID
-			}
 		}
 		if result.Matched {
 			decision.Applied = true

@@ -11,11 +11,12 @@ import (
 
 	internal "nutrition-planner/internal/inventory"
 	"nutrition-planner/internal/module"
+	"nutrition-planner/internal/shopping"
 	"nutrition-planner/internal/workspace"
 )
 
 func Module(db *database.RoutedDB, clock schedule.Clock, logger *log.Logger) module.Module {
-	return ModuleWithRepository(internal.NewSQLiteRepository(db), workspace.NewService(workspace.NewSQLiteRepository(db, clock)), logger)
+	return ModuleWithRepository(internal.NewSQLiteRepositoryWithPrices(db, shopping.AcquisitionPrices), workspace.NewService(workspace.NewSQLiteRepository(db, clock)), logger)
 }
 
 func ModuleWithRepository(repo internal.Repository, ws workspace.Service, logger *log.Logger) module.Module {

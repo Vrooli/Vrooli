@@ -7,14 +7,15 @@ import {
 } from "@vrooli/proto-types/audio-tools/v1/diagnostics/diagnostics_pb";
 import { SummarizeService, SummarizeLevel } from "@vrooli/proto-types/audio-tools/v1/summarize/summarize_pb";
 import { STTService, type TranscribeResponse, type WordTimestamp } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
-import { transport } from "../api/client";
+import { mediaTransport, transport } from "../api/client";
+import { hostedSpeechHeaders, normalizeHostedSpeechError } from "./hostedSpeech";
 import { recordingTranscriptionInput } from "./recordingInput";
 import { tryCall, type Result } from "./result";
 import { normalizeConnectError } from "./settings";
 
 const summarizeClient = createClient(SummarizeService, transport);
 const diagnosticsClient = createClient(DiagnosticsService, transport);
-const sttClient = createClient(STTService, transport);
+const sttClient = createClient(STTService, mediaTransport);
 
 function providerTierLabel(t: ProviderTier): string {
   switch (t) {
@@ -79,11 +80,15 @@ export async function summarize(
   text: string,
   level: "light" | "moderate" | "heavy" = "moderate",
   localModelRole = "",
+  signal?: AbortSignal,
 ): Promise<Result<SummarizeResult>> {
   return tryCall(async () => {
     let resp;
     try {
-      resp = await summarizeClient.summarize({ text, level: summarizeLevelFromString(level), localModelRole, timeoutSeconds: 30 });
+      resp = await summarizeClient.summarize(
+        { text, level: summarizeLevelFromString(level), localModelRole, timeoutSeconds: 30 },
+        { signal },
+      );
     } catch (e) {
       throw normalizeConnectError(e);
     }
@@ -360,20 +365,26 @@ export async function getLastSuiteRun(): Promise<Result<SuiteRun>> {
   });
 }
 
-export async function transcribe(file: File): Promise<Result<TranscribeResult>> {
+export async function transcribe(file: File, signal?: AbortSignal, hostedOperation?: string): Promise<Result<TranscribeResult>> {
   return tryCall(async () => {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 300_000);
+    const abort = () => controller.abort();
+    const timeout = setTimeout(abort, 300_000);
+    signal?.addEventListener("abort", abort, { once: true });
     let resp;
     try {
+      signal?.throwIfAborted();
+      const input = await recordingTranscriptionInput(file);
+      controller.signal.throwIfAborted();
       resp = await sttClient.transcribe(
-        await recordingTranscriptionInput(file),
-        { signal: controller.signal },
+        input,
+        hostedOperation ? { signal: controller.signal, headers: hostedSpeechHeaders(hostedOperation) } : { signal: controller.signal },
       );
     } catch (e) {
-      throw normalizeConnectError(e);
+      throw normalizeHostedSpeechError(e, hostedOperation);
     } finally {
       clearTimeout(timeout);
+      signal?.removeEventListener("abort", abort);
     }
     return transcriptionResult(resp);
   });

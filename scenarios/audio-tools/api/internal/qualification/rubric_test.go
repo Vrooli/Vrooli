@@ -180,3 +180,22 @@ func contains(values []string, want string) bool {
 	}
 	return false
 }
+
+func TestIncompleteReplayEarnsNoWEROrDurationCredit(t *testing.T) {
+	row := ReplayMeasurement{
+		EngineID: "kyutai", Strategy: "passthrough", ReplayLane: "realtime", WER: 0.01,
+		ClipDurationsMS: []int64{3_600_000}, SafetyObserved: true, SafetyPassed: true,
+	}
+	failed := row
+	failed.IncompleteReason = ReplayIncompleteReason(1, 1)
+	onlyFailed := EvaluateReplayMeasurements([]ReplayMeasurement{failed}, DefaultThresholds)[0].Verdict
+	for _, reason := range []string{failed.IncompleteReason, "missing WER evidence", "missing duration profile: 60_minutes"} {
+		if onlyFailed.Stable || !contains(onlyFailed.Reasons, reason) {
+			t.Fatalf("failed replay got credit or lost its diagnostic: %+v", onlyFailed)
+		}
+	}
+	combined := EvaluateReplayMeasurements([]ReplayMeasurement{row, failed}, DefaultThresholds)[0].Verdict
+	if combined.Stable || !contains(combined.Reasons, failed.IncompleteReason) || contains(combined.Reasons, "missing WER evidence") {
+		t.Fatalf("complete replay must earn credit but cannot conceal incomplete replay: %+v", combined)
+	}
+}

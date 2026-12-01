@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -46,6 +47,73 @@ func TestWeeklyDraftWaitsForLocalTimeAndDeduplicatesAcrossDST(t *testing.T) {
 	require.NoError(t, err)
 	require.Nil(t, draft)
 	require.Equal(t, 1, calls, "dismissal must not make the same period runnable again")
+}
+
+// [REQ:JOB-003] Two workers and both occurrences of the local deadline share one persisted claim.
+func TestWeeklyDraftCompetingWorkersShareFallFoldClaim(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "schedule.db")
+	open := func() *sql.DB {
+		t.Helper()
+		db, err := sql.Open("sqlite", path)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = db.Close() })
+		return db
+	}
+	firstDB, secondDB := open(), open()
+	_, err := firstDB.Exec(Schema())
+	require.NoError(t, err)
+	first, second := NewWeeklyStore(firstDB), NewWeeklyStore(secondDB)
+	ctx, stop := context.WithTimeout(t.Context(), 5*time.Second)
+	defer stop()
+	fold := time.Date(2027, 11, 7, 8, 30, 0, 0, time.UTC)
+	cfg := WeeklySchedule{WorkspaceID: "home", Enabled: true, Weekday: time.Sunday, LocalTime: "01:30", Timezone: "America/Los_Angeles"}
+	require.NoError(t, first.SaveSchedule(ctx, cfg, fold.Add(-time.Hour)))
+	unexpected := func(context.Context, string, []string) (string, int64, error) {
+		return "", 0, errors.New("an extra worker claimed this weekly generation")
+	}
+	require.NoError(t, second.RunDue(ctx, fold.Add(-time.Minute), unexpected))
+
+	type call struct {
+		workspace string
+		dates     []string
+	}
+	claimed, release, done := make(chan call, 1), make(chan struct{}), make(chan error, 1)
+	go func() {
+		done <- first.RunDue(ctx, fold, func(workerCtx context.Context, workspace string, dates []string) (string, int64, error) {
+			claimed <- call{workspace, dates}
+			select {
+			case <-release:
+				return `{"occurrences":[]}`, 13, nil
+			case <-workerCtx.Done():
+				return "", 0, workerCtx.Err()
+			}
+		})
+	}()
+	select {
+	case invocation := <-claimed:
+		require.Equal(t, "home", invocation.workspace)
+		require.Len(t, invocation.dates, 7)
+		require.Equal(t, "2027-11-08", invocation.dates[0])
+		require.Equal(t, "2027-11-14", invocation.dates[6])
+	case <-ctx.Done():
+		t.Fatal("first weekly worker did not claim the scheduled period")
+	}
+	require.NoError(t, second.RunDue(ctx, fold, unexpected))
+	pending, err := second.LatestDraft(ctx, "home")
+	require.NoError(t, err)
+	require.Nil(t, pending, "a claimed generation must finish before it publishes")
+	close(release)
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+	case <-ctx.Done():
+		t.Fatal("first weekly worker did not publish the draft")
+	}
+	require.NoError(t, second.RunDue(ctx, fold.Add(time.Hour), unexpected))
+	draft, err := second.LatestDraft(ctx, "home")
+	require.NoError(t, err)
+	require.Equal(t, &WeeklyDraft{Period: "2027-11-01", FromDate: "2027-11-08", ToDate: "2027-11-14",
+		BaseRevision: 13, DraftJSON: `{"occurrences":[]}`}, draft)
 }
 
 func TestWeeklyDraftSpringGapAndScheduleChangedDuringGeneration(t *testing.T) {

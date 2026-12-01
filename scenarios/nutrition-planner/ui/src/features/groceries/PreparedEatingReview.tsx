@@ -5,6 +5,7 @@ import { recordPreparedIntake, undoPreparedIntake, type PreparedIntakeReceipt } 
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { formatDate, formatNumber } from "../../i18n/format";
+import { PreparationCostText } from "../cost/PreparationCostText";
 import { connectionFailed, normalizeQuantity, useOnline } from "../offline/actualDrafts";
 import { formatShortDate, mealSlotLabel } from "../week/weekCopy";
 
@@ -193,6 +194,7 @@ export function PreparedEatingReview({
             <p>{t(copy.recordedAt, { time })}{reversed && <> · {t(copy.reversedAt, {
               amount: shownAmount(receipt.quantity), time: formatDate(new Date(reversed.recordedAt), { hour: "numeric", minute: "2-digit" }),
             })}</>}</p>
+            {!reversed && <p>{t(strings.preparationCost.eaten)} · <PreparationCostText cost={receipt.preparationCost} /></p>}
           </div>
           {!reversed && <button type="button" className="week-quiet-button" disabled={locked}
             aria-label={t(copy.undoEntry, { number })} onClick={(event) => choose({ kind: "undo", receipt, number }, event.currentTarget)}>{t(copy.undo)}</button>}

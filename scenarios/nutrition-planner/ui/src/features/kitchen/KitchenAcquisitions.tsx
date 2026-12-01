@@ -128,7 +128,7 @@ function StockAfterPurchases({ stocks }: { stocks: IngredientStock[] }) {
   </section>;
 }
 
-function PreparationRail({ rows, workspaceId }: { rows: IngredientStock[]; workspaceId: string }) {
+function PreparationRail({ rows, workspaceId, latestReceipt }: { rows: IngredientStock[]; workspaceId: string; latestReceipt: string }) {
   const { t } = useTranslation();
   const preparationDate = rows.map(({ row }) => row.preparationDate).filter(Boolean).sort()[0];
   const prepPath = preparationDate && "/week?" + new URLSearchParams({ workspace: workspaceId, view: "time-cost", date: preparationDate, start: preparationDate }).toString();
@@ -136,13 +136,14 @@ function PreparationRail({ rows, workspaceId }: { rows: IngredientStock[]; works
   const needed = planned.filter(({ row }) => row.outstandingAmount && row.outstandingAmount !== "0");
   const covered = planned.length > 0 && planned.every(({ row }) => row.outstandingAmount === "0");
   const groceryPath = receiptPath(workspaceId);
+  const nextTripPath = "/groceries?" + new URLSearchParams({ workspace: workspaceId, afterReceipt: latestReceipt }).toString();
   const heading = needed.length ? copy.stillNeededForPrep : covered ? copy.readyForPrep : prepPath ? copy.preparation : strings.groceries.heading;
 
   return <section className="kitchen-acquisition-preparation" aria-labelledby="kitchen-preparation-heading">
     <h3 id="kitchen-preparation-heading">{t(heading)}</h3>
     {needed.length ? <p>{t(copy.shortPrepHelp)}</p> : prepPath ? <p>{t(copy.prepHelp)}</p> : !rows.length && <p>{t(copy.noLinkedStock)}</p>}
     <div className="kitchen-acquisition-prep-actions">
-      {needed.length > 0 && <Link className="kitchen-stock-primary" to={groceryPath}>{t(copy.recordAnother)}</Link>}
+      {needed.length > 0 && <Link className="kitchen-stock-primary" to={nextTripPath}>{t(copy.recordAnother)}</Link>}
       {prepPath && <Link className={needed.length ? "kitchen-stock-secondary" : "kitchen-stock-primary"} to={prepPath}>{t(copy.reviewPrep)}</Link>}
       {!needed.length && <Link className="kitchen-stock-secondary" to={groceryPath}>{t(copy.openGroceries)}</Link>}
     </div>
@@ -163,6 +164,7 @@ export function KitchenAcquisitions({ workspaceId, names, stockVersion }: { work
     retry: false,
   });
   const acquisitions = query.data?.pages.flatMap((page) => page.acquisitions) ?? [];
+  const [latestAcquisition] = acquisitions;
   const recent = acquisitions.slice(0, 2).reverse();
   const earlier = acquisitions.slice(2).reverse();
   const stock = stockForLatestAcquisition(acquisitions, names);
@@ -200,7 +202,7 @@ export function KitchenAcquisitions({ workspaceId, names, stockVersion }: { work
     {query.isError && <p role="alert">{t(copy.loadError)}</p>}
     {query.isError && !acquisitions.length && <button type="button" className="kitchen-stock-secondary" onClick={() => void query.refetch()}>{t(copy.retry)}</button>}
     {query.isSuccess && !acquisitions.length && <p>{t(copy.empty)}</p>}
-    {acquisitions.length > 0 && <div className="kitchen-acquisition-columns">
+    {latestAcquisition && <div className="kitchen-acquisition-columns">
       <div>
         <StartingStock receipts={recent} stocks={stock} />
         <ol className="kitchen-acquisition-list">{recent.map(renderReceipt)}</ol>
@@ -213,7 +215,7 @@ export function KitchenAcquisitions({ workspaceId, names, stockVersion }: { work
           </>}
         </details> : loadEarlier}
       </div>
-      <PreparationRail rows={stock} workspaceId={workspaceId} />
+      <PreparationRail rows={stock} workspaceId={workspaceId} latestReceipt={latestAcquisition.receipt.reviewId} />
     </div>}
   </section>;
 }

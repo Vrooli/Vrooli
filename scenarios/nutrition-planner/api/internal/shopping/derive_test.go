@@ -36,13 +36,73 @@ func TestEnrichUsesOnlyCurrentUnconditionalCompatibleEvidence(t *testing.T) {
 	lines := []Line{{Key: "ingredient:rice", Label: "Rice", ItemID: "rice", Unit: "g", Amount: amount, Need: "500 g", Stock: "unknown", Missing: "unknown", PackageCount: "unknown", Price: "unknown", PortionCost: "unknown", CheckoutTotal: "unknown", ActualSpend: "unknown"}}
 	events := testInventory{{ID: "p1", Kind: inventory.Purchase, ItemID: "rice", Amount: mustShoppingDecimal(t, "100"), Unit: "g"}}
 	observations := testCosts{{ID: "current", ItemID: "rice", PackageAmount: mustShoppingDecimal(t, "400"), PackageUnit: "g", Price: price, ObservedAt: now.Add(-time.Hour), Available: true}, {ID: "coupon", ItemID: "rice", PackageAmount: mustShoppingDecimal(t, "400"), PackageUnit: "g", Price: price, ObservedAt: now.Add(-time.Hour), Available: true, CouponRequired: true}}
-	got, err := Enrich(context.Background(), "w1", lines, events, observations, now)
+	got, err := Enrich(context.Background(), "w1", lines, nil, events, observations, now)
 	if err != nil {
 		t.Fatal(err)
 	}
 	line := got[0]
 	if line.Stock != "100 g" || line.Missing != "400 g" || line.PackageCount != "1" || line.Price != "2.50 USD / 400 g" || line.PortionCost != "3.125 USD" || line.CheckoutTotal != "2.5 USD" || line.ActualSpend != "unknown" {
 		t.Fatalf("enriched line=%+v", line)
+	}
+}
+
+func TestEnrichKeepsOnHandWhenCompetingDemandExhaustsOrObscuresAvailability(t *testing.T) {
+	events := testInventory{{ID: "p1", Kind: inventory.Purchase, ItemID: "rice", Amount: decimalx.KnownInt(100), Unit: "g"}}
+	for _, tc := range []struct {
+		name, unit, available, missing string
+		amount                         decimalx.Decimal
+	}{
+		{"larger than stock", "g", "0 g", "40 g", decimalx.KnownInt(150)},
+		{"incompatible unit", "bag", "unknown", "unknown", decimalx.KnownInt(1)},
+		{"unknown quantity", "g", "unknown", "unknown", decimalx.Unknown},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lines := []Line{{ItemID: "rice", Unit: "g", Amount: decimalx.KnownInt(40), Missing: "unknown"}}
+			reservations := []Line{{ItemID: "rice", Unit: tc.unit, Amount: tc.amount}}
+			got, err := Enrich(t.Context(), "w1", lines, reservations, events, testCosts{}, time.Time{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			line := got[0]
+			if line.Stock != "100 g" || line.AvailableStock != tc.available || line.Missing != tc.missing {
+				t.Fatalf("stock = %s, available = %s, missing = %s", line.Stock, line.AvailableStock, line.Missing)
+			}
+		})
+	}
+}
+
+func TestEnrichUsesTheLatestInventoryEvidenceForCheckout(t *testing.T) {
+	now := time.Date(2026, 10, 3, 12, 0, 0, 0, time.UTC)
+	price, _ := money.New(400, "USD", 2)
+	offer := testCosts{{ID: "offer", ItemID: "tofu", PackageAmount: decimalx.KnownInt(400),
+		PackageUnit: "g", Price: price, ObservedAt: now.Add(-time.Hour), Available: true}}
+	original := inventory.Event{ID: "original", LotID: "pantry-lot", ItemID: "tofu", Kind: inventory.Assertion,
+		Amount: decimalx.KnownInt(500), Unit: "g", CreatedAt: now.Add(-2 * time.Hour)}
+	for _, tc := range []struct {
+		name, stock, missing, packages, checkout string
+		event                                    inventory.Event
+	}{
+		{"recount", "200 g", "600 g", "2", "8 USD", inventory.Event{Amount: decimalx.KnownInt(200), Unit: "g"}},
+		{"out of stock", "0 g", "800 g", "2", "8 USD", inventory.Event{AmountMode: inventory.AmountOut, Amount: decimalx.Unknown}},
+		{"qualitative", "unknown", "unknown", "unknown", "unknown", inventory.Event{AmountMode: inventory.AmountQualitative, Amount: decimalx.Unknown}},
+		{"compatible unit", "200 g", "600 g", "2", "8 USD", inventory.Event{Amount: mustShoppingDecimal(t, "0.2"), Unit: "kg"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			latest := tc.event
+			latest.ID, latest.LotID, latest.ItemID, latest.Kind = "latest", original.LotID, original.ItemID, original.Kind
+			latest.CreatedAt = now.Add(-time.Hour)
+			lines := []Line{{ItemID: "tofu", Unit: "g", Amount: decimalx.KnownInt(800),
+				Stock: "unknown", Missing: "unknown", PackageCount: "unknown"}}
+			got, err := Enrich(t.Context(), "w1", lines, nil, testInventory{original, latest}, offer, now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			row := got[0]
+			if row.Stock != tc.stock || row.Missing != tc.missing || row.PackageCount != tc.packages ||
+				row.CheckoutTotal != tc.checkout || row.PortionCost != "8 USD" {
+				t.Fatalf("unexpected checkout evidence: %+v", row)
+			}
+		})
 	}
 }
 

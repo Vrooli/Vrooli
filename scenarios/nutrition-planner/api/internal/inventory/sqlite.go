@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -16,9 +17,16 @@ import (
 	"nutrition-planner/internal/decimalx"
 )
 
-type sqliteRepository struct{ db database.SQLExecutor }
+type sqliteRepository struct {
+	db     database.SQLExecutor
+	prices AcquisitionPrices
+}
 
 func NewSQLiteRepository(db database.SQLExecutor) Repository { return &sqliteRepository{db: db} }
+
+func NewSQLiteRepositoryWithPrices(db database.SQLExecutor, prices AcquisitionPrices) Repository {
+	return &sqliteRepository{db: db, prices: prices}
+}
 
 func (r *sqliteRepository) Append(ctx context.Context, workspaceID string, event Event) error {
 	if strings.HasPrefix(event.ID, preparedIntakePrefix) || event.Kind == PreparedEaten || event.Kind == PreparedUndo || event.Intake != nil {
@@ -103,7 +111,7 @@ func (r *sqliteRepository) listEvents(ctx context.Context, workspaceID string) (
 	rows.Close()
 	for i := range out {
 		if out[i].Kind == PreparedEaten || out[i].Kind == PreparedUndo {
-			out[i].Intake, err = r.preparedIntake(ctx, workspaceID, out[i].ID)
+			out[i].Intake, err = r.preparedIntake(ctx, workspaceID, out[i])
 			if err != nil {
 				return nil, err
 			}
@@ -260,38 +268,53 @@ func (r *sqliteRepository) withBatchTx(ctx context.Context, workspaceID, batchID
 	if _, err := tx.ExecContext(ctx, `UPDATE inventory_batches SET available_amount=available_amount WHERE workspace_id=? AND batch_id=?`, workspaceID, batchID); err != nil {
 		return Batch{}, err
 	}
-	batch, err := change(&sqliteRepository{db: tx})
+	batch, err := change(&sqliteRepository{db: tx, prices: r.prices})
 	if err != nil {
 		return Batch{}, err
 	}
 	return batch, tx.Commit()
 }
 
+const batchSelect = `SELECT b.batch_id,b.recipe_id,b.recipe_revision,b.yield_amount,b.available_amount,b.unit,c.snapshot
+	FROM inventory_batches b LEFT JOIN inventory_preparation_costs c USING(workspace_id,batch_id)`
+
 func (r *sqliteRepository) ListBatches(ctx context.Context, workspaceID string) ([]Batch, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT batch_id,recipe_id,recipe_revision,yield_amount,available_amount,unit FROM inventory_batches WHERE workspace_id=? ORDER BY batch_id`, workspaceID)
+	rows, err := r.db.QueryContext(ctx, batchSelect+` WHERE b.workspace_id=? ORDER BY b.batch_id`, workspaceID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := make([]Batch, 0)
 	for rows.Next() {
-		var b Batch
-		var yield, available string
-		if err := rows.Scan(&b.ID, &b.RecipeID, &b.RecipeRevision, &yield, &available, &b.Unit); err != nil {
-			return nil, err
-		}
-		var err error
-		b.Yield, err = decimalx.Parse(yield)
+		batch, err := scanBatch(rows)
 		if err != nil {
 			return nil, err
 		}
-		b.Available, err = decimalx.Parse(available)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, b)
+		out = append(out, batch)
 	}
 	return out, rows.Err()
+}
+
+func scanBatch(row interface{ Scan(...any) error }) (Batch, error) {
+	var batch Batch
+	var yield, available string
+	var snapshot sql.NullString
+	if err := row.Scan(&batch.ID, &batch.RecipeID, &batch.RecipeRevision, &yield, &available, &batch.Unit, &snapshot); err != nil {
+		return Batch{}, err
+	}
+	var err error
+	batch.Yield, err = decimalx.Parse(yield)
+	if err != nil {
+		return Batch{}, err
+	}
+	batch.Available, err = decimalx.Parse(available)
+	if err != nil {
+		return Batch{}, err
+	}
+	if snapshot.Valid {
+		err = json.Unmarshal([]byte(snapshot.String), &batch.Cost)
+	}
+	return batch, err
 }
 
 func (r *sqliteRepository) CorrectBatchYield(ctx context.Context, workspaceID, eventID, batchID string, yield decimalx.Decimal, unit string) (Batch, error) {
@@ -396,19 +419,11 @@ func (r *sqliteRepository) consumeBatchPortion(ctx context.Context, workspaceID,
 }
 
 func (r *sqliteRepository) batch(ctx context.Context, workspaceID, batchID string) (Batch, error) {
-	var out Batch
-	var yield, available string
-	err := r.db.QueryRowContext(ctx, `SELECT recipe_id,recipe_revision,yield_amount,available_amount,unit FROM inventory_batches WHERE workspace_id=? AND batch_id=?`, workspaceID, batchID).Scan(&out.RecipeID, &out.RecipeRevision, &yield, &available, &out.Unit)
+	batch, err := scanBatch(r.db.QueryRowContext(ctx, batchSelect+` WHERE b.workspace_id=? AND b.batch_id=?`, workspaceID, batchID))
 	if err != nil {
 		return Batch{}, fmt.Errorf("batch %q: %w", batchID, err)
 	}
-	out.ID = batchID
-	out.Yield, err = decimalx.Parse(yield)
-	if err != nil {
-		return Batch{}, err
-	}
-	out.Available, err = decimalx.Parse(available)
-	return out, err
+	return batch, nil
 }
 
 func (r *sqliteRepository) findEvent(ctx context.Context, workspaceID, eventID string) (Event, error) {
@@ -426,7 +441,7 @@ func (r *sqliteRepository) findEvent(ctx context.Context, workspaceID, eventID s
 	}
 	event.CreatedAt, err = time.Parse(time.RFC3339Nano, created)
 	if err == nil && (event.Kind == PreparedEaten || event.Kind == PreparedUndo) {
-		event.Intake, err = r.preparedIntake(ctx, workspaceID, eventID)
+		event.Intake, err = r.preparedIntake(ctx, workspaceID, event)
 	}
 	return event, err
 }

@@ -2,20 +2,19 @@ package clients
 
 import (
 	"context"
-	"encoding/binary"
 	"errors"
+	"fmt"
 	"maps"
-	"math"
 	"strings"
-	"unicode/utf8"
 
 	"audio-tools/internal/ai/ttschain"
-	"audio-tools/internal/audioformat"
+	"audio-tools/internal/byok/envelope"
 	"audio-tools/internal/httpc"
 	"audio-tools/internal/tts"
+	"github.com/vrooli/api-core/lpbsbatch"
 )
 
-const ttsPresetBatchPath = "/api/v1/features/audio-tools.tts.preset/batch"
+const ttsPresetBatchPath = "/api/v1/features/" + lpbsbatch.PresetSynthesisFeature + "/batch"
 
 type TTSClient struct {
 	UnavailableClient
@@ -55,18 +54,14 @@ func (c *TTSClient) Synthesize(ctx context.Context, lpbsToken, _ string, req tts
 	if speed == 0 {
 		speed = 1
 	}
-	units := utf8.RuneCountInString(req.Text)
-	if strings.TrimSpace(req.Text) == "" || units > 5000 || !utf8.ValidString(req.Text) ||
-		req.ResponseFormat != "wav" || len(req.VoiceOverrides) != 0 || math.IsNaN(speed) || speed < 0.5 || speed > 4 {
-		return nil, errors.New("lpbs-tts: invalid bounded preset synthesis")
+	if len(req.VoiceOverrides) != 0 {
+		return nil, envelope.ErrHostedBatchInvalid
 	}
-	input := struct {
-		Text     string  `json:"text"`
-		Voice    string  `json:"voice"`
-		Language string  `json:"language"`
-		Speed    float64 `json:"speed"`
-		Format   string  `json:"format"`
-	}{Text: req.Text, Voice: voice, Speed: speed, Format: req.ResponseFormat}
+	input := lpbsbatch.PresetSynthesisInput{Text: req.Text, Voice: voice, Speed: speed, Format: req.ResponseFormat}
+	units, err := input.Units()
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", envelope.ErrHostedBatchInvalid, err)
+	}
 	var output struct {
 		Audio          []byte `json:"audio"`
 		Format         string `json:"format"`
@@ -79,10 +74,8 @@ func (c *TTSClient) Synthesize(ctx context.Context, lpbsToken, _ string, req tts
 	if err := c.batchCall(ctx, ttsPresetBatchPath, lpbsToken, req.OperationID, input, &output, ttschain.ErrInsufficientCredits); err != nil {
 		return nil, err
 	}
-	codec, err := audioformat.Detect(audioformat.CodecUnknown, output.Audio)
-	if err != nil || codec != audioformat.CodecWAV || len(output.Audio) <= 44 ||
-		uint64(binary.LittleEndian.Uint32(output.Audio[4:8]))+8 != uint64(len(output.Audio)) ||
-		output.Format != "wav" || output.Voice != voice || output.ReceiptID == "" ||
+	if !lpbsbatch.ValidPresetWAV(output.Audio) ||
+		output.Format != input.Format || output.Voice != voice || output.ReceiptID == "" ||
 		output.Model == "" || output.Provider == "" || output.ProcessedUnits != units {
 		return nil, errors.New("lpbs-tts: invalid or incomplete audio delivery")
 	}

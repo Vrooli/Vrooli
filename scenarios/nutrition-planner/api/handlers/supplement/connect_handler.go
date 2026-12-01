@@ -14,9 +14,11 @@ import (
 )
 
 type connectHandler struct {
-	repo   internal.Repository
-	ws     workspace.Service
-	logger *log.Logger
+	repo         internal.Repository
+	intakes      *internal.IntakeRepository
+	recordIntake func(context.Context, internal.Intake) (internal.Intake, error)
+	ws           workspace.Service
+	logger       *log.Logger
 }
 
 func NewConnectHandler(repo internal.Repository, ws workspace.Service, logger *log.Logger) *connectHandler {
@@ -68,7 +70,7 @@ func (h *connectHandler) CreateSchedule(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("dose: invalid decimal"))
 	}
-	created, err := h.repo.Create(ctx, internal.Schedule{WorkspaceID: req.Msg.WorkspaceId, ProductRevisionID: req.Msg.ProductRevisionId, Dose: dose, DoseUnit: req.Msg.DoseUnit, Weekdays: ints(req.Msg.Weekdays), StartDate: req.Msg.StartDate, EndDate: req.Msg.EndDate, Confirmed: req.Msg.Confirmed})
+	created, err := h.repo.Create(ctx, internal.Schedule{WorkspaceID: req.Msg.WorkspaceId, ProductRevisionID: req.Msg.ProductRevisionId, Dose: dose, DoseUnit: req.Msg.DoseUnit, Weekdays: ints(req.Msg.Weekdays), StartDate: req.Msg.StartDate, EndDate: req.Msg.EndDate, Confirmed: req.Msg.Confirmed, LocalTimes: req.Msg.LocalTimes})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
@@ -83,7 +85,17 @@ func (h *connectHandler) UpdateSchedule(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("dose: invalid decimal"))
 	}
-	updated, err := h.repo.Update(ctx, internal.UpdateInput{WorkspaceID: req.Msg.WorkspaceId, ID: req.Msg.Id, ExpectedRevision: req.Msg.ExpectedRevision, Dose: dose, DoseUnit: req.Msg.DoseUnit, Weekdays: ints(req.Msg.Weekdays), StartDate: req.Msg.StartDate, EndDate: req.Msg.EndDate, Paused: req.Msg.Paused, Confirmed: req.Msg.Confirmed})
+	var localTimes *[]string
+	if req.Msg.Times != nil {
+		localTimes = &req.Msg.Times.LocalTimes
+	}
+	updated, err := h.repo.Update(ctx, internal.UpdateInput{
+		WorkspaceID: req.Msg.WorkspaceId, ID: req.Msg.Id, ExpectedRevision: req.Msg.ExpectedRevision,
+		ProductRevisionID: req.Msg.ProductRevisionId, Dose: dose, DoseUnit: req.Msg.DoseUnit,
+		Weekdays: ints(req.Msg.Weekdays), StartDate: req.Msg.StartDate, EndDate: req.Msg.EndDate,
+		Paused: req.Msg.Paused, Confirmed: req.Msg.Confirmed,
+		LocalTimes: localTimes,
+	})
 	if err != nil {
 		var conflict internal.ErrConflict
 		if errors.As(err, &conflict) {
@@ -118,7 +130,7 @@ func ints(v []int32) []int {
 }
 
 func toProto(s internal.Schedule) *v1.Schedule {
-	return &v1.Schedule{Id: s.ID, Revision: s.Revision, ProductRevisionId: s.ProductRevisionID, Dose: s.Dose.String(), DoseUnit: s.DoseUnit, Weekdays: ints32(s.Weekdays), StartDate: s.StartDate, EndDate: s.EndDate, Paused: s.Paused, Confirmed: s.Confirmed, CreatedAt: s.CreatedAt.Format(time.RFC3339Nano)}
+	return &v1.Schedule{Id: s.ID, Revision: s.Revision, ProductRevisionId: s.ProductRevisionID, Dose: s.Dose.String(), DoseUnit: s.DoseUnit, Weekdays: ints32(s.Weekdays), StartDate: s.StartDate, EndDate: s.EndDate, Paused: s.Paused, Confirmed: s.Confirmed, CreatedAt: s.CreatedAt.Format(time.RFC3339Nano), LocalTimes: s.LocalTimes}
 }
 
 func ints32(v []int) []int32 {

@@ -270,6 +270,27 @@
         "acquisition_mode": "on-demand"
       },
       {
+        "name": "small-q5-1-model",
+        "path": "models/ggml-small-q5_1.bin",
+        "size_bytes": 190085487,
+        "group": "small-q5-1-model",
+        "acquisition_mode": "on-demand",
+        "acquisition": {
+          "kind": "url",
+          "license": "MIT; OpenAI Whisper weights quantized by whisper.cpp",
+          "provenance": {
+            "kind": "none"
+          },
+          "targets": [
+            {
+              "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q5_1.bin",
+              "sha256": "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
+              "layout": "file"
+            }
+          ]
+        }
+      },
+      {
         "name": "base-model",
         "path": "models/ggml-base.bin",
         "group": "base-model",
@@ -284,6 +305,27 @@
             {
               "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin",
               "sha256": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
+              "layout": "file"
+            }
+          ]
+        }
+      },
+      {
+        "name": "base-q5-1-model",
+        "path": "models/ggml-base-q5_1.bin",
+        "size_bytes": 59707625,
+        "group": "base-q5-1-model",
+        "acquisition_mode": "on-demand",
+        "acquisition": {
+          "kind": "url",
+          "license": "MIT; OpenAI Whisper weights quantized by whisper.cpp",
+          "provenance": {
+            "kind": "none"
+          },
+          "targets": [
+            {
+              "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base-q5_1.bin",
+              "sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
               "layout": "file"
             }
           ]
@@ -560,6 +602,9 @@
       },
       "WHISPER_STT_URL": {
         "template": "${WHISPER_URL}"
+      },
+      "WHISPER_OWNER_DIR": {
+        "template": "${RESOURCE_PROCESS_DIR}"
       }
     }
   },

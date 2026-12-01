@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { Trans } from "react-i18next";
 import { ArrowRight, CalendarDays, Clock3, ListChecks, ShoppingBasket } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
+import { OverlayActionBar, OVERLAY_ACTION_BAR_CONTRACT } from "@vrooli/react-component-library/OverlayActionBar/1";
 import { strings } from "../../consts/strings";
 import { i18n, useTranslation } from "../../i18n";
-import { formatDate, formatNumber } from "../../i18n/format";
+import { formatDate, formatList, formatNumber } from "../../i18n/format";
 
 import { applyPlan, exploreRecipes, generatePlan, getPlan, getPreparedCoverage, previewSwap, type ExploreFitReason, type ExploreRecipe, type PlanDraft, type PlanOccurrence, type PreparedCoverageGroup, type SavedMealEligibility } from "../../api/planning";
 import { mealFromSwapChanges, type PreferenceMeal } from "../../api/preferences";
@@ -86,6 +86,8 @@ export function TodayPage() {
   const [savedDraft, setSavedDraft] = useState<PlanDraft>();
   const [latestSwapUndoId, setLatestSwapUndoId] = useState<string>();
   const todayHeading = useRef<HTMLHeadingElement>(null);
+  const mealHeading = useRef<HTMLHeadingElement>(null);
+  const weekHeading = useRef<HTMLHeadingElement>(null);
   const [savedMealEligibility, setSavedMealEligibility] = useState<SavedMealEligibility>();
   const [hasSavedPlan, setHasSavedPlan] = useState(false);
   const [staleToday, setStaleToday] = useState(false);
@@ -94,7 +96,9 @@ export function TodayPage() {
   const [refreshingSwap, setRefreshingSwap] = useState(false);
   const [weekDraft, setWeekDraft] = useState<PlanDraft>();
   const [weekReadState, setWeekReadState] = useState<"loading" | "ready" | "error">("loading");
+  const [weekRefresh, setWeekRefresh] = useState(0);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [dayRetry, setDayRetry] = useState(0);
   const [failure, setError] = useState<TodayError>();
   const error = failure && ("key" in failure ? t(failure.key) : failure.message);
   const [workspaceId, setWorkspaceId] = useState("");
@@ -120,6 +124,10 @@ export function TodayPage() {
   const latestSwapPreview = useRef(0);
   const [swapFeedback, setSwapFeedback] = useState<PreferenceMeal>();
   const [swapPreview, setSwapPreview] = useState<Awaited<ReturnType<typeof previewSwap>>>();
+  const swapSheet = useRef<HTMLDivElement>(null);
+  const swapReviewStart = useRef<HTMLElement | null>(null);
+  const swapReviewTrigger = useRef<HTMLButtonElement | null>(null);
+  const returnToSwapChoices = useRef(false);
   const navigate = useNavigate();
   const occurrence = draft?.occurrences.find((item) => occurrenceKey(item) === selectedOccurrenceKey) ?? focusMeal(draft?.occurrences);
   const prepDay = draft?.prep?.days.find((day) => day.date === occurrence?.date);
@@ -252,38 +260,84 @@ export function TodayPage() {
     swapPreview.affectedDates.length > 1 || swapPreview.preview.shoppingChanges.length ||
     swapPreview.preview.relatedOccurrences.length || swapPreview.preview.preparedBatchImpacts.length
   ));
-  const closeSwap = useCallback(() => { swapReviewEpoch.current++; setSwapOpen(false); setSwapPreview(undefined); }, []);
+  const closeSwap = useCallback(() => {
+    swapReviewEpoch.current++;
+    setSwapOpen(false);
+    setSwapPreview(undefined);
+    setError(undefined);
+  }, []);
 
-  useDialogFocusTrap(swapOpen, closeSwap, "[role=\"dialog\"]");
+  useDialogFocusTrap(swapOpen, closeSwap, ".today-swap-sheet");
+  useLayoutEffect(() => {
+    if (swapPreview) {
+      const active = document.activeElement;
+      if (active === swapReviewTrigger.current || !swapSheet.current?.contains(active)) swapReviewStart.current?.focus();
+    } else if (returnToSwapChoices.current) {
+      returnToSwapChoices.current = false;
+      swapReviewTrigger.current?.focus();
+    }
+  }, [swapPreview]);
 
   useEffect(() => {
     let mounted = true;
-    const today = localDateString();
-    void ensureWorkspace().then(async (workspace) => {
-      if (mounted) setWorkspaceId(workspace.id);
-      void Promise.all([listSupplementSchedules(workspace.id), listCatalogRevisions(workspace.id).catch(() => [])]).then(([items, revisions]) => {
-        if (mounted) { setSupplements(items); setCatalog(revisions); setSupplementState("ready"); }
-      }).catch(() => { if (mounted) setSupplementState("error"); });
-      const [result, week] = await Promise.all([
-        getPlan({ workspaceId: workspace.id, fromDate: today, toDate: today }),
-        getPlan({ workspaceId: workspace.id, fromDate: today, toDate: addLocalDays(today, 6) }).catch(() => undefined),
-      ]);
-      if (mounted) {
-        setDraft(result.draft);
-        setSavedDraft(result.draft);
-        setLatestSwapUndoId(result.latestUndo?.id);
-        setSavedMealEligibility(result.savedMealEligibility);
-        setHasSavedPlan(result.hasPlan);
-        setSelectedOccurrenceKey(occurrenceKey(focusMeal(result.draft.occurrences)));
-        setHasDraft(result.hasPlan);
-        if (week) { setWeekDraft(week.draft); setWeekReadState("ready"); } else setWeekReadState("error");
-        setState("ready");
-      }
+    void ensureWorkspace().then((workspace) => {
+      if (!mounted) return;
+      setWorkspaceId(workspace.id);
+      const range = { workspaceId: workspace.id, fromDate: todayLocal, toDate: todayLocal };
+      return dayRetry ? getPlan(range, { fresh: true }) : getPlan(range);
+    }).then((result) => {
+      if (!mounted || !result) return;
+      setDraft(result.draft);
+      setSavedDraft(result.draft);
+      setLatestSwapUndoId(result.latestUndo?.id);
+      setSavedMealEligibility(result.savedMealEligibility);
+      setHasSavedPlan(result.hasPlan);
+      setSelectedOccurrenceKey(occurrenceKey(focusMeal(result.draft.occurrences)));
+      setHasDraft(result.hasPlan);
+      setState("ready");
     }).catch((err: unknown) => {
       if (mounted) { setError(todayError(err, strings.today.errors.loadPlan)); setState("error"); }
     });
     return () => { mounted = false; };
-  }, []);
+  }, [dayRetry, todayLocal]);
+
+  useEffect(() => {
+    if (dayRetry && state === "ready" && document.activeElement === todayHeading.current) {
+      mealHeading.current?.focus();
+    }
+  }, [dayRetry, state]);
+
+  useEffect(() => {
+    if (!workspaceId) return;
+    let mounted = true;
+    const range = { workspaceId, fromDate: todayLocal, toDate: addLocalDays(todayLocal, 6) };
+    const read = weekRefresh ? getPlan(range, { fresh: true }) : getPlan(range);
+    void read.then(({ draft: week }) => {
+      if (mounted) { setWeekDraft(week); setWeekReadState("ready"); }
+    }).catch(() => { if (mounted) setWeekReadState("error"); });
+    return () => { mounted = false; };
+  }, [workspaceId, todayLocal, weekRefresh]);
+
+  useEffect(() => {
+    if (!workspaceId) return;
+    let mounted = true;
+    void Promise.all([listSupplementSchedules(workspaceId), listCatalogRevisions(workspaceId).catch(() => [])]).then(([items, revisions]) => {
+      if (mounted) { setSupplements(items); setCatalog(revisions); setSupplementState("ready"); }
+    }).catch(() => { if (mounted) setSupplementState("error"); });
+    return () => { mounted = false; };
+  }, [workspaceId]);
+
+  function reloadWeek() {
+    setWeekReadState("loading");
+    setWeekRefresh((current) => current + 1);
+  }
+
+  function retryDay() {
+    todayHeading.current?.focus();
+    setError(undefined);
+    setState("loading");
+    setDayRetry((current) => current + 1);
+  }
 
   async function makeTodayDraft(baseDraft = savedDraft) {
     if (!workspaceId) return;
@@ -321,6 +375,7 @@ export function TodayPage() {
       const next = { ...draft, inputReferences: saved.inputReferences ?? draft.inputReferences, currentRevision: saved.revision };
       setSavedMealEligibility(nextEligibility);
       setDraft(next); setSavedDraft(next); setHasSavedPlan(true); setHasDraft(true); setAction("saved"); setStaleToday(false); setLatestToday(undefined);
+      reloadWeek();
     }
     catch (err) { setError(todayError(err, strings.today.errors.savePlan)); if (isStalePlanConflict(err)) setStaleToday(true); setAction("idle"); }
   }
@@ -428,6 +483,7 @@ export function TodayPage() {
       setSavedMealEligibility(nextEligibility);
       setLatestSwapUndoId(applied.undoId);
       setDraft(next); setSavedDraft(next); setHasSavedPlan(true); setSwapOpen(false); setSwapPreview(undefined); setStaleToday(false); setLatestToday(undefined);
+      reloadWeek();
     } catch (err) { setError(todayError(err, strings.today.errors.applySwap)); if (isStalePlanConflict(err)) { setDraft(swapPreview.preview.draft); setStaleSwapReplacement(replacementId); setStaleToday(true); setSwapOpen(false); setSwapPreview(undefined); } }
   }
 
@@ -439,10 +495,7 @@ export function TodayPage() {
 
   async function refreshAfterSwapUndo() {
     const today = localDateString();
-    const [result, week] = await Promise.all([
-      getPlan({ workspaceId, fromDate: today, toDate: today }, { fresh: true }),
-      getPlan({ workspaceId, fromDate: today, toDate: addLocalDays(today, 6) }, { fresh: true }).catch(() => undefined),
-    ]);
+    const result = await getPlan({ workspaceId, fromDate: today, toDate: today }, { fresh: true });
     setDraft(result.draft);
     setSavedDraft(result.draft);
     setSavedMealEligibility(result.savedMealEligibility);
@@ -452,8 +505,7 @@ export function TodayPage() {
     setHasDraft(result.hasPlan);
     setSwapFeedback(undefined);
     setError(undefined);
-    setWeekDraft(week?.draft);
-    setWeekReadState(week ? "ready" : "error");
+    reloadWeek();
     requestAnimationFrame(() => todayHeading.current?.focus());
   }
 
@@ -461,6 +513,7 @@ export function TodayPage() {
     if (!latestToday) return;
     setSavedMealEligibility(latestToday.savedMealEligibility);
     setDraft(latestToday.draft); setSavedDraft(latestToday.draft); setHasDraft(latestToday.hasPlan); setHasSavedPlan(latestToday.hasPlan); setStaleToday(false); setLatestToday(undefined); setError(undefined);
+    reloadWeek();
   }
 
   async function refreshStaleSwap() {
@@ -511,8 +564,11 @@ export function TodayPage() {
         <h1 id="today-heading" ref={todayHeading} tabIndex={-1}>{t(strings.today.day.heading)}</h1>
       </header>
       {state === "loading" && <p role="status" className="rounded border border-app-border bg-app-surface p-5 text-app-muted-foreground">{t(strings.today.day.loading)}</p>}
-      {state === "error" && <p role="alert" className="rounded border border-app-danger bg-app-surface-muted p-5 text-app-danger">{error}</p>}
-      {state === "ready" && error && <p role="alert" className="rounded border border-app-danger bg-app-surface-muted p-4 text-app-danger">{error}</p>}
+      {state === "error" && <div className="space-y-3 rounded border border-app-danger bg-app-surface-muted p-5">
+        <p role="alert" className="text-app-danger">{error}</p>
+        <button type="button" className="today-secondary-action" onClick={retryDay}>{t(strings.errorBoundary.retry)}</button>
+      </div>}
+      {state === "ready" && error && !swapOpen && <p role="alert" className="rounded border border-app-danger bg-app-surface-muted p-4 text-app-danger">{error}</p>}
       <ActualDraftReview title={t(strings.actualDrafts.portionTitle)} {...intakeDrafts} summarize={summarizePortionDraft}
         validate={validatePortionDraft} confirm={confirmPortion} onAlreadyRecorded={() => setIntakeRefresh((current) => current + 1)} />
       {state === "ready" && staleToday && <section className="today-stale-review" aria-label={t(strings.today.day.staleReview)}>
@@ -530,7 +586,7 @@ export function TodayPage() {
         <article className="today-hero" aria-label={t(strings.today.day.nextMeal)}>
           <div className="today-hero-copy">
             <p className="today-hero-kicker">{occurrence ? t(strings.today.day.mealTime, { day: formatWeekday(occurrence.date), slot: localizedMealSlot(occurrence.slotName) }) : t(strings.today.day.readyWhenYouAre)}</p>
-            <h2>{occurrence?.recipeName || (occurrence ? t(strings.today.day.openSlot) : t(strings.today.day.chooseMeal))}</h2>
+            <h2 ref={mealHeading} tabIndex={-1}>{occurrence?.recipeName || (occurrence ? t(strings.today.day.openSlot) : t(strings.today.day.chooseMeal))}</h2>
             {savedMealFinding
               ? <div role="status" className="mt-3 space-y-1 rounded-lg border border-app-danger bg-app-surface-muted px-3 py-2 text-sm">
                 <strong className="text-app-danger">{t(savedPlanFindingStatusKey(savedMealFinding.status))}</strong>
@@ -630,7 +686,13 @@ export function TodayPage() {
             <NutritionScopeTabs scope={nutritionScope} onChange={setNutritionScope} />
             <p className="text-sm text-app-muted-foreground">{t(scopeDescriptions[nutritionScope])}</p>
             {coverage.state === "loading" && <p role="status">{t(strings.today.day.checkNutrients)}</p>}
-            {coverage.state === "error" && <p role="status">{t(strings.today.day.nutrientsUnavailable)}</p>}
+            {coverage.state === "error" && <div className="space-y-2">
+              <p role="status">{t(strings.today.day.nutrientsUnavailable)}</p>
+              <button type="button" className="today-text-action" onClick={() => {
+                todayNutritionRef.current?.focus();
+                setIntakeRefresh((current) => current + 1);
+              }}>{t(strings.today.day.retryNutrients)}</button>
+            </div>}
             {coverage.state === "ready" && selectedCoverage && <CoverageTable coverage={selectedCoverage} />}
           </div>
           </div>
@@ -639,11 +701,14 @@ export function TodayPage() {
       {state === "ready" && (
         <section className="today-week-section" aria-labelledby="today-week-heading">
           <div className="today-section-heading">
-            <h2 id="today-week-heading">{t(strings.today.week.heading)}</h2>
+            <h2 id="today-week-heading" ref={weekHeading} tabIndex={-1}>{t(strings.today.week.heading)}</h2>
             <Link to="/week">{t(strings.today.week.open)} <span aria-hidden="true">›</span></Link>
           </div>
           {weekReadState === "loading" && <p role="status" className="text-sm text-app-muted-foreground">{t(strings.today.week.loading)}</p>}
-          {weekReadState === "error" && <p role="status" className="text-sm text-app-warning">{t(strings.today.week.unavailable)}</p>}
+          {weekReadState === "error" && <div className="space-y-2">
+            <p role="status" className="text-sm text-app-warning">{t(strings.today.week.unavailable)}</p>
+            <button type="button" className="today-text-action" onClick={() => { weekHeading.current?.focus(); reloadWeek(); }}>{t(strings.today.week.retry)}</button>
+          </div>}
           {weekReadState === "ready" && <ol className="today-week-strip" aria-label={t(strings.today.week.heading)}>
             {Array.from({ length: 7 }, (_, index) => {
               const date = addLocalDays(localDateString(), index);
@@ -684,6 +749,7 @@ export function TodayPage() {
                   dose: schedule.dose,
                   unit: schedule.doseUnit,
                 }} components={{ productName: <strong /> }} />
+                {schedule.localTimes.length > 0 && <span> · {formatList(schedule.localTimes)}</span>}
                 <ul>{contributions.map((item, index) => {
                   const evidence = item.unresolvedReason || t(strings.today.supplements.expected, {
                     amount: item.amount, unit: item.unit, evidence: item.evidence || t(strings.today.supplements.catalogEvidence),
@@ -697,14 +763,26 @@ export function TodayPage() {
               </li>;
             })}
           </ul>)}
+        <Link className="today-text-action" to="/nutrition#nutrition-supplement-intake">{t(strings.nutritionPage.supplementIntake.heading)}</Link>
       </section>}
-      {swapOpen && <><div className="today-swap-backdrop" aria-hidden="true" /><div role="dialog" aria-labelledby="today-swap-heading" aria-modal="true" className="today-swap-sheet">
+      {swapOpen && <><div className="today-swap-backdrop" aria-hidden="true" /><div ref={swapSheet} role="dialog" aria-labelledby="today-swap-heading" aria-modal="true" className="today-swap-sheet">
         <header className="today-swap-header">
           <h2 id="today-swap-heading">{t(strings.today.swap.heading)}</h2>
           {!swapPreview && <button type="button" className="today-secondary-action" onClick={closeSwap}>{t(strings.actions.cancel)}</button>}
         </header>
+        {error && <p role="alert" className="rounded border border-app-danger bg-app-surface-muted p-4 text-app-danger">{error}</p>}
         <p className="today-swap-context">{t(strings.today.swap.context, { slot: occurrence?.slotName ? localizedMealSlot(occurrence.slotName) : t(strings.today.swap.thisMeal) })}</p>
-        {swapCandidates.length === 0 ? <div className="today-swap-empty"><p role="status">{t(strings.today.swap.empty)}</p>{swapBlockingReasons.length > 0 && <><h3>{t(strings.today.swap.exclusions)}</h3><ul aria-label={t(strings.today.swap.savedExclusions)}>{swapBlockingReasons.map((reason, index) => <li key={`${reason.code}:${reason.rule}:${reason.reference}:${index}`}>{reason.message}{reason.rule ? ` · ${reason.rule}` : ""}</li>)}</ul><p>{t(strings.today.swap.reviewRules)}</p><div className="today-swap-actions"><Link className="today-secondary-action" to="/meals">{t(strings.today.swap.reviewMeals)}</Link><Link className="today-secondary-action" to="/kitchen?tab=preferences">{t(strings.today.swap.reviewRestrictions)}</Link></div></>}</div> : <ul className="today-swap-candidates" aria-label={t(strings.today.swap.alternatives)}>{rankedSwapCandidates.map((recipe) => <li key={`${recipe.recipeId}:${recipe.recipeRevision}`}><div><h3>{recipe.name}</h3><p>{recipe.fitReasons[0]?.message ?? t(strings.today.swap.meetsRules)}</p><p className="today-swap-evidence">{t(strings.today.swap.unknownEffort)} <span aria-hidden="true">·</span> {t(strings.today.swap.unknownProtein)}</p></div><button type="button" className="today-secondary-action" data-dialog-initial-focus aria-label={t(strings.today.swap.reviewNamed, { recipe: recipe.name })} disabled={Boolean(swapPreview && replacementId === recipe.recipeId)} onClick={() => { setReplacementId(recipe.recipeId); setSwapPreview(undefined); void makeSwapPreview(recipe.recipeId); }}>{swapPreview && replacementId === recipe.recipeId ? t(strings.today.day.selected) : t(strings.today.swap.review)}</button></li>)}</ul>}
+        {swapCandidates.length === 0 ? <div className="today-swap-empty"><p role="status">{t(strings.today.swap.empty)}</p>{swapBlockingReasons.length > 0 && <><h3>{t(strings.today.swap.exclusions)}</h3><ul aria-label={t(strings.today.swap.savedExclusions)}>{swapBlockingReasons.map((reason, index) => <li key={`${reason.code}:${reason.rule}:${reason.reference}:${index}`}>{reason.message}{reason.rule ? ` · ${reason.rule}` : ""}</li>)}</ul><p>{t(strings.today.swap.reviewRules)}</p><div className="today-swap-actions"><Link className="today-secondary-action" to="/meals">{t(strings.today.swap.reviewMeals)}</Link><Link className="today-secondary-action" to="/kitchen?tab=preferences">{t(strings.today.swap.reviewRestrictions)}</Link></div></>}</div> : <ul className="today-swap-candidates" aria-label={t(strings.today.swap.alternatives)}>{rankedSwapCandidates.map((recipe) => {
+          const selected = Boolean(swapPreview && replacementId === recipe.recipeId);
+          return <li key={`${recipe.recipeId}:${recipe.recipeRevision}`}><div><h3>{recipe.name}</h3><p>{recipe.fitReasons[0]?.message ?? t(strings.today.swap.meetsRules)}</p><p className="today-swap-evidence">{t(strings.today.swap.unknownEffort)} <span aria-hidden="true">·</span> {t(strings.today.swap.unknownProtein)}</p></div><button type="button" className="today-secondary-action" data-dialog-initial-focus
+            aria-label={selected ? undefined : t(strings.today.swap.reviewNamed, { recipe: recipe.name })}
+            disabled={selected} onClick={(event) => {
+              swapReviewTrigger.current = event.currentTarget;
+              setReplacementId(recipe.recipeId);
+              setSwapPreview(undefined);
+              void makeSwapPreview(recipe.recipeId);
+            }}>{t(selected ? strings.today.day.selected : strings.today.swap.review)}</button></li>;
+        })}</ul>}
         <div className="today-swap-reasons" role="group" aria-label={t(strings.today.swap.reasons)}>{swapReasonOptions.map(({ id, label }) => <button type="button" key={id} aria-pressed={swapReason === id} onClick={() => void chooseSwapReason(id)}>{t(label)}</button>)}</div>
         <p className="today-swap-context">{t(strings.today.swap.evidenceExplanation)}</p>
         {Object.values(swapReasonInsights).some((insight) => insight === "loading") && <p role="status" className="today-swap-context">{t(strings.today.swap.checkingEvidence)}</p>}
@@ -718,15 +796,16 @@ export function TodayPage() {
           </ul>
           <SwapNutrition changes={swapPreview.preview.nutritionChanges} />
           {swapNeedsImpactReview
-            ? <TodaySwapImpact review={swapPreview} nutritionUnavailable={targetImpactNotReported} locked={occurrence?.locked} />
-            : <p className="mt-3 text-sm text-app-muted-foreground">{t(strings.today.swap.singleSlot)}</p>}
+            ? <TodaySwapImpact review={swapPreview} nutritionUnavailable={targetImpactNotReported} locked={occurrence?.locked} headingRef={(heading) => { swapReviewStart.current = heading; }} />
+            : <p ref={(note) => { swapReviewStart.current = note; }} tabIndex={-1} className="mt-3 text-sm text-app-muted-foreground">{t(strings.today.swap.singleSlot)}</p>}
         </>}
         {swapPreview && <OverlayActionBar
           className="today-swap-actions"
           label={t(strings.actions.swapLabel)}
+          maxLabelLength={OVERLAY_ACTION_BAR_CONTRACT.items.maximumLabelCharacters}
           actions={[
             { id: "apply-swap", label: swapNeedsImpactReview ? t(strings.actions.applyChanges) : t(strings.actions.confirmSwap), onSelect: () => void applySwap(), primary: true },
-            { id: "choose-another-meal", label: t(strings.actions.chooseAnother), onSelect: () => { setReplacementId(""); setSwapPreview(undefined); } },
+            { id: "choose-another-meal", label: t(strings.actions.chooseAnother), onSelect: () => { returnToSwapChoices.current = true; setReplacementId(""); setSwapPreview(undefined); setError(undefined); } },
             { id: "cancel-swap", label: t(strings.actions.cancel), onSelect: closeSwap },
           ]}
         />}
@@ -736,15 +815,16 @@ export function TodayPage() {
 }
 
 
-function TodaySwapImpact({ review, nutritionUnavailable, locked }: {
+function TodaySwapImpact({ review, nutritionUnavailable, locked, headingRef }: {
   review: Awaited<ReturnType<typeof previewSwap>>;
   nutritionUnavailable: boolean;
   locked?: boolean;
+  headingRef: (heading: HTMLHeadingElement | null) => void;
 }) {
   const { t } = useTranslation();
   const { leftoverChanges, relatedOccurrences, preparedBatchImpacts, prepChanges, shoppingChanges } = review.preview;
   return <section aria-label={t(strings.today.swap.impact)} className="mt-4 rounded border bg-app-surface p-3">
-    <h3 className="font-medium text-app-foreground">{t(strings.today.swap.impactReview)}</h3>
+    <h3 ref={headingRef} tabIndex={-1} className="font-medium text-app-foreground">{t(strings.today.swap.impactReview)}</h3>
     {nutritionUnavailable && <p className="mt-2 text-sm">{t(strings.today.swap.noNutritionImpact)}</p>}
     {locked && <p className="mt-2 text-sm">{t(strings.today.swap.lockedSlot)}</p>}
     <PrepImpact changes={prepChanges} />

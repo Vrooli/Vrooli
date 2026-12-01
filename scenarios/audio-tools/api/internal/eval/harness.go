@@ -151,6 +151,9 @@ func (o ReplayOptions) now() time.Time {
 // timeline, and (in ModeRealtime) the finalization latency. The harness
 // owns chunk pacing and event collection; session owns transcription.
 func Replay(ctx context.Context, clip Clip, opts ReplayOptions, session Session) StreamResult {
+	if len(clip.PCM) == 0 || clip.SampleRate <= 0 {
+		return StreamResult{Err: fmt.Errorf("replay requires audio and a positive sample rate")}
+	}
 	chunkBytes := clip.bytesPerSecond() * opts.chunkMs() / 1000
 	if chunkBytes <= 0 {
 		chunkBytes = len(clip.PCM)
@@ -160,14 +163,23 @@ func Replay(ctx context.Context, clip Clip, opts ReplayOptions, session Session)
 	chunks := make(chan sttchain.AudioChunk, 4)
 	events := make(chan sttchain.StreamEvent, 64)
 
-	// The feeder and event reader run concurrently. Keep the end-of-feed
-	// timestamp on a channel rather than sharing a mutable time.Time; otherwise
-	// a provider that emits Done immediately after chunks close can race the
-	// assignment and produce a false zero-latency sample.
-	feedDone := make(chan time.Time, 1)
+	// Publish end-of-feed before closing chunks. An immediate Done can
+	// otherwise appear to precede the last input. Stop the feeder if a session
+	// returns while there is still audio blocked on the chunk channel.
+	type feedResult struct {
+		bytes int
+		at    time.Time
+	}
+	feedCtx, stopFeed := context.WithCancel(ctx)
+	defer stopFeed()
+	feedDone := make(chan feedResult, 1)
 	go func() {
-		defer func() { feedDone <- opts.now() }()
-		defer close(chunks)
+		feed := feedResult{}
+		defer func() {
+			feed.at = opts.now()
+			feedDone <- feed
+			close(chunks)
+		}()
 		for off := 0; off < len(clip.PCM); off += chunkBytes {
 			end := off + chunkBytes
 			if end > len(clip.PCM) {
@@ -176,9 +188,10 @@ func Replay(ctx context.Context, clip Clip, opts ReplayOptions, session Session)
 			cp := make([]byte, end-off)
 			copy(cp, clip.PCM[off:end])
 			select {
-			case <-ctx.Done():
+			case <-feedCtx.Done():
 				return
 			case chunks <- sttchain.AudioChunk{Audio: cp}:
+				feed.bytes = end
 			}
 			if opts.Mode == ModeRealtime && shouldPaceChunk(end, tailStartByte) {
 				opts.sleep(time.Duration(float64(end-off) / float64(clip.bytesPerSecond()) * float64(time.Second)))
@@ -231,8 +244,8 @@ func Replay(ctx context.Context, clip Clip, opts ReplayOptions, session Session)
 				res.Err = ev.Error
 			}
 		case sttchain.StreamEventDone:
-			doneAt = opts.now()
 			if ev.Done != nil {
+				doneAt = opts.now()
 				res.FinalText = ev.Done.FinalText
 				if shouldAppendFinalCommit(res.CommitTimeline, res.FinalText) {
 					res.CommitTimeline = append(res.CommitTimeline, CommitState{
@@ -245,12 +258,34 @@ func Replay(ctx context.Context, clip Clip, opts ReplayOptions, session Session)
 	}
 
 eventsDrained:
-	if err := <-sessionDone; err != nil && res.Err == nil {
-		res.Err = err
+	select {
+	case err := <-sessionDone:
+		if err != nil && res.Err == nil {
+			res.Err = err
+		}
+	case <-ctx.Done():
+		res.Err = ctx.Err()
+		return res
 	}
-	lastFedAt := <-feedDone
-	if !doneAt.IsZero() && !lastFedAt.IsZero() && doneAt.After(lastFedAt) {
-		res.FinalizationLatency = doneAt.Sub(lastFedAt)
+	stopFeed()
+	var feed feedResult
+	select {
+	case feed = <-feedDone:
+	case <-ctx.Done():
+		res.Err = ctx.Err()
+		return res
+	}
+	if res.Err == nil {
+		switch {
+		case feed.bytes != len(clip.PCM):
+			res.Err = fmt.Errorf("replay finished before all audio was fed: %d of %d bytes", feed.bytes, len(clip.PCM))
+		case len(chunks) != 0:
+			res.Err = fmt.Errorf("replay finished with %d unconsumed audio chunks", len(chunks))
+		case doneAt.IsZero():
+			res.Err = fmt.Errorf("replay finished without a final event")
+		case doneAt.After(feed.at):
+			res.FinalizationLatency = doneAt.Sub(feed.at)
+		}
 	}
 	return res
 }
@@ -366,7 +401,7 @@ func EvalClip(ctx context.Context, clip Clip, meter *MeteredProvider, opts Repla
 		cr.ProviderLatencyMs = float64(snap.ProviderLatency) / float64(time.Millisecond)
 		cr.RTF = RTF(snap.ProviderLatency, clip.Duration())
 	}
-	if opts.Mode == ModeRealtime {
+	if opts.Mode == ModeRealtime && res.Err == nil {
 		cr.LatencySamplesMs = []float64{float64(res.FinalizationLatency) / float64(time.Millisecond)}
 	}
 	return cr
@@ -519,6 +554,8 @@ func RunReport(ctx context.Context, clips []Clip, specs []StrategySpec, opts Eva
 				cr = EvalClip(ctx, clip, meter, ReplayOptions{
 					Mode: qualityMode, ChunkMs: opts.ChunkMs, Sleep: opts.Sleep, Now: opts.Now, DroppedSpanThresholdWords: opts.DroppedSpanThresholdWords,
 				}, session)
+				cr.qualityAttempted = true
+				cr.qualityFailed = cr.Err != nil
 				// Native passthrough quality must be paced, but that quality pass
 				// is not one of the requested latency repeats. Keep its transcript,
 				// compute and safety evidence while reporting latency only from the
@@ -547,6 +584,7 @@ func RunReport(ctx context.Context, clips []Clip, specs []StrategySpec, opts Eva
 			runRealtimeRepeats(ctx, clips, spec, strategyIndex, len(specs), opts, clipResults)
 		}
 		strategyReport := aggregateStrategy(spec.Kind, spec.Label, clipResults)
+		strategyReport.ranThroughHarness = true
 		strategyReport.EngineID = spec.EngineID
 		strategyReport.ModelID = spec.ModelID
 		strategyReport.PolicyProfile = spec.PolicyProfile
@@ -590,7 +628,7 @@ func CombineReports(reports ...EvalReport) EvalReport {
 		combined.PerStrategy = append(combined.PerStrategy, report.PerStrategy...)
 		for _, warning := range report.Warnings {
 			switch warning.Code {
-			case warningTinyCorpus, warningShortAudio, warningLatencyNotMeasured:
+			case warningTinyCorpus, warningShortAudio, warningLatencyNotMeasured, warningReplayIncomplete:
 				// The combined winner and measured modes determine these warnings.
 				continue
 			}
@@ -607,12 +645,6 @@ func (o EvalOptions) emitProgress(progress EvalProgress) {
 	o.Progress(progress)
 }
 
-type realtimeResult struct {
-	clipIndex int
-	repeat    int
-	result    ClipResult
-}
-
 func runRealtimeRepeats(ctx context.Context, clips []Clip, spec StrategySpec, strategyIndex, strategyTotal int, opts EvalOptions, clipResults []ClipResult) {
 	total := len(clips) * opts.RealtimeRepeats
 	if total == 0 {
@@ -620,20 +652,21 @@ func runRealtimeRepeats(ctx context.Context, clips []Clip, spec StrategySpec, st
 	}
 
 	sem := make(chan struct{}, opts.realtimeConcurrency())
-	results := make(chan realtimeResult, total)
+	results := make([]ClipResult, total)
 	var wg sync.WaitGroup
 	for clipIndex, clip := range clips {
 		for repeat := 0; repeat < opts.RealtimeRepeats; repeat++ {
 			wg.Add(1)
 			go func(clipIndex int, repeat int, clip Clip) {
 				defer wg.Done()
+				index := clipIndex*opts.RealtimeRepeats + repeat
 				select {
 				case sem <- struct{}{}:
 					defer func() { <-sem }()
 				case <-ctx.Done():
-					results <- realtimeResult{clipIndex: clipIndex, repeat: repeat, result: ClipResult{
+					results[index] = ClipResult{
 						ClipID: clip.ID, Reference: clip.Reference, Err: ctx.Err(),
-					}}
+					}
 					return
 				}
 				session, meter := spec.BuildSession(clip)
@@ -652,24 +685,26 @@ func runRealtimeRepeats(ctx context.Context, clips []Clip, spec StrategySpec, st
 					RepeatIndex:   repeat + 1,
 					RepeatTotal:   opts.RealtimeRepeats,
 				})
-				results <- realtimeResult{clipIndex: clipIndex, repeat: repeat, result: rt}
+				results[index] = rt
 			}(clipIndex, repeat, clip)
 		}
 	}
 	wg.Wait()
-	close(results)
-
-	for rr := range results {
-		cr := clipResults[rr.clipIndex]
-		cr.LatencySamplesMs = append(cr.LatencySamplesMs, rr.result.LatencySamplesMs...)
-		if !opts.QualityPass && rr.repeat == 0 {
-			rr.result.LatencySamplesMs = cr.LatencySamplesMs
-			cr = rr.result
+	for clipIndex := range clips {
+		first := clipIndex * opts.RealtimeRepeats
+		cr := clipResults[clipIndex]
+		if !opts.QualityPass {
+			cr = results[first]
+			cr.LatencySamplesMs = nil
 		}
-		if cr.Err == nil {
-			cr.Err = rr.result.Err
+		cr.latencyAttempts = opts.RealtimeRepeats
+		for _, repeat := range results[first : first+opts.RealtimeRepeats] {
+			cr.LatencySamplesMs = append(cr.LatencySamplesMs, repeat.LatencySamplesMs...)
+			if cr.Err == nil {
+				cr.Err = repeat.Err
+			}
 		}
-		clipResults[rr.clipIndex] = cr
+		clipResults[clipIndex] = cr
 	}
 }
 

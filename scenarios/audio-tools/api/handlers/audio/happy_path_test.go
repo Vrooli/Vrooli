@@ -3,6 +3,7 @@ package audio
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -71,7 +72,12 @@ func TestTrim_HappyPath(t *testing.T) {
 }
 
 func TestFade_HappyPath(t *testing.T) {
-	withRunner(t, audiomocks.NewFakeRunner([]byte("FADE"), nil))
+	withRunner(t, &audiomocks.FakeRunner{Respond: func(_ string, args []string) ([]byte, error) {
+		if argValueIn(args, "-f") == "framecrc" {
+			return []byte("#sample_rate 0: 16000\n0, 0, 0, 32000, 64000, 0x00000000\n"), nil
+		}
+		return []byte("FADE"), nil
+	}})
 	c := newClient(t)
 	res, err := c.Fade(context.Background(), connect.NewRequest(&audiov1.FadeRequest{
 		Audio: []byte("X"), Format: commonv1.AudioFormat_AUDIO_FORMAT_WAV, FadeInSeconds: 0.5, FadeOutSeconds: 0.5, OutputFormat: commonv1.AudioFormat_AUDIO_FORMAT_MP3,
@@ -93,10 +99,18 @@ func TestVolume_HappyPath(t *testing.T) {
 }
 
 func TestNormalize_HappyPath(t *testing.T) {
-	// The fake runner exposes no stderr, so loudnorm cannot report a
-	// measurement; measured_lufs must stay unknown (0) rather than echo
-	// the requested target.
-	withRunner(t, audiomocks.NewFakeRunner([]byte("NORM"), nil))
+	// Peak analysis succeeds. With no integrated loudness report,
+	// measured_lufs stays unknown.
+	withRunner(t, &stderrHandlerRunner{respond: func(_ string, args []string) ([]byte, []byte, error) {
+		switch filter := argValueIn(args, "-af"); {
+		case strings.HasPrefix(filter, "astats="):
+			return nil, []byte("[Parsed_astats_0 @ 0x1] Peak level dB: -20\n[Parsed_astats_0 @ 0x1] RMS level dB: -23\n"), nil
+		case strings.HasPrefix(filter, "volume="):
+			return []byte("NORM"), nil, nil
+		default:
+			return nil, nil, nil
+		}
+	}})
 	c := newClient(t)
 	res, err := c.Normalize(context.Background(), connect.NewRequest(&audiov1.NormalizeRequest{
 		Audio:        []byte("X"),

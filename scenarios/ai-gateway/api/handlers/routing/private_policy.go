@@ -34,7 +34,7 @@ func (h *connectHandler) planPrivate(w http.ResponseWriter, r *http.Request) {
 		writePrivateError(w, http.StatusBadRequest, "invalid_request", err.Error())
 		return
 	}
-	if !h.verifyCreditAssertion(w, r, request.BusinessAccountID, request.ActorID, request.AppKey, request.FeatureID, request.MaxCredits, request.OperationID) {
+	if !h.verifyCreditAssertion(w, r, request.BusinessAccountID, request.ActorID, request.AppKey, request.FeatureID, request.MaxCredits, 0, request.OperationID) {
 		return
 	}
 	plan, err := h.private.Plan(r.Context(), request)
@@ -63,7 +63,7 @@ func (h *connectHandler) executePrivate(w http.ResponseWriter, r *http.Request) 
 		writePrivateError(w, http.StatusBadRequest, "invalid_request", err.Error())
 		return
 	}
-	if !h.verifyCreditAssertion(w, r, request.Plan.BusinessAccountID, request.Plan.ActorID, request.Plan.AppKey, request.Plan.FeatureID, request.Plan.MaxCredits, request.OperationID) {
+	if !h.verifyCreditAssertion(w, r, request.Plan.BusinessAccountID, request.Plan.ActorID, request.Plan.AppKey, request.Plan.FeatureID, request.Plan.MaxCredits, 0, request.OperationID) {
 		return
 	}
 	receipt, err := h.private.Execute(r.Context(), request)
@@ -143,7 +143,7 @@ func (h *connectHandler) streamPrivate(w http.ResponseWriter, r *http.Request) {
 		writePrivateError(w, 400, "invalid_request", err.Error())
 		return
 	}
-	if !h.verifyCreditAssertion(w, r, request.BusinessAccountID, request.ActorID, request.AppKey, request.Plan.FeatureID, request.Plan.MaxCredits, request.OperationID) {
+	if !h.verifyCreditAssertion(w, r, request.BusinessAccountID, request.ActorID, request.AppKey, request.Plan.FeatureID, request.Plan.MaxCredits, 0, request.OperationID) {
 		return
 	}
 	receipt, err := h.private.Stream(r.Context(), request, w)
@@ -169,7 +169,7 @@ func (h *connectHandler) streamPrivate(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h *connectHandler) verifyCreditAssertion(w http.ResponseWriter, r *http.Request, account, actor, app, feature string, maxCredits int64, operation string) bool {
+func (h *connectHandler) verifyCreditAssertion(w http.ResponseWriter, r *http.Request, account, actor, app, feature string, maxCredits, maxCostMicros int64, operation string) bool {
 	if h == nil || h.creditAssertions == nil {
 		writePrivateError(w, http.StatusServiceUnavailable, "credit_authority_unavailable", "credit assertion verification is unavailable")
 		return false
@@ -181,7 +181,7 @@ func (h *connectHandler) verifyCreditAssertion(w http.ResponseWriter, r *http.Re
 	}
 	expected := consumeridentity.CreditAssertionExpectation{
 		BusinessAccountID: account, ActorID: actor, AppKey: app, FeatureID: feature, MaxCredits: maxCredits, Audience: consumeridentity.CreditGatewayAudience,
-		OperationID: operation, Source: consumeridentity.CreditAssertionSource,
+		OperationID: operation, Source: consumeridentity.CreditAssertionSource, MaxCostMicros: maxCostMicros,
 	}
 	if err := h.creditAssertions.VerifyCreditAssertion(r, strings.TrimSpace(parts[1]), expected); err != nil {
 		writePrivateError(w, http.StatusUnauthorized, "credit_assertion_invalid", "LPBS credit assertion is invalid")

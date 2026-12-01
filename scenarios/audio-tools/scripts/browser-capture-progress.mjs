@@ -31,3 +31,65 @@ export async function waitForBrowserCapture(turnId, targetMs, { wallToCaptureRat
     await new Promise(resolve => setTimeout(resolve, 50));
   }
 }
+
+// Runs in Chrome. Keep only the latest visible words in memory and return
+// counts and timestamps, never the transcript.
+export function observeBrowserTranscript(previousSession, referencePrefix, readText, tokenize) {
+  let sessionId = null;
+  let previousText = "";
+  let previous = [];
+  let observedRevisions = 0;
+  let lexicalRewrites = 0;
+  let prefixRegressions = 0;
+  let previousHadPrefix = false;
+  let firstUsefulPrefixAtMs = null;
+  let stablePrefixAtMs = null;
+  let stopped = false;
+  let frame;
+
+  const observe = () => {
+    const diag = globalThis.__VROOLI_AUDIO_STREAM_DIAGNOSTIC__?.latest;
+    if (!diag?.sessionId || diag.sessionId === previousSession) return;
+    sessionId ??= diag.sessionId;
+    if (diag.sessionId !== sessionId) return;
+    const text = readText();
+    if (text === previousText) return;
+    previousText = text;
+    const words = tokenize(text).split(" ").filter(Boolean);
+    const extendsPrevious = previous.every((word, index) => words[index] === word);
+    if (extendsPrevious && previous.length === words.length) return;
+    observedRevisions++;
+    if (!extendsPrevious) lexicalRewrites++;
+    previous = words;
+    const hasPrefix = referencePrefix.every((word, index) => words[index] === word);
+    if (hasPrefix && !stopped) {
+      const now = performance.now();
+      firstUsefulPrefixAtMs ??= now;
+      stablePrefixAtMs ??= now;
+    } else if (!hasPrefix && previousHadPrefix) {
+      prefixRegressions++;
+      stablePrefixAtMs = null;
+    }
+    previousHadPrefix = hasPrefix;
+  };
+
+  const sample = () => {
+    observe();
+    frame = requestAnimationFrame(sample);
+  };
+  frame = requestAnimationFrame(sample);
+  return {
+    markStop() {
+      observe();
+      stopped = true;
+    },
+    finish() {
+      cancelAnimationFrame(frame);
+      observe();
+      return {
+        sessionId, observedRevisions, lexicalRewrites, prefixRegressions, firstUsefulPrefixAtMs,
+        stablePrefixAtMs: stopped ? stablePrefixAtMs : null,
+      };
+    },
+  };
+}

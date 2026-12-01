@@ -45,7 +45,18 @@ func (h *connectHandler) transcribeCheckpointedSource(ctx context.Context, work 
 		engine = audioformat.New()
 	}
 	codec, _ := audioformat.FromProto(input.GetFormat())
-	if !codec.IsCanonicalPCM() {
+	var canonical *io.SectionReader
+	// The durable transcript records the original media clock. Compare it
+	// before seeking so an inconsistent or legacy checkpoint still passes
+	// through the existing whole-source window checks.
+	if cursor > 0 && output.GetDurationSeconds() == float64(cursor)/audioformat.CanonicalSampleRate {
+		var err error
+		canonical, err = audioformat.IndexedCanonicalPCM(codec, indexed, size)
+		if err != nil {
+			return nil, checkpointFailure(err)
+		}
+	}
+	if canonical == nil && !codec.IsCanonicalPCM() {
 		prepared, err := audioformat.PreparePCMDecodeSource(source, indexed, size)
 		if err != nil {
 			return nil, checkpointFailure(err)
@@ -53,7 +64,7 @@ func (h *connectHandler) transcribeCheckpointedSource(ctx context.Context, work 
 		source = prepared
 	}
 	var decoded int64
-	err := recordingjobs.DecodeWindows(ctx, engine, codec, source, func(window recordingjobs.Window) error {
+	visit := func(window recordingjobs.Window) error {
 		decoded = window.EndSample
 		if window.EndSample <= cursor {
 			return nil
@@ -81,7 +92,14 @@ func (h *connectHandler) transcribeCheckpointedSource(ctx context.Context, work 
 		}
 		cursor = window.EndSample
 		return nil
-	})
+	}
+	var err error
+	if canonical == nil {
+		err = recordingjobs.DecodeWindows(ctx, engine, codec, source, visit)
+	} else {
+		decoded = cursor
+		err = recordingjobs.DecodeIndexedPCMWindows(ctx, engine, canonical, cursor, visit)
+	}
 	if err != nil {
 		return nil, checkpointFailure(err)
 	}
@@ -106,7 +124,7 @@ func checkpointFailure(err error) string {
 		return "recording_too_long"
 	case audioformat.ErrSourceRequiresSeek:
 		return "recording_source_requires_seek"
-	case errCheckpointSource, errCheckpointTimes:
+	case errCheckpointSource, errCheckpointTimes, recordingjobs.ErrCheckpointOffset:
 		return "invalid_transcript_checkpoint"
 	case errCheckpointWrite:
 		return "checkpoint_save_failed"

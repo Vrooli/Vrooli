@@ -149,6 +149,63 @@ func TestVADSegmenter_PreviewsBypassBackendVADFilter(t *testing.T) {
 	require.True(t, hasCommittedRequest, "the committed request must retain the configured VAD policy")
 }
 
+func TestVADSegmenterLeadingSilenceCannotTriggerPreview(t *testing.T) {
+	rec := &recordingProvider{}
+	strat := &strategy.VADSegmenter{
+		Provider:          newRecordingProvider(t, rec, "one word"),
+		SilenceMs:         2000,
+		PreviewIntervalMs: 250,
+		PreviewWindowMs:   3000,
+	}
+	audio := append(make([]byte, testaudio.PCMByteCount(testaudio.SampleRateHz, 900)), testaudio.SineSamples(440, 40)...)
+	events := runStrategy(t, t.Context(), strat, sttchain.StreamStart{VADFilter: true}, chunksFrom(audio))
+	require.Equal(t, []recordedRequest{{audioLen: len(audio), vadFilter: true}}, rec.recordedRequests())
+	require.Equal(t, "one word", events[len(events)-1].Done.FinalText)
+	require.Equal(t, audio, events[len(events)-2].Segment.Audio)
+}
+
+func TestVADSegmenterRetiresPendingPreviewBeforeFinalInference(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	started, retired := make(chan struct{}), make(chan struct{})
+	provider := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{})
+	audio := testaudio.SineSamples(440, 500)
+	provider.TranscribeFn = func(requestCtx context.Context, request sttchain.Request) (*sttchain.Result, error) {
+		if !request.VADFilter {
+			close(started)
+			<-requestCtx.Done()
+			close(retired)
+			// The supplier may return its stale result even after cancellation.
+			return &sttchain.Result{Text: "obsolete preview"}, nil
+		}
+		select {
+		case <-retired:
+			return &sttchain.Result{Text: "complete final"}, nil
+		case <-requestCtx.Done():
+			return nil, requestCtx.Err()
+		}
+	}
+	strat := &strategy.VADSegmenter{
+		Provider: provider, SilenceMs: 5000, PreviewIntervalMs: 100, PreviewWindowMs: 150,
+	}
+	chunks := make(chan sttchain.AudioChunk, 1)
+	chunks <- sttchain.AudioChunk{Audio: audio, EndSample: int64(len(audio) / 2)}
+	go func() {
+		select {
+		case <-started:
+		case <-ctx.Done():
+		}
+		close(chunks)
+	}()
+	events := runStrategy(t, ctx, strat, sttchain.StreamStart{VADFilter: true}, chunks)
+	require.Empty(t, partialTexts(events))
+	terminal := events[len(events)-1].Done
+	require.NotNil(t, terminal)
+	require.Equal(t, "complete final", terminal.FinalText)
+	require.Equal(t, audio, events[len(events)-2].Segment.Audio)
+	require.EqualValues(t, len(audio)/2, events[len(events)-2].Segment.EndSample)
+}
+
 func TestVADSegmenter_ForceCutsContinuousSpeechAndCompactsPCM(t *testing.T) {
 	rec := &recordingProvider{unique: true}
 	strat := &strategy.VADSegmenter{
@@ -243,9 +300,25 @@ func TestVADSegmenter_EmitsPartialsDuringContinuousSpeech(t *testing.T) {
 		PreviewIntervalMs: 100,
 		PreviewWindowMs:   500,
 	}
-	got := runStrategy(t, context.Background(), strat, sttchain.StreamStart{}, continuousVoiced(20, 100))
-
-	require.NotEmpty(t, partialTexts(got), "continuous speech must produce live text before any silence boundary")
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	chunks := make(chan sttchain.AudioChunk, 1)
+	chunks <- sttchain.AudioChunk{Audio: testaudio.SineSamples(440, 100)}
+	defer close(chunks)
+	events := make(chan sttchain.StreamEvent, 32)
+	go func() { _ = strat.Run(ctx, sttchain.StreamStart{}, chunks, events, nil) }()
+	for {
+		select {
+		case event := <-events:
+			if event.Partial != nil {
+				require.Equal(t, "live words", event.Partial.Text)
+				require.True(t, event.Partial.SegmentLocal)
+				return
+			}
+		case <-ctx.Done():
+			t.Fatal("voiced audio without a segment boundary produced no live text")
+		}
+	}
 }
 
 // TestVADSegmenter_NoPartialsWhenPreviewDisabled keeps the lane a lever rather

@@ -52,6 +52,14 @@ func (s *Service) ApproveOwnVoice(ctx context.Context, scope Scope) (Receipt, er
 	return s.consent.approve(ctx, scope)
 }
 
+func (s *Service) ApproveOwnVoiceAttempt(ctx context.Context, scope Scope, attempt string) (Receipt, error) {
+	return s.consent.approveAttempt(ctx, scope, attempt)
+}
+
+func (s *Service) RevokeOwnVoiceAttempt(ctx context.Context, attempt string) error {
+	return s.consent.revokeAttempt(ctx, attempt)
+}
+
 // CanAccess checks identity before transport starts reading any private audio.
 func (s *Service) CanAccess(ctx context.Context) bool {
 	_, err := human(ctx, s.consent.clock())

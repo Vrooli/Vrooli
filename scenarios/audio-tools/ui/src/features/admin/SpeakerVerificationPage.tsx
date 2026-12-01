@@ -18,6 +18,7 @@ import {
   updateSpeakerConfig,
   type SpeakerModeLabel,
   type RejectBehaviorLabel,
+  type SpeakerConfig,
 } from "../../services/speakerAdmin";
 import { SpeakerEnrollmentPanel } from "./SpeakerEnrollmentPanel";
 import { SpeakerProfileClips } from "./SpeakerProfileClips";
@@ -33,6 +34,13 @@ const capabilityTone = (capability: string): "success" | "warning" | "danger" | 
     default:
       return "neutral";
   }
+};
+
+const extractionStatusCopy = {
+  available: strings.speakerAdmin.extractionAvailable,
+  unsupported: strings.speakerAdmin.extractionUnsupported,
+  unavailable: strings.speakerAdmin.extractionUnavailable,
+  unspecified: strings.speakerAdmin.extractionUnknown,
 };
 
 export function SpeakerVerificationPage() {
@@ -80,6 +88,8 @@ export function SpeakerVerificationPage() {
 
   const st = status.data;
   const cfg = st.config;
+  const canEditExtraction = cfg.extractionEnabled || st.extractionAvailability === "available" ||
+    st.extractionAvailability === "unspecified";
 
   return (
     <div className="flex flex-col gap-4">
@@ -103,7 +113,9 @@ export function SpeakerVerificationPage() {
           <dt className="text-app-muted-foreground">{t(strings.speakerAdmin.statusProfileExists)}</dt>
           <dd>{String(st.profileExists)}</dd>
           <dt className="text-app-muted-foreground">{t(strings.speakerAdmin.statusExtraction)}</dt>
-          <dd>{String(cfg.extractionEnabled)}</dd>
+          <dd id="speaker-extraction-availability">{t(extractionStatusCopy[st.extractionAvailability])}</dd>
+          <dt className="text-app-muted-foreground">{t(strings.speakerAdmin.statusExtractionPreference)}</dt>
+          <dd>{t(cfg.extractionEnabled ? strings.speakerAdmin.extractionRequested : strings.speakerAdmin.extractionOff)}</dd>
         </dl>
       </Panel>
 
@@ -123,8 +135,12 @@ export function SpeakerVerificationPage() {
             const threshold = parseFloat(field("threshold", "0"));
             const mode = field("mode", "filter") as SpeakerModeLabel;
             const rejectBehavior = field("rejectBehavior", "drop") as RejectBehaviorLabel;
-            const extractionEnabled = fd.get("extraction") === "on";
-            saveMut.mutate({ enabled, threshold, mode, rejectBehavior, extractionEnabled });
+            const patch: Partial<SpeakerConfig> = { enabled, threshold, mode, rejectBehavior };
+            if (canEditExtraction) {
+              const requested = fd.get("extraction") === "on";
+              if (requested !== cfg.extractionEnabled) patch.extractionEnabled = requested;
+            }
+            saveMut.mutate(patch);
           }}
         >
           <label className="flex items-center gap-2 text-sm">
@@ -167,10 +183,17 @@ export function SpeakerVerificationPage() {
             </select>
           </label>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="extraction" defaultChecked={cfg.extractionEnabled} />
+            <input
+              key={`${cfg.extractionEnabled}:${canEditExtraction}`}
+              type="checkbox"
+              name="extraction"
+              defaultChecked={cfg.extractionEnabled}
+              disabled={!canEditExtraction}
+              aria-describedby="speaker-extraction-availability speaker-extraction-help"
+            />
             {t(strings.speakerAdmin.configExtraction)}
           </label>
-          <span className="text-xs text-app-muted-foreground">{t(strings.speakerAdmin.extractionHelp)}</span>
+          <span id="speaker-extraction-help" className="text-xs text-app-muted-foreground">{t(strings.speakerAdmin.extractionHelp)}</span>
           <div>
             <Button type="submit" disabled={saveMut.isPending}>
               {t(strings.speakerAdmin.saveChanges)}

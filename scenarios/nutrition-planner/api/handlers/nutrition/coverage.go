@@ -12,6 +12,7 @@ import (
 	"nutrition-planner/internal/decimalx"
 	internal "nutrition-planner/internal/nutrition"
 	"nutrition-planner/internal/planning"
+	"nutrition-planner/internal/supplement"
 )
 
 func (h *connectHandler) GetCoverage(ctx context.Context, req *connect.Request[v1.GetCoverageRequest]) (*connect.Response[v1.GetCoverageResponse], error) {
@@ -27,6 +28,9 @@ func (h *connectHandler) GetCoverage(ctx context.Context, req *connect.Request[v
 	localDate, localErr := time.Parse(internal.LocalDateLayout, m.LocalDate)
 	if fromErr != nil || toErr != nil || localErr != nil || to.Before(from) || to.Sub(from) > 6*24*time.Hour {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("coverage needs valid dates and an ordered range of up to seven days"))
+	}
+	if m.LocalTime != "" && !supplement.ValidLocalTime(m.LocalTime) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("local_time must be HH:MM"))
 	}
 	raw := m.GetDraftJson()
 	if m.DraftJson == nil {
@@ -46,7 +50,7 @@ func (h *connectHandler) GetCoverage(ctx context.Context, req *connect.Request[v
 			return nil, connect.NewError(code, errors.New("unable to read the selected plan"))
 		}
 	}
-	days, err := h.coverage.Analyze(ctx, m.WorkspaceId, draft, from, to, localDate)
+	days, err := h.coverage.AnalyzeAt(ctx, m.WorkspaceId, draft, from, to, localDate, m.LocalTime)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -158,6 +162,12 @@ func mealIntakeToProto(item internal.MealIntake) *v1.MealIntake {
 
 func coverageToProto(item internal.CoverageSlice) *v1.CoverageSlice {
 	result := &v1.CoverageSlice{Unresolved: item.Unresolved, Contributions: item.Contributions}
+	for _, overlap := range item.SupplementOverlaps {
+		result.SupplementOverlaps = append(result.SupplementOverlaps, &v1.SupplementOverlap{
+			ProductName: overlap.ProductName, MealEntries: overlapEntriesToProto(overlap.MealEntries),
+			SupplementEntries: overlapEntriesToProto(overlap.SupplementEntries),
+		})
+	}
 	for _, n := range item.Nutrients {
 		row := &v1.CoverageNutrient{NutrientId: n.NutrientID, Unit: n.Unit, Known: n.Known, Complete: n.Complete, Unresolved: n.Unresolved}
 		for _, s := range n.Sources {
@@ -167,6 +177,17 @@ func coverageToProto(item internal.CoverageSlice) *v1.CoverageSlice {
 			row.Targets = append(row.Targets, &v1.CoverageTarget{Lower: t.Lower, Upper: t.Upper, Status: string(t.Status), Reason: t.Reason, Provenance: t.Provenance, Enforcement: t.Enforcement})
 		}
 		result.Nutrients = append(result.Nutrients, row)
+	}
+	return result
+}
+
+func overlapEntriesToProto(entries []internal.SupplementOverlapEntry) []*v1.SupplementOverlapEntry {
+	result := make([]*v1.SupplementOverlapEntry, 0, len(entries))
+	for _, entry := range entries {
+		result = append(result, &v1.SupplementOverlapEntry{
+			Label: entry.Label, ProductRevisionId: entry.ProductRevisionID, ProductLabel: entry.ProductLabel,
+			Quantity: entry.Quantity, Unit: entry.Unit, Scheduled: entry.Scheduled, ScheduledLocalTime: entry.ScheduledLocalTime,
+		})
 	}
 	return result
 }

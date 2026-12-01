@@ -2,6 +2,7 @@ import { Check, PackageCheck } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { BatchStockChange, InventoryBatch } from "../../api/inventory";
+import { PreparationCostText } from "../cost/PreparationCostText";
 import { getPreparedCoverage, type PreparedCoverageGroup } from "../../api/planning";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -85,6 +86,9 @@ export function CookBatchReview({ ingredients, amounts, yieldField, canRecord, i
         <p role="alert">{t(review.status === "stale" ? copy.stockPreviewStale : copy.stockPreviewFailed)}</p>
         <button type="button" className="recipe-control" disabled={!online || saving} onClick={onRefresh}>{t(copy.refreshStockPreview)}</button>
       </>}
+      {impact?.preparationCost && <dl className="cook-batch-totals">
+        <div><dt>{t(strings.preparationCost.review)}</dt><dd><PreparationCostText cost={impact.preparationCost} /></dd></div>
+      </dl>}
       <p>{t(copy.batchConfirmationDescription)}</p>
       {pendingReceipt && <p role="status">{t(copy.batchReceiptPending)}</p>}
       <button type="button" className="recipe-control recipe-primary" disabled={saving || !canRecord || invalidAmounts}
@@ -156,6 +160,11 @@ export function CookBatchReceipt({ batch, focus, workspaceId, sourceDate, online
       <dl className="cook-batch-totals">
         <div><dt>{t(strings.cook.measuredOutput)}</dt><dd>{quantity(batch.yieldAmount)}</dd></div>
         <div><dt>{t(strings.cook.availableStock)}</dt><dd>{quantity(batch.availableAmount)}</dd></div>
+        <div><dt>{t(strings.preparationCost.batch)}</dt><dd><PreparationCostText cost={batch.preparationCost} /></dd></div>
+        {batch.costPerServing?.knownAmount && <div>
+          <dt>{t(strings.preparationCost.perUnit, { unit: servingUnitForAmount(batch.unit, "1") })}</dt>
+          <dd><PreparationCostText cost={batch.costPerServing} /></dd>
+        </div>}
       </dl>
     </section>
     {sourceDate && <CookPreparedCoverage batchId={batch.id} workspaceId={workspaceId} sourceDate={sourceDate} online={online} />}

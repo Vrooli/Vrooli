@@ -58,7 +58,7 @@ func (h *connectHandler) SetShoppingAisles(ctx context.Context, req *connect.Req
 
 func shoppingLineMessage(line shopping.Line) *v1.ShoppingLine {
 	return &v1.ShoppingLine{
-		Key: line.Key, Label: line.Label, Need: line.Need, Stock: line.Stock, Missing: line.Missing,
+		Key: line.Key, Label: line.Label, Need: line.Need, Stock: line.Stock, AvailableStock: line.AvailableStock, Missing: line.Missing,
 		PackageCount: line.PackageCount, Price: line.Price, PortionCost: line.PortionCost,
 		CheckoutTotal: line.CheckoutTotal, ActualSpend: line.ActualSpend, SourceRecipeIds: line.SourceRecipes,
 		Checked: line.Checked, HaveThis: line.HaveThis, ActualQuantity: line.ActualQuantity, ActualUnit: line.ActualUnit,

@@ -114,13 +114,13 @@ func ProjectPreparedCoverage(occurrences []Occurrence, batches []PreparedBatch, 
 	for key := range groups {
 		keys = append(keys, key)
 	}
-	slices.SortFunc(keys, comparePreparedSlots)
+	slices.SortFunc(keys, CompareMealSlots)
 	active := activePreparedPortions(events)
 	result := make([]PreparedCoverage, 0, len(keys))
 	for _, key := range keys {
 		meals := groups[key]
 		slices.SortFunc(meals[1:], func(a, b Occurrence) int {
-			return comparePreparedSlots(a.Key(), b.Key())
+			return CompareMealSlots(a.Key(), b.Key())
 		})
 		result = append(result, allocatePrepared(key, meals, sourceBatches[key], conflictingBatches, active))
 	}
@@ -131,11 +131,13 @@ func validPreparedSource(meal Occurrence) bool {
 	return meal.LeftoverSource() == (MealSlotKey{}) && meal.RecipeID != "" && meal.RecipeRevision > 0
 }
 
-func comparePreparedSlots(a, b MealSlotKey) int {
-	return cmp.Or(cmp.Compare(a.Date, b.Date), cmp.Compare(preparedSlotOrder(a.Slot), preparedSlotOrder(b.Slot)), cmp.Compare(a.Slot, b.Slot))
+// CompareMealSlots orders saved local dates and the usual daily meal slots.
+// Custom slots use their names as a stable fallback after the usual slots.
+func CompareMealSlots(a, b MealSlotKey) int {
+	return cmp.Or(cmp.Compare(a.Date, b.Date), cmp.Compare(mealSlotOrder(a.Slot), mealSlotOrder(b.Slot)), cmp.Compare(a.Slot, b.Slot))
 }
 
-func preparedSlotOrder(slot string) int {
+func mealSlotOrder(slot string) int {
 	switch slot {
 	case "breakfast":
 		return 0

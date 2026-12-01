@@ -6,6 +6,11 @@ import (
 	"encoding/binary"
 	"errors"
 	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"slices"
 	"testing"
 )
 
@@ -160,6 +165,75 @@ func TestIntegrationFadeOutFadesTheTail(t *testing.T) {
 	}
 }
 
+func TestIntegrationFadeOutUsesDecodedEndpoint(t *testing.T) {
+	requireRealFFmpeg(t)
+	const rate = 16000
+	ctx := context.Background()
+	wav := sineWAV(t, 1.731, rate)
+	mp3Path := filepath.Join(t.TempDir(), "tone.mp3")
+	cmd := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-i", "pipe:0", mp3Path)
+	cmd.Stdin = bytes.NewReader(wav)
+	if log, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("encode fixture MP3: %v: %s", err, log)
+	}
+	mp3, err := os.ReadFile(mp3Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := TranscodeWithInput(ctx, mp3, "mp3", "wav", rate, 1, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name   string
+		input  []byte
+		dry    []byte
+		fade   float64
+		frames int
+	}{
+		{"mp3", mp3, decoded, 0.40129, 6421},
+		{"wav", wav, wav, 3, len(wavSamples(t, wav)) - 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out, err := Fade(ctx, tc.input, tc.name, 0, tc.fade, "wav")
+			if err != nil {
+				t.Fatal(err)
+			}
+			dry, got := wavSamples(t, tc.dry), wavSamples(t, out)
+			if len(dry) != len(got) {
+				t.Fatalf("decoded frames = %d, faded frames = %d", len(dry), len(got))
+			}
+			last := len(dry) - 1
+			for i, sample := range got {
+				gain := min(1.0, float64(last-i)/float64(tc.frames))
+				if want := float64(dry[i]) * gain; math.Abs(float64(sample)-want) > 1.1 {
+					t.Fatalf("sample %d = %d, want approximately %.2f", i, sample, want)
+				}
+			}
+			if got[last] != 0 {
+				t.Fatalf("final sample = %d, want zero", got[last])
+			}
+		})
+	}
+}
+
+func TestIntegrationFadeOutRejectsSampleClockReset(t *testing.T) {
+	requireRealFFmpeg(t)
+	ctx := context.Background()
+	var input []byte
+	for _, rate := range []int{16000, 48000} {
+		aac, err := TranscodeWithInput(ctx, sineWAV(t, 0.25, rate), "wav", "aac", rate, 1, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		input = append(input, aac...)
+	}
+	out, err := Fade(ctx, input, "aac", 0, 0.2, "wav")
+	if !errors.Is(err, ErrInvalidArgument) || len(out) != 0 {
+		t.Fatalf("fade with a midstream sample rate change returned %d bytes and %v", len(out), err)
+	}
+}
+
 // TestIntegrationMergeConcatAndCrossfade exercises both filter graphs on
 // real ffmpeg; the crossfade case asserts the graph's final label is
 // actually mapped.
@@ -286,6 +360,130 @@ func TestIntegrationSplitBatchMatchesTrimForMP3(t *testing.T) {
 		if math.Abs(gotDuration-wantDuration) > 1e-6 {
 			t.Fatalf("chunk %d duration = %.6f, independent trim = %.6f", i, gotDuration, wantDuration)
 		}
+	}
+}
+
+func TestIntegrationSplitMarkersShareDecoderAndPreservePCM(t *testing.T) {
+	requireRealFFmpeg(t)
+	if runtime.GOOS == "windows" {
+		t.Skip("the portable Windows route trims one chunk at a time")
+	}
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	log := filepath.Join(bin, "invocations")
+	shim := "#!/bin/sh\nprintf '%s\\n' ffmpeg >> \"$SPLIT_TEST_INVOCATIONS\"\nexec \"$SPLIT_TEST_FFMPEG\" \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "ffmpeg"), []byte(shim), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SPLIT_TEST_INVOCATIONS", log)
+	t.Setenv("SPLIT_TEST_FFMPEG", ffmpeg)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	const rate = 8000
+	src := sineWAV(t, 4, rate)
+	// Distinct samples make a swapped or repeated window observable.
+	const dataOffset = 44
+	for i := 0; i < 4*rate; i++ {
+		binary.LittleEndian.PutUint16(src[dataOffset+2*i:], uint16(i))
+	}
+	markers := make([]float64, maxBatchedSplitChunks+1)
+	for i := range markers {
+		markers[i] = float64(i+1) / 10
+	}
+	chunks, err := Split(context.Background(), src, "wav", 0, markers, "wav")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := len(chunks), len(markers)+1; got != want {
+		t.Fatalf("split returned %d chunks, want %d", got, want)
+	}
+	invocations, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := bytes.Count(invocations, []byte("ffmpeg\n")); got != 2 {
+		t.Fatalf("split started %d FFmpeg processes, want two bounded groups", got)
+	}
+
+	var joined []int16
+	var firstGroupBytes int
+	for i, chunk := range chunks {
+		wantStart := float64(i) / 10
+		wantEnd := math.Min(float64(i+1)/10, 4)
+		if i == len(chunks)-1 {
+			wantEnd = 4
+		}
+		if chunk.Start != wantStart || math.Abs(chunk.Duration-(wantEnd-wantStart)) > 1e-9 {
+			t.Fatalf("chunk %d spans %.6f + %.6f seconds, want %.6f to %.6f", i, chunk.Start, chunk.Duration, wantStart, wantEnd)
+		}
+		joined = append(joined, wavSamples(t, chunk.Audio)...)
+		if i < maxBatchedSplitChunks {
+			firstGroupBytes += len(chunk.Audio)
+		}
+	}
+	if !slices.Equal(joined, wavSamples(t, src)) {
+		t.Fatal("ordered outputs must reconstruct the exact source samples")
+	}
+	ctx := WithOutputLimit(context.Background(), firstGroupBytes+1)
+	if partial, err := Split(ctx, src, "wav", 0, markers, "wav"); partial != nil || !errors.Is(err, ErrOutputLimit) {
+		t.Fatalf("the next group must share the output allowance, got %d chunks, error %v", len(partial), err)
+	}
+}
+
+func TestIntegrationSplitFractionalWindowsPartitionSourceSamples(t *testing.T) {
+	requireRealFFmpeg(t)
+	const rate = 16000
+	src := sineWAV(t, 24, rate)
+	source := wavSamples(t, src)
+	originalRunner := DefaultRunner
+	t.Cleanup(func() { DefaultRunner = originalRunner })
+	for _, route := range []struct {
+		name   string
+		runner Runner
+	}{{"native", execRunner{}}, {"portable", stdoutOnlyExecRunner{}}} {
+		t.Run(route.name, func(t *testing.T) {
+			DefaultRunner = route.runner
+			for _, plan := range []struct {
+				name     string
+				interval float64
+				cuts     []float64
+			}{
+				{"explicit", 0, []float64{0.3334, 3.01105, 8.14276, 18.63059}},
+				{"uniform", 3.01105, nil},
+			} {
+				t.Run(plan.name, func(t *testing.T) {
+					chunks, err := Split(context.Background(), src, "wav", plan.interval, plan.cuts, "wav")
+					if err != nil {
+						t.Fatal(err)
+					}
+					ends := append([]float64(nil), plan.cuts...)
+					if plan.interval > 0 {
+						for end := plan.interval; end < 24; end += plan.interval {
+							ends = append(ends, end)
+						}
+					}
+					ends = append(ends, 24)
+					if len(chunks) != len(ends) {
+						t.Fatalf("received %d outputs for %d windows", len(chunks), len(ends))
+					}
+					first := 0
+					for i, end := range ends {
+						last := int(math.Round(end * rate))
+						got := wavSamples(t, chunks[i].Audio)
+						if !slices.Equal(got, source[first:last]) {
+							t.Fatalf("chunk %d has %d samples, want exact source window [%d,%d)", i, len(got), first, last)
+						}
+						if chunks[i].Start != float64(first)/rate || chunks[i].Duration != float64(last-first)/rate {
+							t.Fatalf("chunk %d time = %g + %g; want frame window [%d,%d)", i, chunks[i].Start, chunks[i].Duration, first, last)
+						}
+						first = last
+					}
+				})
+			}
+		})
 	}
 }
 

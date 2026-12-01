@@ -4,8 +4,12 @@
 package trustfloor
 
 import (
+	"fmt"
 	"math"
+	"regexp"
 	"sort"
+	"strconv"
+	"strings"
 )
 
 type DurationProfile struct {
@@ -68,12 +72,39 @@ type ReplayMeasurement struct {
 	WER             float64
 	ReplayLane      string
 	ClipDurationsMS []int64
+	// IncompleteReason records a safe diagnostic from an observed failed
+	// replay. Such a row contributes no qualification measurements.
+	IncompleteReason string
 	// SafetyObserved distinguishes legacy/partial reports from an observed
 	// safety result. A failed observed gate must flow into the promotion
 	// verdict; otherwise a long-form dropped span could disappear when reports
 	// are aggregated across persisted experiments.
 	SafetyObserved bool
 	SafetyPassed   bool
+}
+
+const (
+	ReplayIncompleteWarningCode = "replay_incomplete"
+	ReplayIncompleteVerdict     = "incomplete"
+	ReplayIncompleteMessage     = "Incomplete replay cannot qualify a strategy."
+)
+
+// ReplayIncompleteReason describes only the historical clip-error count,
+// without revealing provider errors or private clip details.
+func ReplayIncompleteReason(failedClips, totalClips int) string {
+	if failedClips == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d of %d replay clips reported errors. %s", failedClips, totalClips, ReplayIncompleteMessage)
+}
+
+var replayIncompleteCount = regexp.MustCompile(`^(Completed [0-9]+/[0-9]+ quality passes and [0-9]+/[0-9]+ latency repeats|Completed [0-9]+/[0-9]+ deterministic repeats for this provider cell|[0-9]+ of [0-9]+ replay clips reported errors)\. $`)
+
+// IsReplayIncompleteReason recognizes the transcript-free status diagnostics
+// that can be copied from persisted reports into cross-report comparisons.
+func IsReplayIncompleteReason(reason string) bool {
+	count, ok := strings.CutSuffix(reason, ReplayIncompleteMessage)
+	return ok && (count == "" || replayIncompleteCount.MatchString(count))
 }
 
 const (
@@ -165,7 +196,12 @@ func collectReplayMeasurements(aggregates map[string]*promotionAggregate, measur
 		if measurement.EngineID == "" {
 			continue
 		}
-		agg := promotionAggregateFor(aggregates, measurement.EngineID, measurement.ModelID, measurement.Strategy, measurement.PolicyProfile)
+		strategy := replayPromotionStrategy(measurement)
+		agg := promotionAggregateFor(aggregates, measurement.EngineID, measurement.ModelID, strategy, measurement.PolicyProfile)
+		if measurement.IncompleteReason != "" {
+			agg.evidenceFailures = append(agg.evidenceFailures, measurement.IncompleteReason)
+			continue
+		}
 		if math.IsNaN(measurement.WER) || math.IsInf(measurement.WER, 0) || measurement.WER < 0 {
 			agg.evidenceFailures = append(agg.evidenceFailures, "invalid WER observation")
 		} else {
@@ -192,6 +228,34 @@ func collectReplayMeasurements(aggregates map[string]*promotionAggregate, measur
 			}
 		}
 	}
+}
+
+// The evaluator uses the lane and repeat suffix for report row identity.
+// Promotion instead compares observations for the same engine, model,
+// strategy and policy, and credits duration only from realtime inputs.
+func replayPromotionStrategy(measurement ReplayMeasurement) string {
+	strategy := measurement.Strategy
+	lane := measurement.ReplayLane
+	if lane != "deterministic" && lane != "realtime" {
+		return strategy
+	}
+	suffix, ok := strings.CutPrefix(strategy, measurement.EngineID+"/")
+	if !ok {
+		return strategy
+	}
+	name, rowLane, ok := strings.Cut(suffix, "/")
+	if !ok || name == "" {
+		return strategy
+	}
+	if rowLane == lane {
+		return name
+	}
+	if repeat, ok := strings.CutPrefix(rowLane, "deterministic/repeat-"); ok && lane == "deterministic" {
+		if number, err := strconv.Atoi(repeat); err == nil && number > 0 {
+			return name
+		}
+	}
+	return strategy
 }
 
 func promotionAggregateFor(aggregates map[string]*promotionAggregate, engineID, modelID, strategy, policyProfile string) *promotionAggregate {
@@ -305,6 +369,9 @@ func promotionVerdicts(aggregates map[string]*promotionAggregate, thresholds Thr
 			HasBrowserProductPath:      agg.hasBrowserProductPath,
 			HasDeviceEvidence:          agg.hasDeviceEvidence,
 		}, thresholds)
+		if !agg.hasWER {
+			verdict.Reasons = append(verdict.Reasons, "missing WER evidence")
+		}
 		verdict.Reasons = append(verdict.Reasons, agg.evidenceFailures...)
 		verdict.Stable = len(verdict.Reasons) == 0
 		verdicts = append(verdicts, EngineVerdict{

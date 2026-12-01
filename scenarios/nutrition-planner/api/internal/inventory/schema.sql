@@ -36,6 +36,12 @@ CREATE TABLE IF NOT EXISTS inventory_batch_preparations (
   PRIMARY KEY(workspace_id, batch_id),
   UNIQUE(workspace_id, event_id)
 );
+CREATE TABLE IF NOT EXISTS inventory_preparation_costs (
+  workspace_id TEXT NOT NULL,
+  batch_id TEXT NOT NULL,
+  snapshot TEXT NOT NULL,
+  PRIMARY KEY(workspace_id, batch_id)
+);
 CREATE TABLE IF NOT EXISTS inventory_prepared_intakes (
   workspace_id TEXT NOT NULL,
   event_id TEXT NOT NULL,

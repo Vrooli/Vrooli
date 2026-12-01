@@ -178,7 +178,7 @@ export interface TranscriptionProvider {
   dropTail(): void;
   onResult: ((text: string) => void) | null;
   onError: ((error: string) => void) | null;
-  onPartial?: ((text: string) => void) | null;
+  onPartial?: ((text: string, segmentLocal?: boolean) => void) | null;
   onStatus?: ((status: { code: string; message: string }) => void) | null;
 }
 // HOST DIFFERENCE: audio-tools keeps compatibility types for its scenario transport.

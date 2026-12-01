@@ -53,29 +53,33 @@ func appendStockRecords(out *Export, workspaceID string, snapshot *StockSnapshot
 	}
 	out.Manifest.RecordKinds = append(out.Manifest.RecordKinds, stockRecordKinds...)
 	for _, event := range snapshot.Events {
-		if err := appendStockRecord(out, stockEventKind, event.ID, stockEventRecord{workspaceID, event}); err != nil {
+		if err := appendStockRecord(out, stockEventKind, event.ID, 1, stockEventRecord{workspaceID, event}); err != nil {
 			return err
 		}
 	}
 	for _, batch := range snapshot.Batches {
-		if err := appendStockRecord(out, stockBatchKind, batch.ID, stockBatchRecord{workspaceID, batch}); err != nil {
+		revision := int64(1)
+		if batch.Cost != nil {
+			revision = 2
+		}
+		if err := appendStockRecord(out, stockBatchKind, batch.ID, revision, stockBatchRecord{workspaceID, batch}); err != nil {
 			return err
 		}
 	}
 	for _, receipt := range snapshot.Receipts {
-		if err := appendStockRecord(out, stockReceiptProposalKind, receipt.ID, stockReceiptProposalRecord{workspaceID, receipt}); err != nil {
+		if err := appendStockRecord(out, stockReceiptProposalKind, receipt.ID, 1, stockReceiptProposalRecord{workspaceID, receipt}); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func appendStockRecord(out *Export, kind, id string, value any) error {
+func appendStockRecord(out *Export, kind, id string, revision int64, value any) error {
 	data, err := json.Marshal(value)
 	if err != nil {
 		return err
 	}
-	record := Record{Kind: kind, ID: id, Revision: 1, Data: data}
+	record := Record{Kind: kind, ID: id, Revision: revision, Data: data}
 	if err := validateStockRecord(record); err != nil {
 		return err
 	}
@@ -96,7 +100,7 @@ func validateStockRecord(record Record) error {
 }
 
 func decodeStockRecord(record Record) (stockRecord, error) {
-	if record.ID == "" || record.Revision != 1 {
+	if record.ID == "" || record.Revision != 1 && (record.Kind != stockBatchKind || record.Revision != 2) {
 		return stockRecord{}, fmt.Errorf("invalid %s record identity %q", record.Kind, record.ID)
 	}
 	unmarshal := func(value any) error {
@@ -125,6 +129,9 @@ func decodeStockRecord(record Record) (stockRecord, error) {
 		var item stockBatchRecord
 		if err := unmarshal(&item); err != nil {
 			return stockRecord{}, err
+		}
+		if (record.Revision == 2) != (item.Cost != nil) {
+			return stockRecord{}, fmt.Errorf("inventory batch %q cost must match its record version", record.ID)
 		}
 		return stockRecord{workspaceID: item.WorkspaceID, batch: &item.Batch}, validated(item.ID, item.WorkspaceID, inventory.ValidateSnapshotBatch(item.Batch))
 	case stockReceiptProposalKind:
@@ -271,6 +278,9 @@ func validateStockLinks(snapshot StockSnapshot) error {
 			}
 			reversedIntakes[m.CorrectionOf] = true
 		}
+	}
+	if err := inventory.ValidatePreparationCosts(snapshot.Batches, events); err != nil {
+		return err
 	}
 	preparationIDs := make(map[string]bool)
 	for _, batch := range snapshot.Batches {

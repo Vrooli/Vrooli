@@ -2,28 +2,22 @@ package routing
 
 import (
 	"context"
-	"encoding/binary"
-	"math"
-	"strings"
+	"slices"
+	"time"
 	"unicode/utf8"
+
+	"github.com/vrooli/api-core/lpbsbatch"
 )
 
 const (
-	PrivateBatchSynthesisFeature  = "audio-tools.tts.preset"
+	PrivateBatchSynthesisFeature  = lpbsbatch.PresetSynthesisFeature
 	PrivateBatchSynthesisVoice    = "af_heart"
-	PrivateBatchSynthesisFormat   = "wav"
-	PrivateBatchSynthesisRate     = 24_000
-	PrivateBatchSynthesisMaxUnits = 5_000
-	privateBatchSynthesisMaxBytes = 2 << 20
+	PrivateBatchSynthesisFormat   = lpbsbatch.PresetWAVFormat
+	PrivateBatchSynthesisRate     = lpbsbatch.PresetWAVRate
+	PrivateBatchSynthesisMaxUnits = lpbsbatch.MaxPresetTextUnits
 )
 
-type PrivateBatchSynthesisInput struct {
-	Text     string  `json:"text"`
-	Voice    string  `json:"voice"`
-	Language string  `json:"language"`
-	Speed    float64 `json:"speed"`
-	Format   string  `json:"format"`
-}
+type PrivateBatchSynthesisInput = lpbsbatch.PresetSynthesisInput
 
 type PrivateBatchSynthesisResult struct {
 	Audio          []byte `json:"audio"`
@@ -38,7 +32,7 @@ type PrivateBatchSynthesisResult struct {
 }
 
 type PrivateBatchSpeechSynthesizer interface {
-	SynthesizeBatch(ctx context.Context, operationID string, input PrivateBatchSynthesisInput) (PrivateBatchSynthesisResult, error)
+	SynthesizeBatch(ctx context.Context, operationID string, maxCostMicros int64, input PrivateBatchSynthesisInput) (PrivateBatchSynthesisResult, error)
 }
 
 // PrivateBatchSynthesisRoute returns complete PCM16 mono WAV at 24 kHz for one
@@ -47,51 +41,46 @@ type PrivateBatchSynthesisRoute struct {
 	Provider      string
 	Model         string
 	MaxCostMicros int64
+	WorkTimeout   time.Duration
+	Presets       []string
 	Synthesizer   PrivateBatchSpeechSynthesizer
 }
 
+// Configured reports whether the route declares a bounded, executable destination.
+func (route PrivateBatchSynthesisRoute) Configured() bool {
+	if len(route.Presets) == 0 || !validPrivateBatchRoute(route.Synthesizer, route.Provider, route.Model, route.MaxCostMicros) {
+		return false
+	}
+	for _, preset := range route.Presets {
+		if !lpbsbatch.ValidPresetID(preset) {
+			return false
+		}
+	}
+	return true
+}
+
 func (route PrivateBatchSynthesisRoute) Dispatch(ctx context.Context, scope PrivateBatchSpeechScope, input PrivateBatchSynthesisInput) (PrivateBatchSynthesisResult, error) {
-	if !scope.permits(PrivateBatchSynthesisFeature) ||
-		input.Voice != PrivateBatchSynthesisVoice || input.Format != PrivateBatchSynthesisFormat ||
-		math.IsNaN(input.Speed) || input.Speed < 0.5 || input.Speed > 4 ||
-		len(input.Language) > 64 || !utf8.ValidString(input.Language) ||
-		len(input.Text) > utf8.UTFMax*PrivateBatchSynthesisMaxUnits || !utf8.ValidString(input.Text) || strings.TrimSpace(input.Text) == "" ||
-		route.Synthesizer == nil || !validPrivateBatchID(route.Provider) || !validPrivateBatchID(route.Model) || route.MaxCostMicros <= 0 {
+	if !scope.permits(PrivateBatchSynthesisFeature) || !route.Configured() || !slices.Contains(route.Presets, input.Voice) {
 		return PrivateBatchSynthesisResult{}, ErrPrivateBatchSpeechRefused
 	}
-	units := utf8.RuneCountInString(input.Text)
-	if units > PrivateBatchSynthesisMaxUnits {
+	units, err := input.Units()
+	if err != nil {
 		return PrivateBatchSynthesisResult{}, ErrPrivateBatchSpeechRefused
 	}
-	ctx, cancel := context.WithTimeout(ctx, privateBatchSpeechTimeout)
+	ctx, cancel := context.WithTimeout(ctx, batchSpeechWorkTimeout(route.WorkTimeout))
 	defer cancel()
 	if ctx.Err() != nil {
 		return PrivateBatchSynthesisResult{}, ErrPrivateBatchSpeechPending
 	}
-	result, err := route.Synthesizer.SynthesizeBatch(ctx, scope.OperationID, input)
+	maxCostMicros := min(scope.MaxCostMicros, route.MaxCostMicros)
+	result, err := route.Synthesizer.SynthesizeBatch(ctx, scope.OperationID, maxCostMicros, input)
 	if err != nil || ctx.Err() != nil || !validPrivateBatchID(result.ReceiptID) ||
-		result.ProcessedUnits != units || result.CostMicros < 0 || result.CostMicros > route.MaxCostMicros ||
+		result.ProcessedUnits != units || result.CostMicros < 0 || result.CostMicros > maxCostMicros ||
 		result.Format != input.Format || result.Voice != input.Voice ||
-		len(result.Language) > 64 || result.Language == "" || !utf8.ValidString(result.Language) ||
-		(input.Language != "" && result.Language != input.Language) || !validPrivateBatchSynthesisWAV(result.Audio) {
+		len(result.Language) > lpbsbatch.MaxSpeechLanguageBytes || result.Language == "" || !utf8.ValidString(result.Language) ||
+		(input.Language != "" && result.Language != input.Language) || !lpbsbatch.ValidPresetWAV(result.Audio) {
 		return PrivateBatchSynthesisResult{}, ErrPrivateBatchSpeechPending
 	}
 	result.Provider, result.Model = route.Provider, route.Model
 	return result, nil
-}
-
-// The route exchanges a canonical PCM WAV with one format chunk and one data
-// chunk. Check both chunk sizes so truncated provider payloads cannot settle.
-func validPrivateBatchSynthesisWAV(audio []byte) bool {
-	const wavHeaderSize = 44
-	if len(audio) < wavHeaderSize+2 || len(audio) > privateBatchSynthesisMaxBytes || len(audio)%2 != 0 {
-		return false
-	}
-	order := binary.LittleEndian
-	return string(audio[:4]) == "RIFF" && order.Uint32(audio[4:8]) == uint32(len(audio)-8) &&
-		string(audio[8:16]) == "WAVEfmt " && order.Uint32(audio[16:20]) == 16 &&
-		order.Uint16(audio[20:22]) == 1 && order.Uint16(audio[22:24]) == 1 &&
-		order.Uint32(audio[24:28]) == PrivateBatchSynthesisRate && order.Uint32(audio[28:32]) == 2*PrivateBatchSynthesisRate &&
-		order.Uint16(audio[32:34]) == 2 && order.Uint16(audio[34:36]) == 16 &&
-		string(audio[36:40]) == "data" && order.Uint32(audio[40:44]) == uint32(len(audio)-wavHeaderSize)
 }

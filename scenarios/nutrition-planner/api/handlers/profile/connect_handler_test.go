@@ -54,7 +54,8 @@ func TestApplyProfileCountsRecipesByOneCompleteMethodAndStoredDeviceFunctions(t 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if response.Msg.MatchingMeals != 1 || response.Msg.ExcludedMeals != 1 || response.Msg.NeedsReviewMeals != 0 {
+	// Four bundled meals and the saved roast fit the oven profile.
+	if response.Msg.MatchingMeals != 5 || response.Msg.ExcludedMeals != 3 || response.Msg.NeedsReviewMeals != 0 {
 		t.Fatalf("method eligibility counts=%d matching, %d excluded, %d needs review", response.Msg.MatchingMeals, response.Msg.ExcludedMeals, response.Msg.NeedsReviewMeals)
 	}
 	if got := response.Msg.Profile.KitchenDevices; len(got) != 1 || got[0].Id != "range-1" || len(got[0].Capabilities) != 1 || got[0].Capabilities[0] != "oven" {
@@ -138,7 +139,9 @@ func TestApplyProfilePersistsNonDefaultDietaryRulesAndReportsHardExclusions(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	if response.Msg.MatchingMeals != 1 || response.Msg.ExcludedMeals != 2 || response.Msg.NeedsReviewMeals != 1 {
+	// Three bundled assembly meals lack decisive peanut evidence. The
+	// remaining starters conflict with the diet or need cooking equipment.
+	if response.Msg.MatchingMeals != 1 || response.Msg.ExcludedMeals != 5 || response.Msg.NeedsReviewMeals != 4 {
 		t.Fatalf("counts=%d matching, %d excluded, %d need review", response.Msg.MatchingMeals, response.Msg.ExcludedMeals, response.Msg.NeedsReviewMeals)
 	}
 	if preview.Msg.MatchingMeals != response.Msg.MatchingMeals || preview.Msg.ExcludedMeals != response.Msg.ExcludedMeals || preview.Msg.NeedsReviewMeals != response.Msg.NeedsReviewMeals {

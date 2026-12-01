@@ -197,10 +197,12 @@ type openAILiveConn struct {
 	mu                 sync.Mutex
 	closing            bool
 	terminal           bool
+	playbackFenced     bool
 	fixtureActive      bool
 	fixtureEpoch       uint64
 	fixtureID          string
 	fixtureWaiters     map[string]chan struct{}
+	outputEventID      string
 	closeErr           error
 	finalUsage         ProviderUsage
 	confirmed          bool
@@ -368,7 +370,7 @@ func (c *openAILiveConn) mapEvent(e liveEvent) {
 		c.outputMu.RLock()
 		defer c.outputMu.RUnlock()
 		c.mu.Lock()
-		interrupted := c.fixtureActive || c.delegationRejected
+		interrupted := c.playbackFenced || c.fixtureActive || c.delegationRejected
 		c.mu.Unlock()
 		if interrupted {
 			return
@@ -386,14 +388,31 @@ func (c *openAILiveConn) mapEvent(e liveEvent) {
 			c.sink.Emit(Event{Err: errors.New("invalid audio payload from OpenAI Live")})
 			return
 		}
+		if len(b) > 0 {
+			id = c.recordAssistantOutput(id)
+		}
 		c.sink.Emit(Event{Value: session.SessionEvent{EventID: id, Type: session.EventAudioOutput, AudioOutput: &session.AudioFrame{Bytes: b, Format: "pcm_s16le", SampleRate: 24000}}})
 	case "session.output_transcript.delta":
+		if e.Delta != "" {
+			id = c.recordAssistantOutput(id)
+		}
 		c.sink.Emit(Event{Value: session.SessionEvent{EventID: id, Type: session.EventAssistantDelta, AssistantDelta: &session.AssistantDelta{Text: e.Delta}}})
 	case "session.input_transcript.delta":
 		c.sink.Emit(Event{Value: session.SessionEvent{EventID: id, Type: session.EventTranscriptDelta, TranscriptDelta: &session.TranscriptDelta{Text: e.Delta}}})
 	case "error":
 		c.sink.Emit(Event{Err: errors.New("OpenAI Live returned an error")})
 	}
+}
+
+// Called within the output gate that serializes delivery with interruption.
+func (c *openAILiveConn) recordAssistantOutput(id string) string {
+	if id == "" {
+		id = uuid.NewString()
+	}
+	c.mu.Lock()
+	c.outputEventID = id
+	c.mu.Unlock()
+	return id
 }
 
 const (
@@ -425,7 +444,7 @@ func (c *openAILiveConn) refuseDelegation(e liveEvent) {
 	c.outputMu.RLock()
 	defer c.outputMu.RUnlock()
 	c.mu.Lock()
-	if c.terminal || c.closing || c.delegationRejected {
+	if c.terminal || c.closing || c.playbackFenced || c.delegationRejected {
 		c.mu.Unlock()
 		return
 	}
@@ -485,7 +504,7 @@ func (c *openAILiveConn) SendAudio(ctx context.Context, f session.AudioFrame) er
 	}
 	c.mu.Lock()
 	dropped := active || epoch != c.fixtureEpoch || c.fixtureActive
-	terminal := c.terminal || c.closing || c.delegationRejected
+	terminal := c.terminal || c.closing || c.playbackFenced || c.delegationRejected
 	c.mu.Unlock()
 	if dropped {
 		return ErrLiveInputDropped
@@ -513,13 +532,31 @@ func (c *openAILiveConn) SendText(ctx context.Context, text string) error {
 }
 
 func (c *openAILiveConn) Cancel(ctx context.Context, _ session.BargeInReason, _ string) error {
+	_, err := c.cancelOutput(ctx, false)
+	return err
+}
+
+func (c *openAILiveConn) fenceLegacyPlayback() string {
+	c.opMu.Lock()
+	defer c.opMu.Unlock()
+	c.outputMu.Lock()
+	defer c.outputMu.Unlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.playbackFenced = true
+	eventID := c.outputEventID
+	c.outputEventID = ""
+	return eventID
+}
+
+func (c *openAILiveConn) cancelOutput(ctx context.Context, requireOutput bool) (string, error) {
 	if ctx == nil {
-		return ErrNilContext
+		return "", ErrNilContext
 	}
 	ctx, cancel := c.inputContext(ctx)
 	defer cancel()
 	if err := context.Cause(ctx); err != nil {
-		return err
+		return "", err
 	}
 	c.opMu.Lock()
 	defer c.opMu.Unlock()
@@ -528,13 +565,20 @@ func (c *openAILiveConn) Cancel(ctx context.Context, _ session.BargeInReason, _ 
 	if c.closing || c.terminal || c.delegationRejected {
 		c.mu.Unlock()
 		c.outputMu.Unlock()
-		return ErrClosed
+		return "", ErrClosed
 	}
 	if c.fixtureActive {
 		c.mu.Unlock()
 		c.outputMu.Unlock()
-		return ErrLiveFixtureActive
+		return "", ErrLiveFixtureActive
 	}
+	outputID := c.outputEventID
+	if outputID == "" && requireOutput {
+		c.mu.Unlock()
+		c.outputMu.Unlock()
+		return "", nil
+	}
+	c.outputEventID = ""
 	c.fixtureEpoch++
 	c.fixtureActive = true
 	if c.fixtureWaiters == nil {
@@ -559,33 +603,33 @@ func (c *openAILiveConn) Cancel(ctx context.Context, _ session.BargeInReason, _ 
 			c.fixtureID = ""
 		}
 		c.mu.Unlock()
-		return err
+		return "", err
 	}
 	timer := time.NewTimer(3 * time.Second)
 	defer timer.Stop()
 	select {
 	case <-played:
-		return nil
+		return outputID, nil
 	case <-ctx.Done():
 		c.mu.Lock()
 		delete(c.fixtureWaiters, eventID)
 		c.mu.Unlock()
-		return context.Cause(ctx)
+		return "", context.Cause(ctx)
 	case <-c.closeSignal:
 		c.mu.Lock()
 		delete(c.fixtureWaiters, eventID)
 		c.mu.Unlock()
-		return ErrClosed
+		return "", ErrClosed
 	case <-timer.C:
 		c.mu.Lock()
 		delete(c.fixtureWaiters, eventID)
 		c.mu.Unlock()
-		return errors.New("duplex: Live interruption fixture was not acknowledged")
+		return "", errors.New("duplex: Live interruption fixture was not acknowledged")
 	case <-c.done:
 		c.mu.Lock()
 		delete(c.fixtureWaiters, eventID)
 		c.mu.Unlock()
-		return ErrClosed
+		return "", ErrClosed
 	}
 }
 

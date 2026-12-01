@@ -66,6 +66,7 @@ type Work struct {
 }
 
 type Repository interface {
+	OwnerScope(string) string
 	Submit(context.Context, Submission, time.Time) (Job, error)
 	Get(context.Context, string, string) (Job, error)
 	List(context.Context, string) ([]Job, error)

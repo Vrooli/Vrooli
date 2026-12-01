@@ -45,6 +45,11 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "artwork_image", Path: imagePath, Method: "GET", Summary: "Load generated artwork for review or display", Category: "artwork",
 		Response: &module.Schema{Type: "binary"}, RESTException: &module.RESTException{
 			Reason: endpoints.RESTReasonBrowserSurface, Note: "Browsers load reviewed images by URL in a native image element.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request:  module.RESTPayload{Transport: "none", Conformance: "none"},
+				Response: module.RESTPayload{Transport: "binary", Conformance: "external_shape"},
+				Error:    module.RESTPayload{Transport: "text", Conformance: "external_shape"},
+			},
 		}},
 }
 

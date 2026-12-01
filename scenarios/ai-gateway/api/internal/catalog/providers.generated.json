@@ -12302,6 +12302,21 @@
           }
         ]
       },
+      "chat.quality": {
+        "description": "Opt-in local generation for longer prose and synthesis using Ollama's quality tier.",
+        "timeout_ms": 240000,
+        "sampling": {
+          "temperature": 0.7,
+          "overridable": true
+        },
+        "candidates": [
+          {
+            "provider": "ollama",
+            "resource_role": "chat.quality",
+            "reason": "Use the on-demand local quality role while keeping prompts on this host."
+          }
+        ]
+      },
       "write.default": {
         "description": "Natural-prose generation: marketing copy, blog and technical writing, and creative drafts. Local-first, because BYOK local writing is the intended edge; a caller who needs frontier prose quality sets profile REMOTE_ONLY rather than the catalog reordering for everyone.",
         "timeout_ms": 240000,

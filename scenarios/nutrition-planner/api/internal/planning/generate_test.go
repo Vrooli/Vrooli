@@ -16,6 +16,34 @@ func TestGenerateIsDeterministicAndPreservesLocks(t *testing.T) {
 	}
 }
 
+func TestSeedVariesOnlyEquivalentTopCandidates(t *testing.T) {
+	in := GenerateInput{
+		Slots: []Slot{{Date: "2026-09-21"}}, CostWeight: 1,
+		Candidates: []Candidate{{ID: "a", Eligible: true}, {ID: "b", Eligible: true}},
+	}
+	for _, test := range []struct {
+		seed int64
+		want string
+	}{{0, "a"}, {1, "b"}, {-1, "b"}, {2, "a"}} {
+		in.Seed = test.seed
+		first := Generate(in)
+		in.Candidates[0], in.Candidates[1] = in.Candidates[1], in.Candidates[0]
+		second := Generate(in)
+		in.Candidates[0], in.Candidates[1] = in.Candidates[1], in.Candidates[0]
+		if first.Occurrences[0].RecipeID != test.want || second.Occurrences[0] != first.Occurrences[0] {
+			t.Errorf("seed %d picked %q and %q, want %q", test.seed, first.Occurrences[0].RecipeID, second.Occurrences[0].RecipeID, test.want)
+		}
+		if first.ObjectiveVersion != "normalized-loss-v3" || first.Evaluation.ObjectiveVersion != first.ObjectiveVersion {
+			t.Errorf("seed %d missing updated objective provenance: %+v", test.seed, first)
+		}
+	}
+	in.Candidates[1].PreferenceRank = ReportedEffortRank
+	in.Seed = 1
+	if got := Generate(in).Occurrences[0].RecipeID; got != "a" {
+		t.Errorf("seed varied the learned preference tie-break, picked %q", got)
+	}
+}
+
 func TestGenerateNoCandidateExplainsUnresolvedSlot(t *testing.T) {
 	draft := Generate(GenerateInput{Slots: []Slot{{Date: "2026-09-21", SlotName: "lunch"}}, Candidates: []Candidate{{ID: "blocked", Eligible: false}}})
 	if len(draft.Unresolved) != 1 || draft.Unresolved[0].Code != "no_eligible_meal" || draft.Unresolved[0].SlotName != "lunch" {

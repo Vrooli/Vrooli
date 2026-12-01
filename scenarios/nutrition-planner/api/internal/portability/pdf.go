@@ -12,9 +12,7 @@ import (
 	"github.com/jung-kurt/gofpdf"
 	"nutrition-planner/internal/decimalx"
 	"nutrition-planner/internal/nutrition"
-	"nutrition-planner/internal/planning"
 	"nutrition-planner/internal/recipe"
-	"nutrition-planner/internal/shopping"
 )
 
 //go:embed fonts/DejaVuSans.ttf
@@ -193,7 +191,7 @@ func RecipePDFWithOptions(item recipe.Recipe, options RecipePDFOptions) ([]byte,
 	return finishPDF(pdf)
 }
 
-func printMethodRequirements(pdf *gofpdf.Fpdf, method recipe.Method, targetYield, unit string) {
+func printMethodRequirements(pdf *printPDF, method recipe.Method, targetYield, unit string) {
 	var requirements []string
 	for _, values := range [][]string{method.RequiredAppliances, method.RequiredCookware, method.RequiredTools, method.RequiredDeviceFunctions} {
 		for _, value := range values {
@@ -213,7 +211,7 @@ func printMethodRequirements(pdf *gofpdf.Fpdf, method recipe.Method, targetYield
 	}
 }
 
-func printRecipeNutrition(pdf *gofpdf.Fpdf, evidence *nutrition.CoverageSlice) {
+func printRecipeNutrition(pdf *printPDF, evidence *nutrition.CoverageSlice) {
 	if evidence == nil || len(evidence.Nutrients) == 0 {
 		pdf.MultiCell(0, 5, "Nutrition evidence unavailable.", "", "L", false)
 		return
@@ -239,14 +237,14 @@ func printRecipeNutrition(pdf *gofpdf.Fpdf, evidence *nutrition.CoverageSlice) {
 	}
 }
 
-func keepRecipeRows(pdf *gofpdf.Fpdf, height float64) {
+func keepRecipeRows(pdf *printPDF, height float64) {
 	_, pageHeight := pdf.GetPageSize()
 	if pdf.GetY()+height > pageHeight-16 {
 		pdf.AddPage()
 	}
 }
 
-func recipeSectionTitle(pdf *gofpdf.Fpdf, title string) {
+func recipeSectionTitle(pdf *printPDF, title string) {
 	pdf.SetFont("DejaVu", "B", 12)
 	keepRecipeRows(pdf, pdfWrappedHeight(pdf, title, 7)+13)
 	pdf.SetTextColor(39, 64, 89)
@@ -255,10 +253,10 @@ func recipeSectionTitle(pdf *gofpdf.Fpdf, title string) {
 	pdf.SetTextColor(0, 0, 0)
 }
 
-func pdfWrappedHeight(pdf *gofpdf.Fpdf, text string, lineHeight float64) float64 {
+func pdfWrappedHeight(pdf *printPDF, text string, lineHeight float64) float64 {
 	left, _, right, _ := pdf.GetMargins()
 	width, _ := pdf.GetPageSize()
-	return float64(len(pdf.SplitText(text, width-left-right))) * lineHeight
+	return float64(len(pdf.wrapText(text, width-left-right))) * lineHeight
 }
 
 func methodTiming(step recipe.MethodStep) string {
@@ -272,73 +270,7 @@ func methodTiming(step recipe.MethodStep) string {
 	return strings.Join(values, " · ")
 }
 
-// WeeklyPDF renders the generated week and its shopping context. Open/social
-// slots and unknown values are written literally, never silently omitted.
-func WeeklyPDF(draft planning.Draft, lines []shopping.Line) ([]byte, error) {
-	return WeeklyPDFWithPageSize(draft, lines, "A4")
-}
-
-// WeeklyPDFWithPageSize renders the generated week and shopping context using
-// A4 or US Letter paper.
-func WeeklyPDFWithPageSize(draft planning.Draft, lines []shopping.Line, pageSize string) ([]byte, error) {
-	return WeeklyPDFWithScope(draft, lines, pageSize, "All saved plan dates")
-}
-
-func WeeklyPDFWithScope(draft planning.Draft, lines []shopping.Line, pageSize, scope string) ([]byte, error) {
-	pdf, err := newPDF(pageSize)
-	if err != nil {
-		return nil, err
-	}
-	pdf.SetTitle("Weekly nutrition plan", false)
-	header := func() {
-		pdf.SetFont("DejaVu", "B", 18)
-		pdf.CellFormat(0, 12, "Weekly nutrition plan", "", 1, "L", false, 0, "")
-		pdf.SetFont("DejaVu", "", 10)
-		pdf.CellFormat(0, 7, scope, "", 1, "L", false, 0, "")
-	}
-	pdf.SetHeaderFunc(header)
-	header()
-	pdf.CellFormat(0, 7, "Objective: "+unknownIfEmpty(draft.ObjectiveVersion), "", 1, "L", false, 0, "")
-	if len(draft.Occurrences) == 0 && len(draft.Unresolved) == 0 {
-		pdf.MultiCell(0, 5, "No meals saved in this scope.", "", "L", false)
-	}
-	for _, occurrence := range draft.Occurrences {
-		label := occurrence.Date + "  " + unknownIfEmpty(occurrence.SlotName)
-		if occurrence.Mode != "" {
-			label += " (" + occurrence.Mode + ")"
-		}
-		if occurrence.RecipeName != "" {
-			label += ": " + occurrence.RecipeName
-		} else {
-			label += ": open slot"
-		}
-		pdf.MultiCell(0, 5, label, "", "L", false)
-		if occurrence.LeftoverSourceDate != "" {
-			pdf.MultiCell(0, 5, "  Leftovers from "+occurrence.LeftoverSourceDate+" · "+occurrence.LeftoverSourceSlot, "", "L", false)
-		}
-		if occurrence.Reason != "" {
-			pdf.SetTextColor(90, 90, 90)
-			pdf.MultiCell(0, 5, "  "+occurrence.Reason, "", "L", false)
-			pdf.SetTextColor(0, 0, 0)
-		}
-	}
-	if len(draft.Unresolved) > 0 {
-		section(pdf, "Unresolved", unresolvedText(draft.Unresolved))
-	}
-	pdf.AddPage()
-	pdf.SetFont("DejaVu", "B", 15)
-	pdf.CellFormat(0, 9, "Shopping", "", 1, "L", false, 0, "")
-	pdf.SetFont("DejaVu", "", 10)
-	if len(lines) == 0 {
-		pdf.MultiCell(0, 5, "No grocery demand in this scope.", "", "L", false)
-	}
-	for _, line := range lines {
-		pdf.MultiCell(0, 5, fmt.Sprintf("%s — need %s; stock %s; price %s", line.Label, unknownIfEmpty(line.Need), unknownIfEmpty(line.Stock), unknownIfEmpty(line.Price)), "", "L", false)
-	}
-	return finishPDF(pdf)
-}
-
-func newPDF(pageSize string) (*gofpdf.Fpdf, error) {
+func newPDF(pageSize string) (*printPDF, error) {
 	format := strings.ToUpper(strings.TrimSpace(pageSize))
 	if format == "" {
 		format = "A4"
@@ -346,7 +278,7 @@ func newPDF(pageSize string) (*gofpdf.Fpdf, error) {
 	if format != "A4" && format != "LETTER" {
 		return nil, fmt.Errorf("unsupported PDF page size %q; use A4 or LETTER", pageSize)
 	}
-	pdf := gofpdf.New("P", "mm", format, "")
+	pdf := &printPDF{Fpdf: gofpdf.New("P", "mm", format, ""), japaneseFaces: make(map[string]bool)}
 	pdf.SetMargins(16, 16, 16)
 	pdf.SetAutoPageBreak(true, 16)
 	pdf.SetFooterFunc(func() {
@@ -364,28 +296,12 @@ func newPDF(pageSize string) (*gofpdf.Fpdf, error) {
 	return pdf, nil
 }
 
-func finishPDF(pdf *gofpdf.Fpdf) ([]byte, error) {
+func finishPDF(pdf *printPDF) ([]byte, error) {
 	var out bytes.Buffer
 	if err := pdf.Output(&out); err != nil {
 		return nil, err
 	}
 	return out.Bytes(), nil
-}
-
-func section(pdf *gofpdf.Fpdf, title, text string) {
-	pdf.SetFont("DejaVu", "B", 12)
-	pdf.CellFormat(0, 8, title, "", 1, "L", false, 0, "")
-	pdf.SetFont("DejaVu", "", 10)
-	pdf.MultiCell(0, 5, text, "", "L", false)
-	pdf.Ln(2)
-}
-
-func unresolvedText(items []planning.Unresolved) string {
-	values := make([]string, 0, len(items))
-	for _, item := range items {
-		values = append(values, fmt.Sprintf("%s: %s", unknownIfEmpty(item.Date), unknownIfEmpty(item.Message)))
-	}
-	return strings.Join(values, "\n")
 }
 
 func unknownIfEmpty(value string) string {

@@ -221,8 +221,14 @@ func (c *Coordinator[Req, Resp]) Execute(ctx context.Context, req Req) (Resp, er
 	)
 
 	for _, slot := range Order(c.localFirst) {
+		if err := ctx.Err(); err != nil {
+			return zero, err
+		}
 		if !c.Eligible(ctx, slot, req) {
 			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return zero, err
 		}
 		if !haveFirst {
 			firstSlot = slot
@@ -235,6 +241,9 @@ func (c *Coordinator[Req, Resp]) Execute(ctx context.Context, req Req) (Resp, er
 			}
 			return r, nil
 		}
+		if err := ctx.Err(); err != nil {
+			return zero, err
+		}
 		if c.isTerminal(slot, err) {
 			return zero, err
 		}
@@ -244,6 +253,9 @@ func (c *Coordinator[Req, Resp]) Execute(ctx context.Context, req Req) (Resp, er
 		lastErr = err
 	}
 
+	if err := ctx.Err(); err != nil {
+		return zero, err
+	}
 	if lastErr != nil {
 		return zero, lastErr
 	}
@@ -402,10 +414,9 @@ func (c *Coordinator[Req, Resp]) cachedAvailability(ctx context.Context, t *Tier
 	ok := t.IsAvailable(ctx)
 
 	c.mu.Lock()
-	// Reconfigure invalidated the cache while the probe was in flight.
-	// Discard this result instead of resurrecting a value the caller
-	// explicitly invalidated; the next request probes again.
-	if generation == c.availGeneration {
+	// A cancelled caller or a reconfiguration can invalidate the probe.
+	// Leave the next request free to check the provider again.
+	if ctx.Err() == nil && generation == c.availGeneration {
 		slot.value = ok
 		slot.checkedAt = c.clk.Now()
 	}

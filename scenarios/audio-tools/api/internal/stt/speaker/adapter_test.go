@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -29,7 +30,9 @@ func TestStreamExtractionSkipsWindowsThatCannotMeetVerificationFloor(t *testing.
 		switch r.URL.Path {
 		case "/v1/info":
 			infoCalls.Add(1)
-			_ = json.NewEncoder(w).Encode(sttpipeline.SpeakerResourceInfo{MinVerifyVoicedSeconds: 1})
+			_ = json.NewEncoder(w).Encode(sttpipeline.SpeakerResourceInfo{
+				ExtractionModel: "speechbrain/sepformer-wsj02mix", MinVerifyVoicedSeconds: 1,
+			})
 		case "/v1/extract":
 			extractCalls.Add(1)
 			w.Header().Set("X-Speaker-Matched", "true")
@@ -63,6 +66,43 @@ func TestStreamExtractionSkipsWindowsThatCannotMeetVerificationFloor(t *testing.
 	}
 }
 
+func TestExtractionRefusesVocalsSeparatorAndRetriesUnavailableMetadata(t *testing.T) {
+	for _, streamWindow := range []bool{false, true} {
+		var infoCalls, audioCalls atomic.Int64
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/v1/info" {
+				audioCalls.Add(1)
+				http.Error(w, "unexpected audio request", http.StatusBadRequest)
+				return
+			}
+			if infoCalls.Add(1) == 1 {
+				http.Error(w, "warming up", http.StatusServiceUnavailable)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(sttpipeline.SpeakerResourceInfo{
+				Backend: "sherpa-onnx", ExtractionModel: "spleeter-2stems-fp16", MinVerifyVoicedSeconds: 1,
+			})
+		}))
+		defer server.Close()
+
+		client := &sttpipeline.SpeakerClient{BaseURL: server.URL, Doer: server.Client()}
+		cfg := sttpipeline.SpeakerConfig{Enabled: true, Mode: "filter", ExtractionEnabled: true, ProfileIDs: []string{"reader"}}
+		extractor := newExtraction(cfg, client, false, streamWindow)
+		pcm := make([]byte, audioformat.CanonicalSampleRate*audioformat.CanonicalBytesPerSample)
+		if _, err := extractor.Extract(context.Background(), pcm); err == nil || errors.Is(err, errVocalsOnlySeparator) {
+			t.Fatalf("expected a transient metadata error, got %v", err)
+		}
+		for range 2 {
+			if _, err := extractor.Extract(context.Background(), pcm); !errors.Is(err, errVocalsOnlySeparator) {
+				t.Fatalf("expected refusal for vocals/accompaniment, got %v", err)
+			}
+		}
+		if infoCalls.Load() != 2 || audioCalls.Load() != 0 {
+			t.Fatalf("stream=%t: metadata calls=%d, audio calls=%d", streamWindow, infoCalls.Load(), audioCalls.Load())
+		}
+	}
+}
+
 func TestBatchExtractionKeepsOriginalOnlyWithStrongerSameProfileProof(t *testing.T) {
 	original, separated := []byte{1, 0, 4, 0}, []byte{2, 0, 3, 0}
 	for _, tc := range []struct {
@@ -77,7 +117,7 @@ func TestBatchExtractionKeepsOriginalOnlyWithStrongerSameProfileProof(t *testing
 		{"unverified original", "advisory", "reader", "speechbrain/sepformer-wsj02mix", .78, false, true, false, 2},
 		{"same bytes wrong profile", "advisory", "other", "speechbrain/sepformer-wsj02mix", .78, true, true, false, 2},
 		{"mismatch", "advisory", "reader", "speechbrain/sepformer-wsj02mix", .78, true, false, false, 2},
-		{"untested separator", "advisory", "reader", "spleeter-2stems-fp16", .78, true, true, false, 1},
+		{"untested separator", "advisory", "reader", "other-speaker-separator", .78, true, true, false, 1},
 		{"unchanged filter mode", "filter", "reader", "speechbrain/sepformer-wsj02mix", .78, true, true, false, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

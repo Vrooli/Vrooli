@@ -22,7 +22,7 @@ func (h *connectHandler) ExportGroceriesPDF(ctx context.Context, req *connect.Re
 	lines := make([]portability.GroceryChecklistLine, 0, len(preview.Msg.Lines))
 	for _, line := range preview.Msg.Lines {
 		lines = append(lines, portability.GroceryChecklistLine{
-			Label: line.Label, Aisle: line.Aisle, Need: line.Need, Stock: line.Stock, Remaining: line.Missing,
+			Label: line.Label, Aisle: line.Aisle, Need: line.Need, Stock: line.Stock, AvailableStock: line.AvailableStock, Remaining: line.Missing,
 			Picked: line.Checked, HaveThis: line.HaveThis,
 		})
 	}

@@ -1,6 +1,6 @@
 # Quickstart — Nutrition Planner
 
-Get this scenario running locally in under five minutes. The lifecycle
+Get this scenario running locally. The lifecycle
 handles ports, environment variables, and dependencies — you should
 not need to set anything by hand.
 
@@ -10,7 +10,8 @@ If the scenario is already running, go directly to the operation you need.
 
 - **Vrooli CLI** installed and on `PATH`
 - **Go** matching the versions declared in `api/go.mod` and `cli/go.mod`
-- **Node 20+ and pnpm 9+** for the UI bundle
+- **Node 20+** for the UI bundle and the pnpm version declared in
+  [`ui/package.json`](../ui/package.json)
 
 If the Vrooli CLI is missing, run `make setup` from the Vrooli repository root.
 
@@ -61,6 +62,10 @@ The demo includes six starter meals and a saved seven-day plan. It starts with
 example stock, one logged breakfast, illustrative nutrition targets, and three
 meals linked to earlier batches. Running the command again preserves edits.
 
+The [shared demo's Time & cost view](https://nutrition-planner.itsagitime.com/week?workspace=nooch-demo&start=2026-11-30&range=all&view=time-cost)
+shows the 21-meal example. Use the shared demo to view the plan and its recipe
+maps. Use a disposable local workspace for the steps that save changes.
+
 1. Open **Today** and expand **Your whole day** to compare Planned, Recorded,
    and Expected nutrition. Select another meal to inspect its actions.
 2. Open **Week → Time & cost** to see the estimated hands-on and elapsed
@@ -75,8 +80,8 @@ meals linked to earlier batches. Running the command again preserves edits.
    meal to serve its planned portion. **Undo portion** returns it to the batch.
 6. In **Week → Meals**, preview a dinner swap and inspect the nutrition,
    shopping, and prep changes. Use **Keep plan** to leave the saved week as it is.
-7. Print the current shopping list or planned week from its own page. Both
-   support A4 and US Letter. Use **Settings → Open backup and restore** for native JSON
+7. Print the selected week from Week, or choose A4 or US Letter from Groceries
+   or **Settings → Open backup and restore**. The latter also offers native JSON
    backups and restore review.
 
 To bring in an earlier prototype export, open the same Transfer page and choose
@@ -89,10 +94,12 @@ be added to days without a saved plan.
 
 For a personal baseline, time the same menu and quantities from the same
 starting information through a usable grocery list. Planning minutes saved
-equal manual minutes minus Nooch minutes. Record setup separately. The
-Time & cost comparison estimates active minutes for the same portions cooked
-separately versus batch cooking and reheating, and lists work whose duration
-could not be estimated.
+equal manual minutes minus Nooch minutes. Record first-time setup separately.
+For prep, track active work including cleanup, portioning and reheating in each
+version. Track elapsed time from the first task to the last task within a
+session, including waiting that overlaps other work. The app's modeled
+comparison appears under **How these estimates work** in Time & cost and
+identifies meals with missing timing evidence.
 
 ## 5 — Talk to the API
 
@@ -123,8 +130,9 @@ make test
 ```
 
 This runs the scenario test lifecycle. The current phase list and
-coverage expectations live in `.vrooli/testing.json`,
-`.github/workflows/test.yml`, and [`internal/TESTING.md`](internal/TESTING.md).
+coverage expectations live in [`.vrooli/testing.json`](../.vrooli/testing.json),
+[`.github/workflows/test.yml`](../.github/workflows/test.yml), and
+[`internal/TESTING.md`](internal/TESTING.md).
 
 ## Common follow-up commands
 

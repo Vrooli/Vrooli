@@ -10,6 +10,7 @@ import { listSummarizeModels, summarize, type ProviderTrace } from "../../../ser
 import type { ApiError } from "../../../api/client";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
+import { usePreviewRequest } from "../usePreviewRequest";
 
 export function SummarizeTryIt({ onTrace }: { onTrace: (t: ProviderTrace) => void }) {
   const { t } = useTranslation();
@@ -30,16 +31,17 @@ export function SummarizeTryIt({ onTrace }: { onTrace: (t: ProviderTrace) => voi
       ?? modelRows[0];
     if (defaultModel) setModel(defaultModel.id);
   }, [model, modelRows]);
-  const [busy, setBusy] = useState(false);
+  const { busy, cancel, start, finish } = usePreviewRequest();
   const [result, setResult] = useState("");
   const [error, setError] = useState<ApiError | null>(null);
 
   const run = async () => {
     if (!text.trim()) return;
-    setBusy(true);
+    const signal = start();
+    if (!signal) return;
     setError(null);
-    const r = await summarize(text, level, model);
-    setBusy(false);
+    const r = await summarize(text, level, model, signal);
+    if (!finish(signal)) return;
     if (!r.ok) {
       setError(r.error);
       return;
@@ -93,9 +95,9 @@ export function SummarizeTryIt({ onTrace }: { onTrace: (t: ProviderTrace) => voi
           <span className="max-w-sm text-xs text-app-muted-foreground" id="summarize-model-notes">
             {modelRows.find((candidate) => candidate.id === model)?.notes}
           </span>
-          <Button onClick={() => void run()} disabled={!text.trim() || busy}>
+          <Button onClick={busy ? cancel : () => void run()} disabled={!text.trim() && !busy}>
             {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
-            {t(strings.diagnostics.summarizeAction)}
+            {t(busy ? strings.diagnostics.summarizeCancel : strings.diagnostics.summarizeAction)}
           </Button>
         </div>
         {error ? <ApiErrorState error={error} /> : null}

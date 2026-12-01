@@ -100,7 +100,7 @@ lock.
 | `KYUTAI_STT_SEND_DRAIN_TIMEOUT_S` | `5` | Bounded wait for the send worker to flush queued durable events to a slow consumer during teardown before the socket is force-closed. Committed text is flushed within this window; a dead consumer cannot hang teardown past it. |
 | `KYUTAI_STT_MAX_DURABLE_EVENTS` | `1024` | Maximum queued `segment`/`done`/`error` events per stream. A stalled consumer beyond this bound fails closed; it never permits unbounded transcript-event memory. |
 | `KYUTAI_STT_MAX_DURABLE_BYTES` | `4194304` | Maximum serialized bytes in the durable event queue. On overflow, decoding stops before another processed acknowledgement and Audio Tools retains the unacknowledged audio for replay. |
-| `KYUTAI_STT_ADMISSION_MAX_DEPTH` | `8` | Maximum FIFO admission queue depth, excluding the active decoder holder. Excess sessions receive `rejected/admission_full` before sending audio. |
+| `KYUTAI_STT_ADMISSION_MAX_DEPTH` | `8` | Maximum admitted sessions, including the active decoder holder. Excess sessions receive `rejected/admission_full` before sending audio. A queued disconnect releases its position without interrupting the active turn. |
 | `KYUTAI_STT_ADMISSION_MAX_WAIT_S` | `30` | Bounded FIFO admission wait. Expired sessions receive `timed_out/admission_timeout`; clients retain audio for explicit recovery. |
 | `KYUTAI_STT_START_FRAME_TIMEOUT_S` | `5` | Maximum wait for the required `start` control frame before joining admission. A bare WebSocket is rejected and cannot reserve the decoder. |
 | `KYUTAI_STT_LOCK_TIMEOUT_S` | `10` | Bounded wait to acquire the single-session model lock before a new connection inspects the holder. |

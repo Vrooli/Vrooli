@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { renderWithProviders } from "../../test-utils";
 import { strings } from "../../consts/strings";
 import { i18n, setLocale } from "../../i18n";
@@ -11,6 +12,11 @@ const getPlan = vi.hoisted(() => vi.fn());
 const applyPlan = vi.hoisted(() => vi.fn());
 const previewSwap = vi.hoisted(() => vi.fn());
 const ensureWorkspace = vi.hoisted(() => vi.fn());
+const setRecipeFavorite = vi.hoisted(() => vi.fn());
+const forkRecipeDraft = vi.hoisted(() => vi.fn());
+const getStarterRecipe = vi.hoisted(() => vi.fn());
+const saveStarterRecipe = vi.hoisted(() => vi.fn());
+vi.mock("../../api/recipes", () => ({ setRecipeFavorite, forkRecipeDraft, getStarterRecipe, saveStarterRecipe }));
 vi.mock("../../api/planning", () => ({ exploreRecipes, getPlan, applyPlan, previewSwap }));
 vi.mock("../../api/workspace", () => ({ ensureWorkspace }));
 
@@ -196,14 +202,19 @@ describe("ExplorePage", () => {
     previewSwap.mockResolvedValue({ revision: 4n, preview: { draft: swapDraft, changes: [{ date: "2026-10-08", slotName: "dinner", beforeName: "Old soup", afterName: "Lentil soup" }], relatedOccurrences: [{ date: "2026-10-09", slotName: "lunch", recipeRevision: 7, recipeName: "Locked rice", locked: true }], preparedBatchImpacts: [], shoppingChanges: [{ key: "ingredient:rice", after: { key: "ingredient:rice", label: "rice", need: "unknown", stock: "unknown", missing: "unknown", packageCount: "unknown", price: "unknown", sourceRecipeIds: ["r1"], checked: false } }] }, affectedDates: ["2026-10-08"] });
     renderWithProviders(<ExplorePage />, { routerEntries: ["/meals/explore?date=2026-10-08&slot=dinner&replace=occurrence"] });
     await screen.findByRole("heading", { name: "Lentil soup" });
-    await user.click(screen.getByRole("button", { name: i18n.t(strings.explore.previewSlot, { slot: "Thursday dinner" }) }));
+    const preview = screen.getByRole("button", { name: i18n.t(strings.explore.previewSlot, { slot: "Thursday dinner" }) });
+    await user.click(preview);
     expect(await screen.findByRole("dialog")).toHaveTextContent("Old soup → Lentil soup");
     await waitFor(() => expect(screen.getByRole("heading", { name: i18n.t(strings.explore.reviewReplacement) })).toContainElement(document.activeElement as HTMLElement));
     expect(screen.getByRole("region", { name: i18n.t(strings.explore.shoppingImpact) })).toHaveTextContent("need unknown → unknown");
     expect(screen.getByRole("region", { name: i18n.t(strings.explore.relatedMeals) })).toHaveTextContent("Locked rice, revision 7");
     const actionGroup = screen.getByRole("group", { name: i18n.t(strings.actions.replacementLabel) });
     expect(actionGroup.querySelectorAll(":scope > button")).toHaveLength(2);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(preview).toHaveFocus());
     expect(applyPlan).not.toHaveBeenCalled();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("dialog");
     const confirm = screen.getByRole("button", { name: i18n.t(strings.actions.confirmReplacement) });
     expect(confirm).toHaveTextContent(i18n.t(strings.actions.confirmReplacement));
     await user.click(confirm);
@@ -251,4 +262,172 @@ describe("ExplorePage", () => {
     expect(request.draft.occurrences).toHaveLength(1);
     expect(request.draft.occurrences[0]).toMatchObject({ recipeId: "r1", date: "2026-10-08", slotName: "dinner" });
   });
+  it("clears an empty filter result without dropping search and focuses a keyboard-selected recipe", async () => {
+    const user = userEvent.setup();
+    const barleySoup = "Barley soup";
+    exploreRecipes.mockResolvedValue({ ...discovery, candidates: [
+      ...discovery.candidates, { ...discovery.candidates[0], recipeId: "barley", name: barleySoup },
+    ] });
+    renderWithProviders(<ExplorePage />, { routerEntries: ["/meals/explore?q=soup"] });
+
+    const filterToggle = await screen.findByRole("button", { name: i18n.t(strings.explore.filters) });
+    await user.click(filterToggle);
+    const filters = screen.getByRole("group", { name: i18n.t(strings.explore.filters) });
+    await user.click(within(filters).getByRole("button", { name: i18n.t(strings.explore.filter.favorites) }));
+    expect(screen.getByRole("status")).toHaveTextContent(i18n.t(strings.explore.noFilterMatches, { query: "soup" }));
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.explore.clearFilters) }));
+    expect(screen.getByRole("searchbox")).toHaveValue("soup");
+
+    screen.getByRole("button", { name: barleySoup }).focus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("heading", { name: barleySoup })).toHaveFocus();
+    const recipeHref = screen.getByRole("link", { name: i18n.t(strings.meals.openRecipe) }).getAttribute("href") ?? "";
+    expect(new URL(recipeHref, "http://localhost").searchParams.get("return")).toBe("/meals/explore?q=soup&selected=barley");
+    expect(applyPlan).not.toHaveBeenCalled();
+  });
+
+  it("retains a failed favorite and removes the card from Favorites only after a successful retry", async () => {
+    const user = userEvent.setup();
+    exploreRecipes.mockResolvedValue({ ...discovery, candidates: [{ ...discovery.candidates[0], favorite: true }] });
+    setRecipeFavorite.mockRejectedValueOnce(new Error("connection interrupted")).mockResolvedValueOnce(false);
+    renderWithProviders(<ExplorePage />, { routerEntries: ["/meals/explore?filter=favorites"] });
+
+    const favorite = await screen.findByRole("button", { name: i18n.t(strings.explore.favorite) });
+    expect(favorite).toHaveAttribute("aria-pressed", "true");
+    await user.click(favorite);
+    expect(await screen.findByRole("alert")).toHaveTextContent(i18n.t(strings.explore.favoriteFailed));
+    expect(favorite).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(favorite);
+    expect(await screen.findByRole("status")).toHaveTextContent(i18n.t(strings.explore.noFilterMatches, { query: "" }));
+    expect(setRecipeFavorite.mock.calls).toEqual([["w1", "r1", false], ["w1", "r1", false]]);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(applyPlan).not.toHaveBeenCalled();
+  });
+
+  it("retries an ambiguous adaptation with the same key and links to the distinct draft", async () => {
+    const user = userEvent.setup();
+    forkRecipeDraft.mockRejectedValueOnce(new Error("response lost")).mockResolvedValueOnce({ id: "draft/one" });
+    renderWithProviders(<ExplorePage />);
+    const adapt = await screen.findByRole("button", { name: i18n.t(strings.explore.adaptAction) });
+
+    await user.click(adapt);
+    expect(await screen.findByRole("alert")).toHaveTextContent(i18n.t(strings.explore.adaptFailed));
+    expect(screen.queryByRole("link", { name: i18n.t(strings.explore.openDraft) })).not.toBeInTheDocument();
+
+    await user.click(adapt);
+    expect(await screen.findByRole("link", { name: i18n.t(strings.explore.openDraft) })).toHaveAttribute("href", "/meals?status=drafts&selected=draft%2Fone");
+    expect(screen.getByRole("link", { name: i18n.t(strings.meals.openRecipe) })).toHaveAttribute("href", expect.stringContaining("/recipes/r1/revisions/3"));
+    expect(forkRecipeDraft).toHaveBeenCalledTimes(2);
+    const firstCall = forkRecipeDraft.mock.calls[0]?.[0];
+    expect(firstCall).toEqual({
+      workspaceId: "w1", sourceId: "r1", sourceRevision: 3n,
+      name: i18n.t(strings.explore.adaptName, { name: "Lentil soup" }), idempotencyKey: expect.any(String),
+    });
+    expect(forkRecipeDraft).toHaveBeenLastCalledWith(firstCall);
+    expect(applyPlan).not.toHaveBeenCalled();
+  });
+
+  it("offers only eligible replacement destinations and keeps the selected recipe when choosing one", async () => {
+    const user = userEvent.setup();
+    const oldSoup = "Mushroom soup";
+    const lockedLunch = "Locked lunch";
+    getPlan.mockResolvedValue({ hasPlan: true, draft: { occurrences: [
+      { date: "2026-10-08", slotName: "dinner", recipeId: "old", recipeRevision: 2, recipeName: oldSoup },
+      { date: "2026-10-09", slotName: "lunch", recipeId: "locked", recipeRevision: 1, recipeName: lockedLunch, locked: true },
+      { date: "2026-10-09", slotName: "dinner", recipeId: "r1", recipeRevision: 3, recipeName: "Lentil soup" },
+      { date: "2026-10-10", slotName: "dinner", recipeId: "", recipeName: "" },
+    ], currentRevision: 7n } });
+    renderWithProviders(<ExplorePage />, { routerEntries: ["/meals/explore?date=2026-10-08&q=soup"] });
+
+    const chooseSlot = await screen.findByRole("button", { name: i18n.t(strings.explore.chooseSlot) });
+    await user.click(chooseSlot);
+    const dialog = await screen.findByRole("dialog", { name: i18n.t(strings.explore.chooseSlot) });
+    const destination = await within(dialog).findByRole("link", { name: new RegExp(oldSoup) });
+    expect(within(dialog).getAllByRole("link")).toEqual([destination]);
+    expect(getPlan).toHaveBeenLastCalledWith({ workspaceId: "w1", fromDate: "2026-10-05", toDate: "2026-10-11" }, { fresh: true });
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    await waitFor(() => expect(chooseSlot).toHaveFocus());
+    await user.keyboard("{Enter}");
+    await user.click(await screen.findByRole("link", { name: new RegExp(oldSoup) }));
+    expect(await screen.findByRole("button", { name: i18n.t(strings.explore.previewSlot, { slot: "Thursday dinner" }) })).toBeEnabled();
+    const recipeHref = screen.getByRole("link", { name: i18n.t(strings.meals.openRecipe) }).getAttribute("href") ?? "";
+    const returnTo = new URL(recipeHref, "http://localhost").searchParams.get("return") ?? "";
+    const params = new URL(returnTo, "http://localhost").searchParams;
+    for (const [key, value] of Object.entries({ q: "soup", selected: "r1", basePlanRevision: "7", expectedRecipeId: "old", expectedRecipeRevision: "2" })) {
+      expect(params.get(key)).toBe(value);
+    }
+    expect(previewSwap).not.toHaveBeenCalled();
+    expect(applyPlan).not.toHaveBeenCalled();
+  });
+
+  it("rechecks the slot after a concurrent save and requires review before replacing its new occupant", async () => {
+    const user = userEvent.setup();
+    const date = "2026-10-08";
+    const newMeal = "Newly saved stew";
+    const empty = { hasPlan: false, draft: { occurrences: [], unresolved: [], inputReferences: [], currentRevision: 4n } };
+    getPlan.mockResolvedValueOnce(empty).mockResolvedValueOnce(empty).mockResolvedValue({
+      hasPlan: true, draft: { currentRevision: 5n, occurrences: [
+        { date, slotName: "dinner", recipeId: "new", recipeName: newMeal, recipeRevision: 2 },
+      ] },
+    });
+    applyPlan.mockRejectedValueOnce(new ConnectError("Plan changed", Code.Aborted));
+    renderWithProviders(<ExplorePage />, { routerEntries: [`/meals/explore?date=${date}&slot=dinner`] });
+    await user.click(await screen.findByRole("button", { name: i18n.t(strings.explore.addToSlot, { slot: "Thursday dinner" }) }));
+
+    const readLatest = await screen.findByRole("link", { name: i18n.t(strings.explore.latestSlot) });
+    expect(screen.getByRole("alert")).toHaveTextContent(newMeal);
+    expect(getPlan).toHaveBeenLastCalledWith({ workspaceId: "w1", fromDate: date, toDate: date }, { fresh: true });
+    await user.click(readLatest);
+    expect(await screen.findByRole("button", { name: i18n.t(strings.explore.previewSlot, { slot: "Thursday dinner" }) })).toBeEnabled();
+    expect(applyPlan).toHaveBeenCalledTimes(1);
+    expect(previewSwap).not.toHaveBeenCalled();
+  });
+
+  it("retries a failed starter review and saves only after the user confirms", async () => {
+    const user = userEvent.setup();
+    const recipeName = "Lemon and chickpea salad";
+    const source = { key: "chickpea-salad", revision: 2n };
+    const starterCandidate = { ...discovery.candidates[0], recipeId: "starter-salad", name: recipeName, curatedSource: source };
+    const privateCopy = { ...discovery.candidates[0], recipeId: "saved-salad", name: recipeName, recipeRevision: 1n };
+    exploreRecipes.mockResolvedValueOnce({ ...discovery, candidates: [], starterCandidates: [starterCandidate], savedRecipeCount: 0 })
+      .mockResolvedValue({ ...discovery, candidates: [privateCopy] });
+    const chickpeas = "Cooked chickpeas";
+    getStarterRecipe.mockRejectedValueOnce(new Error("review unavailable")).mockResolvedValue({
+      id: "starter-salad", revision: 2n, curatedSource: source, name: recipeName,
+      canonicalYield: "2", servingUnit: "servings",
+      ingredients: [{ id: "chickpeas", name: chickpeas, amount: "150", unit: "g" }],
+      methods: [{ id: "assemble", name: "Assemble", steps: [{ id: "combine", instruction: "Toss the chickpeas with lemon." }] }],
+    });
+    saveStarterRecipe.mockRejectedValueOnce(new Error("response lost")).mockResolvedValueOnce({ id: "saved-salad", name: recipeName });
+    renderWithProviders(<ExplorePage />);
+
+    const review = await screen.findByRole("button", { name: i18n.t(strings.explore.starter.reviewAction) });
+    await user.click(review);
+    const dialog = await screen.findByRole("dialog", { name: recipeName });
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(i18n.t(strings.explore.starter.previewFailed));
+    expect(saveStarterRecipe).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: i18n.t(strings.explore.retry) }));
+    expect(await within(dialog).findByText(chickpeas)).toBeVisible();
+    expect(within(dialog).getByText(i18n.t(strings.explore.starter.copyRights))).toBeVisible();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(review).toHaveFocus();
+    expect(saveStarterRecipe).not.toHaveBeenCalled();
+
+    await user.click(review);
+    const rereview = await screen.findByRole("dialog", { name: recipeName });
+    const save = await within(rereview).findByRole("button", { name: i18n.t(strings.explore.starter.save) });
+    await user.click(save);
+    expect(await within(rereview).findByRole("alert")).toHaveTextContent(i18n.t(strings.explore.starter.saveFailed));
+    await user.click(save);
+    const receipt = await screen.findByText(i18n.t(strings.explore.starter.saved, { name: recipeName }));
+    expect(receipt).toHaveFocus();
+    expect(screen.getByRole("link", { name: i18n.t(strings.meals.openRecipe) })).toHaveAttribute("href", expect.stringContaining("/recipes/saved-salad/revisions/1"));
+    expect(saveStarterRecipe.mock.calls).toEqual(Array.from({ length: 2 }, () => [{ workspaceId: "w1", sourceKey: source.key, sourceRevision: source.revision }]));
+    expect(applyPlan).not.toHaveBeenCalled();
+  });
+
 });

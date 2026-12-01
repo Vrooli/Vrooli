@@ -107,6 +107,8 @@ func RunReportForCells(ctx context.Context, deps RunnerDeps, clips []Clip, cells
 		cellOpts.ChunkMs, cellOpts.QualityPass, cellOpts.RealtimeRepeats = int(chunkMs), true, 0
 		switch cell.GetReplayLane() {
 		case experimentv1.ReplayLane_REPLAY_LANE_DETERMINISTIC:
+			start := len(reports)
+			completed := 0
 			for repeat := int32(0); repeat < cell.GetRepeatCount(); repeat++ {
 				repeatSpecs := specs
 				if cell.GetRepeatCount() > 1 {
@@ -114,7 +116,17 @@ func RunReportForCells(ctx context.Context, deps RunnerDeps, clips []Clip, cells
 					repeatSpecs[0].Label = fmt.Sprintf("%s [repeat %d/%d]", specs[0].Label, repeat+1, cell.GetRepeatCount())
 					repeatSpecs[0].CellID = fmt.Sprintf("%s/repeat-%d", specs[0].CellID, repeat+1)
 				}
-				reports = append(reports, RunReport(ctx, clips, repeatSpecs, cellOpts))
+				repeatReport := RunReport(ctx, clips, repeatSpecs, cellOpts)
+				if repeatReport.PerStrategy[0].IncompleteReason() == "" {
+					completed++
+				}
+				reports = append(reports, repeatReport)
+			}
+			if len(reports)-start > 1 && completed < len(reports)-start {
+				reason := fmt.Sprintf("Completed %d/%d deterministic repeats for this provider cell. %s", completed, len(reports)-start, trustfloor.ReplayIncompleteMessage)
+				for _, repeatReport := range reports[start:] {
+					repeatReport.PerStrategy[0].incompleteCellReason = reason
+				}
 			}
 		case experimentv1.ReplayLane_REPLAY_LANE_REALTIME:
 			// A realtime provider cell must retain both measurements: the
@@ -154,10 +166,14 @@ func RunReportCellsWithOptions(ctx context.Context, deps RunnerDeps, clipIDs []s
 func PromotionVerdicts(report EvalReport) []PromotionVerdict {
 	measurements := make([]trustfloor.ReplayMeasurement, 0, len(report.PerStrategy))
 	for _, row := range report.PerStrategy {
-		if row.EngineID == "" {
+		reason := row.IncompleteReason()
+		if row.EngineID == "" || row.Strategy == "" || (!report.QualityMeasured && reason == "") {
 			continue
 		}
-		measurement := trustfloor.ReplayMeasurement{EngineID: row.EngineID, ModelID: row.ModelID, Strategy: string(row.Strategy), PolicyProfile: row.PolicyProfile, WER: row.WER, ReplayLane: row.ReplayLane, SafetyObserved: true, SafetyPassed: row.Safety.Passed}
+		measurement := trustfloor.ReplayMeasurement{
+			EngineID: row.EngineID, ModelID: row.ModelID, Strategy: string(row.Strategy), PolicyProfile: row.PolicyProfile,
+			WER: row.WER, ReplayLane: row.ReplayLane, SafetyObserved: true, SafetyPassed: row.Safety.Passed, IncompleteReason: reason,
+		}
 		for _, clip := range row.PerClip {
 			measurement.ClipDurationsMS = append(measurement.ClipDurationsMS, clip.AudioDurationMs)
 		}

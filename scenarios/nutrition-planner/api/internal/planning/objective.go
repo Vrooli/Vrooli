@@ -6,7 +6,7 @@ import (
 	"sort"
 )
 
-const ObjectiveVersion = "normalized-loss-v2"
+const ObjectiveVersion = "normalized-loss-v3"
 
 type (
 	ObjectiveWeights struct{ Cost, Effort, Variety float64 }

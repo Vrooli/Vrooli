@@ -51,7 +51,7 @@ func TestNativeProcessCapturesOnlyDiagnosticTail(t *testing.T) {
 
 	t.Setenv("VROOLI_AUDIO_NATIVE_DIAGNOSTIC_FIXTURE", "failure")
 	var streamed bytes.Buffer
-	err = (execRunner{}).RunToWriter(ctx, cmd, &streamed, args...)
+	err = (execRunner{}).RunToWriter(ctx, cmd, nil, &streamed, args...)
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != 2 || streamed.String() != "rendered media" {
 		t.Fatalf("streamed stdout=%q, native exit preserved=%t", streamed.String(), exit != nil)

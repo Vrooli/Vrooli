@@ -4,6 +4,7 @@ package report
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -242,4 +243,25 @@ func TestQualityEvidenceRejectsReportsWithoutSafetyObservation(t *testing.T) {
 	require.NoError(t, json.Unmarshal(evidence[0].MachineJSON, &machine))
 	claim := machine["acceptance"].(map[string]any)["corpus-quality"].(map[string]any)
 	require.Equal(t, false, claim["in_band"])
+}
+
+func TestQualityEvidenceExcludesMetricsFromFailedReplay(t *testing.T) {
+	clips := corpustest.ReviewedClips(t, qualityFixtureClips(intcorpus.RequiredQualityClips))
+	report := qualityFixtureReport(clips)
+	require.True(t, QualityEvidenceForReport(clips, report, "build-1")[0].Passed)
+	const private = "private provider payload"
+	row := &report.PerStrategy[0]
+	row.PerClip[0].Err = errors.New(private)
+	evidence := QualityEvidenceForReport(clips, report, "build-1")
+	require.Len(t, evidence, 1)
+	require.False(t, evidence[0].Passed)
+	require.NotContains(t, string(evidence[0].MachineJSON), private)
+	var machine map[string]any
+	require.NoError(t, json.Unmarshal(evidence[0].MachineJSON, &machine))
+	claim := machine["acceptance"].(map[string]any)["corpus-quality"].(map[string]any)
+	require.Equal(t, false, claim["in_band"])
+	require.Equal(t, false, claim["negative_controls_passed"])
+	quality := machine["quality_measurement"].(map[string]any)
+	require.Contains(t, quality["reasons"], trustfloor.ReplayIncompleteReason(1, len(clips)))
+	require.Empty(t, quality["metrics"])
 }

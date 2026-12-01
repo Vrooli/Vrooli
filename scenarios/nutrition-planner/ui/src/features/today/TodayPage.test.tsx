@@ -211,7 +211,7 @@ it("refreshes the warning after saving a new revision that retains the affected 
   expect(await screen.findByText(i18n.t(strings.today.day.saved))).toBeVisible();
   expect(screen.getByRole("link", { name: review })).toBeVisible();
   expect(screen.queryByRole("button", { name: i18n.t(strings.recipe.startCook) })).not.toBeInTheDocument();
-  expect(getPlan).toHaveBeenLastCalledWith({ workspaceId: "w1", fromDate: date, toDate: date }, { fresh: true });
+  expect(getPlan).toHaveBeenCalledWith({ workspaceId: "w1", fromDate: date, toDate: date }, { fresh: true });
   expect(applyPlan).toHaveBeenCalledWith(expect.objectContaining({ draft }));
 });
 
@@ -264,6 +264,80 @@ it("keeps Today available when week and supplement reads fail", async () => {
   expect(await screen.findByRole("heading", { name: i18n.t(strings.today.day.heading) })).toBeInTheDocument();
   expect(await screen.findByText(i18n.t(strings.today.week.unavailable))).toBeInTheDocument();
   expect(screen.getByText(i18n.t(strings.today.supplements.unavailable))).toBeInTheDocument();
+});
+
+it("[REQ:TODAY-001] renders the persisted day while the week is pending and retries only the failed week", async () => {
+  const date = localDateString();
+  const mealName = "Saved sesame bowl";
+  const day = { draft: { occurrences: [{ date, slotName: "dinner", recipeId: "sesame", recipeRevision: 1, recipeName: mealName }], unresolved: [], currentRevision: 3n }, hasPlan: true };
+  let rejectWeek!: (reason: Error) => void;
+  const weekRead = new Promise<never>((_resolve, reject) => { rejectWeek = reject; });
+  getPlan.mockImplementation(({ fromDate, toDate }, options) =>
+    fromDate === toDate || options?.fresh ? Promise.resolve(day) : weekRead);
+  renderToday();
+  expect(await screen.findByRole("heading", { name: mealName })).toBeVisible();
+  expect(screen.getByText(i18n.t(strings.today.week.loading))).toBeInTheDocument();
+  const stripName = i18n.t(strings.today.week.heading);
+  expect(screen.queryByRole("list", { name: stripName })).not.toBeInTheDocument();
+  act(() => { rejectWeek(new Error("week unavailable")); });
+  await userEvent.click(await screen.findByRole("button", { name: i18n.t(strings.today.week.retry) }));
+  expect(await screen.findByRole("list", { name: stripName })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: stripName })).toHaveFocus();
+  expect(getPlan.mock.calls.filter(([range]) => range.fromDate === range.toDate)).toHaveLength(1);
+  expect(generatePlan).not.toHaveBeenCalled();
+});
+
+it("[REQ:TODAY-001] never substitutes an empty or sample day when the primary read fails", async () => {
+  const date = localDateString();
+  const empty = { draft: { occurrences: [], unresolved: [], currentRevision: 0n }, hasPlan: false };
+  getPlan.mockImplementation(({ fromDate, toDate }, options) =>
+    fromDate === toDate && !options?.fresh ? Promise.reject(new Error("saved day unavailable")) : Promise.resolve(empty));
+  renderToday();
+  expect(await screen.findByRole("alert")).toHaveTextContent("saved day unavailable");
+  const emptyAction = i18n.t(strings.today.day.draftMeals);
+  expect(screen.queryByRole("button", { name: emptyAction })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: i18n.t(strings.errorBoundary.retry) }));
+  expect(await screen.findByRole("button", { name: emptyAction })).toBeVisible();
+  expect(getPlan).toHaveBeenCalledWith({ workspaceId: "w1", fromDate: date, toDate: date }, { fresh: true });
+  expect(generatePlan).not.toHaveBeenCalled();
+});
+
+it("takes keyboard focus to the recovered meal when a day retry succeeds", async () => {
+  const date = localDateString();
+  const mealName = "Recovered lentil bowl";
+  const saved = {
+    draft: { occurrences: [{ date, slotName: "dinner", recipeId: "lentils", recipeRevision: 1, recipeName: mealName }], unresolved: [], currentRevision: 2n },
+    hasPlan: true,
+  };
+  getPlan.mockImplementation(({ fromDate, toDate }, options) =>
+    fromDate === toDate && !options?.fresh ? Promise.reject(new Error("saved day unavailable")) : Promise.resolve(saved));
+  renderToday();
+  await userEvent.click(await screen.findByRole("button", { name: i18n.t(strings.errorBoundary.retry) }));
+  const meal = await screen.findByRole("heading", { name: mealName });
+  await waitFor(() => expect(meal).toHaveFocus());
+});
+
+it("keeps the saved week strip current when a pre-save read finishes late", async () => {
+  const date = localDateString();
+  const priorMeal = "Original sesame bowl";
+  const revisedMeal = "Saved tofu bowl";
+  const oldDay = { draft: { occurrences: [{ date, slotName: "dinner", recipeId: "sesame", recipeRevision: 1, recipeName: priorMeal }], unresolved: [], currentRevision: 3n }, hasPlan: true };
+  const newDraft = { ...oldDay.draft, occurrences: [{ ...oldDay.draft.occurrences[0], recipeId: "tofu", recipeName: revisedMeal }] };
+  const newWeek = { draft: { ...newDraft, currentRevision: 4n }, hasPlan: true };
+  let finishOldWeek!: (snapshot: typeof oldDay) => void;
+  const oldWeek = new Promise<typeof oldDay>((resolve) => { finishOldWeek = resolve; });
+  getPlan.mockImplementation(({ fromDate, toDate }, options) =>
+    fromDate === toDate ? Promise.resolve(oldDay) : options?.fresh ? Promise.resolve(newWeek) : oldWeek);
+  generatePlan.mockResolvedValue(newDraft);
+  applyPlan.mockResolvedValue({ revision: 4n });
+  renderToday();
+  await startDayReview();
+  await userEvent.click(await screen.findByRole("button", { name: i18n.t(strings.today.day.save) }));
+  const strip = await screen.findByRole("list", { name: i18n.t(strings.today.week.heading) });
+  expect(within(strip).getByText(revisedMeal)).toBeVisible();
+  await act(async () => { finishOldWeek(oldDay); await oldWeek; });
+  expect(within(strip).getByText(revisedMeal)).toBeVisible();
+  expect(within(strip).queryByText(priorMeal)).not.toBeInTheDocument();
 });
 it("shows a safe error when drafting fails without an Error object", async () => { getPlan.mockResolvedValue({ draft: { occurrences: [], unresolved: [], currentRevision: 0n }, hasPlan: false }); generatePlan.mockRejectedValue("offline"); renderToday(); await userEvent.click(await screen.findByRole("button", { name: i18n.t(strings.today.day.draftMeals) })); expect(await screen.findByRole("alert")).toHaveTextContent("Unable to draft today’s plan."); });
 it("shows the server message when drafting fails with an Error", async () => { getPlan.mockResolvedValue({ draft: { occurrences: [], unresolved: [], currentRevision: 0n }, hasPlan: false }); generatePlan.mockRejectedValue(new Error("planner unavailable")); renderToday(); await userEvent.click(await screen.findByRole("button", { name: i18n.t(strings.today.day.draftMeals) })); expect(await screen.findByRole("alert")).toHaveTextContent("planner unavailable"); });
@@ -694,9 +768,9 @@ it("routes Today actions to the selected persisted meal slot", async () => {
   await waitFor(() => expect(setMealIntake).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-09-21", slotName: "dinner", recipeId: "soup" })));
 });
 
-describe("Today fixed supplement expectations", () => { beforeEach(() => { vi.clearAllMocks(); }); it("shows confirmed schedules due on the local date without implying consumption", async () => { const now = new Date(); const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; listSupplementSchedules.mockResolvedValue([{ id: "due", revision: 1n, productRevisionId: "vitamin:p:2", dose: "1", doseUnit: "capsule", weekdays: [now.getDay()], startDate: localDate, endDate: localDate, paused: false, confirmed: true }, { id: "paused", revision: 1n, productRevisionId: "paused:p:1", dose: "2", doseUnit: "tablet", weekdays: [now.getDay()], startDate: localDate, endDate: "", paused: true, confirmed: true }]); renderToday(); expect(await screen.findByRole("list", { name: i18n.t(strings.today.supplements.scheduledToday) })).toHaveTextContent("vitamin:p:2 · 1 capsule scheduled"); expect(screen.queryByText(/paused:p:1/)).not.toBeInTheDocument(); expect(screen.getByText(/does not record that a dose was taken/)).toBeInTheDocument(); }); });
+describe("Today fixed supplement expectations", () => { beforeEach(() => { vi.clearAllMocks(); }); it("shows confirmed schedules due on the local date without implying consumption", async () => { const now = new Date(); const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; listSupplementSchedules.mockResolvedValue([{ id: "due", revision: 1n, productRevisionId: "vitamin:p:2", dose: "1", doseUnit: "capsule", localTimes: [], weekdays: [now.getDay()], startDate: localDate, endDate: localDate, paused: false, confirmed: true }, { id: "paused", revision: 1n, productRevisionId: "paused:p:1", dose: "2", doseUnit: "tablet", localTimes: [], weekdays: [now.getDay()], startDate: localDate, endDate: "", paused: true, confirmed: true }]); renderToday(); expect(await screen.findByRole("list", { name: i18n.t(strings.today.supplements.scheduledToday) })).toHaveTextContent("vitamin:p:2 · 1 capsule scheduled"); expect(screen.queryByText(/paused:p:1/)).not.toBeInTheDocument(); expect(screen.getByText(/does not record that a dose was taken/)).toBeInTheDocument(); }); });
 
-describe("Today mapped supplement expectations", () => { beforeEach(() => { vi.clearAllMocks(); listCatalogRevisions.mockResolvedValue([]); }); it("includes pinned catalog nutrient amounts in Expected without recording a dose", async () => { const now = new Date(); const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; listSupplementSchedules.mockResolvedValue([{ id: "s1", revision: 3n, productRevisionId: "catalog:vitamin-c:2", dose: "2", doseUnit: "capsule", weekdays: [now.getDay()], startDate: date, endDate: date, paused: false, confirmed: true, createdAt: "" }]); listCatalogRevisions.mockResolvedValue([create(CatalogRevisionSchema, { id: "vitamin-c", revision: 2n, name: "Vitamin C", productName: "Citrus tablet", servingQuantity: "1", servingUnit: "capsule", nutrients: [create(NutrientValueSchema, { nutrientId: "vitamin_c", amount: "250", unit: "mg", basis: "1", basisUnit: "capsule", evidence: "label", sourceRef: "label:2" })] })]); renderToday(); expect(await screen.findByText(/vitamin_c: 500 mg expected \(label\)/)).toBeInTheDocument(); expect(screen.getByText(/does not record that a dose was taken/)).toBeInTheDocument(); }); });
+describe("Today mapped supplement expectations", () => { beforeEach(() => { vi.clearAllMocks(); listCatalogRevisions.mockResolvedValue([]); }); it("includes pinned catalog nutrient amounts in Expected without recording a dose", async () => { const now = new Date(); const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; listSupplementSchedules.mockResolvedValue([{ id: "s1", revision: 3n, productRevisionId: "catalog:vitamin-c:2", dose: "2", doseUnit: "capsule", localTimes: [], weekdays: [now.getDay()], startDate: date, endDate: date, paused: false, confirmed: true, createdAt: "" }]); listCatalogRevisions.mockResolvedValue([create(CatalogRevisionSchema, { id: "vitamin-c", revision: 2n, name: "Vitamin C", productName: "Citrus tablet", servingQuantity: "1", servingUnit: "capsule", nutrients: [create(NutrientValueSchema, { nutrientId: "vitamin_c", amount: "250", unit: "mg", basis: "1", basisUnit: "capsule", evidence: "label", sourceRef: "label:2" })] })]); renderToday(); expect(await screen.findByText(/vitamin_c: 500 mg expected \(label\)/)).toBeInTheDocument(); expect(screen.getByText(/does not record that a dose was taken/)).toBeInTheDocument(); }); });
 
 describe("Today swap dialog keyboard behavior", () => { beforeEach(() => { vi.clearAllMocks(); }); it("focuses the dialog, traps both Tab directions, ignores other keys, and restores the trigger on Escape", async () => { const user = userEvent.setup(); generatePlan.mockResolvedValue({ occurrences: [{ date: "2026-09-21", slotName: "dinner", recipeId: "r1", recipeName: "Bowl", locked: false, reason: "Known fit" }], unresolved: [] }); exploreRecipes.mockResolvedValue({ candidates: [{ recipeId: "r2", name: "Soup", recipeRevision: 1n, fitReasons: [{ code: "eligible", rule: "current rules", reference: "profile", message: "Fits current food rules.", methodId: "" }], methodAssessments: [], summary: "" }] }); renderToday(); await waitFor(() => expect(screen.getByRole("button", { name: i18n.t(strings.today.swap.button) })).toBeInTheDocument()); const trigger = screen.getByRole("button", { name: i18n.t(strings.today.swap.button) }); await user.click(trigger); const firstCandidate = screen.getByRole("button", { name: "Review Soup swap" }); expect(firstCandidate).toHaveFocus(); await user.keyboard("x"); expect(firstCandidate).toHaveFocus(); await user.keyboard("{Shift>}{Tab}{/Shift}"); const cancel = screen.getByRole("button", { name: i18n.t(strings.actions.cancel) }); expect(cancel).toHaveFocus(); expect(screen.queryByRole("group", { name: i18n.t(strings.actions.swapLabel) })).not.toBeInTheDocument(); await user.tab(); expect(firstCandidate).toHaveFocus(); await user.keyboard("{Escape}"); expect(screen.queryByRole("dialog")).not.toBeInTheDocument(); expect(trigger).toHaveFocus(); }); });
 

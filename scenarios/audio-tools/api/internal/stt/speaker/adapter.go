@@ -7,7 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync"
+	"sync/atomic"
 
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/logx"
@@ -85,12 +85,13 @@ type extraction struct {
 	client                 *sttpipeline.SpeakerClient
 	preferVerifiedOriginal bool
 	streamWindow           bool
-	loadVerificationFloor  sync.Once
-	minVerifyVoicedSeconds float64
+	info                   atomic.Pointer[sttpipeline.SpeakerResourceInfo]
 }
 
 var errNoMatchedSpeaker = errors.New("no enrolled speaker matched the extracted audio")
 var errWindowTooShort = errors.New("speaker extraction window cannot meet the resource's minimum voiced duration")
+var errVocalsOnlySeparator = errors.New("target speaker extraction is unavailable with the vocals/accompaniment separator")
+var errNoSpeakerSeparator = errors.New("the speaker runtime reports no target extraction model")
 
 // NewExtraction builds the target-speaker ingress stage for one session.
 func NewExtraction(cfg sttpipeline.SpeakerConfig, client *sttpipeline.SpeakerClient) ingress.TargetExtractor {
@@ -114,17 +115,27 @@ func newExtraction(cfg sttpipeline.SpeakerConfig, client *sttpipeline.SpeakerCli
 }
 
 func (s *extraction) Extract(ctx context.Context, pcm []byte) ([]byte, error) {
-	if s.streamWindow {
-		s.loadVerificationFloor.Do(func() {
-			if info, err := s.client.Info(ctx); err == nil {
-				s.minVerifyVoicedSeconds = info.MinVerifyVoicedSeconds
-			}
-		})
-		if err := ctx.Err(); err != nil {
-			return nil, err
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	info := s.info.Load()
+	if info == nil {
+		current, err := s.client.Info(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("inspect speaker separation model: %w", err)
 		}
+		s.info.CompareAndSwap(nil, &current)
+		info = s.info.Load()
+	}
+	if info.SeparatesVocalStems() {
+		return nil, errVocalsOnlySeparator
+	}
+	if info.ExtractionModel == "" {
+		return nil, errNoSpeakerSeparator
+	}
+	if s.streamWindow {
 		samples := len(pcm) / audioformat.CanonicalBytesPerSample
-		if float64(samples)/audioformat.CanonicalSampleRate < s.minVerifyVoicedSeconds {
+		if float64(samples)/audioformat.CanonicalSampleRate < info.MinVerifyVoicedSeconds {
 			return nil, errWindowTooShort
 		}
 	}
@@ -161,7 +172,8 @@ func (s *extraction) Extract(ctx context.Context, pcm []byte) ([]byte, error) {
 			(proof.ProfileID != "" && proof.ProfileID != profileID) {
 			continue
 		}
-		if s.preferVerifiedOriginal && proof.ProfileID == profileID && calibratedFidelityVerification(proof) {
+		if s.preferVerifiedOriginal && proof.ProfileID == profileID && calibratedFidelityVerification(proof) &&
+			info.Backend == "speechbrain" && info.ExtractionModel == "speechbrain/sepformer-wsj02mix" {
 			preferred := s.verifiedOriginalPreferred(ctx, wav, profileID, proof.Score)
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
@@ -183,11 +195,6 @@ func calibratedFidelityVerification(proof sttpipeline.SpeakerVerifyResult) bool 
 }
 
 func (s *extraction) verifiedOriginalPreferred(ctx context.Context, wav []byte, profileID string, extractedScore float64) bool {
-	// This comparison was qualified for one SepFormer composition.
-	info, err := s.client.Info(ctx)
-	if err != nil || info.Backend != "speechbrain" || info.ExtractionModel != "speechbrain/sepformer-wsj02mix" {
-		return false
-	}
 	original, err := s.client.Verify(ctx, wav, profileID, s.threshold)
 	const minimumOriginalScoreAdvantage = 0.10
 	return err == nil && calibratedFidelityVerification(original) && original.ProfileID == profileID &&

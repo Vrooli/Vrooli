@@ -4,14 +4,180 @@ package main
 
 import (
 	"bytes"
+	"encoding/binary"
+	"encoding/json"
 	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
+	"time"
 )
+
+func TestNativeSpeakerInfoExposesVerificationFloor(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	native := &nativeSpeakerRuntime{}
+	native.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/v1/info", nil))
+	var info struct {
+		MinVerifyVoicedSeconds float64 `json:"min_verify_voiced_seconds"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &info); err != nil {
+		t.Fatal(err)
+	}
+	if recorder.Code != http.StatusOK || info.MinVerifyVoicedSeconds != nativeSpeakerMinVerify {
+		t.Fatalf("info = %+v (status %d); want threshold %.2fs", info, recorder.Code, nativeSpeakerMinVerify)
+	}
+}
+
+func TestNativeSpeakerStatusDuringModelWorkAndAfterClose(t *testing.T) {
+	native := &nativeSpeakerRuntime{provider: "cpu"}
+	native.speakerReady.Store(true)
+	native.separationRate.Store(44100)
+	native.lifetime.RLock()
+	native.embeddingMu.Lock()
+	native.separationMu.Lock()
+
+	type status struct {
+		ready *httptest.ResponseRecorder
+		info  *httptest.ResponseRecorder
+	}
+	statuses := make(chan status, 1)
+	go func() {
+		ready := httptest.NewRecorder()
+		info := httptest.NewRecorder()
+		native.ServeHTTP(ready, httptest.NewRequest(http.MethodGet, "/ready", nil))
+		native.ServeHTTP(info, httptest.NewRequest(http.MethodGet, "/v1/info", nil))
+		statuses <- status{ready: ready, info: info}
+	}()
+	var during status
+	select {
+	case during = <-statuses:
+	case <-time.After(time.Second):
+	}
+	native.separationMu.Unlock()
+	native.embeddingMu.Unlock()
+	native.lifetime.RUnlock()
+	if during.ready == nil {
+		t.Fatal("status waited on model work")
+	}
+	if during.ready.Code != http.StatusOK || !strings.Contains(during.ready.Body.String(), `"separation_model_loaded":true`) ||
+		during.info.Code != http.StatusOK || !strings.Contains(during.info.Body.String(), `"extraction_sample_rate":44100`) {
+		t.Fatalf("unexpected status during model work: %d %s, %d %s",
+			during.ready.Code, during.ready.Body.String(), during.info.Code, during.info.Body.String())
+	}
+
+	native.Close()
+	native.Close()
+	ready := httptest.NewRecorder()
+	native.ServeHTTP(ready, httptest.NewRequest(http.MethodGet, "/ready", nil))
+	if ready.Code != http.StatusServiceUnavailable || !strings.Contains(ready.Body.String(), `"separation_model_loaded":false`) {
+		t.Fatalf("unexpected status after close: %d %s", ready.Code, ready.Body.String())
+	}
+}
+
+func TestNativeSpeakerBatchPreservesOrderAndPerProfileErrors(t *testing.T) {
+	native := &nativeSpeakerRuntime{profileDir: t.TempDir(), modelName: nativeSpeakerModelName, modelDim: 2}
+	for _, profile := range []*nativeSpeakerProfile{
+		{ID: "current", ModelName: native.modelName, EmbeddingDim: 2, Clips: []nativeSpeakerClip{{ClipID: "one"}}},
+		{ID: "old", ModelName: "previous/model", EmbeddingDim: 2},
+		{ID: "old-dimension", ModelName: native.modelName, EmbeddingDim: 3},
+	} {
+		if err := native.saveProfile(profile); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(native.profilePath("broken"), []byte("{bad JSON"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(newHandlerWithEncoderStreamingAndSpeaker(nil, fakeEncoder{}, nil, native))
+	defer server.Close()
+	silence := make([]byte, nativeSpeakerSampleRate*2)
+	status, _, body := speakerHTTPMultipart(t, http.MethodPost, server.URL+"/v1/verify-batch", map[string]string{
+		"profile_ids": `["old","current","missing"," ","broken"," current ","../unsafe","old-dimension"]`, "threshold": "0.63",
+	}, silence)
+	var response nativeSpeakerBatchResponse
+	if err := json.Unmarshal(body, &response); err != nil || status != http.StatusOK {
+		t.Fatalf("batch status=%d body=%s decode=%v", status, body, err)
+	}
+	if len(response.Results) != 8 || len(response.Errors) != 3 {
+		t.Fatalf("unexpected response shape: %s", body)
+	}
+	for _, position := range []int{0, 2, 3, 4, 6, 7} {
+		if response.Results[position] != nil {
+			t.Fatalf("unexpected result at %d: %s", position, body)
+		}
+	}
+	for _, position := range []int{0, 7} {
+		problem := response.Errors[position]
+		if problem == nil || problem.Status != 409 || problem.Code != "speaker_model_mismatch" {
+			t.Fatalf("model mismatch at %d lost its type: %s", position, body)
+		}
+	}
+	if problem := response.Errors[4]; problem == nil || problem.Status != 500 || problem.Error == "" {
+		t.Fatalf("unreadable profile lost its error: %s", body)
+	}
+	got := response.Results[1]
+	if got == nil || !reflect.DeepEqual(got, response.Results[5]) || got.Sufficient || got.Matched ||
+		got.ProfileID != "current" || got.Threshold != 0.63 || got.AudioSeconds != 1 || got.NClips != 1 {
+		t.Fatalf("insufficient speech or duplicate result differs: %s", body)
+	}
+	status, _, body = speakerHTTPMultipart(t, http.MethodPost, server.URL+"/v1/verify", map[string]string{
+		"profile_id": "current", "threshold": "0.63",
+	}, silence)
+	var unary nativeSpeakerVerification
+	if err := json.Unmarshal(body, &unary); err != nil || status != http.StatusOK {
+		t.Fatalf("unary status=%d body=%s decode=%v", status, body, err)
+	}
+	unary.DurationMS = got.DurationMS
+	if unary != *got {
+		t.Fatalf("batch=%+v, unary=%+v", *got, unary)
+	}
+}
+
+func TestNativeSpeakerBatchBoundsRequest(t *testing.T) {
+	native := &nativeSpeakerRuntime{profileDir: t.TempDir(), modelName: nativeSpeakerModelName, modelDim: 2}
+	if err := native.saveProfile(&nativeSpeakerProfile{ID: "current", ModelName: native.modelName, EmbeddingDim: 2}); err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(newHandlerWithEncoderStreamingAndSpeaker(nil, fakeEncoder{}, nil, native))
+	defer server.Close()
+	verifyBatch := func(ids string, audio []byte) (int, []byte) {
+		t.Helper()
+		status, _, body := speakerHTTPMultipart(t, http.MethodPost, server.URL+"/v1/verify-batch", map[string]string{"profile_ids": ids}, audio)
+		return status, body
+	}
+	for _, ids := range []string{
+		"", `null`, `{"id":"x"}`, `["only-one"]`, `["valid",null]`, `["valid",1]`,
+		"[" + strings.Repeat(`"id",`, nativeSpeakerBatchLimit) + `"extra"]`,
+		strings.Repeat(" ", nativeSpeakerBatchIDsLimit) + `["a","b"]`,
+	} {
+		if status, _ := verifyBatch(ids, []byte{0, 0}); status != http.StatusBadRequest {
+			t.Fatalf("invalid profile_ids length=%d returned HTTP %d", len(ids), status)
+		}
+	}
+	boundary := "[" + strings.Repeat(`"missing",`, nativeSpeakerBatchLimit-1) + `""]`
+	if status, body := verifyBatch(boundary, []byte{0, 0}); status != http.StatusOK || bytes.Contains(body, []byte(`"errors"`)) ||
+		strings.Count(string(body), "null") != nativeSpeakerBatchLimit {
+		t.Fatalf("valid maximum shape refused: status=%d body=%s", status, body)
+	}
+	if status, _ := verifyBatch(`["current","missing"]`, nil); status != http.StatusBadRequest {
+		t.Fatalf("missing audio returned HTTP %d", status)
+	}
+	// A nominal WAV with a tiny sample rate would expand to ~17 million
+	// samples. Refuse it before allocating the resampled buffer.
+	audio, err := encodeWAV(Audio{Samples: make([]float32, 1100), SampleRate: 16000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	binary.LittleEndian.PutUint32(audio[24:28], 1)
+	if status, body := verifyBatch(`["current","missing"]`, audio); status != http.StatusBadRequest || !bytes.Contains(body, []byte("decoded sample limit")) {
+		t.Fatalf("oversized decoded waveform returned HTTP %d, body=%s", status, body)
+	}
+}
 
 // TestNativeSpeakerRuntimeSmoke exercises the actual embedding and separation
 // C APIs with managed model artifacts. It is opt-in because these models are

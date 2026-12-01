@@ -4,34 +4,94 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
+	"math/rand/v2"
 	"net/http"
 	"strings"
+	"time"
 
 	"audio-tools/internal/byok/envelope"
+	"github.com/vrooli/api-core/lpbsbatch"
+)
+
+const (
+	batchPendingWait       = 4 * time.Second
+	batchPendingFirstDelay = 200 * time.Millisecond
+	batchPendingRetries    = 4
 )
 
 func (c UnavailableClient) batchCall(ctx context.Context, path, token, operation string, input, output any, insufficient error) error {
-	body, err := json.Marshal(input)
-	if err != nil {
+	return c.batchRequest(ctx, http.MethodPost, path, token, operation, input, output, insufficient)
+}
+
+func (c UnavailableClient) batchRequest(ctx context.Context, method, path, token, operation string, input, output any, insufficient error) error {
+	var body []byte
+	if input != nil {
+		var err error
+		body, err = json.Marshal(input)
+		if err != nil {
+			return err
+		}
+	}
+	submit := method == http.MethodPost && (path == sttBatchPath || path == ttsPresetBatchPath)
+	err := c.batchAttempt(ctx, method, path, token, operation, body, output, insufficient, submit)
+	if !errors.Is(err, envelope.ErrHostedBatchPending) {
 		return err
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(c.BaseURL, "/")+path, bytes.NewReader(body))
+
+	// Follow only LPBS's authenticated exact-operation replay. Preserve the
+	// serialized payload and idempotency key through the bounded check window.
+	wait, stop := context.WithTimeout(ctx, batchPendingWait)
+	defer stop()
+	for attempt := range batchPendingRetries {
+		delay := batchPendingFirstDelay << attempt
+		// Desynchronize duplicate callers polling the same replicas.
+		delay -= time.Duration(rand.Int64N(int64(delay / 4)))
+		timer := time.NewTimer(delay)
+		select {
+		case <-wait.Done():
+			timer.Stop()
+		case <-timer.C:
+			err = c.batchAttempt(wait, method, path, token, operation, body, output, insufficient, submit)
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if wait.Err() != nil {
+			return envelope.ErrHostedBatchPending
+		}
+		if !errors.Is(err, envelope.ErrHostedBatchPending) {
+			return err
+		}
+	}
+	return envelope.ErrHostedBatchPending
+}
+
+func (c UnavailableClient) batchAttempt(ctx context.Context, method, path, token, operation string, body []byte, output any, insufficient error, submit bool) error {
+	request, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(c.BaseURL, "/")+path, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
 	request.Header.Set("Authorization", "Bearer "+token)
 	request.Header.Set("Idempotency-Key", operation)
-	request.Header.Set("Content-Type", "application/json")
+	if body != nil {
+		request.Header.Set("Content-Type", "application/json")
+	}
 	response, err := c.Doer.Do(request)
 	if err != nil {
 		return err
 	}
 	defer response.Body.Close()
 	switch response.StatusCode {
+	case http.StatusServiceUnavailable:
+		if submit && response.Header.Get(lpbsbatch.StateHeader) == lpbsbatch.StatePending {
+			return envelope.ErrHostedBatchPending
+		}
 	case http.StatusPaymentRequired:
-		return insufficient
+		if insufficient != nil {
+			return insufficient
+		}
 	case http.StatusUnauthorized:
 		return envelope.ErrHostedBatchUnauthenticated
 	case http.StatusForbidden:
@@ -45,12 +105,12 @@ func (c UnavailableClient) batchCall(ctx context.Context, path, token, operation
 	if output == nil || response.StatusCode != http.StatusOK {
 		return fmt.Errorf("lpbs-batch: batch endpoint returned %d", response.StatusCode)
 	}
-	decoder := json.NewDecoder(io.LimitReader(response.Body, 1<<20))
-	if err := decoder.Decode(output); err != nil {
-		return fmt.Errorf("lpbs-batch: decode batch receipt: %w", err)
+	feature := ""
+	if path == ttsPresetBatchPath {
+		feature = lpbsbatch.PresetSynthesisFeature
 	}
-	if decoder.Decode(new(any)) != io.EOF {
-		return fmt.Errorf("lpbs-batch: expected exactly one batch receipt")
+	if err := lpbsbatch.DecodeReceipt(response.Body, feature, output); err != nil {
+		return fmt.Errorf("lpbs-batch: decode batch receipt: %w", err)
 	}
 	return nil
 }

@@ -57,9 +57,11 @@ function renderShell(initialPath = "/") {
 describe("AppShell", () => {
   it("keeps a guarded page mounted while it saves and permits an explicit retry", async () => {
     const block = vi.fn().mockReturnValueOnce(true).mockReturnValue(false);
+    const releasePreview = vi.fn(() => false);
     function RecordingPage() {
       const guard = useOutletContext<AppNavigationGuard>();
       useEffect(() => guard.registerBeforePageChange(block), [guard]);
+      useEffect(() => guard.registerBeforePageChange(releasePreview), [guard]);
       return <p>Recording page</p>;
     }
     renderWithProviders(
@@ -84,9 +86,11 @@ describe("AppShell", () => {
     choose(strings.nav.diagnostics);
     expect(screen.getByText("Recording page")).toBeInTheDocument();
     expect(block).toHaveBeenCalledOnce();
+    expect(releasePreview).toHaveBeenCalledOnce();
 
     choose(strings.nav.diagnostics);
     expect(await screen.findByText("Destination page")).toBeInTheDocument();
+    expect(releasePreview).toHaveBeenCalledTimes(2);
   });
 
   it("renders the main content area", () => {

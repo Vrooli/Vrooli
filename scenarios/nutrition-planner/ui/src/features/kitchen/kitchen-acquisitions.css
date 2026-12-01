@@ -47,7 +47,7 @@
 .kitchen-acquisition-balance dt { color: var(--color-muted-foreground); font-size: .75rem; }
 .kitchen-acquisition-earlier { border-block-start: 1px solid var(--color-border); margin-block-start: .6rem; }
 .kitchen-acquisition-earlier summary { padding-block: .7rem; color: var(--color-primary); font-size: .85rem; font-weight: 650; cursor: pointer; }
-.kitchen-acquisition-prep-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .85rem; }
+.kitchen-acquisition-prep-actions { display: grid; gap: .5rem; margin-block-start: .85rem; }
 .kitchen-acquisition-prep-actions a { text-align: center; }
 #kitchen-ingredients-heading { scroll-margin-block-start: 6rem; }
 
@@ -56,7 +56,6 @@
   .kitchen-acquisitions-jump { display: inline-flex; text-align: end; }
   .kitchen-acquisition-receipt { padding-block: .1rem .4rem; }
   .kitchen-acquisition-balance { padding-inline: .55rem; }
-  .kitchen-acquisition-prep-actions { display: grid; }
 }
 
 @media (max-width: 360px) {

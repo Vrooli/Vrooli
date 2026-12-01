@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "../test-utils";
 import { describe, expect, it, vi } from "vitest";
 
@@ -23,6 +23,20 @@ function FocusableDialog({ onClose }: { onClose: () => void }) {
 function PreferredInitialFocusDialog() {
   useDialogFocusTrap(true, vi.fn());
   return <div role="dialog"><button type="button">Dismiss</button><button type="button" data-dialog-initial-focus>First task</button></div>;
+}
+
+function UpdatingDialog() {
+  const [open, setOpen] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  useDialogFocusTrap(open, () => setOpen(false));
+  return <>
+    <button type="button" onClick={() => setOpen(true)}>Open review</button>
+    {open && <div role="dialog">
+      {!confirmed && <button type="button" onClick={() => setConfirmed(true)}>Review changes</button>}
+      <details><summary>Details</summary><button type="button">Hidden action</button></details>
+      <button type="button" hidden>Hidden after last</button>
+    </div>}
+  </>;
 }
 
 const missingDialogText = "Dialog has not mounted";
@@ -60,6 +74,23 @@ describe("useDialogFocusTrap", () => {
   it("focuses a marked task control before a secondary dialog close action", () => {
     renderWithProviders(<PreferredInitialFocusDialog />);
     expect(screen.getByRole("button", { name: "First task" })).toHaveFocus();
+  });
+
+  it("contains focus and restores the opener after the focused control disappears", async () => {
+    renderWithProviders(<UpdatingDialog />);
+    const opener = screen.getByRole("button", { name: "Open review" });
+    opener.focus();
+    fireEvent.click(opener);
+    const review = screen.getByRole("button", { name: "Review changes" });
+    expect(review).toHaveFocus();
+
+    fireEvent.click(review);
+    const details = screen.getByRole("dialog").querySelector("summary")!;
+    await waitFor(() => expect(details).toHaveFocus());
+    fireEvent.keyDown(details, { key: "Tab" });
+    expect(details).toHaveFocus();
+    fireEvent.keyDown(details, { key: "Escape" });
+    expect(opener).toHaveFocus();
   });
 
   it("tolerates an open state before its dialog element is mounted", () => {

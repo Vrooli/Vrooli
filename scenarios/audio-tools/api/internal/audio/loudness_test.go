@@ -2,6 +2,7 @@ package audio
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"math"
 	"strings"
@@ -43,6 +44,11 @@ const encodedReport = `[Parsed_loudnorm_0 @ 0x55f1]
 	"normalization_type" : "linear",
 	"target_offset" : "0.05"
 }
+`
+
+const sampleLevelReport = `[Parsed_astats_0 @ 0x55f2] Overall
+[Parsed_astats_0 @ 0x55f2] Peak level dB: -20.0
+[Parsed_astats_0 @ 0x55f2] RMS level dB: -23.0
 `
 
 type captureCall struct {
@@ -261,6 +267,10 @@ func TestNormalizeMeasuredPass2WithoutOutputReport(t *testing.T) {
 
 func TestNormalizeMeasuredPeakMeasuresProducedOutput(t *testing.T) {
 	fake := &captureRunner{respond: func(_ string, args []string) ([]byte, []byte, error) {
+		filter, _ := argAfter(args, "-af")
+		if strings.HasPrefix(filter, "astats=") {
+			return nil, []byte(sampleLevelReport), nil
+		}
 		if hasNullOutput(args) {
 			return nil, []byte(strings.Replace(probeReport, "-21.75", "-9.25", 1)), nil
 		}
@@ -272,16 +282,19 @@ func TestNormalizeMeasuredPeakMeasuresProducedOutput(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []byte("PEAKED"), out)
 	require.InDelta(t, -9.25, measured, 0.001)
-	require.Len(t, fake.calls, 2)
+	require.Len(t, fake.calls, 3)
 
-	filter, _ := argAfter(fake.calls[0].args, "-af")
-	require.Equal(t, "dynaudnorm", filter)
-	_, ok := argAfter(fake.calls[1].args, "-af")
-	require.True(t, ok, "produced output must be measured")
+	filter, _ := argAfter(fake.calls[1].args, "-af")
+	require.Equal(t, "volume=19dB:precision=double", filter)
+	require.Equal(t, []byte("PEAKED"), fake.calls[2].stdin)
 }
 
-func TestNormalizeMeasuredPeakMeasurementFailureIsZero(t *testing.T) {
+func TestNormalizeMeasuredRMSOutputMeasurementFailureIsZero(t *testing.T) {
 	fake := &captureRunner{respond: func(_ string, args []string) ([]byte, []byte, error) {
+		filter, _ := argAfter(args, "-af")
+		if strings.HasPrefix(filter, "astats=") {
+			return nil, []byte(sampleLevelReport), nil
+		}
 		if hasNullOutput(args) {
 			return nil, nil, errors.New("measurement exploded")
 		}
@@ -293,6 +306,9 @@ func TestNormalizeMeasuredPeakMeasurementFailureIsZero(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []byte("RMSED"), out)
 	require.Zero(t, measured)
+	require.Len(t, fake.calls, 3)
+	filter, _ := argAfter(fake.calls[1].args, "-af")
+	require.Equal(t, "volume=5dB:precision=double", filter)
 }
 
 func TestNormalizeMeasuredRejectsNonFiniteTarget(t *testing.T) {
@@ -309,19 +325,44 @@ func TestNormalizeMeasuredRejectsNonFiniteTarget(t *testing.T) {
 	require.Empty(t, fake.calls)
 }
 
-// TestIntegrationNormalizePeakReportsMeasurement covers the non-EBU paths:
-// dynaudnorm produces the audio, and the reported loudness comes from a
-// real measurement of that output (not the unused target).
-func TestIntegrationNormalizePeakReportsMeasurement(t *testing.T) {
+// Check the encoded samples independently of FFmpeg's statistics report.
+func TestIntegrationNormalizePeakAndRMSPreserveDynamics(t *testing.T) {
 	requireRealFFmpeg(t)
-	src := sineWAV(t, 2, 44100)
+	src := sineWAV(t, 3, 16000)
+	input := wavSamples(t, src)
+	for i := range len(input) / 2 {
+		input[i] /= 10
+		binary.LittleEndian.PutUint16(src[44+i*2:], uint16(input[i]))
+	}
 
-	out, measured, err := NormalizeMeasured(context.Background(), src, "wav", "peak", -14, "wav")
-	require.NoError(t, err)
-	require.NotEmpty(t, out)
-	require.NotZero(t, measured, "peak normalization must report the produced output's loudness")
-	require.Greater(t, measured, -40.0)
-	require.Less(t, measured, 0.0)
+	for _, method := range []string{"peak", "rms"} {
+		t.Run(method, func(t *testing.T) {
+			out, measured, err := NormalizeMeasured(context.Background(), src, "wav", method, -14, "wav")
+			require.NoError(t, err)
+			require.NotZero(t, measured)
+			samples := wavSamples(t, out)
+			require.Len(t, samples, len(input))
+			// Nine samples into the loud section is near the sine peak.
+			ref := len(input)/2 + 9
+			gain := float64(samples[ref]) / float64(input[ref])
+			var peak, squares, maxError float64
+			for i, sample := range samples {
+				value := float64(sample)
+				peak = math.Max(peak, math.Abs(value))
+				squares += value * value
+				maxError = math.Max(maxError, math.Abs(value-float64(input[i])*gain))
+			}
+			peakDB := 20 * math.Log10(peak/32768)
+			rmsDB := 20 * math.Log10(math.Sqrt(squares/float64(len(samples)))/32768)
+			require.LessOrEqual(t, maxError, 1.1, "gain must be constant through both sections")
+			require.LessOrEqual(t, peakDB, -0.999)
+			if method == "peak" {
+				require.InDelta(t, -1, peakDB, 0.001)
+			} else {
+				require.InDelta(t, -18, rmsDB, 0.001)
+			}
+		})
+	}
 }
 
 // TestIntegrationNormalizeMeasuredHitsTarget is the real-ffmpeg check that

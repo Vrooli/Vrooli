@@ -69,8 +69,9 @@
         {
           "type": "test",
           "phase": "unit",
+          "ref": "api/internal/jobs/recurring_test.go",
           "status": "planned",
-          "notes": "Planned: a daylight-saving transition and a retry of the same intended period produce exactly one reviewable draft (ACT-061)."
+          "notes": "Two SQLite workers contend for the same local period at the fall clock change. Both occurrences of the deadline and the competing trigger yield one reviewable draft (ACT-055 and ACT-061)."
         }
       ]
     },

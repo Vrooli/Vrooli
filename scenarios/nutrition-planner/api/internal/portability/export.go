@@ -1,13 +1,13 @@
 package portability
 
 import (
-	"bytes"
-	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,6 +15,7 @@ import (
 	"nutrition-planner/internal/decimalx"
 	"nutrition-planner/internal/nutrients"
 	"nutrition-planner/internal/nutrition"
+	"nutrition-planner/internal/planning"
 	"nutrition-planner/internal/profile"
 	"nutrition-planner/internal/recipe"
 	"nutrition-planner/internal/shopping"
@@ -71,6 +72,7 @@ type WorkspaceSnapshot struct {
 	CatalogRevisions    []catalog.Revision
 	MealIntakes         []nutrition.MealIntake
 	SupplementSchedules []supplement.Schedule
+	SupplementIntakes   []supplement.Intake
 	Stock               *StockSnapshot
 	Cooking             *CookingSnapshot
 }
@@ -115,20 +117,21 @@ type supplementScheduleRecord struct {
 }
 
 type supplementScheduleRevisionRecord struct {
-	WorkspaceID       string `json:"workspaceId"`
-	ProductRevisionID string `json:"productRevisionId"`
-	Dose              string `json:"dose"`
-	DoseUnit          string `json:"doseUnit"`
-	Weekdays          []int  `json:"weekdays"`
-	StartDate         string `json:"startDate"`
-	EndDate           string `json:"endDate,omitempty"`
-	Paused            bool   `json:"paused"`
-	Confirmed         bool   `json:"confirmed"`
-	CreatedAt         string `json:"createdAt"`
+	WorkspaceID       string   `json:"workspaceId"`
+	ProductRevisionID string   `json:"productRevisionId"`
+	Dose              string   `json:"dose"`
+	DoseUnit          string   `json:"doseUnit"`
+	Weekdays          []int    `json:"weekdays"`
+	LocalTimes        []string `json:"localTimes,omitempty"`
+	StartDate         string   `json:"startDate"`
+	EndDate           string   `json:"endDate,omitempty"`
+	Paused            bool     `json:"paused"`
+	Confirmed         bool     `json:"confirmed"`
+	CreatedAt         string   `json:"createdAt"`
 }
 
 func portableSupplementSchedule(value supplement.Schedule) supplementScheduleRevisionRecord {
-	return supplementScheduleRevisionRecord{WorkspaceID: value.WorkspaceID, ProductRevisionID: value.ProductRevisionID, Dose: value.Dose.String(), DoseUnit: value.DoseUnit, Weekdays: value.Weekdays, StartDate: value.StartDate, EndDate: value.EndDate, Paused: value.Paused, Confirmed: value.Confirmed, CreatedAt: value.CreatedAt.UTC().Format(time.RFC3339Nano)}
+	return supplementScheduleRevisionRecord{WorkspaceID: value.WorkspaceID, ProductRevisionID: value.ProductRevisionID, Dose: value.Dose.String(), DoseUnit: value.DoseUnit, Weekdays: value.Weekdays, LocalTimes: value.LocalTimes, StartDate: value.StartDate, EndDate: value.EndDate, Paused: value.Paused, Confirmed: value.Confirmed, CreatedAt: value.CreatedAt.UTC().Format(time.RFC3339Nano)}
 }
 
 func portableProfile(value profile.Profile) profileRecord {
@@ -220,6 +223,9 @@ func Workspace(snapshot WorkspaceSnapshot) ([]byte, error) {
 		}
 		out.Records = append(out.Records, Record{Kind: "intake_event", ID: event.ID, Data: data})
 	}
+	if err := appendSupplementIntakes(&out, snapshot.ID, snapshot.SupplementIntakes); err != nil {
+		return nil, err
+	}
 	currentSchedules := map[string]supplement.Schedule{}
 	for _, schedule := range snapshot.SupplementSchedules {
 		if schedule.WorkspaceID != snapshot.ID {
@@ -293,7 +299,7 @@ func ImportWorkspace(data []byte) (Export, error) {
 	if declaredKinds["nutrition_target"] && containsString(envelope.Manifest.Omissions, "nutrition_targets") {
 		return Export{}, errors.New("workspace manifest both declares and omits nutrition targets")
 	}
-	allowed := map[string]bool{"workspace": true, "recipe": true, "recipe_revision": true, "plan": true, "shopping_state": true, "nutrition_target": true, "profile": true, "intake_event": true, catalogRecordKind: true, mealIntakeRecordKind: true, "supplement_schedule": true, "supplement_schedule_revision": true, stockEventKind: true, stockBatchKind: true, stockReceiptProposalKind: true, cookingSessionRecordKind: true}
+	allowed := map[string]bool{"workspace": true, "recipe": true, "recipe_revision": true, "plan": true, "shopping_state": true, "nutrition_target": true, "profile": true, "intake_event": true, catalogRecordKind: true, mealIntakeRecordKind: true, "supplement_schedule": true, "supplement_schedule_revision": true, supplementIntakeKind: true, stockEventKind: true, stockBatchKind: true, stockReceiptProposalKind: true, cookingSessionRecordKind: true}
 	workspaceCount := 0
 	workspaceID := ""
 	shoppingCount := 0
@@ -308,19 +314,34 @@ func ImportWorkspace(data []byte) (Export, error) {
 	current := map[string]int64{}
 	scheduleCurrent := map[string]int64{}
 	scheduleRevisions := map[string]map[int64]supplement.Schedule{}
+	supplementIntakes := map[string]supplement.Intake{}
+	for _, kind := range envelope.Manifest.RecordKinds {
+		if !allowed[kind] {
+			return Export{}, fmt.Errorf("workspace export declares unsupported record kind %q", kind)
+		}
+	}
+	for _, record := range envelope.Records {
+		if record.Kind == "workspace" {
+			workspaceCount++
+			workspaceID = record.ID
+		}
+	}
+	if workspaceCount != 1 {
+		return Export{}, errors.New("workspace export must contain exactly one workspace record")
+	}
+	var planRecord Record
 	for _, record := range envelope.Records {
 		if !declaredKinds[record.Kind] {
 			return Export{}, fmt.Errorf("workspace record kind %q is not declared by manifest", record.Kind)
 		}
-		if !allowed[record.Kind] {
-			return Export{}, fmt.Errorf("workspace export contains unsupported record kind %q", record.Kind)
-		}
 		if record.ID == "" || len(record.Data) == 0 {
 			return Export{}, fmt.Errorf("workspace export contains an invalid %s record", record.Kind)
 		}
-		if record.Kind == "workspace" {
-			workspaceCount++
-			workspaceID = record.ID
+		if record.Kind == "plan" {
+			if planRecord.Kind != "" {
+				return Export{}, errors.New("workspace export contains multiple plans")
+			}
+			planRecord = record
 		}
 		if record.Kind == "shopping_state" {
 			shoppingCount++
@@ -436,6 +457,13 @@ func ImportWorkspace(data []byte) (Export, error) {
 				return Export{}, fmt.Errorf("nutrition target %s: %w", key, err)
 			}
 		}
+		if record.Kind == supplementIntakeKind {
+			item, err := readSupplementIntake(record, workspaceID)
+			if _, exists := supplementIntakes[record.ID]; err != nil || exists {
+				return Export{}, fmt.Errorf("invalid or duplicate supplement intake %q", record.ID)
+			}
+			supplementIntakes[record.ID] = item
+		}
 		if record.Kind == "supplement_schedule" {
 			var item supplementScheduleRecord
 			if err := json.Unmarshal(record.Data, &item); err != nil {
@@ -460,7 +488,7 @@ func ImportWorkspace(data []byte) (Export, error) {
 			if err != nil || cmpErr != nil || dose.IsUnknown() || cmp <= 0 || timeErr != nil || createdAt.IsZero() {
 				return Export{}, fmt.Errorf("supplement schedule revision %s:%d has invalid dose or timestamp", record.ID, record.Revision)
 			}
-			schedule := supplement.Schedule{ID: record.ID, Revision: record.Revision, WorkspaceID: item.WorkspaceID, ProductRevisionID: item.ProductRevisionID, Dose: dose, DoseUnit: item.DoseUnit, Weekdays: item.Weekdays, StartDate: item.StartDate, EndDate: item.EndDate, Paused: item.Paused, Confirmed: item.Confirmed, CreatedAt: createdAt}
+			schedule := supplement.Schedule{ID: record.ID, Revision: record.Revision, WorkspaceID: item.WorkspaceID, ProductRevisionID: item.ProductRevisionID, Dose: dose, DoseUnit: item.DoseUnit, Weekdays: item.Weekdays, LocalTimes: item.LocalTimes, StartDate: item.StartDate, EndDate: item.EndDate, Paused: item.Paused, Confirmed: item.Confirmed, CreatedAt: createdAt}
 			if err := supplement.Validate(schedule); err != nil {
 				return Export{}, fmt.Errorf("supplement schedule revision %s:%d: %w", record.ID, record.Revision, err)
 			}
@@ -522,6 +550,9 @@ func ImportWorkspace(data []byte) (Export, error) {
 			return Export{}, fmt.Errorf("supplement schedule %q has no revisions", id)
 		}
 	}
+	if err := validateSupplementIntakes(supplementIntakes, catalogRevisions, scheduleRevisions); err != nil {
+		return Export{}, err
+	}
 	if len(current) > 0 {
 		for id, revision := range current {
 			if !seenRevisions[fmt.Sprintf("%s:%d", id, revision)] {
@@ -544,9 +575,6 @@ func ImportWorkspace(data []byte) (Export, error) {
 		if _, exists := current[item.RecipeID]; exists && !seenRevisions[fmt.Sprintf("%s:%d", item.RecipeID, item.RecipeRevision)] {
 			return Export{}, fmt.Errorf("meal intake %q references a missing imported recipe revision", id)
 		}
-	}
-	if workspaceCount != 1 {
-		return Export{}, errors.New("workspace export must contain exactly one workspace record")
 	}
 	if profileCount > 1 {
 		return Export{}, errors.New("workspace export contains multiple profiles")
@@ -589,7 +617,62 @@ func ImportWorkspace(data []byte) (Export, error) {
 	if err := validateCookingReferences(envelope, workspaceID); err != nil {
 		return Export{}, err
 	}
+	history, _, err := portableRecipeHistory(envelope)
+	if err != nil {
+		return Export{}, err
+	}
+	if planRecord.Kind != "" {
+		if err := validateWorkspacePlan(planRecord, workspaceID, history); err != nil {
+			return Export{}, err
+		}
+	}
 	return envelope, nil
+}
+
+func validateWorkspacePlan(record Record, workspaceID string, history map[string][]Recipe) error {
+	var data struct {
+		Revision int64  `json:"revision"`
+		PlanJSON string `json:"planJson"`
+	}
+	var draft *planning.Draft
+	if err := json.Unmarshal(record.Data, &data); err != nil || record.ID != workspaceID || data.Revision != record.Revision ||
+		json.Unmarshal([]byte(data.PlanJSON), &draft) != nil || draft == nil {
+		return errors.New("invalid workspace plan identity, revision, or JSON")
+	}
+	validatePin := func(id string, revision int64) error {
+		versions := history[id]
+		if (revision == 0 && len(versions) > 0) || slices.ContainsFunc(versions, func(item Recipe) bool { return item.Revision == revision }) {
+			return nil
+		}
+		return fmt.Errorf("workspace plan references missing recipe %q at revision %d", id, revision)
+	}
+	for _, occurrence := range draft.Occurrences {
+		if occurrence.RecipeID != "" {
+			if err := validatePin(occurrence.RecipeID, occurrence.RecipeRevision); err != nil {
+				return err
+			}
+		}
+	}
+	for _, unresolved := range draft.Unresolved {
+		for _, candidate := range unresolved.CandidateIDs {
+			if err := validatePin(candidate, 0); err != nil {
+				return err
+			}
+		}
+	}
+	for _, reference := range draft.InputReferences {
+		parts := strings.Split(reference, ":")
+		if len(parts) != 3 || parts[0] != "recipe" {
+			continue
+		}
+		revision, err := strconv.ParseInt(parts[2], 10, 64)
+		if err == nil && revision > 0 {
+			if err := validatePin(parts[1], revision); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func validIntakeNutrient(value string) bool {
@@ -671,6 +754,7 @@ func validateShoppingState(state shopping.PersistedState) error {
 
 type recipeCollectionMetadata struct {
 	Favorite bool                  `json:"favorite,omitempty"`
+	Archived *bool                 `json:"archived,omitempty"`
 	Origin   *recipe.Origin        `json:"adaptedFrom,omitempty"`
 	Curated  *recipe.CuratedSource `json:"curatedSource,omitempty"`
 }
@@ -738,6 +822,9 @@ func recipesWithHistory(items, history []recipe.Recipe, workspaceBackup bool) ([
 		metadata := recipeCollectionMetadata{Curated: r.CuratedSource}
 		if workspaceBackup {
 			metadata.Favorite = r.Favorite
+			if r.Archived || r.Status == "archived" {
+				metadata.Archived = &r.Archived
+			}
 			if r.AdaptedFrom.RecipeID != "" {
 				metadata.Origin = &r.AdaptedFrom
 			}
@@ -817,6 +904,9 @@ func ImportRecipes(data []byte) (Export, error) {
 	if len(recipeIDs) > 200 {
 		return Export{}, errors.New("recipe export exceeds 200 recipe limit")
 	}
+	if _, _, err := portableRecipeHistory(envelope); err != nil {
+		return Export{}, err
+	}
 	return envelope, nil
 }
 
@@ -891,38 +981,8 @@ func portableRecipeHistory(envelope Export) (map[string][]Recipe, map[string]int
 			}
 		}
 	}
+	if err := validatePortableCompositions(history); err != nil {
+		return nil, nil, err
+	}
 	return history, current, nil
-}
-
-type GroceryRow struct {
-	Key, Label, Need, Stock, Missing, PackageCount, Price string
-	Checked                                               bool
-}
-
-// GroceriesCSV emits RFC 4180 CSV and neutralizes spreadsheet formulas. Unknown
-// values remain the literal word "unknown" rather than becoming zero/blank.
-func GroceriesCSV(rows []GroceryRow) ([]byte, error) {
-	var buffer bytes.Buffer
-	writer := csv.NewWriter(&buffer)
-	if err := writer.Write([]string{"key", "label", "need", "stock", "missing", "package_count", "price", "checked"}); err != nil {
-		return nil, err
-	}
-	for _, row := range rows {
-		values := []string{safeCell(row.Key), safeCell(row.Label), safeCell(row.Need), safeCell(row.Stock), safeCell(row.Missing), safeCell(row.PackageCount), safeCell(row.Price), fmt.Sprintf("%t", row.Checked)}
-		if err := writer.Write(values); err != nil {
-			return nil, err
-		}
-	}
-	writer.Flush()
-	if err := writer.Error(); err != nil {
-		return nil, err
-	}
-	return buffer.Bytes(), nil
-}
-
-func safeCell(value string) string {
-	if len(value) > 0 && (value[0] == '=' || value[0] == '+' || value[0] == '-' || value[0] == '@') {
-		return "'" + value
-	}
-	return value
 }

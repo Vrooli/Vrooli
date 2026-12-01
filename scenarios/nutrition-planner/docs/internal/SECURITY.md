@@ -154,7 +154,7 @@ Rules that hold for every secret:
 | Network deployment and account lifecycle beyond the declared `local_multi_user` / `remote_vrooli` modes need deployment-specific review | conditional | Before a new hosted mode or account lifecycle is introduced. |
 | Export path not yet threat-modelled as a bulk disclosure surface | medium | Before import/export ships; sanitization and secret-exclusion need their own tests. |
 | SSRF controls specified but unbuilt and untested | high | With the R2 URL-ingestion adapter; test against loopback, link-local, and redirect cases. |
-| CSV-injection policy specified but unbuilt | medium | With CSV export (`ACT-033`); test formula-like cells, quotes, and non-ASCII. |
+| Grocery CSV spreadsheet compatibility after re-save | medium | The export prefixes formula-like leading characters and round-trips quoted, multiline, and non-ASCII text in Chromium downloads. Spreadsheet-specific behavior after re-save still needs direct verification (`ACT-033`). |
 | Prompt-injection defenses are architectural intent, not proven | high | With R2 AI adapters; adversarial fixtures must fail to mutate settings or trigger actions (`ACT-057`). |
 | No retention/deletion policy for a commercial deployment | medium | Before R3; define account deletion, backup retention, and deletion timing from the actual hosting policy. |
 

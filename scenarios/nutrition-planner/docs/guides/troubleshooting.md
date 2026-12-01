@@ -71,10 +71,10 @@ Quick fixes:
 make start
 
 # Or let the CLI auto-start it
-nutrition-planner status --auto-start
+nutrition-planner --auto-start status
 
 # Or override the API base for this invocation
-nutrition-planner status --api-base "http://localhost:$(vrooli scenario port nutrition-planner API_PORT)/api/v1"
+nutrition-planner --api-base "http://localhost:$(vrooli scenario port nutrition-planner API_PORT)" status
 ```
 
 ### CLI behaves like an old version after editing source
@@ -98,10 +98,12 @@ the Nooch-specific edge configuration. See the
 
 ### Settings "data health" shows a parse error
 
-The UI client requests `/diagnostics`, which the UI server answers with the
-single-page app's HTML, so JSON parsing fails. The real route is
-`/api/v1/diagnostics` (blocker B6). Fix the client base in
-`ui/src/api/diagnostics.ts`; the server is fine.
+In the browser network panel, check the URL and response type for
+`GET /api/v1/diagnostics?workspace_id=…`. The diagnostics endpoint returns
+JSON. An HTML response points to a UI fallback or routing problem. Compare
+the UI request with the same path on the API port reported by
+`vrooli scenario port nutrition-planner API_PORT`. Check the API logs if
+the direct request also fails.
 
 ### `nutrition-planner configure` doesn't persist
 

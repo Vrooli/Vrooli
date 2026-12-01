@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"strconv"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -45,6 +46,100 @@ func approve(t *testing.T, s *Service, ctx context.Context, req Request) Receipt
 		t.Fatal(err)
 	}
 	return receipt
+}
+
+func TestApprovalAttemptStaysSpentAfterEveryTerminalPath(t *testing.T) {
+	s := service(t, func(context.Context, string, []byte, int) ([]byte, error) {
+		return []byte{2, 4}, nil
+	})
+	principal := owner("owner")
+	base := request(fixtureReference())
+	scope := Scope{base.Purpose, base.Provider, base.Model, base.ReferenceID, sha256.Sum256(base.ReferencePCM)}
+	for _, path := range []string{"consumption", "receipt revocation", "attempt revocation", "cancel before approval"} {
+		t.Run(path, func(t *testing.T) {
+			if path == "cancel before approval" {
+				if err := s.RevokeOwnVoiceAttempt(principal, path); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				receipt, err := s.ApproveOwnVoiceAttempt(principal, scope, path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := s.RevokeOwnVoiceAttempt(owner("other"), path); err != nil {
+					t.Fatal(err)
+				}
+				switch path {
+				case "consumption":
+					run := request(fixtureReference())
+					run.Receipt = receipt.Token
+					if _, err := s.Execute(principal, run); err != nil {
+						t.Fatal(err)
+					}
+				case "receipt revocation":
+					if err := s.Revoke(principal, receipt.Token); err != nil {
+						t.Fatal(err)
+					}
+				case "attempt revocation":
+					if err := s.RevokeOwnVoiceAttempt(principal, path); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			if _, err := s.ApproveOwnVoiceAttempt(principal, scope, path); !errors.Is(err, ErrConsent) {
+				t.Fatalf("terminal attempt accepted again: %v", err)
+			}
+		})
+	}
+}
+
+func TestApprovalAttemptLimitIsOwnerScopedAndExistingAttemptsCanStillBeRevoked(t *testing.T) {
+	s := service(t, func(context.Context, string, []byte, int) ([]byte, error) {
+		t.Fatal("no inference expected")
+		return nil, nil
+	})
+	base := request(fixtureReference())
+	scope := Scope{base.Purpose, base.Provider, base.Model, base.ReferenceID, sha256.Sum256(base.ReferencePCM)}
+	principal := owner("owner")
+	if _, err := s.ApproveOwnVoiceAttempt(principal, scope, "active"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i < maxAttemptsPerOwner; i++ {
+		if err := s.RevokeOwnVoiceAttempt(principal, strconv.Itoa(i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.RevokeOwnVoiceAttempt(principal, "extra"); !errors.Is(err, ErrBusy) {
+		t.Fatalf("unrecorded cancellation did not report saturated owner capacity: %v", err)
+	}
+	if _, err := s.ApproveOwnVoiceAttempt(owner("other"), scope, "extra"); err != nil {
+		t.Fatalf("one owner's saturation blocked another: %v", err)
+	}
+	if err := s.RevokeOwnVoiceAttempt(principal, "active"); err != nil {
+		t.Fatalf("existing attempt cannot be revoked at capacity: %v", err)
+	}
+}
+
+func TestApprovalAttemptTotalLimitReturnsBusyAndExpires(t *testing.T) {
+	s := service(t, func(context.Context, string, []byte, int) ([]byte, error) { return nil, nil })
+	now := time.Now()
+	s.consent.clock = func() time.Time { return now }
+	for i := 0; i < maxAttempts; i++ {
+		ctx := owner("fixture-" + strconv.Itoa(i/maxAttemptsPerOwner))
+		if err := s.RevokeOwnVoiceAttempt(ctx, strconv.Itoa(i)); err != nil {
+			t.Fatalf("cancel attempt %d: %v", i, err)
+		}
+	}
+	if err := s.RevokeOwnVoiceAttempt(owner("additional-owner"), "new"); !errors.Is(err, ErrBusy) {
+		t.Fatalf("unrecorded cancellation at total capacity did not report busy: %v", err)
+	}
+	if err := s.RevokeOwnVoiceAttempt(owner("fixture-0"), "0"); err != nil {
+		t.Fatalf("known cancellation stopped working at total capacity: %v", err)
+	}
+	now = now.Add(approvalLifetime)
+	if err := s.RevokeOwnVoiceAttempt(owner("additional-owner"), "new"); err != nil {
+		t.Fatalf("expired attempts still consume capacity: %v", err)
+	}
 }
 
 func service(t *testing.T, engine engineFunc) *Service {

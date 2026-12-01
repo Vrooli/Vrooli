@@ -24,13 +24,12 @@ Week, Meals, Groceries, Kitchen), photorealistic food, an editorial serif, and
 Light and Evening appearances composed separately for desktop and phone. The
 approved concept mockups are in [`docs/reference/mockups/`](docs/reference/mockups/README.md).
 
-> **Status (2026-10-03): selected design and finite commission approved; implementation unproven.** The v2.0 design and ND-007–025 selected amendments are documented. The code is a non-working prototype of the
-> earlier direction: the 2026-10-03 read-only ListWorkspaces probe failed with
-> `401 unauthenticated` and the inspected active database had 29 empty tables at that snapshot. The redesign goal
-> starts by repairing that foundation. Read
-> [`docs/internal/REDESIGN_PLAN.md`](docs/internal/REDESIGN_PLAN.md) §3 for that
-> historical audit. The [delivery archive](docs/internal/REDESIGN_LEDGER.md#retired-delivery-records)
-> points to records from the original commission.
+The public demo supports the plan-to-cook journey. See the
+[progress log](docs/internal/PROGRESS.md) for the verified serving build and
+journey evidence, and the [problems log](docs/internal/PROBLEMS.md) for open
+issues. The [redesign plan](docs/internal/REDESIGN_PLAN.md) and
+[delivery archive](docs/internal/REDESIGN_LEDGER.md#retired-delivery-records)
+preserve the October 2026 prototype audit and original commission.
 
 ## What You Get
 
@@ -43,9 +42,9 @@ approved concept mockups are in [`docs/reference/mockups/`](docs/reference/mocku
 - **A binding design language.** `DESIGN.md` (Warm Kitchen) defines tokens,
   typography, spacing, the appearance model, media treatments, and the component
   grammar.
-- **A traceable contract.** `PRD.md` (P0/P1/P2 operational targets) and a
-  `requirements/` registry of 29 modules and 161 requirements, every target
-  linked; all statuses stay `planned` until tagged tests earn them.
+- **A traceable contract.** The [PRD](PRD.md) defines the operational targets.
+  The [requirements registry](requirements/README.md) links them to evidence
+  and records the status of each requirement.
 - **An experience contract.** `experience/` defines the redesigned pages and
   journeys with states, elements, claims, and test-id bindings.
 - **A recorded delivery history.** The original build order and engineering bar are in the [redesign plan](docs/internal/REDESIGN_PLAN.md). See the [progress log](docs/internal/PROGRESS.md) for verified journeys and the [visual acceptance contract](docs/reference/selected-2026-10-03/VISUAL-ACCEPTANCE.md) for release comparisons.

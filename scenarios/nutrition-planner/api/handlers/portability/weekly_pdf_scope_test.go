@@ -3,6 +3,7 @@ package portability
 import (
 	"bytes"
 	"os/exec"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -35,6 +36,11 @@ func TestMountedWeeklyPDFPrintsOnlyTheSelectedWeek(t *testing.T) {
 	leftover.LeftoverSourceDate, leftover.LeftoverSourceSlot = dinner.Date, dinner.SlotName
 	revision, err := fixture.plans.Apply(ctx, fixture.source.ID, 0, mustJSON(t, planning.Draft{
 		Occurrences: []planning.Occurrence{dinner, leftover,
+			{Date: dinner.Date, SlotName: "breakfast", Mode: "open"},
+			{Date: dinner.Date, SlotName: "lunch", Mode: "open"},
+			{Date: dinner.Date, SlotName: "snack", Mode: "open"},
+			{Date: dinner.Date, SlotName: "late bite", Mode: "open"},
+			{Date: dinner.Date, SlotName: "afternoon", Mode: "open"},
 			{Date: "2026-12-08", SlotName: "dinner", RecipeID: millet.ID, RecipeName: millet.Name, RecipeRevision: millet.Revision, Quantity: "1"}},
 		Unresolved: []planning.Unresolved{{Date: "2026-12-04", Code: "unresolved-first-week", Message: "First week evidence gap"}},
 	}))
@@ -80,20 +86,34 @@ func TestMountedWeeklyPDFPrintsOnlyTheSelectedWeek(t *testing.T) {
 	firstText := extract(first)
 	require.Contains(t, firstText, "2026-11-30 through 2026-12-06")
 	require.Contains(t, firstText, "Café rice bowl")
-	require.Contains(t, firstText, "Brown rice — need 150 g")
+	require.Contains(t, firstText, "Brown rice")
+	require.Contains(t, firstText, "Need 150 g")
+	require.Contains(t, firstText, "Planned portions: 1 serving")
+	require.Contains(t, firstText, "Planned batch yield: 1.5 servings")
+	require.Contains(t, firstText, "Reserve 0.5 servings for 2026-12-07 lunch (linked meal outside menu dates)")
 	require.Contains(t, firstText, "First week evidence gap")
 	require.NotContains(t, firstText, "Lemon millet bowl")
+	position := -1
+	for _, row := range []string{"breakfast · Open slot", "lunch · Open slot", "dinner · Café rice bowl", "snack · Open slot", "afternoon · Open slot", "late bite · Open slot"} {
+		next := strings.Index(firstText, row)
+		require.Greater(t, next, position, "printed order for %s", row)
+		position = next
+	}
 
 	secondText := extract(second)
 	require.Contains(t, secondText, "2026-12-07 through 2026-12-13")
 	require.Contains(t, secondText, "Leftovers from 2026-12-06")
 	require.Contains(t, secondText, "Lemon millet bowl")
-	require.Contains(t, secondText, "Millet — need 100 g")
-	require.NotContains(t, secondText, "Brown rice — need")
+	require.Contains(t, secondText, "Planned portions: 0.5 servings")
+	require.Contains(t, secondText, "Millet")
+	require.Contains(t, secondText, "Need 100 g")
+	require.NotContains(t, secondText, "Brown rice")
 	require.NotContains(t, secondText, "First week evidence gap")
 
 	globalText := extract(all)
 	require.Contains(t, globalText, "All saved plan dates")
-	require.Contains(t, globalText, "Brown rice — need 150 g")
-	require.Contains(t, globalText, "Millet — need 100 g")
+	require.Contains(t, globalText, "Brown rice")
+	require.Contains(t, globalText, "Need 150 g")
+	require.Contains(t, globalText, "Millet")
+	require.Contains(t, globalText, "Need 100 g")
 }

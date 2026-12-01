@@ -8,6 +8,7 @@ import (
 	diagH "audio-tools/handlers/diagnostics"
 	healthH "audio-tools/handlers/health"
 	hsH "audio-tools/handlers/health_status"
+	hostedH "audio-tools/handlers/hosted"
 	measuresH "audio-tools/handlers/measures"
 	modelsH "audio-tools/handlers/models"
 	plH "audio-tools/handlers/provider_lifecycle"
@@ -97,6 +98,8 @@ type (
 		NativeTurnLifetime        *sttH.NativeTurnLifetime
 		RecordingJobs             *recordingjobs.Runtime
 		RecordingUploads          *recordinguploads.Service
+		HostedSpeechCancellation  hostedH.Canceler
+		HostedSpeechOptions       hostedH.OptionsReader
 		Cache                     *inttts.Cache
 		SummarizeConfig           *intsumm.SummarizeConfig
 		CorpusCounter             measuresH.CorpusCounter
@@ -202,6 +205,7 @@ func compose(d CompositionDeps, labModules []modulekit.Module) *Server {
 		}),
 		measuresH.Module(measuresH.Deps{BYOK: stores.BYOK, Corpus: d.CorpusCounter, Experiments: d.ExperimentCounter, Speakers: stores.Speaker, Wakewords: stores.Wakeword, DuplexAccounting: stores.DuplexJournal, Logger: logger, Clock: schedule.System()}),
 		audioH.Module(logger),
+		hostedH.Module(d.HostedSpeechCancellation, d.HostedSpeechOptions),
 		sessionH.Module(sessions, logger, schedule.System()),
 		settingsH.Module(settingsH.Deps{Logger: logger, ProviderConfig: stores.ProviderConfig, BYOK: stores.BYOK, VoiceOverrides: stores.VoiceOverrides, Coordinator: chains.Coordinator, ProviderRoutingLimits: d.ProviderRoutingLimits}),
 		sttH.Module(sttDeps),

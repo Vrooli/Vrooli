@@ -67,6 +67,17 @@ func (h *connectHandler) prepRecipes(ctx context.Context, workspaceID string, oc
 	return items, saved.KitchenDevices, nil
 }
 
+// ProjectPreparation keeps the Week view and its print export on the same
+// saved-recipe and kitchen projection. Keep the complete occurrence slice
+// here so a date range can still explain a linked batch.
+func (h *connectHandler) ProjectPreparation(ctx context.Context, workspaceID string, occurrences []internal.Occurrence, from, to string) (internal.PrepWorkload, error) {
+	items, devices, err := h.prepRecipes(ctx, workspaceID, occurrences, from, to)
+	if err != nil {
+		return internal.PrepWorkload{}, err
+	}
+	return internal.BuildPrepWorkload(occurrences, items, devices, from, to), nil
+}
+
 // validateNewBatches applies current kitchen and capacity requirements only
 // to changed links. An older plan stays editable if its kitchen changes.
 func (h *connectHandler) validateNewBatches(ctx context.Context, workspaceID string, before, proposed internal.Draft) error {

@@ -24,6 +24,8 @@ type Deps struct {
 	PrivatePolicy            *internalrouting.PrivatePolicyService
 	ProviderDecisionHub      *internalrouting.ProviderDecisionHubClient
 	PrivateFeatures          []internalrouting.PrivateFeature
+	PrivateBatchSpeech       internalrouting.PrivateBatchSpeechRoute
+	PrivateBatchSynthesis    internalrouting.PrivateBatchSynthesisRoute
 	ReportMediaRecoveryError MediaRecoveryReporter
 	CreditAssertions         CreditAssertionVerifier
 }

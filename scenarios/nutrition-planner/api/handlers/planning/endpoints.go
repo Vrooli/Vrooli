@@ -10,6 +10,7 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "planning_get_plan", Path: connect.PlanningServiceGetPlanProcedure, Method: "POST", Summary: "Read persisted plan occurrences for a date range", Category: "planning"},
 	{ID: "planning_apply", Path: connect.PlanningServiceApplyPlanProcedure, Method: "POST", Summary: "Apply a plan draft with optimistic concurrency", Category: "planning"},
 	{ID: "planning_swap_preview", Path: connect.PlanningServicePreviewSwapProcedure, Method: "POST", Summary: "Preview a scoped meal swap", Category: "planning"},
+	{ID: "planning_meal_move_preview", Path: connect.PlanningServicePreviewMealMoveProcedure, Method: "POST", Summary: "Review moving scheduled meals before saving", Category: "planning"},
 	{ID: "planning_meal_portions_preview", Path: connect.PlanningServicePreviewMealPortionsProcedure, Method: "POST", Summary: "Review the effects of resizing a saved meal", Category: "planning"},
 	{ID: "planning_prepared_coverage", Path: connect.PlanningServiceGetPreparedCoverageProcedure, Method: "POST", Summary: "Read measured portion coverage for planned meals", Category: "planning"},
 	{ID: "planning_prepared_repair_preview", Path: connect.PlanningServicePreviewPreparedRepairProcedure, Method: "POST", Summary: "Preview a measured portion shortfall repair", Category: "planning"},

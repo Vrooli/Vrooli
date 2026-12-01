@@ -15,6 +15,7 @@ import (
 	sttmocks "audio-tools/internal/ai/sttchain/mocks"
 	"audio-tools/internal/byok/envelope"
 
+	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 )
 
@@ -136,7 +137,9 @@ func TestTranscribeHostedBatchPinsRouteAndRetryIdentity(t *testing.T) {
 				})
 			})
 			for range 2 {
-				req := connect.NewRequest(&sttv1.TranscribeRequest{Audio: []byte{1, 0, 2, 0}, SkipSpeakerVerification: true})
+				req := connect.NewRequest(&sttv1.TranscribeRequest{
+					Audio: []byte{1, 0, 2, 0}, Format: commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE, SkipSpeakerVerification: true,
+				})
 				req.Header().Set(envelope.HeaderProcessingDestination, "vrooli")
 				req.Header().Set("Authorization", "Bearer fixture-bearer")
 				req.Header().Set(envelope.HeaderLPBSToken, "untrusted-other-token")

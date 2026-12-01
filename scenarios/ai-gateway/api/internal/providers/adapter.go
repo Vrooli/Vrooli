@@ -154,6 +154,7 @@ type ExecutionRequest struct {
 	ExpectedKeyGeneration string
 	RecoveryOnly          bool
 	ExpectedWorkerDigest  string
+	CPUOnly               bool
 }
 
 type ExecutionResult struct {
@@ -164,7 +165,15 @@ type ExecutionResult struct {
 	Recovery           *inferencev1.RecoveryReceipt
 	// Timing is what the resource measured inside its own command. It is how
 	// callers separate provider work from everything around it.
-	Timing ProviderTiming
+	Timing    ProviderTiming
+	CPUWorker *CPUWorkerReceipt
+}
+
+// CPUWorkerReceipt is the verified resource report for a completed one-shot request.
+type CPUWorkerReceipt struct {
+	Model      string
+	Digest     string
+	ObservedAt time.Time
 }
 
 // ProviderTiming is a resource's own measurement of one command: how long it
@@ -402,7 +411,16 @@ func ollamaGenerationCommand(a Adapter, req ExecutionRequest, role, input string
 		args = append(append([]string{"gateway", "generate", "--role", role}, modelArgs...), "--json", "--input-json-stdin")
 	}
 	args = append(args, localityArgs...)
-	if digest := strings.TrimSpace(req.ExpectedWorkerDigest); digest != "" {
+	if req.CPUOnly {
+		// Keep time for resource-side worker attestation and verified teardown
+		// before the outer command deadline.
+		workerTimeout := timeout - 15*time.Second
+		if workerTimeout <= 0 {
+			return Command{}, &CommandError{Code: "invalid_request", Command: a.Provider, ExitCode: -1, Err: errors.New("CPU-only execution needs a timeout greater than 15 seconds")}
+		}
+		args = append(args, "--cpu-only", "--one-shot", "--timeout", workerTimeout.String(),
+			"--require-worker-digest", strings.TrimSpace(req.ExpectedArtifactDigest))
+	} else if digest := strings.TrimSpace(req.ExpectedWorkerDigest); digest != "" {
 		args = append(args, "--require-worker-digest", digest)
 	}
 	if req.MaxOutputTokens > 0 {

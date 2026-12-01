@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"time"
 
 	"ai-gateway/internal/caller"
 	"ai-gateway/internal/rolecatalog"
@@ -97,7 +98,7 @@ func (s *Service) runWithSchema(ctx context.Context, request ProviderRequest, sc
 	if validation := validateRunRequest(request); validation != nil {
 		return withError(response, inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_INVALID_REQUEST, validation.message, validation.construct)
 	}
-	if handled := s.runCodeRole(request, schema, response); handled {
+	if !request.CPUOnly && s.runCodeRole(request, schema, response) {
 		return response
 	}
 	return s.runProviderAttempts(ctx, request, schema, response)
@@ -168,6 +169,10 @@ func validateRunRequest(request ProviderRequest) *requestValidation {
 func validateBasicRunRequest(request ProviderRequest) *requestValidation {
 	if err := validatePrivacyProvenance(request.PrivacyProvenance); err != nil {
 		return &requestValidation{err.Error(), "privacy_provenance"}
+	}
+	if request.CPUOnly && (request.Profile != sharedv1.Profile_PROFILE_LOCAL_ONLY || request.SpendLimit != nil ||
+		request.RootOperationID != "" || request.BrowserSession != nil || strings.HasPrefix(strings.TrimSpace(request.Role), "browser.")) {
+		return &requestValidation{"CPU-only execution requires LOCAL_ONLY and cannot use hosted spend, recovery, or browser bindings", "cpu_only"}
 	}
 	if request.MaxProviderCalls < 0 || request.MaxProviderCalls > MaxProviderCalls {
 		return &requestValidation{fmt.Sprintf("max_provider_calls must be between 0 and %d", MaxProviderCalls), "max_provider_calls"}
@@ -262,6 +267,10 @@ func applyProviderError(response *inferencev1.RunResponse, request ProviderReque
 }
 
 func validateProviderValue(response *inferencev1.RunResponse, request ProviderRequest, result ProviderResult, schema map[string]any) (bool, error) {
+	if request.CPUOnly && result.CPUWorker == nil {
+		withError(response, inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_UNAVAILABLE, "provider did not verify CPU-only execution", "cpu_only")
+		return true, nil
+	}
 	response.ValueJson, response.BillingOperationId = result.ValueJSON, result.BillingOperationID
 	if IsVisualLocateRole(request.Role) {
 		value, err := NormalizeLocateVisualJSON(result.ValueJSON, result.CoordinateConvention, requestAttachments(request))
@@ -273,6 +282,11 @@ func validateProviderValue(response *inferencev1.RunResponse, request ProviderRe
 	}
 	if err := schemagate.ValidateJSON(schema, []byte(response.ValueJson)); err != nil {
 		return false, err
+	}
+	if worker := result.CPUWorker; worker != nil && request.CPUOnly {
+		response.CpuWorker = &inferencev1.CPUWorkerReceipt{
+			Model: worker.Model, ArtifactDigestSha256: worker.Digest, ObservedAt: worker.ObservedAt.UTC().Format(time.RFC3339Nano),
+		}
 	}
 	response.Validated = true
 	finalizeUsage(response.Usage)

@@ -252,13 +252,17 @@ func (h *handlers) importPrimitive() cliapp.PrimitiveHandler {
 		if format == "" {
 			format = "pcm_s16le"
 		}
-		sampleRate := 16000
+		rawPCM := format == "pcm_s16le" || format == "pcm"
+		sampleRate := int64(16000)
 		if v := strings.TrimSpace(ctx.Flag("sample-rate")); v != "" {
-			n, err := strconv.Atoi(v)
+			n, err := strconv.ParseInt(v, 10, 32)
 			if err != nil {
-				return importResult{}, fmt.Errorf("--sample-rate must be an integer: %q", v)
+				return importResult{}, fmt.Errorf("--sample-rate must be a 32-bit integer: %q", v)
 			}
 			sampleRate = n
+		}
+		if rawPCM && sampleRate <= 0 {
+			return importResult{}, fmt.Errorf("--sample-rate must be positive for PCM")
 		}
 		source := sourceFromContext(ctx)
 		split := corpusv1.CorpusSplit_CORPUS_SPLIT_UNSPECIFIED
@@ -343,10 +347,10 @@ func (h *handlers) importPrimitive() cliapp.PrimitiveHandler {
 				return importResult{}, fmt.Errorf("source manifest has unsupported import variant %q", manifestSource.Variant)
 			}
 		}
-		// Derive duration from PCM byte length for s16le mono.
+		// Keep the duration hint for compatibility with older corpus servers.
 		var durationMs int64
-		if format == "pcm_s16le" || format == "pcm" {
-			durationMs = int64(len(audio)) * 1000 / int64(sampleRate*2)
+		if rawPCM {
+			durationMs = int64(len(audio)) * 1000 / (sampleRate * 2)
 		}
 
 		resp, err := h.client.CreateClip(context.Background(), connect.NewRequest(&corpusv1.CreateClipRequest{

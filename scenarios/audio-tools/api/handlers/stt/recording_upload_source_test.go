@@ -34,6 +34,48 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
+func TestRecordingScopeFencesStaleBrowserBeforeWriting(t *testing.T) {
+	ctx := t.Context()
+	provider := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{})
+	_, jobs, uploads, _ := mountStagedRecordingFixture(t, ctx, filepath.Join(t.TempDir(), "scope.db"), provider)
+	list := func(owner string) *connect.Response[sttv1.ListRecordingJobsResponse] {
+		t.Helper()
+		reply, err := jobs.ListRecordingJobs(ctx, recordingTestRequest(owner, &sttv1.ListRecordingJobsRequest{}))
+		require.NoError(t, err)
+		return reply
+	}
+	first := list("owner-a").Header().Get(recordinguploads.OwnerScopeHeader)
+	second := list("owner-b").Header().Get(recordinguploads.OwnerScopeHeader)
+	require.Regexp(t, `^[a-f0-9]{64}$`, first)
+	require.Regexp(t, `^[a-f0-9]{64}$`, second)
+	require.NotEqual(t, first, second)
+	require.Equal(t, first, list("owner-a").Header().Get(recordinguploads.OwnerScopeHeader))
+
+	key := uuid.NewString()
+	input := &sttv1.SubmitRecordingJobRequest{RequestKey: key, Transcription: &sttv1.TranscribeRequest{
+		Audio: []byte("recording"), Format: commonv1.AudioFormat_AUDIO_FORMAT_WAV,
+	}}
+	stale := recordingTestRequest("owner-b", input)
+	stale.Header().Set(recordinguploads.OwnerScopeHeader, first)
+	_, err := jobs.SubmitRecordingJob(ctx, stale)
+	require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+	require.Empty(t, list("owner-b").Msg.GetJobs())
+
+	digest := sha256.Sum256([]byte("recording"))
+	begin := recordingTestRequest("owner-b", &sttv1.BeginRecordingUploadRequest{
+		RequestKey: key, TotalBytes: 9, Sha256: digest[:],
+	})
+	begin.Header().Set(recordinguploads.OwnerScopeHeader, first)
+	_, err = uploads.BeginRecordingUpload(ctx, begin)
+	require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+	begin.Header().Set(recordinguploads.OwnerScopeHeader, second)
+	// A different input under the same key proves the rejected Begin wrote no row.
+	begin.Msg.TotalBytes++
+	owned, err := uploads.BeginRecordingUpload(ctx, begin)
+	require.NoError(t, err)
+	require.NotEmpty(t, owned.Msg.GetUploadId())
+}
+
 func TestStagedM4ARecordingRelocatesTailIndexAndFailsClosed(t *testing.T) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("ffmpeg is required for the staged M4A canary")

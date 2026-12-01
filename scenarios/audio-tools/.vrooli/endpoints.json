@@ -313,6 +313,22 @@
       "category": "diagnostics"
     },
     {
+      "id": "hosted.get_options",
+      "path": "/vrooli.audio_tools.v1.hosted.HostedSpeechService/GetOptions",
+      "method": "POST",
+      "summary": "List configured hosted speech options for the current session",
+      "description": "",
+      "category": "speech"
+    },
+    {
+      "id": "hosted.cancel_batch",
+      "path": "/vrooli.audio_tools.v1.hosted.HostedSpeechService/CancelBatch",
+      "method": "POST",
+      "summary": "Cancel an unacknowledged hosted speech operation",
+      "description": "",
+      "category": "speech"
+    },
+    {
       "id": "session.open",
       "path": "/vrooli.audio_tools.v1.session.SessionService/OpenSession",
       "method": "POST",

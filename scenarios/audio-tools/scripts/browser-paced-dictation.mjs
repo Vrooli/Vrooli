@@ -18,7 +18,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { capturePacing, waitForBrowserCapture } from './browser-capture-progress.mjs';
+import { capturePacing, observeBrowserTranscript, waitForBrowserCapture } from './browser-capture-progress.mjs';
 
 const args = new Map();
 for (let i = 2; i < process.argv.length; i += 1) {
@@ -78,6 +78,8 @@ const expectedText = expectedTextFile ? await readFile(expectedTextFile, 'utf8')
 if (typeof expectedText !== 'string') throw new Error('--expected-text requires a value');
 const transcriptWords = (text) => text.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)?.join(' ') ?? '';
 const expectedWords = transcriptWords(expectedText);
+const referencePrefix = expectedWords.split(' ').filter(Boolean).slice(0, 2);
+const measureLexicalProgress = referencePrefix.length === 2;
 const readFinal = (sessionId) => evaluate(`(() => {
   const element = document.querySelector(${JSON.stringify(surface.final)});
   return element?.value ?? element?.textContent ?? '';
@@ -198,6 +200,23 @@ async function runTurn(sessionId, index) {
   const started = await evaluate('performance.now()', sessionId);
   const previousSession = await evaluate('globalThis.__VROOLI_AUDIO_STREAM_DIAGNOSTIC__?.latest?.sessionId ?? null', sessionId);
   const priorText = consumer === 'web-console' ? await readFinal(sessionId) : '';
+  if (measureLexicalProgress) {
+    await evaluate(`(() => {
+      globalThis.__AUDIO_TOOLS_TEST_TRANSCRIPT_OBSERVER__?.finish();
+      const readText = () => {
+        const interim = document.querySelector(${JSON.stringify(surface.interim)});
+        const final = document.querySelector(${JSON.stringify(surface.final)});
+        if (${JSON.stringify(consumer)} === 'audio-tools') {
+          return (final?.textContent ?? '') + ' ' + (interim?.textContent ?? '');
+        }
+        const combined = interim?.textContent ?? final?.value ?? '';
+        const prior = ${JSON.stringify(priorText)};
+        return combined.startsWith(prior) ? combined.slice(prior.length) : '';
+      };
+      globalThis.__AUDIO_TOOLS_TEST_TRANSCRIPT_OBSERVER__ = (${observeBrowserTranscript.toString()})(
+        ${JSON.stringify(previousSession)}, ${JSON.stringify(referencePrefix)}, readText, ${transcriptWords.toString()});
+    })()`, sessionId);
+  }
   await clickRecord(sessionId);
   const observed = await evaluate(`(async (previousSession) => {
     const deadline = performance.now() + 15000;
@@ -262,7 +281,10 @@ async function runTurn(sessionId, index) {
     await delay(1200);
   }
   const journalBefore = requireJournalCleanup ? await journalRows(sessionId, observed) : null;
-  await clickRecord(sessionId);
+  await evaluate(`(() => {
+    globalThis.__AUDIO_TOOLS_TEST_TRANSCRIPT_OBSERVER__?.markStop();
+    document.querySelector(${JSON.stringify(surface.button)}).click();
+  })()`, sessionId);
   const terminal = await evaluate(`(async (sessionId) => {
     const deadline = performance.now() + 15000;
     while (performance.now() < deadline) {
@@ -273,11 +295,27 @@ async function runTurn(sessionId, index) {
     throw new Error('timed out awaiting terminal stream diagnostic');
   })(${JSON.stringify(observed.sessionId)})`, sessionId, 20000);
   const finalText = await readFinal(sessionId);
+  const progress = measureLexicalProgress ? await evaluate(`(() => {
+    const observation = globalThis.__AUDIO_TOOLS_TEST_TRANSCRIPT_OBSERVER__?.finish() ?? null;
+    delete globalThis.__AUDIO_TOOLS_TEST_TRANSCRIPT_OBSERVER__;
+    return observation;
+  })()`, sessionId) : null;
   const added = finalText.startsWith(priorText) ? finalText.slice(priorText.length).trim() : '';
   const visibleFinal = added.length > 0;
   const finalWords = transcriptWords(added);
   const textMatches = !expectedText || finalWords === expectedWords;
   const complete = terminal.state === 'completed' && terminal.terminalReason === 'final';
+  const signalLatency = (at) => Number.isFinite(at) && Number.isFinite(terminal.firstSignalAtMs) && at >= terminal.firstSignalAtMs
+    ? at - terminal.firstSignalAtMs : null;
+  const finalTokens = finalWords.split(' ');
+  const terminalPrefix = complete && referencePrefix.every((word, index) => finalTokens[index] === word);
+  const lexicalProgress = progress?.sessionId === observed.sessionId ? {
+    observedRevisions: progress.observedRevisions,
+    lexicalRewrites: progress.lexicalRewrites,
+    prefixRegressions: progress.prefixRegressions,
+    signalToFirstUsefulPrefixMs: signalLatency(progress.firstUsefulPrefixAtMs),
+    signalToStablePrefixMs: terminalPrefix ? signalLatency(progress.stablePrefixAtMs) : null,
+  } : null;
   const journalAfter = requireJournalCleanup && complete ? await journalRows(sessionId, terminal, true) : null;
   const journalCleaned = requireJournalCleanup ? terminal.durability === 'persistent'
     && (journalBefore?.records > 0 || journalBefore?.snapshots > 0)
@@ -333,6 +371,7 @@ async function runTurn(sessionId, index) {
     visiblePartialObserved: true,
     visibleFinalObserved: visibleFinal,
     expectedTextMatches: expectedText ? textMatches : null,
+    lexicalProgress,
     lexicalEvidence: expectedText ? {
       referenceWords: expectedWords ? expectedWords.split(' ').length : 0,
       finalWords: finalWords ? finalWords.split(' ').length : 0,
@@ -504,9 +543,20 @@ try {
     failedOrIncompleteCount: attempts - successes.length,
     transportCompleteCount: transportRuns.length,
     lexicalMatchCount: expectedText ? runs.filter((run) => run.expectedTextMatches).length : null,
+    lexicalProgress: measureLexicalProgress ? {
+      prefixWords: referencePrefix.length,
+      attempts,
+      observedCount: runs.filter((run) => run.lexicalProgress).length,
+      usefulPrefixCount: runs.filter((run) => Number.isFinite(run.lexicalProgress?.signalToFirstUsefulPrefixMs)).length,
+      stablePrefixCount: runs.filter((run) => Number.isFinite(run.lexicalProgress?.signalToStablePrefixMs)).length,
+      lexicalRewrites: runs.reduce((count, run) => count + (run.lexicalProgress?.lexicalRewrites ?? 0), 0),
+      prefixRegressions: runs.reduce((count, run) => count + (run.lexicalProgress?.prefixRegressions ?? 0), 0),
+    } : null,
     latencyMs: {
       signalToFirstVisiblePartial: summary(transportRuns.map((run) => run.signalToFirstVisiblePartialMs)),
       signalToPartialDiagnostic: summary(transportRuns.map((run) => run.signalToPartialDiagnosticMs)),
+      signalToFirstUsefulPrefix: summary(runs.map((run) => run.lexicalProgress?.signalToFirstUsefulPrefixMs)),
+      signalToStablePrefix: summary(runs.map((run) => run.lexicalProgress?.signalToStablePrefixMs)),
       clickToFirstVisiblePartial: summary(transportRuns.map((run) => run.clickToFirstVisiblePartialMs)),
       postOnsetAudioAvailableAtFirstPartial: summary(transportRuns.map((run) => run.firstPartialAvailableAudioMs)),
       excessAfterAvailableAudio: summary(transportRuns.map((run) => run.firstPartialExcessLatencyMs)),

@@ -167,12 +167,10 @@ func (h *connectHandler) PrepareBatch(ctx context.Context, req *connect.Request[
 		return nil, err
 	}
 	var batch internal.Batch
-	if req.Msg.ReviewToken != "" {
-		reviewed, ok := h.repo.(internal.PreparationReviewRepository)
-		if !ok {
-			return nil, connect.NewError(connect.CodeUnimplemented, errors.New("batch preview is unavailable"))
-		}
+	if reviewed, supported := h.repo.(internal.PreparationReviewRepository); supported {
 		batch, err = reviewed.ConfirmBatchPreparation(ctx, req.Msg.WorkspaceId, input, req.Msg.ReviewToken)
+	} else if req.Msg.ReviewToken != "" || req.Msg.UnmeasuredRawCount != 0 {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("batch preview is unavailable"))
 	} else {
 		batch, err = repo.PrepareBatch(ctx, req.Msg.WorkspaceId, input.EventID, input.BatchID, input.RecipeID, input.RecipeRevision, input.Yield, input.Unit, input.Requirements)
 	}
@@ -202,6 +200,10 @@ func (h *connectHandler) PreviewBatchPreparation(ctx context.Context, req *conne
 		return nil, connect.NewError(connect.CodeAborted, err)
 	}
 	out := &v1.PreviewBatchPreparationResponse{ReviewToken: preview.ReviewToken, AlreadyRecorded: preview.AlreadyRecorded}
+	if preview.Cost != nil {
+		summary := preview.Cost.Summary(preview.Yield, preview.Yield)
+		out.PreparationCost = costProto(summary)
+	}
 	for _, row := range preview.StockChanges {
 		out.StockChanges = append(out.StockChanges, &v1.PreparationStockChange{
 			ItemId: row.ItemID, Unit: row.Unit, BeforeAmount: row.Before.String(), UsedAmount: row.Used.String(), AfterAmount: row.After.String(),
@@ -218,7 +220,7 @@ func preparationInput(msg *v1.PrepareBatchRequest) (internal.PreparationInput, e
 	if err != nil {
 		return internal.PreparationInput{}, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	input := internal.PreparationInput{EventID: msg.EventId, BatchID: msg.BatchId, RecipeID: msg.RecipeId, RecipeRevision: msg.RecipeRevision, Yield: yield, Unit: msg.Unit}
+	input := internal.PreparationInput{EventID: msg.EventId, BatchID: msg.BatchId, RecipeID: msg.RecipeId, RecipeRevision: msg.RecipeRevision, Yield: yield, Unit: msg.Unit, UnmeasuredRawCount: msg.UnmeasuredRawCount}
 	for _, item := range msg.Requirements {
 		amount, err := decimalx.Parse(item.GetAmount())
 		if err != nil {
@@ -328,7 +330,17 @@ func (h *connectHandler) ApplyReceiptProposal(ctx context.Context, req *connect.
 }
 
 func batchProto(batch internal.Batch) *v1.Batch {
-	return &v1.Batch{Id: batch.ID, RecipeId: batch.RecipeID, RecipeRevision: batch.RecipeRevision, YieldAmount: batch.Yield.String(), AvailableAmount: batch.Available.String(), Unit: batch.Unit}
+	out := &v1.Batch{Id: batch.ID, RecipeId: batch.RecipeID, RecipeRevision: batch.RecipeRevision, YieldAmount: batch.Yield.String(), AvailableAmount: batch.Available.String(), Unit: batch.Unit}
+	if batch.Cost != nil {
+		out.PreparationCost = costProto(batch.Cost.Summary(batch.Yield, batch.Yield))
+		out.CostPerServing = costProto(batch.Cost.Summary(decimalx.KnownInt(1), batch.Yield))
+	}
+	return out
+}
+
+func costProto(summary internal.CostSummary) *v1.PreparationCost {
+	return &v1.PreparationCost{KnownAmount: summary.KnownAmount, PricedIngredients: summary.Priced,
+		TotalIngredients: summary.Total, MixedCurrencies: summary.Mixed}
 }
 
 func toProto(workspaceID string, v internal.Event) *v1.InventoryEvent {

@@ -3,11 +3,14 @@ import json
 import io
 import sys
 import tempfile
+import threading
 import unittest
 import wave
 from unittest.mock import patch
 
+import anyio
 import numpy as np
+from fastapi import Request
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "server"))
@@ -15,24 +18,37 @@ import server as sut  # noqa: E402
 
 
 class FakeTTS:
+    vocab = {" ": 1}
+
     def list_voices(self):
         return [{"id": "s057b", "name": "Kenzie"}]
 
-    def stream(self, _text, voice=None):
+    def voice(self, voice):
         if voice not in ("kenzie", "s057b"):
             raise ValueError("unknown voice")
-        return [np.array([0.0, 0.5], dtype=np.float32), np.array([-0.5], dtype=np.float32)]
+        return {"accent": "en-gb"}, None, None
+
+    def frontend(self, _text, accent):
+        if accent != "en-gb":
+            raise ValueError("unexpected accent")
+        return [{"ipa": [2, 3]}, {"ipa": [4]}]
+
+    def _ids(self, ipa, _accent):
+        return ipa
+
+    def speak_ids(self, ids, voice=None):
+        samples = {2: 0.0, 3: 0.5, 4: -0.5}
+        return np.array([samples[item] for item in ids], dtype=np.float32)
 
 
 class ServerContractTests(unittest.TestCase):
     def setUp(self):
-        self.client = TestClient(sut.app)
+        self.client = self.enterContext(TestClient(sut.app))
         self.engine_patch = patch.object(sut, "engine", return_value=FakeTTS())
         self.engine_patch.start()
 
     def tearDown(self):
         self.engine_patch.stop()
-        self.client.close()
 
     def test_voice_list_shape(self):
         with tempfile.TemporaryDirectory() as model:
@@ -65,6 +81,50 @@ class ServerContractTests(unittest.TestCase):
         sut._write_pcm_chunks(output, [source])
         self.assertEqual(output.getvalue(), np.array([-32767, 32767], dtype="<i2").tobytes())
         np.testing.assert_array_equal(source, [-2.0, 2.0])
+
+    def test_synthesis_preserves_words_past_graph_limit(self):
+        first, second = [3] * 510, [4] * 11
+        tts = FakeTTS()
+        with patch.object(tts, "frontend", return_value=[{"ipa": first + [1] + second}]) as front, \
+                patch.object(tts, "speak_ids", wraps=tts.speak_ids) as graph, patch.object(sut, "engine", return_value=tts):
+            response = self.client.post("/v1/audio/speech", json={"input": "one long sentence", "response_format": "pcm"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.content), 2 * (len(first) + len(second)))
+        self.assertEqual([call.args[0] for call in graph.call_args_list], [first, second])
+        front.assert_called_once_with("one long sentence", "en-gb")
+
+    def test_synthesis_refuses_instead_of_cutting_an_unsplittable_span(self):
+        tts = FakeTTS()
+        with patch.object(tts, "frontend", return_value=[{"ipa": [3] * 511}]), \
+                patch.object(tts, "speak_ids", wraps=tts.speak_ids) as graph, patch.object(sut, "engine", return_value=tts):
+            response = self.client.post("/v1/audio/speech", json={"input": "one unbroken span"})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("without a word boundary", response.json()["detail"])
+        graph.assert_not_called()
+
+    def test_disconnect_stops_before_the_next_span_of_the_same_sentence(self):
+        stopped = threading.Event()
+        tts = FakeTTS()
+        with patch.object(tts, "frontend", return_value=[{"ipa": [3] * 510 + [1] + [4] * 11}]), \
+                patch.object(tts, "speak_ids", wraps=tts.speak_ids) as graph:
+            stream = sut._stream_nano(tts, "one long sentence", "kenzie", stopped)
+            self.assertEqual(len(next(stream)), 510)
+            stopped.set()
+            self.assertEqual(list(stream), [])
+        self.assertEqual(graph.call_count, 1)
+
+    def test_disconnect_discards_native_chunk_in_progress_and_does_not_request_another(self):
+        stopped = threading.Event()
+
+        def chunks():
+            yield np.array([0.5], dtype=np.float32)
+            stopped.set()
+            yield np.array([-0.5], dtype=np.float32)
+            self.fail("renderer started another sentence after disconnect")
+
+        output = io.BytesIO()
+        sut._write_pcm_chunks(output, chunks(), stopped)
+        self.assertEqual(output.getvalue(), np.array([16383], dtype="<i2").tobytes())
 
     def test_invalid_request_is_rejected(self):
         for payload in (
@@ -102,6 +162,36 @@ class ServerContractTests(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["status"], "model_missing")
         self.assertFalse(response.json()["ready"])
+
+
+class CancellationTests(unittest.TestCase):
+    def test_disconnect_removes_waiter_without_opening_the_model(self):
+        async def run():
+            async with sut.lifespan(sut.app):
+                occupied = anyio.Event()
+                release = anyio.Event()
+
+                async def hold_model():
+                    async with sut.app.state.synthesis_lock:
+                        occupied.set()
+                        await release.wait()
+
+                async def disconnect():
+                    return {"type": "http.disconnect"}
+
+                async with anyio.create_task_group() as tasks:
+                    tasks.start_soon(hold_model)
+                    await occupied.wait()
+                    conn = Request({"type": "http", "app": sut.app}, disconnect)
+                    with patch.object(sut, "engine") as engine, anyio.fail_after(1):
+                        try:
+                            result = await sut.speech(sut.SpeechRequest(input="queued speech"), conn)
+                            self.assertEqual(result.status_code, 499)
+                            engine.assert_not_called()
+                        finally:
+                            release.set()
+
+        anyio.run(run)
 
 
 if __name__ == "__main__":

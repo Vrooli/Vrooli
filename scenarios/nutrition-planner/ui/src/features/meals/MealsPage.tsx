@@ -4,7 +4,7 @@ import { RecipeIngredientSchema, RecipeMethodSchema, type Recipe } from "@vrooli
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { createRecipe, listRecipes, updateRecipe } from "../../api/recipes";
+import { createRecipe, listRecipes, setRecipeArchived, updateRecipe } from "../../api/recipes";
 import { ensureWorkspace } from "../../api/workspace";
 import { exportRecipePDF } from "../../api/portability";
 import { reviewRoutine, type RoutineCaptureReview } from "./routineCapture";
@@ -19,6 +19,7 @@ import { SourceImport, type SelectedImport } from "./SourceImport";
 import { forgetMealImport } from "./sourceImportState";
 import { MealMediaFrame } from "../media/mealMedia";
 import { CaptureMethodReview } from "./CaptureMethodReview";
+import { ComposeMeal } from "./ComposeMeal";
 import { isValidYield } from "../recipe/methodGraph";
 import "./capture.css";
 
@@ -29,10 +30,10 @@ const mealFilters = [
   ["archived", strings.meals.filterArchived],
 ] as const;
 
-function recipeStatus(t: TFunction, status: string) {
+function recipeStatus(t: TFunction, { archived, status }: Recipe) {
+  if (archived) return t(strings.meals.archivedStatus);
   if (!status || status === "draft") return t(strings.meals.draftStatus);
-  if (status === "archived") return t(strings.meals.archivedStatus);
-  if (status === "ready") return t(strings.meals.readyStatus);
+  if (status === "ready" || status === "archived") return t(strings.meals.readyStatus);
   return status.replace(/_/g, " ");
 }
 
@@ -47,7 +48,9 @@ function ingredientFromSource(line: string) {
   const amount = match?.[1];
   const unit = match?.[2]?.toLowerCase();
   const name = match?.[3];
-  return create(RecipeIngredientSchema, amount && unit && name ? {
+  // A second quantity may describe a range, alternative, or addition.
+  const continuesAmount = name && /^(?:(?:and|or|plus|to)\s+|[+/–—−-]\s*)[\p{N}.,]/iu.test(name);
+  return create(RecipeIngredientSchema, amount && unit && name && !continuesAmount ? {
     id, name, amount, unit: unit === "ml" ? "mL" : unit === "l" ? "L" : unit,
   } : { id, name: line });
 }
@@ -58,6 +61,7 @@ export function MealsPage() {
   const navigate = useNavigate();
   const captureRoute = { pathname, search, hash: "#meal-name" };
   const [searchParams, setSearchParams] = useSearchParams();
+  const composing = searchParams.get("compose") === "1";
   const query = searchParams.get("q") ?? "";
   const requestedFilter = searchParams.get("status");
   const selectedId = searchParams.get("selected");
@@ -67,6 +71,12 @@ export function MealsPage() {
   if (requestedWorkspace) recipeParams.set("workspace", requestedWorkspace);
   if (searchParams.size) recipeParams.set("return", `/meals?${searchParams}`);
   const recipeContext = recipeParams.size ? `?${recipeParams}` : "";
+  const collectionParams = new URLSearchParams(searchParams);
+  collectionParams.delete("compose");
+  const collectionRoute = { pathname, search: collectionParams.size ? `?${collectionParams}` : "" };
+  const composerParams = new URLSearchParams(collectionParams);
+  composerParams.set("compose", "1");
+  const composerRoute = { pathname, search: `?${composerParams}` };
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [name, setName] = useState("");
   const [notes, setNotes] = useState("");
@@ -78,6 +88,9 @@ export function MealsPage() {
   const [editingRecipe, setEditingRecipe] = useState<Recipe | undefined>();
   const [methods, setMethods] = useState<Recipe["methods"]>([]);
   const [exportingId, setExportingId] = useState("");
+  const [changingArchiveId, setChangingArchiveId] = useState("");
+  const [archiveNotice, setArchiveNotice] = useState("");
+  const [archiveError, setArchiveError] = useState("");
   const [routineText, setRoutineText] = useState("");
   const [routineReview, setRoutineReview] = useState<RoutineCaptureReview>();
   const [routineSaving, setRoutineSaving] = useState(false);
@@ -100,7 +113,7 @@ export function MealsPage() {
   const savedNotice = useRef<HTMLDivElement>(null);
   const savedCardHeading = useRef<HTMLHeadingElement>(null);
   const focusedSelection = useRef<string>();
-  const savedRecipe = recipes.find((recipe) => recipe.id === selectedId);
+  const savedRecipe = recipes.find((recipe) => recipe.id === selectedId && !recipe.archived);
   const focusedCapture = Boolean(editingRecipe) || hash === "#meal-name";
   const editingDraft = editingRecipe?.revision === 0n;
 
@@ -159,14 +172,32 @@ export function MealsPage() {
       const matchesQuery = !needle || [recipe.name, recipe.notes, recipe.originalText, recipe.sourceUrl,
         ...recipe.ingredients.map((ingredient) => ingredient.name), ...recipe.groups]
         .some((value) => value.toLocaleLowerCase().includes(needle));
-      const matchesStatus = statusFilter === "all" || (statusFilter === "favorites"
-        ? recipe.favorite
-        : statusFilter === "drafts"
-        ? !recipe.status || recipe.status.toLocaleLowerCase() === "draft"
-        : recipe.status.toLocaleLowerCase() === statusFilter);
+      const matchesStatus = statusFilter === "archived" ? recipe.archived : !recipe.archived && (
+        statusFilter === "all" || (statusFilter === "favorites" ? recipe.favorite : !recipe.status || recipe.status === "draft"));
       return matchesQuery && matchesStatus;
     });
   }, [recipes, query, statusFilter]);
+
+  async function changeArchive(recipe: Recipe) {
+    setChangingArchiveId(recipe.id);
+    setArchiveNotice("");
+    setArchiveError("");
+    try {
+      const updated = await setRecipeArchived(workspaceId, recipe, !recipe.archived);
+      setRecipes((current) => current.map((item) => item.id === updated.id ? updated : item));
+      setArchiveNotice(t(updated.archived ? strings.meals.archiveSuccess : strings.meals.restoreSuccess, { name: updated.name }));
+      if (selectedId === updated.id) {
+        const next = new URLSearchParams(searchParams);
+        next.delete("selected");
+        setSearchParams(next, { replace: true });
+      }
+      collectionHeading.current?.focus();
+    } catch {
+      setArchiveError(t(strings.meals.archiveError));
+    } finally {
+      setChangingArchiveId("");
+    }
+  }
 
   useEffect(() => {
     let mounted = true;
@@ -397,11 +428,23 @@ export function MealsPage() {
     </div>}
   </section>;
 
+  if (composing) {
+    return <ComposeMeal recipes={recipes} workspaceId={workspaceId} back={collectionRoute} onSaved={(recipe) => {
+      setRecipes((current) => [recipe, ...current.filter((item) => item.id !== recipe.id)]);
+      const context = new URLSearchParams({ workspace: workspaceId, return: collectionRoute.pathname + collectionRoute.search });
+      navigate(`/recipes/${encodeURIComponent(recipe.id)}/revisions/${recipe.revision}?${context}`, { replace: true });
+    }} />;
+  }
+
   return <section aria-labelledby={focusedCapture ? undefined : "meals-heading"} className="meals-page" data-capture-selection={Boolean(savedRecipe)}>
     {!focusedCapture && <>
     <header className="meals-heading">
       <div><p>{t(strings.meals.collectionEyebrow)}</p><h1 id="meals-heading" ref={collectionHeading} tabIndex={-1}>{t(strings.meals.collectionTitle)}</h1><span>{t(strings.meals.collectionHelp)}</span></div>
-      <div className="meals-collection-actions flex flex-wrap gap-2"><Link to="/meals/explore" className="inline-flex min-h-11 items-center rounded border border-app-border bg-app-surface px-4 py-2 text-app-foreground hover:bg-app-surface-muted focus-visible:outline-app-focus">{t(strings.meals.exploreMeals)}</Link><Link to={captureRoute} className="meals-add-link">{t(strings.meals.addMeal)} <span aria-hidden="true">＋</span></Link></div>
+      <div className="meals-collection-actions flex flex-wrap gap-2">
+        <Link to="/meals/explore" className="inline-flex min-h-11 items-center rounded border border-app-border bg-app-surface px-4 py-2 text-app-foreground hover:bg-app-surface-muted focus-visible:outline-app-focus">{t(strings.meals.exploreMeals)}</Link>
+        <Link to={composerRoute} className="inline-flex min-h-11 items-center rounded border border-app-border bg-app-surface px-4 py-2 text-app-foreground hover:bg-app-surface-muted focus-visible:outline-app-focus">{t(strings.mealComposition.title)}</Link>
+        <Link to={captureRoute} className="meals-add-link">{t(strings.meals.addMeal)} <span aria-hidden="true">＋</span></Link>
+      </div>
     </header>
 
     <section className="meals-collection" aria-labelledby="saved-meals-heading">
@@ -428,6 +471,8 @@ export function MealsPage() {
       </div>
       {state === "loading" && <p role="status" className="meals-empty">{t(strings.meals.loadingCollection)}</p>}
       {error && <p role="alert" className="meals-empty">{error}</p>}
+      {archiveError && <p role="alert" className="capture-notice capture-notice-error">{archiveError}</p>}
+      {archiveNotice && <p role="status" className="capture-notice">{archiveNotice}</p>}
       {state !== "loading" && state !== "error" && recipes.length === 0 && <div className="meals-empty"><span aria-hidden="true" className="meals-empty-mark">＋</span><h3>{t(strings.meals.emptyTitle)}</h3><p>{t(strings.meals.emptyHelp)}</p><Link to={captureRoute}>{t(strings.meals.captureFirst)}</Link></div>}
       {state !== "loading" && recipes.length > 0 && filteredRecipes.length === 0 && <p role="status" className="meals-empty">{query ? t(strings.meals.noQueryResults, { query }) : t(strings.meals.noFilterResults)}</p>}
       <ul className="meals-grid">{filteredRecipes.map((recipe) => <li key={recipe.id} className="meal-card" data-recently-saved={savedRecipe?.id === recipe.id || undefined} data-pending-draft={recipe.revision === 0n || undefined}>
@@ -436,7 +481,7 @@ export function MealsPage() {
           fallbackContent={<><span>{recipe.name.trim().charAt(0).toLocaleUpperCase()}</span><i /></>} />}
         <div className="meal-card-body">
           <h3 ref={savedRecipe?.id === recipe.id ? savedCardHeading : undefined} tabIndex={savedRecipe?.id === recipe.id ? -1 : undefined}>{recipe.name}</h3>
-          <div className="meal-card-meta"><span>{recipeStatus(t, recipe.status)}</span>{recipe.revision > 0n && <span>{t(strings.recipe.revision, { revision: recipe.revision.toString() })}</span>}{recipe.sourceType === "starter" && <span>{t(strings.meals.starterRecipe)}</span>}</div>
+          <div className="meal-card-meta"><span>{recipeStatus(t, recipe)}</span>{recipe.revision > 0n && <span>{t(strings.recipe.revision, { revision: recipe.revision.toString() })}</span>}{recipe.sourceType === "starter" && <span>{t(strings.meals.starterRecipe)}</span>}</div>
           <p className="meal-card-summary">{recipe.revision > 0n
             ? recipe.notes || recipe.originalText || t(strings.recipe.noNotes)
             : [
@@ -452,8 +497,12 @@ export function MealsPage() {
           {recipe.sourceUrl && <p className="meal-card-source">{t(strings.meals.sourceSaved)} <span aria-hidden="true">↗</span></p>}
           <div className="meal-card-actions">
             {recipe.revision > 0n && <Link to={`/recipes/${encodeURIComponent(recipe.id)}/revisions/${recipe.revision.toString()}${recipeContext}`}>{t(strings.meals.openRecipe)} <span aria-hidden="true">→</span></Link>}
-            <button type="button" aria-label={t(strings.meals.editRecipe, { name: recipe.name })} onClick={() => openEditor(recipe)}>{t(recipe.revision === 0n ? strings.capture.editDetails : strings.meals.edit)}</button>
+            {!recipe.archived && <button type="button" aria-label={t(strings.meals.editRecipe, { name: recipe.name })} onClick={() => openEditor(recipe)}>{t(recipe.revision === 0n ? strings.capture.editDetails : strings.meals.edit)}</button>}
             {recipe.revision > 0n && <button type="button" aria-label={t(strings.meals.downloadRecipePdf, { name: recipe.name })} onClick={() => void downloadPDF(recipe)} disabled={exportingId === recipe.id}>{exportingId === recipe.id ? t(strings.meals.exporting) : t(strings.meals.pdf)}</button>}
+            <button type="button" aria-label={t(recipe.archived ? strings.meals.restoreRecipe : strings.meals.archiveRecipe, { name: recipe.name })}
+              disabled={Boolean(changingArchiveId)} onClick={() => void changeArchive(recipe)}>
+              {t(recipe.archived ? strings.meals.restore : strings.meals.archive)}
+            </button>
           </div>
         </div>
       </li>)}</ul>
@@ -489,7 +538,8 @@ export function MealsPage() {
           <label htmlFor="meal-yield">{t(strings.capture.yield)} <span>{t(strings.capture.optional)}</span></label>
           <input id="meal-yield" aria-describedby="capture-yield-hint" aria-invalid={editingDraft && invalidYield} value={canonicalYield} inputMode="decimal" disabled={saving} onChange={(event) => setCanonicalYield(event.target.value)} placeholder={editingRecipe?.servingUnit || t(strings.capture.servings)} />
           <p id="capture-yield-hint" className="capture-field-hint">{t(editingDraft && invalidYield ? strings.recipe.positiveYield : strings.capture.canonicalYieldHelp)}</p>
-          <IngredientEditor items={ingredients} catalog={catalog} disabled={saving} onChange={setIngredients} requiredIds={requiredIngredients} summarized={editingDraft || Boolean(failedExtraction)} />
+          <IngredientEditor items={ingredients} catalog={catalog} disabled={saving} onChange={setIngredients} requiredIds={requiredIngredients}
+            summarized={editingDraft || Boolean(failedExtraction)} adapting={Boolean(editingRecipe?.adaptedFrom)} />
           {!editingRecipe && <>
             <CaptureMethodReview importedSteps={importedSource?.instructions} />
             {captureActions}

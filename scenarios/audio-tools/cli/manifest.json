@@ -2568,6 +2568,16 @@
   ],
   "omitted": [
     {
+      "service": "HostedSpeechService",
+      "method": "GetOptions",
+      "reason": "Hosted speech options are scoped to a verified LPBS consumer session. The scenario CLI does not establish that session."
+    },
+    {
+      "service": "HostedSpeechService",
+      "method": "CancelBatch",
+      "reason": "Cancellation uses the originating verified LPBS consumer session. The scenario CLI does not establish that session."
+    },
+    {
       "service": "RecordingUploadsService",
       "method": "BeginRecordingUpload",
       "reason": "Used internally by stt recording-submit to begin or resume a large file. The CLI manifest binds the command to its final SubmitRecordingJob RPC."

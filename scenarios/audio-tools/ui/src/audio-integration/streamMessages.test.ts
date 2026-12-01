@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { dispatchStreamMessage, type StreamMessageHandlers } from "@vrooli/audio-capture-browser";
+import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
+import { TranscribeStreamEventSchema } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
+import { dispatchStreamEvent, dispatchStreamMessage, voiceProtobufEvent, type StreamMessageHandlers } from "@vrooli/audio-capture-browser";
 
 function handlers(overrides: Partial<StreamMessageHandlers> = {}): StreamMessageHandlers {
   return {
@@ -17,6 +19,19 @@ function handlers(overrides: Partial<StreamMessageHandlers> = {}): StreamMessage
 }
 
 describe("dispatchStreamMessage", () => {
+  it.each([false, true])("dispatches protobuf partials with segment-local scope %s", (segmentLocal) => {
+    const onPartial = vi.fn();
+    const event = create(TranscribeStreamEventSchema, {
+      event: { case: "partial", value: { text: "hello again", segmentLocal } },
+    });
+    const decoded = fromBinary(TranscribeStreamEventSchema, toBinary(TranscribeStreamEventSchema, event));
+    const message = voiceProtobufEvent(decoded);
+    expect(message).not.toBeNull();
+    dispatchStreamEvent(message!, handlers({ onPartial }), new Set());
+    if (segmentLocal) expect(onPartial).toHaveBeenCalledExactlyOnceWith("hello again", true);
+    else expect(onPartial).toHaveBeenCalledExactlyOnceWith("hello again");
+  });
+
   it("[REQ:ATD-P0-004] forwards processed acknowledgements as durable bigint cursors", () => {
     const onStatus = vi.fn();
     const target = handlers({ onStatus });

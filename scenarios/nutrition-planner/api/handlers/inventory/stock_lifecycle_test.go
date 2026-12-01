@@ -126,7 +126,8 @@ func TestMountedBatchChangesUsePinnedRecipeAndReplayOnce(t *testing.T) {
 
 	created, err := f.client.PrepareBatch(ctx, connect.NewRequest(prepare))
 	require.NoError(t, err)
-	want := &v1.Batch{Id: "rice-batch", RecipeId: "rice-bowl", RecipeRevision: 7, YieldAmount: "4.5", AvailableAmount: "4.5", Unit: "servings"}
+	want := &v1.Batch{Id: "rice-batch", RecipeId: "rice-bowl", RecipeRevision: 7, YieldAmount: "4.5", AvailableAmount: "4.5", Unit: "servings",
+		PreparationCost: &v1.PreparationCost{TotalIngredients: 1}, CostPerServing: &v1.PreparationCost{TotalIngredients: 1}}
 	require.True(t, proto.Equal(want, created.Msg.Batch))
 	retry, err := f.client.PrepareBatch(ctx, connect.NewRequest(prepare))
 	require.NoError(t, err)

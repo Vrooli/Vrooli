@@ -4,6 +4,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -79,7 +80,7 @@ func TestNativeStreamingModelSmoke(t *testing.T) {
 			}
 		}
 		feedStartedAt := time.Now()
-		events, err := stream.AcceptPCM(wav[offset:end])
+		events, err := stream.AcceptPCM(context.Background(), wav[offset:end])
 		modelFeedCallTime += time.Since(feedStartedAt)
 		if err != nil {
 			t.Fatal(err)
@@ -99,7 +100,7 @@ func TestNativeStreamingModelSmoke(t *testing.T) {
 		}
 	}
 	inferenceDuration := time.Since(inferenceStartedAt)
-	events, err := stream.Finish()
+	events, err := stream.Finish(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,6 +131,7 @@ func TestNativeStreamingModelSmoke(t *testing.T) {
 		t.Fatalf("recognized text %q does not contain expected final text %q", text, expected)
 	}
 	assertExpectedFinalSuffix(t, text)
+	fmt.Printf("D2_COMPOSITION_SHA256=%s\n", engine.CompositionSHA256())
 }
 
 // TestNativeStreamingWebSocketSmoke covers the complete resource adapter with
@@ -315,7 +317,7 @@ func TestNativeStreamingParallelStreamsSmoke(t *testing.T) {
 				if wait := time.Until(base.Add(streamEnd)); wait > 0 {
 					time.Sleep(wait)
 				}
-				events, acceptErr := stream.AcceptPCM(wav[offset:end])
+				events, acceptErr := stream.AcceptPCM(context.Background(), wav[offset:end])
 				if acceptErr != nil {
 					result.err = acceptErr
 					results <- result
@@ -335,7 +337,7 @@ func TestNativeStreamingParallelStreamsSmoke(t *testing.T) {
 					}
 				}
 			}
-			finalEvents, finishErr := stream.Finish()
+			finalEvents, finishErr := stream.Finish(context.Background())
 			result.elapsed = time.Since(base)
 			if finishErr != nil {
 				result.err = finishErr
@@ -388,7 +390,7 @@ func TestNativeStreamingParallelStreamsSmoke(t *testing.T) {
 	}
 	engine.Close()
 	for i, stream := range streams {
-		if _, err := stream.AcceptPCM(wav[44:46]); err == nil || !strings.Contains(err.Error(), "closed") {
+		if _, err := stream.AcceptPCM(context.Background(), wav[44:46]); err == nil || !strings.Contains(err.Error(), "closed") {
 			t.Errorf("stream %d after engine close: got error %v, want closed stream", i+1, err)
 		}
 		stream.Close()
@@ -429,7 +431,7 @@ func TestNativeStreamingEngineCloseFencesActiveStreams(t *testing.T) {
 			defer workers.Done()
 			firstAccepted := false
 			for {
-				if _, acceptErr := stream.AcceptPCM(pcm); acceptErr != nil {
+				if _, acceptErr := stream.AcceptPCM(context.Background(), pcm); acceptErr != nil {
 					if !strings.Contains(acceptErr.Error(), "closed") {
 						workerErrors <- acceptErr
 					}
@@ -468,7 +470,7 @@ func TestNativeStreamingEngineCloseFencesActiveStreams(t *testing.T) {
 		t.Errorf("active stream failed unexpectedly during engine close: %v", workerErr)
 	}
 	for i, stream := range streams {
-		if _, err := stream.AcceptPCM(pcm); err == nil || !strings.Contains(err.Error(), "closed") {
+		if _, err := stream.AcceptPCM(context.Background(), pcm); err == nil || !strings.Contains(err.Error(), "closed") {
 			t.Errorf("stream %d after engine close: got error %v, want closed stream", i+1, err)
 		}
 		stream.Close()
@@ -501,13 +503,13 @@ func transcribeNativeWAV(t *testing.T, engine StreamingSTT, wav []byte) string {
 		if (end-offset)%2 != 0 {
 			end--
 		}
-		events, err := stream.AcceptPCM(wav[offset:end])
+		events, err := stream.AcceptPCM(context.Background(), wav[offset:end])
 		if err != nil {
 			t.Fatal(err)
 		}
 		appendFinal(events)
 	}
-	events, err := stream.Finish()
+	events, err := stream.Finish(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

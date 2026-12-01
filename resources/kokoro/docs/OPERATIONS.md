@@ -17,3 +17,7 @@ Do not turn `cli/main.go` into the implementation surface. Keep native lifecycle
 - Keep native acquisition, ports, and health checks declared in `resource.json`.
 - Keep mutable config and runtime state in canonical resource storage paths.
 - Prefer shared `vrooli resource ...` lifecycle behavior before adding resource-local commands.
+
+## CPU operation
+
+Set the operator's `accel_preference` to `force_cpu` to select Kokoro's CPU artifact and start without a VRAM claim. `vrooli resource acquisition explain kokoro` shows the effective preference and selected target. The resource reports healthy CPU placement once its supervised process and readiness probes agree. An automatic fallback to CPU remains visible as mode drift.

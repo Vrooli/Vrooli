@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "nutrition-planner",
   "generator": "v1.0.0",
-  "manifest_hash": "b3fec63fafd8b5aa662f7f3b268950bda1080f91855a62e7c137c04132dc994b",
+  "manifest_hash": "9b0d60e915b07b6e54c1c26deaefbbbd3ffeca044fc995533dc23abc47ba042d",
   "commands": [
     {
       "path": "recipe create",

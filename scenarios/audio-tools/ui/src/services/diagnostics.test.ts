@@ -13,15 +13,16 @@ const getLastRunRpc = vi.fn();
 const transcribeRpc = vi.fn();
 
 vi.mock("@connectrpc/connect", () => ({
-  createClient: () => ({
-    summarize: (req: unknown) => summarizeRpc(req),
+  createClient: (_schema: unknown, transport: unknown) => ({
+    summarize: (req: unknown, opts: unknown) => summarizeRpc(req, opts),
     runSuite: (req: unknown) => runSuiteRpc(req),
     getLastRun: (req: unknown) => getLastRunRpc(req),
-    transcribe: (req: unknown) => transcribeRpc(req),
+    transcribe: (req: unknown, opts: unknown) => transcribeRpc(req, opts, transport),
   }),
 }));
 
 import { summarize, runSuite, getLastSuiteRun, transcribe } from "./diagnostics";
+import { mediaTransport } from "../api/client";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -289,7 +290,7 @@ describe("transcribe", () => {
       latencyMs: 99,
     });
     const r = await transcribe(file());
-    expect(transcribeRpc).toHaveBeenCalledWith({ audio: new Uint8Array([1, 2, 3]), format: AudioFormat.WAV });
+    expect(transcribeRpc).toHaveBeenCalledWith({ audio: new Uint8Array([1, 2, 3]), format: AudioFormat.WAV }, { signal: expect.any(AbortSignal) }, mediaTransport);
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.data.text).toBe("hello");
@@ -300,6 +301,32 @@ describe("transcribe", () => {
         latencyMs: 99,
       });
     }
+  });
+
+  it("uses the same binary transport and exact source bytes for the explicit hosted operation", async () => {
+    transcribeRpc.mockResolvedValue({ text: "hosted transcript", providerTier: ProviderTier.VROOLI });
+    const source = file();
+    const operation = "00000000-0000-4000-8000-000000047505";
+    await transcribe(source, new AbortController().signal, operation);
+    expect(transcribeRpc).toHaveBeenCalledExactlyOnceWith(
+      { audio: new Uint8Array([1, 2, 3]), format: AudioFormat.WAV },
+      { signal: expect.any(AbortSignal), headers: { "X-Audio-Processing-Destination": "vrooli", "X-Audio-Operation-ID": operation } },
+      mediaTransport,
+    );
+  });
+
+  it("does not submit a file if cancellation arrives while its bytes are being read", async () => {
+    const controller = new AbortController();
+    const input = new File(["audio"], "clip.wav", { type: "audio/wav" });
+    let resolveFile!: (bytes: ArrayBuffer) => void;
+    Object.defineProperty(input, "arrayBuffer", {
+      value: () => new Promise((resolve) => { resolveFile = resolve; }),
+    });
+    const pending = transcribe(input, controller.signal);
+    controller.abort();
+    resolveFile(new Uint8Array([1, 2, 3]).buffer);
+    expect((await pending).ok).toBe(false);
+    expect(transcribeRpc).not.toHaveBeenCalled();
   });
 
   it("defaults missing JSON fields", async () => {

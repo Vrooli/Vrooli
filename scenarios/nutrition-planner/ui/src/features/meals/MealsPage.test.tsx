@@ -12,6 +12,7 @@ import { i18n } from "../../i18n";
 const listRecipes = vi.hoisted(() => vi.fn());
 const createRecipe = vi.hoisted(() => vi.fn());
 const updateRecipe = vi.hoisted(() => vi.fn());
+const setRecipeArchived = vi.hoisted(() => vi.fn());
 const getRecipeRevision = vi.hoisted(() => vi.fn());
 const exportRecipePDF = vi.hoisted(() => vi.fn());
 const getCaptureCapabilities = vi.hoisted(() => vi.fn().mockResolvedValue({}));
@@ -25,7 +26,7 @@ const runMealImport = vi.hoisted(() => vi.fn());
 const cancelMealImport = vi.hoisted(() => vi.fn());
 vi.mock("../../api/capture", () => ({ getCaptureCapabilities, extractMeal, searchFoods, reviewFood, saveFood, stageMealImport, getMealImport, runMealImport, cancelMealImport }));
 vi.mock("../../api/catalog", () => ({ listCatalogRevisions: vi.fn().mockResolvedValue([]) }));
-vi.mock("../../api/recipes", () => ({ listRecipes, createRecipe, updateRecipe, getRecipeRevision }));
+vi.mock("../../api/recipes", () => ({ listRecipes, createRecipe, updateRecipe, getRecipeRevision, setRecipeArchived }));
 vi.mock("../../api/cooking", () => ({ listCookingSessions: vi.fn().mockResolvedValue([]) }));
 vi.mock("../../api/portability", () => ({ exportRecipePDF }));
 vi.mock("../../api/workspace", () => ({ ensureWorkspace: vi.fn().mockResolvedValue({ id: "w1" }) }));
@@ -48,6 +49,64 @@ describe("MealsPage", () => {
     expect(await screen.findByText(i18n.t(strings.meals.starterRecipe))).toBeInTheDocument();
   });
   it("links the saved-meals collection to Explore", async () => { renderMeals(); expect(await screen.findByRole("link", { name: i18n.t(strings.meals.exploreMeals) })).toHaveAttribute("href", "/meals/explore"); });
+  it("moves a recipe to Archived and restores it without changing its pinned route", async () => {
+    const user = userEvent.setup();
+    const recipe = create(RecipeSchema, { id: "soup", name: "Red lentil soup", status: "ready", revision: 2n });
+    const archived = create(RecipeSchema, { ...recipe, archived: true });
+    listRecipes.mockResolvedValue([recipe]);
+    setRecipeArchived.mockResolvedValueOnce(archived).mockResolvedValueOnce(recipe);
+    renderMeals();
+
+    await user.click(await screen.findByRole("button", { name: i18n.t(strings.meals.archiveRecipe, { name: recipe.name }) }));
+    await screen.findByText(i18n.t(strings.meals.archiveSuccess, { name: recipe.name }));
+    expect(screen.queryByRole("heading", { name: recipe.name })).not.toBeInTheDocument();
+    expect(setRecipeArchived).toHaveBeenCalledWith("w1", recipe, true);
+
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.filterArchived) }));
+    expect(screen.getByRole("link", { name: i18n.t(strings.meals.openRecipe) })).toHaveAttribute("href", expect.stringContaining("/recipes/soup/revisions/2"));
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.restoreRecipe, { name: recipe.name }) }));
+    await screen.findByText(i18n.t(strings.meals.restoreSuccess, { name: recipe.name }));
+    expect(setRecipeArchived).toHaveBeenCalledWith("w1", archived, false);
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.filterAll) }));
+    expect(screen.getByRole("heading", { name: recipe.name })).toBeVisible();
+  });
+  it("keeps the selected recipe and its filter when archiving fails, then clears the saved selection on retry", async () => {
+    const user = userEvent.setup();
+    const recipe = create(RecipeSchema, { id: "soup", name: "Red lentil soup", status: "ready", favorite: true, revision: 2n });
+    const archived = create(RecipeSchema, { ...recipe, archived: true });
+    listRecipes.mockResolvedValue([recipe]);
+    setRecipeArchived.mockRejectedValueOnce(new Error("revision conflict")).mockResolvedValueOnce(archived);
+    renderMeals("/meals?status=favorites&q=lentil&selected=soup");
+
+    const archive = await screen.findByRole("button", { name: i18n.t(strings.meals.archiveRecipe, { name: recipe.name }) });
+    await user.click(archive);
+    expect(await screen.findByRole("alert")).toHaveTextContent(i18n.t(strings.meals.archiveError));
+    expect(screen.getByText(i18n.t(strings.capture.revisionSaved))).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: recipe.name })).toBeVisible();
+    expect(archive).toBeEnabled();
+
+    await user.click(archive);
+    expect(await screen.findByText(i18n.t(strings.meals.archiveSuccess, { name: recipe.name }))).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(i18n.t(strings.capture.revisionSaved))).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: recipe.name })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: i18n.t(strings.meals.collectionTitle) })).toHaveFocus();
+    expect(screen.getByRole("searchbox")).toHaveValue("lentil");
+    expect(screen.getByRole("button", { name: i18n.t(strings.explore.filter.favorites) })).toHaveAttribute("aria-pressed", "true");
+  });
+  it("opens an archived draft in the archive even when an old saved-meal link selects it", async () => {
+    const user = userEvent.setup();
+    const recipe = create(RecipeSchema, { id: "soup", name: "Red lentil soup", status: "draft", archived: true });
+    listRecipes.mockResolvedValue([recipe]);
+    renderMeals("/meals?selected=soup");
+
+    expect(await screen.findByText(i18n.t(strings.meals.noFilterResults))).toBeVisible();
+    expect(screen.queryByRole("button", { name: i18n.t(strings.meals.editRecipe, { name: recipe.name }) })).not.toBeInTheDocument();
+    expect(screen.queryByText(i18n.t(strings.capture.draftSaved))).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.filterArchived) }));
+    expect(screen.getByRole("heading", { name: recipe.name })).toBeVisible();
+    expect(screen.getByRole("button", { name: i18n.t(strings.meals.restoreRecipe, { name: recipe.name }) })).toBeEnabled();
+  });
   it("restores the saved-draft search and filter from a pinned recipe’s Meals return link", async () => {
     await i18n.changeLanguage("en");
     const user = userEvent.setup();
@@ -57,7 +116,7 @@ describe("MealsPage", () => {
     });
     listRecipes.mockResolvedValue([
       draft,
-      create(RecipeSchema, { id: "pantry-archived", name: "Sunday pantry casserole", status: "archived", revision: 1n }),
+      create(RecipeSchema, { id: "pantry-archived", name: "Sunday pantry casserole", archived: true, revision: 1n }),
       create(RecipeSchema, { id: "other-draft", name: "Winter oats", status: "draft", revision: 1n }),
     ]);
     getRecipeRevision.mockResolvedValue(draft);
@@ -99,6 +158,42 @@ describe("MealsPage", () => {
     expect(screen.getByText(i18n.t(strings.meals.noIngredients))).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: i18n.t(strings.meals.openRecipe) })).not.toBeInTheDocument();
     expect(createRecipe).toHaveBeenCalledWith(expect.objectContaining({ saveDraft: true }));
+  });
+  it("reopens a saved draft outside the active filter and validates its cooking method before publishing", async () => {
+    const user = userEvent.setup();
+    const draft = create(RecipeSchema, {
+      id: "draft-1", name: "Lentil salad", status: "draft",
+      updatedAt: { seconds: 1730000000n, nanos: 0 },
+    });
+    listRecipes.mockResolvedValue([draft]);
+    updateRecipe.mockResolvedValue(create(RecipeSchema, { ...draft, revision: 1n, status: "ready" }));
+    renderMeals("/meals?status=favorites&selected=draft-1");
+
+    await user.click(await screen.findByRole("button", { name: i18n.t(strings.meals.editRecipe, { name: draft.name }) }));
+    expect(screen.getByText(i18n.t(strings.capture.revisionRequirements))).toBeVisible();
+    await user.type(screen.getByLabelText(new RegExp(i18n.t(strings.capture.yield))), "2");
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.capture.addMethod) }));
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.capture.addStep) }));
+    await user.type(screen.getByLabelText(i18n.t(strings.capture.stepTitle)), "Finish the salad");
+    await user.type(screen.getByLabelText(i18n.t(strings.capture.instructions)), "Toss the lentils with lemon.");
+    const minutes = screen.getByLabelText(i18n.t(strings.capture.activeMinutes));
+    await user.type(minutes, "-1");
+    await user.click(screen.getByLabelText(i18n.t(strings.capture.editStep, { name: "Finish the salad" })));
+    expect(minutes).not.toBeVisible();
+
+    const publish = screen.getByRole("button", { name: i18n.t(strings.capture.publishRevision, { revision: 1 }) });
+    await user.click(publish);
+    expect(minutes).toBeVisible();
+    expect(updateRecipe).not.toHaveBeenCalled();
+    await user.clear(minutes);
+    await user.type(minutes, "1");
+    await user.click(publish);
+
+    expect(await screen.findByRole("link", { name: i18n.t(strings.capture.openRecipe) })).toHaveAttribute("href", expect.stringContaining("/recipes/draft-1/revisions/1"));
+    expect(updateRecipe).toHaveBeenCalledWith(expect.objectContaining({
+      id: draft.id, expectedRevision: 0n, draftUpdatedAt: draft.updatedAt, publishDraft: true, canonicalYield: "2",
+      methods: [expect.objectContaining({ steps: [expect.objectContaining({ instruction: "Toss the lentils with lemon.", activeMinutes: 1 })] })],
+    }));
   });
   it("preserves structured recipe evidence through a quick edit and returned revision", async () => {
     const user = userEvent.setup();
@@ -229,6 +324,30 @@ describe("Meals collection organization", () => {
     expect(screen.getByRole("heading", { name: "Saved soup" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Weeknight bowl" })).not.toBeInTheDocument();
     expect(screen.queryByText(/minutes|kcal/i)).not.toBeInTheDocument();
+  });
+  it("keeps archived drafts and favorites out of active filters and searches inside Archived", async () => {
+    const user = userEvent.setup();
+    const [draft, favorite, archived, otherArchived] = [
+      create(RecipeSchema, { id: "1", name: "Lentil draft", status: "draft" }),
+      create(RecipeSchema, { id: "2", name: "Lentil favorite", status: "ready", favorite: true, revision: 1n }),
+      create(RecipeSchema, { id: "3", name: "Lentil archive", status: "draft", favorite: true, archived: true, revision: 1n }),
+      create(RecipeSchema, { id: "4", name: "Archived oats", status: "ready", archived: true, revision: 1n }),
+    ];
+    listRecipes.mockResolvedValue([draft, favorite, archived, otherArchived]);
+    renderMeals("/meals?q=lentil");
+    const collection = await screen.findByRole("region", { name: i18n.t(strings.meals.savedMeals) });
+    const visibleMeals = () => within(collection).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
+    await within(collection).findByRole("heading", { name: draft.name });
+    expect(visibleMeals()).toEqual([draft.name, favorite.name]);
+
+    await user.click(within(collection).getByRole("button", { name: i18n.t(strings.meals.filterDrafts) }));
+    expect(visibleMeals()).toEqual([draft.name]);
+    await user.click(within(collection).getByRole("button", { name: i18n.t(strings.explore.filter.favorites) }));
+    expect(visibleMeals()).toEqual([favorite.name]);
+    await user.click(within(collection).getByRole("button", { name: i18n.t(strings.meals.filterArchived) }));
+    expect(visibleMeals()).toEqual([archived.name]);
+    await user.clear(within(collection).getByRole("searchbox"));
+    expect(visibleMeals()).toEqual([archived.name, otherArchived.name]);
   });
 });
 
@@ -497,6 +616,43 @@ describe("Recipe source imports", () => {
     expect(screen.getByRole("button", { name: i18n.t(strings.capture.sourceImport.retry) })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.saveDraft) }));
     expect(createRecipe).toHaveBeenCalledWith(expect.objectContaining({ name: "Untitled recipe", sourceUrl: url, sourceType: "url", ingredients: [] }));
+  });
+
+  it("keeps pasted compound amounts and fractions unresolved without changing the source", async () => {
+    const user = userEvent.setup();
+    const sourceLines = [
+      "1.5 cups lentils",
+      "1.5 cups or 2 cups rolled barley",
+      "1.5 cups + 2 tbsp oat flour",
+      "1.5 cups to 2 cups broth",
+      "1/3 cup rye",
+      "½ cup farro",
+      "1 cup 2% milk",
+    ];
+    const originalText = ["# Lentil soup", "Ingredients:", ...sourceLines].join("\n");
+    const notesSource = { sourceName: "Pasted notes", sourceKind: "notes", originalText };
+    stageMealImport.mockResolvedValue({ ...staged, ...notesSource });
+    runMealImport.mockResolvedValue({
+      ...ready, ...notesSource,
+      proposal: { ...ready.proposal, ingredients: sourceLines.map((sourceLine) => ({ sourceLine })) },
+    });
+    createRecipe.mockResolvedValue(create(RecipeSchema, { id: "draft-soup", name: "Lentil soup" }));
+    renderMeals();
+    await user.type(await screen.findByLabelText(i18n.t(strings.meals.mealNotes)), originalText);
+    await user.click(screen.getByText(i18n.t(strings.capture.sourceImport.title)));
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.capture.sourceImport.reviewNotes) }));
+    await user.click(await screen.findByRole("button", { name: i18n.t(strings.capture.useSelected) }));
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.saveDraft) }));
+
+    expect(createRecipe).toHaveBeenCalledWith(expect.objectContaining({
+      sourceType: "notes",
+      originalText,
+      ingredients: [
+        expect.objectContaining({ name: "lentils", amount: "1.5", unit: "cups" }),
+        ...sourceLines.slice(1, -1).map((name) => expect.objectContaining({ name, amount: "", unit: "" })),
+        expect.objectContaining({ name: "2% milk", amount: "1", unit: "cup" }),
+      ],
+    }));
   });
 
   it("stages a selected text attachment and leaves its structure pending review", async () => {

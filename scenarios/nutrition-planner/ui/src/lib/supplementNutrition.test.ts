@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { SupplementSchedule } from "../api/supplement";
 import { catalogRevisionReference, scheduledSupplementNutrients } from "./supplementNutrition";
 
-const schedule = (productRevisionId: string, dose: string, doseUnit = "IU"): SupplementSchedule => ({ id: "s1", revision: 2n, productRevisionId, dose, doseUnit, weekdays: [1], startDate: "2026-10-01", endDate: "", paused: false, confirmed: true, createdAt: "" });
+const schedule = (productRevisionId: string, dose: string, doseUnit = "IU"): SupplementSchedule => ({ id: "s1", revision: 2n, productRevisionId, dose, doseUnit, localTimes: [], weekdays: [1], startDate: "2026-10-01", endDate: "", paused: false, confirmed: true, createdAt: "" });
 const product = (amount: string, basis: string, basisUnit = "IU") => create(CatalogRevisionSchema, { id: "vitamin-d", revision: 3n, name: "Vitamin D", productName: "Vitamin D3", servingQuantity: "1000", servingUnit: "IU", nutrients: [create(NutrientValueSchema, { nutrientId: "vitamin_d", amount, unit: "mcg", basis, basisUnit, evidence: "label", sourceRef: "label:v3" })] });
 
 describe("scheduled supplement nutrient evidence", () => {

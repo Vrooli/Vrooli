@@ -32,6 +32,57 @@ import (
 
 const retainedTestModel = "sherpa-onnx/streaming-zipformer-en-2023-06-26-int8-composition"
 
+type nativeTurnCapture struct {
+	captureStreamTransport
+	ctx    context.Context
+	onSend func(*sttv1.TranscribeStreamEvent)
+}
+
+func (s *nativeTurnCapture) Receive() (*sttv1.TranscribeStreamRequest, error) {
+	<-s.ctx.Done()
+	return nil, s.ctx.Err()
+}
+
+func (s *nativeTurnCapture) Send(event *sttv1.TranscribeStreamEvent) error {
+	s.onSend(event)
+	return s.captureStreamTransport.Send(event)
+}
+
+func TestRetainedNativeAttachmentDoesNotResendRetiredPartial(t *testing.T) {
+	start := &sttv1.StreamStart{}
+	ledger, err := session.New(session.Config{SessionID: "segment-scope", ResumeToken: "fixture", MaxBytes: 1024})
+	require.NoError(t, err)
+	_, err = ledger.BindNativeRoute(session.NativeRoute{EngineID: "test", ModelID: "fixture", StartContract: nativeStartContract(start)})
+	require.NoError(t, err)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	turn := &nativeTurn{ctx: ctx, cancel: cancel, ledger: ledger, idle: time.Second, finished: make(chan struct{})}
+	require.NoError(t, turn.Send(protoSessionStatus(&sttchain.SessionStatusEvent{State: "accepted"})))
+	require.NoError(t, turn.Send(protoPartial(&sttchain.PartialEvent{Text: "retired preview", SegmentLocal: true})))
+	committed := session.Segment{ID: "1", Text: "committed text", EndSample: 1600}
+	stream := &nativeTurnCapture{ctx: ctx, onSend: func(event *sttv1.TranscribeStreamEvent) {
+		switch {
+		case event.GetSessionStatus().GetState() == "accepted":
+			// The writer has already snapshotted the previous partial.
+			// Commit while it sends acceptance, then publish the new preview.
+			_, err := ledger.Commit(committed)
+			require.NoError(t, err)
+			require.NoError(t, turn.Send(protoNativeCommit(committed, 1)))
+			require.NoError(t, turn.Send(protoPartial(&sttchain.PartialEvent{Text: "next preview", SegmentLocal: true})))
+		case event.GetPartial().GetText() == "next preview":
+			require.NoError(t, turn.Send(protoDone(&sttchain.DoneEvent{FinalText: committed.Text})))
+			turn.complete(nil)
+		}
+	}}
+	require.NoError(t, turn.attach(ctx, stream, start))
+	require.Len(t, stream.events, 4)
+	require.Equal(t, "accepted", stream.events[0].GetSessionStatus().GetState())
+	require.Equal(t, "committed text", stream.events[1].GetSegment().GetText())
+	require.Equal(t, "next preview", stream.events[2].GetPartial().GetText())
+	require.Equal(t, "committed text", stream.events[3].GetDone().GetFinalText())
+	require.Nil(t, turn.partial)
+}
+
 func TestRetainedNativeOwnerCrossesWebSocketAndConnect(t *testing.T) {
 	t.Setenv("AUDIO_SHERPA_MODEL_ID", retainedTestModel)
 	model, ok := modelcatalog.Default().ByEngineModelID("sherpa-streaming", retainedTestModel)

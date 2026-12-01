@@ -20,8 +20,10 @@ const (
 	Provider = "sopro-tts"
 	Model    = "sopro-v2-turbo-voice-cloning"
 
-	approvalLifetime = 2 * time.Minute
-	maxApprovals     = 64
+	approvalLifetime    = 2 * time.Minute
+	maxApprovals        = 64
+	maxAttemptsPerOwner = 64
+	maxAttempts         = 1024
 )
 
 var (
@@ -73,15 +75,22 @@ type consentScope interface {
 type approval[S consentScope] struct {
 	human     approver
 	scope     S
+	attempt   string
 	expiresAt time.Time
 	timer     *time.Timer
 	cancel    context.CancelFunc
+}
+
+type approvalAttempt struct {
+	human approver
+	id    string
 }
 
 type authority[S consentScope] struct {
 	mu        sync.Mutex
 	clock     func() time.Time
 	approvals map[[sha256.Size]byte]*approval[S]
+	attempts  map[approvalAttempt]time.Time
 	closed    bool
 }
 
@@ -90,6 +99,10 @@ func newAuthority[S consentScope]() *authority[S] {
 }
 
 func (a *authority[S]) approve(ctx context.Context, scope S) (Receipt, error) {
+	return a.approveAttempt(ctx, scope, "")
+}
+
+func (a *authority[S]) approveAttempt(ctx context.Context, scope S, attempt string) (Receipt, error) {
 	now := a.clock()
 	who, err := human(ctx, now)
 	if err != nil {
@@ -108,11 +121,23 @@ func (a *authority[S]) approve(ctx context.Context, scope S) (Receipt, error) {
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if ctx.Err() != nil {
+		return Receipt{}, ctx.Err()
+	}
 	if a.closed || len(a.approvals) >= maxApprovals {
 		return Receipt{}, ErrBusy
 	}
+	if attempt != "" {
+		seen, err := a.markAttempt(now, approvalAttempt{who, attempt})
+		if err != nil {
+			return Receipt{}, err
+		}
+		if seen {
+			return Receipt{}, ErrConsent
+		}
+	}
 	expires := now.Add(approvalLifetime)
-	grant := &approval[S]{human: who, scope: scope, expiresAt: expires}
+	grant := &approval[S]{human: who, scope: scope, attempt: attempt, expiresAt: expires}
 	grant.timer = time.AfterFunc(approvalLifetime, func() {
 		a.mu.Lock()
 		defer a.mu.Unlock()
@@ -120,6 +145,52 @@ func (a *authority[S]) approve(ctx context.Context, scope S) (Receipt, error) {
 	})
 	a.approvals[key] = grant
 	return Receipt{Token: token, ExpiresAt: expires}, nil
+}
+
+// revokeAttempt closes an approval even if the client never received its
+// bearer token. A canceled attempt is fenced if its POST reaches us later.
+func (a *authority[S]) revokeAttempt(ctx context.Context, attempt string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	now := a.clock()
+	who, err := human(ctx, now)
+	if err != nil || a.closed || attempt == "" {
+		return ErrConsent
+	}
+	if _, err := a.markAttempt(now, approvalAttempt{who, attempt}); err != nil {
+		return err
+	}
+	for key, grant := range a.approvals {
+		if grant.human == who && grant.attempt == attempt {
+			a.remove(key)
+		}
+	}
+	return nil
+}
+
+// markAttempt keeps admitted and canceled IDs through the same lifetime as
+// the grant, including after commit or receipt-based revoke. The caller owns
+// the lock. It never reports a cancellation for an ID it could not fence.
+func (a *authority[S]) markAttempt(now time.Time, key approvalAttempt) (bool, error) {
+	ownerCount := 0
+	for prior, expires := range a.attempts {
+		if !now.Before(expires) {
+			delete(a.attempts, prior)
+		} else if prior.human == key.human {
+			ownerCount++
+		}
+	}
+	if _, exists := a.attempts[key]; exists {
+		return true, nil
+	}
+	if ownerCount >= maxAttemptsPerOwner || len(a.attempts) >= maxAttempts {
+		return false, ErrBusy
+	}
+	if a.attempts == nil {
+		a.attempts = make(map[approvalAttempt]time.Time)
+	}
+	a.attempts[key] = now.Add(approvalLifetime)
+	return false, nil
 }
 
 func receiptKey(token string) ([sha256.Size]byte, error) {
@@ -200,4 +271,5 @@ func (a *authority[S]) close() {
 	for key := range a.approvals {
 		a.remove(key)
 	}
+	clear(a.attempts)
 }

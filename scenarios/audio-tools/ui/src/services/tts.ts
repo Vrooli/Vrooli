@@ -2,11 +2,13 @@ import { createClient } from "@connectrpc/connect";
 import { ProviderTier, ResponseFormat } from "@vrooli/proto-types/audio-tools/v1/common/common_pb";
 import { ProviderState } from "@vrooli/proto-types/audio-tools/v1/shared/shared_pb";
 import { TTSService } from "@vrooli/proto-types/audio-tools/v1/tts/tts_pb";
-import { transport } from "../api/client";
+import { mediaTransport, transport } from "../api/client";
+import { hostedSpeechHeaders, normalizeHostedSpeechError } from "./hostedSpeech";
 import { tryCall, type Result } from "./result";
 import { normalizeConnectError } from "./settings";
 
 const client = createClient(TTSService, transport);
+const synthesisClient = createClient(TTSService, mediaTransport);
 
 function providerTierLabel(t: ProviderTier): string {
   switch (t) {
@@ -36,13 +38,16 @@ export interface SynthesizeResult {
   latencyMs: number;
 }
 
-export async function synthesize(text: string, voice: string, speed = 1.0, format = "wav"): Promise<Result<SynthesizeResult>> {
+export async function synthesize(text: string, voice: string, speed = 1.0, format = "wav", signal?: AbortSignal, hostedOperation?: string): Promise<Result<SynthesizeResult>> {
   return tryCall(async () => {
     let resp;
     try {
-      resp = await client.synthesize({ text, voice, speed, responseFormat: responseFormatFromString(format) });
+      resp = await synthesisClient.synthesize(
+        { text, voice, speed, responseFormat: responseFormatFromString(format) },
+        hostedOperation ? { signal, headers: hostedSpeechHeaders(hostedOperation) } : { signal },
+      );
     } catch (e) {
-      throw normalizeConnectError(e);
+      throw normalizeHostedSpeechError(e, hostedOperation);
     }
     return {
       audio: resp.audio,

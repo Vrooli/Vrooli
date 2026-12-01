@@ -42,6 +42,7 @@ type connectHandler struct {
 	restorer    internalPortability.Restorer
 	coverage    *internalNutrition.CoverageService
 	costs       internalCost.Repository
+	projectPrep preparationProjector
 	historyDB   database.SQLTxExecutor
 	logger      *log.Logger
 }
@@ -83,6 +84,19 @@ func (h *connectHandler) groceryDemand(ctx context.Context, workspaceID string, 
 	return internalShopping.PurchaseDemand(ctx, workspaceID, draft, stock)
 }
 
+func (h *connectHandler) groceryExportLines(ctx context.Context, workspaceID string, demand internalPlanning.Draft, fromDate, toDate string) ([]internalShopping.Line, map[string]bool, error) {
+	checked, err := h.shopping.Checked(ctx, workspaceID)
+	if err != nil {
+		return nil, nil, err
+	}
+	evidence := internalShopping.Evidence{}
+	if h.historyDB != nil && h.costs != nil {
+		evidence = internalShopping.Evidence{Inventory: inventory.NewSQLiteRepository(h.historyDB), Costs: h.costs, Now: time.Now}
+	}
+	lines, _, _, err := internalShopping.ProjectDemand(ctx, h.recipes, workspaceID, demand, checked, fromDate, toDate, evidence)
+	return lines, checked, err
+}
+
 func (h *connectHandler) ExportGroceriesCSV(ctx context.Context, req *connect.Request[v1.ExportGroceriesCSVRequest]) (*connect.Response[v1.ExportGroceriesCSVResponse], error) {
 	ownerSubject := internalWorkspace.LocalOwnerSubject
 	if req.Msg.WorkspaceId == "" {
@@ -116,26 +130,20 @@ func (h *connectHandler) ExportGroceriesCSV(ctx context.Context, req *connect.Re
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	recipes, err := internalShopping.LoadSelectedRecipes(ctx, h.recipes, req.Msg.WorkspaceId, draft)
+	lines, checked, err := h.groceryExportLines(ctx, req.Msg.WorkspaceId, draft, "", "")
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	checked, err := h.shopping.Checked(ctx, req.Msg.WorkspaceId)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
-	}
-	lines := internalShopping.Derive(draft, recipes, checked)
 	manual, err := h.shopping.ManualList(ctx, req.Msg.WorkspaceId)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	lines = append(lines, manual.Active...)
 	manual.Aisles.Sort(lines)
-	rows := make([]internalPortability.GroceryRow, 0, len(lines))
-	for _, line := range lines {
-		rows = append(rows, internalPortability.GroceryRow{Key: line.Key, Label: line.Label, Need: line.Need, Stock: line.Stock, Missing: line.Missing, PackageCount: line.PackageCount, Price: line.Price, Checked: checked[line.Key]})
+	for i := range lines {
+		lines[i].Checked = checked[lines[i].Key]
 	}
-	content, err := internalPortability.GroceriesCSV(rows)
+	content, err := internalPortability.GroceriesCSV(lines)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -205,6 +213,8 @@ func (h *connectHandler) ExportWorkspace(ctx context.Context, req *connect.Reque
 	targets := []internalNutrition.Target{}
 	intakeEvents := []internalNutrition.IntakeEvent{}
 	supplementSchedules := []internalSupplement.Schedule{}
+	var supplementIntakes []internalSupplement.Intake
+	var catalogRevisions []catalog.Revision
 	if h.targets != nil {
 		targets, err = h.targets.List(ctx, req.Msg.WorkspaceId)
 		if err != nil {
@@ -217,7 +227,7 @@ func (h *connectHandler) ExportWorkspace(ctx context.Context, req *connect.Reque
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
 	}
-	if h.supplements != nil {
+	if h.supplements != nil && h.historyDB == nil {
 		current, listErr := h.supplements.List(ctx, req.Msg.WorkspaceId)
 		if listErr != nil {
 			return nil, connect.NewError(connect.CodeInternal, listErr)
@@ -240,6 +250,7 @@ func (h *connectHandler) ExportWorkspace(ctx context.Context, req *connect.Reque
 			return nil, connect.NewError(connect.CodeInternal, historyErr)
 		}
 		shoppingState, stock, cooking = native.Shopping, native.Stock, native.Cooking
+		supplementSchedules, supplementIntakes, catalogRevisions = native.SupplementSchedules, native.SupplementIntakes, native.CatalogRevisions
 	} else if h.shopping != nil {
 		portableShopping, ok := h.shopping.(internalShopping.PortableRepository)
 		if !ok {
@@ -262,21 +273,22 @@ func (h *connectHandler) ExportWorkspace(ctx context.Context, req *connect.Reque
 			}
 		}
 	}
-	var catalogRevisions []catalog.Revision
 	var mealIntakes []internalNutrition.MealIntake
 	if h.coverage != nil {
-		revisions, listErr := h.coverage.Catalog.List(ctx, owned.ID)
-		if listErr != nil {
-			return nil, connect.NewError(connect.CodeInternal, listErr)
+		if h.historyDB == nil {
+			revisions, listErr := h.coverage.Catalog.List(ctx, owned.ID)
+			if listErr != nil {
+				return nil, connect.NewError(connect.CodeInternal, listErr)
+			}
+			catalogRevisions = append([]catalog.Revision{}, revisions...)
 		}
 		logged, listErr := h.coverage.MealIntakes.List(ctx, owned.ID, "0001-01-01", "9999-12-31")
 		if listErr != nil {
 			return nil, connect.NewError(connect.CodeInternal, listErr)
 		}
-		catalogRevisions = append([]catalog.Revision{}, revisions...)
 		mealIntakes = append([]internalNutrition.MealIntake{}, logged...)
 	}
-	content, err := internalPortability.Workspace(internalPortability.WorkspaceSnapshot{ID: owned.ID, Name: owned.Name, Revision: owned.Revision, Recipes: items, RecipeHistory: history, PlanRevision: planRevision, PlanJSON: planJSON, Shopping: shoppingState, NutritionTargets: targets, Profile: portableProfile, IntakeEvents: intakeEvents, SupplementSchedules: supplementSchedules, CatalogRevisions: catalogRevisions, MealIntakes: mealIntakes, Stock: stock, Cooking: cooking})
+	content, err := internalPortability.Workspace(internalPortability.WorkspaceSnapshot{ID: owned.ID, Name: owned.Name, Revision: owned.Revision, Recipes: items, RecipeHistory: history, PlanRevision: planRevision, PlanJSON: planJSON, Shopping: shoppingState, NutritionTargets: targets, Profile: portableProfile, IntakeEvents: intakeEvents, SupplementSchedules: supplementSchedules, SupplementIntakes: supplementIntakes, CatalogRevisions: catalogRevisions, MealIntakes: mealIntakes, Stock: stock, Cooking: cooking})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -598,21 +610,32 @@ func (h *connectHandler) ExportWeeklyPDF(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	options := internalPortability.WeeklyPrintOptions{PageSize: req.Msg.PageSize, Scope: scope, AllMeals: draft.Occurrences}
+	if h.projectPrep != nil {
+		start, end := fromDate, toDate
+		if start == "" {
+			start, end = "0001-01-01", "9999-12-31"
+		}
+		options.Prep, err = h.projectPrep(ctx, req.Msg.WorkspaceId, draft.Occurrences, start, end)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+	}
 	if fromDate != "" {
 		outsideScope := func(date string) bool { return date < fromDate || date > toDate }
-		draft.Occurrences = slices.DeleteFunc(draft.Occurrences, func(meal internalPlanning.Occurrence) bool { return outsideScope(meal.Date) })
+		draft.Occurrences = slices.DeleteFunc(slices.Clone(draft.Occurrences), func(meal internalPlanning.Occurrence) bool { return outsideScope(meal.Date) })
 		draft.Unresolved = slices.DeleteFunc(draft.Unresolved, func(item internalPlanning.Unresolved) bool { return outsideScope(item.Date) })
-		groceryDraft.Occurrences = slices.DeleteFunc(groceryDraft.Occurrences, func(meal internalPlanning.Occurrence) bool { return outsideScope(meal.Date) })
 	}
-	items, err := internalShopping.LoadSelectedRecipes(ctx, h.recipes, req.Msg.WorkspaceId, groceryDraft)
+	lines, _, err := h.groceryExportLines(ctx, req.Msg.WorkspaceId, groceryDraft, fromDate, toDate)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	checked, err := h.shopping.Checked(ctx, req.Msg.WorkspaceId)
+	manual, err := h.shopping.ManualList(ctx, req.Msg.WorkspaceId)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	content, err := internalPortability.WeeklyPDFWithScope(draft, internalShopping.Derive(groceryDraft, items, checked), req.Msg.PageSize, scope)
+	manual.Aisles.Sort(lines)
+	content, err := internalPortability.WeeklyPDFWithOptions(draft, lines, options)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}

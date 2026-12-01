@@ -23,6 +23,7 @@ func batchSynthesisFixtureRoute(provider *batchSynthesisFixture) internalrouting
 	return internalrouting.PrivateBatchSynthesisRoute{
 		Provider: batchSynthesisFixtureProvider, Model: batchSynthesisFixtureModel,
 		MaxCostMicros: (internalrouting.PrivateBatchSynthesisMaxUnits + batchSynthesisUnitsPerMicro - 1) / batchSynthesisUnitsPerMicro,
+		Presets:       []string{internalrouting.PrivateBatchSynthesisVoice},
 		Synthesizer:   provider,
 	}
 }
@@ -31,7 +32,7 @@ type batchSynthesisFixture struct {
 	dispatchCount atomic.Int64
 }
 
-func (fixture *batchSynthesisFixture) SynthesizeBatch(ctx context.Context, operationID string, input internalrouting.PrivateBatchSynthesisInput) (internalrouting.PrivateBatchSynthesisResult, error) {
+func (fixture *batchSynthesisFixture) SynthesizeBatch(ctx context.Context, operationID string, _ int64, input internalrouting.PrivateBatchSynthesisInput) (internalrouting.PrivateBatchSynthesisResult, error) {
 	fixture.dispatchCount.Add(1)
 	units := utf8.RuneCountInString(input.Text)
 	switch {
@@ -64,6 +65,12 @@ func batchSynthesisFixtureWAV(text string, units int, speed float64) []byte {
 	const rate = internalrouting.PrivateBatchSynthesisRate
 	const headerSize = 44
 	samples := 1920 + int(float64(units*24)/speed)
+	switch text {
+	case "maximum preset clip":
+		samples = ((2 << 20) - headerSize) / 2
+	case "oversize preset clip":
+		samples = ((2<<20)-headerSize)/2 + 1
+	}
 	audio := make([]byte, headerSize+samples*2)
 	order := binary.LittleEndian
 	copy(audio, "RIFF")

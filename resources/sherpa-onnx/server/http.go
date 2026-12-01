@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -74,6 +75,7 @@ func newHandlerWithEncoderStreamingAndSpeaker(engine TTS, encoder Encoder, strea
 		mux.Handle("/v1/profiles", speaker)
 		mux.Handle("/v1/profiles/", speaker)
 		mux.Handle("/v1/verify", speaker)
+		mux.Handle("/v1/verify-batch", speaker)
 		mux.Handle("/v1/extract", speaker)
 		mux.Handle("/v1/info", speaker)
 		mux.Handle("/ready", speaker)
@@ -204,6 +206,34 @@ type streamControlMessage struct {
 	Type string `json:"type"`
 }
 
+type streamFrame struct {
+	opcode  byte
+	payload []byte
+}
+
+// Audio Tools grants eight unprocessed binary messages per connection. Allow
+// one additional control message so a graceful end can follow a full window.
+const streamReceiveWindow = 9
+
+func readStreamFrames(conn *wsConn, frames chan<- streamFrame, cancel context.CancelFunc) {
+	defer cancel()
+	defer conn.close()
+	for {
+		opcode, payload, err := conn.readMessage()
+		if err != nil {
+			return
+		}
+		select {
+		case frames <- streamFrame{opcode: opcode, payload: payload}:
+		default:
+			// Continuing after dropping PCM would give a false processed cursor.
+			// Cancel the decoder and close the connection if a sender overruns
+			// the receive window.
+			return
+		}
+	}
+}
+
 func (h *speechHandler) stream(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		w.WriteHeader(http.StatusMethodNotAllowed)
@@ -251,15 +281,36 @@ func (h *speechHandler) stream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	ctx, cancel := context.WithCancel(r.Context())
+	frames := make(chan streamFrame, streamReceiveWindow)
+	readerDone := make(chan struct{})
+	go func() {
+		defer close(readerDone)
+		readStreamFrames(conn, frames, cancel)
+	}()
+	defer func() {
+		cancel()
+		_ = conn.close()
+		<-readerDone
+	}()
+
 	processed := 0
 	for {
-		opcode, payload, err = conn.readMessage()
-		if err != nil {
+		var frame streamFrame
+		select {
+		case <-ctx.Done():
+			return
+		case frame = <-frames:
+		}
+		if ctx.Err() != nil {
 			return
 		}
-		switch opcode {
+		switch frame.opcode {
 		case 0x2:
-			events, err := stream.AcceptPCM(payload)
+			events, err := stream.AcceptPCM(ctx, frame.payload)
+			if ctx.Err() != nil {
+				return
+			}
 			if err != nil {
 				streamError(conn, err)
 				return
@@ -273,7 +324,7 @@ func (h *speechHandler) stream(w http.ResponseWriter, r *http.Request) {
 			}
 		case 0x1:
 			var control streamControlMessage
-			if err := json.Unmarshal(payload, &control); err != nil {
+			if err := json.Unmarshal(frame.payload, &control); err != nil {
 				streamError(conn, fmt.Errorf("invalid control message"))
 				return
 			}
@@ -281,7 +332,10 @@ func (h *speechHandler) stream(w http.ResponseWriter, r *http.Request) {
 				streamError(conn, fmt.Errorf("unsupported control message %q", control.Type))
 				return
 			}
-			events, err := stream.Finish()
+			events, err := stream.Finish(ctx)
+			if ctx.Err() != nil {
+				return
+			}
 			if err != nil {
 				streamError(conn, err)
 				return

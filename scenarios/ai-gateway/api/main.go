@@ -28,9 +28,11 @@ import (
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
+	"github.com/vrooli/api-core/lpbsbatch"
 	"github.com/vrooli/api-core/preflight"
 	apiserver "github.com/vrooli/api-core/server"
 	monetization "github.com/vrooli/vrooli/packages/monetization-go"
+	inferenceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference/inference_v1connect"
 	_ "modernc.org/sqlite"
 
 	catalogH "ai-gateway/handlers/catalog"
@@ -222,7 +224,7 @@ func loadPrivateFeatures(root string) ([]internalrouting.PrivateFeature, monetiz
 	return privateAIFeatures, owners
 }
 
-func buildGatewayServer(db *database.RoutedDB, consentStore *privacyconsent.Store, measuresModule module.Module, inferenceRepository inference.Repository, roleCatalog rolecatalog.RoleCatalog, privateAIFeatures []internalrouting.PrivateFeature, rightsSource internalrouting.RightsContextSource, lpbsConsumerProvider *internalidentity.LPBSConsumerProvider, resourceRunner providers.CommandRunner) http.Handler {
+func buildGatewayServer(db *database.RoutedDB, consentStore *privacyconsent.Store, measuresModule module.Module, inferenceRepository inference.Repository, roleCatalog rolecatalog.RoleCatalog, privateAIFeatures []internalrouting.PrivateFeature, rightsSource internalrouting.RightsContextSource, lpbsConsumerProvider *internalidentity.LPBSConsumerProvider, resourceRunner providers.CommandRunner, speechRoute internalrouting.PrivateBatchSpeechRoute, synthesisRoute internalrouting.PrivateBatchSynthesisRoute) http.Handler {
 	routeEvidenceRepository := internalrouting.NewSQLRepository(db.Primary())
 	profileCatalog, profileCatalogErr := loadProfileCatalog(repoRoot())
 	if profileCatalogErr != nil {
@@ -245,18 +247,20 @@ func buildGatewayServer(db *database.RoutedDB, consentStore *privacyconsent.Stor
 		}),
 		measuresModule,
 		routingH.Module(routingH.Deps{
-			DB:                  db.Primary(),
-			Service:             internalrouting.NewSQLService(db.Primary(), providers.NewDefaultAdapters(resourceRunner), internalrouting.WithRightsContextSource(rightsSource), internalrouting.WithRemoteConsentVerifier(consentStore)),
-			MediaExecutor:       internalrouting.NewResourceOpenRouterMediaExecutor(nil),
-			ProviderDecisionHub: internalrouting.NewDefaultProviderDecisionHubClient(),
-			PrivatePolicy:       internalrouting.NewResourcePrivatePolicyService(db.Primary(), privateAIFeatures, internalrouting.NewDefaultProviderDecisionHubClient()),
-			CreditAssertions:    lpbsConsumerProvider,
+			DB:                    db.Primary(),
+			Service:               internalrouting.NewSQLService(db.Primary(), providers.NewDefaultAdapters(resourceRunner), internalrouting.WithRightsContextSource(rightsSource), internalrouting.WithRemoteConsentVerifier(consentStore)),
+			MediaExecutor:         internalrouting.NewResourceOpenRouterMediaExecutor(nil),
+			ProviderDecisionHub:   internalrouting.NewDefaultProviderDecisionHubClient(),
+			PrivatePolicy:         internalrouting.NewResourcePrivatePolicyService(db.Primary(), privateAIFeatures, internalrouting.NewDefaultProviderDecisionHubClient()),
+			CreditAssertions:      lpbsConsumerProvider,
+			PrivateBatchSpeech:    speechRoute,
+			PrivateBatchSynthesis: synthesisRoute,
 		}),
 	)
 	return srv.Handler()
 }
 
-func buildRootHandler(db *database.RoutedDB, consentStore *privacyconsent.Store, apiHandler http.Handler) http.Handler {
+func buildRootHandler(db *database.RoutedDB, consentStore *privacyconsent.Store, apiHandler http.Handler, speechBudget time.Duration) http.Handler {
 	// Top-level mux that mounts the API handler plus, when in development
 	// mode, the dev-only RoutingService used by test-genie to install a
 	// runtime test DB pool without restarting this scenario.
@@ -266,6 +270,21 @@ func buildRootHandler(db *database.RoutedDB, consentStore *privacyconsent.Store,
 	rootMux.Handle("/api/v1/ai/privacy-consent", consentHandler)
 	rootMux.Handle("/api/v1/ai/privacy-consent/", consentHandler)
 
+	// Run can outlive the ordinary API write deadline, especially when a
+	// CPU-only worker needs most of its role budget. Keep the request
+	// cancellable and allow the terminal result or timeout to reach callers.
+	runHandler, err := apiserver.WithOperationBudget(apiHandler, rolecatalog.MaxRoleTimeout*inference.MaxValidationAttempts)
+	if err != nil {
+		panic(err)
+	}
+	rootMux.Handle("POST "+inferenceconnect.InferenceServiceRunProcedure, runHandler)
+	if speechBudget > 0 {
+		batchHandler, err := apiserver.WithOperationBudget(apiHandler, speechBudget)
+		if err != nil {
+			panic(err)
+		}
+		rootMux.Handle("POST "+internalrouting.PrivateBatchSpeechPath, batchHandler)
+	}
 	rootMux.Handle("/", apiHandler)
 
 	// apihttp.TestModeMiddleware reads X-Vrooli-Test-Mode: 1 and marks the
@@ -330,6 +349,10 @@ func main() {
 	if preflight.Run(preflight.Config{ScenarioName: "ai-gateway"}) {
 		return
 	}
+	speechRoute, synthesisRoute, err := internalrouting.LoadHostedSpeechRoutes(context.Background(), os.Getenv(lpbsbatch.HostedSpeechPolicyPathEnv), providers.ResolveProviderKey)
+	if err != nil {
+		log.Fatalf("invalid hosted speech configuration: %v", err)
+	}
 	db := openGatewayDatabase()
 	consentStore, measuresModule := initializeConsentAndMeasures(db)
 	rightsSource := rightsContextSource()
@@ -344,6 +367,7 @@ func main() {
 	inferenceRepository, roleCatalog := loadInferenceRuntime(db, consentStore, rightsSource, resourceRunner)
 	lpbsConsumerProvider := internalidentity.NewLPBSConsumerProvider(os.Getenv("LPBS_CONSUMER_TOKEN_ISSUER"))
 	privateFeatures, _ := loadPrivateFeatures(repoRoot())
-	apiHandler := buildGatewayServer(db, consentStore, measuresModule, inferenceRepository, roleCatalog, privateFeatures, rightsSource, lpbsConsumerProvider, resourceRunner)
-	serveGateway(db, buildRootHandler(db, consentStore, apiHandler), lpbsConsumerProvider)
+	apiHandler := buildGatewayServer(db, consentStore, measuresModule, inferenceRepository, roleCatalog, privateFeatures, rightsSource, lpbsConsumerProvider, resourceRunner, speechRoute, synthesisRoute)
+	speechBudget := max(speechRoute.WorkTimeout, synthesisRoute.WorkTimeout)
+	serveGateway(db, buildRootHandler(db, consentStore, apiHandler, speechBudget), lpbsConsumerProvider)
 }

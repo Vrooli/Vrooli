@@ -57,7 +57,7 @@ describe("AudioOpsPanel (transcode)", () => {
         sampleRate: 0,
         channels: 0,
         bitrate: 0,
-      }),
+      }, { signal: expect.any(AbortSignal) }),
     );
     expect(
       await screen.findByRole("link", { name: new RegExp(strings.diagnostics.audioOps.download, "i") }),

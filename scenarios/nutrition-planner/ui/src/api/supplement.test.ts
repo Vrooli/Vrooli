@@ -4,7 +4,7 @@ import { scheduleAppliesOnLocalDate, type SupplementSchedule } from "./supplemen
 
 const schedule: SupplementSchedule = {
   id: "s1", revision: 1n, productRevisionId: "product:p:1", dose: "2", doseUnit: "capsule",
-  weekdays: [0], startDate: "2026-10-04", endDate: "2026-10-04", paused: false, confirmed: true, createdAt: "",
+  localTimes: [], weekdays: [0], startDate: "2026-10-04", endDate: "2026-10-04", paused: false, confirmed: true, createdAt: "",
 };
 
 describe("scheduleAppliesOnLocalDate", () => {

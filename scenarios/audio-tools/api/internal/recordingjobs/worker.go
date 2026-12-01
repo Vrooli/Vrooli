@@ -61,9 +61,10 @@ func (w Worker) Run(ctx context.Context) {
 	poll := time.NewTicker(w.Poll)
 	defer poll.Stop()
 	for ctx.Err() == nil {
-		work, err := w.Repository.Claim(ctx, time.Now(), w.Lease)
+		now := time.Now()
+		work, err := w.Repository.Claim(ctx, now, w.Lease)
 		if err == nil {
-			w.runAttempt(ctx, work)
+			w.runAttempt(ctx, work, now.Add(w.Lease))
 			continue
 		}
 		w.report(ctx, err)
@@ -75,32 +76,28 @@ func (w Worker) Run(ctx context.Context) {
 	}
 }
 
-func (w Worker) runAttempt(ctx context.Context, work Work) {
+func (w Worker) runAttempt(ctx context.Context, work Work, leaseUntil time.Time) {
+	if !time.Now().Before(leaseUntil) {
+		return
+	}
 	attemptCtx, cancel := context.WithTimeout(ctx, w.Timeout)
-	renewed := make(chan struct{})
+	leaseLost := make(chan bool, 1)
 	go func() {
-		defer close(renewed)
-		ticker := time.NewTicker(w.Lease / 3)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-attemptCtx.Done():
-				return
-			case <-ticker.C:
-				if err := w.Repository.Renew(attemptCtx, work, time.Now(), w.Lease); err != nil {
-					w.report(attemptCtx, err)
-					cancel()
-					return
-				}
-			}
+		lost := w.maintainLease(attemptCtx, work, leaseUntil)
+		if lost {
+			cancel()
 		}
+		leaseLost <- lost
 	}()
 	result, failure := w.Transcribe(attemptCtx, work)
 	if errors.Is(attemptCtx.Err(), context.DeadlineExceeded) {
 		result, failure = nil, "transcription_timeout"
 	}
 	cancel()
-	<-renewed
+	if <-leaseLost {
+		// The next claim will use the last durable checkpoint.
+		return
+	}
 	writeCtx, stopWrite := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 	defer stopWrite()
 	if ctx.Err() != nil {
@@ -108,6 +105,44 @@ func (w Worker) runAttempt(ctx context.Context, work Work) {
 		return
 	}
 	w.report(writeCtx, w.Repository.Finish(writeCtx, work, result, failure, time.Now()))
+}
+
+// maintainLease retries transient renewal failures while the known lease still
+// authorizes work. A definitive loss or expiry stops the attempt.
+func (w Worker) maintainLease(ctx context.Context, work Work, expires time.Time) bool {
+	interval := w.Lease / 3
+	timer := time.NewTimer(min(interval, time.Until(expires)))
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-timer.C:
+		}
+
+		now := time.Now()
+		if !now.Before(expires) {
+			return true
+		}
+		renewCtx, cancel := context.WithDeadline(ctx, expires)
+		err := w.Repository.Renew(renewCtx, work, now, w.Lease)
+		cancel()
+		if ctx.Err() != nil {
+			return false
+		}
+		if errors.Is(err, ErrLeaseLost) {
+			return true
+		}
+
+		delay := interval
+		if err == nil {
+			expires = now.Add(w.Lease)
+		} else {
+			w.report(ctx, err)
+			delay = min(w.Poll, interval)
+		}
+		timer.Reset(min(delay, time.Until(expires)))
+	}
 }
 
 func (w Worker) report(ctx context.Context, err error) {

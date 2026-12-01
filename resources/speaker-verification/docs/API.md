@@ -60,6 +60,16 @@ container formats torchaudio cannot read directly, then resamples to 16 kHz mono
 before embedding. The audio-tools browser embed sends WebM/Opus, which is
 handled by the ffmpeg path.
 
+On CPU, enrollment and verification share one serial queue while extraction
+uses a separate serial queue. Each queue admits up to four requests, including
+the active one. Both queues share one speaker encoder and use it one at a
+time. On other devices, all three operations share a serial queue with eight
+slots. A full queue returns HTTP 503. A disconnected client still waiting
+for its turn skips inference. Verification and extraction read the current
+profile when the request reaches the model worker.
+Readiness and profile metadata remain available while model work runs. The
+reported request duration includes time waiting for inference.
+
 ## Endpoints
 
 ### Readiness
@@ -77,8 +87,10 @@ Liveness/readiness probe used by the managed-service lifecycle.
 }
 ```
 
-`model_loaded` is `false` until the first embedding request triggers the
-one-time model load/download; the service is still considered ready (`200`).
+`/ready` returns HTTP 503 during model warmup or when either required storage
+directory is unavailable. It returns HTTP 200 once the embedding model and voice
+activity detector are loaded and both directories are writable. Queue
+saturation does not change readiness.
 
 ### Info
 
@@ -197,7 +209,7 @@ array (`clip_id`, `label`, `voiced_seconds`, `audio_seconds`,
 | Field | Type | Notes |
 |---|---|---|
 | `profile_id` | string | Must reference an enrolled profile (404 if missing) |
-| `threshold` | float string | Score threshold; `matched = score >= threshold` (default `0.5`) |
+| `threshold` | finite float string | Score threshold; `matched = score >= threshold` (default `0.5`) |
 | `audio` | file | Clip to verify |
 
 ```json
@@ -230,6 +242,29 @@ when the model is loaded, `energy` when it fell back).
 When the clip carries too little voiced audio, the response is still `200` but
 `sufficient` is `false`, `score` is `0.0`, and `matched` is `false` — do not
 treat the zero as a real low match.
+
+### Verify against multiple profiles
+
+**POST** `/v1/verify-batch` (`multipart/form-data`)
+
+| Field | Type | Notes |
+|---|---|---|
+| `profile_ids` | JSON array encoded as a form string | 2–32 ordered string IDs, such as `["alice","bob","alice"]` |
+| `threshold` | finite float string | Shared threshold for all profiles (default `0.5`) |
+| `audio` | file | One clip shared by all comparisons |
+
+The response is HTTP 200 with a `results` array of the same length and order
+as `profile_ids`. Each entry contains the same fields as `/v1/verify`, or
+`null` for an unknown profile or blank ID. Duplicate IDs retain their original
+positions and receive the same result. Surrounding whitespace is ignored.
+Nonblank IDs are limited to 250 UTF-8 bytes and cannot contain path separators
+or NUL. Malformed arrays, invalid IDs or thresholds, empty audio, and decode
+errors return HTTP 400. A full inference queue returns HTTP 503.
+
+The resource reads profiles when the request begins inference and computes the
+voiced embedding once. When every ID is missing or blank, it returns only nulls
+without decoding or embedding audio. Each non-null entry's `duration_ms`
+measures elapsed request work, including the shared inference.
 
 ### Extract (Target-Speaker Extraction)
 

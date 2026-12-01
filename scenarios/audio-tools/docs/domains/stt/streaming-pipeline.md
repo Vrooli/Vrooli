@@ -409,6 +409,12 @@ A streaming session emits two classes of event:
   low-rate, buffering them losslessly is cheap; a producer must never drop a
   durable to relieve pressure — it drops/coalesces partials instead.
 
+A partial with `segment_local` describes the active recognizer segment. The
+segment that commits it retires that preview. A coalescer or reconnect replay
+must drop any cached preview whose segment has already committed. The next
+segment may start with the same words as earlier committed text. Untagged
+partials may cover a rolling window that extends beyond the next commit.
+
 **Why this closes the wedge.** The failure this pipeline previously suffered was
 a fully-synchronous, tiny-buffer chain across two WebSocket hops: a slow browser
 consumer back-pressured every hop until the kyutai decode loop stopped consuming

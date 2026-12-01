@@ -21,7 +21,9 @@ var Endpoints = []module.EndpointDescriptor{{
 		Reason: module.RESTReasonOpsProbe,
 		Note:   "Read-only integration availability probe for the browser handoff.",
 		ProtoPayloads: &module.RESTProtoPayloads{
+			Request:  module.RESTPayload{Transport: "none", Conformance: "none"},
 			Response: module.RESTPayload{Transport: "json", Conformance: "external_shape"},
+			Error:    module.RESTPayload{Transport: "none", Conformance: "none"},
 		},
 	},
 }}

@@ -401,10 +401,10 @@ func TestWhisperCheckerBoundsNativeModelContextWithoutSkippingInference(t *testi
 		code                                                        int
 		want                                                        Status
 	}{
-		{"native succeeds", "whisper.cpp", "64", "json", "0", http.StatusOK, StatusAvailable},
+		{"native succeeds", "whisper.cpp", "16", "json", "0", http.StatusOK, StatusAvailable},
 		{"legacy", "", "", "", "", http.StatusOK, StatusAvailable},
-		{"native rejects context hint", "whisper.cpp", "64", "json", "0", http.StatusUnprocessableEntity, StatusUnavailable},
-		{"native inference unavailable", "whisper.cpp", "64", "json", "0", http.StatusServiceUnavailable, StatusUnavailable},
+		{"native rejects context hint", "whisper.cpp", "16", "json", "0", http.StatusUnprocessableEntity, StatusUnavailable},
+		{"native inference unavailable", "whisper.cpp", "16", "json", "0", http.StatusServiceUnavailable, StatusUnavailable},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			probe := make(chan struct{}, 1)

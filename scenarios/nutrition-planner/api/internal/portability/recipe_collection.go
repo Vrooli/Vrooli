@@ -19,7 +19,7 @@ func restoreRecipeCollection(ctx context.Context, tx *sql.Tx, envelope Export, h
 		if err := json.Unmarshal(record.Data, &metadata); err != nil {
 			return err
 		}
-		if !metadata.Favorite && metadata.Origin == nil && metadata.Curated == nil {
+		if !metadata.Favorite && metadata.Origin == nil && metadata.Curated == nil && metadata.Archived == nil {
 			continue
 		}
 		var origin recipe.Origin
@@ -43,6 +43,11 @@ func restoreRecipeCollection(ctx context.Context, tx *sql.Tx, envelope Export, h
 		}
 		if metadata.Curated != nil {
 			if err := storeCuratedRecipeSource(ctx, tx, id, metadata.Curated); err != nil {
+				return err
+			}
+		}
+		if metadata.Archived != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO recipe_archives(recipe_id,archived) VALUES(?,?)`, id, *metadata.Archived); err != nil {
 				return err
 			}
 		}

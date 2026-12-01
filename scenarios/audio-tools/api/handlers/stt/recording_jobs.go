@@ -27,7 +27,7 @@ type recordingJobHandler struct {
 }
 
 func (h recordingJobHandler) SubmitRecordingJob(ctx context.Context, req *connect.Request[sttv1.SubmitRecordingJobRequest]) (*connect.Response[sttv1.RecordingJob], error) {
-	owner, err := h.owner(ctx)
+	owner, err := h.owner(ctx, req.Header().Get(recordinguploads.OwnerScopeHeader))
 	if err != nil {
 		return nil, err
 	}
@@ -75,15 +75,15 @@ func (h recordingJobHandler) SubmitRecordingJob(ctx context.Context, req *connec
 }
 
 func (h recordingJobHandler) GetRecordingJob(ctx context.Context, req *connect.Request[sttv1.GetRecordingJobRequest]) (*connect.Response[sttv1.RecordingJob], error) {
-	owner, err := h.owner(ctx)
+	owner, err := h.owner(ctx, req.Header().Get(recordinguploads.OwnerScopeHeader))
 	if err != nil {
 		return nil, err
 	}
 	return recordingJobResponse(h.runtime.Repository.Get(ctx, owner, req.Msg.GetJobId()))
 }
 
-func (h recordingJobHandler) ListRecordingJobs(ctx context.Context, _ *connect.Request[sttv1.ListRecordingJobsRequest]) (*connect.Response[sttv1.ListRecordingJobsResponse], error) {
-	owner, err := h.owner(ctx)
+func (h recordingJobHandler) ListRecordingJobs(ctx context.Context, req *connect.Request[sttv1.ListRecordingJobsRequest]) (*connect.Response[sttv1.ListRecordingJobsResponse], error) {
+	owner, err := h.owner(ctx, req.Header().Get(recordinguploads.OwnerScopeHeader))
 	if err != nil {
 		return nil, err
 	}
@@ -99,11 +99,13 @@ func (h recordingJobHandler) ListRecordingJobs(ctx context.Context, _ *connect.R
 		}
 		response.Jobs = append(response.Jobs, status.Msg)
 	}
-	return recordingNoStore(response), nil
+	reply := recordingNoStore(response)
+	reply.Header().Set(recordinguploads.OwnerScopeHeader, h.runtime.Repository.OwnerScope(owner))
+	return reply, nil
 }
 
 func (h recordingJobHandler) CancelRecordingJob(ctx context.Context, req *connect.Request[sttv1.CancelRecordingJobRequest]) (*connect.Response[sttv1.RecordingJob], error) {
-	owner, err := h.owner(ctx)
+	owner, err := h.owner(ctx, req.Header().Get(recordinguploads.OwnerScopeHeader))
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +113,7 @@ func (h recordingJobHandler) CancelRecordingJob(ctx context.Context, req *connec
 }
 
 func (h recordingJobHandler) RetryRecordingJob(ctx context.Context, req *connect.Request[sttv1.RetryRecordingJobRequest]) (*connect.Response[sttv1.RecordingJob], error) {
-	owner, err := h.owner(ctx)
+	owner, err := h.owner(ctx, req.Header().Get(recordinguploads.OwnerScopeHeader))
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +122,7 @@ func (h recordingJobHandler) RetryRecordingJob(ctx context.Context, req *connect
 	return recordingJobResponse(job, err)
 }
 
-func (h recordingJobHandler) owner(ctx context.Context) (string, error) {
+func (h recordingJobHandler) owner(ctx context.Context, expectedScope string) (string, error) {
 	owner, ok := recordinguploads.OwnerKey(ctx)
 	if !ok {
 		return "", connect.NewError(connect.CodeUnauthenticated, errors.New("sign in to manage recordings"))
@@ -130,6 +132,9 @@ func (h recordingJobHandler) owner(ctx context.Context) (string, error) {
 	}
 	if h.runtime == nil {
 		return "", connect.NewError(connect.CodeUnavailable, errors.New("recording job service is not configured"))
+	}
+	if expectedScope != "" && !recordinguploads.MatchesOwnerScope(expectedScope, h.runtime.Repository.OwnerScope(owner)) {
+		return "", connect.NewError(connect.CodePermissionDenied, errors.New("recording owner changed"))
 	}
 	return owner, nil
 }

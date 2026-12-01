@@ -105,7 +105,7 @@ export function CookSessionPage() {
   const [resetSelection, setResetSelection] = useState<Timer>();
   const resettingTimer = useRef(false);
   const closeStepList = useCallback(() => setStepListOpen(false), []);
-  useDialogFocusTrap(stepListOpen && !wideCook, closeStepList, "[data-cook-step-list]");
+  useDialogFocusTrap(stepListOpen && !wideCook, closeStepList, "[data-cook-step-list] [role=dialog]");
   useEffect(() => {
     if (wideCook) closeStepList();
   }, [wideCook, closeStepList]);
@@ -187,7 +187,7 @@ export function CookSessionPage() {
   const { now, timers } = timerSync;
   const resetTimer = timers?.find((timer) => resetSelection?.id === timer.id && resetSelection.startedAt === timer.startedAt &&
     resetSelection.pausedAt === timer.pausedAt && resetSelection.durationSeconds === timer.durationSeconds);
-  useDialogFocusTrap(Boolean(resetTimer), closeResetTimer, "[data-cook-timer-reset]");
+  useDialogFocusTrap(Boolean(resetTimer), closeResetTimer, "[data-cook-timer-reset] [role=dialog]");
   const timerBlocked = saving || timerSync.busy || timerSync.conflict || online && (timerSync.clockUncertain || Boolean(timerSync.draft));
   const timerCards = (timers ?? []).map((timer) => {
     const remaining = Math.max(0, Number(timer.durationSeconds) - timerSecondsElapsed(timer, now));
@@ -212,7 +212,7 @@ export function CookSessionPage() {
       return itemId && unit && amount ? [{ itemId, amount, unit }] : [];
     });
     return { workspaceId, batchId: `cook-session:${sessionKey}`, eventId: `cook-yield:${sessionKey}`, recipeId,
-      recipeRevision, yieldAmount: proposedYield, unit: proposedUnit, requirements };
+      recipeRevision, yieldAmount: proposedYield, unit: proposedUnit, requirements, unmeasuredRawCount: stockIngredients.length - requirements.length };
   }, [workspaceId, sessionKey, recipeId, recipeRevision, proposedYield, proposedUnit, stockIngredients, rawAmounts]);
   const { review, refresh, markStale } = useBatchPreparation(
     online && !kitchenBatch && (finished || !yieldIncompatible && !yieldNeedsReview) ? batchInput : undefined,

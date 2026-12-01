@@ -127,12 +127,16 @@ func BuildChains(
 	byokRegistries byok.Registries,
 	logger logx.Logger,
 ) Chains {
-	// Keep the owned hosted tier in the same composition root as Local and
-	// BYOK. The clients currently report unavailable until the shared gateway
-	// contract is deployed, but wiring them here makes that state observable
-	// and prevents the enable flag from becoming a dead configuration knob.
-	lpbsSTT := sttchain.NewVrooliProvider(lpbsclients.NewSTTClient(env.LPBSBaseURL))
-	lpbsTTS := ttschain.NewVrooliProvider(lpbsclients.NewTTSClient(env.LPBSBaseURL))
+	sttClient := lpbsclients.NewSTTClient(env.LPBSBaseURL)
+	if env.hostedSpeech.BatchSTT {
+		sttClient = lpbsclients.NewSTTBatchClient(env.LPBSBaseURL)
+	}
+	ttsClient := lpbsclients.NewTTSClient(env.LPBSBaseURL)
+	if len(env.hostedSpeech.PresetVoices) > 0 {
+		ttsClient = lpbsclients.NewTTSPresetBatchClient(env.LPBSBaseURL, env.hostedSpeech.PresetVoices)
+	}
+	lpbsSTT := sttchain.NewVrooliProvider(sttClient)
+	lpbsTTS := ttschain.NewVrooliProvider(ttsClient)
 	lpbsSummarize := summarizechain.NewVrooliProvider(lpbsclients.NewSummarizeClient(env.LPBSBaseURL))
 	// Local-tier engines share the Local tier but are distinct providers
 	// resolved per-session by StreamStart.EngineID. Whisper (batch) also

@@ -25,6 +25,7 @@ type PreparationInput struct {
 	Yield                      decimalx.Decimal
 	Unit                       string
 	Requirements               []Event
+	UnmeasuredRawCount         int32
 }
 
 type PreparationReviewRepository interface {
@@ -38,6 +39,8 @@ type PreparationPreview struct {
 	Coverage        *planning.PreparedCoverage
 	RecipeName      string
 	AlreadyRecorded bool
+	Cost            *PreparationCost
+	Yield           decimalx.Decimal
 }
 
 type PreparationStockChange struct {
@@ -62,23 +65,23 @@ func (r *sqliteRepository) PreviewBatchPreparation(ctx context.Context, workspac
 		return PreparationPreview{}, err
 	}
 	defer tx.Rollback()
-	read := &sqliteRepository{db: tx}
-	existing, replay, err := read.existingPreparation(ctx, workspaceID, input.EventID, batch, raw)
+	read := &sqliteRepository{db: tx, prices: r.prices}
+	existing, replay, err := read.existingPreparation(ctx, workspaceID, input.EventID, batch, raw, input.UnmeasuredRawCount)
 	if err != nil {
 		return PreparationPreview{}, err
 	}
 	if replay {
 		batch = existing
 	}
-	return read.projectBatchPreparation(ctx, workspaceID, input.EventID, batch, raw, replay)
+	return read.projectBatchPreparation(ctx, workspaceID, input.EventID, batch, raw, input.UnmeasuredRawCount, replay)
 }
 
-func (r *sqliteRepository) projectBatchPreparation(ctx context.Context, workspaceID, eventID string, batch Batch, raw []Event, replay bool) (PreparationPreview, error) {
+func (r *sqliteRepository) projectBatchPreparation(ctx context.Context, workspaceID, eventID string, batch Batch, raw []Event, unmeasured int32, replay bool) (PreparationPreview, error) {
 	events, err := r.listEvents(ctx, workspaceID)
 	if err != nil {
 		return PreparationPreview{}, err
 	}
-	preview := PreparationPreview{AlreadyRecorded: replay}
+	preview := PreparationPreview{AlreadyRecorded: replay, Cost: batch.Cost, Yield: batch.Yield}
 	evidence := preparationEvidence{WorkspaceID: workspaceID, EventID: eventID, Batch: batch}
 	if !replay {
 		evidence.Requirements = slices.Clone(raw)
@@ -86,6 +89,11 @@ func (r *sqliteRepository) projectBatchPreparation(ctx context.Context, workspac
 			evidence.Requirements[i].CreatedAt = time.Time{}
 		}
 		preview.StockChanges, evidence.StockEvents = projectPreparationStock(raw, events)
+		preview.Cost, err = r.preparationCost(ctx, workspaceID, raw, evidence.StockEvents, unmeasured)
+		if err != nil {
+			return PreparationPreview{}, err
+		}
+		evidence.Batch.Cost = preview.Cost
 	}
 	if source, linked := plannedBatchSource(batch.ID); linked {
 		tx, ok := r.db.(*sql.Tx)
@@ -190,21 +198,19 @@ func projectPreparationStock(raw, events []Event) ([]PreparationStockChange, []E
 		amount := units.ConvertDecimal(req.Amount, req.Unit, row.Unit)
 		row.Used, _ = decimalx.Add(row.Used, amount)
 	}
-	stock, unknown, evidence := preparationStock(events, items, false)
+	stock, evidence := projectRawStock(events, items, false)
 	for i := range changes {
 		row := &changes[i]
-		if !unknown[row.ItemID] {
-			row.Before = knownPreparationStock(stock[row.ItemID], row.Unit)
-		}
+		row.Before = stock.Amount(row.ItemID, row.Unit)
 	}
 	for _, req := range raw {
 		delta, _ := req.StockDelta()
-		addPreparationStock(stock, req.ItemID, req.Unit, delta)
+		addPreparationStock(stock.balances, req.ItemID, req.Unit, delta)
 	}
 	for i := range changes {
 		row := &changes[i]
 		if !row.Before.IsUnknown() {
-			row.After = knownPreparationStock(stock[row.ItemID], row.Unit)
+			row.After = stock.Amount(row.ItemID, row.Unit)
 		}
 	}
 	return changes, evidence
@@ -213,18 +219,86 @@ func projectPreparationStock(raw, events []Event) ([]PreparationStockChange, []E
 // ExactRawStock uses the same lot and movement semantics as preparation.
 // An estimated lot, unresolved quantity or incompatible nonzero unit prevents an exact total.
 func ExactRawStock(events []Event, item, unit string) decimalx.Decimal {
-	stock, unknown, _ := preparationStock(events, map[string]bool{item: true}, true)
-	if unknown[item] {
-		return decimalx.Unknown
-	}
-	return knownPreparationStock(stock[item], unit)
+	return ProjectRawStock(events, map[string]bool{item: true}, true).Amount(item, unit)
 }
 
-func preparationStock(events []Event, items map[string]bool, exact bool) (map[string]map[string]decimalx.Decimal, map[string]bool, []Event) {
-	stock := make(map[string]map[string]decimalx.Decimal)
-	unknown := make(map[string]bool)
+// RawStock is the current balance by ingredient and compatible unit.
+type RawStock struct {
+	balances map[string]map[string]decimalx.Decimal
+	unknown  map[string]bool
+}
+
+// ProjectRawStock resolves the current lots and movements for the requested items.
+// With exact set, estimated lots also make a total unknown.
+func ProjectRawStock(events []Event, items map[string]bool, exact bool) RawStock {
+	stock, _ := projectRawStock(events, items, exact)
+	return stock
+}
+
+// Amount sums the current lots and movements in the requested unit.
+func (stock RawStock) Amount(item, unit string) decimalx.Decimal {
+	if stock.unknown[item] {
+		return decimalx.Unknown
+	}
+	return amountInUnit(stock.balances[item], unit)
+}
+
+// Acquisitions and assertions describe the evidence for individual lots.
+// Prepared use, waste, and corrections are separate signed stock movements.
+type stockLot struct{ item, lot string }
+
+func preparationEvidenceLot(event Event) (stockLot, bool) {
+	lot := stockLot{event.ItemID, event.LotID}
+	switch event.Kind {
+	case Assertion, Purchase:
+		if lot.lot == "" {
+			lot.lot = event.ID
+		}
+		return lot, true
+	case PurchaseReversal:
+		// Older reversals without a lot ID can only be replayed as a debit.
+		return lot, lot.lot != ""
+	default:
+		return stockLot{}, false
+	}
+}
+
+func addPreparationStock(stock map[string]map[string]decimalx.Decimal, item, unit string, delta decimalx.Decimal) {
+	balances := stock[item]
+	if balances == nil {
+		balances = make(map[string]decimalx.Decimal)
+		stock[item] = balances
+	}
+	unit = strings.ToLower(strings.TrimSpace(unit))
+	total, exists := balances[unit]
+	if !exists {
+		total = decimalx.KnownInt(0)
+	}
+	balances[unit], _ = decimalx.Add(total, delta)
+}
+
+func amountInUnit(balances map[string]decimalx.Decimal, targetUnit string) decimalx.Decimal {
+	if len(balances) == 0 {
+		return decimalx.Unknown
+	}
+	sum := decimalx.KnownInt(0)
+	for unit, balance := range balances {
+		converted := units.ConvertDecimal(balance, unit, targetUnit)
+		if converted.IsUnknown() {
+			if !balance.IsZero() {
+				return decimalx.Unknown
+			}
+			continue
+		}
+		sum, _ = decimalx.Add(sum, converted)
+	}
+	return sum
+}
+
+func projectRawStock(events []Event, items map[string]bool, exact bool) (RawStock, []Event) {
+	stock := RawStock{balances: make(map[string]map[string]decimalx.Decimal), unknown: make(map[string]bool)}
 	var evidence []Event
-	lots := make(map[string]Event)
+	lots := make(map[stockLot]Event)
 	for _, event := range events {
 		_, contributes := event.StockDelta()
 		if !contributes || !items[event.ItemID] {
@@ -248,60 +322,10 @@ func preparationStock(events []Event, items map[string]bool, exact bool) (map[st
 			}
 		}
 		if delta.IsUnknown() || exact && event.AmountMode == AmountEstimated {
-			unknown[event.ItemID] = true
+			stock.unknown[event.ItemID] = true
 			continue
 		}
-		addPreparationStock(stock, event.ItemID, event.Unit, delta)
+		addPreparationStock(stock.balances, event.ItemID, event.Unit, delta)
 	}
-	return stock, unknown, evidence
-}
-
-// Acquisitions and assertions describe the evidence for individual lots.
-// Prepared use, waste, and corrections are separate signed stock movements.
-func preparationEvidenceLot(event Event) (string, bool) {
-	switch event.Kind {
-	case Assertion, Purchase:
-		if event.LotID == "" {
-			return event.ID, true
-		}
-		return event.LotID, true
-	case PurchaseReversal:
-		// Older reversals without a lot ID can only be replayed as a debit.
-		return event.LotID, event.LotID != ""
-	default:
-		return "", false
-	}
-}
-
-func addPreparationStock(stock map[string]map[string]decimalx.Decimal, item, unit string, delta decimalx.Decimal) {
-	balances := stock[item]
-	if balances == nil {
-		balances = make(map[string]decimalx.Decimal)
-		stock[item] = balances
-	}
-	unit = strings.ToLower(strings.TrimSpace(unit))
-	total, exists := balances[unit]
-	if !exists {
-		total = decimalx.KnownInt(0)
-	}
-	balances[unit], _ = decimalx.Add(total, delta)
-}
-
-func knownPreparationStock(balances map[string]decimalx.Decimal, targetUnit string) decimalx.Decimal {
-	var sum decimalx.Decimal
-	for unit, balance := range balances {
-		converted := units.ConvertDecimal(balance, unit, targetUnit)
-		if converted.IsUnknown() {
-			if !balance.IsZero() {
-				return decimalx.Unknown
-			}
-			continue
-		}
-		if sum.IsUnknown() {
-			sum = converted
-		} else {
-			sum, _ = decimalx.Add(sum, converted)
-		}
-	}
-	return sum
+	return stock, evidence
 }

@@ -89,7 +89,7 @@ type StderrRunner interface {
 
 // writerRunner streams structured FFmpeg output without retaining the report.
 type writerRunner interface {
-	RunToWriter(ctx context.Context, name string, stdout io.Writer, args ...string) error
+	RunToWriter(ctx context.Context, name string, stdin []byte, stdout io.Writer, args ...string) error
 }
 
 type execRunner struct{}
@@ -136,8 +136,11 @@ func (execRunner) RunWithStderr(ctx context.Context, name string, stdin []byte, 
 	return output, stderr.Bytes(), nil
 }
 
-func (execRunner) RunToWriter(ctx context.Context, name string, stdout io.Writer, args ...string) error {
+func (execRunner) RunToWriter(ctx context.Context, name string, stdin []byte, stdout io.Writer, args ...string) error {
 	cmd := exec.CommandContext(ctx, name, args...)
+	if stdin != nil {
+		cmd.Stdin = bytes.NewReader(stdin)
+	}
 	var stderr nativeDiagnostics
 	cmd.Stdout, cmd.Stderr = stdout, &stderr
 	if err := cmd.Run(); err != nil {
@@ -146,7 +149,7 @@ func (execRunner) RunToWriter(ctx context.Context, name string, stdout io.Writer
 	return nil
 }
 
-func runFfmpegToWriter(ctx context.Context, stdout io.Writer, args ...string) error {
+func runFfmpegToWriter(ctx context.Context, stdin []byte, stdout io.Writer, args ...string) error {
 	if !hasFfmpeg() {
 		return ErrFFmpegMissing
 	}
@@ -156,10 +159,10 @@ func runFfmpegToWriter(ctx context.Context, stdout io.Writer, args ...string) er
 	full := append(ffmpegBaseArgsAt("error"), args...)
 	var err error
 	if r, ok := DefaultRunner.(writerRunner); ok {
-		err = r.RunToWriter(ctx, "ffmpeg", stdout, full...)
+		err = r.RunToWriter(ctx, "ffmpeg", stdin, stdout, full...)
 	} else {
 		var report []byte
-		report, err = DefaultRunner.Run(ctx, "ffmpeg", nil, full...)
+		report, err = DefaultRunner.Run(ctx, "ffmpeg", stdin, full...)
 		if err == nil {
 			_, err = stdout.Write(report)
 		}
@@ -379,36 +382,61 @@ func ChangeSpeed(ctx context.Context, audio []byte, speed float64) ([]byte, erro
 // CompleteStreamedWAV replaces the open-ended RIFF lengths ffmpeg and PyAV
 // use for pipes. Other formats and finite WAV files pass through.
 func CompleteStreamedWAV(wav []byte) error {
-	if len(wav) < 12 || string(wav[:4]) != "RIFF" || string(wav[8:12]) != "WAVE" || binary.LittleEndian.Uint32(wav[4:8]) != math.MaxUint32 {
+	if !isRIFFWAV(wav) || binary.LittleEndian.Uint32(wav[4:8]) != math.MaxUint32 {
 		return nil
 	}
 	if uint64(len(wav)-8) > math.MaxUint32 {
 		return fmt.Errorf("%w: transformed WAV exceeds RIFF size limit", ErrFfmpegExec)
 	}
+	data, err := findWAVData(wav)
+	if err != nil {
+		return err
+	}
+	available := uint64(len(wav) - data.offset - 8)
+	if available == 0 || data.size == 0 {
+		return fmt.Errorf("%w: WAV has no audio samples", ErrFfmpegExec)
+	}
+	if data.size == math.MaxUint32 {
+		binary.LittleEndian.PutUint32(wav[data.offset+4:data.offset+8], uint32(available))
+	} else if uint64(data.size) > available {
+		return fmt.Errorf("%w: invalid WAV data chunk size", ErrFfmpegExec)
+	}
+	binary.LittleEndian.PutUint32(wav[4:8], uint32(len(wav)-8))
+	return nil
+}
+
+func isRIFFWAV(wav []byte) bool {
+	return len(wav) >= 12 && string(wav[:4]) == "RIFF" && string(wav[8:12]) == "WAVE"
+}
+
+type wavData struct {
+	offset     int
+	size       uint32
+	sampleRate uint32
+	blockAlign uint16
+}
+
+func findWAVData(wav []byte) (wavData, error) {
+	var data wavData
 	for offset := 12; offset+8 <= len(wav); {
 		tag := string(wav[offset : offset+4])
 		chunkSize := binary.LittleEndian.Uint32(wav[offset+4 : offset+8])
 		if tag == "data" {
-			available := uint64(len(wav) - offset - 8)
-			if available == 0 || chunkSize == 0 {
-				return fmt.Errorf("%w: WAV has no audio samples", ErrFfmpegExec)
-			}
-			if chunkSize == math.MaxUint32 {
-				binary.LittleEndian.PutUint32(wav[offset+4:offset+8], uint32(available))
-			} else if uint64(chunkSize) > available {
-				return fmt.Errorf("%w: invalid WAV data chunk size", ErrFfmpegExec)
-			}
-			binary.LittleEndian.PutUint32(wav[4:8], uint32(len(wav)-8))
-			return nil
+			data.offset, data.size = offset, chunkSize
+			return data, nil
 		}
 		if chunkSize == math.MaxUint32 {
-			return fmt.Errorf("%w: unknown size in WAV %q chunk", ErrFfmpegExec, tag)
+			return wavData{}, fmt.Errorf("%w: unknown size in WAV %q chunk", ErrFfmpegExec, tag)
 		}
 		next := offset + 8 + int(chunkSize) + int(chunkSize&1)
 		if next <= offset || next > len(wav) {
-			return fmt.Errorf("%w: invalid WAV %q chunk size", ErrFfmpegExec, tag)
+			return wavData{}, fmt.Errorf("%w: invalid WAV %q chunk size", ErrFfmpegExec, tag)
+		}
+		if tag == "fmt " && chunkSize >= 16 {
+			data.sampleRate = binary.LittleEndian.Uint32(wav[offset+12 : offset+16])
+			data.blockAlign = binary.LittleEndian.Uint16(wav[offset+20 : offset+22])
 		}
 		offset = next
 	}
-	return fmt.Errorf("%w: transformed WAV has no data chunk", ErrFfmpegExec)
+	return wavData{}, fmt.Errorf("%w: transformed WAV has no data chunk", ErrFfmpegExec)
 }

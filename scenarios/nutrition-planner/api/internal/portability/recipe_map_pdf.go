@@ -5,7 +5,6 @@ import (
 	"math"
 	"strings"
 
-	"github.com/jung-kurt/gofpdf"
 	"nutrition-planner/internal/recipe"
 )
 
@@ -17,7 +16,7 @@ const (
 
 // The print map uses the same allocations and producer identities as Reading.
 // Stage bands are dependency groups, never a time axis.
-func printMethodMap(pdf *gofpdf.Fpdf, method string, actions []recipe.MethodAction) {
+func printMethodMap(pdf *printPDF, method string, actions []recipe.MethodAction) {
 	left, _, right, bottom := pdf.GetMargins()
 	width, height := pdf.GetPageSize()
 	width -= left + right
@@ -40,7 +39,7 @@ func printMethodMap(pdf *gofpdf.Fpdf, method string, actions []recipe.MethodActi
 	}
 	first := table.actionLines(stages[0][0])
 	pdf.SetFont("DejaVu", "B", 12)
-	titleHeight := 7 * float64(len(pdf.SplitText("Preparation map - "+method, width)))
+	titleHeight := 7 * float64(len(pdf.wrapText("Preparation map - "+method, width)))
 	keepRecipeRows(pdf, titleHeight+2*mapHeaderHeight+mapRowHeight(min(6, first.lineCount())))
 	table.header(false)
 	for stage, group := range stages {
@@ -64,15 +63,16 @@ func printMethodMap(pdf *gofpdf.Fpdf, method string, actions []recipe.MethodActi
 }
 
 type methodMapPDF struct {
-	pdf                 *gofpdf.Fpdf
+	pdf                 *printPDF
 	method              string
 	left, bottom, width float64
 	columns             [3]float64
 }
 
 type methodMapRow struct {
-	columns   [3][]string
-	inputEnds []int
+	columns    [3][]printLine
+	inputEnds  []int
+	titleLines int
 }
 
 func (table methodMapPDF) header(continued bool) {
@@ -141,12 +141,13 @@ func (table methodMapPDF) actionLines(action recipe.MethodAction) methodMapRow {
 		outputs = append(outputs, recipe.ComponentName(output))
 	}
 	table.pdf.SetFont("DejaVu", "B", 9)
-	step := table.pdf.SplitText(title, table.columns[0])
+	step := table.pdf.wrapText(title, table.columns[0])
+	titleLines := len(step)
 	table.pdf.SetFont("DejaVu", "", 9)
-	step = append(step, table.pdf.SplitText(dependency, table.columns[0])...)
+	step = append(step, table.pdf.wrapText(dependency, table.columns[0])...)
 	inputLines, inputEnds := table.wrapCells(inputs, 1)
 	outputLines, _ := table.wrapCells(outputs, 2)
-	return methodMapRow{columns: [3][]string{step, inputLines, outputLines}, inputEnds: inputEnds}
+	return methodMapRow{columns: [3][]printLine{step, inputLines, outputLines}, inputEnds: inputEnds, titleLines: titleLines}
 }
 
 func stepNumbers(numbers []int) []string {
@@ -157,12 +158,12 @@ func stepNumbers(numbers []int) []string {
 	return values
 }
 
-func (table methodMapPDF) wrapCells(lines []string, column int) (wrapped []string, lineEnds []int) {
+func (table methodMapPDF) wrapCells(lines []string, column int) (wrapped []printLine, lineEnds []int) {
 	if len(lines) == 0 {
-		return []string{"-"}, nil
+		return []printLine{{text: "-"}}, nil
 	}
 	for _, line := range lines {
-		wrapped = append(wrapped, table.pdf.SplitText(line, table.columns[column])...)
+		wrapped = append(wrapped, table.pdf.wrapText(line, table.columns[column])...)
 		lineEnds = append(lineEnds, len(wrapped))
 	}
 	return wrapped, lineEnds
@@ -196,11 +197,11 @@ func (table methodMapPDF) action(stage, step int, shaded bool, row methodMapRow)
 			for j := offset; j < min(offset+lines, len(column)); j++ {
 				pdf.SetXY(x, top+mapRowPadding+float64(j-offset)*mapLineHeight)
 				style := ""
-				if i == 0 && j == 0 {
+				if i == 0 && j < row.titleLines {
 					style = "B"
 				}
 				pdf.SetFont("DejaVu", style, 9)
-				pdf.CellFormat(table.columns[i], mapLineHeight, column[j], "", 0, "L", false, 0, "")
+				pdf.printCell(table.columns[i], mapLineHeight, column[j])
 			}
 			x += table.columns[i]
 		}

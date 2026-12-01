@@ -9,13 +9,14 @@ function revisionKey(id: string, revision: bigint) {
   return `${id}:${revision.toString()}`;
 }
 
-export function IngredientEditor({ items, catalog, disabled, onChange, requiredIds, summarized }: {
+export function IngredientEditor({ items, catalog, disabled, onChange, requiredIds, summarized, adapting }: {
   items: RecipeIngredient[];
   catalog: CatalogRevision[];
   disabled: boolean;
   onChange: (items: RecipeIngredient[]) => void;
   requiredIds: ReadonlySet<string>;
   summarized?: boolean;
+  adapting?: boolean;
 }) {
   const { t } = useTranslation();
   const [newItem, setNewItem] = useState("");
@@ -37,7 +38,11 @@ export function IngredientEditor({ items, catalog, disabled, onChange, requiredI
       const available = catalog.some((food) => revisionKey(food.id, food.revision) === selected);
       const required = requiredIds.has(item.id);
       const fields = <div className="capture-ingredient-row" role="group" aria-label={t(strings.capture.ingredientNumber, { number: index + 1 })}>
-        <label>{t(strings.capture.name)}<input required value={item.name} onChange={(event) => change(item.id, { name: event.target.value })} /></label>
+        <label>{t(strings.capture.name)}<input required value={item.name} onChange={(event) => {
+          const name = event.target.value;
+          const identityChanged = adapting && item.name.trim().toLowerCase() !== name.trim().toLowerCase();
+          change(item.id, identityChanged ? { name, catalogRevisionId: "", catalogRevision: 0n } : { name });
+        }} /></label>
         <label>{t(strings.capture.amount)}<input value={item.amount} inputMode="decimal" placeholder={t(strings.capture.unknown)} onChange={(event) => change(item.id, { amount: event.target.value })} /></label>
         <label>{t(strings.capture.unit)}<input value={item.unit} placeholder={t(strings.capture.unitHint)} onChange={(event) => change(item.id, { unit: event.target.value })} /></label>
         <label>{t(strings.capture.nutritionSource)}

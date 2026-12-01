@@ -3,17 +3,24 @@ package providers
 import (
 	"context"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
-
 	"errors"
 	"fmt"
-	sharedtelemetry "github.com/vrooli/ai-provider-go/telemetry"
 	"strings"
+	"time"
 
+	sharedtelemetry "github.com/vrooli/ai-provider-go/telemetry"
 	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/shared"
 )
 
 func (a Adapter) Execute(ctx context.Context, req ExecutionRequest) (ExecutionResult, error) {
+	if req.CPUOnly {
+		if err := a.validateCPUOnlyExecution(req); err != nil {
+			return ExecutionResult{}, err
+		}
+	}
 	if a.Door != nil {
 		return a.Door.Run(ctx, req)
 	}
@@ -42,7 +49,61 @@ func (a Adapter) Execute(ctx context.Context, req ExecutionRequest) (ExecutionRe
 			return ExecutionResult{}, err
 		}
 	}
-	return ExecutionResult{OutputText: output, ExitCode: result.ExitCode, SpendAuthorization: spendAuthorization, Timing: reportedProviderTiming(a.Provider, output)}, nil
+	execution := ExecutionResult{OutputText: output, ExitCode: result.ExitCode, SpendAuthorization: spendAuthorization, Timing: reportedProviderTiming(a.Provider, output)}
+	if req.CPUOnly {
+		execution.CPUWorker, err = readCPUWorkerReceipt(output, req)
+		if err != nil {
+			execution.OutputText = ""
+			return execution, err
+		}
+	}
+	return execution, nil
+}
+
+func (a Adapter) validateCPUOnlyExecution(req ExecutionRequest) error {
+	if a.Provider != ProviderOllama || a.family() != FamilyOllama || a.Locality != "local" || a.Door != nil || a.HTTP != nil ||
+		req.Profile != sharedv1.Profile_PROFILE_LOCAL_ONLY ||
+		(req.Kind != sharedv1.RequestKind_REQUEST_KIND_TEXT_GENERATION && req.Kind != sharedv1.RequestKind_REQUEST_KIND_STRUCTURED_EXTRACTION) {
+		return &CommandError{Code: "invalid_request", Command: a.Provider, ExitCode: -1, Err: errors.New("CPU-only execution requires local-only Ollama generation")}
+	}
+	digest, err := hex.DecodeString(cpuDigest(req.ExpectedArtifactDigest))
+	if strings.TrimSpace(req.ExpectedModel) == "" || err != nil || len(digest) != 32 {
+		return &CommandError{Code: "invalid_request", Command: a.Provider, ExitCode: -1, Err: errors.New("CPU-only execution requires a resolved model and SHA-256 digest")}
+	}
+	return nil
+}
+
+func cpuDigest(value string) string {
+	return strings.TrimPrefix(strings.ToLower(strings.TrimSpace(value)), "sha256:")
+}
+
+func readCPUWorkerReceipt(output string, req ExecutionRequest) (*CPUWorkerReceipt, error) {
+	var payload struct {
+		Worker *struct {
+			Model      string `json:"model"`
+			Digest     string `json:"digest"`
+			Processor  string `json:"processor"`
+			VRAMBytes  *int64 `json:"size_vram_bytes"`
+			ObservedAt string `json:"observed_at"`
+		} `json:"worker"`
+		CleanupVerified bool `json:"worker_cleanup_verified"`
+	}
+	invalid := errors.New("resource did not return a matching CPU worker and cleanup receipt")
+	if err := json.Unmarshal([]byte(output), &payload); err != nil {
+		return nil, invalid
+	}
+	worker := payload.Worker
+	if worker == nil || !payload.CleanupVerified || worker.Model != strings.TrimSpace(req.ExpectedModel) ||
+		cpuDigest(worker.Digest) != cpuDigest(req.ExpectedArtifactDigest) ||
+		worker.VRAMBytes == nil || *worker.VRAMBytes != 0 ||
+		worker.Processor != "cpu" {
+		return nil, invalid
+	}
+	observedAt, err := time.Parse(time.RFC3339Nano, worker.ObservedAt)
+	if err != nil || observedAt.IsZero() {
+		return nil, invalid
+	}
+	return &CPUWorkerReceipt{Model: worker.Model, Digest: cpuDigest(worker.Digest), ObservedAt: observedAt}, nil
 }
 
 // reportedProviderTiming reads the timing a resource command reports beside

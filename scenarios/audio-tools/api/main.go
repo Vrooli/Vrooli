@@ -1,4 +1,4 @@
-// Audio-tools API binary. Boots through bootstrap.Build so every
+// Audio-tools API binary. Boots through bootstrap.BuildWithDeps so every
 // composition concern (env, sqlite, stores, chains, modules) stays
 // out of main and behind a single tested entrypoint.
 package main

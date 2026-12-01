@@ -34,6 +34,12 @@ type Coordinator struct {
 
 const defaultConsentRecheckInterval = 30 * time.Second
 
+const playbackSessionEndOnInterrupt = "session_end_on_interrupt"
+
+type legacyPlaybackFencer interface {
+	fenceLegacyPlayback() string
+}
+
 func NewCoordinator(provider Provider, admission Admission) (*Coordinator, error) {
 	if provider == nil {
 		return nil, ErrNilProvider
@@ -274,6 +280,9 @@ func (h *Handle) Language() string { return h.language }
 func (h *Handle) playbackMode() string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if _, ok := h.connection.(legacyPlaybackFencer); ok {
+		return playbackSessionEndOnInterrupt
+	}
 	playback, ok := h.connection.(interface{ SupportsResponseScopedPlayback() bool })
 	if !ok || !playback.SupportsResponseScopedPlayback() {
 		return ""
@@ -463,7 +472,33 @@ func (h *Handle) cancelAssistant(reason session.BargeInReason, eventID string) {
 
 // BargeIn cancels the current assistant event through the provider and emits
 // the normal session BargeInCancel event.
-func (h *Handle) BargeIn(reason session.BargeInReason) { h.session.BargeIn(reason) }
+func (h *Handle) BargeIn(reason session.BargeInReason) {
+	conn, err := h.connectionForIO()
+	if err != nil {
+		return
+	}
+	fencer, ok := conn.(legacyPlaybackFencer)
+	if !ok {
+		h.ioMu.RUnlock()
+		h.session.BargeIn(reason)
+		return
+	}
+	if reason != session.BargeInExplicit {
+		h.ioMu.RUnlock()
+		return
+	}
+	// GPT-Live's primary stream has no response identity or transport
+	// boundary after mixer drain. Fence assistant output before graceful close.
+	eventID := fencer.fenceLegacyPlayback()
+	h.ioMu.RUnlock()
+	if eventID != "" {
+		h.session.EmitEvent(session.SessionEvent{
+			Type:          session.EventBargeInCancel,
+			BargeInCancel: &session.BargeInCancel{Reason: reason, CanceledEventID: eventID},
+		})
+	}
+	_ = h.Close("interrupted-context-unconfirmed")
+}
 
 func (h *Handle) fail(reason string, cause error) error {
 	if cause != nil {

@@ -72,3 +72,20 @@ it("keeps untimed and intentionally open slots in chronological order without tr
   const groceries = screen.getByRole("link", { name: i18n.t(copy.groceryQuantities) });
   expect(new URL(groceries.getAttribute("href") ?? "", "http://localhost").searchParams.get("workspace")).toBe("test-scope");
 });
+
+it.each([
+  { locale: "en", elapsed: 60, formatted: "1 h" },
+  { locale: "en", elapsed: 1344, formatted: "22 h 24 min" },
+  { locale: "ja", elapsed: 1344, formatted: "22時間24分" },
+] as const)("formats $elapsed elapsed minutes in $locale while preserving the hands-on comparison", async ({ locale, elapsed, formatted }) => {
+  await setLocale(locale);
+  const prep = draft.prep!;
+  const withElapsed = {
+    ...draft, prep: { ...prep, elapsedMinutes: elapsed, days: prep.days.map((day) => ({ ...day, elapsedMinutes: elapsed })) },
+  };
+  renderWithProviders(<WeekPrep draft={withElapsed} dates={[date]} returnPath="/week" pending={false}
+    saved={false} workspaceId="test" onReuse={vi.fn()} />);
+
+  expect(screen.getByText(i18n.t(copy.elapsed)).nextElementSibling).toHaveTextContent(formatted);
+  expect(screen.getByText(i18n.t(copy.fullEstimate, { separate: "6", active: "4" }))).toBeInTheDocument();
+});

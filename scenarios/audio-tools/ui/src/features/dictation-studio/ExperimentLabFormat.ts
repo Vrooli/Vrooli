@@ -1,4 +1,5 @@
 import { type ExperimentRow, type StartExperimentInput } from "../../services/experiment";
+import type { StrategyRow, WarningRow } from "../../services/corpus";
 
 // Passthrough is the executable Kyutai provider cell; the three batch rows
 // remain Whisper strategy comparisons.
@@ -10,6 +11,16 @@ export function pct(value: number): string {
 
 export function ms(value: number): string {
   return String(Math.round(value));
+}
+
+const replayIncompleteCode = "replay_incomplete";
+
+export function hasIncompleteReplay(row: StrategyRow): boolean {
+  return row.verdict === "incomplete" || (row.warnings?.some(({ code }) => code === replayIncompleteCode) ?? false);
+}
+
+export function incompleteReplayNotes(warnings?: WarningRow[]): string[] {
+  return [...new Set((warnings ?? []).filter(({ code, message }) => code === replayIncompleteCode && message).map(({ message }) => message))];
 }
 
 export function isTerminal(status: ExperimentRow["status"]): boolean {

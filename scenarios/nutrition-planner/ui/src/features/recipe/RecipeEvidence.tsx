@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Info } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -8,9 +8,10 @@ import type { MealPortionsReview } from "../../api/planning";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { CoverageTable, SwapNutrition } from "../nutrition/CoverageTable";
+import { nutritionMassUnits, unitName, type NutritionMassUnit } from "../nutrition/nutrients";
 import { PrepImpact } from "../week/WeekPrep";
 import { formatShortDate, mealSlotLabel, shoppingFacts } from "../week/weekCopy";
-import { isValidYield, readableName, servingUnitForAmount } from "./methodGraph";
+import { ingredientQuantity, isValidYield, readableName, servingUnitForAmount } from "./methodGraph";
 import { plannedPortions } from "./scaling";
 
 const copy = strings.recipe;
@@ -48,6 +49,7 @@ export function RecipeNutrition({ recipe, workspaceId, quantity, scope, onScope 
   recipe: Recipe; workspaceId: string; quantity: string; scope: "serving" | "yield"; onScope: (scope: "serving" | "yield") => void;
 }) {
   const { t } = useTranslation();
+  const [displayMassUnit, setDisplayMassUnit] = useState<NutritionMassUnit>();
   const selectedQuantity = scope === "serving" ? "1" : quantity;
   const hasYield = isValidYield(recipe.canonicalYield);
   const evidence = useQuery({
@@ -62,12 +64,19 @@ export function RecipeNutrition({ recipe, workspaceId, quantity, scope, onScope 
     {hasYield ? <>
       <div className="recipe-scope" role="group" aria-label={t(copy.nutritionAmount)}>
         <button type="button" aria-pressed={scope === "serving"} onClick={() => onScope("serving")}>{t(copy.perServing)}</button>
-        <button type="button" aria-pressed={scope === "yield"} aria-label={t(copy.selectedYield, { amount: quantity, unit: recipe.servingUnit || t(copy.servings) })} onClick={() => onScope("yield")}>{t(copy.selectedYieldTab)}</button>
+        <button type="button" aria-pressed={scope === "yield"} aria-label={t(copy.selectedYield, { amount: quantity, unit: servingUnitForAmount(recipe.servingUnit || t(copy.servings), quantity) })} onClick={() => onScope("yield")}>{t(copy.selectedYieldTab)}</button>
       </div>
       {evidence.isPending && <p role="status">{t(copy.loadingEvidence)}</p>}
       {evidence.isError && <p role="alert">{t(copy.evidenceError)} <button type="button" className="recipe-control" onClick={() => void evidence.refetch()}>{t(copy.retry)}</button></p>}
       {evidence.data && <div className="recipe-panel">
-        <CoverageTable coverage={evidence.data} />
+        <label className="recipe-nutrient-units">{t(copy.nutrientMassUnits)}
+          <select className="recipe-control" value={displayMassUnit ?? ""}
+            onChange={(event) => setDisplayMassUnit(nutritionMassUnits.find((unit) => unit === event.target.value))}>
+            <option value="">{t(copy.standardNutrientUnits)}</option>
+            {nutritionMassUnits.map((unit) => <option key={unit} value={unit}>{unitName(unit)}</option>)}
+          </select>
+        </label>
+        <CoverageTable coverage={evidence.data} displayMassUnit={displayMassUnit} />
         <p className="recipe-target-scope">{t(copy.recipeTargetScope)}</p>
         {incomplete && <p className="recipe-display-note recipe-evidence-warning"><Info size={17} aria-hidden />{t(copy.evidenceSubtotal)}</p>}
       </div>}
@@ -83,9 +92,11 @@ export function RecipeScaleReview({ viewing, saved, unit, reset, action, childre
   viewing: string; saved?: string; unit: string; reset?: () => void; action: ReactNode; children?: ReactNode;
 }) {
   const { t } = useTranslation();
+  const viewingLabel = viewing && ingredientQuantity(viewing, servingUnitForAmount(unit, viewing));
+  const savedLabel = saved && ingredientQuantity(saved, servingUnitForAmount(unit, saved));
   return <section className="recipe-scale" aria-labelledby="recipe-scale-heading">
     <h2 id="recipe-scale-heading">{t(copy.scaleHeading)}</h2>
-    {viewing && <p className="recipe-scale-basis">{t(saved ? copy.viewingAndPlanned : copy.viewingOnly, { viewing, saved, unit })}</p>}
+    {viewingLabel && <p className="recipe-scale-basis">{t(savedLabel ? copy.viewingAndPlanned : copy.viewingOnly, { viewing: viewingLabel, saved: savedLabel })}</p>}
     <p>{t(copy.scaleEffects)}</p>
     <div className="recipe-scale-actions">
       {reset && <button type="button" className="recipe-control" onClick={reset}>{t(copy.resetBase)}</button>}

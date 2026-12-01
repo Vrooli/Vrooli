@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/shared"
@@ -149,6 +150,9 @@ const (
 )
 
 func (r *ResourceRepository) processCandidate(ctx context.Context, request ProviderRequest, definition rolecatalog.InferenceRole, source string, index int, candidate rolecatalog.Candidate, state *candidateRunState) (candidateDisposition, ProviderResult, error) {
+	if request.CPUOnly && candidate.Provider != providers.ProviderOllama {
+		return candidateSkipped, ProviderResult{}, nil
+	}
 	disposition, err := candidateSourceDisposition(source, candidate.Provider)
 	if err != nil || disposition == candidateSkipped {
 		return disposition, ProviderResult{}, err
@@ -239,16 +243,25 @@ func browserRootOperationID(request ProviderRequest) string {
 	return ""
 }
 
+// CPU-only generation on a cold worker includes model load and sustained
+// decoding. Give the explicit placement mode enough time for both while
+// retaining a finite role-bounded command and teardown window.
+const cpuOnlyCommandBudget = 9 * time.Minute
+
 func candidateExecutionRequest(request ProviderRequest, definition rolecatalog.InferenceRole, candidate rolecatalog.Candidate, plan candidatePlan, start attemptStart, meteredRootOperationID string) providers.ExecutionRequest {
 	role := plan.executionRole
+	timeout := definition.Timeout()
+	if request.CPUOnly {
+		timeout = max(timeout, cpuOnlyCommandBudget)
+	}
 	return providers.ExecutionRequest{
 		RootOperationID: meteredRootOperationID, Kind: sharedv1.RequestKind_REQUEST_KIND_STRUCTURED_EXTRACTION,
 		Role: candidate.ResourceRole, ExpectedModel: role.Model, ExpectedArtifactDigest: plan.expectedArtifactDigest,
 		ExpectedRightsDecisionSHA256: role.RightsDecisionSHA256, ExpectedRightsEvaluatedAt: role.RightsEvaluatedAt,
 		ExpectedRightsReceiptSHA256: role.RightsReceiptSHA256, ExpectedPolicyFileSHA256: role.PolicyFileSHA256,
-		Profile: request.Profile, BrowserSession: request.BrowserSession, InputText: plan.prompt, Timeout: definition.Timeout(),
+		Profile: request.Profile, BrowserSession: request.BrowserSession, InputText: plan.prompt, Timeout: timeout,
 		MaxOutputTokens: request.MaxOutputTokens, Temperature: plan.temperature, SchemaJSON: providerSchema(request),
-		Attachments: requestAttachments(request), SpendLimit: request.SpendLimit,
+		Attachments: requestAttachments(request), SpendLimit: request.SpendLimit, CPUOnly: request.CPUOnly,
 		IdempotencyKey: start.attempt.Key, ExpectedKeyGeneration: start.generation,
 	}
 }
@@ -289,7 +302,7 @@ func (r *ResourceRepository) decodeExecution(request ProviderRequest, candidate 
 		InputTokens:          usage.input, OutputTokens: usage.output, CostMicros: usage.cost,
 		CreditsCharged: usage.creditsCharged, AccountingStatus: usage.accountingStatus,
 		InputTokensProvenance: usage.inputProvenance, OutputTokensProvenance: usage.outputProvenance, CostProvenance: usage.costProvenance,
-		Applied: plan.applied, SpendAuthorization: execution.SpendAuthorization,
+		Applied: plan.applied, SpendAuthorization: execution.SpendAuthorization, CPUWorker: execution.CPUWorker,
 		ContextWindow: resolved.ContextWindow, ProviderCallsMade: *calls,
 		RightsReceiptSHA256: role.RightsReceiptSHA256, RightsContextSHA256: role.RightsContextSHA256,
 	}, nil

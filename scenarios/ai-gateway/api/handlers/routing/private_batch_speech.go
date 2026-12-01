@@ -1,27 +1,28 @@
 package routing
 
 import (
-	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 
 	internalrouting "ai-gateway/internal/routing"
+	"github.com/vrooli/api-core/lpbsbatch"
 )
 
-const privateBatchSpeechPath = "/api/v1/private/provider-routes/batch"
+const privateBatchSpeechPath = internalrouting.PrivateBatchSpeechPath
 
-// This handler needs an explicitly configured route. The production routing
-// module does not mount it while hosted voice authority is pending.
+// The routing module mounts this handler only for configured batch destinations
+// with a credit assertion verifier.
 func privateBatchSpeechHandler(stt internalrouting.PrivateBatchSpeechRoute, tts internalrouting.PrivateBatchSynthesisRoute, assertions CreditAssertionVerifier) http.HandlerFunc {
 	authority := &connectHandler{creditAssertions: assertions}
-	maxBody := int64(base64.StdEncoding.EncodedLen(internalrouting.PrivateBatchSpeechMaxBytes) + (32 << 10))
+	tts.Presets = slices.Clone(tts.Presets)
+	sttConfigured, ttsConfigured := stt.Configured(), tts.Configured()
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		var request internalrouting.PrivateBatchSpeechRequest[json.RawMessage]
-		if err := decodeBoundedPrivateJSON(w, r, &request, maxBody); err != nil {
+		if err := decodeBoundedPrivateJSON(w, r, &request, lpbsbatch.MaxGatewayRequestBytes); err != nil {
 			status := http.StatusBadRequest
 			var tooLarge *http.MaxBytesError
 			if errors.As(err, &tooLarge) {
@@ -30,23 +31,38 @@ func privateBatchSpeechHandler(stt internalrouting.PrivateBatchSpeechRoute, tts 
 			writePrivateError(w, status, "batch_invalid_request", "invalid bounded batch speech request")
 			return
 		}
-		if !authority.verifyCreditAssertion(w, r, request.BusinessAccountID, request.ActorID, request.AppKey, request.FeatureID, request.MaxCredits, request.OperationID) {
+		if request.MaxCostMicros <= 0 {
+			writeBatchSpeechRefusal(w)
+			return
+		}
+		if !authority.verifyCreditAssertion(w, r, request.BusinessAccountID, request.ActorID, request.AppKey, request.FeatureID, request.MaxCredits, request.MaxCostMicros, request.OperationID) {
 			return
 		}
 		switch request.FeatureID {
 		case internalrouting.PrivateBatchSpeechFeature:
-			dispatchBatchSpeech(w, r.Context(), request, stt.Dispatch)
+			if sttConfigured {
+				dispatchBatchSpeech(w, r.Context(), request, lpbsbatch.DecodeTranscriptionInput, stt.Dispatch)
+				return
+			}
 		case internalrouting.PrivateBatchSynthesisFeature:
-			dispatchBatchSpeech(w, r.Context(), request, tts.Dispatch)
-		default:
-			writeBatchSpeechRefusal(w)
+			if ttsConfigured {
+				dispatchBatchSpeech(w, r.Context(), request, lpbsbatch.DecodePresetSynthesisInput, tts.Dispatch)
+				return
+			}
 		}
+		writeBatchSpeechRefusal(w)
 	}
 }
 
-func dispatchBatchSpeech[Input, Result any](w http.ResponseWriter, ctx context.Context, request internalrouting.PrivateBatchSpeechRequest[json.RawMessage], dispatch func(context.Context, internalrouting.PrivateBatchSpeechScope, Input) (Result, error)) {
-	var input Input
-	if err := decodePrivateJSONValue(bytes.NewReader(request.Payload), &input); err != nil {
+func dispatchBatchSpeech[Input, Result any](
+	w http.ResponseWriter,
+	ctx context.Context,
+	request internalrouting.PrivateBatchSpeechRequest[json.RawMessage],
+	decode func([]byte) (Input, error),
+	dispatch func(context.Context, internalrouting.PrivateBatchSpeechScope, Input) (Result, error),
+) {
+	input, err := decode(request.Payload)
+	if err != nil {
 		writePrivateError(w, http.StatusBadRequest, "batch_invalid_request", "invalid bounded batch speech payload")
 		return
 	}

@@ -76,6 +76,7 @@ type Env struct {
 	RumbleVLLMURL                 string
 	OllamaURL                     string
 	LPBSBaseURL                   string
+	hostedSpeech                  HostedSpeech
 	LPBSAppBundleKey              string
 	GPTLiveMaxSessionBudgetMicros uint64
 	SummarizeDefaultModel         string

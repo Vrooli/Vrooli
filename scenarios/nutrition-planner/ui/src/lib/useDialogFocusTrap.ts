@@ -1,47 +1,71 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
-const focusableSelector = "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex=\"-1\"])";
+const focusableSelector = "button, a[href], input, select, textarea, summary, [tabindex]";
+
+function isTabbable(element: HTMLElement) {
+  if (element.tabIndex < 0 || element.matches(":disabled") || element.closest("[hidden], [inert], [aria-hidden='true']")) return false;
+  const closedDisclosure = element.closest("details:not([open])");
+  if (closedDisclosure && element !== closedDisclosure.querySelector(":scope > summary")) return false;
+  return typeof element.checkVisibility !== "function" || element.checkVisibility({ visibilityProperty: true });
+}
 
 export function useDialogFocusTrap(
   open: boolean,
   onClose: () => void,
   dialogSelector = "[role=\"dialog\"]",
 ) {
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; }, [onClose]);
+
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open) return;
     const dialog = document.querySelector<HTMLElement>(dialogSelector);
-    if (!dialog) return undefined;
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector));
-    const preferredInitialFocus = dialog.querySelector<HTMLElement>("[data-dialog-initial-focus]");
-    (preferredInitialFocus?.matches(focusableSelector) ? preferredInitialFocus : focusable()[0])?.focus();
+    if (!dialog) return;
+    const previous = document.activeElement;
+    const previousTabIndex = dialog.getAttribute("tabindex");
+    if (previousTabIndex === null) dialog.tabIndex = -1;
+    const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector)).filter(isTabbable);
+    const preferred = dialog.querySelector<HTMLElement>("[data-dialog-initial-focus]");
+    (preferred && isTabbable(preferred) ? preferred : focusable()[0] ?? dialog).focus();
+
+    const restoreContainment = () => {
+      if (dialog.isConnected && !dialog.contains(document.activeElement)) (focusable()[0] ?? dialog).focus();
+    };
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !dialog.isConnected) return;
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        close.current();
         return;
       }
       if (event.key !== "Tab") return;
       const elements = focusable();
-      if (elements.length === 0) {
-        event.preventDefault();
-        return;
-      }
       const first = elements[0];
-      const last = elements[elements.length - 1];
-      if (!first || !last) return;
-      if (event.shiftKey && document.activeElement === first) {
+      const last = elements.at(-1);
+      const active = document.activeElement;
+      const edge = event.shiftKey ? first : last;
+      if (!edge || active === edge || !dialog.contains(active) || active === dialog) {
         event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
+        (event.shiftKey ? last ?? dialog : first ?? dialog).focus();
       }
     };
-    dialog.addEventListener("keydown", onKeyDown);
+
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("focusin", restoreContainment);
+    // A pending action can remove or disable the focused control without a focusin event.
+    const observer = new MutationObserver(restoreContainment);
+    observer.observe(dialog, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["disabled", "hidden", "inert", "class", "style"],
+    });
     return () => {
-      dialog.removeEventListener("keydown", onKeyDown);
-      if (previous && document.contains(previous)) previous.focus();
+      observer.disconnect();
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("focusin", restoreContainment);
+      if (previousTabIndex === null) dialog.removeAttribute("tabindex");
+      if ((previous instanceof HTMLElement || previous instanceof SVGElement) && previous.isConnected) previous.focus();
     };
-  }, [dialogSelector, onClose, open]);
+  }, [dialogSelector, open]);
 }

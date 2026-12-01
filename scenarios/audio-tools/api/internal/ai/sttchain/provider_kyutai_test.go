@@ -79,6 +79,7 @@ func TestSherpaVerifiesDeclaredCompositionBeforePCM(t *testing.T) {
 				}
 				result.pcm = <-wire
 				if result.pcm {
+					_ = conn.WriteJSON(map[string]string{"type": "partial", "text": "verified preview"})
 					_ = conn.WriteJSON(map[string]string{"type": "done"})
 				}
 			}))
@@ -93,13 +94,18 @@ func TestSherpaVerifiesDeclaredCompositionBeforePCM(t *testing.T) {
 			close(chunks)
 			events, err := provider.TranscribeStreaming(ctx, sttchain.StreamStart{}, chunks)
 			require.NoError(t, err)
-			var ready, done, refused bool
+			var ready, done, refused, partial bool
 			for event := range events {
 				ready = ready || (event.SessionStatus != nil && event.SessionStatus.State == "ready")
 				done = done || event.Done != nil
 				refused = refused || event.Error != nil
-				require.Nil(t, event.Partial)
+				if event.Partial != nil {
+					require.Equal(t, "verified preview", event.Partial.Text)
+					require.True(t, event.Partial.SegmentLocal)
+					partial = true
+				}
 			}
+			require.Equal(t, test.accept, partial)
 			var result received
 			select {
 			case result = <-seen:
@@ -557,6 +563,7 @@ func TestKyutaiProvider_TranslatesEventStream(t *testing.T) {
 		Script: []vendorws.Frame{
 			{Text: vendorws.EncodeJSON(map[string]any{"type": "partial", "text": "hel"})},
 			{Text: vendorws.EncodeJSON(map[string]any{"type": "segment", "text": "hello", "start_ms": 0, "end_ms": 500})},
+			{Text: vendorws.EncodeJSON(map[string]any{"type": "partial", "text": "wor", "segment_local": true})},
 			{Text: vendorws.EncodeJSON(map[string]any{"type": "segment", "text": "world", "start_ms": 500, "end_ms": 900})},
 			{Text: vendorws.EncodeJSON(map[string]any{"type": "done"})},
 		},
@@ -575,12 +582,13 @@ func TestKyutaiProvider_TranslatesEventStream(t *testing.T) {
 	events, err := p.TranscribeStreaming(ctx, sttchain.StreamStart{Language: "en"}, chunks)
 	require.NoError(t, err)
 
-	var partials, segments []string
+	var partials []sttchain.PartialEvent
+	var segments []string
 	var done *sttchain.DoneEvent
 	for ev := range events {
 		switch ev.Kind {
 		case sttchain.StreamEventPartial:
-			partials = append(partials, ev.Partial.Text)
+			partials = append(partials, *ev.Partial)
 		case sttchain.StreamEventSegment:
 			segments = append(segments, ev.Segment.Text)
 			require.Equal(t, sttchain.TierLocal, ev.Segment.ProviderTier)
@@ -589,7 +597,7 @@ func TestKyutaiProvider_TranslatesEventStream(t *testing.T) {
 			done = ev.Done
 		}
 	}
-	require.Equal(t, []string{"hel"}, partials)
+	require.Equal(t, []sttchain.PartialEvent{{Text: "hel"}, {Text: "wor", SegmentLocal: true}}, partials)
 	require.Equal(t, []string{"hello", "world"}, segments)
 	require.NotNil(t, done)
 	require.Equal(t, "hello world", done.FinalText)

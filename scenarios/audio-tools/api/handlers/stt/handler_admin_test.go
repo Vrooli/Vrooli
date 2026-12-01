@@ -2,6 +2,7 @@ package stt
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -18,6 +19,7 @@ import (
 	"audio-tools/internal/logx"
 	"audio-tools/internal/store"
 	intstt "audio-tools/internal/stt"
+	sttpipeline "audio-tools/internal/stt/pipeline"
 
 	db "github.com/vrooli/api-core/databasetest"
 
@@ -344,6 +346,91 @@ func TestSpeakerStatus_WithStore(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, res.Msg.GetStatus().GetProfileExists())
 	require.Equal(t, int32(1), res.Msg.GetStatus().GetProfileCount())
+}
+
+func TestSpeakerStatusReportsExtractionSeparatelyFromVerification(t *testing.T) {
+	for _, tc := range []struct {
+		name, separator string
+		ready           bool
+		want            sttv1.SpeakerExtractionAvailability
+	}{
+		{"vocal stems", "spleeter-2stems-fp16", true, sttv1.SpeakerExtractionAvailability_SPEAKER_EXTRACTION_AVAILABILITY_UNSUPPORTED},
+		{"target model", "speechbrain/sepformer-wsj02mix", true, sttv1.SpeakerExtractionAvailability_SPEAKER_EXTRACTION_AVAILABILITY_AVAILABLE},
+		{"no model reported", "", true, sttv1.SpeakerExtractionAvailability_SPEAKER_EXTRACTION_AVAILABILITY_UNAVAILABLE},
+		{"resource unavailable", "speechbrain/sepformer-wsj02mix", false, sttv1.SpeakerExtractionAvailability_SPEAKER_EXTRACTION_AVAILABILITY_UNAVAILABLE},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/ready":
+					if !tc.ready {
+						http.Error(w, "starting", http.StatusServiceUnavailable)
+						return
+					}
+					_ = json.NewEncoder(w).Encode(sttpipeline.SpeakerResourceReady{Status: "ok", ModelLoaded: true})
+				case "/v1/info":
+					_ = json.NewEncoder(w).Encode(sttpipeline.SpeakerResourceInfo{ExtractionModel: tc.separator})
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer service.Close()
+			c := newSTTClient(t, Deps{SpeakerResource: &sttpipeline.SpeakerClient{BaseURL: service.URL, Doer: service.Client()}})
+			res, err := c.GetSpeakerStatus(t.Context(), connect.NewRequest(&sttv1.GetSpeakerStatusRequest{}))
+			require.NoError(t, err)
+			status := res.Msg.GetStatus()
+			require.Equal(t, tc.ready, status.GetResourceReady())
+			require.Equal(t, tc.want, status.GetExtractionAvailability())
+			if tc.ready {
+				require.Equal(t, tc.separator, status.GetInfo().GetExtractionModel())
+			}
+		})
+	}
+}
+
+func TestSpeakerConfigRefusesNewOptInForVocalStemsAndAllowsTurningItOff(t *testing.T) {
+	resetSpeakerCfg()
+	t.Cleanup(resetSpeakerCfg)
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/info" {
+			t.Errorf("unexpected speaker probe %s", r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(sttpipeline.SpeakerResourceInfo{ExtractionModel: "spleeter-2stems-fp16"})
+	}))
+	defer service.Close()
+	c := newSTTClient(t, Deps{SpeakerResource: &sttpipeline.SpeakerClient{BaseURL: service.URL, Doer: service.Client()}})
+	update := func(extraction bool, threshold float64, paths ...string) {
+		t.Helper()
+		_, err := c.UpdateSpeakerConfig(t.Context(), connect.NewRequest(&sttv1.UpdateSpeakerConfigRequest{
+			Config:     &sttv1.SpeakerConfig{ExtractionEnabled: extraction, Threshold: threshold},
+			UpdateMask: &fieldmaskpb.FieldMask{Paths: paths},
+		}))
+		if extraction {
+			require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+		} else {
+			require.NoError(t, err)
+		}
+	}
+	update(true, .75, "extraction_enabled", "threshold")
+	state, err := c.GetSpeakerConfig(t.Context(), connect.NewRequest(&sttv1.GetSpeakerConfigRequest{}))
+	require.NoError(t, err)
+	require.False(t, state.Msg.GetConfig().GetExtractionEnabled())
+	require.Equal(t, defaultSpeakerCfg().Threshold, state.Msg.GetConfig().GetThreshold())
+
+	speakerCfgMu.Lock()
+	speakerCfg.ExtractionEnabled = true
+	speakerCfgMu.Unlock()
+	update(false, .75, "threshold")
+	state, err = c.GetSpeakerConfig(t.Context(), connect.NewRequest(&sttv1.GetSpeakerConfigRequest{}))
+	require.NoError(t, err)
+	require.True(t, state.Msg.GetConfig().GetExtractionEnabled())
+	update(false, 0, "extraction_enabled")
+	state, err = c.GetSpeakerConfig(t.Context(), connect.NewRequest(&sttv1.GetSpeakerConfigRequest{}))
+	require.NoError(t, err)
+	require.False(t, state.Msg.GetConfig().GetExtractionEnabled())
+	require.Equal(t, .75, state.Msg.GetConfig().GetThreshold())
 }
 
 func TestListSpeakerProfiles_NoStoreReturnsEmpty(t *testing.T) {

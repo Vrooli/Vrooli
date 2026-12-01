@@ -183,8 +183,16 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[st
 		opID = uuid.NewString()
 	}
 	format, _ := audioformat.FromProto(req.Msg.GetFormat())
+	inputAudio := req.Msg.Audio
+	if hostedBatch {
+		inputAudio, err = h.normalizeHostedAudio(ctx, format, inputAudio)
+		if err != nil {
+			return nil, err
+		}
+		format = audioformat.CodecPCMS16LE
+	}
 	chainReq := sttchain.Request{
-		Audio:                   req.Msg.Audio,
+		Audio:                   inputAudio,
 		Format:                  format.String(),
 		Language:                req.Msg.Language,
 		SkipSpeakerVerification: req.Msg.SkipSpeakerVerification,

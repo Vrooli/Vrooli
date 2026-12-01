@@ -16,9 +16,16 @@ import (
 	"github.com/vrooli/api-core/identity"
 )
 
-func TestLiveWebSocketHandoffRefusesToolsWithoutReplayingAfterInterruption(t *testing.T) {
-	for _, target := range []string{"client", "responses"} {
-		t.Run(target, func(t *testing.T) {
+func TestLiveWebSocketHandoffRefusesToolsAndFencesInterruptedSession(t *testing.T) {
+	for _, tc := range []struct {
+		name, target string
+		interrupt    bool
+	}{
+		{name: "client", target: "client"},
+		{name: "interrupt", target: "client", interrupt: true},
+		{name: "responses", target: "responses"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			commands := make(chan []string, 1)
 			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				assert.Equal(t, "Bearer fixture-key", r.Header.Get("Authorization"))
@@ -42,7 +49,7 @@ func TestLiveWebSocketHandoffRefusesToolsWithoutReplayingAfterInterruption(t *te
 				offer := func(id, eventID string) {
 					send(map[string]any{
 						"type": "session.delegation.created", "event_id": eventID,
-						"delegation":     map[string]any{"id": id, "target": target, "type": "delegation"},
+						"delegation":     map[string]any{"id": id, "target": tc.target, "type": "delegation"},
 						"untrusted_task": "private-fixture desire, not an authorized command",
 					})
 				}
@@ -51,18 +58,16 @@ func TestLiveWebSocketHandoffRefusesToolsWithoutReplayingAfterInterruption(t *te
 					switch command.Type {
 					case "session.input_audio.append":
 						offer("del_existing", "offer_1")
-						if target == "client" {
+						if tc.target == "client" {
 							offer("del_existing", "offer_replayed_under_new_event")
 							send(liveEvent{Type: "session.output_transcript.delta", Delta: "I heard you."})
 						}
-					case "session.output_audio.fixture.play":
-						offer("del_interrupted", "during_fixture")
-						send(liveEvent{Type: "session.output_audio.fixture.played", ClientEventID: command.EventID})
-						offer("del_interrupted", "after_fixture")
-						offer("del_existing", "replay_after_interrupt")
-						offer("del_fresh", "new_after_interrupt")
-						send(liveEvent{Type: "session.input_transcript.delta", Delta: "after interruption"})
 					case "session.close":
+						if tc.interrupt {
+							offer("del_existing", "replay_after_interrupt")
+							offer("del_fresh", "new_after_interrupt")
+							send(liveEvent{Type: "session.output_audio.delta", Delta: "AQI="})
+						}
 						send(map[string]any{"type": "session.closed", "session": map[string]any{"id": "receipt"}, "usage": map[string]any{"seconds": 1}})
 						return
 					default:
@@ -97,6 +102,7 @@ func TestLiveWebSocketHandoffRefusesToolsWithoutReplayingAfterInterruption(t *te
 			var ready map[string]string
 			require.NoError(t, ws.ReadJSON(&ready))
 			require.Equal(t, "ready", ready["type"])
+			require.Equal(t, playbackSessionEndOnInterrupt, ready["playback_mode"])
 			require.NoError(t, ws.WriteJSON(clientMessage{Type: "audio", AudioBase64: "AAA=", Format: "pcm_s16le", SampleRate: 24000}))
 			readEvent := func() session.SessionEvent {
 				var e session.SessionEvent
@@ -104,7 +110,7 @@ func TestLiveWebSocketHandoffRefusesToolsWithoutReplayingAfterInterruption(t *te
 				return e
 			}
 			want := []string{"session.start", "session.input_audio.append"}
-			if target == "responses" {
+			if tc.target == "responses" {
 				event := readEvent()
 				require.Equal(t, session.EventProviderError, event.Type)
 				require.Equal(t, "OpenAI Live offered an unsupported delegation", event.ProviderError.Message)
@@ -115,31 +121,20 @@ func TestLiveWebSocketHandoffRefusesToolsWithoutReplayingAfterInterruption(t *te
 				require.NotEmpty(t, notice.EventID)
 				require.NotContains(t, notice.EventID, "offer_1")
 				require.Equal(t, session.EventAssistantDelta, readEvent().Type, "duplicate offer must not be published")
-				require.NoError(t, ws.WriteJSON(clientMessage{Type: "barge_in"}))
-				var handoffs, interrupts int
-				for i := 0; i < 3; i++ {
-					event := readEvent()
-					switch event.Type {
-					case session.EventTool:
-						handoffs++
-						require.Equal(t, notice.Tool, event.Tool)
-					case session.EventBargeInCancel:
-						interrupts++
-					case session.EventTranscriptDelta:
-						require.Equal(t, "after interruption", event.TranscriptDelta.Text)
-					default:
-						t.Fatalf("unexpected event %q", event.Type)
-					}
+				if tc.interrupt {
+					require.NoError(t, ws.WriteJSON(clientMessage{Type: "barge_in"}))
+					require.Equal(t, session.EventBargeInCancel, readEvent().Type)
+					terminal := readEvent()
+					require.Equal(t, session.EventClosed, terminal.Type)
+					require.Equal(t, "interrupted-context-unconfirmed", terminal.Closed.Reason)
+				} else {
+					// A forged approval closes before any tool argument or
+					// authorization can cross the supplier boundary.
+					require.NoError(t, ws.WriteJSON(map[string]string{"type": "tool_approve", "tool": "execute", "args": "fixture payload"}))
+					var refusal map[string]string
+					require.NoError(t, ws.ReadJSON(&refusal))
+					require.Equal(t, "unsupported client message type", refusal["message"])
 				}
-				require.Equal(t, 1, handoffs, "only a genuinely new post-interruption offer may show a refusal")
-				require.Equal(t, 1, interrupts)
-				// A forged approval is unsupported and closes before any tool
-				// argument or authorization could cross the supplier boundary.
-				require.NoError(t, ws.WriteJSON(map[string]string{"type": "tool_approve", "tool": "execute", "args": "fixture payload"}))
-				var refusal map[string]string
-				require.NoError(t, ws.ReadJSON(&refusal))
-				require.Equal(t, "unsupported client message type", refusal["message"])
-				want = append(want, "session.output_audio.fixture.play")
 			}
 			select {
 			case got := <-commands:

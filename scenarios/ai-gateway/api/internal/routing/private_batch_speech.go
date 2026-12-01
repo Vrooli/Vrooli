@@ -3,20 +3,23 @@ package routing
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/vrooli/api-core/lpbsbatch"
 )
 
 const (
-	PrivateBatchSpeechApp       = "audio-tools"
-	PrivateBatchSpeechFeature   = "audio-tools.stt"
-	PrivateBatchSpeechFormat    = "pcm_s16le"
-	PrivateBatchSpeechRate      = 16_000
-	PrivateBatchSpeechMaxBytes  = 30 * PrivateBatchSpeechRate * 2
-	privateBatchSpeechMaxPrompt = 4 << 10
-	privateBatchSpeechMaxText   = 32 << 10
-	privateBatchSpeechTimeout   = 30 * time.Second
+	PrivateBatchSpeechPath     = "/api/v1/private/provider-routes/batch"
+	PrivateBatchSpeechApp      = lpbsbatch.SpeechApp
+	PrivateBatchSpeechFeature  = lpbsbatch.TranscriptionFeature
+	PrivateBatchSpeechFormat   = lpbsbatch.PCM16Format
+	PrivateBatchSpeechRate     = lpbsbatch.TranscriptionRate
+	PrivateBatchSpeechMaxBytes = lpbsbatch.MaxTranscriptionPCMBytes
+	privateBatchSpeechMaxText  = 32 << 10
+	privateBatchSpeechTimeout  = 30 * time.Second
 )
 
 var (
@@ -31,6 +34,7 @@ type PrivateBatchSpeechScope struct {
 	AppKey            string `json:"app_key"`
 	FeatureID         string `json:"feature_id"`
 	MaxCredits        int64  `json:"max_credits"`
+	MaxCostMicros     int64  `json:"max_cost_micros"`
 }
 
 type PrivateBatchSpeechRequest[Input any] struct {
@@ -39,17 +43,11 @@ type PrivateBatchSpeechRequest[Input any] struct {
 }
 
 func (scope PrivateBatchSpeechScope) permits(feature string) bool {
-	return scope.AppKey == PrivateBatchSpeechApp && scope.FeatureID == feature && scope.MaxCredits > 0 &&
+	return scope.AppKey == PrivateBatchSpeechApp && scope.FeatureID == feature && scope.MaxCredits > 0 && scope.MaxCostMicros > 0 &&
 		validPrivateBatchID(scope.OperationID) && validPrivateBatchID(scope.BusinessAccountID) && validPrivateBatchID(scope.ActorID)
 }
 
-type PrivateBatchSpeechInput struct {
-	Audio         []byte `json:"audio"`
-	Format        string `json:"format"`
-	SampleRateHz  int    `json:"sample_rate_hz"`
-	Language      string `json:"language"`
-	InitialPrompt string `json:"initial_prompt"`
-}
+type PrivateBatchSpeechInput = lpbsbatch.TranscriptionInput
 
 type PrivateBatchSpeechResult struct {
 	Text             string `json:"text"`
@@ -62,7 +60,7 @@ type PrivateBatchSpeechResult struct {
 }
 
 type PrivateBatchSpeechTranscriber interface {
-	TranscribeBatch(ctx context.Context, operationID string, input PrivateBatchSpeechInput) (PrivateBatchSpeechResult, error)
+	TranscribeBatch(ctx context.Context, operationID string, maxCostMicros int64, input PrivateBatchSpeechInput) (PrivateBatchSpeechResult, error)
 }
 
 // PrivateBatchSpeechRoute executes one authorized batch speech window against
@@ -72,32 +70,64 @@ type PrivateBatchSpeechRoute struct {
 	Provider      string
 	Model         string
 	MaxCostMicros int64
+	WorkTimeout   time.Duration
 	Transcriber   PrivateBatchSpeechTranscriber
 }
 
+// Configured reports whether the route declares a bounded, executable destination.
+func (route PrivateBatchSpeechRoute) Configured() bool {
+	return validPrivateBatchRoute(route.Transcriber, route.Provider, route.Model, route.MaxCostMicros)
+}
+
 func (route PrivateBatchSpeechRoute) Dispatch(ctx context.Context, scope PrivateBatchSpeechScope, input PrivateBatchSpeechInput) (PrivateBatchSpeechResult, error) {
-	if !scope.permits(PrivateBatchSpeechFeature) ||
-		input.Format != PrivateBatchSpeechFormat || input.SampleRateHz != PrivateBatchSpeechRate ||
-		len(input.Audio) == 0 || len(input.Audio) > PrivateBatchSpeechMaxBytes || len(input.Audio)%2 != 0 ||
-		len(input.Language) > 64 || len(input.InitialPrompt) > privateBatchSpeechMaxPrompt ||
-		route.Transcriber == nil || !validPrivateBatchID(route.Provider) || !validPrivateBatchID(route.Model) || route.MaxCostMicros <= 0 {
+	if !scope.permits(PrivateBatchSpeechFeature) || !route.Configured() {
 		return PrivateBatchSpeechResult{}, ErrPrivateBatchSpeechRefused
 	}
-	ctx, cancel := context.WithTimeout(ctx, privateBatchSpeechTimeout)
+	units, err := input.Units()
+	if err != nil {
+		return PrivateBatchSpeechResult{}, ErrPrivateBatchSpeechRefused
+	}
+	ctx, cancel := context.WithTimeout(ctx, batchSpeechWorkTimeout(route.WorkTimeout))
 	defer cancel()
 	if ctx.Err() != nil {
 		return PrivateBatchSpeechResult{}, ErrPrivateBatchSpeechPending
 	}
-	result, err := route.Transcriber.TranscribeBatch(ctx, scope.OperationID, input)
+	maxCostMicros := min(scope.MaxCostMicros, route.MaxCostMicros)
+	result, err := route.Transcriber.TranscribeBatch(ctx, scope.OperationID, maxCostMicros, input)
 	if err != nil || ctx.Err() != nil || !validPrivateBatchID(result.ReceiptID) ||
-		(result.ProcessedSamples <= 0 || result.ProcessedSamples > len(input.Audio)/2) ||
-		result.CostMicros < 0 || result.CostMicros > route.MaxCostMicros ||
+		(result.ProcessedSamples <= 0 || result.ProcessedSamples > units) ||
+		result.CostMicros < 0 || result.CostMicros > maxCostMicros ||
 		len(result.Text) > privateBatchSpeechMaxText || !utf8.ValidString(result.Text) ||
-		len(result.Language) > 64 || !utf8.ValidString(result.Language) {
+		len(result.Language) > lpbsbatch.MaxSpeechLanguageBytes || !utf8.ValidString(result.Language) {
 		return PrivateBatchSpeechResult{}, ErrPrivateBatchSpeechPending
 	}
 	result.Provider, result.Model = route.Provider, route.Model
 	return result, nil
+}
+
+func batchSpeechWorkTimeout(configured time.Duration) time.Duration {
+	if configured > 0 {
+		return configured
+	}
+	return privateBatchSpeechTimeout
+}
+
+func validPrivateBatchRoute(executor any, provider, model string, maxCostMicros int64) bool {
+	return validPrivateBatchID(provider) && validPrivateBatchID(model) && maxCostMicros > 0 && PrivateBatchDependencyProvided(executor)
+}
+
+// PrivateBatchDependencyProvided rejects nil interface implementations in batch composition.
+func PrivateBatchDependencyProvided(dependency any) bool {
+	if dependency == nil {
+		return false
+	}
+	value := reflect.ValueOf(dependency)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Map, reflect.Ptr, reflect.Slice:
+		return !value.IsNil()
+	default:
+		return true
+	}
 }
 
 func validPrivateBatchID(id string) bool {

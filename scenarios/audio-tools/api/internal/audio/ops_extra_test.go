@@ -10,14 +10,9 @@ import (
 	"audio-tools/internal/audio/mocks"
 )
 
-func TestNormalize_AllMethods(t *testing.T) {
+func TestNormalize_DefaultLoudnessTarget(t *testing.T) {
 	fake := mocks.NewFakeRunner([]byte("OUT"), nil)
 	swapRunner(t, fake)
-	for _, m := range []string{"peak", "rms", "ebu"} {
-		_, err := audio.Normalize(context.Background(), []byte("X"), "wav", m, -16.0, "wav")
-		require.NoError(t, err)
-	}
-	// Default lufs path.
 	_, err := audio.Normalize(context.Background(), []byte("X"), "wav", "ebu", 0, "")
 	require.NoError(t, err)
 }

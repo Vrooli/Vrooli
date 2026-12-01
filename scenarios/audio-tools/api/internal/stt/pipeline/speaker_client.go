@@ -4,11 +4,16 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"iter"
 	"mime/multipart"
 	"net/http"
+	"slices"
 	"strings"
+	"sync/atomic"
+	"time"
 
 	"audio-tools/internal/httpc"
 )
@@ -79,6 +84,10 @@ type SpeakerResourceInfo struct {
 	MinVerifyVoicedSeconds float64 `json:"min_verify_voiced_seconds"`
 }
 
+func (i SpeakerResourceInfo) SeparatesVocalStems() bool {
+	return i.ExtractionModel == "spleeter-2stems-fp16"
+}
+
 type SpeakerResourceReady struct {
 	Status         string `json:"status"`
 	ModelLoaded    bool   `json:"model_loaded"`
@@ -146,10 +155,12 @@ type SpeakerExtractionResult struct {
 	AudioSeconds float64
 }
 
-// SpeakerClient is the HTTP client for the native sherpa-onnx speaker runtime.
+// SpeakerClient is the HTTP client for the managed speaker verification resource.
 type SpeakerClient struct {
 	BaseURL string
 	Doer    httpc.Doer
+
+	batchUnsupportedUntil atomic.Int64
 }
 
 // Speaker JSON metadata is small (even a profile with many enrollment clips).
@@ -160,6 +171,19 @@ const maxSpeakerJSONResponseBytes = 4 << 20
 // Extraction returns one canonical audio window. 64 MiB is far above any
 // supported window while bounding an invalid response from the resource.
 const maxSpeakerAudioResponseBytes = 64 << 20
+
+const maxSpeakerVerifyBatch = 32
+
+var errSpeakerProfileMissing = &speakerHTTPError{status: http.StatusNotFound, body: `{"error":"profile not found"}`}
+
+type speakerHTTPError struct {
+	status int
+	body   string
+}
+
+func (e *speakerHTTPError) Error() string {
+	return fmt.Sprintf("unexpected status %d: %s", e.status, e.body)
+}
 
 func readBounded(body io.Reader, maxBytes int64) ([]byte, error) {
 	b, err := io.ReadAll(io.LimitReader(body, maxBytes+1))
@@ -234,7 +258,7 @@ func (c *SpeakerClient) doJSON(req *http.Request, out any) error {
 		if json.Unmarshal(body, &failure) == nil && failure.Code == "speaker_model_mismatch" {
 			return &SpeakerModelMismatchError{Message: failure.Error}
 		}
-		return fmt.Errorf("unexpected status %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		return &speakerHTTPError{status: resp.StatusCode, body: strings.TrimSpace(string(body))}
 	}
 	if out == nil {
 		return nil
@@ -366,6 +390,95 @@ func (c *SpeakerClient) Verify(
 		&out,
 	)
 	return out, err
+}
+
+type speakerVerifyOutcome struct {
+	result SpeakerVerifyResult
+	err    error
+}
+
+func (c *SpeakerClient) verifyBatch(ctx context.Context, audio []byte, profileIDs []string, threshold float64) ([]speakerVerifyOutcome, error) {
+	ids, err := json.Marshal(profileIDs)
+	if err != nil {
+		return nil, fmt.Errorf("encode speaker profile ids: %w", err)
+	}
+	var out struct {
+		Results []*SpeakerVerifyResult `json:"results"`
+		Errors  map[int]struct {
+			Status  int    `json:"status"`
+			Message string `json:"error"`
+			Code    string `json:"code"`
+		} `json:"errors"`
+	}
+	err = c.postMultipart(ctx, "/v1/verify-batch", map[string]string{
+		"profile_ids": string(ids),
+		"threshold":   fmt.Sprintf("%.6f", threshold),
+	}, "audio", "segment.webm", audio, &out)
+	if err != nil {
+		return nil, err
+	}
+	if len(out.Results) != len(profileIDs) {
+		return nil, fmt.Errorf("speaker verification returned %d results for %d profiles", len(out.Results), len(profileIDs))
+	}
+	outcomes := make([]speakerVerifyOutcome, len(out.Results))
+	for i, result := range out.Results {
+		if result == nil {
+			outcomes[i].err = errSpeakerProfileMissing
+			continue
+		}
+		if result.ProfileID != strings.TrimSpace(profileIDs[i]) {
+			return nil, fmt.Errorf("speaker verification result %d does not match its requested profile", i)
+		}
+		outcomes[i].result = *result
+	}
+	for i, issue := range out.Errors {
+		if i < 0 || i >= len(outcomes) || out.Results[i] != nil || issue.Status < 400 || issue.Status > 599 {
+			return nil, fmt.Errorf("speaker verification returned an invalid error at position %d", i)
+		}
+		if issue.Code == "speaker_model_mismatch" {
+			outcomes[i].err = &SpeakerModelMismatchError{Message: issue.Message}
+		} else {
+			outcomes[i].err = &speakerHTTPError{status: issue.Status, body: issue.Message}
+		}
+	}
+	return outcomes, nil
+}
+
+// verifyProfiles yields results in configured order. Older resource versions
+// resume unary verification only when they explicitly lack the batch route.
+func (c *SpeakerClient) verifyProfiles(ctx context.Context, audio []byte, profileIDs []string, threshold float64) iter.Seq2[SpeakerVerifyResult, error] {
+	return func(yield func(SpeakerVerifyResult, error) bool) {
+		for group := range slices.Chunk(profileIDs, maxSpeakerVerifyBatch) {
+			if len(group) > 1 && time.Now().Unix() >= c.batchUnsupportedUntil.Load() {
+				results, err := c.verifyBatch(ctx, audio, group, threshold)
+				if err == nil {
+					for _, outcome := range results {
+						if !yield(outcome.result, outcome.err) {
+							return
+						}
+					}
+					continue
+				}
+				var status *speakerHTTPError
+				if !errors.As(err, &status) || (status.status != http.StatusNotFound && status.status != http.StatusMethodNotAllowed) {
+					if !yield(SpeakerVerifyResult{}, err) {
+						return
+					}
+					continue
+				}
+				c.batchUnsupportedUntil.Store(time.Now().Add(time.Minute).Unix())
+			}
+			for _, id := range group {
+				result, err := c.Verify(ctx, audio, id, threshold)
+				if result.ProfileID == "" {
+					result.ProfileID = id
+				}
+				if !yield(result, err) {
+					return
+				}
+			}
+		}
+	}
 }
 
 func (c *SpeakerClient) Extract(

@@ -5,6 +5,7 @@ package eval
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -18,6 +19,114 @@ import (
 	"audio-tools/internal/stt/segmenter/testaudio"
 	"audio-tools/internal/stt/strategy"
 )
+
+func TestEvalClipDoesNotSampleLatencyWithoutTerminalDone(t *testing.T) {
+	clip := Clip{ID: "lost-terminal", PCM: testaudio.SilenceSamplesAtRate(16000, 300), SampleRate: 16000}
+	result := EvalClip(context.Background(), clip, nil, ReplayOptions{Mode: ModeRealtime, Sleep: func(time.Duration) {}},
+		StrategySession(func(_ context.Context, chunks <-chan sttchain.AudioChunk, _ chan<- sttchain.StreamEvent) error {
+			for range chunks {
+			}
+			return nil
+		}))
+	require.ErrorContains(t, result.Err, "without a final event")
+	require.Empty(t, result.LatencySamplesMs)
+}
+
+func TestEvalClipRejectsInvalidFixtureBeforeDispatch(t *testing.T) {
+	for _, clip := range []Clip{
+		{ID: "empty", SampleRate: 16000},
+		{ID: "missing-rate", PCM: []byte{0, 0}},
+	} {
+		t.Run(clip.ID, func(t *testing.T) {
+			var called atomic.Bool
+			result := EvalClip(context.Background(), clip, nil, ReplayOptions{Mode: ModeRealtime},
+				StrategySession(func(_ context.Context, chunks <-chan sttchain.AudioChunk, events chan<- sttchain.StreamEvent) error {
+					called.Store(true)
+					for range chunks {
+					}
+					events <- sttchain.StreamEvent{Kind: sttchain.StreamEventDone, Done: &sttchain.DoneEvent{}}
+					return nil
+				}))
+			require.ErrorContains(t, result.Err, "requires audio and a positive sample rate")
+			require.Empty(t, result.LatencySamplesMs)
+			require.False(t, called.Load())
+		})
+	}
+}
+
+func TestReplayRejectsTerminalForAnIncompleteFeed(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		durationMs    int
+		expectedError string
+	}{
+		{"blocked feeder", 3000, "before all audio was fed"},
+		{"fully queued input", 300, "unconsumed audio chunks"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+			defer cancel()
+			var fed sync.WaitGroup
+			fed.Add(tc.durationMs / 100)
+			clip := Clip{ID: "lost-tail", PCM: testaudio.SilenceSamplesAtRate(16000, tc.durationMs), SampleRate: 16000}
+			result := Replay(ctx, clip, ReplayOptions{Mode: ModeRealtime, Sleep: func(time.Duration) { fed.Done() }},
+				StrategySession(func(_ context.Context, chunks <-chan sttchain.AudioChunk, events chan<- sttchain.StreamEvent) error {
+					<-chunks
+					if tc.durationMs == 300 {
+						fed.Wait()
+					}
+					events <- sttchain.StreamEvent{Kind: sttchain.StreamEventDone, Done: &sttchain.DoneEvent{FinalText: "first line"}}
+					return nil
+				}))
+			require.ErrorContains(t, result.Err, tc.expectedError)
+		})
+	}
+}
+
+func TestRunReportDoesNotRecommendIncompleteStrategies(t *testing.T) {
+	clip := Clip{ID: "candidate", PCM: testaudio.SilenceSamplesAtRate(16000, 100), SampleRate: 16000, Reference: "the final word"}
+	session := func(text string, err error) Session {
+		return StrategySession(func(_ context.Context, chunks <-chan sttchain.AudioChunk, events chan<- sttchain.StreamEvent) error {
+			for range chunks {
+			}
+			events <- sttchain.StreamEvent{Kind: sttchain.StreamEventDone, Done: &sttchain.DoneEvent{FinalText: text}}
+			return err
+		})
+	}
+	deterministic := EvalOptions{ChunkMs: 100, QualityPass: true}
+	incomplete := StrategySpec{Kind: "candidate", BuildSession: func(Clip) (Session, *MeteredProvider) {
+		return session(clip.Reference, errors.New("provider did not deliver a valid result")), nil
+	}}
+	complete := StrategySpec{Kind: "complete", BuildSession: func(Clip) (Session, *MeteredProvider) {
+		return session("the final curve", nil), nil
+	}}
+
+	got := RunReport(context.Background(), []Clip{clip}, []StrategySpec{incomplete, complete}, deterministic)
+	require.Equal(t, "complete", got.Summary.WinnerStrategy)
+	require.Equal(t, "incomplete", got.PerStrategy[0].Verdict)
+	require.Contains(t, got.PerStrategy[0].Reasons[0], "0/1 quality")
+	got = RunReport(context.Background(), []Clip{clip}, []StrategySpec{incomplete}, deterministic)
+	require.Empty(t, got.Summary.WinnerStrategy)
+	require.Equal(t, "incomplete", got.PerStrategy[0].Verdict)
+	got = RunReport(context.Background(), nil, []StrategySpec{complete}, deterministic)
+	require.Empty(t, got.Summary.WinnerStrategy)
+	require.Contains(t, got.PerStrategy[0].Reasons[0], "0/0 quality")
+
+	var calls atomic.Int64
+	incomplete.BuildSession = func(Clip) (Session, *MeteredProvider) {
+		if calls.Add(1) == 1 {
+			return session(clip.Reference, errors.New("repeat timed out")), nil
+		}
+		return session(clip.Reference, nil), nil
+	}
+	paced := EvalOptions{ChunkMs: 100, RealtimeRepeats: 3, Sleep: func(time.Duration) {}}
+	got = RunReport(context.Background(), []Clip{clip}, []StrategySpec{incomplete, complete}, paced)
+	require.Equal(t, "complete", got.Summary.WinnerStrategy)
+	require.Equal(t, "incomplete", got.PerStrategy[0].Verdict)
+	require.Contains(t, got.PerStrategy[0].Reasons[0], "2/3 latency")
+	require.ErrorContains(t, got.PerStrategy[0].PerClip[0].Err, "repeat timed out")
+	require.Len(t, got.PerStrategy[0].PerClip[0].LatencySamplesMs, 2)
+}
 
 func TestEvalClip_PreservesBoundedProviderWordTimingsInReport(t *testing.T) {
 	words := []sttchain.TimedWord{{Word: "hello", Start: 0.1, End: 0.25, Prob: 0.97}}

@@ -14,7 +14,8 @@ type (
 		Steps                                  []MethodStep
 		Batchable                              bool
 		ReheatMinutes                          *int32
-		MaxBatchServings                       string `json:",omitempty"`
+		MaxBatchServings                       string           `json:",omitempty"`
+		Composition                            *MealComposition `json:",omitempty"`
 	}
 	MethodStep struct {
 		ID, Instruction, Title        string

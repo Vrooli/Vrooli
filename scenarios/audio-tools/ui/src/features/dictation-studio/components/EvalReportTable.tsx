@@ -11,7 +11,7 @@ import {
   type ScalingModelFitRow,
   type StrategyRow,
 } from "../../../services/corpus";
-import { ms, pct } from "../ExperimentLabFormat";
+import { hasIncompleteReplay, incompleteReplayNotes, ms, pct } from "../ExperimentLabFormat";
 
 const DASH = "—";
 
@@ -56,12 +56,18 @@ export function EvalReportTable({ report }: { report: EvalReportData }) {
   const { t } = useTranslation();
   const latency = report.latencyMeasured;
   const promotionVerdicts = report.promotionVerdicts ?? [];
-  const recommendedRow = report.perStrategy.find((row) => row.strategy === report.summary?.winnerStrategy);
-  const recommendedUnsafe = recommendedRow?.safety?.passed === false;
+  const { winnerStrategy, winnerLabel } = report.summary ?? {};
+  const recommendedRow = report.perStrategy.find((row) =>
+    winnerStrategy ? row.strategy === winnerStrategy : Boolean(winnerLabel && row.label === winnerLabel),
+  );
+  const validSummary = !recommendedRow || !hasIncompleteReplay(recommendedRow);
+  const recommendedUnsafe = validSummary && recommendedRow?.safety?.passed === false;
+  const completeRows = report.perStrategy.filter((row) => !hasIncompleteReplay(row));
   const worstClips = report.perStrategy.flatMap((strategy) =>
     strategy.perClip
       .map((clip) => ({ strategy, clip }))
-      .filter(({ clip }) => clip.error || clip.wer > 0 || clip.insertions > 0 || clip.deletions > 0 || clip.substitutions > 0),
+      .filter(({ clip }) => clip.error || (!hasIncompleteReplay(strategy) &&
+        (clip.wer > 0 || clip.insertions > 0 || clip.deletions > 0 || clip.substitutions > 0))),
   )
     .sort((a, b) => {
       if (a.clip.error && !b.clip.error) return -1;
@@ -72,7 +78,7 @@ export function EvalReportTable({ report }: { report: EvalReportData }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {report.summary ? (
+      {report.summary && validSummary ? (
         <section
           data-testid={selectors.dictationStudio.evalSummary}
           className={recommendedUnsafe ? "border-y border-app-warning bg-app-warning/10 py-3" : "border-y border-app-border py-3"}
@@ -144,9 +150,9 @@ export function EvalReportTable({ report }: { report: EvalReportData }) {
 		</section>
 	  ) : null}
 
-      {report.perStrategy.some((row) => row.safety || row.stageAttribution || arrayOrEmpty(row.lengthCurves).length > 0 || row.scaling) ? (
+      {completeRows.some((row) => row.safety || row.stageAttribution || arrayOrEmpty(row.lengthCurves).length > 0 || row.scaling) ? (
         <section className="grid gap-3 border-y border-app-border py-3 md:grid-cols-3">
-          {report.perStrategy.map((row) => (
+          {completeRows.map((row) => (
             <div key={`${row.strategy}-safety`} className="rounded-control border border-app-border p-3">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold">{row.label}</h3>
@@ -225,16 +231,22 @@ export function EvalReportTable({ report }: { report: EvalReportData }) {
           {report.perStrategy.map((row) => (
             <TR key={row.strategy} data-testid={selectors.dictationStudio.evalRow({ strategy: row.strategy })}>
               <TD className="font-medium">{row.label}</TD>
-              <TD>{report.qualityMeasured ? pct(row.wer) : DASH}</TD>
-              <TD>{report.qualityMeasured ? deltaPct(row.werDeltaVsWinner) : DASH}</TD>
-              <TD>{row.substitutions}/{row.insertions}/{row.deletions}</TD>
-              <TD>{ratio(row.rtf)}</TD>
-              <TD>{String(row.whisperCalls)}</TD>
-              <TD>{seconds(row.whisperAudioSeconds)}</TD>
-              <TD>{latency ? ms(row.finalizationLatencyP50Ms) : DASH}</TD>
-              <TD>{latency ? deltaMs(row.p95DeltaMsVsWinner) : DASH}</TD>
-              <TD>{latency ? ms(row.finalizationLatencyP95Ms) : DASH}</TD>
-              <TD>{String(row.partialRevisions)}</TD>
+              {hasIncompleteReplay(row) ? (
+                <TD colSpan={10} className="text-center text-app-muted-foreground">{DASH}</TD>
+              ) : (
+                <>
+                  <TD>{report.qualityMeasured ? pct(row.wer) : DASH}</TD>
+                  <TD>{report.qualityMeasured ? deltaPct(row.werDeltaVsWinner) : DASH}</TD>
+                  <TD>{row.substitutions}/{row.insertions}/{row.deletions}</TD>
+                  <TD>{ratio(row.rtf)}</TD>
+                  <TD>{String(row.whisperCalls)}</TD>
+                  <TD>{seconds(row.whisperAudioSeconds)}</TD>
+                  <TD>{latency ? ms(row.finalizationLatencyP50Ms) : DASH}</TD>
+                  <TD>{latency ? deltaMs(row.p95DeltaMsVsWinner) : DASH}</TD>
+                  <TD>{latency ? ms(row.finalizationLatencyP95Ms) : DASH}</TD>
+                  <TD>{String(row.partialRevisions)}</TD>
+                </>
+              )}
               <TD>
                 <StrategyVerdict row={row} />
               </TD>
@@ -378,6 +390,14 @@ function ScalingFitLine({ label, fit }: { label: string; fit: ScalingModelFitRow
 }
 
 function StrategyVerdict({ row }: { row: StrategyRow }) {
+  if (hasIncompleteReplay(row)) {
+    return (
+      <div className="min-w-36 text-xs text-app-warning">
+        <span className="font-medium">incomplete</span>
+        {incompleteReplayNotes(row.warnings).map((note) => <p key={note} className="mt-1">{note}</p>)}
+      </div>
+    );
+  }
   return (
     <details className="min-w-36">
       <summary className="cursor-pointer text-xs font-medium">{row.verdict || "measured"}</summary>
@@ -395,13 +415,14 @@ function StrategyVerdict({ row }: { row: StrategyRow }) {
 
 function ClipDetails({ strategy, clip, latency }: { strategy: StrategyRow; clip: ClipReportRow; latency: boolean }) {
   const { t } = useTranslation();
+  const incomplete = hasIncompleteReplay(strategy);
   return (
     <details
       data-testid={selectors.dictationStudio.evalClip({ strategy: strategy.strategy, clipId: clip.clipId })}
       className="border-b border-app-border pb-2"
     >
       <summary className="cursor-pointer text-sm">
-        <span className="font-medium">{strategy.label}</span> · {clip.clipId} · {pct(clip.wer)}
+        <span className="font-medium">{strategy.label}</span> · {clip.clipId}{!incomplete ? ` · ${pct(clip.wer)}` : null}
         {clip.error ? <span className="text-app-danger"> · {clip.error}</span> : null}
       </summary>
       <div className="mt-2 grid gap-3 text-xs md:grid-cols-2">
@@ -410,13 +431,13 @@ function ClipDetails({ strategy, clip, latency }: { strategy: StrategyRow; clip:
         <TranscriptBlock title={t(strings.dictationStudio.normalizedReferenceLabel)} text={clip.normalizedReference || DASH} />
         <TranscriptBlock title={t(strings.dictationStudio.normalizedHypothesisLabel)} text={clip.normalizedHypothesis || DASH} />
       </div>
-      <div className="mt-2 flex flex-wrap gap-2 text-xs text-app-muted-foreground">
+      {!incomplete ? <div className="mt-2 flex flex-wrap gap-2 text-xs text-app-muted-foreground">
         <span>{t(strings.dictationStudio.editBreakdown)}: {clip.substitutions}/{clip.insertions}/{clip.deletions}</span>
         <span>{t(strings.dictationStudio.colWhisperCalls)}: {clip.whisperCalls}</span>
         <span>{t(strings.dictationStudio.colRevisions)}: {clip.partialRevisions}</span>
         <span>{t(strings.dictationStudio.colP95)}: {latency ? ms(clip.finalizationLatencyP95Ms) : DASH}</span>
-      </div>
-      {clip.editOperations.length > 0 ? (
+      </div> : null}
+      {!incomplete && clip.editOperations.length > 0 ? (
         <div className="mt-2 flex flex-wrap gap-1" aria-label={t(strings.dictationStudio.wordDiffLabel)}>
           {clip.editOperations.map((op, index) => (
             <DiffToken key={`${op.kind}-${index}`} op={op} />

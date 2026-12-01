@@ -7,6 +7,10 @@ export type WeekBatchAllocation = {
   laterMeals: Allocation[];
 };
 
+export function sameMealSlot(a: { date: string; slotName?: string }, b: PrepSlot) {
+  return a.date === b.date && (a.slotName ?? "meal") === b.slotName;
+}
+
 export function weekMealId({ date, slotName }: PrepSlot) {
   return `week-meal-${date}-${encodeURIComponent(slotName)}`;
 }

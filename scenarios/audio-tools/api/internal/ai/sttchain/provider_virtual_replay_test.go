@@ -28,6 +28,8 @@ func TestVirtualReplayProviderAcknowledgesCoverageAndEmitsOneSegment(t *testing.
 		switch event.Kind {
 		case StreamEventAcknowledgement:
 			acks++
+		case StreamEventPartial:
+			require.False(t, event.Partial.SegmentLocal)
 		case StreamEventSegment:
 			segments++
 			require.Equal(t, int64(1600), event.Segment.EndSample)

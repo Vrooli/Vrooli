@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/proto"
 
 	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/audioformat"
@@ -24,6 +25,21 @@ func (r *recordingCapacityReporter) Active(_ context.Context, resource string) s
 	return "claim-1"
 }
 func (*recordingCapacityReporter) Idle(context.Context, string) {}
+
+func TestProtoForEvent_PartialScopeRoundtrip(t *testing.T) {
+	for _, segmentLocal := range []bool{false, true} {
+		mapped := protoForEvent(sttchain.StreamEvent{
+			Kind:    sttchain.StreamEventPartial,
+			Partial: &sttchain.PartialEvent{Text: "current preview", SegmentLocal: segmentLocal},
+		})
+		wire, err := proto.Marshal(mapped)
+		require.NoError(t, err)
+		var decoded sttv1.TranscribeStreamEvent
+		require.NoError(t, proto.Unmarshal(wire, &decoded))
+		require.Equal(t, "current preview", decoded.GetPartial().GetText())
+		require.Equal(t, segmentLocal, decoded.GetPartial().GetSegmentLocal())
+	}
+}
 
 // TestProtoForEvent_VadStateRoundtrip asserts that the chain→proto bridge
 // faithfully carries every field of VadStateEvent into the Connect contract.

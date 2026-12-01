@@ -91,7 +91,7 @@
       "layout": "dir",
       "entry_path": "runtime/bin/python3.12",
       "sha256_by_platform": {
-        "linux-amd64": "cf38c6dc79ff578c40454b79c12b35356f6c4049de43b013b525d3fb95facb63"
+        "linux-amd64": "7d1115291ea9a121290006abdd24969976b6dbe7d83374246a438d3a95560325"
       },
       "bundle_artifact": "kale-tts_${os}_${arch}"
     },
@@ -108,7 +108,7 @@
             "arch": "amd64"
           },
           "layout": "dir",
-          "artifact_sha256": "cf38c6dc79ff578c40454b79c12b35356f6c4049de43b013b525d3fb95facb63",
+          "artifact_sha256": "7d1115291ea9a121290006abdd24969976b6dbe7d83374246a438d3a95560325",
           "runtime_env": {
             "OMP_NUM_THREADS": "1",
             "OPENBLAS_NUM_THREADS": "1",

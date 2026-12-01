@@ -38,9 +38,8 @@ func Trim(ctx context.Context, audio []byte, format string, start, end float64, 
 	return trimWithDuration(ctx, audio, format, start, end, outFormat, inputDuration)
 }
 
-// trimWithDuration is Trim with the input duration already measured (0 =
-// unknown). Split calls it once per chunk so a hundred-chunk request does not
-// re-probe the same input a hundred times.
+// trimWithDuration trims a standalone window using an already measured input
+// duration. A zero duration means the source length is unknown.
 func trimWithDuration(ctx context.Context, audio []byte, format string, start, end float64, outFormat string, inputDuration float64) ([]byte, error) {
 	if err := validTime(start, "start_seconds"); err != nil {
 		return nil, err
@@ -65,24 +64,21 @@ func trimWithDuration(ctx context.Context, audio []byte, format string, start, e
 			end = inputDuration
 		}
 	}
-	args := append(rawPCMInputArgs(format), "-i", "pipe:0", "-ss", strconv.FormatFloat(start, 'f', -1, 64))
+	args := append(rawPCMInputArgs(format), "-i", "pipe:0")
+	return runFfmpeg(ctx, audio, appendTrimOutputArgs(args, start, end, outFormat, "pipe:1")...)
+}
+
+func appendTrimOutputArgs(args []string, start, end float64, outFormat, destination string) []string {
+	args = append(args, "-ss", strconv.FormatFloat(start, 'f', -1, 64))
 	if end > start {
 		duration := end - start
 		args = append(args, "-t", strconv.FormatFloat(duration, 'f', -1, 64))
 	}
-	args = append(args, "-f", muxerFor(outFormat), "pipe:1")
-	return runFfmpeg(ctx, audio, args...)
+	return append(args, "-f", muxerFor(outFormat), destination)
 }
 
-// Fade applies fade-in and fade-out windows.
-//
-// A fade-out needs the stream's duration to know where to start; the
-// `afade` filter otherwise anchors at t=0 and silences everything after
-// the fade window. When ffprobe reports a duration we anchor the fade at
-// duration-fadeOut. When duration is unavailable (ffprobe missing, or a
-// stream without duration metadata) we fall back to the dependency-free
-// reverse/fade/reverse idiom, which buffers the decoded stream but is
-// always correct.
+// Fade applies fade-in and fade-out windows. The fade-out clock ends at
+// the last decoded sample, irrespective of container duration or padding.
 func Fade(ctx context.Context, audio []byte, format string, fadeIn, fadeOut float64, outFormat string) ([]byte, error) {
 	if err := validTime(fadeIn, "fade_in_seconds"); err != nil {
 		return nil, err
@@ -96,26 +92,21 @@ func Fade(ctx context.Context, audio []byte, format string, fadeIn, fadeOut floa
 			outFormat = "wav"
 		}
 	}
+	args := append(rawPCMInputArgs(format), "-i", "pipe:0")
 	var filters []string
+	if fadeOut > 0 {
+		filters = append(filters, decodedSampleClock)
+	}
 	if fadeIn > 0 {
 		filters = append(filters, fmt.Sprintf("afade=t=in:st=0:d=%g", fadeIn))
 	}
 	if fadeOut > 0 {
-		start, ok := fadeOutStart(ctx, audio, format, fadeOut)
-		if err := ctx.Err(); err != nil {
+		fade, err := fadeOutFilter(ctx, audio, format, args, fadeOut)
+		if err != nil {
 			return nil, err
 		}
-		if ok {
-			filters = append(filters, fmt.Sprintf("afade=t=out:st=%g:d=%g", start, fadeOut))
-		} else {
-			filters = append(filters,
-				"areverse",
-				fmt.Sprintf("afade=t=in:st=0:d=%g", fadeOut),
-				"areverse",
-			)
-		}
+		filters = append(filters, fade)
 	}
-	args := append(rawPCMInputArgs(format), "-i", "pipe:0")
 	if len(filters) > 0 {
 		args = append(args, "-af", strings.Join(filters, ","))
 	}
@@ -123,20 +114,29 @@ func Fade(ctx context.Context, audio []byte, format string, fadeIn, fadeOut floa
 	return runFfmpeg(ctx, audio, args...)
 }
 
-// fadeOutStart reports the offset at which a fade-out of the given
-// duration should begin. ok is false when the duration cannot be
-// determined, in which case callers must use a duration-independent
-// fallback instead of misplacing the fade at t=0.
-func fadeOutStart(ctx context.Context, audio []byte, format string, fadeOut float64) (start float64, ok bool) {
-	meta, err := ProbeWithInput(ctx, audio, format)
-	if err != nil || meta.DurationSeconds <= 0 {
-		return 0, false
+func fadeOutFilter(ctx context.Context, audio []byte, format string, inputArgs []string, seconds float64) (string, error) {
+	var frames, rate int64
+	if format == "pcm_s16le" && len(audio) >= 2 && len(audio)%2 == 0 {
+		frames, rate = int64(len(audio)/2), CanonicalPCMSampleRate
+	} else {
+		var err error
+		// Match FFmpeg's default audio stream selection used by the encode.
+		analysisArgs := append(inputArgs, "-vn", "-sn", "-dn")
+		frames, rate, err = readDecodedAudioClock(ctx, audio, analysisArgs, decodedSampleClock)
+		if err != nil {
+			return "", err
+		}
 	}
-	start = meta.DurationSeconds - fadeOut
-	if start < 0 {
-		start = 0
+	if frames == 1 {
+		return "volume=0", nil
 	}
-	return start, true
+	// The ramp spans intervals between samples. Its last endpoint is the
+	// last frame, and an overlong request spans the entire clip.
+	intervals := frames - 1
+	if requested := math.Round(seconds * float64(rate)); requested < float64(intervals) {
+		intervals = max(1, int64(requested))
+	}
+	return fmt.Sprintf("afade=t=out:ss=%d:ns=%d", frames-1-intervals, intervals), nil
 }
 
 // Volume scales the input by gainDB.
@@ -266,10 +266,8 @@ func isFinitePositive(v float64) bool {
 	return v > 0 && !math.IsInf(v, 0) && !math.IsNaN(v)
 }
 
-// maxSplitChunks bounds subprocess fan-out. Split issues one ffmpeg
-// process per chunk, so a tiny chunk_seconds over a long file must be
-// rejected rather than turning one request into tens of thousands of
-// subprocesses.
+// maxSplitChunks bounds cut planning and the portable per-chunk process
+// count for very small cuts in long inputs.
 const maxSplitChunks = 10000
 
 // Split slices the input into chunks. If chunkSeconds > 0 the audio is
@@ -332,9 +330,10 @@ func Split(ctx context.Context, audio []byte, format string, chunkSeconds float6
 	starts := append([]float64{0}, cuts...)
 	ends := append(append([]float64{}, cuts...), 0) // 0 sentinel = EOF
 	var batch [][]byte
-	if chunkSeconds > 0 && canBatchSplit(len(starts)) {
+	if canBatchSplit(len(starts)) {
 		var err error
-		batch, err = splitUniformBatch(ctx, audio, format, outFormat, starts, ends)
+		seekableFirstStream := chunkSeconds > 0 && len(starts) <= maxBatchedSplitChunks
+		batch, err = splitBatches(ctx, audio, format, outFormat, starts, ends, seekableFirstStream)
 		if err != nil {
 			return nil, err
 		}
@@ -350,7 +349,8 @@ func Split(ctx context.Context, audio []byte, format string, chunkSeconds float6
 			bytes = batch[i]
 		} else {
 			var err error
-			bytes, err = trimWithDuration(ctx, audio, format, s, e, outFormat, inputDuration)
+			args := append(rawPCMInputArgs(format), "-i", "pipe:0")
+			bytes, err = runFfmpeg(ctx, audio, appendSplitOutputArgs(args, s, e, outFormat, "pipe:1")...)
 			if err != nil {
 				return nil, err
 			}
@@ -369,6 +369,9 @@ func Split(ctx context.Context, audio []byte, format string, chunkSeconds float6
 			dur = inputDuration - s
 		}
 		out = append(out, SplitChunk{Audio: bytes, Start: s, Duration: dur, ContentType: ContentTypeFor(outFormat)})
+	}
+	if outFormat == "wav" {
+		useSplitWAVClock(out)
 	}
 	return out, nil
 }

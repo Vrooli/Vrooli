@@ -20,7 +20,13 @@ vrooli resource acquisition data whisper --group medium-model
 # constrained hosts
 vrooli resource acquisition data whisper --group base-model
 vrooli resource acquisition data whisper --group tiny-model
+# offline Q5_1 research candidates
+vrooli resource acquisition data whisper --group small-q5-1-model
+vrooli resource acquisition data whisper --group base-q5-1-model
 ```
+
+The Q5_1 groups supply checksum-pinned weights for offline qualification.
+The managed worker reads its declared runtime model when it starts.
 
 Measured 2026-11-19 on one Linux/Vulkan host (RTX 4070 Ti SUPER) with the
 canonical `the quick brown fox jumps` clip: all four tiers transcribe the clip
@@ -98,6 +104,11 @@ status reports the resulting CPU placement alongside the Vulkan preference.
 The required `activity-edge` companion owns the local endpoint and tracks
 transcription demand for `/asr`. `/detect-language` is a compatibility probe.
 
+The edge counts both the historical `/asr` and native `/inference`
+paths as transcription demand. The public edge rejects native in-place model
+replacement. Use the existing managed lifecycle to change installed model
+tiers, so workload placement and resource ownership follow the new worker.
+
 The activity edge now owns a private Unix control socket beside its runtime-home
 companion record. The managed-service restart path drains accepted work through
 that socket, waits for the sequenced idle report, and keeps the edge alive while
@@ -106,6 +117,18 @@ bridge absent, the edge requests `vrooli resource start whisper --no-reclaim` be
 forwarding the body; the start still passes through capacity admission, health
 checks, and observed placement. Health and language-detection probes do not
 wake the model.
+
+For a verified selected model on the scoped Linux activity network, the edge
+publishes the serving worker generation and selected model and runtime SHA-256
+digests on successful inference. It releases the response only after checking
+that the same verified worker owns the private listener. A worker replacement
+during inference returns HTTP 503. Direct paths and older launches continue to
+serve without these assertions.
+The complete resource status checks the same owner record before reporting a
+managed selected model as serving. Pending publication, a missing or mismatched
+owner, and an unavailable enrolled private inference socket produce an
+unavailable verdict with the owner diagnostic. The native health endpoint
+remains available to the startup check while the owner is being published.
 
 The `unloaded` capacity rung drains matched work, writes a durable model-bound
 transition, stops the managed model server while retaining the edge, and

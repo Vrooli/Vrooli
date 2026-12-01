@@ -299,6 +299,22 @@
         "description": "LPBS-issued device credential for the hosted AI door. Stored only in the credential authority.",
         "required": false,
         "provisioning": "operator"
+      },
+      {
+        "logical_id": "vrooli/ai-gateway",
+        "field": "hosted-stt-receipt-token",
+        "label": "Hosted transcription receipt bearer",
+        "description": "Operator-owned credential for the transcription receipt origin in the shared hosted speech policy.",
+        "required": false,
+        "provisioning": "operator"
+      },
+      {
+        "logical_id": "vrooli/ai-gateway",
+        "field": "hosted-tts-receipt-token",
+        "label": "Hosted preset synthesis receipt bearer",
+        "description": "Operator-owned credential for the preset synthesis receipt origin in the shared hosted speech policy.",
+        "required": false,
+        "provisioning": "operator"
       }
     ]
   },

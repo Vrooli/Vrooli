@@ -15,11 +15,13 @@ import (
 )
 
 const jobColumns = `id, model_id, result, status, failure_code, attempt, created_at_ms, updated_at_ms`
+const submissionLookup = `SELECT id, request_digest FROM stt_recording_jobs WHERE owner = ? AND request_key = ?`
 
 type SQLite struct {
 	db             *database.RoutedDB
 	codec          *byokstore.Encryptor
 	fingerprintKey []byte
+	scope          recordinguploads.OwnerScopeKey
 }
 
 func NewSQLite(db *database.RoutedDB, localRootKey []byte) (*SQLite, error) {
@@ -35,8 +37,10 @@ func NewSQLite(db *database.RoutedDB, localRootKey []byte) (*SQLite, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &SQLite{db: db, codec: codec, fingerprintKey: derive("request-fingerprint")}, nil
+	return &SQLite{db: db, codec: codec, fingerprintKey: derive("request-fingerprint"), scope: recordinguploads.NewOwnerScopeKey(localRootKey)}, nil
 }
+
+func (r *SQLite) OwnerScope(owner string) string { return r.scope.For(owner) }
 
 func payloadBinding(id, kind string) []byte { return []byte(id + ":" + kind) }
 
@@ -52,6 +56,17 @@ func (r *SQLite) Submit(ctx context.Context, input Submission, now time.Time) (J
 		_, _ = fingerprint.Write([]byte("\x00staged-upload-v1:" + input.UploadID))
 	}
 	digest := hex.EncodeToString(fingerprint.Sum(nil))
+
+	// An existing request key already has durable input and any upload hold.
+	// A miss still needs the insert transaction's uniqueness and capacity checks.
+	existingID, err := matchSubmission(r.db.QueryRowContext(ctx, submissionLookup, input.Owner, input.RequestKey), digest)
+	if err == nil {
+		return r.Get(ctx, input.Owner, existingID)
+	}
+	if !errors.Is(err, ErrNotFound) {
+		return Job{}, err
+	}
+
 	sealed, err := r.codec.SealWithAAD(input.Request, payloadBinding(input.ID, "input"))
 	if err != nil {
 		return Job{}, err
@@ -82,17 +97,12 @@ func (r *SQLite) Submit(ctx context.Context, input Submission, now time.Time) (J
 		}
 	}
 	if errors.Is(err, ErrNotFound) {
-		var storedDigest string
-		row = tx.QueryRowContext(ctx, `SELECT `+jobColumns+`, request_digest FROM stt_recording_jobs WHERE owner = ? AND request_key = ?`, input.Owner, input.RequestKey)
-		job, err = readJob(row, &storedDigest)
+		job.ID, err = matchSubmission(tx.QueryRowContext(ctx, submissionLookup, input.Owner, input.RequestKey), digest)
 		if errors.Is(err, ErrNotFound) {
 			if input.ModelID == "" {
 				return Job{}, ErrModel
 			}
 			return Job{}, ErrCapacity
-		}
-		if err == nil && storedDigest != digest {
-			return Job{}, ErrConflict
 		}
 	}
 	if err != nil {
@@ -102,6 +112,20 @@ func (r *SQLite) Submit(ctx context.Context, input Submission, now time.Time) (J
 		return Job{}, err
 	}
 	return r.Get(ctx, input.Owner, job.ID)
+}
+
+func matchSubmission(row *sql.Row, digest string) (string, error) {
+	var id, storedDigest string
+	if err := row.Scan(&id, &storedDigest); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", ErrNotFound
+		}
+		return "", err
+	}
+	if storedDigest != digest {
+		return "", ErrConflict
+	}
+	return id, nil
 }
 
 func (r *SQLite) Get(ctx context.Context, owner, id string) (Job, error) {

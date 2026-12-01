@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';
-import { capturePacing, waitForBrowserCapture } from './browser-capture-progress.mjs';
+import { capturePacing, observeBrowserTranscript, waitForBrowserCapture } from './browser-capture-progress.mjs';
 
 async function replay(targetMs, readCapture) {
   let elapsedMs = 0;
@@ -49,4 +49,73 @@ test('retains a hard wall limit and rejects a terminal turn before its target', 
   assert.equal(ended.elapsedMs, 500);
   assert.equal(ended.result.failure, 'turn ended before the capture target');
   assert.equal(ended.result.progress.state, 'failed');
+});
+
+function replayTranscript() {
+  let now = 0;
+  let text = "";
+  let nextFrame;
+  const diagnostic = { latest: { sessionId: "previous" } };
+  const observer = vm.runInNewContext(
+    `(${observeBrowserTranscript.toString()})("previous", ["the", "quick"], readText,
+        text => text.toLowerCase().match(/[a-z]+/g)?.join(" ") ?? "")`,
+    {
+      readText: () => text,
+      __VROOLI_AUDIO_STREAM_DIAGNOSTIC__: diagnostic,
+      performance: { now: () => now },
+      requestAnimationFrame: (fn) => { nextFrame = fn; return 1; },
+      cancelAnimationFrame: () => { nextFrame = null; },
+    },
+  );
+  return {
+    frame(time, value, sessionId = "active") {
+      now = time;
+      text = value;
+      diagnostic.latest.sessionId = sessionId;
+      nextFrame();
+    },
+    stop: () => observer.markStop(),
+    finish: () => ({ ...observer.finish() }),
+  };
+}
+
+test('separates early guesses, first correct words, and the prefix that survives', () => {
+  const replay = replayTranscript();
+  replay.frame(10, "the quick", "previous");
+  replay.frame(100, "a different guess");
+  replay.frame(200, "the quick");
+  replay.frame(250, "The quick.");
+  replay.frame(300, "the quiet");
+  replay.frame(400, "the quick brown");
+  replay.stop();
+  replay.frame(500, "the quick brown fox");
+  const result = replay.finish();
+  assert.deepEqual(result, {
+    sessionId: "active", observedRevisions: 5, lexicalRewrites: 3, prefixRegressions: 1,
+    firstUsefulPrefixAtMs: 200, stablePrefixAtMs: 400,
+  });
+});
+
+test('word loss during drain invalidates stability even if the final restores the prefix', () => {
+  const replay = replayTranscript();
+  replay.frame(100, "the quick");
+  replay.stop();
+  replay.frame(200, "");
+  replay.frame(300, "the quick brown fox", "different-session");
+  replay.frame(400, "the quick brown fox");
+  const result = replay.finish();
+  assert.equal(result.firstUsefulPrefixAtMs, 100);
+  assert.equal(result.stablePrefixAtMs, null);
+  assert.equal(result.prefixRegressions, 1);
+});
+
+test('a final alone cannot qualify as useful or stable live text', () => {
+  const replay = replayTranscript();
+  replay.frame(100, "the");
+  replay.stop();
+  // Browser timestamp precision may put Stop and final in the same tick.
+  replay.frame(100, "the quick brown fox");
+  const result = replay.finish();
+  assert.equal(result.firstUsefulPrefixAtMs, null);
+  assert.equal(result.stablePrefixAtMs, null);
 });

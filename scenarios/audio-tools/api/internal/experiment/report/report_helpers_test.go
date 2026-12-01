@@ -179,11 +179,11 @@ func TestRunExperimentReport_SpeakerResourceAbsenceIsAnExplicitSkippedReport(t *
 func TestEstimateClipSecondsRoundsAndSelectsRequestedClips(t *testing.T) {
 	ctx := context.Background()
 	corpus := experimentCorpus(t)
-	first, err := corpus.CreateClip(ctx, intcorpus.CreateClipInput{Audio: []byte{1}, ReferenceText: "one", DurationMs: 1_100, SampleRateHz: 16_000, Format: "pcm_s16le", Source: intcorpus.SourceScripted})
+	first, err := corpus.CreateClip(ctx, intcorpus.CreateClipInput{Audio: make([]byte, 35_200), ReferenceText: "one", SampleRateHz: 16_000, Format: "pcm_s16le", Source: intcorpus.SourceScripted})
 	if err != nil {
 		t.Fatalf("create first clip: %v", err)
 	}
-	if _, err := corpus.CreateClip(ctx, intcorpus.CreateClipInput{Audio: []byte{2}, ReferenceText: "two", DurationMs: 1_100, SampleRateHz: 16_000, Format: "pcm_s16le", Source: intcorpus.SourceScripted}); err != nil {
+	if _, err := corpus.CreateClip(ctx, intcorpus.CreateClipInput{Audio: make([]byte, 35_200), ReferenceText: "two", SampleRateHz: 16_000, Format: "pcm_s16le", Source: intcorpus.SourceScripted}); err != nil {
 		t.Fatalf("create second clip: %v", err)
 	}
 	estimate := estimateClipSeconds(corpus)

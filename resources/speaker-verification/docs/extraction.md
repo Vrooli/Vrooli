@@ -22,6 +22,13 @@ speech-trimmed verification route. Audio Tools verifies the selected waveform
 with `/v1/verify`, using the same profile and its configured policy threshold,
 before it substitutes the waveform. An advisory request keeps the original
 audio when the candidate fails that check and reports degraded extraction.
+For an advisory batch upload using the measured ECAPA, Silero, and
+SepFormer WSJ0-2Mix composition, Audio Tools can also keep the exact original
+PCM when it independently passes verification for the same profile and its
+verification score is at least 0.10 higher. The result reports
+`speaker_extraction_disposition=original`. That comparison measures speaker
+identity confidence. It does not establish that the original is free of other
+voices. Strict filtering and streaming keep their existing behavior.
 
 This reuses the embedding model already loaded for verification — no new
 identity/conditioning model is required. Alternatives considered: VoiceFilter

@@ -43,7 +43,7 @@ func Module(service *uploads.Service) modulekit.Module {
 type handler struct{ service *uploads.Service }
 
 func (h handler) BeginRecordingUpload(ctx context.Context, req *connect.Request[sttv1.BeginRecordingUploadRequest]) (*connect.Response[sttv1.RecordingUpload], error) {
-	owner, err := h.owner(ctx)
+	owner, err := h.owner(ctx, req.Header().Get(uploads.OwnerScopeHeader))
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +51,7 @@ func (h handler) BeginRecordingUpload(ctx context.Context, req *connect.Request[
 }
 
 func (h handler) GetRecordingUpload(ctx context.Context, req *connect.Request[sttv1.GetRecordingUploadRequest]) (*connect.Response[sttv1.RecordingUpload], error) {
-	owner, err := h.owner(ctx)
+	owner, err := h.owner(ctx, req.Header().Get(uploads.OwnerScopeHeader))
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +59,7 @@ func (h handler) GetRecordingUpload(ctx context.Context, req *connect.Request[st
 }
 
 func (h handler) AppendRecordingUploadChunk(ctx context.Context, req *connect.Request[sttv1.AppendRecordingUploadChunkRequest]) (*connect.Response[sttv1.RecordingUpload], error) {
-	owner, err := h.owner(ctx)
+	owner, err := h.owner(ctx, req.Header().Get(uploads.OwnerScopeHeader))
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +67,7 @@ func (h handler) AppendRecordingUploadChunk(ctx context.Context, req *connect.Re
 }
 
 func (h handler) SealRecordingUpload(ctx context.Context, req *connect.Request[sttv1.SealRecordingUploadRequest]) (*connect.Response[sttv1.RecordingUpload], error) {
-	owner, err := h.owner(ctx)
+	owner, err := h.owner(ctx, req.Header().Get(uploads.OwnerScopeHeader))
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +75,7 @@ func (h handler) SealRecordingUpload(ctx context.Context, req *connect.Request[s
 }
 
 func (h handler) DeleteRecordingUpload(ctx context.Context, req *connect.Request[sttv1.DeleteRecordingUploadRequest]) (*connect.Response[sttv1.DeleteRecordingUploadResponse], error) {
-	owner, err := h.owner(ctx)
+	owner, err := h.owner(ctx, req.Header().Get(uploads.OwnerScopeHeader))
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +85,7 @@ func (h handler) DeleteRecordingUpload(ctx context.Context, req *connect.Request
 	return noStore(&sttv1.DeleteRecordingUploadResponse{}), nil
 }
 
-func (h handler) owner(ctx context.Context) (string, error) {
+func (h handler) owner(ctx context.Context, expectedScope string) (string, error) {
 	owner, ok := uploads.OwnerKey(ctx)
 	if !ok {
 		return "", connect.NewError(connect.CodeUnauthenticated, errors.New("sign in to manage recording uploads"))
@@ -95,6 +95,9 @@ func (h handler) owner(ctx context.Context) (string, error) {
 	}
 	if h.service == nil {
 		return "", connect.NewError(connect.CodeUnavailable, errors.New("recording upload service is not configured"))
+	}
+	if expectedScope != "" && !uploads.MatchesOwnerScope(expectedScope, h.service.OwnerScope(owner)) {
+		return "", connect.NewError(connect.CodePermissionDenied, errors.New("recording owner changed"))
 	}
 	return owner, nil
 }

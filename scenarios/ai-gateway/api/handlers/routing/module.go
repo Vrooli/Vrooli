@@ -3,6 +3,7 @@ package routing
 import (
 	"context"
 	"log"
+	"net/http"
 
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/connectx"
@@ -34,11 +35,19 @@ func Module(deps Deps) module.Module {
 		report(err)
 	}
 	connectPath, connectHandler := routingconnect.NewRoutingServiceHandler(h)
+	var batchHandler http.HandlerFunc
+	if (deps.PrivateBatchSpeech.Configured() || deps.PrivateBatchSynthesis.Configured()) &&
+		internalrouting.PrivateBatchDependencyProvided(deps.CreditAssertions) {
+		batchHandler = privateBatchSpeechHandler(deps.PrivateBatchSpeech, deps.PrivateBatchSynthesis, deps.CreditAssertions)
+	}
 	return module.Module{
 		Name: "routing",
 		Mount: func(r *mux.Router) {
 			connectx.RegisterServices(r, connectx.ServiceMount{Path: connectPath, Handler: connectHandler})
 			mountPrivatePolicyRoutes(r, h)
+			if batchHandler != nil {
+				r.HandleFunc(privateBatchSpeechPath, batchHandler).Methods(http.MethodPost)
+			}
 		},
 		Endpoints: Endpoints,
 	}

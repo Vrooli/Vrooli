@@ -173,6 +173,61 @@ func TestReportPrimitivePreservesHumanAndJSONOutput(t *testing.T) {
 	require.JSONEq(t, `{"experiment":{"error":"","id":"exp-123","machine_json":"","name":"","result_ref":"","status":"EXPERIMENT_STATUS_SUCCEEDED"},"runs":[]}`, modes.JSON)
 }
 
+func TestIncompleteReplayPresentation(t *testing.T) {
+	app := testutil.NewTestApp(t, http.NewServeMux())
+	ctx, buf := cliapptest.NewCapturedRunContext(app, cliapp.ArgSchema{}, cliapptest.TestRunContextOptions{})
+	const note = "Completed 0/2 quality passes and 0/4 latency repeats. Incomplete replay cannot qualify a strategy."
+	failed := &evalv1.StrategyReport{
+		Strategy: "failed", Label: "Failed candidate", Verdict: "incomplete",
+		Warnings:     []*evalv1.ReportWarning{{Code: "replay_incomplete", Message: note}},
+		LengthCurves: []*evalv1.LengthBucketCurve{{Bucket: "failed-bucket"}},
+		Safety:       &evalv1.SafetyGateReport{Passed: true},
+	}
+	allFailed := &evalv1.EvalReport{
+		QualityMeasured: true, LatencyMeasured: true,
+		Summary:     &evalv1.EvalReportSummary{Recommendation: "No strategy completed the requested replay passes."},
+		Warnings:    []*evalv1.ReportWarning{{Code: "replay_incomplete", Message: "1 of 1 strategies had incomplete replay evidence."}},
+		PerStrategy: []*evalv1.StrategyReport{failed},
+	}
+
+	require.Nil(t, winnerStrategyRow(allFailed))
+	printReportTable(ctx, allFailed)
+	require.Contains(t, buf.String(), note)
+	require.Contains(t, buf.String(), "No strategy completed")
+	require.NotContains(t, buf.String(), "failed-bucket")
+	require.NotContains(t, buf.String(), "0ms")
+	require.NotContains(t, buf.String(), "0.0")
+
+	historical := &evalv1.StrategyReport{Strategy: "legacy", Label: "Legacy complete", Wer: .08, FinalizationLatencyP95Ms: 123}
+	mixed := &evalv1.EvalReport{
+		QualityMeasured: true, LatencyMeasured: true,
+		Summary:     &evalv1.EvalReportSummary{WinnerStrategy: "failed", Recommendation: "Prefer failed."},
+		PerStrategy: []*evalv1.StrategyReport{failed, historical},
+	}
+	require.Same(t, historical, winnerStrategyRow(mixed))
+	buf.Reset()
+	printReportTable(ctx, mixed)
+	require.NotContains(t, buf.String(), "Prefer failed.")
+	buf.Reset()
+	printComparison(ctx, []*experimentv1.ComparedExperiment{
+		{Experiment: &experimentv1.Experiment{Id: "exp-failed", Status: experimentv1.ExperimentStatus_EXPERIMENT_STATUS_SUCCEEDED}, Report: allFailed},
+		{Experiment: &experimentv1.Experiment{Id: "exp-mixed", Status: experimentv1.ExperimentStatus_EXPERIMENT_STATUS_SUCCEEDED}, Report: mixed},
+	})
+	require.Contains(t, buf.String(), "Legacy complete")
+	require.Contains(t, buf.String(), "123ms")
+	require.Contains(t, buf.String(), note)
+	require.NotContains(t, buf.String(), "0ms")
+	require.NotContains(t, buf.String(), "* best")
+
+	// A valid strategy in every report still cannot support an overall rank
+	// when one request omitted part of the identical replay recipe.
+	complete := &evalv1.EvalReport{QualityMeasured: true, PerStrategy: []*evalv1.StrategyReport{historical}}
+	require.False(t, comparisonIsRankable([]*experimentv1.ComparedExperiment{
+		{Experiment: &experimentv1.Experiment{Id: "exp-complete", Status: experimentv1.ExperimentStatus_EXPERIMENT_STATUS_SUCCEEDED}, Report: complete},
+		{Experiment: &experimentv1.Experiment{Id: "exp-mixed", Status: experimentv1.ExperimentStatus_EXPERIMENT_STATUS_SUCCEEDED}, Report: mixed},
+	}))
+}
+
 func TestExperimentPrimitiveClasses(t *testing.T) {
 	h := &handlers{}
 	for _, primitive := range []cliapp.PrimitiveHandler{

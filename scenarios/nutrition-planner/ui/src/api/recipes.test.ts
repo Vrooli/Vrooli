@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { create } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { RecipeIngredientSchema, RecipeMethodSchema, RecipeSchema } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
 
 const list = vi.hoisted(() => vi.fn());
@@ -7,10 +8,11 @@ const createRecipe = vi.hoisted(() => vi.fn());
 const get = vi.hoisted(() => vi.fn());
 const getRevision = vi.hoisted(() => vi.fn());
 const updateRecipe = vi.hoisted(() => vi.fn());
-vi.mock("@connectrpc/connect", () => ({ createClient: () => ({ listRecipes: list, createRecipe, getRecipe: get, getRecipeRevision: getRevision, updateRecipe }) }));
+const setArchived = vi.hoisted(() => vi.fn());
+vi.mock("@connectrpc/connect", () => ({ createClient: () => ({ listRecipes: list, createRecipe, getRecipe: get, getRecipeRevision: getRevision, updateRecipe, setRecipeArchived: setArchived }) }));
 vi.mock("./client", () => ({ transport: {} }));
 
-import { createRecipe as saveRecipe, getRecipe, getRecipeRevision, listRecipes, updateRecipe as editRecipe } from "./recipes";
+import { createRecipe as saveRecipe, getRecipe, getRecipeRevision, listRecipes, setRecipeArchived, updateRecipe as editRecipe } from "./recipes";
 
 describe("recipe API", () => {
   beforeEach(() => { vi.clearAllMocks(); });
@@ -22,6 +24,27 @@ describe("recipe API", () => {
   it("rejects a hollow revision response", async () => { getRevision.mockResolvedValue({}); await expect(getRecipeRevision("w1", "r1", 1n)).rejects.toThrow("no recipe revision"); });
   it("rejects a missing recipe response", async () => { get.mockResolvedValue({}); await expect(getRecipe("w1", "missing")).rejects.toThrow("no recipe"); });
   it("sends the expected revision for an edit", async () => { const recipe = create(RecipeSchema, { id: "r1", revision: 2n, name: "Soup revised" }); updateRecipe.mockResolvedValue({ recipe }); await expect(editRecipe({ workspaceId: "w1", id: "r1", expectedRevision: 1n, name: "Soup revised", notes: "updated" })).resolves.toBe(recipe); expect(updateRecipe).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: "w1", id: "r1", expectedRevision: 1n, name: "Soup revised", notes: "updated", idempotencyKey: expect.any(String) })); });
+  it("archives a pending draft with its update token and restores a published recipe with its revision", async () => {
+    const updatedAt = timestampFromDate(new Date("2026-12-01T10:00:00Z"));
+    const draft = create(RecipeSchema, { id: "r1", revision: 0n, name: "Soup", updatedAt });
+    const archivedDraft = create(RecipeSchema, { ...draft, archived: true });
+    const archivedRecipe = create(RecipeSchema, { ...archivedDraft, revision: 2n });
+    const restored = create(RecipeSchema, { ...archivedRecipe, archived: false });
+    setArchived.mockResolvedValueOnce({ recipe: archivedDraft }).mockResolvedValueOnce({ recipe: restored });
+
+    await expect(setRecipeArchived("w1", draft, true)).resolves.toBe(archivedDraft);
+    expect(setArchived).toHaveBeenNthCalledWith(1, {
+      workspaceId: "w1", id: draft.id, expectedRevision: 0n, archived: true, draftUpdatedAt: updatedAt,
+    });
+    await expect(setRecipeArchived("w1", archivedRecipe, false)).resolves.toBe(restored);
+    expect(setArchived).toHaveBeenNthCalledWith(2, {
+      workspaceId: "w1", id: draft.id, expectedRevision: 2n, archived: false, draftUpdatedAt: undefined,
+    });
+  });
+  it("rejects an archive response without the updated recipe", async () => {
+    setArchived.mockResolvedValueOnce({});
+    await expect(setRecipeArchived("w1", create(RecipeSchema, { id: "r1", revision: 2n }), true)).rejects.toThrow("no updated meal");
+  });
   it("forwards structured recipe and source fields and reads them from the next revision", async () => {
     const preserved = {
       methods: [create(RecipeMethodSchema, { id: "method-1", name: "Stovetop", preparationMode: "cooking", requiredAppliances: ["stove"], requiredCookware: ["saucepan"], requiredTools: ["chef_knife"], requiredDeviceFunctions: ["cooktop"], steps: [] })],

@@ -58,6 +58,7 @@ type ProviderRequest struct {
 	MaxProviderCalls int32
 	SpendLimit       *inferencev1.SpendLimit
 	BrowserSession   *inferencev1.BrowserSessionBinding
+	CPUOnly          bool
 }
 
 type ProviderResult struct {
@@ -81,6 +82,7 @@ type ProviderResult struct {
 	Applied            AppliedSettings
 	ContextWindow      int32
 	SpendAuthorization *inferencev1.SpendAuthorization
+	CPUWorker          *providers.CPUWorkerReceipt
 	// ProviderCallsMade counts adapter Execute attempts, including failures.
 	// It is not a receipt of provider HTTP requests completed.
 	ProviderCallsMade int32
@@ -97,7 +99,7 @@ func canonicalRequestDigest(request ProviderRequest) string {
 		Role: request.Role, Turns: request.Turns, Attachments: request.Attachments,
 		Profile: request.Profile, PrivacyClass: request.PrivacyClass, PrivacyProvenance: request.PrivacyProvenance,
 		AllowSemanticEscalation: request.AllowSemanticEscalation, MaxOutputTokens: request.MaxOutputTokens,
-		MaxProviderCalls: request.MaxProviderCalls, SpendLimit: request.SpendLimit,
+		MaxProviderCalls: request.MaxProviderCalls, SpendLimit: request.SpendLimit, CpuOnly: request.CPUOnly,
 	}
 	if request.Temperature != nil {
 		message.Sampling = &sharedv1.SamplingControls{Temperature: proto.Float64(*request.Temperature)}

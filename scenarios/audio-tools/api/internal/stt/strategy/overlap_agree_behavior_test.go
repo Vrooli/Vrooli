@@ -94,6 +94,7 @@ func segmentsAndFinal(t *testing.T, got []sttchain.StreamEvent) (segs []string, 
 		case sttchain.StreamEventSegment:
 			segs = append(segs, ev.Segment.Text)
 		case sttchain.StreamEventPartial:
+			require.False(t, ev.Partial.SegmentLocal, "overlap preview may extend across a committed boundary")
 			partials = append(partials, ev.Partial.Text)
 		case sttchain.StreamEventDone:
 			dones++

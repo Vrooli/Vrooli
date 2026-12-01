@@ -23,6 +23,7 @@ type Service interface {
 type CollectionService interface {
 	Service
 	SetFavorite(context.Context, string, string, bool) error
+	SetArchived(context.Context, ArchiveInput) (Recipe, error)
 	ForkDraft(context.Context, string, Origin, string, string) (Recipe, error)
 }
 type service struct{ repo Repository }
@@ -46,6 +47,9 @@ func (s *service) Create(ctx context.Context, in CreateInput) (Recipe, error) {
 	if err != nil {
 		return Recipe{}, err
 	}
+	if in.Composition != nil {
+		return s.createComposition(ctx, in)
+	}
 	if err := validateRecipeMethods(in.Methods, in.Ingredients); err != nil {
 		return Recipe{}, err
 	}
@@ -62,6 +66,13 @@ func (s *service) GetRevision(ctx context.Context, id, w string, revision int64)
 
 func (s *service) SetFavorite(ctx context.Context, workspaceID, id string, favorite bool) error {
 	return s.repo.SetFavorite(ctx, workspaceID, id, favorite)
+}
+
+func (s *service) SetArchived(ctx context.Context, in ArchiveInput) (Recipe, error) {
+	if in.ID == "" || in.ExpectedRevision < 0 {
+		return Recipe{}, ErrInvalid{"recipe", "choose a saved recipe and its current revision"}
+	}
+	return s.repo.SetArchived(ctx, in)
 }
 
 func (s *service) ForkDraft(ctx context.Context, workspaceID string, origin Origin, name, key string) (Recipe, error) {

@@ -14,9 +14,11 @@ import (
 )
 
 type Line struct {
-	Pickup            *Pickup `json:"-"`
-	RemainingToPickUp string  `json:"-"`
-	PickupAmount      string  `json:"-"`
+	Pickup            *Pickup          `json:"-"`
+	RemainingToPickUp string           `json:"-"`
+	PickupAmount      string           `json:"-"`
+	StockConsidered   decimalx.Decimal `json:"-"`
+	SelectedPackage   *cost.Package    `json:"-"`
 
 	Manual          bool             `json:"manual,omitempty"`
 	Aisle           string           `json:"aisle,omitempty"`
@@ -26,6 +28,7 @@ type Line struct {
 	Label           string           `json:"label"`
 	Need            string           `json:"need"`
 	Stock           string           `json:"stock"`
+	AvailableStock  string           `json:"availableStock,omitempty"`
 	Missing         string           `json:"missing"`
 	PackageCount    string           `json:"packageCount"`
 	Price           string           `json:"price"`
@@ -42,6 +45,13 @@ type Line struct {
 	ActualUnit      string           `json:"actualUnit,omitempty"`
 	ActualPrice     string           `json:"actualPrice,omitempty"`
 	PurchaseOmitted bool             `json:"purchaseOmitted,omitempty"`
+
+	checkoutAmount   decimalx.Decimal
+	checkoutCurrency string
+}
+
+func (line Line) CheckoutEstimate() decimalx.Decimal {
+	return line.checkoutAmount
 }
 
 type Change struct {
@@ -90,7 +100,7 @@ func Diff(before, after []Line) []Change {
 }
 
 func sameImpact(a, b Line) bool {
-	return a.Need == b.Need && a.Stock == b.Stock && a.Missing == b.Missing && a.PackageCount == b.PackageCount && a.Price == b.Price && a.PortionCost == b.PortionCost && a.CheckoutTotal == b.CheckoutTotal && a.ActualSpend == b.ActualSpend
+	return a.Need == b.Need && a.Stock == b.Stock && a.AvailableStock == b.AvailableStock && a.Missing == b.Missing && a.PackageCount == b.PackageCount && a.Price == b.Price && a.PortionCost == b.PortionCost && a.CheckoutTotal == b.CheckoutTotal && a.ActualSpend == b.ActualSpend
 }
 
 type Repository interface {
@@ -110,6 +120,7 @@ type Repository interface {
 	LatestPurchaseReview(context.Context, string) (*RecordedReview, error)
 	PurchaseReview(context.Context, string, string) (*RecordedReview, error)
 	PurchaseHistory(context.Context, string, string) (PurchaseHistoryPage, error)
+	PurchaseSpend(context.Context, string, time.Time, time.Time) (PurchaseSpend, error)
 	PreviewPurchaseCorrection(context.Context, string, string, []PurchaseLine) (PurchaseCorrection, error)
 	RecoverPurchase(context.Context, string, string, string, []PurchaseLine, string) error
 }
@@ -329,42 +340,22 @@ func LoadSelectedRecipes(ctx context.Context, recipes recipe.Service, workspaceI
 	return out, nil
 }
 
-// Enrich adds only current, unconditional inventory and price evidence. Any
-// mismatch or stale evidence remains unknown instead of being converted to zero.
-func Enrich(ctx context.Context, workspaceID string, lines []Line, inventoryRepo inventory.Repository, costRepo cost.Repository, now time.Time) ([]Line, error) {
+// Enrich uses current inventory and price evidence. Other active demand can
+// reduce stock available to this scope without changing the on-hand balance.
+func Enrich(ctx context.Context, workspaceID string, lines, competing []Line, inventoryRepo inventory.Repository, costRepo cost.Repository, now time.Time) ([]Line, error) {
 	events, err := inventoryRepo.List(ctx, workspaceID)
 	if err != nil {
 		return nil, err
 	}
-	stockByUnit := make(map[stockUnit]decimalx.Decimal)
-	unknownItems := make(map[string]bool)
-	for _, event := range events {
-		delta, stock := event.StockDelta()
-		if !stock {
-			continue
-		}
-		if delta.IsUnknown() {
-			unknownItems[event.ItemID] = true
-			continue
-		}
-		key := stockUnit{event.ItemID, event.Unit}
-		current, exists := stockByUnit[key]
-		if !exists {
-			current = decimalx.KnownInt(0)
-		}
-		stockByUnit[key], _ = decimalx.Add(current, delta)
+	items := make(map[string]bool, len(lines))
+	for _, line := range lines {
+		items[line.ItemID] = true
 	}
-	// Reversing an acquisition can leave its old unit at zero. Only
-	// outstanding balances can make an item ambiguous across units.
-	unitByItem := make(map[string]string)
-	for key, amount := range stockByUnit {
-		if amount.IsZero() {
-			continue
-		}
-		if _, exists := unitByItem[key.item]; exists {
-			unknownItems[key.item] = true
-		} else {
-			unitByItem[key.item] = key.unit
+	rawStock := inventory.ProjectRawStock(events, items, false)
+	reservations := make(map[string]Line, len(competing))
+	for _, line := range competing {
+		if line.ItemID != "" {
+			reservations[line.ItemID] = line
 		}
 	}
 	for i := range lines {
@@ -372,13 +363,18 @@ func Enrich(ctx context.Context, workspaceID string, lines []Line, inventoryRepo
 		if line.Amount.IsUnknown() || line.Unit == "" || line.ItemID == "" {
 			continue
 		}
-		key := stockUnit{line.ItemID, line.Unit}
-		amount, exists := stockByUnit[key]
-		unit := unitByItem[line.ItemID]
-		if !exists || unknownItems[line.ItemID] || (unit != "" && unit != line.Unit) {
-			amount = decimalx.Unknown
+		amount := rawStock.Amount(line.ItemID, line.Unit)
+		if !amount.IsUnknown() {
+			line.Stock = amount.String() + " " + line.Unit
 		}
-		stock := cost.Stock{Amount: amount, Unit: line.Unit}
+		available := amount
+		if reservation, reserved := reservations[line.ItemID]; reserved && !reservation.Amount.IsZero() {
+			available = unreservedStock(amount, reservation, line.Unit)
+			line.AvailableStock = "unknown"
+			if !available.IsUnknown() {
+				line.AvailableStock = available.String() + " " + line.Unit
+			}
+		}
 		observations, err := costRepo.List(ctx, workspaceID, line.ItemID)
 		if err != nil {
 			return nil, err
@@ -387,13 +383,13 @@ func Enrich(ctx context.Context, workspaceID string, lines []Line, inventoryRepo
 		if len(currencies) > 1 {
 			offers = nil
 		}
+		stock := cost.Stock{Amount: available, Unit: line.Unit}
 		result, err := cost.Calculate(cost.Requirement{ItemID: line.ItemID, Amount: line.Amount, Unit: line.Unit}, stock, offers)
 		if err != nil {
 			return nil, err
 		}
-		if !result.Available.IsUnknown() {
-			line.Stock = result.Available.String() + " " + line.Unit
-		}
+		line.StockConsidered = result.Available
+		line.SelectedPackage = result.SelectedPackage
 		if !result.Missing.IsUnknown() {
 			line.PickupAmount = result.Missing.String()
 			line.Missing = result.Missing.String() + " " + line.Unit
@@ -401,19 +397,30 @@ func Enrich(ctx context.Context, workspaceID string, lines []Line, inventoryRepo
 		if !result.PackagesToBuy.IsUnknown() {
 			line.PackageCount = result.PackagesToBuy.String()
 		}
-		if len(offers) > 0 {
-			selected := offers[0]
-			for _, offer := range offers[1:] {
-				if offer.Price.Minor < selected.Price.Minor {
-					selected = offer
-				}
-			}
+		if selected := result.SelectedPackage; selected != nil {
 			line.Price = selected.Price.String() + " / " + selected.Amount.String() + " " + selected.Unit
 		}
 		line.PortionCost = formatMinor(result.AllocatedMinorCost, result.Currency, offers)
 		line.CheckoutTotal = formatMinor(result.CheckoutMinorCost, result.Currency, offers)
+		if result.Missing.IsZero() {
+			line.checkoutAmount = decimalx.KnownInt(0)
+		} else if !result.CheckoutMinorCost.IsUnknown() {
+			line.checkoutCurrency = result.Currency
+			line.checkoutAmount = majorPrice(result.CheckoutMinorCost, result.SelectedPackage.Price.Exponent)
+		}
 	}
 	return lines, nil
+}
+
+func unreservedStock(onHand decimalx.Decimal, reservation Line, unit string) decimalx.Decimal {
+	if reservation.Unit != unit || reservation.Amount.IsUnknown() || onHand.IsUnknown() {
+		return decimalx.Unknown
+	}
+	if order, _ := decimalx.Compare(reservation.Amount, onHand); order >= 0 {
+		return decimalx.KnownInt(0)
+	}
+	available, _ := decimalx.Sub(onHand, reservation.Amount)
+	return available
 }
 
 func formatMinor(value decimalx.Decimal, currency string, offers []cost.Package) string {
@@ -431,15 +438,16 @@ func formatPriceMinor(value decimalx.Decimal, currency PriceCurrency) string {
 	if value.IsUnknown() || currency.Code == "" {
 		return "unknown"
 	}
+	return majorPrice(value, currency.Exponent).String() + " " + currency.Code
+}
+
+func majorPrice(value decimalx.Decimal, exponent int) decimalx.Decimal {
 	denominator := int64(1)
-	for i := 0; i < currency.Exponent; i++ {
+	for i := 0; i < exponent; i++ {
 		denominator *= 10
 	}
-	major, err := decimalx.Div(value, decimalx.KnownInt(denominator))
-	if err != nil {
-		return "unknown"
-	}
-	return major.String() + " " + currency.Code
+	major, _ := decimalx.Div(value, decimalx.KnownInt(denominator))
+	return major
 }
 
 func recipeRevisionKey(id string, revision int64) string {

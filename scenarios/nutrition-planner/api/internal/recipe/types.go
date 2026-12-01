@@ -21,6 +21,7 @@ type Recipe struct {
 	MealSlots                                                []string
 	AllergenEvidence                                         map[string]string
 	Favorite                                                 bool
+	Archived                                                 bool
 	AdaptedFrom                                              Origin
 	CuratedSource                                            *CuratedSource
 }
@@ -53,6 +54,7 @@ type (
 		Ingredients                                                                                                []Ingredient
 		SaveDraft                                                                                                  bool
 		CuratedSource                                                                                              *CuratedSource
+		Composition                                                                                                *MealComposition
 	}
 	UpdateInput struct {
 		WorkspaceID, ID                                                                               string
@@ -66,6 +68,12 @@ type (
 		DraftUpdatedAt                                                                                *time.Time
 		PublishDraft                                                                                  bool
 	}
+	ArchiveInput struct {
+		WorkspaceID, ID  string
+		ExpectedRevision int64
+		Archived         bool
+		DraftUpdatedAt   *time.Time
+	}
 )
 
 type Repository interface {
@@ -75,6 +83,7 @@ type Repository interface {
 	GetRevision(context.Context, string, string, int64) (Recipe, error)
 	Update(context.Context, UpdateInput) (Recipe, error)
 	SetFavorite(context.Context, string, string, bool) error
+	SetArchived(context.Context, ArchiveInput) (Recipe, error)
 	ForkDraft(context.Context, string, Origin, string, string) (Recipe, error)
 }
 type ErrNotFound struct{ ID string }

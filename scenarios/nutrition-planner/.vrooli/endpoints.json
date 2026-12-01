@@ -108,16 +108,16 @@
         "note": "Read-only integration availability probe for the browser handoff.",
         "proto_payloads": {
           "request": {
-            "transport": "",
-            "conformance": ""
+            "transport": "none",
+            "conformance": "none"
           },
           "response": {
             "transport": "json",
             "conformance": "external_shape"
           },
           "error": {
-            "transport": "",
-            "conformance": ""
+            "transport": "none",
+            "conformance": "none"
           }
         }
       }
@@ -174,7 +174,21 @@
       },
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Browsers load reviewed images by URL in a native image element."
+        "note": "Browsers load reviewed images by URL in a native image element.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "binary",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "text",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -246,6 +260,14 @@
       "path": "/vrooli.nutrition_planner.v1.recipe.RecipeService/SetRecipeFavorite",
       "method": "POST",
       "summary": "Set personal recipe favorite",
+      "description": "",
+      "category": "recipe"
+    },
+    {
+      "id": "recipe_set_archived",
+      "path": "/vrooli.nutrition_planner.v1.recipe.RecipeService/SetRecipeArchived",
+      "method": "POST",
+      "summary": "Archive or restore a recipe",
       "description": "",
       "category": "recipe"
     },
@@ -634,6 +656,22 @@
       "category": "supplement"
     },
     {
+      "id": "supplement_list_intakes",
+      "path": "/vrooli.nutrition_planner.v1.supplement.SupplementService/ListIntakes",
+      "method": "POST",
+      "summary": "List recorded supplement intake history",
+      "description": "",
+      "category": "supplement"
+    },
+    {
+      "id": "supplement_record_intake",
+      "path": "/vrooli.nutrition_planner.v1.supplement.SupplementService/RecordIntake",
+      "method": "POST",
+      "summary": "Record or correct an actual supplement intake",
+      "description": "",
+      "category": "supplement"
+    },
+    {
       "id": "routine_list_templates",
       "path": "/vrooli.nutrition_planner.v1.routine.RoutineService/ListTemplates",
       "method": "POST",
@@ -886,6 +924,14 @@
       "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/PreviewSwap",
       "method": "POST",
       "summary": "Preview a scoped meal swap",
+      "description": "",
+      "category": "planning"
+    },
+    {
+      "id": "planning_meal_move_preview",
+      "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/PreviewMealMove",
+      "method": "POST",
+      "summary": "Review moving scheduled meals before saving",
       "description": "",
       "category": "planning"
     },

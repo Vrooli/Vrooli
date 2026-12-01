@@ -30,7 +30,8 @@ func TestService_CreateGetAudioDelete(t *testing.T) {
 	ctx := context.Background()
 	svc, blobs := newService(t)
 
-	audio := []byte{1, 2, 3, 4, 5, 6}
+	audio := make([]byte, 10_240)
+	copy(audio, []byte{1, 2, 3, 4, 5, 6})
 	clip, err := svc.CreateClip(ctx, corpus.CreateClipInput{
 		Audio:            audio,
 		ReferenceText:    "hello world",
@@ -54,6 +55,7 @@ func TestService_CreateGetAudioDelete(t *testing.T) {
 	gotAudio, gotClip, err := svc.GetClipAudio(ctx, clip.ID)
 	require.NoError(t, err)
 	require.Equal(t, audio, gotAudio, "audio round-trips byte-for-byte")
+	require.EqualValues(t, 320, gotClip.DurationMs)
 	require.Equal(t, "hello world", gotClip.ReferenceText)
 	require.Equal(t, "voice-pilot-en-v1", gotClip.CorpusRevision)
 	require.Equal(t, "fixture-license-1", gotClip.LicenseReference)
@@ -73,6 +75,51 @@ func TestService_CreateRequiresAudio(t *testing.T) {
 	svc, _ := newService(t)
 	_, err := svc.CreateClip(context.Background(), corpus.CreateClipInput{ReferenceText: "no audio"})
 	require.Error(t, err)
+}
+
+func TestService_PCMClockKeepsDeclaredRateAndAnExactSubMillisecondBound(t *testing.T) {
+	ctx := context.Background()
+	svc, blobs := newService(t)
+	short := corpus.CreateClipInput{
+		Audio: []byte{1, 2}, Format: "pcm", DurationMs: 5_000, ReferenceText: "sample",
+		TimedReference: &corpus.TimedReference{
+			Words:      []corpus.TimedWord{{Word: "sample", EndSeconds: 1.0 / 16_000}},
+			Provenance: corpus.TimingProvenance{Status: "draft", SourceReference: "fixture"},
+		},
+	}
+	clip, err := svc.CreateClip(ctx, short)
+	require.NoError(t, err)
+	require.EqualValues(t, 0, clip.DurationMs)
+	require.Equal(t, 16_000, clip.SampleRateHz)
+	require.Equal(t, "pcm", clip.Format)
+	short.TimedReference.Words[0].EndSeconds = 2.0 / 16_000
+	_, err = svc.CreateClip(ctx, short)
+	require.ErrorIs(t, err, corpus.ErrInvalidClipInput)
+	require.ErrorContains(t, err, "exceeds clip duration")
+
+	_, err = svc.CreateClip(ctx, corpus.CreateClipInput{Audio: []byte{1, 2}, Format: "pcm_s16le", SampleRateHz: -1})
+	require.ErrorIs(t, err, corpus.ErrInvalidClipInput)
+	require.Equal(t, 1, blobs.Count(), "invalid input never stores a blob")
+	clip, err = svc.CreateClip(ctx, corpus.CreateClipInput{Audio: make([]byte, 24_028), Format: "pcm_s16le", SampleRateHz: 24_000})
+	require.NoError(t, err)
+	require.Equal(t, 24_000, clip.SampleRateHz)
+	require.EqualValues(t, 501, clip.DurationMs)
+}
+
+func TestService_ReadingLegacyPCMDoesNotRewriteTheStoredMetadata(t *testing.T) {
+	ctx := context.Background()
+	clk := scheduletest.New(time.Date(2026, 6, 29, 12, 0, 0, 0, time.UTC))
+	repo := corpus.NewSQLiteRepository(newSchemaDB(t), clk)
+	blobs := mocks.NewFakeBlobStore()
+	legacy := corpus.Clip{BlobKey: "legacy", Format: "pcm_s16le", DurationMs: 10_000, Tags: []string{}}
+	legacy, err := repo.Create(ctx, legacy)
+	require.NoError(t, err)
+	audio := []byte{1, 2, 3}
+	require.NoError(t, blobs.Put(ctx, legacy.BlobKey, audio, "audio/L16"))
+	got, metadata, err := corpus.NewService(repo, blobs, clk).GetClipAudio(ctx, legacy.ID)
+	require.NoError(t, err)
+	require.Equal(t, audio, got)
+	require.Equal(t, legacy, metadata)
 }
 
 func TestService_ReviewReferenceBindsExactSavedTranscriptAndRejectsStaleDigest(t *testing.T) {
@@ -240,8 +287,8 @@ func TestService_RollsBackBlobOnMetadataFailure(t *testing.T) {
 	svc := corpus.NewService(failingRepo{}, blobs, clk)
 
 	_, err := svc.CreateClip(context.Background(), corpus.CreateClipInput{
-		Audio: []byte{1, 2, 3}, ReferenceText: "x", Format: "pcm_s16le",
+		Audio: []byte{1, 2}, ReferenceText: "x", Format: "pcm_s16le",
 	})
-	require.Error(t, err)
+	require.ErrorContains(t, err, "metadata write failed")
 	require.Equal(t, 0, blobs.Count(), "a failed metadata write must not leak an orphan blob")
 }

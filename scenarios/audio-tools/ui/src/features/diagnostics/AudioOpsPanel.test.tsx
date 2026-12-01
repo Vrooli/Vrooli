@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
 
 import { renderWithProviders } from "../../test-utils";
 import { strings } from "../../consts/strings";
@@ -77,6 +78,67 @@ describe("AudioOpsPanel", () => {
     ]);
   });
 
+  it("aborts an in-flight transform when another operation is selected", async () => {
+    let resolveTrim!: (response: { audio: Uint8Array; contentType: string }) => void;
+    rpc.trim.mockImplementationOnce(() => new Promise((resolve) => { resolveTrim = resolve; }));
+    const user = userEvent.setup();
+    renderWithProviders(<AudioOpsPanel initialOperationId="trim" />);
+    await user.upload(screen.getByLabelText(strings.diagnostics.audioOps.fields.audio), uploadFile());
+    await user.click(screen.getByRole("button", { name: strings.diagnostics.audioOps.runAction }));
+    await waitFor(() => expect(rpc.trim).toHaveBeenCalledOnce());
+    const signal = rpc.trim.mock.calls[0]?.[1]?.signal;
+    expect(signal?.aborted).toBe(false);
+    await user.selectOptions(screen.getByRole("combobox", { name: strings.diagnostics.audioOps.operationLabel }), "fade");
+    expect(signal?.aborted).toBe(true);
+    await act(async () => resolveTrim({ audio: new Uint8Array([1]), contentType: "audio/wav" }));
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it("owns one URL for the exact returned view and releases it on page departure", async () => {
+    const backing = new Uint8Array([41, 99, 42]);
+    rpc.trim.mockResolvedValueOnce({ audio: backing.subarray(1, 2), contentType: "audio/wav" });
+    const user = userEvent.setup();
+    const view = renderWithProviders(<StrictMode><AudioOpsPanel initialOperationId="trim" /></StrictMode>);
+    await user.upload(screen.getByLabelText(strings.diagnostics.audioOps.fields.audio), uploadFile());
+    await user.click(screen.getByRole("button", { name: strings.diagnostics.audioOps.runAction }));
+    const download = await screen.findByRole("link", { name: /trim\.wav/i });
+    expect(download).toHaveAttribute("download", "trim.wav");
+    expect(URL.createObjectURL).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ size: 1, type: "audio/wav" }));
+    const [blob] = vi.mocked(URL.createObjectURL).mock.calls[0]!;
+    const received = await new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as ArrayBuffer);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsArrayBuffer(blob as Blob);
+    });
+    expect(new Uint8Array(received)).toEqual(new Uint8Array([99]));
+
+    act(() => window.dispatchEvent(new Event("pagehide")));
+    expect(download).not.toBeInTheDocument();
+    expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith("blob:fake");
+    view.unmount();
+    expect(URL.revokeObjectURL).toHaveBeenCalledOnce();
+  });
+
+  it("rolls back earlier URLs if preparing a later download fails", async () => {
+    vi.mocked(URL.createObjectURL)
+      .mockReturnValueOnce("blob:first")
+      .mockImplementationOnce(() => { throw new Error("Blob URL limit reached"); });
+    const user = userEvent.setup();
+    renderWithProviders(<AudioOpsPanel initialOperationId="split" />);
+    await user.upload(screen.getByLabelText(strings.diagnostics.audioOps.fields.audio), uploadFile());
+    await user.click(screen.getByText(strings.diagnostics.audioOps.advanced));
+    await user.type(screen.getByLabelText(strings.diagnostics.audioOps.fields.boundaries_seconds), "1, 2");
+    const run = screen.getByRole("button", { name: strings.diagnostics.audioOps.runAction });
+    await user.click(run);
+
+    expect(await screen.findByText("Blob URL limit reached")).toBeInTheDocument();
+    expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith("blob:first");
+    expect(screen.queryByRole("link", { name: /chunk-/ })).not.toBeInTheDocument();
+    await user.click(run);
+    expect(await screen.findAllByRole("link", { name: /chunk-/ })).toHaveLength(2);
+  });
+
   it("runs trim with a file and numeric start/end fields", async () => {
     const user = userEvent.setup();
     renderWithProviders(<AudioOpsPanel />);
@@ -107,7 +169,7 @@ describe("AudioOpsPanel", () => {
         format: 1,
         startSeconds: 1.5,
         endSeconds: 3,
-      }),
+      }, { signal: expect.any(AbortSignal) }),
     );
     expect(
       await screen.findByRole("link", { name: new RegExp(strings.diagnostics.audioOps.download, "i") }),
@@ -145,7 +207,7 @@ describe("AudioOpsPanel", () => {
         fadeInSeconds: 0.5,
         fadeOutSeconds: 1.5,
         outputFormat: 1,
-      }),
+      }, { signal: expect.any(AbortSignal) }),
     );
   });
 
@@ -182,7 +244,7 @@ describe("AudioOpsPanel", () => {
       sources: [{ audio: new Uint8Array([120]), format: 0 }, { audio: new Uint8Array([120]), format: 0 }],
       outputFormat: 1,
       crossfadeSeconds: 0.25,
-    }));
+    }, { signal: expect.any(AbortSignal) }));
     expect(await screen.findByRole("link", { name: new RegExp(strings.diagnostics.audioOps.download, "i") })).toBeInTheDocument();
   });
 
@@ -196,7 +258,7 @@ describe("AudioOpsPanel", () => {
     await user.click(screen.getByRole("button", { name: new RegExp(strings.diagnostics.audioOps.runAction, "i") }));
     await waitFor(() => expect(rpc.split).toHaveBeenCalledWith({
       audio: new Uint8Array([120]), format: 1, chunkSeconds: 0, boundariesSeconds: [1, 2], outputFormat: 1,
-    }));
+    }, { signal: expect.any(AbortSignal) }));
     expect(await screen.findAllByRole("link", { name: new RegExp(strings.diagnostics.audioOps.download, "i") })).toHaveLength(2);
   });
 
@@ -224,7 +286,7 @@ describe("AudioOpsPanel", () => {
     await user.click(screen.getByRole("button", { name: new RegExp(strings.diagnostics.audioOps.runAction, "i") }));
     await waitFor(() => expect(rpc.volume).toHaveBeenCalledWith({
       audio: new Uint8Array([120]), format: 1, gainDb: 3.5, outputFormat: 1,
-    }));
+    }, { signal: expect.any(AbortSignal) }));
   });
 
   it("runs normalize with method and target LUFS", async () => {
@@ -240,6 +302,6 @@ describe("AudioOpsPanel", () => {
     await user.click(screen.getByRole("button", { name: new RegExp(strings.diagnostics.audioOps.runAction, "i") }));
     await waitFor(() => expect(rpc.normalize).toHaveBeenCalledWith({
       audio: new Uint8Array([120]), format: 1, method: 3, targetLufs: -14, outputFormat: 1,
-    }));
+    }, { signal: expect.any(AbortSignal) }));
   });
 });

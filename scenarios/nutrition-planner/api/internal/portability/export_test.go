@@ -3,9 +3,11 @@ package portability
 import (
 	"bytes"
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -380,6 +382,75 @@ func TestWorkspaceExportNamesSupportedDomainsAndOmissions(t *testing.T) {
 	}
 }
 
+func TestWorkspaceImportValidatesManifestAndPlanReferencesBeforeRestore(t *testing.T) {
+	// [REQ:PORT-001] FIX-09 must resolve immutable references in the native envelope.
+	item := recipe.Recipe{ID: "beans", Name: "Beans", Revision: 2, Status: "ready"}
+	historic := item
+	historic.Revision = 1
+	content, err := Workspace(WorkspaceSnapshot{
+		ID: "source", Recipes: []recipe.Recipe{item}, RecipeHistory: []recipe.Recipe{historic}, PlanRevision: 4,
+		PlanJSON: `{"occurrences":[{"recipeId":"beans","recipeRevision":1}],"inputReferences":["recipe:beans:2"]}`,
+		Profile:  &profile.Profile{WorkspaceID: "source", PresetVersion: profile.CurrentPresetVersion},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name   string
+		mutate func(*Export)
+		want   string
+	}{
+		{"records in reverse order", func(e *Export) { slices.Reverse(e.Records) }, ""},
+		{"unknown required kind without records", func(e *Export) {
+			e.Manifest.RecordKinds = append(e.Manifest.RecordKinds, "unrecognized")
+		}, "unsupported record kind"},
+		{"missing occurrence revision", func(e *Export) {
+			replacePlanData(t, e, `{"occurrences":[{"recipeId":"beans","recipeRevision":3}]}`)
+		}, `missing recipe "beans" at revision 3`},
+		{"missing unresolved candidate", func(e *Export) {
+			replacePlanData(t, e, `{"unresolved":[{"candidateIds":["foreign-beans"]}]}`)
+		}, `missing recipe "foreign-beans"`},
+		{"missing recipe input revision", func(e *Export) {
+			replacePlanData(t, e, `{"inputReferences":["recipe:beans:7"]}`)
+		}, `missing recipe "beans" at revision 7`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var envelope Export
+			if err := json.Unmarshal(content, &envelope); err != nil {
+				t.Fatal(err)
+			}
+			tc.mutate(&envelope)
+			updated, err := json.Marshal(envelope)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = ImportWorkspace(updated)
+			if tc.want == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("ImportWorkspace returned %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func replacePlanData(t *testing.T, envelope *Export, raw string) {
+	t.Helper()
+	for index, record := range envelope.Records {
+		if record.Kind == "plan" {
+			data, err := json.Marshal(map[string]any{"revision": record.Revision, "planJson": raw})
+			if err != nil {
+				t.Fatal(err)
+			}
+			envelope.Records[index].Data = data
+			return
+		}
+	}
+	t.Fatal("fixture is missing the plan record")
+}
+
 func TestWorkspaceIntakeEventsPreserveExactFieldsAndValidateCorrectionLinks(t *testing.T) {
 	stamp := time.Date(2026, 10, 7, 11, 2, 3, 456789123, time.FixedZone("source", -4*60*60))
 	db := restoreDB(t)
@@ -619,14 +690,39 @@ func TestImportRecipesEnforcesDocumentedEntityLimits(t *testing.T) {
 	}
 }
 
+// [REQ:PORT-005]
 func TestGroceriesCSVQuotesAndNeutralizesFormulaCells(t *testing.T) {
-	content, err := GroceriesCSV([]GroceryRow{{Key: "ingredient:rice", Label: "Rice, long grain", Need: "unknown", Price: "=IMPORTXML(\"x\")"}})
+	label := "Crème, \"family reserve\"\nDried herbs"
+	content, err := GroceriesCSV([]shopping.Line{
+		{Key: "ingredient:herbs", Label: label, Need: "100 g", Missing: "100 g", Unit: "g", Amount: decimalx.KnownInt(100), PickupAmount: "100"},
+		{Key: "manual:basil", Label: "= Basil paste", Need: "100 g", Missing: "100 g", Unit: "g", Amount: decimalx.KnownInt(100), PickupAmount: "100", Manual: true},
+		{Key: "formula-like", Label: "\t ＝1+2", Unit: "\n@grams"},
+		{Key: "spaced-formula", Label: "  +3+4"},
+		{Key: "literal", Label: "  fresh 'basil'"},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := string(content)
-	if !strings.Contains(text, `"Rice, long grain"`) || !strings.Contains(text, `'=IMPORTXML`) {
-		t.Fatalf("unsafe or unquoted CSV: %q", text)
+	records, err := csv.NewReader(bytes.NewReader(content)).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := [][]string{
+		{"key", "label", "need", "stock", "missing", "package_count", "price", "checked", "planned_need", "unit", "stock_considered", "amount_to_buy",
+			"package_size", "package_unit", "estimated_checkout_price", "currency", "price_date", "notes"},
+		{"ingredient:herbs", label, "100 g", "unknown", "100 g", "unknown", "unknown", "false", "100", "g", "unknown", "100",
+			"unknown", "unknown", "unknown", "unknown", "unknown", ""},
+		{"manual:basil", "'= Basil paste", "100 g", "unknown", "100 g", "unknown", "unknown", "false", "100", "g", "unknown", "100",
+			"unknown", "unknown", "unknown", "unknown", "unknown", "Manually added"},
+		{"formula-like", "'\t ＝1+2", "unknown", "unknown", "unknown", "unknown", "unknown", "false", "unknown", "'\n@grams", "unknown", "unknown",
+			"unknown", "unknown", "unknown", "unknown", "unknown", ""},
+		{"spaced-formula", "'  +3+4", "unknown", "unknown", "unknown", "unknown", "unknown", "false", "unknown", "unknown", "unknown", "unknown",
+			"unknown", "unknown", "unknown", "unknown", "unknown", ""},
+		{"literal", "  fresh 'basil'", "unknown", "unknown", "unknown", "unknown", "unknown", "false", "unknown", "unknown", "unknown", "unknown",
+			"unknown", "unknown", "unknown", "unknown", "unknown", ""},
+	}
+	if !reflect.DeepEqual(records, want) {
+		t.Fatalf("decoded CSV = %q, want %q", records, want)
 	}
 }
 
