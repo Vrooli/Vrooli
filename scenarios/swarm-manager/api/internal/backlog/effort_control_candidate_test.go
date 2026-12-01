@@ -22,21 +22,8 @@ func withheldEffortCandidate() identity.CandidatePolicyBinding {
 	}.Bind()
 }
 
-func newEffortControlCandidateService(t *testing.T, effortID string, candidate identity.CandidatePolicyBinding) *EffortControlService {
-	t.Helper()
-	source := &stubEffortPolicySource{
-		bindings:   map[string]identity.PolicyBinding{effortID: {Source: "efforts/" + effortID + "/effort.json", Digest: "sha256:one"}},
-		candidates: map[string]identity.CandidatePolicyBinding{effortID: candidate},
-	}
-	service := NewEffortControlService(NewFileEffortControlStore(t.TempDir()), source)
-	if _, err := service.Admit(testEffortControlRequest(effortID, 1)); err != nil {
-		t.Fatalf("admit: %v", err)
-	}
-	return service
-}
-
 func TestQualifyLastResortCandidateUsesAdmittedBinding(t *testing.T) {
-	service := newEffortControlCandidateService(t, "aquila-one", testEffortCandidate("opencode-go/model-one"))
+	service := newAdmittedEffortControlService(t, "aquila-one", effortControlTestOptions{candidate: testEffortCandidate("opencode-go/model-one")})
 	qualification, err := service.QualifyLastResortCandidate("aquila-one", identity.Candidate{
 		Runner:    "opencode",
 		Model:     "opencode-go/model-one",
@@ -59,7 +46,7 @@ func TestQualifyLastResortCandidateUsesAdmittedBinding(t *testing.T) {
 }
 
 func TestQualifyLastResortCandidateRefusesWithheldBinding(t *testing.T) {
-	service := newEffortControlCandidateService(t, "aquila-one", withheldEffortCandidate())
+	service := newAdmittedEffortControlService(t, "aquila-one", effortControlTestOptions{candidate: withheldEffortCandidate()})
 	_, err := service.QualifyLastResortCandidate("aquila-one", identity.Candidate{
 		Runner:    "openrouter",
 		Model:     "deepseek/deepseek-v4.1-flash",
@@ -72,7 +59,7 @@ func TestQualifyLastResortCandidateRefusesWithheldBinding(t *testing.T) {
 }
 
 func TestQualifyLastResortCandidateRefusesUnknownEffort(t *testing.T) {
-	service := newEffortControlCandidateService(t, "aquila-one", testEffortCandidate("opencode-go/model-one"))
+	service := newAdmittedEffortControlService(t, "aquila-one", effortControlTestOptions{candidate: testEffortCandidate("opencode-go/model-one")})
 	if _, err := service.QualifyLastResortCandidate("aquila-two", identity.Candidate{Runner: "opencode", Model: "opencode-go/model-one", Qualified: true}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected an unknown effort to be refused, got %v", err)
 	}

@@ -278,33 +278,6 @@ func stringSetFilter(values []string) map[string]bool {
 	return set
 }
 
-// exportItemPassesFilters reports whether an item satisfies all export filters.
-// Archived items are always excluded. A nil nameFilter / tagFilter means that
-// dimension is unfiltered.
-func exportItemPassesFilters(item BacklogItem, statusFilter map[BacklogStatus]bool, nameFilter, tagFilter map[string]bool, priorityMax *int32) bool {
-	// Exclude archived items by default.
-	if item.ArchivedAt != nil {
-		return false
-	}
-	// Status filter.
-	if !statusFilter[item.Status] {
-		return false
-	}
-	// Names filter (kind/name format).
-	if nameFilter != nil && !nameFilter[string(item.Kind)+"/"+item.Name] {
-		return false
-	}
-	// Priority max filter.
-	if priorityMax != nil && int32(item.Priority) > *priorityMax {
-		return false
-	}
-	// Tags filter: item must have at least one matching tag.
-	if tagFilter != nil && !hasMatchingTag(item.Tags, tagFilter) {
-		return false
-	}
-	return true
-}
-
 // hasMatchingTag reports whether any of the item's tags is present in the filter.
 func hasMatchingTag(tags []string, tagFilter map[string]bool) bool {
 	for _, t := range tags {

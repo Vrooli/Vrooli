@@ -75,7 +75,7 @@ func TestValidateWorkflowTargetsReportsEveryUnresolvableDependency(t *testing.T)
 			{ID: "role", Kind: domain.WorkflowNodeRun, Run: &domain.WorkflowRunNode{RoleRef: "code.missing"}},
 			{ID: "child", Kind: domain.WorkflowNodeChild, Child: &domain.WorkflowChildNode{WorkflowKey: "owner/missing-child"}},
 		},
-	}, map[string]bool{})
+	}, nil, nil)
 	if len(diagnostics) != 3 {
 		t.Fatalf("diagnostics=%+v", diagnostics)
 	}
@@ -92,7 +92,7 @@ func TestValidateWorkflowTargetsReportsEveryUnresolvableDependency(t *testing.T)
 	if diagnostics := o.validateWorkflowTargets(context.Background(), &domain.WorkflowDefinition{
 		Owner: "owner",
 		Nodes: []domain.WorkflowNode{{ID: "child", Kind: domain.WorkflowNodeChild, Child: &domain.WorkflowChildNode{WorkflowKey: "owner/sibling"}}},
-	}, map[string]bool{"owner/sibling": true}); len(diagnostics) != 0 {
+	}, map[string]bool{"owner/sibling": true}, nil); len(diagnostics) != 0 {
 		t.Fatalf("sibling diagnostics=%+v", diagnostics)
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"swarm-manager/internal/apierr"
@@ -26,23 +27,32 @@ import (
 // Handler exposes HTTP endpoints for settings persistence.
 // [REQ:REQ-P1-010-API] Settings persistence API
 type Handler struct {
-	store   *Store
-	emitter *eventlog.Emitter
+	store        settingsPersistence
+	backingStore *Store
+	emitter      *eventlog.Emitter
+	updateMu     sync.Mutex
+}
+
+type settingsPersistence interface {
+	Load() (Settings, error)
+	Save(Settings) error
 }
 
 // NewHandler creates a new settings handler.
 func NewHandler(path string) *Handler {
-	return &Handler{store: NewStore(path)}
+	store := NewStore(path)
+	return &Handler{store: store, backingStore: store}
 }
 
 // NewHandlerWithEmitter adds durable audit events for autonomy mode changes.
 func NewHandlerWithEmitter(path string, emitter *eventlog.Emitter) *Handler {
-	return &Handler{store: NewStore(path), emitter: emitter}
+	store := NewStore(path)
+	return &Handler{store: store, backingStore: store, emitter: emitter}
 }
 
 // GetStore returns the underlying store (for dependency injection into other handlers).
 func (h *Handler) GetStore() *Store {
-	return h.store
+	return h.backingStore
 }
 
 // RegisterRoutes registers settings endpoints.
@@ -83,6 +93,10 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	if !httputil.ValidateProtoRequest(w, "[settings] update", "invalid request body", &req) {
 		return
 	}
+	// Settings updates are partial. Serialize their read/patch/write cycle so
+	// simultaneous requests cannot overwrite fields changed by one another.
+	h.updateMu.Lock()
+	defer h.updateMu.Unlock()
 
 	current, err := h.store.Load()
 	if err != nil {

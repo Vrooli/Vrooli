@@ -4,10 +4,16 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
+	"github.com/gorilla/mux"
+	"github.com/gorilla/websocket"
+	"google.golang.org/protobuf/proto"
 
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 	sttconnect "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt/stt_v1connect"
@@ -95,5 +101,111 @@ func TestVoiceConnectProxyForwardsBidiMessagesAndEnvelope(t *testing.T) {
 	}
 	if len(events) != 2 || events[0] != "heard" || events[1] != "complete" {
 		t.Fatalf("events = %v", events)
+	}
+}
+
+func TestBrowserVoiceRouteRelaysBinaryFrames(t *testing.T) {
+	upstreamHits := make(chan struct{}, 2)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		upstreamHits <- struct{}{}
+		if r.URL.Path != "/ws/stt/transcribe-stream-v2" || r.URL.RawQuery != "" {
+			t.Errorf("upstream request URL = %s", r.URL)
+		}
+		for _, name := range []string{"Origin", "Cookie", "Authorization", "X-Audio-BYOK-Key", "X-Audio-User-Identity"} {
+			if r.Header.Get(name) != "" {
+				t.Errorf("%s crossed the scenario boundary", name)
+			}
+		}
+		upgrader := websocket.Upgrader{}
+		socket, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer socket.Close()
+		if err := socket.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+			t.Error(err)
+			return
+		}
+		kind, data, err := socket.ReadMessage()
+		start := new(sttv1.TranscribeStreamRequest)
+		if err != nil || kind != websocket.BinaryMessage || proto.Unmarshal(data, start) != nil {
+			t.Errorf("read binary stream start: kind=%d err=%v", kind, err)
+			return
+		}
+		if start.GetStart().GetSessionId() != "browser-session" || start.GetStart().GetResumeToken() != "retained-turn" {
+			t.Errorf("upstream session start = %v", start)
+		}
+		response := &sttv1.TranscribeStreamEvent{
+			Event: &sttv1.TranscribeStreamEvent_Partial{Partial: &sttv1.StreamPartial{Text: "heard"}},
+		}
+		data, err = proto.Marshal(response)
+		if err == nil {
+			err = socket.WriteMessage(websocket.BinaryMessage, data)
+		}
+		if err != nil {
+			t.Error(err)
+		}
+	}))
+	defer upstream.Close()
+
+	server := &Server{router: mux.NewRouter(), audioToolsResolver: voiceProxyResolver{url: upstream.URL}}
+	server.registerAudioRoutes()
+	consumer := httptest.NewServer(server.Handler())
+	defer consumer.Close()
+	url := "ws" + strings.TrimPrefix(consumer.URL, "http") + "/api/v1/voice/transcribe-stream-v2?discard=this"
+	dialer := websocket.Dialer{HandshakeTimeout: 5 * time.Second}
+
+	denied, response, err := dialer.Dial(url, http.Header{"Origin": {"https://other.example"}})
+	if denied != nil {
+		denied.Close()
+	}
+	if response != nil {
+		defer response.Body.Close()
+	}
+	if err == nil || response == nil || response.StatusCode != http.StatusForbidden {
+		t.Fatalf("foreign origin = %v, %v", response, err)
+	}
+	select {
+	case <-upstreamHits:
+		t.Fatal("foreign origin reached upstream")
+	default:
+	}
+
+	headers := http.Header{
+		"Origin":                {"https://swarm.example"},
+		"X-Forwarded-Host":      {"swarm.example"},
+		"Cookie":                {"session=browser-only"},
+		"Authorization":         {"Bearer browser-only"},
+		"X-Audio-Byok-Key":      {"browser-only"},
+		"X-Audio-User-Identity": {"browser-only"},
+	}
+	socket, _, err := dialer.Dial(url, headers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer socket.Close()
+	if err := socket.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	start := &sttv1.TranscribeStreamRequest{
+		Payload: &sttv1.TranscribeStreamRequest_Start{Start: &sttv1.StreamStart{
+			SessionId: "browser-session", ResumeToken: "retained-turn", ProtocolVersion: 2,
+		}},
+	}
+	frame, err := proto.Marshal(start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := socket.WriteMessage(websocket.BinaryMessage, frame); err != nil {
+		t.Fatal(err)
+	}
+	kind, frame, err := socket.ReadMessage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := new(sttv1.TranscribeStreamEvent)
+	if kind != websocket.BinaryMessage || proto.Unmarshal(frame, event) != nil || event.GetPartial().GetText() != "heard" {
+		t.Fatalf("browser event = %v, kind = %d", event, kind)
 	}
 }

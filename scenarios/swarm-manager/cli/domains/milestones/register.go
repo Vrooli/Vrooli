@@ -7,6 +7,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/cli-core/cliutil"
 	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/swarm-manager/v1/api"
 	apiconnect "github.com/vrooli/vrooli/packages/proto/gen/go/swarm-manager/v1/api/apiconnect"
 	sharedpb "github.com/vrooli/vrooli/packages/proto/gen/go/swarm-manager/v1/shared"
@@ -66,7 +67,7 @@ func itemsCommand(name string, assign bool) cliapp.Command {
 	}
 	cmd := cliapp.Command{Name: name, NeedsAPI: true, Description: description, Args: schema(required("goal", "Goal name"), required("milestone", "Milestone name"), required("items", "Comma-separated item references"))}
 	return cmd.WithPrimitive(cliapp.ProtoMutation(func(op cliapp.OperationContext) (*apipb.GoalResponse, error) {
-		req := connect.NewRequest(&apipb.UpdateMilestoneItemsRequest{GoalName: strings.TrimSpace(op.Flag("goal")), MilestoneName: strings.TrimSpace(op.Flag("milestone")), Items: splitCSV(op.Flag("items"))})
+		req := connect.NewRequest(&apipb.UpdateMilestoneItemsRequest{GoalName: strings.TrimSpace(op.Flag("goal")), MilestoneName: strings.TrimSpace(op.Flag("milestone")), Items: cliutil.ParseCSV(op.Flag("items"))})
 		var response *connect.Response[apipb.GoalResponse]
 		var err error
 		if assign {
@@ -90,14 +91,4 @@ func archiveCommand() cliapp.Command {
 		}
 		return response.Msg, nil
 	}, report))
-}
-
-func splitCSV(value string) []string {
-	var values []string
-	for _, part := range strings.Split(value, ",") {
-		if part = strings.TrimSpace(part); part != "" {
-			values = append(values, part)
-		}
-	}
-	return values
 }

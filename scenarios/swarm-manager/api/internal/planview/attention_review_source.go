@@ -45,7 +45,7 @@ func (s ReviewSource) Enumerate(ctx context.Context) ([]Gate, error) {
 	dependents := directDependents(items)
 	itemsByKey := make(map[string]backlog.BacklogItem, len(items))
 	for _, item := range items {
-		itemsByKey[attentionItemKey(item)] = item
+		itemsByKey[backlog.ItemRef(item)] = item
 	}
 
 	var out []Gate
@@ -53,14 +53,14 @@ func (s ReviewSource) Enumerate(ctx context.Context) ([]Gate, error) {
 		if backlog.IsArchived(item) || item.Status != backlog.StatusReviewPending {
 			continue
 		}
-		key := attentionItemKey(item)
+		key := backlog.ItemRef(item)
 		out = append(out, Gate{
 			ID:             GateID(KindReview, "backlog", key),
 			Kind:           KindReview,
 			OwnerType:      "backlog",
 			OwnerKind:      string(item.Kind),
 			OwnerName:      item.Name,
-			OwnerTitle:     itemTitle(item),
+			OwnerTitle:     backlog.DisplayTitle(item),
 			Count:          1,
 			Blocks:         dependents[key],
 			DecidableSince: item.Updated,
@@ -84,7 +84,7 @@ func (s ReviewSource) Enumerate(ctx context.Context) ([]Gate, error) {
 			if backlog.IsArchived(item) {
 				continue
 			}
-			title = itemTitle(item)
+			title = backlog.DisplayTitle(item)
 		}
 		out = append(out, Gate{
 			ID:             GateID(KindReview, "execution", rec.ExecutionID),

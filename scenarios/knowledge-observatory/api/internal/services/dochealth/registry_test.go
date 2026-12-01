@@ -137,3 +137,76 @@ func TestDocHealth_ChecksFilter(t *testing.T) {
 		t.Fatalf("refs/links checks should be off: %#v", res.Counts)
 	}
 }
+
+func TestDocHealthKeepsSourceArtifactsDiscoverableButOutOfActiveContentLint(t *testing.T) {
+	root := t.TempDir()
+	scenarios := filepath.Join(root, "scenarios")
+	scenarioDir := filepath.Join(scenarios, "demo")
+	writeTestFile(t, filepath.Join(scenarioDir, "docs", "internal", "active.md"),
+		"# Active policy\n\nThe owner must preserve this receipt.\nThe owner must preserve this receipt.\n")
+	archivePath := filepath.Join(scenarioDir, "docs", "internal", "delivery-reliability-research", "sources", "A233logs", "run-1", "bytes", "copy.md")
+	writeTestFile(t, archivePath,
+		"# Retained copy\n\nThis capture has 12 records.\nThe owner must preserve this receipt.\nThe owner must preserve this receipt.\n")
+
+	svc, err := NewService(scenarios)
+	if err != nil {
+		t.Fatalf("new service: %v", err)
+	}
+	res, err := svc.DocHealth(context.Background(), "demo", DocHealthOptions{Checks: []string{"numbers", "assertions"}})
+	if err != nil {
+		t.Fatalf("DocHealth: %v", err)
+	}
+	if res.TotalDocs != 2 {
+		t.Fatalf("retained source artifact disappeared from discovered corpus: TotalDocs=%d", res.TotalDocs)
+	}
+	if res.Counts.NumbersFlagged != 0 {
+		t.Fatalf("number lint should not interpret captured data as active prose: %#v", res.ContentFindings)
+	}
+	if len(res.ContentFindings) != 1 || res.ContentFindings[0].Code != "duplicate_assertion" || res.ContentFindings[0].Path != "docs/internal/active.md" {
+		t.Fatalf("only active policy text should participate in normative assertions: %+v", res.ContentFindings)
+	}
+}
+
+func TestDocHealthUsesExplicitHistoricalManifestStatusForPolicyLintOnly(t *testing.T) {
+	root := t.TempDir()
+	scenarios := filepath.Join(root, "scenarios")
+	scenarioDir := filepath.Join(scenarios, "demo")
+	manifest := `{
+  "version":"2.0.0",
+  "contract":{"kind":"scenario-docs","schema":"scenario-docs-manifest/v2","maturityValues":["active"],"stages":["implemented"]},
+  "sections":[{"id":"reference","title":"Reference","documents":[
+    {"path":"reference/immutable.md","docType":"immutable-source","title":"Immutable source","maturity":"active","requiredBy":["implemented"],"completion":"optional","knowledgeStatus":"historical"}
+  ]}]
+}`
+	writeTestFile(t, filepath.Join(scenarioDir, "docs", "manifest.json"), manifest)
+	writeTestFile(t, filepath.Join(scenarioDir, "docs", "internal", "active.md"),
+		"# Active policy\n\nThe owner must preserve this receipt.\nThe owner must preserve this receipt.\nThis applies to 10 records.\n")
+	writeTestFile(t, filepath.Join(scenarioDir, "docs", "reference", "immutable.md"),
+		"# Immutable historical source\n\nThe owner must preserve this receipt.\nThe owner must preserve this receipt.\nThis describes 12 records.\n\n[Active policy](../internal/active.md)\n")
+
+	svc, err := NewService(scenarios)
+	if err != nil {
+		t.Fatalf("new service: %v", err)
+	}
+	res, err := svc.DocHealth(context.Background(), "demo", DocHealthOptions{Checks: []string{"numbers", "assertions", "links"}})
+	if err != nil {
+		t.Fatalf("DocHealth: %v", err)
+	}
+	if res.TotalDocs != 2 {
+		t.Fatalf("historical source disappeared from discovery: TotalDocs=%d", res.TotalDocs)
+	}
+	if res.Counts.NumbersFlagged != 1 {
+		t.Fatalf("historical counts should not be linted, while active counts still are: %#v", res.ContentFindings)
+	}
+	if len(res.ContentFindings) != 2 {
+		t.Fatalf("expected active number and duplicate-assertion findings only, got %+v", res.ContentFindings)
+	}
+	for _, finding := range res.ContentFindings {
+		if !strings.HasSuffix(filepath.ToSlash(finding.Path), "docs/internal/active.md") {
+			t.Fatalf("historical source entered normative policy lint: %+v", finding)
+		}
+	}
+	if res.Counts.LocalLinks != 1 || res.Counts.BrokenLinks != 0 {
+		t.Fatalf("historical source links must still be validated: counts=%+v findings=%+v", res.Counts, res.ContentFindings)
+	}
+}

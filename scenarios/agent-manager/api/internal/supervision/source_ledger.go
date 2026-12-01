@@ -6,11 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/localhttp"
 	journalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/journal"
 	journalconnect "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/journal/journal_v1connect"
 	scopesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/scopes"
@@ -20,30 +19,26 @@ import (
 const supervisionLedgerScope = "agent-manager-supervision"
 
 // SourceLedgerOutcomeSink is an optional projection adapter. Agent Manager's
-// SQLite outcome row remains canonical; discovery, scope provisioning, or
+// SQLite outcome row remains canonical. Transport, scope provisioning, or
 // append failures are returned to the caller as degradation evidence.
 type SourceLedgerOutcomeSink struct {
-	resolve func(context.Context) (string, error)
-	client  *http.Client
+	client *http.Client
 }
 
 func NewSourceLedgerOutcomeSink() *SourceLedgerOutcomeSink {
 	return &SourceLedgerOutcomeSink{
-		resolve: func(ctx context.Context) (string, error) {
-			return discovery.ResolveScenarioURLDefault(ctx, "source-ledger")
+		client: &http.Client{
+			Timeout:   5 * time.Second,
+			Transport: localhttp.NewScenarioTransport("source-ledger", false),
 		},
-		client: &http.Client{Timeout: 5 * time.Second},
 	}
 }
 
 func (s *SourceLedgerOutcomeSink) AppendSupervisionOutcome(ctx context.Context, outcome SupervisionOutcome) (string, error) {
-	base, err := s.resolve(ctx)
-	if err != nil {
-		return "", fmt.Errorf("discover source-ledger: %w", err)
-	}
-	base = strings.TrimRight(base, "/")
-	scopes := scopesconnect.NewScopesServiceClient(s.client, base)
-	listed, err := scopes.ListScopes(ctx, connect.NewRequest(&scopesv1.ListScopesRequest{}))
+	// This sink projects a previously authorized, canonical Agent Manager
+	// outcome into one installation-owned corpus.
+	scopes := scopesconnect.NewScopesServiceClient(s.client, localhttp.BaseURL)
+	listed, err := scopes.ListScopes(ctx, connect.NewRequest(&scopesv1.ListScopesRequest{Scope: supervisionLedgerScope}))
 	if err != nil {
 		return "", fmt.Errorf("list source-ledger scopes: %w", err)
 	}
@@ -54,7 +49,7 @@ func (s *SourceLedgerOutcomeSink) AppendSupervisionOutcome(ctx context.Context, 
 	if !found {
 		_, err = scopes.CreateScope(ctx, connect.NewRequest(&scopesv1.CreateScopeRequest{Scope: &scopesv1.Scope{
 			Id: supervisionLedgerScope, Label: "Agent Manager supervision outcomes", FrontierTarget: 32, WakeBudget: 64, MaxEntryLines: 4,
-			Facets: []*scopesv1.FacetSpec{{Id: "supervision-outcomes", Label: "Supervision outcomes", Guidance: "Policy-labelled intervention outcomes and counterexamples", CompactionEligible: true, ResidentBudget: 32}},
+			Facets: []*scopesv1.FacetSpec{{Id: "supervision-outcomes", Label: "Supervision outcomes", Guidance: "Policy-labelled intervention outcomes and counterexamples", RetentionPolicy: "compact", CompactionEligible: true, ResidentBudget: 16}},
 		}}))
 		if err != nil {
 			return "", fmt.Errorf("create source-ledger supervision scope: %w", err)
@@ -64,7 +59,7 @@ func (s *SourceLedgerOutcomeSink) AppendSupervisionOutcome(ctx context.Context, 
 	if err != nil {
 		return "", err
 	}
-	journal := journalconnect.NewJournalServiceClient(s.client, base)
+	journal := journalconnect.NewJournalServiceClient(s.client, localhttp.BaseURL)
 	response, err := journal.AppendEntry(ctx, connect.NewRequest(&journalv1.AppendEntryRequest{Scope: supervisionLedgerScope, FacetId: "supervision-outcomes", Kind: "supervision-outcome", Body: body, RequestKey: "supervision-outcome:" + outcome.ID}))
 	if err != nil {
 		return "", fmt.Errorf("append source-ledger supervision outcome: %w", err)

@@ -101,13 +101,53 @@ agent-manager declarations reconcile-scenario --scenario <slug> [--dry-run] [--v
 agent-manager declarations plan --scenario <slug>
 ```
 
+For Math Research prover workflow updates, the declaration plan reports the
+resolved workflow digest, including the pinned prompt content. Read that digest
+and the active baseline before requesting the release review.
+
+```bash
+agent-manager declarations plan --scenario math-research --json
+agent-manager workflow list --owner math-research --key math-research/prove --json
+
+vrooli agent authorize "$VROOLI_AGENT_SESSION" \
+  --policy math-research-workflow-reconciliation \
+  --target "agent-manager:declaration/math-research/prove/${active_digest#sha256:}/${reviewed_digest#sha256:}" \
+  --reason "Activate the reviewed Math Research prover release" \
+  --technical-details "Review evidence for this exact replacement belongs here."
+```
+
+Agent Manager checks the resolved declaration and catalog baseline when it
+prepares the review and again when the verified operator approves it. The
+approval page displays both digests. After confirmation, the same agent session
+can execute the authorized reconciliation directly.
+
+```bash
+agent-manager declarations reconcile-scenario --scenario math-research \
+  --expected-active-workflow-digest "$active_digest" \
+  --expected-workflow-digest "$reviewed_digest"
+```
+
+The `math-research-workflow-reconciliation` policy authorizes only the matching
+pair `agent-manager:declaration/math-research/prove/<active>/<reviewed>` with
+lowercase hexadecimal digests. It applies only `.vrooli/agent-manager/prove-workflow.json`
+in the canonical Math Research source and verifies the digests again at activation.
+The workflow must retain one protected run under `scenarios/math-research` with
+writes limited to `prover-workspace` and automatic apply disabled.
+A changed candidate or a different active baseline requires a fresh review. The
+approved consent retains the operator's verified identity and the exact granted
+target. Activation uses the agent's verified identity and records its grant ID
+with the result. The operation writes only the workflow catalog. The general
+scenario reconcile still requires verified owner authority.
+
 The legacy `profile reconcile-scenario` and `workflow reconcile-scenario` verbs
 still work as thin projections over this unified reconcile, returning only their
 respective kind's results. They read exclusively from the new block.
 
 At startup agent-manager sweeps every scenario declaring the block and
 reconciles it, isolating per-scenario failures so one broken manifest never
-blocks readiness.
+blocks readiness. A fresh catalog can register the first Math Research prover
+revision. For existing catalogs, the startup sweep retains the active prover
+until a reviewed reconciliation replaces it.
 
 ## The declared-run doctrine
 

@@ -261,6 +261,42 @@
       "testId": "search-results-summary",
       "selector": "[data-testid=\"search-results-summary\"]"
     },
+    "search.substrate.card": {
+      "testId": "search-substrate-card",
+      "selector": "[data-testid=\"search-substrate-card\"]"
+    },
+    "search.substrate.query": {
+      "testId": "search-substrate-query",
+      "selector": "[data-testid=\"search-substrate-query\"]"
+    },
+    "search.substrate.scenario": {
+      "testId": "search-substrate-scenario",
+      "selector": "[data-testid=\"search-substrate-scenario\"]"
+    },
+    "search.substrate.submit": {
+      "testId": "search-substrate-submit",
+      "selector": "[data-testid=\"search-substrate-submit\"]"
+    },
+    "search.substrate.loading": {
+      "testId": "search-substrate-loading",
+      "selector": "[data-testid=\"search-substrate-loading\"]"
+    },
+    "search.substrate.error": {
+      "testId": "search-substrate-error",
+      "selector": "[data-testid=\"search-substrate-error\"]"
+    },
+    "search.substrate.empty": {
+      "testId": "search-substrate-empty",
+      "selector": "[data-testid=\"search-substrate-empty\"]"
+    },
+    "search.substrate.result": {
+      "testId": "search-substrate-result",
+      "selector": "[data-testid=\"search-substrate-result\"]"
+    },
+    "search.substrate.degradation": {
+      "testId": "search-substrate-degradation",
+      "selector": "[data-testid=\"search-substrate-degradation\"]"
+    },
     "inventory.form": {
       "testId": "inventory-form",
       "selector": "[data-testid=\"inventory-form\"]"
@@ -404,42 +440,6 @@
     "reindex.detail.notFound": {
       "testId": "reindex-detail-not-found",
       "selector": "[data-testid=\"reindex-detail-not-found\"]"
-    },
-    "search.substrate.card": {
-      "testId": "search-substrate-card",
-      "selector": "[data-testid=\"search-substrate-card\"]"
-    },
-    "search.substrate.query": {
-      "testId": "search-substrate-query",
-      "selector": "[data-testid=\"search-substrate-query\"]"
-    },
-    "search.substrate.scenario": {
-      "testId": "search-substrate-scenario",
-      "selector": "[data-testid=\"search-substrate-scenario\"]"
-    },
-    "search.substrate.submit": {
-      "testId": "search-substrate-submit",
-      "selector": "[data-testid=\"search-substrate-submit\"]"
-    },
-    "search.substrate.loading": {
-      "testId": "search-substrate-loading",
-      "selector": "[data-testid=\"search-substrate-loading\"]"
-    },
-    "search.substrate.error": {
-      "testId": "search-substrate-error",
-      "selector": "[data-testid=\"search-substrate-error\"]"
-    },
-    "search.substrate.empty": {
-      "testId": "search-substrate-empty",
-      "selector": "[data-testid=\"search-substrate-empty\"]"
-    },
-    "search.substrate.result": {
-      "testId": "search-substrate-result",
-      "selector": "[data-testid=\"search-substrate-result\"]"
-    },
-    "search.substrate.degradation": {
-      "testId": "search-substrate-degradation",
-      "selector": "[data-testid=\"search-substrate-degradation\"]"
     }
   },
   "dynamicSelectors": {
@@ -725,7 +725,7 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "ffd55c7cb63eba0339f0b3c31a22c30d84ea7e080536b751fcd86e8d1ba6a63b",
-    "ui/src/consts/selectors.ts": "9e76ef668dbc6809ea418c50d6c8e5b0ef8baf186c10107cd306a702bb7074aa",
+    "ui/src/consts/selectors.ts": "d5aefa37d8b75144a29c0375d58579cb39eb942997e4a48b484792240683ed1b",
     "ui/src/i18n/locales.ts": "1c6b3983d8b3b59460629079f96c0982b6b6d341add5acbddb3db845919d1ca6"
   }
 }

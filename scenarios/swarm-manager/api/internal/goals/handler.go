@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"swarm-manager/internal/apierr"
 	"swarm-manager/internal/httputil"
@@ -173,7 +174,10 @@ func (h *Handler) List(w http.ResponseWriter, _ *http.Request) {
 		apierr.MapError(w, "[goals] list", apierr.Internal("failed to list goals"))
 		return
 	}
-	writeJSON(w, "[goals] list", map[string]any{"items": items})
+	writeJSON(w, "[goals] list", map[string]any{
+		"observed_at": time.Now().UTC().Format(time.RFC3339Nano),
+		"items":       items,
+	})
 }
 
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {

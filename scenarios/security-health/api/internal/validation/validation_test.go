@@ -891,6 +891,93 @@ func TestGosecScanner_NolintGosecSuppressed(t *testing.T) {
 	}
 }
 
+func TestGosecScanner_IgnoresRetainedHistoricalSourceArtifacts(t *testing.T) {
+	archived := "docs/internal/delivery-reliability-research/sources/A233logs/run-id/baseline-original/bytes/packages/example/weak.go"
+	report := `{"Issues":[
+		{"severity":"HIGH","rule_id":"G404","details":"historical source finding","file":"/repo/` + archived + `","line":"25"},
+		{"severity":"HIGH","rule_id":"G404","details":"module-relative historical source finding","file":"../` + archived + `","line":"31"},
+		{"severity":"MEDIUM","rule_id":"G404","details":"current source finding","file":"/repo/api/current.go","line":"8"}
+	]}`
+	cmd := stubCommander{
+		present: map[string]bool{"gosec": true},
+		out:     map[string]stubOut{"gosec": {stdout: []byte(report)}},
+	}
+	findings, err := newGosecScanner(cmd).Scan(context.Background(), "/repo", Substrate{Go: true, GoModDirs: []string{"api"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 1 || findings[0].FilePath != "api/current.go:8" {
+		t.Fatalf("historical archive findings should be ignored while current source remains: %+v", findings)
+	}
+}
+
+func TestRetainedHistoricalSourceArtifactPathIsNarrow(t *testing.T) {
+	for _, path := range []string{
+		"docs/internal/delivery-reliability-research/sources/A233logs/run-id/baseline-original/bytes/pkg/file.go",
+		"../../docs/internal/delivery-reliability-research/sources/A233logs/run-id/baseline-original/bytes/pkg/file.go",
+	} {
+		if !isRetainedHistoricalSourceArtifact(path) {
+			t.Errorf("isRetainedHistoricalSourceArtifact(%q) = false, want true", path)
+		}
+	}
+	for _, path := range []string{
+		"docs/internal/delivery-reliability-research/sources/run-1/source/pkg/file.go",
+		"docs/internal/delivery-reliability-research/sources/run-1/bytes",
+		"docs/other/sources/run-1/bytes/pkg/file.go",
+		"scenarios/demo/docs/internal/delivery-reliability-research/sources/run-1/bytes/pkg/file.go",
+	} {
+		if isRetainedHistoricalSourceArtifact(path) {
+			t.Errorf("isRetainedHistoricalSourceArtifact(%q) = true, want false", path)
+		}
+	}
+}
+
+func TestGosecHistoricalSourceFilterInvalidatesCachedAdvisories(t *testing.T) {
+	const priorPolicy = "normalize-v2-high-gates-nolint-aware"
+	if got := scannerPolicyVersion("gosec"); got == priorPolicy {
+		t.Fatalf("gosec policy version stayed %q; cached pre-filter findings would remain reusable", got)
+	}
+}
+
+type artifactGitleaksCommander struct{ sawArchive bool }
+
+func (artifactGitleaksCommander) LookPath(name string) (string, error) {
+	if name == "gitleaks" {
+		return "/logical/gitleaks", nil
+	}
+	return "", errors.New("tool unavailable")
+}
+
+func (c *artifactGitleaksCommander) Run(_ context.Context, dir, name string, _ ...string) ([]byte, []byte, int, error) {
+	if name == "git" {
+		return nil, nil, 127, errors.New("git unavailable in test")
+	}
+	if name != "gitleaks" {
+		return nil, nil, 127, errors.New("unexpected command")
+	}
+	archived := "docs/internal/delivery-reliability-research/sources/A233logs/run-id/baseline-original/bytes/packages/example/weak.go"
+	_, err := os.Stat(filepath.Join(dir, filepath.FromSlash(archived)))
+	c.sawArchive = err == nil
+	return []byte(`[{"Description":"test rule","StartLine":1,"File":"` + archived + `","RuleID":"test-rule"}]`), nil, 1, nil
+}
+
+func TestGitleaksStillScansRetainedHistoricalSourceArtifacts(t *testing.T) {
+	root := t.TempDir()
+	archived := "docs/internal/delivery-reliability-research/sources/A233logs/run-id/baseline-original/bytes/packages/example/weak.go"
+	writeFile(t, filepath.Join(root, filepath.FromSlash(archived)), "package example\n")
+	cmd := &artifactGitleaksCommander{}
+	findings, err := newGitleaksScanner(cmd).Scan(context.Background(), root, Substrate{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cmd.sawArchive {
+		t.Fatal("retained source artifact was omitted from the gitleaks scan input")
+	}
+	if len(findings) != 1 || findings[0].FilePath != archived+":1" {
+		t.Fatalf("gitleaks finding from retained artifact was dropped: %+v", findings)
+	}
+}
+
 func TestNolintSuppressesGosec(t *testing.T) {
 	cases := map[string]bool{
 		"x := rand.Intn(6) //nolint:gosec":           true,

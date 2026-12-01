@@ -2,9 +2,11 @@ package templateengine
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -70,7 +72,14 @@ func runTemplateValidate[C any](deps HandlerDeps[C], ctx C, req templatecontract
 // stable ID can therefore replay findings (including paths) from an earlier
 // generated workspace even when --scenario-path points at the current run.
 func templateValidationScenarioID(templateName string, at time.Time) string {
-	return fmt.Sprintf("template-validation-%s-deep-%d", templateName, at.UTC().UnixNano())
+	timestamp := strconv.FormatInt(at.UnixNano(), 36)
+	id := fmt.Sprintf("template-validation-%s-deep-%s", templateName, timestamp)
+	if scenarioIDValue.MatchString(id) {
+		return id
+	}
+	// Preserve distinct template identities without exceeding the hook ID limit.
+	digest := sha256.Sum256([]byte(templateName))
+	return fmt.Sprintf("template-validation-%x-deep-%s", digest[:8], timestamp)
 }
 
 func validationContextErr[C any](ctx C) error {

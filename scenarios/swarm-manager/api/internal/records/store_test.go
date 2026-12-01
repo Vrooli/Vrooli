@@ -1,6 +1,8 @@
 package records
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -178,4 +180,58 @@ func TestFileStoreGetMissing(t *testing.T) {
 	if _, err := s.Get("rec-nope"); err != ErrNotFound {
 		t.Errorf("expected ErrNotFound, got %v", err)
 	}
+}
+
+func TestFileStoreRejectsScenarioPathTraversalAtStorageBoundary(t *testing.T) {
+	base := t.TempDir()
+	dataRoot := filepath.Join(base, "state")
+	s := NewFileStore(dataRoot)
+
+	t.Run("published create stays under records root", func(t *testing.T) {
+		r := mkRecord("rec-escape", "../../escape", KindFix)
+		if err := s.Create(r); err == nil {
+			t.Fatal("Create accepted a scenario path that escapes the records root")
+		}
+		outside := filepath.Join(base, "escape", string(KindFix), r.ID+".json")
+		if _, err := os.Stat(outside); !os.IsNotExist(err) {
+			t.Fatalf("outside record path stat error = %v, want not-exist", err)
+		}
+	})
+
+	t.Run("invalid kind cannot escape on draft publication", func(t *testing.T) {
+		draft := Record{ID: "draft-kind-escape", Draft: true}
+		if err := s.Create(draft); err != nil {
+			t.Fatalf("Create draft: %v", err)
+		}
+		published := Record{ID: draft.ID, Scenario: "safe-scenario", Kind: RecordKind("../../escape-kind")}
+		if _, err := s.UpdateDraft(draft.ID, published); err == nil {
+			t.Fatal("UpdateDraft accepted an invalid kind path component")
+		}
+		got, err := s.Get(draft.ID)
+		if err != nil || !got.Draft {
+			t.Fatalf("draft after rejected publication = %+v, err=%v", got, err)
+		}
+	})
+
+	t.Run("failed draft publication keeps private draft", func(t *testing.T) {
+		draft := Record{ID: "draft-escape", Draft: true}
+		if err := s.Create(draft); err != nil {
+			t.Fatalf("Create draft: %v", err)
+		}
+		published := Record{ID: draft.ID, Scenario: "../../escape-draft", Kind: KindFix}
+		if _, err := s.UpdateDraft(draft.ID, published); err == nil {
+			t.Fatal("UpdateDraft accepted a scenario path that escapes the records root")
+		}
+		got, err := s.Get(draft.ID)
+		if err != nil {
+			t.Fatalf("draft after rejected publication: %v", err)
+		}
+		if !got.Draft {
+			t.Fatal("rejected publication removed or exposed the private draft")
+		}
+		outside := filepath.Join(base, "escape-draft", string(KindFix), draft.ID+".json")
+		if _, err := os.Stat(outside); !os.IsNotExist(err) {
+			t.Fatalf("outside published path stat error = %v, want not-exist", err)
+		}
+	})
 }

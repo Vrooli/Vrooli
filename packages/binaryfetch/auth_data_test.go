@@ -29,6 +29,23 @@ func useAuthClient(t *testing.T, c *http.Client) {
 	t.Cleanup(func() { HTTPClient = old })
 }
 
+func TestProbeDownloadSizeUsesLinkedSizeBeforeSignedRedirect(t *testing.T) {
+	var requests int
+	useAuthClient(t, &http.Client{Transport: authRoundTrip(func(r *http.Request) (*http.Response, error) {
+		requests++
+		if r.Method != http.MethodHead || r.URL.Host != "origin.test" || r.Header.Get("Accept-Encoding") != "identity" || r.Header.Get("Authorization") != "Bearer fixture" {
+			t.Fatalf("unexpected metadata request %s %s", r.Method, r.URL)
+		}
+		response := authResponse(http.StatusFound, "", "https://storage.test/signed-get")
+		response.Header.Set("X-Linked-Size", "8200000")
+		return response, nil
+	})})
+	size, err := ProbeDownloadSize(t.Context(), Target{URL: "https://origin.test/weights", Authorization: NewBearerAuthorization("fixture")})
+	if err != nil || size != 8_200_000 || requests != 1 {
+		t.Fatalf("size probe = %d, requests = %d, error = %v", size, requests, err)
+	}
+}
+
 func TestAuthenticatedFetchScopesBearerAcrossRedirects(t *testing.T) {
 	for _, target := range []string{"https://origin.test/final", "https://cdn.test/final", "https://sub.origin.test/final", "https://origin.test:444/final", "http://origin.test/final"} {
 		t.Run(target, func(t *testing.T) {

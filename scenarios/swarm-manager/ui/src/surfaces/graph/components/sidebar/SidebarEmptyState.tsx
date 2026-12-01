@@ -13,7 +13,7 @@
 import type { ComponentType } from "react";
 import type { ReactNode } from "react";
 import { X } from "lucide-react";
-import { Button } from "../../../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { selectors } from "../../../../consts/selectors";
 
 export interface SidebarEmptyStateProps {
@@ -56,7 +56,7 @@ export function SidebarEmptyState({
       {showClear && (
         <Button
           type="button"
-          variant="outline"
+          variant="ghost" data-swarm-outline="true"
           size="sm"
           className="mt-1"
           onClick={onClearSearch}

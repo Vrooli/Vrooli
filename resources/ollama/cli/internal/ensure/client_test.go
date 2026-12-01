@@ -28,3 +28,18 @@ func TestListRunningRejectsInvalidVRAMMeasurements(t *testing.T) {
 		})
 	}
 }
+
+func TestListRunningDistinguishesMeasuredZeroVRAMFromMissingMeasurement(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"models":[{"name":"measured:8b","size":4000,"size_vram":0},{"name":"unknown:8b","size":4000}]}`))
+	}))
+	defer server.Close()
+	client := &Client{BaseURL: server.URL, HTTP: server.Client()}
+	models, err := client.ListRunning(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(models) != 2 || !models[0].SizeVRAMKnown || models[0].SizeVRAM != 0 || models[1].SizeVRAMKnown {
+		t.Fatalf("unexpected VRAM measurements: %+v", models)
+	}
+}

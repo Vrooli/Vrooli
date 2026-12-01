@@ -51,17 +51,6 @@ func NewEmbedder(role string) Embedder {
 	}
 }
 
-func newEmbedderWithRunner(role string, run embedderRunner) Embedder {
-	if strings.TrimSpace(role) == "" {
-		role = defaultEmbedderRole
-	}
-	return &cliEmbedder{
-		bin:  defaultEmbedderBin,
-		role: role,
-		run:  run,
-	}
-}
-
 func defaultRunner(ctx context.Context, args []string, stdin []byte) ([]byte, error) {
 	// #nosec G702 -- no shell; args[0] is the fixed "resource-ollama" binary and
 	// the remaining argv are internal flags. The text to embed is passed via

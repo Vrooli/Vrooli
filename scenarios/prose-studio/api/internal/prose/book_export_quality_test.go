@@ -27,7 +27,7 @@ func TestExportBookSourceRejectsRetained560WordQualityFailureFromStoredParts(t *
 }
 
 func TestExportBookSourceRejectsParaphrasedNearDuplicatePartPair(t *testing.T) {
-	s, doc, _ := storePositiveBookSource(t)
+	s, doc, _ := storePositiveBookSource(t, "write.default")
 	candidate := loadCanonicalCandidate(t, s, doc)
 	first, err := s.loadCandidate(context.Background(), candidate.DerivedFrom[0])
 	require.NoError(t, err)
@@ -56,7 +56,7 @@ func TestExportBookSourceRejectsPreservedPartFiveFailClosedDraft(t *testing.T) {
 }
 
 func TestExportBookSourceAcceptsGroundedPositiveChunkAndKeepsPreauthoredContract(t *testing.T) {
-	s, doc, expected := storePositiveBookSource(t)
+	s, doc, expected := storePositiveBookSource(t, "write.default")
 	source, err := s.ExportBookSource(context.Background(), doc.ID)
 	require.NoError(t, err)
 	require.Equal(t, "manuscript-source/v1", source.SchemaVersion)
@@ -72,6 +72,25 @@ func TestExportBookSourceAcceptsGroundedPositiveChunkAndKeepsPreauthoredContract
 	preauthored, err := ExportManuscript(Document{Title: brief.Title, BookBrief: &brief, Sections: []Section{{ID: "authored", Kind: "chapter", Intent: brief.ChapterIntent[0], CommittedCandidateID: "authored-candidate"}}}, map[string]string{"authored-candidate": "A complete, preauthored synthetic chapter."})
 	require.NoError(t, err)
 	require.Equal(t, "A complete, preauthored synthetic chapter.", preauthored.Chapters[0].Text)
+}
+
+func TestExportBookSourceAcceptsPinnedLocalQualityRoute(t *testing.T) {
+	ctx := context.Background()
+	s, doc, expected := storePositiveBookSource(t, "chat.quality")
+	source, err := s.ExportBookSource(ctx, doc.ID)
+	require.NoError(t, err)
+	require.Equal(t, expected, source.Chapters[0].Text)
+	require.Len(t, source.ProductionMetadata.GenerationRuns, 7)
+
+	assembly, err := s.loadCandidate(ctx, doc.Sections[0].CommittedCandidateID)
+	require.NoError(t, err)
+	require.Equal(t, "chat.quality", assembly.Provenance.GatewayRole)
+	part, err := s.loadCandidate(ctx, assembly.DerivedFrom[0])
+	require.NoError(t, err)
+	part.Provenance.GatewayRole = "write.default"
+	require.NoError(t, s.saveJSON(ctx, "prose_candidates", part.ID, part))
+	_, err = s.ExportBookSource(ctx, doc.ID)
+	require.ErrorContains(t, err, "part 1 route/model/token/prompt provenance")
 }
 
 func TestExportBookSourceRejectsSectionPartAndProvenanceMutations(t *testing.T) {
@@ -213,7 +232,7 @@ func TestExportBookSourceRejectsSectionPartAndProvenanceMutations(t *testing.T) 
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			s, doc, _ := storePositiveBookSource(t)
+			s, doc, _ := storePositiveBookSource(t, "write.default")
 			tc.mutate(t, s, &doc)
 			_, err := s.ExportBookSource(context.Background(), doc.ID)
 			require.ErrorContains(t, err, tc.want)
@@ -258,14 +277,14 @@ func storeRetainedQualityFixture(t *testing.T) (*Service, Document, Candidate) {
 	return s, doc, assembly
 }
 
-func storePositiveBookSource(t *testing.T) (*Service, Document, string) {
+func storePositiveBookSource(t *testing.T, role string) (*Service, Document, string) {
 	t.Helper()
 	s, _ := newTestService(t)
 	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Second).Add(-time.Second)
 	s.now = func() time.Time { return now }
 	profileKey := "test/book-source-local"
-	profile, err := s.CreateProfile(ctx, Profile{Key: profileKey, Version: 1, GatewayRole: "write.default", Locality: "local_only", Sampler: Sampler{Kind: samplerDirect, K: 1}, Budget: Budget{MaxOutputTokens: 2048}, Constraints: Constraints{RequiredFormat: "rich_prose"}, Composition: CompositionPolicy{TargetSectionWords: bookChapterWordTarget, SectionWordTolerance: 0.2, SectionFormat: "rich_prose", SectionMaxOutputTokens: 2048, MaxSections: 16}})
+	profile, err := s.CreateProfile(ctx, Profile{Key: profileKey, Version: 1, GatewayRole: role, Locality: "local_only", Sampler: Sampler{Kind: samplerDirect, K: 1}, Budget: Budget{MaxOutputTokens: 2048}, Constraints: Constraints{RequiredFormat: "rich_prose"}, Composition: CompositionPolicy{TargetSectionWords: bookChapterWordTarget, SectionWordTolerance: 0.2, SectionFormat: "rich_prose", SectionMaxOutputTokens: 2048, MaxSections: 16}})
 	require.NoError(t, err)
 	brief := &BookBrief{
 		SchemaVersion: "book-brief/v1", Title: "Synthetic Atrium Listening Note",
@@ -302,7 +321,7 @@ func storePositiveBookSource(t *testing.T) (*Service, Document, string) {
 		roundID := fmt.Sprintf("positive-round-%d", i+1)
 		roundIDs[i] = roundID
 		part := Candidate{ID: partID, RoundID: roundID, Text: text, Measurements: textmetrics.Analyze(text, nil), Eligibility: Eligibility{Eligible: true}, Provenance: Provenance{
-			ProfileVersion: fmt.Sprintf("%s@%d", profile.Key, profile.Version), GatewayRole: "write.default", Locality: "local_only", Strategy: samplerDirect,
+			ProfileVersion: fmt.Sprintf("%s@%d", profile.Key, profile.Version), GatewayRole: role, Locality: "local_only", Strategy: samplerDirect,
 			StrategyParameters: Sampler{Kind: samplerDirect, K: 1}, Provider: "ollama", ResolvedModelRef: "gemma4:12b", PromptSHA256: hash([]byte("synthetic-approved-prompt-" + partID)),
 			MaxOutputTokensEffective: 2048, InputTokens: 150 + i, OutputTokens: 100 + i, CostMicros: 3, MachineGenerated: true, Disclosure: "machine_generated",
 		}}

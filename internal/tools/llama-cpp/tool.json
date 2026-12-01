@@ -5,8 +5,9 @@
     "entries": {},
     "rationale": "This tool has no tool-owned persistent storage in the supported Vrooli workflow; the explicit empty declaration records that caches or credentials are owned by the invoking workflow."
   },
-  "description": "llama.cpp multimodal runner (llama-mtmd-cli / llama-cli) for the image-tools caption backend",
+  "description": "llama.cpp CPU bundle exposing llama-server plus the multimodal and text CLIs; server lifecycle belongs to resource-llama-cpp-server",
   "commands": [
+    "llama-server",
     "llama-mtmd-cli",
     "llama-cli"
   ],
@@ -14,7 +15,7 @@
     "--version"
   ],
   "installHint": "Installs the official pinned llama.cpp b12224 CPU bundle for Linux amd64 into ~/.vrooli/opt/llama-cpp with a launcher in ~/.vrooli/bin. The upstream multimodal CLI is experimental; caption inference remains unqualified until exercised with the selected model.",
-  "notes": "Pinned to the official ggml-org/llama.cpp b12224 release artifact. The inspected Linux amd64 archive contains both llama-mtmd-cli and llama-cli plus their sibling shared libraries. SHA-256 is pinned from the GitHub release asset digest; archive members and both --version probes were checked locally. This prerelease is an experimental caption runtime, not a production-readiness claim.",
+  "notes": "Pinned to the official ggml-org/llama.cpp b12224 release artifact. The inspected Linux amd64 archive contains llama-server, llama-mtmd-cli, llama-cli, and sibling shared libraries. SHA-256 is pinned from the GitHub release asset digest; archive members and --version probes are checked locally. The server command is exposed as an executable dependency only; managed lifecycle, model identity, and capacity belong to resource-llama-cpp-server. No model qualification is implied.",
   "bundling": "host-required",
   "capability": "media-processing",
   "capability_role": "primary",

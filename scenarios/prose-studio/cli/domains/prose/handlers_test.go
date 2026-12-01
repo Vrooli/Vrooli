@@ -8,12 +8,15 @@ import (
 )
 
 func TestCLIRequestJSONPreservesBookBriefAndProductionMetadata(t *testing.T) {
-	const payload = `{"document":{"title":"Synthetic book","profile_key":"prose-studio/book-manuscript-local","book_brief":{"schema_version":"book-brief/v1","title":"Synthetic book","creative_direction":"Quiet prose","audience":"Synthetic readers","reader_promise":"Notice details","structure":"Twelve slots","front_matter_intent":["Preface","Guide","Dedication"],"chapter_intent":["One","Two","Three","Four","Five","Six"],"back_matter_intent":["Thanks","Glossary","Sources"],"production_metadata":{"subtitle":"Synthetic subtitle","language":"en","trim_width_in":6,"trim_height_in":9,"margin_in":0.6,"content_origin":"synthetic","generated_with_ai":true}}}}`
+	const payload = `{"document":{"title":"Synthetic book","profile_key":"prose-studio/book-manuscript-local","book_brief":{"schema_version":"book-brief/v1","cpu_only":true,"title":"Synthetic book","creative_direction":"Quiet prose","audience":"Synthetic readers","reader_promise":"Notice details","structure":"Twelve slots","front_matter_intent":["Preface","Guide","Dedication"],"chapter_intent":["One","Two","Three","Four","Five","Six"],"back_matter_intent":["Thanks","Glossary","Sources"],"production_metadata":{"subtitle":"Synthetic subtitle","language":"en","trim_width_in":6,"trim_height_in":9,"margin_in":0.6,"content_origin":"synthetic","generated_with_ai":true}}}}`
 	request, err := decodeRequestPayload(payload, &v1.CreateDocumentRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	brief := request.GetDocument().GetBookBrief()
+	if !brief.GetCpuOnly() {
+		t.Fatal("CPU-only constraint dropped at CLI request decode")
+	}
 	if len(brief.GetFrontMatterIntent()) != 3 || len(brief.GetChapterIntent()) != 6 || len(brief.GetBackMatterIntent()) != 3 {
 		t.Fatalf("brief slots dropped at CLI request decode: %#v", brief)
 	}

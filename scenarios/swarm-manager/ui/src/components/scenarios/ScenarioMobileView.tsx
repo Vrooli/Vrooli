@@ -12,7 +12,7 @@ import {
   Trash2,
   XCircle,
 } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { DetailSection } from "../detail/DetailSection";
 import { ScenarioCliHints } from "./ScenarioCliHints";
 import { ScenarioOverviewSection } from "./ScenarioOverviewSection";
@@ -87,7 +87,7 @@ export function ScenarioMobileView({
     <div className="flex min-h-[100dvh] flex-col lg:hidden">
       <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-slate-800 bg-slate-950/95 px-3 py-2 backdrop-blur">
         <Button
-          variant="outline"
+          variant="ghost" data-swarm-outline="true"
           size="sm"
           className="h-9 w-9 rounded-md border-transparent bg-transparent p-0 hover:bg-slate-800/70"
           onClick={onClose}
@@ -102,7 +102,7 @@ export function ScenarioMobileView({
           </p>
         </div>
         <Button
-          variant="outline"
+          variant="ghost" data-swarm-outline="true"
           size="sm"
           className="h-9 rounded-lg border-slate-700/80 bg-slate-900/45 px-3 text-xs font-medium text-slate-100 hover:bg-slate-800/70"
           onClick={onShowActionsSheet}
@@ -111,7 +111,7 @@ export function ScenarioMobileView({
           Actions
         </Button>
         <Button
-          variant="outline"
+          variant="ghost" data-swarm-outline="true"
           size="sm"
           className="h-9 w-9 rounded-md border-transparent bg-transparent p-0 hover:bg-slate-800/70"
           onClick={() => setMobileDangerExpanded((prev) => !prev)}
@@ -177,7 +177,7 @@ export function ScenarioMobileView({
                 </p>
               </div>
               <Button
-                variant={localGreenfield ? "default" : "outline"}
+                variant={localGreenfield ? "primary" : "ghost"} data-swarm-outline={!localGreenfield || undefined}
                 size="sm"
                 className="mt-3 w-full"
                 onClick={onGreenfieldToggle}
@@ -219,7 +219,7 @@ export function ScenarioMobileView({
                 Permanently remove this scenario from the catalog. This action cannot be undone.
               </p>
               <Button
-                variant="destructive"
+                variant="danger"
                 size="sm"
                 className="w-full"
                 onClick={onDeleteClick}

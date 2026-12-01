@@ -53,20 +53,34 @@ Use this shape so entries are scannable. Append newest at the bottom.
 
 **Symptom:** Fresh run `20260817-035422-beba6cf8` remains `queued/active` beyond
 its estimated duration, and the waiter returns without terminal JSON.
+Current owner-state check (2026-11-24): the documented read-only command
+`test-genie runs status hello-mobile 20260817-035422-beba6cf8 --json` returns
+`not_found: run not found in index`. This does not establish completion or
+closure; keep the result unknown until Test Genie recovers producer evidence.
+A focused current Test Genie unit run first failed on a distinct local test
+import (`20261124-044403-47eb68a5`); PT2 fixed that test as a separate issue.
+The follow-up run `20261124-044914-bb82ae05` reached terminal PASS at L2. This
+shows current unit execution can complete, but neither run recovers the missing
+August result or its findings, so this historical item remains unknown.
 
 **Root cause:** Shared Test Genie scheduling/worker state is degraded while
 another agent changes the test-genie scenario; this is not a hello-mobile
 application failure.
 
-**Workaround:** Use the passing targeted UI, API, CLI, build, and requirements
-checks as current evidence. Do not infer an integrated PASS from the queued run.
+**Workaround:** The earlier passing targeted UI, API, CLI, build, and
+requirements checks are historical. The current unit run passes at L2 but is
+not an integrated scenario verdict. Do not infer completion of the August run.
 
-**Real fix:** Restore Test Genie worker scheduling and complete the retained
-server-owned run, then reconcile its findings.
+**Real fix:** Test Genie maintainers recover the producer-owned record or
+receipt for this run (or document why it is irrecoverable), reconcile its
+findings, and address the scheduling failure evidenced by the run. If the
+producer cannot recover terminal evidence, retain the disposition as unknown;
+do not infer closure from age or a missing index row.
 
 **Owner:** Test Genie maintainers.
 
-**Refs:** Run `20260817-035422-beba6cf8`; plan mobile-delivery-ramps.
+**Refs:** Run `20260817-035422-beba6cf8`; plan mobile-delivery-ramps; 2026-11-24
+read-only status lookup returned `not_found` as recorded above.
 
 ### 2026-08-17 — Phase 9 retry is queued by shared Test Genie admission
 
@@ -134,6 +148,31 @@ server-owned suite.
 **Refs:** Run `20260817-135349-efb7c62c`; missing
 `resources/sherpa-onnx/resource.json`; plan
 `mobile-delivery-ramps-implement-scenario-to-ios-complete`.
+
+### 2026-11-24 — Unit type-check referenced a missing local Input file (resolved)
+
+**Symptom:** The focused unit phase failed type-check and coverage on the test
+import `./input`, but no scenario-owned `input.tsx` exists. Production
+`DashboardPage` already uses the shared released component.
+
+**Root cause:** `input.test.tsx` was a copied local-primitive test that did not
+match the production component boundary.
+
+**Fix:** The test now imports
+`@vrooli/react-component-library/Input/1.3.6` and asserts its public marker and
+forwarded-ref/native-input behavior; no duplicate local primitive was added.
+
+**Verified:** `pnpm --dir scenarios/hello-mobile/ui run type-check`; full UI
+Vitest (109 tests); UI coverage (109 tests; 95.69% statements, 89.47% branches,
+87.25% functions); Test Genie unit run `20261124-044914-bb82ae05` PASS at L2.
+Existing Test Genie seam/coverage warnings remain; this is not whole-scenario
+readiness.
+
+**Disposition:** Selected current test finding 1 open → 0 open after owner fix.
+
+**Owner:** Hello Mobile UI maintainer.
+
+**Refs:** PT2 evidence `PT2-HELLO-MOBILE-TEST-GENIE-UNKNOWN-RETENTION.md`.
 
 ## Architecture Drift
 

@@ -140,7 +140,6 @@ func test() { client := &http.Client{} }  // Works correctly
 **Results:**
 - ✅ 37 test cases fixed and now passing
 - ✅ Test coverage accurate: 71%+ (was showing 10%)
-- ⚠️ 7 makefile_structure tests still have expectation mismatches (rule stricter than test expectations, not a parsing issue)
 
 **Prevention:**
 - Always use CDATA sections for code/config content in test cases
@@ -605,7 +604,7 @@ $ make test
 
 ## Current Status Summary (Updated 2025-10-11)
 
-> **Note**: The `structure`, `config`, and `ui` rule packs (including `env_validation`, `service_ports`, `required_layout`, etc.) referenced in older entries below have since been **migrated to the `structure-health` scenario**, which now backs test-genie's Structure phase. Scenario Auditor now retains only the api, cli, test, and makefile rule packs. Historical entries below are kept as-is for the record.
+> **Note**: The `structure`, `config`, and `ui` rule packs (including `env_validation`, `service_ports`, `required_layout`, etc.) referenced in older entries below have since been **migrated to the `structure-health` scenario**, which now backs test-genie's Structure phase. Scenario Auditor now retains only the api, cli, test, and makefile rule packs. Historical entries below are kept as-is for the record. The former seven `makefile_structure` expectation-mismatch notes were retired on 2026-11-24: the rule pack moved to structure-health, and `GOWORK=off go test -tags=ruletests ./...` passes here.
 
 ### ✅ FULLY OPERATIONAL - Environment Isolation Fixed
 The scenario-auditor **now works correctly in all environments** after fixing environment variable pollution in the lifecycle system. See "Critical Issue: Environment Variable Pollution (RESOLVED)" section above.
@@ -739,10 +738,9 @@ For a comprehensive analysis of current state and prioritized improvement recomm
 - **[IMPROVEMENT_RECOMMENDATIONS.md](./IMPROVEMENT_RECOMMENDATIONS.md)**: Detailed baseline analysis, violation breakdown, and prioritized action items
 
 **Prioritized Next Steps**:
-1. **Priority 1** (P1): Align test expectations with actual rule behavior (7 test cases)
-2. **Priority 2** (P1): Reduce false positives in Content-Type and env validation rules
-3. **Priority 3** (P2): Investigate scanner initialization failure (non-blocking)
-4. **Priority 4** (P2): Add context-aware analysis to improve rule accuracy
+1. **Priority 2** (P1): Reduce false positives in Content-Type and env validation rules
+2. **Priority 3** (P2): Investigate scanner initialization failure (non-blocking)
+3. **Priority 4** (P2): Add context-aware analysis to improve rule accuracy
 
 ## Getting Help
 

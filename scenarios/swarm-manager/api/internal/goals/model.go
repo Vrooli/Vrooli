@@ -87,7 +87,7 @@ type Goal struct {
 	Status      GoalStatus `json:"status"`
 	// Priority uses the same polarity as backlog priority: lower values are
 	// more urgent and sort first (0 highest, 10 lowest).
-	Priority int `json:"priority,omitempty"`
+	Priority int `json:"priority"`
 	// Targets are end-state item refs: "<kind>/<name>".
 	Targets []string `json:"targets"`
 	// Seeded marks goals auto-created from de-facto goal tags so the UI can

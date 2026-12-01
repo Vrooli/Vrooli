@@ -1,16 +1,9 @@
 # Integrations — Money Ledger
 
-This document is the canonical dependency contract for resources,
-other scenarios, and third-party services used by the scenario.
+## Purpose Of This Document
 
-
-Use this document to answer:
-
-- What does the scenario depend on?
-- Which dependencies are required versus optional?
-- Which domain uses each dependency?
-- What is the failure or degradation behavior?
-- Where is the dependency declared or configured?
+This guide records Money Ledger's declared resources, scenario dependencies,
+integration contracts, and failure behavior.
 
 ## Dependency Inventory
 
@@ -28,13 +21,27 @@ This scenario declares no external Vrooli resource for P0. Books, journal, inges
 | None (P0) | not-applicable | Books, journal, ingest and position are small, local and durable. No P0 target is served by a shared resource, and SQLite's single-writer model matches an append-only journal well. | Revisit if a second writer appears, or if the journal outgrows local storage. |
 | Secret store | required-before-P1 | The first adapter that authenticates to a third party needs credentials, and those must not live in scenario config or the journal database. | Adding any adapter beyond manual entry and file import. |
 
+The secret store remains a planned P1 prerequisite; it is not declared in
+`.vrooli/service.json` yet.
+
 ## Scenario Dependencies
+
+| Scenario | Enabled | Required | Startup policy | Purpose | Degraded behavior |
+|---|---:|---:|---|---|---|
+| data-backup-manager | yes | no | `ignore` | Protects the resolved Money Ledger data directory through scheduled snapshots and recovery drills; not part of request handling. | Money Ledger continues normally when backup is unavailable; the scheduled protection/recovery obligation is not fulfilled, and no synthetic financial values are used. |
+| landing-page-business-suite | yes | no | `ignore` | Optional P1 source of subscription and charge events, using the ordinary money-event contract. | Commerce reports unavailable with its last-success age and does not advance its sync cursor; the next run re-reads rather than skips. No zero-valued event is written and position is partial while the adapter is down. |
+
+The LPBS relationship is one-way: Money Ledger never writes to LPBS or owns
+its billing, entitlement, or customer state. The declared dependency does not
+mean a live commerce feed is available; the current adapter refuses aggregate
+revenue summaries until LPBS exposes immutable transaction events.
+
+## Other Scenario Relationships
 
 | Scenario | Status | Reason | Contract |
 |---|---|---|---|
-| Landing Page Business Suite | planned (P1) | Intended source of immutable subscription and charge events via the commerce adapter. The current rolling revenue summary is an aggregate projection, so the adapter reports unavailable and does not post it as transactions. Read-only and one-way — this scenario never writes to LPBS or holds billing, entitlement or customer state. | The money-event contract, satisfied once LPBS exposes transaction-shaped source events. |
 | Offer Desk | inbound only | Offer Desk reads this scenario twice: **actuals** for its earned-versus-intended join, and **financial posture** — runway, goal verdicts with sustain-window progress, and the default-alive gap — because Offer Desk is the `monetization` team's single address and its financial member must be served from the same surface as its catalog members. **This scenario has no knowledge of offers** and must never gain any — the direction is one-way by design, so the ledger stays usable by an operator who sells nothing, which is what the direct-product thesis rests on. | Offer Desk calls this scenario's read API. Nothing here calls Offer Desk. Both reads are bounded by Offer Desk's deadline, not ours; this scenario has no obligation to be fast for them and no awareness that they happened. A partial position must stay legibly partial in the response so the caveat survives to the consumer's surface. |
-| Secrets Manager | planned (P1) | Adapter credentials. | Platform secret-store client. |
+| Secrets Manager | planned before P1; not declared | Future credential authority for an adapter that requires third-party authentication. | No Secrets Manager client is represented as an active service dependency yet. |
 
 ## Third-Party Services
 
@@ -50,7 +57,8 @@ This scenario declares no external Vrooli resource for P0. Books, journal, inges
 | SQLite | `PingContext` error | `/health` returns unhealthy dependency status. | health handler tests |
 | Any adapter's upstream | HTTP error, auth failure, timeout, or malformed payload | An availability record with a reason and the age of the last success. **Never a zero-valued event** — a silent zero is indistinguishable from a real one, and would corrupt every derived figure. Position marks itself partial while any contributing adapter is unavailable. | ingest service tests with faked failing adapters; position tests asserting partial state |
 | Secret store | unavailable at adapter start | The adapter does not run and reports unavailable. It never falls back to an unauthenticated call or a cached credential. | ingest tests |
-| Landing Page Business Suite | unreachable or slow | Bounded by a short deadline; the commerce adapter reports unavailable and the cursor does not advance, so the next run re-reads rather than skips. | commerce adapter tests |
+| data-backup-manager | unavailable or scheduled backup/recovery cannot complete | Request handling continues, but scheduled snapshot and recovery coverage is unavailable until the backup owner succeeds. | Operational backup/recovery drill; see `docs/operations/RUNBOOK.md` |
+| Landing Page Business Suite | current endpoint returns an aggregate revenue summary | Commerce adapter records an unavailable result; it does not call the summary endpoint, write postings, or advance the cursor. The next run can retry after LPBS exposes immutable transaction events. | `api/internal/ingest/store_test.go` |
 
 ## The Adapter Contract Is The Integration Strategy
 

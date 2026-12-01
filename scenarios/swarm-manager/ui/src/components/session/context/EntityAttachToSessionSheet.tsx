@@ -8,7 +8,7 @@ import { proposalSessionService } from "../../../services/proposal-session-servi
 import type { AgentSession, CreatableAgentSessionKind } from "../../../types";
 import { cn } from "../../../lib/utils";
 import { BottomSheet } from "../../ui/bottom-sheet";
-import { Button } from "../../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { Input } from "../../ui/input";
 import { ContextChipTray } from "../../composer/ContextChipTray";
 import {

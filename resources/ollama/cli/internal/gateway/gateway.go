@@ -345,7 +345,7 @@ func (h *Handlers) Generate(args []string) error {
 	fromStdin := fs.Bool("prompt-stdin", false, "Read prompt from stdin")
 	inputJSONStdin := fs.Bool("input-json-stdin", false, "Read {prompt,images:[{media_type,data_b64}]} from stdin")
 	fs.Bool("require-loopback", false, "Compatibility assertion; gateway inference always requires verified loopback transport")
-	requireWorkerDigest := fs.String("require-worker-digest", "", "Require the installed and active GPU worker to match this SHA-256 digest; include worker attestation in JSON output")
+	requireWorkerDigest := fs.String("require-worker-digest", "", "Require the installed model and active worker to match this SHA-256 digest and the requested placement; include worker attestation in JSON output")
 	cpuOnly := fs.Bool("cpu-only", false, "Force Ollama to run this request without GPU layers")
 	maxTokens := fs.Int("max-tokens", 0, "Maximum tokens to generate; omitted when <= 0")
 	temperature := fs.Float64("temperature", -1, "Sampling temperature; omitted when < 0")
@@ -372,7 +372,8 @@ func (h *Handlers) Generate(args []string) error {
 	if err != nil {
 		return err
 	}
-	if strings.TrimSpace(*requireWorkerDigest) != "" && !*asJSON {
+	workerDigest := strings.TrimSpace(*requireWorkerDigest)
+	if workerDigest != "" && !*asJSON {
 		return fmt.Errorf("--require-worker-digest requires --json")
 	}
 	var text string
@@ -438,13 +439,13 @@ func (h *Handlers) Generate(args []string) error {
 		}
 	}
 	var attestor workerAttestationClient
-	if expected := strings.TrimSpace(*requireWorkerDigest); expected != "" {
+	if workerDigest != "" {
 		var ok bool
 		attestor, ok = client.(workerAttestationClient)
 		if !ok {
 			return fmt.Errorf("active worker attestation is unavailable")
 		}
-		if err := verifyInstalledDigest(ctx, attestor, selected.Ref, expected); err != nil {
+		if err := verifyInstalledDigest(ctx, attestor, selected.Ref, workerDigest); err != nil {
 			return err
 		}
 	}
@@ -465,6 +466,10 @@ func (h *Handlers) Generate(args []string) error {
 	}
 	if *oneShot {
 		keepAlive := 0
+		if workerDigest != "" {
+			// Give the inventory check time to see the worker before explicit cleanup.
+			keepAlive = 30
+		}
 		req.KeepAlive = &keepAlive
 	}
 	requestCtx := ctx
@@ -489,10 +494,8 @@ func (h *Handlers) Generate(args []string) error {
 	}
 	var worker *WorkerAttestation
 	var attestationErr error
-	if generationErr == nil {
-		if expected := strings.TrimSpace(*requireWorkerDigest); expected != "" {
-			worker, attestationErr = attestRunningWorker(requestCtx, attestor, selected.Ref, expected)
-		}
+	if generationErr == nil && workerDigest != "" {
+		worker, attestationErr = attestRunningWorker(requestCtx, attestor, selected.Ref, workerDigest, *cpuOnly)
 	}
 	cancel()
 	cleanupVerified := false
@@ -622,7 +625,7 @@ func verifyInstalledDigest(ctx context.Context, client workerAttestationClient, 
 	return fmt.Errorf("attest installed model before generation: model %s is not installed", model)
 }
 
-func attestRunningWorker(ctx context.Context, client workerAttestationClient, model, expected string) (*WorkerAttestation, error) {
+func attestRunningWorker(ctx context.Context, client workerAttestationClient, model, expected string, cpuOnly bool) (*WorkerAttestation, error) {
 	running, err := client.ListRunning(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("attest active Ollama worker after generation: %w", err)
@@ -639,7 +642,13 @@ func attestRunningWorker(ctx context.Context, client workerAttestationClient, mo
 			return nil, fmt.Errorf("active worker digest mismatch for %s", model)
 		}
 		processor := strings.ToLower(strings.TrimSpace(item.Processor))
-		if strings.Contains(processor, "cpu") || item.SizeVRAM <= 0 {
+		if cpuOnly {
+			if !item.SizeVRAMKnown || item.SizeVRAM != 0 || strings.Contains(processor, "gpu") ||
+				ensure.SummarizeProcessors([]ensure.RunningModel{item}).Processor != ensure.ProcessorCPU {
+				return nil, fmt.Errorf("active worker for %s is not verified CPU-only", model)
+			}
+			processor = string(ensure.ProcessorCPU)
+		} else if strings.Contains(processor, "cpu") || item.SizeVRAM <= 0 {
 			return nil, fmt.Errorf("active worker for %s is not verified GPU-resident", model)
 		}
 		if processor == "" {

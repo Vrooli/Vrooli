@@ -47,7 +47,7 @@ func NewConnectHTTPClientWithTimeout(app *ScenarioApp, timeout time.Duration) (c
 	if app.baseOptions != nil {
 		baseURL = app.APIRootBase()
 	}
-	httpClient := &http.Client{Timeout: timeout}
+	httpClient := &http.Client{Timeout: timeout, Transport: app.HTTPClient.Transport()}
 	return &scenarioConnectHTTPClient{app: app, client: httpClient, baseURL: baseURL}, baseURL
 }
 

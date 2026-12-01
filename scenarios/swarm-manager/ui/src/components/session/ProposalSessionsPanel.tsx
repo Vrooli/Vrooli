@@ -9,7 +9,7 @@ import { formatDisplayText } from "../../lib/format-utils";
 import { isNoChangeProposal, parseProposalPayload, proposalMutations, type MutationBaseState } from "../../lib/mutation-archetypes";
 import { proposalSessionService, type ProposalSessionProposal, type ProposalSessionTargetType } from "../../services/proposal-session-service";
 import type { ProposalMutation } from "../../types/proposal";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { EntityAttachToSessionSheet } from "./context/EntityAttachToSessionSheet";
 import { MutationView } from "./MutationView";
 
@@ -155,7 +155,7 @@ export function ProposalSessionsPanel({ target }: ProposalSessionsPanelProps) {
         </h2>
         <div className="flex flex-wrap gap-2">
           {batchableProposals.length > 1 && (
-            <Button size="sm" variant={selectionMode ? "default" : "outline"} disabled={batchPending} onClick={toggleSelectionMode}>
+            <Button size="sm" variant={selectionMode ? "primary" : "ghost"} data-swarm-outline={!selectionMode || undefined} disabled={batchPending} onClick={toggleSelectionMode}>
               <ListChecks className="mr-2 h-4 w-4" />
               {selectionMode ? "Done selecting" : "Select proposals"}
             </Button>
@@ -179,8 +179,8 @@ export function ProposalSessionsPanel({ target }: ProposalSessionsPanelProps) {
           <input value={batchNote} disabled={batchPending} onChange={(event) => setBatchNote(event.target.value)} placeholder="Shared decision note (optional)" className="mt-3 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
           <div className="mt-3 flex flex-wrap gap-2">
             <Button size="sm" disabled={batchPending || !canBatchDecide} onClick={() => void batch("apply")}><CheckCircle2 className="mr-2 h-4 w-4" />Apply selected</Button>
-            <Button size="sm" variant="outline" disabled={batchPending || !canBatchDecide} onClick={() => void batch("reject")}><XCircle className="mr-2 h-4 w-4" />Reject selected</Button>
-            <Button size="sm" variant="outline" disabled={batchPending || !canBatchRevise} onClick={() => void batch("revise")}><RefreshCw className="mr-2 h-4 w-4" />Request revisions</Button>
+            <Button size="sm" variant="ghost" data-swarm-outline="true" disabled={batchPending || !canBatchDecide} onClick={() => void batch("reject")}><XCircle className="mr-2 h-4 w-4" />Reject selected</Button>
+            <Button size="sm" variant="ghost" data-swarm-outline="true" disabled={batchPending || !canBatchRevise} onClick={() => void batch("revise")}><RefreshCw className="mr-2 h-4 w-4" />Request revisions</Button>
           </div>
         </div>
       )}
@@ -229,9 +229,9 @@ export function ProposalSessionsPanel({ target }: ProposalSessionsPanelProps) {
             {!selectionMode && (
               <div className="mt-3 flex flex-wrap gap-2">
                 {isMutationProposal(proposal) && isDecidable(proposal.status) && <Button size="sm" onClick={() => decide.mutate({ sessionId: session.id, proposalId: proposal.id, ids: mutations.map((mutation) => mutation.id), note })} disabled={decide.isPending}><CheckCircle2 className="mr-2 h-4 w-4" />Apply proposal</Button>}
-                {isMutationProposal(proposal) && isDecidable(proposal.status) && <Button size="sm" variant="outline" onClick={() => decide.mutate({ sessionId: session.id, proposalId: proposal.id, ids: [], note })} disabled={decide.isPending}><XCircle className="mr-2 h-4 w-4" />Reject</Button>}
+                {isMutationProposal(proposal) && isDecidable(proposal.status) && <Button size="sm" variant="ghost" data-swarm-outline="true" onClick={() => decide.mutate({ sessionId: session.id, proposalId: proposal.id, ids: [], note })} disabled={decide.isPending}><XCircle className="mr-2 h-4 w-4" />Reject</Button>}
                 {canAcceptKeep && isDecidable(proposal.status) && <Button size="sm" onClick={() => acceptKeep.mutate({ sessionId: session.id, proposalId: proposal.id, note })} disabled={acceptKeep.isPending}><CheckCircle2 className="mr-2 h-4 w-4" />Accept keep recommendation</Button>}
-                {isRevisable(proposal.status) && <Button size="sm" variant="outline" onClick={() => revise.mutate({ sessionId: session.id, proposalId: proposal.id, note })} disabled={revise.isPending}><RefreshCw className="mr-2 h-4 w-4" />Request revision</Button>}
+                {isRevisable(proposal.status) && <Button size="sm" variant="ghost" data-swarm-outline="true" onClick={() => revise.mutate({ sessionId: session.id, proposalId: proposal.id, note })} disabled={revise.isPending}><RefreshCw className="mr-2 h-4 w-4" />Request revision</Button>}
               </div>
             )}
           </article>

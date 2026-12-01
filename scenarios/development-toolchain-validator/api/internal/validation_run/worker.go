@@ -108,7 +108,7 @@ func (w *Worker) Run(ctx context.Context) {
 			default:
 				goto waitNext
 			}
-			run, err := w.deps.Repo.ClaimNextQueued(ctx)
+			run, err := w.deps.Repo.ClaimNextQueued(ctx, w.deps.Clock.Now().UTC())
 			if err != nil {
 				<-sem
 				if !IsNotFound(err) {
@@ -126,14 +126,17 @@ func (w *Worker) Run(ctx context.Context) {
 }
 
 func (w *Worker) processRun(ctx context.Context, r Run) {
-	now := w.deps.Clock.Now().UTC()
-	r.StartedAt = now
+	now := r.StartedAt
+	if now.IsZero() {
+		now = w.deps.Clock.Now().UTC()
+		r.StartedAt = now
+		if err := w.deps.Repo.UpdateStatus(ctx, r); err != nil {
+			w.deps.Logger.Printf("validation_run.worker: persist fallback start: %v", err)
+			return
+		}
+	}
 	if err := r.TransitionStatus(StatusRunning); err != nil {
 		w.deps.Logger.Printf("validation_run.worker: enter running: %v", err)
-		return
-	}
-	if err := w.deps.Repo.UpdateStatus(ctx, r); err != nil {
-		w.deps.Logger.Printf("validation_run.worker: update running: %v", err)
 		return
 	}
 

@@ -6,7 +6,7 @@ import { AnnotationAuthor, DispositionState } from "../../../../../../packages/p
 import { retrievalClient } from "../../api/retrieval";
 import { triageClient } from "../../api/triage";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
 import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 import { useTriageKeys } from "../../hooks/useTriageKeys";

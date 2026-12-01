@@ -102,6 +102,61 @@ func TestAssertionFindingsKeepRetainedEvidenceRepeatsAdvisory(t *testing.T) {
 	}
 }
 
+func TestAssertionFindingsClassifyByteSnapshotsAsRetainedArtifacts(t *testing.T) {
+	root := t.TempDir()
+	path := writeAssertionFixture(t, root, "docs/internal/delivery-reliability-research/sources/A233logs/run-1/bytes/scenarios/demo/docs/internal/goal/QUEUE.md",
+		"## Purpose Of This Document\n\nThe owner must preserve this receipt.\nThe owner must preserve this receipt.\n")
+
+	if !isPinnedEvidenceSnapshot("docs/internal/delivery-reliability-research/sources/A233logs/run-1/bytes/scenarios/demo/docs/internal/goal/QUEUE.md") {
+		t.Fatal("byte snapshot path was not classified as a retained artifact")
+	}
+	if findings := assertionFindings([]string{path}, root); len(findings) != 0 {
+		t.Fatalf("copied claims and headings in retained byte snapshots are not active policy: %+v", findings)
+	}
+
+	// Classification is for linting, not discovery: normal Markdown traversal
+	// must continue to return the artifact so links and lookups can resolve it.
+	files, err := collectMarkdownFiles(root, newCfg())
+	if err != nil {
+		t.Fatalf("collect markdown files: %v", err)
+	}
+	if len(files) != 1 || files[0] != path {
+		t.Fatalf("retained byte snapshot disappeared from the corpus: %v", files)
+	}
+}
+
+func TestHistoricalPolicyExclusionKeepsGeneratedBlockValidationActive(t *testing.T) {
+	root := t.TempDir()
+	historical := writeAssertionFixture(t, root, "docs/reference/retained.md", "<!-- BEGIN GENERATED PROGRAM TABLE -->\nold generated content\n")
+	current := writeAssertionFixture(t, root, "docs/current.md", "The operator must preserve the source receipt.\n")
+
+	findings := assertionFindingsForPolicyFiles([]string{historical, current}, []string{current}, root)
+	generated := false
+	for _, finding := range findings {
+		if finding.Code == "stale_generated_block" && finding.Path == "docs/reference/retained.md" {
+			generated = true
+		}
+		if finding.Code == "duplicate_assertion" || finding.Code == "contradictory_assertion" {
+			t.Fatalf("policy assertion checks should use only current files: %+v", findings)
+		}
+	}
+	if !generated {
+		t.Fatalf("generated-block validation must still inspect historical files: %+v", findings)
+	}
+}
+
+func TestPinnedEvidenceSnapshotRequiresInternalDocsPath(t *testing.T) {
+	for _, path := range []string{
+		"docs/bytes/example.md",
+		"docs/internal/decisions/bytes-example.md",
+		"src/bytes/copy.md",
+	} {
+		if isPinnedEvidenceSnapshot(path) {
+			t.Errorf("path %q was classified as a byte snapshot without a bytes directory under docs/internal", path)
+		}
+	}
+}
+
 func TestAssertionFindingsKeepBoilerplateInRetainedEvidenceAdvisory(t *testing.T) {
 	root := t.TempDir()
 	path := writeAssertionFixture(t, root, "docs/internal/goal/evidence/E1/baseline.md", "# Baseline\n\n## Purpose Of This Document\n")

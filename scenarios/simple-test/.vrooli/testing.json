@@ -21,54 +21,47 @@
     "policy_profile": {
       "version": "2.0.0",
       "template": {
-        "id": "react-vite",
-        "scenario_class": "custom"
+        "id": "simple-test",
+        "scenario_class": "node-jest"
       },
       "required_roles": [
         {
-          "role": "node",
-          "policy_class": "node_vitest",
+          "role": "api",
+          "policy_class": "node_jest",
           "match": {
-            "surface_id": "node",
-            "kind": "ui",
+            "surface_id": "api",
+            "kind": "api",
             "path": ".",
-            "language": "typescript",
-            "framework": "vite"
+            "language": "javascript",
+            "framework": "jest"
           }
         }
       ],
       "policy_classes": {
-        "node_vitest": {
-          "language": "typescript",
-          "framework": "vitest",
+        "node_jest": {
+          "language": "javascript",
+          "framework": "jest",
           "package_manager": "npm",
           "coverage": {
-            "minimum_percent": 85,
+            "minimum_percent": 80,
             "mode": "both",
             "provider": "v8",
             "reporters": [
               "text",
-              "json-summary",
-              "json"
+              "json-summary"
             ]
           },
           "projection": {
             "required_scripts": [
               "test",
-              "test:coverage"
-            ],
-            "settings": {
-              "environment": "jsdom",
-              "setup_files": [
-                "./src/test-setup.ts"
-              ],
-              "coverage_provider": "v8"
-            }
+              "test:unit",
+              "test:integration"
+            ]
           },
           "runner_profile": "default",
           "test_kind": "unit",
           "adapter": {
-            "id": "react-vitest",
+            "id": "node-jest",
             "version": "1.0.0"
           },
           "hermetic": {

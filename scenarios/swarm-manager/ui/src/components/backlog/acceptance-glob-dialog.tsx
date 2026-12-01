@@ -8,7 +8,7 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { FolderOpen, X as XIcon } from "lucide-react";
 import { Drawer } from "../ui/drawer";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import {
   validateGlobLines,
   parseGlobTextarea,

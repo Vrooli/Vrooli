@@ -6,7 +6,7 @@
  */
 
 import { FloatingPanel } from "../../../components/ui/floating-panel";
-import { Button } from "../../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { laneLabel } from "../../../components/operations/utils";
 import {
   OPERATIONS_LANES,
@@ -163,7 +163,7 @@ export function PlanFilterDrawer({
         </label>
 
         {hasActiveFilters && (
-          <Button variant="outline" size="sm" onClick={onReset} data-testid="plan-filter-reset">
+          <Button variant="ghost" data-swarm-outline="true" size="sm" onClick={onReset} data-testid="plan-filter-reset">
             Reset filters
           </Button>
         )}

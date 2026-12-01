@@ -80,6 +80,9 @@ func main() {
 	if err := configureCampaignRoots(); err != nil {
 		log.Fatal("campaign storage routing initialization failed:", err)
 	}
+	var stopSecurityScanRefresh context.CancelFunc
+	scanRefreshContext, stopSecurityScanRefresh = context.WithCancel(context.Background())
+	defer stopSecurityScanRefresh()
 
 	// Initialize structured logger
 	logger = NewLogger("secrets-manager")
@@ -159,7 +162,10 @@ func main() {
 			}
 			return httpServer.ListenAndServe()
 		},
-		ShutdownServer:                httpServer.Shutdown,
+		ShutdownServer: func(ctx context.Context) error {
+			stopSecurityScanRefresh()
+			return httpServer.Shutdown(ctx)
+		},
 		Logger:                        logger.Info,
 		LifecycleConfiguredExternally: true,
 	}); err != nil {

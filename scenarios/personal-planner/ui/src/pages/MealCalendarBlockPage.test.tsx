@@ -1,6 +1,8 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { strings } from "../consts/strings";
+import { i18n, setLocale } from "../i18n";
 import { MealCalendarBlockPage } from "./MealCalendarBlockPage";
 import { renderWithProviders } from "../test-utils";
 
@@ -13,20 +15,24 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("../api/calendar", () => api);
 
+const origin = {
+  workspace_id: "demo-workspace", planned_date: "2026-11-02", slot: "dinner", purpose: "cook",
+  plan_revision: "3", recipe_id: "tofu", recipe_revision: "2", method_id: "stovetop", timezone: "America/New_York",
+};
 const existing = {
   id: "calendar-79", title: "Cook tofu", subject: "Nooch", notes: "Nooch plan revision 3",
-  timezone: "America/New_York", availability: "busy", all_day: false,
+  timezone: "America/New_York", availability: "busy", all_day: false, meal_origin: origin,
   start_at: "2026-11-03T22:00:00.000Z", end_at: "2026-11-03T22:30:00.000Z", revision: 1,
 };
 
-function showBlock() {
+function showBlock(extra = "") {
   return renderWithProviders(<MealCalendarBlockPage />, {
-    routerEntries: ["/plan/meal-block#workspace=demo-workspace&date=2026-11-02&slot=dinner&kind=cook&title=Cook+tofu&revision=3&minutes=30"],
+    routerEntries: ["/plan/meal-block#workspace=demo-workspace&date=2026-11-02&slot=dinner&kind=cook&title=Cook+tofu&revision=3&minutes=30&recipe=tofu&recipeRevision=2&method=stovetop&timezone=America%2FNew_York" + extra],
   });
 }
 
 describe("Nooch meal calendar block", () => {
-  beforeEach(() => vi.resetAllMocks());
+  beforeEach(async () => { vi.resetAllMocks(); await setLocale("en"); });
 
   it("reconciles a lost create response by the original task key", async () => {
     api.lookupCalendarEventByIdempotencyKey.mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValueOnce(existing);
@@ -35,7 +41,7 @@ describe("Nooch meal calendar block", () => {
     showBlock();
     const submit = await screen.findByRole("button", { name: "Add to calendar" });
     expect(api.createCalendarEvent).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText("Start time"), { target: { value: "17:00" } });
+    fireEvent.change(screen.getByLabelText(i18n.t(strings.mealCalendar.time)), { target: { value: "17:00" } });
     await user.click(submit);
     expect(await screen.findByRole("alert")).toHaveTextContent("could not be confirmed");
     expect(submit).toBeDisabled();
@@ -44,7 +50,7 @@ describe("Nooch meal calendar block", () => {
     expect(screen.getByText(/Review the meal and any leftover dependencies/)).toBeInTheDocument();
     expect(api.createCalendarEvent).toHaveBeenCalledTimes(1);
     const key = "nooch.demo-workspace~2026-11-02~dinner~cook";
-    expect(api.createCalendarEvent).toHaveBeenCalledWith(expect.objectContaining({ title: "Cook tofu" }), key);
+    expect(api.createCalendarEvent).toHaveBeenCalledWith(expect.objectContaining({ title: "Cook tofu", timezone: "America/New_York" }), key, origin);
     expect(api.lookupCalendarEventByIdempotencyKey).toHaveBeenLastCalledWith(key);
   });
 
@@ -65,6 +71,35 @@ describe("Nooch meal calendar block", () => {
     expect(await screen.findByRole("heading", { name: "Meal block unscheduled" })).toBeInTheDocument();
     expect(api.setCalendarEventCanceled).toHaveBeenCalledWith(expect.objectContaining({ id: existing.id, revision: 2 }), true);
     expect(screen.getByRole("button", { name: "Restore calendar block" })).toBeEnabled();
+  });
+
+  it("removes cached mutation controls when access is revoked, then restores the same event after reconnection", async () => {
+    api.lookupCalendarEventByIdempotencyKey.mockResolvedValueOnce(existing)
+      .mockRejectedValueOnce(new api.CalendarEventRequestError(403))
+      .mockResolvedValueOnce(existing);
+    const user = userEvent.setup();
+    showBlock();
+    await screen.findByRole("button", { name: "Save calendar time" });
+    await user.click(screen.getByRole("button", { name: "Check calendar status" }));
+    expect(await screen.findByRole("heading", { name: "Calendar unavailable" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save calendar time" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Unschedule calendar block" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Check calendar status" }));
+    expect(await screen.findByRole("heading", { name: "Scheduled meal block" })).toBeInTheDocument();
+    expect(api.createCalendarEvent).not.toHaveBeenCalled();
+    expect(api.updateCalendarEvent).not.toHaveBeenCalled();
+  });
+
+  it("shows a different recipe source as a conflict without mutating either record", async () => {
+    api.lookupCalendarEventByIdempotencyKey.mockResolvedValueOnce({
+      ...existing, meal_origin: { ...origin, recipe_revision: "1" },
+    });
+    showBlock();
+    expect(await screen.findByRole("heading", { name: "Calendar block needs review" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open full calendar" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Save calendar time" })).not.toBeInTheDocument();
+    expect(api.createCalendarEvent).not.toHaveBeenCalled();
+    expect(api.updateCalendarEvent).not.toHaveBeenCalled();
   });
 
   it("reports revoked access without rendering a form that can write", async () => {

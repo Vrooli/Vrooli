@@ -44,21 +44,6 @@
       ]
     },
     {
-      "id": "taxonomies",
-      "path": "taxonomies/",
-      "packages": [
-        {
-          "id": "bug-report",
-          "path": "bug-report/",
-          "packageType": "taxonomy",
-          "requiredFiles": [
-            "README.md",
-            "taxonomy.json"
-          ]
-        }
-      ]
-    },
-    {
       "id": "methods",
       "path": "methods/",
       "packages": [
@@ -135,5 +120,5 @@
       ]
     }
   ],
-  "extensionRule": "Scenario QA durable canon must live under operating/, taxonomies/, methods/, governance/, or a declared extensions/<extension-id>/ package. Do not add top-level canon files without updating this manifest."
+  "extensionRule": "Scenario QA durable canon must live under operating/, methods/, governance/, or a declared extensions/<extension-id>/ package. Do not add top-level canon files without updating this manifest."
 }

@@ -23,8 +23,7 @@ type EmergencyWatchdogOptions struct {
 // EmergencyWatchdogDefinition builds the emergency watchdog's definition for
 // a target. It is one timer-kind definition everywhere: systemd renders a
 // oneshot service plus a timer, launchd a StartInterval agent, and Windows a
-// repeating task, all running the same `--report-only --request-pressure`
-// argv. Before this seam the three platforms disagreed on the arguments.
+// repeating task. Only the Linux user manager has a start-limit retry contract.
 func EmergencyWatchdogDefinition(target string, options EmergencyWatchdogOptions) (ServiceDefinition, error) {
 	target, err := NormalizeTarget(target)
 	if err != nil {
@@ -48,10 +47,13 @@ func EmergencyWatchdogDefinition(target string, options EmergencyWatchdogOptions
 		Env:              env,
 		Kind:             KindTimer,
 		Protections:      Protections{Containment: Containment{ManagedOOMAvoid: true}},
-		Schedule:         &Schedule{OnBoot: 2 * time.Minute, Every: options.Interval, Persistent: true},
+		Schedule:         &Schedule{OnBoot: 2 * time.Minute, Every: options.Interval},
 		Restart:          RestartPolicy{Mode: RestartNever},
 		Scope:            ScopeUser,
 		Username:         options.Username,
+	}
+	if target == "linux" {
+		d.Args = append(d.Args, "--retry-core-start-limits")
 	}
 	if target == "darwin" {
 		logPath := LaunchdLogPath(LaunchAgentPath(options.Home, unit.Launchd), unit.Launchd)

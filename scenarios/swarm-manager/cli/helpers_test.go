@@ -5,6 +5,17 @@ import (
 	"testing"
 )
 
+// newAppT centralizes successful CLI construction for command behavior tests.
+// Keep TestNewApp as the direct constructor contract check.
+func newAppT(t *testing.T) *App {
+	t.Helper()
+	app, err := NewApp()
+	if err != nil {
+		t.Fatalf("NewApp: %v", err)
+	}
+	return app
+}
+
 func TestInjectJSONField_InjectsWhenMissing(t *testing.T) {
 	payload := json.RawMessage(`{"name":"test","kind":"idea"}`)
 	result := injectJSONField(payload, "spawned_from", "research/my-research")

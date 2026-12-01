@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"strings"
 
+	storage "github.com/vrooli/vrooli/internal/kopiastorage"
 	"github.com/vrooli/vrooli/resources/kopia/cli/internal/credentials"
 	"github.com/vrooli/vrooli/resources/kopia/cli/internal/registry"
 )
@@ -53,8 +54,9 @@ func (t Target) GlobalArgs() []string {
 // Resolver loads registry entries and sources every repository credential from
 // the credential authority and has no provider-shaped dependency.
 type Resolver struct {
-	Registry    *registry.Registry
-	Credentials credentials.Store
+	Registry      *registry.Registry
+	Credentials   credentials.Store
+	StoragePolicy storage.Policy
 }
 
 // Resolve returns the Target for a registered repository, failing closed if the
@@ -66,6 +68,21 @@ func (r Resolver) Resolve(ctx context.Context, name string) (Target, error) {
 	}
 	if !found {
 		return Target{}, fmt.Errorf("unknown repository %q; create or connect it first", name)
+	}
+	if r.StoragePolicy.Enabled() {
+		if err := r.StoragePolicy.CheckBackend(entry.Backend); err != nil {
+			return Target{}, err
+		}
+		if err := r.StoragePolicy.CheckCachePath(entry.CacheDir); err != nil {
+			return Target{}, err
+		}
+		connection, err := storage.ReadNativeConnection(entry.ConfigFile)
+		if err != nil {
+			return Target{}, fmt.Errorf("check repository %q configuration; reconnect to rebind filesystem and cache: %w", name, err)
+		}
+		if connection.RepositoryPath != entry.Path || connection.CachePath != entry.CacheDir {
+			return Target{}, fmt.Errorf("repository %q configuration disagrees with registry; reconnect to rebind filesystem and cache", name)
+		}
 	}
 	return r.targetFor(ctx, entry)
 }
@@ -79,6 +96,17 @@ func (r Resolver) ResolveEntry(ctx context.Context, entry registry.Entry) (Targe
 
 // targetFor builds the secret env overlay for an entry.
 func (r Resolver) targetFor(ctx context.Context, entry registry.Entry) (Target, error) {
+	if err := r.StoragePolicy.CheckBackend(entry.Backend); err != nil {
+		return Target{}, err
+	}
+	if err := r.StoragePolicy.CheckCachePath(entry.CacheDir); err != nil {
+		return Target{}, err
+	}
+	release, err := r.StoragePolicy.Guard(ctx, entry.Path, entry.CacheDir)
+	if err != nil {
+		return Target{}, err
+	}
+	defer release()
 	if r.Credentials == nil {
 		return Target{}, fmt.Errorf("credential authority is unavailable")
 	}

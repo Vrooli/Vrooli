@@ -214,7 +214,16 @@
           "generation": "generation"
         }
       },
-      "tuning": {"engine": "lexical", "floor": {"hard_floor": 0, "max_gap": 0}}
+      "tuning": {"engine": "lexical", "floor": {"hard_floor": 0, "max_gap": 0}},
+      "tests": {
+        "suite_id": "code-facts.import-coupling.primary",
+        "name": "Scenario-scoped Go import evidence",
+        "description": "Exercises indexed Go imports and junk rejection against the tracked Hello Desktop delivery fixture. The owner test builds a temporary Code Facts index and calls the typed Search handler.",
+        "cases": [
+          {"id": "desktop-signal-package-import", "query": "which Go file brings in the operating system signal package os/signal", "scope": "scenario:hello-desktop", "expect_ids": ["code-facts:import:scenarios/hello-desktop/api/main.go:9:os/signal"], "expect_within_top_k": 5, "status": "reviewed", "tags": ["reviewed", "strong", "import-coupling"]},
+          {"id": "desktop-unrelated-query", "query": "quasarbouillabaisse", "scope": "scenario:hello-desktop", "expect_no_strong_hit": true, "expect_max_score": 0.2, "status": "reviewed", "tags": ["reviewed", "negative"]}
+        ]
+      }
     },
     {
       "provider_id": "code-facts.control-plane-cli",

@@ -6,6 +6,7 @@ This folder contains directional marketing canon: voice, audience, campaign, cha
 
 | Document | Purpose |
 |---|---|
+| [`PORTFOLIO-MARKETING.md`](PORTFOLIO-MARKETING.md) | The shared marketing path: layer map, eight-step loop, demand motions per line, end states, phase gates, and the operator's reporting contract. |
 | [`STRATEGY.md`](STRATEGY.md) | Voice canon, positioning principles, samples, anti-patterns, and source-material discipline. |
 | [`AUDIENCES.md`](AUDIENCES.md) | Audience personas and update rules. |
 | [`CAMPAIGNS.md`](CAMPAIGNS.md) | Active campaign index and launch proposal surface. |

@@ -2,6 +2,7 @@ package repairbudget
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -453,5 +454,56 @@ func TestUnboundedEffortLeavesFractionUnenforceable(t *testing.T) {
 	*now = now.Add(500 * time.Minute)
 	if _, err := ledger.Begin(limits, repairEvent("a2", "fp-2", "prompt-manager", false)); err != nil {
 		t.Fatalf("unbounded effort must not enforce the fraction: %v", err)
+	}
+}
+
+func TestConcurrentLedgerHandlesShareEffortAdmissionLimit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "shared-repair-ledger.json")
+	limits := testLimits()
+	limits.PerFingerprint = 3
+	limits.PerComponent = 100
+	limits.PerEffort = 100
+
+	const workers = 64
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	var charged sync.Mutex
+	chargedCount := 0
+	var failures sync.Mutex
+	var unexpected []error
+	for i := range workers {
+		wg.Add(1)
+		go func(n int) {
+			defer wg.Done()
+			ledger := New("aquila", path)
+			<-start
+			_, err := ledger.Begin(limits, repairEvent(fmt.Sprintf("handle-%d", n), "shared-fingerprint", "swarm-manager", true))
+			if err == nil {
+				charged.Lock()
+				chargedCount++
+				charged.Unlock()
+				return
+			}
+			if !errors.Is(err, ErrBudgetExhausted) {
+				failures.Lock()
+				unexpected = append(unexpected, err)
+				failures.Unlock()
+			}
+		}(i)
+	}
+	close(start)
+	wg.Wait()
+	if len(unexpected) > 0 {
+		t.Fatalf("unexpected concurrent Begin errors: %v", unexpected)
+	}
+	if chargedCount != limits.PerFingerprint {
+		t.Fatalf("independent ledger handles charged %d operations, limit is %d", chargedCount, limits.PerFingerprint)
+	}
+	totals, err := New("aquila", path).Totals()
+	if err != nil {
+		t.Fatalf("read shared totals: %v", err)
+	}
+	if totals.ByFingerprint["shared-fingerprint"] != limits.PerFingerprint {
+		t.Fatalf("persisted shared charges = %d, want %d", totals.ByFingerprint["shared-fingerprint"], limits.PerFingerprint)
 	}
 }

@@ -3,6 +3,8 @@ package planworkshop
 import (
 	"context"
 	"encoding/json"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -180,6 +182,73 @@ func TestReviewRunProjectsTypedResultOnce(t *testing.T) {
 	_, repeated, err := svc.ApplyReview(context.Background(), session.ID)
 	if err != nil || repeated.State != ReviewApplied || records != 1 {
 		t.Fatalf("repeated=%+v records=%d err=%v", repeated, records, err)
+	}
+}
+
+func TestConcurrentReviewRestartStartsWorkflowOnce(t *testing.T) {
+	var holdMu sync.Mutex
+	var holdLoads bool
+	entered := make(chan struct{}, 2)
+	release := make(chan struct{})
+	loader := func(Subject) (string, string, string, error) {
+		holdMu.Lock()
+		hold := holdLoads
+		holdMu.Unlock()
+		if hold {
+			entered <- struct{}{}
+			<-release
+		}
+		return "v1", "plan-1", "hash-1", nil
+	}
+	svc := NewService(NewStore(t.TempDir()), loader)
+	session, err := svc.Open(Subject{Kind: SubjectBacklog, Ref: "execute/concurrent-review"}, ReviewPacket{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	session.Review = &ReviewRun{State: ReviewApplied}
+	if err := svc.store.Save(session); err != nil {
+		t.Fatal(err)
+	}
+
+	holdMu.Lock()
+	holdLoads = true
+	holdMu.Unlock()
+	var starts atomic.Int32
+	svc.SetReviewStarter(func(_ context.Context, _ Session) (WorkflowProvenance, error) {
+		starts.Add(1)
+		return WorkflowProvenance{ExecutionID: "review-retry", DefinitionDigest: "sha256:review"}, nil
+	})
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	var callers sync.WaitGroup
+	for i := 0; i < 2; i++ {
+		callers.Add(1)
+		go func() {
+			defer callers.Done()
+			<-start
+			_, _, err := svc.StartReview(context.Background(), session.ID)
+			results <- err
+		}()
+	}
+	close(start)
+	for i := 0; i < 2; i++ {
+		select {
+		case <-entered:
+		case <-time.After(2 * time.Second):
+			close(release)
+			t.Fatal("both concurrent review restarts must reach the subject loader before the claim")
+		}
+	}
+	close(release)
+	callers.Wait()
+	close(results)
+	for err := range results {
+		if err != nil {
+			t.Errorf("StartReview error = %v", err)
+		}
+	}
+	if got := starts.Load(); got != 1 {
+		t.Fatalf("review workflow starts = %d, want exactly one for concurrent retries", got)
 	}
 }
 

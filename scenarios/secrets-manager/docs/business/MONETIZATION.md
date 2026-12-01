@@ -1,6 +1,5 @@
 # Monetization — Secrets Manager
 
-## Purpose Of This Document
 
 This document explains the scenario’s value inside the Vrooli ecosystem.
 

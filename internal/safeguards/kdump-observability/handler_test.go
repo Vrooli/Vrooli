@@ -128,7 +128,7 @@ func TestUnitsReferenceTheCollector(t *testing.T) {
 	if !strings.Contains(serviceContent(), "ConditionPathExists="+crashSourceDir) {
 		t.Error("service should be conditional on the crash directory existing")
 	}
-	if !strings.Contains(timerContent(), "Persistent=true") {
-		t.Error("timer should be persistent so a missed boot still collects")
+	if !strings.Contains(timerContent(), "OnActiveSec=2min") || strings.Contains(timerContent(), "Persistent=") {
+		t.Error("timer should schedule collection after activation without a persisted timestamp")
 	}
 }

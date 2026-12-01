@@ -2,7 +2,7 @@
 
 Canon for marketing-specific production lessons that are not research evidence, code bugs, or cross-team friction.
 
-Use this only when the lesson belongs to marketing craft. Broken behavior goes to `report-bug`; system/process friction goes to `report-friction`; missing tooling that blocks marketing work becomes a `capability-work` decision.
+Use this only when the lesson belongs to marketing craft. Record broken behavior with `vrooli-memory remember`; system/process friction goes to `report-friction`; missing tooling that blocks marketing work becomes a `capability-work` decision.
 
 ## Signal types
 

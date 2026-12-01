@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Layers, AlertCircle, Rocket, PlayCircle, FileOutput, Download, Search, FileEdit, X } from "lucide-react";
-import { Button } from "../components/ui/button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 import { LoadingStatCard } from "../components/ui/LoadingStates";
 import { HelpDialog } from "../components/ui/HelpDialog";
 import { ManifestEditor } from "../features/manifest-editor";
@@ -124,7 +124,7 @@ export const DeploymentReadinessPanel = ({
             </Button>
           ) : null}
           {firstResourceNeedingAttention ? (
-            <Button variant="outline" size="sm" className="gap-2" onClick={() => onOpenResource(firstResourceNeedingAttention)}>
+            <Button variant="secondary" size="sm" className="gap-2" onClick={() => onOpenResource(firstResourceNeedingAttention)} style={({ background: "transparent" })}>
               <Rocket className="h-4 w-4" />
               Open top blocker
             </Button>
@@ -289,11 +289,11 @@ export const DeploymentReadinessPanel = ({
                   Edit manifest
                 </Button>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   className="gap-2"
                   onClick={handleExportManifest}
-                >
+                 style={({ background: "transparent" })}>
                   <Download className="h-4 w-4" />
                   Export (json)
                 </Button>
@@ -455,11 +455,11 @@ export const TierReadiness = ({
                     </div>
                     {hasBlockingSample && firstResourceNeedingAttention && (
                       <Button
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
                         onClick={() => onOpenResource(firstResourceNeedingAttention, undefined, tier.tier)}
                         className="w-full text-xs"
-                      >
+                       style={({ background: "transparent" })}>
                         Configure for {tier.label} →
                       </Button>
                     )}

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { MarkdownRenderer } from "@vrooli/react-component-library/markdown-renderer/0";
 import { AlertTriangle, Check, ChevronDown, ChevronUp, ExternalLink, Loader2, RefreshCw } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { cn } from "../../lib";
 import type { ReviewResult } from "../../types";
 
@@ -79,7 +79,7 @@ export function ReviewStatusBadge({ result, onOpenSandbox, onTriggerReview }: Re
         {hasIssues && onOpenSandbox && (
           <Button
             size="sm"
-            variant="outline"
+            variant="ghost" data-swarm-outline="true"
             className="flex-1 border-red-500/30 text-red-300 hover:bg-red-500/10 hover:text-red-200"
             onClick={(e) => {
               e.stopPropagation();
@@ -94,7 +94,7 @@ export function ReviewStatusBadge({ result, onOpenSandbox, onTriggerReview }: Re
         {onTriggerReview && (
           <Button
             size="sm"
-            variant="outline"
+            variant="ghost" data-swarm-outline="true"
             className="flex-1"
             onClick={(e) => {
               e.stopPropagation();

@@ -33,28 +33,19 @@ func newFixesTestApp(t *testing.T) *App {
 		}
 		_, _ = w.Write([]byte(fixesContextResponse))
 	}))
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp: %v", err)
-	}
+	app := newAppT(t)
 	return app
 }
 
 func TestCmdScenariosFixes_RequiresName(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp: %v", err)
-	}
+	app := newAppT(t)
 	if err := app.cmdScenariosFixes([]string{}); err == nil {
 		t.Fatal("expected usage error when --name missing")
 	}
 }
 
 func TestCmdScenariosFixes_MutuallyExclusiveScopeFlags(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp: %v", err)
-	}
+	app := newAppT(t)
 	if err := app.cmdScenariosFixes([]string{"--name", "x", "--active", "--archived"}); err == nil {
 		t.Fatal("expected error when both --active and --archived are set")
 	}

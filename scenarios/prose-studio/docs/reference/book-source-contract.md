@@ -68,6 +68,20 @@ and does not change `book-manuscript-local`'s `write.default` route. The route
 was shape-validated without invoking a model; generated output quality remains
 unverified.
 
+For a standalone 440–660 word draft, resolve
+`prose-studio/book-chapter-local-quality` and use it with `Generate`. It uses
+one local `chat.quality` candidate. A caller can request the ineligible
+candidate and its measurements for diagnosis with `include_candidates: true`.
+The word band is an eligibility check. Review required facts, structure, and
+editorial quality before using the text in a book.
+
+A book brief can set `cpu_only: true` on either local book profile. A single draft
+requested through `Generate` can use the same option with a `local_only` profile. Each
+generated part then requires a gateway receipt for a digest-verified Ollama
+CPU worker with zero measured VRAM and verified cleanup. Export checks the
+receipt against the stored candidate and includes it in that part's generation
+run. The canonical assembly is a local text join and has no worker receipt.
+
 Book section prompts serialize the approved brief once, then add the exact
 current slot, kind, and word band. The deterministic brief already contains
 all ordered intents, so the same section prompt omits a duplicate full outline
@@ -83,9 +97,10 @@ section word band. Output quality and local-route runtime remain unverified.
 
 New book exports use `book-section-chunks/v2`: a deterministic plan assigns each
 part a distinct purpose grounded in the complete brief and the current typed
-slot. Parts use the existing `write.default` role with `local_only`; every
-candidate remains durable with its own prompt/output hash and route/token
-provenance. The owner checks part bands, filler-like repetition, pairwise
+slot. Parts use the pinned profile’s `write.default` or `chat.quality` role
+with `local_only`. Every candidate remains durable with its own prompt/output
+hash and route/token provenance. Export requires the assembly and every part
+to match the pinned profile’s role. The owner checks part bands, filler-like repetition, pairwise
 substance novelty, and explicit species-identification/wellness prohibitions
 before assembly. It then combines the parts into one derived candidate and
 re-applies the unchanged full-section word gate (440–660 for a 550-word

@@ -1,6 +1,5 @@
 # Data — Secrets Manager
 
-## Purpose Of This Document
 
 This document defines metadata ownership and secret-value boundaries.
 

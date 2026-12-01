@@ -7,6 +7,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -115,6 +118,197 @@ func TestEvaluateFailsClosedOnTamperedSourceBytes(t *testing.T) {
 	c.Sources[0].ResultBody = append(c.Sources[0].ResultBody, 'x')
 	if _, err := Evaluate(c); err == nil || !strings.Contains(err.Error(), "SHA-256") {
 		t.Fatalf("expected shared validator to reject tampered source, got %v", err)
+	}
+}
+
+func TestCaptureIngestHashesRetainedEvidenceAndReportsUnknownLayers(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "gateway.json"), []byte(`{"status":200}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	receipts, coverage, err := IngestCaptures(root, CaptureEvidence{ID: "sandbox-upload", Files: []CaptureFile{{ID: "gateway-response", Layer: "gateway", Observer: "public sandbox gateway", Path: "gateway.json"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(receipts) != 1 || receipts[0].Bytes == 0 || len(receipts[0].SHA256) != 64 {
+		t.Fatalf("invalid receipt: %+v", receipts)
+	}
+	risk := LayerResiduals(coverage)
+	if !strings.Contains(risk["gateway"], "completeness") || !strings.Contains(risk["payment"], "unknown") {
+		t.Fatalf("residual layer risk missing: %+v", risk)
+	}
+	if _, _, err := IngestCaptures(root, CaptureEvidence{ID: "escape", Files: []CaptureFile{{ID: "outside", Layer: "gateway", Observer: "x", Path: "../outside"}}}); err == nil {
+		t.Fatal("capture path traversal accepted")
+	}
+	outside := filepath.Join(t.TempDir(), "outside.json")
+	if err := os.WriteFile(outside, []byte("outside"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, "escape-link.json")); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := IngestCaptures(root, CaptureEvidence{ID: "symlink-escape", Files: []CaptureFile{{ID: "escape-link", Layer: "gateway", Observer: "x", Path: "escape-link.json"}}}); err == nil {
+		t.Fatal("capture symlink escaped evidence root")
+	}
+}
+
+func TestPhase10MetadataFixtureFindsEverySeededJoinAndNegativeControl(t *testing.T) {
+	var pairs []MetadataPair
+	b, err := os.ReadFile("testdata/privacy-phase10-pairs.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, &pairs); err != nil {
+		t.Fatal(err)
+	}
+	got, err := EvaluateMetadataPairs(pairs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 5 {
+		t.Fatalf("expected all five phase-10 pairs, got %d", len(got))
+	}
+	links, misses := 0, 0
+	for _, result := range got {
+		if result.Linked {
+			links++
+		} else {
+			misses++
+		}
+	}
+	if links != 4 || misses != 1 {
+		t.Fatalf("seeded leak set not fully distinguished: %+v", got)
+	}
+	if got[3].MatchedFields[0] != "content_digest" || !strings.Contains(got[0].Interpretation, "does not establish human identity") {
+		t.Fatalf("phase-10 interpretation or seeded content-only join lost: %+v", got)
+	}
+}
+
+func TestCaptureAssessmentScoresCoverageAndKeepsSeedFindingsSeparate(t *testing.T) {
+	root := t.TempDir()
+	_ = os.WriteFile(filepath.Join(root, "receipt.json"), []byte(`{"id":"public-item"}`), 0600)
+	pairs := []MetadataPair{{ID: "seeded-link", Left: map[string]string{"signer_pseudonym": "a", "item_id": "x", "content_digest": "d"}, Right: map[string]string{"signer_pseudonym": "b", "item_id": "y", "content_digest": "d"}}}
+	r, err := EvaluateCaptureAssessment(root, CaptureEvidence{ID: "retained", Files: []CaptureFile{{ID: "receipt", Layer: "gateway", Observer: "gateway", Path: "receipt.json"}}}, pairs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.LayerCoverageScore != 1.0/7 || r.CoveredLayerCount != 1 || !r.SeededLinkFindings[0].Linked || !strings.Contains(r.SeededLinkSource, "independent of capture receipts") || len(r.ResidualRiskByLayer) != 7 {
+		t.Fatalf("incomplete capture assessment: %+v", r)
+	}
+}
+
+func TestUnavailableEvidenceDoesNotCountAsDeploymentLayerCoverage(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "unavailable.json"), []byte(`{"verdict":"unavailable"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	r, err := EvaluateCaptureAssessment(root, CaptureEvidence{ID: "qemu-readiness", Files: []CaptureFile{{ID: "qemu-unavailable", Layer: "compute", Observer: "Scenario-to-Cloud QEMU lane", Status: "unavailable", Path: "unavailable.json"}}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.CoveredLayerCount != 0 || r.LayerCoverageScore != 0 || r.Receipts[0].Status != "unavailable" || !strings.Contains(r.ResidualRiskByLayer["compute"], "availability failure evidence") {
+		t.Fatalf("unavailable evidence inflated deployment coverage: %+v", r)
+	}
+}
+
+func TestPrivacyPhases13And16RetainedFixtures(t *testing.T) {
+	var phase13 struct {
+		Scope string `json:"scope"`
+		Cases []struct {
+			Case     string `json:"case"`
+			Marker   bool   `json:"synthetic_marker_seen_by_receiver"`
+			Accepted bool   `json:"accepted"`
+		} `json:"cases"`
+	}
+	b, err := os.ReadFile("testdata/privacy-phase13-browser-observer.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, &phase13); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(phase13.Scope, "loopback-only synthetic") || len(phase13.Cases) != 4 {
+		t.Fatalf("phase13 fixture scope/cases changed: %+v", phase13)
+	}
+	for _, c := range phase13.Cases {
+		if !c.Accepted {
+			t.Fatalf("phase13 case not accepted: %+v", c)
+		}
+		if c.Case == "unsafe-control" && !c.Marker {
+			t.Fatalf("phase13 leak-positive control no longer exposes marker: %+v", c)
+		}
+		if c.Case != "unsafe-control" && c.Marker {
+			t.Fatalf("phase13 policy case unexpectedly exposes marker: %+v", c)
+		}
+	}
+	var phase16 struct {
+		Status  string `json:"status"`
+		Current struct {
+			WithinTTL bool `json:"within_ttl"`
+			Fresh     bool `json:"fresh_chain_confirmation"`
+			Matches   bool `json:"matches_prior_A16_chain_target"`
+		} `json:"current_live_turbo_observation"`
+		G8way struct {
+			HTTP    any `json:"http_response"`
+			Retries int `json:"http_retries"`
+		} `json:"g8way_attempt"`
+		Freshness []struct {
+			Surface   string `json:"surface"`
+			WithinTTL bool   `json:"within_ttl"`
+		} `json:"freshness"`
+	}
+	b, err = os.ReadFile("testdata/privacy-phase16-offline-analysis.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, &phase16); err != nil {
+		t.Fatal(err)
+	}
+	if phase16.Status != "offline-retained-evidence-reconciled" || !phase16.Current.WithinTTL || phase16.Current.Fresh || !phase16.Current.Matches || phase16.G8way.HTTP != "none" || phase16.G8way.Retries != 0 {
+		t.Fatalf("phase16 boundaries changed: %+v", phase16)
+	}
+	if len(phase16.Freshness) != 2 || !phase16.Freshness[0].WithinTTL || phase16.Freshness[1].WithinTTL {
+		t.Fatalf("phase16 retained freshness comparison changed: %+v", phase16.Freshness)
+	}
+	response, err := os.ReadFile("testdata/privacy-phase16-turbo-response.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := sha256.Sum256(response)
+	if hex.EncodeToString(h[:]) != "2c536debb97f5809267d3f4f3afb45dfd1d7e24b8335be0d693efee5e1d33f7a" {
+		t.Fatal("phase16 exact resolver bytes changed")
+	}
+}
+
+func TestRetainedPrivacyScoringProducesPersonaObservations(t *testing.T) {
+	open := func(path string) *os.File {
+		f, e := os.Open(path)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return f
+	}
+	a, b, c := open("testdata/privacy-phase13-browser-observer.json"), open("testdata/privacy-phase16-turbo-response.json"), open("testdata/privacy-phase16-turbo-receipt.json")
+	defer a.Close()
+	defer b.Close()
+	defer c.Close()
+	r, err := EvaluateRetainedPrivacyFixtures(a, b, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.ReferrerCases) != 4 || r.ReferrerCases[0].Case != "unsafe-control" || !r.ReferrerCases[0].PathOrQueryVisible || !r.ReferrerCases[0].SyntheticMarkerVisible {
+		t.Fatalf("phase13 disclosure case not scored: %+v", r.ReferrerCases)
+	}
+	if !r.Resolver.WithinTTL || r.Resolver.HTTPStatus != 200 || r.Resolver.Retries != 0 || r.Resolver.PublicName != "ardrive" || r.Resolver.TargetID == "" {
+		t.Fatalf("phase16 observed resolver not scored: %+v", r.Resolver)
+	}
+	a, b, c = open("testdata/privacy-phase13-browser-observer.json"), open("testdata/privacy-phase16-turbo-response.json"), open("testdata/privacy-phase16-turbo-receipt.json")
+	defer a.Close()
+	defer b.Close()
+	defer c.Close()
+	badBody, _ := io.ReadAll(b)
+	if _, err := EvaluateRetainedPrivacyFixtures(a, bytes.NewReader(append(badBody, ' ')), c); err == nil || !strings.Contains(err.Error(), "SHA-256") {
+		t.Fatalf("tampered resolver capture passed receipt binding: %v", err)
 	}
 }
 

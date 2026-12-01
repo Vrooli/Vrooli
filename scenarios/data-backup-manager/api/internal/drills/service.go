@@ -415,6 +415,7 @@ func (s *service) RunDue(ctx context.Context) error {
 		return err
 	}
 	now := s.deps.Clock.Now().UTC()
+	prefetch := min(s.deps.Workers, cap(s.queue))
 	for _, p := range plans {
 		if !p.Enabled || p.DrillSchedule == "" || p.DrillSchedule == "manual" {
 			continue
@@ -428,6 +429,11 @@ func (s *service) RunDue(ctx context.Context) error {
 		}
 		for _, tid := range p.TargetIDs {
 			for _, did := range p.DestinationIDs {
+				// The scheduler runs serially. Leave any excess due units for the
+				// next tick so the lifecycle fence only has a small backlog to drain.
+				if len(s.queue) >= prefetch {
+					return nil
+				}
 				last, ok, e := s.deps.Repo.LatestForUnit(ctx, p.ID, tid, did)
 				if e != nil {
 					return e

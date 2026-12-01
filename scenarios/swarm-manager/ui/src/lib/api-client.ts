@@ -183,7 +183,11 @@ export class ApiClient implements IApiClient {
       abortedByCaller = true;
       controller.abort();
     };
-    options?.signal?.addEventListener("abort", handleAbort);
+    if (options?.signal?.aborted) {
+      handleAbort();
+    } else {
+      options?.signal?.addEventListener("abort", handleAbort);
+    }
 
     try {
       // Determine headers and body based on content type

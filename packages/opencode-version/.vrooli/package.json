@@ -4,7 +4,7 @@
   "package": {
     "name": "opencode-version",
     "display_name": "github.com/vrooli/vrooli/packages/opencode-version",
-    "description": "Single source of truth for the behavioural differences between OpenCode 1.x and 2.x: directory pinning, model variants, session storage, catalog presence, and plugin API.",
+    "description": "Single source of truth for the behavioural differences between OpenCode 1.x and 2.x: directory pinning, model variants, session storage, catalog presence, plugin API, and launch-time session preselection recorded as a per-pane binding for Web Console capture.",
     "kind": "go_runtime",
     "language": "go",
     "module_identifiers": ["github.com/vrooli/vrooli/packages/opencode-version"],
@@ -16,7 +16,7 @@
     "lifecycle": {},
     "module_boundary": {
       "status": "intentional_exception",
-      "reason": "Shared by the root launcher (cmd/vrooli-agent-launcher) and the agent-manager scenario API; it remains in the repository module while its public seam is established."
+      "reason": "Shared by the root launcher (cmd/vrooli-agent-launcher), the agent-manager scenario API and the web-console scenario API (pane bindings); it remains in the repository module while its public seam is established."
     },
     "refresh": {
       "strategy": "none",

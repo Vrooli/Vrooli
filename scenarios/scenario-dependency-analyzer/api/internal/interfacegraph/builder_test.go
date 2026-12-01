@@ -74,6 +74,49 @@ func TestBuilderBuildMergesProtoAndGoImportEvidence(t *testing.T) {
 	}
 }
 
+func TestBuilderExcludesDocsEvidenceImportsButKeepsProductImports(t *testing.T) {
+	builder := NewBuilder(
+		fakeProtoClient{resp: &ProtoSurfaceResponse{Results: []ProtoSurfaceResult{
+			{Scenario: "nutrition-planner", Surface: ProtoSurface{Scenario: "nutrition-planner"}},
+			{Scenario: "ai-gateway", Surface: ProtoSurface{Scenario: "ai-gateway"}},
+		}}},
+		fakeImportClient{resp: &ImportFactsResponse{Results: []ImportFactsResult{
+			{
+				Scenario: "nutrition-planner",
+				Facts: []ImportFact{
+					{
+						ImportPath: "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/actions",
+						Path:       "internal/delivery-reliability-research/sources/A233logs/snapshot/bytes/packages/proto/gen/go/browser-automation-studio/v1/execution/execution.pb.go",
+						PackageID:  "package:github.com/vrooli/vrooli/scenarios/nutrition-planner/docs-evidence/internal/delivery-reliability-research/snapshot/bytes/packages/proto/gen/go/browser-automation-studio/v1/execution",
+						Analyzer:   "go-code-graph",
+					},
+					{
+						ImportPath: "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference",
+						Path:       "api/internal/assistance/gateway.go",
+						PackageID:  "package:github.com/vrooli/vrooli/scenarios/nutrition-planner/api/internal/assistance",
+						Analyzer:   "go-code-graph",
+					},
+				},
+			},
+		}}},
+	)
+
+	graph, err := builder.Build(context.Background(), BuildRequest{})
+	if err != nil {
+		t.Fatalf("Build() error = %v", err)
+	}
+	if len(graph.Edges) != 1 {
+		t.Fatalf("edges = %d, want only the product API edge: %#v", len(graph.Edges), graph.Edges)
+	}
+	edge := graph.Edges[0]
+	if edge.FromScenario != "nutrition-planner" || edge.ToScenario != "ai-gateway" {
+		t.Fatalf("edge = %s -> %s, want nutrition-planner -> ai-gateway", edge.FromScenario, edge.ToScenario)
+	}
+	if len(edge.Evidence) != 1 || edge.Evidence[0].Path != "api/internal/assistance/gateway.go" {
+		t.Fatalf("edge evidence = %#v, want preserved product import source", edge.Evidence)
+	}
+}
+
 func TestBuilderBuildAttributesFilteredImportsWithRepoScenarioCatalog(t *testing.T) {
 	repoRoot := t.TempDir()
 	writeScenarioManifest(t, repoRoot, "alpha")

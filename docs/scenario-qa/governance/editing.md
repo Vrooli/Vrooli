@@ -2,11 +2,11 @@
 
 ## Authority
 
-`docs/scenario-qa/` is stable plan-of-record canon owned by the `scenario-qa` team. Runtime execution rules live in the prompt-manager team store; this folder records durable strategy, operating structure, taxonomy, and methods.
+`docs/scenario-qa/` is stable plan-of-record canon owned by the `scenario-qa` team. Runtime execution rules live in the prompt-manager team store; this folder records durable strategy, operating structure and methods.
 
 ## Change Flow
 
-Changes to this plan of record go through operator-approved decisions. Use `bug-resolution-proposal` for bug-report taxonomy changes and scenario-qa operating changes. Use `meta-self-improvement` for new or retired method entries that affect shared agent-system technique discipline.
+Changes to this plan of record go through operator-approved decisions. Use `bug-resolution-proposal` for scenario-qa investigation and operating changes. Use `meta-self-improvement` for new or retired method entries that affect shared agent-system technique discipline.
 
 ## Direct Edits
 

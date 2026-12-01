@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	healthv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-dependency-analyzer/v1/dependency_health"
 )
@@ -87,6 +88,9 @@ func (h *connectHandler) checkReadiness(ctx context.Context, scenario string, su
 		"jq":   "baseline tool required to inspect JSON command output",
 	}
 	for _, surface := range surfaces {
+		if isMissingSurface(surface) {
+			continue
+		}
 		switch normalizedLanguage(surface.GetLanguage()) {
 		case "go":
 			requiredCommands["go"] = "Go runtime required by discovered Go dependency surface"
@@ -137,6 +141,9 @@ func (h *connectHandler) checkReadiness(ctx context.Context, scenario string, su
 	}
 
 	for _, surface := range surfaces {
+		if isMissingSurface(surface) {
+			continue
+		}
 		switch normalizedLanguage(surface.GetLanguage()) {
 		case "go":
 			findings = append(findings, h.checkGoSurface(ctx, runner, scenario, surface)...)
@@ -145,4 +152,11 @@ func (h *connectHandler) checkReadiness(ctx context.Context, scenario string, su
 		}
 	}
 	return findings, commands
+}
+
+// Code Facts reports the conventional api, cli, runtime, and ui slots even
+// when a slot is absent. A missing slot is evidence that there is no surface
+// to validate, not an unsupported language surface.
+func isMissingSurface(surface *healthv1.DependencyHealthSurface) bool {
+	return surface != nil && strings.EqualFold(strings.TrimSpace(surface.GetStatus()), "missing")
 }

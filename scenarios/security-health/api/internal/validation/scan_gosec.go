@@ -90,6 +90,9 @@ func (g *gosecScanner) Scan(ctx context.Context, scenarioDir string, sub Substra
 				continue
 			}
 			loc := relPath(scenarioDir, issue.File)
+			if isRetainedHistoricalSourceArtifact(loc) || (!filepath.IsAbs(issue.File) && isRetainedHistoricalSourceArtifact(filepath.ToSlash(filepath.Clean(filepath.Join(rel, issue.File))))) {
+				continue
+			}
 			if issue.Line != "" {
 				loc = fmt.Sprintf("%s:%s", loc, strings.SplitN(issue.Line, "-", 2)[0])
 			}
@@ -114,6 +117,31 @@ func (g *gosecScanner) Scan(ctx context.Context, scenarioDir string, sub Substra
 		return nil, lastErr
 	}
 	return findings, nil
+}
+
+// isRetainedHistoricalSourceArtifact identifies immutable source snapshots
+// stored as evidence under the repository's delivery-reliability research
+// archive. These copies should remain in source inventories and secret scans,
+// but their historical SAST findings are not current scenario advisories.
+func isRetainedHistoricalSourceArtifact(path string) bool {
+	clean := filepath.ToSlash(filepath.Clean(filepath.FromSlash(path)))
+	for strings.HasPrefix(clean, "../") {
+		clean = strings.TrimPrefix(clean, "../")
+	}
+	const prefix = "docs/internal/delivery-reliability-research/sources/"
+	if !strings.HasPrefix(clean, prefix) {
+		return false
+	}
+	parts := strings.Split(strings.TrimPrefix(clean, prefix), "/")
+	if len(parts) < 3 || parts[0] == "" || parts[len(parts)-1] == "" {
+		return false
+	}
+	for _, part := range parts[1 : len(parts)-1] {
+		if part == "bytes" {
+			return true
+		}
+	}
+	return false
 }
 
 func goPackagePatterns(sub Substrate, moduleDir string) []string {

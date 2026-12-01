@@ -15,7 +15,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	sttconnect "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt/stt_v1connect"
 	"log"
 	"log/slog"
 	"net/http"
@@ -30,6 +29,7 @@ import (
 	"github.com/vrooli/vrooli/packages/credential-authority-go/eventpublishing"
 
 	"github.com/vrooli/api-core/authn"
+	"github.com/vrooli/api-core/localhttp"
 
 	"swarm-manager/handlers/audio_admin"
 	"swarm-manager/handlers/audio_runtime"
@@ -93,6 +93,7 @@ import (
 	"github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
 	searchregister "github.com/vrooli/searchregister-go"
+	sttconnect "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt/stt_v1connect"
 	_ "modernc.org/sqlite"
 )
 
@@ -292,20 +293,6 @@ func firstNonEmpty(values ...string) string {
 
 type executionSnapshotLister struct {
 	svc *execution.Service
-}
-
-// fileRootPath is the single request-scoped file path seam for mutating API
-// surfaces. It is deliberately context-aware: the test-mode middleware marks
-// the request and RoutedRoots.Pick(ctx, class) then selects the leased root.
-func fileRootPath(ctx context.Context, roots *filerouting.RoutedRoots, class storage.Class, rel string) (string, error) {
-	if roots == nil {
-		return "", fmt.Errorf("routed file roots are unavailable")
-	}
-	root, err := roots.Pick(ctx, class)
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(root, rel), nil
 }
 
 func (l executionSnapshotLister) List(ctx context.Context, filters execution.ListFilters) ([]execution.Record, error) {
@@ -628,12 +615,12 @@ func (s *Server) registerAISearchRoutes(backlogHandler *backlog.Handler) {
 // service is currently the only Connect-RPC surface in swarm-manager;
 // see docs/internal/PROBLEMS.md for the residual REST drift.
 func (s *Server) registerDiscoveryRoutes() {
-	discovery.RegisterRoutes(s.router, newAudioToolsResolverAdapter(s), nil)
+	discovery.RegisterRoutes(s.router, newAudioToolsResolverAdapter(s), audioToolsFeatureResolverAdapter{}, nil)
 }
 
 // registerAudioRoutes mounts the swarm-manager-owned AudioAdminService +
 // AudioRuntimeService Connect handlers (delegating to internal/audioports)
-// plus a same-origin Connect bidi proxy for streaming STT.
+// plus the browser WebSocket and native Connect streaming STT proxies.
 func (s *Server) registerAudioRoutes() {
 	audio_admin.RegisterRoutes(s.router, audio_admin.Deps{
 		StreamConfig:    s.streamConfigAdmin,
@@ -650,6 +637,7 @@ func (s *Server) registerAudioRoutes() {
 	})
 	if s.audioToolsResolver != nil {
 		s.router.Handle(sttconnect.STTServiceTranscribeStreamProcedure, newVoiceConnectProxy(s.audioToolsResolver))
+		s.router.Handle(voiceWebSocketPath, apihttp.NewFixedWebSocketProxy(s.audioToolsResolver.Resolve, audioToolsVoiceWebSocketPath, apihttp.MatchesWebSocketOrigin))
 	}
 }
 
@@ -1145,13 +1133,11 @@ func (s *Server) registerAgentSessionRoutes(dataRoot, scenarioRoot string) {
 		panic(fmt.Sprintf("migrate legacy agent session data: %v", err))
 	}
 	sessionStore := agentsessions.NewRoutedFileStore(s.fileRoots)
-	var ledger *sourceledger.Client
-	ledger, err := sourceledger.New(context.Background())
-	if err != nil {
-		slog.Warn("source-ledger unavailable at agent-session startup; sessions will use continuity fallback", "err", err)
-	} else {
+	ledger := sourceledger.New()
+	if localhttp.Supported {
+		installationLedger := sourceledger.NewInstallation()
 		for _, scope := range []string{"session:meta-orchestration", "session:swarm-operations"} {
-			if ensureErr := ledger.EnsureScope(context.Background(), scope, "Swarm Manager "+scope, sourceledger.SessionScopeFacets(scope)); ensureErr != nil {
+			if ensureErr := installationLedger.EnsureScope(context.Background(), scope, "Swarm Manager "+scope, sourceledger.SessionScopeFacets(scope)); ensureErr != nil {
 				slog.Warn("source-ledger session scope provisioning failed", "scope", scope, "err", ensureErr)
 			}
 		}

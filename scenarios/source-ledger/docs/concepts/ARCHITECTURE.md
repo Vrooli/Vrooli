@@ -114,9 +114,9 @@ internal docs record decisions and test seams; reference docs describe APIs.
 
 ## Corpus access and release
 
-The OS-private ingress supplies the installation owner for personal corpora.
-The network ingress verifies each human or delegated agent before checking
-the corpus snapshot. A browser request forwarded by a loopback reverse proxy
+Personal corpora are open by default. With `VROOLI_MEMORY_TEAM_ACCESS=true`,
+the OS-private ingress supplies the installation owner and network ingress
+verifies each human or delegated agent before checking the corpus snapshot. A browser request forwarded by a loopback reverse proxy
 arrives through network ingress. The local browser handoff carries its own
 short-lived authorization for personal content reads and appends.
 

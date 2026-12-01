@@ -460,6 +460,25 @@ func TestCheckKeepsEachUnreadableTargetsOwnCause(t *testing.T) {
 	}
 }
 
+func TestCheckKeepsMissingSourceSeparateFromDestination(t *testing.T) {
+	locator := filepath.Join(t.TempDir(), "missing")
+	r := Check(context.Background(), Input{
+		Plan:         Plan{TargetIDs: []string{"t"}, DestinationIDs: []string{"d"}},
+		Targets:      targetLookup{targets: map[string]Target{"t": {ID: "t", Kind: sources.KindFilesystem, Locator: locator}}},
+		Destinations: destLookup{destinations: map[string]Destination{"d": {ID: "d", Name: "local", BackendKind: "filesystem", Location: "/mnt/local"}}},
+		Engine:       &engineFake{},
+		Sources:      sources.NewRegistry(&captureFake{kind: sources.KindFilesystem}),
+		CheckSourcePaths: true,
+	})
+	cause, blocked := r.BlockedTargets["t"]
+	if !blocked || cause.Code != failures.SourceMissing || cause.Category != failures.CategorySource || cause.Scope != failures.ScopeTarget {
+		t.Fatalf("blocked target cause = %+v, want a missing source", cause)
+	}
+	if len(r.BlockedDestinations) != 0 {
+		t.Fatalf("missing source blocked its destination: %+v", r.BlockedDestinations)
+	}
+}
+
 func TestCheckBlocksOnlyTheUnreadableTargetNotTheDestination(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("permission denial cannot be produced as root")

@@ -231,6 +231,31 @@ describe("ApiClient", () => {
     });
   });
 
+  it("aborts before passing a pre-aborted caller signal to fetch", async () => {
+    const caller = new AbortController();
+    caller.abort();
+    fetchMock.mockImplementation((_url, init?: RequestInit) => {
+      if (init?.signal?.aborted) {
+        return Promise.reject(new DOMException("The operation was aborted.", "AbortError"));
+      }
+      return Promise.resolve({
+        ok: true,
+        headers: new Headers({ "content-type": "application/json" }),
+        json: () => Promise.resolve({ data: "unexpected request" }),
+      });
+    });
+
+    const client = new ApiClient("http://localhost:15000", 5000);
+
+    await expect(client.get("/test", { signal: caller.signal })).rejects.toMatchObject({
+      name: "AbortError",
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://localhost:15000/test",
+      expect.objectContaining({ signal: expect.objectContaining({ aborted: true }) }),
+    );
+  });
+
   it("clears timeout on successful response", async () => {
     fetchMock.mockResolvedValue({
       ok: true,

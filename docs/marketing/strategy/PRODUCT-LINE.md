@@ -6,8 +6,8 @@
 
 | Order | Product | Product name origin | Scenario | Status |
 |---|---|---|---|---|
-| 1 | Aquila | The eagle constellation | web-console | Launching 2026-09-17 |
-| 2 | Vega | The brightest star in Lyra | system-monitor | Launched 2026-09-17 |
+| 1 | Aquila | The eagle constellation | web-console | Release not verified |
+| 2 | Vega | The brightest star in Lyra | system-monitor | Release not verified |
 | 3 | Rigel | The blue supergiant in Orion | not yet mapped | Planned |
 | 4 | Mizar | The double star in the Big Dipper | not yet mapped | Planned |
 | 5 | Pan | A moon of Saturn | not yet mapped | Planned |
@@ -15,6 +15,10 @@
 
 Aquila and Vega are mapped to scenarios today. Mapping the remaining names to
 scenarios is operator work and is out of scope for the brand-identity pipeline.
+
+Release status in this table is narrative only. Live release and offer state comes
+from Offer Desk and `~/.vrooli/portfolio/LINES.md`; do not treat this table as a
+launch record.
 
 ## Resolving a scenario to its brand slug and landing route
 

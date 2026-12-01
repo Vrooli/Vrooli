@@ -198,6 +198,11 @@ func checkExternalLink(ctx context.Context, doer Doer, target string, cfg effect
 		return "warn", err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+		// Authentication and bot-denial responses establish that the scanner
+		// cannot verify a destination; they do not establish that it is broken.
+		return "warn", fmt.Errorf("access denied to link probe (status %d)", resp.StatusCode)
+	}
 	if resp.StatusCode >= http.StatusBadRequest {
 		return "fail", fmt.Errorf("status %d", resp.StatusCode)
 	}

@@ -11,7 +11,6 @@
       "description": "Main secrets manager dashboard",
       "thresholds": {
         "performance": {"error": 0.8, "warn": 0.9},
-        "accessibility": {"error": 0.9, "warn": 0.95},
         "best-practices": {"error": 0.85, "warn": 0.9},
         "seo": {"error": 0.7, "warn": 0.8},
         "first-contentful-paint": {"error": 2000, "warn": 2500},

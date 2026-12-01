@@ -27,7 +27,7 @@
 
 import { useState } from "react";
 import { Loader2, X } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { ConfirmDialog } from "../ui/confirm-dialog";
 import { selectors } from "../../consts/selectors";
 import { cn } from "../../lib/utils";
@@ -129,7 +129,7 @@ export function OpsBulkActions({ className }: OpsBulkActionsProps) {
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <Button
-            variant="destructive"
+            variant="danger"
             size="sm"
             disabled={selectionSize === 0 || isBulkStopping}
             onClick={() => setStopSelectedOpen(true)}
@@ -143,7 +143,7 @@ export function OpsBulkActions({ className }: OpsBulkActionsProps) {
               : "Stop selected"}
           </Button>
           <Button
-            variant="destructive"
+            variant="danger"
             size="sm"
             disabled={activeCount === 0 || isBulkStopping}
             onClick={() => setStopAllOpen(true)}

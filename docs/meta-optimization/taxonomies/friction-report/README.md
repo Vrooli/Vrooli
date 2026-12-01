@@ -10,15 +10,13 @@ Cited by:
 
 Universal-source intake: `friction-inbox/*` declares `source_team: "*"` — any team's members may write. The producer-side anchor is the `report-friction` skill (declared in the friction-curator's `external_producers` so the validator's `wildcard_source_misuse` rule stays quiet).
 
-This is the second universal observation flow in the system; the first is `bug-inbox/*` on scenario-qa. See [`docs/scenario-qa/taxonomies/bug-report/README.md`](../../../scenario-qa/taxonomies/bug-report/README.md) for the sister pattern.
-
 ## Topic shape
 
 ```
 friction-inbox/<scope>/<short-slug>
 ```
 
-The producer (the agent invoking `report-friction`) picks the scope from the fixed list below; the curator validates the choice and may reclassify if evidence supports it. There is **no separate classifier skill** — friction-inbox uses deterministic-prefix routing, mirroring bug-inbox's pattern. Routing is 1-to-1 from scope to destination scoped-topic.
+The producer (the agent invoking `report-friction`) picks the scope from the fixed list below; the curator validates the choice and may reclassify if evidence supports it. There is **no separate classifier skill** — friction-inbox uses deterministic-prefix routing, and routes by scope. Routing is 1-to-1 from scope to destination scoped-topic.
 
 ## What is NOT friction (use the right channel instead)
 
@@ -26,9 +24,9 @@ Friction is *system-level capture-leak* — the gap between what the system prom
 
 | Signal | Use this instead | Why |
 |---|---|---|
-| Broken scenario or code behavior — code defects, regressions, prompt confusion, unexpected errors | [`report-bug`](../../../../scenarios/prompt-manager/store/skills/packs/core/report-bug/SKILL.md) — writes to `bug-inbox/*` on scenario-qa | Bugs are defects against documented behavior; friction is gaps in promised capability. Different drainer, different fix layer. |
+| Broken scenario or code behavior — code defects, regressions, prompt confusion, unexpected errors | [Vrooli Memory](../../../../scenarios/vrooli-memory/README.md) with `vrooli-memory remember` | Scenario QA investigates defects using current memory findings and evidence. |
 | Disagreement with an existing decision, plan, or operating contract | Raise a decision in the appropriate context (e.g., `decision-rejection-proposed` for stale decisions, `framework-update` for contract-level disputes) | Disagreement is structural input, not observation. |
-| Capability the system should have but doesn't | The owning member raises a `capability-work` decision (toolchain-validator, run-introspector, or team-agent-optimizer) | Capability gaps are commitments to build new infrastructure, not observations about existing infrastructure. |
+| Capability the system should have but doesn't | Capture the gap with `vrooli-memory remember`. The owning member can raise `capability-work` for a proposed fix. | Recall can group observed gaps before a work decision. |
 | A fix the reporter could just apply right now | Apply the fix directly | Don't file friction reports for things you can fix in five minutes. The whole point of friction reporting is signal that the *system* should change. |
 | Post-hoc deep analysis of a long conversation | [`conversation-friction-analysis`](../../../../scenarios/prompt-manager/store/skills/packs/core/conversation-friction-analysis/SKILL.md) | That skill is for analytic decomposition with timeline + attribution + scoring; `report-friction` is for in-flight observation. |
 
@@ -156,7 +154,6 @@ Reporter and curator may set:
 ## Cross-references
 
 - [`docs/meta-optimization/README.md`](../../README.md) — meta-optimization team's friction-related canon overview.
-- [`docs/scenario-qa/taxonomies/bug-report/README.md`](../../../scenario-qa/taxonomies/bug-report/README.md) — the sister universal observation flow.
 - [`scenarios/prompt-manager/docs/internal/INTAKE_PIPELINE.md`](../../../../scenarios/prompt-manager/docs/internal/INTAKE_PIPELINE.md) — the inbox-router-drain pattern; friction-inbox uses *deterministic-prefix routing* (no classifier skill).
 - [`scenarios/prompt-manager/docs/internal/TOPICS.md`](../../../../scenarios/prompt-manager/docs/internal/TOPICS.md) — registry of every active topic prefix; meta-optimization entries live there.
 - [`scenarios/prompt-manager/docs/internal/TOPICS_SCHEMA.md`](../../../../scenarios/prompt-manager/docs/internal/TOPICS_SCHEMA.md) — schema reference for `topics.json`; documents `source_team: "*"` (universal-source) semantics.

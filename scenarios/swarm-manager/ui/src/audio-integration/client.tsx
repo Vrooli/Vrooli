@@ -17,6 +17,7 @@ import { AudioAdminService } from "@vrooli/proto-types/swarm-manager/v1/audio_ad
 import { AudioRuntimeService } from "@vrooli/proto-types/swarm-manager/v1/audio_runtime/audio_runtime_pb";
 
 import { API_BASE } from "../lib/api-client";
+import type { VoiceCapabilityProbe } from "./hooks/useVoiceCore";
 
 export interface AudioToolsClient {
   audioAdmin: Client<typeof AudioAdminService>;
@@ -36,7 +37,7 @@ export function createAudioToolsClient(options: CreateAudioToolsClientOptions = 
   const transport = options.transport ?? createConnectTransport({ baseUrl });
   return {
     audioAdmin: createClient(AudioAdminService, transport),
-    audioRuntime: createClient(AudioRuntimeService, transport),
+    audioRuntime: createClient(AudioRuntimeService, options.transport ?? createConnectTransport({ baseUrl, useBinaryFormat: true })),
     baseUrl,
   };
 }
@@ -44,6 +45,8 @@ export function createAudioToolsClient(options: CreateAudioToolsClientOptions = 
 interface AudioToolsContextValue {
   client: AudioToolsClient;
   unavailableReason?: string;
+  featureStatus: Record<string, string>;
+  featureReason: Record<string, string>;
 }
 
 const AudioToolsContext = createContext<AudioToolsContextValue | null>(null);
@@ -51,6 +54,8 @@ const AudioToolsContext = createContext<AudioToolsContextValue | null>(null);
 export interface AudioToolsProviderProps {
   client: AudioToolsClient;
   unavailableReason?: string;
+  featureStatus?: Record<string, string>;
+  featureReason?: Record<string, string>;
   children: ReactNode;
 }
 
@@ -59,6 +64,8 @@ export function AudioToolsProvider(props: AudioToolsProviderProps) {
   const value: AudioToolsContextValue = {
     client: props.client,
     unavailableReason: props.unavailableReason,
+    featureStatus: props.featureStatus ?? {},
+    featureReason: props.featureReason ?? {},
   };
   return createElement(AudioToolsContext.Provider, { value }, props.children);
 }
@@ -74,6 +81,32 @@ export function useAudioToolsClient(): AudioToolsClient {
 export function useAudioToolsUnavailableReason(): string | undefined {
   const fromContext = useContext(AudioToolsContext);
   return fromContext?.unavailableReason;
+}
+
+export function useAudioToolsVoiceCapabilityProbe(): {
+  inputAvailable: boolean;
+  inputReason?: string;
+  capabilityCheck: () => Promise<VoiceCapabilityProbe>;
+} {
+  const fromContext = useContext(AudioToolsContext);
+  const input = fromContext?.featureStatus["voice-input"] ?? "unknown";
+  const streaming = fromContext?.featureStatus["voice-streaming"] ?? "unknown";
+  const streamingAvailable = streaming === "available";
+  const inputAvailable = input === "available" || streamingAvailable;
+  const inputReason = inputAvailable ? undefined :
+    fromContext?.featureReason["voice-streaming"] ?? fromContext?.featureReason["voice-input"] ?? `voice_input_${input}`;
+  return {
+    inputAvailable,
+    inputReason,
+    capabilityCheck: async () => {
+      if (!fromContext) return { whisperHealthy: false, streamingAvailable: false, capabilityReason: "audio_tools_unavailable" };
+      return {
+        whisperHealthy: inputAvailable,
+        streamingAvailable,
+        capabilityReason: inputReason,
+      };
+    },
+  };
 }
 
 // =============================================================================

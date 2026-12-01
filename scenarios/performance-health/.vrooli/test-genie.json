@@ -26,7 +26,7 @@
     "unavailable": "skip_without_failing"
   },
   "runnability": {
-    "needsUI": true
+    "needsUIWhenPresent": true
   },
   "docs": {
     "path": "scenarios/test-genie/docs/phases/performance/README.md"

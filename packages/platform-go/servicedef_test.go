@@ -270,7 +270,7 @@ func TestTimerRendersServiceAndTimerUnit(t *testing.T) {
 		t.Fatal(err)
 	}
 	service, ok := artifact.File("vrooli-emergency-watchdog.service")
-	if !ok || !strings.Contains(service.Content, "Type=oneshot\n") || !strings.Contains(service.Content, `ExecStart="/home/u/.vrooli/libexec/vrooli-watchdog" --report-only --request-pressure`) {
+	if !ok || !strings.Contains(service.Content, "Type=oneshot\n") || !strings.Contains(service.Content, `ExecStart="/home/u/.vrooli/libexec/vrooli-watchdog" --report-only --request-pressure --retry-core-start-limits`) {
 		t.Fatalf("service unit wrong:\n%s", service.Content)
 	}
 	if strings.Contains(service.Content, "[Install]") {
@@ -280,7 +280,7 @@ func TestTimerRendersServiceAndTimerUnit(t *testing.T) {
 	if !ok {
 		t.Fatal("timer unit missing")
 	}
-	for _, want := range []string{"OnBootSec=120s", "OnUnitActiveSec=300s", "Persistent=true", "Unit=vrooli-emergency-watchdog.service", "WantedBy=timers.target"} {
+	for _, want := range []string{"OnActiveSec=120s", "OnUnitActiveSec=300s", "Unit=vrooli-emergency-watchdog.service", "WantedBy=timers.target"} {
 		if !strings.Contains(timer.Content, want) {
 			t.Errorf("timer unit missing %s:\n%s", want, timer.Content)
 		}

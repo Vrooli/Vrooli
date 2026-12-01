@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"time"
 )
@@ -157,7 +158,7 @@ func (a *Applier) applyMergeItems(ctx context.Context, sourceRefs []string, spec
 			return fmt.Errorf("merge_items: reload dependent %s: %w", snap.ref, err)
 		}
 		newDeps := retargetDependsOn(item.DependsOn, sourceSet, mergedRef)
-		if stringSlicesEqual(item.DependsOn, newDeps) {
+		if slices.Equal(item.DependsOn, newDeps) {
 			continue
 		}
 		if err := a.store.ValidateDependencies(newDeps); err != nil {

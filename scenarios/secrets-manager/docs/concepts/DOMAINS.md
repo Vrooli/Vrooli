@@ -1,6 +1,5 @@
 # Domains — Secrets Manager
 
-## Purpose Of This Document
 
 This document maps product vocabulary to owning source paths.
 

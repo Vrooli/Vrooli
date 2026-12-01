@@ -283,7 +283,7 @@ func (s *Sweeper) reconcileResolved(ctx context.Context, activeFindings map[stri
 		reason := "Auto-filer finding no longer appears in the configured source; marking this suggestion resolved."
 		if item.Status == backlog.StatusSuggested {
 			if _, err := s.Reconciler.ArchiveItem(ctx, item.Kind, item.Name, reason); err != nil {
-				slog.Warn("autofiler: archive resolved suggestion failed", "item", ItemRef(item), "err", err)
+				slog.Warn("autofiler: archive resolved suggestion failed", "item", backlog.ItemRef(item), "err", err)
 				continue
 			}
 			closed++
@@ -291,7 +291,7 @@ func (s *Sweeper) reconcileResolved(ctx context.Context, activeFindings map[stri
 		}
 		note := "Auto-filer finding no longer appears in the configured source; item was already accepted, so it remains in the normal backlog flow."
 		if _, err := s.Reconciler.AnnotateItem(ctx, item.Kind, item.Name, note); err != nil {
-			slog.Warn("autofiler: annotate resolved accepted item failed", "item", ItemRef(item), "err", err)
+			slog.Warn("autofiler: annotate resolved accepted item failed", "item", backlog.ItemRef(item), "err", err)
 			continue
 		}
 		noted++

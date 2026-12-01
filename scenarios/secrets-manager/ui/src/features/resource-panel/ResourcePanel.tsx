@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { Button } from "../../components/ui/button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 import { SecretDetail } from "./SecretDetail";
 import { VulnerabilityList } from "./VulnerabilityList";
 import type { ResourceDetail, UpdateResourceSecretPayload, ScenarioSecretOverride } from "../../lib/api";

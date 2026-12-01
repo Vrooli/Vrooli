@@ -25,6 +25,7 @@ import (
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/coreactivation"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
+	"github.com/vrooli/vrooli/packages/proto/protogen"
 )
 
 const watchdogImageLimit = 512 << 20
@@ -181,6 +182,13 @@ func updateWatchdogBinaryLocked(ctx context.Context, p paths, source watchdogSou
 			}
 			root = resolved
 		}
+		// Lifecycle setup may replace packages/proto/gen while the watchdog
+		// fingerprints and builds against it. Keep both on the same view.
+		releaseProto, err := protogen.LockGenerationForHome(ctx, p.Home, nil)
+		if err != nil {
+			return fmt.Errorf("lock Proto compatibility view for watchdog build: %w", err)
+		}
+		defer releaseProto()
 		want, err = expectedWatchdogVersion(root)
 		if err != nil {
 			return fmt.Errorf("fingerprint watchdog source: %w", err)

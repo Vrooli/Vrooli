@@ -207,6 +207,37 @@ func TestSQLiteRepositoryPortfolioStatsGroupsPercentilesAndUnattributedRows(t *t
 	require.Equal(t, programsv1.FailureCause_FAILURE_CAUSE_KERNEL_RUNTIME.String(), row.GetTopFailureCause())
 }
 
+func TestSQLiteRepositoryPortfolioStatsReturnsZeroForNoMatchingRuns(t *testing.T) {
+	ctx := context.Background()
+	repo := NewRepository(newProgramsTestDB(t))
+	since := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	want := &PortfolioAggregate{EligibilityExclusions: map[string]int64{
+		"ad_hoc": 0, "test": 0, "replay": 0, "unknown_provenance": 0,
+	}}
+
+	t.Run("empty history", func(t *testing.T) {
+		got, err := repo.PortfolioStats(ctx, PortfolioFilter{Since: since})
+		require.NoError(t, err)
+		require.Equal(t, want, got)
+	})
+
+	// Keep both a recent run for a different scenario and an older run for
+	// the requested scenario so either missing predicate would affect the result.
+	require.NoError(t, repo.Save(ctx, &programsv1.Program{
+		Id: "recent-other", ProgramName: "other.run", CreatedAt: since.Add(time.Hour).Format(time.RFC3339Nano),
+		Provenance: programsv1.Provenance_PROVENANCE_OPERATOR,
+	}))
+	require.NoError(t, repo.Save(ctx, &programsv1.Program{
+		Id: "older-requested", ProgramName: "nutrition-planner.run", CreatedAt: since.Add(-time.Hour).Format(time.RFC3339Nano),
+		Provenance: programsv1.Provenance_PROVENANCE_AGENT, CallerIdentityVerified: true, CallerRunId: "verified",
+	}))
+	t.Run("empty scenario window in populated history", func(t *testing.T) {
+		got, err := repo.PortfolioStats(ctx, PortfolioFilter{Since: since, Scenario: "nutrition-planner"})
+		require.NoError(t, err)
+		require.Equal(t, want, got)
+	})
+}
+
 func TestPortfolioStatsPublishesEligibleDenominatorAndCallerIdentityPartitions(t *testing.T) {
 	ctx := context.Background()
 	created := "2026-08-11T14:00:00Z"

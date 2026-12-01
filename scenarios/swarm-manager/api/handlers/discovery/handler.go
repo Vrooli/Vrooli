@@ -30,7 +30,12 @@ type AudioToolsResolver interface {
 // Deps carries the handler's collaborators.
 type Deps struct {
 	AudioTools AudioToolsResolver
+	Features   AudioToolsFeatureResolver
 	Logger     *log.Logger
+}
+
+type AudioToolsFeatureResolver interface {
+	ResolveFeatures(ctx context.Context, baseURL string) (map[string]string, map[string]string)
 }
 
 // Handler implements vrooli.swarm_manager.v1.discovery.DiscoveryService.
@@ -67,14 +72,25 @@ func (h *Handler) GetAudioToolsEndpoint(ctx context.Context, _ *connect.Request[
 	resp.Available = true
 	resp.BaseUrl = base
 	resp.WsBaseUrl = httpToWS(base)
+	resp.FeatureStatus = map[string]string{"voice-input": "unknown", "voice-streaming": "unknown"}
+	resp.FeatureReason = map[string]string{"voice-input": "feature_status_unavailable", "voice-streaming": "feature_status_unavailable"}
+	if h.deps.Features != nil {
+		if status, reason := h.deps.Features.ResolveFeatures(ctx, base); status != nil {
+			resp.FeatureStatus = status
+			if reason != nil {
+				resp.FeatureReason = reason
+			}
+		}
+	}
 	return connect.NewResponse(resp), nil
 }
 
 // RegisterRoutes mounts the Connect handler on the given mux router.
 // Caller wires the resolver and (optional) logger at construction time.
-func RegisterRoutes(router *mux.Router, resolver AudioToolsResolver, logger *log.Logger) {
+func RegisterRoutes(router *mux.Router, resolver AudioToolsResolver, features AudioToolsFeatureResolver, logger *log.Logger) {
 	path, handler := discoveryconnect.NewDiscoveryServiceHandler(NewHandler(Deps{
 		AudioTools: resolver,
+		Features:   features,
 		Logger:     logger,
 	}))
 	connectx.RegisterServices(router, connectx.ServiceMount{Path: path, Handler: handler})

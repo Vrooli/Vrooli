@@ -82,8 +82,12 @@ type GenerationRecord struct {
 	Lease              GenerationLease          `json:"lease,omitempty"`
 	Points             int                      `json:"points,omitempty"`
 	Bytes              int64                    `json:"bytes,omitempty"`
-	CleanupOutcome     string                   `json:"cleanupOutcome,omitempty"`
-	UpdatedAt          time.Time                `json:"updatedAt"`
+	// QdrantDiskBytes is the collection's disk_data_size observation. It is
+	// reported by Qdrant and does not represent host-filesystem reclaim.
+	QdrantDiskBytes      int64     `json:"qdrantDiskBytes,omitempty"`
+	QdrantDiskBytesKnown bool      `json:"qdrantDiskBytesKnown"`
+	CleanupOutcome       string    `json:"cleanupOutcome,omitempty"`
+	UpdatedAt            time.Time `json:"updatedAt"`
 }
 
 // GenerationCatalog is deliberately an adapter seam. Durable ownership stays
@@ -119,26 +123,34 @@ func DefaultGenerationRetentionPolicy() GenerationRetentionPolicy {
 }
 
 type GenerationInspection struct {
-	Owner              string             `json:"owner"`
-	Namespace          string             `json:"namespace"`
-	Alias              string             `json:"alias"`
-	ActiveCollection   string             `json:"activeCollection"`
-	SnapshotIdentity   string             `json:"snapshotIdentity"`
-	ObservedAt         time.Time          `json:"observedAt"`
-	Generations        []GenerationRecord `json:"generations"`
-	Protected          []string           `json:"protected"`
-	Quarantined        []string           `json:"quarantined"`
-	Eligible           []string           `json:"eligible"`
-	LogicalBytes       int64              `json:"logicalBytes"`
-	PhysicalBytesKnown bool               `json:"physicalBytesKnown"`
+	Owner                string             `json:"owner"`
+	Namespace            string             `json:"namespace"`
+	Alias                string             `json:"alias"`
+	ActiveCollection     string             `json:"activeCollection"`
+	SnapshotIdentity     string             `json:"snapshotIdentity"`
+	ObservedAt           time.Time          `json:"observedAt"`
+	Generations          []GenerationRecord `json:"generations"`
+	Protected            []string           `json:"protected"`
+	Quarantined          []string           `json:"quarantined"`
+	Eligible             []string           `json:"eligible"`
+	LogicalBytes         int64              `json:"logicalBytes"`
+	PhysicalBytesKnown   bool               `json:"physicalBytesKnown"`
+	QdrantDiskBytes      int64              `json:"qdrantDiskBytes"`
+	QdrantDiskBytesKnown bool               `json:"qdrantDiskBytesKnown"`
+	// QdrantDiskBytesLimit is MaxPhysicalBytes from the active retention policy.
+	QdrantDiskBytesLimit int64 `json:"qdrantDiskBytesLimit,omitempty"`
+	// QdrantDiskBytesOverLimit is evaluated only for a complete known aggregate.
+	QdrantDiskBytesOverLimit bool `json:"qdrantDiskBytesOverLimit"`
 }
 
 type GenerationCleanupCandidate struct {
-	GenerationID   string                   `json:"generationId"`
-	CollectionName string                   `json:"collectionName"`
-	State          GenerationLifecycleState `json:"state"`
-	Bytes          int64                    `json:"bytes,omitempty"`
-	Reason         string                   `json:"reason"`
+	GenerationID         string                   `json:"generationId"`
+	CollectionName       string                   `json:"collectionName"`
+	State                GenerationLifecycleState `json:"state"`
+	Bytes                int64                    `json:"bytes,omitempty"`
+	QdrantDiskBytes      int64                    `json:"qdrantDiskBytes,omitempty"`
+	QdrantDiskBytesKnown bool                     `json:"qdrantDiskBytesKnown"`
+	Reason               string                   `json:"reason"`
 }
 
 type GenerationCleanupPlan struct {
@@ -189,7 +201,8 @@ type GenerationLifecycleOwner interface {
 func cleanupSnapshotIdentity(namespace, alias, revision string, records []GenerationRecord) string {
 	ids := make([]string, 0, len(records))
 	for _, record := range records {
-		ids = append(ids, record.CollectionName+":"+string(record.State)+":"+record.UpdatedAt.UTC().Format(time.RFC3339Nano))
+		ids = append(ids, fmt.Sprintf("%s:%s:%s:%t:%d", record.CollectionName, record.State,
+			record.UpdatedAt.UTC().Format(time.RFC3339Nano), record.QdrantDiskBytesKnown, record.QdrantDiskBytes))
 	}
 	sort.Strings(ids)
 	sum := sha256.Sum256([]byte(strings.Join([]string{namespace, alias, revision, strings.Join(ids, "|")}, "|")))

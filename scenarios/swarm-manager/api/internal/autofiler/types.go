@@ -76,7 +76,3 @@ func OpenAutoFiled(items []backlog.BacklogItem) []backlog.BacklogItem {
 	}
 	return out
 }
-
-func ItemRef(item backlog.BacklogItem) string {
-	return string(item.Kind) + "/" + item.Name
-}

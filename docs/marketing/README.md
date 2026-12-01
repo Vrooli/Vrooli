@@ -16,6 +16,7 @@ Use this README first, then choose the module that matches the work:
 |---|---|
 | What work is current, and what is the next action? | `content-desk.board-read` (the instrument; see [§ Instrument](operating/OPERATING_MODEL.md#instrument)) |
 | How does the marketing team operate end to end? | [`operating/OPERATING_MODEL.md`](operating/OPERATING_MODEL.md) |
+| Which marketing does each portfolio line need, and in what order? | [`strategy/PORTFOLIO-MARKETING.md`](strategy/PORTFOLIO-MARKETING.md) |
 | What should Vrooli sound like? | [`strategy/STRATEGY.md`](strategy/STRATEGY.md) |
 | Who is the audience? | [`strategy/AUDIENCES.md`](strategy/AUDIENCES.md) |
 | Which campaign is active? | [`strategy/CAMPAIGNS.md`](strategy/CAMPAIGNS.md) |
@@ -44,7 +45,7 @@ Use this README first, then choose the module that matches the work:
 ## Editing rules
 
 - See [Marketing PoR editing](governance/editing.md) for canon authority, proposal routing and direct-edit limits.
-- **Working observations go to typed team knowledge topics.** Use the most specific topic prefix available (`research-inbox/*`, `marketing-craft-observation/*`, `friction-inbox/*`, `bug-inbox/*`, or `capability-work/*`) and promote only through an owned decision.
+- **Working observations go to typed team knowledge topics.** Use the most specific topic prefix available (`research-inbox/*`, `marketing-craft-observation/*`, `friction-inbox/*` or `capability-work/*`) and promote only through an owned decision. Capture defects and capability gaps with `vrooli-memory remember`.
 - **Use the most specific module.** Add post shapes under `catalogs/post-types/`, reusable writing techniques under `methods/post-techniques/`, directional marketing truth under `strategy/`, classification/routing rules under `taxonomies/`, and supporting proof under `evidence/`.
 - **Operator executes accepted edits.** Commit messages cite the decision id.
 

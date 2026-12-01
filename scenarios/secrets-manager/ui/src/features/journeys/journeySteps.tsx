@@ -1,4 +1,4 @@
-import { Button } from "../../components/ui/button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 import { ShieldCheck, AlertTriangle, KeyRound } from "lucide-react";
 
 export type JourneyId = "orientation" | "configure-secrets" | "fix-vulnerabilities" | "prep-deployment";
@@ -246,7 +246,7 @@ export const buildJourneySteps = (journeyId: JourneyId | null, options: JourneyS
             <Button size="sm" onClick={() => onStartTutorial?.("configure-secrets")}>
               Start guided tutorial
             </Button>
-            <Button size="sm" variant="outline" onClick={() => onNavigateTab?.("resources")}>
+            <Button size="sm" variant="secondary" onClick={() => onNavigateTab?.("resources")} style={({ background: "transparent" })}>
               View Resources tab
             </Button>
           </div>
@@ -286,7 +286,7 @@ export const buildJourneySteps = (journeyId: JourneyId | null, options: JourneyS
             <Button size="sm" onClick={() => onNavigateTab?.("resources")}>
               View resource table
             </Button>
-            <Button size="sm" variant="outline" onClick={() => onOpenResource?.()}>
+            <Button size="sm" variant="secondary" onClick={() => onOpenResource?.()} style={({ background: "transparent" })}>
               Open top blocker
             </Button>
           </div>
@@ -330,10 +330,10 @@ export const buildJourneySteps = (journeyId: JourneyId | null, options: JourneyS
             <Button size="sm" onClick={() => onStartTutorial?.("fix-vulnerabilities")}>
               Start guided tutorial
             </Button>
-            <Button size="sm" variant="outline" onClick={() => onNavigateTab?.("compliance")}>
+            <Button size="sm" variant="secondary" onClick={() => onNavigateTab?.("compliance")} style={({ background: "transparent" })}>
               Open Compliance tab
             </Button>
-            <Button variant="outline" size="sm" onClick={onRefetchVulnerabilities}>
+            <Button variant="secondary" size="sm" onClick={onRefetchVulnerabilities} style={({ background: "transparent" })}>
               Re-run scan
             </Button>
           </div>
@@ -364,7 +364,7 @@ export const buildJourneySteps = (journeyId: JourneyId | null, options: JourneyS
             <Button size="sm" onClick={() => onNavigateTab?.("compliance")}>
               Go to findings table
             </Button>
-            <Button size="sm" variant="outline" onClick={onRefetchVulnerabilities}>
+            <Button size="sm" variant="secondary" onClick={onRefetchVulnerabilities} style={({ background: "transparent" })}>
               Refresh scan results
             </Button>
           </div>
@@ -424,7 +424,7 @@ export const buildJourneySteps = (journeyId: JourneyId | null, options: JourneyS
             <Button size="sm" onClick={() => onStartTutorial?.("prep-deployment")}>
               Start guided tutorial
             </Button>
-            <Button size="sm" variant="outline" onClick={() => onNavigateTab?.("deployment")}>
+            <Button size="sm" variant="secondary" onClick={() => onNavigateTab?.("deployment")} style={({ background: "transparent" })}>
               Open Deployment tab
             </Button>
           </div>
@@ -461,7 +461,7 @@ export const buildJourneySteps = (journeyId: JourneyId | null, options: JourneyS
         <div className="space-y-3 text-sm text-white/70">
           <p>Check the readiness cards for the selected tier. Use the “Open resource workbench” action on blockers.</p>
           <p className="text-xs text-white/60">If blockers remain, switch to the Resources tab to define missing strategies.</p>
-          <Button size="sm" variant="outline" onClick={() => onOpenResource?.()}>
+          <Button size="sm" variant="secondary" onClick={() => onOpenResource?.()} style={({ background: "transparent" })}>
             Open top blocker
           </Button>
         </div>

@@ -9,7 +9,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Loader2, MessageSquare, Wrench, PenLine, Clock, Zap, DollarSign, FileCode, AlertTriangle } from "lucide-react";
 import { Drawer } from "../ui/drawer";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { EvidenceContextSummary } from "./evidence-context-summary";
 import { buildFinalizationContext, cn, hasActionableFinalizationIssues } from "../../lib";
 import { selectors } from "../../consts/selectors";
@@ -251,7 +251,7 @@ export function FollowUpSheet({ isOpen, onClose, execution, reviewRounds, onSucc
       testId={selectors.review.followUpSheet}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={onClose} disabled={isSubmitting}>
+          <Button variant="ghost" data-swarm-outline="true" size="sm" onClick={onClose} disabled={isSubmitting}>
             Cancel
           </Button>
           <Button

@@ -319,6 +319,9 @@ func (r ExecRunner) command(ctx context.Context, args ...string) *exec.Cmd {
 		bin = kopiaBinary
 	}
 	cmd := exec.CommandContext(ctx, bin, args...)
+	if ctx.Done() != nil && len(args) >= 2 && args[0] == "repo" && args[1] == "connect" {
+		configureKopiaConnectProcess(cmd)
+	}
 	if r.RequiredFilesystemUUID != "" {
 		cmd.Env = append(cmd.Environ(), "KOPIA_REQUIRE_FILESYSTEM_UUID="+r.RequiredFilesystemUUID)
 	}

@@ -216,7 +216,7 @@ func TestAgentRoutesRetainGlobalManagementBoundary(t *testing.T) {
 	}
 }
 
-func TestDeclarationsPlanIsVerifiedAgentReadWithoutOpeningReconcileWrites(t *testing.T) {
+func TestDeclarationRoutesRequireVerifiedAgentAtIngress(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		path       string
@@ -246,13 +246,13 @@ func TestDeclarationsPlanIsVerifiedAgentReadWithoutOpeningReconcileWrites(t *tes
 			wantStatus: http.StatusUnauthorized,
 		},
 		{
-			name: "verified agent cannot reconcile declarations",
+			name: "verified agent reaches exact reconciliation authorization",
 			path: apiconnect.AgentManagerServiceReconcileScenarioDeclarationsProcedure,
 			principal: &identity.Principal{
 				Kind: identity.ActorAgent, Subject: "run-1", Verified: true,
 				Scopes: []string{"agent-manager:write"},
 			},
-			wantStatus: http.StatusForbidden,
+			wantStatus: http.StatusNoContent,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

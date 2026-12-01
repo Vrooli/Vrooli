@@ -59,14 +59,14 @@ func (f *Filer) File(ctx context.Context, finding Finding, opts FileOptions) (Fi
 	})
 	if err != nil {
 		if errors.Is(err, backlog.ErrItemExists) {
-			if err := f.ensureGoalTarget(opts.GoalName, ItemRef(item)); err != nil {
+			if err := f.ensureGoalTarget(opts.GoalName, backlog.ItemRef(item)); err != nil {
 				return FileResult{}, err
 			}
 			return FileResult{Created: false, Item: item}, nil
 		}
 		return FileResult{}, err
 	}
-	if err := f.ensureGoalTarget(opts.GoalName, ItemRef(item)); err != nil {
+	if err := f.ensureGoalTarget(opts.GoalName, backlog.ItemRef(item)); err != nil {
 		return FileResult{}, err
 	}
 	return FileResult{Created: true, Item: item}, nil

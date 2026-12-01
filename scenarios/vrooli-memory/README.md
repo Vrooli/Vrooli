@@ -7,13 +7,12 @@ Source Ledger recall provider.
 
 ## Personal and team access
 
-The CLI uses a Unix socket authenticated by the operating system for personal
-memory. From the machine running Vrooli, run `vrooli-memory browser` to open the
-private Memory UI. Open its one-time link and leave the terminal running while
-you use the session. An ordinary Web Console proxy or TCP request needs a
-verified identity and a Source Ledger grant for the requested team scope. The
-private browser session supports personal journal and recall operations. Harness
-and policy administration use the local CLI.
+Memory access is open by default for a personal installation, including the
+ordinary API and browser. Team deployments opt in to access enforcement by
+setting `VROOLI_MEMORY_TEAM_ACCESS=true` for both Vrooli Memory and Source
+Ledger. In that mode, team scopes require verified identities and Source Ledger
+grants; local owner operations use the private Unix socket. The two services
+must use the same setting.
 
 Native harness files keep curated instructions and a managed command for live
 `vrooli-memory recall wake`. Startup replaces previous generated wake snapshots

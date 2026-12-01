@@ -75,6 +75,10 @@ type Capabilities struct {
 	Catalog       CatalogProbe
 	PrivateServer bool
 	HookSurface   HookSurface
+	// SessionPreselect means the interactive CLI accepts `--session <id>` for
+	// an id that does not exist yet and creates the session under that id on
+	// the first prompt, so a launcher can know the native session up front.
+	SessionPreselect bool
 }
 
 // FromMajor returns the capability profile for a known major version. Unknown
@@ -83,13 +87,14 @@ type Capabilities struct {
 func FromMajor(major int) Capabilities {
 	if major >= 2 {
 		return Capabilities{
-			Major:         major,
-			Directory:     DirectoryProcess,
-			Variant:       VariantModelSuffix,
-			SessionTable:  "session_v2",
-			Catalog:       CatalogNone,
-			PrivateServer: true,
-			HookSurface:   HookSurfaceV2,
+			Major:            major,
+			Directory:        DirectoryProcess,
+			Variant:          VariantModelSuffix,
+			SessionTable:     "session_v2",
+			Catalog:          CatalogNone,
+			PrivateServer:    true,
+			HookSurface:      HookSurfaceV2,
+			SessionPreselect: true,
 		}
 	}
 	return Capabilities{

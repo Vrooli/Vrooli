@@ -9,6 +9,7 @@ import (
 // BookBrief is the durable, typed creative request supplied by a book consumer.
 // Its text is preserved verbatim so a caller can recover or revise the intent.
 type BookBrief struct {
+	CPUOnly             bool                    `json:"cpu_only,omitempty"`
 	SchemaVersion       string                  `json:"schema_version"`
 	Title               string                  `json:"title"`
 	CreativeDirection   string                  `json:"creative_direction"`
@@ -54,18 +55,19 @@ type BookProductionMetadata struct {
 }
 
 type BookGenerationRun struct {
-	Date         string `json:"date"`
-	Model        string `json:"model"`
-	PromptSHA256 string `json:"prompt_sha256"`
-	OutputSHA256 string `json:"output_sha256"`
-	Provider     string `json:"provider,omitempty"`
-	SectionID    string `json:"section_id,omitempty"`
-	CandidateID  string `json:"candidate_id,omitempty"`
-	PartIndex    int    `json:"part_index,omitempty"`
-	Purpose      string `json:"purpose,omitempty"`
-	WordCount    int    `json:"word_count,omitempty"`
-	InputTokens  int    `json:"input_tokens,omitempty"`
-	OutputTokens int    `json:"output_tokens,omitempty"`
+	CPUWorker    CPUWorkerReceipt `json:"cpu_worker,omitzero"`
+	Date         string           `json:"date"`
+	Model        string           `json:"model"`
+	PromptSHA256 string           `json:"prompt_sha256"`
+	OutputSHA256 string           `json:"output_sha256"`
+	Provider     string           `json:"provider,omitempty"`
+	SectionID    string           `json:"section_id,omitempty"`
+	CandidateID  string           `json:"candidate_id,omitempty"`
+	PartIndex    int              `json:"part_index,omitempty"`
+	Purpose      string           `json:"purpose,omitempty"`
+	WordCount    int              `json:"word_count,omitempty"`
+	InputTokens  int              `json:"input_tokens,omitempty"`
+	OutputTokens int              `json:"output_tokens,omitempty"`
 }
 
 // ManuscriptSource is the stable source export consumed by book-system
@@ -107,7 +109,7 @@ func (b BookBrief) Validate() error {
 	if b.ProductionMetadata == nil || strings.TrimSpace(b.ProductionMetadata.Subtitle) == "" || strings.TrimSpace(b.ProductionMetadata.Language) == "" || b.ProductionMetadata.TrimWidthIn <= 0 || b.ProductionMetadata.TrimHeightIn <= 0 || b.ProductionMetadata.MarginIn <= 0 || strings.TrimSpace(b.ProductionMetadata.ContentOrigin) == "" {
 		return ErrInvalidBookBrief
 	}
-	if !validGenerationRuns(b.ProductionMetadata.GenerationRuns) {
+	if !validGenerationRuns(b.ProductionMetadata.GenerationRuns) || hasCPUWorkerReceipt(b.ProductionMetadata.GenerationRuns) {
 		return ErrInvalidBookBrief
 	}
 	if b.EvidenceBoundary != nil {
@@ -135,6 +137,15 @@ func (b BookBrief) Validate() error {
 		}
 	}
 	return nil
+}
+
+func hasCPUWorkerReceipt(runs []BookGenerationRun) bool {
+	for _, run := range runs {
+		if run.CPUWorker != (CPUWorkerReceipt{}) {
+			return true
+		}
+	}
+	return false
 }
 
 func validGenerationRuns(runs []BookGenerationRun) bool {
@@ -241,6 +252,9 @@ func ExportManuscript(doc Document, sectionText map[string]string) (ManuscriptSo
 	}
 	out.FrontMatterIntent = append([]string(nil), doc.BookBrief.FrontMatterIntent...)
 	out.BackMatterIntent = append([]string(nil), doc.BookBrief.BackMatterIntent...)
+	if hasCPUWorkerReceipt(doc.GenerationRuns) {
+		return ManuscriptSource{}, errors.New("CPU worker receipts belong to verified manuscript part runs")
+	}
 	metadata := *doc.BookBrief.ProductionMetadata
 	metadata.GenerationRuns = append(metadata.GenerationRuns, doc.GenerationRuns...)
 	for _, section := range doc.Sections {

@@ -15,7 +15,7 @@
  */
 
 import { AlertCircle, WifiOff, Clock, ServerCrash, RefreshCw } from "lucide-react";
-import { Button } from "./button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { selectors } from "../../consts/selectors";
 import { isApiError } from "../../lib/api-client";
 import { categorizeError, type ErrorCategory } from "../../lib/error-utils";
@@ -183,7 +183,7 @@ export function ErrorState({
       </p>
       {showRetryButton && (
         <Button
-          variant="outline"
+          variant="ghost" data-swarm-outline="true"
           className="mt-4"
           onClick={onRetry}
           data-testid={selectors.error.retryButton}

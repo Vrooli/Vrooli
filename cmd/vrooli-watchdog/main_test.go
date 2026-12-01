@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	platformgo "github.com/vrooli/platform-go"
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/hostpressure"
 	"github.com/vrooli/vrooli/internal/process"
@@ -44,6 +45,35 @@ func TestWatchdogProducerWitnessNamesThisProcessAndValidNativeInvocation(t *test
 				t.Fatal("untrusted native invocation value leaked")
 			}
 		})
+	}
+}
+
+func TestForkStateRequiresTheCurrentBoot(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "fork-state.json")
+	reading := hostpressure.PressureSnapshot{
+		CapturedAt:  time.Date(2026, 11, 30, 18, 40, 0, 0, time.UTC),
+		ForkCounter: hostpressure.NewRead(160000, "test"),
+		Processes:   []hostpressure.Process{{PID: 1, Name: "systemd"}},
+	}
+	saveForkState(path, "first-boot", reading)
+	previous := loadForkState(path, "first-boot")
+	if previous == nil || previous.ForkCounter != reading.ForkCounter || len(previous.Processes) != 1 {
+		t.Fatalf("current boot did not restore counter and parent baseline: %+v", previous)
+	}
+	for _, bootID := range []string{"second-boot", ""} {
+		if previous := loadForkState(path, bootID); previous != nil {
+			t.Fatalf("unrelated boot %q restored baseline: %+v", bootID, previous)
+		}
+	}
+	legacy, err := json.Marshal(forkState{Captured: reading.CapturedAt, Counter: reading.ForkCounter})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, legacy, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if previous := loadForkState(path, "first-boot"); previous != nil {
+		t.Fatalf("legacy baseline with unknown boot was restored: %+v", previous)
 	}
 }
 
@@ -214,6 +244,39 @@ func TestStormProposalNamesTheAgentScope(t *testing.T) {
 	}
 }
 
+func TestCoreUnitLivenessRequiresSustainedFailureOfSameDaemon(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	originalClock := watchdogNow
+	t.Cleanup(func() { watchdogNow = originalClock })
+	now := time.Now()
+	watchdogNow = func() time.Time { return now }
+	units := declaredUnits()
+	first, second := units[0], units[1]
+	states := map[string]platformgo.ServiceState{first: platformgo.ServiceStateFailed, second: platformgo.ServiceStateRunning}
+	sample := func() output {
+		var report output
+		addUnitLivenessFindings(&report, thresholdSource{}, func(unit string) (platformgo.ServiceState, string) {
+			return states[unit], "fixture"
+		})
+		return report
+	}
+	sample()
+	now = now.Add(defaultUnitSustain * time.Second)
+	states[second] = platformgo.ServiceStateStopped
+	if got := sample(); len(got.sustainedUnitsDown) != 1 || got.sustainedUnitsDown[0] != first {
+		t.Fatalf("new failure inherited the previous daemon's window: %+v", got)
+	}
+	states[first] = platformgo.ServiceStateUnknown
+	if got := sample(); !hasFinding(got, "unit-liveness-unread") || len(got.sustainedUnitsDown) != 0 {
+		t.Fatalf("unread manager state granted a recovery action or went unreported: %+v", got)
+	}
+	states[first] = platformgo.ServiceStateFailed
+	now = now.Add(defaultUnitSustain * time.Second)
+	if got := sample(); len(got.sustainedUnitsDown) != 1 || got.sustainedUnitsDown[0] != second {
+		t.Fatalf("unread state did not reset the old sustain window: %+v", got)
+	}
+}
+
 // [REQ:BOOT-RECOVERY-001] The watchdog reads the installed CLI's recorded
 // source root before it looks anywhere else that is not the unit's own
 // environment, and never guesses from its own directory: it is installed
@@ -293,7 +356,7 @@ func TestWatchdogBinaryEscalatesUnitRestartUnderReclaim(t *testing.T) {
 
 	// Sustained finding under saturation: held, with the reason recorded.
 	o = output{Evidence: map[string][]string{}, UnitsDown: []string{"vrooli-runtime-supervisor.service"}, Readings: hostpressure.PressureSnapshot{CPUPressure: hostpressure.NewRead(96, "psi")}}
-	add(&o, "unit-liveness", "declared units are not active", nil)
+	o.sustainedUnitsDown = o.UnitsDown
 	escalateUnitRestarts(&o, thresholds, restart)
 	if len(restarted) != 0 || !hasFinding(o, "unit-restart") || !strings.Contains(strings.Join(o.Findings, " "), "held") {
 		t.Fatalf("saturated host: restarted %v, findings %v", restarted, o.Findings)
@@ -302,7 +365,7 @@ func TestWatchdogBinaryEscalatesUnitRestartUnderReclaim(t *testing.T) {
 	// Sustained finding on an idle host: each down unit is restarted, a
 	// failed restart is a finding, a successful one an action.
 	o = output{Evidence: map[string][]string{}, UnitsDown: []string{"vrooli-runtime-supervisor.service", "vrooli-autoheal.service"}, Readings: hostpressure.PressureSnapshot{CPUPressure: hostpressure.NewUnread("psi", "unread")}}
-	add(&o, "unit-liveness", "declared units are not active", nil)
+	o.sustainedUnitsDown = o.UnitsDown
 	escalateUnitRestarts(&o, thresholds, restart)
 	if len(restarted) != 2 {
 		t.Fatalf("restarted = %v, want both down units", restarted)
@@ -310,7 +373,7 @@ func TestWatchdogBinaryEscalatesUnitRestartUnderReclaim(t *testing.T) {
 	if len(o.Actions) != 1 || !strings.Contains(o.Actions[0], "vrooli-runtime-supervisor.service") {
 		t.Fatalf("actions = %v", o.Actions)
 	}
-	if !strings.Contains(strings.Join(o.Findings, " "), "restart of vrooli-autoheal.service failed") {
+	if !strings.Contains(strings.Join(o.Findings, " "), "start of vrooli-autoheal.service failed") {
 		t.Fatalf("findings = %v, want the failed restart recorded", o.Findings)
 	}
 }

@@ -217,6 +217,5 @@ func (h *SecurityHandlers) VulnerabilityStatus(w http.ResponseWriter, r *http.Re
 		http.Error(w, fmt.Sprintf("failed to update vulnerability: %v", err), http.StatusInternalServerError)
 		return
 	}
-	w.WriteHeader(http.StatusOK)
-	_ = json.NewEncoder(w).Encode(map[string]string{"id": updatedID, "status": status})
+	writeJSON(w, http.StatusOK, map[string]string{"id": updatedID, "status": status})
 }

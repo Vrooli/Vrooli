@@ -26,7 +26,7 @@ import { DetailSection } from "../detail/DetailSection";
 import { AttributionChip } from "../detail/AttributionChip";
 import { NoteEditor } from "../ui/note-editor";
 import { Drawer } from "../ui/drawer";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { BottomSheet } from "../ui/bottom-sheet";
 import { GoalPicker } from "../goals/GoalPicker";
 import { useGoals, useGoalMutations } from "../../surfaces/plan/hooks/useGoals";
@@ -399,7 +399,7 @@ export function BacklogDetailsPanel({
         description="Update this backlog item's markdown description."
         footer={(
           <div className="flex justify-end gap-3">
-            <Button variant="outline" onClick={() => setDescriptionEditorOpen(false)} disabled={isSavingDescription}>Cancel</Button>
+            <Button variant="ghost" data-swarm-outline="true" onClick={() => setDescriptionEditorOpen(false)} disabled={isSavingDescription}>Cancel</Button>
             <Button onClick={() => void saveDescription()} disabled={isSavingDescription}>
               {isSavingDescription ? "Saving..." : "Save description"}
             </Button>
@@ -436,8 +436,8 @@ export function BacklogDetailsPanel({
         description="This removes the explicit target membership; dependencies remain unchanged."
         footer={(
           <div className="flex justify-end gap-3">
-            <Button variant="outline" onClick={() => setGoalPendingDetach(null)} disabled={removeTargets.isPending}>Cancel</Button>
-            <Button variant="destructive" onClick={() => void detachFromGoal()} disabled={removeTargets.isPending}>
+            <Button variant="ghost" data-swarm-outline="true" onClick={() => setGoalPendingDetach(null)} disabled={removeTargets.isPending}>Cancel</Button>
+            <Button variant="danger" onClick={() => void detachFromGoal()} disabled={removeTargets.isPending}>
               {removeTargets.isPending ? "Detaching..." : "Detach"}
             </Button>
           </div>

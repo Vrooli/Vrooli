@@ -1,8 +1,7 @@
 // audio-integration — swarm-manager's audio surface.
 //
-// Calls are made via the same-origin Connect transport to swarm-manager's
-// own AudioAdminService and AudioRuntimeService. The browser never sees
-// audio-tools' host; swarm-manager's API owns the inter-scenario hop.
+// The browser uses Swarm Manager's same-origin Connect RPCs and WebSocket.
+// Swarm Manager owns the inter-scenario hop to Audio Tools.
 // HOST DIFFERENCE: swarm exports its local config/client context and
 // scenario-specific RPC adapters; capture orchestration remains package-owned.
 
@@ -11,8 +10,9 @@ import { openVoiceStream, transcribeAudioWithRetry } from "./api/voice";
 
 export function registerScenarioVoiceTransport(): void {
   registerBrowserVoiceTransport({
+    retainedRoutePolicy: "exact-model",
     openStream: (start, handlers) => openVoiceStream(start, handlers),
-    transcribeRetained: (blob, language) => transcribeAudioWithRetry(blob, 2, language),
+    transcribeRetained: (blob, language, route) => transcribeAudioWithRetry(blob, 2, language, route),
   });
 }
 
@@ -30,6 +30,7 @@ export {
   AudioToolsProvider,
   useAudioToolsClient,
   useAudioToolsUnavailableReason,
+  useAudioToolsVoiceCapabilityProbe,
   getActiveAudioToolsClient,
   setActiveAudioToolsClientForTesting,
 } from "./client";
@@ -119,6 +120,3 @@ export type {
   TTSCoreState,
   TTSCorePlaybackEvent,
 } from "@vrooli/audio-capture-browser";
-
-// Canonical capability + feature slugs for audio-tools (drift-safe via proto enum).
-export { AUDIO_TOOLS_CAPABILITY_SLUG, featureSlug, allFeatureSlugs, AudioToolsFeature } from "./features";

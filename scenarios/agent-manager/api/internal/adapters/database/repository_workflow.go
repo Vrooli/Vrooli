@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"agent-manager/internal/domain"
@@ -51,11 +52,36 @@ func (r workflowRevisionRow) domain() (*domain.WorkflowRevision, error) {
 	return &domain.WorkflowRevision{ID: id, Owner: r.Owner, Key: r.Key, SemanticVersion: r.SemanticVersion, Digest: r.Digest, Definition: definition, SourcePath: r.SourcePath, SourceHash: r.SourceHash, SourceUpdatedAt: r.SourceUpdatedAt.Time(), Active: r.Active, CreatedAt: r.CreatedAt.Time()}, nil
 }
 
-func (r *workflowRepository) ActivateBatch(ctx context.Context, revisions []*domain.WorkflowRevision) error {
+func (r *workflowRepository) ActivateBatch(ctx context.Context, revisions []*domain.WorkflowRevision, requireInactive ...string) error {
 	if len(revisions) == 0 {
 		return nil
 	}
+	return r.activateBatch(ctx, revisions, "", requireInactive)
+}
+
+func (r *workflowRepository) ActivateReplacing(ctx context.Context, revision *domain.WorkflowRevision, expectedActiveDigest string) error {
+	if revision == nil || expectedActiveDigest == "" {
+		return errors.New("workflow revision and expected active digest are required")
+	}
+	return r.activateBatch(ctx, []*domain.WorkflowRevision{revision}, expectedActiveDigest, nil)
+}
+
+func (r *workflowRepository) activateBatch(ctx context.Context, revisions []*domain.WorkflowRevision, expectedActiveDigest string, requireInactive []string) error {
 	return r.db.WithTransaction(ctx, func(tx *Tx) error {
+		if expectedActiveDigest != "" {
+			revision := revisions[0]
+			var active string
+			err := tx.QueryRowContext(ctx, `SELECT digest FROM workflow_revisions WHERE owner = ? AND workflow_key = ? AND active = 1`, revision.Owner, revision.Key).Scan(&active)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
+			if active == revision.Digest {
+				return nil
+			}
+			if active != expectedActiveDigest {
+				return domain.NewValidationErrorWithHint("expectedActiveWorkflowDigest", "active revision changed after review", "Inspect and review the current active revision before reconciling")
+			}
+		}
 		seen := map[string]bool{}
 		for _, revision := range revisions {
 			if revision == nil {
@@ -66,6 +92,16 @@ func (r *workflowRepository) ActivateBatch(ctx context.Context, revisions []*dom
 				return fmt.Errorf("duplicate workflow activation %s", revision.Key)
 			}
 			seen[identity] = true
+			if slices.Contains(requireInactive, revision.Key) {
+				var active string
+				err := tx.QueryRowContext(ctx, `SELECT digest FROM workflow_revisions WHERE owner = ? AND workflow_key = ? AND active = 1`, revision.Owner, revision.Key).Scan(&active)
+				if err == nil {
+					return domain.NewValidationError("workflowStartup", "active revision appeared while preparing first workflow registration")
+				}
+				if !errors.Is(err, sql.ErrNoRows) {
+					return err
+				}
+			}
 			if revision.ID == uuid.Nil {
 				revision.ID = uuid.New()
 			}

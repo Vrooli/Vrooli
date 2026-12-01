@@ -13,7 +13,7 @@
 import { useState, useCallback, useEffect, useMemo, useRef, type MouseEvent, type ReactNode } from "react";
 import { Upload } from "lucide-react";
 import { Popover } from "../ui/popover";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { ErrorState } from "../ui/error-state";
 import { InlineLoadingIndicator } from "../ui/loading-states";
 import { FileTree, type TreeFile } from "../ui/file-tree";
@@ -230,7 +230,7 @@ export function EntityFileBrowser({
             <FileSearchInput fileSearch={fileSearch} onFileSearchChange={setFileSearch} />
           </div>
           <Button
-            variant={showUpload ? "default" : "outline"}
+            variant={showUpload ? "primary" : "ghost"} data-swarm-outline={!showUpload || undefined}
             size="icon"
             className="h-8 w-8 shrink-0"
             onClick={() => setShowUpload(!showUpload)}

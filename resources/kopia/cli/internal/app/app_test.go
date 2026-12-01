@@ -1,8 +1,13 @@
 package app
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
+	storage "github.com/vrooli/vrooli/internal/kopiastorage"
 	"github.com/vrooli/vrooli/resources/kopia/cli/internal/maintenance"
 	"github.com/vrooli/vrooli/resources/kopia/cli/internal/policy"
 	"github.com/vrooli/vrooli/resources/kopia/cli/internal/repo"
@@ -22,6 +27,40 @@ func TestNewBuildsResourceApp(t *testing.T) {
 	}
 }
 
+func TestNewRequiresConsumerFilesystemUUID(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	config := filepath.Join(home, "relocated")
+	t.Setenv("KOPIA_CONFIG_DIR", config)
+	t.Setenv("KOPIA_REQUIRE_FILESYSTEM_UUID", "external-uuid")
+
+	if _, err := New("fp", "ts", ""); err == nil || !strings.Contains(err.Error(), "external-uuid") {
+		t.Fatalf("missing storage policy must fail: %v", err)
+	}
+	if err := os.MkdirAll(config, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writePolicy := func(uuid string) {
+		t.Helper()
+		raw, err := json.Marshal(storage.Policy{FilesystemUUID: uuid, CacheRoot: filepath.Join(home, "cache")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(config, storage.PolicyFilename), raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writePolicy("wrong-uuid")
+	if _, err := New("fp", "ts", ""); err == nil || !strings.Contains(err.Error(), "wrong-uuid") {
+		t.Fatalf("conflicting storage policy must fail: %v", err)
+	}
+	writePolicy("EXTERNAL-UUID")
+	if _, err := New("fp", "ts", ""); err != nil {
+		t.Fatalf("matching storage policy must permit metadata access: %v", err)
+	}
+}
+
 func TestSubcommandSurface(t *testing.T) {
 	a, err := New("fp", "ts", "")
 	if err != nil {
@@ -30,7 +69,7 @@ func TestSubcommandSurface(t *testing.T) {
 	groups := subcommandGroups(a, repo.Service{}, snapshot.Service{}, policy.Service{}, maintenance.Service{})
 
 	want := map[string][]string{
-		"repo":        {"create", "connect", "status", "stats", "list", "disconnect", "delete", "validate", "damage-scan", "cache-probe", "repair-format-plan", "index-recovery-scan", "index-recovery-commit", "orphan-temp-blob-commit", "restore-from-temp", "quarantine-orphan-temp-blob"},
+		"repo":        {"create", "connect", "status", "stats", "list", "inventory-filesystem", "disconnect", "delete", "validate", "damage-scan", "cache-probe", "repair-format-plan", "index-recovery-scan", "index-recovery-commit", "orphan-temp-blob-commit", "restore-from-temp", "quarantine-orphan-temp-blob"},
 		"snapshot":    {"create", "list", "browse", "restore", "verify", "delete"},
 		"policy":      {"set", "show", "list"},
 		"maintenance": {"run", "set"},

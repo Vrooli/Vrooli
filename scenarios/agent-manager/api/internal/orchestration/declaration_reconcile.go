@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -19,6 +20,7 @@ import (
 	"agent-manager/internal/orchestration/obs"
 	"agent-manager/internal/workflowcatalog"
 
+	"github.com/vrooli/api-core/authn"
 	repocontract "github.com/vrooli/repo-contract-go"
 )
 
@@ -34,6 +36,9 @@ const (
 	declarationSourceDir    = ".vrooli/agent-manager/"
 	legacyProfileSourceDir  = ".vrooli/agent-profiles/"
 	legacyWorkflowSourceDir = ".vrooli/agent-workflows/"
+	mathWorkflowKey         = "math-research/prove"
+	mathWorkflowSource      = ".vrooli/agent-manager/prove-workflow.json"
+	mathWorkflowScope       = "scenarios/math-research"
 
 	// agentManagerSelfScenario is the provider scenario that registers its own
 	// declarations. It cannot declare a dependency on itself, so its sources are
@@ -41,6 +46,47 @@ const (
 	// declarations block; the shared validators and ownership rules still apply.
 	agentManagerSelfScenario = "agent-manager"
 )
+
+func (r ReviewedMathWorkflowRevision) AuthorizationTarget() string {
+	return mathWorkflowTargetPrefix + strings.TrimPrefix(r.ActiveDigest, "sha256:") + "/" + strings.TrimPrefix(r.Digest, "sha256:")
+}
+
+func ParseReviewedMathWorkflowTarget(target string) (ReviewedMathWorkflowRevision, bool) {
+	if !strings.HasPrefix(target, mathWorkflowTargetPrefix) || authn.ValidateInteractiveTarget(MathWorkflowReconciliationPolicy, target) != nil {
+		return ReviewedMathWorkflowRevision{}, false
+	}
+	active, reviewed, _ := strings.Cut(strings.TrimPrefix(target, mathWorkflowTargetPrefix), "/")
+	return ReviewedMathWorkflowRevision{ActiveDigest: "sha256:" + active, Digest: "sha256:" + reviewed}, true
+}
+
+// validateMathWorkflowReview verifies the same owner source, scope and catalog
+// baseline as activation, without writing profiles or the workflow catalog.
+func (o *Orchestrator) validateMathWorkflowReview(ctx context.Context, rules []domain.AuthorizationRule) error {
+	for _, rule := range rules {
+		if rule.Policy != MathWorkflowReconciliationPolicy {
+			continue
+		}
+		if len(rule.Targets) != 1 {
+			return domain.NewValidationError("targets", "Math Research workflow review requires one exact replacement")
+		}
+		review, ok := ParseReviewedMathWorkflowTarget(rule.Targets[0])
+		if !ok || review.ActiveDigest == review.Digest {
+			return domain.NewValidationError("targets", "Math Research workflow review requires distinct active and proposed digests")
+		}
+		plan, err := o.ReconcileScenarioDeclarations(ctx, ReconcileScenarioDeclarationsRequest{Scenario: MathResearchScenario, DryRun: true, ReviewedMathWorkflow: &review})
+		if err != nil {
+			return err
+		}
+		if len(plan.WorkflowResults) != 1 || plan.WorkflowsActivated != 1 {
+			detail := "resolved Math Research workflow is not a valid replacement"
+			if len(plan.WorkflowResults) == 1 {
+				detail += ": " + plan.WorkflowResults[0].Message
+			}
+			return domain.NewValidationError("targets", detail)
+		}
+	}
+	return nil
+}
 
 type declarationsConfig struct {
 	Declarations struct {
@@ -215,6 +261,9 @@ func (o *Orchestrator) ReconcileScenarioDeclarations(ctx context.Context, req Re
 	if scenario == "" {
 		return nil, domain.NewValidationErrorWithHint("scenario", "field is required", "Provide the owning scenario slug")
 	}
+	if scope := req.ReviewedMathWorkflow; scope != nil && (scenario != MathResearchScenario || req.ValidateOnly || scope.Digest == "" || scope.ActiveDigest == "") {
+		return nil, domain.NewValidationError("reviewedMathWorkflow", "an exact Math Research workflow replacement is required")
+	}
 	repoRoot, err := config.RepoRoot()
 	if err != nil {
 		return nil, domain.NewConfigInvalidError("repoContract", "failed to resolve repository source", err)
@@ -237,7 +286,33 @@ func (o *Orchestrator) ReconcileScenarioDeclarations(ctx context.Context, req Re
 	if err != nil {
 		return nil, domain.NewConfigInvalidError("serviceManifest", "failed to resolve scenario service manifest", err)
 	}
+	if scope := req.ReviewedMathWorkflow; scope != nil {
+		return o.reconcileReviewedMathWorkflowAt(ctx, scenarioRoot, servicePath, scope, req.DryRun)
+	}
 	return o.reconcileScenarioDeclarationsAt(ctx, scenario, scenarioRoot, servicePath, req.DryRun, req.ValidateOnly)
+}
+
+func (o *Orchestrator) reconcileReviewedMathWorkflowAt(ctx context.Context, scenarioRoot, servicePath string, scope *ReviewedMathWorkflowRevision, preview bool) (*ReconcileScenarioDeclarationsResult, error) {
+	cfg, err := readScenarioDeclarationConfig(servicePath)
+	if err != nil {
+		return nil, err
+	}
+	declared := false
+	for _, source := range cfg.Declarations.Sources {
+		declared = declared || strings.TrimSpace(source) == mathWorkflowSource
+	}
+	if !declared || cfg.Declarations.Reconcile == nil || !*cfg.Declarations.Reconcile {
+		return nil, domain.NewValidationError("declarations", "Math Research prover workflow reconciliation is not enabled in the service manifest")
+	}
+	items, err := o.reconcileDeclaredWorkflows(ctx, MathResearchScenario, scenarioRoot, []string{mathWorkflowSource}, nil, preview, false, scope)
+	if err != nil {
+		return nil, err
+	}
+	result := &ReconcileScenarioDeclarationsResult{Scenario: MathResearchScenario, DryRun: preview}
+	for _, item := range items {
+		result.addWorkflow(item)
+	}
+	return result, nil
 }
 
 // ReconcileSelfDeclarations registers agent-manager's own declaration files at
@@ -259,7 +334,7 @@ func (o *Orchestrator) reconcileSelfDeclarationsAt(ctx context.Context, scenario
 	if err != nil {
 		return nil, err
 	}
-	return o.reconcileDeclarationSources(ctx, agentManagerSelfScenario, scenarioRoot, sources, profileReconcileModeUpdateIfUnmodified, true, dryRun, validateOnly)
+	return o.reconcileDeclarationSources(ctx, agentManagerSelfScenario, scenarioRoot, sources, profileReconcileModeUpdateIfUnmodified, true, dryRun, validateOnly, false)
 }
 
 // listSelfDeclarationSources returns the target-relative paths of every JSON
@@ -288,6 +363,10 @@ func listSelfDeclarationSources(scenarioRoot string) ([]string, error) {
 // reconcileScenarioDeclarationsAt is the path-explicit core so fixtures can
 // exercise the full fan-out without a repository-contract resolution.
 func (o *Orchestrator) reconcileScenarioDeclarationsAt(ctx context.Context, scenario, scenarioRoot, servicePath string, dryRun, validateOnly bool) (*ReconcileScenarioDeclarationsResult, error) {
+	return o.reconcileScenarioDeclarationsWithPolicy(ctx, scenario, scenarioRoot, servicePath, dryRun, validateOnly, false)
+}
+
+func (o *Orchestrator) reconcileScenarioDeclarationsWithPolicy(ctx context.Context, scenario, scenarioRoot, servicePath string, dryRun, validateOnly, preserveActive bool) (*ReconcileScenarioDeclarationsResult, error) {
 	cfg, err := readScenarioDeclarationConfig(servicePath)
 	if err != nil {
 		return nil, err
@@ -300,7 +379,7 @@ func (o *Orchestrator) reconcileScenarioDeclarationsAt(ctx context.Context, scen
 	if profileMode == "" {
 		profileMode = profileReconcileModeUpdateIfUnmodified
 	}
-	return o.reconcileDeclarationSources(ctx, scenario, scenarioRoot, cfg.Declarations.Sources, profileMode, reconcile, dryRun, validateOnly)
+	return o.reconcileDeclarationSources(ctx, scenario, scenarioRoot, cfg.Declarations.Sources, profileMode, reconcile, dryRun, validateOnly, preserveActive)
 }
 
 // reconcileDeclarationSources classifies a source list by schemaVersion and
@@ -308,7 +387,7 @@ func (o *Orchestrator) reconcileScenarioDeclarationsAt(ctx context.Context, scen
 // behind both the config-driven scenario path and the directory-driven
 // self-registration seam, so the two surfaces run identical validators and
 // activation.
-func (o *Orchestrator) reconcileDeclarationSources(ctx context.Context, scenario, scenarioRoot string, sources []string, profileMode string, reconcile, dryRun, validateOnly bool) (*ReconcileScenarioDeclarationsResult, error) {
+func (o *Orchestrator) reconcileDeclarationSources(ctx context.Context, scenario, scenarioRoot string, sources []string, profileMode string, reconcile, dryRun, validateOnly, preserveActive bool) (*ReconcileScenarioDeclarationsResult, error) {
 	result := &ReconcileScenarioDeclarationsResult{Scenario: scenario, DryRun: dryRun, ValidateOnly: validateOnly}
 
 	var profileSources, workflowSources []string
@@ -337,11 +416,17 @@ func (o *Orchestrator) reconcileDeclarationSources(ctx context.Context, scenario
 		return result, nil
 	}
 
+	preview := dryRun || validateOnly
+	plannedProfiles := map[string]bool{}
 	for _, source := range profileSources {
-		result.addProfile(o.reconcileProfileSource(ctx, scenario, scenarioRoot, source, profileMode, dryRun))
+		item := o.reconcileProfileSource(ctx, scenario, scenarioRoot, source, profileMode, preview)
+		result.addProfile(item)
+		if preview && (item.Status == ProfileReconcileStatusCreated || item.Status == ProfileReconcileStatusUpdated) {
+			plannedProfiles[item.ProfileKey] = true
+		}
 	}
 
-	workflowResults, err := o.reconcileDeclaredWorkflows(ctx, scenario, scenarioRoot, workflowSources, dryRun, validateOnly)
+	workflowResults, err := o.reconcileDeclaredWorkflows(ctx, scenario, scenarioRoot, workflowSources, plannedProfiles, preview, preserveActive, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -388,7 +473,7 @@ func (o *Orchestrator) classifyDeclarationSource(scenarioRoot, source string) (s
 // over the workflow-kind sources. All-or-nothing: if any source fails
 // validation every other source is withheld, preserving the catalog's atomic
 // reload semantics.
-func (o *Orchestrator) reconcileDeclaredWorkflows(ctx context.Context, scenario, scenarioRoot string, sources []string, dryRun, validateOnly bool) ([]WorkflowReconcileResult, error) {
+func (o *Orchestrator) reconcileDeclaredWorkflows(ctx context.Context, scenario, scenarioRoot string, sources []string, plannedProfiles map[string]bool, preview, preserveActive bool, reviewed *ReviewedMathWorkflowRevision) ([]WorkflowReconcileResult, error) {
 	if len(sources) == 0 {
 		return nil, nil
 	}
@@ -438,6 +523,12 @@ func (o *Orchestrator) reconcileDeclaredWorkflows(ctx context.Context, scenario,
 			continue
 		}
 		item.WorkflowKey, item.Version, item.Digest, item.Diagnostics = parsed.Definition.Key, parsed.Definition.Version, parsed.Digest, parsed.Diagnostics
+		if reviewed != nil && (item.WorkflowKey != mathWorkflowKey || item.Digest != reviewed.Digest) {
+			return nil, domain.NewValidationErrorWithHint("expectedWorkflowDigest", "Math Research prover declaration differs from the reviewed revision", "Run the declaration plan to inspect the current resolved digest")
+		}
+		if reviewed != nil && !usesMathProverWorkspace(parsed.Definition) {
+			return nil, domain.NewValidationError("reviewedMathWorkflow", "delegated reconciliation requires one protected prover run with writes limited to prover-workspace")
+		}
 		if parsed.Definition.Owner != scenario {
 			item.Diagnostics = append(item.Diagnostics, domain.WorkflowDiagnostic{Code: "ownership", Path: "owner", Message: "owner must match the declaring scenario", Severity: domain.DiagnosticSeverityError})
 		}
@@ -462,11 +553,20 @@ func (o *Orchestrator) reconcileDeclaredWorkflows(ctx context.Context, scenario,
 			results = append(results, item)
 			continue
 		}
+		if reviewed != nil && preview && (active == nil || active.Digest != reviewed.ActiveDigest) {
+			return nil, domain.NewValidationErrorWithHint("expectedActiveWorkflowDigest", "active revision changed after review", "Inspect and review the current active revision before reconciling")
+		}
 		sum := sha256.Sum256(data)
 		revision := &domain.WorkflowRevision{Owner: scenario, Key: parsed.Definition.Key, SemanticVersion: parsed.Definition.Version, Digest: parsed.Digest, Definition: parsed.Definition, SourcePath: source, SourceHash: hex.EncodeToString(sum[:]), SourceUpdatedAt: info.ModTime().UTC(), CreatedAt: o.now().UTC()}
 		if active != nil && active.Digest == revision.Digest {
 			item.Status = WorkflowReconcileUnchanged
 			item.Message = "active revision already matches source"
+			results = append(results, item)
+			continue
+		}
+		if preserveActive && active != nil && scenario == MathResearchScenario && item.WorkflowKey == mathWorkflowKey {
+			item.Status = WorkflowReconcileSkipped
+			item.Message = "active Math Research prover revision is retained pending exact replacement review"
 			results = append(results, item)
 			continue
 		}
@@ -486,7 +586,7 @@ func (o *Orchestrator) reconcileDeclaredWorkflows(ctx context.Context, scenario,
 		known[c.revision.Key] = true
 	}
 	for _, c := range candidates {
-		if diagnostics := o.validateWorkflowTargets(ctx, &c.revision.Definition, known); len(diagnostics) != 0 {
+		if diagnostics := o.validateWorkflowTargets(ctx, &c.revision.Definition, known, plannedProfiles); len(diagnostics) != 0 {
 			results[c.item].Status = WorkflowReconcileFailedValidation
 			results[c.item].Message = "workflow references are invalid"
 			results[c.item].Diagnostics = diagnostics
@@ -501,7 +601,7 @@ func (o *Orchestrator) reconcileDeclaredWorkflows(ctx context.Context, scenario,
 		}
 		return results, nil
 	}
-	if dryRun || validateOnly {
+	if preview {
 		for _, c := range candidates {
 			results[c.item].Message = "validated; catalog not modified"
 		}
@@ -511,7 +611,17 @@ func (o *Orchestrator) reconcileDeclaredWorkflows(ctx context.Context, scenario,
 	for _, c := range candidates {
 		revisions = append(revisions, c.revision)
 	}
-	if err := o.workflows.ActivateBatch(ctx, revisions); err != nil {
+	var err error
+	if reviewed != nil && len(revisions) != 0 {
+		err = o.workflows.ActivateReplacing(ctx, revisions[0], reviewed.ActiveDigest)
+	} else {
+		var requireInactive []string
+		if preserveActive && scenario == MathResearchScenario {
+			requireInactive = []string{mathWorkflowKey}
+		}
+		err = o.workflows.ActivateBatch(ctx, revisions, requireInactive...)
+	}
+	if err != nil {
 		return nil, err
 	}
 	created, activated, unchanged := 0, 0, 0
@@ -527,6 +637,28 @@ func (o *Orchestrator) reconcileDeclaredWorkflows(ctx context.Context, scenario,
 	}
 	obs.Component("workflow-catalog").Info("scenario workflow catalog reconciled", "scenario", scenario, "created", created, "activated", activated, "unchanged", unchanged, "digest_count", len(revisions))
 	return results, nil
+}
+
+func usesMathProverWorkspace(definition domain.WorkflowDefinition) bool {
+	if len(definition.Nodes) != 2 {
+		return false
+	}
+	var run *domain.WorkflowRunNode
+	var end *domain.WorkflowEndNode
+	for _, node := range definition.Nodes {
+		if node.Run != nil {
+			run = node.Run
+		}
+		if node.End != nil {
+			end = node.End
+		}
+	}
+	if run == nil || end == nil || run.ScopePathTemplate != mathWorkflowScope || run.ProjectRootTemplate != "" || run.ProfileKey != "math-research/prover" || run.Force {
+		return false
+	}
+	box := run.SandboxConfig
+	return box != nil && box.Mode == domain.SandboxModeProtected && box.ManualReview && !box.GetAutoApply() && !box.GetApplyOnFailure() &&
+		box.WritePolicy != nil && slices.Equal(box.WritePolicy.Paths, []string{"prover-workspace"})
 }
 
 func countWorkflowFailures(results []WorkflowReconcileResult) int {
@@ -609,7 +741,7 @@ func (o *Orchestrator) reconcileScenarioGuarded(ctx context.Context, scenario, s
 			out.Err = fmt.Sprintf("panic reconciling declarations: %v", r)
 		}
 	}()
-	res, err := o.reconcileScenarioDeclarationsAt(ctx, scenario, scenarioRoot, servicePath, false, false)
+	res, err := o.reconcileScenarioDeclarationsWithPolicy(ctx, scenario, scenarioRoot, servicePath, false, false, true)
 	if err != nil {
 		out.Err = err.Error()
 		return out

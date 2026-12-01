@@ -10,15 +10,6 @@ import (
 	clitest "github.com/vrooli/cli-core/cliapptest"
 )
 
-func newAppT(t *testing.T) *App {
-	t.Helper()
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp: %v", err)
-	}
-	return app
-}
-
 func TestCmdExecutionList_EncodesFiltersAndRendersHuman(t *testing.T) {
 	var gotQuery url.Values
 	clitest.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

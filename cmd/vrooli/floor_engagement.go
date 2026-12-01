@@ -104,7 +104,7 @@ func (r *floorEngagementResolver) MaterializeServingSource(scenario string, info
 		if !ok || !record.SharedSources.Frozen() {
 			return "", fmt.Errorf("floor engagement: %s/%s capture record no longer reports frozen shared sources", scenario, info.Slug)
 		}
-		spec.SharedSources = r.store.SharedSourcesPath(scenario, info.Slug)
+		spec.SharedSources = r.store.SharedSourcesPathForRecord(scenario, info.Slug, record.SharedSources)
 		for _, root := range record.SharedSources.Roots {
 			spec.Frozen = append(spec.Frozen, root.Path)
 		}

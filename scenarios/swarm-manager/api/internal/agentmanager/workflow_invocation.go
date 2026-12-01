@@ -162,14 +162,14 @@ func (s *WorkflowService) CollectWorkflow(ctx context.Context, executionID strin
 	if err != nil {
 		return InvocationCompletion{}, err
 	}
-	if waited.Execution == nil || waited.TimedOut || !terminalWorkflowStatus(waited.Execution.Status) {
+	if waited.Execution == nil || waited.TimedOut || !IsTerminalWorkflowStatus(waited.Execution.Status) {
 		return InvocationCompletion{}, fmt.Errorf("%w: workflow execution is not terminal", ErrWorkflowNotReady)
 	}
 	response, err := s.client.GetWorkflowExecutionResult(ctx, executionID)
 	if err != nil {
 		return InvocationCompletion{}, err
 	}
-	if response.Execution == nil || !terminalWorkflowStatus(response.Execution.Status) {
+	if response.Execution == nil || !IsTerminalWorkflowStatus(response.Execution.Status) {
 		return InvocationCompletion{}, fmt.Errorf("%w: workflow execution is not terminal", ErrWorkflowNotReady)
 	}
 	trace, err := s.client.GetWorkflowExecutionTrace(ctx, executionID)
@@ -207,7 +207,9 @@ func (s *WorkflowService) CancelWorkflow(ctx context.Context, executionID, idemp
 	return connectError(err)
 }
 
-func terminalWorkflowStatus(status domainpb.WorkflowExecutionStatus) bool {
+// IsTerminalWorkflowStatus reports whether the workflow owner has completed
+// execution and its status can be consumed as a terminal result.
+func IsTerminalWorkflowStatus(status domainpb.WorkflowExecutionStatus) bool {
 	switch status {
 	case domainpb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_SUCCEEDED,
 		domainpb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_BLOCKED,
@@ -248,7 +250,7 @@ func (s *WorkflowService) ReviewWorkflowSnapshot(ctx context.Context, executionI
 			return nil, fmt.Errorf("review workflow %s result: %w", pending.id, err)
 		}
 		wf := result.GetExecution()
-		if wf == nil || wf.Id != pending.id || !terminalWorkflowStatus(wf.Status) {
+		if wf == nil || wf.Id != pending.id || !IsTerminalWorkflowStatus(wf.Status) {
 			return nil, fmt.Errorf("review workflow %s has no matching terminal result", pending.id)
 		}
 		if pending.parent == "" {

@@ -20,20 +20,42 @@ type EmbeddingInventoryEntry struct {
 	Metadata             EmbeddingMetadata `json:"metadata"`
 	Distance             string            `json:"distance,omitempty"`
 	PointCount           int64             `json:"point_count"`
+	QdrantDiskBytes      int64             `json:"qdrant_disk_bytes"`
+	QdrantDiskBytesKnown bool              `json:"qdrant_disk_bytes_known"`
 	SentinelPresent      bool              `json:"sentinel_present"`
 	SentinelStatus       string            `json:"sentinel_status"`
 	RecipeIdentityStatus string            `json:"recipe_identity_status"`
-	PhysicalGenerationID string            `json:"physical_generation_id,omitempty"`
+	GenerationIDStatus   string            `json:"generation_identity_status"`
+	PhysicalGenerationID string            `json:"physical_generation_id"`
 	QdrantAliases        []string          `json:"qdrant_aliases,omitempty"`
 	AliasTarget          bool              `json:"alias_target"`
 }
 
+// EmbeddingInventorySummary reports a complete Qdrant disk total only when
+// every inventoried collection supplied a valid disk_data_size observation.
+// The inventory reads collections serially and is not a transactional snapshot.
+type EmbeddingInventorySummary struct {
+	QdrantDiskBytes      int64 `json:"qdrant_disk_bytes"`
+	QdrantDiskBytesKnown bool  `json:"qdrant_disk_bytes_known"`
+}
+
+func SummarizeEmbeddingInventory(entries []EmbeddingInventoryEntry) EmbeddingInventorySummary {
+	metrics := make([]qdrantDiskMetric, 0, len(entries))
+	for _, entry := range entries {
+		metrics = append(metrics, qdrantDiskMetric{bytes: entry.QdrantDiskBytes, known: entry.QdrantDiskBytesKnown})
+	}
+	total, known := summarizeQdrantDiskMetrics(metrics)
+	return EmbeddingInventorySummary{QdrantDiskBytes: total, QdrantDiskBytesKnown: known}
+}
+
 const (
-	SentinelAbsent         = "absent"
-	SentinelIncomplete     = "incomplete"
-	SentinelComplete       = "complete"
-	RecipeIdentityUnknown  = "unknown"
-	RecipeIdentityVerified = "verified"
+	SentinelAbsent             = "absent"
+	SentinelIncomplete         = "incomplete"
+	SentinelComplete           = "complete"
+	RecipeIdentityUnknown      = "unknown"
+	RecipeIdentityVerified     = "verified"
+	GenerationIdentityUnknown  = "unknown"
+	GenerationIdentityObserved = "observed_from_collection_name"
 )
 
 type qdrantCollectionsResponse struct {
@@ -55,7 +77,8 @@ type qdrantAliasesResponse struct {
 
 type qdrantCollectionInfoResponse struct {
 	Result struct {
-		Config struct {
+		DiskDataSize json.RawMessage `json:"disk_data_size"`
+		Config       struct {
 			Params struct {
 				Vectors json.RawMessage `json:"vectors"`
 			} `json:"params"`
@@ -132,6 +155,10 @@ func InventoryQdrantCollections(ctx context.Context, baseURL, apiKey string) ([]
 			return nil, err
 		}
 		entry.PhysicalGenerationID = physicalGenerationID(name)
+		entry.GenerationIDStatus = GenerationIdentityUnknown
+		if entry.PhysicalGenerationID != "" {
+			entry.GenerationIDStatus = GenerationIdentityObserved
+		}
 		entry.QdrantAliases = append([]string(nil), aliasesByCollection[name]...)
 		entry.AliasTarget = len(entry.QdrantAliases) > 0
 		out = append(out, entry)
@@ -175,6 +202,7 @@ func inspectQdrantCollection(ctx context.Context, client *http.Client, baseURL, 
 	if err != nil {
 		return EmbeddingInventoryEntry{}, err
 	}
+	diskBytes, diskBytesKnown := parseInventoryDiskDataSize(info.Result.DiskDataSize)
 	sentinelPresent := payload != nil && payload[metaMarkerKey] == true
 	if sentinelPresent && count > 0 {
 		count-- // the engine sentinel is not a corpus point
@@ -195,10 +223,23 @@ func inspectQdrantCollection(ctx context.Context, client *http.Client, baseURL, 
 		Metadata:             EmbeddingMetadata{Role: role, Model: model, Dimensions: size, PolicySchemaVersion: policy, RecipeID: recipeID, RecipeCanonical: recipeCanonical},
 		Distance:             firstNonEmpty(stringPayload(payload, metaDenseDistanceKey), distance),
 		PointCount:           count,
+		QdrantDiskBytes:      diskBytes,
+		QdrantDiskBytesKnown: diskBytesKnown,
 		SentinelPresent:      sentinelPresent,
 		SentinelStatus:       sentinelStatus,
 		RecipeIdentityStatus: recipeIdentityStatus,
 	}, nil
+}
+
+func parseInventoryDiskDataSize(raw json.RawMessage) (int64, bool) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return 0, false
+	}
+	var size int64
+	if err := json.Unmarshal(raw, &size); err != nil || size < 0 {
+		return 0, false
+	}
+	return size, true
 }
 
 func firstNonEmpty(values ...string) string {

@@ -15,6 +15,15 @@ type stubResolver struct {
 	err error
 }
 
+type stubFeatureResolver struct {
+	status map[string]string
+	reason map[string]string
+}
+
+func (s stubFeatureResolver) ResolveFeatures(context.Context, string) (map[string]string, map[string]string) {
+	return s.status, s.reason
+}
+
 func (s stubResolver) Resolve(ctx context.Context) (string, error) {
 	return s.url, s.err
 }
@@ -78,6 +87,36 @@ func TestGetAudioToolsEndpoint(t *testing.T) {
 			}
 			if msg.UnavailableReason != tc.wantUnavailReson {
 				t.Errorf("unavailable_reason: got %q want %q", msg.UnavailableReason, tc.wantUnavailReson)
+			}
+		})
+	}
+}
+
+func TestGetAudioToolsEndpointCarriesIndependentVoiceFeatures(t *testing.T) {
+	cases := []struct {
+		name          string
+		features      stubFeatureResolver
+		wantInput     string
+		wantStreaming string
+	}{
+		{name: "unrelated optional feature degraded", features: stubFeatureResolver{status: map[string]string{"voice-input": "available", "voice-streaming": "available", "voice-output": "unavailable"}}, wantInput: "available", wantStreaming: "available"},
+		{name: "voice input unavailable", features: stubFeatureResolver{status: map[string]string{"voice-input": "unavailable", "voice-streaming": "unavailable"}, reason: map[string]string{"voice-input": "speech_provider_unavailable"}}, wantInput: "unavailable", wantStreaming: "unavailable"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := NewHandler(Deps{AudioTools: stubResolver{url: "http://audio-tools"}, Features: tc.features})
+			resp, err := h.GetAudioToolsEndpoint(context.Background(), connect.NewRequest(&discoveryv1.GetAudioToolsEndpointRequest{}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !resp.Msg.GetAvailable() {
+				t.Fatal("scenario endpoint should remain available")
+			}
+			if got := resp.Msg.GetFeatureStatus()["voice-input"]; got != tc.wantInput {
+				t.Errorf("voice-input = %q, want %q", got, tc.wantInput)
+			}
+			if got := resp.Msg.GetFeatureStatus()["voice-streaming"]; got != tc.wantStreaming {
+				t.Errorf("voice-streaming = %q, want %q", got, tc.wantStreaming)
 			}
 		})
 	}

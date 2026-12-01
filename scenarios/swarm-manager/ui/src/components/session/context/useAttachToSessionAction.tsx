@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { Button } from "../../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import type { ActionMenuItem } from "../../ui/action-menu";
 import { EntityAttachToSessionSheet, AttachToSessionActionIcon } from "./EntityAttachToSessionSheet";
 import type { SessionContextOption } from "./session-context-refs";

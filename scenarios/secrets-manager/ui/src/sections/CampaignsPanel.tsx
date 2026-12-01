@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Search, ListChecks, ChevronDown, ChevronRight } from "lucide-react";
-import { Button } from "../components/ui/button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 import { HelpDialog } from "../components/ui/HelpDialog";
 import type { CampaignSummary } from "../lib/api";
 
@@ -138,7 +138,7 @@ export const CampaignsPanel = ({
                 />
                 <Search className="pointer-events-none absolute right-3 top-2.5 h-4 w-4 text-white/40" />
               </div>
-              <Button variant="outline" size="sm" onClick={() => setSortDir((dir) => (dir === "asc" ? "desc" : "asc"))}>
+              <Button variant="secondary" size="sm" onClick={() => setSortDir((dir) => (dir === "asc" ? "desc" : "asc"))} style={({ background: "transparent" })}>
                 Sort: {sortDir === "asc" ? "A→Z" : "Z→A"}
               </Button>
             </div>
@@ -215,9 +215,9 @@ export const CampaignsPanel = ({
                         <td className="px-3 py-2">
                           <Button
                             size="sm"
-                            variant={isActive ? "secondary" : "outline"}
+                            variant={isActive ? "secondary" : "secondary"}
                             onClick={() => onSelectScenario(campaign.scenario)}
-                          >
+                           style={(isActive ? undefined : { background: "transparent"})}>
                             {isActive ? "Selected" : "Open"}
                           </Button>
                         </td>

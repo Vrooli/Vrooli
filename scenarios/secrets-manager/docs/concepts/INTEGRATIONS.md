@@ -1,6 +1,5 @@
 # Integrations — Secrets Manager
 
-## Purpose Of This Document
 
 This document describes the external contracts Secrets Manager relies on.
 

@@ -1,6 +1,7 @@
 // INTEROP-CRITICAL: interop-sensitive configuration below — do not remove without checking host-frame embedding.
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
+import { sourceLibraryResolver } from "../../../packages/react-component-library/tooling/resolve-specifier.mjs";
 
 const healthMiddleware = () => {
   const handler = (req: any, res: any, next: () => void) => {
@@ -47,6 +48,7 @@ export default defineConfig(({ mode }) => {
         }
       : {}),
     plugins: [
+      sourceLibraryResolver({ devOnly: true }),
       react(),
       {
         name: "secrets-manager-ui-health",

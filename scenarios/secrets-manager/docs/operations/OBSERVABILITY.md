@@ -1,6 +1,5 @@
 # Observability — Secrets Manager
 
-## Purpose Of This Document
 
 This document describes operator-visible signals without recording secret values.
 

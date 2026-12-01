@@ -21,7 +21,7 @@
 import { Component, type ReactNode } from "react";
 import { AlertTriangle, Home, RefreshCw } from "lucide-react";
 import { isStaleChunkError, reloadForStaleChunk } from "@vrooli/api-base";
-import { Button } from "./button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { ErrorDiagnostics } from "./error-diagnostics";
 import { categorizeError, generateUniqueId } from "../../lib/error-utils";
 
@@ -130,7 +130,7 @@ export class PageErrorBoundary extends Component<PageErrorBoundaryProps, PageErr
                 : "Something went wrong while loading this page. You can try again or navigate to a different section."}
             </p>
             <div className="mt-6 flex justify-center gap-3">
-              <Button variant="outline" onClick={this.handleGoHome}>
+              <Button variant="ghost" data-swarm-outline="true" onClick={this.handleGoHome}>
                 <Home className="mr-2 h-4 w-4" />
                 Go Home
               </Button>

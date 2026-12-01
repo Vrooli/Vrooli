@@ -58,6 +58,8 @@ func AuthorizedRevision(ctx context.Context) (accessRevision, trustRevision int6
 }
 
 type Gate struct {
+	// OpenLocal permits ordinary installation operations without credentials. Team policies still require authorization.
+	OpenLocal         bool
 	SharedUnavailable bool
 	Service           *Service
 	IsPrivate         func(context.Context) bool
@@ -67,7 +69,7 @@ type Gate struct {
 
 // Actor returns the authenticated submitter or the OS-private installation owner.
 func Actor(ctx context.Context) string {
-	if gate := FromContext(ctx); gate != nil && (gate.IsPrivate(ctx) || gate.personalBrowser(ctx)) {
+	if gate := FromContext(ctx); gate != nil && (gate.private(ctx) || gate.personalBrowser(ctx)) {
 		return LocalOwner
 	}
 	if p, ok := identity.PrincipalFromContext(ctx); ok && p.IsVerified() && p.Source != identity.SourceUIFailOpen && p.Source != identity.SourcePersonalLocal {
@@ -118,7 +120,7 @@ func (g *Gate) Middleware(next http.Handler) http.Handler {
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		if database.IsTestMode(r.Context()) {
-			if !g.IsPrivate(r.Context()) {
+			if !g.private(r.Context()) {
 				http.Error(w, "test routing requires private installation ingress", http.StatusForbidden)
 				return
 			}
@@ -127,14 +129,14 @@ func (g *Gate) Middleware(next http.Handler) http.Handler {
 				return
 			}
 		}
-		if g.SharedUnavailable && !g.IsPrivate(r.Context()) && !g.personalBrowser(r.Context()) {
+		if g.SharedUnavailable && !g.private(r.Context()) && !g.personalBrowser(r.Context()) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, _ = w.Write([]byte(`{"code":"unavailable","message":"shared corpus authentication unavailable"}`))
 			return
 		}
 		_, shareable := shared[path]
-		if !shareable && path != publicationGet && path != scopes.ScopesServiceListScopesProcedure && !g.IsPrivate(r.Context()) {
+		if !shareable && path != publicationGet && path != scopes.ScopesServiceListScopesProcedure && !g.private(r.Context()) {
 			// Protocol-aware refusal for Connect clients. The outer gate also
 			// protects auxiliary REST routes and future handlers by default.
 			if strings.HasPrefix(path, "/vrooli.source_ledger.") {
@@ -167,7 +169,7 @@ func intercept(next connect.UnaryFunc) connect.UnaryFunc {
 			if !ok || selector.GetPublicationId() == "" || gate.personalBrowser(ctx) {
 				return nil, connectError(ErrDenied)
 			}
-			if gate.IsPrivate(ctx) {
+			if gate.private(ctx) {
 				return next(ctx, req)
 			}
 			target := "source-ledger:publication/" + selector.GetPublicationId()
@@ -190,20 +192,20 @@ func intercept(next connect.UnaryFunc) connect.UnaryFunc {
 			}
 			return resp, err
 		case publicationPublish, publicationWithdraw:
-			if !gate.IsPrivate(ctx) {
+			if !gate.private(ctx) {
 				if _, err := authn.RequireIndependentHuman(ctx); err != nil {
 					return nil, connectError(ErrDenied)
 				}
 			}
 		case scopes.ScopesServiceGetCorpusAccessProcedure, scopes.ScopesServiceReplaceCorpusAccessProcedure:
-			if !gate.IsPrivate(ctx) {
+			if !gate.private(ctx) {
 				return nil, connectError(ErrDenied)
 			}
 			return next(ctx, req)
 		}
 		if procedure == scopes.ScopesServiceListScopesProcedure {
 			p, _ := identity.PrincipalFromContext(ctx)
-			if !gate.IsPrivate(ctx) && !gate.personalBrowser(ctx) && (!p.IsVerified() || p.Source == identity.SourceUIFailOpen || p.Source == identity.SourcePersonalLocal) {
+			if !gate.private(ctx) && !gate.personalBrowser(ctx) && (!p.IsVerified() || p.Source == identity.SourceUIFailOpen || p.Source == identity.SourcePersonalLocal) {
 				return nil, connectError(ErrIdentityRequired)
 			}
 			return next(ctx, req)
@@ -217,7 +219,7 @@ func intercept(next connect.UnaryFunc) connect.UnaryFunc {
 			return nil, connectError(ErrDenied)
 		}
 		if !shareable {
-			if !gate.IsPrivate(ctx) {
+			if !gate.private(ctx) {
 				return nil, connectError(ErrDenied)
 			}
 			if !scoped {
@@ -299,13 +301,17 @@ func requestScope(msg any) (string, bool) {
 	}
 }
 
+func (g *Gate) private(ctx context.Context) bool {
+	return g.OpenLocal || g.IsPrivate(ctx)
+}
+
 func (g *Gate) personalBrowser(ctx context.Context) bool {
 	return g.IsPersonalBrowser != nil && g.IsPersonalBrowser(ctx)
 }
 
 func (g *Gate) authorize(ctx context.Context, scope, procedure string, permission Permission) (Snapshot, error) {
-	if !g.personalBrowser(ctx) {
-		return g.Service.Authorize(ctx, scope, procedure, permission, g.IsPrivate(ctx))
+	if g.OpenLocal || !g.personalBrowser(ctx) {
+		return g.Service.Authorize(ctx, scope, procedure, permission, g.private(ctx))
 	}
 	if permission != Read && permission != Append {
 		return Snapshot{}, ErrDenied

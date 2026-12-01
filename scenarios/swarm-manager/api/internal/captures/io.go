@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // Failure reason categories for capture classification.
@@ -79,6 +80,12 @@ func (h *Handler) capturesDir() string {
 	return filepath.Join(h.cacheRoot, "captures")
 }
 
+func validCaptureID(id string) bool {
+	return id != "" && id != "." && id != ".." &&
+		!filepath.IsAbs(id) && filepath.Clean(id) == id &&
+		filepath.Base(id) == id && !strings.ContainsAny(id, `/\`)
+}
+
 func (h *Handler) captureDir(id string) string {
 	return filepath.Join(h.capturesDir(), id)
 }
@@ -90,6 +97,9 @@ func (h *Handler) captureSpecPath(id string) string {
 // loadCapture reads the durable capture intake record from disk. Classification
 // results are proposal payloads and are never persisted into the capture.
 func (h *Handler) loadCapture(id string) (*capture, error) {
+	if !validCaptureID(id) {
+		return nil, os.ErrNotExist
+	}
 	data, err := os.ReadFile(h.captureSpecPath(id))
 	if err != nil {
 		return nil, err
@@ -104,6 +114,9 @@ func (h *Handler) loadCapture(id string) (*capture, error) {
 
 // writeCapture writes a capture to disk.
 func (h *Handler) writeCapture(cap *capture) error {
+	if cap == nil || !validCaptureID(cap.ID) {
+		return fmt.Errorf("invalid capture id")
+	}
 	data, err := json.MarshalIndent(cap, "", "  ")
 	if err != nil {
 		return fmt.Errorf("marshal capture: %w", err)

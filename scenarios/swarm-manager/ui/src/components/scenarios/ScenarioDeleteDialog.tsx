@@ -1,5 +1,5 @@
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { ConfirmDialog } from "../ui/confirm-dialog";
 import { InlineLoadingIndicator } from "../ui/loading-states";
 import { Select } from "../ui/select";
@@ -114,7 +114,7 @@ export function ScenarioDeleteDialog({
                       An agent is updating docs to match the implementation. This may take several minutes.
                     </p>
                     <Button
-                      variant="outline"
+                      variant="ghost" data-swarm-outline="true"
                       size="sm"
                       className="mt-1"
                       onClick={onSpecSyncCancel}
@@ -143,13 +143,13 @@ export function ScenarioDeleteDialog({
                     </div>
                     <p className="text-xs text-red-300/80">{specSyncError}</p>
                     <div className="flex gap-2 pt-1">
-                      <Button variant="outline" size="sm" onClick={onSpecSyncRetry}>
+                      <Button variant="ghost" data-swarm-outline="true" size="sm" onClick={onSpecSyncRetry}>
                         Retry
                       </Button>
-                      <Button variant="outline" size="sm" onClick={onArchiveWithoutSync}>
+                      <Button variant="ghost" data-swarm-outline="true" size="sm" onClick={onArchiveWithoutSync}>
                         Archive Without Sync
                       </Button>
-                      <Button variant="outline" size="sm" onClick={onClose}>
+                      <Button variant="ghost" data-swarm-outline="true" size="sm" onClick={onClose}>
                         Cancel
                       </Button>
                     </div>

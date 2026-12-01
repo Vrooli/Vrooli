@@ -218,10 +218,6 @@ func (s *Service) ListTransitions(_ context.Context, req *connect.Request[api.Li
 	return connect.NewResponse(response), nil
 }
 
-func definitionProto(definition transitions.Definition) *domain.Transition {
-	return definitionProtoWithEvidence(definition, nil, nil)
-}
-
 func definitionProtoWithEvidence(definition transitions.Definition, modes map[string]string, evidence map[string]stats.KindRate) *domain.Transition {
 	transition := &domain.Transition{
 		Key: definition.Key, Subject: definition.Subject, Kind: kindProto(definition.Kind),

@@ -72,7 +72,7 @@ and three pointers in the `morning-vision-walk` skill. Each now points at the su
 that actually owns the concept — the honesty-flag vocabulary at the instrument's
 `SETPOINT-MODEL.md`, the open-loop rule at its `COVERAGE-MODEL.md`, and per-team
 reliability targets at the checked-in setpoint. One of those references was already
-broken before this pass: `FRAMEWORK_HEALTH.md` deferred to a `RELIABILITY_TARGETS.md`
+broken before this pass: `FRAMEWORK_HEALTH.md` (since deleted) deferred to a `RELIABILITY_TARGETS.md`
 §"Honesty flags" section that did not exist.
 
 `CROSS_PLATFORM_LEDGER.md` was **deleted on 2026-08-20** in the same pass. Its stated

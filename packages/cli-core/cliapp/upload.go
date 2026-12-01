@@ -80,7 +80,7 @@ func UploadFile(app *ScenarioApp, path string, fields map[string]string, file Up
 		app.HTTPClient.ApplyRequestHeaders(req)
 	}
 
-	client := &http.Client{}
+	client := &http.Client{Transport: app.HTTPClient.Transport()}
 	if app.HTTPClient != nil {
 		client.Timeout = app.HTTPClient.Timeout()
 	}

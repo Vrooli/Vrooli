@@ -9,28 +9,42 @@ import (
 	"github.com/vrooli/api-core/identity"
 )
 
+// MealOrigin pins the Nooch proposal selected when the calendar event was created.
+type MealOrigin struct {
+	WorkspaceID    string `json:"workspace_id"`
+	PlannedDate    string `json:"planned_date"`
+	Slot           string `json:"slot"`
+	Purpose        string `json:"purpose"`
+	PlanRevision   string `json:"plan_revision"`
+	RecipeID       string `json:"recipe_id"`
+	RecipeRevision string `json:"recipe_revision"`
+	MethodID       string `json:"method_id,omitempty"`
+	Timezone       string `json:"timezone"`
+}
+
 // Event is a native calendar entry. All-day dates are civil dates with an
 // exclusive end; timed values are RFC3339 instants interpreted in Timezone.
 type Event struct {
-	ID                 string    `json:"id"`
-	Title              string    `json:"title"`
-	Subject            string    `json:"subject"`
-	Notes              string    `json:"notes"`
-	Availability       string    `json:"availability"`
-	Timezone           string    `json:"timezone"`
-	AllDay             bool      `json:"all_day"`
-	StartDate          string    `json:"start_date"`
-	EndDateExclusive   string    `json:"end_date_exclusive"`
-	StartAt            string    `json:"start_at"`
-	EndAt              string    `json:"end_at"`
-	Provider           string    `json:"provider"`
-	ProviderCalendarID string    `json:"provider_calendar_id"`
-	ProviderEventID    string    `json:"provider_event_id"`
-	OccurrenceID       string    `json:"occurrence_id"`
-	Canceled           bool      `json:"canceled,omitempty"`
-	Revision           int64     `json:"revision"`
-	CreatedAt          time.Time `json:"created_at"`
-	UpdatedAt          time.Time `json:"updated_at"`
+	ID                 string      `json:"id"`
+	Title              string      `json:"title"`
+	Subject            string      `json:"subject"`
+	Notes              string      `json:"notes"`
+	MealOrigin         *MealOrigin `json:"meal_origin,omitempty"`
+	Availability       string      `json:"availability"`
+	Timezone           string      `json:"timezone"`
+	AllDay             bool        `json:"all_day"`
+	StartDate          string      `json:"start_date"`
+	EndDateExclusive   string      `json:"end_date_exclusive"`
+	StartAt            string      `json:"start_at"`
+	EndAt              string      `json:"end_at"`
+	Provider           string      `json:"provider"`
+	ProviderCalendarID string      `json:"provider_calendar_id"`
+	ProviderEventID    string      `json:"provider_event_id"`
+	OccurrenceID       string      `json:"occurrence_id"`
+	Canceled           bool        `json:"canceled,omitempty"`
+	Revision           int64       `json:"revision"`
+	CreatedAt          time.Time   `json:"created_at"`
+	UpdatedAt          time.Time   `json:"updated_at"`
 }
 
 type CreateEventInput struct {

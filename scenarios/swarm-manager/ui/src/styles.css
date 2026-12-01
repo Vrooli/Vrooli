@@ -59,6 +59,76 @@ body {
   color: rgba(var(--slate-50), 1);
 }
 
+/* Preserve the legacy transparent outline buttons while adopting RCL's
+   semantic ghost variant. The marker is only present on former outline
+   call sites; all other ghost controls retain the shared RCL recipe. */
+[data-rcl-control][data-control-variant="ghost"][data-swarm-outline="true"] {
+  border: 1px solid rgba(var(--slate-300), 0.4);
+  color: rgba(var(--slate-50), 1);
+  background: transparent;
+}
+
+[data-rcl-control][data-control-variant="ghost"][data-swarm-outline="true"]:hover:not(:disabled) {
+  background: rgba(var(--slate-900), 0.2);
+}
+
+/* Tailwind call-site classes used to win the local CVA recipe merge. Keep
+   those explicit state/color overrides after the RCL migration too. */
+[data-rcl-control][data-swarm-outline][class~="border-transparent"] {
+  border-color: transparent;
+}
+[data-rcl-control][data-swarm-outline][class~="border-slate-600/40"] {
+  border-color: rgba(var(--slate-600), 0.4);
+}
+[data-rcl-control][data-swarm-outline][class~="border-slate-700/80"] {
+  border-color: rgba(var(--slate-700), 0.8);
+}
+[data-rcl-control][data-swarm-outline][class~="border-red-500/30"] {
+  border-color: rgba(239, 68, 68, 0.3);
+}
+[data-rcl-control][data-swarm-outline][class~="border-amber-500/30"] {
+  border-color: rgba(245, 158, 11, 0.3);
+}
+[data-rcl-control][data-swarm-outline][class~="border-cyan-500/50"] {
+  border-color: rgba(6, 182, 212, 0.5);
+}
+[data-rcl-control][data-swarm-outline][class~="bg-slate-900/45"] {
+  background: rgba(var(--slate-900), 0.45);
+}
+[data-rcl-control][data-swarm-outline][class~="bg-slate-700"] {
+  background: rgba(var(--slate-700), 1);
+}
+[data-rcl-control][data-swarm-outline][class~="text-slate-400"] {
+  color: rgba(var(--slate-400), 1);
+}
+[data-rcl-control][data-swarm-outline][class~="text-slate-100"] {
+  color: rgba(var(--slate-100), 1);
+}
+[data-rcl-control][data-swarm-outline][class~="text-red-300"] {
+  color: rgba(252, 165, 165, 1);
+}
+[data-rcl-control][data-swarm-outline][class~="text-amber-300"] {
+  color: rgba(253, 230, 138, 1);
+}
+[data-rcl-control][data-swarm-outline][class~="text-green-400"] {
+  color: rgba(74, 222, 128, 1);
+}
+[data-rcl-control][data-swarm-outline]:hover:not(:disabled)[class~="hover:bg-red-500/10"] {
+  background: rgba(239, 68, 68, 0.1);
+}
+[data-rcl-control][data-swarm-outline]:hover:not(:disabled)[class~="hover:bg-amber-500/10"] {
+  background: rgba(245, 158, 11, 0.1);
+}
+[data-rcl-control][data-swarm-outline]:hover:not(:disabled)[class~="hover:bg-slate-800/70"] {
+  background: rgba(var(--slate-800), 0.7);
+}
+[data-rcl-control][data-swarm-outline]:hover:not(:disabled)[class~="hover:text-slate-200"] {
+  color: rgba(var(--slate-200), 1);
+}
+[data-rcl-control][data-swarm-outline]:hover:not(:disabled)[class~="hover:text-red-200"] {
+  color: rgba(254, 202, 202, 1);
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

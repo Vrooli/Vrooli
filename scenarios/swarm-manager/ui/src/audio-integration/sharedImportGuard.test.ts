@@ -44,7 +44,6 @@ describe("shared audio substrate boundary", () => {
     const hostSpecific = [
       "api/voice.ts",
       "api/tts.ts",
-      "features.ts",
       "index.ts",
       "voiceCoreServices.ts",
       "hooks/useVoiceCore.ts",

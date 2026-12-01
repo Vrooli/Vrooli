@@ -13,7 +13,9 @@ import (
 	reviewconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/review/review_v1connect"
 )
 
-type fakeReviewConnectServer struct{}
+type fakeReviewConnectServer struct {
+	reviewconnect.UnimplementedReviewServiceHandler
+}
 
 func (fakeReviewConnectServer) Start(_ context.Context, req *connect.Request[reviewv1.StartReviewRequest]) (*connect.Response[reviewv1.StartReviewResponse], error) {
 	if req.Msg.GetScenarioName() != "web-console" {

@@ -72,10 +72,6 @@ const (
 	ProviderTierVrooli      ProviderTier = 3
 )
 
-func providerTierFromProto(p commonv1.ProviderTier) ProviderTier {
-	return ProviderTier(p)
-}
-
 type SpeakerMode int32
 
 const (

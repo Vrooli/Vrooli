@@ -22,7 +22,7 @@ import {
   Sparkles,
   XCircle,
 } from "lucide-react";
-import { Button } from "../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { type ActionMenuItem } from "../components/ui/action-menu";
 import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { DetailPageHeader } from "../components/detail/DetailPageHeader";
@@ -115,7 +115,7 @@ export function ExecutionDetailsPage() {
   const runChecksLabel = execution.finalization ? "Rerun Checks" : "Run Checks";
   const primaryAction = isActive ? (
     <Button
-      variant="destructive"
+      variant="danger"
       size="sm"
       disabled={actionBusy}
       onClick={() => void cancel()}
@@ -125,7 +125,7 @@ export function ExecutionDetailsPage() {
     </Button>
   ) : execution.status === "failed" ? (
     <Button
-      variant="outline"
+      variant="ghost" data-swarm-outline="true"
       size="sm"
       disabled={actionBusy}
       onClick={() => void retry()}
@@ -135,7 +135,7 @@ export function ExecutionDetailsPage() {
     </Button>
   ) : canRunPostRunChecks(execution) ? (
     <Button
-      variant="outline"
+      variant="ghost" data-swarm-outline="true"
       size="sm"
       disabled={actionBusy}
       onClick={() => void triggerReview()}

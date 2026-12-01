@@ -558,6 +558,16 @@ func stageResourceTargetCachedWithBuilder(ctx context.Context, resourceDir, outD
 			return stagedManagedServiceArtifact{}, fmt.Errorf("resolve cache inputs for %s/%s: %w", target.Resource, target.Platform, resolveErr)
 		}
 		for _, step := range acquisitionTarget.Compose {
+			if strings.EqualFold(strings.TrimSpace(step.Kind), "local") {
+				if err := step.Validate(); err != nil {
+					return stagedManagedServiceArtifact{}, fmt.Errorf("validate %s local compose input: %w", target.Resource, err)
+				}
+				digest, hashErr := fileSHA256(filepath.Join(resourceDir, filepath.FromSlash(step.Source)))
+				if hashErr != nil {
+					return stagedManagedServiceArtifact{}, fmt.Errorf("hash %s local compose source %s: %w", target.Resource, step.Source, hashErr)
+				}
+				sourceIdentityParts = append(sourceIdentityParts, "local-source="+step.Source+":"+digest)
+			}
 			if strings.TrimSpace(step.Lockfile) == "" {
 				continue
 			}
@@ -922,7 +932,13 @@ func composeAcquisitionTarget(ctx context.Context, target binaryfetch.Acquisitio
 			return &ComposeStepError{Index: index, Role: step.Role, Kind: step.Kind, Err: err}
 		}
 		record := provenanceStep{Role: step.Role, Kind: step.Kind, Dest: step.Dest, SourceDigest: step.SHA256}
-		if strings.EqualFold(strings.TrimSpace(step.Kind), "python-wheels") {
+		if strings.EqualFold(strings.TrimSpace(step.Kind), "local") {
+			digest, err := fileSHA256(filepath.Join(artifactRoot, filepath.FromSlash(step.Dest)))
+			if err != nil {
+				return &ComposeStepError{Index: index, Role: step.Role, Kind: step.Kind, Err: err}
+			}
+			record.SourceDigest = digest
+		} else if strings.EqualFold(strings.TrimSpace(step.Kind), "python-wheels") {
 			lockfile := filepath.Join(resourceRoot, filepath.FromSlash(step.Lockfile))
 			digest, err := fileSHA256(lockfile)
 			if err != nil {
@@ -991,9 +1007,99 @@ func runComposeStep(ctx context.Context, step binaryfetch.ComposeStep, resourceR
 			return fmt.Errorf("uv wheel resolution failed: %w: %s (command: %s)", err, strings.TrimSpace(string(output)), strings.Join(command.Args, " "))
 		}
 		return nil
+	case "local":
+		return copyLocalComposeFile(ctx, resourceRoot, artifactRoot, step)
 	default:
 		return fmt.Errorf("unsupported compose step kind %q", step.Kind)
 	}
+}
+
+func copyLocalComposeFile(ctx context.Context, resourceRoot, artifactRoot string, step binaryfetch.ComposeStep) error {
+	if err := step.Validate(); err != nil {
+		return err
+	}
+	root, err := filepath.EvalSymlinks(resourceRoot)
+	if err != nil {
+		return fmt.Errorf("resolve local compose resource root: %w", err)
+	}
+	source := filepath.Join(resourceRoot, filepath.FromSlash(step.Source))
+	resolvedSource, err := filepath.EvalSymlinks(source)
+	if err != nil {
+		return fmt.Errorf("resolve local compose source %q: %w", step.Source, err)
+	}
+	relativeSource, err := filepath.Rel(root, resolvedSource)
+	if err != nil || relativeSource == ".." || strings.HasPrefix(relativeSource, ".."+string(filepath.Separator)) || filepath.IsAbs(relativeSource) {
+		return fmt.Errorf("local compose source %q resolves outside resource root", step.Source)
+	}
+	info, err := os.Lstat(source)
+	if err != nil {
+		return fmt.Errorf("inspect local compose source %q: %w", step.Source, err)
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("local compose source %q must be a regular file", step.Source)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	destination := filepath.Join(artifactRoot, filepath.FromSlash(step.Dest))
+	if err := os.MkdirAll(filepath.Dir(destination), mndResourceArtifactsNumberOctal755); err != nil {
+		return err
+	}
+	resolvedArtifactRoot, err := filepath.EvalSymlinks(artifactRoot)
+	if err != nil {
+		return fmt.Errorf("resolve local compose artifact root: %w", err)
+	}
+	resolvedDestinationParent, err := filepath.EvalSymlinks(filepath.Dir(destination))
+	if err != nil {
+		return fmt.Errorf("resolve local compose destination parent: %w", err)
+	}
+	relativeDestinationParent, err := filepath.Rel(resolvedArtifactRoot, resolvedDestinationParent)
+	if err != nil || relativeDestinationParent == ".." || strings.HasPrefix(relativeDestinationParent, ".."+string(filepath.Separator)) || filepath.IsAbs(relativeDestinationParent) {
+		return fmt.Errorf("local compose destination %q resolves outside artifact root", step.Dest)
+	}
+	in, err := os.Open(source)
+	if err != nil {
+		return fmt.Errorf("open local compose source %q: %w", step.Source, err)
+	}
+	defer in.Close()
+	out, err := os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, info.Mode().Perm())
+	if err != nil {
+		return fmt.Errorf("create local compose destination %q: %w", step.Dest, err)
+	}
+	copyErr := func() error {
+		defer out.Close()
+		buffer := make([]byte, 128*1024)
+		for {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			count, readErr := in.Read(buffer)
+			if count > 0 {
+				written, writeErr := out.Write(buffer[:count])
+				if writeErr != nil {
+					return writeErr
+				}
+				if written != count {
+					return io.ErrShortWrite
+				}
+			}
+			if readErr == io.EOF {
+				break
+			}
+			if readErr != nil {
+				return readErr
+			}
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		return out.Chmod(info.Mode().Perm())
+	}()
+	if copyErr != nil {
+		_ = os.Remove(destination)
+		return fmt.Errorf("copy local compose source %q: %w", step.Source, copyErr)
+	}
+	return nil
 }
 
 // flattenComposePrefix removes the conventional single directory emitted by

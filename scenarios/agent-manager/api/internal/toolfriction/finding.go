@@ -423,6 +423,19 @@ func findings(report Report, calls []Call, polled []bool) []Finding {
 			total, base := t.Base(kind)
 			f.Shares = append(f.Shares, Share{Kind: kind, Unit: UnitOf(kind), Cost: cost, Uncapped: sumInt64(runs), Share: shareInt64(cost, total), Base: base})
 		}
+		// A cluster can have run-level calls but no per-kind accounting (for
+		// example, older or partially collected evidence). In that case the
+		// finding's own kind is still the best available denominator.
+		if len(f.Shares) == 0 {
+			cost, _ := Capped(perRun)
+			if cost > 0 {
+				total, base := t.Base(f.Kind)
+				f.Shares = append(f.Shares, Share{Kind: f.Kind, Unit: UnitOf(f.Kind), Cost: cost, Uncapped: sumInt64(perRun), Share: shareInt64(cost, total), Base: base})
+			}
+		}
+		if len(f.Shares) == 0 {
+			return
+		}
 		sort.Slice(f.Shares, func(i, j int) bool {
 			if f.Shares[i].Share != f.Shares[j].Share {
 				return f.Shares[i].Share > f.Shares[j].Share

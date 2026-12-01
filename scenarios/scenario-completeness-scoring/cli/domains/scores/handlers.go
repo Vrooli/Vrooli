@@ -1,10 +1,16 @@
 package scores
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -18,14 +24,137 @@ import (
 // handlers closes over the Connect client so each subcommand has typed API
 // access without re-resolving the base URL.
 type handlers struct {
-	client scoringconnect.ScoreServiceClient
+	client     scoringconnect.ScoreServiceClient
+	httpClient *http.Client
+	baseURL    string
 }
 
 func newHandlers(core *cliapp.ScenarioApp) *handlers {
-	httpClient, baseURL := cliapp.NewConnectHTTPClient(core)
+	httpClient, baseURL := cliapp.NewConnectHTTPClientWithTimeout(core, 45*time.Second)
 	return &handlers{
-		client: scoringconnect.NewScoreServiceClient(httpClient, baseURL),
+		client:     scoringconnect.NewScoreServiceClient(httpClient, baseURL),
+		httpClient: httpClient,
+		baseURL:    baseURL,
 	}
+}
+
+type maturitySearchRequest struct {
+	Query    string `json:"query"`
+	Scenario string `json:"scenario"`
+}
+
+type maturitySearchResponse struct {
+	Query        string                      `json:"query"`
+	Scenario     string                      `json:"scenario"`
+	Source       string                      `json:"source"`
+	Basis        string                      `json:"basis"`
+	Results      []maturitySearchResult      `json:"results"`
+	Degradations []maturitySearchDegradation `json:"degradations"`
+}
+
+type maturitySearchResult struct {
+	ID           string                      `json:"id"`
+	Title        string                      `json:"title"`
+	Score        float64                     `json:"score"`
+	Snippet      string                      `json:"snippet"`
+	Path         string                      `json:"path"`
+	Scenario     string                      `json:"scenario"`
+	Source       string                      `json:"source"`
+	Basis        string                      `json:"basis"`
+	CalculatedAt string                      `json:"calculatedAt"`
+	Digest       string                      `json:"digest"`
+	Maturity     json.RawMessage             `json:"maturity"`
+	Composite    json.RawMessage             `json:"composite"`
+	Freshness    json.RawMessage             `json:"freshness"`
+	Approximate  bool                        `json:"approximate"`
+	Degradations []maturitySearchDegradation `json:"degradations"`
+}
+
+type maturitySearchDegradation struct {
+	Code   string `json:"code"`
+	State  string `json:"state,omitempty"`
+	Reason string `json:"reason"`
+}
+
+// search calls the scenario-scoped owner adapter, preserving its provenance,
+// cached maturity and independent freshness fields in JSON output.
+func (h *handlers) search(ctx cliapp.RunContext) error {
+	query := strings.TrimSpace(ctx.Positional("query"))
+	scenario := strings.TrimSpace(ctx.Positional("scenario"))
+	if query == "" || scenario == "" {
+		return fmt.Errorf("query and one scenario scope are required")
+	}
+	body, err := json.Marshal(maturitySearchRequest{Query: query, Scenario: scenario})
+	if err != nil {
+		return fmt.Errorf("encode maturity search request: %w", err)
+	}
+	endpoint, err := url.JoinPath(h.baseURL, "api/v1/search/scores")
+	if err != nil {
+		return fmt.Errorf("build maturity search endpoint: %w", err)
+	}
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, endpoint, bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("create maturity search request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := h.httpClient.Do(req)
+	if err != nil {
+		return cliapp.WrapAPIError("search cached maturity evidence", err, nil)
+	}
+	defer resp.Body.Close()
+	responseBody, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return fmt.Errorf("read maturity search response: %w", err)
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("search cached maturity evidence: HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(responseBody)))
+	}
+	var result maturitySearchResponse
+	if err := json.Unmarshal(responseBody, &result); err != nil {
+		return fmt.Errorf("decode maturity search response: %w", err)
+	}
+	if ctx.JSON() {
+		return cliapp.PrintReportJSON(ctx.Stdout(), result)
+	}
+	if _, err := fmt.Fprintf(ctx.Stdout(), "Query: %s\nScenario: %s\nEvidence: %s (%s)\n", result.Query, result.Scenario, result.Source, result.Basis); err != nil {
+		return err
+	}
+	if len(result.Results) == 0 {
+		message := "No matching cached maturity evidence; this does not establish a current test pass."
+		if len(result.Degradations) > 0 {
+			message = "Cached maturity evidence is unavailable or degraded; this is not a zero-result finding or a current test pass."
+		}
+		if _, err := fmt.Fprintln(ctx.Stdout(), message); err != nil {
+			return err
+		}
+	}
+	for _, hit := range result.Results {
+		if _, err := fmt.Fprintf(ctx.Stdout(), "\n%s (relevance %.3f)\n%s\nPath: %s\nSnapshot: %s\nDigest: %s\nApproximate: %t\nMaturity: %s\nComposite: %s\nFreshness: %s\n", hit.Title, hit.Score, hit.Snippet, hit.Path, hit.CalculatedAt, hit.Digest, hit.Approximate, prettyJSON(hit.Maturity), prettyJSON(hit.Composite), prettyJSON(hit.Freshness)); err != nil {
+			return err
+		}
+		for _, degradation := range hit.Degradations {
+			if _, err := fmt.Fprintf(ctx.Stdout(), "Evidence degraded (%s/%s): %s\n", degradation.Code, degradation.State, degradation.Reason); err != nil {
+				return err
+			}
+		}
+	}
+	for _, degradation := range result.Degradations {
+		if _, err := fmt.Fprintf(ctx.Stdout(), "Search degraded (%s): %s\n", degradation.Code, degradation.Reason); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func prettyJSON(raw json.RawMessage) string {
+	if len(raw) == 0 || string(raw) == "null" {
+		return "unknown"
+	}
+	var pretty bytes.Buffer
+	if err := json.Indent(&pretty, raw, "", "  "); err != nil {
+		return string(raw)
+	}
+	return pretty.String()
 }
 
 // get calls ScoreService.GetScore. Output routing: --json emits the proto

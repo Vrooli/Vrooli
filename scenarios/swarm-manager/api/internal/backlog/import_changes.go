@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -175,7 +176,7 @@ func (h *Handler) buildUpdateChange(parsed parsedItemSection) (importChange, []s
 	}
 
 	// Compare tags.
-	if parsed.hasTags && !tagsEqual(parsed.tags, existing.Tags) {
+	if parsed.hasTags && !slices.Equal(parsed.tags, existing.Tags) {
 		details = append(details, fmt.Sprintf("tags: [%s] -> [%s]", strings.Join(existing.Tags, ", "), strings.Join(parsed.tags, ", ")))
 		ud.tags = parsed.tags
 		ud.hasTags = true
@@ -300,17 +301,4 @@ func loadSuggestions(path string) ([]suggestion, error) {
 		return nil, fmt.Errorf("failed to parse suggestions.json: %w", err)
 	}
 	return suggestions, nil
-}
-
-// tagsEqual compares two tag slices for equality.
-func tagsEqual(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }

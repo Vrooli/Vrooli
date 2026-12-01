@@ -276,6 +276,21 @@ func TestScanAbsolutePath_WindowsPath(t *testing.T) {
 	}
 }
 
+func TestScanAbsolutePath_IgnoresURLPathsAndSlashSeparatedProse(t *testing.T) {
+	cfg := newCfg()
+	for _, line := range []string{
+		"Avoid arbitrary server-side requests; reject local/private/link-local destinations.",
+		"See https://example.com/home/user/reference for details.",
+	} {
+		var findings []Finding
+		var sum fileMetrics
+		scanAbsolutePath("doc.md", line, line, 1, cfg, &findings, &sum)
+		if sum.AbsoluteHits != 0 || sum.AbsoluteFailures != 0 || len(findings) != 0 {
+			t.Errorf("non-filesystem path in %q was flagged: summary=%+v findings=%+v", line, sum, findings)
+		}
+	}
+}
+
 // --- links -----------------------------------------------------------------
 
 func TestValidateLinks_BrokenLocalLink(t *testing.T) {
@@ -308,6 +323,19 @@ func TestCheckExternalLink_404Fails(t *testing.T) {
 	status, _ := checkExternalLink(context.Background(), doer, "https://example.com/missing", newCfg())
 	if status != "fail" {
 		t.Fatalf("expected fail, got %s", status)
+	}
+}
+
+func TestCheckExternalLink_ForbiddenIsUnverifiedWarning(t *testing.T) {
+	doer := &fakeDoer{resp: map[string]*http.Response{
+		"https://ods.od.nih.gov/HealthInformation/nutrientrecommendations.aspx": {
+			StatusCode: http.StatusForbidden,
+			Body:       io.NopCloser(strings.NewReader("")),
+		},
+	}}
+	status, err := checkExternalLink(context.Background(), doer, "https://ods.od.nih.gov/HealthInformation/nutrientrecommendations.aspx", newCfg())
+	if status != "warn" || err == nil {
+		t.Fatalf("403 means the scanner could not verify the destination, got status=%q err=%v", status, err)
 	}
 }
 

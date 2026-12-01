@@ -11,6 +11,13 @@ import (
 	opencodeversion "github.com/vrooli/vrooli/packages/opencode-version"
 )
 
+// Web Console injects these into every pane it spawns: the pane identity and
+// the root that holds per-pane agent state.
+const (
+	webConsoleSessionIDEnv = "WC_WEB_CONSOLE_SESSION_ID"
+	webConsoleStateRootEnv = "WC_SESSION_STATE_ROOT"
+)
+
 // opencodeSubcommands are the invocations that are not the interactive TUI.
 // The TUI is the default command, and only it rejects the V1 global model flag
 // while requiring a private server for deterministic per-pane behavior.
@@ -41,7 +48,8 @@ func adaptOpenCodeInteractive(agent, path string, args, environment []string) (o
 	if agent != "opencode" || path == "" || !interactiveOpenCode(args) {
 		return args, environment
 	}
-	if openCodeMajor(path) < 2 {
+	caps := opencodeversion.FromMajor(openCodeMajor(path))
+	if !caps.IsV2() {
 		return args, environment
 	}
 	model, rest := extractOpenCodeModel(args)
@@ -52,7 +60,72 @@ func adaptOpenCodeInteractive(agent, path string, args, environment []string) (o
 	if !containsArg(rest, "--standalone") && !containsArg(rest, "--server") {
 		rest = append(rest, "--standalone")
 	}
+	if caps.SessionPreselect {
+		rest = bindOpenCodePaneSession(rest, environment, caps.Major, time.Now())
+	}
 	return rest, environment
+}
+
+// bindOpenCodePaneSession gives a Web Console pane a native session it can be
+// bound to by identity. OpenCode keeps every session in one shared store, so
+// panes in the same directory are indistinguishable by directory and time; a
+// subagent in one pane used to make the next pane ambiguous, and that pane then
+// made every later one ambiguous too. Preselecting the session id and recording
+// it in the pane's state removes the inference entirely.
+//
+// Outside a Web Console pane nothing changes. An operator-chosen `--session`
+// is recorded as-is; `--continue` names no id up front, so it is left to the
+// capture side's directory fallback. A binding that cannot be written leaves
+// the launch unchanged rather than starting a session nobody can find.
+func bindOpenCodePaneSession(args, environment []string, major int, now time.Time) []string {
+	paneID := strings.TrimSpace(environmentValue(environment, webConsoleSessionIDEnv))
+	stateRoot := strings.TrimSpace(environmentValue(environment, webConsoleStateRootEnv))
+	if paneID == "" || stateRoot == "" {
+		return args
+	}
+	selected, continuing := openCodeSessionSelection(args)
+	if continuing {
+		return args
+	}
+	binding := opencodeversion.PaneBinding{ProviderMajor: major, BoundAt: now.UTC(), Source: opencodeversion.PaneBindingSourceExplicit, NativeSessionID: selected}
+	out := args
+	if selected == "" {
+		minted, err := opencodeversion.NewSessionID(now, nil)
+		if err != nil {
+			return args
+		}
+		binding.NativeSessionID = minted
+		binding.Source = opencodeversion.PaneBindingSourceLauncher
+		out = append(append([]string(nil), args...), "--session", minted)
+	}
+	if err := opencodeversion.WritePaneBinding(stateRoot, paneID, binding); err != nil {
+		return args
+	}
+	return out
+}
+
+// openCodeSessionSelection reports the session id the operator named, and
+// whether they asked to continue the last session instead.
+func openCodeSessionSelection(args []string) (selected string, continuing bool) {
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "--":
+			return selected, continuing
+		case arg == "-c" || arg == "--continue":
+			continuing = true
+		case arg == "-s" || arg == "--session":
+			if i+1 < len(args) {
+				selected = strings.TrimSpace(args[i+1])
+				i++
+			}
+		case strings.HasPrefix(arg, "--session="):
+			selected = strings.TrimSpace(strings.TrimPrefix(arg, "--session="))
+		case strings.HasPrefix(arg, "-s="):
+			selected = strings.TrimSpace(strings.TrimPrefix(arg, "-s="))
+		}
+	}
+	return selected, continuing
 }
 
 func interactiveOpenCode(args []string) bool {

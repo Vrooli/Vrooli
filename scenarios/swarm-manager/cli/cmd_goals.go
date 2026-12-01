@@ -110,7 +110,7 @@ func (a *App) cmdGoalsCreate(args []string) error {
 	if strings.TrimSpace(*name) == "" || strings.TrimSpace(*title) == "" {
 		return fmt.Errorf("usage: goals create --name NAME --title TITLE [--targets kind/name,...] [--serves-deliverable NAME]")
 	}
-	result, err := a.goalClient().CreateGoal(context.Background(), connect.NewRequest(&apipb.CreateGoalRequest{Name: *name, Title: *title, Targets: splitCSV(*targets), ServesDeliverable: strings.TrimSpace(*servesDeliverable)}))
+	result, err := a.goalClient().CreateGoal(context.Background(), connect.NewRequest(&apipb.CreateGoalRequest{Name: *name, Title: *title, Targets: cliutil.ParseCSV(*targets), ServesDeliverable: strings.TrimSpace(*servesDeliverable)}))
 	if err != nil {
 		return err
 	}
@@ -232,7 +232,7 @@ func (a *App) cmdGoalsTargets(args []string, command string, add bool) error {
 	if *name == "" || *targets == "" {
 		return fmt.Errorf("usage: %s --name NAME --targets kind/name,...", command)
 	}
-	req := connect.NewRequest(&apipb.UpdateGoalTargetsRequest{Name: *name, Targets: splitCSV(*targets)})
+	req := connect.NewRequest(&apipb.UpdateGoalTargetsRequest{Name: *name, Targets: cliutil.ParseCSV(*targets)})
 	var result *connect.Response[apipb.GoalResponse]
 	var err error
 	if add {
@@ -320,7 +320,7 @@ func (a *App) cmdGoalsMilestoneAssign(args []string) error {
 	if *goal == "" || *milestone == "" || *items == "" {
 		return fmt.Errorf("usage: milestones assign --goal NAME --milestone NAME --items kind/name,...")
 	}
-	result, err := a.goalClient().AssignMilestoneItems(context.Background(), connect.NewRequest(&apipb.UpdateMilestoneItemsRequest{GoalName: *goal, MilestoneName: *milestone, Items: splitCSV(*items)}))
+	result, err := a.goalClient().AssignMilestoneItems(context.Background(), connect.NewRequest(&apipb.UpdateMilestoneItemsRequest{GoalName: *goal, MilestoneName: *milestone, Items: cliutil.ParseCSV(*items)}))
 	if err != nil {
 		return err
 	}
@@ -345,7 +345,7 @@ func (a *App) cmdGoalsMilestoneItems(args []string, command string, assign bool)
 	if *goal == "" || *milestone == "" || *items == "" {
 		return fmt.Errorf("usage: %s --goal NAME --milestone NAME --items kind/name,...", command)
 	}
-	req := connect.NewRequest(&apipb.UpdateMilestoneItemsRequest{GoalName: *goal, MilestoneName: *milestone, Items: splitCSV(*items)})
+	req := connect.NewRequest(&apipb.UpdateMilestoneItemsRequest{GoalName: *goal, MilestoneName: *milestone, Items: cliutil.ParseCSV(*items)})
 	var result *connect.Response[apipb.GoalResponse]
 	var err error
 	if assign {

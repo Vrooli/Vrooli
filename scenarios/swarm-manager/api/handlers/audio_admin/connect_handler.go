@@ -7,6 +7,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"swarm-manager/handlers/audioerrors"
 	"swarm-manager/integrations/audiotools"
 	"swarm-manager/internal/audioports"
 
@@ -35,32 +36,6 @@ func NewConnectHandler(d Deps) *connectHandler {
 	return &connectHandler{deps: d}
 }
 
-// mapErr translates an audioports error to a typed *connect.Error.
-// audio-tools error envelopes have already been normalized in
-// audiotools.NormalizeError before reaching here.
-func mapErr(err error) error {
-	switch {
-	case err == nil:
-		return nil
-	case errors.Is(err, audiotools.ErrTimeout):
-		return connect.NewError(connect.CodeDeadlineExceeded, err)
-	case errors.Is(err, audiotools.ErrUnavailable):
-		return connect.NewError(connect.CodeUnavailable, err)
-	case errors.Is(err, audiotools.ErrFailedPrecondition):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
-	case errors.Is(err, audiotools.ErrInsufficientCredits):
-		return connect.NewError(connect.CodeResourceExhausted, err)
-	case errors.Is(err, audiotools.ErrInvalidArgument):
-		return connect.NewError(connect.CodeInvalidArgument, err)
-	}
-	// Last-resort: pass through *connect.Error untouched, otherwise Internal.
-	var connectErr *connect.Error
-	if errors.As(err, &connectErr) {
-		return connectErr
-	}
-	return connect.NewError(connect.CodeInternal, err)
-}
-
 // -----------------------------------------------------------------------------
 // Stream config
 // -----------------------------------------------------------------------------
@@ -71,7 +46,7 @@ func (h *connectHandler) GetStreamConfig(ctx context.Context, _ *connect.Request
 	}
 	cfg, err := h.deps.StreamConfig.GetStreamConfig(ctx)
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
 	return connect.NewResponse(&audioadminv1.GetStreamConfigResponse{Config: streamConfigToProto(cfg)}), nil
 }
@@ -89,7 +64,7 @@ func (h *connectHandler) UpdateStreamConfig(ctx context.Context, req *connect.Re
 	}
 	cfg, err := h.deps.StreamConfig.UpdateStreamConfig(ctx, mask, streamConfigFromProto(req.Msg.Config))
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
 	return connect.NewResponse(&audioadminv1.UpdateStreamConfigResponse{Config: streamConfigToProto(cfg)}), nil
 }
@@ -104,7 +79,7 @@ func (h *connectHandler) GetWakeWordConfig(ctx context.Context, _ *connect.Reque
 	}
 	cfg, err := h.deps.WakeWord.GetWakeWordConfig(ctx)
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
 	return connect.NewResponse(&audioadminv1.GetWakeWordConfigResponse{Config: wakeWordConfigToProto(cfg)}), nil
 }
@@ -116,7 +91,7 @@ func (h *connectHandler) UpdateWakeWordTemplate(ctx context.Context, req *connec
 	tmpl := wakeWordTemplateFromProto(req.Msg.Template)
 	cfg, err := h.deps.WakeWord.UpdateWakeWordTemplate(ctx, tmpl)
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
 	return connect.NewResponse(&audioadminv1.UpdateWakeWordTemplateResponse{Config: wakeWordConfigToProto(cfg)}), nil
 }
@@ -127,7 +102,7 @@ func (h *connectHandler) DeleteWakeWordTemplate(ctx context.Context, _ *connect.
 	}
 	cfg, err := h.deps.WakeWord.DeleteWakeWordTemplate(ctx)
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
 	return connect.NewResponse(&audioadminv1.DeleteWakeWordTemplateResponse{Config: wakeWordConfigToProto(cfg)}), nil
 }
@@ -142,7 +117,7 @@ func (h *connectHandler) GetSpeakerConfig(ctx context.Context, _ *connect.Reques
 	}
 	cfg, err := h.deps.Speaker.GetSpeakerConfig(ctx)
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
 	return connect.NewResponse(&audioadminv1.GetSpeakerConfigResponse{Config: speakerConfigToProto(cfg)}), nil
 }
@@ -160,7 +135,7 @@ func (h *connectHandler) UpdateSpeakerConfig(ctx context.Context, req *connect.R
 	}
 	cfg, err := h.deps.Speaker.UpdateSpeakerConfig(ctx, mask, speakerConfigFromProto(req.Msg.Config))
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
 	return connect.NewResponse(&audioadminv1.UpdateSpeakerConfigResponse{Config: speakerConfigToProto(cfg)}), nil
 }
@@ -171,7 +146,7 @@ func (h *connectHandler) GetSpeakerStatus(ctx context.Context, _ *connect.Reques
 	}
 	s, err := h.deps.Speaker.GetSpeakerStatus(ctx)
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
 	return connect.NewResponse(&audioadminv1.GetSpeakerStatusResponse{Status: speakerStatusToProto(s)}), nil
 }
@@ -182,7 +157,7 @@ func (h *connectHandler) ListSpeakerProfiles(ctx context.Context, _ *connect.Req
 	}
 	profiles, err := h.deps.Speaker.ListSpeakerProfiles(ctx)
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
 	out := make([]*audioadminv1.SpeakerProfile, 0, len(profiles))
 	for _, p := range profiles {
@@ -215,7 +190,7 @@ func (h *connectHandler) EnrollSpeakerProfile(ctx context.Context, req *connect.
 	}
 	out, err := h.deps.Speaker.EnrollSpeakerProfile(ctx, in)
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
 	return connect.NewResponse(&audioadminv1.EnrollSpeakerProfileResponse{
 		Enrollment: speakerEnrollmentToProto(out.Enrollment),
@@ -229,7 +204,7 @@ func (h *connectHandler) ClearSpeakerProfileBinding(ctx context.Context, _ *conn
 	}
 	cfg, err := h.deps.Speaker.ClearSpeakerProfileBinding(ctx)
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
 	return connect.NewResponse(&audioadminv1.ClearSpeakerProfileBindingResponse{Config: speakerConfigToProto(cfg)}), nil
 }
@@ -243,7 +218,7 @@ func (h *connectHandler) UnbindSpeakerProfile(ctx context.Context, req *connect.
 	}
 	cfg, err := h.deps.Speaker.UnbindSpeakerProfile(ctx, req.Msg.ProfileId)
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
 	return connect.NewResponse(&audioadminv1.UnbindSpeakerProfileResponse{Config: speakerConfigToProto(cfg)}), nil
 }
@@ -257,7 +232,7 @@ func (h *connectHandler) DeleteSpeakerProfile(ctx context.Context, req *connect.
 	}
 	cfg, err := h.deps.Speaker.DeleteSpeakerProfile(ctx, req.Msg.ProfileId)
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
 	return connect.NewResponse(&audioadminv1.DeleteSpeakerProfileResponse{Config: speakerConfigToProto(cfg)}), nil
 }
@@ -272,7 +247,7 @@ func (h *connectHandler) GetTTSConfig(ctx context.Context, _ *connect.Request[au
 	}
 	cfg, err := h.deps.TTSConfig.GetTTSConfig(ctx)
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
 	return connect.NewResponse(&audioadminv1.GetTTSConfigResponse{Config: ttsConfigToProto(cfg)}), nil
 }
@@ -290,7 +265,7 @@ func (h *connectHandler) UpdateTTSConfig(ctx context.Context, req *connect.Reque
 	}
 	cfg, err := h.deps.TTSConfig.UpdateTTSConfig(ctx, mask, ttsConfigFromProto(req.Msg.Config))
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
 	return connect.NewResponse(&audioadminv1.UpdateTTSConfigResponse{Config: ttsConfigToProto(cfg)}), nil
 }
@@ -305,7 +280,7 @@ func (h *connectHandler) GetSummarizeConfig(ctx context.Context, _ *connect.Requ
 	}
 	cfg, err := h.deps.SummarizeConfig.GetSummarizeConfig(ctx)
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
 	return connect.NewResponse(&audioadminv1.GetSummarizeConfigResponse{Config: summarizeConfigToProto(cfg)}), nil
 }
@@ -323,7 +298,7 @@ func (h *connectHandler) UpdateSummarizeConfig(ctx context.Context, req *connect
 	}
 	cfg, err := h.deps.SummarizeConfig.UpdateSummarizeConfig(ctx, mask, summarizeConfigFromProto(req.Msg.Config))
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
 	return connect.NewResponse(&audioadminv1.UpdateSummarizeConfigResponse{Config: summarizeConfigToProto(cfg)}), nil
 }
@@ -334,7 +309,7 @@ func (h *connectHandler) ListSummarizeModels(ctx context.Context, _ *connect.Req
 	}
 	models, err := h.deps.SummarizeConfig.ListSummarizeModels(ctx)
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
 	out := make([]*audioadminv1.SummarizeModel, 0, len(models))
 	for _, model := range models {

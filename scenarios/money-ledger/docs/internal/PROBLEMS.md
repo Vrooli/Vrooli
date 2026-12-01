@@ -117,9 +117,9 @@ Offer Desk records this for the catalog import. It applies here for the same rea
 
 The default-alive rule (three consecutive months, 1.25 buffer), the services-capacity guardrail (30% for three consecutive weeks) and the services-trap signal (two consecutive months) are the clearest instances of the defect this scenario exists to remove. They must land as declared goals under `POS-002`. Copying them into a settings page description, a comment, or a README would reproduce the original problem inside the replacement — and would be nearly invisible in review, because the text would look like documentation rather than state.
 
-### 2026-08-15 — capability-gap plan execution
+### 2026-08-15 — Superseded capability-gap snapshot
 
-The current plan is repairing the operator importer, non-monetary measures, goal expressiveness, staleness, and the paired board contract. The red-bar `TestOperatorInputsImportPreservesPendingAsAbsent` proves the importer currently writes time, hours, and MRR as postings. Protected-tree input digests are recorded in `PROGRESS.md`; no source or team file is in scope for edits.
+The earlier snapshot said `TestOperatorInputsImportPreservesPendingAsAbsent` failed and pending values became postings. That claim is stale: the test passes, the importer omits `pending-operator` fields, and requirement `CTR-006` is complete. The separate live-source workflow boundary remains documented in `PROGRESS.md`.
 
 ## Architecture Drift
 

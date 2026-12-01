@@ -25,5 +25,5 @@ startScenarioServer({
   distDir: './dist',
   serviceName: 'swarm-manager',
   embeddedProxy: true,
-  wsPathPrefix: '/ws',
+  wsPathPrefix: ['/ws', '/api/v1/voice/transcribe-stream-v2'],
 })

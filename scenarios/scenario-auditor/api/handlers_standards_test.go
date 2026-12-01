@@ -253,7 +253,7 @@ func TestResolveVrooliRootFromWorkingDirectory(t *testing.T) {
 		_ = os.Chdir(originalWD)
 	})
 
-	clearRepoContext()
+	setRepoContext(nil)
 	ctx, err := repocontext.FromEnvOrCWD()
 	if err != nil {
 		t.Fatalf("resolveVrooliRoot returned error: %v", err)

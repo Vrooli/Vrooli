@@ -499,6 +499,9 @@ var additiveColumnMigrations = []struct {
 	{"transcript_files", transcriptFileColumnMigrations},
 	{"run_ledger_facts", runLedgerArmColumnMigrations},
 	{"usage_mode_periods", usageModePeriodLearnColumnMigrations},
+	{"conversation_search_catalog", []columnMigration{{column: "native_record_sequence", ddl: "ALTER TABLE conversation_search_catalog ADD COLUMN native_record_sequence INTEGER NOT NULL DEFAULT 0 CHECK (native_record_sequence >= 0)"}}},
+	{"conversation_search_generation_documents", []columnMigration{{column: "native_record_sequence", ddl: "ALTER TABLE conversation_search_generation_documents ADD COLUMN native_record_sequence INTEGER NOT NULL DEFAULT 0"}}},
+	{"conversation_search_documents", []columnMigration{{column: "native_record_sequence", ddl: "ALTER TABLE conversation_search_documents ADD COLUMN native_record_sequence INTEGER NOT NULL DEFAULT 0"}}},
 	{"conversation_search_qdrant_generations", conversationSearchQdrantGenerationMigrations},
 }
 

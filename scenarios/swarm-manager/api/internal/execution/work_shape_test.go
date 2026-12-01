@@ -12,7 +12,6 @@ import (
 func TestPlanWorkGuardProtectsQueueStartAndTransition(t *testing.T) {
 	root := t.TempDir()
 	mustWriteBacklogItem(t, root, "idea", "shape", map[string]any{"name": "shape", "title": "Shape", "status": "backlog"})
-	mustWriteDeliverableFile(t, root, "idea", "shape")
 	s := NewService(ServiceConfig{DataRoot: root, StorePath: filepath.Join(root, "runs.json"), PlanRenderer: testPlanRenderer(), AgentService: &stubAgentService{}, TransitionRegistry: testTransitionRegistry(t)})
 	workflow := &stubPhasedPlanWorkflow{}
 	s.SetPhasedPlanWorkflow(workflow)

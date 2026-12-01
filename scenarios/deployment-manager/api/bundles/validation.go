@@ -71,6 +71,11 @@ func ValidateManifestBytes(data []byte) error {
 	if manifest.Telemetry.File == "" {
 		return fmt.Errorf("telemetry.file is required")
 	}
+	if manifest.Components != nil {
+		if err := manifest.Components.Validate(); err != nil {
+			return fmt.Errorf("components: %w", err)
+		}
+	}
 	if len(manifest.Services) == 0 {
 		return fmt.Errorf("at least one service is required")
 	}

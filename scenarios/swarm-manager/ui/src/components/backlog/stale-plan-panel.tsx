@@ -10,7 +10,7 @@
 
 import { useState } from "react";
 import { Loader2, AlertTriangle } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { planWorkshopService } from "../../services/plan-workshop-service";
 import type { BacklogKind } from "../../types";
 import type { MissingPath } from "./stale-plan-utils";
@@ -88,7 +88,7 @@ export function StalePlanPanel({
       )}
       <div className="flex justify-end gap-2">
         <Button
-          variant="outline"
+          variant="ghost" data-swarm-outline="true"
           size="sm"
           onClick={onCancel}
           disabled={isSubmitting}

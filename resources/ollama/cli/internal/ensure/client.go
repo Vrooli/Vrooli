@@ -272,6 +272,7 @@ type RunningModel struct {
 	Model         string `json:"model,omitempty"`
 	Size          int64  `json:"size,omitempty"`
 	SizeVRAM      int64  `json:"size_vram,omitempty"`
+	SizeVRAMKnown bool   `json:"-"`
 	Processor     string `json:"processor,omitempty"`
 	Until         string `json:"until,omitempty"`
 	ExpiresAt     string `json:"expires_at,omitempty"`
@@ -333,7 +334,7 @@ type psResponse struct {
 		Name      string `json:"name"`
 		Model     string `json:"model"`
 		Size      int64  `json:"size"`
-		SizeVRAM  int64  `json:"size_vram"`
+		SizeVRAM  *int64 `json:"size_vram"`
 		Processor string `json:"processor"`
 		Until     string `json:"until"`
 		ExpiresAt string `json:"expires_at"`
@@ -366,13 +367,17 @@ func (c *Client) ListRunning(ctx context.Context) ([]RunningModel, error) {
 	out := make([]RunningModel, 0, len(parsed.Models))
 	var aggregateVRAM int64
 	for _, m := range parsed.Models {
-		if m.SizeVRAM < 0 {
-			return nil, fmt.Errorf("decode running models: model %q reports negative size_vram %d", m.Name, m.SizeVRAM)
+		var sizeVRAM int64
+		if m.SizeVRAM != nil {
+			sizeVRAM = *m.SizeVRAM
 		}
-		if m.SizeVRAM > int64(^uint64(0)>>1)-aggregateVRAM {
+		if sizeVRAM < 0 {
+			return nil, fmt.Errorf("decode running models: model %q reports negative size_vram %d", m.Name, sizeVRAM)
+		}
+		if sizeVRAM > int64(^uint64(0)>>1)-aggregateVRAM {
 			return nil, fmt.Errorf("decode running models: aggregate size_vram overflows int64")
 		}
-		aggregateVRAM += m.SizeVRAM
+		aggregateVRAM += sizeVRAM
 		name := m.Name
 		if name == "" {
 			name = m.Model
@@ -381,7 +386,8 @@ func (c *Client) ListRunning(ctx context.Context) ([]RunningModel, error) {
 			Name:          name,
 			Model:         m.Model,
 			Size:          m.Size,
-			SizeVRAM:      m.SizeVRAM,
+			SizeVRAM:      sizeVRAM,
+			SizeVRAMKnown: m.SizeVRAM != nil,
 			Processor:     m.Processor,
 			Until:         m.Until,
 			ExpiresAt:     m.ExpiresAt,

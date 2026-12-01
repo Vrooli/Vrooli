@@ -237,9 +237,7 @@ func pendingState(p paths, s settings) []string {
 	if !hostreqkit.FileContentMatches(p.TimerUnit, timer) {
 		pending = append(pending, p.TimerUnit+" missing or stale")
 	}
-	if !timerEnabled() {
-		pending = append(pending, timerName+" not enabled")
-	}
+	pending = append(pending, timerPending(timerName)...)
 	if recovery, err := rootRecoveryArtifact(p); err != nil {
 		pending = append(pending, "render root recovery scheduler unavailable")
 	} else {
@@ -249,11 +247,7 @@ func pendingState(p paths, s settings) []string {
 			}
 		}
 		unit, _ := platformgo.CoreUnitByID(platformgo.CoreUnitRootUpdateRecoveryTimer)
-		name, args := hostreqkit.InvokingUserCommand("systemctl", "--user", "is-enabled", unit.Systemd)
-		out, err := hostreqkit.CombinedOutputFn(name, args...)
-		if err != nil || strings.TrimSpace(string(out)) != "enabled" {
-			pending = append(pending, unit.Systemd+" not enabled")
-		}
+		pending = append(pending, timerPending(unit.Systemd)...)
 	}
 	return pending
 }
@@ -286,10 +280,24 @@ func watchdogBinaryPending(p paths) []string {
 	return pending
 }
 
-func timerEnabled() bool {
-	name, args := hostreqkit.InvokingUserCommand("systemctl", "--user", "is-enabled", timerName)
+func timerPending(unit string) []string {
+	name, args := hostreqkit.InvokingUserCommand("systemctl", "--user", "is-enabled", unit)
 	out, err := hostreqkit.CombinedOutputFn(name, args...)
-	return err == nil && strings.TrimSpace(string(out)) == "enabled"
+	if err != nil || strings.TrimSpace(string(out)) != "enabled" {
+		return []string{unit + " not enabled"}
+	}
+	name, args = hostreqkit.InvokingUserCommand("systemctl", "--user", "show", "--property=SubState", "--value", unit)
+	out, err = hostreqkit.CombinedOutputFn(name, args...)
+	state := strings.TrimSpace(string(out))
+	if err != nil || state == "" {
+		return []string{unit + " timer state unavailable"}
+	}
+	switch state {
+	case "waiting", "running":
+		return nil
+	default:
+		return []string{unit + " has no scheduled run (state: " + state + ")"}
+	}
 }
 
 func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts hostreqkit.EnsureOptions) (hostreqkit.ItemStatus, error) {
@@ -462,13 +470,16 @@ func installLinuxWithLock(ctx context.Context, p paths, source watchdogSource, o
 	recoveryTimer, _ := platformgo.CoreUnitByID(platformgo.CoreUnitRootUpdateRecoveryTimer)
 	for _, args := range [][]string{
 		{"--user", "daemon-reload"},
-		{"--user", "enable", "--now", timerName},
-		{"--user", "enable", "--now", recoveryTimer.Systemd},
+		{"--user", "enable", timerName, recoveryTimer.Systemd},
+		{"--user", "restart", timerName, recoveryTimer.Systemd},
 	} {
 		name, commandArgs := hostreqkit.InvokingUserCommand("systemctl", args...)
 		if _, err := hostreqkit.CombinedOutputFn(name, commandArgs...); err != nil {
 			return &verdict, fmt.Errorf("systemctl %s failed: %w", strings.Join(args, " "), err)
 		}
+	}
+	if pending := append(timerPending(timerName), timerPending(recoveryTimer.Systemd)...); len(pending) > 0 {
+		return &verdict, fmt.Errorf("systemd timers did not arm: %s", strings.Join(pending, ", "))
 	}
 	return &verdict, nil
 }

@@ -24,14 +24,6 @@ func TestFilterFindingsBySeverity(t *testing.T) {
 	}
 }
 
-func TestUniqueFindingIDs(t *testing.T) {
-	findings := []sampleFinding{{id: " first "}, {id: "first"}, {id: ""}, {id: "second"}}
-	got := uniqueFindingIDs(findings, func(item sampleFinding) string { return item.id })
-	if want := []string{"first", "second"}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("ids = %v, want %v", got, want)
-	}
-}
-
 func TestOrderedUniqueFindings(t *testing.T) {
 	findings := []sampleFinding{
 		{id: "medium", severity: "medium"},

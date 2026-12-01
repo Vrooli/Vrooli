@@ -8,7 +8,7 @@ The current document adopts the generic team operating-model shape from `path:sc
 Durable corpus belongs to the Source Ledger scope team:marketing-crew. Members file each actionable finding once through the unified Swarm Manager work feed; operator disposition is read from that same work item.
 **Revised after capability consolidation.** The roster collapsed from six members to three, and roughly half the former topic families moved into the `content-desk` scenario as queryable state. Topic families marked `future` are target-state surfaces and are not live declarations.
 
-The team is **disabled** (`enabled: false` in `team.json`); no member heartbeat runs. Its blockers are tracked in §"Current Implementation Gaps": the `content-desk` instrument is not kept running (it is stopped as of 2026-10-07), the I16 Content Desk overhaul will replace the Review/Plan surfaces the member contracts cite, and no wake gate matches the team's real trigger. `content-desk` is the team's operating surface for campaigns, artifact slots, drafts, claims, and publish history; `asset-studio` is substantially built. The single marketing read address now exists (`content-desk.board-read`; see § Instrument). Other open gaps are tracked in §"Current Implementation Gaps", including image/video post-type skills still `v0`.
+The team is **disabled** (`enabled: false` in `team.json`); no member heartbeat runs. `content-desk` is running and is the team's operating surface for campaigns, artifact slots, drafts, claims, approvals, and publish history; `asset-studio` is substantially built. The single marketing read address exists (`content-desk.board-read`; see § Instrument). The remaining blockers are tracked in §"Current Implementation Gaps": the board carries test, fixture, and evaluation campaigns because no supported command implements the declared close transition; the I16 Content Desk overhaul will replace the Review/Plan surfaces the member contracts cite; and no wake gate matches the team's real trigger. Image and video post-type skills are still `v0`.
 
 ## Mission
 
@@ -79,6 +79,19 @@ The program's assumptions, invariants, draft-status to next-action mapping, and 
 A qualified example (live read on 2026-09-12) returned `status=ok`, `campaign_total=21` all `active`, `draft_total=30` with `draft_status_counts={drafted:10, requested:20}`, `capability_read_status=read`, `offer_read_status=read` with `ladder_entries=14` and one launch target `web-console` rank 1 `TRIGGER_MET` (`readiness_goal_reported=false`, so the goal state stays unknown), and `changes_status=no_baseline` because no baseline was supplied. The `next_actions` list named one action per non-terminal draft.
 
 Read the boundaries honestly: a missing baseline reads `no_baseline`, never "unchanged"; an unavailable capability or offer read degrades the board to `partial` with an explicit error, never a fabricated count or goal state; an unknown draft status is reported as drift, never given an invented next action. The caller retains the returned `campaign_snapshot` and `draft_snapshot` and supplies them as the next run's `baseline`.
+
+## Portfolio marketing control plane
+
+The operator does not read every scenario. The operator reads one weekly HTML brief and a short batch of HTML decision pages. The surfaces read the instrument; they do not become a second source of truth.
+
+- **Sources.** Offer Desk for what is sellable; Content Desk for campaigns, slots, drafts, claims, approvals, and publish history; Channel Manager for releases and metrics; LPBS and Money Ledger for orders and revenue; search measurement for discovery; research for demand and capability.
+- **One read.** `content-desk.board-read` supplies campaign and draft work, the next action per draft, capability gaps, offer readiness, and a baseline diff. `offer-desk.attention-triage` shortlists offers that need attention.
+- **Two outputs.** A weekly HTML brief — what shipped, what it earned, what is blocked, what is next, the decisions waiting, the risks that fired, promises kept or missed — and one HTML page per decision.
+- **Decision pages.** Phone-first, no network dependencies, and never a restatement of the cover text. Each names the exact artifact version, its evidence, the consequence of silence, and what executes on each option. This is the F168 standard.
+- **Operator contract.** Direction, taste, rights, money, and exact-version approval stay with the operator. The recurring marketing loop costs at most 45 minutes a week. A step that requires the operator to perform a task rather than approve a prepared artifact is a defect.
+- **Receipts close the loop.** Releases, metrics, orders, and outcomes return to the board; the next brief is generated from them. Status is never copied into canon.
+
+The full model, demand motions per line, end states, and phase gates are in [`../strategy/PORTFOLIO-MARKETING.md`](../strategy/PORTFOLIO-MARKETING.md).
 
 ## Operating Graph
 
@@ -269,7 +282,7 @@ Marketing improves itself through four explicit exits:
 3. **Capability gaps** — the producer files `topic:marketing-craft-observation/*` when missing access, tooling, scheduler support, media generation, telemetry, account state, or scenario capability blocks the work.
 4. **Coverage gaps** — the producer files `topic:marketing-craft-observation/*` when a SKU, lane, channel, or campaign lacks sufficient marketing coverage.
 
-General code/scenario defects should use scenario-qa's `report-bug` flow. System-level friction that is not a defect should use meta-optimization's `report-friction` flow. Marketing should not turn every local frustration into a marketing-craft observation when a universal observation flow is the correct destination.
+Capture defects and capability gaps with `vrooli-memory remember`. Use meta-optimization's `report-friction` flow for recurring process friction that needs that team's attention.
 
 ## Roles
 
@@ -339,7 +352,7 @@ If a marketing-craft observation family grows for multiple heartbeats without pr
 
 ## Current Implementation Gaps
 
-1. **The team is disabled.** `scenarios/prompt-manager/store/teams/marketing-crew/team.json` has `enabled: false`. Re-enable blockers: the `content-desk` instrument is not kept running (stopped as of 2026-10-07) and heartbeats have no availability gate; the I16 Content Desk overhaul will replace the Review/Plan surfaces and commands the member contracts cite; no wake gate matches the team's real trigger (operator review in `content-desk`); and the contrarian's model routing failed most runs. *Target state: `content-desk` kept running by lifecycle autostart, I16 Review/Plan landed, and an event-driven wake, then `enabled: true` by operator decision.*
+1. **The team is disabled.** `scenarios/prompt-manager/store/teams/marketing-crew/team.json` has `enabled: false`. Re-enable blockers: no supported command implements the declared campaign close transition, so test, fixture, and evaluation campaigns remain `active` and the board cannot be made honest; heartbeats have no availability gate; the I16 Content Desk overhaul will replace the Review/Plan surfaces and commands the member contracts cite; no wake gate matches the team's real trigger (operator review in `content-desk`); and the contrarian's model routing failed most runs. *Target state: a supported campaign close/archive action, a clean board, I16 Review/Plan landed, and an event-driven wake, then `enabled: true` by operator decision.*
 2. **The `content-desk` usage skill is not cited by the members.** `scenarios/content-desk/skills/content-desk/SKILL.md` exists, but the producer's `RESPONSIBILITIES.md` still lists commands instead of pointing at it. *Target state: member files cite the `content-desk` skill for instrument procedure.*
 3. **No verified state import is recorded.** The team's shared `.jsonl` files are no longer in the team store; they were moved to `~/.vrooli/data/vrooli/prompt-manager/decision-retirement-archive-20260808/teams/marketing-crew/shared/`. No record shows that `content-desk`'s importer consumed them with verified counts. *Target state: import counts verified per archived source file, or the archive explicitly declared historical-only.*
 4. **`research-inbox/*` is no longer declared by any member.** Raw signal now reaches the producer through direct member context, so the signal inbox is not a backed trigger. *Target state: either a declared intake family with the signal inbox listed in the producer's `external_producers`, or an explicit work item that direct context is sufficient.*
@@ -349,6 +362,8 @@ If a marketing-craft observation family grows for multiple heartbeats without pr
 8. **Ten of twelve post types are v0.** They have strategic canon and no paired skill, so `content-desk` will refuse to approve drafts of those types. *Target state: at least one image or video type activated to v1, giving `asset-studio` a consumer.*
 9. **The cross-team route to monetization is undeclared.** The producer writes `monetization-benchmark-adjacent-record/*` but no runtime relationship carries it to the monetization team. *Target state: a declared cross-team relationship, or an accepted work item that the monetization team polls the family itself.*
 10. **Scenario state is outside the contract graph.** The `marketing-operating-model` graph validates topics, work items, members, and declared externals; it has no node kind for scenario-owned state, so the campaigns, drafts, claims, and publish history held in `content-desk` cannot appear in it. *Target state: unchanged — the compact loop diagram carries the system view, and this graph stays a team contract.*
+11. **Campaign close is declared but not exposed.** The campaign state model declares `proposed → active → closed`, but the supported commands create, activate, and list only. Test, fixture, and evaluation campaigns therefore remain `active` and pollute the board. *Target state: a supported close action that records a reason and retains the campaign's audit history and attached drafts, then a clean board.*
+12. **The weekly brief is not fed by the marketing board.** The portfolio steward renders an HTML page and slides from captured facts, but no marketing-specific brief is generated from `content-desk.board-read`. *Target state: the weekly brief reads the board, names each figure's source and date, and links each decision to its page.*
 
 ## Adoption / Validation
 

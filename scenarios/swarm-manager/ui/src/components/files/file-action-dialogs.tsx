@@ -5,7 +5,7 @@
  */
 
 import { Loader2 } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { Drawer } from "../ui/drawer";
 import { ConfirmDialog } from "../ui/confirm-dialog";
 import { Input } from "../ui/input";
@@ -75,14 +75,14 @@ export function FileActionDialogs({
             )}
             <div className="flex justify-end gap-2">
               <Button
-                variant="outline"
+                variant="ghost" data-swarm-outline="true"
                 onClick={onClose}
                 disabled={fileActionPending}
               >
                 Cancel
               </Button>
               <Button
-                variant="default"
+                variant="primary"
                 onClick={onConfirm}
                 disabled={fileActionPending}
                 data-testid="confirm-file-action"

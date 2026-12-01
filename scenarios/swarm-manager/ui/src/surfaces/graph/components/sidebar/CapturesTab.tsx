@@ -13,7 +13,7 @@ import type { Capture } from "../../../../types";
 import type { CaptureFilters, SortConfig } from "./types";
 import { captureDetailPath } from "../../../../app/routes/route-paths";
 import { SidebarEmptyState } from "./SidebarEmptyState";
-import { Button } from "../../../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 
 interface CapturesTabProps {
   searchQuery: string;

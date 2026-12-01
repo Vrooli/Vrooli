@@ -25,14 +25,24 @@ type SpeechToText interface {
 // STTOptions controls a single transcription. Optional fields are zero-valued
 // to mean "use provider default".
 type STTOptions struct {
+	Format                  AudioFormat
 	Language                string
 	SkipSpeakerVerification bool
 	InitialPrompt           string
+	// Route identifies an explicit consumer-selected speech model. When set,
+	// the remote adapter must preserve this destination without attaching
+	// credentials for BYOK or LPBS tiers.
+	ProviderTier string
+	ProviderID   string
+	ModelID      string
 }
 
 // STTResult is the deduplicated, hallucination-filtered transcription.
 type STTResult struct {
-	Text string
+	Text         string
+	ProviderTier ProviderTier
+	ProviderID   string
+	ModelID      string
 }
 
 // TextToSpeech renders text to audio bytes and lists available voices.

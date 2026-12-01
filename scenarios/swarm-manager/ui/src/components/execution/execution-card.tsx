@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowUpRight, ChevronDown, ChevronUp, ExternalLink, Loader2, MessageSquare, RefreshCw } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { IdentityBadge } from "../ui/identity-badge";
 import { cn, formatRelativeTime, canFollowUpExecution, canRunPostRunChecks, resolvePostRunExecution } from "../../lib";
 import { buildAgentRunUrl } from "../../services/external-links";
@@ -149,7 +149,7 @@ export function ExecutionCard({
       {hasReviewTrigger && (
         <Button
           size="sm"
-          variant="outline"
+          variant="ghost" data-swarm-outline="true"
           onClick={(e) => {
             e.stopPropagation();
             triggerReview?.();
@@ -183,7 +183,7 @@ export function ExecutionCard({
           {canCancel && (
             <Button
               size="sm"
-              variant="outline"
+              variant="ghost" data-swarm-outline="true"
               disabled={isBusy}
               onClick={(event) => {
                 event.preventDefault();
@@ -199,7 +199,7 @@ export function ExecutionCard({
           {canRetry && (
             <Button
               size="sm"
-              variant="outline"
+              variant="ghost" data-swarm-outline="true"
               disabled={isBusy}
               onClick={(event) => {
                 event.preventDefault();
@@ -215,7 +215,7 @@ export function ExecutionCard({
           {canFollowUp && (
             <Button
               size="sm"
-              variant="outline"
+              variant="ghost" data-swarm-outline="true"
               onClick={(event) => {
                 event.preventDefault();
                 event.stopPropagation();
@@ -239,7 +239,7 @@ export function ExecutionCard({
             rel="noopener noreferrer"
             onClick={(event) => event.stopPropagation()}
           >
-            <Button size="sm" variant="outline" className="border-slate-600/40 text-slate-400 hover:text-slate-200">
+            <Button size="sm" variant="ghost" data-swarm-outline="true" className="border-slate-600/40 text-slate-400 hover:text-slate-200">
               <ExternalLink className="mr-1.5 h-3 w-3" />
               Run
             </Button>
@@ -247,7 +247,7 @@ export function ExecutionCard({
         ) : null}
         <Button
           size="sm"
-          variant="outline"
+          variant="ghost" data-swarm-outline="true"
           className="border-slate-600/40 text-slate-400 hover:text-slate-200"
           onClick={() => onViewTrace(item.executionId)}
         >

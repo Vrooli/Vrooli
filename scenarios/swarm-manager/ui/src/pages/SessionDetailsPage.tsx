@@ -10,7 +10,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { AlertCircle, RefreshCw, Square, Trash2 } from "lucide-react";
 import { DetailPageLayout } from "../components/detail/DetailPageLayout";
 import { DetailPageHeader } from "../components/detail/DetailPageHeader";
-import { Button } from "../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { ErrorState } from "../components/ui/error-state";
 import { PageLoadingState } from "../components/ui/loading-states";
 import { SessionArtifactList } from "../components/session/SessionArtifactList";

@@ -15,11 +15,15 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/textmetrics"
+	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/shared"
 	_ "modernc.org/sqlite"
 )
 
-type fakeGateway struct{ calls []GatewayRequest }
+type fakeGateway struct {
+	calls          []GatewayRequest
+	omitCPUReceipt bool
+}
 
 type privateErrorGateway struct{ cause error }
 
@@ -51,6 +55,10 @@ func (f *fakeGateway) Generate(_ context.Context, req GatewayRequest) ([]Gateway
 			text = fakeBookSectionPart(req.Query, callIndex+i)
 		}
 		out[i] = GatewayCandidate{Text: text, Provider: "fake", Model: "fake-model", InputTokens: estimateContextTokens(req.Query), OutputTokens: len(strings.Fields(text)), TemperatureSupport: "supported", CostMicros: 100, HintOrdinal: i + 1}
+		if req.CPUOnly && !f.omitCPUReceipt {
+			out[i].Provider, out[i].CostMicros = "ollama", 0
+			out[i].CPUWorker = CPUWorkerReceipt{Model: out[i].Model, ArtifactDigestSHA256: strings.Repeat("a", 64), ObservedAt: "2026-11-30T10:00:00Z"}
+		}
 	}
 	return out, nil
 }
@@ -440,6 +448,16 @@ func TestPrivateEphemeralSanitizesGatewayErrors(t *testing.T) {
 	require.Zero(t, count)
 }
 
+func TestPrivateInferenceFailureCodeUsesTypedEvidence(t *testing.T) {
+	secret := "SYNTHETIC_PRIVATE_ERROR_MARKER"
+	inference := &gatewayInferenceError{
+		code: inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_NO_ELIGIBLE_ROUTE, message: secret,
+	}
+	require.Equal(t, "INFERENCE_ERROR_CODE_NO_ELIGIBLE_ROUTE", privateInferenceFailureCode(inference))
+	require.Equal(t, "deadline_exceeded", privateInferenceFailureCode(fmt.Errorf("%s: %w", secret, context.DeadlineExceeded)))
+	require.Equal(t, "unknown", privateInferenceFailureCode(errors.New(secret)))
+}
+
 func TestExactSupportedClaimPhrasesRefuseSyntheticInflation(t *testing.T) {
 	db, err := sql.Open("sqlite", "file:prose-exact-claims-test?mode=memory&cache=shared")
 	require.NoError(t, err)
@@ -638,7 +656,7 @@ func TestConformanceSeparatesAntiPatternAndPreferredSpansAndHonoursComparator(t 
 func TestTransformsRecordSourceAndAxisCellsArePlanned(t *testing.T) {
 	s, _ := newTestService(t)
 	ctx := context.Background()
-	_, err := s.CreateProfile(ctx, Profile{Key: "transform", Locality: "local_only", Sampler: Sampler{Kind: samplerDirect, K: 1}, Budget: Budget{MaxOutputTokens: 100}})
+	_, err := s.CreateProfile(ctx, Profile{Key: "transform", Locality: "local_only", GatewayRole: "chat.quality", Sampler: Sampler{Kind: samplerDirect, K: 1}, Budget: Budget{MaxOutputTokens: 100}})
 	require.NoError(t, err)
 	out, err := s.Generate(ctx, GenerateRequest{ProfileKey: "transform", Query: "subject", IncludeCandidates: true})
 	require.NoError(t, err)
@@ -660,6 +678,10 @@ func TestTransformsRecordSourceAndAxisCellsArePlanned(t *testing.T) {
 	require.Equal(t, "local_only", gateway.calls[0].Locality)
 	require.Equal(t, "local_only", gateway.calls[1].Locality)
 	require.Equal(t, "local_only", gateway.calls[2].Locality)
+	require.Equal(t, "chat.quality", out.Candidates[0].Provenance.GatewayRole)
+	require.Equal(t, "write.default", derived.Provenance.GatewayRole)
+	require.Equal(t, generationPromptSHA256(gateway.calls[1]), derived.Provenance.PromptSHA256)
+	require.NotEqual(t, out.Candidates[0].Provenance.PromptSHA256, derived.Provenance.PromptSHA256)
 	space := AxisSpace{Key: "marketing", Axes: []Axis{{Name: "audience", Variants: []string{"builder", "operator"}}, {Name: "framing", Variants: []string{"evidence", "lesson"}}}}
 	cells := PlanAxisCells(space)
 	require.Len(t, cells, 4)
@@ -739,6 +761,60 @@ func TestRerollPreservesSessionAndSendsNegativeContext(t *testing.T) {
 	require.Len(t, second.Candidates, 2)
 	require.Equal(t, []string{first.Candidates[0].Text}, second.Round.NegativeContext.Pinned)
 	require.Equal(t, second.Round.NegativeContext.Pinned, gateway.calls[1].Negative.Pinned)
+}
+
+func TestBoundedLocalChapterRetainsIneligibleCandidateAndProvenance(t *testing.T) {
+	s, gateway := newTestService(t)
+	ctx := context.Background()
+	const key = "prose-studio/book-chapter-local-quality"
+	root, err := filepath.Abs("../../../")
+	require.NoError(t, err)
+	_, err = s.Reindex(ctx, root)
+	require.NoError(t, err)
+
+	out, err := s.Generate(ctx, GenerateRequest{
+		ProfileKey: key, Query: "Draft a short workbook chapter.",
+		CPUOnly: true, IncludeCandidates: true, PersistenceMode: "private_ephemeral",
+	})
+	require.NoError(t, err)
+	require.Nil(t, out.Selected)
+	require.Empty(t, out.SelectedCandidates)
+	require.Len(t, out.Candidates, 1)
+	candidate := out.Candidates[0]
+	require.False(t, candidate.Eligibility.Eligible)
+	require.Equal(t, "min_words:440", candidate.Eligibility.Reason)
+	require.Len(t, gateway.calls, 1)
+	require.Contains(t, gateway.calls[0].Instruction, "at least 440 words")
+	require.Contains(t, gateway.calls[0].Instruction, "at most 660 words")
+	require.Equal(t, "chat.quality", candidate.Provenance.GatewayRole)
+	require.Equal(t, "local_only", candidate.Provenance.Locality)
+	require.Equal(t, generationPromptSHA256(gateway.calls[0]), candidate.Provenance.PromptSHA256)
+	require.NotEmpty(t, candidate.Provenance.CPUWorker.ArtifactDigestSHA256)
+}
+
+func TestCPUOnlySessionPreservesRoutingAcrossCandidateWork(t *testing.T) {
+	s, gateway := newTestService(t)
+	ctx := context.Background()
+	profile := Profile{Key: "cpu", Locality: "local_only", Sampler: Sampler{Kind: samplerDirect, K: 1}}
+	_, err := s.CreateProfile(ctx, profile)
+	require.NoError(t, err)
+	first, err := s.Generate(ctx, GenerateRequest{ProfileKey: profile.Key, Query: "opening", CPUOnly: true, IncludeCandidates: true})
+	require.NoError(t, err)
+	_, err = s.Reroll(ctx, first.Session.ID, true)
+	require.NoError(t, err)
+	_, err = s.Generate(ctx, GenerateRequest{ProfileKey: profile.Key, Query: "revision", SessionID: first.Session.ID})
+	require.NoError(t, err)
+	derived, err := s.TransformCandidate(ctx, first.Candidates[0].ID, "simplification", nil)
+	require.NoError(t, err)
+	require.NotEmpty(t, derived.Provenance.CPUWorker.ArtifactDigestSHA256)
+	gateway.omitCPUReceipt = true
+	_, err = s.TransformCandidate(ctx, derived.ID, "elaboration", nil)
+	require.ErrorContains(t, err, "verified CPU worker receipt")
+	require.Len(t, gateway.calls, 5)
+	for _, call := range gateway.calls {
+		require.True(t, call.CPUOnly)
+		require.Equal(t, "local_only", call.Locality)
+	}
 }
 
 func TestLongFormAssemblyUsesOrderedCommittedSectionsAndCoherence(t *testing.T) {
@@ -1630,16 +1706,26 @@ func TestGetDocumentReturnsTheProseAndItsMeasurements(t *testing.T) {
 }
 
 func TestExportBookSourceReadsOnlyCommittedDurableSections(t *testing.T) {
+	for _, role := range []string{"write.default", "chat.quality"} {
+		t.Run(role, func(t *testing.T) {
+			checkBookSourceCommittedSections(t, role)
+		})
+	}
+}
+
+func checkBookSourceCommittedSections(t *testing.T, role string) {
+	t.Helper()
 	s, gateway := newTestService(t)
 	ctx := context.Background()
-	_, err := s.CreateProfile(ctx, Profile{Key: "book-source", GatewayRole: "write.default", Locality: "local_only", Sampler: Sampler{Kind: samplerDirect, K: 1}, Budget: Budget{MaxOutputTokens: 2048}, Composition: CompositionPolicy{SectionCount: 3, TargetSectionWords: 550, SectionWordTolerance: 0.2, SectionMaxOutputTokens: 2048, MaxSections: 16}})
+	_, err := s.CreateProfile(ctx, Profile{Key: "book-source", GatewayRole: role, Locality: "local_only", Sampler: Sampler{Kind: samplerDirect, K: 1}, Budget: Budget{MaxOutputTokens: 2048}, Composition: CompositionPolicy{SectionCount: 3, TargetSectionWords: 550, SectionWordTolerance: 0.2, SectionMaxOutputTokens: 2048, MaxSections: 16}})
 	require.NoError(t, err)
-	brief := &BookBrief{SchemaVersion: "book-brief/v1", Title: "A Synthetic Book", CreativeDirection: "Quiet and observant", Audience: "Curious readers", ReaderPromise: "See familiar places differently", Structure: "Three linked chapters", ChapterIntent: []string{"Opening", "Middle", "Close"}, FrontMatterIntent: []string{"Invitation"}, BackMatterIntent: []string{"Glossary"}, ProductionMetadata: &BookProductionMetadata{Subtitle: "A synthetic subtitle", Language: "en", TrimWidthIn: 6, TrimHeightIn: 9, MarginIn: 0.6, ContentOrigin: "synthetic", GeneratedWithAI: true}}
+	brief := &BookBrief{CPUOnly: role == "chat.quality", SchemaVersion: "book-brief/v1", Title: "A Synthetic Book", CreativeDirection: "Quiet and observant", Audience: "Curious readers", ReaderPromise: "See familiar places differently", Structure: "Three linked chapters", ChapterIntent: []string{"Opening", "Middle", "Close"}, FrontMatterIntent: []string{"Invitation"}, BackMatterIntent: []string{"Glossary"}, ProductionMetadata: &BookProductionMetadata{Subtitle: "A synthetic subtitle", Language: "en", TrimWidthIn: 6, TrimHeightIn: 9, MarginIn: 0.6, ContentOrigin: "synthetic", GeneratedWithAI: true}}
 	doc, err := s.CreateDocument(ctx, Document{ProfileKey: "book-source", BookBrief: brief}, nil)
 	require.NoError(t, err)
 	require.Len(t, gateway.calls, 24, "three matter slots use three parts each and three chapters use six parts each")
 	for _, call := range gateway.calls {
-		require.Equal(t, "write.default", call.Role, "book chunks must use the existing write role")
+		require.Equal(t, brief.CPUOnly, call.CPUOnly)
+		require.Equal(t, role, call.Role, "book chunks must use the pinned role")
 		require.Equal(t, "local_only", call.Locality, "book chunks must stay on the declared local route")
 	}
 	for _, call := range sectionPrompts(gateway) {
@@ -1663,9 +1749,15 @@ func TestExportBookSourceReadsOnlyCommittedDurableSections(t *testing.T) {
 	partRuns := 0
 	for _, run := range source.ProductionMetadata.GenerationRuns {
 		if run.PartIndex == 0 {
+			require.Empty(t, run.CPUWorker)
 			continue
 		}
 		partRuns++
+		if brief.CPUOnly {
+			require.True(t, validCPUWorker(run.CPUWorker, run.Provider, run.Model))
+		} else {
+			require.Empty(t, run.CPUWorker)
+		}
 		require.NotEmpty(t, run.CandidateID)
 		require.NotEmpty(t, run.SectionID)
 		require.NotEmpty(t, run.Purpose)
@@ -1698,6 +1790,22 @@ func TestExportBookSourceReadsOnlyCommittedDurableSections(t *testing.T) {
 		require.NoError(t, s.loadJSON(ctx, "prose_candidates", partID, &part))
 		require.Equal(t, "local_only", part.Provenance.Locality)
 		require.NotEmpty(t, part.Provenance.PromptSHA256)
+	}
+
+	if brief.CPUOnly {
+		partID := canonical.DerivedFrom[0]
+		part, err := s.loadCandidate(ctx, partID)
+		require.NoError(t, err)
+		original := part.Provenance.CPUWorker
+		part.Provenance.CPUWorker = CPUWorkerReceipt{}
+		require.NoError(t, s.saveJSON(ctx, "prose_candidates", partID, part))
+		_, err = s.ExportBookSource(ctx, doc.ID)
+		require.ErrorContains(t, err, "CPU worker receipt")
+		part.Provenance.CPUWorker = original
+		require.NoError(t, s.saveJSON(ctx, "prose_candidates", partID, part))
+		gateway.omitCPUReceipt = true
+		_, err = s.CreateDocument(ctx, Document{ProfileKey: "book-source", BookBrief: brief}, nil)
+		require.ErrorContains(t, err, "verified CPU worker receipt")
 	}
 
 	// An uncommitted candidate cannot leak into a partial source export.
@@ -1928,7 +2036,8 @@ func TestBookChunkRouteRefusesUndeclaredOrNonlocalProfilesBeforeDispatch(t *test
 		role     string
 		locality string
 	}{
-		{name: "quality role is not the commissioned route", role: "chat.quality", locality: "local_only"},
+		{name: "undeclared role", role: "chat.fast", locality: "local_only"},
+		{name: "remote quality route is forbidden", role: "chat.quality", locality: "cloud_allowed"},
 		{name: "remote role is forbidden", role: "write.default", locality: "cloud_allowed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

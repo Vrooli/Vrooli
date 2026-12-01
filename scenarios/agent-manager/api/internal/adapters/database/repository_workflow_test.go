@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
@@ -12,6 +14,7 @@ import (
 	"agent-manager/internal/repository"
 
 	"github.com/google/uuid"
+	"github.com/jmoiron/sqlx"
 	"github.com/sirupsen/logrus"
 )
 
@@ -72,6 +75,27 @@ func TestWorkflowRepositoryReactivationIsIdempotent(t *testing.T) {
 	}
 	if count != 1 {
 		t.Fatalf("revision count = %d, want 1", count)
+	}
+}
+
+func TestWorkflowRepositoryFirstRegistrationCannotReplaceConcurrentActivation(t *testing.T) {
+	repo := &workflowRepository{db: setupTestDB(t), log: logrus.New()}
+	ctx := t.Context()
+	current := workflowRevision("owner/prove", "sha256:current", "1.0.0")
+	if err := repo.ActivateBatch(ctx, []*domain.WorkflowRevision{current}, current.Key); err != nil {
+		t.Fatal(err)
+	}
+	competing := workflowRevision(current.Key, "sha256:competing", "1.1.0")
+	sibling := workflowRevision("owner/sibling", "sha256:sibling", "1.0.0")
+	if err := repo.ActivateBatch(ctx, []*domain.WorkflowRevision{sibling, competing}, current.Key); err == nil {
+		t.Fatal("startup batch accepted an active predecessor after planning first registration")
+	}
+	active, err := repo.GetActive(ctx, current.Owner, current.Key)
+	if err != nil || active == nil || active.Digest != current.Digest {
+		t.Fatalf("failed startup batch changed the active digest: %v %v", active, err)
+	}
+	if found, err := repo.GetByDigest(ctx, sibling.Digest); err != nil || found != nil {
+		t.Fatalf("failed startup batch leaked a sibling revision: %v %v", found, err)
 	}
 }
 
@@ -187,6 +211,89 @@ func TestWorkflowExecutionRepositoryCASAndJournalSurviveReload(t *testing.T) {
 	missing, err := reloaded.List(ctx, repository.WorkflowExecutionListFilter{Status: domain.WorkflowExecutionFailed})
 	if err != nil || len(missing) != 0 {
 		t.Fatalf("failed history=%+v err=%v", missing, err)
+	}
+}
+
+func TestWorkflowExecutionAdmissionWaitsForWALWriter(t *testing.T) {
+	dsn := fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)", filepath.Join(t.TempDir(), "workflow.db"))
+	sqlDB, err := sqlx.Connect("sqlite", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = sqlDB.Close() })
+	db := NewDB(sqlDB, logrus.New())
+	if err := db.InitializeSchema(); err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	catalog := &workflowRepository{db: db, log: logrus.New()}
+	revision := workflowRevision("owner/flow", "sha256:wal-admission", "1.0.0")
+	if err := catalog.ActivateBatch(ctx, []*domain.WorkflowRevision{revision}); err != nil {
+		t.Fatal(err)
+	}
+	repo := &workflowExecutionRepository{db: db, log: logrus.New()}
+	for _, test := range []struct {
+		name        string
+		writesFence bool
+	}{
+		{name: "ordinary-writer"},
+		{name: "cancel-wins", writesFence: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := t.Context()
+			now := time.Now().UTC()
+			execution := &domain.WorkflowExecution{
+				ID: uuid.New(), Owner: revision.Owner, WorkflowKey: revision.Key, DefinitionDigest: revision.Digest,
+				Status: domain.WorkflowExecutionRunning, CurrentNodeID: "start", Input: json.RawMessage(`{}`),
+				EdgeTraversals: map[string]int{}, Version: 1, IdempotencyKey: test.name, CreatedAt: now, UpdatedAt: now,
+			}
+			initial := &domain.WorkflowJournalEntry{ID: uuid.New(), ExecutionID: execution.ID, Sequence: 1,
+				Kind: domain.WorkflowJournalInput, Payload: execution.Input, CreatedAt: now}
+
+			writer, err := db.BeginTxx(ctx, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer writer.Rollback()
+			if test.writesFence {
+				_, err = writer.ExecContext(ctx, `INSERT INTO workflow_execution_cancel_fences (idempotency_key,owner,workflow_key,created_at) VALUES (?,?,?,?)`,
+					execution.IdempotencyKey, revision.Owner, revision.Key, SQLiteTime(now))
+			} else {
+				_, err = writer.ExecContext(ctx, `UPDATE workflow_revisions SET source_hash = 'pending-write' WHERE digest = ?`, revision.Digest)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			created := make(chan error, 1)
+			go func() { created <- repo.Create(ctx, execution, initial) }()
+			select {
+			case err := <-created:
+				t.Fatalf("admission returned before the other WAL writer committed: %v", err)
+			case <-time.After(150 * time.Millisecond):
+			}
+			if err := writer.Commit(); err != nil {
+				t.Fatal(err)
+			}
+			startErr := <-created
+			record, err := repo.GetByIdempotencyKey(ctx, execution.IdempotencyKey)
+			if err != nil {
+				t.Fatal(err)
+			}
+			journal, err := repo.ListJournal(ctx, execution.ID, 0, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if test.writesFence {
+				var state *domain.StateError
+				if !errors.As(startErr, &state) || state.CurrentState != "cancelled" || record != nil || len(journal) != 0 {
+					t.Fatalf("active cancellation did not fence admission: error=%v execution=%t events=%d", startErr, record != nil, len(journal))
+				}
+				return
+			}
+			if startErr != nil || record == nil || record.ID != execution.ID || len(journal) != 1 || journal[0].ID != initial.ID {
+				t.Fatalf("admission did not retain exact execution and journal: %v", startErr)
+			}
+		})
 	}
 }
 

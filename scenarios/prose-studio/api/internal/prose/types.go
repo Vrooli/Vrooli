@@ -128,7 +128,15 @@ type ResolvedProfile struct {
 	InstructionText string  `json:"instruction_text"`
 }
 
+// CPUWorkerReceipt identifies the local worker whose placement and cleanup the gateway verified.
+type CPUWorkerReceipt struct {
+	Model                string `json:"model"`
+	ArtifactDigestSHA256 string `json:"artifact_digest_sha256"`
+	ObservedAt           string `json:"observed_at"`
+}
+
 type Provenance struct {
+	CPUWorker                CPUWorkerReceipt `json:"cpu_worker,omitzero"`
 	ProfileVersion           string           `json:"profile_version"`
 	Locality                 string           `json:"locality,omitempty"`
 	PrivacyClass             string           `json:"privacy_class,omitempty"`
@@ -231,6 +239,7 @@ type NegativeContext struct {
 	Rejected []string `json:"rejected,omitempty"`
 }
 type Session struct {
+	CPUOnly    bool     `json:"cpu_only,omitempty"`
 	ID         string   `json:"id"`
 	ProfileKey string   `json:"profile_key"`
 	Query      string   `json:"query"`
@@ -481,6 +490,7 @@ type Registry struct {
 }
 
 type GenerateRequest struct {
+	CPUOnly    bool   `json:"cpu_only,omitempty"`
 	ProfileKey string `json:"profile_key"`
 	Query      string `json:"query"`
 	// PersistenceMode may be "private_ephemeral" for private writing that must
@@ -531,6 +541,7 @@ type DegradedOutcome struct {
 }
 
 type GatewayRequest struct {
+	CPUOnly           bool            `json:"cpu_only,omitempty"`
 	Role              string          `json:"role"`
 	Instruction       string          `json:"instruction"`
 	Query             string          `json:"query"`
@@ -546,14 +557,15 @@ type GatewayRequest struct {
 	Negative          NegativeContext `json:"negative_context,omitempty"`
 }
 type GatewayCandidate struct {
-	Text               string  `json:"text"`
-	Provider           string  `json:"provider"`
-	Model              string  `json:"model"`
-	Temperature        float64 `json:"temperature"`
-	TemperatureSupport string  `json:"temperature_support"`
-	InputTokens        int     `json:"input_tokens"`
-	OutputTokens       int     `json:"output_tokens"`
-	CostMicros         int64   `json:"cost_micros"`
+	CPUWorker          CPUWorkerReceipt `json:"cpu_worker,omitzero"`
+	Text               string           `json:"text"`
+	Provider           string           `json:"provider"`
+	Model              string           `json:"model"`
+	Temperature        float64          `json:"temperature"`
+	TemperatureSupport string           `json:"temperature_support"`
+	InputTokens        int              `json:"input_tokens"`
+	OutputTokens       int              `json:"output_tokens"`
+	CostMicros         int64            `json:"cost_micros"`
 	// MaxOutputTokensEffective and its source are the gateway's report of the
 	// cap it actually imposed, which is not always the cap the profile asked
 	// for: a role policy can supply one, and the gateway can impose none.

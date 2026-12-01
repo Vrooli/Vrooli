@@ -150,6 +150,7 @@ func importFactsFromProto(facts []*factsv1.GenericFact) []ImportFact {
 		item := ImportFact{
 			ImportPath: firstNonEmpty(attrs["import_path"], attrs["source_module"], fact.GetSubject()),
 			Path:       attrs["path"],
+			PackageID:  attrs["package_id"],
 			Language:   attrs["language"],
 			Analyzer:   attrs["analyzer"],
 		}

@@ -21,7 +21,7 @@ import { errorMessageOf } from "../../lib/error-utils";
 import { Upload, X, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { cn, formatFileSize } from "../../lib";
 import { useFileService } from "../../contexts/FileServiceContext";
-import { Button } from "./button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 
 export interface FileUploadProps {
   /** Optional subdirectory path within the entity folder */
@@ -267,7 +267,7 @@ export function FileUpload({
               {/* Actions */}
               {upload.status === "error" && (
                 <Button
-                  variant="outline"
+                  variant="ghost" data-swarm-outline="true"
                   size="sm"
                   onClick={(e) => {
                     e.stopPropagation();

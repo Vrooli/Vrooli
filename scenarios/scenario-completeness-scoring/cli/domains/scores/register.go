@@ -22,6 +22,7 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		"ScoreService.GetScore":      h.get,
 		"ScoreService.GetScoreTrend": h.trend,
 		"ScoreService.ListScores":    h.list,
+		"search":                     h.search,
 	}
 	group, err := cliapp.LoadFromManifest(manifest, GroupName, bindings)
 	if err != nil {

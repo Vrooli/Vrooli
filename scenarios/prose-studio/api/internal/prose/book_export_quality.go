@@ -47,7 +47,7 @@ func (s *Service) validateStoredBookSource(ctx context.Context, doc Document, ca
 	if len(doc.Sections) == 0 {
 		return errors.New("book source export requires at least one committed section")
 	}
-	needsChunkValidation := doc.BookBrief.ProductionMetadata.GeneratedWithAI
+	needsChunkValidation := doc.BookBrief.ProductionMetadata.GeneratedWithAI || doc.BookBrief.CPUOnly
 	for _, section := range doc.Sections {
 		candidate := candidates[section.CommittedCandidateID]
 		if candidate.SectionAssembly != nil || len(section.PartGenerationRuns) > 0 {
@@ -67,7 +67,7 @@ func (s *Service) validateStoredBookSource(ctx context.Context, doc Document, ca
 	if err != nil {
 		return err
 	}
-	if profile.GatewayRole != "write.default" || strings.TrimSpace(profile.Locality) != "local_only" {
+	if !isLocalBookRoute(profile) {
 		return ErrPrivateRouteNotLocal
 	}
 	profileChapterMin, profileChapterMax := sectionWordBand(profile, bookChapterWordTarget)
@@ -191,14 +191,23 @@ func sameStrings(a, b []string) bool {
 	return true
 }
 
+func validCPUWorker(receipt CPUWorkerReceipt, provider, model string) bool {
+	at, err := time.Parse(time.RFC3339Nano, receipt.ObservedAt)
+	return provider == "ollama" && model != "" && receipt.Model == model &&
+		isSHA256(receipt.ArtifactDigestSHA256) && err == nil && !at.IsZero()
+}
+
 func (s *Service) validateStoredBookSection(ctx context.Context, doc Document, section Section, assembly Candidate, profile Profile, position int) error {
 	if assembly.ID != section.CommittedCandidateID || !assembly.Committed || assembly.ID == "" || assembly.RoundID == "" {
 		return errors.New("canonical assembled candidate is not the committed section candidate")
 	}
+	if assembly.Provenance.CPUWorker != (CPUWorkerReceipt{}) || (section.GenerationRun != nil && section.GenerationRun.CPUWorker != (CPUWorkerReceipt{})) {
+		return errors.New("canonical assembly cannot carry a CPU worker receipt")
+	}
 	if assembly.SectionAssembly == nil {
 		return errors.New("canonical candidate is missing its chunk assembly contract")
 	}
-	if assembly.Provenance.GatewayRole != "write.default" || assembly.Provenance.Locality != "local_only" ||
+	if assembly.Provenance.GatewayRole != profile.GatewayRole || assembly.Provenance.Locality != "local_only" ||
 		assembly.Provenance.ProfileVersion != doc.SectionProfileVersion || assembly.Provenance.Provider == "" || assembly.Provenance.ResolvedModelRef == "" ||
 		assembly.Provenance.Strategy != "book_section_chunked" || !assembly.Eligibility.Eligible {
 		return errors.New("canonical candidate route/profile/eligibility provenance is incomplete or mismatched")
@@ -243,10 +252,14 @@ func (s *Service) validateStoredBookSection(ctx context.Context, doc Document, s
 		if part.ID != partID || part.RoundID == "" || part.SectionAssembly != nil || len(part.DerivedFrom) > 0 || !part.Eligibility.Eligible {
 			return fmt.Errorf("part %d candidate identity, lineage, or eligibility is invalid", i+1)
 		}
-		if part.Provenance.GatewayRole != "write.default" || part.Provenance.Locality != "local_only" || part.Provenance.ProfileVersion != doc.SectionProfileVersion ||
+		if part.Provenance.GatewayRole != profile.GatewayRole || part.Provenance.Locality != "local_only" || part.Provenance.ProfileVersion != doc.SectionProfileVersion ||
 			part.Provenance.Provider == "" || part.Provenance.ResolvedModelRef == "" || part.Provenance.Strategy != samplerDirect || part.Provenance.StrategyParameters.Kind != samplerDirect || part.Provenance.StrategyParameters.K != 1 ||
 			!isSHA256(part.Provenance.PromptSHA256) || part.Provenance.InputTokens <= 0 || part.Provenance.OutputTokens <= 0 || part.Provenance.MaxOutputTokensEffective <= 0 || part.Provenance.OutputTokens > part.Provenance.MaxOutputTokensEffective {
 			return fmt.Errorf("part %d route/model/token/prompt provenance is incomplete", i+1)
+		}
+		worker := part.Provenance.CPUWorker
+		if worker != run.CPUWorker || (doc.BookBrief.CPUOnly && !validCPUWorker(worker, part.Provenance.Provider, part.Provenance.ResolvedModelRef)) {
+			return fmt.Errorf("part %d CPU worker receipt is missing or differs from its stored candidate", i+1)
 		}
 		if provider == "" {
 			provider, model = part.Provenance.Provider, part.Provenance.ResolvedModelRef

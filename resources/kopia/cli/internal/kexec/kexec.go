@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/vrooli/envkit-go"
+	storage "github.com/vrooli/vrooli/internal/kopiastorage"
 )
 
 // Call describes a single kopia invocation: the argv passed to the kopia
@@ -23,6 +24,9 @@ import (
 type Call struct {
 	Args []string
 	Env  map[string]string
+	// ReadOnlyFilesystemInventory allows the two isolated inventory commands
+	// to read a filesystem repository outside the configured volume.
+	ReadOnlyFilesystemInventory bool
 	// CaptureStderr includes stderr in successful output for commands whose
 	// reviewable result is emitted by Kopia's logger rather than stdout.
 	CaptureStderr bool
@@ -47,7 +51,8 @@ type Runner interface {
 // and execs it for each call.
 type BinaryRunner struct {
 	// BinaryPath is the resolved path to the kopia binary (e.g. /usr/local/bin/kopia).
-	BinaryPath string
+	BinaryPath    string
+	StoragePolicy storage.Policy
 }
 
 var _ Runner = (*BinaryRunner)(nil)
@@ -66,6 +71,25 @@ func (r *BinaryRunner) Run(ctx context.Context, c Call) ([]byte, error) {
 		callEnv[key] = value
 	}
 	args := append([]string(nil), c.Args...)
+	if r.StoragePolicy.Enabled() {
+		release, err := r.guardStorage(ctx, args, c.ReadOnlyFilesystemInventory)
+		if err != nil {
+			return nil, err
+		}
+		defer release()
+		logDir := filepath.Join(r.StoragePolicy.CacheRoot, "logs")
+		tempDir := r.StoragePolicy.ScratchRoot()
+		for _, dir := range []string{logDir, tempDir} {
+			if err := os.MkdirAll(dir, 0o700); err != nil {
+				return nil, fmt.Errorf("create Kopia runtime directory: %w", err)
+			}
+		}
+		args = append([]string{"--log-dir", logDir, "--no-persist-credentials", "--no-use-keyring"}, args...)
+		callEnv["TMPDIR"] = tempDir
+	}
+	if c.ReadOnlyFilesystemInventory && !r.StoragePolicy.Enabled() {
+		args = append([]string{"--no-persist-credentials", "--no-use-keyring"}, args...)
+	}
 	if privateKey, ok := callEnv[SFTPPrivateKeyEnv]; ok {
 		delete(callEnv, SFTPPrivateKeyEnv)
 		needsKeyFile := false
@@ -138,6 +162,82 @@ func (r *BinaryRunner) Run(ctx context.Context, c Call) ([]byte, error) {
 		return append(stdout.Bytes(), stderr.Bytes()...), nil
 	}
 	return stdout.Bytes(), nil
+}
+
+// guardStorage checks the paths the native invocation will actually open.
+// Create, connect and format repair take an explicit repository path. All
+// other commands take their repository and cache paths from the saved config.
+func (r *BinaryRunner) guardStorage(ctx context.Context, args []string, inventory bool) (func(), error) {
+	policy := r.StoragePolicy
+	if err := policy.CheckBackend("filesystem"); err != nil {
+		return nil, err
+	}
+	var repoPath, cachePath string
+	configPath := flagValue(args, "--config-file")
+	var inventoryReadOnly bool
+	for i := 2; i+2 < len(args); i++ {
+		if args[i] != "repository" {
+			continue
+		}
+		switch args[i+1] {
+		case "create", "connect", "repair":
+			if err := policy.CheckBackend(args[i+2]); err != nil {
+				return nil, err
+			}
+			repoPath = flagValue(args[i+3:], "--path")
+			cachePath = flagValue(args[i+3:], "--cache-directory")
+			if args[i+1] != "repair" || cachePath != "" {
+				if err := policy.CheckCachePath(cachePath); err != nil {
+					return nil, err
+				}
+			}
+			if repoPath == "" {
+				return nil, fmt.Errorf("Kopia storage policy requires an explicit repository path")
+			}
+			inventoryReadOnly = i == 2 && args[i+1] == "connect" && len(args) == 11 &&
+				args[5] == "--path" && args[7] == "--cache-directory" &&
+				args[9] == "--readonly" && args[10] == "--no-check-for-updates"
+		}
+		break
+	}
+	if repoPath == "" {
+		connection, err := storage.ReadNativeConnection(configPath)
+		if err != nil {
+			return nil, fmt.Errorf("check Kopia configuration against storage policy: %w", err)
+		}
+		repoPath, cachePath = connection.RepositoryPath, connection.CachePath
+		inventoryReadOnly = connection.ReadOnly && len(args) == 6 &&
+			args[2] == "snapshot" && args[3] == "list" && args[4] == "--all" && args[5] == "--json"
+		if err := policy.CheckCachePath(cachePath); err != nil {
+			return nil, err
+		}
+	}
+	paths := []string{filepath.Join(policy.CacheRoot, "logs"), policy.ScratchRoot()}
+	if inventory {
+		if !inventoryReadOnly || len(args) < 2 || args[0] != "--config-file" {
+			return nil, fmt.Errorf("Kopia storage policy permits only temporary read-only filesystem inventory")
+		}
+		configDir := filepath.Dir(configPath)
+		if err := policy.CheckCachePath(configDir); err != nil {
+			return nil, err
+		}
+		paths = append(paths, configDir)
+	} else {
+		paths = append(paths, repoPath)
+	}
+	if cachePath != "" {
+		paths = append(paths, cachePath)
+	}
+	return policy.Guard(ctx, paths...)
+}
+
+func flagValue(args []string, flag string) string {
+	for i := 0; i+1 < len(args); i++ {
+		if args[i] == flag {
+			return args[i+1]
+		}
+	}
+	return ""
 }
 
 func mapEnv(values map[string]string) envkit.Env {

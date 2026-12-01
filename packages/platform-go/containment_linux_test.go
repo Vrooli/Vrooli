@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 const testSlice = "vrooli-test.slice"
@@ -183,18 +185,24 @@ func TestContainSelfAdoptsCallingProcess(t *testing.T) {
 	userManagerReachable(t)
 	if os.Getenv("PLATFORM_GO_CONTAIN_SELF_HELPER") == "1" {
 		scope := fmt.Sprintf("vrooli-test-self-%d", os.Getpid())
-		ref, method, err := ContainSelf(scope, Containment{Slice: testSlice, TasksMax: 64, MemoryMax: "200M"})
+		ref, method, err := ContainSelf(scope, Containment{Slice: testSlice, TasksMax: 64, MemoryMax: "200M", ManagedOOMOmit: true})
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "contain-self:", err)
 			os.Exit(3)
 		}
 		got, _ := ProcessScope(os.Getpid())
+		var attr [1]byte
+		n, err := unix.Getxattr(filepath.Join(cgroupMount, got), "user.oomd_omit", attr[:])
+		if err != nil || n != 1 || attr[0] != '1' {
+			fmt.Fprintf(os.Stderr, "contain-self: oomd exclusion missing: %q, %v\n", attr[:], err)
+			os.Exit(4)
+		}
 		fmt.Printf("%s\n%s\n%s\n", method, ref.String(), got)
 		os.Exit(0)
 	}
 	cmd := exec.Command(os.Args[0], "-test.run", "^TestContainSelfAdoptsCallingProcess$")
 	cmd.Env = append(os.Environ(), "PLATFORM_GO_CONTAIN_SELF_HELPER=1")
-	output, err := cmd.Output()
+	output, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("helper failed: %v\n%s", err, output)
 	}

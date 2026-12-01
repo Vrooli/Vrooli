@@ -4,36 +4,11 @@ import (
 	"errors"
 	"flag"
 	"io"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
 )
-
-func TestFirstNonEmpty(t *testing.T) {
-	cases := []struct {
-		in   []string
-		want string
-	}{
-		{[]string{"", "  ", "first", "second"}, "first"},
-		{[]string{"  trimmed  "}, "trimmed"},
-		{[]string{"", ""}, ""},
-		{nil, ""},
-	}
-	for _, c := range cases {
-		if got := firstNonEmpty(c.in...); got != c.want {
-			t.Errorf("firstNonEmpty(%v) = %q, want %q", c.in, got, c.want)
-		}
-	}
-}
-
-func TestFirstNonEmptyString(t *testing.T) {
-	if got := firstNonEmptyString("", " x ", "y"); got != "x" {
-		t.Errorf("firstNonEmptyString = %q, want %q", got, "x")
-	}
-	if got := firstNonEmptyString("", ""); got != "" {
-		t.Errorf("firstNonEmptyString empty = %q, want empty", got)
-	}
-}
 
 func TestSummarizePendingQuestion(t *testing.T) {
 	reviewWithType := PendingQuestion{Source: "review", Title: "Fix bug", ReviewType: "quality"}
@@ -45,6 +20,48 @@ func TestSummarizePendingQuestion(t *testing.T) {
 	if got := summarizePendingQuestion(reviewNoType); got != "desc only" {
 		t.Errorf("review desc fallback = %q", got)
 	}
+
+	paddedFallback := PendingQuestion{Title: " \t ", Description: "  padded description  "}
+	if got := summarizePendingQuestion(paddedFallback); got != "padded description" {
+		t.Errorf("whitespace title fallback = %q, want trimmed description", got)
+	}
+}
+
+func TestPrintActivityRowsTrimsSelectedFallbackFields(t *testing.T) {
+	output := captureStdout(t, func() {
+		printActivityRows("Active Work", []cliActivityRow{
+			{Status: "running", OwnerTitle: " \t", OwnerName: "  worker  ", ActivityID: "  activity-1  ", RunID: "  run-1  ", Lane: "execute"},
+			{Status: "queued", OwnerTitle: "", OwnerName: "  ", ActivityID: "  activity-2  ", RunID: " \t ", Lane: "review"},
+		})
+	})
+	for _, want := range []string{"[running] worker  execute  run-1", "[queued] activity-2  review  activity-2"} {
+		if !strings.Contains(output, want) {
+			t.Errorf("operations output %q does not contain %q", output, want)
+		}
+	}
+}
+
+func captureStdout(t *testing.T, run func()) string {
+	t.Helper()
+	previous := os.Stdout
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("create stdout pipe: %v", err)
+	}
+	os.Stdout = writer
+	defer func() { os.Stdout = previous }()
+	run()
+	if err := writer.Close(); err != nil {
+		t.Fatalf("close stdout pipe: %v", err)
+	}
+	output, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatalf("read stdout pipe: %v", err)
+	}
+	if err := reader.Close(); err != nil {
+		t.Fatalf("close stdout reader: %v", err)
+	}
+	return string(output)
 }
 
 func TestBoolCount(t *testing.T) {

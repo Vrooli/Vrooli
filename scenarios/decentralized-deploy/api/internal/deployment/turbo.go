@@ -150,7 +150,11 @@ func (t TurboSandboxAdapter) entryBytes(artifact Artifact) ([]byte, error) {
 }
 
 type turboInfo struct {
-	FreeUploadLimitBytes int `json:"freeUploadLimitBytes"`
+	Version              string            `json:"version"`
+	Addresses            map[string]string `json:"addresses"`
+	Gateway              string            `json:"gateway"`
+	Gateways             []string          `json:"gateways"`
+	FreeUploadLimitBytes int               `json:"freeUploadLimitBytes"`
 	FreeTier             struct {
 		LifetimeBytes int `json:"lifetimeBytes"`
 		IPBytes       int `json:"ipBytes"`

@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"os"
@@ -299,17 +300,7 @@ func (s *Store) Path() string {
 	return s.path
 }
 
-func clampInt(v, min, max int) int {
-	if v < min {
-		return min
-	}
-	if v > max {
-		return max
-	}
-	return v
-}
-
-func clampFloat(v, min, max float64) float64 {
+func clamp[T cmp.Ordered](v, min, max T) T {
 	if v < min {
 		return min
 	}
@@ -339,7 +330,7 @@ func normalizeLaneConcurrencyLimits(raw map[string]int) map[string]int {
 			out[key] = defaults[key]
 			continue
 		}
-		out[key] = clampInt(val, 1, 50)
+		out[key] = clamp(val, 1, 50)
 	}
 	return out
 }
@@ -401,20 +392,20 @@ func normalizeSettings(settings Settings) Settings {
 	default:
 		settings.DefaultMode = "yolo"
 	}
-	settings.MaxFixupAttempts = clampInt(settings.MaxFixupAttempts, 0, 5)
+	settings.MaxFixupAttempts = clamp(settings.MaxFixupAttempts, 0, 5)
 
 	// Agent behavior.
-	settings.AgentMaxTurns = clampInt(settings.AgentMaxTurns, 5, 1000)
-	settings.AgentTimeoutSeconds = clampInt(settings.AgentTimeoutSeconds, 60, 3600)
+	settings.AgentMaxTurns = clamp(settings.AgentMaxTurns, 5, 1000)
+	settings.AgentTimeoutSeconds = clamp(settings.AgentTimeoutSeconds, 60, 3600)
 
 	// UI preferences.
-	settings.SearchDebounceMs = clampInt(settings.SearchDebounceMs, 100, 2000)
-	settings.ToastDurationMs = clampInt(settings.ToastDurationMs, 1000, 30000)
+	settings.SearchDebounceMs = clamp(settings.SearchDebounceMs, 100, 2000)
+	settings.ToastDurationMs = clamp(settings.ToastDurationMs, 1000, 30000)
 	settings.DeleteConfirmationLevels = normalizeDeleteConfirmationLevels(settings.DeleteConfirmationLevels)
 
 	// Review thresholds.
-	settings.ReviewCodeQualityMinScore = clampFloat(settings.ReviewCodeQualityMinScore, 0, 100)
-	settings.ReviewTestMinPassRate = clampFloat(settings.ReviewTestMinPassRate, 0, 1)
+	settings.ReviewCodeQualityMinScore = clamp(settings.ReviewCodeQualityMinScore, 0, 100)
+	settings.ReviewTestMinPassRate = clamp(settings.ReviewTestMinPassRate, 0, 1)
 	if settings.ReviewMaxBlockingViolations < 0 {
 		settings.ReviewMaxBlockingViolations = 0
 	}
@@ -424,13 +415,13 @@ func normalizeSettings(settings Settings) Settings {
 
 	// Concurrency and governance.
 	settings.LaneConcurrencyLimits = normalizeLaneConcurrencyLimits(settings.LaneConcurrencyLimits)
-	settings.MaxQueueDepth = clampInt(settings.MaxQueueDepth, 0, 100)
-	settings.CircuitBreakerThreshold = clampInt(settings.CircuitBreakerThreshold, 1, 10)
-	settings.CircuitBreakerCooldownMinutes = clampInt(settings.CircuitBreakerCooldownMinutes, 5, 1440)
+	settings.MaxQueueDepth = clamp(settings.MaxQueueDepth, 0, 100)
+	settings.CircuitBreakerThreshold = clamp(settings.CircuitBreakerThreshold, 1, 10)
+	settings.CircuitBreakerCooldownMinutes = clamp(settings.CircuitBreakerCooldownMinutes, 5, 1440)
 	if settings.ExecutionCostCapPerRun < 0 {
 		settings.ExecutionCostCapPerRun = 0
 	}
-	settings.CostPerTurnEstimate = clampFloat(settings.CostPerTurnEstimate, 0, 5)
+	settings.CostPerTurnEstimate = clamp(settings.CostPerTurnEstimate, 0, 5)
 
 	// Fix-before-feature gate.
 	switch settings.FixBeforeFeature {
@@ -475,22 +466,22 @@ func normalizeAutoFilerSettings(settings AutoFilerSettings) AutoFilerSettings {
 	if settings.MaxOpenAutoFiled <= 0 {
 		settings.MaxOpenAutoFiled = defaults.MaxOpenAutoFiled
 	} else {
-		settings.MaxOpenAutoFiled = clampInt(settings.MaxOpenAutoFiled, 1, 100)
+		settings.MaxOpenAutoFiled = clamp(settings.MaxOpenAutoFiled, 1, 100)
 	}
 	if settings.VelocityWindowDays <= 0 {
 		settings.VelocityWindowDays = defaults.VelocityWindowDays
 	} else {
-		settings.VelocityWindowDays = clampInt(settings.VelocityWindowDays, 1, 90)
+		settings.VelocityWindowDays = clamp(settings.VelocityWindowDays, 1, 90)
 	}
 	if settings.MinVelocityTransitions <= 0 {
 		settings.MinVelocityTransitions = defaults.MinVelocityTransitions
 	} else {
-		settings.MinVelocityTransitions = clampInt(settings.MinVelocityTransitions, 1, 1000)
+		settings.MinVelocityTransitions = clamp(settings.MinVelocityTransitions, 1, 1000)
 	}
 	if settings.IntervalMinutes <= 0 {
 		settings.IntervalMinutes = defaults.IntervalMinutes
 	} else {
-		settings.IntervalMinutes = clampInt(settings.IntervalMinutes, 1, 1440)
+		settings.IntervalMinutes = clamp(settings.IntervalMinutes, 1, 1440)
 	}
 	if strings.TrimSpace(settings.GoalName) == "" {
 		settings.GoalName = defaults.GoalName

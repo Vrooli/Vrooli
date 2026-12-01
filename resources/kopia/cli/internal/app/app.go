@@ -54,13 +54,17 @@ func New(buildFingerprint, buildTimestamp, buildSourceRoot string) (*cliapp.Reso
 	}
 
 	runtime := env.Load()
+	if err := runtime.StoragePolicy.RequireFilesystemUUID(os.Getenv("KOPIA_REQUIRE_FILESYSTEM_UUID")); err != nil {
+		return nil, err
+	}
 	runner := kexec.NewBinaryRunner("kopia")
+	runner.StoragePolicy = runtime.StoragePolicy
 	credentialStore, err := credentials.Default()
 	if err != nil {
 		return nil, fmt.Errorf("initialize credential authority: %w", err)
 	}
 	reg := registry.New(runtime.RegistryFile)
-	resolver := repoctx.Resolver{Registry: reg, Credentials: credentialStore}
+	resolver := repoctx.Resolver{Registry: reg, Credentials: credentialStore, StoragePolicy: runtime.StoragePolicy}
 
 	repoSvc := repo.Service{Runner: runner, Credentials: credentialStore, Registry: reg, Resolver: resolver, Env: runtime, Out: os.Stdout}
 	snapSvc := snapshot.Service{Runner: runner, Resolver: resolver, Out: os.Stdout}
@@ -136,6 +140,7 @@ func subcommandGroups(app *cliapp.ResourceApp, repoSvc repo.Service, snapSvc sna
 				{Name: "status", Description: "Show repository status", Run: wrap(app, repoSvc.Status)},
 				{Name: "stats", Description: "Show repository size/dedup statistics", Run: wrap(app, repoSvc.Stats)},
 				{Name: "list", Description: "List registered repositories", Run: wrap(app, repoSvc.List)},
+				{Name: "inventory-filesystem", Description: "List all snapshots at an explicit filesystem path using a name's stored passphrase and a disposable read-only connection", Run: wrap(app, repoSvc.InventoryFilesystem)},
 				{Name: "disconnect", Description: "Disconnect from a repository", Run: wrap(app, repoSvc.Disconnect)},
 				{Name: "delete", Description: "Delete local repository metadata and credential-authority refs", Run: wrap(app, repoSvc.Delete)},
 				{Name: "validate", Description: "Validate repository connectivity/integrity", Run: wrap(app, repoSvc.Validate)},

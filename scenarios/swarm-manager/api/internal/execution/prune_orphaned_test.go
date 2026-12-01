@@ -80,7 +80,6 @@ func TestQueueBacklog_PrunesOrphansBeforeDepthCheck(t *testing.T) {
 		"priority": 3,
 		"tags":     []string{},
 	})
-	mustWriteDeliverableFile(t, root, "idea", "real-item")
 
 	service := NewService(ServiceConfig{
 		TransitionRegistry: testTransitionRegistry(t),

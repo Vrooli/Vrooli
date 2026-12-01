@@ -41,3 +41,23 @@ time-window attack and counted in `unverifiable_occurrence_count`; it can
 contribute to neither a match nor a no-match conclusion. Seeded profiles choose
 a timestamped occurrence deterministically and remain synthetic regression
 fixtures.
+
+Retained deployment evidence can be scored with
+`go run ./cmd/ci2-evaluate --captures <evidence-root> <manifest.json>`. The
+manifest lists evidence-root-confined capture paths, their layer and observer,
+plus optional `unavailable` status for retained readiness failures and
+exact-metadata seed pairs. An unavailable receipt is hashed but never counts as
+deployment-layer coverage. The output contains per-file SHA-256
+receipts, seven-layer residual risk, a layer coverage indicator, and seeded
+link findings. That indicator measures only whether each layer has a supplied
+capture; it is not a privacy, decentralization, or anonymity score. Fixtures
+for retained privacy-study phases 10, 13 and 16 are under `testdata/` and their
+source limitations remain part of the tests.
+
+The phase-13 and phase-16 retained observation files can also be scored
+directly with `go run ./cmd/ci2-evaluate --privacy-captures <phase13.json>
+<phase16-response.json> <phase16-receipt.json>`. This emits the receiver's
+origin/path/query disclosure per browser policy and the resolver's measured
+response age against its declared TTL. The bounded scopes and residual risks
+remain in the report. The resolver receipt SHA-256 must match the exact body;
+the regression rejects a modified body.

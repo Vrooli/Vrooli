@@ -24,6 +24,10 @@ func validateLifecycle(target *Target) []Finding {
 	var findings []Finding
 	findings = append(findings, validateServiceHealthMetadata(target)...)
 
+	if target.APIKind == APIKindPython {
+		return findings
+	}
+
 	mainPath := filepath.Join(target.APIDir, "main.go")
 	target.Lifecycle.MainPath = mainPath
 	file, fset, err := parseGoFile(mainPath)

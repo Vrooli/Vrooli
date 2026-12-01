@@ -82,7 +82,6 @@ func TestConcurrencyGate_StartLocked(t *testing.T) {
 		"priority":    3,
 		"tags":        []string{},
 	})
-	mustWriteDeliverableFile(t, root, "idea", "test-item")
 
 	storePath := filepath.Join(root, ".vrooli", "execution-runs.json")
 
@@ -146,7 +145,6 @@ func TestQueueDepthEnforcement(t *testing.T) {
 		"priority":    3,
 		"tags":        []string{},
 	})
-	mustWriteDeliverableFile(t, root, "idea", "new-item")
 	// The queue depth test seeds two pending records. They must reference
 	// real backlog items on disk or pruneOrphanedPendingRecords would drop
 	// them before the depth check, defeating the test.
@@ -204,7 +202,6 @@ func TestCostCapEnforcement(t *testing.T) {
 		"priority":    3,
 		"tags":        []string{},
 	})
-	mustWriteDeliverableFile(t, root, "idea", "expensive")
 
 	service := NewService(ServiceConfig{
 		TransitionRegistry: testTransitionRegistry(t),
@@ -262,7 +259,6 @@ func TestYoloAtCapacity_LeavesPending(t *testing.T) {
 		"priority":    3,
 		"tags":        []string{},
 	})
-	mustWriteDeliverableFile(t, root, "idea", "yolo-item")
 
 	storePath := filepath.Join(root, ".vrooli", "execution-runs.json")
 
@@ -315,7 +311,6 @@ func TestCircuitBreakerBlocksQueue(t *testing.T) {
 		"priority":    3,
 		"tags":        []string{},
 	})
-	mustWriteDeliverableFile(t, root, "idea", "broken-item")
 
 	cbPath := filepath.Join(root, ".vrooli", "circuit-breaker.json")
 	cb := NewCircuitBreaker(cbPath)

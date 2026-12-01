@@ -49,7 +49,7 @@ func (o *Orchestrator) recoverTerminalAccounting(parent context.Context, id uuid
 	if err != nil {
 		return err
 	}
-	if run == nil || !run.Status.IsTerminal() || run.EndedAt == nil || run.SessionID == "" || run.ResolvedConfig == nil {
+	if run == nil || !run.Status.IsSettled() || run.EndedAt == nil || run.SessionID == "" || run.ResolvedConfig == nil {
 		return fmt.Errorf("original managed terminal run/session binding is required")
 	}
 	mode := run.ExecutionMode.Normalized()

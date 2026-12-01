@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect } from "react";
 
-import { useVoiceCore, useAudioToolsUnavailableReason, useVoiceConfigStore, useServerVadStateStore } from "../../audio-integration";
+import { useVoiceCore, useAudioToolsVoiceCapabilityProbe, useVoiceConfigStore, useServerVadStateStore } from "../../audio-integration";
 import VoiceMicButton from "./VoiceMicButton";
 
 interface MicButtonProps {
@@ -21,7 +21,7 @@ interface MicButtonProps {
 }
 
 export function MicButton({ onTranscript, onPartialTranscript, disabled, testId }: MicButtonProps) {
-  const unavailableReason = useAudioToolsUnavailableReason();
+  const voiceCapability = useAudioToolsVoiceCapabilityProbe();
   const vadSilenceTimeoutMs = useVoiceConfigStore((s) => s.vadSilenceTimeoutMs);
   const segmentSilenceMs = useVoiceConfigStore((s) => s.segmentSilenceMs);
   const persistentMode = useVoiceConfigStore((s) => s.persistentMode);
@@ -30,7 +30,7 @@ export function MicButton({ onTranscript, onPartialTranscript, disabled, testId 
   const serverVad = useServerVadStateStore((s) => s);
 
   const voice = useVoiceCore({
-    voiceEnabled: !unavailableReason && !disabled,
+    voiceEnabled: voiceCapability.inputAvailable && !disabled,
     voiceLanguage: "en",
     vadSilenceTimeoutMs,
     persistentMode,
@@ -38,6 +38,7 @@ export function MicButton({ onTranscript, onPartialTranscript, disabled, testId 
     wakeWordThreshold,
     segmentSilenceMs,
     lowLatencyVoice: false,
+    capabilityCheck: voiceCapability.capabilityCheck,
     onTranscript: (text) => {
       const trimmed = text.trim();
       if (trimmed) onTranscript(trimmed);
@@ -56,9 +57,9 @@ export function MicButton({ onTranscript, onPartialTranscript, disabled, testId 
     voice.stopRecording();
   }, [voice]);
 
-  const supported = !unavailableReason;
-  const errorMessage = unavailableReason
-    ? `Voice input unavailable (${unavailableReason})`
+  const supported = voiceCapability.inputAvailable;
+  const errorMessage = voiceCapability.inputReason
+    ? `Voice input unavailable (${voiceCapability.inputReason})`
     : voice.error;
 
   return (

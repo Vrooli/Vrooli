@@ -42,10 +42,17 @@ var (
 // documents are failures. Cross-document matches and repeats in retained
 // evidence are warnings so their scope or historical provenance stays visible.
 func assertionFindings(files []string, root string) []Finding {
+	return assertionFindingsForPolicyFiles(files, files, root)
+}
+
+// assertionFindingsForPolicyFiles keeps generated-block validation active for
+// every inspected document while limiting prose assertion checks to the
+// owner's current-policy files.
+func assertionFindingsForPolicyFiles(files, policyFiles []string, root string) []Finding {
 	var records []assertionRecord
 	findings := generatedBlockFindings(files, root)
 	historical := make(map[string]bool)
-	for _, file := range files {
+	for _, file := range policyFiles {
 		content, err := os.ReadFile(file)
 		if err != nil {
 			findings = append(findings, Finding{Code: "file_read_error", Severity: SeverityFailure, Message: err.Error(), Path: file})
@@ -56,6 +63,13 @@ func assertionFindings(files []string, root string) []Finding {
 			rel = file
 		}
 		historical[filepath.ToSlash(rel)] = isHistoricalAssertionDoc(filepath.ToSlash(rel), content)
+		// Byte snapshots are retained artifacts, not active policy documents.
+		// Keep them in the Markdown corpus so links, inventories, and search can
+		// still find them, but do not interpret copied assertions or boilerplate
+		// as current normative text. Other retained evidence remains advisory.
+		if isPinnedEvidenceSnapshot(filepath.ToSlash(rel)) {
+			continue
+		}
 		lines := strings.Split(string(content), "\n")
 		for index, raw := range lines {
 			line := strings.TrimSpace(strings.TrimSuffix(raw, "\r"))
@@ -293,6 +307,29 @@ func isMarkdownTableSeparator(row string) bool {
 		}
 	}
 	return true
+}
+
+// isPinnedEvidenceSnapshot identifies the byte-preserving side of an internal
+// evidence tree. These files remain discoverable as Markdown artifacts, but
+// copied claims in them are not an active normative corpus for assertion lint.
+func isPinnedEvidenceSnapshot(path string) bool {
+	segments := strings.Split(filepath.ToSlash(path), "/")
+	docsInternal := -1
+	for index := 0; index+1 < len(segments); index++ {
+		if segments[index] == "docs" && segments[index+1] == "internal" {
+			docsInternal = index
+			break
+		}
+	}
+	if docsInternal < 0 {
+		return false
+	}
+	for _, segment := range segments[docsInternal+2:] {
+		if segment == "bytes" {
+			return true
+		}
+	}
+	return false
 }
 
 // isHistoricalAssertionDoc distinguishes durable evidence from current

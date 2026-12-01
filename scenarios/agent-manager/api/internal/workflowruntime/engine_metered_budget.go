@@ -72,7 +72,7 @@ func (e *Engine) reconcileMeteredCleanup(ctx context.Context, x *domain.Workflow
 		if err != nil {
 			return nil, nil, err
 		}
-		if !state.Terminal || (!state.TokensKnown && !allowUnknown) {
+		if (!state.Terminal && !state.WorkerSettled) || (!state.TokensKnown && !allowUnknown) {
 			return nil, nil, fmt.Errorf("child %s requires terminal usage before cleanup", a.RunID)
 		}
 		if allowUnknown && (!state.TokensKnown || !state.ChargeMeasured) {
@@ -129,6 +129,15 @@ func stopIntentAt(journal []*domain.WorkflowJournalEntry, attemptID uuid.UUID) t
 		}
 	}
 	return time.Time{}
+}
+
+// A protected worker may already have ended while its structured result is
+// still missing. A known overrun can be settled from its usage alone.
+func exceedsSettledChildUsage(x *domain.WorkflowExecution, r *domain.WorkflowRevision, state ChildState) bool {
+	usage, limits := x.BudgetUsage, r.Definition.Budgets
+	return (state.TokensKnown && state.Tokens > limits.MaxTokens-usage.Tokens) ||
+		state.Turns > limits.MaxTurns-usage.Turns ||
+		(state.ChargeMeasured && state.ChargeMicroUSD > limits.MaxChargeMicroUSD-usage.ChargeMicroUSD)
 }
 
 // Persist intent before requesting a stop. Neither a successful stop request nor

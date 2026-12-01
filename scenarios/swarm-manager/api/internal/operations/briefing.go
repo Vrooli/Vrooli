@@ -312,7 +312,7 @@ func (r FileDirectorHandoffReader) ReadDirectorHandoffs(_ context.Context) ([]Di
 			SourcePath: filepath.ToSlash(rel),
 			Title:      titleFromPath(item.path),
 			ObservedAt: item.info.ModTime().UTC().Format(time.RFC3339),
-			Excerpt:    truncateRunes(strings.TrimSpace(string(data)), maxHandoffExcerptRunes),
+			Excerpt:    stringsx.TruncateRunes(strings.TrimSpace(string(data)), maxHandoffExcerptRunes),
 		})
 	}
 	return out, warnings
@@ -371,15 +371,4 @@ func uniqueStrings(values []string) []string {
 		out = append(out, trimmed)
 	}
 	return out
-}
-
-func truncateRunes(value string, max int) string {
-	if max <= 0 {
-		return value
-	}
-	runes := []rune(value)
-	if len(runes) <= max {
-		return value
-	}
-	return string(runes[:max])
 }

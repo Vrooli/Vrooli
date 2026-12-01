@@ -143,6 +143,15 @@ func newTestHandler(root string, scenarios []ScenarioSource) *Handler {
 	)
 }
 
+func newMetadataUpdateTestRouter(t *testing.T) (string, *mux.Router) {
+	t.Helper()
+	root, scenarios := setupTestScenarios(t)
+	handler := newTestHandler(root, scenarios)
+	router := mux.NewRouter()
+	router.HandleFunc("/api/v1/scenarios/{name}", handler.UpdateMetadata).Methods("PATCH")
+	return root, router
+}
+
 // setupTestScenarios creates temporary test scenarios using t.TempDir() for automatic cleanup.
 // [REQ:REQ-P0-006] Test scenario catalog listing
 func setupTestScenarios(t *testing.T) (string, []ScenarioSource) {
@@ -286,26 +295,19 @@ func TestList_WithScenarios(t *testing.T) {
 	}
 }
 
-// TestList_Search tests search filtering.
-// [REQ:REQ-P0-006] Test search functionality
-func TestList_Search(t *testing.T) {
+type listFilterCase struct {
+	name          string
+	query         string
+	expectedCount int
+}
+
+func assertListFilterCases(t *testing.T, tests []listFilterCase) {
+	t.Helper()
 	root, sources := setupTestScenarios(t)
 	handler := newTestHandler(root, sources)
-
-	tests := []struct {
-		name          string
-		search        string
-		expectedCount int
-	}{
-		{"search by name", "test-scenario", 2},
-		{"search by description", "frontend", 1},
-		{"search case insensitive", "ANOTHER", 1},
-		{"search no matches", "nonexistent", 0},
-	}
-
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest("GET", "/api/v1/scenarios?search="+tt.search, nil)
+			req := httptest.NewRequest("GET", "/api/v1/scenarios"+tt.query, nil)
 			rec := httptest.NewRecorder()
 
 			handler.List(rec, req)
@@ -319,37 +321,26 @@ func TestList_Search(t *testing.T) {
 	}
 }
 
-// TestList_FilterByTags tests tag filtering.
+// TestList_Search tests independently specified search queries.
+// [REQ:REQ-P0-006] Test search functionality
+func TestList_Search(t *testing.T) {
+	assertListFilterCases(t, []listFilterCase{
+		{name: "search by name", query: "?search=test-scenario", expectedCount: 2},
+		{name: "search by description", query: "?search=frontend", expectedCount: 1},
+		{name: "search case insensitive", query: "?search=ANOTHER", expectedCount: 1},
+		{name: "search no matches", query: "?search=nonexistent", expectedCount: 0},
+	})
+}
+
+// TestList_FilterByTags tests independently specified tag filters.
 // [REQ:REQ-P0-006] Test tag filter functionality
 func TestList_FilterByTags(t *testing.T) {
-	root, sources := setupTestScenarios(t)
-	handler := newTestHandler(root, sources)
-
-	tests := []struct {
-		name          string
-		tags          string
-		expectedCount int
-	}{
-		{"filter by api tag", "api", 2},
-		{"filter by frontend tag", "frontend", 1},
-		{"filter by multiple tags", "api,frontend", 3},
-		{"filter no matches", "database", 0},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest("GET", "/api/v1/scenarios?tags="+tt.tags, nil)
-			rec := httptest.NewRecorder()
-
-			handler.List(rec, req)
-			apihttptest.AssertStatus(t, rec.Result(), 200)
-
-			resp := apihttptest.MustDecodeJSON[listScenariosResponse](t, rec.Body.Bytes())
-			if len(resp.Scenarios) != tt.expectedCount {
-				t.Errorf("expected %d scenarios, got %d", tt.expectedCount, len(resp.Scenarios))
-			}
-		})
-	}
+	assertListFilterCases(t, []listFilterCase{
+		{name: "filter by api tag", query: "?tags=api", expectedCount: 2},
+		{name: "filter by frontend tag", query: "?tags=frontend", expectedCount: 1},
+		{name: "filter by multiple tags", query: "?tags=api,frontend", expectedCount: 3},
+		{name: "filter no matches", query: "?tags=database", expectedCount: 0},
+	})
 }
 
 // TestList_Sorting tests sort parameter.
@@ -462,11 +453,7 @@ func TestScenario_Structure(t *testing.T) {
 // TestUpdateMetadata_Success tests successful metadata update.
 // [REQ:REQ-P0-007] Test scenario metadata update endpoint
 func TestUpdateMetadata_Success(t *testing.T) {
-	root, sources := setupTestScenarios(t)
-
-	handler := newTestHandler(root, sources)
-	router := mux.NewRouter()
-	router.HandleFunc("/api/v1/scenarios/{name}", handler.UpdateMetadata).Methods("PATCH")
+	_, router := newMetadataUpdateTestRouter(t)
 
 	// Update greenfield flag
 	body := `{"is_greenfield": true}`
@@ -484,39 +471,10 @@ func TestUpdateMetadata_Success(t *testing.T) {
 	}
 }
 
-// TestUpdateMetadata_ToggleGreenfield tests greenfield toggle.
-// [REQ:REQ-P0-007] Test greenfield metadata toggle
-func TestUpdateMetadata_ToggleGreenfield(t *testing.T) {
-	root, sources := setupTestScenarios(t)
-
-	handler := newTestHandler(root, sources)
-	router := mux.NewRouter()
-	router.HandleFunc("/api/v1/scenarios/{name}", handler.UpdateMetadata).Methods("PATCH")
-
-	// Toggle greenfield to true for scenario with PRD.md
-	body := `{"is_greenfield": true}`
-	req := httptest.NewRequest("PATCH", "/api/v1/scenarios/test-scenario-1", bytes.NewBufferString(body))
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-
-	router.ServeHTTP(rec, req)
-	apihttptest.AssertStatus(t, rec.Result(), 200)
-
-	resp := apihttptest.MustDecodeJSON[scenarioResponse](t, rec.Body.Bytes())
-	scenario := resp.Scenario
-	if !scenario.IsGreenfield {
-		t.Error("expected isGreenfield to be true after toggle")
-	}
-}
-
 // TestUpdateMetadata_NotFound tests updating non-existent scenario.
 // [REQ:REQ-P0-007] Test metadata update for missing scenario
 func TestUpdateMetadata_NotFound(t *testing.T) {
-	root, sources := setupTestScenarios(t)
-
-	handler := newTestHandler(root, sources)
-	router := mux.NewRouter()
-	router.HandleFunc("/api/v1/scenarios/{name}", handler.UpdateMetadata).Methods("PATCH")
+	_, router := newMetadataUpdateTestRouter(t)
 
 	body := `{"is_greenfield": true}`
 	req := httptest.NewRequest("PATCH", "/api/v1/scenarios/nonexistent", bytes.NewBufferString(body))
@@ -530,11 +488,7 @@ func TestUpdateMetadata_NotFound(t *testing.T) {
 // TestUpdateMetadata_InvalidJSON tests invalid JSON handling.
 // [REQ:REQ-P0-007] Test metadata update with invalid JSON
 func TestUpdateMetadata_InvalidJSON(t *testing.T) {
-	root, sources := setupTestScenarios(t)
-
-	handler := newTestHandler(root, sources)
-	router := mux.NewRouter()
-	router.HandleFunc("/api/v1/scenarios/{name}", handler.UpdateMetadata).Methods("PATCH")
+	_, router := newMetadataUpdateTestRouter(t)
 
 	body := `{invalid json}`
 	req := httptest.NewRequest("PATCH", "/api/v1/scenarios/test-scenario-1", bytes.NewBufferString(body))
@@ -548,11 +502,7 @@ func TestUpdateMetadata_InvalidJSON(t *testing.T) {
 // TestUpdateMetadata_PartialUpdate tests that partial updates work.
 // [REQ:REQ-P0-007] Test partial metadata update
 func TestUpdateMetadata_PartialUpdate(t *testing.T) {
-	root, sources := setupTestScenarios(t)
-
-	handler := newTestHandler(root, sources)
-	router := mux.NewRouter()
-	router.HandleFunc("/api/v1/scenarios/{name}", handler.UpdateMetadata).Methods("PATCH")
+	_, router := newMetadataUpdateTestRouter(t)
 
 	// First update to greenfield false
 	body1 := `{"is_greenfield": false}`
@@ -580,11 +530,7 @@ func TestUpdateMetadata_PartialUpdate(t *testing.T) {
 // TestUpdateMetadata_PersistsToDisk tests that metadata is persisted.
 // [REQ:REQ-P0-007] Test metadata persistence to disk
 func TestUpdateMetadata_PersistsToDisk(t *testing.T) {
-	root, sources := setupTestScenarios(t)
-
-	handler := newTestHandler(root, sources)
-	router := mux.NewRouter()
-	router.HandleFunc("/api/v1/scenarios/{name}", handler.UpdateMetadata).Methods("PATCH")
+	root, router := newMetadataUpdateTestRouter(t)
 
 	// Update metadata
 	body := `{"is_greenfield": true}`

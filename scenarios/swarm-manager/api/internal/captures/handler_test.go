@@ -620,3 +620,64 @@ func TestApplyClassificationRecoversAfterHandlerRestart(t *testing.T) {
 		t.Fatalf("recovered capture directory still exists: %v", err)
 	}
 }
+
+func TestCaptureRouteIDsCannotEscapeCacheRoot(t *testing.T) {
+	h, _ := setupTestHandler(t)
+	base := t.TempDir()
+	h.cacheRoot = filepath.Join(base, "cache")
+	outsideDir := filepath.Join(base, "victim")
+	if err := os.MkdirAll(outsideDir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	original := []byte(`{"id":"victim","text":"outside capture","attachments":[],"created":"2026-11-22T12:00:00Z","status":"failed"}`)
+	outsidePath := filepath.Join(outsideDir, "capture.json")
+	if err := os.WriteFile(outsidePath, original, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	id := "../../victim"
+
+	getReq := httptest.NewRequest(http.MethodGet, "/api/v1/captures/traversal", nil)
+	getReq = mux.SetURLVars(getReq, map[string]string{"id": id})
+	getRec := httptest.NewRecorder()
+	h.Get(getRec, getReq)
+	if getRec.Code != http.StatusNotFound {
+		t.Fatalf("traversal GET status = %d, want 404", getRec.Code)
+	}
+
+	updateReq := httptest.NewRequest(http.MethodPatch, "/api/v1/captures/traversal", strings.NewReader(`{"note":"changed outside"}`))
+	updateReq.Header.Set("Content-Type", "application/json")
+	updateReq = mux.SetURLVars(updateReq, map[string]string{"id": id})
+	updateRec := httptest.NewRecorder()
+	h.Update(updateRec, updateReq)
+	if updateRec.Code != http.StatusNotFound {
+		t.Fatalf("traversal PATCH status = %d, want 404", updateRec.Code)
+	}
+
+	deleteReq := httptest.NewRequest(http.MethodDelete, "/api/v1/captures/traversal", nil)
+	deleteReq = mux.SetURLVars(deleteReq, map[string]string{"id": id})
+	deleteRec := httptest.NewRecorder()
+	h.Delete(deleteRec, deleteReq)
+	if deleteRec.Code != http.StatusNoContent {
+		t.Fatalf("traversal DELETE status = %d, want idempotent 204", deleteRec.Code)
+	}
+	got, err := os.ReadFile(outsidePath)
+	if err != nil {
+		t.Fatalf("outside capture after requests: %v", err)
+	}
+	if !bytes.Equal(got, original) {
+		t.Fatalf("outside capture changed: got %s, want %s", got, original)
+	}
+}
+
+func TestWriteCaptureRejectsUnsafeID(t *testing.T) {
+	h, _ := setupTestHandler(t)
+	base := t.TempDir()
+	h.cacheRoot = filepath.Join(base, "cache")
+	if err := h.writeCapture(&capture{ID: "../../victim", Text: "escaped"}); err == nil {
+		t.Fatal("writeCapture accepted an ID that escapes the capture cache")
+	}
+	outsidePath := filepath.Join(base, "victim", "capture.json")
+	if _, err := os.Stat(outsidePath); !os.IsNotExist(err) {
+		t.Fatalf("outside capture stat error = %v, want not-exist", err)
+	}
+}

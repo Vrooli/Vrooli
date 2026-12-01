@@ -290,6 +290,7 @@ func (h *Handler) applyBatchCreateRequest(
 
 	appliedMilestones, err := h.applyMilestoneChanges(milestonePlans)
 	if err != nil {
+		rollbackBatchCreate(nil, appliedMilestones, h.milestoneAssigner)
 		return batchApplyResult{}, err
 	}
 
@@ -609,12 +610,12 @@ func (h *Handler) applyMilestoneChanges(plans map[string]resolvedMilestonePlan) 
 		case "create":
 			if err := h.milestoneAssigner.Create(plan.spec); err != nil {
 				slog.Error("failed to create milestone", "milestone", name, "err", err)
-				return nil, apierr.Internal("%s", "failed to create milestone: "+httputil.TruncateErrorMessage(err, 240))
+				return applied, apierr.Internal("%s", "failed to create milestone: "+httputil.TruncateErrorMessage(err, 240))
 			}
 		case "update":
 			if err := h.milestoneAssigner.Update(plan.spec); err != nil {
 				slog.Error("failed to update milestone", "milestone", name, "err", err)
-				return nil, apierr.Internal("%s", "failed to update milestone: "+httputil.TruncateErrorMessage(err, 240))
+				return applied, apierr.Internal("%s", "failed to update milestone: "+httputil.TruncateErrorMessage(err, 240))
 			}
 		}
 		applied = append(applied, plan)

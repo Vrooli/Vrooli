@@ -34,6 +34,7 @@ import (
 	"agent-manager/internal/sqlcompat"
 
 	"github.com/gorilla/mux"
+	clockschedule "github.com/vrooli/api-core/schedule"
 	capacity "github.com/vrooli/vrooli/packages/capacity"
 	"github.com/vrooli/vrooli/packages/capacity/schedule"
 )
@@ -110,7 +111,11 @@ func Start(ctx context.Context, opts Options) (*Runner, error) {
 	if log == nil {
 		log = slog.Default()
 	}
-	mode, err := resolveMode(opts.Mode, opts.Getenv)
+	getenv := opts.Getenv
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	mode, err := resolveMode(opts.Mode, getenv)
 	if err != nil {
 		return nil, err
 	}
@@ -193,13 +198,20 @@ func Start(ctx context.Context, opts Options) (*Runner, error) {
 	if mode == schedule.ModeIdle {
 		policy.RequireIdle = true
 	}
+	maintenanceFile, err := clockschedule.MaintenancePath(getenv)
+	if err != nil {
+		_ = store.Close()
+		_ = broker.Close()
+		return nil, fmt.Errorf("resolve shared compute maintenance file: %w", err)
+	}
 	scheduler, err := schedule.New(schedule.SchedulerConfig{
-		Store:      store,
-		Policy:     policy,
-		Admission:  admission,
-		Executor:   executor,
-		Observer:   schedule.BrokerObserver{Source: broker},
-		LeaseOwner: "agent-manager-annotations",
+		Store:           store,
+		Policy:          policy,
+		Admission:       admission,
+		Executor:        executor,
+		Observer:        schedule.BrokerObserver{Source: broker},
+		LeaseOwner:      "agent-manager-annotations",
+		MaintenanceFile: maintenanceFile,
 	})
 	if err != nil {
 		_ = store.Close()

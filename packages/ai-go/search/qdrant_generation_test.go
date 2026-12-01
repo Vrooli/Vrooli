@@ -31,7 +31,9 @@ type fakeQdrant struct {
 }
 
 type fakeCollection struct {
-	points int
+	points          int
+	diskDataSize    any
+	hasDiskDataSize bool
 }
 
 type generationCatalogFixture struct {
@@ -134,10 +136,14 @@ func (f *fakeQdrant) handler() http.Handler {
 				http.Error(w, `{"status":{"error":"not found"}}`, http.StatusNotFound)
 				return
 			}
-			writeJSONResponse(w, map[string]any{"result": map[string]any{
+			info := map[string]any{
 				"points_count": collection.points,
 				"config":       map[string]any{"params": map[string]any{"vectors": map[string]any{"dense": map[string]any{"size": 4, "distance": "Cosine"}}}},
-			}, "status": "ok"})
+			}
+			if collection.hasDiskDataSize {
+				info["disk_data_size"] = collection.diskDataSize
+			}
+			writeJSONResponse(w, map[string]any{"result": info, "status": "ok"})
 		case suffix == "" && r.Method == http.MethodPut:
 			var body struct {
 				InitFrom *struct {
@@ -232,6 +238,154 @@ func TestQdrantGenerationStoreFullGenerationStartsEmpty(t *testing.T) {
 	candidate := generationCollectionName(alias, "gen-2")
 	if got := fake.creates[candidate]; got != "" {
 		t.Fatalf("full generation must not be seeded, got init_from=%q", got)
+	}
+}
+
+func TestQdrantGenerationStoreInspectReportsDiskDataSize(t *testing.T) {
+	const alias = "fixture_search"
+	active := generationCollectionName(alias, "gen-1")
+	retired := generationCollectionName(alias, "gen-2")
+
+	newInspection := func(t *testing.T, activeBytes any, activeHasBytes bool, retiredBytes any, retiredHasBytes bool, maxBytes int64) (GenerationInspection, *fakeQdrant) {
+		t.Helper()
+		fake := newFakeQdrant()
+		fake.collections[active] = &fakeCollection{points: 3, diskDataSize: activeBytes, hasDiskDataSize: activeHasBytes}
+		fake.collections[retired] = &fakeCollection{points: 2, diskDataSize: retiredBytes, hasDiskDataSize: retiredHasBytes}
+		fake.aliases[alias] = active
+		_, store := newTestGenerationStore(t, fake, alias)
+		policy := DefaultGenerationRetentionPolicy()
+		policy.PolicyRevision = "test-disk-v1"
+		policy.MaxPhysicalBytes = maxBytes
+		inspection, err := store.InspectGenerationLifecycle(context.Background(), policy)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return inspection, fake
+	}
+
+	findGeneration := func(t *testing.T, inspection GenerationInspection, collection string) GenerationRecord {
+		t.Helper()
+		for _, record := range inspection.Generations {
+			if record.CollectionName == collection {
+				return record
+			}
+		}
+		t.Fatalf("generation %q missing from inspection", collection)
+		return GenerationRecord{}
+	}
+
+	t.Run("present values populate each generation and complete aggregate", func(t *testing.T) {
+		inspection, _ := newInspection(t, int64(1024), true, int64(2048), true, 3000)
+		if !inspection.QdrantDiskBytesKnown || inspection.QdrantDiskBytes != 3072 {
+			t.Fatalf("aggregate = (%d, known=%v), want (3072, true)", inspection.QdrantDiskBytes, inspection.QdrantDiskBytesKnown)
+		}
+		if inspection.QdrantDiskBytesLimit != 3000 || !inspection.QdrantDiskBytesOverLimit {
+			t.Fatalf("limit status = bytes %d, limit %d, over=%v; want 3072, 3000, true", inspection.QdrantDiskBytes, inspection.QdrantDiskBytesLimit, inspection.QdrantDiskBytesOverLimit)
+		}
+		gotActive := findGeneration(t, inspection, active)
+		gotRetired := findGeneration(t, inspection, retired)
+		if !gotActive.QdrantDiskBytesKnown || gotActive.QdrantDiskBytes != 1024 || !gotRetired.QdrantDiskBytesKnown || gotRetired.QdrantDiskBytes != 2048 {
+			t.Fatalf("per-generation metrics = active (%d, %v), retired (%d, %v)", gotActive.QdrantDiskBytes, gotActive.QdrantDiskBytesKnown, gotRetired.QdrantDiskBytes, gotRetired.QdrantDiskBytesKnown)
+		}
+	})
+
+	t.Run("complete aggregate below limit is not over", func(t *testing.T) {
+		inspection, _ := newInspection(t, int64(1024), true, int64(2048), true, 4096)
+		if !inspection.QdrantDiskBytesKnown || inspection.QdrantDiskBytesOverLimit {
+			t.Fatalf("below-limit status = known %v, over %v; want true, false", inspection.QdrantDiskBytesKnown, inspection.QdrantDiskBytesOverLimit)
+		}
+	})
+
+	t.Run("missing value makes aggregate explicitly unknown", func(t *testing.T) {
+		inspection, _ := newInspection(t, int64(1024), true, nil, false, 3000)
+		if inspection.QdrantDiskBytesKnown || inspection.QdrantDiskBytes != 0 {
+			t.Fatalf("incomplete aggregate = (%d, known=%v), want (0, false)", inspection.QdrantDiskBytes, inspection.QdrantDiskBytesKnown)
+		}
+		if inspection.QdrantDiskBytesOverLimit {
+			t.Fatal("unknown aggregate must not claim that the configured limit is exceeded")
+		}
+		gotActive := findGeneration(t, inspection, active)
+		gotMissing := findGeneration(t, inspection, retired)
+		if !gotActive.QdrantDiskBytesKnown || gotMissing.QdrantDiskBytesKnown {
+			t.Fatalf("known statuses = active %v, missing %v; want true, false", gotActive.QdrantDiskBytesKnown, gotMissing.QdrantDiskBytesKnown)
+		}
+	})
+
+	t.Run("malformed value stays unknown without losing point count", func(t *testing.T) {
+		inspection, _ := newInspection(t, int64(1024), true, "not-a-number", true, 3000)
+		if inspection.QdrantDiskBytesKnown || inspection.QdrantDiskBytes != 0 {
+			t.Fatalf("malformed aggregate = (%d, known=%v), want (0, false)", inspection.QdrantDiskBytes, inspection.QdrantDiskBytesKnown)
+		}
+		gotMalformed := findGeneration(t, inspection, retired)
+		if gotMalformed.QdrantDiskBytesKnown || gotMalformed.QdrantDiskBytes != 0 {
+			t.Fatalf("malformed value = (%d, known=%v), want (0, false)", gotMalformed.QdrantDiskBytes, gotMalformed.QdrantDiskBytesKnown)
+		}
+		if gotMalformed.Points != 2 {
+			t.Fatalf("malformed byte metric discarded points_count: got %d, want 2", gotMalformed.Points)
+		}
+	})
+
+	t.Run("aggregate overflow is unknown rather than wrapped", func(t *testing.T) {
+		max := int64(1<<63 - 1)
+		inspection, _ := newInspection(t, max, true, int64(1), true, max)
+		if inspection.QdrantDiskBytesKnown || inspection.QdrantDiskBytes != 0 || inspection.QdrantDiskBytesOverLimit {
+			t.Fatalf("overflow aggregate=(%d, known=%v, over=%v); want (0,false,false)", inspection.QdrantDiskBytes, inspection.QdrantDiskBytesKnown, inspection.QdrantDiskBytesOverLimit)
+		}
+		for _, record := range inspection.Generations {
+			if !record.QdrantDiskBytesKnown {
+				t.Fatalf("per-generation metric was lost because the aggregate overflowed: %+v", record)
+			}
+		}
+	})
+}
+
+func TestQdrantGenerationStoreCleanupPreviewCarriesObservedDiskBytes(t *testing.T) {
+	const alias = "fixture_search"
+	now := time.Date(2026, 11, 25, 9, 0, 0, 0, time.UTC)
+	active := generationCollectionName(alias, "gen-active")
+	retired := generationCollectionName(alias, "gen-retired")
+	fake := newFakeQdrant()
+	fake.collections[active] = &fakeCollection{points: 3, diskDataSize: int64(1024), hasDiskDataSize: true}
+	fake.collections[retired] = &fakeCollection{points: 2, diskDataSize: int64(2048), hasDiskDataSize: true}
+	fake.aliases[alias] = active
+	catalog := &generationCatalogFixture{records: map[string]GenerationRecord{
+		"gen-active": {
+			Metadata:       GenerationMetadata{ID: "gen-active", Owner: "fixture.test", Namespace: alias, Alias: alias, CreatedAt: now.Add(-time.Hour)},
+			CollectionName: active, State: GenerationStateActive, UpdatedAt: now.Add(-time.Hour),
+		},
+		"gen-retired": {
+			Metadata:       GenerationMetadata{ID: "gen-retired", Owner: "fixture.test", Namespace: alias, Alias: alias, CreatedAt: now.Add(-48 * time.Hour)},
+			CollectionName: retired, State: GenerationStateRetired, UpdatedAt: now.Add(-48 * time.Hour),
+		},
+	}}
+	server := httptest.NewServer(fake.handler())
+	defer server.Close()
+	store := makeCatalogGenerationStore(t, server.URL, alias, fake, catalog)
+	store.now = func() time.Time { return now }
+	policy := DefaultGenerationRetentionPolicy()
+	policy.PolicyRevision = "test-disk-v1"
+	policy.RetiredMaxAge = 24 * time.Hour
+	policy.KeepRollback = 0
+	policy.MaxGenerationCount = 10
+
+	plan, err := store.PreviewGenerationCleanup(context.Background(), policy, "plan-disk-v1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Candidates) != 1 || plan.Candidates[0].CollectionName != retired {
+		t.Fatalf("cleanup candidates = %+v, want only %q", plan.Candidates, retired)
+	}
+	candidate := plan.Candidates[0]
+	if !candidate.QdrantDiskBytesKnown || candidate.QdrantDiskBytes != 2048 {
+		t.Fatalf("candidate disk metric = (%d, known=%v), want (2048, true)", candidate.QdrantDiskBytes, candidate.QdrantDiskBytesKnown)
+	}
+	plan.Approved = true
+	fake.collections[retired].diskDataSize = int64(4096)
+	if _, err := store.ApplyGenerationCleanup(context.Background(), plan); err == nil || !strings.Contains(err.Error(), "stale") {
+		t.Fatalf("cleanup plan with changed observed bytes should be rejected as stale, got %v", err)
+	}
+	if len(fake.deletes) != 0 {
+		t.Fatalf("stale plan deleted collections: %v", fake.deletes)
 	}
 }
 

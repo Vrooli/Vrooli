@@ -241,3 +241,28 @@ func TestEvaluate_TableDriven(t *testing.T) {
 		})
 	}
 }
+
+func TestEvaluate_ReusedContentGlobAppliesToEachMatchingFile(t *testing.T) {
+	got := manifest.Evaluate(manifest.Manifest{
+		WildcardAllowed: true,
+		ContentRules: []manifest.ContentRule{
+			{PathGlob: "src/*.go", MustContain: []string{"required-marker"}},
+		},
+	}, []manifest.DiffFile{
+		{Path: "src/first.go", Content: "// required-marker is present"},
+		{Path: "src/second.go", Content: "// no expected marker here"},
+	})
+
+	if got.Kind != manifest.VerdictUnexpectedMutation {
+		t.Fatalf("verdict kind = %v, want %v (violations: %+v)", got.Kind, manifest.VerdictUnexpectedMutation, got.Violations)
+	}
+	if len(got.Violations) != 1 {
+		t.Fatalf("violations = %+v, want exactly one missing-content violation", got.Violations)
+	}
+	if got.Violations[0].Path != "src/second.go" {
+		t.Errorf("violation path = %q, want %q", got.Violations[0].Path, "src/second.go")
+	}
+	if got.Violations[0].Reason != "content missing required substring: required-marker" {
+		t.Errorf("violation reason = %q, want missing required-marker", got.Violations[0].Reason)
+	}
+}

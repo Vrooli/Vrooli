@@ -20,6 +20,8 @@ export interface AudioToolsEndpoint {
   baseUrl: string;
   wsBaseUrl: string;
   unavailableReason: string;
+  featureStatus: Record<string, string>;
+  featureReason: Record<string, string>;
 }
 
 export async function fetchAudioToolsDiscovery(): Promise<AudioToolsEndpoint> {
@@ -29,5 +31,7 @@ export async function fetchAudioToolsDiscovery(): Promise<AudioToolsEndpoint> {
     baseUrl: resp.baseUrl,
     wsBaseUrl: resp.wsBaseUrl,
     unavailableReason: resp.unavailableReason,
+    featureStatus: resp.featureStatus,
+    featureReason: resp.featureReason,
   };
 }

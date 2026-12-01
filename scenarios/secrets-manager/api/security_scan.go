@@ -205,6 +205,9 @@ var (
 	securityScanCacheMu   sync.Mutex
 	scanRefreshInFlight   = map[string]bool{}
 	scanRefreshInFlightMu sync.Mutex
+	// scanRefreshContext is owned by main and canceled as the API shuts down.
+	// A refresh outlives its triggering request, but not the process serving it.
+	scanRefreshContext context.Context = context.Background()
 )
 
 // Original function modified to work with the new progressive system
@@ -239,14 +242,17 @@ func scanComponentsForVulnerabilities(componentFilter, componentTypeFilter, seve
 	return buildEmptySecurityScan(componentFilter, componentTypeFilter, severityFilter, false), nil
 }
 
-func performSecurityScan(componentFilter, componentTypeFilter, severityFilter string) (*SecurityScanResult, error) {
-	startTime := time.Now()
-	scanID := uuid.New().String()
-
+func performSecurityScan(parent context.Context, componentFilter, componentTypeFilter, severityFilter string) (*SecurityScanResult, error) {
 	paths, err := getVrooliPaths()
 	if err != nil {
 		return nil, err
 	}
+	return performSecurityScanAt(parent, paths, componentFilter, componentTypeFilter, severityFilter)
+}
+
+func performSecurityScanAt(parent context.Context, paths vrooliPaths, componentFilter, componentTypeFilter, severityFilter string) (*SecurityScanResult, error) {
+	startTime := time.Now()
+	scanID := uuid.New().String()
 
 	var vulnerabilities []SecurityVulnerability
 	metrics := ScanMetrics{ScanErrors: []string{}}
@@ -254,7 +260,7 @@ func performSecurityScan(componentFilter, componentTypeFilter, severityFilter st
 
 	// Scan scenarios if not filtering for resources only
 	if componentTypeFilter == "" || componentTypeFilter == "scenario" {
-		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+		ctx, cancel := context.WithTimeout(parent, 120*time.Second)
 		scenarioResult := walkAndScan(ctx, scanWalkConfig{
 			basePath:          paths.scenarios,
 			componentType:     "scenario",
@@ -282,7 +288,7 @@ func performSecurityScan(componentFilter, componentTypeFilter, severityFilter st
 
 	// Scan resources if not filtering for scenarios only
 	if componentTypeFilter == "" || componentTypeFilter == "resource" {
-		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+		ctx, cancel := context.WithTimeout(parent, 90*time.Second)
 		resourceResult := walkAndScan(ctx, scanWalkConfig{
 			basePath:          paths.resources,
 			componentType:     "resource",
@@ -307,6 +313,9 @@ func performSecurityScan(componentFilter, componentTypeFilter, severityFilter st
 			metrics.TimeoutOccurred = true
 		}
 	}
+	if err := parent.Err(); err != nil {
+		return nil, err
+	}
 
 	riskScore := calculateRiskScore(vulnerabilities)
 	recommendations := generateRemediationSuggestions(vulnerabilities)
@@ -317,7 +326,7 @@ func performSecurityScan(componentFilter, componentTypeFilter, severityFilter st
 	logScanSummary(metrics, len(vulnerabilities))
 
 	completedAt := time.Now()
-	if _, err := persistSecurityScan(context.Background(), scanID, componentFilter, componentTypeFilter, severityFilter, metrics, riskScore, vulnerabilities); err != nil {
+	if _, err := persistSecurityScan(parent, scanID, componentFilter, componentTypeFilter, severityFilter, metrics, riskScore, vulnerabilities); err != nil {
 		logger.Info("failed to persist scan run: %v", err)
 	}
 
@@ -675,7 +684,11 @@ func scheduleSecurityScanRefresh(componentFilter, componentTypeFilter, severityF
 			delete(scanRefreshInFlight, cacheKey)
 			scanRefreshInFlightMu.Unlock()
 		}()
-		result, err := performSecurityScan(componentFilter, componentTypeFilter, severityFilter)
+		// The worker has its own finite budget and inherits process shutdown.
+		// It intentionally does not inherit the short-lived HTTP request context.
+		ctx, cancel := context.WithTimeout(scanRefreshContext, 215*time.Second)
+		defer cancel()
+		result, err := performSecurityScan(ctx, componentFilter, componentTypeFilter, severityFilter)
 		if err != nil {
 			logger.Warning("background vulnerability scan failed: %v", err)
 			return

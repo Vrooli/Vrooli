@@ -11,6 +11,7 @@ import dagre from "dagre";
 import type { Node, Edge } from "@xyflow/react";
 import type { LayoutDirection, LayoutMode } from "../stores/graph-ui-store";
 import type { GraphEntityType } from "../types";
+import type { LayoutCacheOptions } from "./layout-cache-arm";
 import { getShapeDimensions, GRAPH_ENTITY_TYPES } from "./entity-shapes";
 
 const DEFAULT_NODE_WIDTH = 140;
@@ -177,6 +178,27 @@ interface CachedLayout {
 
 const LAYOUT_CACHE_MAX = 8;
 const layoutCache = new Map<string, CachedLayout>();
+const PROFILE_LAYOUT_TIMING = import.meta.env.MODE === "profile";
+
+function measureLayoutPath(
+  mode: Exclude<LayoutMode, "grouped">,
+  direction: LayoutDirection,
+  outcome: "cache-hit" | "dagre-miss" | "cache-disabled",
+  startedAt: number,
+): void {
+  if (!PROFILE_LAYOUT_TIMING) return;
+  const duration = performance.now() - startedAt;
+  try {
+    // Performance Health pairs these profile-build User Timing measures from
+    // the retained BAS CDP trace. Default production bundles do not emit them.
+    performance.measure(`⚛ GraphLayout/${mode}/${direction} (${outcome})`, {
+      start: performance.now() - duration,
+      duration,
+    });
+  } catch {
+    // Measurement must never change graph rendering behavior.
+  }
+}
 
 function fingerprintLayoutInput<NodeType extends Node, EdgeType extends Edge>(
   nodes: NodeType[],
@@ -263,6 +285,7 @@ export function applyDagreLayout<NodeType extends Node, EdgeType extends Edge>(
   edges: EdgeType[],
   mode: LayoutMode,
   direction: LayoutDirection,
+  cacheOptions: LayoutCacheOptions = { cache: "enabled" },
 ): NodeType[] {
   if (nodes.length === 0) return [];
 
@@ -272,17 +295,26 @@ export function applyDagreLayout<NodeType extends Node, EdgeType extends Edge>(
   }
 
   // `mode` is narrowed here — the grouped branch returned above.
+  const startedAt = PROFILE_LAYOUT_TIMING ? performance.now() : 0;
+  if (cacheOptions.cache === "disabled") {
+    const result = runDagreLayout(nodes, edges, mode, direction);
+    measureLayoutPath(mode, direction, "cache-disabled", startedAt);
+    return result;
+  }
   const fingerprint = fingerprintLayoutInput(nodes, edges, mode, direction);
   const cached = layoutCache.get(fingerprint);
   if (cached) {
     // Refresh recency by re-inserting.
     layoutCache.delete(fingerprint);
     layoutCache.set(fingerprint, cached);
-    return applyCachedPositions(nodes, cached);
+    const result = applyCachedPositions(nodes, cached);
+    measureLayoutPath(mode, direction, "cache-hit", startedAt);
+    return result;
   }
 
   const result = runDagreLayout(nodes, edges, mode, direction);
   rememberLayoutPositions(fingerprint, result);
+  measureLayoutPath(mode, direction, "dagre-miss", startedAt);
   return result;
 }
 

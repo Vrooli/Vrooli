@@ -18,7 +18,7 @@ import { ProposalDecisionStreamView, type ProposalDecisionStreamItem } from "../
 import { ReviewDecisionCard } from "../../../components/backlog/activity-surface/review-decision-card";
 import { RunSheet, type RunSheetTarget } from "../../../components/backlog/run-sheet";
 import { ConfirmDialog } from "../../../components/ui/confirm-dialog";
-import { Button } from "../../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { ErrorState } from "../../../components/ui/error-state";
 import { errorMessageOf } from "../../../lib/error-utils";
 import { Drawer } from "../../../components/ui/drawer";

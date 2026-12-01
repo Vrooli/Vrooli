@@ -33,17 +33,30 @@ func (r *RemoteSpeechToText) Transcribe(ctx context.Context, audio []byte, opts 
 	if err := r.Client.Ensure(); err != nil {
 		return STTResult{}, audiotools.ErrUnavailable
 	}
+	format := opts.Format.toProto()
+	if opts.Format == AudioFormatUnspecified {
+		format = commonv1.AudioFormat_AUDIO_FORMAT_WAV
+	}
 	req := connect.NewRequest(&sttv1.TranscribeRequest{
 		Audio:                   audio,
-		Format:                  commonv1.AudioFormat_AUDIO_FORMAT_WAV,
+		Format:                  format,
 		Language:                opts.Language,
 		SkipSpeakerVerification: opts.SkipSpeakerVerification,
 		InitialPrompt:           opts.InitialPrompt,
 	})
-	if r.Credentials != nil {
+	if opts.ModelID != "" {
+		// Explicit model routing takes precedence over tier credentials. Passing
+		// BYOK/LPBS credentials here could move retained local audio into a
+		// remote or paid route after the selected local route failed.
+		req.Header().Set("X-Audio-Model-ID", opts.ModelID)
+		req.Header().Set("X-Audio-Provider-Tier", opts.ProviderTier)
+		if opts.ProviderID != "" {
+			req.Header().Set("X-Audio-Provider-ID", opts.ProviderID)
+		}
+	} else if r.Credentials != nil {
 		req = audiotools.AttachCredentials(req, r.Credentials(ctx))
 	}
-	resp, err := r.Client.STT.Transcribe(ctx, req)
+	resp, err := r.Client.Clients().STT.Transcribe(ctx, req)
 	if err != nil {
 		if isTransportFailure(err) {
 			r.Client.HandleTransportFailure()
@@ -53,7 +66,12 @@ func (r *RemoteSpeechToText) Transcribe(ctx context.Context, audio []byte, opts 
 	if resp == nil || resp.Msg == nil {
 		return STTResult{}, errors.New("audiotools: empty transcribe response")
 	}
-	return STTResult{Text: resp.Msg.Text}, nil
+	return STTResult{
+		Text:         resp.Msg.GetText(),
+		ProviderTier: ProviderTier(resp.Msg.GetProviderTier()),
+		ProviderID:   resp.Msg.GetProviderId(),
+		ModelID:      resp.Msg.GetModelId(),
+	}, nil
 }
 
 func isTransportFailure(err error) bool {

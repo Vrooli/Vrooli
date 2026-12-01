@@ -49,6 +49,7 @@ func TestResolveCredentialMappingUsesCanonicalDescriptor(t *testing.T) {
 // TestHealthHandler tests the health check endpoint
 func TestHealthHandler(t *testing.T) {
 	t.Setenv("VROOLI_BUILD_IDENTITY", "sha256:test-secrets-manager-build")
+	t.Setenv("VROOLI_START_OPERATION_ID", "start-op-test")
 	cleanup := setupTestLogger()
 	defer cleanup()
 	server := newAPIServer(nil, logger)
@@ -95,6 +96,9 @@ func TestHealthHandler(t *testing.T) {
 		}
 		if response["build_identity"] != "sha256:test-secrets-manager-build" {
 			t.Errorf("Expected lifecycle build identity, got %v", response["build_identity"])
+		}
+		if response["start_operation_id"] != "start-op-test" {
+			t.Errorf("Expected lifecycle start identity, got %v", response["start_operation_id"])
 		}
 
 		// Verify timestamp is present and non-empty

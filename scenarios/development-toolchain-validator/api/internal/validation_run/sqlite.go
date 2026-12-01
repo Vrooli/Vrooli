@@ -58,7 +58,7 @@ LIMIT 1
 `
 
 const claimQueuedSQL = `
-UPDATE validation_runs SET status = ?
+UPDATE validation_runs SET status = ?, started_at = ?
 WHERE id = (
   SELECT id FROM validation_runs WHERE status = ?
   ORDER BY created_at ASC LIMIT 1
@@ -170,11 +170,12 @@ func (s *sqliteRepository) FindRecentMatching(ctx context.Context, kind int, sub
 	return r, nil
 }
 
-func (s *sqliteRepository) ClaimNextQueued(ctx context.Context) (Run, error) {
+func (s *sqliteRepository) ClaimNextQueued(ctx context.Context, startedAt time.Time) (Run, error) {
 	if err := TransitionStatus(StatusQueued, StatusRunning); err != nil {
 		return Run{}, err
 	}
-	row := s.db.QueryRowContext(ctx, claimQueuedSQL, int(StatusRunning), int(StatusQueued))
+	startedAt = startedAt.UTC()
+	row := s.db.QueryRowContext(ctx, claimQueuedSQL, int(StatusRunning), startedAt.Format(runTimeFormat), int(StatusQueued))
 	r, err := scanRun(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Run{}, ErrRunNotFound{}
@@ -182,6 +183,7 @@ func (s *sqliteRepository) ClaimNextQueued(ctx context.Context) (Run, error) {
 	if err != nil {
 		return Run{}, fmt.Errorf("claim queued: %w", err)
 	}
+	r.StartedAt = startedAt
 	return r, nil
 }
 

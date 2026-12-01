@@ -31,7 +31,7 @@ func TestRootRecoveryIsSeparateSourceIndependentBoundedNativeJob(t *testing.T) {
 	}
 	timer, _ := CoreUnitByID(CoreUnitRootUpdateRecoveryTimer)
 	body, ok := a.File(timer.Systemd)
-	if !ok || !strings.Contains(body.Content, "Persistent=true") || !strings.Contains(body.Content, "OnUnitActiveSec=60") {
+	if !ok || !strings.Contains(body.Content, "OnActiveSec=15s") || !strings.Contains(body.Content, "OnUnitActiveSec=60") {
 		t.Fatal("independent reboot/cadence recovery missing")
 	}
 	for _, target := range []string{"darwin", "windows"} {

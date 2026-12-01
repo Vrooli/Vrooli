@@ -20,6 +20,7 @@ import (
 	"unicode/utf8"
 
 	"swarm-manager/internal/attempt"
+	"swarm-manager/internal/stringsx"
 
 	"github.com/vrooli/api-core/eventbus"
 	"github.com/vrooli/api-core/operatordecision"
@@ -100,7 +101,7 @@ func (s *Service) emitProposalDecisionRequested(ctx context.Context, sessionID s
 		err = s.decisionPublisher.PublishDomainEvent(ctx, publication.Event)
 	}
 	if err != nil {
-		publication.LastError = truncateRunes(err.Error(), 500)
+		publication.LastError = stringsx.TruncateRunes(err.Error(), 500)
 		if _, receiptErr := receipts.UpdateProposalDecisionPublication(sessionID, proposal.ID, publication.EventID, publication); receiptErr != nil {
 			slog.Warn("agentsessions: proposal decision failure receipt failed", "session", sessionID, "proposal", proposal.ID, "err", receiptErr)
 		}
@@ -362,7 +363,7 @@ func boundProposalDecisionDetails(details, contextURL string) string {
 		suffix = "\n[Additional proposal details were omitted to fit this bounded summary.]"
 	}
 	suffixLength := utf8.RuneCountInString(suffix)
-	return truncateRunes(details, limit-suffixLength) + suffix
+	return stringsx.TruncateRunes(details, limit-suffixLength) + suffix
 }
 
 // proposalDecisionNote carries the proposal's rationale/summary as the free-text

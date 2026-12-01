@@ -492,6 +492,23 @@ func TestTemplateValidationScenarioIDIsUniquePerDeepRun(t *testing.T) {
 	}
 }
 
+func TestTemplateValidationScenarioIDFitsRelocationHook(t *testing.T) {
+	at := time.Unix(1_796_104_971, 977_243_120)
+	ids := map[string]bool{}
+	for _, name := range []string{"python-uv-react-vite", strings.Repeat("long-", 12) + "one", strings.Repeat("long-", 12) + "two"} {
+		for _, instant := range []time.Time{at, at.Add(time.Nanosecond)} {
+			id := templateValidationScenarioID(name, instant)
+			if !scenarioIDValue.MatchString(id) {
+				t.Fatalf("scenario ID %q is invalid for template %q", id, name)
+			}
+			if ids[id] {
+				t.Fatalf("duplicate validation ID %q", id)
+			}
+			ids[id] = true
+		}
+	}
+}
+
 func TestRunTemplateValidateDeepReportsAndFailsWarningsByPolicy(t *testing.T) {
 	for _, tt := range []struct {
 		name          string

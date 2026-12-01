@@ -1,6 +1,5 @@
 # Go To Market — Secrets Manager
 
-## Purpose Of This Document
 
 This document records the platform role of the scenario rather than a public product launch plan.
 

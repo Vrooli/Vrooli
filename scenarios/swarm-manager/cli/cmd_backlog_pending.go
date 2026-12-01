@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/vrooli/api-core/textutil"
 	"github.com/vrooli/cli-core/cliutil"
 )
 
@@ -99,18 +100,9 @@ func (a *App) cmdBacklogPendingQuestions(args []string) error {
 }
 
 func summarizePendingQuestion(question PendingQuestion) string {
-	label := firstNonEmpty(question.Title, question.Description, "review item")
+	label := strings.TrimSpace(textutil.FirstNonEmpty(question.Title, question.Description, "review item"))
 	if question.ReviewType != "" {
 		return fmt.Sprintf("%s (%s)", label, question.ReviewType)
 	}
 	return label
-}
-
-func firstNonEmpty(values ...string) string {
-	for _, value := range values {
-		if trimmed := strings.TrimSpace(value); trimmed != "" {
-			return trimmed
-		}
-	}
-	return ""
 }

@@ -1,9 +1,6 @@
 # Development Progress Log
 
-These are dated development milestones, not a current readiness verdict.
-Detailed pre-cleanup entries are preserved beneath the protected runtime home:
-`plan-artifacts/docs-cleanup-20260907-final-txumdx73/scenarios/secrets-manager/docs/internal/PROGRESS.md`.
-Use that original for command transcripts, measurements, and full qualifications.
+Pre-cleanup archive: `plan-artifacts/docs-cleanup-20260907-final-txumdx73/scenarios/secrets-manager/docs/internal/PROGRESS.md`. See the [runtime-home retention contract](../../../../docs/reference/storage-retention.md#control-plane-runtime-home-contract) for custody and readiness semantics; it retains transcripts, measurements, and qualifications.
 Hashes and recovery instructions are in the project documentation cleanup record
 (`docs/internal/PROGRESS.md`, "Documentation cleanup completion — 2026-09-07").
 Current unresolved issues belong in this scenario's problem ledger; the historical
@@ -27,9 +24,9 @@ This internal log tracks all development iterations on the secrets-manager scena
 | 2025-12-01 15:30 | Codex (main-refactor) | Main decomposition |
 | 2025-12-01 20:30 | Codex (refactor-phase) | API compliance/vuln refactor |
 | 2025-12-01 09:54 | Codex (refactor-pass) | UI clarity refactors |
-| 2025-12-02 10:00 | Codex (screaming-architecture-audit) | HTTP surface by capability |
-| 2025-12-01 14:45 | Codex (screaming-architecture-audit) | Orientation domain boundary |
-| 2025-12-01 14:30 | Codex (experience-architecture-audit) | UX Flow Alignment |
+| 2025-12-02 10:00 | Codex (architecture-lenses) | HTTP surface by capability |
+| 2025-12-01 14:45 | Codex (architecture-lenses) | Orientation domain boundary |
+| 2025-12-01 14:30 | Codex (architecture-lenses) | UX Flow Alignment |
 | 2025-11-18 23:11 | Claude (scenario-improver-20251118-134731-p14) | UI TypeError Fix & Makefile Standards |
 | 2025-11-18 22:55 | Claude (scenario-improver-20251118-134731-p13) | Critical UI Fix & Security/Standards Cleanup |
 | 2025-11-18 22:40 | Claude (scenario-improver-20251118-134731-p12) | UI TypeError Fix |

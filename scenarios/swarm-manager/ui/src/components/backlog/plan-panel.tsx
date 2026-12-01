@@ -12,7 +12,7 @@ import { planWorkshopService } from "../../services/plan-workshop-service";
 import type { BacklogKind } from "../../types";
 import type { BacklogNextAction } from "../../services/backlog/types";
 import { useModalBehavior } from "../../hooks/useModalBehavior";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { ErrorState } from "../ui/error-state";
 import { selectors } from "../../consts/selectors";
 import { isApiError } from "../../lib/api-client";
@@ -188,7 +188,7 @@ export function PlanPanel({
         {headings.length > 0 && (
           <div ref={tocRef} className="relative">
             <Button
-              variant="outline"
+              variant="ghost" data-swarm-outline="true"
               size="icon"
               className={cn(tocOpen && "bg-slate-700 text-slate-100")}
               onClick={() => setTocOpen((prev) => !prev)}
@@ -232,7 +232,7 @@ export function PlanPanel({
         ) : null}
 
         <Button
-          variant="outline"
+          variant="ghost" data-swarm-outline="true"
           size="sm"
           disabled={accept.isPending || unaccept.isPending}
           title={acceptanceCurrent
@@ -246,7 +246,7 @@ export function PlanPanel({
         </Button>
 
         <Button
-          variant="outline"
+          variant="ghost" data-swarm-outline="true"
           size="sm"
           disabled={runReview.isPending}
           title={runReview.isPending ? "A plan review is being started" : "Start a plan review; resulting decisions appear in Decide"}
@@ -257,7 +257,7 @@ export function PlanPanel({
 
         {data?.planRef && (
           <Button
-            variant="outline"
+            variant="ghost" data-swarm-outline="true"
             size="icon"
             aria-label="Open in plan-manager"
             title={planUrl ? "Open in plan-manager" : "Plan Manager URL is unavailable"}
@@ -269,7 +269,7 @@ export function PlanPanel({
         )}
 
         <Button
-          variant="outline"
+          variant="ghost" data-swarm-outline="true"
           size="icon"
           className={cn(copySuccess && "text-green-400")}
           onClick={handleCopy}

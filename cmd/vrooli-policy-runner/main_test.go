@@ -78,8 +78,10 @@ func TestHookVerdictFollowsTheCallingHarness(t *testing.T) {
 	}{
 		{"codex deny blocks with exit 2 and a stderr reason", "codex", deny, 2, false, "Blocked by Vrooli agent policy: / is a filesystem root"},
 		{"codex allow is silent", "codex", allow, 0, false, ""},
-		{"opencode deny keeps the stable deny class", "opencode", deny, 20, true, "evaluator audit receipt unavailable"},
-		{"grok deny keeps the stable deny class", "grok", deny, 20, true, "evaluator audit receipt unavailable"},
+		// A floor deny names no provider evaluator, so no audit receipt is
+		// attempted and stderr stays silent.
+		{"opencode deny keeps the stable deny class", "opencode", deny, 20, true, ""},
+		{"grok deny keeps the stable deny class", "grok", deny, 20, true, ""},
 		{"opencode allow reports the decision", "opencode", allow, 0, true, ""},
 	}
 	for _, tc := range cases {

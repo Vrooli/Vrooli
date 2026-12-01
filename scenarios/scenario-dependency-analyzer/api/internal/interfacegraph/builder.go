@@ -164,6 +164,9 @@ func (b *Builder) BuildWithStats(ctx context.Context, req BuildRequest) (Graph, 
 			continue
 		}
 		for _, fact := range result.Facts {
+			if isDocsEvidencePackage(fact.PackageID) {
+				continue
+			}
 			to, ok := attributor.Attribute(fact.ImportPath)
 			if !ok || to == "" || to == result.Scenario {
 				continue
@@ -185,6 +188,21 @@ func (b *Builder) BuildWithStats(ctx context.Context, req BuildRequest) (Graph, 
 	stats.Nodes = len(graph.Nodes)
 	stats.Edges = len(graph.Edges)
 	return graph, stats, nil
+}
+
+// Docs-evidence modules preserve historical source snapshots for review and
+// reproducibility. Code Facts correctly retains their import facts, but those
+// imports are not product runtime dependencies and must not create fleet
+// scenario edges. The module identity is supplied by Code Facts' package_id.
+func isDocsEvidencePackage(packageID string) bool {
+	packageID = strings.TrimSpace(packageID)
+	const marker = "/docs-evidence"
+	index := strings.Index(packageID, marker)
+	if index < 0 {
+		return false
+	}
+	after := packageID[index+len(marker):]
+	return after == "" || strings.HasPrefix(after, "/")
 }
 
 func scenariosFromRepoRoot(repoRoot string) []string {

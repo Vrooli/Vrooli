@@ -58,6 +58,12 @@ CREATE TABLE IF NOT EXISTS calendar_event_owners (
 );
 CREATE INDEX IF NOT EXISTS idx_calendar_event_owners_subject ON calendar_event_owners(owner_subject, event_id);
 
+-- Verifiable meal handoffs keep their original source even when calendar content moves.
+CREATE TABLE IF NOT EXISTS calendar_event_meal_origins (
+  event_id TEXT PRIMARY KEY REFERENCES calendar_events(id),
+  origin_json TEXT NOT NULL
+);
+
 -- A canceled event keeps its command and source identity for safe reconciliation.
 CREATE TABLE IF NOT EXISTS calendar_event_cancellations (
   event_id TEXT PRIMARY KEY REFERENCES calendar_events(id)

@@ -8,16 +8,16 @@ import (
 	"strings"
 	"time"
 
-	"signal-inbox/internal/signals"
+	"github.com/vrooli/api-core/database"
 
 	"github.com/google/uuid"
 )
 
 const timestampFormat = time.RFC3339Nano
 
-type sqliteRepository struct{ db signals.SQLExecutor }
+type sqliteRepository struct{ db database.SQLExecutor }
 
-func NewSQLiteRepository(db signals.SQLExecutor) Repository { return &sqliteRepository{db: db} }
+func NewSQLiteRepository(db database.SQLExecutor) Repository { return &sqliteRepository{db: db} }
 
 func (r *sqliteRepository) EnsureUncategorized(ctx context.Context, now time.Time) (Category, error) {
 	category, err := r.categoryByName(ctx, UncategorizedName)

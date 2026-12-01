@@ -28,16 +28,30 @@ type applyEnv struct {
 	schedFake  *fakeScheduler
 }
 
-// creatorWith builds a backlog.Service for a custom store/assigner combo
-// (used by the "flaky" tests that wrap inner dependencies). Tests that
-// don't customize use env.creator directly.
-func creatorWith(t *testing.T, store backlog.CreationStore, assigner backlog.ItemAttacher) *backlog.Service {
+// newApplyApplier wires the required proposal dependencies for tests that
+// replace the store or assigner to exercise a failure path.
+func newApplyApplier(
+	t *testing.T,
+	store interface {
+		BacklogStore
+		backlog.CreationStore
+	},
+	assigner interface {
+		MilestoneAssigner
+		backlog.ItemAttacher
+	},
+	events EventEmitter,
+) *Applier {
 	t.Helper()
-	svc, err := backlog.NewService(backlog.ServiceConfig{Store: store, Assigner: assigner})
+	creator, err := backlog.NewService(backlog.ServiceConfig{Store: store, Assigner: assigner})
 	if err != nil {
 		t.Fatalf("backlog.NewService: %v", err)
 	}
-	return svc
+	applier, err := NewApplier(Config{Store: store, Assigner: assigner, Creator: creator, Events: events})
+	if err != nil {
+		t.Fatalf("NewApplier: %v", err)
+	}
+	return applier
 }
 
 type fakeCanceller struct {
@@ -681,15 +695,7 @@ func TestApply_RevalidatesBeforeApplying(t *testing.T) {
 func TestApply_EmitsEventsForSuccessfulMutations(t *testing.T) {
 	env := newApplyEnv(t)
 	events := &fakeEvents{}
-	applier, err := NewApplier(Config{
-		Store:    env.backlog,
-		Assigner: env.initSvc,
-		Creator:  env.creator,
-		Events:   events,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	applier := newApplyApplier(t, env.backlog, env.initSvc, events)
 	p := Proposal{
 		Form: FormMutationList,
 		Mutations: []Mutation{
@@ -711,15 +717,7 @@ func TestApply_EmitsEventsForSuccessfulMutations(t *testing.T) {
 func TestApply_PropagatesRoundMetadataThroughEvents(t *testing.T) {
 	env := newApplyEnv(t)
 	events := &fakeEvents{}
-	applier, err := NewApplier(Config{
-		Store:    env.backlog,
-		Assigner: env.initSvc,
-		Creator:  env.creator,
-		Events:   events,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	applier := newApplyApplier(t, env.backlog, env.initSvc, events)
 	p := Proposal{
 		Form: FormMutationList,
 		Mutations: []Mutation{
@@ -779,10 +777,7 @@ func (f *flakyAssigner) ForgetItem(name, ref string) error {
 func TestApply_MoveMilestone_RollsBackWhenDestRememberFails(t *testing.T) {
 	env := newApplyEnv(t)
 	flaky := &flakyAssigner{inner: env.initSvc, failForName: "work/other-project"}
-	applier, err := NewApplier(Config{Store: env.backlog, Assigner: flaky, Creator: creatorWith(t, env.backlog, flaky)})
-	if err != nil {
-		t.Fatal(err)
-	}
+	applier := newApplyApplier(t, env.backlog, flaky, nil)
 
 	p := Proposal{
 		Form: FormMutationList,
@@ -869,10 +864,7 @@ func (f *flakyStore) ValidateDependencies(deps []string) error {
 func TestApply_SplitItem_RollsBackChildrenOnFailure(t *testing.T) {
 	env := newApplyEnv(t)
 	flaky := &flakyStore{inner: env.backlog, failOnSave: "execute/foo-api"}
-	applier, err := NewApplier(Config{Store: flaky, Assigner: env.initSvc, Creator: creatorWith(t, flaky, env.initSvc)})
-	if err != nil {
-		t.Fatal(err)
-	}
+	applier := newApplyApplier(t, flaky, env.initSvc, nil)
 
 	p := Proposal{
 		Form: FormMutationList,
@@ -1118,14 +1110,7 @@ func TestApply_MergeItems_RollbackOnSourceArchiveFailure(t *testing.T) {
 	env := newMergeEnv(t)
 	// Fail when the second source ("beta") is saved during archive.
 	flaky := &flakyStore{inner: env.backlog, failOnSave: "execute/beta"}
-	applier, err := NewApplier(Config{
-		Store:    flaky,
-		Assigner: env.initSvc,
-		Creator:  creatorWith(t, flaky, env.initSvc),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	applier := newApplyApplier(t, flaky, env.initSvc, nil)
 
 	p := Proposal{
 		Form: FormMutationList,
@@ -1186,14 +1171,7 @@ func TestApply_MergeItems_RollbackOnSourceArchiveFailure(t *testing.T) {
 func TestApply_MergeItems_RollbackOnRetargetFailure(t *testing.T) {
 	env := newMergeEnv(t)
 	flaky := &flakyStore{inner: env.backlog, failOnSave: "execute/delta", failOnSaveOnce: true}
-	applier, err := NewApplier(Config{
-		Store:    flaky,
-		Assigner: env.initSvc,
-		Creator:  creatorWith(t, flaky, env.initSvc),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	applier := newApplyApplier(t, flaky, env.initSvc, nil)
 
 	p := Proposal{
 		Form: FormMutationList,
@@ -1359,10 +1337,7 @@ func TestApply_StagedEdge_BothEndpointsNewlyCreated(t *testing.T) {
 func TestApply_UpdateItem_PropagatesSaveError(t *testing.T) {
 	env := newApplyEnv(t)
 	flaky := &flakyStore{inner: env.backlog, failOnSave: "execute/foo"}
-	applier, err := NewApplier(Config{Store: flaky, Assigner: env.initSvc, Creator: creatorWith(t, flaky, env.initSvc)})
-	if err != nil {
-		t.Fatal(err)
-	}
+	applier := newApplyApplier(t, flaky, env.initSvc, nil)
 	newTitle := "Foo Reworked"
 	p := Proposal{
 		Form: FormMutationList,
@@ -1392,10 +1367,7 @@ func TestApply_UpdateItem_PropagatesSaveError(t *testing.T) {
 func TestApply_AddEdge_PropagatesLoadError(t *testing.T) {
 	env := newApplyEnv(t)
 	flaky := &flakyStore{inner: env.backlog, failOnLoad: "execute/bar"}
-	applier, err := NewApplier(Config{Store: flaky, Assigner: env.initSvc, Creator: creatorWith(t, flaky, env.initSvc)})
-	if err != nil {
-		t.Fatal(err)
-	}
+	applier := newApplyApplier(t, flaky, env.initSvc, nil)
 	p := Proposal{
 		Form: FormMutationList,
 		Mutations: []Mutation{

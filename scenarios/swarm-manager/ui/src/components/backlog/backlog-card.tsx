@@ -10,7 +10,7 @@
 
 import { memo } from "react";
 import { Archive, ArrowRight, Clock, Lock, Play } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { TagList } from "../ui/tag-list";
 import { formatRelativeTime } from "../../lib";
 import { BACKLOG_KIND_ICONS, BACKLOG_STATUS_COLORS, formatBacklogStatus } from "../../types";
@@ -264,7 +264,7 @@ function BacklogCardImpl({
               {nextAction ? (
                 <Button
                   size="sm"
-                  variant="default"
+                  variant="primary"
                   disabled={!nextAction.enabled}
                   title={nextAction.reason}
                   onClick={(event) => {

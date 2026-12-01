@@ -8,6 +8,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/cli-core/cliutil"
 	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/swarm-manager/v1/api"
 	apiconnect "github.com/vrooli/vrooli/packages/proto/gen/go/swarm-manager/v1/api/apiconnect"
 	"swarm-manager/cli/internal/support"
@@ -138,7 +139,7 @@ func goalDetailReport(_ cliapp.OperationContext, response *apipb.GoalResponse) c
 func createCommand() cliapp.Command {
 	cmd := cliapp.Command{Name: "create", NeedsAPI: true, Description: "Create goal (--name NAME --title TITLE [--targets kind/name,...] [--serves-deliverable NAME]) [--json]", Args: flags(nameFlag(), cliapp.Flag{Name: "title", Description: "Goal title", Required: true}, cliapp.Flag{Name: "targets", Description: "Comma-separated item references"}, cliapp.Flag{Name: "serves-deliverable", Description: "Offer Desk deliverable served by this goal"})}
 	return cmd.WithPrimitive(cliapp.ProtoMutation(func(op cliapp.OperationContext) (*apipb.GoalResponse, error) {
-		response, err := client(op).CreateGoal(context.Background(), connect.NewRequest(&apipb.CreateGoalRequest{Name: strings.TrimSpace(op.Flag("name")), Title: strings.TrimSpace(op.Flag("title")), Targets: splitCSV(op.Flag("targets")), ServesDeliverable: strings.TrimSpace(op.Flag("serves-deliverable"))}))
+		response, err := client(op).CreateGoal(context.Background(), connect.NewRequest(&apipb.CreateGoalRequest{Name: strings.TrimSpace(op.Flag("name")), Title: strings.TrimSpace(op.Flag("title")), Targets: cliutil.ParseCSV(op.Flag("targets")), ServesDeliverable: strings.TrimSpace(op.Flag("serves-deliverable"))}))
 		if err != nil {
 			return nil, err
 		}
@@ -236,7 +237,7 @@ func contextCommand() cliapp.Command {
 func targetsCommand(name string, add bool) cliapp.Command {
 	cmd := cliapp.Command{Name: name, NeedsAPI: true, Description: "Update goal targets (--name NAME --targets kind/name,...) [--json]", Args: flags(nameFlag(), cliapp.Flag{Name: "targets", Description: "Comma-separated item references", Required: true})}
 	return cmd.WithPrimitive(cliapp.ProtoMutation(func(op cliapp.OperationContext) (*apipb.GoalResponse, error) {
-		req := connect.NewRequest(&apipb.UpdateGoalTargetsRequest{Name: strings.TrimSpace(op.Flag("name")), Targets: splitCSV(op.Flag("targets"))})
+		req := connect.NewRequest(&apipb.UpdateGoalTargetsRequest{Name: strings.TrimSpace(op.Flag("name")), Targets: cliutil.ParseCSV(op.Flag("targets"))})
 		var response *connect.Response[apipb.GoalResponse]
 		var err error
 		if add {
@@ -286,14 +287,4 @@ func closeOutCommand() cliapp.Command {
 		}
 		return response.Msg, nil
 	}, goalReport))
-}
-
-func splitCSV(value string) []string {
-	var values []string
-	for _, part := range strings.Split(value, ",") {
-		if part = strings.TrimSpace(part); part != "" {
-			values = append(values, part)
-		}
-	}
-	return values
 }

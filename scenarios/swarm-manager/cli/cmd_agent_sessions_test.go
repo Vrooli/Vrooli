@@ -31,10 +31,7 @@ func TestCmdSessionsCreateAndAttachUseScriptableContracts(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(`{"session":{"id":"sess_1","title":"swarm operations session","kind":"swarm_operations","status":"draft","created_at":"2026-08-29T00:00:00Z","updated_at":"2026-08-29T00:00:00Z"}}`))
 	}))
-	app, err := NewApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := newAppT(t)
 	app.core.APIOverride = server.URL
 	if err := app.cmdSessionsCreate([]string{"--kind", "swarm_operations", "--starter-job", "operations-triage-staleness"}); err != nil {
 		t.Fatal(err)
@@ -65,10 +62,7 @@ func TestCmdSessionsCreateCanDeclareProposalTarget(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(`{"id":"sess_target","kind":"swarm_operations","status":"draft","proposal_target":{"type":"backlog_item","ref":"research/item","name":"Research item"}}`))
 	}))
-	app, err := NewApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := newAppT(t)
 	app.core.APIOverride = server.URL
 	if err := app.cmdSessionsCreate([]string{"--kind", "swarm_operations", "--starter-job", "proposal-reconcile-item", "--target", "backlog_item/research/item", "--target-name", "Research item"}); err != nil {
 		t.Fatal(err)
@@ -97,10 +91,7 @@ func TestCmdSessionsLifecycleAndProposalCommandsUseOwnedEndpoints(t *testing.T) 
 		}
 		_, _ = w.Write([]byte(`{"session":{"id":"sess_1","title":"Session","kind":"swarm_operations","status":"running","created_at":"2026-08-29T00:00:00Z","updated_at":"2026-08-29T00:00:00Z"}}`))
 	}))
-	app, err := NewApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := newAppT(t)
 	// Explicit override keeps this test on its local fake even when a generic
 	// API_BASE_URL is intentionally ignored in an agent-controlled process.
 	app.core.APIOverride = server.URL
@@ -150,10 +141,7 @@ func TestCmdSessionsLifecycleAndProposalCommandsUseOwnedEndpoints(t *testing.T) 
 }
 
 func TestCmdSessionsProposalReissueRequiresExactTermsDigest(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := newAppT(t)
 	for _, tc := range []struct {
 		args []string
 		want string
@@ -173,10 +161,7 @@ func TestProposalsGetExposesTheTermsDigestForReissue(t *testing.T) {
 	server := clitest.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"sessions":[{"id":"sess_1","proposals":[{"id":"prop_1","kind":"mutation_list","status":"ready","summary":"Current work","payload_json":"{}"}],"decision_terms_sha256":{"prop_1":"` + digest + `"}}]}`))
 	}))
-	app, err := NewApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := newAppT(t)
 	app.core.APIOverride = server.URL
 	out := clitest.CaptureStdout(t, func() error {
 		return app.cmdProposalsGet([]string{"--id", "prop_1", "--session", "sess_1", "--json"})
@@ -257,10 +242,7 @@ func TestEveryAgentSessionEndpointHasCLICommandOrRecordedReason(t *testing.T) {
 }
 
 func TestCmdSessionsDeleteRequiresConfirmation(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp: %v", err)
-	}
+	app := newAppT(t)
 	if err := app.cmdSessionsDelete([]string{"--id", "sess_1"}); err == nil {
 		t.Fatal("cmdSessionsDelete without --yes error = nil, want confirmation error")
 	}
@@ -273,10 +255,7 @@ func TestCmdSessionsDeleteCallsDeleteEndpoint(t *testing.T) {
 		path = r.URL.Path
 		_, _ = w.Write([]byte(`{"session_id":"sess_1"}`))
 	}))
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp: %v", err)
-	}
+	app := newAppT(t)
 	app.core.APIOverride = server.URL
 
 	out := clitest.CaptureStdout(t, func() error {
@@ -298,10 +277,7 @@ func TestCmdSessionsGetRefreshCallsRefreshEndpoint(t *testing.T) {
 		path = r.URL.Path
 		_, _ = w.Write([]byte(`{"session":{"id":"sess_1","title":"Plan","kind":"meta_orchestration","status":"failed","run_id":"run-1","created_at":"2026-05-06T00:00:00Z","updated_at":"2026-05-06T00:01:00Z"}}`))
 	}))
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp: %v", err)
-	}
+	app := newAppT(t)
 	app.core.APIOverride = server.URL
 
 	out := clitest.CaptureStdout(t, func() error {
@@ -317,10 +293,7 @@ func TestCmdSessionsGetRefreshCallsRefreshEndpoint(t *testing.T) {
 }
 
 func TestSessionsCommandsRegistered(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp: %v", err)
-	}
+	app := newAppT(t)
 	out := clitest.CaptureStdout(t, func() error {
 		return app.Run([]string{"sessions", "--help"})
 	})

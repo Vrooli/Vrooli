@@ -31,7 +31,7 @@ import { DetailPageHeader } from "../components/detail/DetailPageHeader";
 import { DetailPageLayout } from "../components/detail/DetailPageLayout";
 import { DetailSection } from "../components/detail/DetailSection";
 import { ProposalSessionsPanel } from "../components/session/ProposalSessionsPanel";
-import { Button } from "../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { CompactTabBar, type CompactTabItem } from "../components/ui/compact-tab-bar";
 import { FileServiceProvider } from "../contexts/FileServiceContext";
 import { GOAL_LENSES } from "../components/detail/lens-options";
@@ -736,7 +736,7 @@ export function GoalDetailsPage() {
               </button>
             </div>
 
-            <Button variant="outline" size="sm" onClick={() => navigate(graphPath({ lens: "stats", goal: goal.name }))}>Full stats breakdown</Button>
+            <Button variant="ghost" data-swarm-outline="true" size="sm" onClick={() => navigate(graphPath({ lens: "stats", goal: goal.name }))}>Full stats breakdown</Button>
 
             <div className="flex flex-wrap gap-6 text-xs text-slate-500">
               <div>
@@ -851,11 +851,11 @@ export function GoalDetailsPage() {
         onClose={() => { if (!saveMilestoneMutation.isPending) { setMilestoneEditor(null); setMilestoneDraft(null); } }}
         title={milestoneEditor ? "Edit milestone" : "Add milestone"}
         description="Milestones group goal work without changing the goal's target scope."
-        footer={<div className="flex justify-end gap-3"><Button variant="outline" onClick={() => { setMilestoneEditor(null); setMilestoneDraft(null); }} disabled={saveMilestoneMutation.isPending}>Cancel</Button><Button onClick={() => milestoneDraft && saveMilestoneMutation.mutate(milestoneDraft)} disabled={saveMilestoneMutation.isPending || !milestoneDraft?.name.trim() || !milestoneDraft?.title.trim()}>{saveMilestoneMutation.isPending ? "Saving..." : "Save milestone"}</Button></div>}
+        footer={<div className="flex justify-end gap-3"><Button variant="ghost" data-swarm-outline="true" onClick={() => { setMilestoneEditor(null); setMilestoneDraft(null); }} disabled={saveMilestoneMutation.isPending}>Cancel</Button><Button onClick={() => milestoneDraft && saveMilestoneMutation.mutate(milestoneDraft)} disabled={saveMilestoneMutation.isPending || !milestoneDraft?.name.trim() || !milestoneDraft?.title.trim()}>{saveMilestoneMutation.isPending ? "Saving..." : "Save milestone"}</Button></div>}
       >
         {milestoneDraft && <div className="space-y-4 p-4"><div><label htmlFor="milestone-name" className="text-sm text-slate-200">Name</label><Input id="milestone-name" value={milestoneDraft.name} disabled={Boolean(milestoneEditor)} onChange={(event) => setMilestoneDraft({ ...milestoneDraft, name: event.target.value })} className="mt-2" /></div><div><label htmlFor="milestone-title" className="text-sm text-slate-200">Title</label><Input id="milestone-title" value={milestoneDraft.title} onChange={(event) => setMilestoneDraft({ ...milestoneDraft, title: event.target.value })} className="mt-2" /></div><div><label htmlFor="milestone-description" className="text-sm text-slate-200">Description</label><textarea id="milestone-description" value={milestoneDraft.description ?? ""} onChange={(event) => setMilestoneDraft({ ...milestoneDraft, description: event.target.value })} className="mt-2 w-full rounded-lg border border-white/10 bg-slate-800/50 px-3 py-2 text-sm text-slate-100" rows={5} /></div>{saveMilestoneMutation.errorDescription && <p role="alert" className="text-sm text-red-300">{saveMilestoneMutation.errorDescription.message}</p>}</div>}
       </Drawer>
-      <Drawer isOpen={goalEditorOpen} onClose={() => !updateGoalMutation.isPending && setGoalEditorOpen(false)} title="Edit goal" description="Update the goal's outcome, description, and priority." footer={<div className="flex justify-end gap-3"><Button variant="outline" onClick={() => setGoalEditorOpen(false)} disabled={updateGoalMutation.isPending}>Cancel</Button><Button onClick={() => updateGoalMutation.mutate(goalDraft)} disabled={updateGoalMutation.isPending || !goalDraft.title.trim()}>{updateGoalMutation.isPending ? "Saving..." : "Save goal"}</Button></div>}>
+      <Drawer isOpen={goalEditorOpen} onClose={() => !updateGoalMutation.isPending && setGoalEditorOpen(false)} title="Edit goal" description="Update the goal's outcome, description, and priority." footer={<div className="flex justify-end gap-3"><Button variant="ghost" data-swarm-outline="true" onClick={() => setGoalEditorOpen(false)} disabled={updateGoalMutation.isPending}>Cancel</Button><Button onClick={() => updateGoalMutation.mutate(goalDraft)} disabled={updateGoalMutation.isPending || !goalDraft.title.trim()}>{updateGoalMutation.isPending ? "Saving..." : "Save goal"}</Button></div>}>
         <div className="space-y-4 p-4"><div><label htmlFor="goal-title" className="text-sm text-slate-200">Title</label><Input id="goal-title" value={goalDraft.title} onChange={(event) => setGoalDraft({ ...goalDraft, title: event.target.value })} className="mt-2" /></div><div><label htmlFor="goal-description" className="text-sm text-slate-200">Description</label><textarea id="goal-description" value={goalDraft.description} onChange={(event) => setGoalDraft({ ...goalDraft, description: event.target.value })} rows={8} className="mt-2 w-full rounded-lg border border-white/10 bg-slate-800/50 px-3 py-2 text-sm text-slate-100" /></div><div><label htmlFor="goal-priority" className="text-sm text-slate-200">Priority</label><Input id="goal-priority" type="number" min={MIN_PRIORITY} max={MAX_PRIORITY} value={goalDraft.priority} onChange={(event) => setGoalDraft({ ...goalDraft, priority: Number(event.target.value) })} className="mt-2" /></div>{updateGoalMutation.errorDescription && <p role="alert" className="text-sm text-red-300">{updateGoalMutation.errorDescription.message}</p>}</div>
       </Drawer>
       <Drawer isOpen={targetEditorOpen} onClose={() => setTargetEditorOpen(false)} title="Add target" description="Choose an explicit backlog item for this goal.">
@@ -863,7 +863,7 @@ export function GoalDetailsPage() {
       </Drawer>
       <Drawer isOpen={Boolean(milestoneItemEditor)} onClose={() => !updateMilestoneItemsMutation.isPending && setMilestoneItemEditor(null)} title="Manage milestone items" description="Assign goal-scope items to this milestone.">
         <div className="space-y-2 p-4">{scope.closure.map((ref) => <label key={ref} className="flex cursor-pointer items-center gap-3 rounded-lg border border-white/10 px-3 py-2 text-sm text-slate-200"><input type="checkbox" checked={milestoneItemDraft.includes(ref)} onChange={() => setMilestoneItemDraft((current) => current.includes(ref) ? current.filter((item) => item !== ref) : [...current, ref])} /><span>{ref}</span></label>)}{updateMilestoneItemsMutation.errorDescription && <p role="alert" className="text-sm text-red-300">{updateMilestoneItemsMutation.errorDescription.message}</p>}</div>
-        <div className="flex justify-end gap-3 border-t border-white/10 p-4"><Button variant="outline" onClick={() => setMilestoneItemEditor(null)} disabled={updateMilestoneItemsMutation.isPending}>Cancel</Button><Button onClick={() => milestoneItemEditor && updateMilestoneItemsMutation.mutate({ milestone: milestoneItemEditor, items: milestoneItemDraft })} disabled={updateMilestoneItemsMutation.isPending}>{updateMilestoneItemsMutation.isPending ? "Saving..." : "Save items"}</Button></div>
+        <div className="flex justify-end gap-3 border-t border-white/10 p-4"><Button variant="ghost" data-swarm-outline="true" onClick={() => setMilestoneItemEditor(null)} disabled={updateMilestoneItemsMutation.isPending}>Cancel</Button><Button onClick={() => milestoneItemEditor && updateMilestoneItemsMutation.mutate({ milestone: milestoneItemEditor, items: milestoneItemDraft })} disabled={updateMilestoneItemsMutation.isPending}>{updateMilestoneItemsMutation.isPending ? "Saving..." : "Save items"}</Button></div>
       </Drawer>
       <ConfirmDialog
         isOpen={confirmDelete}

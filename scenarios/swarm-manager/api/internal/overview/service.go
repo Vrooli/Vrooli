@@ -117,10 +117,6 @@ func (s *Service) GetOverview() (*OverviewResponse, error) {
 }
 
 // itemKey returns the canonical "kind/name" identifier for a backlog item.
-func itemKey(item backlog.BacklogItem) string {
-	return string(item.Kind) + "/" + item.Name
-}
-
 // buildDependencyGraph constructs the graph from item depends_on fields and
 // uses the depgraph package to determine blocked/unblocked items.
 func buildDependencyGraph(items []backlog.BacklogItem) DependencyGraph {
@@ -128,7 +124,7 @@ func buildDependencyGraph(items []backlog.BacklogItem) DependencyGraph {
 
 	// Register every item as a node with its dependencies.
 	for _, item := range items {
-		g.AddNode(itemKey(item), item.DependsOn)
+		g.AddNode(backlog.ItemRef(item), item.DependsOn)
 	}
 
 	// Build the resolved set for unblocked/blocked computation. Dropped items
@@ -137,7 +133,7 @@ func buildDependencyGraph(items []backlog.BacklogItem) DependencyGraph {
 	completed := make(map[string]bool, len(items))
 	for _, item := range items {
 		if backlog.IsResolvedStatus(item.Status) {
-			completed[itemKey(item)] = true
+			completed[backlog.ItemRef(item)] = true
 		}
 	}
 

@@ -12,7 +12,7 @@ Use this README first, then choose the file or sub-hub that matches the work:
 
 | Question | Start with |
 |---|---|
-| How do I report a bug I just observed? | [`taxonomies/bug-report/README.md`](taxonomies/bug-report/README.md) — invoke `prompt-manager skill read report-bug` |
+| How do I capture or find a defect? | [Vrooli Memory](../../scenarios/vrooli-memory/README.md) |
 | Which investigation method applies to this bug? | [`methods/investigation/README.md`](methods/investigation/README.md) |
 | Which audit lens applies to this scenario? | [`methods/audit/README.md`](methods/audit/README.md) |
 | Which programmatic readiness check applies? | [`methods/readiness/README.md`](methods/readiness/README.md) |
@@ -22,12 +22,12 @@ Use this README first, then choose the file or sub-hub that matches the work:
 
 ## Team shape
 
-scenario-qa runs three members:
+Scenario QA has two operating lanes:
 
 | Member | Role | Primary signal |
 |---|---|---|
 | `quality-auditor` | Judgment-based structural audits using a rotation of audit lenses | `topic[example]:quality-audit/<scenario-id>/<skill-id>` knowledge entries |
-| `bug-investigator` | Drains `bug-inbox/*` (universal-source), applies investigation techniques, writes audit log | `bug-investigation-report/<slug>` knowledge entries |
+| `bug-investigator` | Investigates defect observations, updates current findings, and routes work | Vrooli Memory defect and resolution summaries |
 
 > **Pre-emptive readiness moved into swarm-manager.** A former QA member swept idle scenarios and filed fix items before feature work. That ordering is now a deterministic swarm-manager gate (`fix_before_feature` setting) plus the policy-governed backlog auto-filer (`auto_filer` settings) for optional maintenance intake; regressions on scheduled scenarios are caught just-in-time by execution finalization's before/after baseline diff. See the swarm-manager execution docs.
 
@@ -43,35 +43,20 @@ Work types owned by the team:
 | File / folder | Purpose |
 |---|---|
 | [`operating/OPERATING_MODEL.md`](operating/OPERATING_MODEL.md) | Team-level operating contract: loops, operating graph, topic catalog, decisions, inputs, outputs, feedback loop, and validation path. |
-| [`taxonomies/bug-report/README.md`](taxonomies/bug-report/README.md) | Human-readable view of `taxonomy.json`. Signal types, schemas, action-selection rules, evidence rules. |
-| [`taxonomies/bug-report/taxonomy.json`](taxonomies/bug-report/taxonomy.json) | Machine-readable taxonomy sidecar (loaded by the heartbeat builder; cited by `bug-investigator/topics.json`). |
 | [`methods/investigation/`](methods/investigation/) | Strategic canon for techniques the bug-investigator applies. One paired doc + skill per technique (mirrors `path:docs/marketing/methods/post-techniques/`). |
 | [`methods/audit/`](methods/audit/) | Strategic canon for `quality-auditor`'s seven audit lenses. Same paired doc + skill discipline. |
 | [`methods/readiness/`](methods/readiness/) | Strategic canon for readiness-dimension checks. Stub — populated as GCT dimensions stabilize. Pre-emptive readiness ordering is now enforced by swarm-manager's fix-before-feature gate, not a QA member. |
 
 ## Cross-team flow
 
-scenario-qa is the bug-triage hub of the agent system. The `bug-inbox/*` topic prefix is **universal-source**: any team's members may write to it, by invoking the `report-bug` skill. The `bug-investigator` drains the inbox; classification is deterministic-prefix (signal type embedded in the topic), so no separate classifier skill is needed — investigation includes classification as its first step.
+Any agent can capture a defect with `vrooli-memory remember` and include the affected scenario, environment, and available evidence. Use `vrooli-memory recall --category "bug reports" "<topic>"` for current findings and `vrooli-memory recall zoom <node-id>` for source evidence.
 
-**Sister flow.** The agent system has a second universal observation flow at `topic:friction-inbox/*`, drained by `friction-curator`, fed by the `report-friction` skill — for system-level capture-leak (tooling gaps, run-execution friction, storage-map confusion, recurring workarounds). Use `report-bug` for broken code or scenario behavior; use `report-friction` for things that worked but were harder than they should have been. See [`docs/meta-optimization/taxonomies/friction-report/README.md`](../meta-optimization/taxonomies/friction-report/README.md).
-
-```
-any-team/* ─[report-bug skill]──▶ scenario-qa/bug-inbox/<signal-type>/<slug>
-                                          │
-                                          ▼
-                              scenario-qa/bug-investigator
-                                          │
-                ┌─────────────────────────┼─────────────────────────┐
-                ▼                         ▼                         ▼
-       bug-investigation-report/<slug>  swarm-manager/backlog    decision: bug-resolution-proposal
-       (audit log; append-only)  (fix/chore items)        (operator review for cross-cutting fixes)
-```
-
+The Bug Investigator uses durable notices to identify observations worth reviewing. It checks the current account and evidence, records the case's owner and next action, and appends findings or corrections to memory. Actionable fixes go through Swarm Manager. Keep scope and unresolved conditions explicit when recording a fix.
 
 ## Editing rules
 
 - **Agents never write to these files directly.** All edits come through operator-approved decisions.
-- **Edit context:** `bug-resolution-proposal` covers `taxonomies/bug-report/README.md` updates and bug-report taxonomy schema changes; `meta-self-improvement` (on `meta-optimization`) covers new technique entries in `methods/investigation/` and `methods/audit/`; per-rotation skill updates go through the standard skill-edit work flow.
+- **Edit context.** Use `meta-self-improvement` for changes to investigation and audit techniques. Rotation skill edits use the standard skill workflow.
 - **Operator executes edits** on decision acceptance. Commit messages cite the decision id.
 - **Drafts are not canon.** Synthesis-in-flux content belongs in typed knowledge topics until an approved work item promotes it; files in this folder are stable PoR.
 
@@ -86,9 +71,7 @@ Enforced by the canon coherence test at `scenarios/prompt-manager/test/agent_sys
 ## Cross-references
 
 - `docs/agent-system/RULES.md` — the 10-layer model the audit skill uses to evaluate scenario-qa members. The `skillless canon` smell motivated the `methods/audit/` registry's seven paired PoR docs.
-- `scenarios/prompt-manager/docs/internal/INTAKE_PIPELINE.md` — the inbox-router-drain pattern used by the bug-investigator.
 - `scenarios/prompt-manager/docs/internal/TOPICS.md` — registry of every active topic prefix; scenario-qa entries live there.
-- `scenarios/prompt-manager/docs/internal/TOPICS_SCHEMA.md` — schema reference for `topics.json`; documents the `source_team: "*"` (universal-source) semantics that bug-inbox uses.
 - `path:docs/marketing/methods/post-techniques/README.md` — the gold-standard reference this folder's three registries replicate.
 - `path:scenarios/swarm-manager/` — downstream consumer of the team's backlog items.
 

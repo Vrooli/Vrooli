@@ -1,5 +1,5 @@
 import { Loader2, Play, RefreshCw, Square } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { ActionMenuSheetContent, type ActionMenuItem } from "../ui/action-menu";
 import { selectors } from "../../consts/selectors";
 
@@ -60,7 +60,7 @@ export function ScenarioLifecycleActions({
   return (
     <div className="flex flex-wrap items-center justify-end gap-2" data-testid={selectors.scenarioDetails.actionsSection}>
       <Button
-        variant={isRunning ? "outline" : "default"}
+        variant={isRunning ? "ghost" : "primary"} data-swarm-outline={isRunning || undefined}
         size="sm"
         onClick={() => onAction("start")}
         disabled={actionPending || isRunning}
@@ -74,7 +74,7 @@ export function ScenarioLifecycleActions({
         Start
       </Button>
       <Button
-        variant={isStopped ? "outline" : "default"}
+        variant={isStopped ? "ghost" : "primary"} data-swarm-outline={isStopped || undefined}
         size="sm"
         onClick={() => onAction("stop")}
         disabled={actionPending || isStopped}
@@ -88,7 +88,7 @@ export function ScenarioLifecycleActions({
         Stop
       </Button>
       <Button
-        variant="outline"
+        variant="ghost" data-swarm-outline="true"
         size="sm"
         onClick={() => onAction("restart")}
         disabled={actionPending}

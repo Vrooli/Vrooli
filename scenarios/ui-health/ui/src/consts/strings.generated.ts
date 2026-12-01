@@ -333,6 +333,7 @@ export const strings = {
         summary: "pages.search.results.summary",
       },
       shortQuery: "pages.search.shortQuery",
+      title: "pages.search.title",
       substrate: {
         title: "pages.search.substrate.title",
         description: "pages.search.substrate.description",
@@ -348,7 +349,6 @@ export const strings = {
         score: "pages.search.substrate.score",
         degraded: "pages.search.substrate.degraded",
       },
-      title: "pages.search.title",
     },
     settings: {
       localeHeading: "pages.settings.localeHeading",

@@ -62,7 +62,7 @@ No `evals/*.json` corpus with a declared floor exists for this scenario. The com
 | broker freshness is degraded | regenerate the owned CLI evidence after the manifest change, then rerun the binding condition sensor | broker-freshness |
 | comprehensive suite has errors | repair the highest broken layer identified by the suite and rerun the owned scenario tests | comprehensive-suite |
 | typed CLI validation fails | repair the manifest, generated primitive evidence, or command binding at the CLI owner | generated-contract |
-| another scenario owns the defect | use `report-bug` against that scenario and retain the Secrets Manager reading | the affected external sensor |
+| another scenario owns the defect | use `vrooli-memory remember` for that scenario and retain the Secrets Manager reading | the affected external sensor |
 
 ## Anti-gaming
 

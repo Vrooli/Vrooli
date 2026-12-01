@@ -53,7 +53,6 @@ func TestFollowUp_NewRunFromCompleted(t *testing.T) {
 		"priority":    3,
 		"tags":        []string{},
 	})
-	mustWriteDeliverableFile(t, root, "idea", "followup-idea")
 
 	agent := &stubAgentService{}
 	parentRecord := Record{
@@ -117,7 +116,6 @@ func TestFollowUp_NewRunFromCompleted(t *testing.T) {
 func TestFollowUp_SourceProposalIsExactlyOnce(t *testing.T) {
 	root := t.TempDir()
 	mustWriteBacklogItem(t, root, "idea", "dedup-idea", map[string]any{"name": "dedup-idea", "title": "Dedup Idea", "description": "desc", "status": "completed", "priority": 3, "tags": []string{}})
-	mustWriteDeliverableFile(t, root, "idea", "dedup-idea")
 	parent := Record{ExecutionID: "parent-dedup", BacklogKind: "idea", BacklogName: "dedup-idea", Status: StatusCompleted, Mode: ModeYOLO}
 	svc, workflow := followUpTestService(t, root, []Record{parent}, &stubAgentService{})
 	request := FollowUpRequest{ExecutionID: parent.ExecutionID, FollowUpType: "followup", Context: "verified review finding", SourceProposalID: "proposal-review-1", SourceReviewRef: "review/idea/dedup-idea/round/1"}
@@ -144,7 +142,6 @@ func TestFollowUp_FixupFromNeedsFixup(t *testing.T) {
 		"priority":    2,
 		"tags":        []string{},
 	})
-	mustWriteDeliverableFile(t, root, "fix", "fixup-item")
 
 	agent := &stubAgentService{}
 	parentRecord := Record{
@@ -324,7 +321,6 @@ func TestFollowUp_RejectsRunningState(t *testing.T) {
 func TestApplyWorkWorkflow_ExactlyOnce(t *testing.T) {
 	root := t.TempDir()
 	mustWriteBacklogItem(t, root, "idea", "work-apply", map[string]any{"name": "work-apply", "title": "Work Apply", "description": "desc", "status": "completed", "priority": 3, "tags": []string{}})
-	mustWriteDeliverableFile(t, root, "idea", "work-apply")
 	parent := Record{ExecutionID: "parent-work", BacklogKind: "idea", BacklogName: "work-apply", Status: StatusCompleted, Mode: ModeYOLO}
 	svc, workflow := followUpTestService(t, root, []Record{parent}, &stubAgentService{})
 	started, err := svc.FollowUp(context.Background(), FollowUpRequest{ExecutionID: parent.ExecutionID, FollowUpType: "followup"})

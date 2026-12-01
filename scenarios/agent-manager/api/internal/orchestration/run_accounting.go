@@ -165,11 +165,10 @@ func (o *Orchestrator) meteredRunEvents(ctx context.Context, runID uuid.UUID) ([
 }
 
 // runAccountingFromState projects metering onto the accounting contract.
-// Terminal follows the workflow child view (a finished needs_review turn is
-// done) and the domain's terminal statuses, so failed, cancelled and unknown
-// runs settle too.
+// A finished needs_review turn settles its usage even while its structured
+// result or a decision to apply the workspace changes is still pending.
 func runAccountingFromState(run *domain.Run, state workflowruntime.ChildState) (RunAccounting, error) {
-	terminal := state.Terminal || run.Status.IsTerminal()
+	terminal := state.Terminal || state.WorkerSettled
 	out := RunAccounting{
 		RunID:          run.ID,
 		Terminal:       terminal,

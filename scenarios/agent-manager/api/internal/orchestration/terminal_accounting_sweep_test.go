@@ -47,6 +47,7 @@ const standaloneClaudeToolRunning = `{"type":"mode","mode":"normal","sessionId":
 
 type standaloneRunFixture struct {
 	kind       domain.RunnerType
+	status     domain.RunStatus
 	sessionID  string
 	transcript string
 	basis      domain.ChargeBasis
@@ -62,7 +63,11 @@ func seedStandaloneRun(t *testing.T, fx standaloneRunFixture, events event.Store
 	}
 	ended := time.Now().UTC().Add(-time.Minute)
 	started := ended.Add(-10 * time.Minute)
-	run := &domain.Run{ID: uuid.New(), TaskID: task.ID, Status: domain.RunStatusFailed, Phase: domain.RunPhaseCompleted, RunMode: domain.RunModeInPlace, ExecutionMode: domain.ExecutionModeInteractive, SessionID: fx.sessionID, StartedAt: &started, EndedAt: &ended, FinalizationStatus: domain.RunFinalizationStatusNone, ResolvedConfig: &domain.RunConfig{RunnerType: fx.kind, Model: "retained-model"}, Billing: domain.BillingSnapshot{Basis: fx.basis}, TranscriptPath: filepath.Join(t.TempDir(), "transcript.jsonl")}
+	status := fx.status
+	if status == "" {
+		status = domain.RunStatusFailed
+	}
+	run := &domain.Run{ID: uuid.New(), TaskID: task.ID, Status: status, Phase: domain.RunPhaseCompleted, RunMode: domain.RunModeInPlace, ExecutionMode: domain.ExecutionModeInteractive, SessionID: fx.sessionID, StartedAt: &started, EndedAt: &ended, FinalizationStatus: domain.RunFinalizationStatusNone, ResolvedConfig: &domain.RunConfig{RunnerType: fx.kind, Model: "retained-model"}, Billing: domain.BillingSnapshot{Basis: fx.basis}, TranscriptPath: filepath.Join(t.TempDir(), "transcript.jsonl")}
 	if err := os.WriteFile(run.TranscriptPath, []byte(fx.transcript), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -141,6 +146,25 @@ func TestStandaloneSweepSettlesInterruptedCodexRunFromItsRollout(t *testing.T) {
 	}
 	if replay, _ := events.Count(t.Context(), runID); replay != count {
 		t.Fatalf("replay appended accounting: %d -> %d", count, replay)
+	}
+}
+
+func TestStandaloneSweepRecoversReceiptWhileRunAwaitsReview(t *testing.T) {
+	o, runID := seedStandaloneRun(t, standaloneRunFixture{
+		kind: domain.RunnerTypeCodex, status: domain.RunStatusNeedsReview, sessionID: "codex-session",
+		transcript: standaloneCodexAborted, basis: domain.ChargeBasisSubscription,
+		retained: liveCodexUsage(t, standaloneCodexAborted),
+	}, mocks.NewFakeEventStore())
+	if err := o.RecoverStandaloneTerminalAccounting(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	got, err := o.RunAccounting(t.Context(), runID)
+	if err != nil || !got.Terminal || !got.TokensKnown || !got.ChargeMeasured || got.Tokens != 31081 {
+		t.Fatalf("expected recovered review accounting, got %+v %v", got, err)
+	}
+	run, err := o.GetRun(t.Context(), runID)
+	if err != nil || run.Status != domain.RunStatusNeedsReview || run.Result != nil {
+		t.Fatalf("receipt recovery changed the protected review: %+v %v", run, err)
 	}
 }
 

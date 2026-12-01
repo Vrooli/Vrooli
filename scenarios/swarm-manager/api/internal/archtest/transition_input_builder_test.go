@@ -27,26 +27,19 @@ var startPreparedAllowlist = map[string]string{
 func TestPreBuiltTransitionInputsStayAllowlisted(t *testing.T) {
 	root := filepath.Join(swarmScenarioRoot(t), "api")
 	var offenders []string
-	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
-		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return err
-		}
-		rel, relErr := filepath.Rel(root, path)
-		if relErr != nil {
-			return relErr
-		}
+	err := walkProductionGoFiles(root, func(path, rel string, source []byte) error {
 		if strings.HasPrefix(rel, "internal/transitionrunner/") {
 			return nil
 		}
-		source, readErr := os.ReadFile(path)
-		if readErr != nil {
-			return readErr
+		references, err := goSourceReferences(source, "StartPrepared")
+		if err != nil {
+			return err
 		}
-		if !strings.Contains(string(source), "StartPrepared(") {
+		if len(references) == 0 {
 			return nil
 		}
 		if _, allowed := startPreparedAllowlist[filepath.ToSlash(rel)]; !allowed {
-			offenders = append(offenders, filepath.ToSlash(rel))
+			offenders = append(offenders, rel)
 		}
 		return nil
 	})
@@ -70,7 +63,12 @@ func TestAllowlistedPreBuiltInputFilesExist(t *testing.T) {
 			t.Errorf("allowlisted file %s (%s) no longer exists; remove the entry", rel, reason)
 			continue
 		}
-		if !strings.Contains(string(source), "StartPrepared(") {
+		references, scanErr := goSourceReferences(source, "StartPrepared")
+		if scanErr != nil {
+			t.Errorf("inspect allowlisted file %s: %v", rel, scanErr)
+			continue
+		}
+		if len(references) == 0 {
 			t.Errorf("allowlisted file %s no longer calls StartPrepared; remove the entry", rel)
 		}
 	}

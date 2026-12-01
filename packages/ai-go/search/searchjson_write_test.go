@@ -1,11 +1,46 @@
 package aisearch
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 )
+
+func TestWriteProviderTuningPreservesOptionalSiblingTuning(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "search.json")
+	if err := os.WriteFile(path, []byte(mixedTuningSearchJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, written, err := WriteProviderTuning(path, "demo.index", CommandCorpusTuning(), false); err != nil || !written {
+		t.Fatalf("WriteProviderTuning: written=%v, err=%v", written, err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var written struct {
+		Providers []struct {
+			ProviderID string                     `json:"provider_id"`
+			Tuning     map[string]json.RawMessage `json:"tuning"`
+		} `json:"providers"`
+	}
+	if err := json.Unmarshal(raw, &written); err != nil {
+		t.Fatal(err)
+	}
+	if len(written.Providers) != 3 {
+		t.Fatalf("expected three providers after write, got %+v", written.Providers)
+	}
+	live := written.Providers[1]
+	if live.ProviderID != "demo.live" || live.Tuning != nil {
+		t.Errorf("live provider should still omit tuning, got %+v", live)
+	}
+	partial := written.Providers[2]
+	if partial.ProviderID != "demo.partial" || partial.Tuning["engine"] != nil || partial.Tuning["rerank_shortlist"] != nil || string(partial.Tuning["rerank_enabled"]) != "true" {
+		t.Errorf("partial provider gained unset factors or lost rerank_enabled, got %+v", partial)
+	}
+}
 
 // writeSampleFile drops sampleSearchJSON into a temp dir and returns the path.
 func writeSampleFile(t *testing.T) string {

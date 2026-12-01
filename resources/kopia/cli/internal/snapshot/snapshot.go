@@ -168,7 +168,19 @@ func (s Service) Browse(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	tmp, err := os.MkdirTemp("", "resource-kopia-browse-")
+	policy := s.Resolver.StoragePolicy
+	scratchRoot := policy.ScratchRoot()
+	if scratchRoot != "" {
+		release, err := policy.Guard(ctx, scratchRoot)
+		if err != nil {
+			return err
+		}
+		defer release()
+		if err := os.MkdirAll(scratchRoot, 0o700); err != nil {
+			return fmt.Errorf("create Kopia scratch root: %w", err)
+		}
+	}
+	tmp, err := os.MkdirTemp(scratchRoot, "resource-kopia-browse-")
 	if err != nil {
 		return fmt.Errorf("create browse temp dir: %w", err)
 	}

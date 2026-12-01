@@ -107,7 +107,7 @@ func TestTurboSandboxAdapterUsesFreeReceiptAndExactRetrieval(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v1/info":
-			_, _ = w.Write([]byte(`{"freeUploadLimitBytes":5242880,"freeTier":{"lifetimeBytes":104857600,"ipBytes":104857600,"maxItemBytes":5242880}}`))
+			_, _ = w.Write([]byte(`{"version":"0.2.0","addresses":{"arweave":"test","ethereum":"0x0","solana":"test"},"gateway":"https://ar-io.dev","gateways":["https://ar-io.dev"],"freeUploadLimitBytes":5242880,"freeTier":{"lifetimeBytes":104857600,"ipBytes":104857600,"maxItemBytes":5242880}}`))
 		case "/v1/tx":
 			postCount++
 			if r.Method != http.MethodPost || r.Header.Get("Content-Type") != "application/octet-stream" || r.Header.Get("Authorization") != "" || r.Header.Get("Cookie") != "" {

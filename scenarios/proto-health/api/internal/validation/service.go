@@ -122,14 +122,15 @@ func (s *Service) ValidateScenario(ctx context.Context, scenario string) (Report
 	return report, nil
 }
 
-// documentedProtoException is intentionally narrow: it can downgrade only an
-// exact finding code and exact proto full name, leaving every other finding
-// subject to the normal maturity policy.
+// documentedProtoException is intentionally narrow: it can downgrade an exact
+// legacy finding or accept an exact domain-owned reference, leaving every
+// other finding subject to the normal maturity policy.
 type documentedProtoException struct {
 	Code             string   `json:"code"`
 	MessageFullNames []string `json:"message_full_names"`
 	Reason           string   `json:"reason"`
 	Expires          string   `json:"expires"`
+	OwnerDomain      string   `json:"owner_domain,omitempty"`
 }
 
 type documentedProtoExceptions struct {
@@ -161,6 +162,9 @@ func (s *Service) applyDocumentedExceptions(scenario string, findings []Finding)
 		if strings.TrimSpace(exception.Code) != CodeSharedTypeMisplaced || strings.TrimSpace(exception.Reason) == "" || len(exception.MessageFullNames) == 0 {
 			return nil, fmt.Errorf("invalid proto-health exception: only %s with a reason and exact message_full_names is supported", CodeSharedTypeMisplaced)
 		}
+		if owner := strings.TrimSpace(exception.OwnerDomain); owner != "" && strings.TrimSpace(exception.Expires) != "" {
+			return nil, fmt.Errorf("domain-owned proto references must not declare an expiry")
+		}
 		if allowed[exception.Code] == nil {
 			allowed[exception.Code] = map[string]documentedProtoException{}
 		}
@@ -175,20 +179,42 @@ func (s *Service) applyDocumentedExceptions(scenario string, findings []Finding)
 			allowed[exception.Code][fullName] = exception
 		}
 	}
-	for index := range findings {
-		finding := &findings[index]
+	kept := findings[:0]
+	for _, original := range findings {
+		finding := original
 		if finding.Code != CodeSharedTypeMisplaced {
+			kept = append(kept, finding)
 			continue
 		}
 		fullName := strings.TrimSuffix(strings.TrimPrefix(strings.SplitN(finding.Message, " is reused", 2)[0], "message "), " ")
 		exception, ok := allowed[finding.Code][fullName]
 		if !ok {
+			kept = append(kept, finding)
+			continue
+		}
+		if owner := strings.TrimSpace(exception.OwnerDomain); owner != "" {
+			actualOwner := protoDomainFromFindingLocation(finding.Location)
+			if actualOwner != owner {
+				return nil, fmt.Errorf("domain-owned proto reference %s declares owner %q but is located in %q", fullName, owner, actualOwner)
+			}
 			continue
 		}
 		finding.Severity = SeverityWarning
 		finding.Suggestion = fmt.Sprintf("documented legacy-contract exception until %s: %s", exception.Expires, exception.Reason)
+		kept = append(kept, finding)
 	}
-	return findings, nil
+	return kept, nil
+}
+
+func protoDomainFromFindingLocation(location string) string {
+	path := strings.SplitN(filepath.ToSlash(location), "#", 2)[0]
+	parts := strings.Split(path, "/")
+	for index, part := range parts {
+		if versionDirRE.MatchString(part) && index+1 < len(parts) {
+			return parts[index+1]
+		}
+	}
+	return ""
 }
 
 func (s *Service) resolveSeverities(findings []Finding) ([]Finding, error) {
@@ -997,12 +1023,12 @@ func checkRESTPayloadDeclarations(surface protosurface.Surface) []Finding {
 		seenRoles := map[protosurface.RESTPayloadRole]bool{}
 		for _, ref := range payloads {
 			seenRoles[ref.Role] = true
-			if !validRESTPayloadConformance(ref.Conformance) {
+			if !validRESTPayloadConformance(ref.Conformance) || !restPayloadTransportMatchesConformance(ref.Transport, ref.Conformance) {
 				findings = append(findings, Finding{
 					Code:       CodeRESTPayloadInvalidConformance,
 					Location:   ref.Path,
 					Message:    fmt.Sprintf("REST exception endpoint %q %s conformance %q is unsupported", ref.EndpointID, ref.Role, ref.Conformance),
-					Suggestion: "use one of none, transport_only, external_shape, or protojson",
+					Suggestion: "use none, transport_only, external_shape, or protojson; use proto_binary only with websocket_binary",
 				})
 			}
 			if ref.Conformance == "protojson" && ref.ProtoFullName == "" {
@@ -1056,11 +1082,18 @@ func isConventionalInfraEndpoint(endpoint protosurface.RESTExceptionEndpoint) bo
 
 func validRESTPayloadConformance(v string) bool {
 	switch v {
-	case "none", "transport_only", "external_shape", "protojson":
+	case "none", "transport_only", "external_shape", "protojson", "proto_binary":
 		return true
 	default:
 		return false
 	}
+}
+
+func restPayloadTransportMatchesConformance(transport, conformance string) bool {
+	// Binary protobuf payload declarations describe the Audio Tools WebSocket
+	// framing contract. Keep that pairing explicit so proto_binary cannot
+	// accidentally be used for JSON transports (or vice versa).
+	return (transport == "websocket_binary") == (conformance == "proto_binary")
 }
 
 func checkStability(surface protosurface.Surface) []Finding {
@@ -1574,8 +1607,10 @@ func isConventionalHandlerlessDomain(domain string) bool {
 	// use screaming proto architecture: services live in product-named handler
 	// packages, while api owns transport messages and domain owns durable models.
 	// *_common is the same shared-type role for a bounded subsystem (for example
-	// audio_common), and has no independent handler by design.
-	case "api", "domain", "errors", "health":
+	// audio_common), and has no independent handler by design. Capabilities and
+	// diagnostics are operational REST-only handler domains and do not require a
+	// protobuf contract.
+	case "api", "capabilities", "diagnostics", "domain", "errors", "health":
 		return true
 	default:
 		return strings.HasSuffix(domain, "_common")

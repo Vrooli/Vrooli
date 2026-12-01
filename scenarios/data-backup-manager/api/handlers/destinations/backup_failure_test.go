@@ -475,6 +475,31 @@ func TestStalledNoticeDoesNotUseCachedRepositoryEvidenceWhenDestinationCannotRes
 	}
 }
 
+type destinationWithBusyWriteLease struct{ destdomain.Service }
+
+func (destinationWithBusyWriteLease) WithResolvedDestination(context.Context, string, func(destdomain.Destination) error) error {
+	return fmt.Errorf("destination write lease is busy")
+}
+
+func (destinationWithBusyWriteLease) WithResolvedDestinationForWrite(context.Context, string, func(destdomain.Destination) error) error {
+	return fmt.Errorf("destination write lease is busy")
+}
+
+func TestStalledNoticeReadsRepositoryEvidenceWhileWriteLeaseIsBusy(t *testing.T) {
+	h := newBackupHarness(t)
+	h.worker.dests = destinationWithBusyWriteLease{Service: h.worker.dests}
+	want, err := time.Parse(time.RFC3339Nano, h.kopia.snaps[0].StartTime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := h.worker.repoSuccess(context.Background(), h.dest, map[string]bool{"t-sessions": true}, map[string]TargetLabel{
+		"t-sessions": {Owner: "codex", Name: "sessions"},
+	})
+	if !got.Equal(want) || h.kopia.listCalls != 1 {
+		t.Fatalf("repository evidence = %s, want %s from one snapshot listing, got %d calls", got, want, h.kopia.listCalls)
+	}
+}
+
 func TestBackupFailureQuestionIsRetriedWhenTheHubWasDown(t *testing.T) {
 	h := newBackupHarness(t, tempA)
 	// The first sweep tries twice (diagnosis, then upkeep); the hub refuses both.

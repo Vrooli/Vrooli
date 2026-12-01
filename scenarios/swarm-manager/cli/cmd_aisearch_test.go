@@ -11,10 +11,7 @@ import (
 )
 
 func TestCmdAISearchSearch_RejectsEmptyArgs(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp: %v", err)
-	}
+	app := newAppT(t)
 	run := app.cmdAISearchSearch("")
 	if err := run([]string{}); err == nil {
 		t.Fatal("expected usage error for empty args")
@@ -37,10 +34,7 @@ func TestCmdAISearchSearch_SendsExpectedPayload(t *testing.T) {
 		_, _ = w.Write([]byte(`{"results":[{"entity":"backlog","id":"alpha","score":0.9,"scorePercent":90,"payload":{"title":"Alpha","status":"ready"}}],"total":1,"query":"retry","entity":"backlog","fallback":"none","latencyMs":12}`))
 	}))
 
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp: %v", err)
-	}
+	app := newAppT(t)
 	run := app.cmdAISearchSearch("backlog")
 	if err := run([]string{"retry", "semantics", "--limit", "10", "--status", "ready,queued", "--kind", "idea,execute", "--goal", "obs-core", "--include-archived"}); err != nil {
 		t.Fatalf("run: %v", err)
@@ -78,10 +72,7 @@ func TestCmdAISearchStatus_RendersOperational(t *testing.T) {
 	clitest.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"available":true,"ollama":true,"qdrant":true,"indexedBacklog":5,"indexedGoals":2,"onDiskBacklog":5,"onDiskGoals":2}`))
 	}))
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp: %v", err)
-	}
+	app := newAppT(t)
 	if err := app.cmdAISearchStatus([]string{}); err != nil {
 		t.Fatalf("status: %v", err)
 	}
@@ -98,10 +89,7 @@ func TestCmdAISearchReconcile_StartsJob(t *testing.T) {
 		}
 		t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
 	}))
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp: %v", err)
-	}
+	app := newAppT(t)
 	if err := app.cmdAISearchReconcile([]string{}); err != nil {
 		t.Fatalf("reconcile: %v", err)
 	}
@@ -117,10 +105,7 @@ func TestCmdAISearchReconcileStatus_RendersProgress(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(`{"running":false,"finishedAt":"2026-04-20T00:00:00Z","lastResult":{"upsertedBacklog":5,"upsertedGoal":0,"deletedBacklog":2,"deletedGoal":0}}`))
 	}))
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp: %v", err)
-	}
+	app := newAppT(t)
 	if err := app.cmdAISearchReconcileStatus([]string{}); err != nil {
 		t.Fatalf("status: %v", err)
 	}
@@ -144,10 +129,7 @@ func TestCmdAISearchReconcile_WaitPollsUntilComplete(t *testing.T) {
 			t.Fatalf("unexpected: %s", r.URL.Path)
 		}
 	}))
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp: %v", err)
-	}
+	app := newAppT(t)
 	if err := app.cmdAISearchReconcile([]string{"--wait"}); err != nil {
 		t.Fatalf("reconcile --wait: %v", err)
 	}
@@ -169,10 +151,7 @@ func TestCmdAISearchReconcile_DryRun_RendersDriftReport(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(`{"dry_run":true,"plan":{"plannedAt":"2026-04-20T00:00:00Z","toDeleteBacklog":["g1","g2"],"unchangedBacklog":50,"legacyBacklog":3}}`))
 	}))
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp: %v", err)
-	}
+	app := newAppT(t)
 	app.globalDry = true
 	app.core.HTTPClient.SetDryRun(true)
 	if err := app.cmdAISearchReconcile([]string{}); err != nil {
@@ -184,10 +163,7 @@ func TestCmdAISearchSearch_FallbackRendersHint(t *testing.T) {
 	clitest.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"results":[],"total":0,"query":"x","entity":"both","fallback":"unavailable","latencyMs":1}`))
 	}))
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp: %v", err)
-	}
+	app := newAppT(t)
 	run := app.cmdAISearchSearch("")
 	if err := run([]string{"x"}); err != nil {
 		t.Fatalf("search: %v", err)
@@ -195,10 +171,7 @@ func TestCmdAISearchSearch_FallbackRendersHint(t *testing.T) {
 }
 
 func TestAISearchCommandsRegistered(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp: %v", err)
-	}
+	app := newAppT(t)
 	// Every run attempt without API config fails; we just assert the commands
 	// are routed without a "command not found" error.
 	cases := [][]string{

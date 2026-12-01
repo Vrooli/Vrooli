@@ -17,7 +17,9 @@ import (
 // It validates evidence serialization; the packet is not a rug attribution.
 func TestCI2ConsumesRetainedSolanaRawCaptureWithoutCreatingBridgeEdges(t *testing.T) {
 	const signature = "tC9VgKe8NNjaZPm5hQU9dqG16aF4zwe4PTyxUctQx7tLK9BoZnd11kTGzehzLa2JERbmzUbkALJFbQe2KL5rMwu"
-	body, err := os.ReadFile(filepath.Join("..", "chain-forensics", "evidence", "cf6-solana-svs-20261116", "getTransaction-response.json"))
+	// The chain-forensics owner keeps this immutable, hash-pinned raw capture
+	// under testdata. `evidence/` is not the published fixture location.
+	body, err := os.ReadFile(filepath.Join("..", "chain-forensics", "testdata", "cf6-solana-svs-20261116", "getTransaction-response.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

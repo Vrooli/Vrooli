@@ -4,7 +4,7 @@ import type { ResizeSeparatorProps } from "@vrooli/react-component-library/useRe
 import { Code, Eye, List } from "lucide-react";
 import Editor from "@monaco-editor/react";
 import { MarkdownRenderer } from "@vrooli/react-component-library/markdown-renderer/0";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { InlineLoadingIndicator } from "../ui/loading-states";
 import { selectors } from "../../consts/selectors";
 import { formatRelativeTime } from "../../lib";
@@ -120,7 +120,7 @@ export function PromptEditor({
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button
-                    variant="outline"
+                    variant="ghost" data-swarm-outline="true"
                     size="sm"
                     className="lg:hidden"
                     onClick={onShowMobileSkills}
@@ -129,7 +129,7 @@ export function PromptEditor({
                     Skills
                   </Button>
                   <Button
-                    variant="outline"
+                    variant="ghost" data-swarm-outline="true"
                     size="sm"
                     data-testid={selectors.prompts.saveDraft}
                     disabled={updatePending}
@@ -192,12 +192,12 @@ export function PromptEditor({
                             v{version.version} {"\u2022"} {formatRelativeTime(version.updatedAt)}
                           </p>
                           <div className="mt-2 flex gap-2">
-                            <Button size="sm" variant="outline" onClick={() => onCompare(version)}>
+                            <Button size="sm" variant="ghost" data-swarm-outline="true" onClick={() => onCompare(version)}>
                               Compare
                             </Button>
                             <Button
                               size="sm"
-                              variant="outline"
+                              variant="ghost" data-swarm-outline="true"
                               disabled={revertPending}
                               onClick={() => onRollback(version.version)}
                             >

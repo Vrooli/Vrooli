@@ -131,6 +131,11 @@ func (o *Orchestrator) reconcileProfileSource(ctx context.Context, scenario, sce
 		}
 	}
 	if existing == nil {
+		if err := normalizeProfileInput(profile); err != nil {
+			item.Status = ProfileReconcileStatusFailedValidation
+			item.Message = err.Error()
+			return item
+		}
 		if dryRun {
 			item.ProfileID = uuid.NewString()
 			item.Status = ProfileReconcileStatusCreated
@@ -141,11 +146,6 @@ func (o *Orchestrator) reconcileProfileSource(ctx context.Context, scenario, sce
 		now := o.now()
 		profile.CreatedAt = now
 		profile.UpdatedAt = now
-		if err := normalizeProfileInput(profile); err != nil {
-			item.Status = ProfileReconcileStatusFailedValidation
-			item.Message = err.Error()
-			return item
-		}
 		if err := o.profiles.Create(ctx, profile); err != nil {
 			item.Status = ProfileReconcileStatusFailedValidation
 			item.Message = err.Error()
@@ -175,14 +175,14 @@ func (o *Orchestrator) reconcileProfileSource(ctx context.Context, scenario, sce
 	profile.ID = existing.ID
 	profile.CreatedAt = existing.CreatedAt
 	profile.UpdatedAt = o.now()
-	if dryRun {
-		item.Status = ProfileReconcileStatusUpdated
-		item.Message = "would update profile"
-		return item
-	}
 	if err := normalizeProfileInput(profile); err != nil {
 		item.Status = ProfileReconcileStatusFailedValidation
 		item.Message = err.Error()
+		return item
+	}
+	if dryRun {
+		item.Status = ProfileReconcileStatusUpdated
+		item.Message = "would update profile"
 		return item
 	}
 	if err := o.profiles.Update(ctx, profile); err != nil {

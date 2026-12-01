@@ -11,6 +11,7 @@ import (
 	"swarm-manager/internal/apierr"
 	"swarm-manager/internal/httputil"
 	"swarm-manager/internal/identity"
+	"swarm-manager/internal/stringsx"
 
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/plan-manager/v1/shared"
 )
@@ -26,7 +27,7 @@ func (h *Handler) ValidateAcceptedPlan(ctx context.Context, item BacklogItem) er
 	if h.planClient == nil {
 		return fmt.Errorf("plan-manager client is not configured")
 	}
-	planID := firstNonBlank(item.PlanRef.PlanID, item.PlanRef.Slug)
+	planID := stringsx.FirstNonEmpty(item.PlanRef.PlanID, item.PlanRef.Slug)
 	plan, err := h.planClient.GetPlan(ctx, planID)
 	if err != nil {
 		return fmt.Errorf("resolve canonical plan: %w", err)
@@ -86,7 +87,7 @@ func (h *Handler) AcceptPlan(w http.ResponseWriter, r *http.Request) {
 		apierr.MapError(w, "[backlog] accept-plan", apierr.Conflict("a canonical execution plan is required: %s", err))
 		return
 	}
-	planID := firstNonBlank(item.PlanRef.PlanID, item.PlanRef.Slug)
+	planID := stringsx.FirstNonEmpty(item.PlanRef.PlanID, item.PlanRef.Slug)
 	plan, err := h.planClient.GetPlan(r.Context(), planID)
 	if err != nil {
 		apierr.MapError(w, "[backlog] accept-plan", apierr.Conflict("resolve canonical plan: %s", err))

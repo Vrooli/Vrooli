@@ -107,7 +107,7 @@ func (s *Service) ReconcileWorkflowExecutions(ctx context.Context) (WorkflowReco
 			report.Errors = append(report.Errors, candidate.ExecutionID+": "+stateErr.Error())
 			continue
 		}
-		if !terminalWorkflowStatus(state.Status) {
+		if !agentmanager.IsTerminalWorkflowStatus(state.Status) {
 			continue
 		}
 		report.Observed++
@@ -224,20 +224,6 @@ func goalRunStatus(state agentmanager.GoalRunState) (Status, string, bool) {
 		return StatusNeedsReview, "goal run completed without a verdict", true
 	default:
 		return "", "", false
-	}
-}
-
-func terminalWorkflowStatus(status domainpb.WorkflowExecutionStatus) bool {
-	switch status {
-	case domainpb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_SUCCEEDED,
-		domainpb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_BLOCKED,
-		domainpb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_ABSTAINED,
-		domainpb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_FAILED,
-		domainpb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_BUDGET_EXHAUSTED,
-		domainpb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_CANCELLED:
-		return true
-	default:
-		return false
 	}
 }
 

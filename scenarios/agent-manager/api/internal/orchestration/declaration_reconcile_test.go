@@ -6,12 +6,106 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"agent-manager/internal/adapters/database"
 	"agent-manager/internal/domain"
 	"agent-manager/internal/orchestration/testutil"
 
 	"github.com/google/uuid"
+	requestidentity "github.com/vrooli/api-core/identity"
+	"github.com/vrooli/repo-contract-go/repocontracttest"
 )
+
+func TestMathWorkflowReleaseReviewRevalidatesAndIssuesExactAuthority(t *testing.T) {
+	ctx := t.Context()
+	db, repos, events := testutil.SetupTestDBWithRepos(t)
+	o := New(repos.Profiles, repos.Tasks, repos.Runs, WithEvents(events), WithWorkflowRepository(repos.Workflows), WithIdentitySecret([]byte("fixture-release-review")), WithAuthorizations(database.NewAuthorizationRepository(db)))
+	fixture := repocontracttest.NewRepoFixture(t)
+	fixture.WriteRepoContract(t)
+	fixture.WriteScenarioStub(t, "agent-manager")
+	t.Setenv("PROJECT_ROOT", fixture.Root)
+	scenarioRoot := filepath.Join(fixture.Root, "scenarios", MathResearchScenario)
+	const profilePath = ".vrooli/agent-manager/prover.json"
+	repocontracttest.WriteFile(t, filepath.Join(scenarioRoot, ".vrooli/service.json"), declarationManifest(profilePath, mathWorkflowSource))
+	repocontracttest.WriteFile(t, filepath.Join(scenarioRoot, profilePath), `{"schemaVersion":"agent-profile/v1","name":"prover","profileKey":"math-research/prover","roleRef":"code.default"}`)
+	authored, err := os.ReadFile(filepath.Join("..", "..", "..", "..", MathResearchScenario, mathWorkflowSource))
+	if err != nil {
+		t.Fatal(err)
+	}
+	proposed := strings.Replace(string(authored), `"promptRef": {"skillId": "math-research-proof-research"}`, `"promptTemplate": "Reviewed prompt"`, 1)
+	old := strings.Replace(proposed, "Reviewed prompt", "Active prompt", 1)
+	old = strings.Replace(old, `"version": "1.0.3"`, `"version": "1.0.1"`, 1)
+	source := filepath.Join(scenarioRoot, mathWorkflowSource)
+	repocontracttest.WriteFile(t, source, old)
+	if got := o.ReconcileDeclaringScenarios(ctx, fixture.Root); got.Failed != 0 || got.Scenarios[0].WorkflowsCreated != 1 {
+		t.Fatalf("initial sweep: %+v", got)
+	}
+	baseline, err := repos.Workflows.GetActive(ctx, MathResearchScenario, mathWorkflowKey)
+	if err != nil || baseline == nil {
+		t.Fatalf("initial catalog: %v %v", baseline, err)
+	}
+	repocontracttest.WriteFile(t, source, proposed)
+	if got := o.ReconcileDeclaringScenarios(ctx, fixture.Root); got.Failed != 0 || got.Scenarios[0].WorkflowsActivated != 0 {
+		t.Fatalf("replacement sweep: %+v", got)
+	}
+	plan, err := o.ReconcileScenarioDeclarations(ctx, ReconcileScenarioDeclarationsRequest{Scenario: MathResearchScenario, DryRun: true})
+	if err != nil || len(plan.WorkflowResults) != 1 || plan.WorkflowsActivated != 1 {
+		t.Fatalf("read-only plan: %+v %v", plan, err)
+	}
+	review := ReviewedMathWorkflowRevision{ActiveDigest: baseline.Digest, Digest: plan.WorkflowResults[0].Digest}
+	requireActive := func(digest string) {
+		t.Helper()
+		active, err := repos.Workflows.GetActive(ctx, MathResearchScenario, mathWorkflowKey)
+		if err != nil || active == nil || active.Digest != digest {
+			t.Fatalf("active revision: %v %v, want %s", active, err, digest)
+		}
+	}
+	requireActive(baseline.Digest)
+	request := AuthorizationRequest{PID: os.Getpid(), HarnessKind: "codex", HarnessSession: "release-review-fixture", Policy: MathWorkflowReconciliationPolicy, Targets: []string{review.AuthorizationTarget()}, DurationSeconds: 3600}
+	pending, err := o.RequestAuthorization(ctx, request)
+	if err != nil || pending.State != domain.AuthorizationPending || pending.Grant != nil {
+		t.Fatalf("release review request: %+v %v", pending, err)
+	}
+	requireActive(baseline.Digest)
+	owner := requestidentity.Principal{Kind: requestidentity.ActorHuman, Subject: "owner", Source: requestidentity.SourceScenarioAuthenticator, Verified: true, Scopes: []string{"agent-manager:write", "agent-declaration:reconcile"}, ExpiresAt: time.Now().Add(time.Hour)}
+	verifiedOwner := requestidentity.WithPrincipal(ctx, owner)
+	if _, err := o.ApproveAuthorization(ctx, pending.ID); err == nil {
+		t.Fatal("unverified self-approval succeeded")
+	}
+	localOwner := owner
+	localOwner.Source = requestidentity.SourcePersonalLocal
+	if _, err := o.ApproveAuthorization(requestidentity.WithPrincipal(ctx, localOwner), pending.ID); err == nil {
+		t.Fatal("same-OS-user fallback approved the release")
+	}
+	repocontracttest.WriteFile(t, source, strings.Replace(proposed, "Reviewed prompt", "Drifted prompt", 1))
+	if _, err := o.ApproveAuthorization(verifiedOwner, pending.ID); err == nil || !strings.Contains(err.Error(), "differs from the reviewed revision") {
+		t.Fatalf("approval accepted source drift: %v", err)
+	}
+	repocontracttest.WriteFile(t, source, proposed)
+	if err := repos.Workflows.ActivateBatch(ctx, []*domain.WorkflowRevision{{Owner: MathResearchScenario, Key: mathWorkflowKey, SemanticVersion: "1.1.0", Digest: "sha256:" + strings.Repeat("a", 64), Definition: baseline.Definition, SourceUpdatedAt: time.Now()}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := o.ApproveAuthorization(verifiedOwner, pending.ID); err == nil || !strings.Contains(err.Error(), "active revision changed") {
+		t.Fatalf("approval accepted catalog drift: %v", err)
+	}
+	if err := repos.Workflows.ActivateBatch(ctx, []*domain.WorkflowRevision{baseline}); err != nil {
+		t.Fatal(err)
+	}
+	approved, err := o.ApproveAuthorization(verifiedOwner, pending.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if approved.ApproverSource != owner.Source || approved.Grant.Approver != owner.Subject || !approved.Grant.Allows(MathWorkflowReconciliationOperation, review.AuthorizationTarget(), time.Now()) {
+		t.Fatalf("exact retained authorization receipt: %+v", approved)
+	}
+	requireActive(baseline.Digest)
+	activated, err := o.ReconcileScenarioDeclarations(ctx, ReconcileScenarioDeclarationsRequest{Scenario: MathResearchScenario, ReviewedMathWorkflow: &review})
+	if err != nil || activated.WorkflowsActivated != 1 {
+		t.Fatalf("authorized release: %+v %v", activated, err)
+	}
+	requireActive(review.Digest)
+}
 
 func TestGitControlTowerDeepProfilePreservesProtectedReadAuthority(t *testing.T) {
 	path := filepath.Join("..", "..", "..", "..", "git-control-tower", ".vrooli", "agent-manager", "staged-message-deep-profile.json")
@@ -238,6 +332,37 @@ func TestReconcileScenarioDeclarationsMixedKind(t *testing.T) {
 	}
 	if prof.Created != 1 {
 		t.Fatalf("profile delegate projection created=%d", prof.Created)
+	}
+}
+
+func TestDeclarationPreviewResolvesNewProfilesWithoutWrites(t *testing.T) {
+	for _, mode := range []struct {
+		name         string
+		dryRun       bool
+		validateOnly bool
+	}{
+		{name: "dry run", dryRun: true},
+		{name: "validate only", validateOnly: true},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			o := newDeclarationOrchestrator(t)
+			root, servicePath := writeScenarioFixture(t, map[string]string{
+				".vrooli/service.json":               declarationManifest(".vrooli/agent-manager/round.json", ".vrooli/agent-manager/default.json"),
+				".vrooli/agent-manager/default.json": fixtureProfile,
+				".vrooli/agent-manager/round.json":   fixtureWorkflow,
+			})
+			ctx := t.Context()
+			res, err := o.reconcileScenarioDeclarationsAt(ctx, "fixture-scn", root, servicePath, mode.dryRun, mode.validateOnly)
+			if err != nil || res.ProfilesCreated != 1 || res.WorkflowsCreated != 1 || res.WorkflowsFailed != 0 {
+				t.Fatalf("preview result=%+v err=%v", res, err)
+			}
+			if profile, err := o.profiles.GetByKey(ctx, "fixture-scn/default"); err != nil || profile != nil {
+				t.Fatalf("preview persisted profile=%+v err=%v", profile, err)
+			}
+			if active, err := o.workflows.GetActive(ctx, "fixture-scn", "fixture-scn/round"); err != nil || active != nil {
+				t.Fatalf("preview persisted workflow=%+v err=%v", active, err)
+			}
+		})
 	}
 }
 

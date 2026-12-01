@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "features": [
+    {
+      "scenario": "audio-tools",
+      "app_key": "audio-tools",
+      "feature": {
+        "id": "audio-tools.summarize",
+        "gateway_roles": [
+          "chat"
+        ]
+      }
+    },
+    {
+      "scenario": "browser-automation-studio",
+      "app_key": "browser-automation-studio",
+      "feature": {
+        "id": "browser-automation-studio.ai-writing",
+        "gateway_roles": [
+          "write.default"
+        ]
+      }
+    },
+    {
+      "scenario": "web-console",
+      "app_key": "web-console",
+      "feature": {
+        "id": "agent.session",
+        "gateway_roles": [
+          "agent.session"
+        ]
+      }
+    },
+    {
+      "scenario": "web-console",
+      "app_key": "web-console",
+      "feature": {
+        "id": "web-console.command-generation",
+        "gateway_roles": [
+          "author.generator"
+        ]
+      }
+    }
+  ]
+}

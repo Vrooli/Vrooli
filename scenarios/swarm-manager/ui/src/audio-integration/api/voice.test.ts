@@ -5,12 +5,8 @@
 
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 
-import { toBinary } from "@bufbuild/protobuf";
+import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 
-import {
-  streamingModeLabel,
-  strategyPreferenceLabel,
-} from "@vrooli/audio-capture-browser";
 import {
   AudioFormat,
   StreamingMode,
@@ -20,9 +16,13 @@ import {
   WakeWordTemplateSchema,
   type UpdateWakeWordTemplateRequest,
 } from "@vrooli/proto-types/swarm-manager/v1/audio_admin/audio_admin_pb";
+import {
+  TranscribeStreamEventSchema,
+  TranscribeStreamRequestSchema,
+} from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
 
-vi.mock("@vrooli/api-base", () => ({
-  resolveApiBase: () => "http://test",
+vi.mock("../../lib/api-client", () => ({
+  API_BASE: "https://test/apps/swarm-manager/proxy",
 }));
 
 interface UpdateStreamConfigArg {
@@ -74,29 +74,77 @@ vi.mock("@connectrpc/connect", async (importOriginal) => {
   };
 });
 
+describe("browser dictation", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("opens the scenario proxy, waits for admission and preserves binary replay cursors", async () => {
+    const sockets: BrowserSocket[] = [];
+    class BrowserSocket {
+      static OPEN = 1;
+      readyState = BrowserSocket.OPEN;
+      bufferedAmount = 0;
+      send = vi.fn<(bytes: Uint8Array) => void>();
+      close = vi.fn();
+      onopen?: () => void;
+      onmessage?: (message: { data: Uint8Array }) => void;
+      constructor(readonly url: string) { sockets.push(this); }
+    }
+    vi.stubGlobal("WebSocket", BrowserSocket);
+    const { openVoiceStream } = await import("./voice");
+    const handlers = { onReady: vi.fn(), onEvent: vi.fn(), onClose: vi.fn() };
+    const start = {
+      language: "en", sessionId: "codec-test", resumeToken: "resume", protocolVersion: 2 as const,
+      generation: 7n, inputFormat: "pcm_s16le" as const, sampleRateHz: 16000,
+    };
+    const connection = openVoiceStream(start, handlers);
+    const socket = requireDefined(sockets[0], "browser WebSocket was not opened");
+    expect(socket.url).toBe("wss://test/apps/swarm-manager/proxy/api/v1/voice/transcribe-stream-v2");
+    socket.onopen?.();
+
+    const frame = (target: BrowserSocket, index: number) => fromBinary(
+      TranscribeStreamRequestSchema, requireDefined(target.send.mock.calls[index]?.[0], "missing outgoing frame"),
+    ).payload;
+    const emit = (target: BrowserSocket, event: NonNullable<Parameters<typeof create<typeof TranscribeStreamEventSchema>>[1]>) =>
+      target.onmessage?.({ data: toBinary(TranscribeStreamEventSchema, create(TranscribeStreamEventSchema, event)) });
+    const audio = { sequence: 4n, startSample: 160n, endSample: 320n, audio: new Uint8Array([1, 2]), sha256: new Uint8Array(32) };
+    connection.sendAudio(audio);
+    expect(socket.send).toHaveBeenCalledTimes(1);
+    expect(frame(socket, 0)).toMatchObject({
+      case: "start", value: { sessionId: "codec-test", resumeToken: "resume", generation: 7n, protocolVersion: 2, inputSampleRateHz: 16000 },
+    });
+
+    emit(socket, { event: { case: "sessionStatus", value: { state: "accepted", providerTier: 1, providerId: "sherpa", modelId: "zipformer" } } });
+    expect(handlers.onReady).toHaveBeenCalledOnce();
+    expect(handlers.onEvent).toHaveBeenLastCalledWith(expect.objectContaining({
+      type: "status", providerTier: "local", providerId: "sherpa", modelId: "zipformer",
+    }));
+    connection.sendAudio(audio);
+    expect(frame(socket, 1)).toMatchObject({ case: "audioChunk", value: audio });
+    emit(socket, { event: { case: "partial", value: { text: "hello" } } });
+    expect(handlers.onEvent).toHaveBeenLastCalledWith({ type: "partial", text: "hello" });
+    const segment = { event: { case: "segment" as const, value: { text: "hello world", segmentId: "segment-1", startSample: 160n, endSample: 320n } } };
+    emit(socket, segment);
+    expect(handlers.onEvent).toHaveBeenLastCalledWith(expect.objectContaining({
+      type: "segment-final", text: "hello world", segmentId: "segment-1", endSample: 320,
+    }));
+    connection.close();
+
+    const resumed = openVoiceStream(start, handlers);
+    const resumedSocket = requireDefined(sockets[1], "retry WebSocket was not opened");
+    resumedSocket.onopen?.();
+    expect(frame(resumedSocket, 0)).toEqual(frame(socket, 0));
+    emit(resumedSocket, { event: { case: "sessionStatus", value: { state: "accepted" } } });
+    resumed.end();
+    expect(frame(resumedSocket, 1).case).toBe("end");
+    emit(resumedSocket, { event: { case: "done", value: { terminalReason: "completed", finalText: "hello world" } } });
+    expect(handlers.onEvent).toHaveBeenLastCalledWith(expect.objectContaining({ type: "final", text: "hello world" }));
+    resumed.close();
+  });
+});
+
 // Setup registers the real scenario voice adapter before test mocks are installed.
 // Reload the adapter dependency so these codec tests use their explicit RPC/base mocks.
 beforeEach(() => vi.resetModules());
-
-describe("streamingModeLabel", () => {
-  it("maps each enum value to its CLI label", () => {
-    expect(streamingModeLabel(StreamingMode.AUTO)).toBe("auto");
-    expect(streamingModeLabel(StreamingMode.OFF)).toBe("off");
-    expect(streamingModeLabel(StreamingMode.UNSPECIFIED)).toBe("unspecified");
-    expect(streamingModeLabel(undefined)).toBe("unspecified");
-  });
-});
-
-describe("strategyPreferenceLabel", () => {
-  it("maps each enum value to its CLI label", () => {
-    expect(strategyPreferenceLabel(StrategyPreference.AUTO)).toBe("auto");
-    expect(strategyPreferenceLabel(StrategyPreference.VAD)).toBe("vad");
-    expect(strategyPreferenceLabel(StrategyPreference.OVERLAP)).toBe("overlap");
-    expect(strategyPreferenceLabel(StrategyPreference.PASSTHROUGH)).toBe("passthrough");
-    expect(strategyPreferenceLabel(StrategyPreference.UNSPECIFIED)).toBe("unspecified");
-    expect(strategyPreferenceLabel(undefined)).toBe("unspecified");
-  });
-});
 
 describe("getVoiceStreamConfig", () => {
   beforeEach(() => {
@@ -108,6 +156,9 @@ describe("getVoiceStreamConfig", () => {
   });
 
   it("decodes the five advanced fields", async () => {
+    // Each relay has separately generated enum definitions.
+    expect(StreamingMode).toMatchObject({ UNSPECIFIED: 0, AUTO: 1, OFF: 2 });
+    expect(StrategyPreference).toMatchObject({ UNSPECIFIED: 0, AUTO: 1, VAD: 2, OVERLAP: 3, PASSTHROUGH: 4 });
     getMock.mockResolvedValueOnce({
       config: {
         flushIntervalMs: 250,

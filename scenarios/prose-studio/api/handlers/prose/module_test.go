@@ -110,10 +110,12 @@ func TestGenerateDecodePreservesPersistenceMode(t *testing.T) {
 		ProfileKey:            "synthetic-local",
 		Query:                 "SYNTHETIC_PRIVATE_MARKER",
 		PersistenceMode:       "private_ephemeral",
+		CpuOnly:               true,
 		SupportedClaimPhrases: []string{"I contributed to 3 shipped features."},
 	}, &request)
 	require.NoError(t, err)
 	require.Equal(t, "private_ephemeral", request.PersistenceMode)
+	require.True(t, request.CPUOnly)
 	require.Equal(t, "SYNTHETIC_PRIVATE_MARKER", request.Query)
 	require.Equal(t, []string{"I contributed to 3 shipped features."}, request.SupportedClaimPhrases)
 }
@@ -139,11 +141,32 @@ func TestCreateDocumentProtoPreservesBookBrief(t *testing.T) {
 	require.Equal(t, "Synthetic subtitle", in.Document.BookBrief.ProductionMetadata.Subtitle)
 }
 
+func TestGenerationProtoPreservesPromptAndLocalityEvidence(t *testing.T) {
+	promptHash := strings.Repeat("a", 64)
+	artifactDigest := strings.Repeat("b", 64)
+	out := internal.GenerateResponse{Candidates: []internal.Candidate{{
+		Provenance: internal.Provenance{
+			Locality: "local_only", PromptSHA256: promptHash,
+			CPUWorker: internal.CPUWorkerReceipt{
+				Model: "gemma4:12b", ArtifactDigestSHA256: artifactDigest, ObservedAt: "2026-12-01T08:43:28Z",
+			},
+		},
+	}}}
+	var encoded v1.GenerateResponse
+	require.NoError(t, encodeResponse(out, &encoded))
+	require.Len(t, encoded.GetCandidates(), 1)
+	provenance := encoded.GetCandidates()[0].GetProvenance()
+	require.Equal(t, "local_only", provenance.GetLocality())
+	require.Equal(t, promptHash, provenance.GetPromptSha256())
+	require.Equal(t, artifactDigest, provenance.GetCpuWorker().GetArtifactDigestSha256())
+}
+
 func TestManuscriptSourceProtoPreservesChunkGenerationEvidence(t *testing.T) {
 	source := internal.ManuscriptSource{ProductionMetadata: &internal.BookProductionMetadata{
 		GeneratedWithAI: true,
 		GenerationRuns: []internal.BookGenerationRun{{
 			Date: "2026-11-24T00:00:00Z", Model: "gemma4:12b", Provider: "ollama",
+			CPUWorker:    internal.CPUWorkerReceipt{Model: "gemma4:12b", ArtifactDigestSHA256: strings.Repeat("c", 64), ObservedAt: "2026-11-24T00:00:00Z"},
 			PromptSHA256: strings.Repeat("a", 64), OutputSHA256: strings.Repeat("b", 64),
 			SectionID: "synthetic-section", CandidateID: "synthetic-part-candidate", PartIndex: 2,
 			Purpose: "distinct synthetic part purpose", WordCount: 92, InputTokens: 700, OutputTokens: 101,
@@ -154,6 +177,7 @@ func TestManuscriptSourceProtoPreservesChunkGenerationEvidence(t *testing.T) {
 	require.Len(t, encoded.GetProductionMetadata().GetGenerationRuns(), 1)
 	run := encoded.GetProductionMetadata().GetGenerationRuns()[0]
 	require.Equal(t, "ollama", run.GetProvider())
+	require.Equal(t, strings.Repeat("c", 64), run.GetCpuWorker().GetArtifactDigestSha256())
 	require.Equal(t, "synthetic-section", run.GetSectionId())
 	require.Equal(t, "synthetic-part-candidate", run.GetCandidateId())
 	require.Equal(t, int32(2), run.GetPartIndex())

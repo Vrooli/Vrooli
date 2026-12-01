@@ -9,7 +9,7 @@ import {
   type AllowlistRule,
   type UpsertAllowlistRulePayload
 } from "../lib/api";
-import { Button } from "../components/ui/button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 import { Skeleton } from "../components/ui/LoadingStates";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 

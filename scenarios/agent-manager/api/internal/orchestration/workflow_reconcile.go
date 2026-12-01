@@ -20,7 +20,7 @@ func (o *Orchestrator) ValidateWorkflow(ctx context.Context, data []byte) (*Work
 	}
 	result := &WorkflowValidationResult{Valid: !domain.HasBlockingDiagnostic(parsed.Diagnostics), Digest: parsed.Digest, Diagnostics: parsed.Diagnostics}
 	if result.Valid {
-		if diagnostics := o.validateWorkflowTargets(ctx, &parsed.Definition, nil); len(diagnostics) != 0 {
+		if diagnostics := o.validateWorkflowTargets(ctx, &parsed.Definition, nil, nil); len(diagnostics) != 0 {
 			result.Valid = false
 			result.Diagnostics = diagnostics
 			result.Digest = ""
@@ -36,7 +36,7 @@ func (o *Orchestrator) ValidateWorkflow(ctx context.Context, data []byte) (*Work
 // working for existing Go consumer clients while reading exclusively from the
 // new .vrooli/agent-manager/ declaration block.
 func (o *Orchestrator) ReconcileScenarioWorkflows(ctx context.Context, req ReconcileScenarioWorkflowsRequest) (*ReconcileScenarioWorkflowsResult, error) {
-	res, err := o.ReconcileScenarioDeclarations(ctx, ReconcileScenarioDeclarationsRequest(req))
+	res, err := o.ReconcileScenarioDeclarations(ctx, ReconcileScenarioDeclarationsRequest{Scenario: req.Scenario, DryRun: req.DryRun, ValidateOnly: req.ValidateOnly})
 	if err != nil {
 		return nil, err
 	}
@@ -45,11 +45,11 @@ func (o *Orchestrator) ReconcileScenarioWorkflows(ctx context.Context, req Recon
 	return result, nil
 }
 
-func (o *Orchestrator) validateWorkflowTargets(ctx context.Context, d *domain.WorkflowDefinition, siblingKeys map[string]bool) []domain.WorkflowDiagnostic {
+func (o *Orchestrator) validateWorkflowTargets(ctx context.Context, d *domain.WorkflowDefinition, siblingKeys, plannedProfiles map[string]bool) []domain.WorkflowDiagnostic {
 	var diagnostics []domain.WorkflowDiagnostic
 	for i, node := range d.Nodes {
 		path := fmt.Sprintf("nodes[%d]", i)
-		if node.Run != nil && node.Run.ProfileKey != "" {
+		if node.Run != nil && node.Run.ProfileKey != "" && !plannedProfiles[node.Run.ProfileKey] {
 			profile, err := o.profiles.GetByKey(ctx, node.Run.ProfileKey)
 			if err != nil || profile == nil {
 				diagnostics = append(diagnostics, domain.WorkflowDiagnostic{Code: "profile_missing", Path: path + ".run.profileKey", Message: "profile does not resolve"})

@@ -178,6 +178,7 @@ func assembleBookSectionCandidate(brief *BookBrief, section Section, plans []Boo
 		}
 	}
 	provenance := parts[0].Provenance
+	provenance.CPUWorker = CPUWorkerReceipt{}
 	provenance.Strategy = "book_section_chunked"
 	provenance.Provider = provider
 	provenance.ResolvedModelRef = model
@@ -219,10 +220,12 @@ func bookBriefViolation(brief *BookBrief, text string) string {
 }
 
 func unsupportedConcreteClaim(text string, approvedFacts []string) string {
-	for _, bounds := range concreteTimePattern.FindAllStringIndex(text, -1) {
-		if !supportedByApprovedFactSentence(text, bounds[0], bounds[1], approvedFacts) {
-			match := text[bounds[0]:bounds[1]]
-			return "unsupported concrete time detail: " + match
+	for _, pattern := range []*regexp.Regexp{concreteTimePattern, relativeCalendarPattern} {
+		for _, bounds := range pattern.FindAllStringIndex(text, -1) {
+			if !supportedByApprovedFactSentence(text, bounds[0], bounds[1], approvedFacts) {
+				match := text[bounds[0]:bounds[1]]
+				return "unsupported concrete time detail: " + match
+			}
 		}
 	}
 	for _, pattern := range []*regexp.Regexp{namedIntersectionPattern, namedStreetPattern} {
@@ -241,6 +244,8 @@ func unsupportedConcreteClaim(text string, approvedFacts []string) string {
 	}
 	return ""
 }
+
+var relativeCalendarPattern = regexp.MustCompile(`(?i)\b(?:(?:next|last)\s+(?:week|month|year)|(?:tomorrow|yesterday))\b`)
 
 func supportedByApprovedFactSentence(text string, start, end int, approvedFacts []string) bool {
 	left := strings.LastIndexAny(text[:start], ".!?\n") + 1
@@ -309,8 +314,13 @@ func lastSentences(text string, limit int) string {
 	return strings.Join(parts, ". ")
 }
 
+func isLocalBookRoute(profile Profile) bool {
+	return strings.TrimSpace(profile.Locality) == "local_only" &&
+		(profile.GatewayRole == "write.default" || profile.GatewayRole == "chat.quality")
+}
+
 func (s *Service) produceBookSectionChunked(ctx context.Context, doc Document, profile Profile, section Section, planned OutlineSection, prior []Section, followingIntents []string, totalSections int) (Section, error) {
-	if doc.BookBrief == nil || profile.GatewayRole != "write.default" || strings.TrimSpace(profile.Locality) != "local_only" {
+	if doc.BookBrief == nil || !isLocalBookRoute(profile) {
 		return Section{}, ErrPrivateRouteNotLocal
 	}
 	target := planned.TargetWords
@@ -347,7 +357,7 @@ func (s *Service) produceBookSectionChunked(ctx context.Context, doc Document, p
 		}
 		query := bookSectionPartPrompt(doc.BookBrief, section, plan, plans, previousPartText, fullMin, fullMax)
 		generated, err := s.generateWithRetry(ctx, GenerateRequest{
-			ProfileKey: profile.Key, Query: query, SessionID: sessionID, IncludeCandidates: true, Artifacts: doc.Artifacts,
+			CPUOnly: doc.BookBrief.CPUOnly, ProfileKey: profile.Key, Query: query, SessionID: sessionID, IncludeCandidates: true, Artifacts: doc.Artifacts,
 		}, partProfile, fmt.Sprintf("section %d part %d", section.Position, plan.Index))
 		if err != nil {
 			return Section{}, err
@@ -371,6 +381,7 @@ func (s *Service) produceBookSectionChunked(ctx context.Context, doc Document, p
 			PromptSHA256: e.PromptSHA256, OutputSHA256: e.OutputSHA256,
 			SectionID: section.ID, CandidateID: e.CandidateID, PartIndex: e.Index,
 			Purpose: e.Purpose, WordCount: e.WordCount, InputTokens: e.InputTokens, OutputTokens: e.OutputTokens,
+			CPUWorker: parts[i].Provenance.CPUWorker,
 		}
 	}
 	assemblyPromptHash := assembledCandidate.Provenance.PromptSHA256

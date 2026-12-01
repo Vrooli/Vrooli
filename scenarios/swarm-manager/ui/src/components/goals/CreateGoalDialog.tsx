@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Target } from "lucide-react";
 import { BottomSheet } from "../ui/bottom-sheet";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { Input } from "../ui/input";
 import { useBacklogStore } from "../../stores";
 import { useGoalMutations } from "../../surfaces/plan/hooks/useGoals";

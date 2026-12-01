@@ -2,6 +2,7 @@ package deployments
 
 import (
 	"context"
+	"deployment-manager/releases"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,10 @@ import (
 )
 
 func TestRunPublishPipelineConnectRequestsDeployOnly(t *testing.T) {
+	signatures := candidateAppImageSignatures(&releases.CandidateRecord{Candidate: releases.Candidate{Artifacts: []releases.CandidateArtifact{
+		{Target: releases.TargetIdentity{ID: "linux-x64", OS: "linux", Format: "AppImage"}, SignatureDigest: "sha512:approved", SignerRef: "release-authority"},
+		{Target: releases.TargetIdentity{ID: "windows-x64", OS: "windows", Format: "exe"}, SignatureDigest: "sha256:windows", SignerRef: "msi-owner"},
+	}}})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
@@ -27,6 +32,10 @@ func TestRunPublishPipelineConnectRequestsDeployOnly(t *testing.T) {
 		deploy := envelope.GetConfig().GetDeploy()
 		if deploy == nil || deploy.GetCandidateId() != "candidate-1" || deploy.GetDestinationRevisionId() != "destination-1" || deploy.GetAuthorizationEpoch() != 7 || deploy.GetReadinessReviewKey() != "review-1" {
 			t.Fatalf("release identity = %+v", deploy)
+		}
+		proof := deploy.GetAppimageSignatures()["linux-x64"]
+		if len(deploy.GetAppimageSignatures()) != 1 || proof.GetDigest() != "sha512:approved" || proof.GetSignerRef() != "release-authority" {
+			t.Fatalf("approved Linux signature identity was not projected: %+v", deploy.GetAppimageSignatures())
 		}
 		w.Header().Set("Content-Type", "application/proto")
 		response, err := proto.Marshal(&pipelinev1.PipelineRunResponse{PipelineId: "pipe-1"})
@@ -45,7 +54,7 @@ func TestRunPublishPipelineConnectRequestsDeployOnly(t *testing.T) {
 		ExpectedArtifactDigests: map[string]string{"linux-x64": "sha256:artifact"},
 		ReleaseVersion:          "1.2.3",
 		CandidateID:             "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 7, ReadinessReviewKey: "review-1",
-		DeployConfig: &PublishDeployConfig{AppKey: "qualified-app", ReleaseID: "release-1", Channel: "stable", CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 7, ReadinessReviewKey: "review-1"},
+		DeployConfig: &PublishDeployConfig{AppImageSignatures: signatures, AppKey: "qualified-app", ReleaseID: "release-1", Channel: "stable", CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 7, ReadinessReviewKey: "review-1"},
 	})
 	if err != nil {
 		t.Fatalf("RunPublishPipelineConnect() error = %v", err)

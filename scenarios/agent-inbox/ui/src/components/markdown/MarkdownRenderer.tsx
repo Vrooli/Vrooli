@@ -4,7 +4,7 @@ import remarkGfm from "remark-gfm";
 import { CodeBlock } from "./components/CodeBlock";
 import { InlineCode } from "./components/InlineCode";
 import { LinkWithPreview } from "./components/LinkWithPreview";
-import { MermaidDiagram } from "@vrooli/react-component-library/markdown-renderer/0";
+import { MermaidDiagram } from "@vrooli/react-component-library/mermaid-diagram/0";
 import { onProfilerRender } from "../../lib/profiler";
 
 const REMARK_PLUGINS = [remarkGfm];

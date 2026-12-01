@@ -30,12 +30,11 @@ reference](../../../docs/reference/port-allocation.md) for the full policy.
 | Variable | Default | Purpose |
 |---|---|---|
 | _(none)_ | — | The SQLite file location is **not** configurable through the environment. It is resolved from the scenario's own identity by `api-core/storage`, so no inherited variable can point one scenario at another's database. To relocate storage for a test run, set `VROOLI_STORAGE_ROOT`, which redirects the whole class tree and stays scenario-agnostic. |
-| `VROOLI_AUTH_PROVIDERS` | native scenario authenticator | Verified identity for shared network ingress. Private personal ingress needs no identity provider. |
+| `VROOLI_MEMORY_TEAM_ACCESS` | unset | Set to `true` in both Source Ledger and Vrooli Memory to enforce team ingress authorization. |
+| `VROOLI_AUTH_PROVIDERS` | native scenario authenticator | Verified identity for shared network ingress in team mode. |
 | `UI_BASE_URL` | (resolved by `@vrooli/api-base`) | External UI URL when the scenario is iframe-embedded. |
 
-These runtime variables do not control memory policy. In particular,
-`VROOLI_MEMORY_*` variables are not read by Source Ledger; changing one cannot
-change an effective policy.
+`VROOLI_MEMORY_TEAM_ACCESS` controls ingress enforcement; stored team corpus policies remain enforced.
 
 ## Ledger policy
 
@@ -255,10 +254,11 @@ governed by the policy profile.
 
 ## Corpus access
 
-The normal local CLI uses the OS-private ingress. Network clients must pass a
-verified scenario credential and a corpus grant, including when a same-host
-reverse proxy forwards the request. A personal corpus works through its
-private ingress when identity and billing are unavailable.
+Personal installation access is open by default, including over TCP. Set
+`VROOLI_MEMORY_TEAM_ACCESS=true` on both services for a team deployment. In
+team mode network clients need verified identity and corpus grants; the local
+CLI can use OS-private ingress for personal operations. Explicit team corpus
+policies remain enforced even when the installation is in its default mode.
 
 Use `source-ledger scopes access <scope> --json` to inspect a snapshot. Use
 `source-ledger scopes replace-access <scope> --policy-file <path>

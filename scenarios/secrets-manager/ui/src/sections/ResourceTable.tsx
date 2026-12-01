@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, Search } from "lucide-react";
-import { Button } from "../components/ui/button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 import { Skeleton } from "../components/ui/LoadingStates";
 import { HelpDialog } from "../components/ui/HelpDialog";
 
@@ -99,7 +99,7 @@ export const ResourceTable = ({ resourceStatuses, isLoading, onOpenResource }: R
             />
             <Search className="pointer-events-none absolute right-3 top-2.5 h-4 w-4 text-white/40" />
           </div>
-          <Button variant="outline" size="sm" onClick={() => setShowActionableOnly((v) => !v)}>
+          <Button variant="secondary" size="sm" onClick={() => setShowActionableOnly((v) => !v)} style={({ background: "transparent" })}>
             {showActionableOnly ? "Show all" : "Only action needed"}
           </Button>
         </div>
@@ -165,7 +165,7 @@ export const ResourceTable = ({ resourceStatuses, isLoading, onOpenResource }: R
                       {status.last_checked ? new Date(status.last_checked).toLocaleString() : "—"}
                     </td>
                     <td className="px-3 py-2">
-                      <Button variant="outline" size="sm" onClick={() => onOpenResource(status.resource_name)}>
+                      <Button variant="secondary" size="sm" onClick={() => onOpenResource(status.resource_name)} style={({ background: "transparent" })}>
                         Open
                       </Button>
                     </td>

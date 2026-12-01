@@ -14,7 +14,7 @@
     "maxTurns": { "type": "integer", "minimum": 1 },
     "timeout": { "type": "string", "minLength": 1 },
     "skipPermissionPrompt": { "type": "boolean" },
-    "networkAccess": { "enum": ["NETWORK_ACCESS_LOCALHOST"] },
+    "networkAccess": { "enum": ["NETWORK_ACCESS_NONE", "NETWORK_ACCESS_LOCALHOST"] },
     "sandboxConfig": { "type": "object", "additionalProperties": true },
     "effort": { "enum": ["low", "medium", "high", "xhigh", "max"] },
     "allowedTools": {

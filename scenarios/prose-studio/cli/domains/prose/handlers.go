@@ -379,6 +379,9 @@ func bookBriefReportLines(brief *v1.BookBrief) []string {
 		return nil
 	}
 	lines := []string{"Book brief", "  title: " + brief.GetTitle(), "  creative direction: " + brief.GetCreativeDirection(), "  audience: " + brief.GetAudience(), "  reader promise: " + brief.GetReaderPromise(), "  structure: " + brief.GetStructure()}
+	if brief.GetCpuOnly() {
+		lines = append(lines, "  generation requires a verified CPU-only worker")
+	}
 	for i, intent := range brief.GetFrontMatterIntent() {
 		lines = append(lines, fmt.Sprintf("  front matter intent %d: %s", i+1, intent))
 	}

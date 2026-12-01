@@ -458,11 +458,12 @@ func evalDangerousPatterns(ctx EvalContext) []Finding {
 			return nil
 		}
 		text := string(raw)
+		tokens, comments := scanTypeScript(text)
 		c := counts{
-			asAny:   strings.Count(text, "as any"),
-			asType:  countTypeAssertions(text),
-			ignore:  countBareTSSuppressions(text),
-			nonNull: countNonNullAssertions(text),
+			asAny:   countAnyAssertions(tokens),
+			asType:  countTypeAssertions(tokens),
+			ignore:  countBareTSSuppressions(comments),
+			nonNull: countNonNullAssertions(tokens),
 		}
 		c.total = c.asAny + c.asType + c.ignore + c.nonNull
 		if c.total > 0 {
@@ -885,18 +886,110 @@ func hasSuppressionReason(comment string) bool {
 	return len(reason) >= 8
 }
 
-func countBareTSSuppressions(text string) int {
+type tsToken struct {
+	text string
+	kind byte
+}
+
+// scanTypeScript returns the code tokens and comments in a TS/JS source file.
+// It intentionally drops quoted strings and template literals from the code
+// stream so examples and user-facing text cannot look like source assertions.
+func scanTypeScript(source string) ([]tsToken, []string) {
+	var tokens []tsToken
+	var comments []string
+	for i := 0; i < len(source); {
+		c := source[i]
+		if isSpace(c) {
+			i++
+			continue
+		}
+		if c == '/' && i+1 < len(source) && source[i+1] == '/' {
+			start := i + 2
+			i = start
+			for i < len(source) && source[i] != '\n' && source[i] != '\r' {
+				i++
+			}
+			comments = append(comments, source[start:i])
+			continue
+		}
+		if c == '/' && i+1 < len(source) && source[i+1] == '*' {
+			start := i + 2
+			i = start
+			for i+1 < len(source) && !(source[i] == '*' && source[i+1] == '/') {
+				i++
+			}
+			end := i
+			if i+1 < len(source) {
+				i += 2
+			} else {
+				i = len(source)
+			}
+			comments = append(comments, source[start:end])
+			continue
+		}
+		if c == '\'' || c == '"' || c == '`' {
+			quote := c
+			start := i
+			i++
+			for i < len(source) {
+				if source[i] == '\\' {
+					i += 2
+					continue
+				}
+				if source[i] == quote {
+					i++
+					break
+				}
+				i++
+			}
+			// Preserve string tokens only to recognize import specifiers. Their
+			// contents are never considered for dangerous patterns.
+			if quote != '`' {
+				tokens = append(tokens, tsToken{text: source[start:i], kind: 's'})
+			}
+			continue
+		}
+		if isIdentifierStart(c) {
+			start := i
+			i++
+			for i < len(source) && isIdentifierPart(source[i]) {
+				i++
+			}
+			tokens = append(tokens, tsToken{text: source[start:i], kind: 'i'})
+			continue
+		}
+		tokens = append(tokens, tsToken{text: source[i : i+1], kind: 'p'})
+		i++
+	}
+	return tokens, comments
+}
+
+func isSpace(c byte) bool {
+	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f'
+}
+
+func isIdentifierStart(c byte) bool {
+	return c == '_' || c == '$' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+}
+
+func isIdentifierPart(c byte) bool {
+	return isIdentifierStart(c) || c >= '0' && c <= '9'
+}
+
+func countBareTSSuppressions(comments []string) int {
 	count := 0
-	for _, line := range strings.Split(text, "\n") {
-		for _, marker := range []string{"@ts-ignore", "@ts-expect-error"} {
-			idx := strings.Index(line, marker)
-			if idx < 0 {
-				continue
+	for _, comment := range comments {
+		for _, line := range strings.Split(comment, "\n") {
+			for _, marker := range []string{"@ts-ignore", "@ts-expect-error"} {
+				idx := strings.Index(line, marker)
+				if idx < 0 {
+					continue
+				}
+				if !hasTSReason(line[idx:]) {
+					count++
+				}
+				break
 			}
-			if !hasTSReason(line[idx:]) {
-				count++
-			}
-			break
 		}
 	}
 	return count
@@ -942,14 +1035,196 @@ func findESLint(root string) (string, string) {
 	return "", ""
 }
 
-func countTypeAssertions(text string) int {
-	re := regexp.MustCompile(`\bas\s+[A-ZA-Za-z_{\[]`)
-	return len(re.FindAllString(text, -1))
+func countAnyAssertions(tokens []tsToken) int {
+	count := 0
+	aliases := typeScriptAliasPositions(tokens)
+	for i, token := range tokens {
+		if token.text == "as" && isTypeAssertion(tokens, i, aliases) && i+1 < len(tokens) && tokens[i+1].text == "any" {
+			count++
+		}
+	}
+	return count
 }
 
-func countNonNullAssertions(text string) int {
-	re := regexp.MustCompile(`[A-Za-z0-9_\]\)]!([.;,\)\]\}])`)
-	return len(re.FindAllString(text, -1))
+func countTypeAssertions(tokens []tsToken) int {
+	count := 0
+	aliases := typeScriptAliasPositions(tokens)
+	for i, token := range tokens {
+		if token.text == "as" && isTypeAssertion(tokens, i, aliases) {
+			count++
+		}
+	}
+	return count
+}
+
+func isTypeAssertion(tokens []tsToken, index int, aliases map[int]bool) bool {
+	if index+1 >= len(tokens) || tokens[index+1].text == "const" {
+		return false
+	}
+	if index > 0 && tokens[index-1].text == "." {
+		return false
+	}
+	if tokens[index+1].text == ":" || tokens[index+1].text == ";" || tokens[index+1].text == ")" {
+		return false
+	}
+	return !aliases[index] && !isMappedTypeRemapping(tokens, index)
+}
+
+// A mapped type remaps its key with an `as` clause inside `[K in ...]`. The
+// keyword introduces a type expression there, not a value type assertion.
+func isMappedTypeRemapping(tokens []tsToken, index int) bool {
+	depth := 0
+	open := -1
+	for i := index - 1; i >= 0; i-- {
+		switch tokens[i].text {
+		case "]":
+			depth++
+		case "[":
+			if depth == 0 {
+				open = i
+				break
+			}
+			depth--
+		}
+		if open >= 0 {
+			break
+		}
+	}
+	if open < 0 {
+		return false
+	}
+
+	depth = 0
+	close := -1
+	for i := open; i < len(tokens); i++ {
+		if tokens[i].text == "[" {
+			depth++
+		} else if tokens[i].text == "]" {
+			depth--
+			if depth == 0 {
+				close = i
+				break
+			}
+		}
+	}
+	if close < 0 || index >= close {
+		return false
+	}
+
+	// The closing bracket of a mapped member is followed by an optional
+	// readonly/optional modifier, then its property type separator.
+	after := close + 1
+	for after < len(tokens) && (tokens[after].text == "+" || tokens[after].text == "-") {
+		after++
+	}
+	if after < len(tokens) && tokens[after].text == "?" {
+		after++
+	}
+	if after >= len(tokens) || tokens[after].text != ":" {
+		return false
+	}
+
+	parenDepth, braceDepth, bracketDepth := 0, 0, 0
+	for i := open + 1; i < index; i++ {
+		switch tokens[i].text {
+		case "(":
+			parenDepth++
+		case ")":
+			parenDepth--
+		case "{":
+			braceDepth++
+		case "}":
+			braceDepth--
+		case "[":
+			bracketDepth++
+		case "]":
+			bracketDepth--
+		case "in":
+			if parenDepth == 0 && braceDepth == 0 && bracketDepth == 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func typeScriptAliasPositions(tokens []tsToken) map[int]bool {
+	aliases := make(map[int]bool)
+	for start, token := range tokens {
+		if token.text == "import" && (start+1 == len(tokens) || tokens[start+1].text != "(") {
+			from := -1
+			for i := start + 1; i < len(tokens); i++ {
+				if tokens[i].text == ";" {
+					break
+				}
+				if tokens[i].text == "from" {
+					from = i
+					break
+				}
+			}
+			if from < 0 {
+				continue
+			}
+			for end := from + 1; end < len(tokens); end++ {
+				if tokens[end].kind == 's' {
+					for i := start + 1; i < end; i++ {
+						if tokens[i].text == "as" {
+							aliases[i] = true
+						}
+					}
+					break
+				}
+				if tokens[end].text == ";" {
+					break
+				}
+			}
+		}
+		if token.text == "export" && start+1 < len(tokens) && tokens[start+1].text == "{" {
+			depth := 0
+			for end := start + 1; end < len(tokens); end++ {
+				if tokens[end].text == "{" {
+					depth++
+				} else if tokens[end].text == "}" {
+					depth--
+					if depth == 0 {
+						for i := start + 1; i < end; i++ {
+							if tokens[i].text == "as" {
+								aliases[i] = true
+							}
+						}
+						break
+					}
+				}
+			}
+		}
+	}
+	return aliases
+}
+
+func countNonNullAssertions(tokens []tsToken) int {
+	count := 0
+	for i, token := range tokens {
+		if token.text != "!" || i == 0 {
+			continue
+		}
+		prev := tokens[i-1]
+		if prev.kind != 'i' && prev.text != ")" && prev.text != "]" && prev.text != "}" {
+			continue
+		}
+		if i+1 == len(tokens) || isNonNullFollower(tokens[i+1].text) {
+			count++
+		}
+	}
+	return count
+}
+
+func isNonNullFollower(token string) bool {
+	switch token {
+	case ".", "?", ",", ";", ")", "]", "}", "[":
+		return true
+	default:
+		return false
+	}
 }
 
 func HasGoFiles(root string) bool {

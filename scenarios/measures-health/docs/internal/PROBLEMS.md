@@ -68,8 +68,10 @@ measures-health owner coordinates with the first adopting scenario owner to add
 one real measure and records a search-hub query/answer transcript. See
 `problem-triage-20261123/evidence/PT2-MEASURES-HEALTH-PHASE4-FEDERATION-STATUS.md`.
 
-**Root cause:** Phase 4 was landed in dependency order; the federation half and
-UI remain.
+**Root cause:** Phase 4 code and the UI were completed in dependency order, but the
+search corpus still has no adopting scenario. The remaining evidence gap is a live
+query against a scenario that declares a measure; the old June handoff below is
+preserved as history and is not current status.
 
 **Status update 2026-06-08 (continuation):** **Deliverable 3 (the `index`
 domain) is DONE and green** — `SearchService.Search/Status`
@@ -84,8 +86,9 @@ deterministic **lexical** index over `questions[]`, NOT the plan's aisearch-go
 qdrant hybrid index — because **no scenario declares a `measure` block yet**
 (Phase 5/6), so a vector index would index an empty corpus and be unexercisable.
 `measures.Matcher` is the seam; the aisearch hybrid index drops in once a corpus
-exists. **Remaining for Phase 4: Deliverable 5 (fleet UI) + Gate 7 + close-out
-(below).**
+exists. At the time of this June 8 handoff, Deliverable 5 (fleet UI), Gate 7,
+and close-out were still planned; the progress entry below records their later
+completion. They are not the current acceptance gap.
 
 **Follow-up (Phase 6+) — wire the aisearch hybrid index:** once ≥1 scenario
 declares a measure, implement `measures.Matcher` with an aisearch-go hybrid index
@@ -96,7 +99,7 @@ is the only piece of the original Deliverable-3 text deferred, and it is deferre
 precisely so the live retrieval path can actually be validated (against a real
 corpus) rather than shipped unexercised.
 
-**Remaining work (precise):**
+**Original plan (historical reference; not current remaining work):**
 
 1. ~~**Deliverable 3 — central index + search-hub provider (the `index`
    domain).**~~ **DONE 2026-06-08 (see status update above).** Original spec, for
@@ -213,7 +216,7 @@ corpus) rather than shipped unexercised.
      `packages/proto/gen/{go,typescript,python}/measures*health/v1/notes`
      deletions (minimal-scope, NOT the broad `make generate` regen).
 
-   **Phase 4 is COMPLETE.** Next: Phase 5 (react-vite template reference
+   **Phase 4 is COMPLETE (recorded later on June 8).** Next: Phase 5 (react-vite template reference
    adoption) — see the plan §7 Phase 5.
 
 **Workaround / state today:** the `validation` half is fully green and usable

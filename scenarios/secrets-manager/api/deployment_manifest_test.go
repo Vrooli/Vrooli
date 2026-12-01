@@ -308,6 +308,7 @@ func TestManifestBuilder_Build_WithAnalyzerReport(t *testing.T) {
 		GeneratedAt: time.Now(),
 		Dependencies: []analyzerDependency{
 			{Name: "postgres", Type: "resource"},
+			{Name: "redis", Type: "resource"},
 		},
 		Aggregates: map[string]analyzerAggregate{
 			"desktop": {FitnessScore: 0.85},
@@ -317,7 +318,10 @@ func TestManifestBuilder_Build_WithAnalyzerReport(t *testing.T) {
 	store := &mockSecretStore{secrets: secrets}
 	analyzer := &mockAnalyzerClient{report: report}
 	resolver := &mockResourceResolver{
-		resolved: ResolvedResources{Effective: []string{"postgres"}},
+		resolved: ResolvedResources{
+			Effective:    []string{"postgres"},
+			FromAnalyzer: []string{"redis", "postgres"},
+		},
 	}
 	builder := NewManifestBuilderWithDeps(store, analyzer, resolver, nil)
 
@@ -327,6 +331,9 @@ func TestManifestBuilder_Build_WithAnalyzerReport(t *testing.T) {
 		t.Fatalf("Build() error = %v", err)
 	}
 
+	if got, want := strings.Join(manifest.Resources, ","), "postgres,redis"; got != want {
+		t.Errorf("Resources = %v, want [postgres redis]", manifest.Resources)
+	}
 	if len(manifest.Dependencies) == 0 {
 		t.Error("Expected dependencies from analyzer report")
 	}
@@ -1139,55 +1146,13 @@ func TestSummaryBuilder_StrategyBreakdown(t *testing.T) {
 }
 
 // -----------------------------------------------------------------------------
-// Scenario Override Integration Tests
+// Store-Resolved Strategy Tests
 // -----------------------------------------------------------------------------
 
-// mockSecretStoreWithOverrides is a mock that simulates override behavior.
-type mockSecretStoreWithOverrides struct {
-	secrets          []DeploymentSecretEntry
-	overrideScenario string
-	overriddenEntry  DeploymentSecretEntry
-	fetchErr         error
-	persistErr       error
-	persistedAt      []string
-}
-
-func (m *mockSecretStoreWithOverrides) FetchSecrets(ctx context.Context, scenario, tier string, resources []string, includeOptional bool) ([]DeploymentSecretEntry, error) {
-	if m.fetchErr != nil {
-		return nil, m.fetchErr
-	}
-
-	// If scenario matches, apply the override
-	if scenario == m.overrideScenario && m.overriddenEntry.SecretKey != "" {
-		result := make([]DeploymentSecretEntry, len(m.secrets))
-		copy(result, m.secrets)
-		for i := range result {
-			if result[i].SecretKey == m.overriddenEntry.SecretKey {
-				result[i].HandlingStrategy = m.overriddenEntry.HandlingStrategy
-				if m.overriddenEntry.Prompt != nil {
-					result[i].Prompt = m.overriddenEntry.Prompt
-				}
-				result[i].RequiresUserInput = m.overriddenEntry.RequiresUserInput
-			}
-		}
-		return result, nil
-	}
-
-	return m.secrets, nil
-}
-
-func (m *mockSecretStoreWithOverrides) PersistManifest(ctx context.Context, scenario, tier string, manifest *DeploymentManifest) error {
-	if m.persistedAt == nil {
-		m.persistedAt = []string{}
-	}
-	m.persistedAt = append(m.persistedAt, scenario+":"+tier)
-	return m.persistErr
-}
-
-// TestManifestBuilder_WithScenarioOverrides verifies that scenario-specific
-// overrides correctly change the handling strategy in the manifest.
-func TestManifestBuilder_WithScenarioOverrides(t *testing.T) {
-	// Base secrets with default handling
+// TestManifestBuilder_UsesStoreResolvedStrategy verifies the builder carries
+// the strategy returned by SecretStore into the manifest. SQL override
+// resolution is outside this manifest-builder test boundary.
+func TestManifestBuilder_UsesStoreResolvedStrategy(t *testing.T) {
 	secrets := []DeploymentSecretEntry{
 		{
 			ID:               "secret-1",
@@ -1196,7 +1161,7 @@ func TestManifestBuilder_WithScenarioOverrides(t *testing.T) {
 			SecretType:       "password",
 			Required:         true,
 			Classification:   "service",
-			HandlingStrategy: "generate", // Default strategy
+			HandlingStrategy: "strip",
 		},
 		{
 			ID:               "secret-2",
@@ -1209,15 +1174,7 @@ func TestManifestBuilder_WithScenarioOverrides(t *testing.T) {
 		},
 	}
 
-	// Override: scenario "desktop-app" changes POSTGRES_PASSWORD from "generate" to "strip"
-	store := &mockSecretStoreWithOverrides{
-		secrets:          secrets,
-		overrideScenario: "desktop-app",
-		overriddenEntry: DeploymentSecretEntry{
-			SecretKey:        "POSTGRES_PASSWORD",
-			HandlingStrategy: "strip", // Override
-		},
-	}
+	store := &mockSecretStore{secrets: secrets}
 
 	analyzer := &mockAnalyzerClient{report: nil}
 	resolver := &mockResourceResolver{
@@ -1229,7 +1186,6 @@ func TestManifestBuilder_WithScenarioOverrides(t *testing.T) {
 
 	builder := NewManifestBuilderWithDeps(store, analyzer, resolver, nil)
 
-	// Test WITH override scenario
 	req := DeploymentManifestRequest{
 		Scenario: "desktop-app",
 		Tier:     "tier-2-desktop",
@@ -1240,7 +1196,7 @@ func TestManifestBuilder_WithScenarioOverrides(t *testing.T) {
 		t.Fatalf("Build() error = %v, want nil", err)
 	}
 
-	// Find the POSTGRES_PASSWORD secret and verify it was overridden
+	// Find the POSTGRES_PASSWORD secret and verify the store's value was retained.
 	var passwordSecret *DeploymentSecretEntry
 	for i := range manifest.Secrets {
 		if manifest.Secrets[i].SecretKey == "POSTGRES_PASSWORD" {
@@ -1254,13 +1210,13 @@ func TestManifestBuilder_WithScenarioOverrides(t *testing.T) {
 	}
 
 	if passwordSecret.HandlingStrategy != "strip" {
-		t.Errorf("POSTGRES_PASSWORD strategy = %q, want %q (should be overridden)", passwordSecret.HandlingStrategy, "strip")
+		t.Errorf("POSTGRES_PASSWORD strategy = %q, want %q", passwordSecret.HandlingStrategy, "strip")
 	}
 }
 
-// TestManifestBuilder_WithoutScenarioOverrides verifies that non-overridden
-// scenarios use the default resource strategies.
-func TestManifestBuilder_WithoutScenarioOverrides(t *testing.T) {
+// TestManifestBuilder_UsesStoreDefaultStrategy verifies the default strategy
+// returned by SecretStore is preserved.
+func TestManifestBuilder_UsesStoreDefaultStrategy(t *testing.T) {
 	secrets := []DeploymentSecretEntry{
 		{
 			ID:               "secret-1",
@@ -1273,15 +1229,7 @@ func TestManifestBuilder_WithoutScenarioOverrides(t *testing.T) {
 		},
 	}
 
-	// Override only applies to "desktop-app" scenario
-	store := &mockSecretStoreWithOverrides{
-		secrets:          secrets,
-		overrideScenario: "desktop-app",
-		overriddenEntry: DeploymentSecretEntry{
-			SecretKey:        "POSTGRES_PASSWORD",
-			HandlingStrategy: "strip",
-		},
-	}
+	store := &mockSecretStore{secrets: secrets}
 
 	analyzer := &mockAnalyzerClient{report: nil}
 	resolver := &mockResourceResolver{
@@ -1290,9 +1238,8 @@ func TestManifestBuilder_WithoutScenarioOverrides(t *testing.T) {
 
 	builder := NewManifestBuilderWithDeps(store, analyzer, resolver, nil)
 
-	// Test with a DIFFERENT scenario (no override)
 	req := DeploymentManifestRequest{
-		Scenario: "web-app", // Different scenario - no override
+		Scenario: "web-app",
 		Tier:     "tier-1-local",
 	}
 
@@ -1313,16 +1260,14 @@ func TestManifestBuilder_WithoutScenarioOverrides(t *testing.T) {
 		t.Fatal("POSTGRES_PASSWORD not found in manifest")
 	}
 
-	// Should use the DEFAULT strategy, not the override
 	if passwordSecret.HandlingStrategy != "generate" {
-		t.Errorf("POSTGRES_PASSWORD strategy = %q, want %q (should use default)", passwordSecret.HandlingStrategy, "generate")
+		t.Errorf("POSTGRES_PASSWORD strategy = %q, want %q", passwordSecret.HandlingStrategy, "generate")
 	}
 }
 
-// TestManifestBuilder_OverridePrecedence verifies that scenario overrides
-// take precedence over resource defaults in the COALESCE order.
-func TestManifestBuilder_OverridePrecedence(t *testing.T) {
-	// Secret with both a resource default and a scenario override
+// TestManifestBuilder_UsesStoreResolvedPrompt verifies the builder preserves
+// the strategy and prompt metadata supplied by SecretStore.
+func TestManifestBuilder_UsesStoreResolvedPrompt(t *testing.T) {
 	secrets := []DeploymentSecretEntry{
 		{
 			ID:               "secret-1",
@@ -1331,27 +1276,15 @@ func TestManifestBuilder_OverridePrecedence(t *testing.T) {
 			SecretType:       "password",
 			Required:         true,
 			Classification:   "service",
-			HandlingStrategy: "delegate", // Resource default
-			Prompt: &PromptMetadata{
-				Label:       "Default Label",
-				Description: "Default description from resource",
-			},
-		},
-	}
-
-	store := &mockSecretStoreWithOverrides{
-		secrets:          secrets,
-		overrideScenario: "offline-app",
-		overriddenEntry: DeploymentSecretEntry{
-			SecretKey:         "REDIS_PASSWORD",
-			HandlingStrategy:  "prompt", // Override for offline use
-			RequiresUserInput: true,
+			HandlingStrategy: "prompt",
 			Prompt: &PromptMetadata{
 				Label:       "Override Label",
 				Description: "Offline apps need user to provide Redis password",
 			},
+			RequiresUserInput: true,
 		},
 	}
+	store := &mockSecretStore{secrets: secrets}
 
 	analyzer := &mockAnalyzerClient{}
 	resolver := &mockResourceResolver{
@@ -1382,9 +1315,8 @@ func TestManifestBuilder_OverridePrecedence(t *testing.T) {
 		t.Fatal("REDIS_PASSWORD not found in manifest")
 	}
 
-	// Verify override took precedence
 	if redisSecret.HandlingStrategy != "prompt" {
-		t.Errorf("HandlingStrategy = %q, want %q (override)", redisSecret.HandlingStrategy, "prompt")
+		t.Errorf("HandlingStrategy = %q, want %q", redisSecret.HandlingStrategy, "prompt")
 	}
 	if !redisSecret.RequiresUserInput {
 		t.Error("RequiresUserInput should be true (from override)")
@@ -1394,9 +1326,9 @@ func TestManifestBuilder_OverridePrecedence(t *testing.T) {
 	}
 }
 
-// TestManifestBuilder_BundleSecretsWithOverride verifies that bundle secret
-// plans correctly reflect overridden strategies.
-func TestManifestBuilder_BundleSecretsWithOverride(t *testing.T) {
+// TestManifestBuilder_BundleSecretsExcludeStoreStrippedSecrets verifies that
+// bundle plans omit entries the store resolved to the strip strategy.
+func TestManifestBuilder_BundleSecretsExcludeStoreStrippedSecrets(t *testing.T) {
 	secrets := []DeploymentSecretEntry{
 		{
 			ID:               "secret-1",
@@ -1405,18 +1337,10 @@ func TestManifestBuilder_BundleSecretsWithOverride(t *testing.T) {
 			SecretType:       "string",
 			Required:         true,
 			Classification:   "service",
-			HandlingStrategy: "generate",
+			HandlingStrategy: "strip",
 		},
 	}
-
-	store := &mockSecretStoreWithOverrides{
-		secrets:          secrets,
-		overrideScenario: "demo-app",
-		overriddenEntry: DeploymentSecretEntry{
-			SecretKey:        "API_KEY",
-			HandlingStrategy: "strip", // Exclude from bundle for demo
-		},
-	}
+	store := &mockSecretStore{secrets: secrets}
 
 	analyzer := &mockAnalyzerClient{}
 	resolver := &mockResourceResolver{

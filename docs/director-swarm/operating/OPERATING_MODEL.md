@@ -4,7 +4,7 @@
 
 **Loop status:** disabled — `team.json` `enabled: false` since 2026-09-14 (the heartbeats ran through 2026-09-13), pending a consumer for the team's output. Team-filed Swarm items wait on operator decision; no autonomous executor drains them. Re-enabling is an operator decision that sets `enabled: true`. On re-enable, the first heartbeat follows the resume protocol in `portfolio-manager/HEARTBEAT.md`.
 
-The current document adopts the generic team operating-model shape from `path:docs/agent-system/OPERATING_GRAPHS.md`.
+The current document adopts the generic team operating-model shape from `path:scenarios/prompt-manager/docs/internal/OPERATING_GRAPHS.md`.
 
 
 Durable corpus belongs to the Source Ledger scope team:director-swarm. Members file each actionable finding once through the unified Swarm Manager work feed; operator disposition is read from that same work item.

@@ -62,10 +62,7 @@ func newEvidenceTestApp(t *testing.T, stub apiconnect.EvidenceServiceHandler) *A
 		_, _ = w.Write([]byte(`{"status":"healthy"}`))
 	})
 	server := clitest.NewAPIServer(t, mux)
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp: %v", err)
-	}
+	app := newAppT(t)
 	_ = server
 	return app
 }
@@ -104,10 +101,7 @@ func TestEvidenceCommandsUseGeneratedContract(t *testing.T) {
 }
 
 func TestEvidenceCommandsRequireIdentifiers(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatal(err)
-	}
+	app := newAppT(t)
 	for _, args := range [][]string{{"evidence", "run"}, {"evidence", "entity"}, {"evidence", "reconcile"}, {"evidence", "verify"}} {
 		if err := app.Run(args); err == nil {
 			t.Fatal("evidence command accepted missing required identifiers")

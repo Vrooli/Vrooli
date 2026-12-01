@@ -8,7 +8,7 @@
 import { useId, type ReactNode } from "react";
 import { cn } from "../../lib/utils";
 import { useIsMobile } from "../../hooks/useMediaQuery";
-import { Dialog } from "./dialog";
+import { Dialog } from "./dialog-adapter";
 
 interface BottomSheetProps {
   /** Whether the sheet is open */

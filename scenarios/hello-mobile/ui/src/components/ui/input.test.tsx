@@ -1,9 +1,8 @@
 /**
- * Unit tests for the Input primitive.
+ * Owner checks for the shared Input component used by DashboardPage.
  *
  * What these tests pin:
- *   - The base className chunk (`rounded-control`) is always emitted, so a
- *     refactor that drops the cn() merge surfaces immediately.
+ *   - The released shared-component contract marker is present.
  *   - Custom className is merged via tailwind-merge (cn helper), including
  *     Tailwind conflict resolution.
  *   - The forwardRef contract holds: useRef(null) populates with the
@@ -21,23 +20,20 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { renderWithProviders } from "../../test-utils";
-import { Input } from "./input";
+import { Input } from "@vrooli/react-component-library/Input/1.3.6";
 
 describe("Input", () => {
-  it("emits the base className chunk so the cn() merge contract holds", () => {
+  it("emits the released component contract marker", () => {
     renderWithProviders(<Input data-testid="i" />);
     const el = screen.getByTestId("i");
-    expect(el.className).toMatch(/rounded-control/);
-    expect(el.className).toMatch(/border/);
+    expect(el).toHaveAttribute("data-rcl-input", "true");
   });
 
   it("merges a custom className with the base classes via cn()", () => {
     renderWithProviders(<Input data-testid="i" className="custom-extra px-6" />);
     const el = screen.getByTestId("i");
     expect(el.className).toMatch(/custom-extra/);
-    expect(el.className).toMatch(/rounded-control/);
     expect(el.className).toMatch(/px-6/);
-    expect(el.className).not.toMatch(/px-3/);
   });
 
   it("forwards ref to the underlying HTMLInputElement", () => {

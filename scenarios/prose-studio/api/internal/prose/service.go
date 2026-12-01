@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"math/rand"
 	"net/http"
@@ -51,6 +52,7 @@ var (
 	ErrSupportedClaimsRequired  = errors.New("supported_claim_phrases_required")
 	ErrInvalidSupportedClaims   = errors.New("invalid_supported_claim_phrases")
 	ErrUnknownPersistenceMode   = errors.New("unknown_persistence_mode")
+	ErrCPUOnlyRouteNotLocal     = errors.New("cpu_only_requires_local_only_profile")
 	ErrPrivateRouteNotLocal     = errors.New("private_ephemeral_requires_local_only_profile")
 	ErrPrivateSessionResume     = errors.New("private_ephemeral_cannot_resume_session")
 	ErrPrivateInferenceFailed   = errors.New("private_ephemeral_inference_failed")
@@ -381,6 +383,31 @@ type HTTPGateway struct {
 	Client  *http.Client
 }
 
+type gatewayInferenceError struct {
+	code    inferencev1.InferenceErrorCode
+	message string
+}
+
+func (e *gatewayInferenceError) Error() string {
+	return "ai-gateway inference: " + e.message
+}
+
+func privateInferenceFailureCode(err error) string {
+	var inference *gatewayInferenceError
+	switch {
+	case errors.As(err, &inference):
+		return inference.code.String()
+	case errors.Is(err, ErrContextInfeasible):
+		return "context_infeasible"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "deadline_exceeded"
+	case errors.Is(err, context.Canceled):
+		return "canceled"
+	default:
+		return connect.CodeOf(err).String()
+	}
+}
+
 func (g HTTPGateway) Generate(ctx context.Context, req GatewayRequest) ([]GatewayCandidate, error) {
 	if strings.TrimSpace(g.BaseURL) == "" {
 		return nil, errors.New("ai-gateway endpoint is not configured")
@@ -450,6 +477,7 @@ func (g HTTPGateway) Generate(ctx context.Context, req GatewayRequest) ([]Gatewa
 		PrivacyProvenance: req.PrivacySource,
 		Sampling:          sampling,
 		MaxOutputTokens:   int32(req.MaxOutputTokens),
+		CpuOnly:           req.CPUOnly,
 	}))
 	if err != nil {
 		return nil, fmt.Errorf("ai-gateway request: %w", err)
@@ -458,13 +486,21 @@ func (g HTTPGateway) Generate(ctx context.Context, req GatewayRequest) ([]Gatewa
 		if resp.Msg.GetError().GetCode() == inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_CONTEXT_OVERFLOW {
 			return nil, fmt.Errorf("%w: gateway refused the assembled context before provider dispatch: %s", ErrContextInfeasible, resp.Msg.GetError().GetMessage())
 		}
-		return nil, fmt.Errorf("ai-gateway inference: %s", resp.Msg.GetError().GetMessage())
+		return nil, &gatewayInferenceError{code: resp.Msg.GetError().GetCode(), message: resp.Msg.GetError().GetMessage()}
 	}
 	texts, ordinals, err := decodeCandidates(req, resp.Msg.GetValueJson())
 	if err != nil {
 		return nil, err
 	}
 	provider, model := resp.Msg.GetProvider(), resp.Msg.GetModel()
+	var cpuWorker CPUWorkerReceipt
+	if req.CPUOnly {
+		worker := resp.Msg.GetCpuWorker()
+		cpuWorker = CPUWorkerReceipt{Model: worker.GetModel(), ArtifactDigestSHA256: worker.GetArtifactDigestSha256(), ObservedAt: worker.GetObservedAt()}
+		if !validCPUWorker(cpuWorker, provider, model) || !resp.Msg.GetValidated() {
+			return nil, errors.New("ai-gateway did not verify CPU-only generation")
+		}
+	}
 	usage := resp.Msg.GetUsage()
 	settings := resp.Msg.GetApplied()
 	out := make([]GatewayCandidate, len(texts))
@@ -473,7 +509,7 @@ func (g HTTPGateway) Generate(ctx context.Context, req GatewayRequest) ([]Gatewa
 		// carries sampling and output-cap facts only, and no resource policy
 		// declares a window. Undeclared is therefore the truth, and a constant
 		// invented here would be indistinguishable from a measured one.
-		candidate := GatewayCandidate{Text: text, Provider: provider, Model: model, HintOrdinal: ordinals[i]}
+		candidate := GatewayCandidate{Text: text, Provider: provider, Model: model, CPUWorker: cpuWorker, HintOrdinal: ordinals[i]}
 		if usage != nil {
 			candidate.InputTokens = int(usage.GetInputTokens())
 			candidate.OutputTokens = int(usage.GetOutputTokens())
@@ -885,21 +921,27 @@ func (s *Service) generateResolved(ctx context.Context, req GenerateRequest, res
 			return GenerateResponse{}, err
 		}
 	}
-	session := Session{ID: req.SessionID, ProfileKey: req.ProfileKey, Status: "active"}
+	session := Session{ID: req.SessionID, ProfileKey: req.ProfileKey, Status: "active", CPUOnly: req.CPUOnly}
 	if persist {
 		session.Query = req.Query
 	} else {
 		session.Status = "ephemeral"
 	}
-	if session.ID == "" {
+	newSession := session.ID == ""
+	if newSession {
 		session.ID = uuid.NewString()
-		if persist {
-			if err := s.saveJSON(ctx, "prose_sessions", session.ID, session); err != nil {
-				return GenerateResponse{}, err
-			}
-		}
 	} else if persist {
 		if err := s.loadJSON(ctx, "prose_sessions", session.ID, &session); err != nil {
+			return GenerateResponse{}, err
+		}
+	}
+	req.CPUOnly = req.CPUOnly || session.CPUOnly
+	if req.CPUOnly && strings.TrimSpace(strings.ToLower(resolved.Profile.Locality)) != "local_only" {
+		return GenerateResponse{}, ErrCPUOnlyRouteNotLocal
+	}
+	session.CPUOnly = req.CPUOnly
+	if newSession && persist {
+		if err := s.saveJSON(ctx, "prose_sessions", session.ID, session); err != nil {
 			return GenerateResponse{}, err
 		}
 	}
@@ -914,13 +956,15 @@ func (s *Service) generateResolved(ctx context.Context, req GenerateRequest, res
 	if resolved.Profile.Constraints.RequireExactClaimPhrases {
 		instruction += "\nSTRICT SUPPORTED-CLAIM MODE: Output only complete sentences that match one of these supported claim phrases exactly, allowing only case, whitespace and final punctuation changes. Do not paraphrase, strengthen, add a number, add a result or add transition text. If the supplied phrases cannot answer the request, return no candidate. Supported claim phrases: " + strings.Join(req.SupportedClaimPhrases, " | ")
 	}
-	gwReq := GatewayRequest{Role: resolved.Profile.GatewayRole, Instruction: instruction, Query: req.Query, SchemaJSON: req.SchemaJSON, Strategy: resolved.Profile.Sampler.Kind, K: resolved.Profile.Sampler.K, Tau: resolved.Profile.Sampler.Tau, MaxOutputTokens: effectiveCap, TemperatureStance: resolved.Profile.Sampler.TemperatureStance, Locality: resolved.Profile.Locality, PrivacyClass: prosePrivacyClass, PrivacySource: prosePrivacySource, Negative: req.Negative}
+	gwReq := GatewayRequest{CPUOnly: req.CPUOnly, Role: resolved.Profile.GatewayRole, Instruction: instruction, Query: req.Query, SchemaJSON: req.SchemaJSON, Strategy: resolved.Profile.Sampler.Kind, K: resolved.Profile.Sampler.K, Tau: resolved.Profile.Sampler.Tau, MaxOutputTokens: effectiveCap, TemperatureStance: resolved.Profile.Sampler.TemperatureStance, Locality: resolved.Profile.Locality, PrivacyClass: prosePrivacyClass, PrivacySource: prosePrivacySource, Negative: req.Negative}
 	promptSHA256 := generationPromptSHA256(gwReq)
 	responses, err := s.gateway.Generate(ctx, gwReq)
 	if err != nil {
 		if !persist {
 			// Provider diagnostics can contain prompt text. Do not return them
 			// through the caller-facing error path for private ephemeral input.
+			slog.WarnContext(ctx, "Private Prose Studio inference failed",
+				"failure_code", privateInferenceFailureCode(err), "cpu_only", req.CPUOnly)
 			return GenerateResponse{}, ErrPrivateInferenceFailed
 		}
 		return GenerateResponse{}, err
@@ -939,11 +983,14 @@ func (s *Service) generateResolved(ctx context.Context, req GenerateRequest, res
 	}
 	texts := make([]string, len(responses))
 	for i, response := range responses {
+		if req.CPUOnly && !validCPUWorker(response.CPUWorker, response.Provider, response.Model) {
+			return GenerateResponse{}, errors.New("generation did not return a verified CPU worker receipt")
+		}
 		texts[i] = response.Text
 	}
 	measurements, lexicalSet := textmetrics.AnalyzeSet(texts, mergedLexicon(resolved.Styles))
 	setMeasurements := lexicalSet
-	if profileRequestsSemantic(resolved.Profile) {
+	if !req.CPUOnly && profileRequestsSemantic(resolved.Profile) {
 		if embedder, ok := s.gateway.(EmbeddingGateway); ok {
 			embedded, embedErr := embedder.Embed(ctx, EmbeddingRequest{
 				Role: "embedding.default", Texts: texts, Profile: sharedv1.Profile_PROFILE_LOCAL_ONLY,
@@ -986,7 +1033,7 @@ func (s *Service) generateResolved(ctx context.Context, req GenerateRequest, res
 		if capValue == 0 && capSource == "" {
 			capValue, capSource = effectiveCap, "profile"
 		}
-		candidate := Candidate{ID: id, RoundID: round.ID, Text: response.Text, SetIndex: i, Measurements: measurements[i], SetMeasurements: setMeasurements, Eligibility: gate(measurements[i], resolved.Profile.Constraints, response.Text, gateInputs{Selection: req.Selection, Artifacts: req.Artifacts, SupportedClaimPhrases: req.SupportedClaimPhrases}), Provenance: Provenance{ProfileVersion: fmt.Sprintf("%s@%d", resolved.Profile.Key, resolved.Profile.Version), Locality: transformLocality(resolved.Profile.Locality), PrivacyClass: prosePrivacyClass, PrivacySource: prosePrivacySource, StyleVersions: styleVersions(resolved.Styles), Strategy: resolved.Profile.Sampler.Kind, StrategyParameters: resolved.Profile.Sampler, Provider: response.Provider, ResolvedModelRef: response.Model, PromptSHA256: promptSHA256, GatewayRole: resolved.Profile.GatewayRole, TemperatureSent: response.Temperature, TemperatureSupport: response.TemperatureSupport, MaxOutputTokensEffective: capValue, MaxOutputTokensSource: capSource, InputTokens: response.InputTokens, OutputTokens: response.OutputTokens, CostMicros: cost, MachineGenerated: true, Disclosure: "machine_generated", ContextSnapshot: &ContextSnapshot{EstimatedTokens: estimateContextTokens(req.Query)}}}
+		candidate := Candidate{ID: id, RoundID: round.ID, Text: response.Text, SetIndex: i, Measurements: measurements[i], SetMeasurements: setMeasurements, Eligibility: gate(measurements[i], resolved.Profile.Constraints, response.Text, gateInputs{Selection: req.Selection, Artifacts: req.Artifacts, SupportedClaimPhrases: req.SupportedClaimPhrases}), Provenance: Provenance{CPUWorker: response.CPUWorker, ProfileVersion: fmt.Sprintf("%s@%d", resolved.Profile.Key, resolved.Profile.Version), Locality: transformLocality(resolved.Profile.Locality), PrivacyClass: prosePrivacyClass, PrivacySource: prosePrivacySource, StyleVersions: styleVersions(resolved.Styles), Strategy: resolved.Profile.Sampler.Kind, StrategyParameters: resolved.Profile.Sampler, Provider: response.Provider, ResolvedModelRef: response.Model, PromptSHA256: promptSHA256, GatewayRole: resolved.Profile.GatewayRole, TemperatureSent: response.Temperature, TemperatureSupport: response.TemperatureSupport, MaxOutputTokensEffective: capValue, MaxOutputTokensSource: capSource, InputTokens: response.InputTokens, OutputTokens: response.OutputTokens, CostMicros: cost, MachineGenerated: true, Disclosure: "machine_generated", ContextSnapshot: &ContextSnapshot{EstimatedTokens: estimateContextTokens(req.Query)}}}
 		if resolved.Profile.Sampler.Kind == samplerVSStandard {
 			candidate.VerbalizedHint = &VerbalizedHint{Ordinal: response.HintOrdinal, Calibrated: false}
 		}
@@ -1127,7 +1174,8 @@ func (s *Service) TransformCandidate(ctx context.Context, candidateID, operation
 	if privacySource == "" {
 		privacySource = prosePrivacySource
 	}
-	responses, err := s.gateway.Generate(ctx, GatewayRequest{Role: "write.default", Instruction: instruction, Query: string(params) + "\n\nSOURCE:\n" + source.Text, Strategy: samplerDirect, K: 1, MaxOutputTokens: source.Provenance.MaxOutputTokensEffective, Locality: locality, PrivacyClass: privacyClass, PrivacySource: privacySource})
+	request := GatewayRequest{CPUOnly: validCPUWorker(source.Provenance.CPUWorker, source.Provenance.Provider, source.Provenance.ResolvedModelRef), Role: "write.default", Instruction: instruction, Query: string(params) + "\n\nSOURCE:\n" + source.Text, Strategy: samplerDirect, K: 1, MaxOutputTokens: source.Provenance.MaxOutputTokensEffective, Locality: locality, PrivacyClass: privacyClass, PrivacySource: privacySource}
+	responses, err := s.gateway.Generate(ctx, request)
 	if err != nil {
 		return Candidate{}, err
 	}
@@ -1135,8 +1183,14 @@ func (s *Service) TransformCandidate(ctx context.Context, candidateID, operation
 		return Candidate{}, errors.New("transform returned no candidate")
 	}
 	response := responses[0]
+	if request.CPUOnly && !validCPUWorker(response.CPUWorker, response.Provider, response.Model) {
+		return Candidate{}, errors.New("transform did not return a verified CPU worker receipt")
+	}
 	derived := Candidate{ID: uuid.NewString(), RoundID: source.RoundID, DerivedFrom: []string{source.ID}, Text: response.Text, SetIndex: source.SetIndex, Measurements: textmetrics.Analyze(response.Text, nil), SetMeasurements: source.SetMeasurements, Provenance: source.Provenance, Eligibility: Eligibility{Eligible: true}, Transform: &Transform{Operation: operation, Parameters: parameters, SourceCandidate: source.ID, GatewayRole: "write.default", CreatedAt: s.now()}}
+	derived.Provenance.CPUWorker = response.CPUWorker
 	derived.Provenance.Locality = locality
+	derived.Provenance.GatewayRole = request.Role
+	derived.Provenance.PromptSHA256 = generationPromptSHA256(request)
 	derived.Provenance.PrivacyClass, derived.Provenance.PrivacySource = privacyClass, privacySource
 	derived.Provenance.Provider, derived.Provenance.ResolvedModelRef, derived.Provenance.CostMicros = response.Provider, response.Model, response.CostMicros
 	if err := s.saveJSON(ctx, "prose_candidates", derived.ID, derived); err != nil {

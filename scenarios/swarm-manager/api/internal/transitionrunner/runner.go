@@ -12,7 +12,6 @@ import (
 	"os"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 
 	"swarm-manager/internal/agentmanager"
@@ -113,7 +112,7 @@ type Runner struct {
 	apply      map[string]ApplyFunc
 	input      map[string]InputBuilder
 	start      map[string]StartFunc
-	applyLocks sync.Map // map[string]*sync.Mutex, keyed by execution id
+	applyLocks keyedLocks
 }
 
 func New(registry transitions.Registry, workflows agentmanager.WorkflowInvoker, store transitionrun.Store, guard StartGuard) *Runner {
@@ -183,9 +182,8 @@ func (r *Runner) UpdateCorrelation(executionID string, mutate func(*transitionru
 	if mutate == nil {
 		return transitionrun.Correlation{}, errors.New("transition correlation mutation is required")
 	}
-	lock := r.applyLock(executionID)
-	lock.Lock()
-	defer lock.Unlock()
+	unlock := r.applyLocks.lock(executionID)
+	defer unlock()
 	correlation, err := r.store.Get(executionID)
 	if err != nil {
 		return transitionrun.Correlation{}, err
@@ -321,9 +319,8 @@ func (r *Runner) Cancel(ctx context.Context, executionID, idempotencyKey, reason
 // and the correlation has to stop being a recovery candidate — otherwise the
 // sweeper retries a cancelled execution forever.
 func (r *Runner) CloseUnapplied(executionID, outcome string) error {
-	lock := r.applyLock(executionID)
-	lock.Lock()
-	defer lock.Unlock()
+	unlock := r.applyLocks.lock(executionID)
+	defer unlock()
 
 	correlation, err := r.store.Get(executionID)
 	if err != nil {
@@ -426,9 +423,8 @@ func (r *Runner) startPrepared(ctx context.Context, definition transitions.Defin
 	invocation.ExecutionPreferences = prepared.ExecutionPreferences
 	var dispatch *transitionrun.DispatchIntent
 	if definition.Key == "plan.execute" && r.start[definition.Key] == nil {
-		lock := r.applyLock("dispatch/" + definition.Key + "/" + subjectRef)
-		lock.Lock()
-		defer lock.Unlock()
+		unlock := r.applyLocks.lock("dispatch/" + definition.Key + "/" + subjectRef)
+		defer unlock()
 		store, ok := r.store.(transitionrun.DispatchStore)
 		if !ok {
 			return transitionrun.Correlation{}, fmt.Errorf("ordinary execution requires durable dispatch intent storage")
@@ -497,9 +493,8 @@ func (r *Runner) startPrepared(ctx context.Context, definition transitions.Defin
 }
 
 func (r *Runner) Apply(ctx context.Context, transitionKey, executionID string) (transitionrun.Correlation, error) {
-	lock := r.applyLock(executionID)
-	lock.Lock()
-	defer lock.Unlock()
+	unlock := r.applyLocks.lock(executionID)
+	defer unlock()
 
 	correlation, err := r.store.Get(executionID)
 	if err != nil {
@@ -582,11 +577,6 @@ func (r *Runner) ApplyExecution(ctx context.Context, executionID string) (transi
 		return transitionrun.Correlation{}, err
 	}
 	return r.Apply(ctx, correlation.TransitionKey, executionID)
-}
-
-func (r *Runner) applyLock(executionID string) *sync.Mutex {
-	lock, _ := r.applyLocks.LoadOrStore(executionID, &sync.Mutex{})
-	return lock.(*sync.Mutex)
 }
 
 func (r *Runner) workflowDefinition(key string) (transitions.Definition, error) {

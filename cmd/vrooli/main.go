@@ -59,6 +59,15 @@ func main() {
 		}
 		os.Exit(0)
 	}
+	// This internal-only service entry point is reached by the root-owned
+	// systemd unit installed by project setup. The installed copy lives outside
+	// any checkout, so nothing that resolves a repository or reads activation
+	// state may run before it: the broker serves one fixed socket and accepts no
+	// general command. Dispatching here also keeps a broken checkout from taking
+	// host privilege actions offline.
+	if len(os.Args) > 1 && os.Args[1] == "__privilege-broker" {
+		os.Exit(privilegebroker.RunServiceCommand(os.Args[2:], os.Stdout, os.Stderr))
+	}
 	// The macOS session ceiling re-execs through this binary as an rlimit
 	// shim before anything else runs (platform-go/rlimitexec).
 	rlimitexec.MaybeRun(os.Args)
@@ -111,12 +120,6 @@ func main() {
 	}
 	sessioncontain.Register()
 	sessionlease.Register()
-	// This internal-only service entry point is reached by the root-owned
-	// systemd unit installed by project setup. It is intentionally
-	// handled before normal CLI initialization and accepts no general command.
-	if len(os.Args) > 1 && os.Args[1] == "__privilege-broker" {
-		os.Exit(privilegebroker.RunServiceCommand(os.Args[2:], os.Stdout, os.Stderr))
-	}
 	ensureUsableWorkingDirectory(os.Stderr)
 	recoverUserToolPath()
 	reassertCodingAgentShims()

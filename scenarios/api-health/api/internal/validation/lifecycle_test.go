@@ -3,10 +3,34 @@ package validation
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
+
+func TestValidateScenarioUsesLifecycleMetadataForDeclaredPythonAPI(t *testing.T) {
+	root := t.TempDir()
+	scenario := filepath.Join(root, "scenarios", "python-app")
+	manifest := filepath.Join(scenario, ".vrooli", "service.json")
+	service := strings.Replace(validServiceJSON(), "{", `{"components":{"api":{"build":{"kind":"python_uv"}}},`, 1)
+	writeFile(t, manifest, service)
+	writeFile(t, filepath.Join(scenario, "api", "pyproject.toml"), "[project]\nname = \"python-app\"\n")
+	svc := New(Deps{RepoRoot: root})
+
+	report, err := svc.ValidateScenario(context.Background(), "python-app", "", false)
+	require.NoError(t, err)
+	require.Equal(t, APIKindPython, report.Target.APIKind)
+	require.True(t, report.Target.Lifecycle.ManifestHealthy)
+	for _, finding := range report.Findings {
+		require.NotEqual(t, CodePreflightMissingLate, finding.Code)
+	}
+
+	writeFile(t, manifest, strings.ReplaceAll(service, "/health", "/healthz"))
+	report, err = svc.ValidateScenario(context.Background(), "python-app", "", false)
+	require.NoError(t, err)
+	requireFinding(t, report, CodeServiceHealthMissing)
+}
 
 func TestValidateScenarioReportsMissingLifecycleHealthMetadata(t *testing.T) {
 	root := t.TempDir()

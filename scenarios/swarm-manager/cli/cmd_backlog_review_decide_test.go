@@ -12,10 +12,7 @@ import (
 )
 
 func TestCmdBacklogReviewDecide_RequiresKindAndName(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp: %v", err)
-	}
+	app := newAppT(t)
 	cases := [][]string{
 		{"--accept"},
 		{"--kind", "execute", "--accept"},
@@ -29,10 +26,7 @@ func TestCmdBacklogReviewDecide_RequiresKindAndName(t *testing.T) {
 }
 
 func TestCmdBacklogReviewDecide_RejectsZeroOrMultipleDecisionFlags(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp: %v", err)
-	}
+	app := newAppT(t)
 	base := []string{"--kind", "execute", "--name", "foo", "--round", "1", "--decided-by", "operator:test"}
 	cases := [][]string{
 		base,
@@ -83,10 +77,7 @@ func TestCmdBacklogReviewDecide_PostsDecisionPayload(t *testing.T) {
 				_, _ = w.Write(response)
 			}))
 
-			app, err := NewApp()
-			if err != nil {
-				t.Fatalf("NewApp: %v", err)
-			}
+			app := newAppT(t)
 			args := []string{"--kind", "execute", "--name", "foo", "--round", "2", "--decided-by", "operator:test", tc.flag, "--rationale", "ship it", "--json"}
 			if err := app.cmdBacklogReviewDecide(args); err != nil {
 				t.Fatalf("run: %v", err)

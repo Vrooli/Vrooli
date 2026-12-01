@@ -64,10 +64,7 @@ func TestResolveV1Endpoint(t *testing.T) {
 		},
 	}
 
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("Failed to create app: %v", err)
-	}
+	app := newAppT(t)
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -91,10 +88,7 @@ func TestAppConstants(t *testing.T) {
 
 // [REQ:REQ-P0-003] Test CLI backlog commands are registered
 func TestBacklogCommandsRegistered(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
 	groups := app.core.CLI
 	if groups == nil {
@@ -123,10 +117,7 @@ func TestBacklogCommandsRegistered(t *testing.T) {
 
 // Test scenario/settings/queue commands are registered.
 func TestScenarioCommandsRegistered(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
 	tests := []struct {
 		name string
@@ -285,11 +276,8 @@ func TestCmdBacklogCreateWithAttachSendsMultipart(t *testing.T) {
 
 	t.Setenv("SWARM_MANAGER_API_TOKEN", "test-token")
 
-	app, err := NewApp()
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = app.cmdBacklogCreate([]string{
+	app := newAppT(t)
+	err := app.cmdBacklogCreate([]string{
 		"--data", `{"name":"attached","title":"Attached","kind":"fix"}`,
 		"--attach", "evidence/report.json=" + attachmentPath,
 	})
@@ -309,12 +297,9 @@ func TestCmdBacklogCreateWithAttachSendsMultipart(t *testing.T) {
 
 // [REQ:REQ-P0-003] Test cmdBacklogGet validates arguments
 func TestCmdBacklogGetValidation(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
-	err = app.cmdBacklogGet([]string{})
+	err := app.cmdBacklogGet([]string{})
 	if err == nil {
 		t.Error("cmdBacklogGet with no args should return error")
 	}
@@ -325,12 +310,9 @@ func TestCmdBacklogGetValidation(t *testing.T) {
 
 // [REQ:REQ-P0-003] Test cmdBacklogCreate validates arguments
 func TestCmdBacklogCreateValidation(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
-	err = app.cmdBacklogCreate([]string{})
+	err := app.cmdBacklogCreate([]string{})
 	if err == nil {
 		t.Error("cmdBacklogCreate with no args should return error")
 	}
@@ -364,12 +346,9 @@ func TestCmdBacklogCreateValidation(t *testing.T) {
 }
 
 func TestCmdBacklogBatchCreateValidation(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
-	err = app.cmdBacklogBatchCreate([]string{})
+	err := app.cmdBacklogBatchCreate([]string{})
 	if err == nil {
 		t.Error("cmdBacklogBatchCreate with no args should return error")
 	}
@@ -392,12 +371,9 @@ func TestCmdBacklogBatchCreateValidation(t *testing.T) {
 }
 
 func TestCmdBacklogQueueValidation(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
-	err = app.cmdBacklogQueue([]string{})
+	err := app.cmdBacklogQueue([]string{})
 	if err == nil {
 		t.Error("cmdBacklogQueue with no args should return error")
 	}
@@ -423,12 +399,9 @@ func TestCmdBacklogQueueValidation(t *testing.T) {
 }
 
 func TestCmdBacklogProcessPreflightValidation(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
-	err = app.cmdBacklogProcessPreflight([]string{})
+	err := app.cmdBacklogProcessPreflight([]string{})
 	if err == nil {
 		t.Error("cmdBacklogProcessPreflight with no args should return error")
 	}
@@ -438,12 +411,9 @@ func TestCmdBacklogProcessPreflightValidation(t *testing.T) {
 }
 
 func TestCmdExecutionPolicyUpdateValidation(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
-	err = app.cmdExecutionPolicyUpdate([]string{"--delay-seconds", "30"})
+	err := app.cmdExecutionPolicyUpdate([]string{"--delay-seconds", "30"})
 	if err == nil {
 		t.Error("cmdExecutionPolicyUpdate without mode should return error")
 	}
@@ -461,12 +431,9 @@ func TestCmdExecutionPolicyUpdateValidation(t *testing.T) {
 }
 
 func TestCmdBacklogUpdateValidation(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
-	err = app.cmdBacklogUpdate([]string{})
+	err := app.cmdBacklogUpdate([]string{})
 	if err == nil {
 		t.Error("cmdBacklogUpdate with no args should return error")
 	}
@@ -529,10 +496,7 @@ func TestCmdBacklogUpdateSendsPatchPayload(t *testing.T) {
 		writeUpdateRPCResponse(t, w, `{"item":{"name":"my-idea","title":"My Idea","description":"","status":"ready","priority":5,"tags":[],"created":"2026-01-28T00:00:00Z","updated":"2026-01-28T01:00:00Z","kind":"idea"}}`)
 	}))
 
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 	if err := app.cmdBacklogUpdate([]string{"--kind", "idea", "--name", "my-idea", "--data", `{"status":"ready"}`}); err != nil {
 		t.Fatalf("cmdBacklogUpdate returned error: %v", err)
 	}
@@ -560,22 +524,16 @@ func TestCmdBacklogUpdatePreservesEmptyArrayClears(t *testing.T) {
 		writeUpdateRPCResponse(t, w, `{"item":{"name":"my-idea","title":"My Idea","description":"","status":"backlog","priority":5,"tags":[],"created":"2026-01-28T00:00:00Z","updated":"2026-01-28T01:00:00Z","kind":"idea"}}`)
 	}))
 
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 	if err := app.cmdBacklogUpdate([]string{"--kind", "idea", "--name", "my-idea", "--data", `{"tags":[]}`}); err != nil {
 		t.Fatalf("cmdBacklogUpdate returned error: %v", err)
 	}
 }
 
 func TestCmdBacklogDeleteValidation(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
-	err = app.cmdBacklogDelete([]string{})
+	err := app.cmdBacklogDelete([]string{})
 	if err == nil {
 		t.Error("cmdBacklogDelete with no args should return error")
 	}
@@ -585,12 +543,9 @@ func TestCmdBacklogDeleteValidation(t *testing.T) {
 }
 
 func TestCmdBacklogFileGetValidation(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
-	err = app.cmdBacklogFileGet([]string{})
+	err := app.cmdBacklogFileGet([]string{})
 	if err == nil {
 		t.Error("cmdBacklogFileGet with no args should return error")
 	}
@@ -600,12 +555,9 @@ func TestCmdBacklogFileGetValidation(t *testing.T) {
 }
 
 func TestCmdBacklogFileUploadValidation(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
-	err = app.cmdBacklogFileUpload([]string{})
+	err := app.cmdBacklogFileUpload([]string{})
 	if err == nil {
 		t.Error("cmdBacklogFileUpload with no args should return error")
 	}
@@ -615,12 +567,9 @@ func TestCmdBacklogFileUploadValidation(t *testing.T) {
 }
 
 func TestCmdScenariosGetValidation(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
-	err = app.cmdScenariosGet([]string{})
+	err := app.cmdScenariosGet([]string{})
 	if err == nil {
 		t.Error("cmdScenariosGet with no args should return error")
 	}
@@ -630,12 +579,9 @@ func TestCmdScenariosGetValidation(t *testing.T) {
 }
 
 func TestCmdQueueCreateValidation(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
-	err = app.cmdQueueCreate([]string{})
+	err := app.cmdQueueCreate([]string{})
 	if err == nil {
 		t.Error("cmdQueueCreate with no args should return error")
 	}
@@ -653,12 +599,9 @@ func TestCmdQueueCreateValidation(t *testing.T) {
 }
 
 func TestCmdExecutionCreateValidation(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
-	err = app.cmdExecutionCreate([]string{})
+	err := app.cmdExecutionCreate([]string{})
 	if err == nil {
 		t.Error("cmdExecutionCreate with no args should return error")
 	}
@@ -677,10 +620,7 @@ func TestCmdExecutionCreateValidation(t *testing.T) {
 
 // [REQ:REQ-P0-003] Test backlog endpoint resolution
 func TestBacklogEndpointResolution(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
 	tests := []struct {
 		path     string
@@ -701,10 +641,7 @@ func TestBacklogEndpointResolution(t *testing.T) {
 
 // [REQ:REQ-P0-009] Test APIPath with various edge cases
 func TestResolveV1Endpoint_EdgeCases(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
 	tests := []struct {
 		name     string
@@ -808,12 +745,9 @@ func TestParseJSONString_FromFile(t *testing.T) {
 }
 
 func TestCmdBacklogFilesValidation(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
-	err = app.cmdBacklogFiles([]string{})
+	err := app.cmdBacklogFiles([]string{})
 	if err == nil {
 		t.Fatal("cmdBacklogFiles with no args should return error")
 	}
@@ -823,10 +757,7 @@ func TestCmdBacklogFilesValidation(t *testing.T) {
 }
 
 func TestCmdBacklogPendingQuestionsValidation(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
 	if err := app.cmdBacklogPendingQuestions([]string{"--source", "invalid"}); err == nil {
 		t.Fatal("expected invalid source error")
@@ -856,22 +787,16 @@ func TestCmdBacklogPendingQuestionsRequestsExpectedEndpoint(t *testing.T) {
 		_, _ = w.Write([]byte(`{"items":[{"kind":"idea","name":"alpha","questions":[{"id":"OT-P0-001","source":"review","title":"Architecture","review_type":"target"}]}]}`))
 	}))
 
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 	if err := app.cmdBacklogPendingQuestions([]string{"--source", "review", "--limit", "2", "--milestone", "focus"}); err != nil {
 		t.Fatalf("cmdBacklogPendingQuestions returned error: %v", err)
 	}
 }
 
 func TestScenarioLifecycleValidation(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
-	err = app.cmdScenariosStart([]string{})
+	err := app.cmdScenariosStart([]string{})
 	if err == nil {
 		t.Fatal("cmdScenariosStart with no args should return error")
 	}
@@ -911,10 +836,7 @@ func TestRequestMultipartV1IncludesAuthHeader(t *testing.T) {
 
 	t.Setenv("SWARM_MANAGER_API_TOKEN", "test-token")
 
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
 	body, err := app.requestMultipart("POST", "/backlog/idea/test/files", []byte("payload"), "text/plain")
 	if err != nil {
@@ -936,10 +858,7 @@ func TestCmdPromptsCatalogRequestsExpectedEndpoint(t *testing.T) {
 		_, _ = w.Write([]byte(`{"items":[]}`))
 	}))
 
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 	if err := app.cmdPromptsCatalog([]string{}); err != nil {
 		t.Fatalf("cmdPromptsCatalog returned error: %v", err)
 	}
@@ -980,10 +899,7 @@ func TestCmdPromptsPreviewSendsPayload(t *testing.T) {
 		_, _ = w.Write([]byte(`{"skill_id":"swarm-manager-review","with_scope":true,"variables":{"ITEM_FOLDER":"My Idea"},"prompt":"preview prompt"}`))
 	}))
 
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 	if err := app.cmdPromptsPreview([]string{"--id", "swarm-manager-review", "--with-scope", "--vars", "ITEM_FOLDER=My Idea"}); err != nil {
 		t.Fatalf("cmdPromptsPreview returned error: %v", err)
 	}
@@ -1000,10 +916,7 @@ func TestCmdExecutionPromptTraceRequestsExpectedEndpoint(t *testing.T) {
 		_, _ = w.Write([]byte(`{"trace":{"purpose":"p","prompt":"prompt text","used_fallback":false,"captured_at":"2026-01-01T00:00:00Z"}}`))
 	}))
 
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 	if err := app.cmdExecutionPromptTrace([]string{"--id", "ex-123"}); err != nil {
 		t.Fatalf("cmdExecutionPromptTrace returned error: %v", err)
 	}
@@ -1040,10 +953,7 @@ func TestCmdScenariosSpecSyncArchiveSendsPreserveFiles(t *testing.T) {
 		_, _ = w.Write([]byte(`{"execution_id":"exec-1","status":"queued","message":"ok"}`))
 	}))
 
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 	if err := app.cmdScenariosSpecSyncArchive([]string{"--name", "my-scenario", "--preset", "planning", "--paths", "PRD.md,docs/**"}); err != nil {
 		t.Fatalf("cmdScenariosSpecSyncArchive returned error: %v", err)
 	}
@@ -1084,10 +994,7 @@ func TestCmdBacklogQueueOmitsModeWhenUnset(t *testing.T) {
 		_, _ = w.Write([]byte(`{"dry_run":true,"queued":false,"message":"ok"}`))
 	}))
 
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 	if err := app.cmdBacklogQueue([]string{"--kind", "idea", "--name", "test-item"}); err != nil {
 		t.Fatalf("cmdBacklogQueue returned error: %v", err)
 	}
@@ -1122,10 +1029,7 @@ func TestCmdExecutionCreateResolvesModeFromPolicyWhenUnset(t *testing.T) {
 		}
 	}))
 
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 	if err := app.cmdExecutionCreate([]string{"--kind", "idea", "--name", "test-item"}); err != nil {
 		t.Fatalf("cmdExecutionCreate returned error: %v", err)
 	}
@@ -1196,10 +1100,7 @@ func TestCmdBacklogFileUploadStdinPreservesApostrophes(t *testing.T) {
 	}()
 	os.Stdin = pr
 
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
 	err = app.cmdBacklogFileUpload([]string{
 		"--kind", "idea",
@@ -1217,12 +1118,9 @@ func TestCmdBacklogFileUploadStdinPreservesApostrophes(t *testing.T) {
 }
 
 func TestCmdBacklogFileUploadStdinConflictsWithContent(t *testing.T) {
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() returned error: %v", err)
-	}
+	app := newAppT(t)
 
-	err = app.cmdBacklogFileUpload([]string{
+	err := app.cmdBacklogFileUpload([]string{
 		"--kind", "idea",
 		"--name", "test-item",
 		"--path", "test.json",

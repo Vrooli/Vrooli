@@ -10,6 +10,7 @@ import (
 // lightweight validation without pulling in external schema validators.
 type Manifest struct {
 	Features            map[string]runtimeManifest.FeatureExport `json:"features,omitempty"`
+	Components          *runtimeManifest.ComponentsSource        `json:"components,omitempty"`
 	Peers               []runtimeManifest.Peer                   `json:"peers,omitempty"`
 	ProgramBindingPeers []runtimeManifest.Peer                   `json:"program_binding_peers,omitempty"`
 	ToolProfiles        []runtimeManifest.ToolProfilePackage     `json:"tool_profiles,omitempty"`

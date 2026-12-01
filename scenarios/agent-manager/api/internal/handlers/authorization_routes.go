@@ -222,6 +222,12 @@ func AgentOperationMiddleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		// The typed handler admits only the authorized digest pair for Math
+		// Research. An agent cannot reach the ordinary reconciliation operation.
+		if r.Method == http.MethodPost && r.URL.Path == apiconnect.AgentManagerServiceReconcileScenarioDeclarationsProcedure && ok && p.Kind == identity.ActorAgent && p.IsVerified() {
+			next.ServeHTTP(w, r)
+			return
+		}
 		if r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions || r.URL.Path == "/api/v1/identity/verify" || (r.Method == http.MethodPost && agentReadPOSTRoute[r.URL.Path]) {
 			next.ServeHTTP(w, r)
 			return

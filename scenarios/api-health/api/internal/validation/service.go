@@ -212,6 +212,9 @@ func targetUnresolved(target Target, message string, cause error) Finding {
 }
 
 func classifyAPISurface(target Target) APIKind {
+	if target.Service.APIBuildKind == "python_uv" {
+		return APIKindPython
+	}
 	if target.HasAPIDir {
 		return APIKindGo
 	}
@@ -223,7 +226,12 @@ func classifyAPISurface(target Target) APIKind {
 
 func parseServiceManifest(raw []byte) ServiceManifest {
 	var doc struct {
-		Ports     map[string]json.RawMessage `json:"ports"`
+		Ports      map[string]json.RawMessage `json:"ports"`
+		Components map[string]struct {
+			Build struct {
+				Kind string `json:"kind"`
+			} `json:"build"`
+		} `json:"components"`
 		Lifecycle struct {
 			Health struct {
 				Endpoints map[string]string `json:"endpoints"`
@@ -241,6 +249,7 @@ func parseServiceManifest(raw []byte) ServiceManifest {
 		return out
 	}
 	_, out.PortsAPI = doc.Ports["api"]
+	out.APIBuildKind = doc.Components["api"].Build.Kind
 	out.HealthAPIPath = strings.TrimSpace(doc.Lifecycle.Health.Endpoints["api"])
 	for _, check := range doc.Lifecycle.Health.Checks {
 		if strings.EqualFold(strings.TrimSpace(check.Type), "http") &&

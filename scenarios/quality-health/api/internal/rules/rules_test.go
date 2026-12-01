@@ -68,6 +68,60 @@ func TestRegistryDerivesSurfaceAndScenarioApplicability(t *testing.T) {
 	require.Equal(t, []string{rules.RuleTestingConfigStrict, rules.RuleMakefileQualityGates, rules.RuleShellSyntaxLint}, ids(scenarioRules))
 }
 
+func TestDangerousPatternsUsesCodeAndCommentSyntax(t *testing.T) {
+	rule, ok := rules.ByID(rules.RuleTSDangerousPatterns)
+	require.True(t, ok)
+	evaluate := func(source string) []rules.Finding {
+		root := t.TempDir()
+		write(t, filepath.Join(root, "src", "sample.ts"), source)
+		return rule.Evaluate(rules.EvalContext{Surface: surfaces.Surface{
+			ID: "ui", Kind: "ui", Language: "typescript", RootPath: root,
+		}})
+	}
+
+	t.Run("detects unsafe casts, non-null assertions, and bare suppressions", func(t *testing.T) {
+		findings := evaluate(`
+import { source as importedSource } from "./source";
+const unsafe = importedSource as any;
+const broad = unsafe as string;
+const required = maybeValue!.name;
+// @ts-ignore
+void unsafe;
+// @ts-expect-error this suppression has a reason
+void unsafe;
+`)
+		require.Len(t, findings, 1)
+		require.Contains(t, findings[0].Evidence, "as any=1")
+		require.Contains(t, findings[0].Evidence, "type assertions=2")
+		require.Contains(t, findings[0].Evidence, "bare TS suppressions=1")
+		require.Contains(t, findings[0].Evidence, "non-null assertions=1")
+	})
+
+	t.Run("ignores comments, strings, import/export aliases, and as const", func(t *testing.T) {
+		findings := evaluate(`
+// Example prose: value as any, value as a string, and item!.
+import { source as importedSource } from "./source";
+export { importedSource as publicSource };
+const message = "value as any and @ts-ignore";
+const queryKey = ["recipes", importedSource] as const;
+const safe = importedSource;
+`)
+		require.Empty(t, findings)
+	})
+
+	t.Run("ignores mapped-type key remapping but preserves value assertions", func(t *testing.T) {
+		mappedType := `type StripSentinels<T> = {
+  [K in keyof T as K extends "secret" ? never : K]: StripSentinels<T[K]>;
+};
+`
+		require.Empty(t, evaluate(mappedType))
+
+		findings := evaluate(mappedType + "const value = input as string;\n")
+		require.Len(t, findings, 1)
+		require.Contains(t, findings[0].Evidence, "type assertions=1")
+	})
+}
+
 func ids(ruleList []rules.Rule) []string {
 	out := make([]string, 0, len(ruleList))
 	for _, rule := range ruleList {

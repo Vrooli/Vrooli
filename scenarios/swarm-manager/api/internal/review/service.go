@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"swarm-manager/internal/agentmanager"
+	"swarm-manager/internal/jsonutil"
 	"swarm-manager/internal/pathutil"
 	"swarm-manager/internal/promptmanager"
 	"swarm-manager/internal/transitionrunner"
@@ -368,12 +369,5 @@ func cloneChangedPaths(changedPathsByScenario map[string][]string) map[string][]
 // MarshalScenarioGCTResults preserves the canonical GCT result projection in
 // the immutable review input without adding a second attachment protocol.
 func MarshalScenarioGCTResults(results map[string]any) string {
-	if len(results) == 0 {
-		return ""
-	}
-	data, err := json.Marshal(results)
-	if err != nil {
-		return ""
-	}
-	return string(data)
+	return jsonutil.MarshalMapToString(results)
 }

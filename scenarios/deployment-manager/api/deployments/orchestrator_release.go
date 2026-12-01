@@ -14,6 +14,7 @@ import (
 	"deployment-manager/profiles"
 	"deployment-manager/readiness"
 	"deployment-manager/releases"
+	pipelinev1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/pipeline"
 )
 
 // RunDeploy drives a release through the same pipeline used by DeployDesktop,
@@ -55,6 +56,7 @@ func (o *Orchestrator) RunDeploy(ctx context.Context, req releases.DeployRequest
 			return nil, err
 		}
 		internal.ExpectedArtifactDigests = candidateArtifactDigests(candidate)
+		internal.AppImageSignatures = candidateAppImageSignatures(candidate)
 	}
 
 	ds := &deployState{
@@ -303,6 +305,23 @@ func candidateArtifactDigests(record *releases.CandidateRecord) map[string]strin
 		digests[artifact.Target.ID] = artifact.Digest
 	}
 	return digests
+}
+
+func candidateAppImageSignatures(record *releases.CandidateRecord) map[string]*pipelinev1.AppImageSignatureIdentity {
+	if record == nil {
+		return nil
+	}
+	var signatures map[string]*pipelinev1.AppImageSignatureIdentity
+	for _, artifact := range record.Candidate.Artifacts {
+		if !strings.EqualFold(artifact.Target.OS, "linux") || !strings.EqualFold(artifact.Target.Format, "appimage") {
+			continue
+		}
+		if signatures == nil {
+			signatures = make(map[string]*pipelinev1.AppImageSignatureIdentity)
+		}
+		signatures[artifact.Target.ID] = &pipelinev1.AppImageSignatureIdentity{Digest: artifact.SignatureDigest, SignerRef: artifact.SignerRef}
+	}
+	return signatures
 }
 
 func releaseStageFailed(ds *deployState) bool {

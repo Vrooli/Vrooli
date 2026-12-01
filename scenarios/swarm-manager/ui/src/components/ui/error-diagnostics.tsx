@@ -13,7 +13,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Check, Copy } from "lucide-react";
-import { Button } from "./button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { selectors } from "../../consts/selectors";
 import { sanitizeErrorMessage, categorizeError, type ErrorCategory } from "../../lib/error-utils";
 import { cn } from "../../lib/utils";
@@ -178,7 +178,7 @@ export function ErrorDiagnostics({
               {resolvedCategory}
             </span>
             <Button
-              variant="outline"
+              variant="ghost" data-swarm-outline="true"
               size="sm"
               className="h-7 gap-1.5 px-2.5 text-xs"
               onClick={handleCopy}

@@ -62,13 +62,13 @@ func (a *App) cmdBacklogResetArtifacts(args []string) error {
 	return nil
 }
 
+// splitCSV preserves the reset-artifacts JSON array shape for blank-only input.
+// Other root commands can use cliutil.ParseCSV directly where nil and empty
+// repeated protobuf fields have the same wire representation.
 func splitCSV(raw string) []string {
-	parts := strings.Split(raw, ",")
-	values := make([]string, 0, len(parts))
-	for _, part := range parts {
-		if value := strings.TrimSpace(part); value != "" {
-			values = append(values, value)
-		}
+	values := cliutil.ParseCSV(raw)
+	if values == nil {
+		return []string{}
 	}
 	return values
 }

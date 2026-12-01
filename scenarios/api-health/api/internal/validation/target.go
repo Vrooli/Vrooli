@@ -14,9 +14,11 @@ const (
 	APIKindAbsent   APIKind = "absent"
 	APIKindDeclared APIKind = "declared"
 	APIKindGo       APIKind = "go"
+	APIKindPython   APIKind = "python"
 )
 
 type ServiceManifest struct {
+	APIBuildKind      string
 	PortsAPI          bool
 	HealthAPIPath     string
 	HealthAPICheck    bool

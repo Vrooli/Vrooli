@@ -140,7 +140,7 @@ Cross-reference: [docs/monetization/catalogs/skus/base/business.md](../../moneti
 
 ## Meta-notes on this roadmap
 
-- **Drift discipline:** goal rows follow the read-time rule in `docs/agent-system/OPERATING_GRAPHS.md` §"State belongs to scenarios; prose holds judgment" — swarm-manager owns goal existence and status; this doc owns theme and positioning only. The `portfolio-manager` heartbeat diff is the sensor; deltas become `goal-portfolio` decisions.
+- **Drift discipline:** goal rows follow the read-time rule in `scenarios/prompt-manager/docs/internal/OPERATING_GRAPHS.md` §"State belongs to scenarios; prose holds judgment" — swarm-manager owns goal existence and status; this doc owns theme and positioning only. The `portfolio-manager` heartbeat diff is the sensor; deltas become `goal-portfolio` decisions.
 - **A new goal's theme is decided at proposal time**, as part of the `goal-proposal` decision. If the theme isn't clear, that's a signal the goal isn't well-scoped.
 - **Themes can shift.** If a theme becomes vestigial, propose retiring it; if a cluster of unthemed goals emerges, propose a new one. Theme boundaries are a tool, not dogma.
 - **Cross-theme dependencies are normal.** The theme tells you why the goal exists; Swarm Manager dependencies tell you what must ship first.

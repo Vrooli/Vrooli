@@ -168,7 +168,7 @@ func scannerPolicyVersion(scanner string) string {
 	case "gitleaks":
 		return "normalize-v2-ignored-info-redacted"
 	case "gosec":
-		return "normalize-v2-high-gates-nolint-aware"
+		return "normalize-v3-high-gates-nolint-historical-source-aware"
 	case "govulncheck":
 		return "normalize-v1-reachable-only"
 	case "pnpm-audit":

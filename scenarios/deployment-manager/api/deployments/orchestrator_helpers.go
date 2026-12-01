@@ -96,6 +96,7 @@ func (o *Orchestrator) publishToDestination(ctx context.Context, profile *profil
 	}
 	pipelineReq.Channel = plan.Channel
 	pipelineReq.DeployConfig = &PublishDeployConfig{
+		AppImageSignatures:      req.AppImageSignatures,
 		ScenarioName:            profile.Scenario,
 		RemoteProfile:           plan.LPBSRemoteProfile,
 		AppKey:                  plan.LPBSAppKey,

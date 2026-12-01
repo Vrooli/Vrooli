@@ -19,6 +19,7 @@ var (
 	exportPattern        = regexp.MustCompile(`(?m)^\s*export\s+(?:default\s+)?(?:async\s+)?(?:function|const|class|type|interface|enum)\s+([A-Za-z_$][\w$]*)`)
 	importPattern        = regexp.MustCompile(`(?m)\bfrom\s*["']([^"']+)["']|\bimport\s*["']([^"']+)["']|\bimport\s*\(\s*["']([^"']+)["']`)
 	contextPattern       = regexp.MustCompile(`\b(createContext|useContext|Provider)\b`)
+	termPattern          = regexp.MustCompile(`[A-Za-z_$][\w$]*`)
 	stringLiteralPattern = regexp.MustCompile(`(?s)//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:(?:\\.)|[^'\\])*'|` + "`[^`]*`")
 	signalPattern        = regexp.MustCompile(`\b(createClient|createScenarioConnectTransport|resolveApiBase|useQuery|useMutation|createContext|useContext|Provider|useEffect|useState|useMemo)\b`)
 )

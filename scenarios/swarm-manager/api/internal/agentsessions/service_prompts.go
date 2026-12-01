@@ -10,6 +10,7 @@ import (
 
 	"swarm-manager/internal/apierr"
 	"swarm-manager/internal/sourceledger"
+	"swarm-manager/internal/stringsx"
 )
 
 // sessionDoctrine is the universal band: byte-identical for every session of
@@ -113,8 +114,8 @@ func (s *Service) relatedWorkSection(ctx context.Context, query string) promptSe
 	b.WriteString("The server retrieved these entries using the operator message as the query. Treat them as orientation, then verify current state before deciding.")
 	for _, entry := range entries {
 		ref := oneLine(entry.Ref)
-		title := truncateRunes(oneLine(entry.Title), contextLimitsForKind(KindMetaOrchestration).MaxSummaryRunes)
-		summary := truncateRunes(oneLine(entry.Summary), contextLimitsForKind(KindMetaOrchestration).MaxSummaryRunes)
+		title := stringsx.TruncateRunes(oneLine(entry.Title), contextLimitsForKind(KindMetaOrchestration).MaxSummaryRunes)
+		summary := stringsx.TruncateRunes(oneLine(entry.Summary), contextLimitsForKind(KindMetaOrchestration).MaxSummaryRunes)
 		fmt.Fprintf(&b, "\n\n<entry%s%s>", attr("ref", ref), attr("title", title))
 		if summary != "" {
 			fmt.Fprintf(&b, "\n%s", html.EscapeString(summary))
@@ -352,17 +353,6 @@ func attr(name, value string) string {
 		return ""
 	}
 	return ` ` + name + `="` + html.EscapeString(trimmed) + `"`
-}
-
-func truncateRunes(value string, max int) string {
-	if max <= 0 {
-		return value
-	}
-	runes := []rune(value)
-	if len(runes) <= max {
-		return value
-	}
-	return string(runes[:max])
 }
 
 // PreviewResult carries an assembled prompt and which builder produced it.

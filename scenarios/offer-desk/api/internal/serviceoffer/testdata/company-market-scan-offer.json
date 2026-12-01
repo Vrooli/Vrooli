@@ -20,7 +20,7 @@
   "proposed_price": { "amount_minor": 4900, "currency": "USD" },
   "delivery": { "target_minutes": 60, "format": "markdown" },
   "verification_promise": "Every material factual claim has a resolving public citation; source dates and unchecked areas are reported.",
-  "refund_rule": "Release the authorization if citation validation fails; refund a captured test order if the delivered report materially misses its stated scope.",
+  "refund_rule": "Release the authorization before capture if verification fails. Post-capture refunds are unavailable in this test flow. The proposed live remedy remains a refund for a delivered report that materially misses its scope, subject to approval.",
   "sample": {
     "path": "company-market-scan.md",
     "sha256": "9eaad98cf6fd2b3e7cf99f7175b1d704345871a60e6b655d265baf6451a0104f",

@@ -343,30 +343,28 @@ func (r *sqliteRepository) PortfolioStats(ctx context.Context, filter PortfolioF
 		eligibilityArgs = append(eligibilityArgs, filter.Scenario, filter.Scenario, filter.ProgramName, filter.ProgramName)
 	}
 	eligibilityQuery := `SELECT COUNT(*),
-		SUM(CASE WHEN program_name != '' AND provenance IN ('1', '2') THEN 1 ELSE 0 END),
-		SUM(CASE WHEN program_name != '' AND provenance = '1' AND caller_identity_verified = 1 AND caller_run_id != '' THEN 1 ELSE 0 END),
-		SUM(CASE WHEN program_name != '' AND provenance = '1' AND caller_identity_verified = 0 AND caller_run_id = '' AND caller_agent_profile = '' AND caller_skill_id = '' AND caller_harness = '' THEN 1 ELSE 0 END),
-		SUM(CASE WHEN program_name != '' AND provenance = '1' AND caller_identity_verified = 0 AND (caller_run_id != '' OR caller_agent_profile != '' OR caller_skill_id != '' OR caller_harness != '') THEN 1 ELSE 0 END),
-		SUM(CASE WHEN program_name != '' AND provenance = '1' AND caller_identity_verified = 1 AND caller_run_id != '' THEN 1 ELSE 0 END),
-		SUM(CASE WHEN program_name != '' AND provenance = '1' AND caller_identity_verified = 1 AND caller_run_id = '' THEN 1 ELSE 0 END),
-		SUM(CASE WHEN program_name = '' THEN 1 ELSE 0 END),
-		SUM(CASE WHEN program_name != '' AND provenance = '3' THEN 1 ELSE 0 END),
-		SUM(CASE WHEN program_name != '' AND provenance = '4' THEN 1 ELSE 0 END),
-		SUM(CASE WHEN program_name != '' AND provenance NOT IN ('1', '2', '3', '4') THEN 1 ELSE 0 END)
+		COUNT(CASE WHEN program_name != '' AND provenance IN ('1', '2') THEN 1 END),
+		COUNT(CASE WHEN program_name != '' AND provenance = '1' AND caller_identity_verified = 1 AND caller_run_id != '' THEN 1 END),
+		COUNT(CASE WHEN program_name != '' AND provenance = '1' AND caller_identity_verified = 0 AND caller_run_id = '' AND caller_agent_profile = '' AND caller_skill_id = '' AND caller_harness = '' THEN 1 END),
+		COUNT(CASE WHEN program_name != '' AND provenance = '1' AND caller_identity_verified = 0 AND (caller_run_id != '' OR caller_agent_profile != '' OR caller_skill_id != '' OR caller_harness != '') THEN 1 END),
+		COUNT(CASE WHEN program_name != '' AND provenance = '1' AND caller_identity_verified = 1 AND caller_run_id != '' THEN 1 END),
+		COUNT(CASE WHEN program_name != '' AND provenance = '1' AND caller_identity_verified = 1 AND caller_run_id = '' THEN 1 END),
+		COUNT(CASE WHEN program_name = '' THEN 1 END),
+		COUNT(CASE WHEN program_name != '' AND provenance = '3' THEN 1 END),
+		COUNT(CASE WHEN program_name != '' AND provenance = '4' THEN 1 END),
+		COUNT(CASE WHEN program_name != '' AND provenance NOT IN ('1', '2', '3', '4') THEN 1 END)
 		FROM programs WHERE ` + strings.Join(eligibilityWhere, " AND ")
-	var absent, presentUnverified, verified, inconsistent, adHoc, test, replay, other sql.NullInt64
+	var adHoc, test, replay, other int64
 	if err := r.db.QueryRowContext(ctx, eligibilityQuery, eligibilityArgs...).Scan(
 		&aggregate.PortfolioRunCount, &aggregate.EligibleRunDenominator, &aggregate.VerifiedAgentRuns,
-		&absent, &presentUnverified, &verified, &inconsistent, &adHoc, &test, &replay, &other,
+		&aggregate.AgentIdentityAbsentRuns, &aggregate.AgentIdentityPresentUnverifiedRuns,
+		&aggregate.AgentIdentityVerifiedRuns, &aggregate.AgentIdentityInconsistentRuns,
+		&adHoc, &test, &replay, &other,
 	); err != nil {
 		return nil, fmt.Errorf("count portfolio eligibility: %w", err)
 	}
-	aggregate.AgentIdentityAbsentRuns = absent.Int64
-	aggregate.AgentIdentityPresentUnverifiedRuns = presentUnverified.Int64
-	aggregate.AgentIdentityVerifiedRuns = verified.Int64
-	aggregate.AgentIdentityInconsistentRuns = inconsistent.Int64
 	aggregate.EligibilityExclusions = map[string]int64{
-		"ad_hoc": adHoc.Int64, "test": test.Int64, "replay": replay.Int64, "unknown_provenance": other.Int64,
+		"ad_hoc": adHoc, "test": test, "replay": replay, "unknown_provenance": other,
 	}
 	return aggregate, nil
 }

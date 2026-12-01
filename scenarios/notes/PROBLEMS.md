@@ -108,35 +108,13 @@ This document tracks known limitations, issues, and areas for future improvement
 
 ---
 
-### Issue #2: CLI Exit Codes
-**Status**: Design decision, not a bug
-**Impact**: Low - CLI usability
-**Severity**: Low - Error handling trade-off
+### Issue #2: CLI Exit Codes — resolved 2026-11-24
 
-**Symptoms**:
-- CLI list command returns exit code 0 even when API unreachable
-- Error messages shown but script continues
-- May confuse automated scripts expecting non-zero exit
-
-**Root Cause**:
-- Shell function returns within function scope
-- Design choice: show error but don't break pipelines
-- User experience prioritized over strict error propagation
-
-**Workaround**:
-- Check CLI output for error messages
-- Use `make status` or `vrooli scenario status notes` for health checks
-- API health endpoint is authoritative source of status
-
-**Technical Details**:
-- cli/notes:51-67 - list_notes function error handling
-- Function returns 1 but doesn't exit main script
-- Shell best practices conflict with CLI UX goals
-
-**Resolution Plan**:
-- Document behavior in CLI help text
-- Add --strict flag for automation use cases
-- Consider separate "notes status" command for health checks
+The former shell `list_notes` path no longer exists. The current Go CLI returns
+folder-list API failures from `App.Run`; `main.go` prints the error and exits 1.
+`TestFolderListPropagatesAPIError` verifies error propagation for an HTTP 500,
+and `GOWORK=off go test ./...` passes in `cli/`. The old exit-code claim is
+retired; no `--strict` mode is needed for this path.
 
 ---
 

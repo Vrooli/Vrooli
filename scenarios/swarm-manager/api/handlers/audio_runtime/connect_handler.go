@@ -1,21 +1,24 @@
-// Package audio_runtime is web-console's per-utterance audio surface
+// Package audio_runtime is Swarm Manager's per-utterance audio surface
 // (transcribe, synthesize, list voices, fetch cache, summarize, playback
 // events). Same-origin from the UI; delegates to audioports.* for
 // inter-scenario calls.
 //
-// Wire proto: packages/proto/schemas/web-console/v1/audio_runtime/audio_runtime.proto.
+// Wire proto: packages/proto/schemas/swarm-manager/v1/audio_runtime/audio_runtime.proto.
 package audio_runtime
 
 import (
 	"context"
 	"errors"
 	"log"
+	"strings"
 
 	"connectrpc.com/connect"
 
+	"swarm-manager/handlers/audioerrors"
 	"swarm-manager/integrations/audiotools"
 	"swarm-manager/internal/audioports"
 
+	audiocommonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/swarm-manager/v1/audio_common"
 	audioruntimev1 "github.com/vrooli/vrooli/packages/proto/gen/go/swarm-manager/v1/audio_runtime"
 )
 
@@ -39,28 +42,6 @@ func NewConnectHandler(d Deps) *connectHandler {
 	return &connectHandler{deps: d}
 }
 
-func mapErr(err error) error {
-	switch {
-	case err == nil:
-		return nil
-	case errors.Is(err, audiotools.ErrTimeout):
-		return connect.NewError(connect.CodeDeadlineExceeded, err)
-	case errors.Is(err, audiotools.ErrUnavailable):
-		return connect.NewError(connect.CodeUnavailable, err)
-	case errors.Is(err, audiotools.ErrFailedPrecondition):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
-	case errors.Is(err, audiotools.ErrInsufficientCredits):
-		return connect.NewError(connect.CodeResourceExhausted, err)
-	case errors.Is(err, audiotools.ErrInvalidArgument):
-		return connect.NewError(connect.CodeInvalidArgument, err)
-	}
-	var connectErr *connect.Error
-	if errors.As(err, &connectErr) {
-		return connectErr
-	}
-	return connect.NewError(connect.CodeInternal, err)
-}
-
 // -----------------------------------------------------------------------------
 // Transcribe
 // -----------------------------------------------------------------------------
@@ -72,15 +53,34 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[au
 	if len(req.Msg.Audio) == 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("audio is required"))
 	}
+	headers := req.Header()
+	providerTier := strings.TrimSpace(headers.Get("X-Audio-Provider-Tier"))
+	providerID := strings.TrimSpace(headers.Get("X-Audio-Provider-ID"))
+	modelID := strings.TrimSpace(headers.Get("X-Audio-Model-ID"))
+	hasRoute := len(headers.Values("X-Audio-Provider-Tier")) > 0 ||
+		len(headers.Values("X-Audio-Provider-ID")) > 0 ||
+		len(headers.Values("X-Audio-Model-ID")) > 0
+	if hasRoute && (providerTier != "local" || modelID == "") {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("retained transcription requires an exact local model"))
+	}
 	out, err := h.deps.STT.Transcribe(ctx, req.Msg.Audio, audioports.STTOptions{
+		Format:                  audioports.AudioFormat(req.Msg.Format),
 		Language:                req.Msg.Language,
 		SkipSpeakerVerification: req.Msg.SkipSpeakerVerification,
 		InitialPrompt:           req.Msg.InitialPrompt,
+		ProviderTier:            providerTier,
+		ProviderID:              providerID,
+		ModelID:                 modelID,
 	})
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
-	return connect.NewResponse(&audioruntimev1.TranscribeResponse{Text: out.Text}), nil
+	return connect.NewResponse(&audioruntimev1.TranscribeResponse{
+		Text:         out.Text,
+		ProviderTier: audiocommonv1.ProviderTier(out.ProviderTier),
+		ProviderId:   out.ProviderID,
+		ModelId:      out.ModelID,
+	}), nil
 }
 
 // -----------------------------------------------------------------------------
@@ -117,7 +117,7 @@ func (h *connectHandler) Synthesize(ctx context.Context, req *connect.Request[au
 		Version:        req.Msg.Version,
 	})
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
 	return connect.NewResponse(&audioruntimev1.SynthesizeResponse{
 		Audio:       out.Audio,
@@ -131,7 +131,7 @@ func (h *connectHandler) ListVoices(ctx context.Context, _ *connect.Request[audi
 	}
 	voices, err := h.deps.TTS.ListVoices(ctx)
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
 	out := make([]*audioruntimev1.Voice, 0, len(voices))
 	for _, v := range voices {
@@ -176,7 +176,7 @@ func (h *connectHandler) RecordPlaybackEvent(ctx context.Context, req *connect.R
 		EventID:   req.Msg.Event.EventId,
 	})
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
 	return connect.NewResponse(&audioruntimev1.RecordPlaybackEventResponse{Status: "ok"}), nil
 }
@@ -212,7 +212,7 @@ func (h *connectHandler) Summarize(ctx context.Context, req *connect.Request[aud
 		TimeoutSeconds: int(req.Msg.TimeoutSeconds),
 	})
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, audioerrors.Map(err)
 	}
 	return connect.NewResponse(&audioruntimev1.SummarizeResponse{
 		Text:         out.Text,

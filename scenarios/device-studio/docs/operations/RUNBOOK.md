@@ -31,7 +31,7 @@ Use owner-managed tool updates and explicit schema migrations; validate active-j
 
 ## Escalation
 
-Report defects at their owning scenario using the report-bug workflow. Preserve exact operation/revision/receipt IDs and safe diagnostics. A missing renderer, provider, account or platform proof is reported distinctly. Human-only release and actual spend/signing configuration remain with their owners.
+Capture defects with `vrooli-memory remember` and name the owning scenario. Preserve exact operation/revision/receipt IDs and safe diagnostics. A missing renderer, provider, account or platform proof is reported distinctly. Human-only release and actual spend/signing configuration remain with their owners.
 
 ## Cross-References
 

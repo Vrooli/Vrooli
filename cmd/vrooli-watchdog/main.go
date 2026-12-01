@@ -1,5 +1,5 @@
-// Command vrooli-watchdog is the portable, report-only decision surface for
-// host pressure. It has no shell or scenario dependency in its sensing path.
+// Command vrooli-watchdog reports host pressure and can request narrowly scoped
+// recovery through native owners. Sensing has no shell or scenario dependency.
 package main
 
 import (
@@ -24,9 +24,11 @@ import (
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/hostinventory"
 	"github.com/vrooli/vrooli/internal/hostpressure"
+	"github.com/vrooli/vrooli/internal/hostsession"
 	"github.com/vrooli/vrooli/internal/operatorstate"
 	"github.com/vrooli/vrooli/internal/process"
 	"github.com/vrooli/vrooli/internal/resources"
+	emergencywatchdog "github.com/vrooli/vrooli/internal/safeguards/emergency-watchdog"
 	"github.com/vrooli/vrooli/internal/setpoint"
 	"github.com/vrooli/vrooli/internal/shell"
 	"github.com/vrooli/vrooli/internal/workloadowner"
@@ -53,8 +55,7 @@ type output struct {
 	NativeInvocationID  string                        `json:"native_invocation_id,omitempty"`
 	Readings            hostpressure.PressureSnapshot `json:"readings"`
 	Findings            []string                      `json:"findings"`
-	// UnitsDown lists the core units the liveness probe found not active on
-	// this run, before the sustain window is applied.
+	// UnitsDown lists confirmed stopped or failed daemons before hysteresis.
 	UnitsDown  []string              `json:"units_down,omitempty"`
 	Actions    []string              `json:"actions,omitempty"`
 	Evidence   map[string][]string   `json:"evidence"`
@@ -63,6 +64,8 @@ type output struct {
 	// Attribution names the parents behind the fork rate; it is present on
 	// every run so a finding's culprit is visible before the sustain fires.
 	Attribution *hostpressure.AttributionReading `json:"attribution,omitempty"`
+
+	sustainedUnitsDown []string
 }
 
 // thresholdSource is the report's view of the setpoint bars the watchdog
@@ -90,6 +93,7 @@ func (t thresholdSource) sustainFor(cell string) time.Duration {
 }
 
 type forkState struct {
+	BootID   string               `json:"boot_id,omitempty"`
 	Counter  hostpressure.Reading `json:"counter"`
 	Captured time.Time            `json:"captured_at"`
 	// Parents is the previous run's process tree (pid, ppid, name only) so
@@ -112,6 +116,7 @@ func main() {
 	fixtures := flag.String("fixtures", "", "read from a captured fixture directory")
 	reportOnly := flag.Bool("report-only", false, "report findings without taking action")
 	requestPressure := flag.Bool("request-pressure", false, "send a bounded floor-pressure request to storage-manager")
+	retryCore := flag.Bool("retry-core-start-limits", false, "request a bounded start of enabled systemd user daemons after start-limit exhaustion")
 	reclaim := flag.Bool("reclaim", false, "reclaim one eligible stranded managed resource (explicit operator action)")
 	version := flag.Bool("version", false, "print the watchdog build version")
 	runtimeHomeContract := flag.Bool("runtime-home-contract", false, "print the compiled runtime-home authority digest without initializing host state")
@@ -143,15 +148,23 @@ func main() {
 		fmt.Fprintln(os.Stderr, "--report-only and --reclaim are mutually exclusive")
 		os.Exit(invalidInvocationExitCode)
 	}
+	if *retryCore && (!*reportOnly || *fixtures != "" || runtime.GOOS != "linux" || os.Geteuid() == 0 || buildinfo.RuntimeHomeSnapshotBase64 == "") {
+		fmt.Fprintln(os.Stderr, "core boot retry requires an installed Linux user watchdog in live report mode")
+		os.Exit(invalidInvocationExitCode)
+	}
 	thresholds := readThresholds()
 	o := output{CapturedAt: time.Now().UTC(), Evidence: map[string][]string{}, Thresholds: thresholds}
 	if *fixtures == "" {
 		stampWatchdogProducer(&o)
-		previous := loadForkState()
+		bootID, statePath := hostsession.CurrentBootID(), forkStatePath()
+		previous := loadForkState(statePath, bootID)
 		o.Readings = hostpressure.Collect(context.Background(), hostpressure.Options{Previous: previous})
-		saveForkState(o.Readings)
+		saveForkState(statePath, bootID, o.Readings)
 		addPressureFindings(&o, thresholds, previous)
 		addLiveWatchdogFindings(&o, thresholds)
+		if *retryCore && len(o.UnitsDown) > 0 {
+			requestCoreBootRetry(&o, thresholds)
+		}
 		addLiveWorkloadFindings(&o, thresholds)
 		// Keep the typed hand-off behind the same durable floor hysteresis as
 		// the report. A one-shot low-space sample must not start recovery work.
@@ -179,7 +192,7 @@ func main() {
 		} else {
 			o.Actions = append(o.Actions, message)
 		}
-		escalateUnitRestarts(&o, thresholds, restartUserUnit)
+		escalateUnitRestarts(&o, thresholds, startDownCoreUnit)
 	}
 	// A fixture run is a rehearsal: it must never replace the host's live
 	// report, which the autoheal sink reads as the truth about this host.
@@ -188,6 +201,27 @@ func main() {
 	}
 	data, _ := json.MarshalIndent(o, "", "  ")
 	fmt.Println(string(data))
+}
+
+func requestCoreBootRetry(o *output, thresholds thresholdSource) {
+	if cpu, known := o.Readings.CPUPressure.Number(); known && cpu >= thresholds.CPUPressurePercent {
+		o.Evidence["core-boot-retry"] = []string{"deferred by CPU saturation"}
+		return
+	}
+	home, err := config.HomeDir()
+	if err != nil {
+		add(o, "core-boot-retry", err.Error(), nil)
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+	requested, err := emergencywatchdog.RetryCoreStartLimits(ctx, home)
+	for _, unit := range requested {
+		o.Actions = append(o.Actions, "queued start of "+unit+" after systemd start-limit exhaustion")
+	}
+	if err != nil {
+		add(o, "core-boot-retry", err.Error(), nil)
+	}
 }
 
 func stampWatchdogProducer(o *output) {
@@ -550,22 +584,34 @@ func addLiveWatchdogFindings(o *output, thresholds thresholdSource) {
 		add(o, "disk-space", fmt.Sprintf("%d MB available is below the %d MB emergency floor", available, maxDiskFloorMB), []string{"statfs:" + watchMount(), fmt.Sprintf("used_percent=%.1f", used)})
 	}
 
-	var down []string
+	addUnitLivenessFindings(o, thresholds, readCoreUnitState)
+}
+
+func addUnitLivenessFindings(o *output, thresholds thresholdSource, probe func(string) (platformgo.ServiceState, string)) {
+	var sustained, sustainedEvidence []string
 	for _, unit := range declaredUnits() {
-		if active, evidence := unitActive(unit); !active && !strings.Contains(evidence, "unread") {
-			down = append(down, unit+" ("+evidence+")")
+		state, evidence := probe(unit)
+		down := state == platformgo.ServiceStateStopped || state == platformgo.ServiceStateFailed
+		if down {
 			o.UnitsDown = append(o.UnitsDown, unit)
 		}
-	}
-	if len(down) > 0 && sustainedFailure("last-fail", true, defaultUnitSustain*time.Second) {
-		reason := "declared units are not active: " + strings.Join(down, ", ")
-		if cpu, ok := o.Readings.CPUPressure.Number(); ok && cpu >= thresholds.CPUPressurePercent {
-			reason += "; escalation held by CPU saturation brake"
+		if state == platformgo.ServiceStateUnknown {
+			add(o, "unit-liveness-unread", unit+": "+evidence, []string{unit})
 		}
-		add(o, "unit-liveness", reason, []string{"declared units: " + strings.Join(declaredUnits(), ", ")})
-	} else if len(down) == 0 {
-		_ = sustainedFailure("last-fail", false, defaultUnitSustain*time.Second)
+		if sustainedFailure("last-fail-"+unit, down, defaultUnitSustain*time.Second) {
+			sustained = append(sustained, unit)
+			sustainedEvidence = append(sustainedEvidence, unit+": "+evidence)
+		}
 	}
+	if len(sustained) == 0 {
+		return
+	}
+	o.sustainedUnitsDown = sustained
+	reason := "declared units are not active: " + strings.Join(sustained, ", ")
+	if cpu, ok := o.Readings.CPUPressure.Number(); ok && cpu >= thresholds.CPUPressurePercent {
+		reason += "; escalation held by CPU saturation brake"
+	}
+	add(o, "unit-liveness", reason, sustainedEvidence)
 }
 
 func watchMount() string {
@@ -575,71 +621,68 @@ func watchMount() string {
 	return "/"
 }
 
-// declaredUnits are the long-lived core units this watchdog keeps alive; it
-// never lists itself.
+// declaredUnits selects the daemon identities in the local service manager.
 func declaredUnits() []string {
-	return platformgo.CoreDaemonUnits()
+	var names []string
+	for _, unit := range platformgo.CoreUnits() {
+		if name := unit.NativeName(runtime.GOOS); unit.Kind == platformgo.KindDaemon && name != "" {
+			names = append(names, name)
+		}
+	}
+	return names
 }
 
-func unitActive(unit string) (bool, string) {
+func readCoreUnitState(unit string) (platformgo.ServiceState, string) {
+	if runtime.GOOS != "linux" {
+		result, err := platformgo.NativeServiceStatus(platformgo.NativeServiceOptions{Name: unit, User: true, Kind: platformgo.KindDaemon})
+		if err != nil {
+			return platformgo.ServiceStateUnknown, err.Error()
+		}
+		return result.State, result.Evidence.Source + " " + result.Evidence.RawState
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), unitProbeTimeout)
 	defer cancel()
-	switch current := strings.ToLower(runtimeGOOS()); current {
-	case "linux":
-		cmd := shell.NewCommandContext(ctx, "systemctl", "--user", "is-active", unit)
-		out, err := cmd.CombinedOutput()
-		state := strings.TrimSpace(strings.ToLower(string(out)))
-		if err == nil && state == "active" {
-			return true, "systemctl --user is-active active"
-		}
-		switch state {
-		case "inactive", "failed", "deactivating", "activating", "unknown", "not-found":
-			return false, "systemctl --user is-active " + state
-		}
-		return false, "systemctl --user is-active unread: " + strings.TrimSpace(state)
-	case "darwin":
-		uid := strconv.Itoa(os.Getuid())
-		for _, domain := range []string{"gui/" + uid, "user/" + uid} {
-			if err := shell.NewCommandContext(ctx, "launchctl", "print", domain+"/"+strings.TrimSuffix(unit, ".service")).Run(); err == nil {
-				return true, "launchctl print " + domain
-			}
-		}
-		return false, "launchctl print unread"
-	case "windows":
-		if err := shell.NewCommandContext(ctx, "sc.exe", "query", unit).Run(); err != nil {
-			return false, "sc.exe query unread"
-		}
-		return true, "sc.exe query"
+	out, err := shell.NewCommandContext(ctx, "systemctl", "--user", "is-active", unit).CombinedOutput()
+	state := strings.TrimSpace(string(out))
+	switch {
+	case err == nil && state == "active":
+		return platformgo.ServiceStateRunning, state
+	case state == "inactive":
+		return platformgo.ServiceStateStopped, state
+	case state == "failed":
+		return platformgo.ServiceStateFailed, state
+	case state == "activating" || state == "deactivating" || state == "reloading":
+		// The manager already has a lifecycle transition in progress.
+		return platformgo.ServiceState(state), state
 	default:
-		return false, "platform scheduler unsupported"
+		return platformgo.ServiceStateUnknown, "systemctl --user is-active: " + state
 	}
 }
-
-// runtimeGOOS is a variable seam so unit liveness can be tested without
-// pretending a Linux test process is running launchd or Task Scheduler.
-var runtimeGOOS = func() string { return runtime.GOOS }
 
 func forkStatePath() string {
 	return watchdogStatePath("vrooli-watchdog-fork-state.json", "watchdog-fork-state.json")
 }
 
-func loadForkState() *hostpressure.PressureSnapshot {
-	b, err := os.ReadFile(forkStatePath())
+func loadForkState(path, bootID string) *hostpressure.PressureSnapshot {
+	if bootID == "" {
+		return nil
+	}
+	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil
 	}
 	var state forkState
-	if json.Unmarshal(b, &state) != nil || state.Captured.IsZero() || state.Counter.State != hostpressure.Read {
+	if json.Unmarshal(b, &state) != nil || state.BootID != bootID || state.Captured.IsZero() || state.Counter.State != hostpressure.Read {
 		return nil
 	}
 	return &hostpressure.PressureSnapshot{CapturedAt: state.Captured, ForkCounter: state.Counter, Processes: state.Parents}
 }
 
-func saveForkState(snapshot hostpressure.PressureSnapshot) {
-	if snapshot.ForkCounter.State != hostpressure.Read || snapshot.CapturedAt.IsZero() {
+func saveForkState(path, bootID string, snapshot hostpressure.PressureSnapshot) {
+	if bootID == "" || snapshot.ForkCounter.State != hostpressure.Read || snapshot.CapturedAt.IsZero() {
 		return
 	}
-	path := forkStatePath()
 	if err := os.MkdirAll(filepath.Dir(path), mndMainNumberOctal700); err != nil {
 		return
 	}
@@ -647,7 +690,7 @@ func saveForkState(snapshot hostpressure.PressureSnapshot) {
 	for _, p := range snapshot.Processes {
 		parents = append(parents, hostpressure.Process{PID: p.PID, PPID: p.PPID, Name: p.Name})
 	}
-	b, err := json.Marshal(forkState{Counter: snapshot.ForkCounter, Captured: snapshot.CapturedAt, Parents: parents})
+	b, err := json.Marshal(forkState{BootID: bootID, Counter: snapshot.ForkCounter, Captured: snapshot.CapturedAt, Parents: parents})
 	if err != nil {
 		return
 	}
@@ -959,58 +1002,37 @@ func resolveWatchdogRoot() (string, error) {
 	return "", fmt.Errorf("repo root not found; tried %s", strings.Join(tried, ", "))
 }
 
-// escalateUnitRestarts is the unit-restart escalation the retired shell
-// script carried (the "ESCALATING" branch): once the liveness finding has
-// sustained past its window, restart each down core unit through the user
-// manager. It runs only behind --reclaim, the explicit operator action, and
-// it holds under the same CPU saturation brake as every other restart: a
-// restart that cannot schedule adds load to a load problem.
-func escalateUnitRestarts(o *output, thresholds thresholdSource, restart func(unit string) error) {
-	if !hasFinding(*o, "unit-liveness") || len(o.UnitsDown) == 0 {
+// escalateUnitRestarts acts only in explicit operator reclaim mode, after a
+// single daemon has been observed down for its own sustain window.
+func escalateUnitRestarts(o *output, thresholds thresholdSource, start func(unit string) error) {
+	if len(o.sustainedUnitsDown) == 0 {
 		return
 	}
 	if cpu, ok := o.Readings.CPUPressure.Number(); ok && cpu >= thresholds.CPUPressurePercent {
-		add(o, "unit-restart", fmt.Sprintf("restart of %s held: CPU pressure %.1f%% meets or exceeds the SB14 bar", strings.Join(o.UnitsDown, ", "), cpu), []string{o.Readings.CPUPressure.Provenance})
+		add(o, "unit-restart", fmt.Sprintf("start of %s held: CPU pressure %.1f%% meets or exceeds the SB14 bar", strings.Join(o.sustainedUnitsDown, ", "), cpu), []string{o.Readings.CPUPressure.Provenance})
 		return
 	}
-	for _, unit := range o.UnitsDown {
-		if err := restart(unit); err != nil {
-			add(o, "unit-restart", "restart of "+unit+" failed: "+err.Error(), []string{"systemctl --user restart " + unit})
+	for _, unit := range o.sustainedUnitsDown {
+		if err := start(unit); err != nil {
+			add(o, "unit-restart", "start of "+unit+" failed: "+err.Error(), []string{unit})
 			continue
 		}
-		o.Actions = append(o.Actions, "restarted "+unit+" after sustained liveness failure")
+		o.Actions = append(o.Actions, "requested start of "+unit+" after sustained liveness failure")
+		_ = sustainedFailure("last-fail-"+unit, false, defaultUnitSustain*time.Second)
 	}
-	// The window restarts from this action, as the script's rm of the
-	// last-fail marker did; a unit that dies again accrues a fresh window.
-	_ = sustainedFailure("last-fail", false, defaultUnitSustain*time.Second)
 }
 
-// restartUserUnit restarts one core unit through the platform's user manager.
-func restartUserUnit(unit string) error {
+// Starting without forcing a restart preserves a daemon that the scheduler
+// recovered between the sample and this request.
+func startDownCoreUnit(unit string) error {
+	if runtime.GOOS != "linux" {
+		return platformgo.StartNativeService(platformgo.NativeServiceOptions{Name: unit, User: true, Kind: platformgo.KindDaemon})
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), unitProbeTimeout)
 	defer cancel()
-	switch strings.ToLower(runtimeGOOS()) {
-	case "linux":
-		out, err := shell.NewCommandContext(ctx, "systemctl", "--user", "restart", unit).CombinedOutput()
-		if err != nil {
-			return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
-		}
-		return nil
-	case "darwin":
-		uid := strconv.Itoa(os.Getuid())
-		label := strings.TrimSuffix(unit, ".service")
-		out, err := shell.NewCommandContext(ctx, "launchctl", "kickstart", "-k", "gui/"+uid+"/"+label).CombinedOutput()
-		if err != nil {
-			return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
-		}
-		return nil
-	case "windows":
-		out, err := shell.NewCommandContext(ctx, "sc.exe", "start", unit).CombinedOutput()
-		if err != nil {
-			return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
-		}
-		return nil
-	default:
-		return fmt.Errorf("platform scheduler unsupported")
+	out, err := shell.NewCommandContext(ctx, "systemctl", "--user", "start", unit).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
 	}
+	return nil
 }

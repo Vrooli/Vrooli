@@ -2,7 +2,6 @@ package audio_runtime
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -10,6 +9,7 @@ import (
 	"swarm-manager/integrations/audiotools"
 	"swarm-manager/internal/audioports"
 
+	audiocommonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/swarm-manager/v1/audio_common"
 	audioruntimev1 "github.com/vrooli/vrooli/packages/proto/gen/go/swarm-manager/v1/audio_runtime"
 )
 
@@ -141,10 +141,14 @@ func TestTranscribe_EmptyAudio(t *testing.T) {
 }
 
 func TestTranscribe_HappyPath(t *testing.T) {
-	stt := &fakeSTT{result: audioports.STTResult{Text: "hello world"}}
+	stt := &fakeSTT{result: audioports.STTResult{
+		Text: "hello world", ProviderTier: audioports.ProviderTierLocal,
+		ProviderID: "whisper-stt", ModelID: "whisper-small",
+	}}
 	h := NewConnectHandler(Deps{STT: stt})
 	resp, err := h.Transcribe(context.Background(), connect.NewRequest(&audioruntimev1.TranscribeRequest{
 		Audio:                   []byte("abc"),
+		Format:                  audiocommonv1.AudioFormat_AUDIO_FORMAT_WEBM,
 		Language:                "en",
 		SkipSpeakerVerification: true,
 		InitialPrompt:           "prompt",
@@ -152,15 +156,45 @@ func TestTranscribe_HappyPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if resp.Msg.Text != "hello world" {
-		t.Errorf("Text = %q, want %q", resp.Msg.Text, "hello world")
+	if resp.Msg.GetText() != "hello world" || resp.Msg.GetProviderTier() != audiocommonv1.ProviderTier_PROVIDER_TIER_LOCAL || resp.Msg.GetProviderId() != "whisper-stt" || resp.Msg.GetModelId() != "whisper-small" {
+		t.Errorf("observed transcription result = %v", resp.Msg)
 	}
 	// Verify options were threaded through.
 	if string(stt.gotAudio) != "abc" {
 		t.Errorf("gotAudio = %q", stt.gotAudio)
 	}
-	if stt.gotOpts.Language != "en" || !stt.gotOpts.SkipSpeakerVerification || stt.gotOpts.InitialPrompt != "prompt" {
+	if stt.gotOpts.Format != audioports.AudioFormatWebM || stt.gotOpts.Language != "en" || !stt.gotOpts.SkipSpeakerVerification || stt.gotOpts.InitialPrompt != "prompt" {
 		t.Errorf("opts not threaded: %+v", stt.gotOpts)
+	}
+}
+
+func TestTranscribe_PreservesSelectedRouteHeaders(t *testing.T) {
+	stt := &fakeSTT{result: audioports.STTResult{Text: "hello world"}}
+	h := NewConnectHandler(Deps{STT: stt})
+	req := connect.NewRequest(&audioruntimev1.TranscribeRequest{Audio: []byte("abc")})
+	req.Header().Set("X-Audio-Provider-Tier", "local")
+	req.Header().Set("X-Audio-Provider-ID", "sherpa")
+	req.Header().Set("X-Audio-Model-ID", "sherpa-onnx-zipformer-en-2023-06-26")
+	if _, err := h.Transcribe(context.Background(), req); err != nil {
+		t.Fatalf("Transcribe: %v", err)
+	}
+	if stt.gotOpts.ProviderTier != "local" || stt.gotOpts.ProviderID != "sherpa" || stt.gotOpts.ModelID != "sherpa-onnx-zipformer-en-2023-06-26" {
+		t.Fatalf("route headers not threaded exactly: %+v", stt.gotOpts)
+	}
+}
+
+func TestTranscribe_RejectsUnusableRetainedRoutesBeforeSendingAudio(t *testing.T) {
+	for _, route := range []struct{ tier, model string }{{"local", " "}, {"byok", "whisper-small"}, {"", "whisper-small"}, {"", ""}} {
+		stt := &fakeSTT{}
+		h := NewConnectHandler(Deps{STT: stt})
+		req := connect.NewRequest(&audioruntimev1.TranscribeRequest{Audio: []byte("retained")})
+		req.Header().Set("X-Audio-Provider-Tier", route.tier)
+		req.Header().Set("X-Audio-Model-ID", route.model)
+		_, err := h.Transcribe(context.Background(), req)
+		assertCode(t, err, connect.CodeInvalidArgument)
+		if stt.gotAudio != nil {
+			t.Fatalf("submitted retained audio with an unusable route: %+v", route)
+		}
 	}
 }
 
@@ -387,39 +421,4 @@ func TestSummarize_ErrorMapping(t *testing.T) {
 	h := NewConnectHandler(Deps{Summ: &fakeSummarizer{err: audiotools.ErrInvalidArgument}})
 	_, err := h.Summarize(context.Background(), connect.NewRequest(&audioruntimev1.SummarizeRequest{Text: "x"}))
 	assertCode(t, err, connect.CodeInvalidArgument)
-}
-
-// -----------------------------------------------------------------------------
-// mapErr
-// -----------------------------------------------------------------------------
-
-func TestMapErr(t *testing.T) {
-	if mapErr(nil) != nil {
-		t.Errorf("mapErr(nil) should be nil")
-	}
-
-	cases := []struct {
-		name string
-		in   error
-		want connect.Code
-	}{
-		{"timeout", audiotools.ErrTimeout, connect.CodeDeadlineExceeded},
-		{"unavailable", audiotools.ErrUnavailable, connect.CodeUnavailable},
-		{"failedprecondition", audiotools.ErrFailedPrecondition, connect.CodeFailedPrecondition},
-		{"insufficientcredits", audiotools.ErrInsufficientCredits, connect.CodeResourceExhausted},
-		{"invalidargument", audiotools.ErrInvalidArgument, connect.CodeInvalidArgument},
-		{"plain", errors.New("boom"), connect.CodeInternal},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			assertCode(t, mapErr(tc.in), tc.want)
-		})
-	}
-
-	// A pre-wrapped *connect.Error passes through unchanged.
-	wrapped := connect.NewError(connect.CodeNotFound, errors.New("missing"))
-	got := mapErr(wrapped)
-	if connect.CodeOf(got) != connect.CodeNotFound {
-		t.Errorf("pre-wrapped connect error not passed through: %v", got)
-	}
 }

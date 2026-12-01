@@ -5,8 +5,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { AutoFilerStatusResponse } from "@vrooli/proto-types/swarm-manager/v1/api/backlog_pb";
 import { RefreshCw } from "lucide-react";
-import { Card } from "../ui/card";
-import { Button } from "../ui/button";
+import { Card } from "../ui/card-adapter";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { Input } from "../ui/input";
 import { selectors } from "../../consts/selectors";
 import { DEFAULT_SETTINGS } from "../../services/settings-service";
@@ -403,7 +403,7 @@ export function ExecutionTab({ form, patch, policyProjection }: ExecutionTabProp
                 <Button
                   type="button"
                   size="sm"
-                  variant="outline"
+                  variant="ghost" data-swarm-outline="true"
                   onClick={() => void handleRunAutoFilerNow()}
                   disabled={autoFilerRunPending}
                 >

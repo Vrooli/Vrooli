@@ -82,7 +82,12 @@ type ProfileRepository interface {
 // ActivateBatch validates and activates an entire scenario reload atomically;
 // a failed reload therefore leaves every previously active revision intact.
 type WorkflowRepository interface {
-	ActivateBatch(ctx context.Context, revisions []*domain.WorkflowRevision) error
+	// requireInactive names revisions permitted only when they have no active
+	// predecessor. The check runs in the same transaction as the batch.
+	ActivateBatch(ctx context.Context, revisions []*domain.WorkflowRevision, requireInactive ...string) error
+	// ActivateReplacing applies one revision only while the reviewed active
+	// digest is still current. The replacement itself may already be active.
+	ActivateReplacing(ctx context.Context, revision *domain.WorkflowRevision, expectedActiveDigest string) error
 	GetActive(ctx context.Context, owner, key string) (*domain.WorkflowRevision, error)
 	GetByDigest(ctx context.Context, digest string) (*domain.WorkflowRevision, error)
 	List(ctx context.Context, owner, key string, filter ListFilter) ([]*domain.WorkflowRevision, error)

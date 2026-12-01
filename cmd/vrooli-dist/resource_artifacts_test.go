@@ -164,6 +164,14 @@ func TestComposedAcquisitionIsDeterministicAndNamesUnavailableStep(t *testing.T)
 	}
 	archiveBytesA := buildArchive("bin/a", "alpha")
 	archiveBytesB := buildArchive("lib/b", "beta")
+	resourceRoot := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(resourceRoot, "server"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	localContents := []byte("gamma")
+	if err := os.WriteFile(filepath.Join(resourceRoot, "server", "server.py"), localContents, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		value := archiveBytesA
 		if r.URL.Path == "/b" {
@@ -176,12 +184,19 @@ func TestComposedAcquisitionIsDeterministicAndNamesUnavailableStep(t *testing.T)
 	target := binaryfetch.AcquisitionTarget{Layout: "dir", ArtifactSHA256: strings.Repeat("0", 64), Compose: []binaryfetch.ComposeStep{
 		{Role: "first", Kind: "url", Dest: "one", URL: server.URL + "/a", SHA256: digest(archiveBytesA), Archive: "tar.gz"},
 		{Role: "second", Kind: "url", Dest: "two", URL: server.URL + "/b", SHA256: digest(archiveBytesB), Archive: "tar.gz"},
+		{Role: "application", Kind: "local", Dest: "source/server.py", Source: "server/server.py"},
 	}}
+	wantLocalDigest := sha256.Sum256(localContents)
+	wantLocalDigestHex := hex.EncodeToString(wantLocalDigest[:])
 	first, second := t.TempDir(), t.TempDir()
 	requireCompose := func(root string) string {
 		t.Helper()
-		if err := composeAcquisitionTarget(context.Background(), target, t.TempDir(), root, resourcedeployment.Platform{OS: "linux", Arch: "amd64"}); err != nil {
+		if err := composeAcquisitionTarget(context.Background(), target, resourceRoot, root, resourcedeployment.Platform{OS: "linux", Arch: "amd64"}); err != nil {
 			t.Fatal(err)
+		}
+		composeManifest, err := os.ReadFile(filepath.Join(root, ".vrooli-compose-manifest.json"))
+		if err != nil || !strings.Contains(string(composeManifest), wantLocalDigestHex) {
+			t.Fatalf("compose manifest omitted local source digest %s: %s (%v)", wantLocalDigestHex, composeManifest, err)
 		}
 		digest, err := binaryfetch.TreeDigest(root)
 		if err != nil {
@@ -199,6 +214,101 @@ func TestComposedAcquisitionIsDeterministicAndNamesUnavailableStep(t *testing.T)
 	var stepErr *ComposeStepError
 	if !errors.As(err, &stepErr) || stepErr.Role != "missing" {
 		t.Fatalf("compose error = %v", err)
+	}
+}
+
+func TestLocalComposeCopiesRegularFilesAndRejectsUnsafePaths(t *testing.T) {
+	resourceRoot := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(resourceRoot, "server"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(resourceRoot, "server", "server.py"), []byte("print('ready')\n"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	artifactRoot := t.TempDir()
+	step := binaryfetch.ComposeStep{Role: "application", Kind: "local", Source: "server/server.py", Dest: "source/server.py"}
+	if err := runComposeStep(context.Background(), step, resourceRoot, artifactRoot, resourcedeployment.Platform{OS: "linux", Arch: "amd64"}); err != nil {
+		t.Fatal(err)
+	}
+	stagedPath := filepath.Join(artifactRoot, "source", "server.py")
+	contents, err := os.ReadFile(stagedPath)
+	if err != nil || string(contents) != "print('ready')\n" {
+		t.Fatalf("staged local file = %q, %v", contents, err)
+	}
+	info, err := os.Stat(stagedPath)
+	if err != nil || info.Mode().Perm() != 0o640 {
+		t.Fatalf("staged local mode = %v, %v", info, err)
+	}
+	if err := runComposeStep(context.Background(), step, resourceRoot, artifactRoot, resourcedeployment.Platform{OS: "linux", Arch: "amd64"}); err == nil {
+		t.Fatal("local compose overwrote an existing destination")
+	}
+
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(artifactRoot, "escape")); err != nil {
+		t.Fatal(err)
+	}
+	unsafeDestination := step
+	unsafeDestination.Dest = "escape/server.py"
+	if err := runComposeStep(context.Background(), unsafeDestination, resourceRoot, artifactRoot, resourcedeployment.Platform{OS: "linux", Arch: "amd64"}); err == nil {
+		t.Fatal("local compose followed a destination symlink outside the artifact root")
+	}
+	if _, err := os.Stat(filepath.Join(outside, "server.py")); !os.IsNotExist(err) {
+		t.Fatalf("unsafe destination was written: %v", err)
+	}
+
+	outsideSource := filepath.Join(t.TempDir(), "outside.py")
+	if err := os.WriteFile(outsideSource, []byte("unsafe"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outsideSource, filepath.Join(resourceRoot, "server", "outside.py")); err != nil {
+		t.Fatal(err)
+	}
+	unsafeSource := step
+	unsafeSource.Source = "server/outside.py"
+	unsafeSource.Dest = "source/outside.py"
+	if err := runComposeStep(context.Background(), unsafeSource, resourceRoot, artifactRoot, resourcedeployment.Platform{OS: "linux", Arch: "amd64"}); err == nil {
+		t.Fatal("local compose accepted a symlink source")
+	}
+}
+
+func TestResourceArtifactCacheIncludesLocalComposeSourceDigest(t *testing.T) {
+	resourceRoot := t.TempDir()
+	for _, dir := range []string{"cli", "server"} {
+		if err := os.MkdirAll(filepath.Join(resourceRoot, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(resourceRoot, "resource.json"), []byte(`{"name":"fixture"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	localSource := filepath.Join(resourceRoot, "server", "server.py")
+	if err := os.WriteFile(localSource, []byte("version one"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	acquisition := &resourcedeployment.ManagedService{Acquisition: &binaryfetch.Acquisition{Kind: "composed", Targets: []binaryfetch.AcquisitionTarget{{When: map[string]string{"os": "linux", "arch": "amd64"}, Compose: []binaryfetch.ComposeStep{{Role: "application", Kind: "local", Source: "server/server.py", Dest: "source/server.py"}}}}}}
+	target := resourceBuildTarget{Resource: "fixture", Platform: resourcedeployment.Platform{OS: "linux", Arch: "amd64"}, Module: "cli", Driver: "test", Manifest: resourceArtifactManifest{Name: "fixture", ManagedService: acquisition}}
+	cacheRoot, outputRoot := filepath.Join(t.TempDir(), "cache"), t.TempDir()
+	builds := 0
+	build := func(_ context.Context, _ string, staging string, _ resourceBuildTarget) error {
+		builds++
+		return os.WriteFile(filepath.Join(staging, "artifact.bin"), []byte("test artifact"), 0o644)
+	}
+	for range 2 {
+		if _, err := stageResourceTargetCachedWithBuilder(context.Background(), resourceRoot, outputRoot, cacheRoot, target, build); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if builds != 1 {
+		t.Fatalf("unchanged local source caused %d builds, want cache hit", builds)
+	}
+	if err := os.WriteFile(localSource, []byte("version two"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stageResourceTargetCachedWithBuilder(context.Background(), resourceRoot, outputRoot, cacheRoot, target, build); err != nil {
+		t.Fatal(err)
+	}
+	if builds != 2 {
+		t.Fatalf("changed local source reused stale cache; builds=%d", builds)
 	}
 }
 

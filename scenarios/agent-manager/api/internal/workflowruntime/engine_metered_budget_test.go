@@ -75,6 +75,60 @@ func TestMeteredStopSurvivesRestartAndSettlesOvershootOnce(t *testing.T) {
 	}
 }
 
+func TestMeteredProtectedWorkerSettlesAfterRacingStopWithNoTypedResult(t *testing.T) {
+	for _, mode := range []string{"retained stop intent", "overrun at first settled read", "wall limit while awaiting result"} {
+		t.Run(mode, func(t *testing.T) {
+			d := budgetAdmissionDefinition()
+			d.Budgets.Enforcement, d.Budgets.MaxTokens = domain.WorkflowBudgetMeteredCancellation, 100000
+			zero := 0
+			d.Nodes[0].Run.ResultSpec = &domain.ResultSpec{Kind: domain.ResultSpecKindJSONSchema, SchemaRepairAttempts: &zero}
+			e, _, fake := testEngine(t, d)
+			c := &meteredChildren{fakeChildren: fake, stopError: errors.New("run lifecycle changed during stop")}
+			e.Children = c
+			now := time.Now()
+			e.Now = func() time.Time { return now }
+			x, err := e.Start(t.Context(), revision(d), json.RawMessage(`{}`), mode)
+			if err != nil {
+				t.Fatal(err)
+			}
+			mustAdvance(t, e, x.ID)
+			mustAdvance(t, e, x.ID)
+			id := fake.requests[0].runID
+			state := fake.states[id]
+			wantStops := 0
+			if mode == "retained stop intent" {
+				state.Tokens, state.TokensKnown = 100000, true
+				fake.states[id] = state
+				if _, err = e.Advance(t.Context(), x.ID); err == nil {
+					t.Fatal("missing stop race")
+				}
+				wantStops = 1
+			}
+			state.WorkerSettled, state.TokensKnown, state.ChargeMeasured = true, true, true
+			state.Tokens = 113278
+			wantBudget := "tokens"
+			if mode == "wall limit while awaiting result" {
+				state.Tokens = 1000
+				fake.states[id] = state
+				if got := mustAdvance(t, e, x.ID); got.Status != domain.WorkflowExecutionWaiting || c.stops != 0 {
+					t.Fatalf("within-budget run did not retain its typed-result wait: %+v", got)
+				}
+				now = now.Add(time.Duration(d.Budgets.WallTimeSeconds) * time.Second)
+				wantBudget = "wall_time"
+			}
+			fake.states[id] = state
+			settled := mustAdvance(t, e, x.ID)
+			if settled.Status != domain.WorkflowExecutionBudgetExhausted || settled.TerminalReason == nil || settled.TerminalReason.BudgetName != wantBudget ||
+				settled.BudgetUsage.Tokens != state.Tokens || !settled.BudgetUsage.AccountingComplete || c.stops != wantStops || len(fake.requests) != 1 {
+				t.Fatalf("unexpected settlement: execution=%+v reason=%+v stops=%d requests=%d", settled, settled.TerminalReason, c.stops, len(fake.requests))
+			}
+			if again := mustAdvance(t, e, x.ID); again.Version != settled.Version || again.BudgetUsage != settled.BudgetUsage {
+				t.Fatalf("settlement replay changed accounting: %+v", again)
+			}
+		})
+	}
+}
+
 func TestMeteredWallDeadlineWaitsForKnownFinalUsage(t *testing.T) {
 	d := budgetAdmissionDefinition()
 	d.Budgets.Enforcement = domain.WorkflowBudgetMeteredCancellation
@@ -182,7 +236,7 @@ func TestMeteredOperatorCancellationWaitsForTerminalAccounting(t *testing.T) {
 	}
 	id := fake.requests[0].runID
 	state := fake.states[id]
-	state.Terminal, state.TokensKnown, state.Tokens = true, true, 123
+	state.WorkerSettled, state.TokensKnown, state.Tokens = true, true, 123
 	fake.states[id] = state
 	settled, err := e.RecordCleanupDisposition(ctx, x.ID, 1, 0, nil)
 	if err != nil || settled.Status != domain.WorkflowExecutionCancelled || settled.BudgetUsage.Tokens != 123 {

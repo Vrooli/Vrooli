@@ -1,6 +1,6 @@
 import { Target } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Button } from "../components/ui/button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 import { LoadingResourceCard } from "../components/ui/LoadingStates";
 import { HelpDialog } from "../components/ui/HelpDialog";
 import { classificationTone } from "../lib/constants";
@@ -81,11 +81,11 @@ const ResourceCard = ({ resource, onOpenResource }: { resource: ResourceInsight;
         </p>
       </div>
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         className="text-[10px] uppercase tracking-[0.2em]"
         onClick={() => onOpenResource(resource.resource_name)}
-      >
+       style={({ background: "transparent" })}>
         Manage
       </Button>
     </div>
@@ -171,7 +171,7 @@ export const ResourceWorkbench = ({ resourceInsights, resourceStatuses, isLoadin
               view full list to confirm coverage.
             </p>
           </div>
-          <Button variant="outline" size="sm" onClick={() => setShowAllResources((value) => !value)}>
+          <Button variant="secondary" size="sm" onClick={() => setShowAllResources((value) => !value)} style={({ background: "transparent" })}>
             {showAllResources ? "Hide" : "Show"} all resources
           </Button>
         </div>

@@ -20,6 +20,18 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
+func TestMarshalScenarioGCTResultsUsesAttachmentMapContract(t *testing.T) {
+	if got := MarshalScenarioGCTResults(nil); got != "" {
+		t.Fatalf("nil results = %q, want empty string", got)
+	}
+	if got := MarshalScenarioGCTResults(map[string]any{"count": 2}); got != `{"count":2}` {
+		t.Fatalf("valid results = %q, want compact JSON", got)
+	}
+	if got := MarshalScenarioGCTResults(map[string]any{"invalid": make(chan int)}); got != "" {
+		t.Fatalf("unencodable results = %q, want empty string", got)
+	}
+}
+
 // capturingSpawner supplies agent availability and run inspection for workflow tests.
 type capturingSpawner struct {
 	enabled  bool

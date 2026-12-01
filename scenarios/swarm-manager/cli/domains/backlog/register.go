@@ -9,6 +9,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/cli-core/cliutil"
 	"google.golang.org/protobuf/encoding/protojson"
 
 	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/swarm-manager/v1/api"
@@ -152,11 +153,11 @@ func listCommand() cliapp.Command {
 	return cmd.WithPrimitive(cliapp.ProtoList(
 		func(op cliapp.OperationContext) (*apipb.ListBacklogItemsResponse, error) {
 			req := &apipb.ListBacklogItemsRequest{
-				Kinds:     splitCSV(op.Flag("kind")),
-				Statuses:  splitCSV(op.Flag("status")),
-				Scenarios: splitCSV(op.Flag("scenario")),
+				Kinds:     cliutil.ParseCSV(op.Flag("kind")),
+				Statuses:  cliutil.ParseCSV(op.Flag("status")),
+				Scenarios: cliutil.ParseCSV(op.Flag("scenario")),
 				ActorId:   optionalString(op.Flag("actor-id")),
-				Tags:      splitCSV(op.Flag("tag")),
+				Tags:      cliutil.ParseCSV(op.Flag("tag")),
 			}
 			if raw := strings.TrimSpace(op.Flag("limit")); raw != "" {
 				limit, err := strconv.Atoi(raw)
@@ -194,17 +195,6 @@ func listCommand() cliapp.Command {
 			return cliapp.ListReport{Summary: []string{summary}, ResultsHeading: "Results", Results: rows}
 		},
 	))
-}
-
-func splitCSV(value string) []string {
-	parts := strings.Split(value, ",")
-	result := make([]string, 0, len(parts))
-	for _, part := range parts {
-		if value := strings.TrimSpace(part); value != "" {
-			result = append(result, value)
-		}
-	}
-	return result
 }
 
 func backlogClient(op cliapp.OperationContext) apiconnect.BacklogServiceClient {

@@ -79,6 +79,23 @@ type authorizationStatusFake struct {
 	reads []uuid.UUID
 }
 
+func TestMathWorkflowReviewPageLabelsTheApprovedDigestPair(t *testing.T) {
+	active := "sha256:" + strings.Repeat("a", 64)
+	proposed := "sha256:" + strings.Repeat("b", 64)
+	review := orchestration.ReviewedMathWorkflowRevision{ActiveDigest: active, Digest: proposed}
+	grant := &domain.AuthorizationGrant{ID: uuid.New(), State: domain.AuthorizationPending, Policy: orchestration.MathWorkflowReconciliationPolicy, Targets: []string{review.AuthorizationTarget()}, RequestExpiresAt: time.Now().Add(time.Hour)}
+	router := mux.NewRouter()
+	RegisterAuthorizations(router, &authorizationStatusFake{grant: grant})
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/authorizations/"+grant.ID.String()+"/approve", nil)
+	owner := identity.Principal{Kind: identity.ActorHuman, Subject: "owner", Verified: true, Source: identity.SourceScenarioAuthenticator, Scopes: []string{"agent-manager:write", "agent-declaration:reconcile"}, ExpiresAt: time.Now().Add(time.Hour)}
+	request = request.WithContext(identity.WithPrincipal(request.Context(), owner))
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "Active workflow digest <code>"+active) || !strings.Contains(response.Body.String(), "Proposed workflow digest <code>"+proposed) {
+		t.Fatalf("consent page did not distinguish the exact digest pair: status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
 func (f *authorizationStatusFake) GetAuthorization(_ context.Context, id uuid.UUID) (*domain.AuthorizationGrant, error) {
 	f.reads = append(f.reads, id)
 	return f.grant, f.err

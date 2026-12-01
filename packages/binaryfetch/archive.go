@@ -5,6 +5,7 @@ import (
 	"archive/zip"
 	"compress/bzip2"
 	"compress/gzip"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -525,6 +526,17 @@ type ExtractOptions struct {
 	MaxExpandedBytes int64
 	MaxEntryBytes    int64
 	Deadline         time.Time
+	Context          context.Context
+}
+
+func (o ExtractOptions) checkTime(entry string) error {
+	if o.Context != nil && o.Context.Err() != nil {
+		return o.Context.Err()
+	}
+	if !o.Deadline.IsZero() && time.Now().After(o.Deadline) {
+		return &ArchiveError{Violation: ViolationDeadline, Entry: entry, Detail: "time budget exhausted"}
+	}
+	return nil
 }
 
 func (o ExtractOptions) entryLimit() int64 {
@@ -570,6 +582,12 @@ func ExtractArchiveBounded(archivePath, format, destDir string, opts ExtractOpti
 const inspectRoot = string(os.PathSeparator) + "binaryfetch-inspect-root"
 
 func walkArchive(archivePath, format, destDir string, opts ExtractOptions, write bool) (ArchiveSummary, error) {
+	if err := opts.checkTime(""); err != nil {
+		return ArchiveSummary{}, err
+	}
+	walkTarStream := func(r io.Reader) (ArchiveSummary, error) {
+		return walkTar(tar.NewReader(deadlineReader{r: r, opts: opts}), destDir, opts, write)
+	}
 	f, err := os.Open(archivePath) //nolint:gosec // caller-owned archive path
 	if err != nil {
 		return ArchiveSummary{}, err
@@ -577,16 +595,16 @@ func walkArchive(archivePath, format, destDir string, opts ExtractOptions, write
 	defer f.Close()
 	switch normalizeArchive(format) {
 	case "tar":
-		return walkTar(tar.NewReader(f), destDir, opts, write)
+		return walkTarStream(f)
 	case "tar.gz":
 		gz, err := gzip.NewReader(f)
 		if err != nil {
 			return ArchiveSummary{}, fmt.Errorf("binaryfetch: open gzip: %w", err)
 		}
 		defer gz.Close()
-		return walkTar(tar.NewReader(gz), destDir, opts, write)
+		return walkTarStream(gz)
 	case "tar.bz2":
-		return walkTar(tar.NewReader(bzip2.NewReader(f)), destDir, opts, write)
+		return walkTarStream(bzip2.NewReader(f))
 	case "tar.zst", "tar.xz":
 		decompressor, ok := registeredArchiveDecompressor(format)
 		if !ok {
@@ -597,7 +615,7 @@ func walkArchive(archivePath, format, destDir string, opts ExtractOptions, write
 			return ArchiveSummary{}, fmt.Errorf("binaryfetch: open %s: %w", format, err)
 		}
 		defer stream.Close()
-		summary, err := walkTar(tar.NewReader(stream), destDir, opts, write)
+		summary, err := walkTarStream(stream)
 		if err != nil {
 			return summary, err
 		}
@@ -621,8 +639,8 @@ func finalizeTarStream(stream io.Reader, opts ExtractOptions) error {
 	buf := make([]byte, 32<<10)
 	var padding int64
 	for {
-		if !opts.Deadline.IsZero() && time.Now().After(opts.Deadline) {
-			return &ArchiveError{Violation: ViolationDeadline, Detail: "time budget exhausted while validating compressed tar footer"}
+		if err := opts.checkTime(""); err != nil {
+			return err
 		}
 		n, err := stream.Read(buf)
 		padding += int64(n)
@@ -651,8 +669,8 @@ type bounds struct {
 }
 
 func (b *bounds) admit(name string, size int64) error {
-	if !b.opts.Deadline.IsZero() && time.Now().After(b.opts.Deadline) {
-		return &ArchiveError{Violation: ViolationDeadline, Entry: name, Detail: "time budget exhausted"}
+	if err := b.opts.checkTime(name); err != nil {
+		return err
 	}
 	b.summary.Entries++
 	if b.opts.MaxEntries > 0 && b.summary.Entries > b.opts.MaxEntries {
@@ -671,14 +689,14 @@ func (b *bounds) admit(name string, size int64) error {
 // deadlineReader aborts a long copy once the time budget is spent, so a slow
 // decompression bomb cannot outlive the budget between entry checks.
 type deadlineReader struct {
-	r        io.Reader
-	deadline time.Time
-	entry    string
+	r     io.Reader
+	opts  ExtractOptions
+	entry string
 }
 
 func (d deadlineReader) Read(p []byte) (int, error) {
-	if !d.deadline.IsZero() && time.Now().After(d.deadline) {
-		return 0, &ArchiveError{Violation: ViolationDeadline, Entry: d.entry, Detail: "time budget exhausted"}
+	if err := d.opts.checkTime(d.entry); err != nil {
+		return 0, err
 	}
 	return d.r.Read(p)
 }
@@ -739,7 +757,7 @@ func walkTar(tr *tar.Reader, destDir string, opts ExtractOptions, write bool) (A
 			if mode == 0 {
 				mode = 0o644
 			}
-			if err := writeReaderModeLimit(deadlineReader{r: tr, deadline: opts.Deadline, entry: hdr.Name}, target, mode, opts.entryLimit()); err != nil {
+			if err := writeReaderModeLimit(deadlineReader{r: tr, opts: opts, entry: hdr.Name}, target, mode, opts.entryLimit()); err != nil {
 				return b.summary, err
 			}
 		case tar.TypeSymlink:
@@ -841,7 +859,7 @@ func walkZip(files []*zip.File, destDir string, opts ExtractOptions, write bool)
 		if err != nil {
 			return b.summary, fmt.Errorf("binaryfetch: open zip entry %q: %w", zf.Name, err)
 		}
-		err = writeReaderModeLimit(deadlineReader{r: rc, deadline: opts.Deadline, entry: zf.Name}, target, mode, opts.entryLimit())
+		err = writeReaderModeLimit(deadlineReader{r: rc, opts: opts, entry: zf.Name}, target, mode, opts.entryLimit())
 		rc.Close()
 		if err != nil {
 			return b.summary, err

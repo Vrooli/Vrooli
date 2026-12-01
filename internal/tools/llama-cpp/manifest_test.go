@@ -31,8 +31,8 @@ func TestManifestPinsInspectedLinuxCaptionBundle(t *testing.T) {
 	if manifest.Name != "llama-cpp" || manifest.Manual {
 		t.Fatalf("managed tool identity/manual flag = %q / %v", manifest.Name, manifest.Manual)
 	}
-	if len(manifest.Commands) != 2 || manifest.Commands[0] != "llama-mtmd-cli" || manifest.Commands[1] != "llama-cli" {
-		t.Fatalf("caption runtime command contract = %#v", manifest.Commands)
+	if len(manifest.Commands) != 3 || manifest.Commands[0] != "llama-server" || manifest.Commands[1] != "llama-mtmd-cli" || manifest.Commands[2] != "llama-cli" {
+		t.Fatalf("llama.cpp command contract = %#v", manifest.Commands)
 	}
 	if manifest.Acquisition == nil {
 		t.Fatal("expected a checksum-pinned official acquisition")

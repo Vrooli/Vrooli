@@ -87,7 +87,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) (err error) {
 		if command == "canary" {
 			return writeJSON(stdout, decision)
 		}
-		if decision.Action == agentharness.ActionDeny && validEvaluatorReference(decision.ProviderID, decision.EvaluatorID) {
+		// The guard event log already records every guard stop for the steward.
+		// A receipt is only attempted where an owner configured the receipt
+		// channel; otherwise each refusal would carry a warning the agent can't act on.
+		if decision.Action == agentharness.ActionDeny && validEvaluatorReference(decision.ProviderID, decision.EvaluatorID) && currentReceiptEnv(hookReceiptURLKey) != "" {
 			if err := persistEvaluatorReceipt(event, *runner, decision, currentReceiptEnv, nil, time.Now().UTC()); err != nil {
 				// Never alter the enforcement result or leak credentials, endpoint
 				// details, or evaluator context into a persisted transcript.

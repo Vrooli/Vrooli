@@ -1,6 +1,5 @@
 # Runbook — Secrets Manager
 
-## Purpose Of This Document
 
 This document gives the supported operational entrypoints.
 

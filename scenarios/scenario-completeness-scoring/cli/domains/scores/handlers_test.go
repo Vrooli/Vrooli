@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -53,6 +55,7 @@ func scoreRunContext(t *testing.T, name string, args []string, stdout *bytes.Buf
 		"ScoreService.GetScore":      func(cliapp.RunContext) error { return nil },
 		"ScoreService.GetScoreTrend": func(cliapp.RunContext) error { return nil },
 		"ScoreService.ListScores":    func(cliapp.RunContext) error { return nil },
+		"search":                     func(cliapp.RunContext) error { return nil },
 	}
 	group, err := cliapp.LoadFromManifest(cliapptest.ReadManifest(t), GroupName, bindings)
 	require.NoError(t, err)
@@ -60,6 +63,45 @@ func scoreRunContext(t *testing.T, name string, args []string, stdout *bytes.Buf
 	ctx, err := cliapptest.NewTestRunContextFromArgs(command.Args, args, nil, stdout, &bytes.Buffer{})
 	require.NoError(t, err)
 	return ctx
+}
+
+func TestMaturitySearchUsesOneScenarioAndKeepsFreshnessSeparate(t *testing.T) {
+	var received maturitySearchRequest
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "/api/v1/search/scores", r.URL.Path)
+		require.Equal(t, http.MethodPost, r.Method)
+		require.NoError(t, json.NewDecoder(r.Body).Decode(&received))
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"query":"cached phase","scenario":"search-hub","source":"ScoreService.GetScore","basis":"cached_artifacts","results":[{"id":"scenario-completeness-scoring:search-hub","title":"search-hub cached maturity and score","score":0.5,"snippet":"R0 cached maturity","path":"scenarios/search-hub/","scenario":"search-hub","source":"ScoreService.GetScore","basis":"cached_artifacts","calculatedAt":"2026-11-24T00:00:00Z","digest":"sha256:abc","maturity":{"rung":"R0"},"composite":{"score":37},"freshness":{"status":"STALE"},"approximate":true,"degradations":[{"code":"phase_stale","state":"STALE","reason":"recorded phase digest differs"}]}],"degradations":[]}`))
+	}))
+	defer server.Close()
+
+	var out bytes.Buffer
+	ctx := scoreRunContext(t, "search", []string{"cached phase", "search-hub"}, &out)
+	h := &handlers{httpClient: server.Client(), baseURL: server.URL}
+	require.NoError(t, h.search(ctx))
+	require.Equal(t, "cached phase", received.Query)
+	require.Equal(t, "search-hub", received.Scenario)
+	require.Contains(t, out.String(), "Evidence: ScoreService.GetScore (cached_artifacts)")
+	require.Contains(t, out.String(), "Freshness:")
+	require.Contains(t, out.String(), "STALE")
+	require.Contains(t, out.String(), "Digest: sha256:abc")
+	require.Contains(t, out.String(), "does not establish")
+}
+
+func TestMaturitySearchDistinguishesOwnerDegradationFromNoMatch(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"query":"maturity","scenario":"missing-scenario","source":"ScoreService.GetScore","basis":"cached_artifacts","results":[],"degradations":[{"code":"unknown_scenario","reason":"the explicitly scoped scenario does not resolve"}]}`))
+	}))
+	defer server.Close()
+
+	var out bytes.Buffer
+	ctx := scoreRunContext(t, "search", []string{"maturity", "missing-scenario"}, &out)
+	h := &handlers{httpClient: server.Client(), baseURL: server.URL}
+	require.NoError(t, h.search(ctx))
+	require.Contains(t, out.String(), "not a zero-result finding")
+	require.Contains(t, out.String(), "Search degraded (unknown_scenario)")
 }
 
 func TestScoreHandlersBuildRequestsFromManifestArguments(t *testing.T) {

@@ -4,7 +4,7 @@
     "api": {
       "enabled": false
     },
-    "ui-health": {
+    "experience": {
       "enabled": false
     },
     "workflow": {

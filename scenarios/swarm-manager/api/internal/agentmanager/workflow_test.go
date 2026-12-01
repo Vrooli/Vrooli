@@ -160,10 +160,26 @@ func TestWorkflowServiceCollectsCanceledCompletion(t *testing.T) {
 	}
 }
 
-func TestPhasedPlanTerminalStatusesIncludeBlockedAndAbstained(t *testing.T) {
-	for _, status := range []domainpb.WorkflowExecutionStatus{domainpb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_BLOCKED, domainpb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_ABSTAINED} {
-		if !terminalWorkflowStatus(status) {
-			t.Fatalf("status %s was not terminal", status)
+func TestIsTerminalWorkflowStatus(t *testing.T) {
+	terminal := []domainpb.WorkflowExecutionStatus{
+		domainpb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_SUCCEEDED,
+		domainpb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_BLOCKED,
+		domainpb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_ABSTAINED,
+		domainpb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_FAILED,
+		domainpb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_BUDGET_EXHAUSTED,
+		domainpb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_CANCELLED,
+	}
+	for _, status := range terminal {
+		if !IsTerminalWorkflowStatus(status) {
+			t.Errorf("status %s was not terminal", status)
+		}
+	}
+	for _, status := range []domainpb.WorkflowExecutionStatus{
+		domainpb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_UNSPECIFIED,
+		domainpb.WorkflowExecutionStatus_WORKFLOW_EXECUTION_STATUS_RUNNING,
+	} {
+		if IsTerminalWorkflowStatus(status) {
+			t.Errorf("status %s was terminal", status)
 		}
 	}
 }

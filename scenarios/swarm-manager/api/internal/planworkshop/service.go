@@ -200,24 +200,23 @@ func (s *Service) StartReview(ctx context.Context, id string) (Session, ReviewRu
 	if s.startReview == nil {
 		return Session{}, ReviewRun{}, fmt.Errorf("plan workshop review is not configured")
 	}
-	// Durable pending state prevents a transport retry from creating a second
-	// workflow. The starter uses the workshop ID and version as its own key.
-	pending := ReviewRun{}
-	if session.Review != nil {
-		pending = *session.Review
-	}
-	if err := pending.Transition(ReviewPending); err != nil {
+	// The store atomically claims the next attempt. Separate Load and Save calls
+	// let concurrent retries both observe an applied review and start workflows.
+	session, claimed, err := s.store.claimReviewStart(id, version, hash, s.now().UTC().Format(time.RFC3339Nano))
+	if err != nil {
 		return Session{}, ReviewRun{}, err
 	}
-	pending.Workflow = WorkflowProvenance{}
-	pending.AgentSessionID = ""
-	pending.Error = ""
-	pending.AppliedAt = ""
-	session.Review = &pending
-	session.UpdatedAt = s.now().UTC().Format(time.RFC3339Nano)
-	if err := s.store.Save(session); err != nil {
-		return Session{}, ReviewRun{}, err
+	if !claimed {
+		if session.Review != nil && (session.Review.State == ReviewPending || session.Review.State == ReviewRunning) {
+			return session, *session.Review, nil
+		}
+		stale := ReviewRun{State: ReviewPending, Error: "subject or canonical plan changed; reopen the Plan Workshop before reviewing"}
+		if err := stale.Transition(ReviewStale); err != nil {
+			return Session{}, ReviewRun{}, err
+		}
+		return session, stale, nil
 	}
+	pending := *session.Review
 	workflow, err := s.startReview(ctx, session)
 	if err != nil {
 		if transitionErr := pending.Transition(ReviewFailed); transitionErr != nil {
@@ -546,25 +545,9 @@ func (s *Service) ApplyReconciliation(ctx context.Context, id, responseID string
 	if err != nil {
 		return Session{}, Resolution{}, err
 	}
-	var response *Response
-	for index := range session.Responses {
-		if session.Responses[index].ID == responseID {
-			response = &session.Responses[index]
-			break
-		}
-	}
-	if response == nil {
-		return Session{}, Resolution{}, fmt.Errorf("workshop response %q is missing", responseID)
-	}
-	var resolution *Resolution
-	for index := range session.Resolutions {
-		if session.Resolutions[index].ResponseID == responseID {
-			resolution = &session.Resolutions[index]
-			break
-		}
-	}
-	if resolution == nil {
-		return Session{}, Resolution{}, fmt.Errorf("workshop resolution %q is missing", responseID)
+	response, resolution, err := findResponseResolution(&session, responseID)
+	if err != nil {
+		return Session{}, Resolution{}, err
 	}
 	if resolution.State == ResolutionCandidateReady || resolution.State == ResolutionNeedsAttention || resolution.State == ResolutionStale {
 		return session, *resolution, nil
@@ -615,25 +598,9 @@ func (s *Service) ApplyReconciliationResult(ctx context.Context, id, responseID 
 	if err != nil {
 		return Session{}, Resolution{}, err
 	}
-	var response *Response
-	for index := range session.Responses {
-		if session.Responses[index].ID == responseID {
-			response = &session.Responses[index]
-			break
-		}
-	}
-	if response == nil {
-		return Session{}, Resolution{}, fmt.Errorf("workshop response %q is missing", responseID)
-	}
-	var resolution *Resolution
-	for index := range session.Resolutions {
-		if session.Resolutions[index].ResponseID == responseID {
-			resolution = &session.Resolutions[index]
-			break
-		}
-	}
-	if resolution == nil {
-		return Session{}, Resolution{}, fmt.Errorf("workshop resolution %q is missing", responseID)
+	response, resolution, err := findResponseResolution(&session, responseID)
+	if err != nil {
+		return Session{}, Resolution{}, err
 	}
 	if resolution.State == ResolutionCandidateReady || resolution.State == ResolutionNeedsAttention || resolution.State == ResolutionStale {
 		return session, *resolution, nil

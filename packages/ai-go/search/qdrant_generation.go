@@ -218,18 +218,31 @@ func (s *qdrantGenerationStore) awaitSeeded(ctx context.Context, candidate, acti
 }
 
 func (s *qdrantGenerationStore) collectionPointCount(ctx context.Context, collection string) (int, error) {
+	points, _, _, err := s.collectionStats(ctx, collection)
+	return points, err
+}
+
+func (s *qdrantGenerationStore) collectionStats(ctx context.Context, collection string) (int, int64, bool, error) {
 	var response struct {
 		Result struct {
-			PointsCount *int `json:"points_count"`
+			PointsCount  *int            `json:"points_count"`
+			DiskDataSize json.RawMessage `json:"disk_data_size"`
 		} `json:"result"`
 	}
 	if err := s.readJSON(ctx, s.baseURL+"/collections/"+url.PathEscape(collection), &response, http.StatusOK); err != nil {
-		return 0, err
+		return 0, 0, false, err
 	}
+	points := 0
 	if response.Result.PointsCount == nil {
-		return 0, nil
+		points = 0
+	} else {
+		points = *response.Result.PointsCount
 	}
-	return *response.Result.PointsCount, nil
+	var diskBytes int64
+	if len(response.Result.DiskDataSize) == 0 || string(response.Result.DiskDataSize) == "null" || json.Unmarshal(response.Result.DiskDataSize, &diskBytes) != nil || diskBytes < 0 {
+		return points, 0, false, nil
+	}
+	return points, diskBytes, true, nil
 }
 
 func (s *qdrantGenerationStore) LookupActiveSources(ctx context.Context, sourceIDs []string) (map[string]StoredSourceState, error) {
@@ -968,7 +981,10 @@ func (s *qdrantGenerationStore) InspectGenerationLifecycle(ctx context.Context, 
 	s.mu.Unlock()
 
 	prefix := s.alias + generationNameSeparator
-	inspection := GenerationInspection{Owner: s.owner, Namespace: s.namespace, Alias: s.alias, ActiveCollection: active, ObservedAt: now}
+	inspection := GenerationInspection{
+		Owner: s.owner, Namespace: s.namespace, Alias: s.alias, ActiveCollection: active, ObservedAt: now,
+		QdrantDiskBytesLimit: policy.MaxPhysicalBytes,
+	}
 	for _, collection := range names {
 		if !strings.HasPrefix(collection, prefix) {
 			continue
@@ -1009,14 +1025,35 @@ func (s *qdrantGenerationStore) InspectGenerationLifecycle(ctx context.Context, 
 		if record.State == GenerationStateCandidate && !record.Lease.Active(now) && now.Sub(record.Metadata.CreatedAt) >= policy.FailedMaxAge {
 			record.State = GenerationStateFailed
 		}
-		if count, countErr := s.collectionPointCount(ctx, collection); countErr == nil {
+		if count, bytes, known, statsErr := s.collectionStats(ctx, collection); statsErr == nil {
 			record.Points = count
+			if known {
+				record.QdrantDiskBytes = bytes
+				record.QdrantDiskBytesKnown = true
+				inspection.QdrantDiskBytes += bytes
+			} else {
+				record.QdrantDiskBytes = 0
+				record.QdrantDiskBytesKnown = false
+				inspection.QdrantDiskBytesKnown = false
+			}
+		} else {
+			record.QdrantDiskBytes = 0
+			record.QdrantDiskBytesKnown = false
+			inspection.QdrantDiskBytesKnown = false
 		}
 		inspection.Generations = append(inspection.Generations, record)
 	}
+	diskMetrics := make([]qdrantDiskMetric, 0, len(inspection.Generations))
+	for _, record := range inspection.Generations {
+		diskMetrics = append(diskMetrics, qdrantDiskMetric{bytes: record.QdrantDiskBytes, known: record.QdrantDiskBytesKnown})
+	}
+	inspection.QdrantDiskBytes, inspection.QdrantDiskBytesKnown = summarizeQdrantDiskMetrics(diskMetrics)
 	sort.Slice(inspection.Generations, func(i, j int) bool {
 		return inspection.Generations[i].Metadata.CreatedAt.After(inspection.Generations[j].Metadata.CreatedAt)
 	})
+	if inspection.QdrantDiskBytesKnown && policy.MaxPhysicalBytes > 0 {
+		inspection.QdrantDiskBytesOverLimit = inspection.QdrantDiskBytes > policy.MaxPhysicalBytes
+	}
 	protectedRollback := 0
 	for _, record := range inspection.Generations {
 		_, locallyInflight := inflight[record.CollectionName]
@@ -1088,7 +1125,11 @@ func (s *qdrantGenerationStore) PreviewGenerationCleanup(ctx context.Context, po
 	plan := GenerationCleanupPlan{PlanIdentity: planIdentity, IdempotencyKey: planIdentity, PolicyRevision: policy.PolicyRevision, Policy: policy, SnapshotIdentity: inspection.SnapshotIdentity, Namespace: s.namespace, Alias: s.alias, Protected: append([]string(nil), inspection.Protected...), Quarantined: append([]string(nil), inspection.Quarantined...), Approved: false, CreatedAt: s.clock()}
 	for _, collection := range inspection.Eligible {
 		record := byCollection[collection]
-		plan.Candidates = append(plan.Candidates, GenerationCleanupCandidate{GenerationID: record.Metadata.ID, CollectionName: collection, State: record.State, Bytes: record.Bytes, Reason: "policy eligible and not protected"})
+		plan.Candidates = append(plan.Candidates, GenerationCleanupCandidate{
+			GenerationID: record.Metadata.ID, CollectionName: collection, State: record.State,
+			Bytes: record.Bytes, QdrantDiskBytes: record.QdrantDiskBytes,
+			QdrantDiskBytesKnown: record.QdrantDiskBytesKnown, Reason: "policy eligible and not protected",
+		})
 	}
 	return plan, nil
 }

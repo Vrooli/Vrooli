@@ -11,7 +11,7 @@
  */
 
 import { ExternalLink, Eye, Loader2, Square } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { cn, formatRelativeTime, canRunPostRunChecks } from "../../lib";
 import { resolvePostRunExecution } from "../../lib/finalization";
 import { EXECUTION_STATUS_COLORS, formatExecutionStatus } from "../../types";
@@ -98,7 +98,7 @@ export function ReviewStatusHeader({
             <a href={runUrl} target="_blank" rel="noopener noreferrer">
               <Button
                 size="sm"
-                variant="outline"
+                variant="ghost" data-swarm-outline="true"
                 className="h-7 px-2 text-xs"
                 data-testid={selectors.review.statusHeaderRunLink}
               >
@@ -111,7 +111,7 @@ export function ReviewStatusHeader({
           {action.kind === "review" && (
             <Button
               size="sm"
-              variant="outline"
+              variant="ghost" data-swarm-outline="true"
               className="h-7 px-2 text-xs"
               onClick={onOpenLaunchSheet}
               data-testid={selectors.review.primaryAction}
@@ -123,7 +123,7 @@ export function ReviewStatusHeader({
           {action.kind === "triggering" && (
             <Button
               size="sm"
-              variant="outline"
+              variant="ghost" data-swarm-outline="true"
               className="h-7 px-2 text-xs"
               disabled
               data-testid={selectors.review.primaryAction}
@@ -135,7 +135,7 @@ export function ReviewStatusHeader({
           {action.kind === "stop-review" && (
             <Button
               size="sm"
-              variant="outline"
+              variant="ghost" data-swarm-outline="true"
               className="h-7 border-amber-500/30 px-2 text-xs text-amber-300 hover:bg-amber-500/10"
               onClick={onCancelReview}
               disabled={isCancelling}

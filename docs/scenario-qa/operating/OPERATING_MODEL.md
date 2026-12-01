@@ -1,6 +1,6 @@
 # Scenario QA Operating Model
 
-**Status:** initial contract canon. This document defines how `scenario-qa` works as a coherent system: readiness review, structural audit, universal bug intake, contrarian review, downstream backlog routing, and learning loops.
+**Status:** initial contract canon. This document defines how `scenario-qa` works as a coherent system: readiness review, structural audit, defect investigation, contrarian review, downstream backlog routing, and learning loops.
 
 The current document adopts the generic team operating-model shape from `path:scenarios/prompt-manager/docs/internal/OPERATING_GRAPHS.md`. It is intentionally paired with `path:docs/marketing/operating/OPERATING_MODEL.md` as a second, structurally different proving ground for operating-model validation.
 
@@ -22,8 +22,8 @@ Scenario QA owns:
 
 - programmatic readiness-review evidence for existing scenarios;
 - judgment-based structural audits using registered audit techniques;
-- universal bug intake through `report-bug` and `bug-inbox/*`;
-- root-cause investigation records for drained bugs;
+- defect investigation using Vrooli Memory recall and evidence;
+- root-cause findings and scoped corrections in Vrooli Memory;
 - QA-specific challenge reports and challenge-resolution records;
 - QA backlog work items routed to downstream execution;
 - capability-work work items when quality work is blocked by missing tools, access, or scenario support.
@@ -32,11 +32,11 @@ Scenario QA does not directly patch target scenario code. It may create evidence
 
 ## Operating Loops
 
-Scenario QA has four loops:
+Scenario QA has three loops:
 
 1. **Audit loop** — apply judgment-based audit techniques, record `quality-audit/*`, and raise backlog work items when the finding warrants execution.
-2. **Bug loop** — drain universal `bug-inbox/*`, investigate root cause, write `bug-investigation-report/*`, and route cross-cutting fixes through work items.
-4. **Learning loop** — turn repeated investigation/audit lessons into technique updates, capability gaps, or meta-optimization improvements.
+2. **Defect loop** — review pending notices, recall current findings, zoom into evidence, and append what changed. Route actionable fixes once through Swarm Manager.
+3. **Learning loop** — turn repeated investigation/audit lessons into technique updates, capability gaps, or meta-optimization improvements.
 
 The loops may run independently. An audit can raise no work item; the contrarian can stay quiet when outputs are clean.
 
@@ -44,42 +44,23 @@ The loops may run independently. An audit can raise no work item; the contrarian
 
 ## Operating Graph
 
-This graph is the team-level contract. It shows how scenario-quality signal enters, which members drain or produce each topic, which work items gate downstream work, and how challenge and capability-work paths keep the system honest.
+This graph tracks team topics and downstream work. Defect observations and findings use [Vrooli Memory](../../../scenarios/vrooli-memory/README.md).
 
 <!-- prompt-manager-graph:
 id: scenario-qa-operating-model
 scope: team
 team: scenario-qa
 mode: contract
-actor_alias.report-bug: external:report-bug
 actor_alias.operator: external:operator
-actor_alias.any team: external:report-bug
+actor_alias.Vrooli Memory: external:vrooli-memory
 actor_alias.work owners: none
 -->
 ```mermaid
 flowchart LR
-  %% @node AQUILACOMMER team:aquila-commercial-release
-  AQUILACOMMER[[aquila-commercial-release]]
-  %% @node AQUILAMARKET team:aquila-marketing-and-capability-maturity
-  AQUILAMARKET[[aquila-marketing-and-capability-maturity]]
-  %% @node AQUILAPRODUC team:aquila-product-presentation
-  AQUILAPRODUC[[aquila-product-presentation]]
   %% @node BACKLOG process:swarm-manager-backlog-routing
   BACKLOG([Swarm Manager backlog routing])
   %% @node BI member:bug-investigator
   BI[Bug Investigator]
-  %% @node BROWSERAUTOM team:browser-automation-studio-delivery
-  BROWSERAUTOM[[browser-automation-studio-delivery]]
-  %% @node BUGINBOX topic:bug-inbox/*
-  BUGINBOX[(bug-inbox/*)]
-  %% @node BUGINVESTIGA topic:bug-investigation-report/*
-  BUGINVESTIGA[(bug-investigation-report/*)]
-  %% @node BUGREP topic:bug-investigation-report/<slug>
-  BUGREP[(bug-investigation-report/<slug>)]
-  %% @node DESKTOPPACKA team:desktop-packaging-delivery
-  DESKTOPPACKA[[desktop-packaging-delivery]]
-  %% @node DIR team:director-swarm
-  DIR[[Director Swarm]]
   %% @node DOCSSCENARIO por:docs/scenario-qa/README.md
   DOCSSCENARIO[/docs/scenario-qa/README.md/]
   %% @node DOCSSCENARIO2 por:docs/scenario-qa/governance/adoption-validation.md
@@ -90,90 +71,29 @@ flowchart LR
   DOCSSCENARIO4[/docs/scenario-qa/governance/editing.md/]
   %% @node DOCSSCENARIO5 por:docs/scenario-qa/operating/OPERATING_MODEL.md
   DOCSSCENARIO5[/docs/scenario-qa/operating/OPERATING_MODEL.md/]
-  %% @node EFFORTSUPERV team:effort-supervision
-  EFFORTSUPERV[[effort-supervision]]
-  %% @node EXPERIENCEQU team:experience-quality-delivery
-  EXPERIENCEQU[[experience-quality-delivery]]
-  %% @node EXTERNALKNOW team:external-knowledge-delivery
-  EXTERNALKNOW[[external-knowledge-delivery]]
-  %% @node FLEETSTORAGE team:fleet-storage-disk-health
-  FLEETSTORAGE[[fleet-storage-disk-health]]
   %% @node GAPROUTE process:work-item-routing
   GAPROUTE([Capability work routing])
-  %% @node INFRA team:infra-health
-  INFRA[[Infra Health]]
-  %% @node LANDINGPAGEV team:landing-page-vps-qualification
-  LANDINGPAGEV[[landing-page-vps-qualification]]
-  %% @node MARKETINGI16 team:marketing-i16-delivery
-  MARKETINGI16[[marketing-i16-delivery]]
   %% @node META_IN team:meta-optimization
   META_IN[[Meta Optimization]]
-  %% @node MKT team:marketing-crew
-  MKT[[Marketing Crew]]
-  %% @node MON team:monetization
-  MON[[Monetization]]
-  %% @node NOOCHDELIVER team:nooch-delivery
-  NOOCHDELIVER[[nooch-delivery]]
-  %% @node NOTIFICATION team:notification-hub-delivery
-  NOTIFICATION[[notification-hub-delivery]]
   %% @node OP external:operator
   OP([Operator])
-  %% @node PERSONALPLAN team:personal-planner-delivery
-  PERSONALPLAN[[personal-planner-delivery]]
   %% @node QA member:quality-auditor
   QA[Quality Auditor]
   %% @node QUALITYAUDIT topic:quality-audit/*
   QUALITYAUDIT[(quality-audit/*)]
   %% @node QUAUD topic:quality-audit/<scenario-id>/<skill-id>
   QUAUD[(quality-audit/<scenario-id>/<skill-id>)]
-  %% @node RB external:report-bug
-  RB([report-bug skill])
-  %% @node RCLPROMPTMAN team:rcl-prompt-manager-ux-design-campaign
-  RCLPROMPTMAN[[rcl-prompt-manager-ux-design-campaign]]
+  %% @node MEM external:vrooli-memory
+  MEM([Vrooli Memory])
   %% @node SWARM external:swarm-manager
   SWARM([Swarm Manager])
-  %% @node UNATTENDEDSE team:unattended-self-improvement
-  UNATTENDEDSE[[unattended-self-improvement]]
-  %% @node VEGAREDESIGN team:vega-redesign-delivery
-  VEGAREDESIGN[[vega-redesign-delivery]]
-  %% @node LOCALINFEREN team:local-inference-maturity-delivery
-  LOCALINFEREN[[local-inference-maturity-delivery]]
-  %% @node LOCALINFEREN2 team:local-inference-maturity-supervision
-  LOCALINFEREN2[[local-inference-maturity-supervision]]
 
   OP --> QA
-  RB --> BI
-  RB --> BUGINBOX
-  BI --> BUGINVESTIGA
+  MEM --> BI
+  BI --> BACKLOG
   QA --> QUALITYAUDIT
   BACKLOG --> SWARM
   GAPROUTE --> META_IN
-  AQUILACOMMER --> BUGINBOX
-  AQUILAMARKET --> BUGINBOX
-  AQUILAPRODUC --> BUGINBOX
-  BROWSERAUTOM --> BUGINBOX
-  DESKTOPPACKA --> BUGINBOX
-  DIR --> BUGINBOX
-  EFFORTSUPERV --> BUGINBOX
-  EXPERIENCEQU --> BUGINBOX
-  EXTERNALKNOW --> BUGINBOX
-  FLEETSTORAGE --> BUGINBOX
-  INFRA --> BUGINBOX
-  LANDINGPAGEV --> BUGINBOX
-  LOCALINFEREN --> BUGINBOX
-  LOCALINFEREN2 --> BUGINBOX
-  MKT --> BUGINBOX
-  MARKETINGI16 --> BUGINBOX
-  META_IN --> BUGINBOX
-  MON --> BUGINBOX
-  NOOCHDELIVER --> BUGINBOX
-  NOTIFICATION --> BUGINBOX
-  PERSONALPLAN --> BUGINBOX
-  RCLPROMPTMAN --> BUGINBOX
-  UNATTENDEDSE --> BUGINBOX
-  VEGAREDESIGN --> BUGINBOX
-  BUGINBOX --> BI
-  BUGREP --> BI
   QUAUD --> QA
 ```
 
@@ -181,9 +101,6 @@ flowchart LR
 
 | Topic family | Status | Owner / primary writer | Primary readers | Purpose |
 |---|---|---|---|---|
-| `topic:bug-inbox/*` | live |  | member:bug-investigator | Universal-source bug intake written by any team through the report-bug skill and drained by bug-investigator. |
-| `topic:bug-investigation-report/*` | live | member:bug-investigator | member:bug-investigator | Closed bug-investigation audit log with root cause, evidence, action taken, and remaining gaps. |
-| `topic:bug-investigation-report/<slug>` | live | member:bug-investigator | member:bug-investigator | Closed bug-investigation audit log with root cause, evidence, action taken, and remaining gaps. |
 | `topic:quality-audit/*` | live | member:quality-auditor | member:quality-auditor | Judgment-based structural audit finding produced with a registered audit technique. |
 | `topic:quality-audit/<scenario-id>/<skill-id>` | live | member:quality-auditor | member:quality-auditor | Judgment-based structural audit finding produced with a registered audit technique. |
 
@@ -192,28 +109,23 @@ flowchart LR
 | Producer / trigger | Entry surface | Drainer | Routing rule |
 |---|---|---|---|
 | Operator | direct member context for audit work | quality-auditor | Existing scenarios can be audited on operator request; planned scenarios without directories are out of scope. |
-| Any team via `report-bug` | `topic:bug-inbox/<signal-type>/<slug>` | bug-investigator | Bug-investigator validates signal type, investigates root cause, records a report, and routes action. |
-| Review evidence | `topic:bug-investigation-report/*` | bug-investigator | Members read review evidence before filing or defending unified swarm work. |
-| Repeated investigation or audit technique gaps | `topic:bug-inbox/*` | bug-investigator | Missing methods, stale registries, or repeated ambiguity route to executable work rather than ad hoc prose. |
+| Vrooli Memory | `external:vrooli-memory` | bug-investigator | Recall the current account and review evidence before routing work. |
 
 ## Outputs / Downstream Consumers
 
 | Output | Surface | Consumer | Purpose |
 |---|---|---|---|
 | Structural audit evidence | `quality-audit/*` | quality-auditor, swarm-manager | Evidence base for quality-audit work. |
-| Bug investigation report | `bug-investigation-report/*` | bug-investigator, qa-contrarian, downstream fix owners | Durable root-cause record for a drained bug. |
-| Backlog work | `topic:bug-investigation-report/*` | bug-investigator | Route findings into executable work without direct edits by scenario-qa. |
-| Capability work | `topic:bug-inbox/*` | bug-investigator | Route missing quality infrastructure or investigation capability. |
-| Review evidence | `topic:bug-investigation-report/*` | bug-investigator | Prevent weak findings from becoming unexamined work. |
+| Defect findings and corrections | `external:vrooli-memory` | member:bug-investigator | Scope, evidence, status, owner, and next action. |
+| Actionable repair | `external:swarm-manager` | external:swarm-manager | Accepted, executable work linked to investigation evidence. |
 
 ## Feedback / Capability Improvement Loop
 
-Scenario QA improves itself through four exits:
+Scenario QA improves itself through three routes:
 
-1. **Bug reporting** — any team reports broken behavior through `report-bug`; bug-investigator drains and closes each entry with a report.
-2. **Review evidence** — the quality lane records evidence in `topic:bug-investigation-report/*` and files one unified Swarm Manager work item when a registered failure mode applies.
-3. **Technique promotion** — repeated investigation or audit lessons from `topic:quality-audit/*` become team-scope evidence and unified Swarm Manager work items.
-4. **Capability gaps** — missing source access, scenario affordances, tooling, or QA infrastructure become `topic:bug-inbox/*` and unified swarm work instead of hidden blockers.
+1. **Defect findings** — capture observations in `external:vrooli-memory`. The investigator appends later evidence, updates case ownership, and files one work item when needed.
+2. **Technique promotion** — repeated investigation or audit lessons from `topic:quality-audit/*` become team-scope evidence and unified Swarm Manager work items.
+3. **Capability gaps** — capture missing tooling or QA infrastructure in `external:vrooli-memory`. Route agreed outcomes through Swarm Manager.
 
 System-level friction that is not broken behavior should use meta-optimization's `report-friction` flow. Scenario QA should not absorb general process friction into bug reports.
 
@@ -227,7 +139,7 @@ Owns judgment-based structural audits. It uses registered audit techniques, writ
 
 ### Bug Investigator
 
-Owns universal bug intake. It drains `bug-inbox/*`, applies an investigation technique, writes `bug-investigation-report/*`, and raises `bug-resolution-proposal` or `capability-work` when needed.
+Uses recall and zoom to verify defects, records current findings and evidence in memory, and routes actionable repairs through Swarm Manager.
 
 ### QA Contrarian
 

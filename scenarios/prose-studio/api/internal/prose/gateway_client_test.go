@@ -133,3 +133,54 @@ func TestHTTPGatewayRefusesMissingPrivacyProvenanceBeforeDispatch(t *testing.T) 
 		t.Fatal("gateway was called without a sourced privacy classification")
 	}
 }
+
+type cpuCaptureInference struct {
+	inferenceconnect.UnimplementedInferenceServiceHandler
+	request *inferencev1.RunRequest
+	worker  *inferencev1.CPUWorkerReceipt
+}
+
+func (f *cpuCaptureInference) Run(_ context.Context, request *connect.Request[inferencev1.RunRequest]) (*connect.Response[inferencev1.RunResponse], error) {
+	f.request = request.Msg
+	return connect.NewResponse(&inferencev1.RunResponse{
+		ValueJson: `"synthetic chapter part"`, Provider: "ollama", Model: "qwen3.5:9b", Validated: true,
+		CpuWorker: f.worker,
+	}), nil
+}
+
+func TestHTTPGatewayRequiresCPUWorkerReceiptWhenRequested(t *testing.T) {
+	worker := &inferencev1.CPUWorkerReceipt{
+		Model: "qwen3.5:9b", ArtifactDigestSha256: strings.Repeat("a", 64), ObservedAt: "2026-11-30T10:00:00Z",
+	}
+	for _, tc := range []struct {
+		name   string
+		worker *inferencev1.CPUWorkerReceipt
+	}{
+		{name: "attested worker", worker: worker},
+		{name: "old or unattested gateway reply"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fixture := &cpuCaptureInference{worker: tc.worker}
+			_, handler := inferenceconnect.NewInferenceServiceHandler(fixture)
+			server := httptest.NewServer(handler)
+			defer server.Close()
+
+			out, err := (HTTPGateway{BaseURL: server.URL}).Generate(t.Context(), GatewayRequest{
+				Role: "chat.quality", Query: "synthetic chapter part", Strategy: samplerDirect, K: 1,
+				Locality: "local_only", CPUOnly: true, PrivacyClass: prosePrivacyClass, PrivacySource: prosePrivacySource,
+			})
+			if !fixture.request.GetCpuOnly() || fixture.request.GetProfile() != sharedv1.Profile_PROFILE_LOCAL_ONLY {
+				t.Fatalf("gateway request lost the CPU-only constraint: %v", fixture.request)
+			}
+			if tc.worker == nil {
+				if err == nil || len(out) != 0 {
+					t.Fatalf("unattested reply was accepted: %+v, %v", out, err)
+				}
+				return
+			}
+			if err != nil || len(out) != 1 || out[0].CPUWorker.ArtifactDigestSHA256 != worker.ArtifactDigestSha256 {
+				t.Fatalf("gateway receipt was lost: %+v, %v", out, err)
+			}
+		})
+	}
+}

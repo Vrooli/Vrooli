@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { X, GripVertical, ChevronDown } from "lucide-react";
-import { Button } from "./button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 
 interface TutorialOverlayProps {
   title: string;
@@ -133,7 +133,7 @@ export const TutorialOverlay = ({
           <span>{stepLabel}</span>
           <div className="space-x-2">
             {onBack ? (
-              <Button variant="outline" size="sm" onClick={onBack}>
+              <Button variant="secondary" size="sm" onClick={onBack} style={({ background: "transparent" })}>
                 Back
               </Button>
             ) : null}

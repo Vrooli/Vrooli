@@ -44,6 +44,41 @@ const sampleSearchJSON = `{
   }]
 }`
 
+const mixedTuningSearchJSON = `{
+  "version": "1.0.0",
+  "providers": [
+    {"provider_id": "demo.index", "class": "local_index", "tuning": {"engine": "hybrid"}},
+    {"provider_id": "demo.live", "class": "local_live"},
+    {"provider_id": "demo.partial", "class": "local_index", "tuning": {"rerank_enabled": true}}
+  ]
+}`
+
+func TestParseSearchFileAllowsOptionalTuning(t *testing.T) {
+	file, err := ParseSearchFile([]byte(mixedTuningSearchJSON))
+	if err != nil {
+		t.Fatal(err)
+	}
+	index, _ := file.Provider("demo.index")
+	if tuning := index.ResolvedTuning(); tuning.Engine != EngineHybrid {
+		t.Errorf("indexed provider tuning = %+v, want hybrid", tuning)
+	}
+	live, _ := file.Provider("demo.live")
+	if tuning, defaults := live.ResolvedTuning(), (TuningConfig{}).WithDefaults(); tuning != defaults {
+		t.Errorf("live provider tuning = %+v, want %+v", tuning, defaults)
+	}
+	partial, _ := file.Provider("demo.partial")
+	if tuning := partial.ResolvedTuning(); tuning.Engine != EngineDense || !tuning.RerankEnabled {
+		t.Errorf("partial provider tuning = %+v, want dense with rerank enabled", tuning)
+	}
+}
+
+func TestParseSearchFileRejectsInvalidPartialTuning(t *testing.T) {
+	raw := `{"version":"1.0.0","providers":[{"provider_id":"a","tuning":{"rerank_shortlist":-1}}]}`
+	if _, err := ParseSearchFile([]byte(raw)); err == nil || !strings.Contains(err.Error(), "tuning.rerank_shortlist") {
+		t.Fatalf("expected invalid shortlist error, got %v", err)
+	}
+}
+
 func TestParseSearchFile(t *testing.T) {
 	f, err := ParseSearchFile([]byte(sampleSearchJSON))
 	if err != nil {

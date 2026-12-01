@@ -308,6 +308,12 @@ evictions, thread-budget misses and oversized embedding inputs from the daemon
 log. The AI Gateway conformance rule `AI_OLLAMA_RUNTIME_OPTIONS` flags callers
 that set these options.
 
+For a temporary CPU generation with a placement receipt, combine
+`gateway generate --cpu-only --require-worker-digest <sha256> --one-shot --json`.
+The resource checks the installed digest, verifies the active worker reports
+zero VRAM, and confirms the worker has unloaded before releasing the result.
+One-shot generation refuses to replace an already loaded target.
+
 These gateway inference commands always verify a direct loopback Ollama
 endpoint, including when called without `--require-loopback`. A configured
 non-loopback `OLLAMA_BASE_URL` or `OLLAMA_HOST` is refused before a provider

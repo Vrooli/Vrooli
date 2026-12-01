@@ -135,6 +135,52 @@ func TestApplyDocumentedExceptionsRequiresExactSharedTypeMatch(t *testing.T) {
 	require.Equal(t, SeverityError, findings[1].Severity)
 }
 
+func TestApplyDocumentedOwnerReferenceAcceptsOnlyExactTypeInDeclaredOwnerDomain(t *testing.T) {
+	repoRoot := t.TempDir()
+	configPath := filepath.Join(repoRoot, "scenarios", "demo", ".vrooli", "proto-health-exceptions.json")
+	require.NoError(t, os.MkdirAll(filepath.Dir(configPath), 0o755))
+	require.NoError(t, os.WriteFile(configPath, []byte(`{
+  "version": 1,
+  "exceptions": [{
+    "code": "proto.shared_type_misplaced",
+    "message_full_names": ["demo.v1.catalog.CatalogRevision"],
+    "reason": "Catalog is the canonical owner of this published V1 entity.",
+    "owner_domain": "catalog"
+  }]
+}`), 0o644))
+
+	svc := &Service{repoRoot: repoRoot}
+	findings, err := svc.applyDocumentedExceptions("demo", []Finding{
+		{Code: CodeSharedTypeMisplaced, Severity: SeverityError, Location: "demo/v1/catalog/catalog.proto#CatalogRevision", Message: "message demo.v1.catalog.CatalogRevision is reused across domains (capture, catalog) but lives in \"catalog\""},
+		{Code: CodeSharedTypeMisplaced, Severity: SeverityError, Location: "demo/v1/billing/billing.proto#LegacyType", Message: "message demo.v1.billing.LegacyType is reused across domains (api, execution) but lives in \"billing\""},
+	})
+	require.NoError(t, err)
+	require.Len(t, findings, 1)
+	require.Contains(t, findings[0].Message, "demo.v1.billing.LegacyType")
+	require.Equal(t, SeverityError, findings[0].Severity)
+}
+
+func TestApplyDocumentedOwnerReferenceRejectsMismatchedOwnerDomain(t *testing.T) {
+	repoRoot := t.TempDir()
+	configPath := filepath.Join(repoRoot, "scenarios", "demo", ".vrooli", "proto-health-exceptions.json")
+	require.NoError(t, os.MkdirAll(filepath.Dir(configPath), 0o755))
+	require.NoError(t, os.WriteFile(configPath, []byte(`{
+  "version": 1,
+  "exceptions": [{
+    "code": "proto.shared_type_misplaced",
+    "message_full_names": ["demo.v1.catalog.CatalogRevision"],
+    "reason": "Catalog is the canonical owner.",
+    "owner_domain": "inventory"
+  }]
+}`), 0o644))
+
+	svc := &Service{repoRoot: repoRoot}
+	_, err := svc.applyDocumentedExceptions("demo", []Finding{
+		{Code: CodeSharedTypeMisplaced, Severity: SeverityError, Location: "demo/v1/catalog/catalog.proto#CatalogRevision", Message: "message demo.v1.catalog.CatalogRevision is reused across domains (capture, catalog) but lives in \"catalog\""},
+	})
+	require.ErrorContains(t, err, `declares owner "inventory" but is located in "catalog"`)
+}
+
 func TestValidateScenarioFindsGeneratedArtifactDrift(t *testing.T) {
 	svc := newTestService(t, Deps{
 		Loader: fakeLoader{surface: cleanSurface()},
@@ -721,6 +767,30 @@ func TestCheckDomainMismatchExemptsConventionalHealthAndErrorsDomains(t *testing
 	require.Empty(t, svc.checkDomainMismatch(surface))
 }
 
+func TestCheckDomainMismatchExemptsOperationalRESTOnlyHandlers(t *testing.T) {
+	root := t.TempDir()
+	for _, domain := range []string{"capabilities", "diagnostics"} {
+		require.NoError(t, os.MkdirAll(filepath.Join(root, "scenarios", "demo", "api", "handlers", domain), 0o755))
+	}
+	svc := &Service{repoRoot: root}
+
+	require.Empty(t, svc.checkDomainMismatch(protosurface.Surface{Scenario: "demo"}))
+}
+
+func TestCheckDomainMismatchStillWarnsForUnmatchedHandlerDomain(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "scenarios", "demo", "api", "handlers", "billing"), 0o755))
+	svc := newTestService(t, Deps{RepoRoot: root})
+
+	findings := svc.checkDomainMismatch(protosurface.Surface{Scenario: "demo"})
+	resolved, err := svc.resolveSeverities(findings)
+	require.NoError(t, err)
+	require.Len(t, resolved, 1)
+	require.Equal(t, CodeDomainMismatch, resolved[0].Code)
+	require.Equal(t, SeverityWarning, resolved[0].Severity)
+	require.Contains(t, resolved[0].Location, filepath.Join("handlers", "billing"))
+}
+
 func TestCheckDomainMismatchExemptsContractModelAndCommonBuckets(t *testing.T) {
 	root := t.TempDir()
 	require.NoError(t, os.MkdirAll(filepath.Join(root, "scenarios", "demo", "api", "handlers", "notes"), 0o755))
@@ -904,6 +974,33 @@ func TestValidateScenarioFindsInvalidRESTExceptionConformance(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, report.Passed)
 	requireFinding(t, report, CodeRESTPayloadInvalidConformance, SeverityError)
+}
+
+func TestRESTPayloadConformanceSupportsBinaryWebSocketProto(t *testing.T) {
+	require.True(t, validRESTPayloadConformance("proto_binary"))
+	require.True(t, restPayloadTransportMatchesConformance("websocket_binary", "proto_binary"))
+	require.False(t, restPayloadTransportMatchesConformance("json", "proto_binary"))
+	require.False(t, restPayloadTransportMatchesConformance("websocket_binary", "protojson"))
+
+	surface := cleanSurface()
+	surface.RESTExceptions = []protosurface.RESTExceptionEndpoint{{
+		EndpointID:             "transcribe_stream_ws",
+		Path:                   "/audio/transcribe-stream",
+		Method:                 "GET",
+		Domain:                 "stt",
+		Reason:                 "duplex_transport",
+		HasPayloadDeclarations: true,
+	}}
+	surface.RESTExceptionPayloads = []protosurface.RESTExceptionPayloadRef{
+		{EndpointID: "transcribe_stream_ws", Path: "/audio/transcribe-stream", Method: "GET", Role: protosurface.RESTPayloadRoleRequest, Transport: "websocket_binary", Conformance: "proto_binary", ProofStatus: protosurface.RESTPayloadProofNotEvaluated},
+		{EndpointID: "transcribe_stream_ws", Path: "/audio/transcribe-stream", Method: "GET", Role: protosurface.RESTPayloadRoleResponse, Transport: "websocket_binary", Conformance: "proto_binary", ProofStatus: protosurface.RESTPayloadProofNotEvaluated},
+		{EndpointID: "transcribe_stream_ws", Path: "/audio/transcribe-stream", Method: "GET", Role: protosurface.RESTPayloadRoleError, Transport: "websocket_binary", Conformance: "proto_binary", ProofStatus: protosurface.RESTPayloadProofNotEvaluated},
+	}
+	report, err := newTestService(t, Deps{Loader: fakeLoader{surface: surface}}).ValidateScenario(context.Background(), "demo")
+	require.NoError(t, err)
+	for _, finding := range report.Findings {
+		require.NotEqual(t, CodeRESTPayloadInvalidConformance, finding.Code, "valid binary protobuf WebSocket declarations must not be rejected: %+v", report.Findings)
+	}
 }
 
 func TestValidateScenarioFindsUnknownImportKind(t *testing.T) {

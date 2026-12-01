@@ -57,21 +57,24 @@ func (r *workflowExecutionRepository) Create(ctx context.Context, e *domain.Work
 		return fmt.Errorf("invalid initial workflow execution status %q", e.Status)
 	}
 	return r.db.WithTransaction(ctx, func(tx *Tx) error {
-		var fenceOwner, fenceWorkflowKey string
-		fenceErr := tx.QueryRowContext(ctx, `SELECT owner,workflow_key FROM workflow_execution_cancel_fences WHERE idempotency_key=?`, e.IdempotencyKey).Scan(&fenceOwner, &fenceWorkflowKey)
-		if fenceErr == nil {
-			if fenceOwner != e.Owner || fenceWorkflowKey != e.WorkflowKey {
-				return domain.NewValidationError("idempotencyKey", "is fenced for a different workflow owner")
-			}
-			return domain.NewStateError("WorkflowExecution", "cancelled", "start", "idempotency key has an owner cancellation fence")
-		}
-		if !errors.Is(fenceErr, sql.ErrNoRows) {
-			return fenceErr
-		}
-		if err := insertWorkflowExecution(ctx, tx, e); err != nil {
+		// Take SQLite's write lease before inspecting the cancellation fence.
+		// A read followed by a write can fail immediately on a stale WAL snapshot.
+		inserted, err := insertWorkflowExecution(ctx, tx, e)
+		if err != nil {
 			return err
 		}
-		return insertJournal(ctx, tx, initial)
+		if inserted {
+			return insertJournal(ctx, tx, initial)
+		}
+
+		var fenceOwner, fenceWorkflowKey string
+		if err := tx.QueryRowContext(ctx, `SELECT owner,workflow_key FROM workflow_execution_cancel_fences WHERE idempotency_key=?`, e.IdempotencyKey).Scan(&fenceOwner, &fenceWorkflowKey); err != nil {
+			return fmt.Errorf("read cancellation fence after skipped workflow insert: %w", err)
+		}
+		if fenceOwner != e.Owner || fenceWorkflowKey != e.WorkflowKey {
+			return domain.NewValidationError("idempotencyKey", "is fenced for a different workflow owner")
+		}
+		return domain.NewStateError("WorkflowExecution", "cancelled", "start", "idempotency key has an owner cancellation fence")
 	})
 }
 
@@ -120,7 +123,7 @@ func (r *workflowExecutionRepository) CancelByIdempotencyKey(ctx context.Context
 	return r.Get(ctx, id)
 }
 
-func insertWorkflowExecution(ctx context.Context, tx *Tx, e *domain.WorkflowExecution) error {
+func insertWorkflowExecution(ctx context.Context, tx *Tx, e *domain.WorkflowExecution) (bool, error) {
 	budget, _ := json.Marshal(e.BudgetUsage)
 	grant, _ := json.Marshal(e.EngagementGrant)
 	preferences, _ := json.Marshal(e.ExecutionPreferences)
@@ -153,8 +156,15 @@ func insertWorkflowExecution(ctx context.Context, tx *Tx, e *domain.WorkflowExec
 	// The column is non-null so legacy executions without preferences remain
 	// representable while keeping the JSON payload round-trippable.
 	preferencesValue := string(preferences)
-	_, err := tx.ExecContext(ctx, `INSERT INTO workflow_executions (id,owner,workflow_key,definition_digest,status,current_node_id,input_json,output_json,terminal_reason_json,budget_usage_json,engagement_grant_json,approval_digest,grant_digest,execution_preferences_json,edge_traversals_json,version,idempotency_key,parent_execution_id,parent_attempt_id,depth,created_at,updated_at,ended_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, e.ID, e.Owner, e.WorkflowKey, e.DefinitionDigest, e.Status, e.CurrentNodeID, string(e.Input), output, terminalValue, string(budget), grantValue, e.ApprovalDigest, e.GrantDigest, preferencesValue, string(edges), e.Version, e.IdempotencyKey, parent, parentAttempt, e.Depth, SQLiteTime(e.CreatedAt), SQLiteTime(e.UpdatedAt), ended)
-	return err
+	result, err := tx.ExecContext(ctx, `INSERT INTO workflow_executions (id,owner,workflow_key,definition_digest,status,current_node_id,input_json,output_json,terminal_reason_json,budget_usage_json,engagement_grant_json,approval_digest,grant_digest,execution_preferences_json,edge_traversals_json,version,idempotency_key,parent_execution_id,parent_attempt_id,depth,created_at,updated_at,ended_at)
+		SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
+		WHERE NOT EXISTS (SELECT 1 FROM workflow_execution_cancel_fences WHERE idempotency_key=?)`,
+		e.ID, e.Owner, e.WorkflowKey, e.DefinitionDigest, e.Status, e.CurrentNodeID, string(e.Input), output, terminalValue, string(budget), grantValue, e.ApprovalDigest, e.GrantDigest, preferencesValue, string(edges), e.Version, e.IdempotencyKey, parent, parentAttempt, e.Depth, SQLiteTime(e.CreatedAt), SQLiteTime(e.UpdatedAt), ended, e.IdempotencyKey)
+	if err != nil {
+		return false, err
+	}
+	rows, err := result.RowsAffected()
+	return rows == 1, err
 }
 
 func (r *workflowExecutionRepository) Get(ctx context.Context, id uuid.UUID) (*domain.WorkflowExecution, error) {

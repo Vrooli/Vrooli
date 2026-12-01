@@ -1,0 +1,15 @@
+{
+  "schema_version": "1",
+  "kind": "profile",
+  "key": "prose-studio/book-chapter-local-quality",
+  "created_by": "prose-studio",
+  "record": {
+    "style_refs": ["prose-studio/blog"],
+    "sampler": {"kind": "direct", "k": 1, "temperature_stance": "ignored", "max_output_tokens": 2048},
+    "selection_policy": "take_first",
+    "gateway_role": "chat.quality",
+    "locality": "local_only",
+    "budget": {"max_output_tokens": 2048, "max_session_cost_micros": 0},
+    "constraints": {"min_words": 440, "max_words": 660, "required_format": "rich_prose"}
+  }
+}

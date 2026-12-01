@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { BottomSheet } from "../../ui/bottom-sheet";
-import { Button } from "../../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { Input } from "../../ui/input";
 import { CompactTabBar } from "../../ui/compact-tab-bar";
 import { cn } from "../../../lib/utils";

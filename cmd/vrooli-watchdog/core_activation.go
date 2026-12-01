@@ -38,12 +38,22 @@ func runCoreActivationCommand(args []string, stdout, stderr io.Writer) (bool, in
 	}
 	if mode == "--core-update-capability" && len(args) == 1 {
 		homeDigest, err := buildinfo.RuntimeHomeSnapshotDigest()
-		stateDigest := runtimeapp.NativePersistentStateContract()
+		// The reported contract is the versioned manifest's own digest, so it
+		// means the same thing on every image that speaks the manifest.
+		stateDigest := runtimeapp.NativeStateFormatDigest()
 		if err != nil || len(stateDigest) != 64 {
 			_, _ = fmt.Fprintln(stderr, "root update capability is not stamped")
 			return true, 1
 		}
-		err = json.NewEncoder(stdout).Encode(coreactivation.WorkerIdentity{Protocol: 1, BuildIdentity: buildVersion, RuntimeHomeContractSHA256: homeDigest, PersistentStateContractSHA256: stateDigest})
+		identity := coreactivation.WorkerIdentity{Protocol: 1, BuildIdentity: buildVersion, RuntimeHomeContractSHA256: homeDigest, PersistentStateContractSHA256: stateDigest}
+		// Report the formats this watchdog speaks so a stale but compatible
+		// watchdog does not block the next ordinary install. A manifest that
+		// cannot be assembled is omitted, and admission falls back to the
+		// identity rule.
+		if manifest, manifestErr := runtimeapp.NativeStateFormatManifest(); manifestErr == nil {
+			identity.StateFormat = &manifest
+		}
+		err = json.NewEncoder(stdout).Encode(identity)
 		if err != nil {
 			return true, 1
 		}
@@ -201,7 +211,7 @@ func boundedRefusalReason(reason string) string {
 	if cut <= 0 {
 		cut = limit
 	}
-	return reason[:cut] + "\n  - (further changes omitted; run `vrooli version --state-manifest` on both images to compare them in full)"
+	return reason[:cut] + "\n  - (further changes omitted; run `vrooli version --state-format` on both images to compare them in full)"
 }
 
 // observeActivationOutcome is called only after the engine releases its lock.

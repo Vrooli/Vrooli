@@ -224,6 +224,53 @@ Roots default to XDG bases and can be overridden with `KOPIA_CONFIG_DIR`,
 `KOPIA_STATE_DIR`, `KOPIA_CACHE_DIR`. No runtime state is ever written into the
 repo source tree.
 
+### Pin repository data to a removable filesystem
+
+On Linux, put the host policy at
+`~/.config/vrooli/resources/kopia/storage-policy.json`. This path takes
+precedence when the runtime config root is relocated. Set the filesystem UUID
+reported by `findmnt` for the mounted drive and choose a dedicated cache
+directory on that drive.
+
+```json
+{
+  "filesystem_uuid": "replace-with-drive-filesystem-uuid",
+  "cache_root": "/path/to/the/mounted/drive/kopia-cache"
+}
+```
+
+The policy gives `cache_root` precedence over `KOPIA_CACHE_DIR`. The resource
+writes repository data, caches, logs, and temporary files, including snapshot
+browse scratch, to the selected filesystem. The registry and per-repository
+configuration stay in their configured locations. Repository commands fail
+if a repository or its cache resolves to another filesystem, including when
+an unmounted path falls back to the host disk. `repo list` reads the registry
+with the drive offline. An explicit `snapshot restore --target` writes the
+requested output to its caller-selected path.
+
+Consumers can set `KOPIA_REQUIRE_FILESYSTEM_UUID` to require the configured
+UUID. The wrapper then rejects calls if the policy is absent or disagrees
+with that value.
+
+To attach an existing repository after its data has been copied to the drive,
+keep its registered name and reconnect using its new absolute path.
+
+```bash
+resource-kopia repo connect --name NAME --backend filesystem --path /path/to/the/mounted/drive/repo
+```
+
+This reuses the name's stored passphrase, publishes the new connection after
+Kopia accepts it, and builds a fresh cache on the drive. Existing repository
+data and caches at prior paths are retained. Hosts without the policy file
+continue to use their configured storage backends and cache roots.
+
+To verify the pre-move snapshot inventory of an existing repository, use
+`resource-kopia repo inventory-filesystem --name NAME --path /absolute/old/repo --json`.
+It returns snapshots from all sources using the existing name's stored
+passphrase and a temporary read-only connection. The inventory may read the old
+path outside the selected filesystem. Temporary config and cache stay on the
+selected filesystem, and the registered connection remains in place.
+
 ## Secrets, never in argv
 
 Passphrases and S3 keys travel to kopia only through the `KOPIA_PASSWORD`,

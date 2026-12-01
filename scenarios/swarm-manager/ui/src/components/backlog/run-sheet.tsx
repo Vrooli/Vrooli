@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, CheckCircle2, Gauge, Info, Layers3, Loader2, Play, Sparkles } from "lucide-react";
 import { Drawer } from "../ui/drawer";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { Select } from "../ui/select";
 import { Slider } from "@vrooli/react-component-library/Slider/1.2.4";
 import { backlogService } from "../../services";
@@ -150,7 +150,7 @@ export function RunSheet({ isOpen, onClose, target, targets, onSuccess }: RunShe
     } finally { setSubmitting(false); }
   };
 
-  return <Drawer isOpen={isOpen} onClose={onClose} title={title} description="Review the approach and guardrails before starting work." className="md:w-[520px]" testId="run-sheet" footer={<div className="flex items-center justify-between gap-3"><p className="hidden text-xs text-slate-500 sm:block">Starts immediately after you confirm.</p><div className="ml-auto flex justify-end gap-2"><Button variant="outline" onClick={onClose} disabled={submitting}>Cancel</Button><Button onClick={() => void queue()} disabled={loading || submitting || effectiveBlocked || (!isBulk && !strategy) || previews.length !== effectiveTargets.length || effectiveTargets.length === 0}>{submitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Starting…</> : <><Play className="h-4 w-4 fill-current" />Start run</>}</Button></div></div>}>
+  return <Drawer isOpen={isOpen} onClose={onClose} title={title} description="Review the approach and guardrails before starting work." className="md:w-[520px]" testId="run-sheet" footer={<div className="flex items-center justify-between gap-3"><p className="hidden text-xs text-slate-500 sm:block">Starts immediately after you confirm.</p><div className="ml-auto flex justify-end gap-2"><Button variant="ghost" data-swarm-outline="true" onClick={onClose} disabled={submitting}>Cancel</Button><Button onClick={() => void queue()} disabled={loading || submitting || effectiveBlocked || (!isBulk && !strategy) || previews.length !== effectiveTargets.length || effectiveTargets.length === 0}>{submitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Starting…</> : <><Play className="h-4 w-4 fill-current" />Start run</>}</Button></div></div>}>
     <div className="space-y-5 p-4">
       {loading ? <div className="flex items-center gap-2 text-sm text-slate-400"><Loader2 className="h-4 w-4 animate-spin" />Checking readiness…</div> : null}
       {stalePlanFor ? <StalePlanPanel kind={stalePlanFor.kind} name={stalePlanFor.name} missingPaths={stalePlanFor.missingPaths} onReWorkshopped={onClose} onCancel={() => setStalePlanFor(null)} /> : null}

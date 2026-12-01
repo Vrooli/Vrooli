@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	storage "github.com/vrooli/vrooli/internal/kopiastorage"
 	kopiaregistry "github.com/vrooli/vrooli/packages/kopiaregistry-go"
 )
 
@@ -18,31 +19,38 @@ const resourceSlug = "kopia"
 // Runtime holds the resolved storage-class roots and the concrete paths the
 // resource writes to (the repo registry, per-repo kopia config files, caches).
 type Runtime struct {
-	ConfigRoot   string // config class: kopia config files, operator config
-	StateRoot    string // state class: registry, locks, transient control state
-	CacheRoot    string // cache class: kopia content caches (rebuildable)
-	LogsRoot     string // logs class
-	ReposDir     string // <config>/repos: one subdir per repository
-	RegistryFile string // <state>/registry.json: name -> repo metadata
+	ConfigRoot    string // config class: kopia config files, operator config
+	StateRoot     string // state class: registry, locks, transient control state
+	CacheRoot     string // cache class: kopia content caches (rebuildable)
+	LogsRoot      string // logs class
+	ReposDir      string // <config>/repos: one subdir per repository
+	RegistryFile  string // <state>/registry.json: name -> repo metadata
+	StoragePolicy storage.Policy
 }
 
 // Load resolves the runtime from env overrides and XDG defaults.
 func Load() Runtime {
-	configRoot := classRoot("KOPIA_CONFIG_DIR", "XDG_CONFIG_HOME", filepath.Join(".config"))
+	home := userHomeDir()
+	configRoot := storage.ConfigRoot(home)
 	stateRoot := classRoot("KOPIA_STATE_DIR", "XDG_STATE_HOME", filepath.Join(".local", "state"))
 	cacheRoot := classRoot("KOPIA_CACHE_DIR", "XDG_CACHE_HOME", filepath.Join(".cache"))
+	policy := storage.LoadForHost(home)
+	if policy.CacheRoot != "" {
+		cacheRoot = policy.CacheRoot
+	}
 	logsRoot := classRoot("KOPIA_LOGS_DIR", "XDG_STATE_HOME", filepath.Join(".local", "state"))
 	if logsRoot == stateRoot {
 		logsRoot = filepath.Join(logsRoot, "logs")
 	}
 
 	return Runtime{
-		ConfigRoot:   configRoot,
-		StateRoot:    stateRoot,
-		CacheRoot:    cacheRoot,
-		LogsRoot:     logsRoot,
-		ReposDir:     filepath.Join(configRoot, "repos"),
-		RegistryFile: kopiaregistry.RegistryPathForStateRoot(stateRoot),
+		ConfigRoot:    configRoot,
+		StateRoot:     stateRoot,
+		CacheRoot:     cacheRoot,
+		LogsRoot:      logsRoot,
+		ReposDir:      filepath.Join(configRoot, "repos"),
+		RegistryFile:  kopiaregistry.RegistryPathForStateRoot(stateRoot),
+		StoragePolicy: policy,
 	}
 }
 

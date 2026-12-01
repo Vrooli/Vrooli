@@ -3,7 +3,6 @@ package backlog
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -389,6 +388,47 @@ items_count: 1
 	}
 	if len(item.Tags) != 1 || item.Tags[0] != "urgent" {
 		t.Errorf("expected tags [urgent], got %v", item.Tags)
+	}
+}
+
+func TestImport_Apply_PersistsTagOrderChange(t *testing.T) {
+	h, tmpDir := setupTestHandler(t)
+	createTestItem(t, tmpDir, KindIdea, BacklogItem{
+		Name: "my-app", Title: "My Application", Status: StatusBacklog, Priority: 5,
+		Tags: []string{"saas", "tools"}, Created: "2026-02-10T00:00:00Z", Updated: "2026-02-15T00:00:00Z",
+	})
+
+	md := `---
+version: 1
+items_count: 1
+---
+
+<!-- item:idea/my-app -->
+## My Application
+
+| Field | Value |
+|-------|-------|
+| **Status** | backlog |
+| **Priority** | 5 |
+| **Tags** | tools, saas |
+
+### Description
+
+Original description
+`
+	resp := httptest.NewRecorder()
+	h.Import(resp, postImportRequest(t, md, true))
+	result := parseImportResp(t, resp)
+	if len(result.Changes) != 1 {
+		t.Fatalf("tag order change produced %d changes, want 1: %+v", len(result.Changes), result.Changes)
+	}
+
+	item, err := h.store.LoadItem(KindIdea, "my-app")
+	if err != nil {
+		t.Fatalf("load updated item: %v", err)
+	}
+	if len(item.Tags) != 2 || item.Tags[0] != "tools" || item.Tags[1] != "saas" {
+		t.Fatalf("tags after import = %v, want [tools saas]", item.Tags)
 	}
 }
 
@@ -883,27 +923,6 @@ func TestExtractSuggestionNumber(t *testing.T) {
 			got := extractSuggestionNumber(tt.input)
 			if got != tt.expected {
 				t.Errorf("extractSuggestionNumber(%q) = %d, want %d", tt.input, got, tt.expected)
-			}
-		})
-	}
-}
-
-func TestTagsEqual(t *testing.T) {
-	tests := []struct {
-		a, b     []string
-		expected bool
-	}{
-		{[]string{"a", "b"}, []string{"a", "b"}, true},
-		{[]string{"a", "b"}, []string{"b", "a"}, false},
-		{[]string{"a"}, []string{"a", "b"}, false},
-		{nil, nil, true},
-		{[]string{}, []string{}, true},
-	}
-	for i, tt := range tests {
-		t.Run(fmt.Sprintf("case_%d", i), func(t *testing.T) {
-			got := tagsEqual(tt.a, tt.b)
-			if got != tt.expected {
-				t.Errorf("tagsEqual(%v, %v) = %v, want %v", tt.a, tt.b, got, tt.expected)
 			}
 		})
 	}

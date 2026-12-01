@@ -101,6 +101,36 @@ func Scan(root string) ([]Finding, error) {
 			outMu.Unlock()
 		}
 	})
+	graph, graphErr := BuildBoundaryGraph(root)
+	if graphErr != nil {
+		return nil, graphErr
+	}
+	out = append(out, BoundaryFindings(graph.Edges)...)
+	coverageFindings, coverageErr := BoundaryCoverageFindings(root)
+	if coverageErr != nil {
+		return nil, coverageErr
+	}
+	out = append(out, coverageFindings...)
+	if finding, found, err := BoundaryGraphFreshness(root, graph); err != nil {
+		return nil, err
+	} else if found {
+		out = append(out, finding)
+	}
+	addressFindings, addressErr := hardcodedScenarioAddressFindings(root)
+	if addressErr != nil {
+		return nil, addressErr
+	}
+	out = append(out, addressFindings...)
+	notificationFindings, notificationErr := NotificationManifestFindings(root)
+	if notificationErr != nil {
+		return nil, notificationErr
+	}
+	out = append(out, notificationFindings...)
+	appDeliveryFindings, appDeliveryErr := NotificationAppDeliveryFindings(root)
+	if appDeliveryErr != nil {
+		return nil, appDeliveryErr
+	}
+	out = append(out, appDeliveryFindings...)
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Code != out[j].Code {
 			return out[i].Code < out[j].Code
@@ -108,6 +138,19 @@ func Scan(root string) ([]Finding, error) {
 		return out[i].Location < out[j].Location
 	})
 	return out, nil
+}
+
+func FindingWorkstreamOwner(code string) string {
+	switch {
+	case strings.HasPrefix(code, "INTEROP_NOTIFICATION_"):
+		return "E03/notification-owner"
+	case strings.HasPrefix(code, "INTEROP_DYNAMIC_TARGET_"):
+		return "E02/discovery-owner"
+	case strings.Contains(code, "CONTRACT") || strings.Contains(code, "TRANSPORT"):
+		return "E04/connect-migration-owner"
+	default:
+		return "E01/fleet-graph-owner"
+	}
 }
 
 func walkFiles(root string, topLevels []string, visit func(string, []byte)) {
@@ -176,7 +219,7 @@ func skipPersonal(rel string) bool {
 
 func scannable(rel string) bool {
 	switch strings.ToLower(filepath.Ext(rel)) {
-	case ".go", ".sh", ".bash", ".js", ".cjs", ".mjs", ".ts", ".tsx", ".json", ".jsonl", ".yaml", ".yml", ".toml":
+	case ".go", ".sh", ".bash", ".js", ".cjs", ".mjs", ".ts", ".tsx", ".mts", ".cts", ".json", ".jsonl", ".yaml", ".yml", ".toml":
 		return true
 	default:
 		return false

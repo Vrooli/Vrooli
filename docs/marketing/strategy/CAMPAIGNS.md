@@ -4,6 +4,10 @@ Index of currently-active and recently-closed marketing campaigns. Brand-manager
 
 **Write rule:** operator-curated via accepted `campaign-launch-proposal` decisions. Brand-manager proposes; does not edit directly.
 
+## Sequencing rule
+
+Only one new campaign enters production at a time until the first end-to-end loop has a publish receipt and a measured result. The existing Aquila campaign is that first loop. A later campaign is created only when its offer has an owner, its audience has evidence, and every slot names an active post type with a paired skill. Test, fixture, and evaluation campaigns do not belong in this index. The campaign state model declares `proposed → active → closed`, but no supported Content Desk command implements close; that is a named gap in [`../operating/OPERATING_MODEL.md`](../operating/OPERATING_MODEL.md). The full phase order is in [`PORTFOLIO-MARKETING.md`](PORTFOLIO-MARKETING.md).
+
 ## Active campaigns
 
 Each entry below is the campaign **plan** approved by the operator: theme, audience, channels, hypotheses, and the artifact-slot budget. It is not the live status. Current campaign and draft status, the next action per draft, and coverage are computed by the instrument (`content-desk.board-read`); read them there. The plan-of-record holds the intention; a status line here is the declaration at approval time, not a running counter.

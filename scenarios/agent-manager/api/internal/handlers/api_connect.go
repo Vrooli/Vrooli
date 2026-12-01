@@ -20,6 +20,8 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	"github.com/vrooli/api-core/authn"
+	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/cli-core/cliutil"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api/apiconnect"
@@ -449,11 +451,40 @@ func (h *AgentManagerConnectHandler) reconcileDeclarations(ctx context.Context, 
 	if err := h.validateMessage(msg); err != nil {
 		return nil, err
 	}
-	result, err := h.h.profiles.ReconcileScenarioDeclarations(ctx, orchestration.ReconcileScenarioDeclarationsRequest{
+	request := orchestration.ReconcileScenarioDeclarationsRequest{
 		Scenario:     msg.Scenario,
 		DryRun:       msg.DryRun || forceDryRun,
 		ValidateOnly: msg.ValidateOnly,
-	})
+	}
+	digest, active := msg.GetExpectedWorkflowDigest(), msg.GetExpectedActiveWorkflowDigest()
+	var target string
+	var actor identity.Principal
+	var grant *identity.OperationGrant
+	if digest != "" || active != "" {
+		reviewed := orchestration.ReviewedMathWorkflowRevision{Digest: digest, ActiveDigest: active}
+		target = reviewed.AuthorizationTarget()
+		if msg.Scenario != orchestration.MathResearchScenario || request.DryRun || request.ValidateOnly ||
+			!strings.HasPrefix(active, "sha256:") || !strings.HasPrefix(digest, "sha256:") || authn.ValidateInteractiveTarget(orchestration.MathWorkflowReconciliationPolicy, target) != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("reviewed reconciliation requires Math Research and both canonical sha256 workflow digests"))
+		}
+		var err error
+		actor, grant, err = authn.AdmitOperation(ctx, "agent-declaration:reconcile", orchestration.MathWorkflowReconciliationOperation, target)
+		if err != nil {
+			return nil, connect.NewError(connect.CodePermissionDenied, errors.New(operationRefusalMessage(err, "exact Math Research workflow reconciliation authority required")))
+		}
+		request.ReviewedMathWorkflow = &reviewed
+	} else if principal, _ := identity.PrincipalFromContext(ctx); !forceDryRun && principal.Kind == identity.ActorAgent {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("unscoped declaration reconciliation requires a verified human operator"))
+	}
+	result, err := h.h.profiles.ReconcileScenarioDeclarations(ctx, request)
+	if grant != nil {
+		activated, unchanged := 0, 0
+		if result != nil {
+			activated, unchanged = result.WorkflowsActivated, result.WorkflowsUnchanged
+		}
+		obs.Logger().Info("delegated Math Research workflow reconciliation", "actor", actor.Subject, "grant", grant.ID, "approver", grant.Approver,
+			"target", target, "activated", activated, "unchanged", unchanged, obs.KeyError, err)
+	}
 	if err != nil {
 		return nil, workflowConnectError(err)
 	}

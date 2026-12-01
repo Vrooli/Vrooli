@@ -2,22 +2,18 @@ package retrieval
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/database"
+
 	"signal-inbox/internal/signals"
 )
 
-type SQLExecutor interface {
-	ExecContext(context.Context, string, ...any) (sql.Result, error)
-	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-}
-type sqliteRepository struct{ db SQLExecutor }
+type sqliteRepository struct{ db database.SQLExecutor }
 
-func NewSQLiteRepository(db SQLExecutor) Repository { return &sqliteRepository{db: db} }
+func NewSQLiteRepository(db database.SQLExecutor) Repository { return &sqliteRepository{db: db} }
 
 func (r *sqliteRepository) Rebuild(ctx context.Context) error {
 	if _, err := r.db.ExecContext(ctx, "DELETE FROM signal_fts"); err != nil {

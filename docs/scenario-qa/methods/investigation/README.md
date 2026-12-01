@@ -1,6 +1,6 @@
 # Scenario QA Investigation Techniques — Plan of Record
 
-This folder is the **strategic canon** for techniques the `bug-investigator` member applies when draining `bug-inbox/*`. One paired doc + skill per technique.
+This folder is the **strategic canon** for techniques the `bug-investigator` member applies to defect observations from Vrooli Memory. One paired doc + skill per technique.
 
 These docs answer: *what is this technique, when does it apply, when does it backfire, what's the failure mode the qa-contrarian watches for?*
 
@@ -12,7 +12,7 @@ Bug investigation is not one monolithic workflow. Different bugs benefit from di
 
 - Reason about each technique's applicability in one place rather than across a mega-skill's branching.
 - Compress each skill independently as Vrooli's substrate (CLIs, debug tooling, reproduction harnesses) absorbs more of the work. A unified `bug-investigate` mega-skill that branches on technique would compress worse — same argument the marketing team uses for one skill per post type.
-- Surface graduation candidates from observed patterns: when the bug-investigator's audit log (`bug-investigation-report/<slug>` entries) shows a recurring approach that doesn't fit any registered technique, that approach graduates to a new entry here.
+- Surface graduation candidates from observed patterns: when investigation findings in Vrooli Memory shows a recurring approach that doesn't fit any registered technique, that approach graduates to a new entry here.
 
 This mirrors the per-entity guidance in [`docs/agent-system/README.md#who-may-edit`](../../../agent-system/README.md#who-may-edit): each technique is its own entity. It also mirrors `path:docs/marketing/methods/post-techniques/`: cross-cutting techniques get one canonical home and are referenced by the consumer (here, `bug-investigator/RESPONSIBILITIES.md` Available Skills table).
 
@@ -39,13 +39,13 @@ Compression happens per-technique once active: each skill compresses independent
 
 | File | Status | Applies to |
 |------|--------|-----------|
-| [`scientific-debugging.md`](scientific-debugging.md) | v1 (paired with existing `scientific-debugging` skill, 2026-05-03) | All bug-inbox signal types where the cause is not immediately obvious; the default technique (`taxonomies/bug-report/taxonomy.json` defaults every signal type to it). |
+| [`scientific-debugging.md`](scientific-debugging.md) | v1 (paired with existing `scientific-debugging` skill, 2026-05-03) | Defect observations where the cause needs investigation. |
 
 ## Adding a technique
 
 New techniques enter the registry via a `meta-self-improvement` decision filed on `meta-optimization`. The decision must include:
 
-1. **Why a new technique?** What pattern recurred in `bug-investigation-report/<slug>` audit entries that doesn't fit any registered technique.
+1. **Why a new technique?** What pattern recurred in investigation findings in Vrooli Memory that doesn't fit any registered technique.
 2. **Strategic-canon doc draft.** A `<slug>.md` for this folder following the structure of `scientific-debugging.md`: definition, when-applies, when-backfires, qa-contrarian failure modes, paired-skill citation.
 3. **Skill draft.** A `scenarios/prompt-manager/store/skills/packs/core/<slug>/{skill.json,SKILL.md}` with `tags: ["investigation-technique"]` and required-reading citing the PoR doc.
 4. **Activation step.** Update `bug-investigator/RESPONSIBILITIES.md` Available Skills table to include the new technique.
@@ -55,7 +55,6 @@ The bug-investigator surfaces graduation candidates in its heartbeat output as `
 ## Cross-references
 
 - [`../../README.md`](../../README.md) — scenario-qa team plan-of-record overview.
-- [`../../taxonomies/bug-report/README.md`](../../taxonomies/bug-report/README.md) — bug-report taxonomy; each signal type's `defaultMethod` resolves to a technique here.
 - [`../audit/README.md`](../audit/README.md) — sister registry for `quality-auditor`'s audit lenses; same lifecycle and discipline.
 - [`docs/marketing/methods/post-techniques/README.md`](../../../marketing/methods/post-techniques/README.md) — gold-standard reference this folder replicates.
 - [`docs/agent-system/SKILL_AUTHORING.md#promotion-ladder`](../../../agent-system/SKILL_AUTHORING.md#promotion-ladder) — how prose techniques mature into CLI-backed ones.

@@ -1,5 +1,5 @@
 import { AlertTriangle, X } from "lucide-react";
-import { Button } from "./button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 
 interface ConfirmDialogProps {
   open: boolean;

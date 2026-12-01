@@ -372,6 +372,15 @@ func (h *HTTPClient) Timeout() time.Duration {
 	return h.client.Timeout
 }
 
+// Transport returns the configured transport for companion HTTP clients.
+// Nil uses the process default, as in net/http.
+func (h *HTTPClient) Transport() http.RoundTripper {
+	if h == nil || h.client == nil {
+		return nil
+	}
+	return h.client.Transport
+}
+
 // CloneWithTimeout returns a copy of the client that uses timeout instead of the
 // default. Every other field is carried over — base options, token, dry-run, and
 // both header sources — so a long-running maintenance call keeps the same

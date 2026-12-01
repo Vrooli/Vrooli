@@ -11,10 +11,14 @@ describe("meal block civil time", () => {
   });
   it("rejects invalid dates and keeps a saved slot identity across changes to its label and revision", () => {
     const base = "#workspace=demo&date=2026-11-01&slot=dinner&kind=cook";
-    const first = readMealBlock(base + "&title=Cook+soup&revision=3");
+    const pin = "&recipe=soup&recipeRevision=2&method=stove&timezone=Asia%2FKathmandu";
+    const first = readMealBlock(base + "&title=Cook+soup&revision=3" + pin);
     const updated = readMealBlock(base + "&title=Cook+tofu&revision=5");
     expect(first?.key).toBe(updated?.key);
     expect(first?.title).not.toBe(updated?.title);
+    expect(first?.origin).toMatchObject({ recipe_id: "soup", recipe_revision: "2", plan_revision: "3", timezone: "Asia/Kathmandu" });
+    expect(updated?.origin).toBeUndefined();
+    expect(readMealBlock(base + "&recipe=soup&revision=3")).toBeUndefined();
     expect(readMealBlock(base.replace("11-01", "02-30") + "&revision=3")).toBeUndefined();
   });
 });

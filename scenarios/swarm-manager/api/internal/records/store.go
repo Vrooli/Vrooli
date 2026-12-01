@@ -113,6 +113,15 @@ func (s *FileStore) findPath(id string) (string, error) {
 	return match, nil
 }
 
+// validScenarioComponent prevents scenario slugs from escaping the records
+// hierarchy when used as a directory name. Unknown but single-component slugs
+// remain valid; the handler may warn about them without granting path access.
+func validScenarioComponent(scenario string) bool {
+	return scenario != "" && scenario != "." && scenario != ".." &&
+		!filepath.IsAbs(scenario) && filepath.Clean(scenario) == scenario &&
+		filepath.Base(scenario) == scenario && !strings.ContainsAny(scenario, `/\`)
+}
+
 // validID enforces a conservative allowlist on the id so it's safe as a path
 // component. We use idgen.Generate() which returns 16 hex chars; allow that
 // plus an optional short prefix.
@@ -141,6 +150,9 @@ func (s *FileStore) Create(r Record) error {
 		return fmt.Errorf("record scenario is required")
 	}
 	if !r.Draft {
+		if !validScenarioComponent(r.Scenario) {
+			return fmt.Errorf("invalid record scenario %q", r.Scenario)
+		}
 		if _, err := ParseKind(string(r.Kind)); err != nil {
 			return err
 		}
@@ -284,6 +296,14 @@ func (s *FileStore) UpdateDraft(id string, r Record) (Record, error) {
 	}
 	if !old.Draft {
 		return Record{}, ErrStubLocked
+	}
+	if !r.Draft {
+		if !validScenarioComponent(r.Scenario) {
+			return Record{}, fmt.Errorf("invalid record scenario %q", r.Scenario)
+		}
+		if _, err := ParseKind(string(r.Kind)); err != nil {
+			return Record{}, err
+		}
 	}
 	if r.Draft {
 		if err := writeRecord(oldPath, &r); err != nil {

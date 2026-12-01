@@ -3,34 +3,25 @@
 
 This document names Quality Health's scenario dependencies, resource posture, and degradation behavior.
 
-## Dependency Inventory
+## Current service dependency declarations and integrations
 
-| Dependency | Type | Required? | Used By | Contract | Failure Behavior |
-|---|---|---|---|---|---|
-| Code Facts | scenario | required for confident audits | surfaces, audit | surface/language/framework/parse-unit facts | Return degraded audit; do not claim pass. |
-| Test Genie | scenario | required for phase integration | audit provider | `quality` phase shells to Quality Health | Phase reports unavailable provider or mapped findings. |
-| Tidiness Manager | scenario context | no runtime dependency after cutover | migration only | old type-safety rules are superseded | No runtime call from Quality Health v1. |
-| Scenario Auditor | scenario context | no runtime dependency after cutover | migration only | old external rule registration is superseded | No runtime call from Quality Health v1. |
-| Vrooli lifecycle | platform | required | all surfaces | Makefile and `.vrooli/service.json` | Scenario should be managed through lifecycle commands. |
-| SQLite | embedded storage | optional | future run history | resolved by `api-core/storage` from the scenario id | Live audits can continue without history. |
+`.vrooli/service.json` currently declares no scenario or resource dependencies.
+The implementation has one outbound runtime scenario integration that is not
+yet represented there: Code Facts supplies surface and parse-unit facts. If
+Code Facts cannot be resolved or returns an RPC error, Quality Health returns a
+degraded inventory rather than claiming a clean audit. This declaration gap
+should be reconciled at the service-manifest owner boundary.
 
-## Vrooli Resources
+Test Genie is an inbound development consumer, not a Quality Health runtime
+dependency: its `quality` phase calls the Quality Health provider. The dev-only
+routing endpoint in `api/main.go` supports Test Genie's test database setup.
+Tidiness Manager and Scenario Auditor are migration context only; Quality
+Health v1 has no runtime call to either.
 
-No external Vrooli resources are required for the live-audit v1 path.
-
-| Resource | Status | Reason | Revisit Trigger |
-|---|---|---|---|
-| SQLite | optional | Generated template provides local storage; Quality Health v1 can be stateless. | Add run history or latest finding lookup. |
-| Qdrant/Ollama | not-applicable | Quality Health evaluates deterministic contracts; no embeddings needed. | Add semantic finding search only if explicitly planned. |
-
-## Scenario Dependencies
-
-| Scenario | Status | Reason | Contract |
-|---|---|---|---|
-| code-facts | required | Source of surface discovery and parse-unit evidence. | API/CLI client seam; degraded audit on failure. |
-| test-genie | integration target | Owns orchestration, phase catalog, and report normalization. | Phase 4 provider cutover. |
-| tidiness-manager | migration boundary | Existing hidden type-safety producer to retire. | Phase 5 cleanup; maintainability only afterward. |
-| scenario-auditor | migration boundary | Existing external static-quality rule registration to retire. | Phase 5 cleanup; no duplicate findings. |
+SQLite is embedded storage provided by the shared database package, not a
+`.vrooli/service.json` resource dependency. Quality Health v1 can run statelessly
+without persisted audit history. It has no external Vrooli resource or
+third-party service dependency.
 
 ## Third-Party Services
 

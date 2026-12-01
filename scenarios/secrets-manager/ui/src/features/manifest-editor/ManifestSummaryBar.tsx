@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronDown, ChevronUp, Package, Shield, AlertTriangle, EyeOff, CircleDot } from "lucide-react";
-import { Button } from "../../components/ui/button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 import type { ManifestSummary } from "./types";
 import type { DeploymentManifestResponse } from "../../lib/api";
 

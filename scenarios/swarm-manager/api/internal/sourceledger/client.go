@@ -12,6 +12,9 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/identity"
+	"github.com/vrooli/api-core/localhttp"
+	"github.com/vrooli/api-core/provenance"
 	journalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/journal"
 	journalconnect "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/journal/journal_v1connect"
 	recallv1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/recall"
@@ -36,8 +39,8 @@ type Resolution struct {
 func SessionScopeFacets(scopeID string) []*scopesv1.FacetSpec {
 	clean := strings.NewReplacer(":", "-", "_", "-").Replace(strings.TrimSpace(scopeID))
 	return []*scopesv1.FacetSpec{
-		{Id: clean + "-knowledge", Label: "Session knowledge", Guidance: "Durable session context and operating lessons", CompactionEligible: true, ResidentBudget: 32},
-		{Id: clean + "-evidence", Label: "Session evidence", Guidance: "Evidence supporting a session decision", CompactionEligible: true, ResidentBudget: 16},
+		{Id: clean + "-knowledge", Label: "Session knowledge", Guidance: "Durable session context and operating lessons", RetentionPolicy: "compact", CompactionEligible: true, ResidentBudget: 32},
+		{Id: clean + "-evidence", Label: "Session evidence", Guidance: "Evidence supporting a session decision", RetentionPolicy: "compact", CompactionEligible: true, ResidentBudget: 16},
 	}
 }
 
@@ -67,22 +70,32 @@ type WakeResult struct {
 }
 
 type Client struct {
+	installation  *Client
 	Journal       journalconnect.JournalServiceClient
 	RecallService recallconnect.RecallServiceClient
 	Scopes        scopesconnect.ScopesServiceClient
 }
 
-func New(ctx context.Context) (*Client, error) {
-	base, err := discovery.ResolveScenarioURLDefault(ctx, "source-ledger")
-	if err != nil {
-		return nil, &UnavailableError{Operation: "endpoint discovery", Err: err}
+func New() *Client {
+	network, base := discovery.NewScenarioConnectClient("source-ledger")
+	client := newAt(base, network)
+	if localhttp.Supported {
+		client.installation = NewInstallation()
 	}
-	return NewAt(base), nil
+	return client
+}
+
+// NewInstallation is for the scenario's own local setup and scheduled work.
+func NewInstallation() *Client {
+	return newAt(localhttp.BaseURL, &http.Client{Transport: localhttp.NewScenarioTransport("source-ledger", false)})
 }
 
 func NewAt(base string) *Client {
+	return newAt(base, http.DefaultClient)
+}
+
+func newAt(base string, httpClient connect.HTTPClient) *Client {
 	base = strings.TrimRight(base, "/")
-	httpClient := http.DefaultClient
 	return &Client{
 		Journal:       journalconnect.NewJournalServiceClient(httpClient, base),
 		RecallService: recallconnect.NewRecallServiceClient(httpClient, base),
@@ -90,8 +103,22 @@ func NewAt(base string) *Client {
 	}
 }
 
+// forCaller uses network ingress for ordinary requests so the ledger can
+// authorize the caller against the current corpus policy.
+func (c *Client) forCaller(ctx context.Context) *Client {
+	if c.installation == nil {
+		return c
+	}
+	p, _ := identity.PrincipalFromContext(ctx)
+	if localhttp.IsOwner(ctx) || (p.IsHuman() && p.Source == identity.SourcePersonalLocal && !provenance.FromContext(ctx).IsAgent()) {
+		return c.installation
+	}
+	return c
+}
+
 func (c *Client) EnsureScope(ctx context.Context, id, label string, facets []*scopesv1.FacetSpec) error {
-	response, err := c.Scopes.ListScopes(ctx, connect.NewRequest(&scopesv1.ListScopesRequest{}))
+	c = c.forCaller(ctx)
+	response, err := c.Scopes.ListScopes(ctx, connect.NewRequest(&scopesv1.ListScopesRequest{Scope: id}))
 	if err != nil {
 		return &UnavailableError{Operation: "list scopes", Err: err}
 	}
@@ -110,7 +137,7 @@ func (c *Client) EnsureScope(ctx context.Context, id, label string, facets []*sc
 }
 
 func (c *Client) Append(ctx context.Context, scope, body, kind string) (Entry, error) {
-	response, err := c.Journal.AppendEntry(ctx, connect.NewRequest(&journalv1.AppendEntryRequest{Scope: scope, Body: body, Kind: kind}))
+	response, err := c.forCaller(ctx).Journal.AppendEntry(ctx, connect.NewRequest(&journalv1.AppendEntryRequest{Scope: scope, Body: body, Kind: kind}))
 	if err != nil {
 		return Entry{}, fmt.Errorf("append source-ledger entry: %w", err)
 	}
@@ -129,7 +156,7 @@ func (c *Client) WriteResolution(ctx context.Context, resolution Resolution) err
 }
 
 func (c *Client) List(ctx context.Context, scope string, limit int) ([]Entry, error) {
-	response, err := c.Journal.ListEntries(ctx, connect.NewRequest(&journalv1.ListEntriesRequest{Scope: scope, Limit: int32(limit)}))
+	response, err := c.forCaller(ctx).Journal.ListEntries(ctx, connect.NewRequest(&journalv1.ListEntriesRequest{Scope: scope, Limit: int32(limit)}))
 	if err != nil {
 		return nil, fmt.Errorf("list source-ledger entries: %w", err)
 	}
@@ -141,7 +168,7 @@ func (c *Client) List(ctx context.Context, scope string, limit int) ([]Entry, er
 }
 
 func (c *Client) Recall(ctx context.Context, scope, query string, limit int) ([]Entry, error) {
-	response, err := c.RecallService.Recall(ctx, connect.NewRequest(&recallv1.RecallRequest{Scope: scope, Query: query, Limit: int32(limit)}))
+	response, err := c.forCaller(ctx).RecallService.Recall(ctx, connect.NewRequest(&recallv1.RecallRequest{Scope: scope, Query: query, Limit: int32(limit)}))
 	if err != nil {
 		return nil, fmt.Errorf("recall source-ledger entries: %w", err)
 	}
@@ -153,7 +180,7 @@ func (c *Client) Recall(ctx context.Context, scope, query string, limit int) ([]
 }
 
 func (c *Client) Wake(ctx context.Context, scope string, budget int) (WakeResult, error) {
-	response, err := c.RecallService.Wake(ctx, connect.NewRequest(&recallv1.WakeRequest{Scope: scope, LineBudget: int32(budget)}))
+	response, err := c.forCaller(ctx).RecallService.Wake(ctx, connect.NewRequest(&recallv1.WakeRequest{Scope: scope, LineBudget: int32(budget)}))
 	if err != nil {
 		return WakeResult{}, fmt.Errorf("wake source-ledger scope: %w", err)
 	}

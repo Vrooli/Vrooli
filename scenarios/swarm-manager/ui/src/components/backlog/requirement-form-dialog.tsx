@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { Drawer } from "../ui/drawer";
 import { Input } from "../ui/input";
 import { Select } from "../ui/select";
@@ -183,7 +183,7 @@ export function RequirementFormDialog({
       </div>
 
       <div className="mt-6 flex justify-end gap-3">
-        <Button variant="outline" onClick={onClose} disabled={isSubmitting}>Cancel</Button>
+        <Button variant="ghost" data-swarm-outline="true" onClick={onClose} disabled={isSubmitting}>Cancel</Button>
         <Button onClick={handleSubmit} disabled={isSubmitting}>
           {isSubmitting ? "Saving..." : isEditMode ? "Save Changes" : "Create Requirement"}
         </Button>

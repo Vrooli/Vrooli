@@ -72,6 +72,52 @@ func TestFloorEngagementResolverUsesCaptureIdentity(t *testing.T) {
 	}
 }
 
+func TestFloorEngagementMaterializesVersionedSharedSourceSnapshot(t *testing.T) {
+	store := baselinefloor.NewStore(t.TempDir())
+	writeFloorEngagement(t, store, "demo", "abc", baselinefloor.ModeShadow)
+	id := "20261007T120000.000000000Z-abcd"
+	if err := store.WriteCaptureRecord("demo", "abc", baselinefloor.CaptureRecord{
+		CaptureID: id,
+		SharedSources: baselinefloor.SharedSources{
+			Status: baselinefloor.SharedSourcesFrozen, SnapshotID: id,
+			Roots: []baselinefloor.SharedRoot{{Path: "packages/shared"}},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	shared := filepath.Join(store.SharedSourcesSnapshotPath("demo", "abc", id), "packages/shared/source.ts")
+	if err := os.MkdirAll(filepath.Dir(shared), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(shared, []byte("export const source = 'refreshed';\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	repo := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(repo, "scenarios"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	api := filepath.Join(store.RestorePointPath("demo", "abc"), "api/main.go")
+	if err := os.MkdirAll(filepath.Dir(api), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(api, []byte("package main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	resolver := newFloorEngagementResolverWithStore(store)
+	info, engaged, err := resolver.Engagement("demo")
+	if err != nil || !engaged {
+		t.Fatalf("engagement: info=%+v engaged=%t err=%v", info, engaged, err)
+	}
+	serving, err := resolver.MaterializeServingSource("demo", info, repo)
+	if err != nil {
+		t.Fatalf("materialize: %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(filepath.Dir(filepath.Dir(serving)), "packages/shared/source.ts"))
+	if err != nil || string(got) != "export const source = 'refreshed';\n" {
+		t.Fatalf("versioned shared source = %q err=%v", got, err)
+	}
+}
+
 func TestFloorEngagementResolverLocatesServingGenerationWithoutMaterializing(t *testing.T) {
 	store := baselinefloor.NewStore(t.TempDir())
 	writeFloorEngagement(t, store, "demo", "goal", baselinefloor.ModeShadow)

@@ -21,7 +21,7 @@ type planRecorder struct {
 func (p *planRecorder) ValidateScenario(_ context.Context, req *connect.Request[validationv1.ValidateScenarioRequest]) (*connect.Response[validationv1.ValidateScenarioResponse], error) {
 	p.request = req.Msg
 	return connect.NewResponse(&validationv1.ValidateScenarioResponse{Plan: &validationv1.ExecutionPlan{Commands: []*validationv1.PlannedCommand{
-		{WorkspaceId: "ui", TestKind: "typecheck"},
+		{WorkspaceId: "ui", TestKind: "typecheck", WorkingDirectory: "/tmp/isolated/scenarios/demo/ui"},
 		{WorkspaceId: "api", TestKind: "unit"},
 	}}}), nil
 }
@@ -34,7 +34,14 @@ func TestTypecheckCoverageQueriesTheResolvedScenarioRoot(t *testing.T) {
 	server := httptest.NewServer(mux)
 	defer server.Close()
 
-	inv := surfaces.Inventory{Scenario: "demo", RootPath: "/tmp/isolated/scenarios/demo"}
+	inv := surfaces.Inventory{
+		Scenario: "demo", RootPath: "/tmp/isolated/scenarios/demo",
+		Surfaces: []surfaces.Surface{
+			{ID: "ui", RootPath: "/tmp/isolated/scenarios/demo/ui"},
+			{ID: "lab-ui", RootPath: "/tmp/isolated/scenarios/demo/ui"},
+			{ID: "api", RootPath: "/tmp/isolated/scenarios/demo/api"},
+		},
+	}
 	covered, err := typecheckCoverage(context.Background(), validationconnect.NewValidationServiceClient(server.Client(), server.URL), inv)
 	if err != nil {
 		t.Fatalf("typecheckCoverage: %v", err)
@@ -42,7 +49,7 @@ func TestTypecheckCoverageQueriesTheResolvedScenarioRoot(t *testing.T) {
 	if recorder.request.GetPath() != inv.RootPath || recorder.request.GetScenario() != "demo" {
 		t.Fatalf("plan request = scenario %q path %q, want demo at %q", recorder.request.GetScenario(), recorder.request.GetPath(), inv.RootPath)
 	}
-	if !covered["ui"] || covered["api"] {
-		t.Fatalf("covered = %v, want only the typecheck workspace", covered)
+	if !covered["ui"] || !covered["lab-ui"] || covered["api"] {
+		t.Fatalf("covered = %v, want both UI profiles sharing the typecheck workspace", covered)
 	}
 }

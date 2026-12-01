@@ -34,6 +34,8 @@ func (a *App) declarationsReconcile(args []string, procedure string, forceDry bo
 	dry := fs.Bool("dry-run", false, "Validate without writes")
 	validateOnly := fs.Bool("validate-only", false, "Only validate sources")
 	localOwner := fs.Bool("local-owner", false, "Exchange verified local operator authority; unavailable inside an identified agent run")
+	digest := fs.String("expected-workflow-digest", "", "Reviewed Math Research prover workflow digest")
+	activeDigest := fs.String("expected-active-workflow-digest", "", "Math Research prover workflow digest active at review")
 	if err := cliutil.ParseInterspersed(fs, args); err != nil {
 		return err
 	}
@@ -41,7 +43,12 @@ func (a *App) declarationsReconcile(args []string, procedure string, forceDry bo
 		return fmt.Errorf("--scenario is required")
 	}
 	service := a.services.Declarations
-	if !forceDry {
+	bounded := *digest != "" || *activeDigest != ""
+	if bounded {
+		if *scenario != "math-research" || forceDry || *dry || *validateOnly || *localOwner || *digest == "" || *activeDigest == "" {
+			return fmt.Errorf("reviewed reconciliation requires --scenario math-research and both workflow digests")
+		}
+	} else if !forceDry {
 		if !*localOwner {
 			return fmt.Errorf("reconciliation requires --local-owner; Web Console browser verification is not inherited by terminal commands")
 		}
@@ -52,15 +59,20 @@ func (a *App) declarationsReconcile(args []string, procedure string, forceDry bo
 		service = &DeclarationService{api: ownerAPI}
 	}
 	body, resp, err := service.Reconcile(procedure, &apipb.ReconcileScenarioDeclarationsRequest{
-		Scenario:     strings.TrimSpace(*scenario),
-		DryRun:       *dry || forceDry,
-		ValidateOnly: *validateOnly,
+		Scenario:                     strings.TrimSpace(*scenario),
+		DryRun:                       *dry || forceDry,
+		ValidateOnly:                 *validateOnly,
+		ExpectedWorkflowDigest:       *digest,
+		ExpectedActiveWorkflowDigest: *activeDigest,
 	})
 	if err != nil {
 		return apiError(body, err)
 	}
 	if *jsonOut || resp == nil {
 		cliutil.PrintJSON(body)
+		if bounded && (resp == nil || resp.WorkflowsFailed > 0) {
+			return fmt.Errorf("reviewed declaration reconciliation failed")
+		}
 		return nil
 	}
 	fmt.Printf("Scenario: %s\n", resp.Scenario)

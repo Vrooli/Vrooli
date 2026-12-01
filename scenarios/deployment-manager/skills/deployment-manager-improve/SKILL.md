@@ -90,7 +90,7 @@ justify one. Do not turn a single successful deployment into a floor.
 | Required readiness/migration/regression row is `pending_telemetry` | File the measure obligation; do not compute it in skill prose | named pending row |
 | Readiness waiver domain remains uncovered | Route to `measures-adoption`; do not waive the domain merely to clear the report | measure-contract |
 | Storage or migration evidence violates the declared maturity tier | Route through `storage-steer`, then the work ladder rung its gate identifies | migration-safety |
-| Defect belongs to a producer or dependency | File `report-bug` against that owner with commit/run evidence | affected row |
+| Defect belongs to a producer or dependency | Use `vrooli-memory remember` to record a defect in that owner with commit/run evidence | affected row |
 
 Learning routes are selected before interpreting a trend: missing or legacy
 attempt records → repair capture coverage; capped/invalid sensor reads → report
@@ -115,7 +115,7 @@ failure through the existing routes above. No route drops failed attempts.
 
 Write one `vrooli-memory journal note --scope deployment-manager-usage --kind work-record` per cycle with the row,
 before reading, route, after reading, and owning layer. Add a PROBLEMS entry after
-three consecutive `scenario_unreachable` readings. Use `report-bug` when another
+three consecutive `scenario_unreachable` readings. Use `vrooli-memory remember` when another
 scenario owns the defect.
 
 ## 8. Stop rules

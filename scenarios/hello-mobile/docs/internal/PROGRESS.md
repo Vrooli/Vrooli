@@ -25,6 +25,8 @@ with the owning plan.
 | 2026-08-17 | codex | partial | Hardened the performance examples with explicit mutating confirmation/routed-isolation metadata and typed drag semantics, and aligned the dark theme metadata with the shared background token. The UI build, 174-test focused suite, CLI/API validation, requirements check, experience validation, and JSON/diff checks pass; fresh Test Genie run `20260817-035422-beba6cf8` remains queued without a terminal verdict. |
 | 2026-08-17 | codex | partial | Reconnected the live app to the canonical router and provider stack, restored the deterministic mobile fixture on the dashboard, and added coverage for its persistence and explicit state transitions. The focused UI suite passes 174/174 with 90.82% statements, 85.68% branches, 90.96% functions, and 90.82% lines; UI build, API/CLI Go tests, CLI proto-service coverage, and requirements validation pass. Fresh server-owned run `20260817-035422-beba6cf8` remains queued in Test Genie without a terminal verdict, so no integrated PASS is claimed. |
 
+| 2026-11-24 | codex | done | Repaired the current unit test import to use the released shared Input component already used by production. Type-check, all 109 UI tests, coverage, and Test Genie unit run `20261124-044914-bb82ae05` pass (L2); the separate historical run `20260817-035422-beba6cf8` remains `not_found` and open/unknown. |
+
 ## Entry Template
 
 Use this table shape when appending entries.

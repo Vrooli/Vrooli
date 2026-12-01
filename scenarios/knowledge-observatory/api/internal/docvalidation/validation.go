@@ -106,6 +106,9 @@ func ValidateScenarioWithContract(scenarioPath string, resolved *doctemplates.Re
 	registered := map[string]doccontract.Document{}
 	for _, doc := range resolved.Contract.Documents {
 		registered[doc.ScenarioPath] = doc
+		if IsRetainedEvidenceArtifact(doc.ScenarioPath) {
+			continue
+		}
 		if fileExists(filepath.Join(scenarioPath, filepath.FromSlash(doc.ScenarioPath))) {
 			result.ContentIssues = append(result.ContentIssues, validateContent(scenarioPath, doc)...)
 			continue
@@ -124,6 +127,9 @@ func ValidateScenarioWithContract(scenarioPath string, resolved *doctemplates.Re
 	}
 
 	for _, rel := range discoverDocs(scenarioPath) {
+		if IsRetainedEvidenceArtifact(rel) {
+			continue
+		}
 		doc, ok := registered[rel]
 		if ok {
 			_ = doc
@@ -147,6 +153,29 @@ func ValidateScenarioWithContract(scenarioPath string, resolved *doctemplates.Re
 	sortResult(result)
 	result.HealthScore = computeHealthScore(result)
 	return result
+}
+
+// IsRetainedEvidenceArtifact recognizes internal source and byte-snapshot
+// trees. Those files remain on disk and in documentation discovery, but are
+// preserved artifacts rather than active scenario documentation contracts.
+func IsRetainedEvidenceArtifact(scenarioRelativePath string) bool {
+	segments := strings.Split(filepath.ToSlash(scenarioRelativePath), "/")
+	docsInternal := -1
+	for index := 0; index+1 < len(segments); index++ {
+		if segments[index] == "docs" && segments[index+1] == "internal" {
+			docsInternal = index
+			break
+		}
+	}
+	if docsInternal < 0 {
+		return false
+	}
+	for _, segment := range segments[docsInternal+2:] {
+		if segment == "sources" || segment == "bytes" {
+			return true
+		}
+	}
+	return false
 }
 
 func validateContent(scenarioPath string, doc doccontract.Document) []DocContentIssue {
@@ -528,7 +557,9 @@ func findTemporaryDocs(scenarioPath string) []string {
 			return nil
 		}
 		if rel, err := filepath.Rel(scenarioPath, filePath); err == nil {
-			temporary = append(temporary, filepath.ToSlash(rel))
+			if !IsRetainedEvidenceArtifact(filepath.ToSlash(rel)) {
+				temporary = append(temporary, filepath.ToSlash(rel))
+			}
 		}
 		return nil
 	})

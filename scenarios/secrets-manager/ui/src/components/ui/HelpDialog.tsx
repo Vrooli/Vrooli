@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { HelpCircle, X } from "lucide-react";
-import { Button } from "./button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 
 interface HelpDialogProps {
   title: string;

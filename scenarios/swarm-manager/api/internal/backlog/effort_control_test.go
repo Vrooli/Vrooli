@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"swarm-manager/internal/identity"
+	"swarm-manager/internal/repairbudget"
 
 	"github.com/gorilla/mux"
 )
@@ -73,6 +74,45 @@ func testEffortControlRequest(effortID string, revision int64) identity.EffortCo
 			{Owner: "plan-manager", Kind: "family", ID: "family-1", Role: "topology"},
 		},
 	}
+}
+
+type effortControlTestOptions struct {
+	candidate          identity.CandidatePolicyBinding
+	mutateControl      func(*identity.EffortControl)
+	withProviderPool   bool
+	withRepairLedger   bool
+	withDescendantRoot bool
+}
+
+func newAdmittedEffortControlService(t *testing.T, effortID string, options effortControlTestOptions) *EffortControlService {
+	t.Helper()
+	candidate := options.candidate
+	if candidate.EconomicalRunner == "" {
+		candidate = testEffortCandidate("opencode-go/model-one")
+	}
+	source := &stubEffortPolicySource{
+		bindings:   map[string]identity.PolicyBinding{effortID: {Source: "efforts/" + effortID + "/effort.json", Digest: "sha256:one"}},
+		candidates: map[string]identity.CandidatePolicyBinding{effortID: candidate},
+	}
+	service := NewEffortControlService(NewFileEffortControlStore(t.TempDir()), source)
+	if options.withProviderPool {
+		service = service.WithProviderPoolRoot(t.TempDir())
+	}
+	if options.withRepairLedger {
+		ledger := repairbudget.New(effortID, filepath.Join(t.TempDir(), "repair-ledger.json"))
+		service = service.WithRepairLedger(ledger)
+	}
+	if options.withDescendantRoot {
+		service = service.WithDescendantRoot(t.TempDir())
+	}
+	control := testEffortControlRequest(effortID, 1)
+	if options.mutateControl != nil {
+		options.mutateControl(&control)
+	}
+	if _, err := service.Admit(control); err != nil {
+		t.Fatalf("admit: %v", err)
+	}
+	return service
 }
 
 func newEffortControlTestHandler(t *testing.T) (*Handler, *stubEffortPolicySource) {

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { Drawer } from "../ui/drawer";
 import { selectors } from "../../consts/selectors";
 import { sanitizeBacklogName } from "../../lib";
@@ -173,7 +173,7 @@ export function BacklogFormDialog({
 
       <div className="mt-6 flex justify-end gap-3">
         <Button
-          variant="outline"
+          variant="ghost" data-swarm-outline="true"
           onClick={onClose}
           disabled={isSubmitting}
           data-testid={selectors.backlogForm.cancelButton}

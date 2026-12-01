@@ -30,8 +30,12 @@ func Evaluate(m Manifest, diff []DiffFile) Verdict {
 	if len(diff) == 0 {
 		return v
 	}
+	// A manifest normally reuses a small set of globs across every changed
+	// file. Compile each distinct pattern once per evaluation, keeping the
+	// cache bounded to this request rather than retaining arbitrary input.
+	matcher := globMatcher{compiled: map[string]*regexp.Regexp{}}
 	for _, f := range diff {
-		if !m.WildcardAllowed && !matchesAnyGlob(f.Path, m.AllowedPaths) {
+		if !m.WildcardAllowed && !matcher.matchesAny(f.Path, m.AllowedPaths) {
 			v.Kind = VerdictUnexpectedMutation
 			v.Violations = append(v.Violations, Violation{
 				Path:   f.Path,
@@ -40,7 +44,7 @@ func Evaluate(m Manifest, diff []DiffFile) Verdict {
 			continue
 		}
 		for _, rule := range m.ContentRules {
-			if !globMatch(rule.PathGlob, f.Path) {
+			if !matcher.match(rule.PathGlob, f.Path) {
 				continue
 			}
 			for _, needle := range rule.MustContain {
@@ -72,16 +76,20 @@ func Evaluate(m Manifest, diff []DiffFile) Verdict {
 	return v
 }
 
-func matchesAnyGlob(p string, globs []string) bool {
+type globMatcher struct {
+	compiled map[string]*regexp.Regexp
+}
+
+func (m globMatcher) matchesAny(p string, globs []string) bool {
 	for _, g := range globs {
-		if globMatch(g, p) {
+		if m.match(g, p) {
 			return true
 		}
 	}
 	return false
 }
 
-// globMatch matches a path against a glob pattern. Semantics:
+// match tests a path against a glob pattern. Semantics:
 //
 //	**        — matches any sequence (including `/`)
 //	*         — matches any sequence of non-`/` chars
@@ -89,14 +97,22 @@ func matchesAnyGlob(p string, globs []string) bool {
 //	other     — literal match (regex-meta chars are escaped)
 //
 // Implemented by translating the glob to a regex anchored on both
-// ends. Patterns are compiled per-call; if hot-path performance ever
-// matters, cache by pattern at Service init time.
-func globMatch(pattern, p string) bool {
+// ends. The request-local matcher reuses each compiled regex across files.
+func (m globMatcher) match(pattern, p string) bool {
 	if pattern == "" {
 		return false
 	}
-	re, err := compileGlob(pattern)
-	if err != nil {
+	re, ok := m.compiled[pattern]
+	if !ok {
+		var err error
+		re, err = compileGlob(pattern)
+		if err != nil {
+			m.compiled[pattern] = nil
+			return false
+		}
+		m.compiled[pattern] = re
+	}
+	if re == nil {
 		return false
 	}
 	return re.MatchString(p)

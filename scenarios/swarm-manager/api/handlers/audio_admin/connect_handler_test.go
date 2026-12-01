@@ -2,7 +2,6 @@ package audio_admin
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -655,35 +654,4 @@ func TestListSummarizeModels_ErrorMapping(t *testing.T) {
 	h := NewConnectHandler(Deps{SummarizeConfig: &fakeSummarizeConfig{err: audiotools.ErrTimeout}})
 	_, err := h.ListSummarizeModels(context.Background(), connect.NewRequest(&audioadminv1.ListSummarizeModelsRequest{}))
 	assertCode(t, err, connect.CodeDeadlineExceeded)
-}
-
-// -----------------------------------------------------------------------------
-// mapErr
-// -----------------------------------------------------------------------------
-
-func TestMapErr(t *testing.T) {
-	if mapErr(nil) != nil {
-		t.Errorf("mapErr(nil) should be nil")
-	}
-	cases := []struct {
-		name string
-		in   error
-		want connect.Code
-	}{
-		{"timeout", audiotools.ErrTimeout, connect.CodeDeadlineExceeded},
-		{"unavailable", audiotools.ErrUnavailable, connect.CodeUnavailable},
-		{"failedprecondition", audiotools.ErrFailedPrecondition, connect.CodeFailedPrecondition},
-		{"insufficientcredits", audiotools.ErrInsufficientCredits, connect.CodeResourceExhausted},
-		{"invalidargument", audiotools.ErrInvalidArgument, connect.CodeInvalidArgument},
-		{"plain", errors.New("boom"), connect.CodeInternal},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			assertCode(t, mapErr(tc.in), tc.want)
-		})
-	}
-	wrapped := connect.NewError(connect.CodeAlreadyExists, errors.New("dup"))
-	if connect.CodeOf(mapErr(wrapped)) != connect.CodeAlreadyExists {
-		t.Errorf("pre-wrapped connect error not passed through")
-	}
 }

@@ -102,7 +102,7 @@ func TestGuardModeApplyAnswerVerifiesExactHumanAnswerAndAuditsAnswerID(t *testin
 			t.Fatalf("Hub subject = %q", got)
 		}
 		var envelope guardModeHubPayload
-		wire := `{"ask":{"id":"ask-42","subject_key":"` + subject + `","state":"answered","question":"` + stewardGuardQuestion + `","answered_by_identity_kind":"verified_human","answered_by_identity_source":"personal_local","template_name":"structural-change","template_data":{"meta":{"title":"` + stewardGuardQuestion + `"},"technical":[{"label":"Evaluator ID","value":"scenario-dependency-analyzer:dependency-addition"}]},"options":[{"key":"loosen_24h","label":"` + stewardGuardLoosenLabel + `"}],"answer":"loosen_24h","answer_changes":{"answer":"loosen_24h"}}}`
+		wire := `{"ask":{"id":"ask-42","subject_key":"` + subject + `","state":"answered","question":"` + stewardGuardQuestion + `","answered_by_identity_kind":"verified_human","answered_by_identity_source":"personal_local","template_name":"structural-change","template_data":{"meta":{"title":"` + stewardGuardQuestion + `"},"technical":[{"label":"Evaluator ID","value":"scenario-dependency-analyzer:dependency-addition"}]},"options":[{"key":"loosen_24h","label":"` + stewardGuardLoosenChoices["loosen_24h"].label + `"}],"answer":"loosen_24h","answer_changes":{"answer":"loosen_24h"}}}`
 		if err := json.Unmarshal([]byte(wire), &envelope); err != nil {
 			t.Fatal(err)
 		}
@@ -176,7 +176,7 @@ func TestGuardModeApplyAnswerRejectsUnverifiedOrMisboundAnswers(t *testing.T) {
 			"id": "ask-42", "subject_key": subject, "state": "answered", "question": stewardGuardQuestion,
 			"answered_by_identity_kind": "unknown", "template_name": "structural-change",
 			"template_data": map[string]any{"meta": map[string]any{"title": stewardGuardQuestion}, "technical": []any{map[string]any{"label": "Evaluator ID", "value": "scenario-dependency-analyzer:dependency-addition"}}},
-			"options":       []any{map[string]any{"key": "loosen_24h", "label": stewardGuardLoosenLabel}},
+			"options":       []any{map[string]any{"key": "loosen_24h", "label": stewardGuardLoosenChoices["loosen_24h"].label}},
 			"answer":        map[string]any{"changes": map[string]any{"answer": "loosen_24h"}},
 		}, nil
 	}
@@ -276,5 +276,69 @@ func TestEnsureUsableWorkingDirectoryFallsBackToTempWhenHomeIsUnusable(t *testin
 	}
 	if !strings.Contains(stderr.String(), "no fallback directory") {
 		t.Fatalf("stderr = %q, want the unrecoverable case reported", stderr.String())
+	}
+}
+
+// The operator's answer may choose 24 hours, 7 days or 30 days for any guard,
+// including the agent guards; the offered label must match the choice.
+func TestGuardModeApplyAnswerAppliesTheChosenInterval(t *testing.T) {
+	previousRead, previousNow := guardModeHubRead, guardModeNow
+	t.Cleanup(func() { guardModeHubRead, guardModeNow = previousRead, previousNow })
+	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
+	guardModeNow = func() time.Time { return now }
+	check := "agent-guard:secret"
+	subject := stewardGuardSubjectPrefix + check
+	ask := func(id, key, label string) map[string]any {
+		return map[string]any{
+			"id": id, "subject_key": subject, "state": "answered", "question": stewardGuardQuestion,
+			"answered_by_identity_kind": "verified_human", "answered_by_identity_source": "cloudflare_access",
+			"template_name": "structural-change",
+			"template_data": map[string]any{"meta": map[string]any{"title": stewardGuardQuestion}, "technical": []any{map[string]any{"label": "Evaluator ID", "value": check}}},
+			"options":       []any{map[string]any{"key": key, "label": label}},
+			"answer":        key,
+		}
+	}
+	dir := t.TempDir()
+	apply := func(id string) (int, string) {
+		var stdout, stderr strings.Builder
+		_, code := runGuardModeCommand([]string{"guard-mode", "apply-answer", "--snapshot-dir", dir, "--subject-key", subject, "--ask-id", id}, &stdout, &stderr)
+		return code, stderr.String()
+	}
+	guardModeHubRead = func(string) (map[string]any, error) {
+		return ask("ask-mislabelled", "loosen_30d", "Log this check only for 24 hours"), nil
+	}
+	if code, stderr := apply("ask-mislabelled"); code == 0 || !strings.Contains(stderr, "did not offer") {
+		t.Fatalf("mislabelled choice code=%d stderr=%q", code, stderr)
+	}
+	guardModeHubRead = func(string) (map[string]any, error) {
+		return ask("ask-30d", "loosen_30d", stewardGuardLoosenChoices["loosen_30d"].label), nil
+	}
+	if code, stderr := apply("ask-30d"); code != 0 {
+		t.Fatalf("30-day answer code=%d stderr=%q", code, stderr)
+	}
+	mode, active, err := guardmodes.NewStore(dir).ModeFor(check, now)
+	if err != nil || !active || !mode.ExpiresAt.Equal(now.Add(30*24*time.Hour)) || mode.AuthorizationID != "ask-30d" {
+		t.Fatalf("mode = %+v active=%t err=%v", mode, active, err)
+	}
+	// Disable turns the check off at once for the longest interval.
+	check = "agent-guard:money"
+	subject = stewardGuardSubjectPrefix + check
+	guardModeHubRead = func(string) (map[string]any, error) {
+		return ask("ask-disable", "disable", stewardGuardLoosenChoices["disable"].label), nil
+	}
+	if code, stderr := apply("ask-disable"); code != 0 {
+		t.Fatalf("disable answer code=%d stderr=%q", code, stderr)
+	}
+	if mode, active, err := guardmodes.NewStore(dir).ModeFor(check, now); err != nil || !active || !mode.ExpiresAt.Equal(now.Add(guardmodes.MaxModeTTL)) {
+		t.Fatalf("disabled mode = %+v active=%t err=%v", mode, active, err)
+	}
+	// A floor is never relaxed by an answer.
+	check = "agent-floor:deletion-outside-repo"
+	subject = stewardGuardSubjectPrefix + check
+	guardModeHubRead = func(string) (map[string]any, error) {
+		return ask("ask-floor", "loosen_7d", stewardGuardLoosenChoices["loosen_7d"].label), nil
+	}
+	if code, stderr := apply("ask-floor"); code == 0 || !strings.Contains(stderr, "floor") {
+		t.Fatalf("floor answer code=%d stderr=%q", code, stderr)
 	}
 }

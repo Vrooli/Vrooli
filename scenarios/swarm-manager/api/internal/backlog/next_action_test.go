@@ -316,3 +316,10 @@ func TestDeclaredNextActionTransitionKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestItemRefUsesCanonicalKindAndNameOrder(t *testing.T) {
+	item := BacklogItem{Kind: KindIdea, Name: "proposal"}
+	if got, want := ItemRef(item), "idea/proposal"; got != want {
+		t.Fatalf("ItemRef() = %q, want %q", got, want)
+	}
+}

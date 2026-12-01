@@ -131,10 +131,6 @@ func (s *Service) SetWorkflowStartGuard(guard agentmanager.WorkflowStartGuard) {
 	}
 }
 
-func buildPhasedPlanSnapshot(item backlogItem, record Record, planHandle, projectRoot string, rendered renderedPlanContent) (phasedPlanSnapshot, error) {
-	return buildPhasedPlanSnapshotWithScope(item, record, planHandle, projectRoot, rendered, nil)
-}
-
 func buildPhasedPlanSnapshotWithScope(item backlogItem, record Record, planHandle, projectRoot string, rendered renderedPlanContent, extensions []ScopeExtension) (phasedPlanSnapshot, error) {
 	itemBytes, err := marshalAuthoredBacklogItem(item)
 	if err != nil {

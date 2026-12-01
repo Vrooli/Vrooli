@@ -28,7 +28,7 @@ Prioritize **making `scenarios/{{TARGET}}/` statically safe, strict, and resista
 Your goal is to fix the source and tool wiring behind each finding, not to suppress or weaken the contract that surfaced it.
 
 Required reading:
-- `prompt-manager skill read scenario-maturity-ladder improvement-do-and-dont`
+- `prompt-manager skill read scenario-work-ladder improvement-do-and-dont`
 
 Read first when present:
 - `scenarios/{{TARGET}}/docs/internal/PROBLEMS.md`
@@ -71,7 +71,7 @@ Use these results to prioritize fixes. The workflow below is for interpreting an
 **Out of scope:**
 - unit-test framework setup, assertion strength, coverage, and flake; hand off to `test`
 - file/function length, TODO density, duplication, and cleanup campaigns; hand off to `tidiness`
-- broad architecture/file-placement cleanup; hand off to `screaming-architecture-audit`
+- broad architecture/file-placement cleanup; hand off to `architecture-lenses`
 - security vulnerabilities and secrets; hand off to `security`
 - weakening a quality contract because a local failure is inconvenient
 
@@ -91,7 +91,7 @@ Walk these rows in order. Two findings can be true at once: clear the mechanical
 
 | Signal | Primary action | Handoff |
 |---|---|---|
-| Audit cannot discover surfaces | Check scenario metadata, Code Facts availability, and orientation docs; restore discovery before judging contracts. | `screaming-architecture-audit` if the physical layout is unclear |
+| Audit cannot discover surfaces | Check scenario metadata, Code Facts availability, and orientation docs; restore discovery before judging contracts. | `architecture-lenses` if the physical layout is unclear |
 | Finding reports `autofix_available: true` | Preview with `quality-health fix-config run {{TARGET}} --dry-run`, review the diff, then apply; do not hand-edit what the fixer owns. | None |
 | Lint/type command missing or skipped without reason | Add or repair the command in the owning surface's package scripts or Makefile using existing scenario patterns. | `test` if the real gap is unit-test execution, not lint/type |
 | Strict config or protective comment missing/weakened (`TS_CONFIG_STRICT`, `ESLINT_*`, `TYPECHECK_PLANNER_COVERAGE`, `GO_LINT_*`) | Restore the contract or planner input, then fix the underlying code that motivated the weakening. | `ui-health` for UI typing/hook fixes; `test` for build/test-gate wiring |

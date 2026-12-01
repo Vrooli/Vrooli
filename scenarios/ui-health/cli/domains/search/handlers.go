@@ -28,8 +28,8 @@ func newHandlers(core *cliapp.ScenarioApp) *handlers {
 	}
 }
 
-// substrate calls the typed source-anatomy RPC for one scenario.
-func (h *handlers) substrate(ctx cliapp.RunContext) error {
+// searchSubstrate calls the typed source-anatomy RPC for one scenario.
+func (h *handlers) searchSubstrate(ctx cliapp.RunContext) error {
 	query, scenario := strings.TrimSpace(ctx.Positional("query")), strings.TrimSpace(ctx.Positional("scenario"))
 	if query == "" || scenario == "" {
 		return fmt.Errorf("query and scenario are required")

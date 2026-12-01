@@ -97,7 +97,9 @@ func systemdService(d ServiceDefinition) string {
 // writeSystemdContainment emits the ceiling directives shared by services
 // and slices, in a fixed order, omitting unset fields.
 func writeSystemdContainment(b *strings.Builder, c Containment) {
-	if c.ManagedOOMAvoid {
+	if c.ManagedOOMOmit {
+		b.WriteString("ManagedOOMPreference=omit\n")
+	} else if c.ManagedOOMAvoid {
 		b.WriteString("ManagedOOMPreference=avoid\n")
 	}
 	if c.Slice != "" {
@@ -111,6 +113,9 @@ func writeSystemdContainment(b *strings.Builder, c Containment) {
 	}
 	if c.MemoryMax != "" {
 		fmt.Fprintf(b, "MemoryMax=%s\n", c.MemoryMax)
+	}
+	if c.MemorySwapMax != "" {
+		fmt.Fprintf(b, "MemorySwapMax=%s\n", c.MemorySwapMax)
 	}
 	if c.TasksMax > 0 {
 		fmt.Fprintf(b, "TasksMax=%d\n", c.TasksMax)
@@ -151,13 +156,18 @@ func systemdTimer(d ServiceDefinition, serviceName string) string {
 	fmt.Fprintf(&b, "Description=%s (timer)\n", d.Description)
 	fmt.Fprintf(&b, "Documentation=%s\n", d.DocumentationURL)
 	b.WriteString("\n[Timer]\n")
-	if d.Schedule.OnBoot > 0 {
-		fmt.Fprintf(&b, "OnBootSec=%s\n", systemdSeconds(d.Schedule.OnBoot))
+	// Seed the cadence when the timer is enabled, even if its manager starts
+	// late and the previous boot left a last-trigger timestamp.
+	firstRun := d.Schedule.OnBoot
+	if firstRun <= 0 {
+		firstRun = d.Schedule.Every
 	}
+	directive := "OnActiveSec"
+	if d.Scope == ScopeSystem && d.Schedule.OnBoot > 0 {
+		directive = "OnBootSec"
+	}
+	fmt.Fprintf(&b, "%s=%s\n", directive, systemdSeconds(firstRun))
 	fmt.Fprintf(&b, "OnUnitActiveSec=%s\n", systemdSeconds(d.Schedule.Every))
-	if d.Schedule.Persistent {
-		b.WriteString("Persistent=true\n")
-	}
 	fmt.Fprintf(&b, "Unit=%s\n", serviceName)
 	b.WriteString("\n[Install]\nWantedBy=timers.target\n")
 	return b.String()

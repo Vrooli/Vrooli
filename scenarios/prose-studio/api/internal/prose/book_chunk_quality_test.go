@@ -87,6 +87,17 @@ func TestBookEvidenceBoundaryDefaultsToUnknownAndAllowsOnlyApprovedFacts(t *test
 	require.ErrorIs(t, brief.Validate(), ErrInvalidBookBrief)
 }
 
+func TestBookEvidenceBoundaryRejectsUnsupportedRelativeDates(t *testing.T) {
+	brief := syntheticBookBriefForChunks()
+	const sentence = "Use these exact principles when you build your own projects next week."
+	require.Equal(t, "unsupported concrete time detail: next week", bookBriefViolation(brief, sentence))
+	require.Contains(t, bookBriefViolation(brief, "Compare the two forms tomorrow."), "unsupported concrete time detail: tomorrow")
+	require.Empty(t, bookBriefViolation(brief, "Compare the two forms in the next pass."))
+	brief.EvidenceBoundary = &BookEvidenceBoundary{ApprovedFacts: []string{sentence}}
+	require.Empty(t, bookBriefViolation(brief, sentence))
+	require.Contains(t, bookBriefViolation(brief, "Finish your own projects next week."), "unsupported concrete time detail: next week")
+}
+
 func TestBookChunkPlanPurposesAdvanceWithoutRestartingScene(t *testing.T) {
 	brief := syntheticBookBriefForChunks()
 	section := Section{Kind: "chapter", Intent: brief.ChapterIntent[0]}

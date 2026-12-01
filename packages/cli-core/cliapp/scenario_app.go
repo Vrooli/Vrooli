@@ -101,10 +101,13 @@ type ScenarioOptions struct {
 // scenario CLI shape: standard env wiring, standard operational commands, and
 // optional custom command registration hooks.
 type StandardScenarioOptions struct {
-	Name                    string
-	Version                 string
-	Description             string
-	DefaultAPIBase          string
+	Name           string
+	Version        string
+	Description    string
+	DefaultAPIBase string
+	// DisableAPIPortDiscovery keeps a private default route independent of the
+	// TCP port registry. Explicit API bases and port variables still apply.
+	DisableAPIPortDiscovery bool
 	APIPrefix               string
 	HealthPath              string
 	LegacyHealthPaths       []string
@@ -234,6 +237,10 @@ func NewStandardScenarioApp(opts StandardScenarioOptions) (*ScenarioApp, error) 
 		ExtraHTTPTimeoutEnvVars: opts.ExtraHTTPTimeoutEnvVars,
 	})
 
+	var portDetector func() string
+	if !opts.DisableAPIPortDiscovery {
+		portDetector = cliutil.DetectPortFromVrooli(opts.Name, "API_PORT")
+	}
 	app, err := NewScenarioApp(ScenarioOptions{
 		Name:                  opts.Name,
 		Version:               opts.Version,
@@ -244,7 +251,7 @@ func NewStandardScenarioApp(opts StandardScenarioOptions) (*ScenarioApp, error) 
 		LegacyHealthPaths:     opts.LegacyHealthPaths,
 		APIEnvVars:            env.APIEnvVars,
 		APIPortEnvVars:        env.APIPortEnvVars,
-		APIPortDetector:       cliutil.DetectPortFromVrooli(opts.Name, "API_PORT"),
+		APIPortDetector:       portDetector,
 		RuntimeStatusDetector: cliutil.DetectScenarioRuntimeStatus(opts.Name),
 		ConfigDirEnvVars:      env.ConfigDirEnvVars,
 		SourceRootEnvVars:     env.SourceRootEnvVars,

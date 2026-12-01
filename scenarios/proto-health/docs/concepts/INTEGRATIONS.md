@@ -1,46 +1,34 @@
 # Integrations — Proto Health
 
-This document is the canonical dependency contract for resources,
-other scenarios, and third-party services used by the scenario.
-
-
-Use this document to answer:
-
-- What does the scenario depend on?
-- Which dependencies are required versus optional?
-- Which domain uses each dependency?
-- What is the failure or degradation behavior?
-- Where is the dependency declared or configured?
-
-## Dependency Inventory
+## Local and Platform Dependencies
 
 | Dependency | Type | Required? | Used By | Contract | Failure Behavior |
 |---|---|---|---|---|---|
 | SQLite | embedded storage | yes | API health dependency probe | resolved by `api-core/storage` from the scenario id | API reports unhealthy if unreachable; no domain-owned product tables are registered. |
 | Vrooli lifecycle | local platform | yes | API, UI, CLI | `.vrooli/service.json`, Makefile targets | Scenario should be started through lifecycle commands. |
-| code-facts | scenario | soft-required for implementation proof | validation API | `CodeFactsService.CheckProtoAdoption` and `CheckEndpointProof` over a scenario target | Static validation still runs; unavailable or unsupported proof is reported as proto proof warnings. |
 
 ## Vrooli Resources
 
-The generated template does not declare external Vrooli resources. Add
-resources to `.vrooli/service.json` only when a real scenario domain
-requires them.
+`.vrooli/service.json` declares no shared Vrooli resources. Proto Health
+reads the repository's descriptor and proto sources directly; SQLite is
+scenario-owned and currently supports the API health check.
 
 | Resource | Status | Reason | Revisit Trigger |
 |---|---|---|---|
-| None yet. | not-applicable | SQLite is embedded by default. | Add when PRD/requirements demand shared resource behavior. |
+| None. | not-applicable | Repository files and scenario-owned SQLite cover the current API; no shared resource is declared. | Revisit if validation moves its inputs or persisted state to a shared service. |
 
 ## Scenario Dependencies
 
 | Scenario | Status | Reason | Contract |
 |---|---|---|---|
-| code-facts | active | Owns source analyzer brokering, framework adapter coverage, and proof synthesis. | `proto-health` asks for proto adoption and endpoint proof reports, then maps statuses into policy findings. |
+| code-facts | required (`must_start`) | Supplies source-level proof for proto adoption and endpoint implementation. | `CheckProtoAdoption` and `CheckEndpointProof` provide evidence; unsupported/error proof produces warnings while static checks continue. |
+| git-control-tower | optional (`try_start`) | Supplies named baseline metadata when impact analysis resolves its default scope. | `ListBaselines` resolves the default impact baseline. If unavailable, impact analysis falls back to local Git `merge-base` and records the reason; callers can also provide an explicit Git ref. |
 
 ## Third-Party Services
 
 | Service | Status | Reason | Contract |
 |---|---|---|---|
-| None yet. | not-applicable | Generated scenario has no third-party dependency. | Add when PRD/requirements require external APIs, webhooks, auth, payments, or data feeds. |
+| None. | not-applicable | Current integrations use local repository files and declared Vrooli scenarios; no third-party service is called. | Revisit if a validation path starts calling an external API or hosted service. |
 
 ## Failure Modes
 
@@ -49,6 +37,7 @@ requires them.
 | SQLite | `PingContext` error | `/health` returns unhealthy dependency status. | health handler tests |
 | code-facts | lifecycle discovery or RPC error | `ValidateScenario` returns a warning and keeps descriptor/static checks authoritative. | validation service tests with fake CodeFactsClient |
 | code-facts analyzer | unsupported or unknown proof status | `ValidateScenario` emits unsupported-proof warnings instead of inferring source behavior. | validation service tests with fake proof reports |
+| git-control-tower | scenario unavailable or no usable baseline | Impact analysis uses local Git `merge-base` and records the fallback reason; it returns an error only if that fallback also cannot resolve. Explicit Git refs bypass the baseline lookup. | `api/internal/impact` tests |
 
 ## Cross-References
 

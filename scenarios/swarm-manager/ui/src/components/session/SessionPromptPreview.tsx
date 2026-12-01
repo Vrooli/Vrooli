@@ -10,7 +10,7 @@ import { useState } from "react";
 import { Eye, Loader2 } from "lucide-react";
 import { agentSessionService } from "../../services/agent-session-service";
 import type { AgentSessionContextRef } from "../../types";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "../ui/dialog-adapter";
 
 interface SessionPromptPreviewProps {
   sessionId: string;

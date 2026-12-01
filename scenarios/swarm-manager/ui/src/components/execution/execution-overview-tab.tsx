@@ -14,7 +14,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { MarkdownRenderer } from "@vrooli/react-component-library/markdown-renderer/0";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { EntityLink } from "../ui/entity-link";
 import { IdentityBadge } from "../ui/identity-badge";
 import { PostRunStatusBadge } from "./post-run-status-badge";
@@ -145,7 +145,7 @@ export function ExecutionOverviewTab({
             >
               <Button
                 size="sm"
-                variant="outline"
+                variant="ghost" data-swarm-outline="true"
                 className="border-slate-600/40 text-slate-400 hover:text-slate-200"
               >
                 <ExternalLink className="mr-1.5 h-3 w-3" />
@@ -180,7 +180,7 @@ export function ExecutionOverviewTab({
         >
           {isActive && (
             <Button
-              variant="destructive"
+              variant="danger"
               size="sm"
               disabled={actionBusy}
               onClick={onCancel}
@@ -192,7 +192,7 @@ export function ExecutionOverviewTab({
           )}
           {isTerminal && execution.status === "failed" && (
             <Button
-              variant="outline"
+              variant="ghost" data-swarm-outline="true"
               size="sm"
               disabled={actionBusy}
               onClick={onRetry}
@@ -204,7 +204,7 @@ export function ExecutionOverviewTab({
           )}
           {isTerminal && (
             <Button
-              variant="outline"
+              variant="ghost" data-swarm-outline="true"
               size="sm"
               disabled={actionBusy}
               onClick={onFollowUp}
@@ -216,17 +216,17 @@ export function ExecutionOverviewTab({
           )}
           {(execution.continuationOf || execution.continuationChildIds?.length) && (
             <>
-              <Button variant="outline" size="sm" disabled={actionBusy} onClick={onHaltContinuation} data-testid="halt-continuation-button">
+              <Button variant="ghost" data-swarm-outline="true" size="sm" disabled={actionBusy} onClick={onHaltContinuation} data-testid="halt-continuation-button">
                 {actionBusy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <PauseCircle className="mr-1 h-3.5 w-3.5" />}Halt continuation
               </Button>
-              <Button variant="outline" size="sm" disabled={actionBusy} onClick={onResumeContinuation} data-testid="resume-continuation-button">
+              <Button variant="ghost" data-swarm-outline="true" size="sm" disabled={actionBusy} onClick={onResumeContinuation} data-testid="resume-continuation-button">
                 {actionBusy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <PlayCircle className="mr-1 h-3.5 w-3.5" />}Resume continuation
               </Button>
             </>
           )}
           {showRunChecks && (
             <Button
-              variant="outline"
+              variant="ghost" data-swarm-outline="true"
               size="sm"
               disabled={actionBusy}
               onClick={onRunPostRunChecks}

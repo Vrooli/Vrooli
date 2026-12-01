@@ -3,12 +3,12 @@
 
 This document records Network Manager's external resources, scenario dependencies, third-party systems, failure modes, and cross-platform integration contracts.
 
-## Dependency Inventory
+## Dependency and capability inventory
 
 | Dependency | Type | Phase | Required | Purpose |
 |---|---|---|---|---|
 | AdGuard Home | Resolver resource/adapter | P0 | Yes for managed filtering | First DNS filtering backend. |
-| Home Automation | Scenario consumer | P0 | Integration target | Surfaces actions/events in home controls. |
+| Home Automation | Inbound scenario provider contract | P0 | Optional consumer integration; not a startup dependency | Network Manager exposes actions/events for Home Automation to consume; Network Manager does not require Home Automation at runtime. |
 | OS host adapters | Platform adapters | P0 | Yes | Read host facts and supported local actions. |
 | Manual router instructions | Manual adapter | P0 | Yes | Safe fallback for unsupported routers. |
 | Pi-hole | Resolver adapter | P1 | Optional | Focused DNS sinkhole backend. |
@@ -65,7 +65,9 @@ it as the DHCP/RDNSS DNS target.
 
 ## Scenario Dependencies
 
-Home Automation consumes Network Manager rather than owning network state. Expected actions/events:
+Home Automation consumes Network Manager rather than owning network state. This
+is an inbound provider contract, not a declared scenario dependency. Expected
+actions/events:
 
 - `network.health.run`
 - `network.adblock.pause_device`

@@ -17,7 +17,6 @@ func TestRetry_NewAttemptFromFailed(t *testing.T) {
 		"priority":    3,
 		"tags":        []string{},
 	})
-	mustWriteDeliverableFile(t, root, "idea", "retry-idea")
 
 	agent := &stubAgentService{}
 	parentRecord := Record{
@@ -140,7 +139,6 @@ func TestRetry_FromCompletedAllowed(t *testing.T) {
 		"priority":    3,
 		"tags":        []string{},
 	})
-	mustWriteDeliverableFile(t, root, "idea", "retry-completed")
 
 	agent := &stubAgentService{}
 	parent := Record{
@@ -180,7 +178,6 @@ func TestRetry_FromReconciledAbstentionAfterFollowUpDecision(t *testing.T) {
 			"role":     "execution_spec",
 		},
 	})
-	mustWriteDeliverableFile(t, root, "fix", "retry-abstained")
 
 	parent := Record{
 		ExecutionID:   "parent-abstained",
@@ -210,7 +207,6 @@ func TestRetry_RejectsAbstainedWithoutOperatorDecision(t *testing.T) {
 		"name": "retry-unrouted-abstention", "title": "Unrouted Abstention", "description": "desc",
 		"status": "in_review", "priority": 1, "tags": []string{},
 	})
-	mustWriteDeliverableFile(t, root, "fix", "retry-unrouted-abstention")
 
 	svc, _ := followUpTestService(t, root, []Record{{
 		ExecutionID: "abstained-without-decision", BacklogKind: "fix", BacklogName: "retry-unrouted-abstention",
@@ -229,7 +225,6 @@ func TestRetry_RejectsActiveNeedsReview(t *testing.T) {
 		"name": "retry-active-review", "title": "Active Review", "description": "desc",
 		"status": "in_review", "priority": 1, "tags": []string{},
 	})
-	mustWriteDeliverableFile(t, root, "fix", "retry-active-review")
 	svc, _ := followUpTestService(t, root, []Record{{
 		ExecutionID: "active-review", BacklogKind: "fix", BacklogName: "retry-active-review",
 		Status: StatusNeedsReview, Mode: ModeManual,
@@ -297,7 +292,6 @@ func TestRetry_IdempotentWhenInFlight(t *testing.T) {
 		"priority":    3,
 		"tags":        []string{},
 	})
-	mustWriteDeliverableFile(t, root, "idea", "retry-dedup")
 
 	agent := &stubAgentService{}
 	parent := Record{
@@ -350,7 +344,6 @@ func TestRetry_DoesNotPersistConsumerOwnedPrompt(t *testing.T) {
 		"priority":    3,
 		"tags":        []string{},
 	})
-	mustWriteDeliverableFile(t, root, "idea", "retry-prompt")
 
 	agent := &stubAgentService{}
 	parent := Record{

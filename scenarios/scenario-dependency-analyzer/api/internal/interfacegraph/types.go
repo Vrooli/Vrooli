@@ -80,6 +80,7 @@ type ImportFactsResult struct {
 type ImportFact struct {
 	ImportPath string
 	Path       string
+	PackageID  string
 	Language   string
 	Analyzer   string
 }

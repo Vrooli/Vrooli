@@ -153,7 +153,10 @@ using the Sandbox UUID and owner-issued HTTP mock runtime ID.
 The n8n container has no host filesystem mounts, no Docker socket, no Linux
 capabilities, a read-only root filesystem, no-new-privileges, a 512-process
 limit, CPU and memory limits, and bounded temporary filesystems (1 GiB for
-n8n's user data and 256 MiB for `/tmp`). Its only network is the per-Sandbox
+n8n's user data, 64 MiB for its startup cache, and 256 MiB for `/tmp`).
+Startup waits for `/healthz/readiness` before sending synthetic owner setup
+to the task-local REST endpoint. The owner's one-use password stays in memory
+and travels through stdin. The container's only network is the per-Sandbox
 internal network. Only declared companion containers join it, which blocks
 direct internet and arbitrary LAN access while allowing the synthetic service
 APIs used in the rehearsal.

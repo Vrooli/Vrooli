@@ -1,5 +1,5 @@
 import { Compass, Map } from "lucide-react";
-import { Button } from "../components/ui/button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 import { Skeleton } from "../components/ui/LoadingStates";
 import type { JourneyId } from "../features/journeys/journeySteps";
 
@@ -131,7 +131,7 @@ export const OrientationHub = ({
                   Exit Journey
                 </Button>
                 <div className="space-x-2">
-                  <Button variant="outline" size="sm" onClick={onJourneyBack} disabled={journeyStep === 0}>
+                  <Button variant="secondary" size="sm" onClick={onJourneyBack} disabled={journeyStep === 0} style={({ background: "transparent" })}>
                     ← Back
                   </Button>
                   <Button

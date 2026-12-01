@@ -104,12 +104,12 @@ func (h *repoHarness) ContextOrBuild(t *testing.T) *repocontext.Context {
 func (h *repoHarness) UseRepoContext(t *testing.T) {
 	t.Helper()
 	setRepoContext(h.ContextOrBuild(t))
-	t.Cleanup(clearRepoContext)
+	t.Cleanup(func() { setRepoContext(nil) })
 }
 
 func (h *repoHarness) UseAmbientResolution(t *testing.T) {
 	t.Helper()
-	clearRepoContext()
+	setRepoContext(nil)
 	t.Setenv("VROOLI_ROOT", h.Root)
 }
 
@@ -154,5 +154,5 @@ func chdirForTest(t *testing.T, dir string) {
 	t.Cleanup(func() {
 		_ = os.Chdir(originalWD)
 	})
-	clearRepoContext()
+	setRepoContext(nil)
 }

@@ -722,6 +722,27 @@ func TestReadinessReportsUnsupportedSurfaceAndMissingCommand(t *testing.T) {
 	}
 }
 
+func TestReadinessSkipsExplicitlyMissingConventionalSurface(t *testing.T) {
+	handler := &connectHandler{
+		commandLookup: func(name string) (string, error) {
+			return "/usr/bin/" + name, nil
+		},
+		commandRunner: &fakeCommandRunner{},
+	}
+	findings, commands := handler.checkReadiness(context.Background(), "fixture", []*healthv1.DependencyHealthSurface{
+		{Id: "runtime", Language: "unknown", RootPath: filepath.Join(t.TempDir(), "runtime"), Status: "missing"},
+	})
+	if containsFinding(findings, "readiness.unsupported-surface-runtime") {
+		t.Fatalf("missing runtime surface was treated as unsupported: %v", findingIDs(findings, ""))
+	}
+	if statusFromFindings(findings, "readiness") != "pass" {
+		t.Fatalf("readiness status = %s, want pass", statusFromFindings(findings, "readiness"))
+	}
+	if len(commands) != 3 {
+		t.Fatalf("commands = %d, want only the three baseline commands", len(commands))
+	}
+}
+
 func TestValidateScenarioAttachesMetrics(t *testing.T) {
 	// Construct a minimal handler: stub surface discoverer + command seams so
 	// ValidateDependencyHealth completes without calling real external binaries;

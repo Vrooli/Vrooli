@@ -492,7 +492,7 @@ func (a *App) cmdProposalsDecide(args []string) error {
 	if err != nil {
 		return err
 	}
-	accepted := splitCSV(strings.TrimSpace(*accept))
+	accepted := cliutil.ParseCSV(strings.TrimSpace(*accept))
 	h, base := cliapp.NewConnectHTTPClient(a.core)
 	response, err := apiconnect.NewBacklogServiceClient(h, base).DecideAttempt(context.Background(), connect.NewRequest(&apipb.DecideAttemptRequest{
 		SubjectKind:         "agent-session-proposal",

@@ -585,6 +585,23 @@ func healthHandler(w http.ResponseWriter, r *http.Request) {
 }
   </input>
 </test-case>
+<test-case id="stdlib-method-pattern-with-api-core-health" should-fail="false" path="api/main.go">
+  <description>Go method-qualified health route wired to the shared health builder</description>
+  <input language="go">
+package main
+
+import (
+    "net/http"
+    "github.com/vrooli/api-core/health"
+)
+
+func main() {
+    mux := http.NewServeMux()
+    mux.HandleFunc("GET /health", health.New("example").Handler())
+    http.ListenAndServe(":8080", mux)
+}
+  </input>
+</test-case>
 */
 
 // CheckHealthCheckImplementation validates health check endpoint implementation
@@ -752,10 +769,10 @@ func findHealthRegistrations(content string) []HealthRegistration {
 	//                                   - Route registration method (non-capturing)
 	//   \s*\(\s*                        - Opening paren with optional whitespace
 	//   ["']                            - Opening quote (double or single)
-	//   /health                         - Literal "/health" path
+	//   (?:GET )?/health                - Literal health route, optionally with a GET method
 	//   ["']                            - Closing quote
 	//   \s*,                            - Comma with optional whitespace
-	pattern := regexp.MustCompile(`(\w+)\.(HandleFunc|Handle|GET|Get|POST|Put|DELETE|Delete|PATCH|Patch|HEAD|Head|OPTIONS|Options)\s*\(\s*["']/health["']\s*,`)
+	pattern := regexp.MustCompile(`(\w+)\.(?:(?:HandleFunc|Handle)\s*\(\s*["'](?:GET )?/health|(?:GET|Get|POST|Put|DELETE|Delete|PATCH|Patch|HEAD|Head|OPTIONS|Options)\s*\(\s*["']/health)["']\s*,`)
 
 	matches := pattern.FindAllStringSubmatch(content, -1)
 	for _, match := range matches {
@@ -771,19 +788,6 @@ func findHealthRegistrations(content string) []HealthRegistration {
 				Line:      lineNum,
 			})
 		}
-	}
-
-	// Special case: stdlib http.HandleFunc (no router variable)
-	// Example: http.HandleFunc("/health", handler)
-	stdlibPattern := regexp.MustCompile(`http\.(HandleFunc|Handle)\s*\(\s*["']/health["']\s*,`)
-	if stdlibPattern.MatchString(content) {
-		matchIndex := strings.Index(content, stdlibPattern.FindString(content))
-		lineNum := 1 + strings.Count(content[:matchIndex], "\n")
-
-		registrations = append(registrations, HealthRegistration{
-			RouterVar: "http", // Use "http" as the "router var" for stdlib
-			Line:      lineNum,
-		})
 	}
 
 	// Special case: Inline chained subrouter
@@ -831,6 +835,7 @@ func containsHealthHandlerImplementation(content string) bool {
 		`func\s*\(\s*[^)]+\)\s*healthHandler`,     // Method: func (s *Server) healthHandler
 		`func\s*\(\s*[^)]+\)\s*HealthHandler`,     // Method: func (s *Server) HealthHandler
 		`func\s*\([^)]*\)\s*\{[^}]*status[^}]*\}`, // Inline handler with "status"
+		`\bhealth\.New\([^\n]+\.Handler\(\)`,      // api-core shared health handler
 	}
 
 	for _, pattern := range patterns {

@@ -25,6 +25,7 @@
         }
       }
     },
+    "components": { "$ref": "#/definitions/components_source" },
     "schema_version": {
       "type": "string",
       "enum": ["v0.1"]
@@ -381,6 +382,16 @@
       "type": "object",
       "properties": {
         "requirement": { "type": "string" }
+      }
+    },
+    "components_source": {
+      "description": "Signed optional-component release catalog. The release authority signs entries; the publisher only serves them.",
+      "type": "object",
+      "required": ["catalog_url", "public_key_pem"],
+      "additionalProperties": false,
+      "properties": {
+        "catalog_url": { "type": "string", "format": "uri", "minLength": 1 },
+        "public_key_pem": { "type": "string", "minLength": 1 }
       }
     },
     "code_signing": {

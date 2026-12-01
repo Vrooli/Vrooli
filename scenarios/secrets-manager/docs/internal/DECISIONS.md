@@ -1,6 +1,5 @@
 # Decisions — Secrets Manager
 
-## Purpose Of This Document
 
 This log records durable design choices that affect safe maintenance.
 

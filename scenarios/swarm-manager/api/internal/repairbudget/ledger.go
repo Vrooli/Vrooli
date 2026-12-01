@@ -24,7 +24,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"swarm-manager/internal/identity"
@@ -161,7 +160,6 @@ type Ledger struct {
 	effortID string
 	path     string
 	now      func() time.Time
-	mu       sync.Mutex
 }
 
 // New roots a ledger for one effort identity at the given file path.
@@ -170,14 +168,20 @@ func New(effortID, path string) *Ledger {
 }
 
 // SetClock overrides the clock; tests use it to make timestamps deterministic.
-func (l *Ledger) SetClock(now func() time.Time) { l.now = now }
+func (l *Ledger) SetClock(now func() time.Time) {
+	unlock := l.lock()
+	defer unlock()
+	l.now = now
+}
+
+func (l *Ledger) lock() func() { return sharedLedgerLocks.lock(l.path) }
 
 // Begin records the start of an intervention and charges it against cumulative
 // investment exactly once. It returns an error before any effect is admitted
 // when the relevant limit is reached or the attempt identity conflicts.
 func (l *Ledger) Begin(limits identity.RepairLimits, event Event) (Admission, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	unlock := l.lock()
+	defer unlock()
 
 	now := l.now()
 	if err := normalize(&event, now); err != nil {
@@ -214,8 +218,8 @@ func (l *Ledger) Begin(limits identity.RepairLimits, event Event) (Admission, er
 // is idempotent and never charges twice. A finish for an unknown attempt is
 // refused so a caller cannot close work it never reserved.
 func (l *Ledger) Finish(attemptID, outcome string, evidence ...string) (Event, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	unlock := l.lock()
+	defer unlock()
 
 	attemptID = strings.TrimSpace(attemptID)
 	current, err := l.load()
@@ -259,8 +263,8 @@ func (l *Ledger) Finish(attemptID, outcome string, evidence ...string) (Event, e
 
 // Totals returns the cumulative investment summary for this effort.
 func (l *Ledger) Totals() (Totals, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	unlock := l.lock()
+	defer unlock()
 	current, err := l.load()
 	if err != nil {
 		return Totals{}, err

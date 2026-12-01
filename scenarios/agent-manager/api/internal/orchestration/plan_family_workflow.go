@@ -112,7 +112,7 @@ func (o *Orchestrator) preparePlanFamilyWorkflow(ctx context.Context, req *Start
 	if domain.HasBlockingDiagnostic(parsed.Diagnostics) {
 		return nil, fmt.Errorf("family workflow contract: %v", parsed.Diagnostics)
 	}
-	if diagnostics := o.validateWorkflowTargets(ctx, &parsed.Definition, nil); domain.HasBlockingDiagnostic(diagnostics) {
+	if diagnostics := o.validateWorkflowTargets(ctx, &parsed.Definition, nil, nil); domain.HasBlockingDiagnostic(diagnostics) {
 		return nil, fmt.Errorf("family workflow targets: %v", diagnostics)
 	}
 	now := o.now()

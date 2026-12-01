@@ -50,6 +50,30 @@ func newWorkerDeps(t *testing.T) (vrun.WorkerDeps, vrun.Repository, *vrmocks.Fak
 	}, repo, vrRepo
 }
 
+func runToTerminal(t *testing.T, deps vrun.WorkerDeps, repo vrun.Repository, id string, kind vr.TupleKind, subject string) vrun.Run {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	require.NoError(t, repo.Create(ctx, vrun.Run{
+		ID: id, TupleKind: kind, SubjectID: subject, GoldenSlug: "ref",
+		Status: vrun.StatusQueued, CreatedAt: deps.Clock.Now(),
+	}))
+	worker := vrun.NewWorker(deps, vrun.WorkerConfig{PollInterval: 50 * time.Millisecond})
+	go worker.Run(ctx)
+	worker.Notify()
+	waitFor(t, func() bool {
+		got, err := repo.Get(context.Background(), id)
+		if err != nil || got.Status != vrun.StatusTerminal {
+			return false
+		}
+		records, err := deps.Records.List(context.Background(), vr.ListFilter{}, 10, "")
+		return err == nil && len(records.Records) == 1
+	}, 3*time.Second)
+	got, err := repo.Get(context.Background(), id)
+	require.NoError(t, err)
+	return got
+}
+
 func TestWorker_SkillRun_HappyPath(t *testing.T) {
 	deps, repo, vrRepo := newWorkerDeps(t)
 	agent := &vrunmocks.FakeAgentManager{
@@ -61,29 +85,10 @@ func TestWorker_SkillRun_HappyPath(t *testing.T) {
 		{"plan-skill", "ref"}: {SkillID: "plan-skill", GoldenSlug: "ref", WildcardAllowed: true},
 	}}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	// Queue a run, then process directly via ClaimNextQueued path.
 	clk := deps.Clock
-	r := vrun.Run{
-		ID: "r-skill", TupleKind: vr.TupleKindSkill, SubjectID: "plan-skill", GoldenSlug: "ref",
-		Status: vrun.StatusQueued, CreatedAt: clk.Now(),
-	}
-	require.NoError(t, repo.Create(ctx, r))
-
-	w := vrun.NewWorker(deps, vrun.WorkerConfig{PollInterval: 50 * time.Millisecond})
-	go w.Run(ctx)
-	w.Notify()
-
-	waitFor(t, func() bool {
-		got, err := repo.Get(context.Background(), "r-skill")
-		return err == nil && got.Status == vrun.StatusTerminal
-	}, 3*time.Second)
-
-	got, err := repo.Get(context.Background(), "r-skill")
-	require.NoError(t, err)
+	got := runToTerminal(t, deps, repo, "r-skill", vr.TupleKindSkill, "plan-skill")
 	require.Equal(t, vr.VerdictPass, got.TerminalVerdict)
+	require.Equal(t, clk.Now(), got.StartedAt, "atomic claim must persist the worker start time")
 	require.Equal(t, "amr-1", got.AgentManagerRunID)
 	require.Equal(t, "/tmp/generated/ref", agent.LastStartSpec.GoldenPath)
 
@@ -107,25 +112,7 @@ func TestWorker_SkillRun_UnexpectedMutation(t *testing.T) {
 		{"plan-skill", "ref"}: {SkillID: "plan-skill", GoldenSlug: "ref", AllowedPaths: []string{"src/**"}},
 	}}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	clk := deps.Clock
-	require.NoError(t, repo.Create(ctx, vrun.Run{
-		ID: "r-mut", TupleKind: vr.TupleKindSkill, SubjectID: "plan-skill", GoldenSlug: "ref",
-		Status: vrun.StatusQueued, CreatedAt: clk.Now(),
-	}))
-
-	w := vrun.NewWorker(deps, vrun.WorkerConfig{PollInterval: 50 * time.Millisecond})
-	go w.Run(ctx)
-	w.Notify()
-
-	waitFor(t, func() bool {
-		got, err := repo.Get(context.Background(), "r-mut")
-		return err == nil && got.Status == vrun.StatusTerminal
-	}, 3*time.Second)
-	got, err := repo.Get(context.Background(), "r-mut")
-	require.NoError(t, err)
+	got := runToTerminal(t, deps, repo, "r-mut", vr.TupleKindSkill, "plan-skill")
 	require.Equal(t, vr.VerdictUnexpectedMutation, got.TerminalVerdict)
 }
 
@@ -141,24 +128,7 @@ func TestWorker_SkillRun_NormalizesGeneratedDiffPaths(t *testing.T) {
 		{"plan-skill", "ref"}: {SkillID: "plan-skill", GoldenSlug: "ref", AllowedPaths: []string{"src/**"}},
 	}}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	require.NoError(t, repo.Create(ctx, vrun.Run{
-		ID: "r-normalize", TupleKind: vr.TupleKindSkill, SubjectID: "plan-skill", GoldenSlug: "ref",
-		Status: vrun.StatusQueued, CreatedAt: deps.Clock.Now(),
-	}))
-
-	w := vrun.NewWorker(deps, vrun.WorkerConfig{PollInterval: 50 * time.Millisecond})
-	go w.Run(ctx)
-	w.Notify()
-
-	waitFor(t, func() bool {
-		got, err := repo.Get(context.Background(), "r-normalize")
-		return err == nil && got.Status == vrun.StatusTerminal
-	}, 3*time.Second)
-	got, err := repo.Get(context.Background(), "r-normalize")
-	require.NoError(t, err)
+	got := runToTerminal(t, deps, repo, "r-normalize", vr.TupleKindSkill, "plan-skill")
 	require.Equal(t, vr.VerdictPass, got.TerminalVerdict)
 }
 
@@ -168,25 +138,7 @@ func TestWorker_SkillRun_AgentManagerUnavailable(t *testing.T) {
 		StartErr: vrun.ErrDependencyUnavailable{Dependency: "agent-manager", Reason: "scenario not running"},
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	clk := deps.Clock
-	require.NoError(t, repo.Create(ctx, vrun.Run{
-		ID: "r-down", TupleKind: vr.TupleKindSkill, SubjectID: "plan-skill", GoldenSlug: "ref",
-		Status: vrun.StatusQueued, CreatedAt: clk.Now(),
-	}))
-
-	w := vrun.NewWorker(deps, vrun.WorkerConfig{PollInterval: 50 * time.Millisecond})
-	go w.Run(ctx)
-	w.Notify()
-
-	waitFor(t, func() bool {
-		got, err := repo.Get(context.Background(), "r-down")
-		return err == nil && got.Status == vrun.StatusTerminal
-	}, 3*time.Second)
-	got, err := repo.Get(context.Background(), "r-down")
-	require.NoError(t, err)
+	got := runToTerminal(t, deps, repo, "r-down", vr.TupleKindSkill, "plan-skill")
 	require.Equal(t, vr.VerdictRunFailure, got.TerminalVerdict)
 	require.Contains(t, got.ErrorMessage, "scenario not running")
 }
@@ -199,24 +151,7 @@ func TestWorker_ToolRun_HappyPath(t *testing.T) {
 	}}
 	deps.Tools = tools
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	require.NoError(t, repo.Create(ctx, vrun.Run{
-		ID: "r-tool", TupleKind: vr.TupleKindTool, SubjectID: "test-genie", GoldenSlug: "ref",
-		Status: vrun.StatusQueued, CreatedAt: now,
-	}))
-
-	w := vrun.NewWorker(deps, vrun.WorkerConfig{PollInterval: 50 * time.Millisecond})
-	go w.Run(ctx)
-	w.Notify()
-
-	waitFor(t, func() bool {
-		got, err := repo.Get(context.Background(), "r-tool")
-		return err == nil && got.Status == vrun.StatusTerminal
-	}, 3*time.Second)
-	got, err := repo.Get(context.Background(), "r-tool")
-	require.NoError(t, err)
+	got := runToTerminal(t, deps, repo, "r-tool", vr.TupleKindTool, "test-genie")
 	require.Equal(t, vr.VerdictPass, got.TerminalVerdict)
 	require.Equal(t, "/tmp/generated/ref", tools.LastPath)
 }
@@ -227,24 +162,7 @@ func TestWorker_ToolRun_InvokeErrorIsRunFailure(t *testing.T) {
 	deps, repo, _ := newWorkerDeps(t)
 	deps.Tools = &vrunmocks.FakeToolRunner{Err: errors.New("binary not found")}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	require.NoError(t, repo.Create(ctx, vrun.Run{
-		ID: "r-toolfail", TupleKind: vr.TupleKindTool, SubjectID: "test-genie", GoldenSlug: "ref",
-		Status: vrun.StatusQueued, CreatedAt: deps.Clock.Now(),
-	}))
-
-	w := vrun.NewWorker(deps, vrun.WorkerConfig{PollInterval: 50 * time.Millisecond})
-	go w.Run(ctx)
-	w.Notify()
-
-	waitFor(t, func() bool {
-		got, err := repo.Get(context.Background(), "r-toolfail")
-		return err == nil && got.Status == vrun.StatusTerminal
-	}, 3*time.Second)
-	got, err := repo.Get(context.Background(), "r-toolfail")
-	require.NoError(t, err)
+	got := runToTerminal(t, deps, repo, "r-toolfail", vr.TupleKindTool, "test-genie")
 	require.Equal(t, vr.VerdictRunFailure, got.TerminalVerdict)
 }
 
@@ -259,24 +177,7 @@ func TestWorker_ToolRun_ExpectationMissedIsToolFailure(t *testing.T) {
 		StartedAt:   now, EndedAt: now.Add(time.Second),
 	}}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	require.NoError(t, repo.Create(ctx, vrun.Run{
-		ID: "r-toolexp", TupleKind: vr.TupleKindTool, SubjectID: "test-genie", GoldenSlug: "ref",
-		Status: vrun.StatusQueued, CreatedAt: now,
-	}))
-
-	w := vrun.NewWorker(deps, vrun.WorkerConfig{PollInterval: 50 * time.Millisecond})
-	go w.Run(ctx)
-	w.Notify()
-
-	waitFor(t, func() bool {
-		got, err := repo.Get(context.Background(), "r-toolexp")
-		return err == nil && got.Status == vrun.StatusTerminal
-	}, 3*time.Second)
-	got, err := repo.Get(context.Background(), "r-toolexp")
-	require.NoError(t, err)
+	got := runToTerminal(t, deps, repo, "r-toolexp", vr.TupleKindTool, "test-genie")
 	require.Equal(t, vr.VerdictToolFailure, got.TerminalVerdict)
 }
 
@@ -299,22 +200,40 @@ func TestWorker_SkillRun_ApprovalPendingIsDefinitiveRunFailure(t *testing.T) {
 	deps.AgentMgr = &vrunmocks.FakeAgentManager{
 		StartErr: &vrun.AuthorizationApprovalPendingError{Subject: "development-toolchain-validator", Detail: "operator approval pending"},
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	require.NoError(t, repo.Create(ctx, vrun.Run{
-		ID: "r-approval", TupleKind: vr.TupleKindSkill, SubjectID: "plan-skill", GoldenSlug: "ref",
-		Status: vrun.StatusQueued, CreatedAt: deps.Clock.Now(),
-	}))
-	w := vrun.NewWorker(deps, vrun.WorkerConfig{PollInterval: 50 * time.Millisecond})
-	go w.Run(ctx)
-	w.Notify()
-	waitFor(t, func() bool {
-		got, err := repo.Get(context.Background(), "r-approval")
-		return err == nil && got.Status == vrun.StatusTerminal
-	}, 3*time.Second)
-	got, err := repo.Get(context.Background(), "r-approval")
-	require.NoError(t, err)
+	got := runToTerminal(t, deps, repo, "r-approval", vr.TupleKindSkill, "plan-skill")
 	require.Equal(t, vr.VerdictRunFailure, got.TerminalVerdict)
 	require.Contains(t, got.ErrorMessage, "authorization approval pending")
 	require.Contains(t, got.ErrorMessage, "operator approval pending")
+}
+
+func TestWorker_ToolRun_PersistsStartTimeAndTerminalRecord(t *testing.T) {
+	deps, repo, _ := newWorkerDeps(t)
+	startedAt := deps.Clock.Now()
+	endedAt := startedAt.Add(17 * time.Second)
+	rawOutput := []byte(`{"success":true,"phases":14}`)
+	deps.Tools = &vrunmocks.FakeToolRunner{Result: vrun.ToolResult{
+		Ran: true, ExpectationMet: true, Detail: "all 14 phases passed",
+		RawOutput: rawOutput, StartedAt: startedAt, EndedAt: endedAt,
+	}}
+
+	got := runToTerminal(t, deps, repo, "r-tool-record", vr.TupleKindTool, "test-genie")
+	require.Equal(t, vrun.StatusTerminal, got.Status)
+	require.Equal(t, startedAt, got.StartedAt, "the claim must durably start the run before tool execution")
+	require.Equal(t, endedAt, got.EndedAt)
+	require.Equal(t, vr.VerdictPass, got.TerminalVerdict)
+
+	result, err := deps.Records.List(context.Background(), vr.ListFilter{
+		TupleKind: vr.TupleKindTool, SubjectID: "test-genie", GoldenSlug: "ref",
+	}, 10, "")
+	require.NoError(t, err)
+	require.Len(t, result.Records, 1)
+	record := result.Records[0]
+	require.Equal(t, vr.TupleKindTool, record.TupleKind)
+	require.Equal(t, "test-genie", record.SubjectID)
+	require.Equal(t, "ref", record.GoldenSlug)
+	require.Equal(t, startedAt, record.StartedAt)
+	require.Equal(t, endedAt, record.EndedAt)
+	require.Equal(t, vr.VerdictPass, record.Verdict)
+	require.Equal(t, "all 14 phases passed", record.ToolDetail)
+	require.Equal(t, string(rawOutput), record.ToolRawOutput)
 }

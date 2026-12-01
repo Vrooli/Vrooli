@@ -14,26 +14,8 @@ import (
 	"github.com/gorilla/mux"
 )
 
-func newEffortControlDescendantService(t *testing.T, effortID string, mutate func(*identity.EffortControl)) *EffortControlService {
-	t.Helper()
-	store := NewFileEffortControlStore(t.TempDir())
-	source := &stubEffortPolicySource{
-		bindings:   map[string]identity.PolicyBinding{effortID: {Source: "efforts/" + effortID + "/effort.json", Digest: "sha256:one"}},
-		candidates: map[string]identity.CandidatePolicyBinding{effortID: testEffortCandidate("opencode-go/model-one")},
-	}
-	service := NewEffortControlService(store, source).WithDescendantRoot(t.TempDir())
-	control := testEffortControlRequest(effortID, 1)
-	if mutate != nil {
-		mutate(&control)
-	}
-	if _, err := service.Admit(control); err != nil {
-		t.Fatalf("admit: %v", err)
-	}
-	return service
-}
-
 func TestAdmitDescendantUsesAdmittedAggregateGrant(t *testing.T) {
-	service := newEffortControlDescendantService(t, "aquila-one", nil)
+	service := newAdmittedEffortControlService(t, "aquila-one", effortControlTestOptions{withDescendantRoot: true})
 	for i, id := range []string{"a", "b", "c"} {
 		if _, err := service.AdmitDescendant("aquila-one", descendantbudget.Reservation{AttemptID: id, Depth: 1}); err != nil {
 			t.Fatalf("admit %d: %v", i, err)
@@ -45,7 +27,7 @@ func TestAdmitDescendantUsesAdmittedAggregateGrant(t *testing.T) {
 }
 
 func TestAdmitDescendantEnforcesPremiumCap(t *testing.T) {
-	service := newEffortControlDescendantService(t, "aquila-one", nil)
+	service := newAdmittedEffortControlService(t, "aquila-one", effortControlTestOptions{withDescendantRoot: true})
 	if _, err := service.AdmitDescendant("aquila-one", descendantbudget.Reservation{AttemptID: "p1", Depth: 1, Premium: true}); err != nil {
 		t.Fatalf("admit premium: %v", err)
 	}
@@ -55,16 +37,16 @@ func TestAdmitDescendantEnforcesPremiumCap(t *testing.T) {
 }
 
 func TestAdmitDescendantEnforcesApprovedDepth(t *testing.T) {
-	service := newEffortControlDescendantService(t, "aquila-one", func(control *identity.EffortControl) {
+	service := newAdmittedEffortControlService(t, "aquila-one", effortControlTestOptions{withDescendantRoot: true, mutateControl: func(control *identity.EffortControl) {
 		control.AggregateLimits.MaxDepth = 1
-	})
+	}})
 	if _, err := service.AdmitDescendant("aquila-one", descendantbudget.Reservation{AttemptID: "child", Depth: 2}); !errors.Is(err, descendantbudget.ErrDepthExceeded) {
 		t.Fatalf("expected depth refusal from the aggregate grant, got %v", err)
 	}
 }
 
 func TestAdmitNestedDescendantRequiresActiveParent(t *testing.T) {
-	service := newEffortControlDescendantService(t, "aquila-one", nil)
+	service := newAdmittedEffortControlService(t, "aquila-one", effortControlTestOptions{withDescendantRoot: true})
 	if _, err := service.AdmitDescendant("aquila-one", descendantbudget.Reservation{AttemptID: "planner", Depth: 1}); err != nil {
 		t.Fatalf("admit parent: %v", err)
 	}
@@ -77,11 +59,11 @@ func TestAdmitNestedDescendantRequiresActiveParent(t *testing.T) {
 }
 
 func TestReleaseDescendantReturnsSlot(t *testing.T) {
-	service := newEffortControlDescendantService(t, "aquila-one", func(control *identity.EffortControl) {
+	service := newAdmittedEffortControlService(t, "aquila-one", effortControlTestOptions{withDescendantRoot: true, mutateControl: func(control *identity.EffortControl) {
 		control.AggregateLimits.MaxActiveDescendants = 1
 		control.AggregateLimits.MaxConcurrency = 1
 		control.AggregateLimits.MaxWorkers = 1
-	})
+	}})
 	if _, err := service.AdmitDescendant("aquila-one", descendantbudget.Reservation{AttemptID: "a", Depth: 1}); err != nil {
 		t.Fatalf("admit: %v", err)
 	}
@@ -97,7 +79,7 @@ func TestReleaseDescendantReturnsSlot(t *testing.T) {
 }
 
 func TestDescendantRefusesUnknownEffort(t *testing.T) {
-	service := newEffortControlDescendantService(t, "aquila-one", nil)
+	service := newAdmittedEffortControlService(t, "aquila-one", effortControlTestOptions{withDescendantRoot: true})
 	if _, err := service.AdmitDescendant("aquila-unknown", descendantbudget.Reservation{AttemptID: "a", Depth: 1}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected not-found for an unknown effort, got %v", err)
 	}

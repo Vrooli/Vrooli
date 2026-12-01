@@ -262,14 +262,14 @@ func (f FloorTuning) Config() FloorConfig {
 // reads it at boot and the sweep writes it back. Every field corresponds to a
 // row in Factors.
 type TuningConfig struct {
-	Engine           string      `json:"engine"`
+	Engine           string      `json:"engine,omitempty"`
 	EmbedModel       string      `json:"embed_model"`
 	EmbedTaskPrefix  bool        `json:"embed_task_prefix"`
 	RerankEnabled    bool        `json:"rerank_enabled"`
 	RerankBlend      bool        `json:"rerank_blend"`
-	RerankShortlist  int         `json:"rerank_shortlist"`
-	RerankPreference string      `json:"rerank_preference"`
-	HybridFusion     string      `json:"hybrid_fusion"`
+	RerankShortlist  int         `json:"rerank_shortlist,omitempty"`
+	RerankPreference string      `json:"rerank_preference,omitempty"`
+	HybridFusion     string      `json:"hybrid_fusion,omitempty"`
 	Floor            FloorTuning `json:"floor"`
 }
 

@@ -123,8 +123,8 @@ type ProviderConfig struct {
 	ConfigWritable     *bool  `json:"config_writable,omitempty"`
 	ConfigPinnedReason string `json:"config_pinned_reason,omitempty"`
 
-	// Tuning is the factor values the adopter reads at boot and the sweep writes.
-	Tuning TuningConfig `json:"tuning"`
+	// Tuning is optional. The adopter resolves its defaults at boot.
+	Tuning TuningConfig `json:"tuning,omitzero"`
 	// Scoring is the provider's corpus gate policy. Defaults apply when omitted.
 	Scoring ScoringConfig `json:"scoring,omitempty"`
 	// Performance is the provider's latency/reliability budget. Optional: an
@@ -438,21 +438,10 @@ func (c TestCase) HasTag(tag string) bool {
 	return false
 }
 
-// ResolvedScope parses the optional case-level scope string used by doc-like
-// corpora. Empty/global search the whole provider; scenario:<id> and path:<p>
-// map onto the shared SearchQuery scope contract.
+// ResolvedScope returns the parsed scope of a validated test case.
 func (c TestCase) ResolvedScope() Scope {
-	scope := strings.TrimSpace(c.Scope)
-	switch {
-	case scope == "", scope == string(ScopeGlobal):
-		return Scope{Kind: ScopeGlobal}
-	case strings.HasPrefix(scope, string(ScopeScenario)+":"):
-		return Scope{Kind: ScopeScenario, Value: strings.TrimSpace(strings.TrimPrefix(scope, string(ScopeScenario)+":"))}
-	case strings.HasPrefix(scope, string(ScopePath)+":"):
-		return Scope{Kind: ScopePath, Value: strings.TrimSpace(strings.TrimPrefix(scope, string(ScopePath)+":"))}
-	default:
-		return Scope{Kind: ScopeGlobal}
-	}
+	scope, _ := ParseScope(c.Scope)
+	return scope
 }
 
 // SuiteID returns the suite's id, defaulting to "<providerID>.primary" when the
@@ -480,7 +469,7 @@ func (s TestSuite) Validate() error {
 		if strings.TrimSpace(c.Query) == "" {
 			return fmt.Errorf("tests.cases[%d] (%q): query is required", i, c.ID)
 		}
-		if err := validateCaseScope(c.Scope); err != nil {
+		if _, err := ParseScope(c.Scope); err != nil {
 			return fmt.Errorf("tests.cases[%d] (%q): %w", i, c.ID, err)
 		}
 		switch c.ResolvedStatus() {
@@ -570,20 +559,22 @@ func hasPositiveExpectation(c TestCase) bool {
 	return c.ExpectWithinTopK > 0 || c.ExpectMinScore > 0
 }
 
-func validateCaseScope(scope string) error {
+// ParseScope parses the shared corpus scope used by Search Hub and search.json.
+// An omitted scope selects the whole corpus.
+func ParseScope(scope string) (Scope, error) {
 	scope = strings.TrimSpace(scope)
 	if scope == "" || scope == string(ScopeGlobal) {
-		return nil
+		return Scope{Kind: ScopeGlobal}, nil
 	}
-	for _, prefix := range []string{string(ScopeScenario) + ":", string(ScopePath) + ":"} {
-		if strings.HasPrefix(scope, prefix) {
-			if strings.TrimSpace(strings.TrimPrefix(scope, prefix)) == "" {
-				return fmt.Errorf("scope %q requires a value", scope)
-			}
-			return nil
-		}
+	kind, value, ok := strings.Cut(scope, ":")
+	if !ok || (ScopeKind(kind) != ScopeScenario && ScopeKind(kind) != ScopePath) {
+		return Scope{}, fmt.Errorf("scope %q is unsupported; use global, scenario:<id>, or path:<prefix>", scope)
 	}
-	return fmt.Errorf("scope must be global, scenario:<id>, or path:<prefix>")
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return Scope{}, fmt.Errorf("scope %q requires a value", scope)
+	}
+	return Scope{Kind: ScopeKind(kind), Value: value}, nil
 }
 
 // ParseSearchFile parses search.json bytes and validates every provider's
@@ -635,7 +626,11 @@ func (f SearchFile) Validate() error {
 		if strings.TrimSpace(p.Class) != "" && !ValidProviderClass(p.Class) {
 			return fmt.Errorf("search.json: provider %q: class %q must be one of %s", p.ProviderID, p.Class, strings.Join(KnownProviderClasses, ", "))
 		}
-		if err := p.Tuning.Validate(); err != nil {
+		tuning := p.Tuning
+		if tuning.Engine == "" {
+			tuning.Engine = EngineDense
+		}
+		if err := tuning.Validate(); err != nil {
 			return fmt.Errorf("search.json: provider %q: %w", p.ProviderID, err)
 		}
 		if err := p.Scoring.Validate(); err != nil {

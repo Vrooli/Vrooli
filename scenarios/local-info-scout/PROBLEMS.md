@@ -144,7 +144,7 @@
 
 - ✅ CORS properly restricted to allowed origins (not wildcard) - production ready
 - ✅ SQL queries use parameterized statements (good practice maintained)
-- PostgreSQL password is hardcoded - should use environment variables for production
+- PostgreSQL configuration is resolved from `POSTGRES_URL`/`DATABASE_URL` or the `POSTGRES_*` environment by `api/database.go:initDB` through `api-core/database.ResolvePostgresDSN`. A source search on 2026-11-24 found no embedded PostgreSQL credential in production API code; the only `POSTGRES_PASSWORD` literals are test fixtures. The older hardcoded-password warning is stale.
 - No API authentication implemented - needed for production deployment
 - Consider rate limiting for production use
 

@@ -231,9 +231,11 @@ func recordWithinWindow(record Record, since time.Time) bool {
 // needs to be persisted/dispatched); a no-op state returns false.
 func applyRunStateToRecord(record *Record, state agentmanager.RunState) (bool, error) {
 	nextStatus, reason := mapRunStatus(state.Status, state.ErrorMsg)
+	startedAt := strings.TrimSpace(state.StartedAt)
+	finishedAt := strings.TrimSpace(state.FinishedAt)
 	if nextStatus == record.Status &&
-		record.StartedAt == strings.TrimSpace(state.StartedAt) &&
-		record.FinishedAt == strings.TrimSpace(state.FinishedAt) &&
+		(startedAt == "" || record.StartedAt == startedAt) &&
+		(finishedAt == "" || record.FinishedAt == finishedAt) &&
 		record.FailureReason == strings.TrimSpace(reason) {
 		return false, nil
 	}

@@ -13,11 +13,68 @@ import (
 	"reflect"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/vrooli/api-core/consumeridentity"
 )
+
+func TestClientUsesReceiptTimeForLeaseExpiry(t *testing.T) {
+	const identity = "clock-fixture@example.invalid"
+	signer, err := consumeridentity.GenerateSigner("lease-clock-fixture", "lease-clock-fixture", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := consumeridentity.NewKeySet(consumeridentity.PublicKey{ID: signer.KeyID, Key: &signer.Private.PublicKey})
+	jwks, err := keys.JWKS()
+	if err != nil {
+		t.Fatal(err)
+	}
+	started := time.Now().UTC()
+	deadline := started.Add(time.Minute)
+	lease, err := Sign(Payload{UserIdentity: identity, Status: "active", NotAfter: deadline}, signer.KeyID, signer.Private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, delay := range []string{"access resolution", "key response"} {
+		t.Run(delay, func(t *testing.T) {
+			var clock atomic.Int64
+			clock.Store(started.UnixNano())
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/api/v1/entitlements":
+					_ = json.NewEncoder(w).Encode(map[string]string{"lease": lease})
+				case "/.well-known/jwks.json":
+					if delay == "key response" {
+						clock.Store(deadline.UnixNano())
+					}
+					_, _ = w.Write(jwks)
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			t.Cleanup(server.Close)
+			client := NewClient(server.URL, func(context.Context, string) (string, error) {
+				clock.Store(deadline.UnixNano())
+				return "synthetic-access", nil
+			}, server.Client())
+			client.Now = func() time.Time { return time.Unix(0, clock.Load()).UTC() }
+			var fetchErr error
+			if delay == "access resolution" {
+				_, fetchErr = client.Get(t.Context(), identity)
+			} else {
+				_, fetchErr = client.GetWithAccess(t.Context(), identity, "synthetic-access")
+			}
+			if !errors.Is(fetchErr, ErrLeaseExpired) {
+				t.Fatalf("fetch completing at the signed deadline error = %v", fetchErr)
+			}
+			if _, cachedErr := client.CachedAt(identity, started); !errors.Is(cachedErr, ErrLeaseUnavailable) {
+				t.Fatalf("the late response entered the cache: %v", cachedErr)
+			}
+		})
+	}
+}
 
 type memoryIssuerKeyStore struct {
 	jwks    []byte

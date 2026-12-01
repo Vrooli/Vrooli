@@ -1,6 +1,5 @@
 # Deployment — Secrets Manager
 
-## Purpose Of This Document
 
 This document defines the safe deployment posture for Secrets Manager.
 

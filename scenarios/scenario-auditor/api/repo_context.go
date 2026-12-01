@@ -35,9 +35,3 @@ func setRepoContext(ctx *repocontext.Context) {
 	defer appRepoContextMu.Unlock()
 	appRepoContext = ctx
 }
-
-func clearRepoContext() {
-	appRepoContextMu.Lock()
-	defer appRepoContextMu.Unlock()
-	appRepoContext = nil
-}

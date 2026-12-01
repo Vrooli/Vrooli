@@ -56,11 +56,13 @@ func (e errSentinel) Error() string { return string(e) }
 type fakeSTT struct {
 	resp *sttv1.TranscribeResponse
 	err  error
+	got  *connect.Request[sttv1.TranscribeRequest]
 }
 
 var _ sttconnect.STTServiceClient = (*fakeSTT)(nil)
 
-func (f *fakeSTT) Transcribe(_ context.Context, _ *connect.Request[sttv1.TranscribeRequest]) (*connect.Response[sttv1.TranscribeResponse], error) {
+func (f *fakeSTT) Transcribe(_ context.Context, req *connect.Request[sttv1.TranscribeRequest]) (*connect.Response[sttv1.TranscribeResponse], error) {
+	f.got = req
 	if f.err != nil {
 		return nil, f.err
 	}

@@ -3,6 +3,7 @@ package backlog
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -39,6 +40,16 @@ func (c acceptancePlanClient) RenderMarkdown(context.Context, string, bool) (pla
 
 func (c acceptancePlanClient) Resume(context.Context, *executionv1.ResumeRequest) (*executionv1.ResumeResponse, error) {
 	return &executionv1.ResumeResponse{Execution: &executionv1.Execution{Id: "plan-execution-1"}}, nil
+}
+
+type planIDCaptureClient struct {
+	planclient.Client
+	id string
+}
+
+func (c *planIDCaptureClient) GetPlan(_ context.Context, id string) (*sharedv1.Plan, error) {
+	c.id = id
+	return nil, fmt.Errorf("stop after observing plan id")
 }
 
 type acceptanceWorkflowOwner struct {
@@ -129,6 +140,54 @@ func TestAcceptPlanPinsCanonicalHashAndScopeVersion(t *testing.T) {
 	h.SetPlanClient(client)
 	if err := h.ValidateAcceptedPlan(context.Background(), saved); err == nil {
 		t.Fatal("changed plan content remained eligible for adaptive execution")
+	}
+}
+
+func TestValidateAcceptedPlanTrimsPlanIDFallback(t *testing.T) {
+	h, _ := setupTestHandler(t)
+	client := &planIDCaptureClient{}
+	h.SetPlanClient(client)
+	item := BacklogItem{PlanRef: &PlanRef{
+		Provider: PlanRefProviderPlanManager,
+		PlanID:   " \t",
+		Slug:     "  plan-7  ",
+		Role:     PlanRefRoleExecutionSpec,
+	}}
+
+	if err := h.ValidateAcceptedPlan(context.Background(), item); err == nil || !strings.Contains(err.Error(), "stop after observing plan id") {
+		t.Fatalf("ValidateAcceptedPlan() error = %v, want captured lookup sentinel", err)
+	}
+	if client.id != "plan-7" {
+		t.Fatalf("Plan Manager lookup id = %q, want trimmed fallback %q", client.id, "plan-7")
+	}
+}
+
+func TestAcceptPlanTrimsPlanIDFallback(t *testing.T) {
+	h, root := setupTestHandler(t)
+	item := BacklogItem{
+		Name:   "padded-plan",
+		Title:  "Padded plan reference",
+		Status: StatusBacklog,
+		PlanRef: &PlanRef{
+			Provider: PlanRefProviderPlanManager,
+			PlanID:   " \t",
+			Slug:     "  plan-8  ",
+			Role:     PlanRefRoleExecutionSpec,
+		},
+	}
+	createTestItem(t, root, KindExecute, item)
+	client := &planIDCaptureClient{}
+	h.SetPlanClient(client)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/backlog/execute/padded-plan/plan-accept", strings.NewReader(`{}`))
+	req = mux.SetURLVars(req, map[string]string{"kind": "execute", "name": item.Name})
+	response := httptest.NewRecorder()
+	h.AcceptPlan(response, req)
+	if response.Code != http.StatusConflict {
+		t.Fatalf("AcceptPlan() status = %d, body = %s; want lookup conflict", response.Code, response.Body.String())
+	}
+	if client.id != "plan-8" {
+		t.Fatalf("Plan Manager lookup id = %q, want trimmed fallback %q", client.id, "plan-8")
 	}
 }
 

@@ -1,6 +1,7 @@
 package planworkshop
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 
@@ -21,86 +22,51 @@ func (h *Handler) RegisterRoutes(r *mux.Router) {
 }
 
 func (h *Handler) StartReview(w http.ResponseWriter, r *http.Request) {
-	session, review, err := h.service.StartReview(r.Context(), mux.Vars(r)["id"])
-	if err != nil {
-		writeError(w, http.StatusConflict, err.Error())
-		return
-	}
-	_ = httputil.JSONWithStatus(w, http.StatusOK, struct {
-		Session Session   `json:"session"`
-		Review  ReviewRun `json:"review"`
-	}{session, review})
+	h.serveReview(w, r, h.service.StartReview)
 }
 
 func (h *Handler) ApplyReview(w http.ResponseWriter, r *http.Request) {
-	session, review, err := h.service.ApplyReview(r.Context(), mux.Vars(r)["id"])
-	if err != nil {
-		writeError(w, http.StatusConflict, err.Error())
-		return
-	}
-	_ = httputil.JSONWithStatus(w, http.StatusOK, struct {
-		Session Session   `json:"session"`
-		Review  ReviewRun `json:"review"`
-	}{session, review})
+	h.serveReview(w, r, h.service.ApplyReview)
+}
+
+func (h *Handler) serveReview(w http.ResponseWriter, r *http.Request, action func(context.Context, string) (Session, ReviewRun, error)) {
+	session, review, err := action(r.Context(), mux.Vars(r)["id"])
+	writeWorkshopOutcome(w, session, &review, nil, err)
 }
 
 func (h *Handler) ApplyReconciliation(w http.ResponseWriter, r *http.Request) {
 	session, resolution, err := h.service.ApplyReconciliation(r.Context(), mux.Vars(r)["id"], mux.Vars(r)["responseID"])
-	if err != nil {
-		writeError(w, http.StatusConflict, err.Error())
-		return
-	}
-	_ = httputil.JSONWithStatus(w, http.StatusOK, struct {
-		Session    Session    `json:"session"`
-		Resolution Resolution `json:"resolution"`
-	}{session, resolution})
+	writeWorkshopOutcome(w, session, nil, &resolution, err)
 }
 
 func (h *Handler) ApplyCandidate(w http.ResponseWriter, r *http.Request) {
-	var request struct {
+	request, ok := decodeWorkshopRequest[struct {
 		AcknowledgeQualityImpact bool `json:"acknowledge_quality_impact"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid candidate application request")
+	}](w, r, "invalid candidate application request")
+	if !ok {
 		return
 	}
 	session, resolution, err := h.service.ApplyCandidate(r.Context(), mux.Vars(r)["id"], mux.Vars(r)["responseID"], request.AcknowledgeQualityImpact)
-	if err != nil {
-		writeError(w, http.StatusConflict, err.Error())
-		return
-	}
-	_ = httputil.JSONWithStatus(w, http.StatusOK, struct {
-		Session    Session    `json:"session"`
-		Resolution Resolution `json:"resolution"`
-	}{session, resolution})
+	writeWorkshopOutcome(w, session, nil, &resolution, err)
 }
 
 func (h *Handler) DiscardCandidate(w http.ResponseWriter, r *http.Request) {
-	var request struct {
+	request, ok := decodeWorkshopRequest[struct {
 		Reason string `json:"reason"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid candidate discard request")
+	}](w, r, "invalid candidate discard request")
+	if !ok {
 		return
 	}
 	session, resolution, err := h.service.DiscardCandidate(r.Context(), mux.Vars(r)["id"], mux.Vars(r)["responseID"], request.Reason)
-	if err != nil {
-		writeError(w, http.StatusConflict, err.Error())
-		return
-	}
-	_ = httputil.JSONWithStatus(w, http.StatusOK, struct {
-		Session    Session    `json:"session"`
-		Resolution Resolution `json:"resolution"`
-	}{session, resolution})
+	writeWorkshopOutcome(w, session, nil, &resolution, err)
 }
 
 func (h *Handler) Open(w http.ResponseWriter, r *http.Request) {
-	var request struct {
+	request, ok := decodeWorkshopRequest[struct {
 		Subject Subject       `json:"subject"`
 		Packet  *ReviewPacket `json:"packet,omitempty"`
-	}
-	if json.NewDecoder(r.Body).Decode(&request) != nil {
-		writeError(w, http.StatusBadRequest, "invalid workshop request")
+	}](w, r, "invalid workshop request")
+	if !ok {
 		return
 	}
 	session, err := h.service.OpenOrGet(request.Subject, request.Packet)
@@ -121,20 +87,39 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) SubmitResponse(w http.ResponseWriter, r *http.Request) {
-	var response Response
-	if json.NewDecoder(r.Body).Decode(&response) != nil {
-		writeError(w, http.StatusBadRequest, "invalid workshop response")
+	response, ok := decodeWorkshopRequest[Response](w, r, "invalid workshop response")
+	if !ok {
 		return
 	}
 	session, resolution, err := h.service.SubmitResponse(r.Context(), mux.Vars(r)["id"], response)
+	writeWorkshopOutcome(w, session, nil, &resolution, err)
+}
+
+type workshopResponse struct {
+	Session    Session     `json:"session"`
+	Review     *ReviewRun  `json:"review,omitempty"`
+	Resolution *Resolution `json:"resolution,omitempty"`
+}
+
+func writeWorkshopResponse(w http.ResponseWriter, response workshopResponse) {
+	_ = httputil.JSONWithStatus(w, http.StatusOK, response)
+}
+
+func writeWorkshopOutcome(w http.ResponseWriter, session Session, review *ReviewRun, resolution *Resolution, err error) {
 	if err != nil {
 		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
-	_ = httputil.JSONWithStatus(w, http.StatusOK, struct {
-		Session    Session    `json:"session"`
-		Resolution Resolution `json:"resolution"`
-	}{session, resolution})
+	writeWorkshopResponse(w, workshopResponse{Session: session, Review: review, Resolution: resolution})
+}
+
+func decodeWorkshopRequest[T any](w http.ResponseWriter, r *http.Request, errorMessage string) (T, bool) {
+	var request T
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		writeError(w, http.StatusBadRequest, errorMessage)
+		return request, false
+	}
+	return request, true
 }
 
 func writeError(w http.ResponseWriter, status int, message string) {

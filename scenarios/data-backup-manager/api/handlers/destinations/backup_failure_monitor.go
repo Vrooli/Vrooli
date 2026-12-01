@@ -961,7 +961,7 @@ func latestSnapshotFor(snaps []engine.Snapshot, targets map[string]bool, labels 
 // targets on a destination, cached because it lists every snapshot.
 func (w *BackupFailureWorker) repoSuccess(ctx context.Context, dest destinations.Destination, targets map[string]bool, labels map[string]TargetLabel) time.Time {
 	var latest time.Time
-	err := w.dests.WithResolvedDestination(ctx, dest.ID, func(current destinations.Destination) error {
+	err := w.dests.WithResolvedDestinationForRead(ctx, dest.ID, func(current destinations.Destination) error {
 		if current.ID != dest.ID || current.Name != dest.Name || current.BackendKind != dest.BackendKind {
 			return fmt.Errorf("destination identity changed before repository success lookup")
 		}

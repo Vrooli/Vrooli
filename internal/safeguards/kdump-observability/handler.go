@@ -208,8 +208,8 @@ func pendingState(user string, retain int) []string {
 	if !hostreqkit.FileContentMatches(timerPath, timerContent()) {
 		pending = append(pending, timerPath+" missing or stale")
 	}
-	if !timerActive() {
-		pending = append(pending, timerName+" not active")
+	if !observabilityinstall.TimerArmed(timerName) {
+		pending = append(pending, timerName+" has no scheduled run")
 	}
 	return pending
 }
@@ -221,11 +221,6 @@ func dirModeGroupOK(dir string) bool {
 	}
 	fields := strings.Fields(strings.TrimSpace(string(out)))
 	return len(fields) == 2 && fields[0] == "750" && fields[1] == observabilityinstall.Group
-}
-
-func timerActive() bool {
-	out, err := hostreqkit.CombinedOutputFn("systemctl", "is-enabled", timerName)
-	return err == nil && strings.TrimSpace(string(out)) == "enabled"
 }
 
 // collectorContent renders the export script.
@@ -347,9 +342,8 @@ func timerContent() string {
 Description=Run Vrooli kdump panic summary collector
 
 [Timer]
-OnBootSec=2min
+OnActiveSec=2min
 OnUnitActiveSec=1h
-Persistent=true
 
 [Install]
 WantedBy=timers.target

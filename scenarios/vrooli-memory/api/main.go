@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"strings"
 
 	"vrooli-memory/internal/ledgerclient"
@@ -115,7 +116,7 @@ func main() {
 			http.Error(w, "test routing requires private owner ingress", http.StatusForbidden)
 			return
 		}
-		if localhttp.IsPersonalBrowser(r.Context()) && !personalBrowserOperation(r.URL.Path) {
+		if os.Getenv("VROOLI_MEMORY_TEAM_ACCESS") == "true" && localhttp.IsPersonalBrowser(r.Context()) && !personalBrowserOperation(r.URL.Path) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = w.Write([]byte(`{"code":"permission_denied","message":"operation requires private owner ingress"}`))

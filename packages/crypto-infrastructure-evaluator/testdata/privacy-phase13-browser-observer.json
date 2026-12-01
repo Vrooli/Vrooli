@@ -1,0 +1,55 @@
+{
+  "chrome_version": "Google Chrome 150.0.7871.128",
+  "scope": "loopback-only synthetic source and receiver; no public IPFS request",
+  "cases": [
+    {
+      "case": "unsafe-control",
+      "source_policy": "unsafe-url",
+      "receiver_referer": "http://127.0.0.1:38939/source/unsafe-control/private/deployment?marker=synthetic-route-marker-phase13",
+      "synthetic_marker_seen_by_receiver": true,
+      "chrome_exit": 0,
+      "timed_out": false,
+      "process_group_clean": true,
+      "profile_bytes_peak_sample": 2625479,
+      "accepted": true
+    },
+    {
+      "case": "default",
+      "source_policy": "browser-default",
+      "receiver_referer": "http://127.0.0.1:38939/",
+      "synthetic_marker_seen_by_receiver": false,
+      "chrome_exit": 0,
+      "timed_out": false,
+      "process_group_clean": true,
+      "profile_bytes_peak_sample": 5251472,
+      "accepted": true
+    },
+    {
+      "case": "strict-origin",
+      "source_policy": "strict-origin-when-cross-origin",
+      "receiver_referer": "http://127.0.0.1:38939/",
+      "synthetic_marker_seen_by_receiver": false,
+      "chrome_exit": 0,
+      "timed_out": false,
+      "process_group_clean": true,
+      "profile_bytes_peak_sample": 7876899,
+      "accepted": true
+    },
+    {
+      "case": "no-referrer",
+      "source_policy": "no-referrer",
+      "receiver_referer": null,
+      "synthetic_marker_seen_by_receiver": false,
+      "chrome_exit": 0,
+      "timed_out": false,
+      "process_group_clean": true,
+      "profile_bytes_peak_sample": 11077058,
+      "accepted": true
+    }
+  ],
+  "cleanup": {
+    "servers_stopped": true,
+    "profile_removed": true,
+    "profile_bytes_before_removal": 11077058
+  }
+}

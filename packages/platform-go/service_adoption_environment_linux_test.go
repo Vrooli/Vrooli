@@ -31,6 +31,7 @@ func TestServiceAdoptionUsesOwnUserManagerEnvironment(t *testing.T) {
 				want[k] = v
 			}
 			script := fmt.Sprintf("#!/bin/sh\n[ \"$XDG_RUNTIME_DIR\" = '%s' ] && [ \"$DBUS_SESSION_BUS_ADDRESS\" = '%s' ] || { echo wrong-manager-environment >&2; exit 23; }\n[ \"$VROOLI_AGENT_SESSION_ID\" = must-remain-bound ] || exit 24\n[ \"$1\" = --user ] && [ \"$6\" = StartTransientUnit ] || exit 25\n", want["XDG_RUNTIME_DIR"], want["DBUS_SESSION_BUS_ADDRESS"])
+			script += "case \" $* \" in *' Before as 1 vrooli-agents.slice '*) ;; *) echo missing-shutdown-order >&2; exit 26;; esac\n"
 			if err := os.WriteFile(filepath.Join(dir, "busctl"), []byte(script), 0o700); err != nil {
 				t.Fatal(err)
 			}

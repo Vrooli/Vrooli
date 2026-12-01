@@ -1,4 +1,4 @@
-import { Card } from "../ui/card";
+import { Card } from "../ui/card-adapter";
 import { selectors } from "../../consts/selectors";
 
 export function WorkshopTab() {

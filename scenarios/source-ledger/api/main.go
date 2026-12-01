@@ -200,13 +200,14 @@ func main() {
 	}
 	accessRepository := access.NewSQLiteRepository(db, db.Reader())
 	accessGate := &access.Gate{
+		OpenLocal:         os.Getenv("VROOLI_MEMORY_TEAM_ACCESS") != "true",
 		Service:           access.NewService(accessRepository, time.Now),
 		IsPrivate:         localhttp.IsOwner,
 		IsPersonalBrowser: localhttp.IsPersonalBrowser,
 		TrustRevision: func(ctx context.Context, scope string) (int64, error) {
 			return sourcepolicy.Revision(ctx, db.Reader(), scope)
 		},
-		SharedUnavailable: authConfigErr != nil,
+		SharedUnavailable: authConfigErr != nil && os.Getenv("VROOLI_MEMORY_TEAM_ACCESS") == "true",
 	}
 	handler := ledgerIngress(srv.Handler(), db, fileRoots, accessGate)
 	// Compaction and rebuild are server-owned passes that hold one unary RPC

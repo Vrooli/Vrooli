@@ -9,7 +9,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useActionMutation } from "../../hooks/useActionMutation";
-import { Card } from "../ui/card";
+import { Card } from "../ui/card-adapter";
 import { defaultQueryOptions } from "../../lib";
 import { autoDrainService, type AutoDrainState } from "../../services/auto-drain-service";
 import { ToggleButtons } from "./ToggleButtons";

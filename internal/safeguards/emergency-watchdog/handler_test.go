@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -67,14 +68,31 @@ func TestTimerProbeTargetsInvokingUserBus(t *testing.T) {
 	var gotArgs []string
 	hostreqkit.CombinedOutputFn = func(name string, args ...string) ([]byte, error) {
 		gotName, gotArgs = name, args
+		if slices.Contains(args, "show") {
+			return []byte("waiting\n"), nil
+		}
 		return []byte("enabled\n"), nil
 	}
-	if !timerEnabled() {
-		t.Fatal("timerEnabled() = false, want enabled")
+	if pending := timerPending(timerName); len(pending) != 0 {
+		t.Fatalf("timerPending(%s) = %v, want armed", timerName, pending)
 	}
 	joined := gotName + " " + strings.Join(gotArgs, " ")
 	if !strings.Contains(joined, "-u alice") || !strings.Contains(joined, "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus") {
 		t.Fatalf("timer probe command = %q, want invoking user's bus", joined)
+	}
+}
+
+func TestTimerPendingDetectsEnabledButElapsed(t *testing.T) {
+	original := hostreqkit.CombinedOutputFn
+	t.Cleanup(func() { hostreqkit.CombinedOutputFn = original })
+	hostreqkit.CombinedOutputFn = func(_ string, args ...string) ([]byte, error) {
+		if slices.Contains(args, "show") {
+			return []byte("elapsed\n"), nil
+		}
+		return []byte("enabled\n"), nil
+	}
+	if pending := timerPending(timerName); len(pending) != 1 || !strings.Contains(pending[0], "elapsed") {
+		t.Fatalf("timerPending(%s) = %v, want elapsed timer reported", timerName, pending)
 	}
 }
 
@@ -109,8 +127,8 @@ func TestServiceUnitPointsAtTheInstalledScript(t *testing.T) {
 	if !strings.Contains(timer, "OnUnitActiveSec=300s") {
 		t.Errorf("timer should keep the five-minute cadence, got:\n%s", timer)
 	}
-	if !strings.Contains(timer, "Persistent=true") {
-		t.Error("timer should be persistent so a missed window still fires")
+	if !strings.Contains(timer, "OnActiveSec=120s") || strings.Contains(timer, "Persistent=") {
+		t.Error("timer should schedule its first run after activation without a persisted timestamp")
 	}
 }
 

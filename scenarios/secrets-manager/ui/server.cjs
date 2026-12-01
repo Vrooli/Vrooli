@@ -15,7 +15,6 @@ async function start() {
     apiPort: process.env.API_PORT,
     distDir: path.join(__dirname, "dist"),
     serviceName: "secrets-manager",
-    corsOrigins: "*"
   });
 }
 

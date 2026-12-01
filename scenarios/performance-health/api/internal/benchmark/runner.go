@@ -98,6 +98,21 @@ func loadThresholds(root string) thresholds {
 	return t
 }
 
+func declaresPythonAPI(root string) bool {
+	raw, err := os.ReadFile(filepath.Join(root, ".vrooli", "service.json"))
+	if err != nil {
+		return false
+	}
+	var service struct {
+		Components map[string]struct {
+			Build struct {
+				Kind string `json:"kind"`
+			} `json:"build"`
+		} `json:"components"`
+	}
+	return json.Unmarshal(raw, &service) == nil && service.Components["api"].Build.Kind == "python_uv"
+}
+
 // Run times the build surfaces for one scenario.
 func (r *CLIRunner) Run(ctx context.Context, scenario, path string) (Result, error) {
 	root, err := r.resolveRoot(scenario, path)
@@ -110,10 +125,10 @@ func (r *CLIRunner) Run(ctx context.Context, scenario, path string) (Result, err
 
 	var timings []BuildTiming
 
-	// Surface: go build ./... (api/). Skip cleanly when there is no api surface
-	// or no Go toolchain; FAIL (early-exit) when the build itself errors.
+	// Surface: go build ./... (api/). The Python runtime has no Go compile
+	// surface; the UI benchmark still applies to a Python API scenario.
 	apiDir := filepath.Join(root, "api")
-	if isDir(apiDir) {
+	if isDir(apiDir) && !declaresPythonAPI(root) {
 		if _, lerr := lookup("go"); lerr != nil {
 			return Result{Scenario: scenario, Outcome: OutcomeSkipped, Reason: "go toolchain not found"}, nil
 		}
@@ -146,7 +161,7 @@ func (r *CLIRunner) Run(ctx context.Context, scenario, path string) (Result, err
 	}
 
 	if len(timings) == 0 {
-		return Result{Scenario: scenario, Outcome: OutcomeSkipped, Reason: "no buildable surfaces (no api/ or ui/)"}, nil
+		return Result{Scenario: scenario, Outcome: OutcomeSkipped, Reason: "no supported Go or UI build surface"}, nil
 	}
 	return Result{Scenario: scenario, Outcome: OutcomeMeasured, Timings: MarkOverBudget(timings), BundleBytes: bundleBytes}, nil
 }

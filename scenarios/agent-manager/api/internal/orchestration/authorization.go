@@ -436,6 +436,9 @@ func (o *Orchestrator) RequestAuthorization(ctx context.Context, req Authorizati
 	} else if req.WebConsoleSessionID != "" {
 		return nil, domain.NewValidationError("harness", "live launcher session binding verifier is unavailable")
 	}
+	if err := o.validateMathWorkflowReview(ctx, rules); err != nil {
+		return nil, err
+	}
 	previous, err := o.authorizations.List(ctx, req.PID)
 	if err != nil {
 		return nil, err
@@ -648,6 +651,9 @@ func (o *Orchestrator) ApproveAuthorization(ctx context.Context, id uuid.UUID) (
 	if missing := missingAuthorizationCapabilities(ctx, policy); len(missing) > 0 {
 		return nil, fmt.Errorf("%w: approving this request requires %s; update the verified owner's capability policy, then review this request again", authn.ErrCapability, strings.Join(missing, ", "))
 	}
+	if err := o.validateMathWorkflowReview(ctx, g.PolicyRules()); err != nil {
+		return nil, err
+	}
 	live, err := cliutil.ObserveProcessBinding(g.Binding.PID)
 	if err != nil || live != g.Binding {
 		return nil, errors.New("authorization session has ended or changed")
@@ -737,6 +743,9 @@ func (o *Orchestrator) ApproveAuthorization(ctx context.Context, id uuid.UUID) (
 	}
 	if !expires.After(now) {
 		return nil, errors.New("retained run owner proof expired")
+	}
+	if !p.ExpiresAt.After(o.now()) {
+		return nil, errors.New("approver credential expired")
 	}
 	// Claim the decision durably before attachment. Replays cannot create runs.
 	g.State = "approving"

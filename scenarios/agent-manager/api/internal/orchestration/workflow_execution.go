@@ -223,7 +223,7 @@ func (l workflowChildLauncher) Inspect(ctx context.Context, id uuid.UUID) (workf
 		return workflowruntime.ChildState{}, err
 	}
 	state := childStateFromRun(run)
-	if state.Terminal {
+	if state.Terminal || state.WorkerSettled {
 		// Default dispatch admission also needs authoritative terminal usage;
 		// reading the final receipt does not enable in-flight metering.
 		return l.InspectMetered(ctx, id)
@@ -232,11 +232,21 @@ func (l workflowChildLauncher) Inspect(ctx context.Context, id uuid.UUID) (workf
 }
 
 func (l workflowChildLauncher) Stop(ctx context.Context, id uuid.UUID) error {
-	return l.o.StopRun(ctx, id)
+	err := l.o.StopRun(ctx, id)
+	if err == nil {
+		return nil
+	}
+	// A worker can finish during StopRun. The protected review remains
+	// available and the workflow can settle against the fresh owner state.
+	run, readErr := l.o.GetRun(ctx, id)
+	if readErr == nil && run.Status.IsSettled() {
+		return nil
+	}
+	return err
 }
 
 func childStateFromRun(run *domain.Run) workflowruntime.ChildState {
-	state := workflowruntime.ChildState{RunID: run.ID, ConversationID: run.ConversationID, Result: run.Result}
+	state := workflowruntime.ChildState{RunID: run.ID, ConversationID: run.ConversationID, Result: run.Result, WorkerSettled: run.Status.IsSettled()}
 	if run.Summary != nil {
 		state.Turns = run.Summary.TurnsUsed
 		// The summary total is written from the run's usage account at every
@@ -897,7 +907,7 @@ func (o *Orchestrator) cleanupWorkflowChildren(ctx context.Context, executionID 
 			continue
 		}
 		state, inspectErr := o.workflowEngine.Children.Inspect(ctx, *attempt.RunID)
-		if inspectErr == nil && state.Terminal {
+		if inspectErr == nil && (state.Terminal || state.WorkerSettled) {
 			if recovery && (!state.TokensKnown || !state.ChargeMeasured) {
 				if owner, ok := o.workflowEngine.Children.(interface {
 					RecoverTerminalAccounting(context.Context, uuid.UUID) error

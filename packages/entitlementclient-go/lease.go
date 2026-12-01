@@ -294,6 +294,15 @@ func NewClient(baseURL string, resolve func(context.Context, string) (string, er
 	return &Client{BaseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"), ResolveAccess: resolve, HTTPClient: httpClient, Now: time.Now, cache: make(map[string]Payload)}
 }
 
+func (c *Client) currentTime() time.Time {
+	if c.Now != nil {
+		if now := c.Now(); !now.IsZero() {
+			return now
+		}
+	}
+	return time.Now()
+}
+
 // Get returns a locally verified lease where possible, and refreshes it when
 // absent or expired. A valid cached lease is never discarded merely because a
 // refresh request failed.
@@ -311,21 +320,17 @@ func (c *Client) GetFor(ctx context.Context, identity string, binding LeaseBindi
 	if err := validateAuthorityTransport(c.BaseURL); err != nil {
 		return Payload{}, err
 	}
-	now := time.Now()
-	if c.Now != nil {
-		now = c.Now()
-	}
 	var storedErr error
 	if c.leaseStore() != nil {
 		if _, ok := c.cachedPayload(identity); !ok {
 			// A failed disk restore is never an authorization result. The normal
 			// authority request below may replace an expired or stale record.
-			storedErr = c.restore(ctx, identity, binding, now)
+			storedErr = c.restore(ctx, identity, binding, c.currentTime())
 		}
 	}
 	cached, ok := c.cachedPayload(identity)
 	var cachedBindingErr error
-	if ok && now.UTC().Before(cached.NotAfter.UTC()) {
+	if ok && c.currentTime().Before(cached.NotAfter) {
 		if err := validateLeaseBinding(cached, binding); err == nil {
 			return cached, nil
 		} else {
@@ -345,7 +350,7 @@ func (c *Client) GetFor(ctx context.Context, identity string, binding LeaseBindi
 	if err != nil {
 		return Payload{}, fmt.Errorf("%w: resolve access: %v", ErrLeaseUnavailable, err)
 	}
-	return c.getWithAccess(ctx, identity, token, now, binding)
+	return c.getWithAccess(ctx, identity, token, binding)
 }
 
 // SetStore enables restart-persistent lease caching. Stored leases remain
@@ -415,11 +420,7 @@ func (c *Client) GetWithAccessFor(ctx context.Context, identity, accessToken str
 	if err := validateAuthorityTransport(c.BaseURL); err != nil {
 		return Payload{}, err
 	}
-	now := time.Now()
-	if c.Now != nil {
-		now = c.Now()
-	}
-	return c.getWithAccess(ctx, identity, accessToken, now, binding)
+	return c.getWithAccess(ctx, identity, accessToken, binding)
 }
 
 // Cached returns the verified lease already held by this client without
@@ -574,7 +575,7 @@ func (c *Client) CachedForAt(identity string, binding LeaseBinding, now time.Tim
 	return payload, nil
 }
 
-func (c *Client) getWithAccess(ctx context.Context, identity, accessToken string, now time.Time, binding LeaseBinding) (Payload, error) {
+func (c *Client) getWithAccess(ctx context.Context, identity, accessToken string, binding LeaseBinding) (Payload, error) {
 	c.mu.RLock()
 	generation := c.generation
 	c.mu.RUnlock()
@@ -607,7 +608,12 @@ func (c *Client) getWithAccess(ctx context.Context, identity, accessToken string
 	if err := c.refreshKeys(ctx, generation); err != nil {
 		return Payload{}, err
 	}
-	payload, err := VerifyFor(responseBody.Lease, c.keys, now, binding)
+	c.mu.RLock()
+	keys := c.keys
+	c.mu.RUnlock()
+	// A signed response can expire while the HTTP or issuer-key request is in
+	// flight. Verify against the clock at receipt before accepting it.
+	payload, err := VerifyFor(responseBody.Lease, keys, c.currentTime(), binding)
 	if err != nil {
 		return Payload{}, err
 	}
@@ -619,10 +625,16 @@ func (c *Client) getWithAccess(ctx context.Context, identity, accessToken string
 	if c.generation != generation {
 		return Payload{}, ErrLeaseUnavailable
 	}
+	if !c.currentTime().Before(payload.NotAfter) {
+		return Payload{}, ErrLeaseExpired
+	}
 	if store := c.store; store != nil && c.issuerKeysPersisted {
 		if err := store.Save(identity, LeaseRecord{Lease: responseBody.Lease}); err != nil {
 			return Payload{}, fmt.Errorf("%w: persist verified lease: %v", ErrLeaseUnavailable, err)
 		}
+	}
+	if !c.currentTime().Before(payload.NotAfter) {
+		return Payload{}, ErrLeaseExpired
 	}
 	c.cache[identity] = clonePayload(payload)
 	return payload, nil

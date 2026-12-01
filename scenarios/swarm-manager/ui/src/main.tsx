@@ -34,6 +34,9 @@ import { installChunkReloadGuard } from "@vrooli/api-base";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
 import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
 import App from "./App";
+// Load the profile build's selected cache-arm marker with the app entry so the
+// Performance Health runner can verify it before driving the graph workflow.
+import "./surfaces/graph/lib/layout-cache-arm";
 import { API_BASE } from "./lib/api-client";
 import { describeError } from "./lib/error-utils";
 import { ToastProvider } from "./components/ui/toast-provider";
@@ -138,18 +141,20 @@ function sameOriginAudioBaseUrl(): string {
   return API_BASE;
 }
 
-async function bootstrapAudioTools(): Promise<{ baseUrl: string; unavailableReason: string }> {
+async function bootstrapAudioTools(): Promise<{ baseUrl: string; unavailableReason: string; featureStatus: Record<string, string>; featureReason: Record<string, string> }> {
   try {
     const ep = await fetchAudioToolsDiscovery();
     if (ep.available && ep.baseUrl) {
       return {
         baseUrl: sameOriginAudioBaseUrl(),
         unavailableReason: "",
+        featureStatus: ep.featureStatus,
+        featureReason: ep.featureReason,
       };
     }
-    return { baseUrl: sameOriginAudioBaseUrl(), unavailableReason: ep.unavailableReason || "discovery_failed" };
+    return { baseUrl: sameOriginAudioBaseUrl(), unavailableReason: ep.unavailableReason || "discovery_failed", featureStatus: ep.featureStatus, featureReason: ep.featureReason };
   } catch {
-    return { baseUrl: sameOriginAudioBaseUrl(), unavailableReason: "discovery_failed" };
+    return { baseUrl: sameOriginAudioBaseUrl(), unavailableReason: "discovery_failed", featureStatus: {}, featureReason: {} };
   }
 }
 
@@ -167,7 +172,7 @@ function VoiceConfigHydrator({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-void bootstrapAudioTools().then(({ unavailableReason }) => {
+void bootstrapAudioTools().then(({ unavailableReason, featureStatus, featureReason }) => {
   // Same-origin client — calls swarm-manager's own AudioAdminService +
   // AudioRuntimeService; the server owns the audio-tools hop.
   const audioToolsClient = createAudioToolsClient();
@@ -180,7 +185,7 @@ void bootstrapAudioTools().then(({ unavailableReason }) => {
   <SpatialNavProvider controller={spatialNav}>
         <QueryClientProvider client={queryClient}>
           <ToastProvider>
-            <AudioToolsProvider client={audioToolsClient} unavailableReason={unavailableReason || undefined}>
+            <AudioToolsProvider client={audioToolsClient} unavailableReason={unavailableReason || undefined} featureStatus={featureStatus} featureReason={featureReason}>
               <AudioUnavailableBanner reason={unavailableReason || undefined} className="m-3" />
               <VoiceConfigHydrator>
                 <App />

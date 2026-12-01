@@ -7,8 +7,8 @@
 import { useState } from "react";
 import { Check, Plus } from "lucide-react";
 import { ENTITY_TYPE_ICONS } from "../../types/constants";
-import { Dialog } from "../ui/dialog";
-import { Button } from "../ui/button";
+import { Dialog } from "../ui/dialog-adapter";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { cn } from "../../lib/utils";
 import { useGoals, useGoalMutations } from "../../surfaces/plan/hooks/useGoals";
 
@@ -110,7 +110,7 @@ export function SetAsGoalDialog({ isOpen, onClose, targetRef, targetTitle }: Set
         )}
 
         <div className="flex justify-end gap-2 pt-1">
-          <Button variant="outline" size="sm" onClick={onClose} disabled={busy}>
+          <Button variant="ghost" data-swarm-outline="true" size="sm" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button size="sm" onClick={handleCreate} disabled={busy} data-testid="set-as-goal-create">

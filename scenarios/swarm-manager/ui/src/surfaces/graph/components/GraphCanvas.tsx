@@ -27,6 +27,7 @@ import { useGraphDataStore } from "../stores/graph-data-store";
 import { useGraphSettingsStore } from "../stores/graph-settings-store";
 import { useGraphUIStore } from "../stores/graph-ui-store";
 import { applyDagreLayout } from "../lib/layout-utils";
+import { graphLayoutCacheOptions } from "../lib/layout-cache-arm";
 import { buildGraphPresentation } from "../lib/graph-presentation";
 import { getEdgeMarker, getEdgeStyle, STRAIGHT_EDGE_THRESHOLD } from "../lib/edge-styles";
 import { GRAPH_ENTITY_TYPES } from "../lib/entity-shapes";
@@ -147,6 +148,7 @@ const GraphCanvasImpl = memo(function GraphCanvasImpl() {
       topLevelEdges,
       layoutMode,
       layoutDirection,
+      graphLayoutCacheOptions,
     );
 
     const childrenByParent = new Map<string, typeof childNodes>();
@@ -167,7 +169,7 @@ const GraphCanvasImpl = memo(function GraphCanvasImpl() {
         (edge) => childIds.has(edge.source) && childIds.has(edge.target),
       );
       positionedChildren.push(
-        ...applyDagreLayout(children, intraEdges, layoutMode, layoutDirection),
+        ...applyDagreLayout(children, intraEdges, layoutMode, layoutDirection, graphLayoutCacheOptions),
       );
     }
 

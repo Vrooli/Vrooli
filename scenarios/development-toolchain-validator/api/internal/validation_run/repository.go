@@ -1,6 +1,9 @@
 package validation_run
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // Repository is the persistence seam for validation_runs.
 //
@@ -18,7 +21,8 @@ type Repository interface {
 	FindRecentMatching(ctx context.Context, kind int, subjectID, goldenSlug string) (Run, error)
 
 	// ClaimNextQueued atomically transitions one queued run into
-	// status=Running (returning it) so the worker can claim it. Returns
+	// status=Running and persists startedAt in the same statement, so the
+	// worker can claim it without a follow-up status write. Returns
 	// ErrRunNotFound if none are queued.
-	ClaimNextQueued(ctx context.Context) (Run, error)
+	ClaimNextQueued(ctx context.Context, startedAt time.Time) (Run, error)
 }

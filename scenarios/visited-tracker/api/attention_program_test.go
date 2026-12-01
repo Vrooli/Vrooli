@@ -27,10 +27,18 @@ class Handle:
     def meta(self): return self.metadata
 def run(name, bindings, inputs):
     output = io.StringIO()
+    current = {}
     def classify(exc):
         if "connection refused" in str(exc).lower(): return ("unavailable", "scenario_unreachable")
         return ("failed", "kernel_runtime")
-    program = types.SimpleNamespace(inputs=lambda: inputs, classify=classify)
+    def envelope(program_name, version, phase, inputs):
+        current.update({"program": program_name, "version": version, "status": "failed", "phase": phase, "inputs": dict(inputs), "signals": {}, "errors": [], "evidence": []})
+        return current
+    def fail(status, klass, detail, where):
+        current["status"] = status
+        current["errors"].append({"class": klass, "detail": str(detail), "where": where})
+        return "report"
+    program = types.SimpleNamespace(inputs=lambda: inputs, classify=classify, envelope=envelope, fail=fail, report=lambda value: print(json.dumps(value)))
     with contextlib.redirect_stdout(output):
         runpy.run_path(str(root / (name + ".py")), init_globals=dict(bindings, inputs=inputs, program=program))
     raw = output.getvalue()

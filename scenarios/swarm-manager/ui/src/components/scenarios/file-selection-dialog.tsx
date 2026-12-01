@@ -8,7 +8,7 @@
 
 import { useState, useEffect, useMemo, useRef } from "react";
 import { CheckSquare, Square } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { Drawer } from "../ui/drawer";
 import { FileTree } from "../ui/file-tree";
 import { PanelLoadingState } from "../ui/loading-states";
@@ -235,10 +235,10 @@ export function FileSelectionDialog({
       testId="file-selection-dialog"
       footer={
         <div className="flex justify-end gap-3">
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="ghost" data-swarm-outline="true" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="default" onClick={handleConfirm} data-testid="confirm-selection-button">
+          <Button variant="primary" onClick={handleConfirm} data-testid="confirm-selection-button">
             Confirm Selection ({selectedPaths.size} files)
           </Button>
         </div>

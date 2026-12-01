@@ -1186,6 +1186,75 @@ func TestGenerateRefusesActiveWorkerDigestOrProcessorMismatch(t *testing.T) {
 	}
 }
 
+func TestGenerateAttestedCPUOneShotVerifiesPlacementBeforeCleanup(t *testing.T) {
+	const model = "qwen3.5:4b"
+	digest := strings.Repeat("c", 64)
+	for _, tc := range []struct {
+		name        string
+		size        int64
+		vram        int64
+		missingVRAM bool
+		processor   string
+		wantError   bool
+	}{
+		{name: "explicit CPU", size: 4000, processor: "CPU"},
+		{name: "zero VRAM", size: 4000},
+		{name: "partial GPU placement", size: 4000, vram: 1000, processor: "CPU", wantError: true},
+		{name: "GPU label", size: 4000, processor: "GPU", wantError: true},
+		{name: "missing residency evidence", wantError: true},
+		{name: "missing VRAM measurement", size: 4000, processor: "CPU", missingVRAM: true, wantError: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := &fakeClient{inventory: []ensure.ModelInfo{{Name: model, Digest: digest}}}
+			client.generate = func(_ context.Context, in ensure.GenerateRequest) (ensure.GenerateResponse, error) {
+				if in.KeepAlive == nil || *in.KeepAlive <= 0 {
+					t.Fatalf("one-shot worker must remain visible until attestation: keep_alive=%v", in.KeepAlive)
+				}
+				wantOptions, err := runtimeprofile.Current().GatewayOptions(model, runtimeprofile.VariantCPUOnly)
+				if err != nil || !reflect.DeepEqual(wantOptions, in.RuntimeOptions) {
+					t.Fatalf("CPU-only options = %#v, want %#v (%v)", in.RuntimeOptions, wantOptions, err)
+				}
+				client.running = []ensure.RunningModel{{Name: model, Digest: digest, Size: tc.size, SizeVRAM: tc.vram, SizeVRAMKnown: !tc.missingVRAM, Processor: tc.processor}}
+				return ensure.GenerateResponse{Response: "generated text"}, nil
+			}
+			client.unload = func(_ context.Context, ref string) error {
+				if ref != model {
+					t.Fatalf("unload model = %q, want %q", ref, model)
+				}
+				client.running = nil
+				return nil
+			}
+			h, stdout, _ := newHandlers(t, client, policyEnv(t))
+			err := h.Generate([]string{"--role", "chat.small", "--prompt", "hi", "--json", "--cpu-only", "--one-shot", "--require-worker-digest", digest})
+			if len(client.running) != 0 {
+				t.Fatal("one-shot worker was left loaded")
+			}
+			if tc.wantError {
+				if err == nil || !strings.Contains(err.Error(), "not verified CPU-only") || stdout.Len() != 0 {
+					t.Fatalf("expected placement rejection without output, got %v and %q", err, stdout.String())
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			var receipt struct {
+				Response              string            `json:"response"`
+				Worker                WorkerAttestation `json:"worker"`
+				WorkerCleanupVerified bool              `json:"worker_cleanup_verified"`
+			}
+			if err := json.Unmarshal(stdout.Bytes(), &receipt); err != nil {
+				t.Fatal(err)
+			}
+			if receipt.Response != "generated text" || !receipt.WorkerCleanupVerified ||
+				receipt.Worker.Model != model || receipt.Worker.Digest != digest ||
+				receipt.Worker.SizeVRAMBytes != 0 || !strings.HasPrefix(receipt.Worker.Processor, "cpu") {
+				t.Fatalf("unexpected CPU worker receipt: %+v", receipt)
+			}
+		})
+	}
+}
+
 func TestGenerateRequireLoopbackUsesVerifiedClient(t *testing.T) {
 	var generated bool
 	client := &fakeClient{generate: func(context.Context, ensure.GenerateRequest) (ensure.GenerateResponse, error) {

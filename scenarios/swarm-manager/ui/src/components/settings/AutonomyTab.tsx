@@ -1,5 +1,5 @@
 import type { Transition } from "@vrooli/proto-types/swarm-manager/v1/domain/transition_pb";
-import { Card } from "../ui/card";
+import { Card } from "../ui/card-adapter";
 import { ToggleButtons } from "./ToggleButtons";
 import type { AutonomyGateMode, Settings } from "../../types/settings";
 import type { StatsResponse } from "../../types/stats";

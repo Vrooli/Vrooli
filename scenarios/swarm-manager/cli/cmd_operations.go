@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/vrooli/api-core/textutil"
 	"github.com/vrooli/cli-core/cliutil"
 )
 
@@ -254,19 +255,10 @@ func printActivityRows(title string, rows []cliActivityRow) {
 	}
 	printSection(title)
 	for _, row := range rows {
-		name := firstNonEmptyString(row.OwnerTitle, row.OwnerName, row.ActivityID)
-		fmt.Printf("  [%s] %s  %s  %s\n", row.Status, name, row.Lane, firstNonEmptyString(row.RunID, row.ActivityID))
+		name := strings.TrimSpace(textutil.FirstNonEmpty(row.OwnerTitle, row.OwnerName, row.ActivityID))
+		fmt.Printf("  [%s] %s  %s  %s\n", row.Status, name, row.Lane, strings.TrimSpace(textutil.FirstNonEmpty(row.RunID, row.ActivityID)))
 		if row.Mode != "" || row.Phase != "" || row.FailureReason != "" {
 			fmt.Printf("    mode=%s phase=%s failure=%s\n", row.Mode, row.Phase, row.FailureReason)
 		}
 	}
-}
-
-func firstNonEmptyString(values ...string) string {
-	for _, value := range values {
-		if trimmed := strings.TrimSpace(value); trimmed != "" {
-			return trimmed
-		}
-	}
-	return ""
 }

@@ -24,12 +24,16 @@ func downloadResponse(ctx context.Context, rawURL string, auth *BearerAuthorizat
 }
 
 func downloadResponseWithEncoding(ctx context.Context, rawURL string, auth *BearerAuthorization, encoding string) (*http.Response, error) {
+	return artifactResponse(ctx, http.MethodGet, rawURL, auth, encoding, nil)
+}
+
+func artifactResponse(ctx context.Context, method, rawURL string, auth *BearerAuthorization, encoding string, redirect func(*http.Request, []*http.Request) error) (*http.Response, error) {
 	if auth != nil {
 		if err := (AcquisitionAuth{Scheme: "bearer", LogicalID: "transport", Field: "token"}).ValidateURL(rawURL); err != nil {
 			return nil, err
 		}
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	req, err := http.NewRequestWithContext(ctx, method, rawURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("binaryfetch: build download request: %w", err)
 	}
@@ -37,8 +41,8 @@ func downloadResponseWithEncoding(ctx context.Context, rawURL string, auth *Bear
 		req.Header.Set("Accept-Encoding", encoding)
 	}
 	client := HTTPClient
-	if auth != nil {
-		if strings.TrimSpace(auth.token) == "" || strings.ContainsAny(auth.token, "\r\n") {
+	if auth != nil || redirect != nil {
+		if auth != nil && (strings.TrimSpace(auth.token) == "" || strings.ContainsAny(auth.token, "\r\n")) {
 			return nil, errors.New("binaryfetch: bearer credential is empty or invalid")
 		}
 		origin := req.URL
@@ -47,6 +51,11 @@ func downloadResponseWithEncoding(ctx context.Context, rawURL string, auth *Bear
 		copyClient.CheckRedirect = func(next *http.Request, via []*http.Request) error {
 			// Always remove Go's inherited header first: its default allows subdomains.
 			next.Header.Del("Authorization")
+			if redirect != nil {
+				if err := redirect(next, via); err != nil {
+					return err
+				}
+			}
 			if priorRedirect != nil {
 				if err := priorRedirect(next, via); err != nil {
 					return err
@@ -55,13 +64,15 @@ func downloadResponseWithEncoding(ctx context.Context, rawURL string, auth *Bear
 				return errors.New("stopped after 10 redirects")
 			}
 			next.Header.Del("Authorization")
-			if sameHTTPSOrigin(next.URL, origin) {
+			if auth != nil && sameHTTPSOrigin(next.URL, origin) {
 				next.Header.Set("Authorization", "Bearer "+auth.token)
 			}
 			return nil
 		}
 		client = &copyClient
-		req.Header.Set("Authorization", "Bearer "+auth.token)
+		if auth != nil {
+			req.Header.Set("Authorization", "Bearer "+auth.token)
+		}
 	}
 	response, err := client.Do(req)
 	if err != nil {

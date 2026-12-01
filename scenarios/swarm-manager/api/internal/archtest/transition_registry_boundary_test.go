@@ -13,26 +13,22 @@ import (
 func TestTransitionRegistryLoadsOnlyAtAPIComposition(t *testing.T) {
 	apiRoot := filepath.Join(swarmScenarioRoot(t), "api")
 	var sites []string
-	err := filepath.WalkDir(apiRoot, func(path string, entry os.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if entry.IsDir() || filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") {
-			return nil
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
+	err := walkProductionGoFiles(apiRoot, func(path, relative string, source []byte) error {
 		// Standalone commands under cmd/ are separate binaries with their own
 		// composition; they are not the API server and cannot receive its
 		// injected registry. The rule this test protects is that the *server*
 		// loads the registry exactly once.
-		if rel, relErr := filepath.Rel(apiRoot, path); relErr == nil && strings.HasPrefix(filepath.ToSlash(rel), "cmd/") {
+		if strings.HasPrefix(relative, "cmd/") {
 			return nil
 		}
-		if strings.Contains(string(data), "transitions.LoadDir(") {
-			sites = append(sites, path)
+		references, err := goSourceReferences(source, "LoadDir")
+		if err != nil {
+			return err
+		}
+		for _, reference := range references {
+			if reference == "transitions.LoadDir" {
+				sites = append(sites, path)
+			}
 		}
 		return nil
 	})

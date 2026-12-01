@@ -12,7 +12,7 @@ The practical symptom: the operator's personal-life domains appeared in exactly 
 
 ## Vocabulary
 
-`Objective` is a primitive; its definition and its boundary against `Goal` live in `path:docs/agent-system/PRIMITIVES.md` § Objective. Read it there. In short: an objective is durable and qualitative and there are fewer than a dozen; a goal is time-boxed and measurable and there are many per objective.
+`Objective` is a primitive; its definition and its boundary against `Goal` live in `path:docs/agent-system/README.md#terms-beyond-rulesmd` § Objective. Read it there. In short: an objective is durable and qualitative and there are fewer than a dozen; a goal is time-boxed and measurable and there are many per objective.
 
 Every Swarm Manager goal declares a parent objective. An objective with no goals beneath it is unstaffed intent; a goal with no parent objective is unattributed work.
 
@@ -52,7 +52,7 @@ Both directions are required, and both are mechanically checkable. This is what 
 1. **Downward.** Every objective traces to at least one team, or carries a dated gap marker naming what is missing.
 2. **Upward.** Every team, and every outcome category in [`../evidence/OUTCOMES_CHARTER.md`](../evidence/OUTCOMES_CHARTER.md), traces to at least one objective.
 
-A violation in either direction is a finding, not a style note. Downward violations mean stated intent nobody is serving. Upward violations mean effort nobody asked for. The sensor and its deadband are registered in `path:docs/agent-system/FRAMEWORK_HEALTH.md`; the audit that reads them is `prompt-manager skill read agent-system-audit`.
+A violation in either direction is a finding, not a style note. Downward violations mean stated intent nobody is serving. Upward violations mean effort nobody asked for. The sensor and its deadband are registered in `path:docs/agent-system/RULES.md`; the audit that reads them is `prompt-manager skill read loop-audit`.
 
 **The team half of both directions is declared and validated.** Each team names the objectives it serves in `team.json::objectivesServed`, and `prompt-manager graph objectives` checks that every id resolves to a row here, that every team this table names declares the objective back, and that no team traces to nothing. Changing the `Served by` column below therefore moves a sensor rather than waiting for someone to notice.
 
@@ -61,7 +61,7 @@ Two constraints on that mechanism, both load-bearing:
 - **This file stays prose.** It is the only operator-specific layer in the agent system and must remain readable as a statement of intent. What is declared elsewhere is the *edge*, never the objective; there is no `objectives.json`, and adding one would put the operator's intent behind a schema.
 - **Role qualifiers are optional on purpose.** The `Served by` column qualifies some contributions (`primary`, `supporting`, `partial`) and leaves others open. A team may not declare a role that contradicts a qualifier stated here, and the validator does not require one where this table states none — inventing a role to satisfy a schema would assert something the operator did not write.
 
-The outcome-category half of the upward direction is not mechanical: categories are Command Center dashboard ids in the charter, not a store surface, so `agent-system-audit` §"Phase 4" still scores that one by reading.
+The outcome-category half of the upward direction is not mechanical: categories are Command Center dashboard ids in the charter, not a store surface, so `loop-audit` still scores that one by reading.
 
 ## Evidence routing
 
@@ -69,7 +69,7 @@ An objective without an evidence source cannot be scored, and an unscoreable obj
 
 | Objective class | Evidence comes from | Who owns the instrument |
 |---|---|---|
-| instrumental | Command Center categories plus the framework sensors in `path:docs/agent-system/FRAMEWORK_HEALTH.md` | `team:infra-health`, `team:meta-optimization` |
+| instrumental | Command Center categories plus the framework sensors in `path:docs/agent-system/RULES.md` | `team:infra-health`, `team:meta-optimization` |
 | terminal — business | Command Center `ledger`, LPBS revenue surfaces | `team:monetization` |
 | terminal — personal | the scenario that serves the objective reports its own measure | that scenario |
 | *any objective whose evidence source does not exist* | a capability-ladder entry (below) | `team:director-swarm` |

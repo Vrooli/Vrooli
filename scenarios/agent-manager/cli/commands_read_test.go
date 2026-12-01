@@ -21,6 +21,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
+	"github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api/apiconnect"
 	domainpb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
 )
 
@@ -222,6 +223,28 @@ func TestOperatorMutationSurfacesRenderNeutralResponses(t *testing.T) {
 	}
 	if err := app.cmdDeclarations([]string{"reconcile-scenario", "--scenario=agent-manager", "--dry-run"}); err == nil || !strings.Contains(err.Error(), "reconciliation requires --local-owner") {
 		t.Fatalf("unauthenticated declaration reconciliation error = %v, want local-owner guard", err)
+	}
+}
+
+func TestDeclarationsReviewedMathWorkflowSendsBothDigests(t *testing.T) {
+	services, recorder := newContractServices(t)
+	app := &App{services: services}
+	active := "sha256:" + strings.Repeat("a", 64)
+	reviewed := "sha256:" + strings.Repeat("b", 64)
+	args := []string{"reconcile-scenario", "--scenario=math-research", "--expected-active-workflow-digest=" + active, "--expected-workflow-digest=" + reviewed}
+	if err := app.cmdDeclarations(args[:3]); err == nil {
+		t.Fatal("partial review escaped CLI validation")
+	}
+	if err := app.cmdDeclarations(args); err != nil {
+		t.Fatal(err)
+	}
+	requests := recorder.Requests()
+	if len(requests) != 1 || requests[0].Path != apiconnect.AgentManagerServiceReconcileScenarioDeclarationsProcedure {
+		t.Fatalf("reconciliation requests: %+v", requests)
+	}
+	var body apipb.ReconcileScenarioDeclarationsRequest
+	if err := protojson.Unmarshal([]byte(requests[0].Body), &body); err != nil || body.Scenario != "math-research" || body.ExpectedActiveWorkflowDigest != active || body.ExpectedWorkflowDigest != reviewed {
+		t.Fatalf("reviewed reconciliation body: %+v %v", &body, err)
 	}
 }
 

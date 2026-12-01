@@ -13,7 +13,7 @@ import { ActivityRow } from "../../../components/operations/ActivityRow";
 import { LaneBar } from "../../../components/operations/LaneBar";
 import { AutonomyReadyPrompt } from "../../../components/operations/AutonomyReadyPrompt";
 import { groupByMilestone, laneLabel, orderLanes } from "../../../components/operations/utils";
-import { Button } from "../../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { Tooltip } from "../../../components/ui/tooltip";
 import { cn } from "../../../lib/utils";
 import { useOperationsStore } from "../../../stores/operations-store";
@@ -140,7 +140,7 @@ export function NowColumn() {
             <Bot className="h-8 w-8 text-slate-600" aria-hidden />
             <p className="text-sm text-slate-500">No agents running</p>
             <Button
-              variant="outline"
+              variant="ghost" data-swarm-outline="true"
               size="sm"
               onClick={() => void spawn()}
               disabled={isSpawning}

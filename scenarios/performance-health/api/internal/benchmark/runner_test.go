@@ -61,6 +61,28 @@ func TestCLIRunnerMeasuresGoAndUI(t *testing.T) {
 	}
 }
 
+func TestCLIRunnerMeasuresUIForDeclaredPythonAPI(t *testing.T) {
+	root := writeFixture(t, map[string]string{
+		".vrooli/service.json": `{"components":{"api":{"build":{"kind":"python_uv"}}}}`,
+		"api/pyproject.toml":   "[project]\nname = \"demo\"\n",
+		"ui/package.json":      `{"scripts":{"build":"vite build"},"packageManager":"pnpm@9"}`,
+	})
+	r := &CLIRunner{
+		Resolve: func(_, _ string) (string, error) { return root, nil },
+		Lookup:  alwaysFound,
+		Exec: func(_ context.Context, dir, name string, args ...string) error {
+			if dir != filepath.Join(root, "ui") || name != "pnpm" {
+				t.Fatalf("unexpected build command %q in %q", name, dir)
+			}
+			return nil
+		},
+	}
+	res, err := r.Run(context.Background(), "demo", "")
+	if err != nil || res.Outcome != OutcomeMeasured || len(res.Timings) != 1 || res.Timings[0].Surface != "ui" {
+		t.Fatalf("expected only UI measurements, got %#v, err = %v", res, err)
+	}
+}
+
 // [REQ:PH-BENCH-002] A go build that fails to compile EARLY-EXITS: the run is
 // FAILED and the UI build is never attempted.
 func TestCLIRunnerGoBuildFailureEarlyExits(t *testing.T) {

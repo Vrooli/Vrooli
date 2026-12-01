@@ -67,6 +67,42 @@ func TestInitSchemaCreatesRoleOnlyProfileTable(t *testing.T) {
 	}
 }
 
+func TestInitSchemaUpgradesExistingConversationSearchSequenceColumns(t *testing.T) {
+	db := setupTestDB(t)
+	for _, statement := range []string{
+		`ALTER TABLE conversation_search_catalog DROP COLUMN native_record_sequence`,
+		`ALTER TABLE conversation_search_generation_documents DROP COLUMN native_record_sequence`,
+		`INSERT INTO conversation_search_generation_documents (generation_id, document_id, content) VALUES ('generation', 'document', 'existing text')`,
+		`CREATE TABLE conversation_search_documents AS SELECT * FROM conversation_search_generation_documents`,
+	} {
+		if _, err := db.Exec(statement); err != nil {
+			t.Fatalf("create pre-sequence schema: %v", err)
+		}
+	}
+
+	for range 2 {
+		if err := db.InitializeSchema(); err != nil {
+			t.Fatalf("InitializeSchema: %v", err)
+		}
+	}
+	var catalogSequenceColumns int
+	if err := db.Get(&catalogSequenceColumns, `SELECT COUNT(*) FROM pragma_table_info('conversation_search_catalog') WHERE name = 'native_record_sequence'`); err != nil || catalogSequenceColumns != 1 {
+		t.Fatalf("catalog native sequence column count = %d, err = %v", catalogSequenceColumns, err)
+	}
+	for _, table := range []string{"conversation_search_generation_documents", "conversation_search_documents"} {
+		var existing struct {
+			Content  string `db:"content"`
+			Sequence int    `db:"native_record_sequence"`
+		}
+		if err := db.Get(&existing, `SELECT content, native_record_sequence FROM `+table+` WHERE document_id = 'document'`); err != nil {
+			t.Fatalf("read migrated row in %s: %v", table, err)
+		}
+		if existing.Content != "existing text" || existing.Sequence != 0 {
+			t.Fatalf("migrated row in %s = %+v", table, existing)
+		}
+	}
+}
+
 func TestInitSchemaMigratesExistingInvocationReadModelRunColumnsBeforeValidation(t *testing.T) {
 	tmpDir := t.TempDir()
 	sqlDB, err := sqlx.Connect("sqlite", fmt.Sprintf("file:%s?_pragma=foreign_keys(ON)", filepath.Join(tmpDir, "legacy.db")))

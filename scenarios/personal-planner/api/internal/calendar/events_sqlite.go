@@ -15,7 +15,8 @@ import (
 const eventColumns = `id,title,subject,notes,availability,timezone,all_day,start_date,end_date_exclusive,start_at,end_at,provider,provider_calendar_id,provider_event_id,occurrence_id,revision,created_at,updated_at`
 
 const eventCancellation = `EXISTS(SELECT 1 FROM calendar_event_cancellations x WHERE x.event_id=e.id)`
-const eventSelectColumns = eventColumns + "," + eventCancellation
+const eventSelectColumns = eventColumns + "," + eventCancellation + `,COALESCE(
+  (SELECT origin_json FROM calendar_event_meal_origins source WHERE source.event_id=e.id), '')`
 
 type eventScanner interface{ Scan(...any) error }
 
@@ -75,6 +76,11 @@ func (r *sqliteRepository) CreateEvent(ctx context.Context, in CreateEventInput)
 	owner := eventOwnerSubject(ctx)
 	if owner == "" {
 		return Event{}, ErrEventOwnerRequired{}
+	}
+	if in.MealOrigin != nil {
+		if err := validateMealOrigin(*in.MealOrigin, in.IdempotencyKey, in.AllDay); err != nil {
+			return Event{}, err
+		}
 	}
 	in.IdempotencyKey = ownerCommandKey(owner, in.IdempotencyKey)
 	if err := validateEvent(in.Event); err != nil {
@@ -163,6 +169,15 @@ func (r *sqliteRepository) CreateEvent(ctx context.Context, in CreateEventInput)
 		e.Provider, e.ProviderCalendarID, e.ProviderEventID, e.OccurrenceID, e.Revision, now.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano), rangeStart, rangeEnd); err != nil {
 		return fail(fmt.Errorf("insert calendar event: %w", err))
 	}
+	if e.MealOrigin != nil {
+		raw, err := json.Marshal(e.MealOrigin)
+		if err != nil {
+			return fail(err)
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO calendar_event_meal_origins(event_id,origin_json) VALUES(?,?)`, e.ID, string(raw)); err != nil {
+			return fail(fmt.Errorf("record meal origin: %w", err))
+		}
+	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO calendar_event_owners (event_id,owner_subject) VALUES (?,?)`, e.ID, owner); err != nil {
 		return fail(fmt.Errorf("record calendar event owner: %w", err))
 	}
@@ -206,7 +221,7 @@ func (r *sqliteRepository) UpdateEvent(ctx context.Context, in UpdateEventInput)
 	}
 	e := in.Event
 	e.ID, e.Revision, e.CreatedAt = current.ID, current.Revision+1, current.CreatedAt
-	e.Canceled = current.Canceled
+	e.Canceled, e.MealOrigin = current.Canceled, current.MealOrigin
 	// Provider identity is immutable: edits change event content, not which
 	// upstream occurrence this durable local row represents.
 	e.Provider, e.ProviderCalendarID, e.ProviderEventID, e.OccurrenceID = current.Provider, current.ProviderCalendarID, current.ProviderEventID, current.OccurrenceID
@@ -321,14 +336,19 @@ func eventRange(e Event) (string, string, error) {
 func scanEvent(row eventScanner) (Event, error) {
 	var e Event
 	var allDay, canceled int
-	var created, updated string
+	var created, updated, mealOrigin string
 	err := row.Scan(&e.ID, &e.Title, &e.Subject, &e.Notes, &e.Availability, &e.Timezone, &allDay,
 		&e.StartDate, &e.EndDateExclusive, &e.StartAt, &e.EndAt, &e.Provider, &e.ProviderCalendarID,
-		&e.ProviderEventID, &e.OccurrenceID, &e.Revision, &created, &updated, &canceled)
+		&e.ProviderEventID, &e.OccurrenceID, &e.Revision, &created, &updated, &canceled, &mealOrigin)
 	if err != nil {
 		return Event{}, err
 	}
 	e.AllDay, e.Canceled = allDay != 0, canceled != 0
+	if mealOrigin != "" {
+		if err := json.Unmarshal([]byte(mealOrigin), &e.MealOrigin); err != nil {
+			return Event{}, fmt.Errorf("decode event meal origin: %w", err)
+		}
+	}
 	e.CreatedAt, err = time.Parse(time.RFC3339Nano, created)
 	if err != nil {
 		return Event{}, fmt.Errorf("parse event creation time: %w", err)

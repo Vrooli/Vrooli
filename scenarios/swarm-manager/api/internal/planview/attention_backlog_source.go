@@ -30,10 +30,6 @@ var attentionTerminalStatuses = map[backlog.BacklogStatus]bool{
 	backlog.StatusDropped:   true,
 }
 
-func attentionItemKey(item backlog.BacklogItem) string {
-	return string(item.Kind) + "/" + item.Name
-}
-
 // directDependents builds a reverse depends_on map: item key -> keys of
 // items that directly depend on it. Archived dependents are excluded —
 // they no longer represent blocked work.
@@ -43,7 +39,7 @@ func directDependents(items []backlog.BacklogItem) map[string][]string {
 		if backlog.IsArchived(item) {
 			continue
 		}
-		key := attentionItemKey(item)
+		key := backlog.ItemRef(item)
 		for _, dep := range item.DependsOn {
 			out[dep] = append(out[dep], key)
 		}
@@ -108,14 +104,14 @@ func (s WorkshopSource) Enumerate(ctx context.Context) ([]Gate, error) {
 			}
 		}
 
-		key := attentionItemKey(item)
+		key := backlog.ItemRef(item)
 		gate := Gate{
 			ID:         GateID(KindWorkshop, "backlog", key),
 			Kind:       KindWorkshop,
 			OwnerType:  "backlog",
 			OwnerKind:  string(item.Kind),
 			OwnerName:  item.Name,
-			OwnerTitle: itemTitle(item),
+			OwnerTitle: backlog.DisplayTitle(item),
 			Count:      1,
 			Blocks:     dependents[key],
 			Suggested:  suggested,
@@ -123,11 +119,4 @@ func (s WorkshopSource) Enumerate(ctx context.Context) ([]Gate, error) {
 		out = append(out, gate)
 	}
 	return out, nil
-}
-
-func itemTitle(item backlog.BacklogItem) string {
-	if t := strings.TrimSpace(item.Title); t != "" {
-		return t
-	}
-	return item.Name
 }

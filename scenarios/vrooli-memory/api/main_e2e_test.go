@@ -32,7 +32,7 @@ func TestE2E_BinaryBootsAndServesHealth(t *testing.T) {
 	}
 	boottest.Run(t, boottest.Config{
 		Service: "vrooli-memory-api", Variant: variant,
-		Env: []string{"HOME=" + t.TempDir(), "VROOLI_MEMORY_WORKSPACE_ROOT=" + workspace, "VROOLI_MEMORY_MAINTENANCE_INTERVAL=0", "VROOLI_VARIANT_DEPENDENCIES=source-ledger"},
+		Env: []string{"HOME=" + t.TempDir(), "VROOLI_MEMORY_WORKSPACE_ROOT=" + workspace, "VROOLI_MEMORY_TEAM_ACCESS=true", "VROOLI_MEMORY_MAINTENANCE_INTERVAL=0", "VROOLI_VARIANT_DEPENDENCIES=source-ledger"},
 		AfterHealthy: func(ctx context.Context, shared string) error {
 			checkHarness := func(c *http.Client, endpoint string, code connect.Code) error {
 				client := harnessc.NewHarnessServiceClient(c, endpoint)

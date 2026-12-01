@@ -1,6 +1,7 @@
 import { createClient } from "@connectrpc/connect";
 import { CalendarService, type ListAllocationsResponse, type ListTodayAllocationsResponse, type Allocation, type Routine, type RoutineOccurrence, type PlacementProposal, type ScheduleProposal } from "@vrooli/proto-types/personal-planner/v1/calendar/calendar_pb";
 
+import type { MealOrigin } from "../lib/mealBlock";
 import { API_BASE, transport } from "./client";
 
 export type CalendarEvent = {
@@ -8,6 +9,7 @@ export type CalendarEvent = {
   title: string;
   subject: string;
   notes: string;
+  meal_origin?: MealOrigin;
   availability: "busy" | "free";
   timezone: string;
   all_day: boolean;
@@ -25,7 +27,7 @@ export type CalendarEvent = {
   updated_at: string;
 };
 
-export type CalendarEventInput = Omit<CalendarEvent, "id" | "revision" | "canceled" | "created_at" | "updated_at" | "provider" | "provider_calendar_id" | "provider_event_id" | "occurrence_id">;
+export type CalendarEventInput = Omit<CalendarEvent, "id" | "meal_origin" | "revision" | "canceled" | "created_at" | "updated_at" | "provider" | "provider_calendar_id" | "provider_event_id" | "occurrence_id">;
 
 export class CalendarEventRequestError extends Error {
   constructor(message: string, readonly status: number, readonly code?: string) {
@@ -35,7 +37,9 @@ export class CalendarEventRequestError extends Error {
 }
 
 async function eventRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, { ...init, headers: { "Content-Type": "application/json", ...init?.headers } });
+  const headers = new Headers(init?.headers);
+  if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  const response = await fetch(`${API_BASE}${path}`, { ...init, headers });
   if (!response.ok) {
     const detail = (await response.text()).trim();
     let message = detail || `Calendar event request failed (${response.status})`;
@@ -71,8 +75,8 @@ export async function lookupCalendarEventByIdempotencyKey(key: string): Promise<
   }
 }
 
-export async function createCalendarEvent(event: CalendarEventInput, idempotencyKey: string): Promise<CalendarEvent> {
-  return await eventRequest<CalendarEvent>("/api/v1/calendar/events", { method: "POST", body: JSON.stringify({ ...event, idempotency_key: idempotencyKey }) });
+export async function createCalendarEvent(event: CalendarEventInput, idempotencyKey: string, mealOrigin?: MealOrigin): Promise<CalendarEvent> {
+  return await eventRequest<CalendarEvent>("/api/v1/calendar/events", { method: "POST", body: JSON.stringify({ ...event, idempotency_key: idempotencyKey, meal_origin: mealOrigin }) });
 }
 
 export async function updateCalendarEvent(id: string, event: CalendarEventInput, expectedRevision: number): Promise<CalendarEvent> {

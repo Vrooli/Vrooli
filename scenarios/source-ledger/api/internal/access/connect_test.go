@@ -243,3 +243,25 @@ func TestWriteFenceRejectsExpiredGrantAtSameRevision(t *testing.T) {
 	defer tx.Rollback()
 	require.ErrorIs(t, CheckWriteRevision(ctx, tx, "agent-memory"), ErrExpired)
 }
+
+func TestOpenLocalAllowsAnonymousButStillProtectsTeamPolicy(t *testing.T) {
+	ctx := context.Background()
+	svc, _, now := accessFixture(t)
+	_, err := svc.Replace(ctx, teamA, teamPolicy("one", "alice", now.Add(time.Hour)), 0, LocalOwner, "enable team access")
+	require.NoError(t, err)
+	gate := &Gate{OpenLocal: true, Service: svc, IsPrivate: func(context.Context) bool { return false }}
+	_, err = gate.authorize(ctx, "agent-memory", recall.RecallServiceRecallProcedure, Read)
+	require.NoError(t, err)
+	_, err = gate.authorize(ctx, teamA, recall.RecallServiceRecallProcedure, Read)
+	require.ErrorIs(t, err, ErrIdentityRequired)
+	called := false
+	handler := gate.Middleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true }))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/installation-operation", nil))
+	require.True(t, called)
+	gate.OpenLocal = false
+	called = false
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/installation-operation", nil))
+	require.False(t, called)
+	require.Equal(t, http.StatusForbidden, response.Code)
+}

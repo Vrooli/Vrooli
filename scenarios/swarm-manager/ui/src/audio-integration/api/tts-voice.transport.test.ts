@@ -1,21 +1,28 @@
 // Actual generated Connect clients and adapters; only browser fetch is a disposable transport boundary.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { create, toJson, type DescMessage, type Message } from "@bufbuild/protobuf";
+import { create, fromBinary, toBinary, toJson, type DescMessage, type Message } from "@bufbuild/protobuf";
 import { Code } from "@connectrpc/connect";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import * as admin from "@vrooli/proto-types/swarm-manager/v1/audio_admin/audio_admin_pb";
 import * as runtime from "@vrooli/proto-types/swarm-manager/v1/audio_runtime/audio_runtime_pb";
-import { ResponseFormat, SpeakerMode, RejectBehavior, SpeakerCapability, SummarizeLevel } from "@vrooli/proto-types/swarm-manager/v1/audio_common/audio_common_pb";
+import { ProviderTier, ResponseFormat, SpeakerMode, RejectBehavior, SpeakerCapability, SummarizeLevel } from "@vrooli/proto-types/swarm-manager/v1/audio_common/audio_common_pb";
+import { createAudioToolsClient } from "../client";
 import * as tts from "./tts";
 import * as voice from "./voice";
 
-type Call = { method: string; body: unknown; request: Request };
+type Call = { method: string; body: unknown; request: Request; bytes: Uint8Array };
 let calls: Call[];
 let replies: Map<string, (request: Request) => Response | Promise<Response>>;
 let unexpected: string[];
-function json(schema: DescMessage, message: Message) { return new Response(JSON.stringify(toJson(schema, message)), { headers: { "content-type": "application/json" } }); }
+const runtimeMethods = new Map(runtime.AudioRuntimeService.methods.map(method => [method.name, method]));
+function audioResponse(schema: DescMessage, message: Message, binary = true) {
+  const body = binary ? Uint8Array.from(toBinary(schema, message)).buffer : JSON.stringify(toJson(schema, message));
+  return new Response(body, { headers: { "content-type": binary ? "application/proto" : "application/json" } });
+}
 function deny() { return new Response(JSON.stringify({ code: "permission_denied", message: "Owner refused" }), { status: 403, headers: { "content-type": "application/json" } }); }
-function returned(method: string, schema: DescMessage, message: Message) { replies.set(method, () => json(schema, message)); }
+function returned(method: string, schema: DescMessage, message: Message) {
+  replies.set(method, () => audioResponse(schema, message, runtimeMethods.has(method)));
+}
 function bodies(method: string) { return calls.filter(c => c.method === method).map(c => c.body); }
 function clip() {
   const bytes = new Uint8Array([1, 2, 3]); const blob = new Blob([bytes], { type: "audio/webm;codecs=opus" });
@@ -65,7 +72,12 @@ beforeEach(() => {
     if (!method || !replies.has(method)) { unexpected.push(path); throw new Error(`Unexpected audio request ${path}`); }
     // A real browser fetch rejects an already-aborted request before delivery.
     if (request.signal.aborted) throw request.signal.reason;
-    calls.push({ method, body: JSON.parse(await request.text()), request }); return replies.get(method)!(request);
+    const runtimeMethod = runtimeMethods.get(method);
+    expect(request.headers.get("content-type")).toBe(runtimeMethod ? "application/proto" : "application/json");
+    const bytes = new Uint8Array(await request.clone().arrayBuffer());
+    const body = runtimeMethod ? toJson(runtimeMethod.input, fromBinary(runtimeMethod.input, bytes)) : JSON.parse(await request.text());
+    calls.push({ method, body, request, bytes });
+    return replies.get(method)!(request);
   }));
 });
 afterEach(() => { restoreSignalAnyAffordance(); expect(unexpected).toEqual([]); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -103,7 +115,7 @@ describe("TTS actual adapter transport", () => {
     expect(bodies("GetTTSCache")).toEqual([{ eventId:"event-owner",voice:"voice-owner",speed:0.8,version:"original" }]);
   });
   it.each(["miss", "empty", "refused"])("returns no cache audio on %s without synthesis fallback", async kind => {
-    replies.set("GetTTSCache", kind === "refused" ? deny : () => json(runtime.GetTTSCacheResponseSchema, create(runtime.GetTTSCacheResponseSchema, {hit:kind === "empty"})));
+    replies.set("GetTTSCache", kind === "refused" ? deny : () => audioResponse(runtime.GetTTSCacheResponseSchema, create(runtime.GetTTSCacheResponseSchema, {hit:kind === "empty"})));
     expect(await tts.fetchCachedTTS("owner", "voice", 1)).toBeNull(); expect(calls.map(c => c.method)).toEqual(["GetTTSCache"]);
   });
   it("decodes missing TTS config conservatively and preserves explicit false/zero updates", async () => {
@@ -131,16 +143,54 @@ describe("TTS actual adapter transport", () => {
 });
 
 describe("Voice actual adapter transport", () => {
+  it("uses the same binary runtime and JSON admin formats in the provider client", async () => {
+    returned("ListVoices", runtime.ListVoicesResponseSchema, create(runtime.ListVoicesResponseSchema));
+    returned("GetStreamConfig", admin.GetStreamConfigResponseSchema, create(admin.GetStreamConfigResponseSchema));
+    const client = createAudioToolsClient();
+    expect((await client.audioRuntime.listVoices({})).voices).toEqual([]);
+    expect((await client.audioAdmin.getStreamConfig({})).config).toBeUndefined();
+    expect(calls.map(call => call.method)).toEqual(["ListVoices", "GetStreamConfig"]);
+  });
+
   it("transcribes original bytes and language, with filter bypass only when explicitly selected", async () => {
     returned("Transcribe",runtime.TranscribeResponseSchema,create(runtime.TranscribeResponseSchema,{text:"Owner transcript"}));
     expect(await voice.transcribeAudio(clip(),"fr")).toBe("Owner transcript"); expect(await voice.transcribeAudioBypassFilter(clip(),"fr")).toBe("Owner transcript");
     expect(bodies("Transcribe")).toEqual([{audio:"AQID",format:"AUDIO_FORMAT_WEBM",language:"fr"},{audio:"AQID",format:"AUDIO_FORMAT_WEBM",language:"fr",skipSpeakerVerification:true}]);
+    for (const { bytes, request } of calls) {
+      const message = fromBinary(runtime.TranscribeRequestSchema, bytes);
+      expect(message.audio).toEqual(new Uint8Array([1, 2, 3]));
+      expect(new URL(request.url).pathname).toBe("/vrooli.swarm_manager.v1.audio_runtime.AudioRuntimeService/Transcribe");
+      expect(bytes.byteLength).toBeLessThan(new TextEncoder().encode(JSON.stringify(toJson(runtime.TranscribeRequestSchema, message))).byteLength);
+    }
   });
   it("retries the same transcription contract once and retains the final refusal at the bound", async () => {
-    let attempt = 0; replies.set("Transcribe",() => ++attempt === 1 ? deny() : json(runtime.TranscribeResponseSchema,create(runtime.TranscribeResponseSchema,{text:"Recovered"})));
+    let attempt = 0; replies.set("Transcribe",() => ++attempt === 1 ? deny() : audioResponse(runtime.TranscribeResponseSchema,create(runtime.TranscribeResponseSchema,{text:"Recovered"})));
     expect(await voice.transcribeAudioWithRetry(clip(),2,"en")).toBe("Recovered"); expect(bodies("Transcribe")).toEqual([{audio:"AQID",format:"AUDIO_FORMAT_WEBM",language:"en"},{audio:"AQID",format:"AUDIO_FORMAT_WEBM",language:"en"}]);
     calls=[]; replies.set("Transcribe",deny); await expect(voice.transcribeAudioWithRetry(clip(),1,"en")).rejects.toThrow("Owner refused"); expect(calls).toHaveLength(1);
   });
+  it("keeps the selected local model across retained audio retry", async () => {
+    const reply = audioResponse(runtime.TranscribeResponseSchema, create(runtime.TranscribeResponseSchema, { text: "Recovered", providerTier: ProviderTier.LOCAL, providerId: "whisper-stt", modelId: "whisper-large-v3-turbo" }));
+    let attempt = 0;
+    replies.set("Transcribe", () => ++attempt === 1 ? deny() : reply);
+    const route = { providerTier: "local" as const, providerId: "whisper-stt", modelId: "whisper-large-v3-turbo" };
+    expect(await voice.transcribeAudioWithRetry(clip(), 2, "en", route)).toBe("Recovered");
+    expect(calls).toHaveLength(2);
+    for (const { request } of calls) {
+      expect(request.headers.get("X-Audio-Provider-Tier")).toBe("local");
+      expect(request.headers.get("X-Audio-Provider-ID")).toBe("whisper-stt");
+      expect(request.headers.get("X-Audio-Model-ID")).toBe("whisper-large-v3-turbo");
+    }
+  });
+  it("withholds a paid response for a retained local request", async () => {
+    returned("Transcribe", runtime.TranscribeResponseSchema, create(runtime.TranscribeResponseSchema, {
+      text: "remote transcript", providerTier: ProviderTier.VROOLI, providerId: "whisper-stt", modelId: "whisper-small",
+    }));
+    const route = { providerTier: "local" as const, providerId: "whisper-stt", modelId: "whisper-small" };
+
+    await expect(voice.transcribeAudioWithRetry(clip(), 2, "en", route)).rejects.toThrow("Retained transcription route could not be verified");
+    expect(calls).toHaveLength(1);
+  });
+
   it("preserves the speaker configuration mask for explicit false, empty profiles, and zero threshold", async () => {
     returned("UpdateSpeakerConfig",admin.UpdateSpeakerConfigResponseSchema,create(admin.UpdateSpeakerConfigResponseSchema,{config:{mode:SpeakerMode.FILTER,rejectBehavior:RejectBehavior.SHOW_MUTED}}));
     expect(await voice.updateSpeakerVerificationConfig({enabled:false,profileIds:[],threshold:0,mode:"filter",rejectBehavior:"show-muted",fallbackWithoutVerification:false})).toEqual({enabled:false,profileIds:[],threshold:0,mode:"filter",rejectBehavior:"show-muted",fallbackWithoutVerification:false});
@@ -210,6 +260,6 @@ describe("Optional caller cancellation through actual Connect transport", () => 
     replies.set("Synthesize",request=>new Promise((resolve,reject)=>{received=request;late=resolve;request.signal.addEventListener("abort",()=>reject(request.signal.reason),{once:true});}));returned("RecordPlaybackEvent",runtime.RecordPlaybackEventResponseSchema,create(runtime.RecordPlaybackEventResponseSchema));
     const result=tts.synthesizeTTSWithMetrics("Pending owner narration","owner-voice",1,controller.signal); const rejected=expect(result).rejects.toMatchObject({code:Code.Canceled});await vi.waitFor(()=>expect(bodies("Synthesize")).toHaveLength(1));const reason=new Error("Owner cancelled pending narration");reason.name="AbortError";controller.abort(reason);await rejected;
     expect(received.signal.aborted).toBe(true);expect(received.signal.reason).toBe(reason);expect(controller.signal).toBe(originalSignal);await vi.waitFor(()=>expect(bodies("RecordPlaybackEvent")).toHaveLength(1));
-    late(json(runtime.SynthesizeResponseSchema,create(runtime.SynthesizeResponseSchema,{audio:new Uint8Array([9])})));await Promise.resolve();expect(bodies("Synthesize")).toHaveLength(1);const events=bodies("RecordPlaybackEvent") as {event:{message:string}}[];expect(JSON.parse(events[0]!.event.message)).toMatchObject({chunkCount:0,error:"ConnectError"});
+    late(audioResponse(runtime.SynthesizeResponseSchema,create(runtime.SynthesizeResponseSchema,{audio:new Uint8Array([9])})));await Promise.resolve();expect(bodies("Synthesize")).toHaveLength(1);const events=bodies("RecordPlaybackEvent") as {event:{message:string}}[];expect(JSON.parse(events[0]!.event.message)).toMatchObject({chunkCount:0,error:"ConnectError"});
   });
 });

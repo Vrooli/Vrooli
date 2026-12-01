@@ -30,6 +30,7 @@ import (
 	"strings"
 	"time"
 
+	storage "github.com/vrooli/vrooli/internal/kopiastorage"
 	"github.com/vrooli/vrooli/resources/kopia/cli/internal/cmdutil"
 	"github.com/vrooli/vrooli/resources/kopia/cli/internal/credentials"
 	"github.com/vrooli/vrooli/resources/kopia/cli/internal/env"
@@ -85,11 +86,23 @@ func (s Service) Create(ctx context.Context, args []string) error {
 	if err := cmdutil.RequireName(*name); err != nil {
 		return err
 	}
-	if err := s.Env.EnsureDirectories(); err != nil {
+	backendName := strings.ToLower(strings.TrimSpace(*backend))
+	if err := s.Env.StoragePolicy.CheckBackend(backendName); err != nil {
 		return err
 	}
 	cfg := s.Env.RepoConfigFile(*name)
 	cache := s.Env.RepoCacheDir(*name)
+	if err := s.Env.StoragePolicy.CheckCachePath(cache); err != nil {
+		return err
+	}
+	release, err := s.Env.StoragePolicy.Guard(ctx, *path, cache, s.Env.CacheRoot)
+	if err != nil {
+		return err
+	}
+	defer release()
+	if err := s.Env.EnsureDirectories(); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(filepath.Dir(cfg), 0o700); err != nil {
 		return fmt.Errorf("create repo config dir: %w", err)
 	}
@@ -102,7 +115,7 @@ func (s Service) Create(ctx context.Context, args []string) error {
 
 	verbArgs := []string{"--config-file", cfg, "repository", "create"}
 	secretEnv := map[string]string{}
-	switch strings.ToLower(strings.TrimSpace(*backend)) {
+	switch backendName {
 	case registry.BackendFilesystem:
 		if strings.TrimSpace(*path) == "" {
 			return fmt.Errorf("--path is required for the filesystem backend")
@@ -236,20 +249,35 @@ func (s Service) Connect(ctx context.Context, args []string) error {
 	if err := cmdutil.RequireName(*name); err != nil {
 		return err
 	}
-	if err := s.Env.EnsureDirectories(); err != nil {
-		return err
-	}
-
 	var target repoctx.Target
 	var candidate *registry.Entry
-	if strings.TrimSpace(*backend) != "" {
+	backendName := strings.ToLower(strings.TrimSpace(*backend))
+	if backendName != "" {
 		if s.Registry == nil {
 			return fmt.Errorf("repository registry is unavailable; refusing a backend connect with no commit target")
 		}
-		entry, err := s.connectEntry(ctx, *name, *backend, *path, *bucket, *endpoint, *prefix, *region, *disableTLS, *sftpHost, *sftpPort, *sftpUser, *sftpPath, *sftpKnownHosts)
+		if err := s.Env.StoragePolicy.CheckBackend(backendName); err != nil {
+			return err
+		}
+		entry, err := s.connectEntry(ctx, *name, backendName, *path, *bucket, *endpoint, *prefix, *region, *disableTLS, *sftpHost, *sftpPort, *sftpUser, *sftpPath, *sftpKnownHosts)
 		if err != nil {
 			return err
 		}
+		resolved, err := s.Resolver.ResolveEntry(ctx, entry)
+		if err != nil {
+			return err
+		}
+		target = resolved
+		candidate = &entry
+	} else if s.Env.StoragePolicy.Enabled() {
+		entry, found, err := s.Registry.Get(*name)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return fmt.Errorf("unknown repository %q; create or connect it first", *name)
+		}
+		entry.CacheDir = s.Env.RepoCacheDir(*name)
 		resolved, err := s.Resolver.ResolveEntry(ctx, entry)
 		if err != nil {
 			return err
@@ -263,7 +291,14 @@ func (s Service) Connect(ctx context.Context, args []string) error {
 		}
 		target = resolved
 	}
-	var err error
+	release, err := s.Env.StoragePolicy.Guard(ctx, target.Entry.Path, target.Entry.CacheDir, s.Env.CacheRoot)
+	if err != nil {
+		return err
+	}
+	defer release()
+	if err := s.Env.EnsureDirectories(); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(filepath.Dir(target.Entry.ConfigFile), 0o700); err != nil {
 		return fmt.Errorf("create repo config dir: %w", err)
 	}
@@ -273,7 +308,22 @@ func (s Service) Connect(ctx context.Context, args []string) error {
 		}
 	}
 
-	verbArgs := []string{"--config-file", target.Entry.ConfigFile, "repository", "connect"}
+	configPath := target.Entry.ConfigFile
+	if s.Env.StoragePolicy.Enabled() {
+		stageDir, err := os.MkdirTemp(filepath.Dir(configPath), ".connect-")
+		if err != nil {
+			return fmt.Errorf("stage Kopia connection: %w", err)
+		}
+		// A retained prior config keeps the staging directory nonempty if
+		// the registry commit and rollback both fail.
+		defer os.Remove(stageDir)
+		// Kopia stores its cache path relative to the config's directory,
+		// so the temporary config must be beside its final path.
+		configPath = stageDir + ".config"
+		defer os.Remove(configPath)
+		defer os.Remove(configPath + ".update-info.json")
+	}
+	verbArgs := []string{"--config-file", configPath, "repository", "connect"}
 	switch target.Entry.Backend {
 	case registry.BackendFilesystem:
 		verbArgs = append(verbArgs, "filesystem", "--path", target.Entry.Path)
@@ -304,7 +354,7 @@ func (s Service) Connect(ctx context.Context, args []string) error {
 		if s.Registry == nil {
 			return fmt.Errorf("repository %q connected but its backend registry entry could not be committed: registry is unavailable", *name)
 		}
-		if err := s.Registry.Upsert(*candidate); err != nil {
+		if err := s.commitConnection(*candidate, configPath); err != nil {
 			return fmt.Errorf("repository %q connected but backend registry commit failed: %w", *name, err)
 		}
 	}
@@ -312,6 +362,53 @@ func (s Service) Connect(ctx context.Context, args []string) error {
 		return err
 	}
 	return s.report(*jsonOut, out, fmt.Sprintf("connected to repository %q", *name))
+}
+
+// commitConnection publishes the staged config only after Kopia accepts it.
+// Keep the previous config recoverable until the registry write succeeds.
+func (s Service) commitConnection(entry registry.Entry, stagedConfig string) error {
+	if stagedConfig == entry.ConfigFile {
+		return s.Registry.Upsert(entry)
+	}
+	connection, err := storage.ReadNativeConnection(stagedConfig)
+	if err != nil {
+		return fmt.Errorf("read staged Kopia config: %w", err)
+	}
+	if connection.RepositoryPath != entry.Path || connection.CachePath != entry.CacheDir {
+		return fmt.Errorf("staged Kopia config disagrees with requested repository and cache paths")
+	}
+	priorConfig := filepath.Join(strings.TrimSuffix(stagedConfig, ".config"), "prior.config")
+	err = os.Link(entry.ConfigFile, priorConfig)
+	hadPrior := err == nil
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("preserve prior Kopia config: %w", err)
+	}
+	if err := os.Rename(stagedConfig, entry.ConfigFile); err != nil {
+		if hadPrior {
+			_ = os.Remove(priorConfig)
+		}
+		return fmt.Errorf("publish staged Kopia config: %w", err)
+	}
+	if err := s.Registry.Upsert(entry); err != nil {
+		var rollbackErr error
+		if hadPrior {
+			rollbackErr = os.Rename(priorConfig, entry.ConfigFile)
+			if rollbackErr != nil {
+				// A failed rollback must leave the prior configuration
+				// recoverable, including any embedded backend credentials.
+				rollbackErr = fmt.Errorf("restore prior Kopia config (retained at %s): %w", priorConfig, rollbackErr)
+			}
+		} else {
+			rollbackErr = os.Remove(entry.ConfigFile)
+		}
+		return errors.Join(err, rollbackErr)
+	}
+	if hadPrior {
+		if err := os.Remove(priorConfig); err != nil {
+			return fmt.Errorf("rebind committed but removing the prior config at %q failed: %w", priorConfig, err)
+		}
+	}
+	return nil
 }
 
 // Status prints `kopia repository status` for a repository.
@@ -396,6 +493,85 @@ func (s Service) Validate(ctx context.Context, args []string) error {
 	return s.simpleRepoCommand(ctx, args, "repo validate", []string{"repository", "validate-provider"}, false)
 }
 
+// InventoryFilesystem enumerates every source through an isolated, read-only
+// Kopia connection. A relocation can verify its source while leaving both the
+// registered connection and the previous volume untouched.
+func (s Service) InventoryFilesystem(ctx context.Context, args []string) error {
+	flags := cmdutil.NewFlagSet("repo inventory-filesystem")
+	name := flags.String("name", "", "Existing repository credential name (required)")
+	path := flags.String("path", "", "Absolute filesystem repository path (required)")
+	jsonOut := flags.Bool("json", false, "Emit Kopia's native snapshot JSON (required)")
+	if err := cmdutil.Parse(flags, args); err != nil {
+		return err
+	}
+	if !*jsonOut || !filepath.IsAbs(*path) || filepath.Clean(*path) != *path {
+		return fmt.Errorf("filesystem inventory requires --json and a clean absolute --path")
+	}
+	identity, err := kopiaregistry.PassphraseIdentity(*name)
+	if err != nil {
+		return err
+	}
+	if s.Credentials == nil {
+		return fmt.Errorf("credential authority is unavailable")
+	}
+	password, err := s.Credentials.Resolve(identity, kopiaregistry.PassphraseField)
+	if err != nil {
+		return fmt.Errorf("read repository passphrase for %q: %w", *name, err)
+	}
+	if strings.TrimSpace(password) == "" {
+		return fmt.Errorf("repository passphrase for %q is not configured", *name)
+	}
+
+	dir, cleanup, err := s.diagnosticDir(ctx, "inventory-")
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+	config := filepath.Join(dir, "repository.config")
+	cache := filepath.Join(dir, "cache")
+	secretEnv := map[string]string{repoctx.EnvPassword: password}
+	if _, err := s.Runner.Run(ctx, kexec.Call{
+		Args: []string{"--config-file", config, "repository", "connect", "filesystem",
+			"--path", *path, "--cache-directory", cache, "--readonly", "--no-check-for-updates"},
+		Env: secretEnv, ReadOnlyFilesystemInventory: true,
+	}); err != nil {
+		return fmt.Errorf("open read-only filesystem inventory: %w", err)
+	}
+	out, err := s.Runner.Run(ctx, kexec.Call{
+		Args: []string{"--config-file", config, "snapshot", "list", "--all", "--json"},
+		Env:  secretEnv, ReadOnlyFilesystemInventory: true,
+	})
+	if err != nil {
+		return fmt.Errorf("list read-only filesystem inventory: %w", err)
+	}
+	_, err = s.out().Write(cmdutil.EnsureTrailingNewline(out))
+	return err
+}
+
+func (s Service) diagnosticDir(ctx context.Context, prefix string) (string, func(), error) {
+	if strings.TrimSpace(s.Env.CacheRoot) == "" {
+		return "", nil, fmt.Errorf("resource-kopia cache root is unavailable for an isolated repository operation")
+	}
+	root := filepath.Join(s.Env.CacheRoot, "diagnostics")
+	release, err := s.Env.StoragePolicy.Guard(ctx, root)
+	if err != nil {
+		return "", nil, err
+	}
+	if err := os.MkdirAll(root, 0o700); err != nil {
+		release()
+		return "", nil, fmt.Errorf("create isolated repository operation root: %w", err)
+	}
+	dir, err := os.MkdirTemp(root, prefix)
+	if err != nil {
+		release()
+		return "", nil, fmt.Errorf("create isolated repository operation directory: %w", err)
+	}
+	return dir, func() {
+		defer release()
+		_ = os.RemoveAll(dir)
+	}, nil
+}
+
 // CacheProbe repeats read-only snapshot enumeration with an ephemeral Kopia
 // configuration and cache. It isolates the registered cache from a fresh local
 // cache without changing repository bytes or deleting the original cache.
@@ -424,18 +600,11 @@ func (s Service) CacheProbe(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	if strings.TrimSpace(s.Env.CacheRoot) == "" {
-		return fmt.Errorf("resource-kopia cache root is unavailable for isolated repository probe")
-	}
-	diagnosticRoot := filepath.Join(s.Env.CacheRoot, "diagnostics")
-	if err := os.MkdirAll(diagnosticRoot, 0o700); err != nil {
-		return fmt.Errorf("create isolated repository probe root: %w", err)
-	}
-	probeDir, err := os.MkdirTemp(diagnosticRoot, "repository-")
+	probeDir, cleanup, err := s.diagnosticDir(ctx, "repository-")
 	if err != nil {
-		return fmt.Errorf("create isolated repository probe directory: %w", err)
+		return err
 	}
-	defer os.RemoveAll(probeDir)
+	defer cleanup()
 
 	configPath := filepath.Join(probeDir, "repository.config")
 	cachePath := filepath.Join(probeDir, "cache")
@@ -860,6 +1029,11 @@ func (s Service) OrphanTempBlobCommit(ctx context.Context, args []string) error 
 		return fmt.Errorf("resolve exact Kopia blob path: %w", err)
 	}
 	finalPath := filepath.Join(append([]string{entry.Path}, relParts...)...)
+	release, err := s.Env.StoragePolicy.Guard(ctx, entry.Path, filepath.Dir(finalPath))
+	if err != nil {
+		return err
+	}
+	defer release()
 	if _, err := os.Lstat(finalPath); err == nil {
 		return fmt.Errorf("target blob already exists; refusing to replace repository data")
 	} else if !os.IsNotExist(err) {
@@ -1038,6 +1212,11 @@ func (s Service) RestoreFromTemp(ctx context.Context, args []string) error {
 		return fmt.Errorf("invalid Kopia temp filename")
 	}
 	target := filepath.Join(filepath.Dir(source), finalName)
+	release, err := s.Env.StoragePolicy.Guard(ctx, repoPath, filepath.Dir(target))
+	if err != nil {
+		return err
+	}
+	defer release()
 	sourceInfo, err := os.Lstat(source)
 	if err != nil {
 		return fmt.Errorf("inspect exact temp source: %w", err)
@@ -1199,6 +1378,11 @@ func (s Service) QuarantineOrphanTempBlob(ctx context.Context, args []string) er
 	operationID := digestText([]byte(repoPath + "\x00" + slashRel))[:20]
 	quarantineRoot := filepath.Join(filepath.Dir(repoPath), filepath.Base(repoPath)+"-recovery-quarantine-"+operationID)
 	quarantinePath := filepath.Join(quarantineRoot, rel)
+	release, err := s.Env.StoragePolicy.Guard(ctx, repoPath, parentPath, filepath.Dir(quarantinePath))
+	if err != nil {
+		return err
+	}
+	defer release()
 	if _, err := os.Lstat(quarantinePath); err == nil {
 		if _, sourceErr := os.Lstat(sourcePath); !os.IsNotExist(sourceErr) {
 			return fmt.Errorf("both original and quarantine paths exist; refusing ambiguous replay")

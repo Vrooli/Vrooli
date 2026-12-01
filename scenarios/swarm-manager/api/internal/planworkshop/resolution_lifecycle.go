@@ -65,3 +65,22 @@ func stateOf(r *Resolution) ResolutionState {
 	}
 	return r.State
 }
+
+func findResponseResolution(session *Session, responseID string) (*Response, *Resolution, error) {
+	var response *Response
+	for index := range session.Responses {
+		if session.Responses[index].ID == responseID {
+			response = &session.Responses[index]
+			break
+		}
+	}
+	if response == nil {
+		return nil, nil, fmt.Errorf("workshop response %q is missing", responseID)
+	}
+	for index := range session.Resolutions {
+		if session.Resolutions[index].ResponseID == responseID {
+			return response, &session.Resolutions[index], nil
+		}
+	}
+	return nil, nil, fmt.Errorf("workshop resolution %q is missing", responseID)
+}

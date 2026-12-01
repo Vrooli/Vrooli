@@ -3,8 +3,11 @@ package facts
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,9 +17,79 @@ import (
 	"code-facts/internal/indexcontrol"
 	"connectrpc.com/connect"
 
+	aisearch "github.com/vrooli/ai-go/search"
+	repocontract "github.com/vrooli/repo-contract-go"
 	factsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts"
 	_ "modernc.org/sqlite"
 )
+
+func TestDeclaredImportCouplingCorpusMatchesRepositorySource(t *testing.T) {
+	const scenario = "hello-desktop"
+	root, err := repocontract.ResolveRepoRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := os.ReadFile(filepath.Join(root, "scenarios", "code-facts", ".vrooli", "search.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var descriptor aisearch.SearchFile
+	if err := json.Unmarshal(payload, &descriptor); err != nil {
+		t.Fatal(err)
+	}
+	provider := slices.IndexFunc(descriptor.Providers, func(provider aisearch.ProviderConfig) bool {
+		return provider.ProviderID == "code-facts.import-coupling"
+	})
+	if provider < 0 || len(descriptor.Providers[provider].Tests.Cases) == 0 {
+		t.Fatal("import coupling descriptor has no evaluation cases")
+	}
+	paths := gitOutput(t, root, "ls-files", "-z", ":(glob)scenarios/hello-desktop/**/*.go")
+	if paths == "" {
+		t.Fatal("Hello Desktop fixture has no tracked Go source")
+	}
+	files := map[string]string{}
+	for _, path := range append(strings.Split(strings.TrimSuffix(paths, "\x00"), "\x00"), "packages/proto/gen/descriptor/image.binpb") {
+		content, readErr := os.ReadFile(filepath.Join(root, filepath.FromSlash(path)))
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		files[path] = string(content)
+	}
+	index := newImportEndpointFixture(t, indexPolicy, files)
+	handler := NewConnectHandler(Deps{Service: internalfacts.NewService(internalfacts.WithSearchBackend(index))})
+	for _, tc := range descriptor.Providers[provider].Tests.Cases {
+		t.Run(tc.ID, func(t *testing.T) {
+			if tc.Scope != "scenario:"+scenario {
+				t.Fatalf("evaluation scope %q is outside the indexed fixture", tc.Scope)
+			}
+			response, err := handler.Search(context.Background(), connect.NewRequest(&factsv1.SearchRequest{
+				Query: tc.Query, Limit: int32(max(tc.ExpectWithinTopK, 5)), Scope: tc.Scope, Languages: []string{"go"},
+				Families: []factsv1.FactFamily{factsv1.FactFamily_FACT_FAMILY_IMPORTS},
+				Target:   &factsv1.CodeTarget{Kind: factsv1.TargetKind_TARGET_KIND_SCENARIO, Scenario: scenario},
+			}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if degraded := response.Msg.GetDegradedStages(); len(degraded) != 0 {
+				t.Fatalf("evaluation ran with degraded retrieval: %v", degraded)
+			}
+			hits := response.Msg.GetResults()
+			if tc.ExpectNoStrongHit {
+				if len(hits) > 0 {
+					t.Fatalf("unrelated query returned %v", hits)
+				}
+				return
+			}
+			hits = hits[:min(len(hits), tc.ExpectWithinTopK)]
+			if !slices.ContainsFunc(hits, func(hit *factsv1.SearchHit) bool {
+				return slices.Contains(tc.ExpectIDs, hit.GetId()) && hit.GetScope() == tc.Scope &&
+					hit.GetFactKind() == "imports" && hit.GetSourceHash() != "" && hit.GetGeneration() != ""
+			}) {
+				t.Fatalf("expected an indexed import %v with provenance in %v", tc.ExpectIDs, hits)
+			}
+		})
+	}
+}
 
 func TestConnectSearchExposesStableImportProvenanceAndRejectsBroadScope(t *testing.T) {
 	index := newImportEndpointFixture(t, indexPolicy, map[string]string{

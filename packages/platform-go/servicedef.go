@@ -104,12 +104,10 @@ type RestartPolicy struct {
 
 // Schedule is a timer's cadence.
 type Schedule struct {
-	// OnBoot is the delay after boot before the first run.
+	// OnBoot is the initial delay, measured from activation for systemd user timers.
 	OnBoot time.Duration
 	// Every is the interval between runs; at least one minute.
 	Every time.Duration
-	// Persistent runs a missed window as soon as the host is back.
-	Persistent bool
 }
 
 // Containment is the ceiling vocabulary shared by units, slices and
@@ -124,6 +122,11 @@ type Containment struct {
 	MemoryHigh string
 	// MemoryMax is systemd's MemoryMax= hard ceiling ("60%", "8G").
 	MemoryMax string
+	// MemorySwapMax is systemd's MemorySwapMax= swap ceiling ("25%", "4G").
+	// A memory ceiling without a swap ceiling bounds the resident set but not
+	// the pages the tree can push to disk, which is how a contained workload
+	// still strands gigabytes of swap.
+	MemorySwapMax string
 	// TasksMax bounds the number of tasks (threads and processes) in the tree.
 	TasksMax int
 	// Slice is the parent slice (systemd only): "vrooli-agents.slice".
@@ -137,6 +140,9 @@ type Containment struct {
 	// ManagedOOMAvoid de-prioritizes this exact cgroup for systemd-oomd.
 	// It is not inherited and does not make the workload immune to killing.
 	ManagedOOMAvoid bool
+	// ManagedOOMOmit excludes this exact cgroup from systemd-oomd candidate
+	// selection. It is not inherited and does not protect against kernel OOM.
+	ManagedOOMOmit bool
 }
 
 // Protections are the resource-control settings that keep a supervisor
@@ -249,6 +255,9 @@ func (c Containment) validate(name string) error {
 	max, maxPercent, err := parseMemoryCeiling(c.MemoryMax)
 	if err != nil {
 		return fmt.Errorf("platform: %s MemoryMax: %w", name, err)
+	}
+	if _, _, err := parseMemoryCeiling(c.MemorySwapMax); err != nil {
+		return fmt.Errorf("platform: %s MemorySwapMax: %w", name, err)
 	}
 	if high > 0 && max > 0 && highPercent == maxPercent && high > max {
 		return fmt.Errorf("platform: %s MemoryHigh %s exceeds MemoryMax %s", name, c.MemoryHigh, c.MemoryMax)

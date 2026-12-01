@@ -167,8 +167,8 @@ func pendingState(user string) []string {
 	if !hostreqkit.FileContentMatches(timerPath, timerContent()) {
 		pending = append(pending, timerPath+" missing or stale")
 	}
-	if !timerActive() {
-		pending = append(pending, timerName+" not active")
+	if !observabilityinstall.TimerArmed(timerName) {
+		pending = append(pending, timerName+" has no scheduled run")
 	}
 	return pending
 }
@@ -199,15 +199,6 @@ func groupGID() (uint32, bool) {
 		return 0, false
 	}
 	return uint32(gid), true
-}
-
-func timerActive() bool {
-	out, err := hostreqkit.CombinedOutputFn("systemctl", "is-enabled", timerName)
-	if err != nil || strings.TrimSpace(string(out)) != "enabled" {
-		return false
-	}
-	out, err = hostreqkit.CombinedOutputFn("systemctl", "is-active", timerName)
-	return err == nil && strings.TrimSpace(string(out)) == "active"
 }
 
 func manifestFreshness() string {
@@ -280,10 +271,9 @@ func timerContent() string {
 Description=Run Vrooli pstore crash artifact collector
 
 [Timer]
-OnBootSec=30s
+OnActiveSec=30s
 OnUnitActiveSec=5min
 AccuracySec=30s
-Persistent=true
 Unit=` + serviceName + `
 
 [Install]

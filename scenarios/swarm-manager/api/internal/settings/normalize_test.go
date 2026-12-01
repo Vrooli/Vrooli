@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"math"
 	"testing"
 
 	domainpb "github.com/vrooli/vrooli/packages/proto/gen/go/swarm-manager/v1/domain"
@@ -432,5 +433,18 @@ func TestNormalizeFloatFields(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+func TestNormalizeFloatFieldsPreservesUnorderedAndSignedZeroValues(t *testing.T) {
+	nan := normalizeSettings(Settings{ReviewCodeQualityMinScore: math.NaN()}).ReviewCodeQualityMinScore
+	if !math.IsNaN(nan) {
+		t.Fatalf("ReviewCodeQualityMinScore = %v, want NaN preserved", nan)
+	}
+
+	negativeZero := math.Copysign(0, -1)
+	got := normalizeSettings(Settings{ReviewTestMinPassRate: negativeZero}).ReviewTestMinPassRate
+	if got != 0 || !math.Signbit(got) {
+		t.Fatalf("ReviewTestMinPassRate = %v (signbit %t), want negative zero preserved", got, math.Signbit(got))
 	}
 }

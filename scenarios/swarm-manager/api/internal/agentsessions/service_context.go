@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"swarm-manager/internal/apierr"
+	"swarm-manager/internal/stringsx"
 )
 
 type StartupBriefResolver interface {
@@ -31,7 +32,7 @@ func (s *Service) StartupBrief(ctx context.Context, sessionID string) (ContextIt
 	if item.SelectedAt == "" {
 		item.SelectedAt = nowRFC3339()
 	}
-	item.Summary = truncateRunes(strings.TrimSpace(item.Summary), contextLimitsForKind(session.Kind).MaxSummaryRunes)
+	item.Summary = stringsx.TruncateRunes(strings.TrimSpace(item.Summary), contextLimitsForKind(session.Kind).MaxSummaryRunes)
 	return item, nil
 }
 
@@ -80,7 +81,7 @@ func (s *Service) resolveMessageContext(ctx context.Context, session Session, re
 		if items[i].SelectedAt == "" {
 			items[i].SelectedAt = now
 		}
-		items[i].Summary = truncateRunes(strings.TrimSpace(items[i].Summary), contextLimitsForKind(session.Kind).MaxSummaryRunes)
+		items[i].Summary = stringsx.TruncateRunes(strings.TrimSpace(items[i].Summary), contextLimitsForKind(session.Kind).MaxSummaryRunes)
 	}
 	return items, nil
 }

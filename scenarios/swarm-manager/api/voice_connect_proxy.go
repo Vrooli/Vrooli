@@ -14,6 +14,11 @@ import (
 	"swarm-manager/integrations/audiotools"
 )
 
+const (
+	voiceWebSocketPath           = "/api/v1/voice/transcribe-stream-v2"
+	audioToolsVoiceWebSocketPath = "/ws/stt/transcribe-stream-v2"
+)
+
 type voiceConnectProxy struct {
 	resolver audiotools.URLResolver
 	http     *http.Client

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"knowledge-observatory/internal/doccontract"
+	"knowledge-observatory/internal/doctemplates"
 )
 
 func TestKnowledgeObservatoryDocumentationContract(t *testing.T) {
@@ -113,6 +114,25 @@ func TestValidateScenarioDocumentationIgnoresRootArchitectureManifest(t *testing
 	}
 	if len(result.ExtraDocs) != 0 {
 		t.Fatalf("expected architecture manifest not to be treated as an extra doc, got %#v", result.ExtraDocs)
+	}
+}
+
+func TestRetainedEvidenceArtifactsStayDiscoverableWithoutEnteringActiveContractFindings(t *testing.T) {
+	scenarioPath := t.TempDir()
+	archive := "docs/internal/delivery-reliability-research/sources/A233logs/run-1/bytes/scenarios/demo/docs/internal/goal/QUEUE.md"
+	writeFile(t, filepath.Join(scenarioPath, filepath.FromSlash(archive)), "# retained snapshot\n")
+	writeFile(t, filepath.Join(scenarioPath, "docs", "internal", "active.md"), "# active\n")
+
+	resolved := &doctemplates.Resolved{Contract: &doccontract.ResolvedContract{Documents: nil}}
+	result := ValidateScenarioWithContract(scenarioPath, resolved)
+	if len(result.ExtraDocs) != 1 || result.ExtraDocs[0] != "docs/internal/active.md" {
+		t.Fatalf("active docs should remain contract-visible while source artifacts are classified separately: %#v", result.ExtraDocs)
+	}
+	if got := CountDocs(scenarioPath); got != 2 {
+		t.Fatalf("retained snapshot must remain discoverable in corpus count; got %d docs", got)
+	}
+	if !IsRetainedEvidenceArtifact(archive) || IsRetainedEvidenceArtifact("docs/internal/active.md") {
+		t.Fatal("retained-evidence classification did not distinguish archive from active docs")
 	}
 }
 

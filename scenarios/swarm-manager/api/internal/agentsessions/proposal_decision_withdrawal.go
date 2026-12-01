@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"github.com/vrooli/api-core/operatordecision"
+
+	"swarm-manager/internal/stringsx"
 )
 
 // proposalDecisionSubjectKey is the hub subject key of a proposal's decision:
@@ -62,7 +64,7 @@ func (s *Service) withdrawClosedProposalDecision(ctx context.Context, owner Prop
 	reason := proposalWithdrawalReason(proposal)
 	err := s.publishProposalDecisionWithdrawal(ctx, publication, reason)
 	if err != nil {
-		next.WithdrawalError = truncateRunes(err.Error(), 500)
+		next.WithdrawalError = stringsx.TruncateRunes(err.Error(), 500)
 		slog.Warn("agentsessions: proposal decision withdrawal publish failed", "session", sessionID, "proposal", proposal.ID, "err", err)
 	} else {
 		next.WithdrawnAt = nowRFC3339()

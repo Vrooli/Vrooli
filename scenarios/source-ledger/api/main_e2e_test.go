@@ -53,6 +53,7 @@ func TestE2E_PrivateMemoryAndSharedProxyDuringOutages(t *testing.T) {
 		Variant: variant,
 		Env: []string{
 			"VROOLI_RESEARCH_HOME=" + t.TempDir(),
+			"VROOLI_MEMORY_TEAM_ACCESS=true",
 			"VROOLI_AUTH_PROVIDERS=unavailable-test-provider",
 			"VROOLI_VARIANT_DEPENDENCIES=search-hub,ai-gateway",
 		},
@@ -122,6 +123,7 @@ func TestE2E_SignedWorkspaceMemberCannotLookupAnotherCorpus(t *testing.T) {
 		Env: []string{
 			"VROOLI_RESEARCH_HOME=" + t.TempDir(),
 			"VROOLI_VARIANT_DEPENDENCIES=search-hub,ai-gateway",
+			"VROOLI_MEMORY_TEAM_ACCESS=true",
 			"VROOLI_AUTH_PROVIDERS=scenario_authenticator",
 			"VROOLI_AUTH_SCENARIO_AUDIENCE=scenario-authenticator:source-ledger",
 			"VROOLI_AUTH_SCENARIO_JWKS_URL=" + jwks.URL,
@@ -211,4 +213,24 @@ func workspaceToken(t *testing.T, key *rsa.PrivateKey, subject string) string {
 	signature, err := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, digest[:])
 	require.NoError(t, err)
 	return encoded + "." + enc(signature)
+}
+
+func TestE2E_DefaultTCPPersonalAccess(t *testing.T) {
+	boottest.Run(t, boottest.Config{
+		Service: "source-ledger-api", Variant: fmt.Sprintf("open-test-%d", os.Getpid()),
+		Env: []string{"VROOLI_RESEARCH_HOME=" + t.TempDir(), "VROOLI_MEMORY_TEAM_ACCESS=", "VROOLI_VARIANT_DEPENDENCIES=search-hub,ai-gateway"},
+		AfterHealthy: func(ctx context.Context, publicURL string) error {
+			j := journal.NewJournalServiceClient(http.DefaultClient, publicURL)
+			appended, err := j.AppendEntry(ctx, connect.NewRequest(&journalv1.AppendEntryRequest{Body: "Anonymous TCP personal memory evidence."}))
+			if err != nil || appended.Msg.GetEntry().GetId() == "" {
+				return fmt.Errorf("TCP append: %v", err)
+			}
+			r := recall.NewRecallServiceClient(http.DefaultClient, publicURL)
+			result, err := r.Recall(ctx, connect.NewRequest(&recallv1.RecallRequest{Query: "Anonymous TCP personal memory evidence"}))
+			if err != nil || len(result.Msg.GetHits()) == 0 {
+				return fmt.Errorf("TCP recall: %v", err)
+			}
+			return nil
+		},
+	})
 }

@@ -39,7 +39,7 @@ func (o *Orchestrator) nudgeWorkflowUsage(ctx context.Context, runID uuid.UUID, 
 // accounting. Continuations reuse the Run ID and its cumulative event stream.
 func (l workflowChildLauncher) InspectMetered(ctx context.Context, id uuid.UUID) (workflowruntime.ChildState, error) {
 	run, state, _, err := l.o.meteredRun(ctx, id)
-	if err == nil && run != nil && state.Terminal && (!state.TokensKnown || !state.ChargeMeasured) {
+	if err == nil && run != nil && (state.Terminal || state.WorkerSettled) && (!state.TokensKnown || !state.ChargeMeasured) {
 		state.AccountingRecoveryUnavailable = !l.terminalAccountingRecoveryAvailable(ctx, run)
 	}
 	return state, err
@@ -51,7 +51,7 @@ func (l workflowChildLauncher) InspectMetered(ctx context.Context, id uuid.UUID)
 // those bounded sources are absent, the workflow owner must terminalize with
 // accounting_unknown rather than retrying forever or inventing zero usage.
 func (l workflowChildLauncher) terminalAccountingRecoveryAvailable(ctx context.Context, run *domain.Run) bool {
-	if run == nil || !run.Status.IsTerminal() || run.SessionID == "" || run.ResolvedConfig == nil {
+	if run == nil || !run.Status.IsSettled() || run.SessionID == "" || run.ResolvedConfig == nil {
 		return false
 	}
 	mode := run.ExecutionMode.Normalized()
@@ -216,7 +216,7 @@ func meteredWorkflowChildState(run *domain.Run, events []*domain.RunEvent, now t
 	}
 	// StopRun can publish cancelled before the final accounting tail arrives.
 	// A terminal status plus a prior live reading is not a terminal receipt.
-	if state.Terminal && !preEffectProven && (!account.LatestInvocationAuthoritative || !account.AllInvocationsAuthoritative) {
+	if (state.Terminal || state.WorkerSettled) && !preEffectProven && (!account.LatestInvocationAuthoritative || !account.AllInvocationsAuthoritative) {
 		state.TokensKnown = false
 	}
 	return state, nil

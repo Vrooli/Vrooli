@@ -14,26 +14,8 @@ import (
 	"github.com/gorilla/mux"
 )
 
-func newEffortControlProviderService(t *testing.T, effortID string, mutate func(*identity.EffortControl)) *EffortControlService {
-	t.Helper()
-	store := NewFileEffortControlStore(t.TempDir())
-	source := &stubEffortPolicySource{
-		bindings:   map[string]identity.PolicyBinding{effortID: {Source: "efforts/" + effortID + "/effort.json", Digest: "sha256:one"}},
-		candidates: map[string]identity.CandidatePolicyBinding{effortID: testEffortCandidate("opencode-go/model-one")},
-	}
-	service := NewEffortControlService(store, source).WithProviderPoolRoot(t.TempDir())
-	control := testEffortControlRequest(effortID, 1)
-	if mutate != nil {
-		mutate(&control)
-	}
-	if _, err := service.Admit(control); err != nil {
-		t.Fatalf("admit: %v", err)
-	}
-	return service
-}
-
 func TestReserveProviderSlotUsesAdmittedAggregateGrant(t *testing.T) {
-	service := newEffortControlProviderService(t, "aquila-one", nil)
+	service := newAdmittedEffortControlService(t, "aquila-one", effortControlTestOptions{withProviderPool: true})
 	for i := 0; i < 3; i++ {
 		if _, err := service.ReserveProviderSlot("aquila-one", providerpool.Reservation{
 			AttemptID: string(rune('a' + i)),
@@ -55,9 +37,9 @@ func TestReserveProviderSlotUsesAdmittedAggregateGrant(t *testing.T) {
 }
 
 func TestReserveProviderSlotEnforcesAggregateUnits(t *testing.T) {
-	service := newEffortControlProviderService(t, "aquila-one", func(control *identity.EffortControl) {
+	service := newAdmittedEffortControlService(t, "aquila-one", effortControlTestOptions{withProviderPool: true, mutateControl: func(control *identity.EffortControl) {
 		control.AggregateLimits.MaxTokens = 10
-	})
+	}})
 	if _, err := service.ReserveProviderSlot("aquila-one", providerpool.Reservation{AttemptID: "a", Pool: "opencode-go", Units: 6, Known: true}); err != nil {
 		t.Fatalf("reserve a: %v", err)
 	}
@@ -67,7 +49,7 @@ func TestReserveProviderSlotEnforcesAggregateUnits(t *testing.T) {
 }
 
 func TestProviderPoolRecoveryGatesReservation(t *testing.T) {
-	service := newEffortControlProviderService(t, "aquila-one", nil)
+	service := newAdmittedEffortControlService(t, "aquila-one", effortControlTestOptions{withProviderPool: true})
 	state, err := service.ObserveProviderLimit("aquila-one", providerpool.Observation{
 		Pool:   "codex",
 		Class:  providerpool.ClassSubscriptionWeekly,
@@ -96,7 +78,7 @@ func TestProviderPoolRecoveryGatesReservation(t *testing.T) {
 }
 
 func TestProviderReservationRefusesUnknownEffort(t *testing.T) {
-	service := newEffortControlProviderService(t, "aquila-one", nil)
+	service := newAdmittedEffortControlService(t, "aquila-one", effortControlTestOptions{withProviderPool: true})
 	if _, err := service.ReserveProviderSlot("aquila-unknown", providerpool.Reservation{AttemptID: "a1", Pool: "opencode-go", Known: true}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected not-found for an unknown effort, got %v", err)
 	}
@@ -121,7 +103,7 @@ func TestProviderAccountingMustBeConfigured(t *testing.T) {
 }
 
 func TestObserveProviderFailureTranslatesAndBlocksPool(t *testing.T) {
-	service := newEffortControlProviderService(t, "aquila-one", nil)
+	service := newAdmittedEffortControlService(t, "aquila-one", effortControlTestOptions{withProviderPool: true})
 	state, err := service.ObserveProviderFailure("aquila-one", providerpool.ProviderFailure{
 		Pool: "openrouter", Class: providerpool.GatewayFailureRateLimited,
 		HTTPStatus: 429, RetryAfter: "12", Source: "http:429",
@@ -141,7 +123,7 @@ func TestObserveProviderFailureTranslatesAndBlocksPool(t *testing.T) {
 }
 
 func TestObserveProviderFailureIgnoresNonPoolCondition(t *testing.T) {
-	service := newEffortControlProviderService(t, "aquila-one", nil)
+	service := newAdmittedEffortControlService(t, "aquila-one", effortControlTestOptions{withProviderPool: true})
 	state, err := service.ObserveProviderFailure("aquila-one", providerpool.ProviderFailure{
 		Pool: "openrouter", Class: "timeout",
 	})
@@ -157,7 +139,7 @@ func TestObserveProviderFailureIgnoresNonPoolCondition(t *testing.T) {
 }
 
 func TestObserveProviderFailureRefusesUnknownEffort(t *testing.T) {
-	service := newEffortControlProviderService(t, "aquila-one", nil)
+	service := newAdmittedEffortControlService(t, "aquila-one", effortControlTestOptions{withProviderPool: true})
 	if _, err := service.ObserveProviderFailure("aquila-unknown", providerpool.ProviderFailure{
 		Pool: "openrouter", Class: providerpool.GatewayFailureInsufficientCredits,
 	}); !errors.Is(err, ErrNotFound) {

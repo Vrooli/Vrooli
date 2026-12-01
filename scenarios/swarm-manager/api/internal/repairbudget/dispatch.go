@@ -44,8 +44,8 @@ func (l *Ledger) appendEvent(current state, event Event) (Event, error) {
 // operation. A repeated acknowledgement of the same owner is idempotent; a
 // second, different owner is refused until the first is reconciled terminal.
 func (l *Ledger) Acknowledge(attemptID, ownerWork, ownerRun string) (Event, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	unlock := l.lock()
+	defer unlock()
 
 	attemptID = strings.TrimSpace(attemptID)
 	ownerWork, ownerRun = strings.TrimSpace(ownerWork), strings.TrimSpace(ownerRun)
@@ -85,8 +85,8 @@ func (l *Ledger) Acknowledge(attemptID, ownerWork, ownerRun string) (Event, erro
 // MarkUncertain records that the start response for a dispatched operation was
 // lost. Repeated marks are idempotent; a terminal attempt refuses the mark.
 func (l *Ledger) MarkUncertain(attemptID, reason string) (Event, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	unlock := l.lock()
+	defer unlock()
 
 	attemptID = strings.TrimSpace(attemptID)
 	current, err := l.load()
@@ -118,8 +118,8 @@ func (l *Ledger) MarkUncertain(attemptID, reason string) (Event, error) {
 // returns the durable dispatch state. ownerActive true retains the original
 // executor; false marks the operation safe for a same-operation fallback.
 func (l *Ledger) Reconcile(attemptID string, ownerActive bool, ownerRun, reason string) (DispatchState, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	unlock := l.lock()
+	defer unlock()
 
 	attemptID = strings.TrimSpace(attemptID)
 	ownerRun = strings.TrimSpace(ownerRun)
@@ -165,8 +165,8 @@ func (l *Ledger) Reconcile(attemptID string, ownerActive bool, ownerRun, reason 
 // charged identity. It never charges again, preserving the original remaining
 // allowance. An uncertain or active owner refuses the fallback.
 func (l *Ledger) Fallback(attemptID, ownerWork, ownerRun string) (Event, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	unlock := l.lock()
+	defer unlock()
 
 	attemptID = strings.TrimSpace(attemptID)
 	ownerWork, ownerRun = strings.TrimSpace(ownerWork), strings.TrimSpace(ownerRun)
@@ -214,8 +214,8 @@ func (l *Ledger) Cancel(attemptID, reason string) (Event, error) {
 
 // Dispatch returns the derived route-owner state for one operation identity.
 func (l *Ledger) Dispatch(attemptID string) (DispatchState, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	unlock := l.lock()
+	defer unlock()
 
 	attemptID = strings.TrimSpace(attemptID)
 	current, err := l.load()
@@ -232,8 +232,8 @@ func (l *Ledger) Dispatch(attemptID string) (DispatchState, error) {
 // Outstanding returns every reserved, active or uncertain operation for this
 // effort, sorted by attempt identity. Terminal attempts are excluded.
 func (l *Ledger) Outstanding() ([]DispatchState, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	unlock := l.lock()
+	defer unlock()
 
 	current, err := l.load()
 	if err != nil {

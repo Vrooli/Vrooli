@@ -11,7 +11,7 @@
  */
 
 import type { ReactNode } from "react";
-import { Dialog } from "./dialog";
+import { Dialog } from "./dialog-adapter";
 import { selectors } from "../../consts/selectors";
 
 export interface ConceptExplainerSection {

@@ -12,6 +12,7 @@ import (
 
 	_ "github.com/lib/pq"
 	"github.com/redis/go-redis/v9"
+	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/health"
 	"github.com/vrooli/api-core/preflight"
@@ -56,7 +57,25 @@ func main() {
 		QdrantURL:   qdrantURL,
 	}
 
-	// Setup routes
+	handler := newApplicationHandler(app)
+
+	// Start server with graceful shutdown
+
+	if err := database.EnsureSchemas(context.Background(), db, database.SchemaProviderFunc(schema.Schema)); err != nil {
+		log.Fatalf("database schema initialization failed: %v", err)
+	}
+	if err := server.Run(server.Config{
+		Handler: handler,
+		Cleanup: func(ctx context.Context) error {
+			redisClient.Close()
+			return db.Close()
+		},
+	}); err != nil {
+		log.Fatalf("Server error: %v", err)
+	}
+}
+
+func newApplicationHandler(app *App) http.Handler {
 	mux := http.NewServeMux()
 
 	// Health endpoint
@@ -86,20 +105,7 @@ func main() {
 	// Dashboard
 	mux.HandleFunc("/api/dashboard", corsMiddleware(app.dashboardHandler))
 
-	// Start server with graceful shutdown
-
-	if err := database.EnsureSchemas(context.Background(), db, database.SchemaProviderFunc(schema.Schema)); err != nil {
-		log.Fatalf("database schema initialization failed: %v", err)
-	}
-	if err := server.Run(server.Config{
-		Handler: mux,
-		Cleanup: func(ctx context.Context) error {
-			redisClient.Close()
-			return db.Close()
-		},
-	}); err != nil {
-		log.Fatalf("Server error: %v", err)
-	}
+	return apihttp.SecurityHeaders(mux)
 }
 
 func initDB() (*sql.DB, error) {

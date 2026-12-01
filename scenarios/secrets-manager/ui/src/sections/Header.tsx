@@ -1,5 +1,5 @@
 import { RefreshCcw } from "lucide-react";
-import { Button } from "../components/ui/button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 
 interface HeaderProps {
   isInitialLoading: boolean;
@@ -26,13 +26,13 @@ export const Header = ({ isInitialLoading, isRefreshing, onRefresh }: HeaderProp
           </div>
         ) : null}
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={onRefresh}
           disabled={isRefreshing}
           aria-label="Refresh data"
           className="h-10 w-10 p-0"
-        >
+         style={({ background: "transparent" })}>
           <RefreshCcw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
         </Button>
       </div>

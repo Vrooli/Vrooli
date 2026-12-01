@@ -1,5 +1,5 @@
 import { Key, AlertTriangle, CircleDot, ExternalLink } from "lucide-react";
-import { Button } from "../../components/ui/button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 import { HelpDialog } from "../../components/ui/HelpDialog";
 import type { DeploymentManifestSecret } from "../../lib/api";
 import type { OverrideFields, PendingOverrideEdit } from "./types";
@@ -285,12 +285,12 @@ export function ManifestSecretDetailPanel({
           </Button>
           {isOverridden && (
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={onReset}
               disabled={isDeleting}
               className="text-red-300 hover:text-red-200"
-            >
+             style={({ background: "transparent" })}>
               {isDeleting ? "Reverting..." : "Reset to Default"}
             </Button>
           )}

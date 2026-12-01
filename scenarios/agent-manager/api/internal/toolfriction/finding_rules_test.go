@@ -9,6 +9,17 @@ import (
 	"agent-manager/internal/runsignal"
 )
 
+func TestFindingUsesItsOwnKindWhenClusterHasNoPerKindAccounting(t *testing.T) {
+	got := findings(Report{Totals: Totals{Runs: 1, VrooliCalls: 3, VrooliFailed: 3}, Clusters: []Cluster{{
+		Kind: KindFailure, Owner: "agent-manager", Calls: 3, Runs: 1, Line: "failed",
+		CommandPaths: []string{"agent-manager run list"}, runCalls: map[string]int{"run-1": 3},
+		kindRuns: map[string]map[string]int{},
+	}}}, nil, nil)
+	if len(got) != 1 || len(got[0].Shares) != 1 || got[0].Shares[0].Kind != KindFailure {
+		t.Fatalf("finding should fall back to its own kind's accounting: %+v", got)
+	}
+}
+
 // A finding is what it is, not who a week's majority attributes it to: when
 // the CLI that printed most of a line changes, its fingerprint (and so its
 // reported or dismissed status, and the bug filed for it) stays.

@@ -16,6 +16,7 @@
     "front_matter_intent": {"type": "array", "items": {"type": "string", "minLength": 1}},
     "back_matter_intent": {"type": "array", "items": {"type": "string", "minLength": 1}},
     "additional_direction": {"type": "string"},
+    "cpu_only": {"type": "boolean"},
     "evidence_boundary": {
       "type": "object",
       "description": "Creative intent is not evidence. Concrete claims are allowed only when supported by approved_facts; omitted boundary defaults time, location, and source identity to unknown.",
@@ -41,7 +42,20 @@
           "type": "array",
           "items": {"type": "object", "required": ["date", "model", "prompt_sha256", "output_sha256"], "properties": {
             "date": {"type": "string", "minLength": 1}, "model": {"type": "string", "minLength": 1},
-            "prompt_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "output_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+            "prompt_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "output_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+            "provider": {"type": "string"}, "section_id": {"type": "string"}, "candidate_id": {"type": "string"},
+            "part_index": {"type": "integer", "minimum": 0}, "purpose": {"type": "string"},
+            "word_count": {"type": "integer", "minimum": 0}, "input_tokens": {"type": "integer", "minimum": 0},
+            "output_tokens": {"type": "integer", "minimum": 0},
+            "cpu_worker": {
+              "type": "object", "required": ["model", "artifact_digest_sha256", "observed_at"],
+              "properties": {
+                "model": {"type": "string", "minLength": 1},
+                "artifact_digest_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+                "observed_at": {"type": "string", "format": "date-time"}
+              },
+              "additionalProperties": false
+            }
           }, "additionalProperties": false}
         }
       },

@@ -1,6 +1,5 @@
 # Flows — Secrets Manager
 
-## Purpose Of This Document
 
 This document records flows whose ordering or resource authority matters.
 

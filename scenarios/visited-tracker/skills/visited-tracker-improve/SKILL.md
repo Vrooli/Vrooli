@@ -46,7 +46,7 @@ There is no declared floor-bearing evaluation corpus. `path:scenarios/visited-tr
 | Ranking repeatedly hides required work | Route the scheduling invariant and caller exploration policy; preserve the neglected case. | Same queue-age observation once instrumented |
 | A program copies claim recovery or hashing | Move the invariant into the API, then simplify the consumer. | Consumer success and failure fixtures |
 | Repeated judgment is unclear | Edit the usage skill through scenario-skill-setup; keep CLI flags in help. | Skill divergence review |
-| Defect owned elsewhere | Use report-bug against that owner. | Owner's evidence |
+| Defect owned elsewhere | Use `vrooli-memory remember` and name the owner. | Owner's evidence |
 
 There is no sanctioned bulk reset, claim-history deletion, or score rebasing curation move. A new campaign partitions future work; it does not erase the previous ledger. Compose other scenarios' programs when their contracts supply the needed evidence. Validate both child success and incomplete/failure paths.
 

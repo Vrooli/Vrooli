@@ -10,9 +10,9 @@
 
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import { AlertTriangle, Check, Copy } from "lucide-react";
-import { Button } from "./button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { BottomSheet } from "./bottom-sheet";
-import { Dialog } from "./dialog";
+import { Dialog } from "./dialog-adapter";
 
 interface ConfirmDialogProps {
   /** Whether the dialog is open */
@@ -189,8 +189,8 @@ export function ConfirmDialog({
           )}
 
           <div className="flex justify-end gap-3">
-            <Button variant="outline" onClick={onClose} disabled={isLoading} data-testid={testIds?.cancelButton}>Cancel</Button>
-            <Button variant="destructive" onClick={onConfirm} disabled={!canConfirm || isLoading} data-testid={testIds?.confirmButton}>
+            <Button variant="ghost" data-swarm-outline="true" onClick={onClose} disabled={isLoading} data-testid={testIds?.cancelButton}>Cancel</Button>
+            <Button variant="danger" onClick={onConfirm} disabled={!canConfirm || isLoading} data-testid={testIds?.confirmButton}>
               {isLoading ? "Processing..." : confirmLabel}
             </Button>
           </div>

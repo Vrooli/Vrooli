@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"path/filepath"
 
 	"connectrpc.com/connect"
 	apiDiscovery "github.com/vrooli/api-core/discovery"
@@ -45,6 +46,19 @@ func typecheckCoverage(ctx context.Context, client validationconnect.ValidationS
 	for _, command := range resp.Msg.GetPlan().GetCommands() {
 		if command.GetTestKind() == "typecheck" {
 			covered[command.GetWorkspaceId()] = true
+			// Code Facts may expose multiple logical surfaces for one physical
+			// workspace (for example, product UI and lab UI sharing a source tree).
+			// Unit Health plans the canonical workspace once; apply that evidence
+			// to every inventory surface rooted at the command's working directory.
+			plannedRoot := filepath.Clean(command.GetWorkingDirectory())
+			if plannedRoot == "." || plannedRoot == "" {
+				continue
+			}
+			for _, surface := range inv.Surfaces {
+				if filepath.Clean(surface.RootPath) == plannedRoot {
+					covered[surface.ID] = true
+				}
+			}
 		}
 	}
 	return covered, nil

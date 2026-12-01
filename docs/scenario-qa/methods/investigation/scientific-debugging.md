@@ -16,11 +16,11 @@ The practical process (orient, discriminate, repair and verify) lives in the pai
 
 ✅ **Multiple interacting components.** The bug spans services, scenarios, or boundaries. A representative reproduction or other distinguishing evidence narrows the surface.
 
-✅ **The bug must be explained, not just patched.** Other agents will read the `bug-investigation-report/<slug>` audit log and need to understand why the bug happened. A concise explanation in the existing investigation record supports this.
+✅ **The bug must be explained, not just patched.** Other agents will read the Vrooli Memory investigation finding and need to understand why the bug happened. A concise explanation in the existing investigation record supports this.
 
 ✅ **You want to prevent recurrence.** A meaningful regression test can capture the bug as a permanent guardrail.
 
-✅ **Default for unclassified bugs.** The bug-report taxonomy's `defaultMethod` is `scientific-debugging` for every signal type — the bug-investigator starts here unless evidence points at a more specific technique.
+✅ **Default investigation method.** Start with scientific debugging when the evidence leaves the cause uncertain.
 
 ## When it backfires
 
@@ -51,6 +51,5 @@ The `qa-contrarian` member challenges bug-investigation outcomes; for `scientifi
 ## Cross-references
 
 - [`README.md`](README.md) — registry overview, lifecycle rules, doc + paired skill discipline.
-- [`../../taxonomies/bug-report/README.md`](../../taxonomies/bug-report/README.md) — bug-report taxonomy; this technique is the `defaultMethod` for every signal type.
 - [`../../README.md`](../../README.md) — scenario-qa team plan-of-record overview.
 - [`docs/agent-system/SKILL_AUTHORING.md`](../../../agent-system/SKILL_AUTHORING.md) — universal authoring quality bars.

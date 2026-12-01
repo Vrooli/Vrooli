@@ -4,7 +4,7 @@
 
 **Loop status:** disabled — `team.json` `enabled: false` since 2026-09-14, after daily heartbeats from 2026-09-02, because no consumer drains the team's Swarm items (they wait on operator decision). As of 2026-10-07 the instrument (`infrastructure-manager`) is stopped. Re-enabling is an operator decision that sets `enabled: true` after the instrument is restored and a drain route exists. On re-enable, the first heartbeat follows the resume protocol in `runtime-health-scanner/HEARTBEAT.md`.
 
-The current document adopts the generic team operating-model shape from `path:docs/agent-system/OPERATING_GRAPHS.md`.
+The current document adopts the generic team operating-model shape from `path:scenarios/prompt-manager/docs/internal/OPERATING_GRAPHS.md`.
 
 
 Durable corpus belongs to the Source Ledger scope team:infra-health. Members file each actionable finding once through the unified Swarm Manager work feed; operator disposition is read from that same work item.

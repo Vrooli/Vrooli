@@ -71,7 +71,7 @@ type rootActivationEntrypointStore interface {
 
 func guardRootActivationStore(ctx context.Context, store rootActivationEntrypointStore, imageSHA string, native bool) error {
 	if imageSHA != "" {
-		return store.GuardEntrypoint(ctx, imageSHA, buildinfo.Fingerprint, runtimeapp.NativePersistentStateContract(), native)
+		return store.GuardEntrypoint(ctx, imageSHA, buildinfo.Fingerprint, runtimeapp.NativeStateFormatDigest(), native)
 	}
-	return store.GuardCurrentEntrypoint(ctx, buildinfo.Fingerprint, runtimeapp.NativePersistentStateContract(), native)
+	return store.GuardCurrentEntrypoint(ctx, buildinfo.Fingerprint, runtimeapp.NativeStateFormatDigest(), native)
 }

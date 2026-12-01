@@ -52,6 +52,25 @@ func (f fakeRestores) GetRestore(context.Context, string) (drills.Restore, error
 	return drills.Restore{ID: "restore-1", Status: "verified"}, nil
 }
 
+type blockedRestores struct {
+	started chan string
+	release chan struct{}
+}
+
+func (f blockedRestores) VerifyTarget(_ context.Context, targetID, _, _ string) (drills.Restore, error) {
+	f.started <- targetID
+	return drills.Restore{ID: "restore-" + targetID, Status: "requested"}, nil
+}
+
+func (f blockedRestores) GetRestore(ctx context.Context, id string) (drills.Restore, error) {
+	select {
+	case <-ctx.Done():
+		return drills.Restore{}, ctx.Err()
+	case <-f.release:
+		return drills.Restore{ID: id, Status: "verified"}, nil
+	}
+}
+
 type fixedClock struct{ now time.Time }
 
 func (c fixedClock) Now() time.Time { return c.now }
@@ -350,6 +369,62 @@ func TestRunDueSchedulesEveryTargetDestinationUnitAndIsIdempotentWithinInterval(
 	}
 	if len(second) != len(first) {
 		t.Fatalf("same schedule interval created %d rows after retry, want stable %d units", len(second), len(first))
+	}
+}
+
+func TestRunDueLimitsBacklogWhileRestoreWorkerIsBusy(t *testing.T) {
+	repo := newDrillRepo(t)
+	now := time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC)
+	plan := drills.Plan{
+		ID: "protected", Enabled: true, DrillSchedule: "168h",
+		TargetIDs: []string{"first", "second", "third"}, DestinationIDs: []string{"elements"},
+	}
+	restores := blockedRestores{started: make(chan string, len(plan.TargetIDs)), release: make(chan struct{})}
+	svc := drills.NewService(drills.Deps{
+		Repo: repo, Plans: fakePlans{plan: plan}, Snapshots: fakeSnapshots{snapshot: drills.Snapshot{ID: "snapshot"}, ok: true},
+		Restores: restores, Clock: fixedClock{now: now}, Workers: 1,
+	})
+	defer svc.Shutdown(context.Background())
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := svc.Run(ctx, plan.ID, "first", "elements", "manual", false); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-restores.started:
+	case <-ctx.Done():
+		t.Fatal("the initial restore did not start")
+	}
+	for range 2 {
+		if err := svc.RunDue(ctx); err != nil {
+			t.Fatal(err)
+		}
+		rows, err := repo.List(ctx, plan.ID, "", 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) != 2 || rows[0].TargetID == "third" || rows[1].TargetID == "third" {
+			t.Fatalf("while one restore was running, expected only the second target to be admitted: %+v", rows)
+		}
+	}
+
+	close(restores.release)
+	for {
+		if err := svc.RunDue(ctx); err != nil {
+			t.Fatal(err)
+		}
+		rows, err := repo.List(ctx, plan.ID, "", 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) == 3 {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatal("the deferred target was never admitted")
+		case <-time.After(time.Millisecond):
+		}
 	}
 }
 

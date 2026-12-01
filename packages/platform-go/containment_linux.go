@@ -92,8 +92,8 @@ func applySpec(cmd *exec.Cmd, spec ContainedSpec) {
 // systemdProperties renders the ceilings as systemd-run -p arguments.
 func systemdProperties(c Containment) []string {
 	var out []string
-	if c.ManagedOOMAvoid {
-		out = append(out, "ManagedOOMPreference=avoid")
+	if preference := systemdOOMPreference(c); preference != "" {
+		out = append(out, "ManagedOOMPreference="+preference)
 	}
 	if c.CPUWeight > 0 {
 		out = append(out, "CPUWeight="+strconv.Itoa(c.CPUWeight))
@@ -108,6 +108,16 @@ func systemdProperties(c Containment) []string {
 		out = append(out, "TasksMax="+strconv.Itoa(c.TasksMax))
 	}
 	return out
+}
+
+func systemdOOMPreference(c Containment) string {
+	if c.ManagedOOMOmit {
+		return "omit"
+	}
+	if c.ManagedOOMAvoid {
+		return "avoid"
+	}
+	return ""
 }
 
 // resolveSystemdScope asks the user manager for the scope's cgroup after
@@ -397,6 +407,9 @@ func containSelf(scope string, c Containment) (ScopeRef, string, error) {
 		properties := [][3]string{{"PIDs", "au", "1 " + strconv.Itoa(os.Getpid())}}
 		if c.Slice != "" {
 			properties = append(properties, [3]string{"Slice", "s", c.Slice})
+		}
+		if preference := systemdOOMPreference(c); preference != "" {
+			properties = append(properties, [3]string{"ManagedOOMPreference", "s", preference})
 		}
 		if c.CPUWeight > 0 {
 			properties = append(properties, [3]string{"CPUWeight", "t", strconv.Itoa(c.CPUWeight)})
@@ -709,14 +722,23 @@ func adoptThroughManager(spec AdoptSpec, unit string) (ScopeRef, error) {
 		description = unit
 	}
 	properties := systemdProperties(spec.Containment)
-	// Slice, Description and PIDs, then one entry per ceiling.
+	// Services must remain available while agents in the sibling slice shut
+	// down. Every managed agent scope has an implicit After= on its slice.
+	// The ordering edge does not pull in the agent slice during service start.
+	propertyCount := 3 + len(properties)
+	if spec.Slice == ServicesSlice {
+		propertyCount++
+	}
 	argv := []string{
 		"--user", "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1",
 		"org.freedesktop.systemd1.Manager", "StartTransientUnit", "ssa(sv)a(sa(sv))",
-		unit, "fail", strconv.Itoa(3 + len(properties)),
+		unit, "fail", strconv.Itoa(propertyCount),
 		"Slice", "s", spec.Slice,
 		"Description", "s", description,
 		"PIDs", "au", "1", strconv.Itoa(spec.PID),
+	}
+	if spec.Slice == ServicesSlice {
+		argv = append(argv, "Before", "as", "1", agentSlice)
 	}
 	for _, property := range properties {
 		key, value, ok := strings.Cut(property, "=")

@@ -4,22 +4,16 @@ import (
 	"context"
 	"database/sql"
 	"time"
+
+	"github.com/vrooli/api-core/database"
 )
 
 const timeFormat = time.RFC3339Nano
 
-// SQLExecutor is the narrow database capability this repository needs. Keeping
-// it local prevents the triage domain from importing the signals domain merely
-// to share a test seam.
-type SQLExecutor interface {
-	ExecContext(context.Context, string, ...any) (sql.Result, error)
-	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-}
+// Repository queries use API Core's shared database executor.
+type sqliteRepo struct{ db database.SQLExecutor }
 
-type sqliteRepo struct{ db SQLExecutor }
-
-func NewSQLiteRepository(db SQLExecutor) Repository { return &sqliteRepo{db} }
+func NewSQLiteRepository(db database.SQLExecutor) Repository { return &sqliteRepo{db} }
 func (r *sqliteRepo) GetDisposition(c context.Context, id string) (Disposition, bool, error) {
 	var d Disposition
 	var revisit, updated string

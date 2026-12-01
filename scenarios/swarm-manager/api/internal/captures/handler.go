@@ -285,6 +285,10 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 // Delete removes a capture and its folder.
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	id := mux.Vars(r)["id"]
+	if !validCaptureID(id) {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	dir := h.captureDir(id)
 	if _, err := os.Stat(dir); os.IsNotExist(err) {
 		// Idempotent: already deleted.

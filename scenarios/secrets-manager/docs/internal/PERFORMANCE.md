@@ -1,6 +1,5 @@
 # Performance — Secrets Manager
 
-## Purpose Of This Document
 
 This document records performance constraints for operational scans and posture queries.
 

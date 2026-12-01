@@ -21,6 +21,12 @@ import (
 )
 
 func vaultRequest(t *testing.T, router http.Handler, method, path string, body any) *httptest.ResponseRecorder {
+	return vaultRequestWithHeaders(t, router, method, path, body, nil)
+}
+
+// vaultRequestWithHeaders keeps route requests on one deterministic path while
+// allowing a case to state the one or two headers that define its contract.
+func vaultRequestWithHeaders(t *testing.T, router http.Handler, method, path string, body any, headers map[string]string) *httptest.ResponseRecorder {
 	t.Helper()
 	var payload bytes.Buffer
 	if body != nil {
@@ -32,6 +38,9 @@ func vaultRequest(t *testing.T, router http.Handler, method, path string, body a
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Workspace-ID", "workspace-a")
 	req.Header.Set("X-Actor-ID", "owner-a")
+	for name, value := range headers {
+		req.Header.Set(name, value)
+	}
 	res := httptest.NewRecorder()
 	router.ServeHTTP(res, req)
 	return res
@@ -120,13 +129,9 @@ func TestPasswordManagerLocksAndRejectsStaleWrites(t *testing.T) {
 	}
 	// Send the revision-sensitive operation directly so the optimistic lock
 	// header is present before routing.
-	request := httptest.NewRequest(http.MethodPut, "/api/v1/vaults/vault-a/items/"+item.ID, bytes.NewBufferString(`{"type":"password","name":"Deploy updated","fields":{"password":"two"}}`))
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("X-Workspace-ID", "workspace-a")
-	request.Header.Set("X-Actor-ID", "owner-a")
-	request.Header.Set("If-Match", "1")
-	first := httptest.NewRecorder()
-	router.ServeHTTP(first, request)
+	first := vaultRequestWithHeaders(t, router, http.MethodPut, "/api/v1/vaults/vault-a/items/"+item.ID, map[string]any{
+		"type": "password", "name": "Deploy updated", "fields": map[string]string{"password": "two"},
+	}, map[string]string{"If-Match": "1"})
 	if first.Code != http.StatusOK {
 		t.Fatalf("first update status = %d: %s", first.Code, first.Body.String())
 	}
@@ -134,13 +139,9 @@ func TestPasswordManagerLocksAndRejectsStaleWrites(t *testing.T) {
 	if history.Code != http.StatusOK || !bytes.Contains(history.Body.Bytes(), []byte(`"version":1`)) {
 		t.Fatalf("history status = %d: %s", history.Code, history.Body.String())
 	}
-	stale := httptest.NewRequest(http.MethodPut, "/api/v1/vaults/vault-a/items/"+item.ID, bytes.NewBufferString(`{"type":"password","name":"stale","fields":{"password":"three"}}`))
-	stale.Header.Set("Content-Type", "application/json")
-	stale.Header.Set("X-Workspace-ID", "workspace-a")
-	stale.Header.Set("X-Actor-ID", "owner-a")
-	stale.Header.Set("If-Match", "1")
-	conflict := httptest.NewRecorder()
-	router.ServeHTTP(conflict, stale)
+	conflict := vaultRequestWithHeaders(t, router, http.MethodPut, "/api/v1/vaults/vault-a/items/"+item.ID, map[string]any{
+		"type": "password", "name": "stale", "fields": map[string]string{"password": "three"},
+	}, map[string]string{"If-Match": "1"})
 	if conflict.Code != http.StatusConflict {
 		t.Fatalf("stale update status = %d, want %d: %s", conflict.Code, http.StatusConflict, conflict.Body.String())
 	}
@@ -314,12 +315,9 @@ func TestPasswordManagerGrantSnapshotAndApprovalDigest(t *testing.T) {
 	if err := json.Unmarshal(grantResponse.Body.Bytes(), &grant); err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/access-requests", bytes.NewBufferString(`{"grant_id":"`+grant.ID+`","item_id":"item-a","operation":"use"}`))
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("X-Workspace-ID", "workspace-a")
-	request.Header.Set("X-Actor-ID", "agent-a")
-	pending := httptest.NewRecorder()
-	router.ServeHTTP(pending, request)
+	pending := vaultRequestWithHeaders(t, router, http.MethodPost, "/api/v1/access-requests", map[string]string{
+		"grant_id": grant.ID, "item_id": "item-a", "operation": "use",
+	}, map[string]string{"X-Actor-ID": "agent-a"})
 	if pending.Code != http.StatusCreated {
 		t.Fatalf("request status = %d: %s", pending.Code, pending.Body.String())
 	}
@@ -603,13 +601,10 @@ func TestBrokerRejectsUnapprovedOriginsAndRedactsCredentialEchoes(t *testing.T) 
 	if err := json.Unmarshal(session.Body.Bytes(), &sessionBody); err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/broker/sessions/"+sessionBody.ID+"/operations", bytes.NewBufferString(`{"method":"GET","path":"/health"}`))
-	request.Header.Set("Authorization", "Bearer test")
-	request.Header.Set("X-Workspace-ID", "workspace-a")
-	request.Header.Set("X-Actor-ID", "owner-a")
-	request.Header.Set("X-Broker-Session", sessionBody.Token)
-	response := httptest.NewRecorder()
-	router.ServeHTTP(response, request)
+	operationPath := "/api/v1/broker/sessions/" + sessionBody.ID + "/operations"
+	operationBody := map[string]string{"method": http.MethodGet, "path": "/health"}
+	operationHeaders := map[string]string{"Authorization": "Bearer test", "X-Broker-Session": sessionBody.Token}
+	response := vaultRequestWithHeaders(t, router, http.MethodPost, operationPath, operationBody, operationHeaders)
 	if response.Code != http.StatusOK {
 		t.Fatalf("broker operation status = %d: %s", response.Code, response.Body.String())
 	}
@@ -620,13 +615,7 @@ func TestBrokerRejectsUnapprovedOriginsAndRedactsCredentialEchoes(t *testing.T) 
 	if locked.Code != http.StatusOK {
 		t.Fatalf("lock status = %d: %s", locked.Code, locked.Body.String())
 	}
-	lockedRequest := httptest.NewRequest(http.MethodPost, "/api/v1/broker/sessions/"+sessionBody.ID+"/operations", bytes.NewBufferString(`{"method":"GET","path":"/health"}`))
-	lockedRequest.Header.Set("Authorization", "Bearer test")
-	lockedRequest.Header.Set("X-Workspace-ID", "workspace-a")
-	lockedRequest.Header.Set("X-Actor-ID", "owner-a")
-	lockedRequest.Header.Set("X-Broker-Session", sessionBody.Token)
-	lockedResponse := httptest.NewRecorder()
-	router.ServeHTTP(lockedResponse, lockedRequest)
+	lockedResponse := vaultRequestWithHeaders(t, router, http.MethodPost, operationPath, operationBody, operationHeaders)
 	if lockedResponse.Code != http.StatusLocked {
 		t.Fatalf("locked broker operation status = %d, want %d: %s", lockedResponse.Code, http.StatusLocked, lockedResponse.Body.String())
 	}
@@ -634,13 +623,7 @@ func TestBrokerRejectsUnapprovedOriginsAndRedactsCredentialEchoes(t *testing.T) 
 	if revoke.Code != http.StatusOK {
 		t.Fatalf("broker revoke status = %d: %s", revoke.Code, revoke.Body.String())
 	}
-	requestAfterRevoke := httptest.NewRequest(http.MethodPost, "/api/v1/broker/sessions/"+sessionBody.ID+"/operations", bytes.NewBufferString(`{"method":"GET","path":"/health"}`))
-	requestAfterRevoke.Header.Set("Authorization", "Bearer test")
-	requestAfterRevoke.Header.Set("X-Workspace-ID", "workspace-a")
-	requestAfterRevoke.Header.Set("X-Actor-ID", "owner-a")
-	requestAfterRevoke.Header.Set("X-Broker-Session", sessionBody.Token)
-	denied := httptest.NewRecorder()
-	router.ServeHTTP(denied, requestAfterRevoke)
+	denied := vaultRequestWithHeaders(t, router, http.MethodPost, operationPath, operationBody, operationHeaders)
 	if denied.Code != http.StatusForbidden {
 		t.Fatalf("revoked broker operation status = %d, want %d: %s", denied.Code, http.StatusForbidden, denied.Body.String())
 	}

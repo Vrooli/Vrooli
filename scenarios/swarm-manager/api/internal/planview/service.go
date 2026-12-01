@@ -190,7 +190,7 @@ func (s *Service) goalScope(goal string) (map[string]bool, error) {
 func filterItemsToScope(items []backlog.BacklogItem, inScope map[string]bool) []backlog.BacklogItem {
 	out := make([]backlog.BacklogItem, 0, len(inScope))
 	for _, item := range items {
-		if inScope[itemKey(item)] {
+		if inScope[backlog.ItemRef(item)] {
 			out = append(out, item)
 		}
 	}
@@ -283,7 +283,7 @@ func newProjection(items []backlog.BacklogItem, gateList []Gate, nextActions map
 	graphMap := make(map[string][]string, len(items))
 	rankItems := make([]backlogrank.Item, 0, len(items))
 	for _, item := range items {
-		key := itemKey(item)
+		key := backlog.ItemRef(item)
 		p.itemsByKey[key] = item
 		graphMap[key] = item.DependsOn
 		if backlog.IsArchived(item) || backlog.IsResolvedStatus(item.Status) {
@@ -328,7 +328,7 @@ func newProjection(items []backlog.BacklogItem, gateList []Gate, nextActions map
 		if !ok || backlog.IsArchived(item) {
 			continue
 		}
-		marker := Gate{ID: "next-action:backlog/" + key, OwnerType: "backlog", OwnerKind: string(item.Kind), OwnerName: item.Name, OwnerTitle: titleOf(item), Count: 1}
+		marker := Gate{ID: "next-action:backlog/" + key, OwnerType: "backlog", OwnerKind: string(item.Kind), OwnerName: item.Name, OwnerTitle: backlog.DisplayTitle(item), Count: 1}
 		switch action.ID {
 		case backlog.NextActionDecide:
 			marker.Kind = KindDecide
@@ -343,10 +343,6 @@ func newProjection(items []backlog.BacklogItem, gateList []Gate, nextActions map
 		}
 	}
 	return p
-}
-
-func itemKey(item backlog.BacklogItem) string {
-	return string(item.Kind) + "/" + item.Name
 }
 
 // etaClosureInput maps the projection's items into the ETA rollup input: the
@@ -400,7 +396,7 @@ func (p *projection) rankLess(a, b backlog.BacklogItem) bool {
 }
 
 func (p *projection) itemCard(item backlog.BacklogItem, action string) Card {
-	key := itemKey(item)
+	key := backlog.ItemRef(item)
 	wave, ok := p.waves.Waves[key]
 	if !ok {
 		wave = 0
@@ -411,7 +407,7 @@ func (p *projection) itemCard(item backlog.BacklogItem, action string) Card {
 		Action:    action,
 		ItemKind:  string(item.Kind),
 		ItemName:  item.Name,
-		Title:     titleOf(item),
+		Title:     backlog.DisplayTitle(item),
 		Status:    string(item.Status),
 		Priority:  item.Priority,
 		Wave:      wave,
@@ -464,13 +460,6 @@ func (p *projection) gateCard(g Gate, action string) Card {
 	return card
 }
 
-func titleOf(item backlog.BacklogItem) string {
-	if t := strings.TrimSpace(item.Title); t != "" {
-		return t
-	}
-	return item.Name
-}
-
 // actionFor resolves the item card's primary action from the gates
 // read-model (workshop gate → workshop/finalize; none → run).
 func (p *projection) actionFor(key string) string {
@@ -501,7 +490,7 @@ func (p *projection) actionFor(key string) string {
 func (p *projection) buildNext() Column {
 	var gateCards []Card
 	for _, item := range p.items {
-		key := itemKey(item)
+		key := backlog.ItemRef(item)
 		if g, ok := p.decideByKey[key]; ok && p.planEligibleForGate(item) {
 			gateCards = append(gateCards, p.gateCard(g, ActionDecide))
 		}
@@ -519,7 +508,7 @@ func (p *projection) buildNext() Column {
 
 	var ready, workshop []backlog.BacklogItem
 	for _, item := range p.items {
-		key := itemKey(item)
+		key := backlog.ItemRef(item)
 		if !p.planEligible(item) {
 			continue
 		}
@@ -581,7 +570,7 @@ func (p *projection) planEligibleForGate(item backlog.BacklogItem) bool {
 func (p *projection) itemCards(items []backlog.BacklogItem) []Card {
 	cards := make([]Card, 0, len(items))
 	for _, item := range items {
-		cards = append(cards, p.itemCard(item, p.actionFor(itemKey(item))))
+		cards = append(cards, p.itemCard(item, p.actionFor(backlog.ItemRef(item))))
 	}
 	return cards
 }
@@ -616,7 +605,7 @@ func (p *projection) buildLater() Column {
 	accums := map[string]*groupAccum{}
 
 	for _, item := range p.items {
-		key := itemKey(item)
+		key := backlog.ItemRef(item)
 		if !p.planEligible(item) {
 			continue
 		}
@@ -672,8 +661,8 @@ func (p *projection) buildLater() Column {
 	out := make([]CardGroup, 0, len(groups))
 	for _, acc := range groups {
 		sort.SliceStable(acc.items, func(i, j int) bool {
-			wi := p.waves.Waves[itemKey(acc.items[i])]
-			wj := p.waves.Waves[itemKey(acc.items[j])]
+			wi := p.waves.Waves[backlog.ItemRef(acc.items[i])]
+			wj := p.waves.Waves[backlog.ItemRef(acc.items[j])]
 			if wi != wj {
 				return wi < wj
 			}
@@ -681,7 +670,7 @@ func (p *projection) buildLater() Column {
 		})
 		group := acc.group
 		for _, item := range acc.items {
-			group.Cards = append(group.Cards, p.itemCard(item, p.actionFor(itemKey(item))))
+			group.Cards = append(group.Cards, p.itemCard(item, p.actionFor(backlog.ItemRef(item))))
 		}
 		out = append(out, group)
 	}
@@ -759,7 +748,7 @@ func (p *projection) depLabel(deps []string) string {
 			break
 		}
 		if item, ok := p.itemsByKey[dep]; ok {
-			names = append(names, titleOf(item))
+			names = append(names, backlog.DisplayTitle(item))
 		} else {
 			names = append(names, dep)
 		}
@@ -802,7 +791,7 @@ func (p *projection) buildDone(execs []execution.Record, now time.Time, windowSe
 		title := key
 		milestone := ""
 		if item, ok := p.itemsByKey[key]; ok {
-			title = titleOf(item)
+			title = backlog.DisplayTitle(item)
 			milestone = item.Milestone
 		}
 		out = append(out, dated{at: ts, card: Card{
@@ -839,14 +828,14 @@ func (p *projection) buildDone(execs []execution.Record, now time.Time, windowSe
 		default:
 			outcome = OutcomeNeedsFollowup
 		}
-		key := itemKey(item)
+		key := backlog.ItemRef(item)
 		out = append(out, dated{at: ts, card: Card{
 			ID:         "backlog-item/" + key,
 			CardType:   CardOutcome,
 			Action:     ActionNone,
 			ItemKind:   string(item.Kind),
 			ItemName:   item.Name,
-			Title:      titleOf(item),
+			Title:      backlog.DisplayTitle(item),
 			Status:     string(item.Status),
 			Milestone:  item.Milestone,
 			Outcome:    outcome,

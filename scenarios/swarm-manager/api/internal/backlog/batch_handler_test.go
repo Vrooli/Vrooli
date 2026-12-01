@@ -30,7 +30,9 @@ type mockMilestoneAssigner struct {
 	replaceLog  []MilestoneSnapshot
 	getErr      error
 	createErr   error
+	createErrAt int
 	updateErr   error
+	updateErrAt int
 	replaceErr  error
 	deleteErr   error
 	addErr      error
@@ -58,10 +60,10 @@ func (m *mockMilestoneAssigner) Get(name string) (*MilestoneSnapshot, error) {
 }
 
 func (m *mockMilestoneAssigner) Create(spec MilestoneSpec) error {
-	if m.createErr != nil {
+	m.createOrder = append(m.createOrder, spec.Name)
+	if m.createErr != nil && (m.createErrAt <= 0 || len(m.createOrder) == m.createErrAt) {
 		return m.createErr
 	}
-	m.createOrder = append(m.createOrder, spec.Name)
 	m.snapshots[spec.Name] = MilestoneSnapshot{
 		Name:        spec.Name,
 		Title:       spec.Title,
@@ -76,14 +78,14 @@ func (m *mockMilestoneAssigner) Create(spec MilestoneSpec) error {
 }
 
 func (m *mockMilestoneAssigner) Update(spec MilestoneSpec) error {
-	if m.updateErr != nil {
+	m.updateOrder = append(m.updateOrder, spec.Name)
+	if m.updateErr != nil && (m.updateErrAt <= 0 || len(m.updateOrder) == m.updateErrAt) {
 		return m.updateErr
 	}
 	snapshot, ok := m.snapshots[spec.Name]
 	if !ok {
 		return fmt.Errorf("milestone %q not found", spec.Name)
 	}
-	m.updateOrder = append(m.updateOrder, spec.Name)
 	snapshot.Title = spec.Title
 	snapshot.Description = spec.Description
 	snapshot.Status = spec.Status
@@ -769,6 +771,65 @@ func TestBatchCreate_MilestoneCreateFails_Returns500(t *testing.T) {
 
 	// Item should NOT be on disk — milestone creation fails before item creation.
 	testutil.AssertFileNotExists(t, filepath.Join(rootDir, "ideas", "orphan-item", "spec.json"))
+}
+
+func TestBatchCreate_MilestoneApplyFailureRollsBackEarlierChanges(t *testing.T) {
+	h, rootDir, ia := setupBatchTestHandler(t)
+	ia.createErr = fmt.Errorf("second milestone storage failed")
+	ia.createErrAt = 2
+	secondDependsOn := []string{"first-milestone"}
+	payload := batchCreateRequest{
+		Items: []batchCreateItem{
+			{Name: "first-item", Title: "First item", Kind: "idea", Milestone: "first-milestone"},
+			{Name: "second-item", Title: "Second item", Kind: "fix", Milestone: "second-milestone"},
+		},
+		Milestones: []batchCreateMilestone{
+			{Name: "first-milestone", Title: "First milestone"},
+			{Name: "second-milestone", Title: "Second milestone", DependsOn: &secondDependsOn},
+		},
+	}
+
+	w := doBatchCreate(t, h, payload)
+	apihttptest.AssertStatus(t, w.Result(), http.StatusInternalServerError)
+	if !reflect.DeepEqual(ia.createOrder, []string{"first-milestone", "second-milestone"}) {
+		t.Fatalf("milestone create order = %v", ia.createOrder)
+	}
+	if len(ia.snapshots) != 0 {
+		t.Fatalf("partial milestone state remained after batch failure: %+v", ia.snapshots)
+	}
+	testutil.AssertFileNotExists(t, filepath.Join(rootDir, "ideas", "first-item", "spec.json"))
+	testutil.AssertFileNotExists(t, filepath.Join(rootDir, "fix", "second-item", "spec.json"))
+}
+
+func TestApplyAgentSessionBacklogBatchImportUpdateFailureRestoresEarlierMilestone(t *testing.T) {
+	h, rootDir, ia := setupBatchTestHandler(t)
+	recorder := &fakeSessionArtifacts{}
+	h.SetAgentSessionArtifactRecorder(recorder)
+	firstBefore := MilestoneSnapshot{Name: "existing-first", Title: "Old first", Status: "active", Items: []string{"idea/legacy-first"}}
+	secondBefore := MilestoneSnapshot{Name: "existing-second", Title: "Old second", Status: "active", DependsOn: []string{"existing-first"}, Items: []string{"fix/legacy-second"}}
+	ia.snapshots[firstBefore.Name] = firstBefore
+	ia.snapshots[secondBefore.Name] = secondBefore
+	initial := map[string]MilestoneSnapshot{firstBefore.Name: firstBefore, secondBefore.Name: secondBefore}
+	ia.updateErr = fmt.Errorf("second update failed")
+	ia.updateErrAt = 2
+	payload := `{"items":[{"name":"batch-first","title":"Batch first","kind":"idea","milestone":"existing-first"},{"name":"batch-second","title":"Batch second","kind":"fix","milestone":"existing-second"}],"milestones":[{"name":"existing-first","title":"Updated first"},{"name":"existing-second","title":"Updated second","depends_on":["existing-first"]}]}`
+	prov := identity.Provenance{Actor: identity.TypeAgent, SessionID: "sess-update-rollback"}
+	_, err := h.ApplyAgentSessionBacklogBatchImport(identity.NewContext(context.Background(), prov), payload, prov)
+	if err == nil {
+		t.Fatal("ApplyAgentSessionBacklogBatchImport() error = nil, want second milestone update failure")
+	}
+	if !reflect.DeepEqual(ia.updateOrder, []string{"existing-first", "existing-second"}) {
+		t.Fatalf("milestone update order = %v", ia.updateOrder)
+	}
+	if !reflect.DeepEqual(ia.snapshots, initial) {
+		t.Fatalf("milestone snapshots after rollback = %+v, want %+v", ia.snapshots, initial)
+	}
+	for _, tc := range []struct{ kind, name string }{{"ideas", "batch-first"}, {"fix", "batch-second"}} {
+		testutil.AssertFileNotExists(t, filepath.Join(rootDir, tc.kind, tc.name, "spec.json"))
+	}
+	if len(recorder.artifacts) != 0 {
+		t.Fatalf("artifacts after failed batch = %+v, want none", recorder.artifacts)
+	}
 }
 
 func TestBatchCreate_PreviewDoesNotMutateDiskOrMilestones(t *testing.T) {

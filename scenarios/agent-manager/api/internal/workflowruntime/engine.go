@@ -59,9 +59,12 @@ type (
 		Effort          string
 	}
 	ChildState struct {
-		RunID            uuid.UUID
-		ConversationID   string
-		Terminal         bool
+		RunID          uuid.UUID
+		ConversationID string
+		Terminal       bool
+		// WorkerSettled records the owner's end boundary independently of
+		// structured-result availability, including runs awaiting review.
+		WorkerSettled    bool
 		Failed           bool
 		FailureCode      string
 		FailureMessage   string
@@ -643,7 +646,8 @@ func (e *Engine) advanceAgent(ctx context.Context, x *domain.WorkflowExecution, 
 		return e.fail(ctx, x, "child_identity_missing", "dispatched attempt has no Run id")
 	}
 	var state ChildState
-	if r.Definition.Budgets.Enforcement == domain.WorkflowBudgetMeteredCancellation {
+	metered := r.Definition.Budgets.Enforcement == domain.WorkflowBudgetMeteredCancellation
+	if metered {
 		meter, ok := e.Children.(MeteredChildLauncher)
 		if !ok {
 			return x, errors.New("execution owner does not support live usage inspection")
@@ -655,19 +659,27 @@ func (e *Engine) advanceAgent(ctx context.Context, x *domain.WorkflowExecution, 
 	if err != nil {
 		return x, err
 	}
-	if !state.Terminal {
-		if r.Definition.Budgets.Enforcement == domain.WorkflowBudgetMeteredCancellation {
+	stopBudget := strings.TrimPrefix(active.ErrorCode, meteredStopPrefix)
+	budgetStopped := strings.HasPrefix(active.ErrorCode, meteredStopPrefix)
+	if metered && state.WorkerSettled && !state.Terminal && !budgetStopped {
+		now := e.now()
+		if now.Sub(x.CreatedAt)-waitedDuration(journal, now) >= time.Duration(r.Definition.Budgets.WallTimeSeconds)*time.Second {
+			stopBudget, budgetStopped = "wall_time", true
+		}
+	}
+	if !state.Terminal && !(metered && state.WorkerSettled && (budgetStopped || exceedsSettledChildUsage(x, r, state))) {
+		if metered && !state.WorkerSettled {
 			return e.meterActiveChild(ctx, x, r, active, state, journal)
 		}
 		return x, nil
 	}
 	if state.FinalizationPending != "" {
-		return e.retainChildFinalization(ctx, x, active, state, journal, attempts, r.Definition.Budgets.Enforcement != domain.WorkflowBudgetMeteredCancellation)
+		return e.retainChildFinalization(ctx, x, active, state, journal, attempts, !metered)
 	}
 	if active.ErrorCode == "child_finalization_pending" {
 		active.ErrorCode, active.ValidationError = "", ""
 	}
-	if r.Definition.Budgets.Enforcement == domain.WorkflowBudgetMeteredCancellation && !state.TokensKnown {
+	if metered && !state.TokensKnown {
 		if state.AccountingRecoveryUnavailable {
 			// Do not fabricate zero usage or charge. The child is terminal and
 			// its owner has exhausted the bounded recovery sources, so retain
@@ -687,8 +699,6 @@ func (e *Engine) advanceAgent(ctx context.Context, x *domain.WorkflowExecution, 
 		}
 		return x, errors.New("terminal child usage or charge is unknown; retain attempt for accounting reconciliation")
 	}
-	stopBudget := strings.TrimPrefix(active.ErrorCode, meteredStopPrefix)
-	budgetStopped := strings.HasPrefix(active.ErrorCode, meteredStopPrefix)
 	now := e.now()
 	childValidationError := structuredValidationError(node, state.Result)
 	nextAttemptStatus := domain.WorkflowAttemptCompleted
@@ -706,7 +716,7 @@ func (e *Engine) advanceAgent(ctx context.Context, x *domain.WorkflowExecution, 
 	active.Version++
 	active.UpdatedAt = now
 	active.CompletedAt = &now
-	if r.Definition.Budgets.Enforcement != domain.WorkflowBudgetMeteredCancellation {
+	if !metered {
 		if _, _, err := e.rebuildOrdinaryUsage(ctx, x, journal, attempts, false, false); err != nil {
 			return x, err
 		}

@@ -1,9 +1,22 @@
+export type MealOrigin = {
+  workspace_id: string;
+  planned_date: string;
+  slot: string;
+  purpose: "prep" | "cook";
+  plan_revision: string;
+  recipe_id: string;
+  recipe_revision: string;
+  method_id?: string;
+  timezone: string;
+};
+
 export type MealBlock = {
   key: string;
   date: string;
   title: string;
   revision: string;
   minutes: string;
+  origin?: MealOrigin;
 };
 
 export function validMealBlockDate(value: string) {
@@ -20,14 +33,50 @@ export function readMealBlock(hash: string): MealBlock | undefined {
   const kind = params.get("kind");
   const revision = params.get("revision") ?? "";
   const minutes = Number(params.get("minutes"));
-  if (!/^[\w.-]{1,100}$/.test(workspace) || !slot || slot.length > 80 || !validMealBlockDate(date) ||
+  if (!/^[\w.-]{1,100}$/.test(workspace) || !slot || slot !== slot.trim() || new TextEncoder().encode(slot).length > 160 || !validMealBlockDate(date) ||
     !/^\d{1,20}$/.test(revision) || (kind !== "prep" && kind !== "cook")) return;
   const title = (params.get("title") ?? "").trim().slice(0, 140);
+  const recipeId = params.get("recipe") ?? "";
+  const recipeRevision = params.get("recipeRevision") ?? "";
+  const methodId = params.get("method") ?? undefined;
+  const timezone = params.get("timezone") ?? "";
+  const sourcePresent = recipeId || recipeRevision || timezone || methodId;
+  let origin: MealOrigin | undefined;
+  if (sourcePresent) {
+    if (!positiveRevision(revision) || !positiveRevision(recipeRevision) || !recipeId.trim() ||
+        new TextEncoder().encode(recipeId).length > 240 || (methodId && new TextEncoder().encode(methodId).length > 240) ||
+        !isIanaTimezone(timezone)) return;
+    origin = {
+      workspace_id: workspace, planned_date: date, slot, purpose: kind,
+      plan_revision: revision, recipe_id: recipeId, recipe_revision: recipeRevision, method_id: methodId, timezone,
+    };
+  }
   return {
     key: "nooch." + [workspace, date, slot.toLowerCase(), kind].map((value) => encodeURIComponent(value)).join("~"),
-    date, title: title || (kind === "cook" ? "Cook meal" : "Meal prep"), revision,
+    date, title: title || (kind === "cook" ? "Cook meal" : "Meal prep"), revision, origin,
     minutes: Number.isInteger(minutes) && minutes > 0 && minutes <= 720 ? String(minutes) : "",
   };
+}
+
+function positiveRevision(value: string) {
+  return /^[1-9]\d{0,19}$/.test(value) && BigInt(value) <= 18446744073709551615n;
+}
+
+export function isIanaTimezone(value: string) {
+  if (!value || value.startsWith("+") || value.startsWith("-") || value === "Local") return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function matchesMealOrigin(left: MealOrigin, right: MealOrigin) {
+  return left.workspace_id === right.workspace_id && left.planned_date === right.planned_date
+    && left.slot.toLowerCase() === right.slot.toLowerCase() && left.purpose === right.purpose
+    && left.recipe_id === right.recipe_id && left.recipe_revision === right.recipe_revision
+    && (left.method_id ?? "") === (right.method_id ?? "");
 }
 
 export function localParts(instant: Date, timeZone: string): { date: string; time: string } {

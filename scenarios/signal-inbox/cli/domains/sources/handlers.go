@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"connectrpc.com/connect"
 
@@ -46,15 +47,27 @@ func (h *handlers) enableReport(_ cliapp.OperationContext, response *sourcesv1.S
 	return cliapp.MutationReport{Result: []string{fmt.Sprintf("Adapter %s enabled=%t", response.Adapter.AdapterId, response.Adapter.Enabled)}}
 }
 func (h *handlers) importCall(ctx cliapp.OperationContext) (*sourcesv1.ImportArchiveResponse, error) {
-	content, err := os.ReadFile(ctx.Flag("file"))
+	path := ctx.Flag("file")
+	file, err := os.Open(path)
 	if err != nil {
-		return nil, fmt.Errorf("read import file: %w", err)
+		return nil, fmt.Errorf("open import file: %w", err)
 	}
-	response, err := h.client.ImportArchive(context.Background(), connect.NewRequest(&sourcesv1.ImportArchiveRequest{AdapterId: ctx.Flag("adapter-id"), Content: content}))
+	defer file.Close()
+	body, err := cliapp.UploadFile(ctx.Core(), "/sources/archive", map[string]string{"adapter_id": ctx.Flag("adapter-id")}, cliapp.UploadedFile{
+		Name:   filepath.Base(path),
+		Reader: file,
+	})
 	if err != nil {
 		return nil, cliapp.WrapAPIError("import archive", err, nil)
 	}
-	return response.Msg, nil
+	response, err := cliapp.DecodeUploadResponse[*sourcesv1.ImportArchiveResponse](body)
+	if err != nil {
+		return nil, err
+	}
+	if response.GetResult() == nil {
+		return nil, fmt.Errorf("server returned no import result")
+	}
+	return response, nil
 }
 func (h *handlers) importReport(_ cliapp.OperationContext, response *sourcesv1.ImportArchiveResponse) cliapp.MutationReport {
 	return cliapp.MutationReport{Result: []string{fmt.Sprintf("Import created=%d duplicated=%d failed=%d", response.Result.Created, response.Result.Duplicated, response.Result.Failed)}}

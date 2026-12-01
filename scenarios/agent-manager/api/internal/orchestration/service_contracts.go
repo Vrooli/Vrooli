@@ -369,9 +369,24 @@ type ReconcileScenarioWorkflowsResult struct {
 // ReconcileScenarioDeclarationsRequest reconciles a scenario's unified
 // declaration block (profiles and workflows) in one call.
 type ReconcileScenarioDeclarationsRequest struct {
-	Scenario     string `json:"scenario"`
-	DryRun       bool   `json:"dryRun,omitempty"`
-	ValidateOnly bool   `json:"validateOnly,omitempty"`
+	Scenario             string                        `json:"scenario"`
+	DryRun               bool                          `json:"dryRun,omitempty"`
+	ValidateOnly         bool                          `json:"validateOnly,omitempty"`
+	ReviewedMathWorkflow *ReviewedMathWorkflowRevision `json:"-"`
+}
+
+const (
+	MathResearchScenario                = "math-research"
+	MathWorkflowReconciliationPolicy    = "math-research-workflow-reconciliation"
+	MathWorkflowReconciliationOperation = "declarations.reconcile_math_workflow"
+	mathWorkflowTargetPrefix            = "agent-manager:declaration/math-research/prove/"
+)
+
+// ReviewedMathWorkflowRevision carries the exact replacement authorized at
+// ingress. The reconciler must compare the resolved source before activating it.
+type ReviewedMathWorkflowRevision struct {
+	Digest       string
+	ActiveDigest string
 }
 
 // ReconcileScenarioDeclarationsResult aggregates the per-kind reconciliation

@@ -14,7 +14,7 @@ func BuildClosureInput(items []backlog.BacklogItem) GoalClosureInput {
 	satisfied := make(map[string]bool, len(items))
 	graphMap := make(map[string][]string, len(items))
 	for _, item := range items {
-		key := itemKey(item)
+		key := backlog.ItemRef(item)
 		itemsByKey[key] = item
 		graphMap[key] = item.DependsOn
 		if backlog.IsArchived(item) || backlog.IsResolvedStatus(item.Status) {
@@ -25,7 +25,7 @@ func BuildClosureInput(items []backlog.BacklogItem) GoalClosureInput {
 	waves := depgraph.Waves(graphMap, func(k string) bool { return satisfied[k] })
 	in := GoalClosureInput{Deps: make(map[string][]string, len(items))}
 	for _, item := range items {
-		key := itemKey(item)
+		key := backlog.ItemRef(item)
 		done := satisfied[key]
 		gated := !done && waves.Waves[key] != 0
 		in.Items = append(in.Items, ClosureItem{
@@ -43,8 +43,4 @@ func BuildClosureInput(items []backlog.BacklogItem) GoalClosureInput {
 		in.Deps[key] = deps
 	}
 	return in
-}
-
-func itemKey(item backlog.BacklogItem) string {
-	return string(item.Kind) + "/" + item.Name
 }

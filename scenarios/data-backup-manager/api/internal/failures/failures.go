@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"strings"
 	"time"
 )
@@ -97,6 +98,13 @@ func (c Cause) Error() string {
 func ClassifyCapture(err error) Cause {
 	if err == nil {
 		return Cause{}
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		return Cause{
+			Code: SourceMissing, Category: CategorySource, Scope: ScopeTarget,
+			Message:    "source path is missing: " + BoundedDetail(err),
+			NextAction: "restore the source path or deregister the stale target",
+		}
 	}
 	// Permission failures must be recognized before Classify's broad "stat"
 	// match. Otherwise lstat(...): permission denied is reported as a missing

@@ -72,7 +72,7 @@ func Module(ctx context.Context, db *database.RoutedDB, roots *filerouting.Route
 
 func ownerOnly(next connect.UnaryFunc) connect.UnaryFunc {
 	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-		if !localhttp.IsOwner(ctx) {
+		if os.Getenv("VROOLI_MEMORY_TEAM_ACCESS") == "true" && !localhttp.IsOwner(ctx) {
 			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("private owner ingress required for harness operations"))
 		}
 		return next(ctx, req)

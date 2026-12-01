@@ -2,12 +2,13 @@ package execution
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
 
 	"connectrpc.com/connect"
+
+	"swarm-manager/internal/jsonutil"
 
 	baselinesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/baselines"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/baselines/baselines_v1connect"
@@ -286,12 +287,5 @@ func (r BaselineDiffResult) HasNewRegressions() bool {
 // MarshalBaselineDiffResults serializes a per-scenario diff map to JSON for use
 // as a review-agent context attachment. Returns "" for an empty map.
 func MarshalBaselineDiffResults(results map[string]BaselineDiffResult) string {
-	if len(results) == 0 {
-		return ""
-	}
-	data, err := json.Marshal(results)
-	if err != nil {
-		return ""
-	}
-	return string(data)
+	return jsonutil.MarshalMapToString(results)
 }

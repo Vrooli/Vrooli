@@ -153,7 +153,7 @@ func (s *ConnectService) DismissSuggestion(ctx context.Context, req *connect.Req
 	if reason == "" {
 		reason = "Dismissed by operator; auto-filer will remember this finding."
 	}
-	if err := s.dismissals.Remember(item.FindingRef, ItemRef(item), reason); err != nil {
+	if err := s.dismissals.Remember(item.FindingRef, backlog.ItemRef(item), reason); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	archived, err := s.reconciler.ArchiveItem(ctx, kind, name, reason)

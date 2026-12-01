@@ -29,6 +29,7 @@ export default defineConfig(({ mode }): UserConfig => {
     base: './',
     plugins: [react(), sourceLibraryResolver({ libraryRoot })],
     resolve: {
+      dedupe: ["mermaid"],
       alias: [
         ...libraryDependencyAliases,
         { find: "@", replacement: "/src" },

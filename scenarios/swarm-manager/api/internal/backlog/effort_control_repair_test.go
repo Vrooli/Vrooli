@@ -16,23 +16,8 @@ import (
 	"github.com/gorilla/mux"
 )
 
-func newEffortControlRepairService(t *testing.T, effortID string) (*EffortControlService, *repairbudget.Ledger) {
-	t.Helper()
-	store := NewFileEffortControlStore(t.TempDir())
-	source := &stubEffortPolicySource{
-		bindings:   map[string]identity.PolicyBinding{effortID: {Source: "efforts/" + effortID + "/effort.json", Digest: "sha256:one"}},
-		candidates: map[string]identity.CandidatePolicyBinding{effortID: testEffortCandidate("opencode-go/model-one")},
-	}
-	ledger := repairbudget.New(effortID, filepath.Join(t.TempDir(), "repair-ledger.json"))
-	service := NewEffortControlService(store, source).WithRepairLedger(ledger)
-	if _, err := service.Admit(testEffortControlRequest(effortID, 1)); err != nil {
-		t.Fatalf("admit: %v", err)
-	}
-	return service, ledger
-}
-
 func TestBeginRepairUsesAdmittedEffortLimits(t *testing.T) {
-	service, _ := newEffortControlRepairService(t, "aquila-one")
+	service := newAdmittedEffortControlService(t, "aquila-one", effortControlTestOptions{withRepairLedger: true})
 	event := repairbudget.Event{
 		AttemptID:   "wake143-repair-1",
 		Fingerprint: "swarm-manager/unit-phase-flake",
@@ -66,7 +51,7 @@ func TestBeginRepairUsesAdmittedEffortLimits(t *testing.T) {
 }
 
 func TestBeginRepairRefusesUnknownEffort(t *testing.T) {
-	service, _ := newEffortControlRepairService(t, "aquila-one")
+	service := newAdmittedEffortControlService(t, "aquila-one", effortControlTestOptions{withRepairLedger: true})
 	_, err := service.BeginRepair("aquila-two", repairbudget.Event{
 		AttemptID:   "a1",
 		Fingerprint: "fp",

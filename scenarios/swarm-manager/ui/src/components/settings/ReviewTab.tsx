@@ -2,7 +2,7 @@
  * Review settings tab - Review thresholds and quality gates.
  */
 
-import { Card } from "../ui/card";
+import { Card } from "../ui/card-adapter";
 import { Input } from "../ui/input";
 import { selectors } from "../../consts/selectors";
 import { DEFAULT_SETTINGS } from "../../services/settings-service";

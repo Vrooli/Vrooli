@@ -2339,8 +2339,15 @@
             {
               "name": "local-owner",
               "bool": true,
-              "required": true,
               "description": "Exchange verified local operator authority; unavailable inside an identified agent run"
+            },
+            {
+              "name": "expected-workflow-digest",
+              "description": "Reviewed Math Research prover workflow digest"
+            },
+            {
+              "name": "expected-active-workflow-digest",
+              "description": "Math Research prover workflow digest active at review"
             }
           ],
           "binding": {

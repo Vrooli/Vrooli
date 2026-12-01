@@ -7,6 +7,7 @@ import (
 
 	"swarm-manager/internal/apierr"
 	"swarm-manager/internal/httputil"
+	"swarm-manager/internal/stringsx"
 )
 
 type RenderLinkedPlanResponse struct {
@@ -58,19 +59,10 @@ func (h *Handler) RenderLinkedPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = httputil.JSON(w, RenderLinkedPlanResponse{
-		Path:            "plan-manager:" + firstNonBlank(ref.Slug, ref.PlanID),
+		Path:            "plan-manager:" + stringsx.FirstNonEmpty(ref.Slug, ref.PlanID),
 		Markdown:        rendered.Markdown,
 		QualityStatus:   rendered.QualityStatus,
 		QualityFindings: append([]string(nil), rendered.QualityFindings...),
 		PlanRef:         ref,
 	})
-}
-
-func firstNonBlank(values ...string) string {
-	for _, value := range values {
-		if trimmed := strings.TrimSpace(value); trimmed != "" {
-			return trimmed
-		}
-	}
-	return ""
 }

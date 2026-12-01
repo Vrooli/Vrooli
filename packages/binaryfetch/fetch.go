@@ -40,14 +40,13 @@ type Target struct {
 	DownloadBytes    int64
 	MaxExpandedBytes int64
 	MaxEntries       int64
+	// ScratchDir places temporary downloads and extraction under a path covered
+	// by the caller's capacity admission. Empty uses the platform temp directory.
+	ScratchDir string
 }
 
 func targetExtractOptions(ctx context.Context, spec Target) ExtractOptions {
-	opts := ExtractOptions{MaxExpandedBytes: spec.MaxExpandedBytes, MaxEntries: spec.MaxEntries}
-	if deadline, ok := ctx.Deadline(); ok {
-		opts.Deadline = deadline
-	}
-	return opts
+	return ExtractOptions{MaxExpandedBytes: spec.MaxExpandedBytes, MaxEntries: spec.MaxEntries, Context: ctx}
 }
 
 func downloadTarget(ctx context.Context, spec Target, path string, progress ProgressFunc) error {
@@ -86,7 +85,7 @@ func FetchTree(ctx context.Context, spec Target, destDir string, onProgress Prog
 	if format == "" {
 		return fmt.Errorf("binaryfetch: tree target requires a supported archive")
 	}
-	tmpDir, err := os.MkdirTemp("", "binaryfetch-tree-*")
+	tmpDir, err := os.MkdirTemp(spec.ScratchDir, "binaryfetch-tree-*")
 	if err != nil {
 		return fmt.Errorf("binaryfetch: tree temp dir: %w", err)
 	}
@@ -210,7 +209,7 @@ func fetchFile(ctx context.Context, spec Target, destDir string, onProgress Prog
 		return "", fmt.Errorf("binaryfetch: create dest dir: %w", err)
 	}
 
-	tmpDir, err := os.MkdirTemp("", "binaryfetch-*")
+	tmpDir, err := os.MkdirTemp(spec.ScratchDir, "binaryfetch-*")
 	if err != nil {
 		return "", fmt.Errorf("binaryfetch: temp dir: %w", err)
 	}
@@ -257,6 +256,15 @@ func fetchFile(ctx context.Context, spec Target, destDir string, onProgress Prog
 
 	onProgress.emit(Progress{Stage: StageInstalling})
 	finalPath := filepath.Join(destDir, binName)
+	if data && spec.ScratchDir != "" && format == "" {
+		if err := os.Chmod(staged, fileMode(spec.Mode)); err != nil {
+			return "", err
+		}
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		return finalPath, os.Rename(staged, finalPath)
+	}
 	if err := atomicPlace(staged, finalPath, fileMode(spec.Mode)); err != nil {
 		return "", err
 	}
@@ -301,6 +309,41 @@ func DownloadExact(ctx context.Context, spec Target, destination string, size in
 		return err
 	}
 	return os.Link(staged.Name(), destination)
+}
+
+// ProbeDownloadSize reads the size of an identity-encoded representation
+// without downloading it. Use the result as an exact write limit and still
+// authenticate the downloaded bytes with the pinned digest.
+func ProbeDownloadSize(ctx context.Context, spec Target) (int64, error) {
+	response, err := artifactResponse(ctx, http.MethodHead, spec.URL, spec.Authorization, "identity", func(next *http.Request, _ []*http.Request) error {
+		// Hugging Face reports the size on the redirect response. The signed
+		// download location may only accept GET.
+		if _, ok := linkedArtifactSize(next.Response); ok {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	defer response.Body.Close()
+	if response.StatusCode == http.StatusOK || response.StatusCode >= 300 && response.StatusCode < 400 {
+		if size, ok := linkedArtifactSize(response); ok {
+			return size, nil
+		}
+	}
+	if response.StatusCode != http.StatusOK || response.ContentLength <= 0 || response.Uncompressed {
+		return 0, fmt.Errorf("binaryfetch: artifact HEAD did not provide a positive download size (HTTP %d)", response.StatusCode)
+	}
+	return response.ContentLength, nil
+}
+
+func linkedArtifactSize(response *http.Response) (int64, bool) {
+	if response == nil {
+		return 0, false
+	}
+	size, err := strconv.ParseInt(response.Header.Get("X-Linked-Size"), 10, 64)
+	return size, err == nil && size > 0
 }
 
 func streamExact(ctx context.Context, spec Target, out io.Writer, size int64) error {
@@ -356,7 +399,7 @@ func FetchDir(ctx context.Context, spec Target, optDir string, onProgress Progre
 		return "", fmt.Errorf("binaryfetch: dir-layout install requires an archive (got none)")
 	}
 
-	tmpDir, err := os.MkdirTemp("", "binaryfetch-*")
+	tmpDir, err := os.MkdirTemp(spec.ScratchDir, "binaryfetch-*")
 	if err != nil {
 		return "", fmt.Errorf("binaryfetch: temp dir: %w", err)
 	}

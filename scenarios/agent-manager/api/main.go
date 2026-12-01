@@ -60,6 +60,7 @@ import (
 	"github.com/vrooli/api-core/server"
 	corestorage "github.com/vrooli/api-core/storage"
 	"github.com/vrooli/api-core/workspaceipc"
+	"github.com/vrooli/cli-core/cliutil"
 	searchregister "github.com/vrooli/searchregister-go"
 	apiconnect "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api/apiconnect"
 )
@@ -701,6 +702,11 @@ func main() {
 	eventpublishing.Register()
 	if preflight.Run(preflight.Config{ScenarioName: "agent-manager"}) {
 		return
+	}
+	if variant := cliutil.OwnVariant(); variant != cliutil.DefaultVariant {
+		// Standard ingress verifies run tokens through discovery. An isolated
+		// instance must verify its own tokens against its own signer and catalog.
+		cliutil.SetInstanceOverride("agent-manager", variant)
 	}
 	srv, err := NewServer()
 	if err != nil {

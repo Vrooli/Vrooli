@@ -40,11 +40,12 @@ type PublishPipelineRequest struct {
 
 // PublishDeployConfig mirrors scenario-to-desktop's DeployConfig for LPBS deployment.
 type PublishDeployConfig struct {
-	TargetName    string `json:"target_name,omitempty"`
-	ScenarioName  string `json:"scenario_name,omitempty"`
-	RemoteProfile string `json:"remote_profile,omitempty"`
-	AppKey        string `json:"app_key"`
-	UpdateURL     string `json:"update_url,omitempty"`
+	AppImageSignatures map[string]*pipelinev1.AppImageSignatureIdentity `json:"-"`
+	TargetName         string                                           `json:"target_name,omitempty"`
+	ScenarioName       string                                           `json:"scenario_name,omitempty"`
+	RemoteProfile      string                                           `json:"remote_profile,omitempty"`
+	AppKey             string                                           `json:"app_key"`
+	UpdateURL          string                                           `json:"update_url,omitempty"`
 	// ReleaseID + Channel ride on the deploy config so S2D's pipeline Config
 	// decoder forwards them to lpbs_client.go.
 	ReleaseID               string            `json:"release_id,omitempty"`
@@ -86,7 +87,8 @@ func (c *DesktopPackagerClient) RunPublishPipelineConnect(ctx context.Context, r
 		ArtifactManifestDigest:  req.ArtifactDigest,
 		Version:                 optionalStringPtr(req.ReleaseVersion),
 		Deploy: &pipelinev1.DeployConfig{
-			TargetName: deploy.TargetName, ScenarioName: deploy.ScenarioName,
+			AppimageSignatures: deploy.AppImageSignatures,
+			TargetName:         deploy.TargetName, ScenarioName: deploy.ScenarioName,
 			RemoteProfile: deploy.RemoteProfile, AppKey: deploy.AppKey,
 			UpdateUrl: deploy.UpdateURL, ReleaseId: deploy.ReleaseID,
 			Channel:     deploy.Channel,

@@ -259,10 +259,35 @@ func (s *Service) DocHealth(ctx context.Context, scenarioName string, opts DocHe
 	if sel.needsMarkdownFiles(target) {
 		result.TotalDocs = len(files)
 	}
+	// Retained source bundles and byte snapshots remain part of the discovered
+	// Markdown corpus so artifacts stay locatable and can still be link targets.
+	// Their copied contents are not active documentation for normative lint.
+	activeFiles := make([]string, 0, len(files))
+	for _, file := range files {
+		rel, relErr := filepath.Rel(target.root, file)
+		if relErr == nil && docvalidation.IsRetainedEvidenceArtifact(filepath.ToSlash(rel)) {
+			continue
+		}
+		activeFiles = append(activeFiles, file)
+	}
+	// Manifest knowledgeStatus is the owner's explicit authority declaration.
+	// Historical sources stay in link/content inspection and remain searchable,
+	// but prose-only policy detectors should not judge their copied assertions
+	// and counts as current normative documentation.
+	historicalPaths, err := s.historicalDocPaths(target)
+	if err != nil {
+		return nil, fmt.Errorf("resolve historical documentation metadata: %w", err)
+	}
+	policyFiles := make([]string, 0, len(activeFiles))
+	for _, file := range activeFiles {
+		if _, historical := historicalPaths[filepath.Clean(file)]; !historical {
+			policyFiles = append(policyFiles, file)
+		}
+	}
 
 	// Per-file content + number checks.
 	var linkTasks []linkTarget
-	for _, file := range files {
+	for _, file := range activeFiles {
 		if sel.runs(checkLinks, target) && !sel.runs(checkContent, target) {
 			_, _, links, ioErrs := inspectMarkdownFile(file, cfg)
 			linkTasks = append(linkTasks, links...)
@@ -291,13 +316,15 @@ func (s *Service) DocHealth(ctx context.Context, scenarioName string, opts DocHe
 			}
 		}
 		if sel.runs(checkNumbers, target) {
-			numFindings, flagged := scanNumbersFile(file)
-			result.ContentFindings = append(result.ContentFindings, numFindings...)
-			result.Counts.NumbersFlagged += flagged
+			if _, historical := historicalPaths[filepath.Clean(file)]; !historical {
+				numFindings, flagged := scanNumbersFile(file)
+				result.ContentFindings = append(result.ContentFindings, numFindings...)
+				result.Counts.NumbersFlagged += flagged
+			}
 		}
 	}
 	if sel.runs(checkAssertions, target) {
-		result.ContentFindings = append(result.ContentFindings, assertionFindings(files, target.root)...)
+		result.ContentFindings = append(result.ContentFindings, assertionFindingsForPolicyFiles(activeFiles, policyFiles, target.root)...)
 	}
 
 	if sel.runs(checkLinks, target) {
@@ -318,7 +345,7 @@ func (s *Service) DocHealth(ctx context.Context, scenarioName string, opts DocHe
 				referenceRoot = filepath.Join(s.scenariosRoot, name)
 			}
 		}
-		refFindings, refSum := validateBidirectionalRefsWithRoot(ctx, target.root, referenceRoot, s.repoRoot(), files, cfg, s.commandValidator)
+		refFindings, refSum := validateBidirectionalRefsWithRoot(ctx, target.root, referenceRoot, s.repoRoot(), activeFiles, cfg, s.commandValidator)
 		result.ReferenceFindings = append(result.ReferenceFindings, refFindings...)
 		result.Counts.CodeRefsFound = refSum.CodeRefsFound
 		result.Counts.CodeRefsBroken = refSum.CodeRefsBroken
@@ -332,7 +359,7 @@ func (s *Service) DocHealth(ctx context.Context, scenarioName string, opts DocHe
 	}
 
 	if sel.runs(checkCommands, target) {
-		result.ReferenceFindings = append(result.ReferenceFindings, validateCommandSnippets(ctx, target.root, files, s.commandValidator)...)
+		result.ReferenceFindings = append(result.ReferenceFindings, validateCommandSnippets(ctx, target.root, activeFiles, s.commandValidator)...)
 	}
 
 	if sel.runs(checkManifest, target) {
@@ -344,13 +371,31 @@ func (s *Service) DocHealth(ctx context.Context, scenarioName string, opts DocHe
 				manifestRel = rel
 			}
 		}
-		mfFindings, coverage, _ := checkManifestCoverage(target.root, manifestRel, cfg.requireRegistered, files)
+		mfFindings, coverage, _ := checkManifestCoverage(target.root, manifestRel, cfg.requireRegistered, activeFiles)
 		result.ManifestFindings = append(result.ManifestFindings, mfFindings...)
 		result.Counts.DocsInManifest = coverage.InManifest
 		result.Counts.DocsNotInManifest = coverage.NotInManifest
 	}
 
 	return result, nil
+}
+
+func (s *Service) historicalDocPaths(target docTarget) (map[string]struct{}, error) {
+	paths := make(map[string]struct{})
+	if !target.isScenario {
+		return paths, nil
+	}
+	resolved, err := doctemplates.NewResolverFromScenariosRoot(s.scenariosRoot).ResolveScenario(target.root)
+	if err != nil {
+		return nil, err
+	}
+	for _, doc := range resolved.Contract.Documents {
+		if !strings.EqualFold(strings.TrimSpace(doc.KnowledgeStatus), "historical") {
+			continue
+		}
+		paths[filepath.Clean(filepath.Join(target.root, filepath.FromSlash(doc.ScenarioPath)))] = struct{}{}
+	}
+	return paths, nil
 }
 
 func parseLegacySeverity(s string) Severity {

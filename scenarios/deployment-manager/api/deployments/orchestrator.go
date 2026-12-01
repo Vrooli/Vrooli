@@ -16,6 +16,7 @@ import (
 	"deployment-manager/profiles"
 	"deployment-manager/releases"
 	"deployment-manager/shared"
+	pipelinev1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/pipeline"
 
 	repocontract "github.com/vrooli/repo-contract-go"
 )
@@ -69,7 +70,8 @@ type DeployDesktopRequest struct {
 	// manifest digest. It must survive every owner handoff.
 	ArtifactDigest string `json:"artifact_digest,omitempty"`
 	// ExpectedArtifactDigests binds each exact target to its finalized bytes.
-	ExpectedArtifactDigests map[string]string `json:"expected_artifact_digests,omitempty"`
+	ExpectedArtifactDigests map[string]string                                `json:"expected_artifact_digests,omitempty"`
+	AppImageSignatures      map[string]*pipelinev1.AppImageSignatureIdentity `json:"-"`
 	// DestinationRevisionID binds publication to the exact destination config.
 	DestinationRevisionID string `json:"destination_revision_id,omitempty"`
 	// AuthorizationEpoch prevents an old approval from authorizing a new release.
