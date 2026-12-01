@@ -1,177 +1,107 @@
 ---
 name: "seo-optimizer"
-description: "Comprehensive SEO analysis and optimization including site audits, keyword research, content optimization, and competitor analysis"
+description: "Audit page indexability signals, schedule baseline-linked rechecks, and read source-attributed search measurements"
 license: "CC-BY-4.0"
 metadata:
   kind: "skill"
   schemaVersion: 1
   modes: ["tools"]
-  tags: ["skill","marketing","seo","analytics"]
+  tags: ["skill", "search", "measurement", "analytics"]
   icon: "search"
   status: "active"
-  revision: 1
+  revision: 4
   createdAt: "2026-03-19T00:00:00Z"
-  updatedAt: "2026-03-19T00:00:00Z"
+  updatedAt: "2026-11-30T23:50:00Z"
   requires:
-    scenarios: ["vrooli"]
-    commands: ["vrooli", "vrooli scenario"]
+    scenarios: ["seo-optimizer", "program-runtime"]
+    commands: ["vrooli scenario port", "program-runtime library run"]
   origin:
     kind: "authored"
 ---
-## Tools focus: SEO Optimizer
+## SEO Optimizer measurement hub
 
-Analyze and improve search engine visibility with site audits, keyword research, content optimization suggestions, and competitor analysis — all powered by AI.
+Use this scenario to read the daily measurement archive and check a URL. A source reports `missing` until it is actually connected. Fixture rows are synthetic and cannot be used as evidence of traffic, indexing, rankings, or citations.
 
----
+### Audit and recheck a release candidate
 
-### **1. When to Use**
+1. Record the target URL, intended visibility, release revision, and receipt directory. Audit the actual served URL.
+2. Use `seo-optimizer audit <url> --json` for inspection. Use the repository's `scenarios/seo-optimizer/scripts/audit-recheck.py capture` for a timestamped `preview` or `public` release gate. Fix the owned template or offer data identified by stable issue code and rerun against the same URL.
+3. Use the same script's `schedule` command with `--baseline` to run a second audit from a Linux user systemd timer. Keep the registration, execution journal, and receipt. Check `comparison.resolved_issue_codes`, `comparison.new_gate_failures`, and the final HTTP status before closing the release task.
+4. Carry observed, partial, fixture, and missing evidence to the handoff. For static builds, match the audit response-body SHA-256 to the shipped page. Validate the rendered page independently and record Search Console index status only from a provider receipt.
 
-| Use when | Don't use when |
-|----------|----------------|
-| Auditing a landing page or scenario UI for SEO issues | Writing content (use the `x-<post-type>` skills) |
-| Researching keywords for content strategy | Scheduling social posts (use social-media-scheduler) |
-| Optimizing existing content for search rankings | Analyzing non-web content (PDFs, docs) |
-| Comparing SEO performance against a competitor | Need real-time search ranking monitoring |
-| Preparing a content brief with target keywords | Building landing pages (use funnel-builder) |
+[Commands, release profiles and diagnosis](../../docs/reference/page-audit-rechecks.md)
 
-```
-        What SEO task do you need?
-                    │
-    ┌───────────────┼───────────────┐
-    │               │               │
-    ▼               ▼               ▼
-  Audit a site? Optimize content? Research keywords
-    │               │             or competitors?
-    ▼               ▼               │
-  POST /api/     POST /api/     ┌───┴───┐
-  seo-audit      content-       ▼       ▼
-                 optimize    keyword  competitor
-                             research  analysis
-```
+### Read yesterday's archive
 
----
+Before reading the archive, run `program-runtime library run program-runtime.supervision-sweep --input scenarios=seo-optimizer`; continue only when `signals.scenarios[0].status` is `running` and the envelope is complete.
 
-### **2. Prerequisites**
-
-Check scenario status before use:
-```bash
-vrooli scenario status seo-optimizer
-```
-
-Required resources: PostgreSQL, Ollama, browser-automation-studio
-Optional: Redis (caching), Qdrant (semantic analysis)
-
----
-
-### **3. Core Workflow**
-
-#### Run an SEO Audit
-
-Analyze a URL for technical SEO issues, content quality, and optimization opportunities:
+Read a property's latest archived daily record:
 
 ```bash
-curl -X POST http://localhost:${API_PORT}/api/seo-audit \
-  -H "Content-Type: application/json" \
-  -d '{"url": "https://vrooli.com", "depth": 3}'
+curl 'http://localhost:${API_PORT}/api/measurement/summary?property=vrooli.com'
 ```
 
-The audit covers:
-- Title tag and meta description optimization
-- Content quality and keyword density
-- Technical SEO factors (load speed, mobile-friendliness, structured data)
-- Internal linking structure
-- Backlink recommendations
+The response includes its reporting date, collector timestamp, provider name, overall status, and per-source records. The seeded `o14-first-site` property is explicitly marked as not launched; its sources report `missing`.
 
-#### Optimize Content
+### Collect and inspect sources
 
-Submit existing content with target keywords for AI-powered optimization suggestions:
+Collection runs at API startup and every 24 hours. A manual fixture collection is available for an operator-directed rehearsal:
 
 ```bash
-curl -X POST http://localhost:${API_PORT}/api/content-optimize \
-  -H "Content-Type: application/json" \
-  -d '{
-    "content": "Your existing blog post or page content here...",
-    "target_keywords": "funnel builder, conversion optimization",
-    "content_type": "blog"
-  }'
+curl -X POST 'http://localhost:${API_PORT}/api/measurement/collect'
 ```
 
-#### Keyword Research
-
-Discover keyword opportunities from a seed keyword:
+The current providers are `fixture-v1` and `fixture-v2`; they exercise the same normalized adapter contract. Swap them without changing the summary consumer:
 
 ```bash
-curl -X POST http://localhost:${API_PORT}/api/keyword-research \
-  -H "Content-Type: application/json" \
-  -d '{
-    "seed_keyword": "marketing automation",
-    "target_location": "US",
-    "language": "en"
-  }'
+curl -X POST 'http://localhost:${API_PORT}/api/measurement/provider' \
+  -H 'Content-Type: application/json' \
+  -d '{"provider":"fixture-v2"}'
 ```
 
-#### Competitor Analysis
+No Google or Bing account is connected. Do not treat fixtures as operator or customer data.
 
-Compare your site's SEO performance against a competitor:
+### Check a URL
+
+Check one absolute HTTP or HTTPS URL:
 
 ```bash
-curl -X POST http://localhost:${API_PORT}/api/competitor-analysis \
-  -H "Content-Type: application/json" \
-  -d '{
-    "your_url": "https://vrooli.com",
-    "competitor_url": "https://competitor.com",
-    "analysis_type": "full"
-  }'
+curl -X POST 'http://localhost:${API_PORT}/api/measurement/check-url' \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"https://example.com/path"}'
 ```
 
----
+A 404 response is appended to the scenario's protected `data/measurement/alerts.jsonl` archive and returned as `alert_raised: true`. The durable local alert path is implemented; a Notification Hub delivery adapter remains to be wired.
 
-### **4. API Reference**
+### Current limits
 
-| Method | Endpoint | Purpose |
-|--------|----------|---------|
-| `GET` | `/health` | Health check |
-| `POST` | `/api/seo-audit` | Run comprehensive SEO audit |
-| `POST` | `/api/content-optimize` | Get content optimization suggestions |
-| `POST` | `/api/keyword-research` | Research keyword opportunities |
-| `POST` | `/api/competitor-analysis` | Compare against competitor |
+Search Console, Bing Webmaster, IndexNow, production analytics, rank data, free backlink data, and AI-search citation data are not connected. Values from `fixture-v1` and `fixture-v2` are clearly synthetic. The keyword research endpoint reports source readiness and missing sources only; it does not return volume, competition, CPC, intent, or difficulty guesses. The SEO audit reports one HTTP response-transfer timing and labels its technical/content score as a provisional rule-based heuristic; it does not claim a browser performance score, mobile score, DOM-content-load time, ranking outcome, or demand. Competitor keyword overlaps are missing until a source is connected. Content optimization and competitor outputs are provisional diagnostics. Use a dated provider receipt for ranking evidence.
 
----
+Connection boundaries: no account creation, Google/Bing/Ads connection, publication, search submission, purchase, or renewal without the operator's one-tap approval. Keep credentials and account identifiers out of the repository.
 
-### **5. Verification**
+### Read an O3/O14 opportunity sheet
 
-After running an audit or analysis:
-1. **Check actionable items** — Focus on high-impact issues first (missing meta tags, broken links, slow load times)
-2. **Validate recommendations** — AI suggestions should be cross-checked against current SEO best practices
-3. **Prioritize fixes** — Technical SEO issues (broken, slow) before content optimization (keyword density, readability)
-4. **Track changes** — Note which recommendations were implemented so follow-up audits can measure improvement
+Use the read-only endpoint to load persisted research, comparison plans, and archived scores together. Filter by `target_name` when reviewing one candidate:
 
----
+```bash
+curl 'http://localhost:${API_PORT}/api/demand/opportunity-sheet?target_line=O14&target_name=R2%20public%20company%20research%20report'
+curl 'http://localhost:${API_PORT}/api/demand/opportunity-sheet?target_line=O3'
+```
 
-### **6. Planned Capabilities (Not Yet Available)**
+SERP composition is not search volume, revenue, or adoption. Null forecast values mean unmeasured; inspect each plan's `missing_inputs`, `cost_note`, and `compare_at`. The response does not authorize adoption, publication, or search submission. Public product-price evidence captured outside the provider archive remains a separate cited source artifact.
 
-These features are designed but not yet implemented:
+### Evidence-backed targeting score
 
-- **Rank tracking** — Monitor keyword positions over time (P2)
-- **Bulk URL auditing** — Audit multiple pages in one request (P2)
-- **PDF report generation** — Export audit results as formatted reports (P2)
-- **Redis caching** — Cache audit results to avoid re-crawling (P1)
-- **Automated re-audit scheduling** — Periodic audits with change detection
+`api/internal/demand.EvaluateScore` implements the SP2 formula `100 × demand × intent × winnability × line value × (1 − AI-absorption risk)`. Each factor must be a normalized 0–1 rating with a rationale and at least one evidence reference; an unset factor leaves the result `unscored` and is listed as missing. The result is a relative prioritization aid, not a probability, demand estimate, or sales forecast. Calibrate the rating anchors against observed outcomes before using a threshold as a go/no-go rule.
 
-If you need any of these capabilities, log a decision or TODO noting what you needed, which feature would have helped, and why it matters for your current task.
+### SP2 target scoring method — provisional version 1.2, 2026-11-21
 
----
+Use a single target sheet with the same provider, location, language, and date window before comparing candidates. Save the comparison plan first; scoring derives its named candidate count from that matching archived plan and rejects a caller count that differs. The API keeps demand and income-line value unscored below two candidates, even if a caller supplies ratings. Demand and line-value evidence must cover every candidate in that archived comparison set. The API audits archive source kinds per factor and clears unsupported values; a SERP cannot stand in for keyword volume, line economics, or task-analysis evidence. Winnability requires ten archived SERP rows. Score only supported factors with a rationale and references matching the same line, candidate name, and seed query. The score version is saved with each record. These anchors are provisional and require 60-day validation before use as go/no-go thresholds.
 
-### **7. Output Expectations**
+- **Demand:** compare at least two candidates with monthly volume from one provider and region. For comparable values `V`, calculate `log(1 + V) / max(log(1 + V))`; if fewer than two candidates or any candidate's source value is missing, leave the cluster unscored. If every measured `V` is zero, assign 0 to all candidates without dividing by zero. Search Console impressions are site observations, not total market volume.
+- **Intent:** label the observed job as informational (0.25), problem-solving (0.50), commercial comparison (0.75), or explicit purchase/action (1.00). Cite the query and result evidence; do not infer intent from result count.
+- **Winnability:** inspect the top 10 results for exact-job matches by established products and authoritative sources. Rate `1 - exact_job_match_count / 10`; archive the SERP and rationale. This is a rough SERP proxy, not a ranking probability.
+- **Income-line value:** use sourced contribution per conversion after variable fulfillment and fees, then normalize against the highest sourced contribution among at least two candidates. With one candidate there is no comparison range. Missing prices, fees, or fulfillment costs means unscored.
+- **AI absorption risk:** rate the share of the searcher's job a generic agent answer can complete without external execution or unique data: 0 means the need requires an external action or unique data; 1 means a generic answer can satisfy it. Intermediate ratings need a cited task analysis and rationale.
 
-You may:
-- Run audits on any public URL or locally-accessible scenario UI
-- Use keyword research to inform content strategy
-- Optimize content before publishing to improve search visibility
-- Compare against competitors to identify gaps
-
-You must:
-- Verify the scenario is running before making API calls
-- Treat audit results as recommendations, not mandates — context matters
-- Focus content optimization on user value first, search rankings second
-- Not expose competitor analysis results externally without review
+A complete result is `100 × demand × intent × winnability × line_value × (1 − AI_absorption_risk)`. It is an evidence-indexed ordering aid, not a prediction. Do not set a go/no-go threshold until the dated 60-day actual comparison calibrates the method. Version: `SP2-target-score/1.2-2026-11-21`.

@@ -38,12 +38,11 @@
         },
         {
           "role": "ui",
-          "policy_class": "react_vite_ui",
+          "policy_class": "static_vitest_ui",
           "match": {
             "surface_id": "ui",
             "kind": "ui",
             "path": "ui",
-            "language": "typescript",
             "framework": "vitest"
           }
         }
@@ -112,9 +111,9 @@
             "restore_environment": true
           }
         },
-        "react_vite_ui": {
-          "language": "typescript",
-            "framework": "vitest",
+        "static_vitest_ui": {
+          "language": "javascript",
+          "framework": "vitest",
           "package_manager": "pnpm",
           "coverage": {
             "minimum_percent": 85,
@@ -131,13 +130,13 @@
               "ui/src/test-utils"
             ],
             "production_import_ban": true,
-            "canonical_render_helper": "ui/src/test-utils/renderWithProviders.tsx"
+            "canonical_render_helper": "ui/src/test-utils/mountScenario.js"
           },
           "projection": {
             "required_files": [
-              "ui/vite.config.ts",
-              "ui/src/test-setup.ts",
-              "ui/src/test-utils/renderWithProviders.tsx"
+              "ui/vitest.config.mjs",
+              "ui/src/test-setup.js",
+              "ui/src/test-utils/mountScenario.js"
             ],
             "required_scripts": [
               "test",
@@ -146,7 +145,7 @@
             "settings": {
               "environment": "jsdom",
               "setup_files": [
-                "./src/test-setup.ts"
+                "./src/test-setup.js"
               ],
               "coverage_provider": "v8"
             }

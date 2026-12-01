@@ -6,11 +6,19 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
 
-	schema "seo-optimizer-api/internal/seo"
+	_ "github.com/lib/pq"
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/health"
 	"github.com/vrooli/api-core/preflight"
+	"seo-optimizer-api/internal/demand"
+	"seo-optimizer-api/internal/measurement"
+	schema "seo-optimizer-api/internal/seo"
 )
 
 type SEOAuditRequest struct {
@@ -31,6 +39,8 @@ type CompetitorAnalysisRequest struct {
 }
 
 type KeywordResearchRequest struct {
+	TargetLine     string `json:"target_line"`
+	TargetName     string `json:"target_name,omitempty"`
 	SeedKeyword    string `json:"seed_keyword"`
 	TargetLocation string `json:"target_location,omitempty"`
 	Language       string `json:"language,omitempty"`
@@ -39,6 +49,9 @@ type KeywordResearchRequest struct {
 // NOTE: HealthResponse replaced by api-core/health standardized response
 
 var seoProcessor *SEOProcessor
+var demandStore *demand.SQLStore
+var measurementService *measurement.Service
+var measurementAlertSink measurement.AlertSink
 
 func main() {
 	// Preflight checks - must be first, before any initialization
@@ -64,6 +77,33 @@ func main() {
 
 	// Initialize SEO Processor
 	seoProcessor = NewSEOProcessor()
+	demandStore = demand.NewSQLStore(db)
+	seoProcessor.SetDemandService(demand.NewService(
+		demand.NewLiveSearch(discovery.NewResolver(discovery.ResolverConfig{}), &http.Client{Timeout: 12 * time.Second}),
+		demandStore,
+		demand.NewGitHubIssues(&http.Client{Timeout: 10 * time.Second}),
+	))
+	dataDir := getEnv("SCENARIO_DATA_DIR", filepath.Join("data"))
+	measurementService = measurement.NewService(
+		measurement.NewArchive(filepath.Join(dataDir, "measurement", "archive.jsonl")),
+		measurement.ProviderFromEnv(),
+		[]string{"vrooli.com", "o14-first-site"},
+	)
+	measurementAlertSink = measurement.NewFileAlertSink(filepath.Join(dataDir, "measurement", "alerts.jsonl"))
+	// Ingest once at startup, then keep yesterday's property measurements current
+	// without requiring a dashboard visit or an operator hand step.
+	go func() {
+		if err := measurementService.CollectYesterday(context.Background()); err != nil {
+			log.Printf("initial measurement collection: %v", err)
+		}
+		ticker := time.NewTicker(24 * time.Hour)
+		defer ticker.Stop()
+		for range ticker.C {
+			if err := measurementService.CollectYesterday(context.Background()); err != nil {
+				log.Printf("daily measurement collection: %v", err)
+			}
+		}
+	}()
 
 	// Enable CORS
 	// Health check - use api-core/health for standardized response
@@ -74,8 +114,17 @@ func main() {
 	http.HandleFunc("/api/seo-audit", corsMiddleware(seoAuditHandler))
 	http.HandleFunc("/api/audit", corsMiddleware(seoAuditHandler))
 	http.HandleFunc("/api/keyword-research", corsMiddleware(keywordResearchHandler))
+	http.HandleFunc("/api/demand/research", corsMiddleware(demandResearchArchiveHandler))
+	http.HandleFunc("/api/demand/score", corsMiddleware(demandScoreHandler))
+	http.HandleFunc("/api/demand/scores", corsMiddleware(demandScoreHandler))
+	http.HandleFunc("/api/demand/forecasts", corsMiddleware(demandForecastHandler))
+	http.HandleFunc("/api/demand/opportunity-sheet", corsMiddleware(demandOpportunitySheetHandler))
 	http.HandleFunc("/api/content-optimize", corsMiddleware(contentOptimizeHandler))
 	http.HandleFunc("/api/competitor-analysis", corsMiddleware(competitorAnalysisHandler))
+	http.HandleFunc("/api/measurement/summary", corsMiddleware(measurementSummaryHandler))
+	http.HandleFunc("/api/measurement/collect", corsMiddleware(measurementCollectHandler))
+	http.HandleFunc("/api/measurement/check-url", corsMiddleware(measurementCheckURLHandler))
+	http.HandleFunc("/api/measurement/provider", corsMiddleware(measurementProviderHandler))
 
 	log.Printf("SEO Optimizer API starting on port %s", port)
 	if err := http.ListenAndServe(":"+port, nil); err != nil {
@@ -124,9 +173,7 @@ func seoAuditHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Use SEO Processor to perform audit
-	ctx := context.Background()
-	result, err := seoProcessor.PerformSEOAudit(ctx, req.URL, req.Depth)
+	result, err := seoProcessor.PerformSEOAudit(r.Context(), req.URL, req.Depth)
 	if err != nil {
 		log.Printf("Error performing SEO audit: %v", err)
 		http.Error(w, "Failed to perform SEO audit", http.StatusInternalServerError)
@@ -209,14 +256,22 @@ func keywordResearchHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.SeedKeyword == "" {
+	if strings.TrimSpace(req.SeedKeyword) == "" {
 		http.Error(w, "Seed keyword is required", http.StatusBadRequest)
+		return
+	}
+	if len(req.SeedKeyword) > 256 || len(req.TargetName) > 255 {
+		http.Error(w, "Seed keyword or target name is too long", http.StatusBadRequest)
+		return
+	}
+	if req.TargetLine != "O3" && req.TargetLine != "O14" {
+		http.Error(w, "target_line must be O3 or O14", http.StatusBadRequest)
 		return
 	}
 
 	// Use SEO Processor to research keywords
-	ctx := context.Background()
-	result, err := seoProcessor.ResearchKeywords(ctx, req.SeedKeyword, req.TargetLocation, req.Language)
+	ctx := r.Context()
+	result, err := seoProcessor.ResearchKeywords(ctx, req.TargetLine, req.TargetName, req.SeedKeyword, req.TargetLocation, req.Language)
 	if err != nil {
 		log.Printf("Error researching keywords: %v", err)
 		http.Error(w, "Failed to research keywords", http.StatusInternalServerError)
@@ -225,4 +280,196 @@ func keywordResearchHandler(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(result)
+}
+
+func demandScoreHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet {
+		line := r.URL.Query().Get("target_line")
+		limit := 25
+		if raw := r.URL.Query().Get("limit"); raw != "" {
+			if parsed, err := strconv.Atoi(raw); err == nil {
+				limit = parsed
+			}
+		}
+		records, err := demandStore.ListScores(r.Context(), line, limit)
+		if err != nil {
+			http.Error(w, "Failed to read demand scores", http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"scores": records})
+		return
+	}
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		TargetLine  string `json:"target_line"`
+		TargetName  string `json:"target_name,omitempty"`
+		SeedKeyword string `json:"seed_keyword"`
+		demand.ScoreInput
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	req.TargetLine = strings.ToUpper(strings.TrimSpace(req.TargetLine))
+	req.TargetName = strings.TrimSpace(req.TargetName)
+	req.SeedKeyword = strings.TrimSpace(req.SeedKeyword)
+	if req.TargetLine != "O3" && req.TargetLine != "O14" {
+		http.Error(w, "target_line must be O3 or O14", http.StatusBadRequest)
+		return
+	}
+	if req.SeedKeyword == "" || len(req.SeedKeyword) > 256 || len(req.TargetName) > 255 {
+		http.Error(w, "seed_keyword is required; query and target name must fit their limits", http.StatusBadRequest)
+		return
+	}
+	auditedInput, err := demandStore.AuditScoreEvidence(r.Context(), req.TargetLine, req.TargetName, req.SeedKeyword, req.ScoreInput)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.ScoreInput = auditedInput
+	result, err := demand.EvaluateScore(req.ScoreInput)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	observedAt := time.Now().UTC()
+	id, err := demandStore.RecordScore(r.Context(), req.TargetLine, req.TargetName, req.SeedKeyword, result, observedAt)
+	if err != nil {
+		log.Printf("Error archiving demand score: %v", err)
+		http.Error(w, "Failed to archive demand score", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(demand.ScoreRecord{ID: id, TargetLine: req.TargetLine, TargetName: req.TargetName,
+		Query: req.SeedKeyword, ObservedAt: observedAt, ScoreResult: result})
+}
+
+func demandForecastHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet {
+		line := r.URL.Query().Get("target_line")
+		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+		plans, err := demandStore.ListForecastPlans(r.Context(), line, limit)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"forecasts": plans})
+		return
+	}
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req demand.ForecastPlanRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32<<10)).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	plan, err := demandStore.CreateForecastPlan(r.Context(), req, time.Now().UTC())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(plan)
+}
+
+func demandResearchArchiveHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	line := r.URL.Query().Get("target_line")
+	limit := 25
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil {
+			limit = parsed
+		}
+	}
+	results, err := demandStore.List(r.Context(), line, limit)
+	if err != nil {
+		http.Error(w, "Failed to read archived demand research", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{"research": results})
+}
+
+// demandOpportunitySheetHandler assembles the archived inputs for a targeting
+// review in one response. It intentionally exposes missing measurements and
+// never turns SERP evidence into a volume or traffic forecast.
+func demandOpportunitySheetHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	line := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("target_line")))
+	if line != "O3" && line != "O14" {
+		http.Error(w, "target_line must be O3 or O14", http.StatusBadRequest)
+		return
+	}
+	target := strings.TrimSpace(r.URL.Query().Get("target_name"))
+	limit := 100
+	research, err := demandStore.List(r.Context(), line, limit)
+	if err != nil {
+		http.Error(w, "Failed to read archived demand research", http.StatusInternalServerError)
+		return
+	}
+	forecasts, err := demandStore.ListForecastPlans(r.Context(), line, 200)
+	if err != nil {
+		http.Error(w, "Failed to read dated demand forecasts", http.StatusInternalServerError)
+		return
+	}
+	scores, err := demandStore.ListScores(r.Context(), line, 200)
+	if err != nil {
+		http.Error(w, "Failed to read archived targeting scores", http.StatusInternalServerError)
+		return
+	}
+	if target != "" {
+		research = filterResearchByTarget(research, target)
+		forecasts = filterForecastsByTarget(forecasts, target)
+		scores = filterScoresByTarget(scores, target)
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"target_line": line, "target_name": target, "generated_at": time.Now().UTC(),
+		"research": research, "forecasts": forecasts, "scores": scores,
+		"interpretation":        "Archived research, plans, and scores are evidence inputs, not proof of search volume, sales, ranking, or adoption. Null forecast fields mean unmeasured; provider and host costs stay as recorded.",
+		"publication_authority": "No publication or property authority is implied by this sheet.",
+	})
+}
+
+func filterResearchByTarget(items []demand.Response, target string) []demand.Response {
+	filtered := make([]demand.Response, 0, len(items))
+	for _, item := range items {
+		if strings.EqualFold(strings.TrimSpace(item.TargetName), target) {
+			filtered = append(filtered, item)
+		}
+	}
+	return filtered
+}
+
+func filterForecastsByTarget(items []demand.ForecastPlan, target string) []demand.ForecastPlan {
+	filtered := make([]demand.ForecastPlan, 0, len(items))
+	for _, item := range items {
+		if strings.EqualFold(strings.TrimSpace(item.TargetName), target) {
+			filtered = append(filtered, item)
+		}
+	}
+	return filtered
+}
+
+func filterScoresByTarget(items []demand.ScoreRecord, target string) []demand.ScoreRecord {
+	filtered := make([]demand.ScoreRecord, 0, len(items))
+	for _, item := range items {
+		if strings.EqualFold(strings.TrimSpace(item.TargetName), target) {
+			filtered = append(filtered, item)
+		}
+	}
+	return filtered
 }

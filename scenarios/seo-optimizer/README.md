@@ -1,36 +1,26 @@
 # SEO Optimizer
 
 ## Overview
-A comprehensive SEO analysis and optimization platform that helps improve search engine rankings through automated audits, content optimization, keyword research, and competitor analysis.
+An existing SEO scenario being rebuilt around source-attributed measurements. The verified SP1 surface is a fixture-backed daily archive, a property dashboard, provider adapters, and a durable HTTP 404 alert receipt.
 
 ## Purpose
-This scenario provides businesses and content creators with professional-grade SEO tools to:
-- Conduct thorough website SEO audits
-- Optimize content for target keywords
-- Research high-value keywords
-- Analyze competitor SEO strategies
-- Track ranking improvements over time
+This scenario provides a foundation for:
+- Reading an append-only daily archive by web property
+- Seeing per-source missing/fixture/connected status without fabricated values
+- Swapping providers behind one normalized adapter contract
+- Recording HTTP 404 detections in durable alert storage
 
 ## Key Features
-- **SEO Audit**: Comprehensive analysis of on-page and technical SEO factors
-- **Content Optimizer**: Real-time content optimization suggestions
-- **Keyword Research**: Discover high-value keywords and search opportunities
-- **Competitor Analysis**: Compare SEO performance with competitors
-- **Ranking Tracker**: Monitor search engine rankings over time
+- **Measurement Hub**: Yesterday's queries, indexing, site analytics, and citation rows are visible with source attribution
+- **Archive**: `SCENARIO_DATA_DIR/measurement/archive.jsonl` retains each daily collector response
+- **404 alert receipt**: `SCENARIO_DATA_DIR/measurement/alerts.jsonl` records actual HTTP 404 checks
+- **Adapter contract**: Fixture providers exercise the same normalized read path; changing provider does not change the consumer
 
-## Dependencies
-This scenario relies on:
-- **Ollama**: For AI-powered SEO analysis and content generation
-- **browser-automation-studio**: For web scraping and screenshot capture
-- **PostgreSQL**: For storing audit history and keyword data
-- **Redis**: For caching analysis results
-- **Qdrant**: For semantic content analysis (optional)
-- **N8n**: For workflow automation
+The current search and analytics rows are fixtures and are visibly labeled synthetic. Search Console, Bing, IndexNow, production analytics, rank, backlink, and AI citation sources are not yet connected. Notification Hub delivery is not yet wired.
 
-## Shared Workflows Used
-- `ollama.json`: AI text generation for SEO analysis
-- `embedding-generator.json`: Content embeddings for semantic search
-- `structured-data-extractor.json`: Extract structured SEO data
+## Runtime dependencies
+
+PostgreSQL stores the demand archive and scenario schema. The measurement collector writes to the scenario data directory. The HTTP audit fetches and parses the target directly. The scenario currently declares required Ollama for the PRD's AI analysis target and optional Qdrant for legacy semantic analysis. Browser and search-provider measurements have independent evidence paths.
 
 ## UX Design
 Professional, clean interface optimized for business use:
@@ -47,11 +37,19 @@ Professional, clean interface optimized for business use:
 4. **Small Businesses**: DIY SEO improvements
 5. **SEO Consultants**: Professional SEO auditing tool
 
-## API Endpoints
-- `POST /api/seo-audit`: Run comprehensive SEO audit
-- `POST /api/content-optimize`: Optimize content for SEO
-- `POST /api/keyword-research`: Research keywords
-- `POST /api/competitor-analysis`: Analyze competitors
+## Measurement API
+- `GET /api/measurement/summary?property=vrooli.com`: Read the latest archived daily record
+- `POST /api/measurement/collect`: Collect yesterday's fixture readings for configured properties
+- `GET|POST /api/measurement/provider`: Read or swap the fixture adapter for the provider drill
+- `POST /api/measurement/check-url`: Check an absolute HTTP(S) URL and durably record a 404 alert
+
+The page audit and competitor comparison use observations from fetched pages. Keyword volumes, rankings, and search traffic require evidence from a connected provider.
+
+The SEO audit now reports HTTP request-to-body transfer time with its measurement basis. Browser page-speed, mobile, DOM-content-load, and Core Web Vitals stay explicitly missing. Its rule-based technical/content score is labeled as a heuristic, not a ranking, performance, or demand measure. Competitor keyword overlap and performance comparisons remain unavailable until evidence sources are connected; no sample measurements are substituted.
+
+## Page Audit and Rechecks
+
+`POST /api/seo-audit` and `seo-optimizer audit <url> --json` inspect the final status and URL, title and description, canonical links, robots directives, headings, links, and image alt attributes. The release tool retains an audit receipt and schedules a follow-up against the same URL with a baseline diff. [Page audit and scheduled recheck runbook](docs/reference/page-audit-rechecks.md)
 
 ## Future Enhancements
 - Backlink analysis integration

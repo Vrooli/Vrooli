@@ -22,7 +22,7 @@ func Register(core *cliapp.ScenarioApp) cliapp.CommandGroup {
 		Commands: []cliapp.Command{
 			{
 				Name:        "audit",
-				Description: "Run an SEO audit on a URL (POST /api/seo-audit)",
+				Description: "Inspect one page’s raw HTML and HTTP response (POST /api/seo-audit)",
 				NeedsAPI:    true,
 				Run:         func(args []string) error { return runAudit(core, args) },
 			},
@@ -50,7 +50,7 @@ func Register(core *cliapp.ScenarioApp) cliapp.CommandGroup {
 
 func runAudit(core *cliapp.ScenarioApp, args []string) error {
 	fs := support.NewFlagSet("audit")
-	depth := fs.Int("depth", 0, "Crawl depth (optional)")
+	depth := fs.Int("depth", 0, "Legacy compatibility flag; audits inspect one URL")
 	bodyFile := fs.String("body-file", "", "Path to JSON file with full request body (overrides positional args)")
 	jsonOutput := cliutil.JSONFlag(fs)
 	if err := support.ParseFlags(fs, args); err != nil {
@@ -64,7 +64,7 @@ func runAudit(core *cliapp.ScenarioApp, args []string) error {
 		payload = raw
 	} else {
 		if fs.NArg() < 1 {
-			return fmt.Errorf("usage: audit <url> [--depth N] | --body-file <path>")
+			return fmt.Errorf("usage: audit <url> | --body-file <path>")
 		}
 		payload = support.AuditRequest{
 			URL:   fs.Arg(0),
@@ -83,7 +83,7 @@ func runAudit(core *cliapp.ScenarioApp, args []string) error {
 		ResultsHeading: "Audit",
 		Results:        support.MapRows(result),
 		RetrievalHints: []string{
-			fmt.Sprintf("%s audit %s --depth 2", support.CLIName, placeholder(fs.Arg(0), "<url>")),
+			fmt.Sprintf("%s audit %s", support.CLIName, placeholder(fs.Arg(0), "<url>")),
 			fmt.Sprintf("%s content --body-file payload.json", support.CLIName),
 		},
 	}
