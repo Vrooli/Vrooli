@@ -93,6 +93,9 @@ func (p *execProvider) Execute(ctx context.Context, req backends.Request) (backe
 			return "", 0, false, fmt.Errorf("ai: backend %q build args: %w", p.name, err)
 		}
 		runCtx := ctx
+		if p.name == "realesrgan-ncnn-vulkan" {
+			runCtx = context.WithValue(runCtx, headlessVulkanKey{}, true)
+		}
 		if req.GPU && req.GPUUUID != "" && p.SupportsGPUUUID() {
 			runCtx = context.WithValue(runCtx, gpuDeviceContextKey{}, req.GPUUUID)
 		}

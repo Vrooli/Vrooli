@@ -11,6 +11,7 @@ import (
 	"image-tools/internal/modelenv"
 	"image-tools/internal/models"
 	"image-tools/internal/sidecar"
+	"image-tools/internal/technique"
 )
 
 type (
@@ -18,6 +19,7 @@ type (
 	gpuBudgetContextKey  struct{}
 	cpuThreadsContextKey struct{}
 	pythonRuntimeEnvKey  struct{}
+	headlessVulkanKey    struct{}
 )
 
 // pythonRuntimeEnv binds probes and workers to the same managed environment.
@@ -127,6 +129,9 @@ func inferenceCommand(ctx context.Context, name string, args ...string) *exec.Cm
 		overrides["LP_NUM_THREADS"] = strconv.Itoa(threads)
 	}
 	cmd.Env = inferenceEnvironment(overrides)
+	if headless, _ := ctx.Value(headlessVulkanKey{}).(bool); headless {
+		cmd.Env = technique.HeadlessVulkanEnv(cmd.Env)
+	}
 	return cmd
 }
 

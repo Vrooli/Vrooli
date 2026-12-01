@@ -202,6 +202,20 @@ func (e *Engine) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, error
 	if bsel.Tier == backends.TierLocalCPU && !model.Hardware.CPUCapable {
 		return admission, fmt.Errorf("ai: model %q has no CPU execution path on the current backend", model.ID)
 	}
+	// A queued GPU selection can outlive the capacity broker, including across
+	// service recovery. Never execute it without a current device lease.
+	if bsel.Tier == backends.TierLocalGPU && e.deps.Capacity == nil {
+		if !model.Hardware.CPUCapable {
+			return admission, fmt.Errorf("%w: GPU capacity manager unavailable and model %q has no CPU execution path", jobs.ErrCapacityBusy, model.ID)
+		}
+		bsel, err = e.selectLocalCPUFallback(ctx, job.Operation, bsel.Provider.Name(), len(pl.Adapters) > 0)
+		if err != nil {
+			return admission, err
+		}
+		pl.GPUUUID = ""
+		meta["capacity_fallback"] = "cpu"
+		meta["capacity_fallback_reason"] = "GPU capacity manager unavailable"
+	}
 	if bsel.Tier == backends.TierLocalGPU && modelVRAMClaimBytes(model) <= 0 {
 		if pl.RequireGPU {
 			return admission, fmt.Errorf("%w: model %q has no declared GPU memory budget", ErrGPURequired, model.ID)
@@ -210,10 +224,7 @@ func (e *Engine) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, error
 			return admission, fmt.Errorf("ai: model %q has no declared GPU memory budget or CPU execution path", model.ID)
 		}
 		e.deps.Logger.Printf("ai: model %q has no declared GPU memory budget; using CPU", model.ID)
-		bsel, err = e.deps.Backends.SelectProvider(ctx, backends.SelectRequest{
-			Operation: job.Operation, ModelBackend: model.Backend, GPUViable: false,
-			AllowBYOK: pl.AllowBYOK, RequireAdapters: len(pl.Adapters) > 0,
-		})
+		bsel, err = e.selectLocalCPUFallback(ctx, job.Operation, bsel.Provider.Name(), len(pl.Adapters) > 0)
 		if err != nil {
 			return admission, err
 		}
@@ -340,10 +351,7 @@ func (e *Engine) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, error
 		warmAdmission, err := warm.reserve(ctx, warmModelKey, job.ID, acquireResidency(warmTier, residentGPU), meta)
 		var fallback *warmGPUCapacityFallbackError
 		if errors.As(err, &fallback) && warmTier == backends.TierLocalGPU && !pl.RequireGPU && model.Hardware.CPUCapable {
-			bsel, err = e.deps.Backends.SelectProvider(ctx, backends.SelectRequest{
-				Operation: job.Operation, ModelBackend: model.Backend, GPUViable: false,
-				AllowBYOK: pl.AllowBYOK, RequireAdapters: len(pl.Adapters) > 0,
-			})
+			bsel, err = e.selectLocalCPUFallback(ctx, job.Operation, bsel.Provider.Name(), len(pl.Adapters) > 0)
 			if err == nil {
 				pl.GPUUUID = ""
 				meta["capacity_fallback"] = "cpu"
@@ -474,10 +482,7 @@ func (e *Engine) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, error
 			if !model.Hardware.CPUCapable {
 				return admission, fmt.Errorf("%w: GPU capacity unavailable; model %q has no CPU execution path", jobs.ErrCapacityBusy, model.ID)
 			}
-			bsel, err = e.deps.Backends.SelectProvider(ctx, backends.SelectRequest{
-				Operation: job.Operation, ModelBackend: model.Backend, GPUViable: false,
-				AllowBYOK: pl.AllowBYOK, RequireAdapters: len(pl.Adapters) > 0,
-			})
+			bsel, err = e.selectLocalCPUFallback(ctx, job.Operation, bsel.Provider.Name(), len(pl.Adapters) > 0)
 			if err != nil {
 				return admission, err
 			}
@@ -706,33 +711,47 @@ func busyIfTransient(err error) error {
 }
 
 func (e *Engine) admitModelMemory(group *leaseGroup, model models.Model, owner string, local bool) error {
+	_, err := e.admitModelMemoryFloor(group, model, owner, local, 0)
+	return err
+}
+
+// admitModelMemoryFloor reserves the model's declared RAM or a higher phase
+// floor and returns its lease for an owner that later shrinks it.
+func (e *Engine) admitModelMemoryFloor(group *leaseGroup, model models.Model, owner string, local bool, floor int64) (capacity.MemoryLease, error) {
 	if e.deps.AcquireModelUse != nil {
 		release, err := e.deps.AcquireModelUse(model.ID)
 		if err != nil {
 			if errors.Is(err, models.ErrModelInUse) {
-				return fmt.Errorf("%w: %w", jobs.ErrCapacityBusy, err)
+				return nil, fmt.Errorf("%w: %w", jobs.ErrCapacityBusy, err)
 			}
-			return fmt.Errorf("ai: acquire model use %q: %w", model.ID, err)
+			return nil, fmt.Errorf("ai: acquire model use %q: %w", model.ID, err)
 		}
 		if release == nil {
-			return fmt.Errorf("ai: acquire model use %q returned no release function", model.ID)
+			return nil, fmt.Errorf("ai: acquire model use %q returned no release function", model.ID)
 		}
 		group.releases = append(group.releases, func(context.Context) error { release(); return nil })
+		// Installation was checked before taking the use lock. An offloader may
+		// have removed the weights in between; never reserve RAM or execute a
+		// worker until presence is confirmed under the lock.
+		if e.deps.ModelInstalled != nil && !e.deps.ModelInstalled(model.ID) {
+			return nil, fmt.Errorf("%w: %q disappeared before its model use lease", ErrModelNotInstalled, model.ID)
+		}
 	}
 	if local && e.deps.Memory != nil {
 		if model.Hardware.MinRAMGB <= 0 || model.Hardware.MinRAMGB > 1024 {
-			return fmt.Errorf("ai: model %q requires a bounded host RAM budget before local execution", model.ID)
+			return nil, fmt.Errorf("ai: model %q requires a bounded host RAM budget before local execution", model.ID)
 		}
-		lease, err := e.deps.Memory(group.ctx, owner, int64(model.Hardware.MinRAMGB)<<30)
+		lease, err := e.deps.Memory(group.ctx, owner, max(int64(model.Hardware.MinRAMGB)<<30, floor))
 		if err != nil {
-			return fmt.Errorf("ai: local RAM capacity: %w", busyIfTransient(err))
+			return nil, fmt.Errorf("ai: local RAM capacity: %w", busyIfTransient(err))
 		}
 		if lease == nil {
-			return errors.New("ai: local RAM admission returned no lease")
+			return nil, errors.New("ai: local RAM admission returned no lease")
 		}
 		group.renew("local RAM", lease)
+		return lease, nil
 	}
-	return nil
+	return nil, nil
 }
 
 // leaseGroup retains failed releases for a later retry. Renewal is stopped and
@@ -954,4 +973,14 @@ func (e *Engine) acquireReviewModels(ctx context.Context, job jobs.Job, nsfwCapa
 		}
 	}
 	return nil
+}
+
+// selectLocalCPUFallback preserves the pinned provider while changing its
+// device. Switching providers here would bypass normal routing checks and can
+// attach a warm worker lease to the wrong provider.
+func (e *Engine) selectLocalCPUFallback(ctx context.Context, operation, provider string, requireAdapters bool) (backends.Selection, error) {
+	return e.deps.Backends.RevalidateProvider(ctx, backends.SelectRequest{
+		Operation: operation, GPUViable: false,
+		AllowBYOK: false, RequireAdapters: requireAdapters,
+	}, provider)
 }

@@ -51,6 +51,7 @@ func Module(store *storage.Store, jobs *internaljobs.Manager, disk sharedcapacit
 			r.HandleFunc(videoContinuePath, video.submit(jobs, videoEngine.ContinueOperation)).Methods(http.MethodPost)
 			r.HandleFunc(videoExportAnimationPath, video.submit(jobs, videoEngine.AnimationOperation)).Methods(http.MethodPost)
 			r.HandleFunc(videoSegmentPath, video.submit(jobs, videoEngine.SegmentOperation)).Methods(http.MethodPost)
+			r.HandleFunc(videoDeblurPath, video.submit(jobs, videoEngine.DeblurOperation)).Methods(http.MethodPost)
 			r.HandleFunc(videoStillsPath, video.submit(jobs, videoEngine.StillsOperation)).Methods(http.MethodPost)
 			r.HandleFunc(videoOCRPath, video.submit(jobs, videoEngine.OCROperation)).Methods(http.MethodPost)
 			r.HandleFunc(videoAnalyzePath, video.submit(jobs, videoEngine.AnalyzeOperation)).Methods(http.MethodPost)

@@ -525,12 +525,9 @@ func (in *Installer) AdoptExisting(ctx context.Context, id string) (InstallRecor
 	if !dirExists(dir) {
 		return InstallRecord{}, fmt.Errorf("models: no files for %q at %s", id, dir)
 	}
-	sum, size, err := fetch.TreeManifestHash(dir)
+	sum, size, err := (fetch.Acquirer{}).ValidateInstalledTree(ctx, m.Source, dir)
 	if err != nil {
-		return InstallRecord{}, fmt.Errorf("models: hash %s: %w", dir, err)
-	}
-	if err := (fetch.Acquirer{}).ValidateInstalled(m.Source, dir, ""); err != nil {
-		return InstallRecord{}, fmt.Errorf("models: files at %s do not match the catalog source for %q: %w", dir, id, err)
+		return InstallRecord{}, fmt.Errorf("models: validate and hash %s for %q: %w", dir, id, err)
 	}
 	rec := InstallRecord{ID: id, Installed: true, Path: dir, Checksum: sum, SizeBytes: size, InstalledAt: in.now()}
 	return rec, in.State.Set(ctx, rec)

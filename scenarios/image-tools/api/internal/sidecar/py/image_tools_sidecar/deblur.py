@@ -10,7 +10,12 @@ model's input for the call and the output is resized back.
 
 from __future__ import annotations
 
+import argparse
+import os
+import sys
+
 from . import _common, _tiling
+from .clip_packets import read_clip_packets, write_clip_packets
 
 TILE = 1024  # interior edge of one tile, in pixels
 MARGIN = 64  # context pixels kept on every side of a tile and then discarded
@@ -47,29 +52,59 @@ def deblur_array(np, session, rgb, tile=TILE, margin=MARGIN):
     return np.clip(out, 0.0, 1.0)
 
 
+def deblur_image(np, Image, session, image):
+    """Use the image operation's exact model path for one RGB frame."""
+    if _is_dynamic(session):
+        source = np.asarray(image, dtype=np.float32) / 255.0
+        result = deblur_array(np, session, source)
+        return Image.fromarray((result * 255.0 + 0.5).astype(np.uint8), mode="RGB")
+    h, w = _common.model_input_hw(session)
+    resized = image.resize((w, h))
+    arr = np.array(resized).astype(np.float32) / 255.0
+    inp = arr.transpose(2, 0, 1)[np.newaxis, :, :, :].astype(np.float32)
+    outputs = session.run(None, {session.get_inputs()[0].name: inp})
+    return Image.fromarray(_to_rgb(np, outputs[0]), mode="RGB").resize(image.size)
+
+
+def deblur_clip(np, Image, session, frames):
+    """Stream frames through one session; no temporal quality is implied."""
+    for frame in frames:
+        yield deblur_image(np, Image, session, frame)
+
+
 def main() -> None:
-    args = _common.parse_io_args("ONNX image deblur")
+    parser = argparse.ArgumentParser(description="ONNX image deblur")
+    parser.add_argument("--model", required=True, help="path to the ONNX weight file (or model dir)")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--image", help="input image path")
+    source.add_argument("--clip-stream", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--out", help="output image path")
+    parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
+    args = parser.parse_args()
+    if args.clip_stream and args.out:
+        parser.error("clip stream uses stdout for output")
+    if not args.clip_stream and not args.out:
+        parser.error("--image requires --out")
+    os.environ["IMAGE_TOOLS_DEVICE"] = args.device
     np, _ort, Image = _common.require_deps()
 
     onnx_path = _common.resolve_onnx_path(args.model)
     session = _common.make_session(onnx_path)
+
+    if args.clip_stream:
+        try:
+            frames = read_clip_packets(Image, sys.stdin.buffer)
+            write_clip_packets(deblur_clip(np, Image, session, frames), sys.stdout.buffer)
+        except (OSError, ValueError) as exc:
+            _common.fail(f"clip deblur failed: {exc}", code=9)
+        return
 
     try:
         image = Image.open(args.image).convert("RGB")
     except Exception as exc:  # noqa: BLE001
         _common.fail(f"failed to open input image {args.image!r}: {exc}", code=6)
 
-    if _is_dynamic(session):
-        source = np.asarray(image, dtype=np.float32) / 255.0
-        result = deblur_array(np, session, source)
-        out_img = Image.fromarray((result * 255.0 + 0.5).astype(np.uint8), mode="RGB")
-    else:
-        h, w = _common.model_input_hw(session)
-        resized = image.resize((w, h))
-        arr = np.array(resized).astype(np.float32) / 255.0
-        inp = arr.transpose(2, 0, 1)[np.newaxis, :, :, :].astype(np.float32)
-        outputs = session.run(None, {session.get_inputs()[0].name: inp})
-        out_img = Image.fromarray(_to_rgb(np, outputs[0]), mode="RGB").resize(image.size)
+    out_img = deblur_image(np, Image, session, image)
     try:
         out_img.save(args.out, format="PNG")
     except Exception as exc:  # noqa: BLE001

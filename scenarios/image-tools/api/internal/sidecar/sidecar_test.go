@@ -184,7 +184,7 @@ for i in range(10):
     _common.make_session(str(i))
 assert _common._MAX_SESSIONS >= 4, 'face_swap keeps four graphs (swapper, embedder, detector, occluder) resident'
 assert len(_common._SESSION_CACHE) <= _common._MAX_SESSIONS, len(_common._SESSION_CACHE)
-assert any(key.endswith(":9") for key in _common._SESSION_CACHE)
+assert any(key[1] == "9" for key in _common._SESSION_CACHE)
 `
 	cmd := exec.Command("python3", "-c", script)
 	cmd.Env = pythonSidecarEnv(t)

@@ -574,7 +574,30 @@ def run(request: Dict[str, Any], models_root: str) -> Dict[str, Any]:
 def main(argv: Optional[Sequence[str]] = None) -> None:
     p = argparse.ArgumentParser(description="bundled minor-safety reviewer (stdin JSON -> stdout JSON)")
     p.add_argument("--models-root", required=True, help="image-tools data root that holds models/<id>/")
+    p.add_argument("--clip-stream", action="store_true", help=argparse.SUPPRESS)
     args = _common.parse_device_args(p) if argv is None else p.parse_args(argv)
+    if args.clip_stream:
+        # The Go owner bounds each batch and terminates this process after the
+        # clip. Reuse the ONNX session cache only within that owned lifetime.
+        while True:
+            line = sys.stdin.buffer.readline(90 << 20)
+            if not line:
+                return
+            if not line.endswith(b"\n"):
+                _common.fail("minor_review: invalid or oversized stream request", code=2)
+            try:
+                envelope = json.loads(line)
+                request_id = envelope["id"]
+                if not isinstance(request_id, int) or isinstance(request_id, bool) or request_id < 1:
+                    raise ValueError("invalid stream request id")
+                request = envelope["request"]
+                profile = ReviewProfile(request.get("profile"))
+                _Models(args.models_root).require(profile.classifier_ids)
+                verdict = run(request, args.models_root)
+            except (ValueError, TypeError, AttributeError, KeyError) as exc:
+                _common.fail(f"minor_review: invalid stream request: {exc}", code=2)
+            sys.stdout.write(json.dumps({"id": request_id, "verdict": verdict}, separators=(",", ":")) + "\n")
+            sys.stdout.flush()
     try:
         request = json.load(sys.stdin)
     except Exception as exc:  # noqa: BLE001

@@ -24,7 +24,7 @@ func (e *Engine) VideoGenerationRequirements(ctx context.Context, modelID string
 	}
 	switch model.Architecture {
 	case models.ArchWan21, models.ArchWan22:
-		return model.Hardware.GPURequired || request.WanNeedsGPU(), request.ValidateWan()
+		return model.Hardware.GPURequired || request.WanNeedsGPU(), request.ValidateWanWithLimits(model.Runtime.VideoLimits)
 	case models.ArchLTX23:
 		return true, request.ValidateLTX()
 	default:
@@ -56,7 +56,53 @@ func (e *Engine) GenerateClip(ctx context.Context, tools video.Tools, request vi
 	if err != nil {
 		return video.Info{}, err
 	}
-	return tools.GenerateWan(ctx, admitted.native, weights, request, model.NativeVideoMemory(), model.Runtime.VideoSampling, model.Hardware.MinVRAMGB, admittedCPUThreads(ctx), work, output)
+	return tools.GenerateWan(ctx, admitted.native, weights, request, model.NativeVideoMemory(), model.Runtime.VideoSampling, model.Runtime.VideoLimits, model.Hardware.MinVRAMGB, admittedCPUThreads(ctx), work, output)
+}
+
+// ConditionedVideoRequirements distinguishes native still generation from VACE
+// and validates settings against the selected model before admission.
+func (e *Engine) ConditionedVideoRequirements(ctx context.Context, modelID, operation string, request video.Continuation) (bool, error) {
+	model, ok := e.effectiveRegistry(ctx).ByID(modelID)
+	if !ok {
+		return false, fmt.Errorf("unknown conditioned video model %q", modelID)
+	}
+	native := operation == video.AnimateOperation && model.Backend == "stable-diffusion.cpp" && model.Architecture == models.ArchWan22 && model.ServesOperation(operation)
+	if !native {
+		if request.HasNativeSettings() {
+			return false, errors.New("width, height, frames and steps require a native still-generation model")
+		}
+		return false, nil
+	}
+	if !request.HasNativeSettings() {
+		return false, errors.New("native still generation requires width, height, frames and steps")
+	}
+	return model.Hardware.GPURequired || request.GenerationRequest().WanNeedsGPU(), request.GenerationRequest().ValidateWanWithLimits(model.Runtime.VideoLimits)
+}
+
+func (e *Engine) GenerateStillClip(ctx context.Context, tools video.Tools, request video.Continuation, input, work, output string) (video.Info, bool, error) {
+	admitted, ok := ctx.Value(clipModelKey{}).(admittedClipModel)
+	if !ok || admitted.operation != video.AnimateOperation {
+		return video.Info{}, false, errors.New("still generation has no admitted model")
+	}
+	model, ok := e.effectiveRegistry(ctx).ByID(admitted.profile.ModelID)
+	if !ok {
+		return video.Info{}, false, errors.New("admitted video model has been removed")
+	}
+	if model.Backend != "stable-diffusion.cpp" {
+		return video.Info{}, false, nil
+	}
+	if _, err := e.ConditionedVideoRequirements(ctx, model.ID, admitted.operation, request); err != nil {
+		return video.Info{}, true, err
+	}
+	if err := e.requireClipRights(ctx, model, admitted.use); err != nil {
+		return video.Info{}, true, err
+	}
+	weights, err := wanModelWeights(model, e.absModelDir(model.ID))
+	if err != nil {
+		return video.Info{}, true, err
+	}
+	info, err := tools.GenerateWanFromImage(ctx, admitted.native, weights, request.GenerationRequest(), model.NativeVideoMemory(), model.Runtime.VideoSampling, model.Runtime.VideoLimits, model.Hardware.MinVRAMGB, admittedCPUThreads(ctx), work, output, input)
+	return info, true, err
 }
 
 // The registry pins the transformer as the primary artifact. Its other GGUF

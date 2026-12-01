@@ -339,3 +339,36 @@ func TestVideoReviewAdmissionAcquiresAndHoldsClassifierAndEscalationModels(t *te
 		t.Fatalf("release must be reverse and idempotent: %v", released)
 	}
 }
+
+func TestVideoReviewAdmissionRejectsOffloadRaceAndMissingRelease(t *testing.T) {
+	for _, missingRelease := range []bool{false, true} {
+		t.Run(fmt.Sprintf("missing_release_%t", missingRelease), func(t *testing.T) {
+			a, _ := newAutoAcquireEngine(t)
+			a.deps.ReviewModels = []string{"first", "second"}
+			a.deps.ReviewEscalationModels = nil
+			installed := map[string]bool{"first": true, "second": true}
+			var released []string
+			a.deps.ModelInstalled = func(id string) bool { return installed[id] }
+			a.deps.AcquireModelUse = func(id string) (func(), error) {
+				if id == "second" {
+					if missingRelease {
+						return nil, nil
+					}
+					installed[id] = false // offloaded just before acquiring its use lease
+				}
+				return func() { released = append(released, id) }, nil
+			}
+			_, err := a.AdmitVideoReview(context.Background(), internaljobs.Job{ID: "video"})
+			if err == nil {
+				t.Fatal("admission accepted an unprotected review model")
+			}
+			want := "second,first"
+			if missingRelease {
+				want = "first"
+			}
+			if strings.Join(released, ",") != want {
+				t.Fatalf("released=%v, want %s", released, want)
+			}
+		})
+	}
+}

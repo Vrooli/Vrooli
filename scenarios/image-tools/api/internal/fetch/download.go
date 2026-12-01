@@ -88,12 +88,19 @@ type progressReader struct {
 	observe func(done, total int64) error
 }
 
+// Keep admission failures distinguishable from network failures even when the
+// underlying error happens to look like a timeout or short read.
+type observationError struct{ err error }
+
+func (e *observationError) Error() string { return e.err.Error() }
+func (e *observationError) Unwrap() error { return e.err }
+
 func (pr *progressReader) Read(p []byte) (int, error) {
 	n, err := pr.r.Read(p)
 	pr.done += int64(n)
 	if pr.observe != nil {
 		if observeErr := pr.observe(pr.done, pr.total); observeErr != nil {
-			return 0, observeErr
+			return 0, &observationError{err: observeErr}
 		}
 	} else if pr.emit != nil {
 		pr.emit(pr.done, pr.total)

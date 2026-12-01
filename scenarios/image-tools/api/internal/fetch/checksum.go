@@ -1,6 +1,7 @@
 package fetch
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -23,13 +24,29 @@ func ValidSHA256(value string) bool {
 
 // HashFile returns the sha256 (hex) and byte size of the file at p.
 func HashFile(p string) (sum string, size int64, err error) {
+	return hashFileContext(context.Background(), p)
+}
+
+type contextReader struct {
+	ctx    context.Context
+	reader io.Reader
+}
+
+func (r contextReader) Read(p []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.reader.Read(p)
+}
+
+func hashFileContext(ctx context.Context, p string) (sum string, size int64, err error) {
 	f, err := os.Open(p) //nolint:gosec // path is engine-constructed under Root
 	if err != nil {
 		return "", 0, err
 	}
 	defer f.Close()
 	h := sha256.New()
-	n, err := io.Copy(h, f)
+	n, err := io.Copy(h, contextReader{ctx: ctx, reader: f})
 	if err != nil {
 		return "", 0, err
 	}
@@ -54,9 +71,16 @@ type treeManifest struct {
 }
 
 func readTreeManifest(dir string) (treeManifest, error) {
+	return readTreeManifestContext(context.Background(), dir)
+}
+
+func readTreeManifestContext(ctx context.Context, dir string) (treeManifest, error) {
 	manifest := treeManifest{files: make(map[string]string)}
 	var paths []string
 	walkErr := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if err != nil {
 			return err
 		}
@@ -75,7 +99,7 @@ func readTreeManifest(dir string) (treeManifest, error) {
 		if d.Name() == smoke.VerdictFile && filepath.Dir(p) == dir {
 			return nil
 		}
-		sum, size, hErr := HashFile(p)
+		sum, size, hErr := hashFileContext(ctx, p)
 		if hErr != nil {
 			return hErr
 		}

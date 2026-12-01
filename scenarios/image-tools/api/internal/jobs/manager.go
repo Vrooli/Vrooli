@@ -724,28 +724,36 @@ func (m *Manager) persistLocked(entry *jobEntry) error {
 	return err
 }
 
-func (m *Manager) progress(entry *jobEntry, progress int, message string) {
+// Duplicate updates can arrive on every downloaded chunk. Retain a sparse
+// heartbeat for active streams without repeatedly writing the same state.
+const duplicateProgressInterval = 30 * time.Second
+
+func (m *Manager) updateProgress(entry *jobEntry, state State, progress int, message string) {
 	entry.mu.Lock()
 	defer entry.mu.Unlock()
-	if entry.job.State != StateRunning {
+	if entry.job.State != state {
 		return
 	}
-	entry.job.Progress = max(0, min(100, progress))
+	progress = max(0, min(100, progress))
+	if entry.persistErr == nil && entry.last != nil && entry.job.Progress == progress && entry.job.Message == message {
+		elapsed := m.clock.Now().Sub(entry.last.At)
+		if elapsed >= 0 && elapsed < duplicateProgressInterval {
+			return
+		}
+	}
+	entry.job.Progress = progress
 	entry.job.Message = message
 	_ = m.persistLocked(entry)
+}
+
+func (m *Manager) progress(entry *jobEntry, progress int, message string) {
+	m.updateProgress(entry, StateRunning, progress, message)
 }
 
 // admissionProgress reports long admission preparation (for example acquiring
 // model weights) while the job is still admitting. It never changes state.
 func (m *Manager) admissionProgress(entry *jobEntry, progress int, message string) {
-	entry.mu.Lock()
-	defer entry.mu.Unlock()
-	if entry.job.State != StateAdmitting {
-		return
-	}
-	entry.job.Progress = max(0, min(100, progress))
-	entry.job.Message = message
-	_ = m.persistLocked(entry)
+	m.updateProgress(entry, StateAdmitting, progress, message)
 }
 
 // releaseAttemptTimeout bounds one Release call; releaseRetryBudget bounds the

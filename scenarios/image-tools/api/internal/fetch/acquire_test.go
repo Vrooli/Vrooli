@@ -66,10 +66,25 @@ func TestCombinedRepoAndAuxiliaryAssetsPublishOnePinnedTree(t *testing.T) {
 	if err := acquirer.ValidateInstalled(source, dest, result.Checksum); err != nil {
 		t.Fatalf("validate combined installed tree: %v", err)
 	}
+	sum, size, err := acquirer.ValidateInstalledTree(context.Background(), source, dest)
+	if err != nil || sum != result.Checksum || size != result.SizeBytes {
+		t.Fatalf("adoption tree sum=%s size=%d err=%v, want sum=%s size=%d", sum, size, err, result.Checksum, result.SizeBytes)
+	}
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, _, err := acquirer.ValidateInstalledTree(canceled, source, dest); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled adoption: %v", err)
+	}
 	for _, name := range []string{"diffusion_pytorch_model.safetensors", "LICENSE.OpenRAIL-M.txt", "pose/pose.task"} {
 		if _, err := os.Stat(filepath.Join(dest, name)); err != nil {
 			t.Fatalf("combined install omitted %s: %v", name, err)
 		}
+	}
+	if err := os.WriteFile(filepath.Join(dest, "LICENSE.OpenRAIL-M.txt"), bytes.Repeat([]byte("tampered license\n"), 10), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := acquirer.ValidateInstalledTree(context.Background(), source, dest); !errors.Is(err, ErrChecksumMismatch) {
+		t.Fatalf("tampered adoption: %v", err)
 	}
 }
 
@@ -149,8 +164,14 @@ func TestAcquisitionPublishesOnlyVerifiedReplacement(t *testing.T) {
 	if err != nil || len(entries) != 1 || entries[0].Name() != "model" {
 		t.Fatalf("artifacts beside the published model: %v, %v", entries, err)
 	}
-	if left, err := os.ReadDir(StagingRoot(root, dest)); err != nil || len(left) != 0 {
-		t.Fatalf("staging artifacts retained: %v, %v", left, err)
+	left, err := os.ReadDir(StagingRoot(root, dest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range left {
+		if IsStageName(entry.Name()) {
+			t.Fatalf("staging artifact retained: %s", entry.Name())
+		}
 	}
 }
 

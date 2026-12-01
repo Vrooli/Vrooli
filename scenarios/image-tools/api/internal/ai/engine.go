@@ -1668,7 +1668,17 @@ func (e *Engine) holdModels(ctx context.Context, jobID string, ids []string, pur
 				release()
 				return nil, fmt.Errorf("ai: hold %s model %q: %w", purpose, id, err)
 			}
+			if held == nil {
+				release()
+				return nil, fmt.Errorf("ai: hold %s model %q: no release function", purpose, id)
+			}
 			releases = append(releases, held)
+			// Offload may have removed the weight after the first check and before
+			// this use lease. Recheck while the lease prevents another removal.
+			if e.deps.ModelInstalled != nil && !e.deps.ModelInstalled(id) {
+				release()
+				return nil, fmt.Errorf("%w: %q disappeared before its %s use lease", ErrModelNotInstalled, id, purpose)
+			}
 		}
 	}
 	return release, nil

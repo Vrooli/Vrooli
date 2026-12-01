@@ -5,10 +5,58 @@ import (
 	"fmt"
 	"image-tools/internal/capabilities"
 	"image-tools/internal/capability"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
 )
+
+func TestHighNoiseGuidanceRequiresValidDualExpertProfile(t *testing.T) {
+	base := VideoSamplingProfile{GuidanceScale: 3.5, FlowShift: 3}
+	for _, value := range []float64{0.5, 21, math.NaN()} {
+		profile := base
+		profile.HighNoiseSteps, profile.HighNoiseGuidanceScale = 8, value
+		if err := profile.Validate(true); err == nil {
+			t.Fatalf("accepted high-noise guidance %v", value)
+		}
+	}
+	base.HighNoiseGuidanceScale = 5
+	if err := base.Validate(false); err == nil {
+		t.Fatal("accepted high-noise guidance without a second expert")
+	}
+	base.HighNoiseSteps = 8
+	if err := base.Validate(true); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestExtendedVideoLimitsRequireGPUAndBoundedValues(t *testing.T) {
+	r, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, ok := r.ByID("wan22-ti2v-5b-q8")
+	if !ok || base.Runtime.VideoLimits == nil {
+		t.Fatal("missing candidate limits")
+	}
+	for _, tc := range []struct {
+		name   string
+		mutate func(*Model)
+	}{
+		{"cpu", func(m *Model) { m.Hardware.GPURequired = false; m.Hardware.CPUCapable = true }},
+		{"frames", func(m *Model) { m.Runtime.VideoLimits = &VideoGenerationLimits{MaxFrames: 85, MaxSteps: 50} }},
+		{"steps", func(m *Model) { m.Runtime.VideoLimits = &VideoGenerationLimits{MaxFrames: 81, MaxSteps: 51} }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := base
+			m.ID = "invalid-" + tc.name
+			tc.mutate(&m)
+			if _, err := r.WithCustom([]Model{m}); err == nil {
+				t.Fatalf("accepted invalid profile %+v", m.Runtime.VideoLimits)
+			}
+		})
+	}
+}
 
 // TestLoadSeed asserts the bundled catalog loads, validates, and upholds the
 // seed-integrity invariants (restrictive licenses annotated, ComfyUI-optional,

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"image-tools/internal/smoke"
@@ -199,6 +200,13 @@ func (in *Installer) observeLifecycle(ctx context.Context, m Model, r ModelLifec
 			return r
 		}
 		return set(ModelAbsent, "needs_model_install")
+	}
+	// A catalog pin may change after a prior install was marked ready. Its
+	// recorded acquisition digest must still match the current pin before old
+	// smoke evidence can make the newly described artifact runnable.
+	if m.Source.Checksum.Status == "pinned" && m.Source.Checksum.Value != "" &&
+		!strings.EqualFold(installed.Checksum, m.Source.Checksum.Value) {
+		return set(ModelStale, "artifact_pin_changed")
 	}
 	artifactHash := installed.Checksum
 	if m.BuildProfile != nil {

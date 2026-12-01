@@ -3,11 +3,11 @@ package technique
 import (
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -29,31 +29,22 @@ type VulkanDevice struct {
 // back to the device banner the ncnn tool itself prints.
 var VulkanDevices = enumerateVulkanDevices
 
-var (
-	vulkanCacheMu sync.Mutex
-	vulkanCache   []VulkanDevice
-)
-
 func enumerateVulkanDevices() ([]VulkanDevice, error) {
-	vulkanCacheMu.Lock()
-	defer vulkanCacheMu.Unlock()
-	if len(vulkanCache) > 0 {
-		return vulkanCache, nil
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	var devices []VulkanDevice
-	devices, _ = ObserveVulkanDevices(ctx)
+	devices, _ = ObserveHeadlessVulkanDevices(ctx)
 	if len(devices) == 0 {
 		// A bogus device id makes the tool print its device banner and exit
 		// without doing any work.
-		out, _ := exec.CommandContext(ctx, "realesrgan-ncnn-vulkan", "-g", "9999").CombinedOutput()
+		cmd := exec.CommandContext(ctx, "realesrgan-ncnn-vulkan", "-g", "9999")
+		cmd.Env = HeadlessVulkanEnv(os.Environ())
+		out, _ := cmd.CombinedOutput()
 		devices = parseNcnnBanner(string(out))
 	}
 	if len(devices) == 0 {
 		return nil, fmt.Errorf("no Vulkan devices could be enumerated (vulkaninfo and the ncnn device banner both reported none)")
 	}
-	vulkanCache = devices
 	return devices, nil
 }
 
@@ -61,6 +52,33 @@ func enumerateVulkanDevices() ([]VulkanDevice, error) {
 // UUIDs. Callers binding a capacity claim need fresh enumeration.
 func ObserveVulkanDevices(ctx context.Context) ([]VulkanDevice, error) {
 	out, err := exec.CommandContext(ctx, "vulkaninfo", "--summary").Output()
+	if err != nil {
+		return nil, err
+	}
+	return parseVulkaninfoSummary(string(out)), nil
+}
+
+// HeadlessVulkanEnv removes window-system connections for tools that only use
+// Vulkan for compute. Keep all loader and device-selection variables intact.
+// The enumerator and worker must use the same environment so their Vulkan
+// ordinals describe the same physical devices.
+func HeadlessVulkanEnv(env []string) []string {
+	out := make([]string, 0, len(env))
+	for _, entry := range env {
+		key, _, _ := strings.Cut(entry, "=")
+		if key != "DISPLAY" && key != "WAYLAND_DISPLAY" {
+			out = append(out, entry)
+		}
+	}
+	return out
+}
+
+// ObserveHeadlessVulkanDevices enumerates without requiring access to a GUI
+// session; stale display credentials must not hide a usable compute device.
+func ObserveHeadlessVulkanDevices(ctx context.Context) ([]VulkanDevice, error) {
+	cmd := exec.CommandContext(ctx, "vulkaninfo", "--summary")
+	cmd.Env = HeadlessVulkanEnv(os.Environ())
+	out, err := cmd.Output()
 	if err != nil {
 		return nil, err
 	}
@@ -122,12 +140,12 @@ func parseNcnnBanner(out string) []VulkanDevice {
 // tool run where the request was admitted. The tool otherwise opens the first
 // Vulkan GPU on its own, outside any capacity lease, whatever tier the job was
 // scheduled on. A GPU request binds the leased physical device by UUID; a CPU
-// request binds the software Vulkan device. When the host cannot be enumerated
-// no selection is made and the tool keeps its own default.
+// request binds the software Vulkan device. An unknown mapping is refused:
+// the tool's default could be a hardware GPU that was not admitted.
 func NcnnDeviceArgs(gpu bool, gpuUUID string) ([]string, error) {
 	devices, err := VulkanDevices()
 	if err != nil {
-		return nil, nil
+		return nil, fmt.Errorf("cannot bind ncnn execution to an admitted Vulkan device: %w", err)
 	}
 	if !gpu {
 		for _, d := range devices {
@@ -138,25 +156,17 @@ func NcnnDeviceArgs(gpu bool, gpuUUID string) ([]string, error) {
 		return nil, fmt.Errorf("CPU execution of an ncnn-vulkan backend needs a software Vulkan device (llvmpipe/lavapipe); none is installed, and the tool would otherwise open a hardware GPU without a lease")
 	}
 	want := strings.ToLower(strings.TrimPrefix(strings.TrimPrefix(gpuUUID, "GPU-"), "gpu-"))
-	var first *VulkanDevice
+	if want == "" {
+		return nil, fmt.Errorf("GPU execution of an ncnn-vulkan backend requires an admitted GPU UUID")
+	}
 	for i := range devices {
 		d := &devices[i]
 		if d.Software {
 			continue
 		}
-		if want != "" && d.UUID == want {
+		if d.UUID == want {
 			return []string{"-g", strconv.Itoa(d.Index)}, nil
 		}
-		if first == nil {
-			first = d
-		}
 	}
-	if want != "" && first != nil && first.UUID != "" {
-		return nil, fmt.Errorf("leased GPU %s is not a Vulkan device on this host", gpuUUID)
-	}
-	if first == nil {
-		return nil, fmt.Errorf("no hardware Vulkan device is available for the GPU lease")
-	}
-	// UUIDs unreadable (banner-only enumeration): bind the first hardware device.
-	return []string{"-g", strconv.Itoa(first.Index)}, nil
+	return nil, fmt.Errorf("leased GPU %s is not a Vulkan device on this host or its Vulkan UUID is unavailable", gpuUUID)
 }

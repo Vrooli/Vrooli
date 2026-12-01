@@ -1,10 +1,13 @@
 """Deblur runs a dynamic-shape model at the image's own size; no weights, no GPU."""
+import io
 import unittest
 from types import SimpleNamespace
 
 import numpy as np
+from PIL import Image
 
 from . import deblur
+from .clip_packets import read_clip_packets, write_clip_packets
 
 
 class StrictSession:
@@ -49,6 +52,22 @@ class DeblurAtNativeSize(unittest.TestCase):
     def test_dynamic_detection(self):
         self.assertTrue(deblur._is_dynamic(StrictSession(dynamic=True)))
         self.assertFalse(deblur._is_dynamic(StrictSession(dynamic=False)))
+
+    def test_clip_stream_matches_image_path_and_rejects_truncation(self):
+        frames = [Image.fromarray(np.random.default_rng(seed).integers(0, 256, (48, 64, 3), dtype=np.uint8)) for seed in (1, 2)]
+        source = io.BytesIO()
+        write_clip_packets(iter(frames), source)
+        stream_session = StrictSession()
+        output = io.BytesIO()
+        write_clip_packets(deblur.deblur_clip(np, Image, stream_session, read_clip_packets(Image, io.BytesIO(source.getvalue()))), output)
+        results = list(read_clip_packets(Image, io.BytesIO(output.getvalue())))
+        self.assertEqual(len(results), len(frames))
+        self.assertEqual(len(stream_session.shapes), len(frames))
+        for frame, result in zip(frames, results):
+            expected = deblur.deblur_image(np, Image, StrictSession(), frame)
+            np.testing.assert_array_equal(np.asarray(result), np.asarray(expected))
+        with self.assertRaises(ValueError):
+            list(read_clip_packets(Image, io.BytesIO(source.getvalue()[:-1])))
 
 
 if __name__ == "__main__":

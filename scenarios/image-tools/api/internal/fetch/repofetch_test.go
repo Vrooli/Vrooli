@@ -2,8 +2,10 @@ package fetch
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"image-tools/internal/smoke"
@@ -112,7 +114,7 @@ func TestHFSnapshotFetcher(t *testing.T) {
 	// Success path via a fake interpreter that mimics snapshot_download: argv is
 	// [-c, script, repo, revision, dest, allow...]; it materializes dest/$repo file.
 	fakePy := filepath.Join(t.TempDir(), "fakepy.sh")
-	script := "#!/bin/sh\n# $1=-c $2=script $3=repo $4=rev $5=dest\nmkdir -p \"$5\" && printf x > \"$5/model_index.json\"\n"
+	script := "#!/bin/sh\n# $1=-c $2=script $3=repo $4=rev $5=dest\nmkdir -p \"$5\" && printf 123456789 > \"$5/model_index.json\"\n"
 	if err := os.WriteFile(fakePy, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -128,14 +130,25 @@ func TestHFSnapshotFetcher(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dest, "model_index.json")); err != nil {
 		t.Errorf("fake fetch did not materialize the tree: %v", err)
 	}
+	var finalDone, finalTotal int64
+	err := okF.SnapshotObserved(ctx, RepoSpec{RepoID: "Org/Repo", Revision: "deadbeef"}, t.TempDir(), func(done, total int64) error {
+		finalDone, finalTotal = done, total
+		if done > 0 {
+			return errors.New("disk growth refused")
+		}
+		return nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "disk growth refused") || finalDone != 9 || finalTotal != 9 {
+		t.Fatalf("snapshot final disk accounting: done=%d total=%d err=%v", finalDone, finalTotal, err)
+	}
 
 	// A non-zero interpreter exit surfaces the captured output.
 	failPy := filepath.Join(t.TempDir(), "failpy.sh")
-	if err := os.WriteFile(failPy, []byte("#!/bin/sh\necho boom 1>&2\nexit 1\n"), 0o755); err != nil {
+	if err := os.WriteFile(failPy, []byte("#!/bin/sh\nhead -c 1100000 /dev/zero >&2\necho boom >&2\nexit 1\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	badF := &HFSnapshotFetcher{Python: failPy}
-	if err := badF.Snapshot(ctx, RepoSpec{RepoID: "Org/Repo", Revision: "deadbeef"}, t.TempDir(), nil); err == nil {
-		t.Fatal("expected error when interpreter exits non-zero")
+	if err := badF.Snapshot(ctx, RepoSpec{RepoID: "Org/Repo", Revision: "deadbeef"}, t.TempDir(), nil); err == nil || !strings.Contains(err.Error(), "boom") {
+		t.Fatalf("expected interpreter diagnostic on failure, got %v", err)
 	}
 }

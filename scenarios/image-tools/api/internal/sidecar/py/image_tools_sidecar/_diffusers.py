@@ -759,14 +759,54 @@ def run_family_op(args, *, op: str, image_paths) -> None:
         lora_specs=getattr(args, "lora", None) or ())
 
 
+def _model_offload_min_free_bytes(pipe):
+    """Conservative largest-component weight bound, plus activation headroom.
+
+    A missing components table retains the historical minimum. If a component
+    advertises tensors but their sizes cannot be read, return None so callers
+    choose sequential offload rather than assume it fits. This is a planning
+    estimate, not a hard allocator limit or a measured peak.
+    """
+    try:
+        components = getattr(pipe, "components", None)
+        if not isinstance(components, dict):
+            return _STAGED_MIN_FREE_BYTES
+        largest = 0
+        for component in components.values():
+            total = 0
+            for name in ("parameters", "buffers"):
+                get_tensors = getattr(component, name, None)
+                if not callable(get_tensors):
+                    continue
+                for tensor in get_tensors():
+                    count, element_bytes = int(tensor.numel()), int(tensor.element_size())
+                    if count < 0 or element_bytes <= 0:
+                        return None
+                    total += count * element_bytes
+            largest = max(largest, total)
+        return max(_STAGED_MIN_FREE_BYTES, largest + _STAGED_HEADROOM_BYTES)
+    except Exception:  # noqa: BLE001 - unknown footprint must choose the safer tier
+        return None
+
+
+def _enable_adaptive_cpu_offload(pipe, torch) -> str:
+    minimum = _model_offload_min_free_bytes(pipe)
+    free = _free_vram(torch)
+    if minimum is None or free < minimum:
+        pipe.enable_sequential_cpu_offload()
+        return "sequential_cpu_offload"
+    pipe.enable_model_cpu_offload()
+    return "model_cpu_offload"
+
+
 def _place_family_pipe(pipe, torch, use_cuda: bool, offload: bool) -> str:
     """Place a family pipeline and return the placement mode used.
 
     Big models stream layers to fit consumer VRAM. The mode follows the ACTUAL
     free VRAM: model-level offload (one whole component resident, faster) when
     there is comfortable headroom, else sequential offload (per-submodule
-    streaming, ~1-2GB peak, slower) so a contended 16GB GPU still completes
-    instead of OOMing.
+    streaming, slower) when the grant cannot cover the largest declared
+    component and headroom. Runtime allocations can still exceed the estimate.
     """
     if not use_cuda:
         pipe.to("cpu")
@@ -774,11 +814,7 @@ def _place_family_pipe(pipe, torch, use_cuda: bool, offload: bool) -> str:
     if not offload:
         pipe.to("cuda")
         return "cuda"
-    if _free_vram(torch) < 10 * 1024**3:
-        pipe.enable_sequential_cpu_offload()
-        return "sequential_cpu_offload"
-    pipe.enable_model_cpu_offload()
-    return "model_cpu_offload"
+    return _enable_adaptive_cpu_offload(pipe, torch)
 
 
 # =============================================================================
@@ -889,10 +925,7 @@ def _place_pipe(pipe, torch, use_cuda: bool, offload: bool):
     sequential per-submodule streaming so a contended GPU completes instead of
     OOMing."""
     if use_cuda and offload:
-        if _free_vram(torch) < 10 * 1024**3:
-            pipe.enable_sequential_cpu_offload()
-        else:
-            pipe.enable_model_cpu_offload()
+        _enable_adaptive_cpu_offload(pipe, torch)
         return pipe
     return pipe.to("cuda" if use_cuda else "cpu")
 

@@ -1,7 +1,6 @@
 package technique
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,9 +16,9 @@ import (
 // TestArgBuilders pins each technique's argv assembly (the part testable without
 // the real binary).
 func TestArgBuilders(t *testing.T) {
-	// These argv pins are about the tool's own flags; device selection has its
-	// own tests, and an unenumerable host adds no `-g`.
-	withDevices(t, nil, errors.New("not enumerated in the arg-shape test"))
+	// CPU requests select a software Vulkan device; device selection has its
+	// own more detailed tests.
+	withDevices(t, []VulkanDevice{{Index: 2, Name: "software", Software: true}}, nil)
 	req := func(op string, in []string, params map[string]string) backends.Request {
 		return backends.Request{
 			Operation: op,

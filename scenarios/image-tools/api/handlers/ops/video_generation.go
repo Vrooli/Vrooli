@@ -57,6 +57,9 @@ func (h videoJobs) submitGeneration(queue retainedJobQueue) http.HandlerFunc {
 			return
 		}
 		profile := h.modeled.Profiles[video.GenerateOperation]
+		if request.ModelID != "" {
+			profile.ModelID = request.ModelID
+		}
 		requireGPU, err := h.modeled.Engine.VideoGenerationRequirements(r.Context(), profile.ModelID, request)
 		if err != nil {
 			httpx.WriteError(w, 422, httpx.CodeInvalidRequest, err.Error())

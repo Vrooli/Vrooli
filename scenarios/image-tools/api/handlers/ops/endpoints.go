@@ -134,6 +134,21 @@ var Endpoints = []module.EndpointDescriptor{
 	},
 
 	{
+		ID: "ops_video_deblur", Path: videoDeblurPath, Method: "POST", Category: "ops",
+		Summary:     "Restore video frames with a configured local model",
+		Description: "Accepts params with fps and a video file, and returns a durable job ID. Requires an operator-configured deblur model profile and an Idempotency-Key. Frame-based results may flicker.",
+		RESTException: &module.RESTException{
+			Reason: module.RESTReasonMultipartUpload,
+			Note:   "The file part streams binary video. The bounded params part is a JSON object.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
+			},
+		},
+	},
+
+	{
 		ID: "ops_video_segment", Path: videoSegmentPath, Method: "POST", Category: "ops",
 		Summary:     "Track an object through a clip",
 		Description: "Accepts a params JSON part followed by a file part and returns a durable job ID. Send an Idempotency-Key header. Tracks the first-frame selection and renders a matte, cutout, or localized recolor. With use_background_image, send a still in the background part after file to replace the scene behind the object.",

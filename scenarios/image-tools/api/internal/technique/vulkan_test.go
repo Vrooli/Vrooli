@@ -1,7 +1,11 @@
 package technique
 
 import (
+	"context"
 	"errors"
+	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -9,6 +13,25 @@ import (
 	"image-tools/internal/backends"
 	"image-tools/internal/storage"
 )
+
+func TestHeadlessVulkanProbeIgnoresStaleDisplay(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fixture uses a shell script")
+	}
+	dir := t.TempDir()
+	script := "#!/bin/sh\n[ -z \"${DISPLAY+x}\" ] && [ -z \"${WAYLAND_DISPLAY+x}\" ] && [ \"$VK_TEST_SELECTOR\" = retained ] || exit 7\nprintf 'GPU0:\\n    deviceName = test GPU\\n    deviceType = PHYSICAL_DEVICE_TYPE_DISCRETE_GPU\\n    deviceUUID = abc\\n'\n"
+	if err := os.WriteFile(filepath.Join(dir, "vulkaninfo"), []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	t.Setenv("DISPLAY", ":stale")
+	t.Setenv("WAYLAND_DISPLAY", "stale")
+	t.Setenv("VK_TEST_SELECTOR", "retained")
+	devices, err := ObserveHeadlessVulkanDevices(context.Background())
+	if err != nil || len(devices) != 1 || devices[0].UUID != "abc" {
+		t.Fatalf("headless devices=%+v err=%v", devices, err)
+	}
+}
 
 // vulkaninfoSummary is the real `vulkaninfo --summary` device section of the
 // 2026-11-21 development host (RTX 4070 Ti SUPER, Raphael iGPU, llvmpipe).
@@ -111,11 +134,38 @@ func TestNcnnDeviceArgsCPUTierWithoutSoftwareDeviceFails(t *testing.T) {
 	}
 }
 
-func TestNcnnDeviceArgsUnenumerableHostKeepsToolDefault(t *testing.T) {
+func TestNcnnDeviceArgsUnenumerableHostRefusesToolDefault(t *testing.T) {
 	withDevices(t, nil, errors.New("no vulkan"))
-	got, err := NcnnDeviceArgs(true, "GPU-x")
-	if err != nil || len(got) != 0 {
-		t.Fatalf("got %v, %v", got, err)
+	for _, gpu := range []bool{false, true} {
+		if got, err := NcnnDeviceArgs(gpu, "GPU-x"); err == nil || len(got) != 0 {
+			t.Fatalf("gpu=%t got %v, %v", gpu, got, err)
+		}
+	}
+}
+
+func TestNcnnDeviceArgsRefusesUnidentifiedGPU(t *testing.T) {
+	withDevices(t, []VulkanDevice{{Index: 0, Name: "NVIDIA"}}, nil)
+	for _, uuid := range []string{"", "GPU-claimed"} {
+		if got, err := NcnnDeviceArgs(true, uuid); err == nil || len(got) != 0 {
+			t.Fatalf("uuid=%q got %v, %v", uuid, got, err)
+		}
+	}
+}
+
+func TestNcnnDeviceArgsObservesChangedDeviceOrder(t *testing.T) {
+	previous := VulkanDevices
+	t.Cleanup(func() { VulkanDevices = previous })
+	index := 0
+	VulkanDevices = func() ([]VulkanDevice, error) {
+		return []VulkanDevice{{Index: index, UUID: "3f249fa3-3bca-11ce-a8bc-562e8b52285d"}}, nil
+	}
+	uuid := "GPU-3f249fa3-3bca-11ce-a8bc-562e8b52285d"
+	if got, err := NcnnDeviceArgs(true, uuid); err != nil || !slices.Equal(got, []string{"-g", "0"}) {
+		t.Fatalf("first mapping %v, %v", got, err)
+	}
+	index = 2
+	if got, err := NcnnDeviceArgs(true, uuid); err != nil || !slices.Equal(got, []string{"-g", "2"}) {
+		t.Fatalf("changed mapping %v, %v", got, err)
 	}
 }
 

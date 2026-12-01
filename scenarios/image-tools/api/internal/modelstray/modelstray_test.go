@@ -209,6 +209,56 @@ func TestReclaimRefusesReportOnlyBytes(t *testing.T) {
 	}
 }
 
+func TestReclaimKeepsSameSizedButDifferentSource(t *testing.T) {
+	w := newWorld(t)
+	w.entries = []Entry{sd15()}
+	repo := "models--stable-diffusion-v1-5--stable-diffusion-v1-5/snapshots/abc/model_index.json"
+	source := w.write(".cache/huggingface/hub/"+repo, 500, time.Hour)
+	managed := w.write(filepath.Join(w.root, "cache", "huggingface", "hub", repo), 500, time.Hour)
+	if err := os.WriteFile(managed, []byte(strings.Repeat("y", 500)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := w.scanner()
+	report, err := s.Scan(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := w.find(report, "models--stable-diffusion-v1-5--stable-diffusion-v1-5")
+	if f.Action != ActionReclaim {
+		t.Fatalf("expected a possible duplicate: %+v", f)
+	}
+	if _, err := s.Reclaim(context.Background(), f.ID); err == nil || !strings.Contains(err.Error(), "contents differ") {
+		t.Fatalf("reclaim error = %v", err)
+	}
+	if _, err := os.Stat(source); err != nil {
+		t.Fatalf("different source was removed: %v", err)
+	}
+}
+
+func TestVerifyTreeSubsetRejectsDifferentLinkTargets(t *testing.T) {
+	base := t.TempDir()
+	src, dst := filepath.Join(base, "src"), filepath.Join(base, "dst")
+	for _, dir := range []string{src, dst} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(src, "blob"), []byte("one"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dst, "blob"), []byte("two"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{src, dst} {
+		if err := os.Symlink("blob", filepath.Join(dir, "link")); err != nil {
+			t.Skipf("symlink unavailable: %v", err)
+		}
+	}
+	if err := verifyTreeSubset(context.Background(), filepath.Join(src, "link"), filepath.Join(dst, "link")); err == nil {
+		t.Fatal("equal link text hid different target bytes")
+	}
+}
+
 func TestManagedRootEntriesWithoutReceiptsAreReportedWithAgeAwareActions(t *testing.T) {
 	w := newWorld(t)
 	w.entries = []Entry{
@@ -279,13 +329,13 @@ func TestMoveTreeCopiesVerifiesAndRefusesToOverwrite(t *testing.T) {
 	_ = os.MkdirAll(filepath.Join(src, "a"), 0o755)
 	_ = os.WriteFile(filepath.Join(src, "a", "f"), []byte("hello"), 0o644)
 	dst := filepath.Join(dir, "dst")
-	if err := copyTree(src, dst); err != nil {
+	if err := copyTreeBounded(context.Background(), src, dst, 5, 3); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := measure(dst), measure(src); got.bytes != want.bytes || got.files != want.files {
 		t.Fatalf("copy %v want %v", got, want)
 	}
-	if err := moveTree(src, dst); err == nil || !strings.Contains(err.Error(), "already exists") {
+	if _, err := moveTree(context.Background(), src, dst, nil); err == nil || !strings.Contains(err.Error(), "already exists") {
 		t.Fatalf("overwrite must be refused: %v", err)
 	}
 }

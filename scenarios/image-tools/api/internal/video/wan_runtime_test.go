@@ -25,25 +25,35 @@ func TestStagedVideoRequiresRuntimeFlagsAndUsesCatalogSampling(t *testing.T) {
 		VideoArtifacts: map[string]string{"high_noise_diffusion": "high.gguf"},
 		VideoSampling:  &models.VideoSamplingProfile{GuidanceScale: 3.5, FlowShift: 3, HighNoiseSteps: 12, SeparateGuidancePasses: true},
 	}}
-	if requireWanModelCLI(base, model) == nil || requireWanModelCLI(base+" --high-noise-diffusion-model --high-noise-steps", model) == nil {
+	if requireWanModelCLI(base, model) == nil || requireWanModelCLI(base+" --high-noise-diffusion-model --high-noise-steps --batched-cfg", model) == nil {
 		t.Fatal("accepted missing staged denoising or sampling flags")
 	}
-	if err := requireWanModelCLI(base+" --high-noise-diffusion-model --high-noise-steps --batched-cfg", model); err != nil {
+	if err := requireWanModelCLI(base+" --high-noise-diffusion-model --high-noise-steps --high-noise-cfg-scale --batched-cfg", model); err != nil {
 		t.Fatal(err)
 	}
 	args, err := wanSamplingArgs(GenerationRequest{}, "high.gguf", model.Runtime.VideoSampling)
-	want := []string{"--cfg-scale", "3.5", "--flow-shift", "3", "--high-noise-diffusion-model", "high.gguf", "--high-noise-steps", "12", "--batched-cfg", "off"}
+	want := []string{"--cfg-scale", "3.5", "--flow-shift", "3", "--high-noise-diffusion-model", "high.gguf", "--high-noise-steps", "12", "--high-noise-cfg-scale", "3.5", "--batched-cfg", "off"}
 	if err != nil || !slices.Equal(args, want) {
 		t.Fatalf("staged sampling = %v, %v", args, err)
 	}
 	if _, err := wanSamplingArgs(GenerationRequest{}, "high.gguf", nil); err == nil {
 		t.Fatal("accepted undeclared staged sampling")
 	}
+	model.Runtime.VideoSampling.HighNoiseGuidanceScale = 5
+	args, err = wanSamplingArgs(GenerationRequest{}, "high.gguf", model.Runtime.VideoSampling)
+	if err != nil || !slices.Contains(args, "5") || args[slices.Index(args, "--high-noise-cfg-scale")+1] != "5" {
+		t.Fatalf("explicit high-noise guidance = %v, %v", args, err)
+	}
+	if err := model.Runtime.VideoSampling.Validate(false); err == nil {
+		t.Fatal("accepted high-noise settings without a second denoiser")
+	}
 }
 
 func TestNativeVideoRuntimeUsesOnlyTheAdmittedDevice(t *testing.T) {
 	t.Setenv("CUDA_VISIBLE_DEVICES", "inherited")
 	t.Setenv("GGML_VK_VISIBLE_DEVICES", "inherited")
+	t.Setenv("DISPLAY", ":stale")
+	t.Setenv("WAYLAND_DISPLAY", "stale")
 	for _, tc := range []struct {
 		runtime NativeVideoRuntime
 		backend string
@@ -62,6 +72,13 @@ func TestNativeVideoRuntimeUsesOnlyTheAdmittedDevice(t *testing.T) {
 			for _, item := range []string{"CUDA_VISIBLE_DEVICES=" + tc.cuda, "GGML_VK_VISIBLE_DEVICES=" + tc.vulkan} {
 				if !slices.Contains(cmd.Env, item) {
 					t.Errorf("command environment missing %q", item)
+				}
+			}
+			if tc.runtime.device == "vulkan" {
+				for _, item := range cmd.Env {
+					if strings.HasPrefix(item, "DISPLAY=") || strings.HasPrefix(item, "WAYLAND_DISPLAY=") {
+						t.Fatalf("Vulkan worker inherited display: %s", item)
+					}
 				}
 			}
 		})

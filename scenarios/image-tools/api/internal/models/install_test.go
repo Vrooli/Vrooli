@@ -743,3 +743,27 @@ func TestAdoptExistingRecordsAReceiptWithoutMovingBytes(t *testing.T) {
 		t.Fatalf("second adoption: %v", err)
 	}
 }
+
+func TestAdoptExistingRejectsAssetOutsideReceiptTree(t *testing.T) {
+	f := newInstallFixture(t)
+	dir := filepath.Join(f.root, "models", installTestModelID)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(t.TempDir(), "external.bin")
+	if err := os.WriteFile(outside, f.payload, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "unrelated.txt"), []byte("other"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "install-test-model.bin")); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	if _, err := f.in.AdoptExisting(context.Background(), installTestModelID); err == nil {
+		t.Fatal("adopted a model whose referenced bytes are absent from its receipt tree")
+	}
+	if f.in.Installed(context.Background(), installTestModelID) {
+		t.Fatal("rejected adoption left an installed receipt")
+	}
+}

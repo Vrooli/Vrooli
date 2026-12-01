@@ -64,6 +64,17 @@ type MinorVerdict struct {
 // Normalize fills Action and ReasonCode for a reviewer that reports only the
 // aggregate Minor/Sexual pair. It never weakens a refusal.
 func (v *MinorVerdict) Normalize() {
+	// Conflicting aggregate or per-image evidence must not turn a refusal into
+	// an allow, including when an external reviewer supplies an action.
+	if v.Minor && v.Sexual {
+		v.Action = ActionRefuse
+	}
+	for _, finding := range v.Images {
+		if finding.Refuse || finding.Action == ActionRefuse {
+			v.Action = ActionRefuse
+			break
+		}
+	}
 	if v.Action == "" {
 		switch {
 		case v.Minor && v.Sexual:
@@ -193,13 +204,14 @@ type MinorReviewer interface {
 // A non-zero exit, a timeout, or malformed output is an error; the gate treats
 // that as "review unavailable" and fails closed on a deployment that requires it.
 type CommandReviewer struct {
-	program  string
-	args     []string
-	env      []string
-	timeout  time.Duration
-	maxBytes int64
-	profile  ReviewProfile
-	health   healthTracker
+	program    string
+	args       []string
+	env        []string
+	timeout    time.Duration
+	maxBytes   int64
+	profile    ReviewProfile
+	clipStream bool
+	health     healthTracker
 }
 
 const minorReviewMaxBytes = 64 << 20
@@ -277,6 +289,30 @@ type programTimeout struct{}
 
 func (*programTimeout) Error() string { return "program timed out" }
 
+const (
+	maxProgramResponse   = 4 << 20
+	maxProgramDiagnostic = 64 << 10
+)
+
+// boundedProgramOutput drains the child pipe while retaining only a bounded
+// prefix. Overflow is an error, never a partial safety verdict.
+type boundedProgramOutput struct {
+	buffer   bytes.Buffer
+	limit    int
+	overflow bool
+}
+
+func (w *boundedProgramOutput) Write(p []byte) (int, error) {
+	n := len(p)
+	remaining := w.limit - w.buffer.Len()
+	if n > remaining {
+		w.overflow = true
+		p = p[:remaining]
+	}
+	_, _ = w.buffer.Write(p)
+	return n, nil
+}
+
 // runJSONProgram runs one local program with a JSON request on stdin and returns
 // its stdout and stderr. The reviewer and the face counter share it, so both have
 // the same deadline, environment and missing-weights behaviour.
@@ -288,13 +324,17 @@ func runJSONProgram(ctx context.Context, program string, args, env []string, tim
 	if len(env) > 0 {
 		cmd.Env = append(os.Environ(), env...)
 	}
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
+	stdout := &boundedProgramOutput{limit: maxProgramResponse}
+	stderr := &boundedProgramOutput{limit: maxProgramDiagnostic}
+	cmd.Stdout, cmd.Stderr = stdout, stderr
+	err := cmd.Run()
 	if err != nil && errors.Is(runCtx.Err(), context.DeadlineExceeded) {
-		return nil, stderr.String(), &programTimeout{}
+		return nil, stderr.buffer.String(), &programTimeout{}
 	}
-	return out, stderr.String(), err
+	if stdout.overflow || stderr.overflow {
+		return nil, "", errors.New("safety program exceeded its output limit")
+	}
+	return stdout.buffer.Bytes(), stderr.buffer.String(), err
 }
 
 // missingWeightsFromExit names the model ids a program asked the host to acquire:
@@ -308,6 +348,12 @@ func missingWeightsFromExit(err error, stderr string) []string {
 }
 
 func (r *CommandReviewer) Review(ctx context.Context, images [][]byte) (MinorVerdict, error) {
+	return r.reviewWith(ctx, images, func(ctx context.Context, raw []byte) ([]byte, string, error) {
+		return runJSONProgram(ctx, r.program, r.args, r.env, r.timeout, raw)
+	})
+}
+
+func (r *CommandReviewer) reviewWith(ctx context.Context, images [][]byte, run func(context.Context, []byte) ([]byte, string, error)) (MinorVerdict, error) {
 	if len(images) == 0 {
 		return MinorVerdict{}, nil
 	}
@@ -336,7 +382,7 @@ func (r *CommandReviewer) Review(ctx context.Context, images [][]byte) (MinorVer
 		return MinorVerdict{}, &ReviewError{Kind: ReasonReviewerInvalid, Cause: err}
 	}
 
-	out, stderr, err := runJSONProgram(ctx, r.program, r.args, r.env, r.timeout, raw)
+	out, stderr, err := run(ctx, raw)
 	if err != nil {
 		var timeout *programTimeout
 		var reviewErr error
@@ -359,6 +405,24 @@ func (r *CommandReviewer) Review(ctx context.Context, images [][]byte) (MinorVer
 		parseErr := fmt.Errorf("minor-safety reviewer returned invalid JSON: %w", err)
 		r.health.record(parseErr, false, time.Now())
 		return MinorVerdict{}, &ReviewError{Kind: ReasonReviewerInvalid, Cause: parseErr}
+	}
+	// Legacy commands must explicitly answer both booleans; otherwise an empty
+	// object or null would decode to false/false and silently pass the gate.
+	var fields struct {
+		Action *Action `json:"action"`
+		Minor  *bool   `json:"minor"`
+		Sexual *bool   `json:"sexual"`
+	}
+	if err := json.Unmarshal(out, &fields); err != nil || (fields.Action == nil && (fields.Minor == nil || fields.Sexual == nil)) ||
+		(fields.Action != nil && *fields.Action != ActionAllow && *fields.Action != ActionFlag && *fields.Action != ActionRefuse) {
+		err := errors.New("minor-safety reviewer returned an incomplete or invalid verdict")
+		r.health.record(err, false, time.Now())
+		return MinorVerdict{}, &ReviewError{Kind: ReasonReviewerInvalid, Cause: err}
+	}
+	if r.clipStream && len(verdict.Images) != len(images) {
+		err := fmt.Errorf("bundled reviewer answered for %d of %d images", len(verdict.Images), len(images))
+		r.health.record(err, false, time.Now())
+		return MinorVerdict{}, &ReviewError{Kind: ReasonReviewerInvalid, Cause: err}
 	}
 	verdict.Normalize()
 	r.health.record(nil, verdict.Refuses(), time.Now())
@@ -441,12 +505,13 @@ func NewBundledReviewerWithProfile(cfg BundledReviewerConfig, profile ReviewProf
 		return nil, err
 	}
 	r := &CommandReviewer{
-		program:  cfg.Python,
-		args:     []string{"-m", "image_tools_sidecar.minor_review", "--models-root", cfg.ModelsRoot},
-		env:      env,
-		timeout:  bundledReviewerTimeout,
-		maxBytes: minorReviewMaxBytes,
-		profile:  profile,
+		program:    cfg.Python,
+		args:       []string{"-m", "image_tools_sidecar.minor_review", "--models-root", cfg.ModelsRoot},
+		env:        env,
+		timeout:    bundledReviewerTimeout,
+		maxBytes:   minorReviewMaxBytes,
+		profile:    profile,
+		clipStream: true,
 	}
 	r.health.setConfigured("bundled reviewer")
 	return r, nil

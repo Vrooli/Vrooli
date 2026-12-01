@@ -86,7 +86,7 @@ func extentEngine(t *testing.T, swapped, mask []byte, extra ...backends.Provider
 	store := &extentStore{Store: storage.NewWithBlobStore(blobstore.NewMemoryBlobStore(), t.TempDir()), deleted: map[string]bool{}}
 	eng, err := NewEngineWithRightsEvaluator(Deps{
 		Registry: registry, Backends: reg, Probe: capabilities.FakeProbe{Host: capabilities.Host{OS: "linux", Arch: "amd64", Cores: 8, GPUs: []capabilities.GPU{{Index: 0, UUID: "GPU-test", VRAMBytes: 16 << 30}}}},
-		Store: store, ModelInstalled: func(string) bool { return true }, ModelsRoot: t.TempDir(), Disk: &fakeDiskAdmission{},
+		Store: store, ModelInstalled: func(string) bool { return true }, ModelsRoot: t.TempDir(), Disk: &fakeDiskAdmission{}, Capacity: &fakeBroker{},
 	}, allowRightsForTest)
 	if err != nil {
 		t.Fatal(err)

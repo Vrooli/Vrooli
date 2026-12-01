@@ -4,14 +4,32 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"io"
 )
 
 // ReviewClip applies the deployment's image reviewer to bounded batches of
 // frames. The producer must visit every displayed frame and report decode
 // failures; an incomplete producer run can never yield approval.
-func (g *Gate) ReviewClip(ctx context.Context, op string, frames func(func([]byte) error) error) (int, error) {
+func (g *Gate) ReviewClip(ctx context.Context, op string, frames func(func([]byte) error) error) (countResult int, resultErr error) {
 	if !g.policy.RequiresMinorReview(op) {
 		return 0, nil
+	}
+	reviewer := g.minor
+	if scoped, ok := reviewer.(clipReviewerSession); ok {
+		var closer io.Closer
+		var err error
+		reviewer, closer, err = scoped.OpenClip(ctx)
+		if err != nil {
+			return 0, fmt.Errorf("start clip reviewer: %w", err)
+		}
+		if reviewer == nil || closer == nil {
+			if closer != nil {
+				return 0, errors.Join(errors.New("clip reviewer returned no session"), closer.Close())
+			}
+			return 0, errors.New("clip reviewer returned no session")
+		}
+		defer func() { resultErr = errors.Join(resultErr, closer.Close()) }()
 	}
 	const batchFrames = 8
 	const batchBytes = 16 << 20
@@ -24,7 +42,7 @@ func (g *Gate) ReviewClip(ctx context.Context, op string, frames func(func([]byt
 		if len(batch) == 0 {
 			return nil
 		}
-		d := g.ReviewMinor(ctx, op, batch)
+		d := g.reviewMinorWith(ctx, op, batch, reviewer)
 		if err := ctx.Err(); err != nil {
 			return err
 		}

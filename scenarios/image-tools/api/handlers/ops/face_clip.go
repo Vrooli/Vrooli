@@ -30,6 +30,8 @@ const (
 type modeledClipEngine interface {
 	VideoGenerationRequirements(context.Context, string, video.GenerationRequest) (bool, error)
 	GenerateClip(context.Context, video.Tools, video.GenerationRequest, string, string) (video.Info, error)
+	ConditionedVideoRequirements(context.Context, string, string, video.Continuation) (bool, error)
+	GenerateStillClip(context.Context, video.Tools, video.Continuation, string, string, string) (video.Info, bool, error)
 	AdmitClipModel(context.Context, jobs.Job, ai.ClipModelProfile, ai.ClipModelOptions) (jobs.Admission, error)
 	PrepareClipInference(context.Context) (context.Context, error)
 	ClipModelWorker(context.Context, string, string, ai.ClipWorkerParams) (func(context.Context) *exec.Cmd, error)
@@ -42,6 +44,7 @@ type ModeledClips struct {
 	Python          string
 	Gate            *safety.Gate
 	MaintenanceFile string
+	ReviewRAMBytes  int64
 }
 
 type referenceClipParams struct {
@@ -92,6 +95,9 @@ func (f *ModeledClips) admit(ctx context.Context, job jobs.Job) (jobs.Admission,
 		return jobs.Admission{}, err
 	}
 	options := ai.ClipModelOptions{Hosted: f.Gate.Policy().Tier == safety.TierPublic}
+	if f.Gate.Policy().RequiresMinorReview(job.Operation) {
+		options.ReviewRAMBytes = f.ReviewRAMBytes
+	}
 	if job.Operation == video.GenerateOperation {
 		if payload.Generate == nil {
 			return jobs.Admission{}, errors.New("missing video generation parameters")
@@ -114,9 +120,24 @@ func (f *ModeledClips) admit(ctx context.Context, job jobs.Job) (jobs.Admission,
 		if err := payload.Conditioned.Validate(); err != nil {
 			return jobs.Admission{}, err
 		}
-		return f.Engine.AdmitClipModel(ctx, job, f.Profiles[job.Operation], options)
+		profile := f.Profiles[job.Operation]
+		requireGPU, err := f.Engine.ConditionedVideoRequirements(ctx, profile.ModelID, job.Operation, *payload.Conditioned)
+		if err != nil {
+			return jobs.Admission{}, err
+		}
+		options.RequireGPU = requireGPU
+		return f.Engine.AdmitClipModel(ctx, job, profile, options)
 	}
 
+	if job.Operation == video.DeblurOperation {
+		if payload.Deblur == nil {
+			return jobs.Admission{}, errors.New("clip deblur requires parameters")
+		}
+		if err := payload.Deblur.Validate(); err != nil {
+			return jobs.Admission{}, err
+		}
+		return f.Engine.AdmitClipModel(ctx, job, f.Profiles[job.Operation], options)
+	}
 	if job.Operation == video.SegmentOperation {
 		if payload.Segment == nil {
 			return jobs.Admission{}, errors.New("clip segmentation requires point prompts")

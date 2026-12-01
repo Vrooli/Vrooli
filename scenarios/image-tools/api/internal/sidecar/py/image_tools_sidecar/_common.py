@@ -131,7 +131,22 @@ def make_session(onnx_path: str):
     device = os.environ.get("IMAGE_TOOLS_DEVICE", "cpu")
     if device not in {"cpu", "cuda"}:
         fail(f"unsupported ONNX device {device!r}", code=5)
-    cache_key = f"{device}:{onnx_path}"
+    budget = None
+    if device == "cuda":
+        raw_budget = os.environ.get("IMAGE_TOOLS_GPU_BUDGET_BYTES", "").strip()
+        if raw_budget:
+            try:
+                budget = int(raw_budget)
+            except ValueError:
+                fail("invalid ONNX GPU budget", code=5)
+            if budget <= 0 or budget > (1 << 63) - 1:
+                fail("invalid ONNX GPU budget", code=5)
+    # A changed admission must not reuse an arena created under a larger grant.
+    cache_key = (device, onnx_path, budget)
+    if device == "cuda":
+        for key in list(_SESSION_CACHE):
+            if key[0] == "cuda" and key[2] != budget:
+                del _SESSION_CACHE[key]
     if cache_key in _SESSION_CACHE:
         _SESSION_CACHE.move_to_end(cache_key)
         return _SESSION_CACHE[cache_key]
@@ -150,7 +165,9 @@ def make_session(onnx_path: str):
             available = ort.get_available_providers()
             if "CUDAExecutionProvider" not in available:
                 fail("CUDA was admitted but CUDAExecutionProvider is unavailable; refusing CPU fallback", code=5)
-            providers = ["CUDAExecutionProvider"]
+            providers = ["CUDAExecutionProvider"] if budget is None else [
+                ("CUDAExecutionProvider", {"gpu_mem_limit": str(budget)})
+            ]
         else:
             providers = ["CPUExecutionProvider"]
         session = ort.InferenceSession(onnx_path, sess_options=options, providers=providers)

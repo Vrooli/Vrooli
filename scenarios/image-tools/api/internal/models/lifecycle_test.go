@@ -44,6 +44,28 @@ func TestLifecycleRejectsUnprovenReadyTransitions(t *testing.T) {
 	}
 }
 
+func TestLifecycleRejectsInstalledRecordFromDifferentCatalogPin(t *testing.T) {
+	f := newInstallFixture(t)
+	ctx := context.Background()
+	if _, err := f.in.Install(ctx, installTestModelID, nil); err != nil {
+		t.Fatal(err)
+	}
+	m, err := f.in.Resolve(ctx, installTestModelID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, ok := f.in.installedRecord(ctx, m.ID)
+	if !ok {
+		t.Fatal("installed record missing")
+	}
+	m.Source.Checksum.Status = "pinned"
+	m.Source.Checksum.Value = strings.Repeat("a", 64)
+	state, err := f.in.LifecycleFromInstallList(ctx, m, rec, true)
+	if err != nil || state.State != ModelStale || state.Reason != "artifact_pin_changed" {
+		t.Fatalf("changed pin: state=%+v err=%v", state, err)
+	}
+}
+
 func TestLifecycleResolvesInstallRecordOnce(t *testing.T) {
 	f := newInstallFixture(t)
 	ctx := context.Background()

@@ -16,7 +16,7 @@ import (
 
 // Staging states.
 const (
-	// StageActive: an acquisition in this process owns the directory.
+	// StageActive: an acquisition or sweep holds the directory's ownership lock.
 	StageActive = "active"
 	// StageFresh: unowned but written within the grace period; it may belong to
 	// another process or be resumed shortly.
@@ -29,9 +29,8 @@ const (
 )
 
 // DefaultStagingGrace is how long an unowned staging directory must go
-// without any write before it counts as abandoned. A live download writes
-// continuously, so two hours of silence is conclusive while still leaving a
-// retried install time to resume the partial snapshot.
+// without any write before it counts as abandoned, allowing an interrupted
+// install time to resume. A held ownership lock takes precedence over age.
 const DefaultStagingGrace = 2 * time.Hour
 
 // DefaultStagingBootDelay lets durable jobs requeued by a restart claim and
@@ -116,7 +115,7 @@ func (s *Service) inspectStage(path string, heldBySweep bool) (StagingEntry, err
 	silent := s.deps.Now().Sub(last)
 	switch {
 	case !heldBySweep && fetch.StageHeld(ownerKey(path)):
-		entry.State, entry.Reason = StageActive, "owned by an acquisition in this process"
+		entry.State, entry.Reason = StageActive, "owned by an acquisition or sweep"
 	case silent < s.stagingGrace():
 		entry.State, entry.Reason = StageFresh, fmt.Sprintf("written %s ago, within the %s grace period", silent.Round(time.Second), s.stagingGrace())
 	case isPrevious(path) && !destinationExists(path):
@@ -191,7 +190,7 @@ func summarizeStaging(entries []StagingEntry, grace time.Duration) StagingSummar
 
 // SweepStaging reclaims abandoned staging directories and returns the ones it
 // removed (or, with dryRun, would remove). A directory is removed only while
-// this process holds it in the ownership registry and a fresh inspection under
+// this process holds its cross-process ownership lock and a fresh inspection under
 // that hold still finds it abandoned, so a resuming acquisition and a sweep
 // can never act on the same directory at once.
 func (s *Service) SweepStaging(ctx context.Context, trigger string, dryRun bool) ([]StagingEntry, error) {

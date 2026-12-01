@@ -77,6 +77,15 @@ func TestPriorityContextRoundTrip(t *testing.T) {
 	}
 }
 
+func TestResourceFloorsComposeWithoutLoweringAdmission(t *testing.T) {
+	ctx := WithResourceFloor(context.Background(), 3<<30, 6000)
+	ctx = WithResourceFloor(ctx, 1<<30, 8000)
+	ram, cpu := ApplyResourceFloor(ctx, 4<<30, 1000)
+	if ram != 4<<30 || cpu != 8000 {
+		t.Fatalf("RAM=%d CPU=%d", ram, cpu)
+	}
+}
+
 type fakeBroker struct {
 	heartbeats int
 	releases   int

@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -24,6 +25,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"image-tools/internal/ai"
 	"image-tools/internal/analysis"
+	"image-tools/internal/capacity"
 	"image-tools/internal/diskpolicy"
 	"image-tools/internal/httpx"
 	"image-tools/internal/jobrunner"
@@ -39,6 +41,7 @@ const (
 	videoJoinPath            = "/api/v1/video/join"
 	videoEditPath            = "/api/v1/video/edit"
 	videoSegmentPath         = "/api/v1/video/segment"
+	videoDeblurPath          = "/api/v1/video/deblur"
 	videoContinuePath        = "/api/v1/video/continue"
 	videoAnimatePath         = "/api/v1/video/animate"
 	videoExportAnimationPath = "/api/v1/video/export-animation"
@@ -48,6 +51,10 @@ const (
 	videoAnalyzePath         = "/api/v1/video/analyze"
 	videoParamsBytes         = 4096
 	videoOutputBudget        = video.MaxOutputBytes + (8 << 20) // mux overhead plus blob staging
+	// Full-frame safety review runs for both source and output and can dominate
+	// execution for a long clip. Keep a bounded deadline, but leave room for
+	// the 9,000-frame stream limit and a local CPU reviewer.
+	videoReviewedTimeoutSeconds = 4 * 60 * 60
 )
 
 type videoPayload struct {
@@ -62,6 +69,7 @@ type videoPayload struct {
 	Analyze     *video.AnalyzeRequest    `json:"analyze,omitempty"`
 	Animation   *video.Animation         `json:"animation,omitempty"`
 	Segment     *video.SegmentRequest    `json:"segment,omitempty"`
+	Deblur      *video.DeblurRequest     `json:"deblur,omitempty"`
 	Face        *referenceClipParams     `json:"face,omitempty"`
 	Reference   string                   `json:"reference,omitempty"`
 	Input       string                   `json:"input"`
@@ -96,13 +104,34 @@ func RegisterVideoRunner(dispatcher *jobrunner.Dispatcher, store *storage.Store,
 		}); ok {
 			for _, operation := range []string{video.EditOperation, video.JoinOperation, video.AssembleOperation, video.StillsOperation, video.AnalyzeOperation, video.AnimationOperation, video.OCROperation} {
 				if gate.Policy().RequiresMinorReview(operation) && (operation != video.OCROperation || recognition != nil) {
-					dispatcher.WrapAdmission(operation, review.AdmitVideoReview)
+					dispatcher.WrapAdmission(operation, func(ctx context.Context, job jobs.Job) (jobs.Admission, error) {
+						admission, err := review.AdmitVideoReview(ctx, job)
+						if err != nil {
+							return admission, err
+						}
+						budget := modeled.ReviewRAMBytes
+						if budget <= 0 {
+							budget = 2 << 30
+						}
+						base := admission.Context
+						if base == nil {
+							base = ctx
+						}
+						// The reviewer and frame decoder can run together. The later
+						// support/OCR admission claims their estimated combined floor.
+						admission.Context = capacity.WithResourceFloor(base, budget+(1<<30), int64(min(6, runtime.NumCPU()))*1000)
+						if admission.Meta == nil {
+							admission.Meta = map[string]string{}
+						}
+						admission.Meta["video_review_ram_estimate_bytes"] = strconv.FormatInt(budget, 10)
+						return admission, nil
+					})
 				}
 			}
 		}
 	}
 	if modeled != nil {
-		for _, operation := range []string{faceClipOperation, video.AppearanceOperation, video.GenerateOperation, video.ContinueOperation, video.AnimateOperation, video.SegmentOperation} {
+		for _, operation := range []string{faceClipOperation, video.AppearanceOperation, video.GenerateOperation, video.ContinueOperation, video.AnimateOperation, video.SegmentOperation, video.DeblurOperation} {
 			if h.modeled.enabled(operation) {
 				dispatcher.Register(operation, h.run)
 				dispatcher.RegisterAdmission(operation, h.modeled.admit)
@@ -174,6 +203,7 @@ func (h videoJobs) run(ctx context.Context, job jobs.Job, emit func(int, string)
 	}
 
 	segment := job.Operation == video.SegmentOperation
+	deblur := job.Operation == video.DeblurOperation
 	if requiresClipModel(job.Operation) && !h.modeled.enabled(job.Operation) {
 		return jobs.Result{}, errors.New("video job requires an enabled model profile")
 	}
@@ -182,6 +212,14 @@ func (h videoJobs) run(ctx context.Context, job jobs.Job, emit func(int, string)
 			return jobs.Result{}, errors.New("clip segmentation is missing a model or point prompts")
 		}
 		if err := payload.Segment.Validate(); err != nil {
+			return jobs.Result{}, err
+		}
+	}
+	if deblur {
+		if payload.Deblur == nil {
+			return jobs.Result{}, errors.New("clip deblur is missing parameters")
+		}
+		if err := payload.Deblur.Validate(); err != nil {
 			return jobs.Result{}, err
 		}
 	}
@@ -206,11 +244,25 @@ func (h videoJobs) run(ctx context.Context, job jobs.Job, emit func(int, string)
 	if generate && payload.Generate == nil {
 		return jobs.Result{}, errors.New("video generation job is missing its model or parameters")
 	}
+	var generationScratch int64
+	if generate {
+		var err error
+		generationScratch, err = payload.Generate.ScratchBytes()
+		if err != nil {
+			return jobs.Result{}, err
+		}
+	}
 	conditioned := video.ConditionedGeneration(job.Operation)
 	animate := job.Operation == video.AnimateOperation
 	inputLimit := videoInputLimit(job.Operation)
 	if conditioned && (payload.Conditioned == nil || !payload.Conditioned.Consent) {
 		return jobs.Result{}, errors.New("conditioned video job is missing consent, model or parameters")
+	}
+	if animate && payload.Conditioned.HasNativeSettings() {
+		generationScratch, err = payload.Conditioned.GenerationRequest().ScratchBytes()
+		if err != nil {
+			return jobs.Result{}, err
+		}
 	}
 
 	root, err := h.store.ReservationRoot(ctx)
@@ -235,7 +287,7 @@ func (h videoJobs) run(ctx context.Context, job jobs.Job, emit func(int, string)
 		inputBudget += inputLimit
 	}
 	attemptID := uuid.NewString()
-	lease, err := h.reserve(ctx, "image-tools:"+job.Operation, job.ID+"/attempt/"+attemptID, root, inputBudget+outputBudget)
+	lease, err := h.reserve(ctx, "image-tools:"+job.Operation, job.ID+"/attempt/"+attemptID, root, inputBudget+outputBudget+generationScratch)
 	if err != nil {
 		return jobs.Result{}, err
 	}
@@ -307,6 +359,7 @@ func (h videoJobs) run(ctx context.Context, job jobs.Job, emit func(int, string)
 	var readModel models.Model
 	var ocrCPUAfterOOM, modeledCPUAfterOOM bool
 	var sourceFrames, comparisonFrames int
+	var nativeTiming video.NativeProcessTiming
 	inferenceCtx := workCtx
 	var deviceSelectionStarted, renderStarted time.Time
 	prepare := func() (context.Context, error) {
@@ -317,7 +370,8 @@ func (h videoJobs) run(ctx context.Context, job jobs.Job, emit func(int, string)
 			return nil, err
 		}
 		renderStarted = time.Now()
-		inferenceCtx = ctx
+		inferenceCtx = video.WithNativeProcessTiming(ctx, &nativeTiming)
+		inferenceCtx = video.WithNativeProgress(inferenceCtx, func(message string) { emit(50, message) })
 		emit(50, "Rendering modeled video")
 		return ctx, nil
 	}
@@ -411,6 +465,20 @@ func (h videoJobs) run(ctx context.Context, job jobs.Job, emit func(int, string)
 				}
 				return tools.SegmentClip(runCtx, input, output, *payload.Segment, original, worker)
 			})
+		} else if deblur {
+			if err := payload.Deblur.ValidateSource(original); err != nil {
+				return jobs.Result{}, err
+			}
+			if _, err := prepare(); err != nil {
+				return jobs.Result{}, err
+			}
+			info, modeledCPUAfterOOM, runErr = renderModeledClipWithFallback(inferenceCtx, output, func(runCtx context.Context) (video.Info, error) {
+				worker, err := h.modeled.Engine.ClipModelWorker(runCtx, h.modeled.Python, "", ai.ClipWorkerParams{})
+				if err != nil {
+					return video.Info{}, err
+				}
+				return tools.TransformFramesBounded(runCtx, input, output, payload.Deblur.FPS, 96, worker)
+			})
 		} else if readText {
 			emit(40, "Reading text from selected frames")
 			readModel, runErr = h.recognition.OCRModel(workCtx)
@@ -471,8 +539,8 @@ func (h videoJobs) run(ctx context.Context, job jobs.Job, emit func(int, string)
 		return jobs.Result{}, runErr
 	}
 	renderFinished := time.Now()
-	if err := ai.ReleaseClipGPU(inferenceCtx); err != nil {
-		return jobs.Result{}, fmt.Errorf("release clip GPU before review: %w", err)
+	if err := ai.ReleaseClipInference(inferenceCtx); err != nil {
+		return jobs.Result{}, fmt.Errorf("release clip inference before review: %w", err)
 	}
 	outputReviewStarted := time.Now()
 	if !analyze {
@@ -541,6 +609,15 @@ func (h videoJobs) run(ctx context.Context, job jobs.Job, emit func(int, string)
 		meta["clip_device_selection_ms"] = strconv.FormatInt(renderStarted.Sub(deviceSelectionStarted).Milliseconds(), 10)
 		meta["clip_render_ms"] = strconv.FormatInt(renderFinished.Sub(renderStarted).Milliseconds(), 10)
 		meta["clip_output_review_ms"] = strconv.FormatInt(outputReviewFinished.Sub(outputReviewStarted).Milliseconds(), 10)
+	}
+	if nativeTiming.Recorded {
+		meta["native_worker_elapsed_ms"] = strconv.FormatInt(nativeTiming.Elapsed.Milliseconds(), 10)
+		meta["native_worker_user_cpu_ms"] = strconv.FormatInt(nativeTiming.UserCPU.Milliseconds(), 10)
+		meta["native_worker_system_cpu_ms"] = strconv.FormatInt(nativeTiming.SystemCPU.Milliseconds(), 10)
+		if nativeTiming.PeakRSSMeasured {
+			meta["process_peak_rss_bytes"] = strconv.FormatInt(nativeTiming.PeakRSSBytes, 10)
+			meta["process_peak_rss_source"] = "child_wait4_rusage_maxrss"
+		}
 	}
 	if modeledCPUAfterOOM {
 		meta["modeled_cpu_retry"] = "gpu_out_of_memory"
@@ -616,13 +693,19 @@ func (h videoJobs) renderConditioned(ctx context.Context, tools video.Tools, ope
 	if operation == video.AnimateOperation {
 		stillPath = input
 	}
+	if err := h.gate.RecordConsent(ctx, operation, safety.OpWeight(operation), "local conditioned video generation"); err != nil {
+		return video.Info{}, err
+	}
+	if stillPath != "" {
+		info, handled, err := h.modeled.Engine.GenerateStillClip(ctx, tools, request, input, filepath.Dir(output), output)
+		if handled || err != nil {
+			return info, err
+		}
+	}
 	worker, err := h.modeled.Engine.ClipModelWorker(ctx, h.modeled.Python, stillPath, ai.ClipWorkerParams{
 		Prompt: request.Prompt, NegativePrompt: request.NegativePrompt, Seed: request.Seed,
 	})
 	if err != nil {
-		return video.Info{}, err
-	}
-	if err := h.gate.RecordConsent(ctx, operation, safety.OpWeight(operation), "local conditioned video generation"); err != nil {
 		return video.Info{}, err
 	}
 	if stillPath != "" {
@@ -645,7 +728,7 @@ func inspectAnimationStill(src io.Reader) error {
 	}
 	short, long := min(image.Width, image.Height), max(image.Width, image.Height)
 	if short < 128 || long > 1920 || short*480 < long*128 {
-		return errors.New("the first frame must be between 128 and 1920 pixels per edge and fit the VACE canvas")
+		return errors.New("the first frame must be between 128 and 1920 pixels per edge and fit the supported animation canvas")
 	}
 	return nil
 }
@@ -694,6 +777,13 @@ func (h videoJobs) submit(queue retainedJobQueue, operation string) http.Handler
 		if err != nil {
 			httpx.WriteError(w, status, httpx.CodeInvalidRequest, err.Error())
 			return
+		}
+		if payload.Conditioned != nil {
+			profile := h.modeled.Profiles[operation]
+			if _, err := h.modeled.Engine.ConditionedVideoRequirements(r.Context(), profile.ModelID, operation, *payload.Conditioned); err != nil {
+				httpx.WriteError(w, http.StatusUnprocessableEntity, httpx.CodeInvalidRequest, err.Error())
+				return
+			}
 		}
 
 		if operation == video.AnalyzeOperation {
@@ -859,12 +949,7 @@ func (h videoJobs) submit(queue retainedJobQueue, operation string) http.Handler
 				return
 			}
 		}
-		timeoutSeconds := 300
-		if payload.Edit.Deblur || requiresModel || operation == video.OCROperation {
-			// Full-HD deconvolution takes several seconds per second of
-			// footage on CPU, with a second factor of two at 60 fps.
-			timeoutSeconds = 900
-		}
+		timeoutSeconds := videoExecutionTimeout(operation, payload.Edit.Deblur || requiresModel || operation == video.OCROperation, h.gate != nil && h.gate.Policy().RequiresMinorReview(operation))
 		job, err := queue.Submit(ctx, jobs.Spec{
 			Operation: operation, Lane: jobs.LaneCPU,
 			Payload: payloadJSON, ClientOperationID: id,
@@ -880,6 +965,19 @@ func (h videoJobs) submit(queue retainedJobQueue, operation string) http.Handler
 		}
 		respondRetainedJob(w, job)
 	}
+}
+
+// videoExecutionTimeout accounts for review as well as rendering. The 720p
+// CPU NAFNet experiment took over 12 seconds per frame, making the old 15-minute
+// deadline shorter than a valid 96-frame modeled-deblur request.
+func videoExecutionTimeout(operation string, slowRender, review bool) int {
+	if review || operation == video.DeblurOperation {
+		return videoReviewedTimeoutSeconds
+	}
+	if slowRender {
+		return 900
+	}
+	return 300
 }
 
 func decodeVideoParams(raw []byte, edit any) error {

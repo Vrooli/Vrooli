@@ -32,9 +32,9 @@ import (
 // A different revision or source hashes to a different directory, so leftovers
 // are never mixed across identities.
 //
-// Ownership is in-process: a directory is owned while an Acquire (or a sweep)
-// holds it in the registry below. Anything else with the staging prefix is a
-// leftover; internal/modelstorage decides when a leftover is abandoned.
+// Ownership combines the in-process registry with a cross-process lock. A
+// process crash releases its lock; internal/modelstorage decides when an
+// unlocked leftover is old enough to reclaim.
 
 // StagingDirName is the data-root directory holding all acquisition staging.
 const StagingDirName = "staging"
@@ -53,25 +53,41 @@ var ErrStageBusy = errors.New("fetch: staging directory is owned by another acqu
 
 var stageRegistry = struct {
 	mu   sync.Mutex
-	held map[string]struct{}
-}{held: map[string]struct{}{}}
+	held map[string]func()
+}{held: map[string]func(){}}
 
 // HoldStage marks path as owned. It reports false when it is already owned.
 func HoldStage(path string) bool {
+	ok, _ := tryHoldStage(path)
+	return ok
+}
+
+func tryHoldStage(path string) (bool, error) {
 	path = filepath.Clean(path)
 	stageRegistry.mu.Lock()
 	defer stageRegistry.mu.Unlock()
 	if _, taken := stageRegistry.held[path]; taken {
-		return false
+		return false, nil
 	}
-	stageRegistry.held[path] = struct{}{}
-	return true
+	unlock, ok, err := tryStageFileLock(path, true)
+	if err != nil {
+		return false, err
+	}
+	if !ok {
+		return false, nil
+	}
+	stageRegistry.held[path] = unlock
+	return true, nil
 }
 
 // ReleaseStage ends ownership taken by HoldStage.
 func ReleaseStage(path string) {
 	stageRegistry.mu.Lock()
-	delete(stageRegistry.held, filepath.Clean(path))
+	path = filepath.Clean(path)
+	if unlock, ok := stageRegistry.held[path]; ok {
+		unlock()
+		delete(stageRegistry.held, path)
+	}
 	stageRegistry.mu.Unlock()
 }
 
@@ -79,8 +95,19 @@ func ReleaseStage(path string) {
 func StageHeld(path string) bool {
 	stageRegistry.mu.Lock()
 	defer stageRegistry.mu.Unlock()
-	_, held := stageRegistry.held[filepath.Clean(path)]
-	return held
+	path = filepath.Clean(path)
+	if _, held := stageRegistry.held[path]; held {
+		return true
+	}
+	unlock, acquired, err := tryStageFileLock(path, false)
+	if errors.Is(err, os.ErrNotExist) {
+		return false
+	}
+	if err != nil || !acquired {
+		return true
+	}
+	unlock()
+	return false
 }
 
 // stageIdentity is every input that decides which bytes a fetch produces.
@@ -136,7 +163,14 @@ func IsPreviousName(name string) bool { return strings.HasSuffix(name, PreviousS
 // writing together with whether leftovers from an earlier attempt were found.
 func claimStage(ctx context.Context, root, destination string, source Source) (stage string, resumed bool, err error) {
 	stage = StageDir(root, destination, source)
-	for !HoldStage(stage) {
+	for {
+		held, lockErr := tryHoldStage(stage)
+		if lockErr != nil {
+			return "", false, fmt.Errorf("fetch: lock staging %s: %w", stage, lockErr)
+		}
+		if held {
+			break
+		}
 		select {
 		case <-ctx.Done():
 			return "", false, fmt.Errorf("%w: %s: %w", ErrStageBusy, stage, ctx.Err())

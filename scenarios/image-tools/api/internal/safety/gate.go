@@ -92,10 +92,14 @@ func (g *Gate) ReviewerHealth() ReviewHealth {
 // the submit edge can answer 503 rather than pretending a policy refusal. In
 // shadow mode the verdict is recorded but Allowed stays true.
 func (g *Gate) ReviewMinor(ctx context.Context, op string, images [][]byte) Decision {
+	return g.reviewMinorWith(ctx, op, images, g.minor)
+}
+
+func (g *Gate) reviewMinorWith(ctx context.Context, op string, images [][]byte, reviewer MinorReviewer) Decision {
 	if !g.policy.RequiresMinorReview(op) {
 		return Decision{Allowed: true}
 	}
-	if g.minor == nil {
+	if reviewer == nil {
 		return Decision{
 			Allowed:            false,
 			Unavailable:        true,
@@ -105,7 +109,7 @@ func (g *Gate) ReviewMinor(ctx context.Context, op string, images [][]byte) Deci
 			RecoveryHint:       "set " + MinorSafetyEnv + " to a program implementing the documented JSON review contract",
 		}
 	}
-	verdict, err := g.minor.Review(ctx, images)
+	verdict, err := reviewer.Review(ctx, images)
 	if err != nil {
 		var missing *MissingWeightsError
 		reason := ReasonReviewerUnavailable
@@ -122,6 +126,10 @@ func (g *Gate) ReviewMinor(ctx context.Context, op string, images [][]byte) Deci
 		}
 	}
 	verdict.Normalize()
+	if verdict.Action != ActionAllow && verdict.Action != ActionFlag && verdict.Action != ActionRefuse {
+		return Decision{Allowed: false, Unavailable: true, RequireMinorReview: true,
+			ReasonCode: ReasonReviewerInvalid, Reason: "the minor-safety reviewer returned an invalid action"}
+	}
 	if verdict.Refuses() {
 		detail := strings.TrimSpace(verdict.Detail)
 		if detail == "" {

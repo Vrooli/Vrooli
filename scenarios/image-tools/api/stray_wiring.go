@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 	internaladapters "image-tools/internal/adapters"
 	internalmodels "image-tools/internal/models"
 	"image-tools/internal/modelstray"
@@ -13,9 +14,10 @@ import (
 // receipts: it sees seed and custom models and adapters, which of them have a
 // receipt and where, and records a receipt in place when adopting files that
 // already sit at a catalog entry's managed location.
-func newStrayScanner(root string, models *internalmodels.Installer, adapters *internaladapters.Installer) (*modelstray.Scanner, error) {
+func newStrayScanner(root string, models *internalmodels.Installer, adapters *internaladapters.Installer, disk sharedcapacity.DiskJobAdmitter) (*modelstray.Scanner, error) {
 	return modelstray.New(modelstray.Config{
 		Root: root,
+		Disk: disk,
 		Entries: func(ctx context.Context) ([]modelstray.Entry, error) {
 			var out []modelstray.Entry
 			catalog := models.Reg.Models()

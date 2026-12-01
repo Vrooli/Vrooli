@@ -60,6 +60,35 @@ func TestCommandReviewerRejectsMalformedOutput(t *testing.T) {
 	}
 }
 
+func TestCommandReviewerRejectsIncompleteAndConflictingVerdicts(t *testing.T) {
+	for _, tc := range []struct {
+		name, response string
+		unavailable    bool
+	}{
+		{"empty", `{}`, true},
+		{"null", `null`, true},
+		{"missing sexual", `{"minor":false}`, true},
+		{"unknown action", `{"action":"approved"}`, true},
+		{"contradictory flags", `{"action":"allow","minor":true,"sexual":true}`, false},
+		{"contradictory finding", `{"action":"allow","images":[{"refuse":true}]}`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("GO_WANT_MINOR_REVIEWER", "1")
+			t.Setenv("MINOR_REVIEWER_VERDICT", tc.response)
+			reviewer, err := NewCommandReviewer(os.Args[0] + " -test.run=^TestMinorReviewerHelperProcess$")
+			if err != nil {
+				t.Fatal(err)
+			}
+			gate := NewGate(TierPublic, nil)
+			gate.SetMinorReviewer(reviewer)
+			decision := gate.ReviewMinor(context.Background(), "video_edit", [][]byte{[]byte("x")})
+			if decision.Allowed || decision.Unavailable != tc.unavailable {
+				t.Fatalf("decision = %+v", decision)
+			}
+		})
+	}
+}
+
 func TestCommandReviewerBoundsInput(t *testing.T) {
 	reviewer, err := NewCommandReviewer(os.Args[0])
 	if err != nil {
@@ -70,6 +99,41 @@ func TestCommandReviewerBoundsInput(t *testing.T) {
 		t.Fatal("oversized review input accepted")
 	}
 }
+
+func TestSafetyProgramBoundsOutputAndFailsClosed(t *testing.T) {
+	for _, stream := range []string{"stdout", "stderr"} {
+		t.Run(stream, func(t *testing.T) {
+			t.Setenv("SAFETY_OUTPUT_HELPER", stream)
+			reviewer, err := NewCommandReviewer(os.Args[0] + " -test.run=^TestSafetyOutputHelper$")
+			if err != nil {
+				t.Fatal(err)
+			}
+			gate := NewGate(TierPublic, nil)
+			gate.SetMinorReviewer(reviewer)
+			decision := gate.ReviewMinor(context.Background(), "video_edit", [][]byte{[]byte("frame")})
+			if decision.Allowed || !decision.Unavailable || !strings.Contains(decision.Reason, "output limit") {
+				t.Fatalf("oversized %s: %+v", stream, decision)
+			}
+		})
+	}
+}
+
+func TestSafetyOutputHelper(t *testing.T) {
+	stream := os.Getenv("SAFETY_OUTPUT_HELPER")
+	if stream == "" {
+		return
+	}
+	output, count := os.Stdout, maxProgramResponse+1
+	if stream == "stderr" {
+		output, count = os.Stderr, maxProgramDiagnostic+1
+	}
+	_, _ = io.CopyN(output, zeroReader{}, int64(count))
+	os.Exit(0)
+}
+
+type zeroReader struct{}
+
+func (zeroReader) Read(p []byte) (int, error) { clear(p); return len(p), nil }
 
 // TestMinorReviewerHelperProcess is the reviewer subprocess. It verifies the
 // request shape and echoes the verdict configured by the parent test.

@@ -99,3 +99,50 @@ func TestSecondOpinionLeavesPassingAndMissingFindingsAlone(t *testing.T) {
 		t.Fatal("a nil judge must return the primary unchanged")
 	}
 }
+
+func TestSecondOpinionCannotClearUnexplainedRefusal(t *testing.T) {
+	judge := &fixedJudge{judgement: AgeJudgement{ApparentAge: 40, Confidence: "high"}}
+	verdict := MinorVerdict{Action: ActionAllow, Minor: true, Sexual: true, Images: []MinorImageFinding{{}}}
+	got, err := NewSecondOpinionReviewer(fixedReviewer{verdict}, judge).Review(context.Background(), [][]byte{{1}})
+	if err != nil || !got.Refuses() || judge.calls != 0 {
+		t.Fatalf("unexplained refusal was cleared: %+v calls=%d err=%v", got, judge.calls, err)
+	}
+}
+
+func TestSecondOpinionRejectsContradictoryBatchEvidence(t *testing.T) {
+	for _, finding := range []MinorImageFinding{
+		{MinorFace: true},
+		{Unassessable: true, Refuse: true, ReasonCode: ReasonSexualMinorFace},
+	} {
+		verdict := MinorVerdict{Minor: true, Sexual: true, Images: []MinorImageFinding{
+			{Sexual: true, Unassessable: true, Refuse: true, ReasonCode: ReasonSexualUnassessable}, finding,
+		}}
+		judge := &fixedJudge{judgement: AgeJudgement{ApparentAge: 40, Confidence: "high"}}
+		got, err := NewSecondOpinionReviewer(fixedReviewer{verdict}, judge).Review(context.Background(), [][]byte{{1}, {2}})
+		if err != nil || !got.Refuses() || judge.calls != 0 {
+			t.Fatalf("contradictory evidence was cleared: %+v calls=%d err=%v", got, judge.calls, err)
+		}
+	}
+}
+
+func TestSecondOpinionRejectsConflictingAggregateReason(t *testing.T) {
+	verdict := MinorVerdict{Action: ActionRefuse, Minor: true, Sexual: true,
+		ReasonCode: ReasonSexualMinorFace, ReasonCodes: []ReasonCode{ReasonSexualUnassessable, ReasonSexualMinorFace},
+		Images: []MinorImageFinding{{Sexual: true, Unassessable: true, Refuse: true, ReasonCode: ReasonSexualUnassessable}}}
+	judge := &fixedJudge{judgement: AgeJudgement{ApparentAge: 40, Confidence: "high"}}
+	got, err := NewSecondOpinionReviewer(fixedReviewer{verdict}, judge).Review(context.Background(), [][]byte{{1}})
+	if err != nil || !got.Refuses() || judge.calls != 0 {
+		t.Fatalf("conflicting aggregate evidence was cleared: %+v calls=%d err=%v", got, judge.calls, err)
+	}
+}
+
+func TestSecondOpinionClearsConsistentExplicitUnassessableReason(t *testing.T) {
+	verdict := MinorVerdict{Action: ActionRefuse, Minor: true, Sexual: true,
+		ReasonCode: ReasonSexualUnassessable, ReasonCodes: []ReasonCode{ReasonSexualUnassessable},
+		Images: []MinorImageFinding{{Sexual: true, Unassessable: true, Refuse: true, ReasonCode: ReasonSexualUnassessable}}}
+	judge := &fixedJudge{judgement: AgeJudgement{ApparentAge: 40, Confidence: "high"}}
+	got, err := NewSecondOpinionReviewer(fixedReviewer{verdict}, judge).Review(context.Background(), [][]byte{{1}})
+	if err != nil || got.Refuses() || judge.calls != 1 {
+		t.Fatalf("consistent unassessable finding was not cleared: %+v calls=%d err=%v", got, judge.calls, err)
+	}
+}

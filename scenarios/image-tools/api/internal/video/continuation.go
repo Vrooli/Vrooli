@@ -19,6 +19,18 @@ type Continuation struct {
 	FPS            int    `json:"fps"`
 	Seed           uint32 `json:"seed"`
 	Consent        bool   `json:"consent_affirmed"`
+	Width          int    `json:"width,omitempty"`
+	Height         int    `json:"height,omitempty"`
+	Frames         int    `json:"frames,omitempty"`
+	Steps          int    `json:"steps,omitempty"`
+}
+
+func (c Continuation) HasNativeSettings() bool {
+	return c.Width != 0 || c.Height != 0 || c.Frames != 0 || c.Steps != 0
+}
+
+func (c Continuation) GenerationRequest() GenerationRequest {
+	return GenerationRequest{Prompt: c.Prompt, NegativePrompt: c.NegativePrompt, FPS: c.FPS, Seed: c.Seed, Width: c.Width, Height: c.Height, Frames: c.Frames, Steps: c.Steps}
 }
 
 func (c Continuation) Validate() error {

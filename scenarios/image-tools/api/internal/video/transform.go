@@ -26,6 +26,15 @@ func (t Tools) TransformFrames(ctx context.Context, input, output string, fps in
 	return t.transformFrames(ctx, input, output, fps, clipBatch{}, worker)
 }
 
+// TransformFramesBounded limits the actual decoded frames without buffering the
+// clip, even when container duration metadata is inaccurate.
+func (t Tools) TransformFramesBounded(ctx context.Context, input, output string, fps, maxFrames int, worker func(context.Context) *exec.Cmd) (Info, error) {
+	if maxFrames < 1 || maxFrames > maxStreamFrames {
+		return Info{}, errors.New("invalid video streaming frame limit")
+	}
+	return t.transformFrames(ctx, input, output, fps, clipBatch{maxFrames: maxFrames}, worker)
+}
+
 // TransformFramesWithLookahead lets a streaming worker wait for the next
 // input frame before emitting its current output. Closing input flushes the tail.
 func (t Tools) TransformFramesWithLookahead(ctx context.Context, input, output string, fps int, worker func(context.Context) *exec.Cmd) (Info, error) {
@@ -43,6 +52,7 @@ func (t Tools) TransformClipBatch(ctx context.Context, input, output string, fps
 
 type clipBatch struct {
 	limit        int
+	maxFrames    int
 	appendFrames int
 	lookahead    int
 	mute         bool
@@ -79,8 +89,8 @@ func (t Tools) transformFrames(ctx context.Context, input, output string, fps in
 	defer cancel()
 	filter := fmt.Sprintf("fps=%d,pad=ceil(iw/2)*2:ceil(ih/2)*2", fps)
 	processor := worker(ctx)
-	var workerLog bytes.Buffer
-	processor.Stderr = &limitedBuffer{buffer: &workerLog, remaining: 4096}
+	var workerLog processLogTail
+	processor.Stderr = &workerLog
 	requests, err := processor.StdinPipe()
 	if err != nil {
 		return Info{}, err
@@ -156,6 +166,9 @@ func (t Tools) transformFrames(ctx context.Context, input, output string, fps in
 			return err
 		}
 		sent++
+		if batch.maxFrames > 0 && sent > batch.maxFrames {
+			return fmt.Errorf("this clip profile accepts at most %d frames at the requested frame rate", batch.maxFrames)
+		}
 		if batch.limit > 0 && sent > batch.limit {
 			return fmt.Errorf("this clip profile accepts at most %d frames at the requested frame rate", batch.limit)
 		}
@@ -199,14 +212,14 @@ func (t Tools) transformFrames(ctx context.Context, input, output string, fps in
 		cancel()
 		_ = processor.Wait()
 		_ = encoder.Wait()
-		return Info{}, fmt.Errorf("transform frames: %w (worker: %s; encoder: %s)", err, workerLog.String(), encoderLog.String())
+		return Info{}, fmt.Errorf("transform frames: %w (worker: %s; encoder: %s)", err, string(workerLog), encoderLog.String())
 	}
 	var extra [1]byte
 	if _, err := io.ReadFull(responses, extra[:]); !errors.Is(err, io.EOF) {
 		return Info{}, errors.New("worker emitted excess or unreadable output")
 	}
 	if err := processor.Wait(); err != nil {
-		return Info{}, fmt.Errorf("frame worker failed: %w: %s", err, workerLog.String())
+		return Info{}, fmt.Errorf("frame worker failed: %w: %s", err, string(workerLog))
 	}
 
 	if err := encodeInput.Close(); err != nil {

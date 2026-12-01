@@ -843,8 +843,12 @@ func main() {
 	if err != nil {
 		log.Fatalf("ai engine init failed: %v", err)
 	}
+	videoReviewRAM, err := opsH.VideoReviewRAMBytes(os.Getenv("IMAGE_TOOLS_VIDEO_REVIEW_RAM_MIB"))
+	if err != nil {
+		log.Fatalf("IMAGE_TOOLS_VIDEO_REVIEW_RAM_MIB: %v", err)
+	}
 	clipModels := &opsH.ModeledClips{Engine: aiEngine, Profiles: make(map[string]internalai.ClipModelProfile), Python: pythonInterpreter, Gate: safetyGate,
-		MaintenanceFile: computeMaintenanceFile, AdmitOCRGPU: aiEngine.AdmitClipOCRGPU}
+		MaintenanceFile: computeMaintenanceFile, AdmitOCRGPU: aiEngine.AdmitClipOCRGPU, ReviewRAMBytes: videoReviewRAM}
 	for operation, setting := range map[string]string{
 		video.FaceSwapOperation:   "IMAGE_TOOLS_VIDEO_FACE_PROFILE",
 		video.AppearanceOperation: "IMAGE_TOOLS_VIDEO_APPEARANCE_PROFILE",
@@ -852,6 +856,7 @@ func main() {
 		video.ContinueOperation:   "IMAGE_TOOLS_VIDEO_CONTINUATION_PROFILE",
 		video.AnimateOperation:    "IMAGE_TOOLS_IMAGE_TO_VIDEO_PROFILE",
 		video.SegmentOperation:    "IMAGE_TOOLS_VIDEO_SEGMENT_PROFILE",
+		video.DeblurOperation:     "IMAGE_TOOLS_VIDEO_DEBLUR_PROFILE",
 	} {
 		raw := strings.TrimSpace(os.Getenv(setting))
 		if raw == "" {
@@ -923,10 +928,15 @@ func main() {
 		CapacityManagedGPU: aiEngine.CapacityManagedGPU(),
 	}
 
-	strayScanner, err := newStrayScanner(modelsRoot, installer, adapterInstaller)
+	strayScanner, err := newStrayScanner(modelsRoot, installer, adapterInstaller, imageCapacity)
 	if err != nil {
 		log.Fatalf("model containment scan init failed: %v", err)
 	}
+	go func() {
+		if err := strayScanner.RecoverPreviousBootAdoptions(jobCtx); err != nil {
+			log.Printf("model adoption recovery incomplete: %v", err)
+		}
+	}()
 	srv := server.New(
 		server.Deps{Clock: schedule.System(), Logger: log.Default()},
 		healthH.Module(db, "image-tools-api", "1.0.0", healthModelRuntime),

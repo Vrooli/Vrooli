@@ -61,7 +61,7 @@ func TestTransformFramesPreservesAudioAndRejectsPartialWorker(t *testing.T) {
 	if log, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("fixture: %v: %s", err, log)
 	}
-	for _, mode := range []string{"echo", "lookahead", "partial", "extra", "stall", "batch", "batch-limit"} {
+	for _, mode := range []string{"echo", "lookahead", "partial", "extra", "stall", "batch", "batch-limit", "stream-limit", "diagnostic"} {
 		t.Run(mode, func(t *testing.T) {
 			output := filepath.Join(dir, mode+".mp4")
 			jobCtx := ctx
@@ -72,7 +72,11 @@ func TestTransformFramesPreservesAudioAndRejectsPartialWorker(t *testing.T) {
 			}
 			worker := func(ctx context.Context) *exec.Cmd {
 				cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestFrameWorker$")
-				cmd.Env = append(os.Environ(), "VROOLI_TEST_FRAME_WORKER="+mode)
+				workerMode := mode
+				if mode == "stream-limit" {
+					workerMode = "echo"
+				}
+				cmd.Env = append(os.Environ(), "VROOLI_TEST_FRAME_WORKER="+workerMode)
 				return cmd
 			}
 			var result Info
@@ -84,6 +88,8 @@ func TestTransformFramesPreservesAudioAndRejectsPartialWorker(t *testing.T) {
 				result, err = tools.TransformClipBatch(jobCtx, input, output, 12, 25, worker)
 			case "batch-limit":
 				result, err = tools.TransformClipBatch(jobCtx, input, output, 12, 23, worker)
+			case "stream-limit":
+				result, err = tools.TransformFramesBounded(jobCtx, input, output, 12, 23, worker)
 			default:
 				result, err = tools.TransformFrames(jobCtx, input, output, 12, worker)
 			}
@@ -96,6 +102,9 @@ func TestTransformFramesPreservesAudioAndRejectsPartialWorker(t *testing.T) {
 			}
 			if err == nil {
 				t.Fatal("worker protocol violation was accepted")
+			}
+			if mode == "diagnostic" && !strings.Contains(err.Error(), "terminal worker diagnostic") {
+				t.Fatalf("terminal worker diagnostic was lost: %v", err)
 			}
 			if mode == "stall" && jobCtx.Err() != context.DeadlineExceeded {
 				t.Fatalf("expected the stall to end at the deadline: %v", err)
@@ -114,6 +123,10 @@ func TestFrameWorker(t *testing.T) {
 	}
 	if mode == "stall" {
 		time.Sleep(time.Minute)
+	}
+	if mode == "diagnostic" {
+		_, _ = os.Stderr.WriteString(strings.Repeat("warning ", 1024) + "terminal worker diagnostic\n")
+		os.Exit(2)
 	}
 	var last []byte
 	var batched [][]byte

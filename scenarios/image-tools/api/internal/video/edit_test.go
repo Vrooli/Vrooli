@@ -5,12 +5,16 @@ import (
 	"context"
 	"image/png"
 	"math"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"image-tools/internal/ops"
 )
 
 func TestRenderTrimScaleRestoreAndExtend(t *testing.T) {
@@ -120,7 +124,7 @@ func TestRenderKeepsDelayedAudioAlignedAfterTrim(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	dir := t.TempDir()
-	source, output := filepath.Join(dir, "delayed.mp4"), filepath.Join(dir, "trimmed.mp4")
+	source := filepath.Join(dir, "delayed.mp4")
 	cmd := exec.CommandContext(ctx, tools.ffmpeg, "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=160x90:r=24",
 		"-itsoffset", "1", "-f", "lavfi", "-i", "sine=frequency=440", "-t", "3", "-c:v", "libx264", "-threads:v", "2", "-c:a", "aac", source)
 	if log, err := cmd.CombinedOutput(); err != nil {
@@ -130,26 +134,86 @@ func TestRenderKeepsDelayedAudioAlignedAfterTrim(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tools.Render(ctx, source, output, Edit{StartMS: 500, EndMS: 2500}, info); err != nil {
-		t.Fatal(err)
+	for _, tc := range []struct {
+		name string
+		edit Edit
+	}{
+		{"plain", Edit{StartMS: 500, EndMS: 2500}},
+		{"frame-operation", Edit{StartMS: 500, EndMS: 2500, FPS: 24, FrameOperations: []FrameOperation{{Operation: "flip", Params: ops.Params{Axis: "horizontal"}}}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			output := filepath.Join(dir, tc.name+".mp4")
+			if _, err := tools.Render(ctx, source, output, tc.edit, info); err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.CommandContext(ctx, tools.ffmpeg, "-v", "info", "-i", output, "-af", "silencedetect=n=-45dB:d=0.2", "-vn", "-f", "null", "-")
+			log, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("detect silence: %v: %s", err, log)
+			}
+			if !strings.Contains(string(log), "silence_start: 0") {
+				t.Fatalf("trim moved delayed audio to the beginning: %s", log)
+			}
+			_, after, found := strings.Cut(string(log), "silence_end: ")
+			if !found {
+				t.Fatalf("output lacks the delayed tone: %s", log)
+			}
+			end, _, _ := strings.Cut(after, " ")
+			value, err := strconv.ParseFloat(end, 64)
+			if err != nil || value < 0.47 || value > 0.53 {
+				t.Fatalf("delayed audio should begin after 500 ms, silence_end=%q", end)
+			}
+		})
 	}
-	cmd = exec.CommandContext(ctx, tools.ffmpeg, "-v", "info", "-i", output, "-af", "silencedetect=n=-45dB:d=0.2", "-vn", "-f", "null", "-")
-	log, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("detect silence: %v: %s", err, log)
-	}
-	if !strings.Contains(string(log), "silence_start: 0") {
-		t.Fatalf("trim moved delayed audio to the beginning: %s", log)
-	}
-	_, after, found := strings.Cut(string(log), "silence_end: ")
-	if !found {
-		t.Fatalf("output lacks the delayed tone: %s", log)
-	}
-	end, _, _ := strings.Cut(after, " ")
-	value, err := strconv.ParseFloat(end, 64)
-	if err != nil || value < 0.47 || value > 0.53 {
-		t.Fatalf("delayed audio should begin after 500 ms, silence_end=%q", end)
-	}
+	t.Run("model-worker", func(t *testing.T) {
+		output := filepath.Join(dir, "model-worker.mp4")
+		worker := func(ctx context.Context) *exec.Cmd {
+			cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestFrameWorker$")
+			cmd.Env = append(os.Environ(), "VROOLI_TEST_FRAME_WORKER=echo")
+			return cmd
+		}
+		if _, err := tools.TransformFrames(ctx, source, output, 24, worker); err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.CommandContext(ctx, tools.ffmpeg, "-v", "info", "-i", output, "-af", "silencedetect=n=-45dB:d=0.2", "-vn", "-f", "null", "-")
+		log, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("detect silence: %v: %s", err, log)
+		}
+		if !strings.Contains(string(log), "silence_start: 0") {
+			t.Fatalf("worker moved delayed audio to the beginning: %s", log)
+		}
+		_, after, found := strings.Cut(string(log), "silence_end: ")
+		if !found {
+			t.Fatalf("output lacks the delayed tone: %s", log)
+		}
+		end, _, _ := strings.Cut(after, " ")
+		value, err := strconv.ParseFloat(end, 64)
+		if err != nil || value < 0.97 || value > 1.03 {
+			t.Fatalf("delayed audio should begin after 1 s, silence_end=%q", end)
+		}
+	})
+	t.Run("join", func(t *testing.T) {
+		output := filepath.Join(dir, "joined.mp4")
+		if _, err := tools.JoinClips(ctx, source, source, output, Join{Width: 160, Height: 90, FPS: 24}, info, info); err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.CommandContext(ctx, tools.ffmpeg, "-v", "info", "-i", output, "-af", "silencedetect=n=-45dB:d=0.2", "-vn", "-f", "null", "-")
+		log, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("detect silence: %v: %s", err, log)
+		}
+		matches := regexp.MustCompile(`silence_end: ([0-9.]+)`).FindAllStringSubmatch(string(log), -1)
+		if len(matches) != 2 {
+			t.Fatalf("expected a delayed tone in each joined segment: %s", log)
+		}
+		for i, want := range []float64{1, 4} {
+			value, err := strconv.ParseFloat(matches[i][1], 64)
+			if err != nil || math.Abs(value-want) > 0.06 {
+				t.Fatalf("joined segment %d tone starts at %q, want %.1f s", i, matches[i][1], want)
+			}
+		}
+	})
 }
 
 func TestReverseVideoAndAudio(t *testing.T) {

@@ -83,6 +83,17 @@ func TestGPUDeviceBindingIsPerProcess(t *testing.T) {
 	}
 }
 
+func TestHeadlessVulkanWorkerUsesProbeEnvironment(t *testing.T) {
+	t.Setenv("DISPLAY", ":invalid")
+	t.Setenv("WAYLAND_DISPLAY", "invalid")
+	ctx := context.WithValue(context.Background(), headlessVulkanKey{}, true)
+	for _, entry := range inferenceCommand(ctx, "realesrgan-ncnn-vulkan").Env {
+		if strings.HasPrefix(entry, "DISPLAY=") || strings.HasPrefix(entry, "WAYLAND_DISPLAY=") {
+			t.Fatalf("headless worker inherited display connection: %s", entry)
+		}
+	}
+}
+
 func TestInferenceCommandUsesOnlyAdmittedGPUBudget(t *testing.T) {
 	t.Setenv("IMAGE_TOOLS_GPU_BUDGET_BYTES", "999999")
 	ctx := context.WithValue(context.Background(), gpuBudgetContextKey{}, int64(6<<30))
@@ -442,7 +453,7 @@ func TestExecProvider_ONNXRuntimeProviderDetailReportsCUDAAvailable(t *testing.T
 func TestDefaultCheckONNXRuntimeProviders(t *testing.T) {
 	dir := t.TempDir()
 	script := filepath.Join(dir, "fake-python")
-	if err := os.WriteFile(script, []byte("#!/bin/sh\nprintf '[\"CPUExecutionProvider\"]\\n'\n"), 0o755); err != nil {
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nprintf 'GPU discovery warning\\n' >&2\nprintf '[\"CPUExecutionProvider\"]\\n'\n"), 0o755); err != nil {
 		t.Fatalf("write fake python: %v", err)
 	}
 
@@ -951,6 +962,7 @@ func TestWarmGPUOOMDoesNotRequestCPUWhenIneligible(t *testing.T) {
 		{"GPU required", true, true, errors.New("CUDA out of memory")},
 		{"no CPU support", false, false, errors.New("CUDA out of memory")},
 		{"unattributed memory", false, true, errors.New("out of memory")},
+		{"unattributed ONNX arena limit", false, true, errors.New("BFCArena::AllocateRawInternal Available memory of 1048576 is smaller than requested bytes of 16777216")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			warm := &fakeWarmRunner{err: tc.failure}

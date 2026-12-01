@@ -3468,6 +3468,21 @@
       "engine": "ai"
     },
     {
+      "id": "video_deblur",
+      "engine": "video",
+      "family": "edit",
+      "mechanism": "infer",
+      "model_operation": "deblur",
+      "summary": "Restore video frames with a configured local image deblur model.",
+      "io": {
+        "inputs": [{"name": "video", "kind": "video", "required": true}],
+        "output": {"kind": "video"}
+      },
+      "requires": {"process": true, "weights": true},
+      "backends": ["onnxruntime"],
+      "consent_weight": "low"
+    },
+    {
       "id": "video_segment",
       "engine": "video",
       "family": "edit",
@@ -3561,13 +3576,13 @@
       "engine": "video",
       "family": "generate",
       "mechanism": "infer",
-      "summary": "Animate an uploaded still image with a local Wan VACE model.",
+      "summary": "Animate an uploaded still image with a local video model.",
       "io": {
         "inputs": [{"name": "image", "kind": "image", "required": true}],
         "output": {"kind": "video"}
       },
       "requires": {"process": true, "weights": true},
-      "backends": ["diffusers"],
+      "backends": ["diffusers", "stable-diffusion.cpp"],
       "consent_weight": "high"
     },
     {

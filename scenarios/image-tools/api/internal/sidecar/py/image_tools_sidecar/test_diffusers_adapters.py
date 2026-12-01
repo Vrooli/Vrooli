@@ -902,6 +902,45 @@ def test_gpu_placement_respects_admitted_budget_and_observed_free():
             raise AssertionError("invalid budget must fail closed")
 
 
+def test_offload_accounts_for_large_component_and_unknown_footprint():
+    class Cuda:
+        @staticmethod
+        def mem_get_info():
+            return (24 * 1024**3, 24 * 1024**3)
+
+    class Torch:
+        cuda = Cuda()
+
+    class Tensor:
+        def numel(self): return 11 * 1024**3
+        def element_size(self): return 1
+
+    class Component:
+        def parameters(self): return iter([Tensor()])
+        def buffers(self): return iter([])
+
+    class Broken:
+        def parameters(self): raise RuntimeError("unknown tensor footprint")
+
+    class Pipe:
+        def __init__(self, component): self.components, self.choice = {"transformer": component}, None
+        def enable_sequential_cpu_offload(self): self.choice = "sequential"
+        def enable_model_cpu_offload(self): self.choice = "model"
+
+    with patch.dict(os.environ, {"IMAGE_TOOLS_GPU_BUDGET_BYTES": str(12 * 1024**3)}):
+        pipe = Pipe(Component())
+        _eq(_diffusers._place_family_pipe(pipe, Torch(), True, True), "sequential_cpu_offload", "large component exceeds grant")
+        _eq(pipe.choice, "sequential", "family streams large component")
+        pipe = Pipe(Component())
+        _diffusers._place_pipe(pipe, Torch(), True, True)
+        _eq(pipe.choice, "sequential", "base pipeline streams large component")
+    with patch.dict(os.environ, {"IMAGE_TOOLS_GPU_BUDGET_BYTES": str(14 * 1024**3)}):
+        pipe = Pipe(Component())
+        _eq(_diffusers._place_family_pipe(pipe, Torch(), True, True), "model_cpu_offload", "component fits grant plus headroom")
+        pipe = Pipe(Broken())
+        _eq(_diffusers._place_family_pipe(pipe, Torch(), True, True), "sequential_cpu_offload", "unknown footprint fails closed")
+
+
 def main() -> int:
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:

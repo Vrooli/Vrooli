@@ -12,6 +12,7 @@ import (
 	"time"
 
 	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
+	"image-tools/internal/capacity"
 	"image-tools/internal/jobs"
 )
 
@@ -64,6 +65,33 @@ func TestPreparedAnalysisUsesDeclaredBudgetAndRetainsClaimsUntilCleanup(t *testi
 	}
 	if lease.releases.Load() != 1 {
 		t.Fatal("cleanup did not release exact claim")
+	}
+}
+
+func TestAnalysisAdmissionHonorsComposedResourceFloor(t *testing.T) {
+	lease := &analysisLease{}
+	service, err := NewService(Config{
+		ModelInstalled: func(string) bool { return true },
+		AcquireCapacity: func(ctx context.Context, request sharedcapacity.Request) (*sharedcapacity.Scope, error) {
+			if request.RAMBytes != 3<<30 || request.CPUMilli != 6000 {
+				t.Fatalf("request=%+v", request)
+			}
+			return sharedcapacity.Maintain(ctx, lease), nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := capacity.WithResourceFloor(context.Background(), 3<<30, 6000)
+	admission, err := service.Admit(ctx, jobs.Job{ID: "video-ocr", Operation: OpOCR})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if admission.Meta["ram_capacity_claim_bytes"] != "3221225472" || admission.Meta["cpu_capacity_milli"] != "6000" {
+		t.Fatalf("metadata=%v", admission.Meta)
+	}
+	if err := admission.Release(context.Background()); err != nil {
+		t.Fatal(err)
 	}
 }
 

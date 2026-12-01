@@ -143,6 +143,8 @@ func (f *HFSnapshotFetcher) SnapshotObserved(ctx context.Context, repo RepoSpec,
 		cmd.Env = modelenv.Apply(envkit.WithOverlay(envkit.Env(os.Environ()), envkit.SameScenario, nil), modelenv.ModeAcquisition)
 	}
 	modelenv.EnsureDirs()
+	output := &boundedCommandOutput{limit: 1 << 20}
+	cmd.Stdout, cmd.Stderr = output, output
 	if err := cmd.Start(); err != nil {
 		return err
 	}
@@ -174,8 +176,6 @@ func (f *HFSnapshotFetcher) SnapshotObserved(ctx context.Context, repo RepoSpec,
 			}
 		}
 	}()
-	output := &boundedCommandOutput{limit: 1 << 20}
-	cmd.Stdout, cmd.Stderr = output, output
 	waitErr := cmd.Wait()
 	cancel()
 	<-watchDone
@@ -187,7 +187,13 @@ func (f *HFSnapshotFetcher) SnapshotObserved(ctx context.Context, repo RepoSpec,
 		return fmt.Errorf("hf snapshot_download %s@%s: %w: %s", repo.RepoID, ShortRev(repo.Revision), waitErr, strings.TrimSpace(output.String()))
 	}
 	if observe != nil {
-		if err := observe(1, 1); err != nil {
+		// The child may finish between polling ticks. Account for the final tree
+		// before publication instead of reporting a synthetic one-byte completion.
+		size, err := directoryBytes(destDir)
+		if err != nil {
+			return fmt.Errorf("hf snapshot final size: %w", err)
+		}
+		if err := observe(size, size); err != nil {
 			return err
 		}
 	}
@@ -203,14 +209,18 @@ type boundedCommandOutput struct {
 func (w *boundedCommandOutput) Write(p []byte) (int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	remaining := w.limit - w.buffer.Len()
-	if remaining > len(p) {
-		remaining = len(p)
+	n := len(p)
+	if w.limit <= 0 {
+		return n, nil
 	}
-	if remaining > 0 {
-		_, _ = w.buffer.Write(p[:remaining])
+	if len(p) >= w.limit {
+		w.buffer.Reset()
+		p = p[len(p)-w.limit:]
+	} else if excess := w.buffer.Len() + len(p) - w.limit; excess > 0 {
+		w.buffer.Next(excess)
 	}
-	return len(p), nil
+	_, _ = w.buffer.Write(p)
+	return n, nil
 }
 
 func (w *boundedCommandOutput) String() string {

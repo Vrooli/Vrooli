@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -65,14 +66,19 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	gate := safety.NewGate(safety.TierPublic, audit)
 	var reviewed, mustReview atomic.Int64
 	gate.SetMinorReviewer(overlayFixtureReviewer{syntheticClipReviewer{}, &reviewed})
-	engine := echoFaceEngine{beforeInference: func() error {
+	selectedAdmission := make(chan string, 1)
+	engine := echoFaceEngine{observeProfile: func(model string) {
+		if model == "alternate-generator" {
+			selectedAdmission <- model
+		}
+	}, beforeInference: func() error {
 		if required := mustReview.Load(); required > 0 && reviewed.Load() != required {
 			return fmt.Errorf("inference prepared with %d reviewed frames; want %d", reviewed.Load(), required)
 		}
 		return nil
 	}}
 	face := &ModeledClips{Engine: engine, Gate: gate, Profiles: map[string]ai.ClipModelProfile{
-		faceClipOperation: {}, video.AppearanceOperation: {}, video.GenerateOperation: {ModelID: "wan-preview"}, video.ContinueOperation: {}, video.AnimateOperation: {}, video.SegmentOperation: {},
+		faceClipOperation: {}, video.AppearanceOperation: {}, video.GenerateOperation: {ModelID: "wan-preview"}, video.ContinueOperation: {}, video.AnimateOperation: {}, video.SegmentOperation: {}, video.DeblurOperation: {},
 	}}
 	var modelSelections, ocrRuns int
 	recognition, err := analysis.NewService(analysis.Config{
@@ -185,6 +191,9 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	}
 	if job.Meta["source_review_frames"] != "48" || job.Meta["output_review_frames"] != "36" {
 		t.Fatalf("incomplete public clip review: %+v", job.Meta)
+	}
+	if job.ExecutionTimeoutSeconds != videoReviewedTimeoutSeconds {
+		t.Fatalf("public clip review timeout = %d", job.ExecutionTimeoutSeconds)
 	}
 	if result := submit(params); result.Code != 202 || result.Header().Get("X-Image-Tools-Job-Id") != id {
 		t.Fatalf("retry: %d %s", result.Code, result.Body.String())
@@ -338,9 +347,13 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	w = httptest.NewRecorder()
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/blobs/"+compared.ResultRef, nil))
 	var comparison video.AnalysisReport
-	zeroDifference := video.FrameComparison{Frames: 48}
+	firstTransition := 1
+	zeroDifference := video.FrameComparison{
+		Frames: 48, MaxAdjacentLumaFrame: &firstTransition,
+		MaxLocalAdjacentLuma: &video.LocalTransition{Frame: 1, Width: 36, Height: 24},
+	}
 	if err := json.Unmarshal(w.Body.Bytes(), &comparison); err != nil || w.Code != http.StatusOK ||
-		len(comparison.Samples) != 0 || comparison.Comparison == nil || *comparison.Comparison != zeroDifference {
+		len(comparison.Samples) != 0 || comparison.Comparison == nil || !reflect.DeepEqual(*comparison.Comparison, zeroDifference) {
 		t.Fatalf("unexpected same-clip comparison: %+v, %s, %v", comparison, w.Body, err)
 	}
 
@@ -496,6 +509,17 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	if out := submitTo(videoSegmentPath, "missing-foreground-point", `{"fps":8,"points":[{"x":0.5,"y":0.5,"negative":true}]}`); out.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("segmentation without foreground: %d %s", out.Code, out.Body.String())
 	}
+	if out := submitTo(videoDeblurPath, "bad-deblur-rate", `{"fps":0}`); out.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("invalid deblur rate: %d %s", out.Code, out.Body.String())
+	}
+	if out := submitTo(videoDeblurPath, "clip-deblur", `{"fps":8}`); out.Code != http.StatusAccepted {
+		t.Fatalf("deblur submission: %d %s", out.Code, out.Body.String())
+	} else {
+		job, err := manager.Wait(ctx, out.Header().Get("X-Image-Tools-Job-Id"))
+		if err != nil || job.State != jobs.StateSucceeded || job.Meta["source_review_frames"] != "48" || job.Meta["output_review_frames"] != "16" {
+			t.Fatalf("deblur review and render: %+v %v", job, err)
+		}
+	}
 
 	if w := submitTo(faceClipPath, "face-clip", `{"fps":12}`); w.Code != http.StatusForbidden {
 		t.Fatalf("unconsented face swap: %d %s", w.Code, w.Body.String())
@@ -566,6 +590,39 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	if w := submitGeneration(strings.Replace(raw, "teal", "pink", 1)); w.Code != http.StatusConflict {
 		t.Fatalf("generation conflict: %d %s", w.Code, w.Body.String())
 	}
+	chosen := strings.Replace(raw, `"prompt"`, `"model_id":"alternate-generator","prompt"`, 1)
+	selectedReq := httptest.NewRequest(http.MethodPost, videoGeneratePath, strings.NewReader(chosen))
+	selectedReq.Header.Set("Content-Type", "application/json")
+	selectedReq.Header.Set("Idempotency-Key", "alternate-generation")
+	selected := httptest.NewRecorder()
+	router.ServeHTTP(selected, selectedReq)
+	if selected.Code != http.StatusAccepted {
+		t.Fatalf("generation model selection: %d %s", selected.Code, selected.Body.String())
+	}
+	selectedJob, err := manager.Wait(ctx, selected.Header().Get("X-Image-Tools-Job-Id"))
+	if err != nil || selectedJob.State != jobs.StateSucceeded || selectedJob.Meta["output_review_frames"] != "5" {
+		t.Fatalf("selected generation: %+v, %v", selectedJob, err)
+	}
+	var selectedPayload videoPayload
+	if err := json.Unmarshal(selectedJob.Payload, &selectedPayload); err != nil || selectedPayload.GeneratorID != "alternate-generator" {
+		t.Fatalf("generation selection not retained: %+v, %v", selectedPayload, err)
+	}
+	select {
+	case model := <-selectedAdmission:
+		if model != "alternate-generator" {
+			t.Fatalf("admitted model = %q", model)
+		}
+	default:
+		t.Fatal("selected model did not reach admission")
+	}
+	changedModel := httptest.NewRequest(http.MethodPost, videoGeneratePath, strings.NewReader(strings.Replace(chosen, "alternate-generator", "different-generator", 1)))
+	changedModel.Header.Set("Content-Type", "application/json")
+	changedModel.Header.Set("Idempotency-Key", "alternate-generation")
+	conflict := httptest.NewRecorder()
+	router.ServeHTTP(conflict, changedModel)
+	if conflict.Code != http.StatusConflict {
+		t.Fatalf("changing the selected model must conflict: %d %s", conflict.Code, conflict.Body.String())
+	}
 
 	var scene bytes.Buffer
 	parts := multipart.NewWriter(&scene)
@@ -619,6 +676,31 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 }
 
 type statelessVideoDisk struct{}
+
+func TestGenerationReservesIntermediateFrameStorage(t *testing.T) {
+	root := t.TempDir()
+	store := storage.NewWithBlobStore(blobstore.NewFilesystemBlobStore(root), root)
+	disk := &fakeLinkAdmission{}
+	gate := safety.NewGate(safety.TierLocal, nil)
+	modeled := &ModeledClips{Engine: echoFaceEngine{}, Gate: gate, Profiles: map[string]ai.ClipModelProfile{video.GenerateOperation: {}}}
+	handler := videoJobs{store: store, disk: disk, gate: gate, modeled: modeled, logger: log.Default()}
+	payload, err := json.Marshal(videoPayload{Generate: &video.GenerationRequest{Prompt: "teapot", Width: 832, Height: 480, Frames: 49, FPS: 24, Steps: 24}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = handler.run(context.Background(), jobs.Job{ID: "generation-scratch", Operation: video.GenerateOperation, Payload: payload}, func(int, string) {})
+	if !disk.reserved || len(disk.request.Paths) != 1 {
+		t.Fatalf("disk reservation missing: %+v", disk.request)
+	}
+	frames, err := (&video.GenerationRequest{Frames: 49}).ScratchBytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	minimum := int64(video.MaxInputBytes+maxClipReferenceBytes) + int64(2*videoOutputBudget) + frames
+	if got := disk.request.Paths[0].PeakBytes; got < minimum {
+		t.Fatalf("reserved %d bytes, want at least %d", got, minimum)
+	}
+}
 
 func (*statelessVideoDisk) ReserveDiskJob(ctx context.Context, req sharedcapacity.DiskJobRequest) (sharedcapacity.DiskJobLease, error) {
 	return (&fakeLinkAdmission{}).ReserveDiskJob(ctx, req)
@@ -778,9 +860,22 @@ func (syntheticClipReviewer) Review(_ context.Context, frames [][]byte) (safety.
 	return safety.MinorVerdict{Action: safety.ActionAllow}, nil
 }
 
-type echoFaceEngine struct{ beforeInference func() error }
+type echoFaceEngine struct {
+	beforeInference func() error
+	observeProfile  func(string)
+}
 
-func (echoFaceEngine) AdmitClipModel(ctx context.Context, _ jobs.Job, _ ai.ClipModelProfile, _ ai.ClipModelOptions) (jobs.Admission, error) {
+func (echoFaceEngine) ConditionedVideoRequirements(context.Context, string, string, video.Continuation) (bool, error) {
+	return false, nil
+}
+func (echoFaceEngine) GenerateStillClip(context.Context, video.Tools, video.Continuation, string, string, string) (video.Info, bool, error) {
+	return video.Info{}, false, nil
+}
+
+func (e echoFaceEngine) AdmitClipModel(ctx context.Context, _ jobs.Job, profile ai.ClipModelProfile, _ ai.ClipModelOptions) (jobs.Admission, error) {
+	if e.observeProfile != nil {
+		e.observeProfile(profile.ModelID)
+	}
 	return jobs.Admission{Context: ctx}, nil
 }
 

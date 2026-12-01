@@ -63,8 +63,9 @@ type Acquirer struct {
 	RepoFetch RepoFetcher
 	DiskAvail DiskSpaceFunc
 	removeAll func(string) error
-	// DiskProgressObserver must extend or refuse before an over-plan response
-	// chunk is written. It is used only by the shared host-admitted install path.
+	// DiskProgressObserver extends or refuses growth for host-admitted installs.
+	// Asset downloads call it before writing a chunk; external repository
+	// fetchers are polled and can write between observations.
 	DiskProgressObserver func(context.Context, string, int64, int64) error
 }
 
@@ -221,6 +222,57 @@ func (a Acquirer) ValidateInstalled(source Source, installed, pinned string) err
 	return nil
 }
 
+// ValidateInstalledTree validates an existing managed tree and returns its
+// receipt hash in one content pass. Receipt assets must be regular files in
+// the tree, so a symlink cannot make a receipt omit the bytes it validates.
+func (a Acquirer) ValidateInstalledTree(ctx context.Context, source Source, installed string) (string, int64, error) {
+	manifest, err := readTreeManifestContext(ctx, installed)
+	if err != nil {
+		return "", 0, err
+	}
+	if source.LocalPath != "" {
+		if err := a.ValidateInstalled(source, installed, ""); err != nil {
+			return "", 0, err
+		}
+		return manifest.checksum, manifest.size, nil
+	}
+	if source.HasRepo() {
+		if err := verifyRepoManifest(ctx, installed, source.Repo, manifest); err != nil {
+			return "", 0, err
+		}
+		if err := verifyChecksum(source.Checksum.Value, manifest.checksum); err != nil {
+			return "", 0, err
+		}
+		if len(source.Assets) == 0 {
+			return manifest.checksum, manifest.size, nil
+		}
+	}
+	assets, err := source.ResolvedAssets()
+	if err != nil {
+		return "", 0, err
+	}
+	for i, asset := range assets {
+		if !filepath.IsLocal(asset.Filename) || strings.Contains(asset.Filename, "\\") || asset.Filename == "." {
+			return "", 0, fmt.Errorf("fetch: invalid artifact filename %q", asset.Filename)
+		}
+		digest, ok := manifest.files[filepath.ToSlash(filepath.Clean(asset.Filename))]
+		if !ok {
+			return "", 0, fmt.Errorf("fetch: installed artifact %q is not a regular file in the managed tree", asset.Filename)
+		}
+		if err := ValidateArtifact(filepath.Join(installed, asset.Filename), asset); err != nil {
+			return "", 0, fmt.Errorf("fetch: installed artifact %q failed validation: %w", asset.Filename, err)
+		}
+		expected := asset.SHA256
+		if i == 0 && expected == "" {
+			expected = source.Checksum.Value
+		}
+		if err := verifyChecksum(expected, digest); err != nil {
+			return "", 0, fmt.Errorf("fetch: installed artifact %q failed checksum validation: %w", asset.Filename, err)
+		}
+	}
+	return manifest.checksum, manifest.size, nil
+}
+
 func acquireLocal(source Source, fallbackPin string) (Acquisition, error) {
 	path := source.LocalPath
 	info, err := os.Stat(path)
@@ -314,26 +366,37 @@ func readRepoManifest(root string, repo RepoSpec) (treeManifest, error) {
 	if err != nil {
 		return treeManifest{}, err
 	}
+	if err := verifyRepoManifest(context.Background(), root, repo, manifest); err != nil {
+		return treeManifest{}, err
+	}
+	return manifest, nil
+}
+
+func verifyRepoManifest(ctx context.Context, root string, repo RepoSpec, manifest treeManifest) error {
 	for name, expected := range repo.FileSHA256 {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if !filepath.IsLocal(name) || strings.Contains(name, "\\") || filepath.ToSlash(filepath.Clean(name)) != name || name == "." {
-			return treeManifest{}, fmt.Errorf("fetch: invalid pinned repository path %q", name)
+			return fmt.Errorf("fetch: invalid pinned repository path %q", name)
 		}
 		if !ValidSHA256(expected) {
-			return treeManifest{}, fmt.Errorf("fetch: invalid SHA-256 pin for repository file %q", name)
+			return fmt.Errorf("fetch: invalid SHA-256 pin for repository file %q", name)
 		}
 		actual, exists := manifest.files[name]
 		if !exists {
 			// Explicit pins still apply to files excluded from the tree manifest.
-			actual, _, err = HashFile(filepath.Join(root, filepath.FromSlash(name)))
+			var err error
+			actual, _, err = hashFileContext(ctx, filepath.Join(root, filepath.FromSlash(name)))
 			if err != nil {
-				return treeManifest{}, fmt.Errorf("fetch: verify pinned repository file %q: %w", name, err)
+				return fmt.Errorf("fetch: verify pinned repository file %q: %w", name, err)
 			}
 		}
 		if err := verifyChecksum(expected, actual); err != nil {
-			return treeManifest{}, fmt.Errorf("fetch: repository file %q failed checksum validation: %w", name, err)
+			return fmt.Errorf("fetch: repository file %q failed checksum validation: %w", name, err)
 		}
 	}
-	return manifest, nil
+	return nil
 }
 
 func (a Acquirer) assets(ctx context.Context, source Source, dir, pinned string, emit func(int, string)) (primary string, total int64, err error) {
@@ -369,7 +432,13 @@ func (a Acquirer) assets(ctx context.Context, source Source, dir, pinned string,
 		var sum string
 		var size int64
 		var downloadErr error
-		if downloader, ok := a.Download.(digestDownloader); ok {
+		expected := asset.SHA256
+		if i == 0 && expected == "" {
+			expected = firstNonEmpty(source.Checksum.Value, pinned)
+		}
+		if downloader, ok := a.Download.(resumableDigestDownloader); ok && ValidSHA256(expected) {
+			sum, size, downloadErr = retryPinnedDownload(ctx, downloader, asset.URL, dest, expected, observe)
+		} else if downloader, ok := a.Download.(digestDownloader); ok {
 			sum, size, downloadErr = downloader.downloadWithDigest(ctx, asset.URL, dest, observe)
 		} else if a.DiskProgressObserver != nil {
 			observed, ok := a.Download.(ObservedDownloader)
@@ -393,10 +462,8 @@ func (a Acquirer) assets(ctx context.Context, source Source, dir, pinned string,
 				return "", 0, err
 			}
 		}
-		expected := asset.SHA256
 		if i == 0 && expected == "" {
 			primary = sum
-			expected = firstNonEmpty(source.Checksum.Value, pinned)
 		} else if i == 0 {
 			primary = sum
 		}

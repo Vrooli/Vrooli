@@ -18,6 +18,13 @@ does not reserve compute or disk, decode output, review content, or resume a
 sampler checkpoint. Use the normal capacity and safety controls and perform
 the quality checks appropriate to the experiment.
 
+`python3 scripts/record-video-experiment.py --inspect /path/to/receipt.json`
+classifies a receipt without modifying it. New receipts include the recorder's
+boot and process identity on supported Linux hosts. A previous-boot receipt is
+reported as interrupted; a recorder no longer observed on the current boot
+does not prove its child process stopped. Older receipts and platforms without
+a reliable identity are reported as unknown.
+
 Image Tools publishes `video_edit` in its media catalog. It accepts a motion
 clip and outputs an H.264 MP4 with optional stereo AAC. Jobs use the existing CPU
 queue, shared host capacity, and managed blob storage. The API host needs FFmpeg
@@ -148,6 +155,11 @@ with the job's `execution_device` and `capacity_fallback` values.
 | `clip_output_review_ms` | Result safety review after releasing the render GPU, through preparation for publishing. |
 
 For GPU occupancy, compare these wall times with host accelerator telemetry.
+Native video generation also records `native_worker_elapsed_ms`,
+`native_worker_user_cpu_ms`, and `native_worker_system_cpu_ms` for the native
+subprocess. CPU time sums across threads and can exceed elapsed time. These
+values do not measure GPU activity or identify disk wait on their own; use
+host GPU and storage telemetry to investigate the difference.
 
 ## Interrupted scratch files
 
@@ -182,6 +194,22 @@ batches. A refused frame, reviewer failure, incomplete decode, or clip above
 9,000 frames fails the job before its MP4 is published. Successful job metadata
 records the number of frames reviewed for the source and result. Local
 deployments follow the existing source-review policy.
+
+For modeled video jobs, admission retains the configured reviewer RAM estimate
+after the inference worker exits, releasing the remainder of the model's RAM
+claim. The default estimate is 2 GiB, informed by limited bundled-reviewer CPU
+measurements; it is not a hard limit or a worst-case guarantee. Set
+`IMAGE_TOOLS_VIDEO_REVIEW_RAM_MIB` for the deployed reviewer. Standard video
+edit, OCR, and analysis jobs with required review instead include that estimate
+plus 1 GiB for video work in their normal combined admission, and retain the
+claim for the job. The estimate applies to operator-supplied reviewers too;
+configure it for their actual needs.
+
+Uploaded video jobs that require this review have a four-hour execution
+deadline, including staging, rendering, and all reviews. This allows more time
+for long clips than the ordinary five- or fifteen-minute limits; it is not a
+guarantee that every clip or host will finish within the deadline. Jobs remain
+cancellable. Text-to-video generation has its own execution deadline.
 
 ## Local video face swap
 
@@ -294,12 +322,23 @@ image-tools video analyze input.mp4 --params '{"all_frames":true}'
 For a matched comparison, align the two clips before submission. The
 decoder pairs frames in display order without timestamp resampling.
 Both clips must have known, equal average frame rates, the same decoded frame
-count and analysis geometry. Equal average rates do not prove that individual
-timestamps match, particularly for variable-rate media; align those timestamps
-before comparing.
+count and analysis geometry, and matching FFprobe best-effort frame presentation
+times within one millisecond after each clip's first frame. This checks
+variable-rate schedules without resampling, but does not check audio
+synchronization or prove semantic alignment. The timestamp check probes every
+frame in both clips before pixel
+comparison, adding decoding work.
 The report adds whole-clip mean and worst-frame RGB error, mean squared RGB
 error, RGB PSNR, the fraction of pixels with a channel difference greater
-than 25, and the mean difference in adjacent-frame luma change. PSNR is
+than 25, and the mean and worst transition in adjacent-frame luma change.
+The worst transition is a spatial mean on the analysis canvas, with the
+zero-based index of its later frame; the index is omitted for a single frame.
+The report also records the worst local transition as a mean over the most
+affected cell in an 8×8 analysis-canvas grid, including its frame index and
+cell rectangle. This can reveal localized changes diluted by a whole-frame
+mean; defects smaller than a cell can still be diluted, and intended motion
+or edits can raise either score.
+PSNR is
 calculated from all channels and frames on the capped analysis canvas. When
 the decoded frames are identical, squared error is zero and the infinite PSNR
 is omitted from JSON. The report contains aggregate numbers only.
@@ -366,7 +405,9 @@ image-tools jobs download "$JOB_ID" --out loop.gif
 Native models can declare their pinned runtime component roles. A two-stage
 Wan model includes `high_noise_diffusion` alongside its main denoiser, text
 encoder and video VAE. Its `video_sampling` profile supplies guidance,
-flow shift and the high-noise step count. Install and execution both
+flow shift and the high-noise step count. The optional
+`high_noise_guidance_scale` selects a different guidance value for that expert;
+when omitted, it uses `guidance_scale` explicitly. Install and execution both
 check for the model's required runtime flags.
 
 A `video_memory` profile can stream the denoiser from disk and keep the
@@ -397,15 +438,25 @@ image-tools video continue input.mp4 --params '{
 
 ## Animate an image
 
-The `image_to_video` capability uses the same CUDA VACE runtime. The
-deployment selects a qualified `model_id` via
-`IMAGE_TOOLS_IMAGE_TO_VIDEO_PROFILE`. The result contains 25 silent frames at
+The deployment selects an `image_to_video` model via
+`IMAGE_TOOLS_IMAGE_TO_VIDEO_PROFILE`. With the CUDA VACE model, the result contains 25 silent frames at
 the selected rate from 8 to 24 fps. Frame one comes from the uploaded still.
 The remaining frames follow the prompt. The output fits within 480 pixels on
 the longest edge, with each edge aligned to 16 pixels.
 
 Supply a PNG, JPEG or WebP still up to 8 MiB. Affirm consent for everyone
 depicted. The input still and entire result pass safety review.
+
+The experimental `wan22-ti2v-5b-q8` profile also supports still animation
+through the native GPU runtime. Select it explicitly with
+`IMAGE_TOOLS_IMAGE_TO_VIDEO_PROFILE='{"model_id":"wan22-ti2v-5b-q8"}'`
+and include `width`, `height`, `frames`, and `steps` in the parameters. For
+example, an exploratory run used 832×480, 81 frames, 50 steps and 24 fps.
+These settings can take many minutes and are not a quality guarantee. The
+model profile controls admission and limits; frame scratch space is reserved
+as an estimate rather than a filesystem quota. VACE profiles reject the native
+settings instead of ignoring them. This model remains experimental and is not
+an automatically selected default.
 
 ```sh
 image-tools video animate boat.png --params '{
@@ -415,6 +466,24 @@ image-tools video animate boat.png --params '{
   "consent_affirmed": true
 }'
 ```
+
+## Model-based deblur candidate
+
+Set `IMAGE_TOOLS_VIDEO_DEBLUR_PROFILE` to a JSON object such as
+`{"model_id":"nafnet"}` to enable `POST /api/v1/video/deblur`. Send a
+multipart `params` part containing `{"fps":8}` followed by the video `file`
+part, with an `Idempotency-Key` header. The configured ONNX model must be
+allowed by the model rights and local admission policies. The current ONNX
+deblur operation is CPU-only until its GPU path is qualified; the presence of
+a CUDA device alone does not qualify it.
+
+The request accepts 1–24 fps, up to 96 processed frames, and a canvas no larger
+than 1280 pixels on an edge or 720p by area. Audio is retained. This candidate
+applies the image model independently to each frame, so motion flicker and
+visual quality need evaluation; it is not a temporal deblur model or a qualified
+default. Public deployments review the source and result under the configured
+safety policy. Model-based deblur jobs have a four-hour execution limit on all
+deployment tiers; slower machines can still exceed it.
 
 ## Track a cutout or mask
 
@@ -542,11 +611,27 @@ image-tools video generate --params '{"prompt":"an orange paper boat drifts acro
 
 The API accepts the same JSON at `POST /api/v1/video/generate` with an
 `Idempotency-Key` header. Dimensions must be multiples of 16 between the
-128-pixel minimum edge and the 832×480 or 480×832 maximum canvas. Frame counts
-range from 5 through 49 in increments of four, with 4 through 30 fps and
-1 through 30 steps.
+128-pixel minimum edge and the 832×480 or 480×832 maximum canvas. The default
+Wan envelope accepts 5 through 49 frames in increments of four, 4 through 30
+fps and 1 through 30 steps. A model may declare a smaller or larger bounded
+`video_limits` profile; extended profiles require a GPU-only model.
 
-Up to 384×384 and 33 frames, a job can run on CPU when GPU capacity is
+When video generation is configured, a request may include `model_id` to
+select another registered generation model. The selected model is retained in
+the durable job and remains subject to its enabled status, rights, hardware,
+installation, admission, and output-review checks. Omitting it uses the
+configured profile.
+
+The opt-in `wan22-ti2v-5b-q8` profile accepts up to 81 frames and 50 steps,
+and declares 14 GiB VRAM and 20 GiB model RAM. One 832×480, 81-frame research
+run produced visible motion, but quality and fit have not been qualified across
+prompts or platforms. The conversion and companion license lineage remain
+unverified in the catalog; the shared rights policy decides whether the
+current deployment may use it. It is not a default. The job reserves an
+additional 16 MiB per requested frame for native intermediate files; this is
+an admission estimate, not a hard disk quota on the native process.
+
+For CPU-capable profiles, up to 384×384 and 33 frames, a job can run on CPU when GPU capacity is
 unavailable. Larger requests require a compatible GPU and wait when capacity
 is temporarily unavailable. Every output frame passes review before the
 job publishes a silent H.264 MP4.

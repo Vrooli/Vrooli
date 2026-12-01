@@ -11,12 +11,77 @@ import (
 	"testing"
 	"time"
 
+	"image-tools/internal/backends"
 	"image-tools/internal/capabilities"
 	"image-tools/internal/capacity"
 	"image-tools/internal/jobs"
 	"image-tools/internal/models"
 	"image-tools/internal/video"
 )
+
+func TestVideoGenerationLimitsFollowSelectedModel(t *testing.T) {
+	registry, err := models.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine := &Engine{deps: Deps{Registry: registry}}
+	request := video.GenerationRequest{Prompt: "a teapot", Width: 832, Height: 480, Frames: 81, FPS: 24, Steps: 50}
+	if _, err := engine.VideoGenerationRequirements(context.Background(), "unknown-generator", request); err == nil {
+		t.Fatal("accepted an unregistered generation model")
+	}
+	requireGPU, err := engine.VideoGenerationRequirements(context.Background(), "wan22-ti2v-5b-q8", request)
+	if err != nil || !requireGPU {
+		t.Fatalf("experimental profile gpu=%t err=%v", requireGPU, err)
+	}
+	if _, err := engine.VideoGenerationRequirements(context.Background(), "wan21-t2v-13b-q4", request); err == nil {
+		t.Fatal("extended limits leaked to the older model")
+	}
+	request.Frames = 85
+	if _, err := engine.VideoGenerationRequirements(context.Background(), "wan22-ti2v-5b-q8", request); err == nil {
+		t.Fatal("accepted a request beyond its declared profile")
+	}
+}
+
+func TestSelectedGenerationModelHonorsDisabledOverlay(t *testing.T) {
+	registry, err := models.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine := &Engine{deps: Deps{
+		Registry: registry,
+		Probe:    capabilities.FakeProbe{Host: capabilities.Host{OS: "linux", Arch: "amd64", Cores: 8}},
+		Enabled: func(context.Context) (map[string]bool, error) {
+			return map[string]bool{"ltx23-distilled-22b-q4": false}, nil
+		},
+	}}
+	_, _, err = engine.planClipModel(context.Background(), jobs.Job{Operation: video.GenerateOperation}, "ltx23-distilled-22b-q4")
+	if err == nil || !strings.Contains(err.Error(), "disabled") {
+		t.Fatalf("disabled selected model was not refused: %v", err)
+	}
+}
+
+func TestStillGenerationRequirementsFollowSelectedModel(t *testing.T) {
+	registry, err := models.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine := &Engine{deps: Deps{Registry: registry}}
+	request := video.Continuation{Prompt: "a teapot", Width: 832, Height: 480, Frames: 81, FPS: 24, Steps: 50}
+	if gpu, err := engine.ConditionedVideoRequirements(context.Background(), "wan22-ti2v-5b-q8", video.AnimateOperation, request); err != nil || !gpu {
+		t.Fatalf("native gpu=%t err=%v", gpu, err)
+	}
+	if _, err := engine.ConditionedVideoRequirements(context.Background(), "wan21-vace-13b", video.AnimateOperation, request); err == nil {
+		t.Fatal("VACE accepted native-only settings")
+	}
+	request.Frames = 85
+	if _, err := engine.ConditionedVideoRequirements(context.Background(), "wan22-ti2v-5b-q8", video.AnimateOperation, request); err == nil {
+		t.Fatal("native request exceeded model frame limit")
+	}
+	request.Frames, request.Width = 81, 0
+	if _, err := engine.ConditionedVideoRequirements(context.Background(), "wan22-ti2v-5b-q8", video.AnimateOperation, request); err == nil {
+		t.Fatal("native request omitted width")
+	}
+}
 
 func TestLandmarkTrackingRequiresCalibratedFacePoseProfile(t *testing.T) {
 	profile := ClipModelProfile{
@@ -73,6 +138,31 @@ func TestReferenceClipGPUHonorsBrokerVerdict(t *testing.T) {
 				t.Fatalf("unexpected CUDA binding %q", uuid)
 			}
 		})
+	}
+}
+
+type cpuDeblurClipProvider struct{ *fakeProvider }
+
+func (p cpuDeblurClipProvider) GPUCapableFor(operation string) bool { return operation != "deblur" }
+
+func TestDeblurClipDoesNotClaimGPUForUnqualifiedOperation(t *testing.T) {
+	broker := &fakeBroker{}
+	engine, id := newCapacityTestEngine(t, "deblur", &fakeProvider{}, broker)
+	provider := cpuDeblurClipProvider{&fakeProvider{name: "onnxruntime", ops: []string{"deblur"}}}
+	registry := backends.New()
+	if err := registry.Register(provider); err != nil {
+		t.Fatal(err)
+	}
+	engine.deps.Backends = registry
+	model, _ := engine.ModelByID(id)
+	group := newLeaseGroup(context.Background())
+	defer func() { _ = group.release(context.Background()) }()
+	meta := map[string]string{"execution_device": "cpu"}
+	if err := engine.admitSidecarClipGPU(group, jobs.Job{ID: "deblur", Operation: video.DeblurOperation}, model, meta); err != nil {
+		t.Fatal(err)
+	}
+	if broker.claimN != 0 || meta["execution_device"] != "cpu" || meta["capacity_fallback"] != "gpu_runtime_unavailable" {
+		t.Fatalf("unqualified deblur GPU admission: claims=%d meta=%v", broker.claimN, meta)
 	}
 }
 
@@ -328,6 +418,198 @@ func TestModeledClipAdmissionHoldsEscalationForInputRegardlessOfModelLabel(t *te
 	}
 }
 
+func TestModeledClipReleasesModelMemoryBeforeReview(t *testing.T) {
+	engine, id := newCapacityTestEngine(t, "face_swap", &fakeProvider{}, &fakeBroker{})
+	engine.deps.ReviewModels = []string{"classifier"}
+	engine.deps.ReviewEscalationModels = nil
+	leases := map[string]*memoryTestLease{}
+	engine.deps.CPU = func(_ context.Context, owner string, _ int64) (capacity.MemoryLease, error) {
+		leases[owner] = &memoryTestLease{}
+		return leases[owner], nil
+	}
+	engine.deps.Memory = func(_ context.Context, owner string, _ int64) (capacity.MemoryLease, error) {
+		leases[owner] = &memoryTestLease{}
+		return leases[owner], nil
+	}
+	var released []string
+	engine.deps.AcquireModelUse = func(id string) (func(), error) {
+		return func() { released = append(released, id) }, nil
+	}
+	profile := ClipModelProfile{ModelID: id, MinimumSimilarity: 0.6, MinimumMargin: 0.2, ForceCPU: true}
+	admission, err := engine.AdmitClipModel(context.Background(), jobs.Job{ID: "video", Operation: video.FaceSwapOperation}, profile, ClipModelOptions{})
+	if err != nil {
+		if admission.Release != nil {
+			_ = admission.Release(context.Background())
+		}
+		t.Fatal(err)
+	}
+	defer func() { _ = admission.Release(context.Background()) }()
+	if err := ReleaseClipInference(admission.Context); err != nil {
+		t.Fatal(err)
+	}
+	if leases["image-tools:video:model"].releases != 1 || leases["image-tools:video:video"].releases != 0 || leases["image-tools:video:cpu"].releases != 0 || !slices.Equal(released, []string{id}) {
+		t.Fatalf("early release: model=%d buffers=%d CPU=%d model uses=%v", leases["image-tools:video:model"].releases, leases["image-tools:video:video"].releases, leases["image-tools:video:cpu"].releases, released)
+	}
+	if err := admission.Release(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if leases["image-tools:video:model"].releases != 1 || leases["image-tools:video:video"].releases != 1 || leases["image-tools:video:cpu"].releases != 1 || !slices.Equal(released, []string{id, "classifier"}) {
+		t.Fatalf("final release: model=%d buffers=%d CPU=%d model uses=%v", leases["image-tools:video:model"].releases, leases["image-tools:video:video"].releases, leases["image-tools:video:cpu"].releases, released)
+	}
+}
+
+func TestDeblurClipAdmissionBuildsBoundCPUWorker(t *testing.T) {
+	engine, id := newCapacityTestEngine(t, "deblur", &fakeProvider{}, &fakeBroker{})
+	engine.deps.CPU = func(context.Context, string, int64) (capacity.MemoryLease, error) { return &memoryTestLease{}, nil }
+	engine.deps.Memory = func(context.Context, string, int64) (capacity.MemoryLease, error) { return &memoryTestLease{}, nil }
+	engine.deps.AcquireModelUse = func(string) (func(), error) { return func() {}, nil }
+	profile := ClipModelProfile{ModelID: id, ForceCPU: true}
+	admission, err := engine.AdmitClipModel(context.Background(), jobs.Job{ID: "deblur", Operation: video.DeblurOperation}, profile, ClipModelOptions{})
+	if admission.Release != nil {
+		defer func() { _ = admission.Release(context.Background()) }()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, err := engine.PrepareClipInference(admission.Context)
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker, err := engine.ClipModelWorker(ctx, "/test/python", "", ClipWorkerParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := worker(ctx).Args
+	if !slices.Contains(args, "image_tools_sidecar.deblur") || !slices.Contains(args, "--clip-stream") || !slices.Contains(args, "cpu") {
+		t.Fatalf("unexpected deblur worker arguments: %v", args)
+	}
+	if err := ReleaseClipInference(ctx); err != nil {
+		t.Fatal(err)
+	}
+}
+
+type shrinkClipLease struct {
+	memoryTestLease
+	amount    int64
+	shrinkErr error
+}
+
+func (l *shrinkClipLease) ShrinkRAM(_ context.Context, bytes int64) error {
+	if l.shrinkErr != nil {
+		return l.shrinkErr
+	}
+	if bytes <= 0 || bytes > l.amount {
+		return errors.New("invalid shrink")
+	}
+	l.amount = bytes
+	return nil
+}
+
+func TestModeledClipRetainsReviewRAMAfterInference(t *testing.T) {
+	engine, id := newCapacityTestEngine(t, "deblur", &fakeProvider{}, &fakeBroker{})
+	engine.deps.ReviewModels = []string{"classifier"}
+	engine.deps.ReviewEscalationModels = nil
+	engine.deps.CPU = func(context.Context, string, int64) (capacity.MemoryLease, error) { return &memoryTestLease{}, nil }
+	leases := map[string]*shrinkClipLease{}
+	engine.deps.Memory = func(_ context.Context, owner string, bytes int64) (capacity.MemoryLease, error) {
+		leases[owner] = &shrinkClipLease{amount: bytes}
+		return leases[owner], nil
+	}
+	var released []string
+	engine.deps.AcquireModelUse = func(id string) (func(), error) { return func() { released = append(released, id) }, nil }
+	admission, err := engine.AdmitClipModel(context.Background(), jobs.Job{ID: "review", Operation: video.DeblurOperation}, ClipModelProfile{ModelID: id, ForceCPU: true}, ClipModelOptions{ReviewRAMBytes: 2 << 30})
+	if admission.Release != nil {
+		defer func() { _ = admission.Release(context.Background()) }()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	model := leases["image-tools:review:model"]
+	if model.amount < 2<<30 {
+		t.Fatalf("initial RAM %d", model.amount)
+	}
+	if err := ReleaseClipInference(admission.Context); err != nil {
+		t.Fatal(err)
+	}
+	if model.amount != 2<<30 || model.releases != 0 || len(released) != 0 {
+		t.Fatalf("review phase amount=%d releases=%d uses=%v", model.amount, model.releases, released)
+	}
+	if err := admission.Release(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if model.releases != 1 || !slices.Equal(released, []string{id, "classifier"}) {
+		t.Fatalf("final cleanup releases=%d uses=%v", model.releases, released)
+	}
+}
+
+func TestModeledClipDoesNotReviewAfterShrinkFailure(t *testing.T) {
+	engine, id := newCapacityTestEngine(t, "deblur", &fakeProvider{}, &fakeBroker{})
+	engine.deps.CPU = func(context.Context, string, int64) (capacity.MemoryLease, error) { return &memoryTestLease{}, nil }
+	var model *shrinkClipLease
+	engine.deps.Memory = func(_ context.Context, owner string, bytes int64) (capacity.MemoryLease, error) {
+		lease := &shrinkClipLease{amount: bytes}
+		if strings.HasSuffix(owner, ":model") {
+			model = lease
+			lease.shrinkErr = errors.New("ledger failure")
+		}
+		return lease, nil
+	}
+	engine.deps.AcquireModelUse = func(string) (func(), error) { return func() {}, nil }
+	admission, err := engine.AdmitClipModel(context.Background(), jobs.Job{ID: "failure", Operation: video.DeblurOperation}, ClipModelProfile{ModelID: id, ForceCPU: true}, ClipModelOptions{ReviewRAMBytes: 2 << 30})
+	if admission.Release != nil {
+		defer func() { _ = admission.Release(context.Background()) }()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ReleaseClipInference(admission.Context); err == nil {
+		t.Fatal("review transition ignored shrink failure")
+	}
+	if model.releases != 0 {
+		t.Fatal("failed shrink prematurely released the RAM claim")
+	}
+	if err := admission.Release(context.Background()); err != nil || model.releases != 1 {
+		t.Fatalf("final cleanup: %v, releases=%d", err, model.releases)
+	}
+}
+
+func TestModeledClipRetriesFailedModelMemoryReleaseDuringCleanup(t *testing.T) {
+	engine, id := newCapacityTestEngine(t, "face_swap", &fakeProvider{}, &fakeBroker{})
+	engine.deps.ReviewModels = []string{"classifier"}
+	engine.deps.ReviewEscalationModels = nil
+	modelLease := &memoryTestLease{releaseErr: errors.New("ledger unavailable")}
+	bufferLease, cpuLease := &memoryTestLease{}, &memoryTestLease{}
+	engine.deps.CPU = func(context.Context, string, int64) (capacity.MemoryLease, error) { return cpuLease, nil }
+	engine.deps.Memory = func(_ context.Context, owner string, _ int64) (capacity.MemoryLease, error) {
+		if strings.HasSuffix(owner, ":model") {
+			return modelLease, nil
+		}
+		return bufferLease, nil
+	}
+	var released []string
+	engine.deps.AcquireModelUse = func(id string) (func(), error) {
+		return func() { released = append(released, id) }, nil
+	}
+	profile := ClipModelProfile{ModelID: id, MinimumSimilarity: 0.6, MinimumMargin: 0.2, ForceCPU: true}
+	admission, err := engine.AdmitClipModel(context.Background(), jobs.Job{ID: "video", Operation: video.FaceSwapOperation}, profile, ClipModelOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ReleaseClipInference(admission.Context); err == nil {
+		t.Fatal("review transition ignored failed model RAM release")
+	}
+	if modelLease.releases != 1 || bufferLease.releases != 0 || cpuLease.releases != 0 || !slices.Equal(released, []string{id}) {
+		t.Fatalf("unexpected early cleanup: model=%d buffers=%d CPU=%d uses=%v", modelLease.releases, bufferLease.releases, cpuLease.releases, released)
+	}
+	modelLease.releaseErr = nil
+	if err := admission.Release(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if modelLease.releases != 2 || bufferLease.releases != 1 || cpuLease.releases != 1 || !slices.Equal(released, []string{id, "classifier"}) {
+		t.Fatalf("cleanup did not retry only the remaining claim: model=%d buffers=%d CPU=%d uses=%v", modelLease.releases, bufferLease.releases, cpuLease.releases, released)
+	}
+}
+
 func TestModeledClipCPUFallbackRequiresQualifiedModelAndReleasesGPU(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
@@ -339,6 +621,7 @@ func TestModeledClipCPUFallbackRequiresQualifiedModelAndReleasesGPU(t *testing.T
 		{"no CPU path", false, errors.New("CUDA out of memory"), false},
 		{"unrelated error", true, errors.New("invalid input"), false},
 		{"unattributed host memory failure", true, errors.New("out of memory"), false},
+		{"unattributed ONNX arena limit", true, errors.New("BFCArena::AllocateRawInternal Available memory of 1048576 is smaller than requested bytes of 16777216"), false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			released := 0

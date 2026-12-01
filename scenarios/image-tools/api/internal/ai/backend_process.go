@@ -10,17 +10,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
-	"regexp"
-	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"image-tools/internal/backends"
 	internaljobs "image-tools/internal/jobs"
+	"image-tools/internal/technique"
 )
 
 // commandRunner executes a resolved command. Injected so tests assert argument
@@ -100,57 +97,8 @@ func (c *childPeakRSSCollector) result() (int64, bool) {
 	return c.bytes, c.measured
 }
 
-// processPeakRSSBytes reads the peak resident set size reported by wait4 for
-// this exact completed child. Linux and BSD report Maxrss in KiB; Darwin reports
-// bytes. Runners without a supported per-child wait result remain unavailable.
 func processPeakRSSBytes(cmd *exec.Cmd) (int64, bool) {
-	if cmd == nil || cmd.ProcessState == nil {
-		return 0, false
-	}
-	usage := reflect.ValueOf(cmd.ProcessState.SysUsage())
-	if !usage.IsValid() {
-		return 0, false
-	}
-	if usage.Kind() == reflect.Pointer {
-		if usage.IsNil() {
-			return 0, false
-		}
-		usage = usage.Elem()
-	}
-	if usage.Kind() != reflect.Struct {
-		return 0, false
-	}
-	field := usage.FieldByName("Maxrss")
-	if !field.IsValid() {
-		return 0, false
-	}
-	var maxRSS int64
-	switch field.Kind() {
-	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		maxRSS = field.Int()
-	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-		v := field.Uint()
-		if v > uint64(^uint64(0)>>1) {
-			return 0, false
-		}
-		maxRSS = int64(v)
-	default:
-		return 0, false
-	}
-	if maxRSS <= 0 {
-		return 0, false
-	}
-	switch runtime.GOOS {
-	case "darwin": // ru_maxrss is already bytes on macOS.
-	case "linux", "freebsd", "openbsd", "netbsd", "dragonfly":
-		if maxRSS > int64(^uint64(0)>>1)/1024 {
-			return 0, false
-		}
-		maxRSS *= 1024
-	default:
-		return 0, false
-	}
-	return maxRSS, true
+	return technique.ChildPeakRSSBytes(cmd)
 }
 
 func (p *backendProcess) Close() error {
@@ -308,9 +256,15 @@ func defaultCheckPythonModules(ctx context.Context, python string, modules []str
 func defaultCheckONNXRuntimeProviders(ctx context.Context, python string) ([]string, error) {
 	script := "import json, onnxruntime as ort; print(json.dumps(ort.get_available_providers()))"
 	cmd := inferenceCommand(ctx, python, "-c", script)
-	out, err := cmd.CombinedOutput()
+	// Runtime GPU discovery may emit warnings on stderr even when importing the
+	// CPU provider succeeds. Only stdout is the machine-readable JSON contract.
+	out, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", strings.TrimSpace(string(out)), err)
+		var exit *exec.ExitError
+		if errors.As(err, &exit) {
+			return nil, fmt.Errorf("%s: %w", strings.TrimSpace(string(exit.Stderr)), err)
+		}
+		return nil, err
 	}
 	var providers []string
 	if err := json.Unmarshal(out, &providers); err != nil {
@@ -481,29 +435,11 @@ func scanLinesOrCR(data []byte, atEOF bool) (advance int, token []byte, err erro
 	return 0, nil, nil
 }
 
-// sdSamplerLine matches the stable-diffusion.cpp SAMPLING progress bar, which is
-// the long phase users wait on. It is distinguished from the model-load /
-// vae-decode byte bars (e.g. "|####| 196/196 - 2.28GB/s") by the per-iteration
-// "s/it" or "it/s" rate suffix; only the sampler reports iterations.
-var sdSamplerLine = regexp.MustCompile(`\|[#=> ]*\|\s*(\d+)/(\d+)\s*-\s*[0-9.]+\s*(?:s/it|it/s)`)
-
 // scanStableDiffusionProgress parses one sd-cli output fragment into sampling
 // progress. Returns ok=false for any non-sampler line so the caller streams a
 // Progress update only on real forward motion.
 func scanStableDiffusionProgress(line string) (frac float64, message string, ok bool) {
-	m := sdSamplerLine.FindStringSubmatch(line)
-	if m == nil {
-		return 0, "", false
-	}
-	cur, err1 := strconv.Atoi(m[1])
-	total, err2 := strconv.Atoi(m[2])
-	if err1 != nil || err2 != nil || total <= 0 {
-		return 0, "", false
-	}
-	if cur > total {
-		cur = total
-	}
-	return float64(cur) / float64(total), fmt.Sprintf("sampling step %d/%d", cur, total), true
+	return technique.SamplingProgress(line)
 }
 
 // probeStableDiffusionGPU reports whether the installed sd-cli has a GPU compute

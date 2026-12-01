@@ -335,6 +335,15 @@ type localMemoryLease struct {
 	broker *sharedcapacity.Broker
 }
 
+// ShrinkRAM preserves the broker's claim identity and heartbeat generation.
+func (l *localMemoryLease) ShrinkRAM(ctx context.Context, bytes int64) error {
+	shrink, ok := l.RenewableLease.(sharedcapacity.RAMShrinker)
+	if !ok {
+		return errors.New("RAM lease does not support shrinking")
+	}
+	return shrink.ShrinkRAM(ctx, bytes)
+}
+
 func (l *localMemoryLease) Release(ctx context.Context) error {
 	if err := l.RenewableLease.Release(ctx); err != nil {
 		return err
@@ -389,6 +398,20 @@ func NewMemoryLease(broker Broker, lease Lease) MemoryLease {
 }
 
 type priorityKey struct{}
+type resourceFloorKey struct{}
+
+// WithResourceFloor composes a minimum for a later, single resource admission.
+// It does not acquire capacity; the owner must still obtain and hold a lease.
+func WithResourceFloor(ctx context.Context, ramBytes, cpuMilli int64) context.Context {
+	previous, _ := ctx.Value(resourceFloorKey{}).([2]int64)
+	return context.WithValue(ctx, resourceFloorKey{}, [2]int64{max(previous[0], ramBytes), max(previous[1], cpuMilli)})
+}
+
+// ApplyResourceFloor raises a request to the floors carried by its context.
+func ApplyResourceFloor(ctx context.Context, ramBytes, cpuMilli int64) (int64, int64) {
+	floor, _ := ctx.Value(resourceFloorKey{}).([2]int64)
+	return max(ramBytes, floor[0]), max(cpuMilli, floor[1])
+}
 
 // WithPriority carries the job's admission priority to the broker. It is
 // exported because the inference engine and the CPU scheduler both set it
@@ -412,14 +435,15 @@ func AdmitCPUWork(ctx context.Context, job jobs.Job) (jobs.Admission, error) {
 	}
 	ctx = WithPriority(ctx, string(job.Priority))
 	profile := SupportProfileFor(job.Operation)
-	lease, err := acquireLocalResources(ctx, "image-tools:"+job.ID+":support", profile.RAMBytes, profile.CPUMilli)
+	ram, cpu := ApplyResourceFloor(ctx, profile.RAMBytes, profile.CPUMilli)
+	lease, err := acquireLocalResources(ctx, "image-tools:"+job.ID+":support", ram, cpu)
 	if err != nil {
 		return jobs.Admission{}, err
 	}
 	scope := sharedcapacity.Maintain(ctx, lease)
 	meta := map[string]string{
-		"ram_capacity_claim_bytes": strconv.FormatInt(profile.RAMBytes, 10),
-		"cpu_capacity_milli":       strconv.FormatInt(profile.CPUMilli, 10),
+		"ram_capacity_claim_bytes": strconv.FormatInt(ram, 10),
+		"cpu_capacity_milli":       strconv.FormatInt(cpu, 10),
 		"capacity_activity":        "active",
 	}
 	// The scheduler starts the work next, so the claim is serving it. A failed

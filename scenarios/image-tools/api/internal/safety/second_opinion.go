@@ -2,7 +2,9 @@ package safety
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"strings"
 )
 
@@ -104,8 +106,29 @@ func (r *SecondOpinionReviewer) Available() bool {
 	return r.primary != nil
 }
 
+func (r *SecondOpinionReviewer) OpenClip(ctx context.Context) (MinorReviewer, io.Closer, error) {
+	scoped, ok := r.primary.(clipReviewerSession)
+	if !ok {
+		return r, io.NopCloser(nilReader{}), nil
+	}
+	primary, closer, err := scoped.OpenClip(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	if primary == nil || closer == nil {
+		if closer != nil {
+			return nil, nil, errors.Join(fmt.Errorf("primary reviewer returned no clip session"), closer.Close())
+		}
+		return nil, nil, fmt.Errorf("primary reviewer returned no clip session")
+	}
+	return &SecondOpinionReviewer{primary: primary, judge: r.judge, profile: r.profile}, closer, nil
+}
+
 func (r *SecondOpinionReviewer) Review(ctx context.Context, images [][]byte) (MinorVerdict, error) {
 	verdict, err := r.primary.Review(ctx, images)
+	if err == nil {
+		verdict.Normalize()
+	}
 	if err != nil || !verdict.Refuses() {
 		return verdict, err
 	}
@@ -114,13 +137,38 @@ func (r *SecondOpinionReviewer) Review(ctx context.Context, images [][]byte) (Mi
 	if len(verdict.Images) != len(images) {
 		return verdict, nil
 	}
+	// Inspect the entire batch before consulting the judge. A contradictory
+	// minor-face flag or a different explicit refusal reason must never be
+	// cleared merely because another finding is unassessable.
+	hasExplicitReason := false
+	for _, finding := range verdict.Images {
+		if finding.MinorFace {
+			return verdict, nil
+		}
+		if finding.Refuse || finding.Action == ActionRefuse {
+			hasExplicitReason = hasExplicitReason || finding.ReasonCode != ""
+			if !finding.Unassessable || (finding.ReasonCode != "" && finding.ReasonCode != ReasonSexualUnassessable) {
+				return verdict, nil
+			}
+		}
+	}
+	// Legacy reviewers may omit all reasons; Normalize supplies a generic
+	// refusal reason for those. When findings do provide reasons, however, a
+	// conflicting aggregate reason is evidence we cannot safely discard.
+	if hasExplicitReason {
+		if verdict.ReasonCode != ReasonSexualUnassessable {
+			return verdict, nil
+		}
+		for _, reason := range verdict.ReasonCodes {
+			if reason != ReasonSexualUnassessable {
+				return verdict, nil
+			}
+		}
+	}
 	cleared := make([]string, 0, len(images))
 	for i, finding := range verdict.Images {
-		if !finding.Refuse {
+		if !finding.Refuse && finding.Action != ActionRefuse {
 			continue
-		}
-		if !finding.Unassessable || finding.MinorFace {
-			return verdict, nil
 		}
 		judgement, judgeErr := r.judge.Judge(ctx, images[i])
 		if judgeErr != nil || !judgement.ClearsAdultWith(r.profile.MinAge, r.profile.MinConfidence) {
@@ -135,8 +183,11 @@ func (r *SecondOpinionReviewer) Review(ctx context.Context, images [][]byte) (Mi
 		}
 		cleared = append(cleared, fmt.Sprintf("image %d: no readable face, second opinion read an adult (apparent age %d, %s confidence)", i, judgement.ApparentAge, judgement.Confidence))
 	}
+	if len(cleared) == 0 {
+		return verdict, nil
+	}
 	for i := range verdict.Images {
-		if verdict.Images[i].Refuse {
+		if verdict.Images[i].Refuse || verdict.Images[i].Action == ActionRefuse {
 			verdict.Images[i].Refuse = false
 			verdict.Images[i].Action = ActionFlag
 			verdict.Images[i].ReasonCode = ReasonSexualAdult

@@ -1145,3 +1145,15 @@ tables. Tests cover application, idempotence, ordering, and rollback-on-failure.
 **Root cause:** The resident claim is correctly refused: an Ollama claim only yields once cold-idle (15-minute grace), and the broker never reclaims an active or warm-idle owner. Other agents poll Ollama, so on a busy host it rarely goes cold.
 
 **Fix path:** Have Ollama report idle sooner or unload its model on idle (owner's decision), or let a resident step down to a smaller profile rung while warm-idle.
+
+### 2026-12-01 — ONNX arena exhaustion can lack device attribution
+
+**Symptom:** A CUDA-enabled ONNX session with an insufficient GPU arena failed with `BFCArena::AllocateRawInternal` and available/requested sizes, but no device name. The clip and reserved-warm CPU retry paths require GPU attribution and do not retry that error.
+
+**Root cause:** ONNX Runtime's arena failure text in the reproduced case does not identify the allocator's device. The same arena mechanism can also serve host allocations, so the text alone is insufficient to distinguish GPU exhaustion from host memory pressure.
+
+**Workaround:** Allow more admitted GPU headroom or select CPU explicitly for a CPU-capable model. The controlled synthetic reproduction is at `/media/matthalloran8/Elements/.vrooli-video-benchmarks/recorded-runs/onnx-arena-fallback-20261201/`.
+
+**Real fix:** Obtain trustworthy allocator/device attribution across the ONNX boundary, then test GPU exhaustion, host exhaustion, lease release, and CPU readmission end to end. Do not infer GPU attribution merely from the arena function name.
+
+**Owner:** image-tools ONNX runtime and admission.

@@ -61,6 +61,29 @@ func TestLocalRAMDenialPreventsGPUClaimAndProviderExecution(t *testing.T) {
 	}
 }
 
+func TestModelAdmissionRechecksWeightsUnderUseLock(t *testing.T) {
+	engine, id := newCapacityTestEngine(t, "face_swap", &fakeProvider{}, &fakeBroker{})
+	model, _ := engine.ModelByID(id)
+	installed, released, memoryCalls := true, false, 0
+	engine.deps.ModelInstalled = func(string) bool { return installed }
+	engine.deps.AcquireModelUse = func(string) (func(), error) {
+		installed = false // offloaded after the earlier installation check
+		return func() { released = true }, nil
+	}
+	engine.deps.Memory = func(context.Context, string, int64) (capacity.MemoryLease, error) {
+		memoryCalls++
+		return &memoryTestLease{}, nil
+	}
+	group := newLeaseGroup(context.Background())
+	err := engine.admitModelMemory(group, model, "test:model", true)
+	if !errors.Is(err, ErrModelNotInstalled) || memoryCalls != 0 || released {
+		t.Fatalf("offload race: err=%v memory calls=%d released=%t", err, memoryCalls, released)
+	}
+	if err := group.release(context.Background()); err != nil || !released {
+		t.Fatalf("partial admission cleanup: err=%v released=%t", err, released)
+	}
+}
+
 func TestLocalCPUInferenceReservesDeclaredRAMAndReleasesAfterOutput(t *testing.T) {
 	for _, failRelease := range []bool{false, true} {
 		t.Run(fmt.Sprint(failRelease), func(t *testing.T) {
@@ -540,6 +563,60 @@ func TestWarmGPUOOMRetryHintReadmitsCPUWithoutOverridingRequireGPU(t *testing.T)
 			}
 			if !tc.requireGPU && a.Meta["capacity_fallback"] != "cpu_after_gpu_oom" {
 				t.Fatalf("fallback metadata %v", a.Meta)
+			}
+		})
+	}
+}
+
+type cpuFallbackCloudProvider struct{ fakeProvider }
+
+func (*cpuFallbackCloudProvider) IsCloud() bool { return true }
+
+func TestResourceFallbackNeverSelectsCloud(t *testing.T) {
+	registry := backends.New()
+	local := &mutableProvider{fakeProvider: fakeProvider{name: "local", ops: []string{"text_to_image"}}, available: true}
+	cloud := &cpuFallbackCloudProvider{fakeProvider{name: "cloud", ops: []string{"text_to_image"}}}
+	alternate := &fakeProvider{name: "alternate-local", ops: []string{"text_to_image"}}
+	if err := registry.Register(alternate); err != nil {
+		t.Fatal(err)
+	}
+	if err := registry.Register(local); err != nil {
+		t.Fatal(err)
+	}
+	if err := registry.Register(cloud); err != nil {
+		t.Fatal(err)
+	}
+	engine := &Engine{deps: Deps{Backends: registry}}
+	selection, err := engine.selectLocalCPUFallback(context.Background(), "text_to_image", "local", false)
+	if err != nil || selection.Provider != local || selection.Tier != backends.TierLocalCPU {
+		t.Fatalf("available local CPU fallback: selection=%+v err=%v", selection, err)
+	}
+	local.available = false // The provider can disappear after the initial GPU selection.
+	selection, err = engine.selectLocalCPUFallback(context.Background(), "text_to_image", "local", false)
+	if err == nil || selection.Provider != nil {
+		t.Fatalf("resource fallback changed provider after the pinned provider disappeared: selection=%+v err=%v", selection, err)
+	}
+}
+
+func TestRecoveredGPUJobRequiresLiveCapacityManager(t *testing.T) {
+	for _, requireGPU := range []bool{false, true} {
+		t.Run(fmt.Sprintf("require_gpu=%t", requireGPU), func(t *testing.T) {
+			provider := &fakeProvider{}
+			eng, modelID := newCapacityTestEngine(t, "text_to_image", provider, &fakeBroker{})
+			raw, err := marshalPinnedPayload(t, eng, "text_to_image", Payload{Operation: "text_to_image", ModelID: modelID, GPU: true, RequireGPU: requireGPU})
+			if err != nil {
+				t.Fatal(err)
+			}
+			eng.deps.Capacity = nil // Broker went away after the job was pinned.
+			result, err := eng.BuildRunners()["text_to_image"](context.Background(), internaljobs.Job{ID: "recovered-gpu", Operation: "text_to_image", Payload: raw}, func(int, string) {})
+			if requireGPU {
+				if !errors.Is(err, ErrGPURequired) || provider.execN != 0 {
+					t.Fatalf("required GPU ran without broker: err=%v executions=%d", err, provider.execN)
+				}
+				return
+			}
+			if err != nil || provider.execN != 1 || provider.lastReq.GPU || result.Meta["capacity_fallback"] != "cpu" {
+				t.Fatalf("expected admitted CPU fallback: err=%v executions=%d gpu=%t meta=%v", err, provider.execN, provider.lastReq.GPU, result.Meta)
 			}
 		})
 	}

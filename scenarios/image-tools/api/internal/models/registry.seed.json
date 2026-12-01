@@ -258,6 +258,59 @@
       }
     },
     {
+      "id": "wan22-ti2v-5b-q8",
+      "name": "Wan 2.2 TI2V 5B (Q8, experimental)",
+      "architecture": "wan22",
+      "operations": ["text_to_video", "image_to_video"],
+      "default_for": [],
+      "tier": "nice-to-have",
+      "backend": "stable-diffusion.cpp",
+      "size_mb_approx": 10465,
+      "quant_variants": ["Q8 denoiser, Q4 UMT5, Wan 2.2 VAE"],
+      "hardware": {
+        "cpu_capable": false,
+        "gpu_required": true,
+        "min_ram_gb": 20,
+        "min_vram_gb": 14,
+        "os_arch": ["linux/amd64", "windows/amd64"],
+        "speed_note": "Experimental: one 832x480, 81-frame, 50-step Vulkan run used sampled 6.3 GiB additional VRAM and took 18 minutes under high disk contention. Quality and resource fit need broader qualification."
+      },
+      "capability_labels": {
+        "nsfw_capable": true,
+        "explicit_use_only": true,
+        "license": "Apache-2.0",
+        "commercial_use": "conditional",
+        "commercial_use_notes": "Conversion and companion license lineage require verification before hosted or commercial use.",
+        "base_model_lineage": "Wan-AI/Wan2.2-TI2V-5B via QuantStack GGUF conversion"
+      },
+      "runtime": {
+        "video_memory": {"parameter_source": "host_denoiser", "text_encoder_source": "host", "graph_vram_mib": 8192, "prefetch_layers": true},
+        "video_sampling": {"guidance_scale": 5, "flow_shift": 5},
+        "video_limits": {"max_frames": 81, "max_steps": 50},
+        "video_artifacts": {"diffusion": "Wan2.2-TI2V-5B-Q8_0.gguf", "text_encoder": "umt5-xxl-encoder-Q4_K_M.gguf", "video_vae": "Wan2.2_VAE.safetensors"}
+      },
+      "source": {
+        "source_repo": "https://huggingface.co/QuantStack/Wan2.2-TI2V-5B-GGUF",
+        "docs_url": "https://github.com/Wan-Video/Wan2.2",
+        "assets": [
+          {"url": "https://huggingface.co/QuantStack/Wan2.2-TI2V-5B-GGUF/resolve/57437632ddd08bdcbd1508c866aa22e126ed51d2/Wan2.2-TI2V-5B-Q8_0.gguf", "filename": "Wan2.2-TI2V-5B-Q8_0.gguf", "kind": "gguf", "min_bytes": 5400179040, "sha256": "57bece983817ab2f957546683bb670f13be7d99022d45674840cd999a050ea8f"},
+          {"url": "https://huggingface.co/off-grid-ai/Video-Companions-GGUF/resolve/18b5ae5e93799acd6cd20819f898ff60f4b822d1/umt5-xxl-encoder-Q4_K_M.gguf", "filename": "umt5-xxl-encoder-Q4_K_M.gguf", "kind": "gguf", "min_bytes": 3655145312, "sha256": "17cf97a5bbbc60a646d6105b832b6f657ce904a8a1ad970e4b59df0c67584a40"},
+          {"url": "https://huggingface.co/QuantStack/Wan2.2-TI2V-5B-GGUF/resolve/57437632ddd08bdcbd1508c866aa22e126ed51d2/VAE/Wan2.2_VAE.safetensors", "filename": "Wan2.2_VAE.safetensors", "kind": "safetensors", "min_bytes": 1409400960, "sha256": "e40321bd36b9709991dae2530eb4ac303dd168276980d3e9bc4b6e2b75fed156"}
+        ],
+        "checksum": {"algo": "sha256", "value": "57bece983817ab2f957546683bb670f13be7d99022d45674840cd999a050ea8f", "status": "pinned"}
+      },
+      "enabled": true,
+      "rights": {
+        "artifact_id": "wan22-ti2v-5b-q8",
+        "revision": "",
+        "sha256": "",
+        "license_id": "Apache-2.0",
+        "classification": "unknown",
+        "unverified_reason": "exact_conversion_and_companion_license_lineage_not_verified",
+        "review_triggers": ["artifact_changed", "license_source_changed", "review_due"]
+      }
+    },
+    {
       "id": "wan21-t2v-13b-q8",
       "name": "Wan 2.1 T2V 1.3B (Q8)",
       "architecture": "wan21",
@@ -2314,26 +2367,33 @@
         "update_source": "https://huggingface.co/opencv/deblurring_nafnet",
         "assets": [
           {
-            "url": "https://huggingface.co/opencv/deblurring_nafnet/resolve/main/deblurring_nafnet_2025may.onnx",
+            "url": "https://huggingface.co/opencv/deblurring_nafnet/resolve/f1f255116cdb628a311d2b5749871189a4639d84/deblurring_nafnet_2025may.onnx",
             "filename": "deblurring_nafnet_2025may.onnx",
             "kind": "onnx",
-            "min_bytes": 91000000
+            "min_bytes": 91000000,
+            "sha256": "07263f416febecce10193dd648e950b22e397cf521eedab1a114ef77b2bc9587"
           }
         ],
         "checksum": {
           "algo": "sha256",
-          "value": "",
-          "status": "unverified-capture-on-download"
+          "value": "07263f416febecce10193dd648e950b22e397cf521eedab1a114ef77b2bc9587",
+          "status": "pinned"
         }
       },
       "enabled": true,
       "rights": {
         "artifact_id": "nafnet",
-        "revision": "",
-        "sha256": "",
+        "revision": "f1f255116cdb628a311d2b5749871189a4639d84",
+        "sha256": "07263f416febecce10193dd648e950b22e397cf521eedab1a114ef77b2bc9587",
         "license_id": "MIT",
-        "classification": "unknown",
-        "unverified_reason": "exact_license_source_revision_and_weight_digest_not_verified",
+        "classification": "unrestricted",
+        "evidence": {
+          "url": "https://huggingface.co/opencv/deblurring_nafnet/blob/f1f255116cdb628a311d2b5749871189a4639d84/LICENSE",
+          "revision": "f1f255116cdb628a311d2b5749871189a4639d84",
+          "sha256": "a29ecef3456149898f08e4c71b11b33e7d333664e087bc212e84e18ddd6599ad",
+          "observed_at": "2026-11-30"
+        },
+        "obligations": ["Retain the MIT copyright and permission notices and applicable BasicSR Apache-2.0 notices when distributing covered material."],
         "review_triggers": [
           "artifact_changed",
           "license_source_changed",

@@ -10,6 +10,7 @@ import (
 
 	"github.com/vrooli/api-core/schedule"
 	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
+	"image-tools/internal/capacity"
 	"image-tools/internal/jobs"
 	"image-tools/internal/models"
 )
@@ -148,9 +149,10 @@ func (s *Service) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, erro
 	if ram <= 0 {
 		return admission, errors.New("analysis: a positive model RAM budget is required")
 	}
+	ram, cpuMilli := capacity.ApplyResourceFloor(ctx, ram, int64(threads)*1000)
 	if s.acquireCapacity != nil {
 		var err error
-		scope, err = s.acquireCapacity(ctx, sharedcapacity.Request{OwnerID: "image-tools:" + job.ID + ":analysis", RAMBytes: ram, CPUMilli: int64(threads) * 1000, Priority: string(job.Priority), NoReclaim: true})
+		scope, err = s.acquireCapacity(ctx, sharedcapacity.Request{OwnerID: "image-tools:" + job.ID + ":analysis", RAMBytes: ram, CPUMilli: cpuMilli, Priority: string(job.Priority), NoReclaim: true})
 		if err != nil {
 			var unavailable *sharedcapacity.UnavailableError
 			if errors.As(err, &unavailable) {
@@ -162,7 +164,7 @@ func (s *Service) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, erro
 			return admission, errors.New("analysis: capacity admission returned no lease")
 		}
 		ctx = scope.Context()
-		admission.Meta = map[string]string{"ram_capacity_claim_bytes": strconv.FormatInt(ram, 10), "cpu_capacity_milli": strconv.Itoa(threads * 1000)}
+		admission.Meta = map[string]string{"ram_capacity_claim_bytes": strconv.FormatInt(ram, 10), "cpu_capacity_milli": strconv.FormatInt(cpuMilli, 10)}
 	}
 	admission.Context = context.WithValue(context.WithValue(ctx, admittedOperation{}, job.Operation), admittedThreads{}, threads)
 	if chosen != nil {

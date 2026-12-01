@@ -187,12 +187,29 @@ func (p VideoMemoryProfile) Validate(leaseVRAMGiB int) error {
 }
 
 // VideoSamplingProfile records inference values that differ from the runtime
-// family's default. HighNoiseSteps applies to a pinned second denoiser.
+// family's default. High-noise settings apply to a pinned second denoiser;
+// an omitted high-noise guidance inherits GuidanceScale.
 type VideoSamplingProfile struct {
 	GuidanceScale          float64 `json:"guidance_scale"`
+	HighNoiseGuidanceScale float64 `json:"high_noise_guidance_scale,omitempty"`
 	FlowShift              float64 `json:"flow_shift"`
 	HighNoiseSteps         int     `json:"high_noise_steps,omitempty"`
 	SeparateGuidancePasses bool    `json:"separate_guidance_passes,omitempty"`
+}
+
+// VideoGenerationLimits grants a model-specific workload ceiling. Larger
+// workloads require an explicitly GPU-only model and remain bounded by the
+// globally qualified native-video envelope.
+type VideoGenerationLimits struct {
+	MaxFrames int `json:"max_frames"`
+	MaxSteps  int `json:"max_steps"`
+}
+
+func (p VideoGenerationLimits) Validate() error {
+	if p.MaxFrames < 5 || p.MaxFrames > 81 || (p.MaxFrames-1)%4 != 0 || p.MaxSteps < 1 || p.MaxSteps > 50 {
+		return fmt.Errorf("native Wan generation limits must be 5..81 frames in increments of four and 1..50 steps")
+	}
+	return nil
 }
 
 func (p VideoSamplingProfile) Validate(dualDenoiser bool) error {
@@ -201,6 +218,9 @@ func (p VideoSamplingProfile) Validate(dualDenoiser bool) error {
 	}
 	if p.HighNoiseSteps < 0 || p.HighNoiseSteps > 30 || dualDenoiser != (p.HighNoiseSteps > 0) {
 		return fmt.Errorf("a second denoiser requires high_noise_steps between 1 and 30")
+	}
+	if p.HighNoiseGuidanceScale != 0 && (!dualDenoiser || !(p.HighNoiseGuidanceScale >= 1 && p.HighNoiseGuidanceScale <= 20)) {
+		return fmt.Errorf("high_noise_guidance_scale requires a second denoiser and must be between 1 and 20")
 	}
 	return nil
 }
@@ -231,8 +251,9 @@ func (m Model) NativeVideoMemory() *VideoMemoryProfile {
 // doctor asserts an enabled diffusers model names a registered family adapter —
 // and is the zero value for backends that need no such dispatch.
 type Runtime struct {
-	VideoMemory   *VideoMemoryProfile   `json:"video_memory,omitempty"`
-	VideoSampling *VideoSamplingProfile `json:"video_sampling,omitempty"`
+	VideoMemory   *VideoMemoryProfile    `json:"video_memory,omitempty"`
+	VideoSampling *VideoSamplingProfile  `json:"video_sampling,omitempty"`
+	VideoLimits   *VideoGenerationLimits `json:"video_limits,omitempty"`
 	// VideoArtifacts maps native runtime component roles to pinned source assets.
 	VideoArtifacts map[string]string `json:"video_artifacts,omitempty"`
 	// Family keys the sidecar adapter table AND the Go-side registered-family set
@@ -790,6 +811,15 @@ func (r *Registry) validateModel(m Model) error {
 			return fmt.Errorf("video_sampling requires a native Wan generation model and explicit sampling values")
 		}
 		if err := sampling.Validate(m.UsesHighNoiseDenoiser()); err != nil {
+			return err
+		}
+	}
+	if limits := m.Runtime.VideoLimits; limits != nil {
+		if m.Backend != "stable-diffusion.cpp" || !m.ServesOperation("text_to_video") ||
+			(m.Architecture != ArchWan21 && m.Architecture != ArchWan22) || !m.Hardware.GPURequired {
+			return fmt.Errorf("video_limits requires a GPU-only native Wan generation model")
+		}
+		if err := limits.Validate(); err != nil {
 			return err
 		}
 	}

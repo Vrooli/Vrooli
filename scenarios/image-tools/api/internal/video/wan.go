@@ -29,6 +29,7 @@ type WanWeights struct {
 
 // GenerationRequest is shared by the native video generation profiles.
 type GenerationRequest struct {
+	ModelID        string `json:"model_id,omitempty"`
 	Prompt         string `json:"prompt"`
 	NegativePrompt string `json:"negative_prompt,omitempty"`
 	Width          int    `json:"width"`
@@ -39,9 +40,21 @@ type GenerationRequest struct {
 	Seed           uint32 `json:"seed"`
 }
 
+// ScratchBytes budgets native intermediate frames independently of the final
+// encoded video. The native generator writes them before the encoder reads
+// them, so they can coexist with both the output and its publishing copy.
+// Per-frame bounds are validated after generation; this is an admission
+// estimate, not a hard filesystem quota on a misbehaving native process.
+func (r GenerationRequest) ScratchBytes() (int64, error) {
+	if r.Frames < 1 || r.Frames > 121 {
+		return 0, errors.New("video generation frame count exceeds scratch planning bounds")
+	}
+	return int64(r.Frames) * int64(maxFrameBytes), nil
+}
+
 // WanNeedsGPU identifies requests beyond the qualified CPU preview workload.
 func (r GenerationRequest) WanNeedsGPU() bool {
-	return r.Width > 384 || r.Height > 384 || r.Frames > 33
+	return r.Width > 384 || r.Height > 384 || r.Frames > 33 || r.Steps > 30
 }
 
 func (r GenerationRequest) validatePrompts() error {
@@ -52,6 +65,12 @@ func (r GenerationRequest) validatePrompts() error {
 }
 
 func (r GenerationRequest) ValidateWan() error {
+	return r.ValidateWanWithLimits(nil)
+}
+
+// ValidateWanWithLimits retains the legacy envelope unless a validated model
+// profile explicitly opts into a larger workload.
+func (r GenerationRequest) ValidateWanWithLimits(limits *models.VideoGenerationLimits) error {
 	if err := r.validatePrompts(); err != nil {
 		return err
 	}
@@ -59,8 +78,15 @@ func (r GenerationRequest) ValidateWan() error {
 	if shortEdge < 128 || shortEdge > 480 || longEdge > 832 || r.Width%16 != 0 || r.Height%16 != 0 {
 		return errors.New("Wan dimensions must be multiples of 16 and fit within 832×480 or 480×832, with a minimum edge of 128")
 	}
-	if r.Frames < 5 || r.Frames > 49 || (r.Frames-1)%4 != 0 || r.FPS < 4 || r.FPS > 30 || r.Steps < 1 || r.Steps > 30 {
-		return errors.New("Wan frames must be 5 to 49 in increments of four, at 4 to 30 fps and 1 to 30 sampling steps")
+	maxFrames, maxSteps := 49, 30
+	if limits != nil {
+		if err := limits.Validate(); err != nil {
+			return err
+		}
+		maxFrames, maxSteps = limits.MaxFrames, limits.MaxSteps
+	}
+	if r.Frames < 5 || r.Frames > maxFrames || (r.Frames-1)%4 != 0 || r.FPS < 4 || r.FPS > 30 || r.Steps < 1 || r.Steps > maxSteps {
+		return fmt.Errorf("Wan frames must be 5 to %d in increments of four, at 4 to 30 fps and 1 to %d sampling steps", maxFrames, maxSteps)
 	}
 	return nil
 }
@@ -138,7 +164,7 @@ func DiscoverNativeVideoGPUs(ctx context.Context, hostOS string, uuids []string,
 	case "linux":
 		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
-		vulkan, err := technique.ObserveVulkanDevices(ctx)
+		vulkan, err := technique.ObserveHeadlessVulkanDevices(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -226,6 +252,9 @@ func (r NativeVideoRuntime) commandWithMemory(ctx context.Context, memory models
 
 func (r NativeVideoRuntime) commandWithBackend(ctx context.Context, backend string, args ...string) *exec.Cmd {
 	env := append(os.Environ(), "CUDA_VISIBLE_DEVICES=", "GGML_VK_VISIBLE_DEVICES=")
+	if r.device == "vulkan" {
+		env = technique.HeadlessVulkanEnv(env)
+	}
 	switch r.device {
 	case "vulkan":
 		env = append(env, "GGML_VK_VISIBLE_DEVICES="+r.visible)
@@ -246,7 +275,7 @@ func requireWanModelCLI(help string, model models.Model) error {
 		return err
 	}
 	if model.UsesHighNoiseDenoiser() {
-		if err := requireVideoCLI(help, "staged diffusion", "--high-noise-diffusion-model", "--high-noise-steps"); err != nil {
+		if err := requireVideoCLI(help, "staged diffusion", "--high-noise-diffusion-model", "--high-noise-steps", "--high-noise-cfg-scale"); err != nil {
 			return err
 		}
 	}
@@ -284,14 +313,79 @@ func validateNativeVideoInputs(threads int, paths ...string) error {
 	return nil
 }
 
+// NativeProcessTiming describes only the native subprocess. CPU times can
+// exceed elapsed time when multiple threads run, and do not measure GPU work
+// or distinguish storage waits from other idle time.
+type NativeProcessTiming struct {
+	Elapsed, UserCPU, SystemCPU time.Duration
+	Recorded                    bool
+	PeakRSSBytes                int64
+	PeakRSSMeasured             bool
+}
+
+type nativeProcessTimingKey struct{}
+type nativeProgressKey struct{}
+
+// WithNativeProcessTiming records timing for the native video subprocess, if
+// one runs. The caller owns the collector and reads it after generation ends.
+func WithNativeProcessTiming(ctx context.Context, timing *NativeProcessTiming) context.Context {
+	return context.WithValue(ctx, nativeProcessTimingKey{}, timing)
+}
+
+// WithNativeProgress reports parsed sampling steps without exposing model logs.
+func WithNativeProgress(ctx context.Context, report func(string)) context.Context {
+	return context.WithValue(ctx, nativeProgressKey{}, report)
+}
+
+type nativeVideoLog struct {
+	tail   processLogTail
+	line   []byte
+	report func(string)
+}
+
+func (w *nativeVideoLog) Write(p []byte) (int, error) {
+	_, _ = w.tail.Write(p)
+	if w.report == nil {
+		return len(p), nil
+	}
+	for _, b := range p {
+		if b == '\r' || b == '\n' {
+			w.flush()
+		} else {
+			if len(w.line) == 4096 {
+				w.line = w.line[:0]
+			}
+			w.line = append(w.line, b)
+		}
+	}
+	return len(p), nil
+}
+
+func (w *nativeVideoLog) flush() {
+	if _, message, ok := technique.SamplingProgress(string(w.line)); ok {
+		w.report(message)
+	}
+	w.line = w.line[:0]
+}
+
 func runNativeVideo(ctx context.Context, command *exec.Cmd, model string) error {
-	var diagnostic processLogTail
-	command.Stdout, command.Stderr = &diagnostic, &diagnostic
-	if err := command.Run(); err != nil {
+	report, _ := ctx.Value(nativeProgressKey{}).(func(string))
+	diagnostic := &nativeVideoLog{report: report}
+	command.Stdout, command.Stderr = diagnostic, diagnostic
+	started := time.Now()
+	err := command.Run()
+	if report != nil {
+		diagnostic.flush()
+	}
+	if timing, ok := ctx.Value(nativeProcessTimingKey{}).(*NativeProcessTiming); ok && timing != nil && command.ProcessState != nil {
+		*timing = NativeProcessTiming{Elapsed: time.Since(started), UserCPU: command.ProcessState.UserTime(), SystemCPU: command.ProcessState.SystemTime(), Recorded: true}
+		timing.PeakRSSBytes, timing.PeakRSSMeasured = technique.ChildPeakRSSBytes(command)
+	}
+	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		return fmt.Errorf("%s generation: %w: %s", model, err, strings.TrimSpace(string(diagnostic)))
+		return fmt.Errorf("%s generation: %w: %s", model, err, strings.TrimSpace(string(diagnostic.tail)))
 	}
 	return nil
 }
@@ -314,8 +408,13 @@ func wanSamplingArgs(request GenerationRequest, highNoise string, profile *model
 		"--flow-shift", strconv.FormatFloat(profile.FlowShift, 'f', -1, 64),
 	}
 	if highNoise != "" {
+		highGuidance := profile.HighNoiseGuidanceScale
+		if highGuidance == 0 {
+			highGuidance = profile.GuidanceScale
+		}
 		args = append(args, "--high-noise-diffusion-model", highNoise,
-			"--high-noise-steps", strconv.Itoa(profile.HighNoiseSteps))
+			"--high-noise-steps", strconv.Itoa(profile.HighNoiseSteps),
+			"--high-noise-cfg-scale", strconv.FormatFloat(highGuidance, 'f', -1, 64))
 	}
 	if profile.SeparateGuidancePasses {
 		args = append(args, "--batched-cfg", "off")
@@ -325,8 +424,20 @@ func wanSamplingArgs(request GenerationRequest, highNoise string, profile *model
 
 // GenerateWan renders a short local prompt-conditioned clip. The caller owns
 // model and host capacity admission, output review, and artifact publication.
-func (t Tools) GenerateWan(ctx context.Context, runtime NativeVideoRuntime, weights WanWeights, request GenerationRequest, memory *models.VideoMemoryProfile, sampling *models.VideoSamplingProfile, leaseVRAMGiB, threads int, work, output string) (Info, error) {
-	if err := request.ValidateWan(); err != nil {
+func (t Tools) GenerateWan(ctx context.Context, runtime NativeVideoRuntime, weights WanWeights, request GenerationRequest, memory *models.VideoMemoryProfile, sampling *models.VideoSamplingProfile, limits *models.VideoGenerationLimits, leaseVRAMGiB, threads int, work, output string) (Info, error) {
+	return t.generateWan(ctx, runtime, weights, request, memory, sampling, limits, leaseVRAMGiB, threads, work, output, "")
+}
+
+// GenerateWanFromImage uses a previously reviewed still as the first frame.
+func (t Tools) GenerateWanFromImage(ctx context.Context, runtime NativeVideoRuntime, weights WanWeights, request GenerationRequest, memory *models.VideoMemoryProfile, sampling *models.VideoSamplingProfile, limits *models.VideoGenerationLimits, leaseVRAMGiB, threads int, work, output, reference string) (Info, error) {
+	if reference == "" {
+		return Info{}, errors.New("image-conditioned Wan requires a reference image")
+	}
+	return t.generateWan(ctx, runtime, weights, request, memory, sampling, limits, leaseVRAMGiB, threads, work, output, reference)
+}
+
+func (t Tools) generateWan(ctx context.Context, runtime NativeVideoRuntime, weights WanWeights, request GenerationRequest, memory *models.VideoMemoryProfile, sampling *models.VideoSamplingProfile, limits *models.VideoGenerationLimits, leaseVRAMGiB, threads int, work, output, reference string) (Info, error) {
+	if err := request.ValidateWanWithLimits(limits); err != nil {
 		return Info{}, err
 	}
 	if request.WanNeedsGPU() && runtime.Device() == "cpu" {
@@ -357,6 +468,9 @@ func (t Tools) GenerateWan(ctx context.Context, runtime NativeVideoRuntime, weig
 		"-W", strconv.Itoa(request.Width), "-H", strconv.Itoa(request.Height),
 		"--sampling-method", "euler", "--fa", "--output-begin-idx", "0", "--output", "frame_%03d.png"}
 	args = append(args, samplingArgs...)
+	if reference != "" {
+		args = append(args, "--init-img", reference)
+	}
 	var command *exec.Cmd
 	if memory != nil && runtime.Device() != "cpu" {
 		args = append(args, runtime.wanVAETiling()...)

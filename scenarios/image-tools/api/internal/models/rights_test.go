@@ -99,9 +99,9 @@ func TestSharedAdapterUsesCanonicalContextAndAllowsVerifiedOpenRAILLocalInferenc
 				if decision.Status != string(policy.RightsAllowed) || len(decision.Obligations) == 0 {
 					t.Errorf("LTX local-use rights = %+v, want allowed with community license and Gemma obligations", decision)
 				}
-			} else if candidate.ID == "u2netp" || candidate.Architecture == ArchWan21 {
+			} else if candidate.ID == "u2netp" || candidate.ID == "nafnet" || candidate.Architecture == ArchWan21 {
 				if decision.Status != string(policy.RightsAllowed) || decision.Reason != "verified_unrestricted_grant" {
-					t.Errorf("verified %s local-use rights = %+v, want allowed from pinned Apache-2.0 evidence", candidate.ID, decision)
+					t.Errorf("verified %s local-use rights = %+v, want allowed from pinned license evidence", candidate.ID, decision)
 				}
 				var artifact policy.ArtifactRights
 				if err := json.Unmarshal(candidate.Rights, &artifact); err != nil {
@@ -153,6 +153,32 @@ func TestSharedAdapterUsesCanonicalContextAndAllowsVerifiedOpenRAILLocalInferenc
 		}
 	}
 	t.Fatal("no enabled local operation candidate found for selection refusal proof")
+}
+
+func TestNAFNetRightsMatchPinnedArtifact(t *testing.T) {
+	t.Setenv("VROOLI_SOURCE_ROOT", repositoryRoot(t))
+	t.Setenv(policy.RightsContextPathEnv, "")
+	registry, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	model, ok := registry.ByID("nafnet")
+	if !ok {
+		t.Fatal("NAFNet missing")
+	}
+	var rights policy.ArtifactRights
+	if err := json.Unmarshal(model.Rights, &rights); err != nil {
+		t.Fatal(err)
+	}
+	if len(model.Source.Assets) != 1 || model.Source.Checksum.Status != "pinned" ||
+		model.Source.Checksum.Value != rights.SHA256 || model.Source.Assets[0].SHA256 != rights.SHA256 ||
+		!strings.Contains(model.Source.Assets[0].URL, "/resolve/"+rights.Revision+"/") {
+		t.Fatalf("NAFNet rights and acquisition pin disagree: rights=%+v source=%+v", rights, model.Source)
+	}
+	decision, err := EvaluateCurrentModelRights(context.Background(), AdaptRightsEvaluator(policy.NewDefaultRightsEvaluator(os.Getenv)), model, RightsUseHostedInference)
+	if err != nil || decision.Status != string(policy.RightsAllowed) || len(decision.Obligations) == 0 {
+		t.Fatalf("hosted rights=%+v err=%v", decision, err)
+	}
 }
 
 func TestSAM21BasePlusRightsUsePinnedCheckpointAndPublisherLicense(t *testing.T) {

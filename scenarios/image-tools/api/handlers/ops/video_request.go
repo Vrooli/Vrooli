@@ -50,6 +50,9 @@ func (h videoJobs) decodeVideoSubmission(operation string, raw []byte) (videoPay
 	case video.SegmentOperation:
 		payload.Segment = &video.SegmentRequest{}
 		request = payload.Segment
+	case video.DeblurOperation:
+		payload.Deblur = &video.DeblurRequest{}
+		request = payload.Deblur
 	case video.AssembleOperation:
 		request = &struct{}{}
 	case video.EditOperation:

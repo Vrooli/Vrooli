@@ -10,11 +10,75 @@ import (
 	"testing"
 	"time"
 
+	"image-tools/internal/ai"
+	"image-tools/internal/capacity"
 	"image-tools/internal/jobrunner"
 	"image-tools/internal/jobs"
 	"image-tools/internal/safety"
 	"image-tools/internal/video"
 )
+
+func TestVideoExecutionTimeoutIncludesFullFrameReview(t *testing.T) {
+	for _, tc := range []struct {
+		operation    string
+		slow, review bool
+		want         int
+	}{
+		{video.EditOperation, false, false, 300}, {video.EditOperation, true, false, 900},
+		{video.EditOperation, false, true, videoReviewedTimeoutSeconds}, {video.EditOperation, true, true, videoReviewedTimeoutSeconds},
+		{video.DeblurOperation, true, false, videoReviewedTimeoutSeconds},
+	} {
+		if got := videoExecutionTimeout(tc.operation, tc.slow, tc.review); got != tc.want {
+			t.Fatalf("operation=%s slow=%t review=%t: got %d, want %d", tc.operation, tc.slow, tc.review, got, tc.want)
+		}
+	}
+}
+
+func TestVideoReviewRAMEstimate(t *testing.T) {
+	for _, tc := range []struct {
+		raw     string
+		want    int64
+		invalid bool
+	}{
+		{"", 2 << 30, false}, {"4096", 4 << 30, false}, {"255", 0, true}, {"65537", 0, true}, {"bad", 0, true},
+	} {
+		got, err := VideoReviewRAMBytes(tc.raw)
+		if (err != nil) != tc.invalid || got != tc.want {
+			t.Fatalf("%q: got %d, err %v", tc.raw, got, err)
+		}
+	}
+}
+
+type reviewBudgetEngine struct {
+	echoFaceEngine
+	options ai.ClipModelOptions
+}
+
+func (e *reviewBudgetEngine) AdmitClipModel(ctx context.Context, _ jobs.Job, _ ai.ClipModelProfile, options ai.ClipModelOptions) (jobs.Admission, error) {
+	e.options = options
+	return jobs.Admission{Context: ctx}, nil
+}
+
+func TestModeledVideoReviewBudgetFollowsPolicy(t *testing.T) {
+	for _, tc := range []struct {
+		tier safety.Tier
+		want int64
+	}{{safety.TierPublic, 2 << 30}, {safety.TierLocal, 0}} {
+		engine := &reviewBudgetEngine{}
+		clips := ModeledClips{Engine: engine, Gate: safety.NewGate(tc.tier, nil), ReviewRAMBytes: 2 << 30,
+			Profiles: map[string]ai.ClipModelProfile{video.DeblurOperation: {ModelID: "nafnet"}}}
+		payload, err := json.Marshal(videoPayload{Deblur: &video.DeblurRequest{FPS: 8}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := clips.admit(context.Background(), jobs.Job{Operation: video.DeblurOperation, Payload: payload}); err != nil {
+			t.Fatal(err)
+		}
+		if engine.options.ReviewRAMBytes != tc.want {
+			t.Fatalf("tier=%s got review RAM=%d want=%d", tc.tier, engine.options.ReviewRAMBytes, tc.want)
+		}
+	}
+}
 
 func TestModeledVideoAdmissionHonorsMaintenanceBeforeProvisioning(t *testing.T) {
 	now := time.Now()
@@ -47,8 +111,16 @@ func TestVideoReviewAdmissionWrapsStandardJobsAndKeepsDefaultAdmission(t *testin
 	engine := &reviewAdmissionEngine{}
 	gate := safety.NewGate(safety.TierPublic, nil)
 	defaults := 0
-	dispatcher := jobrunner.New(func(ctx context.Context, _ jobs.Job) (jobs.Admission, error) {
+	dispatcher := jobrunner.New(func(ctx context.Context, job jobs.Job) (jobs.Admission, error) {
 		defaults++
+		ram, cpu := capacity.ApplyResourceFloor(ctx, 0, 0)
+		if gate.Policy().RequiresMinorReview(job.Operation) {
+			if ram != 3<<30 || cpu <= 0 {
+				t.Fatalf("%s reviewer floor RAM=%d CPU=%d", job.Operation, ram, cpu)
+			}
+		} else if ram != 0 || cpu != 0 {
+			t.Fatalf("%s has unexpected floor RAM=%d CPU=%d", job.Operation, ram, cpu)
+		}
 		return jobs.Admission{Context: ctx}, nil
 	})
 	RegisterVideoRunner(dispatcher, nil, nil, gate, &ModeledClips{Engine: engine, Gate: gate}, nil)

@@ -15,6 +15,58 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import uuid
+
+
+def boot_identity():
+    """Return a host-local boot discriminator, or None when unavailable."""
+    try:
+        machine = str(uuid.UUID(Path('/etc/machine-id').read_text().strip()))
+        boot = str(uuid.UUID(Path('/proc/sys/kernel/random/boot_id').read_text().strip()))
+        return {"machine": machine, "boot": boot}
+    except (OSError, ValueError):
+        return None
+
+
+def process_identity(pid):
+    """Linux start tick disambiguates reused PIDs; other systems return None."""
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text()
+        # The comm field is parenthesized and may itself contain spaces.
+        fields = stat[stat.rindex(')') + 2:].split()
+        return {"pid": pid, "start_ticks": fields[19]}
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def inspect_receipt(receipt):
+    """Classify without altering the receipt, files, processes, or leases."""
+    state = receipt.get("state")
+    if state != "running":
+        return {"classification": "terminal" if state in ("complete", "failed") else "unknown", "state": state}
+    old, current = receipt.get("boot_identity"), boot_identity()
+    if not isinstance(old, dict) or not current:
+        return {"classification": "unknown", "reason": "boot identity unavailable"}
+    try:
+        old_machine = str(uuid.UUID(old["machine"]))
+        old_boot = str(uuid.UUID(old["boot"]))
+        if uuid.UUID(old_machine).int == 0 or uuid.UUID(old_boot).int == 0:
+            raise ValueError("nil boot identity")
+    except (KeyError, ValueError, TypeError, AttributeError):
+        return {"classification": "unknown", "reason": "invalid boot identity"}
+    if old_machine != current["machine"]:
+        return {"classification": "unknown", "reason": "receipt belongs to another machine"}
+    if old_boot != current["boot"]:
+        return {"classification": "interrupted_previous_boot"}
+    owner = receipt.get("recorder_identity")
+    if not isinstance(owner, dict) or not isinstance(owner.get("pid"), int) or not isinstance(owner.get("start_ticks"), str):
+        return {"classification": "unknown", "reason": "recorder identity unavailable"}
+    observed = process_identity(owner["pid"])
+    if observed == owner:
+        return {"classification": "recorder_live"}
+    if not Path("/proc/self/stat").exists():
+        return {"classification": "unknown", "reason": "process identity unavailable"}
+    return {"classification": "recorder_not_observed_child_unknown"}
 
 
 def utc_now():
@@ -50,11 +102,26 @@ def artifact_info(run_dir, name):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", required=True, help="existing persistent directory for experiment records")
+    parser.add_argument("--root", help="existing persistent directory for experiment records")
+    parser.add_argument("--inspect", help="read a receipt and classify its recorded state without changing it")
     parser.add_argument("--input", action="append", default=[], help="input file to identify by path and SHA-256 before launch")
     parser.add_argument("--artifact", action="append", default=[], help="expected output path relative to the run directory")
     parser.add_argument("command", nargs=argparse.REMAINDER, help="command after --, executed in the new directory")
     args = parser.parse_args()
+    if args.inspect:
+        if args.root or args.input or args.artifact or args.command:
+            parser.error("--inspect cannot be combined with a new experiment")
+        try:
+            with Path(args.inspect).open(encoding="utf-8") as stream:
+                receipt = json.load(stream)
+            if not isinstance(receipt, dict):
+                raise ValueError("receipt must be a JSON object")
+            print(json.dumps(inspect_receipt(receipt), indent=2))
+            return 0
+        except (OSError, ValueError) as exc:
+            parser.error(f"cannot inspect receipt: {exc}")
+    if not args.root:
+        parser.error("--root is required for a new experiment")
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
     if not command:
         parser.error("a command is required after --")
@@ -71,7 +138,7 @@ def main():
         parser.error(f"cannot identify input: {exc}")
     run_dir = Path(tempfile.mkdtemp(prefix="video-experiment-", dir=root)).resolve()
     receipt_path = run_dir / "receipt.json"
-    receipt = {"version": 1, "state": "running", "started_at": utc_now(), "command": command, "inputs": inputs, "artifacts_expected": args.artifact}
+    receipt = {"version": 2, "state": "running", "started_at": utc_now(), "command": command, "inputs": inputs, "artifacts_expected": args.artifact, "boot_identity": boot_identity(), "recorder_identity": process_identity(os.getpid())}
     write_receipt(receipt_path, receipt)
     print(run_dir, flush=True)
     try:

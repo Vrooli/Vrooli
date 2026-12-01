@@ -112,6 +112,15 @@ example `~/.vrooli/data/vrooli/image-tools`). Nothing else may hold one.
   install receipt (checksum, size, time) in the scenario database.
 - **`staging/`** holds an acquisition while it downloads. It is renamed into
   `models/` or `adapters/` only after the bytes verify, on the same filesystem.
+  If a process crash leaves a direct HTTP asset there, a subsequent attempt can
+  resume it when the asset has a SHA-256 pin and the server honors byte ranges.
+  The prefix is rehashed and charged before appending, and the full digest is
+  checked before publication. A server that ignores ranges restarts the file.
+  Ordinary failed or cancelled installs still clean their staging directories.
+  Acquisitions and cleanup sweeps use an OS-backed cross-process ownership
+  lock keyed by destination, so different source revisions cannot publish to
+  the same destination concurrently. Lock files remain as small metadata after
+  release so concurrent owners cannot lock different files under the same name.
 - **`cache/`** holds library state that is not a catalog model: the Hugging Face
   hub cache, `torch.hub` checkpoints, insightface, rembg and similar. It has no
   receipts by design, and `image-tools models strays` accounts for its bytes.
@@ -155,12 +164,24 @@ nothing). It scans each pinned library's default location, the managed root's
 
 | Action | Meaning |
 |---|---|
-| `adopt` | A catalog entry refers to these files. `models adopt-stray <id>` moves them to the same relative place under `cache/` (or records a receipt in place for files already at `models/<id>`) and logs a receipt. |
-| `reclaim` | A duplicate of a copy that is already managed, or untracked managed bytes nothing has written to for 24 hours. `models reclaim-stray <id>` deletes it after re-checking and logs a receipt. |
+| `adopt` | A catalog entry refers to these files. `models adopt-stray <id>` moves them to the same relative place under `cache/` (or records a receipt in place for files already at `models/<id>`) and logs a receipt. Across filesystems it reserves destination space, stages and verifies the copy, and retains the original for separate reclamation. |
+| `reclaim` | A possible duplicate of a copy that is already managed, or untracked managed bytes nothing has written to for 24 hours. `models reclaim-stray <id>` rechecks it and logs a receipt; default-cache duplicates must match the managed files and symlink targets by content before deletion. |
 | `report_only` | Another application's files (Ollama, ComfyUI, another scenario's Hugging Face models) or bytes no catalog entry refers to. Never moved or deleted. |
 
 `image-tools models containment` prints the pins, the offline flags and the disk
 floor in force. `models inventory` adds a finding when stray bytes exist.
+Cross-filesystem adoption needs shared disk admission and a filesystem that
+supports non-overwriting atomic publication. A failed or interrupted copy keeps
+the source. On Linux, startup checks receipt destinations inside the managed
+root, and a later adoption also checks its destination. These remove marked
+staging directories from an earlier boot of the same machine, after
+reattaching their matching disk receipt and confirming its producer
+has stopped. The marker remains until the payload is removed and the receipt
+is completed. Unknown, unmarked, same-boot, and foreign-machine staging
+directories are left alone. Other platforms retain interrupted staging for
+inspection. A missing receipt requires manual reconciliation; the
+`.stray-adopt-<attempt-id>-...` directory name
+carries the disk job's attempt ID to help match it to the receipt.
 
 ## Verdicts: what works and what is not recommended
 

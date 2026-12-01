@@ -25,6 +25,20 @@ type failTerminalUpdateExecutor struct {
 	SQLExecutor
 }
 
+type failOnceProgressExecutor struct {
+	SQLExecutor
+	attempts atomic.Int32
+}
+
+func (e *failOnceProgressExecutor) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	if strings.HasPrefix(strings.TrimSpace(strings.ToUpper(query)), "UPDATE JOBS") && len(args) > 2 && args[2] == "retry marker" {
+		if e.attempts.Add(1) == 1 {
+			return nil, errors.New("injected progress update failure")
+		}
+	}
+	return e.SQLExecutor.ExecContext(ctx, query, args...)
+}
+
 func (e *failTerminalUpdateExecutor) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
 	if strings.HasPrefix(strings.TrimSpace(strings.ToUpper(query)), "UPDATE JOBS") && len(args) > 0 {
 		state, _ := args[0].(string)
@@ -83,6 +97,85 @@ func TestSubmitWaitSuccess(t *testing.T) {
 	}
 	if done.State != StateSucceeded || done.ResultRef != "out/result.png" || done.Progress != 100 {
 		t.Fatalf("final job %+v", done)
+	}
+}
+
+func TestRepeatedProgressDoesNotFloodSubscribersOrStorage(t *testing.T) {
+	started, proceed := make(chan struct{}), make(chan struct{})
+	tracked := &modeTrackingExecutor{SQLExecutor: newJobsDB(t)}
+	clock := schedule.NewFake(time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC))
+	m := New(tracked, Config{Clock: clock, Runner: func(_ context.Context, _ Job, emit func(int, string)) (Result, error) {
+		close(started)
+		<-proceed
+		for i := 0; i < 1000; i++ {
+			emit(25, "downloading")
+		}
+		clock.Advance(duplicateProgressInterval)
+		emit(25, "downloading")
+		emit(25, "verifying")
+		return Result{Ref: "out/result"}, nil
+	}})
+	if err := m.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(m.Close)
+	job, err := m.Submit(context.Background(), Spec{Operation: "resize", Lane: LaneCPU})
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-started
+	events, unsubscribe, err := m.Subscribe(job.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unsubscribe()
+	tracked.mu.Lock()
+	before := len(tracked.writes)
+	tracked.mu.Unlock()
+	close(proceed)
+	if _, err := m.Wait(context.Background(), job.ID); err != nil {
+		t.Fatal(err)
+	}
+	tracked.mu.Lock()
+	writes := len(tracked.writes) - before
+	tracked.mu.Unlock()
+	if writes != 4 {
+		t.Fatalf("progress, heartbeat and terminal writes = %d, want 4", writes)
+	}
+	var downloading, verifying int
+	for event := range events {
+		if event.Message == "downloading" {
+			downloading++
+		}
+		if event.Message == "verifying" {
+			verifying++
+		}
+	}
+	if downloading != 2 || verifying != 1 {
+		t.Fatalf("progress events: downloading=%d verifying=%d", downloading, verifying)
+	}
+}
+
+func TestRepeatedProgressRetriesFailedPersistence(t *testing.T) {
+	tracked := &failOnceProgressExecutor{SQLExecutor: newJobsDB(t)}
+	m := New(tracked, Config{Runner: func(_ context.Context, _ Job, emit func(int, string)) (Result, error) {
+		emit(25, "retry marker")
+		emit(25, "retry marker")
+		return Result{Ref: "out/result"}, nil
+	}})
+	if err := m.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(m.Close)
+	job, err := m.Submit(context.Background(), Spec{Operation: "resize", Lane: LaneCPU})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Wait(context.Background(), job.ID); err != nil {
+		t.Fatal(err)
+	}
+	if attempts := tracked.attempts.Load(); attempts != 2 {
+		t.Fatalf("progress persistence attempts = %d, want 2", attempts)
 	}
 }
 

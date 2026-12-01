@@ -610,6 +610,7 @@ func TestARefusedAdmissionStillDeclaresItsReleaseRetryable(t *testing.T) {
 	disk := &fakeDiskAdmission{}
 	rig := newRouteRig(t, gpuHost, func(d *Deps) {
 		d.Disk = disk
+		d.Capacity = &fakeBroker{}
 		d.CPU = func(context.Context, string, int64) (capacity.MemoryLease, error) {
 			return nil, errors.New("cpu ledger unavailable")
 		}
