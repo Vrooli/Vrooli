@@ -8,6 +8,7 @@ import (
 var Endpoints = []module.EndpointDescriptor{
 	{ID: "inventory_list_events", Path: connect.InventoryServiceListEventsProcedure, Method: "POST", Summary: "List inventory events", Category: "inventory"},
 	{ID: "inventory_record_event", Path: connect.InventoryServiceRecordEventProcedure, Method: "POST", Summary: "Record an inventory event", Category: "inventory"},
+	{ID: "inventory_preview_batch_preparation", Path: connect.InventoryServicePreviewBatchPreparationProcedure, Method: "POST", Summary: "Preview batch stock and plan reservations", Category: "inventory"},
 	{ID: "inventory_prepare_batch", Path: connect.InventoryServicePrepareBatchProcedure, Method: "POST", Summary: "Prepare a batch and consume raw stock once", Category: "inventory"},
 	{ID: "inventory_consume_batch_portion", Path: connect.InventoryServiceConsumeBatchPortionProcedure, Method: "POST", Summary: "Consume one prepared batch portion", Category: "inventory"},
 	{ID: "inventory_undo_batch_portion", Path: connect.InventoryServiceUndoBatchPortionProcedure, Method: "POST", Summary: "Undo one prepared batch portion", Category: "inventory"},

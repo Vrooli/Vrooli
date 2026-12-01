@@ -1,6 +1,7 @@
 import { createClient } from "@connectrpc/connect";
 import { InventoryService } from "@vrooli/proto-types/nutrition-planner/v1/inventory/inventory_pb";
 import { freshTransport, transport, type ReadOptions } from "./client";
+import { decodePreparedGroup, type PreparedCoverageGroup } from "./planning";
 
 const client = createClient(InventoryService, transport);
 const freshClient = createClient(InventoryService, freshTransport);
@@ -18,8 +19,8 @@ export async function listInventoryEvents(workspaceId: string, options?: ReadOpt
   return response.events.map(mapEvent);
 }
 
-export async function listInventoryBatches(workspaceId: string): Promise<InventoryBatch[]> {
-  const response = await client.listBatches({ workspaceId });
+export async function listInventoryBatches(workspaceId: string, options?: ReadOptions): Promise<InventoryBatch[]> {
+  const response = await (options?.fresh ? freshClient : client).listBatches({ workspaceId });
   return response.batches.map((batch) => ({ id: batch.id, recipeId: batch.recipeId, recipeRevision: batch.recipeRevision, yieldAmount: batch.yieldAmount, availableAmount: batch.availableAmount, unit: batch.unit }));
 }
 
@@ -35,7 +36,36 @@ export async function recordInventoryEvent(input: { workspaceId: string; id: str
   return mapEvent(response.event);
 }
 
-export async function prepareInventoryBatch(input: { workspaceId: string; eventId: string; batchId: string; recipeId: string; recipeRevision: bigint; yieldAmount: string; unit: string; requirements: Array<{ itemId: string; amount: string; unit: string }> }): Promise<InventoryBatch> {
+export type BatchPreparationInput = {
+  workspaceId: string;
+  eventId: string;
+  batchId: string;
+  recipeId: string;
+  recipeRevision: bigint;
+  yieldAmount: string;
+  unit: string;
+  requirements: { itemId: string; amount: string; unit: string }[];
+};
+
+export type BatchStockChange = { itemId: string; unit: string; beforeAmount: string; afterAmount: string; usedAmount: string };
+export type BatchPreparationPreview = {
+  reviewToken: string;
+  stockChanges: BatchStockChange[];
+  coverage?: PreparedCoverageGroup;
+  alreadyRecorded: boolean;
+};
+
+export async function previewBatchPreparation(input: BatchPreparationInput, signal?: AbortSignal): Promise<BatchPreparationPreview> {
+  const result = await freshClient.previewBatchPreparation(input, { signal });
+  return {
+    reviewToken: result.reviewToken,
+    stockChanges: result.stockChanges,
+    coverage: result.coverage && decodePreparedGroup(result.coverage),
+    alreadyRecorded: result.alreadyRecorded,
+  };
+}
+
+export async function prepareInventoryBatch(input: BatchPreparationInput & { reviewToken?: string }): Promise<InventoryBatch> {
   const response = await client.prepareBatch(input);
   if (!response.batch) throw new Error("The API returned no prepared batch.");
   return response.batch;

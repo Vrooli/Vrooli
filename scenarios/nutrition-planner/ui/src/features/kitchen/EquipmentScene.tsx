@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { useTheme } from "../../theme/ThemeProvider";
+import { useTheme } from "../../theme/themeContext";
 
 import { kitchenScene } from "./equipmentArtwork";
 
@@ -14,7 +14,7 @@ export function EquipmentScene({ selected, disabled, toggleCooktop }: EquipmentS
   const { t } = useTranslation();
   const { resolved } = useTheme();
   const [failed, setFailed] = useState<string>();
-  const base = getProxyInfo()?.primary?.path?.replace(/\/$/, "") ?? "";
+  const base = getProxyInfo()?.primary.path?.replace(/\/$/, "") ?? "";
   const url = `${base}${kitchenScene[resolved].src}`;
   const hasPhoto = failed !== url;
 

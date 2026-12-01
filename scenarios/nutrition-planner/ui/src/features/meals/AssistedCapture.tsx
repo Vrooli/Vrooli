@@ -11,17 +11,20 @@ type Review = {
   includedLines: string[];
 };
 
-export function AssistedCapture({ workspaceId, available, source, title, disabled, onApply }: {
+export function AssistedCapture({ workspaceId, available, source, title, disabled, onApply, onFailure, onRead, onCorrectSource }: {
   workspaceId: string;
   available: boolean;
   source: string;
   title: string;
   disabled: boolean;
   onApply: (title: string, lines: string[]) => void;
+  onFailure: (source: string, message: string) => void;
+  onRead: () => void;
+  onCorrectSource: () => void;
 }) {
   const { t } = useTranslation();
   const [review, setReview] = useState<Review>();
-  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(false);
   const [busy, setBusy] = useState(false);
   const action = useRef<AbortController>();
   const currentReview = review?.source === source ? review : undefined;
@@ -29,7 +32,6 @@ export function AssistedCapture({ workspaceId, available, source, title, disable
 
   useEffect(() => {
     setReview(undefined);
-    setError("");
     setBusy(false);
     return () => action.current?.abort();
   }, [source, workspaceId]);
@@ -39,18 +41,22 @@ export function AssistedCapture({ workspaceId, available, source, title, disable
     const request = new AbortController();
     action.current = request;
     setBusy(true);
-    setError("");
+    onRead();
     setReview(undefined);
     try {
       const proposal = await extractMeal(workspaceId, source, request.signal);
       if (request.signal.aborted) return;
       if (proposal.schemaVersion !== 1 || !proposal.sourceId) throw new Error(t(strings.capture.invalidProposal));
+      setRetry(false);
       setReview({
         source, proposal, selectedTitleFor: proposal.name && !title.trim() ? title : undefined,
         includedLines: proposal.ingredients.map((ingredient) => ingredient.sourceLine),
       });
     } catch (err) {
-      if (!request.signal.aborted) setError(err instanceof Error ? err.message : t(strings.capture.assistanceUnavailable));
+      if (!request.signal.aborted) {
+        setRetry(true);
+        onFailure(source, err instanceof Error ? err.message : t(strings.capture.assistanceUnavailable));
+      }
     } finally {
       if (!request.signal.aborted) setBusy(false);
     }
@@ -59,11 +65,11 @@ export function AssistedCapture({ workspaceId, available, source, title, disable
   if (!available) return null;
   return <div className="capture-assist">
     <div className="meals-capture-actions">
+      {retry && <button type="button" disabled={disabled} onClick={onCorrectSource}>{t(strings.capture.correctSource)}</button>}
       <button type="button" disabled={disabled || busy || !source.trim()} onClick={() => void extract()}>
-        {t(busy ? strings.capture.reading : strings.capture.suggest)}
+        {t(busy ? strings.capture.reading : retry ? strings.capture.retryExtraction : strings.capture.suggest)}
       </button>
     </div>
-    {error && <p role="alert">{error}</p>}
     {currentReview && <fieldset className="capture-review">
       <legend>{t(strings.capture.reviewDetails)}</legend>
       {currentReview.proposal.name && <label>

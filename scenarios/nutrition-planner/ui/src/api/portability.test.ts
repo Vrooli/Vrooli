@@ -39,7 +39,7 @@ describe("portability API", () => {
     await expect(exportBackup("w1")).resolves.toMatchObject({ filename: "daily-workspace.json", omissions: ["inventory"] });
     await expect(previewBackup({ workspaceId: "w1", contentJson: "{}" })).resolves.toMatchObject({ valid: true, recordCount: 3 });
     applyWorkspaceImport.mockResolvedValue({ workspaceRevision: 4n, recipesApplied: 1, checkpointId: "cp1" });
-    await expect(applyBackup({ workspaceId: "w1", expectedWorkspaceRevision: 3n, contentJson: "{}", idempotencyKey: "restore-1" })).resolves.toMatchObject({ workspaceRevision: 4n, checkpointId: "cp1" });
+    await expect(applyBackup({ workspaceId: "w1", expectedWorkspaceRevision: 3n, contentJson: "{}", idempotencyKey: "restore-1", expectedSnapshotToken: "reviewed" })).resolves.toMatchObject({ workspaceRevision: 4n, checkpointId: "cp1" });
   });
   it("exports a native recipe collection", async () => {
     exportRecipes.mockResolvedValue({ contentJson: "{}", omissions: ["nutrition"] });
@@ -56,8 +56,8 @@ describe("portability API", () => {
     getRestoreCheckpoint.mockResolvedValue({ checkpointId:"cp1",createdAt:"2026-10-07T00:00:00Z",restoreRevision:3n,recipeCount:2,planIncluded:true,omissions:["inventory"] });
     recoverRestoreCheckpoint.mockResolvedValue({ workspaceRevision:5n,recipesRestored:2,planRestored:true,recoveryCheckpointId:"cp2",omissions:["inventory"] });
     await expect(inspectCheckpoint({workspaceId:"w1",checkpointId:"cp1"})).resolves.toMatchObject({recipeCount:2,planIncluded:true});
-    await expect(recoverCheckpoint({workspaceId:"w1",checkpointId:"cp1",expectedWorkspaceRevision:4n,idempotencyKey:"key-1"})).resolves.toMatchObject({workspaceRevision:5n,recipesRestored:2});
+    await expect(recoverCheckpoint({workspaceId:"w1",checkpointId:"cp1",expectedWorkspaceRevision:4n,idempotencyKey:"key-1",expectedSnapshotToken:"reviewed"})).resolves.toMatchObject({workspaceRevision:5n,recipesRestored:2});
     expect(getRestoreCheckpoint).toHaveBeenCalledWith({workspaceId:"w1",checkpointId:"cp1"});
-    expect(recoverRestoreCheckpoint).toHaveBeenCalledWith({workspaceId:"w1",checkpointId:"cp1",expectedWorkspaceRevision:4n,idempotencyKey:"key-1"});
+    expect(recoverRestoreCheckpoint).toHaveBeenCalledWith({workspaceId:"w1",checkpointId:"cp1",expectedWorkspaceRevision:4n,idempotencyKey:"key-1",expectedSnapshotToken:"reviewed"});
   });
 });

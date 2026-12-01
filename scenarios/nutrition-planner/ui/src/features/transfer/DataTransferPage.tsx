@@ -1,3 +1,6 @@
+import { Code, ConnectError } from "@connectrpc/connect";
+import { strings } from "../../consts/strings";
+import { i18n, useTranslation } from "../../i18n";
 import { useEffect, useState } from "react";
 import { currentPageFragment } from "../../lib/currentPageFragment";
 import { ensureWorkspace } from "../../api/workspace";
@@ -6,33 +9,55 @@ import { listRecipes } from "../../api/recipes";
 import { selectors } from "../../consts/selectors";
 import { LegacyImport } from "./LegacyImport";
 
+const copy = strings.transfer;
+
 function messageFor(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
 const RESTORE_FAMILIES = [
-  ["workspace", "Workspace"], ["recipe", "Recipes"], ["recipe_revision", "Recipe history"], ["plan", "Plan"],
-  ["shopping_state", "Shopping state"], ["nutrition_target", "Nutrition targets"], ["profile", "Profile"],
-  ["intake_event", "Intake events"], ["supplement_schedule", "Supplement schedules"],
-  ["supplement_schedule_revision", "Supplement schedule history"],
-  ["catalog_revision", "Food evidence"], ["meal_intake", "Recorded meal portions"],
-  ["stock_event", "Stock history"], ["stock_batch", "Prepared batches"],
-  ["stock_receipt_proposal", "Receipt proposals"], ["cooking_session", "Cooking sessions"],
+  ["workspace", copy.families.workspace], ["recipe", copy.families.recipes], ["recipe_revision", copy.families.recipeHistory], ["plan", copy.families.plan],
+  ["shopping_state", copy.families.shopping], ["nutrition_target", copy.families.targets], ["profile", copy.families.profile],
+  ["intake_event", copy.families.intake], ["supplement_schedule", copy.families.supplements],
+  ["supplement_schedule_revision", copy.families.supplementHistory],
+  ["catalog_revision", copy.families.foodEvidence], ["meal_intake", copy.families.mealPortions],
+  ["stock_event", copy.families.stock], ["stock_batch", copy.families.batches],
+  ["stock_receipt_proposal", copy.families.receipts], ["cooking_session", copy.families.cooking],
 ] as const;
 
 const latestPlanRevision = -1n;
 
+function checkpointStorageKey(workspaceId: string) {
+  return `nooch.restore-checkpoint:${workspaceId}`;
+}
+
+function readCheckpointId(workspaceId: string) {
+  try { return localStorage.getItem(checkpointStorageKey(workspaceId)) ?? ""; } catch { return ""; }
+}
+
+function saveCheckpointId(workspaceId: string, checkpointId: string) {
+  try { localStorage.setItem(checkpointStorageKey(workspaceId), checkpointId); } catch { /* The checkpoint can still be reviewed in this tab. */ }
+}
+
+function clearCheckpointId(workspaceId: string, checkpointId: string) {
+  try {
+    if (readCheckpointId(workspaceId) === checkpointId) localStorage.removeItem(checkpointStorageKey(workspaceId));
+  } catch { /* Keep the recovery result available when storage is disabled. */ }
+}
+
 export function DataTransferPage() {
+  const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [preview, setPreview] = useState<{ kind: "workspace" | "recipes"; valid: boolean; format: string; schemaVersion: number; recordCount: number; recordKinds: string[]; recipeCount: number; duplicateCount: number; conflictCount: number; omissions: string[]; errors: string[]; currentCounts?: Record<string, number>; incomingCounts?: Record<string, number>; declarations?: string[]; comparisonError?: string } | null>(null);
+  const [preview, setPreview] = useState<{ kind: "workspace" | "recipes"; valid: boolean; format: string; schemaVersion: number; recordCount: number; recordKinds: string[]; recipeCount: number; duplicateCount: number; conflictCount: number; omissions: string[]; errors: string[]; currentCounts?: Record<string, number>; incomingCounts?: Record<string, number>; declarations?: string[]; comparisonError?: string; snapshotToken?: string } | null>(null);
   const [pendingContent, setPendingContent] = useState("");
+  const [importKey, setImportKey] = useState("");
   const [conflictPolicy, setConflictPolicy] = useState("copy_incoming");
   const [workspace, setWorkspace] = useState<{ id: string; revision: bigint } | null>(null);
   const [recipes, setRecipes] = useState<{ id: string; name: string }[]>([]);
   const [recipeId, setRecipeId] = useState("");
   const [pageSize, setPageSize] = useState("A4");
-  const [checkpoint, setCheckpoint] = useState<{ checkpointId: string; createdAt: string; restoreRevision: bigint; recipeCount: number; planIncluded: boolean; omissions: string[] } | null>(null);
+  const [checkpoint, setCheckpoint] = useState<Awaited<ReturnType<typeof getRestoreCheckpoint>> | null>(null);
   const [checkpointId, setCheckpointId] = useState("");
   const [recoveryConfirmed, setRecoveryConfirmed] = useState(false);
   const [recoveryKey, setRecoveryKey] = useState("");
@@ -40,9 +65,10 @@ export function DataTransferPage() {
   useEffect(() => {
     void ensureWorkspace().then(async (current) => {
       setWorkspace(current);
+      setCheckpointId(readCheckpointId(current.id));
       const available = await listRecipes(current.id);
       setRecipes(available.map((recipe) => ({ id: recipe.id, name: recipe.name })));
-    }).catch((error: unknown) => setMessage(messageFor(error, "Unable to load transfer options.")));
+    }).catch((error: unknown) => setMessage(messageFor(error, i18n.t(copy.page.loadFailed))));
   }, []);
 
   function saveText(filename: string, content: string, type: string) {
@@ -57,30 +83,30 @@ export function DataTransferPage() {
 
   async function exportRecipeCollection() {
     setBusy(true);
-    try { const current = await ensureWorkspace(); const result = await exportRecipes(current.id); saveText(result.filename, result.content, "application/json"); setMessage(`Recipes ready. Omissions: ${result.omissions.length}.`); }
-    catch (error) { setMessage(messageFor(error, "Unable to export recipes.")); }
+    try { const current = await ensureWorkspace(); const result = await exportRecipes(current.id); saveText(result.filename, result.content, "application/json"); setMessage(t(copy.export.recipesReady, { omissions: result.omissions.length })); }
+    catch (error) { setMessage(messageFor(error, t(copy.export.recipesFailed))); }
     finally { setBusy(false); }
   }
 
   async function exportGroceries() {
     setBusy(true);
-    try { const current = await ensureWorkspace(); const result = await exportGroceriesCSV({ workspaceId: current.id, expectedRevision: latestPlanRevision }); saveText(result.filename, result.content, "text/csv"); setMessage("Grocery CSV ready."); }
-    catch (error) { setMessage(messageFor(error, "Unable to export groceries.")); }
+    try { const current = await ensureWorkspace(); const result = await exportGroceriesCSV({ workspaceId: current.id, expectedRevision: latestPlanRevision }); saveText(result.filename, result.content, "text/csv"); setMessage(t(copy.export.groceriesReady)); }
+    catch (error) { setMessage(messageFor(error, t(copy.export.groceriesFailed))); }
     finally { setBusy(false); }
   }
 
   async function exportWeek() {
     setBusy(true);
-    try { const current = await ensureWorkspace(); const result = await exportWeeklyPDF({ workspaceId: current.id, expectedRevision: latestPlanRevision, pageSize }); saveBytes(result.filename, result.content, "application/pdf"); setMessage("Weekly PDF ready."); }
-    catch (error) { setMessage(messageFor(error, "Unable to export the weekly PDF.")); }
+    try { const current = await ensureWorkspace(); const result = await exportWeeklyPDF({ workspaceId: current.id, expectedRevision: latestPlanRevision, pageSize }); saveBytes(result.filename, result.content, "application/pdf"); setMessage(t(copy.export.weekReady)); }
+    catch (error) { setMessage(messageFor(error, t(copy.export.weekFailed))); }
     finally { setBusy(false); }
   }
 
   async function exportRecipe() {
-    if (!recipeId) { setMessage("Choose a recipe before exporting its PDF."); return; }
+    if (!recipeId) { setMessage(t(copy.export.recipeRequired)); return; }
     setBusy(true);
-    try { const current = await ensureWorkspace(); const result = await exportRecipePDF({ workspaceId: current.id, recipeId, pageSize }); saveBytes(result.filename, result.content, "application/pdf"); setMessage("Recipe PDF ready."); }
-    catch (error) { setMessage(messageFor(error, "Unable to export the recipe PDF.")); }
+    try { const current = await ensureWorkspace(); const result = await exportRecipePDF({ workspaceId: current.id, recipeId, pageSize }); saveBytes(result.filename, result.content, "application/pdf"); setMessage(t(copy.export.recipeReady)); }
+    catch (error) { setMessage(messageFor(error, t(copy.export.recipeFailed))); }
     finally { setBusy(false); }
   }
 
@@ -95,9 +121,9 @@ export function DataTransferPage() {
       anchor.download = result.filename;
       anchor.click();
       URL.revokeObjectURL(url);
-      setMessage(`Backup ready. Omitted domains: ${result.omissions.length}.`);
+      setMessage(t(copy.export.workspaceReady, { omissions: result.omissions.length }));
     } catch (error) {
-      setMessage(messageFor(error, "Unable to export workspace."));
+      setMessage(messageFor(error, t(copy.export.workspaceFailed)));
     } finally {
       setBusy(false);
     }
@@ -107,8 +133,10 @@ export function DataTransferPage() {
     if (!file) return;
     setBusy(true);
     setPreview(null);
+    setMessage("");
+    setImportKey(crypto.randomUUID());
     try {
-      const workspace = await ensureWorkspace();
+      const workspace = await ensureWorkspace({ fresh: true });
       const contentJson = await file.text();
       setWorkspace({ id: workspace.id, revision: workspace.revision });
       setPendingContent(contentJson);
@@ -123,36 +151,39 @@ export function DataTransferPage() {
           setPreview({ kind: "workspace", ...result, recipeCount: 0, duplicateCount: 0, conflictCount: 0 });
           return;
         }
-        const staged = JSON.parse(contentJson) as { manifest?: { recordKinds?: string[] }; records?: { kind?: string }[] };
-        try {
-          const currentExport = await exportWorkspace(workspace.id);
-          const currentSnapshot = JSON.parse(currentExport.content) as { format?: string; manifest?: { recordKinds?: string[] }; records?: { kind?: string; id?: string; revision?: number }[] };
-          const currentWorkspace = currentSnapshot.records?.find((record) => record.kind === "workspace");
-          if (currentSnapshot.format !== "daily.workspace" || !currentSnapshot.manifest?.recordKinds || RESTORE_FAMILIES.some(([kind]) => !currentSnapshot.manifest?.recordKinds?.includes(kind)) || !currentSnapshot.records || currentWorkspace?.id !== workspace.id || typeof currentWorkspace.revision !== "number" || BigInt(currentWorkspace.revision) !== workspace.revision) throw new Error("The current workspace export does not match the active revision.");
-          const kinds = RESTORE_FAMILIES.map(([kind]) => kind);
-          const count = (records: { kind?: string }[] | undefined, kind: string) => records?.filter((record) => record.kind === kind).length ?? 0;
-          const declarations = result.recordKinds;
-          setPreview({ kind: "workspace", ...result, recipeCount: 0, duplicateCount: 0, conflictCount: 0, currentCounts: Object.fromEntries(kinds.map((kind) => [kind, count(currentSnapshot.records, kind)])), incomingCounts: Object.fromEntries(kinds.map((kind) => [kind, count(staged.records, kind)])), declarations });
-        } catch (error) {
-          setPreview({ kind: "workspace", ...result, recipeCount: 0, duplicateCount: 0, conflictCount: 0, comparisonError: `Current workspace could not be compared safely (${messageFor(error, "comparison unavailable")}). Retry by selecting the backup again.` });
+        if (!result.snapshotToken) {
+          setPreview({ kind: "workspace", ...result, recipeCount: 0, duplicateCount: 0, conflictCount: 0, comparisonError: t(copy.restore.compareFailed, { reason: t(copy.restore.compareUnavailable) }) });
+          return;
         }
+        const staged = JSON.parse(contentJson) as { records?: { kind?: string }[] };
+        const kinds = RESTORE_FAMILIES.map(([kind]) => kind);
+        const count = (kind: string) => staged.records?.filter((record) => record.kind === kind).length ?? 0;
+        setWorkspace({ id: workspace.id, revision: result.workspaceRevision });
+        setPreview({
+          kind: "workspace", ...result, recipeCount: 0, duplicateCount: 0, conflictCount: 0,
+          incomingCounts: Object.fromEntries(kinds.map((kind) => [kind, count(kind)])), declarations: result.recordKinds,
+        });
       }
     } catch (error) {
-      setMessage(messageFor(error, "Unable to inspect workspace import."));
+      setMessage(messageFor(error, t(copy.restore.inspectFailed)));
     } finally {
       setBusy(false);
     }
   }
 
   async function restore() {
-    if (!workspace || !preview?.valid || preview.comparisonError || (preview.kind === "workspace" && !preview.currentCounts) || !pendingContent) return;
+    if (!workspace || !preview?.valid || preview.comparisonError || !pendingContent || !importKey) return;
     setBusy(true);
     try {
       if (preview.kind === "recipes") {
-        const result = await applyRecipesImport({ workspaceId: workspace.id, expectedWorkspaceRevision: workspace.revision, contentJson: pendingContent, idempotencyKey: crypto.randomUUID(), conflictPolicy });
-        setMessage(`Recipe import applied: ${result.recipesApplied} added, ${result.recipesSkipped} skipped.`);
-      } else {
-        const result = await applyWorkspaceImport({ workspaceId: workspace.id, expectedWorkspaceRevision: workspace.revision, contentJson: pendingContent, idempotencyKey: crypto.randomUUID() });
+        const result = await applyRecipesImport({ workspaceId: workspace.id, expectedWorkspaceRevision: workspace.revision, contentJson: pendingContent, idempotencyKey: importKey, conflictPolicy });
+        setMessage(t(copy.restore.recipesApplied, { added: result.recipesApplied, skipped: result.recipesSkipped }));
+      } else if (preview.snapshotToken) {
+        const result = await applyWorkspaceImport({
+          workspaceId: workspace.id, expectedWorkspaceRevision: workspace.revision, contentJson: pendingContent,
+          idempotencyKey: importKey, expectedSnapshotToken: preview.snapshotToken,
+        });
+        saveCheckpointId(workspace.id, result.checkpointId);
         setCheckpointId(result.checkpointId);
         setWorkspace({ id: workspace.id, revision: result.workspaceRevision });
         try {
@@ -160,15 +191,20 @@ export function DataTransferPage() {
           setCheckpoint(summary);
           setRecoveryConfirmed(false);
           setRecoveryKey("");
-          setMessage(`Workspace restore applied at revision ${result.workspaceRevision}. Its pre-restore checkpoint is ready for review.`);
+          setMessage(t(copy.restore.applied, { revision: String(result.workspaceRevision) }));
         } catch (error) {
           setCheckpoint(null);
-          setMessage(`Workspace restore applied at revision ${result.workspaceRevision}, but checkpoint details could not be loaded: ${messageFor(error, "inspection unavailable")}. The checkpoint ID is retained so you can retry review.`);
+          setMessage(t(copy.restore.appliedWithoutCheckpointDetails, { revision: String(result.workspaceRevision), reason: messageFor(error, t(copy.checkpoint.inspectionUnavailable)) }));
         }
       }
       setPreview(null);
     } catch (error) {
-      setMessage(messageFor(error, "Unable to apply workspace restore."));
+      if (error instanceof ConnectError && error.code === Code.Aborted) {
+        setPreview(null);
+        setMessage(t(copy.restore.stale));
+      } else {
+        setMessage(messageFor(error, t(copy.restore.applyFailed)));
+      }
     } finally {
       setBusy(false);
     }
@@ -177,70 +213,168 @@ export function DataTransferPage() {
   async function reviewCheckpoint() {
     if (!workspace || !checkpointId) return;
     setBusy(true);
-    try { setCheckpoint(await getRestoreCheckpoint({ workspaceId: workspace.id, checkpointId })); setMessage("Saved pre-restore checkpoint details loaded for review."); }
-    catch (error) { setMessage(`Checkpoint review failed: ${messageFor(error, "inspection unavailable")}. The checkpoint remains available to retry.`); }
+    try { setCheckpoint(await getRestoreCheckpoint({ workspaceId: workspace.id, checkpointId })); setMessage(t(copy.checkpoint.loaded)); }
+    catch (error) { setMessage(t(copy.checkpoint.reviewFailed, { reason: messageFor(error, t(copy.checkpoint.inspectionUnavailable)) })); }
     finally { setBusy(false); }
   }
 
   async function recoverCheckpoint() {
-    if (!workspace || !checkpoint || !recoveryConfirmed) return;
+    if (!workspace || !checkpoint?.snapshotToken || !recoveryConfirmed) return;
     setBusy(true);
     const key = recoveryKey || crypto.randomUUID();
     setRecoveryKey(key);
     try {
-      const current = await ensureWorkspace();
-      setWorkspace({ id: current.id, revision: current.revision });
-      const result = await recoverRestoreCheckpoint({ workspaceId: current.id, checkpointId: checkpoint.checkpointId, expectedWorkspaceRevision: current.revision, idempotencyKey: key });
-      setWorkspace({ id: current.id, revision: result.workspaceRevision });
-      setMessage(`Recovery complete at revision ${result.workspaceRevision}: saved supported workspace records restored, including ${result.recipesRestored} recipes and history${result.planRestored ? " and the saved plan" : "; no saved plan was present"}, shopping state, nutrition targets, profile, intake events, recorded meal portions, food evidence, and supplement schedules. Unsupported domains remain omitted: ${result.omissions.join(", ")}.`);
+      const result = await recoverRestoreCheckpoint({
+        workspaceId: workspace.id, checkpointId: checkpoint.checkpointId,
+        expectedWorkspaceRevision: checkpoint.workspaceRevision, expectedSnapshotToken: checkpoint.snapshotToken, idempotencyKey: key,
+      });
+      setWorkspace({ id: workspace.id, revision: result.workspaceRevision });
+      setMessage(t(result.planRestored ? copy.checkpoint.recoveredWithPlan : copy.checkpoint.recoveredWithoutPlan, {
+        revision: String(result.workspaceRevision), recipes: result.recipesRestored, omissions: result.omissions.join(", "),
+      }));
+      clearCheckpointId(workspace.id, checkpoint.checkpointId);
       setCheckpoint(null);
       setCheckpointId("");
       setRecoveryConfirmed(false);
       setRecoveryKey("");
     } catch (error) {
-      const text = messageFor(error, "Unable to recover the checkpoint.");
-      if (/stale|revision/i.test(text)) {
-        try { const fresh = await ensureWorkspace(); setWorkspace({ id: fresh.id, revision: fresh.revision }); } catch { /* keep the recovery review available */ }
-        setMessage("The workspace changed since this checkpoint was reviewed. The latest revision has been refreshed; review and confirm recovery again.");
+      const text = messageFor(error, t(copy.checkpoint.recoverFailed));
+      if (error instanceof ConnectError && error.code === Code.Aborted) {
+        setCheckpoint(null);
         setRecoveryConfirmed(false);
+        setRecoveryKey("");
+        setMessage(t(copy.checkpoint.stale));
       } else {
-        setMessage(`${text} The checkpoint remains available for review; retrying uses the same operation key.`);
+        setMessage(t(copy.checkpoint.retry, { reason: text }));
       }
     } finally { setBusy(false); }
   }
 
   return <section data-testid={selectors.pages.transfer} aria-labelledby="transfer-heading" className="flex flex-col gap-6">
     <header>
-      <p className="text-sm font-medium uppercase tracking-wide text-app-muted-foreground">Data / Transfer</p>
-      <h1 id="transfer-heading" className="text-3xl font-semibold text-app-foreground">Export and restore your data</h1>
-      <p className="mt-2 text-app-muted-foreground">Your own data exports do not require a provider or subscription. Inspect your backup before restoring.</p>
-      <nav aria-label="Import shortcuts" className="mt-2 flex flex-wrap gap-x-5">
-        <a href={currentPageFragment("workspace-import-heading")} className="inline-flex min-h-11 items-center text-sm font-medium text-app-primary underline">Import a Nooch backup</a>
-        <a href={currentPageFragment("legacy-import-heading")} className="inline-flex min-h-11 items-center text-sm font-medium text-app-primary underline">Import prototype data</a>
+      <p className="text-sm font-medium uppercase tracking-wide text-app-muted-foreground">{t(copy.page.eyebrow)}</p>
+      <h1 id="transfer-heading" className="text-3xl font-semibold text-app-foreground">{t(copy.page.title)}</h1>
+      <p className="mt-2 text-app-muted-foreground">{t(copy.page.intro)}</p>
+      <nav aria-label={t(copy.page.shortcuts)} className="mt-2 flex flex-wrap gap-x-5">
+        <a href={currentPageFragment("workspace-import-heading")} className="inline-flex min-h-11 items-center text-sm font-medium text-app-primary underline">{t(copy.page.importNative)}</a>
+        <a href={currentPageFragment("legacy-import-heading")} className="inline-flex min-h-11 items-center text-sm font-medium text-app-primary underline">{t(copy.page.importLegacy)}</a>
       </nav>
     </header>
     <div className="grid gap-4 md:grid-cols-2">
-      <article className="rounded-lg border border-app-border bg-app-surface p-5"><h2 className="font-semibold">Recipes JSON</h2><p className="mt-2 text-sm text-app-muted-foreground">Lossless native recipe collection with explicit omissions.</p><button type="button" className="mt-4 min-h-11 rounded border px-4 disabled:opacity-50" onClick={() => void exportRecipeCollection()} disabled={busy}>Export recipes</button></article>
-      <article className="rounded-lg border border-app-border bg-app-surface p-5"><h2 className="font-semibold">Workspace backup</h2><p className="mt-2 text-sm text-app-muted-foreground">Recipes, plans, food evidence, stock, and cooking history with a manifest of included records.</p><button type="button" className="mt-4 min-h-11 rounded bg-app-primary px-4 font-medium text-app-primary-foreground disabled:opacity-50" onClick={() => void downloadBackup()} disabled={busy}>{busy ? "Working…" : "Download workspace backup"}</button></article>
-      <article className="rounded-lg border border-app-border bg-app-surface p-5"><h2 className="font-semibold">Weekly PDF</h2><p className="mt-2 text-sm text-app-muted-foreground">Printable plan, unresolved slots, and shopping context.</p><label className="mt-4 block text-sm font-medium text-app-muted-foreground" htmlFor="pdf-page-size">Paper size</label><select id="pdf-page-size" aria-label="PDF paper size" className="mt-2 min-h-11 rounded border border-app-border bg-app-surface px-3" value={pageSize} onChange={(event) => setPageSize(event.target.value)} disabled={busy}><option value="A4">A4</option><option value="LETTER">US Letter</option></select><button type="button" className="mt-4 min-h-11 rounded border px-4 disabled:opacity-50" onClick={() => void exportWeek()} disabled={busy}>Export weekly PDF</button></article>
-      <article className="rounded-lg border border-app-border bg-app-surface p-5"><h2 className="font-semibold">Grocery CSV</h2><p className="mt-2 text-sm text-app-muted-foreground">Checklist for the latest saved plan with explicit unknowns and spreadsheet-safe text.</p><button type="button" className="mt-4 min-h-11 rounded border px-4 disabled:opacity-50" onClick={() => void exportGroceries()} disabled={busy}>Export grocery CSV</button></article>
-      <article className="rounded-lg border border-app-border bg-app-surface p-5 md:col-span-2"><h2 className="font-semibold">Recipe PDF</h2><p className="mt-2 text-sm text-app-muted-foreground">A legible recipe artifact with ingredients, map, yield, and method.</p><div className="mt-4 flex flex-wrap gap-3"><select aria-label="Recipe for PDF" className="min-h-11 rounded border border-app-border bg-app-surface px-3" value={recipeId} onChange={(event) => setRecipeId(event.target.value)} disabled={busy}><option value="">Choose a recipe</option>{recipes.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}</select><button type="button" className="min-h-11 rounded border px-4 disabled:opacity-50" onClick={() => void exportRecipe()} disabled={busy}>Export recipe PDF</button></div></article>
+      <article className="rounded-lg border border-app-border bg-app-surface p-5">
+        <h2 className="font-semibold">{t(copy.export.recipesTitle)}</h2>
+        <p className="mt-2 text-sm text-app-muted-foreground">{t(copy.export.recipesDescription)}</p>
+        <button type="button" className="mt-4 min-h-11 rounded border px-4 disabled:opacity-50" onClick={() => void exportRecipeCollection()} disabled={busy}>{t(copy.export.recipes)}</button>
+      </article>
+      <article className="rounded-lg border border-app-border bg-app-surface p-5">
+        <h2 className="font-semibold">{t(copy.export.workspaceTitle)}</h2>
+        <p className="mt-2 text-sm text-app-muted-foreground">{t(copy.export.workspaceDescription)}</p>
+        <button type="button" className="mt-4 min-h-11 rounded bg-app-primary px-4 font-medium text-app-primary-foreground disabled:opacity-50" onClick={() => void downloadBackup()} disabled={busy}>{busy ? t(copy.export.working) : t(copy.export.workspace)}</button>
+      </article>
+      <article className="rounded-lg border border-app-border bg-app-surface p-5">
+        <h2 className="font-semibold">{t(copy.export.weekTitle)}</h2>
+        <p className="mt-2 text-sm text-app-muted-foreground">{t(copy.export.weekDescription)}</p>
+        <label className="mt-4 block text-sm font-medium text-app-muted-foreground" htmlFor="pdf-page-size">{t(copy.export.paperSize)}</label>
+        <select id="pdf-page-size" aria-label={t(copy.export.pdfPaperSize)} className="mt-2 min-h-11 rounded border border-app-border bg-app-surface px-3" value={pageSize} onChange={(event) => setPageSize(event.target.value)} disabled={busy}><option value="A4">{t(copy.export.a4)}</option><option value="LETTER">{t(copy.export.usLetter)}</option></select>
+        <button type="button" className="mt-4 min-h-11 rounded border px-4 disabled:opacity-50" onClick={() => void exportWeek()} disabled={busy}>{t(copy.export.week)}</button>
+      </article>
+      <article className="rounded-lg border border-app-border bg-app-surface p-5">
+        <h2 className="font-semibold">{t(copy.export.groceriesTitle)}</h2>
+        <p className="mt-2 text-sm text-app-muted-foreground">{t(copy.export.groceriesDescription)}</p>
+        <button type="button" className="mt-4 min-h-11 rounded border px-4 disabled:opacity-50" onClick={() => void exportGroceries()} disabled={busy}>{t(copy.export.groceries)}</button>
+      </article>
+      <article className="rounded-lg border border-app-border bg-app-surface p-5 md:col-span-2">
+        <h2 className="font-semibold">{t(copy.export.recipeTitle)}</h2>
+        <p className="mt-2 text-sm text-app-muted-foreground">{t(copy.export.recipeDescription)}</p>
+        <div className="mt-4 flex flex-wrap gap-3"><select aria-label={t(copy.export.recipeSelect)} className="min-h-11 rounded border border-app-border bg-app-surface px-3" value={recipeId} onChange={(event) => setRecipeId(event.target.value)} disabled={busy}><option value="">{t(copy.export.chooseRecipe)}</option>{recipes.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}</select>
+        <button type="button" className="min-h-11 rounded border px-4 disabled:opacity-50" onClick={() => void exportRecipe()} disabled={busy}>{t(copy.export.recipe)}</button></div>
+      </article>
     </div>
     {checkpointId && <section className="rounded-lg border border-app-warning bg-app-surface-muted p-5" aria-labelledby="restore-checkpoint-heading">
-      <h2 id="restore-checkpoint-heading" className="font-semibold">Pre-restore checkpoint ready for recovery</h2>
-      {!checkpoint && <><p className="mt-2 text-sm text-app-muted-foreground">Checkpoint {checkpointId} exists, but its summary has not been loaded yet.</p><button type="button" className="mt-3 min-h-11 rounded border px-4 disabled:opacity-50" onClick={() => void reviewCheckpoint()} disabled={busy}>Review saved checkpoint</button></>}
+      <h2 id="restore-checkpoint-heading" className="font-semibold">{t(copy.checkpoint.title)}</h2>
+      {!checkpoint && <><p className="mt-2 text-sm text-app-muted-foreground">{t(copy.checkpoint.summaryPending, { id: checkpointId })}</p><button type="button" className="mt-3 min-h-11 rounded border px-4 disabled:opacity-50" onClick={() => void reviewCheckpoint()} disabled={busy}>{t(copy.checkpoint.review)}</button></>}
       {checkpoint && <>
-      <p className="mt-2 text-sm text-app-muted-foreground">Saved {checkpoint.createdAt} at workspace revision {String(checkpoint.restoreRevision)}. It contains {checkpoint.recipeCount} recipes and {checkpoint.planIncluded ? "the saved plan" : "no saved plan"}.</p>
-      <p className="mt-2 text-sm text-app-muted-foreground">Recovery restores the checkpoint’s supported workspace records, including recipes and history, plan, shopping state, nutrition targets, profile, intake events, recorded meal portions, food evidence, and supplement schedules. Unsupported domains remain omitted: {checkpoint.omissions.join(", ")}.</p>
-      <label className="mt-3 flex min-h-11 items-center gap-2 text-sm font-medium"><input type="checkbox" checked={recoveryConfirmed} onChange={(event) => setRecoveryConfirmed(event.target.checked)} disabled={busy} />I reviewed this checkpoint and explicitly want to restore it over the current workspace.</label>
-      <button type="button" className="mt-3 min-h-11 rounded bg-app-danger px-4 font-medium text-app-primary-foreground disabled:opacity-50" onClick={() => void recoverCheckpoint()} disabled={busy || !recoveryConfirmed}>Recover this checkpoint</button>
+      <p className="mt-2 text-sm text-app-muted-foreground">{t(checkpoint.planIncluded ? copy.checkpoint.summaryWithPlan : copy.checkpoint.summaryWithoutPlan, { date: checkpoint.createdAt, revision: String(checkpoint.restoreRevision), recipes: checkpoint.recipeCount })}</p>
+      <p className="mt-2 text-sm text-app-muted-foreground">{t(copy.checkpoint.scope, { omissions: checkpoint.omissions.join(", ") })}</p>
+      <label className="mt-3 flex min-h-11 items-center gap-2 text-sm font-medium"><input type="checkbox" checked={recoveryConfirmed} onChange={(event) => setRecoveryConfirmed(event.target.checked)} disabled={busy} />{t(copy.checkpoint.confirm)}</label>
+      <button type="button" className="mt-3 min-h-11 rounded bg-app-danger px-4 font-medium text-app-primary-foreground disabled:opacity-50" onClick={() => void recoverCheckpoint()} disabled={busy || !recoveryConfirmed || !checkpoint.snapshotToken}>{t(copy.checkpoint.recover)}</button>
       </>}
     </section>}
-    <div className="rounded-lg border border-app-border bg-app-surface p-5"><h2 id="workspace-import-heading" tabIndex={-1} className="scroll-mt-20 font-semibold">Inspect import before applying</h2><label className="mt-4 block text-sm font-medium text-app-muted-foreground" htmlFor="workspace-import">Choose a Nooch JSON file</label><input id="workspace-import" data-testid={selectors.transfer.importInput} className="mt-2 block min-h-11" type="file" accept="application/json,.json" onChange={(event) => void inspectFile(event.target.files?.[0])} disabled={busy} />{preview && <div className="mt-4 rounded border p-4" role={preview.valid ? "status" : "alert"}><p className="font-medium">{preview.valid ? "Import is valid and staged for review" : "Import cannot be applied"}</p>{preview.valid && <><p className="mt-2 text-sm text-app-muted-foreground">{preview.format} v{preview.schemaVersion}{preview.kind === "recipes" ? ` · ${preview.recipeCount} recipes · ${preview.duplicateCount} duplicates · ${preview.conflictCount} conflicts` : ` · ${preview.recordCount} records`}</p>{preview.kind === "workspace" && preview.currentCounts && preview.incomingCounts && <><h3 className="mt-3 font-medium">Workspace restore impact</h3><div className="mt-2 grid grid-cols-[1fr_auto_auto_1fr] gap-x-3 text-sm"><span>Record family</span><span>Current</span><span>Incoming</span><span>Action</span>{RESTORE_FAMILIES.map(([kind, label]) => { const declared = preview.declarations?.includes(kind); const action = declared ? preview.incomingCounts?.[kind] === 0 ? "Clear" : "Replace" : "Preserve"; return <div key={kind} className="contents"><span>{label}</span><span>{preview.currentCounts?.[kind] ?? 0}</span><span>{declared ? preview.incomingCounts?.[kind] ?? 0 : "—"}</span><span>{action}</span></div>; })}</div><p className="mt-2 text-sm text-app-muted-foreground">An omitted family in an older backup is preserved. Omitted domains: {preview.omissions.join(", ") || "none declared"}.</p>{preview.declarations?.includes("cooking_session") && <p className="mt-2 text-sm text-app-muted-foreground">Review cooking conditions after restore. Running timers are paused at the saved time and require an explicit resume.</p>}</>}{preview.kind === "recipes" && <label className="mt-3 block text-sm font-medium text-app-muted-foreground" htmlFor="recipe-conflict-policy">Conflict policy<select id="recipe-conflict-policy" className="mt-2 block min-h-11 rounded border border-app-border bg-app-surface px-3" value={conflictPolicy} onChange={(event) => setConflictPolicy(event.target.value)}><option value="copy_incoming">Copy incoming</option><option value="keep_existing">Keep existing</option><option value="replace">Replace existing revision</option></select></label>}<button type="button" className="mt-4 min-h-11 rounded bg-app-primary px-4 font-medium text-app-primary-foreground disabled:opacity-50" onClick={() => void restore()} disabled={busy || Boolean(preview.comparisonError) || (preview.kind === "workspace" && !preview.currentCounts)}>{preview.kind === "recipes" ? "Apply staged recipe import" : "Restore this validated backup"}</button></>}{preview.comparisonError && <p role="alert" className="mt-2 text-sm text-app-danger">{preview.comparisonError}</p>}{preview.omissions.length > 0 && <p className="mt-2 text-sm text-app-muted-foreground">Unsupported domains omitted and preserved: {preview.omissions.join(", ")}.</p>}{preview.errors.length > 0 && <ul className="mt-2 list-disc pl-5 text-sm text-app-danger">{preview.errors.map((error) => <li key={error}>{error}</li>)}</ul>}</div>}{message && <p className="mt-4 text-sm text-app-muted-foreground" role="status">{message}</p>}</div>
+    <section className="rounded-lg border border-app-border bg-app-surface p-5" aria-labelledby="workspace-import-heading">
+      <h2 id="workspace-import-heading" tabIndex={-1} className="scroll-mt-20 font-semibold">{t(copy.restore.inspect)}</h2>
+      <label className="mt-4 block text-sm font-medium text-app-muted-foreground" htmlFor="workspace-import">{t(copy.restore.chooseFile)}</label>
+      <input id="workspace-import" data-testid={selectors.transfer.importInput} className="mt-2 block min-h-11"
+        type="file" accept="application/json,.json" onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          void inspectFile(file);
+        }} disabled={busy} />
+      {preview && <div className="mt-4 rounded border p-4" role={preview.valid ? "status" : "alert"}>
+        <p className="font-medium">{preview.valid ? t(copy.restore.staged) : t(copy.restore.invalid)}</p>
+        {preview.valid && <>
+          <p className="mt-2 text-sm text-app-muted-foreground">
+            {preview.kind === "recipes"
+              ? t(copy.restore.recipeSummary, {
+                format: preview.format, version: preview.schemaVersion, recipes: preview.recipeCount,
+                duplicates: preview.duplicateCount, conflicts: preview.conflictCount,
+              })
+              : t(copy.restore.workspaceSummary, { format: preview.format, version: preview.schemaVersion, records: preview.recordCount })}
+          </p>
+          {preview.kind === "workspace" && preview.currentCounts && preview.incomingCounts && <>
+            <h3 className="mt-3 font-medium">{t(copy.restore.impact)}</h3>
+            <div className="mt-2 grid grid-cols-[1fr_auto_auto_1fr] gap-x-3 text-sm">
+              <span>{t(copy.restore.recordFamily)}</span>
+              <span>{t(copy.restore.current)}</span>
+              <span>{t(copy.restore.incoming)}</span>
+              <span>{t(copy.restore.action)}</span>
+              {RESTORE_FAMILIES.map(([kind, label]) => {
+                const declared = preview.declarations?.includes(kind);
+                const incoming = preview.incomingCounts?.[kind];
+                const action = declared ? incoming === 0 ? copy.restore.clear : copy.restore.replace : copy.restore.preserve;
+                return <div key={kind} className="contents">
+                  <span>{t(label)}</span>
+                  <span>{preview.currentCounts?.[kind] ?? "—"}</span>
+                  <span>{declared ? incoming ?? 0 : "—"}</span>
+                  <span>{t(action)}</span>
+                </div>;
+              })}
+            </div>
+            <p className="mt-2 text-sm text-app-muted-foreground">
+              {t(copy.restore.olderBackup, { omissions: preview.omissions.join(", ") || t(copy.restore.noOmissions) })}
+            </p>
+            {preview.declarations?.includes("cooking_session") && <p className="mt-2 text-sm text-app-muted-foreground">{t(copy.restore.pausedTimers)}</p>}
+          </>}
+          {preview.kind === "recipes" && <label className="mt-3 block text-sm font-medium text-app-muted-foreground" htmlFor="recipe-conflict-policy">
+            {t(copy.restore.conflictPolicy)}
+            <select id="recipe-conflict-policy" className="mt-2 block min-h-11 rounded border border-app-border bg-app-surface px-3"
+              value={conflictPolicy} onChange={(event) => {
+                setConflictPolicy(event.target.value);
+                setImportKey(crypto.randomUUID());
+              }} disabled={busy}>
+              <option value="copy_incoming">{t(copy.restore.copyIncoming)}</option>
+              <option value="keep_existing">{t(copy.restore.keepExisting)}</option>
+              <option value="replace">{t(copy.restore.replaceRevision)}</option>
+            </select>
+          </label>}
+          <button type="button" className="mt-4 min-h-11 rounded bg-app-primary px-4 font-medium text-app-primary-foreground disabled:opacity-50"
+            onClick={() => void restore()} disabled={busy || Boolean(preview.comparisonError) || (preview.kind === "workspace" && !preview.snapshotToken)}>
+            {preview.kind === "recipes" ? t(copy.restore.applyRecipes) : t(copy.restore.applyWorkspace)}
+          </button>
+        </>}
+        {preview.comparisonError && <p role="alert" className="mt-2 text-sm text-app-danger">{preview.comparisonError}</p>}
+        {preview.omissions.length > 0 && <p className="mt-2 text-sm text-app-muted-foreground">
+          {t(copy.restore.omissions, { omissions: preview.omissions.join(", ") })}
+        </p>}
+        {preview.errors.length > 0 && <ul className="mt-2 list-disc ps-5 text-sm text-app-danger">
+          {preview.errors.map((error) => <li key={error}>{error}</li>)}
+        </ul>}
+      </div>}
+      {message && <p className="mt-4 text-sm text-app-muted-foreground" role="status">{message}</p>}
+    </section>
     <LegacyImport busy={busy} setBusy={setBusy} saveText={saveText} onApplied={(id, revision) => {
       setWorkspace({ id, revision });
       setPreview(null);
-      void listRecipes(id).then((items) => setRecipes(items.map(({ id, name }) => ({ id, name })))).catch((error: unknown) => setMessage(messageFor(error, "Unable to refresh the recipe list.")));
+      void listRecipes(id).then((items) => setRecipes(items.map(({ id, name }) => ({ id, name })))).catch((error: unknown) => setMessage(messageFor(error, t(copy.page.refreshRecipesFailed))));
     }} />
   </section>;
 }

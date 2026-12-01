@@ -30,7 +30,7 @@ describe("Settings data health", () => {
   it("shows an empty actionable state", async () => {
     fetchDiagnostics.mockResolvedValue({ workspaceId: "w1", generatedAt: "", schemaVersion: 0, databaseOk: true, providers: [], imageGeneration: { capability: "unknown", reason: "service missing", permission: "off", dispatchAllowed: false, quoteAvailable: false }, findings: [] });
     renderWithProviders(<SettingsPage />);
-    await waitFor(() => expect(screen.getByText(/No material data-health findings/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(strings.dataHealth.noFindings)).toBeInTheDocument());
     expect(await screen.findByText(strings.artwork.off)).toBeInTheDocument();
     expect(screen.getByText(/readiness could not be checked/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: strings.artwork.getQuote })).toBeNull();

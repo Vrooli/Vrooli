@@ -17,6 +17,7 @@ import (
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/portability"
 	"nutrition-planner/internal/catalog"
 	"nutrition-planner/internal/decimalx"
+	"nutrition-planner/internal/inventory"
 	internalNutrition "nutrition-planner/internal/nutrition"
 	internalPlanning "nutrition-planner/internal/planning"
 	"nutrition-planner/internal/portability"
@@ -72,6 +73,14 @@ func NewConnectHandlerWithSchedules(recipes internalRecipe.Service, workspaces i
 	return &connectHandler{recipes: recipes, workspaces: workspaces, plans: plans, shopping: shoppingRepo, targets: targets, profiles: profiles, intakes: intakes, supplements: supplements, restorer: restorer, logger: logger}
 }
 
+func (h *connectHandler) groceryDemand(ctx context.Context, workspaceID string, draft internalPlanning.Draft) (internalPlanning.Draft, error) {
+	var stock inventory.Repository
+	if h.historyDB != nil {
+		stock = inventory.NewSQLiteRepository(h.historyDB)
+	}
+	return internalShopping.PurchaseDemand(ctx, workspaceID, draft, stock)
+}
+
 func (h *connectHandler) ExportGroceriesCSV(ctx context.Context, req *connect.Request[v1.ExportGroceriesCSVRequest]) (*connect.Response[v1.ExportGroceriesCSVResponse], error) {
 	ownerSubject := internalWorkspace.LocalOwnerSubject
 	if req.Msg.WorkspaceId == "" {
@@ -101,11 +110,10 @@ func (h *connectHandler) ExportGroceriesCSV(ctx context.Context, req *connect.Re
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
 	}
-	demand, err := internalPlanning.FreshCookingDemand(draft.Occurrences)
+	draft, err = h.groceryDemand(ctx, req.Msg.WorkspaceId, draft)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	draft.Occurrences = demand
 	recipes, err := internalShopping.LoadSelectedRecipes(ctx, h.recipes, req.Msg.WorkspaceId, draft)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -291,14 +299,22 @@ func (h *connectHandler) PreviewWorkspaceImport(ctx context.Context, req *connec
 	}
 	kinds := make([]string, 0, len(envelope.Manifest.RecordKinds))
 	kinds = append(kinds, envelope.Manifest.RecordKinds...)
-	return connect.NewResponse(&v1.PreviewWorkspaceImportResponse{
+	response := &v1.PreviewWorkspaceImportResponse{
 		Valid:         true,
 		Format:        envelope.Format,
 		SchemaVersion: int32(envelope.SchemaVersion),
 		RecordCount:   int32(envelope.Manifest.RecordCount),
 		RecordKinds:   kinds,
 		Omissions:     envelope.Manifest.Omissions,
-	}), nil
+	}
+	if h.restorer != nil {
+		review, err := h.restorer.ReviewWorkspace(ctx, req.Msg.WorkspaceId, envelope)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+		response.CurrentCounts, response.WorkspaceRevision, response.SnapshotToken = review.CurrentCounts, review.Revision, review.SnapshotToken
+	}
+	return connect.NewResponse(response), nil
 }
 
 func (h *connectHandler) ApplyWorkspaceImport(ctx context.Context, req *connect.Request[v1.ApplyWorkspaceImportRequest]) (*connect.Response[v1.ApplyWorkspaceImportResponse], error) {
@@ -312,14 +328,17 @@ func (h *connectHandler) ApplyWorkspaceImport(ctx context.Context, req *connect.
 	if _, err := h.workspaces.Get(ctx, req.Msg.WorkspaceId, ownerSubject); err != nil {
 		return nil, workspaceError(err)
 	}
+	if req.Msg.ExpectedSnapshotToken == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("review the current workspace before applying this restore"))
+	}
 	envelope, err := internalPortability.ImportWorkspace([]byte(req.Msg.ContentJson))
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	result, err := h.restorer.ApplyWorkspace(ctx, req.Msg.WorkspaceId, req.Msg.ExpectedWorkspaceRevision, req.Msg.IdempotencyKey, envelope)
+	result, err := h.restorer.ApplyReviewedWorkspace(ctx, req.Msg.WorkspaceId, req.Msg.ExpectedWorkspaceRevision, req.Msg.IdempotencyKey, envelope, req.Msg.ExpectedSnapshotToken)
 	if err != nil {
 		var stale internalPortability.ErrRestoreRevision
-		if errors.As(err, &stale) {
+		if errors.As(err, &stale) || errors.Is(err, internalPortability.ErrRestoreSnapshotChanged) {
 			return nil, connect.NewError(connect.CodeAborted, err)
 		}
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -344,9 +363,9 @@ func (h *connectHandler) GetRestoreCheckpoint(ctx context.Context, req *connect.
 		if errors.As(err, &missing) {
 			return nil, connect.NewError(connect.CodeNotFound, missing)
 		}
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("restore checkpoint not found"))
+		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(&v1.GetRestoreCheckpointResponse{CheckpointId: checkpoint.ID, CreatedAt: checkpoint.CreatedAt, RestoreRevision: checkpoint.RestoreRevision, RecipeCount: int32(checkpoint.RecipeCount), PlanIncluded: checkpoint.PlanIncluded, Omissions: checkpoint.Omissions}), nil
+	return connect.NewResponse(&v1.GetRestoreCheckpointResponse{CheckpointId: checkpoint.ID, CreatedAt: checkpoint.CreatedAt, RestoreRevision: checkpoint.RestoreRevision, RecipeCount: int32(checkpoint.RecipeCount), PlanIncluded: checkpoint.PlanIncluded, Omissions: checkpoint.Omissions, WorkspaceRevision: checkpoint.WorkspaceRevision, SnapshotToken: checkpoint.SnapshotToken}), nil
 }
 
 func (h *connectHandler) RecoverRestoreCheckpoint(ctx context.Context, req *connect.Request[v1.RecoverRestoreCheckpointRequest]) (*connect.Response[v1.RecoverRestoreCheckpointResponse], error) {
@@ -360,10 +379,13 @@ func (h *connectHandler) RecoverRestoreCheckpoint(ctx context.Context, req *conn
 	if _, err := h.workspaces.Get(ctx, req.Msg.WorkspaceId, ownerSubject); err != nil {
 		return nil, workspaceError(err)
 	}
-	result, err := h.restorer.RecoverRestoreCheckpoint(ctx, req.Msg.WorkspaceId, req.Msg.CheckpointId, req.Msg.ExpectedWorkspaceRevision, req.Msg.IdempotencyKey)
+	if req.Msg.ExpectedSnapshotToken == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("review the current workspace before applying this restore"))
+	}
+	result, err := h.restorer.RecoverReviewedCheckpoint(ctx, req.Msg.WorkspaceId, req.Msg.CheckpointId, req.Msg.ExpectedWorkspaceRevision, req.Msg.IdempotencyKey, req.Msg.ExpectedSnapshotToken)
 	if err != nil {
 		var stale internalPortability.ErrRestoreRevision
-		if errors.As(err, &stale) {
+		if errors.As(err, &stale) || errors.Is(err, internalPortability.ErrRestoreSnapshotChanged) {
 			return nil, connect.NewError(connect.CodeAborted, err)
 		}
 		var missing internalPortability.ErrRestoreCheckpointNotFound
@@ -561,8 +583,7 @@ func (h *connectHandler) ExportWeeklyPDF(ctx context.Context, req *connect.Reque
 	if err := json.Unmarshal([]byte(raw), &draft); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	groceryDraft := draft
-	groceryDraft.Occurrences, err = internalPlanning.FreshCookingDemand(draft.Occurrences)
+	groceryDraft, err := h.groceryDemand(ctx, req.Msg.WorkspaceId, draft)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}

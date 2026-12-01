@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { create } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -8,8 +9,11 @@ import { RecipeIngredientSchema, RecipeMethodSchema, RecipeSchema, RecipeStepSch
 import { renderWithProviders } from "../../test-utils";
 import { TestAppRouter } from "../../app/routes";
 import { i18n } from "../../i18n";
+import { strings } from "../../consts/strings";
 import { CookSessionPage } from "./CookSessionPage";
 import { RecipeDetailPage } from "./RecipeDetailPage";
+
+type SaveCookingInput = Parameters<typeof import("../../api/cooking").saveCookingSession>[0];
 
 const getCookingSession = vi.hoisted(() => vi.fn());
 const saveCookingSession = vi.hoisted(() => vi.fn());
@@ -18,8 +22,11 @@ const listCookingSessions = vi.hoisted(() => vi.fn());
 const getRecipeRevision = vi.hoisted(() => vi.fn());
 const listInventoryBatches = vi.hoisted(() => vi.fn());
 const prepareInventoryBatch = vi.hoisted(() => vi.fn());
+const previewBatchPreparation = vi.hoisted(() => vi.fn());
+const getPreparedCoverage = vi.hoisted(() => vi.fn());
 vi.mock("../../api/cooking", () => ({ getCookingSession, saveCookingSession, startCookingSession, listCookingSessions }));
-vi.mock("../../api/inventory", () => ({ listInventoryBatches, prepareInventoryBatch }));
+vi.mock("../../api/inventory", () => ({ listInventoryBatches, prepareInventoryBatch, previewBatchPreparation }));
+vi.mock("../../api/planning", async (importOriginal) => ({ ...await importOriginal<typeof import("../../api/planning")>(), getPreparedCoverage }));
 vi.mock("../../api/recipes", () => ({ getRecipeRevision }));
 vi.mock("../../api/workspace", () => ({ ensureWorkspace: vi.fn().mockResolvedValue({ id: "w1" }) }));
 
@@ -27,7 +34,16 @@ const recipe = create(RecipeSchema, { id: "r1", revision: 3n, name: "Bean soup",
 const session = create(CookingSessionSchema, { id: "cook-1", workspaceId: "w1", recipeId: "r1", recipeRevision: 3n, methodId: "stove", scale: "4", currentStepIndex: 0, status: "active", version: 1n });
 
 describe("CookSessionPage", () => {
-  beforeEach(async () => { await i18n.changeLanguage("en"); vi.clearAllMocks(); getCookingSession.mockResolvedValue(session); getRecipeRevision.mockResolvedValue(recipe); listInventoryBatches.mockResolvedValue([]); prepareInventoryBatch.mockResolvedValue({ id: "cook-session:cook-1", recipeId: "r1", recipeRevision: 3n, yieldAmount: "5", availableAmount: "5", unit: "bowls" }); saveCookingSession.mockImplementation(async (input) => create(CookingSessionSchema, { ...session, currentStepIndex: input.currentStepIndex, completedSteps: input.completedSteps, timers: input.timers, status: input.finish ? "finished" : session.status, actualYield: input.actualYield, yieldUnit: input.yieldUnit, version: input.expectedVersion + 1n })); });
+  async function confirmReviewedBatch(user: ReturnType<typeof userEvent.setup>) {
+    const button = screen.getByRole("button", { name: i18n.t(strings.cook.recordBatch) });
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+  }
+
+  beforeEach(() => {
+    previewBatchPreparation.mockReset().mockResolvedValue({ reviewToken: "reviewed-stock", stockChanges: [], alreadyRecorded: false });
+  });
+  beforeEach(async () => { await i18n.changeLanguage("en"); localStorage.clear(); vi.clearAllMocks(); getCookingSession.mockResolvedValue(session); getRecipeRevision.mockResolvedValue(recipe); listInventoryBatches.mockResolvedValue([]); getPreparedCoverage.mockResolvedValue({ revision: 1n, groups: [] }); prepareInventoryBatch.mockResolvedValue({ id: "cook-session:cook-1", recipeId: "r1", recipeRevision: 3n, yieldAmount: "5", availableAmount: "5", unit: "bowls" }); saveCookingSession.mockImplementation((input: SaveCookingInput) => Promise.resolve(create(CookingSessionSchema, { ...session, currentStepIndex: input.currentStepIndex, completedSteps: input.completedSteps, timers: input.timers, status: input.finish ? "finished" : session.status, actualYield: input.actualYield ?? "", yieldUnit: input.yieldUnit ?? "", version: input.expectedVersion + 1n }))); });
 
   it("shows the resumed cue only when a saved session is reopened", async () => {
     const user = userEvent.setup();
@@ -41,13 +57,13 @@ describe("CookSessionPage", () => {
     </MemoryRouter>, { withoutRouter: true });
     await user.click(await screen.findByRole("button", { name: "Start cooking" }));
     await screen.findByRole("heading", { name: "Chop vegetables" });
-    expect(screen.queryByLabelText("Cooking session resumed")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(i18n.t(strings.cook.sessionResumed))).not.toBeInTheDocument();
     expect(startCookingSession).toHaveBeenCalledTimes(1);
 
     launch.unmount();
     getCookingSession.mockResolvedValue(create(CookingSessionSchema, { ...session, version: 4n, currentStepIndex: 1, completedSteps: ["chop"] }));
     renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
-    const reopened = await screen.findByLabelText("Cooking session resumed");
+    const reopened = await screen.findByLabelText(i18n.t(strings.cook.sessionResumed));
     expect(reopened).toHaveTextContent("1 of 2 steps completed · Current step 2");
     expect(screen.getByRole("heading", { name: "Simmer for ten minutes" })).toBeInTheDocument();
     expect(saveCookingSession).not.toHaveBeenCalled();
@@ -57,7 +73,8 @@ describe("CookSessionPage", () => {
     const fallback = window.matchMedia.bind(window);
     const viewport = vi.spyOn(window, "matchMedia").mockImplementation((query) => {
       const result = fallback(query);
-      return query === "(min-width: 1120px)" ? { ...result, matches: true } : result;
+      if (query === "(min-width: 1120px)") Object.defineProperty(result, "matches", { value: true });
+      return result;
     });
     try {
       getCookingSession.mockResolvedValue(create(CookingSessionSchema, { ...session, currentStepIndex: 1, completedSteps: ["chop"] }));
@@ -102,7 +119,7 @@ describe("CookSessionPage", () => {
     expect(within(linked.getByRole("list")).getAllByRole("listitem")[0]).toHaveTextContent(/Beans\s*rinsed\s*3 cup/);
     expect(within(linked.getByRole("list")).getAllByRole("listitem")[1]).toHaveTextContent(/Carrots\s*to taste/);
     expect(within(linked.getByRole("list")).getAllByRole("listitem")[2]).toHaveTextContent(/Salt\s*Amount unknown/);
-    expect(linked.getByText("Unresolved component: prepared-mixture")).toBeInTheDocument();
+    expect(linked.getByText(i18n.t(strings.recipe.unresolvedComponent, { id: "prepared-mixture" }))).toBeInTheDocument();
     expect(linked.queryByText(/Onions/)).not.toBeInTheDocument();
   });
 
@@ -162,12 +179,12 @@ describe("CookSessionPage", () => {
   it("saves running timers and restores them from the session after reload", async () => {
     const user = userEvent.setup();
     let persisted = session;
-    getCookingSession.mockImplementation(async () => persisted);
-    saveCookingSession.mockImplementation(async (input) => { persisted = create(CookingSessionSchema, { ...persisted, timers: input.timers, version: persisted.version + 1n }); return persisted; });
+    getCookingSession.mockImplementation(() => Promise.resolve(persisted));
+    saveCookingSession.mockImplementation((input: SaveCookingInput) => { persisted = create(CookingSessionSchema, { ...persisted, timers: input.timers, version: persisted.version + 1n }); return Promise.resolve(persisted); });
     const view = renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
     await user.click(await screen.findByRole("button", { name: "Timers" }));
     expect(screen.getByRole("heading", { name: "Timers" })).toHaveFocus();
-    await user.type(screen.getByLabelText("Timer minutes"), "10");
+    await user.type(screen.getByLabelText(i18n.t(strings.cook.timerMinutes)), "10");
     await user.click(screen.getByRole("button", { name: "Start timer for this step" }));
     await waitFor(() => expect(persisted.timers).toHaveLength(1));
     expect(persisted.timers[0]?.durationSeconds).toBe(600n);
@@ -179,9 +196,9 @@ describe("CookSessionPage", () => {
   it("keeps finishing without actual yield separate from Kitchen stock", async () => {
     const user = userEvent.setup();
     renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
-    await user.click(await screen.findByRole("button", { name: "Finish cooking" }));
+    await user.click(await screen.findByRole("button", { name: "Finish without inventory" }));
     expect(await screen.findByText(/no stock change recorded/i)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add measured yield to Kitchen stock" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Record batch" })).not.toBeInTheDocument();
     expect(prepareInventoryBatch).not.toHaveBeenCalled();
   });
 
@@ -190,10 +207,146 @@ describe("CookSessionPage", () => {
     renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
     await screen.findByRole("heading", { name: "Chop vegetables" });
     await user.type(screen.getByRole("textbox", { name: "Actual yield" }), "5");
-    await user.click(screen.getByRole("button", { name: "Finish cooking" }));
-    await user.click(await screen.findByRole("button", { name: "Add measured yield to Kitchen stock" }));
+    await confirmReviewedBatch(user);
     await waitFor(() => expect(prepareInventoryBatch).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: "w1", eventId: "cook-yield:cook-1", batchId: "cook-session:cook-1", recipeId: "r1", recipeRevision: 3n, yieldAmount: "5", unit: "bowls", requirements: [{ itemId: "beans", amount: "2", unit: "cup" }] })));
-    expect(await screen.findByText(/Kitchen stock updated: 5 bowls available/)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Prepared batch recorded" })).toBeInTheDocument();
+  });
+
+  it("restores reviewed raw amounts offline and records corrections and omissions separately from yield", async () => {
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const ingredients = [
+      ...recipe.ingredients,
+      create(RecipeIngredientSchema, { id: "salt", name: "Salt", amount: "1", unit: "tsp" }),
+      create(RecipeIngredientSchema, { id: "herbs", name: "Herbs", amount: "to taste", unit: "g" }),
+      create(RecipeIngredientSchema, { id: "oil", name: "Oil", amount: "1" }),
+    ];
+    getRecipeRevision.mockResolvedValue(create(RecipeSchema, { ...recipe, ingredients }));
+    try {
+      const user = userEvent.setup();
+      const first = renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
+      await user.type(await screen.findByRole("textbox", { name: "Actual yield" }), "5");
+      const beans = screen.getByRole("textbox", { name: "Beans" });
+      expect(beans).toHaveValue("2");
+      await user.clear(beans);
+      await user.type(beans, "1.75");
+      await user.clear(screen.getByRole("textbox", { name: "Salt" }));
+      expect(screen.getByRole("textbox", { name: "Herbs" })).toHaveValue("");
+      expect(screen.queryByRole("textbox", { name: "Oil" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Record batch" })).toBeDisabled();
+      first.unmount();
+
+      renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
+      expect(await screen.findByRole("textbox", { name: "Beans" })).toHaveValue("1.75");
+      expect(screen.getByRole("textbox", { name: "Salt" })).toHaveValue("");
+      expect(screen.getByRole("textbox", { name: "Actual yield" })).toHaveValue("5");
+      act(() => { online.mockReturnValue(true); window.dispatchEvent(new Event("online")); });
+      expect(prepareInventoryBatch).not.toHaveBeenCalled();
+      await confirmReviewedBatch(user);
+      expect(await screen.findByRole("heading", { name: "Prepared batch recorded" })).toHaveFocus();
+      expect(saveCookingSession).toHaveBeenCalledOnce();
+      expect(prepareInventoryBatch).toHaveBeenCalledOnce();
+      expect(prepareInventoryBatch).toHaveBeenCalledWith(expect.objectContaining({
+        yieldAmount: "5", requirements: [{ itemId: "beans", amount: "1.75", unit: "cup" }],
+      }));
+    } finally { online.mockRestore(); }
+  });
+
+  it("checks for a committed batch after the stock receipt is lost and avoids repeating its raw deductions", async () => {
+    const prepared = { id: "cook-session:cook-1", recipeId: "r1", recipeRevision: 3n, yieldAmount: "5", availableAmount: "5", unit: "bowls" };
+    saveCookingSession.mockImplementationOnce((input: SaveCookingInput) => {
+      const result = create(CookingSessionSchema, { ...session, actualYield: input.actualYield ?? "", yieldUnit: input.yieldUnit ?? "", version: 2n, status: "finished" });
+      getCookingSession.mockResolvedValue(result);
+      return Promise.resolve(result);
+    });
+    prepareInventoryBatch.mockRejectedValueOnce(new TypeError("Lost Kitchen receipt"));
+    const user = userEvent.setup();
+    renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
+    await user.type(await screen.findByRole("textbox", { name: "Actual yield" }), "5");
+    await confirmReviewedBatch(user);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Lost Kitchen receipt");
+    expect(screen.getByRole("textbox", { name: "Beans" })).toBeDisabled();
+    listInventoryBatches.mockResolvedValue([prepared]);
+    await user.click(screen.getByRole("button", { name: "Check and confirm batch" }));
+    expect(await screen.findByRole("heading", { name: "Prepared batch recorded" })).toBeInTheDocument();
+    expect(listInventoryBatches).toHaveBeenLastCalledWith("w1", { fresh: true });
+    expect(prepareInventoryBatch).toHaveBeenCalledOnce();
+    expect(saveCookingSession).toHaveBeenCalledOnce();
+  });
+
+  it("reviews raw stock and meal coverage before confirmation and requires a fresh review after a conflict", async () => {
+    const plannedId = "planned.2026-11-30.64696e6e6572.preview";
+    const plannedSession = create(CookingSessionSchema, { ...session, id: plannedId });
+    getCookingSession.mockResolvedValue(plannedSession);
+    const dinner = { date: "2026-11-30", slotName: "dinner" };
+    const lunch = { date: "2026-12-01", slotName: "lunch" };
+    const coverage = {
+      source: dinner, recipeId: "r1", recipeRevision: 3, recipeName: "Bean soup", unit: "serving",
+      batchIds: ["cook-session:" + plannedId], available: "3", planned: "4", actual: "3", shortfall: "1",
+      reservations: [
+        { meal: dinner, planned: "2", covered: "2", taken: "0", shortfall: "0" },
+        { meal: lunch, planned: "2", covered: "1", taken: "0", shortfall: "1" },
+      ],
+    };
+    previewBatchPreparation.mockResolvedValue({ reviewToken: "before", stockChanges: [
+      { itemId: "beans", unit: "cup", beforeAmount: "3", usedAmount: "2", afterAmount: "1" },
+    ], coverage, alreadyRecorded: false });
+    saveCookingSession.mockImplementationOnce((input: SaveCookingInput) => {
+      const saved = create(CookingSessionSchema, { ...plannedSession, actualYield: "3", yieldUnit: input.yieldUnit ?? "", version: 2n, status: "finished" });
+      getCookingSession.mockResolvedValue(saved);
+      return Promise.resolve(saved);
+    });
+    prepareInventoryBatch.mockRejectedValueOnce(new ConnectError("the reviewed stock changed", Code.FailedPrecondition));
+    const user = userEvent.setup();
+    renderWithProviders(<TestAppRouter initialEntries={["/cook/" + plannedId]} />, { withoutRouter: true });
+    await user.click(await screen.findByRole("button", { name: i18n.t(strings.cook.finish) }));
+    expect(screen.getByRole("heading", { name: i18n.t(strings.cook.finishReview) })).toHaveFocus();
+    await user.type(screen.getByRole("textbox", { name: i18n.t(strings.cook.actualYield) }), "3.0");
+    const stock = await screen.findByRole("region", { name: i18n.t(strings.cook.stockProjection) });
+    expect(stock).toHaveTextContent("Before cooking3 cup");
+    expect(stock).toHaveTextContent("After recording1 cup");
+    expect(screen.getByRole("heading", { name: i18n.t(strings.cook.projectedShortfall, { amount: "1", unit: "serving" }) })).toBeInTheDocument();
+    expect(screen.getByText(i18n.t(strings.cook.reservationShort, { covered: "1", planned: "2", shortfall: "1", unit: "servings" }))).toBeInTheDocument();
+    expect(saveCookingSession).not.toHaveBeenCalled();
+    expect(prepareInventoryBatch).not.toHaveBeenCalled();
+
+    await confirmReviewedBatch(user);
+    expect(await screen.findByText(i18n.t(strings.cook.stockPreviewStale))).toBeVisible();
+    expect(screen.getByRole("button", { name: i18n.t(strings.cook.recordBatch) })).toBeDisabled();
+    expect(prepareInventoryBatch).toHaveBeenLastCalledWith(expect.objectContaining({ reviewToken: "before", yieldAmount: "3" }));
+    previewBatchPreparation.mockResolvedValueOnce({ reviewToken: "after", stockChanges: [
+      { itemId: "beans", unit: "cup", beforeAmount: "4", usedAmount: "2", afterAmount: "2" },
+    ], coverage, alreadyRecorded: false });
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.cook.refreshStockPreview) }));
+    expect(await screen.findByRole("region", { name: i18n.t(strings.cook.stockProjection) })).toHaveTextContent("Before cooking4 cup");
+    expect(prepareInventoryBatch).toHaveBeenCalledOnce();
+    await confirmReviewedBatch(user);
+    expect(await screen.findByRole("heading", { name: i18n.t(strings.cook.batchRecorded) })).toBeInTheDocument();
+    expect(prepareInventoryBatch).toHaveBeenLastCalledWith(expect.objectContaining({ reviewToken: "after" }));
+    expect(saveCookingSession).toHaveBeenCalledOnce();
+  });
+
+  it("uses the matching batch coverage and links to the affected Week meal", async () => {
+    const plannedSession = "planned.2026-10-05.64696e6e6572.cook-1";
+    const batch = { id: "cook-session:" + plannedSession, recipeId: "r1", recipeRevision: 3n, yieldAmount: "3", availableAmount: "3", unit: "serving" };
+    const source = { date: "2026-10-05", slotName: "dinner" };
+    const meal = { date: "2026-10-06", slotName: "lunch" };
+    const group = { source, recipeId: "r1", recipeName: "Bean soup", recipeRevision: 3n, batchIds: [batch.id], planned: "4", actual: "3", available: "3", unit: "servings", shortfall: "1",
+      reservations: [
+        { meal: source, planned: "2", covered: "2", taken: "0", shortfall: "0", locked: false, canRepair: false, state: "covered" },
+        { meal, planned: "2", covered: "1", taken: "0", shortfall: "1", locked: false, canRepair: true, state: "partial" },
+      ],
+    };
+    getCookingSession.mockResolvedValue(create(CookingSessionSchema, { ...session, id: plannedSession, actualYield: "3", yieldUnit: "serving", status: "finished" }));
+    listInventoryBatches.mockResolvedValue([batch]);
+    getPreparedCoverage.mockResolvedValue({ revision: 1n, groups: [{ ...group, batchIds: ["another"], shortfall: "6" }, group] });
+    renderWithProviders(<TestAppRouter initialEntries={["/cook/" + plannedSession]} />, { withoutRouter: true });
+    expect(await screen.findByRole("heading", { name: "1 serving short for planned meals" })).toBeInTheDocument();
+    expect(screen.getAllByText(/^3 servings$/)).toHaveLength(2);
+    expect(screen.getByText(/Tuesday · lunch/i)).toBeInTheDocument();
+    expect(screen.getByText(i18n.t(strings.cook.reservationShort, { covered: "1", planned: "2", shortfall: "1", unit: "servings" }))).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Review shortfall in Week" })).toHaveAttribute("href",
+      "/week?workspace=w1&start=2026-10-05&date=2026-10-06&view=time-cost&range=all#prepared-shortfall");
+    expect(prepareInventoryBatch).not.toHaveBeenCalled();
   });
 
 
@@ -204,16 +357,16 @@ describe("CookSessionPage", () => {
       const first = renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
       await user.type(await screen.findByRole("textbox", { name: "Actual yield" }), "5");
       expect(screen.getByText(/saved on this device. not yet recorded/i)).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Finish cooking" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Save yield only" })).toBeDisabled();
       expect(saveCookingSession).not.toHaveBeenCalled();
       first.unmount();
 
       renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
       expect(await screen.findByRole("textbox", { name: "Actual yield" })).toHaveValue("5");
-      expect(screen.getByRole("button", { name: "Finish cooking" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Save yield only" })).toBeDisabled();
       act(() => { online.mockReturnValue(true); window.dispatchEvent(new Event("online")); });
       expect(saveCookingSession).not.toHaveBeenCalled();
-      await user.click(screen.getByRole("button", { name: "Finish cooking" }));
+      await user.click(screen.getByRole("button", { name: "Save yield only" }));
       expect(await screen.findByText(/actual yield 5 bowls recorded/i)).toBeInTheDocument();
       expect(getCookingSession).toHaveBeenLastCalledWith("w1", "cook-1", { fresh: true });
       expect(saveCookingSession).toHaveBeenCalledOnce();
@@ -230,16 +383,16 @@ describe("CookSessionPage", () => {
     getCookingSession.mockResolvedValue(create(CookingSessionSchema, {
       ...session, version: 2n, currentStepIndex: 1, completedSteps: ["chop"],
     }));
-    await user.click(screen.getByRole("button", { name: "Finish cooking" }));
+    await user.click(screen.getByRole("button", { name: "Save yield only" }));
     expect(await screen.findByRole("heading", { name: "Simmer for ten minutes" })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Actual yield" })).toHaveValue("5");
-    expect(screen.getByRole("button", { name: "Finish cooking" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save yield only" })).toBeDisabled();
     expect(saveCookingSession).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Review current cooking session" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Finish cooking" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save yield only" })).toBeEnabled());
     expect(saveCookingSession).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Finish cooking" }));
+    await user.click(screen.getByRole("button", { name: "Save yield only" }));
     expect(await screen.findByText(/actual yield 5 bowls recorded/i)).toBeInTheDocument();
     expect(saveCookingSession).toHaveBeenCalledOnce();
     expect(saveCookingSession).toHaveBeenCalledWith(expect.objectContaining({ expectedVersion: 2n, currentStepIndex: 1, completedSteps: ["chop"], actualYield: "5" }));
@@ -254,7 +407,7 @@ describe("CookSessionPage", () => {
       getCookingSession.mockResolvedValue(create(CookingSessionSchema, { ...session, version: 2n, status: "finished", actualYield: "5", yieldUnit: "bowls" }));
       return Promise.reject(new TypeError("Disconnected before receipt"));
     });
-    await user.click(screen.getByRole("button", { name: "Finish cooking" }));
+    await user.click(screen.getByRole("button", { name: "Save yield only" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Disconnected before receipt");
     expect(screen.getByText(/check the cooking session to see whether it was recorded/i)).toBeInTheDocument();
     first.unmount();
@@ -272,14 +425,14 @@ describe("CookSessionPage", () => {
     saveCookingSession.mockRejectedValueOnce(new TypeError("Connection lost"));
     renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
     await user.type(await screen.findByRole("textbox", { name: "Actual yield" }), "5");
-    await user.click(screen.getByRole("button", { name: "Finish cooking" }));
+    await user.click(screen.getByRole("button", { name: "Save yield only" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Connection lost");
-    expect(screen.getByRole("button", { name: "Finish cooking" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save yield only" })).toBeDisabled();
     const attempted = saveCookingSession.mock.calls[0]?.[0];
     await user.click(screen.getByRole("button", { name: "Review current cooking session" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Finish cooking" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save yield only" })).toBeEnabled());
     expect(saveCookingSession).toHaveBeenCalledOnce();
-    await user.click(screen.getByRole("button", { name: "Finish cooking" }));
+    await user.click(screen.getByRole("button", { name: "Save yield only" }));
     expect(await screen.findByText(/actual yield 5 bowls recorded/i)).toBeInTheDocument();
     expect(saveCookingSession).toHaveBeenCalledTimes(2);
     expect(saveCookingSession.mock.calls[1]?.[0]).toEqual(attempted);
@@ -308,7 +461,7 @@ describe("CookSessionPage", () => {
     const user = userEvent.setup();
     const paused = create(CookingSessionSchema, { ...session, timers: [create(TimerSchema, { id: "timer-1", stepId: "chop", durationSeconds: 600n, startedAt: "2026-10-03T10:00:00Z", pausedAt: "2026-10-03T10:00:30Z", elapsedSeconds: 30n })] });
     getCookingSession.mockResolvedValue(paused);
-    saveCookingSession.mockImplementation(async (input) => create(CookingSessionSchema, { ...paused, timers: input.timers, version: paused.version + 1n }));
+    saveCookingSession.mockImplementation((input: SaveCookingInput) => Promise.resolve(create(CookingSessionSchema, { ...paused, timers: input.timers, version: paused.version + 1n })));
     renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
     expect(await screen.findByText(/Check the food and equipment/)).toBeInTheDocument();
     expect(screen.getByText("9:00")).toBeInTheDocument();
@@ -419,7 +572,7 @@ describe("CookSessionPage", () => {
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
     const announcement = screen.getByRole("status");
     expect(announcement).toHaveTextContent("Timer for Chop vegetables has ended.");
-    await act(async () => { vi.advanceTimersByTime(3000); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
     expect(announcement).toHaveTextContent("Timer for Chop vegetables has ended.");
     expect(saveCookingSession).not.toHaveBeenCalled();
     expect(prepareInventoryBatch).not.toHaveBeenCalled();
@@ -438,9 +591,33 @@ describe("CookSessionPage", () => {
     renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
     expect(await screen.findByText("0:00")).toBeInTheDocument();
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
-    expect(screen.getByRole("button", { name: "Resume" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Resume" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pause" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add minute" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dismiss timer" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Reset timer for Chop vegetables" })).toBeEnabled();
     expect(saveCookingSession).not.toHaveBeenCalled();
     expect(prepareInventoryBatch).not.toHaveBeenCalled();
+  });
+
+  it("moves focus to dismissal when the focused timer expires", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-10-07T12:00:00Z"));
+      const timer = create(TimerSchema, {
+        id: "expiring", stepId: "chop", durationSeconds: 2n, startedAt: "2026-10-07T12:00:00Z",
+      });
+      getCookingSession.mockResolvedValue(create(CookingSessionSchema, { ...session, timers: [timer] }));
+      const view = renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
+      await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+      screen.getByRole("button", { name: "Pause" }).focus();
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+      expect(screen.getByRole("button", { name: "Dismiss timer" })).toHaveFocus();
+      expect(saveCookingSession).not.toHaveBeenCalled();
+      view.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("reports a failed session load without inventing a recipe method", async () => {
@@ -454,7 +631,7 @@ describe("CookSessionPage", () => {
     const noSteps = create(RecipeSchema, { ...recipe, methods: [create(RecipeMethodSchema, { id: "stove", name: "Stovetop", steps: [] })] });
     getRecipeRevision.mockResolvedValue(noSteps);
     renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
-    expect(await screen.findByText("No steps recorded")).toBeInTheDocument();
+    expect(await screen.findByText(i18n.t(strings.cook.noSteps))).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start timer for this step" })).toBeDisabled();
   });
 });

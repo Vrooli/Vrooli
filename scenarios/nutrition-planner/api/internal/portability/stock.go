@@ -211,7 +211,9 @@ func validateStockLinks(snapshot StockSnapshot) error {
 		events[event.ID] = event
 	}
 	reversed := make(map[string]bool)
+	reversedIntakes := make(map[string]bool)
 	used := make(map[string]decimalx.Decimal)
+	linkedUsed := make(map[string]decimalx.Decimal)
 	latestYield := make(map[string]inventory.Event)
 	for _, event := range snapshot.Events {
 		if event.Kind == inventory.PurchaseReversal {
@@ -229,7 +231,7 @@ func validateStockLinks(snapshot StockSnapshot) error {
 			return fmt.Errorf("inventory event %q references a missing or mismatched batch", event.ID)
 		}
 		switch event.Kind {
-		case inventory.BatchPortion, inventory.PortionUndo, inventory.YieldCorrection:
+		case inventory.BatchPortion, inventory.PortionUndo, inventory.YieldCorrection, inventory.PreparedEaten, inventory.PreparedUndo:
 			if event.Unit != batch.Unit {
 				return fmt.Errorf("inventory event %q uses a different serving unit from its batch", event.ID)
 			}
@@ -242,18 +244,44 @@ func validateStockLinks(snapshot StockSnapshot) error {
 				if used[batch.ID].IsUnknown() {
 					used[batch.ID] = decimalx.KnownInt(0)
 				}
-				if event.Kind == inventory.BatchPortion {
-					used[batch.ID], _ = decimalx.Add(used[batch.ID], event.Amount)
-				} else {
-					used[batch.ID], _ = decimalx.Sub(used[batch.ID], event.Amount)
+				delta := event.Amount
+				if event.Kind == inventory.PortionUndo || event.Kind == inventory.PreparedUndo {
+					delta, _ = decimalx.Sub(decimalx.KnownInt(0), delta)
+				}
+				used[batch.ID], _ = decimalx.Add(used[batch.ID], delta)
+				if event.Intake != nil {
+					if linkedUsed[batch.ID].IsUnknown() {
+						linkedUsed[batch.ID] = decimalx.KnownInt(0)
+					}
+					linkedUsed[batch.ID], _ = decimalx.Add(linkedUsed[batch.ID], delta)
 				}
 			}
 		}
+		if event.Intake != nil && event.Intake.RecipeRevision != batch.RecipeRevision {
+			return fmt.Errorf("prepared intake %q references a different recipe revision from its batch", event.ID)
+		}
+		if event.Kind == inventory.PreparedUndo {
+			m := event.Intake
+			original, found := events[m.CorrectionOf]
+			if !found || original.Kind != inventory.PreparedEaten || original.Intake == nil || original.BatchID != event.BatchID ||
+				original.Amount.String() != event.Amount.String() || original.Intake.Date != m.Date ||
+				original.Intake.SlotName != m.SlotName || original.Intake.MeasuredYield.String() != m.MeasuredYield.String() ||
+				reversedIntakes[m.CorrectionOf] || event.CreatedAt.Before(original.CreatedAt) {
+				return fmt.Errorf("prepared correction %q has no matching unreversed intake", event.ID)
+			}
+			reversedIntakes[m.CorrectionOf] = true
+		}
 	}
+	preparationIDs := make(map[string]bool)
 	for _, batch := range snapshot.Batches {
 		consumed := used[batch.ID]
 		if consumed.IsUnknown() {
 			consumed = decimalx.KnownInt(0)
+		}
+		if linked, ok := linkedUsed[batch.ID]; ok {
+			if order, _ := decimalx.Compare(consumed, linked); order < 0 {
+				return fmt.Errorf("batch %q has stock-only reversals against a linked intake", batch.ID)
+			}
 		}
 		balance, _ := decimalx.Sub(batch.Yield, consumed)
 		if cmp, _ := decimalx.Compare(balance, batch.Available); cmp != 0 {
@@ -262,6 +290,21 @@ func validateStockLinks(snapshot StockSnapshot) error {
 		if event, ok := latestYield[batch.ID]; ok {
 			if cmp, _ := decimalx.Compare(event.Amount, batch.Yield); cmp != 0 {
 				return fmt.Errorf("batch %q yield does not match its latest correction", batch.ID)
+			}
+		} else if batch.Preparation != nil && batch.Preparation.InitialYield.String() != batch.Yield.String() {
+			return fmt.Errorf("batch %q yield does not match its preparation", batch.ID)
+		}
+		if receipt := batch.Preparation; receipt != nil {
+			if preparationIDs[receipt.EventID] {
+				return fmt.Errorf("duplicate preparation event %q", receipt.EventID)
+			}
+			preparationIDs[receipt.EventID] = true
+			for _, rawID := range receipt.RawEventIDs {
+				raw, found := events[rawID]
+				cmp, _ := decimalx.Compare(raw.Amount, decimalx.KnownInt(0))
+				if !found || raw.Kind != inventory.Preparation || raw.BatchID != batch.ID || cmp <= 0 {
+					return fmt.Errorf("batch %q preparation has no matching raw-use event %q", batch.ID, rawID)
+				}
 			}
 		}
 	}

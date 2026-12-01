@@ -1,7 +1,7 @@
 {
   "version": "2.0.1",
   "title": "Nooch — Nutrition Planner Documentation",
-  "description": "Documentation contract for Nooch’s nutrition-planner scenario: accepted native product representation, current finite delivery records and retained source history.",
+  "description": "Documentation contract for Nooch’s nutrition-planner scenario covering the selected product, current implementation evidence and retained source history.",
   "defaultDocument": "START-HERE.md",
   "contract": {
     "kind": "scenario-docs",
@@ -1843,7 +1843,7 @@
             "historical-build-order",
             "historical-goal-notes"
           ],
-          "description": "Retained historical plan; current execution and write destinations belong to the native goal home. Preserve original findings, instructions and evidence; import unresolved assigned scope through the existing orchestrator.",
+          "description": "Historical redesign audit and build sequence. The selected product specification and current progress log carry active product and verification references.",
           "audience": [
             "developers",
             "agents"
@@ -1869,7 +1869,8 @@
           },
           "knowledgeStatus": "superseded",
           "supersededBy": [
-            "internal/goal/GOAL.md"
+            "reference/product-specification.md",
+            "internal/PROGRESS.md"
           ]
         },
         {
@@ -1880,7 +1881,7 @@
             "historical-goal-message",
             "historical-convergence-goal"
           ],
-          "description": "Retained historical goal; current execution and write destinations belong to the native goal home. Preserve original findings, instructions and evidence; import unresolved assigned scope through the existing orchestrator.",
+          "description": "Historical redesign goal. The selected product specification records the subsequently approved scope.",
           "audience": [
             "operators",
             "agents"
@@ -1904,7 +1905,7 @@
           },
           "knowledgeStatus": "superseded",
           "supersededBy": [
-            "internal/goal/GOAL.md"
+            "reference/product-specification.md"
           ]
         },
         {
@@ -1915,7 +1916,7 @@
             "historical-findings-ledger",
             "historical-redesign-progress"
           ],
-          "description": "Retained historical ledger; current execution and write destinations belong to the native goal home. Preserve original findings, instructions and evidence; import unresolved assigned scope through the existing orchestrator.",
+          "description": "Historical findings and pass records, with a Git recovery locator for the retired delivery commission. Current implementation evidence is in the progress log.",
           "audience": [
             "developers",
             "agents",
@@ -1941,7 +1942,7 @@
           },
           "knowledgeStatus": "superseded",
           "supersededBy": [
-            "internal/goal/QUEUE.md"
+            "internal/PROGRESS.md"
           ]
         },
         {
@@ -1952,7 +1953,7 @@
             "historical-operator-feedback",
             "historical-feedback-ledger"
           ],
-          "description": "Retained historical feedback; current execution and write destinations belong to the native goal home. Preserve original findings, instructions and evidence; import unresolved assigned scope through the existing orchestrator.",
+          "description": "Historical operator feedback and dispositions. The redesign ledger links to the retired commission’s feedback record.",
           "audience": [
             "agents",
             "operators"
@@ -1976,287 +1977,8 @@
           },
           "knowledgeStatus": "superseded",
           "supersededBy": [
-            "internal/goal/FEEDBACK.md"
+            "internal/REDESIGN_LEDGER.md"
           ]
-        },
-        {
-          "path": "internal/goal/ACCEPTANCE.md",
-          "docType": "finite-delivery-acceptance",
-          "title": "Nooch Delivery Acceptance",
-          "description": "Approved whole-product closure obligations and native independent acceptance gates; implementation remains unaccepted until earned.",
-          "audience": [
-            "agents",
-            "operators"
-          ],
-          "canonicalFor": [
-            "definition-of-done",
-            "finite-delivery-acceptance"
-          ],
-          "aliases": [],
-          "knowledgeStatus": "accepted",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "required",
-          "ownerSkills": [
-            "large-effort-orchestration"
-          ],
-          "validation": {}
-        },
-        {
-          "path": "internal/goal/FEEDBACK.md",
-          "docType": "finite-delivery-feedback",
-          "title": "Nooch Delivery Feedback",
-          "description": "Current owner instructions and assigned feedback; orchestrator carries applicable directives into epochs.",
-          "audience": [
-            "agents",
-            "operators"
-          ],
-          "canonicalFor": [
-            "operator-feedback"
-          ],
-          "aliases": [
-            "operator-feedback",
-            "feedback-ledger"
-          ],
-          "knowledgeStatus": "accepted",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "required",
-          "ownerSkills": [
-            "large-effort-orchestration"
-          ],
-          "validation": {}
-        },
-        {
-          "path": "internal/goal/GOAL.md",
-          "docType": "finite-delivery-goal",
-          "title": "Nooch Finite Delivery Goal",
-          "description": "Accepted destination and authority; sole current goal home. Product acceptance is separate.",
-          "audience": [
-            "agents",
-            "operators"
-          ],
-          "canonicalFor": [
-            "redesign-goal",
-            "finite-delivery-goal"
-          ],
-          "aliases": [
-            "goal-message",
-            "convergence-goal"
-          ],
-          "knowledgeStatus": "accepted",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "required",
-          "ownerSkills": [
-            "large-effort-orchestration"
-          ],
-          "validation": {}
-        },
-        {
-          "path": "internal/goal/INSTALLS.md",
-          "docType": "finite-delivery-installs",
-          "title": "Nooch External Install Record",
-          "description": "Install authorization and cleanup record; registration grants no installation authority.",
-          "audience": [
-            "agents",
-            "operators"
-          ],
-          "canonicalFor": [
-            "delivery-install-record"
-          ],
-          "aliases": [],
-          "knowledgeStatus": "supplemental",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "required",
-          "ownerSkills": [
-            "large-effort-orchestration"
-          ],
-          "validation": {}
-        },
-        {
-          "path": "internal/goal/QUEUE.md",
-          "docType": "finite-delivery-queue",
-          "title": "Nooch Delivery Queue",
-          "description": "Orchestrator-owned admission, forecast and current status. Evidence-backed observations do not certify closure.",
-          "audience": [
-            "agents",
-            "operators"
-          ],
-          "canonicalFor": [
-            "redesign-plan",
-            "implementation-inventory",
-            "redesign-status",
-            "review-findings"
-          ],
-          "aliases": [
-            "redesign-plan",
-            "build-order",
-            "redesign-progress"
-          ],
-          "knowledgeStatus": "accepted",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "required",
-          "ownerSkills": [
-            "large-effort-orchestration"
-          ],
-          "validation": {}
-        },
-        {
-          "path": "internal/goal/TARGETS.md",
-          "docType": "finite-delivery-targets",
-          "title": "Nooch Validation Targets",
-          "description": "Prepared target qualification and availability boundaries; no claim that proposed targets passed.",
-          "audience": [
-            "agents",
-            "operators"
-          ],
-          "canonicalFor": [
-            "validation-targets"
-          ],
-          "aliases": [],
-          "knowledgeStatus": "draft",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "required",
-          "ownerSkills": [
-            "large-effort-orchestration"
-          ],
-          "validation": {}
-        },
-        {
-          "path": "internal/goal/WORKAROUNDS.md",
-          "docType": "finite-delivery-workarounds",
-          "title": "Nooch Delivery Workarounds",
-          "description": "Dated infrastructure evidence, workaround limits and return conditions; does not change product scope.",
-          "audience": [
-            "agents",
-            "operators"
-          ],
-          "canonicalFor": [
-            "delivery-workarounds"
-          ],
-          "aliases": [],
-          "knowledgeStatus": "supplemental",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "required",
-          "ownerSkills": [
-            "large-effort-orchestration"
-          ],
-          "validation": {}
-        },
-        {
-          "path": "internal/goal/epochs/E1.md",
-          "docType": "delivery-epoch-e1",
-          "title": "Nooch E1 Epoch Record",
-          "description": "Orchestrator-owned admitted brief, directives, chronological slice log and evidence. Gates/acceptance must be read from this record; existence is not acceptance.",
-          "audience": [
-            "agents",
-            "operators"
-          ],
-          "canonicalFor": [
-            "delivery-epoch-e1"
-          ],
-          "aliases": [],
-          "knowledgeStatus": "supplemental",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "required",
-          "ownerSkills": [
-            "large-effort-orchestration"
-          ],
-          "validation": {}
-        },
-        {
-          "path": "internal/goal/epochs/E1.template.md",
-          "docType": "delivery-epoch-E1-template",
-          "title": "Nooch E1.template Template",
-          "description": "Unadmitted example; placeholders are intentional. Never dispatch or infer an admitted epoch from this template.",
-          "audience": [
-            "agents",
-            "operators"
-          ],
-          "canonicalFor": [
-            "delivery-epoch-E1-template"
-          ],
-          "aliases": [],
-          "knowledgeStatus": "draft",
-          "maturity": "draft",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "optional",
-          "ownerSkills": [
-            "large-effort-orchestration"
-          ],
-          "validation": {}
-        },
-        {
-          "path": "internal/goal/epochs/E2.md",
-          "docType": "delivery-epoch-e2",
-          "title": "Nooch E2 Epoch Record",
-          "description": "Orchestrator-owned admitted brief, directives, chronological slice log and evidence. Gates/acceptance must be read from this record; existence is not acceptance.",
-          "audience": [
-            "agents",
-            "operators"
-          ],
-          "canonicalFor": [
-            "delivery-epoch-e2"
-          ],
-          "aliases": [],
-          "knowledgeStatus": "supplemental",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "required",
-          "ownerSkills": [
-            "large-effort-orchestration"
-          ],
-          "validation": {}
-        },
-        {
-          "path": "internal/goal/epochs/E3.md",
-          "docType": "delivery-epoch-e3",
-          "title": "Nooch E3 Epoch Record",
-          "description": "Orchestrator-owned admitted brief, directives, chronological slice log and evidence. Gates/acceptance must be read from this record; existence is not acceptance.",
-          "audience": [
-            "agents",
-            "operators"
-          ],
-          "canonicalFor": [
-            "delivery-epoch-e3"
-          ],
-          "aliases": [],
-          "knowledgeStatus": "supplemental",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "required",
-          "ownerSkills": [
-            "large-effort-orchestration"
-          ],
-          "validation": {}
         }
       ]
     }

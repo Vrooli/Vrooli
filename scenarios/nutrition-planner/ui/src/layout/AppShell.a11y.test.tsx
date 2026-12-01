@@ -11,6 +11,7 @@ import { expectNoA11yViolations, renderWithProviders } from "../test-utils";
 import { selectors } from "../consts/selectors";
 import { setLocale } from "../i18n";
 import { TestAppRouter } from "../app/routes";
+import en from "../i18n/locales/en.json";
 
 vi.mock("../api/recipes", () => ({ listRecipes: () => new Promise(() => undefined), createRecipe: vi.fn() }));
 vi.mock("../api/workspace", () => ({ ensureWorkspace: () => new Promise(() => undefined) }));
@@ -39,7 +40,7 @@ describe("AppShell accessibility", () => {
 
     expect(screen.getAllByRole("navigation", { name: "Primary navigation" })).toHaveLength(1);
     expect(screen.getByRole("main")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Skip to content" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: en.layout.skipToContent })).toBeInTheDocument();
     // The phone tab bar is a second navigation landmark that the shell hides
     // above the md breakpoint. jsdom has no viewport, so it is present in the
     // DOM but not in the accessibility tree here; its role is asserted by the

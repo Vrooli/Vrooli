@@ -105,7 +105,7 @@ func (r *sqliteRepository) SetManualItemRemoved(ctx context.Context, workspaceID
 	if !manualKey.MatchString(key) {
 		return ErrInvalidShoppingItem
 	}
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := r.beginPurchaseMutation(ctx)
 	if err != nil {
 		return err
 	}
@@ -120,6 +120,14 @@ func (r *sqliteRepository) SetManualItemRemoved(ctx context.Context, workspaceID
 		return ErrShoppingItemMissing
 	}
 	if removed {
+		var hasPickup bool
+		err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM shopping_pickups WHERE workspace_id=? AND line_key=? AND status='pending')", workspaceID, key).Scan(&hasPickup)
+		if err != nil {
+			return err
+		}
+		if hasPickup {
+			return fmt.Errorf("%w: clear the pending pickup before removing this item", ErrShoppingItemChanged)
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM shopping_checks WHERE workspace_id=? AND line_key=?`, workspaceID, key); err != nil {
 			return err
 		}
@@ -304,7 +312,7 @@ func (r *sqliteRepository) ManualList(ctx context.Context, workspaceID string) (
 			remaining = decimalx.KnownInt(0)
 		}
 		line := Line{Key: item.Key, Label: item.Label, Need: quantity.String() + " " + item.Unit,
-			Missing: remaining.String() + " " + item.Unit, Manual: true, Aisle: item.Aisle, ManualRemoved: item.Removed}
+			Missing: remaining.String() + " " + item.Unit, Unit: item.Unit, PickupAmount: remaining.String(), ItemID: item.Key, Manual: true, Aisle: item.Aisle, ManualRemoved: item.Removed}
 		if !fulfilled.IsZero() {
 			line.ManualFulfilled = fulfilled.String() + " " + item.Unit
 		}

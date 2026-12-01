@@ -17,6 +17,7 @@ import (
 	profilehandler "nutrition-planner/handlers/profile"
 	"nutrition-planner/internal/catalog"
 	"nutrition-planner/internal/decimalx"
+	"nutrition-planner/internal/inventory"
 	"nutrition-planner/internal/nutrition"
 	internal "nutrition-planner/internal/planning"
 	"nutrition-planner/internal/profile"
@@ -38,7 +39,7 @@ func TestHouseholdServingsScalePrepAndLeavePersonalNutritionUnchanged(t *testing
 	day := localDate.AddDate(0, 0, 5)
 	date := day.Format(time.DateOnly)
 	clock := schedule.NewFake(localDate)
-	for _, schema := range []string{workspace.Schema(), catalog.Schema(), recipe.Schema(), internal.Schema(), profile.Schema(), nutrition.Schema(), routine.Schema(), supplement.Schema()} {
+	for _, schema := range []string{workspace.Schema(), catalog.Schema(), recipe.Schema(), internal.Schema(), profile.Schema(), nutrition.Schema(), inventory.Schema(), routine.Schema(), supplement.Schema()} {
 		_, err := db.ExecContext(ctx, schema)
 		require.NoError(t, err)
 	}

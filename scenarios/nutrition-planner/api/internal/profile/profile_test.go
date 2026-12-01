@@ -40,7 +40,7 @@ func TestDraftIsSeparateUntilApply(t *testing.T) {
 	}
 	s := NewService(NewSQLiteRepository(db, schedule.System()))
 	ctx := context.Background()
-	if _, err = s.SaveDraft(ctx, "w1", `{"step":3,"preset":"vegan","mealSlots":["breakfast"]}`); err != nil {
+	if _, err = s.SaveDraft(ctx, "w1", `{"step":3,"preset":"vegan","mealSlots":["breakfast"]}`, nil); err != nil {
 		t.Fatal(err)
 	}
 	p, err := s.Get(ctx, "w1")

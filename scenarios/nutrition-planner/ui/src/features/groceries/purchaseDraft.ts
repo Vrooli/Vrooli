@@ -103,10 +103,14 @@ export function storePendingPurchase(request: PendingPurchase) {
   return true;
 }
 
-export function clearPendingPurchase(workspaceId: string) {
-  const key = pendingPurchaseKey(workspaceId);
-  try { localStorage.removeItem(key); } catch { /* In-memory state remains available. */ }
-  try { sessionStorage.removeItem(key); } catch { /* Older browser sessions may lack storage. */ }
+export function clearPendingPurchase(request: PendingPurchase) {
+  const key = pendingPurchaseKey(request.workspaceId);
+  function clearMatching(storage: Storage) {
+    const current = JSON.parse(storage.getItem(key) ?? "null") as Partial<PendingPurchase> | null;
+    if (current?.reviewId === request.reviewId) storage.removeItem(key);
+  }
+  try { clearMatching(localStorage); } catch { /* In-memory state remains available. */ }
+  try { clearMatching(sessionStorage); } catch { /* Older browser sessions may lack storage. */ }
 }
 
 export function hasPurchaseReceipt(pending: PendingPurchase | undefined, receipt: ShoppingPurchaseReview | undefined) {

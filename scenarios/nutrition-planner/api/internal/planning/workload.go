@@ -84,8 +84,7 @@ type PrepRecipe struct {
 	Methods []recipe.Method
 }
 
-// SuggestLeftovers links repeats that fit one documented recipe yield. It
-// offers a bounded, conservative batch without assuming capacity to scale up.
+// SuggestLeftovers links repeats that fit one run of a compatible batch method.
 func SuggestLeftovers(draft *Draft, existing []Occurrence, recipes map[RecipeVersion]PrepRecipe) {
 	canonicalizeDraft(draft)
 	type batch struct {
@@ -97,20 +96,17 @@ func SuggestLeftovers(draft *Draft, existing []Occurrence, recipes map[RecipeVer
 	for i := range draft.Occurrences {
 		meal := &draft.Occurrences[i]
 		item := recipes[meal.RecipeVersion()]
-		method := pickMethod(item.Methods, true)
-		if method == nil || meal.Locked || meal.WasSelected() || meal.LeftoverSource() != (MealSlotKey{}) {
+		if meal.Locked || meal.WasSelected() || meal.LeftoverSource() != (MealSlotKey{}) {
 			continue
 		}
 		amount, amountErr := positivePortions(meal.PrepQuantity())
-		capacity, capacityErr := positivePortions(item.Recipe.CanonicalYield)
-		if amountErr != nil || capacityErr != nil {
+		if amountErr != nil {
 			continue
 		}
 		_, feedsAnotherMeal := yields[meal.Key()]
 		if existing, ok := last[meal.RecipeVersion()]; ok && !feedsAnotherMeal && withinLeftoverWindow(existing.source.Date, meal.Date) {
-			next, _ := decimalx.Add(existing.yield, amount)
-			within, _ := decimalx.Compare(next, capacity)
-			if within <= 0 {
+			next, err := decimalx.Add(existing.yield, amount)
+			if err == nil && item.BatchMethod(next) != nil {
 				meal.LeftoverSourceDate, meal.LeftoverSourceSlot = existing.source.Date, existing.source.SlotName
 				existing.yield = next
 				last[meal.RecipeVersion()] = existing
@@ -172,7 +168,7 @@ func BuildPrepWorkload(occurrences []Occurrence, recipes map[RecipeVersion]PrepR
 			days[meal.Date] = day
 		}
 		row := PrepMeal{SlotName: meal.Key().Slot, RecipeName: meal.RecipeName, RecipeID: meal.RecipeID, Revision: meal.RecipeRevision, Portions: meal.Quantity, HouseholdPortions: meal.HouseholdQuantity, ServingUnit: item.Recipe.ServingUnit, LaterUses: uses[meal.Key()]}
-		if pickMethod(item.Methods, true) != nil && meal.RecipeRevision > 0 && !meal.Locked && len(row.LaterUses) == 0 {
+		if meal.RecipeRevision > 0 && !meal.Locked && len(row.LaterUses) == 0 {
 			for _, candidate := range options {
 				if withinLeftoverWindow(candidate.Date, meal.Date) {
 					total, ok := yields[candidate.Key()]
@@ -186,9 +182,7 @@ func BuildPrepWorkload(occurrences []Occurrence, recipes map[RecipeVersion]PrepR
 						}
 						total, _ = decimalx.Add(total, quantity)
 					}
-					capacity, capErr := positivePortions(item.Recipe.CanonicalYield)
-					within, compareErr := decimalx.Compare(total, capacity)
-					if capErr == nil && compareErr == nil && within <= 0 {
+					if item.BatchMethod(total) != nil {
 						row.ReuseOptions = append(row.ReuseOptions, PrepSlot{candidate.Date, candidate.Key().Slot})
 					}
 				}
@@ -198,14 +192,23 @@ func BuildPrepWorkload(occurrences []Occurrence, recipes map[RecipeVersion]PrepR
 			row.LeftoverFrom = &PrepSlot{source.Date, source.Slot}
 		}
 		target := meal.PrepQuantity()
+		portion, _ := positivePortions(target)
+		method := pickMethod(item.Methods, func(m recipe.Method) bool {
+			return m.MaxBatchServings == "" || m.FitsOneRun(portion, item.Recipe.CanonicalYield)
+		})
 		if batch, ok := yields[meal.Key()]; ok {
 			target, row.BatchYield = batch.String(), batch.String()
+			method = item.BatchMethod(batch)
+		} else if row.LeftoverFrom != nil {
+			method = item.BatchMethod(yields[source])
 		}
-		method := pickMethod(item.Methods, row.BatchYield != "" || row.LeftoverFrom != nil)
 		if method != nil {
 			row.MethodID, row.MethodName, row.PreparationMode = method.ID, method.Name, method.PreparationMode
 		}
 		baseline, problem := cookTasks(row.SlotName, item.Recipe, method, meal.PrepQuantity(), 0)
+		if method == nil && (row.BatchYield != "" || row.LeftoverFrom != nil) {
+			problem = "No compatible batch method can make the reserved portions in one run."
+		}
 		var tasks []workTask
 		if problem == "" {
 			if row.LeftoverFrom != nil {
@@ -240,12 +243,24 @@ func BuildPrepWorkload(occurrences []Occurrence, recipes map[RecipeVersion]PrepR
 	return out
 }
 
-func pickMethod(methods []recipe.Method, needsBatch bool) *recipe.Method {
+// BatchMethod selects a method that supports the full preparation in one run
+// and documents how its reserved portions can be served later.
+func (p PrepRecipe) BatchMethod(amount decimalx.Decimal) *recipe.Method {
+	if _, err := positivePortions(p.Recipe.CanonicalYield); err != nil {
+		return nil
+	}
+	return pickMethod(p.Methods, func(m recipe.Method) bool {
+		return m.Batchable && m.ReheatMinutes != nil && *m.ReheatMinutes >= 0 &&
+			m.FitsOneRun(amount, p.Recipe.CanonicalYield)
+	})
+}
+
+func pickMethod(methods []recipe.Method, accepts func(recipe.Method) bool) *recipe.Method {
 	var chosen *recipe.Method
 	best := -1
 	for i := range methods {
 		m := &methods[i]
-		if needsBatch && (!m.Batchable || m.ReheatMinutes == nil || *m.ReheatMinutes < 0) {
+		if accepts != nil && !accepts(*m) {
 			continue
 		}
 		score := methodActiveMinutes(*m)
@@ -273,7 +288,7 @@ func methodActiveMinutes(method recipe.Method) int {
 // ActivePrepMinutes returns the shortest documented active time across the
 // methods that meet the current kitchen and household rules.
 func (p PrepRecipe) ActivePrepMinutes() (int, bool) {
-	method := pickMethod(p.Methods, false)
+	method := pickMethod(p.Methods, nil)
 	if method == nil {
 		return 0, false
 	}
@@ -302,6 +317,13 @@ func cookTasks(slot string, item recipe.Recipe, method *recipe.Method, target st
 	yield, yieldErr := positivePortions(item.CanonicalYield)
 	if amountErr != nil || yieldErr != nil {
 		return nil, "Recipe yield or planned portions are missing."
+	}
+	if method.MaxBatchServings != "" {
+		var capacityErr error
+		yield, capacityErr = positivePortions(method.MaxBatchServings)
+		if capacityErr != nil {
+			return nil, "This yield needs a capacity review."
+		}
 	}
 	ratio, _ := decimalx.Div(amount, yield)
 	runCount, _ := decimalx.Ceil(ratio)

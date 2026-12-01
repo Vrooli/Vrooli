@@ -8,7 +8,7 @@ import { ensureWorkspace } from "../api/workspace";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
-import { useTheme } from "../theme/ThemeProvider";
+import { useTheme } from "../theme/themeContext";
 import { NAV_ITEMS } from "./navItems";
 
 const primaryNavigation = NAV_ITEMS.filter((item) => item.key !== "settings");
@@ -87,6 +87,9 @@ export function AppShell() {
       onNavigate={(item) => navigate(item.href)}
       navigationLabel={t(strings.layout.navigationLabel)}
       mobileNavigationLabel={t(strings.layout.mobileNavigationLabel)}
+      skipLabel={t(strings.layout.skipToContent)}
+      menuLabel={t(strings.layout.openNavigation)}
+      closeLabel={t(strings.layout.closeNavigation)}
       testId={selectors.layout.shell}
     >
       <div className="app-page-frame">

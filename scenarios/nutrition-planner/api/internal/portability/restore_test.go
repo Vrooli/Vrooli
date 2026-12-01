@@ -238,7 +238,7 @@ func TestWorkspaceProfileRoundTripAuthorizedRemapAndCheckpointRecovery(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	before, err = repo.SaveDraft(ctx, "w1", `{"servings":4,"note":"keep"}`)
+	before, err = repo.SaveDraft(ctx, "w1", `{"servings":4,"note":"keep"}`, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

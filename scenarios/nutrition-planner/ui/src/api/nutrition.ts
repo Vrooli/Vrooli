@@ -66,3 +66,27 @@ export async function setMealIntake(input: {
 }) {
   return (await client.setMealIntake(input)).intake;
 }
+
+export type { PreparedIntakeReceipt } from "@vrooli/proto-types/nutrition-planner/v1/nutrition/nutrition_pb";
+
+export async function recordPreparedIntake(input: {
+  workspaceId: string;
+  operationId: string;
+  date: string;
+  slotName: string;
+  recipeId: string;
+  recipeRevision: bigint;
+  expectedPlanRevision: bigint;
+  batchId: string;
+  quantity: string;
+}) {
+  const response = await client.recordPreparedIntake(input);
+  if (!response.receipt) throw new Error("The API returned no prepared intake receipt.");
+  return response.receipt;
+}
+
+export async function undoPreparedIntake(input: { workspaceId: string; operationId: string; intakeId: string }) {
+  const response = await client.undoPreparedIntake(input);
+  if (!response.receipt) throw new Error("The API returned no prepared intake reversal.");
+  return response.receipt;
+}

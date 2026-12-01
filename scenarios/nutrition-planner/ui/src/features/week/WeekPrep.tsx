@@ -1,18 +1,61 @@
 import { useEffect, useId, useState } from "react";
 import { ArrowDownRight, ArrowRight, Clock3, CookingPot } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Trans } from "react-i18next";
+import { Link, useHref, useLocation } from "react-router-dom";
 import { strings } from "../../consts/strings";
-import { useTranslation } from "../../i18n";
+import { getCurrentLocale, i18n, useTranslation } from "../../i18n";
+import { formatCurrency, formatDate, formatNumber } from "../../i18n/format";
 import { getShoppingPreview, type DayPrepImpact, type PrepTiming, type PlanDraft, type PrepMeal, type PrepSlot, type PrepTask, type ShoppingLine } from "../../api/planning";
 import { leftoverReviewPath, prepRecipePath } from "../../lib/prepLinks";
-import { ScheduleMealLink, useMealCalendarTarget } from "../calendar/ScheduleMealLink";
+import { ScheduleMealLink } from "../calendar/ScheduleMealLink";
+import { useMealCalendarTarget } from "../calendar/mealCalendar";
+import { mealSlotLabel, slotOrder, unresolvedMessage } from "./weekCopy";
 
-function displayDate(date: string) {
-  return new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(date + "T12:00:00Z"));
+const copy = strings.weekPrep;
+
+const displayDate = (date: string) =>
+  formatDate(new Date(date + "T12:00:00Z"), { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const sourceKey = (date: string, slotName: string) => date + "|" + slotName;
+const sourceLabel = ({ date, slotName }: PrepSlot) =>
+  i18n.t(copy.datedSlot, { date: displayDate(date), slot: mealSlotLabel(slotName) });
+
+const unitKeys = new Map([
+  ["portions", copy.portions], ["portion", copy.portion], ["servings", copy.servings], ["serving", copy.serving],
+]);
+// Saved plans carry prep reasons and task labels as text. Translate the planner's
+// fixed messages while retaining recipe instructions and unfamiliar saved values.
+const timingReasonKeys = new Map([
+  ["No compatible method with the saved kitchen equipment and rules.", copy.noCompatibleMethod],
+  ["No compatible batch method can make the reserved portions in one run.", copy.noCompatibleBatch],
+  ["This method has no timed steps.", copy.noTimedSteps],
+  ["Recipe yield or planned portions are missing.", copy.missingYield],
+  ["This yield needs a capacity review.", copy.reviewCapacity],
+  ["This method has missing step durations.", copy.missingStepDurations],
+]);
+const taskKeys = new Map([
+  ["Serve reserved portion", copy.serveReserved],
+  ["Reheat and serve reserved portion", copy.reheatReserved],
+  ["Portion and label leftovers", copy.packLeftovers],
+  ["Clean up", copy.cleanUp],
+]);
+
+function servingUnit(unit = "portions", amount?: string) {
+  let value = unit || "portions";
+  if (amount !== undefined) {
+    const singular = Number(amount) === 1;
+    if (value === "portion" || value === "portions") value = singular ? "portion" : "portions";
+    if (value === "serving" || value === "servings") value = singular ? "serving" : "servings";
+  }
+  const key = unitKeys.get(value);
+  return key ? i18n.t(key) : unit;
 }
 
-const sourceKey = (date: string, slotName: string) => date + "|" + slotName;
-const sourceLabel = ({ date, slotName }: PrepSlot) => displayDate(date) + " · " + slotName;
+function taskLabel(label: string) {
+  const key = taskKeys.get(label);
+  if (key) return i18n.t(key);
+  const run = /^(.*) · run (\d+)$/.exec(label);
+  return run?.[1] && run[2] ? i18n.t(copy.taskRun, { task: run[1], run: formatNumber(Number(run[2])) }) : label;
+}
 
 function prepDayPath(date: string, origin: string) {
   const params = new URLSearchParams(origin.split("?")[1]);
@@ -39,65 +82,97 @@ export function WeekPrep({ draft, dates, returnPath, pending, saved, workspaceId
   workspaceId: string;
   onReuse: (date: string, slot: string, source?: PrepSlot) => void;
 }) {
-  const days = (draft.prep?.days ?? []).filter((day) => dates.includes(day.date));
-  const meals = days.flatMap((day) => day.meals);
-  const known = meals.filter((meal) => !meal.unknown).length;
-  const calendarEnabled = saved && !pending && meals.some((meal) => meal.revision > 0 && !meal.leftoverFrom);
+  const { t } = useTranslation();
+  const workloadId = useId();
+  const { pathname, search } = useLocation();
+  const workloadHref = useHref({ pathname, search, hash: `#${workloadId}` });
+  const timeline = dates.map((date) => {
+    const prep = draft.prep?.days.find((day) => day.date === date);
+    const gaps = draft.unresolved.filter((item) => item.date === date);
+    const slots = draft.occurrences.filter((item) => item.date === date)
+      .sort((left, right) => slotOrder(left.slotName ?? "meal") - slotOrder(right.slotName ?? "meal"))
+      .map((occurrence) => {
+        const slot = occurrence.slotName ?? "meal";
+        const meal = prep?.meals.find((item) => item.slotName === slot && item.recipeId === occurrence.recipeId
+          && (!occurrence.recipeRevision || item.revision === occurrence.recipeRevision));
+        return { slot, occurrence, meal, gap: gaps.find((item) => item.slotName === slot) };
+      });
+    return { date, prep, slots, gaps: gaps.filter((gap) => !slots.some(({ slot }) => gap.slotName === slot)) };
+  });
+  const scheduled = timeline.flatMap(({ slots }) => slots).filter(({ occurrence }) => occurrence.recipeId);
+  const known = scheduled.filter(({ meal }) => meal && !meal.unknown).length;
+  const calendarEnabled = saved && !pending && scheduled.some(({ meal }) => meal && meal.revision > 0 && !meal.leftoverFrom);
   const calendar = useMealCalendarTarget(calendarEnabled);
-  const active = days.reduce((sum, day) => sum + day.activeMinutes, 0);
-  const elapsed = days.reduce((sum, day) => sum + day.elapsedMinutes, 0);
-  const separate = days.reduce((sum, day) => sum + day.separateActiveMinutes, 0);
+  const active = timeline.reduce((sum, { prep }) => sum + (prep?.activeMinutes ?? 0), 0);
+  const elapsed = timeline.reduce((sum, { prep }) => sum + (prep?.elapsedMinutes ?? 0), 0);
+  const separate = timeline.reduce((sum, { prep }) => sum + (prep?.separateActiveMinutes ?? 0), 0);
   const difference = separate - active;
   const fromDate = dates[0] ?? "";
   const toDate = dates[dates.length - 1] ?? "";
 
-  return <section className="week-prep" aria-label="Prep plan">
-    <div className="week-prep-overview">
-      <div className="week-prep-metrics">
-        <header><Clock3 aria-hidden="true" /><h2>Prep workload</h2></header>
-        {pending ? <p role="status">Save your meal changes to refresh the prep estimate.</p> : known ? <>
-          <dl>
-            <div><dt>Hands-on</dt><dd>{active} <span>min</span></dd></div>
-            <div><dt>Elapsed</dt><dd>{elapsed} <span>min</span></dd></div>
-            <div><dt>{difference >= 0 ? "Hands-on savings" : "Additional hands-on"}</dt><dd>{Math.abs(difference)} <span>min</span></dd></div>
-          </dl>
-          <p>
-            {known < meals.length ? ("Partial estimate · " + known + " of " + meals.length + " meals have timing evidence. ") : "Estimated · "}
-            Cooking the same portions separately takes {separate} hands-on min. This plan takes {active} hands-on min.
-          </p>
-          <details>
-            <summary>How these estimates work</summary>
-            <p>Each day is treated as one flexible prep session. Independent tasks can overlap while the cook or a device is free. Elapsed time adds the sessions and excludes the hours between them. Batch work counts on its source date.</p>
-            <p>The separate-cooking baseline uses the same recipe method and portions. Both estimates include 2 min of cleanup per cooking or assembly run. Batching adds 1 min per planned leftover meal to portion and label. Reheating uses the method’s serving estimate.</p>
-          </details>
-        </> : <p>Active time and elapsed duration remain unknown until timed recipe estimates are verified.</p>}
-      </div>
-      <PrepCosts workspaceId={workspaceId} revision={draft.currentRevision} saved={saved && !pending} fromDate={fromDate} toDate={toDate} />
-    </div>
-    {calendarEnabled && !calendar.isPending && !calendar.data && <p className="text-sm text-app-muted-foreground">Calendar scheduling is unavailable. Prep stays untimed in Nooch.</p>}
-    <ol className="week-evidence-list" aria-label="Daily time and cost coverage">
-      {dates.map((date) => {
-        const day = days.find((item) => item.date === date);
+  return <section className="week-prep" aria-label={t(copy.plan)}>
+    {!pending && known > 0 && <a className="week-prep-jump" href={workloadHref}>
+      <Clock3 aria-hidden="true" />
+      <span><strong>{t(copy.compactWorkload, { minutes: formatNumber(active) })}</strong>
+        <span>{t(known < scheduled.length ? copy.compactPartial : copy.howEstimatesWork)}</span></span>
+    </a>}
+    <ol className="week-evidence-list" aria-label={t(copy.dailyCoverage)}>
+      {timeline.map(({ date, prep, slots, gaps }) => {
         return <li key={date}>
           <time dateTime={date}>{displayDate(date)}</time>
           <div className="week-time-day">
-            {day?.meals.map((meal) => {
-              const occurrence = draft.occurrences.find((item) => item.date === date && (item.slotName ?? "meal") === meal.slotName);
-              if (!occurrence?.recipeId) return null;
+            {slots.map(({ slot, occurrence, meal, gap }) => {
+              if (!meal || !prep) return <article className="week-prep-meal week-prep-unmeasured" key={slot}>
+                <strong>{mealSlotLabel(slot)} · {occurrence.recipeName || t(
+                  occurrence.mode === "open" ? strings.week.openSlotHeading : strings.week.noMealChosen,
+                )}</strong>
+                {occurrence.recipeId && <p>{t(pending ? copy.saveToRefresh : copy.missingTiming)}</p>}
+                {gap && <p>{unresolvedMessage(gap)}</p>}
+              </article>;
               const activeSource = occurrence.leftoverSourceDate && occurrence.leftoverSourceSlot
                 ? { date: occurrence.leftoverSourceDate, slotName: occurrence.leftoverSourceSlot } : undefined;
               return <PrepMealRow key={meal.slotName} date={date} meal={meal} activeSource={activeSource}
                 locked={occurrence.locked} saved={saved && !pending} pending={pending} revision={draft.currentRevision}
                 workspaceId={workspaceId} returnPath={returnPath} calendarURL={calendar.data} onReuse={onReuse}
-                tasks={(day.tasks ?? []).filter((task) => task.slotName === meal.slotName)} />;
+                tasks={(prep.tasks ?? []).filter((task) => task.slotName === meal.slotName)} />;
             })}
-            {!day?.meals.length && draft.occurrences.some((item) => item.date === date && item.recipeId) && <p>Prep and cook time: unknown. Add timing to this recipe.</p>}
-            {!day?.meals.length && !draft.occurrences.some((item) => item.date === date && item.recipeId) && <p>No meals to prepare.</p>}
+            {gaps.map((item) => <p className="week-prep-unmeasured" key={JSON.stringify([item.slotName, item.code])}>
+              {item.slotName && <strong>{mealSlotLabel(item.slotName)} · </strong>}{unresolvedMessage(item)}
+            </p>)}
+            {!slots.length && !gaps.length && <p>{t(copy.noMeals)}</p>}
           </div>
         </li>;
       })}
     </ol>
+    <div className="week-prep-overview">
+      <div className="week-prep-metrics" id={workloadId} tabIndex={-1}>
+        <header><Clock3 aria-hidden="true" /><h2>{t(copy.workload)}</h2></header>
+        {pending ? <p role="status">{t(copy.saveToRefresh)}</p> : known ? <>
+          <dl>
+            <div><dt>{t(copy.handsOn)}</dt><dd><PrepMinutes minutes={active} /></dd></div>
+            <div><dt>{t(copy.elapsed)}</dt><dd><PrepMinutes minutes={elapsed} /></dd></div>
+            <div><dt>{t(difference >= 0 ? copy.savings : copy.additionalWork)}</dt><dd><PrepMinutes minutes={Math.abs(difference)} /></dd></div>
+          </dl>
+          <p>{t(known < scheduled.length ? copy.partialEstimate : copy.fullEstimate, {
+            known: formatNumber(known), total: formatNumber(scheduled.length), separate: formatNumber(separate), active: formatNumber(active),
+          })}</p>
+          <details>
+            <summary>{t(copy.howEstimatesWork)}</summary>
+            <p>{t(copy.sessionEstimate)}</p>
+            <p>{t(copy.baselineEstimate)}</p>
+          </details>
+        </> : <p>{t(copy.unknownWorkload)}</p>}
+      </div>
+      <PrepCosts workspaceId={workspaceId} revision={draft.currentRevision} saved={saved && !pending} fromDate={fromDate} toDate={toDate} />
+      {calendarEnabled && !calendar.isPending && !calendar.data && <p className="week-prep-calendar-note">{t(copy.calendarUnavailable)}</p>}
+    </div>
   </section>;
+}
+
+function PrepMinutes({ minutes }: { minutes: number }) {
+  const { t } = useTranslation();
+  return <Trans i18nKey={copy.minutes} t={t} values={{ minutes: formatNumber(minutes) }}
+    components={{ unit: <span>{t(copy.minuteUnit)}</span> }} />;
 }
 
 function PrepMealRow({ date, meal, tasks, activeSource, locked, saved, pending, revision, workspaceId, returnPath, calendarURL, onReuse }: {
@@ -118,51 +193,83 @@ function PrepMealRow({ date, meal, tasks, activeSource, locked, saved, pending, 
   const sourceSelect = useId();
   const minutes = tasks.length ? Math.max(...tasks.map((task) => task.startMinute + task.activeMinutes + task.passiveMinutes)) -
     Math.min(...tasks.map((task) => task.startMinute)) : 0;
-  const freshAction = meal.preparationMode === "ready_to_eat" ? "Ready to eat" : meal.preparationMode === "assembly" ? "Assemble" : "Cook fresh";
+  const freshAction = meal.preparationMode === "ready_to_eat" ? copy.readyToEat
+    : meal.preparationMode === "assembly" ? copy.assemble : copy.cookFresh;
+  const action = activeSource ? copy.leftovers : meal.batchYield && !pending ? copy.batchPrep : freshAction;
+  const unit = servingUnit(meal.servingUnit, meal.householdPortions ?? meal.portions);
+  const batchUnit = servingUnit(meal.servingUnit, meal.batchYield);
+  const portion = meal.householdPortions
+    ? t(strings.household.amountWithUnit, { amount: meal.householdPortions, unit })
+    : meal.portions === undefined
+      ? t(copy.plannedUnknown, { unit })
+      : t(copy.planned, { amount: meal.portions, unit });
+  const timingReason = meal.unknown ? timingReasonKeys.get(meal.unknown) : undefined;
+  const laterUses = meal.laterUses ?? [];
   return <article className="week-prep-meal">
     <div className="week-prep-meal-heading">
       {activeSource ? <ArrowDownRight aria-hidden="true" /> : <CookingPot aria-hidden="true" />}
       <div>
-        <p className="week-meal-slot">{meal.slotName} · {activeSource ? "Leftovers" : meal.batchYield && !pending ? "Batch prep" : freshAction}</p>
+        <p className="week-meal-slot">{t(copy.slotAction, { slot: mealSlotLabel(meal.slotName), action: t(action) })}</p>
         <h3>{meal.recipeName}</h3>
-        <p>{meal.householdPortions ? t(strings.household.amountWithUnit, { amount: meal.householdPortions, unit: meal.servingUnit || "portions" }) : `${meal.portions ?? "Unknown"} ${meal.servingUnit || "portions"} planned`}{meal.methodName && !activeSource ? " · " + meal.methodName : ""}</p>
+        <p>{meal.methodName && !activeSource ? t(copy.amountAndMethod, { portion, method: meal.methodName }) : portion}
+          {locked && <> · {t(strings.week.locked)}</>}</p>
       </div>
       {saved && meal.revision > 0 && (activeSource
-        ? <Link className="week-quiet-button" to={leftoverReviewPath({ date, slotName: meal.slotName }, returnPath)}>Review prepared portion</Link>
-        : <Link className="week-quiet-button" to={prepRecipePath(meal, { date, slotName: meal.slotName }, returnPath)}>Open recipe</Link>)}
+        ? <Link className="week-quiet-button" to={leftoverReviewPath({ date, slotName: meal.slotName }, returnPath, workspaceId)}>{t(copy.reviewPreparedPortion)}</Link>
+        : <Link className="week-quiet-button" to={prepRecipePath(meal, { date, slotName: meal.slotName }, returnPath, workspaceId)}>{t(copy.openRecipe)}</Link>)}
     </div>
-    {activeSource && <p>From <Link className="underline" to={prepDayPath(activeSource.date, returnPath)}>{sourceLabel(activeSource)}</Link></p>}
-    {!pending && meal.batchYield && <p>Prepare {meal.batchYield} {meal.servingUnit || "portions"} in total. Set aside portions for {(meal.laterUses ?? []).map((use, index) =>
-      <span key={sourceKey(use.date, use.slotName)}>{index > 0 && ", "}<Link className="underline" to={prepDayPath(use.date, returnPath)}>{sourceLabel(use)}</Link></span>
-    )}.</p>}
+    {activeSource && <p><Trans i18nKey={copy.fromSource} t={t} components={{ sourceLink: <PrepSourceLink source={activeSource} returnPath={returnPath} /> }} /></p>}
+    {!pending && meal.batchYield && <p>{laterUses.length
+      ? <Trans i18nKey={copy.batchWithLaterUses} t={t} values={{ amount: meal.batchYield, unit: batchUnit }}
+          components={{ laterUses: <PrepSourceList sources={laterUses} returnPath={returnPath} /> }} />
+      : t(copy.batchTotal, { amount: meal.batchYield, unit: batchUnit })}</p>}
     {!locked && (activeSource || Boolean(meal.reuseOptions?.length)) && <label className="week-prep-source" htmlFor={sourceSelect}>
-      Portion source
+      {t(copy.portionSource)}
       <select id={sourceSelect} value={activeSource ? sourceKey(activeSource.date, activeSource.slotName) : ""} onChange={(event) => {
         const id = event.target.value;
         const divider = id.indexOf("|");
         onReuse(date, meal.slotName, divider > 0 ? { date: id.slice(0, divider), slotName: id.slice(divider + 1) } : undefined);
       }}>
-        <option value="">Cook fresh</option>
-        {(meal.reuseOptions ?? []).map((source) => <option key={sourceKey(source.date, source.slotName)} value={sourceKey(source.date, source.slotName)}>Use leftovers from {sourceLabel(source)}</option>)}
+        <option value="">{t(copy.cookFresh)}</option>
+        {(meal.reuseOptions ?? []).map((source) => <option key={sourceKey(source.date, source.slotName)} value={sourceKey(source.date, source.slotName)}>{t(copy.useLeftoversFrom, { source: sourceLabel(source) })}</option>)}
         {activeSource && !meal.reuseOptions?.some((source) => sourceKey(source.date, source.slotName) === sourceKey(activeSource.date, activeSource.slotName)) &&
-          <option value={sourceKey(activeSource.date, activeSource.slotName)}>Use leftovers from {sourceLabel(activeSource)}</option>}
+          <option value={sourceKey(activeSource.date, activeSource.slotName)}>{t(copy.useLeftoversFrom, { source: sourceLabel(activeSource) })}</option>}
       </select>
     </label>}
-    {!pending && meal.unknown && <p className="week-prep-unknown">{meal.unknown}</p>}
+    {!pending && meal.unknown && <p className="week-prep-unknown">{timingReason ? t(timingReason) : meal.unknown}</p>}
     {!pending && Boolean(tasks.length) && <details className="week-prep-tasks">
-      <summary>{tasks.length} {tasks.length === 1 ? "task" : "tasks"} · {tasks.reduce((sum, task) => sum + task.activeMinutes, 0)} min hands-on</summary>
-      <ol aria-label={"Prep tasks for " + meal.recipeName}>{tasks.map((task, index) => <li key={task.label + index}>
-        <span className="week-prep-task-start">+{task.startMinute} min</span>
-        <span>{task.label}</span>
-        <span className="week-prep-task-length">{task.activeMinutes} min active{task.passiveMinutes > 0 ? " · " + task.passiveMinutes + " min unattended" : ""}</span>
+      <summary>{t(copy.taskSummary, {
+        count: tasks.length, tasks: formatNumber(tasks.length),
+        active: formatNumber(tasks.reduce((sum, task) => sum + task.activeMinutes, 0)),
+      })}</summary>
+      <ol aria-label={t(copy.tasksForRecipe, { recipe: meal.recipeName })}>{tasks.map((task, index) => <li key={`${task.label}-${index}`}>
+        <span className="week-prep-task-start">{t(copy.startOffset, { minutes: formatNumber(task.startMinute) })}</span>
+        <span>{taskLabel(task.label)}</span>
+        <span className="week-prep-task-length">{t(task.passiveMinutes > 0 ? copy.activeAndPassiveTask : copy.activeTask, {
+          active: formatNumber(task.activeMinutes), passive: formatNumber(task.passiveMinutes),
+        })}</span>
       </li>)}</ol>
     </details>}
     {saved && meal.revision > 0 && !activeSource && <ScheduleMealLink calendarURL={calendarURL} workspaceId={workspaceId} date={date} slot={meal.slotName} kind={meal.batchYield ? "prep" : "cook"} title={meal.recipeName} revision={revision} minutes={minutes > 0 ? minutes : undefined} />}
   </article>;
 }
 
+function PrepSourceLink({ source, returnPath }: { source: PrepSlot; returnPath: string }) {
+  return <Link className="underline" to={prepDayPath(source.date, returnPath)}>{sourceLabel(source)}</Link>;
+}
+
+function PrepSourceList({ sources, returnPath }: { sources: PrepSlot[]; returnPath: string }) {
+  const remaining = sources.values();
+  const list = new Intl.ListFormat(getCurrentLocale(), { type: "conjunction" }).formatToParts(sources.map(sourceLabel));
+  return <>{list.map((part) => {
+    if (part.type === "literal") return part.value;
+    const source = remaining.next().value;
+    return source && <PrepSourceLink key={sourceKey(source.date, source.slotName)} source={source} returnPath={returnPath} />;
+  })}</>;
+}
 
 function PrepCosts({ workspaceId, revision, saved, fromDate, toDate }: { workspaceId: string; revision: bigint; saved: boolean; fromDate: string; toDate: string }) {
+  const { t } = useTranslation();
   const [result, setResult] = useState<{ key: string; lines: ShoppingLine[] }>();
   const key = [workspaceId, revision.toString(), fromDate, toDate].join("|");
   useEffect(() => {
@@ -174,15 +281,15 @@ function PrepCosts({ workspaceId, revision, saved, fromDate, toDate }: { workspa
     return () => { mounted = false; };
   }, [saved, workspaceId, revision, fromDate, toDate, key]);
   const lines = saved && result?.key === key ? result.lines : [];
-  const groceryQuery = new URLSearchParams({ fromDate, toDate }).toString();
+  const groceryQuery = new URLSearchParams({ workspace: workspaceId, fromDate, toDate }).toString();
   return <aside className="week-context-summary">
-    <h2>Checkout & portion cost</h2>
+    <h2>{t(copy.checkoutAndPortionCost)}</h2>
     {lines.length ? <dl className="week-prep-costs">
-      <div><dt>Portion cost</dt><dd>{moneyCoverage(lines.map((line) => line.portionCost))}</dd></div>
-      <div><dt>Incremental checkout</dt><dd>{moneyCoverage(lines.map((line) => line.checkoutTotal))}</dd></div>
-      <div><dt>Actual spend</dt><dd>{moneyCoverage(lines.map((line) => line.actualSpend))}</dd></div>
-    </dl> : <p>{saved ? "Portion cost, checkout total, and actual spend: unknown." : "Save this plan to see its price coverage."}</p>}
-    <Link to={"/groceries?" + groceryQuery}>Review grocery quantities <ArrowRight aria-hidden="true" /></Link>
+      <div><dt>{t(copy.portionCost)}</dt><dd>{moneyCoverage(lines.map((line) => line.portionCost))}</dd></div>
+      <div><dt>{t(copy.incrementalCheckout)}</dt><dd>{moneyCoverage(lines.map((line) => line.checkoutTotal))}</dd></div>
+      <div><dt>{t(copy.actualSpend)}</dt><dd>{moneyCoverage(lines.map((line) => line.actualSpend))}</dd></div>
+    </dl> : <p>{t(saved ? copy.unknownCosts : copy.saveForCosts)}</p>}
+    <Link to={"/groceries?" + groceryQuery}>{t(copy.groceryQuantities)} <ArrowRight aria-hidden="true" /></Link>
   </aside>;
 }
 
@@ -195,26 +302,30 @@ function moneyCoverage(values: (string | undefined)[]) {
     totals.set(match[2], (totals.get(match[2]) ?? 0) + Number(match[1]));
     known++;
   }
-  if (known === 0) return "Unknown · 0 of " + values.length + " lines";
+  const total = formatNumber(values.length);
+  if (known === 0) return i18n.t(copy.unknownCostCoverage, { total });
   const amounts = Array.from(totals, ([currency, amount]) =>
-    new Intl.NumberFormat(undefined, { style: "currency", currency, currencyDisplay: "code" }).format(amount));
-  return amounts.join(" · ") + " · " + known + " of " + values.length + " lines";
+    formatCurrency(amount, currency, { currencyDisplay: "code" }));
+  return i18n.t(copy.knownCostCoverage, {
+    amounts: amounts.join(i18n.t(copy.costAmountSeparator)), known: formatNumber(known), total,
+  });
 }
 
-
 export function PrepImpact({ changes }: { changes?: DayPrepImpact[] }) {
+  const { t } = useTranslation();
   if (!changes?.length) return null;
   function timing(value: PrepTiming) {
     const missing = value.unknownMeals;
-    const estimate = value.activeMinutes + " min hands-on · " + value.elapsedMinutes + " min elapsed";
-    if (!missing) return estimate;
-    if (value.activeMinutes === 0 && value.elapsedMinutes === 0) return "Time unknown";
-    return estimate + " · " + missing + (missing === 1 ? " meal" : " meals") + " untimed";
+    const active = formatNumber(value.activeMinutes);
+    const elapsed = formatNumber(value.elapsedMinutes);
+    if (!missing) return t(copy.timing, { active, elapsed });
+    if (value.activeMinutes === 0 && value.elapsedMinutes === 0) return t(copy.timeUnknown);
+    return t(copy.partialTiming, { count: missing, missing: formatNumber(missing), active, elapsed });
   }
   return <div className="mt-2 text-sm text-app-foreground">
-    <h4 className="font-medium">Prep workload changes</h4>
-    <ul className="mt-1 list-disc pl-5">{changes.map(({ date, before, after }) => <li key={date}>
-      {displayDate(date)} · {timing(before)} → {timing(after)}
+    <h4 className="font-medium">{t(copy.workloadChanges)}</h4>
+    <ul className="mt-1 list-disc ps-5">{changes.map(({ date, before, after }) => <li key={date}>
+      {t(copy.timingChange, { date: displayDate(date), before: timing(before), after: timing(after) })}
     </li>)}</ul>
   </div>;
 }

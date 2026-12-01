@@ -15,6 +15,7 @@ import (
 
 	"nutrition-planner/internal/catalog"
 	"nutrition-planner/internal/decimalx"
+	"nutrition-planner/internal/inventory"
 	"nutrition-planner/internal/nutrients"
 	"nutrition-planner/internal/planning"
 	"nutrition-planner/internal/recipe"
@@ -26,21 +27,23 @@ import (
 const LocalDateLayout = "2006-01-02"
 
 type CoverageService struct {
-	Recipes     recipe.Service
-	Catalog     catalog.Repository
-	Targets     TargetRepository
-	Intakes     IntakeRepository
-	MealIntakes MealIntakeRepository
-	Routines    routine.Repository
-	Supplements supplement.Repository
+	Recipes         recipe.Service
+	Catalog         catalog.Repository
+	Targets         TargetRepository
+	Intakes         IntakeRepository
+	MealIntakes     MealIntakeRepository
+	PreparedIntakes inventory.PreparedIntakes
+	Routines        routine.Repository
+	Supplements     supplement.Repository
 }
 
 func NewSQLiteCoverageService(db database.SQLExecutor, clock schedule.Clock, recipes recipe.Service) *CoverageService {
 	return &CoverageService{
 		Recipes: recipes, Catalog: catalog.NewSQLiteRepository(db, clock),
 		Targets: NewSQLiteTargetRepository(db, clock), Intakes: NewSQLiteIntakeRepository(db, clock),
-		MealIntakes: NewMealIntakeRepository(db),
-		Routines:    routine.NewSQLiteRepository(db, clock), Supplements: supplement.NewSQLiteRepository(db, clock),
+		MealIntakes:     NewMealIntakeRepository(db),
+		PreparedIntakes: inventory.NewPreparedIntakes(db),
+		Routines:        routine.NewSQLiteRepository(db, clock), Supplements: supplement.NewSQLiteRepository(db, clock),
 	}
 }
 
@@ -76,11 +79,12 @@ type CoverageSlice struct {
 }
 
 type DailyCoverage struct {
-	Date        string        `json:"date"`
-	Planned     CoverageSlice `json:"planned"`
-	Recorded    CoverageSlice `json:"recorded"`
-	Expected    CoverageSlice `json:"expected"`
-	MealIntakes []MealIntake  `json:"mealIntakes"`
+	Date            string            `json:"date"`
+	Planned         CoverageSlice     `json:"planned"`
+	Recorded        CoverageSlice     `json:"recorded"`
+	Expected        CoverageSlice     `json:"expected"`
+	MealIntakes     []MealIntake      `json:"mealIntakes"`
+	PreparedIntakes []inventory.Event `json:"preparedIntakes"`
 }
 
 var standardNutrients = []string{
@@ -109,10 +113,11 @@ type coverageRead struct {
 	workspace string
 	recipes   map[string]recipe.Recipe
 	catalog   map[string]catalog.Revision
+	rawBasis  map[string][]inventory.Event
 }
 
 func (s CoverageService) read(ctx context.Context, workspace string) *coverageRead {
-	return &coverageRead{CoverageService: s, ctx: ctx, workspace: workspace, recipes: map[string]recipe.Recipe{}, catalog: map[string]catalog.Revision{}}
+	return &coverageRead{CoverageService: s, ctx: ctx, workspace: workspace, recipes: map[string]recipe.Recipe{}, catalog: map[string]catalog.Revision{}, rawBasis: map[string][]inventory.Event{}}
 }
 
 func (s CoverageService) RecipeCoverage(ctx context.Context, workspace, id string, rev int64, quantity decimalx.Decimal) (CoverageSlice, error) {
@@ -138,6 +143,13 @@ func (s CoverageService) Analyze(ctx context.Context, workspace string, draft pl
 	if err != nil {
 		return nil, err
 	}
+	var prepared []inventory.Event
+	if s.PreparedIntakes.Available() {
+		prepared, err = s.PreparedIntakes.List(ctx, workspace, fromDate, toDate)
+		if err != nil {
+			return nil, err
+		}
+	}
 	templates, err := s.Routines.List(ctx, workspace)
 	if err != nil {
 		return nil, err
@@ -154,10 +166,12 @@ func (s CoverageService) Analyze(ctx context.Context, workspace string, draft pl
 	read := s.read(ctx, workspace)
 	current := localDate.Format(LocalDateLayout)
 	activeEvents := currentIntakes(events)
+	activePrepared := inventory.ActivePrepared(prepared)
 	var days []DailyCoverage
 	for day := from; !day.After(to); day = day.AddDate(0, 0, 1) {
 		date := day.Format(LocalDateLayout)
 		daySlots := make(map[string]planning.Occurrence)
+		partialGaps := make(map[string]bool)
 		for _, item := range draft.Occurrences {
 			if item.Date == date {
 				daySlots[slotKey(item.SlotName)] = item
@@ -168,6 +182,8 @@ func (s CoverageService) Analyze(ctx context.Context, workspace string, draft pl
 				key := slotKey(item.SlotName)
 				if _, exists := daySlots[key]; !exists {
 					daySlots[key] = planning.Occurrence{Date: date, SlotName: key, Reason: item.Message}
+				} else if item.Code == planning.PreparedShortfallGap && item.Quantity != "0" {
+					partialGaps[key] = true
 				}
 			}
 		}
@@ -186,6 +202,18 @@ func (s CoverageService) Analyze(ctx context.Context, workspace string, draft pl
 				}
 			}
 		}
+		preparedBySlot := activePreparedBySlot(activePrepared, date)
+		var dayPrepared []inventory.Event
+		for _, event := range prepared {
+			if event.Intake.Date == date {
+				dayPrepared = append(dayPrepared, event)
+			}
+		}
+		for key := range preparedBySlot {
+			if _, exists := daySlots[key]; !exists {
+				daySlots[key] = planning.Occurrence{Date: date, SlotName: key}
+			}
+		}
 
 		manualBySlot := map[string][]IntakeEvent{}
 		var manualStandalone []contributor
@@ -193,7 +221,7 @@ func (s CoverageService) Analyze(ctx context.Context, workspace string, draft pl
 			if event.Date != date {
 				continue
 			}
-			matches := slotsForIntake(event, daySlots, bySlot)
+			matches := slotsForIntake(event, daySlots, bySlot, preparedBySlot)
 			switch len(matches) {
 			case 0:
 				manualStandalone = append(manualStandalone, recordedValue(event))
@@ -224,6 +252,11 @@ func (s CoverageService) Analyze(ctx context.Context, workspace string, draft pl
 				return nil, err
 			}
 			planned = append(planned, meals...)
+			if partialGaps[key] {
+				gap := contributor{label: key, gap: "a planned portion has no meal assigned"}
+				planned = append(planned, gap)
+				expected = append(expected, gap)
+			}
 
 			actual, consumed := bySlot[key]
 			manual, manuallyLinked := manualBySlot[key]
@@ -231,7 +264,32 @@ func (s CoverageService) Analyze(ctx context.Context, workspace string, draft pl
 			for _, event := range manual {
 				overrides[event.NutrientID] = true
 			}
-			if consumed {
+			if linked := preparedBySlot[key]; len(linked) > 0 {
+				remaining, _ := decimalx.Parse(item.Quantity)
+				for _, portion := range linked {
+					eaten, err := read.preparedMeal(portion, key+" · recorded prepared portion")
+					if err != nil {
+						return nil, err
+					}
+					for i := range eaten {
+						eaten[i].ignored = overrides
+					}
+					recorded = append(recorded, eaten...)
+					expected = append(expected, eaten...)
+					if portion.RecipeID == item.RecipeID && portion.Intake.RecipeRevision == item.RecipeRevision {
+						remaining, _ = decimalx.Sub(remaining, portion.Amount)
+					}
+				}
+				if date >= current && isPositive(remaining) {
+					facts, err := read.meal(item.RecipeID, item.RecipeRevision, label+" · remaining", remaining)
+					if err != nil {
+						return nil, err
+					}
+					expected = append(expected, facts...)
+				} else if date < current && isPositive(remaining) {
+					expected = append(expected, contributor{label: key, gap: "remaining portions were never recorded"})
+				}
+			} else if consumed {
 				eaten, err := read.meal(actual.RecipeID, actual.RecipeRevision, key+" · recorded meal", actual.Quantity)
 				if err != nil {
 					return nil, err
@@ -287,7 +345,7 @@ func (s CoverageService) Analyze(ctx context.Context, workspace string, draft pl
 		days = append(days, DailyCoverage{Date: date,
 			Planned:  summarize(planned, targets, "planned_day", day),
 			Recorded: summarize(recorded, targets, "recorded_so_far", day),
-			Expected: summarize(expected, targets, "expected_day", day), MealIntakes: dayLogs})
+			Expected: summarize(expected, targets, "expected_day", day), MealIntakes: dayLogs, PreparedIntakes: dayPrepared})
 	}
 	return days, nil
 }
@@ -327,13 +385,21 @@ func (r *coverageRead) completeDaySlots(date string, daySlots map[string]plannin
 	return nil
 }
 
-func slotsForIntake(event IntakeEvent, slots map[string]planning.Occurrence, logged map[string]MealIntake) []string {
+func slotsForIntake(event IntakeEvent, slots map[string]planning.Occurrence, logged map[string]MealIntake, prepared map[string][]inventory.Event) []string {
 	var found []string
 	if event.RecipeID == "" || event.RecipeRevision <= 0 {
 		return found
 	}
 	for key, item := range slots {
 		actual, consumed := logged[key]
+		if linked := prepared[key]; len(linked) > 0 {
+			if slices.ContainsFunc(linked, func(portion inventory.Event) bool {
+				return portion.RecipeID == event.RecipeID && portion.Intake.RecipeRevision == event.RecipeRevision
+			}) {
+				found = append(found, key)
+			}
+			continue
+		}
 		if consumed && actual.RecipeID == event.RecipeID && actual.RecipeRevision == event.RecipeRevision ||
 			!consumed && item.RecipeID == event.RecipeID && item.RecipeRevision == event.RecipeRevision {
 			found = append(found, key)
@@ -427,7 +493,7 @@ func (r *coverageRead) meal(id string, rev int64, label string, quantity decimal
 	case !isPositive(quantity):
 		return []contributor{{label: label, gap: "portion quantity is unknown"}}, nil
 	}
-	key := fmt.Sprintf("%s:%d", id, rev)
+	key := recipeVersionKey(id, rev)
 	item, ok := r.recipes[key]
 	if !ok {
 		var err error
@@ -465,6 +531,8 @@ func (r *coverageRead) meal(id string, rev int64, label string, quantity decimal
 	}
 	return facts, nil
 }
+
+func recipeVersionKey(id string, rev int64) string { return fmt.Sprintf("%s:%d", id, rev) }
 
 func (r *coverageRead) supplement(schedule supplement.Schedule) (contributor, error) {
 	label := "Scheduled supplement"

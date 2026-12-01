@@ -2,7 +2,7 @@
 
 ## Historical goal — superseded
 
-Do not dispatch the messages below. The current native finite goal is [GOAL](goal/GOAL.md); [QUEUE](goal/QUEUE.md), [FEEDBACK](goal/FEEDBACK.md), [ACCEPTANCE](goal/ACCEPTANCE.md) and the admitted [epochs](goal/epochs/) are the sole current delivery ledger. The dispatch, capture and feedback instructions below are preserved historical text, not instructions for the active team. The 2026-10-03 selected specification and owner authority supersede contrary historical execution, visual and generation wording.
+The messages below are historical. The [delivery archive](REDESIGN_LEDGER.md#retired-delivery-records) identifies the subsequent commission records. The [2026-10-03 selected specification](../reference/product-specification.md#operative-selection--2026-10-03) governs the product and visual scope.
 
 
 The retained historical goal message described the v2.0 redesign finish line. It was authored

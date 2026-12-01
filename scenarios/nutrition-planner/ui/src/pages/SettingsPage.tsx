@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { SUPPORTED_LOCALES, getCurrentLocale, getLocaleConfig, setLocale, useTranslation, type Locale } from "../i18n";
-import { useTheme, type ThemeChoice } from "../theme/ThemeProvider";
+import { useTheme, type ThemeChoice } from "../theme/themeContext";
 import { fetchDiagnostics, type DiagnosticsReport } from "../api/diagnostics";
 import { ensureWorkspace, listWorkspaces, selectWorkspace } from "../api/workspace";
 import { MealPreferenceSettings } from "../features/preferences/MealPreferenceSettings";
@@ -28,6 +28,7 @@ const THEME_LABEL_KEY: Record<ThemeChoice, (typeof strings.theme.choice)[ThemeCh
  */
 export function SettingsPage() {
   const { t } = useTranslation();
+  const healthCopy = strings.dataHealth;
   const currentLocale = getCurrentLocale();
   const { choice, setTheme } = useTheme();
   const [diagnostics, setDiagnostics] = useState<DiagnosticsReport>();
@@ -94,19 +95,22 @@ export function SettingsPage() {
       {workspaceId && <MealPreferenceSettings key={workspaceId} workspaceId={workspaceId} />}
       {workspaceId && <ArtworkSettings key={`artwork-${workspaceId}`} workspaceId={workspaceId} />}
       <section aria-labelledby="data-health-heading" className="rounded-lg border border-app-border bg-app-surface p-5 shadow-sm">
-        <h2 id="data-health-heading" className="text-lg font-semibold text-app-foreground">Data health</h2>
-        <p className="mt-1 text-sm text-app-muted-foreground">Actionable gaps for this workspace. Unknown data is reported honestly, not scored as failure.</p>
+        <h2 id="data-health-heading" className="text-lg font-semibold text-app-foreground">{t(healthCopy.heading)}</h2>
+        <p className="mt-1 text-sm text-app-muted-foreground">{t(healthCopy.description)}</p>
         {diagnosticsError && <p role="alert" className="mt-3 text-sm text-app-danger">{diagnosticsError}</p>}
-        {!diagnostics && !diagnosticsError && <p role="status" className="mt-3 text-sm text-app-muted-foreground">Checking workspace data…</p>}
+        {!diagnostics && !diagnosticsError && <p role="status" className="mt-3 text-sm text-app-muted-foreground">{t(healthCopy.checking)}</p>}
         {diagnostics && <>
-          <p className="mt-3 text-sm text-app-muted-foreground">Database: {diagnostics.databaseOk ? "available" : "unavailable"} · Schema version: {diagnostics.schemaVersion}</p>
-          {diagnostics.findings.length === 0 ? <p className="mt-3 text-sm text-app-success">No material data-health findings for the current workspace.</p> : <ul className="mt-3 space-y-3" aria-label="Data health findings">
+          <p className="mt-3 text-sm text-app-muted-foreground">{t(healthCopy.database, {
+            state: t(diagnostics.databaseOk ? healthCopy.available : healthCopy.unavailable),
+            version: diagnostics.schemaVersion,
+          })}</p>
+          {diagnostics.findings.length === 0 ? <p className="mt-3 text-sm text-app-success">{t(healthCopy.noFindings)}</p> : <ul className="mt-3 space-y-3" aria-label={t(healthCopy.findings)}>
             {diagnostics.findings.map((finding) => <li key={finding.code} className="rounded border border-app-warning bg-app-surface-muted p-3 text-sm"><p className="font-medium text-app-foreground">{finding.message} ({finding.count})</p><p className="mt-1 text-app-muted-foreground">{finding.action}</p></li>)}
           </ul>}
-          <details className="mt-4"><summary className="cursor-pointer text-sm font-medium text-app-muted-foreground">Provider availability</summary><ul className="mt-2 space-y-1 text-sm text-app-muted-foreground">{diagnostics.providers.map((provider) => <li key={provider.name}><span className="font-medium">{provider.name}</span>: {provider.state} — {provider.reason}</li>)}</ul></details>
+          <details className="mt-4"><summary className="cursor-pointer text-sm font-medium text-app-muted-foreground">{t(healthCopy.providers)}</summary><ul className="mt-2 space-y-1 text-sm text-app-muted-foreground">{diagnostics.providers.map((provider) => <li key={provider.name}><span className="font-medium">{provider.name}</span>: {provider.state} — {provider.reason}</li>)}</ul></details>
         </>}
       </section>
-      <Link className="min-h-11 rounded border border-app-border bg-app-surface px-4 py-3 text-sm font-medium text-app-primary" to="/transfer">Open backup and restore</Link>
+      <Link className="min-h-11 rounded border border-app-border bg-app-surface px-4 py-3 text-sm font-medium text-app-primary" to="/transfer">{t(healthCopy.openTransfer)}</Link>
     </section>
   );
 }

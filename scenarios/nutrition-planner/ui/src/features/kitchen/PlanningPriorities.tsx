@@ -10,6 +10,7 @@ import { strings } from "../../consts/strings";
 import { getCurrentLocale, useTranslation } from "../../i18n";
 import { localDateString } from "../../lib/dates";
 import { isLocalPlanningDate, planningDateInZone, type PriorityMeal } from "../../lib/priorityScope";
+import { mealSlotLabel } from "../meals/mealSlot";
 
 const copy = strings.kitchenPreferences;
 export type PriorityWeights = Pick<Profile, "costWeight" | "effortWeight" | "varietyWeight">;
@@ -134,7 +135,7 @@ export function PlanningPriorities({ profile, meal, disabled, reviewPath, onEdit
       <div>
         <strong>{t(expired ? copy.temporaryEnded : copy.temporarySaved)}</strong>
         <p>{t(saved.slotName ? copy.mealAndDate : saved.fromDate === saved.throughDate ? copy.oneDay : copy.dateSpan, {
-          slot: saved.slotName, date: formatDate(saved.fromDate), through: formatDate(saved.throughDate),
+          slot: mealSlotLabel(t, saved.slotName), date: formatDate(saved.fromDate), through: formatDate(saved.throughDate),
         })}</p>
       </div>
       <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={() => void clear()}>{t(copy.clearTemporary)}</Button>
@@ -160,7 +161,7 @@ export function PlanningPriorities({ profile, meal, disabled, reviewPath, onEdit
       </div>
       <p id="kitchen-priority-range-detail" className="kitchen-priority-context">{t(validRange ? copy.expiresAfterDay : copy.invalidRange, { date: validRange ? formatDate(through) : "" })}</p>
     </>}
-    {scope === "meal" && scopedMeal && <p className="kitchen-priority-context">{t(copy.expiresAfterMeal, { date: formatDate(scopedMeal.date), slot: scopedMeal.slotName })}</p>}
+    {scope === "meal" && scopedMeal && <p className="kitchen-priority-context">{t(copy.expiresAfterMeal, { date: formatDate(scopedMeal.date), slot: mealSlotLabel(t, scopedMeal.slotName) })}</p>}
     <div className="kitchen-priorities-presets" role="group" aria-label={t(copy.presets)}>
       {presets.map(({ label, weights: preset }) => <button type="button" key={label}
         aria-pressed={selectedPreset?.label === label} disabled={disabled} onClick={() => editWeights(preset)}>{t(label)}</button>)}

@@ -2,9 +2,9 @@
 
 ## Current delivery route
 
-Nooch’s accepted application target is [product-specification.md](reference/product-specification.md), selected under ND-026 with native source application recorded by ND-027. The existing finite team owns [GOAL](internal/goal/GOAL.md), [QUEUE](internal/goal/QUEUE.md), [FEEDBACK](internal/goal/FEEDBACK.md), [ACCEPTANCE](internal/goal/ACCEPTANCE.md) and admitted [epochs](internal/goal/epochs/). Use these for current delivery, findings and capture receipts. The [selected visual contract](reference/selected-2026-10-03/VISUAL-ACCEPTANCE.md) governs exact local reference comparison. Product acceptance requires independent evidence; this route does not certify it.
+Nooch’s [selected product specification](reference/product-specification.md) records the application target and the approved scope under ND-026 and ND-027. Use the [progress log](internal/PROGRESS.md) for current implementation evidence and the [visual acceptance contract](reference/selected-2026-10-03/VISUAL-ACCEPTANCE.md) for exact local reference comparison.
 
-The initialization observation and old convergence destinations below are retained history, not current dispatch or capture instructions. Later execution is read from the goal home; template gates do not establish product closure.
+The initialization notes below preserve the original scaffold and redesign handoff. The [delivery archive](internal/REDESIGN_LEDGER.md#retired-delivery-records) identifies the retired commission records and their recovery revision.
 
 > **Historical initialization observation (2026-09-22).** This scenario (display
 > name **Nooch**, formerly Daily) is being rebuilt to the v2.0 redesign. The work is

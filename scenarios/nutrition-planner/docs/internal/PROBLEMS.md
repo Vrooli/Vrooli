@@ -63,9 +63,9 @@ Use this shape so entries are scannable. Append newest at the bottom.
 
 **Refs:** `PRD.md`, `requirements/index.json`, `requirements/README.md`, `docs/START-HERE.md` Gates 1–2.
 
-### 2026-09-18 — Orientation gates: scaffold-health passed; several gates remain open
+### 2026-09-18 — Historical scaffold orientation gaps
 
-> **Status 2026-09-22:** the gates are still open in substance; see the status note at the top of [`../START-HERE.md`](../START-HERE.md).
+> **Status 2026-11-30:** `make orient` reports 8 of 9 complete, with `design-language` next. The baseline below is retained as historical context.
 
 **Symptom:** The scaffold starts, reports status, and passes the generated lifecycle test (Gate 0 / `scaffold-health`). The following orientation steps remain unsatisfied: `design-language` (the home placeholder and `DESIGN.md` rationale are untouched), `first-real-vertical-slice` (no real product domain), and `example-domain-removed`.
 
@@ -79,9 +79,9 @@ Use this shape so entries are scannable. Append newest at the bottom.
 
 **Refs:** `.vrooli/orientation.json` step ids `scaffold-health`, `design-language`, `first-real-vertical-slice`, `example-domain-removed`, `progress-handoff`; `docs/concepts/EXPERIENCE.md`, `ui/src/pages/DashboardPage.tsx`.
 
-### 2026-09-18 — The removable `notes` example domain is still present by design
+### 2026-09-18 — Historical `notes` example domain
 
-> **Status 2026-09-22: mostly resolved.** The `notes` code was removed on 2026-09-18; stale `notes`/`attachments` tables, `notes` comments in Go, and the template proto README remain ([`REDESIGN_PLAN.md`](REDESIGN_PLAN.md) §3.5).
+> **Status 2026-11-30:** The current endpoint and CLI registries expose Nutrition Planner domains. The example-domain removal gate is complete in `make orient`. The September redesign plan records the original cleanup.
 
 **Symptom:** The `notes` domain still exists across proto, API, CLI, UI, schema, and docs (fenced with `EXAMPLE-DOMAIN` markers), and its page remains in `experience/index.json`. It carries placeholder data and is not product scope.
 
@@ -95,9 +95,9 @@ Use this shape so entries are scannable. Append newest at the bottom.
 
 **Refs:** `docs/START-HERE.md` Gates 6–7; `docs/concepts/DOMAINS.md`; `docs/concepts/DATA.md`; `experience/index.json`.
 
-### 2026-09-18 — Generated reference docs still mirror the `notes` example and miss manifest headings
+### 2026-09-18 — Historical scaffold reference documentation
 
-> **Status 2026-09-22:** the reference docs now carry a generic `<domain>` placeholder, and the manifest no longer requires the `notes` headings; regenerate both docs from the real API and CLI (ledger F-016).
+> **Status 2026-11-30:** The [API reference](../reference/api-endpoints.md) and [CLI reference](../reference/cli-commands.md) describe the current scenario and link to their machine-readable registries. Later documentation checks are recorded in [`PROGRESS.md`](PROGRESS.md).
 
 **Symptom:** `docs/reference/api-endpoints.md` and `docs/reference/cli-commands.md` document the example `notes` domain (correct for the current code) but their headings do not match the `docs/manifest.json` contract (`Notes (CRUD reference)` and `Scenario commands — notes (CRUD reference)`). Those two required headings are therefore unsatisfied.
 
@@ -127,7 +127,9 @@ Use this shape so entries are scannable. Append newest at the bottom.
 
 **Refs:** test-genie run `20260918-145731-c1c08d4f`; `docs/START-HERE.md` Gates 5–7; `knowledge-observatory docs audit nutrition-planner --json`.
 
-### 2026-09-22 — The app has never worked end to end; the redesign contract replaces the old one
+### 2026-09-22 — Historical audit of the original release blocker
+
+> **Status 2026-11-30:** The anonymous synthetic serving workspace has a saved week, and isolated Chromium runs exercise plan save and reload, groceries, cooking, and stock recovery. Exact-build receipts and the remaining selected-design and integration gates are in [`PROGRESS.md`](PROGRESS.md).
 
 **Symptom (historical audit, 2026-09-22):** Every workspace RPC returned `401 unauthenticated`, the live database had 29 tables and zero rows, a fresh workspace hit profile/plan/swap Internal errors, Today and Week overwrote each other's plan, ~1.1k lines of domain logic were reachable only from tests, and the UI lacked redesign surfaces. This is historical evidence, not a current runtime measurement; the redesign remains incomplete.
 
@@ -175,11 +177,10 @@ a migration handoff with a planned retirement path back into
 
 | Area | Drift | Maturity Impact | Real Fix |
 |---|---|---|---|
-| Documentation vs. implementation | As of 2026-09-22 the documentation describes the v2.0 redesign as intended behaviour and states the current state separately ([`REDESIGN_PLAN.md`](REDESIGN_PLAN.md) §3). The code is a non-working prototype of the v1.0 direction. | Documentation is deliberately ahead of implementation; every planned-versus-existing statement must stay explicit. | Deliver the redesign goal; keep §3 of the plan current as defects close. |
-| Design contract vs. implementation | `DESIGN.md` defines the Warm Kitchen language (D-030), but selected Today/Week captures still use a generic shell and fixed slate/white classes; Evening captures confirmed unreadable foreground-on-surface combinations. | E3 can verify the planning journeys but cannot claim approved visual fidelity while approved Light/Evening captures expose legibility or composition gaps. | E3 surface migration uses existing `app-*` semantic tokens in Today/Week and preserves data, selectors, and actions. Full Warm Kitchen tokens, editorial typography, meal imagery, and header navigation remain D1 work in [`REDESIGN_PLAN.md`](REDESIGN_PLAN.md) §5; do not infer or invent product artwork. |
+| Documentation and implementation | The September baseline remains in the [redesign plan](REDESIGN_PLAN.md). Current behavior and build evidence are recorded in the [progress log](PROGRESS.md). | Acceptance depends on the recorded scope and serving artifact of each run. | Link remaining gaps to a current failed or incomplete gate. |
+| Selected designs | Today and Week use the Warm Kitchen composition in both appearances. Independent phone evidence still shows less of the meal ledger above navigation than the approved Week specimen. | The full same-build selected-state matrix remains open. | Follow the [visual acceptance contract](../reference/selected-2026-10-03/VISUAL-ACCEPTANCE.md) for each remaining state and appearance. |
+| Experience evidence | The runtime journeys use synthetic workspaces. The comprehensive run reported its managed browser provider unavailable. | Scope-specific receipts establish the covered journeys. The formal provider phase remains open. | Qualify the managed phase with its supported account and bind requirement evidence per journey. |
 
-**E3 migration brief (2026-10-03):** Apply existing semantic `app-*` aliases to the Today and Week surfaces so all supported appearances retain readable text, surfaces, borders, and primary actions. References are the accepted Today Sunroom v02 and Week core30 originals named in `docs/reference/selected-2026-10-03/VISUAL-ACCEPTANCE.md`; keep all occurrence identities, planning state, selectors, and actions stable. Scope is those two screen class contracts only; do not change data/API behavior, global token ownership, shell primitives, or add artwork. The generic warm-color, type, shell, and imagery mismatch remains an explicit residual for the larger redesign milestone.
-| Experience contract vs. UI | `experience/` describes the redesigned pages with aspirational claims; none of its bound test ids exist in `ui/src`. | The experience phase cannot prove anything yet. | Render bound test ids as surfaces land and promote claims to machine tier (D-035). |
 
 ## Current-state clarification
 

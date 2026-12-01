@@ -402,6 +402,14 @@
       "category": "inventory"
     },
     {
+      "id": "inventory_preview_batch_preparation",
+      "path": "/vrooli.nutrition_planner.v1.inventory.InventoryService/PreviewBatchPreparation",
+      "method": "POST",
+      "summary": "Preview batch stock and plan reservations",
+      "description": "",
+      "category": "inventory"
+    },
+    {
       "id": "inventory_prepare_batch",
       "path": "/vrooli.nutrition_planner.v1.inventory.InventoryService/PrepareBatch",
       "method": "POST",
@@ -534,6 +542,22 @@
       "path": "/vrooli.nutrition_planner.v1.nutrition.NutritionService/SetMealIntake",
       "method": "POST",
       "summary": "Record, correct, or undo a meal portion",
+      "description": "",
+      "category": "nutrition"
+    },
+    {
+      "id": "nutrition_record_prepared_intake",
+      "path": "/vrooli.nutrition_planner.v1.nutrition.NutritionService/RecordPreparedIntake",
+      "method": "POST",
+      "summary": "Record eaten portions from a measured prepared batch",
+      "description": "",
+      "category": "nutrition"
+    },
+    {
+      "id": "nutrition_undo_prepared_intake",
+      "path": "/vrooli.nutrition_planner.v1.nutrition.NutritionService/UndoPreparedIntake",
+      "method": "POST",
+      "summary": "Reverse one prepared intake and restore its portions",
       "description": "",
       "category": "nutrition"
     },
@@ -706,6 +730,14 @@
       "category": "profile"
     },
     {
+      "id": "profile_preview",
+      "path": "/vrooli.nutrition_planner.v1.profile.ProfileService/PreviewProfile",
+      "method": "POST",
+      "summary": "Preview profile rule fit before saving",
+      "description": "",
+      "category": "profile"
+    },
+    {
       "id": "profile_apply",
       "path": "/vrooli.nutrition_planner.v1.profile.ProfileService/ApplyProfile",
       "method": "POST",
@@ -818,6 +850,22 @@
       "category": "planning"
     },
     {
+      "id": "planning_prepared_coverage",
+      "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/GetPreparedCoverage",
+      "method": "POST",
+      "summary": "Read measured portion coverage for planned meals",
+      "description": "",
+      "category": "planning"
+    },
+    {
+      "id": "planning_prepared_repair_preview",
+      "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/PreviewPreparedRepair",
+      "method": "POST",
+      "summary": "Preview a measured portion shortfall repair",
+      "description": "",
+      "category": "planning"
+    },
+    {
       "id": "planning_explore_recipes",
       "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/ExploreRecipes",
       "method": "POST",
@@ -846,6 +894,14 @@
       "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/SetShoppingChecked",
       "method": "POST",
       "summary": "Persist checklist state without changing inventory",
+      "description": "",
+      "category": "shopping"
+    },
+    {
+      "id": "planning_shopping_pickup",
+      "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/SetShoppingPickup",
+      "method": "POST",
+      "summary": "Stage an exact picked-up quantity without changing inventory",
       "description": "",
       "category": "shopping"
     },
@@ -936,6 +992,22 @@
       "summary": "Configure the rotation break or reset learned preferences",
       "description": "",
       "category": "feedback"
+    },
+    {
+      "id": "planning_swap_undo_preview",
+      "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/PreviewPlanUndo",
+      "method": "POST",
+      "summary": "Review the scoped effects of reversing a saved swap",
+      "description": "",
+      "category": "planning"
+    },
+    {
+      "id": "planning_swap_undo",
+      "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/UndoPlanSwap",
+      "method": "POST",
+      "summary": "Reverse a reviewed saved swap when affected evidence is unchanged",
+      "description": "",
+      "category": "planning"
     }
   ]
 }

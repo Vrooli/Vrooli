@@ -40,7 +40,7 @@ describe("AppRouter", () => {
     const meals = screen.getByTestId(selectors.layout.navLink({ key: "meals" }));
     expect(meals).toHaveAttribute("href", base + "/meals");
     fireEvent.click(meals);
-    expect(await screen.findByRole("heading", { name: "Your meals" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: strings.meals.collectionTitle })).toBeInTheDocument();
     expect(window.location.pathname).toBe(base + "/meals");
   });
 
@@ -56,7 +56,7 @@ describe("AppRouter", () => {
     expect(screen.getByTestId(selectors.pages.today)).toBeInTheDocument();
     expect(screen.getByTestId(selectors.layout.navLink({ key: "today" }))).toHaveAttribute("aria-current", "page");
     expect(screen.getByTestId(selectors.layout.navTab({ key: "today" }))).toHaveAttribute("aria-current", "page");
-    expect(screen.queryByText("Quick capture")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: strings.meals.quickCapture })).not.toBeInTheDocument();
   });
 
   it("redirects the legacy Today URL and preserves its demo workspace", async () => {
@@ -69,17 +69,17 @@ describe("AppRouter", () => {
 
   it("routes the selected Meals destination", async () => {
     renderWithProviders(<TestAppRouter initialEntries={["/meals"]} />, { withoutRouter: true });
-    expect(await screen.findByRole("heading", { name: "Your meals" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: strings.meals.collectionTitle })).toBeInTheDocument();
   });
 
   it("routes Explore under Meals", async () => {
     renderWithProviders(<TestAppRouter initialEntries={["/meals/explore"]} />, { withoutRouter: true });
-    expect(await screen.findByRole("heading", { name: "Meals worth making" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: strings.explore.heading })).toBeInTheDocument();
   });
 
   it("routes the selected Week destination", async () => {
     renderWithProviders(<TestAppRouter initialEntries={["/week"]} />, { withoutRouter: true });
-    expect(await screen.findByRole("heading", { name: "Your week" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: strings.week.heading })).toBeInTheDocument();
   });
 
   it("routes the selected Groceries destination", async () => {
@@ -89,7 +89,7 @@ describe("AppRouter", () => {
 
   it("routes the selected Kitchen destination", async () => {
     renderWithProviders(<TestAppRouter initialEntries={["/kitchen"]} />, { withoutRouter: true });
-    expect(await screen.findByRole("heading", { name: "Your kitchen" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: strings.kitchen.title })).toBeInTheDocument();
   });
 
   it("renders the settings page at /settings", () => {

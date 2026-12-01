@@ -294,7 +294,11 @@ func TestWorkspaceIntakeApplyWorksWithoutIdentityAndIsIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := connect.NewRequest(&v1.ApplyWorkspaceImportRequest{WorkspaceId: "w1", ContentJson: string(content), ExpectedWorkspaceRevision: 2, IdempotencyKey: "anonymous-intake"})
+	preview, err := h.PreviewWorkspaceImport(context.Background(), connect.NewRequest(&v1.PreviewWorkspaceImportRequest{WorkspaceId: "w1", ContentJson: string(content)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := connect.NewRequest(&v1.ApplyWorkspaceImportRequest{WorkspaceId: "w1", ContentJson: string(content), ExpectedWorkspaceRevision: preview.Msg.WorkspaceRevision, ExpectedSnapshotToken: preview.Msg.SnapshotToken, IdempotencyKey: "anonymous-intake"})
 	for attempt := 0; attempt < 2; attempt++ {
 		if _, err := h.ApplyWorkspaceImport(context.Background(), request); err != nil {
 			t.Fatalf("anonymous import attempt %d: %v", attempt+1, err)
@@ -313,7 +317,7 @@ func TestWorkspaceExportIncludesOwnedProfilePreferences(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.profiles.SaveDraft(ctx, "w1", `{"servings":3}`); err != nil {
+	if _, err := h.profiles.SaveDraft(ctx, "w1", `{"servings":3}`, nil); err != nil {
 		t.Fatal(err)
 	}
 	response, err := h.ExportWorkspace(ctx, connect.NewRequest(&v1.ExportWorkspaceRequest{WorkspaceId: "w1"}))
@@ -352,7 +356,11 @@ func TestWorkspaceProfileApplyWorksWithoutIdentityAndRemapsWorkspace(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.ApplyWorkspaceImport(ctx, connect.NewRequest(&v1.ApplyWorkspaceImportRequest{WorkspaceId: "w1", ContentJson: string(content), ExpectedWorkspaceRevision: 2, IdempotencyKey: "anonymous-profile"})); err != nil {
+	preview, err := h.PreviewWorkspaceImport(ctx, connect.NewRequest(&v1.PreviewWorkspaceImportRequest{WorkspaceId: "w1", ContentJson: string(content)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.ApplyWorkspaceImport(ctx, connect.NewRequest(&v1.ApplyWorkspaceImportRequest{WorkspaceId: "w1", ContentJson: string(content), ExpectedWorkspaceRevision: preview.Msg.WorkspaceRevision, ExpectedSnapshotToken: preview.Msg.SnapshotToken, IdempotencyKey: "anonymous-profile"})); err != nil {
 		t.Fatalf("anonymous profile import: %v", err)
 	}
 	got, err := h.profiles.Get(ctx, "w1")
@@ -405,7 +413,7 @@ func TestCheckpointEndpointsValidateWorkspaceWithoutIdentity(t *testing.T) {
 	if err := get(other, "cp1"); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("caller identity changed checkpoint result: code=%v err=%v", connect.CodeOf(err), err)
 	}
-	_, err := h.RecoverRestoreCheckpoint(context.Background(), connect.NewRequest(&v1.RecoverRestoreCheckpointRequest{WorkspaceId: "w1", CheckpointId: "cp1", ExpectedWorkspaceRevision: 2, IdempotencyKey: "key"}))
+	_, err := h.RecoverRestoreCheckpoint(context.Background(), connect.NewRequest(&v1.RecoverRestoreCheckpointRequest{WorkspaceId: "w1", CheckpointId: "cp1", ExpectedWorkspaceRevision: 2, ExpectedSnapshotToken: "unknown", IdempotencyKey: "key"}))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("anonymous missing checkpoint recovery code=%v err=%v", connect.CodeOf(err), err)
 	}
@@ -582,6 +590,9 @@ func TestAnonymousWorkspaceTransferReExportAndCheckpointRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	db.SetMaxOpenConns(1)
+	if _, err := db.Exec("PRAGMA foreign_keys=ON"); err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() { _ = db.Close() })
 	for _, schema := range []string{workspace.Schema(), recipe.Schema(), planning.Schema(), nutrition.Schema(), catalog.Schema(), internalProfile.Schema(), shopping.Schema(), supplement.Schema(), internalPortability.Schema()} {
 		if _, err := db.Exec(schema); err != nil {
@@ -610,7 +621,7 @@ func TestAnonymousWorkspaceTransferReExportAndCheckpointRecovery(t *testing.T) {
 	seed := func(id, subject, prefix string) {
 		t.Helper()
 		ctx := owner(subject)
-		created, err := recipes.Create(ctx, recipe.CreateInput{WorkspaceID: id, Name: prefix + " first", OriginalText: "source text", SourceType: "manual", Ingredients: []recipe.Ingredient{{ID: "rice", Name: "Rice", Amount: "½", Unit: "cup"}}})
+		created, err := recipes.Create(ctx, recipe.CreateInput{WorkspaceID: id, Name: prefix + " first", IdempotencyKey: prefix + "-create", OriginalText: "source text", SourceType: "manual", Ingredients: []recipe.Ingredient{{ID: "rice", Name: "Rice", Amount: "½", Unit: "cup"}}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -683,7 +694,33 @@ func TestAnonymousWorkspaceTransferReExportAndCheckpointRecovery(t *testing.T) {
 	if got, want := portableRecords(export(destinationWorkspace.ID, "destination-owner"), destinationWorkspace.ID, destinationWorkspace.ID, "", ""), portableRecords(destinationBefore, destinationWorkspace.ID, destinationWorkspace.ID, "", ""); !reflect.DeepEqual(got, want) {
 		t.Fatal("staging the import mutated the destination")
 	}
-	firstApply, err := h.ApplyWorkspaceImport(owner("destination-owner"), connect.NewRequest(&v1.ApplyWorkspaceImportRequest{WorkspaceId: destinationWorkspace.ID, ContentJson: mustJSON(t, source), ExpectedWorkspaceRevision: 1, IdempotencyKey: "populated-transfer"}))
+	apply := &v1.ApplyWorkspaceImportRequest{
+		WorkspaceId: destinationWorkspace.ID, ContentJson: mustJSON(t, source),
+		ExpectedWorkspaceRevision: preview.Msg.WorkspaceRevision, IdempotencyKey: "populated-transfer",
+	}
+	if _, err := h.ApplyWorkspaceImport(context.Background(), connect.NewRequest(apply)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("restore without review token returned %v", err)
+	}
+	apply.ExpectedSnapshotToken = preview.Msg.SnapshotToken
+	added, err := recipes.Create(context.Background(), recipe.CreateInput{
+		WorkspaceID: destinationWorkspace.ID, Name: "Saved while the review was open", IdempotencyKey: "concurrent-create",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.ApplyWorkspaceImport(context.Background(), connect.NewRequest(apply)); connect.CodeOf(err) != connect.CodeAborted {
+		t.Fatalf("stale recipe change was not rejected: %v", err)
+	}
+	destinationBefore = export(destinationWorkspace.ID, "destination-owner")
+	preview, err = h.PreviewWorkspaceImport(context.Background(), connect.NewRequest(&v1.PreviewWorkspaceImportRequest{WorkspaceId: destinationWorkspace.ID, ContentJson: apply.ContentJson}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if preview.Msg.WorkspaceRevision != apply.ExpectedWorkspaceRevision || preview.Msg.CurrentCounts["recipe"] != 2 || preview.Msg.SnapshotToken == apply.ExpectedSnapshotToken {
+		t.Fatalf("the recipe edit should change the review token and counts without changing the workspace revision: %v", preview.Msg)
+	}
+	apply.ExpectedSnapshotToken = preview.Msg.SnapshotToken
+	firstApply, err := h.ApplyWorkspaceImport(context.Background(), connect.NewRequest(apply))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -743,8 +780,31 @@ func TestAnonymousWorkspaceTransferReExportAndCheckpointRecovery(t *testing.T) {
 	if firstApply.Msg.CheckpointId == "" {
 		t.Fatal("apply did not retain a destination checkpoint")
 	}
-	if _, err := h.RecoverRestoreCheckpoint(owner("destination-owner"), connect.NewRequest(&v1.RecoverRestoreCheckpointRequest{WorkspaceId: destinationWorkspace.ID, CheckpointId: firstApply.Msg.CheckpointId, ExpectedWorkspaceRevision: 2, IdempotencyKey: "populated-recovery"})); err != nil {
+	checkpointRequest := &v1.GetRestoreCheckpointRequest{WorkspaceId: destinationWorkspace.ID, CheckpointId: firstApply.Msg.CheckpointId}
+	checkpoint, err := h.GetRestoreCheckpoint(context.Background(), connect.NewRequest(checkpointRequest))
+	if err != nil {
 		t.Fatal(err)
+	}
+	recovery := &v1.RecoverRestoreCheckpointRequest{
+		WorkspaceId: destinationWorkspace.ID, CheckpointId: firstApply.Msg.CheckpointId, IdempotencyKey: "populated-recovery",
+		ExpectedWorkspaceRevision: checkpoint.Msg.WorkspaceRevision, ExpectedSnapshotToken: checkpoint.Msg.SnapshotToken,
+	}
+	if err := h.shopping.SetChecked(context.Background(), destinationWorkspace.ID, "review-became-stale", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.RecoverRestoreCheckpoint(context.Background(), connect.NewRequest(recovery)); connect.CodeOf(err) != connect.CodeAborted {
+		t.Fatalf("stale shopping change was not rejected: %v", err)
+	}
+	checkpoint, err = h.GetRestoreCheckpoint(context.Background(), connect.NewRequest(checkpointRequest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	recovery.ExpectedSnapshotToken = checkpoint.Msg.SnapshotToken
+	if _, err := h.RecoverRestoreCheckpoint(context.Background(), connect.NewRequest(recovery)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := recipes.Get(context.Background(), added.ID, destinationWorkspace.ID); err != nil {
+		t.Fatalf("checkpoint did not recover the second manually created recipe: %v", err)
 	}
 	recovered := export(destinationWorkspace.ID, "destination-owner")
 	if len(recovered.Records) != len(destinationBefore.Records) {

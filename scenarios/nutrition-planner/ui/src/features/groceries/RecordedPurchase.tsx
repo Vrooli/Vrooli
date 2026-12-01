@@ -1,5 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type Ref } from "react";
 import {
   recoverShoppingPurchase,
   type ShoppingPurchaseActual,
@@ -16,6 +16,9 @@ type Props = {
   labels: ReadonlyMap<string, string>;
   workspaceId: string;
   online: boolean;
+  initiallyOpen?: boolean;
+  historical?: boolean;
+  summaryRef?: Ref<HTMLElement>;
   onRecovered: () => Promise<void>;
 };
 
@@ -34,18 +37,18 @@ function readPendingRecovery(key: string, workspaceId: string, review: ShoppingP
   } catch { /* The receipt can be reviewed without tab storage. */ }
 }
 
-export function RecordedPurchase({ review, labels, workspaceId, online, onRecovered }: Props) {
+export function RecordedPurchase({ review, labels, workspaceId, online, onRecovered, initiallyOpen, historical, summaryRef }: Props) {
   const { t, i18n } = useTranslation();
   const copy = strings.recordedPurchase;
   const headingId = useId();
   const storageKey = `nutrition-planner.groceries.purchase-recovery:${workspaceId}:${review.reviewId}`;
-  const [pending, setPending] = useState(() => readPendingRecovery(storageKey, workspaceId, review));
+  const [pending, setPending] = useState(() => historical ? undefined : readPendingRecovery(storageKey, workspaceId, review));
   const [mode, setMode] = useState<"undo" | "correct" | undefined>(() => pending ? (pending.replacementReviewId ? "correct" : "undo") : undefined);
   const [edits, setEdits] = useState(() => pending?.lines ?? review.lines);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [refreshOnly, setRefreshOnly] = useState(false);
-  const [open, setOpen] = useState(Boolean(pending));
+  const [open, setOpen] = useState(Boolean(pending) || Boolean(initiallyOpen));
   const fieldset = useRef<HTMLFieldSetElement>(null);
   const firstAction = useRef<HTMLButtonElement>(null);
 
@@ -132,19 +135,21 @@ export function RecordedPurchase({ review, labels, workspaceId, online, onRecove
   const label = (line: ShoppingPurchaseActual) => line.label || labels.get(line.lineKey) || line.itemId;
   const onlyManual = review.lines.every((line) => line.lineKey.startsWith("manual:"));
   const locked = busy || Boolean(pending) || refreshOnly;
+  const title = t(historical ? copy.earlierTitle : copy.title);
 
   return <details className="groceries-recorded" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary>{t(copy.title)} {timestamp && <time dateTime={review.createdAt}>{timestamp}</time>}</summary>
+    <summary ref={summaryRef}>{title} {timestamp && <time dateTime={review.createdAt}>{timestamp}</time>}</summary>
     <div className="groceries-recorded-body">
-      <ul className="groceries-recorded-lines" aria-label={t(copy.title)}>
+      {historical && review.recoveredAt && <p>{t(review.replacementReviewId ? copy.earlierCorrected : copy.earlierUndone)}</p>}
+      <ul className="groceries-recorded-lines" aria-label={title}>
         {review.lines.map((line) => <li key={line.lineKey}>
           <strong>{label(line)}</strong>
           <span>{line.omitted ? t(strings.groceries.omitted) : `${line.amount} ${line.unit}`}</span>
           {!line.omitted && line.price && <span>{t(strings.groceries.actualPriceValue, { price: line.price })}</span>}
         </li>)}
       </ul>
-      {!review.recoveryAvailable && <p>{t(copy.noStockHistory)}</p>}
-      {review.recoveryAvailable && !mode && <div className="groceries-recorded-actions">
+      {!historical && !review.recoveryAvailable && <p>{t(copy.noStockHistory)}</p>}
+      {!historical && review.recoveryAvailable && !mode && <div className="groceries-recorded-actions">
         <button className="groceries-quiet-button" type="button" ref={firstAction} disabled={!online} onClick={() => setMode("correct")}>{t(copy.correct)}</button>
         <button className="groceries-text-button" type="button" disabled={!online} onClick={() => setMode("undo")}>{t(copy.undo)}</button>
       </div>}

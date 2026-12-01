@@ -3,6 +3,8 @@ package profile
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -93,17 +95,54 @@ func TestApplyProfilePersistsNonDefaultDietaryRulesAndReportsHardExclusions(t *t
 	}
 	h := NewConnectHandler(profile.NewService(profile.NewSQLiteRepository(db, clock)), workspaces, recipes, nil)
 	ctx = identity.WithPrincipal(ctx, identity.Principal{Subject: "owner", Verified: true})
-	response, err := h.ApplyProfile(ctx, connect.NewRequest(&v1.ApplyProfileRequest{
-		WorkspaceId:    ws.ID,
-		Preset:         "vegetarian",
-		ExcludedGroups: []string{"soy"},
-		Allergies:      []string{"peanut"},
+	initialRevision := int64(0)
+	candidate := &v1.ApplyProfileRequest{
+		WorkspaceId:      ws.ID,
+		Preset:           "vegetarian",
+		ExcludedGroups:   []string{"soy"},
+		Allergies:        []string{"peanut"},
+		ExpectedRevision: &initialRevision,
+	}
+	preview, err := h.PreviewProfile(ctx, connect.NewRequest(candidate))
+	if err != nil {
+		t.Fatal(err)
+	}
+	get := &v1.GetProfileRequest{WorkspaceId: ws.ID}
+	if _, err := h.GetProfile(ctx, connect.NewRequest(get)); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("preview created a profile: %v", err)
+	}
+	provisional := `{"setupDraft":{"mealSlots":["breakfast"]}}`
+	draft, err := h.SaveProfileDraft(ctx, connect.NewRequest(&v1.SaveProfileDraftRequest{
+		WorkspaceId: ws.ID, DraftJson: provisional, ExpectedRevision: &initialRevision,
 	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.SaveProfileDraft(ctx, connect.NewRequest(&v1.SaveProfileDraftRequest{
+		WorkspaceId: ws.ID, DraftJson: "{}", ExpectedRevision: &initialRevision,
+	})); connect.CodeOf(err) != connect.CodeAborted {
+		t.Fatalf("stale draft write returned %v", err)
+	}
+	if _, err := h.PreviewProfile(ctx, connect.NewRequest(candidate)); connect.CodeOf(err) != connect.CodeAborted {
+		t.Fatalf("stale preview returned %v", err)
+	}
+	before, err := h.GetProfile(ctx, connect.NewRequest(get))
+	if err != nil || before.Msg.Profile.DraftJson != provisional {
+		t.Fatalf("provisional choices were overwritten: %v, %v", before, err)
+	}
+	document := `{"mealSlots":["breakfast"]}`
+	candidate.ExpectedRevision = &draft.Msg.Profile.Revision
+	candidate.CompleteSetup = true
+	candidate.SetupDraftJson = &document
+	response, err := h.ApplyProfile(ctx, connect.NewRequest(candidate))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if response.Msg.MatchingMeals != 1 || response.Msg.ExcludedMeals != 2 || response.Msg.NeedsReviewMeals != 1 {
 		t.Fatalf("counts=%d matching, %d excluded, %d need review", response.Msg.MatchingMeals, response.Msg.ExcludedMeals, response.Msg.NeedsReviewMeals)
+	}
+	if preview.Msg.MatchingMeals != response.Msg.MatchingMeals || preview.Msg.ExcludedMeals != response.Msg.ExcludedMeals || preview.Msg.NeedsReviewMeals != response.Msg.NeedsReviewMeals {
+		t.Fatalf("preview counts differ from apply: %v versus %v", preview.Msg, response.Msg)
 	}
 	if response.Msg.Profile.Preset != "vegetarian" || len(response.Msg.Profile.ActiveRules) == 0 || len(response.Msg.Profile.ExcludedGroups) != 1 || response.Msg.Profile.ExcludedGroups[0] != "soy" || len(response.Msg.Profile.Allergies) != 1 || response.Msg.Profile.Allergies[0] != "peanut" {
 		t.Fatalf("applied profile did not retain separate preset, exclusion and allergy inputs: %+v", response.Msg.Profile)
@@ -114,5 +153,13 @@ func TestApplyProfilePersistsNonDefaultDietaryRulesAndReportsHardExclusions(t *t
 	}
 	if readback.Msg.Profile.Preset != "vegetarian" || readback.Msg.Profile.Revision != response.Msg.Profile.Revision || len(readback.Msg.Profile.ExcludedGroups) != 1 || readback.Msg.Profile.ExcludedGroups[0] != "soy" || len(readback.Msg.Profile.Allergies) != 1 || readback.Msg.Profile.Allergies[0] != "peanut" {
 		t.Fatalf("profile readback lost applied restrictions: %+v", readback.Msg.Profile)
+	}
+	var setup struct {
+		Completed bool     `json:"setupCompleted"`
+		MealSlots []string `json:"mealSlots"`
+		Draft     any      `json:"setupDraft"`
+	}
+	if err := json.Unmarshal([]byte(readback.Msg.Profile.DraftJson), &setup); err != nil || !setup.Completed || !slices.Equal(setup.MealSlots, []string{"breakfast"}) || setup.Draft != nil {
+		t.Fatalf("profile and final setup were not stored together: %+v, %v", setup, err)
 	}
 }

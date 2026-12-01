@@ -14,6 +14,7 @@ type (
 		Steps                                  []MethodStep
 		Batchable                              bool
 		ReheatMinutes                          *int32
+		MaxBatchServings                       string `json:",omitempty"`
 	}
 	MethodStep struct {
 		ID, Instruction, Title        string
@@ -38,6 +39,13 @@ func (e GraphError) Error() string { return e.Path + ": " + e.Reason }
 func ValidateMethod(m Method, available map[string]bool) error {
 	if m.PreparationMode != "" && m.PreparationMode != "cooking" && m.PreparationMode != "assembly" && m.PreparationMode != "ready_to_eat" {
 		return GraphError{"preparation_mode", "must be cooking, assembly, or ready_to_eat"}
+	}
+	if m.MaxBatchServings != "" {
+		limit, err := decimalx.Parse(m.MaxBatchServings)
+		sign, compareErr := decimalx.Compare(limit, decimalx.KnownInt(0))
+		if err != nil || compareErr != nil || sign <= 0 {
+			return GraphError{"max_batch_servings", "must be a positive serving count"}
+		}
 	}
 	for path, values := range map[string][]string{
 		"required_appliances":       m.RequiredAppliances,
@@ -122,6 +130,19 @@ func ValidateMethod(m Method, available map[string]bool) error {
 		}
 	}
 	return nil
+}
+
+// FitsOneRun compares a requested yield with a method's reviewed capacity.
+// Older batch methods can use their recipe's canonical yield as the fallback.
+func (m Method) FitsOneRun(amount decimalx.Decimal, canonicalYield string) bool {
+	limit := m.MaxBatchServings
+	if limit == "" {
+		limit = canonicalYield
+	}
+	maximum, err := decimalx.Parse(limit)
+	sign, signErr := decimalx.Compare(amount, decimalx.KnownInt(0))
+	comparison, compareErr := decimalx.Compare(amount, maximum)
+	return err == nil && signErr == nil && sign > 0 && compareErr == nil && comparison <= 0
 }
 
 // validateRecipeMethods checks allocation quantities against the canonical use.

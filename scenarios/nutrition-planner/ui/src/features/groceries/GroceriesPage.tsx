@@ -15,7 +15,7 @@ import { ManualGroceries, ManualHistory } from "./ManualGroceries";
 import { LeftoverReview } from "./LeftoverReview";
 import { RecordedPurchase } from "./RecordedPurchase";
 import { ShoppingList, type PurchaseEdit, type ShoppingMode } from "./ShoppingList";
-import { PurchaseReview, ShoppingSummary, TripActions } from "./ShoppingTrip";
+import { PurchaseRecovery, PurchaseReview, ShoppingSummary, TripActions } from "./ShoppingTrip";
 import { isOnHand } from "./shoppingLine";
 import { useShoppingChecks } from "./useShoppingChecks";
 import {
@@ -52,8 +52,8 @@ export function GroceriesPage() {
   const date = params.get("serveDate");
   const slot = params.get("serveSlot");
   const back = params.get("return");
-  if (date && slot) return <LeftoverReview key={date + ":" + slot} date={date} slot={slot}
-    returnPath={back && (back === "/today" || back === "/week" || back.startsWith("/week?")) ? back : "/week?view=time-cost"} />;
+  if (date && slot) return <LeftoverReview key={JSON.stringify([params.get("workspace"), date, slot])} date={date} slot={slot}
+    returnPath={back && (back === "/today" || back.startsWith("/today?") || back === "/week" || back.startsWith("/week?") || back === "/week#prepared-shortfall") ? back : "/week?view=time-cost"} />;
   return <ShoppingWorkspace key={JSON.stringify([params.get("fromDate"), params.get("toDate")])} />;
 }
 
@@ -86,6 +86,8 @@ function ShoppingWorkspace() {
   const [purchaseReviewNotice, setPurchaseReviewNotice] = useState<"" | typeof strings.groceries.purchaseListUpdated>("");
   const [pendingPurchase, setPendingPurchase] = useState<PendingPurchase>();
   const [pendingPurchaseStored, setPendingPurchaseStored] = useState(false);
+  const [receiptCheck, setReceiptCheck] = useState<"unchecked" | "missing" | "conflict">("unchecked");
+  const [matchedReceipt, setMatchedReceipt] = useState<ShoppingPurchaseReview>();
   const [purchasePreviewOpen, setPurchasePreviewOpen] = useState(false);
   const [tripConfirmed, setTripConfirmed] = useState(false);
   const [latestReview, setLatestReview] = useState<ShoppingPurchaseReview>();
@@ -100,9 +102,13 @@ function ShoppingWorkspace() {
 
   const compact = useSyncExternalStore(subscribeCompact, isCompact, () => false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const matchedReceiptSummary = useRef<HTMLElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
-  const purchaseWasOpen = useRef(false);
+  const previousHeading = useRef(strings.groceries.heading as string);
   const purchaseBusy = useRef(false);
+  const headingKey = purchasePreviewOpen
+    ? pendingPurchase ? strings.groceries.recoveryHeading : strings.groceries.confirmHeading
+    : strings.groceries.heading;
   const [pantrySaving, setPantrySaving] = useState<ReadonlySet<string>>(() => new Set());
   const applyCheck = useCallback((key: string, checked: boolean) => {
     setLines((current) => current.map((line) => line.key === key ? { ...line, checked } : line));
@@ -138,22 +144,34 @@ function ShoppingWorkspace() {
         setShoppingMode("review");
         try { localStorage.setItem("nutrition-planner.groceries.mode", "review"); } catch { /* Recovery remains available without mode storage. */ }
       }
-      const shoppingLoad = getShoppingPreview({ workspaceId: workspace.id, expectedRevision: -1n, fromDate, toDate }).then((data) => ({ data })).catch((error: unknown) => ({ error }));
+      const query = { workspaceId: workspace.id, expectedRevision: -1n, fromDate, toDate };
+      async function loadShopping() {
+        if (savedPendingPurchase && isOnline()) {
+          try {
+            const data = await getShoppingPreview({ ...query, purchaseReviewId: savedPendingPurchase.reviewId }, { fresh: true });
+            return { data, checkedReceipt: true };
+          } catch { /* Preserve the pending confirmation and load any retained shopping list. */ }
+        }
+        return { data: await getShoppingPreview(query), checkedReceipt: false };
+      }
       const [shopping, recipeList, savedBatches, savedProfile] = await Promise.all([
-        shoppingLoad,
+        loadShopping().catch((error: unknown) => ({ error })),
         listRecipes(workspace.id).catch(() => []),
         listInventoryBatches(workspace.id).catch(() => []), getProfile(workspace.id).catch(() => undefined),
       ]);
       if ("error" in shopping && !savedPendingPurchase && !savedDraft) throw shopping.error;
       if (mounted) {
         const recoveredShopping = "data" in shopping ? shopping.data : undefined;
-        const recoveredReceipt = hasPurchaseReceipt(savedPendingPurchase, recoveredShopping?.latestPurchaseReview);
+        const receipt = "data" in shopping && shopping.checkedReceipt
+          ? (shopping.data.purchaseLookup ? shopping.data.purchaseLookup.receipt : shopping.data.latestPurchaseReview) : undefined;
+        const recoveredReceipt = savedPendingPurchase && hasPurchaseReceipt(savedPendingPurchase, receipt);
         const resumeDraft = Boolean(savedDraft && savedDraft.reviewId !== savedPendingPurchase?.reviewId);
         if (recoveredReceipt) {
-          clearPendingPurchase(workspace.id);
+          setMatchedReceipt(receipt);
+          clearPendingPurchase(savedPendingPurchase);
           setPendingPurchase(undefined);
           setPendingPurchaseStored(false);
-          if (savedDraft?.reviewId === savedPendingPurchase?.reviewId) {
+          if (savedDraft?.reviewId === savedPendingPurchase.reviewId) {
             storePurchaseDraft(workspace.id, fromDate, toDate);
             setPurchaseDraft(undefined);
           }
@@ -161,8 +179,9 @@ function ShoppingWorkspace() {
         }
         setWorkspaceId(workspace.id);
         applyShoppingPreview(recoveredShopping);
-        setTripConfirmed(recoveredReceipt && !resumeDraft || !savedPendingPurchase && !savedDraft && hasRecordedPurchase(recoveredShopping));
-        if (!recoveredShopping && "error" in shopping) setError(shopping.error instanceof Error ? shopping.error.message : "Unable to refresh the pending purchase preview.");
+        setTripConfirmed(recoveredReceipt && !resumeDraft && (!receipt?.recoveredAt || hasRecordedPurchase(recoveredShopping))
+          || !savedPendingPurchase && !savedDraft && hasRecordedPurchase(recoveredShopping));
+        if (!recoveredShopping && "error" in shopping) setError(shopping.error instanceof Error ? shopping.error.message : t(strings.groceries.pendingPreviewError));
         setRecipes(recipeList); setBatches(savedBatches); setProfile(savedProfile); setState("ready");
       }
     }).catch((err: unknown) => { if (mounted) { setError(err instanceof Error ? err.message : t(strings.groceries.loadError)); setState("error"); } });
@@ -174,13 +193,14 @@ function ShoppingWorkspace() {
       setRequiresLiveReview(true);
       setReviewedPurchaseContext("");
       setPurchaseReviewNotice("");
+      setReceiptCheck("unchecked");
     }
   }, [checks.online]);
 
   useEffect(() => {
-    if (purchaseWasOpen.current !== purchasePreviewOpen) heading.current?.focus();
-    purchaseWasOpen.current = purchasePreviewOpen;
-  }, [purchasePreviewOpen, state]);
+    if (previousHeading.current !== headingKey) (matchedReceiptSummary.current ?? heading.current)?.focus();
+    previousHeading.current = headingKey;
+  }, [headingKey]);
 
   useEffect(() => {
     if (!pendingPickupFocus) return;
@@ -252,11 +272,11 @@ function ShoppingWorkspace() {
     return preview;
   }
 
-  async function freshPurchaseList() {
+  async function freshPurchaseList(purchaseReviewId?: string) {
     if (!isOnline()) return;
     const selected = await ensureWorkspace({ fresh: true });
     if (selected.id !== workspaceId) throw new Error(t(strings.actualDrafts.differentWorkspace));
-    const preview = await getShoppingPreview({ workspaceId, expectedRevision: -1n, fromDate, toDate }, { fresh: true });
+    const preview = await getShoppingPreview({ workspaceId, expectedRevision: -1n, fromDate, toDate, ...(purchaseReviewId && { purchaseReviewId }) }, { fresh: true });
     if (!isOnline()) return;
     applyShoppingPreview(preview);
     return preview;
@@ -301,13 +321,58 @@ function ShoppingWorkspace() {
 
   async function refreshAfterRecovery() {
     const preview = await refreshShopping();
+    setMatchedReceipt(undefined);
     setTripConfirmed((current) => current && hasRecordedPurchase(preview));
     setRecoveryApplied(true);
     heading.current?.focus();
   }
 
+  function finishPurchase(request: PendingPurchase, activePurchase = true) {
+    setRecoveryApplied(false);
+    const nextDraft = purchaseDraft?.reviewId === request.reviewId ? undefined : purchaseDraft;
+    if (!nextDraft) savePurchaseDraft();
+    setPendingPurchase(undefined);
+    clearPendingPurchase(request);
+    setPendingPurchaseStored(false);
+    setReceiptCheck("unchecked");
+    setRequiresLiveReview(Boolean(nextDraft));
+    setReviewedPurchaseContext("");
+    setPurchaseReviewNotice("");
+    setTripConfirmed(!nextDraft && activePurchase);
+    setPurchasePreviewOpen(Boolean(nextDraft));
+  }
+
+  async function checkPurchaseReceipt() {
+    if (!pendingPurchase || purchaseBusy.current || batchAction === "working" || !isOnline()) return;
+    purchaseBusy.current = true;
+    setBatchAction("working");
+    setError("");
+    setReceiptCheck("unchecked");
+    try {
+      const current = await freshPurchaseList(pendingPurchase.reviewId);
+      if (!current) return;
+      const receipt = current.purchaseLookup ? current.purchaseLookup.receipt : current.latestPurchaseReview;
+      if (hasPurchaseReceipt(pendingPurchase, receipt)) {
+        setMatchedReceipt(receipt);
+        finishPurchase(pendingPurchase, !receipt?.recoveredAt || hasRecordedPurchase(current));
+      } else if (receipt?.reviewId === pendingPurchase.reviewId) {
+        setReceiptCheck("conflict");
+      } else if (current.purchaseLookup && !receipt) {
+        setReceiptCheck("missing");
+      } else {
+        setError(t(strings.groceries.pendingPreviewError));
+      }
+    } catch {
+      setError(t(strings.groceries.pendingPreviewError));
+    } finally {
+      purchaseBusy.current = false;
+      setBatchAction("idle");
+    }
+  }
+
   async function confirmTrip() {
     if (purchaseBusy.current || batchAction === "working" || !isOnline()) return;
+    if (pendingPurchase && receiptCheck !== "missing") return;
     if (!pendingPurchase && requiresLiveReview && !reviewedPurchaseContext) return;
     const reviewed = (purchaseDraft?.rows ?? []).flatMap(({ key, amount, unit, price, omitted }) => {
       if (!omitted && !amount.trim()) return [];
@@ -323,6 +388,7 @@ function ShoppingWorkspace() {
     setPurchasePreviewOpen(true);
     setBatchAction("working");
     setError("");
+    let submitted = false;
     let commitConfirmed = false;
     try {
       if (!pendingPurchase && requiresLiveReview && purchaseDraft) {
@@ -337,23 +403,15 @@ function ShoppingWorkspace() {
       }
       if (!isOnline()) return;
       setPendingPurchase(request);
+      setReceiptCheck("unchecked");
       const stored = storePendingPurchase(request);
       setPendingPurchaseStored(stored);
       if (stored && purchaseDraft?.reviewId === request.reviewId) storePurchaseDraft(workspaceId, fromDate, toDate);
+      submitted = true;
       await confirmShoppingPurchases({ workspaceId: request.workspaceId, reviewId: request.reviewId, lines: request.lines.map((line) => ({ ...line })) });
       commitConfirmed = true;
       await refreshShopping();
-      setRecoveryApplied(false);
-      const nextDraft = purchaseDraft?.reviewId === request.reviewId ? undefined : purchaseDraft;
-      if (!nextDraft) savePurchaseDraft();
-      setPendingPurchase(undefined); setError("");
-      clearPendingPurchase(workspaceId);
-      setPendingPurchaseStored(false);
-      setRequiresLiveReview(Boolean(nextDraft));
-      setReviewedPurchaseContext("");
-      setPurchaseReviewNotice("");
-      setTripConfirmed(!nextDraft);
-      setPurchasePreviewOpen(Boolean(nextDraft));
+      finishPurchase(request);
     } catch (err: unknown) {
       const manualChanged = err instanceof ConnectError && err.code === Code.Aborted && err.rawMessage.startsWith("the manual item changed.");
       if (!commitConfirmed && (isCorrectablePurchaseValidation(err) || manualChanged)) {
@@ -364,25 +422,27 @@ function ShoppingWorkspace() {
           })),
         });
         setPendingPurchase(undefined);
-        clearPendingPurchase(workspaceId);
+        clearPendingPurchase(request);
         setPendingPurchaseStored(false);
         setReviewedPurchaseContext("");
         if (manualChanged) {
           try { await refreshShopping(); } catch { /* The request was rejected and the user can reload. */ }
         }
+        setError(err instanceof Error ? err.message : t(strings.groceries.confirmError));
+      } else if (commitConfirmed || !submitted) {
+        setError(t(commitConfirmed ? strings.groceries.pendingPreviewError : strings.groceries.confirmError));
       }
-      setError(err instanceof Error ? err.message : "Unable to confirm actual purchases.");
     }
     finally { purchaseBusy.current = false; setBatchAction("idle"); }
   }
   async function prepareBatch() {
     const recipe = recipes.find((item) => item.id === recipeId);
-    if (!recipe || !recipe.canonicalYield || !recipe.servingUnit) { setError("Choose a recipe with a canonical yield and serving unit before preparing a batch."); return; }
+    if (!recipe || !recipe.canonicalYield || !recipe.servingUnit) { setError(t(strings.groceries.batchYieldRequired)); return; }
     setBatchAction("working");
     try {
       const prepared = await prepareInventoryBatch({ workspaceId, eventId: `prepare-${crypto.randomUUID()}`, batchId: `batch-${crypto.randomUUID()}`, recipeId: recipe.id, recipeRevision: recipe.revision, yieldAmount: recipe.canonicalYield, unit: recipe.servingUnit, requirements: recipe.ingredients.map((ingredient) => ({ itemId: ingredient.id || ingredient.name, amount: ingredient.amount, unit: ingredient.unit })) });
       setBatches((current) => [prepared, ...current.filter((item) => item.id !== prepared.id)]); setError("");
-    } catch (err: unknown) { setError(err instanceof Error ? err.message : "Unable to prepare the batch."); }
+    } catch (err: unknown) { setError(err instanceof Error ? err.message : t(strings.groceries.prepareBatchError)); }
     finally { setBatchAction("idle"); }
   }
   async function changeSavedBatch(item: InventoryBatch, action: "consume" | "undo") {
@@ -391,7 +451,7 @@ function ShoppingWorkspace() {
       const input = { workspaceId, eventId: `${action}-${crypto.randomUUID()}`, batchId: item.id, amount, unit: item.unit, recipeId: item.recipeId };
       const next = action === "consume" ? await consumeInventoryBatchPortion(input) : await undoInventoryBatchPortion(input);
       setBatches((current) => current.map((batch) => batch.id === next.id ? next : batch)); setError("");
-    } catch (err: unknown) { setError(err instanceof Error ? err.message : `Unable to ${action} the batch portion.`); }
+    } catch (err: unknown) { setError(err instanceof Error ? err.message : t(action === "consume" ? strings.groceries.consumeBatchError : strings.groceries.undoBatchError)); }
     finally { setBatchAction("idle"); }
   }
   async function correctYield(item: InventoryBatch) {
@@ -401,7 +461,7 @@ function ShoppingWorkspace() {
       const corrected = await correctInventoryBatchYield({ workspaceId, eventId: `yield-correction-${crypto.randomUUID()}`, batchId: item.id, yieldAmount, unit: item.unit });
       setBatches((current) => current.map((batch) => batch.id === corrected.id ? corrected : batch));
       setError("");
-    } catch (err: unknown) { setError(err instanceof Error ? err.message : "Unable to correct the measured yield."); }
+    } catch (err: unknown) { setError(err instanceof Error ? err.message : t(strings.groceries.correctYieldError)); }
     finally { setBatchAction("idle"); }
   }
   async function downloadList(format: "csv" | GroceryPaperSize) {
@@ -455,9 +515,10 @@ function ShoppingWorkspace() {
     : [...displayedLines.map((line) => ({ key: line.key, label: line.label, ...purchaseEdit(line), line })),
       ...missingDraftRows.map((row) => ({ ...row, line: undefined }))];
   const actions = {
-    confirmed: tripConfirmed, enabled: lines.length > 0 || Boolean(purchaseDraft), reviewing: shoppingMode === "review",
+    confirmed: tripConfirmed, enabled: lines.length > 0 || Boolean(purchaseDraft) || Boolean(pendingPurchase), reviewing: shoppingMode === "review",
     canPreview: Boolean(purchaseDraft?.rows.some(({ amount, omitted }) => amount.trim() || omitted)),
-    onNewTrip: () => { setTripConfirmed(false); savePurchaseDraft(); },
+    pending: Boolean(pendingPurchase),
+    onNewTrip: () => { setTripConfirmed(false); setMatchedReceipt(undefined); savePurchaseDraft(); },
     onPreview: openPurchaseReview,
     onShop: () => changeShoppingMode("shop"),
   };
@@ -515,7 +576,7 @@ function ShoppingWorkspace() {
 
   return <section aria-labelledby="groceries-heading" className="groceries-page flex flex-col">
     <header className="groceries-heading">
-      <div><h1 id="groceries-heading" ref={heading} tabIndex={-1}>{purchasePreviewOpen ? t(strings.groceries.confirmHeading) : t(strings.groceries.heading)}</h1>
+      <div><h1 id="groceries-heading" ref={heading} tabIndex={-1}>{t(headingKey)}</h1>
         <p>{weekScoped ? t(strings.groceries.weekScope, { from: fromDate, to: toDate }) : t(strings.groceries.selectionScope)}</p></div>
       {!purchasePreviewOpen && <div className="groceries-heading-links">
         <Link to="/kitchen">{t(strings.groceries.kitchen)} <ChevronRight size={16} aria-hidden="true" /></Link>
@@ -533,11 +594,14 @@ function ShoppingWorkspace() {
     {(state === "error" || error) && <p role="alert" className="groceries-feedback groceries-feedback-error">{error || t(strings.groceries.loadError)}</p>}
     {recoveryApplied && !purchasePreviewOpen && <p className="groceries-feedback" role="status">{t(strings.groceries.recoveryApplied)}</p>}
     {!purchasePreviewOpen && !checks.online && purchaseDraft && <p className="groceries-feedback" role="status">{t(purchaseDraftStored ? strings.actualDrafts.savedOnDevice : strings.actualDrafts.saveFailed)}</p>}
-    {state === "ready" && purchasePreviewOpen && <PurchaseReview rows={purchaseRows} working={batchAction === "working"} online={checks.online}
-      pendingText={pendingPurchase ? t(strings.groceries.pendingReview, { storageStatus: t(pendingPurchaseStored ? strings.groceries.pendingStored : strings.groceries.pendingNotStored) }) : undefined}
-      draftText={!pendingPurchase && purchaseDraft ? t(purchaseDraftStored ? strings.actualDrafts.savedOnDevice : strings.actualDrafts.saveFailed) : undefined}
-      requiresLiveReview={!pendingPurchase && requiresLiveReview && !reviewedPurchaseContext}
-      draftConflict={!pendingPurchase && (!requiresLiveReview || Boolean(reviewedPurchaseContext)) && missingDraftRows.some(({ amount, omitted }) => amount.trim() || omitted)}
+    {state === "ready" && purchasePreviewOpen && (pendingPurchase ? <PurchaseRecovery
+      rows={purchaseRows} working={batchAction === "working"} online={checks.online} receiptCheck={receiptCheck}
+      stored={pendingPurchaseStored} onLookup={() => void checkPurchaseReceipt()} onRetry={() => void confirmTrip()}
+      onBack={() => { setError(""); setReceiptCheck("unchecked"); setPurchasePreviewOpen(false); }}
+    /> : <PurchaseReview rows={purchaseRows} working={batchAction === "working"} online={checks.online}
+      draftText={purchaseDraft ? t(purchaseDraftStored ? strings.actualDrafts.savedOnDevice : strings.actualDrafts.saveFailed) : undefined}
+      requiresLiveReview={requiresLiveReview && !reviewedPurchaseContext}
+      draftConflict={(!requiresLiveReview || Boolean(reviewedPurchaseContext)) && missingDraftRows.some(({ amount, omitted }) => amount.trim() || omitted)}
       updatedList={purchaseReviewNotice ? t(purchaseReviewNotice) : undefined}
       onReview={() => void reviewCurrentPurchases()}
       onDiscard={() => { savePurchaseDraft(); setReviewedPurchaseContext(""); setPurchaseReviewNotice(""); setError(""); setPurchasePreviewOpen(false); }}
@@ -545,7 +609,7 @@ function ShoppingWorkspace() {
         if (purchaseDraft) savePurchaseDraft({ ...purchaseDraft, rows: purchaseDraft.rows.filter((row) => row.key !== key) });
         setReviewedPurchaseContext("");
       }}
-      onEdit={editPurchase} onBack={() => { setError(""); setPurchasePreviewOpen(false); }} onConfirm={() => void confirmTrip()} />}
+      onEdit={editPurchase} onBack={() => { setError(""); setPurchasePreviewOpen(false); }} onConfirm={() => void confirmTrip()} />)}
     {state === "ready" && !purchasePreviewOpen && <div className="groceries-workspace" ref={workspace}>
       <div className="groceries-toolbar">
         <div className="groceries-modebar" role="group" aria-label={t(strings.groceries.mode)}>
@@ -561,13 +625,17 @@ function ShoppingWorkspace() {
         {checks.online && checks.error && <button className="groceries-text-button" type="button" onClick={() => void checks.sync()}>{t(strings.groceries.queueRetry)}</button>}
       </div>}
       {checks.error && <p className="groceries-feedback groceries-feedback-error" role="alert">{t(checks.error)}</p>}
+      {shoppingMode === "review" && matchedReceipt && matchedReceipt.reviewId !== latestReview?.reviewId &&
+        <RecordedPurchase key={`earlier:${matchedReceipt.reviewId}`} review={matchedReceipt} labels={new Map(lines.map((line) => [line.key, line.label]))}
+          workspaceId={workspaceId} online={checks.online} onRecovered={refreshAfterRecovery} summaryRef={matchedReceiptSummary} initiallyOpen historical />}
       {shoppingMode === "review" && latestReview &&
         <RecordedPurchase key={latestReview.reviewId} review={latestReview} labels={new Map(lines.map((line) => [line.key, line.label]))}
-          workspaceId={workspaceId} online={checks.online} onRecovered={refreshAfterRecovery} />}
+          workspaceId={workspaceId} online={checks.online} onRecovered={refreshAfterRecovery} initiallyOpen={matchedReceipt?.reviewId === latestReview.reviewId}
+          summaryRef={matchedReceipt?.reviewId === latestReview.reviewId ? matchedReceiptSummary : undefined} />}
       <div className="groceries-columns">
         <ShoppingList mode={shoppingMode} lines={displayedLines} query={searchQuery} setQuery={setSearchQuery} saving={checks.saving}
           pantrySaving={pantrySaving} online={checks.online} onCheck={(line, origin) => void toggle(line, origin)} onPantry={(line) => void toggleHaveThis(line)}
-          purchaseFor={purchaseEdit} onEdit={editPurchase} purchaseLocked={tripConfirmed || batchAction === "working"} aisleOrder={aisles} manualSaving={savingManual}
+          purchaseFor={purchaseEdit} onEdit={editPurchase} purchaseLocked={tripConfirmed || Boolean(pendingPurchase) || batchAction === "working"} aisleOrder={aisles} manualSaving={savingManual}
           onAisle={(line, aisle) => void saveManual(() => setShoppingAisles(workspaceId, { lineKey: line.key, aisle }))}
           onRemove={(line) => changeManualAvailability(line, true)} quickPickupKey={quickPickup ? quickPickup.key : undefined} />
         <ShoppingSummary meals={meals} lines={lines} actions={actions} compact={compact} />

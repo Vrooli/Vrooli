@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { reviewRoutine } from "./routineCapture";
+import ar from "../../i18n/locales/ar.json";
+import ja from "../../i18n/locales/ja.json";
 
 describe("reviewRoutine", () => {
   it("preserves source, detects only stated meals, slots, foods and supplements, and leaves missing facts unknown", () => {
@@ -14,12 +16,19 @@ describe("reviewRoutine", () => {
     ]);
     expect(review.supplements).toEqual(["Supplement: recurring, product and dose not recorded"]);
     expect(review.questions).toHaveLength(4);
-    expect(review.questions[0]).toContain("quantity and basis");
-    expect(review.questions[3]).toContain("dose are not stated");
+    expect(review.questions[0]).toEqual({ kind: "quantity", slot: "Breakfast" });
+    expect(review.questions[3]).toEqual({ kind: "supplement" });
   });
 
   it("asks whether repeated meal names are duplicates", () => {
     const review = reviewRoutine("Breakfast: oats\nLunch: oats");
-    expect(review.questions).toContain("Are repeated meal names separate meals or the same meal described twice?");
+    expect(review.questions).toContainEqual({ kind: "duplicate" });
+  });
+
+  it.each([ja.meals.routineExample, ar.meals.routineExample])("reads the localized example without replacing the source text", (source) => {
+    const review = reviewRoutine(source);
+    expect(review.sourceText).toBe(source);
+    expect(review.meals.map((meal) => meal.slot)).toEqual(["Breakfast", "Lunch", "Snack"]);
+    expect(review.supplements).toHaveLength(1);
   });
 });

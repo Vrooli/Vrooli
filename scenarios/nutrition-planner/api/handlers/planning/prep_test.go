@@ -4,16 +4,172 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/schedule"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/planning"
+	planningconnect "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/planning/planning_v1connect"
+	recipev1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/recipe"
+	recipeconnect "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/recipe/recipe_v1connect"
+	recipehandler "nutrition-planner/handlers/recipe"
 	internal "nutrition-planner/internal/planning"
+	"nutrition-planner/internal/profile"
 	"nutrition-planner/internal/recipe"
 	"nutrition-planner/internal/workspace"
 )
+
+func TestScaledBatchUsesReviewedMethodCapacity(t *testing.T) {
+	for _, tc := range []struct {
+		name, limit, consumerAmount string
+		hasCookware, wantBatch      bool
+	}{
+		{"reviewed four-serving stovetop run", "4", "2", true, true},
+		{"no reviewed scale-up", "", "2", true, false},
+		{"above the reviewed limit", "4", "2.1", true, false},
+		{"missing required skillet", "4", "2", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			db, err := sql.Open("sqlite", ":memory:")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			db.SetMaxOpenConns(1)
+			for _, schema := range []string{workspace.Schema(), recipe.Schema(), profile.Schema(), internal.Schema()} {
+				if _, err := db.Exec(schema); err != nil {
+					t.Fatal(err)
+				}
+			}
+			clock := schedule.System()
+			workspaces := workspace.NewService(workspace.NewSQLiteRepository(db, clock))
+			owner, err := workspaces.Create(ctx, workspace.CreateInput{Name: "Batch evidence", OwnerSubject: workspace.LocalOwnerSubject})
+			if err != nil {
+				t.Fatal(err)
+			}
+			profiles := profile.NewService(profile.NewSQLiteRepository(db, clock))
+			kitchen := profile.ApplyInput{WorkspaceID: owner.ID, Appliances: []string{"stove"}}
+			if tc.hasCookware {
+				kitchen.Cookware = []string{"skillet"}
+			}
+			if _, err := profiles.Apply(ctx, kitchen); err != nil {
+				t.Fatal(err)
+			}
+			recipes := recipe.NewService(recipe.NewSQLiteRepository(db, clock))
+			plans := internal.NewSQLiteRepository(db, clock)
+			routes := http.NewServeMux()
+			routes.Handle(planningconnect.NewPlanningServiceHandler(NewConnectHandler(workspaces, recipes, profiles, plans, nil, nil, nil)))
+			routes.Handle(recipeconnect.NewRecipeServiceHandler(recipehandler.NewConnectHandler(recipes, workspaces, nil)))
+			server := httptest.NewServer(routes)
+			defer server.Close()
+			planner := planningconnect.NewPlanningServiceClient(server.Client(), server.URL)
+			library := recipeconnect.NewRecipeServiceClient(server.Client(), server.URL)
+
+			zero, rice, prep, tofu, finish, reheat := int32(0), int32(15), int32(5), int32(6), int32(4), int32(2)
+			recipeRequest := &recipev1.CreateRecipeRequest{
+				WorkspaceId: owner.ID, Name: "Sesame tofu bowl", CanonicalYield: "2", ServingUnit: "serving",
+				Ingredients: []*recipev1.RecipeIngredient{
+					{Id: "tofu", Name: "Firm tofu", Amount: "400", Unit: "g"},
+					{Id: "broccoli", Name: "Broccoli", Amount: "1", Unit: "head"},
+					{Id: "rice", Name: "Dry rice", Amount: "150", Unit: "g"},
+					{Id: "soy", Name: "Soy sauce", Amount: "2", Unit: "tbsp"},
+					{Id: "oil", Name: "Cooking oil", Amount: "1", Unit: "tbsp"},
+					{Id: "seeds", Name: "Sesame seeds", Amount: "1", Unit: "tbsp"},
+				},
+				Methods: []*recipev1.RecipeMethod{
+					// A quicker alternate can serve two, but has no evidence for a four-serving run.
+					{Id: "alternate", Name: "Small skillet", PreparationMode: "cooking", RequiredAppliances: []string{"stove"}, Batchable: true, ReheatMinutes: &reheat,
+						Steps: []*recipev1.RecipeStep{{Id: "serve", Instruction: "Cook and serve", ActiveMinutes: &prep, PassiveMinutes: &zero}}},
+					{Id: "stovetop", Name: "Stovetop", PreparationMode: "cooking", RequiredAppliances: []string{"stove"},
+						RequiredCookware: []string{"skillet"}, Batchable: true, ReheatMinutes: &reheat, MaxBatchServings: tc.limit,
+						Steps: []*recipev1.RecipeStep{
+							{Id: "rice", Title: "Cook rice", Instruction: "Cook rice", Inputs: []string{"rice"}, Outputs: []string{"cooked rice"}, ActiveMinutes: &zero, PassiveMinutes: &rice},
+							{Id: "prep", Title: "Prep tofu and broccoli", Instruction: "Prep tofu and broccoli", Inputs: []string{"tofu", "broccoli"}, Outputs: []string{"prepared tofu", "florets"}, ActiveMinutes: &prep, PassiveMinutes: &zero},
+							{Id: "tofu", Title: "Cook tofu", Instruction: "Cook tofu", DependsOn: []string{"prep"}, Inputs: []string{"prepared tofu", "oil"}, Outputs: []string{"cooked tofu"}, ActiveMinutes: &tofu, PassiveMinutes: &zero},
+							{Id: "finish", Title: "Finish and serve", Instruction: "Finish and serve", DependsOn: []string{"rice", "tofu"}, Inputs: []string{"cooked rice", "cooked tofu", "florets", "soy", "seeds"}, ActiveMinutes: &finish, PassiveMinutes: &zero},
+						}},
+				},
+			}
+			created, err := library.CreateRecipe(ctx, connect.NewRequest(recipeRequest))
+			if err != nil {
+				t.Fatal(err)
+			}
+			item := created.Msg.Recipe
+			if item.CanonicalYield != "2" || item.Ingredients[0].Amount != "400" || item.Methods[1].MaxBatchServings != tc.limit {
+				t.Fatalf("saved recipe lost its basis or method evidence: %v", item)
+			}
+			const source, consumer = "2026-11-30", "2026-12-01"
+			generated, err := planner.GeneratePlan(ctx, connect.NewRequest(&v1.GeneratePlanRequest{WorkspaceId: owner.ID, MealSlots: []*v1.MealSlot{
+				{Date: source, SlotName: "dinner", Mode: "flexible", Quantity: "2"},
+				{Date: consumer, SlotName: "lunch", Mode: "flexible", Quantity: tc.consumerAmount},
+			}}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var draft draftWithPrep
+			if err := json.Unmarshal([]byte(generated.Msg.DraftJson), &draft); err != nil {
+				t.Fatal(err)
+			}
+			if len(draft.Occurrences) != 2 || (draft.Occurrences[1].LeftoverSourceDate == source) != tc.wantBatch {
+				t.Fatalf("generated plan linked without the right method evidence: %+v", draft)
+			}
+			raw := generated.Msg.DraftJson
+			if !tc.wantBatch {
+				if len(draft.Prep.Days[1].Meals[0].ReuseOptions) != 0 {
+					t.Fatalf("reuse option contradicts batch eligibility: %+v", draft.Prep)
+				}
+				draft.Occurrences[1].LeftoverSourceDate, draft.Occurrences[1].LeftoverSourceSlot = source, "dinner"
+				encoded, err := json.Marshal(draft.Draft)
+				if err != nil {
+					t.Fatal(err)
+				}
+				raw = string(encoded)
+			}
+			applied, err := planner.ApplyPlan(ctx, connect.NewRequest(&v1.ApplyPlanRequest{WorkspaceId: owner.ID, ExpectedRevision: 0, DraftJson: raw}))
+			if !tc.wantBatch {
+				if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "in one run") {
+					t.Fatalf("forced unsupported batch: %v", err)
+				}
+				if revision, _, err := plans.Get(ctx, owner.ID); err != nil || revision != 0 {
+					t.Fatalf("rejected batch changed the saved plan: revision %d, %v", revision, err)
+				}
+				return
+			}
+			if err != nil || applied.Msg.Revision != 1 {
+				t.Fatalf("apply four planned portions: %v, %v", applied, err)
+			}
+			reopened, err := planner.GetPlan(ctx, connect.NewRequest(&v1.GetPlanRequest{WorkspaceId: owner.ID, FromDate: source, ToDate: consumer}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var saved draftWithPrep
+			if err := json.Unmarshal([]byte(reopened.Msg.DraftJson), &saved); err != nil {
+				t.Fatal(err)
+			}
+			dinner, lunch := saved.Prep.Days[0], saved.Prep.Days[1]
+			if saved.Occurrences[0].Quantity != "2" || saved.Occurrences[1].Quantity != "2" ||
+				dinner.Meals[0].BatchYield != "4" || dinner.Meals[0].MethodID != "stovetop" ||
+				lunch.Meals[0].LeftoverFrom == nil || lunch.Meals[0].LeftoverFrom.Date != source || lunch.Meals[0].MethodID != "stovetop" ||
+				len(dinner.Tasks) != 6 || dinner.ActiveMinutes != 18 || lunch.ActiveMinutes != 2 {
+				t.Fatalf("saved plan lost its reservations or treated the scale as extra runs: %+v", saved)
+			}
+			shopping, err := planner.GetShoppingPreview(ctx, connect.NewRequest(&v1.GetShoppingPreviewRequest{WorkspaceId: owner.ID, ExpectedRevision: 1, FromDate: source, ToDate: source}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, line := range shopping.Msg.Lines {
+				if line.Key == "ingredient:tofu" && line.Need == "800 g" {
+					return
+				}
+			}
+			t.Fatalf("source-date shopping did not scale the canonical tofu quantity: %v", shopping.Msg.Lines)
+		})
+	}
+}
 
 func TestPrepPlanPersistsAndShopsForLeftoversOnTheSourceDate(t *testing.T) {
 	ctx := context.Background()

@@ -28,12 +28,11 @@ function LegacyTodayRoute() {
 }
 
 /**
- * Canonical route table. Exported so tests can construct an in-memory router
- * from the same config the production app uses.
+ * Canonical route table shared by the production and test routers.
  *
  * Add new pages by appending to the `children` array.
  */
-export const routes: RouteObject[] = [
+const routes: RouteObject[] = [
   {
     path: "/",
     element: <AppShell />,
@@ -75,7 +74,7 @@ export function AppRouter() {
     future: dataRouterFuture,
     // The same routes serve direct URLs and a host gateway. Asset base tags
     // alone do not give React Router the application mount path.
-    basename: getProxyInfo()?.primary?.path || "/",
+    basename: getProxyInfo()?.primary.path || "/",
   });
   return <RouterProvider router={router} future={routerProviderFuture} />;
 }

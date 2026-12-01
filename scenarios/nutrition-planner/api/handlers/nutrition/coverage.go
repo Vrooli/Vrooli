@@ -56,6 +56,9 @@ func (h *connectHandler) GetCoverage(ctx context.Context, req *connect.Request[v
 		for _, intake := range day.MealIntakes {
 			item.MealIntakes = append(item.MealIntakes, mealIntakeToProto(intake))
 		}
+		for _, intake := range day.PreparedIntakes {
+			item.PreparedIntakes = append(item.PreparedIntakes, preparedIntakeToProto(intake))
+		}
 		result.Days = append(result.Days, item)
 	}
 	return connect.NewResponse(result), nil
@@ -102,11 +105,10 @@ func (h *connectHandler) SetMealIntake(ctx context.Context, req *connect.Request
 		if m.ExpectedIntake != nil {
 			reviewedRevision = m.ExpectedPlanRevision
 		}
-		if err := h.coverage.MealIntakes.UndoReviewed(ctx, m.WorkspaceId, reviewedRevision, row); err != nil {
-			if errors.Is(err, internal.ErrMealIntakeStale) {
-				return nil, connect.NewError(connect.CodeAborted, err)
-			}
-			return nil, connect.NewError(connect.CodeInternal, err)
+		if err := h.coverage.ChangeMealIntake(ctx, m.WorkspaceId, row, func(repo internal.MealIntakeRepository) error {
+			return repo.UndoReviewed(ctx, m.WorkspaceId, reviewedRevision, row)
+		}); err != nil {
+			return nil, mealIntakeError(err)
 		}
 		return connect.NewResponse(&v1.SetMealIntakeResponse{}), nil
 	}
@@ -123,13 +125,22 @@ func (h *connectHandler) SetMealIntake(ctx context.Context, req *connect.Request
 		}
 		expected = &before
 	}
-	if err := h.coverage.MealIntakes.SetReviewed(ctx, m.WorkspaceId, m.ExpectedPlanRevision, row, expected); err != nil {
-		if errors.Is(err, internal.ErrMealIntakeStale) {
-			return nil, connect.NewError(connect.CodeAborted, err)
-		}
-		return nil, connect.NewError(connect.CodeInternal, err)
+	if err := h.coverage.ChangeMealIntake(ctx, m.WorkspaceId, row, func(repo internal.MealIntakeRepository) error {
+		return repo.SetReviewed(ctx, m.WorkspaceId, m.ExpectedPlanRevision, row, expected)
+	}); err != nil {
+		return nil, mealIntakeError(err)
 	}
 	return connect.NewResponse(&v1.SetMealIntakeResponse{Intake: mealIntakeToProto(row)}), nil
+}
+
+func mealIntakeError(err error) error {
+	if errors.Is(err, internal.ErrMealIntakeStale) {
+		return connect.NewError(connect.CodeAborted, err)
+	}
+	if errors.Is(err, internal.ErrPreparedIntakeOwnsMeal) {
+		return connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	return connect.NewError(connect.CodeInternal, err)
 }
 
 func parseMealQuantity(value string, zeroOK bool) (decimalx.Decimal, error) {

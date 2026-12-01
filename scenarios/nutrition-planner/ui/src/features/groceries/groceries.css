@@ -485,6 +485,50 @@
   display: block;
 }
 
+.groceries-recovery-notice {
+  border-color: color-mix(in srgb, var(--color-warning) 25%, var(--color-border));
+  background: var(--color-warning-subtle);
+}
+
+.groceries-retained-purchase dl {
+  margin: 16px 0 0;
+}
+
+.groceries-retained-purchase dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 14px;
+  padding: 12px 0;
+  border-block-end: 1px solid var(--color-border);
+  font-size: 14px;
+}
+
+.groceries-retained-purchase dt {
+  font-weight: 650;
+}
+
+.groceries-retained-purchase dd {
+  margin: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.groceries-retained-purchase dd:last-child {
+  grid-column: 1 / -1;
+  text-align: start;
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+}
+
+.groceries-recovery-summary {
+  border: 0;
+  background: transparent;
+}
+
+.groceries-recovery-summary > p {
+  margin-block: 14px;
+}
+
 .groceries-ledger-card li { border-color: var(--color-border); }
 .groceries-ledger-card button { border-color: var(--color-border); border-radius: 7px; }
 .groceries-ledger-card .bg-slate-100 { background: var(--color-surface-muted); color: var(--color-foreground); }
@@ -539,6 +583,7 @@
   .groceries-phone-actions .groceries-text-button { padding: 0 6px; }
   .groceries-phone-actions .groceries-quick-undo { flex: none; color: var(--color-primary); }
   .groceries-purchase-summary { margin-top: 4px; }
+  .groceries-recovery-summary { padding-inline: 0; }
   .groceries-purchase-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -747,4 +792,51 @@
 .groceries-exports > div > button:disabled { opacity: .65; }
 @media (max-width: 767px) {
   .groceries-exports summary { min-block-size: 44px; padding: 0; border: 0; background: none; color: var(--color-primary); font-size: 12px; }
+}
+
+.leftover-batch-review { max-inline-size: 960px; }
+.leftover-batch-review .week-primary-button { display: inline-flex; align-items: center; min-block-size: 44px; }
+.leftover-batch-status { padding-block-end: 12px; border-block-end: 1px solid var(--color-border); }
+.leftover-batch-rows { margin: 12px 0 0; padding: 0; list-style: none; }
+.leftover-batch-rows > li { min-block-size: 52px; }
+.leftover-batch-rows button { min-block-size: 44px; }
+.prepared-eating { display: grid; gap: 12px; padding-block-start: 16px; border-block-start: 1px solid var(--color-border); }
+.prepared-eating-choices, .prepared-eating-history { margin: 0; padding: 0; list-style: none; }
+.prepared-eating-choices li, .prepared-eating-history li, .prepared-eating-pending {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  padding-block: 10px;
+}
+.prepared-eating-history li + li { border-block-start: 1px solid var(--color-border); }
+.prepared-correction-layout { display: grid; gap: 18px; }
+.prepared-correction-context {
+  display: grid; align-content: start; gap: 10px; padding: 16px;
+  border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface-muted);
+}
+.prepared-correction-context h2, .prepared-correction-context p { margin: 0; }
+.prepared-correction-context p span { display: block; }
+.prepared-correction-context .text-app-danger {
+  color: color-mix(in srgb, var(--color-danger) 48%, var(--color-foreground));
+}
+.prepared-correction-context a { color: var(--color-foreground); text-decoration: underline; text-underline-offset: .18em; }
+@media (min-width: 840px) {
+  .prepared-correction-layout { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+}
+.prepared-eating-dialog.rcl-responsive-dialog__panel { background: var(--color-surface); }
+.prepared-eating-dialog .rcl-responsive-dialog__footer-content { display: block; }
+.prepared-eating-dialog header h2 { font: 500 clamp(1.5rem, 3vw, 1.8rem) / 1.15 var(--font-display); }
+.prepared-eating-history p, .prepared-eating-dialog-body p { margin: 4px 0; color: var(--color-muted-foreground); }
+.prepared-eating-dialog-body { display: grid; gap: 8px; }
+.prepared-eating-dialog-body input {
+  inline-size: min(100%, 130px); min-block-size: 44px; padding: 6px 10px;
+  color: var(--color-foreground); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 8px;
+}
+.prepared-eating-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.prepared-eating-dialog-actions button { min-block-size: 44px; }
+@media (max-width: 540px) {
+  .prepared-eating-choices .week-primary-button { inline-size: 100%; }
+  .prepared-eating-dialog-actions button { flex: 1 1 auto; }
+}
+
+@media (max-width: 550px) {
+  .leftover-batch-rows > li { display: grid; }
 }

@@ -95,12 +95,13 @@ func TestManualGroceryAndFulfillmentSurvivePlanSwap(t *testing.T) {
 	_, err = client.ApplyPlan(ctx, connect.NewRequest(&v1.ApplyPlanRequest{WorkspaceId: primary.ID, ExpectedRevision: 1, DraftJson: string(preview.Draft)}))
 	require.NoError(t, err)
 
-	read := func(workspaceID string) *v1.GetShoppingPreviewResponse {
+	lookup := func(workspaceID, purchaseReviewID string) *v1.GetShoppingPreviewResponse {
 		result, err := client.GetShoppingPreview(ctx, connect.NewRequest(&v1.GetShoppingPreviewRequest{WorkspaceId: workspaceID, ExpectedRevision: -1,
-			FromDate: "2026-11-30", ToDate: "2026-11-30"}))
+			FromDate: "2026-11-30", ToDate: "2026-11-30", PurchaseReviewId: purchaseReviewID}))
 		require.NoError(t, err)
 		return result.Msg
 	}
+	read := func(workspaceID string) *v1.GetShoppingPreviewResponse { return lookup(workspaceID, "") }
 	after := read(primary.ID)
 	require.Equal(t, order, after.AisleOrder)
 	require.Len(t, after.Lines, 2)
@@ -126,6 +127,13 @@ func TestManualGroceryAndFulfillmentSurvivePlanSwap(t *testing.T) {
 	require.Len(t, finished.ManualHistory, 1)
 	require.Equal(t, "2 bottle", finished.ManualHistory[0].ManualFulfilled)
 	require.True(t, finished.LatestPurchaseReview.RecoveryAvailable)
+	previous := lookup(primary.ID, "first")
+	require.Equal(t, "second", previous.LatestPurchaseReview.ReviewId)
+	require.Equal(t, after.LatestPurchaseReview.Lines, previous.PurchaseLookup.Receipt.Lines)
+	require.Empty(t, previous.PurchaseLookup.Receipt.RecoveredAt)
+	require.Nil(t, lookup(second.ID, "first").PurchaseLookup.Receipt, "confirmation IDs are workspace-scoped")
+	require.Nil(t, lookup(primary.ID, "missing").PurchaseLookup.Receipt)
+	require.Nil(t, finished.PurchaseLookup, "ordinary previews do not look up a confirmation")
 	_, err = client.ConfirmShoppingPurchases(ctx, connect.NewRequest(&v1.ConfirmShoppingPurchasesRequest{WorkspaceId: primary.ID,
 		ReviewId: "stale-third", Lines: finish.Lines}))
 	require.Equal(t, connect.CodeAborted, connect.CodeOf(err))
@@ -135,6 +143,12 @@ func TestManualGroceryAndFulfillmentSurvivePlanSwap(t *testing.T) {
 	reopened := read(primary.ID)
 	require.Len(t, reopened.Lines, 2)
 	require.Equal(t, "1 bottle", reopened.Lines[0].Missing)
+	undone := lookup(primary.ID, "second")
+	require.Equal(t, "first", undone.LatestPurchaseReview.ReviewId)
+	require.Equal(t, finished.LatestPurchaseReview.Lines, undone.PurchaseLookup.Receipt.Lines)
+	require.NotEmpty(t, undone.PurchaseLookup.Receipt.RecoveredAt)
+	require.Empty(t, undone.PurchaseLookup.Receipt.ReplacementReviewId)
+	require.False(t, undone.PurchaseLookup.Receipt.RecoveryAvailable)
 	_, err = client.SetManualShoppingItemRemoved(ctx, connect.NewRequest(&v1.SetManualShoppingItemRemovedRequest{WorkspaceId: primary.ID, LineKey: soapKey, Removed: true}))
 	require.NoError(t, err)
 	removed := read(primary.ID)

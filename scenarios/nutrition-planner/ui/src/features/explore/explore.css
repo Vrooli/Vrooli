@@ -65,7 +65,34 @@
   padding-block-start: 0;
 }
 
+.explore-sample {
+  padding-block: 0;
+}
+
+.explore-sample > summary {
+  min-block-size: 44px;
+  padding-block: 11px;
+  color: var(--color-primary);
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.explore-sample-content {
+  display: grid;
+  grid-template-columns: minmax(180px, 32%) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  padding-block: 8px 16px;
+}
+
+.explore-sample-content > .explore-card-art {
+  min-block-size: 128px;
+  aspect-ratio: 1.6;
+}
+
 @media (max-width: 767px) {
+  .explore-sample-content { grid-template-columns: minmax(0, 1fr); }
+
   .explore-page--slot { gap: 12px; }
 
   .explore-page--slot > .explore-heading {

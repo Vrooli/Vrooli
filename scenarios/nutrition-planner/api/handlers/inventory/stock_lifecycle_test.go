@@ -131,6 +131,19 @@ func TestMountedBatchChangesUsePinnedRecipeAndReplayOnce(t *testing.T) {
 	retry, err := f.client.PrepareBatch(ctx, connect.NewRequest(prepare))
 	require.NoError(t, err)
 	require.True(t, proto.Equal(want, retry.Msg.Batch))
+	for _, mutate := range []func(*v1.PrepareBatchRequest){
+		func(req *v1.PrepareBatchRequest) { req.YieldAmount = "4" },
+		func(req *v1.PrepareBatchRequest) { req.Requirements[0].Amount = "251" },
+		func(req *v1.PrepareBatchRequest) { req.Requirements[0].Unit = "kg" },
+		func(req *v1.PrepareBatchRequest) { req.Requirements = nil },
+		func(req *v1.PrepareBatchRequest) { req.BatchId = "another-batch" },
+		func(req *v1.PrepareBatchRequest) { req.EventId = "another-preparation" },
+	} {
+		changed := proto.CloneOf(prepare)
+		mutate(changed)
+		_, err = f.client.PrepareBatch(ctx, connect.NewRequest(changed))
+		require.Equal(t, connect.CodeAborted, connect.CodeOf(err))
+	}
 	wrongRecipe := proto.CloneOf(prepare)
 	wrongRecipe.RecipeRevision++
 	_, err = f.client.PrepareBatch(ctx, connect.NewRequest(wrongRecipe))

@@ -32,17 +32,24 @@ export function RecipeInputs({ inputs }: { inputs: GraphInput[] }) {
   </li>)}</ul>;
 }
 
-export function IngredientList({ graph }: { graph: MethodGraph }) {
+type IngredientChecklist = { checked: ReadonlySet<string>; onCheck: (id: string) => void };
+
+export function IngredientList({ graph, checklist }: { graph: MethodGraph; checklist?: IngredientChecklist }) {
   const { t } = useTranslation();
   if (!graph.ingredients.length) return <p>{t(strings.recipe.noIngredients)}</p>;
-  return <ul aria-label={t(strings.recipe.ingredients)} className="recipe-input-list">{graph.ingredients.map(({ ingredient, amount, uses }) =>
-    <li key={ingredient.id}>
+  return <ul aria-label={t(strings.recipe.ingredients)} className="recipe-input-list">{graph.ingredients.map(({ ingredient, amount, uses }) => {
+    const content = <>
       <span>{ingredient.name || ingredient.id}{ingredient.preparation && <small>{ingredient.preparation}</small>}
         {!uses && <small>{t(strings.recipe.unlinked)}</small>}
         {ingredient.discrete && amount?.includes(".") && <small className="recipe-warning">{t(strings.recipe.wholeUnits)}</small>}
       </span>
       <strong>{ingredientQuantity(amount, ingredient.unit)}</strong>
-    </li>)}</ul>;
+    </>;
+    return <li key={ingredient.id}>{checklist ? <label className="recipe-ingredient-check">
+      <input type="checkbox" checked={checklist.checked.has(ingredient.id)} onChange={() => checklist.onCheck(ingredient.id)} />
+      {content}
+    </label> : content}</li>;
+  })}</ul>;
 }
 
 function MethodDiagram({ graph, onOpenStep, focusedStep }: MapProps) {
@@ -64,40 +71,46 @@ function MethodDiagram({ graph, onOpenStep, focusedStep }: MapProps) {
     const byNumber = new Map(buttons.map((button) => [Number(button.dataset.stepNumber), button]));
     const measure = () => {
       const origin = diagram.getBoundingClientRect();
-      const vertical = getComputedStyle(diagram).flexDirection === "column";
+      const layout = getComputedStyle(diagram);
+      const vertical = layout.flexDirection === "column";
+      const direction = layout.direction === "rtl" ? -1 : 1;
+      const bounds = new Map(buttons.map((button) => [Number(button.dataset.stepNumber), button.getBoundingClientRect()]));
       const paths = graph.steps.flatMap((step) => {
-        const target = byNumber.get(step.number)?.getBoundingClientRect();
+        const target = bounds.get(step.number);
         if (!target) return [];
-        return step.dependencies.flatMap((dependency, index) => {
-          const sourceNode = byNumber.get(dependency);
-          if (!sourceNode) return [];
-          const source = sourceNode.getBoundingClientRect();
-          const offset = (index - (step.dependencies.length - 1) / 2) * 12;
+        const sources = step.dependencies.flatMap((number) => {
+          const rect = bounds.get(number);
+          return rect ? [{ number, rect }] : [];
+        }).sort((a, b) => vertical
+          ? a.rect.left + a.rect.width / 2 - b.rect.left - b.rect.width / 2
+          : a.rect.top + a.rect.height / 2 - b.rect.top - b.rect.height / 2);
+        return sources.map(({ number: dependency, rect: source }, index) => {
+          const port = sources.length === 1 ? .5 : .22 + .56 * index / (sources.length - 1);
           const skipsStage = step.stage - (graph.steps[dependency - 1]?.stage ?? 0) > 1;
           if (vertical) {
             const x1 = source.left - origin.left + source.width / 2;
-            const x2 = target.left - origin.left + target.width / 2 + offset;
+            const x2 = target.left - origin.left + target.width * port;
             const y1 = source.bottom - origin.top;
             const y2 = target.top - origin.top - 4;
-            const bend = y2 - 15 - index * 3;
-            const sourceStageBottom = sourceNode.parentElement?.getBoundingClientRect().bottom ?? source.bottom;
+            const bend = y2 - 10 - Math.min(13, index * 4);
+            const sourceStageBottom = byNumber.get(dependency)?.parentElement?.getBoundingClientRect().bottom ?? source.bottom;
             if (skipsStage || source.bottom < sourceStageBottom - 4) {
               const laneOffset = 3 + (index % 3) * 2;
               const lane = x1 < origin.width / 2 ? laneOffset : origin.width - laneOffset;
-              return [`M ${x1} ${y1} V ${y1 + 4} H ${lane} V ${bend} H ${x2} V ${y2}`];
+              return `M ${x1} ${y1} V ${y1 + 4} H ${lane} V ${bend} H ${x2} V ${y2}`;
             }
-            return [`M ${x1} ${y1} V ${bend} H ${x2} V ${y2}`];
+            return `M ${x1} ${y1} V ${bend} H ${x2} V ${y2}`;
           }
-          const x1 = source.right - origin.left;
-          const x2 = target.left - origin.left - 4;
+          const x1 = (direction === 1 ? source.right : source.left) - origin.left;
+          const x2 = (direction === 1 ? target.left : target.right) - origin.left - direction * 4;
           const y1 = source.top - origin.top + source.height / 2;
-          const y2 = target.top - origin.top + target.height / 2 + offset;
-          const bend = x2 - 8 - Math.min(24, index * 4) - ((dependency - 1) % 4) * 2;
+          const y2 = target.top - origin.top + target.height * port;
+          const bend = x2 - direction * (8 + 24 * (1 - port));
           if (skipsStage) {
-            const lane = origin.height - 7 - index * 5;
-            return [`M ${x1} ${y1} H ${x1 + 12} V ${lane} H ${bend} V ${y2} H ${x2}`];
+            const lane = origin.height - 7 - (index % 4) * 5;
+            return `M ${x1} ${y1} H ${x1 + direction * 12} V ${lane} H ${bend} V ${y2} H ${x2}`;
           }
-          return [`M ${x1} ${y1} H ${bend} V ${y2} H ${x2}`];
+          return `M ${x1} ${y1} H ${bend} V ${y2} H ${x2}`;
         });
       });
       setConnections(paths);
@@ -120,8 +133,8 @@ function MethodDiagram({ graph, onOpenStep, focusedStep }: MapProps) {
       </svg>
       {stages.map((steps, index) => <div className="recipe-diagram-stage" key={index}>
         {steps.map((step) => <button type="button" className="recipe-node" key={step.step.id} data-step-number={step.number} aria-current={focusedStep === step.number - 1 ? "step" : undefined} onClick={() => onOpenStep(step.number - 1)}>
-          <span className="recipe-node-dependency">{dependencyLabel(step)}</span>
           <strong><span>{step.number}</span> {step.title}</strong>
+          <span className="recipe-node-dependency">{dependencyLabel(step)}</span>
           {step.outputs.length > 0 && <small><ArrowRight size={13} aria-hidden /> {step.outputs.map((output) => output.name).join(" · ")}</small>}
         </button>)}
       </div>)}
@@ -184,10 +197,15 @@ export function RecipeMap({ graph, onOpenStep, focusedStep }: MapProps) {
   const phone = useSyncExternalStore(subscribeToPhoneLayout, isPhone, () => false);
   if (!graph.steps.length) return <section className="recipe-panel"><h2>{t(strings.recipe.ingredients)}</h2><IngredientList graph={graph} /></section>;
   const joins = graph.steps.some((step) => step.dependencies.length > 1);
+  const upstream = new Set(graph.steps.flatMap((step) => step.dependencies));
+  const converges = joins
+    && graph.steps.every((step) => step.missingDependencies.length === 0)
+    && graph.steps.filter((step) => !upstream.has(step.number)).length === 1;
+  const readingStep = focusedStep ?? graph.steps.length - 1;
   return <>
     <section className="recipe-map-section" aria-labelledby="recipe-flow-heading">
-      <div className="recipe-section-heading"><h2 id="recipe-flow-heading">{t(strings.recipe.flow)}</h2>
-        {joins && <p>{t(strings.recipe.joins)}</p>}
+      <div className="recipe-section-heading"><h2 id="recipe-flow-heading">{t(converges ? strings.recipe.convergingFlow : strings.recipe.flow)}</h2>
+        {joins && !converges && <p>{t(strings.recipe.joins)}</p>}
       </div>
       <MethodDiagram graph={graph} onOpenStep={onOpenStep} focusedStep={focusedStep} />
     </section>
@@ -203,5 +221,8 @@ export function RecipeMap({ graph, onOpenStep, focusedStep }: MapProps) {
       <h2>{t(strings.recipe.allocations)}</h2>
       <AllocationMatrix graph={graph} onOpenStep={onOpenStep} />
     </section>}
+    <div className="recipe-map-return">
+      <button type="button" className="recipe-control recipe-primary" onClick={() => onOpenStep(readingStep)}>{t(strings.recipe.openReadingStep, { number: readingStep + 1 })} <ArrowRight size={16} aria-hidden /></button>
+    </div>
   </>;
 }

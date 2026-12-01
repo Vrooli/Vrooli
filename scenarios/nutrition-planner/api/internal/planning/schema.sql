@@ -41,6 +41,27 @@ CREATE TABLE IF NOT EXISTS plan_apply_receipts (
   PRIMARY KEY (workspace_id, expected_revision, payload_hash)
 );
 
+CREATE TABLE IF NOT EXISTS plan_slot_revisions (
+  workspace_id TEXT NOT NULL,
+  date TEXT NOT NULL,
+  slot_name TEXT NOT NULL,
+  revision INTEGER NOT NULL,
+  PRIMARY KEY (workspace_id, date, slot_name),
+  FOREIGN KEY (workspace_id) REFERENCES plan_state(workspace_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS plan_swap_undo (
+  workspace_id TEXT NOT NULL,
+  undo_id TEXT NOT NULL,
+  applied_revision INTEGER NOT NULL,
+  undone_revision INTEGER,
+  snapshot_json TEXT NOT NULL,
+  evidence TEXT NOT NULL,
+  PRIMARY KEY (workspace_id, undo_id),
+  UNIQUE (workspace_id, applied_revision),
+  FOREIGN KEY (workspace_id) REFERENCES plan_state(workspace_id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS plan_migrations (
   name TEXT PRIMARY KEY,
   applied_at TEXT NOT NULL

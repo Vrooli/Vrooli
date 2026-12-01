@@ -52,6 +52,7 @@ import (
 	internalInventory "nutrition-planner/internal/inventory"
 	internalJobs "nutrition-planner/internal/jobs"
 	internalNutrition "nutrition-planner/internal/nutrition"
+	"nutrition-planner/internal/planeligibility"
 	internalPlanning "nutrition-planner/internal/planning"
 	internalPortability "nutrition-planner/internal/portability"
 	internalProfile "nutrition-planner/internal/profile"
@@ -120,6 +121,10 @@ func main() {
 	weeklyDrafts := internalJobs.NewWeeklyStore(db)
 	jobHandler := jobsH.NewConnectHandler(internalJobs.NewSQLiteRepository(db, clock), workspaceService, log.Default(), internalEntitlements.NewSQLiteRepository(db))
 	coverageService := internalNutrition.NewSQLiteCoverageService(db, schedule.System(), recipeService)
+	planReviews := eligibilityH.NewSavedPlanReviews(planRepo, clock, planeligibility.Scanner{
+		Recipes: recipeService, Intakes: coverageService.MealIntakes, Prepared: coverageService.PreparedIntakes,
+	})
+	planningHandler.WithSavedPlanReviews(planReviews).WithPlanFacts(db)
 	captureConfig := captureH.Config{
 		FoodDataAPIKey: strings.TrimSpace(os.Getenv("NUTRITION_FDC_API_KEY")),
 		AIGatewayURL:   strings.TrimSpace(os.Getenv("AI_GATEWAY_URL")),
@@ -144,7 +149,7 @@ func main() {
 		workspaceH.ModuleWithService(workspaceService, log.Default()),
 		recipeH.ModuleWithService(recipeService, workspaceService, log.Default()),
 		portabilityH.ModuleWithSchedules(recipeService, workspaceService, planRepo, shoppingRepo, coverageService.Targets, profileService, coverageService.Intakes, coverageService.Supplements, internalPortability.NewSQLiteRestorer(db, schedule.System()), log.Default(), coverageService, db),
-		profileH.ModuleWithServices(profileService, workspaceService, recipeService, log.Default()),
+		profileH.ModuleWithServices(profileService, workspaceService, recipeService, log.Default(), planReviews),
 		eligibilityH.ModuleWithWorkspace(workspaceService, log.Default()),
 		jobHandler.ModuleWithWeekly(weeklyDrafts, clock),
 		planningHandler.ModuleWithCoverage(coverageService),

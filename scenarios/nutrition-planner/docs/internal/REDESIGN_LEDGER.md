@@ -2,7 +2,7 @@
 
 ## Historical ledger — superseded
 
-This record preserves earlier findings, status and evidence. It is not the current delivery ledger. [GOAL](goal/GOAL.md) names the sole current goal home; record current progress in [QUEUE](goal/QUEUE.md), acceptance against [ACCEPTANCE](goal/ACCEPTANCE.md), and capture verdicts, findings and receipts in the admitted [epoch](goal/epochs/). The existing orchestrator owns admission and independent acceptance. New owner feedback follows [FEEDBACK](goal/FEEDBACK.md). Import unresolved assigned historical findings/feedback with their original source and words; do not erase them or infer closure from this routing correction.
+This record preserves earlier findings, status and evidence. The [progress log](PROGRESS.md) records current implementation and validation evidence.
 
 The usage rules and observations below describe the historical convergence process. They do not authorize new writes, dispatch or acceptance through this file.
 
@@ -26,6 +26,16 @@ Historical procedure retained for provenance; use the current destinations above
    zero material findings** and no open operator feedback.
 4. **Checkpoint** at the end of every slice: changed / verified / remaining /
    unverified.
+
+## Retired delivery records
+
+Commit `09de6fb06eba2be958bc7c8ff42d52812233fa29` retired the scenario’s finite delivery goal home. Its predecessor retains the goal, acceptance obligations, queue, feedback, installs, target qualifications, workaround log, epochs, and committed evidence. Read the historical goal from a repository root with:
+
+```bash
+git show 1f4f1d0485375c88ad10c0625ab823d778bd2105:scenarios/nutrition-planner/docs/internal/goal/GOAL.md
+```
+
+Use the same revision for the sibling records. The [selected product specification](../reference/product-specification.md) and [visual acceptance contract](../reference/selected-2026-10-03/VISUAL-ACCEPTANCE.md) record the approved scope and acceptance criteria.
 
 ## Status board
 

@@ -1,7 +1,9 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { mealBlockURL, ScheduleMealLink } from "./ScheduleMealLink";
+import { ScheduleMealLink } from "./ScheduleMealLink";
+import { mealBlockURL } from "./mealCalendar";
 import { renderWithProviders } from "../../test-utils";
+import { strings } from "../../consts/strings";
 
 const meal = {
   workspaceId: "test-workspace", date: "2026-11-05", slot: "dinner & prep",
@@ -11,7 +13,7 @@ const meal = {
 describe("ScheduleMealLink", () => {
   it("opens an explicit handoff and keeps meal details in the browser fragment", () => {
     renderWithProviders(<ScheduleMealLink calendarURL="https://planner.example.test/nested/" {...meal} />);
-    const link = screen.getByRole("link", { name: "Schedule cooking in Personal Planner" });
+    const link = screen.getByRole("link", { name: strings.mealCalendar.scheduleCooking });
     expect(link).toHaveAttribute("rel", "noreferrer");
     const url = new URL(link.getAttribute("href")!);
     expect(url.pathname).toBe("/nested/plan/meal-block");

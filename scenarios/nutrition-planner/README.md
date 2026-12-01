@@ -2,7 +2,7 @@
 
 ## Current delivery contract
 
-The owner-approved 2026-10-03 selected product, exact visuals and commissioning authority are integrated into the canonical specification, PRD, requirements and experience. Start with docs/reference/product-specification.md §Operative selection and docs/internal/goal/GOAL.md. The goal home is the current sole ledger; historical redesign files are retained. No implementation or validation claim was promoted by this documentation change.
+The [operative selection](docs/reference/product-specification.md#operative-selection--2026-10-03) records the approved product and exact visuals. See the [progress log](docs/internal/PROGRESS.md) for implementation and validation evidence.
 
 
 > Working product name **Nooch** — decide what to eat, plan a realistic week, shop, use your kitchen, and cook, around your own nutrition goals, dietary rules, effort, variety, and budget. The whole day's food and supplements, not just dinner.
@@ -29,10 +29,8 @@ approved concept mockups are in [`docs/reference/mockups/`](docs/reference/mocku
 > `401 unauthenticated` and the inspected active database had 29 empty tables at that snapshot. The redesign goal
 > starts by repairing that foundation. Read
 > [`docs/internal/REDESIGN_PLAN.md`](docs/internal/REDESIGN_PLAN.md) §3 for that
-> historical audit. Current delivery is governed by
-> [GOAL](docs/internal/goal/GOAL.md), [QUEUE](docs/internal/goal/QUEUE.md),
-> [ACCEPTANCE](docs/internal/goal/ACCEPTANCE.md) and the admitted epochs.
-> Historical observations here are not current runtime verification.
+> historical audit. The [delivery archive](docs/internal/REDESIGN_LEDGER.md#retired-delivery-records)
+> points to records from the original commission.
 
 ## What You Get
 
@@ -63,8 +61,8 @@ approved concept mockups are in [`docs/reference/mockups/`](docs/reference/mocku
 
 | Need | Start Here |
 |---|---|
-| Accepted delivery outcome and closure obligations | [GOAL](docs/internal/goal/GOAL.md), [ACCEPTANCE](docs/internal/goal/ACCEPTANCE.md) |
-| Current progress, findings and owner feedback | [QUEUE](docs/internal/goal/QUEUE.md), [epochs](docs/internal/goal/epochs/), [FEEDBACK](docs/internal/goal/FEEDBACK.md) |
+| Accepted scope and acceptance criteria | [Product specification](docs/reference/product-specification.md), [requirements](requirements/README.md), [visual acceptance](docs/reference/selected-2026-10-03/VISUAL-ACCEPTANCE.md) |
+| Current implementation evidence and findings | [Progress log](docs/internal/PROGRESS.md), [problems](docs/internal/PROBLEMS.md) |
 | Historical redesign evidence | [plan](docs/internal/REDESIGN_PLAN.md), [ledger](docs/internal/REDESIGN_LEDGER.md), [feedback](docs/internal/OPERATOR_FEEDBACK.md) |
 | Canonical product/implementation spec | [`docs/reference/product-specification.md`](docs/reference/product-specification.md) |
 | Visual target (concept mockups) | [`docs/reference/mockups/README.md`](docs/reference/mockups/README.md) |

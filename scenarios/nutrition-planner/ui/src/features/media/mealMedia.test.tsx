@@ -66,7 +66,7 @@ describe("bundled starter artwork", () => {
     fireEvent.error(image());
     expect(image().getAttribute("src")).toContain("smoky-bean-chili-large.");
     fireEvent.error(image());
-    expect(screen.getByText("Meal photo unavailable")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Meal photo unavailable" })).toBeInTheDocument();
   });
 
   it("uses the small rendition for the week strip without repeating its link name", () => {

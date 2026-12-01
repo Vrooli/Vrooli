@@ -36,12 +36,9 @@ resolution is recorded in [`../../internal/DECISIONS.md`](../../internal/DECISIO
   fonts and real assets. Put each capture beside its mockup and judge: same
   regions in the same order? same visual weight? same density? same image
   treatment? same control language? Record the exact build, screen/state/appearance/viewport, verdict, justified
-  adaptation, residual gaps and capture evidence in the admitted
-  [epoch record](../../internal/goal/epochs/), with current status in
-  [QUEUE](../../internal/goal/QUEUE.md) and independent acceptance against
-  [ACCEPTANCE](../../internal/goal/ACCEPTANCE.md).
-  [GOAL](../../internal/goal/GOAL.md) governs; the historical redesign ledger is
-  retained evidence, not a capture destination. A capture receipt is not acceptance.
+  adaptation, residual gaps and capture evidence for independent review against the
+  [visual acceptance contract](../selected-2026-10-03/VISUAL-ACCEPTANCE.md).
+  See the [progress log](../../internal/PROGRESS.md) for current evidence.
 - **Pairs the mockups do not show** (Today editorial or minimal in Evening,
   Explore Evening, Recipe Evening, Cooking Light, Equipment Evening, Onboarding,
   Settings, editors, nonideal states): take the structure from the same surface's

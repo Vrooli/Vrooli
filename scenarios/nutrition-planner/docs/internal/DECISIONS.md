@@ -95,3 +95,9 @@ and Appendix C ask for.
 ## D-044 — Selected 2026-10-03 delivery direction
 
 Owner approval Sentinel_44e04ed89e408191b22e019ea0bb5aa5 (reply to Sentinel_d3abbc161d1481918c56da89a8804dfb) adopts the frozen selected contract, ND-007–025 and exact core30/Today v02 direction. ND-018–023/025 are recommendations accepted under ND-017 delegation; do not fabricate earlier owner replies. Canonical amendments are operative in product-specification.md and existing requirements/experience. Independent documentation verification precedes native finite-team activation. Runtime acceptance remains unproven. No new artwork allocation, Plan Manager, automatic generation, scene-studio or billing activation.
+
+## Week Meals phone composition
+
+Agent refinement `week-meals-phone-composition`, 2026-11-30. The [selected Week Meals board](../reference/selected-2026-10-03/images/nooch.core.week-meals@v01.paired.png) sets the daily reading order. The visual audit found that the previous build showed part of breakfast in the first 390 px phone viewport. The candidate keeps replanning, PDF export and scheduled drafts in one compact row, followed by view, date and range controls. Breakfast and lunch use compact meal cards. Dinner uses a featured photo when an approved image is available. Each card opens its meal actions in place, and Swap still opens the review sheet.
+
+The saved demo shows all three meals above the navigation at 320 × 800, 360 × 800 and 390 × 844 in Light and Evening. Action disclosure costs one tap and preserves the meal and date context. Shortfall and pending save or review notices retain priority over the agenda. The desktop board and the Nutrition and Time & cost views retain their existing controls. Disposition is implemented and awaiting independent acceptance.

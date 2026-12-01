@@ -37,7 +37,7 @@ export const formatDate = (
   new Intl.DateTimeFormat(resolveIntlLocale(localeOverride), options).format(value);
 
 export const formatNumber = (
-  value: number,
+  value: number | bigint,
   options?: Intl.NumberFormatOptions,
   localeOverride?: string,
 ): string =>

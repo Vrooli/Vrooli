@@ -15,12 +15,16 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/database"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/planning"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/shared"
+	eligibilityH "nutrition-planner/handlers/eligibility"
 	"nutrition-planner/internal/decimalx"
 	"nutrition-planner/internal/eligibility"
 	feedback "nutrition-planner/internal/feedback"
 	"nutrition-planner/internal/inventory"
 	"nutrition-planner/internal/nutrition"
+	"nutrition-planner/internal/planeligibility"
 	internal "nutrition-planner/internal/planning"
 	profile "nutrition-planner/internal/profile"
 	recipe "nutrition-planner/internal/recipe"
@@ -38,6 +42,8 @@ type connectHandler struct {
 	coverage         *nutrition.CoverageService
 	feedback         feedback.Repository
 	logger           *log.Logger
+	planReviews      *eligibilityH.SavedPlanReviews
+	planFacts        database.SQLExecutor
 }
 
 var errPlanRecipeReferenceUnavailable = errors.New("plan references a recipe unavailable at the selected workspace revision")
@@ -50,6 +56,11 @@ func NewConnectHandler(workspaces workspace.Service, recipes recipe.Service, pro
 	if len(evidence) > 0 {
 		h.shoppingEvidence = evidence[0]
 	}
+	return h
+}
+
+func (h *connectHandler) WithSavedPlanReviews(reviews *eligibilityH.SavedPlanReviews) *connectHandler {
+	h.planReviews = reviews
 	return h
 }
 
@@ -490,7 +501,29 @@ func (h *connectHandler) GetPlan(ctx context.Context, req *connect.Request[v1.Ge
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	hasPlan := len(draft.Occurrences) > 0 || len(draft.Unresolved) > 0
-	return connect.NewResponse(&v1.GetPlanResponse{CurrentRevision: revision, DraftJson: string(encoded), HasPlan: hasPlan}), nil
+	response := &v1.GetPlanResponse{CurrentRevision: revision, DraftJson: string(encoded), HasPlan: hasPlan}
+	if repo, ok := h.plans.(internal.SwapUndoRepository); ok && h.planFacts != nil {
+		summary, err := repo.LatestUndo(ctx, req.Msg.WorkspaceId, req.Msg.FromDate, req.Msg.ToDate)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+		if summary.ID != "" {
+			response.LatestSwapUndo = &v1.PlanUndo{Id: summary.ID, AppliedRevision: summary.AppliedRevision}
+			for _, slot := range summary.Scope {
+				response.LatestSwapUndo.Scope = append(response.LatestSwapUndo.Scope, &v1.PlanSlotRef{Date: slot.Date, SlotName: slot.Slot})
+			}
+		}
+	}
+	if h.planReviews != nil && h.profiles != nil && len(draft.Occurrences) > 0 {
+		saved, err := h.profiles.Get(ctx, req.Msg.WorkspaceId)
+		var missing profile.ErrNotFound
+		if err == nil {
+			response.SavedMealEligibility = h.planReviews.Assess(ctx, req.Msg.WorkspaceId, revision, draft.Occurrences, nil, planeligibility.ProfileEvidence(saved))
+		} else if !errors.As(err, &missing) {
+			response.SavedMealEligibility = &sharedv1.SavedPlanAssessment{PlanRevision: revision, Unavailable: true}
+		}
+	}
+	return connect.NewResponse(response), nil
 }
 
 func filterOccurrences(in []internal.Occurrence, from, to string) []internal.Occurrence {
@@ -549,7 +582,14 @@ func (h *connectHandler) ApplyPlan(ctx context.Context, req *connect.Request[v1.
 	if revision, found, err := h.plans.AppliedRevision(ctx, req.Msg.WorkspaceId, req.Msg.ExpectedRevision, req.Msg.DraftJson); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	} else if found {
-		return appliedPlanResponse(revision, req.Msg.DraftJson)
+		var undoID string
+		if repo, ok := h.plans.(internal.SwapUndoRepository); ok && h.planFacts != nil {
+			undoID, err = repo.UndoIDForRevision(ctx, req.Msg.WorkspaceId, revision)
+			if err != nil {
+				return nil, connect.NewError(connect.CodeInternal, err)
+			}
+		}
+		return appliedPlanResponse(revision, req.Msg.DraftJson, undoID)
 	}
 	currentRevision, currentRaw, err := h.plans.Get(ctx, req.Msg.WorkspaceId)
 	if err != nil {
@@ -608,18 +648,26 @@ func (h *connectHandler) ApplyPlan(ctx context.Context, req *connect.Request[v1.
 	if err := h.validateDraftInputs(ctx, req.Msg.WorkspaceId, proposedDraft, currentDraft.Occurrences); err != nil {
 		return nil, connect.NewError(connect.CodeAborted, err)
 	}
-	revision, err := h.plans.Apply(ctx, req.Msg.WorkspaceId, req.Msg.ExpectedRevision, req.Msg.DraftJson)
+	lockedSwap, err := h.validateLockedSwapReview(ctx, req.Msg.WorkspaceId, currentRevision, currentDraft, proposedDraft)
 	if err != nil {
+		return nil, err
+	}
+	revision, undoID, err := h.applyReviewedSwap(ctx, req.Msg.WorkspaceId, req.Msg.ExpectedRevision, req.Msg.DraftJson, currentDraft, proposedDraft, lockedSwap)
+	if err != nil {
+		var closed *connect.Error
+		if errors.As(err, &closed) {
+			return nil, closed
+		}
 		var stale internal.ErrStaleInputs
 		if errors.As(err, &stale) {
 			return nil, connect.NewError(connect.CodeAborted, err)
 		}
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return appliedPlanResponse(revision, req.Msg.DraftJson)
+	return appliedPlanResponse(revision, req.Msg.DraftJson, undoID)
 }
 
-func appliedPlanResponse(revision int64, raw string) (*connect.Response[v1.ApplyPlanResponse], error) {
+func appliedPlanResponse(revision int64, raw, undoID string) (*connect.Response[v1.ApplyPlanResponse], error) {
 	var draft internal.Draft
 	if err := json.Unmarshal([]byte(raw), &draft); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -628,7 +676,7 @@ func appliedPlanResponse(revision int64, raw string) (*connect.Response[v1.Apply
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(&v1.ApplyPlanResponse{Revision: revision, PlanJson: string(encoded)}), nil
+	return connect.NewResponse(&v1.ApplyPlanResponse{Revision: revision, PlanJson: string(encoded), UndoId: undoID}), nil
 }
 
 func (h *connectHandler) PreviewSwap(ctx context.Context, req *connect.Request[v1.PreviewSwapRequest]) (*connect.Response[v1.PreviewSwapResponse], error) {
@@ -653,28 +701,46 @@ func (h *connectHandler) PreviewSwap(ctx context.Context, req *connect.Request[v
 	if err := json.Unmarshal([]byte(raw), &draft); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	unlockSelected := req.Msg.GetUnlockSelected()
+	targetSlot := internal.MealSlotKey{Date: req.Msg.Date, Slot: req.Msg.SlotName}
+	if unlockSelected {
+		if req.Msg.ReplaceMatchingFuture {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unlocking can only replace the selected meal"))
+		}
+		if err := h.checkLockedSwapHistory(ctx, req.Msg.WorkspaceId, targetSlot); err != nil {
+			return nil, err
+		}
+	}
 	replacement, err := h.recipes.Get(ctx, req.Msg.ReplacementRecipeId, req.Msg.WorkspaceId)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	profileRevision := int64(0)
-	if h.profiles != nil {
-		if saved, profileErr := h.profiles.Get(ctx, req.Msg.WorkspaceId); profileErr == nil {
-			profileRevision = saved.Revision
-			decision := eligibility.Evaluate(eligibilityProfile(saved), eligibility.Candidate{Revision: replacement.Revision, Groups: replacement.Groups, AllergenEvidence: mapEvidence(replacement.AllergenEvidence), Methods: eligibilityMethods(replacement.Methods)})
-			if decision.Status != eligibility.Eligible {
-				return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("replacement recipe does not satisfy active rules"))
-			}
-		} else {
-			var nf profile.ErrNotFound
-			if !errors.As(profileErr, &nf) {
-				return nil, connect.NewError(connect.CodeInternal, profileErr)
-			}
+	active, err := h.activeSwapProfile(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	profileRevision := active.Revision
+	if profileRevision != 0 {
+		decision := eligibility.Evaluate(active, eligibility.Candidate{Revision: replacement.Revision, Groups: replacement.Groups, AllergenEvidence: mapEvidence(replacement.AllergenEvidence), Methods: eligibilityMethods(replacement.Methods)})
+		if decision.Status != eligibility.Eligible {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("replacement recipe does not satisfy active rules"))
+		}
+	}
+	if unlockSelected && profileRevision == 0 {
+		profileRevision, err = h.checkLockedSwapReplacement(ctx, req.Msg.WorkspaceId, replacement)
+		if err != nil {
+			return nil, err
 		}
 	}
 	// A new scoped review checks the replacement against current rules even
 	// when an older saved plan was made under a different preference revision.
-	draft.InputReferences = slices.DeleteFunc(draft.InputReferences, func(ref string) bool { return strings.HasPrefix(ref, "profile:") })
+	if unlockSelected {
+		// The other assignments retain their immutable pins. Historical
+		// generation inputs are outside the scope of this replacement.
+		draft.InputReferences = []string{"workspace:" + req.Msg.WorkspaceId}
+	} else {
+		draft.InputReferences = slices.DeleteFunc(draft.InputReferences, func(ref string) bool { return strings.HasPrefix(ref, "profile:") })
+	}
 	appendPlanInputReference(&draft, fmt.Sprintf("profile:%d", profileRevision))
 	if err := h.validateDraftInputs(ctx, req.Msg.WorkspaceId, draft, draft.Occurrences); err != nil {
 		return nil, connect.NewError(connect.CodeAborted, err)
@@ -686,63 +752,43 @@ func (h *connectHandler) PreviewSwap(ctx context.Context, req *connect.Request[v
 	if preferences.Recipes[replacement.ID].Excluded {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("replacement meal is excluded from suggestions in settings"))
 	}
-	preview, err := internal.PreviewSwap(draft, internal.SwapRequest{Date: req.Msg.Date, SlotName: req.Msg.SlotName, ReplacementID: replacement.ID, ReplacementRevision: replacement.Revision, ReplacementName: replacement.Name, ReplaceMatchingFuture: req.Msg.ReplaceMatchingFuture})
+	dependent, err := h.resolveDependentChoices(ctx, req.Msg.WorkspaceId, req.Msg.DependentChoices, active, preferences)
+	if err != nil {
+		return nil, err
+	}
+	preview, err := internal.PreviewSwap(draft, internal.SwapRequest{Date: req.Msg.Date, SlotName: req.Msg.SlotName, ReplacementID: replacement.ID, ReplacementRevision: replacement.Revision, ReplacementName: replacement.Name, ReplaceMatchingFuture: req.Msg.ReplaceMatchingFuture, UnlockSelected: unlockSelected, DependentChoices: dependent})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	if unlockSelected {
+		for i, item := range draft.Occurrences {
+			if item.Key() == targetSlot {
+				reference, err := lockedSwapReference(req.Msg.WorkspaceId, current, profileRevision, item, preview.Draft.Occurrences[i])
+				if err != nil {
+					return nil, connect.NewError(connect.CodeInternal, err)
+				}
+				appendPlanInputReference(&preview.Draft, reference)
+				break
+			}
+		}
 	}
 	if err := addPreparedBatchImpacts(ctx, h.shoppingEvidence.Inventory, req.Msg.WorkspaceId, &preview); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	appendPlanInputReference(&preview.Draft, fmt.Sprintf("recipe:%s:%d", replacement.ID, replacement.Revision))
-	beforeLines, err := h.shoppingLines(ctx, req.Msg.WorkspaceId, draft)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
-	}
-	afterLines, err := h.shoppingLines(ctx, req.Msg.WorkspaceId, preview.Draft)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
-	}
-	if h.shoppingEvidence.Inventory != nil && h.shoppingEvidence.Costs != nil && h.shoppingEvidence.Now != nil {
-		reference, refErr := shoppingImpactReference(afterLines)
-		if refErr != nil {
-			return nil, connect.NewError(connect.CodeInternal, refErr)
+	for _, choice := range dependent {
+		if !choice.LeaveUnresolved {
+			appendPlanInputReference(&preview.Draft, fmt.Sprintf("recipe:%s:%d", choice.ReplacementID, choice.ReplacementRevision))
 		}
-		appendPlanInputReference(&preview.Draft, reference)
 	}
-	if reference, refErr := batchImpactReference(ctx, h.shoppingEvidence.Inventory, req.Msg.WorkspaceId, draft, preview.Draft); refErr != nil {
-		return nil, connect.NewError(connect.CodeInternal, refErr)
-	} else if reference != "" {
-		appendPlanInputReference(&preview.Draft, reference)
-	}
-	shoppingChanges := shopping.Diff(beforeLines, afterLines)
-	nutritionChanges, err := h.nutritionImpact(ctx, req.Msg.WorkspaceId, draft, preview.Draft)
+	impacts, err := h.reviewPlanTransition(ctx, req.Msg.WorkspaceId, current, draft, &preview.Draft, len(dependent) > 0)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
-	}
-	if nutritionChanges != nil {
-		reference, refErr := jsonImpactReference("nutrition-impact", nutritionChanges)
-		if refErr != nil {
-			return nil, connect.NewError(connect.CodeInternal, refErr)
-		}
-		appendPlanInputReference(&preview.Draft, reference)
-	}
-	prepChanges, err := h.prepImpact(ctx, req.Msg.WorkspaceId, draft, preview.Draft)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
-	}
-	if len(prepChanges) > 0 {
-		reference, refErr := jsonImpactReference("prep-impact", prepChanges)
-		if refErr != nil {
-			return nil, connect.NewError(connect.CodeInternal, refErr)
-		}
-		appendPlanInputReference(&preview.Draft, reference)
+		return nil, err
 	}
 	encoded, err := json.Marshal(struct {
 		internal.SwapPreview
-		PrepChanges      []prepDayImpact      `json:"prepChanges,omitempty"`
-		ShoppingChanges  []shopping.Change    `json:"shoppingChanges"`
-		NutritionChanges []dayNutritionImpact `json:"nutritionChanges,omitempty"`
-	}{SwapPreview: preview, ShoppingChanges: shoppingChanges, NutritionChanges: nutritionChanges, PrepChanges: prepChanges})
+		planTransitionImpacts
+	}{SwapPreview: preview, planTransitionImpacts: impacts})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -798,11 +844,19 @@ func (h *connectHandler) shoppingLines(ctx context.Context, workspaceID string, 
 			return nil, err
 		}
 	}
-	demand, err := internal.FreshCookingDemand(draft.Occurrences)
+	return h.deriveShoppingLines(ctx, workspaceID, draft, checked, "", "")
+}
+
+func (h *connectHandler) deriveShoppingLines(ctx context.Context, workspaceID string, draft internal.Draft, checked map[string]bool, fromDate, toDate string) ([]shopping.Line, error) {
+	draft, err := shopping.PurchaseDemand(ctx, workspaceID, draft, h.shoppingEvidence.Inventory)
 	if err != nil {
 		return nil, err
 	}
-	draft.Occurrences = demand
+	if fromDate != "" {
+		draft.Occurrences = slices.DeleteFunc(draft.Occurrences, func(meal internal.Occurrence) bool {
+			return meal.Date < fromDate || meal.Date > toDate
+		})
+	}
 	recipes, err := shopping.LoadSelectedRecipes(ctx, h.recipes, workspaceID, draft)
 	if err != nil {
 		return nil, err
@@ -828,6 +882,10 @@ func shoppingImpactReference(lines []shopping.Line) (string, error) {
 func (h *connectHandler) validateReviewedImpactInputs(ctx context.Context, workspaceID string, before, proposed internal.Draft) error {
 	for _, reference := range proposed.InputReferences {
 		switch {
+		case strings.HasPrefix(reference, preparedAvailabilityImpact+":"):
+			if err := h.validatePreparedReference(ctx, workspaceID, before, reference); err != nil {
+				return err
+			}
 		case strings.HasPrefix(reference, "preferences-impact:"):
 			preferences, err := h.preferenceState(ctx, workspaceID)
 			if err != nil {
@@ -996,28 +1054,14 @@ func (h *connectHandler) GetShoppingPreview(ctx context.Context, req *connect.Re
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
 	}
-	demand, err := internal.FreshCookingDemand(draft.Occurrences)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
-	}
-	draft.Occurrences = demand
-	if fromDate != "" {
-		occurrences := draft.Occurrences[:0]
-		for _, occurrence := range draft.Occurrences {
-			if occurrence.Date >= fromDate && occurrence.Date <= toDate {
-				occurrences = append(occurrences, occurrence)
-			}
-		}
-		draft.Occurrences = occurrences
-	}
-	recipes, err := shopping.LoadSelectedRecipes(ctx, h.recipes, req.Msg.WorkspaceId, draft)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
-	}
 	checked := map[string]bool{}
 	haveThis := map[string]bool{}
-	var receipt *shopping.RecordedReview
+	var receipt, requestedReceipt *shopping.RecordedReview
 	var manual shopping.ManualList
+	var pending []shopping.Pickup
+	if h.shopping == nil && req.Msg.PurchaseReviewId != "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("shopping storage is unavailable"))
+	}
 	if h.shopping != nil {
 		checked, err = h.shopping.Checked(ctx, req.Msg.WorkspaceId)
 		if err != nil {
@@ -1031,25 +1075,34 @@ func (h *connectHandler) GetShoppingPreview(ctx context.Context, req *connect.Re
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
+		pending, err = h.shopping.PendingPickups(ctx, req.Msg.WorkspaceId)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
 		receipt, err = h.shopping.LatestPurchaseReview(ctx, req.Msg.WorkspaceId)
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
-	}
-	actuals := map[string]shopping.PurchaseLine{}
-	var recorded *v1.ShoppingPurchaseReview
-	if receipt != nil {
-		recorded = &v1.ShoppingPurchaseReview{ReviewId: receipt.ID, CreatedAt: receipt.CreatedAt, RecoveryAvailable: receipt.RecoveryAvailable}
-		for _, line := range receipt.Lines {
-			actuals[line.Key] = line
-			amount := ""
-			if !line.Omitted {
-				amount = line.Amount.String()
+		if reviewID := req.Msg.PurchaseReviewId; reviewID != "" {
+			requestedReceipt = receipt
+			if receipt == nil || receipt.ID != reviewID {
+				requestedReceipt, err = h.shopping.PurchaseReview(ctx, req.Msg.WorkspaceId, reviewID)
+				if err != nil {
+					return nil, connect.NewError(connect.CodeInternal, err)
+				}
 			}
-			recorded.Lines = append(recorded.Lines, &v1.ShoppingPurchaseActual{LineKey: line.Key, ItemId: line.ItemID, Amount: amount, Unit: line.Unit, Price: line.Price, Omitted: line.Omitted, Label: line.Label})
 		}
 	}
-	lines := shopping.Derive(draft, recipes, checked)
+	actuals := map[string]shopping.PurchaseLine{}
+	if receipt != nil {
+		for _, line := range receipt.Lines {
+			actuals[line.Key] = line
+		}
+	}
+	lines, err := h.deriveShoppingLines(ctx, req.Msg.WorkspaceId, draft, checked, fromDate, toDate)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
 	for i := range lines {
 		lines[i].HaveThis = haveThis[lines[i].Key]
 		if actual, ok := actuals[lines[i].Key]; ok {
@@ -1059,19 +1112,16 @@ func (h *connectHandler) GetShoppingPreview(ctx context.Context, req *connect.Re
 			lines[i].ActualUnit, lines[i].ActualPrice, lines[i].PurchaseOmitted = actual.Unit, actual.Price, actual.Omitted
 		}
 	}
-	if h.shoppingEvidence.Inventory != nil && h.shoppingEvidence.Costs != nil && h.shoppingEvidence.Now != nil {
-		lines, err = shopping.Enrich(ctx, req.Msg.WorkspaceId, lines, h.shoppingEvidence.Inventory, h.shoppingEvidence.Costs, h.shoppingEvidence.Now())
-		if err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err)
-		}
-	}
-
 	for _, line := range manual.Active {
 		line.Checked = checked[line.Key]
 		lines = append(lines, line)
 	}
+	lines = applyPendingPickups(lines, pending)
 	manual.Aisles.Sort(lines)
-	out := &v1.GetShoppingPreviewResponse{Revision: revision, LatestPurchaseReview: recorded, AisleOrder: manual.Aisles.Order}
+	out := &v1.GetShoppingPreviewResponse{Revision: revision, LatestPurchaseReview: purchaseReviewMessage(receipt), AisleOrder: manual.Aisles.Order}
+	if req.Msg.PurchaseReviewId != "" {
+		out.PurchaseLookup = &v1.ShoppingPurchaseLookup{Receipt: purchaseReviewMessage(requestedReceipt)}
+	}
 	for _, line := range lines {
 		out.Lines = append(out.Lines, shoppingLineMessage(line))
 	}
@@ -1079,6 +1129,23 @@ func (h *connectHandler) GetShoppingPreview(ctx context.Context, req *connect.Re
 		out.ManualHistory = append(out.ManualHistory, shoppingLineMessage(line))
 	}
 	return connect.NewResponse(out), nil
+}
+
+func purchaseReviewMessage(receipt *shopping.RecordedReview) *v1.ShoppingPurchaseReview {
+	if receipt == nil {
+		return nil
+	}
+	message := &v1.ShoppingPurchaseReview{ReviewId: receipt.ID, CreatedAt: receipt.CreatedAt, RecoveryAvailable: receipt.RecoveryAvailable,
+		RecoveredAt: receipt.RecoveredAt, ReplacementReviewId: receipt.ReplacementReviewID}
+	for _, line := range receipt.Lines {
+		amount := ""
+		if !line.Omitted {
+			amount = line.Amount.String()
+		}
+		message.Lines = append(message.Lines, &v1.ShoppingPurchaseActual{LineKey: line.Key, ItemId: line.ItemID,
+			Amount: amount, Unit: line.Unit, Price: line.Price, Omitted: line.Omitted, Label: line.Label, PickupId: line.PickupID, PurchaseOnly: line.PurchaseOnly})
+	}
+	return message
 }
 
 func (h *connectHandler) SetShoppingHaveThis(ctx context.Context, req *connect.Request[v1.SetShoppingHaveThisRequest]) (*connect.Response[v1.SetShoppingHaveThisResponse], error) {
@@ -1146,9 +1213,9 @@ func shoppingPurchaseError(err error) error {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	case errors.Is(err, shopping.ErrPurchaseNotFound), errors.Is(err, shopping.ErrShoppingItemMissing):
 		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, shopping.ErrPurchaseConflict), errors.Is(err, shopping.ErrShoppingItemChanged):
+	case errors.Is(err, shopping.ErrPurchaseConflict), errors.Is(err, shopping.ErrShoppingItemChanged), errors.Is(err, shopping.ErrPickupChanged):
 		return connect.NewError(connect.CodeAborted, err)
-	case errors.Is(err, shopping.ErrMissingPurchaseStock), errors.Is(err, shopping.ErrPurchaseStockShortfall):
+	case errors.Is(err, shopping.ErrMissingPurchaseStock), errors.Is(err, shopping.ErrPurchaseStockShortfall), errors.Is(err, shopping.ErrPickupUnit):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	default:
 		return connect.NewError(connect.CodeInternal, err)
@@ -1169,7 +1236,7 @@ func parsePurchaseActuals(actuals []*v1.ShoppingPurchaseActual) ([]shopping.Purc
 				return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("purchase amount for %q: %w", actual.LineKey, err))
 			}
 		}
-		lines = append(lines, shopping.PurchaseLine{Key: actual.LineKey, ItemID: actual.ItemId, Amount: amount, Unit: actual.Unit, Price: actual.Price, Omitted: actual.Omitted})
+		lines = append(lines, shopping.PurchaseLine{Key: actual.LineKey, ItemID: actual.ItemId, Amount: amount, Unit: actual.Unit, Price: actual.Price, Omitted: actual.Omitted, PickupID: actual.PickupId, PurchaseOnly: actual.PurchaseOnly})
 	}
 	return lines, nil
 }

@@ -103,8 +103,9 @@
         {
           "type": "test",
           "phase": "unit",
-          "status": "planned",
-          "notes": "Planned: draft state machine preserves values across navigation and never mutates active rules before apply (ACT-002)."
+          "status": "implemented",
+          "ref": "ui/src/features/onboarding/OnboardingPage.test.tsx",
+          "notes": "Exercises separate active and draft state, Back and Continue, a resumed draft, Explore first, and concurrent edit recovery (ACT-002)."
         },
         {
           "type": "manual",
@@ -186,9 +187,24 @@
       "validation": [
         {
           "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/handlers/profile/connect_handler_test.go::TestApplyProfilePersistsNonDefaultDietaryRulesAndReportsHardExclusions",
+          "notes": "Exercises shared preview and apply counts, no active profile write on preview, revision conflicts, and an atomic profile and setup document save."
+        },
+        {
+          "type": "test",
           "phase": "integration",
-          "status": "planned",
-          "notes": "Planned: applying a new restriction flags affected future locks while historical intake is unchanged (ACT-007); no-eligible-meals shows a rule-conflict summary with a repair path."
+          "status": "implemented",
+          "ref": "api/handlers/profile/saved_plan_review_test.go::TestSetupReviewUsesSavedPinsAndLeavesPlanAndIntakeUntouched",
+          "notes": "Uses mounted Profile and Planning RPCs with persisted recipe revisions and a partial recorded intake. The proposed rule flags a future lock and an unknown-evidence meal, and Apply preserves the saved plan and intake (ACT-007)."
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "implemented",
+          "ref": "api/handlers/planning/locked_swap_test.go::TestMountedLockedSwapRepairPreservesOtherMealsAndChecksIntakeAtCommit",
+          "notes": "Reviews a targeted lock replacement, checks pinned recipe eligibility and late edits at commit, and preserves other meals and recorded intake."
         },
         {
           "type": "manual",

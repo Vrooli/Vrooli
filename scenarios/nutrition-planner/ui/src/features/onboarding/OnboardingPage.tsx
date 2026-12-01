@@ -1,66 +1,151 @@
-import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { applyProfile, getProfile, saveProfileDraft } from "../../api/profile";
+import type { TFunction } from "i18next";
+import type { Profile } from "@vrooli/proto-types/nutrition-planner/v1/profile/profile_pb";
+
+import { applyProfile, getProfile, previewProfile, saveProfileDraft, type ProfileEdit } from "../../api/profile";
 import { ensureWorkspace } from "../../api/workspace";
 import { strings } from "../../consts/strings";
-import { useTranslation } from "../../i18n";
+import { i18n, useTranslation } from "../../i18n";
+import { formatList, formatNumber } from "../../i18n/format";
+import { EquipmentScene } from "../kitchen/EquipmentScene";
+import { SavedPlanImpact } from "./SavedPlanImpact";
+import { activeAnswers, activeDocument, enteredAllergies, mealSlots, readSetup, type SetupAnswers, type SetupDocument } from "./setupDraft";
 
-const steps = [strings.setupWizard.diet, strings.setupWizard.allergies, strings.setupWizard.kitchen, strings.setupWizard.priorities] as const;
-const appliances = ["oven", "stove", "microwave", "air_fryer", "blender", "rice_cooker", "slow_cooker", "none"] as const;
+const copy = strings.setupWizard;
+const steps = [copy.foodStep, copy.kitchen, copy.rhythmStep, copy.readyStep];
+const appliances = ["oven", "stove", "microwave", "air_fryer", "blender", "rice_cooker", "slow_cooker"] as const;
+const cookware = ["frying_pan", "saucepan", "stock_pot", "sheet_pan"] as const;
 const presets = ["everything", "vegan", "vegetarian", "pescatarian", "plant-forward", "my-own-way"] as const;
-const mealSlots = ["breakfast", "lunch", "dinner"] as const;
+const foodGroups = ["animal_products", "milk", "eggs", "meat", "red_meat", "fish", "shellfish"] as const;
+const foodLabels = Object.entries(strings.kitchenFood);
 const setupOption = "flex min-h-11 items-center gap-2 rounded border border-app-border px-3 py-2 has-[:checked]:border-app-primary has-[:checked]:bg-app-surface-muted";
-type MealCounts = { matching: bigint; needsReview: bigint; excluded: bigint };
+type MealCounts = Awaited<ReturnType<typeof previewProfile>>;
+type PreviewState = { edit: ProfileEdit } & ({ state: "loaded"; counts: MealCounts } | { state: "unavailable" });
 
-function SetupReady({ workspaceId, counts, onEdit }: { workspaceId: string; counts?: MealCounts; onEdit: () => void }) {
+function sameRestrictions(current: readonly string[], proposed: readonly string[]) {
+  const previous = new Set(current);
+  return previous.size === new Set(proposed).size && proposed.every((rule) => previous.has(rule));
+}
+
+function foodGroupLabel(t: TFunction, id: string) {
+  const key = foodLabels.find(([value]) => value === id)?.[1];
+  return key ? t(key) : id.replace(/[_-]/g, " ");
+}
+
+function SetupChoices({ answers, stacked = false }: { answers: SetupAnswers; stacked?: boolean }) {
+  const { t } = useTranslation();
+  const preset = presets.find((item) => item === answers.preset);
+  const slots = mealSlots.filter((slot) => answers.mealSlots.includes(slot));
+  const allergies = enteredAllergies(answers.allergies);
+  const kitchen = [
+    ...appliances.filter((item) => answers.appliances.includes(item)).map((item) => t(copy.appliances[item])),
+    ...cookware.filter((item) => answers.cookware.includes(item)).map((item) => t(copy.cookware[item])),
+  ];
+  return <dl className={stacked
+    ? "grid gap-3 divide-y divide-app-border text-sm [&>div:not(:first-child)]:pt-3"
+    : "grid gap-3 rounded-lg border border-app-border bg-app-surface-muted p-3 text-sm sm:grid-cols-3"}>
+    <div><dt className="text-app-muted-foreground">{t(copy.foodStep)}</dt><dd>{preset ? t(copy.diets[preset]) : answers.preset}</dd>
+      {allergies.length > 0 && <><dt className="mt-2 text-app-muted-foreground">{t(strings.kitchenPreferences.allergies)}</dt><dd>{formatList(allergies)}</dd></>}
+      {answers.excludedGroups.length > 0 && <><dt className="mt-2 text-app-muted-foreground">{t(copy.excludedFoodGroups)}</dt><dd>{formatList(answers.excludedGroups.map((id) => foodGroupLabel(t, id)))}</dd></>}
+    </div>
+    <div><dt className="text-app-muted-foreground">{t(copy.kitchen)}</dt><dd>{kitchen.length ? formatList(kitchen) : t(copy.noEquipmentSelected)}</dd></div>
+    <div><dt className="text-app-muted-foreground">{t(copy.rhythmStep)}</dt><dd>{formatList((slots.length ? slots : ["dinner"] as const).map((slot) => t(copy.mealLabels[slot])))}
+      <br />{t(copy.householdSummary, { amount: formatNumber(Number(answers.householdServings)) })}</dd></div>
+  </dl>;
+}
+
+function CandidateCounts({ counts }: { counts: MealCounts }) {
+  const { t } = useTranslation();
+  const labels = strings.setupReady;
+  return <dl className="grid grid-cols-3 gap-2 rounded-lg border border-app-border bg-app-surface-muted p-3 text-sm sm:gap-4">
+    <div><dt className="text-app-muted-foreground">{t(labels.fits)}:</dt><dd className="font-semibold">{formatNumber(counts.matchingMeals)}</dd></div>
+    <div><dt className="text-app-muted-foreground">{t(labels.needsReview)}:</dt><dd className="font-semibold">{formatNumber(counts.needsReviewMeals)}</dd></div>
+    <div><dt className="text-app-muted-foreground">{t(labels.excluded)}:</dt><dd className="font-semibold">{formatNumber(counts.excludedMeals)}</dd></div>
+  </dl>;
+}
+
+function SetupReady({ workspaceId, answers, counts, onEdit }: {
+  workspaceId: string;
+  answers: SetupAnswers;
+  counts?: MealCounts;
+  onEdit: () => void;
+}) {
   const { t } = useTranslation();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, []);
   const workspace = new URLSearchParams({ workspace: workspaceId });
-  const copy = strings.setupReady;
-  return <section aria-labelledby="setup-heading" className="max-w-3xl rounded-xl border border-app-border bg-app-surface p-5 text-app-foreground shadow-subtle sm:p-8">
-    <div className="mb-4 grid size-12 place-items-center rounded-full bg-app-surface-muted text-app-success"><Check aria-hidden="true" size={24} /></div>
-    <h1 id="setup-heading" ref={heading} tabIndex={-1} className="text-3xl font-semibold">{t(copy.title)}</h1>
-    <div role="status" className="mt-2 space-y-4">
-      <p className="text-app-muted-foreground">{t(copy.applied)}</p>
-      {counts && <dl className="grid grid-cols-3 gap-2 rounded-lg border border-app-border bg-app-surface-muted p-3 text-sm sm:gap-4">
-        <div><dt className="text-app-muted-foreground">{t(copy.fits)}:</dt><dd className="font-semibold">{counts.matching.toString()}</dd></div>
-        <div><dt className="text-app-muted-foreground">{t(copy.needsReview)}:</dt><dd className="font-semibold">{counts.needsReview.toString()}</dd></div>
-        <div><dt className="text-app-muted-foreground">{t(copy.excluded)}:</dt><dd className="font-semibold">{counts.excluded.toString()}</dd></div>
-      </dl>}
-      {counts?.matching === 0n && <p className="text-sm leading-relaxed text-app-muted-foreground">{t(copy.noMatches)}</p>}
+  const ready = strings.setupReady;
+  const noMatches = counts?.matchingMeals === 0n;
+  return <section aria-labelledby="setup-heading" className="mx-auto grid max-w-5xl items-start gap-4 text-app-foreground lg:grid-cols-[1.15fr_1fr]">
+    <div className="min-w-0 rounded-xl border border-app-border bg-app-surface p-5 shadow-subtle sm:p-8">
+      <div className="mb-4 grid size-12 place-items-center rounded-full bg-app-surface-muted text-app-success"><Check aria-hidden="true" size={24} /></div>
+      <h1 id="setup-heading" ref={heading} tabIndex={-1} className="font-display text-3xl">{t(ready.title)}</h1>
+      <div role="status" className="mt-2 space-y-3">
+        <p className="text-app-muted-foreground">{t(ready.applied)}</p>
+        {noMatches && <p className="rounded-md border border-app-border bg-app-surface-muted p-3 text-sm leading-relaxed text-app-muted-foreground">{t(ready.noMatches)}</p>}
+      </div>
+      <div className="mt-5 grid gap-2 sm:grid-cols-2">
+        <Link to={`/meals?${workspace}#meal-name`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-app-primary px-4 text-center font-semibold text-app-primary-foreground">
+          {t(ready.addMeal)} <ArrowRight aria-hidden="true" className="shrink-0 rtl:rotate-180" size={17} />
+        </Link>
+        <Link to={`/meals/explore?${workspace}${noMatches ? "&samples=1" : ""}`}
+          className="inline-flex min-h-11 items-center justify-center rounded-md border border-app-border px-4 text-center font-medium">{t(noMatches ? ready.examples : ready.explore)}</Link>
+        <Link to={`/?${workspace}`} className="inline-flex min-h-11 items-center justify-center text-center font-medium text-app-primary underline sm:col-span-2">{t(ready.today)}</Link>
+      </div>
     </div>
-    <div className="mt-5 flex flex-wrap gap-2">
-      <Link to={`/meals?${workspace}#meal-name`} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-app-primary px-4 font-semibold text-app-primary-foreground">
-        {t(copy.addMeal)} <ArrowRight aria-hidden="true" size={17} />
-      </Link>
-      <Link to={`/meals/explore?${workspace}`} className="inline-flex min-h-11 items-center rounded-md border border-app-border px-4 font-medium">{t(copy.explore)}</Link>
-      <Link to={`/?${workspace}`} className="inline-flex min-h-11 items-center rounded-md border border-app-border px-4 font-medium">{t(copy.today)}</Link>
+    <div className="min-w-0 space-y-4 rounded-xl border border-app-border bg-app-surface p-5 shadow-subtle sm:p-8">
+      <h2 className="font-display text-2xl">{t(ready.choices)}</h2>
+      <SetupChoices answers={answers} stacked />
+      {counts && <CandidateCounts counts={counts} />}
+      {counts?.savedPlanEligibility && <SavedPlanImpact impact={counts.savedPlanEligibility} workspaceId={workspaceId} />}
+      <button type="button" className="min-h-11 text-sm font-medium text-app-primary underline" onClick={onEdit}>{t(ready.edit)}</button>
     </div>
-    <button type="button" className="mt-3 min-h-11 text-sm font-medium text-app-primary underline" onClick={onEdit}>{t(copy.edit)}</button>
   </section>;
 }
 
 export function OnboardingPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [workspaceId, setWorkspaceId] = useState("");
-  const [revision, setRevision] = useState(0n);
-  const [stale, setStale] = useState(false);
-  const [preset, setPreset] = useState("everything");
-  const [allergies, setAllergies] = useState("");
-  const [selectedAppliances, setSelectedAppliances] = useState<string[]>([]);
-  const [cost, setCost] = useState(0.34);
-  const [effort, setEffort] = useState(0.33);
-  const [variety, setVariety] = useState(0.33);
-  const [selectedMealSlots, setSelectedMealSlots] = useState<string[]>([]);
-  const [status, setStatus] = useState<"loading" | "ready" | "saving" | "saved" | "error">("loading");
+  const [profile, setProfile] = useState<Profile>();
+  const [savedDocument, setSavedDocument] = useState<SetupDocument>({});
+  const [answers, setAnswers] = useState<SetupAnswers>(() => activeAnswers());
+  const [savedAnswers, setSavedAnswers] = useState(answers);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const [status, setStatus] = useState<"loading" | "editing" | "saving" | "saved">("loading");
   const [error, setError] = useState("");
+  const [stale, setStale] = useState(false);
+  const [preview, setPreview] = useState<PreviewState>();
+  const [previewAttempt, setPreviewAttempt] = useState(0);
   const [mealCounts, setMealCounts] = useState<MealCounts>();
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const revision = profile?.revision ?? 0n;
+  const edit = useMemo<ProfileEdit>(() => ({
+    workspaceId, expectedRevision: revision, preset: answers.preset,
+    excludedGroups: answers.excludedGroups,
+    allergies: enteredAllergies(answers.allergies),
+    appliances: answers.appliances, cookware: answers.cookware, tools: profile?.tools ?? [],
+    householdServings: Number(answers.householdServings),
+    costWeight: answers.cost, effortWeight: answers.effort, varietyWeight: answers.variety,
+  }), [answers, profile?.tools, revision, workspaceId]);
+  const servings = Number(answers.householdServings);
+  const validServings = /^[1-9]\d*$/.test(answers.householdServings) && servings <= 2147483647;
+  const requiresImpact = savedDocument.setupCompleted === true && profile !== undefined && (
+    (profile.preset || "everything") !== edit.preset ||
+    !sameRestrictions(profile.allergies, edit.allergies) ||
+    !sameRestrictions(profile.excludedGroups, edit.excludedGroups) ||
+    !sameRestrictions(profile.appliances, edit.appliances) ||
+    !sameRestrictions(profile.cookware, answers.cookware)
+  );
+  const currentPreview = preview?.edit === edit ? preview : undefined;
+  const impact = currentPreview?.state === "loaded" ? currentPreview.counts.savedPlanEligibility : undefined;
+  const impactUnavailable = requiresImpact && currentPreview !== undefined && (!impact || impact.unavailable);
+  const canApply = currentPreview !== undefined && !impactUnavailable;
 
-  const draft = useMemo(() => JSON.stringify({ step, preset, allergies, appliances: selectedAppliances, cost, effort, variety, mealSlots: selectedMealSlots }), [step, preset, allergies, selectedAppliances, cost, effort, variety, selectedMealSlots]);
   useEffect(() => {
     let mounted = true;
     void ensureWorkspace().then(async (workspace) => {
@@ -70,156 +155,300 @@ export function OnboardingPage() {
       });
       if (!mounted) return;
       setWorkspaceId(workspace.id);
-      setRevision(existing?.revision ?? 0n);
-      if (existing) {
-        if (existing.preset) setPreset(existing.preset);
-        setAllergies(existing.allergies.join(", "));
-        setSelectedAppliances(existing.appliances);
-        setCost(existing.costWeight);
-        setEffort(existing.effortWeight);
-        setVariety(existing.varietyWeight);
+      setProfile(existing);
+      try {
+        const setup = readSetup(existing);
+        setSavedDocument(setup.saved);
+        setAnswers(setup.answers);
+        setSavedAnswers(setup.answers);
+        setStep(setup.step);
+        setStatus(setup.completed && !setup.editing ? "saved" : "editing");
+      } catch {
+        const active = activeAnswers(existing);
+        setAnswers(active);
+        setSavedAnswers(active);
+        setError(i18n.t(copy.draftUnreadable));
+        setStatus("editing");
       }
-      let setupCompleted = false;
-      if (existing?.draftJson) {
-        try {
-          const saved = JSON.parse(existing.draftJson) as { step?: number; preset?: string; allergies?: string; appliances?: string[]; cost?: number; effort?: number; variety?: number; mealSlots?: string[]; setupCompleted?: boolean };
-          setupCompleted = saved.setupCompleted === true;
-          if (typeof saved.step === "number") setStep(Math.min(3, Math.max(0, saved.step)));
-          if (saved.step !== steps.length - 1) {
-            if (saved.preset) setPreset(saved.preset);
-            if (typeof saved.allergies === "string") {
-              setAllergies([...new Set([...existing.allergies, ...enteredAllergies(saved.allergies)])].join(", "));
-            }
-            if (saved.appliances) setSelectedAppliances(saved.appliances);
-            if (typeof saved.cost === "number") setCost(saved.cost);
-            if (typeof saved.effort === "number") setEffort(saved.effort);
-            if (typeof saved.variety === "number") setVariety(saved.variety);
-          }
-          if (Array.isArray(saved.mealSlots)) setSelectedMealSlots(saved.mealSlots.filter((slot) => mealSlots.includes(slot as typeof mealSlots[number])));
-        } catch { setError("Your saved setup draft could not be read; starting with a blank draft."); }
+    }).catch((reason: unknown) => {
+      if (mounted) {
+        setError(reason instanceof Error ? reason.message : i18n.t(copy.loadFailed));
+        setStatus("editing");
       }
-      setStatus(setupCompleted ? "saved" : "ready");
-    }).catch((err: unknown) => { if (mounted) { setError(err instanceof Error ? err.message : "Unable to load setup."); setStatus("error"); } });
+    });
     return () => { mounted = false; };
   }, []);
 
-  async function next() {
-    if (!workspaceId || stale) return;
-    setStatus("saving"); setError("");
-    try {
-      const saved = await saveProfileDraft(workspaceId, draft);
-      if (saved.revision !== revision + 1n) {
-        throw new ConnectError("The workspace profile changed during setup.", Code.Aborted);
-      }
-      setRevision(saved.revision);
-      if (step < steps.length - 1) {
-        setStep((current) => current + 1);
-        setStatus("ready");
-        return;
-      }
-      const result = await applyProfile({
-        workspaceId, expectedRevision: saved.revision, completeSetup: true, preset,
-        excludedGroups: saved.excludedGroups, allergies: enteredAllergies(allergies),
-        appliances: selectedAppliances.filter((value) => value !== "none"), cookware: saved.cookware, tools: saved.tools,
-        costWeight: cost, effortWeight: effort, varietyWeight: variety,
-      });
-      setRevision(result.profile.revision);
-      setMealCounts({ matching: result.matchingMeals, needsReview: result.needsReviewMeals, excluded: result.excludedMeals });
-      setStatus("saved");
-    } catch (err: unknown) {
-      if (err instanceof ConnectError && err.code === Code.Aborted) {
+  useEffect(() => { stepHeading.current?.focus(); }, [step]);
+
+  useEffect(() => {
+    if (step !== 3 || status !== "editing" || !workspaceId || stale || !validServings) return;
+    let active = true;
+    setPreview(undefined);
+    void previewProfile(edit).then((counts) => {
+      if (active) setPreview({ state: "loaded", counts, edit });
+    }).catch((reason: unknown) => {
+      if (!active) return;
+      if (reason instanceof ConnectError && reason.code === Code.Aborted) {
         setStale(true);
-        setError(t(strings.kitchenPreferences.profileChanged));
+        setError(i18n.t(strings.kitchenPreferences.profileChanged));
       } else {
-        setError(err instanceof Error ? err.message : "Setup was not saved. Your answers are still here.");
+        setPreview({ state: "unavailable", edit });
       }
-      setStatus("error");
+    });
+    return () => { active = false; };
+  }, [edit, previewAttempt, stale, status, step, validServings, workspaceId]);
+
+  useEffect(() => {
+    if (status !== "saved" || !workspaceId || !validServings || mealCounts) return;
+    let active = true;
+    void previewProfile(edit).then((counts) => {
+      if (active) setMealCounts(counts);
+    }).catch(() => {
+      // The saved choices remain usable when the current catalog fit is unavailable.
+    });
+    return () => { active = false; };
+  }, [edit, mealCounts, status, validServings, workspaceId]);
+
+  function failSave(reason: unknown) {
+    if (reason instanceof ConnectError && reason.code === Code.Aborted) {
+      setStale(true);
+      setError(t(strings.kitchenPreferences.profileChanged));
+    } else {
+      setError(reason instanceof Error ? reason.message : t(copy.saveFailed));
+    }
+    setStatus("editing");
+  }
+
+  async function persistStep(destination: number, leaveFor?: string) {
+    setStatus("saving");
+    setError("");
+    try {
+      const nextDocument = { ...savedDocument, setupDraft: { ...answers, step: destination } };
+      const saved = await saveProfileDraft(workspaceId, JSON.stringify(nextDocument), revision);
+      setProfile(saved);
+      setSavedDocument(nextDocument);
+      setSavedAnswers(answers);
+      setPreview(undefined);
+      setStep(destination);
+      setStatus("editing");
+      if (leaveFor) navigate(leaveFor);
+    } catch (reason) {
+      failSave(reason);
     }
   }
 
-  function toggleAppliance(value: string) { setSelectedAppliances((current) => value === "none" ? (current.includes("none") ? [] : ["none"]) : current.filter((item) => item !== "none").includes(value) ? current.filter((item) => item !== value) : [...current.filter((item) => item !== "none"), value]); }
+  async function next() {
+    if (!workspaceId || stale || (step >= 2 && !validServings) || (step === 3 && !canApply)) return;
+    if (step < 3) {
+      await persistStep(step + 1);
+      return;
+    }
+    setStatus("saving");
+    setError("");
+    try {
+      const nextDocument = { ...activeDocument(savedDocument), step: 3, mealSlots: answers.mealSlots };
+      const result = await applyProfile({
+        ...edit, completeSetup: true, setupDraftJson: JSON.stringify(nextDocument),
+      });
+      setProfile(result.profile);
+      setSavedDocument({ ...nextDocument, setupCompleted: true });
+      setSavedAnswers(answers);
+      setMealCounts({
+        matchingMeals: result.matchingMeals,
+        needsReviewMeals: result.needsReviewMeals,
+        excludedMeals: result.excludedMeals,
+        savedPlanEligibility: impact,
+      });
+      setStatus("saved");
+    } catch (reason) {
+      failSave(reason);
+    }
+  }
+
+  async function discardChanges() {
+    setStatus("saving");
+    setError("");
+    try {
+      const committed = activeDocument(savedDocument);
+      const saved = savedDocument.setupDraft
+        ? await saveProfileDraft(workspaceId, JSON.stringify(committed), revision)
+        : profile;
+      setProfile(saved);
+      setSavedDocument(committed);
+      const active = activeAnswers(saved, committed.mealSlots);
+      setAnswers(active);
+      setSavedAnswers(active);
+      setMealCounts(undefined);
+      setConfirmDiscard(false);
+      setStatus("saved");
+    } catch (reason) {
+      failSave(reason);
+    }
+  }
+
+  function cancelEdit() {
+    const active = activeAnswers(profile, savedDocument.mealSlots);
+    if (savedDocument.setupDraft || JSON.stringify(answers) !== JSON.stringify(active)) {
+      setConfirmDiscard(true);
+      return;
+    }
+    setStatus("saved");
+  }
+
+  function update<K extends keyof SetupAnswers>(key: K, value: SetupAnswers[K]) {
+    setAnswers((current) => ({ ...current, [key]: value }));
+  }
+
+  function toggle(key: "excludedGroups" | "appliances" | "cookware" | "mealSlots", option: string) {
+    setAnswers((current) => ({
+      ...current, [key]: current[key].includes(option) ? current[key].filter((value) => value !== option) : [...current[key], option],
+    }));
+  }
 
   if (status === "saved") {
-    return <SetupReady workspaceId={workspaceId} counts={mealCounts} onEdit={() => {
+    return <SetupReady workspaceId={workspaceId} answers={answers} counts={mealCounts} onEdit={() => {
       setStep(0);
-      setMealCounts(undefined);
-      setStatus("ready");
+      setStatus("editing");
     }} />;
   }
 
-  const copy = strings.setupWizard;
+  const busy = status === "loading" || status === "saving";
   const weights = [
-    { label: copy.cost, value: cost, update: setCost },
-    { label: copy.effort, value: effort, update: setEffort },
-    { label: copy.variety, value: variety, update: setVariety },
-  ];
-  return <section aria-labelledby="setup-heading" className="flex max-w-3xl flex-col gap-5 text-app-foreground sm:gap-6">
+    ["cost", copy.cost],
+    ["effort", copy.effort],
+    ["variety", copy.variety],
+  ] as const;
+  const actions = [copy.nextKitchen, copy.nextRhythm, copy.reviewChoices, copy.apply];
+  const workspace = new URLSearchParams({ workspace: workspaceId });
+  const explore = `/meals/explore?${workspace}`;
+  const draftHasChanges = JSON.stringify(answers) !== JSON.stringify(savedAnswers);
+  const excludedGroupOptions = [...new Set([
+    ...foodGroups, ...(profile?.excludedGroups ?? []), ...savedAnswers.excludedGroups, ...answers.excludedGroups,
+  ])];
+
+  return <section aria-labelledby="setup-heading" className="mx-auto flex max-w-5xl flex-col gap-5 text-app-foreground">
     <header>
-      <p className="text-sm font-medium uppercase tracking-wide text-app-muted-foreground">{t(copy.eyebrow)}</p>
-      <h1 id="setup-heading" className="text-3xl font-semibold">{t(copy.title)}</h1>
+      <h1 id="setup-heading" className="font-display text-4xl text-app-foreground">{t(copy.title)}</h1>
       <p className="mt-2 text-app-muted-foreground">{t(copy.draft)}</p>
     </header>
-    <ol aria-label={t(copy.steps)} className="grid grid-cols-4 gap-2">{steps.map((label, index) => (
-      <li key={label} aria-current={index === step ? "step" : undefined} className={`rounded border p-2 text-center text-sm ${index === step ? "border-app-primary bg-app-surface-muted font-semibold" : "border-app-border"}`}>
-        {index + 1}. {t(label)}
-      </li>
-    ))}</ol>
-    <div className="rounded-lg border border-app-border bg-app-surface p-4 shadow-subtle sm:p-5">
-      {step === 0 && <fieldset>
-        <legend className="text-lg font-semibold">{t(copy.patternQuestion)}</legend>
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">{presets.map((value) => (
-          <label key={value} className={setupOption}><input type="radio" className="accent-app-primary" name="preset" value={value} checked={preset === value} onChange={() => setPreset(value)} />{value}</label>
-        ))}</div>
-      </fieldset>}
-      {step === 1 && <div>
-        <label className="text-lg font-semibold" htmlFor="allergies">{t(copy.allergyQuestion)}</label>
-        <input id="allergies" value={allergies} onChange={(event) => setAllergies(event.target.value)} className="mt-4 min-h-11 w-full rounded border border-app-border bg-app-background px-3 text-app-foreground placeholder:text-app-muted-foreground" placeholder={t(copy.allergyExample)} />
-        <p className="mt-2 text-sm text-app-muted-foreground">{t(copy.allergyHelp)}</p>
-      </div>}
-      {step === 2 && <fieldset>
-        <legend className="text-lg font-semibold">{t(copy.kitchenQuestion)}</legend>
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">{appliances.map((value) => (
-          <label key={value} className={setupOption}>
-            <input type="checkbox" className="accent-app-primary" checked={selectedAppliances.includes(value)} onChange={() => toggleAppliance(value)} />
-            {value === "none" ? t(copy.noAppliances) : value.replace("_", " ")}
-          </label>
-        ))}</div>
-      </fieldset>}
-      {step === 3 && <>
-        <fieldset>
-          <legend className="text-lg font-semibold">{t(copy.mealQuestion)}</legend>
-          <p className="mt-1 text-sm text-app-muted-foreground">{t(copy.mealHelp)}</p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-3">{mealSlots.map((value) => (
-            <label key={value} className={`${setupOption} capitalize`}>
-              <input type="checkbox" className="accent-app-primary" checked={selectedMealSlots.includes(value)} onChange={() => setSelectedMealSlots((current) =>
-                current.includes(value) ? current.filter((item) => item !== value) : [...current, value],
-              )} />{value}
-            </label>
-          ))}</div>
-        </fieldset>
-        <fieldset className="mt-5">
-          <legend className="text-lg font-semibold">{t(copy.priorityQuestion)}</legend>
-          <div className="mt-4 grid gap-4">{weights.map(({ label, value, update }) => (
-            <label key={label} className="grid gap-1 text-sm">{t(label)}: {value.toFixed(2)}
-              <input type="range" className="accent-app-primary" min="0" max="1" step="0.01" value={value} onChange={(event) => update(Number(event.target.value))} />
-            </label>
-          ))}</div>
-          <p className="mt-3 text-sm text-app-muted-foreground">{t(copy.priorityHelp)}</p>
-        </fieldset>
-      </>}
-      {error && <p role="alert" className="mt-5 rounded border border-app-danger bg-app-surface-muted p-3 text-sm">
-        {error}{stale && <button type="button" className="ms-2 min-h-11 underline" onClick={() => window.location.reload()}>{t(strings.kitchenPreferences.reload)}</button>}
-      </p>}
-      <div className="mt-6 flex justify-between">
-        <button type="button" className="min-h-11 rounded border border-app-border px-4 hover:bg-app-surface-muted disabled:opacity-60" disabled={step === 0 || status === "saving"} onClick={() => setStep((current) => current - 1)}>{t(copy.back)}</button>
-        <button type="button" className="min-h-11 rounded bg-app-primary px-4 font-medium text-app-primary-foreground disabled:opacity-60" disabled={!workspaceId || stale || status === "saving"} onClick={() => void next()}>
-          {t(step === steps.length - 1 ? (status === "saving" ? copy.applying : copy.apply) : (status === "saving" ? copy.saving : copy.next))}
-        </button>
+    <div className="grid items-start gap-4 md:grid-cols-[13rem_minmax(0,1fr)]">
+      <ol aria-label={t(copy.steps)} className="grid grid-cols-4 overflow-hidden rounded-lg border border-app-border bg-app-surface md:grid-cols-1">
+        {steps.map((label, index) => <li key={label} aria-current={index === step ? "step" : undefined}
+          className={`p-2 text-center text-xs sm:text-sm md:p-4 md:text-start ${index === step ? "bg-app-surface-muted font-semibold text-app-primary" : "text-app-muted-foreground"}`}>
+          <span className="block text-xs tabular-nums md:inline md:me-2">{index + 1}</span>{t(label)}
+        </li>)}
+      </ol>
+      <div className="min-w-0 rounded-lg border border-app-border bg-app-surface p-4 shadow-subtle sm:p-6">
+        <h2 ref={stepHeading} tabIndex={-1} className="mb-4 font-display text-2xl">{t(steps[step] ?? copy.foodStep)}</h2>
+        {step === 0 && <>
+          <fieldset disabled={busy}>
+            <legend className="font-semibold">{t(copy.patternQuestion)}</legend>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">{presets.map((value) => <label key={value} className={setupOption}>
+              <input type="radio" className="accent-app-primary" name="preset" value={value} checked={answers.preset === value} onChange={() => update("preset", value)} />
+              {t(copy.diets[value])}
+            </label>)}</div>
+          </fieldset>
+          <div className="mt-4">
+            <label className="font-semibold" htmlFor="setup-allergies">{t(copy.allergyQuestion)}</label>
+            <input id="setup-allergies" disabled={busy} value={answers.allergies} onChange={(event) => update("allergies", event.target.value)}
+              className="mt-2 min-h-11 w-full rounded border border-app-border bg-app-background px-3" placeholder={t(copy.allergyExample)} />
+            <p className="mt-2 text-sm text-app-muted-foreground">{t(copy.allergyHelp)}</p>
+          </div>
+          <fieldset className="mt-5" disabled={busy}>
+            <legend className="font-semibold">{t(copy.excludedFoodGroups)}</legend>
+            <p className="mt-1 text-sm text-app-muted-foreground">{t(copy.excludedFoodGroupsHelp)}</p>
+            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">{excludedGroupOptions.map((id) => <label key={id} className={setupOption}>
+              <input type="checkbox" className="accent-app-primary" checked={answers.excludedGroups.includes(id)} onChange={() => toggle("excludedGroups", id)} />
+              {foodGroupLabel(t, id)}
+            </label>)}</div>
+          </fieldset>
+        </>}
+        {step === 1 && <>
+          <EquipmentScene selected={answers.appliances.includes("stove")} disabled={busy} toggleCooktop={() => toggle("appliances", "stove")} />
+          <fieldset disabled={busy}>
+            <legend className="font-semibold">{t(copy.kitchenQuestion)}</legend>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">{appliances.map((value) => <label key={value} className={setupOption}>
+              <input type="checkbox" className="accent-app-primary" checked={answers.appliances.includes(value)} onChange={() => toggle("appliances", value)} />
+              {t(copy.appliances[value])}
+            </label>)}</div>
+            <p className="mt-2 text-sm text-app-muted-foreground">{t(copy.noAppliances)}</p>
+          </fieldset>
+          <fieldset className="mt-4" disabled={busy}>
+            <legend className="font-semibold">{t(copy.cookwareLabel)}</legend>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">{cookware.map((value) => <label key={value} className={setupOption}>
+              <input type="checkbox" className="accent-app-primary" checked={answers.cookware.includes(value)} onChange={() => toggle("cookware", value)} />
+              {t(copy.cookware[value])}
+            </label>)}</div>
+          </fieldset>
+        </>}
+        {step === 2 && <>
+          <div className="mb-5">
+            <label className="font-semibold" htmlFor="setup-servings">{t(strings.kitchenPreferences.householdServings)}</label>
+            <input id="setup-servings" value={answers.householdServings} disabled={busy} required min={1} step={1} type="number"
+              className="ms-3 min-h-11 w-24 rounded border border-app-border bg-app-background px-3"
+              aria-invalid={!validServings} aria-describedby="setup-servings-hint" onChange={(event) => update("householdServings", event.target.value)} />
+            <p id="setup-servings-hint" className="mt-2 text-sm text-app-muted-foreground">{t(strings.kitchenPreferences.householdHelp)}</p>
+          </div>
+          <fieldset disabled={busy}>
+            <legend className="font-semibold">{t(copy.mealQuestion)}</legend>
+            <p className="mt-1 text-sm text-app-muted-foreground">{t(copy.mealHelp)}</p>
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">{mealSlots.map((value) => <label key={value} className={setupOption}>
+              <input type="checkbox" className="accent-app-primary" checked={answers.mealSlots.includes(value)} onChange={() => toggle("mealSlots", value)} />{t(copy.mealLabels[value])}
+            </label>)}</div>
+          </fieldset>
+          <fieldset className="mt-5" disabled={busy}>
+            <legend className="font-semibold">{t(copy.priorityQuestion)}</legend>
+            <div className="mt-3 grid gap-3">{weights.map(([key, label]) => <label key={key} className="grid gap-1 text-sm">
+              {t(label)} · {formatNumber(answers[key] * 100, { maximumFractionDigits: 0 })}
+              <input type="range" className="accent-app-primary" min="0" max="1" step="0.01" value={answers[key]} onChange={(event) => update(key, Number(event.target.value))} />
+            </label>)}</div>
+            <p className="mt-3 text-sm text-app-muted-foreground">{t(copy.priorityHelp)}</p>
+          </fieldset>
+        </>}
+        {step === 3 && <div className="space-y-3">
+          <SetupChoices answers={answers} />
+          <div role="status">
+            {currentPreview?.state === "loaded"
+              ? <CandidateCounts counts={currentPreview.counts} />
+              : <p className="text-sm text-app-muted-foreground">{t(currentPreview?.state === "unavailable" ? copy.previewUnavailable : copy.previewLoading)}</p>}
+          </div>
+          {impact && <SavedPlanImpact impact={impact} />}
+          {impactUnavailable && <div className="rounded-lg border border-app-border bg-app-surface-muted p-3">
+            <p role="status" className="text-sm">{t(strings.setupPlanImpact.unavailable)}</p>
+            <button type="button" disabled={busy || stale} className="min-h-11 text-app-primary underline" onClick={() => {
+              setPreview(undefined);
+              setPreviewAttempt((current) => current + 1);
+            }}>{t(strings.setupPlanImpact.retry)}</button>
+          </div>}
+        </div>}
+        {error && <p role="alert" className="mt-5 rounded border border-app-danger bg-app-surface-muted p-3 text-sm">
+          {error}{stale && <button type="button" className="ms-2 min-h-11 underline" onClick={() => window.location.reload()}>{t(strings.kitchenPreferences.reload)}</button>}
+        </p>}
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
+          {step > 0 && <button type="button" className="min-h-11 rounded border border-app-border px-4 disabled:opacity-60"
+            disabled={busy || stale} onClick={() => void persistStep(step - 1)}>{t(copy.back)}</button>}
+          {!savedDocument.setupCompleted && workspaceId && <Link className="inline-flex min-h-11 items-center text-app-primary underline" to={explore}
+            onClick={(event) => {
+              if (busy || (draftHasChanges && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey)) {
+                event.preventDefault();
+                if (!busy && !stale) void persistStep(step, explore);
+              }
+            }}>{t(copy.exploreFirst)}</Link>}
+          {savedDocument.setupCompleted && <button type="button" className="min-h-11 text-app-primary underline"
+            onClick={cancelEdit} disabled={busy || stale}>{t(copy.cancelEdit)}</button>}
+          <button type="button" className="ms-auto min-h-11 rounded bg-app-primary px-4 font-medium text-app-primary-foreground disabled:opacity-60"
+            disabled={busy || !workspaceId || stale || (step >= 2 && !validServings) || (step === 3 && !canApply)}
+            onClick={() => void next()}>{t(status === "saving" ? (step === 3 ? copy.applying : copy.saving) : (actions[step] ?? copy.apply))}</button>
+        </div>
+        {confirmDiscard && <section className="mt-3 rounded border border-app-border bg-app-surface-muted p-3" aria-label={t(copy.discardTitle)}>
+          <p>{t(copy.discardTitle)}</p>
+          <div className="flex flex-wrap gap-3">
+            <button type="button" className="min-h-11 text-app-primary underline" onClick={() => setConfirmDiscard(false)}>{t(copy.keepEditing)}</button>
+            <button type="button" className="min-h-11 text-app-danger underline" disabled={busy || stale} onClick={() => void discardChanges()}>{t(copy.discard)}</button>
+          </div>
+        </section>}
       </div>
     </div>
   </section>;
-}
-
-function enteredAllergies(value: string) {
-  return value.split(",").map((item) => item.trim()).filter(Boolean);
 }

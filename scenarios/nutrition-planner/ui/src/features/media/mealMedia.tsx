@@ -4,7 +4,7 @@ import { getProxyInfo } from "@vrooli/api-base";
 import { ArtworkAppearance, ArtworkKind } from "@vrooli/proto-types/nutrition-planner/v1/artwork/artwork_pb";
 import { Leaf } from "lucide-react";
 import { activeArtworkKey, artworkImageUrl, listActiveArtwork } from "../../api/artwork";
-import { useTheme } from "../../theme/ThemeProvider";
+import { useTheme } from "../../theme/themeContext";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { mealMediaInventory, selectMealMedia, type Appearance, type MealMediaRecord } from "./mealMediaInventory";

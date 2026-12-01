@@ -2,9 +2,9 @@
 
 ## Historical feedback — superseded
 
-This file preserves original operator words and earlier dispositions. Current feedback belongs to [goal/FEEDBACK.md](goal/FEEDBACK.md), with the existing orchestrator carrying assigned instructions into admitted [epochs](goal/epochs/). [GOAL](goal/GOAL.md) and [ACCEPTANCE](goal/ACCEPTANCE.md) retain current delivery authority. Import unresolved assigned entries verbatim with their source; this supersession does not resolve or withdraw any original instruction.
+This file preserves original operator words and earlier dispositions. The [delivery archive](REDESIGN_LEDGER.md#retired-delivery-records) identifies where to recover the former commission’s feedback. Preserve unresolved assigned entries verbatim with their source.
 
-The rules below document the historical convergence process, not a second live feedback queue. Preserve the original entries and their evidence; do not append new active-team instructions here.
+The rules and entries below document the historical convergence process.
 
 ## Rules
 

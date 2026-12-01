@@ -1,7 +1,11 @@
+import { strings } from "../../consts/strings";
+import { i18n, useTranslation } from "../../i18n";
 import { useState } from "react";
 import { applyRecipesImport, previewRecipesImport, type LegacyPrototypeReview } from "../../api/portability";
 import { ensureWorkspace } from "../../api/workspace";
 import { LegacyPlanPlacement } from "./LegacyPlanPlacement";
+
+const copy = strings.transfer.legacy;
 
 interface LegacyWeekTemplate {
   format: "legacy.prototype.week-template";
@@ -33,6 +37,8 @@ interface LegacyImportProps {
 }
 
 export function LegacyImport({ busy, setBusy, onApplied, saveText }: LegacyImportProps) {
+  const { t } = useTranslation();
+  const assertionValue = (value: string) => value === "unknown" ? t(copy.unknown).toLocaleLowerCase() : value;
   const [staged, setStaged] = useState<StagedImport>();
   const [template, setTemplate] = useState<LegacyWeekTemplate>();
   const [placementWorkspace, setPlacementWorkspace] = useState("");
@@ -51,7 +57,7 @@ export function LegacyImport({ busy, setBusy, onApplied, saveText }: LegacyImpor
     setApplied(false);
     try {
       const workspace = await ensureWorkspace({ fresh: true });
-      if (file.size > 2 * 1024 * 1024) throw new Error("Choose a legacy JSON file smaller than 2 MB.");
+      if (file.size > 2 * 1024 * 1024) throw new Error(t(copy.fileTooLarge));
       const contentJson = await file.text();
       const savedTemplate = readTemplate(contentJson);
       if (savedTemplate) {
@@ -61,11 +67,11 @@ export function LegacyImport({ busy, setBusy, onApplied, saveText }: LegacyImpor
       }
       const preview = await previewRecipesImport({ workspaceId: workspace.id, contentJson, legacyPrototype: true });
       if (!preview.valid || !preview.legacyReview) {
-        setErrors(preview.errors.length ? preview.errors : ["The prototype file could not be reviewed."]);
+        setErrors(preview.errors.length ? preview.errors : [t(copy.reviewFailed)]);
         return;
       }
       const reviewedTemplate = preview.legacyReview.weekTemplateJson ? readTemplate(preview.legacyReview.weekTemplateJson) : undefined;
-      if (preview.legacyReview.weekTemplateJson && !reviewedTemplate) throw new Error("The prototype week could not be reviewed.");
+      if (preview.legacyReview.weekTemplateJson && !reviewedTemplate) throw new Error(t(copy.weekReviewFailed));
       setStaged({
         contentJson, workspaceId: workspace.id, workspaceRevision: workspace.revision,
         review: preview.legacyReview, conflictCount: preview.conflictCount,
@@ -73,7 +79,7 @@ export function LegacyImport({ busy, setBusy, onApplied, saveText }: LegacyImpor
       });
       setTemplate(reviewedTemplate);
     } catch (error) {
-      setErrors([error instanceof Error ? error.message : "The prototype file could not be reviewed."]);
+      setErrors([error instanceof Error ? error.message : t(copy.reviewFailed)]);
     } finally {
       setBusy(false);
     }
@@ -95,11 +101,10 @@ export function LegacyImport({ busy, setBusy, onApplied, saveText }: LegacyImpor
         setPlacementWorkspace(staged.workspaceId);
       }
       setApplied(true);
-      const noun = result.recipesApplied === 1 ? "recipe draft" : "recipe drafts";
-      setNotice(`${result.recipesApplied} ${noun} added. ${result.recipesSkipped} skipped.`);
+      setNotice(t(result.recipesApplied === 1 ? copy.appliedSingle : copy.appliedMultiple, { added: result.recipesApplied, skipped: result.recipesSkipped }));
       onApplied(staged.workspaceId, result.workspaceRevision);
     } catch (error) {
-      setErrors([error instanceof Error ? error.message : "The prototype drafts could not be added."]);
+      setErrors([error instanceof Error ? error.message : t(copy.applyFailed)]);
     } finally {
       setBusy(false);
     }
@@ -107,10 +112,10 @@ export function LegacyImport({ busy, setBusy, onApplied, saveText }: LegacyImpor
 
   return <section className="space-y-4 rounded-lg border border-app-border bg-app-surface p-5" aria-labelledby="legacy-import-heading">
     <div className="space-y-1">
-      <h2 id="legacy-import-heading" tabIndex={-1} className="scroll-mt-20 font-semibold">Import from the earlier prototype</h2>
-      <p className="text-sm text-app-muted-foreground">Bring over recipe drafts and review the original estimates. You can also reopen a downloaded week template here.</p>
+      <h2 id="legacy-import-heading" tabIndex={-1} className="scroll-mt-20 font-semibold">{t(copy.title)}</h2>
+      <p className="text-sm text-app-muted-foreground">{t(copy.description)}</p>
     </div>
-    <label className="block text-sm font-medium" htmlFor="legacy-import-file">Choose a legacy prototype JSON file</label>
+    <label className="block text-sm font-medium" htmlFor="legacy-import-file">{t(copy.chooseFile)}</label>
     <input id="legacy-import-file" className="block min-h-11 max-w-full" type="file" accept="application/json,.json" disabled={busy} onChange={(event) => {
       const file = event.currentTarget.files?.[0];
       event.currentTarget.value = "";
@@ -118,24 +123,24 @@ export function LegacyImport({ busy, setBusy, onApplied, saveText }: LegacyImpor
     }} />
     {staged && <>
       <div className="space-y-2 rounded-md border border-app-border bg-app-surface-muted p-4">
-        <h3 className="font-medium">Review prototype data</h3>
-        <ul className="list-disc space-y-1 pl-5 text-sm text-app-muted-foreground">
+        <h3 className="font-medium">{t(copy.review)}</h3>
+        <ul className="list-disc space-y-1 ps-5 text-sm text-app-muted-foreground">
           {staged.review.warnings.map((warning, index) => <li key={index}>{warning}</li>)}
-          {staged.conflictCount > 0 && <li>{staged.conflictCount} recipes share IDs with existing recipes. Incoming drafts will be added as copies.</li>}
+          {staged.conflictCount > 0 && <li>{t(copy.conflicts, { conflicts: staged.conflictCount })}</li>}
         </ul>
       </div>
       {staged.review.recipes.length > 0 && <details className="rounded-md border border-app-border p-4">
-        <summary className="cursor-pointer font-medium">Original values for {staged.review.recipes.length} {staged.review.recipes.length === 1 ? "recipe" : "recipes"}</summary>
+        <summary className="cursor-pointer font-medium">{t(staged.review.recipes.length === 1 ? copy.recipeValuesSingle : copy.recipeValuesMultiple, { recipes: staged.review.recipes.length })}</summary>
         <ul className="mt-3 space-y-3 text-sm">
           {staged.review.recipes.map((item) => <li className="border-t border-app-border pt-3" key={item.id}>
-            <h4 className="font-medium">{item.name}{item.sample && " · Sample recipe"}</h4>
+            <h4 className="font-medium">{item.sample ? t(copy.sampleRecipe, { name: item.name }) : item.name}</h4>
             <dl className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 text-app-muted-foreground">
-              <dt>Prototype reviewed flag</dt><dd>{item.reviewed === undefined ? "Unknown" : item.reviewed ? "Yes" : "No"}</dd>
-              <dt>Servings</dt><dd>{item.servings}</dd>
-              <dt>Calories per serving</dt><dd>{item.caloriesPerServing}</dd>
-              <dt>Protein per serving (g)</dt><dd>{item.proteinPerServing}</dd>
-              <dt>Cost per serving (currency unknown)</dt><dd>{item.costPerServing}</dd>
-              <dt>Effort (minutes, basis unknown)</dt><dd>{item.effortMinutes}</dd>
+              <dt>{t(copy.reviewedFlag)}</dt><dd>{item.reviewed === undefined ? t(copy.unknown) : item.reviewed ? t(copy.yes) : t(copy.no)}</dd>
+              <dt>{t(copy.servings)}</dt><dd>{assertionValue(item.servings)}</dd>
+              <dt>{t(copy.calories)}</dt><dd>{assertionValue(item.caloriesPerServing)}</dd>
+              <dt>{t(copy.protein)}</dt><dd>{assertionValue(item.proteinPerServing)}</dd>
+              <dt>{t(copy.cost)}</dt><dd>{assertionValue(item.costPerServing)}</dd>
+              <dt>{t(copy.effort)}</dt><dd>{assertionValue(item.effortMinutes)}</dd>
             </dl>
           </li>)}
         </ul>
@@ -145,10 +150,10 @@ export function LegacyImport({ busy, setBusy, onApplied, saveText }: LegacyImpor
       onDownload={() => saveText("nooch-legacy-week-template.json", JSON.stringify(template, null, 2), "application/json")} />}
     {staged && staged.review.recipes.length > 0 && !applied && <button type="button"
         className="min-h-11 rounded bg-app-primary px-4 font-medium text-app-primary-foreground disabled:opacity-50"
-        onClick={() => void apply()} disabled={busy}>Add reviewed recipe drafts</button>}
+        onClick={() => void apply()} disabled={busy}>{t(copy.addDrafts)}</button>}
     {template && placementWorkspace && template.plan.some(Boolean) && <LegacyPlanPlacement
       workspaceId={placementWorkspace} plan={template.plan} names={new Map(Object.entries(template.recipeNames))} busy={busy} setBusy={setBusy} />}
-    {errors.length > 0 && <ul role="alert" className="list-disc space-y-1 pl-5 text-sm text-app-danger">
+    {errors.length > 0 && <ul role="alert" className="list-disc space-y-1 ps-5 text-sm text-app-danger">
       {errors.map((error) => <li key={error}>{error}</li>)}
     </ul>}
     {notice && <p role="status" className="text-sm text-app-muted-foreground">{notice}</p>}
@@ -156,20 +161,21 @@ export function LegacyImport({ busy, setBusy, onApplied, saveText }: LegacyImpor
 }
 
 function WeekTemplate({ template, disabled, onDownload }: { template: LegacyWeekTemplate; disabled: boolean; onDownload: () => void }) {
+  const { t } = useTranslation();
   const { plan, completed, checked, profile, recipeNames } = template;
   return <div className="space-y-3 rounded-md border border-app-border p-4">
-    <h3 className="font-medium">Undated week template</h3>
+    <h3 className="font-medium">{t(copy.template)}</h3>
     <ol className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
       {plan.map((id, index) => <li key={index} className="rounded bg-app-surface-muted p-2">
-        <span className="block text-app-muted-foreground">Day {index + 1}</span>
-        <span>{id ? recipeName(recipeNames, id) ?? id : "Open"}</span>
-        {completed.includes(index) && <small className="block text-app-muted-foreground">Marked complete in prototype</small>}
+        <span className="block text-app-muted-foreground">{t(copy.templateDay, { day: index + 1 })}</span>
+        <span>{id ? recipeName(recipeNames, id) ?? id : t(copy.openDay)}</span>
+        {completed.includes(index) && <small className="block text-app-muted-foreground">{t(copy.completed)}</small>}
       </li>)}
     </ol>
-    {checked.length > 0 && <p className="text-sm text-app-muted-foreground">Prototype grocery checks: {checked.join(", ")}</p>}
-    {profile?.diet && <p className="text-sm text-app-muted-foreground">Prototype diet: {profile.diet}{profile.suggestedPreset && ` · Suggested preset: ${profile.suggestedPreset}`}</p>}
-    {profile?.appliances?.length ? <p className="text-sm text-app-muted-foreground">Prototype appliances: {profile.appliances.join(", ")}</p> : null}
-    <button type="button" className="min-h-11 rounded border border-app-border px-4" onClick={onDownload} disabled={disabled}>Download undated week template</button>
+    {checked.length > 0 && <p className="text-sm text-app-muted-foreground">{t(copy.checkedGroceries, { items: checked.join(", ") })}</p>}
+    {profile?.diet && <p className="text-sm text-app-muted-foreground">{profile.suggestedPreset ? t(copy.dietWithPreset, { diet: profile.diet, preset: profile.suggestedPreset }) : t(copy.diet, { diet: profile.diet })}</p>}
+    {profile?.appliances?.length ? <p className="text-sm text-app-muted-foreground">{t(copy.appliances, { appliances: profile.appliances.join(", ") })}</p> : null}
+    <button type="button" className="min-h-11 rounded border border-app-border px-4" onClick={onDownload} disabled={disabled}>{t(copy.downloadTemplate)}</button>
   </div>;
 }
 
@@ -195,7 +201,7 @@ function readTemplate(content: string): LegacyWeekTemplate | undefined {
   }
   if (!result || typeof result !== "object" || !("format" in result) || result.format !== "legacy.prototype.week-template") return;
   if (isWeekTemplate(result)) return result;
-  throw new Error("The saved week template is malformed. Choose a template downloaded from Nooch.");
+  throw new Error(i18n.t(copy.invalidTemplate));
 }
 
 function isWeekTemplate(value: object): value is LegacyWeekTemplate {

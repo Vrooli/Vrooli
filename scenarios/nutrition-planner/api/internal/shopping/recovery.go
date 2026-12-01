@@ -30,18 +30,88 @@ func invalidPurchase(format string, args ...any) error {
 }
 
 func (r *sqliteRepository) LatestPurchaseReview(ctx context.Context, workspaceID string) (*RecordedReview, error) {
+	return r.readPurchaseReview(ctx, workspaceID, "")
+}
+
+func (r *sqliteRepository) PurchaseReview(ctx context.Context, workspaceID, reviewID string) (*RecordedReview, error) {
+	if reviewID == "" {
+		return nil, invalidPurchase("review id is required")
+	}
+	return r.readPurchaseReview(ctx, workspaceID, reviewID)
+}
+
+const purchaseReviewSelect = `SELECT r.review_id,r.created_at,COALESCE(c.created_at,''),COALESCE(c.replacement_review_id,'')
+	FROM shopping_purchase_reviews r
+	LEFT JOIN shopping_purchase_recoveries c USING(workspace_id,review_id)
+	WHERE r.workspace_id=?`
+
+const purchaseReviewHistoryPageSize = 12
+
+func (r *sqliteRepository) ListPurchaseReviews(ctx context.Context, workspaceID, beforeReviewID string) ([]RecordedReview, string, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, "", err
+	}
+	defer tx.Rollback()
+	query := purchaseReviewSelect
+	args := []any{workspaceID}
+	if beforeReviewID != "" {
+		// Keep the same tie-break as the latest receipt read. Restored receipts
+		// and corrections can share a timestamp with another purchase.
+		query += ` AND (RTRIM(r.created_at,'Z'),r.rowid) <
+			(SELECT RTRIM(created_at,'Z'),rowid FROM shopping_purchase_reviews WHERE workspace_id=? AND review_id=?)`
+		args = append(args, workspaceID, beforeReviewID)
+	}
+	query += ` ORDER BY RTRIM(r.created_at,'Z') DESC,r.rowid DESC LIMIT ?`
+	rows, err := tx.QueryContext(ctx, query, append(args, purchaseReviewHistoryPageSize+1)...)
+	if err != nil {
+		return nil, "", err
+	}
+	var reviews []RecordedReview
+	for rows.Next() {
+		var review RecordedReview
+		if err := rows.Scan(&review.ID, &review.CreatedAt, &review.RecoveredAt, &review.ReplacementReviewID); err != nil {
+			rows.Close()
+			return nil, "", err
+		}
+		reviews = append(reviews, review)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, "", err
+	}
+	if err := rows.Close(); err != nil {
+		return nil, "", err
+	}
+	next := ""
+	if len(reviews) > purchaseReviewHistoryPageSize {
+		reviews = reviews[:purchaseReviewHistoryPageSize]
+		next = reviews[len(reviews)-1].ID
+	}
+	for i := range reviews {
+		review := &reviews[i]
+		review.Lines, err = readPurchaseLines(ctx, tx, workspaceID, review.ID)
+		if err != nil {
+			return nil, "", err
+		}
+	}
+	return reviews, next, tx.Commit()
+}
+
+func (r *sqliteRepository) readPurchaseReview(ctx context.Context, workspaceID, reviewID string) (*RecordedReview, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
 	var review RecordedReview
-	err = tx.QueryRowContext(ctx, `
-		SELECT r.review_id,r.created_at
-		FROM shopping_purchase_reviews r
-		LEFT JOIN shopping_purchase_recoveries c USING(workspace_id,review_id)
-		WHERE r.workspace_id=? AND c.review_id IS NULL
-		ORDER BY RTRIM(r.created_at,'Z') DESC, r.rowid DESC LIMIT 1`, workspaceID).Scan(&review.ID, &review.CreatedAt)
+	query := purchaseReviewSelect + ` AND c.review_id IS NULL ORDER BY RTRIM(r.created_at,'Z') DESC, r.rowid DESC LIMIT 1`
+	args := []any{workspaceID}
+	if reviewID != "" {
+		query = purchaseReviewSelect + ` AND r.review_id=?`
+		args = []any{workspaceID, reviewID}
+	}
+	err = tx.QueryRowContext(ctx, query, args...).Scan(&review.ID, &review.CreatedAt, &review.RecoveredAt, &review.ReplacementReviewID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -52,11 +122,13 @@ func (r *sqliteRepository) LatestPurchaseReview(ctx context.Context, workspaceID
 	if err != nil {
 		return nil, err
 	}
-	err = checkOriginalPurchaseStock(ctx, tx, workspaceID, review.ID, review.Lines)
-	if err != nil && !errors.Is(err, ErrMissingPurchaseStock) {
-		return nil, err
+	if review.RecoveredAt == "" {
+		err = checkOriginalPurchaseStock(ctx, tx, workspaceID, review.ID, review.Lines)
+		if err != nil && !errors.Is(err, ErrMissingPurchaseStock) {
+			return nil, err
+		}
+		review.RecoveryAvailable = err == nil
 	}
-	review.RecoveryAvailable = err == nil
 	return &review, tx.Commit()
 }
 
@@ -72,13 +144,17 @@ func (r *sqliteRepository) RecoverPurchase(ctx context.Context, workspaceID, rev
 		return invalidPurchase("Corrected purchase details require a replacement review ID.")
 	case replacementID != "":
 		var err error
+		replacement = append([]PurchaseLine(nil), replacement...)
+		for i := range replacement {
+			replacement[i].PickupID = ""
+		}
 		replacement, replacementHash, err = canonicalPurchase(replacement)
 		if err != nil {
 			return err
 		}
 	}
 
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := r.beginPurchaseMutation(ctx)
 	if err != nil {
 		return err
 	}
@@ -137,7 +213,7 @@ func (r *sqliteRepository) RecoverPurchase(ctx context.Context, workspaceID, rev
 		}
 	}
 	for _, line := range original {
-		if line.Omitted || IsManualKey(line.Key) {
+		if line.Omitted || line.PurchaseOnly || IsManualKey(line.Key) {
 			continue
 		}
 		originalID := purchaseEventID(reviewID, line.Key)
@@ -156,8 +232,9 @@ func reversalEventID(originalEventID string) string {
 }
 
 func readPurchaseLines(ctx context.Context, tx *sql.Tx, workspaceID, reviewID string) ([]PurchaseLine, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT l.line_key,l.item_id,l.amount,l.unit,l.price,l.omitted,COALESCE(m.label,'')
+	rows, err := tx.QueryContext(ctx, `SELECT l.line_key,l.item_id,l.amount,l.unit,l.price,l.omitted,COALESCE(d.label,m.label,''),COALESCE(d.pickup_id,''),COALESCE(d.purchase_only,0)
 		FROM shopping_purchase_review_lines l LEFT JOIN shopping_manual_items m USING(workspace_id,line_key)
+		LEFT JOIN shopping_purchase_line_details d USING(workspace_id,review_id,line_key)
 		WHERE l.workspace_id=? AND l.review_id=? ORDER BY l.line_key`, workspaceID, reviewID)
 	if err != nil {
 		return nil, err
@@ -167,7 +244,7 @@ func readPurchaseLines(ctx context.Context, tx *sql.Tx, workspaceID, reviewID st
 	for rows.Next() {
 		var line PurchaseLine
 		var amount string
-		if err := rows.Scan(&line.Key, &line.ItemID, &amount, &line.Unit, &line.Price, &line.Omitted, &line.Label); err != nil {
+		if err := rows.Scan(&line.Key, &line.ItemID, &amount, &line.Unit, &line.Price, &line.Omitted, &line.Label, &line.PickupID, &line.PurchaseOnly); err != nil {
 			return nil, err
 		}
 		line.Amount = decimalx.Unknown
@@ -187,7 +264,7 @@ func checkOriginalPurchaseStock(ctx context.Context, tx *sql.Tx, workspaceID, re
 		return ErrMissingPurchaseStock
 	}
 	for _, line := range original {
-		if line.Omitted || IsManualKey(line.Key) {
+		if line.Omitted || line.PurchaseOnly || IsManualKey(line.Key) {
 			continue
 		}
 		var exists bool
@@ -215,6 +292,10 @@ func validateReplacement(original, replacement []PurchaseLine) error {
 		if row.Key != replacement[i].Key || row.ItemID != replacement[i].ItemID {
 			return invalidPurchase("Corrected details must use the same grocery rows as the recorded receipt.")
 		}
+		if row.PurchaseOnly != replacement[i].PurchaseOnly && !replacement[i].Omitted {
+			return invalidPurchase("Keep the same Kitchen stock choice as the recorded receipt.")
+		}
+		replacement[i].Label = row.Label
 	}
 	return nil
 }
@@ -227,7 +308,7 @@ func checkRecoveryBalance(ctx context.Context, tx *sql.Tx, workspaceID string, o
 	delta := map[stockUnit]decimalx.Decimal{}
 	var affected []stockUnit
 	for _, row := range original {
-		if row.Omitted || IsManualKey(row.Key) {
+		if row.Omitted || row.PurchaseOnly || IsManualKey(row.Key) {
 			continue
 		}
 		key := stockUnit{row.ItemID, row.Unit}
@@ -240,7 +321,7 @@ func checkRecoveryBalance(ctx context.Context, tx *sql.Tx, workspaceID string, o
 	}
 	for _, row := range replacement {
 		key := stockUnit{row.ItemID, row.Unit}
-		if current, exists := delta[key]; exists && !row.Omitted {
+		if current, exists := delta[key]; exists && !row.Omitted && !row.PurchaseOnly {
 			delta[key], _ = decimalx.Add(current, row.Amount)
 		}
 	}

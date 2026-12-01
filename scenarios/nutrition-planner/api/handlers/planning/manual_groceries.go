@@ -64,5 +64,7 @@ func shoppingLineMessage(line shopping.Line) *v1.ShoppingLine {
 		Checked: line.Checked, HaveThis: line.HaveThis, ActualQuantity: line.ActualQuantity, ActualUnit: line.ActualUnit,
 		ActualPrice: line.ActualPrice, PurchaseOmitted: line.PurchaseOmitted, Manual: line.Manual,
 		Aisle: line.Aisle, ManualFulfilled: line.ManualFulfilled, ManualRemoved: line.ManualRemoved,
+		Pickup: pickupMessage(line.Pickup), RemainingToPickUp: line.RemainingToPickUp,
+		PickupUnit: line.Unit, PickupAmount: line.PickupAmount,
 	}
 }

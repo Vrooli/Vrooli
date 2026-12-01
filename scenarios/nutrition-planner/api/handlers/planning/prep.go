@@ -110,22 +110,18 @@ func (h *connectHandler) validateNewBatches(ctx context.Context, workspaceID str
 	if err != nil {
 		return err
 	}
+	previousYields, _ := internal.BatchYields(before.Occurrences)
 	for _, source := range sources {
-		item := items[source.RecipeVersion()]
-		capacity, err := decimalx.Parse(item.Recipe.CanonicalYield)
-		within, compareErr := decimalx.Compare(yields[source.Key()], capacity)
-		if err != nil || compareErr != nil || within > 0 {
-			return fmt.Errorf("%s %s exceeds this recipe's documented batch yield", source.Date, source.Key().Slot)
-		}
-		eligible := false
-		for _, method := range item.Methods {
-			if method.Batchable && method.ReheatMinutes != nil && *method.ReheatMinutes >= 0 {
-				eligible = true
-				break
+		amount := yields[source.Key()]
+		// A reduction may reconcile actual stock after the kitchen changes.
+		if previous[source.Key()].RecipeVersion() == source.RecipeVersion() {
+			if comparison, err := decimalx.Compare(amount, previousYields[source.Key()]); err == nil && comparison < 0 {
+				continue
 			}
 		}
-		if !eligible {
-			return fmt.Errorf("%s %s has no compatible batch method with a reheating or serving estimate", source.Date, source.Key().Slot)
+		item := items[source.RecipeVersion()]
+		if item.BatchMethod(amount) == nil {
+			return fmt.Errorf("%s %s has no compatible batch method documented to prepare %s portions in one run and serve them later", source.Date, source.Key().Slot, amount)
 		}
 	}
 	return nil

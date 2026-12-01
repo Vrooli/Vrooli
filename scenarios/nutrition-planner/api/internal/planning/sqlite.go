@@ -10,6 +10,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/schedule"
 )
 
@@ -24,6 +25,13 @@ type Repository interface {
 	Apply(context.Context, string, int64, string) (int64, error)
 	AppliedRevision(context.Context, string, int64, string) (int64, bool, error)
 	Get(context.Context, string) (int64, string, error)
+}
+
+// GuardedApplyRepository checks a cross-domain precondition under the same
+// write transaction as the plan change. The guard must use the supplied
+// executor for its reads so another writer cannot intervene before commit.
+type GuardedApplyRepository interface {
+	ApplyWithGuard(context.Context, string, int64, string, func(context.Context, database.SQLExecutor) error) (int64, error)
 }
 
 type sqliteRepository struct {
@@ -62,118 +70,158 @@ func (r *sqliteRepository) Get(ctx context.Context, id string) (int64, string, e
 }
 
 func (r *sqliteRepository) Apply(ctx context.Context, id string, expected int64, raw string) (int64, error) {
+	return r.ApplyWithGuard(ctx, id, expected, raw, nil)
+}
+
+func (r *sqliteRepository) ApplyWithGuard(ctx context.Context, id string, expected int64, raw string, guard func(context.Context, database.SQLExecutor) error) (int64, error) {
+	revision, _, err := r.apply(ctx, id, expected, raw, guard, nil)
+	return revision, err
+}
+
+func (r *sqliteRepository) apply(ctx context.Context, id string, expected int64, raw string, guard func(context.Context, database.SQLExecutor) error, undoEvidence *string) (int64, string, error) {
 	var draft Draft
 	if err := json.Unmarshal([]byte(raw), &draft); err != nil {
-		return 0, fmt.Errorf("invalid plan draft: %w", err)
+		return 0, "", fmt.Errorf("invalid plan draft: %w", err)
 	}
 	canonicalizeDraft(&draft)
 	if err := ValidateHouseholdQuantities(draft.Occurrences); err != nil {
-		return 0, err
+		return 0, "", err
 	}
-	canonical, err := json.Marshal(draft)
+	payloadHash, err := draftPayloadHash(draft)
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
-	payloadHash := fmt.Sprintf("%x", sha256.Sum256(canonical))
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
 	defer tx.Rollback()
 	var receiptRevision int64
 	err = tx.QueryRowContext(ctx, `SELECT applied_revision FROM plan_apply_receipts WHERE workspace_id=? AND expected_revision=? AND payload_hash=?`, id, expected, payloadHash).Scan(&receiptRevision)
 	if err == nil {
-		return receiptRevision, tx.Commit()
+		if undoEvidence == nil {
+			return receiptRevision, "", tx.Commit()
+		}
+		undoID, err := undoIDForRevision(ctx, tx, id, receiptRevision)
+		if err != nil {
+			return 0, "", err
+		}
+		return receiptRevision, undoID, tx.Commit()
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
-		return 0, err
+		return 0, "", err
 	}
 	current, actual, err := readDraft(ctx, tx, id)
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
 	if actual != expected {
-		return 0, ErrStaleInputs{id, expected, actual}
+		return 0, "", ErrStaleInputs{id, expected, actual}
 	}
-	touched := make(map[string]struct{}, len(draft.Occurrences)+len(draft.Unresolved))
-	for _, occurrence := range draft.Occurrences {
-		touched[occurrence.Date] = struct{}{}
+	after, err := mergePlanRange(current, draft)
+	if err != nil {
+		return 0, "", err
 	}
-	for _, unresolved := range draft.Unresolved {
-		touched[unresolved.Date] = struct{}{}
+	change, err := describePlanChange(current, after)
+	if err != nil {
+		return 0, "", err
 	}
-	if len(touched) == 0 {
-		return 0, errors.New("plan draft must include an occurrence or an unresolved date")
+	if undoEvidence != nil && len(change.changed) == 0 {
+		return 0, "", errors.New("a swap undo requires a changed meal or gap")
 	}
-	if _, err := BatchYields(MergeOccurrences(current, draft)); err != nil {
-		return 0, err
+	if err := r.writePlanChange(ctx, tx, id, actual, after, change, guard); err != nil {
+		return 0, "", err
 	}
 	next := expected + 1
+	if _, err := tx.ExecContext(ctx, `INSERT INTO plan_apply_receipts(workspace_id,expected_revision,payload_hash,applied_revision) VALUES(?,?,?,?)`, id, expected, payloadHash, next); err != nil {
+		return 0, "", err
+	}
+	var undoID string
+	if undoEvidence != nil {
+		undoID, err = writeUndoReceipt(ctx, tx, id, next, current, change.affected, *undoEvidence)
+		if err != nil {
+			return 0, "", err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, "", err
+	}
+	return next, undoID, nil
+}
+
+func (r *sqliteRepository) writePlanChange(ctx context.Context, tx *sql.Tx, id string, revision int64, draft Draft, change planChange, guard func(context.Context, database.SQLExecutor) error) error {
+	next := revision + 1
 	updated := r.clock.Now().UTC().Format(time.RFC3339Nano)
+	metadataJSON, err := marshalPlanMetadata(draft)
+	if err != nil {
+		return err
+	}
+	unresolvedJSON, err := json.Marshal(draft.Unresolved)
+	if err != nil {
+		return err
+	}
+	if revision == 0 {
+		_, err = tx.ExecContext(ctx, `INSERT INTO plan_state(workspace_id,revision,metadata_json,unresolved_json,updated_at) VALUES(?,?,?,?,?)`, id, next, string(metadataJSON), string(unresolvedJSON), updated)
+	} else {
+		result, updateErr := tx.ExecContext(ctx, `UPDATE plan_state SET revision=?,metadata_json=?,unresolved_json=?,updated_at=? WHERE workspace_id=? AND revision=?`, next, string(metadataJSON), string(unresolvedJSON), updated, id, revision)
+		if updateErr != nil {
+			return updateErr
+		}
+		count, countErr := result.RowsAffected()
+		if countErr != nil {
+			return countErr
+		}
+		if count != 1 {
+			return ErrStaleInputs{id, revision, revision}
+		}
+	}
+	if err != nil {
+		return err
+	}
+	if guard != nil {
+		if err := guard(ctx, tx); err != nil {
+			return err
+		}
+	}
+	occurrences := make([]Occurrence, 0, len(change.changed))
+	for _, key := range change.changed {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM plan_leftover_links WHERE workspace_id=? AND date=? AND slot_name=?`, id, key.Date, key.Slot); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM plan_occurrences WHERE workspace_id=? AND date=? AND slot_name=?`, id, key.Date, key.Slot); err != nil {
+			return err
+		}
+		if occurrence, ok := change.after[key]; ok {
+			occurrences = append(occurrences, occurrence)
+		}
+	}
+	if err := writeOccurrences(ctx, tx, id, occurrences); err != nil {
+		return err
+	}
+	if err := writeLeftoverLinks(ctx, tx, id, occurrences); err != nil {
+		return err
+	}
+	for _, key := range change.affected {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO plan_slot_revisions(workspace_id,date,slot_name,revision) VALUES(?,?,?,?) ON CONFLICT(workspace_id,date,slot_name) DO UPDATE SET revision=excluded.revision`, id, key.Date, key.Slot, next); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func marshalPlanMetadata(draft Draft) ([]byte, error) {
 	metadata := draft.WithoutImpactReferences()
 	metadata.Occurrences = nil
 	metadata.Unresolved = nil
-	metadataJSON, err := json.Marshal(metadata)
+	return json.Marshal(metadata)
+}
+
+func draftPayloadHash(draft Draft) (string, error) {
+	canonical, err := json.Marshal(draft)
 	if err != nil {
-		return 0, err
+		return "", err
 	}
-	mergedUnresolved := make([]Unresolved, 0, len(current.Unresolved)+len(draft.Unresolved))
-	for _, unresolved := range current.Unresolved {
-		if _, replace := touched[unresolved.Date]; !replace {
-			mergedUnresolved = append(mergedUnresolved, unresolved)
-		}
-	}
-	mergedUnresolved = append(mergedUnresolved, draft.Unresolved...)
-	unresolvedJSON, err := json.Marshal(mergedUnresolved)
-	if err != nil {
-		return 0, err
-	}
-	if actual == 0 {
-		_, err = tx.ExecContext(ctx, `INSERT INTO plan_state(workspace_id,revision,metadata_json,unresolved_json,updated_at) VALUES(?,?,?,?,?)`, id, next, string(metadataJSON), string(unresolvedJSON), updated)
-	} else {
-		result, updateErr := tx.ExecContext(ctx, `UPDATE plan_state SET revision=?,metadata_json=?,unresolved_json=?,updated_at=? WHERE workspace_id=? AND revision=?`, next, string(metadataJSON), string(unresolvedJSON), updated, id, expected)
-		err = updateErr
-		if err == nil {
-			var count int64
-			count, err = result.RowsAffected()
-			if err == nil && count != 1 {
-				return 0, ErrStaleInputs{id, expected, actual}
-			}
-		}
-	}
-	if err != nil {
-		return 0, err
-	}
-	for date := range touched {
-		if _, err = tx.ExecContext(ctx, `DELETE FROM plan_leftover_links WHERE workspace_id=? AND date=?`, id, date); err != nil {
-			return 0, err
-		}
-		if _, err = tx.ExecContext(ctx, `DELETE FROM plan_occurrences WHERE workspace_id=? AND date=?`, id, date); err != nil {
-			return 0, err
-		}
-	}
-	for _, occurrence := range draft.Occurrences {
-		if occurrence.SlotName == "" {
-			occurrence.SlotName = "meal"
-		}
-		locked := 0
-		if occurrence.Locked {
-			locked = 1
-		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO plan_occurrences(workspace_id,date,slot_name,mode,quantity,household_quantity,recipe_id,recipe_revision,recipe_name,reason,locked,user_selected) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, id, occurrence.Date, occurrence.SlotName, occurrence.Mode, occurrence.Quantity, occurrence.HouseholdQuantity, occurrence.RecipeID, occurrence.RecipeRevision, occurrence.RecipeName, occurrence.Reason, locked, occurrence.UserSelected); err != nil {
-			return 0, err
-		}
-	}
-	if err = writeLeftoverLinks(ctx, tx, id, draft.Occurrences); err != nil {
-		return 0, err
-	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO plan_apply_receipts(workspace_id,expected_revision,payload_hash,applied_revision) VALUES(?,?,?,?)`, id, expected, payloadHash, next); err != nil {
-		return 0, err
-	}
-	if err := tx.Commit(); err != nil {
-		return 0, err
-	}
-	return next, nil
+	return fmt.Sprintf("%x", sha256.Sum256(canonical)), nil
 }
 
 // AppliedRevision reports the committed revision for an exact prior request.
@@ -188,11 +236,10 @@ func (r *sqliteRepository) AppliedRevision(ctx context.Context, id string, expec
 		return 0, false, nil
 	}
 	canonicalizeDraft(&draft)
-	canonical, err := json.Marshal(draft)
+	payloadHash, err := draftPayloadHash(draft)
 	if err != nil {
 		return 0, false, err
 	}
-	payloadHash := fmt.Sprintf("%x", sha256.Sum256(canonical))
 	var revision int64
 	err = r.db.QueryRowContext(ctx, `SELECT applied_revision FROM plan_apply_receipts WHERE workspace_id=? AND expected_revision=? AND payload_hash=?`, id, expected, payloadHash).Scan(&revision)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -305,10 +352,7 @@ func ReplacePlanTx(ctx context.Context, tx *sql.Tx, workspaceID string, revision
 	if _, err := BatchYields(draft.Occurrences); err != nil {
 		return err
 	}
-	metadata := draft.WithoutImpactReferences()
-	metadata.Occurrences = nil
-	metadata.Unresolved = nil
-	metadataJSON, err := json.Marshal(metadata)
+	metadataJSON, err := marshalPlanMetadata(draft)
 	if err != nil {
 		return err
 	}
@@ -322,14 +366,8 @@ func ReplacePlanTx(ctx context.Context, tx *sql.Tx, workspaceID string, revision
 	if _, err := tx.ExecContext(ctx, `DELETE FROM plan_occurrences WHERE workspace_id=?`, workspaceID); err != nil {
 		return err
 	}
-	for _, occurrence := range draft.Occurrences {
-		locked := 0
-		if occurrence.Locked {
-			locked = 1
-		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO plan_occurrences(workspace_id,date,slot_name,mode,quantity,household_quantity,recipe_id,recipe_revision,recipe_name,reason,locked,user_selected) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, workspaceID, occurrence.Date, occurrence.SlotName, occurrence.Mode, occurrence.Quantity, occurrence.HouseholdQuantity, occurrence.RecipeID, occurrence.RecipeRevision, occurrence.RecipeName, occurrence.Reason, locked, occurrence.UserSelected); err != nil {
-			return err
-		}
+	if err := writeOccurrences(ctx, tx, workspaceID, draft.Occurrences); err != nil {
+		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM plan_leftover_links WHERE workspace_id=?`, workspaceID); err != nil {
 		return err
@@ -337,8 +375,7 @@ func ReplacePlanTx(ctx context.Context, tx *sql.Tx, workspaceID string, revision
 	if err := writeLeftoverLinks(ctx, tx, workspaceID, draft.Occurrences); err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `DELETE FROM plan_apply_receipts WHERE workspace_id=?`, workspaceID)
-	return err
+	return clearPlanReceipts(ctx, tx, workspaceID)
 }
 
 // DeletePlanTx removes the normalized state during an explicit workspace
@@ -350,11 +387,33 @@ func DeletePlanTx(ctx context.Context, tx *sql.Tx, workspaceID string) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM plan_occurrences WHERE workspace_id=?`, workspaceID); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM plan_apply_receipts WHERE workspace_id=?`, workspaceID); err != nil {
+	if err := clearPlanReceipts(ctx, tx, workspaceID); err != nil {
 		return err
 	}
 	_, err := tx.ExecContext(ctx, `DELETE FROM plan_state WHERE workspace_id=?`, workspaceID)
 	return err
+}
+
+func clearPlanReceipts(ctx context.Context, tx *sql.Tx, workspaceID string) error {
+	for _, statement := range []string{
+		`DELETE FROM plan_apply_receipts WHERE workspace_id=?`,
+		`DELETE FROM plan_swap_undo WHERE workspace_id=?`,
+		`DELETE FROM plan_slot_revisions WHERE workspace_id=?`,
+	} {
+		if _, err := tx.ExecContext(ctx, statement, workspaceID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func writeOccurrences(ctx context.Context, tx *sql.Tx, workspaceID string, occurrences []Occurrence) error {
+	for _, occurrence := range occurrences {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO plan_occurrences(workspace_id,date,slot_name,mode,quantity,household_quantity,recipe_id,recipe_revision,recipe_name,reason,locked,user_selected) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, workspaceID, occurrence.Date, occurrence.Key().Slot, occurrence.Mode, occurrence.Quantity, occurrence.HouseholdQuantity, occurrence.RecipeID, occurrence.RecipeRevision, occurrence.RecipeName, occurrence.Reason, occurrence.Locked, occurrence.UserSelected); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func writeLeftoverLinks(ctx context.Context, tx *sql.Tx, workspaceID string, occurrences []Occurrence) error {

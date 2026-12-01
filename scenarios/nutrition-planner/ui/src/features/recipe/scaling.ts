@@ -1,9 +1,15 @@
 function decimal(value: string): { numerator: bigint; denominator: bigint } | undefined {
   const normalized = value.trim();
   if (!/^\d+(\.\d+)?$/.test(normalized)) return undefined;
-  const [whole, fraction = ""] = normalized.split(".");
+  const [whole = "", fraction = ""] = normalized.split(".");
   const denominator = 10n ** BigInt(fraction.length);
   return { numerator: BigInt(whole + fraction), denominator };
+}
+
+export function exceedsYield(amount: string, maximum: string): boolean {
+  const value = decimal(amount);
+  const limit = decimal(maximum);
+  return Boolean(value && limit && value.numerator * limit.denominator > limit.numerator * value.denominator);
 }
 
 export function scaleAmount(amount: string, canonicalYield: string, targetYield: string): string | undefined {

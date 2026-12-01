@@ -70,3 +70,31 @@ CREATE TABLE IF NOT EXISTS shopping_line_aisles (
 
 CREATE INDEX IF NOT EXISTS shopping_purchase_review_lines_by_line
   ON shopping_purchase_review_lines(workspace_id,line_key);
+
+CREATE TABLE IF NOT EXISTS shopping_pickups (
+  workspace_id TEXT NOT NULL,
+  pickup_id TEXT NOT NULL,
+  line_key TEXT NOT NULL,
+  item_id TEXT NOT NULL,
+  label TEXT NOT NULL,
+  amount TEXT NOT NULL,
+  unit TEXT NOT NULL,
+  stock_compatible INTEGER NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending','superseded','cleared','claimed')),
+  PRIMARY KEY (workspace_id,pickup_id)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS shopping_pickups_current
+  ON shopping_pickups(workspace_id,line_key) WHERE status='pending';
+
+CREATE TABLE IF NOT EXISTS shopping_purchase_line_details (
+  workspace_id TEXT NOT NULL,
+  review_id TEXT NOT NULL,
+  line_key TEXT NOT NULL,
+  pickup_id TEXT NOT NULL DEFAULT '',
+  purchase_only INTEGER NOT NULL DEFAULT 0,
+  label TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (workspace_id,review_id,line_key),
+  FOREIGN KEY (workspace_id,review_id,line_key)
+    REFERENCES shopping_purchase_review_lines(workspace_id,review_id,line_key)
+);

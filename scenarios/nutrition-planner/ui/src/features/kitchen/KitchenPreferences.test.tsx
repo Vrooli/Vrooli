@@ -7,6 +7,7 @@ import { RecipeSchema } from "@vrooli/proto-types/nutrition-planner/v1/recipe/re
 import { beforeEach, expect, it, vi } from "vitest";
 import { useState } from "react";
 
+import type { TemporaryPriorityInput } from "../../api/profile";
 import { strings } from "../../consts/strings";
 import { i18n } from "../../i18n";
 import { renderWithProviders } from "../../test-utils";
@@ -38,8 +39,8 @@ function PreferencesFixture({ initial = base, meal }: { initial?: Profile; meal?
 beforeEach(() => {
   vi.resetAllMocks();
   applyProfile.mockImplementation((delta) => Promise.resolve({ profile: { ...base, ...delta, revision: 8n } }));
-  setTemporaryPriorities.mockImplementation(({ temporaryPriorities, expectedRevision }) => Promise.resolve(create(ProfileSchema, {
-    ...base, temporaryPriorities, revision: expectedRevision + 1n,
+  setTemporaryPriorities.mockImplementation(({ temporaryPriorities, expectedRevision }: { temporaryPriorities?: TemporaryPriorityInput; expectedRevision: bigint }) => Promise.resolve(create(ProfileSchema, {
+    ...base, temporaryPriorities: temporaryPriorities && create(TemporaryPrioritiesSchema, temporaryPriorities), revision: expectedRevision + 1n,
   })));
 });
 
@@ -174,7 +175,7 @@ it("checks the saved recipe revision, distinguishes unknown evidence, and saves 
   expect(await screen.findByRole("status")).toHaveTextContent(copy.ruleSaved);
   expect(applyProfile).toHaveBeenCalledWith(expect.objectContaining({ expectedRevision: 7n, allergies: ["peanut", "soy"], effortWeight: .33 }));
   const rules = screen.getByRole("region", { name: copy.foodRules });
-  expect(rules).toHaveTextContent("peanut, soy");
+  expect(rules).toHaveTextContent(`${i18n.t(strings.kitchenFood.peanut)}, ${i18n.t(strings.kitchenFood.soy)}`);
 });
 
 it("halts a stale edit until the new profile is loaded", async () => {
@@ -189,7 +190,7 @@ it("halts a stale edit until the new profile is loaded", async () => {
   expect(screen.getByRole("combobox", { name: copy.addRule })).toBeDisabled();
   await user.click(screen.getByRole("button", { name: copy.reload }));
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  expect(screen.getByRole("region", { name: copy.foodRules })).toHaveTextContent("peanut, sesame");
+  expect(screen.getByRole("region", { name: copy.foodRules })).toHaveTextContent(`${i18n.t(strings.kitchenFood.peanut)}, ${i18n.t(strings.kitchenFood.sesame)}`);
   await user.click(screen.getByRole("button", { name: copy.easyMode }));
   await user.click(screen.getByRole("button", { name: copy.savePriorities }));
   expect(applyProfile).toHaveBeenLastCalledWith(expect.objectContaining({ expectedRevision: 8n, allergies: ["peanut", "sesame"] }));

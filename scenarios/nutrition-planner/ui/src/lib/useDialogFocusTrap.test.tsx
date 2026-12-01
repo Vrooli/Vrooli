@@ -25,9 +25,11 @@ function PreferredInitialFocusDialog() {
   return <div role="dialog"><button type="button">Dismiss</button><button type="button" data-dialog-initial-focus>First task</button></div>;
 }
 
+const missingDialogText = "Dialog has not mounted";
+
 function MissingDialog() {
   useDialogFocusTrap(true, vi.fn(), "#missing-dialog");
-  return <p>Dialog has not mounted</p>;
+  return <p>{missingDialogText}</p>;
 }
 
 describe("useDialogFocusTrap", () => {
@@ -62,6 +64,6 @@ describe("useDialogFocusTrap", () => {
 
   it("tolerates an open state before its dialog element is mounted", () => {
     renderWithProviders(<MissingDialog />);
-    expect(screen.getByText("Dialog has not mounted")).toBeInTheDocument();
+    expect(screen.getByText(missingDialogText)).toBeInTheDocument();
   });
 });

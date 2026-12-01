@@ -13,12 +13,16 @@ import { strings } from "../../consts/strings";
 import { getCurrentLocale, useTranslation } from "../../i18n";
 import { localDateString } from "../../lib/dates";
 import { isFlexibleMeal, planningDateInZone, type PriorityMeal } from "../../lib/priorityScope";
+import { mealSlotLabel } from "../meals/mealSlot";
 import { PlanningPriorities, type PriorityWeights } from "./PlanningPriorities";
 import "./kitchen-preferences.css";
 
 const copy = strings.kitchenPreferences;
 const knownAllergens = ["eggs", "fish", "milk", "peanut", "sesame", "shellfish", "soy", "tree_nuts", "wheat"];
-const foodName = (id: string) => id.replace(/[_-]/g, " ");
+const foodLabels = strings.kitchenFood;
+function hasFoodLabel(id: string): id is keyof typeof foodLabels {
+  return Object.prototype.hasOwnProperty.call(foodLabels, id);
+}
 const getWeights = ({ costWeight, effortWeight, varietyWeight }: PriorityWeights): PriorityWeights => ({ costWeight, effortWeight, varietyWeight });
 
 type Rule = { id: string; kind: "allergy" | "group" };
@@ -91,6 +95,13 @@ async function findAffectedReviewPath(workspaceId: string, scope?: TemporaryPrio
 
 export function KitchenPreferences({ profile, recipes, meal, onSaved }: { profile?: Profile; recipes: Recipe[]; meal?: PriorityMeal; onSaved: (profile: Profile) => void }) {
   const { t } = useTranslation();
+  const locale = getCurrentLocale();
+  const list = new Intl.ListFormat(locale, { type: "unit" });
+  function foodName(id: string) {
+    const code = id.replace(/-/g, "_");
+    const key = hasFoodLabel(code) ? foodLabels[code] : undefined;
+    return key ? t(key) : id.replace(/[_-]/g, " ");
+  }
   const [selection, setSelection] = useState("");
   const [servingsInput, setServingsInput] = useState<string>();
   const [review, setReview] = useState<Review>();
@@ -208,7 +219,6 @@ export function KitchenPreferences({ profile, recipes, meal, onSaved }: { profil
     }
   }
 
-  const locale = getCurrentLocale();
   return <div className="kitchen-preferences-layout">
     {(error || message) && <div className="kitchen-preferences-message">
       {error && <p role="alert">{error}</p>}
@@ -222,9 +232,9 @@ export function KitchenPreferences({ profile, recipes, meal, onSaved }: { profil
       <h2 id="kitchen-food-rules-heading" tabIndex={-1}>{t(copy.foodRules)}</h2>
       <dl className="kitchen-rule-values">
         <div><dt>{t(copy.foodPattern)}</dt><dd>{saved.preset ? foodName(saved.preset) : t(copy.notConfigured)}</dd></div>
-        <div><dt>{t(copy.allergies)}</dt><dd>{saved.allergies.length ? saved.allergies.map(foodName).join(", ") : t(copy.noAllergies)}</dd></div>
-        <div><dt>{t(copy.excludedGroups)}</dt><dd>{saved.excludedGroups.length ? saved.excludedGroups.map(foodName).join(", ") : t(copy.noGroups)}</dd></div>
-        {saved.activeRules.length > 0 && <div><dt>{t(copy.presetRules)}</dt><dd>{saved.activeRules.map(foodName).join(", ")}</dd></div>}
+        <div><dt>{t(copy.allergies)}</dt><dd>{saved.allergies.length ? list.format(saved.allergies.map(foodName)) : t(copy.noAllergies)}</dd></div>
+        <div><dt>{t(copy.excludedGroups)}</dt><dd>{saved.excludedGroups.length ? list.format(saved.excludedGroups.map(foodName)) : t(copy.noGroups)}</dd></div>
+        {saved.activeRules.length > 0 && <div><dt>{t(copy.presetRules)}</dt><dd>{list.format(saved.activeRules.map(foodName))}</dd></div>}
       </dl>
       <div className="kitchen-rule-editor">
         <label htmlFor="kitchen-proposed-rule">{t(copy.addRule)}</label>
@@ -242,7 +252,7 @@ export function KitchenPreferences({ profile, recipes, meal, onSaved }: { profil
         {review.checkedMeals > 0 && review.findings.length === 0 && <p>{t(copy.noRuleConflicts)}</p>}
         {review.findings.length > 0 && <ul aria-label={t(copy.ruleFindings)}>{review.findings.map((meal) => <li key={`${meal.date}/${meal.slot}`}>
           <Link to={planLink(meal.date)}>{meal.name}</Link>
-          <p>{t(copy.mealDate, { date: new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(new Date(`${meal.date}T12:00:00`)), slot: foodName(meal.slot) })}</p>
+          <p>{t(copy.mealDate, { date: new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(new Date(`${meal.date}T12:00:00`)), slot: mealSlotLabel(t, meal.slot) })}</p>
           {meal.evidenceUnavailable && <p>{t(copy.recipeEvidenceUnavailable)}</p>}
           {meal.reasons.map((reason) => <p key={`${reason.code}:${reason.rule}`}>
             {t(reason.code === "allergen_evidence_unknown" ? copy.ruleUnknown : copy.ruleConflict, { food: foodName(reason.rule) })}

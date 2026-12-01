@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ShoppingPurchaseReview } from "../../api/planning";
 import { i18n } from "../../i18n";
+import { strings } from "../../consts/strings";
 import { renderWithProviders } from "../../test-utils";
 import { RecordedPurchase } from "./RecordedPurchase";
 
@@ -38,7 +39,7 @@ describe("recorded purchase recovery", () => {
       .mockRejectedValueOnce(new ConnectError("Keep 80 g in the corrected receipt.", Code.FailedPrecondition))
       .mockResolvedValueOnce(undefined);
     renderWithProviders(receipt(refreshReceipt));
-    await userEvent.click(screen.getByText("Latest recorded purchase"));
+    await userEvent.click(screen.getByText(i18n.t(strings.recordedPurchase.title)));
     await userEvent.click(screen.getByRole("button", { name: "Undo this purchase" }));
     expect(recoverShoppingPurchase).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Confirm undo" }));
@@ -64,7 +65,7 @@ describe("recorded purchase recovery", () => {
     const refreshReceipt = vi.fn().mockResolvedValue(undefined);
     recoverShoppingPurchase.mockRejectedValueOnce(new ConnectError("response lost", Code.Unavailable));
     const rendered = renderWithProviders(receipt(refreshReceipt));
-    await userEvent.click(screen.getByText("Latest recorded purchase"));
+    await userEvent.click(screen.getByText(i18n.t(strings.recordedPurchase.title)));
     await userEvent.click(screen.getByRole("button", { name: "Correct this purchase" }));
     const quantity = screen.getByRole("textbox", { name: "Actual quantity Rice" });
     await userEvent.clear(quantity);
@@ -85,7 +86,7 @@ describe("recorded purchase recovery", () => {
     const refreshReceipt = vi.fn().mockRejectedValueOnce(new Error("read failed")).mockResolvedValueOnce(undefined);
     recoverShoppingPurchase.mockResolvedValueOnce(undefined);
     renderWithProviders(receipt(refreshReceipt));
-    await userEvent.click(screen.getByText("Latest recorded purchase"));
+    await userEvent.click(screen.getByText(i18n.t(strings.recordedPurchase.title)));
     await userEvent.click(screen.getByRole("button", { name: "Undo this purchase" }));
     await userEvent.click(screen.getByRole("button", { name: "Confirm undo" }));
     await userEvent.click(await screen.findByRole("button", { name: "Refresh groceries" }));

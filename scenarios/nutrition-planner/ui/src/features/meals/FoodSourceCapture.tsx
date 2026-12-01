@@ -13,13 +13,25 @@ export function FoodSourceCapture({ workspaceId, available, onSave }: {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<FoodMatch[]>();
+  const [reviewedSourceId, setReviewedSourceId] = useState("");
   const [review, setReview] = useState<ReviewFoodResponse>();
   const [saved, setSaved] = useState<CatalogRevision>();
   const [busy, setBusy] = useState<"search" | "review" | "save">();
   const [error, setError] = useState("");
   const request = useRef<AbortController>();
+  const capture = useRef<HTMLDetailsElement>(null);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const reviewedMatch = useRef<HTMLButtonElement>(null);
+  const saveConfirmation = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => () => request.current?.abort(), [workspaceId]);
+
+  useEffect(() => {
+    const activeElement = document.activeElement;
+    if (!capture.current?.open || (activeElement !== document.body && !capture.current.contains(activeElement))) return;
+    const target = saved ? saveConfirmation.current : review?.candidate ? reviewHeading.current : reviewedMatch.current;
+    target?.focus();
+  }, [review, saved]);
 
   function start(action: "search" | "review" | "save") {
     request.current?.abort();
@@ -35,6 +47,7 @@ export function FoodSourceCapture({ workspaceId, available, onSave }: {
     event.preventDefault();
     const { signal } = start("search");
     setMatches(undefined);
+    setReviewedSourceId("");
     setReview(undefined);
     try {
       const result = await searchFoods(workspaceId, query, signal);
@@ -48,7 +61,7 @@ export function FoodSourceCapture({ workspaceId, available, onSave }: {
 
   async function openReview(sourceId: string) {
     const { signal } = start("review");
-    setReview(undefined);
+    setReviewedSourceId(sourceId);
     try {
       const result = await reviewFood(workspaceId, sourceId, signal);
       if (!result.candidate) throw new Error(t(strings.capture.noFoodEvidence));
@@ -78,7 +91,7 @@ export function FoodSourceCapture({ workspaceId, available, onSave }: {
   }
 
   const food = review?.candidate;
-  return <details className="meals-capture food-source-capture">
+  return <details ref={capture} className="meals-capture food-source-capture">
     <summary>{t(strings.capture.fdcTitle)}<span>{t(strings.capture.fdcSummary)}</span></summary>
     {!available ? <p>{t(strings.capture.fdcUnavailable)}</p> : <>
       <form onSubmit={(event) => void search(event)} aria-label={t(strings.capture.findFood)}>
@@ -86,6 +99,7 @@ export function FoodSourceCapture({ workspaceId, available, onSave }: {
         <input id="food-source-search" type="search" value={query} maxLength={160} disabled={Boolean(busy)} onChange={(event) => {
           setQuery(event.target.value);
           setMatches(undefined);
+          setReviewedSourceId("");
           setReview(undefined);
           setSaved(undefined);
           setError("");
@@ -100,11 +114,11 @@ export function FoodSourceCapture({ workspaceId, available, onSave }: {
       {matches && matches.length > 0 && !food && !saved && <ul className="food-source-results" aria-label={t(strings.capture.fdcMatches)}>
         {matches.map((match) => <li key={match.sourceId}>
           <div><strong>{match.name}</strong><p>{[match.brand, match.dataType, `FDC ${match.sourceId}`].filter(Boolean).join(" · ")}</p></div>
-          <div className="meals-capture-actions"><button type="button" disabled={Boolean(busy)} onClick={() => void openReview(match.sourceId)} aria-label={t(strings.capture.reviewFdcMatch, { name: match.name, id: match.sourceId })}>{t(strings.capture.reviewFood)}</button></div>
+          <div className="meals-capture-actions"><button ref={match.sourceId === reviewedSourceId ? reviewedMatch : undefined} type="button" disabled={Boolean(busy)} onClick={() => void openReview(match.sourceId)} aria-label={t(strings.capture.reviewFdcMatch, { name: match.name, id: match.sourceId })}>{t(strings.capture.reviewFood)}</button></div>
         </li>)}
       </ul>}
       {food && <section className="food-source-review" aria-labelledby="food-source-review-title">
-        <h3 id="food-source-review-title">{food.name}</h3>
+        <h3 id="food-source-review-title" ref={reviewHeading} tabIndex={-1}>{food.name}</h3>
         <p>{[food.productName, review.dataType, review.sourceVersion].filter(Boolean).join(" · ")}</p>
         <p><a href={food.sourceRef} target="_blank" rel="noreferrer">{t(strings.capture.fdcEvidence)}</a>{review.observedAt && <> · {t(strings.capture.retrieval, { date: review.observedAt })}</>}</p>
         <table>
@@ -119,10 +133,13 @@ export function FoodSourceCapture({ workspaceId, available, onSave }: {
         {review.warnings.map((warning) => <p key={warning}>{warning}</p>)}
         <div className="meals-capture-actions">
           <button type="button" disabled={Boolean(busy)} onClick={() => void confirm()}>{t(strings.capture.saveFood)}</button>
-          <button type="button" disabled={Boolean(busy)} onClick={() => setReview(undefined)}>{t(strings.capture.backToResults)}</button>
+          <button type="button" disabled={Boolean(busy)} onClick={() => {
+            setError("");
+            setReview(undefined);
+          }}>{t(strings.capture.backToResults)}</button>
         </div>
       </section>}
-      {saved && <p role="status">{t(strings.capture.foodSaved, { name: saved.name })}</p>}
+      {saved && <p ref={saveConfirmation} role="status" tabIndex={-1}>{t(strings.capture.foodSaved, { name: saved.name })}</p>}
     </>}
   </details>;
 }

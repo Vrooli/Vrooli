@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { readPurchaseDraft, storePurchaseDraft, type PurchaseDraft } from "./purchaseDraft";
+import { clearPendingPurchase, immutablePurchase, readPendingPurchase, readPurchaseDraft, storePendingPurchase, storePurchaseDraft, type PurchaseDraft } from "./purchaseDraft";
 
 const draft: PurchaseDraft = {
   reviewId: "trip-1", baseRevision: "3",
@@ -27,5 +27,17 @@ describe("local purchase draft", () => {
     expect(storePurchaseDraft("w2", "2026-10-21", undefined, draft)).toBe(true);
     expect(storePurchaseDraft("w1", "2026-10-11", undefined)).toBe(true);
     expect(storePurchaseDraft("w1", "2026-10-21", undefined, draft)).toBe(true);
+  });
+
+  it("clears the resolved confirmation without removing a newer confirmation from another tab", () => {
+    const line = { lineKey: "ingredient:rice", itemId: "rice", amount: "40", unit: "g", price: "", omitted: false };
+    const earlier = immutablePurchase("w1", "earlier", [line]);
+    const later = immutablePurchase("w1", "later", [line]);
+    expect(storePendingPurchase(earlier)).toBe(true);
+    expect(storePendingPurchase(later)).toBe(true);
+    clearPendingPurchase(earlier);
+    expect(readPendingPurchase("w1")).toEqual(later);
+    clearPendingPurchase(later);
+    expect(readPendingPurchase("w1")).toBeUndefined();
   });
 });

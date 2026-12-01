@@ -166,7 +166,7 @@ export default tseslint.config(
       // ════════════════════════════════════════════════════════════════════════
       // TEST-UTILS QUARANTINE (mirrors api/internal/testutil/no_prod_import_test.go)
       //
-      // src/test-utils/ AND every per-feature `mocks/` sub-folder hold
+      // src/test-setup.ts, src/test-utils/ and per-feature `mocks/` hold
       // test-only scaffolding — fakes that mutate process-wide state,
       // factories with arbitrary defaults, render helpers that wire mock
       // providers. None of it should ever ship in a production bundle.
@@ -202,6 +202,9 @@ export default tseslint.config(
           patterns: [
             {
               group: [
+                "**/test-setup",
+                "**/test-setup.ts",
+                "@/test-setup",
                 "**/test-utils",
                 "**/test-utils/*",
                 "@/test-utils",
@@ -212,12 +215,17 @@ export default tseslint.config(
                 "@/features/*/mocks/*",
               ],
               message:
-                "Production code must not import from src/test-utils/ or any features/<dom>/mocks/ — these helpers are test-only. Move shared helpers out of those locations, or move the importing file to *.test.{ts,tsx}.",
+                "Production code must not import the Vitest setup, test utilities, or feature mocks. Move shared helpers out of those locations, or move the importing file to a test file.",
             },
           ],
         },
       ],
     },
+  },
+  {
+    // Vitest loads this bootstrap directly. Production imports remain banned.
+    files: ["src/test-setup.ts"],
+    rules: { "no-restricted-imports": "off" },
   },
   {
     files: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"],

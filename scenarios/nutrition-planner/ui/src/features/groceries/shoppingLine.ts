@@ -2,7 +2,16 @@ import type { ShoppingLine } from "../../api/planning";
 import { strings } from "../../consts/strings";
 
 export const otherAisle = "other";
-const aisles = new Map(Object.entries(strings.manualGroceries.aisles));
+const aisles = new Map([
+  ["produce", strings.manualGroceries.aisles.produce],
+  ["bakery", strings.manualGroceries.aisles.bakery],
+  ["meat-seafood", strings.manualGroceries.aisles["meat-seafood"]],
+  ["dairy-eggs", strings.manualGroceries.aisles["dairy-eggs"]],
+  ["pantry", strings.manualGroceries.aisles.pantry],
+  ["frozen", strings.manualGroceries.aisles.frozen],
+  ["household", strings.manualGroceries.aisles.household],
+  [otherAisle, strings.manualGroceries.aisles.other],
+]);
 export function aisleLabel(aisle: string) {
   return aisles.get(aisle) ?? strings.manualGroceries.aisles.other;
 }
@@ -14,6 +23,11 @@ export function pickupGroup(line: ShoppingLine) {
 
 export function isOnHand(line: ShoppingLine) {
   return pickupGroup(line) === "onHand";
+}
+
+export function stillToPickUp(line: ShoppingLine) {
+  return !isOnHand(line) && (!line.checked || Boolean(line.pickup &&
+    !/^0(?:\.0+)?(?:\s|$)/.test(line.remainingToPickUp ?? "")));
 }
 
 export function purchaseQuantityImpact(line: ShoppingLine, amount: string, unit: string) {
@@ -38,6 +52,8 @@ export function purchaseQuantityImpact(line: ShoppingLine, amount: string, unit:
   }
   return {
     differentUnit: false,
+    before: stock === undefined ? undefined : format(stock),
+    acquired: format(actual),
     after: stock === undefined ? undefined : format(stock + actual),
     remaining: missing === undefined ? undefined : format(missing > actual ? missing - actual : 0n),
   } as const;

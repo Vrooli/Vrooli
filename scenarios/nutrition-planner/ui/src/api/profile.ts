@@ -1,6 +1,6 @@
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { create } from "@bufbuild/protobuf";
-import { KitchenDeviceSchema, ProfileService, type Profile, type TemporaryPriorities } from "@vrooli/proto-types/nutrition-planner/v1/profile/profile_pb";
+import { KitchenDeviceSchema, ProfileService, type PreviewProfileResponse, type Profile, type TemporaryPriorities } from "@vrooli/proto-types/nutrition-planner/v1/profile/profile_pb";
 import { transport } from "./client";
 
 const client = createClient(ProfileService, transport);
@@ -31,13 +31,22 @@ export async function saveKitchenDevices(workspaceId: string, devices: Array<{ i
   return response.profile;
 }
 
-export async function saveProfileDraft(workspaceId: string, draftJson: string): Promise<Profile> {
-  const response = await client.saveProfileDraft({ workspaceId, draftJson });
+export async function saveProfileDraft(workspaceId: string, draftJson: string, expectedRevision?: bigint): Promise<Profile> {
+  const response = await client.saveProfileDraft({ workspaceId, draftJson, expectedRevision });
   if (!response.profile) throw new Error("The API returned no saved onboarding draft.");
   return response.profile;
 }
 
-export async function applyProfile(input: { workspaceId: string; expectedRevision?: bigint; householdServings?: number; completeSetup?: boolean; preset: string; excludedGroups: string[]; allergies: string[]; appliances: string[]; cookware?: string[]; tools?: string[]; costWeight: number; effortWeight: number; varietyWeight: number }): Promise<{ profile: Profile; matchingMeals: bigint; needsReviewMeals: bigint; excludedMeals: bigint }> {
+export type ProfileEdit = { workspaceId: string; expectedRevision?: bigint; householdServings?: number; completeSetup?: boolean; setupDraftJson?: string; preset: string; excludedGroups: string[]; allergies: string[]; appliances: string[]; cookware?: string[]; tools?: string[]; costWeight: number; effortWeight: number; varietyWeight: number };
+
+export type SavedPlanAssessment = NonNullable<PreviewProfileResponse["savedPlanEligibility"]>;
+
+export async function previewProfile(input: ProfileEdit) {
+  const { matchingMeals, needsReviewMeals, excludedMeals, savedPlanEligibility } = await client.previewProfile(input);
+  return { matchingMeals, needsReviewMeals, excludedMeals, savedPlanEligibility };
+}
+
+export async function applyProfile(input: ProfileEdit): Promise<{ profile: Profile; matchingMeals: bigint; needsReviewMeals: bigint; excludedMeals: bigint }> {
   let existing: Profile | undefined;
   if (input.cookware === undefined || input.tools === undefined) {
     try {

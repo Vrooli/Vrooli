@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { currentPageFragment } from "../../lib/currentPageFragment";
 import { create } from "@bufbuild/protobuf";
 import { RecipeIngredientSchema, RecipeMethodSchema, type Recipe } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { createRecipe, listRecipes, updateRecipe } from "../../api/recipes";
 import { ensureWorkspace } from "../../api/workspace";
 import { exportRecipePDF } from "../../api/portability";
 import { reviewRoutine, type RoutineCaptureReview } from "./routineCapture";
+import { mealSlotLabel } from "./mealSlot";
+import type { TFunction } from "i18next";
 import { getCaptureCapabilities } from "../../api/capture";
 import { listCatalogRevisions, type CatalogRevision } from "../../api/catalog";
 import { AssistedCapture } from "./AssistedCapture";
@@ -17,12 +18,25 @@ import { IngredientEditor } from "./IngredientEditor";
 import { SourceImport, type SelectedImport } from "./SourceImport";
 import { forgetMealImport } from "./sourceImportState";
 import { MealMediaFrame } from "../media/mealMedia";
+import { CaptureMethodReview } from "./CaptureMethodReview";
 import "./capture.css";
 
-const mealFilters = [["all", "All meals"], ["drafts", "Drafts"], ["archived", "Archived"]] as const;
+const mealFilters = [
+  ["all", strings.meals.filterAll],
+  ["drafts", strings.meals.filterDrafts],
+  ["archived", strings.meals.filterArchived],
+] as const;
 
-function recipeStatus(recipe: Recipe) {
-  return recipe.status ? recipe.status.replace(/_/g, " ") : "Draft";
+function recipeStatus(t: TFunction, status: string) {
+  if (!status || status === "draft") return t(strings.meals.draftStatus);
+  if (status === "archived") return t(strings.meals.archivedStatus);
+  if (status === "ready") return t(strings.meals.readyStatus);
+  return status.replace(/_/g, " ");
+}
+
+function routineQuestion(t: TFunction, question: RoutineCaptureReview["questions"][number]) {
+  if (question.kind === "quantity") return t(strings.meals.routineQuantityQuestion, { slot: mealSlotLabel(t, question.slot) });
+  return t(question.kind === "duplicate" ? strings.meals.routineDuplicateQuestion : strings.meals.routineSupplementQuestion);
 }
 
 function ingredientFromSource(line: string) {
@@ -38,7 +52,9 @@ function ingredientFromSource(line: string) {
 
 export function MealsPage() {
   const { t } = useTranslation();
-  const { hash } = useLocation();
+  const { hash, pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const captureRoute = { pathname, search, hash: "#meal-name" };
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("q") ?? "";
   const requestedFilter = searchParams.get("status");
@@ -54,8 +70,10 @@ export function MealsPage() {
   const [sourceUrl, setSourceUrl] = useState("");
   const [state, setState] = useState<"loading" | "ready" | "saving" | "saved" | "error">("loading");
   const [error, setError] = useState("");
+  const [captureError, setCaptureError] = useState("");
   const [workspaceId, setWorkspaceId] = useState("");
   const [editingRecipe, setEditingRecipe] = useState<Recipe | undefined>();
+  const [methods, setMethods] = useState<Recipe["methods"]>([]);
   const [exportingId, setExportingId] = useState("");
   const [routineText, setRoutineText] = useState("");
   const [routineReview, setRoutineReview] = useState<RoutineCaptureReview>();
@@ -66,13 +84,38 @@ export function MealsPage() {
   const [catalog, setCatalog] = useState<CatalogRevision[]>([]);
   const [capabilities, setCapabilities] = useState({ assistance: false, nutrition: false });
   const [assistedSource, setAssistedSource] = useState("");
+  const [failedExtraction, setFailedExtraction] = useState<{ source: string; message: string }>();
+  const failedExtractionSource = failedExtraction?.source;
   const [importedSource, setImportedSource] = useState<SelectedImport>();
   const [captureVersion, setCaptureVersion] = useState(0);
   const draftSaveKey = useRef<string>();
+  const captureHeading = useRef<HTMLHeadingElement>(null);
+  const collectionHeading = useRef<HTMLHeadingElement>(null);
+  const returnToCollection = useRef(false);
+  const notesInput = useRef<HTMLTextAreaElement>(null);
+  const savedNotice = useRef<HTMLDivElement>(null);
+  const [savedRecipe, setSavedRecipe] = useState<Recipe>();
+  const focusedCapture = Boolean(editingRecipe) || hash === "#meal-name";
 
   useEffect(() => {
-    if (hash === "#meal-name" && state === "ready") document.getElementById("meal-name")?.focus();
-  }, [hash, state]);
+    if (hash !== "#meal-name" || !workspaceId) return;
+    const scrollRegion = captureHeading.current?.closest("main");
+    if (scrollRegion) scrollRegion.scrollTop = 0;
+    document.getElementById("meal-name")?.focus({ preventScroll: true });
+  }, [hash, workspaceId]);
+
+  useEffect(() => {
+    if (editingRecipe) captureHeading.current?.focus();
+  }, [editingRecipe]);
+
+  useEffect(() => {
+    if (focusedCapture) return;
+    if (savedRecipe) savedNotice.current?.focus();
+    if (returnToCollection.current) {
+      returnToCollection.current = false;
+      collectionHeading.current?.focus();
+    }
+  }, [savedRecipe, focusedCapture]);
 
   function updateCollectionParameter(key: "q" | "status", value: string) {
     // Keep the controlled search input in step with keystrokes in the data router.
@@ -86,13 +129,13 @@ export function MealsPage() {
 
   const requiredIngredients = useMemo(() => new Set(
     editingRecipe?.methods.flatMap((method) => method.steps.flatMap((step) =>
-      [...step.inputs, ...(step.allocations ?? []).map((allocation) => allocation.ingredientId)],
+      [...step.inputs, ...step.allocations.map((allocation) => allocation.ingredientId)],
     )) ?? [],
   ), [editingRecipe]);
 
   useEffect(() => {
     draftSaveKey.current = undefined;
-  }, [name, notes, sourceUrl, ingredients, canonicalYield, editingRecipe, assistedSource, importedSource]);
+  }, [name, notes, sourceUrl, ingredients, canonicalYield, editingRecipe, assistedSource, failedExtractionSource, importedSource]);
 
   const filteredRecipes = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
@@ -112,10 +155,10 @@ export function MealsPage() {
     void ensureWorkspace().then((workspace) => listRecipes(workspace.id).then((items) => {
       if (mounted) { setWorkspaceId(workspace.id); setRecipes(items); setState("ready"); }
     })).catch((err: unknown) => {
-      if (mounted) { setError(err instanceof Error ? err.message : "Unable to load saved meals."); setState("error"); }
+      if (mounted) { setError(err instanceof Error ? err.message : t(strings.meals.loadFailed)); setState("error"); }
     });
     return () => { mounted = false; };
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (!workspaceId) return;
@@ -137,13 +180,16 @@ export function MealsPage() {
 
   function clearDraft() {
     setEditingRecipe(undefined);
+    setMethods([]);
     setName("");
     setNotes("");
     setSourceUrl("");
     setCanonicalYield("");
     setIngredients([]);
     setAssistedSource("");
+    setFailedExtraction(undefined);
     setImportedSource(undefined);
+    setCaptureError("");
   }
 
   function applyProposal(title: string, lines: string[]) {
@@ -169,24 +215,40 @@ export function MealsPage() {
 
   function openEditor(recipe: Recipe) {
     setEditingRecipe(recipe);
+    setMethods(recipe.methods);
     setName(recipe.name);
     setNotes(recipe.notes || "");
     setSourceUrl(recipe.sourceUrl || "");
     setCanonicalYield(recipe.canonicalYield || "");
     setIngredients(recipe.ingredients);
     setAssistedSource("");
+    setFailedExtraction(undefined);
     setImportedSource(undefined);
+    setSavedRecipe(undefined);
     setState("ready");
-    setError("");
-    document.getElementById("meal-name")?.focus();
+    setCaptureError("");
+  }
+
+  function closeCapture() {
+    setCaptureVersion((current) => current + 1);
+    clearDraft();
+    if (hash === "#meal-name") navigate({ pathname, search }, { replace: true });
+  }
+
+  function cancelCapture() {
+    returnToCollection.current = true;
+    setSavedRecipe(undefined);
+    closeCapture();
   }
 
   async function save(event: FormEvent) {
     event.preventDefault();
     const title = name.trim() || (/^https?:\/\//i.test(sourceUrl.trim()) ? t(strings.capture.sourceImport.untitledRecipe) : "");
-    if (!title) { setError("Give this meal a name before saving."); setState("error"); return; }
-    setState("saving"); setError("");
-    if (!workspaceId) { setError("Your workspace is still loading. Try again in a moment."); setState("error"); return; }
+    if (!title) { setCaptureError(t(strings.meals.nameRequired)); return; }
+    if (!workspaceId) { setCaptureError(t(strings.meals.workspaceLoading)); return; }
+    setSavedRecipe(undefined);
+    setState("saving");
+    setCaptureError("");
     try {
       const item = {
         workspaceId, name: title, notes, sourceUrl: sourceUrl.trim(), canonicalYield: canonicalYield.trim(),
@@ -199,12 +261,13 @@ export function MealsPage() {
         ? await updateRecipe({
           ...item, id: editingRecipe.id, expectedRevision: editingRecipe.revision,
           originalText: editingRecipe.originalText, sourceType: editingRecipe.sourceType,
-          methods: editingRecipe.methods, groups: editingRecipe.groups, requiredAppliances: editingRecipe.requiredAppliances,
+          methods: methods.map((method) => ({ ...method, maxBatchServings: method.maxBatchServings.trim() })),
+          groups: editingRecipe.groups, requiredAppliances: editingRecipe.requiredAppliances,
           allergenEvidence: editingRecipe.allergenEvidence, servingUnit: editingRecipe.servingUnit,
         })
         : await createRecipe({
           ...item,
-          originalText: importedSource?.source.originalText || assistedSource || notes,
+          originalText: importedSource?.source.originalText || assistedSource || failedExtractionSource || notes,
           sourceType: importedSource?.source.sourceKind || (assistedSource ? "local_assisted" : sourceUrl ? "url" : "manual"),
           ...(importedSource?.instructions.length ? { methods: [create(RecipeMethodSchema, {
             id: "imported-method", name: t(strings.capture.sourceImport.importedMethod),
@@ -217,10 +280,13 @@ export function MealsPage() {
         });
       setRecipes((current) => editingRecipe ? current.map((item) => item.id === recipe.id ? recipe : item) : [recipe, ...current]);
       if (importedSource) forgetMealImport(workspaceId);
-      setCaptureVersion((current) => current + 1);
-      clearDraft();
+      closeCapture();
+      setSavedRecipe(recipe);
       setState("saved");
-    } catch (err: unknown) { setError(err instanceof Error ? err.message : "The meal was not saved. Your draft is still here."); setState("error"); }
+    } catch (err: unknown) {
+      setCaptureError(err instanceof Error ? err.message : t(strings.meals.saveFailed));
+      setState("ready");
+    }
   }
 
   async function downloadPDF(recipe: Recipe) {
@@ -230,7 +296,7 @@ export function MealsPage() {
       const bytes = new Uint8Array(result.content);
       const url = URL.createObjectURL(new Blob([bytes.buffer], { type: "application/pdf" }));
       const anchor = document.createElement("a"); anchor.href = url; anchor.download = result.filename; anchor.click(); URL.revokeObjectURL(url);
-    } catch (err: unknown) { setError(err instanceof Error ? err.message : "Unable to export this recipe."); }
+    } catch (err: unknown) { setError(err instanceof Error ? err.message : t(strings.recipe.exportError)); }
     finally { setExportingId(""); }
   }
 
@@ -253,103 +319,158 @@ export function MealsPage() {
       setRoutineSaved(created);
       setState("saved");
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "The routine draft was not fully saved.");
+      setError(err instanceof Error ? err.message : t(strings.meals.routineSaveFailed));
       setState("error");
     } finally { setRoutineSaving(false); }
   }
 
-  return <section aria-labelledby="meals-heading" className="meals-page">
+  const originalSource = editingRecipe?.originalText || importedSource?.source.originalText || assistedSource || failedExtractionSource;
+  const showOriginal = Boolean(originalSource && (editingRecipe || originalSource !== notes));
+  const saving = state === "saving";
+  const savedOutsideFilter = savedRecipe && !filteredRecipes.some((item) => item.id === savedRecipe.id);
+  const captureActions = <>
+    {captureError && <p role="alert" className="capture-notice capture-notice-error">{captureError}</p>}
+    <div className="meals-capture-actions capture-save">
+      <button type="submit" disabled={saving}>{saving ? t(strings.meals.saving) : editingRecipe ? t(strings.meals.saveChanges) : t(strings.meals.saveDraft)}</button>
+      {focusedCapture && <button type="button" disabled={saving} onClick={cancelCapture}>{t(editingRecipe ? strings.meals.cancelEdit : strings.actions.cancel)}</button>}
+    </div>
+  </>;
+
+  return <section aria-labelledby={focusedCapture ? "capture-heading" : "meals-heading"} className="meals-page">
+    {!focusedCapture && <>
     <header className="meals-heading">
-      <div><p>Your collection, ready for the week</p><h1 id="meals-heading">Your meals</h1><span>Keep the recipes and rough notes you want close.</span></div>
-      <div className="flex flex-wrap gap-2"><Link to="/meals/explore" className="inline-flex min-h-11 items-center rounded border border-app-border bg-app-surface px-4 py-2 text-app-foreground hover:bg-app-surface-muted focus-visible:outline-app-focus">Explore meals</Link><a href={currentPageFragment("meal-name")}>Add a meal <span aria-hidden="true">＋</span></a></div>
+      <div><p>{t(strings.meals.collectionEyebrow)}</p><h1 id="meals-heading" ref={collectionHeading} tabIndex={-1}>{t(strings.meals.collectionTitle)}</h1><span>{t(strings.meals.collectionHelp)}</span></div>
+      <div className="flex flex-wrap gap-2"><Link to="/meals/explore" className="inline-flex min-h-11 items-center rounded border border-app-border bg-app-surface px-4 py-2 text-app-foreground hover:bg-app-surface-muted focus-visible:outline-app-focus">{t(strings.meals.exploreMeals)}</Link><Link to={captureRoute}>{t(strings.meals.addMeal)} <span aria-hidden="true">＋</span></Link></div>
     </header>
 
     <section className="meals-collection" aria-labelledby="saved-meals-heading">
       <div className="meals-collection-heading">
-        <div><p className="meals-eyebrow">YOUR LIBRARY</p><h2 id="saved-meals-heading">Saved meals</h2></div>
-        <span className="meals-count" aria-live="polite">{state === "loading" ? "Loading…" : `${filteredRecipes.length} shown · ${recipes.length} saved`}</span>
+        <div><p className="meals-eyebrow">{t(strings.meals.libraryEyebrow)}</p><h2 id="saved-meals-heading">{t(strings.meals.savedMeals)}</h2></div>
+        <span className="meals-count" aria-live="polite">{state === "loading" ? t(strings.meals.loading) : t(strings.meals.savedCount, { shown: filteredRecipes.length, saved: recipes.length })}</span>
       </div>
+      {savedRecipe && <div className="capture-notice capture-notice-saved" ref={savedNotice} tabIndex={-1}>
+        <p role="status">{t(strings.meals.saved)} {savedOutsideFilter && <strong>{savedRecipe.name}</strong>}</p>
+        {savedOutsideFilter && <button type="button" onClick={() => openEditor(savedRecipe)}>{t(strings.meals.editRecipe, { name: savedRecipe.name })}</button>}
+      </div>}
       <div className="meals-tools">
-        <label className="meals-search" htmlFor="meal-search"><span aria-hidden="true">⌕</span><span className="sr-only">Search saved meals</span><input id="meal-search" type="search" value={query} onChange={(event) => updateCollectionParameter("q", event.target.value)} placeholder="Search meals, ingredients, or notes" /></label>
-        <div className="meals-filters" role="group" aria-label="Filter saved meals">
-          {mealFilters.map(([value, label]) => <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => updateCollectionParameter("status", value === "all" ? "" : value)}>{label}</button>)}
+        <label className="meals-search" htmlFor="meal-search"><span aria-hidden="true">⌕</span><span className="sr-only">{t(strings.meals.searchLabel)}</span><input id="meal-search" type="search" value={query} onChange={(event) => updateCollectionParameter("q", event.target.value)} placeholder={t(strings.meals.searchHint)} /></label>
+        <div className="meals-filters" role="group" aria-label={t(strings.meals.filterLabel)}>
+          {mealFilters.map(([value, label]) => <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => updateCollectionParameter("status", value === "all" ? "" : value)}>{t(label)}</button>)}
         </div>
       </div>
-      {state === "loading" && <p role="status" className="meals-empty">Loading your collection…</p>}
+      {state === "loading" && <p role="status" className="meals-empty">{t(strings.meals.loadingCollection)}</p>}
       {error && <p role="alert" className="meals-empty">{error}</p>}
-      {state !== "loading" && state !== "error" && recipes.length === 0 && <div className="meals-empty"><span aria-hidden="true" className="meals-empty-mark">＋</span><h3>Your collection starts here</h3><p>Save a meal by name or rough notes. You can fill in the details whenever you’re ready.</p><a href={currentPageFragment("meal-name")}>Capture your first meal</a></div>}
-      {state !== "loading" && recipes.length > 0 && filteredRecipes.length === 0 && <p role="status" className="meals-empty">No saved meals match {query ? `“${query}”` : "this filter"}. Try another search or show all meals.</p>}
-      <ul className="meals-grid">{filteredRecipes.map((recipe) => <li key={recipe.id} className="meal-card">
+      {state !== "loading" && state !== "error" && recipes.length === 0 && <div className="meals-empty"><span aria-hidden="true" className="meals-empty-mark">＋</span><h3>{t(strings.meals.emptyTitle)}</h3><p>{t(strings.meals.emptyHelp)}</p><Link to={captureRoute}>{t(strings.meals.captureFirst)}</Link></div>}
+      {state !== "loading" && recipes.length > 0 && filteredRecipes.length === 0 && <p role="status" className="meals-empty">{query ? t(strings.meals.noQueryResults, { query }) : t(strings.meals.noFilterResults)}</p>}
+      <ul className="meals-grid">{filteredRecipes.map((recipe) => <li key={recipe.id} className="meal-card" data-recently-saved={savedRecipe?.id === recipe.id || undefined}>
         <MealMediaFrame workspaceId={workspaceId} className="meal-card-art" recipeId={recipe.id} recipeRevision={Number(recipe.revision)}
           label={recipe.name} fallbackText={t(strings.artwork.missingPhoto)} thumbnailOnly decorative
           fallbackContent={<><span>{recipe.name.trim().charAt(0).toLocaleUpperCase()}</span><i /></>} />
         <div className="meal-card-body">
-          <div className="meal-card-meta"><span>{recipeStatus(recipe)}</span><span>Revision {recipe.revision.toString()}</span>{recipe.sourceType === "starter" && <span>{t(strings.meals.starterRecipe)}</span>}</div>
+          <div className="meal-card-meta"><span>{recipeStatus(t, recipe.status)}</span><span>{t(strings.recipe.revision, { revision: recipe.revision.toString() })}</span>{recipe.sourceType === "starter" && <span>{t(strings.meals.starterRecipe)}</span>}</div>
           <h3>{recipe.name}</h3>
-          <p className="meal-card-summary">{recipe.notes || recipe.originalText || "No notes added yet."}</p>
-          <div className="meal-card-facts" aria-label="Recipe details">
-            <span>{recipe.ingredients.length ? `${recipe.ingredients.length} ingredients` : "Ingredients not added"}</span>
-            {recipe.canonicalYield && <span>Yield · {recipe.canonicalYield}{recipe.servingUnit ? ` ${recipe.servingUnit}` : ""}</span>}
+          <p className="meal-card-summary">{recipe.notes || recipe.originalText || t(strings.recipe.noNotes)}</p>
+          <div className="meal-card-facts" aria-label={t(strings.meals.recipeDetails)}>
+            <span>{recipe.ingredients.length ? t(strings.meals.ingredientCount, { amount: recipe.ingredients.length }) : t(strings.meals.noIngredients)}</span>
+            {recipe.canonicalYield && <span>{t(strings.meals.yieldAmount, { amount: [recipe.canonicalYield, recipe.servingUnit].filter(Boolean).join(" ") })}</span>}
             {recipe.groups.slice(0, 2).map((group) => <span key={group}>{group}</span>)}
           </div>
-          {recipe.sourceUrl && <p className="meal-card-source">Source saved <span aria-hidden="true">↗</span></p>}
+          {recipe.sourceUrl && <p className="meal-card-source">{t(strings.meals.sourceSaved)} <span aria-hidden="true">↗</span></p>}
           <div className="meal-card-actions">
-            <Link to={`/recipes/${encodeURIComponent(recipe.id)}/revisions/${recipe.revision.toString()}${recipeContext}`}>Open recipe <span aria-hidden="true">→</span></Link>
-            <button type="button" aria-label={`Edit ${recipe.name}`} onClick={() => openEditor(recipe)}>Edit</button>
-            <button type="button" aria-label={`Download PDF for ${recipe.name}`} onClick={() => void downloadPDF(recipe)} disabled={exportingId === recipe.id}>{exportingId === recipe.id ? "Exporting…" : "PDF"}</button>
+            <Link to={`/recipes/${encodeURIComponent(recipe.id)}/revisions/${recipe.revision.toString()}${recipeContext}`}>{t(strings.meals.openRecipe)} <span aria-hidden="true">→</span></Link>
+            <button type="button" aria-label={t(strings.meals.editRecipe, { name: recipe.name })} onClick={() => openEditor(recipe)}>{t(strings.meals.edit)}</button>
+            <button type="button" aria-label={t(strings.meals.downloadRecipePdf, { name: recipe.name })} onClick={() => void downloadPDF(recipe)} disabled={exportingId === recipe.id}>{exportingId === recipe.id ? t(strings.meals.exporting) : t(strings.meals.pdf)}</button>
           </div>
         </div>
       </li>)}</ul>
     </section>
+    </>}
 
-    <details className="meals-capture" open>
-      <summary>{editingRecipe ? "Edit captured meal" : "Quick capture a meal"}<span>{editingRecipe ? "Update your saved notes" : "Start with a name or rough notes"}</span></summary>
-      <form onSubmit={save} aria-label="Quick capture meal">
-        <label htmlFor="meal-name">Meal name</label><input id="meal-name" value={name} disabled={state === "saving"} onChange={(event) => setName(event.target.value)} placeholder="Name this meal" />
-        <label htmlFor="meal-notes">Notes or pasted text</label><textarea id="meal-notes" value={notes} disabled={state === "saving"} onChange={(event) => setNotes(event.target.value)} placeholder="Keep the original rough notes; refine later." />
-        {!editingRecipe && <AssistedCapture workspaceId={workspaceId} available={capabilities.assistance} source={notes} title={name} disabled={state === "saving"} onApply={applyProposal} />}
-        <IngredientEditor items={ingredients} catalog={catalog} disabled={state === "saving"} onChange={setIngredients} requiredIds={requiredIngredients} />
-        <label htmlFor="meal-yield">{t(strings.capture.yield)} <span>{t(strings.capture.optional)}</span></label><input id="meal-yield" value={canonicalYield} inputMode="decimal" disabled={state === "saving"} onChange={(event) => setCanonicalYield(event.target.value)} placeholder={editingRecipe?.servingUnit || t(strings.capture.servings)} />
-        <label htmlFor="meal-url">Source URL <span>(optional)</span></label><input id="meal-url" value={sourceUrl} disabled={state === "saving"} readOnly={importedSource?.source.sourceKind === "url"} onChange={(event) => setSourceUrl(event.target.value)} placeholder="https://…" />
-        {!editingRecipe && !importedSource && workspaceId && <SourceImport key={`${workspaceId}:${captureVersion}`} workspaceId={workspaceId} title={name} notes={notes} url={sourceUrl} disabled={state === "saving"} onApply={applyImport} />}
-        {importedSource && <div className="capture-import-applied"><p role="status">{t(strings.capture.sourceImport.attachedToDraft, { source: importedSource.source.sourceName })}</p>
-          <div className="meals-capture-actions"><button type="button" disabled={state === "saving"} onClick={() => setImportedSource(undefined)}>{t(strings.capture.sourceImport.detach)}</button></div>
+    <section className="meals-capture capture-workspace" data-review={Boolean(editingRecipe)} aria-labelledby="capture-heading">
+      <header className="capture-heading">
+        {focusedCapture
+          ? <h1 id="capture-heading" tabIndex={-1} ref={captureHeading}>{t(editingRecipe ? strings.capture.reviewRecipe : strings.capture.keepRecipe)}</h1>
+          : <h2 id="capture-heading">{t(strings.meals.quickCapture)}</h2>}
+        <p>{editingRecipe
+          ? <>{editingRecipe.name} · {t(strings.recipe.revision, { revision: editingRecipe.revision.toString() })}</>
+          : t(strings.meals.quickCaptureHelp)}</p>
+      </header>
+      {failedExtraction?.message && <div role="alert" className="capture-notice capture-notice-error capture-extraction-notice">
+        <strong>{t(strings.capture.extractionFailed)}</strong>
+        <p>{t(strings.capture.sourceSafe)}</p>
+        <p>{failedExtraction.message}</p>
+      </div>}
+      <form onSubmit={(event) => void save(event)} aria-label={t(strings.meals.captureForm)}>
+        <section className="capture-panel capture-source" aria-labelledby="capture-source-heading">
+          <h2 id="capture-source-heading">{t(strings.capture.originalSource)}</h2>
+          {showOriginal && <p className="capture-original-text" dir="auto">{originalSource}</p>}
+          <label htmlFor="meal-notes">{t(strings.meals.mealNotes)}</label>
+          <textarea id="meal-notes" ref={notesInput} value={notes} disabled={saving} onChange={(event) => setNotes(event.target.value)} placeholder={t(strings.meals.mealNotesHint)} />
+          {!editingRecipe && <AssistedCapture key={captureVersion} workspaceId={workspaceId} available={capabilities.assistance} source={notes} title={name} disabled={saving} onApply={applyProposal}
+            onFailure={(source, message) => setFailedExtraction((previous) => ({ source: previous?.source || source, message }))}
+            onRead={() => setFailedExtraction((previous) => previous && { ...previous, message: "" })}
+            onCorrectSource={() => notesInput.current?.focus()} />}
+          <label htmlFor="meal-url">{t(strings.meals.sourceUrl)} <span>{t(strings.capture.optional)}</span></label>
+          <input id="meal-url" value={sourceUrl} disabled={saving} readOnly={importedSource?.source.sourceKind === "url"} onChange={(event) => setSourceUrl(event.target.value)} placeholder={t(strings.meals.sourceUrlHint)} />
+          {!editingRecipe && !importedSource && workspaceId && <SourceImport key={`${workspaceId}:${captureVersion}`} workspaceId={workspaceId} title={name} notes={notes} url={sourceUrl} disabled={saving} onApply={applyImport} />}
+          {importedSource && <div className="capture-import-applied"><p role="status">{t(strings.capture.sourceImport.attachedToDraft, { source: importedSource.source.sourceName })}</p>
+            <div className="meals-capture-actions"><button type="button" disabled={saving} onClick={() => setImportedSource(undefined)}>{t(strings.capture.sourceImport.detach)}</button></div>
+          </div>}
+        </section>
+        <section className="capture-panel capture-details" aria-labelledby="capture-details-heading">
+          <h2 id="capture-details-heading">{t(editingRecipe ? strings.meals.recipeDetails : strings.capture.mealDraft)}</h2>
+          <label htmlFor="meal-name">{t(strings.meals.mealName)}</label>
+          <input id="meal-name" value={name} disabled={saving} onChange={(event) => setName(event.target.value)} placeholder={t(strings.meals.mealNameHint)} />
+          <label htmlFor="meal-yield">{t(strings.capture.yield)} <span>{t(strings.capture.optional)}</span></label>
+          <input id="meal-yield" aria-describedby="capture-yield-hint" value={canonicalYield} inputMode="decimal" disabled={saving} onChange={(event) => setCanonicalYield(event.target.value)} placeholder={editingRecipe?.servingUnit || t(strings.capture.servings)} />
+          <p id="capture-yield-hint" className="capture-field-hint">{t(strings.capture.canonicalYieldHelp)}</p>
+          <IngredientEditor items={ingredients} catalog={catalog} disabled={saving} onChange={setIngredients} requiredIds={requiredIngredients} />
+          {!editingRecipe && <>
+            <CaptureMethodReview importedSteps={importedSource?.instructions} />
+            {captureActions}
+          </>}
+        </section>
+        {editingRecipe && <div className="capture-panel capture-review-method">
+          <CaptureMethodReview methods={methods} disabled={saving}
+            onChange={(updated) => setMethods((current) => current.map((method) => method.id === updated.id ? updated : method))} />
+          {captureActions}
         </div>}
-        {state === "saved" && <p role="status">Saved to your workspace.</p>}
-        <div className="meals-capture-actions"><button type="submit" disabled={state === "saving"}>{state === "saving" ? "Saving…" : editingRecipe ? "Save changes" : "Save draft"}</button>{editingRecipe && <button type="button" disabled={state === "saving"} onClick={() => { clearDraft(); setError(""); }}>Cancel edit</button>}</div>
       </form>
-    </details>
+    </section>
 
     <FoodSourceCapture key={workspaceId} workspaceId={workspaceId} available={capabilities.nutrition}
       onSave={(food) => setCatalog((current) => [food, ...current.filter((item) => item.id !== food.id || item.revision !== food.revision)])} />
 
-    <section className="meals-capture" aria-labelledby="routine-capture-heading">
-      <h2 id="routine-capture-heading">Capture an existing routine</h2>
-      <p>Paste meal names with a slot label, such as “Breakfast (daily): smoothie”. Review the result before saving. Missing amounts and supplement details stay unknown.</p>
-      <label htmlFor="routine-source">Your rough routine</label>
-      <textarea id="routine-source" value={routineText} onChange={(event) => { setRoutineText(event.target.value); setRoutineReview(undefined); setRoutineSaved([]); }} placeholder={'Breakfast (daily): smoothie\nLunch (weekdays): tofu meal\nSnack (most afternoons): crunchy snacks\nSupplement: recurring, product and dose not recorded'} />
-      <button type="button" onClick={() => { setError(""); setRoutineSaved([]); setRoutineReview(reviewRoutine(routineText)); }} disabled={!routineText.trim()}>Review routine</button>
-      {routineReview && <div className="mt-4 space-y-3" aria-label="Routine review">
-        <h3>Review the captured details</h3>
-        <p><strong>Original text</strong></p><pre className="whitespace-pre-wrap" data-testid="routine-source-preserved">{routineReview.sourceText}</pre>
-        <ul aria-label="Detected meals and recurring slots">
+    {!focusedCapture && <section className="meals-capture" aria-labelledby="routine-capture-heading">
+      <h2 id="routine-capture-heading">{t(strings.meals.routineTitle)}</h2>
+      <p>{t(strings.meals.routineHelp)}</p>
+      <label htmlFor="routine-source">{t(strings.meals.routineInput)}</label>
+      <textarea id="routine-source" value={routineText} onChange={(event) => { setRoutineText(event.target.value); setRoutineReview(undefined); setRoutineSaved([]); }} placeholder={t(strings.meals.routineExample)} />
+      <button type="button" onClick={() => { setError(""); setRoutineSaved([]); setRoutineReview(reviewRoutine(routineText)); }} disabled={!routineText.trim()}>{t(strings.meals.routineReviewAction)}</button>
+      {routineReview && <div className="mt-4 space-y-3" aria-label={t(strings.meals.routineReviewRegion)}>
+        <h3>{t(strings.meals.routineReviewTitle)}</h3>
+        <p><strong>{t(strings.meals.routineOriginal)}</strong></p><pre className="whitespace-pre-wrap" data-testid="routine-source-preserved">{routineReview.sourceText}</pre>
+        <ul aria-label={t(strings.meals.routineSlots)}>
           {routineReview.meals.map((meal, index) => <li key={meal.id} className="space-y-1">
-            <label htmlFor={`routine-meal-${meal.id}`}>{meal.slot} · {meal.recurrence}</label>
+            <label htmlFor={`routine-meal-${meal.id}`}>{t(strings.meals.routineSlotRecurrence, {
+              slot: mealSlotLabel(t, meal.slot, true),
+              recurrence: meal.recurrence || t(strings.meals.routineRecurrenceMissing),
+            })}</label>
             <input id={`routine-meal-${meal.id}`} value={meal.name} onChange={(event) => setRoutineReview((current) => current ? ({ ...current, meals: current.meals.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item) }) : current)} />
-            <p>Foods explicitly mentioned: {meal.foods.length ? meal.foods.join(", ") : "none identified"}</p>
+            <p>{t(strings.meals.routineFoods, { foods: meal.foods.length ? meal.foods.join(", ") : t(strings.meals.routineNoFoods) })}</p>
           </li>)}
         </ul>
-        {routineReview.supplements.length > 0 && <div><h4>Supplement mentions</h4><ul>{routineReview.supplements.map((item, index) => <li key={`${item}-${index}`}>{item} <span>(product and dose unknown)</span></li>)}</ul></div>}
-        {routineReview.questions.length > 0 && <div><h4>Questions that affect the saved routine</h4><ul>{routineReview.questions.map((question) => <li key={question}>{question}</li>)}</ul></div>}
-        <p>Saving keeps these as meal drafts. A recurring template needs a reviewed quantity and basis; no amount or supplement dose is inferred here.</p>
-        <button type="button" onClick={() => void saveRoutineDrafts()} disabled={routineSaving || routineReview.meals.length === 0}>{routineSaving ? "Saving drafts…" : "Save reviewed meal drafts"}</button>
+        {routineReview.supplements.length > 0 && <div><h4>{t(strings.meals.routineSupplements)}</h4><ul>{routineReview.supplements.map((item, index) => <li key={`${item}-${index}`}>{item} <span>{t(strings.meals.routineSupplementUnknown)}</span></li>)}</ul></div>}
+        {routineReview.questions.length > 0 && <div><h4>{t(strings.meals.routineQuestions)}</h4><ul>{routineReview.questions.map((question, index) => <li key={index}>{routineQuestion(t, question)}</li>)}</ul></div>}
+        <p>{t(strings.meals.routineSaveHelp)}</p>
+        <button type="button" onClick={() => void saveRoutineDrafts()} disabled={routineSaving || routineReview.meals.length === 0}>{routineSaving ? t(strings.meals.routineSaving) : t(strings.meals.routineSave)}</button>
       </div>}
-      {routineSaved.length > 0 && <div role="status" aria-label="Persisted routine drafts">
-        <h3>Saved draft revisions</h3>
+      {routineSaved.length > 0 && <div role="status" aria-label={t(strings.meals.routineSaved)}>
+        <h3>{t(strings.meals.routineSavedTitle)}</h3>
         <ul>{routineSaved.map((recipe) => <li key={recipe.id}>
-          <Link to={`/recipes/${encodeURIComponent(recipe.id)}/revisions/${recipe.revision.toString()}`}>{recipe.name} · revision {recipe.revision.toString()}</Link>
+          <Link to={`/recipes/${encodeURIComponent(recipe.id)}/revisions/${recipe.revision.toString()}`}>{t(strings.meals.routineDraftRevision, { name: recipe.name, revision: recipe.revision.toString() })}</Link>
         </li>)}</ul>
       </div>}
-    </section>
+    </section>}
   </section>;
 }

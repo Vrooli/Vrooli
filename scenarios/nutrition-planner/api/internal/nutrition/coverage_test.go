@@ -102,6 +102,38 @@ func TestDailyCoverageUsesPinnedQuantitiesAndReplacesOnlyTheLoggedSlot(t *testin
 	if row := findCoverage(t, days[0].Planned, "calcium"); row.Known != "unknown" || row.Complete {
 		t.Fatalf("missing value = %#v", row)
 	}
+	for _, tc := range []struct {
+		name, personal string
+		complete       bool
+	}{
+		{name: "personal portion remains unresolved", personal: "1"},
+		{name: "only a household portion remains unresolved", personal: "0", complete: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			adjusted := draft
+			adjusted.Unresolved = []planning.Unresolved{{
+				Date: date, SlotName: "lunch", Code: planning.PreparedShortfallGap,
+				Quantity: tc.personal, HouseholdQuantity: "1",
+			}}
+			adjustedDays, err := s.Analyze(ctx, "w", adjusted, day, day, day)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, slice := range []struct {
+				coverage, baseline CoverageSlice
+				complete           bool
+			}{
+				{adjustedDays[0].Planned, days[0].Planned, tc.complete},
+				{adjustedDays[0].Expected, days[0].Expected, tc.complete},
+				{adjustedDays[0].Recorded, days[0].Recorded, false},
+			} {
+				row := findCoverage(t, slice.coverage, "protein")
+				if row.Known != findCoverage(t, slice.baseline, "protein").Known || row.Complete != slice.complete {
+					t.Fatalf("protein coverage = %#v", row)
+				}
+			}
+		})
+	}
 
 	past, err := s.Analyze(ctx, "w", draft, day, day, day.AddDate(0, 0, 1))
 	if err != nil {

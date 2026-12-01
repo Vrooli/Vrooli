@@ -162,7 +162,13 @@ func (h *connectHandler) retainGenerationHistory(ctx context.Context, workspace 
 		indices[meal.Key()] = i
 	}
 	historical := make(map[internal.MealSlotKey]bool)
-	eaten := make(map[internal.MealSlotKey]bool, len(logged))
+	eaten, err := h.coverage.PreparedIntakes.ActiveSlots(ctx, workspace, from, to)
+	if err != nil {
+		return nil, err
+	}
+	if eaten == nil {
+		eaten = map[internal.MealSlotKey]bool{}
+	}
 	for _, meal := range logged {
 		key := internal.Occurrence{Date: meal.Date, SlotName: meal.SlotName}.Key()
 		eaten[key] = true

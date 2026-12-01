@@ -1,0 +1,244 @@
+.week-page.is-phone-meals {
+  gap: 10px;
+}
+
+.app-page-frame:has(.week-page.is-phone-meals) {
+  padding-block-start: 12px;
+}
+
+.week-page.is-phone-meals .week-page-heading {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 8px;
+}
+
+.is-phone-meals .week-heading-title p {
+  margin-block-start: 4px;
+}
+
+.week-phone-stepper {
+  display: flex;
+  gap: 4px;
+}
+
+.week-phone-stepper .week-round-button {
+  inline-size: 44px;
+  block-size: 44px;
+}
+
+.week-phone-tools {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.week-phone-tools:empty {
+  display: none;
+}
+
+.week-phone-tools > button,
+.week-phone-tools > details {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  font-size: 12px;
+}
+
+.week-phone-tools > button {
+  padding-inline: 10px;
+}
+
+.week-phone-tools .week-download-button {
+  display: grid;
+  flex: 0 0 44px;
+  padding: 0;
+  place-items: center;
+}
+
+.week-download-button svg {
+  inline-size: 17px;
+  block-size: 17px;
+}
+
+.week-phone-tools > details {
+  flex-grow: 1.25;
+  padding: 0;
+}
+
+.week-phone-tools > details[open],
+.week-phone-tools > .week-save-button {
+  flex-basis: 100%;
+}
+
+.week-phone-tools > details > summary {
+  min-block-size: 42px;
+  padding: 0 4px;
+  align-content: center;
+  text-align: center;
+}
+
+.week-phone-tools > details > div {
+  margin: 0;
+  padding: 10px;
+  border-block-start: 1px solid var(--color-border);
+}
+
+.week-page.is-phone-meals .week-view-toolbar {
+  display: grid;
+  gap: 6px;
+}
+
+.is-phone-meals :is(.week-view-tabs, .week-range-tabs) { padding: 0; }
+
+.is-phone-meals :is(.week-view-tabs, .week-range-tabs) button {
+  min-block-size: 44px;
+}
+
+.is-phone-meals .week-date-strip button {
+  min-block-size: 44px;
+}
+
+.week-page.is-phone-meals > :is(.week-phone-agenda, .week-summary) {
+  order: 0;
+}
+
+.is-phone-meals .week-phone-agenda {
+  padding: 0;
+}
+
+.is-phone-meals .week-phone-agenda > li {
+  padding: 0;
+}
+
+.is-phone-meals .week-phone-agenda > li > header {
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  margin-block-end: 5px;
+}
+
+.is-phone-meals .week-phone-agenda > li > header time {
+  font-size: clamp(18px, 5.4vw, 23px);
+}
+
+.is-phone-meals .week-day-heading-meta {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.is-phone-meals .week-day-full-day { white-space: nowrap; }
+
+.is-phone-meals .week-phone-agenda .week-meal-card {
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: start;
+  min-block-size: 0;
+  block-size: auto;
+  gap: 6px;
+  margin-block-start: 6px;
+  padding: 4px;
+}
+
+.is-phone-meals .week-phone-agenda .week-meal-art {
+  grid-row: auto;
+  min-block-size: 0;
+  aspect-ratio: 1;
+}
+
+.is-phone-meals .week-phone-agenda .week-meal-card.is-featured:has(.has-eligible-media) {
+  grid-template-columns: minmax(0, 1fr);
+  border-color: var(--color-focus);
+  background: color-mix(in srgb, var(--color-focus) 5%, var(--color-surface));
+}
+
+.is-phone-meals .week-phone-agenda .is-featured .week-meal-art.has-eligible-media {
+  block-size: clamp(96px, 30vw, 180px);
+  aspect-ratio: auto;
+}
+
+.week-meal-disclosure > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-block-size: 56px;
+  padding: 2px 7px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.week-meal-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.week-meal-disclosure > summary svg {
+  inline-size: 17px;
+  block-size: 17px;
+  color: var(--color-primary);
+}
+
+.week-meal-disclosure[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.is-phone-meals .week-meal-disclosure .week-meal-copy {
+  gap: 2px;
+  padding: 0;
+}
+
+.is-phone-meals .week-meal-slot { line-height: 1.2; }
+
+.is-phone-meals .week-meal-disclosure .week-meal-copy strong {
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+
+.is-phone-meals .is-featured:has(.has-eligible-media) .week-meal-copy strong {
+  font-size: 23px;
+}
+
+.is-phone-meals :is(.week-meal-review, .week-summary) {
+  overflow-wrap: anywhere;
+}
+
+.is-phone-meals .week-meal-review {
+  grid-column: 1 / -1;
+}
+
+.is-phone-meals .week-meal-disclosure .week-meal-actions {
+  gap: 4px;
+  padding: 5px 2px 2px;
+  border-block-start: 1px solid var(--color-border);
+}
+
+.is-phone-meals .week-meal-disclosure .week-meal-actions :is(button, a) {
+  min-block-size: 44px;
+  padding-inline: 8px;
+  font-size: 12px;
+}
+
+.is-phone-meals .week-meal-disclosure summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+  border-radius: 5px;
+}
+
+.is-phone-meals .week-summary a {
+  min-block-size: 44px;
+  justify-content: center;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+@media (max-width: 350px) {
+  .week-phone-tools > details > summary svg { display: none; }
+
+  .is-phone-meals .week-day-count.is-assigned-only {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

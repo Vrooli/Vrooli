@@ -1,0 +1,81 @@
+.cook-finish-panel {
+  display: grid;
+  gap: 20px;
+  margin-block-start: 8px;
+  padding-block-start: 22px;
+  border-block-start: 1px solid var(--recipe-line);
+}
+.cook-finish-heading { display: grid; justify-items: start; gap: 8px; }
+.cook-page-finish .cook-finish-panel { margin-block-start: 0; padding-block-start: 0; border-block-start: 0; }
+.cook-page-finish .cook-finish-heading h1 {
+  margin: 0;
+  font: 500 clamp(2.1rem, 4.5vw, 3.35rem)/1.1 var(--font-display);
+}
+.cook-finish-heading > p:not(.recipe-warning), .cook-batch-layout :is(.cook-raw-use, .cook-actual-yield) p:not(.recipe-warning),
+.cook-batch-confirm > p, .cook-prepared-reservations dd:not(.recipe-warning) {
+  color: var(--color-muted-foreground);
+  font-size: 14px;
+}
+.cook-batch-layout { display: grid; gap: clamp(16px, 3vw, 42px); align-items: start; }
+.cook-batch-record, .cook-batch-confirm { min-width: 0; }
+.cook-batch-layout .recipe-warning {
+  color: color-mix(in srgb, var(--color-warning) 38%, var(--color-foreground));
+}
+.cook-batch-record { padding: clamp(16px, 2.2vw, 28px); }
+.cook-batch-confirm { display: grid; align-content: start; gap: 12px; padding-block: 6px; }
+.cook-batch-confirm > svg, .cook-batch-receipt > svg { color: var(--color-primary); }
+.cook-batch-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+.cook-batch-totals > div { padding-block: 4px; padding-inline-end: 12px; }
+.cook-batch-totals > div + div { padding-inline-start: 12px; border-inline-start: 1px solid var(--color-border); }
+.cook-batch-totals :is(dt, dd) { margin: 0; }
+.cook-batch-totals dt { color: var(--color-muted-foreground); font-size: 14px; }
+.cook-batch-totals dd { font: 500 clamp(24px, 3vw, 32px)/1.2 var(--font-display); }
+.cook-batch-confirm .recipe-control { justify-self: stretch; }
+.cook-actual-yield { display: grid; gap: 6px; }
+.cook-actual-yield label, .cook-raw-use legend, .cook-raw-row label { font-weight: 700; }
+.cook-actual-yield input { width: 100%; }
+.cook-measured-output { font-weight: 650; }
+.cook-raw-use { min-width: 0; margin: 4px 0 0; padding: 0; border: 0; }
+.cook-raw-use ul { display: grid; padding: 0; margin: 8px 0 0; list-style: none; }
+.cook-raw-row, .cook-prepared-reservations > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-block: 10px;
+  border-block-start: 1px solid var(--color-border);
+}
+.cook-raw-amount {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 2.5rem;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 min(8.4rem, 50%);
+}
+.cook-raw-amount > input { min-width: 0; width: 100%; }
+.cook-raw-amount > span { color: var(--color-muted-foreground); font-size: 14px; }
+.cook-prepared-reservations { margin: 4px 0; padding: 0; }
+.cook-prepared-reservations dt { font-weight: 700; }
+.cook-prepared-reservations dd { margin: 0; text-align: end; }
+.cook-stock-projection { margin-block-start: 20px; padding-block-start: 16px; border-block-start: 1px solid var(--color-border); }
+.cook-stock-projection h3 { margin: 0; font: 500 1.45rem/1.2 var(--font-display); }
+.cook-stock-projection ul { margin: 8px 0 0; padding: 0; list-style: none; }
+.cook-stock-projection li { padding-block: 11px; }
+.cook-stock-projection li + li { border-block-start: 1px solid var(--color-border); }
+.cook-stock-projection details { margin-block-end: 12px; }
+.cook-stock-projection summary { cursor: pointer; font-size: 14px; font-weight: 650; }
+.cook-stock-delta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px 10px;
+  margin: 6px 0 0;
+}
+.cook-stock-delta :is(dt, dd) { margin: 0; overflow-wrap: anywhere; }
+.cook-stock-delta dt, .cook-stock-projection > p { color: var(--color-muted-foreground); font-size: 13px; }
+.cook-stock-delta dd { font-weight: 600; }
+@media (min-width: 860px) {
+  .cook-batch-layout { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+}
+@media (max-width: 500px) {
+  .cook-finish-heading .recipe-actions, .cook-finish-heading .recipe-control { width: 100%; }
+}

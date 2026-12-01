@@ -82,10 +82,13 @@ func (r *sqliteRepository) Get(ctx context.Context, id string) (Profile, error) 
 	return profile, err
 }
 
-func (r *sqliteRepository) SaveDraft(ctx context.Context, id, draft string) (Profile, error) {
+func (r *sqliteRepository) SaveDraft(ctx context.Context, id, draft string, expected *int64) (Profile, error) {
 	cur, err := r.getOrDefault(ctx, id)
 	if err != nil {
 		return Profile{}, err
+	}
+	if expected != nil && cur.Revision != *expected {
+		return Profile{}, ErrStaleRevision
 	}
 	cur.Revision++
 	cur.DraftJSON = draft
@@ -124,15 +127,34 @@ func (r *sqliteRepository) getOrDefault(ctx context.Context, id string) (Profile
 }
 
 func (r *sqliteRepository) Apply(ctx context.Context, in ApplyInput) (Profile, error) {
-	if in.HouseholdServings != nil && (*in.HouseholdServings < 1 || in.ExpectedRevision == nil) {
-		return Profile{}, errors.New("household servings require a positive whole number and an expected profile revision")
-	}
 	cur, err := r.getOrDefault(ctx, in.WorkspaceID)
 	if err != nil {
 		return Profile{}, err
 	}
+	next, err := Propose(cur, in)
+	if err != nil {
+		return Profile{}, err
+	}
+	next.Revision++
+	if err := r.write(ctx, next); err != nil {
+		return Profile{}, err
+	}
+	return next, nil
+}
+
+// Propose evaluates a profile edit against its current revision without storage effects.
+func Propose(cur Profile, in ApplyInput) (Profile, error) {
+	if in.HouseholdServings != nil && (*in.HouseholdServings < 1 || in.ExpectedRevision == nil) {
+		return Profile{}, errors.New("household servings require a positive whole number and an expected profile revision")
+	}
 	if in.ExpectedRevision != nil && *in.ExpectedRevision != cur.Revision {
 		return Profile{}, ErrStaleRevision
+	}
+	if in.SetupDraftJSON != nil {
+		if !in.CompleteSetup {
+			return Profile{}, errors.New("a setup draft can only be applied while completing setup")
+		}
+		cur.DraftJSON = *in.SetupDraftJSON
 	}
 	if in.CompleteSetup {
 		if in.ExpectedRevision == nil {
@@ -159,7 +181,6 @@ func (r *sqliteRepository) Apply(ctx context.Context, in ApplyInput) (Profile, e
 		cur.HouseholdServings = *in.HouseholdServings
 	}
 	cur.WorkspaceID = in.WorkspaceID
-	cur.Revision++
 	cur.Preset = in.Preset
 	cur.ExcludedGroups = in.ExcludedGroups
 	cur.Allergies = in.Allergies
@@ -176,9 +197,6 @@ func (r *sqliteRepository) Apply(ctx context.Context, in ApplyInput) (Profile, e
 		cur.CostWeight = .34
 		cur.EffortWeight = .33
 		cur.VarietyWeight = .33
-	}
-	if err := r.write(ctx, cur); err != nil {
-		return Profile{}, err
 	}
 	return cur, nil
 }

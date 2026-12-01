@@ -7,17 +7,20 @@ import (
 
 	"connectrpc.com/connect"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/profile"
+	eligibilityH "nutrition-planner/handlers/eligibility"
 	"nutrition-planner/internal/eligibility"
+	"nutrition-planner/internal/planeligibility"
 	internal "nutrition-planner/internal/profile"
 	recipe "nutrition-planner/internal/recipe"
 	workspace "nutrition-planner/internal/workspace"
 )
 
 type connectHandler struct {
-	s       internal.Service
-	ws      workspace.Service
-	recipes recipe.Service
-	logger  *log.Logger
+	s           internal.Service
+	ws          workspace.Service
+	recipes     recipe.Service
+	logger      *log.Logger
+	planReviews *eligibilityH.SavedPlanReviews
 }
 
 func NewConnectHandler(s internal.Service, ws workspace.Service, recipes recipe.Service, l *log.Logger) *connectHandler {
@@ -25,6 +28,11 @@ func NewConnectHandler(s internal.Service, ws workspace.Service, recipes recipe.
 		l = log.Default()
 	}
 	return &connectHandler{s: s, ws: ws, recipes: recipes, logger: l}
+}
+
+func (h *connectHandler) WithSavedPlanReviews(reviews *eligibilityH.SavedPlanReviews) *connectHandler {
+	h.planReviews = reviews
+	return h
 }
 
 func workspaceID(ctx context.Context, id string, ws workspace.Service) (string, error) {
@@ -67,7 +75,7 @@ func (h *connectHandler) SaveProfileDraft(ctx context.Context, q *connect.Reques
 	if e != nil {
 		return nil, e
 	}
-	p, e := h.s.SaveDraft(ctx, id, q.Msg.DraftJson)
+	p, e := h.s.SaveDraft(ctx, id, q.Msg.DraftJson, q.Msg.ExpectedRevision)
 	if e != nil {
 		if errors.Is(e, internal.ErrStaleRevision) {
 			return nil, connect.NewError(connect.CodeAborted, e)
@@ -104,54 +112,102 @@ func (h *connectHandler) SetTemporaryPriorities(ctx context.Context, q *connect.
 	return connect.NewResponse(&v1.SetTemporaryPrioritiesResponse{Profile: toProto(p)}), nil
 }
 
-func (h *connectHandler) ApplyProfile(ctx context.Context, q *connect.Request[v1.ApplyProfileRequest]) (*connect.Response[v1.ApplyProfileResponse], error) {
-	id, e := workspaceID(ctx, q.Msg.WorkspaceId, h.ws)
-	if e != nil {
-		return nil, e
+func (h *connectHandler) PreviewProfile(ctx context.Context, q *connect.Request[v1.ApplyProfileRequest]) (*connect.Response[v1.PreviewProfileResponse], error) {
+	in, err := h.profileInput(ctx, q.Msg)
+	if err != nil {
+		return nil, err
 	}
-	devices := []internal.KitchenDevice(nil)
-	if q.Msg.ReplaceKitchenDevices {
-		devices = make([]internal.KitchenDevice, 0, len(q.Msg.KitchenDevices))
-		for _, device := range q.Msg.KitchenDevices {
+	current, err := h.s.Get(ctx, in.WorkspaceID)
+	var notFound internal.ErrNotFound
+	if err != nil && !errors.As(err, &notFound) {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	proposed, err := internal.Propose(current, in)
+	if err != nil {
+		return nil, profileEditError(err)
+	}
+	counts, err := h.countFits(ctx, proposed)
+	if err != nil {
+		return nil, err
+	}
+	if h.planReviews != nil {
+		counts.SavedPlanEligibility = h.planReviews.Preview(ctx, in.WorkspaceID, planeligibility.ProfileEvidence(current), planeligibility.ProfileEvidence(proposed))
+	}
+	return connect.NewResponse(counts), nil
+}
+
+func (h *connectHandler) ApplyProfile(ctx context.Context, q *connect.Request[v1.ApplyProfileRequest]) (*connect.Response[v1.ApplyProfileResponse], error) {
+	in, err := h.profileInput(ctx, q.Msg)
+	if err != nil {
+		return nil, err
+	}
+	applied, err := h.s.Apply(ctx, in)
+	if err != nil {
+		return nil, profileEditError(err)
+	}
+	counts, err := h.countFits(ctx, applied)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1.ApplyProfileResponse{
+		Profile: toProto(applied), MatchingMeals: counts.MatchingMeals,
+		NeedsReviewMeals: counts.NeedsReviewMeals, ExcludedMeals: counts.ExcludedMeals,
+	}), nil
+}
+
+func (h *connectHandler) profileInput(ctx context.Context, msg *v1.ApplyProfileRequest) (internal.ApplyInput, error) {
+	id, err := workspaceID(ctx, msg.WorkspaceId, h.ws)
+	if err != nil {
+		return internal.ApplyInput{}, err
+	}
+	var devices []internal.KitchenDevice
+	if msg.ReplaceKitchenDevices {
+		devices = make([]internal.KitchenDevice, 0, len(msg.KitchenDevices))
+		for _, device := range msg.KitchenDevices {
 			if device == nil || device.Id == "" || device.Type == "" || device.Count < 1 || device.Capacity == "" {
-				return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("each kitchen device needs an identity, type, positive count, and capacity"))
+				return internal.ApplyInput{}, connect.NewError(connect.CodeInvalidArgument, errors.New("each kitchen device needs an identity, type, positive count, and capacity"))
 			}
 			devices = append(devices, internal.KitchenDevice{ID: device.Id, Type: device.Type, Count: device.Count, Capacity: device.Capacity, Capabilities: device.Capabilities})
 		}
 	}
-	p, e := h.s.Apply(ctx, internal.ApplyInput{
-		WorkspaceID: id, ExpectedRevision: q.Msg.ExpectedRevision, HouseholdServings: q.Msg.HouseholdServings, CompleteSetup: q.Msg.CompleteSetup,
-		Preset: q.Msg.Preset, ExcludedGroups: q.Msg.ExcludedGroups, Allergies: q.Msg.Allergies, Appliances: q.Msg.Appliances,
-		Cookware: q.Msg.Cookware, Tools: q.Msg.Tools, KitchenDevices: devices,
-		CostWeight: q.Msg.CostWeight, EffortWeight: q.Msg.EffortWeight, VarietyWeight: q.Msg.VarietyWeight,
-	})
-	if e != nil {
-		if errors.Is(e, internal.ErrStaleRevision) {
-			return nil, connect.NewError(connect.CodeAborted, e)
-		}
-		return nil, connect.NewError(connect.CodeInvalidArgument, e)
+	return internal.ApplyInput{
+		WorkspaceID: id, ExpectedRevision: msg.ExpectedRevision, HouseholdServings: msg.HouseholdServings,
+		CompleteSetup: msg.CompleteSetup, SetupDraftJSON: msg.SetupDraftJson,
+		Preset: msg.Preset, ExcludedGroups: msg.ExcludedGroups, Allergies: msg.Allergies, Appliances: msg.Appliances,
+		Cookware: msg.Cookware, Tools: msg.Tools, KitchenDevices: devices,
+		CostWeight: msg.CostWeight, EffortWeight: msg.EffortWeight, VarietyWeight: msg.VarietyWeight,
+	}, nil
+}
+
+func profileEditError(err error) error {
+	if errors.Is(err, internal.ErrStaleRevision) {
+		return connect.NewError(connect.CodeAborted, err)
 	}
-	matching := int64(0)
-	needsReview := int64(0)
-	excluded := int64(0)
-	if h.recipes != nil {
-		items, listErr := h.recipes.List(ctx, id)
-		if listErr != nil {
-			return nil, connect.NewError(connect.CodeInternal, listErr)
-		}
-		for _, item := range items {
-			decision := eligibility.Evaluate(eligibilityProfile(p), eligibility.Candidate{Revision: item.Revision, Groups: item.Groups, AllergenEvidence: mapEvidence(item.AllergenEvidence), Methods: eligibilityMethods(item.Methods)})
-			switch decision.Status {
-			case eligibility.Eligible:
-				matching++
-			case eligibility.NeedsInformation:
-				needsReview++
-			case eligibility.Ineligible:
-				excluded++
-			}
+	return connect.NewError(connect.CodeInvalidArgument, err)
+}
+
+func (h *connectHandler) countFits(ctx context.Context, p internal.Profile) (*v1.PreviewProfileResponse, error) {
+	counts := &v1.PreviewProfileResponse{}
+	if h.recipes == nil {
+		return counts, nil
+	}
+	items, err := h.recipes.List(ctx, p.WorkspaceID)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	rules := eligibilityProfile(p)
+	for _, item := range items {
+		decision := eligibility.Evaluate(rules, eligibility.Candidate{Revision: item.Revision, Groups: item.Groups, AllergenEvidence: mapEvidence(item.AllergenEvidence), Methods: eligibilityMethods(item.Methods)})
+		switch decision.Status {
+		case eligibility.Eligible:
+			counts.MatchingMeals++
+		case eligibility.NeedsInformation:
+			counts.NeedsReviewMeals++
+		case eligibility.Ineligible:
+			counts.ExcludedMeals++
 		}
 	}
-	return connect.NewResponse(&v1.ApplyProfileResponse{Profile: toProto(p), MatchingMeals: matching, NeedsReviewMeals: needsReview, ExcludedMeals: excluded}), nil
+	return counts, nil
 }
 
 func eligibilityProfile(p internal.Profile) eligibility.Profile {

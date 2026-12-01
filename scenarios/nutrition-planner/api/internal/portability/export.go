@@ -607,7 +607,7 @@ func containsString(values []string, target string) bool {
 }
 
 func validateShoppingState(state shopping.PersistedState) error {
-	if len(state.Checks)+len(state.HaveThis) > 10000 || len(state.Reviews) > 1000 {
+	if len(state.Checks)+len(state.HaveThis) > 10000 || len(state.Reviews) > 1000 || len(state.Pickups) > 20000 {
 		return errors.New("workspace shopping state exceeds record limits")
 	}
 	for key := range state.Checks {
@@ -654,7 +654,7 @@ func validateShoppingState(state shopping.PersistedState) error {
 			return fmt.Errorf("purchase review %q has an invalid replacement review", review.ID)
 		}
 	}
-	return nil
+	return shopping.ValidatePortablePickups(state)
 }
 
 type Recipe struct {

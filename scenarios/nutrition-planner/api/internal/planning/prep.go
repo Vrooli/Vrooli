@@ -109,16 +109,10 @@ func positivePortions(value string) (decimalx.Decimal, error) {
 
 // MergeOccurrences applies the same whole-day replacement semantics as plan storage.
 func MergeOccurrences(before, proposed Draft) []Occurrence {
-	touched := make(map[string]bool, len(proposed.Occurrences)+len(proposed.Unresolved))
-	for _, occurrence := range proposed.Occurrences {
-		touched[occurrence.Date] = true
-	}
-	for _, unresolved := range proposed.Unresolved {
-		touched[unresolved.Date] = true
-	}
+	touched := touchedPlanDates(proposed)
 	out := append([]Occurrence(nil), proposed.Occurrences...)
 	for _, occurrence := range before.Occurrences {
-		if !touched[occurrence.Date] {
+		if _, replaced := touched[occurrence.Date]; !replaced {
 			out = append(out, occurrence)
 		}
 	}

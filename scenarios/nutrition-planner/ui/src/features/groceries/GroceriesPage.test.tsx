@@ -37,13 +37,15 @@ describe("GroceriesPage", () => {
     const initial = { revision: 1n, lines: [pantry], aisleOrder: ["pantry", "household", "other"], manualHistory: [] };
     let soap = { ...pantry, key: "", label: "Dish soap", aisle: "household", need: "2 bottle", missing: "2 bottle", manual: true };
     let projection = initial;
-    getShoppingPreview.mockImplementation(async () => projection);
-    addManualShoppingItem.mockImplementation(async (_workspace: string, item: { lineKey: string }) => {
+    getShoppingPreview.mockImplementation(() => Promise.resolve(projection));
+    addManualShoppingItem.mockImplementation((_workspace: string, item: { lineKey: string }) => {
       soap = { ...soap, key: item.lineKey };
       projection = { ...initial, lines: [pantry, soap] };
+      return Promise.resolve();
     });
-    setShoppingAisles.mockImplementation(async (_workspace: string, { aisleOrder }: { aisleOrder: string[] }) => {
+    setShoppingAisles.mockImplementation((_workspace: string, { aisleOrder }: { aisleOrder: string[] }) => {
       projection = { ...initial, aisleOrder, lines: [soap, pantry] };
+      return Promise.resolve();
     });
     renderWithProviders(<GroceriesPage />);
     await userEvent.click(await screen.findByRole("button", { name: "Add item" }));
@@ -65,7 +67,7 @@ describe("GroceriesPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Review purchases" }));
     const review = screen.getByRole("region", { name: "Purchase preview" });
     await userEvent.type(within(review).getByRole("textbox", { name: "Actual quantity Dish soap" }), "2");
-    expect(within(review).getByText("1 manual item on this receipt.")).toBeInTheDocument();
+    expect(within(review).getByText(i18n.t(strings.manualGroceries.purchaseCount, { count: 1 }))).toBeInTheDocument();
     await userEvent.click(within(review).getByRole("button", { name: "Confirm and record purchase" }));
     expect(confirmShoppingPurchases).toHaveBeenCalledWith(expect.objectContaining({ lines: [{
       lineKey: soap.key, itemId: soap.key, amount: "2", unit: "bottle", price: "", omitted: false,
@@ -79,7 +81,7 @@ describe("GroceriesPage", () => {
     ] });
     renderWithProviders(<GroceriesPage />);
     await screen.findByRole("heading", { name: "Review what you need" });
-    expect(screen.getAllByText("Have this · amount not recorded")).toHaveLength(2);
+    expect(screen.getAllByText(i18n.t(strings.groceries.have))).toHaveLength(2);
     await userEvent.click(screen.getByRole("button", { name: "Shop" }));
     expect(localStorage.getItem("nutrition-planner.groceries.mode")).toBe("shop");
     expect(screen.getByRole("heading", { name: "Shopping list" })).toBeInTheDocument();
@@ -98,7 +100,7 @@ describe("GroceriesPage", () => {
   it("retains the URL week scope on reload and requests groceries for that exact range", async () => {
     getShoppingPreview.mockResolvedValue({ revision: 5n, lines: [{ key: "ingredient:rice", label: "rice", need: "100 g", stock: "unknown", missing: "100 g", packageCount: "unknown", price: "unknown", sourceRecipeIds: ["target-recipe"], checked: false, haveThis: false }] });
     renderWithProviders(<GroceriesPage />, { routerEntries: ["/groceries?fromDate=2026-10-27&toDate=2026-11-02"] });
-    expect(await screen.findByText("For the week 2026-10-27 to 2026-11-02")).toBeInTheDocument();
+    expect(await screen.findByText(i18n.t(strings.groceries.weekScope, { from: "2026-10-27", to: "2026-11-02" }))).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "rice" })).toBeInTheDocument();
     expect(getShoppingPreview).toHaveBeenCalledWith({ workspaceId: "w1", expectedRevision: -1n, fromDate: "2026-10-27", toDate: "2026-11-02" });
   });
@@ -109,8 +111,8 @@ describe("GroceriesPage", () => {
     ] });
     renderWithProviders(<GroceriesPage />);
     await screen.findByRole("heading", { name: "Review what you need" });
-    expect(screen.getByText("Checkout estimate").nextElementSibling).toHaveTextContent("Not recorded");
-    await userEvent.click(screen.getAllByText("Details and purchase review")[0]!);
+    expect(screen.getByText(i18n.t(strings.groceries.checkoutEstimate)).nextElementSibling).toHaveTextContent("Not recorded");
+    await userEvent.click(screen.getAllByText(i18n.t(strings.groceries.reviewDetail))[0]!);
     expect(screen.getAllByText(/Checkout total: \$4\.00/)).toHaveLength(2);
   });
   it("keeps basket estimate unavailable when line currencies are mixed or unknown", async () => {
@@ -120,12 +122,12 @@ describe("GroceriesPage", () => {
     ] });
     renderWithProviders(<GroceriesPage />);
     await screen.findByRole("heading", { name: "Review what you need" });
-    expect(screen.getByText("Checkout estimate").nextElementSibling).toHaveTextContent("Not recorded");
+    expect(screen.getByText(i18n.t(strings.groceries.checkoutEstimate)).nextElementSibling).toHaveTextContent("Not recorded");
   });
   it("shows unknown facts and persists checklist-only state", async () => {
     getShoppingPreview.mockResolvedValue({ revision: 1n, lines: [{ key: "ingredient:rice", label: "rice", need: "unknown", stock: "unknown", missing: "unknown", packageCount: "unknown", price: "unknown", sourceRecipeIds: ["r1"], checked: false, haveThis: false }] });
     renderWithProviders(<GroceriesPage />);
-    await waitFor(() => expect(screen.getByText("rice")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "rice" })).toBeInTheDocument());
     expect(screen.getByText(/Package price: unknown/)).toBeInTheDocument();
     expect(screen.getByText(/Portion cost: unknown · Checkout total: unknown · Actual spend: unknown/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("checkbox", { name: "Check rice" }));
@@ -251,7 +253,7 @@ describe("GroceriesPage", () => {
       { key: "ingredient:oil", label: "oil", need: "20 ml", missing: "0 ml", stock: "20 ml", packageCount: "0", checkoutTotal: "unknown", sourceRecipeIds: [], checked: false, haveThis: false },
     ] });
     renderWithProviders(<GroceriesPage />);
-    expect((await screen.findByText("Checkout estimate")).nextElementSibling).toHaveTextContent("3.35 USD");
+    expect((await screen.findByText(i18n.t(strings.groceries.checkoutEstimate))).nextElementSibling).toHaveTextContent("3.35 USD");
   });
 
   it("previews same-unit stock and remaining need while flagging an incompatible purchase unit", async () => {
@@ -261,13 +263,13 @@ describe("GroceriesPage", () => {
     renderWithProviders(<GroceriesPage />);
     await userEvent.click(await screen.findByRole("button", { name: "Preview purchase" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Actual quantity rice" }), "400.25");
-    expect(screen.getByText("Estimated stock after confirmation").nextElementSibling).toHaveTextContent("500.75 g");
-    expect(screen.getByText("Still to acquire").nextElementSibling).toHaveTextContent("299.75 g");
+    expect(screen.getByText(i18n.t(strings.groceries.estimatedStock)).nextElementSibling).toHaveTextContent("500.75 g");
+    expect(screen.getByText(i18n.t(strings.groceries.stillToAcquire)).nextElementSibling).toHaveTextContent("299.75 g");
     const unit = screen.getByRole("textbox", { name: "Actual unit rice" });
     await userEvent.clear(unit);
     await userEvent.type(unit, "bag");
     expect(screen.getByText(/entered unit differs/i)).toBeInTheDocument();
-    expect(screen.queryByText("Estimated stock after confirmation")).not.toBeInTheDocument();
+    expect(screen.queryByText(i18n.t(strings.groceries.estimatedStock))).not.toBeInTheDocument();
     expect(confirmShoppingPurchases).not.toHaveBeenCalled();
   });
 
@@ -303,8 +305,10 @@ describe("GroceriesPage", () => {
     await userEvent.type(screen.getByRole("textbox", { name: "Actual price rice" }), "1.20");
     await userEvent.click(screen.getByRole("checkbox", { name: "Omit beans" }));
     await userEvent.click(screen.getByRole("button", { name: "Preview purchase" }));
-    expect(screen.getByRole("region", { name: "Purchase preview" })).toHaveTextContent("40 g");
-    expect(screen.getByRole("region", { name: "Purchase preview" })).toHaveTextContent("Not purchased");
+    const preview = screen.getByRole("region", { name: "Purchase preview" });
+    expect(within(preview).getByRole("textbox", { name: "Actual quantity rice" })).toHaveValue("40");
+    expect(within(preview).getByRole("textbox", { name: "Actual unit rice" })).toHaveValue("g");
+    expect(preview).toHaveTextContent("Not purchased");
     await userEvent.click(screen.getByRole("button", { name: "Confirm and record purchase" }));
     await waitFor(() => expect(confirmShoppingPurchases).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: "w1", lines: [
       expect.objectContaining({ lineKey: "ingredient:rice", itemId: "rice", amount: "40", unit: "g", price: "1.20", omitted: false }),
@@ -320,48 +324,85 @@ describe("GroceriesPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Start a new trip" }));
     expect(screen.getByRole("button", { name: "Preview purchase" })).toBeInTheDocument();
   });
-  it("locks and restores the exact purchase payload after commit succeeds but preview refresh fails", async () => {
+  it("retains the exact payload through reload and checks for a receipt before enabling retry", async () => {
     const lines = [
       { key: "ingredient:rice", label: "rice", need: "100 g", stock: "unknown", missing: "unknown", packageCount: "unknown", price: "unknown", sourceRecipeIds: [], checked: false, haveThis: false },
       { key: "ingredient:beans", label: "beans", need: "2 cans", stock: "unknown", missing: "unknown", packageCount: "unknown", price: "unknown", sourceRecipeIds: [], checked: false, haveThis: false },
     ];
-    getShoppingPreview.mockResolvedValueOnce({ revision: 1n, lines }).mockRejectedValueOnce(new Error("refresh unavailable")).mockRejectedValueOnce(new Error("reload unavailable")).mockResolvedValue({ revision: 1n, lines });
+    getShoppingPreview.mockResolvedValueOnce({ revision: 1n, lines }).mockRejectedValueOnce(new Error("refresh unavailable"))
+      .mockRejectedValueOnce(new Error("receipt unavailable")).mockRejectedValueOnce(new Error("reload unavailable"))
+      .mockResolvedValue({ revision: 1n, lines, purchaseLookup: {} });
     const firstView = renderWithProviders(<GroceriesPage />);
     await userEvent.type(await screen.findByRole("textbox", { name: "Actual quantity rice" }), "40");
     await userEvent.type(screen.getByRole("textbox", { name: "Actual price rice" }), "1.20");
     await userEvent.click(screen.getByRole("checkbox", { name: "Omit beans" }));
     await userEvent.click(screen.getByRole("button", { name: "Preview purchase" }));
     await userEvent.click(screen.getByRole("button", { name: "Confirm and record purchase" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("refresh unavailable");
-    expect(screen.getByRole("region", { name: "Purchase preview" })).toHaveTextContent("40 g");
-    expect(screen.getByRole("region", { name: "Purchase preview" })).toHaveTextContent("Actual price: 1.20");
-    expect(screen.getByRole("region", { name: "Purchase preview" })).toHaveTextContent("Not purchased");
+    expect(await screen.findByRole("alert")).toHaveTextContent(i18n.t(strings.groceries.pendingPreviewError));
+    const recovery = screen.getByRole("region", { name: "Retained purchase draft" });
+    expect(recovery).toHaveTextContent("40 g");
+    expect(recovery).toHaveTextContent("Actual price: 1.20");
+    expect(recovery).toHaveTextContent("Not purchased");
+    expect(within(recovery).queryByRole("textbox")).not.toBeInTheDocument();
     const firstRequest = structuredClone(confirmShoppingPurchases.mock.calls[0]![0]);
-    const quantity = screen.getByRole("textbox", { name: "Actual quantity rice" });
-    const price = screen.getByRole("textbox", { name: "Actual price rice" });
-    const omit = screen.getByRole("checkbox", { name: "Omit beans" });
-    expect(quantity).toBeDisabled();
-    expect(price).toBeDisabled();
-    expect(omit).toBeDisabled();
-    fireEvent.change(quantity, { target: { value: "99" } });
-    fireEvent.change(price, { target: { value: "99.99" } });
-    fireEvent.click(omit);
-    expect(quantity).toHaveValue("40");
-    expect(price).toHaveValue("1.20");
-    expect(omit).toBeChecked();
     expect(JSON.parse(localStorage.getItem("nutrition-planner.groceries.pending-purchase:w1") || "null")).toEqual(firstRequest);
 
     firstView.unmount();
     sessionStorage.clear();
     renderWithProviders(<GroceriesPage />);
-    expect(await screen.findByRole("region", { name: "Purchase preview" })).toHaveTextContent("40 g");
+    expect(await screen.findByRole("region", { name: "Retained purchase draft" })).toHaveTextContent("40 g");
     expect(await screen.findByRole("alert")).toHaveTextContent("reload unavailable");
-    expect(screen.getByRole("button", { name: "Retry exact confirmation" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Keep draft and return" }));
+    await userEvent.click(screen.getByRole("button", { name: "Resume purchase confirmation" }));
+    expect(screen.queryByRole("button", { name: "Retry exact confirmation" })).not.toBeInTheDocument();
+    getShoppingPreview.mockRejectedValueOnce(new Error("offline response"));
+    await userEvent.click(screen.getByRole("button", { name: "Check recorded status" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(i18n.t(strings.groceries.pendingPreviewError));
+    expect(screen.queryByRole("button", { name: "Retry exact confirmation" })).not.toBeInTheDocument();
+    getShoppingPreview.mockResolvedValueOnce({
+      revision: 1n,
+      lines,
+      latestPurchaseReview: { reviewId: firstRequest.reviewId, lines: [{ ...firstRequest.lines[0], amount: "60" }] },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Check recorded status" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(i18n.t(strings.groceries.conflictingReceipt));
+    expect(screen.queryByRole("button", { name: "Retry exact confirmation" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Check recorded status" }));
+    expect(getShoppingPreview).toHaveBeenLastCalledWith(expect.objectContaining({ workspaceId: "w1", purchaseReviewId: firstRequest.reviewId }), { fresh: true });
+    expect(confirmShoppingPurchases).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByRole("button", { name: "Retry exact confirmation" }));
     await waitFor(() => expect(confirmShoppingPurchases).toHaveBeenCalledTimes(2));
     expect(confirmShoppingPurchases.mock.calls[1]![0]).toEqual(firstRequest);
     expect(confirmShoppingPurchases.mock.calls[1]![0].reviewId).toBe(firstRequest.reviewId);
     await waitFor(() => expect(localStorage.getItem("nutrition-planner.groceries.pending-purchase:w1")).toBeNull());
+  });
+
+  it("opens the matching receipt after a lost confirmation response without another write", async () => {
+    const tofu = { key: "ingredient:tofu", label: "Firm tofu", need: "800 g", stock: "100 g", missing: "700 g", packageCount: "2", price: "unknown", sourceRecipeIds: [], checked: false, haveThis: false };
+    getShoppingPreview.mockResolvedValue({ revision: 1n, lines: [tofu] });
+    confirmShoppingPurchases.mockRejectedValueOnce(new ConnectError("connection lost", Code.Unavailable));
+    renderWithProviders(<GroceriesPage />);
+    await userEvent.type(await screen.findByRole("textbox", { name: "Actual quantity Firm tofu" }), "400");
+    await userEvent.click(screen.getByRole("button", { name: "Preview purchase" }));
+    await userEvent.click(screen.getByRole("button", { name: "Confirm and record purchase" }));
+    const request = confirmShoppingPurchases.mock.calls[0]![0];
+    expect(await screen.findByRole("heading", { name: "Check before recording again" })).toHaveFocus();
+    getShoppingPreview.mockResolvedValue({
+      revision: 1n,
+      lines: [{ ...tofu, stock: "500 g", missing: "300 g" }],
+      latestPurchaseReview: { reviewId: request.reviewId, createdAt: "2026-10-11T10:00:00Z", recoveryAvailable: true, lines: request.lines },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Check recorded status" }));
+    const receipt = await screen.findByRole("list", { name: i18n.t(strings.recordedPurchase.title) });
+    expect(receipt).toBeVisible();
+    expect(receipt.closest("details")?.querySelector("summary")).toHaveFocus();
+    expect(receipt).toHaveTextContent("400 g");
+    const need = i18n.t(strings.groceries.need, { quantity: "800 g" });
+    const stock = i18n.t(strings.groceries.stock, { quantity: "500 g" });
+    const quantities = `${need} · ${stock}`;
+    expect(screen.getByText(quantities)).toBeInTheDocument();
+    expect(confirmShoppingPurchases).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem("nutrition-planner.groceries.pending-purchase:w1")).toBeNull();
   });
 
 
@@ -378,6 +419,38 @@ describe("GroceriesPage", () => {
     await waitFor(() => expect(localStorage.getItem("nutrition-planner.groceries.pending-purchase:w1")).toBeNull());
     expect(screen.queryByRole("region", { name: "Purchase preview" })).not.toBeInTheDocument();
     expect(confirmShoppingPurchases).not.toHaveBeenCalled();
+  });
+
+  it("opens an earlier receipt after a later trip and explains its correction without resubmitting", async () => {
+    const reviewId = "earlier";
+    const line = { lineKey: "ingredient:rice", itemId: "rice", amount: "400", unit: "g", price: "", omitted: false };
+    localStorage.setItem("nutrition-planner.groceries.pending-purchase:w1", JSON.stringify({ workspaceId: "w1", reviewId, lines: [line] }));
+    getShoppingPreview.mockResolvedValue({ revision: 1n, lines: [],
+      latestPurchaseReview: { reviewId: "later", createdAt: "2026-10-12T10:00:00Z", recoveryAvailable: true, lines: [{ ...line, amount: "500" }] },
+      purchaseLookup: { receipt: { reviewId, createdAt: "2026-10-11T10:00:00Z", recoveredAt: "2026-10-12T08:00:00Z",
+        replacementReviewId: "earlier-corrected", recoveryAvailable: false, lines: [line] } },
+    });
+    renderWithProviders(<GroceriesPage />);
+    const earlier = await screen.findByRole("list", { name: i18n.t(strings.recordedPurchase.earlierTitle) });
+    expect(earlier).toBeVisible();
+    expect(earlier).toHaveTextContent("400 g");
+    expect(screen.getByText(i18n.t(strings.recordedPurchase.earlierCorrected))).toBeVisible();
+    expect(getShoppingPreview).toHaveBeenCalledWith(expect.objectContaining({ purchaseReviewId: reviewId }), { fresh: true });
+    expect(confirmShoppingPurchases).not.toHaveBeenCalled();
+    expect(localStorage.getItem("nutrition-planner.groceries.pending-purchase:w1")).toBeNull();
+  });
+
+  it("keeps the pending purchase when a matching snapshot is available but live verification fails", async () => {
+    const reviewId = "retained";
+    const line = { lineKey: "ingredient:rice", itemId: "rice", amount: "400", unit: "g", price: "", omitted: false };
+    localStorage.setItem("nutrition-planner.groceries.pending-purchase:w1", JSON.stringify({ workspaceId: "w1", reviewId, lines: [line] }));
+    getShoppingPreview.mockRejectedValueOnce(new Error("Network unavailable")).mockResolvedValue({ revision: 1n, lines: [],
+      latestPurchaseReview: { reviewId, createdAt: "2026-10-11T10:00:00Z", recoveryAvailable: true, lines: [line] },
+    });
+    renderWithProviders(<GroceriesPage />);
+    expect(await screen.findByRole("button", { name: i18n.t(strings.groceries.lookupReceipt) })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: i18n.t(strings.groceries.retryExact) })).not.toBeInTheDocument();
+    expect(localStorage.getItem("nutrition-planner.groceries.pending-purchase:w1")).not.toBeNull();
   });
 
   it("releases a rejected validation payload so the user can correct it with a new review ID", async () => {
@@ -412,7 +485,7 @@ describe("GroceriesPage", () => {
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Batch recipe" })).toBeInTheDocument());
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Batch recipe" }), "r1");
     await userEvent.click(screen.getByRole("button", { name: "Prepare a batch" }));
-    await waitFor(() => expect(screen.getByText("Measured yield 4 serving · 4 serving available")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(i18n.t(strings.groceries.batchYield, { yield: "4 serving", available: "4 serving" }))).toBeInTheDocument());
     await userEvent.click(screen.getByRole("button", { name: "Consume portion from b1" }));
     expect(consumeInventoryBatchPortion).toHaveBeenCalledWith(expect.objectContaining({ batchId: "b1", amount: "1", recipeId: "r1" }));
   });
@@ -422,17 +495,16 @@ describe("GroceriesPage", () => {
     listInventoryBatches.mockResolvedValue([{ id: "cook-session:cook-1", recipeId: "r1", recipeRevision: 3n, yieldAmount: "3.5", availableAmount: "2.5", unit: "bowls" }]);
     renderWithProviders(<GroceriesPage />);
     await waitFor(() => expect(screen.getByRole("heading", { name: "Prepared Kitchen stock" })).toBeInTheDocument());
-    expect(screen.getByText("Lentil soup · revision 3")).toBeInTheDocument();
-    expect(screen.getByText("Measured yield 3.5 bowls · 2.5 bowls available")).toBeInTheDocument();
+    expect(screen.getByText(i18n.t(strings.groceries.batchRevision, { meal: "Lentil soup", revision: "3" }))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t(strings.groceries.batchYield, { yield: "3.5 bowls", available: "2.5 bowls" }))).toBeInTheDocument();
   });
   it("reports selected equipment without filling in an unselected capability", async () => {
     getShoppingPreview.mockResolvedValue({ revision: 1n, lines: [] });
     getProfile.mockResolvedValue({ appliances: ["stove", "rice_cooker"] });
     renderWithProviders(<GroceriesPage />);
     await waitFor(() => expect(screen.getByRole("heading", { name: "Cooking equipment" })).toBeInTheDocument());
-    expect(screen.getByText("stove")).toBeInTheDocument();
-    expect(screen.getByText("rice cooker")).toBeInTheDocument();
-    expect(screen.queryByText("oven")).not.toBeInTheDocument();
+    const equipment = within(screen.getByRole("list", { name: i18n.t(strings.groceries.selectedEquipment) }));
+    expect(equipment.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["stove", "rice cooker"]);
   });
   it("corrects a measured yield while preserving the saved remaining portion count", async () => {
     getShoppingPreview.mockResolvedValue({ revision: 1n, lines: [] });
@@ -444,7 +516,7 @@ describe("GroceriesPage", () => {
     await userEvent.clear(input); await userEvent.type(input, "4");
     await userEvent.click(screen.getByRole("button", { name: "Save yield correction" }));
     await waitFor(() => expect(correctInventoryBatchYield).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: "w1", batchId: "b1", yieldAmount: "4", unit: "bowls" })));
-    expect(await screen.findByText("Measured yield 4 bowls · 3 bowls available")).toBeInTheDocument();
+    expect(await screen.findByText(i18n.t(strings.groceries.batchYield, { yield: "4 bowls", available: "3 bowls" }))).toBeInTheDocument();
     expect(screen.getByText(/recorded nutrition intake stays separate/i)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Consume portion from b1" }));
     expect(consumeInventoryBatchPortion).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: "w1", batchId: "b1", amount: "1", unit: "bowls" }));

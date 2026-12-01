@@ -9,9 +9,11 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/inventory"
+	planningv1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/planning"
 
 	"nutrition-planner/internal/decimalx"
 	internal "nutrition-planner/internal/inventory"
+	"nutrition-planner/internal/planning"
 	"nutrition-planner/internal/workspace"
 )
 
@@ -160,23 +162,89 @@ func (h *connectHandler) PrepareBatch(ctx context.Context, req *connect.Request[
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("batch inventory is unavailable"))
 	}
-	yield, err := decimalx.Parse(req.Msg.YieldAmount)
+	input, err := preparationInput(req.Msg)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, err
 	}
-	requirements := make([]internal.Event, 0, len(req.Msg.Requirements))
-	for _, item := range req.Msg.Requirements {
-		amount, parseErr := decimalx.Parse(item.Amount)
-		if parseErr != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, parseErr)
+	var batch internal.Batch
+	if req.Msg.ReviewToken != "" {
+		reviewed, ok := h.repo.(internal.PreparationReviewRepository)
+		if !ok {
+			return nil, connect.NewError(connect.CodeUnimplemented, errors.New("batch preview is unavailable"))
 		}
-		requirements = append(requirements, internal.Event{Kind: internal.Preparation, ItemID: item.ItemId, Amount: amount, Unit: item.Unit})
+		batch, err = reviewed.ConfirmBatchPreparation(ctx, req.Msg.WorkspaceId, input, req.Msg.ReviewToken)
+	} else {
+		batch, err = repo.PrepareBatch(ctx, req.Msg.WorkspaceId, input.EventID, input.BatchID, input.RecipeID, input.RecipeRevision, input.Yield, input.Unit, input.Requirements)
 	}
-	batch, err := repo.PrepareBatch(ctx, req.Msg.WorkspaceId, req.Msg.EventId, req.Msg.BatchId, req.Msg.RecipeId, req.Msg.RecipeRevision, yield, req.Msg.Unit, requirements)
 	if err != nil {
+		if errors.Is(err, internal.ErrPreparationReviewStale) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		}
 		return nil, connect.NewError(connect.CodeAborted, err)
 	}
 	return connect.NewResponse(&v1.PrepareBatchResponse{Batch: batchProto(batch)}), nil
+}
+
+func (h *connectHandler) PreviewBatchPreparation(ctx context.Context, req *connect.Request[v1.PrepareBatchRequest]) (*connect.Response[v1.PreviewBatchPreparationResponse], error) {
+	if err := h.scope(ctx, req.Msg.WorkspaceId); err != nil {
+		return nil, err
+	}
+	repo, ok := h.repo.(internal.PreparationReviewRepository)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("batch preview is unavailable"))
+	}
+	input, err := preparationInput(req.Msg)
+	if err != nil {
+		return nil, err
+	}
+	preview, err := repo.PreviewBatchPreparation(ctx, req.Msg.WorkspaceId, input)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeAborted, err)
+	}
+	out := &v1.PreviewBatchPreparationResponse{ReviewToken: preview.ReviewToken, AlreadyRecorded: preview.AlreadyRecorded}
+	for _, row := range preview.StockChanges {
+		out.StockChanges = append(out.StockChanges, &v1.PreparationStockChange{
+			ItemId: row.ItemID, Unit: row.Unit, BeforeAmount: row.Before.String(), UsedAmount: row.Used.String(), AfterAmount: row.After.String(),
+		})
+	}
+	if group := preview.Coverage; group != nil {
+		out.Coverage = preparationCoverageProto(*group, preview.RecipeName)
+	}
+	return connect.NewResponse(out), nil
+}
+
+func preparationInput(msg *v1.PrepareBatchRequest) (internal.PreparationInput, error) {
+	yield, err := decimalx.Parse(msg.YieldAmount)
+	if err != nil {
+		return internal.PreparationInput{}, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	input := internal.PreparationInput{EventID: msg.EventId, BatchID: msg.BatchId, RecipeID: msg.RecipeId, RecipeRevision: msg.RecipeRevision, Yield: yield, Unit: msg.Unit}
+	for _, item := range msg.Requirements {
+		amount, err := decimalx.Parse(item.GetAmount())
+		if err != nil {
+			return internal.PreparationInput{}, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+		input.Requirements = append(input.Requirements, internal.Event{Kind: internal.Preparation, ItemID: item.GetItemId(), Amount: amount, Unit: item.GetUnit()})
+	}
+	return input, nil
+}
+
+func preparationCoverageProto(group planning.PreparedCoverage, recipeName string) *planningv1.PreparedCoverageGroup {
+	out := &planningv1.PreparedCoverageGroup{
+		Source:   &planningv1.PlanSlotRef{Date: group.Source.Date, SlotName: group.Source.Slot},
+		RecipeId: group.Recipe.ID, RecipeName: recipeName, RecipeRevision: group.Recipe.Revision, Unit: group.Unit,
+		BatchIds: group.BatchIDs, Planned: group.Planned.String(), Actual: group.Actual.String(),
+		Available: group.Available.String(), Shortfall: group.Shortfall.String(),
+	}
+	for _, row := range group.Reservations {
+		covered, _ := decimalx.Add(row.Reserved, row.Consumed)
+		out.Reservations = append(out.Reservations, &planningv1.PreparedReservation{
+			Meal:    &planningv1.PlanSlotRef{Date: row.Meal.Date, SlotName: row.Meal.Slot},
+			Planned: row.Requested.String(), Covered: covered.String(), Taken: row.Consumed.String(),
+			Shortfall: row.Shortfall.String(), State: string(row.State), Locked: row.Locked,
+		})
+	}
+	return out
 }
 
 func (h *connectHandler) ConsumeBatchPortion(ctx context.Context, req *connect.Request[v1.ConsumeBatchPortionRequest]) (*connect.Response[v1.BatchResponse], error) {

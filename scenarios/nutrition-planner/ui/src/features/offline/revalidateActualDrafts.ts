@@ -42,16 +42,29 @@ export function itemStockEventIds(currentLots: ReadonlyMap<string, InventoryEven
 }
 
 export function summarizeStockAmount(event: Pick<InventoryEvent, "kind" | "expression" | "amount" | "unit" | "amountMode">) {
-  if (event.amountMode === "qualitative") return event.expression || "Qualitative amount not recorded";
-  if (event.kind === "purchase_reversal") return "Reversed";
-  if (event.amountMode === "out") return "Out";
-  if (event.amountMode === "unknown" || !event.amount || event.amount === "unknown") return "Amount not set";
-  return `${event.amountMode === "estimated" ? "About " : ""}${event.amount}${event.unit ? ` ${event.unit}` : ""}`;
+  if (event.amountMode === "qualitative") return event.expression || i18n.t(strings.kitchen.qualitativeNotSet);
+  if (event.kind === "purchase_reversal") return i18n.t(strings.kitchen.reversed);
+  if (event.amountMode === "out") return i18n.t(strings.kitchen.out);
+  if (event.amountMode === "unknown" || !event.amount || event.amount === "unknown") return i18n.t(strings.kitchen.amountNotSet);
+  const amount = event.unit ? i18n.t(strings.kitchen.quantityWithUnit, { amount: event.amount, unit: event.unit }) : event.amount;
+  return event.amountMode === "estimated" ? i18n.t(strings.kitchen.estimatedAmount, { amount }) : amount;
+}
+
+function describeStockStorage(storage: string) {
+  if (storage === "fridge") return i18n.t(strings.kitchen.fridge);
+  if (storage === "freezer") return i18n.t(strings.kitchen.freezer);
+  if (storage === "pantry") return i18n.t(strings.kitchen.pantry);
+  return i18n.t(strings.actualDrafts.noStorage);
 }
 
 export function summarizeStockDraft(draft: StockDraft) {
   const amount = summarizeStockAmount({ ...draft, kind: "assertion" });
-  return `${draft.itemId} · ${amount} · ${draft.storage}${draft.bestBeforeDate ? ` · Best before ${draft.bestBeforeDate}` : ""}${draft.useSoon ? " · Use soon" : ""}`;
+  const summary = i18n.t(strings.kitchen.stockDraftSummary, { item: draft.itemId, amount, storage: describeStockStorage(draft.storage) });
+  return [
+    summary,
+    draft.bestBeforeDate && i18n.t(strings.kitchen.bestBeforeValue, { date: draft.bestBeforeDate }),
+    draft.useSoon && i18n.t(strings.kitchen.useSoon),
+  ].filter(Boolean).join(" · ");
 }
 
 export async function validateStockDraft(draft: StockDraft, receiveEvents: (events: InventoryEvent[]) => void): Promise<DraftReview> {
@@ -71,7 +84,7 @@ export async function validateStockDraft(draft: StockDraft, receiveEvents: (even
   return {
     state: "ready",
     message: current
-      ? i18n.t(strings.actualDrafts.stockCurrent, { amount: summarizeStockAmount(current), storage: current.storage || i18n.t(strings.actualDrafts.noStorage) })
+      ? i18n.t(strings.actualDrafts.stockCurrent, { amount: summarizeStockAmount(current), storage: describeStockStorage(current.storage) })
       : `${i18n.t(strings.actualDrafts.stockNew, { item: draft.itemId })} ${i18n.t(matchingEventIds.length ? strings.actualDrafts.stockExisting : strings.actualDrafts.stockNone, { count: matchingEventIds.length })}`,
   };
 }

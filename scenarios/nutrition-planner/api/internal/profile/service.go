@@ -5,7 +5,7 @@ import "context"
 type (
 	Service interface {
 		Get(context.Context, string) (Profile, error)
-		SaveDraft(context.Context, string, string) (Profile, error)
+		SaveDraft(context.Context, string, string, *int64) (Profile, error)
 		Apply(context.Context, ApplyInput) (Profile, error)
 		SetTemporaryPriorities(context.Context, string, int64, *TemporaryPriorities) (Profile, error)
 	}
@@ -14,8 +14,8 @@ type (
 
 func NewService(r Repository) Service                                  { return &service{r} }
 func (s *service) Get(ctx context.Context, id string) (Profile, error) { return s.repo.Get(ctx, id) }
-func (s *service) SaveDraft(ctx context.Context, id, draft string) (Profile, error) {
-	return s.repo.SaveDraft(ctx, id, draft)
+func (s *service) SaveDraft(ctx context.Context, id, draft string, expected *int64) (Profile, error) {
+	return s.repo.SaveDraft(ctx, id, draft, expected)
 }
 
 func (s *service) Apply(ctx context.Context, in ApplyInput) (Profile, error) {

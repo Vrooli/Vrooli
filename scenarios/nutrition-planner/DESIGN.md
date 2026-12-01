@@ -358,7 +358,7 @@ captures including text over imagery.
 
 ### Do
 
-- Start UI work by reading this file, the mockups guide, the accepted `docs/reference/product-specification.md`, and `docs/internal/goal/GOAL.md` plus the admitted epoch. Historical surface notes in `docs/internal/REDESIGN_PLAN.md` remain reference evidence; current scope and capture receipts belong to the goal home.
+- Start UI work with this design language, the [mockups guide](docs/reference/mockups/README.md), and the [selected product specification](docs/reference/product-specification.md). Use the [visual acceptance contract](docs/reference/selected-2026-10-03/VISUAL-ACCEPTANCE.md) to verify captures.
 - Use tokens for every colour, size, and radius; keep feature code free of raw palette classes.
 - Compose phone and desktop deliberately; keep the primary action in reach.
 - Let food photography carry warmth and keep chrome quiet.
@@ -386,3 +386,9 @@ captures including text over imagery.
 | ID | Source | Change and rationale | Evidence | Status |
 |---|---|---|---|---|
 | kitchen-on-hand-stock-2026-11-30 | Codex refinement of the selected Kitchen Acquisitions reference, 2026-11-30 | Make ingredients the main list and prepared batches a separate desktop panel. Put Add ingredient in the heading and open the editor only when requested. On phones, keep the search and storage filters close to the top and link straight to batches. Each lot retains its recorded amount, source, date, and actions. | Chromium verified both appearances at 1440 × 1000, 390 × 844, and 320 × 800 using the seeded demo. It checked 44 px tabs and filters, no horizontal overflow, keyboard opening and focus return, filtered entries, row adjustments, and the phone batch link. The Kitchen test suite also covers saving stock drafts offline and reviewing them on reconnect. | Implemented and verified on Kitchen On hand. Independent core30 acceptance remains open. |
+
+## Week reference refinements
+
+| ID | Source | Change and rationale | Evidence | Status |
+|---|---|---|---|---|
+| week-dependent-leftover-review-2026-11-30 | Codex refinement of the selected Week Impact and Replan Applied boards, 2026-11-30 | Keep the source meal comparison beside the repair choices on desktop. For multiple repairs, put plan scope under the meal cards so it remains visible alongside the choices. In the phone sheet, show the warning first and give it a shortcut to the repair controls. Fresh prep remains available. Choose a separate meal from the slot's pinned candidates or leave the planned portions visibly unresolved. Refresh the scoped impact after each choice and keep keyboard focus at the edited control. | Chromium verified 1440 × 1000, 390 × 844, and 320 × 800 in Light and Evening with recorded demo reads and intercepted planning responses. The Week and Explore tests cover the acknowledged choice, failure recovery, and retaining portions when filling a gap. The PlanningService integration test verifies persisted choices, preserved locks, and workspace isolation. | Implemented and verified on a local candidate. Exact serving-build verification remains open. |

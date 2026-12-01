@@ -119,14 +119,14 @@ func ReadPersistedState(ctx context.Context, tx *sql.Tx, workspaceID string) (Pe
 	}
 	for i := range state.Reviews {
 		review := &state.Reviews[i]
-		lines, err := tx.QueryContext(ctx, `SELECT line_key,item_id,amount,unit,price,omitted FROM shopping_purchase_review_lines WHERE workspace_id=? AND review_id=? ORDER BY line_key`, workspaceID, review.ID)
+		lines, err := tx.QueryContext(ctx, `SELECT l.line_key,l.item_id,l.amount,l.unit,l.price,l.omitted,COALESCE(d.pickup_id,''),COALESCE(d.purchase_only,0),COALESCE(d.label,'') FROM shopping_purchase_review_lines l LEFT JOIN shopping_purchase_line_details d USING(workspace_id,review_id,line_key) WHERE l.workspace_id=? AND l.review_id=? ORDER BY l.line_key`, workspaceID, review.ID)
 		if err != nil {
 			return PersistedState{}, err
 		}
 		for lines.Next() {
 			var line PersistedLine
 			var omitted int
-			if err := lines.Scan(&line.Key, &line.ItemID, &line.Amount, &line.Unit, &line.Price, &omitted); err != nil {
+			if err := lines.Scan(&line.Key, &line.ItemID, &line.Amount, &line.Unit, &line.Price, &omitted, &line.PickupID, &line.PurchaseOnly, &line.Label); err != nil {
 				lines.Close()
 				return PersistedState{}, err
 			}
@@ -146,6 +146,10 @@ func ReadPersistedState(ctx context.Context, tx *sql.Tx, workspaceID string) (Pe
 		return PersistedState{}, err
 	}
 	state.Aisles, err = readAisles(ctx, tx, workspaceID)
+	if err != nil {
+		return PersistedState{}, err
+	}
+	state.Pickups, err = readPickups(ctx, tx, workspaceID, false)
 	return state, err
 }
 
@@ -159,7 +163,7 @@ func (r *sqliteRepository) ConfirmPurchases(ctx context.Context, workspaceID, re
 	if err != nil {
 		return err
 	}
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := r.beginPurchaseMutation(ctx)
 	if err != nil {
 		return err
 	}
@@ -178,6 +182,9 @@ func (r *sqliteRepository) ConfirmPurchases(ctx context.Context, workspaceID, re
 	if err := validateManualPurchases(ctx, tx, workspaceID, lines, false); err != nil {
 		return err
 	}
+	if err := claimPickups(ctx, tx, workspaceID, lines); err != nil {
+		return err
+	}
 	created := r.clock.Now().UTC().Format(time.RFC3339Nano)
 	if err := storePurchase(ctx, tx, workspaceID, reviewID, payloadHash, lines, created, created); err != nil {
 		return err
@@ -192,12 +199,13 @@ func canonicalPurchase(lines []PurchaseLine) ([]PurchaseLine, string, error) {
 	lines = append([]PurchaseLine(nil), lines...)
 	sort.Slice(lines, func(i, j int) bool { return lines[i].Key < lines[j].Key })
 	seen := map[string]bool{}
-	for _, line := range lines {
+	for i, line := range lines {
 		if line.Key == "" || line.ItemID == "" || line.Unit == "" || seen[line.Key] {
 			return nil, "", invalidPurchase("purchase review rows require unique keys, item ids, and units")
 		}
 		seen[line.Key] = true
 		if line.Omitted {
+			lines[i].PickupID = ""
 			continue
 		}
 		if comparison, err := decimalx.Compare(line.Amount, decimalx.KnownInt(0)); err != nil || comparison <= 0 {
@@ -207,6 +215,8 @@ func canonicalPurchase(lines []PurchaseLine) ([]PurchaseLine, string, error) {
 	type canonicalLine struct {
 		Key, ItemID, Amount, Unit, Price string
 		Omitted                          bool
+		PickupID                         string `json:",omitempty"`
+		PurchaseOnly                     bool   `json:",omitempty"`
 	}
 	canonical := make([]canonicalLine, 0, len(lines))
 	for _, line := range lines {
@@ -214,7 +224,7 @@ func canonicalPurchase(lines []PurchaseLine) ([]PurchaseLine, string, error) {
 		if !line.Omitted {
 			amount = line.Amount.String()
 		}
-		canonical = append(canonical, canonicalLine{line.Key, line.ItemID, amount, line.Unit, line.Price, line.Omitted})
+		canonical = append(canonical, canonicalLine{line.Key, line.ItemID, amount, line.Unit, line.Price, line.Omitted, line.PickupID, line.PurchaseOnly})
 	}
 	payload, err := json.Marshal(canonical)
 	if err != nil {
@@ -236,6 +246,11 @@ func storePurchase(ctx context.Context, tx *sql.Tx, workspaceID, reviewID, paylo
 		if _, err := tx.ExecContext(ctx, `INSERT INTO shopping_purchase_review_lines(workspace_id,review_id,line_key,item_id,amount,unit,price,omitted) VALUES(?,?,?,?,?,?,?,?)`, workspaceID, reviewID, line.Key, line.ItemID, amount, line.Unit, line.Price, boolInt(line.Omitted)); err != nil {
 			return err
 		}
+		if err := RestorePurchaseLineDetails(ctx, tx, workspaceID, reviewID, PersistedLine{
+			Key: line.Key, PickupID: line.PickupID, PurchaseOnly: line.PurchaseOnly, Label: line.Label,
+		}); err != nil {
+			return err
+		}
 		if line.Omitted {
 			continue
 		}
@@ -245,11 +260,23 @@ func storePurchase(ctx context.Context, tx *sql.Tx, workspaceID, reviewID, paylo
 			}
 			continue
 		}
+		if line.PurchaseOnly {
+			continue
+		}
 		if err := appendPurchaseStock(ctx, tx, workspaceID, purchaseEventID(reviewID, line.Key), inventory.Purchase, "", line, eventTime); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func RestorePurchaseLineDetails(ctx context.Context, tx *sql.Tx, workspaceID, reviewID string, line PersistedLine) error {
+	if line.PickupID == "" && !line.PurchaseOnly && line.Label == "" {
+		return nil
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO shopping_purchase_line_details(workspace_id,review_id,line_key,pickup_id,purchase_only,label) VALUES(?,?,?,?,?,?)`,
+		workspaceID, reviewID, line.Key, line.PickupID, line.PurchaseOnly, line.Label)
+	return err
 }
 
 func purchaseEventID(reviewID, lineKey string) string {

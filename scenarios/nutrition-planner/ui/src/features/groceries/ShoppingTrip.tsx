@@ -14,11 +14,12 @@ type TripActionProps = {
   onPreview: () => void;
   onShop: () => void;
   canPreview: boolean;
+  pending: boolean;
   enabled: boolean;
   reviewing: boolean;
 };
 
-export function TripActions({ confirmed, onNewTrip, onPreview, onShop, canPreview, enabled, reviewing }: TripActionProps) {
+export function TripActions({ confirmed, onNewTrip, onPreview, onShop, canPreview, pending, enabled, reviewing }: TripActionProps) {
   const { t } = useTranslation();
   if (!enabled) return null;
   if (confirmed) return <div className="groceries-trip-actions">
@@ -26,11 +27,11 @@ export function TripActions({ confirmed, onNewTrip, onPreview, onShop, canPrevie
     <button className="groceries-quiet-button" type="button" onClick={onNewTrip}>{t(strings.groceries.newTrip)}</button>
   </div>;
   return <div className="groceries-trip-actions">
-    {reviewing && !canPreview ? <>
+    {reviewing && !canPreview && !pending ? <>
       <button className="groceries-primary-button" type="button" onClick={onShop}><ArrowRight size={16} aria-hidden="true" /> {t(strings.groceries.startShopping)}</button>
       <button className="groceries-text-button" type="button" onClick={onPreview}>{t(strings.groceries.previewPurchase)}</button>
     </> : <button className="groceries-primary-button" type="button" onClick={onPreview}>
-      <ArrowRight size={16} aria-hidden="true" /> {reviewing ? t(strings.groceries.previewPurchase) : t(strings.groceries.reviewPurchases)}
+      <ArrowRight size={16} aria-hidden="true" /> {t(pending ? strings.groceries.resumePending : reviewing ? strings.groceries.previewPurchase : strings.groceries.reviewPurchases)}
     </button>}
   </div>;
 }
@@ -83,9 +84,52 @@ export function ShoppingSummary({ meals, lines, actions, compact }: {
 
 type PurchaseRow = PurchaseEdit & { key: string; label: string; line?: ShoppingLine };
 
-export function PurchaseReview({ rows, pendingText, draftText, requiresLiveReview, draftConflict, updatedList, working, online, onEdit, onBack, onConfirm, onReview, onDiscard, onRemoveDraftLine }: {
+export function PurchaseRecovery({ rows, stored, receiptCheck, working, online, onLookup, onRetry, onBack }: {
   rows: PurchaseRow[];
-  pendingText?: string;
+  stored: boolean;
+  receiptCheck: "unchecked" | "missing" | "conflict";
+  working: boolean;
+  online: boolean;
+  onLookup: () => void;
+  onRetry: () => void;
+  onBack: () => void;
+}) {
+  const { t } = useTranslation();
+  const copy = strings.groceries;
+  return <section className="groceries-purchase-preview" aria-label={t(copy.retainedPurchase)} aria-busy={working}>
+    <div className="groceries-context groceries-recovery-notice">
+      <Info size={17} aria-hidden="true" />
+      <div><strong>{t(copy.unresolved)}</strong>
+        <p>{t(copy.pendingReview, { storageStatus: t(stored ? copy.pendingStored : copy.pendingNotStored) })}</p></div>
+    </div>
+    <div className="groceries-purchase-columns">
+      <article className="groceries-purchase-entry groceries-retained-purchase">
+        <h2>{t(copy.retainedPurchase)}</h2>
+        <dl>{rows.map((row) => <div key={row.key}>
+          <dt>{row.label}</dt>
+          <dd>{row.omitted ? t(copy.omitted) : `${row.amount} ${row.unit}`}</dd>
+          <dd>{t(copy.actualPriceValue, { price: row.price && !row.omitted ? row.price : t(copy.notRecorded) })}</dd>
+        </div>)}</dl>
+      </article>
+      <aside className="groceries-summary groceries-recovery-summary">
+        <h2>{t(copy.findReceipt)}</h2>
+        <p>{t(copy.findReceiptBody)}</p>
+        {receiptCheck === "missing" && <p role="status">{t(copy.missingReceipt)}</p>}
+        {receiptCheck === "conflict" && <p role="alert">{t(copy.conflictingReceipt)}</p>}
+        {!online && <p>{t(copy.reconnect)}</p>}
+        <div className="groceries-trip-actions">
+          <button className="groceries-primary-button" type="button" disabled={working || !online} onClick={receiptCheck === "missing" ? onRetry : onLookup}>
+            {t(working ? copy.saving : receiptCheck === "missing" ? copy.retryExact : copy.lookupReceipt)}
+          </button>
+          <button className="groceries-quiet-button" type="button" disabled={working} onClick={onBack}>{t(copy.keepPending)}</button>
+        </div>
+      </aside>
+    </div>
+  </section>;
+}
+
+export function PurchaseReview({ rows, draftText, requiresLiveReview, draftConflict, updatedList, working, online, onEdit, onBack, onConfirm, onReview, onDiscard, onRemoveDraftLine }: {
+  rows: PurchaseRow[];
   draftText?: string;
   requiresLiveReview: boolean;
   draftConflict: boolean;
@@ -106,18 +150,18 @@ export function PurchaseReview({ rows, pendingText, draftText, requiresLiveRevie
   const partialStockEffect = entries.length === 0 || entries.length > manualCount;
   const ready = reviewed.length > 0 && entries.every((row) => row.unit.trim());
   const [shown, setShown] = useState(() => new Set(rows.filter((row) => row.line?.checked || row.amount || row.omitted).map((row) => row.key)));
-  const visibleRows = pendingText ? rows : rows.filter((row) => shown.has(row.key) || row.amount || row.price || row.omitted);
+  const visibleRows = rows.filter((row) => shown.has(row.key) || row.amount || row.price || row.omitted);
   const visibleKeys = new Set(visibleRows.map(({ key }) => key));
-  const otherRows = pendingText ? [] : rows.filter((row) => !visibleKeys.has(row.key));
+  const otherRows = rows.filter((row) => !visibleKeys.has(row.key));
   function purchaseEntry(row: PurchaseRow) {
     const line = row.line;
     const impact = line && !row.omitted ? purchaseQuantityImpact(line, row.amount, row.unit) : undefined;
     return <article className="groceries-purchase-entry" key={row.key}>
       <h2>{row.label}</h2>
       {line && <p>{line.missing === "unknown" || !line.missing ? t(strings.groceries.unknownRemaining) : t(strings.groceries.needBeforeConfirmation, { quantity: line.missing })}</p>}
-      {line && <PurchaseFields label={row.label} edit={row} locked={working || Boolean(pendingText)} unitLocked={line.manual} onEdit={(patch) => onEdit(line, patch)} />}
+      {line && <PurchaseFields label={row.label} edit={row} locked={working} unitLocked={line.manual} onEdit={(patch) => onEdit(line, patch)} />}
       {row.omitted && <p>{t(strings.groceries.omitted)}</p>}
-      {!row.omitted && row.amount && <p>{row.amount} {row.unit}</p>}
+      {!line && !row.omitted && <p>{row.amount} {row.unit}</p>}
       {impact?.differentUnit && <p>{t(strings.groceries.differentUnit)}</p>}
       {impact && !impact.differentUnit && (impact.after || impact.remaining) && <dl className="groceries-entry-impact">
         {impact.after && <div><dt>{t(strings.groceries.estimatedStock)}</dt><dd>{impact.after}</dd></div>}
@@ -132,8 +176,8 @@ export function PurchaseReview({ rows, pendingText, draftText, requiresLiveRevie
   return <section className="groceries-purchase-preview" aria-label={t(strings.groceries.previewRegion)}>
     <div className="groceries-context">
       <Info size={17} aria-hidden="true" />
-      <div><strong>{pendingText ? t(strings.groceries.unresolved) : t(strings.groceries.recordActuals)}</strong>
-        <p>{pendingText || t(strings.groceries.recordActualsBody)}</p></div>
+      <div><strong>{t(strings.groceries.recordActuals)}</strong>
+        <p>{t(strings.groceries.recordActualsBody)}</p></div>
     </div>
     {draftText && <p className="groceries-feedback" role="status">{draftText}</p>}
     {updatedList && <p className="groceries-feedback" role="status">{updatedList}</p>}
@@ -157,7 +201,7 @@ export function PurchaseReview({ rows, pendingText, draftText, requiresLiveRevie
         {reviewed.length > 0 ? <dl>
           <div><dt>{t(strings.groceries.stockAdditions)}</dt><dd>{entries.length - manualCount}</dd></div>
           <div><dt>{t(strings.groceries.markedOmitted)}</dt><dd>{reviewed.length - entries.length}</dd></div>
-          {!pendingText && <div><dt>{t(strings.groceries.stayOnList)}</dt><dd>{rows.length - reviewed.length}</dd></div>}
+          <div><dt>{t(strings.groceries.stayOnList)}</dt><dd>{rows.length - reviewed.length}</dd></div>
         </dl> : <p>{t(strings.groceries.enterQuantity)}</p>}
         {manualCount > 0 && <div><p>{t(strings.manualGroceries.purchaseCount, { count: manualCount })}</p><p>{t(strings.manualGroceries.purchaseEffect)}</p></div>}
         {partialStockEffect && <p>{t(strings.groceries.stockEffect)}</p>}
@@ -166,9 +210,9 @@ export function PurchaseReview({ rows, pendingText, draftText, requiresLiveRevie
           {requiresLiveReview && online
             ? <button className="groceries-primary-button" type="button" disabled={working || !reviewed.length} onClick={onReview}>{t(working ? strings.actualDrafts.checking : strings.groceries.reviewLivePurchaseList)}</button>
             : <button className="groceries-primary-button" type="button" disabled={!ready || working || !online || draftConflict} onClick={onConfirm}>
-              <Check size={16} aria-hidden="true" /> {working ? t(strings.groceries.saving) : pendingText ? t(strings.groceries.retryExact) : t(strings.groceries.recordPurchase)}
+              <Check size={16} aria-hidden="true" /> {t(working ? strings.groceries.saving : strings.groceries.recordPurchase)}
             </button>}
-          <button className="groceries-quiet-button" type="button" disabled={Boolean(pendingText) || working} onClick={onBack}>{t(strings.groceries.backToReview)}</button>
+          <button className="groceries-quiet-button" type="button" disabled={working} onClick={onBack}>{t(strings.groceries.backToReview)}</button>
           {draftText && <button className="groceries-quiet-button" type="button" disabled={working} onClick={onDiscard}>{t(strings.actualDrafts.discard)}</button>}
         </div>
       </aside>

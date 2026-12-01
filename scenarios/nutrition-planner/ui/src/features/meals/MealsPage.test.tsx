@@ -32,7 +32,10 @@ vi.mock("../../api/workspace", () => ({ ensureWorkspace: vi.fn().mockResolvedVal
 import { MealsPage } from "./MealsPage";
 import { RecipeDetailPage } from "../recipe/RecipeDetailPage";
 
-const renderMeals = () => renderWithProviders(<MealsPage />);
+const sourceUrlLabel = () => [i18n.t(strings.meals.sourceUrl), i18n.t(strings.capture.optional)].join(" ");
+const renderMeals = (entry = "/meals") => renderWithProviders(<MealsPage />, { initialEntries: [entry] });
+
+beforeEach(async () => { await i18n.changeLanguage("en"); });
 
 describe("MealsPage", () => {
   beforeEach(() => { vi.clearAllMocks(); listRecipes.mockResolvedValue([]); });
@@ -42,9 +45,9 @@ describe("MealsPage", () => {
       create(RecipeSchema, { id: "own", name: "Lemon salmon plate", sourceType: "manual", revision: 1n }),
     ]);
     renderMeals();
-    expect(await screen.findByText(strings.meals.starterRecipe)).toBeInTheDocument();
+    expect(await screen.findByText(i18n.t(strings.meals.starterRecipe))).toBeInTheDocument();
   });
-  it("links the saved-meals collection to Explore", async () => { renderMeals(); expect(await screen.findByRole("link", { name: "Explore meals" })).toHaveAttribute("href", "/meals/explore"); });
+  it("links the saved-meals collection to Explore", async () => { renderMeals(); expect(await screen.findByRole("link", { name: i18n.t(strings.meals.exploreMeals) })).toHaveAttribute("href", "/meals/explore"); });
   it("restores the saved-draft search and filter from a pinned recipe’s Meals return link", async () => {
     await i18n.changeLanguage("en");
     const user = userEvent.setup();
@@ -64,32 +67,33 @@ describe("MealsPage", () => {
     </Routes>, { routerEntries: ["/meals?workspace=fixture"] });
 
     await screen.findByRole("heading", { name: draft.name });
-    await user.type(screen.getByRole("searchbox", { name: /Search saved meals/ }), "Sunday pantry");
-    await user.click(screen.getByRole("button", { name: /Drafts/ }));
-    const open = screen.getByRole("link", { name: /Open recipe/ });
+    await user.type(screen.getByRole("searchbox", { name: i18n.t(strings.meals.searchLabel) }), "Sunday pantry");
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.filterDrafts) }));
+    const open = screen.getByRole("link", { name: i18n.t(strings.meals.openRecipe) });
     const pinnedPath = new URL(open.getAttribute("href") ?? "", "https://nooch.example");
     expect(pinnedPath.searchParams.get("workspace")).toBe("fixture");
     await user.click(open);
     await screen.findByRole("heading", { level: 1, name: draft.name });
     expect(getRecipeRevision).toHaveBeenCalledWith("w1", draft.id, 3n);
-    await user.click(screen.getByRole("tab", { name: /Notes/ }));
+    await user.click(screen.getByRole("tab", { name: i18n.t(strings.recipe.notes) }));
     expect(screen.getByText(draft.notes)).toBeVisible();
 
     const back = screen.getByRole("link", { name: i18n.t(strings.layout.nav.meals) });
     expect(back).toHaveAttribute("href", "/meals?workspace=fixture&q=Sunday+pantry&status=drafts");
     await user.click(back);
-    expect(screen.getByRole("searchbox", { name: /Search saved meals/ })).toHaveValue("Sunday pantry");
-    expect(screen.getByRole("button", { name: /Drafts/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("searchbox", { name: i18n.t(strings.meals.searchLabel) })).toHaveValue("Sunday pantry");
+    expect(screen.getByRole("button", { name: i18n.t(strings.meals.filterDrafts) })).toHaveAttribute("aria-pressed", "true");
     expect(await screen.findByRole("heading", { name: draft.name })).toBeVisible();
     expect(screen.getByText(draft.notes)).toBeVisible();
     expect(screen.queryByRole("heading", { name: /Sunday pantry casserole|Winter oats/ })).not.toBeInTheDocument();
   });
-  it("keeps an empty collection honest", async () => { renderMeals(); await waitFor(() => expect(screen.getByText(/Your collection starts here/)).toBeInTheDocument()); expect(screen.queryByText("0 kcal")).not.toBeInTheDocument(); });
-  it("persists a name-only draft and links to its exact revision", async () => { const user = userEvent.setup(); const recipe = create(RecipeSchema, { id: "r1", name: "Lentil salad", revision: 1n, status: "draft" }); createRecipe.mockResolvedValue(recipe); renderMeals(); await user.type(screen.getByLabelText("Meal name"), "Lentil salad"); await user.click(screen.getByRole("button", { name: "Save draft" })); await waitFor(() => expect(screen.getByText("Lentil salad")).toBeInTheDocument()); expect(screen.getByText(/Ingredients not added/)).toBeInTheDocument(); expect(screen.getByRole("link", { name: /Open recipe/ })).toHaveAttribute("href", "/recipes/r1/revisions/1"); });
+  it("keeps an empty collection honest", async () => { renderMeals(); await waitFor(() => expect(screen.getByText(i18n.t(strings.meals.emptyTitle))).toBeInTheDocument()); expect(screen.queryByText(/^0 kcal$/)).not.toBeInTheDocument(); });
+  it("persists a name-only draft and links to its exact revision", async () => { const user = userEvent.setup(); const recipe = create(RecipeSchema, { id: "r1", name: "Lentil salad", revision: 1n, status: "draft" }); createRecipe.mockResolvedValue(recipe); renderMeals(); await user.type(screen.getByLabelText(i18n.t(strings.meals.mealName)), "Lentil salad"); await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.saveDraft) })); await waitFor(() => expect(screen.getByText(/^Lentil salad$/)).toBeInTheDocument()); expect(screen.getByText(i18n.t(strings.meals.noIngredients))).toBeInTheDocument(); expect(screen.getByRole("link", { name: i18n.t(strings.meals.openRecipe) })).toHaveAttribute("href", "/recipes/r1/revisions/1"); });
   it("preserves structured recipe evidence through a quick edit and returned revision", async () => {
     const user = userEvent.setup();
+    const instruction = "Roast until tender";
     const structured = {
-      methods: [{ id: "method-1", name: "Roast", steps: [{ id: "step-1", instruction: "Roast until tender", dependsOn: [], inputs: ["carrots"], outputs: ["roasted carrots"] }] }],
+      methods: [{ id: "method-1", name: "Roast", steps: [{ id: "step-1", instruction, dependsOn: [], inputs: ["carrots"], outputs: ["roasted carrots"] }] }],
       groups: ["Dinner", "Make ahead"],
       requiredAppliances: ["Oven"],
       allergenEvidence: { peanuts: "Verified absent" },
@@ -101,27 +105,35 @@ describe("MealsPage", () => {
     listRecipes.mockResolvedValue([recipe]);
     updateRecipe.mockResolvedValue(updated);
     renderMeals();
-    await user.click(await screen.findByRole("button", { name: "Edit Lentil salad" }));
-    await user.clear(screen.getByLabelText("Meal name"));
-    await user.type(screen.getByLabelText("Meal name"), "Warm lentil salad");
-    await user.clear(screen.getByLabelText("Notes or pasted text"));
-    await user.type(screen.getByLabelText("Notes or pasted text"), "With herbs");
-    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await user.click(await screen.findByRole("button", { name: i18n.t(strings.meals.editRecipe, { name: recipe.name }) }));
+    expect(screen.getByRole("heading", { level: 1, name: i18n.t(strings.capture.reviewRecipe) })).toHaveFocus();
+    expect(screen.getByText(recipe.originalText)).toBeVisible();
+    expect(screen.getByText(instruction)).toBeVisible();
+    await user.click(screen.getByText(i18n.t(strings.capture.methodBatch), { selector: "summary" }));
+    await user.type(screen.getByLabelText(i18n.t(strings.capture.methodCapacity)), "6");
+    await user.click(screen.getByRole("checkbox", { name: i18n.t(strings.capture.methodLeftovers) }));
+    await user.type(screen.getByLabelText(i18n.t(strings.capture.methodServingMinutes)), "0");
+    await user.clear(screen.getByLabelText(i18n.t(strings.meals.mealName)));
+    await user.type(screen.getByLabelText(i18n.t(strings.meals.mealName)), "Warm lentil salad");
+    await user.clear(screen.getByLabelText(i18n.t(strings.meals.mealNotes)));
+    await user.type(screen.getByLabelText(i18n.t(strings.meals.mealNotes)), "With herbs");
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.saveChanges) }));
     await waitFor(() => expect(screen.getByRole("heading", { name: "Warm lentil salad" })).toBeInTheDocument());
     expect(updateRecipe).toHaveBeenCalledWith(expect.objectContaining({
       workspaceId: "w1", id: "r1", expectedRevision: 1n, name: "Warm lentil salad", notes: "With herbs",
       originalText: "Original source excerpt", sourceUrl: "https://origin.example/recipe", sourceType: "url",
-      methods: recipe.methods, groups: recipe.groups, requiredAppliances: recipe.requiredAppliances,
+      methods: [{ ...recipe.methods[0], maxBatchServings: "6", batchable: true, reheatMinutes: 0 }],
+      groups: recipe.groups, requiredAppliances: recipe.requiredAppliances,
       allergenEvidence: recipe.allergenEvidence, canonicalYield: recipe.canonicalYield,
       servingUnit: recipe.servingUnit, ingredients: recipe.ingredients,
     }));
-    expect(screen.getByText(/Revision 2/)).toBeInTheDocument();
-    expect(screen.getByText(/Yield · 4 bowls/)).toBeInTheDocument();
-    expect(screen.getByText("Dinner")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Edit Warm lentil salad" }));
-    expect(screen.getByLabelText("Meal name")).toHaveValue("Warm lentil salad");
-    expect(screen.getByLabelText("Notes or pasted text")).toHaveValue("With herbs");
-    expect(screen.getByLabelText("Source URL (optional)")).toHaveValue("https://origin.example/recipe");
+    expect(screen.getByText(i18n.t(strings.recipe.revision, { revision: "2" }))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t(strings.meals.yieldAmount, { amount: "4 bowls" }))).toBeInTheDocument();
+    expect(screen.getByText(/^Dinner$/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.editRecipe, { name: updated.name }) }));
+    expect(screen.getByLabelText(i18n.t(strings.meals.mealName))).toHaveValue("Warm lentil salad");
+    expect(screen.getByLabelText(i18n.t(strings.meals.mealNotes))).toHaveValue("With herbs");
+    expect(screen.getByLabelText(sourceUrlLabel())).toHaveValue("https://origin.example/recipe");
   });
   it("keeps referenced ingredients while allowing amount, unit, and evidence corrections", async () => {
     await i18n.changeLanguage("en");
@@ -137,30 +149,30 @@ describe("MealsPage", () => {
     listRecipes.mockResolvedValue([recipe]);
     updateRecipe.mockResolvedValue(create(RecipeSchema, { ...recipe, revision: 2n }));
     renderMeals();
-    await user.click(await screen.findByRole("button", { name: "Edit Guided soup" }));
-    const lentils = within(screen.getByRole("group", { name: "Ingredient 1" }));
-    expect(lentils.getByRole("button", { name: "Remove ingredient 1" })).toBeDisabled();
-    expect(lentils.getByRole("option", { name: "Pinned source unavailable" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: i18n.t(strings.meals.editRecipe, { name: recipe.name }) }));
+    const lentils = within(screen.getByRole("group", { name: i18n.t(strings.capture.ingredientNumber, { number: 1 }) }));
+    expect(lentils.getByRole("button", { name: i18n.t(strings.capture.removeIngredient, { number: 1 }) })).toBeDisabled();
+    expect(lentils.getByRole("option", { name: i18n.t(strings.capture.missingSource) })).toBeInTheDocument();
     await user.clear(lentils.getByLabelText(i18n.t(strings.capture.amount)));
     await user.type(lentils.getByLabelText(i18n.t(strings.capture.amount)), "300");
     await user.clear(lentils.getByLabelText(i18n.t(strings.capture.unit)));
     await user.type(lentils.getByLabelText(i18n.t(strings.capture.unit)), "g");
     await user.selectOptions(lentils.getByLabelText(i18n.t(strings.capture.nutritionSource)), "");
-    await user.click(screen.getByRole("button", { name: "Remove ingredient 2" }));
-    expect(screen.queryByRole("group", { name: "Ingredient 2" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.capture.removeIngredient, { number: 2 }) }));
+    expect(screen.queryByRole("group", { name: i18n.t(strings.capture.ingredientNumber, { number: 2 }) })).not.toBeInTheDocument();
     await user.clear(screen.getByRole("textbox", { name: `${i18n.t(strings.capture.yield)} ${i18n.t(strings.capture.optional)}` }));
     await user.type(screen.getByRole("textbox", { name: `${i18n.t(strings.capture.yield)} ${i18n.t(strings.capture.optional)}` }), "3");
-    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.saveChanges) }));
     expect(updateRecipe).toHaveBeenCalledWith(expect.objectContaining({
       id: recipe.id, canonicalYield: "3", methods: recipe.methods,
       ingredients: [expect.objectContaining({ id: "lentils", amount: "300", unit: "g", catalogRevisionId: "", catalogRevision: 0n })],
     }));
-    await user.click(await screen.findByRole("button", { name: "Edit Guided soup" }));
-    await user.click(screen.getByRole("button", { name: "Cancel edit" }));
-    expect(screen.getByRole("textbox", { name: "Meal name" })).toHaveValue("");
+    await user.click(await screen.findByRole("button", { name: i18n.t(strings.meals.editRecipe, { name: recipe.name }) }));
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.cancelEdit) }));
+    expect(screen.getByRole("textbox", { name: i18n.t(strings.meals.mealName) })).toHaveValue("");
   });
-  it("searches saved meals across names, notes, and source URLs", async () => { const user = userEvent.setup(); listRecipes.mockResolvedValue([create(RecipeSchema, { id: "r1", name: "Lentil salad", notes: "Fresh mint", revision: 1n }), create(RecipeSchema, { id: "r2", name: "Bean soup", notes: "Smoky paprika", sourceUrl: "https://meals.example/soup", revision: 1n })]); renderMeals(); await screen.findAllByRole("link", { name: /Open recipe/ }); const search = screen.getByRole("searchbox"); await user.type(search, "Lentil"); expect(screen.getByRole("heading", { name: "Lentil salad" })).toBeInTheDocument(); expect(screen.queryByRole("heading", { name: "Bean soup" })).not.toBeInTheDocument(); await user.clear(search); await user.type(search, "MINT"); expect(screen.getByRole("heading", { name: "Lentil salad" })).toBeInTheDocument(); await user.clear(search); await user.type(search, "meals.example"); expect(screen.getByRole("heading", { name: "Bean soup" })).toBeInTheDocument(); await user.clear(search); await user.type(search, "nothing here"); expect(screen.getByRole("status")).toHaveTextContent("No saved meals match"); });
-  it("retains the draft when the save fails", async () => { const user = userEvent.setup(); createRecipe.mockRejectedValue(new Error("offline")); renderMeals(); await user.type(screen.getByLabelText("Meal name"), "Keep me"); await user.click(screen.getByRole("button", { name: "Save draft" })); await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("offline")); expect(screen.getByDisplayValue("Keep me")).toBeInTheDocument(); });
+  it("searches saved meals across names, notes, and source URLs", async () => { const user = userEvent.setup(); listRecipes.mockResolvedValue([create(RecipeSchema, { id: "r1", name: "Lentil salad", notes: "Fresh mint", revision: 1n }), create(RecipeSchema, { id: "r2", name: "Bean soup", notes: "Smoky paprika", sourceUrl: "https://meals.example/soup", revision: 1n })]); renderMeals(); await screen.findAllByRole("link", { name: i18n.t(strings.meals.openRecipe) }); const search = screen.getByRole("searchbox"); await user.type(search, "Lentil"); expect(screen.getByRole("heading", { name: "Lentil salad" })).toBeInTheDocument(); expect(screen.queryByRole("heading", { name: "Bean soup" })).not.toBeInTheDocument(); await user.clear(search); await user.type(search, "MINT"); expect(screen.getByRole("heading", { name: "Lentil salad" })).toBeInTheDocument(); await user.clear(search); await user.type(search, "meals.example"); expect(screen.getByRole("heading", { name: "Bean soup" })).toBeInTheDocument(); await user.clear(search); await user.type(search, "nothing here"); expect(screen.getByRole("status")).toHaveTextContent(i18n.t(strings.meals.noQueryResults, { query: "nothing here" })); });
+  it("retains the draft when the save fails", async () => { const user = userEvent.setup(); createRecipe.mockRejectedValue(new Error("offline")); renderMeals(); await user.type(screen.getByLabelText(i18n.t(strings.meals.mealName)), "Keep me"); await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.saveDraft) })); await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("offline")); expect(screen.getByDisplayValue(/^Keep me$/)).toBeInTheDocument(); });
   it("reviews and saves routine meal drafts without changing the pasted source or inventing amounts", async () => {
     const user = userEvent.setup();
     const source = "Breakfast (daily): smoothie\nLunch (weekdays): tofu meal\nSupplement: product and dose not recorded";
@@ -169,16 +181,16 @@ describe("MealsPage", () => {
     createRecipe.mockResolvedValueOnce(breakfast).mockResolvedValueOnce(lunch);
     listRecipes.mockResolvedValueOnce([]).mockResolvedValueOnce([breakfast, lunch]);
     renderMeals();
-    await user.type(screen.getByLabelText("Your rough routine"), source);
-    await user.click(screen.getByRole("button", { name: "Review routine" }));
+    await user.type(screen.getByLabelText(i18n.t(strings.meals.routineInput)), source);
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.routineReviewAction) }));
     expect(screen.getByTestId("routine-source-preserved").textContent).toBe(source);
-    expect(screen.getByText(/Foods explicitly mentioned: smoothie/)).toBeInTheDocument();
-    expect(screen.getByText(/product and dose unknown/)).toBeInTheDocument();
+    expect(screen.getByText(i18n.t(strings.meals.routineFoods, { foods: "smoothie" }))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t(strings.meals.routineSupplementUnknown))).toBeInTheDocument();
     expect(screen.getAllByText(/quantity and basis/).length).toBeGreaterThanOrEqual(2);
-    await user.clear(screen.getByLabelText("Breakfast · daily"));
-    await user.type(screen.getByLabelText("Breakfast · daily"), "My smoothie");
-    await user.click(screen.getByRole("button", { name: "Save reviewed meal drafts" }));
-    await waitFor(() => expect(screen.getByRole("link", { name: "My smoothie · revision 1" })).toBeInTheDocument());
+    await user.clear(screen.getByLabelText(i18n.t(strings.meals.routineSlotRecurrence, { slot: "Breakfast", recurrence: "daily" })));
+    await user.type(screen.getByLabelText(i18n.t(strings.meals.routineSlotRecurrence, { slot: "Breakfast", recurrence: "daily" })), "My smoothie");
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.routineSave) }));
+    await waitFor(() => expect(screen.getByRole("link", { name: i18n.t(strings.meals.routineDraftRevision, { name: "My smoothie", revision: "1" }) })).toBeInTheDocument());
     expect(createRecipe).toHaveBeenNthCalledWith(1, expect.objectContaining({ name: "My smoothie", originalText: source, notes: source }));
     expect(createRecipe).toHaveBeenNthCalledWith(2, expect.objectContaining({ name: "tofu meal", originalText: source, notes: source }));
   });
@@ -199,7 +211,7 @@ describe("Meals collection organization", () => {
     expect(screen.getByRole("heading", { name: "Weeknight bowl" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Saved soup" })).not.toBeInTheDocument();
     await user.clear(screen.getByRole("searchbox"));
-    await user.click(screen.getByRole("button", { name: "Drafts" }));
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.filterDrafts) }));
     expect(screen.getByRole("heading", { name: "Weeknight bowl" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Saved soup" })).not.toBeInTheDocument();
     expect(screen.queryByText(/minutes|kcal|favorite/i)).not.toBeInTheDocument();
@@ -219,7 +231,7 @@ describe("Meals export", () => {
     Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: revokeObjectURL });
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     renderMeals();
-    await user.click(await screen.findByRole("button", { name: "Download PDF for Saved soup" }));
+    await user.click(await screen.findByRole("button", { name: i18n.t(strings.meals.downloadRecipePdf, { name: "Saved soup" }) }));
     await waitFor(() => expect(exportRecipePDF).toHaveBeenCalledWith({ workspaceId: "w1", recipeId: "r-export" }));
     expect(createObjectURL).toHaveBeenCalled();
     expect(click).toHaveBeenCalled();
@@ -246,21 +258,21 @@ describe("Optional meal capture", () => {
     createRecipe.mockResolvedValue(create(RecipeSchema, { id: "r1", revision: 1n, name: "Tofu bowl" }));
     const source = "Tofu bowl\n200 g tofu\ncilantro";
     renderMeals();
-    await user.type(await screen.findByLabelText("Notes or pasted text"), source);
-    await user.click(await screen.findByRole("button", { name: "Suggest from notes" }));
-    expect(await screen.findByText("How many servings?")).toBeInTheDocument();
-    expect(screen.getByLabelText("Meal name")).toHaveValue("");
-    expect(screen.queryByRole("group", { name: "Ingredient 1" })).not.toBeInTheDocument();
+    await user.type(await screen.findByLabelText(i18n.t(strings.meals.mealNotes)), source);
+    await user.click(await screen.findByRole("button", { name: i18n.t(strings.capture.suggest) }));
+    expect(await screen.findByText(/^How many servings\?$/)).toBeInTheDocument();
+    expect(screen.getByLabelText(i18n.t(strings.meals.mealName))).toHaveValue("");
+    expect(screen.queryByRole("group", { name: i18n.t(strings.capture.ingredientNumber, { number: 1 }) })).not.toBeInTheDocument();
     expect(createRecipe).not.toHaveBeenCalled();
     await user.click(screen.getByRole("checkbox", { name: "cilantro" }));
-    await user.click(screen.getByRole("button", { name: "Use selected in draft" }));
-    expect(screen.getByLabelText("Meal name")).toHaveValue("Tofu bowl");
-    expect(screen.getByLabelText("Name", { exact: true })).toHaveValue("tofu");
-    expect(screen.getByLabelText("Amount", { exact: true })).toHaveValue("200");
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.capture.useSelected) }));
+    expect(screen.getByLabelText(i18n.t(strings.meals.mealName))).toHaveValue("Tofu bowl");
+    expect(screen.getByLabelText(i18n.t(strings.capture.name), { exact: true })).toHaveValue("tofu");
+    expect(screen.getByLabelText(i18n.t(strings.capture.amount), { exact: true })).toHaveValue("200");
     expect(createRecipe).not.toHaveBeenCalled();
 
-    await user.type(screen.getByLabelText("Notes or pasted text"), "{enter}Serve warm");
-    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await user.type(screen.getByLabelText(i18n.t(strings.meals.mealNotes)), "{enter}Serve warm");
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.saveDraft) }));
     expect(createRecipe).toHaveBeenCalledWith(expect.objectContaining({
       originalText: source, sourceType: "local_assisted",
       ingredients: [expect.objectContaining({ name: "tofu", amount: "200", unit: "g" })],
@@ -281,22 +293,22 @@ describe("Optional meal capture", () => {
     createRecipe.mockResolvedValue(create(RecipeSchema, { id: "r2", revision: 1n, name: "Lentil bowl" }));
     renderMeals();
 
-    await user.click(await screen.findByText("FoodData Central"));
-    await user.type(await screen.findByLabelText("Food or product name"), "lentils");
-    await user.click(screen.getByRole("button", { name: "Search USDA" }));
-    await user.click(await screen.findByRole("button", { name: "Review Cooked lentils (FDC 123)" }));
-    expect(await screen.findByText("Nutrients per 100 g")).toBeInTheDocument();
-    expect(screen.getByText("9 g")).toBeInTheDocument();
+    await user.click(await screen.findByText(i18n.t(strings.capture.fdcTitle)));
+    await user.type(await screen.findByLabelText(i18n.t(strings.capture.foodName)), "lentils");
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.capture.searchUsda) }));
+    await user.click(await screen.findByRole("button", { name: i18n.t(strings.capture.reviewFdcMatch, { name: "Cooked lentils", id: "123" }) }));
+    expect(await screen.findByText(i18n.t(strings.capture.foodBasis, { quantity: "100", unit: "g" }))).toBeInTheDocument();
+    expect(screen.getByText(/^9 g$/)).toBeInTheDocument();
     expect(saveFood).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Save to food catalog" }));
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.capture.saveFood) }));
     expect(await screen.findByText(/Saved Cooked lentils/)).toBeInTheDocument();
     expect(saveFood).toHaveBeenCalledWith("w1", "fixture");
 
-    await user.type(screen.getByLabelText("Meal name"), "Lentil bowl");
-    await user.click(screen.getByRole("button", { name: "Add ingredient" }));
-    await user.type(screen.getByLabelText("Name", { exact: true }), "Lentils");
-    await user.selectOptions(screen.getByLabelText("Nutrition source"), "food-lentils:1");
-    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await user.type(screen.getByLabelText(i18n.t(strings.meals.mealName)), "Lentil bowl");
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.capture.addIngredient) }));
+    await user.type(screen.getByLabelText(i18n.t(strings.capture.name), { exact: true }), "Lentils");
+    await user.selectOptions(screen.getByLabelText(i18n.t(strings.capture.nutritionSource)), "food-lentils:1");
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.saveDraft) }));
     expect(createRecipe).toHaveBeenCalledWith(expect.objectContaining({
       ingredients: [expect.objectContaining({ catalogRevisionId: "food-lentils", catalogRevision: 1n })],
     }));
@@ -315,23 +327,23 @@ describe("Optional meal capture", () => {
     reviewFood.mockResolvedValueOnce({}).mockResolvedValueOnce({ reviewId: "review-1", candidate: revision, warnings: [] });
     saveFood.mockRejectedValueOnce(new Error("Catalog temporarily unavailable"));
     renderMeals();
-    await user.type(await screen.findByRole("textbox", { name: "Meal name" }), "Weeknight bowl");
+    await user.type(await screen.findByRole("textbox", { name: i18n.t(strings.meals.mealName) }), "Weeknight bowl");
     await user.click(await screen.findByText(i18n.t(strings.capture.fdcTitle)));
     await user.type(await screen.findByLabelText(i18n.t(strings.capture.foodName)), "lentils");
-    const search = screen.getByRole("button", { name: "Search USDA" });
+    const search = screen.getByRole("button", { name: i18n.t(strings.capture.searchUsda) });
     await user.click(search);
     expect(await screen.findByRole("alert")).toHaveTextContent("Provider rate limit");
     await user.click(search);
     expect(await screen.findByText(i18n.t(strings.capture.noMatches))).toBeInTheDocument();
     await user.click(search);
-    await user.click(await screen.findByRole("button", { name: "Review Cooked lentils (FDC 123)" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("No nutrient evidence was returned.");
-    await user.click(screen.getByRole("button", { name: "Review Cooked lentils (FDC 123)" }));
-    await user.click(await screen.findByRole("button", { name: "Save to food catalog" }));
+    await user.click(await screen.findByRole("button", { name: i18n.t(strings.capture.reviewFdcMatch, { name: "Cooked lentils", id: "123" }) }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(i18n.t(strings.capture.noFoodEvidence));
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.capture.reviewFdcMatch, { name: "Cooked lentils", id: "123" }) }));
+    await user.click(await screen.findByRole("button", { name: i18n.t(strings.capture.saveFood) }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Catalog temporarily unavailable");
-    await user.click(screen.getByRole("button", { name: "Back to results" }));
-    expect(screen.getByRole("button", { name: "Review Cooked lentils (FDC 123)" })).toBeEnabled();
-    expect(screen.getByRole("textbox", { name: "Meal name" })).toHaveValue("Weeknight bowl");
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.capture.backToResults) }));
+    expect(screen.getByRole("button", { name: i18n.t(strings.capture.reviewFdcMatch, { name: "Cooked lentils", id: "123" }) })).toBeEnabled();
+    expect(screen.getByRole("textbox", { name: i18n.t(strings.meals.mealName) })).toHaveValue("Weeknight bowl");
     expect(createRecipe).not.toHaveBeenCalled();
   });
 
@@ -347,28 +359,62 @@ describe("Optional meal capture", () => {
       .mockResolvedValueOnce({ ...delayed, name: "", ingredients: [], sourceId: "new" })
       .mockResolvedValueOnce({ ...delayed, name: "New meals", ingredients: [{ sourceLine: "New beans" }], sourceId: "new" });
     renderMeals();
-    const title = await screen.findByRole("textbox", { name: "Meal name" });
-    const notes = screen.getByRole("textbox", { name: "Notes or pasted text" });
+    const title = await screen.findByRole("textbox", { name: i18n.t(strings.meals.mealName) });
+    const notes = screen.getByRole("textbox", { name: i18n.t(strings.meals.mealNotes) });
     await user.type(title, "Keep my title");
     await user.type(notes, "Old meal\n100 g old beans");
-    await user.click(await screen.findByRole("button", { name: "Suggest from notes" }));
+    await user.click(await screen.findByRole("button", { name: i18n.t(strings.capture.suggest) }));
     await user.clear(notes);
     await user.type(notes, "New meals\nNew beans");
     await act(() => { deliver?.(delayed); return Promise.resolve(); });
     expect(extractMeal.mock.calls[0]?.[2].aborted).toBe(true);
-    expect(screen.queryByText("Old meal")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Suggest from notes" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("This meal proposal could not be reviewed.");
-    await user.click(screen.getByRole("button", { name: "Suggest from notes" }));
+    expect(screen.queryByText(/^Old meal$/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.capture.suggest) }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(i18n.t(strings.capture.invalidProposal));
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.capture.retryExtraction) }));
     expect(await screen.findByText(i18n.t(strings.capture.noDetails))).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Use selected in draft" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Dismiss" }));
-    await user.click(screen.getByRole("button", { name: "Suggest from notes" }));
-    const choice = await screen.findByRole("checkbox", { name: "Use title “New meals”" });
+    expect(screen.getByRole("button", { name: i18n.t(strings.capture.useSelected) })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.capture.dismiss) }));
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.capture.suggest) }));
+    const choice = await screen.findByRole("checkbox", { name: i18n.t(strings.capture.useTitle, { title: "New meals" }) });
     expect(choice).not.toBeChecked();
     await user.click(choice);
-    await user.click(screen.getByRole("button", { name: "Use selected in draft" }));
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.capture.useSelected) }));
     expect(title).toHaveValue("New meals");
+  });
+
+  it("keeps the failed source with manual corrections and restores the filtered Meals collection", async () => {
+    await i18n.changeLanguage("en");
+    const user = userEvent.setup();
+    const draft = create(RecipeSchema, { id: "sesame", name: "Sesame bowl", revision: 1n, status: "draft" });
+    createRecipe.mockResolvedValue(draft);
+    extractMeal.mockRejectedValue(new Error("Unavailable"));
+    getCaptureCapabilities.mockResolvedValue({ assistance: { state: "configured" } });
+    const original = "Sesame tofu bowl\nTofu and broccoli";
+    renderMeals("/meals?q=sesame&status=drafts#meal-name");
+
+    expect(await screen.findByRole("heading", { level: 1, name: i18n.t(strings.capture.keepRecipe) })).toBeVisible();
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    const title = screen.getByLabelText(i18n.t(strings.meals.mealName));
+    const notes = screen.getByLabelText(i18n.t(strings.meals.mealNotes));
+    await user.type(title, draft.name);
+    await user.type(notes, original);
+    await user.click(await screen.findByRole("button", { name: i18n.t(strings.capture.suggest) }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(i18n.t(strings.capture.sourceSafe));
+    expect(notes).toHaveValue(original);
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.capture.correctSource) }));
+    expect(notes).toHaveFocus();
+    await user.type(notes, "{enter}Serve warm");
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.capture.retryExtraction) }));
+    await screen.findByRole("alert");
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.saveDraft) }));
+
+    expect(createRecipe).toHaveBeenCalledWith(expect.objectContaining({
+      name: draft.name, notes: `${original}\nServe warm`, originalText: original, sourceType: "manual",
+    }));
+    expect(await screen.findByRole("searchbox")).toHaveValue("sesame");
+    expect(screen.getByRole("button", { name: i18n.t(strings.meals.filterDrafts) })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("listitem")).toHaveAttribute("data-recently-saved", "true");
   });
 });
 
@@ -396,27 +442,27 @@ describe("Recipe source imports", () => {
     const user = userEvent.setup();
     createRecipe.mockResolvedValue(create(RecipeSchema, { id: "reviewed-soup", name: "My soup", revision: 1n }));
     const app = renderMeals();
-    await user.type(await screen.findByRole("textbox", { name: "Source URL (optional)" }), url);
+    await user.type(await screen.findByRole("textbox", { name: sourceUrlLabel() }), url);
     await user.click(await screen.findByText(i18n.t(strings.capture.sourceImport.title)));
-    await user.click(screen.getByRole("button", { name: "Read source URL" }));
-    expect(await screen.findByRole("group", { name: "Review imported details" })).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Meal name" })).toHaveValue("");
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.capture.sourceImport.readLink) }));
+    expect(await screen.findByRole("group", { name: i18n.t(strings.capture.sourceImport.review) })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: i18n.t(strings.meals.mealName) })).toHaveValue("");
     expect(createRecipe).not.toHaveBeenCalled();
     expect(stageMealImport).toHaveBeenCalledWith("w1", { case: "url", value: url }, expect.any(AbortSignal));
     expect(runMealImport).toHaveBeenCalledWith("w1", "import-a", 0, expect.any(AbortSignal));
     app.unmount();
 
     renderMeals();
-    const review = await screen.findByRole("group", { name: "Review imported details" });
+    const review = await screen.findByRole("group", { name: i18n.t(strings.capture.sourceImport.review) });
     expect(getMealImport).toHaveBeenCalledWith("w1", "import-a", expect.any(AbortSignal));
-    await user.type(screen.getByRole("textbox", { name: "Meal name" }), "My soup");
-    expect(within(review).getByRole("checkbox", { name: "Use title “Lentil soup”" })).not.toBeChecked();
-    await user.click(within(review).getByRole("checkbox", { name: "Add these directions as a cooking method" }));
-    await user.click(within(review).getByRole("button", { name: "Use selected in draft" }));
-    expect(screen.getByRole("textbox", { name: "Meal name" })).toHaveValue("My soup");
-    expect(screen.getByRole("textbox", { name: "Source URL (optional)" })).toHaveValue(url);
+    await user.type(screen.getByRole("textbox", { name: i18n.t(strings.meals.mealName) }), "My soup");
+    expect(within(review).getByRole("checkbox", { name: i18n.t(strings.capture.useTitle, { title: "Lentil soup" }) })).not.toBeChecked();
+    await user.click(within(review).getByRole("checkbox", { name: i18n.t(strings.capture.sourceImport.keepDirections) }));
+    await user.click(within(review).getByRole("button", { name: i18n.t(strings.capture.useSelected) }));
+    expect(screen.getByRole("textbox", { name: i18n.t(strings.meals.mealName) })).toHaveValue("My soup");
+    expect(screen.getByRole("textbox", { name: sourceUrlLabel() })).toHaveValue(url);
     expect(createRecipe).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.saveDraft) }));
     expect(createRecipe).toHaveBeenCalledWith(expect.objectContaining({
       name: "My soup", sourceUrl: url, sourceType: "url", originalText: "Exact sourced recipe text",
       ingredients: [expect.objectContaining({ name: "lentils", amount: "1.5", unit: "cups" }), expect.objectContaining({ name: "a handful of parsley", amount: "", unit: "" })],
@@ -430,12 +476,12 @@ describe("Recipe source imports", () => {
     runMealImport.mockResolvedValue({ ...staged, attempts: 1, state: "failed", errorCode: "blocked_url" });
     createRecipe.mockResolvedValue(create(RecipeSchema, { id: "saved-link", name: "Untitled recipe", revision: 1n }));
     renderMeals();
-    await user.type(await screen.findByRole("textbox", { name: "Source URL (optional)" }), url);
+    await user.type(await screen.findByRole("textbox", { name: sourceUrlLabel() }), url);
     await user.click(await screen.findByText(i18n.t(strings.capture.sourceImport.title)));
-    await user.click(screen.getByRole("button", { name: "Read source URL" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Keep the link or enter the details by hand.");
-    expect(screen.getByRole("button", { name: "Retry import" })).toBeEnabled();
-    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.capture.sourceImport.readLink) }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(i18n.t(strings.capture.sourceImport.manualFallback));
+    expect(screen.getByRole("button", { name: i18n.t(strings.capture.sourceImport.retry) })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.saveDraft) }));
     expect(createRecipe).toHaveBeenCalledWith(expect.objectContaining({ name: "Untitled recipe", sourceUrl: url, sourceType: "url", ingredients: [] }));
   });
 
@@ -451,19 +497,19 @@ describe("Recipe source imports", () => {
     renderMeals();
     await user.click(await screen.findByText(i18n.t(strings.capture.sourceImport.title)));
     await user.upload(screen.getByLabelText(i18n.t(strings.capture.sourceImport.attachment)), file);
-    const review = await screen.findByRole("group", { name: "Review imported details" });
+    const review = await screen.findByRole("group", { name: i18n.t(strings.capture.sourceImport.review) });
     await user.click(within(review).getByText(i18n.t(strings.capture.sourceImport.original)));
     expect(within(review).getByText(/# Lentil soup/).textContent).toBe(originalText);
     expect(stageMealImport).toHaveBeenCalledTimes(1);
     expect(stageMealImport).toHaveBeenCalledWith("w1", { case: "attachment", value: expect.objectContaining({ filename: file.name }) }, expect.any(AbortSignal));
     const transmitted = stageMealImport.mock.calls[0]?.[1].value.content as Uint8Array;
     expect(Array.from(transmitted)).toEqual(Array.from(bytes));
-    expect(screen.getByRole("textbox", { name: "Meal name" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: i18n.t(strings.meals.mealName) })).toHaveValue("");
     expect(createRecipe).not.toHaveBeenCalled();
     await user.click(within(review).getByRole("button", { name: i18n.t(strings.capture.useSelected) }));
-    expect(screen.getByRole("textbox", { name: "Meal name" })).toHaveValue("Lentil soup");
+    expect(screen.getByRole("textbox", { name: i18n.t(strings.meals.mealName) })).toHaveValue("Lentil soup");
     await user.click(screen.getByRole("button", { name: i18n.t(strings.capture.sourceImport.detach) }));
-    expect(screen.getByRole("textbox", { name: "Meal name" })).toHaveValue("Lentil soup");
+    expect(screen.getByRole("textbox", { name: i18n.t(strings.meals.mealName) })).toHaveValue("Lentil soup");
     expect(screen.getByRole("group", { name: i18n.t(strings.capture.ingredientNumber, { number: 1 }) })).toBeInTheDocument();
     expect(createRecipe).not.toHaveBeenCalled();
   });

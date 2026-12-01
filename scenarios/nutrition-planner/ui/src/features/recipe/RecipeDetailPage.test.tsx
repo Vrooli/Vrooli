@@ -7,6 +7,7 @@ import { RecipeSchema } from "@vrooli/proto-types/nutrition-planner/v1/recipe/re
 import { renderWithProviders } from "../../test-utils";
 import { TestAppRouter } from "../../app/routes";
 import { i18n } from "../../i18n";
+import { strings } from "../../consts/strings";
 
 const getRecipeRevision = vi.hoisted(() => vi.fn());
 const listCookingSessions = vi.hoisted(() => vi.fn());
@@ -27,10 +28,10 @@ describe("RecipeDetailPage", () => {
     renderWithProviders(<TestAppRouter initialEntries={["/recipes/r1/revisions/1"]} />, { withoutRouter: true });
     await screen.findByRole("heading", { name: "Original soup" });
     expect(getRecipeRevision).toHaveBeenCalledWith("w1", "r1", 1n);
-    expect(screen.getByText("Recipe · Revision 1")).toBeInTheDocument();
-    await user.clear(screen.getByLabelText("Displayed servings"));
+    expect(screen.getByText([i18n.t(strings.recipe.kind), i18n.t(strings.recipe.revision, { revision: "1" })].join(" · "))).toBeInTheDocument();
+    await user.clear(screen.getByLabelText(i18n.t(strings.recipe.displayedServings)));
     expect(screen.getByRole("button", { name: "Start cooking" })).toBeDisabled();
-    await user.type(screen.getByLabelText("Displayed servings"), "2");
+    await user.type(screen.getByLabelText(i18n.t(strings.recipe.displayedServings)), "2");
     const matrix = screen.getByRole("table", { name: "Ingredient allocations by step" });
     const lentils = within(matrix).getByRole("rowheader", { name: /Lentils/ });
     expect(lentils).toHaveTextContent("0.666666 cup");
@@ -43,28 +44,68 @@ describe("RecipeDetailPage", () => {
     const simmer = screen.getByRole("heading", { name: "2. Simmer gently" });
     expect(simmer).toHaveFocus();
     const details = within(simmer.closest("li") as HTMLElement);
-    expect(details.getByText("After step 1")).toBeInTheDocument();
-    expect(details.getByText("saucepan")).toBeInTheDocument();
-    expect(details.getByText("low heat, 20 minutes")).toBeInTheDocument();
-    expect(details.queryByText("chef's knife, cutting board")).not.toBeInTheDocument();
-    await user.click(screen.getByText("Method & equipment"));
-    expect(screen.getByText("Preparation type").parentElement).toHaveTextContent("cooking");
-    expect(screen.getByText("Required appliances").parentElement).toHaveTextContent("stove");
-    expect(screen.getByText("Required device functions").parentElement).toHaveTextContent("cooktop");
-    expect(screen.queryByText("oven, stove")).not.toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText("Preparation method"), "oven");
+    expect(details.getByText(i18n.t(strings.recipe.afterStep, { number: 1 }))).toBeInTheDocument();
+    expect(details.getByText(/^saucepan$/)).toBeInTheDocument();
+    expect(details.getByText(/^low heat, 20 minutes$/)).toBeInTheDocument();
+    expect(details.queryByText(/^chef's knife, cutting board$/)).not.toBeInTheDocument();
+    await user.click(screen.getByText(i18n.t(strings.recipe.methodEquipment)));
+    expect(screen.getByText(i18n.t(strings.recipe.preparationType)).parentElement).toHaveTextContent("cooking");
+    expect(screen.getByText(i18n.t(strings.recipe.requiredAppliances)).parentElement).toHaveTextContent("stove");
+    expect(screen.getByText(i18n.t(strings.recipe.requiredFunctions)).parentElement).toHaveTextContent("cooktop");
+    expect(screen.queryByText(/^oven, stove$/)).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText(i18n.t(strings.recipe.preparationMethod)), "oven");
     expect(screen.getByRole("heading", { name: "1. Bake until browned" })).toBeInTheDocument();
-    expect(screen.getByText("Required appliances").parentElement).toHaveTextContent("oven");
+    expect(screen.getByText(i18n.t(strings.recipe.requiredAppliances)).parentElement).toHaveTextContent("oven");
     await user.click(screen.getByRole("tab", { name: "Notes" }));
-    expect(screen.getByText("Original instructions")).toBeInTheDocument();
+    expect(screen.getByText(recipe.originalText)).toBeInTheDocument();
   });
 
   it("keeps a missing method explicit", async () => {
     getRecipeRevision.mockResolvedValue(create(RecipeSchema, { id: "r1", revision: 3n, name: "Name only", notes: "Copied notes" }));
     renderWithProviders(<TestAppRouter initialEntries={["/recipes/r1/revisions/3"]} />, { withoutRouter: true });
-    expect(await screen.findByText("No preparation method has been entered for this recipe revision.")).toBeInTheDocument();
+    expect(await screen.findByText(i18n.t(strings.recipe.noMethod))).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "Notes" }));
-    expect(screen.getByText("Copied notes")).toBeInTheDocument();
+    expect(screen.getByText(/^Copied notes$/)).toBeInTheDocument();
+  });
+
+  it("keeps prep checks local and scales measured splits from the pinned yield", async () => {
+    const user = userEvent.setup();
+    getRecipeRevision.mockResolvedValue(create(RecipeSchema, {
+      id: "r1",
+      revision: 2n,
+      name: "Two-step soup",
+      canonicalYield: "2",
+      ingredients: [{ id: "oil", name: "Olive oil", amount: "12", unit: "g" }],
+      methods: [{ id: "stove", maxBatchServings: "4", steps: [
+        { id: "fry", title: "Fry", allocations: [{ ingredientId: "oil", amount: "4" }], outputs: ["fried_onion"] },
+        { id: "finish", title: "Finish", inputs: ["fried_onion"], allocations: [{ ingredientId: "oil", amount: "8" }] },
+      ] }],
+    }));
+    renderWithProviders(<TestAppRouter initialEntries={["/recipes/r1/revisions/2?yield=3.5"]} />, { withoutRouter: true });
+    const map = await screen.findByRole("table", { name: "Ingredient allocations by step" });
+    expect(within(map).getByRole("button", { name: "Olive oil, step 1: 7 g" })).toBeInTheDocument();
+    expect(within(map).getByRole("button", { name: "Olive oil, step 2: 14 g" })).toBeInTheDocument();
+    const openReading = screen.getByRole("button", { name: "Open step 2 in Reading" });
+    openReading.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("heading", { name: "2. Finish" })).toHaveFocus();
+    const getCheck = () => screen.getByRole("checkbox", { name: /Olive oil/ });
+    await user.click(getCheck());
+    await user.click(screen.getByRole("button", { name: "More servings" }));
+    expect(screen.getByLabelText(i18n.t(strings.recipe.displayedServings))).toHaveValue("4.5");
+    expect(screen.getByRole("button", { name: "Start cooking" })).toBeDisabled();
+    expect(screen.getByText(/documented for up to 4 servings per run/)).toBeVisible();
+    expect(getCheck()).toHaveAccessibleName("Olive oil 27 g");
+    expect(getCheck()).toBeChecked();
+    await user.click(screen.getByRole("tab", { name: "Recipe map" }));
+    expect(screen.getByRole("button", { name: "Olive oil, step 2: 18 g" })).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Reading" }));
+    expect(getCheck()).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    expect(screen.getByLabelText(i18n.t(strings.recipe.displayedServings))).toHaveValue("3.5");
+    expect(screen.getByRole("button", { name: "Start cooking" })).toBeEnabled();
+    expect(getCheck()).toHaveAccessibleName("Olive oil 21 g");
+    expect(startCookingSession).not.toHaveBeenCalled();
   });
 
   it("resumes only an active session pinned to the selected revision and method", async () => {
@@ -77,7 +118,7 @@ describe("RecipeDetailPage", () => {
     const user = userEvent.setup();
     renderWithProviders(<TestAppRouter initialEntries={["/recipes/r1/revisions/3"]} />, { withoutRouter: true });
     expect(await screen.findByRole("link", { name: "Resume active cooking session" })).toHaveAttribute("href", "/cook/active-stove");
-    await user.selectOptions(screen.getByLabelText("Preparation method"), "oven");
+    await user.selectOptions(screen.getByLabelText(i18n.t(strings.recipe.preparationMethod)), "oven");
     expect(screen.queryByRole("link", { name: "Resume active cooking session" })).not.toBeInTheDocument();
   });
 
@@ -91,8 +132,8 @@ describe("RecipeDetailPage", () => {
     const resume = await screen.findByRole("link", { name: "Resume active cooking session" });
     expect(resume).toHaveAttribute("href", "/cook/planned.2026-11-30.64696e6e6572.batch?return=%2Fweek&sourceDate=2026-11-30&sourceSlot=dinner");
     expect(within(screen.getByRole("region", { name: "Soup" })).getByRole("link", { name: "Week" })).toHaveAttribute("href", "/week");
-    expect(screen.getByLabelText("Displayed servings")).toHaveValue("6");
-    expect(screen.getByLabelText("Preparation method")).toHaveValue("oven");
+    expect(screen.getByLabelText(i18n.t(strings.recipe.displayedServings))).toHaveValue("6");
+    expect(screen.getByLabelText(i18n.t(strings.recipe.preparationMethod))).toHaveValue("oven");
   });
 
   it("reports an invalid revision path and server lookup failures", async () => {
@@ -116,8 +157,8 @@ describe("RecipeDetailPage", () => {
     renderWithProviders(<TestAppRouter initialEntries={["/recipes/r1/revisions/1"]} />, { withoutRouter: true });
     const diagram = await screen.findByRole("region", { name: "How it comes together" });
     await userEvent.click(within(diagram).getByRole("button", { name: /old step/ }));
-    expect(screen.getByText("Unresolved component: missing_component")).toBeInTheDocument();
-    expect(screen.getByText("Instruction not entered.")).toBeInTheDocument();
-    expect(screen.getByText("Start anytime")).toBeInTheDocument();
+    expect(screen.getByText(i18n.t(strings.recipe.unresolvedComponent, { id: "missing_component" }))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t(strings.recipe.noInstruction))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t(strings.recipe.startAnytime))).toBeInTheDocument();
   });
 });

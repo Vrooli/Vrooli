@@ -44,11 +44,13 @@ type (
 		UserSelected       bool   `json:"userSelected,omitempty"`
 	}
 	Unresolved struct {
-		Date         string   `json:"date"`
-		SlotName     string   `json:"slotName,omitempty"`
-		Code         string   `json:"code"`
-		Message      string   `json:"message"`
-		CandidateIDs []string `json:"candidateIds,omitempty"`
+		Date              string   `json:"date"`
+		SlotName          string   `json:"slotName,omitempty"`
+		Code              string   `json:"code"`
+		Message           string   `json:"message"`
+		CandidateIDs      []string `json:"candidateIds,omitempty"`
+		Quantity          string   `json:"quantity,omitempty"`
+		HouseholdQuantity string   `json:"householdQuantity,omitempty"`
 	}
 	Draft struct {
 		Occurrences      []Occurrence   `json:"occurrences"`

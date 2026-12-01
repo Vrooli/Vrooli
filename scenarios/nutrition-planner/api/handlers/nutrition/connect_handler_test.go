@@ -21,6 +21,7 @@ import (
 	"nutrition-planner/handlers/nutrition"
 	"nutrition-planner/internal/catalog"
 	"nutrition-planner/internal/decimalx"
+	"nutrition-planner/internal/inventory"
 	"nutrition-planner/internal/planning"
 	"nutrition-planner/internal/recipe"
 	"nutrition-planner/internal/routine"
@@ -34,10 +35,10 @@ func newNutritionClient(t *testing.T) (nutrition_v1connect.NutritionServiceClien
 	t.Helper()
 	ctx := t.Context()
 	clock := schedule.NewFake(time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC))
-	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "nutrition.db"))
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), "nutrition.db")+"?_pragma=busy_timeout(5000)")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
-	for _, schema := range []string{workspace.Schema(), nutrition.Schema(), planning.Schema(), recipe.Schema(), catalog.Schema(), routine.Schema(), supplement.Schema()} {
+	for _, schema := range []string{workspace.Schema(), nutrition.Schema(), inventory.Schema(), planning.Schema(), recipe.Schema(), catalog.Schema(), routine.Schema(), supplement.Schema()} {
 		_, err := db.ExecContext(ctx, schema)
 		require.NoError(t, err)
 	}

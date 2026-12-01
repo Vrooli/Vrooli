@@ -14,6 +14,10 @@ import (
 )
 
 type Line struct {
+	Pickup            *Pickup `json:"pickup,omitempty"`
+	RemainingToPickUp string  `json:"remainingToPickUp,omitempty"`
+	PickupAmount      string  `json:"pickupAmount,omitempty"`
+
 	Manual          bool             `json:"manual,omitempty"`
 	Aisle           string           `json:"aisle,omitempty"`
 	ManualFulfilled string           `json:"manualFulfilled,omitempty"`
@@ -95,25 +99,32 @@ type Repository interface {
 	SetAisles(context.Context, string, []string, string, string) error
 	ManualList(context.Context, string) (ManualList, error)
 	Checked(context.Context, string) (map[string]bool, error)
+	PendingPickups(context.Context, string) ([]Pickup, error)
+	SetPickup(context.Context, string, string, Pickup, Line) (*Pickup, error)
 	SetChecked(context.Context, string, string, bool) error
 	HaveThis(context.Context, string) (map[string]bool, error)
 	SetHaveThis(context.Context, string, string, bool) error
 	ConfirmPurchases(context.Context, string, string, []PurchaseLine) error
 	LatestPurchaseReview(context.Context, string) (*RecordedReview, error)
+	PurchaseReview(context.Context, string, string) (*RecordedReview, error)
+	ListPurchaseReviews(context.Context, string, string) ([]RecordedReview, string, error)
 	RecoverPurchase(context.Context, string, string, string, []PurchaseLine) error
 }
 
-// RecordedReview is the latest active receipt, including its off-plan and omitted rows.
+// RecordedReview retains a confirmation's original details after correction or undo.
 type RecordedReview struct {
-	ID, CreatedAt     string
-	Lines             []PurchaseLine
-	RecoveryAvailable bool
+	ID, CreatedAt                    string
+	RecoveredAt, ReplacementReviewID string
+	Lines                            []PurchaseLine
+	RecoveryAvailable                bool
 }
 
 // PurchaseLine is the user's reviewed actual for one grocery row.
 // Omitted rows are retained with Omitted=true and never create stock events.
 type PurchaseLine struct {
 	Key, ItemID, Label string
+	PickupID           string
+	PurchaseOnly       bool
 	Amount             decimalx.Decimal
 	Unit, Price        string
 	Omitted            bool
@@ -127,6 +138,7 @@ type PersistedState struct {
 	Checks      map[string]bool   `json:"checks"`
 	HaveThis    map[string]bool   `json:"haveThis"`
 	Reviews     []PersistedReview `json:"reviews"`
+	Pickups     []Pickup          `json:"pickups,omitempty"`
 }
 
 type PersistedReview struct {
@@ -139,12 +151,15 @@ type PersistedReview struct {
 }
 
 type PersistedLine struct {
-	Key     string `json:"key"`
-	ItemID  string `json:"itemId"`
-	Amount  string `json:"amount"`
-	Unit    string `json:"unit"`
-	Price   string `json:"price"`
-	Omitted bool   `json:"omitted"`
+	PickupID     string `json:"pickupId,omitempty"`
+	PurchaseOnly bool   `json:"purchaseOnly,omitempty"`
+	Label        string `json:"label,omitempty"`
+	Key          string `json:"key"`
+	ItemID       string `json:"itemId"`
+	Amount       string `json:"amount"`
+	Unit         string `json:"unit"`
+	Price        string `json:"price"`
+	Omitted      bool   `json:"omitted"`
 }
 
 type PortableRepository interface {
@@ -365,6 +380,7 @@ func Enrich(ctx context.Context, workspaceID string, lines []Line, inventoryRepo
 			line.Stock = result.Available.String() + " " + line.Unit
 		}
 		if !result.Missing.IsUnknown() {
+			line.PickupAmount = result.Missing.String()
 			line.Missing = result.Missing.String() + " " + line.Unit
 		}
 		if !result.PackagesToBuy.IsUnknown() {

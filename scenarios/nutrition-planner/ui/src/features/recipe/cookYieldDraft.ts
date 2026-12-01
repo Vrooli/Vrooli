@@ -1,16 +1,25 @@
 import type { CookingSession } from "../../api/cooking";
 import { normalizeQuantity } from "../offline/actualDrafts";
 
-export type CookYieldDraft = {
-  amount: string;
-  unit: string;
+type CookSessionIdentity = {
   recipeId: string;
   recipeRevision: string;
   methodId: string;
   startedAt: string;
+};
+
+export type CookYieldDraft = CookSessionIdentity & {
+  amount: string;
+  unit: string;
   baseVersion: string;
   eventId: string;
   awaitingReceipt: boolean;
+};
+
+export type CookRawUseDraft = CookSessionIdentity & {
+  amounts: string[];
+  awaitingReceipt: boolean;
+  reviewToken?: string;
 };
 
 const maxDrafts = 20;
@@ -52,9 +61,47 @@ export function saveCookYieldDraft(workspaceId: string, sessionId: string, draft
   } catch { return false; }
 }
 
-export function matchesCookSession(draft: CookYieldDraft, session: CookingSession) {
+export function cookSessionIdentity(session: CookingSession): CookSessionIdentity {
+  return {
+    recipeId: session.recipeId, recipeRevision: session.recipeRevision.toString(),
+    methodId: session.methodId, startedAt: session.startedAt,
+  };
+}
+
+export function matchesCookSession(draft: CookSessionIdentity, session: CookingSession) {
   return draft.recipeId === session.recipeId && draft.recipeRevision === session.recipeRevision.toString()
     && draft.methodId === session.methodId && draft.startedAt === session.startedAt;
+}
+
+const rawUseKey = (workspaceId: string, sessionId: string) => "nooch.cook-raw.v1:" + encodeURIComponent(workspaceId) + ":" + encodeURIComponent(sessionId);
+const rawUseSizeLimit = 32_768;
+
+export function readCookRawUseDraft(workspaceId: string, session: CookingSession): CookRawUseDraft | undefined {
+  try {
+    const raw = localStorage.getItem(rawUseKey(workspaceId, session.id));
+    if (!raw || raw.length > rawUseSizeLimit) return;
+    const draft = JSON.parse(raw) as Partial<CookRawUseDraft> | null;
+    if (!draft || !Array.isArray(draft.amounts) || !draft.amounts.every((amount) => typeof amount === "string" && amount.length <= 64)
+      || typeof draft.awaitingReceipt !== "boolean") return;
+    const identity = cookSessionIdentity(session);
+    if (draft.recipeId !== identity.recipeId || draft.recipeRevision !== identity.recipeRevision || draft.methodId !== identity.methodId
+      || draft.startedAt !== identity.startedAt) return;
+    const reviewToken = typeof draft.reviewToken === "string" && draft.reviewToken.length <= 256 ? draft.reviewToken : undefined;
+    return { ...identity, amounts: draft.amounts, awaitingReceipt: draft.awaitingReceipt, reviewToken };
+  } catch { /* Ignore malformed data or unavailable local storage. */ }
+}
+
+export function saveCookRawUseDraft(workspaceId: string, sessionId: string, draft?: CookRawUseDraft) {
+  const key = rawUseKey(workspaceId, sessionId);
+  try {
+    if (!draft) localStorage.removeItem(key);
+    else {
+      const raw = JSON.stringify(draft);
+      if (raw.length > rawUseSizeLimit) return false;
+      localStorage.setItem(key, raw);
+    }
+    return true;
+  } catch { return false; }
 }
 
 export function matchesYieldReceipt(draft: CookYieldDraft, session: CookingSession) {

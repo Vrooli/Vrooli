@@ -15,4 +15,6 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "nutrition_get_coverage", Path: connect.NutritionServiceGetCoverageProcedure, Method: "POST", Summary: "Evaluate daily meal and intake coverage", Category: "nutrition"},
 	{ID: "nutrition_get_recipe_coverage", Path: connect.NutritionServiceGetRecipeCoverageProcedure, Method: "POST", Summary: "Evaluate pinned recipe portions", Category: "nutrition"},
 	{ID: "nutrition_set_meal_intake", Path: connect.NutritionServiceSetMealIntakeProcedure, Method: "POST", Summary: "Record, correct, or undo a meal portion", Category: "nutrition"},
+	{ID: "nutrition_record_prepared_intake", Path: connect.NutritionServiceRecordPreparedIntakeProcedure, Method: "POST", Summary: "Record eaten portions from a measured prepared batch", Category: "nutrition"},
+	{ID: "nutrition_undo_prepared_intake", Path: connect.NutritionServiceUndoPreparedIntakeProcedure, Method: "POST", Summary: "Reverse one prepared intake and restore its portions", Category: "nutrition"},
 }

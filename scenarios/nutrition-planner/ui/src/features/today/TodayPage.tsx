@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { Trans } from "react-i18next";
 import { ArrowRight, CalendarDays, Clock3, ListChecks, ShoppingBasket } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 import { strings } from "../../consts/strings";
 import { i18n, useTranslation } from "../../i18n";
+import { formatDate, formatNumber } from "../../i18n/format";
 
-import { applyPlan, exploreRecipes, generatePlan, getPlan, previewSwap, type ExploreFitReason, type ExploreRecipe, type PlanDraft, type PlanOccurrence } from "../../api/planning";
+import { applyPlan, exploreRecipes, generatePlan, getPlan, getPreparedCoverage, previewSwap, type ExploreFitReason, type ExploreRecipe, type PlanDraft, type PlanOccurrence, type SavedMealEligibility } from "../../api/planning";
 import { mealFromSwapChanges, type PreferenceMeal } from "../../api/preferences";
 import { MealDeviationFeedback, SwapFeedback } from "../preferences/MealFeedback";
+import { SwapUndo } from "../week/SwapUndo";
 import { setMealIntake } from "../../api/nutrition";
 import { CoverageTable, NutritionScopeTabs, SwapNutrition } from "../nutrition/CoverageTable";
 import { scopeDescriptions, type NutritionScope } from "../nutrition/nutrients";
@@ -28,6 +32,38 @@ import { PrepImpact } from "../week/WeekPrep";
 import { ActualDraftReview } from "../offline/ActualDraftReview";
 import { connectionFailed, isOnline, normalizeQuantity, useActualDrafts, type PortionDraft } from "../offline/actualDrafts";
 import { recordedPortion, summarizePortionDraft, validatePortionDraft } from "../offline/revalidateActualDrafts";
+import { savedPlanFindingStatusKey, savedPlanReasonText } from "../onboarding/savedPlanLabels";
+
+type TodayErrorKey = (typeof strings.today.errors)[keyof typeof strings.today.errors] | typeof strings.actualDrafts.invalidPortion;
+type TodayError = { message: string } | { key: TodayErrorKey };
+
+function todayError(error: unknown, fallback: TodayErrorKey): TodayError {
+  return error instanceof Error ? { message: error.message } : { key: fallback };
+}
+
+const swapReasonOptions = [
+  { id: "variety", label: strings.today.swap.reasonVariety },
+  { id: "effort", label: strings.today.swap.reasonEffort },
+  { id: "cost", label: strings.today.swap.reasonCost },
+  { id: "ingredients", label: strings.today.swap.reasonIngredients },
+] as const;
+
+type SwapReason = (typeof swapReasonOptions)[number]["id"];
+const varietyTerms = ["different", "variety", "new", "change"];
+
+function localizedMealSlot(slot?: string) {
+  const key = slot?.toLowerCase() ?? "meal";
+  switch (key) {
+    case "breakfast":
+    case "lunch":
+    case "dinner":
+    case "snack":
+    case "meal":
+      return i18n.t(strings.today.slots[key]);
+    default:
+      return slot;
+  }
+}
 
 function focusMeal(occurrences: readonly PlanOccurrence[] = [], at = new Date()) {
   const mealSlots = ["breakfast", "lunch", "dinner"];
@@ -48,22 +84,29 @@ export function TodayPage() {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<PlanDraft>();
   const [savedDraft, setSavedDraft] = useState<PlanDraft>();
+  const [latestSwapUndoId, setLatestSwapUndoId] = useState<string>();
+  const todayHeading = useRef<HTMLHeadingElement>(null);
+  const [savedMealEligibility, setSavedMealEligibility] = useState<SavedMealEligibility>();
   const [hasSavedPlan, setHasSavedPlan] = useState(false);
   const [staleToday, setStaleToday] = useState(false);
-  const [latestToday, setLatestToday] = useState<{ draft: PlanDraft; hasPlan: boolean }>();
+  const [latestToday, setLatestToday] = useState<Awaited<ReturnType<typeof getPlan>>>();
   const [staleSwapReplacement, setStaleSwapReplacement] = useState("");
   const [refreshingSwap, setRefreshingSwap] = useState(false);
   const [weekDraft, setWeekDraft] = useState<PlanDraft>();
   const [weekReadState, setWeekReadState] = useState<"loading" | "ready" | "error">("loading");
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
-  const [error, setError] = useState("");
+  const [failure, setError] = useState<TodayError>();
+  const error = failure && ("key" in failure ? t(failure.key) : failure.message);
   const [workspaceId, setWorkspaceId] = useState("");
   const [action, setAction] = useState<"idle" | "saving" | "saved">("idle");
   const [hasDraft, setHasDraft] = useState(false);
   const [selectedOccurrenceKey, setSelectedOccurrenceKey] = useState("");
   const [intakeBusy, setIntakeBusy] = useState(false);
   const [intakeRefresh, setIntakeRefresh] = useState(0);
-  const [nutritionScope, setNutritionScope] = useState<NutritionScope>("planned");
+  const [query] = useSearchParams();
+  const openRecordedNutrition = query.get("scope") === "recorded";
+  const [nutritionScope, setNutritionScope] = useState<NutritionScope>(openRecordedNutrition ? "recorded" : "planned");
+  const todayNutritionRef = useRef<HTMLDivElement>(null);
   const [swapCandidates, setSwapCandidates] = useState<ExploreRecipe[]>([]);
   const [swapBlockingReasons, setSwapBlockingReasons] = useState<ExploreFitReason[]>([]);
   const [supplements, setSupplements] = useState<SupplementSchedule[]>([]);
@@ -71,8 +114,8 @@ export function TodayPage() {
   const [supplementState, setSupplementState] = useState<"loading" | "ready" | "error">("loading");
   const [swapOpen, setSwapOpen] = useState(false);
   const [replacementId, setReplacementId] = useState("");
-  const [swapReason, setSwapReason] = useState("");
-  const [swapReasonInsights, setSwapReasonInsights] = useState<Record<string, Awaited<ReturnType<typeof previewSwap>> | "loading" | "unavailable">>({});
+  const [swapReason, setSwapReason] = useState<SwapReason>();
+  const [swapReasonInsights, setSwapReasonInsights] = useState<Partial<Record<string, Awaited<ReturnType<typeof previewSwap>> | "loading" | "unavailable">>>({});
   const swapReviewEpoch = useRef(0);
   const latestSwapPreview = useRef(0);
   const [swapFeedback, setSwapFeedback] = useState<PreferenceMeal>();
@@ -90,35 +133,78 @@ export function TodayPage() {
   const reviewingDraft = hasDraft && draft !== savedDraft;
   const requiredNutritionConflict = draft?.nutritionFit?.some((day) => day.status === "required_conflict");
   const todayLocal = localDateString();
+  const dueSupplements = supplements.filter((schedule) => scheduleAppliesOnLocalDate(schedule, todayLocal));
   const coverage = useCoverage(workspaceId, todayLocal, todayLocal, draft, intakeRefresh, state === "ready");
   const daily = coverage.days[0];
   const intake = daily?.mealIntakes.find((item) => item.slotName === (occurrence?.slotName ?? "meal"));
+  const savedMealFinding = !intake && occurrence?.date === todayLocal && occurrence.recipeId &&
+    savedMealEligibility && !savedMealEligibility.unavailable &&
+    savedMealEligibility.planRevision === savedDraft?.currentRevision &&
+    savedMealEligibility.planRevision === draft?.currentRevision
+    ? savedMealEligibility.findings.find((finding) => (
+      finding.date === occurrence.date && finding.slotName === (occurrence.slotName || "meal") &&
+      finding.recipeId === occurrence.recipeId && Number(finding.recipeRevision) === (occurrence.recipeRevision ?? 0) &&
+      (finding.status === "ineligible" || finding.status === "needs_information")
+    ))
+    : undefined;
   const intakeDrafts = useActualDrafts(workspaceId, "portion");
   const hasPendingPortion = intakeDrafts.drafts.some((item) => item.date === occurrence?.date && item.slotName === (occurrence.slotName ?? "meal"));
-  const canLog = Boolean(draft && draft === savedDraft && hasSavedPlan && occurrence?.recipeId && occurrence.recipeRevision && occurrence.quantity && /^\d+(\.\d+)?$/.test(occurrence.quantity) && Number(occurrence.quantity) > 0 && (!intake || intake.recipeId === occurrence.recipeId && intake.recipeRevision === BigInt(occurrence.recipeRevision)));
+  const [preparedCheck, setPreparedCheck] = useState<{ key: string; measured: boolean }>();
+  const mealDate = occurrence?.date;
+  const mealSlot = occurrence?.slotName ?? "meal";
+  const recipeId = occurrence?.recipeId;
+  const recipeRevision = occurrence?.recipeRevision;
+  const savedRevision = savedDraft?.currentRevision;
+  const preparedKey = !reviewingDraft && mealDate && recipeId && savedRevision !== undefined
+    ? JSON.stringify([workspaceId, mealDate, mealSlot, recipeId, recipeRevision, String(savedRevision)])
+    : "";
+  const hasPreparedMeal = Boolean(preparedKey && preparedCheck?.key === preparedKey && preparedCheck.measured);
+  const preparedReceipts = hasPreparedMeal ? daily?.preparedIntakes.filter((entry) => entry.slotName === mealSlot) ?? [] : [];
+  const reversedPrepared = new Set(preparedReceipts.map((entry) => entry.correctionOf));
+  const eatenFromBatch = preparedReceipts.reduce((amount, entry) =>
+    !entry.correctionOf && !reversedPrepared.has(entry.id) ? amount + Number(entry.quantity) : amount, 0);
+  const needsPreparedIntake = hasPreparedMeal && !intake;
+  const checkingPreparation = Boolean(preparedKey && preparedCheck?.key !== preparedKey && intakeDrafts.online);
+  const canLog = Boolean(!needsPreparedIntake && draft && draft === savedDraft && hasSavedPlan && occurrence?.recipeId && occurrence.recipeRevision && occurrence.quantity && /^\d+(\.\d+)?$/.test(occurrence.quantity) && Number(occurrence.quantity) > 0 && (!intake || intake.recipeId === occurrence.recipeId && intake.recipeRevision === BigInt(occurrence.recipeRevision)));
   const selectedCoverage = daily?.[nutritionScope];
 
-  const swapReasonTerms: Record<string, string[]> = {
-    "Something different (saved-text match)": ["different", "variety", "new", "change"],
-  };
-  const previewReasons = ["Less effort", "Lower cost", "Missing ingredients"];
-  const swapReasonOptions = ["Something different (saved-text match)", ...previewReasons];
+  useEffect(() => {
+    if (openRecordedNutrition && state === "ready") {
+      setNutritionScope("recorded");
+      todayNutritionRef.current?.focus();
+    }
+  }, [openRecordedNutrition, state]);
+
+  useEffect(() => {
+    if (!preparedKey || !workspaceId || !mealDate || !intakeDrafts.online) return;
+    let active = true;
+    getPreparedCoverage({ workspaceId, fromDate: mealDate, toDate: mealDate }, { fresh: true })
+      .then(({ revision, groups }) => {
+        const measured = revision === savedRevision && groups.some((group) =>
+          group.batchIds.length > 0 && group.recipeId === recipeId && group.recipeRevision === recipeRevision &&
+          group.reservations.some(({ meal }) => meal.date === mealDate && meal.slotName === mealSlot));
+        if (active) setPreparedCheck({ key: preparedKey, measured });
+      })
+      .catch(() => { if (active) setPreparedCheck({ key: preparedKey, measured: false }); });
+    return () => { active = false; };
+  }, [preparedKey, workspaceId, mealDate, mealSlot, recipeId, recipeRevision, savedRevision, intakeDrafts.online]);
+
   const rankedSwapCandidates = [...swapCandidates].sort((left, right) => {
     const insightScore = (candidate: ExploreRecipe): number | undefined => {
       const insight = swapReasonInsights[candidate.recipeId];
       if (!insight || insight === "loading" || insight === "unavailable") return undefined;
-      if (swapReason === "Less effort") {
+      if (swapReason === "effort") {
         const days = insight.preview.prepChanges ?? [];
         if (!days.length || days.some(({ before, after }) => before.unknownMeals > 0 || after.unknownMeals > 0)) return undefined;
         return days.reduce((delta, { before, after }) => delta + after.activeMinutes - before.activeMinutes, 0);
       }
-      const lines = insight.preview.shoppingChanges ?? [];
-      if (swapReason === "Missing ingredients") {
+      const lines = insight.preview.shoppingChanges;
+      if (swapReason === "ingredients") {
         const knownShortages = lines.map((change) => change.after?.missing).filter((value): value is string => Boolean(value && /^\s*\d+(?:\.\d+)?\b/.test(value)));
         if (knownShortages.length === 0) return undefined;
         return knownShortages.filter((value) => Number.parseFloat(value) > 0).length;
       }
-      if (swapReason === "Lower cost") {
+      if (swapReason === "cost") {
         const money = (value: string | undefined) => {
           const match = value?.match(/^\s*(\d+(?:\.\d+)?)\s+([A-Z]{3})\s*$/);
           return match ? { amount: Number(match[1]), currency: match[2] } : undefined;
@@ -135,11 +221,11 @@ export function TodayPage() {
       return undefined;
     };
     const score = (candidate: ExploreRecipe) => {
-      if (!swapReason) return 0;
+      if (swapReason !== "variety") return 0;
       const evidence = `${candidate.name} ${candidate.summary} ${candidate.fitReasons.map((reason) => reason.message).join(" ")}`.toLocaleLowerCase();
-      return (swapReasonTerms[swapReason] ?? []).reduce((count, term) => count + Number(evidence.includes(term)), 0);
+      return varietyTerms.reduce((count, term) => count + Number(evidence.includes(term)), 0);
     };
-    if (previewReasons.includes(swapReason)) {
+    if (swapReason && swapReason !== "variety") {
       const leftScore = insightScore(left);
       const rightScore = insightScore(right);
       if (leftScore !== undefined || rightScore !== undefined) {
@@ -152,8 +238,11 @@ export function TodayPage() {
     return score(right) - score(left);
   });
   const targetImpactNotReported = Boolean(swapPreview && !swapPreview.preview.nutritionChanges?.length);
-  const swapNeedsImpactReview = Boolean(swapPreview && (targetImpactNotReported || (swapPreview.preview.nutritionChanges?.length ?? 0) > 0 || occurrence?.locked || (swapPreview.affectedDates?.length ?? 0) > 1 || (swapPreview.preview.shoppingChanges?.length ?? 0) > 0 || (swapPreview.preview.relatedOccurrences?.length ?? 0) > 0 || (swapPreview.preview.preparedBatchImpacts?.length ?? 0) > 0));
-  const swapShoppingChanges = swapPreview?.preview.shoppingChanges ?? [];
+  const swapNeedsImpactReview = Boolean(swapPreview && (
+    targetImpactNotReported || swapPreview.preview.nutritionChanges?.length || occurrence?.locked ||
+    swapPreview.affectedDates.length > 1 || swapPreview.preview.shoppingChanges.length ||
+    swapPreview.preview.relatedOccurrences.length || swapPreview.preview.preparedBatchImpacts.length
+  ));
   const closeSwap = useCallback(() => { swapReviewEpoch.current++; setSwapOpen(false); setSwapPreview(undefined); }, []);
 
   useDialogFocusTrap(swapOpen, closeSwap, "[role=\"dialog\"]");
@@ -173,6 +262,8 @@ export function TodayPage() {
       if (mounted) {
         setDraft(result.draft);
         setSavedDraft(result.draft);
+        setLatestSwapUndoId(result.latestUndo?.id);
+        setSavedMealEligibility(result.savedMealEligibility);
         setHasSavedPlan(result.hasPlan);
         setSelectedOccurrenceKey(occurrenceKey(focusMeal(result.draft.occurrences)));
         setHasDraft(result.hasPlan);
@@ -180,7 +271,7 @@ export function TodayPage() {
         setState("ready");
       }
     }).catch((err: unknown) => {
-      if (mounted) { setError(err instanceof Error ? err.message : "Unable to load today’s plan."); setState("error"); }
+      if (mounted) { setError(todayError(err, strings.today.errors.loadPlan)); setState("error"); }
     });
     return () => { mounted = false; };
   }, []);
@@ -189,7 +280,7 @@ export function TodayPage() {
     if (!workspaceId) return;
     const today = localDateString();
     try {
-      setError("");
+      setError(undefined);
       const existing = (baseDraft?.occurrences ?? []).filter((item) => item.date === today);
       const mealSlots = existing.length ? existing.map((item) => ({ date: item.date, slotName: item.slotName ?? "meal", mode: item.mode ?? "flexible", quantity: item.quantity ?? "1", lockedRecipeId: item.locked ? item.recipeId : "" })) : [
         { date: today, slotName: "breakfast" }, { date: today, slotName: "lunch" }, { date: today, slotName: "dinner" }, { date: today, slotName: "snack", mode: "open" },
@@ -202,15 +293,27 @@ export function TodayPage() {
       setStaleToday(false);
       setLatestToday(undefined);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to draft today’s plan.");
+      setError(todayError(err, strings.today.errors.draftPlan));
     }
+  }
+
+  async function readSavedMealEligibility(revision: bigint) {
+    if (!savedMealEligibility?.findings.length) return;
+    const latest = await getPlan({ workspaceId, fromDate: todayLocal, toDate: todayLocal }, { fresh: true }).catch(() => undefined);
+    return latest?.draft.currentRevision === revision ? latest.savedMealEligibility : undefined;
   }
 
   async function savePlan() {
     if (!draft || !workspaceId) return;
     setAction("saving");
-    try { const saved = await applyPlan({ workspaceId, expectedRevision: draft.currentRevision, draft }); const next = { ...draft, inputReferences: saved.inputReferences ?? draft.inputReferences, currentRevision: saved.revision }; setDraft(next); setSavedDraft(next); setHasSavedPlan(true); setHasDraft(true); setAction("saved"); setStaleToday(false); setLatestToday(undefined); }
-    catch (err) { setError(err instanceof Error ? err.message : "Unable to save today’s plan."); if (isStalePlanConflict(err)) setStaleToday(true); setAction("idle"); }
+    try {
+      const saved = await applyPlan({ workspaceId, expectedRevision: draft.currentRevision, draft });
+      const nextEligibility = await readSavedMealEligibility(saved.revision);
+      const next = { ...draft, inputReferences: saved.inputReferences ?? draft.inputReferences, currentRevision: saved.revision };
+      setSavedMealEligibility(nextEligibility);
+      setDraft(next); setSavedDraft(next); setHasSavedPlan(true); setHasDraft(true); setAction("saved"); setStaleToday(false); setLatestToday(undefined);
+    }
+    catch (err) { setError(todayError(err, strings.today.errors.savePlan)); if (isStalePlanConflict(err)) setStaleToday(true); setAction("idle"); }
   }
 
   async function confirmPortion(entry: PortionDraft, reviewed = true) {
@@ -225,12 +328,12 @@ export function TodayPage() {
   }
 
   async function savePortion(quantity: string, remainingQuantity: string, undo = false) {
-    if (!workspaceId || !occurrence || !draft || intakeBusy || hasPendingPortion) return;
+    if (!workspaceId || !occurrence || !draft || intakeBusy || hasPendingPortion || needsPreparedIntake || checkingPreparation) return;
     if (undo ? !intake : !canLog || !occurrence.recipeId || !occurrence.recipeRevision) return;
     const eaten = normalizeQuantity(quantity);
     const remaining = normalizeQuantity(remainingQuantity);
     if (!eaten || eaten === "0" || !remaining) {
-      setError(t(strings.actualDrafts.invalidPortion));
+      setError({ key: strings.actualDrafts.invalidPortion });
       return;
     }
     const entry: PortionDraft = {
@@ -241,7 +344,7 @@ export function TodayPage() {
       planRevision: String(draft.currentRevision), previous: recordedPortion(intake),
       quantity: eaten, remainingQuantity: remaining, undo,
     };
-    setError("");
+    setError(undefined);
     if (!isOnline()) {
       intakeDrafts.save(entry);
       return;
@@ -251,7 +354,7 @@ export function TodayPage() {
       await confirmPortion(entry, false);
     } catch (err) {
       if (connectionFailed(err)) intakeDrafts.save({ ...entry, receiptUnconfirmed: true });
-      else setError(err instanceof Error ? err.message : undo ? "Unable to undo the recorded portion." : "Unable to record this portion.");
+      else setError(todayError(err, undo ? strings.today.errors.undoPortion : strings.today.errors.savePortion));
     }
     finally { setIntakeBusy(false); }
   }
@@ -260,13 +363,13 @@ export function TodayPage() {
     if (!workspaceId) return;
     const epoch = ++swapReviewEpoch.current;
     try {
-      setError("");
+      setError(undefined);
       const available = await exploreRecipes(workspaceId, occurrence?.date, occurrence?.slotName);
       if (epoch !== swapReviewEpoch.current) return;
       setSwapCandidates(available.candidates.filter((recipe) => recipe.recipeId !== occurrence?.recipeId).slice(0, 4));
-      setSwapBlockingReasons(available.blockingReasons ?? []);
-      setReplacementId(""); setSwapReason(""); setSwapReasonInsights({}); setSwapPreview(undefined); setSwapOpen(true);
-    } catch (err) { setError(err instanceof Error ? err.message : "Unable to load replacement meals."); }
+      setSwapBlockingReasons(available.blockingReasons);
+      setReplacementId(""); setSwapReason(undefined); setSwapReasonInsights({}); setSwapPreview(undefined); setSwapOpen(true);
+    } catch (err) { setError(todayError(err, strings.today.errors.loadSwaps)); }
   }
 
   async function makeSwapPreview(recipeId = replacementId) {
@@ -274,21 +377,21 @@ export function TodayPage() {
     const epoch = swapReviewEpoch.current;
     const request = ++latestSwapPreview.current;
     try {
-      setError("");
+      setError(undefined);
       const preview = await previewSwap({ workspaceId, expectedRevision: draft.currentRevision, date: occurrence.date, slotName: occurrence.slotName ?? "meal", replacementRecipeId: recipeId });
       if (epoch !== swapReviewEpoch.current || request !== latestSwapPreview.current) return;
       setSwapPreview(preview);
       setSwapReasonInsights((current) => ({ ...current, [recipeId]: preview }));
     }
     catch (err) {
-      if (epoch === swapReviewEpoch.current && request === latestSwapPreview.current) setError(err instanceof Error ? err.message : "Unable to preview this swap.");
+      if (epoch === swapReviewEpoch.current && request === latestSwapPreview.current) setError(todayError(err, strings.today.errors.previewSwap));
     }
   }
 
-  async function chooseSwapReason(reason: string) {
-    const nextReason = swapReason === reason ? "" : reason;
+  async function chooseSwapReason(reason: SwapReason) {
+    const nextReason = swapReason === reason ? undefined : reason;
     setSwapReason(nextReason);
-    if (!previewReasons.includes(nextReason) || !draft || !workspaceId || !occurrence) return;
+    if (!nextReason || nextReason === "variety" || !draft || !workspaceId || !occurrence) return;
     const epoch = swapReviewEpoch.current;
     const needsInsight = swapCandidates.filter((candidate) => !swapReasonInsights[candidate.recipeId]);
     if (needsInsight.length === 0) return;
@@ -307,24 +410,48 @@ export function TodayPage() {
     if (!swapPreview || !workspaceId) return;
     try {
       const applied = await applyPlan({ workspaceId, expectedRevision: swapPreview.revision, draft: swapPreview.preview.draft });
+      const nextEligibility = await readSavedMealEligibility(applied.revision);
       const next = { ...swapPreview.preview.draft, inputReferences: applied.inputReferences ?? swapPreview.preview.draft.inputReferences, currentRevision: applied.revision };
       if (occurrence) {
         const original = mealFromSwapChanges(swapPreview.preview.changes, occurrence.date, occurrence.slotName ?? "meal", occurrence);
         if (original?.recipeId && original.recipeId !== replacementId) setSwapFeedback(original);
       }
+      setSavedMealEligibility(nextEligibility);
+      setLatestSwapUndoId(applied.undoId);
       setDraft(next); setSavedDraft(next); setHasSavedPlan(true); setSwapOpen(false); setSwapPreview(undefined); setStaleToday(false); setLatestToday(undefined);
-    } catch (err) { setError(err instanceof Error ? err.message : "Unable to apply this swap."); if (isStalePlanConflict(err)) { setDraft(swapPreview.preview.draft); setStaleSwapReplacement(replacementId); setStaleToday(true); setSwapOpen(false); setSwapPreview(undefined); } }
+    } catch (err) { setError(todayError(err, strings.today.errors.applySwap)); if (isStalePlanConflict(err)) { setDraft(swapPreview.preview.draft); setStaleSwapReplacement(replacementId); setStaleToday(true); setSwapOpen(false); setSwapPreview(undefined); } }
   }
 
   async function reviewLatestToday() {
     if (!workspaceId) return;
     try { const today = localDateString(); setLatestToday(await getPlan({ workspaceId, fromDate: today, toDate: today })); }
-    catch (err) { setError(err instanceof Error ? err.message : "Unable to load the latest saved day."); }
+    catch (err) { setError(todayError(err, strings.today.errors.loadLatest)); }
+  }
+
+  async function refreshAfterSwapUndo() {
+    const today = localDateString();
+    const [result, week] = await Promise.all([
+      getPlan({ workspaceId, fromDate: today, toDate: today }, { fresh: true }),
+      getPlan({ workspaceId, fromDate: today, toDate: addLocalDays(today, 6) }, { fresh: true }).catch(() => undefined),
+    ]);
+    setDraft(result.draft);
+    setSavedDraft(result.draft);
+    setSavedMealEligibility(result.savedMealEligibility);
+    setLatestSwapUndoId(result.latestUndo?.id);
+    setSelectedOccurrenceKey(occurrenceKey(focusMeal(result.draft.occurrences)));
+    setHasSavedPlan(result.hasPlan);
+    setHasDraft(result.hasPlan);
+    setSwapFeedback(undefined);
+    setError(undefined);
+    setWeekDraft(week?.draft);
+    setWeekReadState(week ? "ready" : "error");
+    requestAnimationFrame(() => todayHeading.current?.focus());
   }
 
   function useLatestToday() {
     if (!latestToday) return;
-    setDraft(latestToday.draft); setSavedDraft(latestToday.draft); setHasDraft(latestToday.hasPlan); setHasSavedPlan(latestToday.hasPlan); setStaleToday(false); setLatestToday(undefined); setError("");
+    setSavedMealEligibility(latestToday.savedMealEligibility);
+    setDraft(latestToday.draft); setSavedDraft(latestToday.draft); setHasDraft(latestToday.hasPlan); setHasSavedPlan(latestToday.hasPlan); setStaleToday(false); setLatestToday(undefined); setError(undefined);
   }
 
   async function refreshStaleSwap() {
@@ -332,8 +459,8 @@ export function TodayPage() {
     setRefreshingSwap(true);
     try {
       const preview = await previewSwap({ workspaceId, expectedRevision: draft.currentRevision, date: occurrence.date, slotName: occurrence.slotName ?? "meal", replacementRecipeId: staleSwapReplacement });
-      setSwapPreview(preview); setReplacementId(staleSwapReplacement); setSwapOpen(true); setStaleSwapReplacement(""); setError("");
-    } catch (err) { setError(err instanceof Error ? err.message : "Unable to refresh the swap review."); }
+      setSwapPreview(preview); setReplacementId(staleSwapReplacement); setSwapOpen(true); setStaleSwapReplacement(""); setError(undefined);
+    } catch (err) { setError(todayError(err, strings.today.errors.refreshSwap)); }
     finally { setRefreshingSwap(false); }
   }
 
@@ -343,17 +470,17 @@ export function TodayPage() {
       navigate(`/recipes/${encodeURIComponent(target.recipeId)}/revisions/${target.recipeRevision}`);
       return;
     }
-    try { setError(""); const recipe = await getRecipe(workspaceId, target.recipeId); navigate(`/recipes/${encodeURIComponent(recipe.id)}/revisions/${recipe.revision.toString()}`); }
-    catch (err) { setError(err instanceof Error ? err.message : "Unable to load this recipe."); }
+    try { setError(undefined); const recipe = await getRecipe(workspaceId, target.recipeId); navigate(`/recipes/${encodeURIComponent(recipe.id)}/revisions/${recipe.revision.toString()}`); }
+    catch (err) { setError(todayError(err, strings.today.errors.loadRecipe)); }
   }
 
   function startCookingForOccurrence(target = occurrence) {
     if (!target?.recipeId) return;
     if (!target.recipeRevision || target.recipeRevision < 1) {
-      setError("This planned meal has no pinned recipe revision, so cooking cannot be started safely.");
+      setError({ key: strings.today.errors.unpinnedMeal });
       return;
     }
-    setError("");
+    setError(undefined);
     const selectedPrep = draft?.prep?.days.find((day) => day.date === target.date)?.meals.find((meal) => meal.slotName === (target.slotName ?? "meal"));
     const plannedPrep = selectedPrep ?? (target.householdQuantity ? {
       slotName: target.slotName ?? "meal", recipeName: target.recipeName, recipeId: target.recipeId, revision: target.recipeRevision,
@@ -366,102 +493,123 @@ export function TodayPage() {
   return (
     <section data-testid={selectors.pages.today} aria-labelledby="today-heading" className="today-page flex flex-col gap-6">
       <header className={state === "ready" && occurrence?.recipeId ? "sr-only" : "today-page-heading"}>
-        <p>Today · {formatTodayDate(localDateString())}</p>
-        <h1 id="today-heading">Your day</h1>
+        <p>{t(strings.today.day.dateLabel, { date: formatTodayDate(todayLocal) })}</p>
+        <h1 id="today-heading" ref={todayHeading} tabIndex={-1}>{t(strings.today.day.heading)}</h1>
       </header>
-      {state === "loading" && <p role="status" className="rounded border border-app-border bg-app-surface p-5 text-app-muted-foreground">Loading today’s plan…</p>}
+      {state === "loading" && <p role="status" className="rounded border border-app-border bg-app-surface p-5 text-app-muted-foreground">{t(strings.today.day.loading)}</p>}
       {state === "error" && <p role="alert" className="rounded border border-app-danger bg-app-surface-muted p-5 text-app-danger">{error}</p>}
       {state === "ready" && error && <p role="alert" className="rounded border border-app-danger bg-app-surface-muted p-4 text-app-danger">{error}</p>}
       <ActualDraftReview title={t(strings.actualDrafts.portionTitle)} {...intakeDrafts} summarize={summarizePortionDraft}
         validate={validatePortionDraft} confirm={confirmPortion} onAlreadyRecorded={() => setIntakeRefresh((current) => current + 1)} />
-      {state === "ready" && staleToday && <section className="today-stale-review" aria-label="Stale day review">
-        <h2>Today changed while you were reviewing</h2>
-        <p>Your local draft remains here. Review the latest saved day before choosing how to continue.</p>
-        {!latestToday && <button type="button" className="today-primary-action" onClick={() => void reviewLatestToday()}>Review latest day</button>}
+      {state === "ready" && staleToday && <section className="today-stale-review" aria-label={t(strings.today.day.staleReview)}>
+        <h2>{t(strings.today.day.staleHeading)}</h2>
+        <p>{t(strings.today.day.staleDescription)}</p>
+        {!latestToday && <button type="button" className="today-primary-action" onClick={() => void reviewLatestToday()}>{t(strings.today.day.reviewLatest)}</button>}
         {latestToday && <>
-          <div className="today-stale-diffs"><div><h3>Saved changes</h3><TodayChangeList changes={describeTodayChanges(savedDraft, latestToday.draft)} empty="The saved day’s occurrences are unchanged; only its revision moved." /></div><div><h3>Your draft</h3><TodayChangeList changes={describeTodayChanges(savedDraft, draft)} empty="No local occurrence changes." /></div></div>
-          <div className="today-hero-actions"><button type="button" className="today-primary-action" onClick={useLatestToday}>Use latest saved day</button><button type="button" className="today-secondary-action" onClick={() => { setSavedDraft(latestToday.draft); setHasSavedPlan(latestToday.hasPlan); void makeTodayDraft(latestToday.draft); }}>Replan from latest day</button></div>
+          <div className="today-stale-diffs"><div><h3>{t(strings.today.day.savedChanges)}</h3><TodayChangeList changes={describeTodayChanges(savedDraft, latestToday.draft)} empty={t(strings.today.day.savedRevisionOnly)} /></div><div><h3>{t(strings.today.day.yourDraft)}</h3><TodayChangeList changes={describeTodayChanges(savedDraft, draft)} empty={t(strings.today.day.noLocalChanges)} /></div></div>
+          <div className="today-hero-actions"><button type="button" className="today-primary-action" onClick={useLatestToday}>{t(strings.today.day.useLatest)}</button><button type="button" className="today-secondary-action" onClick={() => { setSavedDraft(latestToday.draft); setSavedMealEligibility(latestToday.savedMealEligibility); setHasSavedPlan(latestToday.hasPlan); void makeTodayDraft(latestToday.draft); }}>{t(strings.today.day.replanLatest)}</button></div>
         </>}
       </section>}
-      {state === "ready" && draft && hasSavedPlan && !staleToday && todayChanges.length > 0 && <section className="today-stale-review" aria-label="Review today’s changes"><h2>Review today’s changes</h2><TodayChangeList changes={todayChanges} empty="No changes." /></section>}
-      {state === "ready" && staleSwapReplacement && !staleToday && <section className="today-stale-review" aria-label="Swap needs fresh review"><h2>Refresh the swap review</h2><p>The day is based on the latest saved revision. Recheck the replacement and its effects before applying it.</p><button type="button" className="today-primary-action" disabled={refreshingSwap} onClick={() => void refreshStaleSwap()}>{refreshingSwap ? "Refreshing…" : "Refresh swap review"}</button><button type="button" className="today-secondary-action" onClick={() => { setStaleSwapReplacement(""); if (savedDraft) setDraft(savedDraft); }}>Discard local draft</button></section>}
+      {state === "ready" && draft && hasSavedPlan && !staleToday && todayChanges.length > 0 && <section className="today-stale-review" aria-label={t(strings.today.day.reviewChanges)}><h2>{t(strings.today.day.reviewChanges)}</h2><TodayChangeList changes={todayChanges} empty={t(strings.today.day.noChanges)} /></section>}
+      {state === "ready" && staleSwapReplacement && !staleToday && <section className="today-stale-review" aria-label={t(strings.today.swap.freshReview)}><h2>{t(strings.today.swap.refreshHeading)}</h2><p>{t(strings.today.swap.refreshDescription)}</p><button type="button" className="today-primary-action" disabled={refreshingSwap} onClick={() => void refreshStaleSwap()}>{refreshingSwap ? t(strings.today.swap.refreshing) : t(strings.today.swap.refresh)}</button><button type="button" className="today-secondary-action" onClick={() => { setStaleSwapReplacement(""); if (savedDraft) setDraft(savedDraft); }}>{t(strings.today.day.discardDraft)}</button></section>}
       {state === "ready" && hasDraft && draft && (
-        <article className="today-hero" aria-label="Next planned meal">
+        <article className="today-hero" aria-label={t(strings.today.day.nextMeal)}>
           <div className="today-hero-copy">
-            <p className="today-hero-kicker">{occurrence ? `${formatWeekday(occurrence.date)} · ${occurrence.slotName ?? "meal"}` : "Ready when you are"}</p>
-            <h2>{occurrence?.recipeName || (occurrence ? "Open slot" : hasDraft ? "Choose a meal for today" : "Nothing planned for today")}</h2>
-            {!isBatchSource && !occurrence?.leftoverSourceDate && <p>{occurrence?.recipeName ? occurrence.reason : occurrence ? "This slot remains user-controlled; no recipe was inferred." : "Your saved meals will appear here. Open space stays yours to fill."}</p>}
-            {occurrence?.leftoverSourceDate && <p>Leftovers from {formatTodayDate(occurrence.leftoverSourceDate)} · {occurrence.leftoverSourceSlot}</p>}
+            <p className="today-hero-kicker">{occurrence ? t(strings.today.day.mealTime, { day: formatWeekday(occurrence.date), slot: localizedMealSlot(occurrence.slotName) }) : t(strings.today.day.readyWhenYouAre)}</p>
+            <h2>{occurrence?.recipeName || (occurrence ? t(strings.today.day.openSlot) : t(strings.today.day.chooseMeal))}</h2>
+            {savedMealFinding
+              ? <div role="status" className="mt-3 space-y-1 rounded-lg border border-app-danger bg-app-surface-muted px-3 py-2 text-sm">
+                <strong className="text-app-danger">{t(savedPlanFindingStatusKey(savedMealFinding.status))}</strong>
+                {savedMealFinding.reasons.length > 0 && <ul className="list-disc ps-5">
+                  {savedMealFinding.reasons.map((reason, index) => <li key={`${reason.code}:${reason.rule}:${index}`}>{savedPlanReasonText(t, reason)}</li>)}
+                </ul>}
+              </div>
+              : !isBatchSource && !occurrence?.leftoverSourceDate && <p>{occurrence?.recipeName ? occurrence.reason : occurrence ? t(strings.today.day.openSlotDescription) : t(strings.today.day.savedMealsAppear)}</p>}
+            {occurrence?.leftoverSourceDate && <p>{t(strings.today.day.leftoversFrom, { date: formatTodayDate(occurrence.leftoverSourceDate), slot: localizedMealSlot(occurrence.leftoverSourceSlot) })}</p>}
             {occurrence?.householdQuantity && !isBatchSource && !occurrence.leftoverSourceDate && <p>{t(strings.household.prepAndPersonal, { amount: occurrence.householdQuantity, personal: occurrence.quantity })}</p>}
-            {isBatchSource && prepMeal && <p>Batch prep · Cook {prepMeal.batchYield} {prepMeal.servingUnit || "portions"} for this meal and {prepMeal.laterUses?.length === 1 ? "one later meal" : "later meals"}.</p>}
+            {!savedMealFinding && isBatchSource && prepMeal && <p>{t(prepMeal.laterUses?.length === 1 ? strings.today.day.batchForOne : strings.today.day.batchForMany, { amount: prepMeal.batchYield, unit: prepMeal.servingUnit || t(strings.today.day.portions) })}</p>}
             {elapsedMinutes > 0 && <p className="today-hero-timing">
               <Clock3 aria-hidden="true" size={16} />
               {t(strings.today.timing, { active: activeMinutes, elapsed: elapsedMinutes })}
             </p>}
             <div className="today-hero-actions">
-              {occurrence?.recipeId && (occurrence.leftoverSourceDate
-                ? <Link className="today-primary-action" to={leftoverReviewPath({ date: occurrence.date, slotName: occurrence.slotName ?? "meal" }, "/today")}>Review prepared portion <ArrowRight size={18} aria-hidden="true" /></Link>
-                : <button type="button" className="today-primary-action" onClick={() => startCookingForOccurrence()} disabled={!occurrence.recipeRevision || occurrence.recipeRevision < 1}>Start cooking <ArrowRight size={18} aria-hidden="true" /></button>)}
-              {occurrence?.recipeId && <button type="button" className="today-secondary-action" onClick={() => void openSwap()}>Swap meal</button>}
-              {occurrence?.recipeId && <button type="button" className="today-text-action" onClick={() => void openRecipe()}>See the recipe map</button>}
-              {hasSavedPlan && !reviewingDraft && occurrence && occurrence.date === todayLocal && isFlexibleMeal(occurrence) &&
+              {savedMealFinding
+                ? <Link className="today-primary-action" to={`/week?${new URLSearchParams({ workspace: workspaceId, start: savedMealFinding.date, date: savedMealFinding.date, range: "day" })}`}>{t(strings.setupPlanImpact.reviewWeek)} <ArrowRight size={18} aria-hidden="true" /></Link>
+                : occurrence?.recipeId && (occurrence.leftoverSourceDate
+                ? <Link className="today-primary-action" to={leftoverReviewPath({ date: occurrence.date, slotName: occurrence.slotName ?? "meal" }, `/today?${new URLSearchParams({ workspace: workspaceId })}`, workspaceId)}>{t(strings.today.day.reviewPrepared)} <ArrowRight size={18} aria-hidden="true" /></Link>
+                : <button type="button" className="today-primary-action" onClick={() => startCookingForOccurrence()} disabled={!occurrence.recipeRevision || occurrence.recipeRevision < 1}>{t(strings.recipe.startCook)} <ArrowRight size={18} aria-hidden="true" /></button>)}
+              {!savedMealFinding && occurrence?.recipeId && <button type="button" className="today-secondary-action" onClick={() => void openSwap()}>{t(strings.today.swap.button)}</button>}
+              {occurrence?.recipeId && <button type="button" className="today-text-action" onClick={() => void openRecipe()}>{t(strings.today.day.seeRecipeMap)}</button>}
+              {!savedMealFinding && hasSavedPlan && !reviewingDraft && occurrence && occurrence.date === todayLocal && isFlexibleMeal(occurrence) &&
                 <Link className="today-text-action today-priority-link" to={mealPrioritiesPath({ date: occurrence.date, slotName: occurrence.slotName ?? "meal" })}>{t(strings.kitchenPreferences.setMealPriorities)}</Link>}
-              {reviewingDraft && <button type="button" className="today-secondary-action" onClick={() => void savePlan()} disabled={action === "saving" || staleToday || Boolean(staleSwapReplacement) || requiredNutritionConflict}>{action === "saving" ? "Saving plan…" : "Save/Apply plan"}</button>}
+              {reviewingDraft && <button type="button" className="today-secondary-action" onClick={() => void savePlan()} disabled={action === "saving" || staleToday || Boolean(staleSwapReplacement) || requiredNutritionConflict}>{action === "saving" ? t(strings.today.day.saving) : t(strings.today.day.save)}</button>}
             </div>
-            {occurrence?.recipeId && (!occurrence.recipeRevision || occurrence.recipeRevision < 1) && <p className="text-sm text-app-warning">This planned meal has no pinned recipe revision, so cooking cannot be started safely.</p>}
-            {action === "saved" && <p role="status" className="today-success">This plan is saved for the workspace.</p>}
-            {intake && <p role="status" className="today-success">Recorded as eaten · {intake.quantity} {intake.quantity === "1" ? "portion" : "portions"}{intake.remainingQuantity !== "0" && ` · ${intake.remainingQuantity} still planned`}{intake.recipeId !== occurrence?.recipeId && " · previous meal"}</p>}
-            {(intake || canLog) && <div className="today-intake-actions">
-              <button type="button" className="today-text-action" onClick={() => void (intake ? savePortion(intake.quantity, intake.remainingQuantity, true) : savePortion(occurrence?.quantity ?? "", "0"))} disabled={intakeBusy || hasPendingPortion || coverage.state !== "ready" && (intakeDrafts.online || Boolean(intake))}>{intakeBusy ? "Updating…" : hasPendingPortion ? t(strings.actualDrafts.portionPending) : intake ? intakeDrafts.online ? "Undo eaten" : t(strings.actualDrafts.draftUndo) : intakeDrafts.online ? "I ate this" : t(strings.actualDrafts.draftEaten)}</button>
+            {!savedMealFinding && occurrence?.recipeId && (!occurrence.recipeRevision || occurrence.recipeRevision < 1) && <p className="text-sm text-app-warning">{t(strings.today.errors.unpinnedMeal)}</p>}
+            {action === "saved" && <p role="status" className="today-success">{t(strings.today.day.saved)}</p>}
+            {latestSwapUndoId && !reviewingDraft && !staleToday && <SwapUndo key={latestSwapUndoId} workspaceId={workspaceId} undoId={latestSwapUndoId}
+              onUndone={refreshAfterSwapUndo}
+              onReviewLatest={() => { void refreshAfterSwapUndo().catch((err: unknown) => setError(todayError(err, strings.today.errors.loadLatest))); }} />}
+            {intake && <p role="status" className="today-success">{t(intake.quantity === "1" ? strings.today.intake.recordedSingle : strings.today.intake.recordedMultiple, { amount: intake.quantity })}{intake.remainingQuantity !== "0" && ` · ${t(strings.today.intake.remaining, { amount: intake.remainingQuantity })}`}{intake.recipeId !== occurrence?.recipeId && ` · ${t(strings.today.intake.previousMeal)}`}</p>}
+            {eatenFromBatch > 0 && <p role="status" className="today-success">{t(eatenFromBatch === 1 ? strings.today.intake.recordedSingle : strings.today.intake.recordedMultiple, {
+              amount: formatNumber(eatenFromBatch, { maximumFractionDigits: 12 }),
+            })}</p>}
+            {hasPreparedMeal && occurrence && !occurrence.leftoverSourceDate &&
+              <Link className="today-text-action" to={leftoverReviewPath({ date: occurrence.date, slotName: mealSlot }, `/today?${new URLSearchParams({ workspace: workspaceId })}`, workspaceId)}>
+                {t(strings.today.day.reviewPrepared)}
+              </Link>}
+            {!needsPreparedIntake && (intake || canLog) && <div className="today-intake-actions">
+              <button type="button" className="today-text-action" onClick={() => void (intake ? savePortion(intake.quantity, intake.remainingQuantity, true) : savePortion(occurrence?.quantity ?? "", "0"))} disabled={intakeBusy || hasPendingPortion || checkingPreparation || coverage.state !== "ready" && (intakeDrafts.online || Boolean(intake))}>{intakeBusy ? t(strings.today.intake.updating) : hasPendingPortion ? t(strings.actualDrafts.portionPending) : intake ? intakeDrafts.online ? t(strings.today.intake.undoEaten) : t(strings.actualDrafts.draftUndo) : intakeDrafts.online ? t(strings.today.intake.ateThis) : t(strings.actualDrafts.draftEaten)}</button>
               {canLog && <details className="meal-intake-form" key={`${occurrence?.date}:${occurrence?.slotName}:${occurrence?.recipeId}:${intake?.quantity}:${intake?.remainingQuantity}`}>
-                <summary>{intake ? "Correct recorded portions" : `Log a different amount from ${occurrence?.quantity} planned`}</summary>
+                <summary>{intake ? t(strings.today.intake.correct) : t(strings.today.intake.logDifferent, { amount: occurrence?.quantity })}</summary>
                 <form onSubmit={(event) => {
                   event.preventDefault();
                   const form = new FormData(event.currentTarget);
-                  void savePortion(String(form.get("quantity")), String(form.get("remaining")));
+                  const quantity = form.get("quantity");
+                  const remaining = form.get("remaining");
+                  void savePortion(typeof quantity === "string" ? quantity : "", typeof remaining === "string" ? remaining : "");
                 }}>
-                  <label>Eaten portions<input name="quantity" type="number" min="0.001" step="any" required defaultValue={intake?.quantity ?? occurrence?.quantity} /></label>
-                  <label>Still planned<input name="remaining" type="number" min="0" step="any" required defaultValue={intake?.remainingQuantity ?? "0"} /></label>
-                  <button type="submit" className="today-secondary-action" disabled={intakeBusy || hasPendingPortion || intakeDrafts.online && coverage.state !== "ready"}>{intakeDrafts.online ? "Save portions" : t(strings.actualDrafts.savePortion)}</button>
+                  <label>{t(strings.today.intake.eatenPortions)}<input name="quantity" type="number" min="0.001" step="any" required defaultValue={intake?.quantity ?? occurrence?.quantity} /></label>
+                  <label>{t(strings.today.intake.stillPlanned)}<input name="remaining" type="number" min="0" step="any" required defaultValue={intake?.remainingQuantity ?? "0"} /></label>
+                  <button type="submit" className="today-secondary-action" disabled={intakeBusy || hasPendingPortion || checkingPreparation || intakeDrafts.online && coverage.state !== "ready"}>{intakeDrafts.online ? t(strings.today.intake.save) : t(strings.actualDrafts.savePortion)}</button>
                 </form>
               </details>}
             </div>}
           </div>
-          <MealMediaFrame workspaceId={workspaceId} className="today-hero-scene" preferScene recipeId={occurrence?.recipeId} recipeRevision={occurrence?.recipeRevision} label={occurrence?.recipeName ?? "Planned meal"} fallbackText="Meal photo unavailable" priority />
+          <MealMediaFrame workspaceId={workspaceId} className="today-hero-scene" preferScene recipeId={occurrence?.recipeId} recipeRevision={occurrence?.recipeRevision} label={occurrence?.recipeName ?? t(strings.today.day.plannedMeal)} fallbackText={t(strings.recipe.noPhoto)} priority />
         </article>
       )}
       {swapFeedback && <SwapFeedback key={`${occurrenceKey(swapFeedback)}:${swapFeedback.recipeId}`} workspaceId={workspaceId} meal={swapFeedback} onDismiss={() => setSwapFeedback(undefined)} />}
       {reviewingDraft && draft?.nutritionFit && <PlanNutritionReview days={draft.nutritionFit} />}
       {reviewingDraft && draft?.evaluation?.evidenceGaps?.map((gap) => <p key={gap} className="text-sm text-app-muted">{gap}</p>)}
-      {state === "ready" && !hasDraft && <article className="today-empty-state"><h2>Nothing planned for today</h2><p>Start a draft when you are ready; planning never writes until you save.</p><button type="button" className="today-primary-action" onClick={() => void makeTodayDraft()}>Draft today’s meals</button></article>}
+      {state === "ready" && !hasDraft && <article className="today-empty-state"><h2>{t(strings.today.day.nothingPlanned)}</h2><p>{t(strings.today.day.emptyDescription)}</p><button type="button" className="today-primary-action" onClick={() => void makeTodayDraft()}>{t(strings.today.day.draftMeals)}</button></article>}
       {state === "ready" && draft && (
-        <details className="today-overview">
+        <details className="today-overview" open={openRecordedNutrition || undefined}>
           <summary className="today-day-summary">
             <CalendarDays size={23} aria-hidden="true" />
             <div><h2 id="today-overview-heading">{t(strings.today.wholeDay)}</h2><p>{t(strings.today.daySubtitle)}</p></div>
             <span>{t(strings.today.viewDay)} <span aria-hidden="true">›</span></span>
           </summary>
           <div className="today-day-content">
-            {(isBatchSource || occurrence?.leftoverSourceDate) && occurrence?.reason && <p className="text-sm text-app-muted-foreground">{occurrence.reason}</p>}
+            {!savedMealFinding && (isBatchSource || occurrence?.leftoverSourceDate) && occurrence?.reason && <p className="text-sm text-app-muted-foreground">{occurrence.reason}</p>}
             <div className="today-day-utilities">
               {hasSavedPlan && !reviewingDraft && <button type="button" className="today-secondary-action" onClick={() => void makeTodayDraft()}>{t(strings.today.replanDay)}</button>}
               <Link className="today-text-action" to="/nutrition">{t(strings.today.manageGoals)} <span aria-hidden="true">›</span></Link>
             </div>
-          {draft.occurrences.filter((item) => item !== occurrence).length === 0 && <p className="today-overview-empty">No other saved meal slots today.</p>}
+          {draft.occurrences.filter((item) => item !== occurrence).length === 0 && <p className="today-overview-empty">{t(strings.today.day.noOtherSlots)}</p>}
           <div className="today-slot-list">{draft.occurrences.filter((item) => item !== occurrence).map((item, index) => {
             const itemKey = `${item.date}:${item.slotName ?? "meal"}`;
             return <article key={`${item.date}-${item.slotName ?? index}`} className="today-slot-row">
-              <span className="today-slot-name">{item.slotName ?? "meal"}</span>
-              <div><h3>{item.recipeName || "Intentionally open"}</h3><p>{item.recipeName ? item.reason : "This slot remains user-controlled; no recipe was inferred."}</p></div>
-              <button type="button" aria-pressed={selectedOccurrenceKey === itemKey} onClick={() => { setSelectedOccurrenceKey(itemKey); }}>{selectedOccurrenceKey === itemKey ? "Selected" : `Select ${item.slotName ?? "meal"} actions`}</button>
+              <span className="today-slot-name">{localizedMealSlot(item.slotName)}</span>
+              <div><h3>{item.recipeName || t(strings.today.day.intentionallyOpen)}</h3><p>{item.recipeName ? item.reason : t(strings.today.day.openSlotDescription)}</p></div>
+              <button type="button" aria-pressed={selectedOccurrenceKey === itemKey} onClick={() => { setSelectedOccurrenceKey(itemKey); }}>{selectedOccurrenceKey === itemKey ? t(strings.today.day.selected) : t(strings.today.day.selectSlot, { slot: localizedMealSlot(item.slotName) })}</button>
             </article>;
           })}</div>
-          {draft.unresolved.map((item) => <div key={`${item.date}-${item.slotName ?? "meal"}-${item.code}`} className="today-unresolved"><strong>{item.slotName ?? "Meal"} needs review</strong><p>{item.message}</p></div>)}
-          <div className="today-nutrition">
+          {draft.unresolved.map((item) => <div key={`${item.date}-${item.slotName ?? "meal"}-${item.code}`} className="today-unresolved"><strong>{item.slotName ? t(strings.today.day.slotReview, { slot: localizedMealSlot(item.slotName) }) : t(strings.today.day.mealReview)}</strong><p>{item.message}</p></div>)}
+          <div className="today-nutrition" id="today-nutrition" ref={todayNutritionRef} tabIndex={-1}>
             <NutritionScopeTabs scope={nutritionScope} onChange={setNutritionScope} />
             <p className="text-sm text-app-muted-foreground">{t(scopeDescriptions[nutritionScope])}</p>
-            {coverage.state === "loading" && <p role="status">Checking nutrient evidence…</p>}
-            {coverage.state === "error" && <p role="status">Nutrition coverage is unavailable.</p>}
+            {coverage.state === "loading" && <p role="status">{t(strings.today.day.checkNutrients)}</p>}
+            {coverage.state === "error" && <p role="status">{t(strings.today.day.nutrientsUnavailable)}</p>}
             {coverage.state === "ready" && selectedCoverage && <CoverageTable coverage={selectedCoverage} />}
           </div>
           </div>
@@ -470,21 +618,21 @@ export function TodayPage() {
       {state === "ready" && (
         <section className="today-week-section" aria-labelledby="today-week-heading">
           <div className="today-section-heading">
-            <h2 id="today-week-heading">Your week</h2>
-            <Link to="/week">Open week <span aria-hidden="true">›</span></Link>
+            <h2 id="today-week-heading">{t(strings.today.week.heading)}</h2>
+            <Link to="/week">{t(strings.today.week.open)} <span aria-hidden="true">›</span></Link>
           </div>
-          {weekReadState === "loading" && <p role="status" className="text-sm text-app-muted-foreground">Loading saved meals…</p>}
-          {weekReadState === "error" && <p role="status" className="text-sm text-app-warning">The rest of this week is unavailable right now.</p>}
-          {weekReadState === "ready" && <ol className="today-week-strip" aria-label="Your week">
+          {weekReadState === "loading" && <p role="status" className="text-sm text-app-muted-foreground">{t(strings.today.week.loading)}</p>}
+          {weekReadState === "error" && <p role="status" className="text-sm text-app-warning">{t(strings.today.week.unavailable)}</p>}
+          {weekReadState === "ready" && <ol className="today-week-strip" aria-label={t(strings.today.week.heading)}>
             {Array.from({ length: 7 }, (_, index) => {
               const date = addLocalDays(localDateString(), index);
               const meals = weekDraft?.occurrences.filter((item) => item.date === date && item.recipeId) ?? [];
               const preview = meals.find((item) => item.slotName === "dinner") ?? meals[0];
               return <li key={date}>
-                <Link to={`/week?range=day&date=${date}`} aria-label={`${formatWeekday(date)}, ${preview?.recipeName ?? "no saved meal"}`}>
+                <Link to={`/week?range=day&date=${date}`} aria-label={t(strings.today.week.dayMeal, { day: formatWeekday(date), meal: preview?.recipeName ?? t(strings.today.week.noMealLower) })}>
                   <span className="today-week-day">{formatWeekday(date)}</span>
-                  {preview ? <MealMediaFrame workspaceId={workspaceId} className="today-week-photo" recipeId={preview.recipeId} recipeRevision={preview.recipeRevision} label={preview.recipeName ?? "Planned meal"} fallbackText="Meal photo unavailable" thumbnailOnly decorative /> : <span className="today-week-photo" aria-hidden="true"><span>＋</span></span>}
-                  <strong>{preview?.recipeName ?? "No saved meal"}</strong>
+                  {preview ? <MealMediaFrame workspaceId={workspaceId} className="today-week-photo" recipeId={preview.recipeId} recipeRevision={preview.recipeRevision} label={preview.recipeName} fallbackText={t(strings.recipe.noPhoto)} thumbnailOnly decorative /> : <span className="today-week-photo" aria-hidden="true"><span>＋</span></span>}
+                  <strong>{preview?.recipeName ?? t(strings.today.week.noMeal)}</strong>
                 </Link>
               </li>;
             })}
@@ -500,23 +648,58 @@ export function TodayPage() {
       </section>}
       {state === "ready" && hasSavedPlan && !reviewingDraft && !swapOpen && occurrence?.recipeId && <MealDeviationFeedback key={`${occurrenceKey(occurrence)}:${occurrence.recipeId}`} workspaceId={workspaceId} meal={occurrence} />}
       {state === "ready" && <section aria-labelledby="today-supplements-heading" className="today-supplements">
-        <div className="today-section-heading"><h2 id="today-supplements-heading">Fixed supplements</h2><span>Expected today</span></div>
-        <p>Mapped catalog amounts appear in Expected only on confirmed dates. A schedule does not record that a dose was taken; unmapped or incompatible amounts stay unknown.</p>
-        {supplementState === "loading" && <p role="status">Checking confirmed schedules…</p>}
-        {supplementState === "error" && <p role="status">Schedule status is unavailable; today’s supplement expectations are unknown.</p>}
-        {supplementState === "ready" && (() => { const due = supplements.filter((schedule) => scheduleAppliesOnLocalDate(schedule, localDateString())); return due.length === 0 ? <p>No confirmed supplement schedule applies today.</p> : <ul aria-label="Supplements scheduled today">{due.map((schedule) => { const contributions = scheduledSupplementNutrients(schedule, catalog); return <li key={`${schedule.id}:${schedule.revision}`}><strong>{contributions[0]?.productName ?? schedule.productRevisionId}</strong> · {schedule.dose} {schedule.doseUnit} scheduled<ul>{contributions.map((item, index) => <li key={`${schedule.id}:${schedule.revision}:${item.nutrientId}:${index}`}>{item.nutrientId ? `${item.nutrientId}: ` : "Nutrient contribution: "}{item.unresolvedReason || `${item.amount} ${item.unit} expected (${item.evidence || "catalog evidence"})`}</li>)}</ul></li>; })}</ul>; })()}
+        <div className="today-section-heading"><h2 id="today-supplements-heading">{t(strings.today.supplements.heading)}</h2><span>{t(strings.today.supplements.expectedToday)}</span></div>
+        <p>{t(strings.today.supplements.explanation)}</p>
+        {supplementState === "loading" && <p role="status">{t(strings.today.supplements.checking)}</p>}
+        {supplementState === "error" && <p role="status">{t(strings.today.supplements.unavailable)}</p>}
+        {supplementState === "ready" && (dueSupplements.length === 0
+          ? <p>{t(strings.today.supplements.noSchedule)}</p>
+          : <ul aria-label={t(strings.today.supplements.scheduledToday)}>
+            {dueSupplements.map((schedule) => {
+              const contributions = scheduledSupplementNutrients(schedule, catalog);
+              return <li key={`${schedule.id}:${schedule.revision}`}>
+                <Trans t={t} i18nKey={strings.today.supplements.scheduledItem} values={{
+                  product: contributions[0]?.productName ?? schedule.productRevisionId,
+                  dose: schedule.dose,
+                  unit: schedule.doseUnit,
+                }} components={{ productName: <strong /> }} />
+                <ul>{contributions.map((item, index) => {
+                  const evidence = item.unresolvedReason || t(strings.today.supplements.expected, {
+                    amount: item.amount, unit: item.unit, evidence: item.evidence || t(strings.today.supplements.catalogEvidence),
+                  });
+                  return <li key={`${schedule.id}:${schedule.revision}:${item.nutrientId}:${index}`}>
+                    {item.nutrientId
+                      ? t(strings.today.supplements.namedContribution, { name: item.nutrientId, evidence })
+                      : t(strings.today.supplements.contribution, { evidence })}
+                  </li>;
+                })}</ul>
+              </li>;
+            })}
+          </ul>)}
       </section>}
       {swapOpen && <><div className="today-swap-backdrop" aria-hidden="true" /><div role="dialog" aria-labelledby="today-swap-heading" aria-modal="true" className="today-swap-sheet">
         <header className="today-swap-header">
-          <h2 id="today-swap-heading">What sounds better?</h2>
+          <h2 id="today-swap-heading">{t(strings.today.swap.heading)}</h2>
           {!swapPreview && <button type="button" className="today-secondary-action" onClick={closeSwap}>{t(strings.actions.cancel)}</button>}
         </header>
-        <p className="today-swap-context">These suggestions use your food rules and saved meal times for {occurrence?.slotName ?? "this meal"}. Choose a recipe to preview the swap.</p>
-        {swapCandidates.length === 0 ? <div className="today-swap-empty"><p role="status">No other saved meals are available for this swap.</p>{swapBlockingReasons.length > 0 && <><h3>Why other meals were excluded</h3><ul aria-label="Why other saved meals were excluded">{swapBlockingReasons.map((reason, index) => <li key={`${reason.code}:${reason.rule}:${reason.reference}:${index}`}>{reason.message}{reason.rule ? ` · ${reason.rule}` : ""}</li>)}</ul><p>Review the rules before continuing; no rule was changed.</p><div className="today-swap-actions"><Link className="today-secondary-action" to="/meals">Add or review meals</Link><Link className="today-secondary-action" to="/kitchen?tab=preferences">Review restrictions</Link></div></>}</div> : <ul className="today-swap-candidates" aria-label="Suitable alternatives">{rankedSwapCandidates.map((recipe) => <li key={`${recipe.recipeId}:${recipe.recipeRevision}`}><div><h3>{recipe.name}</h3><p>{recipe.fitReasons[0]?.message ?? "Meets the current saved food rules."}</p><p className="today-swap-evidence">Active time: Time not set <span aria-hidden="true">·</span> Protein: unknown</p></div><button type="button" className="today-secondary-action" data-dialog-initial-focus aria-label={`Review ${recipe.name} swap`} disabled={Boolean(swapPreview && replacementId === recipe.recipeId)} onClick={() => { setReplacementId(recipe.recipeId); setSwapPreview(undefined); void makeSwapPreview(recipe.recipeId); }}>{swapPreview && replacementId === recipe.recipeId ? "Selected" : "Review swap"}</button></li>)}</ul>}
-        <div className="today-swap-reasons" role="group" aria-label="Reasons to swap">{swapReasonOptions.map((reason) => <button type="button" key={reason} aria-pressed={swapReason === reason} onClick={() => void chooseSwapReason(reason)}>{reason}</button>)}</div>
-        <p className="today-swap-context">Effort, cost, and missing ingredients use estimates from the plan preview when available. Variety matches saved recipe text.</p>
-        {Object.values(swapReasonInsights).some((insight) => insight === "loading") && <p role="status" className="today-swap-context">Checking plan preview cost and ingredient evidence…</p>}
-        {swapPreview && <><ul className="mt-4 space-y-1 text-sm text-app-foreground">{swapPreview.preview.changes.map((change) => <li key={`${change.date}-${change.slotName}`}>{change.date} · {change.slotName}: {change.beforeName} → {change.afterName}</li>)}</ul><SwapNutrition changes={swapPreview.preview.nutritionChanges} />{swapNeedsImpactReview ? <section aria-label="Swap impact" className="mt-4 rounded border bg-app-surface p-3"><h3 className="font-medium text-app-foreground">Swap impact review</h3>{targetImpactNotReported && <p className="mt-2 text-sm">Nutrition impact is unavailable for this preview.</p>}{occurrence?.locked && <p className="mt-2 text-sm">This slot is locked. Replacing it will change the saved locked meal.</p>}<PrepImpact changes={swapPreview.preview.prepChanges} />{Boolean(swapPreview.preview.leftoverChanges?.length) && <div className="mt-2 text-sm text-app-foreground"><h4 className="font-medium">Leftover plan changes</h4><ul className="mt-1 list-disc pl-5">{swapPreview.preview.leftoverChanges?.map(({ meal, formerSource, freshCooking }) => <li key={meal.date + meal.slotName}>{meal.date} · {meal.slotName} {freshCooking ? "will be cooked fresh" : "will use the replacement meal"}. The link to {formerSource.date} · {formerSource.slotName} will be removed.</li>)}</ul></div>}{(swapPreview.preview.relatedOccurrences?.length ?? 0) > 0 && <div className="mt-2 text-sm text-app-foreground"><h4 className="font-medium">Later uses to review</h4><p>These slots use the original recipe. Review their meal choices before saving.</p><ul className="mt-1 list-disc pl-5">{swapPreview.preview.relatedOccurrences?.map((item) => <li key={`${item.date}-${item.slotName}`}>{item.date} · {item.slotName}: {item.recipeName} · revision {item.recipeRevision}{item.locked ? " · locked" : ""}</li>)}</ul></div>}{(swapPreview.preview.preparedBatchImpacts?.length ?? 0) > 0 && <div className="mt-2 text-sm text-app-foreground"><h4 className="font-medium">Prepared portions to review</h4><p>These portions remain in Kitchen inventory. Confirm whether this swap changes which meal should use them; the preview does not allocate or consume a batch.</p><ul className="mt-1 list-disc pl-5">{swapPreview.preview.preparedBatchImpacts?.map((item, index) => <li key={`${item.recipeId}-${item.recipeRevision}-${index}`}>{item.recipeName} · revision {item.recipeRevision} · batch {item.batchId}: {item.available} {item.unit} available</li>)}</ul></div>}{swapShoppingChanges.length ? <ul className="mt-2 space-y-2 text-sm text-app-foreground">{swapShoppingChanges.map((change) => { const line = change.after ?? change.before; if (!line) return null; return <li key={change.key}><strong>{change.after ? "Added" : "Removed"}:</strong> {line.label} · Need: {line.need} · Stock: {line.stock} · Missing: {line.missing} · Packages: {line.packageCount} · Price: {line.price}</li>; })}</ul> : <p className="mt-1 text-sm text-app-muted-foreground">No ingredient lines changed; dates affected: {(swapPreview.affectedDates ?? []).join(", ")}.</p>}<p className="mt-2 text-xs text-app-muted-foreground">This is a plan-derived review only; it does not reserve stock, mark items purchased, or change inventory.</p></section> : <p className="mt-3 text-sm text-app-muted-foreground">This preview changes one meal slot and no shopping lines.</p>}</> }
+        <p className="today-swap-context">{t(strings.today.swap.context, { slot: occurrence?.slotName ? localizedMealSlot(occurrence.slotName) : t(strings.today.swap.thisMeal) })}</p>
+        {swapCandidates.length === 0 ? <div className="today-swap-empty"><p role="status">{t(strings.today.swap.empty)}</p>{swapBlockingReasons.length > 0 && <><h3>{t(strings.today.swap.exclusions)}</h3><ul aria-label={t(strings.today.swap.savedExclusions)}>{swapBlockingReasons.map((reason, index) => <li key={`${reason.code}:${reason.rule}:${reason.reference}:${index}`}>{reason.message}{reason.rule ? ` · ${reason.rule}` : ""}</li>)}</ul><p>{t(strings.today.swap.reviewRules)}</p><div className="today-swap-actions"><Link className="today-secondary-action" to="/meals">{t(strings.today.swap.reviewMeals)}</Link><Link className="today-secondary-action" to="/kitchen?tab=preferences">{t(strings.today.swap.reviewRestrictions)}</Link></div></>}</div> : <ul className="today-swap-candidates" aria-label={t(strings.today.swap.alternatives)}>{rankedSwapCandidates.map((recipe) => <li key={`${recipe.recipeId}:${recipe.recipeRevision}`}><div><h3>{recipe.name}</h3><p>{recipe.fitReasons[0]?.message ?? t(strings.today.swap.meetsRules)}</p><p className="today-swap-evidence">{t(strings.today.swap.unknownEffort)} <span aria-hidden="true">·</span> {t(strings.today.swap.unknownProtein)}</p></div><button type="button" className="today-secondary-action" data-dialog-initial-focus aria-label={t(strings.today.swap.reviewNamed, { recipe: recipe.name })} disabled={Boolean(swapPreview && replacementId === recipe.recipeId)} onClick={() => { setReplacementId(recipe.recipeId); setSwapPreview(undefined); void makeSwapPreview(recipe.recipeId); }}>{swapPreview && replacementId === recipe.recipeId ? t(strings.today.day.selected) : t(strings.today.swap.review)}</button></li>)}</ul>}
+        <div className="today-swap-reasons" role="group" aria-label={t(strings.today.swap.reasons)}>{swapReasonOptions.map(({ id, label }) => <button type="button" key={id} aria-pressed={swapReason === id} onClick={() => void chooseSwapReason(id)}>{t(label)}</button>)}</div>
+        <p className="today-swap-context">{t(strings.today.swap.evidenceExplanation)}</p>
+        {Object.values(swapReasonInsights).some((insight) => insight === "loading") && <p role="status" className="today-swap-context">{t(strings.today.swap.checkingEvidence)}</p>}
+        {swapPreview && <>
+          <ul className="mt-4 space-y-1 text-sm text-app-foreground">
+            {swapPreview.preview.changes.map((change) => <li key={`${change.date}-${change.slotName}`}>
+              {t(strings.today.swap.change, {
+                date: change.date, slot: localizedMealSlot(change.slotName), before: change.beforeName, after: change.afterName,
+              })}
+            </li>)}
+          </ul>
+          <SwapNutrition changes={swapPreview.preview.nutritionChanges} />
+          {swapNeedsImpactReview
+            ? <TodaySwapImpact review={swapPreview} nutritionUnavailable={targetImpactNotReported} locked={occurrence?.locked} />
+            : <p className="mt-3 text-sm text-app-muted-foreground">{t(strings.today.swap.singleSlot)}</p>}
+        </>}
         {swapPreview && <OverlayActionBar
           className="today-swap-actions"
           label={t(strings.actions.swapLabel)}
@@ -532,21 +715,91 @@ export function TodayPage() {
 }
 
 
+function TodaySwapImpact({ review, nutritionUnavailable, locked }: {
+  review: Awaited<ReturnType<typeof previewSwap>>;
+  nutritionUnavailable: boolean;
+  locked?: boolean;
+}) {
+  const { t } = useTranslation();
+  const { leftoverChanges, relatedOccurrences, preparedBatchImpacts, prepChanges, shoppingChanges } = review.preview;
+  return <section aria-label={t(strings.today.swap.impact)} className="mt-4 rounded border bg-app-surface p-3">
+    <h3 className="font-medium text-app-foreground">{t(strings.today.swap.impactReview)}</h3>
+    {nutritionUnavailable && <p className="mt-2 text-sm">{t(strings.today.swap.noNutritionImpact)}</p>}
+    {locked && <p className="mt-2 text-sm">{t(strings.today.swap.lockedSlot)}</p>}
+    <PrepImpact changes={prepChanges} />
+    {leftoverChanges && leftoverChanges.length > 0 && <div className="mt-2 text-sm text-app-foreground">
+      <h4 className="font-medium">{t(strings.today.swap.leftoverChanges)}</h4>
+      <ul className="mt-1 list-disc pl-5">
+        {leftoverChanges.map(({ meal, formerSource, freshCooking }) => <li key={`${meal.date}-${meal.slotName}`}>
+          {t(freshCooking ? strings.today.swap.leftoverCookFresh : strings.today.swap.leftoverUseReplacement, {
+            date: meal.date, slot: localizedMealSlot(meal.slotName),
+            sourceDate: formerSource.date, sourceSlot: localizedMealSlot(formerSource.slotName),
+          })}
+        </li>)}
+      </ul>
+    </div>}
+    {relatedOccurrences.length > 0 && <div className="mt-2 text-sm text-app-foreground">
+      <h4 className="font-medium">{t(strings.today.swap.laterUses)}</h4>
+      <p>{t(strings.today.swap.laterUsesDescription)}</p>
+      <ul className="mt-1 list-disc pl-5">
+        {relatedOccurrences.map((item) => <li key={`${item.date}-${item.slotName}`}>
+          {t(strings.today.swap.relatedMeal, {
+            date: item.date, slot: localizedMealSlot(item.slotName), recipe: item.recipeName, revision: item.recipeRevision,
+          })}
+          {item.locked && ` · ${t(strings.today.swap.locked)}`}
+        </li>)}
+      </ul>
+    </div>}
+    {preparedBatchImpacts.length > 0 && <div className="mt-2 text-sm text-app-foreground">
+      <h4 className="font-medium">{t(strings.today.swap.preparedPortions)}</h4>
+      <p>{t(strings.today.swap.preparedDescription)}</p>
+      <ul className="mt-1 list-disc pl-5">
+        {preparedBatchImpacts.map((item) => <li key={`${item.recipeId}-${item.recipeRevision}-${item.batchId}`}>
+          {t(strings.today.swap.preparedBatch, {
+            recipe: item.recipeName, revision: item.recipeRevision, batch: item.batchId, amount: item.available, unit: item.unit,
+          })}
+        </li>)}
+      </ul>
+    </div>}
+    {shoppingChanges.length > 0
+      ? <ul className="mt-2 space-y-2 text-sm text-app-foreground">
+        {shoppingChanges.map((change) => {
+          const line = change.after ?? change.before;
+          if (!line) return null;
+          return <li key={change.key}>
+            <strong>{t(change.after ? strings.today.swap.shoppingAdded : strings.today.swap.shoppingRemoved)}:</strong>{" "}
+            {t(strings.today.swap.shoppingLine, {
+              label: line.label, need: line.need, stock: line.stock, missing: line.missing,
+              packages: line.packageCount, price: line.price,
+            })}
+          </li>;
+        })}
+      </ul>
+      : <p className="mt-1 text-sm text-app-muted-foreground">
+        {t(strings.today.swap.noShopping, { dates: review.affectedDates.join(", ") })}
+      </p>}
+    <p className="mt-2 text-xs text-app-muted-foreground">{t(strings.today.swap.reviewOnly)}</p>
+  </section>;
+}
+
+
 function addLocalDays(date: string, amount: number) {
   const value = new Date(`${date}T12:00:00`);
   value.setDate(value.getDate() + amount);
   return localDateString(value);
 }
 function formatTodayDate(date: string) {
-  return new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric", year: "numeric" }).format(new Date(`${date}T12:00:00`));
+  return formatDate(new Date(`${date}T12:00:00`), { month: "long", day: "numeric", year: "numeric" });
 }
 function formatWeekday(date: string) {
-  return new Intl.DateTimeFormat(undefined, { weekday: "short", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`));
+  return formatDate(new Date(`${date}T12:00:00Z`), { weekday: "short", timeZone: "UTC" });
 }
 
 function isStalePlanConflict(err: unknown) {
-  const value = err as { message?: unknown; code?: unknown };
-  return /aborted|stale|changed elsewhere|revision/i.test(`${value?.message ?? err ?? ""} ${value?.code ?? ""}`);
+  if (err instanceof ConnectError && err.code === Code.Aborted) return true;
+  const isStaleText = (value: unknown) => typeof value === "string" && /aborted|stale|changed elsewhere|revision/i.test(value);
+  if (typeof err !== "object" || err === null) return isStaleText(err);
+  return ("message" in err && isStaleText(err.message)) || ("code" in err && isStaleText(err.code));
 }
 
 function describeTodayChanges(before: PlanDraft | undefined, after: PlanDraft | undefined) {
@@ -554,15 +807,24 @@ function describeTodayChanges(before: PlanDraft | undefined, after: PlanDraft | 
   const previous = new Map(before.occurrences.map((item) => [`${item.date}|${item.slotName ?? "meal"}`, item]));
   const current = new Map(after.occurrences.map((item) => [`${item.date}|${item.slotName ?? "meal"}`, item]));
   const changes: string[] = [];
+  const slotLabel = (item: PlanOccurrence) => i18n.t(strings.today.changes.slot, { date: item.date, slot: localizedMealSlot(item.slotName) });
+  const openSlot = i18n.t(strings.today.day.openSlotLower);
   for (const [key, item] of current) {
     const prior = previous.get(key);
-    if (!prior) changes.push(`${key.replace("|", " · ")}: added ${item.recipeName || "open slot"}`);
+    const slot = slotLabel(item);
+    if (!prior) changes.push(i18n.t(strings.today.changes.added, { slot, meal: item.recipeName || openSlot }));
     if (item.recipeId && (item.householdQuantity || prior?.householdQuantity) && (prior?.householdQuantity ?? prior?.quantity) !== (item.householdQuantity ?? item.quantity)) {
-      changes.push(i18n.t(strings.household.review, { slot: key.replace("|", " · "), amount: item.householdQuantity ?? item.quantity }));
+      changes.push(i18n.t(strings.household.review, { slot, amount: item.householdQuantity ?? item.quantity }));
     }
-    if (prior && (prior.recipeId !== item.recipeId || prior.locked !== item.locked || prior.mode !== item.mode || prior.quantity !== item.quantity)) changes.push(`${key.replace("|", " · ")}: ${prior.recipeName || "open slot"} → ${item.recipeName || "open slot"}${prior.locked !== item.locked ? item.locked ? " (locked)" : " (unlocked)" : ""}`);
+    if (prior && (prior.recipeId !== item.recipeId || prior.locked !== item.locked || prior.mode !== item.mode || prior.quantity !== item.quantity)) {
+      const label = prior.locked === item.locked ? strings.today.changes.replaced
+        : item.locked ? strings.today.changes.replacedLocked : strings.today.changes.replacedUnlocked;
+      changes.push(i18n.t(label, { slot, before: prior.recipeName || openSlot, after: item.recipeName || openSlot }));
+    }
   }
-  for (const [key, item] of previous) if (!current.has(key)) changes.push(`${key.replace("|", " · ")}: removed ${item.recipeName || "open slot"}`);
+  for (const [key, item] of previous) {
+    if (!current.has(key)) changes.push(i18n.t(strings.today.changes.removed, { slot: slotLabel(item), meal: item.recipeName || openSlot }));
+  }
   return changes;
 }
 

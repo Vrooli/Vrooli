@@ -33,8 +33,8 @@
 .kitchen-stock-secondary:hover:enabled, .kitchen-storage-filters button:hover { background: var(--color-surface-raised); }
 .kitchen-stock-primary:disabled, .kitchen-stock-secondary:disabled { opacity: .55; cursor: default; }
 .kitchen-stock-primary svg, .kitchen-stock-actions svg, .kitchen-stock-search svg { inline-size: 1rem; block-size: 1rem; flex: none; }
-.kitchen-page .kitchen-tabs button { min-block-size: 2.75rem; }
-.kitchen-stock-trigger:focus-visible, .kitchen-page .kitchen-tabs button:focus-visible, .kitchen-on-hand :is(button, input, select, summary, a):focus-visible {
+.kitchen-page :is(.kitchen-tabs, .kitchen-category-tabs) button { min-block-size: 2.75rem; }
+.kitchen-stock-trigger:focus-visible, .kitchen-page :is(.kitchen-tabs, .kitchen-equipment-panel, .kitchen-on-hand) :is(button, input, select, summary, a):focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }

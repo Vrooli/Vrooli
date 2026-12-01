@@ -11,11 +11,14 @@ import (
 
 	"nutrition-planner/internal/cooking"
 	"nutrition-planner/internal/module"
+	"nutrition-planner/internal/profile"
 	"nutrition-planner/internal/recipe"
 	"nutrition-planner/internal/workspace"
 )
 
 func Module(db *database.RoutedDB, clock schedule.Clock, recipes recipe.Service, workspaces workspace.Service, logger *log.Logger) module.Module {
-	path, handler := connect.NewCookingServiceHandler(NewConnectHandler(cooking.NewSQLiteRepository(db), recipes, workspaces, logger))
+	service := NewConnectHandler(cooking.NewSQLiteRepository(db), recipes, workspaces, logger)
+	service.profiles = profile.NewService(profile.NewSQLiteRepository(db, clock))
+	path, handler := connect.NewCookingServiceHandler(service)
 	return module.Module{Name: "cooking", Mount: func(r *mux.Router) { connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler}) }, Endpoints: Endpoints}
 }

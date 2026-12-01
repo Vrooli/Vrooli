@@ -21,6 +21,9 @@ type sqliteRepository struct{ db database.SQLExecutor }
 func NewSQLiteRepository(db database.SQLExecutor) Repository { return &sqliteRepository{db: db} }
 
 func (r *sqliteRepository) Append(ctx context.Context, workspaceID string, event Event) error {
+	if strings.HasPrefix(event.ID, preparedIntakePrefix) || event.Kind == PreparedEaten || event.Kind == PreparedUndo || event.Intake != nil {
+		return ErrPreparedIntakeInvalid
+	}
 	if err := r.ensureEvidenceColumns(ctx); err != nil {
 		return err
 	}
@@ -49,10 +52,17 @@ func (r *sqliteRepository) appendEvent(ctx context.Context, workspaceID string, 
 	}
 	existing.Amount, _ = decimalx.Parse(existingAmount)
 	existing.AmountMode = AmountMode(existingMode)
-	if existing.Kind != event.Kind || existing.ItemID != event.ItemID || existing.BatchID != event.BatchID || existing.Amount.String() != event.Amount.String() || modeOrExact(existing.AmountMode) != modeOrExact(event.AmountMode) || existing.Expression != event.Expression || existing.Storage != event.Storage || existing.BestBeforeDate != event.BestBeforeDate || existing.UseSoon != event.UseSoon || existing.LotID != event.LotID || existing.Unit != event.Unit || existing.RecipeID != event.RecipeID {
+	if !sameEventPayload(existing, event) {
 		return fmt.Errorf("idempotency key %q reused with different payload", event.ID)
 	}
 	return nil
+}
+
+func sameEventPayload(first, second Event) bool {
+	return first.Kind == second.Kind && first.ItemID == second.ItemID && first.BatchID == second.BatchID &&
+		first.Amount.String() == second.Amount.String() && modeOrExact(first.AmountMode) == modeOrExact(second.AmountMode) &&
+		first.Expression == second.Expression && first.Storage == second.Storage && first.BestBeforeDate == second.BestBeforeDate &&
+		first.UseSoon == second.UseSoon && first.LotID == second.LotID && first.Unit == second.Unit && first.RecipeID == second.RecipeID
 }
 
 func (r *sqliteRepository) List(ctx context.Context, workspaceID string) ([]Event, error) {
@@ -87,7 +97,19 @@ func (r *sqliteRepository) listEvents(ctx context.Context, workspaceID string) (
 		}
 		out = append(out, event)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	for i := range out {
+		if out[i].Kind == PreparedEaten || out[i].Kind == PreparedUndo {
+			out[i].Intake, err = r.preparedIntake(ctx, workspaceID, out[i].ID)
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	return out, nil
 }
 
 func (r *sqliteRepository) AppendStockDraft(ctx context.Context, workspaceID string, event Event, base StockDraftBase) error {
@@ -245,43 +267,6 @@ func (r *sqliteRepository) withBatchTx(ctx context.Context, workspaceID, batchID
 	return batch, tx.Commit()
 }
 
-func (r *sqliteRepository) PrepareBatch(ctx context.Context, workspaceID, eventID, batchID, recipeID string, recipeRevision int64, yield decimalx.Decimal, unit string, requirements []Event) (Batch, error) {
-	return r.withBatchTx(ctx, workspaceID, batchID, func(tx *sqliteRepository) (Batch, error) {
-		return tx.prepareBatch(ctx, workspaceID, eventID, batchID, recipeID, recipeRevision, yield, unit, requirements)
-	})
-}
-
-func (r *sqliteRepository) prepareBatch(ctx context.Context, workspaceID, eventID, batchID, recipeID string, recipeRevision int64, yield decimalx.Decimal, unit string, requirements []Event) (Batch, error) {
-	if workspaceID == "" || eventID == "" || batchID == "" || !isPositive(yield) || unit == "" {
-		return Batch{}, errors.New("preparation requires workspace, event, batch, known yield, and unit")
-	}
-	if existing, err := r.batch(ctx, workspaceID, batchID); err == nil {
-		if existing.RecipeID != recipeID || existing.RecipeRevision != recipeRevision || existing.Unit != unit {
-			return Batch{}, errors.New("batch ID already refers to another recipe or serving unit")
-		}
-		return existing, nil
-	} else if !errors.Is(err, sql.ErrNoRows) {
-		return Batch{}, err
-	}
-	for _, requirement := range requirements {
-		requirement.BatchID = batchID
-		if requirement.Kind == "" {
-			requirement.Kind = Preparation
-		}
-		if requirement.ID == "" {
-			requirement.ID = eventID + ":" + requirement.ItemID
-		}
-		if err := r.appendEvent(ctx, workspaceID, requirement); err != nil {
-			return Batch{}, err
-		}
-	}
-	_, err := r.db.ExecContext(ctx, `INSERT INTO inventory_batches(workspace_id,batch_id,recipe_id,recipe_revision,yield_amount,available_amount,unit) VALUES(?,?,?,?,?,?,?)`, workspaceID, batchID, recipeID, recipeRevision, yield.String(), yield.String(), unit)
-	if err != nil {
-		return Batch{}, err
-	}
-	return Batch{ID: batchID, RecipeID: recipeID, RecipeRevision: recipeRevision, Yield: yield, Available: yield, Unit: unit}, nil
-}
-
 func (r *sqliteRepository) ListBatches(ctx context.Context, workspaceID string) ([]Batch, error) {
 	rows, err := r.db.QueryContext(ctx, `SELECT batch_id,recipe_id,recipe_revision,yield_amount,available_amount,unit FROM inventory_batches WHERE workspace_id=? ORDER BY batch_id`, workspaceID)
 	if err != nil {
@@ -358,7 +343,7 @@ func (r *sqliteRepository) ConsumeBatchPortion(ctx context.Context, workspaceID,
 }
 
 func (r *sqliteRepository) consumeBatchPortion(ctx context.Context, workspaceID, eventID, batchID string, amount decimalx.Decimal, unit, recipeID string, undo bool) (Batch, error) {
-	if eventID == "" || batchID == "" || !isPositive(amount) || unit == "" {
+	if eventID == "" || strings.HasPrefix(eventID, preparedIntakePrefix) || batchID == "" || !isPositive(amount) || unit == "" {
 		return Batch{}, errors.New("batch portion requires event, batch, known amount, and unit")
 	}
 	kind := BatchPortion
@@ -371,6 +356,9 @@ func (r *sqliteRepository) consumeBatchPortion(ctx context.Context, workspaceID,
 		}
 		return r.batch(ctx, workspaceID, batchID)
 	} else if !errors.Is(err, sql.ErrNoRows) {
+		return Batch{}, err
+	}
+	if err := r.checkPlannedPortion(ctx, workspaceID, eventID, batchID, amount, unit, undo); err != nil {
 		return Batch{}, err
 	}
 	batch, err := r.batch(ctx, workspaceID, batchID)
@@ -390,6 +378,9 @@ func (r *sqliteRepository) consumeBatchPortion(ctx context.Context, workspaceID,
 		}
 		batch.Available, _ = decimalx.Sub(batch.Available, amount)
 	} else {
+		if err := r.checkUnlinkedUndo(ctx, workspaceID, batch, amount); err != nil {
+			return Batch{}, err
+		}
 		batch.Available, _ = decimalx.Add(batch.Available, amount)
 		if comparison, _ := decimalx.Compare(batch.Available, batch.Yield); comparison > 0 {
 			return Batch{}, errors.New("undo exceeds portions previously taken from batch")
@@ -434,6 +425,9 @@ func (r *sqliteRepository) findEvent(ctx context.Context, workspaceID, eventID s
 		return Event{}, err
 	}
 	event.CreatedAt, err = time.Parse(time.RFC3339Nano, created)
+	if err == nil && (event.Kind == PreparedEaten || event.Kind == PreparedUndo) {
+		event.Intake, err = r.preparedIntake(ctx, workspaceID, eventID)
+	}
 	return event, err
 }
 

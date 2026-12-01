@@ -22,6 +22,8 @@ const (
 	BatchPortion     EventKind = "batch_portion"
 	PortionUndo      EventKind = "batch_portion_undo"
 	YieldCorrection  EventKind = "batch_yield_correction"
+	PreparedEaten    EventKind = "prepared_eaten"
+	PreparedUndo     EventKind = "prepared_eaten_undo"
 )
 
 type Event struct {
@@ -39,6 +41,7 @@ type Event struct {
 	Unit           string           `json:"unit,omitempty"`
 	RecipeID       string           `json:"recipeId,omitempty"`
 	CreatedAt      time.Time        `json:"createdAt"`
+	Intake         *PreparedIntake  `json:"preparedIntake,omitempty"`
 }
 
 // StockDelta returns the signed contribution of a raw-stock event.
@@ -121,12 +124,20 @@ type BatchRepository interface {
 }
 
 type Batch struct {
-	ID             string           `json:"id"`
-	RecipeID       string           `json:"recipeId,omitempty"`
-	RecipeRevision int64            `json:"recipeRevision,omitempty"`
-	Yield          decimalx.Decimal `json:"yield"`
-	Available      decimalx.Decimal `json:"available"`
-	Unit           string           `json:"unit"`
+	ID             string              `json:"id"`
+	RecipeID       string              `json:"recipeId,omitempty"`
+	RecipeRevision int64               `json:"recipeRevision,omitempty"`
+	Yield          decimalx.Decimal    `json:"yield"`
+	Available      decimalx.Decimal    `json:"available"`
+	Unit           string              `json:"unit"`
+	Preparation    *PreparationReceipt `json:"preparation,omitempty"`
+}
+
+// PreparationReceipt links the immutable measurements to their raw ledger entries.
+type PreparationReceipt struct {
+	EventID      string           `json:"eventId"`
+	InitialYield decimalx.Decimal `json:"initialYield"`
+	RawEventIDs  []string         `json:"rawEventIds,omitempty"`
 }
 
 type State struct {

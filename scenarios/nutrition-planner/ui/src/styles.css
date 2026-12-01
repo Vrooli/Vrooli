@@ -183,13 +183,16 @@ h1, h2, h3 { font-family:var(--font-display); font-weight:500; letter-spacing:-.
 .week-stale-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
 .week-applied-review { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(280px,.85fr); gap:12px 28px; padding:22px; border:1px solid color-mix(in srgb,var(--color-focus) 30%,var(--color-border)); border-radius:12px; background:color-mix(in srgb,var(--color-focus) 6%,var(--color-surface)); }
 .week-applied-review > h2 { grid-column:1/-1; margin:0; font:500 30px/1.15 var(--font-display); }
-.week-applied-banner { grid-column:1/-1; padding:13px 16px; border:1px solid color-mix(in srgb,var(--color-focus) 22%,var(--color-border)); border-radius:9px; background:color-mix(in srgb,var(--color-focus) 12%,var(--color-surface)); }
+.week-applied-banner { display:flex; align-items:center; gap:12px; grid-column:1/-1; padding:13px 16px; border:1px solid color-mix(in srgb,var(--color-focus) 22%,var(--color-border)); border-radius:9px; background:color-mix(in srgb,var(--color-focus) 12%,var(--color-surface)); }
+.week-applied-banner > svg { flex:none; width:20px; height:20px; color:var(--color-focus); }
 .week-applied-banner strong { color:var(--color-foreground); }
 .week-applied-banner p { margin:4px 0 0; color:var(--color-muted-foreground); font-size:13px; }
 .week-applied-summary > p,.week-applied-review aside p { margin:0 0 10px; color:var(--color-muted-foreground); font-size:14px; }
 .week-applied-summary h3 { margin:0 0 9px; font:500 25px/1.15 var(--font-display); }
 .week-applied-summary ul { display:grid; gap:0; margin:0; padding:0; list-style:none; }
 .week-applied-summary li { padding:11px 0; border-bottom:1px solid var(--color-border); font-weight:600; }
+.week-applied-summary .week-applied-locked li { color:var(--color-muted-foreground); font-weight:400; }
+.week-applied-locked small { float:inline-end; }
 .week-applied-review aside { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; padding:18px; border:1px solid var(--color-border); border-radius:10px; background:var(--color-surface); }
 .week-applied-review aside h3 { margin:0 0 12px; font:500 24px/1.15 var(--font-display); }
 .week-applied-review aside a { display:flex; align-items:center; justify-content:center; gap:5px; width:100%; min-height:44px; margin-top:8px; border-radius:8px; background:var(--color-primary); color:var(--color-primary-foreground); font-weight:650; text-decoration:none; }
@@ -218,21 +221,69 @@ h1, h2, h3 { font-family:var(--font-display); font-weight:500; letter-spacing:-.
 .week-time-day { display:flex; flex-direction:column; gap:11px; }
 .week-time-item { padding-bottom:10px; border-bottom:1px solid var(--color-border); }
 .week-time-item strong { display:block; margin-bottom:4px; font-size:14px; }
-.week-swap-review-cards { display:grid; gap:12px; margin-top:15px; }
+.week-swap-review-cards { display:grid; align-content:start; gap:12px; min-width:0; }
 .week-swap-review-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-.week-swap-meal-card { min-width:0; padding:10px; border:1px solid var(--color-border); border-radius:10px; background:var(--color-surface); }
+.week-swap-meal-card { min-width:0; padding:12px; border:1px solid var(--color-border); border-radius:12px; background:var(--color-surface); overflow-wrap:anywhere; }
 .week-swap-meal-card > span { display:block; color:var(--color-muted-foreground); font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; }
-.week-swap-meal-art { display:flex; min-height:120px; align-items:center; justify-content:center; flex-direction:column; gap:6px; margin-top:8px; border-radius:7px; background:color-mix(in srgb,var(--color-focus) 11%,var(--color-surface-muted)); color:var(--color-muted-foreground); }
+.week-swap-meal-art { display:flex; aspect-ratio:1.9; align-items:center; justify-content:center; flex-direction:column; gap:6px; margin-block-start:8px; border-radius:8px; background:color-mix(in srgb,var(--color-focus) 11%,var(--color-surface-muted)); color:var(--color-muted-foreground); }
 .week-swap-meal-art svg { width:25px; height:25px; color:var(--color-focus); }
 .week-swap-meal-art small,.week-swap-meal-card p { color:var(--color-muted-foreground); font-size:12px; }
-.week-swap-meal-card h3 { margin:8px 0 3px; font:500 21px/1.15 var(--font-display); }
+.week-swap-meal-card h3 { margin:10px 0 5px; font:500 26px/1.12 var(--font-display); }
 .week-swap-meal-card p { margin:0; }
-.week-swap-meal-card.is-proposed { border-color:color-mix(in srgb,var(--color-focus) 50%,var(--color-border)); background:color-mix(in srgb,var(--color-focus) 5%,var(--color-surface)); }
-.week-swap-change-list { margin:12px 0 0; padding-left:20px; color:var(--color-muted-foreground); font-size:13px; }
+.week-swap-meal-card.is-proposed { border-color:color-mix(in srgb,var(--color-focus) 42%,var(--color-border)); background:color-mix(in srgb,var(--color-focus) 4%,var(--color-surface)); }
 .week-swap-dialog.today-swap-sheet { padding:0; overflow:hidden; }
-.week-swap-dialog-content { min-height:0; padding:22px; overflow:auto; overscroll-behavior:contain; }
-#swap-heading { margin:0; font:500 clamp(24px,4vw,32px)/1.12 var(--font-display); }
+.week-swap-dialog.is-impact-review { width:min(1060px,calc(100vw - 40px)); max-height:min(90dvh,900px); background:var(--color-background); }
+.week-swap-dialog-content { min-height:0; padding:24px; overflow:auto; overscroll-behavior:contain; }
+.week-swap-dialog-content > h2 { margin:0; font:500 clamp(26px,4vw,40px)/1.1 var(--font-display); }
+.week-swap-dependency { display:flex; align-items:flex-start; gap:12px; margin-block:16px; padding:14px; border:1px solid var(--color-border); border-radius:10px; background:color-mix(in srgb,var(--color-warning) 13%,var(--color-surface)); }
+.week-swap-dependency > svg { flex:none; width:18px; height:18px; margin-block-start:2px; }
+.week-swap-dependency h3 { margin:0; font-size:15px; font-weight:700; }
+.week-swap-dependency ul { display:grid; gap:8px; padding:0; margin:6px 0 0; list-style:none; }
+.week-swap-dependency li { display:grid; gap:3px; font-size:13px; }
+.week-swap-dependency li span { color:var(--color-muted-foreground); }
+.week-swap-dependency .week-swap-repair-jump { display:none; }
+.week-swap-review-layout { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr); align-items:start; gap:18px; margin-block-start:16px; }
+.week-swap-dialog-content > .week-swap-review-cards { margin-block-start:16px; }
+.week-swap-scope { min-width:0; padding:16px; border:1px solid var(--color-border); border-radius:12px; background:var(--color-surface); }
+.week-swap-scope > h3 { margin:0 0 4px; font:500 23px/1.2 var(--font-display); }
+.week-swap-scope p,.week-swap-scope li { color:var(--color-muted-foreground); font-size:13px; }
+.week-swap-scope p { margin:0 0 8px; }
+.week-swap-review-sidebar { display:grid; gap:12px; min-width:0; }
+.week-swap-repairs { display:grid; gap:10px; }
+.week-swap-repairs > h3 { scroll-margin-block-start:12px; }
+.week-swap-repair-meal { display:grid; gap:6px; min-width:0; margin:0; padding:0; border:0; }
+.week-swap-repair-meal + .week-swap-repair-meal { margin-block-start:4px; }
+.week-swap-repair-meal legend { padding:0; margin-block-end:6px; font-size:13px; font-weight:700; }
+.week-swap-repair-option,.week-swap-repair-recipe { min-width:0; border:1px solid var(--color-border); border-radius:8px; background:var(--color-surface); color:var(--color-foreground); text-align:start; }
+.week-swap-repair-option { display:flex; align-items:center; gap:8px; min-height:44px; padding:8px 10px; font-size:13px; font-weight:650; overflow-wrap:anywhere; }
+.week-swap-repair-option::before { flex:none; width:10px; height:10px; border:1px solid var(--color-focus); border-radius:50%; content:""; }
+.week-swap-repair-option[aria-pressed="true"],.week-swap-repair-recipe[data-selected="true"] { border-color:var(--color-focus); background:color-mix(in srgb,var(--color-focus) 13%,var(--color-surface)); }
+.week-swap-repair-option[aria-pressed="true"]::before { background:var(--color-focus); }
+.week-swap-repair-option[aria-disabled="true"],.week-swap-repair-recipe select[aria-disabled="true"]:not(:disabled) { cursor:wait; }
+.week-swap-repair-recipe { display:grid; gap:4px; padding:8px 10px; font-size:13px; font-weight:650; }
+.week-swap-repair-recipe select { width:100%; min-width:0; min-height:44px; padding-inline:8px; border:1px solid var(--color-border); border-radius:6px; background:var(--color-surface); color:var(--color-foreground); font-weight:400; }
+.week-swap-repair-meal p { margin:0; font-size:12px; }
+.week-swap-repair-error p { color:var(--color-danger); }
+.week-swap-refreshing { margin:0; color:var(--color-muted-foreground); font-size:13px; }
+.week-swap-locked,.week-swap-facts { display:grid; gap:6px; margin:0 0 8px; padding:0; list-style:none; }
+.week-swap-locked li { display:flex; align-items:center; gap:8px; }
+.week-swap-locked svg,.week-swap-facts svg { display:inline-block; flex:none; width:14px; height:14px; color:var(--color-focus); vertical-align:middle; }
+.week-swap-detail { border-block-start:1px solid var(--color-border); }
+.week-swap-detail summary { align-content:center; min-height:44px; cursor:pointer; font-size:14px; font-weight:650; }
+.week-swap-detail summary + section,.week-swap-detail > .week-swap-facts { padding-block-end:8px; }
+.week-swap-facts > li + li { padding-block-start:6px; border-block-start:1px solid var(--color-border); }
+.week-swap-facts strong { color:var(--color-foreground); }
+.week-swap-compact-note { margin-block-start:12px; color:var(--color-muted-foreground); font-size:13px; }
+.week-swap-back { margin-block-start:14px; }
 .week-swap-action-bar { flex:none; padding:10px 16px; border-top:1px solid var(--color-border); background:var(--color-surface); }
+
+@media (min-width: 980px) {
+  .week-swap-review-layout.has-many-repairs { grid-template-areas:"cards repairs" "scope repairs"; }
+  .week-swap-review-layout.has-many-repairs > .week-swap-review-cards { grid-area:cards; }
+  .week-swap-review-layout.has-many-repairs > .week-swap-review-sidebar { display:contents; }
+  .week-swap-review-layout.has-many-repairs .week-swap-repairs { grid-area:repairs; }
+  .week-swap-review-layout.has-many-repairs .week-swap-plan-scope { grid-area:scope; }
+}
 
 @media (max-width: 1099px) {
   .app-page-frame:has(.week-page) { width:auto; margin:0; }
@@ -282,11 +333,9 @@ h1, h2, h3 { font-family:var(--font-display); font-weight:500; letter-spacing:-.
   .week-heading-actions .week-download-button { grid-column:1/-1; grid-row:3; justify-self:start; min-height:32px; padding:0 4px; border:0; background:transparent; color:var(--color-primary); font-size:12px; }
   .week-heading-actions .week-primary-button { grid-column:1/-1; grid-row:4; }
   .week-heading-actions .week-quiet-button,.week-heading-actions .week-primary-button { min-height:38px; padding:0 10px; font-size:12px; }
-  .week-view-toolbar { order:1; }
-  .week-phone-agenda,.week-evidence-list { order:3; }
+  .week-page > :is(.week-phone-agenda, .week-evidence-list) { order:3; }
   .week-summary { order:4; }
   .week-stale-review { order:0; }
-  .week-page > [aria-label="Plan changes"] { order:2; }
   .week-summary { flex-wrap:wrap; gap:7px 15px; padding:6px 0; font-size:12px; }
   .week-summary a { width:100%; margin-left:0; }
   .week-view-toolbar { gap:8px; }
@@ -302,15 +351,17 @@ h1, h2, h3 { font-family:var(--font-display); font-weight:500; letter-spacing:-.
   .week-stale-diffs { grid-template-columns:1fr; gap:12px; }
   .week-applied-review { grid-template-columns:minmax(0,1fr); padding:17px; }
   .week-applied-review > h2 { font-size:26px; }
+  .week-swap-dialog.is-impact-review { width:100%; }
+  .week-swap-dependency .week-swap-repair-jump { display:inline-flex; align-items:center; margin-block-start:8px; }
+  .week-swap-review-layout { grid-template-columns:minmax(0,1fr); gap:14px; }
   .week-swap-review-pair { gap:8px; }
   .week-swap-meal-card { padding:8px; }
-  .week-swap-meal-art { min-height:92px; }
+  .week-swap-meal-art { aspect-ratio:1.45; }
   .week-swap-meal-card h3 { font-size:18px; }
   .week-swap-dialog-content { padding:18px; }
   .week-swap-action-bar { padding-block-end:calc(10px + env(safe-area-inset-bottom)); }
   .week-applied-review aside { padding:14px; }
 }
-@media (max-width: 359px) { .week-swap-review-pair { grid-template-columns:minmax(0,1fr); } }
 
 .app-page-frame:has(.today-page) { width:min(100% - 64px, 1440px); }
 .today-page { gap:22px; }
@@ -448,7 +499,7 @@ html[data-resolved-theme="dark"] .today-hero-scene.has-eligible-media::after { p
 .kitchen-stock > ul > li { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:18px 0; border-bottom:1px solid var(--color-border); }
 .kitchen-stock h3 { margin:0; font-size:19px; }
 .kitchen-stock li p,.kitchen-note,.kitchen-empty p,.kitchen-preferences > p { margin:6px 0 0; color:var(--color-muted-foreground); font-size:13px; line-height:1.5; }
-.kitchen-stock li > strong { flex:none; text-align:right; font-size:17px; font-variant-numeric:tabular-nums; }
+.kitchen-stock li > strong { flex:none; text-align:end; font-size:17px; font-variant-numeric:tabular-nums; }
 .kitchen-stock li > strong span { display:block; color:var(--color-muted-foreground); font-size:11px; font-weight:500; }
 .kitchen-note { padding-top:12px; border-top:1px solid var(--color-border); }
 .kitchen-empty-copy { color:var(--color-muted-foreground); font-size:13px; line-height:1.5; }
@@ -464,18 +515,18 @@ html[data-resolved-theme="dark"] .today-hero-scene.has-eligible-media::after { p
 .kitchen-equipment-panel .kitchen-category-tabs { margin-top:16px; }
 .kitchen-section-note,.kitchen-category-empty p { color:var(--color-muted-foreground); font-size:13px; line-height:1.5; }
 .kitchen-equipment-tiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:14px; }
-.kitchen-equipment-tiles button { position:relative; display:flex; min-height:96px; flex-direction:column; align-items:flex-start; justify-content:center; gap:5px; padding:12px; border:1px solid var(--color-border); border-radius:10px; background:var(--color-surface-raised); color:var(--color-foreground); text-align:left; }
+.kitchen-equipment-tiles button { position:relative; display:flex; min-height:96px; flex-direction:column; align-items:flex-start; justify-content:center; gap:5px; padding:12px; border:1px solid var(--color-border); border-radius:10px; background:var(--color-surface-raised); color:var(--color-foreground); text-align:start; }
 .kitchen-equipment-tiles button.is-selected { border-color:var(--color-focus); background:color-mix(in srgb,var(--color-focus) 14%,var(--color-surface)); }
 .kitchen-equipment-tiles button:disabled { cursor:wait; opacity:.75; }
-.kitchen-equipment-icon { position:absolute; top:10px; right:12px; color:var(--color-primary); font-size:19px; }
-.kitchen-equipment-tiles strong { padding-right:20px; font-size:15px; }
+.kitchen-equipment-icon { position:absolute; inset-block-start:10px; inset-inline-end:12px; color:var(--color-primary); font-size:19px; }
+.kitchen-equipment-tiles strong { padding-inline-end:20px; font-size:15px; }
 .kitchen-equipment-tiles small { color:var(--color-muted-foreground); font-size:11px; }
 .kitchen-device-details { margin-top:24px; padding-top:20px; border-top:1px solid var(--color-border); }
 .kitchen-device-list { display:grid; gap:10px; padding:0; list-style:none; }
 .kitchen-device-list li { display:flex; justify-content:space-between; gap:16px; padding:14px; border:1px solid var(--color-border); border-radius:10px; background:var(--color-surface-raised); }
 .kitchen-device-list li > div:first-child { display:grid; gap:4px; }
 .kitchen-device-list span { color:var(--color-muted-foreground); font-size:13px; }
-.kitchen-device-list li > div:last-child { display:flex; align-items:start; gap:8px; }
+.kitchen-device-list li > div:last-child { display:flex; flex-wrap:wrap; align-items:start; gap:8px; }
 .kitchen-device-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:16px; }
 .kitchen-device-form > label { display:grid; gap:6px; }
 .kitchen-device-form input:not([type="checkbox"]),.kitchen-device-form select { width:100%; min-height:40px; padding:8px 10px; border:1px solid var(--color-border); border-radius:8px; background:var(--color-surface); color:var(--color-foreground); }
@@ -708,34 +759,52 @@ html[data-resolved-theme="dark"] .today-hero-scene.has-eligible-media::after { p
 
 .app-offline-notice { margin:0 0 16px; padding:10px 14px; border:1px solid var(--color-border); border-radius:8px; background:var(--color-surface-muted); color:var(--color-foreground); font-size:0.875rem; }
 
-.week-prep { display: grid; gap: 1.25rem; }
-.week-prep-overview { display: grid; grid-template-columns: minmax(0, 3fr) minmax(15rem, 2fr); gap: 1rem; }
-.week-prep-metrics { display: grid; gap: 0.875rem; padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid var(--color-border); border-radius: 1rem; background: var(--color-surface); }
+.week-prep { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(19rem, 1fr); align-items: start; gap: clamp(1.125rem, 3vw, 3rem); }
+.week-prep > .week-evidence-list { min-width: 0; border-top: 0; }
+.week-prep > .week-evidence-list > li { grid-template-columns: minmax(0, 1fr); gap: 0.375rem; padding: 0.875rem 0; }
+.week-prep > .week-evidence-list > li:first-child { padding-block-start: 0; }
+.week-prep > .week-evidence-list time { font: 650 0.875rem/1.35 var(--font-sans); color: var(--color-muted-foreground); }
+.week-prep .week-time-day { gap: 0; }
+.week-prep-overview { display: grid; gap: 1rem; }
+.week-prep-overview .week-context-summary { position: static; padding: 1.125rem; }
+.week-prep-overview .week-context-summary a { padding: 0.375rem 0.75rem; background: var(--color-primary); color: var(--color-primary-foreground); }
+.week-prep-overview .week-context-summary a svg { flex: none; }
+.week-prep-metrics { display: grid; gap: 0.875rem; padding: 1.125rem; border: 1px solid var(--color-border); border-radius: 0.75rem; background: var(--color-surface); scroll-margin-block-start: 1rem; }
+.week-prep-jump { display: none; }
+.week-prep-calendar-note { color: var(--color-muted-foreground); font-size: 0.8rem; }
 .week-prep-metrics header, .week-prep-meal-heading { display: flex; align-items: center; gap: 0.625rem; }
 .week-prep-metrics header svg, .week-prep-meal-heading svg { flex: none; width: 1.125rem; height: 1.125rem; color: var(--color-muted-foreground); }
-.week-prep-metrics h2 { font-family: var(--font-display); font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.1; }
-.week-prep-metrics dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.week-prep-metrics dl div { border-top: 1px solid var(--color-border); padding: 0.625rem 0.5rem 0 0; }
+.week-prep-metrics h2 { font: 500 1.625rem/1.15 var(--font-display); }
+.week-prep-metrics dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.625rem; }
+.week-prep-metrics dl div { border-top: 1px solid var(--color-border); padding-block-start: 0.625rem; }
 .week-prep-metrics dt, .week-prep-task-start, .week-prep-task-length { color: var(--color-muted-foreground); font-size: 0.8rem; }
-.week-prep-metrics dd { font-family: var(--font-display); font-size: clamp(1.65rem, 3vw, 2.55rem); line-height: 1.2; }
+.week-prep-metrics dd { font: 500 clamp(1.375rem, 2.5vw, 2rem)/1.2 var(--font-display); overflow-wrap: anywhere; }
 .week-prep-metrics dd span { font-size: 0.95rem; }
 .week-prep-metrics p, .week-prep-metrics details, .week-prep-meal p { font-size: 0.875rem; }
 .week-prep-metrics details p { margin: 0.5rem 0; }
 .week-prep summary { width: fit-content; min-height: 44px; padding-block: 0.75rem; cursor: pointer; font-weight: 600; }
-.week-prep-meal { display: grid; gap: 0.625rem; padding: 0.625rem 0.25rem; }
+.week-prep-meal { display: grid; gap: 0.375rem; padding-block: 0.625rem; }
 .week-prep-meal + .week-prep-meal { border-top: 1px solid var(--color-border); }
-.week-prep-meal-heading > div { flex: 1; }
-.week-prep-meal-heading h3 { font-family: var(--font-display); font-size: 1.45rem; line-height: 1.15; }
+.week-prep-meal-heading > div { flex: 1; min-width: 0; }
+.week-prep-meal-heading .week-meal-slot { display: block; color: var(--color-muted-foreground); font-size: 0.75rem; }
+.week-prep-meal-heading h3 { font-family: var(--font-display); font-size: 1.25rem; line-height: 1.15; overflow-wrap: anywhere; }
 .week-prep-meal-heading .week-quiet-button { flex: none; }
+.week-prep .week-evidence-list .week-prep-unmeasured { margin: 0; padding-block: 0.625rem; font-size: 0.875rem; }
+.week-prep .week-evidence-list .week-prep-meal-heading p { margin: 0; }
 .week-prep-source { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.875rem; font-size: 0.875rem; }
 .week-prep-source select { max-width: 100%; min-height: 44px; padding: 0.375rem; border: 1px solid var(--color-border); border-radius: 0.375rem; background: var(--color-surface); color: var(--color-foreground); }
 .week-prep-tasks ol li { display: grid; grid-template-columns: 4rem minmax(0, 1fr) minmax(6rem, max-content); align-items: baseline; gap: 0.5rem; padding: 0.5rem 0; border-bottom: 1px solid var(--color-border); font-size: 0.875rem; }
 .week-prep-unknown { color: var(--color-muted-foreground); }
 
-@media (max-width: 720px) {
-  .week-prep-overview { grid-template-columns: 1fr; }
-  .week-prep-meal-heading { flex-wrap: wrap; }
-  .week-prep-meal-heading .week-quiet-button { margin-left: 1.75rem; }
+@media (max-width: 959px) {
+  .week-prep { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .week-prep-jump { display: flex; align-items: center; gap: 0.625rem; min-height: 44px; padding: 0.625rem 0.75rem; border: 1px solid var(--color-border); border-radius: 0.625rem; background: var(--color-surface-muted); color: var(--color-foreground); font-size: 0.8125rem; }
+  .week-prep-jump > span { display: grid; gap: 0.125rem; }
+  .week-prep-jump > span > span { color: var(--color-muted-foreground); text-decoration: underline; }
+  .week-prep-jump svg { flex: none; width: 1.125rem; height: 1.125rem; color: var(--color-focus); }
+  .week-prep-meal-heading { align-items: start; flex-wrap: wrap; }
+  .week-prep-meal-heading > div { flex-basis: calc(100% - 2rem); }
+  .week-prep-meal-heading .week-quiet-button { margin-inline-start: 1.75rem; }
   .week-prep-tasks ol li { grid-template-columns: 4rem minmax(0, 1fr); }
   .week-prep-task-length { grid-column: 2; }
 }

@@ -7,11 +7,13 @@ import (
 	"time"
 
 	internal "nutrition-planner/internal/cooking"
+	"nutrition-planner/internal/profile"
 	"nutrition-planner/internal/recipe"
 	"nutrition-planner/internal/workspace"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/identity"
+	"github.com/vrooli/api-core/schedule"
 	cookingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/cooking"
 	_ "modernc.org/sqlite"
 )
@@ -53,19 +55,44 @@ func TestCookingConnectHandlerPinsWorkspaceRevisionAndRetriesFinish(t *testing.T
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if _, err = db.Exec(internal.Schema()); err != nil {
+	for _, schema := range []string{internal.Schema(), profile.Schema()} {
+		if _, err = db.Exec(schema); err != nil {
+			t.Fatal(err)
+		}
+	}
+	method := recipe.Method{ID: "stove", Name: "Stovetop", PreparationMode: "cooking", RequiredAppliances: []string{"stove"}, RequiredCookware: []string{"skillet"}, MaxBatchServings: "4", Steps: []recipe.MethodStep{{ID: "prep", Instruction: "Chop"}, {ID: "simmer", Instruction: "Simmer"}}}
+	pinned := recipe.Recipe{ID: "r1", WorkspaceID: "w1", Revision: 3, Name: "Soup", CanonicalYield: "2", Methods: []recipe.Method{method}}
+	profiles := profile.NewService(profile.NewSQLiteRepository(db, schedule.System()))
+	h := NewConnectHandler(internal.NewSQLiteRepository(db), testRecipeService{revision: pinned}, testWorkspaceService{}, nil)
+	h.profiles = profiles
+	ctx := identity.WithPrincipal(context.Background(), identity.Principal{Subject: "owner", Verified: true})
+	kitchen := profile.ApplyInput{WorkspaceID: "w1", Appliances: []string{"stove"}, Cookware: []string{"skillet"}}
+	if _, err := profiles.Apply(ctx, kitchen); err != nil {
 		t.Fatal(err)
 	}
-	method := recipe.Method{ID: "stove", Name: "Stovetop", Steps: []recipe.MethodStep{{ID: "prep", Instruction: "Chop"}, {ID: "simmer", Instruction: "Simmer"}}}
-	pinned := recipe.Recipe{ID: "r1", WorkspaceID: "w1", Revision: 3, Name: "Soup", Methods: []recipe.Method{method}}
-	h := NewConnectHandler(internal.NewSQLiteRepository(db), testRecipeService{revision: pinned}, testWorkspaceService{}, nil)
-	ctx := identity.WithPrincipal(context.Background(), identity.Principal{Subject: "owner", Verified: true})
-	started, err := h.StartSession(ctx, connect.NewRequest(&cookingv1.StartSessionRequest{WorkspaceId: "w1", SessionId: "s1", RecipeId: "r1", RecipeRevision: 3, MethodId: "stove", Scale: "4"}))
+	start := &cookingv1.StartSessionRequest{WorkspaceId: "w1", SessionId: "s1", RecipeId: "r1", RecipeRevision: 3, MethodId: "stove", Scale: "4"}
+	started, err := h.StartSession(ctx, connect.NewRequest(start))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if started.Msg.Session.RecipeRevision != 3 || started.Msg.Session.MethodId != "stove" || started.Msg.Session.Scale != "4" {
 		t.Fatalf("session pin changed: %#v", started.Msg.Session)
+	}
+	_, err = h.StartSession(ctx, connect.NewRequest(&cookingv1.StartSessionRequest{WorkspaceId: "w1", SessionId: "over", RecipeId: "r1", RecipeRevision: 3, MethodId: "stove", Scale: "4.1"}))
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("start above the reviewed capacity: %v", err)
+	}
+	kitchen.Cookware = nil
+	if _, err := profiles.Apply(ctx, kitchen); err != nil {
+		t.Fatal(err)
+	}
+	_, err = h.StartSession(ctx, connect.NewRequest(&cookingv1.StartSessionRequest{WorkspaceId: "w1", SessionId: "new", RecipeId: "r1", RecipeRevision: 3, MethodId: "stove", Scale: "4"}))
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("start without the required cookware: %v", err)
+	}
+	retried, err := h.StartSession(ctx, connect.NewRequest(start))
+	if err != nil || retried.Msg.Session.Id != started.Msg.Session.Id {
+		t.Fatalf("retry changed the existing session after kitchen changed: %v, %v", retried, err)
 	}
 	badMethod, err := h.StartSession(ctx, connect.NewRequest(&cookingv1.StartSessionRequest{WorkspaceId: "w1", SessionId: "s2", RecipeId: "r1", RecipeRevision: 3, MethodId: "microwave", Scale: "4"}))
 	if err == nil || badMethod != nil {

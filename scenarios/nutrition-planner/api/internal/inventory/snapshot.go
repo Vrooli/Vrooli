@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
+	"time"
 
 	"github.com/vrooli/api-core/database"
 	"nutrition-planner/internal/decimalx"
@@ -30,11 +32,38 @@ func ReadSnapshot(ctx context.Context, db database.SQLExecutor, workspaceID stri
 	if err != nil {
 		return Snapshot{}, err
 	}
+	if err := repo.readPreparationReceipts(ctx, workspaceID, batches); err != nil {
+		return Snapshot{}, err
+	}
 	receipts, err := repo.ListReceiptProposals(ctx, workspaceID)
 	if err != nil {
 		return Snapshot{}, err
 	}
 	return Snapshot{Events: events, Batches: batches, Receipts: receipts}, nil
+}
+
+func (r *sqliteRepository) readPreparationReceipts(ctx context.Context, workspaceID string, batches []Batch) error {
+	byID := make(map[string]*Batch, len(batches))
+	for i := range batches {
+		byID[batches[i].ID] = &batches[i]
+	}
+	rows, err := r.db.QueryContext(ctx, `SELECT batch_id,event_id,initial_yield,raw_event_ids FROM inventory_batch_preparations WHERE workspace_id=?`, workspaceID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		batchID, receipt, err := scanPreparation(rows)
+		if err != nil {
+			return err
+		}
+		batch := byID[batchID]
+		if batch == nil {
+			return fmt.Errorf("preparation %q refers to a missing batch", receipt.EventID)
+		}
+		batch.Preparation = &receipt
+	}
+	return rows.Err()
 }
 
 func ValidateSnapshotEvent(event Event) error {
@@ -43,6 +72,20 @@ func ValidateSnapshotEvent(event Event) error {
 	}
 	if err := validateEvent(event); err != nil {
 		return err
+	}
+	linked := event.Kind == PreparedEaten || event.Kind == PreparedUndo
+	if linked != (event.Intake != nil) || linked && !strings.HasPrefix(event.ID, preparedIntakePrefix) {
+		return errors.New("prepared intake metadata is only valid on a linked intake event")
+	}
+	if linked {
+		m := event.Intake
+		_, dateErr := time.Parse(time.DateOnly, m.Date)
+		quantityOrder, _ := decimalx.Compare(event.Amount, m.MeasuredYield)
+		if dateErr != nil || strings.TrimSpace(m.SlotName) == "" || m.RecipeRevision <= 0 || event.RecipeID == "" ||
+			!isPositive(m.MeasuredYield) || quantityOrder > 0 || !validPreparedOperation(PreparedOperationID(event.ID)) ||
+			(event.Kind == PreparedUndo) != (m.CorrectionOf != "") {
+			return errors.New("invalid prepared intake evidence")
+		}
 	}
 	switch event.Kind {
 	case Purchase, Assertion, Correction, Waste, Preparation:
@@ -53,7 +96,7 @@ func ValidateSnapshotEvent(event Event) error {
 		if event.ItemID == "" || event.LotID == "" {
 			return errors.New("purchase reversal requires the original purchase event and item")
 		}
-	case BatchPortion, PortionUndo, YieldCorrection:
+	case BatchPortion, PortionUndo, YieldCorrection, PreparedEaten, PreparedUndo:
 		if event.BatchID == "" || !isPositive(event.Amount) {
 			return errors.New("batch event requires a batch and positive quantity")
 		}
@@ -75,6 +118,16 @@ func ValidateSnapshotBatch(batch Batch) error {
 	}
 	if cmp, _ := decimalx.Compare(batch.Available, batch.Yield); cmp > 0 {
 		return errors.New("batch availability exceeds its yield")
+	}
+	if receipt := batch.Preparation; receipt != nil {
+		if strings.TrimSpace(receipt.EventID) == "" || !isPositive(receipt.InitialYield) {
+			return errors.New("batch preparation receipt requires an event ID and positive initial yield")
+		}
+		for i, eventID := range receipt.RawEventIDs {
+			if eventID == "" || (i > 0 && eventID <= receipt.RawEventIDs[i-1]) {
+				return errors.New("batch preparation receipt requires sorted, unique raw-use event IDs")
+			}
+		}
 	}
 	return nil
 }
@@ -106,22 +159,25 @@ func ValidateSnapshotReceipt(receipt ReceiptProposal) error {
 // ReplaceSnapshot imports the original durable records inside the restore
 // transaction. Inventory IDs are scoped by the destination workspace.
 func ReplaceSnapshot(ctx context.Context, tx *sql.Tx, workspaceID string, snapshot Snapshot) error {
-	for _, table := range []string{"inventory_receipt_proposals", "inventory_events", "inventory_batches"} {
+	for _, table := range []string{"inventory_receipt_proposals", "inventory_batch_preparations", "inventory_prepared_intakes", "inventory_events", "inventory_batches"} {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE workspace_id=?`, workspaceID); err != nil {
 			return err
 		}
 	}
 	repo := sqliteRepository{db: tx}
 	for _, batch := range snapshot.Batches {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO inventory_batches
-			(workspace_id,batch_id,recipe_id,recipe_revision,yield_amount,available_amount,unit)
-			VALUES(?,?,?,?,?,?,?)`, workspaceID, batch.ID, batch.RecipeID, batch.RecipeRevision, batch.Yield.String(), batch.Available.String(), batch.Unit); err != nil {
+		if err := repo.insertBatch(ctx, workspaceID, batch); err != nil {
 			return err
 		}
 	}
 	for _, event := range snapshot.Events {
 		if err := repo.appendEvent(ctx, workspaceID, event); err != nil {
 			return err
+		}
+		if event.Intake != nil {
+			if err := repo.insertPreparedIntake(ctx, workspaceID, event); err != nil {
+				return err
+			}
 		}
 	}
 	for _, proposal := range snapshot.Receipts {

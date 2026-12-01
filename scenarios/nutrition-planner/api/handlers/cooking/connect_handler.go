@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"slices"
 	"time"
 
 	"connectrpc.com/connect"
@@ -15,6 +16,9 @@ import (
 
 	internal "nutrition-planner/internal/cooking"
 	"nutrition-planner/internal/decimalx"
+	"nutrition-planner/internal/eligibility"
+	"nutrition-planner/internal/planeligibility"
+	"nutrition-planner/internal/profile"
 	"nutrition-planner/internal/recipe"
 	"nutrition-planner/internal/workspace"
 )
@@ -22,6 +26,7 @@ import (
 type connectHandler struct {
 	repo       internal.Repository
 	recipes    recipe.Service
+	profiles   profile.Service
 	workspaces workspace.Service
 	logger     *log.Logger
 }
@@ -72,6 +77,19 @@ func (h *connectHandler) StartSession(ctx context.Context, req *connect.Request[
 	found := false
 	for _, method := range r.Methods {
 		if method.ID == m.MethodId {
+			if method.MaxBatchServings != "" {
+				existing, err := h.repo.Get(ctx, m.WorkspaceId, m.SessionId)
+				var sessionNotFound internal.ErrNotFound
+				if err != nil && !errors.As(err, &sessionNotFound) {
+					return nil, connect.NewError(connect.CodeInternal, err)
+				}
+				if err == nil && existing.RecipeID == r.ID && existing.RecipeRevision == r.Revision && existing.MethodID == method.ID && existing.Scale == m.Scale {
+					return connect.NewResponse(&v1.SessionResponse{Session: toProto(existing)}), nil
+				}
+				if err := h.validateReviewedMethod(ctx, r, method, scale); err != nil {
+					return nil, err
+				}
+			}
 			found = true
 			break
 		}
@@ -84,6 +102,26 @@ func (h *connectHandler) StartSession(ctx context.Context, req *connect.Request[
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	return connect.NewResponse(&v1.SessionResponse{Session: toProto(s)}), nil
+}
+
+func (h *connectHandler) validateReviewedMethod(ctx context.Context, item recipe.Recipe, method recipe.Method, scale decimalx.Decimal) error {
+	if !method.FitsOneRun(scale, item.CanonicalYield) {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("the selected method's reviewed capacity is "+method.MaxBatchServings+" servings per run"))
+	}
+	var saved profile.Profile
+	if h.profiles != nil {
+		var err error
+		saved, err = h.profiles.Get(ctx, item.WorkspaceID)
+		var notFound profile.ErrNotFound
+		if err != nil && !errors.As(err, &notFound) {
+			return connect.NewError(connect.CodeInternal, err)
+		}
+	}
+	decision := eligibility.Evaluate(planeligibility.ProfileEvidence(saved), planeligibility.CandidateEvidence(item))
+	if !slices.Contains(decision.ViableMethodIDs, method.ID) {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("the selected method does not fit the saved kitchen equipment and rules"))
+	}
+	return nil
 }
 
 func (h *connectHandler) GetSession(ctx context.Context, req *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.SessionResponse], error) {

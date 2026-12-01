@@ -1,7 +1,12 @@
 // Package units is the validated unit and dimension registry.
 package units
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+
+	"nutrition-planner/internal/decimalx"
+)
 
 type Dimension string
 
@@ -52,4 +57,21 @@ func Convert(value int64, from, to string) (int64, error) {
 		return 0, fmt.Errorf("conversion requires fractional precision")
 	}
 	return numerator / denominator, nil
+}
+
+// ConvertDecimal converts a measured amount without rounding or inferring
+// relationships between different dimensions.
+func ConvertDecimal(amount decimalx.Decimal, from, to string) decimalx.Decimal {
+	from, to = strings.ToLower(strings.TrimSpace(from)), strings.ToLower(strings.TrimSpace(to))
+	if from == to {
+		return amount
+	}
+	a, aKnown := Lookup(from)
+	b, bKnown := Lookup(to)
+	if !aKnown || !bKnown || a.Dimension != b.Dimension {
+		return decimalx.Unknown
+	}
+	base, _ := decimalx.Mul(amount, decimalx.KnownInt(a.ToBase*b.BaseScale))
+	result, _ := decimalx.Div(base, decimalx.KnownInt(a.BaseScale*b.ToBase))
+	return result
 }

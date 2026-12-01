@@ -27,6 +27,27 @@ CREATE TABLE IF NOT EXISTS inventory_batches (
   unit TEXT NOT NULL,
   PRIMARY KEY(workspace_id, batch_id)
 );
+CREATE TABLE IF NOT EXISTS inventory_batch_preparations (
+  workspace_id TEXT NOT NULL,
+  batch_id TEXT NOT NULL,
+  event_id TEXT NOT NULL,
+  initial_yield TEXT NOT NULL,
+  raw_event_ids TEXT NOT NULL,
+  PRIMARY KEY(workspace_id, batch_id),
+  UNIQUE(workspace_id, event_id)
+);
+CREATE TABLE IF NOT EXISTS inventory_prepared_intakes (
+  workspace_id TEXT NOT NULL,
+  event_id TEXT NOT NULL,
+  meal_date TEXT NOT NULL,
+  meal_slot TEXT NOT NULL,
+  recipe_revision INTEGER NOT NULL,
+  correction_of TEXT NOT NULL DEFAULT '',
+  measured_yield TEXT NOT NULL,
+  PRIMARY KEY(workspace_id, event_id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_prepared_intake_correction ON inventory_prepared_intakes(workspace_id, correction_of) WHERE correction_of <> '';
+CREATE INDEX IF NOT EXISTS idx_prepared_intake_meal ON inventory_prepared_intakes(workspace_id, meal_date, meal_slot);
 CREATE TABLE IF NOT EXISTS inventory_receipt_proposals (
   workspace_id TEXT NOT NULL,
   proposal_id TEXT NOT NULL,

@@ -86,9 +86,9 @@ the v2.0 redesign (decision D-025).
   purchased, a viewed step is not a completed step, and required rules
   cannot be traded against preferences. Requirements are written so those
   invariants stay testable.
-- `26-visual-fidelity` is proven by captures compared with the concept
-  mockups in `docs/reference/mockups/`; its verdicts live in
-  `docs/internal/goal/ACCEPTANCE.md`.
+- `26-visual-fidelity` requires exact-build comparisons with the
+  [selected originals](../docs/reference/selected-2026-10-03/VISUAL-ACCEPTANCE.md).
+  [Progress](../docs/internal/PROGRESS.md) records the release evidence and open gaps.
 - `18-commercial-foundations`, `19-deferred-expansion`, and
   `29-scene-studio` describe deliberately deferred capabilities; keep
   them scoped to P2.

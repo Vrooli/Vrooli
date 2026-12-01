@@ -59,7 +59,7 @@
     "build": "pnpm selector:manifest && pnpm strings:gen && vite build",
     "build:profile": "pnpm selector:manifest && pnpm strings:gen && vite build --mode profile",
     "dev": "vrooli lifecycle protect -- vite",
-    "lint": "eslint .",
+    "lint": "node --test eslint-rules/*.test.mjs && eslint .",
     "lint:fix": "eslint . --fix",
     "preview": "vite preview",
     "selector:check": "node scripts/generate-selector-manifest.mjs --check",

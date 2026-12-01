@@ -27,6 +27,10 @@ export function isValidYield(value: string) {
   return /^(?:0|[1-9]\d{0,11})(?:\.\d{1,6})?$/.test(value.trim()) && Number(value) > 0;
 }
 
+export function servingUnitForAmount(unit: string, amount: string) {
+  return /^servings?$/i.test(unit.trim()) ? i18n.t(strings.kitchen.servingUnit, { count: Number(amount) }) : unit;
+}
+
 export function quantityAtYield(amount: string, canonicalYield: string, targetYield: string) {
   if (!amount.trim() || amount.trim().toLowerCase() === "unknown") return undefined;
   if (!/^\d+(\.\d+)?$/.test(amount.trim())) return amount.trim();
