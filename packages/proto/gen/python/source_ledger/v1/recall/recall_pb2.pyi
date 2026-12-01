@@ -1,4 +1,5 @@
 from source_ledger.v1.shared import degradation_pb2 as _degradation_pb2
+from source_ledger.v1.shared import provenance_pb2 as _provenance_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
@@ -8,7 +9,7 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class RecallHit(_message.Message):
-    __slots__ = ("entry_id", "facet_id", "text", "score", "depth", "node_id", "summary", "span", "created_at", "scope", "category_ids", "evidence", "routing_hint", "actor_id", "run_id", "source_runtime")
+    __slots__ = ("entry_id", "facet_id", "text", "score", "depth", "node_id", "summary", "span", "created_at", "scope", "category_ids", "evidence", "routing_hint", "actor_id", "run_id", "source_runtime", "source", "trust", "citation_node_ids")
     ENTRY_ID_FIELD_NUMBER: _ClassVar[int]
     FACET_ID_FIELD_NUMBER: _ClassVar[int]
     TEXT_FIELD_NUMBER: _ClassVar[int]
@@ -25,6 +26,9 @@ class RecallHit(_message.Message):
     ACTOR_ID_FIELD_NUMBER: _ClassVar[int]
     RUN_ID_FIELD_NUMBER: _ClassVar[int]
     SOURCE_RUNTIME_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    TRUST_FIELD_NUMBER: _ClassVar[int]
+    CITATION_NODE_IDS_FIELD_NUMBER: _ClassVar[int]
     entry_id: str
     facet_id: str
     text: str
@@ -41,7 +45,10 @@ class RecallHit(_message.Message):
     actor_id: str
     run_id: str
     source_runtime: str
-    def __init__(self, entry_id: _Optional[str] = ..., facet_id: _Optional[str] = ..., text: _Optional[str] = ..., score: _Optional[float] = ..., depth: _Optional[int] = ..., node_id: _Optional[str] = ..., summary: _Optional[bool] = ..., span: _Optional[int] = ..., created_at: _Optional[str] = ..., scope: _Optional[str] = ..., category_ids: _Optional[_Iterable[str]] = ..., evidence: _Optional[str] = ..., routing_hint: _Optional[str] = ..., actor_id: _Optional[str] = ..., run_id: _Optional[str] = ..., source_runtime: _Optional[str] = ...) -> None: ...
+    source: _provenance_pb2.SourceReference
+    trust: _provenance_pb2.TrustState
+    citation_node_ids: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, entry_id: _Optional[str] = ..., facet_id: _Optional[str] = ..., text: _Optional[str] = ..., score: _Optional[float] = ..., depth: _Optional[int] = ..., node_id: _Optional[str] = ..., summary: _Optional[bool] = ..., span: _Optional[int] = ..., created_at: _Optional[str] = ..., scope: _Optional[str] = ..., category_ids: _Optional[_Iterable[str]] = ..., evidence: _Optional[str] = ..., routing_hint: _Optional[str] = ..., actor_id: _Optional[str] = ..., run_id: _Optional[str] = ..., source_runtime: _Optional[str] = ..., source: _Optional[_Union[_provenance_pb2.SourceReference, _Mapping]] = ..., trust: _Optional[_Union[_provenance_pb2.TrustState, str]] = ..., citation_node_ids: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class RecallRequest(_message.Message):
     __slots__ = ("query", "limit", "scope", "category")

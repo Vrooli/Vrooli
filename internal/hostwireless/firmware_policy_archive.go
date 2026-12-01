@@ -167,6 +167,7 @@ func firmwarePolicyArchive(ctx context.Context, data []byte) ([]string, error) {
 		remaining = remaining[consumed:]
 	}
 }
+
 func firmwarePolicyInitrdZstd(ctx context.Context, data []byte, limit int64) ([]byte, error) {
 	z, err := zstd.NewReader(bytes.NewReader(data), zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(firmwarePolicyInitramfsLimit+1), zstd.WithDecoderMaxWindow(firmwarePolicyInitramfsLimit))
 	if err != nil {
@@ -182,6 +183,7 @@ func firmwarePolicyInitrdZstd(ctx context.Context, data []byte, limit int64) ([]
 	}
 	return b, nil
 }
+
 func firmwarePolicyCPIO(ctx context.Context, data []byte, seen map[string]uint64) (int, []string, error) {
 	offset := 0
 	var names []string
@@ -250,9 +252,9 @@ func firmwarePolicyCPIO(ctx context.Context, data []byte, seen map[string]uint64
 		if !firmwarePolicyPath(name) {
 			return 0, nil, fmt.Errorf("unsafe or unsupported cpio name %q", name)
 		}
-		mode := fields[1] & 0170000
+		mode := fields[1] & 0o170000
 		if old, exists := seen[name]; exists {
-			if mode != 0040000 || old != mode {
+			if mode != 0o040000 || old != mode {
 				return 0, nil, errors.New("ambiguous duplicate initramfs entry")
 			}
 		} else {
@@ -292,6 +294,7 @@ func (r *firmwarePolicyXZReader) Read(b []byte) (int, error) {
 	}
 	return n, err
 }
+
 func firmwarePolicySingleZstd(data []byte, h zstd.Header) error {
 	offset := h.HeaderSize
 	for {

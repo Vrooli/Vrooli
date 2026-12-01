@@ -4,8 +4,9 @@ package resources
 
 import (
 	"errors"
-	"golang.org/x/sys/windows"
 	"runtime"
+
+	"golang.org/x/sys/windows"
 )
 
 func confineOpenRGBExecThread() (func(), error) {

@@ -209,7 +209,7 @@ func TestSharedPackageDependenciesDeriveGovernedFileDependencies(t *testing.T) {
 	for _, dependency := range dependencies {
 		names = append(names, dependency.Name)
 	}
-	if got := strings.Join(names, ","); got != "@vrooli/api-base,@vrooli/iframe-bridge,@vrooli/ui-selectors" {
+	if got := strings.Join(names, ","); got != "@vrooli/api-base,@vrooli/iframe-bridge,@vrooli/proto-types,@vrooli/react-component-library,@vrooli/ui-selectors" {
 		t.Fatalf("governed file dependencies = %q", got)
 	}
 }
@@ -815,7 +815,11 @@ func TestProvisionSharedPackageAcceptsTheSelectionItsOwnBuildMoved(t *testing.T)
 }
 
 func TestProvisionSelectedProtoArtifactDoesNotRunMutableSourceGeneration(t *testing.T) {
+	// Exercise the scenario's explicit selection even when the launch process
+	// points at a different artifact store.
+	t.Setenv(protoArtifactRootEnv, t.TempDir())
 	home := t.TempDir()
+	artifactRoot := protogen.DefaultArtifactRoot(home)
 	packageRoot := t.TempDir()
 	generated := filepath.Join(t.TempDir(), "generated")
 	output := filepath.Join(generated, "typescript", "demo", "demo.ts")
@@ -829,26 +833,33 @@ func TestProvisionSelectedProtoArtifactDoesNotRunMutableSourceGeneration(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := protogen.NewArtifactStore(protogen.DefaultArtifactRoot(home))
+	store, err := protogen.NewArtifactStore(artifactRoot)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Publish(context.Background(), protogen.Candidate{Metadata: metadata, SourceRoot: generated}); err != nil {
+	published, err := store.Publish(context.Background(), protogen.Candidate{Metadata: metadata, SourceRoot: generated})
+	if err != nil {
 		t.Fatal(err)
 	}
 	dependency := sharedPackageDependency{Name: "proto", Root: packageRoot, Generation: []packagegov.CommandSpec{{Name: "generate", Run: []string{"this-command-must-not-run"}, Outputs: []string{"gen/**"}, ArtifactSelection: protoArtifactSelection}}}
 	var log bytes.Buffer
-	if err := provisionSharedPackageWithOptions(dependency, &log, &log, sharedPackageProvisionOptions{Context: context.Background(), Home: home, Scenario: "command-center"}); err != nil {
+	options := sharedPackageProvisionOptions{
+		Context:  context.Background(),
+		Home:     home,
+		Scenario: "command-center",
+		Env:      []string{protoArtifactRootEnv + "=" + artifactRoot},
+	}
+	if err := provisionSharedPackageWithOptions(dependency, &log, &log, options); err != nil {
 		t.Fatal(err)
 	}
 	selected, err := os.ReadFile(filepath.Join(packageRoot, "gen", "typescript", "demo", "demo.ts"))
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("read selected Proto output: %v\n%s", err, log.String())
 	}
 	if string(selected) != "export const selected = true;\n" {
 		t.Fatalf("materialized Proto output = %q", selected)
 	}
-	if !strings.Contains(log.String(), `proto-artifact event=selected`) {
+	if !strings.Contains(log.String(), fmt.Sprintf(`proto-artifact event=selected artifact_id=%q`, published.ArtifactID)) {
 		t.Fatalf("selection event missing from lifecycle log: %s", log.String())
 	}
 	if !strings.Contains(log.String(), "resolve_ms=") || !strings.Contains(log.String(), "materialize_ms=") {
@@ -878,6 +889,10 @@ func TestProvisionSharedPackagePromotesRuntimeDegradedEvidence(t *testing.T) {
 	}
 	if !strings.Contains(log.String(), `candidate="candidate:test"`) || !strings.Contains(log.String(), `selected_artifact="sha256:aaaaaaaa`) {
 		t.Fatalf("lifecycle log omitted artifact identities:\n%s", log.String())
+	}
+	fresh, err := sharedPackageOutputsFresh(home, root, "build", []string{"dist/**"})
+	if err != nil || fresh {
+		t.Fatalf("degraded consumer fallback became shared freshness: fresh=%t err=%v", fresh, err)
 	}
 }
 

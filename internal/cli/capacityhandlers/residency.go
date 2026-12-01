@@ -60,6 +60,12 @@ func residencyHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Handler[C] {
 				return err
 			}
 			return capacitycli.RenderResidencyRecord(deps.Stdout(ctx), format, out)
+		case "open":
+			out, err := svc.ResidencyGetOpenForOwner(context.Background(), req.OwnerID)
+			if err != nil {
+				return err
+			}
+			return capacitycli.RenderResidencyRecord(deps.Stdout(ctx), format, out)
 		case "history":
 			out, err := svc.ResidencyHistory(context.Background(), req.TransitionID)
 			if err != nil {

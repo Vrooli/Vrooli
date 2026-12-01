@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
+
+	"github.com/vrooli/vrooli/internal/sqliteutil"
 )
 
 // MaxEditorLeaseBindingKeys bounds a maintenance inventory to the canonical and
@@ -53,7 +55,7 @@ func (s *SQLiteStore) GetEditorLeaseBindings(ctx context.Context, sessionIDs []s
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		query := editorLeaseBindingSelectSQL + ` WHERE session_id IN (` + placeholders(len(chunk)) + `)`
+		query := editorLeaseBindingSelectSQL + ` WHERE session_id IN (` + sqliteutil.Placeholders(len(chunk)) + `)`
 		rows, err := s.db.QueryContext(ctx, query, idArgs(chunk)...)
 		if err != nil {
 			return nil, fmt.Errorf("get editor lease bindings: %w", err)
@@ -92,7 +94,7 @@ func scanEditorLeaseBindings(ctx context.Context, rows *sql.Rows) ([]EditorLease
 			lease.PID = int(pid.Int64)
 		}
 		var err error
-		if lease.CreatedAt, err = parseRequiredTime(createdAt); err != nil {
+		if lease.CreatedAt, err = sqliteutil.ParseRequiredTime(createdAt); err != nil {
 			return nil, err
 		}
 		bindings = append(bindings, lease)

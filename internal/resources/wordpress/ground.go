@@ -231,7 +231,8 @@ func fixtureLocation(root, reference string) (string, string, error) {
 func runGroundCase(family, caseID string, doc struct {
 	Cases    map[string]json.RawMessage `json:"cases"`
 	Products []json.RawMessage          `json:"products"`
-}, forms *SubmissionLedger, orders *OrderLedger, content *ContentUpdateLedger, migrations *ContentMigrationLedger) (any, error) {
+}, forms *SubmissionLedger, orders *OrderLedger, content *ContentUpdateLedger, migrations *ContentMigrationLedger,
+) (any, error) {
 	if family == "shop" && caseID == "catalog" {
 		var input struct {
 			ExpectedSkuCount int `json:"expectedSkuCount"`

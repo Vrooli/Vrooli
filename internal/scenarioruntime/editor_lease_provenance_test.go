@@ -19,6 +19,7 @@ func beginProvenance(t *testing.T, s *SQLiteStore, id string) EditorLeaseProvena
 	}
 	return b
 }
+
 func successfulContainment() EditorLeaseProvenance {
 	return EditorLeaseProvenance{ContainmentState: EditorContainmentEstablished, Scope: "actual.scope", Method: "systemd", EvidencePID: 124, EvidenceUID: 1000, EvidenceBootID: "boot", EvidenceProcessStart: "12346"}
 }

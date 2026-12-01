@@ -119,6 +119,12 @@ func TestLaunchSpawnBranchLandsInAgentSlice(t *testing.T) {
 		Agent: "codex", APIBase: "http://127.0.0.1:1", Args: []string{"-c", "cat /proc/self/cgroup"},
 		LookPath: func(string) (string, error) { return "/bin/sh", nil },
 		Stdout:   &stdout, Stderr: os.Stderr, AttachTimeout: 50 * time.Millisecond,
+		// A usage-mode policy in the developer's environment may rewrite argv
+		// for a real codex launch. This test owns the argv it asserts on, so it
+		// pins the final shape instead of inheriting the operator's model policy.
+		FinalizeArgs: func(_, _ string, _ []string, env []string) ([]string, []string) {
+			return []string{"-c", "cat /proc/self/cgroup"}, env
+		},
 	})
 	if err != nil || !strings.Contains(stdout.String(), "vrooli-agents.slice/vrooli-agent-") || result.ContainmentMethod != platform.MethodSystemdRun {
 		t.Fatalf("launcher: err=%v out=%q result=%+v", err, stdout.String(), result)
@@ -157,6 +163,11 @@ func TestHelperExecBranch(t *testing.T) {
 	_, err := cliutil.LaunchCodingAgentResult(context.Background(), cliutil.AgentLaunchRequest{
 		Agent: "codex", APIBase: "http://127.0.0.1:1", Args: []string{"/proc/self/cgroup"},
 		LookPath: func(string) (string, error) { return "/bin/cat", nil }, AttachTimeout: 50 * time.Millisecond,
+		// Keep the exec branch on the argv this test asserts on; the operator's
+		// usage-mode policy must not rewrite a stub binary's arguments.
+		FinalizeArgs: func(_, _ string, _ []string, env []string) ([]string, []string) {
+			return []string{"/proc/self/cgroup"}, env
+		},
 	})
 	t.Fatalf("exec did not replace the process: %v", err)
 }

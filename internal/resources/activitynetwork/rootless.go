@@ -1,3 +1,5 @@
+// Package activitynetwork owns the rootless network boundary for managed
+// resources: namespace setup, loopback edge publication, and teardown.
 package activitynetwork
 
 import (
@@ -5,9 +7,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	platform "github.com/vrooli/platform-go"
 )
 
 // Config describes a rootless network boundary for a managed resource. A
@@ -209,4 +215,69 @@ func writePrivateExecutable(path string, body []byte) error {
 		return err
 	}
 	return os.Chmod(path, 0o700)
+}
+
+// ResolveChildPID follows RootlessKit's own re-exec chain from the child PID it
+// publishes to the service artifact. Some RootlessKit builds publish their
+// /proc/self/exe re-exec as the child, with the actual service one level below;
+// reading only the direct child then fails the managed-owner proof even though
+// the process tree is correct. The state directory and its child_pid file stay
+// owner-controlled, so the chain is anchored at the owner.
+func ResolveChildPID(stateDir, artifactPath string, maxDepth int) (int, error) {
+	if maxDepth <= 0 {
+		maxDepth = 4
+	}
+	pid, err := ReadChildPID(stateDir)
+	if err != nil {
+		return 0, err
+	}
+	want := filepath.Clean(strings.TrimSuffix(strings.TrimSpace(artifactPath), " (deleted)"))
+	for depth := 0; depth <= maxDepth; depth++ {
+		executable, execErr := platform.ProcessExecutablePath(pid)
+		if execErr == nil && filepath.Clean(strings.TrimSuffix(executable, " (deleted)")) == want {
+			return pid, nil
+		}
+		children, childErr := childPIDs(pid)
+		if childErr != nil || len(children) == 0 {
+			break
+		}
+		// RootlessKit owns one service child. Refuse to guess among several.
+		if len(children) != 1 {
+			break
+		}
+		pid = children[0]
+	}
+	return 0, fmt.Errorf("RootlessKit child chain does not reach the service artifact %q", artifactPath)
+}
+
+func childPIDs(pid int) ([]int, error) {
+	if runtime.GOOS != "linux" {
+		return nil, errors.New("child PID resolution requires Linux procfs")
+	}
+	taskDir := fmt.Sprintf("/proc/%d/task", pid)
+	tasks, err := os.ReadDir(taskDir)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[int]bool{}
+	var out []int
+	for _, task := range tasks {
+		data, err := os.ReadFile(filepath.Join(taskDir, task.Name(), "children"))
+		if err != nil {
+			if os.IsNotExist(err) {
+				continue
+			}
+			return nil, err
+		}
+		for _, field := range strings.Fields(string(data)) {
+			child, convErr := strconv.Atoi(field)
+			if convErr != nil || child <= 1 || seen[child] {
+				continue
+			}
+			seen[child] = true
+			out = append(out, child)
+		}
+	}
+	sort.Ints(out)
+	return out, nil
 }

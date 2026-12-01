@@ -51,7 +51,7 @@ func retainRebaselineBundle(home, source, manifestSHA string, copyImage func(str
 		return "", err
 	}
 	parent := filepath.Dir(dest)
-	if _, err := config.EnsureOwnedDirMode(parent, 0700); err != nil {
+	if _, err := config.EnsureOwnedDirMode(parent, 0o700); err != nil {
 		return "", err
 	}
 	if err := syncDirectories(parent); err != nil {
@@ -61,12 +61,12 @@ func retainRebaselineBundle(home, source, manifestSHA string, copyImage func(str
 	if err := os.RemoveAll(stage); err != nil {
 		return "", err
 	}
-	if _, err := config.EnsureOwnedDirMode(stage, 0700); err != nil {
+	if _, err := config.EnsureOwnedDirMode(stage, 0o700); err != nil {
 		return "", err
 	}
 	defer os.RemoveAll(stage)
 	for _, name := range manifestBundleNames(manifest) {
-		if _, err := copyImage(filepath.Join(source, name), filepath.Join(stage, name), manifest[name], 0700); err != nil {
+		if _, err := copyImage(filepath.Join(source, name), filepath.Join(stage, name), manifest[name], 0o700); err != nil {
 			return "", fmt.Errorf("retain %s: %w", name, err)
 		}
 	}
@@ -74,7 +74,7 @@ func retainRebaselineBundle(home, source, manifestSHA string, copyImage func(str
 	if err != nil {
 		return "", err
 	}
-	if err := config.WriteOwnedFileDurable(filepath.Join(stage, "SHA256SUMS"), data, 0600); err != nil {
+	if err := config.WriteOwnedFileDurable(filepath.Join(stage, "SHA256SUMS"), data, 0o600); err != nil {
 		return "", err
 	}
 	if err := VerifyPreparedBundle(stage, manifestSHA); err != nil {

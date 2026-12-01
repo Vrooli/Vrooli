@@ -31,6 +31,21 @@ Each precondition reports `ok`, `failed` or `undetermined` with a reason. They a
 | `validator` | the `validator_verdict` each safeguard recorded | every verdict is `accepted` | any verdict is `rejected` (the validator output is quoted) | any verdict is `unavailable` or missing: unproven is never accepted |
 | `containment` | the `agent_session_containment` safeguard in the same setup status report | the agent slice is applied with an accepted validator verdict | the safeguard is not applied or its verdict is not accepted | the safeguard could not inspect the slice, or is absent from the readiness phase |
 
+## Linux start-limit recovery
+
+The setup-managed emergency timer runs the installed watchdog with
+`--retry-core-start-limits`. The watchdog can request one start per eligible
+core user daemon per invocation. An eligible daemon must be enabled, loaded
+from its canonical unit file, and in a settled failed state with evidence of
+start-limit exhaustion. An operator can keep a failed daemon down by disabling
+or masking it. An inactive daemon is also ineligible.
+
+Update locks and unresolved update records defer the start request. The
+watchdog queues it without replacing pending jobs or clearing systemd's start
+limit. If the current window still blocks the start, a later timer invocation
+can try again. The watchdog records the queued request. A subsequent liveness
+check establishes whether the daemon recovered.
+
 ## Status Meanings
 
 | Status | Meaning |

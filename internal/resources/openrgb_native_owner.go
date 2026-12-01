@@ -46,6 +46,7 @@ func (o openRGBNativeOwner) validate() error {
 	}
 	return nil
 }
+
 func (o openRGBNativeOwner) policyFor(path string) (config.PrivatePathPolicy, error) {
 	if err := o.validate(); err != nil {
 		return config.PrivatePathPolicy{}, err
@@ -68,11 +69,13 @@ func (o openRGBNativeOwner) policyFor(path string) (config.PrivatePathPolicy, er
 	}
 	return p, nil
 }
+
 func readOpenRGBNativeOwner() (openRGBNativeOwner, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return readOpenRGBNativeOwnerContext(ctx)
 }
+
 func readOpenRGBNativeOwnerContext(ctx context.Context) (openRGBNativeOwner, error) {
 	var o openRGBNativeOwner
 	root, err := OpenRGBNativeResourceRoot()
@@ -81,6 +84,7 @@ func readOpenRGBNativeOwnerContext(ctx context.Context) (openRGBNativeOwner, err
 	}
 	return readOpenRGBNativeOwnerAt(ctx, root)
 }
+
 func readOpenRGBNativeOwnerAt(ctx context.Context, root string) (openRGBNativeOwner, error) {
 	var o openRGBNativeOwner
 	if !filepath.IsAbs(root) || filepath.Clean(root) != root || strings.ContainsAny(root, "\x00\r\n") {
@@ -185,7 +189,7 @@ func prepareOpenRGBNativeOwner(ctx context.Context, account platform.OwnedServic
 	if err != nil {
 		return o, err
 	}
-	if err := config.WritePrivateFileDurable(filepath.Join(root, "owner.json"), data, 0600, policy); err != nil {
+	if err := config.WritePrivateFileDurable(filepath.Join(root, "owner.json"), data, 0o600, policy); err != nil {
 		return o, err
 	}
 	return readOpenRGBNativeOwner()

@@ -1,5 +1,6 @@
 import datetime
 
+from git_control_tower.v1.shared import trailers_pb2 as _trailers_pb2
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
@@ -34,17 +35,6 @@ class FreshnessState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     FRESHNESS_STATE_UNKNOWN: _ClassVar[FreshnessState]
     FRESHNESS_STATE_NOT_APPLICABLE: _ClassVar[FreshnessState]
 
-class TrailerResolution(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    TRAILER_RESOLUTION_UNSPECIFIED: _ClassVar[TrailerResolution]
-    TRAILER_RESOLUTION_RESOLVED: _ClassVar[TrailerResolution]
-    TRAILER_RESOLUTION_UNRESOLVED: _ClassVar[TrailerResolution]
-    TRAILER_RESOLUTION_AMBIGUOUS: _ClassVar[TrailerResolution]
-    TRAILER_RESOLUTION_INACCESSIBLE: _ClassVar[TrailerResolution]
-    TRAILER_RESOLUTION_DELETED: _ClassVar[TrailerResolution]
-    TRAILER_RESOLUTION_LEGACY: _ClassVar[TrailerResolution]
-    TRAILER_RESOLUTION_NOT_APPLICABLE: _ClassVar[TrailerResolution]
-
 class IssueSeverity(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     ISSUE_SEVERITY_UNSPECIFIED: _ClassVar[IssueSeverity]
@@ -65,14 +55,6 @@ FRESHNESS_STATE_DRIFTED: FreshnessState
 FRESHNESS_STATE_BASE_MOVED: FreshnessState
 FRESHNESS_STATE_UNKNOWN: FreshnessState
 FRESHNESS_STATE_NOT_APPLICABLE: FreshnessState
-TRAILER_RESOLUTION_UNSPECIFIED: TrailerResolution
-TRAILER_RESOLUTION_RESOLVED: TrailerResolution
-TRAILER_RESOLUTION_UNRESOLVED: TrailerResolution
-TRAILER_RESOLUTION_AMBIGUOUS: TrailerResolution
-TRAILER_RESOLUTION_INACCESSIBLE: TrailerResolution
-TRAILER_RESOLUTION_DELETED: TrailerResolution
-TRAILER_RESOLUTION_LEGACY: TrailerResolution
-TRAILER_RESOLUTION_NOT_APPLICABLE: TrailerResolution
 ISSUE_SEVERITY_UNSPECIFIED: IssueSeverity
 ISSUE_SEVERITY_ERROR: IssueSeverity
 ISSUE_SEVERITY_WARNING: IssueSeverity
@@ -125,22 +107,6 @@ class ProposalFold(_message.Message):
     evidence: ProposalEvidence
     def __init__(self, id: _Optional[str] = ..., epoch: _Optional[str] = ..., subject: _Optional[str] = ..., reason: _Optional[str] = ..., paths: _Optional[_Iterable[str]] = ..., revision: _Optional[int] = ..., effort_ref: _Optional[str] = ..., evidence: _Optional[_Union[ProposalEvidence, _Mapping]] = ...) -> None: ...
 
-class ProposalTrailer(_message.Message):
-    __slots__ = ("key", "value", "kind", "resolution", "detail", "known")
-    KEY_FIELD_NUMBER: _ClassVar[int]
-    VALUE_FIELD_NUMBER: _ClassVar[int]
-    KIND_FIELD_NUMBER: _ClassVar[int]
-    RESOLUTION_FIELD_NUMBER: _ClassVar[int]
-    DETAIL_FIELD_NUMBER: _ClassVar[int]
-    KNOWN_FIELD_NUMBER: _ClassVar[int]
-    key: str
-    value: str
-    kind: str
-    resolution: TrailerResolution
-    detail: str
-    known: bool
-    def __init__(self, key: _Optional[str] = ..., value: _Optional[str] = ..., kind: _Optional[str] = ..., resolution: _Optional[_Union[TrailerResolution, str]] = ..., detail: _Optional[str] = ..., known: _Optional[bool] = ...) -> None: ...
-
 class TrailerIssue(_message.Message):
     __slots__ = ("index", "key", "code", "message", "severity")
     INDEX_FIELD_NUMBER: _ClassVar[int]
@@ -164,10 +130,10 @@ class ProposalMessage(_message.Message):
     OPERATOR_EDITED_FIELD_NUMBER: _ClassVar[int]
     subject: str
     body: str
-    trailers: _containers.RepeatedCompositeFieldContainer[ProposalTrailer]
+    trailers: _containers.RepeatedCompositeFieldContainer[_trailers_pb2.ProposalTrailer]
     rendered: str
     operator_edited: bool
-    def __init__(self, subject: _Optional[str] = ..., body: _Optional[str] = ..., trailers: _Optional[_Iterable[_Union[ProposalTrailer, _Mapping]]] = ..., rendered: _Optional[str] = ..., operator_edited: _Optional[bool] = ...) -> None: ...
+    def __init__(self, subject: _Optional[str] = ..., body: _Optional[str] = ..., trailers: _Optional[_Iterable[_Union[_trailers_pb2.ProposalTrailer, _Mapping]]] = ..., rendered: _Optional[str] = ..., operator_edited: _Optional[bool] = ...) -> None: ...
 
 class ProposalFlag(_message.Message):
     __slots__ = ("code", "detail")
@@ -392,12 +358,12 @@ class CreateProposalRequest(_message.Message):
     work: ProposalWork
     subject: str
     body: str
-    trailers: _containers.RepeatedCompositeFieldContainer[ProposalTrailer]
+    trailers: _containers.RepeatedCompositeFieldContainer[_trailers_pb2.ProposalTrailer]
     paths: _containers.RepeatedScalarFieldContainer[str]
     evidence: ProposalEvidence
     creator_run_id: str
     validate_only: bool
-    def __init__(self, repository_id: _Optional[str] = ..., anchor_id: _Optional[str] = ..., work: _Optional[_Union[ProposalWork, _Mapping]] = ..., subject: _Optional[str] = ..., body: _Optional[str] = ..., trailers: _Optional[_Iterable[_Union[ProposalTrailer, _Mapping]]] = ..., paths: _Optional[_Iterable[str]] = ..., evidence: _Optional[_Union[ProposalEvidence, _Mapping]] = ..., creator_run_id: _Optional[str] = ..., validate_only: _Optional[bool] = ...) -> None: ...
+    def __init__(self, repository_id: _Optional[str] = ..., anchor_id: _Optional[str] = ..., work: _Optional[_Union[ProposalWork, _Mapping]] = ..., subject: _Optional[str] = ..., body: _Optional[str] = ..., trailers: _Optional[_Iterable[_Union[_trailers_pb2.ProposalTrailer, _Mapping]]] = ..., paths: _Optional[_Iterable[str]] = ..., evidence: _Optional[_Union[ProposalEvidence, _Mapping]] = ..., creator_run_id: _Optional[str] = ..., validate_only: _Optional[bool] = ...) -> None: ...
 
 class CreateProposalResponse(_message.Message):
     __slots__ = ("proposal", "issues", "stored")
@@ -474,10 +440,10 @@ class EditProposalRequest(_message.Message):
     expected_revision: int
     subject: str
     body: str
-    trailers: _containers.RepeatedCompositeFieldContainer[ProposalTrailer]
+    trailers: _containers.RepeatedCompositeFieldContainer[_trailers_pb2.ProposalTrailer]
     replace_trailers: bool
     remove_paths: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, id: _Optional[str] = ..., expected_revision: _Optional[int] = ..., subject: _Optional[str] = ..., body: _Optional[str] = ..., trailers: _Optional[_Iterable[_Union[ProposalTrailer, _Mapping]]] = ..., replace_trailers: _Optional[bool] = ..., remove_paths: _Optional[_Iterable[str]] = ...) -> None: ...
+    def __init__(self, id: _Optional[str] = ..., expected_revision: _Optional[int] = ..., subject: _Optional[str] = ..., body: _Optional[str] = ..., trailers: _Optional[_Iterable[_Union[_trailers_pb2.ProposalTrailer, _Mapping]]] = ..., replace_trailers: _Optional[bool] = ..., remove_paths: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class EditProposalResponse(_message.Message):
     __slots__ = ("proposal", "issues")

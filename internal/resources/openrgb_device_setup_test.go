@@ -3,11 +3,12 @@ package resources
 import (
 	"context"
 	"errors"
-	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/vrooli/vrooli/internal/hostreqkit"
 )
 
 func TestOpenRGBDeviceSetupChildPreservesPartialFailure(t *testing.T) {
@@ -42,19 +43,19 @@ func TestOpenRGBDeviceSetupStatusIsOneMetadataSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	id, policy := strings.Repeat("a", 64), strings.Repeat("b", 64)
 	data := `{"PlanID":"` + id + `","PolicyID":"` + policy + `","Pending":true}`
-	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	current, err = c.CurrentOpenRGBDeviceSetupStatus(ctx)
 	if err != nil || current.PlanID != id || current.PolicyID != policy || !current.Pending {
 		t.Fatalf("pending snapshot: %+v %v", current, err)
 	}
-	if err := os.WriteFile(path, []byte(`{"PlanID":"not-a-digest","Pending":true}`), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"PlanID":"not-a-digest","Pending":true}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := c.CurrentOpenRGBDeviceSetupStatus(ctx); err == nil {

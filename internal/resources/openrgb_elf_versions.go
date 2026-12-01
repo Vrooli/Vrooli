@@ -68,6 +68,7 @@ func openRGBELFVersionNeeds(file *elf.File) (map[string][]string, error) {
 	}
 	return result, nil
 }
+
 func openRGBELFVersionDefinitions(file *elf.File) (map[string]bool, error) {
 	result := map[string]bool{}
 	section := file.Section(".gnu.version_d")
@@ -114,6 +115,7 @@ func openRGBELFVersionDefinitions(file *elf.File) (map[string]bool, error) {
 	}
 	return result, nil
 }
+
 func openRGBELFString(table []byte, index uint32) (string, error) {
 	if uint64(index) >= uint64(len(table)) {
 		return "", errors.New("ELF version string offset is outside table")

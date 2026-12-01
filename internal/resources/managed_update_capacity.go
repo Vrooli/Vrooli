@@ -49,6 +49,7 @@ func reserveManagedUpdateCapacity(ctx context.Context, u ManagedServiceUpdate) e
 	_, err := capacity.ReserveOperationRAM(ctx, managedUpdateCapacityOptionsFor(u))
 	return err
 }
+
 func verifyManagedUpdateCapacity(ctx context.Context, u ManagedServiceUpdate) error {
 	if u.Capacity == nil {
 		if nativeOpenRGBUsesPrivateLocks(u.Resource) {
@@ -89,6 +90,7 @@ func releaseManagedUpdateCapacityClaims(ctx context.Context, u ManagedServiceUpd
 func managedUpdateCapacityOptions(b ManagedUpdateCapacityBudget) capacity.OperationReservationOptions {
 	return capacity.OperationReservationOptions{OwnerID: b.OwnerID, InstanceID: b.InstanceID, AmountBytes: b.AmountBytes, TTL: managedUpdateCapacityTTL, Ledger: b.LedgerPath}
 }
+
 func managedUpdateCapacityOptionsFor(u ManagedServiceUpdate) capacity.OperationReservationOptions {
 	return managedUpdateCapacityOptions(*u.Capacity)
 }

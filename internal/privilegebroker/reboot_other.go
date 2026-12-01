@@ -2,15 +2,31 @@
 
 package privilegebroker
 
-import "context"
+import (
+	"context"
+	"errors"
+	"time"
 
-// Host power actions are Linux/systemd only. The non-Linux broker binary exists
-// so the package and its callers build everywhere; it reports the capability as
-// unsupported rather than pretending a host shutdown happened.
-func executeSystemReboot(_ context.Context, _ Executor, req Request) Result {
+	"github.com/vrooli/vrooli/internal/hostreboot"
+)
+
+const (
+	rebootPollInterval     = time.Second
+	rebootOperationTimeout = 30 * time.Second
+)
+
+func installedHostReboot(Executor, uint32) (*hostreboot.Coordinator, error) {
+	return nil, errors.New("coordinated host reboot is supported only on Linux with systemd")
+}
+
+func (*Broker) executeSystemReboot(_ context.Context, req Request) Result {
 	return NewFailure(req.RequestID, req.Action, "reboot_unsupported")
 }
 
-func executeSystemRebootCancel(_ context.Context, _ Executor, req Request) Result {
+func (*Broker) executeSystemRebootCancel(_ context.Context, req Request) Result {
+	return NewFailure(req.RequestID, req.Action, "reboot_unsupported")
+}
+
+func (*Broker) inspectSystemReboot(_ context.Context, req Request) Result {
 	return NewFailure(req.RequestID, req.Action, "reboot_unsupported")
 }

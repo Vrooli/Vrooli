@@ -17,7 +17,7 @@ func TestComposeCandidateInputRefusesMutationDuringRead(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			root := t.TempDir()
 			path := filepath.Join(root, "source.py")
-			if err := os.WriteFile(path, []byte("original source"), 0600); err != nil {
+			if err := os.WriteFile(path, []byte("original source"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			mutated := false
@@ -28,13 +28,13 @@ func TestComposeCandidateInputRefusesMutationDuringRead(t *testing.T) {
 				mutated = true
 				if kind == "replacement" {
 					other := filepath.Join(root, "replacement")
-					if err := os.WriteFile(other, []byte("replacement source"), 0600); err != nil {
+					if err := os.WriteFile(other, []byte("replacement source"), 0o600); err != nil {
 						return 0, err
 					}
 					if err := os.Rename(other, path); err != nil {
 						return 0, err
 					}
-				} else if err := os.WriteFile(path, []byte("changed length"), 0600); err != nil {
+				} else if err := os.WriteFile(path, []byte("changed length"), 0o600); err != nil {
 					return 0, err
 				}
 				return len(p), nil
@@ -49,7 +49,7 @@ func TestComposeCandidateInputRefusesMutationDuringRead(t *testing.T) {
 func TestComposeCandidateInputOpenCannotFollowSymlinksOrBlockOnFIFO(t *testing.T) {
 	root := t.TempDir()
 	outside := t.TempDir()
-	if err := os.WriteFile(filepath.Join(outside, "source"), []byte("outside"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(outside, "source"), []byte("outside"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(outside, filepath.Join(root, "directory")); err != nil {
@@ -67,7 +67,7 @@ func TestComposeCandidateInputOpenCannotFollowSymlinksOrBlockOnFIFO(t *testing.T
 		t.Fatal("final symlink followed")
 	}
 	fifo := filepath.Join(root, "fifo")
-	if err := unix.Mkfifo(fifo, 0600); err != nil {
+	if err := unix.Mkfifo(fifo, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	// The low-level open must return without any writer, even after a regular
@@ -94,10 +94,10 @@ func TestComposeCandidatePublicManifestFIFOIsBounded(t *testing.T) {
 	if os.Getenv("VROOLI_TEST_CANDIDATE_FIFO_CHILD") == "1" {
 		base := t.TempDir()
 		root := filepath.Join(base, "resources", "fifo-fixture")
-		if err := os.MkdirAll(root, 0700); err != nil {
+		if err := os.MkdirAll(root, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := unix.Mkfifo(filepath.Join(root, "resource.json"), 0600); err != nil {
+		if err := unix.Mkfifo(filepath.Join(root, "resource.json"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)

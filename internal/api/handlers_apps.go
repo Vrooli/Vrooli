@@ -61,11 +61,15 @@ func (a *App) isCustomized(path string) bool {
 	return count != "0" && count != "1"
 }
 
-const maxLogSnapshotBytes = 1 << 20
-const maxLogSnapshotLines = 10000
+const (
+	maxLogSnapshotBytes = 1 << 20
+	maxLogSnapshotLines = 10000
+)
 
-var errLogSnapshotTooLarge = errors.New("requested log tail exceeds snapshot limits; request fewer lines or use scenario logs locally")
-var errLogSnapshotLines = errors.New("log tail must request between 1 and 10000 lines")
+var (
+	errLogSnapshotTooLarge = errors.New("requested log tail exceeds snapshot limits; request fewer lines or use scenario logs locally")
+	errLogSnapshotLines    = errors.New("log tail must request between 1 and 10000 lines")
+)
 
 func logSnapshotLines(lines string) (int, error) {
 	if strings.TrimSpace(lines) == "" {

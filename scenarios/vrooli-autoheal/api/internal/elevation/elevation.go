@@ -9,7 +9,9 @@ import (
 	"fmt"
 	"runtime"
 	"strings"
+	"time"
 
+	uuid "github.com/google/uuid"
 	"github.com/vrooli/vrooli/internal/privilegebroker"
 )
 
@@ -77,4 +79,52 @@ func Run(ctx context.Context, executor Executor, action Action, unit string) (Ou
 		reason = runErr.Error()
 	}
 	return Outcome{State: NeedsSetup, Command: "vrooli setup broker --sudo-mode=ask", Reason: reason, GrantName: "privilege_broker"}, output, runErr
+}
+
+// NewHostRebooter returns the privileged action that schedules a host reboot.
+// It is the only path by which this scenario can power-cycle a host: the broker
+// validates the fixed action shape, records the grant identity and deadline, and
+// the caller never touches sudo. An unavailable broker is returned as an error so
+// the caller can surface the prerequisite rather than fail silently.
+func NewHostRebooter() func(context.Context, int, string, time.Time) error {
+	return func(ctx context.Context, delayMinutes int, grantID string, expiresAt time.Time) error {
+		client := privilegebroker.NewClient()
+		result, err := client.Do(ctx, privilegebroker.Request{
+			Version: privilegebroker.ProtocolVersion, RequestID: uuid.NewString(),
+			Action: privilegebroker.ActionSystemReboot,
+			Reboot: &privilegebroker.RebootSubject{
+				DelayMinutes: delayMinutes, DecisionID: grantID, DispatchDeadline: &expiresAt,
+			},
+		})
+		if err != nil {
+			return fmt.Errorf("schedule host reboot: %w", err)
+		}
+		if result.Status == "failed" {
+			return fmt.Errorf("schedule host reboot: %s", result.Code)
+		}
+		return nil
+	}
+}
+
+// HostRebootAvailability requires an explicit coordinator receipt from the
+// installed broker before an approved reboot can be scheduled.
+func HostRebootAvailability(ctx context.Context) (bool, string, string) {
+	if runtime.GOOS != "linux" {
+		return false, string(Unsupported), "coordinated host reboot requires Linux and systemd"
+	}
+	client := privilegebroker.NewClient()
+	result, err := client.Do(ctx, privilegebroker.Request{
+		Version: privilegebroker.ProtocolVersion, RequestID: uuid.NewString(),
+		Action: privilegebroker.ActionSystemRebootInspect,
+	})
+	if err != nil {
+		return false, string(NeedsSetup), fmt.Sprintf("inspect coordinated host reboot: %v", err)
+	}
+	if result.Code == "action_not_allowed" {
+		return false, string(NeedsSetup), "installed privilege broker does not support coordinated host reboot"
+	}
+	if result.Status != "completed" || result.HostReboot == nil || !result.HostReboot.Configured {
+		return false, "needs_lifecycle_coordinator", "scheduled reboot requires a configured host lifecycle coordinator"
+	}
+	return true, "", ""
 }

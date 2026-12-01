@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "prose-studio",
-  "input_digest": "sha256:53fe8eeaf48e59fc6717306da517b45e5c5658efe21e599e0f87a6bad7d8e96b",
+  "input_digest": "sha256:b52eb7e26d3a96c51f06d64b4379e61e0a4e6e1556299596719df1012c63b509",
   "input_files": [
     "schemas/prose-studio/v1/prose/prose.proto",
     "schemas/prose-studio/v1/shared/errors.proto",
@@ -10,7 +10,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
+    "generator_digest": "sha256:afb27ace72138a23b6637bfb46bc6aaee9958659539564a694557c22324607de",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -19,13 +19,13 @@
     }
   },
   "outputs": {
-    "gen/go/prose-studio/v1/prose/prose.pb.go": "sha256:88772fabfde44301b707fa1df9e837b6c002075b13f089cfd03b27e0ba096135",
+    "gen/go/prose-studio/v1/prose/prose.pb.go": "sha256:4867dcfb2506a2b0e78ee31adb050fa4fb9abf529f097166de4ff756c290b81e",
     "gen/go/prose-studio/v1/prose/prose_v1connect/prose.connect.go": "sha256:f85f3594e8cd415d9bae2b3d47374d1a7be98dc44fe2d5ab3608293d956b0052",
     "gen/go/prose-studio/v1/shared/errors.pb.go": "sha256:10206c16f06f6d38e015954d0479b00a96b7446ce62c5ca0d9d65f8f6205a736",
     "gen/go/prose-studio/v1/shared/health.pb.go": "sha256:c60d0e439f318475ecb1dd44e0e92ed896fdc68f72a5f4a39df0971133f24c60",
     "gen/python/prose_studio/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/prose_studio/v1/prose/prose_pb2.py": "sha256:c072936f141460e7e8d049b89849e4abe2ec86006f4aa25bdec18dc600030020",
-    "gen/python/prose_studio/v1/prose/prose_pb2.pyi": "sha256:32ee412508398000fb0d0b343e0bf24a8600e699cbc62e96c4b87200d8079cb7",
+    "gen/python/prose_studio/v1/prose/prose_pb2.py": "sha256:b5e6eefd0832eaf7890debed5eaa063967871c2974a110d5a5a4aca34304443f",
+    "gen/python/prose_studio/v1/prose/prose_pb2.pyi": "sha256:f70718d3d6e9e528c8ea91e396898edd4074ecf6d9488314025c4cb1917cd8a5",
     "gen/python/prose_studio/v1/prose/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/prose_studio/v1/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/prose_studio/v1/shared/errors_pb2.py": "sha256:67ac48f983f4fed84ec1b5d607c9726158d7184ab1f9fbe3977da0e1a4e35f10",
@@ -34,7 +34,7 @@
     "gen/python/prose_studio/v1/shared/health_pb2.pyi": "sha256:b9ec00d86e0bdde26187240212eb1746c8be4ebac7b5320be40d8097822a8a04",
     "gen/python/prose_studio/v1/shared/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331",
-    "gen/typescript/prose-studio/v1/prose/prose_pb.ts": "sha256:aefe2bba19172c69c4406c2ca6303830af9df16f1503ee438efcebca11f9f0d2",
+    "gen/typescript/prose-studio/v1/prose/prose_pb.ts": "sha256:1da373b0bf5f4a82bb04d1ff84a1546a113c09a6278028a89ecabb2e5f80e1c8",
     "gen/typescript/prose-studio/v1/shared/errors_pb.ts": "sha256:555d8e926e13da4b97f52186a9a0e5824a604ab5047128b0254c99119c6fa53e",
     "gen/typescript/prose-studio/v1/shared/health_pb.ts": "sha256:8e1934c212786c890e3277e84f8032b92dde2d35105d9ab0e3c406d226169884"
   }

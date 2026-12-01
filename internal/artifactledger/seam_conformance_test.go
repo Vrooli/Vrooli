@@ -69,8 +69,16 @@ var nonArtifactReceivers = map[string]bool{
 // Adding one is a design decision; if a future exemption really means "routing
 // this is inconvenient", it belongs in the seam instead.
 var seamExemptions = map[string]string{
-	"uninstall_plan.go:Apply":              "dispatches to the Remover interface; the production implementation (fileRemover) routes through the seam, and tests inject a recorder that touches no disk",
-	"root_candidate.go:retireRootCLIStage": "retires the root CLI candidate's private <binary>.staged scratch copy, written and removed under the binary install lock; it is never an installed artifact, and Guard would re-take that same <binary>.lock and self-deadlock",
+	"uninstall_plan.go:Apply":                                      "dispatches to the Remover interface; the production implementation (fileRemover) routes through the seam, and tests inject a recorder that touches no disk",
+	"root_candidate.go:retireRootCLIStage":                         "retires the root CLI candidate's private <binary>.staged scratch copy, written and removed under the binary install lock; it is never an installed artifact, and Guard would re-take that same <binary>.lock and self-deadlock",
+	"rebaseline_bundle.go:retainRebaselineBundle":                  "removes its own private <bundle>.staging scratch directory while the caller holds the root bundle workflow lock; it is never a visible installed artifact",
+	"rebaseline_bundle.go:RemoveRebaselineBundle":                  "retires the retained recovery bundle under the runtime state root (root-rebaseline/prepared-bundles), which is not an install-root artifact; callers hold the workflow lock and have already recorded completion",
+	"snapshots.go:pruneSnapshotsWithPrefix":                        "removes snapshot directories under the snapshot lease protocol (WithSnapshotLock/tryWithSnapshotLeaseFileUnderRoot); snapshots have their own lease and lifecycle, so Guard's artifact lock would be the wrong subject and could deadlock",
+	"snapshots.go:pruneHubSnapshotsUnderRoot":                      "removes snapshot directories under the snapshot lease protocol; see pruneSnapshotsWithPrefix",
+	"companions.go:prepareBundle":                                  "removes the private output directory it just created when preparation fails; the directory was never published as an install artifact",
+	"ordinary_bundle_transaction.go:beginOrdinaryBundleWithSource": "clears the retained preparing-bundle directory while holding the rebaseline transition, publication, and binary install locks; it is the installer's staging area, not a visible installed artifact",
+	"ordinary_bundle_transaction.go:clearOrdinaryBundleIntent":     "retires the durable intent and its retained preparing copy under the same workflow locks after the install has completed; the installed binaries are separate subjects",
+	"ordinary_bundle_transaction.go:qualifyOrdinaryBundle":         "removes a private os.MkdirTemp scratch directory under the source bundle; it is never visible as an installed artifact",
 }
 
 // TestRemovalsGoThroughTheSeam keeps the mutation seam a seam.

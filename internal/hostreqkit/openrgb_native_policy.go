@@ -313,6 +313,8 @@ func observeNativeOpenRGB(ctx context.Context, p OpenRGBNativePolicy, identity f
 }
 
 // Native detector classification follows the exact registered VID/PID footprint.
+//
+//nolint:unused // used by the windows/darwin host probes
 func nativeOpenRGBHIDDetector(hardware string) string {
 	switch hardware {
 	case "0b05:1889":

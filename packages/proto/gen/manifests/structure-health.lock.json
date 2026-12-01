@@ -13,7 +13,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
+    "generator_digest": "sha256:afb27ace72138a23b6637bfb46bc6aaee9958659539564a694557c22324607de",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",

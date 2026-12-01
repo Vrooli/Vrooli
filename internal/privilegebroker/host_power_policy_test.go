@@ -3,13 +3,15 @@ package privilegebroker
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestValidateSystemRebootAcceptsBoundedDelays(t *testing.T) {
+	deadline := time.Now().Add(8 * 24 * time.Hour)
 	for _, delay := range []int{0, 1, 360, rebootMaxDelayMinutes} {
 		req := Request{
 			Version: ProtocolVersion, RequestID: "reboot-1", Action: ActionSystemReboot,
-			Reboot: &RebootSubject{DelayMinutes: delay, DecisionID: "decision-abc:123"},
+			Reboot: &RebootSubject{DelayMinutes: delay, DecisionID: "decision-abc:123", DispatchDeadline: &deadline},
 		}
 		if err := Validate(req); err != nil {
 			t.Fatalf("delay %d rejected: %v", delay, err)

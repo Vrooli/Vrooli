@@ -6,17 +6,18 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
 	platform "github.com/vrooli/platform-go"
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/coreactivation"
 	"github.com/vrooli/vrooli/internal/rebaselineprogress"
 	"github.com/vrooli/vrooli/internal/rootmetrics"
-	"os"
-	"path/filepath"
-	"strings"
-	"testing"
-	"time"
 )
 
 func TestVerifiedCompanionInstallRefusesReplacement(t *testing.T) {
@@ -24,13 +25,13 @@ func TestVerifiedCompanionInstallRefusesReplacement(t *testing.T) {
 	src, dst := filepath.Join(dir, "candidate"), filepath.Join(dir, "companion")
 	good := []byte("qualified bytes")
 	sum := fmt.Sprintf("%x", sha256.Sum256(good))
-	if err := os.WriteFile(src, good, 0700); err != nil {
+	if err := os.WriteFile(src, good, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(dst, []byte("serving"), 0700); err != nil {
+	if err := os.WriteFile(dst, []byte("serving"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(src, []byte("replaced"), 0700); err != nil {
+	if err := os.WriteFile(src, []byte("replaced"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := AtomicInstallVerifiedSource(src, dst, sum); err == nil {
@@ -40,7 +41,7 @@ func TestVerifiedCompanionInstallRefusesReplacement(t *testing.T) {
 	if string(got) != "serving" {
 		t.Fatalf("serving bytes changed: %q", got)
 	}
-	if err := os.WriteFile(src, good, 0700); err != nil {
+	if err := os.WriteFile(src, good, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := AtomicInstallVerifiedSource(src, dst, sum); err != nil {
@@ -59,20 +60,20 @@ func TestCompanionsRefuseRootChangedWhileWaitingForPublicationLock(t *testing.T)
 	dir := t.TempDir()
 	src := filepath.Join(dir, "build")
 	bin := filepath.Join(dir, "bin")
-	if err := os.MkdirAll(src, 0700); err != nil {
+	if err := os.MkdirAll(src, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range companionNames {
-		if err := os.WriteFile(filepath.Join(src, name), []byte(name), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(src, name), []byte(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
 	root := filepath.Join(bin, "vrooli")
 	old := []byte("old root")
-	if err := os.WriteFile(root, old, 0700); err != nil {
+	if err := os.WriteFile(root, old, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	digest := fmt.Sprintf("%x", sha256.Sum256(old))
@@ -82,7 +83,7 @@ func TestCompanionsRefuseRootChangedWhileWaitingForPublicationLock(t *testing.T)
 	}
 	done := make(chan error, 1)
 	go func() { done <- InstallCompanions(src, bin, digest) }()
-	if err := os.WriteFile(root, []byte("new root"), 0700); err != nil {
+	if err := os.WriteFile(root, []byte("new root"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	release()
@@ -104,16 +105,16 @@ func TestLegacyCompanionsHonorRootWorkflowAndRecoveryState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	src := t.TempDir()
 	rootData := []byte("serving root")
-	if err := os.WriteFile(filepath.Join(bin, "vrooli"), rootData, 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "vrooli"), rootData, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range companionNames {
-		if err := os.WriteFile(filepath.Join(src, name), []byte(name), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(src, name), []byte(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -177,17 +178,17 @@ func TestLegacyCompanionsHonorRootWorkflowAndRecoveryState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(store.Directory(), 0700); err != nil {
+	if err := os.MkdirAll(store.Directory(), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	data, err := json.Marshal(r)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(store.Directory(), "initialized"), []byte("vrooli-core-activation-store-v1\n"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(store.Directory(), "initialized"), []byte("vrooli-core-activation-store-v1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(store.Directory(), "current.json"), data, 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(store.Directory(), "current.json"), data, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, exists, err := store.Current(); err != nil || !exists {
@@ -206,16 +207,16 @@ func TestStandalonePreparedCompanionsWaitForBundleWorkflow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	src := t.TempDir()
 	for _, name := range bundleNames {
-		if err := os.WriteFile(filepath.Join(src, name), []byte(name), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(src, name), []byte(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(bin, "vrooli"), []byte("vrooli"), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "vrooli"), []byte("vrooli"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	bundle := filepath.Join(t.TempDir(), "bundle")
@@ -254,18 +255,18 @@ func TestSourcePointerFollowsWinningBundleAcrossCheckouts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	prepare := func(label string) (string, string, string) {
 		t.Helper()
 		checkout := t.TempDir()
 		source := filepath.Join(checkout, "build")
-		if err := os.Mkdir(source, 0700); err != nil {
+		if err := os.Mkdir(source, 0o700); err != nil {
 			t.Fatal(err)
 		}
 		for _, name := range bundleNames {
-			if err := os.WriteFile(filepath.Join(source, name), []byte(label+name), 0700); err != nil {
+			if err := os.WriteFile(filepath.Join(source, name), []byte(label+name), 0o700); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -282,7 +283,7 @@ func TestSourcePointerFollowsWinningBundleAcrossCheckouts(t *testing.T) {
 	a, bundleA, digestA := prepare("A")
 	b, bundleB, digestB := prepare("B")
 	for _, name := range append([]string{"vrooli"}, companionNames...) {
-		if err := os.WriteFile(filepath.Join(bin, name), []byte("B"+name), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte("B"+name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -311,26 +312,26 @@ func TestPreparedCompanionsPreflightWholeBundleBeforePublishing(t *testing.T) {
 	dir := t.TempDir()
 	src := filepath.Join(dir, "build")
 	bin := filepath.Join(dir, "bin")
-	if err := os.MkdirAll(src, 0700); err != nil {
+	if err := os.MkdirAll(src, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	var manifest strings.Builder
 	for _, name := range bundleNames {
 		data := []byte(name)
-		if err := os.WriteFile(filepath.Join(src, name), data, 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(src, name), data, 0o700); err != nil {
 			t.Fatal(err)
 		}
 		fmt.Fprintf(&manifest, "%x  %s\n", sha256.Sum256(data), name)
 	}
 	contents := []byte(manifest.String())
-	if err := os.WriteFile(filepath.Join(src, "SHA256SUMS"), contents, 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(src, "SHA256SUMS"), contents, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	digest := fmt.Sprintf("%x", sha256.Sum256(contents))
-	if err := os.WriteFile(filepath.Join(src, companionNames[len(companionNames)-1]), []byte("changed"), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(src, companionNames[len(companionNames)-1]), []byte("changed"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := InstallPreparedCompanionsLocked(src, bin, digest); err == nil {
@@ -347,27 +348,27 @@ func TestPreparedCompanionsRecoverAfterPartialPublication(t *testing.T) {
 	dir := t.TempDir()
 	src := filepath.Join(dir, "build")
 	bin := filepath.Join(dir, "bin")
-	if err := os.MkdirAll(src, 0700); err != nil {
+	if err := os.MkdirAll(src, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	var manifest strings.Builder
 	for _, name := range bundleNames {
 		data := []byte("prepared " + name)
-		if err := os.WriteFile(filepath.Join(src, name), data, 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(src, name), data, 0o700); err != nil {
 			t.Fatal(err)
 		}
 		fmt.Fprintf(&manifest, "%x  %s\n", sha256.Sum256(data), name)
 	}
 	contents := []byte(manifest.String())
-	if err := os.WriteFile(filepath.Join(src, "SHA256SUMS"), contents, 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(src, "SHA256SUMS"), contents, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	digest := fmt.Sprintf("%x", sha256.Sum256(contents))
 	// Model a prior interrupted publication: one companion was already replaced.
-	if err := os.WriteFile(filepath.Join(bin, companionNames[0]), []byte("prepared "+companionNames[0]), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, companionNames[0]), []byte("prepared "+companionNames[0]), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := InstallPreparedCompanionsLocked(src, bin, digest); err != nil {
@@ -384,7 +385,7 @@ func TestPreparedCompanionsRecoverAfterPartialPublication(t *testing.T) {
 func TestPrepareBundlePreflightsAllImagesAndPreservesSnapshot(t *testing.T) {
 	source := t.TempDir()
 	for _, name := range bundleNames {
-		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -403,13 +404,13 @@ func TestPrepareBundlePreflightsAllImagesAndPreservesSnapshot(t *testing.T) {
 	if err := PrepareBundle(source, output); err == nil {
 		t.Fatal("existing snapshot overwritten")
 	}
-	if err := os.WriteFile(filepath.Join(source, "vrooli-api"), []byte("new build"), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "vrooli-api"), []byte("new build"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := VerifyPreparedBundle(output, sha); err != nil {
 		t.Fatalf("source change affected snapshot: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(output, "vrooli-gocacheprog"), []byte("tampered"), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(output, "vrooli-gocacheprog"), []byte("tampered"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := VerifyPreparedBundle(output, sha); err == nil {
@@ -431,7 +432,7 @@ func TestPrepareBundleRemovesIncompleteOutput(t *testing.T) {
 func TestPreparedPublicationRejectsBundleForDifferentRoot(t *testing.T) {
 	source, bin := t.TempDir(), t.TempDir()
 	for _, name := range bundleNames {
-		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -444,7 +445,7 @@ func TestPreparedPublicationRejectsBundleForDifferentRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := []byte("another root")
-	if err := os.WriteFile(filepath.Join(bin, "vrooli"), root, 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "vrooli"), root, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := InstallPreparedCompanions(output, bin, fmt.Sprintf("%x", sha256.Sum256(root)), fmt.Sprintf("%x", sha256.Sum256(manifest))); err == nil {
@@ -472,28 +473,28 @@ func TestPreparedPublicationRetainsPartialEvidenceOnlyForCanonicalBin(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	src := filepath.Join(t.TempDir(), "bundle")
-	if err := os.Mkdir(src, 0700); err != nil {
+	if err := os.Mkdir(src, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	var manifest strings.Builder
 	for _, name := range bundleNames {
 		data := []byte(name)
-		if err := os.WriteFile(filepath.Join(src, name), data, 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(src, name), data, 0o700); err != nil {
 			t.Fatal(err)
 		}
 		fmt.Fprintf(&manifest, "%x  %s\n", sha256.Sum256(data), name)
 	}
 	contents := []byte(manifest.String())
-	if err := os.WriteFile(filepath.Join(src, "SHA256SUMS"), contents, 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(src, "SHA256SUMS"), contents, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	digest := fmt.Sprintf("%x", sha256.Sum256(contents))
 	// A directory at the second destination forces a failure after the first write.
-	if err := os.Mkdir(filepath.Join(bin, companionNames[1]), 0700); err != nil {
+	if err := os.Mkdir(filepath.Join(bin, companionNames[1]), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := InstallPreparedCompanionsLocked(src, bin, digest); err == nil {
@@ -549,26 +550,26 @@ func TestPreparedCompanionsRefuseActiveRebaseline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	src := filepath.Join(t.TempDir(), "bundle")
-	if err := os.Mkdir(src, 0700); err != nil {
+	if err := os.Mkdir(src, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	var manifest strings.Builder
 	for _, name := range bundleNames {
 		data := []byte(name)
-		if err := os.WriteFile(filepath.Join(src, name), data, 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(src, name), data, 0o700); err != nil {
 			t.Fatal(err)
 		}
 		fmt.Fprintf(&manifest, "%x  %s\n", sha256.Sum256(data), name)
 	}
 	data := []byte(manifest.String())
-	if err := os.WriteFile(filepath.Join(src, "SHA256SUMS"), data, 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(src, "SHA256SUMS"), data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(bin, "vrooli"), []byte("vrooli"), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "vrooli"), []byte("vrooli"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	release, err := buildinfo.AcquireRebaselineTransition(context.Background(), home)
@@ -592,11 +593,11 @@ func TestPreparedBundleRefusesInterruptedRebaseline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	root := filepath.Join(bin, "vrooli")
-	if err := os.WriteFile(root, []byte("serving"), 0700); err != nil {
+	if err := os.WriteFile(root, []byte("serving"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	state, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyState)
@@ -645,7 +646,7 @@ func TestSameContractPreparedBundleWithFrozenRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	source := t.TempDir()
@@ -653,14 +654,14 @@ func TestSameContractPreparedBundleWithFrozenRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(source, "vrooli"), root, 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "vrooli"), root, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(bin, "vrooli"), root, 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "vrooli"), root, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range bundleNames[1:] {
-		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -708,12 +709,12 @@ func TestInterruptedOrdinaryBundleFencesAndResumesRetainedBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	source := t.TempDir()
 	for _, name := range bundleNames {
-		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -732,7 +733,7 @@ func TestInterruptedOrdinaryBundleFencesAndResumesRetainedBytes(t *testing.T) {
 	}
 	// Simulate interruption after root and the first companion have published.
 	for _, name := range []string{"vrooli", companionNames[0]} {
-		if err := os.WriteFile(filepath.Join(bin, name), []byte(name), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -767,12 +768,12 @@ func TestAbortOrdinaryBundleRequiresUnchangedPrior(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	source := t.TempDir()
 	for _, name := range bundleNames {
-		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -788,7 +789,7 @@ func TestAbortOrdinaryBundleRequiresUnchangedPrior(t *testing.T) {
 	if _, err := beginOrdinaryBundle(home, bundle, bin, digest, false, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(bin, companionNames[0]), []byte("published"), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, companionNames[0]), []byte("published"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := AbortPreparedBundle(bin); err == nil {
@@ -803,6 +804,16 @@ func TestAbortOrdinaryBundleRequiresUnchangedPrior(t *testing.T) {
 	if intent, err := buildinfo.ReadPreparedBundleIntent(home); err != nil || intent != nil {
 		t.Fatalf("intent = %+v, %v", intent, err)
 	}
+	// The retained candidate copy goes too: leaving it behind leaks the whole
+	// bundle and leaves a directory the recovery guard reads as an install that
+	// is still in progress.
+	_, retained, err := buildinfo.PreparedBundlePaths(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(retained); !os.IsNotExist(err) {
+		t.Fatalf("aborted bundle was left at %s: %v", retained, err)
+	}
 }
 
 func TestSameContractRecoveryRetainsQualification(t *testing.T) {
@@ -813,15 +824,15 @@ func TestSameContractRecoveryRetainsQualification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(bin, "vrooli"), []byte("unqualified prior"), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "vrooli"), []byte("unqualified prior"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	source := t.TempDir()
 	for _, name := range bundleNames {
-		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -862,14 +873,14 @@ func TestEnrolledBundleAndResumeUseBoundSourceRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	root, err := os.ReadFile(image)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(bin, "vrooli"), root, 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "vrooli"), root, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	store, err := coreactivation.NewStore(home)
@@ -883,13 +894,13 @@ func TestEnrolledBundleAndResumeUseBoundSourceRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Dir(worker), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(worker), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	trace := filepath.Join(home, "handoff")
 	t.Setenv("TEST_ROOT_HANDOFF", trace)
 	script := "#!/bin/sh\nprintf '%s\\n' \"$3\" >> \"$TEST_ROOT_HANDOFF\"\nprintf '%s\\n' '{\"id\":\"\",\"phase\":\"\",\"failure_class\":\"admission_refused\",\"reason\":\"fixture refusal\"}'\nexit 1\n"
-	if err := os.WriteFile(worker, []byte(script), 0700); err != nil {
+	if err := os.WriteFile(worker, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	source := t.TempDir()
@@ -898,7 +909,7 @@ func TestEnrolledBundleAndResumeUseBoundSourceRoot(t *testing.T) {
 		if name == "vrooli" {
 			data = append(append([]byte{}, root...), '\n')
 		}
-		if err := os.WriteFile(filepath.Join(source, name), data, 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(source, name), data, 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -934,15 +945,15 @@ func TestSameContractRefusalDoesNotCreateRecoveryIntent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(bin, "vrooli"), []byte("unqualified serving root"), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "vrooli"), []byte("unqualified serving root"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	source := t.TempDir()
 	for _, name := range bundleNames {
-		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -961,7 +972,7 @@ func TestSameContractRefusalDoesNotCreateRecoveryIntent(t *testing.T) {
 		t.Fatalf("refusal left recovery intent: %+v %v", intent, err)
 	}
 	// Equal bytes are not proof that the executable has a qualified identity.
-	if err := os.WriteFile(filepath.Join(bin, "vrooli"), []byte("vrooli"), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "vrooli"), []byte("vrooli"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := InstallPreparedBundleSameContract(bundle, bin, fmt.Sprintf("%x", sha256.Sum256(data))); err == nil {
@@ -984,7 +995,7 @@ func TestSameContractQualificationFencesRootReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	root, err := os.ReadFile(image)
@@ -992,7 +1003,7 @@ func TestSameContractQualificationFencesRootReplacement(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(bin, "vrooli")
-	if err := os.WriteFile(path, root, 0700); err != nil {
+	if err := os.WriteFile(path, root, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	bundle := filepath.Join(t.TempDir(), "bundle")
@@ -1008,7 +1019,7 @@ func TestSameContractQualificationFencesRootReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte("concurrent root"), 0700); err != nil {
+	if err := os.WriteFile(path, []byte("concurrent root"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := beginOrdinaryBundle(home, bundle, bin, digest, true, prior); err == nil || !strings.Contains(err.Error(), "serving root changed") {
@@ -1027,12 +1038,12 @@ func TestInterruptedBundleRecoversSourceBinding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	source := t.TempDir()
 	for _, name := range bundleNames {
-		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1050,7 +1061,7 @@ func TestInterruptedBundleRecoversSourceBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range append([]string{"vrooli"}, companionNames...) {
-		if err := os.WriteFile(filepath.Join(bin, name), []byte(name), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1078,12 +1089,12 @@ func TestOrdinaryBundlePointerFailureKeepsIntentForRetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	source := t.TempDir()
 	for _, name := range bundleNames {
-		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1110,13 +1121,13 @@ func TestOrdinaryBundlePointerFailureKeepsIntentForRetry(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(bin, name), data, 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(bin, name), data, 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
 
 	pointer := repocontract.SourceRootPointerPath(home)
-	if err := os.MkdirAll(pointer, 0700); err != nil {
+	if err := os.MkdirAll(pointer, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := finishOrdinaryBundle(home, bin, manifest); err == nil {

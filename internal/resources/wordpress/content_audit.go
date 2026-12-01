@@ -12,8 +12,10 @@ import (
 	"time"
 )
 
-var contentHTMLTagPattern = regexp.MustCompile(`<[^>]*>`)
-var contentHeadingPattern = regexp.MustCompile(`(?is)<h[1-6](?:\s|>)`)
+var (
+	contentHTMLTagPattern = regexp.MustCompile(`<[^>]*>`)
+	contentHeadingPattern = regexp.MustCompile(`(?is)<h[1-6](?:\s|>)`)
+)
 
 var contentAuditActions = map[string]string{
 	"short_title":      "Write a descriptive title with at least three words.",

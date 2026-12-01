@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "device-studio",
-  "input_digest": "sha256:cfc39659f91534298c3a47b86b71de71113c94ccfb1cd90701c4f637655e5796",
+  "input_digest": "sha256:05238c94bdfbb707633f46629e82de2cd9a9d8011cad9806437ec748711a59e1",
   "input_files": [
     "schemas/ai-gateway/v1/inference/inference.proto",
     "schemas/ai-gateway/v1/shared/gateway.proto",
@@ -19,7 +19,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
+    "generator_digest": "sha256:afb27ace72138a23b6637bfb46bc6aaee9958659539564a694557c22324607de",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",

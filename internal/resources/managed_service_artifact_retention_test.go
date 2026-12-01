@@ -182,6 +182,38 @@ func TestArtifactRetentionKeepsNMostRecentPrevious(t *testing.T) {
 	}
 }
 
+func TestArtifactRetentionRefusesSymlinkedStoreRootsBeforeRemoval(t *testing.T) {
+	for _, target := range []string{"resource root", "store root"} {
+		t.Run(target, func(t *testing.T) {
+			f := newRetentionFixture(t, "active")
+			outside := t.TempDir()
+			foreign := filepath.Join(outside, "foreign", "server", "entry")
+			if err := os.MkdirAll(filepath.Dir(foreign), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(foreign, []byte("preserve"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			link := f.artifacts
+			if target == "resource root" {
+				link = filepath.Join(f.artifacts, f.name)
+			}
+			if err := os.RemoveAll(link); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(outside, link); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.controller.PruneManagedServiceArtifacts(f.name, ArtifactRetentionOptions{KeepPrevious: 0, Apply: true}); err == nil {
+				t.Fatal("retention accepted a symlinked artifact root")
+			}
+			if got, err := os.ReadFile(foreign); err != nil || string(got) != "preserve" {
+				t.Fatalf("outside artifact changed: bytes=%q err=%v", got, err)
+			}
+		})
+	}
+}
+
 func retentionUpdateFixture(t *testing.T, f retentionFixture) (*managedUpdateStore, ManagedServiceUpdate) {
 	t.Helper()
 	u := updateTestInitial(t)

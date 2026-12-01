@@ -177,6 +177,24 @@ var DisplayManagerNames = []string{"gdm", "gdm3", "lightdm", "sddm", "lxdm", "xd
 
 type CPU struct {
 	Cores int `json:"cores"`
+	// Utilization is the measured share of CPU time spent running work over a
+	// short window. Nil means it was not measured; it is not a measured zero.
+	// It is a fresh sample taken for each capacity decision, never part of the
+	// cached host facts.
+	Utilization *CPUUtilization `json:"utilization,omitempty"`
+}
+
+// CPUUtilization is a measured busy fraction of all logical CPUs over Window.
+// Busy counts time running user, kernel, interrupt and stolen work. Time a CPU
+// is idle waiting on disk (IOWait) is idle time: it is reported so a slow disk
+// is visible, but it never counts as busy, because a task blocked on I/O is not
+// using a core. Load average counts such tasks and so cannot stand in for this.
+type CPUUtilization struct {
+	Busy       float64   `json:"busy"`
+	IOWait     float64   `json:"iowait,omitempty"`
+	WindowMS   int64     `json:"window_ms"`
+	Source     string    `json:"source"`
+	ObservedAt time.Time `json:"observed_at"`
 }
 
 type Load struct {

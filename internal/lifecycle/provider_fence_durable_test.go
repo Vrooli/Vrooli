@@ -22,6 +22,7 @@ type durableFenceService struct {
 func (s *durableFenceService) Status(context.Context, *connect.Request[commonv1.LifecycleStatusRequest]) (*connect.Response[commonv1.LifecycleStatusResponse], error) {
 	return connect.NewResponse(&commonv1.LifecycleStatusResponse{Standing: proto.Clone(s.standing).(*commonv1.LifecycleStanding)}), nil
 }
+
 func (s *durableFenceService) Resume(_ context.Context, r *connect.Request[commonv1.LifecycleResumeRequest]) (*connect.Response[commonv1.LifecycleResumeResponse], error) {
 	s.resumes.Add(1)
 	next := proto.Clone(s.standing).(*commonv1.LifecycleStanding)
@@ -35,6 +36,7 @@ func (s *durableFenceService) Resume(_ context.Context, r *connect.Request[commo
 	next.Revision++
 	return connect.NewResponse(&commonv1.LifecycleResumeResponse{Standing: next}), nil
 }
+
 func TestProviderFenceResumesOnlyExactDurableOperationAfterReplacement(t *testing.T) {
 	for _, tc := range []struct {
 		name string

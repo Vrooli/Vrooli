@@ -12,6 +12,7 @@ import (
 func verifyOpenRGBNativeDevicePolicyRequest(ctx context.Context, p hostreqkit.OpenRGBNativePolicy, check OpenRGBDevicePolicyCheck, live OpenRGBDevicePolicyVerifier) error {
 	return verifyOpenRGBNativeDevicePolicyWith(ctx, p, check, hostreqkit.ValidateNativeOpenRGBDeviceSelection, live)
 }
+
 func verifyOpenRGBNativeDevicePolicyWith(ctx context.Context, p hostreqkit.OpenRGBNativePolicy, check OpenRGBDevicePolicyCheck, metadata func(context.Context, hostreqkit.OpenRGBNativePolicy) (hostreqkit.OpenRGBNativeEvidence, error), live OpenRGBDevicePolicyVerifier) error {
 	if err := ctx.Err(); err != nil {
 		return err

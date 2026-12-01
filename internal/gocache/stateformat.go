@@ -33,6 +33,7 @@ func StateFormat() (stateformat.Store, error) {
 			PlanSchema,
 			ReceiptSchema,
 			StatusSchema,
+			alternateTokenPrefix,
 			StopBlocked,
 			StopBusy,
 			StopComplete,

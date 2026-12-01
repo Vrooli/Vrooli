@@ -44,6 +44,7 @@ type wirelessStageAdmission struct {
 func wirelessResultCheck(r *WirelessOperationResult, name string, ok bool, detail string) {
 	r.Checks = append(r.Checks, WirelessCheck{Name: name, Satisfied: ok, Detail: detail})
 }
+
 func wirelessChecksReady(r *WirelessOperationResult) bool {
 	if len(r.Checks) == 0 {
 		return false
@@ -55,12 +56,14 @@ func wirelessChecksReady(r *WirelessOperationResult) bool {
 	}
 	return true
 }
+
 func wirelessActorUID() uint32 {
 	if uid, _, ok := hostreqkit.InvokingUserIDs(); ok {
 		return uint32(uid)
 	}
 	return uint32(os.Geteuid())
 }
+
 func errorDetail(err error) string {
 	if err != nil {
 		return err.Error()
@@ -353,6 +356,7 @@ func runWirelessRecoveryRecording(ctx context.Context, req WirelessOperationRequ
 func rootTextRoute() ([]byte, error) {
 	return readSmallRegular(os.DirFS("/"), "proc/net/route", 64<<10)
 }
+
 func ethernetRouteLines(data []byte, interfaces []string) []string {
 	var lines []string
 	for _, line := range strings.Split(string(data), "\n") {

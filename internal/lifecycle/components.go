@@ -37,6 +37,10 @@ type BuilderSpec struct {
 	// InstallInputs are build-dir-relative files/globs whose content digest
 	// controls whether Install must run. Empty means always install.
 	InstallInputs []string
+	// SharedSourceInstallSafe marks an install that may refresh its external
+	// cache while another scenario variant serves from the same source tree.
+	// It does not relax staged-output, setup-step, or install-error admission.
+	SharedSourceInstallSafe bool
 	// InstallStateFile is a builder-owned marker proving the install completed.
 	// Empty means the lifecycle uses its sidecar digest marker only.
 	InstallStateFile string
@@ -86,18 +90,19 @@ const closureResolverGoList = "go_list"
 
 var builderRegistry = map[string]BuilderSpec{
 	"go_module": {
-		Kind:                   "go_module",
-		Inputs:                 []string{"**/*.go", "go.mod", "go.sum"},
-		KeyResolver:            "go_env",
-		DigestKeys:             []string{"toolchain", "goos", "goarch", "cgo_enabled", "goamd64", "goarm", "goflags"},
-		ClosureResolver:        closureResolverGoList,
-		DefaultOutput:          goModuleDefaultOutput,
-		Environment:            map[string]string{"GOWORK": "off"},
-		Install:                []string{"go", "mod", "download"},
-		InstallInputs:          []string{"go.mod", "go.sum"},
-		MemoryReservationBytes: goModuleMemoryReservation,
-		StagedOutput:           true,
-		Build:                  goModuleBuildArgv(),
+		Kind:                    "go_module",
+		Inputs:                  []string{"**/*.go", "go.mod", "go.sum"},
+		KeyResolver:             "go_env",
+		DigestKeys:              []string{"toolchain", "goos", "goarch", "cgo_enabled", "goamd64", "goarm", "goflags"},
+		ClosureResolver:         closureResolverGoList,
+		DefaultOutput:           goModuleDefaultOutput,
+		Environment:             map[string]string{"GOWORK": "off"},
+		Install:                 []string{"go", "mod", "download"},
+		InstallInputs:           []string{"go.mod", "go.sum"},
+		SharedSourceInstallSafe: true,
+		MemoryReservationBytes:  goModuleMemoryReservation,
+		StagedOutput:            true,
+		Build:                   goModuleBuildArgv(),
 	},
 	"pnpm_vite": {
 		Kind:                     "pnpm_vite",
@@ -393,6 +398,7 @@ func componentArtifactWithOutput(name, scenarioRoot, scenarioName string, compon
 type componentBuildTarget struct {
 	Entry  string
 	Output string
+	Tags   []string
 }
 
 // componentBuildTargets returns the primary component artifact followed by
@@ -411,7 +417,7 @@ func componentBuildTargets(name, scenarioRoot, scenarioName string, component sc
 	if entry == "" {
 		entry = "."
 	}
-	targets := []componentBuildTarget{{Entry: entry, Output: primary}}
+	targets := []componentBuildTarget{{Entry: entry, Output: primary, Tags: append([]string(nil), component.Build.Tags...)}}
 	for index, extra := range component.Build.Outputs {
 		if strings.TrimSpace(extra.Output) == "" {
 			return nil, fmt.Errorf("component %q build.outputs[%d].output is required", name, index)
@@ -424,7 +430,7 @@ func componentBuildTargets(name, scenarioRoot, scenarioName string, component sc
 		if extraEntry == "" {
 			extraEntry = "."
 		}
-		targets = append(targets, componentBuildTarget{Entry: extraEntry, Output: extraOutput})
+		targets = append(targets, componentBuildTarget{Entry: extraEntry, Output: extraOutput, Tags: append([]string(nil), component.Build.Tags...)})
 	}
 	return targets, nil
 }
@@ -454,6 +460,29 @@ func componentFreshnessArtifacts(appRoot, repoRoot string, component scenario.Co
 
 func componentFreshnessArtifactsContextWithName(ctx context.Context, appRoot, repoRoot, scenarioName, componentName string, component scenario.Component, deps hostProbeDeps, variants ...string) ([]artifactFreshness, error) {
 	return componentFreshnessArtifactsWithRequiredClosure(ctx, appRoot, repoRoot, scenarioName, componentName, component, deps, false, variants...)
+}
+
+// componentFreshnessArtifactsForItem adds the identity value embedded by a
+// component build to its freshness contract. A source identity can change even
+// when a builder's narrower compile inputs do not (for example, an authored
+// doc changes the scenario identity), so the artifact must be rebuilt to keep
+// its embedded provenance truthful.
+func componentFreshnessArtifactsForItem(ctx context.Context, repoRoot string, item scenario.Scenario, componentName string, component scenario.Component, deps hostProbeDeps) ([]artifactFreshness, error) {
+	artifacts, err := componentFreshnessArtifactsContextWithName(ctx, item.SourcePath(), repoRoot, item.Slug, componentName, component, deps, item.Variant)
+	if err != nil || strings.TrimSpace(component.Build.SourceIdentitySymbol) == "" {
+		return artifacts, err
+	}
+	identity, err := scenarioBuildIdentity(item)
+	if err != nil {
+		return nil, fmt.Errorf("component %s embedded source identity: %w", componentName, err)
+	}
+	for index := range artifacts {
+		if artifacts[index].KeyInputs == nil {
+			artifacts[index].KeyInputs = make(map[string]string)
+		}
+		artifacts[index].KeyInputs["embedded_source_identity"] = identity
+	}
+	return artifacts, nil
 }
 
 func componentFreshnessArtifactsWithRequiredClosure(ctx context.Context, appRoot, repoRoot, scenarioName, componentName string, component scenario.Component, deps hostProbeDeps, requireClosure bool, variants ...string) ([]artifactFreshness, error) {

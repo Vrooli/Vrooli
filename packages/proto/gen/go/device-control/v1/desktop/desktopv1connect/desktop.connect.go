@@ -39,6 +39,12 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// DesktopHelperServiceSelectFocusedInsertionProcedure is the fully-qualified name of the
+	// DesktopHelperService's SelectFocusedInsertion RPC.
+	DesktopHelperServiceSelectFocusedInsertionProcedure = "/vrooli.device_control.v1.desktop.DesktopHelperService/SelectFocusedInsertion"
+	// DesktopHelperServiceInsertFocusedTextProcedure is the fully-qualified name of the
+	// DesktopHelperService's InsertFocusedText RPC.
+	DesktopHelperServiceInsertFocusedTextProcedure = "/vrooli.device_control.v1.desktop.DesktopHelperService/InsertFocusedText"
 	// DesktopHelperServiceCaptureCompanionActivationProcedure is the fully-qualified name of the
 	// DesktopHelperService's CaptureCompanionActivation RPC.
 	DesktopHelperServiceCaptureCompanionActivationProcedure = "/vrooli.device_control.v1.desktop.DesktopHelperService/CaptureCompanionActivation"
@@ -229,6 +235,10 @@ const (
 // DesktopHelperServiceClient is a client for the
 // vrooli.device_control.v1.desktop.DesktopHelperService service.
 type DesktopHelperServiceClient interface {
+	// Select only the currently focused writable caret, using a text-only grant.
+	SelectFocusedInsertion(context.Context, *connect.Request[desktop.SelectFocusedInsertionRequest]) (*connect.Response[desktop.FocusedInsertionTarget], error)
+	// Insert one exact transcript only after the owner signs its approval.
+	InsertFocusedText(context.Context, *connect.Request[desktop.InsertFocusedTextRequest]) (*connect.Response[desktop.InsertFocusedTextResponse], error)
 	CaptureCompanionActivation(context.Context, *connect.Request[desktop.CompanionActivationRequest]) (*connect.Response[desktop.ActivationReference], error)
 	CaptureActivation(context.Context, *connect.Request[desktop.StopRequest]) (*connect.Response[desktop.ActivationReference], error)
 	ReadActivation(context.Context, *connect.Request[desktop.ReadActivationRequest]) (*connect.Response[desktop.ActivationReference], error)
@@ -258,6 +268,18 @@ func NewDesktopHelperServiceClient(httpClient connect.HTTPClient, baseURL string
 	baseURL = strings.TrimRight(baseURL, "/")
 	desktopHelperServiceMethods := desktop.File_device_control_v1_desktop_desktop_proto.Services().ByName("DesktopHelperService").Methods()
 	return &desktopHelperServiceClient{
+		selectFocusedInsertion: connect.NewClient[desktop.SelectFocusedInsertionRequest, desktop.FocusedInsertionTarget](
+			httpClient,
+			baseURL+DesktopHelperServiceSelectFocusedInsertionProcedure,
+			connect.WithSchema(desktopHelperServiceMethods.ByName("SelectFocusedInsertion")),
+			connect.WithClientOptions(opts...),
+		),
+		insertFocusedText: connect.NewClient[desktop.InsertFocusedTextRequest, desktop.InsertFocusedTextResponse](
+			httpClient,
+			baseURL+DesktopHelperServiceInsertFocusedTextProcedure,
+			connect.WithSchema(desktopHelperServiceMethods.ByName("InsertFocusedText")),
+			connect.WithClientOptions(opts...),
+		),
 		captureCompanionActivation: connect.NewClient[desktop.CompanionActivationRequest, desktop.ActivationReference](
 			httpClient,
 			baseURL+DesktopHelperServiceCaptureCompanionActivationProcedure,
@@ -347,6 +369,8 @@ func NewDesktopHelperServiceClient(httpClient connect.HTTPClient, baseURL string
 
 // desktopHelperServiceClient implements DesktopHelperServiceClient.
 type desktopHelperServiceClient struct {
+	selectFocusedInsertion     *connect.Client[desktop.SelectFocusedInsertionRequest, desktop.FocusedInsertionTarget]
+	insertFocusedText          *connect.Client[desktop.InsertFocusedTextRequest, desktop.InsertFocusedTextResponse]
 	captureCompanionActivation *connect.Client[desktop.CompanionActivationRequest, desktop.ActivationReference]
 	captureActivation          *connect.Client[desktop.StopRequest, desktop.ActivationReference]
 	readActivation             *connect.Client[desktop.ReadActivationRequest, desktop.ActivationReference]
@@ -361,6 +385,17 @@ type desktopHelperServiceClient struct {
 	observe                    *connect.Client[desktop.ObserveRequest, desktop.ObserveResponse]
 	act                        *connect.Client[desktop.ActRequest, desktop.ActResponse]
 	stop                       *connect.Client[desktop.StopRequest, desktop.StopResponse]
+}
+
+// SelectFocusedInsertion calls
+// vrooli.device_control.v1.desktop.DesktopHelperService.SelectFocusedInsertion.
+func (c *desktopHelperServiceClient) SelectFocusedInsertion(ctx context.Context, req *connect.Request[desktop.SelectFocusedInsertionRequest]) (*connect.Response[desktop.FocusedInsertionTarget], error) {
+	return c.selectFocusedInsertion.CallUnary(ctx, req)
+}
+
+// InsertFocusedText calls vrooli.device_control.v1.desktop.DesktopHelperService.InsertFocusedText.
+func (c *desktopHelperServiceClient) InsertFocusedText(ctx context.Context, req *connect.Request[desktop.InsertFocusedTextRequest]) (*connect.Response[desktop.InsertFocusedTextResponse], error) {
+	return c.insertFocusedText.CallUnary(ctx, req)
 }
 
 // CaptureCompanionActivation calls
@@ -438,6 +473,10 @@ func (c *desktopHelperServiceClient) Stop(ctx context.Context, req *connect.Requ
 // DesktopHelperServiceHandler is an implementation of the
 // vrooli.device_control.v1.desktop.DesktopHelperService service.
 type DesktopHelperServiceHandler interface {
+	// Select only the currently focused writable caret, using a text-only grant.
+	SelectFocusedInsertion(context.Context, *connect.Request[desktop.SelectFocusedInsertionRequest]) (*connect.Response[desktop.FocusedInsertionTarget], error)
+	// Insert one exact transcript only after the owner signs its approval.
+	InsertFocusedText(context.Context, *connect.Request[desktop.InsertFocusedTextRequest]) (*connect.Response[desktop.InsertFocusedTextResponse], error)
 	CaptureCompanionActivation(context.Context, *connect.Request[desktop.CompanionActivationRequest]) (*connect.Response[desktop.ActivationReference], error)
 	CaptureActivation(context.Context, *connect.Request[desktop.StopRequest]) (*connect.Response[desktop.ActivationReference], error)
 	ReadActivation(context.Context, *connect.Request[desktop.ReadActivationRequest]) (*connect.Response[desktop.ActivationReference], error)
@@ -462,6 +501,18 @@ type DesktopHelperServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewDesktopHelperServiceHandler(svc DesktopHelperServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	desktopHelperServiceMethods := desktop.File_device_control_v1_desktop_desktop_proto.Services().ByName("DesktopHelperService").Methods()
+	desktopHelperServiceSelectFocusedInsertionHandler := connect.NewUnaryHandler(
+		DesktopHelperServiceSelectFocusedInsertionProcedure,
+		svc.SelectFocusedInsertion,
+		connect.WithSchema(desktopHelperServiceMethods.ByName("SelectFocusedInsertion")),
+		connect.WithHandlerOptions(opts...),
+	)
+	desktopHelperServiceInsertFocusedTextHandler := connect.NewUnaryHandler(
+		DesktopHelperServiceInsertFocusedTextProcedure,
+		svc.InsertFocusedText,
+		connect.WithSchema(desktopHelperServiceMethods.ByName("InsertFocusedText")),
+		connect.WithHandlerOptions(opts...),
+	)
 	desktopHelperServiceCaptureCompanionActivationHandler := connect.NewUnaryHandler(
 		DesktopHelperServiceCaptureCompanionActivationProcedure,
 		svc.CaptureCompanionActivation,
@@ -548,6 +599,10 @@ func NewDesktopHelperServiceHandler(svc DesktopHelperServiceHandler, opts ...con
 	)
 	return "/vrooli.device_control.v1.desktop.DesktopHelperService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case DesktopHelperServiceSelectFocusedInsertionProcedure:
+			desktopHelperServiceSelectFocusedInsertionHandler.ServeHTTP(w, r)
+		case DesktopHelperServiceInsertFocusedTextProcedure:
+			desktopHelperServiceInsertFocusedTextHandler.ServeHTTP(w, r)
 		case DesktopHelperServiceCaptureCompanionActivationProcedure:
 			desktopHelperServiceCaptureCompanionActivationHandler.ServeHTTP(w, r)
 		case DesktopHelperServiceCaptureActivationProcedure:
@@ -584,6 +639,14 @@ func NewDesktopHelperServiceHandler(svc DesktopHelperServiceHandler, opts ...con
 
 // UnimplementedDesktopHelperServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedDesktopHelperServiceHandler struct{}
+
+func (UnimplementedDesktopHelperServiceHandler) SelectFocusedInsertion(context.Context, *connect.Request[desktop.SelectFocusedInsertionRequest]) (*connect.Response[desktop.FocusedInsertionTarget], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopHelperService.SelectFocusedInsertion is not implemented"))
+}
+
+func (UnimplementedDesktopHelperServiceHandler) InsertFocusedText(context.Context, *connect.Request[desktop.InsertFocusedTextRequest]) (*connect.Response[desktop.InsertFocusedTextResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopHelperService.InsertFocusedText is not implemented"))
+}
 
 func (UnimplementedDesktopHelperServiceHandler) CaptureCompanionActivation(context.Context, *connect.Request[desktop.CompanionActivationRequest]) (*connect.Response[desktop.ActivationReference], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopHelperService.CaptureCompanionActivation is not implemented"))

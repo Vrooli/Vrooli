@@ -135,8 +135,7 @@ func ResolveCredentialValues(resourceManifest manifestpkg.ResourceManifest) (Cre
 
 	authority, authorityErr := credentialauthority.DefaultAuthority()
 	if authorityErr != nil {
-		resolution.Provider = credentialauthority.ProviderStateFor(authorityErr)
-		resolution.Missing = allMissing(resourceManifest.Name, descriptors, authorityErr)
+		recordProviderFailure(&resolution, resourceManifest.Name, descriptors, authorityErr)
 		return resolution, nil
 	}
 
@@ -168,8 +167,7 @@ func ResolveCredentialValues(resourceManifest manifestpkg.ResourceManifest) (Cre
 			// The provider itself is down, so every remaining descriptor has
 			// the same answer. Short-circuiting also keeps a six-descriptor
 			// resource from spawning six doomed backend calls per start.
-			resolution.Provider = state
-			resolution.Missing = append(resolution.Missing, allMissing(resourceManifest.Name, descriptors[index:], injectErr)...)
+			recordProviderFailure(&resolution, resourceManifest.Name, descriptors[index:], injectErr)
 			return resolution, nil
 		}
 		resolution.Missing = append(resolution.Missing, missingCredential(resourceManifest.Name, descriptor, injectErr))
@@ -212,17 +210,15 @@ func resolveGaps(owner string, descriptors []resolvedDescriptor) CredentialResol
 
 	authority, authorityErr := credentialauthority.DefaultAuthority()
 	if authorityErr != nil {
-		resolution.Provider = credentialauthority.ProviderStateFor(authorityErr)
-		resolution.Missing = allMissing(owner, descriptors, authorityErr)
+		recordProviderFailure(&resolution, owner, descriptors, authorityErr)
 		return resolution
 	}
 
 	for index, descriptor := range descriptors {
 		status := authority.Status(descriptor.identity, descriptor.field)
 		if status.ProviderState != credentialauthority.ProviderAvailable {
-			resolution.Provider = status.ProviderState
 			reason := providerErrorFor(status)
-			resolution.Missing = append(resolution.Missing, allMissing(owner, descriptors[index:], reason)...)
+			recordProviderFailure(&resolution, owner, descriptors[index:], reason)
 			return resolution
 		}
 		if status.Configured {
@@ -232,6 +228,14 @@ func resolveGaps(owner string, descriptors []resolvedDescriptor) CredentialResol
 			missingCredential(owner, descriptor, credentialauthority.ErrUnconfigured))
 	}
 	return resolution
+}
+
+// recordProviderFailure keeps the two resolution entry points consistent:
+// every unreadable descriptor after provider loss is a gap with the same
+// host-level remediation, while values already resolved remain available.
+func recordProviderFailure(resolution *CredentialResolution, owner string, descriptors []resolvedDescriptor, reason error) {
+	resolution.Provider = credentialauthority.ProviderStateFor(reason)
+	resolution.Missing = append(resolution.Missing, allMissing(owner, descriptors, reason)...)
 }
 
 // providerErrorFor rebuilds the sentinel a Status implies so gap construction

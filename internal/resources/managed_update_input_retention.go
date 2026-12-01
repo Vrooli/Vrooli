@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"time"
-
 )
 
 type managedUpdateInputCleanup struct {

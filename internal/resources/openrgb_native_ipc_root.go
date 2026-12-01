@@ -17,6 +17,7 @@ func openRGBNativeIPCRoot() (string, error) {
 	}
 	return filepath.Join(root, "ipc"), nil
 }
+
 func prepareOpenRGBNativeIPCRoot(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err

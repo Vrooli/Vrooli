@@ -42,7 +42,7 @@ func resolveAppArmorParser(candidates []string) string {
 		if !filepath.IsAbs(candidate) {
 			continue
 		}
-		if info, err := os.Stat(candidate); err == nil && !info.IsDir() && info.Mode()&0111 != 0 {
+		if info, err := os.Stat(candidate); err == nil && !info.IsDir() && info.Mode()&0o111 != 0 {
 			return candidate
 		}
 	}
@@ -73,7 +73,7 @@ func installAppArmorProfileAt(parent string, profile apparmorprofiles.Profile, e
 	if err := syscall.Fstat(dirFD, &dir); err != nil {
 		return err
 	}
-	if dir.Uid != expectedUID || dir.Mode&0022 != 0 {
+	if dir.Uid != expectedUID || dir.Mode&0o022 != 0 {
 		return errors.New("fixed AppArmor profile directory has unsafe owner or mode")
 	}
 	name := filepath.Base(profile.Path)
@@ -88,7 +88,7 @@ func installAppArmorProfileAt(parent string, profile apparmorprofiles.Profile, e
 			_ = file.Close()
 			return statErr
 		}
-		if target.Mode&syscall.S_IFMT != syscall.S_IFREG || target.Uid != expectedUID || target.Mode&0022 != 0 {
+		if target.Mode&syscall.S_IFMT != syscall.S_IFREG || target.Uid != expectedUID || target.Mode&0o022 != 0 {
 			_ = file.Close()
 			return errors.New("managed AppArmor profile target is not a safe root-owned regular file")
 		}
@@ -112,14 +112,14 @@ func installAppArmorProfileAt(parent string, profile apparmorprofiles.Profile, e
 		return err
 	}
 	tmp := fmt.Sprintf(".vrooli-apparmor-%x", random[:])
-	tmpFD, err := syscall.Openat(dirFD, tmp, syscall.O_WRONLY|syscall.O_CREAT|syscall.O_EXCL|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0600)
+	tmpFD, err := syscall.Openat(dirFD, tmp, syscall.O_WRONLY|syscall.O_CREAT|syscall.O_EXCL|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0o600)
 	if err != nil {
 		return err
 	}
-	defer syscall.Unlinkat(dirFD, tmp)
+	defer func() { _ = syscall.Unlinkat(dirFD, tmp) }() // best-effort temp cleanup
 	writeErr := writeAllFD(tmpFD, []byte(profile.Content))
 	if writeErr == nil {
-		writeErr = syscall.Fchmod(tmpFD, 0644)
+		writeErr = syscall.Fchmod(tmpFD, 0o644)
 	}
 	if writeErr == nil {
 		writeErr = syscall.Fsync(tmpFD)

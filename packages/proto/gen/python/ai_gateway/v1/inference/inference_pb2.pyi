@@ -207,7 +207,7 @@ class BrowserSessionBinding(_message.Message):
     def __init__(self, run_id: _Optional[str] = ..., session_id: _Optional[str] = ..., grant_receipt: _Optional[str] = ..., reservation_id: _Optional[str] = ...) -> None: ...
 
 class RunRequest(_message.Message):
-    __slots__ = ("source", "schema_json", "instruction", "role", "turns", "attachments", "profile", "sampling", "max_output_tokens", "max_provider_calls", "spend_limit", "root_operation_id", "privacy_class", "privacy_provenance", "allow_semantic_escalation", "browser_session")
+    __slots__ = ("source", "schema_json", "instruction", "role", "turns", "attachments", "profile", "sampling", "max_output_tokens", "max_provider_calls", "spend_limit", "root_operation_id", "privacy_class", "privacy_provenance", "allow_semantic_escalation", "browser_session", "cpu_only")
     SOURCE_FIELD_NUMBER: _ClassVar[int]
     SCHEMA_JSON_FIELD_NUMBER: _ClassVar[int]
     INSTRUCTION_FIELD_NUMBER: _ClassVar[int]
@@ -224,6 +224,7 @@ class RunRequest(_message.Message):
     PRIVACY_PROVENANCE_FIELD_NUMBER: _ClassVar[int]
     ALLOW_SEMANTIC_ESCALATION_FIELD_NUMBER: _ClassVar[int]
     BROWSER_SESSION_FIELD_NUMBER: _ClassVar[int]
+    CPU_ONLY_FIELD_NUMBER: _ClassVar[int]
     source: str
     schema_json: str
     instruction: str
@@ -240,10 +241,21 @@ class RunRequest(_message.Message):
     privacy_provenance: str
     allow_semantic_escalation: bool
     browser_session: BrowserSessionBinding
-    def __init__(self, source: _Optional[str] = ..., schema_json: _Optional[str] = ..., instruction: _Optional[str] = ..., role: _Optional[str] = ..., turns: _Optional[_Iterable[_Union[Turn, _Mapping]]] = ..., attachments: _Optional[_Iterable[_Union[_gateway_pb2.Attachment, _Mapping]]] = ..., profile: _Optional[_Union[_gateway_pb2.Profile, str]] = ..., sampling: _Optional[_Union[_gateway_pb2.SamplingControls, _Mapping]] = ..., max_output_tokens: _Optional[int] = ..., max_provider_calls: _Optional[int] = ..., spend_limit: _Optional[_Union[SpendLimit, _Mapping]] = ..., root_operation_id: _Optional[str] = ..., privacy_class: _Optional[_Union[_gateway_pb2.PrivacyClass, str]] = ..., privacy_provenance: _Optional[str] = ..., allow_semantic_escalation: _Optional[bool] = ..., browser_session: _Optional[_Union[BrowserSessionBinding, _Mapping]] = ...) -> None: ...
+    cpu_only: bool
+    def __init__(self, source: _Optional[str] = ..., schema_json: _Optional[str] = ..., instruction: _Optional[str] = ..., role: _Optional[str] = ..., turns: _Optional[_Iterable[_Union[Turn, _Mapping]]] = ..., attachments: _Optional[_Iterable[_Union[_gateway_pb2.Attachment, _Mapping]]] = ..., profile: _Optional[_Union[_gateway_pb2.Profile, str]] = ..., sampling: _Optional[_Union[_gateway_pb2.SamplingControls, _Mapping]] = ..., max_output_tokens: _Optional[int] = ..., max_provider_calls: _Optional[int] = ..., spend_limit: _Optional[_Union[SpendLimit, _Mapping]] = ..., root_operation_id: _Optional[str] = ..., privacy_class: _Optional[_Union[_gateway_pb2.PrivacyClass, str]] = ..., privacy_provenance: _Optional[str] = ..., allow_semantic_escalation: _Optional[bool] = ..., browser_session: _Optional[_Union[BrowserSessionBinding, _Mapping]] = ..., cpu_only: _Optional[bool] = ...) -> None: ...
+
+class CPUWorkerReceipt(_message.Message):
+    __slots__ = ("model", "artifact_digest_sha256", "observed_at")
+    MODEL_FIELD_NUMBER: _ClassVar[int]
+    ARTIFACT_DIGEST_SHA256_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    model: str
+    artifact_digest_sha256: str
+    observed_at: str
+    def __init__(self, model: _Optional[str] = ..., artifact_digest_sha256: _Optional[str] = ..., observed_at: _Optional[str] = ...) -> None: ...
 
 class RunResponse(_message.Message):
-    __slots__ = ("value_json", "provider", "model", "validated", "usage", "error", "applied", "provider_calls_made", "spend_authorization", "recovery", "billing_operation_id")
+    __slots__ = ("value_json", "provider", "model", "validated", "usage", "error", "applied", "provider_calls_made", "spend_authorization", "recovery", "billing_operation_id", "cpu_worker")
     VALUE_JSON_FIELD_NUMBER: _ClassVar[int]
     PROVIDER_FIELD_NUMBER: _ClassVar[int]
     MODEL_FIELD_NUMBER: _ClassVar[int]
@@ -255,6 +267,7 @@ class RunResponse(_message.Message):
     SPEND_AUTHORIZATION_FIELD_NUMBER: _ClassVar[int]
     RECOVERY_FIELD_NUMBER: _ClassVar[int]
     BILLING_OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    CPU_WORKER_FIELD_NUMBER: _ClassVar[int]
     value_json: str
     provider: str
     model: str
@@ -266,7 +279,8 @@ class RunResponse(_message.Message):
     spend_authorization: SpendAuthorization
     recovery: RecoveryReceipt
     billing_operation_id: str
-    def __init__(self, value_json: _Optional[str] = ..., provider: _Optional[str] = ..., model: _Optional[str] = ..., validated: _Optional[bool] = ..., usage: _Optional[_Union[Usage, _Mapping]] = ..., error: _Optional[_Union[InferenceError, _Mapping]] = ..., applied: _Optional[_Union[_gateway_pb2.AppliedSettings, _Mapping]] = ..., provider_calls_made: _Optional[int] = ..., spend_authorization: _Optional[_Union[SpendAuthorization, _Mapping]] = ..., recovery: _Optional[_Union[RecoveryReceipt, _Mapping]] = ..., billing_operation_id: _Optional[str] = ...) -> None: ...
+    cpu_worker: CPUWorkerReceipt
+    def __init__(self, value_json: _Optional[str] = ..., provider: _Optional[str] = ..., model: _Optional[str] = ..., validated: _Optional[bool] = ..., usage: _Optional[_Union[Usage, _Mapping]] = ..., error: _Optional[_Union[InferenceError, _Mapping]] = ..., applied: _Optional[_Union[_gateway_pb2.AppliedSettings, _Mapping]] = ..., provider_calls_made: _Optional[int] = ..., spend_authorization: _Optional[_Union[SpendAuthorization, _Mapping]] = ..., recovery: _Optional[_Union[RecoveryReceipt, _Mapping]] = ..., billing_operation_id: _Optional[str] = ..., cpu_worker: _Optional[_Union[CPUWorkerReceipt, _Mapping]] = ...) -> None: ...
 
 class RunBatchItem(_message.Message):
     __slots__ = ("source",)

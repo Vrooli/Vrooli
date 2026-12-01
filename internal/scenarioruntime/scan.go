@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+
+	"github.com/vrooli/vrooli/internal/sqliteutil"
 )
 
 const instanceSelectSQL = `
@@ -54,29 +56,29 @@ func scanInstance(row scanner) (Instance, error) {
 	if err != nil {
 		return Instance{}, mapRowErr(err)
 	}
-	parsedStartedAt, err := parseRequiredTime(startedAt)
+	parsedStartedAt, err := sqliteutil.ParseRequiredTime(startedAt)
 	if err != nil {
 		return Instance{}, fmt.Errorf("parse instance started_at: %w", err)
 	}
-	parsedUpdatedAt, err := parseRequiredTime(updatedAt)
+	parsedUpdatedAt, err := sqliteutil.ParseRequiredTime(updatedAt)
 	if err != nil {
 		return Instance{}, fmt.Errorf("parse instance updated_at: %w", err)
 	}
 	in.StartedAt = parsedStartedAt
 	in.UpdatedAt = parsedUpdatedAt
-	if in.LastHeartbeatAt, err = parseOptionalTime(lastHeartbeatAt); err != nil {
+	if in.LastHeartbeatAt, err = sqliteutil.ParseOptionalTime(lastHeartbeatAt); err != nil {
 		return Instance{}, fmt.Errorf("parse instance last_heartbeat_at: %w", err)
 	}
-	if in.HeartbeatDeadlineAt, err = parseOptionalTime(heartbeatDeadlineAt); err != nil {
+	if in.HeartbeatDeadlineAt, err = sqliteutil.ParseOptionalTime(heartbeatDeadlineAt); err != nil {
 		return Instance{}, fmt.Errorf("parse instance heartbeat_deadline_at: %w", err)
 	}
-	if in.StoppedAt, err = parseOptionalTime(stoppedAt); err != nil {
+	if in.StoppedAt, err = sqliteutil.ParseOptionalTime(stoppedAt); err != nil {
 		return Instance{}, fmt.Errorf("parse instance stopped_at: %w", err)
 	}
-	if in.SupervisedAt, err = parseOptionalTime(supervisedAt); err != nil {
+	if in.SupervisedAt, err = sqliteutil.ParseOptionalTime(supervisedAt); err != nil {
 		return Instance{}, fmt.Errorf("parse instance supervised_at: %w", err)
 	}
-	if in.LastReconciledAt, err = parseOptionalTime(lastReconciledAt); err != nil {
+	if in.LastReconciledAt, err = sqliteutil.ParseOptionalTime(lastReconciledAt); err != nil {
 		return Instance{}, fmt.Errorf("parse instance last_reconciled_at: %w", err)
 	}
 	in.OwnerPID = ptrInt(ownerPID)
@@ -100,22 +102,22 @@ func scanSupervisorSession(row scanner) (SupervisorSession, error) {
 	if err != nil {
 		return SupervisorSession{}, mapRowErr(err)
 	}
-	parsedStartedAt, err := parseRequiredTime(startedAt)
+	parsedStartedAt, err := sqliteutil.ParseRequiredTime(startedAt)
 	if err != nil {
 		return SupervisorSession{}, fmt.Errorf("parse supervisor started_at: %w", err)
 	}
-	parsedLastHeartbeatAt, err := parseRequiredTime(lastHeartbeatAt)
+	parsedLastHeartbeatAt, err := sqliteutil.ParseRequiredTime(lastHeartbeatAt)
 	if err != nil {
 		return SupervisorSession{}, fmt.Errorf("parse supervisor last_heartbeat_at: %w", err)
 	}
-	parsedHeartbeatDeadlineAt, err := parseRequiredTime(heartbeatDeadlineAt)
+	parsedHeartbeatDeadlineAt, err := sqliteutil.ParseRequiredTime(heartbeatDeadlineAt)
 	if err != nil {
 		return SupervisorSession{}, fmt.Errorf("parse supervisor heartbeat_deadline_at: %w", err)
 	}
 	session.StartedAt = parsedStartedAt
 	session.LastHeartbeatAt = parsedLastHeartbeatAt
 	session.HeartbeatDeadlineAt = parsedHeartbeatDeadlineAt
-	if session.StoppedAt, err = parseOptionalTime(stoppedAt); err != nil {
+	if session.StoppedAt, err = sqliteutil.ParseOptionalTime(stoppedAt); err != nil {
 		return SupervisorSession{}, fmt.Errorf("parse supervisor stopped_at: %w", err)
 	}
 	session.PID = ptrInt(pid)
@@ -170,29 +172,29 @@ func scanPortClaim(row scanner) (PortClaim, error) {
 	if err != nil {
 		return PortClaim{}, mapRowErr(err)
 	}
-	parsedCreatedAt, err := parseRequiredTime(createdAt)
+	parsedCreatedAt, err := sqliteutil.ParseRequiredTime(createdAt)
 	if err != nil {
 		return PortClaim{}, fmt.Errorf("parse claim created_at: %w", err)
 	}
-	parsedUpdatedAt, err := parseRequiredTime(updatedAt)
+	parsedUpdatedAt, err := sqliteutil.ParseRequiredTime(updatedAt)
 	if err != nil {
 		return PortClaim{}, fmt.Errorf("parse claim updated_at: %w", err)
 	}
 	claim.CreatedAt = parsedCreatedAt
 	claim.UpdatedAt = parsedUpdatedAt
-	if claim.ExpiresAt, err = parseOptionalTime(expiresAt); err != nil {
+	if claim.ExpiresAt, err = sqliteutil.ParseOptionalTime(expiresAt); err != nil {
 		return PortClaim{}, fmt.Errorf("parse claim expires_at: %w", err)
 	}
-	if claim.LastBoundAt, err = parseOptionalTime(lastBoundAt); err != nil {
+	if claim.LastBoundAt, err = sqliteutil.ParseOptionalTime(lastBoundAt); err != nil {
 		return PortClaim{}, fmt.Errorf("parse claim last_bound_at: %w", err)
 	}
-	if claim.LastListenerCheckAt, err = parseOptionalTime(lastListenerCheckAt); err != nil {
+	if claim.LastListenerCheckAt, err = sqliteutil.ParseOptionalTime(lastListenerCheckAt); err != nil {
 		return PortClaim{}, fmt.Errorf("parse claim last_listener_check_at: %w", err)
 	}
-	if claim.LastListenerSeenAt, err = parseOptionalTime(lastListenerSeenAt); err != nil {
+	if claim.LastListenerSeenAt, err = sqliteutil.ParseOptionalTime(lastListenerSeenAt); err != nil {
 		return PortClaim{}, fmt.Errorf("parse claim last_listener_seen_at: %w", err)
 	}
-	if claim.FirstUnboundAt, err = parseOptionalTime(firstUnboundAt); err != nil {
+	if claim.FirstUnboundAt, err = sqliteutil.ParseOptionalTime(firstUnboundAt); err != nil {
 		return PortClaim{}, fmt.Errorf("parse claim first_unbound_at: %w", err)
 	}
 	claim.ListenerPID = ptrInt(listenerPID)
@@ -227,7 +229,7 @@ func scanHealthSnapshot(row scanner) (HealthSnapshot, error) {
 		return HealthSnapshot{}, mapRowErr(err)
 	}
 	var parseErr error
-	if snapshot.CheckedAt, parseErr = parseOptionalTime(checkedAt); parseErr != nil {
+	if snapshot.CheckedAt, parseErr = sqliteutil.ParseOptionalTime(checkedAt); parseErr != nil {
 		return HealthSnapshot{}, fmt.Errorf("parse health checked_at: %w", parseErr)
 	}
 	snapshot.Readiness = ptrBool(readiness)
@@ -252,12 +254,12 @@ func scanProcessRef(row scanner) (ProcessRef, error) {
 	if err != nil {
 		return ProcessRef{}, mapRowErr(err)
 	}
-	parsedStartedAt, err := parseRequiredTime(startedAt)
+	parsedStartedAt, err := sqliteutil.ParseRequiredTime(startedAt)
 	if err != nil {
 		return ProcessRef{}, fmt.Errorf("parse process ref started_at: %w", err)
 	}
 	ref.StartedAt = parsedStartedAt
-	if ref.EndedAt, err = parseOptionalTime(endedAt); err != nil {
+	if ref.EndedAt, err = sqliteutil.ParseOptionalTime(endedAt); err != nil {
 		return ProcessRef{}, fmt.Errorf("parse process ref ended_at: %w", err)
 	}
 	ref.PID = ptrInt(pid)

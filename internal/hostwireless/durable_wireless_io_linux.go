@@ -19,6 +19,7 @@ func validJournalID(id string) bool {
 	data, err := hex.DecodeString(id)
 	return err == nil && len(data) == 16
 }
+
 func strictWirelessJSON(data []byte, v any) error {
 	d := json.NewDecoder(bytes.NewReader(data))
 	d.DisallowUnknownFields()
@@ -30,9 +31,11 @@ func strictWirelessJSON(data []byte, v any) error {
 	}
 	return nil
 }
+
 func (t *durableWireless) statePath(name string) string {
 	return path.Join(wirelessJournalDir, t.intent.ID, name)
 }
+
 func (t *durableWireless) check(point string) error {
 	if t.fault != nil {
 		return t.fault(point)
@@ -69,10 +72,12 @@ func (t *durableWireless) open(name string, flags int, mode uint32) (*os.File, e
 	}
 	return os.NewFile(uintptr(fd), name), nil
 }
+
 func (t *durableWireless) parent(name string) (*os.File, string, error) {
 	f, e := t.open(path.Dir(name), unix.O_RDONLY|unix.O_DIRECTORY, 0)
 	return f, path.Base(name), e
 }
+
 func (t *durableWireless) syncDir(name string) error {
 	if err := t.check("before-directory-sync:" + name); err != nil {
 		return err
@@ -86,6 +91,7 @@ func (t *durableWireless) syncDir(name string) error {
 	}
 	return t.check("after-directory-sync:" + name)
 }
+
 func (t *durableWireless) syncParents(name string) error {
 	for dir := path.Dir(name); ; dir = path.Dir(dir) {
 		if err := t.syncDir(dir); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -96,6 +102,7 @@ func (t *durableWireless) syncParents(name string) error {
 		}
 	}
 }
+
 func (t *durableWireless) mkdir(name string) error {
 	if t.readOnly {
 		return errors.New("wireless preview cannot create directories")
@@ -105,7 +112,7 @@ func (t *durableWireless) mkdir(name string) error {
 		return err
 	}
 	defer f.Close()
-	if err = unix.Mkdirat(int(f.Fd()), base, 0700); err != nil {
+	if err = unix.Mkdirat(int(f.Fd()), base, 0o700); err != nil {
 		return err
 	}
 	if err = t.check("after-mkdir:" + name); err != nil {
@@ -113,12 +120,13 @@ func (t *durableWireless) mkdir(name string) error {
 	}
 	return errors.Join(f.Sync(), t.syncDir(name))
 }
+
 func (t *durableWireless) makeStateDirs() error {
 	for _, dir := range []string{"var", "var/lib", "var/lib/vrooli", wirelessJournalDir} {
 		f, err := t.open(dir, unix.O_RDONLY|unix.O_DIRECTORY, 0)
 		if err == nil {
 			var st unix.Stat_t
-			if statErr := unix.Fstat(int(f.Fd()), &st); statErr != nil || st.Uid != uint32(os.Geteuid()) || st.Mode&022 != 0 || (dir == wirelessJournalDir && st.Mode&07777 != 0700) {
+			if statErr := unix.Fstat(int(f.Fd()), &st); statErr != nil || st.Uid != uint32(os.Geteuid()) || st.Mode&0o22 != 0 || (dir == wirelessJournalDir && st.Mode&0o7777 != 0o700) {
 				f.Close()
 				return errors.New("wireless state directory is not private")
 			}
@@ -144,7 +152,7 @@ func (t *durableWireless) qualifyStateDirs() error {
 		var st unix.Stat_t
 		err = unix.Fstat(int(f.Fd()), &st)
 		f.Close()
-		if err != nil || st.Uid != uint32(os.Geteuid()) || st.Mode&022 != 0 || (name == wirelessJournalDir && st.Mode&07777 != 0700) {
+		if err != nil || st.Uid != uint32(os.Geteuid()) || st.Mode&0o22 != 0 || (name == wirelessJournalDir && st.Mode&0o7777 != 0o700) {
 			return errors.New("untrusted wireless journal ancestor")
 		}
 	}
@@ -164,7 +172,7 @@ func (t *durableWireless) qualifyTransactionDir(id string) error {
 	if err = unix.Fstat(int(f.Fd()), &st); err != nil {
 		return err
 	}
-	if st.Uid != uint32(os.Geteuid()) || st.Mode&07777 != 0700 {
+	if st.Uid != uint32(os.Geteuid()) || st.Mode&0o7777 != 0o700 {
 		return errors.New("wireless transaction directory is not private")
 	}
 	return nil
@@ -180,7 +188,7 @@ func (t *durableWireless) readState(name string, limit int64) ([]byte, error) {
 	if err = unix.Fstat(int(f.Fd()), &st); err != nil {
 		return nil, err
 	}
-	if st.Mode&unix.S_IFMT != unix.S_IFREG || st.Uid != uint32(os.Geteuid()) || st.Mode&07777 != 0600 || st.Size > limit {
+	if st.Mode&unix.S_IFMT != unix.S_IFREG || st.Uid != uint32(os.Geteuid()) || st.Mode&0o7777 != 0o600 || st.Size > limit {
 		return nil, errors.New("wireless journal file is not a private bounded regular file")
 	}
 	data, err := io.ReadAll(io.LimitReader(f, limit+1))
@@ -189,6 +197,7 @@ func (t *durableWireless) readState(name string, limit int64) ([]byte, error) {
 	}
 	return data, err
 }
+
 func (t *durableWireless) read(name string, limit int64) ([]byte, error) {
 	f, e := t.open(name, unix.O_RDONLY|unix.O_NONBLOCK, 0)
 	if e != nil {
@@ -208,6 +217,7 @@ func (t *durableWireless) read(name string, limit int64) ([]byte, error) {
 	}
 	return b, e
 }
+
 func (t *durableWireless) identity(name string) (durableFileIdentity, error) {
 	f, e := t.open(name, unix.O_RDONLY|unix.O_NONBLOCK, 0)
 	if errors.Is(e, fs.ErrNotExist) {
@@ -228,7 +238,7 @@ func (t *durableWireless) identity(name string) (durableFileIdentity, error) {
 	if e != nil || len(b) > maxPreservedBytes {
 		return durableFileIdentity{}, errors.New("wireless target exceeds bounds")
 	}
-	return durableFileIdentity{SHA256: digest(b), Mode: st.Mode & 07777, UID: st.Uid, GID: st.Gid}, nil
+	return durableFileIdentity{SHA256: digest(b), Mode: st.Mode & 0o7777, UID: st.Uid, GID: st.Gid}, nil
 }
 
 // atomic publishes bytes from the trusted journal filesystem. Both parent
@@ -242,7 +252,7 @@ func (t *durableWireless) atomic(name string, data []byte, identity durableFileI
 		return err
 	}
 	temp := path.Join(wirelessJournalDir, "pending")
-	f, err := t.open(temp, unix.O_WRONLY|unix.O_CREAT|unix.O_TRUNC, 0600)
+	f, err := t.open(temp, unix.O_WRONLY|unix.O_CREAT|unix.O_TRUNC, 0o600)
 	if err != nil {
 		return err
 	}
@@ -300,15 +310,18 @@ func (t *durableWireless) atomic(name string, data []byte, identity durableFileI
 	}
 	return t.check("after-sync:" + name)
 }
+
 func (t *durableWireless) ownIdentity(mode uint32) durableFileIdentity {
 	return durableFileIdentity{Mode: mode, UID: uint32(os.Geteuid()), GID: uint32(os.Getegid())}
 }
+
 func (t *durableWireless) writeState(name string, data []byte) error {
 	if t.readOnly {
 		return errors.New("wireless preview cannot write journal state")
 	}
-	return t.atomic(name, data, t.ownIdentity(0600))
+	return t.atomic(name, data, t.ownIdentity(0o600))
 }
+
 func (t *durableWireless) setPhase(phase string) error {
 	if err := t.writeState(t.statePath("phase"), []byte(phase)); err != nil {
 		return err

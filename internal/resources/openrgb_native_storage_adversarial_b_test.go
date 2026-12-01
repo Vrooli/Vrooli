@@ -58,7 +58,7 @@ func TestAdversarialBNativeCustomRootMaterializationWritesOnlyFrozenTree(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := config.WritePrivateFileDurable(filepath.Join(root, "owner.json"), data, 0600, policy); err != nil {
+	if err := config.WritePrivateFileDurable(filepath.Join(root, "owner.json"), data, 0o600, policy); err != nil {
 		t.Fatal(err)
 	}
 	m.Runtime.StateDir = filepath.Join(root, "state")

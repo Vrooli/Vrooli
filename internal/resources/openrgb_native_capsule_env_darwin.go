@@ -4,8 +4,9 @@ package resources
 
 import (
 	"context"
-	platform "github.com/vrooli/platform-go"
 	"os"
+
+	platform "github.com/vrooli/platform-go"
 )
 
 // launchd can add metadata to the original environment. Reexec the already

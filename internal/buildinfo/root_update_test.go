@@ -143,7 +143,7 @@ func TestRootRefusalWithoutAReasonIsDiagnosedLocally(t *testing.T) {
 		}
 	}
 	err = diagnoseRootRefusal(home, candidate, "/source", "", "")
-	for _, want := range []string{"candidate changes the persistent-state contract", "serving cccccccccccc, candidate dddddddddddd", "per-owner state manifest", "Operator decision required", "make rebaseline", "make rebaseline-hub", "verified human", "/source", "Agents must not run the terminal confirmation"} {
+	for _, want := range []string{"candidate changes the persistent-state contract", "serving cccccccccccc, candidate dddddddddddd", "neither explains the difference", "Operator decision required", "make rebaseline", "make rebaseline-hub", "verified human", "/source", "Agents must not run the terminal confirmation"} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Fatalf("state-contract refusal does not say %q: %v", want, err)
 		}

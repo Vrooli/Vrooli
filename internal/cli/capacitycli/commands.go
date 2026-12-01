@@ -2,10 +2,8 @@ package capacitycli
 
 import (
 	"fmt"
-	"io"
 	"strconv"
 	"strings"
-	"time"
 
 	capacityapp "github.com/vrooli/vrooli/internal/app/capacity"
 	"github.com/vrooli/vrooli/internal/cli/clipolicy"
@@ -34,6 +32,7 @@ const (
 	CommandFootprint        CommandID = "footprint"
 	CommandFit              CommandID = "fit"
 	CommandPolicy           CommandID = "policy"
+	CommandMaintenance      CommandID = "maintenance"
 	CommandDiskReserve      CommandID = "disk-reserve"
 	CommandDiskHeartbeat    CommandID = "disk-heartbeat"
 	CommandDiskExtend       CommandID = "disk-extend"
@@ -79,6 +78,7 @@ func CommandSpecs() []commandtree.Spec[CommandID] {
 					{Name: "--floor", ValueName: "amount", Description: "Minimum amount: bytes/1GiB for memory; millicores for cpu (1000 = 1 core)"},
 					{Name: "--priority", ValueName: "tier", Description: "interactive|service|batch (default batch)"},
 					{Name: "--no-reclaim", Description: "Use only already-free capacity; never reclaim another owner's claim"},
+					{Name: "--require-admission", Description: "With --no-reclaim, record no claim when admission is refused"},
 					{Name: "--protected", Description: "Never preempt/degrade while active"},
 					{Name: "--yield-when-idle", Description: "When idle beyond grace, yield capacity to active work at/above idle_yield_floor"},
 					{Name: "--idle-grace", ValueName: "dur", Description: "Demand-reclaim warm-idle dwell before this claim can become cold-idle (e.g. 15m; default policy idle_grace)"},
@@ -236,6 +236,21 @@ func CommandSpecs() []commandtree.Spec[CommandID] {
 			Handler: CommandPolicy,
 		},
 		{
+			Name: string(CommandMaintenance), Summary: "Inspect or change the shared compute maintenance window", Group: groupPolicy,
+			Args: commandtree.ArgSchema{
+				Positionals: []commandtree.PositionalArg{{Name: "action", Description: "status|set|clear", Required: true}},
+				Options: []commandtree.OptionArg{
+					{Name: "--file", ValueName: "path", Description: "Override the installation maintenance file path."},
+					{Name: "--start", ValueName: "RFC3339", Description: "Inclusive start time for set"},
+					{Name: "--end", ValueName: "RFC3339", Description: "Exclusive end time for set"},
+					{Name: "--allow-interactive", Description: "Pause deferred work while permitting interactive jobs"},
+					{Name: "--unload-idle", ValueName: "resource=model", Repeatable: true, Description: "Release a named model as soon as its owner verifies it is idle"},
+					commandtree.JSONOption(),
+				},
+			},
+			Handler: CommandMaintenance,
+		},
+		{
 			Name: string(CommandDiskReserve), Summary: "Atomically reserve a multi-filesystem disk job from a JSON request file", Group: groupClaims,
 			Args: commandtree.ArgSchema{Options: []commandtree.OptionArg{{Name: "--request-file", ValueName: "path", Description: "JSON DiskJobRequest file"}, {Name: "--lease-file", ValueName: "path", Description: "Private 0600 file for lease credential"}, commandtree.JSONOption()}}, Handler: CommandDiskReserve,
 		},
@@ -253,7 +268,7 @@ func CommandSpecs() []commandtree.Spec[CommandID] {
 		},
 		{
 			Name: string(CommandDiskList), Summary: "List durable disk jobs or refresh leased-filesystem headroom", Group: groupObserve,
-			Args: commandtree.ArgSchema{Options: []commandtree.OptionArg{{Name: "--active", Description: "Only active disk jobs"}, {Name: "--observe", Description: "Refresh aggregate headroom for every filesystem with an active disk lease; observational only, not an admission"}, commandtree.JSONOption()}}, Handler: CommandDiskList,
+			Args: commandtree.ArgSchema{Options: []commandtree.OptionArg{{Name: "--active", Description: "Only active disk jobs; first closes jobs whose producer exited past its heartbeat deadline (reconciled, cleanup unverified)"}, {Name: "--observe", Description: "Refresh aggregate headroom for every filesystem with an active disk lease; observational only, not an admission"}, commandtree.JSONOption()}}, Handler: CommandDiskList,
 		},
 		{
 			Name: string(CommandDiskReservations), Summary: "List legacy single-path disk reservation receipts", Group: groupObserve,
@@ -261,7 +276,7 @@ func CommandSpecs() []commandtree.Spec[CommandID] {
 		},
 		{
 			Name: string(CommandDiskReconcile), Summary: "Release a stale disk job after process stop and cleanup verification", Group: groupObserve,
-			Args: commandtree.ArgSchema{Options: []commandtree.OptionArg{{Name: "--lease-id", ValueName: "id", Description: "Disk job lease id"}, {Name: "--process-stopped", Description: "Assert the owner process was stopped"}, {Name: "--cleanup-verified", Description: "Assert the owner paths were reconciled"}, commandtree.JSONOption()}}, Handler: CommandDiskReconcile,
+			Args: commandtree.ArgSchema{Options: []commandtree.OptionArg{{Name: "--lease-id", ValueName: "id", Description: "Disk job lease id"}, {Name: "--process-stopped", Description: "Assert the owner process was stopped"}, {Name: "--cleanup-verified", Description: "Assert the owner paths were reconciled"}, {Name: "--legacy-reservation", Description: "--lease-id names a legacy single-path reservation (no recorded process: the assertions are the only evidence)"}, commandtree.JSONOption()}}, Handler: CommandDiskReconcile,
 		},
 		{
 			Name: string(CommandDiskObserve), Summary: "Observe free bytes and safe additional lease headroom", Group: groupObserve,
@@ -273,7 +288,7 @@ func CommandSpecs() []commandtree.Spec[CommandID] {
 		},
 		{
 			Name: string(CommandResidency), Summary: "Persist or replay owner-measured model residency transitions", Group: groupObserve,
-			Args: commandtree.ArgSchema{Positionals: []commandtree.PositionalArg{{Name: "action", Description: "begin|complete|reconcile|recover|get|history|release"}}, Options: []commandtree.OptionArg{{Name: "--request-file", ValueName: "path", Description: "Owner-authored transition JSON for begin/complete/reconcile/recover; exact owner/claim/model release JSON for release"}, {Name: "--transition-id", ValueName: "id", Description: "Exact transition identity for get/history"}, commandtree.JSONOption()}}, Handler: CommandResidency,
+			Args: commandtree.ArgSchema{Positionals: []commandtree.PositionalArg{{Name: "action", Description: "begin|complete|reconcile|recover|get|history|open|release"}}, Options: []commandtree.OptionArg{{Name: "--request-file", ValueName: "path", Description: "Owner-authored transition JSON for begin/complete/reconcile/recover; exact owner/claim/model release JSON for release"}, {Name: "--transition-id", ValueName: "id", Description: "Exact transition identity for get/history"}, {Name: "--owner", ValueName: "id", Description: "Resource owner for read-only open transition lookup"}, commandtree.JSONOption()}}, Handler: CommandResidency,
 		},
 	}
 }
@@ -369,21 +384,22 @@ func ParseClaimRequest(args []string) (capacityapp.ClaimRequest, error) {
 		return capacityapp.ClaimRequest{}, err
 	}
 	return capacityapp.ClaimRequest{
-		OwnerKind:      parsed.FlagValue("--owner-kind"),
-		OwnerID:        parsed.FlagValue("--owner-id"),
-		InstanceID:     parsed.FlagValue("--instance-id"),
-		ResourceKind:   parsed.FlagValue("--resource-kind"),
-		GPUIndex:       gpuIndex,
-		PreferredBytes: preferred,
-		FloorBytes:     floor,
-		PriorityTier:   parsed.FlagValue("--priority"),
-		NoReclaim:      parsed.HasFlag("--no-reclaim"),
-		Protected:      parsed.HasFlag("--protected"),
-		YieldWhenIdle:  parsed.HasFlag("--yield-when-idle"),
-		IdleUnloadTTL:  idleUnloadTTL,
-		IdleGrace:      idleGrace,
-		ProfileJSON:    parsed.FlagValue("--profile"),
-		TTL:            ttl,
+		OwnerKind:        parsed.FlagValue("--owner-kind"),
+		OwnerID:          parsed.FlagValue("--owner-id"),
+		InstanceID:       parsed.FlagValue("--instance-id"),
+		ResourceKind:     parsed.FlagValue("--resource-kind"),
+		GPUIndex:         gpuIndex,
+		PreferredBytes:   preferred,
+		FloorBytes:       floor,
+		PriorityTier:     parsed.FlagValue("--priority"),
+		NoReclaim:        parsed.HasFlag("--no-reclaim"),
+		RequireAdmission: parsed.HasFlag("--require-admission"),
+		Protected:        parsed.HasFlag("--protected"),
+		YieldWhenIdle:    parsed.HasFlag("--yield-when-idle"),
+		IdleUnloadTTL:    idleUnloadTTL,
+		IdleGrace:        idleGrace,
+		ProfileJSON:      parsed.FlagValue("--profile"),
+		TTL:              ttl,
 	}, nil
 }
 
@@ -457,162 +473,4 @@ func ParseRefRequest(id CommandID, command string, args []string) (capacityapp.R
 		ref.TTL = d
 	}
 	return ref, nil
-}
-
-// ParseListRequest parses `vrooli capacity list`.
-func ParseListRequest(args []string) (capacityapp.ListRequest, error) {
-	parsed, err := parse(CommandList, "vrooli capacity list", args)
-	if err != nil {
-		return capacityapp.ListRequest{}, err
-	}
-	return capacityapp.ListRequest{
-		OwnerID:    parsed.FlagValue("--owner"),
-		ActiveOnly: parsed.HasFlag("--active"),
-		AllHistory: parsed.HasFlag("--all"),
-	}, nil
-}
-
-func ParsePlacementRequest(args []string) error {
-	_, err := parse(CommandPlacement, "vrooli capacity placement", args)
-	return err
-}
-
-// ParseSweepRequest validates `vrooli capacity sweep` (only --json/help).
-func ParseSweepRequest(args []string) error {
-	_, err := parse(CommandSweep, "vrooli capacity sweep", args)
-	return err
-}
-
-// ParseGCRequest validates `vrooli capacity gc` (only --json/help).
-func ParseGCRequest(args []string) error {
-	_, err := parse(CommandGC, "vrooli capacity gc", args)
-	return err
-}
-
-// ParseRecommendRequest parses `vrooli capacity recommend [--owner X]`.
-func ParseRecommendRequest(args []string) (capacityapp.RecommendRequest, error) {
-	parsed, err := parse(CommandRecommend, "vrooli capacity recommend", args)
-	if err != nil {
-		return capacityapp.RecommendRequest{}, err
-	}
-	return capacityapp.RecommendRequest{OwnerID: parsed.FlagValue("--owner")}, nil
-}
-
-// PolicyArgs is the parsed policy action.
-type PolicyArgs struct {
-	Action string
-	Key    string
-	Value  string
-}
-
-// ParsePolicyRequest parses `vrooli capacity policy {get,set} <key> [value]`.
-func ParsePolicyRequest(args []string) (PolicyArgs, error) {
-	parsed, err := parse(CommandPolicy, "vrooli capacity policy", args)
-	if err != nil {
-		return PolicyArgs{}, err
-	}
-	pos := parsed.Positionals
-	if len(pos) == 0 {
-		return PolicyArgs{}, fmt.Errorf("policy requires an action: get|set")
-	}
-	out := PolicyArgs{Action: pos[0]}
-	switch out.Action {
-	case "get":
-		if len(pos) > 1 {
-			out.Key = pos[1]
-		}
-	case "set":
-		if len(pos) < commandsParameterA {
-			return PolicyArgs{}, fmt.Errorf("policy set requires <key> <value>")
-		}
-		out.Key = pos[1]
-		out.Value = strings.Join(pos[2:], " ")
-	default:
-		return PolicyArgs{}, fmt.Errorf("unknown policy action %q (want get|set)", out.Action)
-	}
-	return out, nil
-}
-
-func parseTTL(raw string) (time.Duration, error) {
-	if raw == "" {
-		return 0, nil
-	}
-	d, err := time.ParseDuration(raw)
-	if err != nil {
-		return 0, fmt.Errorf("invalid --ttl %q: %w", raw, err)
-	}
-	return d, nil
-}
-
-func parseOptionalInt(raw string) (*int, error) {
-	if strings.TrimSpace(raw) == "" {
-		return nil, nil
-	}
-	n, err := strconv.Atoi(strings.TrimSpace(raw))
-	if err != nil {
-		return nil, fmt.Errorf("invalid integer %q: %w", raw, err)
-	}
-	return &n, nil
-}
-
-// parseBytes accepts a raw byte count or a human suffix (KiB/MiB/GiB/TiB and
-// their decimal KB/MB/GB/TB forms). An empty string is 0.
-func parseBytes(raw string) (int64, error) {
-	s := strings.TrimSpace(raw)
-	if s == "" {
-		return 0, nil
-	}
-	if n, err := strconv.ParseInt(s, 10, 64); err == nil {
-		return n, nil
-	}
-	upper := strings.ToUpper(s)
-	multipliers := []struct {
-		suffix string
-		mult   int64
-	}{
-		{"TIB", 1 << 40},
-		{"GIB", 1 << 30},
-		{"MIB", 1 << 20},
-		{"KIB", 1 << 10},
-		{"TB", 1e12},
-		{"GB", 1e9},
-		{"MB", 1e6},
-		{"KB", 1e3},
-		{"B", 1},
-	}
-	for _, m := range multipliers {
-		if strings.HasSuffix(upper, m.suffix) {
-			numPart := strings.TrimSpace(upper[:len(upper)-len(m.suffix)])
-			f, err := strconv.ParseFloat(numPart, 64)
-			if err != nil {
-				return 0, fmt.Errorf("invalid byte amount %q: %w", raw, err)
-			}
-			return int64(f * float64(m.mult)), nil
-		}
-	}
-	return 0, fmt.Errorf("invalid byte amount %q", raw)
-}
-
-func commandSpec(id CommandID) commandtree.Spec[CommandID] {
-	for _, spec := range CommandSpecs() {
-		if spec.Handler == id {
-			return spec
-		}
-	}
-	panic("unknown capacity command spec: " + string(id))
-}
-
-func commandHelpText(id CommandID) string {
-	spec := commandSpec(id)
-	return commandtree.SpecHelpText("", "vrooli capacity "+spec.Name, spec)
-}
-
-// RenderCommandHelp renders `vrooli capacity` group help.
-func RenderCommandHelp(w io.Writer) {
-	commandtree.RenderHelp(w, commandtree.Help{
-		Title:        "Vrooli Capacity Broker Commands",
-		Description:  "Host resource claim/lease arbitration (GPU VRAM, RAM, CPU). Resources, scenarios, and the lifecycle claim against a contention-aware ledger; idleness is reported by the work-owner, never inferred. Amounts use bytes for memory and millicores for CPU (4000 = 4 cores).",
-		Usage:        "vrooli capacity <subcommand> [options]",
-		DefaultGroup: groupClaims,
-	}, CommandSpecs())
 }

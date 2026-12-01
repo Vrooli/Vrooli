@@ -21,7 +21,6 @@ import (
 	"github.com/vrooli/vrooli/internal/project"
 	"github.com/vrooli/vrooli/internal/repocontractmeta"
 	"github.com/vrooli/vrooli/internal/resources"
-	"github.com/vrooli/vrooli/internal/shell"
 	"github.com/vrooli/vrooli/internal/vroolierr"
 	cliv1connect "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1/cliv1connect"
 )
@@ -191,15 +190,11 @@ type ioDiscard struct{}
 func (ioDiscard) Write(p []byte) (int, error) { return len(p), nil }
 
 func defaultLookPath(name string) (string, error) {
-	return shell.LookPath(name)
+	return DefaultLookPath(name)
 }
 
 func defaultCommandOutput(ctx context.Context, name string, args ...string) ([]byte, error) {
-	return shell.Output(shell.Spec{
-		Context: ctx,
-		Name:    name,
-		Args:    args,
-	})
+	return DefaultCommandOutput(ctx, name, args...)
 }
 
 func (a *App) maintenanceController() *maintenance.Controller {

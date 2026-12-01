@@ -3,12 +3,16 @@ package resources
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	platform "github.com/vrooli/platform-go"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
@@ -148,9 +152,12 @@ func TestCompanionScopeRecoveryRequiresOneValidOwnerAndRetirementRemovesPID(t *t
 	}
 }
 
-func TestManagedServiceSupervisorPlacesStartedProcess(t *testing.T) {
-	if testing.Short() {
-		t.Skip("uses a helper process")
+// Placement must precede the artifact's execution: a launcher that forks or
+// re-executes itself at once (rootlesskit) would otherwise leave its children
+// in the caller's scope while only the root pid moved (2026-11-22 Ollama).
+func TestManagedServiceSupervisorPlacesProcessBeforeItExecutes(t *testing.T) {
+	if testing.Short() || runtime.GOOS != "linux" {
+		t.Skip("uses a helper process; only Linux has a scope to place into")
 	}
 	dir := t.TempDir()
 	artifactPath := os.Args[0]
@@ -161,18 +168,39 @@ func TestManagedServiceSupervisorPlacesStartedProcess(t *testing.T) {
 	sum := sha256.Sum256(body)
 	artifact := resourcedeployment.ServiceArtifact{Path: "fixture", Version: "1.0.0", SHA256: fmt.Sprintf("%x", sum)}
 	supervisor := newManagedServiceSupervisor(filepath.Join(dir, "state.json"), filepath.Join(dir, "service.log"))
+	executed := filepath.Join(dir, "executed")
 	var placed int
 	supervisor.place = func(pid int) error {
 		placed = pid
+		time.Sleep(200 * time.Millisecond) // a running artifact would have started by now
+		if _, err := os.Stat(executed); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("artifact executed before placement: %v", err)
+		}
 		return nil
 	}
-	state, err := supervisor.Start(artifactPath, artifact, []string{"-test.run=TestManagedServiceFixtureProcess", "--"}, append(os.Environ(), "VROOLI_MANAGED_SERVICE_FIXTURE=1"), dir, nil)
+	env := append(os.Environ(), "VROOLI_MANAGED_SERVICE_FIXTURE=1", "VROOLI_MANAGED_SERVICE_FIXTURE_EXECUTED="+executed)
+	state, err := supervisor.Start(artifactPath, artifact, []string{"-test.run=^TestManagedServiceFixtureProcess$", "--"}, env, dir, nil)
 	if err != nil {
 		t.Fatalf("Start() error = %v", err)
 	}
 	defer func() { _ = supervisor.forceStop(state.PID) }()
 	if placed != state.PID {
 		t.Fatalf("place saw pid %d, want started pid %d", placed, state.PID)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		data, err := os.ReadFile(executed)
+		if err == nil && string(data) == strconv.Itoa(state.PID) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("released artifact never executed as pid %d: %q %v", state.PID, data, err)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	executable, err := platform.ProcessExecutablePath(state.PID)
+	if err != nil || filepath.Clean(strings.TrimSuffix(executable, " (deleted)")) != filepath.Clean(artifactPath) {
+		t.Fatalf("supervised pid runs %q (%v), want the artifact %q", executable, err, artifactPath)
 	}
 }
 
@@ -202,5 +230,67 @@ func TestManagedServiceSupervisorPlacementFailureIsNotFatal(t *testing.T) {
 	}
 	if !strings.Contains(string(log), "not placed in its own scope") {
 		t.Fatalf("service log %q does not record the placement warning", string(log))
+	}
+}
+
+// Reproduces the second-restart outage of 2026-11-21: the restart retired an
+// edge whose executable had been replaced, but its scope still listed the
+// edge's last `vrooli capacity` report child and the exited edge PID. Recovery
+// read that inventory as a foreign owner and refused to launch a new edge.
+func TestCompanionScopeIgnoresChildrenAndExitedProcessesOfARetiredEdge(t *testing.T) {
+	bin := "/operator/bin/resource-ollama"
+	c := ResourceCompanion{Name: "activity-edge", Command: "resource-ollama", Args: []string{"activity-edge"}}
+	socket := "/runtime/processes/resources/ollama/activity-edge.control.sock"
+	type proc struct {
+		executable, command string
+		gone                bool
+		err                 error
+	}
+	inventory := map[int]proc{
+		100: {gone: true}, // the retired edge, still listed by the cgroup
+		200: {executable: "/operator/bin/vrooli", command: "/operator/bin/vrooli capacity report --resource ollama --state idle"},
+		300: {executable: bin + " (deleted)", command: bin + " capacity heartbeat"},
+	}
+	inspect := func(pid int) (string, string, bool, error) {
+		p := inventory[pid]
+		return p.executable, p.command, p.gone, p.err
+	}
+	got, err := companionScopeCandidates([]int{100, 200, 300}, bin, c, inspect)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("retired edge scope candidates = %v, %v; want none so a new edge launches", got, err)
+	}
+
+	// A live edge is still found next to the leftovers, including one running
+	// a replaced executable or the wrong arguments, so recovery stays strict.
+	inventory[400] = proc{executable: bin + " (deleted)", command: bin + " activity-edge --control-socket " + socket}
+	inventory[500] = proc{executable: "/elsewhere/resource-ollama", command: "/elsewhere/resource-ollama activity-edge --parent-pid 9"}
+	got, err = companionScopeCandidates([]int{100, 200, 300, 400, 500}, bin, c, inspect)
+	if err != nil || fmt.Sprint(got) != "[400 500]" {
+		t.Fatalf("live edge candidates = %v, %v; want [400 500]", got, err)
+	}
+	if _, err := uniqueCompanionScopePID(got); err == nil {
+		t.Fatal("two edge-shaped processes must refuse recovery")
+	}
+
+	inventory[600] = proc{err: fmt.Errorf("permission denied")}
+	if _, err := companionScopeCandidates([]int{600}, bin, c, inspect); err == nil {
+		t.Fatal("an unreadable live process must refuse recovery, not be skipped")
+	}
+}
+
+func TestInspectScopedProcessReportsAnExitedProcessAsGone(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("reads /proc")
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^$")
+	if err := cmd.Run(); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, gone, err := inspectScopedProcess(cmd.Process.Pid); !gone || err != nil {
+		t.Fatalf("exited pid gone=%t err=%v; want gone", gone, err)
+	}
+	executable, command, gone, err := inspectScopedProcess(os.Getpid())
+	if gone || err != nil || executable == "" || command == "" {
+		t.Fatalf("live pid = %q %q gone=%t err=%v", executable, command, gone, err)
 	}
 }

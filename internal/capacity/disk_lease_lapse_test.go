@@ -3,6 +3,7 @@ package capacity
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -186,5 +187,43 @@ func TestLapsedLegacyReservationExpiresAndCannotBeHeartbeated(t *testing.T) {
 	}
 	if !f.admits() {
 		t.Fatal("lapsed legacy reservation still blocks admission")
+	}
+}
+
+func TestReattachLapsedReceiptIsCleanupOnly(t *testing.T) {
+	for _, swept := range []bool{false, true} {
+		t.Run(fmt.Sprintf("swept=%t", swept), func(t *testing.T) {
+			f := newLapseFixture(t)
+			job, _ := f.reserve("owner")
+			f.clock.Advance(diskReservationTTL + time.Second)
+			if swept {
+				if _, err := f.store.SettleLapsedDiskLeases(f.ctx); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, _, err := f.store.ReattachDiskJob(f.ctx, "owner", "job", job.ID); err == nil {
+				t.Fatal("reattached from a live producer")
+			}
+			if _, err := f.store.db.ExecContext(f.ctx, `UPDATE capacity_disk_jobs SET process_id=?,process_start=? WHERE job_lease_id=?`, 2147483647, "gone", job.ID); err != nil {
+				t.Fatal(err)
+			}
+			if _, _, err := f.store.ReattachDiskJob(f.ctx, "owner", "job", job.ID); !errors.Is(err, ErrDiskLeaseLapsed) {
+				t.Fatalf("ordinary reattach revived lapsed reservation: %v", err)
+			}
+			recovered, capability, err := f.store.ReattachDiskJobForCleanup(f.ctx, "owner", "job", job.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if recovered.Status != "reconciled" || recovered.CleanupVerified {
+				t.Fatalf("unexpected recovered receipt %+v", recovered)
+			}
+			if err := f.store.HeartbeatDiskJob(f.ctx, job.ID, capability, recovered.ProcessID, recovered.ProcessStart); !errors.Is(err, ErrDiskLeaseLapsed) {
+				t.Fatalf("lapsed lease allowed heartbeat: %v", err)
+			}
+			done, err := f.store.CompleteDiskJob(f.ctx, job.ID, capability, recovered.ProcessID, recovered.ProcessStart)
+			if err != nil || done.Status != "completed" || !done.CleanupVerified {
+				t.Fatalf("complete=%+v err=%v", done, err)
+			}
+		})
 	}
 }

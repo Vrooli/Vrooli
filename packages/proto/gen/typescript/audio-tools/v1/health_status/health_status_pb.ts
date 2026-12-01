@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file audio-tools/v1/health_status/health_status.proto.
  */
 export const file_audio_tools_v1_health_status_health_status: GenFile = /*@__PURE__*/
-  fileDesc("CjBhdWRpby10b29scy92MS9oZWFsdGhfc3RhdHVzL2hlYWx0aF9zdGF0dXMucHJvdG8SI3Zyb29saS5hdWRpb190b29scy52MS5oZWFsdGhfc3RhdHVzItwBChBDYXBhYmlsaXR5SGVhbHRoEkEKCmNhcGFiaWxpdHkYASABKA4yLS52cm9vbGkuYXVkaW9fdG9vbHMudjEuZGlhZ25vc3RpY3MuQ2FwYWJpbGl0eRI/Cglwcm92aWRlcnMYAiADKAsyLC52cm9vbGkuYXVkaW9fdG9vbHMudjEuc2hhcmVkLlByb3ZpZGVySGVhbHRoEkQKD2VmZmVjdGl2ZV9zdGF0ZRgDIAEoDjIrLnZyb29saS5hdWRpb190b29scy52MS5zaGFyZWQuUHJvdmlkZXJTdGF0ZSIaChhHZXRQcm92aWRlckhlYWx0aFJlcXVlc3QimQEKGUdldFByb3ZpZGVySGVhbHRoUmVzcG9uc2USSwoMY2FwYWJpbGl0aWVzGAEgAygLMjUudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmhlYWx0aF9zdGF0dXMuQ2FwYWJpbGl0eUhlYWx0aBIUCgxnZW5lcmF0ZWRfYXQYAiABKAkSGQoRY2FjaGVfdHRsX3NlY29uZHMYAyABKAUiHgocUmVmcmVzaFByb3ZpZGVySGVhbHRoUmVxdWVzdCKdAQodUmVmcmVzaFByb3ZpZGVySGVhbHRoUmVzcG9uc2USSwoMY2FwYWJpbGl0aWVzGAEgAygLMjUudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmhlYWx0aF9zdGF0dXMuQ2FwYWJpbGl0eUhlYWx0aBIUCgxnZW5lcmF0ZWRfYXQYAiABKAkSGQoRY2FjaGVfdHRsX3NlY29uZHMYAyABKAUiHQobU3RyZWFtUHJvdmlkZXJIZWFsdGhSZXF1ZXN0IngKE1Byb3ZpZGVySGVhbHRoRXZlbnQSFAoMZ2VuZXJhdGVkX2F0GAEgASgJEksKDGNhcGFiaWxpdGllcxgCIAMoCzI1LnZyb29saS5hdWRpb190b29scy52MS5oZWFsdGhfc3RhdHVzLkNhcGFiaWxpdHlIZWFsdGgy4gMKE0hlYWx0aFN0YXR1c1NlcnZpY2USkgEKEUdldFByb3ZpZGVySGVhbHRoEj0udnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmhlYWx0aF9zdGF0dXMuR2V0UHJvdmlkZXJIZWFsdGhSZXF1ZXN0Gj4udnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmhlYWx0aF9zdGF0dXMuR2V0UHJvdmlkZXJIZWFsdGhSZXNwb25zZRKeAQoVUmVmcmVzaFByb3ZpZGVySGVhbHRoEkEudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmhlYWx0aF9zdGF0dXMuUmVmcmVzaFByb3ZpZGVySGVhbHRoUmVxdWVzdBpCLnZyb29saS5hdWRpb190b29scy52MS5oZWFsdGhfc3RhdHVzLlJlZnJlc2hQcm92aWRlckhlYWx0aFJlc3BvbnNlEpQBChRTdHJlYW1Qcm92aWRlckhlYWx0aBJALnZyb29saS5hdWRpb190b29scy52MS5oZWFsdGhfc3RhdHVzLlN0cmVhbVByb3ZpZGVySGVhbHRoUmVxdWVzdBo4LnZyb29saS5hdWRpb190b29scy52MS5oZWFsdGhfc3RhdHVzLlByb3ZpZGVySGVhbHRoRXZlbnQwAUJeWlxnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL2F1ZGlvLXRvb2xzL3YxL2hlYWx0aF9zdGF0dXM7aGVhbHRoX3N0YXR1c192MWIGcHJvdG8z", [file_audio_tools_v1_common_common, file_audio_tools_v1_diagnostics_diagnostics, file_audio_tools_v1_shared_shared]);
+  fileDesc("CjBhdWRpby10b29scy92MS9oZWFsdGhfc3RhdHVzL2hlYWx0aF9zdGF0dXMucHJvdG8SI3Zyb29saS5hdWRpb190b29scy52MS5oZWFsdGhfc3RhdHVzIo0EChBDYXBhYmlsaXR5SGVhbHRoEkEKCmNhcGFiaWxpdHkYASABKA4yLS52cm9vbGkuYXVkaW9fdG9vbHMudjEuZGlhZ25vc3RpY3MuQ2FwYWJpbGl0eRI/Cglwcm92aWRlcnMYAiADKAsyLC52cm9vbGkuYXVkaW9fdG9vbHMudjEuc2hhcmVkLlByb3ZpZGVySGVhbHRoEkQKD2VmZmVjdGl2ZV9zdGF0ZRgDIAEoDjIrLnZyb29saS5hdWRpb190b29scy52MS5zaGFyZWQuUHJvdmlkZXJTdGF0ZRJmChFwcm92aWRlcl9mZWF0dXJlcxgEIAMoCzJLLnZyb29saS5hdWRpb190b29scy52MS5oZWFsdGhfc3RhdHVzLkNhcGFiaWxpdHlIZWFsdGguUHJvdmlkZXJGZWF0dXJlc0VudHJ5ElcKEGRpY3RhdGlvbl9zdHJlYW0YBSABKAsyPS52cm9vbGkuYXVkaW9fdG9vbHMudjEuaGVhbHRoX3N0YXR1cy5EaWN0YXRpb25TdHJlYW1SZWFkaW5lc3MabgoVUHJvdmlkZXJGZWF0dXJlc0VudHJ5EgsKA2tleRgBIAEoCRJECgV2YWx1ZRgCIAEoCzI1LnZyb29saS5hdWRpb190b29scy52MS5oZWFsdGhfc3RhdHVzLlByb3ZpZGVyRmVhdHVyZXM6AjgBIj4KEFByb3ZpZGVyRmVhdHVyZXMSEAoIZmVhdHVyZXMYASADKAkSGAoQb3BlcmF0b3JfY29tbWFuZBgCIAEoCSKVAQoYRGljdGF0aW9uU3RyZWFtUmVhZGluZXNzEjoKBXN0YXRlGAEgASgOMisudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLnNoYXJlZC5Qcm92aWRlclN0YXRlEhMKC3Byb3ZpZGVyX2lkGAIgASgJEg4KBnJlYXNvbhgDIAEoCRIYChBvcGVyYXRvcl9jb21tYW5kGAQgASgJIhoKGEdldFByb3ZpZGVySGVhbHRoUmVxdWVzdCKZAQoZR2V0UHJvdmlkZXJIZWFsdGhSZXNwb25zZRJLCgxjYXBhYmlsaXRpZXMYASADKAsyNS52cm9vbGkuYXVkaW9fdG9vbHMudjEuaGVhbHRoX3N0YXR1cy5DYXBhYmlsaXR5SGVhbHRoEhQKDGdlbmVyYXRlZF9hdBgCIAEoCRIZChFjYWNoZV90dGxfc2Vjb25kcxgDIAEoBSIeChxSZWZyZXNoUHJvdmlkZXJIZWFsdGhSZXF1ZXN0Ip0BCh1SZWZyZXNoUHJvdmlkZXJIZWFsdGhSZXNwb25zZRJLCgxjYXBhYmlsaXRpZXMYASADKAsyNS52cm9vbGkuYXVkaW9fdG9vbHMudjEuaGVhbHRoX3N0YXR1cy5DYXBhYmlsaXR5SGVhbHRoEhQKDGdlbmVyYXRlZF9hdBgCIAEoCRIZChFjYWNoZV90dGxfc2Vjb25kcxgDIAEoBSIdChtTdHJlYW1Qcm92aWRlckhlYWx0aFJlcXVlc3QieAoTUHJvdmlkZXJIZWFsdGhFdmVudBIUCgxnZW5lcmF0ZWRfYXQYASABKAkSSwoMY2FwYWJpbGl0aWVzGAIgAygLMjUudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmhlYWx0aF9zdGF0dXMuQ2FwYWJpbGl0eUhlYWx0aDLiAwoTSGVhbHRoU3RhdHVzU2VydmljZRKSAQoRR2V0UHJvdmlkZXJIZWFsdGgSPS52cm9vbGkuYXVkaW9fdG9vbHMudjEuaGVhbHRoX3N0YXR1cy5HZXRQcm92aWRlckhlYWx0aFJlcXVlc3QaPi52cm9vbGkuYXVkaW9fdG9vbHMudjEuaGVhbHRoX3N0YXR1cy5HZXRQcm92aWRlckhlYWx0aFJlc3BvbnNlEp4BChVSZWZyZXNoUHJvdmlkZXJIZWFsdGgSQS52cm9vbGkuYXVkaW9fdG9vbHMudjEuaGVhbHRoX3N0YXR1cy5SZWZyZXNoUHJvdmlkZXJIZWFsdGhSZXF1ZXN0GkIudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmhlYWx0aF9zdGF0dXMuUmVmcmVzaFByb3ZpZGVySGVhbHRoUmVzcG9uc2USlAEKFFN0cmVhbVByb3ZpZGVySGVhbHRoEkAudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmhlYWx0aF9zdGF0dXMuU3RyZWFtUHJvdmlkZXJIZWFsdGhSZXF1ZXN0GjgudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmhlYWx0aF9zdGF0dXMuUHJvdmlkZXJIZWFsdGhFdmVudDABQl5aXGdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vYXVkaW8tdG9vbHMvdjEvaGVhbHRoX3N0YXR1cztoZWFsdGhfc3RhdHVzX3YxYgZwcm90bzM", [file_audio_tools_v1_common_common, file_audio_tools_v1_diagnostics_diagnostics, file_audio_tools_v1_shared_shared]);
 
 /**
  * State is the per-provider availability flag. UNKNOWN means no checker
@@ -36,12 +36,27 @@ export type CapabilityHealth = Message<"vrooli.audio_tools.v1.health_status.Capa
   providers: ProviderHealth[];
 
   /**
-   * Effective rollup: AVAILABLE if any provider AVAILABLE, else
-   * UNAVAILABLE if any UNAVAILABLE, else UNKNOWN.
+   * Server-side rollup. On-device browser providers remain visible in
+   * providers. Speaker verification does not make STT serviceable.
    *
    * @generated from field: vrooli.audio_tools.v1.shared.ProviderState effective_state = 3;
    */
   effectiveState: ProviderState;
+
+  /**
+   * Provider health and its catalog declarations come from the same snapshot.
+   *
+   * @generated from field: map<string, vrooli.audio_tools.v1.health_status.ProviderFeatures> provider_features = 4;
+   */
+  providerFeatures: { [key: string]: ProviderFeatures };
+
+  /**
+   * Readiness of the default browser dictation stream on this server, using
+   * the configured engine and strategy. Present only on the STT capability.
+   *
+   * @generated from field: vrooli.audio_tools.v1.health_status.DictationStreamReadiness dictation_stream = 5;
+   */
+  dictationStream?: DictationStreamReadiness | undefined;
 };
 
 /**
@@ -50,6 +65,60 @@ export type CapabilityHealth = Message<"vrooli.audio_tools.v1.health_status.Capa
  */
 export const CapabilityHealthSchema: GenMessage<CapabilityHealth> = /*@__PURE__*/
   messageDesc(file_audio_tools_v1_health_status_health_status, 0);
+
+/**
+ * @generated from message vrooli.audio_tools.v1.health_status.ProviderFeatures
+ */
+export type ProviderFeatures = Message<"vrooli.audio_tools.v1.health_status.ProviderFeatures"> & {
+  /**
+   * @generated from field: repeated string features = 1;
+   */
+  features: string[];
+
+  /**
+   * @generated from field: string operator_command = 2;
+   */
+  operatorCommand: string;
+};
+
+/**
+ * Describes the message vrooli.audio_tools.v1.health_status.ProviderFeatures.
+ * Use `create(ProviderFeaturesSchema)` to create a new message.
+ */
+export const ProviderFeaturesSchema: GenMessage<ProviderFeatures> = /*@__PURE__*/
+  messageDesc(file_audio_tools_v1_health_status_health_status, 1);
+
+/**
+ * @generated from message vrooli.audio_tools.v1.health_status.DictationStreamReadiness
+ */
+export type DictationStreamReadiness = Message<"vrooli.audio_tools.v1.health_status.DictationStreamReadiness"> & {
+  /**
+   * @generated from field: vrooli.audio_tools.v1.shared.ProviderState state = 1;
+   */
+  state: ProviderState;
+
+  /**
+   * @generated from field: string provider_id = 2;
+   */
+  providerId: string;
+
+  /**
+   * @generated from field: string reason = 3;
+   */
+  reason: string;
+
+  /**
+   * @generated from field: string operator_command = 4;
+   */
+  operatorCommand: string;
+};
+
+/**
+ * Describes the message vrooli.audio_tools.v1.health_status.DictationStreamReadiness.
+ * Use `create(DictationStreamReadinessSchema)` to create a new message.
+ */
+export const DictationStreamReadinessSchema: GenMessage<DictationStreamReadiness> = /*@__PURE__*/
+  messageDesc(file_audio_tools_v1_health_status_health_status, 2);
 
 /**
  * @generated from message vrooli.audio_tools.v1.health_status.GetProviderHealthRequest
@@ -62,7 +131,7 @@ export type GetProviderHealthRequest = Message<"vrooli.audio_tools.v1.health_sta
  * Use `create(GetProviderHealthRequestSchema)` to create a new message.
  */
 export const GetProviderHealthRequestSchema: GenMessage<GetProviderHealthRequest> = /*@__PURE__*/
-  messageDesc(file_audio_tools_v1_health_status_health_status, 1);
+  messageDesc(file_audio_tools_v1_health_status_health_status, 3);
 
 /**
  * @generated from message vrooli.audio_tools.v1.health_status.GetProviderHealthResponse
@@ -94,7 +163,7 @@ export type GetProviderHealthResponse = Message<"vrooli.audio_tools.v1.health_st
  * Use `create(GetProviderHealthResponseSchema)` to create a new message.
  */
 export const GetProviderHealthResponseSchema: GenMessage<GetProviderHealthResponse> = /*@__PURE__*/
-  messageDesc(file_audio_tools_v1_health_status_health_status, 2);
+  messageDesc(file_audio_tools_v1_health_status_health_status, 4);
 
 /**
  * @generated from message vrooli.audio_tools.v1.health_status.RefreshProviderHealthRequest
@@ -107,7 +176,7 @@ export type RefreshProviderHealthRequest = Message<"vrooli.audio_tools.v1.health
  * Use `create(RefreshProviderHealthRequestSchema)` to create a new message.
  */
 export const RefreshProviderHealthRequestSchema: GenMessage<RefreshProviderHealthRequest> = /*@__PURE__*/
-  messageDesc(file_audio_tools_v1_health_status_health_status, 3);
+  messageDesc(file_audio_tools_v1_health_status_health_status, 5);
 
 /**
  * @generated from message vrooli.audio_tools.v1.health_status.RefreshProviderHealthResponse
@@ -134,7 +203,7 @@ export type RefreshProviderHealthResponse = Message<"vrooli.audio_tools.v1.healt
  * Use `create(RefreshProviderHealthResponseSchema)` to create a new message.
  */
 export const RefreshProviderHealthResponseSchema: GenMessage<RefreshProviderHealthResponse> = /*@__PURE__*/
-  messageDesc(file_audio_tools_v1_health_status_health_status, 4);
+  messageDesc(file_audio_tools_v1_health_status_health_status, 6);
 
 /**
  * @generated from message vrooli.audio_tools.v1.health_status.StreamProviderHealthRequest
@@ -147,7 +216,7 @@ export type StreamProviderHealthRequest = Message<"vrooli.audio_tools.v1.health_
  * Use `create(StreamProviderHealthRequestSchema)` to create a new message.
  */
 export const StreamProviderHealthRequestSchema: GenMessage<StreamProviderHealthRequest> = /*@__PURE__*/
-  messageDesc(file_audio_tools_v1_health_status_health_status, 5);
+  messageDesc(file_audio_tools_v1_health_status_health_status, 7);
 
 /**
  * @generated from message vrooli.audio_tools.v1.health_status.ProviderHealthEvent
@@ -169,7 +238,7 @@ export type ProviderHealthEvent = Message<"vrooli.audio_tools.v1.health_status.P
  * Use `create(ProviderHealthEventSchema)` to create a new message.
  */
 export const ProviderHealthEventSchema: GenMessage<ProviderHealthEvent> = /*@__PURE__*/
-  messageDesc(file_audio_tools_v1_health_status_health_status, 6);
+  messageDesc(file_audio_tools_v1_health_status_health_status, 8);
 
 /**
  * @generated from service vrooli.audio_tools.v1.health_status.HealthStatusService

@@ -356,6 +356,92 @@ func TestApplyBindsItsTokenToTheExactStore(t *testing.T) {
 	}
 }
 
+func TestAlternateReclaimRequiresItsCurrentPlanAndIdleStore(t *testing.T) {
+	clearAudit(t)
+	program := activate(t)
+	store := Store{Root: newStoreDir(t)}
+	other := Store{Root: newStoreDir(t)}
+	now := time.Now()
+	old := addEntry(t, store, "idle", 4096, now.Add(-40*time.Hour))
+	recent := addEntry(t, store, "recent", 4096, now.Add(-time.Minute))
+	otherEntry := addEntry(t, other, "unrelated", 4096, now.Add(-40*time.Hour))
+	policy := Policy{BudgetBytes: 0, MinIdle: DefaultMinIdle, RequireIdle: true}
+	plan := mustPlan(t, store, program, policy)
+	if plan.Token == "" || plan.ReclaimableBytes != old.bytes || !old.present(store) {
+		t.Fatalf("preview = %+v", plan)
+	}
+	for name, options := range map[string]ApplyOptions{
+		"wrong cache":  {Store: other, Program: program, Policy: policy, Token: plan.Token},
+		"wrong target": {Store: store, Program: program, Policy: Policy{BudgetBytes: 1, MinIdle: DefaultMinIdle, RequireIdle: true}, Token: plan.Token},
+		"default mode": {Store: store, Program: program, Policy: testPolicy(0), Token: plan.Token},
+		"forged token": {Store: store, Program: program, Policy: policy, Token: alternateTokenPrefix + "forged"},
+		"expired plan": {Store: store, Program: program, Policy: policy, Token: plan.Token, Now: func() time.Time { return now.Add(planTTL + time.Minute) }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := Apply(options); err == nil {
+				t.Fatal("invalid plan was accepted")
+			}
+		})
+	}
+	state, err := openState(store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer state.Close()
+	var journal *pinJournal
+	err = state.shared(func() error {
+		journal, err = createPinJournal(state.sessionsDir())
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if journal != nil {
+			_ = journal.close()
+		}
+	})
+	if preview := mustPlan(t, store, program, policy); preview.Token != "" || preview.BlockedReason == "" {
+		t.Fatalf("preview during an idle-but-live session = %+v", preview)
+	}
+	blocked := mustApply(t, store, program, policy, plan.Token, 0)
+	if blocked.StopReason != StopBlocked || blocked.LiveSessions != 1 || blocked.RemovedEntries != 0 || !old.present(store) {
+		t.Fatalf("apply after a session started = %+v", blocked)
+	}
+	if err := journal.close(); err != nil {
+		t.Fatal(err)
+	}
+	journal = nil
+	applied := mustApply(t, store, program, policy, plan.Token, 0)
+	if !applied.PlanExhausted || !old.gone(store) || !recent.present(store) || !otherEntry.present(other) {
+		t.Fatalf("exact idle reclaim = %+v", applied)
+	}
+}
+
+func TestAlternateReclaimRefusesASymlinkShard(t *testing.T) {
+	clearAudit(t)
+	program := activate(t)
+	store := Store{Root: newStoreDir(t)}
+	other := Store{Root: newStoreDir(t)}
+	old := addEntry(t, store, "idle", 4096, time.Now().Add(-40*time.Hour))
+	otherEntry := addEntry(t, other, "unrelated", 4096, time.Now().Add(-40*time.Hour))
+	policy := Policy{BudgetBytes: 0, MinIdle: DefaultMinIdle, RequireIdle: true}
+	plan := mustPlan(t, store, program, policy)
+	shard := store.shardDir(old.output)
+	if err := os.Rename(shard, shard+".original"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(other.Root, shard); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Apply(ApplyOptions{Store: store, Program: program, Policy: policy, Token: plan.Token}); err == nil || !strings.Contains(err.Error(), "not a real directory") {
+		t.Fatalf("apply after cache shard became a symlink: %v", err)
+	}
+	if !otherEntry.present(other) {
+		t.Fatal("symlink target changed during an alternate-cache reclaim")
+	}
+}
+
 func TestBoundedAppliesResumeOnePlanUntilItIsExhausted(t *testing.T) {
 	clearAudit(t)
 	program := activate(t)

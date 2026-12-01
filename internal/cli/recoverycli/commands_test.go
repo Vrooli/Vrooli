@@ -21,6 +21,10 @@ func TestParseCaptureRequest(t *testing.T) {
 	if err != nil || !req.AllowUnfrozen || !req.Replace {
 		t.Fatalf("capture overrides not mapped: %+v %v", req, err)
 	}
+	req, err = ParseCaptureRequest([]string{"--scenario", "demo", "--slug", "abc", "--shared-sources-only", "--replace"})
+	if err != nil || !req.SharedSourcesOnly || !req.Replace {
+		t.Fatalf("shared-source refresh flags not mapped: %+v %v", req, err)
+	}
 }
 
 func TestParseCleanRequestMapsLiveFlags(t *testing.T) {

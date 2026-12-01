@@ -25,6 +25,7 @@ func openRGBNativeCapsulePath(id string) (string, error) {
 	}
 	return filepath.Join(root, "launch", id, "capsule.json"), nil
 }
+
 func openRGBNativeCapsuleEndpoint(id string) (string, error) {
 	if !managedUpdateKey.MatchString(id) {
 		return "", errors.New("invalid native launch capsule id")
@@ -35,6 +36,7 @@ func openRGBNativeCapsuleEndpoint(id string) (string, error) {
 	}
 	return openRGBNativeCapsuleEndpointAt(root, id)
 }
+
 func openRGBNativeCapsuleEndpointAt(root, id string) (string, error) {
 	if !filepath.IsAbs(root) || filepath.Clean(root) != root || !managedUpdateKey.MatchString(id) {
 		return "", errors.New("invalid native capsule endpoint namespace")
@@ -46,6 +48,7 @@ func openRGBNativeCapsuleEndpointAt(root, id string) (string, error) {
 	}
 	return path, nil
 }
+
 func nativeCapsuleOwnerPrincipal(principal string) string {
 	if strings.HasPrefix(principal, "uid:") {
 		return "unix:" + strings.TrimPrefix(principal, "uid:")
@@ -55,6 +58,8 @@ func nativeCapsuleOwnerPrincipal(principal string) string {
 	}
 	return ""
 }
+
+//nolint:unused // used by the darwin/windows native runner
 func readOpenRGBNativeCapsule(ctx context.Context, path string) (openRGBNativeCapsule, error) {
 	var c openRGBNativeCapsule
 	root, err := openRGBNativeResourceRootFromCapsulePath(path)
@@ -149,7 +154,7 @@ func publishOpenRGBNativeCapsule(c openRGBNativeCapsule) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err = config.WritePrivateFileDurable(path, data, 0600, policy); err != nil {
+	if err = config.WritePrivateFileDurable(path, data, 0o600, policy); err != nil {
 		return "", err
 	}
 	return path, nil
@@ -190,8 +195,9 @@ func materializeOpenRGBNativeCapsule(material openRGBNativeMaterial, invocation 
 	if err != nil {
 		return err
 	}
-	return config.WritePrivateFileDurable(invocation.ConfigPath, []byte(invocation.ConfigContent), 0600, policy)
+	return config.WritePrivateFileDurable(invocation.ConfigPath, []byte(invocation.ConfigContent), 0o600, policy)
 }
+
 func nativeCapsuleRuntimeDirs(invocation managedUpdateInvocation) []string {
 	values := managedServiceEnvValues(invocation.Env)
 	var paths []string
@@ -221,6 +227,7 @@ func openRGBNativeResourceRootFromCapsulePath(path string) (string, error) {
 	}
 	return root, nil
 }
+
 func openRGBNativeResourceRootFromRuntime(path string) (string, error) {
 	if !filepath.IsAbs(path) || filepath.Clean(path) != path || strings.ContainsAny(path, "\x00\r\n") {
 		return "", errors.New("native runtime path must be canonical")
@@ -249,6 +256,7 @@ func openRGBNativeResourceRootFromRuntime(path string) (string, error) {
 	}
 	return "", errors.New("native runtime path lacks its frozen resource root")
 }
+
 func openRGBNativeCapsuleFrozenEndpoint(c openRGBNativeCapsule) (string, error) {
 	root, err := openRGBNativeResourceRootFromRuntime(c.RuntimeRoot)
 	if err != nil {

@@ -2299,6 +2299,51 @@ func TestRunnerLoadScenarioSupportsCustomPathAndMissingScenario(t *testing.T) {
 	}
 }
 
+func TestLoadScenarioVariantAppliesManifestProfileAndRejectsUndeclaredVariant(t *testing.T) {
+	root := t.TempDir()
+	home := t.TempDir()
+	testresource.WritePortRegistry(t, root, nil)
+	runner, err := NewRunner(root, home, io.Discard, io.Discard)
+	if err != nil {
+		t.Fatalf("NewRunner: %v", err)
+	}
+	customPath := t.TempDir()
+	testscenario.WriteScenarioServiceAtPath(t, customPath, scenario.ServiceManifest{
+		Service: scenario.ServiceMetadata{Name: "profile-fixture"},
+		Ports: map[string]scenario.Port{
+			"api": {EnvVar: "API_PORT", Range: "15000-19999"},
+			"ui":  {EnvVar: "UI_PORT", Range: "20000-24999"},
+		},
+		Components: map[string]scenario.Component{
+			"product-api": {Role: "api", Run: scenario.ComponentRun{Port: "api"}},
+			"product-ui":  {Role: "ui", Run: scenario.ComponentRun{Port: "ui"}},
+			"lab-api":     {Role: "api", Run: scenario.ComponentRun{Port: "api", Env: map[string]string{"AUDIO_ENABLE_LAB_API": "true"}}},
+		},
+		Profiles: map[string]scenario.ComponentProfile{
+			"default": {Components: []string{"product-api", "product-ui"}, Ports: []string{"api", "ui"}},
+			"lab":     {Components: []string{"lab-api"}, Ports: []string{"api"}},
+		},
+	})
+
+	product, err := runner.loadScenarioVariant("profile-fixture", customPath, "live")
+	if err != nil {
+		t.Fatalf("load live profile: %v", err)
+	}
+	if product.Profile != "default" || len(product.Manifest.Components) != 2 || len(product.Manifest.Ports) != 2 {
+		t.Fatalf("live selection profile=%q components=%d ports=%d", product.Profile, len(product.Manifest.Components), len(product.Manifest.Ports))
+	}
+	lab, err := runner.loadScenarioVariant("profile-fixture", customPath, "lab")
+	if err != nil {
+		t.Fatalf("load lab profile: %v", err)
+	}
+	if lab.Profile != "lab" || len(lab.Manifest.Components) != 1 || len(lab.Manifest.Ports) != 1 || lab.Manifest.Components["lab-api"].Run.Env["AUDIO_ENABLE_LAB_API"] != "true" {
+		t.Fatalf("lab selection profile=%q components=%v ports=%v", lab.Profile, lab.Manifest.Components, lab.Manifest.Ports)
+	}
+	if _, err := runner.loadScenarioVariant("profile-fixture", customPath, "shadow"); err == nil {
+		t.Fatal("undeclared variant profile must not start")
+	}
+}
+
 func TestWaitForHealthHonorsExplicitTimeoutAndDegradedState(t *testing.T) {
 	runner := &Runner{}
 

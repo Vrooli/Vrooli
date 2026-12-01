@@ -12,6 +12,19 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
 
+class SourceAccessStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    SOURCE_ACCESS_STATUS_UNSPECIFIED: _ClassVar[SourceAccessStatus]
+    SOURCE_ACCESS_STATUS_READABLE: _ClassVar[SourceAccessStatus]
+    SOURCE_ACCESS_STATUS_PDF_ONLY: _ClassVar[SourceAccessStatus]
+    SOURCE_ACCESS_STATUS_ACCESS_RESTRICTED: _ClassVar[SourceAccessStatus]
+    SOURCE_ACCESS_STATUS_UNREACHABLE: _ClassVar[SourceAccessStatus]
+    SOURCE_ACCESS_STATUS_DESTINATION_BLOCKED: _ClassVar[SourceAccessStatus]
+    SOURCE_ACCESS_STATUS_UNSUPPORTED_CONTENT: _ClassVar[SourceAccessStatus]
+    SOURCE_ACCESS_STATUS_CONTENT_TOO_LARGE: _ClassVar[SourceAccessStatus]
+    SOURCE_ACCESS_STATUS_LOCATOR_UNAVAILABLE: _ClassVar[SourceAccessStatus]
+    SOURCE_ACCESS_STATUS_EMPTY_CONTENT: _ClassVar[SourceAccessStatus]
+
 class AssessmentDisposition(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     ASSESSMENT_DISPOSITION_UNSPECIFIED: _ClassVar[AssessmentDisposition]
@@ -19,6 +32,16 @@ class AssessmentDisposition(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     ASSESSMENT_CONTRADICTED: _ClassVar[AssessmentDisposition]
     ASSESSMENT_UNRESOLVED: _ClassVar[AssessmentDisposition]
     ASSESSMENT_UNKNOWN: _ClassVar[AssessmentDisposition]
+SOURCE_ACCESS_STATUS_UNSPECIFIED: SourceAccessStatus
+SOURCE_ACCESS_STATUS_READABLE: SourceAccessStatus
+SOURCE_ACCESS_STATUS_PDF_ONLY: SourceAccessStatus
+SOURCE_ACCESS_STATUS_ACCESS_RESTRICTED: SourceAccessStatus
+SOURCE_ACCESS_STATUS_UNREACHABLE: SourceAccessStatus
+SOURCE_ACCESS_STATUS_DESTINATION_BLOCKED: SourceAccessStatus
+SOURCE_ACCESS_STATUS_UNSUPPORTED_CONTENT: SourceAccessStatus
+SOURCE_ACCESS_STATUS_CONTENT_TOO_LARGE: SourceAccessStatus
+SOURCE_ACCESS_STATUS_LOCATOR_UNAVAILABLE: SourceAccessStatus
+SOURCE_ACCESS_STATUS_EMPTY_CONTENT: SourceAccessStatus
 ASSESSMENT_DISPOSITION_UNSPECIFIED: AssessmentDisposition
 ASSESSMENT_SUPPORTED: AssessmentDisposition
 ASSESSMENT_CONTRADICTED: AssessmentDisposition
@@ -264,6 +287,34 @@ class GetEvidencePassageResponse(_message.Message):
     content: str
     content_sha256: str
     def __init__(self, passage_id: _Optional[str] = ..., receipt_id: _Optional[str] = ..., start_byte: _Optional[int] = ..., end_byte: _Optional[int] = ..., content: _Optional[str] = ..., content_sha256: _Optional[str] = ...) -> None: ...
+
+class PinSourcePassagesRequest(_message.Message):
+    __slots__ = ("url", "max_passage_bytes")
+    URL_FIELD_NUMBER: _ClassVar[int]
+    MAX_PASSAGE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    url: str
+    max_passage_bytes: int
+    def __init__(self, url: _Optional[str] = ..., max_passage_bytes: _Optional[int] = ...) -> None: ...
+
+class PinSourcePassagesResponse(_message.Message):
+    __slots__ = ("access_status", "requested_url", "fetched_url", "locator", "receipt", "passages", "passage_truncated", "http_status")
+    ACCESS_STATUS_FIELD_NUMBER: _ClassVar[int]
+    REQUESTED_URL_FIELD_NUMBER: _ClassVar[int]
+    FETCHED_URL_FIELD_NUMBER: _ClassVar[int]
+    LOCATOR_FIELD_NUMBER: _ClassVar[int]
+    RECEIPT_FIELD_NUMBER: _ClassVar[int]
+    PASSAGES_FIELD_NUMBER: _ClassVar[int]
+    PASSAGE_TRUNCATED_FIELD_NUMBER: _ClassVar[int]
+    HTTP_STATUS_FIELD_NUMBER: _ClassVar[int]
+    access_status: SourceAccessStatus
+    requested_url: str
+    fetched_url: str
+    locator: str
+    receipt: GetEvidenceReceiptResponse
+    passages: _containers.RepeatedCompositeFieldContainer[GetEvidencePassageResponse]
+    passage_truncated: bool
+    http_status: int
+    def __init__(self, access_status: _Optional[_Union[SourceAccessStatus, str]] = ..., requested_url: _Optional[str] = ..., fetched_url: _Optional[str] = ..., locator: _Optional[str] = ..., receipt: _Optional[_Union[GetEvidenceReceiptResponse, _Mapping]] = ..., passages: _Optional[_Iterable[_Union[GetEvidencePassageResponse, _Mapping]]] = ..., passage_truncated: _Optional[bool] = ..., http_status: _Optional[int] = ...) -> None: ...
 
 class GetEvidenceAssessmentRequest(_message.Message):
     __slots__ = ("assessment_id",)

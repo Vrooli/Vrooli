@@ -387,6 +387,25 @@ func SQLiteDSNAt(path string, tuning SQLiteTuning) (string, error) {
 	return sqliteDSNAt(path, tuning, 0)
 }
 
+// SQLiteReadPoolDSNAt builds the DSN for a scenario's own read pool beside
+// its writer (database.Config.ReadDSN): the same canonical pragmas and tuning
+// as SQLiteDSNAt, plus query_only so a write misrouted to the pool fails
+// instead of competing with the writer for the database lock.
+//
+// It differs from SQLiteReadOnlyDSNAt in intent. That constructor inspects a
+// database the caller does not own and takes no part in its locking; a read
+// pool belongs to the owning process, participates in WAL locking like any
+// other connection, and therefore sees every committed write immediately.
+// The writer must have opened the database first (database.Open does), so the
+// journal_mode pragma here only confirms WAL rather than changing it.
+func SQLiteReadPoolDSNAt(path string, tuning SQLiteTuning) (string, error) {
+	dsn, err := sqliteDSNAt(path, tuning, 0)
+	if err != nil {
+		return "", err
+	}
+	return dsn + "&_pragma=query_only(1)", nil
+}
+
 // SQLiteReadOnlyDSNAt builds a DSN that opens an existing database for
 // INSPECTION and cannot modify it.
 //

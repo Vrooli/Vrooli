@@ -17,8 +17,10 @@ type deniedEmbedFS struct{}
 
 func (deniedEmbedFS) Open(string) (fs.File, error) { return nil, fs.ErrPermission }
 
-type deniedStatFS struct{}
-type deniedStatFile struct{}
+type (
+	deniedStatFS   struct{}
+	deniedStatFile struct{}
+)
 
 func (deniedStatFS) Open(string) (fs.File, error) { return deniedStatFile{}, nil }
 func (deniedStatFile) Stat() (fs.FileInfo, error) { return nil, fs.ErrPermission }
@@ -189,7 +191,7 @@ func TestFingerprintKeepsMatchesWhenEmbedGlobAlsoFindsEmptyDirectory(t *testing.
 	root := t.TempDir()
 	writeTestFile(t, root, "main.go", "package fixture\nimport \"embed\"\n//go:embed assets/*\nvar assets embed.FS\n")
 	writeTestFile(t, root, "assets/data", "one")
-	if err := os.Mkdir(filepath.Join(root, "assets/empty"), 0755); err != nil {
+	if err := os.Mkdir(filepath.Join(root, "assets/empty"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	before, err := ComputeSourceFingerprint(root)

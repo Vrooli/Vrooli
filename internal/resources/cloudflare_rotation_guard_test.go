@@ -96,10 +96,10 @@ func TestCloudflareRestartPreservesServingProcessWhenRotationBlocks(t *testing.T
 				t.Setenv("VROOLI_RESOURCE_STORAGE_ROOT", filepath.Join(root, "runtime"))
 				t.Setenv("VROOLI_MANAGED_SERVICE_FIXTURE", "1")
 				binary := filepath.Join(root, "resources", "fixture-service", "bin", "service")
-				if err := os.MkdirAll(filepath.Dir(binary), 0700); err != nil {
+				if err := os.MkdirAll(filepath.Dir(binary), 0o700); err != nil {
 					t.Fatal(err)
 				}
-				if err := os.WriteFile(binary, body, 0700); err != nil {
+				if err := os.WriteFile(binary, body, 0o700); err != nil {
 					t.Fatal(err)
 				}
 				manifest := managedServiceTestManifest(sum)

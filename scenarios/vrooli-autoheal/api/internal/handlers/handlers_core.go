@@ -17,6 +17,7 @@ import (
 	vroolicli "github.com/vrooli/vrooli-cli-go"
 	"github.com/vrooli/vrooli/internal/hostinventory"
 	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/checks"
+	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/hostmaintenance"
 	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/incidents"
 	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/persistence"
 	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/platform"
@@ -120,6 +121,7 @@ type Handlers struct {
 	controlPlane           controlPlaneClient
 	hostCollector          hostinventory.IntegrityCollector
 	incidentService        *incidents.Service
+	hostMaintenance        *hostmaintenance.Service
 	remediationService     *remediation.Service
 	remediationAskVerifier remediation.AskVerifier
 	systemEventService     *systemevents.Service
@@ -197,6 +199,7 @@ func New(registry *checks.Registry, store *persistence.Store, plat *platform.Cap
 		controlPlane:       vroolicli.New(),
 		hostCollector:      hostCollector,
 		incidentService:    incidentService,
+		hostMaintenance:    newHostMaintenanceService(store),
 		remediationService: remediationService,
 		reconcileProvider:  reconcile.NewCoreSetProvider(),
 		installedProvider:  reconcile.NewFilesystemInstalledProvider(),
@@ -204,6 +207,25 @@ func New(registry *checks.Registry, store *persistence.Store, plat *platform.Cap
 		starter:            "unknown",
 		skipLog:            newSkipLogGate(),
 	}
+}
+
+// newHostMaintenanceService wires the scenario store into the kernel-slab
+// decision service when it implements the feature's store (the real SQLite
+// store does; a narrow test double need not).
+func newHostMaintenanceService(store any) *hostmaintenance.Service {
+	if maintenanceStore, ok := store.(hostmaintenance.Store); ok {
+		return hostmaintenance.NewService(maintenanceStore)
+	}
+	return nil
+}
+
+// HostMaintenanceService exposes the decision service so main can give it a
+// publisher and attach it to the registered observation check.
+func (h *Handlers) HostMaintenanceService() *hostmaintenance.Service {
+	if h == nil {
+		return nil
+	}
+	return h.hostMaintenance
 }
 
 func (h *Handlers) SetIncidentEventPublisher(publisher incidents.EventPublisher) {
@@ -235,6 +257,7 @@ func NewWithInterface(registry *checks.Registry, store StoreInterface, plat *pla
 		controlPlane:       vroolicli.New(),
 		hostCollector:      hostCollector,
 		incidentService:    incidentService,
+		hostMaintenance:    newHostMaintenanceService(store),
 		remediationService: remediationService,
 		reconcileProvider:  reconcile.NewCoreSetProvider(),
 		installedProvider:  reconcile.NewFilesystemInstalledProvider(),

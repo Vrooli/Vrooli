@@ -3,8 +3,9 @@ package resources
 import (
 	"errors"
 	"fmt"
-	platform "github.com/vrooli/platform-go"
 	"net/netip"
+
+	platform "github.com/vrooli/platform-go"
 )
 
 // Verify every listener at this port, including native IPv6/wildcard and

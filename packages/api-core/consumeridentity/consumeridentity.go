@@ -62,6 +62,7 @@ type CreditAssertion struct {
 	AppKey            string   `json:"app_key"`
 	FeatureID         string   `json:"feature_id"`
 	MaxCredits        int64    `json:"max_credits"`
+	MaxCostMicros     int64    `json:"max_cost_micros,omitempty"`
 	Audience          string   `json:"audience"`
 	OperationID       string   `json:"operation_id"`
 	Source            string   `json:"source"`

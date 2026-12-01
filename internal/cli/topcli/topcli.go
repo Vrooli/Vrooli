@@ -18,6 +18,7 @@ const (
 	CommandBackup                 CommandID = "backup"
 	CommandRestore                CommandID = "restore"
 	CommandAgent                  CommandID = "agent"
+	CommandBrowser                CommandID = "browser"
 	CommandScenario               CommandID = "scenario"
 	CommandUX                     CommandID = "ux"
 	CommandPackage                CommandID = "package"
@@ -67,6 +68,7 @@ func CommandSpecs() []commandtree.Spec[CommandID] {
 		{Name: string(CommandBackup), Group: "Lifecycle Commands", Summary: "Run the project backup lifecycle when defined", Handler: CommandBackup, Suggestable: true, RootPolicy: commandtree.RootPolicy{RequiresRoot: true, CanRunWithoutRoot: HelpOnlyWithoutRoot}},
 		{Name: string(CommandRestore), Group: "Lifecycle Commands", Summary: "Run the project restore lifecycle when defined", Handler: CommandRestore, Suggestable: true, RootPolicy: commandtree.RootPolicy{RequiresRoot: true, CanRunWithoutRoot: HelpOnlyWithoutRoot}},
 		{Name: string(CommandAgent), Group: "Interactive Commands", Summary: "Launch an allowlisted coding-agent CLI", Handler: CommandAgent, Suggestable: true, RootPolicy: commandtree.RootPolicy{RequiresRoot: false, CanRunWithoutRoot: nil}},
+		{Name: string(CommandBrowser), Group: "Agent Tools", Summary: "Open and control a permissioned BAS browser session", Handler: CommandBrowser, Suggestable: true, RootPolicy: commandtree.RootPolicy{RequiresRoot: false, CanRunWithoutRoot: func([]string) bool { return true }}, Help: commandtree.Help{Description: "Use the BAS-owned session broker. Identity is resolved by the authenticated service; this CLI never launches a private browser."}},
 		{Name: string(CommandScenario), Group: "Scenario Management", Summary: "Manage scenarios from their source locations", Handler: CommandScenario, Suggestable: true, RootPolicy: commandtree.RootPolicy{RequiresRoot: true, CanRunWithoutRoot: ScenarioCanRunWithoutRoot}},
 		{Name: string(CommandUX), Group: "UX Evidence", Summary: "Find the implemented UX capture entry point", Handler: CommandUX, Suggestable: true, RootPolicy: commandtree.RootPolicy{RequiresRoot: false, CanRunWithoutRoot: func([]string) bool { return true }}, Help: commandtree.Help{Description: "Capture a running local scenario, public page, or local HTML file into a versioned UX bundle. No critique, compare, propose, check, or correction command is exposed here.\n\nStart with `react-component-library page capture --scenario image-tools`: one bundle with verified pixels for phone and desktop in light and dark, an editable frozen page per view, an outline, and a capture ID with source and build. `react-component-library page render proposal.html` renders an edited frozen page. Browser Automation Studio does the browsing; `browser-automation-studio ux-capture --help` and `git-control-tower ux-capture --help` are its single-view routes."}},
 		{Name: string(CommandPackage), Group: "Package Governance", Summary: "Manage governed shared packages", Handler: CommandPackage, Suggestable: true, RootPolicy: commandtree.RootPolicy{RequiresRoot: true, CanRunWithoutRoot: ListOrHelpWithoutRoot}},

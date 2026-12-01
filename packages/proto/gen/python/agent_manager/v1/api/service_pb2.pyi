@@ -251,14 +251,18 @@ class ReconcileScenarioWorkflowsResponse(_message.Message):
     def __init__(self, scenario: _Optional[str] = ..., results: _Optional[_Iterable[_Union[WorkflowReconcileResult, _Mapping]]] = ..., created: _Optional[int] = ..., activated: _Optional[int] = ..., unchanged: _Optional[int] = ..., skipped: _Optional[int] = ..., failed: _Optional[int] = ..., dry_run: _Optional[bool] = ..., validate_only: _Optional[bool] = ...) -> None: ...
 
 class ReconcileScenarioDeclarationsRequest(_message.Message):
-    __slots__ = ("scenario", "dry_run", "validate_only")
+    __slots__ = ("scenario", "dry_run", "validate_only", "expected_workflow_digest", "expected_active_workflow_digest")
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     DRY_RUN_FIELD_NUMBER: _ClassVar[int]
     VALIDATE_ONLY_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_WORKFLOW_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_ACTIVE_WORKFLOW_DIGEST_FIELD_NUMBER: _ClassVar[int]
     scenario: str
     dry_run: bool
     validate_only: bool
-    def __init__(self, scenario: _Optional[str] = ..., dry_run: _Optional[bool] = ..., validate_only: _Optional[bool] = ...) -> None: ...
+    expected_workflow_digest: str
+    expected_active_workflow_digest: str
+    def __init__(self, scenario: _Optional[str] = ..., dry_run: _Optional[bool] = ..., validate_only: _Optional[bool] = ..., expected_workflow_digest: _Optional[str] = ..., expected_active_workflow_digest: _Optional[str] = ...) -> None: ...
 
 class ReconcileScenarioDeclarationsResponse(_message.Message):
     __slots__ = ("scenario", "profile_results", "workflow_results", "profiles_created", "profiles_updated", "profiles_unchanged", "profiles_skipped", "profiles_conflicted", "profiles_failed", "workflows_created", "workflows_activated", "workflows_unchanged", "workflows_skipped", "workflows_failed", "dry_run", "validate_only")

@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file nutrition-planner/v1/jobs/jobs.proto.
  */
 export const file_nutrition_planner_v1_jobs_jobs: GenFile = /*@__PURE__*/
-  fileDesc("CiRudXRyaXRpb24tcGxhbm5lci92MS9qb2JzL2pvYnMucHJvdG8SIHZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5qb2JzItgBCgNKb2ISCgoCaWQYASABKAkSFAoMd29ya3NwYWNlX2lkGAIgASgJEgwKBHR5cGUYAyABKAkSEQoJZGVkdXBfa2V5GAQgASgJEg0KBXN0YXRlGAUgASgJEhcKD2lucHV0X3JldmlzaW9ucxgGIAMoCRIQCghhdHRlbXB0cxgHIAEoBRIQCghwcm92aWRlchgIIAEoCRIUCgxidWRnZXRfdW5pdHMYCSABKAUSGAoQcmVzdWx0X3JlZmVyZW5jZRgKIAEoCRISCgplcnJvcl9jb2RlGAsgASgJIicKD0xpc3RKb2JzUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAkiRwoQTGlzdEpvYnNSZXNwb25zZRIzCgRqb2JzGAEgAygLMiUudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLmpvYnMuSm9iIpYBChBDcmVhdGVKb2JSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoCRIKCgJpZBgCIAEoCRIMCgR0eXBlGAMgASgJEhEKCWRlZHVwX2tleRgEIAEoCRIXCg9pbnB1dF9yZXZpc2lvbnMYBSADKAkSEAoIcHJvdmlkZXIYBiABKAkSFAoMYnVkZ2V0X3VuaXRzGAcgASgFIkcKEUNyZWF0ZUpvYlJlc3BvbnNlEjIKA2pvYhgBIAEoCzIlLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5qb2JzLkpvYiKeAQoUVHJhbnNpdGlvbkpvYlJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgJEgoKAmlkGAIgASgJEhIKCm5leHRfc3RhdGUYAyABKAkSEAoIcHJvdmlkZXIYBCABKAkSEAoIYXR0ZW1wdHMYBSABKAUSGAoQcmVzdWx0X3JlZmVyZW5jZRgGIAEoCRISCgplcnJvcl9jb2RlGAcgASgJIksKFVRyYW5zaXRpb25Kb2JSZXNwb25zZRIyCgNqb2IYASABKAsyJS52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEuam9icy5Kb2IiNAoQQ2FuY2VsSm9iUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAkSCgoCaWQYAiABKAkiRwoRQ2FuY2VsSm9iUmVzcG9uc2USMgoDam9iGAEgASgLMiUudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLmpvYnMuSm9iMu8DCgtKb2JzU2VydmljZRJxCghMaXN0Sm9icxIxLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5qb2JzLkxpc3RKb2JzUmVxdWVzdBoyLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5qb2JzLkxpc3RKb2JzUmVzcG9uc2USdAoJQ3JlYXRlSm9iEjIudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLmpvYnMuQ3JlYXRlSm9iUmVxdWVzdBozLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5qb2JzLkNyZWF0ZUpvYlJlc3BvbnNlEoABCg1UcmFuc2l0aW9uSm9iEjYudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLmpvYnMuVHJhbnNpdGlvbkpvYlJlcXVlc3QaNy52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEuam9icy5UcmFuc2l0aW9uSm9iUmVzcG9uc2USdAoJQ2FuY2VsSm9iEjIudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLmpvYnMuQ2FuY2VsSm9iUmVxdWVzdBozLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5qb2JzLkNhbmNlbEpvYlJlc3BvbnNlQlJaUGdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vbnV0cml0aW9uLXBsYW5uZXIvdjEvam9icztqb2JzX3YxYgZwcm90bzM");
+  fileDesc("CiRudXRyaXRpb24tcGxhbm5lci92MS9qb2JzL2pvYnMucHJvdG8SIHZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5qb2JzItgBCgNKb2ISCgoCaWQYASABKAkSFAoMd29ya3NwYWNlX2lkGAIgASgJEgwKBHR5cGUYAyABKAkSEQoJZGVkdXBfa2V5GAQgASgJEg0KBXN0YXRlGAUgASgJEhcKD2lucHV0X3JldmlzaW9ucxgGIAMoCRIQCghhdHRlbXB0cxgHIAEoBRIQCghwcm92aWRlchgIIAEoCRIUCgxidWRnZXRfdW5pdHMYCSABKAUSGAoQcmVzdWx0X3JlZmVyZW5jZRgKIAEoCRISCgplcnJvcl9jb2RlGAsgASgJIicKD0xpc3RKb2JzUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAkiRwoQTGlzdEpvYnNSZXNwb25zZRIzCgRqb2JzGAEgAygLMiUudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLmpvYnMuSm9iIpYBChBDcmVhdGVKb2JSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoCRIKCgJpZBgCIAEoCRIMCgR0eXBlGAMgASgJEhEKCWRlZHVwX2tleRgEIAEoCRIXCg9pbnB1dF9yZXZpc2lvbnMYBSADKAkSEAoIcHJvdmlkZXIYBiABKAkSFAoMYnVkZ2V0X3VuaXRzGAcgASgFIkcKEUNyZWF0ZUpvYlJlc3BvbnNlEjIKA2pvYhgBIAEoCzIlLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5qb2JzLkpvYiKeAQoUVHJhbnNpdGlvbkpvYlJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgJEgoKAmlkGAIgASgJEhIKCm5leHRfc3RhdGUYAyABKAkSEAoIcHJvdmlkZXIYBCABKAkSEAoIYXR0ZW1wdHMYBSABKAUSGAoQcmVzdWx0X3JlZmVyZW5jZRgGIAEoCRISCgplcnJvcl9jb2RlGAcgASgJIksKFVRyYW5zaXRpb25Kb2JSZXNwb25zZRIyCgNqb2IYASABKAsyJS52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEuam9icy5Kb2IiNAoQQ2FuY2VsSm9iUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAkSCgoCaWQYAiABKAkiRwoRQ2FuY2VsSm9iUmVzcG9uc2USMgoDam9iGAEgASgLMiUudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLmpvYnMuSm9iIl0KE1dlZWtseURyYWZ0U2NoZWR1bGUSDwoHZW5hYmxlZBgBIAEoCBIPCgd3ZWVrZGF5GAIgASgFEhIKCmxvY2FsX3RpbWUYAyABKAkSEAoIdGltZXpvbmUYBCABKAkidAoTV2Vla2x5RHJhZnRQcm9wb3NhbBIOCgZwZXJpb2QYASABKAkSEQoJZnJvbV9kYXRlGAIgASgJEg8KB3RvX2RhdGUYAyABKAkSFQoNYmFzZV9yZXZpc2lvbhgEIAEoAxISCgpkcmFmdF9qc29uGAUgASgJIjMKG0dldFdlZWtseURyYWZ0U3RhdHVzUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAkitAEKHEdldFdlZWtseURyYWZ0U3RhdHVzUmVzcG9uc2USRwoIc2NoZWR1bGUYASABKAsyNS52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEuam9icy5XZWVrbHlEcmFmdFNjaGVkdWxlEksKDGxhdGVzdF9kcmFmdBgCIAEoCzI1LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5qb2JzLldlZWtseURyYWZ0UHJvcG9zYWwigQEKIFVwZGF0ZVdlZWtseURyYWZ0U2NoZWR1bGVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoCRJHCghzY2hlZHVsZRgCIAEoCzI1LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5qb2JzLldlZWtseURyYWZ0U2NoZWR1bGUiQQoZRGlzbWlzc1dlZWtseURyYWZ0UmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAkSDgoGcGVyaW9kGAIgASgJMr0HCgtKb2JzU2VydmljZRJxCghMaXN0Sm9icxIxLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5qb2JzLkxpc3RKb2JzUmVxdWVzdBoyLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5qb2JzLkxpc3RKb2JzUmVzcG9uc2USdAoJQ3JlYXRlSm9iEjIudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLmpvYnMuQ3JlYXRlSm9iUmVxdWVzdBozLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5qb2JzLkNyZWF0ZUpvYlJlc3BvbnNlEoABCg1UcmFuc2l0aW9uSm9iEjYudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLmpvYnMuVHJhbnNpdGlvbkpvYlJlcXVlc3QaNy52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEuam9icy5UcmFuc2l0aW9uSm9iUmVzcG9uc2USdAoJQ2FuY2VsSm9iEjIudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLmpvYnMuQ2FuY2VsSm9iUmVxdWVzdBozLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5qb2JzLkNhbmNlbEpvYlJlc3BvbnNlEpUBChRHZXRXZWVrbHlEcmFmdFN0YXR1cxI9LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5qb2JzLkdldFdlZWtseURyYWZ0U3RhdHVzUmVxdWVzdBo+LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5qb2JzLkdldFdlZWtseURyYWZ0U3RhdHVzUmVzcG9uc2USnwEKGVVwZGF0ZVdlZWtseURyYWZ0U2NoZWR1bGUSQi52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEuam9icy5VcGRhdGVXZWVrbHlEcmFmdFNjaGVkdWxlUmVxdWVzdBo+LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5qb2JzLkdldFdlZWtseURyYWZ0U3RhdHVzUmVzcG9uc2USkQEKEkRpc21pc3NXZWVrbHlEcmFmdBI7LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5qb2JzLkRpc21pc3NXZWVrbHlEcmFmdFJlcXVlc3QaPi52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEuam9icy5HZXRXZWVrbHlEcmFmdFN0YXR1c1Jlc3BvbnNlQlJaUGdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vbnV0cml0aW9uLXBsYW5uZXIvdjEvam9icztqb2JzX3YxYgZwcm90bzM");
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.jobs.Job
@@ -281,6 +281,166 @@ export const CancelJobResponseSchema: GenMessage<CancelJobResponse> = /*@__PURE_
   messageDesc(file_nutrition_planner_v1_jobs_jobs, 8);
 
 /**
+ * @generated from message vrooli.nutrition_planner.v1.jobs.WeeklyDraftSchedule
+ */
+export type WeeklyDraftSchedule = Message<"vrooli.nutrition_planner.v1.jobs.WeeklyDraftSchedule"> & {
+  /**
+   * @generated from field: bool enabled = 1;
+   */
+  enabled: boolean;
+
+  /**
+   * 0 is Sunday.
+   *
+   * @generated from field: int32 weekday = 2;
+   */
+  weekday: number;
+
+  /**
+   * HH:MM wall-clock time.
+   *
+   * @generated from field: string local_time = 3;
+   */
+  localTime: string;
+
+  /**
+   * IANA timezone.
+   *
+   * @generated from field: string timezone = 4;
+   */
+  timezone: string;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.jobs.WeeklyDraftSchedule.
+ * Use `create(WeeklyDraftScheduleSchema)` to create a new message.
+ */
+export const WeeklyDraftScheduleSchema: GenMessage<WeeklyDraftSchedule> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_jobs_jobs, 9);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.jobs.WeeklyDraftProposal
+ */
+export type WeeklyDraftProposal = Message<"vrooli.nutrition_planner.v1.jobs.WeeklyDraftProposal"> & {
+  /**
+   * Monday civil date of the scheduled week.
+   *
+   * @generated from field: string period = 1;
+   */
+  period: string;
+
+  /**
+   * @generated from field: string from_date = 2;
+   */
+  fromDate: string;
+
+  /**
+   * @generated from field: string to_date = 3;
+   */
+  toDate: string;
+
+  /**
+   * @generated from field: int64 base_revision = 4;
+   */
+  baseRevision: bigint;
+
+  /**
+   * @generated from field: string draft_json = 5;
+   */
+  draftJson: string;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.jobs.WeeklyDraftProposal.
+ * Use `create(WeeklyDraftProposalSchema)` to create a new message.
+ */
+export const WeeklyDraftProposalSchema: GenMessage<WeeklyDraftProposal> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_jobs_jobs, 10);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.jobs.GetWeeklyDraftStatusRequest
+ */
+export type GetWeeklyDraftStatusRequest = Message<"vrooli.nutrition_planner.v1.jobs.GetWeeklyDraftStatusRequest"> & {
+  /**
+   * @generated from field: string workspace_id = 1;
+   */
+  workspaceId: string;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.jobs.GetWeeklyDraftStatusRequest.
+ * Use `create(GetWeeklyDraftStatusRequestSchema)` to create a new message.
+ */
+export const GetWeeklyDraftStatusRequestSchema: GenMessage<GetWeeklyDraftStatusRequest> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_jobs_jobs, 11);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.jobs.GetWeeklyDraftStatusResponse
+ */
+export type GetWeeklyDraftStatusResponse = Message<"vrooli.nutrition_planner.v1.jobs.GetWeeklyDraftStatusResponse"> & {
+  /**
+   * @generated from field: vrooli.nutrition_planner.v1.jobs.WeeklyDraftSchedule schedule = 1;
+   */
+  schedule?: WeeklyDraftSchedule | undefined;
+
+  /**
+   * @generated from field: vrooli.nutrition_planner.v1.jobs.WeeklyDraftProposal latest_draft = 2;
+   */
+  latestDraft?: WeeklyDraftProposal | undefined;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.jobs.GetWeeklyDraftStatusResponse.
+ * Use `create(GetWeeklyDraftStatusResponseSchema)` to create a new message.
+ */
+export const GetWeeklyDraftStatusResponseSchema: GenMessage<GetWeeklyDraftStatusResponse> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_jobs_jobs, 12);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.jobs.UpdateWeeklyDraftScheduleRequest
+ */
+export type UpdateWeeklyDraftScheduleRequest = Message<"vrooli.nutrition_planner.v1.jobs.UpdateWeeklyDraftScheduleRequest"> & {
+  /**
+   * @generated from field: string workspace_id = 1;
+   */
+  workspaceId: string;
+
+  /**
+   * @generated from field: vrooli.nutrition_planner.v1.jobs.WeeklyDraftSchedule schedule = 2;
+   */
+  schedule?: WeeklyDraftSchedule | undefined;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.jobs.UpdateWeeklyDraftScheduleRequest.
+ * Use `create(UpdateWeeklyDraftScheduleRequestSchema)` to create a new message.
+ */
+export const UpdateWeeklyDraftScheduleRequestSchema: GenMessage<UpdateWeeklyDraftScheduleRequest> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_jobs_jobs, 13);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.jobs.DismissWeeklyDraftRequest
+ */
+export type DismissWeeklyDraftRequest = Message<"vrooli.nutrition_planner.v1.jobs.DismissWeeklyDraftRequest"> & {
+  /**
+   * @generated from field: string workspace_id = 1;
+   */
+  workspaceId: string;
+
+  /**
+   * @generated from field: string period = 2;
+   */
+  period: string;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.jobs.DismissWeeklyDraftRequest.
+ * Use `create(DismissWeeklyDraftRequestSchema)` to create a new message.
+ */
+export const DismissWeeklyDraftRequestSchema: GenMessage<DismissWeeklyDraftRequest> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_jobs_jobs, 14);
+
+/**
  * @generated from service vrooli.nutrition_planner.v1.jobs.JobsService
  */
 export const JobsService: GenService<{
@@ -315,6 +475,30 @@ export const JobsService: GenService<{
     methodKind: "unary";
     input: typeof CancelJobRequestSchema;
     output: typeof CancelJobResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.nutrition_planner.v1.jobs.JobsService.GetWeeklyDraftStatus
+   */
+  getWeeklyDraftStatus: {
+    methodKind: "unary";
+    input: typeof GetWeeklyDraftStatusRequestSchema;
+    output: typeof GetWeeklyDraftStatusResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.nutrition_planner.v1.jobs.JobsService.UpdateWeeklyDraftSchedule
+   */
+  updateWeeklyDraftSchedule: {
+    methodKind: "unary";
+    input: typeof UpdateWeeklyDraftScheduleRequestSchema;
+    output: typeof GetWeeklyDraftStatusResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.nutrition_planner.v1.jobs.JobsService.DismissWeeklyDraft
+   */
+  dismissWeeklyDraft: {
+    methodKind: "unary";
+    input: typeof DismissWeeklyDraftRequestSchema;
+    output: typeof GetWeeklyDraftStatusResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_nutrition_planner_v1_jobs_jobs, 0);

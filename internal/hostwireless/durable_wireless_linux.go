@@ -84,6 +84,7 @@ type durableActive struct{ ID, IntentSHA256 string }
 func openDurableWireless(ctx context.Context, root *os.Root) (*durableWireless, error) {
 	return openAdmittedDurableWireless(ctx, root, nil)
 }
+
 func openAdmittedDurableWireless(ctx context.Context, root *os.Root, admission *wirelessRootAdmission, readOnly ...bool) (*durableWireless, error) {
 	if root == nil || (path.Clean(root.Name()) == "/" && admission == nil) {
 		return nil, errors.New("wireless transaction requires an owned private root")
@@ -111,7 +112,7 @@ func openAdmittedDurableWireless(ctx context.Context, root *os.Root, admission *
 		fd.Close()
 		return nil, errors.New("live host root has no admitted wireless adapter")
 	}
-	if rootStat.Uid != uint32(os.Geteuid()) || rootStat.Mode&022 != 0 {
+	if rootStat.Uid != uint32(os.Geteuid()) || rootStat.Mode&0o22 != 0 {
 		fd.Close()
 		return nil, errors.New("wireless target root is not privately owned")
 	}
@@ -125,7 +126,7 @@ func openAdmittedDurableWireless(ctx context.Context, root *os.Root, admission *
 		fd.Close()
 		return nil, stateErr
 	}
-	flags, mode := unix.O_RDWR|unix.O_CREAT, uint32(0600)
+	flags, mode := unix.O_RDWR|unix.O_CREAT, uint32(0o600)
 	if t.readOnly {
 		flags, mode = unix.O_RDONLY, 0
 	}
@@ -135,7 +136,7 @@ func openAdmittedDurableWireless(ctx context.Context, root *os.Root, admission *
 		return nil, err
 	}
 	var lockStat unix.Stat_t
-	if err = unix.Fstat(int(lock.Fd()), &lockStat); err != nil || lockStat.Uid != uint32(os.Geteuid()) || lockStat.Mode&077 != 0 || lockStat.Nlink != 1 || lockStat.Mode&unix.S_IFMT != unix.S_IFREG {
+	if err = unix.Fstat(int(lock.Fd()), &lockStat); err != nil || lockStat.Uid != uint32(os.Geteuid()) || lockStat.Mode&0o77 != 0 || lockStat.Nlink != 1 || lockStat.Mode&unix.S_IFMT != unix.S_IFREG {
 		lock.Close()
 		fd.Close()
 		return nil, errors.New("wireless operation lock is not private")
@@ -355,7 +356,7 @@ func (t *durableWireless) begin(ctx context.Context, indexed *indexedActivation,
 				return err
 			}
 		}
-		after := t.ownIdentity(0644)
+		after := t.ownIdentity(0o644)
 		after.SHA256 = digest(data)
 		entry := durableWirelessFile{Path: name, Before: before, After: after}
 		t.intent.Files = append(t.intent.Files, entry)
@@ -479,7 +480,7 @@ func (t *durableWireless) validate(ctx context.Context) error {
 		expected = append(expected, path.Join(abiTree, name))
 	}
 	for i, file := range r.Files {
-		if file.Path != expected[i] || !validSHA(file.After.SHA256) || file.After.Mode != 0644 || file.After.UID != uint32(os.Geteuid()) || file.After.GID != uint32(os.Getegid()) || (!file.Before.Absent && !validSHA(file.Before.SHA256)) {
+		if file.Path != expected[i] || !validSHA(file.After.SHA256) || file.After.Mode != 0o644 || file.After.UID != uint32(os.Geteuid()) || file.After.GID != uint32(os.Getegid()) || (!file.Before.Absent && !validSHA(file.Before.SHA256)) {
 			return errors.New("wireless journal target differs")
 		}
 		for _, pin := range r.Firmware {
@@ -515,7 +516,7 @@ func (t *durableWireless) validate(ctx context.Context) error {
 			var st unix.Stat_t
 			statErr := unix.Fstat(int(opened.Fd()), &st)
 			opened.Close()
-			if statErr != nil || st.Uid != uint32(os.Geteuid()) || st.Gid != uint32(os.Getegid()) || st.Mode&07777 != 0700 {
+			if statErr != nil || st.Uid != uint32(os.Geteuid()) || st.Gid != uint32(os.Getegid()) || st.Mode&0o7777 != 0o700 {
 				return errors.New("wireless created directory metadata differs")
 			}
 		} else if !errors.Is(err, fs.ErrNotExist) {

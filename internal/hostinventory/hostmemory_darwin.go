@@ -26,8 +26,10 @@ static kern_return_t vrooli_host_memory(uint64_t *page, uint64_t *free_pages, ui
 }
 */
 import "C"
+
 import (
 	"fmt"
+
 	"golang.org/x/sys/unix"
 )
 

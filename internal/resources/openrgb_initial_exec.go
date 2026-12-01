@@ -138,7 +138,7 @@ func (c *Controller) prepareOpenRGBInitialAttempt(ctx context.Context, launch op
 		if _, err := image.Seek(0, io.SeekStart); err != nil {
 			return a, err
 		}
-		if err := writeResourceOwnedFileDurableStream(launcher, 0755, func(dst io.Writer) error {
+		if err := writeResourceOwnedFileDurableStream(launcher, 0o755, func(dst io.Writer) error {
 			_, err := io.Copy(dst, &managedUpdateContextReader{ctx: ctx, reader: image})
 			return err
 		}); err != nil {
@@ -185,7 +185,7 @@ func (c *Controller) prepareOpenRGBInitialAttempt(ctx context.Context, launch op
 	if err != nil {
 		return a, err
 	}
-	if err := writeResourceOwnedFileDurable(a.tokenPath(), []byte(token), 0600); err != nil {
+	if err := writeResourceOwnedFileDurable(a.tokenPath(), []byte(token), 0o600); err != nil {
 		return a, err
 	}
 	a.TokenHash = managedServiceTokenHash(token)
@@ -294,6 +294,7 @@ func (c *Controller) RunManagedServiceExec(ctx context.Context, resource, attemp
 	}
 	return executeOpenRGBInitial(ctx, a, openRGBInitialExecOwner{lookup: platform.LookupOwnedService, selfImage: platform.OpenProcessExecutable, incarnation: process.Incarnation, confine: confineOpenRGBExecThread, image: c.prepareOpenRGBAppImageExecution, witness: c.observeOpenRGBInitialWitness, claim: fences.ClaimOpenRGB, chdir: os.Chdir, replace: platform.ReplaceProcessImage})
 }
+
 func executeOpenRGBInitial(ctx context.Context, a openRGBInitialAttempt, o openRGBInitialExecOwner) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -372,6 +373,7 @@ func executeOpenRGBInitial(ctx context.Context, a openRGBInitialAttempt, o openR
 	}
 	return o.replace(image, append([]string{derived.Path}, derived.Args...), derived.Env)
 }
+
 func materializeOpenRGBInitial(invocation managedUpdateInvocation) error {
 	values := managedServiceEnvValues(invocation.Env)
 	if err := ensureManagedUpdatePrivateDirectory(invocation.StateRoot, invocation.RuntimeRoot); err != nil {
@@ -385,8 +387,9 @@ func materializeOpenRGBInitial(invocation managedUpdateInvocation) error {
 	if err := ensureManagedUpdatePrivateDirectory(invocation.RuntimeRoot, filepath.Dir(invocation.ConfigPath)); err != nil {
 		return err
 	}
-	return writeResourceOwnedFileDurable(invocation.ConfigPath, []byte(invocation.ConfigContent), 0600)
+	return writeResourceOwnedFileDurable(invocation.ConfigPath, []byte(invocation.ConfigContent), 0o600)
 }
+
 func (c *Controller) observeOpenRGBInitialWitness(ctx context.Context, a openRGBInitialAttempt, base managedUpdateInvocation, ref platform.ServiceRef, incarnation string) (openRGBExecWitness, error) {
 	if a.NativeDevicePolicy != nil {
 		return observeOpenRGBNativeAdmittedWitness(ctx, *a.NativeDevicePolicy, a.Contract, base, a.Catalog, a.Contract.ConfigBytes, openRGBWitnessAdmission{Policy: &a.Policy, Port: a.Runtime.Port, ContractDigest: a.Contract.Digest, ClaimSHA256: a.claimDigest(ref)}, ref, incarnation, openRGBExecContext, hostreqkit.ObserveNativeOpenRGBDevicePolicy)

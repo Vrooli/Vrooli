@@ -301,6 +301,12 @@ func TestExecutorScopeMissingAttachedLeaderRequiresExactGoneScope(t *testing.T) 
 				}
 				return tc.gone, tc.goneErr
 			}
+			scopeSessionCgroupPath = func(unit string) (string, error) {
+				return "/user.slice/vrooli-agents.slice/" + unit, nil
+			}
+			scopeEditorScopeOccupancy = func(platformgo.ScopeRef) (platformgo.Occupancy, error) {
+				return platformgo.Occupancy{}, os.ErrNotExist
+			}
 			ref := ExecutorScopeRef{RunID: "run-1", Tag: "current", LegacyTag: "legacy", StartedAt: ptrTime(created)}
 			if tc.ended {
 				ref.EndedAt = &ended

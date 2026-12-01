@@ -27,7 +27,7 @@ from audio_tools.v1.diagnostics import diagnostics_pb2 as audio__tools_dot_v1_do
 from audio_tools.v1.shared import shared_pb2 as audio__tools_dot_v1_dot_shared_dot_shared__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n0audio-tools/v1/health_status/health_status.proto\x12#vrooli.audio_tools.v1.health_status\x1a\"audio-tools/v1/common/common.proto\x1a,audio-tools/v1/diagnostics/diagnostics.proto\x1a\"audio-tools/v1/shared/shared.proto\"\x83\x02\n\x10\x43\x61pabilityHealth\x12M\n\ncapability\x18\x01 \x01(\x0e\x32-.vrooli.audio_tools.v1.diagnostics.CapabilityR\ncapability\x12J\n\tproviders\x18\x02 \x03(\x0b\x32,.vrooli.audio_tools.v1.shared.ProviderHealthR\tproviders\x12T\n\x0f\x65\x66\x66\x65\x63tive_state\x18\x03 \x01(\x0e\x32+.vrooli.audio_tools.v1.shared.ProviderStateR\x0e\x65\x66\x66\x65\x63tiveState\"\x1a\n\x18GetProviderHealthRequest\"\xc5\x01\n\x19GetProviderHealthResponse\x12Y\n\x0c\x63\x61pabilities\x18\x01 \x03(\x0b\x32\x35.vrooli.audio_tools.v1.health_status.CapabilityHealthR\x0c\x63\x61pabilities\x12!\n\x0cgenerated_at\x18\x02 \x01(\tR\x0bgeneratedAt\x12*\n\x11\x63\x61\x63he_ttl_seconds\x18\x03 \x01(\x05R\x0f\x63\x61\x63heTtlSeconds\"\x1e\n\x1cRefreshProviderHealthRequest\"\xc9\x01\n\x1dRefreshProviderHealthResponse\x12Y\n\x0c\x63\x61pabilities\x18\x01 \x03(\x0b\x32\x35.vrooli.audio_tools.v1.health_status.CapabilityHealthR\x0c\x63\x61pabilities\x12!\n\x0cgenerated_at\x18\x02 \x01(\tR\x0bgeneratedAt\x12*\n\x11\x63\x61\x63he_ttl_seconds\x18\x03 \x01(\x05R\x0f\x63\x61\x63heTtlSeconds\"\x1d\n\x1bStreamProviderHealthRequest\"\x93\x01\n\x13ProviderHealthEvent\x12!\n\x0cgenerated_at\x18\x01 \x01(\tR\x0bgeneratedAt\x12Y\n\x0c\x63\x61pabilities\x18\x02 \x03(\x0b\x32\x35.vrooli.audio_tools.v1.health_status.CapabilityHealthR\x0c\x63\x61pabilities2\xe2\x03\n\x13HealthStatusService\x12\x92\x01\n\x11GetProviderHealth\x12=.vrooli.audio_tools.v1.health_status.GetProviderHealthRequest\x1a>.vrooli.audio_tools.v1.health_status.GetProviderHealthResponse\x12\x9e\x01\n\x15RefreshProviderHealth\x12\x41.vrooli.audio_tools.v1.health_status.RefreshProviderHealthRequest\x1a\x42.vrooli.audio_tools.v1.health_status.RefreshProviderHealthResponse\x12\x94\x01\n\x14StreamProviderHealth\x12@.vrooli.audio_tools.v1.health_status.StreamProviderHealthRequest\x1a\x38.vrooli.audio_tools.v1.health_status.ProviderHealthEvent0\x01\x42^Z\\github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/health_status;health_status_v1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n0audio-tools/v1/health_status/health_status.proto\x12#vrooli.audio_tools.v1.health_status\x1a\"audio-tools/v1/common/common.proto\x1a,audio-tools/v1/diagnostics/diagnostics.proto\x1a\"audio-tools/v1/shared/shared.proto\"\xe3\x04\n\x10\x43\x61pabilityHealth\x12M\n\ncapability\x18\x01 \x01(\x0e\x32-.vrooli.audio_tools.v1.diagnostics.CapabilityR\ncapability\x12J\n\tproviders\x18\x02 \x03(\x0b\x32,.vrooli.audio_tools.v1.shared.ProviderHealthR\tproviders\x12T\n\x0f\x65\x66\x66\x65\x63tive_state\x18\x03 \x01(\x0e\x32+.vrooli.audio_tools.v1.shared.ProviderStateR\x0e\x65\x66\x66\x65\x63tiveState\x12x\n\x11provider_features\x18\x04 \x03(\x0b\x32K.vrooli.audio_tools.v1.health_status.CapabilityHealth.ProviderFeaturesEntryR\x10providerFeatures\x12h\n\x10\x64ictation_stream\x18\x05 \x01(\x0b\x32=.vrooli.audio_tools.v1.health_status.DictationStreamReadinessR\x0f\x64ictationStream\x1az\n\x15ProviderFeaturesEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12K\n\x05value\x18\x02 \x01(\x0b\x32\x35.vrooli.audio_tools.v1.health_status.ProviderFeaturesR\x05value:\x02\x38\x01\"Y\n\x10ProviderFeatures\x12\x1a\n\x08\x66\x65\x61tures\x18\x01 \x03(\tR\x08\x66\x65\x61tures\x12)\n\x10operator_command\x18\x02 \x01(\tR\x0foperatorCommand\"\xc1\x01\n\x18\x44ictationStreamReadiness\x12\x41\n\x05state\x18\x01 \x01(\x0e\x32+.vrooli.audio_tools.v1.shared.ProviderStateR\x05state\x12\x1f\n\x0bprovider_id\x18\x02 \x01(\tR\nproviderId\x12\x16\n\x06reason\x18\x03 \x01(\tR\x06reason\x12)\n\x10operator_command\x18\x04 \x01(\tR\x0foperatorCommand\"\x1a\n\x18GetProviderHealthRequest\"\xc5\x01\n\x19GetProviderHealthResponse\x12Y\n\x0c\x63\x61pabilities\x18\x01 \x03(\x0b\x32\x35.vrooli.audio_tools.v1.health_status.CapabilityHealthR\x0c\x63\x61pabilities\x12!\n\x0cgenerated_at\x18\x02 \x01(\tR\x0bgeneratedAt\x12*\n\x11\x63\x61\x63he_ttl_seconds\x18\x03 \x01(\x05R\x0f\x63\x61\x63heTtlSeconds\"\x1e\n\x1cRefreshProviderHealthRequest\"\xc9\x01\n\x1dRefreshProviderHealthResponse\x12Y\n\x0c\x63\x61pabilities\x18\x01 \x03(\x0b\x32\x35.vrooli.audio_tools.v1.health_status.CapabilityHealthR\x0c\x63\x61pabilities\x12!\n\x0cgenerated_at\x18\x02 \x01(\tR\x0bgeneratedAt\x12*\n\x11\x63\x61\x63he_ttl_seconds\x18\x03 \x01(\x05R\x0f\x63\x61\x63heTtlSeconds\"\x1d\n\x1bStreamProviderHealthRequest\"\x93\x01\n\x13ProviderHealthEvent\x12!\n\x0cgenerated_at\x18\x01 \x01(\tR\x0bgeneratedAt\x12Y\n\x0c\x63\x61pabilities\x18\x02 \x03(\x0b\x32\x35.vrooli.audio_tools.v1.health_status.CapabilityHealthR\x0c\x63\x61pabilities2\xe2\x03\n\x13HealthStatusService\x12\x92\x01\n\x11GetProviderHealth\x12=.vrooli.audio_tools.v1.health_status.GetProviderHealthRequest\x1a>.vrooli.audio_tools.v1.health_status.GetProviderHealthResponse\x12\x9e\x01\n\x15RefreshProviderHealth\x12\x41.vrooli.audio_tools.v1.health_status.RefreshProviderHealthRequest\x1a\x42.vrooli.audio_tools.v1.health_status.RefreshProviderHealthResponse\x12\x94\x01\n\x14StreamProviderHealth\x12@.vrooli.audio_tools.v1.health_status.StreamProviderHealthRequest\x1a\x38.vrooli.audio_tools.v1.health_status.ProviderHealthEvent0\x01\x42^Z\\github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/health_status;health_status_v1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -35,20 +35,28 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'audio_tools.v1.health_statu
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'Z\\github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/health_status;health_status_v1'
+  _globals['_CAPABILITYHEALTH_PROVIDERFEATURESENTRY']._loaded_options = None
+  _globals['_CAPABILITYHEALTH_PROVIDERFEATURESENTRY']._serialized_options = b'8\001'
   _globals['_CAPABILITYHEALTH']._serialized_start=208
-  _globals['_CAPABILITYHEALTH']._serialized_end=467
-  _globals['_GETPROVIDERHEALTHREQUEST']._serialized_start=469
-  _globals['_GETPROVIDERHEALTHREQUEST']._serialized_end=495
-  _globals['_GETPROVIDERHEALTHRESPONSE']._serialized_start=498
-  _globals['_GETPROVIDERHEALTHRESPONSE']._serialized_end=695
-  _globals['_REFRESHPROVIDERHEALTHREQUEST']._serialized_start=697
-  _globals['_REFRESHPROVIDERHEALTHREQUEST']._serialized_end=727
-  _globals['_REFRESHPROVIDERHEALTHRESPONSE']._serialized_start=730
-  _globals['_REFRESHPROVIDERHEALTHRESPONSE']._serialized_end=931
-  _globals['_STREAMPROVIDERHEALTHREQUEST']._serialized_start=933
-  _globals['_STREAMPROVIDERHEALTHREQUEST']._serialized_end=962
-  _globals['_PROVIDERHEALTHEVENT']._serialized_start=965
-  _globals['_PROVIDERHEALTHEVENT']._serialized_end=1112
-  _globals['_HEALTHSTATUSSERVICE']._serialized_start=1115
-  _globals['_HEALTHSTATUSSERVICE']._serialized_end=1597
+  _globals['_CAPABILITYHEALTH']._serialized_end=819
+  _globals['_CAPABILITYHEALTH_PROVIDERFEATURESENTRY']._serialized_start=697
+  _globals['_CAPABILITYHEALTH_PROVIDERFEATURESENTRY']._serialized_end=819
+  _globals['_PROVIDERFEATURES']._serialized_start=821
+  _globals['_PROVIDERFEATURES']._serialized_end=910
+  _globals['_DICTATIONSTREAMREADINESS']._serialized_start=913
+  _globals['_DICTATIONSTREAMREADINESS']._serialized_end=1106
+  _globals['_GETPROVIDERHEALTHREQUEST']._serialized_start=1108
+  _globals['_GETPROVIDERHEALTHREQUEST']._serialized_end=1134
+  _globals['_GETPROVIDERHEALTHRESPONSE']._serialized_start=1137
+  _globals['_GETPROVIDERHEALTHRESPONSE']._serialized_end=1334
+  _globals['_REFRESHPROVIDERHEALTHREQUEST']._serialized_start=1336
+  _globals['_REFRESHPROVIDERHEALTHREQUEST']._serialized_end=1366
+  _globals['_REFRESHPROVIDERHEALTHRESPONSE']._serialized_start=1369
+  _globals['_REFRESHPROVIDERHEALTHRESPONSE']._serialized_end=1570
+  _globals['_STREAMPROVIDERHEALTHREQUEST']._serialized_start=1572
+  _globals['_STREAMPROVIDERHEALTHREQUEST']._serialized_end=1601
+  _globals['_PROVIDERHEALTHEVENT']._serialized_start=1604
+  _globals['_PROVIDERHEALTHEVENT']._serialized_end=1751
+  _globals['_HEALTHSTATUSSERVICE']._serialized_start=1754
+  _globals['_HEALTHSTATUSSERVICE']._serialized_end=2236
 # @@protoc_insertion_point(module_scope)

@@ -45,6 +45,12 @@ const (
 	// SupplementServiceGetScheduleProcedure is the fully-qualified name of the SupplementService's
 	// GetSchedule RPC.
 	SupplementServiceGetScheduleProcedure = "/vrooli.nutrition_planner.v1.supplement.SupplementService/GetSchedule"
+	// SupplementServiceListIntakesProcedure is the fully-qualified name of the SupplementService's
+	// ListIntakes RPC.
+	SupplementServiceListIntakesProcedure = "/vrooli.nutrition_planner.v1.supplement.SupplementService/ListIntakes"
+	// SupplementServiceRecordIntakeProcedure is the fully-qualified name of the SupplementService's
+	// RecordIntake RPC.
+	SupplementServiceRecordIntakeProcedure = "/vrooli.nutrition_planner.v1.supplement.SupplementService/RecordIntake"
 )
 
 // SupplementServiceClient is a client for the
@@ -54,6 +60,8 @@ type SupplementServiceClient interface {
 	CreateSchedule(context.Context, *connect.Request[supplement.CreateScheduleRequest]) (*connect.Response[supplement.CreateScheduleResponse], error)
 	UpdateSchedule(context.Context, *connect.Request[supplement.UpdateScheduleRequest]) (*connect.Response[supplement.UpdateScheduleResponse], error)
 	GetSchedule(context.Context, *connect.Request[supplement.GetScheduleRequest]) (*connect.Response[supplement.GetScheduleResponse], error)
+	ListIntakes(context.Context, *connect.Request[supplement.ListIntakesRequest]) (*connect.Response[supplement.ListIntakesResponse], error)
+	RecordIntake(context.Context, *connect.Request[supplement.RecordIntakeRequest]) (*connect.Response[supplement.RecordIntakeResponse], error)
 }
 
 // NewSupplementServiceClient constructs a client for the
@@ -92,6 +100,18 @@ func NewSupplementServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(supplementServiceMethods.ByName("GetSchedule")),
 			connect.WithClientOptions(opts...),
 		),
+		listIntakes: connect.NewClient[supplement.ListIntakesRequest, supplement.ListIntakesResponse](
+			httpClient,
+			baseURL+SupplementServiceListIntakesProcedure,
+			connect.WithSchema(supplementServiceMethods.ByName("ListIntakes")),
+			connect.WithClientOptions(opts...),
+		),
+		recordIntake: connect.NewClient[supplement.RecordIntakeRequest, supplement.RecordIntakeResponse](
+			httpClient,
+			baseURL+SupplementServiceRecordIntakeProcedure,
+			connect.WithSchema(supplementServiceMethods.ByName("RecordIntake")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -101,6 +121,8 @@ type supplementServiceClient struct {
 	createSchedule *connect.Client[supplement.CreateScheduleRequest, supplement.CreateScheduleResponse]
 	updateSchedule *connect.Client[supplement.UpdateScheduleRequest, supplement.UpdateScheduleResponse]
 	getSchedule    *connect.Client[supplement.GetScheduleRequest, supplement.GetScheduleResponse]
+	listIntakes    *connect.Client[supplement.ListIntakesRequest, supplement.ListIntakesResponse]
+	recordIntake   *connect.Client[supplement.RecordIntakeRequest, supplement.RecordIntakeResponse]
 }
 
 // ListSchedules calls vrooli.nutrition_planner.v1.supplement.SupplementService.ListSchedules.
@@ -123,6 +145,16 @@ func (c *supplementServiceClient) GetSchedule(ctx context.Context, req *connect.
 	return c.getSchedule.CallUnary(ctx, req)
 }
 
+// ListIntakes calls vrooli.nutrition_planner.v1.supplement.SupplementService.ListIntakes.
+func (c *supplementServiceClient) ListIntakes(ctx context.Context, req *connect.Request[supplement.ListIntakesRequest]) (*connect.Response[supplement.ListIntakesResponse], error) {
+	return c.listIntakes.CallUnary(ctx, req)
+}
+
+// RecordIntake calls vrooli.nutrition_planner.v1.supplement.SupplementService.RecordIntake.
+func (c *supplementServiceClient) RecordIntake(ctx context.Context, req *connect.Request[supplement.RecordIntakeRequest]) (*connect.Response[supplement.RecordIntakeResponse], error) {
+	return c.recordIntake.CallUnary(ctx, req)
+}
+
 // SupplementServiceHandler is an implementation of the
 // vrooli.nutrition_planner.v1.supplement.SupplementService service.
 type SupplementServiceHandler interface {
@@ -130,6 +162,8 @@ type SupplementServiceHandler interface {
 	CreateSchedule(context.Context, *connect.Request[supplement.CreateScheduleRequest]) (*connect.Response[supplement.CreateScheduleResponse], error)
 	UpdateSchedule(context.Context, *connect.Request[supplement.UpdateScheduleRequest]) (*connect.Response[supplement.UpdateScheduleResponse], error)
 	GetSchedule(context.Context, *connect.Request[supplement.GetScheduleRequest]) (*connect.Response[supplement.GetScheduleResponse], error)
+	ListIntakes(context.Context, *connect.Request[supplement.ListIntakesRequest]) (*connect.Response[supplement.ListIntakesResponse], error)
+	RecordIntake(context.Context, *connect.Request[supplement.RecordIntakeRequest]) (*connect.Response[supplement.RecordIntakeResponse], error)
 }
 
 // NewSupplementServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -163,6 +197,18 @@ func NewSupplementServiceHandler(svc SupplementServiceHandler, opts ...connect.H
 		connect.WithSchema(supplementServiceMethods.ByName("GetSchedule")),
 		connect.WithHandlerOptions(opts...),
 	)
+	supplementServiceListIntakesHandler := connect.NewUnaryHandler(
+		SupplementServiceListIntakesProcedure,
+		svc.ListIntakes,
+		connect.WithSchema(supplementServiceMethods.ByName("ListIntakes")),
+		connect.WithHandlerOptions(opts...),
+	)
+	supplementServiceRecordIntakeHandler := connect.NewUnaryHandler(
+		SupplementServiceRecordIntakeProcedure,
+		svc.RecordIntake,
+		connect.WithSchema(supplementServiceMethods.ByName("RecordIntake")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.nutrition_planner.v1.supplement.SupplementService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SupplementServiceListSchedulesProcedure:
@@ -173,6 +219,10 @@ func NewSupplementServiceHandler(svc SupplementServiceHandler, opts ...connect.H
 			supplementServiceUpdateScheduleHandler.ServeHTTP(w, r)
 		case SupplementServiceGetScheduleProcedure:
 			supplementServiceGetScheduleHandler.ServeHTTP(w, r)
+		case SupplementServiceListIntakesProcedure:
+			supplementServiceListIntakesHandler.ServeHTTP(w, r)
+		case SupplementServiceRecordIntakeProcedure:
+			supplementServiceRecordIntakeHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -196,4 +246,12 @@ func (UnimplementedSupplementServiceHandler) UpdateSchedule(context.Context, *co
 
 func (UnimplementedSupplementServiceHandler) GetSchedule(context.Context, *connect.Request[supplement.GetScheduleRequest]) (*connect.Response[supplement.GetScheduleResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.supplement.SupplementService.GetSchedule is not implemented"))
+}
+
+func (UnimplementedSupplementServiceHandler) ListIntakes(context.Context, *connect.Request[supplement.ListIntakesRequest]) (*connect.Response[supplement.ListIntakesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.supplement.SupplementService.ListIntakes is not implemented"))
+}
+
+func (UnimplementedSupplementServiceHandler) RecordIntake(context.Context, *connect.Request[supplement.RecordIntakeRequest]) (*connect.Response[supplement.RecordIntakeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.supplement.SupplementService.RecordIntake is not implemented"))
 }

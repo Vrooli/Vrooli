@@ -164,6 +164,9 @@ message StreamSessionStatus {
   int32 queue_position = 4;
   string capability_outcome = 5;
   string recovery_guidance = 6;
+  string provider_id = 7;
+  string model_id = 8;
+  vrooli.web_console.v1.audio_common.ProviderTier provider_tier = 9;
 }
 
 message StreamSegment {
@@ -182,7 +185,11 @@ message StreamSegment {
   string speaker_policy = 13;
 }
 
-message StreamPartial { string text = 1; }
+message StreamPartial {
+  string text = 1;
+  // This hypothesis belongs to the active recognizer segment and is retired on commit.
+  bool segment_local = 2;
+}
 
 message StreamWakeWord {
   double score = 1;

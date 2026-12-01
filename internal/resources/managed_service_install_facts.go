@@ -2,8 +2,6 @@ package resources
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -146,12 +144,13 @@ func installFactsPath(artifactPath string) string {
 // to write is not fatal: the artifact is already staged and correct, and the
 // worst outcome is that a later drift reports as a checksum mismatch, which is
 // the behaviour that existed before this record.
-func writeInstallFacts(artifactPath, resource string, facts binaryfetch.Facts, target binaryfetch.AcquisitionTarget, artifact resourcedeployment.ServiceArtifact, now time.Time) error {
+func writeInstallFacts(artifactPath, resource string, facts binaryfetch.Facts, target binaryfetch.AcquisitionTarget, artifact resourcedeployment.ServiceArtifact, verified verifiedStageDigest, now time.Time) error {
 	record := InstallFacts{
 		Resource:       resource,
 		RecordedAt:     now.UTC(),
 		Facts:          map[string]string(facts),
 		ArtifactSHA256: strings.TrimSpace(target.ArtifactSHA256),
+		ObservedSHA256: verified.sha256,
 		Layout:         strings.TrimSpace(target.Layout),
 		Version:        strings.TrimSpace(artifact.Version),
 	}
@@ -160,10 +159,6 @@ func writeInstallFacts(artifactPath, resource string, facts binaryfetch.Facts, t
 	}
 	if record.Layout == "" {
 		record.Layout = strings.TrimSpace(artifact.Layout)
-	}
-	// Best-effort: a digest we cannot compute must not block recording the rest.
-	if observed, err := observeArtifactDigest(artifactPath, record.Layout); err == nil {
-		record.ObservedSHA256 = observed
 	}
 	data, err := json.MarshalIndent(record, "", "  ")
 	if err != nil {
@@ -197,20 +192,36 @@ func readInstallFacts(artifactPath string) (InstallFacts, bool, error) {
 // checkFactDrift compares the target the resolver selects now against the one
 // recorded at install. It returns nil when there is no record to compare
 // against: absence of evidence is not drift.
-func checkFactDrift(artifactPath, resource string, current binaryfetch.Facts, resolved binaryfetch.AcquisitionTarget) error {
+func checkFactDrift(ctx context.Context, artifactPath, resource string, acquisition binaryfetch.Acquisition, current binaryfetch.Facts, resolved binaryfetch.AcquisitionTarget) error {
 	record, ok, err := readInstallFacts(artifactPath)
 	if err != nil || !ok {
 		return err
 	}
 	resolvedSHA := strings.TrimSpace(resolved.ArtifactSHA256)
-	if resolvedSHA == "" || record.ArtifactSHA256 == "" || resolvedSHA == record.ArtifactSHA256 {
+	stagedSHA := strings.TrimSpace(record.ArtifactSHA256)
+	if resolvedSHA == "" || stagedSHA == "" || strings.EqualFold(resolvedSHA, stagedSHA) {
 		return nil
+	}
+	// Re-run the current declaration with the installation facts. An unrelated
+	// hardware change cannot explain a release that would have changed anyway.
+	previous, err := acquisition.Resolve(binaryfetch.Facts(record.Facts))
+	if err != nil || !strings.EqualFold(strings.TrimSpace(previous.ArtifactSHA256), stagedSHA) {
+		return nil
+	}
+	layout := record.Layout
+	if layout == "" {
+		layout = previous.Layout
+	}
+	if err := binaryfetch.VerifyArtifactContext(ctx, artifactPath, layout, stagedSHA); err != nil {
+		// Report missing, unreadable or changed bytes through the normal
+		// artifact verifier. A drift diagnosis requires the old image intact.
+		return ctx.Err()
 	}
 	return &FactDriftError{
 		Resource:       resource,
 		InstalledFacts: record.Facts,
 		CurrentFacts:   map[string]string(current),
-		InstalledSHA:   record.ArtifactSHA256,
+		InstalledSHA:   stagedSHA,
 		ResolvedSHA:    resolvedSHA,
 	}
 }
@@ -283,24 +294,6 @@ func (c *Controller) DiscardStagedArtifact(name string, progress io.Writer) erro
 	return nil
 }
 
-// observeArtifactDigest computes the digest of what is actually staged at path,
-// using the same algorithm the launch-time verifier will use.
-func observeArtifactDigest(artifactPath, layout string) (string, error) {
-	if strings.EqualFold(strings.TrimSpace(layout), "dir") {
-		return binaryfetch.TreeDigest(artifactPath)
-	}
-	file, err := os.Open(artifactPath) //nolint:gosec // path is a control-plane-resolved artifact location
-	if err != nil {
-		return "", err
-	}
-	defer file.Close()
-	sum := sha256.New()
-	if _, err := io.Copy(sum, file); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(sum.Sum(nil)), nil
-}
-
 // ArtifactMismatchCause names why a staged artifact no longer satisfies its
 // manifest. The three causes need three different actions, and reporting them
 // as one "checksum mismatch" is what made a healthy, GPU-resident kyutai-stt
@@ -360,21 +353,13 @@ func (e *ArtifactMismatchError) Remediation() string {
 	return "vrooli resource install " + e.Resource + " --reacquire"
 }
 
-// classifyArtifactMismatch explains a failed verification by comparing three
-// digests: what the manifest declares, what was witnessed at staging, and what
-// the bytes produce now. It returns nil when the artifact actually verifies.
-func classifyArtifactMismatch(artifactPath, resource, declared, layout string) *ArtifactMismatchError {
-	declared = strings.ToLower(strings.TrimSpace(declared))
-	actual, err := observeArtifactDigest(artifactPath, layout)
-	if err != nil {
-		return &ArtifactMismatchError{
-			Resource: resource, Path: artifactPath, Cause: MismatchUnwitnessed,
-			Declared: declared,
-		}
-	}
-	actual = strings.ToLower(actual)
-	if actual == declared {
-		return nil
+// verifyStagedServiceArtifact keeps the exact digest observed by verification
+// and names a proven mismatch without reading the artifact tree again.
+func verifyStagedServiceArtifact(ctx context.Context, resource, artifactPath string, artifact resourcedeployment.ServiceArtifact) error {
+	err := artifact.VerifyFileContext(ctx, artifactPath)
+	var mismatch *resourcedeployment.ArtifactChecksumMismatchError
+	if !errors.As(err, &mismatch) {
+		return err
 	}
 	record, ok, readErr := readInstallFacts(artifactPath)
 	observed := ""
@@ -387,7 +372,7 @@ func classifyArtifactMismatch(artifactPath, resource, declared, layout string) *
 		// No witness: the two causes below cannot be separated, and guessing
 		// between them is exactly the failure this type exists to end.
 		cause = MismatchUnwitnessed
-	case observed == actual:
+	case observed == mismatch.Got:
 		// The bytes are untouched since staging; the claim about them moved.
 		cause = MismatchDeclarationMoved
 	default:
@@ -395,6 +380,6 @@ func classifyArtifactMismatch(artifactPath, resource, declared, layout string) *
 	}
 	return &ArtifactMismatchError{
 		Resource: resource, Path: artifactPath, Cause: cause,
-		Declared: declared, Observed: observed, Actual: actual,
+		Declared: mismatch.Want, Observed: observed, Actual: mismatch.Got,
 	}
 }

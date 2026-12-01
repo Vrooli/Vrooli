@@ -65,7 +65,11 @@ type DecisionResolution struct {
 	AnsweredAt               string `json:"answered_at"`
 	ResolvedAt               string `json:"resolved_at"`
 	ByDefault                bool   `json:"by_default"`
-	Late                     bool   `json:"late"`
+	// Late marks an operator answer given after the ask had already closed
+	// without one: after its default applied, or after it expired (see
+	// Facts.AnswerWindow). The earlier "defaulted" or "expired" resolution was
+	// published first, so an effect that acted on it sees this answer second.
+	Late bool `json:"late"`
 	Reason                   string `json:"reason"`
 	// Source is the scenario that raised the decision (the Hub's Ask.Source).
 	Source          string            `json:"source"`

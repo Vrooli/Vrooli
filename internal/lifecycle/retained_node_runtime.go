@@ -66,15 +66,19 @@ func validateRetainedNodeRuntime(root, cwd, script string) error {
 	return fmt.Errorf("retained Node entry has no package.json inside retained runtime")
 }
 
-const retainedNodeMaxPackages = 4096
-const retainedNodeMaxEdges = 32768
-const retainedNodeManifestLimit = 1024 * 1024
+const (
+	retainedNodeMaxPackages   = 4096
+	retainedNodeMaxEdges      = 32768
+	retainedNodeManifestLimit = 1024 * 1024
+)
 
-var retainedNodePackageName = regexp.MustCompile(`^(?:@[a-zA-Z0-9_~][a-zA-Z0-9._~-]*/)?[a-zA-Z0-9_~][a-zA-Z0-9._~-]*$`)
-var errRetainedNodePackageAbsent = errors.New("package absent from retained runtime")
+var (
+	retainedNodePackageName      = regexp.MustCompile(`^(?:@[a-zA-Z0-9_~][a-zA-Z0-9._~-]*/)?[a-zA-Z0-9_~][a-zA-Z0-9._~-]*$`)
+	errRetainedNodePackageAbsent = errors.New("package absent from retained runtime")
+)
 
 type retainedNodePackage struct {
-	Main                 string            `json:"main"`
+	Main                 retainedNodeMain  `json:"main"`
 	Dependencies         map[string]string `json:"dependencies"`
 	OptionalDependencies map[string]string `json:"optionalDependencies"`
 	PeerDependencies     map[string]string `json:"peerDependencies"`
@@ -82,6 +86,24 @@ type retainedNodePackage struct {
 		Optional bool `json:"optional"`
 	} `json:"peerDependenciesMeta"`
 }
+
+type retainedNodeMain string
+
+func (main *retainedNodeMain) UnmarshalJSON(value []byte) error {
+	// Some exports-only packages use main:false to disable a literal entry.
+	// Treat it like an omitted main and still check the package index paths.
+	if string(value) == "false" {
+		*main = ""
+		return nil
+	}
+	var path string
+	if err := json.Unmarshal(value, &path); err != nil {
+		return err
+	}
+	*main = retainedNodeMain(path)
+	return nil
+}
+
 type retainedNodeValidator struct {
 	root    string
 	visited map[string]bool
@@ -92,6 +114,7 @@ func (v *retainedNodeValidator) within(path string) bool {
 	rel, err := filepath.Rel(v.root, path)
 	return err == nil && !filepath.IsAbs(rel) && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
+
 func (v *retainedNodeValidator) realWithin(path string) (string, error) {
 	path, err := filepath.Abs(path)
 	if err != nil {
@@ -109,6 +132,7 @@ func (v *retainedNodeValidator) realWithin(path string) (string, error) {
 	}
 	return real, nil
 }
+
 func (v *retainedNodeValidator) readPackage(dir string) (retainedNodePackage, error) {
 	var p retainedNodePackage
 	path, err := v.realWithin(filepath.Join(dir, "package.json"))
@@ -149,6 +173,7 @@ func (v *retainedNodeValidator) readPackage(dir string) (retainedNodePackage, er
 	}
 	return p, nil
 }
+
 func (v *retainedNodeValidator) resolve(from, name string) (string, error) {
 	if !retainedNodePackageName.MatchString(name) {
 		return "", fmt.Errorf("unsupported retained Node package name %q", name)
@@ -286,7 +311,7 @@ func (v *retainedNodeValidator) visit(dir string, entry bool) error {
 	if entry && p.Dependencies == nil {
 		return fmt.Errorf("retained Node entry package requires an explicit dependencies object (empty is allowed)")
 	}
-	if err := v.validatePackageEntryPaths(real, p.Main); err != nil {
+	if err := v.validatePackageEntryPaths(real, string(p.Main)); err != nil {
 		return err
 	}
 	v.visited[real] = true

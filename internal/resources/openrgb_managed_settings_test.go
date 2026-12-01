@@ -106,10 +106,10 @@ func TestOpenRGBRuntimeNormalizationRetainsWitnessedConfigForAdmissionAndStop(t 
 	}
 	configDir := filepath.Join(root, "config")
 	path := filepath.Join(configDir, contract.Manifest.ManagedService.Config.Path)
-	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, normalized, 0600); err != nil {
+	if err := os.WriteFile(path, normalized, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	retained, err := freezeManagedUpdateServingConfig(u.Original, configDir, contract)
@@ -127,7 +127,7 @@ func TestOpenRGBRuntimeNormalizationRetainsWitnessedConfigForAdmissionAndStop(t 
 	delete(live, "UI")
 	live[openRGBClientSettings] = json.RawMessage(`{"clients":[{"ip":"192.0.2.4","port":6742}]}`)
 	unsafe, _ := json.Marshal(live)
-	if err := os.WriteFile(path, unsafe, 0600); err != nil {
+	if err := os.WriteFile(path, unsafe, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := freezeManagedUpdateServingConfig(u.Original, configDir, contract); err == nil {

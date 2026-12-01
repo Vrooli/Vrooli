@@ -22,15 +22,17 @@ const (
 )
 
 type Timer struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	StepId          string                 `protobuf:"bytes,2,opt,name=step_id,json=stepId,proto3" json:"step_id,omitempty"`
-	DurationSeconds int64                  `protobuf:"varint,3,opt,name=duration_seconds,json=durationSeconds,proto3" json:"duration_seconds,omitempty"`
-	StartedAt       string                 `protobuf:"bytes,4,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
-	PausedAt        string                 `protobuf:"bytes,5,opt,name=paused_at,json=pausedAt,proto3" json:"paused_at,omitempty"`
-	ElapsedSeconds  int64                  `protobuf:"varint,6,opt,name=elapsed_seconds,json=elapsedSeconds,proto3" json:"elapsed_seconds,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state                   protoimpl.MessageState `protogen:"open.v1"`
+	Id                      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	StepId                  string                 `protobuf:"bytes,2,opt,name=step_id,json=stepId,proto3" json:"step_id,omitempty"`
+	DurationSeconds         int64                  `protobuf:"varint,3,opt,name=duration_seconds,json=durationSeconds,proto3" json:"duration_seconds,omitempty"`
+	StartedAt               string                 `protobuf:"bytes,4,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	PausedAt                string                 `protobuf:"bytes,5,opt,name=paused_at,json=pausedAt,proto3" json:"paused_at,omitempty"`
+	ElapsedSeconds          int64                  `protobuf:"varint,6,opt,name=elapsed_seconds,json=elapsedSeconds,proto3" json:"elapsed_seconds,omitempty"`
+	OriginalDurationSeconds int64                  `protobuf:"varint,7,opt,name=original_duration_seconds,json=originalDurationSeconds,proto3" json:"original_duration_seconds,omitempty"`
+	ExpiredAt               string                 `protobuf:"bytes,8,opt,name=expired_at,json=expiredAt,proto3" json:"expired_at,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *Timer) Reset() {
@@ -103,6 +105,20 @@ func (x *Timer) GetElapsedSeconds() int64 {
 		return x.ElapsedSeconds
 	}
 	return 0
+}
+
+func (x *Timer) GetOriginalDurationSeconds() int64 {
+	if x != nil {
+		return x.OriginalDurationSeconds
+	}
+	return 0
+}
+
+func (x *Timer) GetExpiredAt() string {
+	if x != nil {
+		return x.ExpiredAt
+	}
+	return ""
 }
 
 type CookingSession struct {
@@ -612,6 +628,7 @@ func (x *SaveSessionRequest) GetYieldUnit() string {
 type SessionResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Session       *CookingSession        `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
+	ServerNow     string                 `protobuf:"bytes,2,opt,name=server_now,json=serverNow,proto3" json:"server_now,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -653,11 +670,18 @@ func (x *SessionResponse) GetSession() *CookingSession {
 	return nil
 }
 
+func (x *SessionResponse) GetServerNow() string {
+	if x != nil {
+		return x.ServerNow
+	}
+	return ""
+}
+
 var File_nutrition_planner_v1_cooking_cooking_proto protoreflect.FileDescriptor
 
 const file_nutrition_planner_v1_cooking_cooking_proto_rawDesc = "" +
 	"\n" +
-	"*nutrition-planner/v1/cooking/cooking.proto\x12#vrooli.nutrition_planner.v1.cooking\"\xc0\x01\n" +
+	"*nutrition-planner/v1/cooking/cooking.proto\x12#vrooli.nutrition_planner.v1.cooking\"\x9b\x02\n" +
 	"\x05Timer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\astep_id\x18\x02 \x01(\tR\x06stepId\x12)\n" +
@@ -665,7 +689,10 @@ const file_nutrition_planner_v1_cooking_cooking_proto_rawDesc = "" +
 	"\n" +
 	"started_at\x18\x04 \x01(\tR\tstartedAt\x12\x1b\n" +
 	"\tpaused_at\x18\x05 \x01(\tR\bpausedAt\x12'\n" +
-	"\x0felapsed_seconds\x18\x06 \x01(\x03R\x0eelapsedSeconds\"\xaa\x04\n" +
+	"\x0felapsed_seconds\x18\x06 \x01(\x03R\x0eelapsedSeconds\x12:\n" +
+	"\x19original_duration_seconds\x18\a \x01(\x03R\x17originalDurationSeconds\x12\x1d\n" +
+	"\n" +
+	"expired_at\x18\b \x01(\tR\texpiredAt\"\xaa\x04\n" +
 	"\x0eCookingSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fworkspace_id\x18\x02 \x01(\tR\vworkspaceId\x12\x1b\n" +
@@ -717,13 +744,17 @@ const file_nutrition_planner_v1_cooking_cooking_proto_rawDesc = "" +
 	"\factual_yield\x18\t \x01(\tR\vactualYield\x12\x1d\n" +
 	"\n" +
 	"yield_unit\x18\n" +
-	" \x01(\tR\tyieldUnit\"`\n" +
+	" \x01(\tR\tyieldUnit\"\x7f\n" +
 	"\x0fSessionResponse\x12M\n" +
-	"\asession\x18\x01 \x01(\v23.vrooli.nutrition_planner.v1.cooking.CookingSessionR\asession2\x90\x04\n" +
+	"\asession\x18\x01 \x01(\v23.vrooli.nutrition_planner.v1.cooking.CookingSessionR\asession\x12\x1d\n" +
+	"\n" +
+	"server_now\x18\x02 \x01(\tR\tserverNow2\x8c\x05\n" +
 	"\x0eCookingService\x12~\n" +
 	"\fStartSession\x128.vrooli.nutrition_planner.v1.cooking.StartSessionRequest\x1a4.vrooli.nutrition_planner.v1.cooking.SessionResponse\x12z\n" +
 	"\n" +
-	"GetSession\x126.vrooli.nutrition_planner.v1.cooking.GetSessionRequest\x1a4.vrooli.nutrition_planner.v1.cooking.SessionResponse\x12\x83\x01\n" +
+	"GetSession\x126.vrooli.nutrition_planner.v1.cooking.GetSessionRequest\x1a4.vrooli.nutrition_planner.v1.cooking.SessionResponse\x12z\n" +
+	"\n" +
+	"SyncTimers\x126.vrooli.nutrition_planner.v1.cooking.GetSessionRequest\x1a4.vrooli.nutrition_planner.v1.cooking.SessionResponse\x12\x83\x01\n" +
 	"\fListSessions\x128.vrooli.nutrition_planner.v1.cooking.ListSessionsRequest\x1a9.vrooli.nutrition_planner.v1.cooking.ListSessionsResponse\x12|\n" +
 	"\vSaveSession\x127.vrooli.nutrition_planner.v1.cooking.SaveSessionRequest\x1a4.vrooli.nutrition_planner.v1.cooking.SessionResponseBXZVgithub.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/cooking;cooking_v1b\x06proto3"
 
@@ -757,14 +788,16 @@ var file_nutrition_planner_v1_cooking_cooking_proto_depIdxs = []int32{
 	1, // 3: vrooli.nutrition_planner.v1.cooking.SessionResponse.session:type_name -> vrooli.nutrition_planner.v1.cooking.CookingSession
 	2, // 4: vrooli.nutrition_planner.v1.cooking.CookingService.StartSession:input_type -> vrooli.nutrition_planner.v1.cooking.StartSessionRequest
 	3, // 5: vrooli.nutrition_planner.v1.cooking.CookingService.GetSession:input_type -> vrooli.nutrition_planner.v1.cooking.GetSessionRequest
-	4, // 6: vrooli.nutrition_planner.v1.cooking.CookingService.ListSessions:input_type -> vrooli.nutrition_planner.v1.cooking.ListSessionsRequest
-	6, // 7: vrooli.nutrition_planner.v1.cooking.CookingService.SaveSession:input_type -> vrooli.nutrition_planner.v1.cooking.SaveSessionRequest
-	7, // 8: vrooli.nutrition_planner.v1.cooking.CookingService.StartSession:output_type -> vrooli.nutrition_planner.v1.cooking.SessionResponse
-	7, // 9: vrooli.nutrition_planner.v1.cooking.CookingService.GetSession:output_type -> vrooli.nutrition_planner.v1.cooking.SessionResponse
-	5, // 10: vrooli.nutrition_planner.v1.cooking.CookingService.ListSessions:output_type -> vrooli.nutrition_planner.v1.cooking.ListSessionsResponse
-	7, // 11: vrooli.nutrition_planner.v1.cooking.CookingService.SaveSession:output_type -> vrooli.nutrition_planner.v1.cooking.SessionResponse
-	8, // [8:12] is the sub-list for method output_type
-	4, // [4:8] is the sub-list for method input_type
+	3, // 6: vrooli.nutrition_planner.v1.cooking.CookingService.SyncTimers:input_type -> vrooli.nutrition_planner.v1.cooking.GetSessionRequest
+	4, // 7: vrooli.nutrition_planner.v1.cooking.CookingService.ListSessions:input_type -> vrooli.nutrition_planner.v1.cooking.ListSessionsRequest
+	6, // 8: vrooli.nutrition_planner.v1.cooking.CookingService.SaveSession:input_type -> vrooli.nutrition_planner.v1.cooking.SaveSessionRequest
+	7, // 9: vrooli.nutrition_planner.v1.cooking.CookingService.StartSession:output_type -> vrooli.nutrition_planner.v1.cooking.SessionResponse
+	7, // 10: vrooli.nutrition_planner.v1.cooking.CookingService.GetSession:output_type -> vrooli.nutrition_planner.v1.cooking.SessionResponse
+	7, // 11: vrooli.nutrition_planner.v1.cooking.CookingService.SyncTimers:output_type -> vrooli.nutrition_planner.v1.cooking.SessionResponse
+	5, // 12: vrooli.nutrition_planner.v1.cooking.CookingService.ListSessions:output_type -> vrooli.nutrition_planner.v1.cooking.ListSessionsResponse
+	7, // 13: vrooli.nutrition_planner.v1.cooking.CookingService.SaveSession:output_type -> vrooli.nutrition_planner.v1.cooking.SessionResponse
+	9, // [9:14] is the sub-list for method output_type
+	4, // [4:9] is the sub-list for method input_type
 	4, // [4:4] is the sub-list for extension type_name
 	4, // [4:4] is the sub-list for extension extendee
 	0, // [0:4] is the sub-list for field type_name

@@ -26,6 +26,7 @@ service CalendarService {
   rpc GetEvent(GetEventRequest) returns (GetEventResponse);
   rpc CreateEvent(CreateEventRequest) returns (CreateEventResponse);
   rpc UpdateEvent(UpdateEventRequest) returns (UpdateEventResponse);
+  rpc SetEventCanceled(SetEventCanceledRequest) returns (SetEventCanceledResponse);
 }
 
 // CalendarEvent is a native event with stable identity and an optimistic
@@ -50,6 +51,7 @@ message CalendarEvent {
   int64 revision = 16;
   google.protobuf.Timestamp created_at = 17;
   google.protobuf.Timestamp updated_at = 18;
+  bool canceled = 19;
 }
 
 message ListEventsRequest {
@@ -71,6 +73,13 @@ message UpdateEventRequest {
   int64 expected_revision = 2;
 }
 message UpdateEventResponse { CalendarEvent event = 1; }
+
+message SetEventCanceledRequest {
+  string event_id = 1;
+  int64 expected_revision = 2;
+  bool canceled = 3;
+}
+message SetEventCanceledResponse { CalendarEvent event = 1; }
 
 message Allocation {
   string id = 1;

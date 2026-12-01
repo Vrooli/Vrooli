@@ -140,7 +140,7 @@ func newOpenRGBPublicFixtureFor(t *testing.T, nativeTarget string) *openRGBPubli
 		t.Fatal(err)
 	}
 	targetPath := filepath.Join(t.TempDir(), "qualified-fixture-next")
-	if err = os.WriteFile(targetPath, []byte("qualified-next-image"), 0755); err != nil {
+	if err = os.WriteFile(targetPath, []byte("qualified-next-image"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	var m ResourceManifest
@@ -243,10 +243,10 @@ func newOpenRGBPublicFixtureFor(t *testing.T, nativeTarget string) *openRGBPubli
 		if err != nil {
 			return intent, err
 		}
-		if err = os.MkdirAll(filepath.Dir(tokenPath), 0700); err != nil {
+		if err = os.MkdirAll(filepath.Dir(tokenPath), 0o700); err != nil {
 			return intent, err
 		}
-		if err = writeResourceOwnedFileDurable(tokenPath, []byte(instance+"-token"), 0600); err != nil {
+		if err = writeResourceOwnedFileDurable(tokenPath, []byte(instance+"-token"), 0o600); err != nil {
 			return intent, err
 		}
 		role, err := openRGBFrozenUpdateRoleFor(u, contract)
@@ -376,6 +376,7 @@ func newOpenRGBPublicFixtureFor(t *testing.T, nativeTarget string) *openRGBPubli
 	c.updateEffects = &effects
 	return f
 }
+
 func (f *openRGBPublicFixture) admit(t *testing.T, request string) ManagedServiceUpdate {
 	t.Helper()
 	u, replayed, err := f.c.AdmitManagedServiceUpdate(t.Context(), openRGBResourceName, ManagedServiceUpdateAdmission{RequestID: request, ExpectedVersion: f.target.Artifact.Version, ExpectedSHA256: f.target.Artifact.SHA256})
@@ -384,6 +385,7 @@ func (f *openRGBPublicFixture) admit(t *testing.T, request string) ManagedServic
 	}
 	return u
 }
+
 func TestOpenRGBPublicExclusiveUpdateUsesRetainedInitialAndNativeWitness(t *testing.T) {
 	f := newOpenRGBPublicFixture(t)
 	u := f.admit(t, "public-success")
@@ -406,6 +408,7 @@ func TestOpenRGBPublicExclusiveUpdateUsesRetainedInitialAndNativeWitness(t *test
 		t.Fatalf("headless retained publication: found=%v err=%v", found, err)
 	}
 }
+
 func TestOpenRGBPublicTargetFailureRestoresWithoutRedispatch(t *testing.T) {
 	f := newOpenRGBPublicFixture(t)
 	u := f.admit(t, "target-failure")
@@ -415,6 +418,7 @@ func TestOpenRGBPublicTargetFailureRestoresWithoutRedispatch(t *testing.T) {
 		t.Fatalf("rollback %s %v starts=%d execs=%d", got.Phase, err, f.starts, f.execs)
 	}
 }
+
 func TestOpenRGBPublicUnknownTargetRejectedBeforeOriginalStop(t *testing.T) {
 	f := newOpenRGBPublicFixture(t)
 	f.c.openRGBUpdateEffects.profile = func(context.Context, ManagedServiceArtifact) error { return errOpenRGBReleasePayloadUnqualified }
@@ -433,6 +437,7 @@ type publicLightingFixture struct {
 func (m *publicLightingFixture) VerifyLightingSetup(context.Context, lightingruntime.Selection) error {
 	return nil
 }
+
 func (m *publicLightingFixture) EnsureOpenRGB(_ context.Context, s lightingruntime.Selection) (lightingruntime.Backend, error) {
 	if err := m.f.c.requireOpenRGBEnabled(context.Background()); err != nil {
 		return lightingruntime.Backend{}, err
@@ -471,6 +476,7 @@ func (m *publicLightingFixture) EnsureOpenRGB(_ context.Context, s lightingrunti
 	}
 	return lightingruntime.Backend{Endpoint: netip.MustParseAddrPort("127.0.0.1:6742"), Incarnation: state.Incarnation}, nil
 }
+
 func (m *publicLightingFixture) DisableOpenRGB(ctx context.Context) error {
 	return withOpenRGBDisableLock(ctx, func() error {
 		if _, err := m.f.c.operatorStateService().Apply(ctx, []byte(`{"resources":{"openrgb":{"enabled":false}}}`)); err != nil {
@@ -528,10 +534,12 @@ func (m *publicLightingFixture) EnsureLightingReconciler(_ context.Context, b li
 	}
 	return nil
 }
+
 func (m *publicLightingFixture) QuiesceLightingReconciler(context.Context) error {
 	m.bound = ""
 	return nil
 }
+
 func enablePublicLighting(t *testing.T, f *openRGBPublicFixture) (*lightingruntime.Controller, *publicLightingFixture) {
 	t.Helper()
 	m := &publicLightingFixture{f: f}
@@ -549,6 +557,7 @@ func enablePublicLighting(t *testing.T, f *openRGBPublicFixture) (*lightingrunti
 	f.c.openRGBUpdateEffects.quiesce = func(ctx context.Context) error { f.quiesces++; return m.QuiesceLightingReconciler(ctx) }
 	return control, m
 }
+
 func TestOpenRGBPublicUpdateAndExplicitRollbackRebindNewIncarnations(t *testing.T) {
 	f := newOpenRGBPublicFixture(t)
 	control, model := enablePublicLighting(t, f)
@@ -593,6 +602,7 @@ func TestOpenRGBPublicUpdateAndExplicitRollbackRebindNewIncarnations(t *testing.
 		t.Fatalf("unchanged binding reapplied: %v count=%d", err, model.applies)
 	}
 }
+
 func TestOpenRGBPublicInterruptedStartingPhaseResumesWithoutRedispatch(t *testing.T) {
 	f := newOpenRGBPublicFixture(t)
 	u := f.admit(t, "interrupted-native")
@@ -613,6 +623,7 @@ func TestOpenRGBPublicInterruptedStartingPhaseResumesWithoutRedispatch(t *testin
 		t.Fatalf("resume %s %v starts=%d exec=%d", completed.Phase, err, f.starts, f.execs)
 	}
 }
+
 func TestOpenRGBPublicResumeAndExplicitAdvanceCannotBypassOptOut(t *testing.T) {
 	f := newOpenRGBPublicFixture(t)
 	u := f.admit(t, "disabled-admitted")
@@ -629,6 +640,7 @@ func TestOpenRGBPublicResumeAndExplicitAdvanceCannotBypassOptOut(t *testing.T) {
 		t.Fatalf("opt-out effects start=%d exec=%d stop=%d pub=%d", f.starts, f.execs, f.stops, f.publications)
 	}
 }
+
 func TestOpenRGBDisableCleanupContinuesAfterRetainedRoleFailure(t *testing.T) {
 	var calls []string
 	failed := errors.New("retained role stop failed")
@@ -641,7 +653,7 @@ func TestOpenRGBDisableCleanupContinuesAfterRetainedRoleFailure(t *testing.T) {
 func TestOpenRGBPublicUsesFrozenCatalogAfterCheckoutChanges(t *testing.T) {
 	f := newOpenRGBPublicFixture(t)
 	u := f.admit(t, "frozen-catalog")
-	if err := os.WriteFile(filepath.Join(f.c.Root, "resources", openRGBResourceName, u.Target.ConfigFile), []byte("changed checkout catalog"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(f.c.Root, "resources", openRGBResourceName, u.Target.ConfigFile), []byte("changed checkout catalog"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	got, err := f.c.AdvanceManagedServiceUpdate(t.Context(), openRGBResourceName, u.RequestID, false)
@@ -649,6 +661,7 @@ func TestOpenRGBPublicUsesFrozenCatalogAfterCheckoutChanges(t *testing.T) {
 		t.Fatalf("frozen catalog source %s %v", got.Phase, err)
 	}
 }
+
 func TestOpenRGBOrdinaryStartCannotImplicitlyAdvanceAdmission(t *testing.T) {
 	f := newOpenRGBPublicFixture(t)
 	u := f.admit(t, "start-no-update")
@@ -661,6 +674,7 @@ func TestOpenRGBOrdinaryStartCannotImplicitlyAdvanceAdmission(t *testing.T) {
 		t.Fatalf("ordinary start changed admitted phase %s", retained.Phase)
 	}
 }
+
 func TestOpenRGBPublicNewerLightingChoiceWins(t *testing.T) {
 	f := newOpenRGBPublicFixture(t)
 	control, _ := enablePublicLighting(t, f)
@@ -677,6 +691,7 @@ func TestOpenRGBPublicNewerLightingChoiceWins(t *testing.T) {
 		t.Fatalf("newer selection overwritten %+v start=%d stop=%d", current, f.starts, f.stops)
 	}
 }
+
 func TestOpenRGBPublicDisableAfterInterruptedUpdateLeavesNoModeledService(t *testing.T) {
 	f := newOpenRGBPublicFixture(t)
 	control, model := enablePublicLighting(t, f)
@@ -751,6 +766,7 @@ func TestOpenRGBPublicLostPublicationAcknowledgementConvergesAndReplays(t *testi
 		t.Fatalf("completed publication not rebound: %v applies=%d", err, model.applies)
 	}
 }
+
 func TestOpenRGBPublicNewerResourceSourceWins(t *testing.T) {
 	f := newOpenRGBPublicFixture(t)
 	u := f.admit(t, "newer-resource-source")

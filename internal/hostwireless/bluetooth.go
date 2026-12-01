@@ -54,7 +54,7 @@ func verifyBluetoothQuirk(work, bundle string) error {
 	if _, err := elfSymbol(filepath.Join(bundle, "btmtk.ko"), "__btmtk_setup_firmware_79xx", elf.STB_LOCAL); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(bundle, "quirk-proof.txt"), []byte("Only 0489:e13a added to btusb quirks_table with vendor/product match and MediaTek plus wideband flags. The btmtk implementation remains local.\n"), 0600)
+	return os.WriteFile(filepath.Join(bundle, "quirk-proof.txt"), []byte("Only 0489:e13a added to btusb quirks_table with vendor/product match and MediaTek plus wideband flags. The btmtk implementation remains local.\n"), 0o600)
 }
 
 func compareBluetoothQuirk(stock, candidate []byte) error {

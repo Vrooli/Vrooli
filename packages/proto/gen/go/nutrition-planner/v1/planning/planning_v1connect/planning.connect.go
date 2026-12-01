@@ -50,6 +50,9 @@ const (
 	// PlanningServiceGetShoppingPreviewProcedure is the fully-qualified name of the PlanningService's
 	// GetShoppingPreview RPC.
 	PlanningServiceGetShoppingPreviewProcedure = "/vrooli.nutrition_planner.v1.planning.PlanningService/GetShoppingPreview"
+	// PlanningServiceExportGroceriesPDFProcedure is the fully-qualified name of the PlanningService's
+	// ExportGroceriesPDF RPC.
+	PlanningServiceExportGroceriesPDFProcedure = "/vrooli.nutrition_planner.v1.planning.PlanningService/ExportGroceriesPDF"
 	// PlanningServiceSetShoppingCheckedProcedure is the fully-qualified name of the PlanningService's
 	// SetShoppingChecked RPC.
 	PlanningServiceSetShoppingCheckedProcedure = "/vrooli.nutrition_planner.v1.planning.PlanningService/SetShoppingChecked"
@@ -59,12 +62,60 @@ const (
 	// PlanningServiceConfirmShoppingPurchasesProcedure is the fully-qualified name of the
 	// PlanningService's ConfirmShoppingPurchases RPC.
 	PlanningServiceConfirmShoppingPurchasesProcedure = "/vrooli.nutrition_planner.v1.planning.PlanningService/ConfirmShoppingPurchases"
+	// PlanningServiceRecoverShoppingPurchaseProcedure is the fully-qualified name of the
+	// PlanningService's RecoverShoppingPurchase RPC.
+	PlanningServiceRecoverShoppingPurchaseProcedure = "/vrooli.nutrition_planner.v1.planning.PlanningService/RecoverShoppingPurchase"
+	// PlanningServiceSetShoppingPickupProcedure is the fully-qualified name of the PlanningService's
+	// SetShoppingPickup RPC.
+	PlanningServiceSetShoppingPickupProcedure = "/vrooli.nutrition_planner.v1.planning.PlanningService/SetShoppingPickup"
+	// PlanningServicePreviewShoppingPurchaseCorrectionProcedure is the fully-qualified name of the
+	// PlanningService's PreviewShoppingPurchaseCorrection RPC.
+	PlanningServicePreviewShoppingPurchaseCorrectionProcedure = "/vrooli.nutrition_planner.v1.planning.PlanningService/PreviewShoppingPurchaseCorrection"
+	// PlanningServiceAddManualShoppingItemProcedure is the fully-qualified name of the
+	// PlanningService's AddManualShoppingItem RPC.
+	PlanningServiceAddManualShoppingItemProcedure = "/vrooli.nutrition_planner.v1.planning.PlanningService/AddManualShoppingItem"
+	// PlanningServiceSetManualShoppingItemRemovedProcedure is the fully-qualified name of the
+	// PlanningService's SetManualShoppingItemRemoved RPC.
+	PlanningServiceSetManualShoppingItemRemovedProcedure = "/vrooli.nutrition_planner.v1.planning.PlanningService/SetManualShoppingItemRemoved"
+	// PlanningServiceSetShoppingAislesProcedure is the fully-qualified name of the PlanningService's
+	// SetShoppingAisles RPC.
+	PlanningServiceSetShoppingAislesProcedure = "/vrooli.nutrition_planner.v1.planning.PlanningService/SetShoppingAisles"
 	// PlanningServiceRecordFeedbackProcedure is the fully-qualified name of the PlanningService's
 	// RecordFeedback RPC.
 	PlanningServiceRecordFeedbackProcedure = "/vrooli.nutrition_planner.v1.planning.PlanningService/RecordFeedback"
 	// PlanningServiceUndoFeedbackProcedure is the fully-qualified name of the PlanningService's
 	// UndoFeedback RPC.
 	PlanningServiceUndoFeedbackProcedure = "/vrooli.nutrition_planner.v1.planning.PlanningService/UndoFeedback"
+	// PlanningServiceRecordMealPreferenceProcedure is the fully-qualified name of the PlanningService's
+	// RecordMealPreference RPC.
+	PlanningServiceRecordMealPreferenceProcedure = "/vrooli.nutrition_planner.v1.planning.PlanningService/RecordMealPreference"
+	// PlanningServiceGetMealPreferencesProcedure is the fully-qualified name of the PlanningService's
+	// GetMealPreferences RPC.
+	PlanningServiceGetMealPreferencesProcedure = "/vrooli.nutrition_planner.v1.planning.PlanningService/GetMealPreferences"
+	// PlanningServiceUpdateMealPreferencesProcedure is the fully-qualified name of the
+	// PlanningService's UpdateMealPreferences RPC.
+	PlanningServiceUpdateMealPreferencesProcedure = "/vrooli.nutrition_planner.v1.planning.PlanningService/UpdateMealPreferences"
+	// PlanningServicePreviewPlanUndoProcedure is the fully-qualified name of the PlanningService's
+	// PreviewPlanUndo RPC.
+	PlanningServicePreviewPlanUndoProcedure = "/vrooli.nutrition_planner.v1.planning.PlanningService/PreviewPlanUndo"
+	// PlanningServiceUndoPlanSwapProcedure is the fully-qualified name of the PlanningService's
+	// UndoPlanSwap RPC.
+	PlanningServiceUndoPlanSwapProcedure = "/vrooli.nutrition_planner.v1.planning.PlanningService/UndoPlanSwap"
+	// PlanningServiceGetPreparedCoverageProcedure is the fully-qualified name of the PlanningService's
+	// GetPreparedCoverage RPC.
+	PlanningServiceGetPreparedCoverageProcedure = "/vrooli.nutrition_planner.v1.planning.PlanningService/GetPreparedCoverage"
+	// PlanningServicePreviewPreparedRepairProcedure is the fully-qualified name of the
+	// PlanningService's PreviewPreparedRepair RPC.
+	PlanningServicePreviewPreparedRepairProcedure = "/vrooli.nutrition_planner.v1.planning.PlanningService/PreviewPreparedRepair"
+	// PlanningServicePreviewMealPortionsProcedure is the fully-qualified name of the PlanningService's
+	// PreviewMealPortions RPC.
+	PlanningServicePreviewMealPortionsProcedure = "/vrooli.nutrition_planner.v1.planning.PlanningService/PreviewMealPortions"
+	// PlanningServicePreviewMealMoveProcedure is the fully-qualified name of the PlanningService's
+	// PreviewMealMove RPC.
+	PlanningServicePreviewMealMoveProcedure = "/vrooli.nutrition_planner.v1.planning.PlanningService/PreviewMealMove"
+	// PlanningServiceListShoppingAcquisitionsProcedure is the fully-qualified name of the
+	// PlanningService's ListShoppingAcquisitions RPC.
+	PlanningServiceListShoppingAcquisitionsProcedure = "/vrooli.nutrition_planner.v1.planning.PlanningService/ListShoppingAcquisitions"
 )
 
 // PlanningServiceClient is a client for the vrooli.nutrition_planner.v1.planning.PlanningService
@@ -76,11 +127,28 @@ type PlanningServiceClient interface {
 	PreviewSwap(context.Context, *connect.Request[planning.PreviewSwapRequest]) (*connect.Response[planning.PreviewSwapResponse], error)
 	ExploreRecipes(context.Context, *connect.Request[planning.ExploreRecipesRequest]) (*connect.Response[planning.ExploreRecipesResponse], error)
 	GetShoppingPreview(context.Context, *connect.Request[planning.GetShoppingPreviewRequest]) (*connect.Response[planning.GetShoppingPreviewResponse], error)
+	ExportGroceriesPDF(context.Context, *connect.Request[planning.ExportGroceriesPDFRequest]) (*connect.Response[planning.ExportGroceriesPDFResponse], error)
 	SetShoppingChecked(context.Context, *connect.Request[planning.SetShoppingCheckedRequest]) (*connect.Response[planning.SetShoppingCheckedResponse], error)
 	SetShoppingHaveThis(context.Context, *connect.Request[planning.SetShoppingHaveThisRequest]) (*connect.Response[planning.SetShoppingHaveThisResponse], error)
 	ConfirmShoppingPurchases(context.Context, *connect.Request[planning.ConfirmShoppingPurchasesRequest]) (*connect.Response[planning.ConfirmShoppingPurchasesResponse], error)
+	RecoverShoppingPurchase(context.Context, *connect.Request[planning.RecoverShoppingPurchaseRequest]) (*connect.Response[planning.RecoverShoppingPurchaseResponse], error)
+	SetShoppingPickup(context.Context, *connect.Request[planning.SetShoppingPickupRequest]) (*connect.Response[planning.SetShoppingPickupResponse], error)
+	PreviewShoppingPurchaseCorrection(context.Context, *connect.Request[planning.PreviewShoppingPurchaseCorrectionRequest]) (*connect.Response[planning.PreviewShoppingPurchaseCorrectionResponse], error)
+	AddManualShoppingItem(context.Context, *connect.Request[planning.AddManualShoppingItemRequest]) (*connect.Response[planning.AddManualShoppingItemResponse], error)
+	SetManualShoppingItemRemoved(context.Context, *connect.Request[planning.SetManualShoppingItemRemovedRequest]) (*connect.Response[planning.SetManualShoppingItemRemovedResponse], error)
+	SetShoppingAisles(context.Context, *connect.Request[planning.SetShoppingAislesRequest]) (*connect.Response[planning.SetShoppingAislesResponse], error)
 	RecordFeedback(context.Context, *connect.Request[planning.RecordFeedbackRequest]) (*connect.Response[planning.RecordFeedbackResponse], error)
 	UndoFeedback(context.Context, *connect.Request[planning.UndoFeedbackRequest]) (*connect.Response[planning.UndoFeedbackResponse], error)
+	RecordMealPreference(context.Context, *connect.Request[planning.RecordMealPreferenceRequest]) (*connect.Response[planning.RecordMealPreferenceResponse], error)
+	GetMealPreferences(context.Context, *connect.Request[planning.GetMealPreferencesRequest]) (*connect.Response[planning.GetMealPreferencesResponse], error)
+	UpdateMealPreferences(context.Context, *connect.Request[planning.UpdateMealPreferencesRequest]) (*connect.Response[planning.GetMealPreferencesResponse], error)
+	PreviewPlanUndo(context.Context, *connect.Request[planning.PreviewPlanUndoRequest]) (*connect.Response[planning.PreviewPlanUndoResponse], error)
+	UndoPlanSwap(context.Context, *connect.Request[planning.UndoPlanSwapRequest]) (*connect.Response[planning.UndoPlanSwapResponse], error)
+	GetPreparedCoverage(context.Context, *connect.Request[planning.GetPreparedCoverageRequest]) (*connect.Response[planning.GetPreparedCoverageResponse], error)
+	PreviewPreparedRepair(context.Context, *connect.Request[planning.PreviewPreparedRepairRequest]) (*connect.Response[planning.PreviewPreparedRepairResponse], error)
+	PreviewMealPortions(context.Context, *connect.Request[planning.PreviewMealPortionsRequest]) (*connect.Response[planning.PreviewMealPortionsResponse], error)
+	PreviewMealMove(context.Context, *connect.Request[planning.PreviewMealMoveRequest]) (*connect.Response[planning.PreviewMealMoveResponse], error)
+	ListShoppingAcquisitions(context.Context, *connect.Request[planning.ListShoppingAcquisitionsRequest]) (*connect.Response[planning.ListShoppingAcquisitionsResponse], error)
 }
 
 // NewPlanningServiceClient constructs a client for the
@@ -131,6 +199,12 @@ func NewPlanningServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(planningServiceMethods.ByName("GetShoppingPreview")),
 			connect.WithClientOptions(opts...),
 		),
+		exportGroceriesPDF: connect.NewClient[planning.ExportGroceriesPDFRequest, planning.ExportGroceriesPDFResponse](
+			httpClient,
+			baseURL+PlanningServiceExportGroceriesPDFProcedure,
+			connect.WithSchema(planningServiceMethods.ByName("ExportGroceriesPDF")),
+			connect.WithClientOptions(opts...),
+		),
 		setShoppingChecked: connect.NewClient[planning.SetShoppingCheckedRequest, planning.SetShoppingCheckedResponse](
 			httpClient,
 			baseURL+PlanningServiceSetShoppingCheckedProcedure,
@@ -149,6 +223,43 @@ func NewPlanningServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(planningServiceMethods.ByName("ConfirmShoppingPurchases")),
 			connect.WithClientOptions(opts...),
 		),
+		recoverShoppingPurchase: connect.NewClient[planning.RecoverShoppingPurchaseRequest, planning.RecoverShoppingPurchaseResponse](
+			httpClient,
+			baseURL+PlanningServiceRecoverShoppingPurchaseProcedure,
+			connect.WithSchema(planningServiceMethods.ByName("RecoverShoppingPurchase")),
+			connect.WithClientOptions(opts...),
+		),
+		setShoppingPickup: connect.NewClient[planning.SetShoppingPickupRequest, planning.SetShoppingPickupResponse](
+			httpClient,
+			baseURL+PlanningServiceSetShoppingPickupProcedure,
+			connect.WithSchema(planningServiceMethods.ByName("SetShoppingPickup")),
+			connect.WithClientOptions(opts...),
+		),
+		previewShoppingPurchaseCorrection: connect.NewClient[planning.PreviewShoppingPurchaseCorrectionRequest, planning.PreviewShoppingPurchaseCorrectionResponse](
+			httpClient,
+			baseURL+PlanningServicePreviewShoppingPurchaseCorrectionProcedure,
+			connect.WithSchema(planningServiceMethods.ByName("PreviewShoppingPurchaseCorrection")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		addManualShoppingItem: connect.NewClient[planning.AddManualShoppingItemRequest, planning.AddManualShoppingItemResponse](
+			httpClient,
+			baseURL+PlanningServiceAddManualShoppingItemProcedure,
+			connect.WithSchema(planningServiceMethods.ByName("AddManualShoppingItem")),
+			connect.WithClientOptions(opts...),
+		),
+		setManualShoppingItemRemoved: connect.NewClient[planning.SetManualShoppingItemRemovedRequest, planning.SetManualShoppingItemRemovedResponse](
+			httpClient,
+			baseURL+PlanningServiceSetManualShoppingItemRemovedProcedure,
+			connect.WithSchema(planningServiceMethods.ByName("SetManualShoppingItemRemoved")),
+			connect.WithClientOptions(opts...),
+		),
+		setShoppingAisles: connect.NewClient[planning.SetShoppingAislesRequest, planning.SetShoppingAislesResponse](
+			httpClient,
+			baseURL+PlanningServiceSetShoppingAislesProcedure,
+			connect.WithSchema(planningServiceMethods.ByName("SetShoppingAisles")),
+			connect.WithClientOptions(opts...),
+		),
 		recordFeedback: connect.NewClient[planning.RecordFeedbackRequest, planning.RecordFeedbackResponse](
 			httpClient,
 			baseURL+PlanningServiceRecordFeedbackProcedure,
@@ -161,22 +272,101 @@ func NewPlanningServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(planningServiceMethods.ByName("UndoFeedback")),
 			connect.WithClientOptions(opts...),
 		),
+		recordMealPreference: connect.NewClient[planning.RecordMealPreferenceRequest, planning.RecordMealPreferenceResponse](
+			httpClient,
+			baseURL+PlanningServiceRecordMealPreferenceProcedure,
+			connect.WithSchema(planningServiceMethods.ByName("RecordMealPreference")),
+			connect.WithClientOptions(opts...),
+		),
+		getMealPreferences: connect.NewClient[planning.GetMealPreferencesRequest, planning.GetMealPreferencesResponse](
+			httpClient,
+			baseURL+PlanningServiceGetMealPreferencesProcedure,
+			connect.WithSchema(planningServiceMethods.ByName("GetMealPreferences")),
+			connect.WithClientOptions(opts...),
+		),
+		updateMealPreferences: connect.NewClient[planning.UpdateMealPreferencesRequest, planning.GetMealPreferencesResponse](
+			httpClient,
+			baseURL+PlanningServiceUpdateMealPreferencesProcedure,
+			connect.WithSchema(planningServiceMethods.ByName("UpdateMealPreferences")),
+			connect.WithClientOptions(opts...),
+		),
+		previewPlanUndo: connect.NewClient[planning.PreviewPlanUndoRequest, planning.PreviewPlanUndoResponse](
+			httpClient,
+			baseURL+PlanningServicePreviewPlanUndoProcedure,
+			connect.WithSchema(planningServiceMethods.ByName("PreviewPlanUndo")),
+			connect.WithClientOptions(opts...),
+		),
+		undoPlanSwap: connect.NewClient[planning.UndoPlanSwapRequest, planning.UndoPlanSwapResponse](
+			httpClient,
+			baseURL+PlanningServiceUndoPlanSwapProcedure,
+			connect.WithSchema(planningServiceMethods.ByName("UndoPlanSwap")),
+			connect.WithClientOptions(opts...),
+		),
+		getPreparedCoverage: connect.NewClient[planning.GetPreparedCoverageRequest, planning.GetPreparedCoverageResponse](
+			httpClient,
+			baseURL+PlanningServiceGetPreparedCoverageProcedure,
+			connect.WithSchema(planningServiceMethods.ByName("GetPreparedCoverage")),
+			connect.WithClientOptions(opts...),
+		),
+		previewPreparedRepair: connect.NewClient[planning.PreviewPreparedRepairRequest, planning.PreviewPreparedRepairResponse](
+			httpClient,
+			baseURL+PlanningServicePreviewPreparedRepairProcedure,
+			connect.WithSchema(planningServiceMethods.ByName("PreviewPreparedRepair")),
+			connect.WithClientOptions(opts...),
+		),
+		previewMealPortions: connect.NewClient[planning.PreviewMealPortionsRequest, planning.PreviewMealPortionsResponse](
+			httpClient,
+			baseURL+PlanningServicePreviewMealPortionsProcedure,
+			connect.WithSchema(planningServiceMethods.ByName("PreviewMealPortions")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		previewMealMove: connect.NewClient[planning.PreviewMealMoveRequest, planning.PreviewMealMoveResponse](
+			httpClient,
+			baseURL+PlanningServicePreviewMealMoveProcedure,
+			connect.WithSchema(planningServiceMethods.ByName("PreviewMealMove")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listShoppingAcquisitions: connect.NewClient[planning.ListShoppingAcquisitionsRequest, planning.ListShoppingAcquisitionsResponse](
+			httpClient,
+			baseURL+PlanningServiceListShoppingAcquisitionsProcedure,
+			connect.WithSchema(planningServiceMethods.ByName("ListShoppingAcquisitions")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // planningServiceClient implements PlanningServiceClient.
 type planningServiceClient struct {
-	generatePlan             *connect.Client[planning.GeneratePlanRequest, planning.GeneratePlanResponse]
-	getPlan                  *connect.Client[planning.GetPlanRequest, planning.GetPlanResponse]
-	applyPlan                *connect.Client[planning.ApplyPlanRequest, planning.ApplyPlanResponse]
-	previewSwap              *connect.Client[planning.PreviewSwapRequest, planning.PreviewSwapResponse]
-	exploreRecipes           *connect.Client[planning.ExploreRecipesRequest, planning.ExploreRecipesResponse]
-	getShoppingPreview       *connect.Client[planning.GetShoppingPreviewRequest, planning.GetShoppingPreviewResponse]
-	setShoppingChecked       *connect.Client[planning.SetShoppingCheckedRequest, planning.SetShoppingCheckedResponse]
-	setShoppingHaveThis      *connect.Client[planning.SetShoppingHaveThisRequest, planning.SetShoppingHaveThisResponse]
-	confirmShoppingPurchases *connect.Client[planning.ConfirmShoppingPurchasesRequest, planning.ConfirmShoppingPurchasesResponse]
-	recordFeedback           *connect.Client[planning.RecordFeedbackRequest, planning.RecordFeedbackResponse]
-	undoFeedback             *connect.Client[planning.UndoFeedbackRequest, planning.UndoFeedbackResponse]
+	generatePlan                      *connect.Client[planning.GeneratePlanRequest, planning.GeneratePlanResponse]
+	getPlan                           *connect.Client[planning.GetPlanRequest, planning.GetPlanResponse]
+	applyPlan                         *connect.Client[planning.ApplyPlanRequest, planning.ApplyPlanResponse]
+	previewSwap                       *connect.Client[planning.PreviewSwapRequest, planning.PreviewSwapResponse]
+	exploreRecipes                    *connect.Client[planning.ExploreRecipesRequest, planning.ExploreRecipesResponse]
+	getShoppingPreview                *connect.Client[planning.GetShoppingPreviewRequest, planning.GetShoppingPreviewResponse]
+	exportGroceriesPDF                *connect.Client[planning.ExportGroceriesPDFRequest, planning.ExportGroceriesPDFResponse]
+	setShoppingChecked                *connect.Client[planning.SetShoppingCheckedRequest, planning.SetShoppingCheckedResponse]
+	setShoppingHaveThis               *connect.Client[planning.SetShoppingHaveThisRequest, planning.SetShoppingHaveThisResponse]
+	confirmShoppingPurchases          *connect.Client[planning.ConfirmShoppingPurchasesRequest, planning.ConfirmShoppingPurchasesResponse]
+	recoverShoppingPurchase           *connect.Client[planning.RecoverShoppingPurchaseRequest, planning.RecoverShoppingPurchaseResponse]
+	setShoppingPickup                 *connect.Client[planning.SetShoppingPickupRequest, planning.SetShoppingPickupResponse]
+	previewShoppingPurchaseCorrection *connect.Client[planning.PreviewShoppingPurchaseCorrectionRequest, planning.PreviewShoppingPurchaseCorrectionResponse]
+	addManualShoppingItem             *connect.Client[planning.AddManualShoppingItemRequest, planning.AddManualShoppingItemResponse]
+	setManualShoppingItemRemoved      *connect.Client[planning.SetManualShoppingItemRemovedRequest, planning.SetManualShoppingItemRemovedResponse]
+	setShoppingAisles                 *connect.Client[planning.SetShoppingAislesRequest, planning.SetShoppingAislesResponse]
+	recordFeedback                    *connect.Client[planning.RecordFeedbackRequest, planning.RecordFeedbackResponse]
+	undoFeedback                      *connect.Client[planning.UndoFeedbackRequest, planning.UndoFeedbackResponse]
+	recordMealPreference              *connect.Client[planning.RecordMealPreferenceRequest, planning.RecordMealPreferenceResponse]
+	getMealPreferences                *connect.Client[planning.GetMealPreferencesRequest, planning.GetMealPreferencesResponse]
+	updateMealPreferences             *connect.Client[planning.UpdateMealPreferencesRequest, planning.GetMealPreferencesResponse]
+	previewPlanUndo                   *connect.Client[planning.PreviewPlanUndoRequest, planning.PreviewPlanUndoResponse]
+	undoPlanSwap                      *connect.Client[planning.UndoPlanSwapRequest, planning.UndoPlanSwapResponse]
+	getPreparedCoverage               *connect.Client[planning.GetPreparedCoverageRequest, planning.GetPreparedCoverageResponse]
+	previewPreparedRepair             *connect.Client[planning.PreviewPreparedRepairRequest, planning.PreviewPreparedRepairResponse]
+	previewMealPortions               *connect.Client[planning.PreviewMealPortionsRequest, planning.PreviewMealPortionsResponse]
+	previewMealMove                   *connect.Client[planning.PreviewMealMoveRequest, planning.PreviewMealMoveResponse]
+	listShoppingAcquisitions          *connect.Client[planning.ListShoppingAcquisitionsRequest, planning.ListShoppingAcquisitionsResponse]
 }
 
 // GeneratePlan calls vrooli.nutrition_planner.v1.planning.PlanningService.GeneratePlan.
@@ -209,6 +399,11 @@ func (c *planningServiceClient) GetShoppingPreview(ctx context.Context, req *con
 	return c.getShoppingPreview.CallUnary(ctx, req)
 }
 
+// ExportGroceriesPDF calls vrooli.nutrition_planner.v1.planning.PlanningService.ExportGroceriesPDF.
+func (c *planningServiceClient) ExportGroceriesPDF(ctx context.Context, req *connect.Request[planning.ExportGroceriesPDFRequest]) (*connect.Response[planning.ExportGroceriesPDFResponse], error) {
+	return c.exportGroceriesPDF.CallUnary(ctx, req)
+}
+
 // SetShoppingChecked calls vrooli.nutrition_planner.v1.planning.PlanningService.SetShoppingChecked.
 func (c *planningServiceClient) SetShoppingChecked(ctx context.Context, req *connect.Request[planning.SetShoppingCheckedRequest]) (*connect.Response[planning.SetShoppingCheckedResponse], error) {
 	return c.setShoppingChecked.CallUnary(ctx, req)
@@ -226,6 +421,40 @@ func (c *planningServiceClient) ConfirmShoppingPurchases(ctx context.Context, re
 	return c.confirmShoppingPurchases.CallUnary(ctx, req)
 }
 
+// RecoverShoppingPurchase calls
+// vrooli.nutrition_planner.v1.planning.PlanningService.RecoverShoppingPurchase.
+func (c *planningServiceClient) RecoverShoppingPurchase(ctx context.Context, req *connect.Request[planning.RecoverShoppingPurchaseRequest]) (*connect.Response[planning.RecoverShoppingPurchaseResponse], error) {
+	return c.recoverShoppingPurchase.CallUnary(ctx, req)
+}
+
+// SetShoppingPickup calls vrooli.nutrition_planner.v1.planning.PlanningService.SetShoppingPickup.
+func (c *planningServiceClient) SetShoppingPickup(ctx context.Context, req *connect.Request[planning.SetShoppingPickupRequest]) (*connect.Response[planning.SetShoppingPickupResponse], error) {
+	return c.setShoppingPickup.CallUnary(ctx, req)
+}
+
+// PreviewShoppingPurchaseCorrection calls
+// vrooli.nutrition_planner.v1.planning.PlanningService.PreviewShoppingPurchaseCorrection.
+func (c *planningServiceClient) PreviewShoppingPurchaseCorrection(ctx context.Context, req *connect.Request[planning.PreviewShoppingPurchaseCorrectionRequest]) (*connect.Response[planning.PreviewShoppingPurchaseCorrectionResponse], error) {
+	return c.previewShoppingPurchaseCorrection.CallUnary(ctx, req)
+}
+
+// AddManualShoppingItem calls
+// vrooli.nutrition_planner.v1.planning.PlanningService.AddManualShoppingItem.
+func (c *planningServiceClient) AddManualShoppingItem(ctx context.Context, req *connect.Request[planning.AddManualShoppingItemRequest]) (*connect.Response[planning.AddManualShoppingItemResponse], error) {
+	return c.addManualShoppingItem.CallUnary(ctx, req)
+}
+
+// SetManualShoppingItemRemoved calls
+// vrooli.nutrition_planner.v1.planning.PlanningService.SetManualShoppingItemRemoved.
+func (c *planningServiceClient) SetManualShoppingItemRemoved(ctx context.Context, req *connect.Request[planning.SetManualShoppingItemRemovedRequest]) (*connect.Response[planning.SetManualShoppingItemRemovedResponse], error) {
+	return c.setManualShoppingItemRemoved.CallUnary(ctx, req)
+}
+
+// SetShoppingAisles calls vrooli.nutrition_planner.v1.planning.PlanningService.SetShoppingAisles.
+func (c *planningServiceClient) SetShoppingAisles(ctx context.Context, req *connect.Request[planning.SetShoppingAislesRequest]) (*connect.Response[planning.SetShoppingAislesResponse], error) {
+	return c.setShoppingAisles.CallUnary(ctx, req)
+}
+
 // RecordFeedback calls vrooli.nutrition_planner.v1.planning.PlanningService.RecordFeedback.
 func (c *planningServiceClient) RecordFeedback(ctx context.Context, req *connect.Request[planning.RecordFeedbackRequest]) (*connect.Response[planning.RecordFeedbackResponse], error) {
 	return c.recordFeedback.CallUnary(ctx, req)
@@ -234,6 +463,62 @@ func (c *planningServiceClient) RecordFeedback(ctx context.Context, req *connect
 // UndoFeedback calls vrooli.nutrition_planner.v1.planning.PlanningService.UndoFeedback.
 func (c *planningServiceClient) UndoFeedback(ctx context.Context, req *connect.Request[planning.UndoFeedbackRequest]) (*connect.Response[planning.UndoFeedbackResponse], error) {
 	return c.undoFeedback.CallUnary(ctx, req)
+}
+
+// RecordMealPreference calls
+// vrooli.nutrition_planner.v1.planning.PlanningService.RecordMealPreference.
+func (c *planningServiceClient) RecordMealPreference(ctx context.Context, req *connect.Request[planning.RecordMealPreferenceRequest]) (*connect.Response[planning.RecordMealPreferenceResponse], error) {
+	return c.recordMealPreference.CallUnary(ctx, req)
+}
+
+// GetMealPreferences calls vrooli.nutrition_planner.v1.planning.PlanningService.GetMealPreferences.
+func (c *planningServiceClient) GetMealPreferences(ctx context.Context, req *connect.Request[planning.GetMealPreferencesRequest]) (*connect.Response[planning.GetMealPreferencesResponse], error) {
+	return c.getMealPreferences.CallUnary(ctx, req)
+}
+
+// UpdateMealPreferences calls
+// vrooli.nutrition_planner.v1.planning.PlanningService.UpdateMealPreferences.
+func (c *planningServiceClient) UpdateMealPreferences(ctx context.Context, req *connect.Request[planning.UpdateMealPreferencesRequest]) (*connect.Response[planning.GetMealPreferencesResponse], error) {
+	return c.updateMealPreferences.CallUnary(ctx, req)
+}
+
+// PreviewPlanUndo calls vrooli.nutrition_planner.v1.planning.PlanningService.PreviewPlanUndo.
+func (c *planningServiceClient) PreviewPlanUndo(ctx context.Context, req *connect.Request[planning.PreviewPlanUndoRequest]) (*connect.Response[planning.PreviewPlanUndoResponse], error) {
+	return c.previewPlanUndo.CallUnary(ctx, req)
+}
+
+// UndoPlanSwap calls vrooli.nutrition_planner.v1.planning.PlanningService.UndoPlanSwap.
+func (c *planningServiceClient) UndoPlanSwap(ctx context.Context, req *connect.Request[planning.UndoPlanSwapRequest]) (*connect.Response[planning.UndoPlanSwapResponse], error) {
+	return c.undoPlanSwap.CallUnary(ctx, req)
+}
+
+// GetPreparedCoverage calls
+// vrooli.nutrition_planner.v1.planning.PlanningService.GetPreparedCoverage.
+func (c *planningServiceClient) GetPreparedCoverage(ctx context.Context, req *connect.Request[planning.GetPreparedCoverageRequest]) (*connect.Response[planning.GetPreparedCoverageResponse], error) {
+	return c.getPreparedCoverage.CallUnary(ctx, req)
+}
+
+// PreviewPreparedRepair calls
+// vrooli.nutrition_planner.v1.planning.PlanningService.PreviewPreparedRepair.
+func (c *planningServiceClient) PreviewPreparedRepair(ctx context.Context, req *connect.Request[planning.PreviewPreparedRepairRequest]) (*connect.Response[planning.PreviewPreparedRepairResponse], error) {
+	return c.previewPreparedRepair.CallUnary(ctx, req)
+}
+
+// PreviewMealPortions calls
+// vrooli.nutrition_planner.v1.planning.PlanningService.PreviewMealPortions.
+func (c *planningServiceClient) PreviewMealPortions(ctx context.Context, req *connect.Request[planning.PreviewMealPortionsRequest]) (*connect.Response[planning.PreviewMealPortionsResponse], error) {
+	return c.previewMealPortions.CallUnary(ctx, req)
+}
+
+// PreviewMealMove calls vrooli.nutrition_planner.v1.planning.PlanningService.PreviewMealMove.
+func (c *planningServiceClient) PreviewMealMove(ctx context.Context, req *connect.Request[planning.PreviewMealMoveRequest]) (*connect.Response[planning.PreviewMealMoveResponse], error) {
+	return c.previewMealMove.CallUnary(ctx, req)
+}
+
+// ListShoppingAcquisitions calls
+// vrooli.nutrition_planner.v1.planning.PlanningService.ListShoppingAcquisitions.
+func (c *planningServiceClient) ListShoppingAcquisitions(ctx context.Context, req *connect.Request[planning.ListShoppingAcquisitionsRequest]) (*connect.Response[planning.ListShoppingAcquisitionsResponse], error) {
+	return c.listShoppingAcquisitions.CallUnary(ctx, req)
 }
 
 // PlanningServiceHandler is an implementation of the
@@ -245,11 +530,28 @@ type PlanningServiceHandler interface {
 	PreviewSwap(context.Context, *connect.Request[planning.PreviewSwapRequest]) (*connect.Response[planning.PreviewSwapResponse], error)
 	ExploreRecipes(context.Context, *connect.Request[planning.ExploreRecipesRequest]) (*connect.Response[planning.ExploreRecipesResponse], error)
 	GetShoppingPreview(context.Context, *connect.Request[planning.GetShoppingPreviewRequest]) (*connect.Response[planning.GetShoppingPreviewResponse], error)
+	ExportGroceriesPDF(context.Context, *connect.Request[planning.ExportGroceriesPDFRequest]) (*connect.Response[planning.ExportGroceriesPDFResponse], error)
 	SetShoppingChecked(context.Context, *connect.Request[planning.SetShoppingCheckedRequest]) (*connect.Response[planning.SetShoppingCheckedResponse], error)
 	SetShoppingHaveThis(context.Context, *connect.Request[planning.SetShoppingHaveThisRequest]) (*connect.Response[planning.SetShoppingHaveThisResponse], error)
 	ConfirmShoppingPurchases(context.Context, *connect.Request[planning.ConfirmShoppingPurchasesRequest]) (*connect.Response[planning.ConfirmShoppingPurchasesResponse], error)
+	RecoverShoppingPurchase(context.Context, *connect.Request[planning.RecoverShoppingPurchaseRequest]) (*connect.Response[planning.RecoverShoppingPurchaseResponse], error)
+	SetShoppingPickup(context.Context, *connect.Request[planning.SetShoppingPickupRequest]) (*connect.Response[planning.SetShoppingPickupResponse], error)
+	PreviewShoppingPurchaseCorrection(context.Context, *connect.Request[planning.PreviewShoppingPurchaseCorrectionRequest]) (*connect.Response[planning.PreviewShoppingPurchaseCorrectionResponse], error)
+	AddManualShoppingItem(context.Context, *connect.Request[planning.AddManualShoppingItemRequest]) (*connect.Response[planning.AddManualShoppingItemResponse], error)
+	SetManualShoppingItemRemoved(context.Context, *connect.Request[planning.SetManualShoppingItemRemovedRequest]) (*connect.Response[planning.SetManualShoppingItemRemovedResponse], error)
+	SetShoppingAisles(context.Context, *connect.Request[planning.SetShoppingAislesRequest]) (*connect.Response[planning.SetShoppingAislesResponse], error)
 	RecordFeedback(context.Context, *connect.Request[planning.RecordFeedbackRequest]) (*connect.Response[planning.RecordFeedbackResponse], error)
 	UndoFeedback(context.Context, *connect.Request[planning.UndoFeedbackRequest]) (*connect.Response[planning.UndoFeedbackResponse], error)
+	RecordMealPreference(context.Context, *connect.Request[planning.RecordMealPreferenceRequest]) (*connect.Response[planning.RecordMealPreferenceResponse], error)
+	GetMealPreferences(context.Context, *connect.Request[planning.GetMealPreferencesRequest]) (*connect.Response[planning.GetMealPreferencesResponse], error)
+	UpdateMealPreferences(context.Context, *connect.Request[planning.UpdateMealPreferencesRequest]) (*connect.Response[planning.GetMealPreferencesResponse], error)
+	PreviewPlanUndo(context.Context, *connect.Request[planning.PreviewPlanUndoRequest]) (*connect.Response[planning.PreviewPlanUndoResponse], error)
+	UndoPlanSwap(context.Context, *connect.Request[planning.UndoPlanSwapRequest]) (*connect.Response[planning.UndoPlanSwapResponse], error)
+	GetPreparedCoverage(context.Context, *connect.Request[planning.GetPreparedCoverageRequest]) (*connect.Response[planning.GetPreparedCoverageResponse], error)
+	PreviewPreparedRepair(context.Context, *connect.Request[planning.PreviewPreparedRepairRequest]) (*connect.Response[planning.PreviewPreparedRepairResponse], error)
+	PreviewMealPortions(context.Context, *connect.Request[planning.PreviewMealPortionsRequest]) (*connect.Response[planning.PreviewMealPortionsResponse], error)
+	PreviewMealMove(context.Context, *connect.Request[planning.PreviewMealMoveRequest]) (*connect.Response[planning.PreviewMealMoveResponse], error)
+	ListShoppingAcquisitions(context.Context, *connect.Request[planning.ListShoppingAcquisitionsRequest]) (*connect.Response[planning.ListShoppingAcquisitionsResponse], error)
 }
 
 // NewPlanningServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -295,6 +597,12 @@ func NewPlanningServiceHandler(svc PlanningServiceHandler, opts ...connect.Handl
 		connect.WithSchema(planningServiceMethods.ByName("GetShoppingPreview")),
 		connect.WithHandlerOptions(opts...),
 	)
+	planningServiceExportGroceriesPDFHandler := connect.NewUnaryHandler(
+		PlanningServiceExportGroceriesPDFProcedure,
+		svc.ExportGroceriesPDF,
+		connect.WithSchema(planningServiceMethods.ByName("ExportGroceriesPDF")),
+		connect.WithHandlerOptions(opts...),
+	)
 	planningServiceSetShoppingCheckedHandler := connect.NewUnaryHandler(
 		PlanningServiceSetShoppingCheckedProcedure,
 		svc.SetShoppingChecked,
@@ -313,6 +621,43 @@ func NewPlanningServiceHandler(svc PlanningServiceHandler, opts ...connect.Handl
 		connect.WithSchema(planningServiceMethods.ByName("ConfirmShoppingPurchases")),
 		connect.WithHandlerOptions(opts...),
 	)
+	planningServiceRecoverShoppingPurchaseHandler := connect.NewUnaryHandler(
+		PlanningServiceRecoverShoppingPurchaseProcedure,
+		svc.RecoverShoppingPurchase,
+		connect.WithSchema(planningServiceMethods.ByName("RecoverShoppingPurchase")),
+		connect.WithHandlerOptions(opts...),
+	)
+	planningServiceSetShoppingPickupHandler := connect.NewUnaryHandler(
+		PlanningServiceSetShoppingPickupProcedure,
+		svc.SetShoppingPickup,
+		connect.WithSchema(planningServiceMethods.ByName("SetShoppingPickup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	planningServicePreviewShoppingPurchaseCorrectionHandler := connect.NewUnaryHandler(
+		PlanningServicePreviewShoppingPurchaseCorrectionProcedure,
+		svc.PreviewShoppingPurchaseCorrection,
+		connect.WithSchema(planningServiceMethods.ByName("PreviewShoppingPurchaseCorrection")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	planningServiceAddManualShoppingItemHandler := connect.NewUnaryHandler(
+		PlanningServiceAddManualShoppingItemProcedure,
+		svc.AddManualShoppingItem,
+		connect.WithSchema(planningServiceMethods.ByName("AddManualShoppingItem")),
+		connect.WithHandlerOptions(opts...),
+	)
+	planningServiceSetManualShoppingItemRemovedHandler := connect.NewUnaryHandler(
+		PlanningServiceSetManualShoppingItemRemovedProcedure,
+		svc.SetManualShoppingItemRemoved,
+		connect.WithSchema(planningServiceMethods.ByName("SetManualShoppingItemRemoved")),
+		connect.WithHandlerOptions(opts...),
+	)
+	planningServiceSetShoppingAislesHandler := connect.NewUnaryHandler(
+		PlanningServiceSetShoppingAislesProcedure,
+		svc.SetShoppingAisles,
+		connect.WithSchema(planningServiceMethods.ByName("SetShoppingAisles")),
+		connect.WithHandlerOptions(opts...),
+	)
 	planningServiceRecordFeedbackHandler := connect.NewUnaryHandler(
 		PlanningServiceRecordFeedbackProcedure,
 		svc.RecordFeedback,
@@ -323,6 +668,68 @@ func NewPlanningServiceHandler(svc PlanningServiceHandler, opts ...connect.Handl
 		PlanningServiceUndoFeedbackProcedure,
 		svc.UndoFeedback,
 		connect.WithSchema(planningServiceMethods.ByName("UndoFeedback")),
+		connect.WithHandlerOptions(opts...),
+	)
+	planningServiceRecordMealPreferenceHandler := connect.NewUnaryHandler(
+		PlanningServiceRecordMealPreferenceProcedure,
+		svc.RecordMealPreference,
+		connect.WithSchema(planningServiceMethods.ByName("RecordMealPreference")),
+		connect.WithHandlerOptions(opts...),
+	)
+	planningServiceGetMealPreferencesHandler := connect.NewUnaryHandler(
+		PlanningServiceGetMealPreferencesProcedure,
+		svc.GetMealPreferences,
+		connect.WithSchema(planningServiceMethods.ByName("GetMealPreferences")),
+		connect.WithHandlerOptions(opts...),
+	)
+	planningServiceUpdateMealPreferencesHandler := connect.NewUnaryHandler(
+		PlanningServiceUpdateMealPreferencesProcedure,
+		svc.UpdateMealPreferences,
+		connect.WithSchema(planningServiceMethods.ByName("UpdateMealPreferences")),
+		connect.WithHandlerOptions(opts...),
+	)
+	planningServicePreviewPlanUndoHandler := connect.NewUnaryHandler(
+		PlanningServicePreviewPlanUndoProcedure,
+		svc.PreviewPlanUndo,
+		connect.WithSchema(planningServiceMethods.ByName("PreviewPlanUndo")),
+		connect.WithHandlerOptions(opts...),
+	)
+	planningServiceUndoPlanSwapHandler := connect.NewUnaryHandler(
+		PlanningServiceUndoPlanSwapProcedure,
+		svc.UndoPlanSwap,
+		connect.WithSchema(planningServiceMethods.ByName("UndoPlanSwap")),
+		connect.WithHandlerOptions(opts...),
+	)
+	planningServiceGetPreparedCoverageHandler := connect.NewUnaryHandler(
+		PlanningServiceGetPreparedCoverageProcedure,
+		svc.GetPreparedCoverage,
+		connect.WithSchema(planningServiceMethods.ByName("GetPreparedCoverage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	planningServicePreviewPreparedRepairHandler := connect.NewUnaryHandler(
+		PlanningServicePreviewPreparedRepairProcedure,
+		svc.PreviewPreparedRepair,
+		connect.WithSchema(planningServiceMethods.ByName("PreviewPreparedRepair")),
+		connect.WithHandlerOptions(opts...),
+	)
+	planningServicePreviewMealPortionsHandler := connect.NewUnaryHandler(
+		PlanningServicePreviewMealPortionsProcedure,
+		svc.PreviewMealPortions,
+		connect.WithSchema(planningServiceMethods.ByName("PreviewMealPortions")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	planningServicePreviewMealMoveHandler := connect.NewUnaryHandler(
+		PlanningServicePreviewMealMoveProcedure,
+		svc.PreviewMealMove,
+		connect.WithSchema(planningServiceMethods.ByName("PreviewMealMove")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	planningServiceListShoppingAcquisitionsHandler := connect.NewUnaryHandler(
+		PlanningServiceListShoppingAcquisitionsProcedure,
+		svc.ListShoppingAcquisitions,
+		connect.WithSchema(planningServiceMethods.ByName("ListShoppingAcquisitions")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/vrooli.nutrition_planner.v1.planning.PlanningService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -339,16 +746,50 @@ func NewPlanningServiceHandler(svc PlanningServiceHandler, opts ...connect.Handl
 			planningServiceExploreRecipesHandler.ServeHTTP(w, r)
 		case PlanningServiceGetShoppingPreviewProcedure:
 			planningServiceGetShoppingPreviewHandler.ServeHTTP(w, r)
+		case PlanningServiceExportGroceriesPDFProcedure:
+			planningServiceExportGroceriesPDFHandler.ServeHTTP(w, r)
 		case PlanningServiceSetShoppingCheckedProcedure:
 			planningServiceSetShoppingCheckedHandler.ServeHTTP(w, r)
 		case PlanningServiceSetShoppingHaveThisProcedure:
 			planningServiceSetShoppingHaveThisHandler.ServeHTTP(w, r)
 		case PlanningServiceConfirmShoppingPurchasesProcedure:
 			planningServiceConfirmShoppingPurchasesHandler.ServeHTTP(w, r)
+		case PlanningServiceRecoverShoppingPurchaseProcedure:
+			planningServiceRecoverShoppingPurchaseHandler.ServeHTTP(w, r)
+		case PlanningServiceSetShoppingPickupProcedure:
+			planningServiceSetShoppingPickupHandler.ServeHTTP(w, r)
+		case PlanningServicePreviewShoppingPurchaseCorrectionProcedure:
+			planningServicePreviewShoppingPurchaseCorrectionHandler.ServeHTTP(w, r)
+		case PlanningServiceAddManualShoppingItemProcedure:
+			planningServiceAddManualShoppingItemHandler.ServeHTTP(w, r)
+		case PlanningServiceSetManualShoppingItemRemovedProcedure:
+			planningServiceSetManualShoppingItemRemovedHandler.ServeHTTP(w, r)
+		case PlanningServiceSetShoppingAislesProcedure:
+			planningServiceSetShoppingAislesHandler.ServeHTTP(w, r)
 		case PlanningServiceRecordFeedbackProcedure:
 			planningServiceRecordFeedbackHandler.ServeHTTP(w, r)
 		case PlanningServiceUndoFeedbackProcedure:
 			planningServiceUndoFeedbackHandler.ServeHTTP(w, r)
+		case PlanningServiceRecordMealPreferenceProcedure:
+			planningServiceRecordMealPreferenceHandler.ServeHTTP(w, r)
+		case PlanningServiceGetMealPreferencesProcedure:
+			planningServiceGetMealPreferencesHandler.ServeHTTP(w, r)
+		case PlanningServiceUpdateMealPreferencesProcedure:
+			planningServiceUpdateMealPreferencesHandler.ServeHTTP(w, r)
+		case PlanningServicePreviewPlanUndoProcedure:
+			planningServicePreviewPlanUndoHandler.ServeHTTP(w, r)
+		case PlanningServiceUndoPlanSwapProcedure:
+			planningServiceUndoPlanSwapHandler.ServeHTTP(w, r)
+		case PlanningServiceGetPreparedCoverageProcedure:
+			planningServiceGetPreparedCoverageHandler.ServeHTTP(w, r)
+		case PlanningServicePreviewPreparedRepairProcedure:
+			planningServicePreviewPreparedRepairHandler.ServeHTTP(w, r)
+		case PlanningServicePreviewMealPortionsProcedure:
+			planningServicePreviewMealPortionsHandler.ServeHTTP(w, r)
+		case PlanningServicePreviewMealMoveProcedure:
+			planningServicePreviewMealMoveHandler.ServeHTTP(w, r)
+		case PlanningServiceListShoppingAcquisitionsProcedure:
+			planningServiceListShoppingAcquisitionsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -382,6 +823,10 @@ func (UnimplementedPlanningServiceHandler) GetShoppingPreview(context.Context, *
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.planning.PlanningService.GetShoppingPreview is not implemented"))
 }
 
+func (UnimplementedPlanningServiceHandler) ExportGroceriesPDF(context.Context, *connect.Request[planning.ExportGroceriesPDFRequest]) (*connect.Response[planning.ExportGroceriesPDFResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.planning.PlanningService.ExportGroceriesPDF is not implemented"))
+}
+
 func (UnimplementedPlanningServiceHandler) SetShoppingChecked(context.Context, *connect.Request[planning.SetShoppingCheckedRequest]) (*connect.Response[planning.SetShoppingCheckedResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.planning.PlanningService.SetShoppingChecked is not implemented"))
 }
@@ -394,10 +839,74 @@ func (UnimplementedPlanningServiceHandler) ConfirmShoppingPurchases(context.Cont
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.planning.PlanningService.ConfirmShoppingPurchases is not implemented"))
 }
 
+func (UnimplementedPlanningServiceHandler) RecoverShoppingPurchase(context.Context, *connect.Request[planning.RecoverShoppingPurchaseRequest]) (*connect.Response[planning.RecoverShoppingPurchaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.planning.PlanningService.RecoverShoppingPurchase is not implemented"))
+}
+
+func (UnimplementedPlanningServiceHandler) SetShoppingPickup(context.Context, *connect.Request[planning.SetShoppingPickupRequest]) (*connect.Response[planning.SetShoppingPickupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.planning.PlanningService.SetShoppingPickup is not implemented"))
+}
+
+func (UnimplementedPlanningServiceHandler) PreviewShoppingPurchaseCorrection(context.Context, *connect.Request[planning.PreviewShoppingPurchaseCorrectionRequest]) (*connect.Response[planning.PreviewShoppingPurchaseCorrectionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.planning.PlanningService.PreviewShoppingPurchaseCorrection is not implemented"))
+}
+
+func (UnimplementedPlanningServiceHandler) AddManualShoppingItem(context.Context, *connect.Request[planning.AddManualShoppingItemRequest]) (*connect.Response[planning.AddManualShoppingItemResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.planning.PlanningService.AddManualShoppingItem is not implemented"))
+}
+
+func (UnimplementedPlanningServiceHandler) SetManualShoppingItemRemoved(context.Context, *connect.Request[planning.SetManualShoppingItemRemovedRequest]) (*connect.Response[planning.SetManualShoppingItemRemovedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.planning.PlanningService.SetManualShoppingItemRemoved is not implemented"))
+}
+
+func (UnimplementedPlanningServiceHandler) SetShoppingAisles(context.Context, *connect.Request[planning.SetShoppingAislesRequest]) (*connect.Response[planning.SetShoppingAislesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.planning.PlanningService.SetShoppingAisles is not implemented"))
+}
+
 func (UnimplementedPlanningServiceHandler) RecordFeedback(context.Context, *connect.Request[planning.RecordFeedbackRequest]) (*connect.Response[planning.RecordFeedbackResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.planning.PlanningService.RecordFeedback is not implemented"))
 }
 
 func (UnimplementedPlanningServiceHandler) UndoFeedback(context.Context, *connect.Request[planning.UndoFeedbackRequest]) (*connect.Response[planning.UndoFeedbackResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.planning.PlanningService.UndoFeedback is not implemented"))
+}
+
+func (UnimplementedPlanningServiceHandler) RecordMealPreference(context.Context, *connect.Request[planning.RecordMealPreferenceRequest]) (*connect.Response[planning.RecordMealPreferenceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.planning.PlanningService.RecordMealPreference is not implemented"))
+}
+
+func (UnimplementedPlanningServiceHandler) GetMealPreferences(context.Context, *connect.Request[planning.GetMealPreferencesRequest]) (*connect.Response[planning.GetMealPreferencesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.planning.PlanningService.GetMealPreferences is not implemented"))
+}
+
+func (UnimplementedPlanningServiceHandler) UpdateMealPreferences(context.Context, *connect.Request[planning.UpdateMealPreferencesRequest]) (*connect.Response[planning.GetMealPreferencesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.planning.PlanningService.UpdateMealPreferences is not implemented"))
+}
+
+func (UnimplementedPlanningServiceHandler) PreviewPlanUndo(context.Context, *connect.Request[planning.PreviewPlanUndoRequest]) (*connect.Response[planning.PreviewPlanUndoResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.planning.PlanningService.PreviewPlanUndo is not implemented"))
+}
+
+func (UnimplementedPlanningServiceHandler) UndoPlanSwap(context.Context, *connect.Request[planning.UndoPlanSwapRequest]) (*connect.Response[planning.UndoPlanSwapResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.planning.PlanningService.UndoPlanSwap is not implemented"))
+}
+
+func (UnimplementedPlanningServiceHandler) GetPreparedCoverage(context.Context, *connect.Request[planning.GetPreparedCoverageRequest]) (*connect.Response[planning.GetPreparedCoverageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.planning.PlanningService.GetPreparedCoverage is not implemented"))
+}
+
+func (UnimplementedPlanningServiceHandler) PreviewPreparedRepair(context.Context, *connect.Request[planning.PreviewPreparedRepairRequest]) (*connect.Response[planning.PreviewPreparedRepairResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.planning.PlanningService.PreviewPreparedRepair is not implemented"))
+}
+
+func (UnimplementedPlanningServiceHandler) PreviewMealPortions(context.Context, *connect.Request[planning.PreviewMealPortionsRequest]) (*connect.Response[planning.PreviewMealPortionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.planning.PlanningService.PreviewMealPortions is not implemented"))
+}
+
+func (UnimplementedPlanningServiceHandler) PreviewMealMove(context.Context, *connect.Request[planning.PreviewMealMoveRequest]) (*connect.Response[planning.PreviewMealMoveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.planning.PlanningService.PreviewMealMove is not implemented"))
+}
+
+func (UnimplementedPlanningServiceHandler) ListShoppingAcquisitions(context.Context, *connect.Request[planning.ListShoppingAcquisitionsRequest]) (*connect.Response[planning.ListShoppingAcquisitionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.planning.PlanningService.ListShoppingAcquisitions is not implemented"))
 }

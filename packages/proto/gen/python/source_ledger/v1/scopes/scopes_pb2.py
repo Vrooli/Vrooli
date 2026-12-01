@@ -22,9 +22,10 @@ _runtime_version.ValidateProtobufRuntimeVersion(
 _sym_db = _symbol_database.Default()
 
 
+from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n$source-ledger/v1/scopes/scopes.proto\x12\x1evrooli.source_ledger.v1.scopes\"\xd2\x01\n\tFacetSpec\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n\x05label\x18\x02 \x01(\tR\x05label\x12\x1a\n\x08guidance\x18\x03 \x01(\tR\x08guidance\x12)\n\x10retention_policy\x18\x04 \x01(\tR\x0fretentionPolicy\x12/\n\x13\x63ompaction_eligible\x18\x05 \x01(\x08R\x12\x63ompactionEligible\x12\'\n\x0fresident_budget\x18\x06 \x01(\x05R\x0eresidentBudget\"\xb6\x02\n\x05Scope\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n\x05label\x18\x02 \x01(\tR\x05label\x12\'\n\x0f\x66rontier_target\x18\x03 \x01(\x05R\x0e\x66rontierTarget\x12\x1f\n\x0bwake_budget\x18\x04 \x01(\x05R\nwakeBudget\x12&\n\x0fmax_entry_lines\x18\x05 \x01(\x05R\rmaxEntryLines\x12\x41\n\x06\x66\x61\x63\x65ts\x18\x06 \x03(\x0b\x32).vrooli.source_ledger.v1.scopes.FacetSpecR\x06\x66\x61\x63\x65ts\x12*\n\x11wake_budget_chars\x18\x07 \x01(\x05R\x0fwakeBudgetChars\x12&\n\x0fmax_entry_chars\x18\x08 \x01(\x05R\rmaxEntryChars\"Q\n\x12\x43reateScopeRequest\x12;\n\x05scope\x18\x01 \x01(\x0b\x32%.vrooli.source_ledger.v1.scopes.ScopeR\x05scope\"R\n\x13\x43reateScopeResponse\x12;\n\x05scope\x18\x01 \x01(\x0b\x32%.vrooli.source_ledger.v1.scopes.ScopeR\x05scope\")\n\x11ListScopesRequest\x12\x14\n\x05scope\x18\x01 \x01(\tR\x05scope\"S\n\x12ListScopesResponse\x12=\n\x06scopes\x18\x01 \x03(\x0b\x32%.vrooli.source_ledger.v1.scopes.ScopeR\x06scopes\"\xf3\x03\n\x0ePolicySnapshot\x12\'\n\x0f\x66rontier_target\x18\x01 \x01(\x05R\x0e\x66rontierTarget\x12*\n\x11wake_budget_lines\x18\x02 \x01(\x05R\x0fwakeBudgetLines\x12*\n\x11wake_budget_chars\x18\x03 \x01(\x05R\x0fwakeBudgetChars\x12&\n\x0fmax_entry_lines\x18\x04 \x01(\x05R\rmaxEntryLines\x12&\n\x0fmax_entry_chars\x18\x05 \x01(\x05R\rmaxEntryChars\x12\x34\n\x16\x66rontier_target_origin\x18\x06 \x01(\tR\x14\x66rontierTargetOrigin\x12\x37\n\x18wake_budget_lines_origin\x18\x07 \x01(\tR\x15wakeBudgetLinesOrigin\x12\x37\n\x18wake_budget_chars_origin\x18\x08 \x01(\tR\x15wakeBudgetCharsOrigin\x12\x33\n\x16max_entry_lines_origin\x18\t \x01(\tR\x13maxEntryLinesOrigin\x12\x33\n\x16max_entry_chars_origin\x18\n \x01(\tR\x13maxEntryCharsOrigin\"(\n\x10GetPolicyRequest\x12\x14\n\x05scope\x18\x01 \x01(\tR\x05scope\"\xfd\x01\n\x11GetPolicyResponse\x12L\n\teffective\x18\x01 \x01(\x0b\x32..vrooli.source_ledger.v1.scopes.PolicySnapshotR\teffective\x12J\n\x08\x64\x65\x66\x61ults\x18\x02 \x01(\x0b\x32..vrooli.source_ledger.v1.scopes.PolicySnapshotR\x08\x64\x65\x66\x61ults\x12N\n\x08liveness\x18\x03 \x01(\x0b\x32\x32.vrooli.source_ledger.v1.scopes.CompactionLivenessR\x08liveness\"\xb3\x01\n\x12\x43ompactionLiveness\x12\x36\n\x17unsummarized_leaf_count\x18\x01 \x01(\x05R\x15unsummarizedLeafCount\x12=\n\x1boldest_unsummarized_leaf_at\x18\x02 \x01(\tR\x18oldestUnsummarizedLeafAt\x12&\n\x0flast_summary_at\x18\x03 \x01(\tR\rlastSummaryAt\"\xfa\x02\n\x10SetPolicyRequest\x12\x14\n\x05scope\x18\x01 \x01(\tR\x05scope\x12,\n\x0f\x66rontier_target\x18\x02 \x01(\x05H\x00R\x0e\x66rontierTarget\x88\x01\x01\x12/\n\x11wake_budget_lines\x18\x03 \x01(\x05H\x01R\x0fwakeBudgetLines\x88\x01\x01\x12/\n\x11wake_budget_chars\x18\x04 \x01(\x05H\x02R\x0fwakeBudgetChars\x88\x01\x01\x12+\n\x0fmax_entry_lines\x18\x05 \x01(\x05H\x03R\rmaxEntryLines\x88\x01\x01\x12+\n\x0fmax_entry_chars\x18\x06 \x01(\x05H\x04R\rmaxEntryChars\x88\x01\x01\x42\x12\n\x10_frontier_targetB\x14\n\x12_wake_budget_linesB\x14\n\x12_wake_budget_charsB\x12\n\x10_max_entry_linesB\x12\n\x10_max_entry_chars\"\xfd\x01\n\x11SetPolicyResponse\x12L\n\teffective\x18\x01 \x01(\x0b\x32..vrooli.source_ledger.v1.scopes.PolicySnapshotR\teffective\x12J\n\x08\x64\x65\x66\x61ults\x18\x02 \x01(\x0b\x32..vrooli.source_ledger.v1.scopes.PolicySnapshotR\x08\x64\x65\x66\x61ults\x12N\n\x08liveness\x18\x03 \x01(\x0b\x32\x32.vrooli.source_ledger.v1.scopes.CompactionLivenessR\x08liveness\"*\n\x12ResetPolicyRequest\x12\x14\n\x05scope\x18\x01 \x01(\tR\x05scope\"\xff\x01\n\x13ResetPolicyResponse\x12L\n\teffective\x18\x01 \x01(\x0b\x32..vrooli.source_ledger.v1.scopes.PolicySnapshotR\teffective\x12J\n\x08\x64\x65\x66\x61ults\x18\x02 \x01(\x0b\x32..vrooli.source_ledger.v1.scopes.PolicySnapshotR\x08\x64\x65\x66\x61ults\x12N\n\x08liveness\x18\x03 \x01(\x0b\x32\x32.vrooli.source_ledger.v1.scopes.CompactionLivenessR\x08liveness2\xd8\x04\n\rScopesService\x12v\n\x0b\x43reateScope\x12\x32.vrooli.source_ledger.v1.scopes.CreateScopeRequest\x1a\x33.vrooli.source_ledger.v1.scopes.CreateScopeResponse\x12s\n\nListScopes\x12\x31.vrooli.source_ledger.v1.scopes.ListScopesRequest\x1a\x32.vrooli.source_ledger.v1.scopes.ListScopesResponse\x12p\n\tGetPolicy\x12\x30.vrooli.source_ledger.v1.scopes.GetPolicyRequest\x1a\x31.vrooli.source_ledger.v1.scopes.GetPolicyResponse\x12p\n\tSetPolicy\x12\x30.vrooli.source_ledger.v1.scopes.SetPolicyRequest\x1a\x31.vrooli.source_ledger.v1.scopes.SetPolicyResponse\x12v\n\x0bResetPolicy\x12\x32.vrooli.source_ledger.v1.scopes.ResetPolicyRequest\x1a\x33.vrooli.source_ledger.v1.scopes.ResetPolicyResponseBQZOgithub.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/scopes;scopesv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n$source-ledger/v1/scopes/scopes.proto\x12\x1evrooli.source_ledger.v1.scopes\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd2\x01\n\tFacetSpec\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n\x05label\x18\x02 \x01(\tR\x05label\x12\x1a\n\x08guidance\x18\x03 \x01(\tR\x08guidance\x12)\n\x10retention_policy\x18\x04 \x01(\tR\x0fretentionPolicy\x12/\n\x13\x63ompaction_eligible\x18\x05 \x01(\x08R\x12\x63ompactionEligible\x12\'\n\x0fresident_budget\x18\x06 \x01(\x05R\x0eresidentBudget\"\xb6\x02\n\x05Scope\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n\x05label\x18\x02 \x01(\tR\x05label\x12\'\n\x0f\x66rontier_target\x18\x03 \x01(\x05R\x0e\x66rontierTarget\x12\x1f\n\x0bwake_budget\x18\x04 \x01(\x05R\nwakeBudget\x12&\n\x0fmax_entry_lines\x18\x05 \x01(\x05R\rmaxEntryLines\x12\x41\n\x06\x66\x61\x63\x65ts\x18\x06 \x03(\x0b\x32).vrooli.source_ledger.v1.scopes.FacetSpecR\x06\x66\x61\x63\x65ts\x12*\n\x11wake_budget_chars\x18\x07 \x01(\x05R\x0fwakeBudgetChars\x12&\n\x0fmax_entry_chars\x18\x08 \x01(\x05R\rmaxEntryChars\"Q\n\x12\x43reateScopeRequest\x12;\n\x05scope\x18\x01 \x01(\x0b\x32%.vrooli.source_ledger.v1.scopes.ScopeR\x05scope\"R\n\x13\x43reateScopeResponse\x12;\n\x05scope\x18\x01 \x01(\x0b\x32%.vrooli.source_ledger.v1.scopes.ScopeR\x05scope\")\n\x11ListScopesRequest\x12\x14\n\x05scope\x18\x01 \x01(\tR\x05scope\"S\n\x12ListScopesResponse\x12=\n\x06scopes\x18\x01 \x03(\x0b\x32%.vrooli.source_ledger.v1.scopes.ScopeR\x06scopes\"\xf3\x03\n\x0ePolicySnapshot\x12\'\n\x0f\x66rontier_target\x18\x01 \x01(\x05R\x0e\x66rontierTarget\x12*\n\x11wake_budget_lines\x18\x02 \x01(\x05R\x0fwakeBudgetLines\x12*\n\x11wake_budget_chars\x18\x03 \x01(\x05R\x0fwakeBudgetChars\x12&\n\x0fmax_entry_lines\x18\x04 \x01(\x05R\rmaxEntryLines\x12&\n\x0fmax_entry_chars\x18\x05 \x01(\x05R\rmaxEntryChars\x12\x34\n\x16\x66rontier_target_origin\x18\x06 \x01(\tR\x14\x66rontierTargetOrigin\x12\x37\n\x18wake_budget_lines_origin\x18\x07 \x01(\tR\x15wakeBudgetLinesOrigin\x12\x37\n\x18wake_budget_chars_origin\x18\x08 \x01(\tR\x15wakeBudgetCharsOrigin\x12\x33\n\x16max_entry_lines_origin\x18\t \x01(\tR\x13maxEntryLinesOrigin\x12\x33\n\x16max_entry_chars_origin\x18\n \x01(\tR\x13maxEntryCharsOrigin\"(\n\x10GetPolicyRequest\x12\x14\n\x05scope\x18\x01 \x01(\tR\x05scope\"\xd1\x02\n\x11GetPolicyResponse\x12L\n\teffective\x18\x01 \x01(\x0b\x32..vrooli.source_ledger.v1.scopes.PolicySnapshotR\teffective\x12J\n\x08\x64\x65\x66\x61ults\x18\x02 \x01(\x0b\x32..vrooli.source_ledger.v1.scopes.PolicySnapshotR\x08\x64\x65\x66\x61ults\x12N\n\x08liveness\x18\x03 \x01(\x0b\x32\x32.vrooli.source_ledger.v1.scopes.CompactionLivenessR\x08liveness\x12R\n\nenrichment\x18\x04 \x01(\x0b\x32\x32.vrooli.source_ledger.v1.scopes.EnrichmentLivenessR\nenrichment\"\x9f\x02\n\x12\x45nrichmentLiveness\x12-\n\x12pending_embeddings\x18\x01 \x01(\x03R\x11pendingEmbeddings\x12\x37\n\x17pending_classifications\x18\x02 \x01(\x03R\x16pendingClassifications\x12\x35\n\x17oldest_pending_entry_at\x18\x03 \x01(\tR\x14oldestPendingEntryAt\x12/\n\x13\x64\x65\x66\x65rred_embeddings\x18\x04 \x01(\x03R\x12\x64\x65\x66\x65rredEmbeddings\x12\x39\n\x18\x64\x65\x66\x65rred_classifications\x18\x05 \x01(\x03R\x17\x64\x65\x66\x65rredClassifications\"\xb3\x01\n\x12\x43ompactionLiveness\x12\x36\n\x17unsummarized_leaf_count\x18\x01 \x01(\x05R\x15unsummarizedLeafCount\x12=\n\x1boldest_unsummarized_leaf_at\x18\x02 \x01(\tR\x18oldestUnsummarizedLeafAt\x12&\n\x0flast_summary_at\x18\x03 \x01(\tR\rlastSummaryAt\"\xfa\x02\n\x10SetPolicyRequest\x12\x14\n\x05scope\x18\x01 \x01(\tR\x05scope\x12,\n\x0f\x66rontier_target\x18\x02 \x01(\x05H\x00R\x0e\x66rontierTarget\x88\x01\x01\x12/\n\x11wake_budget_lines\x18\x03 \x01(\x05H\x01R\x0fwakeBudgetLines\x88\x01\x01\x12/\n\x11wake_budget_chars\x18\x04 \x01(\x05H\x02R\x0fwakeBudgetChars\x88\x01\x01\x12+\n\x0fmax_entry_lines\x18\x05 \x01(\x05H\x03R\rmaxEntryLines\x88\x01\x01\x12+\n\x0fmax_entry_chars\x18\x06 \x01(\x05H\x04R\rmaxEntryChars\x88\x01\x01\x42\x12\n\x10_frontier_targetB\x14\n\x12_wake_budget_linesB\x14\n\x12_wake_budget_charsB\x12\n\x10_max_entry_linesB\x12\n\x10_max_entry_chars\"\xfd\x01\n\x11SetPolicyResponse\x12L\n\teffective\x18\x01 \x01(\x0b\x32..vrooli.source_ledger.v1.scopes.PolicySnapshotR\teffective\x12J\n\x08\x64\x65\x66\x61ults\x18\x02 \x01(\x0b\x32..vrooli.source_ledger.v1.scopes.PolicySnapshotR\x08\x64\x65\x66\x61ults\x12N\n\x08liveness\x18\x03 \x01(\x0b\x32\x32.vrooli.source_ledger.v1.scopes.CompactionLivenessR\x08liveness\"*\n\x12ResetPolicyRequest\x12\x14\n\x05scope\x18\x01 \x01(\tR\x05scope\"\xff\x01\n\x13ResetPolicyResponse\x12L\n\teffective\x18\x01 \x01(\x0b\x32..vrooli.source_ledger.v1.scopes.PolicySnapshotR\teffective\x12J\n\x08\x64\x65\x66\x61ults\x18\x02 \x01(\x0b\x32..vrooli.source_ledger.v1.scopes.PolicySnapshotR\x08\x64\x65\x66\x61ults\x12N\n\x08liveness\x18\x03 \x01(\x0b\x32\x32.vrooli.source_ledger.v1.scopes.CompactionLivenessR\x08liveness\"\xf5\x01\n\x0b\x43orpusGrant\x12%\n\x0eprincipal_kind\x18\x01 \x01(\tR\rprincipalKind\x12\x18\n\x07subject\x18\x02 \x01(\tR\x07subject\x12 \n\x0bpermissions\x18\x03 \x03(\tR\x0bpermissions\x12\x39\n\nexpires_at\x18\x04 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\texpiresAt\x12\x1a\n\x08provider\x18\x05 \x01(\tR\x08provider\x12\x16\n\x06issuer\x18\x06 \x01(\tR\x06issuer\x12\x14\n\x05realm\x18\x07 \x01(\tR\x05realm\"\xc3\x02\n\x12\x43orpusAccessPolicy\x12\x12\n\x04mode\x18\x01 \x01(\tR\x04mode\x12\x16\n\x06tenant\x18\x02 \x01(\tR\x06tenant\x12\x14\n\x05owner\x18\x03 \x01(\tR\x05owner\x12;\n\x0bvalid_until\x18\x04 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\nvalidUntil\x12\x43\n\x06grants\x18\x05 \x03(\x0b\x32+.vrooli.source_ledger.v1.scopes.CorpusGrantR\x06grants\x12%\n\x0eowner_provider\x18\x06 \x01(\tR\rownerProvider\x12!\n\x0cowner_issuer\x18\x07 \x01(\tR\x0bownerIssuer\x12\x1f\n\x0bowner_realm\x18\x08 \x01(\tR\nownerRealm\".\n\x16GetCorpusAccessRequest\x12\x14\n\x05scope\x18\x01 \x01(\tR\x05scope\"\x81\x01\n\x17GetCorpusAccessResponse\x12J\n\x06policy\x18\x01 \x01(\x0b\x32\x32.vrooli.source_ledger.v1.scopes.CorpusAccessPolicyR\x06policy\x12\x1a\n\x08revision\x18\x02 \x01(\x03R\x08revision\"\xc3\x01\n\x1aReplaceCorpusAccessRequest\x12\x14\n\x05scope\x18\x01 \x01(\tR\x05scope\x12J\n\x06policy\x18\x02 \x01(\x0b\x32\x32.vrooli.source_ledger.v1.scopes.CorpusAccessPolicyR\x06policy\x12+\n\x11\x65xpected_revision\x18\x03 \x01(\x03R\x10\x65xpectedRevision\x12\x16\n\x06reason\x18\x04 \x01(\tR\x06reason\"9\n\x1bReplaceCorpusAccessResponse\x12\x1a\n\x08revision\x18\x01 \x01(\x03R\x08revision2\xee\x06\n\rScopesService\x12v\n\x0b\x43reateScope\x12\x32.vrooli.source_ledger.v1.scopes.CreateScopeRequest\x1a\x33.vrooli.source_ledger.v1.scopes.CreateScopeResponse\x12s\n\nListScopes\x12\x31.vrooli.source_ledger.v1.scopes.ListScopesRequest\x1a\x32.vrooli.source_ledger.v1.scopes.ListScopesResponse\x12p\n\tGetPolicy\x12\x30.vrooli.source_ledger.v1.scopes.GetPolicyRequest\x1a\x31.vrooli.source_ledger.v1.scopes.GetPolicyResponse\x12p\n\tSetPolicy\x12\x30.vrooli.source_ledger.v1.scopes.SetPolicyRequest\x1a\x31.vrooli.source_ledger.v1.scopes.SetPolicyResponse\x12v\n\x0bResetPolicy\x12\x32.vrooli.source_ledger.v1.scopes.ResetPolicyRequest\x1a\x33.vrooli.source_ledger.v1.scopes.ResetPolicyResponse\x12\x82\x01\n\x0fGetCorpusAccess\x12\x36.vrooli.source_ledger.v1.scopes.GetCorpusAccessRequest\x1a\x37.vrooli.source_ledger.v1.scopes.GetCorpusAccessResponse\x12\x8e\x01\n\x13ReplaceCorpusAccess\x12:.vrooli.source_ledger.v1.scopes.ReplaceCorpusAccessRequest\x1a;.vrooli.source_ledger.v1.scopes.ReplaceCorpusAccessResponseBQZOgithub.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/scopes;scopesv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -32,34 +33,48 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'source_ledger.v1.scopes.sco
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZOgithub.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/scopes;scopesv1'
-  _globals['_FACETSPEC']._serialized_start=73
-  _globals['_FACETSPEC']._serialized_end=283
-  _globals['_SCOPE']._serialized_start=286
-  _globals['_SCOPE']._serialized_end=596
-  _globals['_CREATESCOPEREQUEST']._serialized_start=598
-  _globals['_CREATESCOPEREQUEST']._serialized_end=679
-  _globals['_CREATESCOPERESPONSE']._serialized_start=681
-  _globals['_CREATESCOPERESPONSE']._serialized_end=763
-  _globals['_LISTSCOPESREQUEST']._serialized_start=765
-  _globals['_LISTSCOPESREQUEST']._serialized_end=806
-  _globals['_LISTSCOPESRESPONSE']._serialized_start=808
-  _globals['_LISTSCOPESRESPONSE']._serialized_end=891
-  _globals['_POLICYSNAPSHOT']._serialized_start=894
-  _globals['_POLICYSNAPSHOT']._serialized_end=1393
-  _globals['_GETPOLICYREQUEST']._serialized_start=1395
-  _globals['_GETPOLICYREQUEST']._serialized_end=1435
-  _globals['_GETPOLICYRESPONSE']._serialized_start=1438
-  _globals['_GETPOLICYRESPONSE']._serialized_end=1691
-  _globals['_COMPACTIONLIVENESS']._serialized_start=1694
-  _globals['_COMPACTIONLIVENESS']._serialized_end=1873
-  _globals['_SETPOLICYREQUEST']._serialized_start=1876
-  _globals['_SETPOLICYREQUEST']._serialized_end=2254
-  _globals['_SETPOLICYRESPONSE']._serialized_start=2257
-  _globals['_SETPOLICYRESPONSE']._serialized_end=2510
-  _globals['_RESETPOLICYREQUEST']._serialized_start=2512
-  _globals['_RESETPOLICYREQUEST']._serialized_end=2554
-  _globals['_RESETPOLICYRESPONSE']._serialized_start=2557
-  _globals['_RESETPOLICYRESPONSE']._serialized_end=2812
-  _globals['_SCOPESSERVICE']._serialized_start=2815
-  _globals['_SCOPESSERVICE']._serialized_end=3415
+  _globals['_FACETSPEC']._serialized_start=106
+  _globals['_FACETSPEC']._serialized_end=316
+  _globals['_SCOPE']._serialized_start=319
+  _globals['_SCOPE']._serialized_end=629
+  _globals['_CREATESCOPEREQUEST']._serialized_start=631
+  _globals['_CREATESCOPEREQUEST']._serialized_end=712
+  _globals['_CREATESCOPERESPONSE']._serialized_start=714
+  _globals['_CREATESCOPERESPONSE']._serialized_end=796
+  _globals['_LISTSCOPESREQUEST']._serialized_start=798
+  _globals['_LISTSCOPESREQUEST']._serialized_end=839
+  _globals['_LISTSCOPESRESPONSE']._serialized_start=841
+  _globals['_LISTSCOPESRESPONSE']._serialized_end=924
+  _globals['_POLICYSNAPSHOT']._serialized_start=927
+  _globals['_POLICYSNAPSHOT']._serialized_end=1426
+  _globals['_GETPOLICYREQUEST']._serialized_start=1428
+  _globals['_GETPOLICYREQUEST']._serialized_end=1468
+  _globals['_GETPOLICYRESPONSE']._serialized_start=1471
+  _globals['_GETPOLICYRESPONSE']._serialized_end=1808
+  _globals['_ENRICHMENTLIVENESS']._serialized_start=1811
+  _globals['_ENRICHMENTLIVENESS']._serialized_end=2098
+  _globals['_COMPACTIONLIVENESS']._serialized_start=2101
+  _globals['_COMPACTIONLIVENESS']._serialized_end=2280
+  _globals['_SETPOLICYREQUEST']._serialized_start=2283
+  _globals['_SETPOLICYREQUEST']._serialized_end=2661
+  _globals['_SETPOLICYRESPONSE']._serialized_start=2664
+  _globals['_SETPOLICYRESPONSE']._serialized_end=2917
+  _globals['_RESETPOLICYREQUEST']._serialized_start=2919
+  _globals['_RESETPOLICYREQUEST']._serialized_end=2961
+  _globals['_RESETPOLICYRESPONSE']._serialized_start=2964
+  _globals['_RESETPOLICYRESPONSE']._serialized_end=3219
+  _globals['_CORPUSGRANT']._serialized_start=3222
+  _globals['_CORPUSGRANT']._serialized_end=3467
+  _globals['_CORPUSACCESSPOLICY']._serialized_start=3470
+  _globals['_CORPUSACCESSPOLICY']._serialized_end=3793
+  _globals['_GETCORPUSACCESSREQUEST']._serialized_start=3795
+  _globals['_GETCORPUSACCESSREQUEST']._serialized_end=3841
+  _globals['_GETCORPUSACCESSRESPONSE']._serialized_start=3844
+  _globals['_GETCORPUSACCESSRESPONSE']._serialized_end=3973
+  _globals['_REPLACECORPUSACCESSREQUEST']._serialized_start=3976
+  _globals['_REPLACECORPUSACCESSREQUEST']._serialized_end=4171
+  _globals['_REPLACECORPUSACCESSRESPONSE']._serialized_start=4173
+  _globals['_REPLACECORPUSACCESSRESPONSE']._serialized_end=4230
+  _globals['_SCOPESSERVICE']._serialized_start=4233
+  _globals['_SCOPESSERVICE']._serialized_end=5111
 # @@protoc_insertion_point(module_scope)

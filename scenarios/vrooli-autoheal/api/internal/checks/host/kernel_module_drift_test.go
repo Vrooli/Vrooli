@@ -26,6 +26,36 @@ func TestKernelModuleDriftCriticalWhenRunningModuleTreeMissing(t *testing.T) {
 	}
 }
 
+func TestKernelModuleDriftWarnsBeforeBootingUnverifiedKernel(t *testing.T) {
+	driver := "nvidia-driver-580-open"
+	module := "linux-modules-nvidia-580-open-7.0.0-44-generic"
+	inv := hostinventory.HostInventory{
+		Platform: "linux",
+		Kernel:   hostinventory.KernelInfo{Release: "7.0.0-30-generic", ModuleTreePresent: true},
+		Packages: hostinventory.PackageState{
+			Manager:           "dpkg",
+			Installed:         []string{driver, "linux-modules-nvidia-580-open-7.0.0-30-generic"},
+			InstalledPackages: []hostinventory.PackageInfo{{Name: "linux-image-7.0.0-44-generic"}},
+			Drivers:           []hostinventory.DriverPackageState{{VendorID: "10de", InstalledPackages: []hostinventory.PackageInfo{{Name: driver}, {Name: "linux-modules-nvidia-580-open-7.0.0-30-generic"}}}},
+		},
+	}
+	result := runKernelModuleDrift(inv)
+	if result.Status != checks.StatusWarning {
+		t.Fatalf("missing next-kernel package: status = %s, want warning", result.Status)
+	}
+	evidence := result.Details["evidence"].([]map[string]any)
+	if !slices.ContainsFunc(evidence, func(item map[string]any) bool {
+		return item["kind"] == "unverified_nvidia_module_for_installed_kernel" && item["expectedPackage"] == module
+	}) {
+		t.Fatalf("missing next-kernel evidence: %#v", evidence)
+	}
+	inv.Packages.Installed = append(inv.Packages.Installed, module)
+	result = runKernelModuleDrift(inv)
+	if result.Status != checks.StatusOK {
+		t.Fatalf("matching package installed: status = %s, want ok", result.Status)
+	}
+}
+
 func TestKernelModuleDriftNotApplicableForUnsupportedPlatform(t *testing.T) {
 	result := runKernelModuleDrift(hostinventory.HostInventory{
 		Platform:    "darwin",

@@ -50,6 +50,12 @@ const (
 	// JournalServiceCountEntriesProcedure is the fully-qualified name of the JournalService's
 	// CountEntries RPC.
 	JournalServiceCountEntriesProcedure = "/vrooli.source_ledger.v1.journal.JournalService/CountEntries"
+	// JournalServiceSetSourceTrustProcedure is the fully-qualified name of the JournalService's
+	// SetSourceTrust RPC.
+	JournalServiceSetSourceTrustProcedure = "/vrooli.source_ledger.v1.journal.JournalService/SetSourceTrust"
+	// JournalServiceListSourceTrustProcedure is the fully-qualified name of the JournalService's
+	// ListSourceTrust RPC.
+	JournalServiceListSourceTrustProcedure = "/vrooli.source_ledger.v1.journal.JournalService/ListSourceTrust"
 	// JournalServiceListClassificationNoticesProcedure is the fully-qualified name of the
 	// JournalService's ListClassificationNotices RPC.
 	JournalServiceListClassificationNoticesProcedure = "/vrooli.source_ledger.v1.journal.JournalService/ListClassificationNotices"
@@ -63,6 +69,8 @@ type JournalServiceClient interface {
 	ProcessClassificationRetries(context.Context, *connect.Request[journal.ProcessClassificationRetriesRequest]) (*connect.Response[journal.ProcessClassificationRetriesResponse], error)
 	ProcessEmbeddingRetries(context.Context, *connect.Request[journal.ProcessEmbeddingRetriesRequest]) (*connect.Response[journal.ProcessEmbeddingRetriesResponse], error)
 	CountEntries(context.Context, *connect.Request[journal.CountEntriesRequest]) (*connect.Response[journal.CountEntriesResponse], error)
+	SetSourceTrust(context.Context, *connect.Request[journal.SetSourceTrustRequest]) (*connect.Response[journal.SetSourceTrustResponse], error)
+	ListSourceTrust(context.Context, *connect.Request[journal.ListSourceTrustRequest]) (*connect.Response[journal.ListSourceTrustResponse], error)
 	ListClassificationNotices(context.Context, *connect.Request[journal.ListClassificationNoticesRequest]) (*connect.Response[journal.ListClassificationNoticesResponse], error)
 }
 
@@ -114,6 +122,18 @@ func NewJournalServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(journalServiceMethods.ByName("CountEntries")),
 			connect.WithClientOptions(opts...),
 		),
+		setSourceTrust: connect.NewClient[journal.SetSourceTrustRequest, journal.SetSourceTrustResponse](
+			httpClient,
+			baseURL+JournalServiceSetSourceTrustProcedure,
+			connect.WithSchema(journalServiceMethods.ByName("SetSourceTrust")),
+			connect.WithClientOptions(opts...),
+		),
+		listSourceTrust: connect.NewClient[journal.ListSourceTrustRequest, journal.ListSourceTrustResponse](
+			httpClient,
+			baseURL+JournalServiceListSourceTrustProcedure,
+			connect.WithSchema(journalServiceMethods.ByName("ListSourceTrust")),
+			connect.WithClientOptions(opts...),
+		),
 		listClassificationNotices: connect.NewClient[journal.ListClassificationNoticesRequest, journal.ListClassificationNoticesResponse](
 			httpClient,
 			baseURL+JournalServiceListClassificationNoticesProcedure,
@@ -131,6 +151,8 @@ type journalServiceClient struct {
 	processClassificationRetries *connect.Client[journal.ProcessClassificationRetriesRequest, journal.ProcessClassificationRetriesResponse]
 	processEmbeddingRetries      *connect.Client[journal.ProcessEmbeddingRetriesRequest, journal.ProcessEmbeddingRetriesResponse]
 	countEntries                 *connect.Client[journal.CountEntriesRequest, journal.CountEntriesResponse]
+	setSourceTrust               *connect.Client[journal.SetSourceTrustRequest, journal.SetSourceTrustResponse]
+	listSourceTrust              *connect.Client[journal.ListSourceTrustRequest, journal.ListSourceTrustResponse]
 	listClassificationNotices    *connect.Client[journal.ListClassificationNoticesRequest, journal.ListClassificationNoticesResponse]
 }
 
@@ -166,6 +188,16 @@ func (c *journalServiceClient) CountEntries(ctx context.Context, req *connect.Re
 	return c.countEntries.CallUnary(ctx, req)
 }
 
+// SetSourceTrust calls vrooli.source_ledger.v1.journal.JournalService.SetSourceTrust.
+func (c *journalServiceClient) SetSourceTrust(ctx context.Context, req *connect.Request[journal.SetSourceTrustRequest]) (*connect.Response[journal.SetSourceTrustResponse], error) {
+	return c.setSourceTrust.CallUnary(ctx, req)
+}
+
+// ListSourceTrust calls vrooli.source_ledger.v1.journal.JournalService.ListSourceTrust.
+func (c *journalServiceClient) ListSourceTrust(ctx context.Context, req *connect.Request[journal.ListSourceTrustRequest]) (*connect.Response[journal.ListSourceTrustResponse], error) {
+	return c.listSourceTrust.CallUnary(ctx, req)
+}
+
 // ListClassificationNotices calls
 // vrooli.source_ledger.v1.journal.JournalService.ListClassificationNotices.
 func (c *journalServiceClient) ListClassificationNotices(ctx context.Context, req *connect.Request[journal.ListClassificationNoticesRequest]) (*connect.Response[journal.ListClassificationNoticesResponse], error) {
@@ -181,6 +213,8 @@ type JournalServiceHandler interface {
 	ProcessClassificationRetries(context.Context, *connect.Request[journal.ProcessClassificationRetriesRequest]) (*connect.Response[journal.ProcessClassificationRetriesResponse], error)
 	ProcessEmbeddingRetries(context.Context, *connect.Request[journal.ProcessEmbeddingRetriesRequest]) (*connect.Response[journal.ProcessEmbeddingRetriesResponse], error)
 	CountEntries(context.Context, *connect.Request[journal.CountEntriesRequest]) (*connect.Response[journal.CountEntriesResponse], error)
+	SetSourceTrust(context.Context, *connect.Request[journal.SetSourceTrustRequest]) (*connect.Response[journal.SetSourceTrustResponse], error)
+	ListSourceTrust(context.Context, *connect.Request[journal.ListSourceTrustRequest]) (*connect.Response[journal.ListSourceTrustResponse], error)
 	ListClassificationNotices(context.Context, *connect.Request[journal.ListClassificationNoticesRequest]) (*connect.Response[journal.ListClassificationNoticesResponse], error)
 }
 
@@ -227,6 +261,18 @@ func NewJournalServiceHandler(svc JournalServiceHandler, opts ...connect.Handler
 		connect.WithSchema(journalServiceMethods.ByName("CountEntries")),
 		connect.WithHandlerOptions(opts...),
 	)
+	journalServiceSetSourceTrustHandler := connect.NewUnaryHandler(
+		JournalServiceSetSourceTrustProcedure,
+		svc.SetSourceTrust,
+		connect.WithSchema(journalServiceMethods.ByName("SetSourceTrust")),
+		connect.WithHandlerOptions(opts...),
+	)
+	journalServiceListSourceTrustHandler := connect.NewUnaryHandler(
+		JournalServiceListSourceTrustProcedure,
+		svc.ListSourceTrust,
+		connect.WithSchema(journalServiceMethods.ByName("ListSourceTrust")),
+		connect.WithHandlerOptions(opts...),
+	)
 	journalServiceListClassificationNoticesHandler := connect.NewUnaryHandler(
 		JournalServiceListClassificationNoticesProcedure,
 		svc.ListClassificationNotices,
@@ -247,6 +293,10 @@ func NewJournalServiceHandler(svc JournalServiceHandler, opts ...connect.Handler
 			journalServiceProcessEmbeddingRetriesHandler.ServeHTTP(w, r)
 		case JournalServiceCountEntriesProcedure:
 			journalServiceCountEntriesHandler.ServeHTTP(w, r)
+		case JournalServiceSetSourceTrustProcedure:
+			journalServiceSetSourceTrustHandler.ServeHTTP(w, r)
+		case JournalServiceListSourceTrustProcedure:
+			journalServiceListSourceTrustHandler.ServeHTTP(w, r)
 		case JournalServiceListClassificationNoticesProcedure:
 			journalServiceListClassificationNoticesHandler.ServeHTTP(w, r)
 		default:
@@ -280,6 +330,14 @@ func (UnimplementedJournalServiceHandler) ProcessEmbeddingRetries(context.Contex
 
 func (UnimplementedJournalServiceHandler) CountEntries(context.Context, *connect.Request[journal.CountEntriesRequest]) (*connect.Response[journal.CountEntriesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.source_ledger.v1.journal.JournalService.CountEntries is not implemented"))
+}
+
+func (UnimplementedJournalServiceHandler) SetSourceTrust(context.Context, *connect.Request[journal.SetSourceTrustRequest]) (*connect.Response[journal.SetSourceTrustResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.source_ledger.v1.journal.JournalService.SetSourceTrust is not implemented"))
+}
+
+func (UnimplementedJournalServiceHandler) ListSourceTrust(context.Context, *connect.Request[journal.ListSourceTrustRequest]) (*connect.Response[journal.ListSourceTrustResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.source_ledger.v1.journal.JournalService.ListSourceTrust is not implemented"))
 }
 
 func (UnimplementedJournalServiceHandler) ListClassificationNotices(context.Context, *connect.Request[journal.ListClassificationNoticesRequest]) (*connect.Response[journal.ListClassificationNoticesResponse], error) {

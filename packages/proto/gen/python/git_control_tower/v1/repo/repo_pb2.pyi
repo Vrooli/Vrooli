@@ -1,5 +1,5 @@
 from buf.validate import validate_pb2 as _validate_pb2
-from git_control_tower.v1.proposals import proposals_pb2 as _proposals_pb2
+from git_control_tower.v1.shared import trailers_pb2 as _trailers_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
@@ -108,9 +108,9 @@ class RepoHistoryEntry(_message.Message):
     checks: _containers.RepeatedCompositeFieldContainer[CommitCheckRun]
     full_message: str
     body: str
-    trailers: _containers.RepeatedCompositeFieldContainer[_proposals_pb2.ProposalTrailer]
+    trailers: _containers.RepeatedCompositeFieldContainer[_trailers_pb2.ProposalTrailer]
     continuation_message: str
-    def __init__(self, hash: _Optional[str] = ..., author: _Optional[str] = ..., date: _Optional[str] = ..., subject: _Optional[str] = ..., files: _Optional[_Iterable[str]] = ..., checks: _Optional[_Iterable[_Union[CommitCheckRun, _Mapping]]] = ..., full_message: _Optional[str] = ..., body: _Optional[str] = ..., trailers: _Optional[_Iterable[_Union[_proposals_pb2.ProposalTrailer, _Mapping]]] = ..., continuation_message: _Optional[str] = ...) -> None: ...
+    def __init__(self, hash: _Optional[str] = ..., author: _Optional[str] = ..., date: _Optional[str] = ..., subject: _Optional[str] = ..., files: _Optional[_Iterable[str]] = ..., checks: _Optional[_Iterable[_Union[CommitCheckRun, _Mapping]]] = ..., full_message: _Optional[str] = ..., body: _Optional[str] = ..., trailers: _Optional[_Iterable[_Union[_trailers_pb2.ProposalTrailer, _Mapping]]] = ..., continuation_message: _Optional[str] = ...) -> None: ...
 
 class GetRepoHistoryResponse(_message.Message):
     __slots__ = ("repo_dir", "lines", "entries", "limit", "grep_pattern", "timestamp")

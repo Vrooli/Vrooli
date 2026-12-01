@@ -82,6 +82,7 @@ func readOpenRGBNativeFrame(c net.Conn, out *openRGBNativeClaimFrame) error {
 	}
 	return nil
 }
+
 func writeOpenRGBNativeFrame(c net.Conn, f openRGBNativeClaimFrame) error {
 	b, e := json.Marshal(f)
 	if e != nil {
@@ -94,6 +95,7 @@ func writeOpenRGBNativeFrame(c net.Conn, f openRGBNativeClaimFrame) error {
 	binary.BigEndian.PutUint32(h[:], uint32(len(b)))
 	return writeOpenRGBNativeBytes(c, append(h[:], b...))
 }
+
 func writeOpenRGBNativeBytes(c net.Conn, b []byte) error {
 	for len(b) > 0 {
 		n, e := c.Write(b)
@@ -187,13 +189,16 @@ func startOpenRGBNativeClaimServer(ctx context.Context, c openRGBNativeCapsule, 
 	go func() { <-s.ctx.Done(); _ = s.Close() }()
 	return s, nil
 }
+
 func openRGBNativeCallbacksComplete(c openRGBNativeClaimCallbacks) bool {
 	return c.Lookup != nil && c.Inspect != nil && c.Incarnation != nil && c.ResolveAccount != nil && c.Prepare != nil && c.Claim != nil
 }
+
 func newOpenRGBNativeClaimServer(ctx context.Context, c openRGBNativeCapsule, cb openRGBNativeClaimCallbacks, ops openRGBNativeTransportOps) *openRGBNativeClaimServer {
 	ctx, cancel := context.WithCancel(ctx)
 	return &openRGBNativeClaimServer{capsule: c, callbacks: cb, ops: ops, ctx: ctx, cancel: cancel, conns: make(map[net.Conn]struct{})}
 }
+
 func (s *openRGBNativeClaimServer) accept() {
 	defer s.wg.Done()
 	for {
@@ -222,6 +227,7 @@ func (s *openRGBNativeClaimServer) accept() {
 		}()
 	}
 }
+
 func (s *openRGBNativeClaimServer) Close() error {
 	s.closeOnce.Do(func() {
 		s.mu.Lock()
@@ -242,6 +248,7 @@ func (s *openRGBNativeClaimServer) Close() error {
 	})
 	return s.closeErr
 }
+
 func openRGBNativeAccountPrincipal(p string) string {
 	if strings.HasPrefix(p, "uid:") {
 		return "unix:" + strings.TrimPrefix(p, "uid:")
@@ -251,6 +258,7 @@ func openRGBNativeAccountPrincipal(p string) string {
 	}
 	return ""
 }
+
 func (s *openRGBNativeClaimServer) observe(ctx context.Context, c net.Conn) (platform.ServiceRef, error) {
 	var zero platform.ServiceRef
 	pid, p, e := s.ops.peer(c)
@@ -283,6 +291,7 @@ func (s *openRGBNativeClaimServer) observe(ctx context.Context, c net.Conn) (pla
 	}
 	return r, nil
 }
+
 func (s *openRGBNativeClaimServer) prepare(ctx context.Context, c net.Conn, ref platform.ServiceRef) (openRGBNativeMaterial, error) {
 	// Serialize disclosure against claim admission: a consumed claim can never
 	// disclose its retained secret material to a later connection.
@@ -304,6 +313,7 @@ func (s *openRGBNativeClaimServer) prepare(ctx context.Context, c net.Conn, ref 
 	}
 	return m, nil
 }
+
 func (s *openRGBNativeClaimServer) serve(c net.Conn) {
 	ctx, cancel := context.WithTimeout(s.ctx, 30*time.Second)
 	defer cancel()
@@ -353,6 +363,7 @@ func (s *openRGBNativeClaimServer) serve(c net.Conn) {
 	}
 	_ = writeOpenRGBNativeFrame(c, openRGBNativeClaimFrame{Operation: "claimed", OK: true})
 }
+
 func validateOpenRGBNativeTransportWitness(m openRGBNativeMaterial, r platform.ServiceRef, w openRGBExecWitness) error {
 	expected, err := hostreqkit.NativeOpenRGBTransportPolicySHA256(m.Policy.Platform)
 	if err != nil || w.TransportSHA256 != expected {
@@ -388,6 +399,7 @@ type openRGBNativeClaimClient struct {
 	ref       platform.ServiceRef
 }
 
+//nolint:unused // used by the darwin/windows native runner
 func dialOpenRGBNativeClaimOwner(ctx context.Context, c openRGBNativeCapsule) (*openRGBNativeClaimClient, error) {
 	if ctx == nil || c.validate() != nil {
 		return nil, errOpenRGBNativeRefused
@@ -403,6 +415,7 @@ func dialOpenRGBNativeClaimOwner(ctx context.Context, c openRGBNativeCapsule) (*
 	}
 	return cl, nil
 }
+
 func (c *openRGBNativeClaimClient) owner() error {
 	pid, p, e := c.ops.peer(c.conn)
 	if e != nil || pid != c.capsule.OwnerPID || p != c.capsule.OwnerPrincipal {
@@ -414,6 +427,7 @@ func (c *openRGBNativeClaimClient) owner() error {
 	}
 	return nil
 }
+
 func (c *openRGBNativeClaimClient) Prepare(ctx context.Context) (openRGBNativeMaterial, platform.ServiceRef, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -442,6 +456,7 @@ func (c *openRGBNativeClaimClient) Prepare(ctx context.Context) (openRGBNativeMa
 	c.ref = *f.Ref
 	return c.material, c.ref, nil
 }
+
 func (c *openRGBNativeClaimClient) Claim(ctx context.Context, r platform.ServiceRef, w openRGBExecWitness) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()

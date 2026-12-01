@@ -298,3 +298,78 @@ func TestBuildIdentityRuntimeDocsRejectUnsafeOrConflictingPaths(t *testing.T) {
 		t.Fatal("overlapping runtime documentation paths were accepted")
 	}
 }
+
+func TestProfileBuildIdentityExcludesInactiveProfileArtifacts(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "api"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	manifest := scenario.ServiceManifest{
+		Components: map[string]scenario.Component{
+			"api":     {Build: scenario.ComponentBuild{Kind: "go_module", Dir: "api", Output: "api/audio-tools-api"}},
+			"lab-api": {Build: scenario.ComponentBuild{Kind: "go_module", Dir: "api", Output: "api/audio-tools-lab-api-{variant}"}},
+		},
+		Profiles: map[string]scenario.ComponentProfile{
+			"default": {Components: []string{"api"}},
+			"lab":     {Components: []string{"lab-api"}},
+		},
+	}
+	item, err := (scenario.Scenario{Slug: "audio-tools", Path: root, Manifest: manifest}).SelectProfile("live")
+	if err != nil {
+		t.Fatalf("SelectProfile(live): %v", err)
+	}
+	outputs, err := scenarioGeneratedOutputs(item)
+	if err != nil {
+		t.Fatalf("scenarioGeneratedOutputs(): %v", err)
+	}
+	if _, ok := outputs["api/audio-tools-lab-api-live"]; !ok {
+		t.Fatalf("inactive profile output missing from generated-output exclusions: %v", outputs)
+	}
+}
+
+func TestProfileBuildIdentityExcludesForeignVariantAndPublishedAssetTrees(t *testing.T) {
+	root := t.TempDir()
+	manifest := scenario.ServiceManifest{
+		Components: map[string]scenario.Component{
+			"api":     {Build: scenario.ComponentBuild{Kind: "go_module", Dir: "api", Output: "api/audio-tools-api-{variant}"}},
+			"lab-api": {Build: scenario.ComponentBuild{Kind: "go_module", Dir: "api", Output: "api/audio-tools-lab-api-{variant}"}},
+			"ui":      {Build: scenario.ComponentBuild{Kind: "pnpm_vite", Dir: "ui", Output: "ui/dist-{variant}/index.html"}},
+			"lab-ui":  {Build: scenario.ComponentBuild{Kind: "pnpm_vite", Dir: "ui", Output: "ui/lab-dist-{variant}/index.html"}},
+		},
+		Profiles: map[string]scenario.ComponentProfile{
+			"default": {Components: []string{"api", "ui"}},
+			"lab":     {Components: []string{"lab-api", "lab-ui"}},
+		},
+	}
+	item := scenario.Scenario{Slug: "audio-tools", Path: root, Manifest: manifest}
+	identity := func(variant string) string {
+		t.Helper()
+		profile, err := item.SelectProfile(variant)
+		if err != nil {
+			t.Fatal(err)
+		}
+		hash, err := scenarioBuildIdentity(profile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return hash
+	}
+	writeFreshnessBuildInputFile(t, filepath.Join(root, "ui/src/main.ts"), "export const source = 1\n")
+	before := identity("live")
+	for _, path := range []string{
+		"api/audio-tools-api-live", "api/audio-tools-lab-api-lab",
+		"ui/dist-live/index.html", "ui/lab-dist-lab/index.html",
+		"ui/dist-live/assets/application.js", "ui/lab-dist-lab/assets/application.js",
+	} {
+		writeFreshnessBuildInputFile(t, filepath.Join(root, path), "generated output")
+	}
+	for _, variant := range []string{"live", "lab"} {
+		if got := identity(variant); got != before {
+			t.Errorf("%s identity changed after publishing the two managed output trees: %s → %s", variant, before, got)
+		}
+	}
+	writeFreshnessBuildInputFile(t, filepath.Join(root, "ui/src/main.ts"), "export const source = 2\n")
+	if got := identity("live"); got == before || got != identity("lab") {
+		t.Fatal("authored source edit failed to change both identities equally")
+	}
+}

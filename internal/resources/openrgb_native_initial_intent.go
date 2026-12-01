@@ -2,6 +2,7 @@ package resources
 
 import (
 	"errors"
+
 	"github.com/vrooli/vrooli/internal/lightingruntime"
 )
 
@@ -16,6 +17,7 @@ func (c *Controller) verifyOpenRGBNativeInitialLightingIntent(a openRGBInitialAt
 	}
 	return verifyOpenRGBNativeInitialLightingSelection(intent, a)
 }
+
 func verifyOpenRGBNativeInitialLightingSelection(intent lightingruntime.Intent, a openRGBInitialAttempt) error {
 	expected := lightingruntime.Selection{Version: a.Contract.Artifact.Version, SHA256: a.Contract.Artifact.SHA256, DevicePolicyID: a.Policy.ID}
 	if intent.Phase != lightingruntime.Enabled || intent.Selection == nil || *intent.Selection != expected {

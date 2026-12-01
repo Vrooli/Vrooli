@@ -4,6 +4,7 @@ package hostinventory
 
 import (
 	"fmt"
+
 	platform "github.com/vrooli/platform-go"
 )
 

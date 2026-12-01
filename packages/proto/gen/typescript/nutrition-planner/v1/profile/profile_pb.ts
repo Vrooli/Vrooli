@@ -4,13 +4,15 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { SavedPlanAssessment } from "../shared/plan_eligibility_pb";
+import { file_nutrition_planner_v1_shared_plan_eligibility } from "../shared/plan_eligibility_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file nutrition-planner/v1/profile/profile.proto.
  */
 export const file_nutrition_planner_v1_profile_profile: GenFile = /*@__PURE__*/
-  fileDesc("CipudXRyaXRpb24tcGxhbm5lci92MS9wcm9maWxlL3Byb2ZpbGUucHJvdG8SI3Zyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5wcm9maWxlImAKDUtpdGNoZW5EZXZpY2USCgoCaWQYASABKAkSDAoEdHlwZRgCIAEoCRINCgVjb3VudBgDIAEoBRIQCghjYXBhY2l0eRgEIAEoCRIUCgxjYXBhYmlsaXRpZXMYBSADKAki9QIKB1Byb2ZpbGUSFAoMd29ya3NwYWNlX2lkGAEgASgJEhAKCHJldmlzaW9uGAIgASgDEg4KBnByZXNldBgDIAEoCRIWCg5wcmVzZXRfdmVyc2lvbhgEIAEoAxIUCgxhY3RpdmVfcnVsZXMYBSADKAkSFwoPZXhjbHVkZWRfZ3JvdXBzGAYgAygJEhEKCWFsbGVyZ2llcxgHIAMoCRISCgphcHBsaWFuY2VzGAggAygJEhMKC2Nvc3Rfd2VpZ2h0GAkgASgBEhUKDWVmZm9ydF93ZWlnaHQYCiABKAESFgoOdmFyaWV0eV93ZWlnaHQYCyABKAESEgoKZHJhZnRfanNvbhgMIAEoCRIQCghjb29rd2FyZRgNIAMoCRINCgV0b29scxgOIAMoCRJLCg9raXRjaGVuX2RldmljZXMYDyADKAsyMi52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucHJvZmlsZS5LaXRjaGVuRGV2aWNlIikKEUdldFByb2ZpbGVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoCSJTChJHZXRQcm9maWxlUmVzcG9uc2USPQoHcHJvZmlsZRgBIAEoCzIsLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5wcm9maWxlLlByb2ZpbGUiQwoXU2F2ZVByb2ZpbGVEcmFmdFJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgJEhIKCmRyYWZ0X2pzb24YAiABKAkiWQoYU2F2ZVByb2ZpbGVEcmFmdFJlc3BvbnNlEj0KB3Byb2ZpbGUYASABKAsyLC52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucHJvZmlsZS5Qcm9maWxlIs4CChNBcHBseVByb2ZpbGVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoCRIOCgZwcmVzZXQYAiABKAkSFwoPZXhjbHVkZWRfZ3JvdXBzGAMgAygJEhEKCWFsbGVyZ2llcxgEIAMoCRISCgphcHBsaWFuY2VzGAUgAygJEhMKC2Nvc3Rfd2VpZ2h0GAYgASgBEhUKDWVmZm9ydF93ZWlnaHQYByABKAESFgoOdmFyaWV0eV93ZWlnaHQYCCABKAESEAoIY29va3dhcmUYCSADKAkSDQoFdG9vbHMYCiADKAkSSwoPa2l0Y2hlbl9kZXZpY2VzGAsgAygLMjIudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnByb2ZpbGUuS2l0Y2hlbkRldmljZRIfChdyZXBsYWNlX2tpdGNoZW5fZGV2aWNlcxgMIAEoCCK0AQoUQXBwbHlQcm9maWxlUmVzcG9uc2USPQoHcHJvZmlsZRgBIAEoCzIsLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5wcm9maWxlLlByb2ZpbGUSEQoJY29uZmxpY3RzGAIgAygJEhYKDm1hdGNoaW5nX21lYWxzGAMgASgDEhoKEm5lZWRzX3Jldmlld19tZWFscxgEIAEoAxIWCg5leGNsdWRlZF9tZWFscxgFIAEoAzKnAwoOUHJvZmlsZVNlcnZpY2USfQoKR2V0UHJvZmlsZRI2LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5wcm9maWxlLkdldFByb2ZpbGVSZXF1ZXN0GjcudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnByb2ZpbGUuR2V0UHJvZmlsZVJlc3BvbnNlEo8BChBTYXZlUHJvZmlsZURyYWZ0EjwudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnByb2ZpbGUuU2F2ZVByb2ZpbGVEcmFmdFJlcXVlc3QaPS52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucHJvZmlsZS5TYXZlUHJvZmlsZURyYWZ0UmVzcG9uc2USgwEKDEFwcGx5UHJvZmlsZRI4LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5wcm9maWxlLkFwcGx5UHJvZmlsZVJlcXVlc3QaOS52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucHJvZmlsZS5BcHBseVByb2ZpbGVSZXNwb25zZUJYWlZnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL251dHJpdGlvbi1wbGFubmVyL3YxL3Byb2ZpbGU7cHJvZmlsZV92MWIGcHJvdG8z");
+  fileDesc("CipudXRyaXRpb24tcGxhbm5lci92MS9wcm9maWxlL3Byb2ZpbGUucHJvdG8SI3Zyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5wcm9maWxlImAKDUtpdGNoZW5EZXZpY2USCgoCaWQYASABKAkSDAoEdHlwZRgCIAEoCRINCgVjb3VudBgDIAEoBRIQCghjYXBhY2l0eRgEIAEoCRIUCgxjYXBhYmlsaXRpZXMYBSADKAkihQQKB1Byb2ZpbGUSFAoMd29ya3NwYWNlX2lkGAEgASgJEhAKCHJldmlzaW9uGAIgASgDEg4KBnByZXNldBgDIAEoCRIWCg5wcmVzZXRfdmVyc2lvbhgEIAEoAxIUCgxhY3RpdmVfcnVsZXMYBSADKAkSFwoPZXhjbHVkZWRfZ3JvdXBzGAYgAygJEhEKCWFsbGVyZ2llcxgHIAMoCRISCgphcHBsaWFuY2VzGAggAygJEhMKC2Nvc3Rfd2VpZ2h0GAkgASgBEhUKDWVmZm9ydF93ZWlnaHQYCiABKAESFgoOdmFyaWV0eV93ZWlnaHQYCyABKAESEgoKZHJhZnRfanNvbhgMIAEoCRIQCghjb29rd2FyZRgNIAMoCRINCgV0b29scxgOIAMoCRJLCg9raXRjaGVuX2RldmljZXMYDyADKAsyMi52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucHJvZmlsZS5LaXRjaGVuRGV2aWNlElYKFHRlbXBvcmFyeV9wcmlvcml0aWVzGBAgASgLMjgudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnByb2ZpbGUuVGVtcG9yYXJ5UHJpb3JpdGllcxIfChJob3VzZWhvbGRfc2VydmluZ3MYESABKAVIAIgBAUIVChNfaG91c2Vob2xkX3NlcnZpbmdzIqgBChNUZW1wb3JhcnlQcmlvcml0aWVzEhEKCWZyb21fZGF0ZRgBIAEoCRIUCgx0aHJvdWdoX2RhdGUYAiABKAkSEQoJc2xvdF9uYW1lGAMgASgJEhMKC2Nvc3Rfd2VpZ2h0GAQgASgBEhUKDWVmZm9ydF93ZWlnaHQYBSABKAESFgoOdmFyaWV0eV93ZWlnaHQYBiABKAESEQoJdGltZV96b25lGAcgASgJIikKEUdldFByb2ZpbGVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoCSJTChJHZXRQcm9maWxlUmVzcG9uc2USPQoHcHJvZmlsZRgBIAEoCzIsLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5wcm9maWxlLlByb2ZpbGUieQoXU2F2ZVByb2ZpbGVEcmFmdFJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgJEhIKCmRyYWZ0X2pzb24YAiABKAkSHgoRZXhwZWN0ZWRfcmV2aXNpb24YAyABKANIAIgBAUIUChJfZXhwZWN0ZWRfcmV2aXNpb24iWQoYU2F2ZVByb2ZpbGVEcmFmdFJlc3BvbnNlEj0KB3Byb2ZpbGUYASABKAsyLC52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucHJvZmlsZS5Qcm9maWxlIqUEChNBcHBseVByb2ZpbGVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoCRIOCgZwcmVzZXQYAiABKAkSFwoPZXhjbHVkZWRfZ3JvdXBzGAMgAygJEhEKCWFsbGVyZ2llcxgEIAMoCRISCgphcHBsaWFuY2VzGAUgAygJEhMKC2Nvc3Rfd2VpZ2h0GAYgASgBEhUKDWVmZm9ydF93ZWlnaHQYByABKAESFgoOdmFyaWV0eV93ZWlnaHQYCCABKAESEAoIY29va3dhcmUYCSADKAkSDQoFdG9vbHMYCiADKAkSSwoPa2l0Y2hlbl9kZXZpY2VzGAsgAygLMjIudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnByb2ZpbGUuS2l0Y2hlbkRldmljZRIfChdyZXBsYWNlX2tpdGNoZW5fZGV2aWNlcxgMIAEoCBIeChFleHBlY3RlZF9yZXZpc2lvbhgNIAEoA0gAiAEBEh8KEmhvdXNlaG9sZF9zZXJ2aW5ncxgOIAEoBUgBiAEBEhYKDmNvbXBsZXRlX3NldHVwGA8gASgIEh0KEHNldHVwX2RyYWZ0X2pzb24YECABKAlIAogBARIbChN1c2VfbmV1dHJhbF9yYW5raW5nGBEgASgIQhQKEl9leHBlY3RlZF9yZXZpc2lvbkIVChNfaG91c2Vob2xkX3NlcnZpbmdzQhMKEV9zZXR1cF9kcmFmdF9qc29uIrQBChRBcHBseVByb2ZpbGVSZXNwb25zZRI9Cgdwcm9maWxlGAEgASgLMiwudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnByb2ZpbGUuUHJvZmlsZRIRCgljb25mbGljdHMYAiADKAkSFgoObWF0Y2hpbmdfbWVhbHMYAyABKAMSGgoSbmVlZHNfcmV2aWV3X21lYWxzGAQgASgDEhYKDmV4Y2x1ZGVkX21lYWxzGAUgASgDIr0BChZQcmV2aWV3UHJvZmlsZVJlc3BvbnNlElcKFnNhdmVkX3BsYW5fZWxpZ2liaWxpdHkYBCABKAsyNy52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEuc2hhcmVkLlNhdmVkUGxhbkFzc2Vzc21lbnQSFgoObWF0Y2hpbmdfbWVhbHMYASABKAMSGgoSbmVlZHNfcmV2aWV3X21lYWxzGAIgASgDEhYKDmV4Y2x1ZGVkX21lYWxzGAMgASgDIsMBCh1TZXRUZW1wb3JhcnlQcmlvcml0aWVzUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAkSHgoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKANIAIgBARJWChR0ZW1wb3JhcnlfcHJpb3JpdGllcxgDIAEoCzI4LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5wcm9maWxlLlRlbXBvcmFyeVByaW9yaXRpZXNCFAoSX2V4cGVjdGVkX3JldmlzaW9uIl8KHlNldFRlbXBvcmFyeVByaW9yaXRpZXNSZXNwb25zZRI9Cgdwcm9maWxlGAEgASgLMiwudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnByb2ZpbGUuUHJvZmlsZTLVBQoOUHJvZmlsZVNlcnZpY2USfQoKR2V0UHJvZmlsZRI2LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5wcm9maWxlLkdldFByb2ZpbGVSZXF1ZXN0GjcudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnByb2ZpbGUuR2V0UHJvZmlsZVJlc3BvbnNlEo8BChBTYXZlUHJvZmlsZURyYWZ0EjwudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnByb2ZpbGUuU2F2ZVByb2ZpbGVEcmFmdFJlcXVlc3QaPS52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucHJvZmlsZS5TYXZlUHJvZmlsZURyYWZ0UmVzcG9uc2UShwEKDlByZXZpZXdQcm9maWxlEjgudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnByb2ZpbGUuQXBwbHlQcm9maWxlUmVxdWVzdBo7LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5wcm9maWxlLlByZXZpZXdQcm9maWxlUmVzcG9uc2USgwEKDEFwcGx5UHJvZmlsZRI4LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5wcm9maWxlLkFwcGx5UHJvZmlsZVJlcXVlc3QaOS52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucHJvZmlsZS5BcHBseVByb2ZpbGVSZXNwb25zZRKhAQoWU2V0VGVtcG9yYXJ5UHJpb3JpdGllcxJCLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5wcm9maWxlLlNldFRlbXBvcmFyeVByaW9yaXRpZXNSZXF1ZXN0GkMudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnByb2ZpbGUuU2V0VGVtcG9yYXJ5UHJpb3JpdGllc1Jlc3BvbnNlQlhaVmdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vbnV0cml0aW9uLXBsYW5uZXIvdjEvcHJvZmlsZTtwcm9maWxlX3YxYgZwcm90bzM", [file_nutrition_planner_v1_shared_plan_eligibility]);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.profile.KitchenDevice
@@ -127,6 +129,16 @@ export type Profile = Message<"vrooli.nutrition_planner.v1.profile.Profile"> & {
    * @generated from field: repeated vrooli.nutrition_planner.v1.profile.KitchenDevice kitchen_devices = 15;
    */
   kitchenDevices: KitchenDevice[];
+
+  /**
+   * @generated from field: vrooli.nutrition_planner.v1.profile.TemporaryPriorities temporary_priorities = 16;
+   */
+  temporaryPriorities?: TemporaryPriorities | undefined;
+
+  /**
+   * @generated from field: optional int32 household_servings = 17;
+   */
+  householdServings?: number | undefined;
 };
 
 /**
@@ -135,6 +147,61 @@ export type Profile = Message<"vrooli.nutrition_planner.v1.profile.Profile"> & {
  */
 export const ProfileSchema: GenMessage<Profile> = /*@__PURE__*/
   messageDesc(file_nutrition_planner_v1_profile_profile, 1);
+
+/**
+ * Relative planning weights for an inclusive range of up to 31 local dates.
+ *
+ * @generated from message vrooli.nutrition_planner.v1.profile.TemporaryPriorities
+ */
+export type TemporaryPriorities = Message<"vrooli.nutrition_planner.v1.profile.TemporaryPriorities"> & {
+  /**
+   * @generated from field: string from_date = 1;
+   */
+  fromDate: string;
+
+  /**
+   * Omit for a single date.
+   *
+   * @generated from field: string through_date = 2;
+   */
+  throughDate: string;
+
+  /**
+   * Optional for a single date. Empty applies to every slot in scope.
+   *
+   * @generated from field: string slot_name = 3;
+   */
+  slotName: string;
+
+  /**
+   * @generated from field: double cost_weight = 4;
+   */
+  costWeight: number;
+
+  /**
+   * @generated from field: double effort_weight = 5;
+   */
+  effortWeight: number;
+
+  /**
+   * @generated from field: double variety_weight = 6;
+   */
+  varietyWeight: number;
+
+  /**
+   * IANA time zone used for the local expiration date.
+   *
+   * @generated from field: string time_zone = 7;
+   */
+  timeZone: string;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.profile.TemporaryPriorities.
+ * Use `create(TemporaryPrioritiesSchema)` to create a new message.
+ */
+export const TemporaryPrioritiesSchema: GenMessage<TemporaryPriorities> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_profile_profile, 2);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.profile.GetProfileRequest
@@ -151,7 +218,7 @@ export type GetProfileRequest = Message<"vrooli.nutrition_planner.v1.profile.Get
  * Use `create(GetProfileRequestSchema)` to create a new message.
  */
 export const GetProfileRequestSchema: GenMessage<GetProfileRequest> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_profile_profile, 2);
+  messageDesc(file_nutrition_planner_v1_profile_profile, 3);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.profile.GetProfileResponse
@@ -168,7 +235,7 @@ export type GetProfileResponse = Message<"vrooli.nutrition_planner.v1.profile.Ge
  * Use `create(GetProfileResponseSchema)` to create a new message.
  */
 export const GetProfileResponseSchema: GenMessage<GetProfileResponse> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_profile_profile, 3);
+  messageDesc(file_nutrition_planner_v1_profile_profile, 4);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.profile.SaveProfileDraftRequest
@@ -183,6 +250,11 @@ export type SaveProfileDraftRequest = Message<"vrooli.nutrition_planner.v1.profi
    * @generated from field: string draft_json = 2;
    */
   draftJson: string;
+
+  /**
+   * @generated from field: optional int64 expected_revision = 3;
+   */
+  expectedRevision?: bigint | undefined;
 };
 
 /**
@@ -190,7 +262,7 @@ export type SaveProfileDraftRequest = Message<"vrooli.nutrition_planner.v1.profi
  * Use `create(SaveProfileDraftRequestSchema)` to create a new message.
  */
 export const SaveProfileDraftRequestSchema: GenMessage<SaveProfileDraftRequest> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_profile_profile, 4);
+  messageDesc(file_nutrition_planner_v1_profile_profile, 5);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.profile.SaveProfileDraftResponse
@@ -207,7 +279,7 @@ export type SaveProfileDraftResponse = Message<"vrooli.nutrition_planner.v1.prof
  * Use `create(SaveProfileDraftResponseSchema)` to create a new message.
  */
 export const SaveProfileDraftResponseSchema: GenMessage<SaveProfileDraftResponse> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_profile_profile, 5);
+  messageDesc(file_nutrition_planner_v1_profile_profile, 6);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.profile.ApplyProfileRequest
@@ -272,6 +344,37 @@ export type ApplyProfileRequest = Message<"vrooli.nutrition_planner.v1.profile.A
    * @generated from field: bool replace_kitchen_devices = 12;
    */
   replaceKitchenDevices: boolean;
+
+  /**
+   * @generated from field: optional int64 expected_revision = 13;
+   */
+  expectedRevision?: bigint | undefined;
+
+  /**
+   * Whole servings to prepare per planned personal serving. Omit to retain the saved default.
+   *
+   * @generated from field: optional int32 household_servings = 14;
+   */
+  householdServings?: number | undefined;
+
+  /**
+   * @generated from field: bool complete_setup = 15;
+   */
+  completeSetup: boolean;
+
+  /**
+   * Applied with the profile only when completing setup.
+   *
+   * @generated from field: optional string setup_draft_json = 16;
+   */
+  setupDraftJson?: string | undefined;
+
+  /**
+   * Explicitly save zero planning weights. Older clients may omit all weights.
+   *
+   * @generated from field: bool use_neutral_ranking = 17;
+   */
+  useNeutralRanking: boolean;
 };
 
 /**
@@ -279,7 +382,7 @@ export type ApplyProfileRequest = Message<"vrooli.nutrition_planner.v1.profile.A
  * Use `create(ApplyProfileRequestSchema)` to create a new message.
  */
 export const ApplyProfileRequestSchema: GenMessage<ApplyProfileRequest> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_profile_profile, 6);
+  messageDesc(file_nutrition_planner_v1_profile_profile, 7);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.profile.ApplyProfileResponse
@@ -316,7 +419,87 @@ export type ApplyProfileResponse = Message<"vrooli.nutrition_planner.v1.profile.
  * Use `create(ApplyProfileResponseSchema)` to create a new message.
  */
 export const ApplyProfileResponseSchema: GenMessage<ApplyProfileResponse> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_profile_profile, 7);
+  messageDesc(file_nutrition_planner_v1_profile_profile, 8);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.profile.PreviewProfileResponse
+ */
+export type PreviewProfileResponse = Message<"vrooli.nutrition_planner.v1.profile.PreviewProfileResponse"> & {
+  /**
+   * @generated from field: vrooli.nutrition_planner.v1.shared.SavedPlanAssessment saved_plan_eligibility = 4;
+   */
+  savedPlanEligibility?: SavedPlanAssessment | undefined;
+
+  /**
+   * @generated from field: int64 matching_meals = 1;
+   */
+  matchingMeals: bigint;
+
+  /**
+   * @generated from field: int64 needs_review_meals = 2;
+   */
+  needsReviewMeals: bigint;
+
+  /**
+   * @generated from field: int64 excluded_meals = 3;
+   */
+  excludedMeals: bigint;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.profile.PreviewProfileResponse.
+ * Use `create(PreviewProfileResponseSchema)` to create a new message.
+ */
+export const PreviewProfileResponseSchema: GenMessage<PreviewProfileResponse> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_profile_profile, 9);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.profile.SetTemporaryPrioritiesRequest
+ */
+export type SetTemporaryPrioritiesRequest = Message<"vrooli.nutrition_planner.v1.profile.SetTemporaryPrioritiesRequest"> & {
+  /**
+   * @generated from field: string workspace_id = 1;
+   */
+  workspaceId: string;
+
+  /**
+   * Required. Use 0 when the workspace has no saved profile.
+   *
+   * @generated from field: optional int64 expected_revision = 2;
+   */
+  expectedRevision?: bigint | undefined;
+
+  /**
+   * Omit to clear the saved override.
+   *
+   * @generated from field: vrooli.nutrition_planner.v1.profile.TemporaryPriorities temporary_priorities = 3;
+   */
+  temporaryPriorities?: TemporaryPriorities | undefined;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.profile.SetTemporaryPrioritiesRequest.
+ * Use `create(SetTemporaryPrioritiesRequestSchema)` to create a new message.
+ */
+export const SetTemporaryPrioritiesRequestSchema: GenMessage<SetTemporaryPrioritiesRequest> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_profile_profile, 10);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.profile.SetTemporaryPrioritiesResponse
+ */
+export type SetTemporaryPrioritiesResponse = Message<"vrooli.nutrition_planner.v1.profile.SetTemporaryPrioritiesResponse"> & {
+  /**
+   * @generated from field: vrooli.nutrition_planner.v1.profile.Profile profile = 1;
+   */
+  profile?: Profile | undefined;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.profile.SetTemporaryPrioritiesResponse.
+ * Use `create(SetTemporaryPrioritiesResponseSchema)` to create a new message.
+ */
+export const SetTemporaryPrioritiesResponseSchema: GenMessage<SetTemporaryPrioritiesResponse> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_profile_profile, 11);
 
 /**
  * @generated from service vrooli.nutrition_planner.v1.profile.ProfileService
@@ -339,12 +522,28 @@ export const ProfileService: GenService<{
     output: typeof SaveProfileDraftResponseSchema;
   },
   /**
+   * @generated from rpc vrooli.nutrition_planner.v1.profile.ProfileService.PreviewProfile
+   */
+  previewProfile: {
+    methodKind: "unary";
+    input: typeof ApplyProfileRequestSchema;
+    output: typeof PreviewProfileResponseSchema;
+  },
+  /**
    * @generated from rpc vrooli.nutrition_planner.v1.profile.ProfileService.ApplyProfile
    */
   applyProfile: {
     methodKind: "unary";
     input: typeof ApplyProfileRequestSchema;
     output: typeof ApplyProfileResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.nutrition_planner.v1.profile.ProfileService.SetTemporaryPriorities
+   */
+  setTemporaryPriorities: {
+    methodKind: "unary";
+    input: typeof SetTemporaryPrioritiesRequestSchema;
+    output: typeof SetTemporaryPrioritiesResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_nutrition_planner_v1_profile_profile, 0);

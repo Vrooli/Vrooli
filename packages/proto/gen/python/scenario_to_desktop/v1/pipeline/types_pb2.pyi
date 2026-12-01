@@ -123,7 +123,14 @@ class ElectronOptimizationProfile(_message.Message):
     def __init__(self, shared_runtime_readiness: _Optional[bool] = ..., secure_custom_scheme_ui: _Optional[bool] = ..., v8_snapshot_code_cache: _Optional[bool] = ..., electron_fuses: _Optional[bool] = ...) -> None: ...
 
 class DeployConfig(_message.Message):
-    __slots__ = ("target_name", "scenario_name", "remote_profile", "app_key", "update_url", "release_id", "channel", "deployment_manager_profile_id", "gate_timeout", "gate_poll_interval", "candidate_id", "destination_revision_id", "authorization_epoch", "readiness_review_key")
+    __slots__ = ("target_name", "scenario_name", "remote_profile", "app_key", "update_url", "release_id", "channel", "deployment_manager_profile_id", "gate_timeout", "gate_poll_interval", "candidate_id", "destination_revision_id", "authorization_epoch", "readiness_review_key", "appimage_signatures")
+    class AppimageSignaturesEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: AppImageSignatureIdentity
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[_Union[AppImageSignatureIdentity, _Mapping]] = ...) -> None: ...
     TARGET_NAME_FIELD_NUMBER: _ClassVar[int]
     SCENARIO_NAME_FIELD_NUMBER: _ClassVar[int]
     REMOTE_PROFILE_FIELD_NUMBER: _ClassVar[int]
@@ -138,6 +145,7 @@ class DeployConfig(_message.Message):
     DESTINATION_REVISION_ID_FIELD_NUMBER: _ClassVar[int]
     AUTHORIZATION_EPOCH_FIELD_NUMBER: _ClassVar[int]
     READINESS_REVIEW_KEY_FIELD_NUMBER: _ClassVar[int]
+    APPIMAGE_SIGNATURES_FIELD_NUMBER: _ClassVar[int]
     target_name: str
     scenario_name: str
     remote_profile: str
@@ -152,7 +160,16 @@ class DeployConfig(_message.Message):
     destination_revision_id: str
     authorization_epoch: int
     readiness_review_key: str
-    def __init__(self, target_name: _Optional[str] = ..., scenario_name: _Optional[str] = ..., remote_profile: _Optional[str] = ..., app_key: _Optional[str] = ..., update_url: _Optional[str] = ..., release_id: _Optional[str] = ..., channel: _Optional[str] = ..., deployment_manager_profile_id: _Optional[str] = ..., gate_timeout: _Optional[str] = ..., gate_poll_interval: _Optional[str] = ..., candidate_id: _Optional[str] = ..., destination_revision_id: _Optional[str] = ..., authorization_epoch: _Optional[int] = ..., readiness_review_key: _Optional[str] = ...) -> None: ...
+    appimage_signatures: _containers.MessageMap[str, AppImageSignatureIdentity]
+    def __init__(self, target_name: _Optional[str] = ..., scenario_name: _Optional[str] = ..., remote_profile: _Optional[str] = ..., app_key: _Optional[str] = ..., update_url: _Optional[str] = ..., release_id: _Optional[str] = ..., channel: _Optional[str] = ..., deployment_manager_profile_id: _Optional[str] = ..., gate_timeout: _Optional[str] = ..., gate_poll_interval: _Optional[str] = ..., candidate_id: _Optional[str] = ..., destination_revision_id: _Optional[str] = ..., authorization_epoch: _Optional[int] = ..., readiness_review_key: _Optional[str] = ..., appimage_signatures: _Optional[_Mapping[str, AppImageSignatureIdentity]] = ...) -> None: ...
+
+class AppImageSignatureIdentity(_message.Message):
+    __slots__ = ("digest", "signer_ref")
+    DIGEST_FIELD_NUMBER: _ClassVar[int]
+    SIGNER_REF_FIELD_NUMBER: _ClassVar[int]
+    digest: str
+    signer_ref: str
+    def __init__(self, digest: _Optional[str] = ..., signer_ref: _Optional[str] = ...) -> None: ...
 
 class StageResult(_message.Message):
     __slots__ = ("stage", "status", "started_at", "completed_at", "error", "logs", "details")

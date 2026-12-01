@@ -90,7 +90,7 @@ func admitWirelessRootPaths(root *os.Root, uid uint32) (map[string]string, error
 			var st unix.Stat_t
 			err = unix.Fstat(int(f.Fd()), &st)
 			f.Close()
-			if err != nil || st.Uid != uid || st.Mode&022 != 0 {
+			if err != nil || st.Uid != uid || st.Mode&0o22 != 0 {
 				return nil, fmt.Errorf("untrusted module/firmware/header ancestor: %s", prefix)
 			}
 		}

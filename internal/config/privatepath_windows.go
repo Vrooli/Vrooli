@@ -76,6 +76,7 @@ func windowsPrivateDescriptor(p PrivatePathPolicy) (*windows.SECURITY_DESCRIPTOR
 func verifyNativePathAccess(path string, info os.FileInfo, p PrivatePathPolicy) error {
 	return verifyNativePrivatePath(path, info, p)
 }
+
 func configureNativeReadOnlyPathAccess(path string, info os.FileInfo, p PrivatePathPolicy) error {
 	prior := p
 	prior.NoInherit = false
@@ -97,6 +98,7 @@ func configureNativeReadOnlyPathAccess(path string, info os.FileInfo, p PrivateP
 	defer release()
 	return windows.SetSecurityInfo(handle, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, nil, nil, acl, nil)
 }
+
 func verifyNativePrivatePath(path string, _ os.FileInfo, p PrivatePathPolicy) error {
 	owner, runtime, e := windowsPrivatePrincipals(p)
 	if e != nil {
@@ -237,6 +239,7 @@ func configureWindowsPrivateOwner(path string, p PrivatePathPolicy) error {
 	}
 	return configureWindowsPrivateOwnerWithInfo(path, p, info)
 }
+
 func configureWindowsPrivateOwnerWithInfo(path string, p PrivatePathPolicy, info os.FileInfo) error {
 	owner, _, err := windowsPrivatePrincipals(p)
 	if err != nil {

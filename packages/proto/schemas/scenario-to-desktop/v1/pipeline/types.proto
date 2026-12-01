@@ -206,6 +206,13 @@ message DeployConfig {
   string destination_revision_id = 12;
   uint64 authorization_epoch = 13;
   string readiness_review_key = 14;
+  // Detached Linux signature identity from the approved artifact manifest.
+  map<string, AppImageSignatureIdentity> appimage_signatures = 15;
+}
+
+message AppImageSignatureIdentity {
+  string digest = 1;
+  string signer_ref = 2;
 }
 
 // =============================================================================

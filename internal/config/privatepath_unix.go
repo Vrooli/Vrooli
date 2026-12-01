@@ -12,9 +12,11 @@ import (
 func verifyNativePathAccess(string, os.FileInfo, PrivatePathPolicy) error {
 	return errors.New("native artifact ACL qualification is unsupported on this platform")
 }
+
 func configureNativeReadOnlyPathAccess(string, os.FileInfo, PrivatePathPolicy) error {
 	return errors.New("native artifact ACL qualification is unsupported on this platform")
 }
+
 func verifyNativePrivatePath(_ string, info os.FileInfo, p PrivatePathPolicy) error {
 	if p.OwnerPrincipal != "" || p.RuntimePrincipal != "" {
 		return errors.New("explicit native account ACLs are unsupported on this platform")
@@ -24,6 +26,7 @@ func verifyNativePrivatePath(_ string, info os.FileInfo, p PrivatePathPolicy) er
 	}
 	return nil
 }
+
 func ensureNativePrivateDirectory(path string, p PrivatePathPolicy) error {
 	if p.OwnerPrincipal != "" || p.RuntimePrincipal != "" {
 		return errors.New("explicit native account ACLs are unsupported on this platform")
@@ -33,12 +36,14 @@ func ensureNativePrivateDirectory(path string, p PrivatePathPolicy) error {
 	}
 	return nil
 }
+
 func publishNativePrivateFile(from, to string) error {
 	if err := os.Rename(from, to); err != nil {
 		return err
 	}
 	return syncOwnedDirectory(filepath.Dir(to))
 }
+
 func ConfigurePrivateDirectoryAccess(path string, p PrivatePathPolicy) error {
 	return EnsurePrivateDirectory(path, p)
 }
@@ -51,6 +56,7 @@ func createNativePrivateTemp(parent string, _ PrivatePathPolicy) (privateFileTem
 	}
 	return privateFileTemporary{File: file, Name: file.Name(), Publish: func(to string) error { return publishNativePrivateFile(file.Name(), to) }, Cleanup: func() { file.Close(); os.Remove(file.Name()) }}, nil
 }
+
 func openNativePrivateLock(path string, _ PrivatePathPolicy) (*os.File, func(), error) {
 	fd, err := syscall.Open(path, syscall.O_RDWR|syscall.O_CREAT|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0o600)
 	if err != nil {
@@ -69,6 +75,7 @@ func openNativePrivateLock(path string, _ PrivatePathPolicy) (*os.File, func(), 
 	}
 	return file, func() { file.Close() }, nil
 }
+
 func removeNativePrivateFile(path string) error {
 	if err := os.Remove(path); err != nil {
 		return err

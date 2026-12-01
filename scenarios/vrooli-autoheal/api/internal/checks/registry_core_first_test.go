@@ -451,18 +451,48 @@ func TestSlotsHeldByRunningHealsDeferNonCoreWork(t *testing.T) {
 	waiting := healableFailing("resource-waiting", "start", ActionResult{Success: true})
 	reg.Register(waiting)
 	enabled[waiting.id] = true
+	var coreResults []Result
+	for _, id := range []string{"scenario-web-console", "scenario-agent-manager", "scenario-prompt-manager"} {
+		g := newGatedHeal(id, "start")
+		reg.Register(g)
+		enabled[g.id] = true
+		running = append(running, g)
+		coreResults = append(coreResults, g.result)
+	}
+	t.Cleanup(func() {
+		for _, g := range running {
+			close(g.release)
+		}
+		reg.WaitForHeals()
+	})
 	reg.SetConfigProvider(&mockConfigProvider{autoHealChecks: enabled})
-	reg.StartAutoHeal(context.Background(), runningResults, func(AutoHealResult) {})
-	<-running[0].started
+	ctx := context.Background()
+	done := func(AutoHealResult) {}
+	reg.StartAutoHeal(ctx, runningResults, done)
 
-	planned := reg.StartAutoHeal(context.Background(), []Result{waiting.result}, func(AutoHealResult) {})
-	if len(planned) != 1 || planned[0].Started || planned[0].SkipClass != GateClassTickCap {
-		t.Fatalf("a non-core heal must wait for a slot: %+v", planned)
+	assertDeferred := func() {
+		t.Helper()
+		planned := reg.StartAutoHeal(ctx, []Result{waiting.result}, done)
+		if len(planned) != 1 || planned[0].Started || planned[0].SkipClass != GateClassTickCap {
+			t.Fatalf("a non-core heal must wait for a slot: %+v", planned)
+		}
 	}
-	for _, g := range running {
-		close(g.release)
+	assertDeferred()
+
+	// A later tick can start core heals even with all normal slots occupied.
+	// The next tick must still handle zero available slots without panicking.
+	for _, result := range reg.StartAutoHeal(ctx, coreResults, done) {
+		if !result.Started {
+			t.Fatalf("core heal did not bypass the cap: %+v", result)
+		}
 	}
-	reg.WaitForHeals()
+	if got := reg.healInFlightCount(); got != len(running) {
+		t.Fatalf("got %d in-flight heals, want %d", got, len(running))
+	}
+	assertDeferred()
+	if planned := reg.StartAutoHeal(ctx, nil, done); len(planned) != 0 {
+		t.Fatalf("a tick with no candidates unexpectedly planned heals: %+v", planned)
+	}
 }
 
 // A 60 s check on a 60 s tick runs every tick: its jittered next run (up to 6 s

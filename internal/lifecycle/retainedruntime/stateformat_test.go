@@ -24,6 +24,7 @@ func TestStateFormatPinsItsShape(t *testing.T) {
 		Allow: []string{
 			"retainedRuntimeSchemaDigest",
 			"limitation",
+			"stagedLimitation",
 		},
 	})
 }

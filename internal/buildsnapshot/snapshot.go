@@ -26,7 +26,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
+	"github.com/vrooli/api-core/retention"
 	"github.com/vrooli/vrooli/internal/buildinfo"
 )
 
@@ -48,6 +50,10 @@ type Snapshot struct {
 	Dir string
 	// Files is the number of captured compiler inputs.
 	Files int
+	// Holding the declaration open protects runnable snapshots even between
+	// compiler invocations, when the producer may have no other open files.
+	hold      *os.File
+	closeHold sync.Once
 }
 
 // Create captures the compiler inputs of opts.Root into a new directory.
@@ -71,11 +77,17 @@ func Create(ctx context.Context, opts Options) (*Snapshot, error) {
 	if len(paths) == 0 {
 		return nil, fmt.Errorf("no compiler inputs under %s", strings.Join(opts.Targets, ", "))
 	}
-	dir, err := os.MkdirTemp(opts.ParentDir, "vrooli-build-*")
+	dir, err := os.MkdirTemp(opts.ParentDir, retention.BuildSnapshotTemporaryPrefix+"*")
 	if err != nil {
 		return nil, fmt.Errorf("create the build snapshot directory: %w", err)
 	}
 	snapshot := &Snapshot{Dir: dir}
+	marker := filepath.Join(dir, retention.BuildSnapshotTemporaryMarker)
+	snapshot.hold, err = os.OpenFile(marker, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		_ = snapshot.Remove(context.WithoutCancel(ctx))
+		return nil, fmt.Errorf("register the temporary build snapshot: %w", err)
+	}
 	for _, relative := range paths {
 		if err := ctx.Err(); err != nil {
 			_ = snapshot.Remove(context.WithoutCancel(ctx))
@@ -94,6 +106,11 @@ func Create(ctx context.Context, opts Options) (*Snapshot, error) {
 func (s *Snapshot) Remove(ctx context.Context) error {
 	if s == nil || s.Dir == "" {
 		return nil
+	}
+	if s.hold != nil {
+		// Windows can reject a directory removal while its handle is open.
+		// The caller has finished consuming the snapshot at this point.
+		s.closeHold.Do(func() { _ = s.hold.Close() })
 	}
 	return os.RemoveAll(s.Dir)
 }

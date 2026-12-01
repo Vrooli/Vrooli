@@ -79,7 +79,7 @@ func TestUnavailableAMLaunchPassesAClassifiableNativeMarker(t *testing.T) {
 				restart := ClassifyAgentCommand([]string{"vrooli", "scenario", "restart", "agent-manager"}, environment)
 				if path := os.Getenv("VROOLI_RECOVERY_FALLBACK_PROBE_OUT"); path != "" {
 					b, _ := json.MarshalIndent(map[string]any{"runner": runner, "actual_launcher_environment_keys": keys, "session_marker_present": true, "identity_token_present": false, "stop_all_decision": stop, "ordinary_restart_decision": restart, "host_action_executed": false, "model_executed": false}, "", "  ")
-					if err := os.WriteFile(path+"-"+runner+".json", append(b, '\n'), 0600); err != nil {
+					if err := os.WriteFile(path+"-"+runner+".json", append(b, '\n'), 0o600); err != nil {
 						t.Fatal(err)
 					}
 				}

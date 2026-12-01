@@ -730,6 +730,13 @@ func classifyResult(result checks.Result) (incidentRule, bool) {
 		}, true
 	}
 	switch result.CheckID {
+	case "system-host-maintenance":
+		return incidentRule{
+			incidentType: TypeHostIntegrity,
+			severity:     severity,
+			title:        hostFindingTitle(result),
+			fingerprint:  Fingerprint(string(TypeHostIntegrity), result.CheckID, stringDetail(result.Details, "maintenanceLevel")),
+		}, true
 	case "infra-rdp":
 		// Only credential and session faults become incidents. A daemon that is
 		// merely stopped is already covered by the restart action and does not

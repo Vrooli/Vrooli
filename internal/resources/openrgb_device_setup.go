@@ -280,6 +280,7 @@ func (c *Controller) readOpenRGBDeviceSetupReference(ctx context.Context) (openR
 func (c *Controller) ApplyOpenRGBDeviceSetup(ctx context.Context, planID, sudoMode string) (OpenRGBDeviceSetupResult, error) {
 	return c.executeOpenRGBDeviceSetup(ctx, planID, sudoMode, false)
 }
+
 func (c *Controller) RollbackOpenRGBDeviceSetup(ctx context.Context, planID, sudoMode string) (OpenRGBDeviceSetupResult, error) {
 	return c.executeOpenRGBDeviceSetup(ctx, planID, sudoMode, true)
 }

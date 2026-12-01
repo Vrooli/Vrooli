@@ -1,32 +1,360 @@
 syntax = "proto3";
 package vrooli.nutrition_planner.v1.planning;
+
+import "nutrition-planner/v1/shared/plan_eligibility.proto";
+import "nutrition-planner/v1/recipe/recipe.proto";
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/planning;planning_v1";
-service PlanningService { rpc GeneratePlan(GeneratePlanRequest) returns (GeneratePlanResponse); rpc GetPlan(GetPlanRequest) returns (GetPlanResponse); rpc ApplyPlan(ApplyPlanRequest) returns (ApplyPlanResponse); rpc PreviewSwap(PreviewSwapRequest) returns (PreviewSwapResponse); rpc ExploreRecipes(ExploreRecipesRequest) returns (ExploreRecipesResponse); rpc GetShoppingPreview(GetShoppingPreviewRequest) returns (GetShoppingPreviewResponse); rpc SetShoppingChecked(SetShoppingCheckedRequest) returns (SetShoppingCheckedResponse); rpc SetShoppingHaveThis(SetShoppingHaveThisRequest) returns (SetShoppingHaveThisResponse); rpc ConfirmShoppingPurchases(ConfirmShoppingPurchasesRequest) returns (ConfirmShoppingPurchasesResponse); rpc RecordFeedback(RecordFeedbackRequest) returns (RecordFeedbackResponse); rpc UndoFeedback(UndoFeedbackRequest) returns (UndoFeedbackResponse); }
+service PlanningService { rpc GeneratePlan(GeneratePlanRequest) returns (GeneratePlanResponse); rpc GetPlan(GetPlanRequest) returns (GetPlanResponse); rpc ApplyPlan(ApplyPlanRequest) returns (ApplyPlanResponse); rpc PreviewSwap(PreviewSwapRequest) returns (PreviewSwapResponse); rpc ExploreRecipes(ExploreRecipesRequest) returns (ExploreRecipesResponse); rpc GetShoppingPreview(GetShoppingPreviewRequest) returns (GetShoppingPreviewResponse); rpc ExportGroceriesPDF(ExportGroceriesPDFRequest) returns (ExportGroceriesPDFResponse); rpc SetShoppingChecked(SetShoppingCheckedRequest) returns (SetShoppingCheckedResponse); rpc SetShoppingHaveThis(SetShoppingHaveThisRequest) returns (SetShoppingHaveThisResponse); rpc ConfirmShoppingPurchases(ConfirmShoppingPurchasesRequest) returns (ConfirmShoppingPurchasesResponse); rpc RecoverShoppingPurchase(RecoverShoppingPurchaseRequest) returns (RecoverShoppingPurchaseResponse);
+  rpc SetShoppingPickup(SetShoppingPickupRequest) returns (SetShoppingPickupResponse);
+  rpc PreviewShoppingPurchaseCorrection(PreviewShoppingPurchaseCorrectionRequest) returns (PreviewShoppingPurchaseCorrectionResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc AddManualShoppingItem(AddManualShoppingItemRequest) returns (AddManualShoppingItemResponse);
+  rpc SetManualShoppingItemRemoved(SetManualShoppingItemRemovedRequest) returns (SetManualShoppingItemRemovedResponse);
+  rpc SetShoppingAisles(SetShoppingAislesRequest) returns (SetShoppingAislesResponse); rpc RecordFeedback(RecordFeedbackRequest) returns (RecordFeedbackResponse); rpc UndoFeedback(UndoFeedbackRequest) returns (UndoFeedbackResponse);
+  rpc RecordMealPreference(RecordMealPreferenceRequest) returns (RecordMealPreferenceResponse);
+  rpc GetMealPreferences(GetMealPreferencesRequest) returns (GetMealPreferencesResponse);
+  rpc UpdateMealPreferences(UpdateMealPreferencesRequest) returns (GetMealPreferencesResponse);
+  rpc PreviewPlanUndo(PreviewPlanUndoRequest) returns (PreviewPlanUndoResponse);
+  rpc UndoPlanSwap(UndoPlanSwapRequest) returns (UndoPlanSwapResponse);
+  rpc GetPreparedCoverage(GetPreparedCoverageRequest) returns (GetPreparedCoverageResponse);
+  rpc PreviewPreparedRepair(PreviewPreparedRepairRequest) returns (PreviewPreparedRepairResponse);
+  rpc PreviewMealPortions(PreviewMealPortionsRequest) returns (PreviewMealPortionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc PreviewMealMove(PreviewMealMoveRequest) returns (PreviewMealMoveResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListShoppingAcquisitions(ListShoppingAcquisitionsRequest) returns (ListShoppingAcquisitionsResponse);
+}
 message MealSlot { string date=1; string slot_name=2; string mode=3; string locked_recipe_id=4; string quantity=5; }
-message GeneratePlanRequest { string workspace_id=1; repeated string dates=2; map<string,string> locked_recipe_ids=3; int64 seed=4; double cost_weight=5; double effort_weight=6; double repetition_weight=7; repeated MealSlot meal_slots=8; }
+message GeneratePlanRequest {
+  string workspace_id = 1;
+  repeated string dates = 2;
+  map<string, string> locked_recipe_ids = 3;
+  int64 seed = 4;
+  double cost_weight = 5;
+  double effort_weight = 6;
+  double repetition_weight = 7;
+  repeated MealSlot meal_slots = 8;
+  // Use the saved workspace profile's priorities for this draft, or the
+  // scenario defaults if the workspace has not saved a profile yet.
+  bool use_profile_priorities = 9;
+  CheckoutBudget required_checkout_budget = 10;
+}
+message CheckoutBudget {
+  // Exact decimal in major currency units, for example "25.50".
+  string amount = 1;
+  string currency = 2;
+}
 message GeneratePlanResponse { string run_id=1; string draft_json=2; repeated string unresolved_dates=3; repeated string input_references=4; int64 current_revision=5; }
 message GetPlanRequest { string workspace_id=1; string from_date=2; string to_date=3; }
-message GetPlanResponse { int64 current_revision=1; string draft_json=2; bool has_plan=3; }
+message GetPlanResponse { int64 current_revision=1; string draft_json=2; bool has_plan=3; vrooli.nutrition_planner.v1.shared.SavedPlanAssessment saved_meal_eligibility=4; PlanUndo latest_swap_undo=5; }
 message ApplyPlanRequest { string workspace_id=1; int64 expected_revision=2; string draft_json=3; }
-message ApplyPlanResponse { int64 revision=1; string plan_json=2; }
-message PreviewSwapRequest { string workspace_id=1; int64 expected_revision=2; string date=3; string replacement_recipe_id=4; bool replace_matching_future=5; string slot_name=6; }
+message ApplyPlanResponse { int64 revision=1; string plan_json=2; string undo_id=3; }
+message DependentSwapChoice {
+  string date = 1;
+  string slot_name = 2;
+  string replacement_recipe_id = 3;
+  int64 replacement_recipe_revision = 4;
+  bool leave_unresolved = 5;
+}
+message PreviewSwapRequest { string workspace_id=1; int64 expected_revision=2; string date=3; string replacement_recipe_id=4; bool replace_matching_future=5; string slot_name=6; bool unlock_selected=7; repeated DependentSwapChoice dependent_choices=8; }
 message PreviewSwapResponse { int64 revision=1; string preview_json=2; repeated string affected_dates=3; }
-message ExploreRecipesRequest { string workspace_id=1; }
+message PlanSlotRef { string date = 1; string slot_name = 2; }
+enum MealMoveAction {
+  MEAL_MOVE_ACTION_UNSPECIFIED = 0;
+  MEAL_MOVE_ACTION_MOVE = 1;
+  MEAL_MOVE_ACTION_SWAP = 2;
+  MEAL_MOVE_ACTION_REPLACE = 3;
+}
+// Review a move before submitting its draft separately through ApplyPlan.
+message PreviewMealMoveRequest {
+  string workspace_id = 1;
+  int64 expected_revision = 2;
+  PlanSlotRef source = 3;
+  PlanSlotRef destination = 4;
+  MealMoveAction action = 5;
+}
+message PreviewMealMoveResponse {
+  int64 revision = 1;
+  string preview_json = 2;
+}
+// Resize one saved meal while retaining its recipe revision. Apply the
+// returned draft separately through ApplyPlan.
+message PreviewMealPortionsRequest {
+  string workspace_id = 1;
+  int64 expected_revision = 2;
+  PlanSlotRef meal = 3;
+  string recipe_id = 4;
+  int64 recipe_revision = 5;
+  string portions = 6;
+  string method_id = 7;
+}
+message PreviewMealPortionsResponse {
+  int64 revision = 1;
+  string preview_json = 2;
+}
+message PlanUndo { string id = 1; int64 applied_revision = 2; repeated PlanSlotRef scope = 3; }
+message PreviewPlanUndoRequest { string workspace_id = 1; string undo_id = 2; }
+message PreviewPlanUndoResponse { string review_token = 1; string preview_json = 2; }
+message UndoPlanSwapRequest { string workspace_id = 1; string undo_id = 2; string review_token = 3; }
+message UndoPlanSwapResponse { int64 revision = 1; }
+message GetPreparedCoverageRequest { string workspace_id = 1; string from_date = 2; string to_date = 3; }
+message GetPreparedCoverageResponse { int64 revision = 1; repeated PreparedCoverageGroup groups = 2; }
+message PreparedCoverageGroup {
+  PlanSlotRef source = 1;
+  string recipe_id = 2;
+  string recipe_name = 3;
+  int64 recipe_revision = 4;
+  string unit = 5;
+  repeated string batch_ids = 6;
+  string planned = 7;
+  string actual = 8;
+  string available = 9;
+  string shortfall = 10;
+  repeated PreparedReservation reservations = 11;
+}
+message PreparedReservation {
+  PlanSlotRef meal = 1;
+  string planned = 2;
+  string covered = 3;
+  string taken = 4;
+  string shortfall = 5;
+  bool locked = 6;
+  bool can_repair = 7;
+  string state = 8;
+}
+message PreviewPreparedRepairRequest {
+  string workspace_id = 1;
+  int64 expected_revision = 2;
+  PlanSlotRef source = 3;
+  PlanSlotRef meal = 4;
+  string action = 5;
+  string replacement_recipe_id = 6;
+  int64 replacement_recipe_revision = 7;
+}
+message PreviewPreparedRepairResponse { int64 revision = 1; string preview_json = 2; }
+message ExploreRecipesRequest { string workspace_id=1; string recommendation_date=2; string recommendation_slot_name=3; }
 message ExploreFitReason { string code=1; string rule=2; string reference=3; string message=4; string method_id=5; }
-message ExploreMethodAssessment { string method_id=1; string method_name=2; string status=3; repeated ExploreFitReason reasons=4; }
-message ExploreRecipeCandidate { string recipe_id=1; string name=2; int64 recipe_revision=3; repeated ExploreFitReason fit_reasons=4; string summary=5; repeated ExploreMethodAssessment method_assessments=6; }
-message ExploreRecipesResponse { int64 plan_revision=1; int64 profile_revision=2; bool profile_configured=3; repeated ExploreRecipeCandidate candidates=4; repeated ExploreFitReason blocking_reasons=5; int32 saved_recipe_count=6; }
-message GetShoppingPreviewRequest { string workspace_id=1; int64 expected_revision=2; string from_date=3; string to_date=4; }
-message ShoppingLine { string key=1; string label=2; string need=3; string stock=4; string missing=5; string package_count=6; string price=7; repeated string source_recipe_ids=8; bool checked=9; string portion_cost=10; string checkout_total=11; string actual_spend=12; bool have_this=13; string actual_quantity=14; string actual_unit=15; string actual_price=16; bool purchase_omitted=17; }
-message GetShoppingPreviewResponse { int64 revision=1; repeated ShoppingLine lines=2; }
-message SetShoppingCheckedRequest { string workspace_id=1; string line_key=2; bool checked=3; }
+message ExploreMethodAssessment { string method_id=1; string method_name=2; string status=3; repeated ExploreFitReason reasons=4; repeated string required_appliances=5; optional int32 active_minutes=6; optional int32 elapsed_minutes=7; }
+message ExploreRecipeCandidate { string recipe_id=1; string name=2; int64 recipe_revision=3; repeated ExploreFitReason fit_reasons=4; string summary=5; repeated ExploreMethodAssessment method_assessments=6; bool favorite=7; repeated string ingredient_names=8; repeated string ingredient_ids=9; vrooli.nutrition_planner.v1.recipe.CuratedRecipeSource curated_source=10; }
+message ExploreRecipesResponse { int64 plan_revision=1; int64 profile_revision=2; bool profile_configured=3; repeated ExploreRecipeCandidate candidates=4; repeated ExploreFitReason blocking_reasons=5; int32 saved_recipe_count=6; optional int32 household_servings=7;
+  // Eligible bundled recipes that have no private copy in this workspace.
+  repeated ExploreRecipeCandidate starter_candidates=8;
+}
+message GetShoppingPreviewRequest {
+  string workspace_id = 1;
+  int64 expected_revision = 2;
+  string from_date = 3;
+  string to_date = 4;
+  // Optional exact confirmation identity for live receipt reconciliation.
+  string purchase_review_id = 5;
+  // IANA time zone for the receipt dates. Legacy callers use UTC.
+  string time_zone = 6;
+}
+message ExportGroceriesPDFRequest {
+  string workspace_id = 1;
+  int64 expected_revision = 2;
+  string from_date = 3;
+  string to_date = 4;
+  string page_size = 5;
+}
+message ExportGroceriesPDFResponse {
+  string filename = 1;
+  bytes content = 2;
+  int64 revision = 3;
+}
+message ShoppingLine { string key=1; string label=2; string need=3; string stock=4; string missing=5; string package_count=6; string price=7; repeated string source_recipe_ids=8; bool checked=9; string portion_cost=10; string checkout_total=11; string actual_spend=12; bool have_this=13; string actual_quantity=14; string actual_unit=15; string actual_price=16; bool purchase_omitted=17; bool manual=18; string aisle=19; string manual_fulfilled=20; bool manual_removed=21; ShoppingPickup pickup=22; string remaining_to_pick_up=23; string pickup_unit=24; string pickup_amount=25; string available_stock=26; }
+message GetShoppingPreviewResponse {
+  int64 revision = 1;
+  repeated ShoppingLine lines = 2;
+  ShoppingPurchaseReview latest_purchase_review = 3;
+  repeated string aisle_order = 4;
+  repeated ShoppingLine manual_history = 5;
+  ShoppingPurchaseLookup purchase_lookup = 6;
+  repeated ShoppingAddedQuantity added_quantities = 7;
+  // Uncooked source meals in the requested date range and their linked servings.
+  repeated ShoppingPreparation preparations = 8;
+  ShoppingActualSpend actual_spend = 9;
+}
+// Confirmed receipt spend by recorded trip date, independent of current demand.
+message ShoppingActualSpend {
+  // Exact decimal and explicit currency (e.g. "3.5 USD"). Empty for mixed or unknown amounts.
+  string known_amount = 1;
+  int32 priced_lines = 2;
+  int32 total_lines = 3;
+}
+// A positive change in planned demand within the requested shopping range.
+message ShoppingAddedQuantity {
+  string line_key = 1;
+  string label = 2;
+  string amount = 3;
+  string unit = 4;
+}
+message ShoppingPreparation {
+  string recipe_id = 1;
+  int64 recipe_revision = 2;
+  string recipe_name = 3;
+  string prep_quantity = 4;
+  ShoppingMealAllocation source = 5;
+  repeated ShoppingMealAllocation leftovers = 6;
+}
+message ShoppingMealAllocation {
+  string date = 1;
+  string slot_name = 2;
+  string quantity = 3;
+}
+// Present after an exact lookup, even when the requested receipt is absent.
+message ShoppingPurchaseLookup { ShoppingPurchaseReview receipt = 1; }
+message ListShoppingAcquisitionsRequest {
+  string workspace_id = 1;
+  string before_review_id = 2;
+}
+message ListShoppingAcquisitionsResponse {
+  repeated ShoppingAcquisition acquisitions = 1;
+  string next_before_review_id = 2;
+}
+message ShoppingAcquisition {
+  ShoppingPurchaseReview receipt = 1;
+  repeated ShoppingAcquisitionStock stock = 2;
+}
+message ShoppingAcquisitionStock {
+  string line_key = 1;
+  string unit = 2;
+  // The original stock posting can be present even when exact balances are unknown.
+  string stock_event_id = 3;
+  string before_amount = 4;
+  string after_amount = 5;
+  string current_amount = 6;
+  // Current saved preparation demand in this unit, after removing prepared sources.
+  string planned_amount = 7;
+  string outstanding_amount = 8;
+  string available_after_prep = 9;
+  string preparation_date = 10;
+  string label = 11;
+}
+message SetShoppingCheckedRequest { string workspace_id=1; string line_key=2; bool checked=3; optional int64 expected_plan_revision=4; }
 message SetShoppingCheckedResponse { bool checked=1; }
+message ShoppingPickup {
+  string id = 1;
+  string amount = 2;
+  string unit = 3;
+  bool stock_compatible = 4;
+}
+message SetShoppingPickupRequest {
+  string workspace_id = 1;
+  string line_key = 2;
+  string pickup_id = 3;
+  string expected_pickup_id = 4;
+  string amount = 5;
+  string unit = 6;
+  optional int64 expected_plan_revision = 7;
+}
+message SetShoppingPickupResponse { ShoppingPickup pickup = 1; }
 message SetShoppingHaveThisRequest { string workspace_id=1; string line_key=2; bool have_this=3; }
 message SetShoppingHaveThisResponse { bool have_this=1; }
-message ShoppingPurchaseActual { string line_key=1; string item_id=2; string amount=3; string unit=4; string price=5; bool omitted=6; }
+message ShoppingPurchaseActual { string line_key=1; string item_id=2; string amount=3; string unit=4; string price=5; bool omitted=6; string label=7; string pickup_id=8; bool purchase_only=9; }
 message ConfirmShoppingPurchasesRequest { string workspace_id=1; string review_id=2; repeated ShoppingPurchaseActual lines=3; }
 message ConfirmShoppingPurchasesResponse { bool confirmed=1; }
+message ShoppingPurchaseReview {
+  string review_id = 1;
+  string created_at = 2;
+  repeated ShoppingPurchaseActual lines = 3;
+  bool recovery_available = 4;
+  string recovered_at = 5;
+  string replacement_review_id = 6;
+}
+message RecoverShoppingPurchaseRequest {
+  string workspace_id=1;
+  string review_id=2;
+  string replacement_review_id=3;
+  repeated ShoppingPurchaseActual lines=4;
+  string expected_preview_revision=5;
+}
+message RecoverShoppingPurchaseResponse { bool recovered=1; }
+message PreviewShoppingPurchaseCorrectionRequest {
+  string workspace_id=1;
+  string review_id=2;
+  repeated ShoppingPurchaseActual lines=3;
+}
+message PreviewShoppingPurchaseCorrectionResponse {
+  string revision=1;
+  repeated ShoppingPurchaseStockImpact stock_impacts=2;
+}
+message ShoppingPurchaseStockImpact {
+  string item_id=1;
+  string label=2;
+  string unit=3;
+  string stock_before=4;
+  string stock_after=5;
+  // Documented withdrawals from this stock pool, including preparation and waste.
+  string recorded_use=6;
+  // Amount to restore to the proposed receipt or reconcile in Kitchen.
+  string shortfall=7;
+}
 message RecordFeedbackRequest { string workspace_id=1; int64 expected_revision=2; string date=3; string recipe_id=4; string portion=5; int32 minutes=6; }
 message RecordFeedbackResponse { string date=1; string recipe_id=2; string portion=3; int32 minutes=4; }
 message UndoFeedbackRequest { string workspace_id=1; string date=2; }
 message UndoFeedbackResponse { bool undone=1; }
+
+// Explicit meal choices and optional deviation reasons are separate from intake.
+message RecordMealPreferenceRequest {
+  string workspace_id = 1;
+  string event_key = 2;
+  string recipe_id = 3;
+  string source = 4;
+  string meal_date = 5;
+  string slot_name = 6;
+  string signal = 7;
+}
+message RecordMealPreferenceResponse {}
+message GetMealPreferencesRequest { string workspace_id = 1; }
+message RecentEffortFeedback {
+  int32 meal_days = 1;
+  // First UTC calendar date when fewer than two distinct meal days remain in the evidence window.
+  string expires_on = 2;
+}
+message MealPreference {
+  string recipe_id = 1;
+  string recipe_name = 2;
+  bool excluded = 3;
+  string learned_signal = 4;
+  string cooldown_until = 5;
+  RecentEffortFeedback recent_effort_feedback = 6;
+}
+message GetMealPreferencesResponse {
+  int32 cooldown_days = 1;
+  repeated MealPreference meals = 2;
+}
+message UpdateMealPreferencesRequest {
+  string workspace_id = 1;
+  int32 cooldown_days = 2;
+  bool reset_learned = 3;
+}
+
+
+// Manual items use client-generated keys so retries can safely reuse a submission.
+message AddManualShoppingItemRequest {
+  string workspace_id = 1;
+  string line_key = 2;
+  string label = 3;
+  string amount = 4;
+  string unit = 5;
+  string aisle = 6;
+}
+message AddManualShoppingItemResponse {}
+message SetManualShoppingItemRemovedRequest {
+  string workspace_id = 1;
+  string line_key = 2;
+  bool removed = 3;
+}
+message SetManualShoppingItemRemovedResponse {}
+// Update the workspace aisle order or the aisle assigned to a specific grocery line.
+message SetShoppingAislesRequest {
+  string workspace_id = 1;
+  repeated string aisle_order = 2;
+  string line_key = 3;
+  string aisle = 4;
+}
+message SetShoppingAislesResponse {}

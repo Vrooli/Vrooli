@@ -984,6 +984,85 @@ func (x *Growth) GetTrialsStarted() int64 {
 	return 0
 }
 
+// Counts identify durable orders in the observation window. Missing stages are unmeasured.
+type CommerceFunnel struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Key            string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Mode           string                 `protobuf:"bytes,2,opt,name=mode,proto3" json:"mode,omitempty"`
+	Steps          []*FunnelStep          `protobuf:"bytes,3,rep,name=steps,proto3" json:"steps,omitempty"`
+	ReferrerCounts map[string]int64       `protobuf:"bytes,4,rep,name=referrer_counts,json=referrerCounts,proto3" json:"referrer_counts,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	// Number of paid orders with a recorded positive refund. Absent when
+	// the offer rail has no supported, attributable refund source.
+	RefundedOrders *int64 `protobuf:"varint,5,opt,name=refunded_orders,json=refundedOrders,proto3,oneof" json:"refunded_orders,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CommerceFunnel) Reset() {
+	*x = CommerceFunnel{}
+	mi := &file_landing_page_business_suite_v1_business_digest_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CommerceFunnel) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CommerceFunnel) ProtoMessage() {}
+
+func (x *CommerceFunnel) ProtoReflect() protoreflect.Message {
+	mi := &file_landing_page_business_suite_v1_business_digest_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CommerceFunnel.ProtoReflect.Descriptor instead.
+func (*CommerceFunnel) Descriptor() ([]byte, []int) {
+	return file_landing_page_business_suite_v1_business_digest_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *CommerceFunnel) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *CommerceFunnel) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *CommerceFunnel) GetSteps() []*FunnelStep {
+	if x != nil {
+		return x.Steps
+	}
+	return nil
+}
+
+func (x *CommerceFunnel) GetReferrerCounts() map[string]int64 {
+	if x != nil {
+		return x.ReferrerCounts
+	}
+	return nil
+}
+
+func (x *CommerceFunnel) GetRefundedOrders() int64 {
+	if x != nil && x.RefundedOrders != nil {
+		return *x.RefundedOrders
+	}
+	return 0
+}
+
 type BusinessDigest struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	ContractVersion string                 `protobuf:"bytes,1,opt,name=contract_version,json=contractVersion,proto3" json:"contract_version,omitempty"`
@@ -997,13 +1076,14 @@ type BusinessDigest struct {
 	Growth          *Growth                `protobuf:"bytes,9,opt,name=growth,proto3" json:"growth,omitempty"`
 	Exclusions      *TrafficExclusions     `protobuf:"bytes,10,opt,name=exclusions,proto3" json:"exclusions,omitempty"`
 	CtaClicks       int64                  `protobuf:"varint,11,opt,name=cta_clicks,json=ctaClicks,proto3" json:"cta_clicks,omitempty"`
+	CommerceFunnels []*CommerceFunnel      `protobuf:"bytes,12,rep,name=commerce_funnels,json=commerceFunnels,proto3" json:"commerce_funnels,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
 
 func (x *BusinessDigest) Reset() {
 	*x = BusinessDigest{}
-	mi := &file_landing_page_business_suite_v1_business_digest_proto_msgTypes[12]
+	mi := &file_landing_page_business_suite_v1_business_digest_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1015,7 +1095,7 @@ func (x *BusinessDigest) String() string {
 func (*BusinessDigest) ProtoMessage() {}
 
 func (x *BusinessDigest) ProtoReflect() protoreflect.Message {
-	mi := &file_landing_page_business_suite_v1_business_digest_proto_msgTypes[12]
+	mi := &file_landing_page_business_suite_v1_business_digest_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1028,7 +1108,7 @@ func (x *BusinessDigest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BusinessDigest.ProtoReflect.Descriptor instead.
 func (*BusinessDigest) Descriptor() ([]byte, []int) {
-	return file_landing_page_business_suite_v1_business_digest_proto_rawDescGZIP(), []int{12}
+	return file_landing_page_business_suite_v1_business_digest_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *BusinessDigest) GetContractVersion() string {
@@ -1106,6 +1186,13 @@ func (x *BusinessDigest) GetCtaClicks() int64 {
 		return x.CtaClicks
 	}
 	return 0
+}
+
+func (x *BusinessDigest) GetCommerceFunnels() []*CommerceFunnel {
+	if x != nil {
+		return x.CommerceFunnels
+	}
+	return nil
 }
 
 var File_landing_page_business_suite_v1_business_digest_proto protoreflect.FileDescriptor
@@ -1199,7 +1286,17 @@ const file_landing_page_business_suite_v1_business_digest_proto_rawDesc = "" +
 	"\asignups\x18\x01 \x01(\x03R\asignups\x12%\n" +
 	"\x0ewaitlist_joins\x18\x02 \x01(\x03R\rwaitlistJoins\x124\n" +
 	"\x16new_paid_subscriptions\x18\x03 \x01(\x03R\x14newPaidSubscriptions\x12%\n" +
-	"\x0etrials_started\x18\x04 \x01(\x03R\rtrialsStarted\"\xcf\x05\n" +
+	"\x0etrials_started\x18\x04 \x01(\x03R\rtrialsStarted\"\xea\x02\n" +
+	"\x0eCommerceFunnel\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n" +
+	"\x04mode\x18\x02 \x01(\tR\x04mode\x12@\n" +
+	"\x05steps\x18\x03 \x03(\v2*.landing_page_business_suite.v1.FunnelStepR\x05steps\x12k\n" +
+	"\x0freferrer_counts\x18\x04 \x03(\v2B.landing_page_business_suite.v1.CommerceFunnel.ReferrerCountsEntryR\x0ereferrerCounts\x12,\n" +
+	"\x0frefunded_orders\x18\x05 \x01(\x03H\x00R\x0erefundedOrders\x88\x01\x01\x1aA\n" +
+	"\x13ReferrerCountsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01B\x12\n" +
+	"\x10_refunded_orders\"\xaa\x06\n" +
 	"\x0eBusinessDigest\x12)\n" +
 	"\x10contract_version\x18\x01 \x01(\tR\x0fcontractVersion\x12;\n" +
 	"\vobserved_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
@@ -1218,7 +1315,8 @@ const file_landing_page_business_suite_v1_business_digest_proto_rawDesc = "" +
 	" \x01(\v21.landing_page_business_suite.v1.TrafficExclusionsR\n" +
 	"exclusions\x12\x1d\n" +
 	"\n" +
-	"cta_clicks\x18\v \x01(\x03R\tctaClicks*\xe7\x01\n" +
+	"cta_clicks\x18\v \x01(\x03R\tctaClicks\x12Y\n" +
+	"\x10commerce_funnels\x18\f \x03(\v2..landing_page_business_suite.v1.CommerceFunnelR\x0fcommerceFunnels*\xe7\x01\n" +
 	"\x11ExperimentVerdict\x12\"\n" +
 	"\x1eEXPERIMENT_VERDICT_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aEXPERIMENT_VERDICT_CONTROL\x10\x01\x12(\n" +
@@ -1242,7 +1340,7 @@ func file_landing_page_business_suite_v1_business_digest_proto_rawDescGZIP() []b
 }
 
 var file_landing_page_business_suite_v1_business_digest_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_landing_page_business_suite_v1_business_digest_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_landing_page_business_suite_v1_business_digest_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_landing_page_business_suite_v1_business_digest_proto_goTypes = []any{
 	(ExperimentVerdict)(0),           // 0: landing_page_business_suite.v1.ExperimentVerdict
 	(*GetBusinessDigestRequest)(nil), // 1: landing_page_business_suite.v1.GetBusinessDigestRequest
@@ -1257,41 +1355,46 @@ var file_landing_page_business_suite_v1_business_digest_proto_goTypes = []any{
 	(*CreditUsageRow)(nil),           // 10: landing_page_business_suite.v1.CreditUsageRow
 	(*CreditEconomy)(nil),            // 11: landing_page_business_suite.v1.CreditEconomy
 	(*Growth)(nil),                   // 12: landing_page_business_suite.v1.Growth
-	(*BusinessDigest)(nil),           // 13: landing_page_business_suite.v1.BusinessDigest
-	nil,                              // 14: landing_page_business_suite.v1.AppActivity.DownloadsByPlatformEntry
-	(*timestamppb.Timestamp)(nil),    // 15: google.protobuf.Timestamp
-	(*TrafficExclusions)(nil),        // 16: landing_page_business_suite.v1.TrafficExclusions
+	(*CommerceFunnel)(nil),           // 13: landing_page_business_suite.v1.CommerceFunnel
+	(*BusinessDigest)(nil),           // 14: landing_page_business_suite.v1.BusinessDigest
+	nil,                              // 15: landing_page_business_suite.v1.AppActivity.DownloadsByPlatformEntry
+	nil,                              // 16: landing_page_business_suite.v1.CommerceFunnel.ReferrerCountsEntry
+	(*timestamppb.Timestamp)(nil),    // 17: google.protobuf.Timestamp
+	(*TrafficExclusions)(nil),        // 18: landing_page_business_suite.v1.TrafficExclusions
 }
 var file_landing_page_business_suite_v1_business_digest_proto_depIdxs = []int32{
-	15, // 0: landing_page_business_suite.v1.DigestWindow.start:type_name -> google.protobuf.Timestamp
-	15, // 1: landing_page_business_suite.v1.DigestWindow.end:type_name -> google.protobuf.Timestamp
+	17, // 0: landing_page_business_suite.v1.DigestWindow.start:type_name -> google.protobuf.Timestamp
+	17, // 1: landing_page_business_suite.v1.DigestWindow.end:type_name -> google.protobuf.Timestamp
 	3,  // 2: landing_page_business_suite.v1.Funnel.steps:type_name -> landing_page_business_suite.v1.FunnelStep
-	15, // 3: landing_page_business_suite.v1.Retention.cohort_start:type_name -> google.protobuf.Timestamp
-	15, // 4: landing_page_business_suite.v1.Retention.cohort_end:type_name -> google.protobuf.Timestamp
+	17, // 3: landing_page_business_suite.v1.Retention.cohort_start:type_name -> google.protobuf.Timestamp
+	17, // 4: landing_page_business_suite.v1.Retention.cohort_end:type_name -> google.protobuf.Timestamp
 	0,  // 5: landing_page_business_suite.v1.ArmMetric.verdict:type_name -> landing_page_business_suite.v1.ExperimentVerdict
 	6,  // 6: landing_page_business_suite.v1.ExperimentArm.cta_click:type_name -> landing_page_business_suite.v1.ArmMetric
 	6,  // 7: landing_page_business_suite.v1.ExperimentArm.paid:type_name -> landing_page_business_suite.v1.ArmMetric
 	7,  // 8: landing_page_business_suite.v1.Experiment.arms:type_name -> landing_page_business_suite.v1.ExperimentArm
-	15, // 9: landing_page_business_suite.v1.Experiment.fingerprint_since:type_name -> google.protobuf.Timestamp
-	14, // 10: landing_page_business_suite.v1.AppActivity.downloads_by_platform:type_name -> landing_page_business_suite.v1.AppActivity.DownloadsByPlatformEntry
+	17, // 9: landing_page_business_suite.v1.Experiment.fingerprint_since:type_name -> google.protobuf.Timestamp
+	15, // 10: landing_page_business_suite.v1.AppActivity.downloads_by_platform:type_name -> landing_page_business_suite.v1.AppActivity.DownloadsByPlatformEntry
 	10, // 11: landing_page_business_suite.v1.CreditEconomy.by_app:type_name -> landing_page_business_suite.v1.CreditUsageRow
 	10, // 12: landing_page_business_suite.v1.CreditEconomy.by_model:type_name -> landing_page_business_suite.v1.CreditUsageRow
-	15, // 13: landing_page_business_suite.v1.BusinessDigest.observed_at:type_name -> google.protobuf.Timestamp
-	2,  // 14: landing_page_business_suite.v1.BusinessDigest.window:type_name -> landing_page_business_suite.v1.DigestWindow
-	4,  // 15: landing_page_business_suite.v1.BusinessDigest.funnel:type_name -> landing_page_business_suite.v1.Funnel
-	5,  // 16: landing_page_business_suite.v1.BusinessDigest.retention:type_name -> landing_page_business_suite.v1.Retention
-	8,  // 17: landing_page_business_suite.v1.BusinessDigest.experiment:type_name -> landing_page_business_suite.v1.Experiment
-	9,  // 18: landing_page_business_suite.v1.BusinessDigest.apps:type_name -> landing_page_business_suite.v1.AppActivity
-	11, // 19: landing_page_business_suite.v1.BusinessDigest.credits:type_name -> landing_page_business_suite.v1.CreditEconomy
-	12, // 20: landing_page_business_suite.v1.BusinessDigest.growth:type_name -> landing_page_business_suite.v1.Growth
-	16, // 21: landing_page_business_suite.v1.BusinessDigest.exclusions:type_name -> landing_page_business_suite.v1.TrafficExclusions
-	1,  // 22: landing_page_business_suite.v1.BusinessDigestService.GetBusinessDigest:input_type -> landing_page_business_suite.v1.GetBusinessDigestRequest
-	13, // 23: landing_page_business_suite.v1.BusinessDigestService.GetBusinessDigest:output_type -> landing_page_business_suite.v1.BusinessDigest
-	23, // [23:24] is the sub-list for method output_type
-	22, // [22:23] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	3,  // 13: landing_page_business_suite.v1.CommerceFunnel.steps:type_name -> landing_page_business_suite.v1.FunnelStep
+	16, // 14: landing_page_business_suite.v1.CommerceFunnel.referrer_counts:type_name -> landing_page_business_suite.v1.CommerceFunnel.ReferrerCountsEntry
+	17, // 15: landing_page_business_suite.v1.BusinessDigest.observed_at:type_name -> google.protobuf.Timestamp
+	2,  // 16: landing_page_business_suite.v1.BusinessDigest.window:type_name -> landing_page_business_suite.v1.DigestWindow
+	4,  // 17: landing_page_business_suite.v1.BusinessDigest.funnel:type_name -> landing_page_business_suite.v1.Funnel
+	5,  // 18: landing_page_business_suite.v1.BusinessDigest.retention:type_name -> landing_page_business_suite.v1.Retention
+	8,  // 19: landing_page_business_suite.v1.BusinessDigest.experiment:type_name -> landing_page_business_suite.v1.Experiment
+	9,  // 20: landing_page_business_suite.v1.BusinessDigest.apps:type_name -> landing_page_business_suite.v1.AppActivity
+	11, // 21: landing_page_business_suite.v1.BusinessDigest.credits:type_name -> landing_page_business_suite.v1.CreditEconomy
+	12, // 22: landing_page_business_suite.v1.BusinessDigest.growth:type_name -> landing_page_business_suite.v1.Growth
+	18, // 23: landing_page_business_suite.v1.BusinessDigest.exclusions:type_name -> landing_page_business_suite.v1.TrafficExclusions
+	13, // 24: landing_page_business_suite.v1.BusinessDigest.commerce_funnels:type_name -> landing_page_business_suite.v1.CommerceFunnel
+	1,  // 25: landing_page_business_suite.v1.BusinessDigestService.GetBusinessDigest:input_type -> landing_page_business_suite.v1.GetBusinessDigestRequest
+	14, // 26: landing_page_business_suite.v1.BusinessDigestService.GetBusinessDigest:output_type -> landing_page_business_suite.v1.BusinessDigest
+	26, // [26:27] is the sub-list for method output_type
+	25, // [25:26] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_landing_page_business_suite_v1_business_digest_proto_init() }
@@ -1300,13 +1403,14 @@ func file_landing_page_business_suite_v1_business_digest_proto_init() {
 		return
 	}
 	file_landing_page_business_suite_v1_shared_proto_init()
+	file_landing_page_business_suite_v1_business_digest_proto_msgTypes[12].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_landing_page_business_suite_v1_business_digest_proto_rawDesc), len(file_landing_page_business_suite_v1_business_digest_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   14,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

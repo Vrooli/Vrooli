@@ -22,7 +22,16 @@ func TestSingleDisplayManagerVocabulary(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if entry.IsDir() || filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") {
+		if entry.IsDir() {
+			// .vrooli holds retained work snapshots of this repository; scanning
+			// them reports their copies of this vocabulary as if they were second
+			// declarations and walks gigabytes of generated evidence.
+			if path != root && (strings.HasPrefix(entry.Name(), ".") || entry.Name() == "node_modules" || entry.Name() == "vendor") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
 		data, err := os.ReadFile(path)

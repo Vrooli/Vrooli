@@ -6,6 +6,10 @@ import (
 	"github.com/vrooli/vrooli/internal/credentialescrow"
 	"github.com/vrooli/vrooli/internal/durablebackup"
 	"github.com/vrooli/vrooli/internal/operatorcapability"
+	"github.com/vrooli/vrooli/internal/setup/adoptionfirsttouch"
+	"github.com/vrooli/vrooli/internal/setup/adoptionfirsttouchgrant"
+	"github.com/vrooli/vrooli/internal/setup/moneyledgerinvoicegrant"
+	"github.com/vrooli/vrooli/internal/setup/serviceprincipalgrant"
 	"github.com/vrooli/vrooli/internal/storageapproval"
 )
 
@@ -16,6 +20,10 @@ func NewCapabilityRegistry(root, home string) (*operatorcapability.Registry, err
 	providers := credentialescrow.NewProviders(root, home)
 	providers = append(providers, durablebackup.NewProvider())
 	providers = append(providers, storageapproval.New())
+	providers = append(providers, serviceprincipalgrant.New(root))
+	providers = append(providers, adoptionfirsttouch.New())
+	providers = append(providers, moneyledgerinvoicegrant.New(root))
+	providers = append(providers, adoptionfirsttouchgrant.New(root))
 	return operatorcapability.NewRegistry(providers...)
 }
 

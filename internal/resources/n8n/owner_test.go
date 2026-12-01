@@ -25,8 +25,15 @@ import (
 const testSandboxID = "5e33a6f0-b1bf-4f5d-9315-95ba60d9e025"
 
 func TestWaitReadyReportsLastProbeFailure(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		http.Error(w, "starting", http.StatusServiceUnavailable)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/healthz":
+			w.WriteHeader(http.StatusOK)
+		case "/healthz/readiness":
+			http.Error(w, "starting", http.StatusServiceUnavailable)
+		default:
+			http.NotFound(w, r)
+		}
 	}))
 	defer server.Close()
 
@@ -109,6 +116,9 @@ func TestProbeRuntimeReadyUsesOwnerExecWhenNoHostEndpointExists(t *testing.T) {
 	}
 	if len(runner.calls) != 1 {
 		t.Fatalf("health probe calls = %d, want 1", len(runner.calls))
+	}
+	if !strings.Contains(n8nHealthProbeProgram, "http://127.0.0.1:5678/healthz/readiness") {
+		t.Fatal("private runtime must probe readiness instead of liveness")
 	}
 }
 

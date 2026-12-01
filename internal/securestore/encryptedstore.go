@@ -27,7 +27,7 @@ func OpenEncryptedFile(path, passphrase string) (Store, error) {
 	if path == "" || passphrase == "" {
 		return nil, errors.New("encrypted credential store requires an explicit path and passphrase")
 	}
-	store := newEncryptedStore(path, passphraseProvider{passphrase: passphrase})
+	store := newEncryptedStoreWithCache(path, noUnlockCache{}, passphraseProvider{passphrase: passphrase})
 	if !store.initialized() {
 		if _, err := store.initialize(); err != nil {
 			return nil, err
@@ -65,7 +65,11 @@ type encryptedStore struct {
 // exists and whether a wrap opens it are runtime properties discovered when a
 // credential is actually needed, matching how every other adapter behaves.
 func newEncryptedStore(path string, providers ...keyProvider) *encryptedStore {
-	return &encryptedStore{path: path, providers: providers, cache: sessionUnlockCache()}
+	return newEncryptedStoreWithCache(path, sessionUnlockCache(), providers...)
+}
+
+func newEncryptedStoreWithCache(path string, cache unlockCache, providers ...keyProvider) *encryptedStore {
+	return &encryptedStore{path: path, providers: providers, cache: cache}
 }
 
 // AdapterName reports the backend and, once known, the wrap that opened it.

@@ -4,14 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/vrooli/vrooli/internal/artifactlock"
-	"github.com/vrooli/vrooli/internal/capacity"
 	"io"
 	"os"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/vrooli/vrooli/internal/artifactlock"
+	"github.com/vrooli/vrooli/internal/capacity"
 )
 
 func TestManagedServiceLifecycleLockSerializesConcurrentMutations(t *testing.T) {
@@ -167,10 +168,10 @@ func TestManagedCapacityAdmissionWaitsForPrecedingVerifiedStop(t *testing.T) {
 	root := t.TempDir()
 	name := fmt.Sprintf("capacity-order-%d", time.Now().UnixNano())
 	dir := filepath.Join(root, "resources", name)
-	if e := os.MkdirAll(dir, 0700); e != nil {
+	if e := os.MkdirAll(dir, 0o700); e != nil {
 		t.Fatal(e)
 	}
-	if e := os.WriteFile(filepath.Join(dir, "resource.json"), []byte(`{"acceleration":{"claim":{"resource_kind":"vram","default_preferred_bytes":1073741824,"default_priority":"batch"}}}`), 0600); e != nil {
+	if e := os.WriteFile(filepath.Join(dir, "resource.json"), []byte(`{"acceleration":{"claim":{"resource_kind":"vram","default_preferred_bytes":1073741824,"default_priority":"batch"}}}`), 0o600); e != nil {
 		t.Fatal(e)
 	}
 	db := filepath.Join(t.TempDir(), "capacity.db")

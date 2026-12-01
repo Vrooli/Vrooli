@@ -3,7 +3,7 @@ syntax = "proto3";
 package vrooli.git_control_tower.v1.repo;
 
 import "buf/validate/validate.proto";
-import "git-control-tower/v1/proposals/proposals.proto";
+import "git-control-tower/v1/shared/trailers.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/repo;repo_v1";
 
@@ -137,7 +137,7 @@ message RepoHistoryEntry {
   repeated CommitCheckRun checks = 6;
   string full_message = 7;
   string body = 8;
-  repeated vrooli.git_control_tower.v1.proposals.ProposalTrailer trailers = 9;
+  repeated vrooli.git_control_tower.v1.shared.ProposalTrailer trailers = 9;
   string continuation_message = 10;
 }
 

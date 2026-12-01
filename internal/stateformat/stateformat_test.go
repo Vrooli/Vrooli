@@ -154,23 +154,6 @@ func TestCheckTamperedDigestIsUnknown(t *testing.T) {
 	}
 }
 
-func TestOpaqueStoresPreserveIdentitySemantics(t *testing.T) {
-	priorStore, err := Opaque("legacy", "same-digest")
-	if err != nil {
-		t.Fatal(err)
-	}
-	changedStore, err := Opaque("legacy", "different-digest")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := Check(manifestOf(t, priorStore), manifestOf(t, priorStore)); !got.AllowsAutomaticRollback() {
-		t.Fatalf("unchanged opaque store must be compatible: %+v", got)
-	}
-	if got := Check(manifestOf(t, priorStore), manifestOf(t, changedStore)); got.Verdict != Breaking {
-		t.Fatalf("changed opaque store must break: %+v", got)
-	}
-}
-
 func TestDigestSchemaIsStableAcrossMapOrder(t *testing.T) {
 	first, err := DigestSchema(map[string]any{"a": 1, "b": []int{2, 3}})
 	if err != nil {
@@ -206,4 +189,214 @@ func hasKind(assessment Assessment, kind string) bool {
 		}
 	}
 	return false
+}
+
+func TestVocabularyAdditionIsBreaking(t *testing.T) {
+	priorStore := storeOf(t, "ledger", 4, []Version{4}, 0, 4)
+	priorStore.Vocabulary = CanonicalVocabulary("reserved", "granted")
+	candidateStore := storeOf(t, "ledger", 4, []Version{4}, 0, 4)
+	candidateStore.Vocabulary = CanonicalVocabulary("reserved", "granted", "draining")
+	got := Check(manifestOf(t, priorStore), manifestOf(t, candidateStore))
+	if got.AllowsAutomaticRollback() {
+		t.Fatalf("a value the serving image cannot read must block automatic rollback: %+v", got)
+	}
+	found := false
+	for _, change := range got.Changes {
+		if change.Kind == ChangeVocabulary {
+			found = true
+			if !strings.Contains(change.Detail, "draining") {
+				t.Fatalf("vocabulary change must name the added value: %+v", change)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("vocabulary addition was not reported: %+v", got)
+	}
+}
+
+func TestVocabularyRemovalIsCompatible(t *testing.T) {
+	priorStore := storeOf(t, "ledger", 4, []Version{4}, 0, 4)
+	priorStore.Vocabulary = CanonicalVocabulary("reserved", "granted", "draining")
+	candidateStore := storeOf(t, "ledger", 4, []Version{4}, 0, 4)
+	candidateStore.Vocabulary = CanonicalVocabulary("reserved", "granted")
+	got := Check(manifestOf(t, priorStore), manifestOf(t, candidateStore))
+	if !got.AllowsAutomaticRollback() {
+		t.Fatalf("dropping a value the candidate never writes is safe: %+v", got)
+	}
+}
+
+func TestCanonicalVocabularyDeduplicatesAndSorts(t *testing.T) {
+	got := CanonicalVocabulary("granted", "reserved", "granted", "")
+	want := []string{"granted", "reserved"}
+	if len(got) != len(want) {
+		t.Fatalf("vocabulary = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("vocabulary = %v, want %v", got, want)
+		}
+	}
+}
+
+func TestStoreRejectsUncanonicalVocabulary(t *testing.T) {
+	store := storeOf(t, "ledger", 4, []Version{4}, 0, 4)
+	store.Vocabulary = []string{"granted", "granted"}
+	if err := store.validate(); err == nil {
+		t.Fatal("a duplicated vocabulary entry must be rejected")
+	}
+	store.Vocabulary = []string{"reserved", "granted"}
+	if err := store.validate(); err == nil {
+		t.Fatal("an unsorted vocabulary must be rejected")
+	}
+}
+
+func TestComposeDigestDistinguishesComponentBoundaries(t *testing.T) {
+	if ComposeDigest("ab", "c") == ComposeDigest("a", "bc") {
+		t.Fatal("component boundaries must participate in the digest")
+	}
+	first := ComposeDigest("a", "b")
+	second := ComposeDigest("a", "b")
+	if first != second {
+		t.Fatal("compose digest is not stable")
+	}
+}
+
+func TestStatePathWildcardsAreOneWholeSegment(t *testing.T) {
+	valid := storeOf(t, "process-records", 1, []Version{1}, 0, 1)
+	valid.StatePaths = []string{"processes/scenarios/*/*.json", "state/scenarios/*/logs/*.log", "cache/*/index-*.json"}
+	if err := valid.validate(); err != nil {
+		t.Fatalf("whole-segment wildcards must be accepted: %v", err)
+	}
+	for _, bad := range []string{
+		"processes/*/../../escape.json", // traversal
+		"/state/absolute.json",          // absolute
+		"state//double.json",            // empty segment
+	} {
+		store := storeOf(t, "process-records", 1, []Version{1}, 0, 1)
+		store.StatePaths = []string{bad}
+		if err := store.validate(); err == nil {
+			t.Fatalf("state path %q must be rejected", bad)
+		}
+	}
+}
+
+func TestCoverageClassifiesEveryStoreExactlyOnce(t *testing.T) {
+	declared := storeOf(t, "declared", 1, []Version{1}, 0, 1)
+	declared.StatePaths = []string{"state/declared.json"}
+	contractOnly := storeOf(t, "contract", 1, []Version{1}, 0, 1)
+	contractOnly.ContractOnly = true
+	unmigrated := storeOf(t, "opaque", 1, []Version{1}, 0, 1)
+	coverage := manifestOf(t, declared, contractOnly, unmigrated).Coverage()
+	if coverage.Declared != 1 || coverage.ContractOnly != 1 || coverage.Unmigrated != 1 || coverage.Total != 3 {
+		t.Fatalf("coverage = %+v, want 1/1/1 of 3", coverage)
+	}
+}
+
+func TestCheckDiscardableStoreCarriesNoCompatibilityContract(t *testing.T) {
+	prior := manifestOf(t, storeOf(t, "registry", 16, []Version{16}, 0, 16), discardable(t, "cache", "prior"))
+	candidate := manifestOf(t, storeOf(t, "registry", 16, []Version{16}, 0, 16), discardable(t, "cache", "candidate"))
+	if got := Check(prior, candidate); !got.AllowsAutomaticRollback() {
+		t.Fatalf("a cache both images can rebuild must not break a rollback: %+v", got)
+	}
+}
+
+func TestCheckDiscardableRemovalIsCompatible(t *testing.T) {
+	prior := manifestOf(t, storeOf(t, "registry", 16, []Version{16}, 0, 16), discardable(t, "cache", "prior"))
+	candidate := manifestOf(t, storeOf(t, "registry", 16, []Version{16}, 0, 16))
+	got := Check(prior, candidate)
+	if !got.AllowsAutomaticRollback() || !hasKind(got, ChangeRemoved) {
+		t.Fatalf("a discardable store may be removed: %+v", got)
+	}
+}
+
+func TestCheckDiscardingAnAuthoritativeStoreNeedsATransition(t *testing.T) {
+	prior := manifestOf(t, storeOf(t, "ledger", 1, []Version{1}, 0, 1))
+	candidate := manifestOf(t, discardable(t, "ledger", "candidate"))
+	got := Check(prior, candidate)
+	if got.Verdict != Breaking || !hasKind(got, ChangeDiscardable) {
+		t.Fatalf("declaring an authoritative store discardable throws data away; it must be reviewed: %+v", got)
+	}
+}
+
+func TestDiscardableStoreIsExplicitAndNeverSnapshotted(t *testing.T) {
+	store, err := DiscardableStore("lifecycle-cache")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !store.Discardable || store.ContractOnly || len(store.StatePaths) != 0 {
+		t.Fatalf("discardable store = %+v", store)
+	}
+	if err := SortStores([]Store{store}); err != nil {
+		t.Fatalf("discardable store is invalid: %v", err)
+	}
+	candidates := []Store{
+		{Name: "a", Write: 1, Reads: []Version{1}, Schemas: store.Schemas, Discardable: true, StatePaths: []string{"state/a"}},
+		{Name: "b", Write: 1, Reads: []Version{1}, Schemas: store.Schemas, Discardable: true, ContractOnly: true},
+	}
+	for _, candidate := range candidates {
+		if err := SortStores([]Store{candidate}); err == nil {
+			t.Fatalf("accepted a contradictory discardable store: %+v", candidate)
+		}
+	}
+}
+
+func TestCoverageCountsDiscardableSeparately(t *testing.T) {
+	declared := storeOf(t, "declared", 1, []Version{1}, 0, 1)
+	declared.StatePaths = []string{"state/declared.json"}
+	coverage := manifestOf(t, declared, discardable(t, "cache", "d"), discardable(t, "cache2", "d")).Coverage()
+	if coverage.Declared != 1 || coverage.Discardable != 2 || coverage.ContractOnly != 0 || coverage.Unmigrated != 0 || coverage.Total != 3 {
+		t.Fatalf("coverage = %+v, want 1 declared / 2 discardable of 3", coverage)
+	}
+}
+
+func discardable(t *testing.T, name, label string) Store {
+	t.Helper()
+	digest, err := DigestSchema("discardable:" + label)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return Store{Name: name, Write: 1, Reads: []Version{1}, Schemas: map[Version]string{1: digest}, Discardable: true}
+}
+
+func TestExternalStoreKeepsTheCompatibilityGateAndIsNeverSnapshotted(t *testing.T) {
+	prior := manifestOf(t, externalStore(t, "resources", "v1"))
+	candidate := manifestOf(t, externalStore(t, "resources", "v2"))
+	if got := Check(prior, candidate); got.Verdict != Breaking || !hasKind(got, ChangeSchema) {
+		t.Fatalf("external bytes are still format-sensitive; a shape change must break: %+v", got)
+	}
+	// It declares no paths because the transition cannot reach them.
+	bad := externalStore(t, "resources", "v1")
+	bad.StatePaths = []string{"state/resources.json"}
+	if err := SortStores([]Store{bad}); err == nil {
+		t.Fatal("accepted an external store with runtime-home paths")
+	}
+}
+
+func TestCoverageCountsExternalSeparately(t *testing.T) {
+	coverage := manifestOf(t, externalStore(t, "resources", "r"), discardable(t, "cache", "d")).Coverage()
+	if coverage.External != 1 || coverage.Discardable != 1 || coverage.Unmigrated != 0 || coverage.Total != 2 {
+		t.Fatalf("coverage = %+v, want 1 external / 1 discardable of 2", coverage)
+	}
+}
+
+func externalStore(t *testing.T, name, label string) Store {
+	t.Helper()
+	return Store{Name: name, Write: 1, Reads: []Version{1}, Schemas: map[Version]string{1: digestOf(t, label)}, External: true}
+}
+
+// A contract-only store owns no bytes, so retiring one of two overlapping
+// owners must not force a transition the way removing an authoritative store
+// does.
+func TestCheckContractOnlyRemovalIsCompatible(t *testing.T) {
+	prior := manifestOf(t, storeOf(t, "registry", 16, []Version{16}, 0, 16), contractOnly(t, "legacy-contract", "c"))
+	candidate := manifestOf(t, storeOf(t, "registry", 16, []Version{16}, 0, 16))
+	got := Check(prior, candidate)
+	if !got.AllowsAutomaticRollback() || !hasKind(got, ChangeRemoved) {
+		t.Fatalf("a contract-only store may be retired: %+v", got)
+	}
+}
+
+func contractOnly(t *testing.T, name, label string) Store {
+	t.Helper()
+	return Store{Name: name, Write: 1, Reads: []Version{1}, Schemas: map[Version]string{1: digestOf(t, label)}, ContractOnly: true}
 }

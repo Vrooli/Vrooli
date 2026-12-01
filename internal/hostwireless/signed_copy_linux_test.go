@@ -119,8 +119,10 @@ func signFixture(t *testing.T, dir, cert, key string, payload []byte, extra ...s
 	writeFixture(t, input, string(payload))
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	args := append([]string{"cms", "-sign", "-binary", "-md", "sha256", "-nocerts", "-noattr",
-		"-outform", "DER", "-signer", cert, "-inkey", key, "-in", input}, extra...)
+	args := append([]string{
+		"cms", "-sign", "-binary", "-md", "sha256", "-nocerts", "-noattr",
+		"-outform", "DER", "-signer", cert, "-inkey", key, "-in", input,
+	}, extra...)
 	cmd := exec.CommandContext(ctx, "/usr/bin/openssl", args...)
 	cmd.Env = []string{"LC_ALL=C", "OPENSSL_CONF=/dev/null"}
 	out, err := cmd.Output()

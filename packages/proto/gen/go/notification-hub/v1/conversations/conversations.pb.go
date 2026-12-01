@@ -480,7 +480,13 @@ type AskRequest struct {
 	// Plain-language reason these related decisions exist.
 	DecisionCause *string `protobuf:"bytes,50,opt,name=decision_cause,json=decisionCause,proto3,oneof" json:"decision_cause,omitempty"`
 	// Operator work type: judge, approve, review, or do.
-	DecisionKind  *string `protobuf:"bytes,51,opt,name=decision_kind,json=decisionKind,proto3,oneof" json:"decision_kind,omitempty"`
+	DecisionKind *string `protobuf:"bytes,51,opt,name=decision_kind,json=decisionKind,proto3,oneof" json:"decision_kind,omitempty"`
+	// Whether the recipient may still answer once the deadline passed without an
+	// answer: "until_answered" (the default when unset) accepts one late answer
+	// on an expired ask; "deadline" closes the ask at its deadline, for authority
+	// that ends then or a requester that acts on the expiry. A defaulted ask
+	// always accepts one late answer.
+	AnswerWindow  *string `protobuf:"bytes,52,opt,name=answer_window,json=answerWindow,proto3,oneof" json:"answer_window,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -756,6 +762,13 @@ func (x *AskRequest) GetDecisionCause() string {
 func (x *AskRequest) GetDecisionKind() string {
 	if x != nil && x.DecisionKind != nil {
 		return *x.DecisionKind
+	}
+	return ""
+}
+
+func (x *AskRequest) GetAnswerWindow() string {
+	if x != nil && x.AnswerWindow != nil {
+		return *x.AnswerWindow
 	}
 	return ""
 }
@@ -3387,8 +3400,16 @@ type Ask struct {
 	// One plain line naming the first readiness findings, for a list row. Empty
 	// when the ask is ready or was never assessed. Filled by GetAsk and ListAsks.
 	QualitySummary string `protobuf:"bytes,72,opt,name=quality_summary,json=qualitySummary,proto3" json:"quality_summary,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The requester's answer window: "until_answered" or "deadline" (see
+	// AskRequest.answer_window). Never empty.
+	AnswerWindow string `protobuf:"bytes,73,opt,name=answer_window,json=answerWindow,proto3" json:"answer_window,omitempty"`
+	// The recipient can answer now: the ask is open, or it closed without an
+	// answer (defaulted, or expired with answer_window "until_answered") and
+	// still takes one late answer. AnswerAsk accepts an answer exactly when this
+	// is true.
+	Answerable    bool `protobuf:"varint,74,opt,name=answerable,proto3" json:"answerable,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Ask) Reset() {
@@ -3923,6 +3944,20 @@ func (x *Ask) GetQualitySummary() string {
 		return x.QualitySummary
 	}
 	return ""
+}
+
+func (x *Ask) GetAnswerWindow() string {
+	if x != nil {
+		return x.AnswerWindow
+	}
+	return ""
+}
+
+func (x *Ask) GetAnswerable() bool {
+	if x != nil {
+		return x.Answerable
+	}
+	return false
 }
 
 // RelatedAsk is one suggestion from the Hub's relatedness read. Basis is the
@@ -5353,7 +5388,7 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"\x05Scope\x12\x15\n" +
 	"\x11SCOPE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13SCOPE_PROVIDER_RULE\x10\x01\x12\x1c\n" +
-	"\x18SCOPE_PROVIDER_AGREEMENT\x10\x02\"\xb7\x0f\n" +
+	"\x18SCOPE_PROVIDER_AGREEMENT\x10\x02\"\xf3\x0f\n" +
 	"\n" +
 	"AskRequest\x12\x1a\n" +
 	"\bquestion\x18\x01 \x01(\tR\bquestion\x12'\n" +
@@ -5397,7 +5432,8 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"\rallow_related\x180 \x01(\bR\fallowRelated\x12,\n" +
 	"\x0fdecision_family\x181 \x01(\tH\rR\x0edecisionFamily\x88\x01\x01\x12*\n" +
 	"\x0edecision_cause\x182 \x01(\tH\x0eR\rdecisionCause\x88\x01\x01\x12(\n" +
-	"\rdecision_kind\x183 \x01(\tH\x0fR\fdecisionKind\x88\x01\x01B\x0e\n" +
+	"\rdecision_kind\x183 \x01(\tH\x0fR\fdecisionKind\x88\x01\x01\x12(\n" +
+	"\ranswer_window\x184 \x01(\tH\x10R\fanswerWindow\x88\x01\x01B\x0e\n" +
 	"\f_recommendedB\x18\n" +
 	"\x16_recommendation_reasonB\x11\n" +
 	"\x0f_default_answerB\r\n" +
@@ -5414,7 +5450,8 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"\a_packetB\x12\n" +
 	"\x10_decision_familyB\x11\n" +
 	"\x0f_decision_causeB\x10\n" +
-	"\x0e_decision_kind\"\x92\x02\n" +
+	"\x0e_decision_kindB\x10\n" +
+	"\x0e_answer_window\"\x92\x02\n" +
 	"\vAskResponse\x12\x15\n" +
 	"\x06ask_id\x18\x01 \x01(\tR\x05askId\x12S\n" +
 	"\fnotification\x18\x02 \x01(\v2/.vrooli.notification_hub.v1.shared.NotificationR\fnotification\x12\x18\n" +
@@ -5636,7 +5673,7 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	" \x01(\tR\x06packet\x121\n" +
 	"\achanges\x18\v \x01(\v2\x17.google.protobuf.StructR\achanges\x12M\n" +
 	"\x06images\x18\f \x03(\v25.vrooli.notification_hub.v1.conversations.AnswerImageR\x06images\x12\\\n" +
-	"\vattachments\x18\r \x03(\v2:.vrooli.notification_hub.v1.conversations.AnswerAttachmentR\vattachments\"\xe5\x1b\n" +
+	"\vattachments\x18\r \x03(\v2:.vrooli.notification_hub.v1.conversations.AnswerAttachmentR\vattachments\"\xaa\x1c\n" +
 	"\x03Ask\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
 	"\x0fnotification_id\x18\x02 \x01(\tR\x0enotificationId\x12\x1a\n" +
@@ -5722,7 +5759,11 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"\rfollowthrough\x18E \x01(\v27.vrooli.notification_hub.v1.conversations.FollowthroughR\rfollowthrough\x12\x1a\n" +
 	"\bunblocks\x18F \x01(\tR\bunblocks\x12&\n" +
 	"\x0fcost_of_waiting\x18G \x01(\tR\rcostOfWaiting\x12'\n" +
-	"\x0fquality_summary\x18H \x01(\tR\x0equalitySummary\x1a>\n" +
+	"\x0fquality_summary\x18H \x01(\tR\x0equalitySummary\x12#\n" +
+	"\ranswer_window\x18I \x01(\tR\fanswerWindow\x12\x1e\n" +
+	"\n" +
+	"answerable\x18J \x01(\bR\n" +
+	"answerable\x1a>\n" +
 	"\x10CorrelationEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xaf\x01\n" +

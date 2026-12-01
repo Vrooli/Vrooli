@@ -1151,9 +1151,13 @@ type RevenueSummary struct {
 	// Unit label for cost_micros; currently micro_usd.
 	CostUnit string `protobuf:"bytes,20,opt,name=cost_unit,json=costUnit,proto3" json:"cost_unit,omitempty"`
 	// Paid revenue split by the producer's checkout session type.
-	RevenueByLine []*RevenueLine `protobuf:"bytes,21,rep,name=revenue_by_line,json=revenueByLine,proto3" json:"revenue_by_line,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	RevenueByLine                 []*RevenueLine `protobuf:"bytes,21,rep,name=revenue_by_line,json=revenueByLine,proto3" json:"revenue_by_line,omitempty"`
+	ContractVersion               string         `protobuf:"bytes,22,opt,name=contract_version,json=contractVersion,proto3" json:"contract_version,omitempty"`
+	UnclassifiedSubscriptions     int64          `protobuf:"varint,23,opt,name=unclassified_subscriptions,json=unclassifiedSubscriptions,proto3" json:"unclassified_subscriptions,omitempty"`
+	UnclassifiedCheckoutsWindow   int64          `protobuf:"varint,24,opt,name=unclassified_checkouts_window,json=unclassifiedCheckoutsWindow,proto3" json:"unclassified_checkouts_window,omitempty"`
+	UnverifiedLiveCheckoutsWindow int64          `protobuf:"varint,25,opt,name=unverified_live_checkouts_window,json=unverifiedLiveCheckoutsWindow,proto3" json:"unverified_live_checkouts_window,omitempty"`
+	unknownFields                 protoimpl.UnknownFields
+	sizeCache                     protoimpl.SizeCache
 }
 
 func (x *RevenueSummary) Reset() {
@@ -1331,6 +1335,34 @@ func (x *RevenueSummary) GetRevenueByLine() []*RevenueLine {
 		return x.RevenueByLine
 	}
 	return nil
+}
+
+func (x *RevenueSummary) GetContractVersion() string {
+	if x != nil {
+		return x.ContractVersion
+	}
+	return ""
+}
+
+func (x *RevenueSummary) GetUnclassifiedSubscriptions() int64 {
+	if x != nil {
+		return x.UnclassifiedSubscriptions
+	}
+	return 0
+}
+
+func (x *RevenueSummary) GetUnclassifiedCheckoutsWindow() int64 {
+	if x != nil {
+		return x.UnclassifiedCheckoutsWindow
+	}
+	return 0
+}
+
+func (x *RevenueSummary) GetUnverifiedLiveCheckoutsWindow() int64 {
+	if x != nil {
+		return x.UnverifiedLiveCheckoutsWindow
+	}
+	return 0
 }
 
 // GetAnalyticsSummaryRequest requests the aggregate summary for a date window.
@@ -1714,7 +1746,7 @@ const file_landing_page_business_suite_v1_metrics_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12!\n" +
 	"\famount_minor\x18\x03 \x01(\x03R\vamountMinor\x12\"\n" +
-	"\ftransactions\x18\x04 \x01(\x03R\ftransactions\"\xea\a\n" +
+	"\ftransactions\x18\x04 \x01(\x03R\ftransactions\"\xe1\t\n" +
 	"\x0eRevenueSummary\x12;\n" +
 	"\vobserved_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"observedAt\x12\x1a\n" +
@@ -1741,7 +1773,11 @@ const file_landing_page_business_suite_v1_metrics_proto_rawDesc = "" +
 	"\vcost_micros\x18\x13 \x01(\x03R\n" +
 	"costMicros\x12\x1b\n" +
 	"\tcost_unit\x18\x14 \x01(\tR\bcostUnit\x12S\n" +
-	"\x0frevenue_by_line\x18\x15 \x03(\v2+.landing_page_business_suite.v1.RevenueLineR\rrevenueByLine\"w\n" +
+	"\x0frevenue_by_line\x18\x15 \x03(\v2+.landing_page_business_suite.v1.RevenueLineR\rrevenueByLine\x12)\n" +
+	"\x10contract_version\x18\x16 \x01(\tR\x0fcontractVersion\x12=\n" +
+	"\x1aunclassified_subscriptions\x18\x17 \x01(\x03R\x19unclassifiedSubscriptions\x12B\n" +
+	"\x1dunclassified_checkouts_window\x18\x18 \x01(\x03R\x1bunclassifiedCheckoutsWindow\x12G\n" +
+	" unverified_live_checkouts_window\x18\x19 \x01(\x03R\x1dunverifiedLiveCheckoutsWindow\"w\n" +
 	"\x1aGetAnalyticsSummaryRequest\x12\x1d\n" +
 	"\n" +
 	"start_date\x18\x01 \x01(\tR\tstartDate\x12\x19\n" +

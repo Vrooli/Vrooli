@@ -103,6 +103,15 @@ func (r *Resolver) Path(opts Options, class Class, rel string) (string, error) {
 	return cleanJoin(base, rel)
 }
 
+// HostStatePath resolves a file shared by this installation's host services.
+func (r *Resolver) HostStatePath(rel string) (string, error) {
+	roots, err := resolveClassRoots(r.profile, r.env, "")
+	if err != nil {
+		return "", err
+	}
+	return cleanJoin(filepath.Join(roots.state, r.appID, "host"), rel)
+}
+
 // ResolveOwner resolves a storage declaration through this resolver. A class
 // declaration is the canonical form: the owner identity and class select the
 // root, and Subpath is only a relative location below that root. Explicit

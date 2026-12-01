@@ -127,6 +127,65 @@ func TestApplyFreshnessPolicyReuseRunningKeepsProcess(t *testing.T) {
 	}
 }
 
+func TestApplyFreshnessPolicyKeepsServingDependencyWhenPnpmCannotReuseItsStore(t *testing.T) {
+	root, home := t.TempDir(), t.TempDir()
+	ui := filepath.Join(root, "scenarios", "beta", "ui")
+	modules := filepath.Join(ui, "node_modules")
+	if err := os.MkdirAll(modules, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(modules, ".modules.yaml"), []byte("storeDir: /legacy/store/v3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	installLog := filepath.Join(root, "install.log")
+	pnpm := "#!/bin/sh\n" +
+		"if [ \"$1\" = store ]; then echo \"${npm_config_store_dir:-/current/store}/v10\"; exit 0; fi\n" +
+		"echo installed >> " + installLog + "\n"
+	if err := os.WriteFile(filepath.Join(bin, "pnpm"), []byte(pnpm), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeLifecycleFixtureManifest(t, root, scenario.ServiceManifest{
+		Service: scenario.ServiceMetadata{Name: "beta"},
+		Lifecycle: scenario.Lifecycle{Setup: scenario.Phase{Steps: []scenario.PhaseStep{{
+			Name: "install-ui", Exec: []string{"pnpm", "install"}, CWD: "ui",
+			Env: map[string]string{"PATH": bin + string(os.PathListSeparator) + os.Getenv("PATH")},
+		}}}},
+	})
+	runner := newLifecycleRunnerForTest(t, root, home, nil)
+	dep, err := runner.loadScenario("beta", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := scenarioruntime.NewSQLiteStore(t.Context(), scenarioruntime.Config{HomeDir: home})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if _, err := store.CreateLease(t.Context(), scenarioruntime.Instance{Scenario: "beta", Status: scenarioruntime.StatusRunning}, scenarioruntime.DefaultHeartbeatTTL); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	runner.Out = &out
+
+	handled, err := runner.applyDependencyFreshnessPolicy("alpha", dep,
+		freshnessPolicyDecision(scenario.DependencyFreshnessPolicyRebuildOnly),
+		registryRuntimeView{Instance: scenarioruntime.Instance{InstanceID: "beta-live", Status: scenarioruntime.StatusRunning}},
+		[]string{"component ui install inputs changed"})
+	if err != nil || !handled {
+		t.Fatalf("a healthy serving dependency must be reused when pnpm cannot safely select its store: handled=%t err=%v\n%s", handled, err, out.String())
+	}
+	if _, err := os.Stat(installLog); !os.IsNotExist(err) {
+		t.Fatalf("pnpm install must not run against the serving dependency: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(modules, ".modules.yaml")); err != nil {
+		t.Fatalf("the serving dependency's node_modules must remain intact: %v", err)
+	}
+	if !strings.Contains(out.String(), "stale but reused per freshness_policy=reuse_running (pnpm store mismatch") {
+		t.Fatalf("the lifecycle should explain why it preserved the serving dependency: %s", out.String())
+	}
+}
+
 func TestApplyFreshnessPolicyRestartWhenStaleNoConsumersProceeds(t *testing.T) {
 	home := t.TempDir()
 	r := &Runner{Root: t.TempDir(), Home: home, Out: io.Discard, Err: io.Discard, Verbosity: VerbosityQuiet}

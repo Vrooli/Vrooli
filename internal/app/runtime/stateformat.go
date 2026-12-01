@@ -13,6 +13,7 @@ import (
 	"github.com/vrooli/vrooli/internal/gocache"
 	"github.com/vrooli/vrooli/internal/hostsession"
 	"github.com/vrooli/vrooli/internal/hostwatchdog"
+	"github.com/vrooli/vrooli/internal/hostwireless"
 	"github.com/vrooli/vrooli/internal/lifecycle/retainedruntime"
 	"github.com/vrooli/vrooli/internal/lightingruntime"
 	"github.com/vrooli/vrooli/internal/operatorcapability"
@@ -41,15 +42,15 @@ import (
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 )
 
-// versionedStateStores is the migration registry for owners whose stored format
-// is declared as a version rather than inferred from their source. An owner
-// that is not listed here is still emitted as an opaque identity store, which
-// keeps the old "any change is breaking" envelope until it is converted.
+// versionedStateStores is the complete inventory of persistence owners and the
+// format each one speaks. The manifest is built by iterating this map, so there
+// is no second, source-derived list to drift from it.
 //
-// Converting an owner means: declare its write version and read versions, derive
-// its schema digest from its compiled types, declare the state paths a forced
-// transition must snapshot, and prove any additive claim with a downlevel
-// fixture. The opaque entry then disappears without a second code path.
+// Declaring an owner means: name its write version and read versions, derive
+// its schema digest from its compiled types (or pin a frozen source contract
+// when its stored promise is code), classify what it owns — declared paths,
+// contract-only, discardable or external — and prove any additive claim with a
+// downlevel fixture.
 var versionedStateStores = map[string]func() (stateformat.Store, error){
 	"runtime-registry":     func() (stateformat.Store, error) { return scenarioruntime.StateFormat(), nil },
 	"core-activation":      coreactivation.StateFormat,
@@ -100,39 +101,31 @@ var versionedStateStores = map[string]func() (stateformat.Store, error){
 	// stateformat_discardable.go for the reader evidence behind each claim.
 	"lifecycle-cache":  lifecycleCacheStateFormat,
 	"host-facts-cache": hostFactsCacheStateFormat,
+	"resources":        resources.StateFormat,
+	// Code-contract owners: the stored promise is the source itself.
+	"resource-storage":            resources.ResourceStorageStateFormat,
+	"acquisition":                 acquisitionStateFormat,
+	"native-operation-identities": nativeOperationIdentitiesStateFormat,
+	"host-wireless":               hostwireless.StateFormat,
+	"agent-catalog-assets":        catalogAssetsStateFormat,
+	"agent-catalogs-asset-policy": catalogAssetPolicyStateFormat,
 }
 
 // NativeStateFormatManifest is the versioned compatibility manifest for this
-// executable. Stores that have a declared format are emitted from it; every
-// other owner is emitted as an opaque identity store until it is migrated.
-// Opaque stores keep the old safety envelope: any change is breaking.
+// executable, derived from the store registry alone. There is no second,
+// source-derived inventory to drift from it: a persistence owner that is not in
+// the registry does not exist as far as the executable is concerned.
 func NativeStateFormatManifest() (stateformat.Manifest, error) {
-	base, err := NativePersistentStateManifest()
-	if err != nil {
-		return stateformat.Manifest{}, err
-	}
-	stores := make([]stateformat.Store, 0, len(base.Owners))
-	converted := map[string]bool{}
-	for _, owner := range base.Owners {
-		if provider, versioned := versionedStateStores[owner.Owner]; versioned {
-			store, err := provider()
-			if err != nil {
-				return stateformat.Manifest{}, fmt.Errorf("state format for owner %s: %w", owner.Owner, err)
-			}
-			stores = append(stores, store)
-			converted[owner.Owner] = true
-			continue
-		}
-		store, err := stateformat.Opaque(owner.Owner, owner.Digest)
+	stores := make([]stateformat.Store, 0, len(versionedStateStores))
+	for name, provider := range versionedStateStores {
+		store, err := provider()
 		if err != nil {
-			return stateformat.Manifest{}, fmt.Errorf("state format for owner %s: %w", owner.Owner, err)
+			return stateformat.Manifest{}, fmt.Errorf("state format for owner %s: %w", name, err)
+		}
+		if store.Name != name {
+			return stateformat.Manifest{}, fmt.Errorf("state format for owner %s declares itself %q", name, store.Name)
 		}
 		stores = append(stores, store)
-	}
-	for name := range versionedStateStores {
-		if !converted[name] {
-			return stateformat.Manifest{}, fmt.Errorf("versioned state store %s has no persistence owner", name)
-		}
 	}
 	if err := stateformat.SortStores(stores); err != nil {
 		return stateformat.Manifest{}, err
@@ -142,4 +135,17 @@ func NativeStateFormatManifest() (stateformat.Manifest, error) {
 		return stateformat.Manifest{}, err
 	}
 	return manifest, nil
+}
+
+// NativeStateFormatDigest is the manifest's self-digest, or "" when the
+// executable cannot assemble one. It is the value an image reports as its
+// persistent-state contract: two images carrying the same formats report the
+// same digest, and a compatible change reports a different one that admission
+// accepts directionally.
+func NativeStateFormatDigest() string {
+	manifest, err := NativeStateFormatManifest()
+	if err != nil {
+		return ""
+	}
+	return manifest.Digest
 }

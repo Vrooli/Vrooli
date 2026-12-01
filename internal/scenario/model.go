@@ -60,6 +60,12 @@ type Scenario struct {
 	// lock, port, and storage-namespace derivations all read it (normalized
 	// through scenarioruntime.InstanceKey). See the Baseline Modes plan, §1a.
 	Variant string
+	// Profile is the owner-declared component profile selected for this
+	// instance. Empty means the service has no profile contract.
+	Profile string
+	// ProfileComponents retains the complete owner-declared component catalog
+	// after selection so build identity can exclude outputs from inactive profiles.
+	ProfileComponents map[string]Component
 	// SourceDir is the directory this instance builds and runs from when it
 	// differs from Path. Path stays the manifest origin — the working tree —
 	// because data directories, locks, and records are keyed to it; only build
@@ -70,9 +76,9 @@ type Scenario struct {
 	// RetainedReleaseID and RetainedBuildIdentity are populated only by the
 	// lifecycle's verified artifact resolver. They are runtime descriptors,
 	// not authored manifest settings or claims that data was rolled back.
-	RetainedReleaseID                string
-	RetainedBuildIdentity            string
-	RetainedSelectionOperationID     string
+	RetainedReleaseID            string
+	RetainedBuildIdentity        string
+	RetainedSelectionOperationID string
 }
 
 // SourcePath returns the directory this instance builds and runs from: its
@@ -93,6 +99,7 @@ type ServiceManifest struct {
 	CLI             *CLIConfig                             `json:"cli,omitempty"`
 	Ports           map[string]Port                        `json:"ports,omitempty"`
 	Components      map[string]Component                   `json:"components,omitempty"`
+	Profiles        map[string]ComponentProfile            `json:"profiles,omitempty"`
 	BuildIdentity   BuildIdentityPolicy                    `json:"build_identity,omitempty,omitzero"`
 	Lifecycle       Lifecycle                              `json:"lifecycle,omitempty,omitzero"`
 	Runtime         ScenarioRuntime                        `json:"runtime,omitempty,omitzero"`
@@ -110,6 +117,102 @@ type ServiceManifest struct {
 	// ships. Absent means the scenario declares no branding; brand-manager apply
 	// and the declared-icon-targets rule then skip it.
 	Branding *Branding `json:"branding,omitempty"`
+}
+
+// ComponentProfile is an owner-declared alternative process set for a
+// scenario instance. Profile selection never accepts caller-provided
+// environment values or endpoints; component environment and port wiring
+// remain in their normal service-manifest declarations.
+type ComponentProfile struct {
+	Components []string `json:"components"`
+	Ports      []string `json:"ports"`
+}
+
+// SelectProfile returns an instance whose components and ports are limited to
+// one owner-declared profile. Services without profiles retain the historical
+// behavior for every instance variant. The canonical live instance selects
+// the required "default" profile; every non-live variant must exactly name a
+// declared profile.
+func (s Scenario) SelectProfile(variant string) (Scenario, error) {
+	s.Variant = variant
+	name := strings.ToLower(strings.TrimSpace(variant))
+	if name == "" || name == "live" {
+		name = "default"
+	}
+	if s.Profile != "" {
+		if s.Profile == name {
+			return s, nil
+		}
+		return Scenario{}, fmt.Errorf("scenario %q already selected profile %q", s.Slug, s.Profile)
+	}
+	if len(s.Manifest.Profiles) == 0 {
+		return s, nil
+	}
+	if err := s.Manifest.ValidateProfiles(); err != nil {
+		return Scenario{}, fmt.Errorf("scenario %q has invalid component profiles: %w", s.Slug, err)
+	}
+	profile, ok := s.Manifest.Profiles[name]
+	if !ok {
+		return Scenario{}, fmt.Errorf("scenario %q has no declared component profile %q", s.Slug, name)
+	}
+	components := make(map[string]Component, len(profile.Components))
+	ports := make(map[string]Port, len(profile.Ports))
+	for _, componentName := range profile.Components {
+		component, exists := s.Manifest.Components[componentName]
+		if !exists {
+			return Scenario{}, fmt.Errorf("scenario %q profile %q references missing component %q", s.Slug, name, componentName)
+		}
+		components[componentName] = component
+	}
+	for _, portName := range profile.Ports {
+		port, exists := s.Manifest.Ports[portName]
+		if !exists {
+			return Scenario{}, fmt.Errorf("scenario %q profile %q references missing port %q", s.Slug, name, portName)
+		}
+		ports[portName] = port
+	}
+	manifest := s.Manifest
+	if s.ProfileComponents == nil {
+		s.ProfileComponents = make(map[string]Component, len(s.Manifest.Components))
+		for componentName, component := range s.Manifest.Components {
+			s.ProfileComponents[componentName] = component
+		}
+	}
+	manifest.Components = components
+	manifest.Ports = ports
+	if health := manifest.HealthConfig(); health != nil {
+		filtered := *health
+		filtered.Endpoints = HealthEndpoints{
+			API: health.Endpoints.API,
+			UI:  health.Endpoints.UI,
+		}
+		if _, ok := ports["api"]; !ok {
+			filtered.Endpoints.API = ""
+		}
+		if _, ok := ports["ui"]; !ok {
+			filtered.Endpoints.UI = ""
+		}
+		filtered.Checks = make([]HealthCheck, 0, len(health.Checks))
+		for _, check := range health.Checks {
+			excluded := false
+			for portName, port := range s.Manifest.Ports {
+				if _, active := ports[portName]; !active && port.EnvVar != "" && strings.Contains(check.Target, "${"+port.EnvVar+"}") {
+					excluded = true
+					break
+				}
+			}
+			if !excluded {
+				filtered.Checks = append(filtered.Checks, check)
+			}
+		}
+		manifest.Lifecycle.Health = &filtered
+		if manifest.Health != nil {
+			manifest.Health = &filtered
+		}
+	}
+	s.Manifest = manifest
+	s.Profile = name
+	return s, nil
 }
 
 // ScenarioRuntime declares language runtimes used by lifecycle-managed
@@ -366,6 +469,12 @@ type ComponentBuild struct {
 	Entry  string `json:"entry,omitempty"`
 	Output string `json:"output,omitempty"`
 	Reuse  string `json:"reuse,omitempty"`
+	// SourceIdentitySymbol names a Go string variable to stamp with the
+	// lifecycle-computed source identity during a go_module build.
+	SourceIdentitySymbol string `json:"source_identity_symbol,omitempty"`
+	// Tags selects Go build constraints for this component artifact. It is part
+	// of both the build command and its freshness identity.
+	Tags []string `json:"tags,omitempty"`
 	// Outputs declares additional artifacts produced by the same component
 	// build. Entry and Output remain the primary target for compatibility;
 	// additional targets are built and fingerprinted by the lifecycle as part
@@ -806,6 +915,9 @@ func ReadService(path string) (ServiceManifest, error) {
 				return ServiceManifest{}, fmt.Errorf("validate authentication in %s: requires enabled scenario-authenticator dependency", path)
 			}
 		}
+	}
+	if err := manifest.ValidateProfiles(); err != nil {
+		return ServiceManifest{}, fmt.Errorf("validate profiles in %s: %w", path, err)
 	}
 
 	return manifest, nil

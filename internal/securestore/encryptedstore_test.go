@@ -2,6 +2,7 @@
 package securestore
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -310,5 +311,57 @@ func TestOpenEncryptedFileIsolatesAndReopens(t *testing.T) {
 	}
 	if _, err := OpenEncryptedFile(path, "wrong passphrase"); err == nil {
 		t.Fatal("wrong passphrase accepted")
+	}
+}
+
+func TestOpenEncryptedFileRecoversAfterWrongUnlockWithoutUsingSessionCache(t *testing.T) {
+	cache := useTestUnlockCache(t)
+	path := filepath.Join(t.TempDir(), "credentials.enc")
+	passphrase := "synthetic test-only passphrase"
+	value := "synthetic test-only stored value"
+	seed := newEncryptedStore(path, passphraseProvider{passphrase: passphrase})
+	if _, err := seed.initialize(); err != nil {
+		t.Fatalf("initialize isolated encrypted file: %v", err)
+	}
+	if err := seed.Put("fixture", "value", value); err != nil {
+		t.Fatalf("store synthetic fixture: %v", err)
+	}
+	if _, err := os.Stat(cache.path); err != nil {
+		t.Fatalf("fixture setup did not create the isolated session-cache sentinel: %v", err)
+	}
+	cacheBefore, err := os.ReadFile(cache.path)
+	if err != nil {
+		t.Fatalf("read isolated session cache before explicit unlock: %v", err)
+	}
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read encrypted file before injected loss: %v", err)
+	}
+
+	// The host-style session cache can serve normal CLI stores. An explicitly
+	// supplied encrypted-file authority must prove its own unlock instead.
+	if _, err := OpenEncryptedFile(path, "synthetic wrong passphrase"); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("wrong explicit unlock = %v, want unavailable", err)
+	}
+	afterFailure, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(afterFailure, before) {
+		t.Fatalf("failed unlock changed stored work: err=%v", err)
+	}
+
+	recovered, err := OpenEncryptedFile(path, passphrase)
+	if err != nil {
+		t.Fatalf("recover explicit encrypted-file access: %v", err)
+	}
+	got, err := recovered.Get("fixture", "value")
+	if err != nil || got != value {
+		t.Fatalf("recovered value = %q, err=%v", got, err)
+	}
+	afterRecovery, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(afterRecovery, before) {
+		t.Fatalf("successful read changed stored work or replayed a write: err=%v", err)
+	}
+	cacheAfter, err := os.ReadFile(cache.path)
+	if err != nil || !bytes.Equal(cacheAfter, cacheBefore) {
+		t.Fatalf("explicit encrypted-file access changed host session cache: err=%v", err)
 	}
 }

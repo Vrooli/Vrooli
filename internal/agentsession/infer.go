@@ -233,13 +233,22 @@ func DesktopAppRoot(self int, dataDir string, process func(int) (ProcessFact, er
 		if err != nil {
 			break
 		}
-		if !desktopMode(env) || cleanPath(firstNonEmpty(value(env, envDesktopData), value(env, envAppDataDir))) != dataDir {
+		if !sameDesktopDataDir(env, dataDir) {
 			break
 		}
 		root, found = parent, true
 		fact = parent
 	}
 	return root, found
+}
+
+// sameDesktopDataDir reports whether the process still belongs to the same
+// desktop app instance the walk started from.
+func sameDesktopDataDir(env map[string]string, dataDir string) bool {
+	if !desktopMode(env) {
+		return false
+	}
+	return cleanPath(firstNonEmpty(value(env, envDesktopData), value(env, envAppDataDir))) == dataDir
 }
 
 func firstNonEmpty(values ...string) string {

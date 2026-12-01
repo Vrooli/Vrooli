@@ -2,7 +2,6 @@ package resources
 
 import (
 	"context"
-	"github.com/vrooli/vrooli/internal/hostinventory"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -13,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/vrooli/vrooli/internal/hostinventory"
 
 	"github.com/vrooli/vrooli/internal/accel"
 	manifestpkg "github.com/vrooli/vrooli/internal/resources/manifest"
@@ -382,8 +383,14 @@ func TestIdleWorkloadProbeRequiresExplicitBoundedEvidence(t *testing.T) {
 		body        string
 		idle, valid bool
 	}{
-		{`{"workload_active":false}`, true, true}, {`{"workload_active":true}`, false, true},
-		{`{}`, false, false}, {`{"workload_active":null}`, false, false}, {`{"workload_active":"false"}`, false, false},
+		{`{"workload_active":false}`, true, true},
+		{`{"workload_active":true}`, false, true},
+		{`{"models":[]}`, true, true},
+		{`{"models":[{"name":"laya:en","device":"cuda:0"}]}`, false, true},
+		{`{"models":null}`, false, false},
+		{`{}`, false, false},
+		{`{"workload_active":null}`, false, false},
+		{`{"workload_active":"false"}`, false, false},
 		{strings.Repeat(" ", 65537), false, false},
 	} {
 		t.Run(item.body[:min(len(item.body), 35)], func(t *testing.T) {
@@ -466,6 +473,38 @@ func TestManagedServiceSelectedBackendOwnsProcessEnvironment(t *testing.T) {
 	gpuEnv, err := managedServiceBackendEnvironment(context.Background(), m, append([]string{}, initial...))
 	if err != nil || managedServiceEnvValues(gpuEnv)["CUDA_VISIBLE_DEVICES"] != "0" {
 		t.Fatalf("GPU selection inherited CPU constraints: %v %v", gpuEnv, err)
+	}
+}
+
+// A stale backend variable from a previous degrade must not survive a restart
+// on the other backend. Each backend owns the device keys it declares, so the
+// selected backend's declaration replaces whatever the caller inherited.
+func TestManagedServiceBackendEnvironmentReplacesAStaleBackendSelection(t *testing.T) {
+	m := acceleratedManifest("ollaya", "managed-service")
+	m.Acceleration.Backend[manifestpkg.BackendCUDA] = manifestpkg.BackendConfig{Env: map[string]string{"DEVICE": "cuda"}}
+	m.Acceleration.Backend[manifestpkg.BackendCPU] = manifestpkg.BackendConfig{Env: map[string]string{"DEVICE": "cpu", "CUDA_VISIBLE_DEVICES": "-1"}}
+
+	t.Setenv("VROOLI_GPU", "on")
+	gpu, err := managedServiceBackendEnvironment(context.Background(), m, []string{"DEVICE=cpu", "KEEP=me"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gpuValues := managedServiceEnvValues(gpu)
+	if gpuValues["DEVICE"] != "cuda" {
+		t.Fatalf("stale cpu selection survived a cuda restart: %v", gpuValues)
+	}
+	if gpuValues["KEEP"] != "me" {
+		t.Fatalf("unrelated environment was dropped: %v", gpuValues)
+	}
+
+	t.Setenv("VROOLI_GPU", "off")
+	cpu, err := managedServiceBackendEnvironment(context.Background(), m, []string{"DEVICE=cuda"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cpuValues := managedServiceEnvValues(cpu)
+	if cpuValues["DEVICE"] != "cpu" || cpuValues["CUDA_VISIBLE_DEVICES"] != "-1" {
+		t.Fatalf("stale cuda selection survived a cpu restart: %v", cpuValues)
 	}
 }
 

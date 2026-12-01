@@ -3,6 +3,7 @@ package resources
 import (
 	"context"
 	"errors"
+
 	platform "github.com/vrooli/platform-go"
 )
 
@@ -52,6 +53,7 @@ func defaultManagedUpdateEffects(c *Controller) managedUpdateEffects {
 	}
 	return effects
 }
+
 func (c *Controller) managedUpdateEffectOwner() managedUpdateEffects {
 	if c.updateEffects != nil {
 		return *c.updateEffects

@@ -8,7 +8,7 @@ package repo_v1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	proposals "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/proposals"
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/shared"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -484,17 +484,17 @@ func (x *CommitCheckRun) GetTimestamp() string {
 }
 
 type RepoHistoryEntry struct {
-	state               protoimpl.MessageState       `protogen:"open.v1"`
-	Hash                string                       `protobuf:"bytes,1,opt,name=hash,proto3" json:"hash,omitempty"`
-	Author              string                       `protobuf:"bytes,2,opt,name=author,proto3" json:"author,omitempty"`
-	Date                string                       `protobuf:"bytes,3,opt,name=date,proto3" json:"date,omitempty"`
-	Subject             string                       `protobuf:"bytes,4,opt,name=subject,proto3" json:"subject,omitempty"`
-	Files               []string                     `protobuf:"bytes,5,rep,name=files,proto3" json:"files,omitempty"`
-	Checks              []*CommitCheckRun            `protobuf:"bytes,6,rep,name=checks,proto3" json:"checks,omitempty"`
-	FullMessage         string                       `protobuf:"bytes,7,opt,name=full_message,json=fullMessage,proto3" json:"full_message,omitempty"`
-	Body                string                       `protobuf:"bytes,8,opt,name=body,proto3" json:"body,omitempty"`
-	Trailers            []*proposals.ProposalTrailer `protobuf:"bytes,9,rep,name=trailers,proto3" json:"trailers,omitempty"`
-	ContinuationMessage string                       `protobuf:"bytes,10,opt,name=continuation_message,json=continuationMessage,proto3" json:"continuation_message,omitempty"`
+	state               protoimpl.MessageState    `protogen:"open.v1"`
+	Hash                string                    `protobuf:"bytes,1,opt,name=hash,proto3" json:"hash,omitempty"`
+	Author              string                    `protobuf:"bytes,2,opt,name=author,proto3" json:"author,omitempty"`
+	Date                string                    `protobuf:"bytes,3,opt,name=date,proto3" json:"date,omitempty"`
+	Subject             string                    `protobuf:"bytes,4,opt,name=subject,proto3" json:"subject,omitempty"`
+	Files               []string                  `protobuf:"bytes,5,rep,name=files,proto3" json:"files,omitempty"`
+	Checks              []*CommitCheckRun         `protobuf:"bytes,6,rep,name=checks,proto3" json:"checks,omitempty"`
+	FullMessage         string                    `protobuf:"bytes,7,opt,name=full_message,json=fullMessage,proto3" json:"full_message,omitempty"`
+	Body                string                    `protobuf:"bytes,8,opt,name=body,proto3" json:"body,omitempty"`
+	Trailers            []*shared.ProposalTrailer `protobuf:"bytes,9,rep,name=trailers,proto3" json:"trailers,omitempty"`
+	ContinuationMessage string                    `protobuf:"bytes,10,opt,name=continuation_message,json=continuationMessage,proto3" json:"continuation_message,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -585,7 +585,7 @@ func (x *RepoHistoryEntry) GetBody() string {
 	return ""
 }
 
-func (x *RepoHistoryEntry) GetTrailers() []*proposals.ProposalTrailer {
+func (x *RepoHistoryEntry) GetTrailers() []*shared.ProposalTrailer {
 	if x != nil {
 		return x.Trailers
 	}
@@ -10648,7 +10648,7 @@ var File_git_control_tower_v1_repo_repo_proto protoreflect.FileDescriptor
 
 const file_git_control_tower_v1_repo_repo_proto_rawDesc = "" +
 	"\n" +
-	"$git-control-tower/v1/repo/repo.proto\x12 vrooli.git_control_tower.v1.repo\x1a\x1bbuf/validate/validate.proto\x1a.git-control-tower/v1/proposals/proposals.proto\"\xc0\x01\n" +
+	"$git-control-tower/v1/repo/repo.proto\x12 vrooli.git_control_tower.v1.repo\x1a\x1bbuf/validate/validate.proto\x1a*git-control-tower/v1/shared/trailers.proto\"\xc0\x01\n" +
 	"\n" +
 	"RepoRecord\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
@@ -10684,7 +10684,7 @@ const file_git_control_tower_v1_repo_repo_proto_rawDesc = "" +
 	"\x06stderr\x18\a \x01(\tR\x06stderr\x12\x1f\n" +
 	"\vduration_ms\x18\b \x01(\x03R\n" +
 	"durationMs\x12\x1c\n" +
-	"\ttimestamp\x18\t \x01(\tR\ttimestamp\"\x8a\x03\n" +
+	"\ttimestamp\x18\t \x01(\tR\ttimestamp\"\x87\x03\n" +
 	"\x10RepoHistoryEntry\x12\x12\n" +
 	"\x04hash\x18\x01 \x01(\tR\x04hash\x12\x16\n" +
 	"\x06author\x18\x02 \x01(\tR\x06author\x12\x12\n" +
@@ -10693,8 +10693,8 @@ const file_git_control_tower_v1_repo_repo_proto_rawDesc = "" +
 	"\x05files\x18\x05 \x03(\tR\x05files\x12H\n" +
 	"\x06checks\x18\x06 \x03(\v20.vrooli.git_control_tower.v1.repo.CommitCheckRunR\x06checks\x12!\n" +
 	"\ffull_message\x18\a \x01(\tR\vfullMessage\x12\x12\n" +
-	"\x04body\x18\b \x01(\tR\x04body\x12R\n" +
-	"\btrailers\x18\t \x03(\v26.vrooli.git_control_tower.v1.proposals.ProposalTrailerR\btrailers\x121\n" +
+	"\x04body\x18\b \x01(\tR\x04body\x12O\n" +
+	"\btrailers\x18\t \x03(\v23.vrooli.git_control_tower.v1.shared.ProposalTrailerR\btrailers\x121\n" +
 	"\x14continuation_message\x18\n" +
 	" \x01(\tR\x13continuationMessage\"\xee\x01\n" +
 	"\x16GetRepoHistoryResponse\x12\x19\n" +
@@ -11799,13 +11799,13 @@ var file_git_control_tower_v1_repo_repo_proto_goTypes = []any{
 	nil,                                          // 144: vrooli.git_control_tower.v1.repo.FileStats.StagedEntry
 	nil,                                          // 145: vrooli.git_control_tower.v1.repo.FileStats.UnstagedEntry
 	nil,                                          // 146: vrooli.git_control_tower.v1.repo.FileStats.UntrackedEntry
-	(*proposals.ProposalTrailer)(nil),            // 147: vrooli.git_control_tower.v1.proposals.ProposalTrailer
+	(*shared.ProposalTrailer)(nil),               // 147: vrooli.git_control_tower.v1.shared.ProposalTrailer
 }
 var file_git_control_tower_v1_repo_repo_proto_depIdxs = []int32{
 	0,   // 0: vrooli.git_control_tower.v1.repo.ListRepositoriesResponse.repos:type_name -> vrooli.git_control_tower.v1.repo.RepoRecord
 	0,   // 1: vrooli.git_control_tower.v1.repo.GetActiveRepositoryResponse.repo:type_name -> vrooli.git_control_tower.v1.repo.RepoRecord
 	6,   // 2: vrooli.git_control_tower.v1.repo.RepoHistoryEntry.checks:type_name -> vrooli.git_control_tower.v1.repo.CommitCheckRun
-	147, // 3: vrooli.git_control_tower.v1.repo.RepoHistoryEntry.trailers:type_name -> vrooli.git_control_tower.v1.proposals.ProposalTrailer
+	147, // 3: vrooli.git_control_tower.v1.repo.RepoHistoryEntry.trailers:type_name -> vrooli.git_control_tower.v1.shared.ProposalTrailer
 	7,   // 4: vrooli.git_control_tower.v1.repo.GetRepoHistoryResponse.entries:type_name -> vrooli.git_control_tower.v1.repo.RepoHistoryEntry
 	10,  // 5: vrooli.git_control_tower.v1.repo.GetApprovedChangesResponse.files:type_name -> vrooli.git_control_tower.v1.repo.ApprovedChangeFile
 	13,  // 6: vrooli.git_control_tower.v1.repo.ProvenanceRunGroup.files:type_name -> vrooli.git_control_tower.v1.repo.ProvenanceFile

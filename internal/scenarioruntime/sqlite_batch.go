@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/vrooli/vrooli/internal/sqliteutil"
 	"github.com/vrooli/vrooli/internal/values"
 )
 
@@ -19,7 +20,7 @@ const batchIDChunkSize = 500
 func (s *SQLiteStore) GetInstances(ctx context.Context, instanceIDs []string) (map[string]Instance, error) {
 	out := make(map[string]Instance, len(instanceIDs))
 	for _, chunk := range chunkIDs(values.UniqueStringsOrdered(instanceIDs), batchIDChunkSize) {
-		query := instanceSelectSQL + ` WHERE instance_id IN (` + placeholders(len(chunk)) + `)`
+		query := instanceSelectSQL + ` WHERE instance_id IN (` + sqliteutil.Placeholders(len(chunk)) + `)`
 		rows, err := s.db.QueryContext(ctx, query, idArgs(chunk)...)
 		if err != nil {
 			return nil, fmt.Errorf("get runtime instances: %w", err)
@@ -45,7 +46,7 @@ func (s *SQLiteStore) GetInstances(ctx context.Context, instanceIDs []string) (m
 func (s *SQLiteStore) ListProcessRefsForInstances(ctx context.Context, instanceIDs []string) (map[string][]ProcessRef, error) {
 	out := make(map[string][]ProcessRef, len(instanceIDs))
 	for _, chunk := range chunkIDs(values.UniqueStringsOrdered(instanceIDs), batchIDChunkSize) {
-		query := processRefSelectSQL + ` WHERE instance_id IN (` + placeholders(len(chunk)) + `) ORDER BY started_at ASC, ref_id ASC`
+		query := processRefSelectSQL + ` WHERE instance_id IN (` + sqliteutil.Placeholders(len(chunk)) + `) ORDER BY started_at ASC, ref_id ASC`
 		rows, err := s.db.QueryContext(ctx, query, idArgs(chunk)...)
 		if err != nil {
 			return nil, fmt.Errorf("list runtime process refs: %w", err)
@@ -73,7 +74,7 @@ func (s *SQLiteStore) GetHealthSnapshots(ctx context.Context, instanceIDs []stri
 		query := `
 SELECT instance_id, scenario, build_identity, runtime_release_id, runtime_release_operation_id, start_operation_id, status, readiness, checked_at, latency_ms, error, response_json, schema_valid
 FROM runtime_health_snapshots
-WHERE instance_id IN (` + placeholders(len(chunk)) + `)`
+WHERE instance_id IN (` + sqliteutil.Placeholders(len(chunk)) + `)`
 		rows, err := s.db.QueryContext(ctx, query, idArgs(chunk)...)
 		if err != nil {
 			return nil, fmt.Errorf("get health snapshots: %w", err)

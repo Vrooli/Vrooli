@@ -18,12 +18,12 @@ func TestInstallAppArmorProfileAtUsesFixedFilePolicy(t *testing.T) {
 	for _, id := range []string{string(apparmorprofiles.BubblewrapUserns), string(apparmorprofiles.WorkspaceSandboxUserns)} {
 		t.Run(id, func(t *testing.T) {
 			dir := t.TempDir()
-			if err := os.Chmod(dir, 0755); err != nil {
+			if err := os.Chmod(dir, 0o755); err != nil {
 				t.Fatal(err)
 			}
 			profile, _ := apparmorprofiles.Lookup(id)
 			if id == string(apparmorprofiles.BubblewrapUserns) {
-				if err := os.WriteFile(filepath.Join(dir, filepath.Base(profile.Path)), []byte(profile.Content), 0644); err != nil {
+				if err := os.WriteFile(filepath.Join(dir, filepath.Base(profile.Path)), []byte(profile.Content), 0o644); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -34,7 +34,7 @@ func TestInstallAppArmorProfileAtUsesFixedFilePolicy(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if info.Mode().Perm() != 0644 {
+			if info.Mode().Perm() != 0o644 {
 				t.Fatalf("mode=%o", info.Mode().Perm())
 			}
 			content, err := os.ReadFile(filepath.Join(dir, filepath.Base(profile.Path)))
@@ -49,10 +49,10 @@ func TestInstallAppArmorProfileAtRejectsUnsafeParentAndTargets(t *testing.T) {
 	profile, _ := apparmorprofiles.Lookup(string(apparmorprofiles.WorkspaceSandboxUserns))
 	base := t.TempDir()
 	unsafe := filepath.Join(base, "unsafe")
-	if err := os.Mkdir(unsafe, 0777); err != nil {
+	if err := os.Mkdir(unsafe, 0o777); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(unsafe, 0777); err != nil {
+	if err := os.Chmod(unsafe, 0o777); err != nil {
 		t.Fatal(err)
 	}
 	if err := installAppArmorProfileAt(unsafe, profile, uint32(os.Getuid())); err == nil {
@@ -63,7 +63,7 @@ func TestInstallAppArmorProfileAtRejectsUnsafeParentAndTargets(t *testing.T) {
 	}
 
 	real := filepath.Join(base, "real")
-	if err := os.Mkdir(real, 0755); err != nil {
+	if err := os.Mkdir(real, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	link := filepath.Join(base, "parent-link")
@@ -84,7 +84,7 @@ func TestInstallAppArmorProfileAtRejectsUnsafeParentAndTargets(t *testing.T) {
 	if err := os.Remove(target); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Mkdir(target, 0755); err != nil {
+	if err := os.Mkdir(target, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := installAppArmorProfileAt(real, profile, uint32(os.Getuid())); err == nil {
@@ -93,10 +93,10 @@ func TestInstallAppArmorProfileAtRejectsUnsafeParentAndTargets(t *testing.T) {
 	if err := os.Remove(target); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(target, []byte("unsafe mode"), 0666); err != nil {
+	if err := os.WriteFile(target, []byte("unsafe mode"), 0o666); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(target, 0666); err != nil {
+	if err := os.Chmod(target, 0o666); err != nil {
 		t.Fatal(err)
 	}
 	if err := installAppArmorProfileAt(real, profile, uint32(os.Getuid())); err == nil {
@@ -109,11 +109,11 @@ func TestBubblewrapRefusesDifferentContentWorkspaceReplacesManagedFile(t *testin
 		t.Run(id, func(t *testing.T) {
 			profile, _ := apparmorprofiles.Lookup(id)
 			dir := t.TempDir()
-			if err := os.Chmod(dir, 0755); err != nil {
+			if err := os.Chmod(dir, 0o755); err != nil {
 				t.Fatal(err)
 			}
 			target := filepath.Join(dir, filepath.Base(profile.Path))
-			if err := os.WriteFile(target, []byte("different"), 0644); err != nil {
+			if err := os.WriteFile(target, []byte("different"), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			err := installAppArmorProfileAt(dir, profile, uint32(os.Getuid()))
@@ -171,11 +171,11 @@ func TestInstallAndLoadAppArmorProfileReportsReloadFailureAfterWrite(t *testing.
 func TestResolveAppArmorParserRejectsPathLookupCandidates(t *testing.T) {
 	dir := t.TempDir()
 	pathParser := filepath.Join(dir, "trusted-apparmor-parser")
-	if err := os.WriteFile(pathParser, []byte("parser"), 0755); err != nil {
+	if err := os.WriteFile(pathParser, []byte("parser"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	pathParser = filepath.Join(dir, "apparmor_parser")
-	if err := os.WriteFile(pathParser, []byte("untrusted PATH parser"), 0755); err != nil {
+	if err := os.WriteFile(pathParser, []byte("untrusted PATH parser"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir)

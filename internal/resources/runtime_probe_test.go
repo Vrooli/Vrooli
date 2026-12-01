@@ -57,10 +57,10 @@ func TestRuntimeProbeRejectsExecutableInputAndPreservesReceipts(t *testing.T) {
 		}
 	}
 	path := filepath.Join(t.TempDir(), "receipt.json")
-	if err := writeRuntimeProbeJSON(path, map[string]string{"status": "original"}); err != nil {
+	if err := storeRuntimeProbe(path, map[string]string{"status": "original"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeRuntimeProbeJSON(path, map[string]string{"status": "replacement"}); err == nil {
+	if err := storeRuntimeProbe(path, map[string]string{"status": "replacement"}); err == nil {
 		t.Fatal("existing receipt overwritten")
 	}
 	bytes, err := os.ReadFile(path)

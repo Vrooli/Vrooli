@@ -198,7 +198,7 @@ func TestAcquisitionPreferenceUsesControllerOperatorState(t *testing.T) {
 	controller := NewController(root, t.TempDir())
 	controller.operatorState = state
 
-	facts := controller.acquisitionFactsWithOperatorPreference(context.Background(), binaryfetch.Facts{"os": "linux"})
+	facts := controller.AcquisitionFactsWithOperatorPreference(context.Background(), binaryfetch.Facts{"os": "linux"})
 	if got := facts[binaryfetch.FactOperatorAccelPreference]; got != operatorstate.AccelPreferenceForceCPU {
 		t.Fatalf("operator preference fact = %v, want %q", got, operatorstate.AccelPreferenceForceCPU)
 	}
@@ -209,15 +209,24 @@ func TestCheckFactDriftNamesBothFactSetsAndTheRemediation(t *testing.T) {
 	// Given an artifact staged on a host with no CUDA device
 	path := stagedFactsArtifact(t)
 	installFacts := binaryfetch.Facts{"os": "linux", "arch": "amd64", "accel.backends": "cpu"}
-	cpuTarget := binaryfetch.AcquisitionTarget{ArtifactSHA256: strings.Repeat("a", 64)}
-	if err := writeInstallFacts(path, "reranker", installFacts, cpuTarget, resourcedeployment.ServiceArtifact{}, time.Now()); err != nil {
+	staged, err := binaryfetch.FileDigestContext(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cpuTarget := binaryfetch.AcquisitionTarget{ArtifactSHA256: staged, Layout: "file"}
+	verified, err := verifyManagedServiceTargetArtifact(t.Context(), path, resourcedeployment.ServiceArtifact{}, cpuTarget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writeInstallFacts(path, "reranker", installFacts, cpuTarget, resourcedeployment.ServiceArtifact{}, verified, time.Now()); err != nil {
 		t.Fatalf("writeInstallFacts: %v", err)
 	}
 
 	// When the host later reports CUDA and the resolver selects the GPU target
 	currentFacts := binaryfetch.Facts{"os": "linux", "arch": "amd64", "accel.backends": "cuda,cpu", "accel.cuda_compute": "8.9"}
-	gpuTarget := binaryfetch.AcquisitionTarget{ArtifactSHA256: strings.Repeat("b", 64)}
-	err := checkFactDrift(path, "reranker", currentFacts, gpuTarget)
+	gpuTarget := binaryfetch.AcquisitionTarget{When: map[string]string{"accel.cuda_compute": ">=8.9"}, ArtifactSHA256: strings.Repeat("b", 64), Layout: "file"}
+	acquisition := binaryfetch.Acquisition{Targets: []binaryfetch.AcquisitionTarget{gpuTarget, cpuTarget}}
+	err = checkFactDrift(t.Context(), path, "reranker", acquisition, currentFacts, gpuTarget)
 
 	// Then it is fact drift, not a corrupt artifact
 	if !errors.Is(err, ErrFactDrift) {
@@ -245,6 +254,20 @@ func TestCheckFactDriftNamesBothFactSetsAndTheRemediation(t *testing.T) {
 	if !strings.Contains(message, drift.Remediation()) {
 		t.Fatalf("message = %q, want it to contain the remediation command", message)
 	}
+
+	// Corruption and true host drift may coexist. The byte failure is the
+	// first useful diagnosis when the old artifact is no longer intact.
+	if err := os.WriteFile(path, []byte("altered after staging"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkFactDrift(t.Context(), path, "reranker", acquisition, currentFacts, gpuTarget); err != nil {
+		t.Fatalf("changed bytes were reported as intact host drift: %v", err)
+	}
+	artifact := resourcedeployment.ServiceArtifact{Path: "runtime", Version: "1.0.0", Layout: "file", SHA256: gpuTarget.ArtifactSHA256}
+	var mismatch *ArtifactMismatchError
+	if err := verifyStagedServiceArtifact(t.Context(), "reranker", path, artifact); !errors.As(err, &mismatch) || mismatch.Cause != MismatchBytesChanged {
+		t.Fatalf("altered artifact diagnosis = %v, want changed bytes", err)
+	}
 }
 
 // Scenario: unchanged facts are not drift, so a digest mismatch stays a digest
@@ -254,15 +277,43 @@ func TestCheckFactDriftIgnoresAnUnchangedHost(t *testing.T) {
 	path := stagedFactsArtifact(t)
 	facts := binaryfetch.Facts{"os": "linux", "arch": "amd64", "accel.backends": "cuda,cpu"}
 	target := binaryfetch.AcquisitionTarget{ArtifactSHA256: strings.Repeat("c", 64)}
-	if err := writeInstallFacts(path, "reranker", facts, target, resourcedeployment.ServiceArtifact{}, time.Now()); err != nil {
+	if err := writeInstallFacts(path, "reranker", facts, target, resourcedeployment.ServiceArtifact{}, verifiedStageDigest{}, time.Now()); err != nil {
 		t.Fatalf("writeInstallFacts: %v", err)
 	}
 
 	// When the resolver selects the same target on the same host
 	// Then there is no drift, and a corrupt file will surface as a checksum
 	// mismatch through the existing path
-	if err := checkFactDrift(path, "reranker", facts, target); err != nil {
+	if err := checkFactDrift(t.Context(), path, "reranker", binaryfetch.Acquisition{}, facts, target); err != nil {
 		t.Fatalf("checkFactDrift() = %v, want nil for an unchanged host", err)
+	}
+}
+
+func TestCheckFactDriftDoesNotBlameUnrelatedAcceleratorChange(t *testing.T) {
+	path := stagedFactsArtifact(t)
+	previous := binaryfetch.Facts{"os": "linux", "arch": "amd64", "accel.backend": "rocm"}
+	current := binaryfetch.Facts{"os": "linux", "arch": "amd64", "accel.backend": "cuda"}
+	staged, err := binaryfetch.FileDigestContext(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldTarget := binaryfetch.AcquisitionTarget{ArtifactSHA256: staged, Layout: "file"}
+	verified, err := verifyManagedServiceTargetArtifact(t.Context(), path, resourcedeployment.ServiceArtifact{}, oldTarget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writeInstallFacts(path, "kale-tts", previous, oldTarget, resourcedeployment.ServiceArtifact{}, verified, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	cpu := binaryfetch.AcquisitionTarget{When: map[string]string{"os": "linux", "arch": "amd64"}, ArtifactSHA256: strings.Repeat("c", 64), Layout: "file"}
+	acquisition := binaryfetch.Acquisition{Targets: []binaryfetch.AcquisitionTarget{cpu}}
+	if err := checkFactDrift(t.Context(), path, "kale-tts", acquisition, current, cpu); err != nil {
+		t.Fatalf("CPU manifest update was attributed to an unrelated accelerator change: %v", err)
+	}
+	artifact := resourcedeployment.ServiceArtifact{Path: "runtime", Version: "1.0.0", Layout: "file", SHA256: cpu.ArtifactSHA256}
+	var mismatch *ArtifactMismatchError
+	if err := verifyStagedServiceArtifact(t.Context(), "kale-tts", path, artifact); !errors.As(err, &mismatch) || mismatch.Cause != MismatchDeclarationMoved {
+		t.Fatalf("CPU revision diagnosis = %v, want declaration moved", err)
 	}
 }
 
@@ -275,7 +326,7 @@ func TestCheckFactDriftTreatsAMissingRecordAsNoEvidence(t *testing.T) {
 	path := stagedFactsArtifact(t)
 
 	// When the drift check runs against a different target
-	err := checkFactDrift(path, "reranker", binaryfetch.Facts{"os": "linux"}, binaryfetch.AcquisitionTarget{ArtifactSHA256: strings.Repeat("d", 64)})
+	err := checkFactDrift(t.Context(), path, "reranker", binaryfetch.Acquisition{}, binaryfetch.Facts{"os": "linux"}, binaryfetch.AcquisitionTarget{ArtifactSHA256: strings.Repeat("d", 64)})
 	// Then nothing is claimed
 	if err != nil {
 		t.Fatalf("checkFactDrift() = %v, want nil when there is no record to compare against", err)
@@ -288,7 +339,7 @@ func TestInstallFactsRoundTripBesideTheArtifact(t *testing.T) {
 	path := stagedFactsArtifact(t)
 	facts := binaryfetch.Facts{"os": "linux", "arch": "amd64", "accel.cuda_compute": "8.9"}
 	target := binaryfetch.AcquisitionTarget{ArtifactSHA256: strings.Repeat("e", 64), Layout: "file"}
-	if err := writeInstallFacts(path, "whisper", facts, target, resourcedeployment.ServiceArtifact{Version: "1.9.2"}, time.Now()); err != nil {
+	if err := writeInstallFacts(path, "whisper", facts, target, resourcedeployment.ServiceArtifact{Version: "1.9.2"}, verifiedStageDigest{}, time.Now()); err != nil {
 		t.Fatalf("writeInstallFacts: %v", err)
 	}
 

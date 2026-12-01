@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -280,6 +281,11 @@ func TestManagedServiceSupervisorEscalatesAfterShutdownDeadline(t *testing.T) {
 func TestManagedServiceFixtureProcess(t *testing.T) {
 	if os.Getenv("VROOLI_MANAGED_SERVICE_FIXTURE") != "1" {
 		return
+	}
+	if marker := os.Getenv("VROOLI_MANAGED_SERVICE_FIXTURE_EXECUTED"); marker != "" {
+		if err := os.WriteFile(marker, []byte(strconv.Itoa(os.Getpid())), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if os.Getenv("VROOLI_MANAGED_SERVICE_FIXTURE_INTERRUPT") == "1" {
 		interrupts := make(chan os.Signal, 1)

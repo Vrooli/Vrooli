@@ -10,10 +10,11 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"errors"
-	"golang.org/x/sys/unix"
 	"math/big"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 func testKernelCertificate(t *testing.T) *x509.Certificate {
@@ -33,6 +34,7 @@ func testKernelCertificate(t *testing.T) *x509.Certificate {
 	}
 	return cert
 }
+
 func TestKernelTrustRequiresCryptoAndRevocation(t *testing.T) {
 	cert := testKernelCertificate(t)
 	listing := []byte("00000010 I------ 1 perm 1f030000 0 0 keyring .secondary_trusted_keys: 1\n00000011 I------ 1 perm 1f030000 0 0 keyring .blacklist: empty\n")
@@ -95,6 +97,7 @@ func TestKernelTrustRequiresCryptoAndRevocation(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 }
+
 func TestTrustedRingIdentityAmbiguity(t *testing.T) {
 	line := "10 I------ 1 perm 1f030000 0 0 keyring .secondary_trusted_keys: 1\n"
 	if _, e := trustedRingSerials(line + line); e == nil {
@@ -105,6 +108,7 @@ func TestTrustedRingIdentityAmbiguity(t *testing.T) {
 		t.Fatal(got, e)
 	}
 }
+
 func TestKernelVerificationRejectsMalformedInputs(t *testing.T) {
 	if e := kernelVerifyRSASHA256(1, nil, nil); e == nil {
 		t.Fatal("empty verification input accepted")

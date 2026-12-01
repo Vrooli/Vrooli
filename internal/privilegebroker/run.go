@@ -7,10 +7,14 @@ import (
 	"io"
 	"os/signal"
 	"time"
+
+	"github.com/vrooli/vrooli/internal/buildinfo"
+	"github.com/vrooli/vrooli/internal/hostreboot"
 )
 
 const (
-	runParameterA = 2
+	runParameterA            = 2
+	rebootPrepareLeadDefault = 10 * time.Minute
 )
 
 // RunServiceCommand is intentionally an internal entry point invoked only by
@@ -27,10 +31,15 @@ func RunServiceCommand(args []string, stdout, stderr io.Writer) int {
 	socketGID := flags.Int("socket-gid", -1, "")
 	auditPath := flags.String("audit-path", defaultAuditPath, "")
 	runtimeHomeRoot := flags.String("runtime-home-root", "", "")
+	rebootPrepareLead := flags.Duration("reboot-prepare-lead", rebootPrepareLeadDefault, "host reboot preparation lead")
 	if err := flags.Parse(args[1:]); err != nil || flags.NArg() != 0 || *allowedUID > uint(^uint32(0)) {
 		if err == nil {
 			fmt.Fprintln(stderr, "valid --allowed-uid is required")
 		}
+		return runParameterA
+	}
+	if *rebootPrepareLead < time.Minute || *rebootPrepareLead > 30*time.Minute {
+		fmt.Fprintln(stderr, "host reboot preparation lead must be between 1 and 30 minutes")
 		return runParameterA
 	}
 	runtimeRepair := executeRuntimeHomeRepair
@@ -44,7 +53,17 @@ func RunServiceCommand(args []string, stdout, stderr io.Writer) int {
 	if admissionErr != nil {
 		fmt.Fprintln(stderr, "local-service admission unavailable:", admissionErr)
 	}
-	b, err := New(Config{SocketPath: *socket, AllowedUID: uint32(*allowedUID), SocketGID: *socketGID, AuditPath: *auditPath, RuntimeHomeRepair: runtimeRepair, LocalAdmission: admission})
+	// The installed executable serves from a root-owned directory outside
+	// the checkout. Reboot participants must use the build's pinned layout.
+	var reboot *hostreboot.Coordinator
+	rebootErr := buildinfo.PinCompiledRuntimeHome()
+	if rebootErr == nil {
+		reboot, rebootErr = installedHostReboot(OSExecutor{}, uint32(*allowedUID))
+	}
+	if rebootErr != nil {
+		fmt.Fprintln(stderr, "host reboot coordinator unavailable:", rebootErr)
+	}
+	b, err := New(Config{HostReboot: reboot, RebootPrepareLead: *rebootPrepareLead, SocketPath: *socket, AllowedUID: uint32(*allowedUID), SocketGID: *socketGID, AuditPath: *auditPath, RuntimeHomeRepair: runtimeRepair, LocalAdmission: admission})
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
@@ -67,6 +86,29 @@ func RunServiceCommand(args []string, stdout, stderr io.Writer) int {
 						}
 						b.audit(uint32(*allowedUID), request, result)
 					}
+				}
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+				}
+			}
+		}()
+	}
+	if reboot != nil {
+		go func() {
+			ticker := time.NewTicker(rebootPollInterval)
+			defer ticker.Stop()
+			var previousError string
+			for {
+				operation, cancel := context.WithTimeout(ctx, *rebootPrepareLead+2*time.Minute)
+				err := reboot.Reconcile(operation, time.Now())
+				cancel()
+				if err != nil && err.Error() != previousError {
+					fmt.Fprintln(stderr, "host reboot reconciliation:", err)
+					previousError = err.Error()
+				} else if err == nil {
+					previousError = ""
 				}
 				select {
 				case <-ctx.Done():

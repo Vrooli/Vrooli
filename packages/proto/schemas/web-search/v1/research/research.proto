@@ -45,6 +45,9 @@ service ResearchService {
   rpc GetCaptureStatus(GetCaptureStatusRequest) returns (GetCaptureStatusResponse);
   rpc GetEvidenceReceipt(GetEvidenceReceiptRequest) returns (GetEvidenceReceiptResponse);
   rpc GetEvidencePassage(GetEvidencePassageRequest) returns (GetEvidencePassageResponse);
+  // PinSourcePassages observes one caller-selected public source and pins a
+  // bounded excerpt, optionally at an HTML fragment locator.
+  rpc PinSourcePassages(PinSourcePassagesRequest) returns (PinSourcePassagesResponse);
   rpc GetEvidenceAssessment(GetEvidenceAssessmentRequest) returns (GetEvidenceAssessmentResponse);
   rpc GetMethodRelease(GetMethodReleaseRequest) returns (GetMethodReleaseResponse);
   rpc PromoteMethod(PromoteMethodRequest) returns (PromoteMethodResponse);
@@ -233,6 +236,45 @@ message GetEvidencePassageResponse {
   int32 end_byte = 4;
   string content = 5;
   string content_sha256 = 6;
+}
+
+message PinSourcePassagesRequest {
+  // Supply the exact URL for the intended version. A fragment selects its HTML
+  // element by id. Without one, the passage comes from the opening text.
+  string url = 1;
+  // Maximum excerpt bytes (1..16384). Zero uses the 4096-byte default.
+  int32 max_passage_bytes = 2;
+}
+
+enum SourceAccessStatus {
+  SOURCE_ACCESS_STATUS_UNSPECIFIED = 0;
+  SOURCE_ACCESS_STATUS_READABLE = 1;
+  SOURCE_ACCESS_STATUS_PDF_ONLY = 2;
+  SOURCE_ACCESS_STATUS_ACCESS_RESTRICTED = 3;
+  SOURCE_ACCESS_STATUS_UNREACHABLE = 4;
+  SOURCE_ACCESS_STATUS_DESTINATION_BLOCKED = 5;
+  SOURCE_ACCESS_STATUS_UNSUPPORTED_CONTENT = 6;
+  SOURCE_ACCESS_STATUS_CONTENT_TOO_LARGE = 7;
+  SOURCE_ACCESS_STATUS_LOCATOR_UNAVAILABLE = 8;
+  SOURCE_ACCESS_STATUS_EMPTY_CONTENT = 9;
+}
+
+message PinSourcePassagesResponse {
+  SourceAccessStatus access_status = 1;
+  string requested_url = 2;
+  // The final URL whose HTTP response was received, without a fragment. Empty
+  // if there was no response. Redirects are recorded on the receipt.
+  string fetched_url = 3;
+  // Decoded HTML id selected by the caller's URL fragment, when supplied.
+  string locator = 4;
+  // content_sha256 identifies the whole retained extracted text. On access
+  // failure, a metadata-only receipt can carry a failure code and no content.
+  GetEvidenceReceiptResponse receipt = 5;
+  repeated GetEvidencePassageResponse passages = 6;
+  // True when the passage is shorter than the selected element or opening text
+  // because of the excerpt limit. The full extracted text stays on the receipt.
+  bool passage_truncated = 7;
+  int32 http_status = 8;
 }
 
 message GetEvidenceAssessmentRequest {

@@ -21,6 +21,7 @@ import (
 
 	"github.com/vrooli/vrooli/internal/artifactlease"
 	"github.com/vrooli/vrooli/internal/artifactledger"
+	"github.com/vrooli/vrooli/internal/artifactlock"
 
 	"github.com/vrooli/cli-core/cliutil"
 	repocontract "github.com/vrooli/repo-contract-go"
@@ -34,7 +35,26 @@ const (
 	cliBuildGroupProbe   = 25 * time.Millisecond
 )
 
+// install builds and installs one CLI, at most once at a time per CLI.
+//
+// Every stale invocation of a CLI asks for its rebuild, and a burst of them
+// (an autoheal poll, a lifecycle fan-out, three agents running the same
+// resource CLI) used to start the same compile once per caller, each holding
+// a RAM claim. The first caller builds; later callers queue on the lock held
+// for the CLI, and when the installed binary changed while they waited they
+// accept it instead of compiling it again.
 func (m *Manager) install(ctx context.Context, item InstallableCLI) error {
+	before := installedBinaryStamp(m.InstalledBinaryPath(item))
+	unlock, err := m.lockInstall(ctx, item)
+	if err != nil {
+		return fmt.Errorf("wait for concurrent %s CLI %q install: %w", item.Kind, item.Name, err)
+	}
+	defer unlock()
+	if installedBinaryStamp(m.InstalledBinaryPath(item)) != before {
+		if current, currentErr := m.installedBinaryCurrent(item); currentErr == nil && current {
+			return m.recordInstalledCLI(item)
+		}
+	}
 	installer := m.Installer
 	if installer == nil {
 		installer = GoInstaller{}
@@ -94,6 +114,28 @@ func (m *Manager) install(ctx context.Context, item InstallableCLI) error {
 		}
 	}
 	return m.recordInstalledCLI(item)
+}
+
+// lockInstall serializes installs of one CLI across processes. The lock is a
+// plain per-CLI file lock, not the capacity admission lock, so waiting here
+// holds no capacity claim and blocks nobody else's admission.
+func (m *Manager) lockInstall(ctx context.Context, item InstallableCLI) (func(), error) {
+	stateRoot, err := repocontract.RuntimeHomeEntryPath(m.Home, repocontract.HomeKeyState)
+	if err != nil {
+		return nil, err
+	}
+	path := filepath.Join(stateRoot, "locks", "cli-install-"+string(item.Kind)+"-"+item.Name+".lock")
+	return artifactlock.AcquireWithPathContext(ctx, "cli-install:"+path, func(string) (string, error) { return path, nil })
+}
+
+// installedBinaryStamp identifies the bytes installed at path without reading
+// them. An absent binary has the zero stamp.
+func installedBinaryStamp(path string) string {
+	info, err := os.Stat(path)
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%d:%d", info.ModTime().UnixNano(), info.Size())
 }
 
 func (m *Manager) recordInstalledCLI(item InstallableCLI) error {

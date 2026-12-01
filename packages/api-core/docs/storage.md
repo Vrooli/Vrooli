@@ -12,6 +12,25 @@ than appending DSN text. `JournalSizeLimitBytes` sets a positive retained journa
 or WAL limit after a reset; zero preserves the existing SQLite default. This
 does not bound the WAL while readers prevent a checkpoint.
 
+## SQLite file maintenance
+
+Declare the main file and both SQLite sidecars in the scenario's storage entries.
+The main file declares `sqlite_maintenance` once. Use `reuse` with a byte budget
+for workloads that benefit from keeping unused pages, `incremental` for
+routinely pruned data, or `external` for upstream-managed or read-only files.
+Keep WAL and shared-memory files under SQLite's control.
+
+An incremental owner calls `retention/sqlitemaintenance.Initialize` before
+creating tables, then calls `Maintain` from its retention loop. Row retention stays
+with the owning domain. Measure main-file bytes and WAL bytes and distinguish
+a busy checkpoint from completed filesystem reclamation.
+
+Existing files need an owner-controlled migration to enable incremental mode.
+Before a rewrite, prove that callers can preserve durable row identity, secure
+a restorable backup, check scratch capacity, and drain competing work. A live
+retention tick uses bounded incremental maintenance and can defer a blocked
+checkpoint. It must not assume authority to rewrite an existing database.
+
 ## Architecture Boundaries
 
 1. `Resolver`

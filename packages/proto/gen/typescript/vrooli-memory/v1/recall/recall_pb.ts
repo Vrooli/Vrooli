@@ -6,13 +6,17 @@ import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegen
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Degradation } from "../../../source-ledger/v1/shared/degradation_pb";
 import { file_source_ledger_v1_shared_degradation } from "../../../source-ledger/v1/shared/degradation_pb";
+import type { SourceReference, TrustState } from "../../../source-ledger/v1/shared/provenance_pb";
+import { file_source_ledger_v1_shared_provenance } from "../../../source-ledger/v1/shared/provenance_pb";
+import type { QueryResponse } from "../../../search-hub/v1/routing/routing_pb";
+import { file_search_hub_v1_routing_routing } from "../../../search-hub/v1/routing/routing_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file vrooli-memory/v1/recall/recall.proto.
  */
 export const file_vrooli_memory_v1_recall_recall: GenFile = /*@__PURE__*/
-  fileDesc("CiR2cm9vbGktbWVtb3J5L3YxL3JlY2FsbC9yZWNhbGwucHJvdG8SHnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbCLBAwoJUmVjYWxsSGl0EhAKCGVudHJ5X2lkGAEgASgJEhAKCGZhY2V0X2lkGAIgASgJEgwKBHRleHQYAyABKAkSDQoFc2NvcmUYBCABKAESDQoFZGVwdGgYBSABKAUSDwoHbm9kZV9pZBgGIAEoCRIPCgdzdW1tYXJ5GAcgASgIEgwKBHNwYW4YCCABKAUSDQoFc2NvcGUYECABKAkSFAoMY2F0ZWdvcnlfaWRzGBEgAygJEhAKCGV2aWRlbmNlGBIgASgJEhQKDHJvdXRpbmdfaGludBgTIAEoCRIQCghhY3Rvcl9pZBgUIAEoCRIOCgZydW5faWQYFSABKAkSFgoOc291cmNlX3J1bnRpbWUYFiABKAkSEQoJc3VwcG9ydGVkGAkgASgFEhQKDGNvbnRyYWRpY3RlZBgKIAEoBRISCgpjcmVhdGVkX2F0GAsgASgJEh4KEWV2aWRlbmNlX3JlbGlhYmxlGAwgASgISACIAQESEwoLY29udGV4dF9rZXkYDSABKAkSEQoJb3BlcmF0aW9uGA4gASgJEhIKCnByb3ZlbmFuY2UYDyABKAlCFAoSX2V2aWRlbmNlX3JlbGlhYmxlIk4KDVJlY2FsbFJlcXVlc3QSDQoFcXVlcnkYASABKAkSDQoFbGltaXQYAiABKAUSDQoFc2NvcGUYAyABKAkSEAoIY2F0ZWdvcnkYBCABKAkijAEKDlJlY2FsbFJlc3BvbnNlEjcKBGhpdHMYASADKAsyKS52cm9vbGkudnJvb2xpX21lbW9yeS52MS5yZWNhbGwuUmVjYWxsSGl0EkEKDGRlZ3JhZGF0aW9ucxgCIAMoCzIrLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNoYXJlZC5EZWdyYWRhdGlvbiIxCgtXYWtlUmVxdWVzdBITCgtsaW5lX2J1ZGdldBgBIAEoBRINCgVzY29wZRgCIAEoCSJZCgxXYWtlUmVzcG9uc2USNwoEaGl0cxgBIAMoCzIpLnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbC5SZWNhbGxIaXQSEAoIb3ZlcmZsb3cYAiABKAgiLQoLWm9vbVJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCRINCgVzY29wZRgCIAEoCSJPCgxab29tUmVzcG9uc2USPwoMY29uc3RpdHVlbnRzGAEgAygLMikudnJvb2xpLnZyb29saV9tZW1vcnkudjEucmVjYWxsLlJlY2FsbEhpdCI7ChhMaXN0U2libGluZ0V2ZW50c1JlcXVlc3QSEAoIZW50cnlfaWQYASABKAkSDQoFc2NvcGUYAiABKAkiVwoZTGlzdFNpYmxpbmdFdmVudHNSZXNwb25zZRI6CgdlbnRyaWVzGAEgAygLMikudnJvb2xpLnZyb29saV9tZW1vcnkudjEucmVjYWxsLlJlY2FsbEhpdDLJAwoNUmVjYWxsU2VydmljZRJnCgZSZWNhbGwSLS52cm9vbGkudnJvb2xpX21lbW9yeS52MS5yZWNhbGwuUmVjYWxsUmVxdWVzdBouLnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbC5SZWNhbGxSZXNwb25zZRJhCgRXYWtlEisudnJvb2xpLnZyb29saV9tZW1vcnkudjEucmVjYWxsLldha2VSZXF1ZXN0GiwudnJvb2xpLnZyb29saV9tZW1vcnkudjEucmVjYWxsLldha2VSZXNwb25zZRJhCgRab29tEisudnJvb2xpLnZyb29saV9tZW1vcnkudjEucmVjYWxsLlpvb21SZXF1ZXN0GiwudnJvb2xpLnZyb29saV9tZW1vcnkudjEucmVjYWxsLlpvb21SZXNwb25zZRKIAQoRTGlzdFNpYmxpbmdFdmVudHMSOC52cm9vbGkudnJvb2xpX21lbW9yeS52MS5yZWNhbGwuTGlzdFNpYmxpbmdFdmVudHNSZXF1ZXN0GjkudnJvb2xpLnZyb29saV9tZW1vcnkudjEucmVjYWxsLkxpc3RTaWJsaW5nRXZlbnRzUmVzcG9uc2VCUlpQZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby92cm9vbGktbWVtb3J5L3YxL3JlY2FsbDtyZWNhbGxfdjFiBnByb3RvMw", [file_source_ledger_v1_shared_degradation]);
+  fileDesc("CiR2cm9vbGktbWVtb3J5L3YxL3JlY2FsbC9yZWNhbGwucHJvdG8SHnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbCLYBAoJUmVjYWxsSGl0EhAKCGVudHJ5X2lkGAEgASgJEhAKCGZhY2V0X2lkGAIgASgJEgwKBHRleHQYAyABKAkSDQoFc2NvcmUYBCABKAESDQoFZGVwdGgYBSABKAUSDwoHbm9kZV9pZBgGIAEoCRIPCgdzdW1tYXJ5GAcgASgIEgwKBHNwYW4YCCABKAUSDQoFc2NvcGUYECABKAkSFAoMY2F0ZWdvcnlfaWRzGBEgAygJEhAKCGV2aWRlbmNlGBIgASgJEhQKDHJvdXRpbmdfaGludBgTIAEoCRIQCghhY3Rvcl9pZBgUIAEoCRIOCgZydW5faWQYFSABKAkSFgoOc291cmNlX3J1bnRpbWUYFiABKAkSPwoGc291cmNlGBcgASgLMi8udnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2hhcmVkLlNvdXJjZVJlZmVyZW5jZRI5CgV0cnVzdBgYIAEoDjIqLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNoYXJlZC5UcnVzdFN0YXRlEhkKEWNpdGF0aW9uX25vZGVfaWRzGBkgAygJEhEKCXN1cHBvcnRlZBgJIAEoBRIUCgxjb250cmFkaWN0ZWQYCiABKAUSEgoKY3JlYXRlZF9hdBgLIAEoCRIeChFldmlkZW5jZV9yZWxpYWJsZRgMIAEoCEgAiAEBEhMKC2NvbnRleHRfa2V5GA0gASgJEhEKCW9wZXJhdGlvbhgOIAEoCRISCgpwcm92ZW5hbmNlGA8gASgJQhQKEl9ldmlkZW5jZV9yZWxpYWJsZSJ3Cg1SZWNhbGxSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEg0KBWxpbWl0GAIgASgFEg0KBXNjb3BlGAMgASgJEhAKCGNhdGVnb3J5GAQgASgJEicKH2luY2x1ZGVfc3Vic2NyaWJlcl9pbnRlbGxpZ2VuY2UYBSABKAgi2gEKDlJlY2FsbFJlc3BvbnNlEjcKBGhpdHMYASADKAsyKS52cm9vbGkudnJvb2xpX21lbW9yeS52MS5yZWNhbGwuUmVjYWxsSGl0EkEKDGRlZ3JhZGF0aW9ucxgCIAMoCzIrLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNoYXJlZC5EZWdyYWRhdGlvbhJMChdzdWJzY3JpYmVyX2ludGVsbGlnZW5jZRgDIAEoCzIrLnZyb29saS5zZWFyY2hfaHViLnYxLnJvdXRpbmcuUXVlcnlSZXNwb25zZSIxCgtXYWtlUmVxdWVzdBITCgtsaW5lX2J1ZGdldBgBIAEoBRINCgVzY29wZRgCIAEoCSKBAgoMV2FrZVJlc3BvbnNlEjcKBGhpdHMYASADKAsyKS52cm9vbGkudnJvb2xpX21lbW9yeS52MS5yZWNhbGwuUmVjYWxsSGl0EhAKCG92ZXJmbG93GAIgASgIEg8KB3JlZnVzZWQYAyABKAUSEgoKbGluZXNfdXNlZBgEIAEoBRISCgpjaGFyc191c2VkGAUgASgFEhQKDGJ1ZGdldF9saW5lcxgGIAEoBRIUCgxidWRnZXRfY2hhcnMYByABKAUSQQoMZGVncmFkYXRpb25zGAggAygLMisudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2hhcmVkLkRlZ3JhZGF0aW9uIi0KC1pvb21SZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSDQoFc2NvcGUYAiABKAkiTwoMWm9vbVJlc3BvbnNlEj8KDGNvbnN0aXR1ZW50cxgBIAMoCzIpLnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbC5SZWNhbGxIaXQiOwoYTGlzdFNpYmxpbmdFdmVudHNSZXF1ZXN0EhAKCGVudHJ5X2lkGAEgASgJEg0KBXNjb3BlGAIgASgJIlcKGUxpc3RTaWJsaW5nRXZlbnRzUmVzcG9uc2USOgoHZW50cmllcxgBIAMoCzIpLnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbC5SZWNhbGxIaXQyyQMKDVJlY2FsbFNlcnZpY2USZwoGUmVjYWxsEi0udnJvb2xpLnZyb29saV9tZW1vcnkudjEucmVjYWxsLlJlY2FsbFJlcXVlc3QaLi52cm9vbGkudnJvb2xpX21lbW9yeS52MS5yZWNhbGwuUmVjYWxsUmVzcG9uc2USYQoEV2FrZRIrLnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbC5XYWtlUmVxdWVzdBosLnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbC5XYWtlUmVzcG9uc2USYQoEWm9vbRIrLnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbC5ab29tUmVxdWVzdBosLnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbC5ab29tUmVzcG9uc2USiAEKEUxpc3RTaWJsaW5nRXZlbnRzEjgudnJvb2xpLnZyb29saV9tZW1vcnkudjEucmVjYWxsLkxpc3RTaWJsaW5nRXZlbnRzUmVxdWVzdBo5LnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbC5MaXN0U2libGluZ0V2ZW50c1Jlc3BvbnNlQlJaUGdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vdnJvb2xpLW1lbW9yeS92MS9yZWNhbGw7cmVjYWxsX3YxYgZwcm90bzM", [file_source_ledger_v1_shared_degradation, file_source_ledger_v1_shared_provenance, file_search_hub_v1_routing_routing]);
 
 /**
  * @generated from message vrooli.vrooli_memory.v1.recall.RecallHit
@@ -96,6 +100,21 @@ export type RecallHit = Message<"vrooli.vrooli_memory.v1.recall.RecallHit"> & {
   sourceRuntime: string;
 
   /**
+   * @generated from field: vrooli.source_ledger.v1.shared.SourceReference source = 23;
+   */
+  source?: SourceReference | undefined;
+
+  /**
+   * @generated from field: vrooli.source_ledger.v1.shared.TrustState trust = 24;
+   */
+  trust: TrustState;
+
+  /**
+   * @generated from field: repeated string citation_node_ids = 25;
+   */
+  citationNodeIds: string[];
+
+  /**
    * @generated from field: int32 supported = 9;
    */
   supported: number;
@@ -163,6 +182,14 @@ export type RecallRequest = Message<"vrooli.vrooli_memory.v1.recall.RecallReques
    * @generated from field: string category = 4;
    */
   category: string;
+
+  /**
+   * Explicit one-time query of the subscriber provider. Only the query and
+   * limit reach Search Hub. A dedicated subscriber credential is required.
+   *
+   * @generated from field: bool include_subscriber_intelligence = 5;
+   */
+  includeSubscriberIntelligence: boolean;
 };
 
 /**
@@ -185,6 +212,13 @@ export type RecallResponse = Message<"vrooli.vrooli_memory.v1.recall.RecallRespo
    * @generated from field: repeated vrooli.source_ledger.v1.shared.Degradation degradations = 2;
    */
   degradations: Degradation[];
+
+  /**
+   * On-demand provider evidence and coverage. This material is ephemeral.
+   *
+   * @generated from field: vrooli.search_hub.v1.routing.QueryResponse subscriber_intelligence = 3;
+   */
+  subscriberIntelligence?: QueryResponse | undefined;
 };
 
 /**
@@ -231,6 +265,36 @@ export type WakeResponse = Message<"vrooli.vrooli_memory.v1.recall.WakeResponse"
    * @generated from field: bool overflow = 2;
    */
   overflow: boolean;
+
+  /**
+   * @generated from field: int32 refused = 3;
+   */
+  refused: number;
+
+  /**
+   * @generated from field: int32 lines_used = 4;
+   */
+  linesUsed: number;
+
+  /**
+   * @generated from field: int32 chars_used = 5;
+   */
+  charsUsed: number;
+
+  /**
+   * @generated from field: int32 budget_lines = 6;
+   */
+  budgetLines: number;
+
+  /**
+   * @generated from field: int32 budget_chars = 7;
+   */
+  budgetChars: number;
+
+  /**
+   * @generated from field: repeated vrooli.source_ledger.v1.shared.Degradation degradations = 8;
+   */
+  degradations: Degradation[];
 };
 
 /**

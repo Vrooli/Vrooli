@@ -2,6 +2,7 @@ syntax = "proto3";
 package vrooli.vrooli_memory.v1.journal;
 
 import "google/protobuf/timestamp.proto";
+import "source-ledger/v1/shared/provenance.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-memory/v1/journal;journal_v1";
 
@@ -65,6 +66,9 @@ message Entry {
   string kind = 10;
   string evidence = 11;
   string routing_hint = 12;
+  vrooli.source_ledger.v1.shared.SourceReference source = 13;
+  vrooli.source_ledger.v1.shared.TrustState trust = 14;
+  vrooli.source_ledger.v1.shared.Submitter submitter = 15;
 }
 message RememberRequest {
   repeated string observations = 1;
@@ -90,6 +94,7 @@ message AppendEntryRequest {
   string evidence = 9;
   string outcome = 10;
   string scope = 11;
+  vrooli.source_ledger.v1.shared.SourceReference source = 15;
 }
 message AppendEntryResponse {
   Entry entry = 1;

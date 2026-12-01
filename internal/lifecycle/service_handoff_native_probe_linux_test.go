@@ -25,8 +25,10 @@ import (
 
 // These operator-opt-in probes never run through the common unit factory.
 // They exercise real placement, with private fixture state and exact owners.
-const handoffPlanEnv = "VROOLI_SERVICE_HANDOFF_NATIVE_PLAN"
-const handoffCaseEnv = "VROOLI_SERVICE_HANDOFF_NATIVE_CASE"
+const (
+	handoffPlanEnv = "VROOLI_SERVICE_HANDOFF_NATIVE_PLAN"
+	handoffCaseEnv = "VROOLI_SERVICE_HANDOFF_NATIVE_CASE"
+)
 
 type handoffNativePlan struct {
 	Worker        string              `json:"worker"`
@@ -70,7 +72,7 @@ func handoffWrite(t *testing.T, path string, v any) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		t.Fatalf("receipt already exists or cannot be created %s: %v", path, err)
 	}
@@ -85,6 +87,7 @@ func handoffWrite(t *testing.T, path string, v any) {
 		t.Fatal(closeErr)
 	}
 }
+
 func handoffRead(t *testing.T, path string, v any) {
 	t.Helper()
 	b, err := os.ReadFile(path)
@@ -95,6 +98,7 @@ func handoffRead(t *testing.T, path string, v any) {
 		t.Fatal(err)
 	}
 }
+
 func handoffHash(t *testing.T, path, want string) {
 	t.Helper()
 	b, err := os.ReadFile(path)
@@ -106,6 +110,7 @@ func handoffHash(t *testing.T, path, want string) {
 		t.Fatalf("frozen input changed: %s", path)
 	}
 }
+
 func handoffPlan(t *testing.T, path string) handoffNativePlan {
 	t.Helper()
 	var p handoffNativePlan
@@ -127,6 +132,7 @@ func handoffPlan(t *testing.T, path string) handoffNativePlan {
 	handoffHash(t, actual, p.ExecutableSHA)
 	return p
 }
+
 func handoffAwaitFile(t *testing.T, path string, limit time.Duration) {
 	t.Helper()
 	deadline := time.Now().Add(limit)
@@ -140,6 +146,7 @@ func handoffAwaitFile(t *testing.T, path string, limit time.Duration) {
 		time.Sleep(20 * time.Millisecond)
 	}
 }
+
 func handoffCaseEnvList(t *testing.T, path string) []string {
 	t.Helper()
 	home, err := os.UserHomeDir()
@@ -161,10 +168,11 @@ func TestServiceHandoffNativeFixtureProbe(t *testing.T) {
 		}
 	}
 }
+
 func handoffRunNativeCase(t *testing.T, p handoffNativePlan, c handoffNativeCase, planPath string) {
 	// A pre-existing case is a lost-ack/reconciliation condition, never permission
 	// to replay native dispatch under its old attempt.
-	if err := os.Mkdir(c.Dir, 0700); err != nil {
+	if err := os.Mkdir(c.Dir, 0o700); err != nil {
 		t.Fatalf("private case already exists or cannot be created; reconcile without replay: %v", err)
 	}
 	c.PlanPath = planPath
@@ -173,10 +181,10 @@ func handoffRunNativeCase(t *testing.T, p handoffNativePlan, c handoffNativeCase
 	root, home := filepath.Join(c.Dir, "root"), filepath.Join(c.Dir, "home")
 	testkit.WriteRepoContract(t, root, "scenarios")
 	source := filepath.Join(root, "scenarios", c.Slug)
-	if err := os.MkdirAll(filepath.Join(source, ".vrooli"), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Join(source, ".vrooli"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(home, 0700); err != nil {
+	if err := os.MkdirAll(home, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	manifest := scenario.ServiceManifest{Service: scenario.ServiceMetadata{Name: c.Slug}, Lifecycle: scenario.Lifecycle{Develop: scenario.Phase{Steps: []scenario.PhaseStep{{Name: c.Step, Exec: []string{"/usr/bin/python3", p.Script, c.Dir}, Background: true}}}}}
@@ -184,7 +192,7 @@ func handoffRunNativeCase(t *testing.T, p handoffNativePlan, c handoffNativeCase
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(filepath.Join(source, ".vrooli", "service.json"), b, 0600); err != nil {
+	if err = os.WriteFile(filepath.Join(source, ".vrooli", "service.json"), b, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	spec := platform.OperationSpec{Path: p.Worker, Args: []string{}, Env: handoffCaseEnvList(t, casePath), Dir: root, Limits: platform.OperationLimits{MemoryMaxBytes: 512 << 20, TasksMax: 64, CPUWeight: 50, WallTime: 15 * time.Second}}

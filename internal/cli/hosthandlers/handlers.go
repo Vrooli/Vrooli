@@ -154,14 +154,103 @@ func hostBindings(ctx *rootcli.CommandContext) map[string]func(cliapp.RunContext
 }
 
 func runHostReboot(runCtx cliapp.RunContext, parent *rootcli.CommandContext) error {
+	if runCtx.BoolFlag("status") {
+		if runCtx.BoolFlag("cancel") || runCtx.BoolFlag("confirm") {
+			return rootcli.UsageErrorf("host reboot", "--status cannot be combined with --cancel or --confirm")
+		}
+		return inspectHostReboot(parent)
+	}
+	if runCtx.BoolFlag("cancel") {
+		return cancelHostReboot(runCtx, parent)
+	}
 	if !runCtx.BoolFlag("confirm") {
 		return rootcli.UsageErrorf("host reboot", "--confirm is required")
 	}
-	sudoMode := strings.ToLower(strings.TrimSpace(runCtx.Flag("sudo-mode")))
-	if sudoMode != "" && sudoMode != "ask" && sudoMode != "skip" && sudoMode != "error" {
-		return rootcli.UsageErrorf("host reboot", "invalid --sudo-mode %q (want ask, skip, or error)", sudoMode)
+	delay, err := parseRebootDelay(runCtx.Flag("delay"))
+	if err != nil {
+		return err
 	}
-	return hostreqkit.RunPrivilegedCommand(sudoMode, "shutdown", []string{"-r", "now"}, hostreqkit.EnsureOptions{SudoMode: sudoMode, Stdout: parent.Stdout, Stderr: parent.Stderr})
+	var deadline *time.Time
+	if raw := strings.TrimSpace(runCtx.Flag("dispatch-deadline")); raw != "" {
+		parsed, err := time.Parse(time.RFC3339, raw)
+		if err != nil {
+			return rootcli.UsageErrorf("host reboot", "--dispatch-deadline must be an RFC3339 timestamp")
+		}
+		deadline = &parsed
+	}
+	client := privilegebroker.NewClient()
+	if !client.Available() {
+		return fmt.Errorf("coordinated reboot requires the setup-managed privilege broker (run `%s`)", privilegebroker.SetupBrokerRecoveryCommand)
+	}
+	result, err := client.Do(parent.OperationContext(), privilegebroker.Request{
+		Version: privilegebroker.ProtocolVersion, RequestID: uuidgen.NewString(),
+		Action: privilegebroker.ActionSystemReboot,
+		Reboot: &privilegebroker.RebootSubject{DelayMinutes: delay, DecisionID: strings.TrimSpace(runCtx.Flag("decision-id")), DispatchDeadline: deadline},
+	})
+	if err != nil {
+		return fmt.Errorf("broker reboot: %w", err)
+	}
+	if result.Status == "failed" {
+		return fmt.Errorf("broker reboot failed: %s %s", result.Code, result.Evidence.Detail)
+	}
+	fmt.Fprintln(parent.Stdout, rebootConfirmation(delay, result.Status))
+	return nil
+}
+
+// cancelHostReboot removes a pending scheduled reboot. It takes no --confirm:
+// cancelling is the safe direction, and a no-op is a success.
+func cancelHostReboot(runCtx cliapp.RunContext, parent *rootcli.CommandContext) error {
+	client := privilegebroker.NewClient()
+	if !client.Available() {
+		return fmt.Errorf("cancelling a scheduled reboot requires the setup-managed privilege broker (run `%s`)", privilegebroker.SetupBrokerRecoveryCommand)
+	}
+	result, err := client.Do(parent.OperationContext(), privilegebroker.Request{
+		Version: privilegebroker.ProtocolVersion, RequestID: uuidgen.NewString(), Action: privilegebroker.ActionSystemRebootCancel,
+	})
+	if err != nil {
+		return fmt.Errorf("broker reboot cancel: %w", err)
+	}
+	if result.Status == "failed" {
+		return fmt.Errorf("broker reboot cancel failed: %s %s", result.Code, result.Evidence.Detail)
+	}
+	fmt.Fprintln(parent.Stdout, "No reboot is scheduled." /* result is a no-op or a confirmed cancel */)
+	return nil
+}
+
+func inspectHostReboot(parent *rootcli.CommandContext) error {
+	result, err := privilegebroker.NewClient().Do(parent.OperationContext(), privilegebroker.Request{
+		Version: privilegebroker.ProtocolVersion, RequestID: uuidgen.NewString(), Action: privilegebroker.ActionSystemRebootInspect,
+	})
+	if err != nil {
+		return fmt.Errorf("broker reboot status: %w", err)
+	}
+	if result.Status == "failed" || result.HostReboot == nil {
+		return fmt.Errorf("broker reboot status unavailable: %s", result.Code)
+	}
+	return json.NewEncoder(parent.Stdout).Encode(result.HostReboot)
+}
+
+func parseRebootDelay(raw string) (int, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0, nil
+	}
+	minutes, err := strconv.Atoi(raw)
+	if err != nil || minutes < 0 || minutes > 7*24*60 {
+		return 0, rootcli.UsageErrorf("host reboot", "invalid --delay %q (want 0-10080 minutes)", raw)
+	}
+	return minutes, nil
+}
+
+func rebootConfirmation(delay int, status string) string {
+	switch {
+	case status == "already_present":
+		return "A reboot is already scheduled; the existing window is unchanged."
+	case delay == 0:
+		return "Reboot intent accepted."
+	default:
+		return fmt.Sprintf("Reboot window starts in %d minutes. Preparation can start earlier. Cancel it with `vrooli host reboot --cancel`.", delay)
+	}
 }
 
 func runHostInstall(runCtx cliapp.RunContext, parent *rootcli.CommandContext) error {

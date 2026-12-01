@@ -13,7 +13,7 @@ import (
 )
 
 type ResidencyArgs struct {
-	Action, RequestFile, TransitionID string
+	Action, RequestFile, TransitionID, OwnerID string
 }
 
 func ParseResidencyRequest(args []string) (ResidencyArgs, error) {
@@ -24,7 +24,7 @@ func ParseResidencyRequest(args []string) (ResidencyArgs, error) {
 	if len(p.Positionals) != 1 {
 		return ResidencyArgs{}, fmt.Errorf("residency requires one action: begin|complete|reconcile|recover|get|history|release")
 	}
-	out := ResidencyArgs{Action: p.Positionals[0], RequestFile: strings.TrimSpace(p.FlagValue("--request-file")), TransitionID: strings.TrimSpace(p.FlagValue("--transition-id"))}
+	out := ResidencyArgs{Action: p.Positionals[0], RequestFile: strings.TrimSpace(p.FlagValue("--request-file")), TransitionID: strings.TrimSpace(p.FlagValue("--transition-id")), OwnerID: strings.TrimSpace(p.FlagValue("--owner"))}
 	switch out.Action {
 	case "begin", "complete", "reconcile", "recover", "release":
 		if out.RequestFile == "" {
@@ -34,8 +34,12 @@ func ParseResidencyRequest(args []string) (ResidencyArgs, error) {
 			return out, fmt.Errorf("residency %s does not accept --transition-id", out.Action)
 		}
 	case "get", "history":
-		if out.TransitionID == "" || out.RequestFile != "" {
+		if out.TransitionID == "" || out.RequestFile != "" || out.OwnerID != "" {
 			return out, fmt.Errorf("residency %s requires --transition-id only", out.Action)
+		}
+	case "open":
+		if out.OwnerID == "" || out.RequestFile != "" || out.TransitionID != "" {
+			return out, fmt.Errorf("residency open requires --owner only")
 		}
 	default:
 		return out, fmt.Errorf("unknown residency action %q", out.Action)

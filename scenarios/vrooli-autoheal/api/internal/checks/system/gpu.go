@@ -137,6 +137,26 @@ func (c *GPUCheck) Run(ctx context.Context) checks.Result {
 	}
 
 	if !snap.HasNvidiaGPU() {
+		var devices []sharedhost.Device
+		for _, device := range snap.Devices {
+			if device.Class == sharedhost.DeviceClassGraphics && strings.TrimPrefix(strings.ToLower(device.VendorID), "0x") == "10de" {
+				devices = append(devices, device)
+			}
+		}
+		if len(devices) > 0 {
+			result.Status = checks.StatusWarning
+			result.Message = "NVIDIA hardware detected but GPU telemetry is unavailable"
+			result.Details["hasGPU"] = true
+			result.Details["devices"] = devices
+			result.Details["recommendation"] = "Review host-kernel-module-drift and host-device-driver-binding for driver and kernel evidence."
+			return result
+		}
+		if state := snap.ProbeStatuses["device_tree"]; state != "ok" {
+			result.Status = checks.StatusWarning
+			result.Message = "Cannot determine whether NVIDIA hardware is present"
+			result.Details["deviceTreeStatus"] = state
+			return result
+		}
 		result.Status = checks.StatusOK
 		result.Message = "No NVIDIA GPU detected"
 		result.Details["hasGPU"] = false

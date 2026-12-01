@@ -24,6 +24,18 @@ func runHostGoCacheWith(runCtx cliapp.RunContext, parent *rootcli.CommandContext
 	cache := strings.TrimSpace(runCtx.Flag("cache"))
 	jsonOutput := parent.Globals.JSON || runCtx.JSON()
 	out := runCtx.Stdout()
+	var targetBytes *int64
+	if runCtx.FlagProvided("target-bytes") {
+		if action != "plan" && action != "reclaim" {
+			return rootcli.UsageErrorf(command, "--target-bytes applies to plan and reclaim")
+		}
+		value, err := strconv.ParseInt(strings.TrimSpace(runCtx.Flag("target-bytes")), 10, 64)
+		if err != nil || value < 0 {
+			return rootcli.UsageErrorf(command, "--target-bytes requires a non-negative byte count")
+		}
+		cache = runCtx.Flag("cache")
+		targetBytes = &value
+	}
 	switch action {
 	case "status":
 		status, err := service.Status(cache)
@@ -35,7 +47,13 @@ func runHostGoCacheWith(runCtx cliapp.RunContext, parent *rootcli.CommandContext
 		}
 		return renderGoCacheStatus(out, status)
 	case "plan":
-		plan, err := service.Plan(cache, runCtx.BoolFlag("fresh"))
+		var plan gocache.Plan
+		var err error
+		if targetBytes == nil {
+			plan, err = service.Plan(cache, runCtx.BoolFlag("fresh"))
+		} else {
+			plan, err = service.PlanTo(cache, *targetBytes)
+		}
 		if err != nil {
 			return err
 		}
@@ -54,7 +72,10 @@ func runHostGoCacheWith(runCtx cliapp.RunContext, parent *rootcli.CommandContext
 				return rootcli.UsageErrorf(command, "--time-budget must be a positive duration such as 40s")
 			}
 		}
-		receipt, err := service.Reclaim(gocacheapp.ReclaimOptions{Cache: cache, Token: strings.TrimSpace(runCtx.Flag("token")), MaxBytes: maxBytes, TimeBudget: budget})
+		receipt, err := service.Reclaim(gocacheapp.ReclaimOptions{
+			Cache: cache, TargetBytes: targetBytes, Token: strings.TrimSpace(runCtx.Flag("token")),
+			MaxBytes: maxBytes, TimeBudget: budget,
+		})
 		if err != nil {
 			return err
 		}

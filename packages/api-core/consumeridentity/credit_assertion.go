@@ -23,6 +23,7 @@ type CreditAssertionExpectation struct {
 	AppKey            string
 	FeatureID         string
 	MaxCredits        int64
+	MaxCostMicros     int64
 	Audience          string
 	OperationID       string
 	Source            string
@@ -44,7 +45,8 @@ func (s *Signer) SignCreditAssertion(expect CreditAssertionExpectation, ttl time
 		UserID:  expect.ActorID,
 		Credit: &CreditAssertion{
 			Version: CreditAssertionVersion, BusinessAccountID: expect.BusinessAccountID,
-			ActorID: expect.ActorID, AppKey: expect.AppKey, FeatureID: expect.FeatureID, MaxCredits: expect.MaxCredits, Audience: expect.Audience,
+			ActorID: expect.ActorID, AppKey: expect.AppKey, FeatureID: expect.FeatureID, MaxCredits: expect.MaxCredits,
+			MaxCostMicros: expect.MaxCostMicros, Audience: expect.Audience,
 			OperationID: expect.OperationID, Source: expect.Source, Scopes: []string{CreditAdmissionScope},
 		},
 	}, ttl)
@@ -71,7 +73,7 @@ func ValidateCreditAssertionClaims(claims Claims, expect CreditAssertionExpectat
 	a := claims.Credit
 	if a == nil || a.Version != CreditAssertionVersion || a.BusinessAccountID != expect.BusinessAccountID ||
 		a.ActorID != expect.ActorID || claims.Subject != expect.ActorID || a.AppKey != expect.AppKey || a.FeatureID != expect.FeatureID || a.MaxCredits != expect.MaxCredits ||
-		a.Audience != expect.Audience || a.OperationID != expect.OperationID || a.Source != expect.Source ||
+		a.MaxCostMicros != expect.MaxCostMicros || a.Audience != expect.Audience || a.OperationID != expect.OperationID || a.Source != expect.Source ||
 		!hasExactCreditAdmissionScope(a.Scopes) {
 		return ErrCreditAssertionMismatch
 	}
@@ -88,7 +90,7 @@ func ValidateCreditAssertionOwnerClaims(claims Claims, binding CreditAssertionOw
 	}
 	return ValidateCreditAssertionClaims(claims, CreditAssertionExpectation{
 		BusinessAccountID: a.BusinessAccountID, ActorID: a.ActorID, AppKey: binding.AppKey,
-		FeatureID: binding.FeatureID, MaxCredits: a.MaxCredits, Audience: CreditGatewayAudience,
+		FeatureID: binding.FeatureID, MaxCredits: a.MaxCredits, MaxCostMicros: a.MaxCostMicros, Audience: CreditGatewayAudience,
 		OperationID: binding.OperationID, Source: binding.Source,
 	})
 }
@@ -96,7 +98,7 @@ func ValidateCreditAssertionOwnerClaims(claims Claims, binding CreditAssertionOw
 func validateCreditAssertion(expect CreditAssertionExpectation) error {
 	if strings.TrimSpace(expect.BusinessAccountID) == "" || strings.TrimSpace(expect.ActorID) == "" ||
 		strings.TrimSpace(expect.AppKey) == "" || strings.TrimSpace(expect.FeatureID) == "" || expect.MaxCredits <= 0 || expect.Audience != CreditGatewayAudience ||
-		strings.TrimSpace(expect.OperationID) == "" || !knownCreditAssertionSource(expect.Source) {
+		expect.MaxCostMicros < 0 || strings.TrimSpace(expect.OperationID) == "" || !knownCreditAssertionSource(expect.Source) {
 		return errors.New("complete LPBS credit assertion binding is required")
 	}
 	return nil

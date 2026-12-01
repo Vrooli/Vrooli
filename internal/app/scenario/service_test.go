@@ -2,6 +2,9 @@ package scenarioapp
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -86,6 +89,31 @@ func TestFreshnessInputsUsesOwnerResolutionWithoutArtifactVerdict(t *testing.T) 
 	got, err := (Service{Runner: fakeRunner{}}).Freshness(FreshnessRequest{Name: "demo", Inputs: true})
 	if err != nil || got.Inputs == nil || got.Inputs.Paths[0] != "packages/shared" {
 		t.Fatalf("inputs: %+v %v", got, err)
+	}
+}
+
+func TestSandboxStopForwardsCustomSourceToLifecycleProxy(t *testing.T) {
+	var got lifecycle.ScenarioRequest
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
+			t.Errorf("decode proxy request: %v", err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"success":true,"action":"stop","name":"alpha"}`))
+	}))
+	defer server.Close()
+	t.Setenv("VROOLI_SANDBOX_MERGED", "/tmp/sandbox/merged")
+	t.Setenv(lifecycle.HostLifecycleBaseEnv, server.URL)
+
+	_, err := (Service{}).Stop(StopRequest{Name: "alpha", CustomPath: "/tmp/sandbox/merged/alpha"})
+	if err != nil {
+		t.Fatalf("Stop: %v", err)
+	}
+	want := lifecycle.ScenarioRequest{Action: "stop", Name: "alpha", CustomPath: "/tmp/sandbox/merged/alpha"}
+	if got != want {
+		t.Fatalf("proxy request = %+v, want %+v", got, want)
 	}
 }
 

@@ -23,9 +23,10 @@ _sym_db = _symbol_database.Default()
 
 
 from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__pb2
+from source_ledger.v1.shared import provenance_pb2 as source__ledger_dot_v1_dot_shared_dot_provenance__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n&vrooli-memory/v1/journal/journal.proto\x12\x1fvrooli.vrooli_memory.v1.journal\x1a\x1fgoogle/protobuf/timestamp.proto\"\x96\x01\n ListClassificationNoticesRequest\x12\x14\n\x05scope\x18\x01 \x01(\tR\x05scope\x12\x1f\n\x0b\x63\x61tegory_id\x18\x02 \x01(\tR\ncategoryId\x12%\n\x0e\x61\x66ter_sequence\x18\x03 \x01(\x03R\rafterSequence\x12\x14\n\x05limit\x18\x04 \x01(\x05R\x05limit\"\x90\x01\n\x14\x43lassificationNotice\x12\x1a\n\x08sequence\x18\x01 \x01(\x03R\x08sequence\x12%\n\x0eobservation_id\x18\x02 \x01(\tR\robservationId\x12\x1f\n\x0b\x63\x61tegory_id\x18\x03 \x01(\tR\ncategoryId\x12\x14\n\x05scope\x18\x04 \x01(\tR\x05scope\"t\n!ListClassificationNoticesResponse\x12O\n\x07notices\x18\x01 \x03(\x0b\x32\x35.vrooli.vrooli_memory.v1.journal.ClassificationNoticeR\x07notices\"X\n\tFacetText\x12\x12\n\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n\x04text\x18\x02 \x01(\tR\x04text\x12#\n\rembedding_ref\x18\x03 \x01(\tR\x0c\x65mbeddingRef\"\xf0\x01\n\x0b\x41ttribution\x12\x19\n\x08\x61\x63tor_id\x18\x01 \x01(\tR\x07\x61\x63torId\x12\x1d\n\nactor_kind\x18\x02 \x01(\tR\tactorKind\x12%\n\x0esource_runtime\x18\x03 \x01(\tR\rsourceRuntime\x12/\n\x13verification_status\x18\x04 \x01(\tR\x12verificationStatus\x12,\n\x12harness_session_id\x18\x05 \x01(\tR\x10harnessSessionId\x12!\n\x0charness_kind\x18\x06 \x01(\tR\x0bharnessKind\"w\n\x0b\x43orrelation\x12\x15\n\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x32\n\x15workflow_execution_id\x18\x02 \x01(\tR\x13workflowExecutionId\x12\x1d\n\nactor_kind\x18\x03 \x01(\tR\tactorKind\"v\n\x10ImportProvenance\x12\x18\n\x07runtime\x18\x01 \x01(\tR\x07runtime\x12%\n\x0esource_locator\x18\x02 \x01(\tR\rsourceLocator\x12!\n\x0c\x63ontent_hash\x18\x03 \x01(\tR\x0b\x63ontentHash\"\xe2\x04\n\x05\x45ntry\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n\x04\x62ody\x18\x02 \x01(\tR\x04\x62ody\x12\x19\n\x08\x66\x61\x63\x65t_id\x18\x03 \x01(\tR\x07\x66\x61\x63\x65tId\x12N\n\x0b\x61ttribution\x18\x04 \x01(\x0b\x32,.vrooli.vrooli_memory.v1.journal.AttributionR\x0b\x61ttribution\x12N\n\x0b\x63orrelation\x18\x05 \x01(\x0b\x32,.vrooli.vrooli_memory.v1.journal.CorrelationR\x0b\x63orrelation\x12^\n\x11import_provenance\x18\x06 \x01(\x0b\x32\x31.vrooli.vrooli_memory.v1.journal.ImportProvenanceR\x10importProvenance\x12K\n\x0b\x66\x61\x63\x65t_texts\x18\x07 \x03(\x0b\x32*.vrooli.vrooli_memory.v1.journal.FacetTextR\nfacetTexts\x12\x39\n\ncreated_at\x18\x08 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\x12?\n\rsuperseded_at\x18\t \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x0csupersededAt\x12\x12\n\x04kind\x18\n \x01(\tR\x04kind\x12\x1a\n\x08\x65vidence\x18\x0b \x01(\tR\x08\x65vidence\x12!\n\x0crouting_hint\x18\x0c \x01(\tR\x0broutingHint\"\xab\x01\n\x0fRememberRequest\x12\"\n\x0cobservations\x18\x01 \x03(\tR\x0cobservations\x12\x14\n\x05scope\x18\x02 \x01(\tR\x05scope\x12\x1a\n\x08\x65vidence\x18\x03 \x01(\tR\x08\x65vidence\x12!\n\x0crouting_hint\x18\x04 \x01(\tR\x0broutingHint\x12\x1f\n\x0brequest_key\x18\x05 \x01(\tR\nrequestKey\"T\n\x10RememberResponse\x12@\n\x07\x65ntries\x18\x01 \x03(\x0b\x32&.vrooli.vrooli_memory.v1.journal.EntryR\x07\x65ntries\"\xd9\x03\n\x12\x41ppendEntryRequest\x12\x12\n\x04\x62ody\x18\x01 \x01(\tR\x04\x62ody\x12\x19\n\x08\x66\x61\x63\x65t_id\x18\x02 \x01(\tR\x07\x66\x61\x63\x65tId\x12\x12\n\x04kind\x18\x03 \x01(\tR\x04kind\x12N\n\x0b\x61ttribution\x18\x04 \x01(\x0b\x32,.vrooli.vrooli_memory.v1.journal.AttributionR\x0b\x61ttribution\x12N\n\x0b\x63orrelation\x18\x05 \x01(\x0b\x32,.vrooli.vrooli_memory.v1.journal.CorrelationR\x0b\x63orrelation\x12^\n\x11import_provenance\x18\x06 \x01(\x0b\x32\x31.vrooli.vrooli_memory.v1.journal.ImportProvenanceR\x10importProvenance\x12\x18\n\x07trigger\x18\x07 \x01(\tR\x07trigger\x12\x1a\n\x08\x61pproach\x18\x08 \x01(\tR\x08\x61pproach\x12\x1a\n\x08\x65vidence\x18\t \x01(\tR\x08\x65vidence\x12\x18\n\x07outcome\x18\n \x01(\tR\x07outcome\x12\x14\n\x05scope\x18\x0b \x01(\tR\x05scope\"S\n\x13\x41ppendEntryResponse\x12<\n\x05\x65ntry\x18\x01 \x01(\x0b\x32&.vrooli.vrooli_memory.v1.journal.EntryR\x05\x65ntry\"7\n\x0fGetEntryRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n\x05scope\x18\x02 \x01(\tR\x05scope\"P\n\x10GetEntryResponse\x12<\n\x05\x65ntry\x18\x01 \x01(\x0b\x32&.vrooli.vrooli_memory.v1.journal.EntryR\x05\x65ntry\"s\n\x12ListEntriesRequest\x12\x19\n\x08\x66\x61\x63\x65t_id\x18\x01 \x01(\tR\x07\x66\x61\x63\x65tId\x12\x14\n\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x16\n\x06\x63ursor\x18\x03 \x01(\tR\x06\x63ursor\x12\x14\n\x05scope\x18\x04 \x01(\tR\x05scope\"x\n\x13ListEntriesResponse\x12@\n\x07\x65ntries\x18\x01 \x03(\x0b\x32&.vrooli.vrooli_memory.v1.journal.EntryR\x07\x65ntries\x12\x1f\n\x0bnext_cursor\x18\x02 \x01(\tR\nnextCursor\"Q\n#ProcessClassificationRetriesRequest\x12\x14\n\x05limit\x18\x01 \x01(\x05R\x05limit\x12\x14\n\x05scope\x18\x02 \x01(\tR\x05scope\"\x8b\x01\n$ProcessClassificationRetriesResponse\x12\x1c\n\tprocessed\x18\x01 \x01(\x05R\tprocessed\x12\x1a\n\x08\x64\x65\x66\x65rred\x18\x02 \x01(\x05R\x08\x64\x65\x66\x65rred\x12)\n\x10\x61lready_resolved\x18\x03 \x01(\x05R\x0f\x61lreadyResolved\"L\n\x1eProcessEmbeddingRetriesRequest\x12\x14\n\x05limit\x18\x01 \x01(\x05R\x05limit\x12\x14\n\x05scope\x18\x02 \x01(\tR\x05scope\"\x86\x01\n\x1fProcessEmbeddingRetriesResponse\x12\x1c\n\tprocessed\x18\x01 \x01(\x05R\tprocessed\x12\x1a\n\x08\x64\x65\x66\x65rred\x18\x02 \x01(\x05R\x08\x64\x65\x66\x65rred\x12)\n\x10\x61lready_resolved\x18\x03 \x01(\x05R\x0f\x61lreadyResolved2\xd8\x07\n\x0eJournalService\x12o\n\x08Remember\x12\x30.vrooli.vrooli_memory.v1.journal.RememberRequest\x1a\x31.vrooli.vrooli_memory.v1.journal.RememberResponse\x12x\n\x0b\x41ppendEntry\x12\x33.vrooli.vrooli_memory.v1.journal.AppendEntryRequest\x1a\x34.vrooli.vrooli_memory.v1.journal.AppendEntryResponse\x12o\n\x08GetEntry\x12\x30.vrooli.vrooli_memory.v1.journal.GetEntryRequest\x1a\x31.vrooli.vrooli_memory.v1.journal.GetEntryResponse\x12x\n\x0bListEntries\x12\x33.vrooli.vrooli_memory.v1.journal.ListEntriesRequest\x1a\x34.vrooli.vrooli_memory.v1.journal.ListEntriesResponse\x12\xab\x01\n\x1cProcessClassificationRetries\x12\x44.vrooli.vrooli_memory.v1.journal.ProcessClassificationRetriesRequest\x1a\x45.vrooli.vrooli_memory.v1.journal.ProcessClassificationRetriesResponse\x12\x9c\x01\n\x17ProcessEmbeddingRetries\x12?.vrooli.vrooli_memory.v1.journal.ProcessEmbeddingRetriesRequest\x1a@.vrooli.vrooli_memory.v1.journal.ProcessEmbeddingRetriesResponse\x12\xa2\x01\n\x19ListClassificationNotices\x12\x41.vrooli.vrooli_memory.v1.journal.ListClassificationNoticesRequest\x1a\x42.vrooli.vrooli_memory.v1.journal.ListClassificationNoticesResponseBTZRgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-memory/v1/journal;journal_v1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n&vrooli-memory/v1/journal/journal.proto\x12\x1fvrooli.vrooli_memory.v1.journal\x1a\x1fgoogle/protobuf/timestamp.proto\x1a(source-ledger/v1/shared/provenance.proto\"\x96\x01\n ListClassificationNoticesRequest\x12\x14\n\x05scope\x18\x01 \x01(\tR\x05scope\x12\x1f\n\x0b\x63\x61tegory_id\x18\x02 \x01(\tR\ncategoryId\x12%\n\x0e\x61\x66ter_sequence\x18\x03 \x01(\x03R\rafterSequence\x12\x14\n\x05limit\x18\x04 \x01(\x05R\x05limit\"\x90\x01\n\x14\x43lassificationNotice\x12\x1a\n\x08sequence\x18\x01 \x01(\x03R\x08sequence\x12%\n\x0eobservation_id\x18\x02 \x01(\tR\robservationId\x12\x1f\n\x0b\x63\x61tegory_id\x18\x03 \x01(\tR\ncategoryId\x12\x14\n\x05scope\x18\x04 \x01(\tR\x05scope\"t\n!ListClassificationNoticesResponse\x12O\n\x07notices\x18\x01 \x03(\x0b\x32\x35.vrooli.vrooli_memory.v1.journal.ClassificationNoticeR\x07notices\"X\n\tFacetText\x12\x12\n\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n\x04text\x18\x02 \x01(\tR\x04text\x12#\n\rembedding_ref\x18\x03 \x01(\tR\x0c\x65mbeddingRef\"\xf0\x01\n\x0b\x41ttribution\x12\x19\n\x08\x61\x63tor_id\x18\x01 \x01(\tR\x07\x61\x63torId\x12\x1d\n\nactor_kind\x18\x02 \x01(\tR\tactorKind\x12%\n\x0esource_runtime\x18\x03 \x01(\tR\rsourceRuntime\x12/\n\x13verification_status\x18\x04 \x01(\tR\x12verificationStatus\x12,\n\x12harness_session_id\x18\x05 \x01(\tR\x10harnessSessionId\x12!\n\x0charness_kind\x18\x06 \x01(\tR\x0bharnessKind\"w\n\x0b\x43orrelation\x12\x15\n\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x32\n\x15workflow_execution_id\x18\x02 \x01(\tR\x13workflowExecutionId\x12\x1d\n\nactor_kind\x18\x03 \x01(\tR\tactorKind\"v\n\x10ImportProvenance\x12\x18\n\x07runtime\x18\x01 \x01(\tR\x07runtime\x12%\n\x0esource_locator\x18\x02 \x01(\tR\rsourceLocator\x12!\n\x0c\x63ontent_hash\x18\x03 \x01(\tR\x0b\x63ontentHash\"\xb6\x06\n\x05\x45ntry\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n\x04\x62ody\x18\x02 \x01(\tR\x04\x62ody\x12\x19\n\x08\x66\x61\x63\x65t_id\x18\x03 \x01(\tR\x07\x66\x61\x63\x65tId\x12N\n\x0b\x61ttribution\x18\x04 \x01(\x0b\x32,.vrooli.vrooli_memory.v1.journal.AttributionR\x0b\x61ttribution\x12N\n\x0b\x63orrelation\x18\x05 \x01(\x0b\x32,.vrooli.vrooli_memory.v1.journal.CorrelationR\x0b\x63orrelation\x12^\n\x11import_provenance\x18\x06 \x01(\x0b\x32\x31.vrooli.vrooli_memory.v1.journal.ImportProvenanceR\x10importProvenance\x12K\n\x0b\x66\x61\x63\x65t_texts\x18\x07 \x03(\x0b\x32*.vrooli.vrooli_memory.v1.journal.FacetTextR\nfacetTexts\x12\x39\n\ncreated_at\x18\x08 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\x12?\n\rsuperseded_at\x18\t \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x0csupersededAt\x12\x12\n\x04kind\x18\n \x01(\tR\x04kind\x12\x1a\n\x08\x65vidence\x18\x0b \x01(\tR\x08\x65vidence\x12!\n\x0crouting_hint\x18\x0c \x01(\tR\x0broutingHint\x12G\n\x06source\x18\r \x01(\x0b\x32/.vrooli.source_ledger.v1.shared.SourceReferenceR\x06source\x12@\n\x05trust\x18\x0e \x01(\x0e\x32*.vrooli.source_ledger.v1.shared.TrustStateR\x05trust\x12G\n\tsubmitter\x18\x0f \x01(\x0b\x32).vrooli.source_ledger.v1.shared.SubmitterR\tsubmitter\"\xab\x01\n\x0fRememberRequest\x12\"\n\x0cobservations\x18\x01 \x03(\tR\x0cobservations\x12\x14\n\x05scope\x18\x02 \x01(\tR\x05scope\x12\x1a\n\x08\x65vidence\x18\x03 \x01(\tR\x08\x65vidence\x12!\n\x0crouting_hint\x18\x04 \x01(\tR\x0broutingHint\x12\x1f\n\x0brequest_key\x18\x05 \x01(\tR\nrequestKey\"T\n\x10RememberResponse\x12@\n\x07\x65ntries\x18\x01 \x03(\x0b\x32&.vrooli.vrooli_memory.v1.journal.EntryR\x07\x65ntries\"\xa2\x04\n\x12\x41ppendEntryRequest\x12\x12\n\x04\x62ody\x18\x01 \x01(\tR\x04\x62ody\x12\x19\n\x08\x66\x61\x63\x65t_id\x18\x02 \x01(\tR\x07\x66\x61\x63\x65tId\x12\x12\n\x04kind\x18\x03 \x01(\tR\x04kind\x12N\n\x0b\x61ttribution\x18\x04 \x01(\x0b\x32,.vrooli.vrooli_memory.v1.journal.AttributionR\x0b\x61ttribution\x12N\n\x0b\x63orrelation\x18\x05 \x01(\x0b\x32,.vrooli.vrooli_memory.v1.journal.CorrelationR\x0b\x63orrelation\x12^\n\x11import_provenance\x18\x06 \x01(\x0b\x32\x31.vrooli.vrooli_memory.v1.journal.ImportProvenanceR\x10importProvenance\x12\x18\n\x07trigger\x18\x07 \x01(\tR\x07trigger\x12\x1a\n\x08\x61pproach\x18\x08 \x01(\tR\x08\x61pproach\x12\x1a\n\x08\x65vidence\x18\t \x01(\tR\x08\x65vidence\x12\x18\n\x07outcome\x18\n \x01(\tR\x07outcome\x12\x14\n\x05scope\x18\x0b \x01(\tR\x05scope\x12G\n\x06source\x18\x0f \x01(\x0b\x32/.vrooli.source_ledger.v1.shared.SourceReferenceR\x06source\"S\n\x13\x41ppendEntryResponse\x12<\n\x05\x65ntry\x18\x01 \x01(\x0b\x32&.vrooli.vrooli_memory.v1.journal.EntryR\x05\x65ntry\"7\n\x0fGetEntryRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n\x05scope\x18\x02 \x01(\tR\x05scope\"P\n\x10GetEntryResponse\x12<\n\x05\x65ntry\x18\x01 \x01(\x0b\x32&.vrooli.vrooli_memory.v1.journal.EntryR\x05\x65ntry\"s\n\x12ListEntriesRequest\x12\x19\n\x08\x66\x61\x63\x65t_id\x18\x01 \x01(\tR\x07\x66\x61\x63\x65tId\x12\x14\n\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x16\n\x06\x63ursor\x18\x03 \x01(\tR\x06\x63ursor\x12\x14\n\x05scope\x18\x04 \x01(\tR\x05scope\"x\n\x13ListEntriesResponse\x12@\n\x07\x65ntries\x18\x01 \x03(\x0b\x32&.vrooli.vrooli_memory.v1.journal.EntryR\x07\x65ntries\x12\x1f\n\x0bnext_cursor\x18\x02 \x01(\tR\nnextCursor\"Q\n#ProcessClassificationRetriesRequest\x12\x14\n\x05limit\x18\x01 \x01(\x05R\x05limit\x12\x14\n\x05scope\x18\x02 \x01(\tR\x05scope\"\x8b\x01\n$ProcessClassificationRetriesResponse\x12\x1c\n\tprocessed\x18\x01 \x01(\x05R\tprocessed\x12\x1a\n\x08\x64\x65\x66\x65rred\x18\x02 \x01(\x05R\x08\x64\x65\x66\x65rred\x12)\n\x10\x61lready_resolved\x18\x03 \x01(\x05R\x0f\x61lreadyResolved\"L\n\x1eProcessEmbeddingRetriesRequest\x12\x14\n\x05limit\x18\x01 \x01(\x05R\x05limit\x12\x14\n\x05scope\x18\x02 \x01(\tR\x05scope\"\x86\x01\n\x1fProcessEmbeddingRetriesResponse\x12\x1c\n\tprocessed\x18\x01 \x01(\x05R\tprocessed\x12\x1a\n\x08\x64\x65\x66\x65rred\x18\x02 \x01(\x05R\x08\x64\x65\x66\x65rred\x12)\n\x10\x61lready_resolved\x18\x03 \x01(\x05R\x0f\x61lreadyResolved2\xd8\x07\n\x0eJournalService\x12o\n\x08Remember\x12\x30.vrooli.vrooli_memory.v1.journal.RememberRequest\x1a\x31.vrooli.vrooli_memory.v1.journal.RememberResponse\x12x\n\x0b\x41ppendEntry\x12\x33.vrooli.vrooli_memory.v1.journal.AppendEntryRequest\x1a\x34.vrooli.vrooli_memory.v1.journal.AppendEntryResponse\x12o\n\x08GetEntry\x12\x30.vrooli.vrooli_memory.v1.journal.GetEntryRequest\x1a\x31.vrooli.vrooli_memory.v1.journal.GetEntryResponse\x12x\n\x0bListEntries\x12\x33.vrooli.vrooli_memory.v1.journal.ListEntriesRequest\x1a\x34.vrooli.vrooli_memory.v1.journal.ListEntriesResponse\x12\xab\x01\n\x1cProcessClassificationRetries\x12\x44.vrooli.vrooli_memory.v1.journal.ProcessClassificationRetriesRequest\x1a\x45.vrooli.vrooli_memory.v1.journal.ProcessClassificationRetriesResponse\x12\x9c\x01\n\x17ProcessEmbeddingRetries\x12?.vrooli.vrooli_memory.v1.journal.ProcessEmbeddingRetriesRequest\x1a@.vrooli.vrooli_memory.v1.journal.ProcessEmbeddingRetriesResponse\x12\xa2\x01\n\x19ListClassificationNotices\x12\x41.vrooli.vrooli_memory.v1.journal.ListClassificationNoticesRequest\x1a\x42.vrooli.vrooli_memory.v1.journal.ListClassificationNoticesResponseBTZRgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-memory/v1/journal;journal_v1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -33,46 +34,46 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'vrooli_memory.v1.journal.jo
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZRgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-memory/v1/journal;journal_v1'
-  _globals['_LISTCLASSIFICATIONNOTICESREQUEST']._serialized_start=109
-  _globals['_LISTCLASSIFICATIONNOTICESREQUEST']._serialized_end=259
-  _globals['_CLASSIFICATIONNOTICE']._serialized_start=262
-  _globals['_CLASSIFICATIONNOTICE']._serialized_end=406
-  _globals['_LISTCLASSIFICATIONNOTICESRESPONSE']._serialized_start=408
-  _globals['_LISTCLASSIFICATIONNOTICESRESPONSE']._serialized_end=524
-  _globals['_FACETTEXT']._serialized_start=526
-  _globals['_FACETTEXT']._serialized_end=614
-  _globals['_ATTRIBUTION']._serialized_start=617
-  _globals['_ATTRIBUTION']._serialized_end=857
-  _globals['_CORRELATION']._serialized_start=859
-  _globals['_CORRELATION']._serialized_end=978
-  _globals['_IMPORTPROVENANCE']._serialized_start=980
-  _globals['_IMPORTPROVENANCE']._serialized_end=1098
-  _globals['_ENTRY']._serialized_start=1101
-  _globals['_ENTRY']._serialized_end=1711
-  _globals['_REMEMBERREQUEST']._serialized_start=1714
-  _globals['_REMEMBERREQUEST']._serialized_end=1885
-  _globals['_REMEMBERRESPONSE']._serialized_start=1887
-  _globals['_REMEMBERRESPONSE']._serialized_end=1971
-  _globals['_APPENDENTRYREQUEST']._serialized_start=1974
-  _globals['_APPENDENTRYREQUEST']._serialized_end=2447
-  _globals['_APPENDENTRYRESPONSE']._serialized_start=2449
-  _globals['_APPENDENTRYRESPONSE']._serialized_end=2532
-  _globals['_GETENTRYREQUEST']._serialized_start=2534
-  _globals['_GETENTRYREQUEST']._serialized_end=2589
-  _globals['_GETENTRYRESPONSE']._serialized_start=2591
-  _globals['_GETENTRYRESPONSE']._serialized_end=2671
-  _globals['_LISTENTRIESREQUEST']._serialized_start=2673
-  _globals['_LISTENTRIESREQUEST']._serialized_end=2788
-  _globals['_LISTENTRIESRESPONSE']._serialized_start=2790
-  _globals['_LISTENTRIESRESPONSE']._serialized_end=2910
-  _globals['_PROCESSCLASSIFICATIONRETRIESREQUEST']._serialized_start=2912
-  _globals['_PROCESSCLASSIFICATIONRETRIESREQUEST']._serialized_end=2993
-  _globals['_PROCESSCLASSIFICATIONRETRIESRESPONSE']._serialized_start=2996
-  _globals['_PROCESSCLASSIFICATIONRETRIESRESPONSE']._serialized_end=3135
-  _globals['_PROCESSEMBEDDINGRETRIESREQUEST']._serialized_start=3137
-  _globals['_PROCESSEMBEDDINGRETRIESREQUEST']._serialized_end=3213
-  _globals['_PROCESSEMBEDDINGRETRIESRESPONSE']._serialized_start=3216
-  _globals['_PROCESSEMBEDDINGRETRIESRESPONSE']._serialized_end=3350
-  _globals['_JOURNALSERVICE']._serialized_start=3353
-  _globals['_JOURNALSERVICE']._serialized_end=4337
+  _globals['_LISTCLASSIFICATIONNOTICESREQUEST']._serialized_start=151
+  _globals['_LISTCLASSIFICATIONNOTICESREQUEST']._serialized_end=301
+  _globals['_CLASSIFICATIONNOTICE']._serialized_start=304
+  _globals['_CLASSIFICATIONNOTICE']._serialized_end=448
+  _globals['_LISTCLASSIFICATIONNOTICESRESPONSE']._serialized_start=450
+  _globals['_LISTCLASSIFICATIONNOTICESRESPONSE']._serialized_end=566
+  _globals['_FACETTEXT']._serialized_start=568
+  _globals['_FACETTEXT']._serialized_end=656
+  _globals['_ATTRIBUTION']._serialized_start=659
+  _globals['_ATTRIBUTION']._serialized_end=899
+  _globals['_CORRELATION']._serialized_start=901
+  _globals['_CORRELATION']._serialized_end=1020
+  _globals['_IMPORTPROVENANCE']._serialized_start=1022
+  _globals['_IMPORTPROVENANCE']._serialized_end=1140
+  _globals['_ENTRY']._serialized_start=1143
+  _globals['_ENTRY']._serialized_end=1965
+  _globals['_REMEMBERREQUEST']._serialized_start=1968
+  _globals['_REMEMBERREQUEST']._serialized_end=2139
+  _globals['_REMEMBERRESPONSE']._serialized_start=2141
+  _globals['_REMEMBERRESPONSE']._serialized_end=2225
+  _globals['_APPENDENTRYREQUEST']._serialized_start=2228
+  _globals['_APPENDENTRYREQUEST']._serialized_end=2774
+  _globals['_APPENDENTRYRESPONSE']._serialized_start=2776
+  _globals['_APPENDENTRYRESPONSE']._serialized_end=2859
+  _globals['_GETENTRYREQUEST']._serialized_start=2861
+  _globals['_GETENTRYREQUEST']._serialized_end=2916
+  _globals['_GETENTRYRESPONSE']._serialized_start=2918
+  _globals['_GETENTRYRESPONSE']._serialized_end=2998
+  _globals['_LISTENTRIESREQUEST']._serialized_start=3000
+  _globals['_LISTENTRIESREQUEST']._serialized_end=3115
+  _globals['_LISTENTRIESRESPONSE']._serialized_start=3117
+  _globals['_LISTENTRIESRESPONSE']._serialized_end=3237
+  _globals['_PROCESSCLASSIFICATIONRETRIESREQUEST']._serialized_start=3239
+  _globals['_PROCESSCLASSIFICATIONRETRIESREQUEST']._serialized_end=3320
+  _globals['_PROCESSCLASSIFICATIONRETRIESRESPONSE']._serialized_start=3323
+  _globals['_PROCESSCLASSIFICATIONRETRIESRESPONSE']._serialized_end=3462
+  _globals['_PROCESSEMBEDDINGRETRIESREQUEST']._serialized_start=3464
+  _globals['_PROCESSEMBEDDINGRETRIESREQUEST']._serialized_end=3540
+  _globals['_PROCESSEMBEDDINGRETRIESRESPONSE']._serialized_start=3543
+  _globals['_PROCESSEMBEDDINGRETRIESRESPONSE']._serialized_end=3677
+  _globals['_JOURNALSERVICE']._serialized_start=3680
+  _globals['_JOURNALSERVICE']._serialized_end=4664
 # @@protoc_insertion_point(module_scope)

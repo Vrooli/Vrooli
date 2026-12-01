@@ -280,6 +280,16 @@ func findEmptyDirectories(root string, relativeRoots []string) ([]string, error)
 			if !entry.IsDir() || path == absoluteRoot {
 				return nil
 			}
+			// Generated dependency and cache trees are not source layout. Their
+			// empty directories are recreated by installers and builds, so
+			// reporting them buries the abandoned scaffolds this check owns.
+			switch entry.Name() {
+			case "node_modules", "vendor", ".git", ".vrooli", "dist", "coverage":
+				return filepath.SkipDir
+			}
+			if strings.HasPrefix(entry.Name(), ".") {
+				return filepath.SkipDir
+			}
 			children, readErr := os.ReadDir(path)
 			if readErr != nil {
 				// An unreadable directory is not an empty one; skip its subtree

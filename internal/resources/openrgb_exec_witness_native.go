@@ -20,6 +20,7 @@ func openRGBExecContext(ref platform.ServiceRef, incarnation string) (string, er
 	}
 	return openRGBNativeSecurityContext(ref, incarnation)
 }
+
 func openRGBServingContext(ref platform.ServiceRef, incarnation string) (string, error) {
 	return openRGBNativeSecurityContext(ref, incarnation)
 }

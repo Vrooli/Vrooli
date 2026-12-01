@@ -1193,12 +1193,16 @@ func (x *ReconcileScenarioWorkflowsResponse) GetValidateOnly() bool {
 // ReconcileScenarioDeclarationsRequest reconciles a scenario's unified
 // declaration block (profiles and workflows) in one call.
 type ReconcileScenarioDeclarationsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Scenario      string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
-	DryRun        bool                   `protobuf:"varint,2,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
-	ValidateOnly  bool                   `protobuf:"varint,3,opt,name=validate_only,json=validateOnly,proto3" json:"validate_only,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Scenario     string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	DryRun       bool                   `protobuf:"varint,2,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
+	ValidateOnly bool                   `protobuf:"varint,3,opt,name=validate_only,json=validateOnly,proto3" json:"validate_only,omitempty"`
+	// Set both digests to reconcile just the reviewed math-research/prove workflow.
+	// Each is a canonical sha256:<hex> workflow digest, including resolved prompts.
+	ExpectedWorkflowDigest       string `protobuf:"bytes,4,opt,name=expected_workflow_digest,json=expectedWorkflowDigest,proto3" json:"expected_workflow_digest,omitempty"`
+	ExpectedActiveWorkflowDigest string `protobuf:"bytes,5,opt,name=expected_active_workflow_digest,json=expectedActiveWorkflowDigest,proto3" json:"expected_active_workflow_digest,omitempty"`
+	unknownFields                protoimpl.UnknownFields
+	sizeCache                    protoimpl.SizeCache
 }
 
 func (x *ReconcileScenarioDeclarationsRequest) Reset() {
@@ -1250,6 +1254,20 @@ func (x *ReconcileScenarioDeclarationsRequest) GetValidateOnly() bool {
 		return x.ValidateOnly
 	}
 	return false
+}
+
+func (x *ReconcileScenarioDeclarationsRequest) GetExpectedWorkflowDigest() string {
+	if x != nil {
+		return x.ExpectedWorkflowDigest
+	}
+	return ""
+}
+
+func (x *ReconcileScenarioDeclarationsRequest) GetExpectedActiveWorkflowDigest() string {
+	if x != nil {
+		return x.ExpectedActiveWorkflowDigest
+	}
+	return ""
 }
 
 // ReconcileScenarioDeclarationsResponse aggregates the per-kind reconciliation
@@ -12937,12 +12955,14 @@ const file_agent_manager_v1_api_service_proto_rawDesc = "" +
 	"\askipped\x18\x06 \x01(\x05R\askipped\x12\x16\n" +
 	"\x06failed\x18\a \x01(\x05R\x06failed\x12\x17\n" +
 	"\adry_run\x18\b \x01(\bR\x06dryRun\x12#\n" +
-	"\rvalidate_only\x18\t \x01(\bR\fvalidateOnly\"\x8c\x01\n" +
+	"\rvalidate_only\x18\t \x01(\bR\fvalidateOnly\"\x8d\x02\n" +
 	"$ReconcileScenarioDeclarationsRequest\x12&\n" +
 	"\bscenario\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\bscenario\x12\x17\n" +
 	"\adry_run\x18\x02 \x01(\bR\x06dryRun\x12#\n" +
-	"\rvalidate_only\x18\x03 \x01(\bR\fvalidateOnly\"\x9b\x06\n" +
+	"\rvalidate_only\x18\x03 \x01(\bR\fvalidateOnly\x128\n" +
+	"\x18expected_workflow_digest\x18\x04 \x01(\tR\x16expectedWorkflowDigest\x12E\n" +
+	"\x1fexpected_active_workflow_digest\x18\x05 \x01(\tR\x1cexpectedActiveWorkflowDigest\"\x9b\x06\n" +
 	"%ReconcileScenarioDeclarationsResponse\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12Q\n" +
 	"\x0fprofile_results\x18\x02 \x03(\v2(.agent_manager.v1.ProfileReconcileResultR\x0eprofileResults\x12T\n" +

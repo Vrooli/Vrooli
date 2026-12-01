@@ -199,8 +199,29 @@ class Growth(_message.Message):
     trials_started: int
     def __init__(self, signups: _Optional[int] = ..., waitlist_joins: _Optional[int] = ..., new_paid_subscriptions: _Optional[int] = ..., trials_started: _Optional[int] = ...) -> None: ...
 
+class CommerceFunnel(_message.Message):
+    __slots__ = ("key", "mode", "steps", "referrer_counts", "refunded_orders")
+    class ReferrerCountsEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: int
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[int] = ...) -> None: ...
+    KEY_FIELD_NUMBER: _ClassVar[int]
+    MODE_FIELD_NUMBER: _ClassVar[int]
+    STEPS_FIELD_NUMBER: _ClassVar[int]
+    REFERRER_COUNTS_FIELD_NUMBER: _ClassVar[int]
+    REFUNDED_ORDERS_FIELD_NUMBER: _ClassVar[int]
+    key: str
+    mode: str
+    steps: _containers.RepeatedCompositeFieldContainer[FunnelStep]
+    referrer_counts: _containers.ScalarMap[str, int]
+    refunded_orders: int
+    def __init__(self, key: _Optional[str] = ..., mode: _Optional[str] = ..., steps: _Optional[_Iterable[_Union[FunnelStep, _Mapping]]] = ..., referrer_counts: _Optional[_Mapping[str, int]] = ..., refunded_orders: _Optional[int] = ...) -> None: ...
+
 class BusinessDigest(_message.Message):
-    __slots__ = ("contract_version", "observed_at", "window", "funnel", "retention", "experiment", "apps", "credits", "growth", "exclusions", "cta_clicks")
+    __slots__ = ("contract_version", "observed_at", "window", "funnel", "retention", "experiment", "apps", "credits", "growth", "exclusions", "cta_clicks", "commerce_funnels")
     CONTRACT_VERSION_FIELD_NUMBER: _ClassVar[int]
     OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
     WINDOW_FIELD_NUMBER: _ClassVar[int]
@@ -212,6 +233,7 @@ class BusinessDigest(_message.Message):
     GROWTH_FIELD_NUMBER: _ClassVar[int]
     EXCLUSIONS_FIELD_NUMBER: _ClassVar[int]
     CTA_CLICKS_FIELD_NUMBER: _ClassVar[int]
+    COMMERCE_FUNNELS_FIELD_NUMBER: _ClassVar[int]
     contract_version: str
     observed_at: _timestamp_pb2.Timestamp
     window: DigestWindow
@@ -223,4 +245,5 @@ class BusinessDigest(_message.Message):
     growth: Growth
     exclusions: _shared_pb2.TrafficExclusions
     cta_clicks: int
-    def __init__(self, contract_version: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., window: _Optional[_Union[DigestWindow, _Mapping]] = ..., funnel: _Optional[_Union[Funnel, _Mapping]] = ..., retention: _Optional[_Union[Retention, _Mapping]] = ..., experiment: _Optional[_Union[Experiment, _Mapping]] = ..., apps: _Optional[_Iterable[_Union[AppActivity, _Mapping]]] = ..., credits: _Optional[_Union[CreditEconomy, _Mapping]] = ..., growth: _Optional[_Union[Growth, _Mapping]] = ..., exclusions: _Optional[_Union[_shared_pb2.TrafficExclusions, _Mapping]] = ..., cta_clicks: _Optional[int] = ...) -> None: ...
+    commerce_funnels: _containers.RepeatedCompositeFieldContainer[CommerceFunnel]
+    def __init__(self, contract_version: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., window: _Optional[_Union[DigestWindow, _Mapping]] = ..., funnel: _Optional[_Union[Funnel, _Mapping]] = ..., retention: _Optional[_Union[Retention, _Mapping]] = ..., experiment: _Optional[_Union[Experiment, _Mapping]] = ..., apps: _Optional[_Iterable[_Union[AppActivity, _Mapping]]] = ..., credits: _Optional[_Union[CreditEconomy, _Mapping]] = ..., growth: _Optional[_Union[Growth, _Mapping]] = ..., exclusions: _Optional[_Union[_shared_pb2.TrafficExclusions, _Mapping]] = ..., cta_clicks: _Optional[int] = ..., commerce_funnels: _Optional[_Iterable[_Union[CommerceFunnel, _Mapping]]] = ...) -> None: ...

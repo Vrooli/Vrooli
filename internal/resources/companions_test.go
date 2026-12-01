@@ -20,6 +20,33 @@ import (
 	"github.com/vrooli/vrooli/internal/tuning"
 )
 
+// VROOLI_GPU selects a backend for one lifecycle command. A detached companion
+// outlives that command and may later trigger recovery or an upshift, so it must
+// not inherit the one-shot selection and replay it forever.
+func TestDetachedResourceEnvironmentDropsTheOneShotGPUSelection(t *testing.T) {
+	got := detachedResourceEnvironment([]string{
+		"PATH=/bin",
+		"VROOLI_GPU=off",
+		"VROOLI_RUN_ID=run-1",
+		"AGENT_TAG=codex",
+		"SOME_AGENT_TAG=other",
+		"KEEP=value",
+	})
+	values := map[string]string{}
+	for _, entry := range got {
+		key, value, _ := strings.Cut(entry, "=")
+		values[key] = value
+	}
+	for _, key := range []string{"VROOLI_GPU", "VROOLI_RUN_ID", "AGENT_TAG", "SOME_AGENT_TAG"} {
+		if _, ok := values[key]; ok {
+			t.Errorf("detached companion kept %s", key)
+		}
+	}
+	if values["PATH"] != "/bin" || values["KEEP"] != "value" {
+		t.Fatalf("detached companion lost required environment: %v", values)
+	}
+}
+
 func TestMissionResidencyActivityEdgesHaveStablePrivateControlOwners(t *testing.T) {
 	for _, resource := range []string{"whisper", "reranker", "ollama", "kyutai-stt"} {
 		t.Run(resource, func(t *testing.T) {

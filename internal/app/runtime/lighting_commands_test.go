@@ -6,17 +6,18 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+
 	"github.com/vrooli/api-core/storage/storagetest"
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/lightingruntime"
 	"github.com/vrooli/vrooli/internal/resources"
 	setupv1 "github.com/vrooli/vrooli/packages/proto/gen/go/lighting-control/v1/setup"
-	"os"
-	"path/filepath"
-	"runtime"
-	"strings"
-	"testing"
 )
 
 func TestLightingSelectionRequiresExactBoundedInstallation(t *testing.T) {
@@ -71,7 +72,7 @@ func existingInstallationSetupFixture(t *testing.T, data []byte, home string) (L
 	t.Setenv("HOME", home)
 	t.Setenv("SUDO_USER", "")
 	bin := filepath.Join(t.TempDir(), "openrgb")
-	if err := os.WriteFile(bin, data, 0700); err != nil {
+	if err := os.WriteFile(bin, data, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", filepath.Dir(bin)+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -166,7 +167,6 @@ func TestExistingInstallationSetupSeparatesMetadataFromMissingPolicy(t *testing.
 	if err != nil || refreshed.Installed || refreshed.ResourceObserved || refreshed.SetupVerified || refreshed.LaunchBlocker != mismatch.LaunchBlocker || refreshed.Selection.Sha256 != mismatch.Selection.Sha256 {
 		t.Fatalf("refresh lost setup result or claimed present bytes: %+v %v", refreshed, err)
 	}
-
 }
 
 func TestDisabledStatusRetainsStaticPreparationWithoutClaimingPresentBytes(t *testing.T) {
@@ -222,7 +222,7 @@ func TestDisabledStatusRetainsStaticPreparationWithoutClaimingPresentBytes(t *te
 		t.Fatal(err)
 	}
 	reference := filepath.Join(stateRoot, "host-lighting/device-access/applied.json")
-	if err := os.MkdirAll(filepath.Dir(reference), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(reference), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	planID := strings.Repeat("f", 64)
@@ -230,7 +230,7 @@ func TestDisabledStatusRetainsStaticPreparationWithoutClaimingPresentBytes(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(reference, referenceData, 0600); err != nil {
+	if err := os.WriteFile(reference, referenceData, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	pending, err := actions.Status(context.Background())

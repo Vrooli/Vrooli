@@ -1,11 +1,12 @@
 package resources
 
 import (
-	"github.com/vrooli/vrooli/internal/lightingruntime"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/vrooli/vrooli/internal/lightingruntime"
 )
 
 func TestNativeOpenRGBGlobalStorageOverrideKeepsAllOwnersInOneNamespace(t *testing.T) {

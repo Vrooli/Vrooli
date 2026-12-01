@@ -176,3 +176,12 @@ func TestConditionalManagedPlatformChecksDeclarationWithoutInventingGPUFacts(t *
 		t.Fatal("static check weakened the runtime predicates")
 	}
 }
+
+func TestFleetContractAcceptsTaskScopedHealthOwnership(t *testing.T) {
+	if err := checkHealthKinds("n8n", nil, true); err != nil {
+		t.Fatalf("task-scoped runtime health ownership rejected: %v", err)
+	}
+	if err := checkHealthKinds("worker", nil, false); err == nil {
+		t.Fatal("a singleton resource without health checks must still fail the fleet contract")
+	}
+}

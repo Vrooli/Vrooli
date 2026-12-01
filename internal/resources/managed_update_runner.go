@@ -19,7 +19,6 @@ import (
 // reloaded starting phases observe, never redispatch. Serving roles survive the
 // caller. The supervisor can resume this same request after caller loss.
 func (c *Controller) AdvanceManagedServiceUpdate(ctx context.Context, resource, request string, abort bool) (ManagedServiceUpdate, error) {
-
 	if resource == openRGBResourceName {
 		return c.runOpenRGBPublicUpdate(ctx, func(ctx context.Context) (ManagedServiceUpdate, error) {
 			return c.advanceManagedServiceUpdate(ctx, resource, request, abort)
@@ -327,9 +326,15 @@ func (c *Controller) advanceManagedServiceUpdate(ctx context.Context, resource, 
 				u, err = s.Commit(ctx, u, UpdateFinishRestored)
 			}
 		case UpdateRecoveryNeeded:
-			if u.RecoveryFrom != UpdateRestoring || len(u.RetiredRestores) >= managedUpdateRestoreAttempts-1 {
+			if u.RecoveryFrom == UpdateRestoring && len(u.RetiredRestores) >= managedUpdateRestoreAttempts-1 {
 				return u, fmt.Errorf("recovery remains unresolved; serving/shadow identities retained")
 			}
+			if u.RecoveryFrom != UpdatePreserving && u.RecoveryFrom != UpdateRestoring {
+				return u, fmt.Errorf("recovery remains unresolved; serving/shadow identities retained")
+			}
+			// Preservation runs before any serving switch. Resume its exact proof
+			// and cleanup path after a transient failure instead of stranding a
+			// healthy original in a non-retryable recovery phase.
 			u, err = s.Commit(ctx, u, UpdateRetryRecovery)
 		default:
 			return u, fmt.Errorf("unhandled managed update phase %s", u.Phase)

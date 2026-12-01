@@ -67,8 +67,10 @@ func TestBluetoothRequiresExactObservedHCIInterface(t *testing.T) {
 			inventory := hostinventory.HostInventory{
 				Kernel:      hostinventory.KernelInfo{Release: nobleABI},
 				ProbeStatus: map[string]hostinventory.IntegrityProbeState{"usbDevices": hostinventory.IntegrityProbeOK},
-				Devices: []hostinventory.DeviceInfo{{ID: "usb:fixture", BusType: "usb", VendorID: "0489", DeviceID: tc.id,
-					Functions: []hostinventory.DeviceFunction{{ID: "fixture:1.0", Modalias: tc.alias}}}},
+				Devices: []hostinventory.DeviceInfo{{
+					ID: "usb:fixture", BusType: "usb", VendorID: "0489", DeviceID: tc.id,
+					Functions: []hostinventory.DeviceFunction{{ID: "fixture:1.0", Modalias: tc.alias}},
+				}},
 			}
 			r := Receipt{Profile: NobleBluetoothProfile}
 			selectNobleHost(&r, []byte("ID=ubuntu\nVERSION_CODENAME=noble"), inventory)
@@ -101,7 +103,7 @@ func TestBluetoothQuirkIsTheOnlyChange(t *testing.T) {
 func TestPublishCandidateHashesExactBytes(t *testing.T) {
 	root := t.TempDir()
 	bundle, path := filepath.Join(root, "bundle"), filepath.Join(root, "published")
-	if err := os.Mkdir(bundle, 0700); err != nil {
+	if err := os.Mkdir(bundle, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	const name = "mt7925e.ko"
@@ -181,7 +183,7 @@ func TestVerifyABIRejectsChangedExportsAndImports(t *testing.T) {
 
 func writeFixture(t *testing.T, path, content string) {
 	t.Helper()
-	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }

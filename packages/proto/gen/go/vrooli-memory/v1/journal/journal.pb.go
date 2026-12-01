@@ -7,6 +7,7 @@
 package journal_v1
 
 import (
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/shared"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -467,19 +468,22 @@ func (x *ImportProvenance) GetContentHash() string {
 }
 
 type Entry struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Body             string                 `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`
-	FacetId          string                 `protobuf:"bytes,3,opt,name=facet_id,json=facetId,proto3" json:"facet_id,omitempty"`
-	Attribution      *Attribution           `protobuf:"bytes,4,opt,name=attribution,proto3" json:"attribution,omitempty"`
-	Correlation      *Correlation           `protobuf:"bytes,5,opt,name=correlation,proto3" json:"correlation,omitempty"`
-	ImportProvenance *ImportProvenance      `protobuf:"bytes,6,opt,name=import_provenance,json=importProvenance,proto3" json:"import_provenance,omitempty"`
-	FacetTexts       []*FacetText           `protobuf:"bytes,7,rep,name=facet_texts,json=facetTexts,proto3" json:"facet_texts,omitempty"`
-	CreatedAt        *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	SupersededAt     *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=superseded_at,json=supersededAt,proto3" json:"superseded_at,omitempty"`
-	Kind             string                 `protobuf:"bytes,10,opt,name=kind,proto3" json:"kind,omitempty"`
-	Evidence         string                 `protobuf:"bytes,11,opt,name=evidence,proto3" json:"evidence,omitempty"`
-	RoutingHint      string                 `protobuf:"bytes,12,opt,name=routing_hint,json=routingHint,proto3" json:"routing_hint,omitempty"`
+	state            protoimpl.MessageState  `protogen:"open.v1"`
+	Id               string                  `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Body             string                  `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`
+	FacetId          string                  `protobuf:"bytes,3,opt,name=facet_id,json=facetId,proto3" json:"facet_id,omitempty"`
+	Attribution      *Attribution            `protobuf:"bytes,4,opt,name=attribution,proto3" json:"attribution,omitempty"`
+	Correlation      *Correlation            `protobuf:"bytes,5,opt,name=correlation,proto3" json:"correlation,omitempty"`
+	ImportProvenance *ImportProvenance       `protobuf:"bytes,6,opt,name=import_provenance,json=importProvenance,proto3" json:"import_provenance,omitempty"`
+	FacetTexts       []*FacetText            `protobuf:"bytes,7,rep,name=facet_texts,json=facetTexts,proto3" json:"facet_texts,omitempty"`
+	CreatedAt        *timestamppb.Timestamp  `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	SupersededAt     *timestamppb.Timestamp  `protobuf:"bytes,9,opt,name=superseded_at,json=supersededAt,proto3" json:"superseded_at,omitempty"`
+	Kind             string                  `protobuf:"bytes,10,opt,name=kind,proto3" json:"kind,omitempty"`
+	Evidence         string                  `protobuf:"bytes,11,opt,name=evidence,proto3" json:"evidence,omitempty"`
+	RoutingHint      string                  `protobuf:"bytes,12,opt,name=routing_hint,json=routingHint,proto3" json:"routing_hint,omitempty"`
+	Source           *shared.SourceReference `protobuf:"bytes,13,opt,name=source,proto3" json:"source,omitempty"`
+	Trust            shared.TrustState       `protobuf:"varint,14,opt,name=trust,proto3,enum=vrooli.source_ledger.v1.shared.TrustState" json:"trust,omitempty"`
+	Submitter        *shared.Submitter       `protobuf:"bytes,15,opt,name=submitter,proto3" json:"submitter,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -596,6 +600,27 @@ func (x *Entry) GetRoutingHint() string {
 		return x.RoutingHint
 	}
 	return ""
+}
+
+func (x *Entry) GetSource() *shared.SourceReference {
+	if x != nil {
+		return x.Source
+	}
+	return nil
+}
+
+func (x *Entry) GetTrust() shared.TrustState {
+	if x != nil {
+		return x.Trust
+	}
+	return shared.TrustState(0)
+}
+
+func (x *Entry) GetSubmitter() *shared.Submitter {
+	if x != nil {
+		return x.Submitter
+	}
+	return nil
 }
 
 type RememberRequest struct {
@@ -721,18 +746,19 @@ func (x *RememberResponse) GetEntries() []*Entry {
 }
 
 type AppendEntryRequest struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	Body             string                 `protobuf:"bytes,1,opt,name=body,proto3" json:"body,omitempty"`
-	FacetId          string                 `protobuf:"bytes,2,opt,name=facet_id,json=facetId,proto3" json:"facet_id,omitempty"`
-	Kind             string                 `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
-	Attribution      *Attribution           `protobuf:"bytes,4,opt,name=attribution,proto3" json:"attribution,omitempty"`
-	Correlation      *Correlation           `protobuf:"bytes,5,opt,name=correlation,proto3" json:"correlation,omitempty"`
-	ImportProvenance *ImportProvenance      `protobuf:"bytes,6,opt,name=import_provenance,json=importProvenance,proto3" json:"import_provenance,omitempty"`
-	Trigger          string                 `protobuf:"bytes,7,opt,name=trigger,proto3" json:"trigger,omitempty"`
-	Approach         string                 `protobuf:"bytes,8,opt,name=approach,proto3" json:"approach,omitempty"`
-	Evidence         string                 `protobuf:"bytes,9,opt,name=evidence,proto3" json:"evidence,omitempty"`
-	Outcome          string                 `protobuf:"bytes,10,opt,name=outcome,proto3" json:"outcome,omitempty"`
-	Scope            string                 `protobuf:"bytes,11,opt,name=scope,proto3" json:"scope,omitempty"`
+	state            protoimpl.MessageState  `protogen:"open.v1"`
+	Body             string                  `protobuf:"bytes,1,opt,name=body,proto3" json:"body,omitempty"`
+	FacetId          string                  `protobuf:"bytes,2,opt,name=facet_id,json=facetId,proto3" json:"facet_id,omitempty"`
+	Kind             string                  `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	Attribution      *Attribution            `protobuf:"bytes,4,opt,name=attribution,proto3" json:"attribution,omitempty"`
+	Correlation      *Correlation            `protobuf:"bytes,5,opt,name=correlation,proto3" json:"correlation,omitempty"`
+	ImportProvenance *ImportProvenance       `protobuf:"bytes,6,opt,name=import_provenance,json=importProvenance,proto3" json:"import_provenance,omitempty"`
+	Trigger          string                  `protobuf:"bytes,7,opt,name=trigger,proto3" json:"trigger,omitempty"`
+	Approach         string                  `protobuf:"bytes,8,opt,name=approach,proto3" json:"approach,omitempty"`
+	Evidence         string                  `protobuf:"bytes,9,opt,name=evidence,proto3" json:"evidence,omitempty"`
+	Outcome          string                  `protobuf:"bytes,10,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	Scope            string                  `protobuf:"bytes,11,opt,name=scope,proto3" json:"scope,omitempty"`
+	Source           *shared.SourceReference `protobuf:"bytes,15,opt,name=source,proto3" json:"source,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -842,6 +868,13 @@ func (x *AppendEntryRequest) GetScope() string {
 		return x.Scope
 	}
 	return ""
+}
+
+func (x *AppendEntryRequest) GetSource() *shared.SourceReference {
+	if x != nil {
+		return x.Source
+	}
+	return nil
 }
 
 type AppendEntryResponse struct {
@@ -1332,7 +1365,7 @@ var File_vrooli_memory_v1_journal_journal_proto protoreflect.FileDescriptor
 
 const file_vrooli_memory_v1_journal_journal_proto_rawDesc = "" +
 	"\n" +
-	"&vrooli-memory/v1/journal/journal.proto\x12\x1fvrooli.vrooli_memory.v1.journal\x1a\x1fgoogle/protobuf/timestamp.proto\"\x96\x01\n" +
+	"&vrooli-memory/v1/journal/journal.proto\x12\x1fvrooli.vrooli_memory.v1.journal\x1a\x1fgoogle/protobuf/timestamp.proto\x1a(source-ledger/v1/shared/provenance.proto\"\x96\x01\n" +
 	" ListClassificationNoticesRequest\x12\x14\n" +
 	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x1f\n" +
 	"\vcategory_id\x18\x02 \x01(\tR\n" +
@@ -1367,7 +1400,7 @@ const file_vrooli_memory_v1_journal_journal_proto_rawDesc = "" +
 	"\x10ImportProvenance\x12\x18\n" +
 	"\aruntime\x18\x01 \x01(\tR\aruntime\x12%\n" +
 	"\x0esource_locator\x18\x02 \x01(\tR\rsourceLocator\x12!\n" +
-	"\fcontent_hash\x18\x03 \x01(\tR\vcontentHash\"\xe2\x04\n" +
+	"\fcontent_hash\x18\x03 \x01(\tR\vcontentHash\"\xb6\x06\n" +
 	"\x05Entry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04body\x18\x02 \x01(\tR\x04body\x12\x19\n" +
@@ -1383,7 +1416,10 @@ const file_vrooli_memory_v1_journal_journal_proto_rawDesc = "" +
 	"\x04kind\x18\n" +
 	" \x01(\tR\x04kind\x12\x1a\n" +
 	"\bevidence\x18\v \x01(\tR\bevidence\x12!\n" +
-	"\frouting_hint\x18\f \x01(\tR\vroutingHint\"\xab\x01\n" +
+	"\frouting_hint\x18\f \x01(\tR\vroutingHint\x12G\n" +
+	"\x06source\x18\r \x01(\v2/.vrooli.source_ledger.v1.shared.SourceReferenceR\x06source\x12@\n" +
+	"\x05trust\x18\x0e \x01(\x0e2*.vrooli.source_ledger.v1.shared.TrustStateR\x05trust\x12G\n" +
+	"\tsubmitter\x18\x0f \x01(\v2).vrooli.source_ledger.v1.shared.SubmitterR\tsubmitter\"\xab\x01\n" +
 	"\x0fRememberRequest\x12\"\n" +
 	"\fobservations\x18\x01 \x03(\tR\fobservations\x12\x14\n" +
 	"\x05scope\x18\x02 \x01(\tR\x05scope\x12\x1a\n" +
@@ -1392,7 +1428,7 @@ const file_vrooli_memory_v1_journal_journal_proto_rawDesc = "" +
 	"\vrequest_key\x18\x05 \x01(\tR\n" +
 	"requestKey\"T\n" +
 	"\x10RememberResponse\x12@\n" +
-	"\aentries\x18\x01 \x03(\v2&.vrooli.vrooli_memory.v1.journal.EntryR\aentries\"\xd9\x03\n" +
+	"\aentries\x18\x01 \x03(\v2&.vrooli.vrooli_memory.v1.journal.EntryR\aentries\"\xa2\x04\n" +
 	"\x12AppendEntryRequest\x12\x12\n" +
 	"\x04body\x18\x01 \x01(\tR\x04body\x12\x19\n" +
 	"\bfacet_id\x18\x02 \x01(\tR\afacetId\x12\x12\n" +
@@ -1405,7 +1441,8 @@ const file_vrooli_memory_v1_journal_journal_proto_rawDesc = "" +
 	"\bevidence\x18\t \x01(\tR\bevidence\x12\x18\n" +
 	"\aoutcome\x18\n" +
 	" \x01(\tR\aoutcome\x12\x14\n" +
-	"\x05scope\x18\v \x01(\tR\x05scope\"S\n" +
+	"\x05scope\x18\v \x01(\tR\x05scope\x12G\n" +
+	"\x06source\x18\x0f \x01(\v2/.vrooli.source_ledger.v1.shared.SourceReferenceR\x06source\"S\n" +
 	"\x13AppendEntryResponse\x12<\n" +
 	"\x05entry\x18\x01 \x01(\v2&.vrooli.vrooli_memory.v1.journal.EntryR\x05entry\"7\n" +
 	"\x0fGetEntryRequest\x12\x0e\n" +
@@ -1480,6 +1517,9 @@ var file_vrooli_memory_v1_journal_journal_proto_goTypes = []any{
 	(*ProcessEmbeddingRetriesRequest)(nil),       // 18: vrooli.vrooli_memory.v1.journal.ProcessEmbeddingRetriesRequest
 	(*ProcessEmbeddingRetriesResponse)(nil),      // 19: vrooli.vrooli_memory.v1.journal.ProcessEmbeddingRetriesResponse
 	(*timestamppb.Timestamp)(nil),                // 20: google.protobuf.Timestamp
+	(*shared.SourceReference)(nil),               // 21: vrooli.source_ledger.v1.shared.SourceReference
+	(shared.TrustState)(0),                       // 22: vrooli.source_ledger.v1.shared.TrustState
+	(*shared.Submitter)(nil),                     // 23: vrooli.source_ledger.v1.shared.Submitter
 }
 var file_vrooli_memory_v1_journal_journal_proto_depIdxs = []int32{
 	1,  // 0: vrooli.vrooli_memory.v1.journal.ListClassificationNoticesResponse.notices:type_name -> vrooli.vrooli_memory.v1.journal.ClassificationNotice
@@ -1489,32 +1529,36 @@ var file_vrooli_memory_v1_journal_journal_proto_depIdxs = []int32{
 	3,  // 4: vrooli.vrooli_memory.v1.journal.Entry.facet_texts:type_name -> vrooli.vrooli_memory.v1.journal.FacetText
 	20, // 5: vrooli.vrooli_memory.v1.journal.Entry.created_at:type_name -> google.protobuf.Timestamp
 	20, // 6: vrooli.vrooli_memory.v1.journal.Entry.superseded_at:type_name -> google.protobuf.Timestamp
-	7,  // 7: vrooli.vrooli_memory.v1.journal.RememberResponse.entries:type_name -> vrooli.vrooli_memory.v1.journal.Entry
-	4,  // 8: vrooli.vrooli_memory.v1.journal.AppendEntryRequest.attribution:type_name -> vrooli.vrooli_memory.v1.journal.Attribution
-	5,  // 9: vrooli.vrooli_memory.v1.journal.AppendEntryRequest.correlation:type_name -> vrooli.vrooli_memory.v1.journal.Correlation
-	6,  // 10: vrooli.vrooli_memory.v1.journal.AppendEntryRequest.import_provenance:type_name -> vrooli.vrooli_memory.v1.journal.ImportProvenance
-	7,  // 11: vrooli.vrooli_memory.v1.journal.AppendEntryResponse.entry:type_name -> vrooli.vrooli_memory.v1.journal.Entry
-	7,  // 12: vrooli.vrooli_memory.v1.journal.GetEntryResponse.entry:type_name -> vrooli.vrooli_memory.v1.journal.Entry
-	7,  // 13: vrooli.vrooli_memory.v1.journal.ListEntriesResponse.entries:type_name -> vrooli.vrooli_memory.v1.journal.Entry
-	8,  // 14: vrooli.vrooli_memory.v1.journal.JournalService.Remember:input_type -> vrooli.vrooli_memory.v1.journal.RememberRequest
-	10, // 15: vrooli.vrooli_memory.v1.journal.JournalService.AppendEntry:input_type -> vrooli.vrooli_memory.v1.journal.AppendEntryRequest
-	12, // 16: vrooli.vrooli_memory.v1.journal.JournalService.GetEntry:input_type -> vrooli.vrooli_memory.v1.journal.GetEntryRequest
-	14, // 17: vrooli.vrooli_memory.v1.journal.JournalService.ListEntries:input_type -> vrooli.vrooli_memory.v1.journal.ListEntriesRequest
-	16, // 18: vrooli.vrooli_memory.v1.journal.JournalService.ProcessClassificationRetries:input_type -> vrooli.vrooli_memory.v1.journal.ProcessClassificationRetriesRequest
-	18, // 19: vrooli.vrooli_memory.v1.journal.JournalService.ProcessEmbeddingRetries:input_type -> vrooli.vrooli_memory.v1.journal.ProcessEmbeddingRetriesRequest
-	0,  // 20: vrooli.vrooli_memory.v1.journal.JournalService.ListClassificationNotices:input_type -> vrooli.vrooli_memory.v1.journal.ListClassificationNoticesRequest
-	9,  // 21: vrooli.vrooli_memory.v1.journal.JournalService.Remember:output_type -> vrooli.vrooli_memory.v1.journal.RememberResponse
-	11, // 22: vrooli.vrooli_memory.v1.journal.JournalService.AppendEntry:output_type -> vrooli.vrooli_memory.v1.journal.AppendEntryResponse
-	13, // 23: vrooli.vrooli_memory.v1.journal.JournalService.GetEntry:output_type -> vrooli.vrooli_memory.v1.journal.GetEntryResponse
-	15, // 24: vrooli.vrooli_memory.v1.journal.JournalService.ListEntries:output_type -> vrooli.vrooli_memory.v1.journal.ListEntriesResponse
-	17, // 25: vrooli.vrooli_memory.v1.journal.JournalService.ProcessClassificationRetries:output_type -> vrooli.vrooli_memory.v1.journal.ProcessClassificationRetriesResponse
-	19, // 26: vrooli.vrooli_memory.v1.journal.JournalService.ProcessEmbeddingRetries:output_type -> vrooli.vrooli_memory.v1.journal.ProcessEmbeddingRetriesResponse
-	2,  // 27: vrooli.vrooli_memory.v1.journal.JournalService.ListClassificationNotices:output_type -> vrooli.vrooli_memory.v1.journal.ListClassificationNoticesResponse
-	21, // [21:28] is the sub-list for method output_type
-	14, // [14:21] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	21, // 7: vrooli.vrooli_memory.v1.journal.Entry.source:type_name -> vrooli.source_ledger.v1.shared.SourceReference
+	22, // 8: vrooli.vrooli_memory.v1.journal.Entry.trust:type_name -> vrooli.source_ledger.v1.shared.TrustState
+	23, // 9: vrooli.vrooli_memory.v1.journal.Entry.submitter:type_name -> vrooli.source_ledger.v1.shared.Submitter
+	7,  // 10: vrooli.vrooli_memory.v1.journal.RememberResponse.entries:type_name -> vrooli.vrooli_memory.v1.journal.Entry
+	4,  // 11: vrooli.vrooli_memory.v1.journal.AppendEntryRequest.attribution:type_name -> vrooli.vrooli_memory.v1.journal.Attribution
+	5,  // 12: vrooli.vrooli_memory.v1.journal.AppendEntryRequest.correlation:type_name -> vrooli.vrooli_memory.v1.journal.Correlation
+	6,  // 13: vrooli.vrooli_memory.v1.journal.AppendEntryRequest.import_provenance:type_name -> vrooli.vrooli_memory.v1.journal.ImportProvenance
+	21, // 14: vrooli.vrooli_memory.v1.journal.AppendEntryRequest.source:type_name -> vrooli.source_ledger.v1.shared.SourceReference
+	7,  // 15: vrooli.vrooli_memory.v1.journal.AppendEntryResponse.entry:type_name -> vrooli.vrooli_memory.v1.journal.Entry
+	7,  // 16: vrooli.vrooli_memory.v1.journal.GetEntryResponse.entry:type_name -> vrooli.vrooli_memory.v1.journal.Entry
+	7,  // 17: vrooli.vrooli_memory.v1.journal.ListEntriesResponse.entries:type_name -> vrooli.vrooli_memory.v1.journal.Entry
+	8,  // 18: vrooli.vrooli_memory.v1.journal.JournalService.Remember:input_type -> vrooli.vrooli_memory.v1.journal.RememberRequest
+	10, // 19: vrooli.vrooli_memory.v1.journal.JournalService.AppendEntry:input_type -> vrooli.vrooli_memory.v1.journal.AppendEntryRequest
+	12, // 20: vrooli.vrooli_memory.v1.journal.JournalService.GetEntry:input_type -> vrooli.vrooli_memory.v1.journal.GetEntryRequest
+	14, // 21: vrooli.vrooli_memory.v1.journal.JournalService.ListEntries:input_type -> vrooli.vrooli_memory.v1.journal.ListEntriesRequest
+	16, // 22: vrooli.vrooli_memory.v1.journal.JournalService.ProcessClassificationRetries:input_type -> vrooli.vrooli_memory.v1.journal.ProcessClassificationRetriesRequest
+	18, // 23: vrooli.vrooli_memory.v1.journal.JournalService.ProcessEmbeddingRetries:input_type -> vrooli.vrooli_memory.v1.journal.ProcessEmbeddingRetriesRequest
+	0,  // 24: vrooli.vrooli_memory.v1.journal.JournalService.ListClassificationNotices:input_type -> vrooli.vrooli_memory.v1.journal.ListClassificationNoticesRequest
+	9,  // 25: vrooli.vrooli_memory.v1.journal.JournalService.Remember:output_type -> vrooli.vrooli_memory.v1.journal.RememberResponse
+	11, // 26: vrooli.vrooli_memory.v1.journal.JournalService.AppendEntry:output_type -> vrooli.vrooli_memory.v1.journal.AppendEntryResponse
+	13, // 27: vrooli.vrooli_memory.v1.journal.JournalService.GetEntry:output_type -> vrooli.vrooli_memory.v1.journal.GetEntryResponse
+	15, // 28: vrooli.vrooli_memory.v1.journal.JournalService.ListEntries:output_type -> vrooli.vrooli_memory.v1.journal.ListEntriesResponse
+	17, // 29: vrooli.vrooli_memory.v1.journal.JournalService.ProcessClassificationRetries:output_type -> vrooli.vrooli_memory.v1.journal.ProcessClassificationRetriesResponse
+	19, // 30: vrooli.vrooli_memory.v1.journal.JournalService.ProcessEmbeddingRetries:output_type -> vrooli.vrooli_memory.v1.journal.ProcessEmbeddingRetriesResponse
+	2,  // 31: vrooli.vrooli_memory.v1.journal.JournalService.ListClassificationNotices:output_type -> vrooli.vrooli_memory.v1.journal.ListClassificationNoticesResponse
+	25, // [25:32] is the sub-list for method output_type
+	18, // [18:25] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_memory_v1_journal_journal_proto_init() }

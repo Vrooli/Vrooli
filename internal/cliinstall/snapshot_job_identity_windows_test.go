@@ -13,11 +13,11 @@ import (
 func TestSnapshotJobNamesUseLockFileIdentityAcrossDOSPathAliases(t *testing.T) {
 	root := t.TempDir()
 	snapshot := filepath.Join(root, "install-bundle.a1b2c3d4")
-	if err := os.Mkdir(snapshot, 0700); err != nil {
+	if err := os.Mkdir(snapshot, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	for _, path := range []string{filepath.Join(root, "snapshots.lock"), filepath.Join(snapshot, ".lease")} {
-		if err := os.WriteFile(path, nil, 0600); err != nil {
+		if err := os.WriteFile(path, nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -63,7 +63,7 @@ func TestSnapshotJobNamesUseLockFileIdentityAcrossDOSPathAliases(t *testing.T) {
 func TestMarkerlessStaleSnapshotStillPrunesAndLegacyNameCanBlock(t *testing.T) {
 	root := t.TempDir()
 	snapshot := filepath.Join(root, "install-bundle.a1b2c3d4")
-	if err := os.Mkdir(snapshot, 0700); err != nil {
+	if err := os.Mkdir(snapshot, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	old := time.Now().Add(-48 * time.Hour)

@@ -3,6 +3,7 @@ package lifecycle
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net"
@@ -106,6 +107,48 @@ func TestRunnerStartStopRestart(t *testing.T) {
 	}
 	if !strings.Contains(logs.String(), `"scenario":"alpha"`) {
 		t.Fatalf("expected scenario attribute in logs, got %q", logs.String())
+	}
+}
+
+func TestFixtureRestartIgnoresFenceFromSharedProcessHome(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		testkitgo.SkipPlatform(t, "lifecycle process management currently targets linux")
+	}
+
+	sharedHome := t.TempDir()
+	t.Setenv("VROOLI_HOME", sharedHome)
+	sharedState := filepath.Join(sharedHome, "fixture-maintenance", "alpha.json")
+	const foreignFence = `{"operation_id":"foreign-fixture-restart","closed":true,"drained":true}`
+	if err := os.MkdirAll(filepath.Dir(sharedState), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, sharedState, foreignFence)
+
+	root, runtimeHome := t.TempDir(), t.TempDir()
+	writeLifecycleFixture(t, root, "alpha")
+	runner := newLifecycleRunnerForTest(t, root, runtimeHome, nil)
+	cleanupRunner(t, runner, "alpha", StopOptions{})
+	if _, err := runner.Start("alpha", StartOptions{}); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if _, err := runner.Restart("alpha", StartOptions{}); err != nil {
+		t.Fatalf("Restart read another fixture's fence: %v", err)
+	}
+	if got := readFile(t, sharedState); got != foreignFence {
+		t.Fatalf("restart changed another fixture's fence: %s", got)
+	}
+	var reopened struct {
+		OperationID string `json:"operation_id"`
+		Closed      bool   `json:"closed"`
+		Drained     bool   `json:"drained"`
+	}
+	statePath := filepath.Join(root, ".vrooli", "fixture-maintenance", "live", "alpha.json")
+	if err := json.Unmarshal([]byte(readFile(t, statePath)), &reopened); err != nil {
+		t.Fatal(err)
+	}
+	owner := latestStartOperation(t, runtimeHome, "alpha")
+	if reopened.OperationID == "" || reopened.OperationID != owner.FenceOperationID || reopened.Closed || reopened.Drained {
+		t.Fatalf("fixture state after restart = %+v, want open admission for owned fence %q", reopened, owner.FenceOperationID)
 	}
 }
 

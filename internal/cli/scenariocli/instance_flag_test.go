@@ -101,6 +101,17 @@ func TestStopResolvesInstance(t *testing.T) {
 	}
 }
 
+func TestStopPreservesCustomPathForRecovery(t *testing.T) {
+	const source = "/tmp/workspace-sandbox/scenarios/alpha"
+	req, err := ParseStopRequest(false, []string{"alpha@workspace-1234", "--path", source})
+	if err != nil {
+		t.Fatalf("ParseStopRequest: %v", err)
+	}
+	if req.Name != "alpha@workspace-1234" || req.CustomPath != source {
+		t.Fatalf("request = %#v, want instance and exact source path", req)
+	}
+}
+
 func TestStatusResolvesInstance(t *testing.T) {
 	req, err := ParseStatusRequest(false, []string{"alpha@shadow"})
 	if err != nil {

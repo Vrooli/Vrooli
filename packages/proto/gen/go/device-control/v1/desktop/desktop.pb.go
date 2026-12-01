@@ -348,7 +348,7 @@ func (x PointerAction_Kind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PointerAction_Kind.Descriptor instead.
 func (PointerAction_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{10, 0}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{14, 0}
 }
 
 type PointerAction_Button int32
@@ -400,7 +400,7 @@ func (x PointerAction_Button) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PointerAction_Button.Descriptor instead.
 func (PointerAction_Button) EnumDescriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{10, 1}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{14, 1}
 }
 
 type KeyAction_Kind int32
@@ -452,7 +452,7 @@ func (x KeyAction_Kind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use KeyAction_Kind.Descriptor instead.
 func (KeyAction_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{11, 0}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{15, 0}
 }
 
 type ResolveResponse_Disposition int32
@@ -504,7 +504,7 @@ func (x ResolveResponse_Disposition) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ResolveResponse_Disposition.Descriptor instead.
 func (ResolveResponse_Disposition) EnumDescriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{33, 0}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{37, 0}
 }
 
 type OwnerDescribeRequest struct {
@@ -979,6 +979,214 @@ func (x *Lease) GetControl() bool {
 	return false
 }
 
+type SelectFocusedInsertionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Lease         *Lease                 `protobuf:"bytes,1,opt,name=lease,proto3" json:"lease,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SelectFocusedInsertionRequest) Reset() {
+	*x = SelectFocusedInsertionRequest{}
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SelectFocusedInsertionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SelectFocusedInsertionRequest) ProtoMessage() {}
+
+func (x *SelectFocusedInsertionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SelectFocusedInsertionRequest.ProtoReflect.Descriptor instead.
+func (*SelectFocusedInsertionRequest) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *SelectFocusedInsertionRequest) GetLease() *Lease {
+	if x != nil {
+		return x.Lease
+	}
+	return nil
+}
+
+type FocusedInsertionTarget struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SelectionId   string                 `protobuf:"bytes,1,opt,name=selection_id,json=selectionId,proto3" json:"selection_id,omitempty"`
+	Application   string                 `protobuf:"bytes,2,opt,name=application,proto3" json:"application,omitempty"`
+	Field         string                 `protobuf:"bytes,3,opt,name=field,proto3" json:"field,omitempty"`
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FocusedInsertionTarget) Reset() {
+	*x = FocusedInsertionTarget{}
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FocusedInsertionTarget) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FocusedInsertionTarget) ProtoMessage() {}
+
+func (x *FocusedInsertionTarget) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FocusedInsertionTarget.ProtoReflect.Descriptor instead.
+func (*FocusedInsertionTarget) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *FocusedInsertionTarget) GetSelectionId() string {
+	if x != nil {
+		return x.SelectionId
+	}
+	return ""
+}
+
+func (x *FocusedInsertionTarget) GetApplication() string {
+	if x != nil {
+		return x.Application
+	}
+	return ""
+}
+
+func (x *FocusedInsertionTarget) GetField() string {
+	if x != nil {
+		return x.Field
+	}
+	return ""
+}
+
+func (x *FocusedInsertionTarget) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+type InsertFocusedTextRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Lease         *Lease                 `protobuf:"bytes,1,opt,name=lease,proto3" json:"lease,omitempty"`
+	SelectionId   string                 `protobuf:"bytes,2,opt,name=selection_id,json=selectionId,proto3" json:"selection_id,omitempty"`
+	Text          string                 `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InsertFocusedTextRequest) Reset() {
+	*x = InsertFocusedTextRequest{}
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InsertFocusedTextRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InsertFocusedTextRequest) ProtoMessage() {}
+
+func (x *InsertFocusedTextRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InsertFocusedTextRequest.ProtoReflect.Descriptor instead.
+func (*InsertFocusedTextRequest) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *InsertFocusedTextRequest) GetLease() *Lease {
+	if x != nil {
+		return x.Lease
+	}
+	return nil
+}
+
+func (x *InsertFocusedTextRequest) GetSelectionId() string {
+	if x != nil {
+		return x.SelectionId
+	}
+	return ""
+}
+
+func (x *InsertFocusedTextRequest) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type InsertFocusedTextResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InsertFocusedTextResponse) Reset() {
+	*x = InsertFocusedTextResponse{}
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InsertFocusedTextResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InsertFocusedTextResponse) ProtoMessage() {}
+
+func (x *InsertFocusedTextResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InsertFocusedTextResponse.ProtoReflect.Descriptor instead.
+func (*InsertFocusedTextResponse) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{11}
+}
+
 type OpenRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Lease         *Lease                 `protobuf:"bytes,1,opt,name=lease,proto3" json:"lease,omitempty"`
@@ -990,7 +1198,7 @@ type OpenRequest struct {
 
 func (x *OpenRequest) Reset() {
 	*x = OpenRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[8]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1002,7 +1210,7 @@ func (x *OpenRequest) String() string {
 func (*OpenRequest) ProtoMessage() {}
 
 func (x *OpenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[8]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1015,7 +1223,7 @@ func (x *OpenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenRequest.ProtoReflect.Descriptor instead.
 func (*OpenRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{8}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *OpenRequest) GetLease() *Lease {
@@ -1048,7 +1256,7 @@ type OpenResponse struct {
 
 func (x *OpenResponse) Reset() {
 	*x = OpenResponse{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[9]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1060,7 +1268,7 @@ func (x *OpenResponse) String() string {
 func (*OpenResponse) ProtoMessage() {}
 
 func (x *OpenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[9]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1073,7 +1281,7 @@ func (x *OpenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenResponse.ProtoReflect.Descriptor instead.
 func (*OpenResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{9}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *OpenResponse) GetLease() *Lease {
@@ -1096,7 +1304,7 @@ type PointerAction struct {
 
 func (x *PointerAction) Reset() {
 	*x = PointerAction{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[10]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1108,7 +1316,7 @@ func (x *PointerAction) String() string {
 func (*PointerAction) ProtoMessage() {}
 
 func (x *PointerAction) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[10]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1121,7 +1329,7 @@ func (x *PointerAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PointerAction.ProtoReflect.Descriptor instead.
 func (*PointerAction) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{10}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *PointerAction) GetKind() PointerAction_Kind {
@@ -1169,7 +1377,7 @@ type KeyAction struct {
 
 func (x *KeyAction) Reset() {
 	*x = KeyAction{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[11]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1181,7 +1389,7 @@ func (x *KeyAction) String() string {
 func (*KeyAction) ProtoMessage() {}
 
 func (x *KeyAction) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[11]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1194,7 +1402,7 @@ func (x *KeyAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeyAction.ProtoReflect.Descriptor instead.
 func (*KeyAction) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{11}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *KeyAction) GetKind() KeyAction_Kind {
@@ -1225,7 +1433,7 @@ type TextAction struct {
 
 func (x *TextAction) Reset() {
 	*x = TextAction{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[12]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1237,7 +1445,7 @@ func (x *TextAction) String() string {
 func (*TextAction) ProtoMessage() {}
 
 func (x *TextAction) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[12]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1250,7 +1458,7 @@ func (x *TextAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TextAction.ProtoReflect.Descriptor instead.
 func (*TextAction) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{12}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *TextAction) GetText() string {
@@ -1294,7 +1502,7 @@ type AssertTextAction struct {
 
 func (x *AssertTextAction) Reset() {
 	*x = AssertTextAction{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[13]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1306,7 +1514,7 @@ func (x *AssertTextAction) String() string {
 func (*AssertTextAction) ProtoMessage() {}
 
 func (x *AssertTextAction) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[13]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1319,7 +1527,7 @@ func (x *AssertTextAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssertTextAction.ProtoReflect.Descriptor instead.
 func (*AssertTextAction) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{13}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *AssertTextAction) GetExpectedText() string {
@@ -1356,7 +1564,7 @@ type InvokeAction struct {
 
 func (x *InvokeAction) Reset() {
 	*x = InvokeAction{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[14]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1368,7 +1576,7 @@ func (x *InvokeAction) String() string {
 func (*InvokeAction) ProtoMessage() {}
 
 func (x *InvokeAction) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[14]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1381,7 +1589,7 @@ func (x *InvokeAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InvokeAction.ProtoReflect.Descriptor instead.
 func (*InvokeAction) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{14}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *InvokeAction) GetElementId() string {
@@ -1429,7 +1637,7 @@ type SemanticElement struct {
 
 func (x *SemanticElement) Reset() {
 	*x = SemanticElement{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[15]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1441,7 +1649,7 @@ func (x *SemanticElement) String() string {
 func (*SemanticElement) ProtoMessage() {}
 
 func (x *SemanticElement) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[15]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1454,7 +1662,7 @@ func (x *SemanticElement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SemanticElement.ProtoReflect.Descriptor instead.
 func (*SemanticElement) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{15}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SemanticElement) GetElementId() string {
@@ -1582,7 +1790,7 @@ type SemanticObservation struct {
 
 func (x *SemanticObservation) Reset() {
 	*x = SemanticObservation{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[16]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1594,7 +1802,7 @@ func (x *SemanticObservation) String() string {
 func (*SemanticObservation) ProtoMessage() {}
 
 func (x *SemanticObservation) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[16]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1607,7 +1815,7 @@ func (x *SemanticObservation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SemanticObservation.ProtoReflect.Descriptor instead.
 func (*SemanticObservation) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{16}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SemanticObservation) GetRevision() string {
@@ -1661,7 +1869,7 @@ type WheelAction struct {
 
 func (x *WheelAction) Reset() {
 	*x = WheelAction{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[17]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1673,7 +1881,7 @@ func (x *WheelAction) String() string {
 func (*WheelAction) ProtoMessage() {}
 
 func (x *WheelAction) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[17]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1686,7 +1894,7 @@ func (x *WheelAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WheelAction.ProtoReflect.Descriptor instead.
 func (*WheelAction) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{17}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *WheelAction) GetDisplayId() string {
@@ -1741,7 +1949,7 @@ type Action struct {
 
 func (x *Action) Reset() {
 	*x = Action{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[18]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1753,7 +1961,7 @@ func (x *Action) String() string {
 func (*Action) ProtoMessage() {}
 
 func (x *Action) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[18]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1766,7 +1974,7 @@ func (x *Action) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Action.ProtoReflect.Descriptor instead.
 func (*Action) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{18}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *Action) GetAction() isAction_Action {
@@ -1882,7 +2090,7 @@ type ActRequest struct {
 
 func (x *ActRequest) Reset() {
 	*x = ActRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[19]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1894,7 +2102,7 @@ func (x *ActRequest) String() string {
 func (*ActRequest) ProtoMessage() {}
 
 func (x *ActRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[19]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1907,7 +2115,7 @@ func (x *ActRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActRequest.ProtoReflect.Descriptor instead.
 func (*ActRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{19}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ActRequest) GetLease() *Lease {
@@ -1949,7 +2157,7 @@ type Receipt struct {
 
 func (x *Receipt) Reset() {
 	*x = Receipt{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[20]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1961,7 +2169,7 @@ func (x *Receipt) String() string {
 func (*Receipt) ProtoMessage() {}
 
 func (x *Receipt) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[20]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1974,7 +2182,7 @@ func (x *Receipt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Receipt.ProtoReflect.Descriptor instead.
 func (*Receipt) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{20}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *Receipt) GetCommandId() string {
@@ -2007,7 +2215,7 @@ type ActResponse struct {
 
 func (x *ActResponse) Reset() {
 	*x = ActResponse{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[21]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2019,7 +2227,7 @@ func (x *ActResponse) String() string {
 func (*ActResponse) ProtoMessage() {}
 
 func (x *ActResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[21]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2032,7 +2240,7 @@ func (x *ActResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActResponse.ProtoReflect.Descriptor instead.
 func (*ActResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{21}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ActResponse) GetReceipt() *Receipt {
@@ -2051,7 +2259,7 @@ type StopRequest struct {
 
 func (x *StopRequest) Reset() {
 	*x = StopRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[22]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2063,7 +2271,7 @@ func (x *StopRequest) String() string {
 func (*StopRequest) ProtoMessage() {}
 
 func (x *StopRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[22]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2076,7 +2284,7 @@ func (x *StopRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopRequest.ProtoReflect.Descriptor instead.
 func (*StopRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{22}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *StopRequest) GetLease() *Lease {
@@ -2094,7 +2302,7 @@ type StopResponse struct {
 
 func (x *StopResponse) Reset() {
 	*x = StopResponse{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[23]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2106,7 +2314,7 @@ func (x *StopResponse) String() string {
 func (*StopResponse) ProtoMessage() {}
 
 func (x *StopResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[23]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2119,7 +2327,7 @@ func (x *StopResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopResponse.ProtoReflect.Descriptor instead.
 func (*StopResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{23}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{27}
 }
 
 type ObserveRequest struct {
@@ -2134,7 +2342,7 @@ type ObserveRequest struct {
 
 func (x *ObserveRequest) Reset() {
 	*x = ObserveRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[24]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2146,7 +2354,7 @@ func (x *ObserveRequest) String() string {
 func (*ObserveRequest) ProtoMessage() {}
 
 func (x *ObserveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[24]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2159,7 +2367,7 @@ func (x *ObserveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObserveRequest.ProtoReflect.Descriptor instead.
 func (*ObserveRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{24}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ObserveRequest) GetLease() *Lease {
@@ -2205,7 +2413,7 @@ type ObserveResponse struct {
 
 func (x *ObserveResponse) Reset() {
 	*x = ObserveResponse{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[25]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2217,7 +2425,7 @@ func (x *ObserveResponse) String() string {
 func (*ObserveResponse) ProtoMessage() {}
 
 func (x *ObserveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[25]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2230,7 +2438,7 @@ func (x *ObserveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObserveResponse.ProtoReflect.Descriptor instead.
 func (*ObserveResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{25}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ObserveResponse) GetPng() []byte {
@@ -2294,7 +2502,7 @@ type Application struct {
 
 func (x *Application) Reset() {
 	*x = Application{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[26]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2306,7 +2514,7 @@ func (x *Application) String() string {
 func (*Application) ProtoMessage() {}
 
 func (x *Application) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[26]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2319,7 +2527,7 @@ func (x *Application) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Application.ProtoReflect.Descriptor instead.
 func (*Application) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{26}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *Application) GetApplicationId() string {
@@ -2352,7 +2560,7 @@ type ApplicationsRequest struct {
 
 func (x *ApplicationsRequest) Reset() {
 	*x = ApplicationsRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[27]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2364,7 +2572,7 @@ func (x *ApplicationsRequest) String() string {
 func (*ApplicationsRequest) ProtoMessage() {}
 
 func (x *ApplicationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[27]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2377,7 +2585,7 @@ func (x *ApplicationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplicationsRequest.ProtoReflect.Descriptor instead.
 func (*ApplicationsRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{27}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ApplicationsRequest) GetLease() *Lease {
@@ -2396,7 +2604,7 @@ type OwnerApplicationsRequest struct {
 
 func (x *OwnerApplicationsRequest) Reset() {
 	*x = OwnerApplicationsRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[28]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2408,7 +2616,7 @@ func (x *OwnerApplicationsRequest) String() string {
 func (*OwnerApplicationsRequest) ProtoMessage() {}
 
 func (x *OwnerApplicationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[28]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2421,7 +2629,7 @@ func (x *OwnerApplicationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerApplicationsRequest.ProtoReflect.Descriptor instead.
 func (*OwnerApplicationsRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{28}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *OwnerApplicationsRequest) GetSession() *v1.SessionRef {
@@ -2442,7 +2650,7 @@ type ApplicationsResponse struct {
 
 func (x *ApplicationsResponse) Reset() {
 	*x = ApplicationsResponse{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[29]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2454,7 +2662,7 @@ func (x *ApplicationsResponse) String() string {
 func (*ApplicationsResponse) ProtoMessage() {}
 
 func (x *ApplicationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[29]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2467,7 +2675,7 @@ func (x *ApplicationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplicationsResponse.ProtoReflect.Descriptor instead.
 func (*ApplicationsResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{29}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ApplicationsResponse) GetRevision() string {
@@ -2510,7 +2718,7 @@ type SemanticSelector struct {
 
 func (x *SemanticSelector) Reset() {
 	*x = SemanticSelector{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[30]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2522,7 +2730,7 @@ func (x *SemanticSelector) String() string {
 func (*SemanticSelector) ProtoMessage() {}
 
 func (x *SemanticSelector) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[30]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2535,7 +2743,7 @@ func (x *SemanticSelector) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SemanticSelector.ProtoReflect.Descriptor instead.
 func (*SemanticSelector) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{30}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *SemanticSelector) GetObservationRevision() string {
@@ -2618,7 +2826,7 @@ type ResolveRequest struct {
 
 func (x *ResolveRequest) Reset() {
 	*x = ResolveRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[31]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2630,7 +2838,7 @@ func (x *ResolveRequest) String() string {
 func (*ResolveRequest) ProtoMessage() {}
 
 func (x *ResolveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[31]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2643,7 +2851,7 @@ func (x *ResolveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveRequest.ProtoReflect.Descriptor instead.
 func (*ResolveRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{31}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ResolveRequest) GetLease() *Lease {
@@ -2670,7 +2878,7 @@ type OwnerResolveRequest struct {
 
 func (x *OwnerResolveRequest) Reset() {
 	*x = OwnerResolveRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[32]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2682,7 +2890,7 @@ func (x *OwnerResolveRequest) String() string {
 func (*OwnerResolveRequest) ProtoMessage() {}
 
 func (x *OwnerResolveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[32]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2695,7 +2903,7 @@ func (x *OwnerResolveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerResolveRequest.ProtoReflect.Descriptor instead.
 func (*OwnerResolveRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{32}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *OwnerResolveRequest) GetSession() *v1.SessionRef {
@@ -2725,7 +2933,7 @@ type ResolveResponse struct {
 
 func (x *ResolveResponse) Reset() {
 	*x = ResolveResponse{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[33]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2737,7 +2945,7 @@ func (x *ResolveResponse) String() string {
 func (*ResolveResponse) ProtoMessage() {}
 
 func (x *ResolveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[33]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2750,7 +2958,7 @@ func (x *ResolveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveResponse.ProtoReflect.Descriptor instead.
 func (*ResolveResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{33}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ResolveResponse) GetDisposition() ResolveResponse_Disposition {
@@ -2801,7 +3009,7 @@ type ClaimFlowRequest struct {
 
 func (x *ClaimFlowRequest) Reset() {
 	*x = ClaimFlowRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[34]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2813,7 +3021,7 @@ func (x *ClaimFlowRequest) String() string {
 func (*ClaimFlowRequest) ProtoMessage() {}
 
 func (x *ClaimFlowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[34]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2826,7 +3034,7 @@ func (x *ClaimFlowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClaimFlowRequest.ProtoReflect.Descriptor instead.
 func (*ClaimFlowRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{34}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ClaimFlowRequest) GetLease() *Lease {
@@ -2867,7 +3075,7 @@ type ClaimFlowResponse struct {
 
 func (x *ClaimFlowResponse) Reset() {
 	*x = ClaimFlowResponse{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[35]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2879,7 +3087,7 @@ func (x *ClaimFlowResponse) String() string {
 func (*ClaimFlowResponse) ProtoMessage() {}
 
 func (x *ClaimFlowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[35]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2892,7 +3100,7 @@ func (x *ClaimFlowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClaimFlowResponse.ProtoReflect.Descriptor instead.
 func (*ClaimFlowResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{35}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ClaimFlowResponse) GetRecord() *FlowRecord {
@@ -2921,7 +3129,7 @@ type FinishFlowRequest struct {
 
 func (x *FinishFlowRequest) Reset() {
 	*x = FinishFlowRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[36]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2933,7 +3141,7 @@ func (x *FinishFlowRequest) String() string {
 func (*FinishFlowRequest) ProtoMessage() {}
 
 func (x *FinishFlowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[36]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2946,7 +3154,7 @@ func (x *FinishFlowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishFlowRequest.ProtoReflect.Descriptor instead.
 func (*FinishFlowRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{36}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *FinishFlowRequest) GetLease() *Lease {
@@ -2992,7 +3200,7 @@ type FlowRecord struct {
 
 func (x *FlowRecord) Reset() {
 	*x = FlowRecord{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[37]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3004,7 +3212,7 @@ func (x *FlowRecord) String() string {
 func (*FlowRecord) ProtoMessage() {}
 
 func (x *FlowRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[37]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3017,7 +3225,7 @@ func (x *FlowRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FlowRecord.ProtoReflect.Descriptor instead.
 func (*FlowRecord) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{37}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *FlowRecord) GetRunId() string {
@@ -3082,7 +3290,7 @@ type OwnerRunFlowRequest struct {
 
 func (x *OwnerRunFlowRequest) Reset() {
 	*x = OwnerRunFlowRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[38]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3094,7 +3302,7 @@ func (x *OwnerRunFlowRequest) String() string {
 func (*OwnerRunFlowRequest) ProtoMessage() {}
 
 func (x *OwnerRunFlowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[38]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3107,7 +3315,7 @@ func (x *OwnerRunFlowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerRunFlowRequest.ProtoReflect.Descriptor instead.
 func (*OwnerRunFlowRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{38}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *OwnerRunFlowRequest) GetSession() *v1.SessionRef {
@@ -3161,7 +3369,7 @@ type OwnerPromoteFlowRequest struct {
 
 func (x *OwnerPromoteFlowRequest) Reset() {
 	*x = OwnerPromoteFlowRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[39]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3173,7 +3381,7 @@ func (x *OwnerPromoteFlowRequest) String() string {
 func (*OwnerPromoteFlowRequest) ProtoMessage() {}
 
 func (x *OwnerPromoteFlowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[39]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3186,7 +3394,7 @@ func (x *OwnerPromoteFlowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerPromoteFlowRequest.ProtoReflect.Descriptor instead.
 func (*OwnerPromoteFlowRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{39}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *OwnerPromoteFlowRequest) GetSession() *v1.SessionRef {
@@ -3243,7 +3451,7 @@ type OwnerGetSavedFlowRequest struct {
 
 func (x *OwnerGetSavedFlowRequest) Reset() {
 	*x = OwnerGetSavedFlowRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[40]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3255,7 +3463,7 @@ func (x *OwnerGetSavedFlowRequest) String() string {
 func (*OwnerGetSavedFlowRequest) ProtoMessage() {}
 
 func (x *OwnerGetSavedFlowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[40]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3268,7 +3476,7 @@ func (x *OwnerGetSavedFlowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerGetSavedFlowRequest.ProtoReflect.Descriptor instead.
 func (*OwnerGetSavedFlowRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{40}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *OwnerGetSavedFlowRequest) GetSession() *v1.SessionRef {
@@ -3314,7 +3522,7 @@ type OwnerRunSavedFlowRequest struct {
 
 func (x *OwnerRunSavedFlowRequest) Reset() {
 	*x = OwnerRunSavedFlowRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[41]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3326,7 +3534,7 @@ func (x *OwnerRunSavedFlowRequest) String() string {
 func (*OwnerRunSavedFlowRequest) ProtoMessage() {}
 
 func (x *OwnerRunSavedFlowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[41]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3339,7 +3547,7 @@ func (x *OwnerRunSavedFlowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerRunSavedFlowRequest.ProtoReflect.Descriptor instead.
 func (*OwnerRunSavedFlowRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{41}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *OwnerRunSavedFlowRequest) GetSession() *v1.SessionRef {
@@ -3406,7 +3614,7 @@ type SavedDesktopFlow struct {
 
 func (x *SavedDesktopFlow) Reset() {
 	*x = SavedDesktopFlow{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[42]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3418,7 +3626,7 @@ func (x *SavedDesktopFlow) String() string {
 func (*SavedDesktopFlow) ProtoMessage() {}
 
 func (x *SavedDesktopFlow) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[42]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3431,7 +3639,7 @@ func (x *SavedDesktopFlow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SavedDesktopFlow.ProtoReflect.Descriptor instead.
 func (*SavedDesktopFlow) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{42}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *SavedDesktopFlow) GetId() string {
@@ -3495,7 +3703,7 @@ type CleanupResponse struct {
 
 func (x *CleanupResponse) Reset() {
 	*x = CleanupResponse{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[43]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3507,7 +3715,7 @@ func (x *CleanupResponse) String() string {
 func (*CleanupResponse) ProtoMessage() {}
 
 func (x *CleanupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[43]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3520,7 +3728,7 @@ func (x *CleanupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CleanupResponse.ProtoReflect.Descriptor instead.
 func (*CleanupResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{43}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *CleanupResponse) GetLease() *Lease {
@@ -3555,7 +3763,7 @@ type OwnerCleanupResponse struct {
 
 func (x *OwnerCleanupResponse) Reset() {
 	*x = OwnerCleanupResponse{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[44]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3567,7 +3775,7 @@ func (x *OwnerCleanupResponse) String() string {
 func (*OwnerCleanupResponse) ProtoMessage() {}
 
 func (x *OwnerCleanupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[44]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3580,7 +3788,7 @@ func (x *OwnerCleanupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerCleanupResponse.ProtoReflect.Descriptor instead.
 func (*OwnerCleanupResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{44}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *OwnerCleanupResponse) GetSession() *v1.SessionRef {
@@ -3616,7 +3824,7 @@ type OwnerListAdmissionsRequest struct {
 
 func (x *OwnerListAdmissionsRequest) Reset() {
 	*x = OwnerListAdmissionsRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[45]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3628,7 +3836,7 @@ func (x *OwnerListAdmissionsRequest) String() string {
 func (*OwnerListAdmissionsRequest) ProtoMessage() {}
 
 func (x *OwnerListAdmissionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[45]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3641,7 +3849,7 @@ func (x *OwnerListAdmissionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerListAdmissionsRequest.ProtoReflect.Descriptor instead.
 func (*OwnerListAdmissionsRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{45}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *OwnerListAdmissionsRequest) GetPageToken() string {
@@ -3669,7 +3877,7 @@ type OwnerAdmission struct {
 
 func (x *OwnerAdmission) Reset() {
 	*x = OwnerAdmission{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[46]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3681,7 +3889,7 @@ func (x *OwnerAdmission) String() string {
 func (*OwnerAdmission) ProtoMessage() {}
 
 func (x *OwnerAdmission) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[46]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3694,7 +3902,7 @@ func (x *OwnerAdmission) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerAdmission.ProtoReflect.Descriptor instead.
 func (*OwnerAdmission) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{46}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *OwnerAdmission) GetSession() *v1.SessionRef {
@@ -3728,7 +3936,7 @@ type OwnerListAdmissionsResponse struct {
 
 func (x *OwnerListAdmissionsResponse) Reset() {
 	*x = OwnerListAdmissionsResponse{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[47]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3740,7 +3948,7 @@ func (x *OwnerListAdmissionsResponse) String() string {
 func (*OwnerListAdmissionsResponse) ProtoMessage() {}
 
 func (x *OwnerListAdmissionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[47]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3753,7 +3961,7 @@ func (x *OwnerListAdmissionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerListAdmissionsResponse.ProtoReflect.Descriptor instead.
 func (*OwnerListAdmissionsResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{47}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *OwnerListAdmissionsResponse) GetAdmissions() []*OwnerAdmission {
@@ -3785,7 +3993,7 @@ type OwnerOpenDisposition struct {
 
 func (x *OwnerOpenDisposition) Reset() {
 	*x = OwnerOpenDisposition{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[48]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3797,7 +4005,7 @@ func (x *OwnerOpenDisposition) String() string {
 func (*OwnerOpenDisposition) ProtoMessage() {}
 
 func (x *OwnerOpenDisposition) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[48]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3810,7 +4018,7 @@ func (x *OwnerOpenDisposition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerOpenDisposition.ProtoReflect.Descriptor instead.
 func (*OwnerOpenDisposition) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{48}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *OwnerOpenDisposition) GetRequestId() string {
@@ -3861,7 +4069,7 @@ type DesktopBounds struct {
 
 func (x *DesktopBounds) Reset() {
 	*x = DesktopBounds{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[49]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3873,7 +4081,7 @@ func (x *DesktopBounds) String() string {
 func (*DesktopBounds) ProtoMessage() {}
 
 func (x *DesktopBounds) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[49]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3886,7 +4094,7 @@ func (x *DesktopBounds) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopBounds.ProtoReflect.Descriptor instead.
 func (*DesktopBounds) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{49}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *DesktopBounds) GetX() int32 {
@@ -3927,7 +4135,7 @@ type ActivationImage struct {
 
 func (x *ActivationImage) Reset() {
 	*x = ActivationImage{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[50]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3939,7 +4147,7 @@ func (x *ActivationImage) String() string {
 func (*ActivationImage) ProtoMessage() {}
 
 func (x *ActivationImage) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[50]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3952,7 +4160,7 @@ func (x *ActivationImage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivationImage.ProtoReflect.Descriptor instead.
 func (*ActivationImage) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{50}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *ActivationImage) GetReference() *ActivationReference {
@@ -3986,7 +4194,7 @@ type ActivationReference struct {
 
 func (x *ActivationReference) Reset() {
 	*x = ActivationReference{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[51]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3998,7 +4206,7 @@ func (x *ActivationReference) String() string {
 func (*ActivationReference) ProtoMessage() {}
 
 func (x *ActivationReference) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[51]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4011,7 +4219,7 @@ func (x *ActivationReference) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivationReference.ProtoReflect.Descriptor instead.
 func (*ActivationReference) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{51}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ActivationReference) GetHasImage() bool {
@@ -4087,7 +4295,7 @@ type ReadActivationRequest struct {
 
 func (x *ReadActivationRequest) Reset() {
 	*x = ReadActivationRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[52]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4099,7 +4307,7 @@ func (x *ReadActivationRequest) String() string {
 func (*ReadActivationRequest) ProtoMessage() {}
 
 func (x *ReadActivationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[52]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4112,7 +4320,7 @@ func (x *ReadActivationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadActivationRequest.ProtoReflect.Descriptor instead.
 func (*ReadActivationRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{52}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ReadActivationRequest) GetLease() *Lease {
@@ -4139,7 +4347,7 @@ type OwnerReadActivationRequest struct {
 
 func (x *OwnerReadActivationRequest) Reset() {
 	*x = OwnerReadActivationRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[53]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4151,7 +4359,7 @@ func (x *OwnerReadActivationRequest) String() string {
 func (*OwnerReadActivationRequest) ProtoMessage() {}
 
 func (x *OwnerReadActivationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[53]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4164,7 +4372,7 @@ func (x *OwnerReadActivationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerReadActivationRequest.ProtoReflect.Descriptor instead.
 func (*OwnerReadActivationRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{53}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *OwnerReadActivationRequest) GetSession() *v1.SessionRef {
@@ -4194,7 +4402,7 @@ type CompanionActivationRequest struct {
 
 func (x *CompanionActivationRequest) Reset() {
 	*x = CompanionActivationRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[54]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4206,7 +4414,7 @@ func (x *CompanionActivationRequest) String() string {
 func (*CompanionActivationRequest) ProtoMessage() {}
 
 func (x *CompanionActivationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[54]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4219,7 +4427,7 @@ func (x *CompanionActivationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompanionActivationRequest.ProtoReflect.Descriptor instead.
 func (*CompanionActivationRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{54}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *CompanionActivationRequest) GetLease() *Lease {
@@ -4262,7 +4470,7 @@ type OwnerCompanionActivationRequest struct {
 
 func (x *OwnerCompanionActivationRequest) Reset() {
 	*x = OwnerCompanionActivationRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[55]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4274,7 +4482,7 @@ func (x *OwnerCompanionActivationRequest) String() string {
 func (*OwnerCompanionActivationRequest) ProtoMessage() {}
 
 func (x *OwnerCompanionActivationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[55]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4287,7 +4495,7 @@ func (x *OwnerCompanionActivationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerCompanionActivationRequest.ProtoReflect.Descriptor instead.
 func (*OwnerCompanionActivationRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{55}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *OwnerCompanionActivationRequest) GetSession() *v1.SessionRef {
@@ -4322,7 +4530,7 @@ type ReadFrameRequest struct {
 
 func (x *ReadFrameRequest) Reset() {
 	*x = ReadFrameRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[56]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4334,7 +4542,7 @@ func (x *ReadFrameRequest) String() string {
 func (*ReadFrameRequest) ProtoMessage() {}
 
 func (x *ReadFrameRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[56]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4347,7 +4555,7 @@ func (x *ReadFrameRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadFrameRequest.ProtoReflect.Descriptor instead.
 func (*ReadFrameRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{56}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *ReadFrameRequest) GetSession() *v1.SessionRef {
@@ -4381,7 +4589,7 @@ type ReadFrameResponse struct {
 
 func (x *ReadFrameResponse) Reset() {
 	*x = ReadFrameResponse{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[57]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4393,7 +4601,7 @@ func (x *ReadFrameResponse) String() string {
 func (*ReadFrameResponse) ProtoMessage() {}
 
 func (x *ReadFrameResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[57]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4406,7 +4614,7 @@ func (x *ReadFrameResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadFrameResponse.ProtoReflect.Descriptor instead.
 func (*ReadFrameResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{57}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *ReadFrameResponse) GetJpeg() []byte {
@@ -4438,7 +4646,7 @@ type DesktopSignalRequest struct {
 
 func (x *DesktopSignalRequest) Reset() {
 	*x = DesktopSignalRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[58]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4450,7 +4658,7 @@ func (x *DesktopSignalRequest) String() string {
 func (*DesktopSignalRequest) ProtoMessage() {}
 
 func (x *DesktopSignalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[58]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4463,7 +4671,7 @@ func (x *DesktopSignalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopSignalRequest.ProtoReflect.Descriptor instead.
 func (*DesktopSignalRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{58}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *DesktopSignalRequest) GetSession() *v1.SessionRef {
@@ -4528,7 +4736,7 @@ type IceServer struct {
 
 func (x *IceServer) Reset() {
 	*x = IceServer{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[59]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4540,7 +4748,7 @@ func (x *IceServer) String() string {
 func (*IceServer) ProtoMessage() {}
 
 func (x *IceServer) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[59]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4553,7 +4761,7 @@ func (x *IceServer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IceServer.ProtoReflect.Descriptor instead.
 func (*IceServer) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{59}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *IceServer) GetUrl() string {
@@ -4591,7 +4799,7 @@ type DesktopSignalResponse struct {
 
 func (x *DesktopSignalResponse) Reset() {
 	*x = DesktopSignalResponse{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[60]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4603,7 +4811,7 @@ func (x *DesktopSignalResponse) String() string {
 func (*DesktopSignalResponse) ProtoMessage() {}
 
 func (x *DesktopSignalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[60]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4616,7 +4824,7 @@ func (x *DesktopSignalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopSignalResponse.ProtoReflect.Descriptor instead.
 func (*DesktopSignalResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{60}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *DesktopSignalResponse) GetAccepted() bool {
@@ -4678,7 +4886,7 @@ type DesktopTransportStats struct {
 
 func (x *DesktopTransportStats) Reset() {
 	*x = DesktopTransportStats{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[61]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4690,7 +4898,7 @@ func (x *DesktopTransportStats) String() string {
 func (*DesktopTransportStats) ProtoMessage() {}
 
 func (x *DesktopTransportStats) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[61]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4703,7 +4911,7 @@ func (x *DesktopTransportStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopTransportStats.ProtoReflect.Descriptor instead.
 func (*DesktopTransportStats) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{61}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *DesktopTransportStats) GetFramesSent() uint64 {
@@ -4769,7 +4977,7 @@ type Display struct {
 
 func (x *Display) Reset() {
 	*x = Display{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[62]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4781,7 +4989,7 @@ func (x *Display) String() string {
 func (*Display) ProtoMessage() {}
 
 func (x *Display) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[62]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4794,7 +5002,7 @@ func (x *Display) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Display.ProtoReflect.Descriptor instead.
 func (*Display) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{62}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *Display) GetId() string {
@@ -4865,7 +5073,7 @@ type DesktopReadiness struct {
 
 func (x *DesktopReadiness) Reset() {
 	*x = DesktopReadiness{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[63]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4877,7 +5085,7 @@ func (x *DesktopReadiness) String() string {
 func (*DesktopReadiness) ProtoMessage() {}
 
 func (x *DesktopReadiness) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[63]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4890,7 +5098,7 @@ func (x *DesktopReadiness) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopReadiness.ProtoReflect.Descriptor instead.
 func (*DesktopReadiness) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{63}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *DesktopReadiness) GetState() ReadinessState {
@@ -5029,7 +5237,7 @@ type GetReadinessRequest struct {
 
 func (x *GetReadinessRequest) Reset() {
 	*x = GetReadinessRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[64]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5041,7 +5249,7 @@ func (x *GetReadinessRequest) String() string {
 func (*GetReadinessRequest) ProtoMessage() {}
 
 func (x *GetReadinessRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[64]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5054,7 +5262,7 @@ func (x *GetReadinessRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReadinessRequest.ProtoReflect.Descriptor instead.
 func (*GetReadinessRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{64}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *GetReadinessRequest) GetSurface() *v1.SurfaceRef {
@@ -5092,7 +5300,7 @@ type DesktopSession struct {
 
 func (x *DesktopSession) Reset() {
 	*x = DesktopSession{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[65]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5104,7 +5312,7 @@ func (x *DesktopSession) String() string {
 func (*DesktopSession) ProtoMessage() {}
 
 func (x *DesktopSession) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[65]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5117,7 +5325,7 @@ func (x *DesktopSession) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopSession.ProtoReflect.Descriptor instead.
 func (*DesktopSession) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{65}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *DesktopSession) GetRef() *v1.SessionRef {
@@ -5225,7 +5433,7 @@ type OpenSessionRequest struct {
 
 func (x *OpenSessionRequest) Reset() {
 	*x = OpenSessionRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[66]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5237,7 +5445,7 @@ func (x *OpenSessionRequest) String() string {
 func (*OpenSessionRequest) ProtoMessage() {}
 
 func (x *OpenSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[66]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5250,7 +5458,7 @@ func (x *OpenSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenSessionRequest.ProtoReflect.Descriptor instead.
 func (*OpenSessionRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{66}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *OpenSessionRequest) GetSurface() *v1.SurfaceRef {
@@ -5305,7 +5513,7 @@ type AttachViewerRequest struct {
 
 func (x *AttachViewerRequest) Reset() {
 	*x = AttachViewerRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[67]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5317,7 +5525,7 @@ func (x *AttachViewerRequest) String() string {
 func (*AttachViewerRequest) ProtoMessage() {}
 
 func (x *AttachViewerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[67]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5330,7 +5538,7 @@ func (x *AttachViewerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachViewerRequest.ProtoReflect.Descriptor instead.
 func (*AttachViewerRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{67}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *AttachViewerRequest) GetSession() *v1.SessionRef {
@@ -5357,7 +5565,7 @@ type TakeControlRequest struct {
 
 func (x *TakeControlRequest) Reset() {
 	*x = TakeControlRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[68]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5369,7 +5577,7 @@ func (x *TakeControlRequest) String() string {
 func (*TakeControlRequest) ProtoMessage() {}
 
 func (x *TakeControlRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[68]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5382,7 +5590,7 @@ func (x *TakeControlRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TakeControlRequest.ProtoReflect.Descriptor instead.
 func (*TakeControlRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{68}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *TakeControlRequest) GetSession() *v1.SessionRef {
@@ -5410,7 +5618,7 @@ type ReleaseControlRequest struct {
 
 func (x *ReleaseControlRequest) Reset() {
 	*x = ReleaseControlRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[69]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5422,7 +5630,7 @@ func (x *ReleaseControlRequest) String() string {
 func (*ReleaseControlRequest) ProtoMessage() {}
 
 func (x *ReleaseControlRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[69]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5435,7 +5643,7 @@ func (x *ReleaseControlRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseControlRequest.ProtoReflect.Descriptor instead.
 func (*ReleaseControlRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{69}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *ReleaseControlRequest) GetSession() *v1.SessionRef {
@@ -5474,7 +5682,7 @@ type InputRequest struct {
 
 func (x *InputRequest) Reset() {
 	*x = InputRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[70]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5486,7 +5694,7 @@ func (x *InputRequest) String() string {
 func (*InputRequest) ProtoMessage() {}
 
 func (x *InputRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[70]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5499,7 +5707,7 @@ func (x *InputRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InputRequest.ProtoReflect.Descriptor instead.
 func (*InputRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{70}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *InputRequest) GetSession() *v1.SessionRef {
@@ -5563,7 +5771,7 @@ type InputReceipt struct {
 
 func (x *InputReceipt) Reset() {
 	*x = InputReceipt{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[71]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5575,7 +5783,7 @@ func (x *InputReceipt) String() string {
 func (*InputReceipt) ProtoMessage() {}
 
 func (x *InputReceipt) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[71]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5588,7 +5796,7 @@ func (x *InputReceipt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InputReceipt.ProtoReflect.Descriptor instead.
 func (*InputReceipt) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{71}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *InputReceipt) GetCommandId() string {
@@ -5633,7 +5841,7 @@ type ClipboardRequest struct {
 
 func (x *ClipboardRequest) Reset() {
 	*x = ClipboardRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[72]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5645,7 +5853,7 @@ func (x *ClipboardRequest) String() string {
 func (*ClipboardRequest) ProtoMessage() {}
 
 func (x *ClipboardRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[72]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5658,7 +5866,7 @@ func (x *ClipboardRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClipboardRequest.ProtoReflect.Descriptor instead.
 func (*ClipboardRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{72}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *ClipboardRequest) GetSession() *v1.SessionRef {
@@ -5719,7 +5927,7 @@ type ClipboardReceipt struct {
 
 func (x *ClipboardReceipt) Reset() {
 	*x = ClipboardReceipt{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[73]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5731,7 +5939,7 @@ func (x *ClipboardReceipt) String() string {
 func (*ClipboardReceipt) ProtoMessage() {}
 
 func (x *ClipboardReceipt) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[73]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5744,7 +5952,7 @@ func (x *ClipboardReceipt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClipboardReceipt.ProtoReflect.Descriptor instead.
 func (*ClipboardReceipt) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{73}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *ClipboardReceipt) GetCommandId() string {
@@ -5799,7 +6007,7 @@ type CloseSessionRequest struct {
 
 func (x *CloseSessionRequest) Reset() {
 	*x = CloseSessionRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[74]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5811,7 +6019,7 @@ func (x *CloseSessionRequest) String() string {
 func (*CloseSessionRequest) ProtoMessage() {}
 
 func (x *CloseSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[74]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5824,7 +6032,7 @@ func (x *CloseSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseSessionRequest.ProtoReflect.Descriptor instead.
 func (*CloseSessionRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{74}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *CloseSessionRequest) GetSession() *v1.SessionRef {
@@ -5854,7 +6062,7 @@ type RevokeSessionRequest struct {
 
 func (x *RevokeSessionRequest) Reset() {
 	*x = RevokeSessionRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[75]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5866,7 +6074,7 @@ func (x *RevokeSessionRequest) String() string {
 func (*RevokeSessionRequest) ProtoMessage() {}
 
 func (x *RevokeSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[75]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5879,7 +6087,7 @@ func (x *RevokeSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSessionRequest.ProtoReflect.Descriptor instead.
 func (*RevokeSessionRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{75}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *RevokeSessionRequest) GetSession() *v1.SessionRef {
@@ -5919,7 +6127,7 @@ type CloseSessionResponse struct {
 
 func (x *CloseSessionResponse) Reset() {
 	*x = CloseSessionResponse{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[76]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5931,7 +6139,7 @@ func (x *CloseSessionResponse) String() string {
 func (*CloseSessionResponse) ProtoMessage() {}
 
 func (x *CloseSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[76]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5944,7 +6152,7 @@ func (x *CloseSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseSessionResponse.ProtoReflect.Descriptor instead.
 func (*CloseSessionResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{76}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *CloseSessionResponse) GetClosed() bool {
@@ -5967,7 +6175,7 @@ type SetPreviewPrivacyRequest struct {
 
 func (x *SetPreviewPrivacyRequest) Reset() {
 	*x = SetPreviewPrivacyRequest{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[77]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5979,7 +6187,7 @@ func (x *SetPreviewPrivacyRequest) String() string {
 func (*SetPreviewPrivacyRequest) ProtoMessage() {}
 
 func (x *SetPreviewPrivacyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[77]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5992,7 +6200,7 @@ func (x *SetPreviewPrivacyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPreviewPrivacyRequest.ProtoReflect.Descriptor instead.
 func (*SetPreviewPrivacyRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{77}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *SetPreviewPrivacyRequest) GetSession() *v1.SessionRef {
@@ -6032,7 +6240,7 @@ type SetPreviewPrivacyResponse struct {
 
 func (x *SetPreviewPrivacyResponse) Reset() {
 	*x = SetPreviewPrivacyResponse{}
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[78]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6044,7 +6252,7 @@ func (x *SetPreviewPrivacyResponse) String() string {
 func (*SetPreviewPrivacyResponse) ProtoMessage() {}
 
 func (x *SetPreviewPrivacyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[78]
+	mi := &file_device_control_v1_desktop_desktop_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6057,7 +6265,7 @@ func (x *SetPreviewPrivacyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPreviewPrivacyResponse.ProtoReflect.Descriptor instead.
 func (*SetPreviewPrivacyResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{78}
+	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *SetPreviewPrivacyResponse) GetPaused() bool {
@@ -6108,7 +6316,20 @@ const file_device_control_v1_desktop_desktop_proto_rawDesc = "" +
 	"\x05epoch\x18\x04 \x01(\x04R\x05epoch\x129\n" +
 	"\n" +
 	"expires_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x18\n" +
-	"\acontrol\x18\x06 \x01(\bR\acontrol\"\x8f\x01\n" +
+	"\acontrol\x18\x06 \x01(\bR\acontrol\"^\n" +
+	"\x1dSelectFocusedInsertionRequest\x12=\n" +
+	"\x05lease\x18\x01 \x01(\v2'.vrooli.device_control.v1.desktop.LeaseR\x05lease\"\xae\x01\n" +
+	"\x16FocusedInsertionTarget\x12!\n" +
+	"\fselection_id\x18\x01 \x01(\tR\vselectionId\x12 \n" +
+	"\vapplication\x18\x02 \x01(\tR\vapplication\x12\x14\n" +
+	"\x05field\x18\x03 \x01(\tR\x05field\x129\n" +
+	"\n" +
+	"expires_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x90\x01\n" +
+	"\x18InsertFocusedTextRequest\x12=\n" +
+	"\x05lease\x18\x01 \x01(\v2'.vrooli.device_control.v1.desktop.LeaseR\x05lease\x12!\n" +
+	"\fselection_id\x18\x02 \x01(\tR\vselectionId\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\"\x1b\n" +
+	"\x19InsertFocusedTextResponse\"\x8f\x01\n" +
 	"\vOpenRequest\x12=\n" +
 	"\x05lease\x18\x01 \x01(\v2'.vrooli.device_control.v1.desktop.LeaseR\x05lease\x12%\n" +
 	"\x0eexpected_epoch\x18\x02 \x01(\x04R\rexpectedEpoch\x12\x1a\n" +
@@ -6630,8 +6851,10 @@ const file_device_control_v1_desktop_desktop_proto_rawDesc = "" +
 	"\x12ClipboardDirection\x12#\n" +
 	"\x1fCLIPBOARD_DIRECTION_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eCLIPBOARD_DIRECTION_TO_DESKTOP\x10\x01\x12$\n" +
-	" CLIPBOARD_DIRECTION_FROM_DESKTOP\x10\x022\x92\r\n" +
-	"\x14DesktopHelperService\x12\x91\x01\n" +
+	" CLIPBOARD_DIRECTION_FROM_DESKTOP\x10\x022\xb7\x0f\n" +
+	"\x14DesktopHelperService\x12\x93\x01\n" +
+	"\x16SelectFocusedInsertion\x12?.vrooli.device_control.v1.desktop.SelectFocusedInsertionRequest\x1a8.vrooli.device_control.v1.desktop.FocusedInsertionTarget\x12\x8c\x01\n" +
+	"\x11InsertFocusedText\x12:.vrooli.device_control.v1.desktop.InsertFocusedTextRequest\x1a;.vrooli.device_control.v1.desktop.InsertFocusedTextResponse\x12\x91\x01\n" +
 	"\x1aCaptureCompanionActivation\x12<.vrooli.device_control.v1.desktop.CompanionActivationRequest\x1a5.vrooli.device_control.v1.desktop.ActivationReference\x12y\n" +
 	"\x11CaptureActivation\x12-.vrooli.device_control.v1.desktop.StopRequest\x1a5.vrooli.device_control.v1.desktop.ActivationReference\x12\x80\x01\n" +
 	"\x0eReadActivation\x127.vrooli.device_control.v1.desktop.ReadActivationRequest\x1a5.vrooli.device_control.v1.desktop.ActivationReference\x12\x81\x01\n" +
@@ -6712,7 +6935,7 @@ func file_device_control_v1_desktop_desktop_proto_rawDescGZIP() []byte {
 }
 
 var file_device_control_v1_desktop_desktop_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
-var file_device_control_v1_desktop_desktop_proto_msgTypes = make([]protoimpl.MessageInfo, 79)
+var file_device_control_v1_desktop_desktop_proto_msgTypes = make([]protoimpl.MessageInfo, 83)
 var file_device_control_v1_desktop_desktop_proto_goTypes = []any{
 	(SemanticMatchMode)(0),                  // 0: vrooli.device_control.v1.desktop.SemanticMatchMode
 	(DesktopSignalKind)(0),                  // 1: vrooli.device_control.v1.desktop.DesktopSignalKind
@@ -6731,313 +6954,324 @@ var file_device_control_v1_desktop_desktop_proto_goTypes = []any{
 	(*OwnerActRequest)(nil),                 // 14: vrooli.device_control.v1.desktop.OwnerActRequest
 	(*OwnerStopRequest)(nil),                // 15: vrooli.device_control.v1.desktop.OwnerStopRequest
 	(*Lease)(nil),                           // 16: vrooli.device_control.v1.desktop.Lease
-	(*OpenRequest)(nil),                     // 17: vrooli.device_control.v1.desktop.OpenRequest
-	(*OpenResponse)(nil),                    // 18: vrooli.device_control.v1.desktop.OpenResponse
-	(*PointerAction)(nil),                   // 19: vrooli.device_control.v1.desktop.PointerAction
-	(*KeyAction)(nil),                       // 20: vrooli.device_control.v1.desktop.KeyAction
-	(*TextAction)(nil),                      // 21: vrooli.device_control.v1.desktop.TextAction
-	(*AssertTextAction)(nil),                // 22: vrooli.device_control.v1.desktop.AssertTextAction
-	(*InvokeAction)(nil),                    // 23: vrooli.device_control.v1.desktop.InvokeAction
-	(*SemanticElement)(nil),                 // 24: vrooli.device_control.v1.desktop.SemanticElement
-	(*SemanticObservation)(nil),             // 25: vrooli.device_control.v1.desktop.SemanticObservation
-	(*WheelAction)(nil),                     // 26: vrooli.device_control.v1.desktop.WheelAction
-	(*Action)(nil),                          // 27: vrooli.device_control.v1.desktop.Action
-	(*ActRequest)(nil),                      // 28: vrooli.device_control.v1.desktop.ActRequest
-	(*Receipt)(nil),                         // 29: vrooli.device_control.v1.desktop.Receipt
-	(*ActResponse)(nil),                     // 30: vrooli.device_control.v1.desktop.ActResponse
-	(*StopRequest)(nil),                     // 31: vrooli.device_control.v1.desktop.StopRequest
-	(*StopResponse)(nil),                    // 32: vrooli.device_control.v1.desktop.StopResponse
-	(*ObserveRequest)(nil),                  // 33: vrooli.device_control.v1.desktop.ObserveRequest
-	(*ObserveResponse)(nil),                 // 34: vrooli.device_control.v1.desktop.ObserveResponse
-	(*Application)(nil),                     // 35: vrooli.device_control.v1.desktop.Application
-	(*ApplicationsRequest)(nil),             // 36: vrooli.device_control.v1.desktop.ApplicationsRequest
-	(*OwnerApplicationsRequest)(nil),        // 37: vrooli.device_control.v1.desktop.OwnerApplicationsRequest
-	(*ApplicationsResponse)(nil),            // 38: vrooli.device_control.v1.desktop.ApplicationsResponse
-	(*SemanticSelector)(nil),                // 39: vrooli.device_control.v1.desktop.SemanticSelector
-	(*ResolveRequest)(nil),                  // 40: vrooli.device_control.v1.desktop.ResolveRequest
-	(*OwnerResolveRequest)(nil),             // 41: vrooli.device_control.v1.desktop.OwnerResolveRequest
-	(*ResolveResponse)(nil),                 // 42: vrooli.device_control.v1.desktop.ResolveResponse
-	(*ClaimFlowRequest)(nil),                // 43: vrooli.device_control.v1.desktop.ClaimFlowRequest
-	(*ClaimFlowResponse)(nil),               // 44: vrooli.device_control.v1.desktop.ClaimFlowResponse
-	(*FinishFlowRequest)(nil),               // 45: vrooli.device_control.v1.desktop.FinishFlowRequest
-	(*FlowRecord)(nil),                      // 46: vrooli.device_control.v1.desktop.FlowRecord
-	(*OwnerRunFlowRequest)(nil),             // 47: vrooli.device_control.v1.desktop.OwnerRunFlowRequest
-	(*OwnerPromoteFlowRequest)(nil),         // 48: vrooli.device_control.v1.desktop.OwnerPromoteFlowRequest
-	(*OwnerGetSavedFlowRequest)(nil),        // 49: vrooli.device_control.v1.desktop.OwnerGetSavedFlowRequest
-	(*OwnerRunSavedFlowRequest)(nil),        // 50: vrooli.device_control.v1.desktop.OwnerRunSavedFlowRequest
-	(*SavedDesktopFlow)(nil),                // 51: vrooli.device_control.v1.desktop.SavedDesktopFlow
-	(*CleanupResponse)(nil),                 // 52: vrooli.device_control.v1.desktop.CleanupResponse
-	(*OwnerCleanupResponse)(nil),            // 53: vrooli.device_control.v1.desktop.OwnerCleanupResponse
-	(*OwnerListAdmissionsRequest)(nil),      // 54: vrooli.device_control.v1.desktop.OwnerListAdmissionsRequest
-	(*OwnerAdmission)(nil),                  // 55: vrooli.device_control.v1.desktop.OwnerAdmission
-	(*OwnerListAdmissionsResponse)(nil),     // 56: vrooli.device_control.v1.desktop.OwnerListAdmissionsResponse
-	(*OwnerOpenDisposition)(nil),            // 57: vrooli.device_control.v1.desktop.OwnerOpenDisposition
-	(*DesktopBounds)(nil),                   // 58: vrooli.device_control.v1.desktop.DesktopBounds
-	(*ActivationImage)(nil),                 // 59: vrooli.device_control.v1.desktop.ActivationImage
-	(*ActivationReference)(nil),             // 60: vrooli.device_control.v1.desktop.ActivationReference
-	(*ReadActivationRequest)(nil),           // 61: vrooli.device_control.v1.desktop.ReadActivationRequest
-	(*OwnerReadActivationRequest)(nil),      // 62: vrooli.device_control.v1.desktop.OwnerReadActivationRequest
-	(*CompanionActivationRequest)(nil),      // 63: vrooli.device_control.v1.desktop.CompanionActivationRequest
-	(*OwnerCompanionActivationRequest)(nil), // 64: vrooli.device_control.v1.desktop.OwnerCompanionActivationRequest
-	(*ReadFrameRequest)(nil),                // 65: vrooli.device_control.v1.desktop.ReadFrameRequest
-	(*ReadFrameResponse)(nil),               // 66: vrooli.device_control.v1.desktop.ReadFrameResponse
-	(*DesktopSignalRequest)(nil),            // 67: vrooli.device_control.v1.desktop.DesktopSignalRequest
-	(*IceServer)(nil),                       // 68: vrooli.device_control.v1.desktop.IceServer
-	(*DesktopSignalResponse)(nil),           // 69: vrooli.device_control.v1.desktop.DesktopSignalResponse
-	(*DesktopTransportStats)(nil),           // 70: vrooli.device_control.v1.desktop.DesktopTransportStats
-	(*Display)(nil),                         // 71: vrooli.device_control.v1.desktop.Display
-	(*DesktopReadiness)(nil),                // 72: vrooli.device_control.v1.desktop.DesktopReadiness
-	(*GetReadinessRequest)(nil),             // 73: vrooli.device_control.v1.desktop.GetReadinessRequest
-	(*DesktopSession)(nil),                  // 74: vrooli.device_control.v1.desktop.DesktopSession
-	(*OpenSessionRequest)(nil),              // 75: vrooli.device_control.v1.desktop.OpenSessionRequest
-	(*AttachViewerRequest)(nil),             // 76: vrooli.device_control.v1.desktop.AttachViewerRequest
-	(*TakeControlRequest)(nil),              // 77: vrooli.device_control.v1.desktop.TakeControlRequest
-	(*ReleaseControlRequest)(nil),           // 78: vrooli.device_control.v1.desktop.ReleaseControlRequest
-	(*InputRequest)(nil),                    // 79: vrooli.device_control.v1.desktop.InputRequest
-	(*InputReceipt)(nil),                    // 80: vrooli.device_control.v1.desktop.InputReceipt
-	(*ClipboardRequest)(nil),                // 81: vrooli.device_control.v1.desktop.ClipboardRequest
-	(*ClipboardReceipt)(nil),                // 82: vrooli.device_control.v1.desktop.ClipboardReceipt
-	(*CloseSessionRequest)(nil),             // 83: vrooli.device_control.v1.desktop.CloseSessionRequest
-	(*RevokeSessionRequest)(nil),            // 84: vrooli.device_control.v1.desktop.RevokeSessionRequest
-	(*CloseSessionResponse)(nil),            // 85: vrooli.device_control.v1.desktop.CloseSessionResponse
-	(*SetPreviewPrivacyRequest)(nil),        // 86: vrooli.device_control.v1.desktop.SetPreviewPrivacyRequest
-	(*SetPreviewPrivacyResponse)(nil),       // 87: vrooli.device_control.v1.desktop.SetPreviewPrivacyResponse
-	(*v1.SurfaceDescriptor)(nil),            // 88: common.v1.SurfaceDescriptor
-	(*v1.SurfaceRef)(nil),                   // 89: common.v1.SurfaceRef
-	(*v1.SessionRef)(nil),                   // 90: common.v1.SessionRef
-	(*timestamppb.Timestamp)(nil),           // 91: google.protobuf.Timestamp
-	(*shared.Flow)(nil),                     // 92: vrooli.device_control.v1.shared.Flow
+	(*SelectFocusedInsertionRequest)(nil),   // 17: vrooli.device_control.v1.desktop.SelectFocusedInsertionRequest
+	(*FocusedInsertionTarget)(nil),          // 18: vrooli.device_control.v1.desktop.FocusedInsertionTarget
+	(*InsertFocusedTextRequest)(nil),        // 19: vrooli.device_control.v1.desktop.InsertFocusedTextRequest
+	(*InsertFocusedTextResponse)(nil),       // 20: vrooli.device_control.v1.desktop.InsertFocusedTextResponse
+	(*OpenRequest)(nil),                     // 21: vrooli.device_control.v1.desktop.OpenRequest
+	(*OpenResponse)(nil),                    // 22: vrooli.device_control.v1.desktop.OpenResponse
+	(*PointerAction)(nil),                   // 23: vrooli.device_control.v1.desktop.PointerAction
+	(*KeyAction)(nil),                       // 24: vrooli.device_control.v1.desktop.KeyAction
+	(*TextAction)(nil),                      // 25: vrooli.device_control.v1.desktop.TextAction
+	(*AssertTextAction)(nil),                // 26: vrooli.device_control.v1.desktop.AssertTextAction
+	(*InvokeAction)(nil),                    // 27: vrooli.device_control.v1.desktop.InvokeAction
+	(*SemanticElement)(nil),                 // 28: vrooli.device_control.v1.desktop.SemanticElement
+	(*SemanticObservation)(nil),             // 29: vrooli.device_control.v1.desktop.SemanticObservation
+	(*WheelAction)(nil),                     // 30: vrooli.device_control.v1.desktop.WheelAction
+	(*Action)(nil),                          // 31: vrooli.device_control.v1.desktop.Action
+	(*ActRequest)(nil),                      // 32: vrooli.device_control.v1.desktop.ActRequest
+	(*Receipt)(nil),                         // 33: vrooli.device_control.v1.desktop.Receipt
+	(*ActResponse)(nil),                     // 34: vrooli.device_control.v1.desktop.ActResponse
+	(*StopRequest)(nil),                     // 35: vrooli.device_control.v1.desktop.StopRequest
+	(*StopResponse)(nil),                    // 36: vrooli.device_control.v1.desktop.StopResponse
+	(*ObserveRequest)(nil),                  // 37: vrooli.device_control.v1.desktop.ObserveRequest
+	(*ObserveResponse)(nil),                 // 38: vrooli.device_control.v1.desktop.ObserveResponse
+	(*Application)(nil),                     // 39: vrooli.device_control.v1.desktop.Application
+	(*ApplicationsRequest)(nil),             // 40: vrooli.device_control.v1.desktop.ApplicationsRequest
+	(*OwnerApplicationsRequest)(nil),        // 41: vrooli.device_control.v1.desktop.OwnerApplicationsRequest
+	(*ApplicationsResponse)(nil),            // 42: vrooli.device_control.v1.desktop.ApplicationsResponse
+	(*SemanticSelector)(nil),                // 43: vrooli.device_control.v1.desktop.SemanticSelector
+	(*ResolveRequest)(nil),                  // 44: vrooli.device_control.v1.desktop.ResolveRequest
+	(*OwnerResolveRequest)(nil),             // 45: vrooli.device_control.v1.desktop.OwnerResolveRequest
+	(*ResolveResponse)(nil),                 // 46: vrooli.device_control.v1.desktop.ResolveResponse
+	(*ClaimFlowRequest)(nil),                // 47: vrooli.device_control.v1.desktop.ClaimFlowRequest
+	(*ClaimFlowResponse)(nil),               // 48: vrooli.device_control.v1.desktop.ClaimFlowResponse
+	(*FinishFlowRequest)(nil),               // 49: vrooli.device_control.v1.desktop.FinishFlowRequest
+	(*FlowRecord)(nil),                      // 50: vrooli.device_control.v1.desktop.FlowRecord
+	(*OwnerRunFlowRequest)(nil),             // 51: vrooli.device_control.v1.desktop.OwnerRunFlowRequest
+	(*OwnerPromoteFlowRequest)(nil),         // 52: vrooli.device_control.v1.desktop.OwnerPromoteFlowRequest
+	(*OwnerGetSavedFlowRequest)(nil),        // 53: vrooli.device_control.v1.desktop.OwnerGetSavedFlowRequest
+	(*OwnerRunSavedFlowRequest)(nil),        // 54: vrooli.device_control.v1.desktop.OwnerRunSavedFlowRequest
+	(*SavedDesktopFlow)(nil),                // 55: vrooli.device_control.v1.desktop.SavedDesktopFlow
+	(*CleanupResponse)(nil),                 // 56: vrooli.device_control.v1.desktop.CleanupResponse
+	(*OwnerCleanupResponse)(nil),            // 57: vrooli.device_control.v1.desktop.OwnerCleanupResponse
+	(*OwnerListAdmissionsRequest)(nil),      // 58: vrooli.device_control.v1.desktop.OwnerListAdmissionsRequest
+	(*OwnerAdmission)(nil),                  // 59: vrooli.device_control.v1.desktop.OwnerAdmission
+	(*OwnerListAdmissionsResponse)(nil),     // 60: vrooli.device_control.v1.desktop.OwnerListAdmissionsResponse
+	(*OwnerOpenDisposition)(nil),            // 61: vrooli.device_control.v1.desktop.OwnerOpenDisposition
+	(*DesktopBounds)(nil),                   // 62: vrooli.device_control.v1.desktop.DesktopBounds
+	(*ActivationImage)(nil),                 // 63: vrooli.device_control.v1.desktop.ActivationImage
+	(*ActivationReference)(nil),             // 64: vrooli.device_control.v1.desktop.ActivationReference
+	(*ReadActivationRequest)(nil),           // 65: vrooli.device_control.v1.desktop.ReadActivationRequest
+	(*OwnerReadActivationRequest)(nil),      // 66: vrooli.device_control.v1.desktop.OwnerReadActivationRequest
+	(*CompanionActivationRequest)(nil),      // 67: vrooli.device_control.v1.desktop.CompanionActivationRequest
+	(*OwnerCompanionActivationRequest)(nil), // 68: vrooli.device_control.v1.desktop.OwnerCompanionActivationRequest
+	(*ReadFrameRequest)(nil),                // 69: vrooli.device_control.v1.desktop.ReadFrameRequest
+	(*ReadFrameResponse)(nil),               // 70: vrooli.device_control.v1.desktop.ReadFrameResponse
+	(*DesktopSignalRequest)(nil),            // 71: vrooli.device_control.v1.desktop.DesktopSignalRequest
+	(*IceServer)(nil),                       // 72: vrooli.device_control.v1.desktop.IceServer
+	(*DesktopSignalResponse)(nil),           // 73: vrooli.device_control.v1.desktop.DesktopSignalResponse
+	(*DesktopTransportStats)(nil),           // 74: vrooli.device_control.v1.desktop.DesktopTransportStats
+	(*Display)(nil),                         // 75: vrooli.device_control.v1.desktop.Display
+	(*DesktopReadiness)(nil),                // 76: vrooli.device_control.v1.desktop.DesktopReadiness
+	(*GetReadinessRequest)(nil),             // 77: vrooli.device_control.v1.desktop.GetReadinessRequest
+	(*DesktopSession)(nil),                  // 78: vrooli.device_control.v1.desktop.DesktopSession
+	(*OpenSessionRequest)(nil),              // 79: vrooli.device_control.v1.desktop.OpenSessionRequest
+	(*AttachViewerRequest)(nil),             // 80: vrooli.device_control.v1.desktop.AttachViewerRequest
+	(*TakeControlRequest)(nil),              // 81: vrooli.device_control.v1.desktop.TakeControlRequest
+	(*ReleaseControlRequest)(nil),           // 82: vrooli.device_control.v1.desktop.ReleaseControlRequest
+	(*InputRequest)(nil),                    // 83: vrooli.device_control.v1.desktop.InputRequest
+	(*InputReceipt)(nil),                    // 84: vrooli.device_control.v1.desktop.InputReceipt
+	(*ClipboardRequest)(nil),                // 85: vrooli.device_control.v1.desktop.ClipboardRequest
+	(*ClipboardReceipt)(nil),                // 86: vrooli.device_control.v1.desktop.ClipboardReceipt
+	(*CloseSessionRequest)(nil),             // 87: vrooli.device_control.v1.desktop.CloseSessionRequest
+	(*RevokeSessionRequest)(nil),            // 88: vrooli.device_control.v1.desktop.RevokeSessionRequest
+	(*CloseSessionResponse)(nil),            // 89: vrooli.device_control.v1.desktop.CloseSessionResponse
+	(*SetPreviewPrivacyRequest)(nil),        // 90: vrooli.device_control.v1.desktop.SetPreviewPrivacyRequest
+	(*SetPreviewPrivacyResponse)(nil),       // 91: vrooli.device_control.v1.desktop.SetPreviewPrivacyResponse
+	(*v1.SurfaceDescriptor)(nil),            // 92: common.v1.SurfaceDescriptor
+	(*v1.SurfaceRef)(nil),                   // 93: common.v1.SurfaceRef
+	(*v1.SessionRef)(nil),                   // 94: common.v1.SessionRef
+	(*timestamppb.Timestamp)(nil),           // 95: google.protobuf.Timestamp
+	(*shared.Flow)(nil),                     // 96: vrooli.device_control.v1.shared.Flow
 }
 var file_device_control_v1_desktop_desktop_proto_depIdxs = []int32{
-	88,  // 0: vrooli.device_control.v1.desktop.OwnerDescribeResponse.surface:type_name -> common.v1.SurfaceDescriptor
-	89,  // 1: vrooli.device_control.v1.desktop.OwnerOpenRequest.surface:type_name -> common.v1.SurfaceRef
-	90,  // 2: vrooli.device_control.v1.desktop.OwnerOpenResponse.session:type_name -> common.v1.SessionRef
-	91,  // 3: vrooli.device_control.v1.desktop.OwnerOpenResponse.expires_at:type_name -> google.protobuf.Timestamp
-	90,  // 4: vrooli.device_control.v1.desktop.OwnerObserveRequest.session:type_name -> common.v1.SessionRef
-	90,  // 5: vrooli.device_control.v1.desktop.OwnerActRequest.session:type_name -> common.v1.SessionRef
-	27,  // 6: vrooli.device_control.v1.desktop.OwnerActRequest.action:type_name -> vrooli.device_control.v1.desktop.Action
-	90,  // 7: vrooli.device_control.v1.desktop.OwnerStopRequest.session:type_name -> common.v1.SessionRef
-	90,  // 8: vrooli.device_control.v1.desktop.Lease.ref:type_name -> common.v1.SessionRef
-	91,  // 9: vrooli.device_control.v1.desktop.Lease.expires_at:type_name -> google.protobuf.Timestamp
-	16,  // 10: vrooli.device_control.v1.desktop.OpenRequest.lease:type_name -> vrooli.device_control.v1.desktop.Lease
-	16,  // 11: vrooli.device_control.v1.desktop.OpenResponse.lease:type_name -> vrooli.device_control.v1.desktop.Lease
-	5,   // 12: vrooli.device_control.v1.desktop.PointerAction.kind:type_name -> vrooli.device_control.v1.desktop.PointerAction.Kind
-	6,   // 13: vrooli.device_control.v1.desktop.PointerAction.button:type_name -> vrooli.device_control.v1.desktop.PointerAction.Button
-	7,   // 14: vrooli.device_control.v1.desktop.KeyAction.kind:type_name -> vrooli.device_control.v1.desktop.KeyAction.Kind
-	91,  // 15: vrooli.device_control.v1.desktop.SemanticObservation.expires_at:type_name -> google.protobuf.Timestamp
-	24,  // 16: vrooli.device_control.v1.desktop.SemanticObservation.elements:type_name -> vrooli.device_control.v1.desktop.SemanticElement
-	19,  // 17: vrooli.device_control.v1.desktop.Action.pointer:type_name -> vrooli.device_control.v1.desktop.PointerAction
-	20,  // 18: vrooli.device_control.v1.desktop.Action.key:type_name -> vrooli.device_control.v1.desktop.KeyAction
-	21,  // 19: vrooli.device_control.v1.desktop.Action.text:type_name -> vrooli.device_control.v1.desktop.TextAction
-	26,  // 20: vrooli.device_control.v1.desktop.Action.wheel:type_name -> vrooli.device_control.v1.desktop.WheelAction
-	22,  // 21: vrooli.device_control.v1.desktop.Action.assert_text:type_name -> vrooli.device_control.v1.desktop.AssertTextAction
-	23,  // 22: vrooli.device_control.v1.desktop.Action.invoke:type_name -> vrooli.device_control.v1.desktop.InvokeAction
-	16,  // 23: vrooli.device_control.v1.desktop.ActRequest.lease:type_name -> vrooli.device_control.v1.desktop.Lease
-	27,  // 24: vrooli.device_control.v1.desktop.ActRequest.action:type_name -> vrooli.device_control.v1.desktop.Action
-	29,  // 25: vrooli.device_control.v1.desktop.ActResponse.receipt:type_name -> vrooli.device_control.v1.desktop.Receipt
-	16,  // 26: vrooli.device_control.v1.desktop.StopRequest.lease:type_name -> vrooli.device_control.v1.desktop.Lease
-	16,  // 27: vrooli.device_control.v1.desktop.ObserveRequest.lease:type_name -> vrooli.device_control.v1.desktop.Lease
-	91,  // 28: vrooli.device_control.v1.desktop.ObserveResponse.captured_at:type_name -> google.protobuf.Timestamp
-	25,  // 29: vrooli.device_control.v1.desktop.ObserveResponse.semantic:type_name -> vrooli.device_control.v1.desktop.SemanticObservation
-	16,  // 30: vrooli.device_control.v1.desktop.ApplicationsRequest.lease:type_name -> vrooli.device_control.v1.desktop.Lease
-	90,  // 31: vrooli.device_control.v1.desktop.OwnerApplicationsRequest.session:type_name -> common.v1.SessionRef
-	91,  // 32: vrooli.device_control.v1.desktop.ApplicationsResponse.expires_at:type_name -> google.protobuf.Timestamp
-	35,  // 33: vrooli.device_control.v1.desktop.ApplicationsResponse.applications:type_name -> vrooli.device_control.v1.desktop.Application
-	0,   // 34: vrooli.device_control.v1.desktop.SemanticSelector.match_mode:type_name -> vrooli.device_control.v1.desktop.SemanticMatchMode
-	16,  // 35: vrooli.device_control.v1.desktop.ResolveRequest.lease:type_name -> vrooli.device_control.v1.desktop.Lease
-	39,  // 36: vrooli.device_control.v1.desktop.ResolveRequest.selector:type_name -> vrooli.device_control.v1.desktop.SemanticSelector
-	90,  // 37: vrooli.device_control.v1.desktop.OwnerResolveRequest.session:type_name -> common.v1.SessionRef
-	39,  // 38: vrooli.device_control.v1.desktop.OwnerResolveRequest.selector:type_name -> vrooli.device_control.v1.desktop.SemanticSelector
-	8,   // 39: vrooli.device_control.v1.desktop.ResolveResponse.disposition:type_name -> vrooli.device_control.v1.desktop.ResolveResponse.Disposition
-	91,  // 40: vrooli.device_control.v1.desktop.ResolveResponse.expires_at:type_name -> google.protobuf.Timestamp
-	16,  // 41: vrooli.device_control.v1.desktop.ClaimFlowRequest.lease:type_name -> vrooli.device_control.v1.desktop.Lease
-	46,  // 42: vrooli.device_control.v1.desktop.ClaimFlowResponse.record:type_name -> vrooli.device_control.v1.desktop.FlowRecord
-	16,  // 43: vrooli.device_control.v1.desktop.FinishFlowRequest.lease:type_name -> vrooli.device_control.v1.desktop.Lease
-	91,  // 44: vrooli.device_control.v1.desktop.FlowRecord.claimed_at:type_name -> google.protobuf.Timestamp
-	91,  // 45: vrooli.device_control.v1.desktop.FlowRecord.finished_at:type_name -> google.protobuf.Timestamp
-	90,  // 46: vrooli.device_control.v1.desktop.OwnerRunFlowRequest.session:type_name -> common.v1.SessionRef
-	92,  // 47: vrooli.device_control.v1.desktop.OwnerRunFlowRequest.flow:type_name -> vrooli.device_control.v1.shared.Flow
-	90,  // 48: vrooli.device_control.v1.desktop.OwnerPromoteFlowRequest.session:type_name -> common.v1.SessionRef
-	90,  // 49: vrooli.device_control.v1.desktop.OwnerPromoteFlowRequest.source_session:type_name -> common.v1.SessionRef
-	90,  // 50: vrooli.device_control.v1.desktop.OwnerGetSavedFlowRequest.session:type_name -> common.v1.SessionRef
-	90,  // 51: vrooli.device_control.v1.desktop.OwnerRunSavedFlowRequest.session:type_name -> common.v1.SessionRef
-	92,  // 52: vrooli.device_control.v1.desktop.SavedDesktopFlow.flow:type_name -> vrooli.device_control.v1.shared.Flow
-	16,  // 53: vrooli.device_control.v1.desktop.CleanupResponse.lease:type_name -> vrooli.device_control.v1.desktop.Lease
-	91,  // 54: vrooli.device_control.v1.desktop.CleanupResponse.observed_at:type_name -> google.protobuf.Timestamp
-	90,  // 55: vrooli.device_control.v1.desktop.OwnerCleanupResponse.session:type_name -> common.v1.SessionRef
-	91,  // 56: vrooli.device_control.v1.desktop.OwnerCleanupResponse.observed_at:type_name -> google.protobuf.Timestamp
-	90,  // 57: vrooli.device_control.v1.desktop.OwnerAdmission.session:type_name -> common.v1.SessionRef
-	91,  // 58: vrooli.device_control.v1.desktop.OwnerAdmission.expires_at:type_name -> google.protobuf.Timestamp
-	55,  // 59: vrooli.device_control.v1.desktop.OwnerListAdmissionsResponse.admissions:type_name -> vrooli.device_control.v1.desktop.OwnerAdmission
-	90,  // 60: vrooli.device_control.v1.desktop.OwnerOpenDisposition.session:type_name -> common.v1.SessionRef
-	91,  // 61: vrooli.device_control.v1.desktop.OwnerOpenDisposition.expires_at:type_name -> google.protobuf.Timestamp
-	60,  // 62: vrooli.device_control.v1.desktop.ActivationImage.reference:type_name -> vrooli.device_control.v1.desktop.ActivationReference
-	58,  // 63: vrooli.device_control.v1.desktop.ActivationReference.source_bounds:type_name -> vrooli.device_control.v1.desktop.DesktopBounds
-	91,  // 64: vrooli.device_control.v1.desktop.ActivationReference.captured_at:type_name -> google.protobuf.Timestamp
-	91,  // 65: vrooli.device_control.v1.desktop.ActivationReference.expires_at:type_name -> google.protobuf.Timestamp
-	16,  // 66: vrooli.device_control.v1.desktop.ReadActivationRequest.lease:type_name -> vrooli.device_control.v1.desktop.Lease
-	90,  // 67: vrooli.device_control.v1.desktop.OwnerReadActivationRequest.session:type_name -> common.v1.SessionRef
-	16,  // 68: vrooli.device_control.v1.desktop.CompanionActivationRequest.lease:type_name -> vrooli.device_control.v1.desktop.Lease
-	90,  // 69: vrooli.device_control.v1.desktop.OwnerCompanionActivationRequest.session:type_name -> common.v1.SessionRef
-	90,  // 70: vrooli.device_control.v1.desktop.ReadFrameRequest.session:type_name -> common.v1.SessionRef
-	91,  // 71: vrooli.device_control.v1.desktop.ReadFrameResponse.captured_at:type_name -> google.protobuf.Timestamp
-	90,  // 72: vrooli.device_control.v1.desktop.DesktopSignalRequest.session:type_name -> common.v1.SessionRef
-	1,   // 73: vrooli.device_control.v1.desktop.DesktopSignalRequest.kind:type_name -> vrooli.device_control.v1.desktop.DesktopSignalKind
-	68,  // 74: vrooli.device_control.v1.desktop.DesktopSignalRequest.ice_servers:type_name -> vrooli.device_control.v1.desktop.IceServer
-	1,   // 75: vrooli.device_control.v1.desktop.DesktopSignalResponse.kind:type_name -> vrooli.device_control.v1.desktop.DesktopSignalKind
-	70,  // 76: vrooli.device_control.v1.desktop.DesktopSignalResponse.transport_stats:type_name -> vrooli.device_control.v1.desktop.DesktopTransportStats
-	2,   // 77: vrooli.device_control.v1.desktop.DesktopReadiness.state:type_name -> vrooli.device_control.v1.desktop.ReadinessState
-	71,  // 78: vrooli.device_control.v1.desktop.DesktopReadiness.displays:type_name -> vrooli.device_control.v1.desktop.Display
-	91,  // 79: vrooli.device_control.v1.desktop.DesktopReadiness.observed_at:type_name -> google.protobuf.Timestamp
-	91,  // 80: vrooli.device_control.v1.desktop.DesktopReadiness.expires_at:type_name -> google.protobuf.Timestamp
-	89,  // 81: vrooli.device_control.v1.desktop.GetReadinessRequest.surface:type_name -> common.v1.SurfaceRef
-	90,  // 82: vrooli.device_control.v1.desktop.DesktopSession.ref:type_name -> common.v1.SessionRef
-	91,  // 83: vrooli.device_control.v1.desktop.DesktopSession.expires_at:type_name -> google.protobuf.Timestamp
-	70,  // 84: vrooli.device_control.v1.desktop.DesktopSession.transport_stats:type_name -> vrooli.device_control.v1.desktop.DesktopTransportStats
-	89,  // 85: vrooli.device_control.v1.desktop.OpenSessionRequest.surface:type_name -> common.v1.SurfaceRef
-	90,  // 86: vrooli.device_control.v1.desktop.AttachViewerRequest.session:type_name -> common.v1.SessionRef
-	90,  // 87: vrooli.device_control.v1.desktop.TakeControlRequest.session:type_name -> common.v1.SessionRef
-	90,  // 88: vrooli.device_control.v1.desktop.ReleaseControlRequest.session:type_name -> common.v1.SessionRef
-	90,  // 89: vrooli.device_control.v1.desktop.InputRequest.session:type_name -> common.v1.SessionRef
-	27,  // 90: vrooli.device_control.v1.desktop.InputRequest.action:type_name -> vrooli.device_control.v1.desktop.Action
-	3,   // 91: vrooli.device_control.v1.desktop.InputReceipt.outcome:type_name -> vrooli.device_control.v1.desktop.InputOutcome
-	91,  // 92: vrooli.device_control.v1.desktop.InputReceipt.observed_at:type_name -> google.protobuf.Timestamp
-	90,  // 93: vrooli.device_control.v1.desktop.ClipboardRequest.session:type_name -> common.v1.SessionRef
-	4,   // 94: vrooli.device_control.v1.desktop.ClipboardRequest.direction:type_name -> vrooli.device_control.v1.desktop.ClipboardDirection
-	3,   // 95: vrooli.device_control.v1.desktop.ClipboardReceipt.outcome:type_name -> vrooli.device_control.v1.desktop.InputOutcome
-	91,  // 96: vrooli.device_control.v1.desktop.ClipboardReceipt.observed_at:type_name -> google.protobuf.Timestamp
-	90,  // 97: vrooli.device_control.v1.desktop.CloseSessionRequest.session:type_name -> common.v1.SessionRef
-	90,  // 98: vrooli.device_control.v1.desktop.RevokeSessionRequest.session:type_name -> common.v1.SessionRef
-	90,  // 99: vrooli.device_control.v1.desktop.SetPreviewPrivacyRequest.session:type_name -> common.v1.SessionRef
-	63,  // 100: vrooli.device_control.v1.desktop.DesktopHelperService.CaptureCompanionActivation:input_type -> vrooli.device_control.v1.desktop.CompanionActivationRequest
-	31,  // 101: vrooli.device_control.v1.desktop.DesktopHelperService.CaptureActivation:input_type -> vrooli.device_control.v1.desktop.StopRequest
-	61,  // 102: vrooli.device_control.v1.desktop.DesktopHelperService.ReadActivation:input_type -> vrooli.device_control.v1.desktop.ReadActivationRequest
-	61,  // 103: vrooli.device_control.v1.desktop.DesktopHelperService.ReadActivationImage:input_type -> vrooli.device_control.v1.desktop.ReadActivationRequest
-	61,  // 104: vrooli.device_control.v1.desktop.DesktopHelperService.DeleteActivation:input_type -> vrooli.device_control.v1.desktop.ReadActivationRequest
-	31,  // 105: vrooli.device_control.v1.desktop.DesktopHelperService.ReadCleanup:input_type -> vrooli.device_control.v1.desktop.StopRequest
-	43,  // 106: vrooli.device_control.v1.desktop.DesktopHelperService.ClaimFlow:input_type -> vrooli.device_control.v1.desktop.ClaimFlowRequest
-	45,  // 107: vrooli.device_control.v1.desktop.DesktopHelperService.FinishFlow:input_type -> vrooli.device_control.v1.desktop.FinishFlowRequest
-	17,  // 108: vrooli.device_control.v1.desktop.DesktopHelperService.Open:input_type -> vrooli.device_control.v1.desktop.OpenRequest
-	40,  // 109: vrooli.device_control.v1.desktop.DesktopHelperService.Resolve:input_type -> vrooli.device_control.v1.desktop.ResolveRequest
-	36,  // 110: vrooli.device_control.v1.desktop.DesktopHelperService.Applications:input_type -> vrooli.device_control.v1.desktop.ApplicationsRequest
-	33,  // 111: vrooli.device_control.v1.desktop.DesktopHelperService.Observe:input_type -> vrooli.device_control.v1.desktop.ObserveRequest
-	28,  // 112: vrooli.device_control.v1.desktop.DesktopHelperService.Act:input_type -> vrooli.device_control.v1.desktop.ActRequest
-	31,  // 113: vrooli.device_control.v1.desktop.DesktopHelperService.Stop:input_type -> vrooli.device_control.v1.desktop.StopRequest
-	64,  // 114: vrooli.device_control.v1.desktop.DesktopOwnerService.CaptureCompanionActivation:input_type -> vrooli.device_control.v1.desktop.OwnerCompanionActivationRequest
-	15,  // 115: vrooli.device_control.v1.desktop.DesktopOwnerService.CaptureActivation:input_type -> vrooli.device_control.v1.desktop.OwnerStopRequest
-	62,  // 116: vrooli.device_control.v1.desktop.DesktopOwnerService.ReadActivation:input_type -> vrooli.device_control.v1.desktop.OwnerReadActivationRequest
-	62,  // 117: vrooli.device_control.v1.desktop.DesktopOwnerService.ReadActivationImage:input_type -> vrooli.device_control.v1.desktop.OwnerReadActivationRequest
-	62,  // 118: vrooli.device_control.v1.desktop.DesktopOwnerService.DeleteActivation:input_type -> vrooli.device_control.v1.desktop.OwnerReadActivationRequest
-	11,  // 119: vrooli.device_control.v1.desktop.DesktopOwnerService.ReconcileOpen:input_type -> vrooli.device_control.v1.desktop.OwnerOpenRequest
-	54,  // 120: vrooli.device_control.v1.desktop.DesktopOwnerService.ListAdmissions:input_type -> vrooli.device_control.v1.desktop.OwnerListAdmissionsRequest
-	15,  // 121: vrooli.device_control.v1.desktop.DesktopOwnerService.ReadCleanup:input_type -> vrooli.device_control.v1.desktop.OwnerStopRequest
-	47,  // 122: vrooli.device_control.v1.desktop.DesktopOwnerService.RunFlow:input_type -> vrooli.device_control.v1.desktop.OwnerRunFlowRequest
-	48,  // 123: vrooli.device_control.v1.desktop.DesktopOwnerService.PromoteFlow:input_type -> vrooli.device_control.v1.desktop.OwnerPromoteFlowRequest
-	49,  // 124: vrooli.device_control.v1.desktop.DesktopOwnerService.GetSavedFlow:input_type -> vrooli.device_control.v1.desktop.OwnerGetSavedFlowRequest
-	50,  // 125: vrooli.device_control.v1.desktop.DesktopOwnerService.RunSavedFlow:input_type -> vrooli.device_control.v1.desktop.OwnerRunSavedFlowRequest
-	9,   // 126: vrooli.device_control.v1.desktop.DesktopOwnerService.Describe:input_type -> vrooli.device_control.v1.desktop.OwnerDescribeRequest
-	11,  // 127: vrooli.device_control.v1.desktop.DesktopOwnerService.Open:input_type -> vrooli.device_control.v1.desktop.OwnerOpenRequest
-	41,  // 128: vrooli.device_control.v1.desktop.DesktopOwnerService.Resolve:input_type -> vrooli.device_control.v1.desktop.OwnerResolveRequest
-	37,  // 129: vrooli.device_control.v1.desktop.DesktopOwnerService.Applications:input_type -> vrooli.device_control.v1.desktop.OwnerApplicationsRequest
-	13,  // 130: vrooli.device_control.v1.desktop.DesktopOwnerService.Observe:input_type -> vrooli.device_control.v1.desktop.OwnerObserveRequest
-	14,  // 131: vrooli.device_control.v1.desktop.DesktopOwnerService.Act:input_type -> vrooli.device_control.v1.desktop.OwnerActRequest
-	15,  // 132: vrooli.device_control.v1.desktop.DesktopOwnerService.Stop:input_type -> vrooli.device_control.v1.desktop.OwnerStopRequest
-	15,  // 133: vrooli.device_control.v1.desktop.DesktopAccountService.CaptureActivation:input_type -> vrooli.device_control.v1.desktop.OwnerStopRequest
-	62,  // 134: vrooli.device_control.v1.desktop.DesktopAccountService.ReadActivation:input_type -> vrooli.device_control.v1.desktop.OwnerReadActivationRequest
-	62,  // 135: vrooli.device_control.v1.desktop.DesktopAccountService.ReadActivationImage:input_type -> vrooli.device_control.v1.desktop.OwnerReadActivationRequest
-	62,  // 136: vrooli.device_control.v1.desktop.DesktopAccountService.DeleteActivation:input_type -> vrooli.device_control.v1.desktop.OwnerReadActivationRequest
-	11,  // 137: vrooli.device_control.v1.desktop.DesktopAccountService.ReconcileOpen:input_type -> vrooli.device_control.v1.desktop.OwnerOpenRequest
-	54,  // 138: vrooli.device_control.v1.desktop.DesktopAccountService.ListAdmissions:input_type -> vrooli.device_control.v1.desktop.OwnerListAdmissionsRequest
-	15,  // 139: vrooli.device_control.v1.desktop.DesktopAccountService.ReadCleanup:input_type -> vrooli.device_control.v1.desktop.OwnerStopRequest
-	47,  // 140: vrooli.device_control.v1.desktop.DesktopAccountService.RunFlow:input_type -> vrooli.device_control.v1.desktop.OwnerRunFlowRequest
-	48,  // 141: vrooli.device_control.v1.desktop.DesktopAccountService.PromoteFlow:input_type -> vrooli.device_control.v1.desktop.OwnerPromoteFlowRequest
-	49,  // 142: vrooli.device_control.v1.desktop.DesktopAccountService.GetSavedFlow:input_type -> vrooli.device_control.v1.desktop.OwnerGetSavedFlowRequest
-	50,  // 143: vrooli.device_control.v1.desktop.DesktopAccountService.RunSavedFlow:input_type -> vrooli.device_control.v1.desktop.OwnerRunSavedFlowRequest
-	11,  // 144: vrooli.device_control.v1.desktop.DesktopAccountService.Open:input_type -> vrooli.device_control.v1.desktop.OwnerOpenRequest
-	41,  // 145: vrooli.device_control.v1.desktop.DesktopAccountService.Resolve:input_type -> vrooli.device_control.v1.desktop.OwnerResolveRequest
-	37,  // 146: vrooli.device_control.v1.desktop.DesktopAccountService.Applications:input_type -> vrooli.device_control.v1.desktop.OwnerApplicationsRequest
-	13,  // 147: vrooli.device_control.v1.desktop.DesktopAccountService.Observe:input_type -> vrooli.device_control.v1.desktop.OwnerObserveRequest
-	14,  // 148: vrooli.device_control.v1.desktop.DesktopAccountService.Act:input_type -> vrooli.device_control.v1.desktop.OwnerActRequest
-	15,  // 149: vrooli.device_control.v1.desktop.DesktopAccountService.Stop:input_type -> vrooli.device_control.v1.desktop.OwnerStopRequest
-	73,  // 150: vrooli.device_control.v1.desktop.DesktopSessionService.GetReadiness:input_type -> vrooli.device_control.v1.desktop.GetReadinessRequest
-	75,  // 151: vrooli.device_control.v1.desktop.DesktopSessionService.OpenSession:input_type -> vrooli.device_control.v1.desktop.OpenSessionRequest
-	76,  // 152: vrooli.device_control.v1.desktop.DesktopSessionService.AttachViewer:input_type -> vrooli.device_control.v1.desktop.AttachViewerRequest
-	77,  // 153: vrooli.device_control.v1.desktop.DesktopSessionService.TakeControl:input_type -> vrooli.device_control.v1.desktop.TakeControlRequest
-	78,  // 154: vrooli.device_control.v1.desktop.DesktopSessionService.ReleaseControl:input_type -> vrooli.device_control.v1.desktop.ReleaseControlRequest
-	67,  // 155: vrooli.device_control.v1.desktop.DesktopSessionService.Signal:input_type -> vrooli.device_control.v1.desktop.DesktopSignalRequest
-	65,  // 156: vrooli.device_control.v1.desktop.DesktopSessionService.ReadFrame:input_type -> vrooli.device_control.v1.desktop.ReadFrameRequest
-	79,  // 157: vrooli.device_control.v1.desktop.DesktopSessionService.Input:input_type -> vrooli.device_control.v1.desktop.InputRequest
-	81,  // 158: vrooli.device_control.v1.desktop.DesktopSessionService.Clipboard:input_type -> vrooli.device_control.v1.desktop.ClipboardRequest
-	83,  // 159: vrooli.device_control.v1.desktop.DesktopSessionService.CloseSession:input_type -> vrooli.device_control.v1.desktop.CloseSessionRequest
-	84,  // 160: vrooli.device_control.v1.desktop.DesktopSessionService.RevokeSession:input_type -> vrooli.device_control.v1.desktop.RevokeSessionRequest
-	86,  // 161: vrooli.device_control.v1.desktop.DesktopSessionService.SetPreviewPrivacy:input_type -> vrooli.device_control.v1.desktop.SetPreviewPrivacyRequest
-	60,  // 162: vrooli.device_control.v1.desktop.DesktopHelperService.CaptureCompanionActivation:output_type -> vrooli.device_control.v1.desktop.ActivationReference
-	60,  // 163: vrooli.device_control.v1.desktop.DesktopHelperService.CaptureActivation:output_type -> vrooli.device_control.v1.desktop.ActivationReference
-	60,  // 164: vrooli.device_control.v1.desktop.DesktopHelperService.ReadActivation:output_type -> vrooli.device_control.v1.desktop.ActivationReference
-	59,  // 165: vrooli.device_control.v1.desktop.DesktopHelperService.ReadActivationImage:output_type -> vrooli.device_control.v1.desktop.ActivationImage
-	32,  // 166: vrooli.device_control.v1.desktop.DesktopHelperService.DeleteActivation:output_type -> vrooli.device_control.v1.desktop.StopResponse
-	52,  // 167: vrooli.device_control.v1.desktop.DesktopHelperService.ReadCleanup:output_type -> vrooli.device_control.v1.desktop.CleanupResponse
-	44,  // 168: vrooli.device_control.v1.desktop.DesktopHelperService.ClaimFlow:output_type -> vrooli.device_control.v1.desktop.ClaimFlowResponse
-	46,  // 169: vrooli.device_control.v1.desktop.DesktopHelperService.FinishFlow:output_type -> vrooli.device_control.v1.desktop.FlowRecord
-	18,  // 170: vrooli.device_control.v1.desktop.DesktopHelperService.Open:output_type -> vrooli.device_control.v1.desktop.OpenResponse
-	42,  // 171: vrooli.device_control.v1.desktop.DesktopHelperService.Resolve:output_type -> vrooli.device_control.v1.desktop.ResolveResponse
-	38,  // 172: vrooli.device_control.v1.desktop.DesktopHelperService.Applications:output_type -> vrooli.device_control.v1.desktop.ApplicationsResponse
-	34,  // 173: vrooli.device_control.v1.desktop.DesktopHelperService.Observe:output_type -> vrooli.device_control.v1.desktop.ObserveResponse
-	30,  // 174: vrooli.device_control.v1.desktop.DesktopHelperService.Act:output_type -> vrooli.device_control.v1.desktop.ActResponse
-	32,  // 175: vrooli.device_control.v1.desktop.DesktopHelperService.Stop:output_type -> vrooli.device_control.v1.desktop.StopResponse
-	60,  // 176: vrooli.device_control.v1.desktop.DesktopOwnerService.CaptureCompanionActivation:output_type -> vrooli.device_control.v1.desktop.ActivationReference
-	60,  // 177: vrooli.device_control.v1.desktop.DesktopOwnerService.CaptureActivation:output_type -> vrooli.device_control.v1.desktop.ActivationReference
-	60,  // 178: vrooli.device_control.v1.desktop.DesktopOwnerService.ReadActivation:output_type -> vrooli.device_control.v1.desktop.ActivationReference
-	59,  // 179: vrooli.device_control.v1.desktop.DesktopOwnerService.ReadActivationImage:output_type -> vrooli.device_control.v1.desktop.ActivationImage
-	32,  // 180: vrooli.device_control.v1.desktop.DesktopOwnerService.DeleteActivation:output_type -> vrooli.device_control.v1.desktop.StopResponse
-	57,  // 181: vrooli.device_control.v1.desktop.DesktopOwnerService.ReconcileOpen:output_type -> vrooli.device_control.v1.desktop.OwnerOpenDisposition
-	56,  // 182: vrooli.device_control.v1.desktop.DesktopOwnerService.ListAdmissions:output_type -> vrooli.device_control.v1.desktop.OwnerListAdmissionsResponse
-	53,  // 183: vrooli.device_control.v1.desktop.DesktopOwnerService.ReadCleanup:output_type -> vrooli.device_control.v1.desktop.OwnerCleanupResponse
-	46,  // 184: vrooli.device_control.v1.desktop.DesktopOwnerService.RunFlow:output_type -> vrooli.device_control.v1.desktop.FlowRecord
-	51,  // 185: vrooli.device_control.v1.desktop.DesktopOwnerService.PromoteFlow:output_type -> vrooli.device_control.v1.desktop.SavedDesktopFlow
-	51,  // 186: vrooli.device_control.v1.desktop.DesktopOwnerService.GetSavedFlow:output_type -> vrooli.device_control.v1.desktop.SavedDesktopFlow
-	46,  // 187: vrooli.device_control.v1.desktop.DesktopOwnerService.RunSavedFlow:output_type -> vrooli.device_control.v1.desktop.FlowRecord
-	10,  // 188: vrooli.device_control.v1.desktop.DesktopOwnerService.Describe:output_type -> vrooli.device_control.v1.desktop.OwnerDescribeResponse
-	12,  // 189: vrooli.device_control.v1.desktop.DesktopOwnerService.Open:output_type -> vrooli.device_control.v1.desktop.OwnerOpenResponse
-	42,  // 190: vrooli.device_control.v1.desktop.DesktopOwnerService.Resolve:output_type -> vrooli.device_control.v1.desktop.ResolveResponse
-	38,  // 191: vrooli.device_control.v1.desktop.DesktopOwnerService.Applications:output_type -> vrooli.device_control.v1.desktop.ApplicationsResponse
-	34,  // 192: vrooli.device_control.v1.desktop.DesktopOwnerService.Observe:output_type -> vrooli.device_control.v1.desktop.ObserveResponse
-	30,  // 193: vrooli.device_control.v1.desktop.DesktopOwnerService.Act:output_type -> vrooli.device_control.v1.desktop.ActResponse
-	32,  // 194: vrooli.device_control.v1.desktop.DesktopOwnerService.Stop:output_type -> vrooli.device_control.v1.desktop.StopResponse
-	60,  // 195: vrooli.device_control.v1.desktop.DesktopAccountService.CaptureActivation:output_type -> vrooli.device_control.v1.desktop.ActivationReference
-	60,  // 196: vrooli.device_control.v1.desktop.DesktopAccountService.ReadActivation:output_type -> vrooli.device_control.v1.desktop.ActivationReference
-	59,  // 197: vrooli.device_control.v1.desktop.DesktopAccountService.ReadActivationImage:output_type -> vrooli.device_control.v1.desktop.ActivationImage
-	32,  // 198: vrooli.device_control.v1.desktop.DesktopAccountService.DeleteActivation:output_type -> vrooli.device_control.v1.desktop.StopResponse
-	57,  // 199: vrooli.device_control.v1.desktop.DesktopAccountService.ReconcileOpen:output_type -> vrooli.device_control.v1.desktop.OwnerOpenDisposition
-	56,  // 200: vrooli.device_control.v1.desktop.DesktopAccountService.ListAdmissions:output_type -> vrooli.device_control.v1.desktop.OwnerListAdmissionsResponse
-	53,  // 201: vrooli.device_control.v1.desktop.DesktopAccountService.ReadCleanup:output_type -> vrooli.device_control.v1.desktop.OwnerCleanupResponse
-	46,  // 202: vrooli.device_control.v1.desktop.DesktopAccountService.RunFlow:output_type -> vrooli.device_control.v1.desktop.FlowRecord
-	51,  // 203: vrooli.device_control.v1.desktop.DesktopAccountService.PromoteFlow:output_type -> vrooli.device_control.v1.desktop.SavedDesktopFlow
-	51,  // 204: vrooli.device_control.v1.desktop.DesktopAccountService.GetSavedFlow:output_type -> vrooli.device_control.v1.desktop.SavedDesktopFlow
-	46,  // 205: vrooli.device_control.v1.desktop.DesktopAccountService.RunSavedFlow:output_type -> vrooli.device_control.v1.desktop.FlowRecord
-	12,  // 206: vrooli.device_control.v1.desktop.DesktopAccountService.Open:output_type -> vrooli.device_control.v1.desktop.OwnerOpenResponse
-	42,  // 207: vrooli.device_control.v1.desktop.DesktopAccountService.Resolve:output_type -> vrooli.device_control.v1.desktop.ResolveResponse
-	38,  // 208: vrooli.device_control.v1.desktop.DesktopAccountService.Applications:output_type -> vrooli.device_control.v1.desktop.ApplicationsResponse
-	34,  // 209: vrooli.device_control.v1.desktop.DesktopAccountService.Observe:output_type -> vrooli.device_control.v1.desktop.ObserveResponse
-	30,  // 210: vrooli.device_control.v1.desktop.DesktopAccountService.Act:output_type -> vrooli.device_control.v1.desktop.ActResponse
-	32,  // 211: vrooli.device_control.v1.desktop.DesktopAccountService.Stop:output_type -> vrooli.device_control.v1.desktop.StopResponse
-	72,  // 212: vrooli.device_control.v1.desktop.DesktopSessionService.GetReadiness:output_type -> vrooli.device_control.v1.desktop.DesktopReadiness
-	74,  // 213: vrooli.device_control.v1.desktop.DesktopSessionService.OpenSession:output_type -> vrooli.device_control.v1.desktop.DesktopSession
-	74,  // 214: vrooli.device_control.v1.desktop.DesktopSessionService.AttachViewer:output_type -> vrooli.device_control.v1.desktop.DesktopSession
-	74,  // 215: vrooli.device_control.v1.desktop.DesktopSessionService.TakeControl:output_type -> vrooli.device_control.v1.desktop.DesktopSession
-	74,  // 216: vrooli.device_control.v1.desktop.DesktopSessionService.ReleaseControl:output_type -> vrooli.device_control.v1.desktop.DesktopSession
-	69,  // 217: vrooli.device_control.v1.desktop.DesktopSessionService.Signal:output_type -> vrooli.device_control.v1.desktop.DesktopSignalResponse
-	66,  // 218: vrooli.device_control.v1.desktop.DesktopSessionService.ReadFrame:output_type -> vrooli.device_control.v1.desktop.ReadFrameResponse
-	80,  // 219: vrooli.device_control.v1.desktop.DesktopSessionService.Input:output_type -> vrooli.device_control.v1.desktop.InputReceipt
-	82,  // 220: vrooli.device_control.v1.desktop.DesktopSessionService.Clipboard:output_type -> vrooli.device_control.v1.desktop.ClipboardReceipt
-	85,  // 221: vrooli.device_control.v1.desktop.DesktopSessionService.CloseSession:output_type -> vrooli.device_control.v1.desktop.CloseSessionResponse
-	85,  // 222: vrooli.device_control.v1.desktop.DesktopSessionService.RevokeSession:output_type -> vrooli.device_control.v1.desktop.CloseSessionResponse
-	87,  // 223: vrooli.device_control.v1.desktop.DesktopSessionService.SetPreviewPrivacy:output_type -> vrooli.device_control.v1.desktop.SetPreviewPrivacyResponse
-	162, // [162:224] is the sub-list for method output_type
-	100, // [100:162] is the sub-list for method input_type
-	100, // [100:100] is the sub-list for extension type_name
-	100, // [100:100] is the sub-list for extension extendee
-	0,   // [0:100] is the sub-list for field type_name
+	92,  // 0: vrooli.device_control.v1.desktop.OwnerDescribeResponse.surface:type_name -> common.v1.SurfaceDescriptor
+	93,  // 1: vrooli.device_control.v1.desktop.OwnerOpenRequest.surface:type_name -> common.v1.SurfaceRef
+	94,  // 2: vrooli.device_control.v1.desktop.OwnerOpenResponse.session:type_name -> common.v1.SessionRef
+	95,  // 3: vrooli.device_control.v1.desktop.OwnerOpenResponse.expires_at:type_name -> google.protobuf.Timestamp
+	94,  // 4: vrooli.device_control.v1.desktop.OwnerObserveRequest.session:type_name -> common.v1.SessionRef
+	94,  // 5: vrooli.device_control.v1.desktop.OwnerActRequest.session:type_name -> common.v1.SessionRef
+	31,  // 6: vrooli.device_control.v1.desktop.OwnerActRequest.action:type_name -> vrooli.device_control.v1.desktop.Action
+	94,  // 7: vrooli.device_control.v1.desktop.OwnerStopRequest.session:type_name -> common.v1.SessionRef
+	94,  // 8: vrooli.device_control.v1.desktop.Lease.ref:type_name -> common.v1.SessionRef
+	95,  // 9: vrooli.device_control.v1.desktop.Lease.expires_at:type_name -> google.protobuf.Timestamp
+	16,  // 10: vrooli.device_control.v1.desktop.SelectFocusedInsertionRequest.lease:type_name -> vrooli.device_control.v1.desktop.Lease
+	95,  // 11: vrooli.device_control.v1.desktop.FocusedInsertionTarget.expires_at:type_name -> google.protobuf.Timestamp
+	16,  // 12: vrooli.device_control.v1.desktop.InsertFocusedTextRequest.lease:type_name -> vrooli.device_control.v1.desktop.Lease
+	16,  // 13: vrooli.device_control.v1.desktop.OpenRequest.lease:type_name -> vrooli.device_control.v1.desktop.Lease
+	16,  // 14: vrooli.device_control.v1.desktop.OpenResponse.lease:type_name -> vrooli.device_control.v1.desktop.Lease
+	5,   // 15: vrooli.device_control.v1.desktop.PointerAction.kind:type_name -> vrooli.device_control.v1.desktop.PointerAction.Kind
+	6,   // 16: vrooli.device_control.v1.desktop.PointerAction.button:type_name -> vrooli.device_control.v1.desktop.PointerAction.Button
+	7,   // 17: vrooli.device_control.v1.desktop.KeyAction.kind:type_name -> vrooli.device_control.v1.desktop.KeyAction.Kind
+	95,  // 18: vrooli.device_control.v1.desktop.SemanticObservation.expires_at:type_name -> google.protobuf.Timestamp
+	28,  // 19: vrooli.device_control.v1.desktop.SemanticObservation.elements:type_name -> vrooli.device_control.v1.desktop.SemanticElement
+	23,  // 20: vrooli.device_control.v1.desktop.Action.pointer:type_name -> vrooli.device_control.v1.desktop.PointerAction
+	24,  // 21: vrooli.device_control.v1.desktop.Action.key:type_name -> vrooli.device_control.v1.desktop.KeyAction
+	25,  // 22: vrooli.device_control.v1.desktop.Action.text:type_name -> vrooli.device_control.v1.desktop.TextAction
+	30,  // 23: vrooli.device_control.v1.desktop.Action.wheel:type_name -> vrooli.device_control.v1.desktop.WheelAction
+	26,  // 24: vrooli.device_control.v1.desktop.Action.assert_text:type_name -> vrooli.device_control.v1.desktop.AssertTextAction
+	27,  // 25: vrooli.device_control.v1.desktop.Action.invoke:type_name -> vrooli.device_control.v1.desktop.InvokeAction
+	16,  // 26: vrooli.device_control.v1.desktop.ActRequest.lease:type_name -> vrooli.device_control.v1.desktop.Lease
+	31,  // 27: vrooli.device_control.v1.desktop.ActRequest.action:type_name -> vrooli.device_control.v1.desktop.Action
+	33,  // 28: vrooli.device_control.v1.desktop.ActResponse.receipt:type_name -> vrooli.device_control.v1.desktop.Receipt
+	16,  // 29: vrooli.device_control.v1.desktop.StopRequest.lease:type_name -> vrooli.device_control.v1.desktop.Lease
+	16,  // 30: vrooli.device_control.v1.desktop.ObserveRequest.lease:type_name -> vrooli.device_control.v1.desktop.Lease
+	95,  // 31: vrooli.device_control.v1.desktop.ObserveResponse.captured_at:type_name -> google.protobuf.Timestamp
+	29,  // 32: vrooli.device_control.v1.desktop.ObserveResponse.semantic:type_name -> vrooli.device_control.v1.desktop.SemanticObservation
+	16,  // 33: vrooli.device_control.v1.desktop.ApplicationsRequest.lease:type_name -> vrooli.device_control.v1.desktop.Lease
+	94,  // 34: vrooli.device_control.v1.desktop.OwnerApplicationsRequest.session:type_name -> common.v1.SessionRef
+	95,  // 35: vrooli.device_control.v1.desktop.ApplicationsResponse.expires_at:type_name -> google.protobuf.Timestamp
+	39,  // 36: vrooli.device_control.v1.desktop.ApplicationsResponse.applications:type_name -> vrooli.device_control.v1.desktop.Application
+	0,   // 37: vrooli.device_control.v1.desktop.SemanticSelector.match_mode:type_name -> vrooli.device_control.v1.desktop.SemanticMatchMode
+	16,  // 38: vrooli.device_control.v1.desktop.ResolveRequest.lease:type_name -> vrooli.device_control.v1.desktop.Lease
+	43,  // 39: vrooli.device_control.v1.desktop.ResolveRequest.selector:type_name -> vrooli.device_control.v1.desktop.SemanticSelector
+	94,  // 40: vrooli.device_control.v1.desktop.OwnerResolveRequest.session:type_name -> common.v1.SessionRef
+	43,  // 41: vrooli.device_control.v1.desktop.OwnerResolveRequest.selector:type_name -> vrooli.device_control.v1.desktop.SemanticSelector
+	8,   // 42: vrooli.device_control.v1.desktop.ResolveResponse.disposition:type_name -> vrooli.device_control.v1.desktop.ResolveResponse.Disposition
+	95,  // 43: vrooli.device_control.v1.desktop.ResolveResponse.expires_at:type_name -> google.protobuf.Timestamp
+	16,  // 44: vrooli.device_control.v1.desktop.ClaimFlowRequest.lease:type_name -> vrooli.device_control.v1.desktop.Lease
+	50,  // 45: vrooli.device_control.v1.desktop.ClaimFlowResponse.record:type_name -> vrooli.device_control.v1.desktop.FlowRecord
+	16,  // 46: vrooli.device_control.v1.desktop.FinishFlowRequest.lease:type_name -> vrooli.device_control.v1.desktop.Lease
+	95,  // 47: vrooli.device_control.v1.desktop.FlowRecord.claimed_at:type_name -> google.protobuf.Timestamp
+	95,  // 48: vrooli.device_control.v1.desktop.FlowRecord.finished_at:type_name -> google.protobuf.Timestamp
+	94,  // 49: vrooli.device_control.v1.desktop.OwnerRunFlowRequest.session:type_name -> common.v1.SessionRef
+	96,  // 50: vrooli.device_control.v1.desktop.OwnerRunFlowRequest.flow:type_name -> vrooli.device_control.v1.shared.Flow
+	94,  // 51: vrooli.device_control.v1.desktop.OwnerPromoteFlowRequest.session:type_name -> common.v1.SessionRef
+	94,  // 52: vrooli.device_control.v1.desktop.OwnerPromoteFlowRequest.source_session:type_name -> common.v1.SessionRef
+	94,  // 53: vrooli.device_control.v1.desktop.OwnerGetSavedFlowRequest.session:type_name -> common.v1.SessionRef
+	94,  // 54: vrooli.device_control.v1.desktop.OwnerRunSavedFlowRequest.session:type_name -> common.v1.SessionRef
+	96,  // 55: vrooli.device_control.v1.desktop.SavedDesktopFlow.flow:type_name -> vrooli.device_control.v1.shared.Flow
+	16,  // 56: vrooli.device_control.v1.desktop.CleanupResponse.lease:type_name -> vrooli.device_control.v1.desktop.Lease
+	95,  // 57: vrooli.device_control.v1.desktop.CleanupResponse.observed_at:type_name -> google.protobuf.Timestamp
+	94,  // 58: vrooli.device_control.v1.desktop.OwnerCleanupResponse.session:type_name -> common.v1.SessionRef
+	95,  // 59: vrooli.device_control.v1.desktop.OwnerCleanupResponse.observed_at:type_name -> google.protobuf.Timestamp
+	94,  // 60: vrooli.device_control.v1.desktop.OwnerAdmission.session:type_name -> common.v1.SessionRef
+	95,  // 61: vrooli.device_control.v1.desktop.OwnerAdmission.expires_at:type_name -> google.protobuf.Timestamp
+	59,  // 62: vrooli.device_control.v1.desktop.OwnerListAdmissionsResponse.admissions:type_name -> vrooli.device_control.v1.desktop.OwnerAdmission
+	94,  // 63: vrooli.device_control.v1.desktop.OwnerOpenDisposition.session:type_name -> common.v1.SessionRef
+	95,  // 64: vrooli.device_control.v1.desktop.OwnerOpenDisposition.expires_at:type_name -> google.protobuf.Timestamp
+	64,  // 65: vrooli.device_control.v1.desktop.ActivationImage.reference:type_name -> vrooli.device_control.v1.desktop.ActivationReference
+	62,  // 66: vrooli.device_control.v1.desktop.ActivationReference.source_bounds:type_name -> vrooli.device_control.v1.desktop.DesktopBounds
+	95,  // 67: vrooli.device_control.v1.desktop.ActivationReference.captured_at:type_name -> google.protobuf.Timestamp
+	95,  // 68: vrooli.device_control.v1.desktop.ActivationReference.expires_at:type_name -> google.protobuf.Timestamp
+	16,  // 69: vrooli.device_control.v1.desktop.ReadActivationRequest.lease:type_name -> vrooli.device_control.v1.desktop.Lease
+	94,  // 70: vrooli.device_control.v1.desktop.OwnerReadActivationRequest.session:type_name -> common.v1.SessionRef
+	16,  // 71: vrooli.device_control.v1.desktop.CompanionActivationRequest.lease:type_name -> vrooli.device_control.v1.desktop.Lease
+	94,  // 72: vrooli.device_control.v1.desktop.OwnerCompanionActivationRequest.session:type_name -> common.v1.SessionRef
+	94,  // 73: vrooli.device_control.v1.desktop.ReadFrameRequest.session:type_name -> common.v1.SessionRef
+	95,  // 74: vrooli.device_control.v1.desktop.ReadFrameResponse.captured_at:type_name -> google.protobuf.Timestamp
+	94,  // 75: vrooli.device_control.v1.desktop.DesktopSignalRequest.session:type_name -> common.v1.SessionRef
+	1,   // 76: vrooli.device_control.v1.desktop.DesktopSignalRequest.kind:type_name -> vrooli.device_control.v1.desktop.DesktopSignalKind
+	72,  // 77: vrooli.device_control.v1.desktop.DesktopSignalRequest.ice_servers:type_name -> vrooli.device_control.v1.desktop.IceServer
+	1,   // 78: vrooli.device_control.v1.desktop.DesktopSignalResponse.kind:type_name -> vrooli.device_control.v1.desktop.DesktopSignalKind
+	74,  // 79: vrooli.device_control.v1.desktop.DesktopSignalResponse.transport_stats:type_name -> vrooli.device_control.v1.desktop.DesktopTransportStats
+	2,   // 80: vrooli.device_control.v1.desktop.DesktopReadiness.state:type_name -> vrooli.device_control.v1.desktop.ReadinessState
+	75,  // 81: vrooli.device_control.v1.desktop.DesktopReadiness.displays:type_name -> vrooli.device_control.v1.desktop.Display
+	95,  // 82: vrooli.device_control.v1.desktop.DesktopReadiness.observed_at:type_name -> google.protobuf.Timestamp
+	95,  // 83: vrooli.device_control.v1.desktop.DesktopReadiness.expires_at:type_name -> google.protobuf.Timestamp
+	93,  // 84: vrooli.device_control.v1.desktop.GetReadinessRequest.surface:type_name -> common.v1.SurfaceRef
+	94,  // 85: vrooli.device_control.v1.desktop.DesktopSession.ref:type_name -> common.v1.SessionRef
+	95,  // 86: vrooli.device_control.v1.desktop.DesktopSession.expires_at:type_name -> google.protobuf.Timestamp
+	74,  // 87: vrooli.device_control.v1.desktop.DesktopSession.transport_stats:type_name -> vrooli.device_control.v1.desktop.DesktopTransportStats
+	93,  // 88: vrooli.device_control.v1.desktop.OpenSessionRequest.surface:type_name -> common.v1.SurfaceRef
+	94,  // 89: vrooli.device_control.v1.desktop.AttachViewerRequest.session:type_name -> common.v1.SessionRef
+	94,  // 90: vrooli.device_control.v1.desktop.TakeControlRequest.session:type_name -> common.v1.SessionRef
+	94,  // 91: vrooli.device_control.v1.desktop.ReleaseControlRequest.session:type_name -> common.v1.SessionRef
+	94,  // 92: vrooli.device_control.v1.desktop.InputRequest.session:type_name -> common.v1.SessionRef
+	31,  // 93: vrooli.device_control.v1.desktop.InputRequest.action:type_name -> vrooli.device_control.v1.desktop.Action
+	3,   // 94: vrooli.device_control.v1.desktop.InputReceipt.outcome:type_name -> vrooli.device_control.v1.desktop.InputOutcome
+	95,  // 95: vrooli.device_control.v1.desktop.InputReceipt.observed_at:type_name -> google.protobuf.Timestamp
+	94,  // 96: vrooli.device_control.v1.desktop.ClipboardRequest.session:type_name -> common.v1.SessionRef
+	4,   // 97: vrooli.device_control.v1.desktop.ClipboardRequest.direction:type_name -> vrooli.device_control.v1.desktop.ClipboardDirection
+	3,   // 98: vrooli.device_control.v1.desktop.ClipboardReceipt.outcome:type_name -> vrooli.device_control.v1.desktop.InputOutcome
+	95,  // 99: vrooli.device_control.v1.desktop.ClipboardReceipt.observed_at:type_name -> google.protobuf.Timestamp
+	94,  // 100: vrooli.device_control.v1.desktop.CloseSessionRequest.session:type_name -> common.v1.SessionRef
+	94,  // 101: vrooli.device_control.v1.desktop.RevokeSessionRequest.session:type_name -> common.v1.SessionRef
+	94,  // 102: vrooli.device_control.v1.desktop.SetPreviewPrivacyRequest.session:type_name -> common.v1.SessionRef
+	17,  // 103: vrooli.device_control.v1.desktop.DesktopHelperService.SelectFocusedInsertion:input_type -> vrooli.device_control.v1.desktop.SelectFocusedInsertionRequest
+	19,  // 104: vrooli.device_control.v1.desktop.DesktopHelperService.InsertFocusedText:input_type -> vrooli.device_control.v1.desktop.InsertFocusedTextRequest
+	67,  // 105: vrooli.device_control.v1.desktop.DesktopHelperService.CaptureCompanionActivation:input_type -> vrooli.device_control.v1.desktop.CompanionActivationRequest
+	35,  // 106: vrooli.device_control.v1.desktop.DesktopHelperService.CaptureActivation:input_type -> vrooli.device_control.v1.desktop.StopRequest
+	65,  // 107: vrooli.device_control.v1.desktop.DesktopHelperService.ReadActivation:input_type -> vrooli.device_control.v1.desktop.ReadActivationRequest
+	65,  // 108: vrooli.device_control.v1.desktop.DesktopHelperService.ReadActivationImage:input_type -> vrooli.device_control.v1.desktop.ReadActivationRequest
+	65,  // 109: vrooli.device_control.v1.desktop.DesktopHelperService.DeleteActivation:input_type -> vrooli.device_control.v1.desktop.ReadActivationRequest
+	35,  // 110: vrooli.device_control.v1.desktop.DesktopHelperService.ReadCleanup:input_type -> vrooli.device_control.v1.desktop.StopRequest
+	47,  // 111: vrooli.device_control.v1.desktop.DesktopHelperService.ClaimFlow:input_type -> vrooli.device_control.v1.desktop.ClaimFlowRequest
+	49,  // 112: vrooli.device_control.v1.desktop.DesktopHelperService.FinishFlow:input_type -> vrooli.device_control.v1.desktop.FinishFlowRequest
+	21,  // 113: vrooli.device_control.v1.desktop.DesktopHelperService.Open:input_type -> vrooli.device_control.v1.desktop.OpenRequest
+	44,  // 114: vrooli.device_control.v1.desktop.DesktopHelperService.Resolve:input_type -> vrooli.device_control.v1.desktop.ResolveRequest
+	40,  // 115: vrooli.device_control.v1.desktop.DesktopHelperService.Applications:input_type -> vrooli.device_control.v1.desktop.ApplicationsRequest
+	37,  // 116: vrooli.device_control.v1.desktop.DesktopHelperService.Observe:input_type -> vrooli.device_control.v1.desktop.ObserveRequest
+	32,  // 117: vrooli.device_control.v1.desktop.DesktopHelperService.Act:input_type -> vrooli.device_control.v1.desktop.ActRequest
+	35,  // 118: vrooli.device_control.v1.desktop.DesktopHelperService.Stop:input_type -> vrooli.device_control.v1.desktop.StopRequest
+	68,  // 119: vrooli.device_control.v1.desktop.DesktopOwnerService.CaptureCompanionActivation:input_type -> vrooli.device_control.v1.desktop.OwnerCompanionActivationRequest
+	15,  // 120: vrooli.device_control.v1.desktop.DesktopOwnerService.CaptureActivation:input_type -> vrooli.device_control.v1.desktop.OwnerStopRequest
+	66,  // 121: vrooli.device_control.v1.desktop.DesktopOwnerService.ReadActivation:input_type -> vrooli.device_control.v1.desktop.OwnerReadActivationRequest
+	66,  // 122: vrooli.device_control.v1.desktop.DesktopOwnerService.ReadActivationImage:input_type -> vrooli.device_control.v1.desktop.OwnerReadActivationRequest
+	66,  // 123: vrooli.device_control.v1.desktop.DesktopOwnerService.DeleteActivation:input_type -> vrooli.device_control.v1.desktop.OwnerReadActivationRequest
+	11,  // 124: vrooli.device_control.v1.desktop.DesktopOwnerService.ReconcileOpen:input_type -> vrooli.device_control.v1.desktop.OwnerOpenRequest
+	58,  // 125: vrooli.device_control.v1.desktop.DesktopOwnerService.ListAdmissions:input_type -> vrooli.device_control.v1.desktop.OwnerListAdmissionsRequest
+	15,  // 126: vrooli.device_control.v1.desktop.DesktopOwnerService.ReadCleanup:input_type -> vrooli.device_control.v1.desktop.OwnerStopRequest
+	51,  // 127: vrooli.device_control.v1.desktop.DesktopOwnerService.RunFlow:input_type -> vrooli.device_control.v1.desktop.OwnerRunFlowRequest
+	52,  // 128: vrooli.device_control.v1.desktop.DesktopOwnerService.PromoteFlow:input_type -> vrooli.device_control.v1.desktop.OwnerPromoteFlowRequest
+	53,  // 129: vrooli.device_control.v1.desktop.DesktopOwnerService.GetSavedFlow:input_type -> vrooli.device_control.v1.desktop.OwnerGetSavedFlowRequest
+	54,  // 130: vrooli.device_control.v1.desktop.DesktopOwnerService.RunSavedFlow:input_type -> vrooli.device_control.v1.desktop.OwnerRunSavedFlowRequest
+	9,   // 131: vrooli.device_control.v1.desktop.DesktopOwnerService.Describe:input_type -> vrooli.device_control.v1.desktop.OwnerDescribeRequest
+	11,  // 132: vrooli.device_control.v1.desktop.DesktopOwnerService.Open:input_type -> vrooli.device_control.v1.desktop.OwnerOpenRequest
+	45,  // 133: vrooli.device_control.v1.desktop.DesktopOwnerService.Resolve:input_type -> vrooli.device_control.v1.desktop.OwnerResolveRequest
+	41,  // 134: vrooli.device_control.v1.desktop.DesktopOwnerService.Applications:input_type -> vrooli.device_control.v1.desktop.OwnerApplicationsRequest
+	13,  // 135: vrooli.device_control.v1.desktop.DesktopOwnerService.Observe:input_type -> vrooli.device_control.v1.desktop.OwnerObserveRequest
+	14,  // 136: vrooli.device_control.v1.desktop.DesktopOwnerService.Act:input_type -> vrooli.device_control.v1.desktop.OwnerActRequest
+	15,  // 137: vrooli.device_control.v1.desktop.DesktopOwnerService.Stop:input_type -> vrooli.device_control.v1.desktop.OwnerStopRequest
+	15,  // 138: vrooli.device_control.v1.desktop.DesktopAccountService.CaptureActivation:input_type -> vrooli.device_control.v1.desktop.OwnerStopRequest
+	66,  // 139: vrooli.device_control.v1.desktop.DesktopAccountService.ReadActivation:input_type -> vrooli.device_control.v1.desktop.OwnerReadActivationRequest
+	66,  // 140: vrooli.device_control.v1.desktop.DesktopAccountService.ReadActivationImage:input_type -> vrooli.device_control.v1.desktop.OwnerReadActivationRequest
+	66,  // 141: vrooli.device_control.v1.desktop.DesktopAccountService.DeleteActivation:input_type -> vrooli.device_control.v1.desktop.OwnerReadActivationRequest
+	11,  // 142: vrooli.device_control.v1.desktop.DesktopAccountService.ReconcileOpen:input_type -> vrooli.device_control.v1.desktop.OwnerOpenRequest
+	58,  // 143: vrooli.device_control.v1.desktop.DesktopAccountService.ListAdmissions:input_type -> vrooli.device_control.v1.desktop.OwnerListAdmissionsRequest
+	15,  // 144: vrooli.device_control.v1.desktop.DesktopAccountService.ReadCleanup:input_type -> vrooli.device_control.v1.desktop.OwnerStopRequest
+	51,  // 145: vrooli.device_control.v1.desktop.DesktopAccountService.RunFlow:input_type -> vrooli.device_control.v1.desktop.OwnerRunFlowRequest
+	52,  // 146: vrooli.device_control.v1.desktop.DesktopAccountService.PromoteFlow:input_type -> vrooli.device_control.v1.desktop.OwnerPromoteFlowRequest
+	53,  // 147: vrooli.device_control.v1.desktop.DesktopAccountService.GetSavedFlow:input_type -> vrooli.device_control.v1.desktop.OwnerGetSavedFlowRequest
+	54,  // 148: vrooli.device_control.v1.desktop.DesktopAccountService.RunSavedFlow:input_type -> vrooli.device_control.v1.desktop.OwnerRunSavedFlowRequest
+	11,  // 149: vrooli.device_control.v1.desktop.DesktopAccountService.Open:input_type -> vrooli.device_control.v1.desktop.OwnerOpenRequest
+	45,  // 150: vrooli.device_control.v1.desktop.DesktopAccountService.Resolve:input_type -> vrooli.device_control.v1.desktop.OwnerResolveRequest
+	41,  // 151: vrooli.device_control.v1.desktop.DesktopAccountService.Applications:input_type -> vrooli.device_control.v1.desktop.OwnerApplicationsRequest
+	13,  // 152: vrooli.device_control.v1.desktop.DesktopAccountService.Observe:input_type -> vrooli.device_control.v1.desktop.OwnerObserveRequest
+	14,  // 153: vrooli.device_control.v1.desktop.DesktopAccountService.Act:input_type -> vrooli.device_control.v1.desktop.OwnerActRequest
+	15,  // 154: vrooli.device_control.v1.desktop.DesktopAccountService.Stop:input_type -> vrooli.device_control.v1.desktop.OwnerStopRequest
+	77,  // 155: vrooli.device_control.v1.desktop.DesktopSessionService.GetReadiness:input_type -> vrooli.device_control.v1.desktop.GetReadinessRequest
+	79,  // 156: vrooli.device_control.v1.desktop.DesktopSessionService.OpenSession:input_type -> vrooli.device_control.v1.desktop.OpenSessionRequest
+	80,  // 157: vrooli.device_control.v1.desktop.DesktopSessionService.AttachViewer:input_type -> vrooli.device_control.v1.desktop.AttachViewerRequest
+	81,  // 158: vrooli.device_control.v1.desktop.DesktopSessionService.TakeControl:input_type -> vrooli.device_control.v1.desktop.TakeControlRequest
+	82,  // 159: vrooli.device_control.v1.desktop.DesktopSessionService.ReleaseControl:input_type -> vrooli.device_control.v1.desktop.ReleaseControlRequest
+	71,  // 160: vrooli.device_control.v1.desktop.DesktopSessionService.Signal:input_type -> vrooli.device_control.v1.desktop.DesktopSignalRequest
+	69,  // 161: vrooli.device_control.v1.desktop.DesktopSessionService.ReadFrame:input_type -> vrooli.device_control.v1.desktop.ReadFrameRequest
+	83,  // 162: vrooli.device_control.v1.desktop.DesktopSessionService.Input:input_type -> vrooli.device_control.v1.desktop.InputRequest
+	85,  // 163: vrooli.device_control.v1.desktop.DesktopSessionService.Clipboard:input_type -> vrooli.device_control.v1.desktop.ClipboardRequest
+	87,  // 164: vrooli.device_control.v1.desktop.DesktopSessionService.CloseSession:input_type -> vrooli.device_control.v1.desktop.CloseSessionRequest
+	88,  // 165: vrooli.device_control.v1.desktop.DesktopSessionService.RevokeSession:input_type -> vrooli.device_control.v1.desktop.RevokeSessionRequest
+	90,  // 166: vrooli.device_control.v1.desktop.DesktopSessionService.SetPreviewPrivacy:input_type -> vrooli.device_control.v1.desktop.SetPreviewPrivacyRequest
+	18,  // 167: vrooli.device_control.v1.desktop.DesktopHelperService.SelectFocusedInsertion:output_type -> vrooli.device_control.v1.desktop.FocusedInsertionTarget
+	20,  // 168: vrooli.device_control.v1.desktop.DesktopHelperService.InsertFocusedText:output_type -> vrooli.device_control.v1.desktop.InsertFocusedTextResponse
+	64,  // 169: vrooli.device_control.v1.desktop.DesktopHelperService.CaptureCompanionActivation:output_type -> vrooli.device_control.v1.desktop.ActivationReference
+	64,  // 170: vrooli.device_control.v1.desktop.DesktopHelperService.CaptureActivation:output_type -> vrooli.device_control.v1.desktop.ActivationReference
+	64,  // 171: vrooli.device_control.v1.desktop.DesktopHelperService.ReadActivation:output_type -> vrooli.device_control.v1.desktop.ActivationReference
+	63,  // 172: vrooli.device_control.v1.desktop.DesktopHelperService.ReadActivationImage:output_type -> vrooli.device_control.v1.desktop.ActivationImage
+	36,  // 173: vrooli.device_control.v1.desktop.DesktopHelperService.DeleteActivation:output_type -> vrooli.device_control.v1.desktop.StopResponse
+	56,  // 174: vrooli.device_control.v1.desktop.DesktopHelperService.ReadCleanup:output_type -> vrooli.device_control.v1.desktop.CleanupResponse
+	48,  // 175: vrooli.device_control.v1.desktop.DesktopHelperService.ClaimFlow:output_type -> vrooli.device_control.v1.desktop.ClaimFlowResponse
+	50,  // 176: vrooli.device_control.v1.desktop.DesktopHelperService.FinishFlow:output_type -> vrooli.device_control.v1.desktop.FlowRecord
+	22,  // 177: vrooli.device_control.v1.desktop.DesktopHelperService.Open:output_type -> vrooli.device_control.v1.desktop.OpenResponse
+	46,  // 178: vrooli.device_control.v1.desktop.DesktopHelperService.Resolve:output_type -> vrooli.device_control.v1.desktop.ResolveResponse
+	42,  // 179: vrooli.device_control.v1.desktop.DesktopHelperService.Applications:output_type -> vrooli.device_control.v1.desktop.ApplicationsResponse
+	38,  // 180: vrooli.device_control.v1.desktop.DesktopHelperService.Observe:output_type -> vrooli.device_control.v1.desktop.ObserveResponse
+	34,  // 181: vrooli.device_control.v1.desktop.DesktopHelperService.Act:output_type -> vrooli.device_control.v1.desktop.ActResponse
+	36,  // 182: vrooli.device_control.v1.desktop.DesktopHelperService.Stop:output_type -> vrooli.device_control.v1.desktop.StopResponse
+	64,  // 183: vrooli.device_control.v1.desktop.DesktopOwnerService.CaptureCompanionActivation:output_type -> vrooli.device_control.v1.desktop.ActivationReference
+	64,  // 184: vrooli.device_control.v1.desktop.DesktopOwnerService.CaptureActivation:output_type -> vrooli.device_control.v1.desktop.ActivationReference
+	64,  // 185: vrooli.device_control.v1.desktop.DesktopOwnerService.ReadActivation:output_type -> vrooli.device_control.v1.desktop.ActivationReference
+	63,  // 186: vrooli.device_control.v1.desktop.DesktopOwnerService.ReadActivationImage:output_type -> vrooli.device_control.v1.desktop.ActivationImage
+	36,  // 187: vrooli.device_control.v1.desktop.DesktopOwnerService.DeleteActivation:output_type -> vrooli.device_control.v1.desktop.StopResponse
+	61,  // 188: vrooli.device_control.v1.desktop.DesktopOwnerService.ReconcileOpen:output_type -> vrooli.device_control.v1.desktop.OwnerOpenDisposition
+	60,  // 189: vrooli.device_control.v1.desktop.DesktopOwnerService.ListAdmissions:output_type -> vrooli.device_control.v1.desktop.OwnerListAdmissionsResponse
+	57,  // 190: vrooli.device_control.v1.desktop.DesktopOwnerService.ReadCleanup:output_type -> vrooli.device_control.v1.desktop.OwnerCleanupResponse
+	50,  // 191: vrooli.device_control.v1.desktop.DesktopOwnerService.RunFlow:output_type -> vrooli.device_control.v1.desktop.FlowRecord
+	55,  // 192: vrooli.device_control.v1.desktop.DesktopOwnerService.PromoteFlow:output_type -> vrooli.device_control.v1.desktop.SavedDesktopFlow
+	55,  // 193: vrooli.device_control.v1.desktop.DesktopOwnerService.GetSavedFlow:output_type -> vrooli.device_control.v1.desktop.SavedDesktopFlow
+	50,  // 194: vrooli.device_control.v1.desktop.DesktopOwnerService.RunSavedFlow:output_type -> vrooli.device_control.v1.desktop.FlowRecord
+	10,  // 195: vrooli.device_control.v1.desktop.DesktopOwnerService.Describe:output_type -> vrooli.device_control.v1.desktop.OwnerDescribeResponse
+	12,  // 196: vrooli.device_control.v1.desktop.DesktopOwnerService.Open:output_type -> vrooli.device_control.v1.desktop.OwnerOpenResponse
+	46,  // 197: vrooli.device_control.v1.desktop.DesktopOwnerService.Resolve:output_type -> vrooli.device_control.v1.desktop.ResolveResponse
+	42,  // 198: vrooli.device_control.v1.desktop.DesktopOwnerService.Applications:output_type -> vrooli.device_control.v1.desktop.ApplicationsResponse
+	38,  // 199: vrooli.device_control.v1.desktop.DesktopOwnerService.Observe:output_type -> vrooli.device_control.v1.desktop.ObserveResponse
+	34,  // 200: vrooli.device_control.v1.desktop.DesktopOwnerService.Act:output_type -> vrooli.device_control.v1.desktop.ActResponse
+	36,  // 201: vrooli.device_control.v1.desktop.DesktopOwnerService.Stop:output_type -> vrooli.device_control.v1.desktop.StopResponse
+	64,  // 202: vrooli.device_control.v1.desktop.DesktopAccountService.CaptureActivation:output_type -> vrooli.device_control.v1.desktop.ActivationReference
+	64,  // 203: vrooli.device_control.v1.desktop.DesktopAccountService.ReadActivation:output_type -> vrooli.device_control.v1.desktop.ActivationReference
+	63,  // 204: vrooli.device_control.v1.desktop.DesktopAccountService.ReadActivationImage:output_type -> vrooli.device_control.v1.desktop.ActivationImage
+	36,  // 205: vrooli.device_control.v1.desktop.DesktopAccountService.DeleteActivation:output_type -> vrooli.device_control.v1.desktop.StopResponse
+	61,  // 206: vrooli.device_control.v1.desktop.DesktopAccountService.ReconcileOpen:output_type -> vrooli.device_control.v1.desktop.OwnerOpenDisposition
+	60,  // 207: vrooli.device_control.v1.desktop.DesktopAccountService.ListAdmissions:output_type -> vrooli.device_control.v1.desktop.OwnerListAdmissionsResponse
+	57,  // 208: vrooli.device_control.v1.desktop.DesktopAccountService.ReadCleanup:output_type -> vrooli.device_control.v1.desktop.OwnerCleanupResponse
+	50,  // 209: vrooli.device_control.v1.desktop.DesktopAccountService.RunFlow:output_type -> vrooli.device_control.v1.desktop.FlowRecord
+	55,  // 210: vrooli.device_control.v1.desktop.DesktopAccountService.PromoteFlow:output_type -> vrooli.device_control.v1.desktop.SavedDesktopFlow
+	55,  // 211: vrooli.device_control.v1.desktop.DesktopAccountService.GetSavedFlow:output_type -> vrooli.device_control.v1.desktop.SavedDesktopFlow
+	50,  // 212: vrooli.device_control.v1.desktop.DesktopAccountService.RunSavedFlow:output_type -> vrooli.device_control.v1.desktop.FlowRecord
+	12,  // 213: vrooli.device_control.v1.desktop.DesktopAccountService.Open:output_type -> vrooli.device_control.v1.desktop.OwnerOpenResponse
+	46,  // 214: vrooli.device_control.v1.desktop.DesktopAccountService.Resolve:output_type -> vrooli.device_control.v1.desktop.ResolveResponse
+	42,  // 215: vrooli.device_control.v1.desktop.DesktopAccountService.Applications:output_type -> vrooli.device_control.v1.desktop.ApplicationsResponse
+	38,  // 216: vrooli.device_control.v1.desktop.DesktopAccountService.Observe:output_type -> vrooli.device_control.v1.desktop.ObserveResponse
+	34,  // 217: vrooli.device_control.v1.desktop.DesktopAccountService.Act:output_type -> vrooli.device_control.v1.desktop.ActResponse
+	36,  // 218: vrooli.device_control.v1.desktop.DesktopAccountService.Stop:output_type -> vrooli.device_control.v1.desktop.StopResponse
+	76,  // 219: vrooli.device_control.v1.desktop.DesktopSessionService.GetReadiness:output_type -> vrooli.device_control.v1.desktop.DesktopReadiness
+	78,  // 220: vrooli.device_control.v1.desktop.DesktopSessionService.OpenSession:output_type -> vrooli.device_control.v1.desktop.DesktopSession
+	78,  // 221: vrooli.device_control.v1.desktop.DesktopSessionService.AttachViewer:output_type -> vrooli.device_control.v1.desktop.DesktopSession
+	78,  // 222: vrooli.device_control.v1.desktop.DesktopSessionService.TakeControl:output_type -> vrooli.device_control.v1.desktop.DesktopSession
+	78,  // 223: vrooli.device_control.v1.desktop.DesktopSessionService.ReleaseControl:output_type -> vrooli.device_control.v1.desktop.DesktopSession
+	73,  // 224: vrooli.device_control.v1.desktop.DesktopSessionService.Signal:output_type -> vrooli.device_control.v1.desktop.DesktopSignalResponse
+	70,  // 225: vrooli.device_control.v1.desktop.DesktopSessionService.ReadFrame:output_type -> vrooli.device_control.v1.desktop.ReadFrameResponse
+	84,  // 226: vrooli.device_control.v1.desktop.DesktopSessionService.Input:output_type -> vrooli.device_control.v1.desktop.InputReceipt
+	86,  // 227: vrooli.device_control.v1.desktop.DesktopSessionService.Clipboard:output_type -> vrooli.device_control.v1.desktop.ClipboardReceipt
+	89,  // 228: vrooli.device_control.v1.desktop.DesktopSessionService.CloseSession:output_type -> vrooli.device_control.v1.desktop.CloseSessionResponse
+	89,  // 229: vrooli.device_control.v1.desktop.DesktopSessionService.RevokeSession:output_type -> vrooli.device_control.v1.desktop.CloseSessionResponse
+	91,  // 230: vrooli.device_control.v1.desktop.DesktopSessionService.SetPreviewPrivacy:output_type -> vrooli.device_control.v1.desktop.SetPreviewPrivacyResponse
+	167, // [167:231] is the sub-list for method output_type
+	103, // [103:167] is the sub-list for method input_type
+	103, // [103:103] is the sub-list for extension type_name
+	103, // [103:103] is the sub-list for extension extendee
+	0,   // [0:103] is the sub-list for field type_name
 }
 
 func init() { file_device_control_v1_desktop_desktop_proto_init() }
@@ -7045,7 +7279,7 @@ func file_device_control_v1_desktop_desktop_proto_init() {
 	if File_device_control_v1_desktop_desktop_proto != nil {
 		return
 	}
-	file_device_control_v1_desktop_desktop_proto_msgTypes[18].OneofWrappers = []any{
+	file_device_control_v1_desktop_desktop_proto_msgTypes[22].OneofWrappers = []any{
 		(*Action_Pointer)(nil),
 		(*Action_Key)(nil),
 		(*Action_Text)(nil),
@@ -7053,15 +7287,15 @@ func file_device_control_v1_desktop_desktop_proto_init() {
 		(*Action_AssertText)(nil),
 		(*Action_Invoke)(nil),
 	}
-	file_device_control_v1_desktop_desktop_proto_msgTypes[77].OneofWrappers = []any{}
-	file_device_control_v1_desktop_desktop_proto_msgTypes[78].OneofWrappers = []any{}
+	file_device_control_v1_desktop_desktop_proto_msgTypes[81].OneofWrappers = []any{}
+	file_device_control_v1_desktop_desktop_proto_msgTypes[82].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_device_control_v1_desktop_desktop_proto_rawDesc), len(file_device_control_v1_desktop_desktop_proto_rawDesc)),
 			NumEnums:      9,
-			NumMessages:   79,
+			NumMessages:   83,
 			NumExtensions: 0,
 			NumServices:   4,
 		},

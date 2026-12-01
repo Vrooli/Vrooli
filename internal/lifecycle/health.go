@@ -60,6 +60,19 @@ func (r *Runner) waitForHealthSnapshot(ctx context.Context, item scenario.Scenar
 }
 
 func (r *Runner) observeScenarioHealth(ctx context.Context, item scenario.Scenario, ports map[string]int, env map[string]string) scenarioruntime.HealthSnapshot {
+	return r.observeScenarioHealthWithProof(ctx, item, ports, env, false)
+}
+
+// observeScenarioAvailability is for reuse decisions. A serving dependency
+// that predates the standard health envelope still answers with availability;
+// treating its absent identity as failed proof would stop and rebuild a healthy
+// shared process. A served identity that differs from the recorded one remains
+// a failure. Startup acceptance and explicit waits keep strict proof.
+func (r *Runner) observeScenarioAvailability(ctx context.Context, item scenario.Scenario, ports map[string]int, env map[string]string) scenarioruntime.HealthSnapshot {
+	return r.observeScenarioHealthWithProof(ctx, item, ports, env, true)
+}
+
+func (r *Runner) observeScenarioHealthWithProof(ctx context.Context, item scenario.Scenario, ports map[string]int, env map[string]string, allowUnprovenIdentity bool) scenarioruntime.HealthSnapshot {
 	if env == nil {
 		env = map[string]string{}
 	}
@@ -69,6 +82,7 @@ func (r *Runner) observeScenarioHealth(ctx context.Context, item scenario.Scenar
 		ExpectedRuntimeReleaseID:          env[runtimeReleaseIDEnv],
 		ExpectedRuntimeReleaseOperationID: env[runtimeReleaseOperationIDEnv],
 		ExpectedStartOperationID:          env[startOperationIDEnv],
+		AllowUnprovenIdentity:             allowUnprovenIdentity,
 	})
 }
 
@@ -155,6 +169,10 @@ func (r *Runner) registryRuntimeBuildCurrent(item scenario.Scenario, view regist
 }
 
 func (r *Runner) isRegistryRuntimeServingHealthy(item scenario.Scenario, view registryRuntimeView) bool {
+	return r.registryRuntimeServingHealthy(context.Background(), item, view, false)
+}
+
+func (r *Runner) registryRuntimeServingHealthy(ctx context.Context, item scenario.Scenario, view registryRuntimeView, requireExactProof bool) bool {
 	if !view.Authoritative {
 		return false
 	}
@@ -176,7 +194,11 @@ func (r *Runner) isRegistryRuntimeServingHealthy(item scenario.Scenario, view re
 	}
 	health := item.Manifest.HealthConfig()
 	if health == nil || len(health.Checks) == 0 {
-		return true
+		return !requireExactProof
+	}
+	probe := r.observeScenarioAvailability
+	if requireExactProof {
+		probe = r.observeScenarioHealth
 	}
 	// Retry transient probe failures before condemning a running dependency:
 	// a single dropped/slow probe must not trigger a stop+rebuild+restart of a
@@ -185,18 +207,19 @@ func (r *Runner) isRegistryRuntimeServingHealthy(item scenario.Scenario, view re
 	// proved the instance is *running* — we are only confirming data-plane
 	// readiness. We fail toward reuse only after the probe is persistently bad.
 	healthy := false
-	_ = Await(r.awaitClock(), registryHealthRetryPolicy, func() (bool, error) {
+	_ = AwaitContext(ctx, r.awaitClock(), registryHealthRetryPolicy, func() (bool, error) {
 		// Reuse asks whether this owner is available. A legacy endpoint cannot
 		// prove served-image identity, but missing identity is not failed health
 		// and must not churn a serving shared dependency. Startup acceptance
 		// separately requires the expected image through waitForHealthSnapshot.
-		snapshot := r.observeScenarioHealth(context.Background(), item, view.Ports, map[string]string{
+		snapshot := probe(ctx, item, view.Ports, map[string]string{
 			buildIdentityEnv:             view.Instance.BuildIdentity,
 			runtimeReleaseIDEnv:          view.Instance.RuntimeReleaseID,
 			runtimeReleaseOperationIDEnv: view.Instance.RuntimeReleaseOperationID,
 			startOperationIDEnv:          view.Instance.StartOperationID,
 		})
-		healthy = healthSnapshotReady(snapshot) && (snapshot.Status == scenarioruntime.HealthStatusHealthy || snapshot.Status == scenarioruntime.HealthStatusDegraded)
+		healthy = healthSnapshotReady(snapshot) && (snapshot.Status == scenarioruntime.HealthStatusHealthy ||
+			!requireExactProof && snapshot.Status == scenarioruntime.HealthStatusDegraded)
 		return healthy, nil
 	})
 	return healthy

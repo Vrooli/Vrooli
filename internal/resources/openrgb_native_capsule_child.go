@@ -3,9 +3,10 @@ package resources
 import (
 	"context"
 	"errors"
-	platform "github.com/vrooli/platform-go"
 	"os"
 	"path/filepath"
+
+	platform "github.com/vrooli/platform-go"
 )
 
 func prepareOpenRGBNativeCapsuleImage(ctx context.Context, m openRGBNativeMaterial) (managedUpdateInvocation, *os.File, error) {

@@ -100,6 +100,25 @@ func TestMissingActivityEdgeControlSocketRequiresVerifiedLegacyRetirement(t *tes
 	}
 }
 
+// Stop and restart must recover when the edge is already gone, and must still
+// refuse when an untracked edge remains or the edge could not be drained.
+func TestActivityEdgeRetirementProceedsOnlyWhenTheEdgeIsAbsent(t *testing.T) {
+	notRunning := fmt.Errorf("ollama activity edge is not a live tracked process: %w", errActivityEdgeNotRunning)
+	if err := retireActivityEdgeUnlessAbsent(func() error { return notRunning }, func() (bool, error) { return true, nil }); err != nil {
+		t.Fatalf("absent edge: %v; want stop to proceed", err)
+	}
+	if err := retireActivityEdgeUnlessAbsent(func() error { return notRunning }, func() (bool, error) { return false, nil }); err == nil {
+		t.Fatal("an untracked edge still in its scope must refuse")
+	}
+	if err := retireActivityEdgeUnlessAbsent(func() error { return notRunning }, func() (bool, error) { return false, errors.New("scope unreadable") }); err == nil {
+		t.Fatal("an unreadable scope must refuse")
+	}
+	checked := false
+	if err := retireActivityEdgeUnlessAbsent(func() error { return errors.New("exited without a clean receipt") }, func() (bool, error) { checked = true; return true, nil }); err == nil || checked {
+		t.Fatalf("a failed retirement of a live edge err=%v checked=%t; want refusal without the absence shortcut", err, checked)
+	}
+}
+
 func TestManagedServiceDriverRunsVerifiedPrivateLifecycle(t *testing.T) {
 	if testing.Short() {
 		t.Skip("uses a helper process")
@@ -294,7 +313,7 @@ func TestNativeDataArtifactStagesVendoredBytesAndChecksum(t *testing.T) {
 			}}},
 		}}},
 	}
-	controller := NewController(root, filepath.Join(root, "home"))
+	controller, _ := newManagedDataTestController(t, root)
 	if err := ensureManagedServiceDataArtifacts(context.Background(), controller, manifest); err != nil {
 		t.Fatalf("stage vendored data artifact: %v", err)
 	}

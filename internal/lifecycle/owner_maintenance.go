@@ -237,7 +237,7 @@ func (r *Runner) readOwnerMaintenance(parent context.Context, item scenario.Scen
 
 func fetchOwnerMaintenance(ctx context.Context, port int) (ownerMaintenanceStanding, error) {
 	var state ownerMaintenanceStanding
-	body, err := fetchOwnerBytes(ctx, port, "/api/v1/maintenance/admission")
+	body, err := fetchOwnerBytes(ctx, port, "/api/v1/maintenance/admission?view=fresh")
 	if err != nil {
 		return state, err
 	}

@@ -28,7 +28,7 @@ func durableIndexedFixture(t *testing.T, profile string) *indexedActivation {
 		t.Fatal(err)
 	}
 	// Keep only public cert bytes in the fixture root; no key enters the owner.
-	if err = indexed.stock.root.WriteFile("fixture-public.der", cert.Raw, 0600); err != nil {
+	if err = indexed.stock.root.WriteFile("fixture-public.der", cert.Raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return indexed
@@ -63,7 +63,7 @@ func beginDurableFixture(t *testing.T, owner *durableWireless, indexed *indexedA
 	if err = os.Remove(path.Join(indexed.stock.root.Name(), "fixture-public.der")); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = indexed.stock.root.WriteFile("fixture-public.der", certBytes, 0600) }()
+	defer func() { _ = indexed.stock.root.WriteFile("fixture-public.der", certBytes, 0o600) }()
 	cert, err := x509.ParseCertificate(certBytes)
 	if err != nil {
 		t.Fatal(err)
@@ -130,7 +130,7 @@ func TestDurableWirelessPreservesForeignDriftAndRetainsRecoveryBytes(t *testing.
 		t.Fatal(err)
 	}
 	file := owner.intent.Files[len(owner.intent.Files)-1].Path
-	if err := target.root.WriteFile(file, []byte("foreign administrator bytes"), 0644); err != nil {
+	if err := target.root.WriteFile(file, []byte("foreign administrator bytes"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := owner.rollback(context.Background()); err == nil {
@@ -214,7 +214,7 @@ func TestDurableWirelessRollbackPreservesLateForeignDrift(t *testing.T) {
 			name := owner.intent.Files[index].Path
 			owner.fault = func(event string) error {
 				if event == "after-rename:"+owner.statePath("phase") {
-					return target.root.WriteFile(name, []byte("late foreign identity"), 0644)
+					return target.root.WriteFile(name, []byte("late foreign identity"), 0o644)
 				}
 				return nil
 			}
@@ -233,7 +233,7 @@ func TestDurableWirelessAuthenticatesRetainedSignatureOnReopen(t *testing.T) {
 	indexed := durableIndexedFixture(t, NobleBluetoothProfile)
 	owner, target := durableTargetFixture(t, indexed)
 	beginDurableFixture(t, owner, indexed)
-	if err := target.root.WriteFile(owner.statePath("certificate.der"), []byte("foreign public certificate"), 0600); err != nil {
+	if err := target.root.WriteFile(owner.statePath("certificate.der"), []byte("foreign public certificate"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	owner.close()
@@ -251,7 +251,7 @@ func TestDurableWirelessPreparationInterruptionHasNoTargetEffects(t *testing.T) 
 				owner, target := durableTargetFixture(t, indexed)
 				certBytes, _ := indexed.stock.root.ReadFile("fixture-public.der")
 				_ = indexed.stock.root.Remove("fixture-public.der")
-				defer indexed.stock.root.WriteFile("fixture-public.der", certBytes, 0600)
+				defer indexed.stock.root.WriteFile("fixture-public.der", certBytes, 0o600)
 				cert, err := x509.ParseCertificate(certBytes)
 				if err != nil {
 					t.Fatal(err)
@@ -433,16 +433,16 @@ func TestDurableWirelessNativeFirmwareRestoresPresenceAndAbsence(t *testing.T) {
 			owner, target := durableTargetFixture(t, indexed)
 			name := durableFirmwarePins(NobleBluetoothProfile)[0].Path
 			if existing {
-				if err = target.root.MkdirAll(path.Dir(name), 0700); err != nil {
+				if err = target.root.MkdirAll(path.Dir(name), 0o700); err != nil {
 					t.Fatal(err)
 				}
-				if err = target.root.WriteFile(name, []byte("original local firmware"), 0640); err != nil {
+				if err = target.root.WriteFile(name, []byte("original local firmware"), 0o640); err != nil {
 					t.Fatal(err)
 				}
 			}
 			certBytes, _ := indexed.stock.root.ReadFile("fixture-public.der")
 			_ = indexed.stock.root.Remove("fixture-public.der")
-			defer indexed.stock.root.WriteFile("fixture-public.der", certBytes, 0600)
+			defer indexed.stock.root.WriteFile("fixture-public.der", certBytes, 0o600)
 			cert, err := x509.ParseCertificate(certBytes)
 			if err != nil {
 				t.Fatal(err)
@@ -467,7 +467,7 @@ func TestDurableWirelessNativeFirmwareRestoresPresenceAndAbsence(t *testing.T) {
 				t.Fatal(err)
 			}
 			if existing {
-				if got.SHA256 != digest([]byte("original local firmware")) || got.Mode != 0640 {
+				if got.SHA256 != digest([]byte("original local firmware")) || got.Mode != 0o640 {
 					t.Fatal("original firmware metadata differs", got)
 				}
 			} else if !got.Absent {
@@ -513,7 +513,7 @@ func TestDurableWirelessCommittedProfilesCoexistAndRollbackInOrder(t *testing.T)
 			if name == "modules.dep" {
 				content = updated
 			}
-			if err := copied.root.WriteFile(path.Join(abiTree, name), []byte(content), 0600); err != nil {
+			if err := copied.root.WriteFile(path.Join(abiTree, name), []byte(content), 0o600); err != nil {
 				return err
 			}
 		}
@@ -609,7 +609,7 @@ func TestDurableWirelessRejectsWritableJournalAncestorsAndTransaction(t *testing
 			if directory == "transaction" {
 				name = path.Join(wirelessJournalDir, owner.intent.ID)
 			}
-			if err := target.root.Chmod(name, 0777); err != nil {
+			if err := target.root.Chmod(name, 0o777); err != nil {
 				t.Fatal(err)
 			}
 			owner.close()

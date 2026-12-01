@@ -43,9 +43,7 @@ const (
 	onboardingSkipEnv  = "VROOLI_SKIP_ONBOARDING"
 )
 
-var (
-	ensureContainerRuntimeFn = vrooliruntime.EnsureTool
-)
+var ensureContainerRuntimeFn = vrooliruntime.EnsureTool
 
 var (
 	launchOnboardingAsOperatorFn = launchOnboardingAsOperator
@@ -641,6 +639,15 @@ func (f setupFlow) configureCredentialsAndReportBroker(brokerStatus *privilegebr
 	}
 	f.progress.CompletePhase()
 	f.progress.StartPhase(PhaseCredentialCapabilities)
+	f.progress.Operation("Preparing the Scenario Authenticator setup owner")
+	_, _ = fmt.Fprintln(f.stdout, "[INFO]    Preparing the Scenario Authenticator setup owner...")
+	manager, err := f.service.deps.newCLIInstallManager(f.root, f.home)
+	if err != nil {
+		return err
+	}
+	if err := manager.EnsureScenarioCLI("scenario-authenticator"); err != nil {
+		return fmt.Errorf("prepare Scenario Authenticator CLI for operator-consented principal setup: %w", err)
+	}
 	f.progress.Operation("Discovering operator capabilities")
 	if err := discoverAndQueueCapabilities(f.opts.Context, f.service.deps.discoverCapabilities, f.root, f.home, f.stdout); err != nil {
 		return err

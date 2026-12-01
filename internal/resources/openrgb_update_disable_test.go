@@ -3,11 +3,12 @@ package resources
 import (
 	"context"
 	"errors"
-	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"os"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/vrooli/vrooli/internal/hostreqkit"
 )
 
 func TestOpenRGBUpdateDisabledRequiresObservedRetirement(t *testing.T) {

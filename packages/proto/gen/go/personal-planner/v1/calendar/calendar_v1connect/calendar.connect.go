@@ -84,6 +84,9 @@ const (
 	// CalendarServiceUpdateEventProcedure is the fully-qualified name of the CalendarService's
 	// UpdateEvent RPC.
 	CalendarServiceUpdateEventProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/UpdateEvent"
+	// CalendarServiceSetEventCanceledProcedure is the fully-qualified name of the CalendarService's
+	// SetEventCanceled RPC.
+	CalendarServiceSetEventCanceledProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/SetEventCanceled"
 )
 
 // CalendarServiceClient is a client for the vrooli.personal_planner.v1.calendar.CalendarService
@@ -106,6 +109,7 @@ type CalendarServiceClient interface {
 	GetEvent(context.Context, *connect.Request[calendar.GetEventRequest]) (*connect.Response[calendar.GetEventResponse], error)
 	CreateEvent(context.Context, *connect.Request[calendar.CreateEventRequest]) (*connect.Response[calendar.CreateEventResponse], error)
 	UpdateEvent(context.Context, *connect.Request[calendar.UpdateEventRequest]) (*connect.Response[calendar.UpdateEventResponse], error)
+	SetEventCanceled(context.Context, *connect.Request[calendar.SetEventCanceledRequest]) (*connect.Response[calendar.SetEventCanceledResponse], error)
 }
 
 // NewCalendarServiceClient constructs a client for the
@@ -222,6 +226,12 @@ func NewCalendarServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(calendarServiceMethods.ByName("UpdateEvent")),
 			connect.WithClientOptions(opts...),
 		),
+		setEventCanceled: connect.NewClient[calendar.SetEventCanceledRequest, calendar.SetEventCanceledResponse](
+			httpClient,
+			baseURL+CalendarServiceSetEventCanceledProcedure,
+			connect.WithSchema(calendarServiceMethods.ByName("SetEventCanceled")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -244,6 +254,7 @@ type calendarServiceClient struct {
 	getEvent                    *connect.Client[calendar.GetEventRequest, calendar.GetEventResponse]
 	createEvent                 *connect.Client[calendar.CreateEventRequest, calendar.CreateEventResponse]
 	updateEvent                 *connect.Client[calendar.UpdateEventRequest, calendar.UpdateEventResponse]
+	setEventCanceled            *connect.Client[calendar.SetEventCanceledRequest, calendar.SetEventCanceledResponse]
 }
 
 // ListTodayAllocations calls
@@ -338,6 +349,11 @@ func (c *calendarServiceClient) UpdateEvent(ctx context.Context, req *connect.Re
 	return c.updateEvent.CallUnary(ctx, req)
 }
 
+// SetEventCanceled calls vrooli.personal_planner.v1.calendar.CalendarService.SetEventCanceled.
+func (c *calendarServiceClient) SetEventCanceled(ctx context.Context, req *connect.Request[calendar.SetEventCanceledRequest]) (*connect.Response[calendar.SetEventCanceledResponse], error) {
+	return c.setEventCanceled.CallUnary(ctx, req)
+}
+
 // CalendarServiceHandler is an implementation of the
 // vrooli.personal_planner.v1.calendar.CalendarService service.
 type CalendarServiceHandler interface {
@@ -358,6 +374,7 @@ type CalendarServiceHandler interface {
 	GetEvent(context.Context, *connect.Request[calendar.GetEventRequest]) (*connect.Response[calendar.GetEventResponse], error)
 	CreateEvent(context.Context, *connect.Request[calendar.CreateEventRequest]) (*connect.Response[calendar.CreateEventResponse], error)
 	UpdateEvent(context.Context, *connect.Request[calendar.UpdateEventRequest]) (*connect.Response[calendar.UpdateEventResponse], error)
+	SetEventCanceled(context.Context, *connect.Request[calendar.SetEventCanceledRequest]) (*connect.Response[calendar.SetEventCanceledResponse], error)
 }
 
 // NewCalendarServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -469,6 +486,12 @@ func NewCalendarServiceHandler(svc CalendarServiceHandler, opts ...connect.Handl
 		connect.WithSchema(calendarServiceMethods.ByName("UpdateEvent")),
 		connect.WithHandlerOptions(opts...),
 	)
+	calendarServiceSetEventCanceledHandler := connect.NewUnaryHandler(
+		CalendarServiceSetEventCanceledProcedure,
+		svc.SetEventCanceled,
+		connect.WithSchema(calendarServiceMethods.ByName("SetEventCanceled")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.personal_planner.v1.calendar.CalendarService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CalendarServiceListTodayAllocationsProcedure:
@@ -505,6 +528,8 @@ func NewCalendarServiceHandler(svc CalendarServiceHandler, opts ...connect.Handl
 			calendarServiceCreateEventHandler.ServeHTTP(w, r)
 		case CalendarServiceUpdateEventProcedure:
 			calendarServiceUpdateEventHandler.ServeHTTP(w, r)
+		case CalendarServiceSetEventCanceledProcedure:
+			calendarServiceSetEventCanceledHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -580,4 +605,8 @@ func (UnimplementedCalendarServiceHandler) CreateEvent(context.Context, *connect
 
 func (UnimplementedCalendarServiceHandler) UpdateEvent(context.Context, *connect.Request[calendar.UpdateEventRequest]) (*connect.Response[calendar.UpdateEventResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.UpdateEvent is not implemented"))
+}
+
+func (UnimplementedCalendarServiceHandler) SetEventCanceled(context.Context, *connect.Request[calendar.SetEventCanceledRequest]) (*connect.Response[calendar.SetEventCanceledResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.SetEventCanceled is not implemented"))
 }

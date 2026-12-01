@@ -314,8 +314,12 @@ type PreviewWorkspaceImportResponse struct {
 	RecordKinds   []string               `protobuf:"bytes,5,rep,name=record_kinds,json=recordKinds,proto3" json:"record_kinds,omitempty"`
 	Omissions     []string               `protobuf:"bytes,6,rep,name=omissions,proto3" json:"omissions,omitempty"`
 	Errors        []string               `protobuf:"bytes,7,rep,name=errors,proto3" json:"errors,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Counts and snapshot token are calculated together from one destination snapshot.
+	CurrentCounts     map[string]int32 `protobuf:"bytes,8,rep,name=current_counts,json=currentCounts,proto3" json:"current_counts,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	WorkspaceRevision int64            `protobuf:"varint,9,opt,name=workspace_revision,json=workspaceRevision,proto3" json:"workspace_revision,omitempty"`
+	SnapshotToken     string           `protobuf:"bytes,10,opt,name=snapshot_token,json=snapshotToken,proto3" json:"snapshot_token,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *PreviewWorkspaceImportResponse) Reset() {
@@ -397,14 +401,37 @@ func (x *PreviewWorkspaceImportResponse) GetErrors() []string {
 	return nil
 }
 
+func (x *PreviewWorkspaceImportResponse) GetCurrentCounts() map[string]int32 {
+	if x != nil {
+		return x.CurrentCounts
+	}
+	return nil
+}
+
+func (x *PreviewWorkspaceImportResponse) GetWorkspaceRevision() int64 {
+	if x != nil {
+		return x.WorkspaceRevision
+	}
+	return 0
+}
+
+func (x *PreviewWorkspaceImportResponse) GetSnapshotToken() string {
+	if x != nil {
+		return x.SnapshotToken
+	}
+	return ""
+}
+
 type ApplyWorkspaceImportRequest struct {
 	state                     protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId               string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
 	ExpectedWorkspaceRevision int64                  `protobuf:"varint,2,opt,name=expected_workspace_revision,json=expectedWorkspaceRevision,proto3" json:"expected_workspace_revision,omitempty"`
 	ContentJson               string                 `protobuf:"bytes,3,opt,name=content_json,json=contentJson,proto3" json:"content_json,omitempty"`
 	IdempotencyKey            string                 `protobuf:"bytes,4,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	unknownFields             protoimpl.UnknownFields
-	sizeCache                 protoimpl.SizeCache
+	// A preview token fences writes in domains with independent revisions.
+	ExpectedSnapshotToken string `protobuf:"bytes,5,opt,name=expected_snapshot_token,json=expectedSnapshotToken,proto3" json:"expected_snapshot_token,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *ApplyWorkspaceImportRequest) Reset() {
@@ -461,6 +488,13 @@ func (x *ApplyWorkspaceImportRequest) GetContentJson() string {
 func (x *ApplyWorkspaceImportRequest) GetIdempotencyKey() string {
 	if x != nil {
 		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *ApplyWorkspaceImportRequest) GetExpectedSnapshotToken() string {
+	if x != nil {
+		return x.ExpectedSnapshotToken
 	}
 	return ""
 }
@@ -578,15 +612,17 @@ func (x *GetRestoreCheckpointRequest) GetCheckpointId() string {
 }
 
 type GetRestoreCheckpointResponse struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	CheckpointId    string                 `protobuf:"bytes,1,opt,name=checkpoint_id,json=checkpointId,proto3" json:"checkpoint_id,omitempty"`
-	CreatedAt       string                 `protobuf:"bytes,2,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	RestoreRevision int64                  `protobuf:"varint,3,opt,name=restore_revision,json=restoreRevision,proto3" json:"restore_revision,omitempty"`
-	RecipeCount     int32                  `protobuf:"varint,4,opt,name=recipe_count,json=recipeCount,proto3" json:"recipe_count,omitempty"`
-	PlanIncluded    bool                   `protobuf:"varint,5,opt,name=plan_included,json=planIncluded,proto3" json:"plan_included,omitempty"`
-	Omissions       []string               `protobuf:"bytes,6,rep,name=omissions,proto3" json:"omissions,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	CheckpointId      string                 `protobuf:"bytes,1,opt,name=checkpoint_id,json=checkpointId,proto3" json:"checkpoint_id,omitempty"`
+	CreatedAt         string                 `protobuf:"bytes,2,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	RestoreRevision   int64                  `protobuf:"varint,3,opt,name=restore_revision,json=restoreRevision,proto3" json:"restore_revision,omitempty"`
+	RecipeCount       int32                  `protobuf:"varint,4,opt,name=recipe_count,json=recipeCount,proto3" json:"recipe_count,omitempty"`
+	PlanIncluded      bool                   `protobuf:"varint,5,opt,name=plan_included,json=planIncluded,proto3" json:"plan_included,omitempty"`
+	Omissions         []string               `protobuf:"bytes,6,rep,name=omissions,proto3" json:"omissions,omitempty"`
+	WorkspaceRevision int64                  `protobuf:"varint,7,opt,name=workspace_revision,json=workspaceRevision,proto3" json:"workspace_revision,omitempty"`
+	SnapshotToken     string                 `protobuf:"bytes,8,opt,name=snapshot_token,json=snapshotToken,proto3" json:"snapshot_token,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *GetRestoreCheckpointResponse) Reset() {
@@ -661,12 +697,27 @@ func (x *GetRestoreCheckpointResponse) GetOmissions() []string {
 	return nil
 }
 
+func (x *GetRestoreCheckpointResponse) GetWorkspaceRevision() int64 {
+	if x != nil {
+		return x.WorkspaceRevision
+	}
+	return 0
+}
+
+func (x *GetRestoreCheckpointResponse) GetSnapshotToken() string {
+	if x != nil {
+		return x.SnapshotToken
+	}
+	return ""
+}
+
 type RecoverRestoreCheckpointRequest struct {
 	state                     protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId               string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
 	CheckpointId              string                 `protobuf:"bytes,2,opt,name=checkpoint_id,json=checkpointId,proto3" json:"checkpoint_id,omitempty"`
 	ExpectedWorkspaceRevision int64                  `protobuf:"varint,3,opt,name=expected_workspace_revision,json=expectedWorkspaceRevision,proto3" json:"expected_workspace_revision,omitempty"`
 	IdempotencyKey            string                 `protobuf:"bytes,4,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	ExpectedSnapshotToken     string                 `protobuf:"bytes,5,opt,name=expected_snapshot_token,json=expectedSnapshotToken,proto3" json:"expected_snapshot_token,omitempty"`
 	unknownFields             protoimpl.UnknownFields
 	sizeCache                 protoimpl.SizeCache
 }
@@ -725,6 +776,13 @@ func (x *RecoverRestoreCheckpointRequest) GetExpectedWorkspaceRevision() int64 {
 func (x *RecoverRestoreCheckpointRequest) GetIdempotencyKey() string {
 	if x != nil {
 		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *RecoverRestoreCheckpointRequest) GetExpectedSnapshotToken() string {
+	if x != nil {
+		return x.ExpectedSnapshotToken
 	}
 	return ""
 }
@@ -806,11 +864,12 @@ func (x *RecoverRestoreCheckpointResponse) GetOmissions() []string {
 }
 
 type PreviewRecipesImportRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	ContentJson   string                 `protobuf:"bytes,2,opt,name=content_json,json=contentJson,proto3" json:"content_json,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId     string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	ContentJson     string                 `protobuf:"bytes,2,opt,name=content_json,json=contentJson,proto3" json:"content_json,omitempty"`
+	LegacyPrototype bool                   `protobuf:"varint,3,opt,name=legacy_prototype,json=legacyPrototype,proto3" json:"legacy_prototype,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *PreviewRecipesImportRequest) Reset() {
@@ -857,6 +916,13 @@ func (x *PreviewRecipesImportRequest) GetContentJson() string {
 	return ""
 }
 
+func (x *PreviewRecipesImportRequest) GetLegacyPrototype() bool {
+	if x != nil {
+		return x.LegacyPrototype
+	}
+	return false
+}
+
 type PreviewRecipesImportResponse struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Valid          bool                   `protobuf:"varint,1,opt,name=valid,proto3" json:"valid,omitempty"`
@@ -866,6 +932,7 @@ type PreviewRecipesImportResponse struct {
 	DuplicateCount int32                  `protobuf:"varint,5,opt,name=duplicate_count,json=duplicateCount,proto3" json:"duplicate_count,omitempty"`
 	ConflictCount  int32                  `protobuf:"varint,6,opt,name=conflict_count,json=conflictCount,proto3" json:"conflict_count,omitempty"`
 	Errors         []string               `protobuf:"bytes,7,rep,name=errors,proto3" json:"errors,omitempty"`
+	LegacyReview   *LegacyPrototypeReview `protobuf:"bytes,8,opt,name=legacy_review,json=legacyReview,proto3" json:"legacy_review,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -949,6 +1016,190 @@ func (x *PreviewRecipesImportResponse) GetErrors() []string {
 	return nil
 }
 
+func (x *PreviewRecipesImportResponse) GetLegacyReview() *LegacyPrototypeReview {
+	if x != nil {
+		return x.LegacyReview
+	}
+	return nil
+}
+
+type LegacyPrototypeReview struct {
+	state       protoimpl.MessageState    `protogen:"open.v1"`
+	Fingerprint string                    `protobuf:"bytes,1,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
+	Warnings    []string                  `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	Recipes     []*LegacyRecipeAssertions `protobuf:"bytes,3,rep,name=recipes,proto3" json:"recipes,omitempty"`
+	// Reviewable undated template, preferences and prototype UI history.
+	WeekTemplateJson string `protobuf:"bytes,4,opt,name=week_template_json,json=weekTemplateJson,proto3" json:"week_template_json,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *LegacyPrototypeReview) Reset() {
+	*x = LegacyPrototypeReview{}
+	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LegacyPrototypeReview) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LegacyPrototypeReview) ProtoMessage() {}
+
+func (x *LegacyPrototypeReview) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LegacyPrototypeReview.ProtoReflect.Descriptor instead.
+func (*LegacyPrototypeReview) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_portability_portability_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *LegacyPrototypeReview) GetFingerprint() string {
+	if x != nil {
+		return x.Fingerprint
+	}
+	return ""
+}
+
+func (x *LegacyPrototypeReview) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
+	}
+	return nil
+}
+
+func (x *LegacyPrototypeReview) GetRecipes() []*LegacyRecipeAssertions {
+	if x != nil {
+		return x.Recipes
+	}
+	return nil
+}
+
+func (x *LegacyPrototypeReview) GetWeekTemplateJson() string {
+	if x != nil {
+		return x.WeekTemplateJson
+	}
+	return ""
+}
+
+type LegacyRecipeAssertions struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Id                 string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name               string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Reviewed           *bool                  `protobuf:"varint,3,opt,name=reviewed,proto3,oneof" json:"reviewed,omitempty"`
+	Sample             bool                   `protobuf:"varint,4,opt,name=sample,proto3" json:"sample,omitempty"`
+	Servings           string                 `protobuf:"bytes,5,opt,name=servings,proto3" json:"servings,omitempty"`
+	CaloriesPerServing string                 `protobuf:"bytes,6,opt,name=calories_per_serving,json=caloriesPerServing,proto3" json:"calories_per_serving,omitempty"`
+	ProteinPerServing  string                 `protobuf:"bytes,7,opt,name=protein_per_serving,json=proteinPerServing,proto3" json:"protein_per_serving,omitempty"`
+	CostPerServing     string                 `protobuf:"bytes,8,opt,name=cost_per_serving,json=costPerServing,proto3" json:"cost_per_serving,omitempty"`
+	EffortMinutes      string                 `protobuf:"bytes,9,opt,name=effort_minutes,json=effortMinutes,proto3" json:"effort_minutes,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *LegacyRecipeAssertions) Reset() {
+	*x = LegacyRecipeAssertions{}
+	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LegacyRecipeAssertions) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LegacyRecipeAssertions) ProtoMessage() {}
+
+func (x *LegacyRecipeAssertions) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LegacyRecipeAssertions.ProtoReflect.Descriptor instead.
+func (*LegacyRecipeAssertions) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_portability_portability_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *LegacyRecipeAssertions) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *LegacyRecipeAssertions) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *LegacyRecipeAssertions) GetReviewed() bool {
+	if x != nil && x.Reviewed != nil {
+		return *x.Reviewed
+	}
+	return false
+}
+
+func (x *LegacyRecipeAssertions) GetSample() bool {
+	if x != nil {
+		return x.Sample
+	}
+	return false
+}
+
+func (x *LegacyRecipeAssertions) GetServings() string {
+	if x != nil {
+		return x.Servings
+	}
+	return ""
+}
+
+func (x *LegacyRecipeAssertions) GetCaloriesPerServing() string {
+	if x != nil {
+		return x.CaloriesPerServing
+	}
+	return ""
+}
+
+func (x *LegacyRecipeAssertions) GetProteinPerServing() string {
+	if x != nil {
+		return x.ProteinPerServing
+	}
+	return ""
+}
+
+func (x *LegacyRecipeAssertions) GetCostPerServing() string {
+	if x != nil {
+		return x.CostPerServing
+	}
+	return ""
+}
+
+func (x *LegacyRecipeAssertions) GetEffortMinutes() string {
+	if x != nil {
+		return x.EffortMinutes
+	}
+	return ""
+}
+
 type ApplyRecipesImportRequest struct {
 	state                     protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId               string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -956,13 +1207,15 @@ type ApplyRecipesImportRequest struct {
 	ContentJson               string                 `protobuf:"bytes,3,opt,name=content_json,json=contentJson,proto3" json:"content_json,omitempty"`
 	IdempotencyKey            string                 `protobuf:"bytes,4,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	ConflictPolicy            string                 `protobuf:"bytes,5,opt,name=conflict_policy,json=conflictPolicy,proto3" json:"conflict_policy,omitempty"`
+	LegacyPrototype           bool                   `protobuf:"varint,6,opt,name=legacy_prototype,json=legacyPrototype,proto3" json:"legacy_prototype,omitempty"`
+	LegacyReviewFingerprint   string                 `protobuf:"bytes,7,opt,name=legacy_review_fingerprint,json=legacyReviewFingerprint,proto3" json:"legacy_review_fingerprint,omitempty"`
 	unknownFields             protoimpl.UnknownFields
 	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *ApplyRecipesImportRequest) Reset() {
 	*x = ApplyRecipesImportRequest{}
-	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[14]
+	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -974,7 +1227,7 @@ func (x *ApplyRecipesImportRequest) String() string {
 func (*ApplyRecipesImportRequest) ProtoMessage() {}
 
 func (x *ApplyRecipesImportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[14]
+	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -987,7 +1240,7 @@ func (x *ApplyRecipesImportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyRecipesImportRequest.ProtoReflect.Descriptor instead.
 func (*ApplyRecipesImportRequest) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_portability_portability_proto_rawDescGZIP(), []int{14}
+	return file_nutrition_planner_v1_portability_portability_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ApplyRecipesImportRequest) GetWorkspaceId() string {
@@ -1025,6 +1278,20 @@ func (x *ApplyRecipesImportRequest) GetConflictPolicy() string {
 	return ""
 }
 
+func (x *ApplyRecipesImportRequest) GetLegacyPrototype() bool {
+	if x != nil {
+		return x.LegacyPrototype
+	}
+	return false
+}
+
+func (x *ApplyRecipesImportRequest) GetLegacyReviewFingerprint() string {
+	if x != nil {
+		return x.LegacyReviewFingerprint
+	}
+	return ""
+}
+
 type ApplyRecipesImportResponse struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceRevision int64                  `protobuf:"varint,1,opt,name=workspace_revision,json=workspaceRevision,proto3" json:"workspace_revision,omitempty"`
@@ -1037,7 +1304,7 @@ type ApplyRecipesImportResponse struct {
 
 func (x *ApplyRecipesImportResponse) Reset() {
 	*x = ApplyRecipesImportResponse{}
-	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[15]
+	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1049,7 +1316,7 @@ func (x *ApplyRecipesImportResponse) String() string {
 func (*ApplyRecipesImportResponse) ProtoMessage() {}
 
 func (x *ApplyRecipesImportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[15]
+	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1062,7 +1329,7 @@ func (x *ApplyRecipesImportResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyRecipesImportResponse.ProtoReflect.Descriptor instead.
 func (*ApplyRecipesImportResponse) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_portability_portability_proto_rawDescGZIP(), []int{15}
+	return file_nutrition_planner_v1_portability_portability_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ApplyRecipesImportResponse) GetWorkspaceRevision() int64 {
@@ -1103,7 +1370,7 @@ type ExportGroceriesCSVRequest struct {
 
 func (x *ExportGroceriesCSVRequest) Reset() {
 	*x = ExportGroceriesCSVRequest{}
-	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[16]
+	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1115,7 +1382,7 @@ func (x *ExportGroceriesCSVRequest) String() string {
 func (*ExportGroceriesCSVRequest) ProtoMessage() {}
 
 func (x *ExportGroceriesCSVRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[16]
+	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1128,7 +1395,7 @@ func (x *ExportGroceriesCSVRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportGroceriesCSVRequest.ProtoReflect.Descriptor instead.
 func (*ExportGroceriesCSVRequest) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_portability_portability_proto_rawDescGZIP(), []int{16}
+	return file_nutrition_planner_v1_portability_portability_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ExportGroceriesCSVRequest) GetWorkspaceId() string {
@@ -1156,7 +1423,7 @@ type ExportGroceriesCSVResponse struct {
 
 func (x *ExportGroceriesCSVResponse) Reset() {
 	*x = ExportGroceriesCSVResponse{}
-	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[17]
+	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1168,7 +1435,7 @@ func (x *ExportGroceriesCSVResponse) String() string {
 func (*ExportGroceriesCSVResponse) ProtoMessage() {}
 
 func (x *ExportGroceriesCSVResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[17]
+	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1181,7 +1448,7 @@ func (x *ExportGroceriesCSVResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportGroceriesCSVResponse.ProtoReflect.Descriptor instead.
 func (*ExportGroceriesCSVResponse) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_portability_portability_proto_rawDescGZIP(), []int{17}
+	return file_nutrition_planner_v1_portability_portability_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ExportGroceriesCSVResponse) GetFilename() string {
@@ -1206,17 +1473,20 @@ func (x *ExportGroceriesCSVResponse) GetRevision() int64 {
 }
 
 type ExportRecipePDFRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	RecipeId      string                 `protobuf:"bytes,2,opt,name=recipe_id,json=recipeId,proto3" json:"recipe_id,omitempty"`
-	PageSize      string                 `protobuf:"bytes,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId    string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	RecipeId       string                 `protobuf:"bytes,2,opt,name=recipe_id,json=recipeId,proto3" json:"recipe_id,omitempty"`
+	PageSize       string                 `protobuf:"bytes,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	RecipeRevision int64                  `protobuf:"varint,4,opt,name=recipe_revision,json=recipeRevision,proto3" json:"recipe_revision,omitempty"`
+	MethodId       string                 `protobuf:"bytes,5,opt,name=method_id,json=methodId,proto3" json:"method_id,omitempty"`
+	DisplayYield   string                 `protobuf:"bytes,6,opt,name=display_yield,json=displayYield,proto3" json:"display_yield,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ExportRecipePDFRequest) Reset() {
 	*x = ExportRecipePDFRequest{}
-	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[18]
+	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1228,7 +1498,7 @@ func (x *ExportRecipePDFRequest) String() string {
 func (*ExportRecipePDFRequest) ProtoMessage() {}
 
 func (x *ExportRecipePDFRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[18]
+	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1241,7 +1511,7 @@ func (x *ExportRecipePDFRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportRecipePDFRequest.ProtoReflect.Descriptor instead.
 func (*ExportRecipePDFRequest) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_portability_portability_proto_rawDescGZIP(), []int{18}
+	return file_nutrition_planner_v1_portability_portability_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ExportRecipePDFRequest) GetWorkspaceId() string {
@@ -1265,18 +1535,41 @@ func (x *ExportRecipePDFRequest) GetPageSize() string {
 	return ""
 }
 
+func (x *ExportRecipePDFRequest) GetRecipeRevision() int64 {
+	if x != nil {
+		return x.RecipeRevision
+	}
+	return 0
+}
+
+func (x *ExportRecipePDFRequest) GetMethodId() string {
+	if x != nil {
+		return x.MethodId
+	}
+	return ""
+}
+
+func (x *ExportRecipePDFRequest) GetDisplayYield() string {
+	if x != nil {
+		return x.DisplayYield
+	}
+	return ""
+}
+
 type ExportWeeklyPDFRequest struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId      string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
 	ExpectedRevision int64                  `protobuf:"varint,2,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
 	PageSize         string                 `protobuf:"bytes,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	FromDate         string                 `protobuf:"bytes,4,opt,name=from_date,json=fromDate,proto3" json:"from_date,omitempty"`
+	ToDate           string                 `protobuf:"bytes,5,opt,name=to_date,json=toDate,proto3" json:"to_date,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ExportWeeklyPDFRequest) Reset() {
 	*x = ExportWeeklyPDFRequest{}
-	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[19]
+	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1288,7 +1581,7 @@ func (x *ExportWeeklyPDFRequest) String() string {
 func (*ExportWeeklyPDFRequest) ProtoMessage() {}
 
 func (x *ExportWeeklyPDFRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[19]
+	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1301,7 +1594,7 @@ func (x *ExportWeeklyPDFRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportWeeklyPDFRequest.ProtoReflect.Descriptor instead.
 func (*ExportWeeklyPDFRequest) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_portability_portability_proto_rawDescGZIP(), []int{19}
+	return file_nutrition_planner_v1_portability_portability_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ExportWeeklyPDFRequest) GetWorkspaceId() string {
@@ -1325,6 +1618,20 @@ func (x *ExportWeeklyPDFRequest) GetPageSize() string {
 	return ""
 }
 
+func (x *ExportWeeklyPDFRequest) GetFromDate() string {
+	if x != nil {
+		return x.FromDate
+	}
+	return ""
+}
+
+func (x *ExportWeeklyPDFRequest) GetToDate() string {
+	if x != nil {
+		return x.ToDate
+	}
+	return ""
+}
+
 type ExportPDFResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Filename      string                 `protobuf:"bytes,1,opt,name=filename,proto3" json:"filename,omitempty"`
@@ -1336,7 +1643,7 @@ type ExportPDFResponse struct {
 
 func (x *ExportPDFResponse) Reset() {
 	*x = ExportPDFResponse{}
-	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[20]
+	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1348,7 +1655,7 @@ func (x *ExportPDFResponse) String() string {
 func (*ExportPDFResponse) ProtoMessage() {}
 
 func (x *ExportPDFResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[20]
+	mi := &file_nutrition_planner_v1_portability_portability_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1361,7 +1668,7 @@ func (x *ExportPDFResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportPDFResponse.ProtoReflect.Descriptor instead.
 func (*ExportPDFResponse) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_portability_portability_proto_rawDescGZIP(), []int{20}
+	return file_nutrition_planner_v1_portability_portability_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ExportPDFResponse) GetFilename() string {
@@ -1407,7 +1714,7 @@ const file_nutrition_planner_v1_portability_portability_proto_rawDesc = "" +
 	"\rplan_revision\x18\x05 \x01(\x03R\fplanRevision\"e\n" +
 	"\x1dPreviewWorkspaceImportRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12!\n" +
-	"\fcontent_json\x18\x02 \x01(\tR\vcontentJson\"\xf1\x01\n" +
+	"\fcontent_json\x18\x02 \x01(\tR\vcontentJson\"\x8d\x04\n" +
 	"\x1ePreviewWorkspaceImportResponse\x12\x14\n" +
 	"\x05valid\x18\x01 \x01(\bR\x05valid\x12\x16\n" +
 	"\x06format\x18\x02 \x01(\tR\x06format\x12%\n" +
@@ -1415,19 +1722,27 @@ const file_nutrition_planner_v1_portability_portability_proto_rawDesc = "" +
 	"\frecord_count\x18\x04 \x01(\x05R\vrecordCount\x12!\n" +
 	"\frecord_kinds\x18\x05 \x03(\tR\vrecordKinds\x12\x1c\n" +
 	"\tomissions\x18\x06 \x03(\tR\tomissions\x12\x16\n" +
-	"\x06errors\x18\a \x03(\tR\x06errors\"\xcc\x01\n" +
+	"\x06errors\x18\a \x03(\tR\x06errors\x12\x81\x01\n" +
+	"\x0ecurrent_counts\x18\b \x03(\v2Z.vrooli.nutrition_planner.v1.portability.PreviewWorkspaceImportResponse.CurrentCountsEntryR\rcurrentCounts\x12-\n" +
+	"\x12workspace_revision\x18\t \x01(\x03R\x11workspaceRevision\x12%\n" +
+	"\x0esnapshot_token\x18\n" +
+	" \x01(\tR\rsnapshotToken\x1a@\n" +
+	"\x12CurrentCountsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"\x84\x02\n" +
 	"\x1bApplyWorkspaceImportRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12>\n" +
 	"\x1bexpected_workspace_revision\x18\x02 \x01(\x03R\x19expectedWorkspaceRevision\x12!\n" +
 	"\fcontent_json\x18\x03 \x01(\tR\vcontentJson\x12'\n" +
-	"\x0fidempotency_key\x18\x04 \x01(\tR\x0eidempotencyKey\"\x9b\x01\n" +
+	"\x0fidempotency_key\x18\x04 \x01(\tR\x0eidempotencyKey\x126\n" +
+	"\x17expected_snapshot_token\x18\x05 \x01(\tR\x15expectedSnapshotToken\"\x9b\x01\n" +
 	"\x1cApplyWorkspaceImportResponse\x12-\n" +
 	"\x12workspace_revision\x18\x01 \x01(\x03R\x11workspaceRevision\x12'\n" +
 	"\x0frecipes_applied\x18\x02 \x01(\x05R\x0erecipesApplied\x12#\n" +
 	"\rcheckpoint_id\x18\x03 \x01(\tR\fcheckpointId\"e\n" +
 	"\x1bGetRestoreCheckpointRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12#\n" +
-	"\rcheckpoint_id\x18\x02 \x01(\tR\fcheckpointId\"\xf3\x01\n" +
+	"\rcheckpoint_id\x18\x02 \x01(\tR\fcheckpointId\"\xc9\x02\n" +
 	"\x1cGetRestoreCheckpointResponse\x12#\n" +
 	"\rcheckpoint_id\x18\x01 \x01(\tR\fcheckpointId\x12\x1d\n" +
 	"\n" +
@@ -1435,21 +1750,25 @@ const file_nutrition_planner_v1_portability_portability_proto_rawDesc = "" +
 	"\x10restore_revision\x18\x03 \x01(\x03R\x0frestoreRevision\x12!\n" +
 	"\frecipe_count\x18\x04 \x01(\x05R\vrecipeCount\x12#\n" +
 	"\rplan_included\x18\x05 \x01(\bR\fplanIncluded\x12\x1c\n" +
-	"\tomissions\x18\x06 \x03(\tR\tomissions\"\xd2\x01\n" +
+	"\tomissions\x18\x06 \x03(\tR\tomissions\x12-\n" +
+	"\x12workspace_revision\x18\a \x01(\x03R\x11workspaceRevision\x12%\n" +
+	"\x0esnapshot_token\x18\b \x01(\tR\rsnapshotToken\"\x8a\x02\n" +
 	"\x1fRecoverRestoreCheckpointRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12#\n" +
 	"\rcheckpoint_id\x18\x02 \x01(\tR\fcheckpointId\x12>\n" +
 	"\x1bexpected_workspace_revision\x18\x03 \x01(\x03R\x19expectedWorkspaceRevision\x12'\n" +
-	"\x0fidempotency_key\x18\x04 \x01(\tR\x0eidempotencyKey\"\xf5\x01\n" +
+	"\x0fidempotency_key\x18\x04 \x01(\tR\x0eidempotencyKey\x126\n" +
+	"\x17expected_snapshot_token\x18\x05 \x01(\tR\x15expectedSnapshotToken\"\xf5\x01\n" +
 	" RecoverRestoreCheckpointResponse\x12-\n" +
 	"\x12workspace_revision\x18\x01 \x01(\x03R\x11workspaceRevision\x12)\n" +
 	"\x10recipes_restored\x18\x02 \x01(\x05R\x0frecipesRestored\x12#\n" +
 	"\rplan_restored\x18\x03 \x01(\bR\fplanRestored\x124\n" +
 	"\x16recovery_checkpoint_id\x18\x04 \x01(\tR\x14recoveryCheckpointId\x12\x1c\n" +
-	"\tomissions\x18\x05 \x03(\tR\tomissions\"c\n" +
+	"\tomissions\x18\x05 \x03(\tR\tomissions\"\x8e\x01\n" +
 	"\x1bPreviewRecipesImportRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12!\n" +
-	"\fcontent_json\x18\x02 \x01(\tR\vcontentJson\"\xfe\x01\n" +
+	"\fcontent_json\x18\x02 \x01(\tR\vcontentJson\x12)\n" +
+	"\x10legacy_prototype\x18\x03 \x01(\bR\x0flegacyPrototype\"\xe3\x02\n" +
 	"\x1cPreviewRecipesImportResponse\x12\x14\n" +
 	"\x05valid\x18\x01 \x01(\bR\x05valid\x12\x16\n" +
 	"\x06format\x18\x02 \x01(\tR\x06format\x12%\n" +
@@ -1457,13 +1776,32 @@ const file_nutrition_planner_v1_portability_portability_proto_rawDesc = "" +
 	"\frecipe_count\x18\x04 \x01(\x05R\vrecipeCount\x12'\n" +
 	"\x0fduplicate_count\x18\x05 \x01(\x05R\x0eduplicateCount\x12%\n" +
 	"\x0econflict_count\x18\x06 \x01(\x05R\rconflictCount\x12\x16\n" +
-	"\x06errors\x18\a \x03(\tR\x06errors\"\xf3\x01\n" +
+	"\x06errors\x18\a \x03(\tR\x06errors\x12c\n" +
+	"\rlegacy_review\x18\b \x01(\v2>.vrooli.nutrition_planner.v1.portability.LegacyPrototypeReviewR\flegacyReview\"\xde\x01\n" +
+	"\x15LegacyPrototypeReview\x12 \n" +
+	"\vfingerprint\x18\x01 \x01(\tR\vfingerprint\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\x12Y\n" +
+	"\arecipes\x18\x03 \x03(\v2?.vrooli.nutrition_planner.v1.portability.LegacyRecipeAssertionsR\arecipes\x12,\n" +
+	"\x12week_template_json\x18\x04 \x01(\tR\x10weekTemplateJson\"\xd1\x02\n" +
+	"\x16LegacyRecipeAssertions\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1f\n" +
+	"\breviewed\x18\x03 \x01(\bH\x00R\breviewed\x88\x01\x01\x12\x16\n" +
+	"\x06sample\x18\x04 \x01(\bR\x06sample\x12\x1a\n" +
+	"\bservings\x18\x05 \x01(\tR\bservings\x120\n" +
+	"\x14calories_per_serving\x18\x06 \x01(\tR\x12caloriesPerServing\x12.\n" +
+	"\x13protein_per_serving\x18\a \x01(\tR\x11proteinPerServing\x12(\n" +
+	"\x10cost_per_serving\x18\b \x01(\tR\x0ecostPerServing\x12%\n" +
+	"\x0eeffort_minutes\x18\t \x01(\tR\reffortMinutesB\v\n" +
+	"\t_reviewed\"\xda\x02\n" +
 	"\x19ApplyRecipesImportRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12>\n" +
 	"\x1bexpected_workspace_revision\x18\x02 \x01(\x03R\x19expectedWorkspaceRevision\x12!\n" +
 	"\fcontent_json\x18\x03 \x01(\tR\vcontentJson\x12'\n" +
 	"\x0fidempotency_key\x18\x04 \x01(\tR\x0eidempotencyKey\x12'\n" +
-	"\x0fconflict_policy\x18\x05 \x01(\tR\x0econflictPolicy\"\xc0\x01\n" +
+	"\x0fconflict_policy\x18\x05 \x01(\tR\x0econflictPolicy\x12)\n" +
+	"\x10legacy_prototype\x18\x06 \x01(\bR\x0flegacyPrototype\x12:\n" +
+	"\x19legacy_review_fingerprint\x18\a \x01(\tR\x17legacyReviewFingerprint\"\xc0\x01\n" +
 	"\x1aApplyRecipesImportResponse\x12-\n" +
 	"\x12workspace_revision\x18\x01 \x01(\x03R\x11workspaceRevision\x12'\n" +
 	"\x0frecipes_applied\x18\x02 \x01(\x05R\x0erecipesApplied\x12'\n" +
@@ -1476,15 +1814,20 @@ const file_nutrition_planner_v1_portability_portability_proto_rawDesc = "" +
 	"\bfilename\x18\x01 \x01(\tR\bfilename\x12\x1f\n" +
 	"\vcontent_csv\x18\x02 \x01(\tR\n" +
 	"contentCsv\x12\x1a\n" +
-	"\brevision\x18\x03 \x01(\x03R\brevision\"u\n" +
+	"\brevision\x18\x03 \x01(\x03R\brevision\"\xe0\x01\n" +
 	"\x16ExportRecipePDFRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1b\n" +
 	"\trecipe_id\x18\x02 \x01(\tR\brecipeId\x12\x1b\n" +
-	"\tpage_size\x18\x03 \x01(\tR\bpageSize\"\x85\x01\n" +
+	"\tpage_size\x18\x03 \x01(\tR\bpageSize\x12'\n" +
+	"\x0frecipe_revision\x18\x04 \x01(\x03R\x0erecipeRevision\x12\x1b\n" +
+	"\tmethod_id\x18\x05 \x01(\tR\bmethodId\x12#\n" +
+	"\rdisplay_yield\x18\x06 \x01(\tR\fdisplayYield\"\xbb\x01\n" +
 	"\x16ExportWeeklyPDFRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12+\n" +
 	"\x11expected_revision\x18\x02 \x01(\x03R\x10expectedRevision\x12\x1b\n" +
-	"\tpage_size\x18\x03 \x01(\tR\bpageSize\"e\n" +
+	"\tpage_size\x18\x03 \x01(\tR\bpageSize\x12\x1b\n" +
+	"\tfrom_date\x18\x04 \x01(\tR\bfromDate\x12\x17\n" +
+	"\ato_date\x18\x05 \x01(\tR\x06toDate\"e\n" +
 	"\x11ExportPDFResponse\x12\x1a\n" +
 	"\bfilename\x18\x01 \x01(\tR\bfilename\x12\x18\n" +
 	"\acontent\x18\x02 \x01(\fR\acontent\x12\x1a\n" +
@@ -1514,7 +1857,7 @@ func file_nutrition_planner_v1_portability_portability_proto_rawDescGZIP() []byt
 	return file_nutrition_planner_v1_portability_portability_proto_rawDescData
 }
 
-var file_nutrition_planner_v1_portability_portability_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_nutrition_planner_v1_portability_portability_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_nutrition_planner_v1_portability_portability_proto_goTypes = []any{
 	(*ExportRecipesRequest)(nil),             // 0: vrooli.nutrition_planner.v1.portability.ExportRecipesRequest
 	(*ExportRecipesResponse)(nil),            // 1: vrooli.nutrition_planner.v1.portability.ExportRecipesResponse
@@ -1530,42 +1873,48 @@ var file_nutrition_planner_v1_portability_portability_proto_goTypes = []any{
 	(*RecoverRestoreCheckpointResponse)(nil), // 11: vrooli.nutrition_planner.v1.portability.RecoverRestoreCheckpointResponse
 	(*PreviewRecipesImportRequest)(nil),      // 12: vrooli.nutrition_planner.v1.portability.PreviewRecipesImportRequest
 	(*PreviewRecipesImportResponse)(nil),     // 13: vrooli.nutrition_planner.v1.portability.PreviewRecipesImportResponse
-	(*ApplyRecipesImportRequest)(nil),        // 14: vrooli.nutrition_planner.v1.portability.ApplyRecipesImportRequest
-	(*ApplyRecipesImportResponse)(nil),       // 15: vrooli.nutrition_planner.v1.portability.ApplyRecipesImportResponse
-	(*ExportGroceriesCSVRequest)(nil),        // 16: vrooli.nutrition_planner.v1.portability.ExportGroceriesCSVRequest
-	(*ExportGroceriesCSVResponse)(nil),       // 17: vrooli.nutrition_planner.v1.portability.ExportGroceriesCSVResponse
-	(*ExportRecipePDFRequest)(nil),           // 18: vrooli.nutrition_planner.v1.portability.ExportRecipePDFRequest
-	(*ExportWeeklyPDFRequest)(nil),           // 19: vrooli.nutrition_planner.v1.portability.ExportWeeklyPDFRequest
-	(*ExportPDFResponse)(nil),                // 20: vrooli.nutrition_planner.v1.portability.ExportPDFResponse
+	(*LegacyPrototypeReview)(nil),            // 14: vrooli.nutrition_planner.v1.portability.LegacyPrototypeReview
+	(*LegacyRecipeAssertions)(nil),           // 15: vrooli.nutrition_planner.v1.portability.LegacyRecipeAssertions
+	(*ApplyRecipesImportRequest)(nil),        // 16: vrooli.nutrition_planner.v1.portability.ApplyRecipesImportRequest
+	(*ApplyRecipesImportResponse)(nil),       // 17: vrooli.nutrition_planner.v1.portability.ApplyRecipesImportResponse
+	(*ExportGroceriesCSVRequest)(nil),        // 18: vrooli.nutrition_planner.v1.portability.ExportGroceriesCSVRequest
+	(*ExportGroceriesCSVResponse)(nil),       // 19: vrooli.nutrition_planner.v1.portability.ExportGroceriesCSVResponse
+	(*ExportRecipePDFRequest)(nil),           // 20: vrooli.nutrition_planner.v1.portability.ExportRecipePDFRequest
+	(*ExportWeeklyPDFRequest)(nil),           // 21: vrooli.nutrition_planner.v1.portability.ExportWeeklyPDFRequest
+	(*ExportPDFResponse)(nil),                // 22: vrooli.nutrition_planner.v1.portability.ExportPDFResponse
+	nil,                                      // 23: vrooli.nutrition_planner.v1.portability.PreviewWorkspaceImportResponse.CurrentCountsEntry
 }
 var file_nutrition_planner_v1_portability_portability_proto_depIdxs = []int32{
-	0,  // 0: vrooli.nutrition_planner.v1.portability.PortabilityService.ExportRecipes:input_type -> vrooli.nutrition_planner.v1.portability.ExportRecipesRequest
-	2,  // 1: vrooli.nutrition_planner.v1.portability.PortabilityService.ExportWorkspace:input_type -> vrooli.nutrition_planner.v1.portability.ExportWorkspaceRequest
-	4,  // 2: vrooli.nutrition_planner.v1.portability.PortabilityService.PreviewWorkspaceImport:input_type -> vrooli.nutrition_planner.v1.portability.PreviewWorkspaceImportRequest
-	6,  // 3: vrooli.nutrition_planner.v1.portability.PortabilityService.ApplyWorkspaceImport:input_type -> vrooli.nutrition_planner.v1.portability.ApplyWorkspaceImportRequest
-	8,  // 4: vrooli.nutrition_planner.v1.portability.PortabilityService.GetRestoreCheckpoint:input_type -> vrooli.nutrition_planner.v1.portability.GetRestoreCheckpointRequest
-	10, // 5: vrooli.nutrition_planner.v1.portability.PortabilityService.RecoverRestoreCheckpoint:input_type -> vrooli.nutrition_planner.v1.portability.RecoverRestoreCheckpointRequest
-	12, // 6: vrooli.nutrition_planner.v1.portability.PortabilityService.PreviewRecipesImport:input_type -> vrooli.nutrition_planner.v1.portability.PreviewRecipesImportRequest
-	14, // 7: vrooli.nutrition_planner.v1.portability.PortabilityService.ApplyRecipesImport:input_type -> vrooli.nutrition_planner.v1.portability.ApplyRecipesImportRequest
-	16, // 8: vrooli.nutrition_planner.v1.portability.PortabilityService.ExportGroceriesCSV:input_type -> vrooli.nutrition_planner.v1.portability.ExportGroceriesCSVRequest
-	18, // 9: vrooli.nutrition_planner.v1.portability.PortabilityService.ExportRecipePDF:input_type -> vrooli.nutrition_planner.v1.portability.ExportRecipePDFRequest
-	19, // 10: vrooli.nutrition_planner.v1.portability.PortabilityService.ExportWeeklyPDF:input_type -> vrooli.nutrition_planner.v1.portability.ExportWeeklyPDFRequest
-	1,  // 11: vrooli.nutrition_planner.v1.portability.PortabilityService.ExportRecipes:output_type -> vrooli.nutrition_planner.v1.portability.ExportRecipesResponse
-	3,  // 12: vrooli.nutrition_planner.v1.portability.PortabilityService.ExportWorkspace:output_type -> vrooli.nutrition_planner.v1.portability.ExportWorkspaceResponse
-	5,  // 13: vrooli.nutrition_planner.v1.portability.PortabilityService.PreviewWorkspaceImport:output_type -> vrooli.nutrition_planner.v1.portability.PreviewWorkspaceImportResponse
-	7,  // 14: vrooli.nutrition_planner.v1.portability.PortabilityService.ApplyWorkspaceImport:output_type -> vrooli.nutrition_planner.v1.portability.ApplyWorkspaceImportResponse
-	9,  // 15: vrooli.nutrition_planner.v1.portability.PortabilityService.GetRestoreCheckpoint:output_type -> vrooli.nutrition_planner.v1.portability.GetRestoreCheckpointResponse
-	11, // 16: vrooli.nutrition_planner.v1.portability.PortabilityService.RecoverRestoreCheckpoint:output_type -> vrooli.nutrition_planner.v1.portability.RecoverRestoreCheckpointResponse
-	13, // 17: vrooli.nutrition_planner.v1.portability.PortabilityService.PreviewRecipesImport:output_type -> vrooli.nutrition_planner.v1.portability.PreviewRecipesImportResponse
-	15, // 18: vrooli.nutrition_planner.v1.portability.PortabilityService.ApplyRecipesImport:output_type -> vrooli.nutrition_planner.v1.portability.ApplyRecipesImportResponse
-	17, // 19: vrooli.nutrition_planner.v1.portability.PortabilityService.ExportGroceriesCSV:output_type -> vrooli.nutrition_planner.v1.portability.ExportGroceriesCSVResponse
-	20, // 20: vrooli.nutrition_planner.v1.portability.PortabilityService.ExportRecipePDF:output_type -> vrooli.nutrition_planner.v1.portability.ExportPDFResponse
-	20, // 21: vrooli.nutrition_planner.v1.portability.PortabilityService.ExportWeeklyPDF:output_type -> vrooli.nutrition_planner.v1.portability.ExportPDFResponse
-	11, // [11:22] is the sub-list for method output_type
-	0,  // [0:11] is the sub-list for method input_type
-	0,  // [0:0] is the sub-list for extension type_name
-	0,  // [0:0] is the sub-list for extension extendee
-	0,  // [0:0] is the sub-list for field type_name
+	23, // 0: vrooli.nutrition_planner.v1.portability.PreviewWorkspaceImportResponse.current_counts:type_name -> vrooli.nutrition_planner.v1.portability.PreviewWorkspaceImportResponse.CurrentCountsEntry
+	14, // 1: vrooli.nutrition_planner.v1.portability.PreviewRecipesImportResponse.legacy_review:type_name -> vrooli.nutrition_planner.v1.portability.LegacyPrototypeReview
+	15, // 2: vrooli.nutrition_planner.v1.portability.LegacyPrototypeReview.recipes:type_name -> vrooli.nutrition_planner.v1.portability.LegacyRecipeAssertions
+	0,  // 3: vrooli.nutrition_planner.v1.portability.PortabilityService.ExportRecipes:input_type -> vrooli.nutrition_planner.v1.portability.ExportRecipesRequest
+	2,  // 4: vrooli.nutrition_planner.v1.portability.PortabilityService.ExportWorkspace:input_type -> vrooli.nutrition_planner.v1.portability.ExportWorkspaceRequest
+	4,  // 5: vrooli.nutrition_planner.v1.portability.PortabilityService.PreviewWorkspaceImport:input_type -> vrooli.nutrition_planner.v1.portability.PreviewWorkspaceImportRequest
+	6,  // 6: vrooli.nutrition_planner.v1.portability.PortabilityService.ApplyWorkspaceImport:input_type -> vrooli.nutrition_planner.v1.portability.ApplyWorkspaceImportRequest
+	8,  // 7: vrooli.nutrition_planner.v1.portability.PortabilityService.GetRestoreCheckpoint:input_type -> vrooli.nutrition_planner.v1.portability.GetRestoreCheckpointRequest
+	10, // 8: vrooli.nutrition_planner.v1.portability.PortabilityService.RecoverRestoreCheckpoint:input_type -> vrooli.nutrition_planner.v1.portability.RecoverRestoreCheckpointRequest
+	12, // 9: vrooli.nutrition_planner.v1.portability.PortabilityService.PreviewRecipesImport:input_type -> vrooli.nutrition_planner.v1.portability.PreviewRecipesImportRequest
+	16, // 10: vrooli.nutrition_planner.v1.portability.PortabilityService.ApplyRecipesImport:input_type -> vrooli.nutrition_planner.v1.portability.ApplyRecipesImportRequest
+	18, // 11: vrooli.nutrition_planner.v1.portability.PortabilityService.ExportGroceriesCSV:input_type -> vrooli.nutrition_planner.v1.portability.ExportGroceriesCSVRequest
+	20, // 12: vrooli.nutrition_planner.v1.portability.PortabilityService.ExportRecipePDF:input_type -> vrooli.nutrition_planner.v1.portability.ExportRecipePDFRequest
+	21, // 13: vrooli.nutrition_planner.v1.portability.PortabilityService.ExportWeeklyPDF:input_type -> vrooli.nutrition_planner.v1.portability.ExportWeeklyPDFRequest
+	1,  // 14: vrooli.nutrition_planner.v1.portability.PortabilityService.ExportRecipes:output_type -> vrooli.nutrition_planner.v1.portability.ExportRecipesResponse
+	3,  // 15: vrooli.nutrition_planner.v1.portability.PortabilityService.ExportWorkspace:output_type -> vrooli.nutrition_planner.v1.portability.ExportWorkspaceResponse
+	5,  // 16: vrooli.nutrition_planner.v1.portability.PortabilityService.PreviewWorkspaceImport:output_type -> vrooli.nutrition_planner.v1.portability.PreviewWorkspaceImportResponse
+	7,  // 17: vrooli.nutrition_planner.v1.portability.PortabilityService.ApplyWorkspaceImport:output_type -> vrooli.nutrition_planner.v1.portability.ApplyWorkspaceImportResponse
+	9,  // 18: vrooli.nutrition_planner.v1.portability.PortabilityService.GetRestoreCheckpoint:output_type -> vrooli.nutrition_planner.v1.portability.GetRestoreCheckpointResponse
+	11, // 19: vrooli.nutrition_planner.v1.portability.PortabilityService.RecoverRestoreCheckpoint:output_type -> vrooli.nutrition_planner.v1.portability.RecoverRestoreCheckpointResponse
+	13, // 20: vrooli.nutrition_planner.v1.portability.PortabilityService.PreviewRecipesImport:output_type -> vrooli.nutrition_planner.v1.portability.PreviewRecipesImportResponse
+	17, // 21: vrooli.nutrition_planner.v1.portability.PortabilityService.ApplyRecipesImport:output_type -> vrooli.nutrition_planner.v1.portability.ApplyRecipesImportResponse
+	19, // 22: vrooli.nutrition_planner.v1.portability.PortabilityService.ExportGroceriesCSV:output_type -> vrooli.nutrition_planner.v1.portability.ExportGroceriesCSVResponse
+	22, // 23: vrooli.nutrition_planner.v1.portability.PortabilityService.ExportRecipePDF:output_type -> vrooli.nutrition_planner.v1.portability.ExportPDFResponse
+	22, // 24: vrooli.nutrition_planner.v1.portability.PortabilityService.ExportWeeklyPDF:output_type -> vrooli.nutrition_planner.v1.portability.ExportPDFResponse
+	14, // [14:25] is the sub-list for method output_type
+	3,  // [3:14] is the sub-list for method input_type
+	3,  // [3:3] is the sub-list for extension type_name
+	3,  // [3:3] is the sub-list for extension extendee
+	0,  // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_nutrition_planner_v1_portability_portability_proto_init() }
@@ -1573,13 +1922,14 @@ func file_nutrition_planner_v1_portability_portability_proto_init() {
 	if File_nutrition_planner_v1_portability_portability_proto != nil {
 		return
 	}
+	file_nutrition_planner_v1_portability_portability_proto_msgTypes[15].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_nutrition_planner_v1_portability_portability_proto_rawDesc), len(file_nutrition_planner_v1_portability_portability_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   21,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

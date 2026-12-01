@@ -40,6 +40,13 @@ class StrategyPreference(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     STRATEGY_PREFERENCE_OVERLAP: _ClassVar[StrategyPreference]
     STRATEGY_PREFERENCE_PASSTHROUGH: _ClassVar[StrategyPreference]
 
+class SpeakerExtractionAvailability(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    SPEAKER_EXTRACTION_AVAILABILITY_UNSPECIFIED: _ClassVar[SpeakerExtractionAvailability]
+    SPEAKER_EXTRACTION_AVAILABILITY_AVAILABLE: _ClassVar[SpeakerExtractionAvailability]
+    SPEAKER_EXTRACTION_AVAILABILITY_UNSUPPORTED: _ClassVar[SpeakerExtractionAvailability]
+    SPEAKER_EXTRACTION_AVAILABILITY_UNAVAILABLE: _ClassVar[SpeakerExtractionAvailability]
+
 class StreamDeliveryClass(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     STREAM_DELIVERY_CLASS_UNSPECIFIED: _ClassVar[StreamDeliveryClass]
@@ -60,6 +67,10 @@ STRATEGY_PREFERENCE_AUTO: StrategyPreference
 STRATEGY_PREFERENCE_VAD: StrategyPreference
 STRATEGY_PREFERENCE_OVERLAP: StrategyPreference
 STRATEGY_PREFERENCE_PASSTHROUGH: StrategyPreference
+SPEAKER_EXTRACTION_AVAILABILITY_UNSPECIFIED: SpeakerExtractionAvailability
+SPEAKER_EXTRACTION_AVAILABILITY_AVAILABLE: SpeakerExtractionAvailability
+SPEAKER_EXTRACTION_AVAILABILITY_UNSUPPORTED: SpeakerExtractionAvailability
+SPEAKER_EXTRACTION_AVAILABILITY_UNAVAILABLE: SpeakerExtractionAvailability
 STREAM_DELIVERY_CLASS_UNSPECIFIED: StreamDeliveryClass
 STREAM_DELIVERY_CLASS_PROGRESS: StreamDeliveryClass
 STREAM_DELIVERY_CLASS_DURABLE: StreamDeliveryClass
@@ -180,16 +191,18 @@ class GetSupportedFormatsRequest(_message.Message):
     def __init__(self) -> None: ...
 
 class GetSupportedFormatsResponse(_message.Message):
-    __slots__ = ("accepted_formats", "ffmpeg_available", "canonical_sample_rate_hz", "canonical_channels")
+    __slots__ = ("accepted_formats", "ffmpeg_available", "canonical_sample_rate_hz", "canonical_channels", "local_whisper_batch_formats")
     ACCEPTED_FORMATS_FIELD_NUMBER: _ClassVar[int]
     FFMPEG_AVAILABLE_FIELD_NUMBER: _ClassVar[int]
     CANONICAL_SAMPLE_RATE_HZ_FIELD_NUMBER: _ClassVar[int]
     CANONICAL_CHANNELS_FIELD_NUMBER: _ClassVar[int]
+    LOCAL_WHISPER_BATCH_FORMATS_FIELD_NUMBER: _ClassVar[int]
     accepted_formats: _containers.RepeatedScalarFieldContainer[_common_pb2.AudioFormat]
     ffmpeg_available: bool
     canonical_sample_rate_hz: int
     canonical_channels: int
-    def __init__(self, accepted_formats: _Optional[_Iterable[_Union[_common_pb2.AudioFormat, str]]] = ..., ffmpeg_available: _Optional[bool] = ..., canonical_sample_rate_hz: _Optional[int] = ..., canonical_channels: _Optional[int] = ...) -> None: ...
+    local_whisper_batch_formats: _containers.RepeatedScalarFieldContainer[_common_pb2.AudioFormat]
+    def __init__(self, accepted_formats: _Optional[_Iterable[_Union[_common_pb2.AudioFormat, str]]] = ..., ffmpeg_available: _Optional[bool] = ..., canonical_sample_rate_hz: _Optional[int] = ..., canonical_channels: _Optional[int] = ..., local_whisper_batch_formats: _Optional[_Iterable[_Union[_common_pb2.AudioFormat, str]]] = ...) -> None: ...
 
 class ListEnginesRequest(_message.Message):
     __slots__ = ()
@@ -416,23 +429,25 @@ class SpeakerProfileClip(_message.Message):
     def __init__(self, clip_id: _Optional[str] = ..., label: _Optional[str] = ..., voiced_seconds: _Optional[float] = ..., audio_seconds: _Optional[float] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., embedding_dim: _Optional[int] = ...) -> None: ...
 
 class SpeakerResourceInfo(_message.Message):
-    __slots__ = ("backend", "model", "device", "sample_rate", "version", "embedding_dim")
+    __slots__ = ("backend", "model", "device", "sample_rate", "version", "embedding_dim", "extraction_model")
     BACKEND_FIELD_NUMBER: _ClassVar[int]
     MODEL_FIELD_NUMBER: _ClassVar[int]
     DEVICE_FIELD_NUMBER: _ClassVar[int]
     SAMPLE_RATE_FIELD_NUMBER: _ClassVar[int]
     VERSION_FIELD_NUMBER: _ClassVar[int]
     EMBEDDING_DIM_FIELD_NUMBER: _ClassVar[int]
+    EXTRACTION_MODEL_FIELD_NUMBER: _ClassVar[int]
     backend: str
     model: str
     device: str
     sample_rate: int
     version: str
     embedding_dim: int
-    def __init__(self, backend: _Optional[str] = ..., model: _Optional[str] = ..., device: _Optional[str] = ..., sample_rate: _Optional[int] = ..., version: _Optional[str] = ..., embedding_dim: _Optional[int] = ...) -> None: ...
+    extraction_model: str
+    def __init__(self, backend: _Optional[str] = ..., model: _Optional[str] = ..., device: _Optional[str] = ..., sample_rate: _Optional[int] = ..., version: _Optional[str] = ..., embedding_dim: _Optional[int] = ..., extraction_model: _Optional[str] = ...) -> None: ...
 
 class SpeakerStatus(_message.Message):
-    __slots__ = ("config", "capability", "capability_label", "resource_ready", "profile_configured", "profile_exists", "profile_count", "profiles", "info", "checked_at")
+    __slots__ = ("config", "capability", "capability_label", "resource_ready", "profile_configured", "profile_exists", "profile_count", "profiles", "info", "checked_at", "extraction_availability")
     CONFIG_FIELD_NUMBER: _ClassVar[int]
     CAPABILITY_FIELD_NUMBER: _ClassVar[int]
     CAPABILITY_LABEL_FIELD_NUMBER: _ClassVar[int]
@@ -443,6 +458,7 @@ class SpeakerStatus(_message.Message):
     PROFILES_FIELD_NUMBER: _ClassVar[int]
     INFO_FIELD_NUMBER: _ClassVar[int]
     CHECKED_AT_FIELD_NUMBER: _ClassVar[int]
+    EXTRACTION_AVAILABILITY_FIELD_NUMBER: _ClassVar[int]
     config: SpeakerConfig
     capability: str
     capability_label: str
@@ -453,7 +469,8 @@ class SpeakerStatus(_message.Message):
     profiles: _containers.RepeatedCompositeFieldContainer[SpeakerProfile]
     info: SpeakerResourceInfo
     checked_at: _timestamp_pb2.Timestamp
-    def __init__(self, config: _Optional[_Union[SpeakerConfig, _Mapping]] = ..., capability: _Optional[str] = ..., capability_label: _Optional[str] = ..., resource_ready: _Optional[bool] = ..., profile_configured: _Optional[bool] = ..., profile_exists: _Optional[bool] = ..., profile_count: _Optional[int] = ..., profiles: _Optional[_Iterable[_Union[SpeakerProfile, _Mapping]]] = ..., info: _Optional[_Union[SpeakerResourceInfo, _Mapping]] = ..., checked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    extraction_availability: SpeakerExtractionAvailability
+    def __init__(self, config: _Optional[_Union[SpeakerConfig, _Mapping]] = ..., capability: _Optional[str] = ..., capability_label: _Optional[str] = ..., resource_ready: _Optional[bool] = ..., profile_configured: _Optional[bool] = ..., profile_exists: _Optional[bool] = ..., profile_count: _Optional[int] = ..., profiles: _Optional[_Iterable[_Union[SpeakerProfile, _Mapping]]] = ..., info: _Optional[_Union[SpeakerResourceInfo, _Mapping]] = ..., checked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., extraction_availability: _Optional[_Union[SpeakerExtractionAvailability, str]] = ...) -> None: ...
 
 class GetSpeakerStatusRequest(_message.Message):
     __slots__ = ()
@@ -746,10 +763,12 @@ class StreamSegment(_message.Message):
     def __init__(self, text: _Optional[str] = ..., start_ms: _Optional[int] = ..., end_ms: _Optional[int] = ..., detected_language: _Optional[str] = ..., provider_tier: _Optional[_Union[_common_pb2.ProviderTier, str]] = ..., model_id: _Optional[str] = ..., latency_ms: _Optional[float] = ..., segment_id: _Optional[str] = ..., generation: _Optional[int] = ..., start_sample: _Optional[int] = ..., end_sample: _Optional[int] = ..., alignment_quality: _Optional[str] = ..., speaker_policy: _Optional[str] = ...) -> None: ...
 
 class StreamPartial(_message.Message):
-    __slots__ = ("text",)
+    __slots__ = ("text", "segment_local")
     TEXT_FIELD_NUMBER: _ClassVar[int]
+    SEGMENT_LOCAL_FIELD_NUMBER: _ClassVar[int]
     text: str
-    def __init__(self, text: _Optional[str] = ...) -> None: ...
+    segment_local: bool
+    def __init__(self, text: _Optional[str] = ..., segment_local: _Optional[bool] = ...) -> None: ...
 
 class StreamWakeWord(_message.Message):
     __slots__ = ("score", "sample_id")

@@ -1079,8 +1079,10 @@ type GenerateRequest struct {
 	// local_only profile. Empty retains the existing persistent session flow.
 	PersistenceMode       string   `protobuf:"bytes,6,opt,name=persistence_mode,json=persistenceMode,proto3" json:"persistence_mode,omitempty"`
 	SupportedClaimPhrases []string `protobuf:"bytes,7,rep,name=supported_claim_phrases,json=supportedClaimPhrases,proto3" json:"supported_claim_phrases,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// Require verified CPU-only execution on a local_only profile.
+	CpuOnly       bool `protobuf:"varint,8,opt,name=cpu_only,json=cpuOnly,proto3" json:"cpu_only,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GenerateRequest) Reset() {
@@ -1160,6 +1162,13 @@ func (x *GenerateRequest) GetSupportedClaimPhrases() []string {
 		return x.SupportedClaimPhrases
 	}
 	return nil
+}
+
+func (x *GenerateRequest) GetCpuOnly() bool {
+	if x != nil {
+		return x.CpuOnly
+	}
+	return false
 }
 
 type Eligibility struct {
@@ -1285,8 +1294,13 @@ type Provenance struct {
 	MachineGenerated         bool                   `protobuf:"varint,15,opt,name=machine_generated,json=machineGenerated,proto3" json:"machine_generated,omitempty"`
 	Disclosure               string                 `protobuf:"bytes,16,opt,name=disclosure,proto3" json:"disclosure,omitempty"`
 	ContextSnapshot          *ContextSnapshot       `protobuf:"bytes,17,opt,name=context_snapshot,json=contextSnapshot,proto3" json:"context_snapshot,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	CpuWorker                *CPUWorkerReceipt      `protobuf:"bytes,18,opt,name=cpu_worker,json=cpuWorker,proto3" json:"cpu_worker,omitempty"`
+	// Locality stance sent to the gateway, such as local_only.
+	Locality string `protobuf:"bytes,19,opt,name=locality,proto3" json:"locality,omitempty"`
+	// SHA-256 of the canonical prompt components used for this candidate set.
+	PromptSha256  string `protobuf:"bytes,20,opt,name=prompt_sha256,json=promptSha256,proto3" json:"prompt_sha256,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Provenance) Reset() {
@@ -1436,6 +1450,27 @@ func (x *Provenance) GetContextSnapshot() *ContextSnapshot {
 		return x.ContextSnapshot
 	}
 	return nil
+}
+
+func (x *Provenance) GetCpuWorker() *CPUWorkerReceipt {
+	if x != nil {
+		return x.CpuWorker
+	}
+	return nil
+}
+
+func (x *Provenance) GetLocality() string {
+	if x != nil {
+		return x.Locality
+	}
+	return ""
+}
+
+func (x *Provenance) GetPromptSha256() string {
+	if x != nil {
+		return x.PromptSha256
+	}
+	return ""
 }
 
 type Candidate struct {
@@ -3225,8 +3260,10 @@ type BookBrief struct {
 	AdditionalDirection string                  `protobuf:"bytes,10,opt,name=additional_direction,json=additionalDirection,proto3" json:"additional_direction,omitempty"`
 	ProductionMetadata  *BookProductionMetadata `protobuf:"bytes,11,opt,name=production_metadata,json=productionMetadata,proto3" json:"production_metadata,omitempty"`
 	EvidenceBoundary    *BookEvidenceBoundary   `protobuf:"bytes,12,opt,name=evidence_boundary,json=evidenceBoundary,proto3" json:"evidence_boundary,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Require CPU-only generation and verified worker evidence for every part.
+	CpuOnly       bool `protobuf:"varint,13,opt,name=cpu_only,json=cpuOnly,proto3" json:"cpu_only,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BookBrief) Reset() {
@@ -3341,6 +3378,13 @@ func (x *BookBrief) GetEvidenceBoundary() *BookEvidenceBoundary {
 		return x.EvidenceBoundary
 	}
 	return nil
+}
+
+func (x *BookBrief) GetCpuOnly() bool {
+	if x != nil {
+		return x.CpuOnly
+	}
+	return false
 }
 
 type BookEvidenceBoundary struct {
@@ -3505,6 +3549,66 @@ func (x *BookProductionMetadata) GetGenerationRuns() []*BookGenerationRun {
 	return nil
 }
 
+type CPUWorkerReceipt struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	Model                string                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
+	ArtifactDigestSha256 string                 `protobuf:"bytes,2,opt,name=artifact_digest_sha256,json=artifactDigestSha256,proto3" json:"artifact_digest_sha256,omitempty"`
+	ObservedAt           string                 `protobuf:"bytes,3,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *CPUWorkerReceipt) Reset() {
+	*x = CPUWorkerReceipt{}
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CPUWorkerReceipt) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CPUWorkerReceipt) ProtoMessage() {}
+
+func (x *CPUWorkerReceipt) ProtoReflect() protoreflect.Message {
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CPUWorkerReceipt.ProtoReflect.Descriptor instead.
+func (*CPUWorkerReceipt) Descriptor() ([]byte, []int) {
+	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *CPUWorkerReceipt) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *CPUWorkerReceipt) GetArtifactDigestSha256() string {
+	if x != nil {
+		return x.ArtifactDigestSha256
+	}
+	return ""
+}
+
+func (x *CPUWorkerReceipt) GetObservedAt() string {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return ""
+}
+
 type BookGenerationRun struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Date          string                 `protobuf:"bytes,1,opt,name=date,proto3" json:"date,omitempty"`
@@ -3519,13 +3623,14 @@ type BookGenerationRun struct {
 	WordCount     int32                  `protobuf:"varint,10,opt,name=word_count,json=wordCount,proto3" json:"word_count,omitempty"`
 	InputTokens   int32                  `protobuf:"varint,11,opt,name=input_tokens,json=inputTokens,proto3" json:"input_tokens,omitempty"`
 	OutputTokens  int32                  `protobuf:"varint,12,opt,name=output_tokens,json=outputTokens,proto3" json:"output_tokens,omitempty"`
+	CpuWorker     *CPUWorkerReceipt      `protobuf:"bytes,13,opt,name=cpu_worker,json=cpuWorker,proto3" json:"cpu_worker,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BookGenerationRun) Reset() {
 	*x = BookGenerationRun{}
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[44]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3537,7 +3642,7 @@ func (x *BookGenerationRun) String() string {
 func (*BookGenerationRun) ProtoMessage() {}
 
 func (x *BookGenerationRun) ProtoReflect() protoreflect.Message {
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[44]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3550,7 +3655,7 @@ func (x *BookGenerationRun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BookGenerationRun.ProtoReflect.Descriptor instead.
 func (*BookGenerationRun) Descriptor() ([]byte, []int) {
-	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{44}
+	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *BookGenerationRun) GetDate() string {
@@ -3637,6 +3742,13 @@ func (x *BookGenerationRun) GetOutputTokens() int32 {
 	return 0
 }
 
+func (x *BookGenerationRun) GetCpuWorker() *CPUWorkerReceipt {
+	if x != nil {
+		return x.CpuWorker
+	}
+	return nil
+}
+
 type ManuscriptPart struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -3652,7 +3764,7 @@ type ManuscriptPart struct {
 
 func (x *ManuscriptPart) Reset() {
 	*x = ManuscriptPart{}
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[45]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3664,7 +3776,7 @@ func (x *ManuscriptPart) String() string {
 func (*ManuscriptPart) ProtoMessage() {}
 
 func (x *ManuscriptPart) ProtoReflect() protoreflect.Message {
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[45]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3677,7 +3789,7 @@ func (x *ManuscriptPart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManuscriptPart.ProtoReflect.Descriptor instead.
 func (*ManuscriptPart) Descriptor() ([]byte, []int) {
-	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{45}
+	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ManuscriptPart) GetId() string {
@@ -3750,7 +3862,7 @@ type ManuscriptSource struct {
 
 func (x *ManuscriptSource) Reset() {
 	*x = ManuscriptSource{}
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[46]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3762,7 +3874,7 @@ func (x *ManuscriptSource) String() string {
 func (*ManuscriptSource) ProtoMessage() {}
 
 func (x *ManuscriptSource) ProtoReflect() protoreflect.Message {
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[46]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3775,7 +3887,7 @@ func (x *ManuscriptSource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManuscriptSource.ProtoReflect.Descriptor instead.
 func (*ManuscriptSource) Descriptor() ([]byte, []int) {
-	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{46}
+	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ManuscriptSource) GetSchemaVersion() string {
@@ -3881,7 +3993,7 @@ type DocumentSummary struct {
 
 func (x *DocumentSummary) Reset() {
 	*x = DocumentSummary{}
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[47]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3893,7 +4005,7 @@ func (x *DocumentSummary) String() string {
 func (*DocumentSummary) ProtoMessage() {}
 
 func (x *DocumentSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[47]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3906,7 +4018,7 @@ func (x *DocumentSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DocumentSummary.ProtoReflect.Descriptor instead.
 func (*DocumentSummary) Descriptor() ([]byte, []int) {
-	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{47}
+	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *DocumentSummary) GetId() string {
@@ -3984,7 +4096,7 @@ type ListDocumentsRequest struct {
 
 func (x *ListDocumentsRequest) Reset() {
 	*x = ListDocumentsRequest{}
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[48]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3996,7 +4108,7 @@ func (x *ListDocumentsRequest) String() string {
 func (*ListDocumentsRequest) ProtoMessage() {}
 
 func (x *ListDocumentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[48]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4009,7 +4121,7 @@ func (x *ListDocumentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDocumentsRequest.ProtoReflect.Descriptor instead.
 func (*ListDocumentsRequest) Descriptor() ([]byte, []int) {
-	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{48}
+	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ListDocumentsRequest) GetLimit() int32 {
@@ -4035,7 +4147,7 @@ type ListDocumentsResponse struct {
 
 func (x *ListDocumentsResponse) Reset() {
 	*x = ListDocumentsResponse{}
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[49]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4047,7 +4159,7 @@ func (x *ListDocumentsResponse) String() string {
 func (*ListDocumentsResponse) ProtoMessage() {}
 
 func (x *ListDocumentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[49]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4060,7 +4172,7 @@ func (x *ListDocumentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDocumentsResponse.ProtoReflect.Descriptor instead.
 func (*ListDocumentsResponse) Descriptor() ([]byte, []int) {
-	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{49}
+	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ListDocumentsResponse) GetDocuments() []*DocumentSummary {
@@ -4079,7 +4191,7 @@ type GetDocumentRequest struct {
 
 func (x *GetDocumentRequest) Reset() {
 	*x = GetDocumentRequest{}
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[50]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4091,7 +4203,7 @@ func (x *GetDocumentRequest) String() string {
 func (*GetDocumentRequest) ProtoMessage() {}
 
 func (x *GetDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[50]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4104,7 +4216,7 @@ func (x *GetDocumentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDocumentRequest.ProtoReflect.Descriptor instead.
 func (*GetDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{50}
+	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *GetDocumentRequest) GetId() string {
@@ -4123,7 +4235,7 @@ type GetDocumentResponse struct {
 
 func (x *GetDocumentResponse) Reset() {
 	*x = GetDocumentResponse{}
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[51]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4135,7 +4247,7 @@ func (x *GetDocumentResponse) String() string {
 func (*GetDocumentResponse) ProtoMessage() {}
 
 func (x *GetDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[51]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4148,7 +4260,7 @@ func (x *GetDocumentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDocumentResponse.ProtoReflect.Descriptor instead.
 func (*GetDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{51}
+	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *GetDocumentResponse) GetDocument() *Document {
@@ -4168,7 +4280,7 @@ type CreateDocumentRequest struct {
 
 func (x *CreateDocumentRequest) Reset() {
 	*x = CreateDocumentRequest{}
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[52]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4180,7 +4292,7 @@ func (x *CreateDocumentRequest) String() string {
 func (*CreateDocumentRequest) ProtoMessage() {}
 
 func (x *CreateDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[52]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4193,7 +4305,7 @@ func (x *CreateDocumentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateDocumentRequest.ProtoReflect.Descriptor instead.
 func (*CreateDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{52}
+	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *CreateDocumentRequest) GetDocument() *Document {
@@ -4219,7 +4331,7 @@ type CreateDocumentResponse struct {
 
 func (x *CreateDocumentResponse) Reset() {
 	*x = CreateDocumentResponse{}
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[53]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4231,7 +4343,7 @@ func (x *CreateDocumentResponse) String() string {
 func (*CreateDocumentResponse) ProtoMessage() {}
 
 func (x *CreateDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[53]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4244,7 +4356,7 @@ func (x *CreateDocumentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateDocumentResponse.ProtoReflect.Descriptor instead.
 func (*CreateDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{53}
+	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *CreateDocumentResponse) GetDocument() *Document {
@@ -4263,7 +4375,7 @@ type AssembleDocumentRequest struct {
 
 func (x *AssembleDocumentRequest) Reset() {
 	*x = AssembleDocumentRequest{}
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[54]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4275,7 +4387,7 @@ func (x *AssembleDocumentRequest) String() string {
 func (*AssembleDocumentRequest) ProtoMessage() {}
 
 func (x *AssembleDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[54]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4288,7 +4400,7 @@ func (x *AssembleDocumentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssembleDocumentRequest.ProtoReflect.Descriptor instead.
 func (*AssembleDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{54}
+	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *AssembleDocumentRequest) GetId() string {
@@ -4307,7 +4419,7 @@ type AssembleDocumentResponse struct {
 
 func (x *AssembleDocumentResponse) Reset() {
 	*x = AssembleDocumentResponse{}
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[55]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4319,7 +4431,7 @@ func (x *AssembleDocumentResponse) String() string {
 func (*AssembleDocumentResponse) ProtoMessage() {}
 
 func (x *AssembleDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[55]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4332,7 +4444,7 @@ func (x *AssembleDocumentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssembleDocumentResponse.ProtoReflect.Descriptor instead.
 func (*AssembleDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{55}
+	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *AssembleDocumentResponse) GetDocument() *Document {
@@ -4351,7 +4463,7 @@ type ResumeDocumentRequest struct {
 
 func (x *ResumeDocumentRequest) Reset() {
 	*x = ResumeDocumentRequest{}
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[56]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4363,7 +4475,7 @@ func (x *ResumeDocumentRequest) String() string {
 func (*ResumeDocumentRequest) ProtoMessage() {}
 
 func (x *ResumeDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[56]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4376,7 +4488,7 @@ func (x *ResumeDocumentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeDocumentRequest.ProtoReflect.Descriptor instead.
 func (*ResumeDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{56}
+	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *ResumeDocumentRequest) GetId() string {
@@ -4395,7 +4507,7 @@ type ResumeDocumentResponse struct {
 
 func (x *ResumeDocumentResponse) Reset() {
 	*x = ResumeDocumentResponse{}
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[57]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4407,7 +4519,7 @@ func (x *ResumeDocumentResponse) String() string {
 func (*ResumeDocumentResponse) ProtoMessage() {}
 
 func (x *ResumeDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[57]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4420,7 +4532,7 @@ func (x *ResumeDocumentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeDocumentResponse.ProtoReflect.Descriptor instead.
 func (*ResumeDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{57}
+	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *ResumeDocumentResponse) GetDocument() *Document {
@@ -4439,7 +4551,7 @@ type ExportBookSourceRequest struct {
 
 func (x *ExportBookSourceRequest) Reset() {
 	*x = ExportBookSourceRequest{}
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[58]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4451,7 +4563,7 @@ func (x *ExportBookSourceRequest) String() string {
 func (*ExportBookSourceRequest) ProtoMessage() {}
 
 func (x *ExportBookSourceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[58]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4464,7 +4576,7 @@ func (x *ExportBookSourceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportBookSourceRequest.ProtoReflect.Descriptor instead.
 func (*ExportBookSourceRequest) Descriptor() ([]byte, []int) {
-	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{58}
+	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *ExportBookSourceRequest) GetId() string {
@@ -4483,7 +4595,7 @@ type ExportBookSourceResponse struct {
 
 func (x *ExportBookSourceResponse) Reset() {
 	*x = ExportBookSourceResponse{}
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[59]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4495,7 +4607,7 @@ func (x *ExportBookSourceResponse) String() string {
 func (*ExportBookSourceResponse) ProtoMessage() {}
 
 func (x *ExportBookSourceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[59]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4508,7 +4620,7 @@ func (x *ExportBookSourceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportBookSourceResponse.ProtoReflect.Descriptor instead.
 func (*ExportBookSourceResponse) Descriptor() ([]byte, []int) {
-	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{59}
+	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *ExportBookSourceResponse) GetSource() *ManuscriptSource {
@@ -4528,7 +4640,7 @@ type ConformanceRequest struct {
 
 func (x *ConformanceRequest) Reset() {
 	*x = ConformanceRequest{}
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[60]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4540,7 +4652,7 @@ func (x *ConformanceRequest) String() string {
 func (*ConformanceRequest) ProtoMessage() {}
 
 func (x *ConformanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[60]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4553,7 +4665,7 @@ func (x *ConformanceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConformanceRequest.ProtoReflect.Descriptor instead.
 func (*ConformanceRequest) Descriptor() ([]byte, []int) {
-	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{60}
+	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *ConformanceRequest) GetStyleKey() string {
@@ -4579,7 +4691,7 @@ type ConformanceResponse struct {
 
 func (x *ConformanceResponse) Reset() {
 	*x = ConformanceResponse{}
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[61]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4591,7 +4703,7 @@ func (x *ConformanceResponse) String() string {
 func (*ConformanceResponse) ProtoMessage() {}
 
 func (x *ConformanceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[61]
+	mi := &file_prose_studio_v1_prose_prose_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4604,7 +4716,7 @@ func (x *ConformanceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConformanceResponse.ProtoReflect.Descriptor instead.
 func (*ConformanceResponse) Descriptor() ([]byte, []int) {
-	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{61}
+	return file_prose_studio_v1_prose_prose_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *ConformanceResponse) GetReport() *structpb.Struct {
@@ -4702,7 +4814,7 @@ const file_prose_studio_v1_prose_prose_proto_rawDesc = "" +
 	"\x10instruction_text\x18\x03 \x01(\tR\x0finstructionText\"E\n" +
 	"\x0fNegativeContext\x12\x16\n" +
 	"\x06pinned\x18\x01 \x03(\tR\x06pinned\x12\x1a\n" +
-	"\brejected\x18\x02 \x03(\tR\brejected\"\xc4\x02\n" +
+	"\brejected\x18\x02 \x03(\tR\brejected\"\xdf\x02\n" +
 	"\x0fGenerateRequest\x12\x1f\n" +
 	"\vprofile_key\x18\x01 \x01(\tR\n" +
 	"profileKey\x12\x14\n" +
@@ -4712,7 +4824,8 @@ const file_prose_studio_v1_prose_prose_proto_rawDesc = "" +
 	"session_id\x18\x04 \x01(\tR\tsessionId\x12I\n" +
 	"\bnegative\x18\x05 \x01(\v2-.vrooli.prose_studio.v1.prose.NegativeContextR\bnegative\x12)\n" +
 	"\x10persistence_mode\x18\x06 \x01(\tR\x0fpersistenceMode\x126\n" +
-	"\x17supported_claim_phrases\x18\a \x03(\tR\x15supportedClaimPhrases\"A\n" +
+	"\x17supported_claim_phrases\x18\a \x03(\tR\x15supportedClaimPhrases\x12\x19\n" +
+	"\bcpu_only\x18\b \x01(\bR\acpuOnly\"A\n" +
 	"\vEligibility\x12\x1a\n" +
 	"\beligible\x18\x01 \x01(\bR\beligible\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\"J\n" +
@@ -4720,7 +4833,7 @@ const file_prose_studio_v1_prose_prose_proto_rawDesc = "" +
 	"\aordinal\x18\x01 \x01(\x05R\aordinal\x12\x1e\n" +
 	"\n" +
 	"calibrated\x18\x02 \x01(\bR\n" +
-	"calibrated\"\xa1\x06\n" +
+	"calibrated\"\xb1\a\n" +
 	"\n" +
 	"Provenance\x12'\n" +
 	"\x0fprofile_version\x18\x01 \x01(\tR\x0eprofileVersion\x12%\n" +
@@ -4743,7 +4856,11 @@ const file_prose_studio_v1_prose_prose_proto_rawDesc = "" +
 	"\n" +
 	"disclosure\x18\x10 \x01(\tR\n" +
 	"disclosure\x12X\n" +
-	"\x10context_snapshot\x18\x11 \x01(\v2-.vrooli.prose_studio.v1.prose.ContextSnapshotR\x0fcontextSnapshot\"\x97\x04\n" +
+	"\x10context_snapshot\x18\x11 \x01(\v2-.vrooli.prose_studio.v1.prose.ContextSnapshotR\x0fcontextSnapshot\x12M\n" +
+	"\n" +
+	"cpu_worker\x18\x12 \x01(\v2..vrooli.prose_studio.v1.prose.CPUWorkerReceiptR\tcpuWorker\x12\x1a\n" +
+	"\blocality\x18\x13 \x01(\tR\blocality\x12#\n" +
+	"\rprompt_sha256\x18\x14 \x01(\tR\fpromptSha256\"\x97\x04\n" +
 	"\tCandidate\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bround_id\x18\x02 \x01(\tR\aroundId\x12!\n" +
@@ -4906,7 +5023,7 @@ const file_prose_studio_v1_prose_prose_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x0e \x01(\tR\tcreatedAt\x12F\n" +
 	"\n" +
-	"book_brief\x18\x0f \x01(\v2'.vrooli.prose_studio.v1.prose.BookBriefR\tbookBrief\"\xd8\x04\n" +
+	"book_brief\x18\x0f \x01(\v2'.vrooli.prose_studio.v1.prose.BookBriefR\tbookBrief\"\xf3\x04\n" +
 	"\tBookBrief\x12%\n" +
 	"\x0eschema_version\x18\x01 \x01(\tR\rschemaVersion\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12-\n" +
@@ -4920,7 +5037,8 @@ const file_prose_studio_v1_prose_prose_proto_rawDesc = "" +
 	"\x14additional_direction\x18\n" +
 	" \x01(\tR\x13additionalDirection\x12e\n" +
 	"\x13production_metadata\x18\v \x01(\v24.vrooli.prose_studio.v1.prose.BookProductionMetadataR\x12productionMetadata\x12_\n" +
-	"\x11evidence_boundary\x18\f \x01(\v22.vrooli.prose_studio.v1.prose.BookEvidenceBoundaryR\x10evidenceBoundary\"f\n" +
+	"\x11evidence_boundary\x18\f \x01(\v22.vrooli.prose_studio.v1.prose.BookEvidenceBoundaryR\x10evidenceBoundary\x12\x19\n" +
+	"\bcpu_only\x18\r \x01(\bR\acpuOnly\"f\n" +
 	"\x14BookEvidenceBoundary\x12%\n" +
 	"\x0eapproved_facts\x18\x01 \x03(\tR\rapprovedFacts\x12'\n" +
 	"\x0funknown_details\x18\x02 \x03(\tR\x0eunknownDetails\"\x94\x03\n" +
@@ -4933,7 +5051,12 @@ const file_prose_studio_v1_prose_prose_proto_rawDesc = "" +
 	"\x0econtent_origin\x18\x06 \x01(\tR\rcontentOrigin\x12*\n" +
 	"\x11generated_with_ai\x18\a \x01(\bR\x0fgeneratedWithAi\x12.\n" +
 	"\x13external_asset_refs\x18\b \x03(\tR\x11externalAssetRefs\x12X\n" +
-	"\x0fgeneration_runs\x18\t \x03(\v2/.vrooli.prose_studio.v1.prose.BookGenerationRunR\x0egenerationRuns\"\x85\x03\n" +
+	"\x0fgeneration_runs\x18\t \x03(\v2/.vrooli.prose_studio.v1.prose.BookGenerationRunR\x0egenerationRuns\"\x7f\n" +
+	"\x10CPUWorkerReceipt\x12\x14\n" +
+	"\x05model\x18\x01 \x01(\tR\x05model\x124\n" +
+	"\x16artifact_digest_sha256\x18\x02 \x01(\tR\x14artifactDigestSha256\x12\x1f\n" +
+	"\vobserved_at\x18\x03 \x01(\tR\n" +
+	"observedAt\"\xd4\x03\n" +
 	"\x11BookGenerationRun\x12\x12\n" +
 	"\x04date\x18\x01 \x01(\tR\x04date\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12#\n" +
@@ -4950,7 +5073,9 @@ const file_prose_studio_v1_prose_prose_proto_rawDesc = "" +
 	"word_count\x18\n" +
 	" \x01(\x05R\twordCount\x12!\n" +
 	"\finput_tokens\x18\v \x01(\x05R\vinputTokens\x12#\n" +
-	"\routput_tokens\x18\f \x01(\x05R\foutputTokens\"\xb5\x01\n" +
+	"\routput_tokens\x18\f \x01(\x05R\foutputTokens\x12M\n" +
+	"\n" +
+	"cpu_worker\x18\r \x01(\v2..vrooli.prose_studio.v1.prose.CPUWorkerReceiptR\tcpuWorker\"\xb5\x01\n" +
 	"\x0eManuscriptPart\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x14\n" +
@@ -5059,7 +5184,7 @@ func file_prose_studio_v1_prose_prose_proto_rawDescGZIP() []byte {
 }
 
 var file_prose_studio_v1_prose_prose_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_prose_studio_v1_prose_prose_proto_msgTypes = make([]protoimpl.MessageInfo, 65)
+var file_prose_studio_v1_prose_prose_proto_msgTypes = make([]protoimpl.MessageInfo, 66)
 var file_prose_studio_v1_prose_prose_proto_goTypes = []any{
 	(ApplicationDocumentKind)(0),                // 0: vrooli.prose_studio.v1.prose.ApplicationDocumentKind
 	(ApplicationSourceKind)(0),                  // 1: vrooli.prose_studio.v1.prose.ApplicationSourceKind
@@ -5107,42 +5232,43 @@ var file_prose_studio_v1_prose_prose_proto_goTypes = []any{
 	(*BookBrief)(nil),                           // 43: vrooli.prose_studio.v1.prose.BookBrief
 	(*BookEvidenceBoundary)(nil),                // 44: vrooli.prose_studio.v1.prose.BookEvidenceBoundary
 	(*BookProductionMetadata)(nil),              // 45: vrooli.prose_studio.v1.prose.BookProductionMetadata
-	(*BookGenerationRun)(nil),                   // 46: vrooli.prose_studio.v1.prose.BookGenerationRun
-	(*ManuscriptPart)(nil),                      // 47: vrooli.prose_studio.v1.prose.ManuscriptPart
-	(*ManuscriptSource)(nil),                    // 48: vrooli.prose_studio.v1.prose.ManuscriptSource
-	(*DocumentSummary)(nil),                     // 49: vrooli.prose_studio.v1.prose.DocumentSummary
-	(*ListDocumentsRequest)(nil),                // 50: vrooli.prose_studio.v1.prose.ListDocumentsRequest
-	(*ListDocumentsResponse)(nil),               // 51: vrooli.prose_studio.v1.prose.ListDocumentsResponse
-	(*GetDocumentRequest)(nil),                  // 52: vrooli.prose_studio.v1.prose.GetDocumentRequest
-	(*GetDocumentResponse)(nil),                 // 53: vrooli.prose_studio.v1.prose.GetDocumentResponse
-	(*CreateDocumentRequest)(nil),               // 54: vrooli.prose_studio.v1.prose.CreateDocumentRequest
-	(*CreateDocumentResponse)(nil),              // 55: vrooli.prose_studio.v1.prose.CreateDocumentResponse
-	(*AssembleDocumentRequest)(nil),             // 56: vrooli.prose_studio.v1.prose.AssembleDocumentRequest
-	(*AssembleDocumentResponse)(nil),            // 57: vrooli.prose_studio.v1.prose.AssembleDocumentResponse
-	(*ResumeDocumentRequest)(nil),               // 58: vrooli.prose_studio.v1.prose.ResumeDocumentRequest
-	(*ResumeDocumentResponse)(nil),              // 59: vrooli.prose_studio.v1.prose.ResumeDocumentResponse
-	(*ExportBookSourceRequest)(nil),             // 60: vrooli.prose_studio.v1.prose.ExportBookSourceRequest
-	(*ExportBookSourceResponse)(nil),            // 61: vrooli.prose_studio.v1.prose.ExportBookSourceResponse
-	(*ConformanceRequest)(nil),                  // 62: vrooli.prose_studio.v1.prose.ConformanceRequest
-	(*ConformanceResponse)(nil),                 // 63: vrooli.prose_studio.v1.prose.ConformanceResponse
-	nil,                                         // 64: vrooli.prose_studio.v1.prose.Style.TargetsEntry
-	nil,                                         // 65: vrooli.prose_studio.v1.prose.Style.AxisDefaultsEntry
-	nil,                                         // 66: vrooli.prose_studio.v1.prose.Profile.SelectionParamsEntry
-	(*structpb.Struct)(nil),                     // 67: google.protobuf.Struct
+	(*CPUWorkerReceipt)(nil),                    // 46: vrooli.prose_studio.v1.prose.CPUWorkerReceipt
+	(*BookGenerationRun)(nil),                   // 47: vrooli.prose_studio.v1.prose.BookGenerationRun
+	(*ManuscriptPart)(nil),                      // 48: vrooli.prose_studio.v1.prose.ManuscriptPart
+	(*ManuscriptSource)(nil),                    // 49: vrooli.prose_studio.v1.prose.ManuscriptSource
+	(*DocumentSummary)(nil),                     // 50: vrooli.prose_studio.v1.prose.DocumentSummary
+	(*ListDocumentsRequest)(nil),                // 51: vrooli.prose_studio.v1.prose.ListDocumentsRequest
+	(*ListDocumentsResponse)(nil),               // 52: vrooli.prose_studio.v1.prose.ListDocumentsResponse
+	(*GetDocumentRequest)(nil),                  // 53: vrooli.prose_studio.v1.prose.GetDocumentRequest
+	(*GetDocumentResponse)(nil),                 // 54: vrooli.prose_studio.v1.prose.GetDocumentResponse
+	(*CreateDocumentRequest)(nil),               // 55: vrooli.prose_studio.v1.prose.CreateDocumentRequest
+	(*CreateDocumentResponse)(nil),              // 56: vrooli.prose_studio.v1.prose.CreateDocumentResponse
+	(*AssembleDocumentRequest)(nil),             // 57: vrooli.prose_studio.v1.prose.AssembleDocumentRequest
+	(*AssembleDocumentResponse)(nil),            // 58: vrooli.prose_studio.v1.prose.AssembleDocumentResponse
+	(*ResumeDocumentRequest)(nil),               // 59: vrooli.prose_studio.v1.prose.ResumeDocumentRequest
+	(*ResumeDocumentResponse)(nil),              // 60: vrooli.prose_studio.v1.prose.ResumeDocumentResponse
+	(*ExportBookSourceRequest)(nil),             // 61: vrooli.prose_studio.v1.prose.ExportBookSourceRequest
+	(*ExportBookSourceResponse)(nil),            // 62: vrooli.prose_studio.v1.prose.ExportBookSourceResponse
+	(*ConformanceRequest)(nil),                  // 63: vrooli.prose_studio.v1.prose.ConformanceRequest
+	(*ConformanceResponse)(nil),                 // 64: vrooli.prose_studio.v1.prose.ConformanceResponse
+	nil,                                         // 65: vrooli.prose_studio.v1.prose.Style.TargetsEntry
+	nil,                                         // 66: vrooli.prose_studio.v1.prose.Style.AxisDefaultsEntry
+	nil,                                         // 67: vrooli.prose_studio.v1.prose.Profile.SelectionParamsEntry
+	(*structpb.Struct)(nil),                     // 68: google.protobuf.Struct
 }
 var file_prose_studio_v1_prose_prose_proto_depIdxs = []int32{
-	67, // 0: vrooli.prose_studio.v1.prose.RegistryKind.parameter_schema:type_name -> google.protobuf.Struct
+	68, // 0: vrooli.prose_studio.v1.prose.RegistryKind.parameter_schema:type_name -> google.protobuf.Struct
 	3,  // 1: vrooli.prose_studio.v1.prose.RegistryResponse.samplers:type_name -> vrooli.prose_studio.v1.prose.RegistryKind
 	3,  // 2: vrooli.prose_studio.v1.prose.RegistryResponse.policies:type_name -> vrooli.prose_studio.v1.prose.RegistryKind
 	3,  // 3: vrooli.prose_studio.v1.prose.RegistryResponse.metrics:type_name -> vrooli.prose_studio.v1.prose.RegistryKind
 	3,  // 4: vrooli.prose_studio.v1.prose.RegistryResponse.transforms:type_name -> vrooli.prose_studio.v1.prose.RegistryKind
-	64, // 5: vrooli.prose_studio.v1.prose.Style.targets:type_name -> vrooli.prose_studio.v1.prose.Style.TargetsEntry
-	65, // 6: vrooli.prose_studio.v1.prose.Style.axis_defaults:type_name -> vrooli.prose_studio.v1.prose.Style.AxisDefaultsEntry
+	65, // 5: vrooli.prose_studio.v1.prose.Style.targets:type_name -> vrooli.prose_studio.v1.prose.Style.TargetsEntry
+	66, // 6: vrooli.prose_studio.v1.prose.Style.axis_defaults:type_name -> vrooli.prose_studio.v1.prose.Style.AxisDefaultsEntry
 	5,  // 7: vrooli.prose_studio.v1.prose.CreateStyleRequest.style:type_name -> vrooli.prose_studio.v1.prose.Style
 	5,  // 8: vrooli.prose_studio.v1.prose.CreateStyleResponse.style:type_name -> vrooli.prose_studio.v1.prose.Style
 	8,  // 9: vrooli.prose_studio.v1.prose.Profile.sampler:type_name -> vrooli.prose_studio.v1.prose.Sampler
 	9,  // 10: vrooli.prose_studio.v1.prose.Profile.constraints:type_name -> vrooli.prose_studio.v1.prose.Constraints
-	66, // 11: vrooli.prose_studio.v1.prose.Profile.selection_params:type_name -> vrooli.prose_studio.v1.prose.Profile.SelectionParamsEntry
+	67, // 11: vrooli.prose_studio.v1.prose.Profile.selection_params:type_name -> vrooli.prose_studio.v1.prose.Profile.SelectionParamsEntry
 	10, // 12: vrooli.prose_studio.v1.prose.Profile.budget:type_name -> vrooli.prose_studio.v1.prose.Budget
 	11, // 13: vrooli.prose_studio.v1.prose.Profile.context_policy:type_name -> vrooli.prose_studio.v1.prose.ContextPolicy
 	12, // 14: vrooli.prose_studio.v1.prose.ResolveProfileResponse.profile:type_name -> vrooli.prose_studio.v1.prose.Profile
@@ -5150,91 +5276,93 @@ var file_prose_studio_v1_prose_prose_proto_depIdxs = []int32{
 	15, // 16: vrooli.prose_studio.v1.prose.GenerateRequest.negative:type_name -> vrooli.prose_studio.v1.prose.NegativeContext
 	8,  // 17: vrooli.prose_studio.v1.prose.Provenance.strategy_parameters:type_name -> vrooli.prose_studio.v1.prose.Sampler
 	38, // 18: vrooli.prose_studio.v1.prose.Provenance.context_snapshot:type_name -> vrooli.prose_studio.v1.prose.ContextSnapshot
-	67, // 19: vrooli.prose_studio.v1.prose.Candidate.measurements:type_name -> google.protobuf.Struct
-	67, // 20: vrooli.prose_studio.v1.prose.Candidate.set_measurements:type_name -> google.protobuf.Struct
-	19, // 21: vrooli.prose_studio.v1.prose.Candidate.provenance:type_name -> vrooli.prose_studio.v1.prose.Provenance
-	18, // 22: vrooli.prose_studio.v1.prose.Candidate.verbalized_hint:type_name -> vrooli.prose_studio.v1.prose.VerbalizedHint
-	17, // 23: vrooli.prose_studio.v1.prose.Candidate.eligibility:type_name -> vrooli.prose_studio.v1.prose.Eligibility
-	8,  // 24: vrooli.prose_studio.v1.prose.Round.strategy:type_name -> vrooli.prose_studio.v1.prose.Sampler
-	67, // 25: vrooli.prose_studio.v1.prose.Round.sampling_key:type_name -> google.protobuf.Struct
-	15, // 26: vrooli.prose_studio.v1.prose.Round.negative_context:type_name -> vrooli.prose_studio.v1.prose.NegativeContext
-	22, // 27: vrooli.prose_studio.v1.prose.GenerateResponse.session:type_name -> vrooli.prose_studio.v1.prose.Session
-	21, // 28: vrooli.prose_studio.v1.prose.GenerateResponse.round:type_name -> vrooli.prose_studio.v1.prose.Round
-	20, // 29: vrooli.prose_studio.v1.prose.GenerateResponse.selected:type_name -> vrooli.prose_studio.v1.prose.Candidate
-	20, // 30: vrooli.prose_studio.v1.prose.GenerateResponse.candidates:type_name -> vrooli.prose_studio.v1.prose.Candidate
-	20, // 31: vrooli.prose_studio.v1.prose.GenerateResponse.selected_candidates:type_name -> vrooli.prose_studio.v1.prose.Candidate
-	23, // 32: vrooli.prose_studio.v1.prose.GenerateResponse.degraded:type_name -> vrooli.prose_studio.v1.prose.DegradedOutcome
-	1,  // 33: vrooli.prose_studio.v1.prose.ApplicationSource.kind:type_name -> vrooli.prose_studio.v1.prose.ApplicationSourceKind
-	0,  // 34: vrooli.prose_studio.v1.prose.GenerateApplicationDocumentRequest.kind:type_name -> vrooli.prose_studio.v1.prose.ApplicationDocumentKind
-	25, // 35: vrooli.prose_studio.v1.prose.GenerateApplicationDocumentRequest.sources:type_name -> vrooli.prose_studio.v1.prose.ApplicationSource
-	0,  // 36: vrooli.prose_studio.v1.prose.GenerateApplicationDocumentResponse.kind:type_name -> vrooli.prose_studio.v1.prose.ApplicationDocumentKind
-	26, // 37: vrooli.prose_studio.v1.prose.GenerateApplicationDocumentResponse.sentences:type_name -> vrooli.prose_studio.v1.prose.ApplicationSentence
-	24, // 38: vrooli.prose_studio.v1.prose.RerollResponse.result:type_name -> vrooli.prose_studio.v1.prose.GenerateResponse
-	22, // 39: vrooli.prose_studio.v1.prose.SessionActionResponse.session:type_name -> vrooli.prose_studio.v1.prose.Session
-	67, // 40: vrooli.prose_studio.v1.prose.Declaration.record:type_name -> google.protobuf.Struct
-	33, // 41: vrooli.prose_studio.v1.prose.ReindexDeclarationsResponse.declarations:type_name -> vrooli.prose_studio.v1.prose.Declaration
-	33, // 42: vrooli.prose_studio.v1.prose.ValidateDeclarationsResponse.declarations:type_name -> vrooli.prose_studio.v1.prose.Declaration
-	38, // 43: vrooli.prose_studio.v1.prose.Section.context:type_name -> vrooli.prose_studio.v1.prose.ContextSnapshot
-	67, // 44: vrooli.prose_studio.v1.prose.Document.coherence:type_name -> google.protobuf.Struct
-	39, // 45: vrooli.prose_studio.v1.prose.Document.sections:type_name -> vrooli.prose_studio.v1.prose.Section
-	40, // 46: vrooli.prose_studio.v1.prose.Document.outline:type_name -> vrooli.prose_studio.v1.prose.OutlineSection
-	41, // 47: vrooli.prose_studio.v1.prose.Document.document_provenance:type_name -> vrooli.prose_studio.v1.prose.DocumentProvenance
-	43, // 48: vrooli.prose_studio.v1.prose.Document.book_brief:type_name -> vrooli.prose_studio.v1.prose.BookBrief
-	45, // 49: vrooli.prose_studio.v1.prose.BookBrief.production_metadata:type_name -> vrooli.prose_studio.v1.prose.BookProductionMetadata
-	44, // 50: vrooli.prose_studio.v1.prose.BookBrief.evidence_boundary:type_name -> vrooli.prose_studio.v1.prose.BookEvidenceBoundary
-	46, // 51: vrooli.prose_studio.v1.prose.BookProductionMetadata.generation_runs:type_name -> vrooli.prose_studio.v1.prose.BookGenerationRun
-	43, // 52: vrooli.prose_studio.v1.prose.ManuscriptSource.brief:type_name -> vrooli.prose_studio.v1.prose.BookBrief
-	47, // 53: vrooli.prose_studio.v1.prose.ManuscriptSource.chapters:type_name -> vrooli.prose_studio.v1.prose.ManuscriptPart
-	45, // 54: vrooli.prose_studio.v1.prose.ManuscriptSource.production_metadata:type_name -> vrooli.prose_studio.v1.prose.BookProductionMetadata
-	47, // 55: vrooli.prose_studio.v1.prose.ManuscriptSource.front_matter:type_name -> vrooli.prose_studio.v1.prose.ManuscriptPart
-	47, // 56: vrooli.prose_studio.v1.prose.ManuscriptSource.back_matter:type_name -> vrooli.prose_studio.v1.prose.ManuscriptPart
-	47, // 57: vrooli.prose_studio.v1.prose.ManuscriptSource.reading_order:type_name -> vrooli.prose_studio.v1.prose.ManuscriptPart
-	49, // 58: vrooli.prose_studio.v1.prose.ListDocumentsResponse.documents:type_name -> vrooli.prose_studio.v1.prose.DocumentSummary
-	42, // 59: vrooli.prose_studio.v1.prose.GetDocumentResponse.document:type_name -> vrooli.prose_studio.v1.prose.Document
-	42, // 60: vrooli.prose_studio.v1.prose.CreateDocumentRequest.document:type_name -> vrooli.prose_studio.v1.prose.Document
-	39, // 61: vrooli.prose_studio.v1.prose.CreateDocumentRequest.sections:type_name -> vrooli.prose_studio.v1.prose.Section
-	42, // 62: vrooli.prose_studio.v1.prose.CreateDocumentResponse.document:type_name -> vrooli.prose_studio.v1.prose.Document
-	42, // 63: vrooli.prose_studio.v1.prose.AssembleDocumentResponse.document:type_name -> vrooli.prose_studio.v1.prose.Document
-	42, // 64: vrooli.prose_studio.v1.prose.ResumeDocumentResponse.document:type_name -> vrooli.prose_studio.v1.prose.Document
-	48, // 65: vrooli.prose_studio.v1.prose.ExportBookSourceResponse.source:type_name -> vrooli.prose_studio.v1.prose.ManuscriptSource
-	67, // 66: vrooli.prose_studio.v1.prose.ConformanceResponse.report:type_name -> google.protobuf.Struct
-	2,  // 67: vrooli.prose_studio.v1.prose.ProseStudioService.Registry:input_type -> vrooli.prose_studio.v1.prose.RegistryRequest
-	6,  // 68: vrooli.prose_studio.v1.prose.ProseStudioService.CreateStyle:input_type -> vrooli.prose_studio.v1.prose.CreateStyleRequest
-	13, // 69: vrooli.prose_studio.v1.prose.ProseStudioService.ResolveProfile:input_type -> vrooli.prose_studio.v1.prose.ResolveProfileRequest
-	16, // 70: vrooli.prose_studio.v1.prose.ProseStudioService.Generate:input_type -> vrooli.prose_studio.v1.prose.GenerateRequest
-	27, // 71: vrooli.prose_studio.v1.prose.ProseStudioService.GenerateApplicationDocument:input_type -> vrooli.prose_studio.v1.prose.GenerateApplicationDocumentRequest
-	29, // 72: vrooli.prose_studio.v1.prose.ProseStudioService.Reroll:input_type -> vrooli.prose_studio.v1.prose.RerollRequest
-	31, // 73: vrooli.prose_studio.v1.prose.ProseStudioService.SessionAction:input_type -> vrooli.prose_studio.v1.prose.SessionActionRequest
-	34, // 74: vrooli.prose_studio.v1.prose.ProseStudioService.ReindexDeclarations:input_type -> vrooli.prose_studio.v1.prose.ReindexDeclarationsRequest
-	36, // 75: vrooli.prose_studio.v1.prose.ProseStudioService.ValidateDeclarations:input_type -> vrooli.prose_studio.v1.prose.ValidateDeclarationsRequest
-	50, // 76: vrooli.prose_studio.v1.prose.ProseStudioService.ListDocuments:input_type -> vrooli.prose_studio.v1.prose.ListDocumentsRequest
-	52, // 77: vrooli.prose_studio.v1.prose.ProseStudioService.GetDocument:input_type -> vrooli.prose_studio.v1.prose.GetDocumentRequest
-	54, // 78: vrooli.prose_studio.v1.prose.ProseStudioService.CreateDocument:input_type -> vrooli.prose_studio.v1.prose.CreateDocumentRequest
-	56, // 79: vrooli.prose_studio.v1.prose.ProseStudioService.AssembleDocument:input_type -> vrooli.prose_studio.v1.prose.AssembleDocumentRequest
-	58, // 80: vrooli.prose_studio.v1.prose.ProseStudioService.ResumeDocument:input_type -> vrooli.prose_studio.v1.prose.ResumeDocumentRequest
-	60, // 81: vrooli.prose_studio.v1.prose.ProseStudioService.ExportBookSource:input_type -> vrooli.prose_studio.v1.prose.ExportBookSourceRequest
-	62, // 82: vrooli.prose_studio.v1.prose.ProseStudioService.Conformance:input_type -> vrooli.prose_studio.v1.prose.ConformanceRequest
-	4,  // 83: vrooli.prose_studio.v1.prose.ProseStudioService.Registry:output_type -> vrooli.prose_studio.v1.prose.RegistryResponse
-	7,  // 84: vrooli.prose_studio.v1.prose.ProseStudioService.CreateStyle:output_type -> vrooli.prose_studio.v1.prose.CreateStyleResponse
-	14, // 85: vrooli.prose_studio.v1.prose.ProseStudioService.ResolveProfile:output_type -> vrooli.prose_studio.v1.prose.ResolveProfileResponse
-	24, // 86: vrooli.prose_studio.v1.prose.ProseStudioService.Generate:output_type -> vrooli.prose_studio.v1.prose.GenerateResponse
-	28, // 87: vrooli.prose_studio.v1.prose.ProseStudioService.GenerateApplicationDocument:output_type -> vrooli.prose_studio.v1.prose.GenerateApplicationDocumentResponse
-	30, // 88: vrooli.prose_studio.v1.prose.ProseStudioService.Reroll:output_type -> vrooli.prose_studio.v1.prose.RerollResponse
-	32, // 89: vrooli.prose_studio.v1.prose.ProseStudioService.SessionAction:output_type -> vrooli.prose_studio.v1.prose.SessionActionResponse
-	35, // 90: vrooli.prose_studio.v1.prose.ProseStudioService.ReindexDeclarations:output_type -> vrooli.prose_studio.v1.prose.ReindexDeclarationsResponse
-	37, // 91: vrooli.prose_studio.v1.prose.ProseStudioService.ValidateDeclarations:output_type -> vrooli.prose_studio.v1.prose.ValidateDeclarationsResponse
-	51, // 92: vrooli.prose_studio.v1.prose.ProseStudioService.ListDocuments:output_type -> vrooli.prose_studio.v1.prose.ListDocumentsResponse
-	53, // 93: vrooli.prose_studio.v1.prose.ProseStudioService.GetDocument:output_type -> vrooli.prose_studio.v1.prose.GetDocumentResponse
-	55, // 94: vrooli.prose_studio.v1.prose.ProseStudioService.CreateDocument:output_type -> vrooli.prose_studio.v1.prose.CreateDocumentResponse
-	57, // 95: vrooli.prose_studio.v1.prose.ProseStudioService.AssembleDocument:output_type -> vrooli.prose_studio.v1.prose.AssembleDocumentResponse
-	59, // 96: vrooli.prose_studio.v1.prose.ProseStudioService.ResumeDocument:output_type -> vrooli.prose_studio.v1.prose.ResumeDocumentResponse
-	61, // 97: vrooli.prose_studio.v1.prose.ProseStudioService.ExportBookSource:output_type -> vrooli.prose_studio.v1.prose.ExportBookSourceResponse
-	63, // 98: vrooli.prose_studio.v1.prose.ProseStudioService.Conformance:output_type -> vrooli.prose_studio.v1.prose.ConformanceResponse
-	83, // [83:99] is the sub-list for method output_type
-	67, // [67:83] is the sub-list for method input_type
-	67, // [67:67] is the sub-list for extension type_name
-	67, // [67:67] is the sub-list for extension extendee
-	0,  // [0:67] is the sub-list for field type_name
+	46, // 19: vrooli.prose_studio.v1.prose.Provenance.cpu_worker:type_name -> vrooli.prose_studio.v1.prose.CPUWorkerReceipt
+	68, // 20: vrooli.prose_studio.v1.prose.Candidate.measurements:type_name -> google.protobuf.Struct
+	68, // 21: vrooli.prose_studio.v1.prose.Candidate.set_measurements:type_name -> google.protobuf.Struct
+	19, // 22: vrooli.prose_studio.v1.prose.Candidate.provenance:type_name -> vrooli.prose_studio.v1.prose.Provenance
+	18, // 23: vrooli.prose_studio.v1.prose.Candidate.verbalized_hint:type_name -> vrooli.prose_studio.v1.prose.VerbalizedHint
+	17, // 24: vrooli.prose_studio.v1.prose.Candidate.eligibility:type_name -> vrooli.prose_studio.v1.prose.Eligibility
+	8,  // 25: vrooli.prose_studio.v1.prose.Round.strategy:type_name -> vrooli.prose_studio.v1.prose.Sampler
+	68, // 26: vrooli.prose_studio.v1.prose.Round.sampling_key:type_name -> google.protobuf.Struct
+	15, // 27: vrooli.prose_studio.v1.prose.Round.negative_context:type_name -> vrooli.prose_studio.v1.prose.NegativeContext
+	22, // 28: vrooli.prose_studio.v1.prose.GenerateResponse.session:type_name -> vrooli.prose_studio.v1.prose.Session
+	21, // 29: vrooli.prose_studio.v1.prose.GenerateResponse.round:type_name -> vrooli.prose_studio.v1.prose.Round
+	20, // 30: vrooli.prose_studio.v1.prose.GenerateResponse.selected:type_name -> vrooli.prose_studio.v1.prose.Candidate
+	20, // 31: vrooli.prose_studio.v1.prose.GenerateResponse.candidates:type_name -> vrooli.prose_studio.v1.prose.Candidate
+	20, // 32: vrooli.prose_studio.v1.prose.GenerateResponse.selected_candidates:type_name -> vrooli.prose_studio.v1.prose.Candidate
+	23, // 33: vrooli.prose_studio.v1.prose.GenerateResponse.degraded:type_name -> vrooli.prose_studio.v1.prose.DegradedOutcome
+	1,  // 34: vrooli.prose_studio.v1.prose.ApplicationSource.kind:type_name -> vrooli.prose_studio.v1.prose.ApplicationSourceKind
+	0,  // 35: vrooli.prose_studio.v1.prose.GenerateApplicationDocumentRequest.kind:type_name -> vrooli.prose_studio.v1.prose.ApplicationDocumentKind
+	25, // 36: vrooli.prose_studio.v1.prose.GenerateApplicationDocumentRequest.sources:type_name -> vrooli.prose_studio.v1.prose.ApplicationSource
+	0,  // 37: vrooli.prose_studio.v1.prose.GenerateApplicationDocumentResponse.kind:type_name -> vrooli.prose_studio.v1.prose.ApplicationDocumentKind
+	26, // 38: vrooli.prose_studio.v1.prose.GenerateApplicationDocumentResponse.sentences:type_name -> vrooli.prose_studio.v1.prose.ApplicationSentence
+	24, // 39: vrooli.prose_studio.v1.prose.RerollResponse.result:type_name -> vrooli.prose_studio.v1.prose.GenerateResponse
+	22, // 40: vrooli.prose_studio.v1.prose.SessionActionResponse.session:type_name -> vrooli.prose_studio.v1.prose.Session
+	68, // 41: vrooli.prose_studio.v1.prose.Declaration.record:type_name -> google.protobuf.Struct
+	33, // 42: vrooli.prose_studio.v1.prose.ReindexDeclarationsResponse.declarations:type_name -> vrooli.prose_studio.v1.prose.Declaration
+	33, // 43: vrooli.prose_studio.v1.prose.ValidateDeclarationsResponse.declarations:type_name -> vrooli.prose_studio.v1.prose.Declaration
+	38, // 44: vrooli.prose_studio.v1.prose.Section.context:type_name -> vrooli.prose_studio.v1.prose.ContextSnapshot
+	68, // 45: vrooli.prose_studio.v1.prose.Document.coherence:type_name -> google.protobuf.Struct
+	39, // 46: vrooli.prose_studio.v1.prose.Document.sections:type_name -> vrooli.prose_studio.v1.prose.Section
+	40, // 47: vrooli.prose_studio.v1.prose.Document.outline:type_name -> vrooli.prose_studio.v1.prose.OutlineSection
+	41, // 48: vrooli.prose_studio.v1.prose.Document.document_provenance:type_name -> vrooli.prose_studio.v1.prose.DocumentProvenance
+	43, // 49: vrooli.prose_studio.v1.prose.Document.book_brief:type_name -> vrooli.prose_studio.v1.prose.BookBrief
+	45, // 50: vrooli.prose_studio.v1.prose.BookBrief.production_metadata:type_name -> vrooli.prose_studio.v1.prose.BookProductionMetadata
+	44, // 51: vrooli.prose_studio.v1.prose.BookBrief.evidence_boundary:type_name -> vrooli.prose_studio.v1.prose.BookEvidenceBoundary
+	47, // 52: vrooli.prose_studio.v1.prose.BookProductionMetadata.generation_runs:type_name -> vrooli.prose_studio.v1.prose.BookGenerationRun
+	46, // 53: vrooli.prose_studio.v1.prose.BookGenerationRun.cpu_worker:type_name -> vrooli.prose_studio.v1.prose.CPUWorkerReceipt
+	43, // 54: vrooli.prose_studio.v1.prose.ManuscriptSource.brief:type_name -> vrooli.prose_studio.v1.prose.BookBrief
+	48, // 55: vrooli.prose_studio.v1.prose.ManuscriptSource.chapters:type_name -> vrooli.prose_studio.v1.prose.ManuscriptPart
+	45, // 56: vrooli.prose_studio.v1.prose.ManuscriptSource.production_metadata:type_name -> vrooli.prose_studio.v1.prose.BookProductionMetadata
+	48, // 57: vrooli.prose_studio.v1.prose.ManuscriptSource.front_matter:type_name -> vrooli.prose_studio.v1.prose.ManuscriptPart
+	48, // 58: vrooli.prose_studio.v1.prose.ManuscriptSource.back_matter:type_name -> vrooli.prose_studio.v1.prose.ManuscriptPart
+	48, // 59: vrooli.prose_studio.v1.prose.ManuscriptSource.reading_order:type_name -> vrooli.prose_studio.v1.prose.ManuscriptPart
+	50, // 60: vrooli.prose_studio.v1.prose.ListDocumentsResponse.documents:type_name -> vrooli.prose_studio.v1.prose.DocumentSummary
+	42, // 61: vrooli.prose_studio.v1.prose.GetDocumentResponse.document:type_name -> vrooli.prose_studio.v1.prose.Document
+	42, // 62: vrooli.prose_studio.v1.prose.CreateDocumentRequest.document:type_name -> vrooli.prose_studio.v1.prose.Document
+	39, // 63: vrooli.prose_studio.v1.prose.CreateDocumentRequest.sections:type_name -> vrooli.prose_studio.v1.prose.Section
+	42, // 64: vrooli.prose_studio.v1.prose.CreateDocumentResponse.document:type_name -> vrooli.prose_studio.v1.prose.Document
+	42, // 65: vrooli.prose_studio.v1.prose.AssembleDocumentResponse.document:type_name -> vrooli.prose_studio.v1.prose.Document
+	42, // 66: vrooli.prose_studio.v1.prose.ResumeDocumentResponse.document:type_name -> vrooli.prose_studio.v1.prose.Document
+	49, // 67: vrooli.prose_studio.v1.prose.ExportBookSourceResponse.source:type_name -> vrooli.prose_studio.v1.prose.ManuscriptSource
+	68, // 68: vrooli.prose_studio.v1.prose.ConformanceResponse.report:type_name -> google.protobuf.Struct
+	2,  // 69: vrooli.prose_studio.v1.prose.ProseStudioService.Registry:input_type -> vrooli.prose_studio.v1.prose.RegistryRequest
+	6,  // 70: vrooli.prose_studio.v1.prose.ProseStudioService.CreateStyle:input_type -> vrooli.prose_studio.v1.prose.CreateStyleRequest
+	13, // 71: vrooli.prose_studio.v1.prose.ProseStudioService.ResolveProfile:input_type -> vrooli.prose_studio.v1.prose.ResolveProfileRequest
+	16, // 72: vrooli.prose_studio.v1.prose.ProseStudioService.Generate:input_type -> vrooli.prose_studio.v1.prose.GenerateRequest
+	27, // 73: vrooli.prose_studio.v1.prose.ProseStudioService.GenerateApplicationDocument:input_type -> vrooli.prose_studio.v1.prose.GenerateApplicationDocumentRequest
+	29, // 74: vrooli.prose_studio.v1.prose.ProseStudioService.Reroll:input_type -> vrooli.prose_studio.v1.prose.RerollRequest
+	31, // 75: vrooli.prose_studio.v1.prose.ProseStudioService.SessionAction:input_type -> vrooli.prose_studio.v1.prose.SessionActionRequest
+	34, // 76: vrooli.prose_studio.v1.prose.ProseStudioService.ReindexDeclarations:input_type -> vrooli.prose_studio.v1.prose.ReindexDeclarationsRequest
+	36, // 77: vrooli.prose_studio.v1.prose.ProseStudioService.ValidateDeclarations:input_type -> vrooli.prose_studio.v1.prose.ValidateDeclarationsRequest
+	51, // 78: vrooli.prose_studio.v1.prose.ProseStudioService.ListDocuments:input_type -> vrooli.prose_studio.v1.prose.ListDocumentsRequest
+	53, // 79: vrooli.prose_studio.v1.prose.ProseStudioService.GetDocument:input_type -> vrooli.prose_studio.v1.prose.GetDocumentRequest
+	55, // 80: vrooli.prose_studio.v1.prose.ProseStudioService.CreateDocument:input_type -> vrooli.prose_studio.v1.prose.CreateDocumentRequest
+	57, // 81: vrooli.prose_studio.v1.prose.ProseStudioService.AssembleDocument:input_type -> vrooli.prose_studio.v1.prose.AssembleDocumentRequest
+	59, // 82: vrooli.prose_studio.v1.prose.ProseStudioService.ResumeDocument:input_type -> vrooli.prose_studio.v1.prose.ResumeDocumentRequest
+	61, // 83: vrooli.prose_studio.v1.prose.ProseStudioService.ExportBookSource:input_type -> vrooli.prose_studio.v1.prose.ExportBookSourceRequest
+	63, // 84: vrooli.prose_studio.v1.prose.ProseStudioService.Conformance:input_type -> vrooli.prose_studio.v1.prose.ConformanceRequest
+	4,  // 85: vrooli.prose_studio.v1.prose.ProseStudioService.Registry:output_type -> vrooli.prose_studio.v1.prose.RegistryResponse
+	7,  // 86: vrooli.prose_studio.v1.prose.ProseStudioService.CreateStyle:output_type -> vrooli.prose_studio.v1.prose.CreateStyleResponse
+	14, // 87: vrooli.prose_studio.v1.prose.ProseStudioService.ResolveProfile:output_type -> vrooli.prose_studio.v1.prose.ResolveProfileResponse
+	24, // 88: vrooli.prose_studio.v1.prose.ProseStudioService.Generate:output_type -> vrooli.prose_studio.v1.prose.GenerateResponse
+	28, // 89: vrooli.prose_studio.v1.prose.ProseStudioService.GenerateApplicationDocument:output_type -> vrooli.prose_studio.v1.prose.GenerateApplicationDocumentResponse
+	30, // 90: vrooli.prose_studio.v1.prose.ProseStudioService.Reroll:output_type -> vrooli.prose_studio.v1.prose.RerollResponse
+	32, // 91: vrooli.prose_studio.v1.prose.ProseStudioService.SessionAction:output_type -> vrooli.prose_studio.v1.prose.SessionActionResponse
+	35, // 92: vrooli.prose_studio.v1.prose.ProseStudioService.ReindexDeclarations:output_type -> vrooli.prose_studio.v1.prose.ReindexDeclarationsResponse
+	37, // 93: vrooli.prose_studio.v1.prose.ProseStudioService.ValidateDeclarations:output_type -> vrooli.prose_studio.v1.prose.ValidateDeclarationsResponse
+	52, // 94: vrooli.prose_studio.v1.prose.ProseStudioService.ListDocuments:output_type -> vrooli.prose_studio.v1.prose.ListDocumentsResponse
+	54, // 95: vrooli.prose_studio.v1.prose.ProseStudioService.GetDocument:output_type -> vrooli.prose_studio.v1.prose.GetDocumentResponse
+	56, // 96: vrooli.prose_studio.v1.prose.ProseStudioService.CreateDocument:output_type -> vrooli.prose_studio.v1.prose.CreateDocumentResponse
+	58, // 97: vrooli.prose_studio.v1.prose.ProseStudioService.AssembleDocument:output_type -> vrooli.prose_studio.v1.prose.AssembleDocumentResponse
+	60, // 98: vrooli.prose_studio.v1.prose.ProseStudioService.ResumeDocument:output_type -> vrooli.prose_studio.v1.prose.ResumeDocumentResponse
+	62, // 99: vrooli.prose_studio.v1.prose.ProseStudioService.ExportBookSource:output_type -> vrooli.prose_studio.v1.prose.ExportBookSourceResponse
+	64, // 100: vrooli.prose_studio.v1.prose.ProseStudioService.Conformance:output_type -> vrooli.prose_studio.v1.prose.ConformanceResponse
+	85, // [85:101] is the sub-list for method output_type
+	69, // [69:85] is the sub-list for method input_type
+	69, // [69:69] is the sub-list for extension type_name
+	69, // [69:69] is the sub-list for extension extendee
+	0,  // [0:69] is the sub-list for field type_name
 }
 
 func init() { file_prose_studio_v1_prose_prose_proto_init() }
@@ -5248,7 +5376,7 @@ func file_prose_studio_v1_prose_prose_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_prose_studio_v1_prose_prose_proto_rawDesc), len(file_prose_studio_v1_prose_prose_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   65,
+			NumMessages:   66,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/vrooli/vrooli/internal/hostwatchdog"
 	"io"
 	"net/http"
 	"os"
@@ -12,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/vrooli/vrooli/internal/hostwatchdog"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/discovery"

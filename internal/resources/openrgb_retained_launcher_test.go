@@ -3,9 +3,10 @@ package resources
 import (
 	"bytes"
 	"encoding/json"
-	platform "github.com/vrooli/platform-go"
 	"path/filepath"
 	"testing"
+
+	platform "github.com/vrooli/platform-go"
 )
 
 // This proves selection from the exact durable role and consumed claim. Native

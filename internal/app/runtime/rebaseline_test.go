@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -139,6 +140,7 @@ func (f *rebaselineFixture) effects() rebaselineEffects {
 			}
 			return os.WriteFile(output, []byte("new watchdog"), 0o700)
 		},
+		qualify:     coreactivation.QualifyRollbackImages,
 		probeWorker: func(context.Context, string, *cliv1.CliVersion, string) error { return step("qualify-watchdog") },
 		enrollment: func(string) (coreactivation.Enrollment, bool, error) {
 			return coreactivation.Enrollment{Enabled: f.enrolled, RebaselinePaused: f.paused, UpdatedUnixNano: f.updated}, f.updated > 0, nil
@@ -264,9 +266,6 @@ func TestRebaselineQualifiesBeforeActingAndComposesTheOwnersInOrder(t *testing.T
 		if err != nil || string(data) != want {
 			t.Fatalf("retained %s = %q, %v", name, data, err)
 		}
-	}
-	if _, err := os.Stat(filepath.Join(filepath.Dir(result.RetainedDir), "pause.json")); !errors.Is(err, os.ErrNotExist) {
-		t.Fatal("a completed transition left its pause marker")
 	}
 	if installed, _ := os.ReadFile(f.layout.Executable); string(installed) != "candidate image" {
 		t.Fatal("candidate was not installed")
@@ -546,7 +545,7 @@ func TestAlreadyServingWithoutRecoveryEvidenceUsesNormalInstall(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newRebaselineFixture(t)
 			f.enrolled, f.updated = false, tc.updated
-			if err := os.WriteFile(f.layout.Executable, []byte("candidate image"), 0700); err != nil {
+			if err := os.WriteFile(f.layout.Executable, []byte("candidate image"), 0o700); err != nil {
 				t.Fatal(err)
 			}
 			_, err := f.effects().run(context.Background(), f.home, f.request(true))
@@ -584,8 +583,6 @@ func TestCallerWritableFilesGrantNothing(t *testing.T) {
 	servingSHA, _ := fileDigest(f.layout.Executable)
 	receipt, _ := json.Marshal(map[string]any{"schema_version": 1, "id": "forged", "status": "started", "serving_sha256": servingSHA, "candidate_sha256": candidateSHA, "was_enrolled": false})
 	_ = os.WriteFile(filepath.Join(forged, "receipt.json"), receipt, 0o600)
-	pause, _ := json.Marshal(rebaselinePause{SchemaVersion: rebaselinePauseSchemaVersion, EnrollmentUpdatedUnixNano: 99, PriorServingSHA: servingSHA})
-	_ = os.WriteFile(filepath.Join(transitions, "pause.json"), pause, 0o600)
 	_, err := f.effects().run(context.Background(), f.home, f.request(true))
 	if err == nil || !strings.Contains(err.Error(), "runtime-home layout") || len(f.confirmed) != 0 {
 		t.Fatalf("forged transition state bypassed qualification: %v", err)
@@ -639,10 +636,7 @@ func TestOperatorEnrollmentDecisionAfterAPauseIsNeverOverridden(t *testing.T) {
 		t.Fatal(err)
 	}
 	if result.Enrolled || f.enrolled || strings.Contains(strings.Join(f.calls, ","), "enroll") {
-		t.Fatalf("a superseded pause marker re-enabled enrollment the operator disabled: %v", f.calls)
-	}
-	if _, err := os.Stat(f.pausePath()); !errors.Is(err, os.ErrNotExist) {
-		t.Fatal("a superseded pause marker was kept")
+		t.Fatalf("a superseded pause re-enabled enrollment the operator disabled: %v", f.calls)
 	}
 }
 
@@ -660,10 +654,6 @@ func TestSameContractCandidateRefusalStatesEnrollmentHonestly(t *testing.T) {
 	}
 }
 
-func (f *rebaselineFixture) pausePath() string {
-	return filepath.Join(filepath.Dir(f.layout.Executable), "..", "state", "root-rebaseline", "pause.json")
-}
-
 func TestRebaselineRefusesServingImageChangedAfterConfirmation(t *testing.T) {
 	f := newRebaselineFixture(t)
 	effects := f.effects()
@@ -673,7 +663,7 @@ func TestRebaselineRefusesServingImageChangedAfterConfirmation(t *testing.T) {
 			return err
 		}
 		if !enabled {
-			return os.WriteFile(f.layout.Executable, []byte("concurrent root image"), 0700)
+			return os.WriteFile(f.layout.Executable, []byte("concurrent root image"), 0o700)
 		}
 		return nil
 	}
@@ -710,7 +700,7 @@ func TestRebaselineRejectsWatchdogReplacedDuringQualification(t *testing.T) {
 	f := newRebaselineFixture(t)
 	effects := f.effects()
 	effects.probeWorker = func(_ context.Context, image string, _ *cliv1.CliVersion, _ string) error {
-		return os.WriteFile(image, []byte("different watchdog"), 0700)
+		return os.WriteFile(image, []byte("different watchdog"), 0o700)
 	}
 	_, err := effects.run(context.Background(), f.home, f.request(true))
 	if err == nil || !strings.Contains(err.Error(), "watchdog image changed during qualification") {
@@ -718,25 +708,6 @@ func TestRebaselineRejectsWatchdogReplacedDuringQualification(t *testing.T) {
 	}
 	if len(f.confirmed) != 0 || !f.enrolled {
 		t.Fatal("changed watchdog was admitted")
-	}
-}
-
-func TestRebaselineDoesNotRestoreEnrollmentFromMatchingLegacyMarker(t *testing.T) {
-	f := newRebaselineFixture(t)
-	f.operatorSets(false)
-	data, err := json.Marshal(rebaselinePause{SchemaVersion: rebaselinePauseSchemaVersion, EnrollmentUpdatedUnixNano: f.updated})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Dir(f.pausePath()), 0700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(f.pausePath(), data, 0600); err != nil {
-		t.Fatal(err)
-	}
-	_, err = f.effects().run(context.Background(), f.home, f.request(true))
-	if err == nil || !strings.Contains(err.Error(), "explicit enrollment decision") || f.enrolled {
-		t.Fatalf("legacy marker authorized enrollment: %v", err)
 	}
 }
 
@@ -806,10 +777,10 @@ func TestPreparedInteractiveFailureGuidanceRunsRetainedCandidate(t *testing.T) {
 	f := newRebaselineFixture(t)
 	// Shell metacharacters must remain literal in both the executable and its argument.
 	f.candidate = filepath.Join(filepath.Dir(f.candidate), "candidate ' $HOME `false`", "vrooli")
-	if err := os.MkdirAll(filepath.Dir(f.candidate), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(f.candidate), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(f.candidate, []byte("candidate image"), 0700); err != nil {
+	if err := os.WriteFile(f.candidate, []byte("candidate image"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	request := f.request(true)
@@ -828,7 +799,7 @@ func TestPreparedInteractiveFailureGuidanceRunsRetainedCandidate(t *testing.T) {
 	// Replace the fixture image only after the failure, so executing the printed
 	// command can safely record exactly what a shell would invoke.
 	output := filepath.Join(t.TempDir(), "arguments")
-	if err := os.WriteFile(f.candidate, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$RECOVERY_ARGS\"\n"), 0700); err != nil {
+	if err := os.WriteFile(f.candidate, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$RECOVERY_ARGS\"\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.Command("sh", "-c", command)
@@ -869,7 +840,7 @@ func TestRebaselineRejectsCandidateReplacedAfterBundleVerification(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(f.candidate, []byte("replacement"), 0700); err != nil {
+	if err := os.WriteFile(f.candidate, []byte("replacement"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	req := f.request(true)
@@ -987,13 +958,13 @@ func TestPreparedRecoveryCannotBeCompletedByAnotherPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(pending, []byte("different watchdog"), 0700); err != nil {
+	if err := os.WriteFile(pending, []byte("different watchdog"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.effects().run(context.Background(), f.home, req); err == nil || !strings.Contains(err.Error(), "watchdog differs") {
 		t.Fatalf("changed watchdog accepted: %v", err)
 	}
-	if err := os.WriteFile(pending, original, 0700); err != nil {
+	if err := os.WriteFile(pending, original, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	req.AfterActivation = func(context.Context, RebaselineRecovery) error { return nil }
@@ -1167,7 +1138,7 @@ func TestInterruptedProcessResumesPreparedBundle(t *testing.T) {
 				if name == "vrooli" {
 					data = []byte("candidate image")
 				}
-				if err := os.WriteFile(filepath.Join(source, name), data, 0700); err != nil {
+				if err := os.WriteFile(filepath.Join(source, name), data, 0o700); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -1268,7 +1239,7 @@ func TestIncompleteProgressContinuesAfterServingSameContractImageChanges(t *test
 	if _, err := f.effects().run(context.Background(), f.home, f.request(true)); err == nil {
 		t.Fatal("expected interrupted transition")
 	}
-	if err := os.WriteFile(f.layout.Executable, []byte("other same-contract image"), 0700); err != nil {
+	if err := os.WriteFile(f.layout.Executable, []byte("other same-contract image"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	f.identities["other same-contract image"] = &cliv1.CliVersion{CliVersion: "1", PlatformVersion: "1", BuildIdentity: strings.Repeat("9", 64), RuntimeHomeContractSha256: strings.Repeat("e", 64), PersistentStateContractSha256: strings.Repeat("d", 64)}
@@ -1314,7 +1285,7 @@ func TestPreparedTransitionUsesManifestWatchdogAfterSourceChanges(t *testing.T) 
 		if name == "vrooli-watchdog" {
 			data = "original cohort watchdog"
 		}
-		if err := os.WriteFile(filepath.Join(input, name), []byte(data), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(input, name), []byte(data), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1327,7 +1298,7 @@ func TestPreparedTransitionUsesManifestWatchdogAfterSourceChanges(t *testing.T) 
 		t.Fatal(err)
 	}
 	source := t.TempDir()
-	if err := os.WriteFile(filepath.Join(source, "behavior.go"), []byte("changed after preparation"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "behavior.go"), []byte("changed after preparation"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	f.candidate = filepath.Join(bundle, "vrooli")
@@ -1378,7 +1349,7 @@ func TestLegacyPreparedWatchdogRecovery(t *testing.T) {
 				if name == "vrooli" {
 					data = "candidate image"
 				}
-				if err := os.WriteFile(filepath.Join(input, name), []byte(data), 0700); err != nil {
+				if err := os.WriteFile(filepath.Join(input, name), []byte(data), 0o700); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -1397,7 +1368,7 @@ func TestLegacyPreparedWatchdogRecovery(t *testing.T) {
 					lines = append(lines, line)
 				}
 			}
-			if err := os.WriteFile(manifestPath, []byte(strings.Join(lines, "\n")+"\n"), 0600); err != nil {
+			if err := os.WriteFile(manifestPath, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.Remove(filepath.Join(bundle, "vrooli-watchdog")); err != nil {
@@ -1411,8 +1382,8 @@ func TestLegacyPreparedWatchdogRecovery(t *testing.T) {
 			request := f.request(true)
 			request.BundleSHA = manifest
 			request.AfterActivation = func(context.Context, RebaselineRecovery) error { return nil }
-			transitionDir := filepath.Dir(f.pausePath())
-			if err := os.MkdirAll(transitionDir, 0700); err != nil {
+			transitionDir := filepath.Join(f.home, ".vrooli", "state", "root-rebaseline")
+			if err := os.MkdirAll(transitionDir, 0o700); err != nil {
 				t.Fatal(err)
 			}
 			digest := sha256.Sum256([]byte("qualified legacy watchdog"))
@@ -1431,7 +1402,7 @@ func TestLegacyPreparedWatchdogRecovery(t *testing.T) {
 				if tc.tamper {
 					data = []byte("tampered")
 				}
-				if err := os.WriteFile(filepath.Join(transitionDir, "watchdog-pending"), data, 0700); err != nil {
+				if err := os.WriteFile(filepath.Join(transitionDir, "watchdog-pending"), data, 0o700); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -1444,6 +1415,42 @@ func TestLegacyPreparedWatchdogRecovery(t *testing.T) {
 			}
 			if !tc.success && err == nil {
 				t.Fatal("unsafe legacy case accepted")
+			}
+		})
+	}
+}
+
+// A forced transition must not hand itself back to the ordinary installer. The
+// caller forced it because the ordinary path refused; re-entering that path
+// repeats the refusal instead of replacing the coordinator that produced it.
+func TestForcedTransitionDoesNotDelegateToTheOrdinaryInstaller(t *testing.T) {
+	for _, forced := range []bool{true, false} {
+		t.Run(fmt.Sprintf("forced=%t", forced), func(t *testing.T) {
+			f := newRebaselineFixture(t)
+			effects := f.effects()
+			// The formats are compatible, but the recorded digests differ, which
+			// is exactly the case a stale coordinator may refuse.
+			effects.qualify = func(context.Context, *cliv1.CliVersion, *cliv1.CliVersion, string, string) error { return nil }
+			request := f.request(true)
+			request.Forced = forced
+			_, err := effects.run(context.Background(), f.home, request)
+			if forced {
+				if errors.Is(err, ErrRebaselineNotRequired) {
+					t.Fatal("a forced transition delegated back to the ordinary installer")
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !slices.Contains(f.calls, "install") {
+					t.Fatalf("forced transition did not replace the serving image: %v", f.calls)
+				}
+				return
+			}
+			if !errors.Is(err, ErrRebaselineNotRequired) {
+				t.Fatalf("an unforced compatible transition should defer to the ordinary installer: %v", err)
+			}
+			if slices.Contains(f.calls, "install") {
+				t.Fatalf("unforced transition installed anyway: %v", f.calls)
 			}
 		})
 	}

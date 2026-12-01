@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	internalcapacity "github.com/vrooli/vrooli/internal/capacity"
@@ -16,16 +18,20 @@ import (
 
 // cliBuildMemoryReservation is the existing declared Go-module builder
 // estimate. It is provisional for CLI compilation until an owner measures it.
-const cliBuildMemoryReservation = int64(394 << 20)
-const cliBuildCleanupTimeout = 5 * time.Second
+const (
+	cliBuildMemoryReservation = int64(394 << 20)
+	cliBuildCleanupTimeout    = 5 * time.Second
+)
 
 // Capacity writes use a 10s SQLite busy timeout and retry lock contention up
 // to five times. Lease cleanup must outlive that retry budget; otherwise a
 // transient writer can still hold the ledger when the shorter CLI context
 // expires, turning an otherwise successful refresh into a failure.
-const cliBuildLeaseCleanupTimeout = 55 * time.Second
-const cliBuildStopGrace = 2 * time.Second
-const cliBuildGroupPollInterval = 25 * time.Millisecond
+const (
+	cliBuildLeaseCleanupTimeout = 55 * time.Second
+	cliBuildStopGrace           = 2 * time.Second
+	cliBuildGroupPollInterval   = 25 * time.Millisecond
+)
 
 var errCLIProcessGroupCleanupUnverified = errors.New("CLI build process-group cleanup is unverified")
 
@@ -48,6 +54,14 @@ func withCLIInstallAdmission(ctx context.Context, name string, work func(context
 	if strings.TrimSpace(name) == "" || work == nil {
 		return fmt.Errorf("CLI build admission requires an installable name and work")
 	}
+	// A terminated command (a caller's timeout, a service stop, a closed
+	// terminal) must still stop its build and release its claim. Without this
+	// SIGTERM and SIGHUP end the process through Go's default handler, which
+	// runs no cleanup: the claim then charges the ledger until it expires and
+	// the detached build keeps compiling unaccounted. SIGKILL cannot be handled;
+	// the ledger reaps those claims once the owner PID is gone.
+	ctx, stopSignals := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stopSignals()
 	broker, err := openCLIBuildBroker(ctx)
 	if err != nil {
 		return fmt.Errorf("CLI build admission unavailable: open capacity broker: %w", err)
@@ -140,7 +154,9 @@ func cliBuildOwnerID(name string) (string, error) {
 		return "", fmt.Errorf("create CLI build owner identity: %w", err)
 	}
 	name = strings.NewReplacer(":", "-", "/", "-", "\\", "-").Replace(strings.TrimSpace(name))
-	ownerID := publiccapacity.OwnerIDFor("cli-install", fmt.Sprintf("pid-%d", os.Getpid()), name+"-"+hex.EncodeToString(nonce[:]))
+	// The run component carries this process's PID and start token. The ledger
+	// releases the claim itself if this process is killed before it can.
+	ownerID := publiccapacity.OwnerIDFor("cli-install", internalcapacity.ProcessBoundRunID(os.Getpid()), name+"-"+hex.EncodeToString(nonce[:]))
 	if ownerID == "" {
 		return "", fmt.Errorf("invalid CLI build owner identity")
 	}

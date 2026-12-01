@@ -111,6 +111,8 @@ type Principal struct {
 	Issuer    string
 	Audience  string
 	ExpiresAt time.Time
+	// AuthenticationMethods holds the methods attested by the issuer in amr.
+	AuthenticationMethods []string
 	// Grant is present only on a live, Agent Manager-verified interactive
 	// delegation. The approver remains distinct from this agent's Subject.
 	Grant *OperationGrant

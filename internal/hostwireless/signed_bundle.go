@@ -161,7 +161,7 @@ func publishSignedBundle(ctx context.Context, inputs signedBundleInputs, generat
 		return empty, err
 	}
 	work := fmt.Sprintf(".publish-%x", token)
-	if err = parentRoot.Mkdir(work, 0700); err != nil {
+	if err = parentRoot.Mkdir(work, 0o700); err != nil {
 		return empty, err
 	}
 	defer func() {
@@ -177,7 +177,7 @@ func publishSignedBundle(ctx context.Context, inputs signedBundleInputs, generat
 	}
 	defer root.Close()
 
-	if err = root.Mkdir("modules", 0700); err != nil {
+	if err = root.Mkdir("modules", 0o700); err != nil {
 		return empty, err
 	}
 	for _, m := range modules {
@@ -245,13 +245,14 @@ func publishSignedBundle(ctx context.Context, inputs signedBundleInputs, generat
 }
 
 func writeSignedBundleFile(root *os.Root, name string, data []byte) error {
-	f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0400)
+	f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o400)
 	if err != nil {
 		return err
 	}
 	_, werr := f.Write(data)
 	return errors.Join(werr, f.Sync(), f.Close())
 }
+
 func syncSignedBundleDir(root *os.Root, name string) error {
 	f, err := root.Open(name)
 	if err != nil {
@@ -259,6 +260,7 @@ func syncSignedBundleDir(root *os.Root, name string) error {
 	}
 	return errors.Join(f.Sync(), f.Close())
 }
+
 func locateSignedBundle(r SignedBundleReceipt, dir, sha string) SignedBundleReceipt {
 	r.Directory = dir
 	r.ModulesDirectory = filepath.Join(dir, "modules")
@@ -278,6 +280,7 @@ func VerifyPublishedSignedBundle(ctx context.Context, profile, generation, signe
 	}
 	return verifyPublishedSignedBundle(ctx, inputs, generation, signedGeneration)
 }
+
 func verifyPublishedSignedBundle(ctx context.Context, inputs signedBundleInputs, generation, id string) (SignedBundleReceipt, error) {
 	empty := SignedBundleReceipt{}
 	if !validSHA(id) {

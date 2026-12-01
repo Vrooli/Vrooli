@@ -151,6 +151,38 @@ class Lease(_message.Message):
     control: bool
     def __init__(self, ref: _Optional[_Union[_surface_pb2.SessionRef, _Mapping]] = ..., actor: _Optional[str] = ..., helper_id: _Optional[str] = ..., epoch: _Optional[int] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., control: _Optional[bool] = ...) -> None: ...
 
+class SelectFocusedInsertionRequest(_message.Message):
+    __slots__ = ("lease",)
+    LEASE_FIELD_NUMBER: _ClassVar[int]
+    lease: Lease
+    def __init__(self, lease: _Optional[_Union[Lease, _Mapping]] = ...) -> None: ...
+
+class FocusedInsertionTarget(_message.Message):
+    __slots__ = ("selection_id", "application", "field", "expires_at")
+    SELECTION_ID_FIELD_NUMBER: _ClassVar[int]
+    APPLICATION_FIELD_NUMBER: _ClassVar[int]
+    FIELD_FIELD_NUMBER: _ClassVar[int]
+    EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
+    selection_id: str
+    application: str
+    field: str
+    expires_at: _timestamp_pb2.Timestamp
+    def __init__(self, selection_id: _Optional[str] = ..., application: _Optional[str] = ..., field: _Optional[str] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+
+class InsertFocusedTextRequest(_message.Message):
+    __slots__ = ("lease", "selection_id", "text")
+    LEASE_FIELD_NUMBER: _ClassVar[int]
+    SELECTION_ID_FIELD_NUMBER: _ClassVar[int]
+    TEXT_FIELD_NUMBER: _ClassVar[int]
+    lease: Lease
+    selection_id: str
+    text: str
+    def __init__(self, lease: _Optional[_Union[Lease, _Mapping]] = ..., selection_id: _Optional[str] = ..., text: _Optional[str] = ...) -> None: ...
+
+class InsertFocusedTextResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
 class OpenRequest(_message.Message):
     __slots__ = ("lease", "expected_epoch", "takeover")
     LEASE_FIELD_NUMBER: _ClassVar[int]

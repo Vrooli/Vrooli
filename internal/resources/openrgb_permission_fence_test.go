@@ -3,9 +3,10 @@ package resources
 import (
 	"context"
 	"errors"
-	platform "github.com/vrooli/platform-go"
 	"testing"
 	"time"
+
+	platform "github.com/vrooli/platform-go"
 )
 
 func TestOpenRGBPermissionMutationExcludesConcurrentNativeLifecycle(t *testing.T) {
@@ -34,6 +35,7 @@ func TestOpenRGBPermissionMutationExcludesConcurrentNativeLifecycle(t *testing.T
 	}
 	release()
 }
+
 func TestOpenRGBPermissionMutationRejectsEnabledResourceBeforeEffects(t *testing.T) {
 	c, _, _ := openRGBHeadlessFixture(t)
 	if _, err := c.operatorStateService().Apply(t.Context(), []byte(`{"resources":{"openrgb":{"enabled":true}}}`)); err != nil {

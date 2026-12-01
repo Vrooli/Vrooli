@@ -3,6 +3,7 @@ package hosthandlers
 import (
 	"fmt"
 	"runtime"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/vrooli/cli-core/cliapp"
@@ -17,8 +18,10 @@ func runHostKernelMemory(runCtx cliapp.RunContext, parent *rootcli.CommandContex
 		return fmt.Errorf("kernel slab diagnostics are not supported on %s", runtime.GOOS)
 	}
 	if runCtx.BoolFlag("sample-stacks") {
+		sortBy := strings.TrimSpace(runCtx.Flag("sort"))
 		result, err := privilegebroker.NewClient().Do(parent.OperationContext(), privilegebroker.Request{
 			Version: privilegebroker.ProtocolVersion, RequestID: uuid.NewString(), Action: privilegebroker.ActionKernelMemoryStackSample,
+			KernelMemory: &privilegebroker.KernelMemorySubject{Sort: sortBy},
 		})
 		if err != nil || result.Status != "completed" || result.KernelMemoryStacks == nil {
 			return fmt.Errorf("kernel allocation stack sample unavailable (%v; %s): install or upgrade through `vrooli setup --sudo-mode=ask`", err, result.Code)
@@ -26,7 +29,7 @@ func runHostKernelMemory(runCtx cliapp.RunContext, parent *rootcli.CommandContex
 		if parent.Globals.JSON || runCtx.JSON() {
 			return cliout.WriteJSONValue(parent.Stdout, *result.KernelMemoryStacks)
 		}
-		fmt.Fprintf(parent.Stdout, "Kernel allocation stack sample captured at %s (%d s, every %d allocations)\n", result.KernelMemoryStacks.CapturedAt.Format("2006-01-02T15:04:05Z07:00"), result.KernelMemoryStacks.WindowSeconds, result.KernelMemoryStacks.SampleEvery)
+		fmt.Fprintf(parent.Stdout, "Kernel allocation stack sample captured at %s (%d s, every %d allocations, ranked by %s)\n", result.KernelMemoryStacks.CapturedAt.Format("2006-01-02T15:04:05Z07:00"), result.KernelMemoryStacks.WindowSeconds, result.KernelMemoryStacks.SampleEvery, result.KernelMemoryStacks.SortBy)
 		fmt.Fprintln(parent.Stdout, result.KernelMemoryStacks.Output)
 		if result.KernelMemoryStacks.OutputTruncated {
 			fmt.Fprintln(parent.Stdout, "Output truncated at the broker's 32 KiB safety limit.")

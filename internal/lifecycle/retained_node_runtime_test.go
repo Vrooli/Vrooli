@@ -17,25 +17,28 @@ func retainedNodeFixture(t *testing.T) (string, string, string) {
 	retainedNodeWrite(t, script, "export {}")
 	return root, cwd, script
 }
+
 func retainedNodeWrite(t *testing.T, path, body string) {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
+
 func TestRetainedNodeRuntimeDeclaredGraph(t *testing.T) {
 	root, cwd, script := retainedNodeFixture(t)
 	retainedNodeWrite(t, filepath.Join(cwd, "package.json"), `{"type":"module","dependencies":{"@vrooli/api-base":"*"},"optionalDependencies":{"absent-platform":"*"}}`)
 	retainedNodeWrite(t, filepath.Join(cwd, "node_modules/@vrooli/api-base/package.json"), `{"dependencies":{"nested":"*"},"peerDependencies":{"express":"*"}}`)
-	retainedNodeWrite(t, filepath.Join(cwd, "node_modules/@vrooli/api-base/node_modules/nested/package.json"), `{"dependencies":{"@vrooli/api-base":"*"}}`)
+	retainedNodeWrite(t, filepath.Join(cwd, "node_modules/@vrooli/api-base/node_modules/nested/package.json"), `{"main":false,"exports":{"./feature":"./feature.js"},"dependencies":{"@vrooli/api-base":"*"}}`)
 	retainedNodeWrite(t, filepath.Join(cwd, "node_modules/express/package.json"), `{}`)
 	if err := validateRetainedNodeRuntime(root, cwd, script); err != nil {
 		t.Fatal(err)
 	}
 }
+
 func TestRetainedNodeRuntimeRejectsIncompleteGraph(t *testing.T) {
 	for _, tc := range []struct {
 		name, manifest string
@@ -46,6 +49,7 @@ func TestRetainedNodeRuntimeRejectsIncompleteGraph(t *testing.T) {
 		{"missing peer", `{"dependencies":{},"peerDependencies":{"missing":"*"}}`, "package absent"},
 		{"traversal", `{"dependencies":{"../outside":"*"}}`, "unsupported"},
 		{"malformed", `{"dependencies":[]}`, "invalid"},
+		{"malformed main", `{"main":true,"dependencies":{}}`, "invalid retained Node package"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root, cwd, script := retainedNodeFixture(t)
@@ -57,6 +61,7 @@ func TestRetainedNodeRuntimeRejectsIncompleteGraph(t *testing.T) {
 		})
 	}
 }
+
 func TestRetainedNodeRuntimeNeverUsesOutsideFallback(t *testing.T) {
 	parent := t.TempDir()
 	root := filepath.Join(parent, "release")
@@ -70,6 +75,7 @@ func TestRetainedNodeRuntimeNeverUsesOutsideFallback(t *testing.T) {
 		t.Fatal("accepted ancestor/global package")
 	}
 }
+
 func TestRetainedNodeRuntimeRejectsEscapingLinks(t *testing.T) {
 	for _, kind := range []string{"package", "manifest", "script", "optional"} {
 		t.Run(kind, func(t *testing.T) {
@@ -97,7 +103,7 @@ func TestRetainedNodeRuntimeRejectsEscapingLinks(t *testing.T) {
 				link = script
 				target = filepath.Join(outside, "server.js")
 			}
-			if err := os.MkdirAll(filepath.Dir(link), 0700); err != nil {
+			if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.Symlink(target, link); err != nil {
@@ -109,6 +115,7 @@ func TestRetainedNodeRuntimeRejectsEscapingLinks(t *testing.T) {
 		})
 	}
 }
+
 func TestRetainedNodeRuntimeInternalSymlinkAndRequiredPeer(t *testing.T) {
 	root, cwd, script := retainedNodeFixture(t)
 	retainedNodeWrite(t, filepath.Join(cwd, "package.json"), `{"dependencies":{"dep":"*"}}`)
@@ -125,6 +132,7 @@ func TestRetainedNodeRuntimeInternalSymlinkAndRequiredPeer(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
 func TestRetainedNodeRuntimeOptionalAbsentAndEmptyGraph(t *testing.T) {
 	root, cwd, script := retainedNodeFixture(t)
 	retainedNodeWrite(t, filepath.Join(cwd, "package.json"), `{"dependencies":{},"optionalDependencies":{"absent":"*"}}`)
@@ -184,14 +192,14 @@ func TestRetainedNodeRuntimeOptionalPeerStillValidatesPresentPackage(t *testing.
 			root, cwd, script := retainedNodeFixture(t)
 			retainedNodeWrite(t, filepath.Join(cwd, "package.json"), `{"dependencies":{},"peerDependencies":{"dep":"*"},"peerDependenciesMeta":{"dep":{"optional":true}}}`)
 			path := filepath.Join(cwd, "node_modules/dep")
-			if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 				t.Fatal(err)
 			}
 			switch kind {
 			case "invalid-manifest":
 				retainedNodeWrite(t, filepath.Join(path, "package.json"), `{"dependencies":[]}`)
 			case "missing-manifest":
-				if err := os.MkdirAll(path, 0700); err != nil {
+				if err := os.MkdirAll(path, 0o700); err != nil {
 					t.Fatal(err)
 				}
 			case "missing-transitive":
@@ -291,7 +299,7 @@ func TestRetainedNodeRuntimeRejectsAncestorOptionalResolution(t *testing.T) {
 				case "js", "json", "node":
 					retainedNodeWrite(t, candidate+"."+layout, "external file")
 				case "broken-link":
-					if err := os.MkdirAll(filepath.Dir(candidate), 0700); err != nil {
+					if err := os.MkdirAll(filepath.Dir(candidate), 0o700); err != nil {
 						t.Fatal(err)
 					}
 					if err := os.Symlink(filepath.Join(parent, "missing"), candidate); err != nil {
@@ -413,7 +421,7 @@ func TestRetainedNodeRuntimePackageMainConfinement(t *testing.T) {
 				wantError = false
 			}
 			if link != "" {
-				if err := os.MkdirAll(filepath.Dir(link), 0700); err != nil {
+				if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
 					t.Fatal(err)
 				}
 				if err := os.Symlink(target, link); err != nil {

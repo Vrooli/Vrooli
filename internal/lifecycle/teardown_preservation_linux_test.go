@@ -3,7 +3,6 @@ package lifecycle
 import (
 	"context"
 	"fmt"
-	"github.com/vrooli/vrooli/internal/process"
 	"os"
 	"os/exec"
 	"strconv"
@@ -11,6 +10,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/vrooli/vrooli/internal/process"
 )
 
 func TestAgentManagerRestartPreservesDetachedExecutorTree(t *testing.T) {

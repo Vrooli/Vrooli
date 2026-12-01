@@ -4,9 +4,10 @@ package resources
 
 import (
 	"errors"
-	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"os"
 	"strconv"
+
+	"github.com/vrooli/vrooli/internal/hostreqkit"
 )
 
 func openRGBNativeOperatorPrincipal() (string, error) {

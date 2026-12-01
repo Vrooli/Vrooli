@@ -31,6 +31,7 @@ func configureOpenRGBNativeClaimSocket(ctx context.Context, c openRGBNativeCapsu
 	}
 	return configureOpenRGBNativeSocketAccess(ctx, c.Endpoint, c.OwnerPrincipal, account.Principal)
 }
+
 func configureOpenRGBNativeSocketAccess(ctx context.Context, path, ownerPrincipal, runtimePrincipal string) (os.FileInfo, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -108,6 +109,7 @@ func configureOpenRGBNativeSocketAccess(ctx context.Context, path, ownerPrincipa
 	}
 	return after, nil
 }
+
 func equalNativeCapsuleSocketACL(a, b *windows.ACL) bool {
 	if a == nil || b == nil || a.AceCount != b.AceCount {
 		return false

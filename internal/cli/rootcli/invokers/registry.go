@@ -58,6 +58,7 @@ func All() ([]Invoker, error) {
 		static("lighting/permission-apply", "scenarios/lighting-control/api/internal/setup/cli.go", cliinvoke.RuntimeLightingPermissionApply("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")),
 		static("lighting/permission-rollback", "scenarios/lighting-control/api/internal/setup/cli.go", cliinvoke.RuntimeLightingPermissionRollback("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")),
 		static("lighting-native/start", "internal/app/runtime/lighting_native.go", cliinvoke.ScenarioLifecycle("start", "lighting-control", false)),
+		static("lighting-native/ensure-started", "internal/lightingruntime/native_scenario.go", cliinvoke.ScenarioLifecycle("start", "lighting-control", false)),
 		static("lighting/prepare", "internal/app/runtime/lighting_native_prepare.go", cliinvoke.RuntimeLightingPrepare()),
 		static("lighting/status", "scenarios/lighting-control/api/internal/setup/cli.go", cliinvoke.RuntimeLightingStatus()),
 		static("lighting/disable", "scenarios/lighting-control/api/internal/setup/cli.go", cliinvoke.RuntimeLightingDisable()),

@@ -159,12 +159,12 @@ func (s Service) Restart(req RestartRequest) ([]LifecycleItemOutput, error) {
 
 func (s Service) Stop(req StopRequest) ([]LifecycleItemOutput, error) {
 	if lifecycle.InSandbox() {
-		if _, err := lifecycle.RunScenario(context.Background(), lifecycle.ScenarioRequest{Action: "stop", Name: req.Name}); err != nil {
+		if _, err := lifecycle.RunScenario(context.Background(), lifecycle.ScenarioRequest{Action: "stop", Name: req.Name, CustomPath: req.CustomPath}); err != nil {
 			return nil, err
 		}
 		return []LifecycleItemOutput{{Name: req.Name, Status: "stopped"}}, nil
 	}
-	if err := s.Runner.Stop(req.Name, lifecycle.StopOptions{}); err != nil {
+	if err := s.Runner.Stop(req.Name, lifecycle.StopOptions{CustomPath: req.CustomPath}); err != nil {
 		return nil, err
 	}
 	return []LifecycleItemOutput{{Name: req.Name, Status: "stopped"}}, nil

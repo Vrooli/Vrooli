@@ -41,8 +41,14 @@ type Recipe struct {
 	CanonicalYield     string                 `protobuf:"bytes,15,opt,name=canonical_yield,json=canonicalYield,proto3" json:"canonical_yield,omitempty"`
 	ServingUnit        string                 `protobuf:"bytes,16,opt,name=serving_unit,json=servingUnit,proto3" json:"serving_unit,omitempty"`
 	Ingredients        []*RecipeIngredient    `protobuf:"bytes,17,rep,name=ingredients,proto3" json:"ingredients,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	MealSlots          []string               `protobuf:"bytes,18,rep,name=meal_slots,json=mealSlots,proto3" json:"meal_slots,omitempty"`
+	// Workspace-local metadata independent of immutable recipe revisions.
+	Favorite      bool                 `protobuf:"varint,19,opt,name=favorite,proto3" json:"favorite,omitempty"`
+	AdaptedFrom   *RecipeOrigin        `protobuf:"bytes,20,opt,name=adapted_from,json=adaptedFrom,proto3" json:"adapted_from,omitempty"`
+	CuratedSource *CuratedRecipeSource `protobuf:"bytes,21,opt,name=curated_source,json=curatedSource,proto3" json:"curated_source,omitempty"`
+	Archived      bool                 `protobuf:"varint,22,opt,name=archived,proto3" json:"archived,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Recipe) Reset() {
@@ -194,21 +200,730 @@ func (x *Recipe) GetIngredients() []*RecipeIngredient {
 	return nil
 }
 
-type RecipeIngredient struct {
+func (x *Recipe) GetMealSlots() []string {
+	if x != nil {
+		return x.MealSlots
+	}
+	return nil
+}
+
+func (x *Recipe) GetFavorite() bool {
+	if x != nil {
+		return x.Favorite
+	}
+	return false
+}
+
+func (x *Recipe) GetAdaptedFrom() *RecipeOrigin {
+	if x != nil {
+		return x.AdaptedFrom
+	}
+	return nil
+}
+
+func (x *Recipe) GetCuratedSource() *CuratedRecipeSource {
+	if x != nil {
+		return x.CuratedSource
+	}
+	return nil
+}
+
+func (x *Recipe) GetArchived() bool {
+	if x != nil {
+		return x.Archived
+	}
+	return false
+}
+
+type RecipeOrigin struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Amount        string                 `protobuf:"bytes,3,opt,name=amount,proto3" json:"amount,omitempty"`
-	Unit          string                 `protobuf:"bytes,4,opt,name=unit,proto3" json:"unit,omitempty"`
-	Discrete      bool                   `protobuf:"varint,5,opt,name=discrete,proto3" json:"discrete,omitempty"`
-	Preparation   string                 `protobuf:"bytes,6,opt,name=preparation,proto3" json:"preparation,omitempty"`
+	RecipeId      string                 `protobuf:"bytes,1,opt,name=recipe_id,json=recipeId,proto3" json:"recipe_id,omitempty"`
+	Revision      int64                  `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
+func (x *RecipeOrigin) Reset() {
+	*x = RecipeOrigin{}
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecipeOrigin) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecipeOrigin) ProtoMessage() {}
+
+func (x *RecipeOrigin) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecipeOrigin.ProtoReflect.Descriptor instead.
+func (*RecipeOrigin) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *RecipeOrigin) GetRecipeId() string {
+	if x != nil {
+		return x.RecipeId
+	}
+	return ""
+}
+
+func (x *RecipeOrigin) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+type CuratedRecipeSource struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Revision      int64                  `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	Attribution   string                 `protobuf:"bytes,3,opt,name=attribution,proto3" json:"attribution,omitempty"`
+	Rights        string                 `protobuf:"bytes,4,opt,name=rights,proto3" json:"rights,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CuratedRecipeSource) Reset() {
+	*x = CuratedRecipeSource{}
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CuratedRecipeSource) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CuratedRecipeSource) ProtoMessage() {}
+
+func (x *CuratedRecipeSource) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CuratedRecipeSource.ProtoReflect.Descriptor instead.
+func (*CuratedRecipeSource) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *CuratedRecipeSource) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *CuratedRecipeSource) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+func (x *CuratedRecipeSource) GetAttribution() string {
+	if x != nil {
+		return x.Attribution
+	}
+	return ""
+}
+
+func (x *CuratedRecipeSource) GetRights() string {
+	if x != nil {
+		return x.Rights
+	}
+	return ""
+}
+
+type GetStarterRecipeRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId    string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	SourceKey      string                 `protobuf:"bytes,2,opt,name=source_key,json=sourceKey,proto3" json:"source_key,omitempty"`
+	SourceRevision int64                  `protobuf:"varint,3,opt,name=source_revision,json=sourceRevision,proto3" json:"source_revision,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *GetStarterRecipeRequest) Reset() {
+	*x = GetStarterRecipeRequest{}
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetStarterRecipeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetStarterRecipeRequest) ProtoMessage() {}
+
+func (x *GetStarterRecipeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetStarterRecipeRequest.ProtoReflect.Descriptor instead.
+func (*GetStarterRecipeRequest) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *GetStarterRecipeRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *GetStarterRecipeRequest) GetSourceKey() string {
+	if x != nil {
+		return x.SourceKey
+	}
+	return ""
+}
+
+func (x *GetStarterRecipeRequest) GetSourceRevision() int64 {
+	if x != nil {
+		return x.SourceRevision
+	}
+	return 0
+}
+
+type GetStarterRecipeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Recipe        *Recipe                `protobuf:"bytes,1,opt,name=recipe,proto3" json:"recipe,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetStarterRecipeResponse) Reset() {
+	*x = GetStarterRecipeResponse{}
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetStarterRecipeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetStarterRecipeResponse) ProtoMessage() {}
+
+func (x *GetStarterRecipeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetStarterRecipeResponse.ProtoReflect.Descriptor instead.
+func (*GetStarterRecipeResponse) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *GetStarterRecipeResponse) GetRecipe() *Recipe {
+	if x != nil {
+		return x.Recipe
+	}
+	return nil
+}
+
+type SaveStarterRecipeRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId    string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	SourceKey      string                 `protobuf:"bytes,2,opt,name=source_key,json=sourceKey,proto3" json:"source_key,omitempty"`
+	SourceRevision int64                  `protobuf:"varint,3,opt,name=source_revision,json=sourceRevision,proto3" json:"source_revision,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *SaveStarterRecipeRequest) Reset() {
+	*x = SaveStarterRecipeRequest{}
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveStarterRecipeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveStarterRecipeRequest) ProtoMessage() {}
+
+func (x *SaveStarterRecipeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveStarterRecipeRequest.ProtoReflect.Descriptor instead.
+func (*SaveStarterRecipeRequest) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *SaveStarterRecipeRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *SaveStarterRecipeRequest) GetSourceKey() string {
+	if x != nil {
+		return x.SourceKey
+	}
+	return ""
+}
+
+func (x *SaveStarterRecipeRequest) GetSourceRevision() int64 {
+	if x != nil {
+		return x.SourceRevision
+	}
+	return 0
+}
+
+type SaveStarterRecipeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Recipe        *Recipe                `protobuf:"bytes,1,opt,name=recipe,proto3" json:"recipe,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveStarterRecipeResponse) Reset() {
+	*x = SaveStarterRecipeResponse{}
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveStarterRecipeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveStarterRecipeResponse) ProtoMessage() {}
+
+func (x *SaveStarterRecipeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveStarterRecipeResponse.ProtoReflect.Descriptor instead.
+func (*SaveStarterRecipeResponse) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *SaveStarterRecipeResponse) GetRecipe() *Recipe {
+	if x != nil {
+		return x.Recipe
+	}
+	return nil
+}
+
+type SetRecipeFavoriteRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	Favorite      bool                   `protobuf:"varint,3,opt,name=favorite,proto3" json:"favorite,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetRecipeFavoriteRequest) Reset() {
+	*x = SetRecipeFavoriteRequest{}
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetRecipeFavoriteRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetRecipeFavoriteRequest) ProtoMessage() {}
+
+func (x *SetRecipeFavoriteRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetRecipeFavoriteRequest.ProtoReflect.Descriptor instead.
+func (*SetRecipeFavoriteRequest) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *SetRecipeFavoriteRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *SetRecipeFavoriteRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SetRecipeFavoriteRequest) GetFavorite() bool {
+	if x != nil {
+		return x.Favorite
+	}
+	return false
+}
+
+type SetRecipeFavoriteResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Favorite      bool                   `protobuf:"varint,1,opt,name=favorite,proto3" json:"favorite,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetRecipeFavoriteResponse) Reset() {
+	*x = SetRecipeFavoriteResponse{}
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetRecipeFavoriteResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetRecipeFavoriteResponse) ProtoMessage() {}
+
+func (x *SetRecipeFavoriteResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetRecipeFavoriteResponse.ProtoReflect.Descriptor instead.
+func (*SetRecipeFavoriteResponse) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *SetRecipeFavoriteResponse) GetFavorite() bool {
+	if x != nil {
+		return x.Favorite
+	}
+	return false
+}
+
+type SetRecipeArchivedRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId      string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Id               string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	ExpectedRevision int64                  `protobuf:"varint,3,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	Archived         bool                   `protobuf:"varint,4,opt,name=archived,proto3" json:"archived,omitempty"`
+	DraftUpdatedAt   *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=draft_updated_at,json=draftUpdatedAt,proto3" json:"draft_updated_at,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *SetRecipeArchivedRequest) Reset() {
+	*x = SetRecipeArchivedRequest{}
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetRecipeArchivedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetRecipeArchivedRequest) ProtoMessage() {}
+
+func (x *SetRecipeArchivedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetRecipeArchivedRequest.ProtoReflect.Descriptor instead.
+func (*SetRecipeArchivedRequest) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *SetRecipeArchivedRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *SetRecipeArchivedRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SetRecipeArchivedRequest) GetExpectedRevision() int64 {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return 0
+}
+
+func (x *SetRecipeArchivedRequest) GetArchived() bool {
+	if x != nil {
+		return x.Archived
+	}
+	return false
+}
+
+func (x *SetRecipeArchivedRequest) GetDraftUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.DraftUpdatedAt
+	}
+	return nil
+}
+
+type SetRecipeArchivedResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Recipe        *Recipe                `protobuf:"bytes,1,opt,name=recipe,proto3" json:"recipe,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetRecipeArchivedResponse) Reset() {
+	*x = SetRecipeArchivedResponse{}
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetRecipeArchivedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetRecipeArchivedResponse) ProtoMessage() {}
+
+func (x *SetRecipeArchivedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetRecipeArchivedResponse.ProtoReflect.Descriptor instead.
+func (*SetRecipeArchivedResponse) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *SetRecipeArchivedResponse) GetRecipe() *Recipe {
+	if x != nil {
+		return x.Recipe
+	}
+	return nil
+}
+
+type ForkRecipeDraftRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId    string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	SourceId       string                 `protobuf:"bytes,2,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"`
+	SourceRevision int64                  `protobuf:"varint,3,opt,name=source_revision,json=sourceRevision,proto3" json:"source_revision,omitempty"`
+	Name           string                 `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
+	IdempotencyKey string                 `protobuf:"bytes,5,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ForkRecipeDraftRequest) Reset() {
+	*x = ForkRecipeDraftRequest{}
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ForkRecipeDraftRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ForkRecipeDraftRequest) ProtoMessage() {}
+
+func (x *ForkRecipeDraftRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ForkRecipeDraftRequest.ProtoReflect.Descriptor instead.
+func (*ForkRecipeDraftRequest) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ForkRecipeDraftRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *ForkRecipeDraftRequest) GetSourceId() string {
+	if x != nil {
+		return x.SourceId
+	}
+	return ""
+}
+
+func (x *ForkRecipeDraftRequest) GetSourceRevision() int64 {
+	if x != nil {
+		return x.SourceRevision
+	}
+	return 0
+}
+
+func (x *ForkRecipeDraftRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ForkRecipeDraftRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+type ForkRecipeDraftResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Recipe        *Recipe                `protobuf:"bytes,1,opt,name=recipe,proto3" json:"recipe,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ForkRecipeDraftResponse) Reset() {
+	*x = ForkRecipeDraftResponse{}
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ForkRecipeDraftResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ForkRecipeDraftResponse) ProtoMessage() {}
+
+func (x *ForkRecipeDraftResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ForkRecipeDraftResponse.ProtoReflect.Descriptor instead.
+func (*ForkRecipeDraftResponse) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ForkRecipeDraftResponse) GetRecipe() *Recipe {
+	if x != nil {
+		return x.Recipe
+	}
+	return nil
+}
+
+type RecipeIngredient struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Id                string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name              string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Amount            string                 `protobuf:"bytes,3,opt,name=amount,proto3" json:"amount,omitempty"`
+	Unit              string                 `protobuf:"bytes,4,opt,name=unit,proto3" json:"unit,omitempty"`
+	Discrete          bool                   `protobuf:"varint,5,opt,name=discrete,proto3" json:"discrete,omitempty"`
+	Preparation       string                 `protobuf:"bytes,6,opt,name=preparation,proto3" json:"preparation,omitempty"`
+	CatalogRevisionId string                 `protobuf:"bytes,7,opt,name=catalog_revision_id,json=catalogRevisionId,proto3" json:"catalog_revision_id,omitempty"`
+	CatalogRevision   int64                  `protobuf:"varint,8,opt,name=catalog_revision,json=catalogRevision,proto3" json:"catalog_revision,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
 func (x *RecipeIngredient) Reset() {
 	*x = RecipeIngredient{}
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[1]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -220,7 +935,7 @@ func (x *RecipeIngredient) String() string {
 func (*RecipeIngredient) ProtoMessage() {}
 
 func (x *RecipeIngredient) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[1]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -233,7 +948,7 @@ func (x *RecipeIngredient) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecipeIngredient.ProtoReflect.Descriptor instead.
 func (*RecipeIngredient) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{1}
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RecipeIngredient) GetId() string {
@@ -278,6 +993,20 @@ func (x *RecipeIngredient) GetPreparation() string {
 	return ""
 }
 
+func (x *RecipeIngredient) GetCatalogRevisionId() string {
+	if x != nil {
+		return x.CatalogRevisionId
+	}
+	return ""
+}
+
+func (x *RecipeIngredient) GetCatalogRevision() int64 {
+	if x != nil {
+		return x.CatalogRevision
+	}
+	return 0
+}
+
 type RecipeMethod struct {
 	state                   protoimpl.MessageState `protogen:"open.v1"`
 	Id                      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -288,13 +1017,19 @@ type RecipeMethod struct {
 	RequiredCookware        []string               `protobuf:"bytes,6,rep,name=required_cookware,json=requiredCookware,proto3" json:"required_cookware,omitempty"`
 	RequiredTools           []string               `protobuf:"bytes,7,rep,name=required_tools,json=requiredTools,proto3" json:"required_tools,omitempty"`
 	RequiredDeviceFunctions []string               `protobuf:"bytes,8,rep,name=required_device_functions,json=requiredDeviceFunctions,proto3" json:"required_device_functions,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	Batchable               bool                   `protobuf:"varint,9,opt,name=batchable,proto3" json:"batchable,omitempty"`
+	ReheatMinutes           *int32                 `protobuf:"varint,10,opt,name=reheat_minutes,json=reheatMinutes,proto3,oneof" json:"reheat_minutes,omitempty"`
+	// Reviewed maximum servings in one run with the method's required equipment.
+	MaxBatchServings string `protobuf:"bytes,11,opt,name=max_batch_servings,json=maxBatchServings,proto3" json:"max_batch_servings,omitempty"`
+	// Exact source revisions and methods used to assemble this method.
+	Composition   *MealComposition `protobuf:"bytes,12,opt,name=composition,proto3" json:"composition,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RecipeMethod) Reset() {
 	*x = RecipeMethod{}
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[2]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -306,7 +1041,7 @@ func (x *RecipeMethod) String() string {
 func (*RecipeMethod) ProtoMessage() {}
 
 func (x *RecipeMethod) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[2]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -319,7 +1054,7 @@ func (x *RecipeMethod) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecipeMethod.ProtoReflect.Descriptor instead.
 func (*RecipeMethod) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{2}
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RecipeMethod) GetId() string {
@@ -378,22 +1113,191 @@ func (x *RecipeMethod) GetRequiredDeviceFunctions() []string {
 	return nil
 }
 
-type RecipeStep struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Instruction   string                 `protobuf:"bytes,2,opt,name=instruction,proto3" json:"instruction,omitempty"`
-	DependsOn     []string               `protobuf:"bytes,3,rep,name=depends_on,json=dependsOn,proto3" json:"depends_on,omitempty"`
-	Inputs        []string               `protobuf:"bytes,4,rep,name=inputs,proto3" json:"inputs,omitempty"`
-	Outputs       []string               `protobuf:"bytes,5,rep,name=outputs,proto3" json:"outputs,omitempty"`
-	Equipment     []string               `protobuf:"bytes,6,rep,name=equipment,proto3" json:"equipment,omitempty"`
-	Settings      []string               `protobuf:"bytes,7,rep,name=settings,proto3" json:"settings,omitempty"`
+func (x *RecipeMethod) GetBatchable() bool {
+	if x != nil {
+		return x.Batchable
+	}
+	return false
+}
+
+func (x *RecipeMethod) GetReheatMinutes() int32 {
+	if x != nil && x.ReheatMinutes != nil {
+		return *x.ReheatMinutes
+	}
+	return 0
+}
+
+func (x *RecipeMethod) GetMaxBatchServings() string {
+	if x != nil {
+		return x.MaxBatchServings
+	}
+	return ""
+}
+
+func (x *RecipeMethod) GetComposition() *MealComposition {
+	if x != nil {
+		return x.Composition
+	}
+	return nil
+}
+
+type MealComposition struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Family              string                 `protobuf:"bytes,1,opt,name=family,proto3" json:"family,omitempty"`
+	Choices             []*ComponentChoice     `protobuf:"bytes,2,rep,name=choices,proto3" json:"choices,omitempty"`
+	AssemblyInstruction string                 `protobuf:"bytes,3,opt,name=assembly_instruction,json=assemblyInstruction,proto3" json:"assembly_instruction,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *MealComposition) Reset() {
+	*x = MealComposition{}
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MealComposition) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MealComposition) ProtoMessage() {}
+
+func (x *MealComposition) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MealComposition.ProtoReflect.Descriptor instead.
+func (*MealComposition) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *MealComposition) GetFamily() string {
+	if x != nil {
+		return x.Family
+	}
+	return ""
+}
+
+func (x *MealComposition) GetChoices() []*ComponentChoice {
+	if x != nil {
+		return x.Choices
+	}
+	return nil
+}
+
+func (x *MealComposition) GetAssemblyInstruction() string {
+	if x != nil {
+		return x.AssemblyInstruction
+	}
+	return ""
+}
+
+type ComponentChoice struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Slot     string                 `protobuf:"bytes,1,opt,name=slot,proto3" json:"slot,omitempty"`
+	Source   *RecipeOrigin          `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	MethodId string                 `protobuf:"bytes,3,opt,name=method_id,json=methodId,proto3" json:"method_id,omitempty"`
+	// Servings of this component for the whole assembled recipe.
+	Servings      string `protobuf:"bytes,4,opt,name=servings,proto3" json:"servings,omitempty"`
+	SourceName    string `protobuf:"bytes,5,opt,name=source_name,json=sourceName,proto3" json:"source_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
+func (x *ComponentChoice) Reset() {
+	*x = ComponentChoice{}
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ComponentChoice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ComponentChoice) ProtoMessage() {}
+
+func (x *ComponentChoice) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ComponentChoice.ProtoReflect.Descriptor instead.
+func (*ComponentChoice) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ComponentChoice) GetSlot() string {
+	if x != nil {
+		return x.Slot
+	}
+	return ""
+}
+
+func (x *ComponentChoice) GetSource() *RecipeOrigin {
+	if x != nil {
+		return x.Source
+	}
+	return nil
+}
+
+func (x *ComponentChoice) GetMethodId() string {
+	if x != nil {
+		return x.MethodId
+	}
+	return ""
+}
+
+func (x *ComponentChoice) GetServings() string {
+	if x != nil {
+		return x.Servings
+	}
+	return ""
+}
+
+func (x *ComponentChoice) GetSourceName() string {
+	if x != nil {
+		return x.SourceName
+	}
+	return ""
+}
+
+type RecipeStep struct {
+	state          protoimpl.MessageState        `protogen:"open.v1"`
+	Id             string                        `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Instruction    string                        `protobuf:"bytes,2,opt,name=instruction,proto3" json:"instruction,omitempty"`
+	DependsOn      []string                      `protobuf:"bytes,3,rep,name=depends_on,json=dependsOn,proto3" json:"depends_on,omitempty"`
+	Inputs         []string                      `protobuf:"bytes,4,rep,name=inputs,proto3" json:"inputs,omitempty"`
+	Outputs        []string                      `protobuf:"bytes,5,rep,name=outputs,proto3" json:"outputs,omitempty"`
+	Equipment      []string                      `protobuf:"bytes,6,rep,name=equipment,proto3" json:"equipment,omitempty"`
+	Settings       []string                      `protobuf:"bytes,7,rep,name=settings,proto3" json:"settings,omitempty"`
+	ActiveMinutes  *int32                        `protobuf:"varint,8,opt,name=active_minutes,json=activeMinutes,proto3,oneof" json:"active_minutes,omitempty"`
+	PassiveMinutes *int32                        `protobuf:"varint,9,opt,name=passive_minutes,json=passiveMinutes,proto3,oneof" json:"passive_minutes,omitempty"`
+	Title          string                        `protobuf:"bytes,10,opt,name=title,proto3" json:"title,omitempty"`
+	Allocations    []*RecipeIngredientAllocation `protobuf:"bytes,11,rep,name=allocations,proto3" json:"allocations,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
 func (x *RecipeStep) Reset() {
 	*x = RecipeStep{}
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[3]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -405,7 +1309,7 @@ func (x *RecipeStep) String() string {
 func (*RecipeStep) ProtoMessage() {}
 
 func (x *RecipeStep) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[3]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -418,7 +1322,7 @@ func (x *RecipeStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecipeStep.ProtoReflect.Descriptor instead.
 func (*RecipeStep) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{3}
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RecipeStep) GetId() string {
@@ -470,6 +1374,86 @@ func (x *RecipeStep) GetSettings() []string {
 	return nil
 }
 
+func (x *RecipeStep) GetActiveMinutes() int32 {
+	if x != nil && x.ActiveMinutes != nil {
+		return *x.ActiveMinutes
+	}
+	return 0
+}
+
+func (x *RecipeStep) GetPassiveMinutes() int32 {
+	if x != nil && x.PassiveMinutes != nil {
+		return *x.PassiveMinutes
+	}
+	return 0
+}
+
+func (x *RecipeStep) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *RecipeStep) GetAllocations() []*RecipeIngredientAllocation {
+	if x != nil {
+		return x.Allocations
+	}
+	return nil
+}
+
+type RecipeIngredientAllocation struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	IngredientId  string                 `protobuf:"bytes,1,opt,name=ingredient_id,json=ingredientId,proto3" json:"ingredient_id,omitempty"`
+	Amount        string                 `protobuf:"bytes,2,opt,name=amount,proto3" json:"amount,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecipeIngredientAllocation) Reset() {
+	*x = RecipeIngredientAllocation{}
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecipeIngredientAllocation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecipeIngredientAllocation) ProtoMessage() {}
+
+func (x *RecipeIngredientAllocation) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecipeIngredientAllocation.ProtoReflect.Descriptor instead.
+func (*RecipeIngredientAllocation) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *RecipeIngredientAllocation) GetIngredientId() string {
+	if x != nil {
+		return x.IngredientId
+	}
+	return ""
+}
+
+func (x *RecipeIngredientAllocation) GetAmount() string {
+	if x != nil {
+		return x.Amount
+	}
+	return ""
+}
+
 type ListRecipesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -479,7 +1463,7 @@ type ListRecipesRequest struct {
 
 func (x *ListRecipesRequest) Reset() {
 	*x = ListRecipesRequest{}
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[4]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -491,7 +1475,7 @@ func (x *ListRecipesRequest) String() string {
 func (*ListRecipesRequest) ProtoMessage() {}
 
 func (x *ListRecipesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[4]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -504,7 +1488,7 @@ func (x *ListRecipesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRecipesRequest.ProtoReflect.Descriptor instead.
 func (*ListRecipesRequest) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{4}
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ListRecipesRequest) GetWorkspaceId() string {
@@ -523,7 +1507,7 @@ type ListRecipesResponse struct {
 
 func (x *ListRecipesResponse) Reset() {
 	*x = ListRecipesResponse{}
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[5]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -535,7 +1519,7 @@ func (x *ListRecipesResponse) String() string {
 func (*ListRecipesResponse) ProtoMessage() {}
 
 func (x *ListRecipesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[5]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -548,7 +1532,7 @@ func (x *ListRecipesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRecipesResponse.ProtoReflect.Descriptor instead.
 func (*ListRecipesResponse) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{5}
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListRecipesResponse) GetRecipes() []*Recipe {
@@ -574,13 +1558,18 @@ type CreateRecipeRequest struct {
 	CanonicalYield     string                 `protobuf:"bytes,12,opt,name=canonical_yield,json=canonicalYield,proto3" json:"canonical_yield,omitempty"`
 	ServingUnit        string                 `protobuf:"bytes,13,opt,name=serving_unit,json=servingUnit,proto3" json:"serving_unit,omitempty"`
 	Ingredients        []*RecipeIngredient    `protobuf:"bytes,14,rep,name=ingredients,proto3" json:"ingredients,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	MealSlots          []string               `protobuf:"bytes,15,rep,name=meal_slots,json=mealSlots,proto3" json:"meal_slots,omitempty"`
+	// Save an editable draft (revision zero) before the first canonical revision.
+	SaveDraft bool `protobuf:"varint,16,opt,name=save_draft,json=saveDraft,proto3" json:"save_draft,omitempty"`
+	// A composition creates an immutable recipe with server-derived ingredients and method.
+	Composition   *MealComposition `protobuf:"bytes,17,opt,name=composition,proto3" json:"composition,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateRecipeRequest) Reset() {
 	*x = CreateRecipeRequest{}
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[6]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -592,7 +1581,7 @@ func (x *CreateRecipeRequest) String() string {
 func (*CreateRecipeRequest) ProtoMessage() {}
 
 func (x *CreateRecipeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[6]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -605,7 +1594,7 @@ func (x *CreateRecipeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRecipeRequest.ProtoReflect.Descriptor instead.
 func (*CreateRecipeRequest) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{6}
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CreateRecipeRequest) GetName() string {
@@ -706,6 +1695,27 @@ func (x *CreateRecipeRequest) GetIngredients() []*RecipeIngredient {
 	return nil
 }
 
+func (x *CreateRecipeRequest) GetMealSlots() []string {
+	if x != nil {
+		return x.MealSlots
+	}
+	return nil
+}
+
+func (x *CreateRecipeRequest) GetSaveDraft() bool {
+	if x != nil {
+		return x.SaveDraft
+	}
+	return false
+}
+
+func (x *CreateRecipeRequest) GetComposition() *MealComposition {
+	if x != nil {
+		return x.Composition
+	}
+	return nil
+}
+
 type CreateRecipeResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Recipe        *Recipe                `protobuf:"bytes,1,opt,name=recipe,proto3" json:"recipe,omitempty"`
@@ -715,7 +1725,7 @@ type CreateRecipeResponse struct {
 
 func (x *CreateRecipeResponse) Reset() {
 	*x = CreateRecipeResponse{}
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[7]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -727,7 +1737,7 @@ func (x *CreateRecipeResponse) String() string {
 func (*CreateRecipeResponse) ProtoMessage() {}
 
 func (x *CreateRecipeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[7]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -740,7 +1750,7 @@ func (x *CreateRecipeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRecipeResponse.ProtoReflect.Descriptor instead.
 func (*CreateRecipeResponse) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{7}
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *CreateRecipeResponse) GetRecipe() *Recipe {
@@ -760,7 +1770,7 @@ type GetRecipeRequest struct {
 
 func (x *GetRecipeRequest) Reset() {
 	*x = GetRecipeRequest{}
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[8]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -772,7 +1782,7 @@ func (x *GetRecipeRequest) String() string {
 func (*GetRecipeRequest) ProtoMessage() {}
 
 func (x *GetRecipeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[8]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -785,7 +1795,7 @@ func (x *GetRecipeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRecipeRequest.ProtoReflect.Descriptor instead.
 func (*GetRecipeRequest) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{8}
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetRecipeRequest) GetWorkspaceId() string {
@@ -811,7 +1821,7 @@ type GetRecipeResponse struct {
 
 func (x *GetRecipeResponse) Reset() {
 	*x = GetRecipeResponse{}
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[9]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -823,7 +1833,7 @@ func (x *GetRecipeResponse) String() string {
 func (*GetRecipeResponse) ProtoMessage() {}
 
 func (x *GetRecipeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[9]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -836,7 +1846,7 @@ func (x *GetRecipeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRecipeResponse.ProtoReflect.Descriptor instead.
 func (*GetRecipeResponse) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{9}
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GetRecipeResponse) GetRecipe() *Recipe {
@@ -857,7 +1867,7 @@ type GetRecipeRevisionRequest struct {
 
 func (x *GetRecipeRevisionRequest) Reset() {
 	*x = GetRecipeRevisionRequest{}
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[10]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -869,7 +1879,7 @@ func (x *GetRecipeRevisionRequest) String() string {
 func (*GetRecipeRevisionRequest) ProtoMessage() {}
 
 func (x *GetRecipeRevisionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[10]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -882,7 +1892,7 @@ func (x *GetRecipeRevisionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRecipeRevisionRequest.ProtoReflect.Descriptor instead.
 func (*GetRecipeRevisionRequest) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{10}
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetRecipeRevisionRequest) GetWorkspaceId() string {
@@ -915,7 +1925,7 @@ type GetRecipeRevisionResponse struct {
 
 func (x *GetRecipeRevisionResponse) Reset() {
 	*x = GetRecipeRevisionResponse{}
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[11]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -927,7 +1937,7 @@ func (x *GetRecipeRevisionResponse) String() string {
 func (*GetRecipeRevisionResponse) ProtoMessage() {}
 
 func (x *GetRecipeRevisionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[11]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -940,7 +1950,7 @@ func (x *GetRecipeRevisionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRecipeRevisionResponse.ProtoReflect.Descriptor instead.
 func (*GetRecipeRevisionResponse) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{11}
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *GetRecipeRevisionResponse) GetRecipe() *Recipe {
@@ -968,13 +1978,18 @@ type UpdateRecipeRequest struct {
 	CanonicalYield     string                 `protobuf:"bytes,14,opt,name=canonical_yield,json=canonicalYield,proto3" json:"canonical_yield,omitempty"`
 	ServingUnit        string                 `protobuf:"bytes,15,opt,name=serving_unit,json=servingUnit,proto3" json:"serving_unit,omitempty"`
 	Ingredients        []*RecipeIngredient    `protobuf:"bytes,16,rep,name=ingredients,proto3" json:"ingredients,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	MealSlots          *MealSlotSelection     `protobuf:"bytes,17,opt,name=meal_slots,json=mealSlots,proto3" json:"meal_slots,omitempty"`
+	// Required optimistic concurrency token when editing an unpublished draft.
+	DraftUpdatedAt *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=draft_updated_at,json=draftUpdatedAt,proto3" json:"draft_updated_at,omitempty"`
+	// Save the reviewed draft as the first immutable, canonical revision.
+	PublishDraft  bool `protobuf:"varint,19,opt,name=publish_draft,json=publishDraft,proto3" json:"publish_draft,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateRecipeRequest) Reset() {
 	*x = UpdateRecipeRequest{}
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[12]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -986,7 +2001,7 @@ func (x *UpdateRecipeRequest) String() string {
 func (*UpdateRecipeRequest) ProtoMessage() {}
 
 func (x *UpdateRecipeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[12]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -999,7 +2014,7 @@ func (x *UpdateRecipeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRecipeRequest.ProtoReflect.Descriptor instead.
 func (*UpdateRecipeRequest) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{12}
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *UpdateRecipeRequest) GetWorkspaceId() string {
@@ -1114,6 +2129,71 @@ func (x *UpdateRecipeRequest) GetIngredients() []*RecipeIngredient {
 	return nil
 }
 
+func (x *UpdateRecipeRequest) GetMealSlots() *MealSlotSelection {
+	if x != nil {
+		return x.MealSlots
+	}
+	return nil
+}
+
+func (x *UpdateRecipeRequest) GetDraftUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.DraftUpdatedAt
+	}
+	return nil
+}
+
+func (x *UpdateRecipeRequest) GetPublishDraft() bool {
+	if x != nil {
+		return x.PublishDraft
+	}
+	return false
+}
+
+type MealSlotSelection struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Values        []string               `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MealSlotSelection) Reset() {
+	*x = MealSlotSelection{}
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MealSlotSelection) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MealSlotSelection) ProtoMessage() {}
+
+func (x *MealSlotSelection) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MealSlotSelection.ProtoReflect.Descriptor instead.
+func (*MealSlotSelection) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *MealSlotSelection) GetValues() []string {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
 type UpdateRecipeResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Recipe        *Recipe                `protobuf:"bytes,1,opt,name=recipe,proto3" json:"recipe,omitempty"`
@@ -1123,7 +2203,7 @@ type UpdateRecipeResponse struct {
 
 func (x *UpdateRecipeResponse) Reset() {
 	*x = UpdateRecipeResponse{}
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[13]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1135,7 +2215,7 @@ func (x *UpdateRecipeResponse) String() string {
 func (*UpdateRecipeResponse) ProtoMessage() {}
 
 func (x *UpdateRecipeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[13]
+	mi := &file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1148,7 +2228,7 @@ func (x *UpdateRecipeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRecipeResponse.ProtoReflect.Descriptor instead.
 func (*UpdateRecipeResponse) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{13}
+	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *UpdateRecipeResponse) GetRecipe() *Recipe {
@@ -1162,7 +2242,7 @@ var File_nutrition_planner_v1_recipe_recipe_proto protoreflect.FileDescriptor
 
 const file_nutrition_planner_v1_recipe_recipe_proto_rawDesc = "" +
 	"\n" +
-	"(nutrition-planner/v1/recipe/recipe.proto\x12\"vrooli.nutrition_planner.v1.recipe\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbe\x06\n" +
+	"(nutrition-planner/v1/recipe/recipe.proto\x12\"vrooli.nutrition_planner.v1.recipe\x1a\x1fgoogle/protobuf/timestamp.proto\"\xca\b\n" +
 	"\x06Recipe\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\x03R\brevision\x12\x12\n" +
@@ -1185,17 +2265,69 @@ const file_nutrition_planner_v1_recipe_recipe_proto_rawDesc = "" +
 	"\x11allergen_evidence\x18\x0e \x03(\v2@.vrooli.nutrition_planner.v1.recipe.Recipe.AllergenEvidenceEntryR\x10allergenEvidence\x12'\n" +
 	"\x0fcanonical_yield\x18\x0f \x01(\tR\x0ecanonicalYield\x12!\n" +
 	"\fserving_unit\x18\x10 \x01(\tR\vservingUnit\x12V\n" +
-	"\vingredients\x18\x11 \x03(\v24.vrooli.nutrition_planner.v1.recipe.RecipeIngredientR\vingredients\x1aC\n" +
+	"\vingredients\x18\x11 \x03(\v24.vrooli.nutrition_planner.v1.recipe.RecipeIngredientR\vingredients\x12\x1d\n" +
+	"\n" +
+	"meal_slots\x18\x12 \x03(\tR\tmealSlots\x12\x1a\n" +
+	"\bfavorite\x18\x13 \x01(\bR\bfavorite\x12S\n" +
+	"\fadapted_from\x18\x14 \x01(\v20.vrooli.nutrition_planner.v1.recipe.RecipeOriginR\vadaptedFrom\x12^\n" +
+	"\x0ecurated_source\x18\x15 \x01(\v27.vrooli.nutrition_planner.v1.recipe.CuratedRecipeSourceR\rcuratedSource\x12\x1a\n" +
+	"\barchived\x18\x16 \x01(\bR\barchived\x1aC\n" +
 	"\x15AllergenEvidenceEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa0\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"G\n" +
+	"\fRecipeOrigin\x12\x1b\n" +
+	"\trecipe_id\x18\x01 \x01(\tR\brecipeId\x12\x1a\n" +
+	"\brevision\x18\x02 \x01(\x03R\brevision\"}\n" +
+	"\x13CuratedRecipeSource\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x1a\n" +
+	"\brevision\x18\x02 \x01(\x03R\brevision\x12 \n" +
+	"\vattribution\x18\x03 \x01(\tR\vattribution\x12\x16\n" +
+	"\x06rights\x18\x04 \x01(\tR\x06rights\"\x84\x01\n" +
+	"\x17GetStarterRecipeRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
+	"\n" +
+	"source_key\x18\x02 \x01(\tR\tsourceKey\x12'\n" +
+	"\x0fsource_revision\x18\x03 \x01(\x03R\x0esourceRevision\"^\n" +
+	"\x18GetStarterRecipeResponse\x12B\n" +
+	"\x06recipe\x18\x01 \x01(\v2*.vrooli.nutrition_planner.v1.recipe.RecipeR\x06recipe\"\x85\x01\n" +
+	"\x18SaveStarterRecipeRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
+	"\n" +
+	"source_key\x18\x02 \x01(\tR\tsourceKey\x12'\n" +
+	"\x0fsource_revision\x18\x03 \x01(\x03R\x0esourceRevision\"_\n" +
+	"\x19SaveStarterRecipeResponse\x12B\n" +
+	"\x06recipe\x18\x01 \x01(\v2*.vrooli.nutrition_planner.v1.recipe.RecipeR\x06recipe\"i\n" +
+	"\x18SetRecipeFavoriteRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\x1a\n" +
+	"\bfavorite\x18\x03 \x01(\bR\bfavorite\"7\n" +
+	"\x19SetRecipeFavoriteResponse\x12\x1a\n" +
+	"\bfavorite\x18\x01 \x01(\bR\bfavorite\"\xdc\x01\n" +
+	"\x18SetRecipeArchivedRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12+\n" +
+	"\x11expected_revision\x18\x03 \x01(\x03R\x10expectedRevision\x12\x1a\n" +
+	"\barchived\x18\x04 \x01(\bR\barchived\x12D\n" +
+	"\x10draft_updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x0edraftUpdatedAt\"_\n" +
+	"\x19SetRecipeArchivedResponse\x12B\n" +
+	"\x06recipe\x18\x01 \x01(\v2*.vrooli.nutrition_planner.v1.recipe.RecipeR\x06recipe\"\xbe\x01\n" +
+	"\x16ForkRecipeDraftRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1b\n" +
+	"\tsource_id\x18\x02 \x01(\tR\bsourceId\x12'\n" +
+	"\x0fsource_revision\x18\x03 \x01(\x03R\x0esourceRevision\x12\x12\n" +
+	"\x04name\x18\x04 \x01(\tR\x04name\x12'\n" +
+	"\x0fidempotency_key\x18\x05 \x01(\tR\x0eidempotencyKey\"]\n" +
+	"\x17ForkRecipeDraftResponse\x12B\n" +
+	"\x06recipe\x18\x01 \x01(\v2*.vrooli.nutrition_planner.v1.recipe.RecipeR\x06recipe\"\xfb\x01\n" +
 	"\x10RecipeIngredient\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
 	"\x06amount\x18\x03 \x01(\tR\x06amount\x12\x12\n" +
 	"\x04unit\x18\x04 \x01(\tR\x04unit\x12\x1a\n" +
 	"\bdiscrete\x18\x05 \x01(\bR\bdiscrete\x12 \n" +
-	"\vpreparation\x18\x06 \x01(\tR\vpreparation\"\xe4\x02\n" +
+	"\vpreparation\x18\x06 \x01(\tR\vpreparation\x12.\n" +
+	"\x13catalog_revision_id\x18\a \x01(\tR\x11catalogRevisionId\x12)\n" +
+	"\x10catalog_revision\x18\b \x01(\x03R\x0fcatalogRevision\"\xc6\x04\n" +
 	"\fRecipeMethod\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12D\n" +
@@ -1204,7 +2336,24 @@ const file_nutrition_planner_v1_recipe_recipe_proto_rawDesc = "" +
 	"\x13required_appliances\x18\x05 \x03(\tR\x12requiredAppliances\x12+\n" +
 	"\x11required_cookware\x18\x06 \x03(\tR\x10requiredCookware\x12%\n" +
 	"\x0erequired_tools\x18\a \x03(\tR\rrequiredTools\x12:\n" +
-	"\x19required_device_functions\x18\b \x03(\tR\x17requiredDeviceFunctions\"\xc9\x01\n" +
+	"\x19required_device_functions\x18\b \x03(\tR\x17requiredDeviceFunctions\x12\x1c\n" +
+	"\tbatchable\x18\t \x01(\bR\tbatchable\x12*\n" +
+	"\x0ereheat_minutes\x18\n" +
+	" \x01(\x05H\x00R\rreheatMinutes\x88\x01\x01\x12,\n" +
+	"\x12max_batch_servings\x18\v \x01(\tR\x10maxBatchServings\x12U\n" +
+	"\vcomposition\x18\f \x01(\v23.vrooli.nutrition_planner.v1.recipe.MealCompositionR\vcompositionB\x11\n" +
+	"\x0f_reheat_minutes\"\xab\x01\n" +
+	"\x0fMealComposition\x12\x16\n" +
+	"\x06family\x18\x01 \x01(\tR\x06family\x12M\n" +
+	"\achoices\x18\x02 \x03(\v23.vrooli.nutrition_planner.v1.recipe.ComponentChoiceR\achoices\x121\n" +
+	"\x14assembly_instruction\x18\x03 \x01(\tR\x13assemblyInstruction\"\xc9\x01\n" +
+	"\x0fComponentChoice\x12\x12\n" +
+	"\x04slot\x18\x01 \x01(\tR\x04slot\x12H\n" +
+	"\x06source\x18\x02 \x01(\v20.vrooli.nutrition_planner.v1.recipe.RecipeOriginR\x06source\x12\x1b\n" +
+	"\tmethod_id\x18\x03 \x01(\tR\bmethodId\x12\x1a\n" +
+	"\bservings\x18\x04 \x01(\tR\bservings\x12\x1f\n" +
+	"\vsource_name\x18\x05 \x01(\tR\n" +
+	"sourceName\"\xc2\x03\n" +
 	"\n" +
 	"RecipeStep\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12 \n" +
@@ -1214,11 +2363,21 @@ const file_nutrition_planner_v1_recipe_recipe_proto_rawDesc = "" +
 	"\x06inputs\x18\x04 \x03(\tR\x06inputs\x12\x18\n" +
 	"\aoutputs\x18\x05 \x03(\tR\aoutputs\x12\x1c\n" +
 	"\tequipment\x18\x06 \x03(\tR\tequipment\x12\x1a\n" +
-	"\bsettings\x18\a \x03(\tR\bsettings\"7\n" +
+	"\bsettings\x18\a \x03(\tR\bsettings\x12*\n" +
+	"\x0eactive_minutes\x18\b \x01(\x05H\x00R\ractiveMinutes\x88\x01\x01\x12,\n" +
+	"\x0fpassive_minutes\x18\t \x01(\x05H\x01R\x0epassiveMinutes\x88\x01\x01\x12\x14\n" +
+	"\x05title\x18\n" +
+	" \x01(\tR\x05title\x12`\n" +
+	"\vallocations\x18\v \x03(\v2>.vrooli.nutrition_planner.v1.recipe.RecipeIngredientAllocationR\vallocationsB\x11\n" +
+	"\x0f_active_minutesB\x12\n" +
+	"\x10_passive_minutes\"Y\n" +
+	"\x1aRecipeIngredientAllocation\x12#\n" +
+	"\ringredient_id\x18\x01 \x01(\tR\fingredientId\x12\x16\n" +
+	"\x06amount\x18\x02 \x01(\tR\x06amount\"7\n" +
 	"\x12ListRecipesRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"[\n" +
 	"\x13ListRecipesResponse\x12D\n" +
-	"\arecipes\x18\x01 \x03(\v2*.vrooli.nutrition_planner.v1.recipe.RecipeR\arecipes\"\xea\x05\n" +
+	"\arecipes\x18\x01 \x03(\v2*.vrooli.nutrition_planner.v1.recipe.RecipeR\arecipes\"\xff\x06\n" +
 	"\x13CreateRecipeRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05notes\x18\x02 \x01(\tR\x05notes\x12\x1d\n" +
@@ -1236,7 +2395,12 @@ const file_nutrition_planner_v1_recipe_recipe_proto_rawDesc = "" +
 	"\x11allergen_evidence\x18\v \x03(\v2M.vrooli.nutrition_planner.v1.recipe.CreateRecipeRequest.AllergenEvidenceEntryR\x10allergenEvidence\x12'\n" +
 	"\x0fcanonical_yield\x18\f \x01(\tR\x0ecanonicalYield\x12!\n" +
 	"\fserving_unit\x18\r \x01(\tR\vservingUnit\x12V\n" +
-	"\vingredients\x18\x0e \x03(\v24.vrooli.nutrition_planner.v1.recipe.RecipeIngredientR\vingredients\x1aC\n" +
+	"\vingredients\x18\x0e \x03(\v24.vrooli.nutrition_planner.v1.recipe.RecipeIngredientR\vingredients\x12\x1d\n" +
+	"\n" +
+	"meal_slots\x18\x0f \x03(\tR\tmealSlots\x12\x1d\n" +
+	"\n" +
+	"save_draft\x18\x10 \x01(\bR\tsaveDraft\x12U\n" +
+	"\vcomposition\x18\x11 \x01(\v23.vrooli.nutrition_planner.v1.recipe.MealCompositionR\vcomposition\x1aC\n" +
 	"\x15AllergenEvidenceEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"Z\n" +
@@ -1252,7 +2416,7 @@ const file_nutrition_planner_v1_recipe_recipe_proto_rawDesc = "" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x1a\n" +
 	"\brevision\x18\x03 \x01(\x03R\brevision\"_\n" +
 	"\x19GetRecipeRevisionResponse\x12B\n" +
-	"\x06recipe\x18\x01 \x01(\v2*.vrooli.nutrition_planner.v1.recipe.RecipeR\x06recipe\"\xa7\x06\n" +
+	"\x06recipe\x18\x01 \x01(\v2*.vrooli.nutrition_planner.v1.recipe.RecipeR\x06recipe\"\xe8\a\n" +
 	"\x13UpdateRecipeRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12+\n" +
@@ -1272,18 +2436,29 @@ const file_nutrition_planner_v1_recipe_recipe_proto_rawDesc = "" +
 	"\x11allergen_evidence\x18\r \x03(\v2M.vrooli.nutrition_planner.v1.recipe.UpdateRecipeRequest.AllergenEvidenceEntryR\x10allergenEvidence\x12'\n" +
 	"\x0fcanonical_yield\x18\x0e \x01(\tR\x0ecanonicalYield\x12!\n" +
 	"\fserving_unit\x18\x0f \x01(\tR\vservingUnit\x12V\n" +
-	"\vingredients\x18\x10 \x03(\v24.vrooli.nutrition_planner.v1.recipe.RecipeIngredientR\vingredients\x1aC\n" +
+	"\vingredients\x18\x10 \x03(\v24.vrooli.nutrition_planner.v1.recipe.RecipeIngredientR\vingredients\x12T\n" +
+	"\n" +
+	"meal_slots\x18\x11 \x01(\v25.vrooli.nutrition_planner.v1.recipe.MealSlotSelectionR\tmealSlots\x12D\n" +
+	"\x10draft_updated_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\x0edraftUpdatedAt\x12#\n" +
+	"\rpublish_draft\x18\x13 \x01(\bR\fpublishDraft\x1aC\n" +
 	"\x15AllergenEvidenceEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"Z\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"+\n" +
+	"\x11MealSlotSelection\x12\x16\n" +
+	"\x06values\x18\x01 \x03(\tR\x06values\"Z\n" +
 	"\x14UpdateRecipeResponse\x12B\n" +
-	"\x06recipe\x18\x01 \x01(\v2*.vrooli.nutrition_planner.v1.recipe.RecipeR\x06recipe2\xa4\x05\n" +
+	"\x06recipe\x18\x01 \x01(\v2*.vrooli.nutrition_planner.v1.recipe.RecipeR\x06recipe2\x84\v\n" +
 	"\rRecipeService\x12~\n" +
 	"\vListRecipes\x126.vrooli.nutrition_planner.v1.recipe.ListRecipesRequest\x1a7.vrooli.nutrition_planner.v1.recipe.ListRecipesResponse\x12\x81\x01\n" +
 	"\fCreateRecipe\x127.vrooli.nutrition_planner.v1.recipe.CreateRecipeRequest\x1a8.vrooli.nutrition_planner.v1.recipe.CreateRecipeResponse\x12x\n" +
 	"\tGetRecipe\x124.vrooli.nutrition_planner.v1.recipe.GetRecipeRequest\x1a5.vrooli.nutrition_planner.v1.recipe.GetRecipeResponse\x12\x90\x01\n" +
 	"\x11GetRecipeRevision\x12<.vrooli.nutrition_planner.v1.recipe.GetRecipeRevisionRequest\x1a=.vrooli.nutrition_planner.v1.recipe.GetRecipeRevisionResponse\x12\x81\x01\n" +
-	"\fUpdateRecipe\x127.vrooli.nutrition_planner.v1.recipe.UpdateRecipeRequest\x1a8.vrooli.nutrition_planner.v1.recipe.UpdateRecipeResponseBVZTgithub.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/recipe;recipe_v1b\x06proto3"
+	"\fUpdateRecipe\x127.vrooli.nutrition_planner.v1.recipe.UpdateRecipeRequest\x1a8.vrooli.nutrition_planner.v1.recipe.UpdateRecipeResponse\x12\x90\x01\n" +
+	"\x11SetRecipeFavorite\x12<.vrooli.nutrition_planner.v1.recipe.SetRecipeFavoriteRequest\x1a=.vrooli.nutrition_planner.v1.recipe.SetRecipeFavoriteResponse\x12\x90\x01\n" +
+	"\x11SetRecipeArchived\x12<.vrooli.nutrition_planner.v1.recipe.SetRecipeArchivedRequest\x1a=.vrooli.nutrition_planner.v1.recipe.SetRecipeArchivedResponse\x12\x8a\x01\n" +
+	"\x0fForkRecipeDraft\x12:.vrooli.nutrition_planner.v1.recipe.ForkRecipeDraftRequest\x1a;.vrooli.nutrition_planner.v1.recipe.ForkRecipeDraftResponse\x12\x92\x01\n" +
+	"\x10GetStarterRecipe\x12;.vrooli.nutrition_planner.v1.recipe.GetStarterRecipeRequest\x1a<.vrooli.nutrition_planner.v1.recipe.GetStarterRecipeResponse\"\x03\x90\x02\x01\x12\x95\x01\n" +
+	"\x11SaveStarterRecipe\x12<.vrooli.nutrition_planner.v1.recipe.SaveStarterRecipeRequest\x1a=.vrooli.nutrition_planner.v1.recipe.SaveStarterRecipeResponse\"\x03\x90\x02\x02BVZTgithub.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/recipe;recipe_v1b\x06proto3"
 
 var (
 	file_nutrition_planner_v1_recipe_recipe_proto_rawDescOnce sync.Once
@@ -1297,60 +2472,100 @@ func file_nutrition_planner_v1_recipe_recipe_proto_rawDescGZIP() []byte {
 	return file_nutrition_planner_v1_recipe_recipe_proto_rawDescData
 }
 
-var file_nutrition_planner_v1_recipe_recipe_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_nutrition_planner_v1_recipe_recipe_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_nutrition_planner_v1_recipe_recipe_proto_goTypes = []any{
-	(*Recipe)(nil),                    // 0: vrooli.nutrition_planner.v1.recipe.Recipe
-	(*RecipeIngredient)(nil),          // 1: vrooli.nutrition_planner.v1.recipe.RecipeIngredient
-	(*RecipeMethod)(nil),              // 2: vrooli.nutrition_planner.v1.recipe.RecipeMethod
-	(*RecipeStep)(nil),                // 3: vrooli.nutrition_planner.v1.recipe.RecipeStep
-	(*ListRecipesRequest)(nil),        // 4: vrooli.nutrition_planner.v1.recipe.ListRecipesRequest
-	(*ListRecipesResponse)(nil),       // 5: vrooli.nutrition_planner.v1.recipe.ListRecipesResponse
-	(*CreateRecipeRequest)(nil),       // 6: vrooli.nutrition_planner.v1.recipe.CreateRecipeRequest
-	(*CreateRecipeResponse)(nil),      // 7: vrooli.nutrition_planner.v1.recipe.CreateRecipeResponse
-	(*GetRecipeRequest)(nil),          // 8: vrooli.nutrition_planner.v1.recipe.GetRecipeRequest
-	(*GetRecipeResponse)(nil),         // 9: vrooli.nutrition_planner.v1.recipe.GetRecipeResponse
-	(*GetRecipeRevisionRequest)(nil),  // 10: vrooli.nutrition_planner.v1.recipe.GetRecipeRevisionRequest
-	(*GetRecipeRevisionResponse)(nil), // 11: vrooli.nutrition_planner.v1.recipe.GetRecipeRevisionResponse
-	(*UpdateRecipeRequest)(nil),       // 12: vrooli.nutrition_planner.v1.recipe.UpdateRecipeRequest
-	(*UpdateRecipeResponse)(nil),      // 13: vrooli.nutrition_planner.v1.recipe.UpdateRecipeResponse
-	nil,                               // 14: vrooli.nutrition_planner.v1.recipe.Recipe.AllergenEvidenceEntry
-	nil,                               // 15: vrooli.nutrition_planner.v1.recipe.CreateRecipeRequest.AllergenEvidenceEntry
-	nil,                               // 16: vrooli.nutrition_planner.v1.recipe.UpdateRecipeRequest.AllergenEvidenceEntry
-	(*timestamppb.Timestamp)(nil),     // 17: google.protobuf.Timestamp
+	(*Recipe)(nil),                     // 0: vrooli.nutrition_planner.v1.recipe.Recipe
+	(*RecipeOrigin)(nil),               // 1: vrooli.nutrition_planner.v1.recipe.RecipeOrigin
+	(*CuratedRecipeSource)(nil),        // 2: vrooli.nutrition_planner.v1.recipe.CuratedRecipeSource
+	(*GetStarterRecipeRequest)(nil),    // 3: vrooli.nutrition_planner.v1.recipe.GetStarterRecipeRequest
+	(*GetStarterRecipeResponse)(nil),   // 4: vrooli.nutrition_planner.v1.recipe.GetStarterRecipeResponse
+	(*SaveStarterRecipeRequest)(nil),   // 5: vrooli.nutrition_planner.v1.recipe.SaveStarterRecipeRequest
+	(*SaveStarterRecipeResponse)(nil),  // 6: vrooli.nutrition_planner.v1.recipe.SaveStarterRecipeResponse
+	(*SetRecipeFavoriteRequest)(nil),   // 7: vrooli.nutrition_planner.v1.recipe.SetRecipeFavoriteRequest
+	(*SetRecipeFavoriteResponse)(nil),  // 8: vrooli.nutrition_planner.v1.recipe.SetRecipeFavoriteResponse
+	(*SetRecipeArchivedRequest)(nil),   // 9: vrooli.nutrition_planner.v1.recipe.SetRecipeArchivedRequest
+	(*SetRecipeArchivedResponse)(nil),  // 10: vrooli.nutrition_planner.v1.recipe.SetRecipeArchivedResponse
+	(*ForkRecipeDraftRequest)(nil),     // 11: vrooli.nutrition_planner.v1.recipe.ForkRecipeDraftRequest
+	(*ForkRecipeDraftResponse)(nil),    // 12: vrooli.nutrition_planner.v1.recipe.ForkRecipeDraftResponse
+	(*RecipeIngredient)(nil),           // 13: vrooli.nutrition_planner.v1.recipe.RecipeIngredient
+	(*RecipeMethod)(nil),               // 14: vrooli.nutrition_planner.v1.recipe.RecipeMethod
+	(*MealComposition)(nil),            // 15: vrooli.nutrition_planner.v1.recipe.MealComposition
+	(*ComponentChoice)(nil),            // 16: vrooli.nutrition_planner.v1.recipe.ComponentChoice
+	(*RecipeStep)(nil),                 // 17: vrooli.nutrition_planner.v1.recipe.RecipeStep
+	(*RecipeIngredientAllocation)(nil), // 18: vrooli.nutrition_planner.v1.recipe.RecipeIngredientAllocation
+	(*ListRecipesRequest)(nil),         // 19: vrooli.nutrition_planner.v1.recipe.ListRecipesRequest
+	(*ListRecipesResponse)(nil),        // 20: vrooli.nutrition_planner.v1.recipe.ListRecipesResponse
+	(*CreateRecipeRequest)(nil),        // 21: vrooli.nutrition_planner.v1.recipe.CreateRecipeRequest
+	(*CreateRecipeResponse)(nil),       // 22: vrooli.nutrition_planner.v1.recipe.CreateRecipeResponse
+	(*GetRecipeRequest)(nil),           // 23: vrooli.nutrition_planner.v1.recipe.GetRecipeRequest
+	(*GetRecipeResponse)(nil),          // 24: vrooli.nutrition_planner.v1.recipe.GetRecipeResponse
+	(*GetRecipeRevisionRequest)(nil),   // 25: vrooli.nutrition_planner.v1.recipe.GetRecipeRevisionRequest
+	(*GetRecipeRevisionResponse)(nil),  // 26: vrooli.nutrition_planner.v1.recipe.GetRecipeRevisionResponse
+	(*UpdateRecipeRequest)(nil),        // 27: vrooli.nutrition_planner.v1.recipe.UpdateRecipeRequest
+	(*MealSlotSelection)(nil),          // 28: vrooli.nutrition_planner.v1.recipe.MealSlotSelection
+	(*UpdateRecipeResponse)(nil),       // 29: vrooli.nutrition_planner.v1.recipe.UpdateRecipeResponse
+	nil,                                // 30: vrooli.nutrition_planner.v1.recipe.Recipe.AllergenEvidenceEntry
+	nil,                                // 31: vrooli.nutrition_planner.v1.recipe.CreateRecipeRequest.AllergenEvidenceEntry
+	nil,                                // 32: vrooli.nutrition_planner.v1.recipe.UpdateRecipeRequest.AllergenEvidenceEntry
+	(*timestamppb.Timestamp)(nil),      // 33: google.protobuf.Timestamp
 }
 var file_nutrition_planner_v1_recipe_recipe_proto_depIdxs = []int32{
-	17, // 0: vrooli.nutrition_planner.v1.recipe.Recipe.created_at:type_name -> google.protobuf.Timestamp
-	17, // 1: vrooli.nutrition_planner.v1.recipe.Recipe.updated_at:type_name -> google.protobuf.Timestamp
-	2,  // 2: vrooli.nutrition_planner.v1.recipe.Recipe.methods:type_name -> vrooli.nutrition_planner.v1.recipe.RecipeMethod
-	14, // 3: vrooli.nutrition_planner.v1.recipe.Recipe.allergen_evidence:type_name -> vrooli.nutrition_planner.v1.recipe.Recipe.AllergenEvidenceEntry
-	1,  // 4: vrooli.nutrition_planner.v1.recipe.Recipe.ingredients:type_name -> vrooli.nutrition_planner.v1.recipe.RecipeIngredient
-	3,  // 5: vrooli.nutrition_planner.v1.recipe.RecipeMethod.steps:type_name -> vrooli.nutrition_planner.v1.recipe.RecipeStep
-	0,  // 6: vrooli.nutrition_planner.v1.recipe.ListRecipesResponse.recipes:type_name -> vrooli.nutrition_planner.v1.recipe.Recipe
-	2,  // 7: vrooli.nutrition_planner.v1.recipe.CreateRecipeRequest.methods:type_name -> vrooli.nutrition_planner.v1.recipe.RecipeMethod
-	15, // 8: vrooli.nutrition_planner.v1.recipe.CreateRecipeRequest.allergen_evidence:type_name -> vrooli.nutrition_planner.v1.recipe.CreateRecipeRequest.AllergenEvidenceEntry
-	1,  // 9: vrooli.nutrition_planner.v1.recipe.CreateRecipeRequest.ingredients:type_name -> vrooli.nutrition_planner.v1.recipe.RecipeIngredient
-	0,  // 10: vrooli.nutrition_planner.v1.recipe.CreateRecipeResponse.recipe:type_name -> vrooli.nutrition_planner.v1.recipe.Recipe
-	0,  // 11: vrooli.nutrition_planner.v1.recipe.GetRecipeResponse.recipe:type_name -> vrooli.nutrition_planner.v1.recipe.Recipe
-	0,  // 12: vrooli.nutrition_planner.v1.recipe.GetRecipeRevisionResponse.recipe:type_name -> vrooli.nutrition_planner.v1.recipe.Recipe
-	2,  // 13: vrooli.nutrition_planner.v1.recipe.UpdateRecipeRequest.methods:type_name -> vrooli.nutrition_planner.v1.recipe.RecipeMethod
-	16, // 14: vrooli.nutrition_planner.v1.recipe.UpdateRecipeRequest.allergen_evidence:type_name -> vrooli.nutrition_planner.v1.recipe.UpdateRecipeRequest.AllergenEvidenceEntry
-	1,  // 15: vrooli.nutrition_planner.v1.recipe.UpdateRecipeRequest.ingredients:type_name -> vrooli.nutrition_planner.v1.recipe.RecipeIngredient
-	0,  // 16: vrooli.nutrition_planner.v1.recipe.UpdateRecipeResponse.recipe:type_name -> vrooli.nutrition_planner.v1.recipe.Recipe
-	4,  // 17: vrooli.nutrition_planner.v1.recipe.RecipeService.ListRecipes:input_type -> vrooli.nutrition_planner.v1.recipe.ListRecipesRequest
-	6,  // 18: vrooli.nutrition_planner.v1.recipe.RecipeService.CreateRecipe:input_type -> vrooli.nutrition_planner.v1.recipe.CreateRecipeRequest
-	8,  // 19: vrooli.nutrition_planner.v1.recipe.RecipeService.GetRecipe:input_type -> vrooli.nutrition_planner.v1.recipe.GetRecipeRequest
-	10, // 20: vrooli.nutrition_planner.v1.recipe.RecipeService.GetRecipeRevision:input_type -> vrooli.nutrition_planner.v1.recipe.GetRecipeRevisionRequest
-	12, // 21: vrooli.nutrition_planner.v1.recipe.RecipeService.UpdateRecipe:input_type -> vrooli.nutrition_planner.v1.recipe.UpdateRecipeRequest
-	5,  // 22: vrooli.nutrition_planner.v1.recipe.RecipeService.ListRecipes:output_type -> vrooli.nutrition_planner.v1.recipe.ListRecipesResponse
-	7,  // 23: vrooli.nutrition_planner.v1.recipe.RecipeService.CreateRecipe:output_type -> vrooli.nutrition_planner.v1.recipe.CreateRecipeResponse
-	9,  // 24: vrooli.nutrition_planner.v1.recipe.RecipeService.GetRecipe:output_type -> vrooli.nutrition_planner.v1.recipe.GetRecipeResponse
-	11, // 25: vrooli.nutrition_planner.v1.recipe.RecipeService.GetRecipeRevision:output_type -> vrooli.nutrition_planner.v1.recipe.GetRecipeRevisionResponse
-	13, // 26: vrooli.nutrition_planner.v1.recipe.RecipeService.UpdateRecipe:output_type -> vrooli.nutrition_planner.v1.recipe.UpdateRecipeResponse
-	22, // [22:27] is the sub-list for method output_type
-	17, // [17:22] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	33, // 0: vrooli.nutrition_planner.v1.recipe.Recipe.created_at:type_name -> google.protobuf.Timestamp
+	33, // 1: vrooli.nutrition_planner.v1.recipe.Recipe.updated_at:type_name -> google.protobuf.Timestamp
+	14, // 2: vrooli.nutrition_planner.v1.recipe.Recipe.methods:type_name -> vrooli.nutrition_planner.v1.recipe.RecipeMethod
+	30, // 3: vrooli.nutrition_planner.v1.recipe.Recipe.allergen_evidence:type_name -> vrooli.nutrition_planner.v1.recipe.Recipe.AllergenEvidenceEntry
+	13, // 4: vrooli.nutrition_planner.v1.recipe.Recipe.ingredients:type_name -> vrooli.nutrition_planner.v1.recipe.RecipeIngredient
+	1,  // 5: vrooli.nutrition_planner.v1.recipe.Recipe.adapted_from:type_name -> vrooli.nutrition_planner.v1.recipe.RecipeOrigin
+	2,  // 6: vrooli.nutrition_planner.v1.recipe.Recipe.curated_source:type_name -> vrooli.nutrition_planner.v1.recipe.CuratedRecipeSource
+	0,  // 7: vrooli.nutrition_planner.v1.recipe.GetStarterRecipeResponse.recipe:type_name -> vrooli.nutrition_planner.v1.recipe.Recipe
+	0,  // 8: vrooli.nutrition_planner.v1.recipe.SaveStarterRecipeResponse.recipe:type_name -> vrooli.nutrition_planner.v1.recipe.Recipe
+	33, // 9: vrooli.nutrition_planner.v1.recipe.SetRecipeArchivedRequest.draft_updated_at:type_name -> google.protobuf.Timestamp
+	0,  // 10: vrooli.nutrition_planner.v1.recipe.SetRecipeArchivedResponse.recipe:type_name -> vrooli.nutrition_planner.v1.recipe.Recipe
+	0,  // 11: vrooli.nutrition_planner.v1.recipe.ForkRecipeDraftResponse.recipe:type_name -> vrooli.nutrition_planner.v1.recipe.Recipe
+	17, // 12: vrooli.nutrition_planner.v1.recipe.RecipeMethod.steps:type_name -> vrooli.nutrition_planner.v1.recipe.RecipeStep
+	15, // 13: vrooli.nutrition_planner.v1.recipe.RecipeMethod.composition:type_name -> vrooli.nutrition_planner.v1.recipe.MealComposition
+	16, // 14: vrooli.nutrition_planner.v1.recipe.MealComposition.choices:type_name -> vrooli.nutrition_planner.v1.recipe.ComponentChoice
+	1,  // 15: vrooli.nutrition_planner.v1.recipe.ComponentChoice.source:type_name -> vrooli.nutrition_planner.v1.recipe.RecipeOrigin
+	18, // 16: vrooli.nutrition_planner.v1.recipe.RecipeStep.allocations:type_name -> vrooli.nutrition_planner.v1.recipe.RecipeIngredientAllocation
+	0,  // 17: vrooli.nutrition_planner.v1.recipe.ListRecipesResponse.recipes:type_name -> vrooli.nutrition_planner.v1.recipe.Recipe
+	14, // 18: vrooli.nutrition_planner.v1.recipe.CreateRecipeRequest.methods:type_name -> vrooli.nutrition_planner.v1.recipe.RecipeMethod
+	31, // 19: vrooli.nutrition_planner.v1.recipe.CreateRecipeRequest.allergen_evidence:type_name -> vrooli.nutrition_planner.v1.recipe.CreateRecipeRequest.AllergenEvidenceEntry
+	13, // 20: vrooli.nutrition_planner.v1.recipe.CreateRecipeRequest.ingredients:type_name -> vrooli.nutrition_planner.v1.recipe.RecipeIngredient
+	15, // 21: vrooli.nutrition_planner.v1.recipe.CreateRecipeRequest.composition:type_name -> vrooli.nutrition_planner.v1.recipe.MealComposition
+	0,  // 22: vrooli.nutrition_planner.v1.recipe.CreateRecipeResponse.recipe:type_name -> vrooli.nutrition_planner.v1.recipe.Recipe
+	0,  // 23: vrooli.nutrition_planner.v1.recipe.GetRecipeResponse.recipe:type_name -> vrooli.nutrition_planner.v1.recipe.Recipe
+	0,  // 24: vrooli.nutrition_planner.v1.recipe.GetRecipeRevisionResponse.recipe:type_name -> vrooli.nutrition_planner.v1.recipe.Recipe
+	14, // 25: vrooli.nutrition_planner.v1.recipe.UpdateRecipeRequest.methods:type_name -> vrooli.nutrition_planner.v1.recipe.RecipeMethod
+	32, // 26: vrooli.nutrition_planner.v1.recipe.UpdateRecipeRequest.allergen_evidence:type_name -> vrooli.nutrition_planner.v1.recipe.UpdateRecipeRequest.AllergenEvidenceEntry
+	13, // 27: vrooli.nutrition_planner.v1.recipe.UpdateRecipeRequest.ingredients:type_name -> vrooli.nutrition_planner.v1.recipe.RecipeIngredient
+	28, // 28: vrooli.nutrition_planner.v1.recipe.UpdateRecipeRequest.meal_slots:type_name -> vrooli.nutrition_planner.v1.recipe.MealSlotSelection
+	33, // 29: vrooli.nutrition_planner.v1.recipe.UpdateRecipeRequest.draft_updated_at:type_name -> google.protobuf.Timestamp
+	0,  // 30: vrooli.nutrition_planner.v1.recipe.UpdateRecipeResponse.recipe:type_name -> vrooli.nutrition_planner.v1.recipe.Recipe
+	19, // 31: vrooli.nutrition_planner.v1.recipe.RecipeService.ListRecipes:input_type -> vrooli.nutrition_planner.v1.recipe.ListRecipesRequest
+	21, // 32: vrooli.nutrition_planner.v1.recipe.RecipeService.CreateRecipe:input_type -> vrooli.nutrition_planner.v1.recipe.CreateRecipeRequest
+	23, // 33: vrooli.nutrition_planner.v1.recipe.RecipeService.GetRecipe:input_type -> vrooli.nutrition_planner.v1.recipe.GetRecipeRequest
+	25, // 34: vrooli.nutrition_planner.v1.recipe.RecipeService.GetRecipeRevision:input_type -> vrooli.nutrition_planner.v1.recipe.GetRecipeRevisionRequest
+	27, // 35: vrooli.nutrition_planner.v1.recipe.RecipeService.UpdateRecipe:input_type -> vrooli.nutrition_planner.v1.recipe.UpdateRecipeRequest
+	7,  // 36: vrooli.nutrition_planner.v1.recipe.RecipeService.SetRecipeFavorite:input_type -> vrooli.nutrition_planner.v1.recipe.SetRecipeFavoriteRequest
+	9,  // 37: vrooli.nutrition_planner.v1.recipe.RecipeService.SetRecipeArchived:input_type -> vrooli.nutrition_planner.v1.recipe.SetRecipeArchivedRequest
+	11, // 38: vrooli.nutrition_planner.v1.recipe.RecipeService.ForkRecipeDraft:input_type -> vrooli.nutrition_planner.v1.recipe.ForkRecipeDraftRequest
+	3,  // 39: vrooli.nutrition_planner.v1.recipe.RecipeService.GetStarterRecipe:input_type -> vrooli.nutrition_planner.v1.recipe.GetStarterRecipeRequest
+	5,  // 40: vrooli.nutrition_planner.v1.recipe.RecipeService.SaveStarterRecipe:input_type -> vrooli.nutrition_planner.v1.recipe.SaveStarterRecipeRequest
+	20, // 41: vrooli.nutrition_planner.v1.recipe.RecipeService.ListRecipes:output_type -> vrooli.nutrition_planner.v1.recipe.ListRecipesResponse
+	22, // 42: vrooli.nutrition_planner.v1.recipe.RecipeService.CreateRecipe:output_type -> vrooli.nutrition_planner.v1.recipe.CreateRecipeResponse
+	24, // 43: vrooli.nutrition_planner.v1.recipe.RecipeService.GetRecipe:output_type -> vrooli.nutrition_planner.v1.recipe.GetRecipeResponse
+	26, // 44: vrooli.nutrition_planner.v1.recipe.RecipeService.GetRecipeRevision:output_type -> vrooli.nutrition_planner.v1.recipe.GetRecipeRevisionResponse
+	29, // 45: vrooli.nutrition_planner.v1.recipe.RecipeService.UpdateRecipe:output_type -> vrooli.nutrition_planner.v1.recipe.UpdateRecipeResponse
+	8,  // 46: vrooli.nutrition_planner.v1.recipe.RecipeService.SetRecipeFavorite:output_type -> vrooli.nutrition_planner.v1.recipe.SetRecipeFavoriteResponse
+	10, // 47: vrooli.nutrition_planner.v1.recipe.RecipeService.SetRecipeArchived:output_type -> vrooli.nutrition_planner.v1.recipe.SetRecipeArchivedResponse
+	12, // 48: vrooli.nutrition_planner.v1.recipe.RecipeService.ForkRecipeDraft:output_type -> vrooli.nutrition_planner.v1.recipe.ForkRecipeDraftResponse
+	4,  // 49: vrooli.nutrition_planner.v1.recipe.RecipeService.GetStarterRecipe:output_type -> vrooli.nutrition_planner.v1.recipe.GetStarterRecipeResponse
+	6,  // 50: vrooli.nutrition_planner.v1.recipe.RecipeService.SaveStarterRecipe:output_type -> vrooli.nutrition_planner.v1.recipe.SaveStarterRecipeResponse
+	41, // [41:51] is the sub-list for method output_type
+	31, // [31:41] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_nutrition_planner_v1_recipe_recipe_proto_init() }
@@ -1358,13 +2573,15 @@ func file_nutrition_planner_v1_recipe_recipe_proto_init() {
 	if File_nutrition_planner_v1_recipe_recipe_proto != nil {
 		return
 	}
+	file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[14].OneofWrappers = []any{}
+	file_nutrition_planner_v1_recipe_recipe_proto_msgTypes[17].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_nutrition_planner_v1_recipe_recipe_proto_rawDesc), len(file_nutrition_planner_v1_recipe_recipe_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   17,
+			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

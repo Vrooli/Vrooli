@@ -645,6 +645,84 @@ func TestAdmitResourceReusesCanonicalGPUClaim(t *testing.T) {
 	}
 }
 
+func TestAdmitResourceCorrectsOnlyFreshOwnerAttributedResidentClaim(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	writeResourceManifest(t, root, "ollama", `{"acceleration":{"claim":{"resource_kind":"vram","default_preferred_bytes":8589934592,"floor_bytes":8589934592,"default_priority":"service"}}}`)
+	open, clk := admitTestStore(t)
+	store, err := open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	spec, ok, err := LoadResourceClaimSpec(root, "ollama")
+	if err != nil || !ok {
+		t.Fatalf("load ollama claim spec = %+v, %t, %v", spec, ok, err)
+	}
+	request := spec.toRequest("ollama")
+	oldClaim, err := store.CreateClaim(ctx, request.Claim(Verdict{Kind: VerdictGrant, GrantedBytes: 8 << 30}), time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zero := 0
+	observedAt := clk()
+	snapshot := snapshotWithProcs(hostinventory.GPUProcess{GPUIndex: zero, PID: 4242, ProcessName: "llama-server", UsedBytes: uint64(10 << 30)})
+	snapshot.FieldProvenance = map[string]hostinventory.Provenance{
+		"gpu_processes": {SourceKind: hostinventory.SourceKindCommand, Source: "nvidia-smi", ObservedAt: observedAt, Confidence: "high"},
+	}
+	result, err := AdmitResource(ctx, AdmitOptions{
+		Root: root, ResourceName: "ollama", NoReclaim: true,
+		PreferredBytesOverride: 10 << 30, ObservedResidentBytes: 10 << 30,
+		OpenStore: open, Clock: clk, EnforceEnv: EnforceAdvisory,
+		Source:     StaticSource{Inventory: snapshot},
+		Attributor: fakeAttributor{4242: {OwnerID: "ollama"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.ClaimID != oldClaim.ClaimID || result.ClaimBytes != 10<<30 || result.ClaimCreated || result.Reason != "corrected claim from fresh owner-attributed GPU residency" {
+		t.Fatalf("observed-resident correction = %+v, want same claim resized to 10 GiB", result)
+	}
+	claims, err := store.ListClaims(ctx, ClaimFilter{OwnerKind: OwnerKindResource, OwnerID: "ollama", ResourceKind: ResourceKindVRAM, Statuses: ActiveClaimStatuses()})
+	if err != nil || len(claims) != 1 || claims[0].AmountBytes != 10<<30 {
+		t.Fatalf("resident Ollama claims = %+v, err=%v, want one corrected 10 GiB claim", claims, err)
+	}
+}
+
+func TestAdmitResourceObservedResidentCorrectionFailsClosedWithoutOwnerProof(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	writeResourceManifest(t, root, "ollama", `{"acceleration":{"claim":{"resource_kind":"vram","default_preferred_bytes":8589934592,"floor_bytes":8589934592,"default_priority":"service"}}}`)
+	open, clk := admitTestStore(t)
+	observedAt := clk()
+	snapshot := snapshotWithProcs(
+		hostinventory.GPUProcess{GPUIndex: 0, PID: 4241, ProcessName: "llama-server", UsedBytes: uint64(10 << 30)},
+		hostinventory.GPUProcess{GPUIndex: 0, PID: 4242, ProcessName: "python", UsedBytes: uint64(2 << 30)},
+	)
+	snapshot.FieldProvenance = map[string]hostinventory.Provenance{
+		"gpu_processes": {SourceKind: hostinventory.SourceKindCommand, Source: "nvidia-smi", ObservedAt: observedAt, Confidence: "high"},
+	}
+	_, err := AdmitResource(ctx, AdmitOptions{
+		Root: root, ResourceName: "ollama", NoReclaim: true,
+		PreferredBytesOverride: 10 << 30, ObservedResidentBytes: 10 << 30,
+		OpenStore: open, Clock: clk, EnforceEnv: EnforceAdvisory,
+		Source:     StaticSource{Inventory: snapshot},
+		Attributor: fakeAttributor{4241: {OwnerID: "ollama"}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "unresolved ownership") {
+		t.Fatalf("observed-resident correction error = %v, want hidden-owner refusal", err)
+	}
+	store, err := open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	claims, err := store.ListClaims(ctx, ClaimFilter{OwnerKind: OwnerKindResource, OwnerID: "ollama", ResourceKind: ResourceKindVRAM, Statuses: ActiveClaimStatuses()})
+	if err != nil || len(claims) != 0 {
+		t.Fatalf("claims after refused observed-resident correction = %+v, err=%v", claims, err)
+	}
+}
+
 func TestAdmitResourceReuseReportsActualRung(t *testing.T) {
 	root := t.TempDir()
 	writeResourceManifest(t, root, "model", `{"acceleration":{"claim":{"default_preferred_bytes":7516192768,"floor_bytes":1073741824,"default_priority":"batch"}}}`)
@@ -848,6 +926,129 @@ func TestNoReclaimManifestReplacementKeepsConstraintAndPriorReservation(t *testi
 	current, err := store.GetClaim(ctx, other.ClaimID)
 	if err != nil || current.Status != other.Status || current.Generation != other.Generation {
 		t.Fatalf("other owner changed: %+v %v", current, err)
+	}
+}
+
+func TestNoReclaimPreferredOverrideAtomicallyReplacesOwnerClaim(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	writeResourceManifest(t, root, "ollama", `{"acceleration":{"claim":{"resource_kind":"vram","default_preferred_bytes":12884901888,"floor_bytes":3221225472,"default_priority":"service","confidence":"estimated"}}}`)
+	open, clk := admitTestStore(t)
+	store, err := open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, err := store.CreateClaim(ctx, CapacityClaim{OwnerKind: OwnerKindResource, OwnerID: "ollama", ResourceKind: ResourceKindVRAM, AmountBytes: 4 << 30, PreferredBytes: 12 << 30, FloorBytes: 3 << 30, Priority: PriorityService, Status: StatusGranted}, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	result, err := AdmitResource(ctx, AdmitOptions{
+		Root: root, ResourceName: "ollama", NoReclaim: true, PreferredBytesOverride: 10 << 30,
+		OpenStore: open, Clock: clk, EnforceEnv: EnforceAdvisory,
+		Source: StaticSource{Inventory: snapshotWith(16, 2)},
+	})
+	if err != nil || result.Skipped || result.ClaimID == "" || result.Verdict.GrantedBytes != 10<<30 {
+		t.Fatalf("override admission = %+v err=%v", result, err)
+	}
+	store, err = open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	claims, err := store.ListClaims(ctx, ClaimFilter{OwnerKind: OwnerKindResource, OwnerID: "ollama"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(claims) != 2 {
+		t.Fatalf("claim history = %+v, want old and replacement rows", claims)
+	}
+	active, err := store.GetClaim(ctx, result.ClaimID)
+	if err != nil || active.AmountBytes != 10<<30 || active.PreferredBytes != 10<<30 || active.FloorBytes != 10<<30 || !IsActiveClaimStatus(active.Status) {
+		t.Fatalf("new claim = %+v err=%v, want exact admitted aggregate rung", active, err)
+	}
+	previous, err := store.GetClaim(ctx, old.ClaimID)
+	if err != nil || previous.Status != StatusReleased {
+		t.Fatalf("previous claim = %+v err=%v, want released only after replacement", previous, err)
+	}
+}
+
+func TestNoReclaimAggregateClaimAdmitsOnlyNewTargetAgainstExistingResidency(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	writeResourceManifest(t, root, "ollama", `{"acceleration":{"claim":{"resource_kind":"vram","default_preferred_bytes":12884901888,"floor_bytes":3221225472,"default_priority":"service","confidence":"estimated"}}}`)
+	open, clk := admitTestStore(t)
+	store, err := open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, err := store.CreateClaim(ctx, CapacityClaim{
+		OwnerKind: OwnerKindResource, OwnerID: "ollama", ResourceKind: ResourceKindVRAM,
+		AmountBytes: 4 << 30, PreferredBytes: 12 << 30, FloorBytes: 3 << 30,
+		Priority: PriorityService, Status: StatusGranted,
+	}, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	result, err := AdmitResource(ctx, AdmitOptions{
+		Root: root, ResourceName: "ollama", NoReclaim: true,
+		PreferredBytesOverride: 10 << 30, AdmissionBytesOverride: 8 << 30,
+		OpenStore: open, Clock: clk, EnforceEnv: EnforceAdvisory,
+		Source: StaticSource{Inventory: snapshotWith(10, 2)},
+	})
+	if err != nil || result.Skipped || result.ClaimID == "" || result.ClaimBytes != 10<<30 || result.Verdict.GrantedBytes != 8<<30 {
+		t.Fatalf("aggregate admission = %+v err=%v, want 10 GiB accounting claim with an 8 GiB admitted target", result, err)
+	}
+	store, err = open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	oldClaim, err := store.GetClaim(ctx, old.ClaimID)
+	if err != nil || oldClaim.Status != StatusReleased {
+		t.Fatalf("prior Ollama claim after exact replacement = %+v err=%v", oldClaim, err)
+	}
+}
+
+func TestNoReclaimLifecycleCanReuseAnExactOwnerAdmittedClaim(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	writeResourceManifest(t, root, "ollama", `{"acceleration":{"claim":{"resource_kind":"vram","default_preferred_bytes":12884901888,"floor_bytes":3221225472,"default_priority":"service","confidence":"estimated","yield_when_idle":true,"idle_grace_seconds":900,"idle_unload_ttl_seconds":900}}}`)
+	open, clk := admitTestStore(t)
+	store, err := open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claim, err := store.CreateClaim(ctx, CapacityClaim{
+		OwnerKind: OwnerKindResource, OwnerID: "ollama", ResourceKind: ResourceKindVRAM,
+		AmountBytes: 10 << 30, PreferredBytes: 10 << 30, FloorBytes: 10 << 30,
+		Priority: PriorityService, YieldWhenIdle: true,
+		IdleGrace: 900 * time.Second, IdleUnloadTTL: 900 * time.Second,
+		Status: StatusGranted,
+	}, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	result, err := AdmitResource(ctx, AdmitOptions{
+		Root: root, ResourceName: "ollama", NoReclaim: true, ReuseClaimID: claim.ClaimID, MinimumClaimBytes: 10 << 30,
+		OpenStore: open, Clock: clk, EnforceEnv: EnforceAdvisory,
+	})
+	if err != nil || result.Skipped || result.ClaimID != claim.ClaimID || result.ClaimBytes != 10<<30 {
+		t.Fatalf("exact lifecycle claim reuse = %+v err=%v", result, err)
+	}
+	if _, err := AdmitResource(ctx, AdmitOptions{
+		Root: root, ResourceName: "ollama", NoReclaim: true, ReuseClaimID: claim.ClaimID, MinimumClaimBytes: 11 << 30,
+		OpenStore: open, Clock: clk, EnforceEnv: EnforceAdvisory,
+	}); err == nil || !strings.Contains(err.Error(), "below the confirmed reservation minimum") {
+		t.Fatalf("undersized lifecycle claim reuse error = %v, want minimum coverage refusal", err)
 	}
 }
 

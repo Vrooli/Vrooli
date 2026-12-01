@@ -29,6 +29,10 @@ func RenderFit(w io.Writer, format cliout.Format, resp engine.FitVerdict) error 
 func RenderClaim(w io.Writer, format cliout.Format, resp capacityapp.ClaimOutput) error {
 	return cliout.RenderJSONOr(w, format, func(w io.Writer) error { return cliout.WriteJSON(w, resp) }, func(w io.Writer) error {
 		v := resp.Verdict
+		if resp.Claim.ClaimID == "" {
+			_, err := fmt.Fprintf(w, "no claim recorded\n  verdict: %s\n  reason: %s\n", v.Kind, v.Reason)
+			return err
+		}
 		_, _ = fmt.Fprintf(w, "claim %s\n  recorded: %s  amount: %s\n", resp.Claim.ClaimID, resp.Claim.Status, humanAmount(resp.Claim.ResourceKind, resp.Claim.AmountBytes))
 		_, _ = fmt.Fprintf(w, "  verdict: %s", v.Kind)
 		if v.Step != "" {

@@ -48,6 +48,9 @@ const (
 	// MathResearchServiceGetCatalogSnapshotProcedure is the fully-qualified name of the
 	// MathResearchService's GetCatalogSnapshot RPC.
 	MathResearchServiceGetCatalogSnapshotProcedure = "/vrooli.math_research.v1.research.MathResearchService/GetCatalogSnapshot"
+	// MathResearchServiceSearchCatalogPriorityProcedure is the fully-qualified name of the
+	// MathResearchService's SearchCatalogPriority RPC.
+	MathResearchServiceSearchCatalogPriorityProcedure = "/vrooli.math_research.v1.research.MathResearchService/SearchCatalogPriority"
 	// MathResearchServiceRecordReviewedClaimProcedure is the fully-qualified name of the
 	// MathResearchService's RecordReviewedClaim RPC.
 	MathResearchServiceRecordReviewedClaimProcedure = "/vrooli.math_research.v1.research.MathResearchService/RecordReviewedClaim"
@@ -60,6 +63,12 @@ const (
 	// MathResearchServiceRecordResearchReplayProcedure is the fully-qualified name of the
 	// MathResearchService's RecordResearchReplay RPC.
 	MathResearchServiceRecordResearchReplayProcedure = "/vrooli.math_research.v1.research.MathResearchService/RecordResearchReplay"
+	// MathResearchServiceRecordPeerReviewProcedure is the fully-qualified name of the
+	// MathResearchService's RecordPeerReview RPC.
+	MathResearchServiceRecordPeerReviewProcedure = "/vrooli.math_research.v1.research.MathResearchService/RecordPeerReview"
+	// MathResearchServiceGetPeerReviewsProcedure is the fully-qualified name of the
+	// MathResearchService's GetPeerReviews RPC.
+	MathResearchServiceGetPeerReviewsProcedure = "/vrooli.math_research.v1.research.MathResearchService/GetPeerReviews"
 	// MathResearchServiceRecordStatementReviewProcedure is the fully-qualified name of the
 	// MathResearchService's RecordStatementReview RPC.
 	MathResearchServiceRecordStatementReviewProcedure = "/vrooli.math_research.v1.research.MathResearchService/RecordStatementReview"
@@ -90,6 +99,9 @@ const (
 	// MathResearchServiceFinishAttemptProcedure is the fully-qualified name of the
 	// MathResearchService's FinishAttempt RPC.
 	MathResearchServiceFinishAttemptProcedure = "/vrooli.math_research.v1.research.MathResearchService/FinishAttempt"
+	// MathResearchServiceRecoverProverHandoffProcedure is the fully-qualified name of the
+	// MathResearchService's RecoverProverHandoff RPC.
+	MathResearchServiceRecoverProverHandoffProcedure = "/vrooli.math_research.v1.research.MathResearchService/RecoverProverHandoff"
 )
 
 // MathResearchServiceClient is a client for the
@@ -101,10 +113,13 @@ type MathResearchServiceClient interface {
 	PreviewCatalogEntry(context.Context, *connect.Request[research.PreviewCatalogEntryRequest]) (*connect.Response[research.PreviewCatalogEntryResponse], error)
 	ImportCatalogEntry(context.Context, *connect.Request[research.ImportCatalogEntryRequest]) (*connect.Response[research.ImportCatalogEntryResponse], error)
 	GetCatalogSnapshot(context.Context, *connect.Request[research.GetCatalogSnapshotRequest]) (*connect.Response[research.GetCatalogSnapshotResponse], error)
+	SearchCatalogPriority(context.Context, *connect.Request[research.SearchCatalogPriorityRequest]) (*connect.Response[research.SearchCatalogPriorityResponse], error)
 	RecordReviewedClaim(context.Context, *connect.Request[research.RecordReviewedClaimRequest]) (*connect.Response[research.RecordReviewedClaimResponse], error)
 	GetReviewedClaim(context.Context, *connect.Request[research.GetReviewedClaimRequest]) (*connect.Response[research.GetReviewedClaimResponse], error)
 	ListReviewedClaims(context.Context, *connect.Request[research.ListReviewedClaimsRequest]) (*connect.Response[research.ListReviewedClaimsResponse], error)
 	RecordResearchReplay(context.Context, *connect.Request[research.RecordResearchReplayRequest]) (*connect.Response[research.RecordResearchReplayResponse], error)
+	RecordPeerReview(context.Context, *connect.Request[research.RecordPeerReviewRequest]) (*connect.Response[research.RecordPeerReviewResponse], error)
+	GetPeerReviews(context.Context, *connect.Request[research.GetPeerReviewsRequest]) (*connect.Response[research.GetPeerReviewsResponse], error)
 	RecordStatementReview(context.Context, *connect.Request[research.RecordStatementReviewRequest]) (*connect.Response[research.RecordStatementReviewResponse], error)
 	CheckProof(context.Context, *connect.Request[research.CheckProofRequest]) (*connect.Response[research.CheckProofResponse], error)
 	// ReplayProof independently checks the original bytes against the recorded environment.
@@ -117,6 +132,8 @@ type MathResearchServiceClient interface {
 	PrepareAttempt(context.Context, *connect.Request[research.PrepareAttemptRequest]) (*connect.Response[research.PrepareAttemptResponse], error)
 	GetAttempt(context.Context, *connect.Request[research.GetAttemptRequest]) (*connect.Response[research.GetAttemptResponse], error)
 	FinishAttempt(context.Context, *connect.Request[research.FinishAttemptRequest]) (*connect.Response[research.FinishAttemptResponse], error)
+	// RecoverProverHandoff retains terminal prover work before the independent proof check.
+	RecoverProverHandoff(context.Context, *connect.Request[research.RecoverProverHandoffRequest]) (*connect.Response[research.RecoverProverHandoffResponse], error)
 }
 
 // NewMathResearchServiceClient constructs a client for the
@@ -164,6 +181,13 @@ func NewMathResearchServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		searchCatalogPriority: connect.NewClient[research.SearchCatalogPriorityRequest, research.SearchCatalogPriorityResponse](
+			httpClient,
+			baseURL+MathResearchServiceSearchCatalogPriorityProcedure,
+			connect.WithSchema(mathResearchServiceMethods.ByName("SearchCatalogPriority")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		recordReviewedClaim: connect.NewClient[research.RecordReviewedClaimRequest, research.RecordReviewedClaimResponse](
 			httpClient,
 			baseURL+MathResearchServiceRecordReviewedClaimProcedure,
@@ -190,6 +214,20 @@ func NewMathResearchServiceClient(httpClient connect.HTTPClient, baseURL string,
 			baseURL+MathResearchServiceRecordResearchReplayProcedure,
 			connect.WithSchema(mathResearchServiceMethods.ByName("RecordResearchReplay")),
 			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		recordPeerReview: connect.NewClient[research.RecordPeerReviewRequest, research.RecordPeerReviewResponse](
+			httpClient,
+			baseURL+MathResearchServiceRecordPeerReviewProcedure,
+			connect.WithSchema(mathResearchServiceMethods.ByName("RecordPeerReview")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		getPeerReviews: connect.NewClient[research.GetPeerReviewsRequest, research.GetPeerReviewsResponse](
+			httpClient,
+			baseURL+MathResearchServiceGetPeerReviewsProcedure,
+			connect.WithSchema(mathResearchServiceMethods.ByName("GetPeerReviews")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		recordStatementReview: connect.NewClient[research.RecordStatementReviewRequest, research.RecordStatementReviewResponse](
@@ -257,6 +295,13 @@ func NewMathResearchServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(mathResearchServiceMethods.ByName("FinishAttempt")),
 			connect.WithClientOptions(opts...),
 		),
+		recoverProverHandoff: connect.NewClient[research.RecoverProverHandoffRequest, research.RecoverProverHandoffResponse](
+			httpClient,
+			baseURL+MathResearchServiceRecoverProverHandoffProcedure,
+			connect.WithSchema(mathResearchServiceMethods.ByName("RecoverProverHandoff")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -267,10 +312,13 @@ type mathResearchServiceClient struct {
 	previewCatalogEntry   *connect.Client[research.PreviewCatalogEntryRequest, research.PreviewCatalogEntryResponse]
 	importCatalogEntry    *connect.Client[research.ImportCatalogEntryRequest, research.ImportCatalogEntryResponse]
 	getCatalogSnapshot    *connect.Client[research.GetCatalogSnapshotRequest, research.GetCatalogSnapshotResponse]
+	searchCatalogPriority *connect.Client[research.SearchCatalogPriorityRequest, research.SearchCatalogPriorityResponse]
 	recordReviewedClaim   *connect.Client[research.RecordReviewedClaimRequest, research.RecordReviewedClaimResponse]
 	getReviewedClaim      *connect.Client[research.GetReviewedClaimRequest, research.GetReviewedClaimResponse]
 	listReviewedClaims    *connect.Client[research.ListReviewedClaimsRequest, research.ListReviewedClaimsResponse]
 	recordResearchReplay  *connect.Client[research.RecordResearchReplayRequest, research.RecordResearchReplayResponse]
+	recordPeerReview      *connect.Client[research.RecordPeerReviewRequest, research.RecordPeerReviewResponse]
+	getPeerReviews        *connect.Client[research.GetPeerReviewsRequest, research.GetPeerReviewsResponse]
 	recordStatementReview *connect.Client[research.RecordStatementReviewRequest, research.RecordStatementReviewResponse]
 	checkProof            *connect.Client[research.CheckProofRequest, research.CheckProofResponse]
 	replayProof           *connect.Client[research.ReplayProofRequest, research.ReplayProofResponse]
@@ -281,6 +329,7 @@ type mathResearchServiceClient struct {
 	prepareAttempt        *connect.Client[research.PrepareAttemptRequest, research.PrepareAttemptResponse]
 	getAttempt            *connect.Client[research.GetAttemptRequest, research.GetAttemptResponse]
 	finishAttempt         *connect.Client[research.FinishAttemptRequest, research.FinishAttemptResponse]
+	recoverProverHandoff  *connect.Client[research.RecoverProverHandoffRequest, research.RecoverProverHandoffResponse]
 }
 
 // RegisterProblem calls vrooli.math_research.v1.research.MathResearchService.RegisterProblem.
@@ -309,6 +358,12 @@ func (c *mathResearchServiceClient) GetCatalogSnapshot(ctx context.Context, req 
 	return c.getCatalogSnapshot.CallUnary(ctx, req)
 }
 
+// SearchCatalogPriority calls
+// vrooli.math_research.v1.research.MathResearchService.SearchCatalogPriority.
+func (c *mathResearchServiceClient) SearchCatalogPriority(ctx context.Context, req *connect.Request[research.SearchCatalogPriorityRequest]) (*connect.Response[research.SearchCatalogPriorityResponse], error) {
+	return c.searchCatalogPriority.CallUnary(ctx, req)
+}
+
 // RecordReviewedClaim calls
 // vrooli.math_research.v1.research.MathResearchService.RecordReviewedClaim.
 func (c *mathResearchServiceClient) RecordReviewedClaim(ctx context.Context, req *connect.Request[research.RecordReviewedClaimRequest]) (*connect.Response[research.RecordReviewedClaimResponse], error) {
@@ -329,6 +384,16 @@ func (c *mathResearchServiceClient) ListReviewedClaims(ctx context.Context, req 
 // vrooli.math_research.v1.research.MathResearchService.RecordResearchReplay.
 func (c *mathResearchServiceClient) RecordResearchReplay(ctx context.Context, req *connect.Request[research.RecordResearchReplayRequest]) (*connect.Response[research.RecordResearchReplayResponse], error) {
 	return c.recordResearchReplay.CallUnary(ctx, req)
+}
+
+// RecordPeerReview calls vrooli.math_research.v1.research.MathResearchService.RecordPeerReview.
+func (c *mathResearchServiceClient) RecordPeerReview(ctx context.Context, req *connect.Request[research.RecordPeerReviewRequest]) (*connect.Response[research.RecordPeerReviewResponse], error) {
+	return c.recordPeerReview.CallUnary(ctx, req)
+}
+
+// GetPeerReviews calls vrooli.math_research.v1.research.MathResearchService.GetPeerReviews.
+func (c *mathResearchServiceClient) GetPeerReviews(ctx context.Context, req *connect.Request[research.GetPeerReviewsRequest]) (*connect.Response[research.GetPeerReviewsResponse], error) {
+	return c.getPeerReviews.CallUnary(ctx, req)
 }
 
 // RecordStatementReview calls
@@ -383,6 +448,12 @@ func (c *mathResearchServiceClient) FinishAttempt(ctx context.Context, req *conn
 	return c.finishAttempt.CallUnary(ctx, req)
 }
 
+// RecoverProverHandoff calls
+// vrooli.math_research.v1.research.MathResearchService.RecoverProverHandoff.
+func (c *mathResearchServiceClient) RecoverProverHandoff(ctx context.Context, req *connect.Request[research.RecoverProverHandoffRequest]) (*connect.Response[research.RecoverProverHandoffResponse], error) {
+	return c.recoverProverHandoff.CallUnary(ctx, req)
+}
+
 // MathResearchServiceHandler is an implementation of the
 // vrooli.math_research.v1.research.MathResearchService service.
 type MathResearchServiceHandler interface {
@@ -392,10 +463,13 @@ type MathResearchServiceHandler interface {
 	PreviewCatalogEntry(context.Context, *connect.Request[research.PreviewCatalogEntryRequest]) (*connect.Response[research.PreviewCatalogEntryResponse], error)
 	ImportCatalogEntry(context.Context, *connect.Request[research.ImportCatalogEntryRequest]) (*connect.Response[research.ImportCatalogEntryResponse], error)
 	GetCatalogSnapshot(context.Context, *connect.Request[research.GetCatalogSnapshotRequest]) (*connect.Response[research.GetCatalogSnapshotResponse], error)
+	SearchCatalogPriority(context.Context, *connect.Request[research.SearchCatalogPriorityRequest]) (*connect.Response[research.SearchCatalogPriorityResponse], error)
 	RecordReviewedClaim(context.Context, *connect.Request[research.RecordReviewedClaimRequest]) (*connect.Response[research.RecordReviewedClaimResponse], error)
 	GetReviewedClaim(context.Context, *connect.Request[research.GetReviewedClaimRequest]) (*connect.Response[research.GetReviewedClaimResponse], error)
 	ListReviewedClaims(context.Context, *connect.Request[research.ListReviewedClaimsRequest]) (*connect.Response[research.ListReviewedClaimsResponse], error)
 	RecordResearchReplay(context.Context, *connect.Request[research.RecordResearchReplayRequest]) (*connect.Response[research.RecordResearchReplayResponse], error)
+	RecordPeerReview(context.Context, *connect.Request[research.RecordPeerReviewRequest]) (*connect.Response[research.RecordPeerReviewResponse], error)
+	GetPeerReviews(context.Context, *connect.Request[research.GetPeerReviewsRequest]) (*connect.Response[research.GetPeerReviewsResponse], error)
 	RecordStatementReview(context.Context, *connect.Request[research.RecordStatementReviewRequest]) (*connect.Response[research.RecordStatementReviewResponse], error)
 	CheckProof(context.Context, *connect.Request[research.CheckProofRequest]) (*connect.Response[research.CheckProofResponse], error)
 	// ReplayProof independently checks the original bytes against the recorded environment.
@@ -408,6 +482,8 @@ type MathResearchServiceHandler interface {
 	PrepareAttempt(context.Context, *connect.Request[research.PrepareAttemptRequest]) (*connect.Response[research.PrepareAttemptResponse], error)
 	GetAttempt(context.Context, *connect.Request[research.GetAttemptRequest]) (*connect.Response[research.GetAttemptResponse], error)
 	FinishAttempt(context.Context, *connect.Request[research.FinishAttemptRequest]) (*connect.Response[research.FinishAttemptResponse], error)
+	// RecoverProverHandoff retains terminal prover work before the independent proof check.
+	RecoverProverHandoff(context.Context, *connect.Request[research.RecoverProverHandoffRequest]) (*connect.Response[research.RecoverProverHandoffResponse], error)
 }
 
 // NewMathResearchServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -450,6 +526,13 @@ func NewMathResearchServiceHandler(svc MathResearchServiceHandler, opts ...conne
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	mathResearchServiceSearchCatalogPriorityHandler := connect.NewUnaryHandler(
+		MathResearchServiceSearchCatalogPriorityProcedure,
+		svc.SearchCatalogPriority,
+		connect.WithSchema(mathResearchServiceMethods.ByName("SearchCatalogPriority")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	mathResearchServiceRecordReviewedClaimHandler := connect.NewUnaryHandler(
 		MathResearchServiceRecordReviewedClaimProcedure,
 		svc.RecordReviewedClaim,
@@ -476,6 +559,20 @@ func NewMathResearchServiceHandler(svc MathResearchServiceHandler, opts ...conne
 		svc.RecordResearchReplay,
 		connect.WithSchema(mathResearchServiceMethods.ByName("RecordResearchReplay")),
 		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	mathResearchServiceRecordPeerReviewHandler := connect.NewUnaryHandler(
+		MathResearchServiceRecordPeerReviewProcedure,
+		svc.RecordPeerReview,
+		connect.WithSchema(mathResearchServiceMethods.ByName("RecordPeerReview")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	mathResearchServiceGetPeerReviewsHandler := connect.NewUnaryHandler(
+		MathResearchServiceGetPeerReviewsProcedure,
+		svc.GetPeerReviews,
+		connect.WithSchema(mathResearchServiceMethods.ByName("GetPeerReviews")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	mathResearchServiceRecordStatementReviewHandler := connect.NewUnaryHandler(
@@ -543,6 +640,13 @@ func NewMathResearchServiceHandler(svc MathResearchServiceHandler, opts ...conne
 		connect.WithSchema(mathResearchServiceMethods.ByName("FinishAttempt")),
 		connect.WithHandlerOptions(opts...),
 	)
+	mathResearchServiceRecoverProverHandoffHandler := connect.NewUnaryHandler(
+		MathResearchServiceRecoverProverHandoffProcedure,
+		svc.RecoverProverHandoff,
+		connect.WithSchema(mathResearchServiceMethods.ByName("RecoverProverHandoff")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.math_research.v1.research.MathResearchService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MathResearchServiceRegisterProblemProcedure:
@@ -555,6 +659,8 @@ func NewMathResearchServiceHandler(svc MathResearchServiceHandler, opts ...conne
 			mathResearchServiceImportCatalogEntryHandler.ServeHTTP(w, r)
 		case MathResearchServiceGetCatalogSnapshotProcedure:
 			mathResearchServiceGetCatalogSnapshotHandler.ServeHTTP(w, r)
+		case MathResearchServiceSearchCatalogPriorityProcedure:
+			mathResearchServiceSearchCatalogPriorityHandler.ServeHTTP(w, r)
 		case MathResearchServiceRecordReviewedClaimProcedure:
 			mathResearchServiceRecordReviewedClaimHandler.ServeHTTP(w, r)
 		case MathResearchServiceGetReviewedClaimProcedure:
@@ -563,6 +669,10 @@ func NewMathResearchServiceHandler(svc MathResearchServiceHandler, opts ...conne
 			mathResearchServiceListReviewedClaimsHandler.ServeHTTP(w, r)
 		case MathResearchServiceRecordResearchReplayProcedure:
 			mathResearchServiceRecordResearchReplayHandler.ServeHTTP(w, r)
+		case MathResearchServiceRecordPeerReviewProcedure:
+			mathResearchServiceRecordPeerReviewHandler.ServeHTTP(w, r)
+		case MathResearchServiceGetPeerReviewsProcedure:
+			mathResearchServiceGetPeerReviewsHandler.ServeHTTP(w, r)
 		case MathResearchServiceRecordStatementReviewProcedure:
 			mathResearchServiceRecordStatementReviewHandler.ServeHTTP(w, r)
 		case MathResearchServiceCheckProofProcedure:
@@ -583,6 +693,8 @@ func NewMathResearchServiceHandler(svc MathResearchServiceHandler, opts ...conne
 			mathResearchServiceGetAttemptHandler.ServeHTTP(w, r)
 		case MathResearchServiceFinishAttemptProcedure:
 			mathResearchServiceFinishAttemptHandler.ServeHTTP(w, r)
+		case MathResearchServiceRecoverProverHandoffProcedure:
+			mathResearchServiceRecoverProverHandoffHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -612,6 +724,10 @@ func (UnimplementedMathResearchServiceHandler) GetCatalogSnapshot(context.Contex
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.math_research.v1.research.MathResearchService.GetCatalogSnapshot is not implemented"))
 }
 
+func (UnimplementedMathResearchServiceHandler) SearchCatalogPriority(context.Context, *connect.Request[research.SearchCatalogPriorityRequest]) (*connect.Response[research.SearchCatalogPriorityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.math_research.v1.research.MathResearchService.SearchCatalogPriority is not implemented"))
+}
+
 func (UnimplementedMathResearchServiceHandler) RecordReviewedClaim(context.Context, *connect.Request[research.RecordReviewedClaimRequest]) (*connect.Response[research.RecordReviewedClaimResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.math_research.v1.research.MathResearchService.RecordReviewedClaim is not implemented"))
 }
@@ -626,6 +742,14 @@ func (UnimplementedMathResearchServiceHandler) ListReviewedClaims(context.Contex
 
 func (UnimplementedMathResearchServiceHandler) RecordResearchReplay(context.Context, *connect.Request[research.RecordResearchReplayRequest]) (*connect.Response[research.RecordResearchReplayResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.math_research.v1.research.MathResearchService.RecordResearchReplay is not implemented"))
+}
+
+func (UnimplementedMathResearchServiceHandler) RecordPeerReview(context.Context, *connect.Request[research.RecordPeerReviewRequest]) (*connect.Response[research.RecordPeerReviewResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.math_research.v1.research.MathResearchService.RecordPeerReview is not implemented"))
+}
+
+func (UnimplementedMathResearchServiceHandler) GetPeerReviews(context.Context, *connect.Request[research.GetPeerReviewsRequest]) (*connect.Response[research.GetPeerReviewsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.math_research.v1.research.MathResearchService.GetPeerReviews is not implemented"))
 }
 
 func (UnimplementedMathResearchServiceHandler) RecordStatementReview(context.Context, *connect.Request[research.RecordStatementReviewRequest]) (*connect.Response[research.RecordStatementReviewResponse], error) {
@@ -666,4 +790,8 @@ func (UnimplementedMathResearchServiceHandler) GetAttempt(context.Context, *conn
 
 func (UnimplementedMathResearchServiceHandler) FinishAttempt(context.Context, *connect.Request[research.FinishAttemptRequest]) (*connect.Response[research.FinishAttemptResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.math_research.v1.research.MathResearchService.FinishAttempt is not implemented"))
+}
+
+func (UnimplementedMathResearchServiceHandler) RecoverProverHandoff(context.Context, *connect.Request[research.RecoverProverHandoffRequest]) (*connect.Response[research.RecoverProverHandoffResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.math_research.v1.research.MathResearchService.RecoverProverHandoff is not implemented"))
 }

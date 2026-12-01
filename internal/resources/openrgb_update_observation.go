@@ -226,6 +226,7 @@ func sameOpenRGBEnvironment(a, b []string) bool {
 	right, ok := decode(b)
 	return ok && maps.Equal(left, right)
 }
+
 func sameOpenRGBDirectory(a, b string) bool {
 	if a == b {
 		return true

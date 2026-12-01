@@ -17,12 +17,13 @@ func TestRenderJSONUsesTypedContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	var decoded struct {
-		Members []apicoreset.Member `json:"members"`
+		Members       []apicoreset.Member `json:"members"`
+		ClosureDigest string              `json:"closure_digest"`
 	}
 	if err := json.Unmarshal(output.Bytes(), &decoded); err != nil {
 		t.Fatalf("invalid JSON: %v", err)
 	}
-	if len(decoded.Members) != 1 || decoded.Members[0].AttributionChain[0].Source != "core.seed" {
+	if len(decoded.Members) != 1 || decoded.Members[0].AttributionChain[0].Source != "core.seed" || decoded.ClosureDigest != report.ClosureDigest {
 		t.Fatalf("decoded response = %+v", decoded)
 	}
 }
@@ -50,7 +51,7 @@ func TestFilterByKind(t *testing.T) {
 
 func sampleReport() apicoreset.Report {
 	return apicoreset.Report{
-		Source: "computed",
+		Source: "computed", ClosureDigest: "sha256:fixture",
 		Members: []apicoreset.Member{{
 			Name: "seed", Kind: "scenario", SupervisionIntent: "must_start",
 			AttributionChain: []apicoreset.AttributionStep{{Name: "seed", Kind: "scenario", SupervisionIntent: "must_start", Source: "core.seed"}},

@@ -51,6 +51,21 @@ const (
 	// NutritionServiceRecordIntakeProcedure is the fully-qualified name of the NutritionService's
 	// RecordIntake RPC.
 	NutritionServiceRecordIntakeProcedure = "/vrooli.nutrition_planner.v1.nutrition.NutritionService/RecordIntake"
+	// NutritionServiceGetCoverageProcedure is the fully-qualified name of the NutritionService's
+	// GetCoverage RPC.
+	NutritionServiceGetCoverageProcedure = "/vrooli.nutrition_planner.v1.nutrition.NutritionService/GetCoverage"
+	// NutritionServiceGetRecipeCoverageProcedure is the fully-qualified name of the NutritionService's
+	// GetRecipeCoverage RPC.
+	NutritionServiceGetRecipeCoverageProcedure = "/vrooli.nutrition_planner.v1.nutrition.NutritionService/GetRecipeCoverage"
+	// NutritionServiceSetMealIntakeProcedure is the fully-qualified name of the NutritionService's
+	// SetMealIntake RPC.
+	NutritionServiceSetMealIntakeProcedure = "/vrooli.nutrition_planner.v1.nutrition.NutritionService/SetMealIntake"
+	// NutritionServiceRecordPreparedIntakeProcedure is the fully-qualified name of the
+	// NutritionService's RecordPreparedIntake RPC.
+	NutritionServiceRecordPreparedIntakeProcedure = "/vrooli.nutrition_planner.v1.nutrition.NutritionService/RecordPreparedIntake"
+	// NutritionServiceUndoPreparedIntakeProcedure is the fully-qualified name of the NutritionService's
+	// UndoPreparedIntake RPC.
+	NutritionServiceUndoPreparedIntakeProcedure = "/vrooli.nutrition_planner.v1.nutrition.NutritionService/UndoPreparedIntake"
 )
 
 // NutritionServiceClient is a client for the vrooli.nutrition_planner.v1.nutrition.NutritionService
@@ -62,6 +77,11 @@ type NutritionServiceClient interface {
 	EvaluateScope(context.Context, *connect.Request[nutrition.EvaluateScopeRequest]) (*connect.Response[nutrition.EvaluateScopeResponse], error)
 	ListIntakes(context.Context, *connect.Request[nutrition.ListIntakesRequest]) (*connect.Response[nutrition.ListIntakesResponse], error)
 	RecordIntake(context.Context, *connect.Request[nutrition.RecordIntakeRequest]) (*connect.Response[nutrition.RecordIntakeResponse], error)
+	GetCoverage(context.Context, *connect.Request[nutrition.GetCoverageRequest]) (*connect.Response[nutrition.GetCoverageResponse], error)
+	GetRecipeCoverage(context.Context, *connect.Request[nutrition.GetRecipeCoverageRequest]) (*connect.Response[nutrition.GetRecipeCoverageResponse], error)
+	SetMealIntake(context.Context, *connect.Request[nutrition.SetMealIntakeRequest]) (*connect.Response[nutrition.SetMealIntakeResponse], error)
+	RecordPreparedIntake(context.Context, *connect.Request[nutrition.RecordPreparedIntakeRequest]) (*connect.Response[nutrition.PreparedIntakeResponse], error)
+	UndoPreparedIntake(context.Context, *connect.Request[nutrition.UndoPreparedIntakeRequest]) (*connect.Response[nutrition.PreparedIntakeResponse], error)
 }
 
 // NewNutritionServiceClient constructs a client for the
@@ -112,17 +132,52 @@ func NewNutritionServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(nutritionServiceMethods.ByName("RecordIntake")),
 			connect.WithClientOptions(opts...),
 		),
+		getCoverage: connect.NewClient[nutrition.GetCoverageRequest, nutrition.GetCoverageResponse](
+			httpClient,
+			baseURL+NutritionServiceGetCoverageProcedure,
+			connect.WithSchema(nutritionServiceMethods.ByName("GetCoverage")),
+			connect.WithClientOptions(opts...),
+		),
+		getRecipeCoverage: connect.NewClient[nutrition.GetRecipeCoverageRequest, nutrition.GetRecipeCoverageResponse](
+			httpClient,
+			baseURL+NutritionServiceGetRecipeCoverageProcedure,
+			connect.WithSchema(nutritionServiceMethods.ByName("GetRecipeCoverage")),
+			connect.WithClientOptions(opts...),
+		),
+		setMealIntake: connect.NewClient[nutrition.SetMealIntakeRequest, nutrition.SetMealIntakeResponse](
+			httpClient,
+			baseURL+NutritionServiceSetMealIntakeProcedure,
+			connect.WithSchema(nutritionServiceMethods.ByName("SetMealIntake")),
+			connect.WithClientOptions(opts...),
+		),
+		recordPreparedIntake: connect.NewClient[nutrition.RecordPreparedIntakeRequest, nutrition.PreparedIntakeResponse](
+			httpClient,
+			baseURL+NutritionServiceRecordPreparedIntakeProcedure,
+			connect.WithSchema(nutritionServiceMethods.ByName("RecordPreparedIntake")),
+			connect.WithClientOptions(opts...),
+		),
+		undoPreparedIntake: connect.NewClient[nutrition.UndoPreparedIntakeRequest, nutrition.PreparedIntakeResponse](
+			httpClient,
+			baseURL+NutritionServiceUndoPreparedIntakeProcedure,
+			connect.WithSchema(nutritionServiceMethods.ByName("UndoPreparedIntake")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // nutritionServiceClient implements NutritionServiceClient.
 type nutritionServiceClient struct {
-	listTargets   *connect.Client[nutrition.ListTargetsRequest, nutrition.ListTargetsResponse]
-	createTarget  *connect.Client[nutrition.CreateTargetRequest, nutrition.CreateTargetResponse]
-	getTarget     *connect.Client[nutrition.GetTargetRequest, nutrition.GetTargetResponse]
-	evaluateScope *connect.Client[nutrition.EvaluateScopeRequest, nutrition.EvaluateScopeResponse]
-	listIntakes   *connect.Client[nutrition.ListIntakesRequest, nutrition.ListIntakesResponse]
-	recordIntake  *connect.Client[nutrition.RecordIntakeRequest, nutrition.RecordIntakeResponse]
+	listTargets          *connect.Client[nutrition.ListTargetsRequest, nutrition.ListTargetsResponse]
+	createTarget         *connect.Client[nutrition.CreateTargetRequest, nutrition.CreateTargetResponse]
+	getTarget            *connect.Client[nutrition.GetTargetRequest, nutrition.GetTargetResponse]
+	evaluateScope        *connect.Client[nutrition.EvaluateScopeRequest, nutrition.EvaluateScopeResponse]
+	listIntakes          *connect.Client[nutrition.ListIntakesRequest, nutrition.ListIntakesResponse]
+	recordIntake         *connect.Client[nutrition.RecordIntakeRequest, nutrition.RecordIntakeResponse]
+	getCoverage          *connect.Client[nutrition.GetCoverageRequest, nutrition.GetCoverageResponse]
+	getRecipeCoverage    *connect.Client[nutrition.GetRecipeCoverageRequest, nutrition.GetRecipeCoverageResponse]
+	setMealIntake        *connect.Client[nutrition.SetMealIntakeRequest, nutrition.SetMealIntakeResponse]
+	recordPreparedIntake *connect.Client[nutrition.RecordPreparedIntakeRequest, nutrition.PreparedIntakeResponse]
+	undoPreparedIntake   *connect.Client[nutrition.UndoPreparedIntakeRequest, nutrition.PreparedIntakeResponse]
 }
 
 // ListTargets calls vrooli.nutrition_planner.v1.nutrition.NutritionService.ListTargets.
@@ -155,6 +210,33 @@ func (c *nutritionServiceClient) RecordIntake(ctx context.Context, req *connect.
 	return c.recordIntake.CallUnary(ctx, req)
 }
 
+// GetCoverage calls vrooli.nutrition_planner.v1.nutrition.NutritionService.GetCoverage.
+func (c *nutritionServiceClient) GetCoverage(ctx context.Context, req *connect.Request[nutrition.GetCoverageRequest]) (*connect.Response[nutrition.GetCoverageResponse], error) {
+	return c.getCoverage.CallUnary(ctx, req)
+}
+
+// GetRecipeCoverage calls vrooli.nutrition_planner.v1.nutrition.NutritionService.GetRecipeCoverage.
+func (c *nutritionServiceClient) GetRecipeCoverage(ctx context.Context, req *connect.Request[nutrition.GetRecipeCoverageRequest]) (*connect.Response[nutrition.GetRecipeCoverageResponse], error) {
+	return c.getRecipeCoverage.CallUnary(ctx, req)
+}
+
+// SetMealIntake calls vrooli.nutrition_planner.v1.nutrition.NutritionService.SetMealIntake.
+func (c *nutritionServiceClient) SetMealIntake(ctx context.Context, req *connect.Request[nutrition.SetMealIntakeRequest]) (*connect.Response[nutrition.SetMealIntakeResponse], error) {
+	return c.setMealIntake.CallUnary(ctx, req)
+}
+
+// RecordPreparedIntake calls
+// vrooli.nutrition_planner.v1.nutrition.NutritionService.RecordPreparedIntake.
+func (c *nutritionServiceClient) RecordPreparedIntake(ctx context.Context, req *connect.Request[nutrition.RecordPreparedIntakeRequest]) (*connect.Response[nutrition.PreparedIntakeResponse], error) {
+	return c.recordPreparedIntake.CallUnary(ctx, req)
+}
+
+// UndoPreparedIntake calls
+// vrooli.nutrition_planner.v1.nutrition.NutritionService.UndoPreparedIntake.
+func (c *nutritionServiceClient) UndoPreparedIntake(ctx context.Context, req *connect.Request[nutrition.UndoPreparedIntakeRequest]) (*connect.Response[nutrition.PreparedIntakeResponse], error) {
+	return c.undoPreparedIntake.CallUnary(ctx, req)
+}
+
 // NutritionServiceHandler is an implementation of the
 // vrooli.nutrition_planner.v1.nutrition.NutritionService service.
 type NutritionServiceHandler interface {
@@ -164,6 +246,11 @@ type NutritionServiceHandler interface {
 	EvaluateScope(context.Context, *connect.Request[nutrition.EvaluateScopeRequest]) (*connect.Response[nutrition.EvaluateScopeResponse], error)
 	ListIntakes(context.Context, *connect.Request[nutrition.ListIntakesRequest]) (*connect.Response[nutrition.ListIntakesResponse], error)
 	RecordIntake(context.Context, *connect.Request[nutrition.RecordIntakeRequest]) (*connect.Response[nutrition.RecordIntakeResponse], error)
+	GetCoverage(context.Context, *connect.Request[nutrition.GetCoverageRequest]) (*connect.Response[nutrition.GetCoverageResponse], error)
+	GetRecipeCoverage(context.Context, *connect.Request[nutrition.GetRecipeCoverageRequest]) (*connect.Response[nutrition.GetRecipeCoverageResponse], error)
+	SetMealIntake(context.Context, *connect.Request[nutrition.SetMealIntakeRequest]) (*connect.Response[nutrition.SetMealIntakeResponse], error)
+	RecordPreparedIntake(context.Context, *connect.Request[nutrition.RecordPreparedIntakeRequest]) (*connect.Response[nutrition.PreparedIntakeResponse], error)
+	UndoPreparedIntake(context.Context, *connect.Request[nutrition.UndoPreparedIntakeRequest]) (*connect.Response[nutrition.PreparedIntakeResponse], error)
 }
 
 // NewNutritionServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -209,6 +296,36 @@ func NewNutritionServiceHandler(svc NutritionServiceHandler, opts ...connect.Han
 		connect.WithSchema(nutritionServiceMethods.ByName("RecordIntake")),
 		connect.WithHandlerOptions(opts...),
 	)
+	nutritionServiceGetCoverageHandler := connect.NewUnaryHandler(
+		NutritionServiceGetCoverageProcedure,
+		svc.GetCoverage,
+		connect.WithSchema(nutritionServiceMethods.ByName("GetCoverage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nutritionServiceGetRecipeCoverageHandler := connect.NewUnaryHandler(
+		NutritionServiceGetRecipeCoverageProcedure,
+		svc.GetRecipeCoverage,
+		connect.WithSchema(nutritionServiceMethods.ByName("GetRecipeCoverage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nutritionServiceSetMealIntakeHandler := connect.NewUnaryHandler(
+		NutritionServiceSetMealIntakeProcedure,
+		svc.SetMealIntake,
+		connect.WithSchema(nutritionServiceMethods.ByName("SetMealIntake")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nutritionServiceRecordPreparedIntakeHandler := connect.NewUnaryHandler(
+		NutritionServiceRecordPreparedIntakeProcedure,
+		svc.RecordPreparedIntake,
+		connect.WithSchema(nutritionServiceMethods.ByName("RecordPreparedIntake")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nutritionServiceUndoPreparedIntakeHandler := connect.NewUnaryHandler(
+		NutritionServiceUndoPreparedIntakeProcedure,
+		svc.UndoPreparedIntake,
+		connect.WithSchema(nutritionServiceMethods.ByName("UndoPreparedIntake")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.nutrition_planner.v1.nutrition.NutritionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case NutritionServiceListTargetsProcedure:
@@ -223,6 +340,16 @@ func NewNutritionServiceHandler(svc NutritionServiceHandler, opts ...connect.Han
 			nutritionServiceListIntakesHandler.ServeHTTP(w, r)
 		case NutritionServiceRecordIntakeProcedure:
 			nutritionServiceRecordIntakeHandler.ServeHTTP(w, r)
+		case NutritionServiceGetCoverageProcedure:
+			nutritionServiceGetCoverageHandler.ServeHTTP(w, r)
+		case NutritionServiceGetRecipeCoverageProcedure:
+			nutritionServiceGetRecipeCoverageHandler.ServeHTTP(w, r)
+		case NutritionServiceSetMealIntakeProcedure:
+			nutritionServiceSetMealIntakeHandler.ServeHTTP(w, r)
+		case NutritionServiceRecordPreparedIntakeProcedure:
+			nutritionServiceRecordPreparedIntakeHandler.ServeHTTP(w, r)
+		case NutritionServiceUndoPreparedIntakeProcedure:
+			nutritionServiceUndoPreparedIntakeHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -254,4 +381,24 @@ func (UnimplementedNutritionServiceHandler) ListIntakes(context.Context, *connec
 
 func (UnimplementedNutritionServiceHandler) RecordIntake(context.Context, *connect.Request[nutrition.RecordIntakeRequest]) (*connect.Response[nutrition.RecordIntakeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.nutrition.NutritionService.RecordIntake is not implemented"))
+}
+
+func (UnimplementedNutritionServiceHandler) GetCoverage(context.Context, *connect.Request[nutrition.GetCoverageRequest]) (*connect.Response[nutrition.GetCoverageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.nutrition.NutritionService.GetCoverage is not implemented"))
+}
+
+func (UnimplementedNutritionServiceHandler) GetRecipeCoverage(context.Context, *connect.Request[nutrition.GetRecipeCoverageRequest]) (*connect.Response[nutrition.GetRecipeCoverageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.nutrition.NutritionService.GetRecipeCoverage is not implemented"))
+}
+
+func (UnimplementedNutritionServiceHandler) SetMealIntake(context.Context, *connect.Request[nutrition.SetMealIntakeRequest]) (*connect.Response[nutrition.SetMealIntakeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.nutrition.NutritionService.SetMealIntake is not implemented"))
+}
+
+func (UnimplementedNutritionServiceHandler) RecordPreparedIntake(context.Context, *connect.Request[nutrition.RecordPreparedIntakeRequest]) (*connect.Response[nutrition.PreparedIntakeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.nutrition.NutritionService.RecordPreparedIntake is not implemented"))
+}
+
+func (UnimplementedNutritionServiceHandler) UndoPreparedIntake(context.Context, *connect.Request[nutrition.UndoPreparedIntakeRequest]) (*connect.Response[nutrition.PreparedIntakeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.nutrition.NutritionService.UndoPreparedIntake is not implemented"))
 }

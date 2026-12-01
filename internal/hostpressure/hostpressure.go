@@ -68,11 +68,15 @@ func ParseCounter(raw, name string) (int64, bool) {
 }
 
 type Process struct {
-	PID       int64   `json:"pid"`
-	Name      string  `json:"name"`
-	PPID      int64   `json:"ppid"`
-	Resident  uint64  `json:"resident_bytes"`
-	Swapped   uint64  `json:"swapped_bytes"`
+	PID      int64  `json:"pid"`
+	Name     string `json:"name"`
+	PPID     int64  `json:"ppid"`
+	Resident uint64 `json:"resident_bytes"`
+	Swapped  uint64 `json:"swapped_bytes"`
+	// Scope is the process's deepest cgroup slice ("vrooli-agents.slice").
+	// It is empty where the platform does not expose cgroups, so an unread
+	// scope never reads as "outside containment".
+	Scope     string  `json:"scope,omitempty"`
 	IdleSince float64 `json:"idle_since_unix,omitempty"`
 }
 

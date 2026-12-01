@@ -117,6 +117,18 @@ type CaptureRequest struct {
 	// capture into an open engagement is refused, because that restore point
 	// is what the engaged live instance serves and what abandon restores.
 	Replace bool
+	// SharedSourcesOnly refreshes dependencies for an existing shadow while
+	// preserving its scenario restore point.
+	SharedSourcesOnly bool
+}
+
+// RefreshSharedSourcesRequest updates only the frozen build dependencies of an
+// open shadow engagement. The scenario restore point and its rollback source
+// remain untouched.
+type RefreshSharedSourcesRequest struct {
+	Scenario  string
+	Slug      string
+	NoReflink bool
 }
 
 // CaptureOutput reports a completed capture.
@@ -145,6 +157,14 @@ type CaptureOutput struct {
 // materializes a tree from this capture. The restore point itself is an
 // overlay (a re-capture refreshes it).
 func (s Service) Capture(req CaptureRequest) (CaptureOutput, error) {
+	if req.SharedSourcesOnly {
+		if !req.Replace {
+			return CaptureOutput{}, fmt.Errorf("recovery: --shared-sources-only requires --replace")
+		}
+		return s.RefreshSharedSources(RefreshSharedSourcesRequest{
+			Scenario: req.Scenario, Slug: req.Slug, NoReflink: req.NoReflink,
+		})
+	}
 	if err := requireRef(req.Scenario, req.Slug); err != nil {
 		return CaptureOutput{}, err
 	}
@@ -163,9 +183,10 @@ func (s Service) Capture(req CaptureRequest) (CaptureOutput, error) {
 	if err != nil {
 		return CaptureOutput{}, err
 	}
+	captureID := baselinefloor.NewCaptureID(s.now())
 	shared := baselinefloor.SharedSources{Status: baselinefloor.SharedSourcesFrozen}
 	if declared {
-		if shared, err = s.freezeSharedSources(req, item); err != nil {
+		if shared, err = s.freezeSharedSources(req, item, s.Store.SharedSourcesPath(req.Scenario, req.Slug)); err != nil {
 			return CaptureOutput{}, err
 		}
 	}
@@ -180,7 +201,7 @@ func (s Service) Capture(req CaptureRequest) (CaptureOutput, error) {
 	}
 	now := s.now()
 	record := baselinefloor.CaptureRecord{
-		CaptureID:     baselinefloor.NewCaptureID(now),
+		CaptureID:     captureID,
 		CapturedAt:    now,
 		Source:        source,
 		SharedSources: shared,
@@ -196,6 +217,85 @@ func (s Service) Capture(req CaptureRequest) (CaptureOutput, error) {
 		Stats:            stats,
 		CaptureID:        record.CaptureID,
 		SharedSources:    shared,
+	}, nil
+}
+
+// RefreshSharedSources captures a new immutable dependency generation for an
+// open shadow engagement while retaining the original scenario restore point.
+// The lifecycle restart can then materialize the exact source generation
+// without replacing the recovery baseline that `abandon` restores.
+func (s Service) RefreshSharedSources(req RefreshSharedSourcesRequest) (CaptureOutput, error) {
+	if err := requireRef(req.Scenario, req.Slug); err != nil {
+		return CaptureOutput{}, err
+	}
+	manifest, err := s.Store.ReadManifest(req.Scenario, req.Slug)
+	if err != nil {
+		return CaptureOutput{}, fmt.Errorf("recovery: read open engagement: %w", err)
+	}
+	if manifest.Expired(s.now()) {
+		return CaptureOutput{}, fmt.Errorf("recovery: cannot refresh shared sources for expired engagement %s/%s", req.Scenario, req.Slug)
+	}
+	if manifest.Mode != baselinefloor.ModeShadow {
+		return CaptureOutput{}, fmt.Errorf("recovery: shared-source refresh requires a shadow engagement, got %q", manifest.Mode)
+	}
+	prior, ok, err := s.Store.ReadCaptureRecord(req.Scenario, req.Slug)
+	if err != nil {
+		return CaptureOutput{}, err
+	}
+	if !ok || strings.TrimSpace(prior.CaptureID) == "" {
+		return CaptureOutput{}, fmt.Errorf("recovery: engagement %s/%s has no capture record to refresh", req.Scenario, req.Slug)
+	}
+	if !prior.SharedSources.Frozen() {
+		return CaptureOutput{}, fmt.Errorf("recovery: engagement %s/%s has no frozen shared sources to refresh", req.Scenario, req.Slug)
+	}
+	restorePoint := s.Store.RestorePointPath(req.Scenario, req.Slug)
+	var frozen []string
+	for _, root := range prior.SharedSources.Roots {
+		frozen = append(frozen, root.Path)
+	}
+	workingScenario := s.scenarioDir(req.Scenario)
+	servingScenario, err := baselinefloor.MaterializeServing(s.Store.ServingBasePath(req.Scenario, req.Slug), baselinefloor.ServingSpec{
+		Scenario:       req.Scenario,
+		RepoRoot:       s.Root,
+		RestorePoint:   restorePoint,
+		Generation:     prior.CaptureID,
+		SharedSources:  s.Store.SharedSourcesPathForRecord(req.Scenario, req.Slug, prior.SharedSources),
+		Frozen:         frozen,
+		ConfigFallback: workingScenario,
+		Ignore:         ScenarioCopyIgnorer(s.Root, req.Scenario, restorePoint, workingScenario),
+	})
+	if err != nil {
+		return CaptureOutput{}, fmt.Errorf("recovery: materialize current frozen generation before refreshing dependencies: %w", err)
+	}
+	servingRoot := filepath.Dir(filepath.Dir(servingScenario))
+	source := servingScenario
+	item, declared, err := captureScenario(req.Scenario, source)
+	if err != nil {
+		return CaptureOutput{}, err
+	}
+	if !declared {
+		return CaptureOutput{}, fmt.Errorf("recovery: engagement %s/%s has no declared build source", req.Scenario, req.Slug)
+	}
+	id := baselinefloor.NewCaptureID(s.now())
+	reqCapture := CaptureRequest{Scenario: req.Scenario, Slug: req.Slug, NoReflink: req.NoReflink}
+	dest := s.Store.SharedSourcesSnapshotPath(req.Scenario, req.Slug, id)
+	shared, err := s.freezeSharedSourcesFrom(reqCapture, item, dest, servingRoot)
+	if err != nil {
+		return CaptureOutput{}, err
+	}
+	shared.SnapshotID = id
+	updated := baselinefloor.CaptureRecord{
+		CaptureID:     id,
+		CapturedAt:    s.now(),
+		Source:        prior.Source,
+		SharedSources: shared,
+	}
+	if err := s.Store.WriteCaptureRecord(req.Scenario, req.Slug, updated); err != nil {
+		return CaptureOutput{}, fmt.Errorf("recovery: publish refreshed shared-source generation: %w", err)
+	}
+	return CaptureOutput{
+		Scenario: req.Scenario, Slug: req.Slug, Source: source,
+		RestorePointPath: source, CaptureID: id, SharedSources: shared,
 	}, nil
 }
 

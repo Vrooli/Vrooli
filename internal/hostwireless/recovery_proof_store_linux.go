@@ -19,6 +19,7 @@ func recoveryRecordName(r RecoveryProofRequest) string {
 	b, _ := json.Marshal(r)
 	return digest(b) + ".json"
 }
+
 func (o *recoveryObserver) recordDirectory(create bool) (*os.File, error) {
 	parent, e := o.root.Open(".")
 	if e != nil {
@@ -26,12 +27,12 @@ func (o *recoveryObserver) recordDirectory(create bool) (*os.File, error) {
 	}
 	for _, component := range strings.Split(recoveryRecordDir, "/") {
 		var st unix.Stat_t
-		if e = unix.Fstat(int(parent.Fd()), &st); e != nil || st.Uid != o.uid || st.Mode&0022 != 0 {
+		if e = unix.Fstat(int(parent.Fd()), &st); e != nil || st.Uid != o.uid || st.Mode&0o022 != 0 {
 			parent.Close()
 			return nil, fmt.Errorf("unprotected recovery state ancestor %s (uid %d, mode %o, stat error %v)", parent.Name(), st.Uid, st.Mode, e)
 		}
 		if create {
-			e = unix.Mkdirat(int(parent.Fd()), component, 0700)
+			e = unix.Mkdirat(int(parent.Fd()), component, 0o700)
 			if e != nil && !errors.Is(e, unix.EEXIST) {
 				parent.Close()
 				return nil, e
@@ -49,12 +50,13 @@ func (o *recoveryObserver) recordDirectory(create bool) (*os.File, error) {
 		parent = os.NewFile(uintptr(fd), component)
 	}
 	var st unix.Stat_t
-	if e = unix.Fstat(int(parent.Fd()), &st); e != nil || st.Uid != o.uid || st.Mode&0077 != 0 {
+	if e = unix.Fstat(int(parent.Fd()), &st); e != nil || st.Uid != o.uid || st.Mode&0o077 != 0 {
 		parent.Close()
 		return nil, errors.New("recovery state directory must be private and root owned")
 	}
 	return parent, nil
 }
+
 func (o *recoveryObserver) protectedRecord(r RecoveryProofRequest) (*os.File, error) {
 	dir, e := o.recordDirectory(false)
 	if e != nil {
@@ -67,12 +69,13 @@ func (o *recoveryObserver) protectedRecord(r RecoveryProofRequest) (*os.File, er
 	}
 	f := os.NewFile(uintptr(fd), "recovery-proof")
 	var st unix.Stat_t
-	if e = unix.Fstat(fd, &st); e != nil || st.Mode&unix.S_IFMT != unix.S_IFREG || st.Uid != o.uid || st.Mode&0077 != 0 || st.Nlink != 1 {
+	if e = unix.Fstat(fd, &st); e != nil || st.Mode&unix.S_IFMT != unix.S_IFREG || st.Uid != o.uid || st.Mode&0o077 != 0 || st.Nlink != 1 {
 		f.Close()
 		return nil, errors.New("recovery record must be a private root-owned regular single-link file")
 	}
 	return f, nil
 }
+
 func (o *recoveryObserver) save(r RecoveryProofRequest, data []byte) error {
 	dir, e := o.recordDirectory(true)
 	if e != nil {
@@ -84,13 +87,13 @@ func (o *recoveryObserver) save(r RecoveryProofRequest, data []byte) error {
 		return e
 	}
 	temporary := ".pending-" + hex.EncodeToString(nonce[:])
-	fd, e := unix.Openat(int(dir.Fd()), temporary, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_CLOEXEC|unix.O_NOFOLLOW, 0600)
+	fd, e := unix.Openat(int(dir.Fd()), temporary, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_CLOEXEC|unix.O_NOFOLLOW, 0o600)
 	if e != nil {
 		return e
 	}
 	f := os.NewFile(uintptr(fd), temporary)
 	defer f.Close()
-	defer unix.Unlinkat(int(dir.Fd()), temporary, 0)
+	defer func() { _ = unix.Unlinkat(int(dir.Fd()), temporary, 0) }() // best-effort temp cleanup
 	if _, e = f.Write(data); e != nil {
 		return e
 	}

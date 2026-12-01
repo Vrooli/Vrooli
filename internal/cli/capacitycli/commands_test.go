@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+	"time"
 
 	capacityapp "github.com/vrooli/vrooli/internal/app/capacity"
 	engine "github.com/vrooli/vrooli/internal/capacity"
@@ -189,6 +190,25 @@ func TestParseClaimRequestYieldWhenIdle(t *testing.T) {
 	}
 }
 
+// The companion passes the manifest's idle policy through these two flags; the
+// claim must carry both, as separate dwells.
+func TestParseClaimRequestCarriesIdleGraceAndIdleUnloadTTL(t *testing.T) {
+	r, err := ParseClaimRequest([]string{"--owner-id", "ollama", "--preferred", "12GiB", "--idle-grace", "15m0s", "--idle-unload-ttl", "20m"})
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if r.IdleGrace != 15*time.Minute || r.IdleUnloadTTL != 20*time.Minute {
+		t.Fatalf("idle policy = grace %s / unload %s, want 15m / 20m", r.IdleGrace, r.IdleUnloadTTL)
+	}
+	none, err := ParseClaimRequest([]string{"--owner-id", "ollama", "--preferred", "12GiB"})
+	if err != nil {
+		t.Fatalf("parse without flags: %v", err)
+	}
+	if none.IdleGrace != 0 || none.IdleUnloadTTL != 0 {
+		t.Fatalf("undeclared idle policy = %s / %s, want zero (off)", none.IdleGrace, none.IdleUnloadTTL)
+	}
+}
+
 func TestParseClaimRequestNoReclaimPreservesPriority(t *testing.T) {
 	r, err := ParseClaimRequest([]string{"--owner-id", "scene:segment", "--preferred", "2GiB", "--priority", "interactive", "--no-reclaim"})
 	if err != nil {
@@ -200,6 +220,13 @@ func TestParseClaimRequestNoReclaimPreservesPriority(t *testing.T) {
 	r, err = ParseClaimRequest([]string{"--owner-id", "legacy", "--preferred", "2GiB"})
 	if err != nil || r.NoReclaim {
 		t.Fatalf("legacy reclaim default changed: %+v, %v", r, err)
+	}
+}
+
+func TestParseClaimRequestRequireAdmission(t *testing.T) {
+	r, err := ParseClaimRequest([]string{"--owner-id", "research", "--preferred", "2GiB", "--no-reclaim", "--require-admission"})
+	if err != nil || !r.NoReclaim || !r.RequireAdmission {
+		t.Fatalf("parsed = %+v, %v", r, err)
 	}
 }
 

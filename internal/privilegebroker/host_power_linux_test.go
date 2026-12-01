@@ -4,7 +4,6 @@ package privilegebroker
 
 import (
 	"context"
-	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -27,101 +26,71 @@ func (e *scriptedExecutor) Run(_ context.Context, name string, args ...string) (
 	return nil, err
 }
 
-func TestSystemRebootImmediateUsesFixedArgv(t *testing.T) {
-	exec := &scriptedExecutor{}
-	result := executeSystemReboot(context.Background(), exec, Request{
-		Version: ProtocolVersion, RequestID: "r1", Action: ActionSystemReboot,
-		Reboot: &RebootSubject{DecisionID: "decision-42"},
-	})
-	want := [][]string{{"/usr/bin/systemctl", "reboot", "--no-block"}}
-	if !reflect.DeepEqual(exec.calls, want) {
-		t.Fatalf("argv = %v, want %v", exec.calls, want)
-	}
-	if result.Status != "changed" || !result.Changed {
-		t.Fatalf("result = %+v", result)
-	}
-	if !strings.Contains(result.Evidence.Detail, "decision-42") {
-		t.Fatalf("decision reference missing from evidence: %q", result.Evidence.Detail)
-	}
+type legacyRebootExecutor struct {
+	calls [][]string
+	state func(string) string
 }
 
-func TestSystemRebootSchedulesOneNamedTimer(t *testing.T) {
-	exec := &scriptedExecutor{}
-	result := executeSystemReboot(context.Background(), exec, Request{
-		Version: ProtocolVersion, RequestID: "r2", Action: ActionSystemReboot,
-		Reboot: &RebootSubject{DelayMinutes: 360, DecisionID: "decision-7"},
-	})
-	if len(exec.calls) != 2 {
-		t.Fatalf("calls = %v", exec.calls)
+func (e *legacyRebootExecutor) Run(_ context.Context, name string, args ...string) ([]byte, error) {
+	e.calls = append(e.calls, append([]string{name}, args...))
+	if args[0] == "stop" {
+		return nil, nil
 	}
-	schedule := exec.calls[0]
-	if schedule[0] != systemdRunBinary {
-		t.Fatalf("scheduler = %q", schedule[0])
-	}
-	joined := strings.Join(schedule, " ")
-	for _, want := range []string{"--on-active=360m", "--unit " + scheduledRebootUnit, "/usr/bin/systemctl reboot --no-block"} {
-		if !strings.Contains(joined, want) {
-			t.Fatalf("scheduled argv missing %q: %v", want, schedule)
+	return []byte(e.state(args[len(args)-1])), nil
+}
+
+const unitMissing = "LoadState=not-found\nActiveState=inactive\nJob=\n"
+const unitIdle = "LoadState=loaded\nActiveState=inactive\nJob=\n"
+
+func TestLegacyRebootCancelStopsQueuedServiceWithInactiveTimer(t *testing.T) {
+	serviceProbes := 0
+	exec := &legacyRebootExecutor{state: func(unit string) string {
+		switch unit {
+		case legacyRebootService:
+			serviceProbes++
+			if serviceProbes == 1 {
+				return "LoadState=loaded\nActiveState=inactive\nJob=42\n"
+			}
+		case "reboot.target":
+			return unitIdle
 		}
+		return unitMissing
+	}}
+	changed, err := cancelLegacyReboot(context.Background(), exec)
+	if !changed || err != nil {
+		t.Fatalf("cancel = %v, %v", changed, err)
 	}
-	if result.Status != "changed" || !strings.Contains(result.Evidence.Detail, "360m") {
-		t.Fatalf("result = %+v", result)
-	}
-}
-
-func TestSystemRebootExistingTimerIsAlreadyPresent(t *testing.T) {
-	exec := &scriptedExecutor{results: []error{errors.New("unit exists"), nil}}
-	result := executeSystemReboot(context.Background(), exec, Request{
-		Version: ProtocolVersion, RequestID: "r3", Action: ActionSystemReboot,
-		Reboot: &RebootSubject{DelayMinutes: 60},
-	})
-	if result.Status != "already_present" {
-		t.Fatalf("result = %+v", result)
+	want := []string{systemctlBinary, "stop", legacyRebootTimer, legacyRebootService}
+	if !reflect.DeepEqual(exec.calls[2], want) {
+		t.Fatalf("stop call = %v, want %v", exec.calls[2], want)
 	}
 }
 
-func TestSystemRebootReportsScheduleThatDidNotTake(t *testing.T) {
-	exec := &scriptedExecutor{results: []error{errors.New("schedule failed"), errors.New("not active")}}
-	result := executeSystemReboot(context.Background(), exec, Request{
-		Version: ProtocolVersion, RequestID: "r4", Action: ActionSystemReboot,
-		Reboot: &RebootSubject{DelayMinutes: 60},
-	})
-	if result.Status != "failed" || result.Code != "reboot_schedule_failed" {
-		t.Fatalf("result = %+v", result)
+func TestLegacyRebootCancelFailsWhenRebootJobWonRace(t *testing.T) {
+	serviceProbes := 0
+	exec := &legacyRebootExecutor{state: func(unit string) string {
+		switch unit {
+		case legacyRebootService:
+			serviceProbes++
+			if serviceProbes == 1 {
+				return unitIdle
+			}
+		case "reboot.target":
+			return "LoadState=loaded\nActiveState=inactive\nJob=42\n"
+		}
+		return unitMissing
+	}}
+	if changed, err := cancelLegacyReboot(context.Background(), exec); changed || err == nil {
+		t.Fatalf("cancel = %v, %v", changed, err)
 	}
 }
 
-func TestSystemRebootCancelIsANoopWhenNothingIsScheduled(t *testing.T) {
-	exec := &scriptedExecutor{results: []error{errors.New("inactive")}}
-	result := executeSystemRebootCancel(context.Background(), exec, Request{
-		Version: ProtocolVersion, RequestID: "c1", Action: ActionSystemRebootCancel,
-	})
-	if result.Status != "unchanged" || result.Changed {
-		t.Fatalf("result = %+v", result)
-	}
-}
-
-func TestSystemRebootCancelStopsAndVerifies(t *testing.T) {
-	exec := &scriptedExecutor{results: []error{nil, nil, errors.New("inactive")}}
-	result := executeSystemRebootCancel(context.Background(), exec, Request{
-		Version: ProtocolVersion, RequestID: "c2", Action: ActionSystemRebootCancel,
-	})
-	wantLast := []string{"/usr/bin/systemctl", "stop", scheduledRebootUnit + ".timer"}
-	if !reflect.DeepEqual(exec.calls[1], wantLast) {
-		t.Fatalf("stop call = %v", exec.calls[1])
-	}
-	if result.Status != "changed" || !result.Changed {
-		t.Fatalf("result = %+v", result)
-	}
-}
-
-func TestSystemRebootCancelFailsWhenTheTimerSurvives(t *testing.T) {
-	exec := &scriptedExecutor{results: []error{nil, nil, nil}}
-	result := executeSystemRebootCancel(context.Background(), exec, Request{
-		Version: ProtocolVersion, RequestID: "c3", Action: ActionSystemRebootCancel,
-	})
-	if result.Status != "failed" || result.Code != "reboot_cancel_unverified" {
-		t.Fatalf("result = %+v", result)
+func TestRebootWithNoCoordinatorNeverCallsSystemd(t *testing.T) {
+	exec := &scriptedExecutor{}
+	broker := &Broker{config: Config{Executor: exec}}
+	result := broker.executeSystemReboot(context.Background(), Request{Action: ActionSystemReboot, Reboot: &RebootSubject{}})
+	if result.Code != "reboot_lifecycle_unavailable" || len(exec.calls) != 0 {
+		t.Fatalf("reboot result = %+v, systemd calls = %v", result, exec.calls)
 	}
 }
 

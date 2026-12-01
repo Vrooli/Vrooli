@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/vrooli/vrooli/internal/testenv"
 )
 
 func TestUnlockLoginKeyringRefusesWithoutADaemon(t *testing.T) {
@@ -26,7 +28,7 @@ func TestUnlockLoginKeyringRefusesWithoutADaemon(t *testing.T) {
 		t.Skipf("cannot create unix socket in temp dir: %v", err)
 	}
 	defer bus.Close()
-	t.Setenv("XDG_RUNTIME_DIR", runtime)
+	testenv.SetIdentityEnv(t, map[string]string{"XDG_RUNTIME_DIR": runtime})
 	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path="+filepath.Join(runtime, "bus"))
 	if _, repaired := repairSession(); repaired {
 		t.Fatal("test runtime directory was not accepted as this user's session; refusing to run against the real daemon")

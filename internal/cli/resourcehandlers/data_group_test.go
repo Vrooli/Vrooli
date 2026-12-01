@@ -2,9 +2,10 @@ package resourcehandlers
 
 import (
 	"bytes"
-	"github.com/vrooli/vrooli/internal/cli/rootcli"
 	"io"
 	"testing"
+
+	"github.com/vrooli/vrooli/internal/cli/rootcli"
 )
 
 func TestDataGroupHandlerRequiresExplicitGroupAndValidArguments(t *testing.T) {

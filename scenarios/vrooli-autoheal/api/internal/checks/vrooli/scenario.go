@@ -353,6 +353,10 @@ func (c *ScenarioCheck) Run(ctx context.Context) checks.Result {
 		result.Status = checks.StatusWarning
 		result.Message = c.scenarioName + " scenario is degraded"
 		result.Details["available"] = true
+		// Degraded application health is useful diagnostic evidence, but by
+		// itself it is not evidence that a scenario restart will help. A
+		// positively identified component failure may opt back in below.
+		result.Details["autoHealEligible"] = false
 		c.applyComponentReachability(ctx, &result, parsed.Scenario)
 	case "unhealthy":
 		result.Status = CLIStatusToCheckStatus(CLIStatusStopped, c.critical)
@@ -654,6 +658,7 @@ func (c *ScenarioCheck) applyComponentReachability(ctx context.Context, result *
 	result.Details["rootCause"] = rootCauseUIUnreachable
 	result.Details["recommendedAction"] = recommendedActionRestart
 	result.Details["healableDegradation"] = true
+	result.Details["autoHealEligible"] = true
 	result.Details["available"] = true
 }
 

@@ -215,19 +215,54 @@ func TestListScenariosNativeReturnsScenarioData(t *testing.T) {
 	app := New(root, home)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/scenarios", nil)
-	app.ListScenariosNative(rec, req)
+	app.Router().ServeHTTP(rec, req)
 
 	payload := decodeJSONMap(t, rec)
 	if payload["success"] != true {
 		t.Fatalf("success = %v", payload["success"])
 	}
+	observedAt, ok := payload["observed_at"].(string)
+	if !ok {
+		t.Fatalf("observed_at = %v, want producer timestamp", payload["observed_at"])
+	}
+	parsedObservedAt, err := time.Parse(time.RFC3339Nano, observedAt)
+	if err != nil || time.Since(parsedObservedAt) > time.Minute || parsedObservedAt.After(time.Now().Add(time.Second)) {
+		t.Fatalf("observed_at = %q, want a current RFC3339Nano producer timestamp (parse err: %v)", observedAt, err)
+	}
 	data := payload["data"].([]any)
 	if len(data) != 1 {
 		t.Fatalf("len(data) = %d, want 1", len(data))
 	}
+	if payload["total_scenarios"] != float64(1) {
+		t.Fatalf("total_scenarios = %v, want complete producer count 1", payload["total_scenarios"])
+	}
 	scenario := data[0].(map[string]any)
 	if scenario["name"] != "alpha" || scenario["status"] != "running" {
 		t.Fatalf("scenario = %#v", scenario)
+	}
+}
+
+func TestListScenariosNativeOmitsAggregateForPartialDiscovery(t *testing.T) {
+	root := t.TempDir()
+	home := t.TempDir()
+	testscenario.WriteScenarioService(t, root, "alpha", testscenario.ScenarioServiceManifest("alpha"))
+	testkitgo.WriteFile(t, filepath.Join(root, "scenarios", "broken", ".vrooli", "service.json"), `{"service":{"name":"broken"},"cli":{"enabled":true,"adapter":{"kind":"unknown"}}}`)
+
+	app := New(root, home)
+	rec := httptest.NewRecorder()
+	app.Router().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/scenarios", nil))
+	payload := decodeJSONMap(t, rec)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if _, ok := payload["total_scenarios"]; ok {
+		t.Fatalf("partial inventory published total_scenarios=%v", payload["total_scenarios"])
+	}
+	if failures, ok := payload["discovery_failures"].([]any); !ok || len(failures) != 1 {
+		t.Fatalf("discovery_failures=%#v, want one surfaced failure", payload["discovery_failures"])
+	}
+	if data, ok := payload["data"].([]any); !ok || len(data) != 1 {
+		t.Fatalf("data=%#v, want the valid partial row retained for inventory consumers", payload["data"])
 	}
 }
 

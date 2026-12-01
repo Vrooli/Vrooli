@@ -21,9 +21,8 @@ func flock(f *os.File, how int) error {
 	}
 }
 
-func lockShared(f *os.File) error    { return flock(f, syscall.LOCK_SH) }
-func lockExclusive(f *os.File) error { return flock(f, syscall.LOCK_EX) }
-func unlock(f *os.File) error        { return flock(f, syscall.LOCK_UN) }
+func lockShared(f *os.File) error { return flock(f, syscall.LOCK_SH) }
+func unlock(f *os.File) error     { return flock(f, syscall.LOCK_UN) }
 
 // tryLock attempts a non-blocking lock and reports whether it was granted.
 func tryLock(f *os.File, exclusive bool) (bool, error) {

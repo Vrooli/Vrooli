@@ -11,8 +11,10 @@ import (
 
 type WordPressCommandID string
 
-var migrationSiteIDPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
-var wordpressTermNamePattern = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9 &-]{0,62}[A-Za-z0-9])?$`)
+var (
+	migrationSiteIDPattern   = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+	wordpressTermNamePattern = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9 &-]{0,62}[A-Za-z0-9])?$`)
+)
 
 const (
 	WordPressAcquire              WordPressCommandID = "acquire"

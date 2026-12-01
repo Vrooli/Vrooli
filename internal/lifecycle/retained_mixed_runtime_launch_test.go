@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"go/build"
 	"hash/crc32"
 	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -22,8 +22,8 @@ import (
 )
 
 // Given a qualified native API plus a real pinned Node process, when a newer
-// retained UI exits after replacement begins, then the lifecycle owner can
-// explicitly restore both prior artifacts without moving canonical state.
+// retained UI exits after replacement begins, then the lifecycle owner restores
+// the prior selection and a fresh controller can launch it with canonical state.
 // The explicit gate admits the host Node executable, not an installed scenario.
 func TestRetainedMixedRuntimeRecoversAfterNodeReplacementFailure(t *testing.T) {
 	if os.Getenv("VROOLI_RETAINED_NODE_LIVE") != "1" {
@@ -64,22 +64,22 @@ func TestRetainedMixedRuntimeRecoversAfterNodeReplacementFailure(t *testing.T) {
 	apiDir := filepath.Join(source, "api")
 	// Build a temporary test artifact only. Neither a scenario install nor its
 	// build/setup hooks are invoked. Every process launch below uses the owner.
-	cmd := exec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), "build", "-buildvcs=false", "-o", "mock-api", ".")
+	cmd := exec.Command(filepath.Join(build.Default.GOROOT, "bin", "go"), "build", "-buildvcs=false", "-o", "mock-api", ".")
 	cmd.Dir = apiDir
 	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=", "CGO_ENABLED=0")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("compile mixed fixture: %v: %s", err, out)
 	}
-	retainedIntegrationWrite(t, filepath.Join(source, ".vrooli/runtime-release.json"), []byte(`{"version":1,"state_contract":"mixed-fixture-state-v1","paths":["api/mock-api","ui/server.cjs","ui/package.json"],"interpreters":["node"]}`), 0600)
-	retainedIntegrationWrite(t, filepath.Join(source, "ui/package.json"), []byte(`{"name":"retained-mixed-fixture-ui","private":true,"dependencies":{}}`), 0600)
+	retainedIntegrationWrite(t, filepath.Join(source, ".vrooli/runtime-release.json"), []byte(`{"version":1,"state_contract":"mixed-fixture-state-v1","paths":["api/mock-api","ui/server.cjs","ui/package.json"],"interpreters":["node"]}`), 0o600)
+	retainedIntegrationWrite(t, filepath.Join(source, "ui/package.json"), []byte(`{"name":"retained-mixed-fixture-ui","private":true,"dependencies":{}}`), 0o600)
 	const goodUI = `const http=require('node:http'); const fs=require('node:fs'); const path=require('node:path');
  const server=http.createServer((req,res)=>{const state=fs.readFileSync(path.join(process.env.SCENARIO_DATA_DIR,'sentinel'),'utf8');
  res.setHeader('content-type','application/json'); res.end(JSON.stringify({status:'healthy',readiness:true,service:'mixed-fixture-ui',build_identity:process.env.VROOLI_BUILD_IDENTITY,version:'ui-v1',state,scenarioPath:process.env.SCENARIO_PATH,cwd:process.cwd(),interpreter:process.execPath}));});
  server.listen(Number(process.env.UI_PORT),'127.0.0.1');`
 	uiPath := filepath.Join(source, "ui/server.cjs")
-	retainedIntegrationWrite(t, uiPath, []byte(goodUI), 0600)
+	retainedIntegrationWrite(t, uiPath, []byte(goodUI), 0o600)
 	sentinel := filepath.Join(source, "data/sentinel")
-	retainedIntegrationWrite(t, sentinel, []byte("keep canonical state"), 0600)
+	retainedIntegrationWrite(t, sentinel, []byte("keep canonical state"), 0o600)
 	r := newLifecycleRunnerForTest(t, root, home, noSupervisorLaunch)
 	cleanupRunner(t, r, name, StopOptions{})
 	raw, err := os.ReadFile(filepath.Join(source, ".vrooli/service.json"))
@@ -145,7 +145,7 @@ func TestRetainedMixedRuntimeRecoversAfterNodeReplacementFailure(t *testing.T) {
 		return pids
 	}
 	oldPIDs := assertServing(old)
-	retainedIntegrationWrite(t, uiPath, []byte("process.exit(27);\n"), 0600)
+	retainedIntegrationWrite(t, uiPath, []byte("process.exit(27);\n"), 0o600)
 	broken := capture("fixture-replacement-exits")
 	if _, err = r.Restart(name, StartOptions{RetainedReleaseID: broken.ID, ExpectedRetainedReleaseID: old.ID}); err == nil {
 		t.Fatal("exiting Node replacement unexpectedly succeeded")
@@ -155,13 +155,13 @@ func TestRetainedMixedRuntimeRecoversAfterNodeReplacementFailure(t *testing.T) {
 			t.Fatalf("failed replacement did not pass stop boundary for prior PID %d", pid)
 		}
 	}
-	// A fresh controller must discover durable selected intent and restore the
-	// previous exact native/Node closure, not quietly rebuild mutable source.
+	// The failed replacement restores the selection without starting it. A
+	// fresh controller must use that exact native/Node closure for ordinary start.
 	next := newLifecycleRunnerForTest(t, root, home, noSupervisorLaunch)
-	if selected, err := next.SelectedRuntimeReleaseID(context.Background(), name); err != nil || selected != broken.ID {
-		t.Fatalf("failed replacement selection lost: %q %v", selected, err)
+	if selected, err := next.SelectedRuntimeReleaseID(context.Background(), name); err != nil || selected != old.ID {
+		t.Fatalf("prior selection was not restored after replacement failed: %q %v", selected, err)
 	}
-	if _, err = next.Restart(name, StartOptions{RetainedReleaseID: old.ID, ExpectedRetainedReleaseID: broken.ID}); err != nil {
+	if _, err = next.Start(name, StartOptions{}); err != nil {
 		t.Fatalf("restore mixed prior runtime: %v", err)
 	}
 	restored := assertServing(old)

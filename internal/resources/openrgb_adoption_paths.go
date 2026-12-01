@@ -32,6 +32,7 @@ func resolveOpenRGBAdoptionPath(home, command string) (string, error) {
 	return "", errors.New("compatible native OpenRGB not found on PATH or in the standard application directory on " + runtime.GOOS)
 }
 
+//nolint:unused // used on darwin builds
 func openRGBMacAdoptionPaths(home string) []string {
 	return []string{"/Applications/OpenRGB.app/Contents/MacOS/OpenRGB", filepath.Join(home, "Applications", "OpenRGB.app", "Contents", "MacOS", "OpenRGB")}
 }

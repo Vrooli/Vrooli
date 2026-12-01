@@ -58,7 +58,7 @@ func freezeGoBuildEnvironment(root, stage string) (*goBuildEnvironment, error) {
 			if err != nil {
 				return nil, err
 			}
-			if err := os.WriteFile(pinnedConfig, data, 0600); err != nil {
+			if err := os.WriteFile(pinnedConfig, data, 0o600); err != nil {
 				return nil, err
 			}
 		}

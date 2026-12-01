@@ -42,6 +42,15 @@ const (
 	JobsServiceTransitionJobProcedure = "/vrooli.nutrition_planner.v1.jobs.JobsService/TransitionJob"
 	// JobsServiceCancelJobProcedure is the fully-qualified name of the JobsService's CancelJob RPC.
 	JobsServiceCancelJobProcedure = "/vrooli.nutrition_planner.v1.jobs.JobsService/CancelJob"
+	// JobsServiceGetWeeklyDraftStatusProcedure is the fully-qualified name of the JobsService's
+	// GetWeeklyDraftStatus RPC.
+	JobsServiceGetWeeklyDraftStatusProcedure = "/vrooli.nutrition_planner.v1.jobs.JobsService/GetWeeklyDraftStatus"
+	// JobsServiceUpdateWeeklyDraftScheduleProcedure is the fully-qualified name of the JobsService's
+	// UpdateWeeklyDraftSchedule RPC.
+	JobsServiceUpdateWeeklyDraftScheduleProcedure = "/vrooli.nutrition_planner.v1.jobs.JobsService/UpdateWeeklyDraftSchedule"
+	// JobsServiceDismissWeeklyDraftProcedure is the fully-qualified name of the JobsService's
+	// DismissWeeklyDraft RPC.
+	JobsServiceDismissWeeklyDraftProcedure = "/vrooli.nutrition_planner.v1.jobs.JobsService/DismissWeeklyDraft"
 )
 
 // JobsServiceClient is a client for the vrooli.nutrition_planner.v1.jobs.JobsService service.
@@ -50,6 +59,9 @@ type JobsServiceClient interface {
 	CreateJob(context.Context, *connect.Request[jobs.CreateJobRequest]) (*connect.Response[jobs.CreateJobResponse], error)
 	TransitionJob(context.Context, *connect.Request[jobs.TransitionJobRequest]) (*connect.Response[jobs.TransitionJobResponse], error)
 	CancelJob(context.Context, *connect.Request[jobs.CancelJobRequest]) (*connect.Response[jobs.CancelJobResponse], error)
+	GetWeeklyDraftStatus(context.Context, *connect.Request[jobs.GetWeeklyDraftStatusRequest]) (*connect.Response[jobs.GetWeeklyDraftStatusResponse], error)
+	UpdateWeeklyDraftSchedule(context.Context, *connect.Request[jobs.UpdateWeeklyDraftScheduleRequest]) (*connect.Response[jobs.GetWeeklyDraftStatusResponse], error)
+	DismissWeeklyDraft(context.Context, *connect.Request[jobs.DismissWeeklyDraftRequest]) (*connect.Response[jobs.GetWeeklyDraftStatusResponse], error)
 }
 
 // NewJobsServiceClient constructs a client for the vrooli.nutrition_planner.v1.jobs.JobsService
@@ -87,15 +99,36 @@ func NewJobsServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(jobsServiceMethods.ByName("CancelJob")),
 			connect.WithClientOptions(opts...),
 		),
+		getWeeklyDraftStatus: connect.NewClient[jobs.GetWeeklyDraftStatusRequest, jobs.GetWeeklyDraftStatusResponse](
+			httpClient,
+			baseURL+JobsServiceGetWeeklyDraftStatusProcedure,
+			connect.WithSchema(jobsServiceMethods.ByName("GetWeeklyDraftStatus")),
+			connect.WithClientOptions(opts...),
+		),
+		updateWeeklyDraftSchedule: connect.NewClient[jobs.UpdateWeeklyDraftScheduleRequest, jobs.GetWeeklyDraftStatusResponse](
+			httpClient,
+			baseURL+JobsServiceUpdateWeeklyDraftScheduleProcedure,
+			connect.WithSchema(jobsServiceMethods.ByName("UpdateWeeklyDraftSchedule")),
+			connect.WithClientOptions(opts...),
+		),
+		dismissWeeklyDraft: connect.NewClient[jobs.DismissWeeklyDraftRequest, jobs.GetWeeklyDraftStatusResponse](
+			httpClient,
+			baseURL+JobsServiceDismissWeeklyDraftProcedure,
+			connect.WithSchema(jobsServiceMethods.ByName("DismissWeeklyDraft")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // jobsServiceClient implements JobsServiceClient.
 type jobsServiceClient struct {
-	listJobs      *connect.Client[jobs.ListJobsRequest, jobs.ListJobsResponse]
-	createJob     *connect.Client[jobs.CreateJobRequest, jobs.CreateJobResponse]
-	transitionJob *connect.Client[jobs.TransitionJobRequest, jobs.TransitionJobResponse]
-	cancelJob     *connect.Client[jobs.CancelJobRequest, jobs.CancelJobResponse]
+	listJobs                  *connect.Client[jobs.ListJobsRequest, jobs.ListJobsResponse]
+	createJob                 *connect.Client[jobs.CreateJobRequest, jobs.CreateJobResponse]
+	transitionJob             *connect.Client[jobs.TransitionJobRequest, jobs.TransitionJobResponse]
+	cancelJob                 *connect.Client[jobs.CancelJobRequest, jobs.CancelJobResponse]
+	getWeeklyDraftStatus      *connect.Client[jobs.GetWeeklyDraftStatusRequest, jobs.GetWeeklyDraftStatusResponse]
+	updateWeeklyDraftSchedule *connect.Client[jobs.UpdateWeeklyDraftScheduleRequest, jobs.GetWeeklyDraftStatusResponse]
+	dismissWeeklyDraft        *connect.Client[jobs.DismissWeeklyDraftRequest, jobs.GetWeeklyDraftStatusResponse]
 }
 
 // ListJobs calls vrooli.nutrition_planner.v1.jobs.JobsService.ListJobs.
@@ -118,6 +151,22 @@ func (c *jobsServiceClient) CancelJob(ctx context.Context, req *connect.Request[
 	return c.cancelJob.CallUnary(ctx, req)
 }
 
+// GetWeeklyDraftStatus calls vrooli.nutrition_planner.v1.jobs.JobsService.GetWeeklyDraftStatus.
+func (c *jobsServiceClient) GetWeeklyDraftStatus(ctx context.Context, req *connect.Request[jobs.GetWeeklyDraftStatusRequest]) (*connect.Response[jobs.GetWeeklyDraftStatusResponse], error) {
+	return c.getWeeklyDraftStatus.CallUnary(ctx, req)
+}
+
+// UpdateWeeklyDraftSchedule calls
+// vrooli.nutrition_planner.v1.jobs.JobsService.UpdateWeeklyDraftSchedule.
+func (c *jobsServiceClient) UpdateWeeklyDraftSchedule(ctx context.Context, req *connect.Request[jobs.UpdateWeeklyDraftScheduleRequest]) (*connect.Response[jobs.GetWeeklyDraftStatusResponse], error) {
+	return c.updateWeeklyDraftSchedule.CallUnary(ctx, req)
+}
+
+// DismissWeeklyDraft calls vrooli.nutrition_planner.v1.jobs.JobsService.DismissWeeklyDraft.
+func (c *jobsServiceClient) DismissWeeklyDraft(ctx context.Context, req *connect.Request[jobs.DismissWeeklyDraftRequest]) (*connect.Response[jobs.GetWeeklyDraftStatusResponse], error) {
+	return c.dismissWeeklyDraft.CallUnary(ctx, req)
+}
+
 // JobsServiceHandler is an implementation of the vrooli.nutrition_planner.v1.jobs.JobsService
 // service.
 type JobsServiceHandler interface {
@@ -125,6 +174,9 @@ type JobsServiceHandler interface {
 	CreateJob(context.Context, *connect.Request[jobs.CreateJobRequest]) (*connect.Response[jobs.CreateJobResponse], error)
 	TransitionJob(context.Context, *connect.Request[jobs.TransitionJobRequest]) (*connect.Response[jobs.TransitionJobResponse], error)
 	CancelJob(context.Context, *connect.Request[jobs.CancelJobRequest]) (*connect.Response[jobs.CancelJobResponse], error)
+	GetWeeklyDraftStatus(context.Context, *connect.Request[jobs.GetWeeklyDraftStatusRequest]) (*connect.Response[jobs.GetWeeklyDraftStatusResponse], error)
+	UpdateWeeklyDraftSchedule(context.Context, *connect.Request[jobs.UpdateWeeklyDraftScheduleRequest]) (*connect.Response[jobs.GetWeeklyDraftStatusResponse], error)
+	DismissWeeklyDraft(context.Context, *connect.Request[jobs.DismissWeeklyDraftRequest]) (*connect.Response[jobs.GetWeeklyDraftStatusResponse], error)
 }
 
 // NewJobsServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -158,6 +210,24 @@ func NewJobsServiceHandler(svc JobsServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(jobsServiceMethods.ByName("CancelJob")),
 		connect.WithHandlerOptions(opts...),
 	)
+	jobsServiceGetWeeklyDraftStatusHandler := connect.NewUnaryHandler(
+		JobsServiceGetWeeklyDraftStatusProcedure,
+		svc.GetWeeklyDraftStatus,
+		connect.WithSchema(jobsServiceMethods.ByName("GetWeeklyDraftStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
+	jobsServiceUpdateWeeklyDraftScheduleHandler := connect.NewUnaryHandler(
+		JobsServiceUpdateWeeklyDraftScheduleProcedure,
+		svc.UpdateWeeklyDraftSchedule,
+		connect.WithSchema(jobsServiceMethods.ByName("UpdateWeeklyDraftSchedule")),
+		connect.WithHandlerOptions(opts...),
+	)
+	jobsServiceDismissWeeklyDraftHandler := connect.NewUnaryHandler(
+		JobsServiceDismissWeeklyDraftProcedure,
+		svc.DismissWeeklyDraft,
+		connect.WithSchema(jobsServiceMethods.ByName("DismissWeeklyDraft")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.nutrition_planner.v1.jobs.JobsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case JobsServiceListJobsProcedure:
@@ -168,6 +238,12 @@ func NewJobsServiceHandler(svc JobsServiceHandler, opts ...connect.HandlerOption
 			jobsServiceTransitionJobHandler.ServeHTTP(w, r)
 		case JobsServiceCancelJobProcedure:
 			jobsServiceCancelJobHandler.ServeHTTP(w, r)
+		case JobsServiceGetWeeklyDraftStatusProcedure:
+			jobsServiceGetWeeklyDraftStatusHandler.ServeHTTP(w, r)
+		case JobsServiceUpdateWeeklyDraftScheduleProcedure:
+			jobsServiceUpdateWeeklyDraftScheduleHandler.ServeHTTP(w, r)
+		case JobsServiceDismissWeeklyDraftProcedure:
+			jobsServiceDismissWeeklyDraftHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -191,4 +267,16 @@ func (UnimplementedJobsServiceHandler) TransitionJob(context.Context, *connect.R
 
 func (UnimplementedJobsServiceHandler) CancelJob(context.Context, *connect.Request[jobs.CancelJobRequest]) (*connect.Response[jobs.CancelJobResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.jobs.JobsService.CancelJob is not implemented"))
+}
+
+func (UnimplementedJobsServiceHandler) GetWeeklyDraftStatus(context.Context, *connect.Request[jobs.GetWeeklyDraftStatusRequest]) (*connect.Response[jobs.GetWeeklyDraftStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.jobs.JobsService.GetWeeklyDraftStatus is not implemented"))
+}
+
+func (UnimplementedJobsServiceHandler) UpdateWeeklyDraftSchedule(context.Context, *connect.Request[jobs.UpdateWeeklyDraftScheduleRequest]) (*connect.Response[jobs.GetWeeklyDraftStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.jobs.JobsService.UpdateWeeklyDraftSchedule is not implemented"))
+}
+
+func (UnimplementedJobsServiceHandler) DismissWeeklyDraft(context.Context, *connect.Request[jobs.DismissWeeklyDraftRequest]) (*connect.Response[jobs.GetWeeklyDraftStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.jobs.JobsService.DismissWeeklyDraft is not implemented"))
 }

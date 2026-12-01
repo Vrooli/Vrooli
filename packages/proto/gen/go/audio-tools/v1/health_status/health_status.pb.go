@@ -31,11 +31,16 @@ type CapabilityHealth struct {
 	state      protoimpl.MessageState   `protogen:"open.v1"`
 	Capability diagnostics.Capability   `protobuf:"varint,1,opt,name=capability,proto3,enum=vrooli.audio_tools.v1.diagnostics.Capability" json:"capability,omitempty"`
 	Providers  []*shared.ProviderHealth `protobuf:"bytes,2,rep,name=providers,proto3" json:"providers,omitempty"`
-	// Effective rollup: AVAILABLE if any provider AVAILABLE, else
-	// UNAVAILABLE if any UNAVAILABLE, else UNKNOWN.
+	// Server-side rollup. On-device browser providers remain visible in
+	// providers. Speaker verification does not make STT serviceable.
 	EffectiveState shared.ProviderState `protobuf:"varint,3,opt,name=effective_state,json=effectiveState,proto3,enum=vrooli.audio_tools.v1.shared.ProviderState" json:"effective_state,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Provider health and its catalog declarations come from the same snapshot.
+	ProviderFeatures map[string]*ProviderFeatures `protobuf:"bytes,4,rep,name=provider_features,json=providerFeatures,proto3" json:"provider_features,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Readiness of the default browser dictation stream on this server, using
+	// the configured engine and strategy. Present only on the STT capability.
+	DictationStream *DictationStreamReadiness `protobuf:"bytes,5,opt,name=dictation_stream,json=dictationStream,proto3" json:"dictation_stream,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *CapabilityHealth) Reset() {
@@ -89,6 +94,140 @@ func (x *CapabilityHealth) GetEffectiveState() shared.ProviderState {
 	return shared.ProviderState(0)
 }
 
+func (x *CapabilityHealth) GetProviderFeatures() map[string]*ProviderFeatures {
+	if x != nil {
+		return x.ProviderFeatures
+	}
+	return nil
+}
+
+func (x *CapabilityHealth) GetDictationStream() *DictationStreamReadiness {
+	if x != nil {
+		return x.DictationStream
+	}
+	return nil
+}
+
+type ProviderFeatures struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Features        []string               `protobuf:"bytes,1,rep,name=features,proto3" json:"features,omitempty"`
+	OperatorCommand string                 `protobuf:"bytes,2,opt,name=operator_command,json=operatorCommand,proto3" json:"operator_command,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ProviderFeatures) Reset() {
+	*x = ProviderFeatures{}
+	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProviderFeatures) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProviderFeatures) ProtoMessage() {}
+
+func (x *ProviderFeatures) ProtoReflect() protoreflect.Message {
+	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProviderFeatures.ProtoReflect.Descriptor instead.
+func (*ProviderFeatures) Descriptor() ([]byte, []int) {
+	return file_audio_tools_v1_health_status_health_status_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ProviderFeatures) GetFeatures() []string {
+	if x != nil {
+		return x.Features
+	}
+	return nil
+}
+
+func (x *ProviderFeatures) GetOperatorCommand() string {
+	if x != nil {
+		return x.OperatorCommand
+	}
+	return ""
+}
+
+type DictationStreamReadiness struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	State           shared.ProviderState   `protobuf:"varint,1,opt,name=state,proto3,enum=vrooli.audio_tools.v1.shared.ProviderState" json:"state,omitempty"`
+	ProviderId      string                 `protobuf:"bytes,2,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	Reason          string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	OperatorCommand string                 `protobuf:"bytes,4,opt,name=operator_command,json=operatorCommand,proto3" json:"operator_command,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *DictationStreamReadiness) Reset() {
+	*x = DictationStreamReadiness{}
+	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DictationStreamReadiness) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DictationStreamReadiness) ProtoMessage() {}
+
+func (x *DictationStreamReadiness) ProtoReflect() protoreflect.Message {
+	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DictationStreamReadiness.ProtoReflect.Descriptor instead.
+func (*DictationStreamReadiness) Descriptor() ([]byte, []int) {
+	return file_audio_tools_v1_health_status_health_status_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *DictationStreamReadiness) GetState() shared.ProviderState {
+	if x != nil {
+		return x.State
+	}
+	return shared.ProviderState(0)
+}
+
+func (x *DictationStreamReadiness) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *DictationStreamReadiness) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *DictationStreamReadiness) GetOperatorCommand() string {
+	if x != nil {
+		return x.OperatorCommand
+	}
+	return ""
+}
+
 type GetProviderHealthRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -97,7 +236,7 @@ type GetProviderHealthRequest struct {
 
 func (x *GetProviderHealthRequest) Reset() {
 	*x = GetProviderHealthRequest{}
-	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[1]
+	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -109,7 +248,7 @@ func (x *GetProviderHealthRequest) String() string {
 func (*GetProviderHealthRequest) ProtoMessage() {}
 
 func (x *GetProviderHealthRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[1]
+	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -122,7 +261,7 @@ func (x *GetProviderHealthRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProviderHealthRequest.ProtoReflect.Descriptor instead.
 func (*GetProviderHealthRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_health_status_health_status_proto_rawDescGZIP(), []int{1}
+	return file_audio_tools_v1_health_status_health_status_proto_rawDescGZIP(), []int{3}
 }
 
 type GetProviderHealthResponse struct {
@@ -139,7 +278,7 @@ type GetProviderHealthResponse struct {
 
 func (x *GetProviderHealthResponse) Reset() {
 	*x = GetProviderHealthResponse{}
-	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[2]
+	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -151,7 +290,7 @@ func (x *GetProviderHealthResponse) String() string {
 func (*GetProviderHealthResponse) ProtoMessage() {}
 
 func (x *GetProviderHealthResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[2]
+	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -164,7 +303,7 @@ func (x *GetProviderHealthResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProviderHealthResponse.ProtoReflect.Descriptor instead.
 func (*GetProviderHealthResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_health_status_health_status_proto_rawDescGZIP(), []int{2}
+	return file_audio_tools_v1_health_status_health_status_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetProviderHealthResponse) GetCapabilities() []*CapabilityHealth {
@@ -196,7 +335,7 @@ type RefreshProviderHealthRequest struct {
 
 func (x *RefreshProviderHealthRequest) Reset() {
 	*x = RefreshProviderHealthRequest{}
-	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[3]
+	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -208,7 +347,7 @@ func (x *RefreshProviderHealthRequest) String() string {
 func (*RefreshProviderHealthRequest) ProtoMessage() {}
 
 func (x *RefreshProviderHealthRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[3]
+	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -221,7 +360,7 @@ func (x *RefreshProviderHealthRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshProviderHealthRequest.ProtoReflect.Descriptor instead.
 func (*RefreshProviderHealthRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_health_status_health_status_proto_rawDescGZIP(), []int{3}
+	return file_audio_tools_v1_health_status_health_status_proto_rawDescGZIP(), []int{5}
 }
 
 type RefreshProviderHealthResponse struct {
@@ -235,7 +374,7 @@ type RefreshProviderHealthResponse struct {
 
 func (x *RefreshProviderHealthResponse) Reset() {
 	*x = RefreshProviderHealthResponse{}
-	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[4]
+	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -247,7 +386,7 @@ func (x *RefreshProviderHealthResponse) String() string {
 func (*RefreshProviderHealthResponse) ProtoMessage() {}
 
 func (x *RefreshProviderHealthResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[4]
+	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -260,7 +399,7 @@ func (x *RefreshProviderHealthResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshProviderHealthResponse.ProtoReflect.Descriptor instead.
 func (*RefreshProviderHealthResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_health_status_health_status_proto_rawDescGZIP(), []int{4}
+	return file_audio_tools_v1_health_status_health_status_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *RefreshProviderHealthResponse) GetCapabilities() []*CapabilityHealth {
@@ -292,7 +431,7 @@ type StreamProviderHealthRequest struct {
 
 func (x *StreamProviderHealthRequest) Reset() {
 	*x = StreamProviderHealthRequest{}
-	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[5]
+	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -304,7 +443,7 @@ func (x *StreamProviderHealthRequest) String() string {
 func (*StreamProviderHealthRequest) ProtoMessage() {}
 
 func (x *StreamProviderHealthRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[5]
+	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -317,7 +456,7 @@ func (x *StreamProviderHealthRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamProviderHealthRequest.ProtoReflect.Descriptor instead.
 func (*StreamProviderHealthRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_health_status_health_status_proto_rawDescGZIP(), []int{5}
+	return file_audio_tools_v1_health_status_health_status_proto_rawDescGZIP(), []int{7}
 }
 
 type ProviderHealthEvent struct {
@@ -330,7 +469,7 @@ type ProviderHealthEvent struct {
 
 func (x *ProviderHealthEvent) Reset() {
 	*x = ProviderHealthEvent{}
-	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[6]
+	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -342,7 +481,7 @@ func (x *ProviderHealthEvent) String() string {
 func (*ProviderHealthEvent) ProtoMessage() {}
 
 func (x *ProviderHealthEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[6]
+	mi := &file_audio_tools_v1_health_status_health_status_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -355,7 +494,7 @@ func (x *ProviderHealthEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderHealthEvent.ProtoReflect.Descriptor instead.
 func (*ProviderHealthEvent) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_health_status_health_status_proto_rawDescGZIP(), []int{6}
+	return file_audio_tools_v1_health_status_health_status_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ProviderHealthEvent) GetGeneratedAt() string {
@@ -376,13 +515,27 @@ var File_audio_tools_v1_health_status_health_status_proto protoreflect.FileDescr
 
 const file_audio_tools_v1_health_status_health_status_proto_rawDesc = "" +
 	"\n" +
-	"0audio-tools/v1/health_status/health_status.proto\x12#vrooli.audio_tools.v1.health_status\x1a\"audio-tools/v1/common/common.proto\x1a,audio-tools/v1/diagnostics/diagnostics.proto\x1a\"audio-tools/v1/shared/shared.proto\"\x83\x02\n" +
+	"0audio-tools/v1/health_status/health_status.proto\x12#vrooli.audio_tools.v1.health_status\x1a\"audio-tools/v1/common/common.proto\x1a,audio-tools/v1/diagnostics/diagnostics.proto\x1a\"audio-tools/v1/shared/shared.proto\"\xe3\x04\n" +
 	"\x10CapabilityHealth\x12M\n" +
 	"\n" +
 	"capability\x18\x01 \x01(\x0e2-.vrooli.audio_tools.v1.diagnostics.CapabilityR\n" +
 	"capability\x12J\n" +
 	"\tproviders\x18\x02 \x03(\v2,.vrooli.audio_tools.v1.shared.ProviderHealthR\tproviders\x12T\n" +
-	"\x0feffective_state\x18\x03 \x01(\x0e2+.vrooli.audio_tools.v1.shared.ProviderStateR\x0eeffectiveState\"\x1a\n" +
+	"\x0feffective_state\x18\x03 \x01(\x0e2+.vrooli.audio_tools.v1.shared.ProviderStateR\x0eeffectiveState\x12x\n" +
+	"\x11provider_features\x18\x04 \x03(\v2K.vrooli.audio_tools.v1.health_status.CapabilityHealth.ProviderFeaturesEntryR\x10providerFeatures\x12h\n" +
+	"\x10dictation_stream\x18\x05 \x01(\v2=.vrooli.audio_tools.v1.health_status.DictationStreamReadinessR\x0fdictationStream\x1az\n" +
+	"\x15ProviderFeaturesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12K\n" +
+	"\x05value\x18\x02 \x01(\v25.vrooli.audio_tools.v1.health_status.ProviderFeaturesR\x05value:\x028\x01\"Y\n" +
+	"\x10ProviderFeatures\x12\x1a\n" +
+	"\bfeatures\x18\x01 \x03(\tR\bfeatures\x12)\n" +
+	"\x10operator_command\x18\x02 \x01(\tR\x0foperatorCommand\"\xc1\x01\n" +
+	"\x18DictationStreamReadiness\x12A\n" +
+	"\x05state\x18\x01 \x01(\x0e2+.vrooli.audio_tools.v1.shared.ProviderStateR\x05state\x12\x1f\n" +
+	"\vprovider_id\x18\x02 \x01(\tR\n" +
+	"providerId\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\x12)\n" +
+	"\x10operator_command\x18\x04 \x01(\tR\x0foperatorCommand\"\x1a\n" +
 	"\x18GetProviderHealthRequest\"\xc5\x01\n" +
 	"\x19GetProviderHealthResponse\x12Y\n" +
 	"\fcapabilities\x18\x01 \x03(\v25.vrooli.audio_tools.v1.health_status.CapabilityHealthR\fcapabilities\x12!\n" +
@@ -414,37 +567,44 @@ func file_audio_tools_v1_health_status_health_status_proto_rawDescGZIP() []byte 
 	return file_audio_tools_v1_health_status_health_status_proto_rawDescData
 }
 
-var file_audio_tools_v1_health_status_health_status_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_audio_tools_v1_health_status_health_status_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_audio_tools_v1_health_status_health_status_proto_goTypes = []any{
 	(*CapabilityHealth)(nil),              // 0: vrooli.audio_tools.v1.health_status.CapabilityHealth
-	(*GetProviderHealthRequest)(nil),      // 1: vrooli.audio_tools.v1.health_status.GetProviderHealthRequest
-	(*GetProviderHealthResponse)(nil),     // 2: vrooli.audio_tools.v1.health_status.GetProviderHealthResponse
-	(*RefreshProviderHealthRequest)(nil),  // 3: vrooli.audio_tools.v1.health_status.RefreshProviderHealthRequest
-	(*RefreshProviderHealthResponse)(nil), // 4: vrooli.audio_tools.v1.health_status.RefreshProviderHealthResponse
-	(*StreamProviderHealthRequest)(nil),   // 5: vrooli.audio_tools.v1.health_status.StreamProviderHealthRequest
-	(*ProviderHealthEvent)(nil),           // 6: vrooli.audio_tools.v1.health_status.ProviderHealthEvent
-	(diagnostics.Capability)(0),           // 7: vrooli.audio_tools.v1.diagnostics.Capability
-	(*shared.ProviderHealth)(nil),         // 8: vrooli.audio_tools.v1.shared.ProviderHealth
-	(shared.ProviderState)(0),             // 9: vrooli.audio_tools.v1.shared.ProviderState
+	(*ProviderFeatures)(nil),              // 1: vrooli.audio_tools.v1.health_status.ProviderFeatures
+	(*DictationStreamReadiness)(nil),      // 2: vrooli.audio_tools.v1.health_status.DictationStreamReadiness
+	(*GetProviderHealthRequest)(nil),      // 3: vrooli.audio_tools.v1.health_status.GetProviderHealthRequest
+	(*GetProviderHealthResponse)(nil),     // 4: vrooli.audio_tools.v1.health_status.GetProviderHealthResponse
+	(*RefreshProviderHealthRequest)(nil),  // 5: vrooli.audio_tools.v1.health_status.RefreshProviderHealthRequest
+	(*RefreshProviderHealthResponse)(nil), // 6: vrooli.audio_tools.v1.health_status.RefreshProviderHealthResponse
+	(*StreamProviderHealthRequest)(nil),   // 7: vrooli.audio_tools.v1.health_status.StreamProviderHealthRequest
+	(*ProviderHealthEvent)(nil),           // 8: vrooli.audio_tools.v1.health_status.ProviderHealthEvent
+	nil,                                   // 9: vrooli.audio_tools.v1.health_status.CapabilityHealth.ProviderFeaturesEntry
+	(diagnostics.Capability)(0),           // 10: vrooli.audio_tools.v1.diagnostics.Capability
+	(*shared.ProviderHealth)(nil),         // 11: vrooli.audio_tools.v1.shared.ProviderHealth
+	(shared.ProviderState)(0),             // 12: vrooli.audio_tools.v1.shared.ProviderState
 }
 var file_audio_tools_v1_health_status_health_status_proto_depIdxs = []int32{
-	7, // 0: vrooli.audio_tools.v1.health_status.CapabilityHealth.capability:type_name -> vrooli.audio_tools.v1.diagnostics.Capability
-	8, // 1: vrooli.audio_tools.v1.health_status.CapabilityHealth.providers:type_name -> vrooli.audio_tools.v1.shared.ProviderHealth
-	9, // 2: vrooli.audio_tools.v1.health_status.CapabilityHealth.effective_state:type_name -> vrooli.audio_tools.v1.shared.ProviderState
-	0, // 3: vrooli.audio_tools.v1.health_status.GetProviderHealthResponse.capabilities:type_name -> vrooli.audio_tools.v1.health_status.CapabilityHealth
-	0, // 4: vrooli.audio_tools.v1.health_status.RefreshProviderHealthResponse.capabilities:type_name -> vrooli.audio_tools.v1.health_status.CapabilityHealth
-	0, // 5: vrooli.audio_tools.v1.health_status.ProviderHealthEvent.capabilities:type_name -> vrooli.audio_tools.v1.health_status.CapabilityHealth
-	1, // 6: vrooli.audio_tools.v1.health_status.HealthStatusService.GetProviderHealth:input_type -> vrooli.audio_tools.v1.health_status.GetProviderHealthRequest
-	3, // 7: vrooli.audio_tools.v1.health_status.HealthStatusService.RefreshProviderHealth:input_type -> vrooli.audio_tools.v1.health_status.RefreshProviderHealthRequest
-	5, // 8: vrooli.audio_tools.v1.health_status.HealthStatusService.StreamProviderHealth:input_type -> vrooli.audio_tools.v1.health_status.StreamProviderHealthRequest
-	2, // 9: vrooli.audio_tools.v1.health_status.HealthStatusService.GetProviderHealth:output_type -> vrooli.audio_tools.v1.health_status.GetProviderHealthResponse
-	4, // 10: vrooli.audio_tools.v1.health_status.HealthStatusService.RefreshProviderHealth:output_type -> vrooli.audio_tools.v1.health_status.RefreshProviderHealthResponse
-	6, // 11: vrooli.audio_tools.v1.health_status.HealthStatusService.StreamProviderHealth:output_type -> vrooli.audio_tools.v1.health_status.ProviderHealthEvent
-	9, // [9:12] is the sub-list for method output_type
-	6, // [6:9] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	10, // 0: vrooli.audio_tools.v1.health_status.CapabilityHealth.capability:type_name -> vrooli.audio_tools.v1.diagnostics.Capability
+	11, // 1: vrooli.audio_tools.v1.health_status.CapabilityHealth.providers:type_name -> vrooli.audio_tools.v1.shared.ProviderHealth
+	12, // 2: vrooli.audio_tools.v1.health_status.CapabilityHealth.effective_state:type_name -> vrooli.audio_tools.v1.shared.ProviderState
+	9,  // 3: vrooli.audio_tools.v1.health_status.CapabilityHealth.provider_features:type_name -> vrooli.audio_tools.v1.health_status.CapabilityHealth.ProviderFeaturesEntry
+	2,  // 4: vrooli.audio_tools.v1.health_status.CapabilityHealth.dictation_stream:type_name -> vrooli.audio_tools.v1.health_status.DictationStreamReadiness
+	12, // 5: vrooli.audio_tools.v1.health_status.DictationStreamReadiness.state:type_name -> vrooli.audio_tools.v1.shared.ProviderState
+	0,  // 6: vrooli.audio_tools.v1.health_status.GetProviderHealthResponse.capabilities:type_name -> vrooli.audio_tools.v1.health_status.CapabilityHealth
+	0,  // 7: vrooli.audio_tools.v1.health_status.RefreshProviderHealthResponse.capabilities:type_name -> vrooli.audio_tools.v1.health_status.CapabilityHealth
+	0,  // 8: vrooli.audio_tools.v1.health_status.ProviderHealthEvent.capabilities:type_name -> vrooli.audio_tools.v1.health_status.CapabilityHealth
+	1,  // 9: vrooli.audio_tools.v1.health_status.CapabilityHealth.ProviderFeaturesEntry.value:type_name -> vrooli.audio_tools.v1.health_status.ProviderFeatures
+	3,  // 10: vrooli.audio_tools.v1.health_status.HealthStatusService.GetProviderHealth:input_type -> vrooli.audio_tools.v1.health_status.GetProviderHealthRequest
+	5,  // 11: vrooli.audio_tools.v1.health_status.HealthStatusService.RefreshProviderHealth:input_type -> vrooli.audio_tools.v1.health_status.RefreshProviderHealthRequest
+	7,  // 12: vrooli.audio_tools.v1.health_status.HealthStatusService.StreamProviderHealth:input_type -> vrooli.audio_tools.v1.health_status.StreamProviderHealthRequest
+	4,  // 13: vrooli.audio_tools.v1.health_status.HealthStatusService.GetProviderHealth:output_type -> vrooli.audio_tools.v1.health_status.GetProviderHealthResponse
+	6,  // 14: vrooli.audio_tools.v1.health_status.HealthStatusService.RefreshProviderHealth:output_type -> vrooli.audio_tools.v1.health_status.RefreshProviderHealthResponse
+	8,  // 15: vrooli.audio_tools.v1.health_status.HealthStatusService.StreamProviderHealth:output_type -> vrooli.audio_tools.v1.health_status.ProviderHealthEvent
+	13, // [13:16] is the sub-list for method output_type
+	10, // [10:13] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_audio_tools_v1_health_status_health_status_proto_init() }
@@ -458,7 +618,7 @@ func file_audio_tools_v1_health_status_health_status_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_audio_tools_v1_health_status_health_status_proto_rawDesc), len(file_audio_tools_v1_health_status_health_status_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

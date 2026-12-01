@@ -16,8 +16,20 @@ import (
 )
 
 func resourceModelCacheHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.ResourceHandler[C] {
+	return resourceModelCacheRouteHandler(deps, false)
+}
+
+func resourceModelCacheArtifactsHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.ResourceHandler[C] {
+	return resourceModelCacheRouteHandler(deps, true)
+}
+
+func resourceModelCacheRouteHandler[C any](deps rootcli.HandlerDeps[C], selective bool) rootcli.ResourceHandler[C] {
 	return func(ctx C, controller *resources.Controller, args []string) error {
-		parsed, err := commandtree.ParseArgs("resource acquisition model-cache", resourcecli.AcquisitionCommandHelpText(resourcecli.AcquisitionCommandModelCache), resourcecli.AcquisitionModelCacheArgs(), args)
+		commandID, commandPath := resourcecli.AcquisitionCommandModelCache, "resource acquisition model-cache"
+		if selective {
+			commandID, commandPath = resourcecli.AcquisitionCommandModelCacheArtifacts, "resource acquisition model-cache-artifacts"
+		}
+		parsed, err := commandtree.ParseArgs(commandPath, resourcecli.AcquisitionCommandHelpText(commandID), resourcecli.AcquisitionModelCacheArgs(), args)
 		if err != nil {
 			if commandtree.HandleHelp(deps.Stdout(ctx), err) {
 				return nil
@@ -58,7 +70,12 @@ func resourceModelCacheHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Resou
 		}
 		operationCtx, cancel := context.WithTimeout(rootcli.ResolveOperationContext(deps, ctx), 60*time.Second)
 		defer cancel()
-		result, err := controller.ModelCache(operationCtx, parsed.Positionals[0], entry, pin, reviewed)
+		var result resources.ModelCacheResult
+		if selective {
+			result, err = controller.ModelCacheArtifacts(operationCtx, parsed.Positionals[0], entry, pin, reviewed)
+		} else {
+			result, err = controller.ModelCache(operationCtx, parsed.Positionals[0], entry, pin, reviewed)
+		}
 		if err != nil {
 			return err
 		}

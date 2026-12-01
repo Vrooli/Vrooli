@@ -61,11 +61,16 @@ func ParseDemandRequest(globalsJSON bool, args []string) (DemandRequest, error) 
 
 func demandOptions() []commandtree.OptionArg {
 	return []commandtree.OptionArg{
-		{Name: "--scenario", ValueName: "name"}, {Name: "--variant", ValueName: "variant"},
-		{Name: "--consumer", ValueName: "id"}, {Name: "--kind", ValueName: "kind"},
-		{Name: "--request-id", ValueName: "id"}, {Name: "--lease-id", ValueName: "id"},
-		{Name: "--ttl", ValueName: "duration"}, {Name: "--reason", ValueName: "reason"},
-		{Name: "--metadata", ValueName: "json"}, commandtree.JSONOption(),
+		{Name: "--scenario", ValueName: "name"},
+		{Name: "--variant", ValueName: "variant"},
+		{Name: "--consumer", ValueName: "id"},
+		{Name: "--kind", ValueName: "kind"},
+		{Name: "--request-id", ValueName: "id"},
+		{Name: "--lease-id", ValueName: "id"},
+		{Name: "--ttl", ValueName: "duration"},
+		{Name: "--reason", ValueName: "reason"},
+		{Name: "--metadata", ValueName: "json"},
+		commandtree.JSONOption(),
 		{Name: "--limit", ValueName: "count", Description: "Maximum recent history rows (1–1000; default 100)"},
 	}
 }

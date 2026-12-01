@@ -3,9 +3,10 @@ package resources
 import (
 	"errors"
 	"fmt"
-	platform "github.com/vrooli/platform-go"
 	"os"
 	"runtime"
+
+	platform "github.com/vrooli/platform-go"
 )
 
 // Runtime authority is observed before native launch. Setup publication is a
@@ -25,6 +26,7 @@ func requireOpenRGBNativeOperatorAuthority() error {
 	}
 	return validateOpenRGBNativeOperatorAuthority(runtime.GOOS, func() (platform.ProcessSecurityContext, error) { return platform.ProcessSecurity(os.Getpid()) })
 }
+
 func validateOpenRGBNativeOperatorAuthority(goos string, observe func() (platform.ProcessSecurityContext, error)) error {
 	security, err := observe()
 	if err != nil {

@@ -64,3 +64,21 @@ write deadline so a long quiescence wait can return its receipt after ingress
 has closed. Other requests retain the server write deadline. This exception
 preserves client cancellation and the owner must still await every tracked
 worker before reporting quiescence.
+
+## Host reboot participants
+
+Use `ServeHostLifecycle` to expose an operation-durable owner on Linux.
+The dedicated socket is `/run/user/<uid>/vrooli-host-reboot-<scenario>.sock`.
+The listener accepts only root peers authenticated by the kernel. The existing
+scenario HTTP listener keeps its own authority and lifecycle scope. Use the
+registered runtime instance ID in both standing identity fields.
+
+The host coordinator calls Prepare and Drain before recording a checkpoint,
+then verifies the same operation, token, revision and interlock at the
+dispatch time. Exact Status returns a wire NotFound for an operation with
+no receipt. Resume safely releases a matching partial or complete preparation
+across owner restart or host boot. A repeated Resume or subsequent Status
+returns the durable open receipt with the original token and advanced revision.
+
+The host listener returns `ErrHostLifecycleUnsupported` off Linux. The broker
+independently checks each owner's current native process and Unix peer PID.

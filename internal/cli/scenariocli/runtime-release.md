@@ -3,10 +3,17 @@
 These commands use the lifecycle owner. Capture and verification never stop or
 start a scenario:
 
-- `vrooli scenario capture-runtime <name[@variant]> [--path <scenario-directory>] [--json]`
+- `vrooli scenario capture-runtime <name[@variant]> [--path <scenario-directory>] [--artifact-dir <private-staging-directory>] [--json]`
   captures the closure declared in `.vrooli/runtime-release.json`. Capture is an
   immutable filesystem snapshot, not proof that the historical process was healthy,
   that its loaded Node modules matched disk, or that its data remains compatible.
+  With `--artifact-dir`, the owner reads only declared artifacts from a separate
+  private `0700` directory. Keep their paths relative to that directory. The
+  service policy and closure declaration still come from the canonical scenario,
+  and the owner continues to require a healthy authoritative instance. This also
+  works with a retained release selected and keeps that selection in place. The
+  capture reply distinguishes externally staged bytes from observed process
+  identity. Retain that receipt with independent qualification evidence.
 - `vrooli scenario verify-runtime <name[@variant]> <release-id> [--json]`
   verifies an exact retained manifest, files, interpreter identities, and current
   owner binding/Node closure. It uses the verified capture source path, including
@@ -74,8 +81,29 @@ application health, and historic modules already loaded by a running process
 remain unqualified. Qualify actual behavior separately before using a release as
 an operational recovery point.
 
-Declared data/log-directory creation, arbitrary executable or conditional
-lifecycle hooks, other interpreters and Baseline engagements are currently rejected.
+An advisory foreground startup step can execute a retained native owner command
+when its exact `bin/<command>` file is listed in `paths` in the runtime closure.
+For example, an owner can bind a declared `["web-console", "hooks", "register"]`
+step by including `"bin/web-console"` in `paths`. The bound step must declare `on_error: continue`
+and use literal arguments and the canonical scenario working directory. It
+executes with the managed phase environment under a 30-second cancellation
+deadline. Preserve the owner command's supported dependencies across recovery.
+
+A retained Node sidecar can name a directly managed supervisor with
+`run.supervised_by`. The sidecar may use its own `{{bin.<component>}}` build
+output as the entry. The lifecycle verifies both the interpreter and package
+closure, then passes the pinned executable, entry, and working directory to
+that supervisor through the lifecycle sidecar launch binding. The supervisor
+must consume the binding on every launch, supply the configured child
+environment, and include the child in its readiness proof.
+
+A directly managed native sidecar may declare a single `run.condition.env_set`
+gate. Verification still requires the exact retained native executable even
+when the gate is inactive. The retained launch evaluates the gate using the
+managed component environment.
+
+Declared data/log-directory creation, unpinned or conditional lifecycle hooks,
+executable stop hooks, other interpreters and Baseline engagements are rejected.
 These cases require an owner-supported packaging/state-routing extension, not an
 ad hoc skip flag. Existing credentials, storage, dependencies, fences, containment,
 health checks and process identity rules remain in force. Selection does not make

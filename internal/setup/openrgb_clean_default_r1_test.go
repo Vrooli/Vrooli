@@ -2,6 +2,7 @@ package setup
 
 import (
 	"errors"
+	"github.com/vrooli/vrooli/internal/testenv"
 	"io"
 	"os"
 	"path/filepath"
@@ -19,7 +20,7 @@ import (
 func TestOpenRGBCleanCanonicalDefaultSetupAndExplicitOptIn(t *testing.T) {
 	storagetest.IsolateStorage(t)
 	root, home := t.TempDir(), t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetIdentityEnv(t, map[string]string{"HOME": home})
 	source, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)

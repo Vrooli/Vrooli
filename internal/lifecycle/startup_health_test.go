@@ -51,6 +51,36 @@ func TestStartupHealthWaitsForReadinessAndPersistsExactAcceptedSample(t *testing
 	}
 }
 
+func TestReusedHealthRefreshReplacesFilteredProfileSnapshot(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(apihealth.Response{Status: apihealth.StatusHealthy, Service: "alpha", Timestamp: time.Now().Format(time.RFC3339), Readiness: true})
+	}))
+	defer server.Close()
+	home := t.TempDir()
+	store := openWaitTestStore(t, home)
+	instance, err := store.CreateInstance(t.Context(), scenarioruntime.Instance{Scenario: "alpha"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := scenarioruntime.HealthSnapshot{InstanceID: instance.InstanceID, Scenario: "alpha", Status: scenarioruntime.HealthStatusDegraded, Error: "ui_endpoint: unresolved placeholder UI_PORT"}
+	if _, err := store.UpsertHealthSnapshot(t.Context(), old); err != nil {
+		t.Fatal(err)
+	}
+	item := startupHealthItem(server.URL)
+	runner := &Runner{Home: home, deps: lifecycleDeps{now: time.Now, sleep: func(time.Duration) {}}}
+	ports := map[string]int{}
+	// The selected profile only declares an API check, so the observation no
+	// longer includes the inactive UI endpoint that degraded the previous row.
+	snapshot := runner.observeScenarioAvailability(t.Context(), item, ports, nil)
+	if err := runner.recordReusedHealth(t.Context(), item, instance, snapshot); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := store.GetHealthSnapshot(t.Context(), instance.InstanceID)
+	if err != nil || stored.Status != scenarioruntime.HealthStatusHealthy || stored.Error != "" {
+		t.Fatalf("refreshed health snapshot = %+v, %v", stored, err)
+	}
+}
+
 func TestStartupHealthCannotAcceptDegradedButNotReady(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"status":"degraded","service":"alpha","timestamp":"2026-11-06T20:10:35Z","readiness":false,"functional":{"healthy":false,"reason":"startup initializing: in_flight_runs"}}`))

@@ -126,11 +126,10 @@ func (r *Runner) DeployReportByName(ctx context.Context, name, customPath string
 	if err != nil {
 		return DeployReport{}, err
 	}
-	item, err := r.loadScenario(key.Scenario, customPath)
+	item, err := r.loadScenarioVariant(key.Scenario, customPath, key.Variant)
 	if err != nil {
 		return DeployReport{}, err
 	}
-	item.Variant = key.Variant
 	candidate := item
 	serving := item
 	source := deployReportSource{role: "working_tree"}
@@ -210,7 +209,7 @@ func (r *Runner) deployReportWithSources(ctx context.Context, candidate, serving
 			return DeployReport{}, err
 		}
 		component := candidate.Manifest.Components[name]
-		baselineArtifacts, err := componentFreshnessArtifactsContextWithName(ctx, serving.SourcePath(), r.Root, candidate.Slug, name, component, servingDeps, serving.Variant)
+		baselineArtifacts, err := componentFreshnessArtifactsForItem(ctx, r.Root, serving, name, component, servingDeps)
 		if err != nil {
 			return DeployReport{}, fmt.Errorf("component %s serving baseline: %w", name, err)
 		}
@@ -219,7 +218,7 @@ func (r *Runner) deployReportWithSources(ctx context.Context, candidate, serving
 		// repeating input discovery (including Go dependency closure resolution).
 		candidateArtifacts := baselineArtifacts
 		if serving.SourcePath() != candidate.SourcePath() {
-			candidateArtifacts, err = componentFreshnessArtifactsContextWithName(ctx, candidate.SourcePath(), r.Root, candidate.Slug, name, component, candidateDeps, candidate.Variant)
+			candidateArtifacts, err = componentFreshnessArtifactsForItem(ctx, r.Root, candidate, name, component, candidateDeps)
 			if err != nil {
 				return DeployReport{}, fmt.Errorf("component %s candidate inputs: %w", name, err)
 			}

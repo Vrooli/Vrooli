@@ -128,9 +128,9 @@ func TestStoreCleanRemovesReadOnlyTrees(t *testing.T) {
 
 func TestCaptureSharedSourcesPreservesDeclaredIgnoredOutputsWithoutRuntimeState(t *testing.T) {
 	repo := t.TempDir()
-	writeFile(t, repo, ".gitignore", "dist/\nbundles/\npackages/widget/coverage/\n.private-key\n", 0644)
+	writeFile(t, repo, ".gitignore", "dist/\nbundles/\npackages/widget/coverage/\n.private-key\n", 0o644)
 	for _, path := range []string{"dist/export.mjs", "bundles/runtime/index.js", "coverage/report.html", ".private-key", "dist/.vrooli/secrets.json", "dist/node_modules/leak/index.js"} {
-		writeFile(t, repo, "packages/widget/"+path, path, 0644)
+		writeFile(t, repo, "packages/widget/"+path, path, 0o644)
 	}
 	dest := filepath.Join(t.TempDir(), "shared")
 	_, _, err := CaptureSharedSources(repo, dest, []SharedRoot{{Path: "packages/widget", KeepOutputs: []string{"dist", "bundles/runtime"}}}, false)

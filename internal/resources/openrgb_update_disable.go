@@ -181,13 +181,16 @@ func ensureOpenRGBUpdateFencesRetired() error {
 }
 
 func verifyOpenRGBRetiredNative(ref platform.ServiceRef) error {
- if ref.Native!=nil{
-  ctx,cancel:=context.WithTimeout(context.Background(),10*time.Second);defer cancel()
-  return verifyOpenRGBNativeRelease(ctx,ref,func(ctx context.Context,ref platform.ServiceRef,incarnation string)(bool,error){
-   if incarnation!=""{return platform.OwnedServiceReleasedForIncarnation(ctx,ref,incarnation)}
-   return platform.OwnedServiceReleased(ctx,ref)
-  })
- }
+	if ref.Native != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		return verifyOpenRGBNativeRelease(ctx, ref, func(ctx context.Context, ref platform.ServiceRef, incarnation string) (bool, error) {
+			if incarnation != "" {
+				return platform.OwnedServiceReleasedForIncarnation(ctx, ref, incarnation)
+			}
+			return platform.OwnedServiceReleased(ctx, ref)
+		})
+	}
 
 	incarnation, err := process.Incarnation(ref.RootPID)
 	if err == nil {
@@ -235,8 +238,23 @@ func validOpenRGBUpdateRetirementObservation(old, next ManagedServiceUpdate) err
 
 // Native release observes the exact manager slot and containment, including an
 // uncertain submit with no root PID. A PID disappearance alone is insufficient.
-func verifyOpenRGBNativeRelease(ctx context.Context,ref platform.ServiceRef,released func(context.Context,platform.ServiceRef,string)(bool,error))error{
- if ref.Native==nil || ref.ValidateIdentity()!=nil{return platform.ErrOperationIdentity}
- incarnation:="";if ref.RootPID>0{incarnation=ref.Native.RootIncarnation;if !ref.MatchesIncarnation(incarnation){return platform.ErrOperationIdentity}}
- absent,err:=released(ctx,ref,incarnation);if err!=nil{return err};if !absent{return errors.New("OpenRGB retired native manager or containment remains present")};return nil
+func verifyOpenRGBNativeRelease(ctx context.Context, ref platform.ServiceRef, released func(context.Context, platform.ServiceRef, string) (bool, error)) error {
+	if ref.Native == nil || ref.ValidateIdentity() != nil {
+		return platform.ErrOperationIdentity
+	}
+	incarnation := ""
+	if ref.RootPID > 0 {
+		incarnation = ref.Native.RootIncarnation
+		if !ref.MatchesIncarnation(incarnation) {
+			return platform.ErrOperationIdentity
+		}
+	}
+	absent, err := released(ctx, ref, incarnation)
+	if err != nil {
+		return err
+	}
+	if !absent {
+		return errors.New("OpenRGB retired native manager or containment remains present")
+	}
+	return nil
 }

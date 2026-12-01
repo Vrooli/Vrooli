@@ -4,99 +4,211 @@ package privilegebroker
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
 	"time"
+
+	"github.com/vrooli/vrooli/internal/config"
+	"github.com/vrooli/vrooli/internal/hostreboot"
+	"github.com/vrooli/vrooli/internal/hostsession"
 )
 
 const (
-	// scheduledRebootUnit names the one transient timer that holds a pending
-	// reboot. Naming it is what makes scheduling idempotent and cancelling
-	// unambiguous: there is at most one pending host reboot.
-	scheduledRebootUnit  = "vrooli-scheduled-reboot"
-	rebootCommandTimeout = 30 * time.Second
-	systemctlBinary      = "/usr/bin/systemctl"
-	systemdRunBinary     = "/usr/bin/systemd-run"
+	legacyRebootTimer      = "vrooli-scheduled-reboot.timer"
+	legacyRebootService    = "vrooli-scheduled-reboot.service"
+	systemctlBinary        = "/usr/bin/systemctl"
+	rebootPollInterval     = time.Second
+	rebootOperationTimeout = 30 * time.Second
+	rebootJournal          = "/var/lib/vrooli/host-reboot/intent.json"
 )
 
-// executeSystemReboot asks systemd to reboot, immediately or after a bounded
-// delay. It deliberately uses the systemd D-Bus API rather than `shutdown`:
-// the broker unit runs with ProtectSystem=strict, and a scheduled power action
-// must not depend on writing a nologin or utmp file.
-func executeSystemReboot(ctx context.Context, executor Executor, req Request) Result {
-	ctx, cancel := context.WithTimeout(ctx, rebootCommandTimeout)
-	defer cancel()
-	delay := req.Reboot.DelayMinutes
-	if delay == 0 {
-		if _, err := executor.Run(ctx, systemctlBinary, "reboot", "--no-block"); err != nil {
-			return NewFailure(req.RequestID, req.Action, "reboot_failed")
+func installedHostReboot(executor Executor, uid uint32) (*hostreboot.Coordinator, error) {
+	dir := filepath.Dir(rebootJournal)
+	info, err := os.Lstat(dir)
+	if err != nil {
+		return nil, err
+	}
+	owner, err := config.PrivatePathOwner(dir, info)
+	if err != nil || owner != "uid:0" {
+		return nil, errors.Join(errors.New("host reboot state directory is not root-owned"), err)
+	}
+	participant, ownerErr := hostreboot.InstalledParticipants(uid)
+	coordinator, err := hostreboot.New(rebootJournal, hostsession.CurrentBootID(), participant, func(ctx context.Context) error {
+		if err := verifyLegacyRebootIdle(ctx, executor); err != nil {
+			return errors.Join(hostreboot.ErrDispatchNotAttempted, err)
 		}
-		return Result{
-			Status:  "changed",
-			Changed: true,
-			Evidence: Evidence{Available: true, Active: true,
-				Detail: "reboot requested now" + rebootDecisionDetail(req)},
+		if err := ctx.Err(); err != nil {
+			return errors.Join(hostreboot.ErrDispatchNotAttempted, err)
 		}
-	}
-	// A transient timer survives the request but not a reboot, which is exactly
-	// the lifetime a pending reboot should have.
-	_, scheduleErr := executor.Run(ctx, systemdRunBinary,
-		"--quiet", "--collect", fmt.Sprintf("--on-active=%dm", delay),
-		"--unit", scheduledRebootUnit,
-		systemctlBinary, "reboot", "--no-block")
-	if scheduleErr != nil {
-		// One pending reboot per host: an already-active timer is a successful
-		// schedule, not a reason to report failure.
-		if _, err := executor.Run(ctx, systemctlBinary, "is-active", "--quiet", scheduledRebootUnit+".timer"); err == nil {
-			return Result{
-				Status:   "already_present",
-				Evidence: Evidence{Available: true, Active: true, Detail: scheduledRebootUnit},
-			}
+		if deadline, ok := ctx.Deadline(); ok && !time.Now().Before(deadline) {
+			return errors.Join(hostreboot.ErrDispatchNotAttempted, context.DeadlineExceeded)
 		}
-		return NewFailure(req.RequestID, req.Action, "reboot_schedule_failed")
-	}
-	if _, err := executor.Run(ctx, systemctlBinary, "is-active", "--quiet", scheduledRebootUnit+".timer"); err != nil {
-		return NewFailure(req.RequestID, req.Action, "reboot_schedule_unverified")
-	}
-	return Result{
-		Status:  "changed",
-		Changed: true,
-		Evidence: Evidence{Available: true, Active: true,
-			Detail: fmt.Sprintf("%s in %dm", scheduledRebootUnit, delay) + rebootDecisionDetail(req)},
-	}
+		_, err := executor.Run(ctx, systemctlBinary, "reboot", "--no-block")
+		return err
+	})
+	return coordinator, errors.Join(err, ownerErr)
 }
 
-// executeSystemRebootCancel removes a pending scheduled reboot. Cancelling when
-// nothing is scheduled is a successful no-op: the caller's intent is already
-// satisfied and reporting failure would invite a retry loop.
-func executeSystemRebootCancel(ctx context.Context, executor Executor, req Request) Result {
-	ctx, cancel := context.WithTimeout(ctx, rebootCommandTimeout)
-	defer cancel()
-	timer := scheduledRebootUnit + ".timer"
-	if _, err := executor.Run(ctx, systemctlBinary, "is-active", "--quiet", timer); err != nil {
-		return Result{
-			Status:   "unchanged",
-			Evidence: Evidence{Available: true, Active: false, Detail: "no scheduled reboot"},
+// inspectLegacyUnit distinguishes a provably unloaded unit from transport or
+// manager errors. Job catches a queued start before ActiveState changes.
+func inspectLegacyUnit(ctx context.Context, executor Executor, unit string) (loaded, busy bool, err error) {
+	out, err := executor.Run(ctx, systemctlBinary, "show", "--all", "--property=LoadState,ActiveState,Job", unit)
+	values := make(map[string]string)
+	for _, line := range strings.Split(string(out), "\n") {
+		key, value, ok := strings.Cut(line, "=")
+		if ok {
+			values[key] = value
 		}
 	}
-	if _, err := executor.Run(ctx, systemctlBinary, "stop", timer); err != nil {
-		return NewFailure(req.RequestID, req.Action, "reboot_cancel_failed")
+	job, hasJob := values["Job"]
+	if values["LoadState"] == "not-found" && values["ActiveState"] == "inactive" && hasJob && (job == "" || job == "0") {
+		var exit *exec.ExitError
+		if err == nil || (errors.As(err, &exit) && exit.ExitCode() == 1) {
+			return false, false, nil
+		}
 	}
-	if _, err := executor.Run(ctx, systemctlBinary, "is-active", "--quiet", timer); err == nil {
-		return NewFailure(req.RequestID, req.Action, "reboot_cancel_unverified")
+	if err != nil {
+		return false, false, err
 	}
-	return Result{
-		Status:   "changed",
-		Changed:  true,
-		Evidence: Evidence{Available: true, Active: false, Detail: "scheduled reboot cancelled"},
+	if values["LoadState"] == "" || values["ActiveState"] == "" || !hasJob {
+		return false, false, fmt.Errorf("unable to inspect systemd unit %s", unit)
 	}
+	return true, values["ActiveState"] != "inactive" || (job != "" && job != "0"), nil
 }
 
-// rebootDecisionDetail appends the operator decision that authorised the
-// action to the evidence line. The broker never verifies the value; it exists
-// so an audit reader can join the host action to the human decision.
-func rebootDecisionDetail(req Request) string {
-	if req.Reboot == nil || req.Reboot.DecisionID == "" {
-		return ""
+func verifyLegacyRebootIdle(ctx context.Context, executor Executor) error {
+	// Read the timer first, then the service. An elapsed timer can have
+	// queued the service even when the timer is already inactive.
+	for _, unit := range []string{legacyRebootTimer, legacyRebootService, "reboot.target"} {
+		_, busy, err := inspectLegacyUnit(ctx, executor, unit)
+		if err != nil {
+			return err
+		}
+		if busy {
+			return fmt.Errorf("systemd unit %s still requires reboot migration or recovery", unit)
+		}
 	}
-	return " (decision " + req.Reboot.DecisionID + ")"
+	return nil
+}
+
+func cancelLegacyReboot(ctx context.Context, executor Executor) (bool, error) {
+	found := false
+	for _, unit := range []string{legacyRebootTimer, legacyRebootService} {
+		loaded, _, err := inspectLegacyUnit(ctx, executor, unit)
+		if err != nil {
+			return false, err
+		}
+		found = found || loaded
+	}
+	if found {
+		// Always stop the pair. A timer can instantiate the paired service
+		// after inspection. Unknown units can make stop return nonzero.
+		_, stopErr := executor.Run(ctx, systemctlBinary, "stop", legacyRebootTimer, legacyRebootService)
+		if err := verifyLegacyRebootIdle(ctx, executor); err != nil {
+			return false, errors.Join(stopErr, err)
+		}
+		return true, nil
+	}
+	_, busy, err := inspectLegacyUnit(ctx, executor, "reboot.target")
+	if busy {
+		return false, hostreboot.ErrDispatchStarted
+	}
+	return false, err
+}
+
+func (b *Broker) executeSystemReboot(ctx context.Context, req Request) Result {
+	if b.config.HostReboot == nil {
+		return NewFailure(req.RequestID, req.Action, "reboot_lifecycle_unavailable")
+	}
+	operation, cancel := context.WithTimeout(ctx, rebootOperationTimeout)
+	defer cancel()
+	if err := verifyLegacyRebootIdle(operation, b.config.Executor); err != nil {
+		return rebootFailure(req, "reboot_legacy_state_unresolved", err)
+	}
+	now := time.Now()
+	due := now.Add(time.Duration(req.Reboot.DelayMinutes) * time.Minute)
+	prepareAt := now
+	grace := 45 * time.Second
+	if req.Reboot.DelayMinutes > 0 {
+		if start := due.Add(-b.config.RebootPrepareLead); start.After(now) {
+			prepareAt = start
+		}
+		grace = time.Minute
+	}
+	deadline := due.Add(grace)
+	if approved := req.Reboot.DispatchDeadline; approved != nil && approved.Before(deadline) {
+		deadline = *approved
+	}
+	if !deadline.After(due) {
+		return NewFailure(req.RequestID, req.Action, "reboot_window_outside_authority")
+	}
+	changed, err := b.config.HostReboot.Schedule(operation, req.RequestID, req.Reboot.DecisionID, prepareAt, due, deadline)
+	if err != nil {
+		return rebootFailure(req, "reboot_schedule_failed", err)
+	}
+	status := "already_present"
+	if changed {
+		status = "changed"
+	}
+	return Result{Status: status, Changed: changed, Evidence: Evidence{
+		Available: true, Active: true, Detail: "durable reboot intent accepted",
+	}}
+}
+
+func (b *Broker) executeSystemRebootCancel(ctx context.Context, req Request) Result {
+	operation, cancel := context.WithTimeout(ctx, rebootOperationTimeout)
+	defer cancel()
+	var changed bool
+	var err error
+	if b.config.HostReboot != nil {
+		changed, err = b.config.HostReboot.Cancel()
+	}
+	legacyChanged, legacyErr := cancelLegacyReboot(operation, b.config.Executor)
+	if err := errors.Join(legacyErr, err); err != nil {
+		return rebootFailure(req, "reboot_cancel_failed", err)
+	}
+	status := "unchanged"
+	if changed || legacyChanged {
+		status = "changed"
+	}
+	return Result{Status: status, Changed: changed || legacyChanged, Evidence: Evidence{Available: true}}
+}
+
+func rebootFailure(req Request, code string, err error) Result {
+	switch {
+	case errors.Is(err, hostreboot.ErrUnavailable):
+		code = "reboot_lifecycle_unavailable"
+	case errors.Is(err, hostreboot.ErrDispatchStarted):
+		code = "reboot_dispatch_started"
+	case errors.Is(err, hostreboot.ErrClosed):
+		code = "reboot_operation_closed"
+	case errors.Is(err, hostreboot.ErrConflict):
+		code = "reboot_operation_conflict"
+	}
+	result := NewFailure(req.RequestID, req.Action, code)
+	result.Evidence.Detail = err.Error()
+	return result
+}
+
+func (b *Broker) inspectSystemReboot(ctx context.Context, req Request) Result {
+	if b.config.HostReboot == nil {
+		return NewFailure(req.RequestID, req.Action, "reboot_lifecycle_unavailable")
+	}
+	operation, cancel := context.WithTimeout(ctx, rebootOperationTimeout)
+	defer cancel()
+	status, err := b.config.HostReboot.Inspect(operation)
+	if err != nil {
+		return rebootFailure(req, "reboot_inspect_failed", err)
+	}
+	if status.Configured {
+		if err := verifyLegacyRebootIdle(operation, b.config.Executor); err != nil {
+			status.Configured = false
+			status.Blocker = err.Error()
+		}
+	}
+	return Result{Status: "completed", HostReboot: &status}
 }

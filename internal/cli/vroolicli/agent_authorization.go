@@ -160,7 +160,7 @@ func (app *App) runAgentAuthorization(ctx *AppContext, action string, args []str
 	data, err := authorizationRequest(client, http.MethodPost, base+"/api/v1/authorizations/requests", body)
 	if err != nil {
 		if policy := unknownToApprovalService(err, requested); policy != "" {
-			return fmt.Errorf("%w\nthe running Agent Manager does not know the %q policy: it is running a revision older than this checkout's reviewed-policy catalogue. Restart it (`vrooli scenario restart agent-manager`) so it can review this policy, or run the transition from an operator terminal with `make rebaseline`.", err, policy)
+			return fmt.Errorf("%w; the running Agent Manager does not know the %q policy: it is running a revision older than this checkout's reviewed-policy catalogue. Restart it (`vrooli scenario restart agent-manager`) so it can review this policy, or run the transition from an operator terminal with `make rebaseline`", err, policy)
 		}
 		return err
 	}

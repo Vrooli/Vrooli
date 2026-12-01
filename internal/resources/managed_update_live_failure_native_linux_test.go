@@ -77,9 +77,11 @@ func TestManagedUpdateCurrentHostLivePrimaryFailureDrill(t *testing.T) {
 									var body struct {
 										ReadyConnections uint64 `json:"readyConnections"`
 									}
-									readErr = json.NewDecoder(response.Body).Decode(&body)
+									decodeErr := json.NewDecoder(response.Body).Decode(&body)
 									response.Body.Close()
-									connections = body.ReadyConnections
+									if decodeErr == nil {
+										connections = body.ReadyConnections
+									}
 								}
 								latest, readStateErr := store.Lookup(request)
 								if readStateErr == nil && latest.Phase == UpdatePrimaryStarting && latest.ID == u.ID && connections <= 1 && time.Since(*fence.ClaimedAt) < 1500*time.Millisecond {
@@ -121,7 +123,7 @@ func TestManagedUpdateCurrentHostLivePrimaryFailureDrill(t *testing.T) {
 		t.Fatal(err)
 	}
 	if selected.Phase != UpdateFailedRestored || selected.Restored.State == nil || selected.Restored.State.ArtifactSHA256 != sourceSHA || !selected.CandidateQuiescent || !selected.RollbackProbeQuiescent {
-		t.Fatal(fmt.Sprintf("live failure did not produce a fully cleaned restored primary: %s", selected.Phase))
+		t.Fatalf("live failure did not produce a fully cleaned restored primary: %s", selected.Phase)
 	}
 }
 

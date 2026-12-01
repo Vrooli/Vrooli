@@ -24,8 +24,10 @@ import (
 	"syscall"
 )
 
-const firmwarePolicyImageLimit = 64 << 20
-const firmwarePolicyInitramfsLimit = 256 << 20
+const (
+	firmwarePolicyImageLimit     = 64 << 20
+	firmwarePolicyInitramfsLimit = 256 << 20
+)
 
 // InspectFirmwarePolicy admits only staging whose next cold firmware request
 // selects the exact bytes through the existing raw lib/firmware destination.
@@ -186,6 +188,7 @@ func InspectFirmwarePolicy(ctx context.Context, req FirmwarePolicyRequest) (Firm
 func firmwarePolicyComponent(s string) bool {
 	return s != "" && len(s) <= 255 && !strings.ContainsAny(s, "/\\\x00\n\r\t ") && s != "." && s != ".." && !strings.HasPrefix(s, "-")
 }
+
 func firmwarePolicyPath(s string) bool {
 	if len(s) > 2048 || !firmwarePolicyComponent(path.Base(s)) || strings.HasPrefix(s, "/") || path.Clean(s) != s {
 		return false
@@ -197,6 +200,7 @@ func firmwarePolicyPath(s string) bool {
 	}
 	return true
 }
+
 func firmwarePolicyModuleMatch(name string, modules []string) bool {
 	base := path.Base(name)
 	for _, s := range []string{".zst", ".xz", ".gz"} {
@@ -213,6 +217,7 @@ func firmwarePolicyModuleMatch(name string, modules []string) bool {
 	}
 	return false
 }
+
 func firmwarePolicyRead(ctx context.Context, root *os.Root, name string, limit int64) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -245,6 +250,7 @@ func firmwarePolicyRead(ctx context.Context, root *os.Root, name string, limit i
 	}
 	return b, ctx.Err()
 }
+
 func firmwarePolicyConfig(data []byte) (map[string]string, error) {
 	cfg := map[string]string{}
 	for _, line := range strings.Split(string(data), "\n") {

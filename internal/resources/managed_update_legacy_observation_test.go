@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 )
 
 func TestManagedUpdateCredentialBindingRequiresCurrentUnchangedAuthority(t *testing.T) {

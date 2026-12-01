@@ -60,6 +60,9 @@ const (
 	// ResearchServiceGetEvidencePassageProcedure is the fully-qualified name of the ResearchService's
 	// GetEvidencePassage RPC.
 	ResearchServiceGetEvidencePassageProcedure = "/vrooli.web_search.v1.research.ResearchService/GetEvidencePassage"
+	// ResearchServicePinSourcePassagesProcedure is the fully-qualified name of the ResearchService's
+	// PinSourcePassages RPC.
+	ResearchServicePinSourcePassagesProcedure = "/vrooli.web_search.v1.research.ResearchService/PinSourcePassages"
 	// ResearchServiceGetEvidenceAssessmentProcedure is the fully-qualified name of the
 	// ResearchService's GetEvidenceAssessment RPC.
 	ResearchServiceGetEvidenceAssessmentProcedure = "/vrooli.web_search.v1.research.ResearchService/GetEvidenceAssessment"
@@ -106,6 +109,9 @@ type ResearchServiceClient interface {
 	GetCaptureStatus(context.Context, *connect.Request[research.GetCaptureStatusRequest]) (*connect.Response[research.GetCaptureStatusResponse], error)
 	GetEvidenceReceipt(context.Context, *connect.Request[research.GetEvidenceReceiptRequest]) (*connect.Response[research.GetEvidenceReceiptResponse], error)
 	GetEvidencePassage(context.Context, *connect.Request[research.GetEvidencePassageRequest]) (*connect.Response[research.GetEvidencePassageResponse], error)
+	// PinSourcePassages observes one caller-selected public source and pins a
+	// bounded excerpt, optionally at an HTML fragment locator.
+	PinSourcePassages(context.Context, *connect.Request[research.PinSourcePassagesRequest]) (*connect.Response[research.PinSourcePassagesResponse], error)
 	GetEvidenceAssessment(context.Context, *connect.Request[research.GetEvidenceAssessmentRequest]) (*connect.Response[research.GetEvidenceAssessmentResponse], error)
 	GetMethodRelease(context.Context, *connect.Request[research.GetMethodReleaseRequest]) (*connect.Response[research.GetMethodReleaseResponse], error)
 	PromoteMethod(context.Context, *connect.Request[research.PromoteMethodRequest]) (*connect.Response[research.PromoteMethodResponse], error)
@@ -185,6 +191,12 @@ func NewResearchServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(researchServiceMethods.ByName("GetEvidencePassage")),
 			connect.WithClientOptions(opts...),
 		),
+		pinSourcePassages: connect.NewClient[research.PinSourcePassagesRequest, research.PinSourcePassagesResponse](
+			httpClient,
+			baseURL+ResearchServicePinSourcePassagesProcedure,
+			connect.WithSchema(researchServiceMethods.ByName("PinSourcePassages")),
+			connect.WithClientOptions(opts...),
+		),
 		getEvidenceAssessment: connect.NewClient[research.GetEvidenceAssessmentRequest, research.GetEvidenceAssessmentResponse](
 			httpClient,
 			baseURL+ResearchServiceGetEvidenceAssessmentProcedure,
@@ -230,6 +242,7 @@ type researchServiceClient struct {
 	getCaptureStatus      *connect.Client[research.GetCaptureStatusRequest, research.GetCaptureStatusResponse]
 	getEvidenceReceipt    *connect.Client[research.GetEvidenceReceiptRequest, research.GetEvidenceReceiptResponse]
 	getEvidencePassage    *connect.Client[research.GetEvidencePassageRequest, research.GetEvidencePassageResponse]
+	pinSourcePassages     *connect.Client[research.PinSourcePassagesRequest, research.PinSourcePassagesResponse]
 	getEvidenceAssessment *connect.Client[research.GetEvidenceAssessmentRequest, research.GetEvidenceAssessmentResponse]
 	getMethodRelease      *connect.Client[research.GetMethodReleaseRequest, research.GetMethodReleaseResponse]
 	promoteMethod         *connect.Client[research.PromoteMethodRequest, research.PromoteMethodResponse]
@@ -287,6 +300,11 @@ func (c *researchServiceClient) GetEvidencePassage(ctx context.Context, req *con
 	return c.getEvidencePassage.CallUnary(ctx, req)
 }
 
+// PinSourcePassages calls vrooli.web_search.v1.research.ResearchService.PinSourcePassages.
+func (c *researchServiceClient) PinSourcePassages(ctx context.Context, req *connect.Request[research.PinSourcePassagesRequest]) (*connect.Response[research.PinSourcePassagesResponse], error) {
+	return c.pinSourcePassages.CallUnary(ctx, req)
+}
+
 // GetEvidenceAssessment calls vrooli.web_search.v1.research.ResearchService.GetEvidenceAssessment.
 func (c *researchServiceClient) GetEvidenceAssessment(ctx context.Context, req *connect.Request[research.GetEvidenceAssessmentRequest]) (*connect.Response[research.GetEvidenceAssessmentResponse], error) {
 	return c.getEvidenceAssessment.CallUnary(ctx, req)
@@ -342,6 +360,9 @@ type ResearchServiceHandler interface {
 	GetCaptureStatus(context.Context, *connect.Request[research.GetCaptureStatusRequest]) (*connect.Response[research.GetCaptureStatusResponse], error)
 	GetEvidenceReceipt(context.Context, *connect.Request[research.GetEvidenceReceiptRequest]) (*connect.Response[research.GetEvidenceReceiptResponse], error)
 	GetEvidencePassage(context.Context, *connect.Request[research.GetEvidencePassageRequest]) (*connect.Response[research.GetEvidencePassageResponse], error)
+	// PinSourcePassages observes one caller-selected public source and pins a
+	// bounded excerpt, optionally at an HTML fragment locator.
+	PinSourcePassages(context.Context, *connect.Request[research.PinSourcePassagesRequest]) (*connect.Response[research.PinSourcePassagesResponse], error)
 	GetEvidenceAssessment(context.Context, *connect.Request[research.GetEvidenceAssessmentRequest]) (*connect.Response[research.GetEvidenceAssessmentResponse], error)
 	GetMethodRelease(context.Context, *connect.Request[research.GetMethodReleaseRequest]) (*connect.Response[research.GetMethodReleaseResponse], error)
 	PromoteMethod(context.Context, *connect.Request[research.PromoteMethodRequest]) (*connect.Response[research.PromoteMethodResponse], error)
@@ -416,6 +437,12 @@ func NewResearchServiceHandler(svc ResearchServiceHandler, opts ...connect.Handl
 		connect.WithSchema(researchServiceMethods.ByName("GetEvidencePassage")),
 		connect.WithHandlerOptions(opts...),
 	)
+	researchServicePinSourcePassagesHandler := connect.NewUnaryHandler(
+		ResearchServicePinSourcePassagesProcedure,
+		svc.PinSourcePassages,
+		connect.WithSchema(researchServiceMethods.ByName("PinSourcePassages")),
+		connect.WithHandlerOptions(opts...),
+	)
 	researchServiceGetEvidenceAssessmentHandler := connect.NewUnaryHandler(
 		ResearchServiceGetEvidenceAssessmentProcedure,
 		svc.GetEvidenceAssessment,
@@ -468,6 +495,8 @@ func NewResearchServiceHandler(svc ResearchServiceHandler, opts ...connect.Handl
 			researchServiceGetEvidenceReceiptHandler.ServeHTTP(w, r)
 		case ResearchServiceGetEvidencePassageProcedure:
 			researchServiceGetEvidencePassageHandler.ServeHTTP(w, r)
+		case ResearchServicePinSourcePassagesProcedure:
+			researchServicePinSourcePassagesHandler.ServeHTTP(w, r)
 		case ResearchServiceGetEvidenceAssessmentProcedure:
 			researchServiceGetEvidenceAssessmentHandler.ServeHTTP(w, r)
 		case ResearchServiceGetMethodReleaseProcedure:
@@ -525,6 +554,10 @@ func (UnimplementedResearchServiceHandler) GetEvidenceReceipt(context.Context, *
 
 func (UnimplementedResearchServiceHandler) GetEvidencePassage(context.Context, *connect.Request[research.GetEvidencePassageRequest]) (*connect.Response[research.GetEvidencePassageResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.web_search.v1.research.ResearchService.GetEvidencePassage is not implemented"))
+}
+
+func (UnimplementedResearchServiceHandler) PinSourcePassages(context.Context, *connect.Request[research.PinSourcePassagesRequest]) (*connect.Response[research.PinSourcePassagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.web_search.v1.research.ResearchService.PinSourcePassages is not implemented"))
 }
 
 func (UnimplementedResearchServiceHandler) GetEvidenceAssessment(context.Context, *connect.Request[research.GetEvidenceAssessmentRequest]) (*connect.Response[research.GetEvidenceAssessmentResponse], error) {

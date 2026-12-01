@@ -119,7 +119,7 @@ func TestNativeSignedIndexedActivation(t *testing.T) {
 				t.Fatal(err)
 			}
 			signedDir := filepath.Join(temp, "signed")
-			if err := os.Mkdir(signedDir, 0700); err != nil {
+			if err := os.Mkdir(signedDir, 0o700); err != nil {
 				t.Fatal(err)
 			}
 			for _, candidate := range plan.Candidates {

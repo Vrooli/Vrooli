@@ -4,8 +4,9 @@ package hostreqkit
 
 import (
 	"fmt"
-	platform "github.com/vrooli/platform-go"
 	osuser "os/user"
+
+	platform "github.com/vrooli/platform-go"
 )
 
 func lookupDarwinInvokingUser(string) (*osuser.User, error) {

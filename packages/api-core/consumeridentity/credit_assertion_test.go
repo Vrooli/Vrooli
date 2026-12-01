@@ -14,7 +14,11 @@ func TestCreditAssertionBindsOwnerAppAudienceOperationAndSource(t *testing.T) {
 	}
 	signer.Now = func() time.Time { return now }
 	verifier := Verifier{Keys: NewKeySet(PublicKey{ID: signer.KeyID, Key: &signer.Private.PublicKey}), Issuer: "lpbs.fixture", Now: func() time.Time { return now }}
-	expect := CreditAssertionExpectation{BusinessAccountID: "acct-1", ActorID: "actor-1", AppKey: "audio-tools", FeatureID: "audio-tools.summarize", MaxCredits: 500, Audience: CreditGatewayAudience, OperationID: "op-1", Source: CreditAssertionSource}
+	expect := CreditAssertionExpectation{
+		BusinessAccountID: "acct-1", ActorID: "actor-1", AppKey: "audio-tools",
+		FeatureID: "audio-tools.stt", MaxCredits: 500, MaxCostMicros: 48,
+		Audience: CreditGatewayAudience, OperationID: "op-1", Source: CreditAssertionSource,
+	}
 	token, expires, err := signer.SignCreditAssertion(expect, time.Minute)
 	if err != nil {
 		t.Fatal(err)
@@ -31,6 +35,9 @@ func TestCreditAssertionBindsOwnerAppAudienceOperationAndSource(t *testing.T) {
 		"app":              func(e *CreditAssertionExpectation) { e.AppKey = "web-console" },
 		"feature":          func(e *CreditAssertionExpectation) { e.FeatureID = "web-console.chat" },
 		"credit cap":       func(e *CreditAssertionExpectation) { e.MaxCredits++ },
+		"higher cost cap":  func(e *CreditAssertionExpectation) { e.MaxCostMicros++ },
+		"lower cost cap":   func(e *CreditAssertionExpectation) { e.MaxCostMicros-- },
+		"omitted cost cap": func(e *CreditAssertionExpectation) { e.MaxCostMicros = 0 },
 		"audience":         func(e *CreditAssertionExpectation) { e.Audience = "scenario:other" },
 		"replay operation": func(e *CreditAssertionExpectation) { e.OperationID = "op-2" },
 		"source":           func(e *CreditAssertionExpectation) { e.Source = "caller-header" },
@@ -42,6 +49,11 @@ func TestCreditAssertionBindsOwnerAppAudienceOperationAndSource(t *testing.T) {
 				t.Fatal("mismatched assertion accepted")
 			}
 		})
+	}
+	wrongBudget := expect
+	wrongBudget.MaxCostMicros = -1
+	if _, _, err := signer.SignCreditAssertion(wrongBudget, time.Minute); err == nil {
+		t.Fatal("negative cost cap signed")
 	}
 	parts := strings.Split(token, ".")
 	parts[1] = parts[1] + "x"

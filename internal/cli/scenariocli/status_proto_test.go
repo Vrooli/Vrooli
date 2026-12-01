@@ -14,8 +14,10 @@ func TestScenarioStartOperationMessageIncludesProviderFenceLink(t *testing.T) {
 		OperationID: "startop-attempt", FenceOperationID: "restart-provider-fence",
 		Scenario: "workspace-sandbox", Variant: "live", Operation: "restart",
 		Status: "succeeded", StartedAt: started,
-		Steps: []scenarioruntime.StartOperationStep{{Name: "runtime_identity", Status: "done", StartedAt: started,
-			Evidence: map[string]string{"runtime_release_id": "release-abc", "start_operation_id": "startop-attempt"}}},
+		Steps: []scenarioruntime.StartOperationStep{{
+			Name: "runtime_identity", Status: "done", StartedAt: started,
+			Evidence: map[string]string{"runtime_release_id": "release-abc", "start_operation_id": "startop-attempt"},
+		}},
 	})
 	if message.GetFenceOperationId() != "restart-provider-fence" {
 		t.Fatalf("reported fence operation ID = %q, want restart-provider-fence", message.GetFenceOperationId())

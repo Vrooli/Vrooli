@@ -281,7 +281,7 @@ func (r *Registry) planAutoHeal(ctx context.Context, results []Result) ([]AutoHe
 	// skip: it is retried next tick, and held past TickCapCriticalAfter it turns
 	// the check critical and opens an incident. The core is never cut: a slot is
 	// always found for every core candidate.
-	limit := MaxAutoHealActionsPerTick - r.healInFlightCount()
+	limit := max(0, MaxAutoHealActionsPerTick-r.healInFlightCount())
 	for core := 0; core < len(candidates) && candidates[core].priority == 0; core++ {
 		limit = max(limit, core+1)
 	}

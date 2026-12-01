@@ -404,6 +404,38 @@ func TestSetupPassphraseUsesSharedCredentialBackendDependency(t *testing.T) {
 	}
 }
 
+func TestSetupPreparesScenarioAuthenticatorBeforeCapabilityDiscovery(t *testing.T) {
+	service := stubSetupDeps(t)
+	var order []string
+	manager := &stubCLIInstallManager{}
+	manager.onEnsure = func(name string) { order = append(order, "ensure:"+name) }
+	service.deps.configureCredentialBackend = func(context.Context, io.Writer, io.Writer, string) error {
+		order = append(order, "credentials")
+		return nil
+	}
+	service.deps.newCLIInstallManager = func(string, string) (cliInstallManager, error) { return manager, nil }
+	service.deps.discoverCapabilities = func(context.Context, string, string) ([]operatorcapability.Status, error) {
+		order = append(order, "discover")
+		return nil, nil
+	}
+	flow := setupFlow{
+		service:  service,
+		opts:     Options{Context: context.Background()},
+		stdout:   io.Discard,
+		stderr:   io.Discard,
+		progress: newProgressCoordinator(io.Discard, progressOptions{}),
+	}
+	if err := flow.configureCredentialsAndReportBroker(&privilegebroker.SetupStatus{Available: true}); err != nil {
+		t.Fatalf("configureCredentialsAndReportBroker: %v", err)
+	}
+	if got, want := strings.Join(order, ","), "credentials,ensure:scenario-authenticator,discover"; got != want {
+		t.Fatalf("setup order = %q, want %q", got, want)
+	}
+	if got := strings.Join(manager.ensuredScenarios, ","); got != "scenario-authenticator" {
+		t.Fatalf("ensured scenario CLIs = %q", got)
+	}
+}
+
 func TestInstallSelectedCLIsHonorsExplicitSelections(t *testing.T) {
 	manager := &stubCLIInstallManager{}
 	if err := installSelectedCLIs(manager, " postgres,redis ", "alpha, beta"); err != nil {
@@ -1190,7 +1222,7 @@ func TestDefaultSetupDefersEnabledOptionalResources(t *testing.T) {
 	testenv.IsolateStorage(t)
 	root := t.TempDir()
 	home := testenv.RuntimeHome(t)
-	t.Setenv("HOME", home)
+	testenv.SetIdentityEnv(t, map[string]string{"HOME": home})
 	testkitgo.WriteRepoContract(t, root, "scenarios")
 	testscenario.WriteProjectService(t, root, testscenario.ProjectServiceManifest(
 		testscenario.WithDependencies(scenario.Dependencies{Resources: map[string]scenario.Dependency{
@@ -1235,7 +1267,7 @@ func TestDefaultSetupIncludesOnlyExplicitOptionalResourceChoices(t *testing.T) {
 	testenv.IsolateStorage(t)
 	root := t.TempDir()
 	home := testenv.RuntimeHome(t)
-	t.Setenv("HOME", home)
+	testenv.SetIdentityEnv(t, map[string]string{"HOME": home})
 	testkitgo.WriteRepoContract(t, root, "scenarios")
 	testscenario.WriteProjectService(t, root, testscenario.ProjectServiceManifest(
 		testscenario.WithDependencies(scenario.Dependencies{Resources: map[string]scenario.Dependency{
@@ -1746,6 +1778,8 @@ type stubCLIInstallManager struct {
 	installEnabledResourceCalls int
 	installedScenarios          []string
 	installedResources          []string
+	ensuredScenarios            []string
+	onEnsure                    func(string)
 }
 
 func (s *stubCLIInstallManager) InstallScenarioCLI(name string) error {
@@ -1754,6 +1788,10 @@ func (s *stubCLIInstallManager) InstallScenarioCLI(name string) error {
 }
 
 func (s *stubCLIInstallManager) EnsureScenarioCLI(name string) error {
+	s.ensuredScenarios = append(s.ensuredScenarios, name)
+	if s.onEnsure != nil {
+		s.onEnsure(name)
+	}
 	return nil
 }
 

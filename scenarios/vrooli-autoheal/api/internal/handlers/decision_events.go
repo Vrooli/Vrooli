@@ -8,6 +8,7 @@ import (
 
 	"github.com/vrooli/api-core/operatordecision"
 	"github.com/vrooli/vrooli/packages/credential-authority-go/hubidentity"
+	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/hostmaintenance"
 	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/incidents"
 	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/remediation"
 )
@@ -20,7 +21,9 @@ const DecisionEventWebhookPath = "/api/v1/events/notification-hub"
 // notification_hub.ask.resolved.v1 through the signed vrooli-events webhook and
 // applies it via the shared operatordecision.Webhook. The substrate verifies the
 // HMAC signature, decodes the envelope, gates on the ask-resolved event type,
-// confirms the answer with the Hub as autoheal's own ask-reader, and fans the resolution to the remediation effect. This closes the loop the
+// confirms the answer with the Hub as autoheal's own ask-reader, and fans the resolution to the effect that owns its producer event type: the remediation
+// effect for generated fixes, and the host-maintenance effect for the kernel-slab
+// reboot authorisation. This closes the loop the
 // manual /approve REST route opened: an approve on a LOW-RISK candidate
 // auto-executes server-side; a high-risk approve records the approval and leaves
 // the explicit manual apply step to the operator; a reject/no-answer records a
@@ -28,7 +31,10 @@ const DecisionEventWebhookPath = "/api/v1/events/notification-hub"
 func DecisionResolvedWebhook(h *Handlers, secret string) http.Handler {
 	return operatordecision.NewWebhook(hubidentity.WebhookConfig(operatordecision.WebhookConfig{
 		Secret: operatordecision.StaticSecret(secret), Source: incidents.RemediationDecisionSource,
-		Effects: []operatordecision.DomainEffect{remediationDecisionEffect{handlers: h}},
+		Effects: []operatordecision.DomainEffect{
+			remediationDecisionEffect{handlers: h},
+			hostMaintenanceDecisionEffect{handlers: h},
+		},
 	}))
 }
 
@@ -104,4 +110,33 @@ func (e remediationDecisionEffect) Apply(ctx context.Context, res operatordecisi
 	}
 	_ = outcome
 	return true, nil
+}
+
+// hostMaintenanceDecisionEffect owns ONLY the kernel-slab maintenance decision
+// type. It records a grant or a suppression from the verified answer and never
+// executes a reboot; every other producer's event type falls through to the
+// effect that owns it.
+type hostMaintenanceDecisionEffect struct{ handlers *Handlers }
+
+func (hostMaintenanceDecisionEffect) Handles(sourceEventType string) bool {
+	return sourceEventType == hostmaintenance.DecisionEventType
+}
+
+func (e hostMaintenanceDecisionEffect) Apply(ctx context.Context, res operatordecision.DecisionResolution) (bool, error) {
+	if e.handlers == nil || e.handlers.hostMaintenance == nil {
+		// No durable store for the feature: acknowledge without writing so the
+		// bus does not retry a decision this build cannot record.
+		return true, nil
+	}
+	_, err := e.handlers.hostMaintenance.HandleResolution(ctx, res)
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.Is(err, hostmaintenance.ErrStaleResolution), errors.Is(err, hostmaintenance.ErrDecisionExhausted):
+		// A replayed or stale answer is a benign no-op. Acknowledging it is what
+		// stops vrooli-events retrying something that can never apply.
+		return true, nil
+	default:
+		return true, err
+	}
 }

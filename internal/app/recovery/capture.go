@@ -70,7 +70,11 @@ func (s Service) treeIgnorer(item scenario.Scenario, declared bool, treeRoot str
 // freezeSharedSources resolves and copies the shared sources of a capture.
 // It runs before the restore point is touched, so a failed freeze leaves the
 // previous capture intact.
-func (s Service) freezeSharedSources(req CaptureRequest, item scenario.Scenario) (baselinefloor.SharedSources, error) {
+func (s Service) freezeSharedSources(req CaptureRequest, item scenario.Scenario, dest string) (baselinefloor.SharedSources, error) {
+	return s.freezeSharedSourcesFrom(req, item, dest, s.Root)
+}
+
+func (s Service) freezeSharedSourcesFrom(req CaptureRequest, item scenario.Scenario, dest, workspaceRoot string) (baselinefloor.SharedSources, error) {
 	unfrozen := func(cause error) (baselinefloor.SharedSources, error) {
 		if !req.AllowUnfrozen {
 			return baselinefloor.SharedSources{}, fmt.Errorf("%w for %s: %v (pass --allow-unfrozen to capture without a freeze; the serving build then reads the repository's current shared packages)", ErrSharedSourcesUnresolved, req.Scenario, cause)
@@ -81,7 +85,7 @@ func (s Service) freezeSharedSources(req CaptureRequest, item scenario.Scenario)
 	if resolve == nil {
 		resolve = lifecycle.SharedSourceRoots
 	}
-	roots, err := resolve(context.Background(), s.Root, item)
+	roots, err := resolve(context.Background(), workspaceRoot, item)
 	if err != nil {
 		return unfrozen(err)
 	}
@@ -89,7 +93,6 @@ func (s Service) freezeSharedSources(req CaptureRequest, item scenario.Scenario)
 	for _, root := range roots {
 		floorRoots = append(floorRoots, baselinefloor.SharedRoot{Path: root.Path, Reason: root.Reason, KeepOutputs: root.KeepOutputs})
 	}
-	dest := s.Store.SharedSourcesPath(req.Scenario, req.Slug)
 	copied, total, err := baselinefloor.CaptureSharedSources(s.Root, dest, floorRoots, !req.NoReflink)
 	if err != nil {
 		return unfrozen(err)

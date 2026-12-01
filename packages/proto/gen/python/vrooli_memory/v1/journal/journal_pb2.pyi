@@ -1,6 +1,7 @@
 import datetime
 
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
+from source_ledger.v1.shared import provenance_pb2 as _provenance_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
@@ -86,7 +87,7 @@ class ImportProvenance(_message.Message):
     def __init__(self, runtime: _Optional[str] = ..., source_locator: _Optional[str] = ..., content_hash: _Optional[str] = ...) -> None: ...
 
 class Entry(_message.Message):
-    __slots__ = ("id", "body", "facet_id", "attribution", "correlation", "import_provenance", "facet_texts", "created_at", "superseded_at", "kind", "evidence", "routing_hint")
+    __slots__ = ("id", "body", "facet_id", "attribution", "correlation", "import_provenance", "facet_texts", "created_at", "superseded_at", "kind", "evidence", "routing_hint", "source", "trust", "submitter")
     ID_FIELD_NUMBER: _ClassVar[int]
     BODY_FIELD_NUMBER: _ClassVar[int]
     FACET_ID_FIELD_NUMBER: _ClassVar[int]
@@ -99,6 +100,9 @@ class Entry(_message.Message):
     KIND_FIELD_NUMBER: _ClassVar[int]
     EVIDENCE_FIELD_NUMBER: _ClassVar[int]
     ROUTING_HINT_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    TRUST_FIELD_NUMBER: _ClassVar[int]
+    SUBMITTER_FIELD_NUMBER: _ClassVar[int]
     id: str
     body: str
     facet_id: str
@@ -111,7 +115,10 @@ class Entry(_message.Message):
     kind: str
     evidence: str
     routing_hint: str
-    def __init__(self, id: _Optional[str] = ..., body: _Optional[str] = ..., facet_id: _Optional[str] = ..., attribution: _Optional[_Union[Attribution, _Mapping]] = ..., correlation: _Optional[_Union[Correlation, _Mapping]] = ..., import_provenance: _Optional[_Union[ImportProvenance, _Mapping]] = ..., facet_texts: _Optional[_Iterable[_Union[FacetText, _Mapping]]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., superseded_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., kind: _Optional[str] = ..., evidence: _Optional[str] = ..., routing_hint: _Optional[str] = ...) -> None: ...
+    source: _provenance_pb2.SourceReference
+    trust: _provenance_pb2.TrustState
+    submitter: _provenance_pb2.Submitter
+    def __init__(self, id: _Optional[str] = ..., body: _Optional[str] = ..., facet_id: _Optional[str] = ..., attribution: _Optional[_Union[Attribution, _Mapping]] = ..., correlation: _Optional[_Union[Correlation, _Mapping]] = ..., import_provenance: _Optional[_Union[ImportProvenance, _Mapping]] = ..., facet_texts: _Optional[_Iterable[_Union[FacetText, _Mapping]]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., superseded_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., kind: _Optional[str] = ..., evidence: _Optional[str] = ..., routing_hint: _Optional[str] = ..., source: _Optional[_Union[_provenance_pb2.SourceReference, _Mapping]] = ..., trust: _Optional[_Union[_provenance_pb2.TrustState, str]] = ..., submitter: _Optional[_Union[_provenance_pb2.Submitter, _Mapping]] = ...) -> None: ...
 
 class RememberRequest(_message.Message):
     __slots__ = ("observations", "scope", "evidence", "routing_hint", "request_key")
@@ -134,7 +141,7 @@ class RememberResponse(_message.Message):
     def __init__(self, entries: _Optional[_Iterable[_Union[Entry, _Mapping]]] = ...) -> None: ...
 
 class AppendEntryRequest(_message.Message):
-    __slots__ = ("body", "facet_id", "kind", "attribution", "correlation", "import_provenance", "trigger", "approach", "evidence", "outcome", "scope")
+    __slots__ = ("body", "facet_id", "kind", "attribution", "correlation", "import_provenance", "trigger", "approach", "evidence", "outcome", "scope", "source")
     BODY_FIELD_NUMBER: _ClassVar[int]
     FACET_ID_FIELD_NUMBER: _ClassVar[int]
     KIND_FIELD_NUMBER: _ClassVar[int]
@@ -146,6 +153,7 @@ class AppendEntryRequest(_message.Message):
     EVIDENCE_FIELD_NUMBER: _ClassVar[int]
     OUTCOME_FIELD_NUMBER: _ClassVar[int]
     SCOPE_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
     body: str
     facet_id: str
     kind: str
@@ -157,7 +165,8 @@ class AppendEntryRequest(_message.Message):
     evidence: str
     outcome: str
     scope: str
-    def __init__(self, body: _Optional[str] = ..., facet_id: _Optional[str] = ..., kind: _Optional[str] = ..., attribution: _Optional[_Union[Attribution, _Mapping]] = ..., correlation: _Optional[_Union[Correlation, _Mapping]] = ..., import_provenance: _Optional[_Union[ImportProvenance, _Mapping]] = ..., trigger: _Optional[str] = ..., approach: _Optional[str] = ..., evidence: _Optional[str] = ..., outcome: _Optional[str] = ..., scope: _Optional[str] = ...) -> None: ...
+    source: _provenance_pb2.SourceReference
+    def __init__(self, body: _Optional[str] = ..., facet_id: _Optional[str] = ..., kind: _Optional[str] = ..., attribution: _Optional[_Union[Attribution, _Mapping]] = ..., correlation: _Optional[_Union[Correlation, _Mapping]] = ..., import_provenance: _Optional[_Union[ImportProvenance, _Mapping]] = ..., trigger: _Optional[str] = ..., approach: _Optional[str] = ..., evidence: _Optional[str] = ..., outcome: _Optional[str] = ..., scope: _Optional[str] = ..., source: _Optional[_Union[_provenance_pb2.SourceReference, _Mapping]] = ...) -> None: ...
 
 class AppendEntryResponse(_message.Message):
     __slots__ = ("entry",)

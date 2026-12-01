@@ -102,9 +102,16 @@ func (c *Controller) managedServiceArtifactManifest(name string) (ResourceManife
 	return c.managedServiceArtifactManifestSnapshot(name, "")
 }
 
+func validateManagedServiceArtifactResourceName(name string) error {
+	if name == "" || filepath.Base(name) != name || name == "." || name == ".." || strings.ContainsAny(name, `/\\`) {
+		return fmt.Errorf("invalid resource name")
+	}
+	return nil
+}
+
 func (c *Controller) managedServiceArtifactManifestSnapshot(name, expectedManifestSHA256 string) (ResourceManifest, error) {
-	if name == "" || filepath.Base(name) != name || name == "." || name == ".." || strings.ContainsAny(name, `/\`) {
-		return ResourceManifest{}, fmt.Errorf("invalid resource name")
+	if err := validateManagedServiceArtifactResourceName(name); err != nil {
+		return ResourceManifest{}, err
 	}
 	path := filepath.Join(c.Root, "resources", name, "resource.json")
 	raw, err := os.ReadFile(path)
@@ -188,7 +195,7 @@ func (c *Controller) inspectManagedServiceArtifactWithRunning(ctx context.Contex
 		return info, nil
 	}
 	if verifiedRunning == nil || path != verifiedRunning.ArtifactPath || artifact.SHA256 != verifiedRunning.ArtifactSHA256 {
-		if err := artifact.VerifyFileContext(ctx, path); err != nil {
+		if err := verifyStagedServiceArtifact(ctx, manifest.Name, path, artifact); err != nil {
 			return info, err
 		}
 	}

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/vrooli/vrooli/internal/hostinventory"
+	"github.com/vrooli/vrooli/internal/hostreboot"
 	"github.com/vrooli/vrooli/internal/storageactivity"
 	"github.com/vrooli/vrooli/internal/tuning"
 )
@@ -35,6 +36,8 @@ type Config struct {
 	RuntimeHomeRepair  func(context.Context, RuntimeHomeSubject) Result
 	TemporaryActivity  func(context.Context, uint32) (storageactivity.Snapshot, error)
 	LocalAdmission     *LocalAdmissionManager
+	HostReboot         *hostreboot.Coordinator
+	RebootPrepareLead  time.Duration
 	KernelMemory       func() (hostinventory.KernelMemoryReport, error)
 	KernelMemoryStacks func(context.Context, string) (hostinventory.KernelMemoryStackReport, error)
 }
@@ -185,9 +188,11 @@ func (b *Broker) dispatch(ctx context.Context, req Request) Result {
 	case ActionServiceRecover:
 		return executeServiceRecovery(ctx, b.config.Executor, req)
 	case ActionSystemReboot:
-		return executeSystemReboot(ctx, b.config.Executor, req)
+		return b.executeSystemReboot(ctx, req)
+	case ActionSystemRebootInspect:
+		return b.inspectSystemReboot(ctx, req)
 	case ActionSystemRebootCancel:
-		return executeSystemRebootCancel(ctx, b.config.Executor, req)
+		return b.executeSystemRebootCancel(ctx, req)
 	case ActionLocalAdmissionInspect, ActionLocalAdmissionEnsure, ActionLocalAdmissionRevoke:
 		if b.config.LocalAdmission == nil {
 			return NewFailure(req.RequestID, req.Action, "local_admission_not_installed")

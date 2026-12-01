@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "web-search",
-  "input_digest": "sha256:9f40301f92cee1f018abcc77abd59786ac66d826defd2049b4aedc2c634805a8",
+  "input_digest": "sha256:080cca8f5e2dae93fa890cf540833a6c15b28251575b26e10a5be02ca7a84ee1",
   "input_files": [
     "schemas/measures/v1/measures.proto",
     "schemas/web-search/v1/errors/errors.proto",
@@ -9,13 +9,14 @@
     "schemas/web-search/v1/health/health.proto",
     "schemas/web-search/v1/livesearch/livesearch.proto",
     "schemas/web-search/v1/research/research.proto",
+    "schemas/web-search/v1/scholarly/scholarly.proto",
     "schemas/web-search/v1/shared/search.proto",
     "vendor/protovalidate/buf/validate/validate.proto"
   ],
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
+    "generator_digest": "sha256:afb27ace72138a23b6637bfb46bc6aaee9958659539564a694557c22324607de",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -30,8 +31,10 @@
     "gen/go/web-search/v1/health/health.pb.go": "sha256:04525680b464ffb80136abb997f50bc94082fbae57fa75d55b50d9497378475a",
     "gen/go/web-search/v1/livesearch/livesearch.pb.go": "sha256:fb2e542cb787dccdad8c8ddc83488528f2bce2bfb9836c051efb25e2178e42b8",
     "gen/go/web-search/v1/livesearch/livesearch_v1connect/livesearch.connect.go": "sha256:246ef190874ab06c17c0657c1747c2e6510918d03215499e7afecfa21bd0dd21",
-    "gen/go/web-search/v1/research/research.pb.go": "sha256:5eed0f62a905acdea48fe39ebbe91f80a7a2cf13a9275bae50e1d19769c50b25",
-    "gen/go/web-search/v1/research/research_v1connect/research.connect.go": "sha256:d8b8c86729de37857a38529429e7c4d7bf3b070fd688df7c354e75cb891fa0af",
+    "gen/go/web-search/v1/research/research.pb.go": "sha256:4f3776173ca7417ce389fd261cf9c33b2055329176275d6e5c3b356ab700b592",
+    "gen/go/web-search/v1/research/research_v1connect/research.connect.go": "sha256:fdbe0f4ba67361aeb4492e98c04ac5bca932f9f92dca39d077de3e032fcfb7e8",
+    "gen/go/web-search/v1/scholarly/scholarly.pb.go": "sha256:da4cd0da4529553051f77fd982732cf986139558badf34e0c0862dd8514973d2",
+    "gen/go/web-search/v1/scholarly/scholarly_v1connect/scholarly.connect.go": "sha256:e3af3ea43c67e65abda5c7a1c15a693aa7011ba1701e5b5f0abd13e91ad306b6",
     "gen/go/web-search/v1/shared/search.pb.go": "sha256:023ce17f456f53aee3d6eac1915698adda3df1f348fef91e8866b7d8acd19616",
     "gen/python/web_search/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/web_search/v1/errors/errors_pb2.py": "sha256:717e589d82a2dbdae0d33b75e98975aa4ef847b9c3b11a37667f69cb337c2da2",
@@ -48,8 +51,11 @@
     "gen/python/web_search/v1/livesearch/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/web_search/v1/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/web_search/v1/research/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/web_search/v1/research/research_pb2.py": "sha256:b95d287c92e86ebd4bf175bac5d93c78d8711d11b13de4cc69bf90014835a5c2",
-    "gen/python/web_search/v1/research/research_pb2.pyi": "sha256:91e4970a2ba87c597c5c4b5d42bb450c8955bcdde82a966a681a2a4d4ee2b350",
+    "gen/python/web_search/v1/research/research_pb2.py": "sha256:cd3994fdb6558c02ef886972fc0bb1395c95f9e44460b045d5e5048dc86173d6",
+    "gen/python/web_search/v1/research/research_pb2.pyi": "sha256:9b918b6c63c84bc8cc6e2c2723537499128fb3fa8224108367437d6c382e611a",
+    "gen/python/web_search/v1/scholarly/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/python/web_search/v1/scholarly/scholarly_pb2.py": "sha256:a6a51d21c7de8f8de8e6e34ada6fa34e65145630fceb16088e1764e257f85bbf",
+    "gen/python/web_search/v1/scholarly/scholarly_pb2.pyi": "sha256:c6a324f1f4238ef4a04a66ef95f1190618f9951929e0036cb62b4de3440bb913",
     "gen/python/web_search/v1/shared/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/web_search/v1/shared/search_pb2.py": "sha256:984abe0fc454339d1f1287a9ed55d0fdc782d2deb5a227a7bb0f4a2c6f90a10d",
     "gen/python/web_search/v1/shared/search_pb2.pyi": "sha256:e3de800522215384934e3b69b90cbacd6d7d07ae945e0fe02b3de1f927ee11fb",
@@ -58,7 +64,8 @@
     "gen/typescript/web-search/v1/findings/findings_pb.ts": "sha256:1ca2f5b19bc440e570125cc141603d463f74a0dea7714d4e517e0eeccebaea60",
     "gen/typescript/web-search/v1/health/health_pb.ts": "sha256:83c16e4d8a3bb92cba82ca0536a64b6b8ec07942ad90dbbed34f97abe171994d",
     "gen/typescript/web-search/v1/livesearch/livesearch_pb.ts": "sha256:fb7c8068d83e5f8b68f9430060a25941266a6395fb4d948a7cf21bd586d3c63f",
-    "gen/typescript/web-search/v1/research/research_pb.ts": "sha256:50ab288bc53a9f9ba2cfd4995637e7828e7448736e27d0887b6abd4ba88ce554",
+    "gen/typescript/web-search/v1/research/research_pb.ts": "sha256:d7982870f2f1933fdae07c6955bef3ef7c0530fb345409e1afb2447615ef58e5",
+    "gen/typescript/web-search/v1/scholarly/scholarly_pb.ts": "sha256:d3cfd355385da35927df2c2046977cf40a687fedd8b4de17bcb87800a0449908",
     "gen/typescript/web-search/v1/shared/search_pb.ts": "sha256:843b9484c5aef08fd2ab542b8caf6c04c3716d95148cf5bc707ec63ada0b2202"
   }
 }

@@ -3,6 +3,7 @@ package resourcecli
 import (
 	"fmt"
 	"strconv"
+	"strings"
 
 	resourceapp "github.com/vrooli/vrooli/internal/app/resource"
 	"github.com/vrooli/vrooli/internal/cli/commandtree"
@@ -238,9 +239,11 @@ func ParseSchemaSyncRequest(args []string) (NoArgsRequest, error) {
 
 // ControlRequest is scoped to one lifecycle command, never global operator state.
 type ControlRequest struct {
-	Name      string
-	NoReclaim bool
-	TailLines int
+	Name                  string
+	NoReclaim             bool
+	CapacityClaimID       string
+	CapacityClaimMinBytes int64
+	TailLines             int
 }
 
 func ParseControlRequest(action string, args []string) (ControlRequest, error) {
@@ -253,6 +256,28 @@ func ParseControlRequest(action string, args []string) (ControlRequest, error) {
 		return ControlRequest{}, fmt.Errorf("resource %s requires exactly one resource name", action)
 	}
 	request := ControlRequest{Name: parsed.Positionals[0], NoReclaim: parsed.HasFlag("--no-reclaim")}
+	if raw := parsed.FlagValue("--capacity-claim-id"); raw != "" {
+		if action != "start" {
+			return ControlRequest{}, fmt.Errorf("--capacity-claim-id is only supported for resource start")
+		}
+		if !request.NoReclaim {
+			return ControlRequest{}, fmt.Errorf("--capacity-claim-id requires --no-reclaim")
+		}
+		request.CapacityClaimID = strings.TrimSpace(raw)
+		if request.CapacityClaimID == "" {
+			return ControlRequest{}, fmt.Errorf("--capacity-claim-id must be non-empty")
+		}
+	}
+	if raw := parsed.FlagValue("--capacity-claim-min-bytes"); raw != "" {
+		bytes, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || bytes <= 0 || request.CapacityClaimID == "" {
+			return ControlRequest{}, fmt.Errorf("--capacity-claim-min-bytes requires a positive value and --capacity-claim-id")
+		}
+		request.CapacityClaimMinBytes = bytes
+	}
+	if request.CapacityClaimID != "" && request.CapacityClaimMinBytes == 0 {
+		return ControlRequest{}, fmt.Errorf("--capacity-claim-id requires --capacity-claim-min-bytes")
+	}
 	if id == CommandLogs {
 		request.TailLines = 200
 		if raw := parsed.FlagValue("--tail"); raw != "" {

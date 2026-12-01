@@ -18,8 +18,10 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 )
 
-const openRGBInitialSchemaVersion = 1
-const openRGBInitialExecCommand = "managed-service-exec"
+const (
+	openRGBInitialSchemaVersion = 1
+	openRGBInitialExecCommand   = "managed-service-exec"
+)
 
 type openRGBInitialState string
 
@@ -64,21 +66,25 @@ func (a openRGBInitialAttempt) root() string {
 	}
 	return filepath.Join(a.Runtime.StateDir, "native-start", a.ID, "runtime")
 }
+
 func (a openRGBInitialAttempt) tokenPath() string {
 	if a.Runtime.NativeAccount != "" {
 		return filepath.Join(a.Runtime.StateDir, "native-start", a.ID, "ownership-token")
 	}
 	return filepath.Join(a.root(), "ownership-token")
 }
+
 func (a openRGBInitialAttempt) wrapperSpec() platform.OwnedServiceSpec {
 	if a.Runtime.NativeAccount != "" {
 		return a.Runtime.nativeWrapperSpec(a.ID)
 	}
 	return platform.OwnedServiceSpec{Path: a.Runtime.Launcher, Dir: a.Runtime.Root, NativeAccount: a.Runtime.NativeAccount, Args: []string{openRGBInitialExecCommand, openRGBResourceName, a.ID}, Env: []string{"HOME=" + a.Runtime.Home, "PATH=/usr/local/bin:/usr/bin:/bin", "XDG_STATE_HOME=" + a.Runtime.StateHome}, Limits: a.Runtime.Limits}
 }
+
 func (a openRGBInitialAttempt) fence() managedUpdateExecFence {
 	return managedUpdateExecFence{AdmissionKind: managedExecAdmissionInitial, SchemaVersion: managedUpdateExecFenceSchemaVersion, Resource: openRGBResourceName, OperationID: a.ID, Intent: ManagedUpdateLaunchIntent{InstanceID: a.ID, OwnershipTokenHash: a.TokenHash, ContractDigest: a.Contract.Digest, Runtime: a.Runtime, NativeIntent: a.Intent}, State: managedUpdateExecFencePrepared, OpenRGBPolicy: &a.Policy}
 }
+
 func (a openRGBInitialAttempt) claimDigest(ref platform.ServiceRef) string {
 	return a.fence().openRGBClaimDigest(ref)
 }
@@ -141,18 +147,22 @@ func newOpenRGBInitialStore() (*openRGBInitialStore, error) {
 	}
 	return &openRGBInitialStore{dir: paths.StateDir, write: writeResourceOwnedFileDurable}, nil
 }
+
 func (s *openRGBInitialStore) attemptPath(id string) string {
 	return filepath.Join(s.dir, "native-start", id, "admission.json")
 }
+
 func (s *openRGBInitialStore) currentPath() string {
 	return filepath.Join(s.dir, "native-start", "current.json")
 }
+
 func (s *openRGBInitialStore) lock(ctx context.Context) (func(), error) {
 	if nativeOpenRGBUsesPrivateLocks(openRGBResourceName) {
 		return acquireOpenRGBNativeOwnerLock(ctx, "resource-initial-state")
 	}
 	return artifactlock.AcquireWithPathContext(ctx, "openrgb-initial", func(string) (string, error) { return filepath.Join(s.dir, "native-start", ".admission.lock"), nil })
 }
+
 func readOpenRGBInitialJSON(path string, output any) error {
 	f, err := os.Open(path)
 	if err != nil {
@@ -187,6 +197,7 @@ func readOpenRGBInitialJSON(path string, output any) error {
 	}
 	return nil
 }
+
 func (s *openRGBInitialStore) current() (string, error) {
 	var id string
 	err := readOpenRGBInitialJSON(s.currentPath(), &id)
@@ -195,6 +206,7 @@ func (s *openRGBInitialStore) current() (string, error) {
 	}
 	return id, err
 }
+
 func (s *openRGBInitialStore) read(id string) (openRGBInitialAttempt, error) {
 	var a openRGBInitialAttempt
 	if !managedUpdateKey.MatchString(id) {
@@ -208,6 +220,7 @@ func (s *openRGBInitialStore) read(id string) (openRGBInitialAttempt, error) {
 	}
 	return a, a.validate()
 }
+
 func (s *openRGBInitialStore) save(a openRGBInitialAttempt) error {
 	if err := a.validate(); err != nil {
 		return err
@@ -219,11 +232,12 @@ func (s *openRGBInitialStore) save(a openRGBInitialAttempt) error {
 	if len(data) > 2<<20 {
 		return errors.New("initial OpenRGB admission exceeds size bound")
 	}
-	if err := s.write(s.attemptPath(a.ID), data, 0600); err != nil {
+	if err := s.write(s.attemptPath(a.ID), data, 0o600); err != nil {
 		return fmt.Errorf("initial OpenRGB durable admission outcome needs reconciliation: %w", err)
 	}
 	return nil
 }
+
 func (s *openRGBInitialStore) prepare(ctx context.Context, a openRGBInitialAttempt) error {
 	unlock, err := s.lock(ctx)
 	if err != nil {
@@ -253,8 +267,9 @@ func (s *openRGBInitialStore) prepare(ctx context.Context, a openRGBInitialAttem
 		return err
 	}
 	data, _ := json.Marshal(a.ID)
-	return s.write(s.currentPath(), data, 0600)
+	return s.write(s.currentPath(), data, 0o600)
 }
+
 func (s *openRGBInitialStore) change(ctx context.Context, expected openRGBInitialAttempt, change func(*openRGBInitialAttempt) error) (openRGBInitialAttempt, error) {
 	unlock, err := s.lock(ctx)
 	if err != nil {
@@ -273,6 +288,7 @@ func (s *openRGBInitialStore) change(ctx context.Context, expected openRGBInitia
 	}
 	return current, s.save(current)
 }
+
 func (s *openRGBInitialStore) submit(ctx context.Context, a openRGBInitialAttempt) (openRGBInitialAttempt, error) {
 	return s.change(ctx, a, func(a *openRGBInitialAttempt) error {
 		if a.State != openRGBInitialPrepared {

@@ -85,7 +85,8 @@ func detectAPIPort(ctx context.Context, config *Config) detection {
 
 	// Strategy 3: ask the CLI.
 	if config.VrooliCmdPath != "" {
-		for _, port := range []string{getPortFromScenarioStatus(ctx, config), getPortFromVrooliCLI(ctx, config)} {
+		for _, probe := range []func(context.Context, *Config) string{getPortFromScenarioStatus, getPortFromVrooliCLI} {
+			port := probe(ctx, config)
 			if port != "" && isAutohealAPI(ctx, port) {
 				return detection{Verified: port, Pending: pending}
 			}

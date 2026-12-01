@@ -23,6 +23,10 @@ const (
 	ReasonNoSuchRequest = "no_such_request"
 	// ReasonUnconfirmed: the claim failed for a reason that has no name of its own.
 	ReasonUnconfirmed = "unconfirmed"
+	// ReasonSuperseded: the claim is a genuine earlier resolution (expired or
+	// defaulted) that a late operator answer has since replaced at the Hub. It is
+	// stale, not forged: the answered resolution follows it on the bus.
+	ReasonSuperseded = "superseded"
 )
 
 // RefusedError is a claim Notification Hub does not confirm. Reason is the stable
@@ -49,6 +53,9 @@ var closedAskStates = map[string]bool{StateAnswered: true, StateDefaulted: true,
 func VerifiedResolution(claimed DecisionResolution, hub askreader.Ask) (DecisionResolution, error) {
 	if !closedAskStates[hub.State] {
 		return DecisionResolution{}, &RefusedError{Reason: ReasonAskOpen, Detail: fmt.Sprintf("the Hub still has ask %q in state %q", hub.ID, hub.State)}
+	}
+	if supersededByLateAnswer(claimed, hub) {
+		return DecisionResolution{}, &RefusedError{Reason: ReasonSuperseded, Detail: fmt.Sprintf("ask %q was %s, then answered late; the answered resolution replaces this one", hub.ID, strings.TrimSpace(claimed.State))}
 	}
 	var differs []string
 	check := func(name, claim, held string) {
@@ -114,6 +121,21 @@ func VerifiedContextRequest(claimed ContextRequest, hub askreader.Ask) (ContextR
 		Source: hub.Source, SourceEventType: hub.SourceEventType, RequesterRef: hub.RequesterRef,
 		SubjectKey: hub.SubjectKey, Correlation: maps.Clone(hub.Correlation),
 	}, nil
+}
+
+// supersededByLateAnswer reports whether claimed is the expired or defaulted
+// resolution the Hub published before a late operator answer replaced it. The
+// identity fields must still match the Hub's record; only the state and answer
+// moved on.
+func supersededByLateAnswer(claimed DecisionResolution, hub askreader.Ask) bool {
+	state := strings.TrimSpace(claimed.State)
+	if hub.State != StateAnswered || !hub.Late || (state != StateExpired && state != StateDefaulted) {
+		return false
+	}
+	return strings.TrimSpace(claimed.SourceEventType) == hub.SourceEventType &&
+		strings.TrimSpace(claimed.RequesterRef) == hub.RequesterRef &&
+		strings.TrimSpace(claimed.SubjectKey) == hub.SubjectKey &&
+		sameMap(claimed.Correlation, hub.Correlation)
 }
 
 func sameMap(a, b map[string]string) bool {

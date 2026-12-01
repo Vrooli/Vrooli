@@ -160,16 +160,13 @@ export const ResponseFormatSchema: GenEnum<ResponseFormat> = /*@__PURE__*/
  * AudioToolsFeature enumerates the discoverable features the audio-tools
  * scenario exposes to consumer scenarios (web-console, swarm-manager, ...).
  * Consumers register a capability under the scenario slug
- * (see AUDIO_TOOLS_CAPABILITY_SLUG in the audio-tools client libs) and
- * list the AudioToolsFeature values they care about.
+ * and list the feature slugs they consume.
  *
  * Wire convention: the values' canonical slug form (kebab-case, without
  * the AUDIO_TOOLS_FEATURE_ prefix) is what travels on the wire as
  * `repeated string features` in web-console's CapabilitiesService.
- * Slug ↔ enum mapping lives in the audio-tools Go (clients/go/audiotools)
- * and TS (ui/src/audio-integration/features.ts) clients. Adding a new
- * feature: add the enum value here, run `make generate`, then add the
- * slug entry in both client mapping tables.
+ * The Audio Tools Go client derives slugs from the generated enum names.
+ * Add new values here and regenerate the protocol.
  *
  * DO NOT renumber existing values; the enum number is the stable identity
  * even though the wire format is the slug string.

@@ -47,9 +47,26 @@ service HealthStatusService {
 message CapabilityHealth {
   vrooli.audio_tools.v1.diagnostics.Capability capability = 1;
   repeated vrooli.audio_tools.v1.shared.ProviderHealth providers = 2;
-  // Effective rollup: AVAILABLE if any provider AVAILABLE, else
-  // UNAVAILABLE if any UNAVAILABLE, else UNKNOWN.
+  // Server-side rollup. On-device browser providers remain visible in
+  // providers. Speaker verification does not make STT serviceable.
   vrooli.audio_tools.v1.shared.ProviderState effective_state = 3;
+  // Provider health and its catalog declarations come from the same snapshot.
+  map<string, ProviderFeatures> provider_features = 4;
+  // Readiness of the default browser dictation stream on this server, using
+  // the configured engine and strategy. Present only on the STT capability.
+  DictationStreamReadiness dictation_stream = 5;
+}
+
+message ProviderFeatures {
+  repeated string features = 1;
+  string operator_command = 2;
+}
+
+message DictationStreamReadiness {
+  vrooli.audio_tools.v1.shared.ProviderState state = 1;
+  string provider_id = 2;
+  string reason = 3;
+  string operator_command = 4;
 }
 
 message GetProviderHealthRequest {}

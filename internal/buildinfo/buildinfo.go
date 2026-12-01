@@ -747,11 +747,6 @@ func RebuildAndReexec(argv []string) (resultErr error) {
 		return fmt.Errorf("freeze self-rebuild runtime-home authority: %w", err)
 	}
 	ldflags += " " + runtimeHomeFlag
-	stateFlag, err := PersistentStateBuildFlag(root)
-	if err != nil {
-		return err
-	}
-	ldflags += " " + stateFlag
 
 	tempFile, err := os.CreateTemp(buildDir, rebuildTempPrefix)
 	if err != nil {

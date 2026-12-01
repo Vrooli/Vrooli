@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "web-console",
-  "input_digest": "sha256:8e6abe7f744f5de296bc6a49d015b48f8c39fa3ac8d17d0d0b21d49ad6c54c8b",
+  "input_digest": "sha256:b32d62c5e3be8e503035825e0219f468c1e70d9d844b986318858d4c7141f52a",
   "input_files": [
     "schemas/common/v1/integrations.proto",
     "schemas/setup/v1/operator_input.proto",
@@ -43,7 +43,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
+    "generator_digest": "sha256:afb27ace72138a23b6637bfb46bc6aaee9958659539564a694557c22324607de",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -57,7 +57,7 @@
     "gen/go/web-console/v1/audio_admin/audio_admin.pb.go": "sha256:4e2495a47e4e41c788f0740296ac01e9b8ebcd8bc60c38d9b3727eab129725f4",
     "gen/go/web-console/v1/audio_admin/audio_admin_v1connect/audio_admin.connect.go": "sha256:be6f864531c5acb0eb2584f894531a5761acbab6beac6bca5a8cc02b215c6a66",
     "gen/go/web-console/v1/audio_common/audio_common.pb.go": "sha256:123b1304f8e885be6c255432d08bd1f37efc5bad03750079438131496ecdcde0",
-    "gen/go/web-console/v1/audio_runtime/audio_runtime.pb.go": "sha256:c19cb2b6b61fe79af8f71e95f29b7c8d14c34d5772543e277b05f81aed7c4bf7",
+    "gen/go/web-console/v1/audio_runtime/audio_runtime.pb.go": "sha256:0f72bd76e4453e9c33fc7c443fd4ec88ba4d6b8121b3ebd5fc78cd130b2591ee",
     "gen/go/web-console/v1/audio_runtime/audio_runtime_v1connect/audio_runtime.connect.go": "sha256:ccd51184749ec6671dd270f64425370af844f9a2dc06480cd6012f4daf846d0c",
     "gen/go/web-console/v1/capabilities/capabilities.pb.go": "sha256:dc10af6a0993389f6d96af85e6688bda8cf2c53bc26f7efcce5ddea05be6b5f1",
     "gen/go/web-console/v1/capabilities/capabilities_v1connect/capabilities.connect.go": "sha256:de0f2f19274efee79d4b7e1738bf65550e05438f4546fe101e4f5fe758b46b69",
@@ -108,8 +108,8 @@
     "gen/python/web_console/v1/audio_common/audio_common_pb2.py": "sha256:ab0cadda516db6b6c74208b62df4198c483d2e6ce2c903a05647eec170ec4480",
     "gen/python/web_console/v1/audio_common/audio_common_pb2.pyi": "sha256:fa4084e5a7d380cd595114cbeebd0f2f955b61db8ba0fd9b0b95eb7da6a73424",
     "gen/python/web_console/v1/audio_common/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/web_console/v1/audio_runtime/audio_runtime_pb2.py": "sha256:6f503c806fa64f9ff116a0d99b8acc51c6335e258d46b16c2ef3516a9763e1af",
-    "gen/python/web_console/v1/audio_runtime/audio_runtime_pb2.pyi": "sha256:94d380df0e06fdbaaf15ca8fa9040b69c29eefa690104041e4f46118e2dbe635",
+    "gen/python/web_console/v1/audio_runtime/audio_runtime_pb2.py": "sha256:36a00abe6009576fe56d108a437e428f0b5280fda91753417208908da055d8d5",
+    "gen/python/web_console/v1/audio_runtime/audio_runtime_pb2.pyi": "sha256:258f1accd8376c1f043277a7a22c9ea92a80440ab8eda320b4f208ff31596e1a",
     "gen/python/web_console/v1/audio_runtime/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/web_console/v1/capabilities/capabilities_pb2.py": "sha256:0850d9053736378a3484f064ad910f12c3da5c61b301f08e5695e6f9ebbbb7ef",
     "gen/python/web_console/v1/capabilities/capabilities_pb2.pyi": "sha256:2ee719f8ac15c4b1032a3ce462113db1af67e18af7dc23f0aee71d1355b8a04b",
@@ -179,7 +179,7 @@
     "gen/typescript/web-console/v1/ai/ai_pb.ts": "sha256:cbb82174c04d6b0ec1b4d6379c668d379ab4d57cfd107ab9703b9bf23c2c26d8",
     "gen/typescript/web-console/v1/audio_admin/audio_admin_pb.ts": "sha256:68f28dd9895835e9174cdb3a97a31c00095916c9197f6a7f8e1c7f350985b6e4",
     "gen/typescript/web-console/v1/audio_common/audio_common_pb.ts": "sha256:8741bfe7fb345a10a37be6eb9793be8666629a591709b09a9d0738f203be924f",
-    "gen/typescript/web-console/v1/audio_runtime/audio_runtime_pb.ts": "sha256:eea1210069b20c51e4e5338010a81c4105fb098001ffe34d2256d5aa822c52a6",
+    "gen/typescript/web-console/v1/audio_runtime/audio_runtime_pb.ts": "sha256:fb6872b46a5187ce7bf951838e55286072e5cd5503f0f23465e7c08f6266e1ad",
     "gen/typescript/web-console/v1/capabilities/capabilities_pb.ts": "sha256:98dbc0bbb86a27a35f468bfe2baf628bd84816291f9b0690c80b626f960e7015",
     "gen/typescript/web-console/v1/continuity/continuity_pb.ts": "sha256:5ac32705830b00fddb8518419e416f5687d3514963e95e6960de415d3a1f9796",
     "gen/typescript/web-console/v1/conversation/conversation_pb.ts": "sha256:a231f2a60748ee2709ce7953ff9d6df1c01b1b7f7a20ee135c751dc422ae75a4",

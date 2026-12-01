@@ -26,6 +26,10 @@ type (
 
 var ErrCreateRunCaller = errors.New("verified human agent-manager:write caller required")
 
+// RunAdmissionReasonHeader carries Agent Manager's bounded service refusal
+// category in Connect errors for CreateTask and CreateRun.
+const RunAdmissionReasonHeader = "Vrooli-Run-Admission-Reason"
+
 // AuthorizeCreateRunCaller verifies existing human proof, preserves its deadline,
 // and refuses offered run identity until an adapter has an exact-parent route.
 // No proof is minted, persisted, refreshed, or granted additional capabilities.

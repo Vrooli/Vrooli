@@ -181,6 +181,7 @@ func linuxProcesses(ctx context.Context, root string) (Reading, []Process) {
 				p.Swapped = parseBytes(f[1:])
 			}
 		}
+		p.Scope = deepestSlice(filepath.Join(root, entry.Name(), "cgroup"))
 		processes = append(processes, p)
 	}
 	return NewRead(float64(len(processes)), "linux:/proc process directories"), processes
@@ -198,4 +199,28 @@ func parseBytes(fields []string) uint64 {
 		n *= 1024
 	}
 	return n
+}
+
+// deepestSlice returns the last .slice component of one process's cgroup path.
+// A nested path ends at the most specific slice, which is the one whose
+// ceiling actually applies; taking the first would report every agent as
+// user.slice and hide the containment that is working.
+func deepestSlice(path string) string {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		parts := strings.Split(line, ":")
+		if len(parts) < 3 {
+			continue
+		}
+		segments := strings.Split(parts[len(parts)-1], "/")
+		for i := len(segments) - 1; i >= 0; i-- {
+			if strings.HasSuffix(segments[i], ".slice") {
+				return segments[i]
+			}
+		}
+	}
+	return ""
 }

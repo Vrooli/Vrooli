@@ -30,8 +30,10 @@ var capabilityResolveURL = discovery.ResolveScenarioURLDefault
 // capabilityDemandClient is a narrow seam for deterministic tests. Production
 // uses the public demand client so each delegated read owns the infrastructure
 // manager only for the duration of that read.
-var capabilityDemandClient demand.LeaseClient = demand.Client{}
-var capabilityDemandSequence uint64
+var (
+	capabilityDemandClient   demand.LeaseClient = demand.Client{}
+	capabilityDemandSequence uint64
+)
 
 // capabilityDegradedError is the explicit degraded state. The control plane
 // reports that it could not reach the owner and names the command that fixes

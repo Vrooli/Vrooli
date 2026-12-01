@@ -23,12 +23,12 @@ func TestSudoRecoveryArtifactsOwnedByInvoker(t *testing.T) {
 	t.Setenv("SUDO_GID", "65534")
 	source := t.TempDir()
 	for _, name := range bundleNames {
-		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
 	snapshot := filepath.Join(home, ".vrooli", "snapshot")
-	if err := os.MkdirAll(filepath.Dir(snapshot), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(snapshot), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := PrepareBundle(source, snapshot); err != nil {
@@ -44,7 +44,7 @@ func TestSudoRecoveryArtifactsOwnedByInvoker(t *testing.T) {
 		t.Fatal(err)
 	}
 	bin := filepath.Join(home, ".vrooli", "bin")
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	ordinary, err := beginOrdinaryBundle(home, snapshot, bin, sha, false, "")

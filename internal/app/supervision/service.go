@@ -1,5 +1,5 @@
 // Package supervision computes the database-free supervision set from the
-// operator-granted core seed and canonical scenario manifests.
+// operator-granted core/important roots and canonical scenario manifests.
 package supervision
 
 import (
@@ -37,108 +37,172 @@ func Compute(scenariosDir string, authority apicoreset.Authority) apicoreset.Rep
 	// the supervisors required to repair the system that performs recovery.
 	authority = apicoreset.NormalizeOperationalAuthority(authority)
 	seed := normalized(authority.Seed)
-	trusted := normalized(authority.TrustedBase)
-	if strings.TrimSpace(scenariosDir) == "" {
-		members := seedMembers(seed)
-		return apicoreset.Report{
-			Source:      "fallback",
-			CoreSet:     seed,
-			Seed:        seed,
-			TrustedBase: trustedBaseSubset(seed, trusted),
-			Members:     members,
-			MemberCounts: map[string]int{
-				apicoreset.MemberKindScenario: len(members),
-				apicoreset.MemberKindResource: 0,
-			},
-		}
+	important := normalizeImportant(authority.Important)
+	coreSeed := stringSet(seed)
+	coreMembers := normalizeImportant(authority.CoreMembers)
+	coreMemberSet := make(map[apicoreset.ComponentID]struct{}, len(coreMembers))
+	for _, member := range coreMembers {
+		coreMemberSet[member] = struct{}{}
 	}
-
-	members := make(map[string]apicoreset.Member, len(seed))
 	for _, name := range seed {
-		members[memberKey(apicoreset.MemberKindScenario, name)] = seedMember(name)
+		coreMemberSet[apicoreset.ComponentID{Kind: apicoreset.MemberKindScenario, Name: name}] = struct{}{}
 	}
-	added := map[string]struct{}{}
+	importantRoots := make(map[apicoreset.ComponentID]struct{}, len(important))
+	trusted := normalized(authority.TrustedBase)
 	loadErrors := map[string]string{}
 	trustedViolations := map[string][]string{}
 	trustedSet := stringSet(trusted)
 
-	type queueItem struct {
-		name  string
-		chain []apicoreset.AttributionStep
-	}
-	queue := make([]queueItem, 0, len(seed))
+	roots := make([]apicoreset.ComponentID, 0, len(seed)+len(coreMembers)+len(important))
 	for _, name := range seed {
-		queue = append(queue, queueItem{name: name, chain: members[memberKey(apicoreset.MemberKindScenario, name)].AttributionChain})
+		roots = append(roots, apicoreset.ComponentID{Kind: apicoreset.MemberKindScenario, Name: name})
 	}
-
-	for len(queue) > 0 {
-		item := queue[0]
-		queue = queue[1:]
-		manifest, err := scenariomodel.ReadService(filepath.Join(scenariosDir, item.name, ".vrooli", "service.json"))
-		if err != nil {
-			loadErrors[item.name] = err.Error()
-			continue
+	for _, member := range coreMembers {
+		roots = append(roots, member)
+	}
+	for _, member := range important {
+		if _, isCore := coreMemberSet[member]; isCore {
+			continue // core is the stronger tier and already supplies this root
 		}
-
-		if _, isTrusted := trustedSet[item.name]; isTrusted {
-			for name, dependency := range manifest.Dependencies.Scenarios {
-				name = normalize(name)
+		importantRoots[member] = struct{}{}
+		roots = append(roots, member)
+	}
+	dependencySource := apicoreset.DependencySourceFunc(func(id apicoreset.ComponentID) ([]apicoreset.DependencyEdge, error) {
+		if strings.TrimSpace(scenariosDir) == "" || id.Kind != apicoreset.MemberKindScenario {
+			return nil, nil
+		}
+		name := normalize(id.Name)
+		manifest, err := scenariomodel.ReadService(filepath.Join(scenariosDir, name, ".vrooli", "service.json"))
+		if err != nil {
+			loadErrors[name] = err.Error()
+			return nil, nil // preserve the seed/node and report the owner load failure
+		}
+		if _, isTrusted := trustedSet[name]; isTrusted {
+			for dependencyName, dependency := range manifest.Dependencies.Scenarios {
+				dependencyName = normalize(dependencyName)
 				if dependency.SupervisionIntent() == apicoreset.IntentMustStart {
-					if _, remainsTrusted := trustedSet[name]; !remainsTrusted {
-						trustedViolations[item.name] = append(trustedViolations[item.name], name)
+					if _, remainsTrusted := trustedSet[dependencyName]; !remainsTrusted {
+						trustedViolations[name] = append(trustedViolations[name], dependencyName)
 					}
 				}
 			}
-			sort.Strings(trustedViolations[item.name])
+			sort.Strings(trustedViolations[name])
 		}
-
-		for _, edge := range sortedEdges(manifest) {
-			intent := edge.dependency.SupervisionIntent()
+		edges := make([]apicoreset.DependencyEdge, 0)
+		for _, declared := range sortedEdges(manifest) {
+			intent := declared.dependency.SupervisionIntent()
 			if intent != apicoreset.IntentMustStart && intent != apicoreset.IntentTryStart {
 				continue
 			}
-			name := normalize(edge.name)
-			if name == "" {
+			dependencyName := normalize(declared.name)
+			if dependencyName == "" {
 				continue
 			}
-			key := memberKey(edge.kind, name)
-			if existing, seen := members[key]; seen {
-				// A shared dependency can be reached through multiple selected
-				// workloads. Preserve the strongest lifecycle obligation instead
-				// of letting queue order turn a later must_start edge into a
-				// weaker try_start check.
-				existing.SupervisionIntent = strongerIntent(existing.SupervisionIntent, intent)
-				members[key] = existing
+			edges = append(edges, apicoreset.DependencyEdge{
+				From: id, To: apicoreset.ComponentID{Kind: declared.kind, Name: dependencyName},
+				Relation: declared.kind, DeclaredBy: name,
+				Required: intent == apicoreset.IntentMustStart, Policy: intent,
+			})
+		}
+		return edges, nil
+	})
+	// A cycle made only of optional (try_start) edges is legal for supervision: each member is still watched.
+	// Rejecting it collapsed the set from 62 members to the 4-member fallback on 2026-11-20 (agent-manager <-> program-runtime).
+	closure, err := apicoreset.ResolveFromSource(dependencySource, roots, apicoreset.ResolveOptions{AllowCyclesWithOptionalEdges: true})
+	if err != nil {
+		// The adapter constructs a closed graph from the manifests it can read;
+		// an error here indicates an internal contract failure. Keep the seed
+		// visible and report it as a catalog error rather than returning a false
+		// empty closure.
+		loadErrors["closure"] = err.Error()
+		members := seedMembers(seed)
+		coreSet := append([]string(nil), seed...)
+		scenarioCount, resourceCount := len(seed), 0
+		for _, member := range coreMembers {
+			intent := apicoreset.IntentMustStart
+			members = append(members, apicoreset.Member{Name: member.Name, Kind: member.Kind, SupervisionIntent: intent, AttributionChain: []apicoreset.AttributionStep{{Name: member.Name, Kind: member.Kind, SupervisionIntent: intent, Source: "core.members"}}})
+			if member.Kind == apicoreset.MemberKindScenario {
+				coreSet = append(coreSet, member.Name)
+				scenarioCount++
+			} else {
+				resourceCount++
+			}
+		}
+		for _, member := range important {
+			if _, isCore := coreMemberSet[member]; isCore {
 				continue
 			}
-			chain := append([]apicoreset.AttributionStep{{
-				Name:              name,
-				Kind:              edge.kind,
-				DeclaredBy:        item.name,
-				SupervisionIntent: intent,
-				Source:            "manifest.dependencies." + edge.kind + "s",
-			}}, item.chain...)
-			members[key] = apicoreset.Member{Name: name, Kind: edge.kind, SupervisionIntent: intent, AttributionChain: chain}
-			if edge.kind == apicoreset.MemberKindScenario {
-				added[name] = struct{}{}
-				queue = append(queue, queueItem{name: name, chain: chain})
+			members = append(members, apicoreset.Member{Name: member.Name, Kind: member.Kind, SupervisionIntent: apicoreset.IntentTryStart, AttributionChain: []apicoreset.AttributionStep{{Name: member.Name, Kind: member.Kind, SupervisionIntent: apicoreset.IntentTryStart, Source: "core.important"}}})
+			if member.Kind == apicoreset.MemberKindScenario {
+				scenarioCount++
+			} else {
+				resourceCount++
 			}
+		}
+		return apicoreset.Report{
+			Source: "fallback", CoreSet: coreSet, Seed: seed, TrustedBase: trustedBaseSubset(coreSet, trusted),
+			Members: members, MemberCounts: map[string]int{apicoreset.MemberKindScenario: scenarioCount, apicoreset.MemberKindResource: resourceCount},
+			LoadErrors: loadErrors,
 		}
 	}
 
-	typedMembers := sortedMembers(members)
-	coreSet := memberNamesByKind(typedMembers, apicoreset.MemberKindScenario)
+	members := make([]apicoreset.Member, 0, len(closure.Members))
+	added := make([]string, 0)
+	coreSet := make([]string, 0)
+	resourceCount := 0
+	scenarioCount := 0
+	for _, resolved := range closure.Members {
+		component := resolved.Component
+		member := apicoreset.Member{Name: component.Name, Kind: component.Kind}
+		if component.Kind == apicoreset.MemberKindScenario {
+			scenarioCount++
+			member.SupervisionIntent = apicoreset.IntentMustStart
+		} else {
+			resourceCount++
+			member.SupervisionIntent = apicoreset.IntentTryStart
+		}
+		for _, reason := range resolved.Reasons {
+			if reason.Required {
+				member.SupervisionIntent = apicoreset.IntentMustStart
+			}
+		}
+		if resolved.Selected {
+			if _, importantOnly := importantRoots[component]; importantOnly {
+				member.SupervisionIntent = apicoreset.IntentTryStart
+			} else {
+				member.SupervisionIntent = apicoreset.IntentMustStart
+			}
+		}
+		if component.Kind == apicoreset.MemberKindScenario && member.SupervisionIntent == apicoreset.IntentMustStart {
+			coreSet = append(coreSet, component.Name)
+			if !resolved.Selected {
+				if _, fromImportant := importantRoots[resolved.Root]; !fromImportant {
+					added = append(added, component.Name)
+				}
+			}
+		}
+		rootSource := "core.seed"
+		rootIntent := apicoreset.IntentMustStart
+		if _, ok := coreMemberSet[resolved.Root]; ok && !(resolved.Root.Kind == apicoreset.MemberKindScenario && has(coreSeed, resolved.Root.Name)) {
+			rootSource = "core.members"
+		}
+		if _, ok := importantRoots[resolved.Root]; ok {
+			rootSource = "core.important"
+			rootIntent = apicoreset.IntentTryStart
+		}
+		member.AttributionChain = attributionFor(resolved, rootSource, rootIntent)
+		members = append(members, member)
+	}
+	sort.Strings(coreSet)
+	sort.Strings(added)
+	source := "computed"
+	if strings.TrimSpace(scenariosDir) == "" {
+		source = "fallback"
+	}
 	report := apicoreset.Report{
-		Source:         "computed",
-		CoreSet:        coreSet,
-		Seed:           seed,
-		AddedByClosure: sortedKeys(added),
-		TrustedBase:    trustedBaseSubset(coreSet, trusted),
-		Members:        typedMembers,
-		MemberCounts: map[string]int{
-			apicoreset.MemberKindScenario: len(coreSet),
-			apicoreset.MemberKindResource: len(memberNamesByKind(typedMembers, apicoreset.MemberKindResource)),
-		},
+		Source: source, ClosureDigest: closure.Digest, CoreSet: coreSet, Seed: seed,
+		AddedByClosure: added, TrustedBase: trustedBaseSubset(coreSet, trusted), Members: members,
+		MemberCounts: map[string]int{apicoreset.MemberKindScenario: scenarioCount, apicoreset.MemberKindResource: resourceCount},
 	}
 	if len(loadErrors) > 0 {
 		report.LoadErrors = loadErrors
@@ -148,6 +212,53 @@ func Compute(scenariosDir string, authority apicoreset.Authority) apicoreset.Rep
 	}
 	return report
 }
+
+func attributionFor(member apicoreset.ClosureMember, rootSource, rootIntent string) []apicoreset.AttributionStep {
+	steps := make([]apicoreset.AttributionStep, 0, len(member.Path)+1)
+	for i := len(member.Path) - 1; i >= 0; i-- {
+		edge := member.Path[i]
+		kind := edge.Relation
+		if kind == "" {
+			kind = edge.To.Kind
+		}
+		intent := apicoreset.IntentTryStart
+		if edge.Required {
+			intent = apicoreset.IntentMustStart
+		}
+		steps = append(steps, apicoreset.AttributionStep{
+			Name: edge.To.Name, Kind: kind, DeclaredBy: edge.DeclaredBy,
+			SupervisionIntent: intent, Source: "manifest.dependencies." + kind + "s",
+		})
+	}
+	root := member.Root
+	steps = append(steps, apicoreset.AttributionStep{
+		Name: root.Name, Kind: root.Kind, SupervisionIntent: rootIntent, Source: rootSource,
+	})
+	return steps
+}
+
+func normalizeImportant(values []apicoreset.ComponentID) []apicoreset.ComponentID {
+	set := make(map[apicoreset.ComponentID]struct{}, len(values))
+	for _, value := range values {
+		value.Kind, value.Name = normalize(value.Kind), normalize(value.Name)
+		if value.Name != "" && (value.Kind == apicoreset.MemberKindScenario || value.Kind == apicoreset.MemberKindResource) {
+			set[value] = struct{}{}
+		}
+	}
+	out := make([]apicoreset.ComponentID, 0, len(set))
+	for value := range set {
+		out = append(out, value)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Kind == out[j].Kind {
+			return out[i].Name < out[j].Name
+		}
+		return out[i].Kind < out[j].Kind
+	})
+	return out
+}
+
+func has(values map[string]struct{}, value string) bool { _, ok := values[value]; return ok }
 
 type dependencyEdge struct {
 	name       string
@@ -206,16 +317,6 @@ func sortedMembers(index map[string]apicoreset.Member) []apicoreset.Member {
 	return members
 }
 
-func memberNamesByKind(members []apicoreset.Member, kind string) []string {
-	names := make([]string, 0)
-	for _, member := range members {
-		if member.Kind == kind {
-			names = append(names, member.Name)
-		}
-	}
-	return names
-}
-
 func trustedBaseSubset(values, trusted []string) []string {
 	present := stringSet(values)
 	out := make([]string, 0, len(trusted))
@@ -244,13 +345,6 @@ func stringSet(values []string) map[string]struct{} {
 
 func normalize(value string) string      { return strings.ToLower(strings.TrimSpace(value)) }
 func memberKey(kind, name string) string { return kind + ":" + name }
-
-func strongerIntent(current, candidate string) string {
-	if current == apicoreset.IntentMustStart || candidate == apicoreset.IntentMustStart {
-		return apicoreset.IntentMustStart
-	}
-	return candidate
-}
 
 func sortedKeys(set map[string]struct{}) []string {
 	values := make([]string, 0, len(set))

@@ -146,10 +146,7 @@ func QualifyBluetoothFirmware(ctx context.Context, apply bool) (BluetoothFirmwar
 }
 
 func firmwareInspection(r BluetoothFirmwareQualification, apply bool) (BluetoothFirmwareQualification, error) {
-	if apply {
-		return r, errors.New(r.Reason)
-	}
-	return r, nil
+	return inspectionOutcome(r, r.Reason, apply)
 }
 
 func inspectASUSArchive(file string) ([]byte, bluetoothFirmwareLayout, error) {

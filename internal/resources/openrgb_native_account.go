@@ -122,6 +122,7 @@ func (c *Controller) PrepareOpenRGBNativeDeviceSetup(ctx context.Context) error 
 		return nil
 	})
 }
+
 func (c *Controller) openRGBNativeRuntimeAccount(ctx context.Context) (string, error) {
 	account, err := c.openRGBNativeServiceAccount(ctx)
 	return account.Principal, err

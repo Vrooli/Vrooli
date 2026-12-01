@@ -10,7 +10,7 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class CalendarEvent(_message.Message):
-    __slots__ = ("id", "title", "subject", "notes", "availability", "timezone", "all_day", "start_date", "end_date_exclusive", "start_at", "end_at", "provider", "provider_calendar_id", "provider_event_id", "occurrence_id", "revision", "created_at", "updated_at")
+    __slots__ = ("id", "title", "subject", "notes", "availability", "timezone", "all_day", "start_date", "end_date_exclusive", "start_at", "end_at", "provider", "provider_calendar_id", "provider_event_id", "occurrence_id", "revision", "created_at", "updated_at", "canceled")
     ID_FIELD_NUMBER: _ClassVar[int]
     TITLE_FIELD_NUMBER: _ClassVar[int]
     SUBJECT_FIELD_NUMBER: _ClassVar[int]
@@ -29,6 +29,7 @@ class CalendarEvent(_message.Message):
     REVISION_FIELD_NUMBER: _ClassVar[int]
     CREATED_AT_FIELD_NUMBER: _ClassVar[int]
     UPDATED_AT_FIELD_NUMBER: _ClassVar[int]
+    CANCELED_FIELD_NUMBER: _ClassVar[int]
     id: str
     title: str
     subject: str
@@ -47,7 +48,8 @@ class CalendarEvent(_message.Message):
     revision: int
     created_at: _timestamp_pb2.Timestamp
     updated_at: _timestamp_pb2.Timestamp
-    def __init__(self, id: _Optional[str] = ..., title: _Optional[str] = ..., subject: _Optional[str] = ..., notes: _Optional[str] = ..., availability: _Optional[str] = ..., timezone: _Optional[str] = ..., all_day: _Optional[bool] = ..., start_date: _Optional[str] = ..., end_date_exclusive: _Optional[str] = ..., start_at: _Optional[str] = ..., end_at: _Optional[str] = ..., provider: _Optional[str] = ..., provider_calendar_id: _Optional[str] = ..., provider_event_id: _Optional[str] = ..., occurrence_id: _Optional[str] = ..., revision: _Optional[int] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    canceled: bool
+    def __init__(self, id: _Optional[str] = ..., title: _Optional[str] = ..., subject: _Optional[str] = ..., notes: _Optional[str] = ..., availability: _Optional[str] = ..., timezone: _Optional[str] = ..., all_day: _Optional[bool] = ..., start_date: _Optional[str] = ..., end_date_exclusive: _Optional[str] = ..., start_at: _Optional[str] = ..., end_at: _Optional[str] = ..., provider: _Optional[str] = ..., provider_calendar_id: _Optional[str] = ..., provider_event_id: _Optional[str] = ..., occurrence_id: _Optional[str] = ..., revision: _Optional[int] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., canceled: _Optional[bool] = ...) -> None: ...
 
 class ListEventsRequest(_message.Message):
     __slots__ = ("start_local_date", "end_local_date")
@@ -98,6 +100,22 @@ class UpdateEventRequest(_message.Message):
     def __init__(self, event: _Optional[_Union[CalendarEvent, _Mapping]] = ..., expected_revision: _Optional[int] = ...) -> None: ...
 
 class UpdateEventResponse(_message.Message):
+    __slots__ = ("event",)
+    EVENT_FIELD_NUMBER: _ClassVar[int]
+    event: CalendarEvent
+    def __init__(self, event: _Optional[_Union[CalendarEvent, _Mapping]] = ...) -> None: ...
+
+class SetEventCanceledRequest(_message.Message):
+    __slots__ = ("event_id", "expected_revision", "canceled")
+    EVENT_ID_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_REVISION_FIELD_NUMBER: _ClassVar[int]
+    CANCELED_FIELD_NUMBER: _ClassVar[int]
+    event_id: str
+    expected_revision: int
+    canceled: bool
+    def __init__(self, event_id: _Optional[str] = ..., expected_revision: _Optional[int] = ..., canceled: _Optional[bool] = ...) -> None: ...
+
+class SetEventCanceledResponse(_message.Message):
     __slots__ = ("event",)
     EVENT_FIELD_NUMBER: _ClassVar[int]
     event: CalendarEvent

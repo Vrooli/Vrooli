@@ -74,6 +74,10 @@ func DefaultConfig() *Config {
 			"host-package-state":         {Enabled: boolPtr(true), AutoHeal: boolPtr(false)},
 			"host-kernel-error-signals":  {Enabled: boolPtr(true), AutoHeal: boolPtr(false)},
 			"host-capability-drift":      {Enabled: boolPtr(true), AutoHeal: boolPtr(false)},
+			// Kernel slab never clears on its own. Observation and the operator
+			// decision are always on; auto-heal is the switch that lets an
+			// approved grant become a scheduled reboot.
+			"system-host-maintenance": {Enabled: boolPtr(true), AutoHeal: boolPtr(true)},
 		},
 		UI:         DefaultUI(),
 		Monitoring: DefaultMonitoring(),
@@ -101,6 +105,15 @@ type CheckDefaults struct {
 // KnownCheckDefaults maps check IDs to their default configurations
 // These are used when a check isn't explicitly configured
 var KnownCheckDefaults = map[string]CheckDefaults{
+	// Kernel slab maintenance: observing and asking are unconditional; AutoHeal
+	// is what permits an approved grant to be executed, so it is on by default
+	// and is the single switch an operator turns off to keep the host ask-only.
+	"system-host-maintenance": {
+		Enabled:         true,
+		AutoHeal:        true,
+		AutoHealOn:      "critical",
+		IntervalSeconds: 120,
+	},
 	// Infrastructure checks
 	"infra-network": {
 		Enabled:         true,

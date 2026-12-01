@@ -10,6 +10,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/vrooli/repo-contract-go/cliinvoke"
 )
 
 // loopState is where the state machine is. Every transition is logged and
@@ -217,15 +219,31 @@ func (l *loop) runPreflight(ctx context.Context) bool {
 	return result.OK
 }
 
+// preflightFailure keeps a slow boot or overloaded host on the loop's
+// retry cadence. Permanent contract failures still exhaust the exit budget.
+func (l *loop) preflightFailure(ctx context.Context) loopState {
+	if ctx.Err() != nil {
+		return l.exit(exitSignal, "shutdown signal received during preflight")
+	}
+	result := l.record.Preflight
+	class := result.FailureClass()
+	reason := strings.Join(result.Failed(), "; ")
+	if class == cliinvoke.Timeout.String() {
+		l.record.LastFailureClass = class
+		l.record.DegradedReason = reason
+	} else if l.nonHealable(class, reason) {
+		return l.exit(exitNonHealable, reason)
+	}
+	l.persist()
+	return stateDegraded
+}
+
 func (l *loop) doPreflight(ctx context.Context) loopState {
 	if l.runPreflight(ctx) {
 		l.record.DegradedReason = ""
 		return stateDetect
 	}
-	if l.nonHealable(l.record.Preflight.FailureClass(), strings.Join(l.record.Preflight.Failed(), "; ")) {
-		return l.exit(exitNonHealable, l.record.DegradedReason)
-	}
-	return stateDegraded
+	return l.preflightFailure(ctx)
 }
 
 func (l *loop) doDetect(ctx context.Context) loopState {
@@ -319,10 +337,7 @@ func (l *loop) doHealthy(ctx context.Context) loopState {
 	}
 	if l.ticksSincePreflight >= preflightEveryTicks {
 		if !l.runPreflight(ctx) {
-			if l.nonHealable(l.record.Preflight.FailureClass(), strings.Join(l.record.Preflight.Failed(), "; ")) {
-				return l.exit(exitNonHealable, l.record.DegradedReason)
-			}
-			return stateDegraded
+			return l.preflightFailure(ctx)
 		}
 	}
 	return l.tick(ctx, stateHealthy)
@@ -333,11 +348,7 @@ func (l *loop) doDegraded(ctx context.Context) loopState {
 		return l.exit(exitSignal, "shutdown signal received")
 	}
 	if !l.runPreflight(ctx) {
-		if l.nonHealable(l.record.Preflight.FailureClass(), strings.Join(l.record.Preflight.Failed(), "; ")) {
-			return l.exit(exitNonHealable, l.record.DegradedReason)
-		}
-		l.persist()
-		return stateDegraded
+		return l.preflightFailure(ctx)
 	}
 	if l.config.TickEndpoint == "" {
 		return stateDetect

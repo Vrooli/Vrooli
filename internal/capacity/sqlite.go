@@ -459,3 +459,36 @@ WHERE claim_id = ? AND generation = ? AND status IN (?, ?, ?)`,
 	}
 	return out, nil
 }
+
+// ShrinkOperationRAM lowers an operation's RAM reservation and its declared
+// floor together. It never admits an increase or changes a resident claim.
+func (s *SQLiteStore) ShrinkOperationRAM(ctx context.Context, claimID string, generation, amountBytes int64) (CapacityClaim, error) {
+	if strings.TrimSpace(claimID) == "" || amountBytes <= 0 {
+		return CapacityClaim{}, fmt.Errorf("%w: a claim and positive RAM amount are required", ErrInvalidClaim)
+	}
+	var out CapacityClaim
+	err := s.withRetryableTx(ctx, func(tx *sql.Tx) error {
+		unresolved, err := hasUnresolvedResidencyTransitionTx(ctx, tx, claimID, s.now())
+		if err != nil {
+			return err
+		}
+		if unresolved {
+			return ErrResidencyTransitionOpen
+		}
+		result, err := tx.ExecContext(ctx, `
+UPDATE capacity_claims
+SET amount_bytes = ?, preferred_bytes = ?, floor_bytes = ?, generation = generation + 1, updated_at = ?
+WHERE claim_id = ? AND generation = ? AND owner_kind = ? AND resource_kind = ?
+  AND amount_bytes >= ? AND status IN (?, ?, ?)`,
+			amountBytes, amountBytes, amountBytes, formatTime(s.now()), claimID, generation,
+			OwnerKindOp, ResourceKindRAM, amountBytes, StatusReserved, StatusGranted, StatusDegraded)
+		if err != nil {
+			return fmt.Errorf("shrink operation RAM claim: %w", err)
+		}
+		return finishMutation(ctx, tx, result, claimID, &out)
+	})
+	if err != nil {
+		return CapacityClaim{}, err
+	}
+	return out, nil
+}

@@ -213,22 +213,7 @@ func checkWebConsole(ctx context.Context, owner Owner, probes Probes, out Livene
 
 func checkDesktopApp(owner Owner, probes Probes, out Liveness) Liveness {
 	if owner.Evidence.AppPID > 0 && owner.Evidence.AppStartTime != "" {
-		if probes.ProcessStartTime == nil {
-			out.Detail = "process probe unavailable"
-			return out
-		}
-		start, err := probes.ProcessStartTime(owner.Evidence.AppPID)
-		switch {
-		case errors.Is(err, ErrProcessGone):
-			out.State, out.Detail = OwnerGone, fmt.Sprintf("desktop app runtime pid %d has exited", owner.Evidence.AppPID)
-		case err != nil:
-			out.Detail = fmt.Sprintf("desktop app runtime pid %d unreadable: %v", owner.Evidence.AppPID, err)
-		case start != owner.Evidence.AppStartTime:
-			out.State, out.Detail = OwnerGone, fmt.Sprintf("desktop app runtime pid %d has exited (pid reused by a process started at %s)", owner.Evidence.AppPID, start)
-		default:
-			out.State, out.Detail = OwnerAlive, fmt.Sprintf("desktop app runtime pid %d is running", owner.Evidence.AppPID)
-		}
-		return out
+		return checkDesktopAppByPID(owner, probes, out)
 	}
 	if owner.Ref == "" {
 		out.Detail = "no desktop app data directory in the session's environment"
@@ -246,6 +231,27 @@ func checkDesktopApp(owner Owner, probes Probes, out Liveness) Liveness {
 		out.State, out.Detail = OwnerGone, "no process outside the agent slice carries VROOLI_DATA="+owner.Ref
 	default:
 		out.State, out.Detail = OwnerAlive, fmt.Sprintf("%d app process(es) carry VROOLI_DATA=%s (first pid %d)", len(pids), owner.Ref, pids[0])
+	}
+	return out
+}
+
+// checkDesktopAppByPID proves the recorded runtime pid is still the same
+// process. A pid that was reused by a newer process is gone, not alive.
+func checkDesktopAppByPID(owner Owner, probes Probes, out Liveness) Liveness {
+	if probes.ProcessStartTime == nil {
+		out.Detail = "process probe unavailable"
+		return out
+	}
+	start, err := probes.ProcessStartTime(owner.Evidence.AppPID)
+	switch {
+	case errors.Is(err, ErrProcessGone):
+		out.State, out.Detail = OwnerGone, fmt.Sprintf("desktop app runtime pid %d has exited", owner.Evidence.AppPID)
+	case err != nil:
+		out.Detail = fmt.Sprintf("desktop app runtime pid %d unreadable: %v", owner.Evidence.AppPID, err)
+	case start != owner.Evidence.AppStartTime:
+		out.State, out.Detail = OwnerGone, fmt.Sprintf("desktop app runtime pid %d has exited (pid reused by a process started at %s)", owner.Evidence.AppPID, start)
+	default:
+		out.State, out.Detail = OwnerAlive, fmt.Sprintf("desktop app runtime pid %d is running", owner.Evidence.AppPID)
 	}
 	return out
 }

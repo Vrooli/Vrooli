@@ -76,6 +76,7 @@ func (c *Controller) storeOpenRGBDevicePolicyRecord(policy hostreqkit.OpenRGBLin
 	}
 	return c.writeOpenRGBDevicePolicyRecord(policy)
 }
+
 func (c *Controller) writeOpenRGBDevicePolicyRecord(policy hostreqkit.OpenRGBLinuxPolicy) (string, error) {
 	id, err := policy.ID()
 	if err != nil {

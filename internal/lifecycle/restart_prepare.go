@@ -42,11 +42,10 @@ func (r *Runner) preflightStartTree(item scenario.Scenario, opts *StartOptions) 
 // instance keeps serving and the error names the failed step.
 func (r *Runner) prepareRestartBeforeStop(name string, opts *StartOptions) error {
 	ctx := ctxOrBackground(opts.Context)
-	item, err := r.loadScenario(name, opts.CustomPath)
+	item, err := r.loadScenarioVariant(name, opts.CustomPath, opts.Variant)
 	if err != nil {
 		return err
 	}
-	item.Variant = opts.Variant
 	if item, err = r.withSourceLayout(item); err != nil {
 		return err
 	}

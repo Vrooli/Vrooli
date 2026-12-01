@@ -875,6 +875,7 @@ func (*testRebuildObservation) Async() {}
 func (a *testRebuildObservation) Event(stage, reason string) {
 	a.events = append(a.events, stage+"/"+reason)
 }
+
 func (a *testRebuildObservation) Flush() {
 	a.flushed = true
 	if a.onFlush != nil {
@@ -907,7 +908,6 @@ func TestRebuildAndReexecBuildsAndExecsCurrentBinary(t *testing.T) {
 
 	root := t.TempDir()
 	repocontracttest.WriteRepoContract(t, root, "scenarios")
-	writeStateContractFixture(t, root)
 	writeTestFile(t, root, "go.mod", "module example.com/test\n\ngo 1.21\n")
 	writeTestFile(t, root, "cmd/vrooli/main.go", "package main\n")
 	writeTestFile(t, root, "internal/buildinfo/buildinfo.go", "package buildinfo\n")
@@ -916,7 +916,7 @@ func TestRebuildAndReexecBuildsAndExecsCurrentBinary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(binDir, 0700); err != nil {
+	if err := os.MkdirAll(binDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	fakeExecutable := filepath.Join(binDir, "vrooli")
@@ -1003,7 +1003,7 @@ func TestRebuildAndReexecBuildsAndExecsCurrentBinary(t *testing.T) {
 		"-ldflags",
 		"-s -w -X github.com/vrooli/vrooli/internal/buildinfo.Fingerprint=" + current +
 			" -X github.com/vrooli/vrooli/internal/buildinfo.GitCommit=abc123" +
-			" -X github.com/vrooli/vrooli/internal/buildinfo.BuildTime=2026-04-10T20:00:00Z" + " " + mustRuntimeHomeBuildFlag(t, root) + " " + mustStateBuildFlag(t, root),
+			" -X github.com/vrooli/vrooli/internal/buildinfo.BuildTime=2026-04-10T20:00:00Z" + " " + mustRuntimeHomeBuildFlag(t, root),
 		"-o",
 		tempPath,
 		"./cmd/vrooli",
@@ -1059,7 +1059,6 @@ func TestRebuildAndReexecFallsBackToGitCommandWhenCommitUnknown(t *testing.T) {
 
 	root := t.TempDir()
 	repocontracttest.WriteRepoContract(t, root, "scenarios")
-	writeStateContractFixture(t, root)
 	writeTestFile(t, root, "go.mod", "module example.com/test\n\ngo 1.21\n")
 	writeTestFile(t, root, "cmd/vrooli/main.go", "package main\n")
 	writeTestFile(t, root, "internal/buildinfo/buildinfo.go", "package buildinfo\n")
@@ -1122,14 +1121,13 @@ func TestRebuildAndReexecReturnsBuildFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	executablePathFn = func() (string, error) { return filepath.Join(bin, "vrooli"), nil }
 
 	root := t.TempDir()
 	repocontracttest.WriteRepoContract(t, root, "scenarios")
-	writeStateContractFixture(t, root)
 	writeTestFile(t, root, "go.mod", "module example.com/test\n\ngo 1.21\n")
 	writeTestFile(t, root, "cmd/vrooli/main.go", "package main\n")
 	writeTestFile(t, root, "internal/buildinfo/buildinfo.go", "package buildinfo\n")
@@ -1163,7 +1161,6 @@ func TestRebuildAndReexecReturnsExecFailure(t *testing.T) {
 
 	root := t.TempDir()
 	repocontracttest.WriteRepoContract(t, root, "scenarios")
-	writeStateContractFixture(t, root)
 	writeTestFile(t, root, "go.mod", "module example.com/test\n\ngo 1.21\n")
 	writeTestFile(t, root, "cmd/vrooli/main.go", "package main\n")
 	writeTestFile(t, root, "internal/buildinfo/buildinfo.go", "package buildinfo\n")
@@ -1276,7 +1273,6 @@ func rebuildTestEnv(t *testing.T) (root, executable string) {
 
 	root = t.TempDir()
 	repocontracttest.WriteRepoContract(t, root, "scenarios")
-	writeStateContractFixture(t, root)
 	writeTestFile(t, root, "go.mod", "module example.com/test\n\ngo 1.21\n")
 	writeTestFile(t, root, "cmd/vrooli/main.go", "package main\n")
 	writeTestFile(t, root, "internal/buildinfo/buildinfo.go", "package buildinfo\n")

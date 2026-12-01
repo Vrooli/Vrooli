@@ -18,4 +18,14 @@ message AppActivity { string bundle_key = 1; string app_key = 2; string app_name
 message CreditUsageRow { string key = 1; string label = 2; int64 credits = 3; int64 operations = 4; int64 cost_micros = 5; }
 message CreditEconomy { int64 credits_burned = 1; int64 credits_purchased = 2; int64 operations = 3; int64 distinct_consumers = 4; repeated CreditUsageRow by_app = 5; repeated CreditUsageRow by_model = 6; int64 cost_micros = 7; }
 message Growth { int64 signups = 1; int64 waitlist_joins = 2; int64 new_paid_subscriptions = 3; int64 trials_started = 4; }
-message BusinessDigest { string contract_version = 1; google.protobuf.Timestamp observed_at = 2; DigestWindow window = 3; Funnel funnel = 4; Retention retention = 5; Experiment experiment = 6; repeated AppActivity apps = 7; CreditEconomy credits = 8; Growth growth = 9; TrafficExclusions exclusions = 10; int64 cta_clicks = 11; }
+// Counts identify durable orders in the observation window. Missing stages are unmeasured.
+message CommerceFunnel {
+  string key = 1;
+  string mode = 2;
+  repeated FunnelStep steps = 3;
+  map<string, int64> referrer_counts = 4;
+  // Number of paid orders with a recorded positive refund. Absent when
+  // the offer rail has no supported, attributable refund source.
+  optional int64 refunded_orders = 5;
+}
+message BusinessDigest { string contract_version = 1; google.protobuf.Timestamp observed_at = 2; DigestWindow window = 3; Funnel funnel = 4; Retention retention = 5; Experiment experiment = 6; repeated AppActivity apps = 7; CreditEconomy credits = 8; Growth growth = 9; TrafficExclusions exclusions = 10; int64 cta_clicks = 11; repeated CommerceFunnel commerce_funnels = 12; }

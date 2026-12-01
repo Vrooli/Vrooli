@@ -3,8 +3,9 @@ package resources
 import (
 	"context"
 	"errors"
-	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"os"
+
+	"github.com/vrooli/vrooli/internal/hostreqkit"
 
 	platform "github.com/vrooli/platform-go"
 )

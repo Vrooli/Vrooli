@@ -22,13 +22,20 @@ func modelCacheFixture(t *testing.T) (*modelCacheStore, *bool, *time.Time) {
 		t.Fatal(err)
 	}
 	now, running := time.Unix(100*86400, 0), false
-	manifest := ResourceManifest{Name: "test-model-cache", ManagedService: &resourcedeployment.ManagedService{
-		DataArtifacts: []resourcedeployment.ManagedServiceDataArtifact{{Name: "weights", Path: "models/weights.bin"}}},
-		Storage: &ResourceStorage{Entries: map[string]ResourceStorageEntry{"models": {Kind: "dir", Class: "data", Subpath: "models",
+	manifest := ResourceManifest{
+		Name: "test-model-cache", ManagedService: &resourcedeployment.ManagedService{
+			DataArtifacts: []resourcedeployment.ManagedServiceDataArtifact{{Name: "weights", Path: "models/weights.bin"}},
+		},
+		Storage: &ResourceStorage{Entries: map[string]ResourceStorageEntry{"models": {
+			Kind: "dir", Class: "data", Subpath: "models",
 			Budget:  &manifestpkg.ResourceStorageBudget{MaxAge: "30d"},
-			Reclaim: &manifestpkg.ResourceStorageReclaim{Pruner: "custom", Command: modelCacheOwnerCommand + " test-model-cache"}}}}}
-	return &modelCacheStore{manifest: manifest, entryName: "models", root: models, state: filepath.Join(root, "state", "usage.json"), age: 30 * 24 * time.Hour,
-		now: func() time.Time { return now }, running: func() (bool, error) { return running, nil }}, &running, &now
+			Reclaim: &manifestpkg.ResourceStorageReclaim{Pruner: "custom", Command: modelCacheOwnerCommand + " test-model-cache"},
+		}}},
+	}
+	return &modelCacheStore{
+		manifest: manifest, entryName: "models", root: models, state: filepath.Join(root, "state", "usage.json"), age: 30 * 24 * time.Hour,
+		now: func() time.Time { return now }, running: func() (bool, error) { return running, nil },
+	}, &running, &now
 }
 
 func TestModelCacheRequiresKnownConfirmedIdleLifetime(t *testing.T) {
@@ -186,7 +193,7 @@ func TestModelCacheGeneratedSupportFilesAreExplicitAndDoNotAdmitOperatorFiles(t 
 		t.Fatal(err)
 	}
 	for _, path := range []string{"generated.py", "generated.py.sha256"} {
-		if err := os.WriteFile(filepath.Join(store.root, path), []byte("derived"), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(store.root, path), []byte("derived"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -195,10 +202,10 @@ func TestModelCacheGeneratedSupportFilesAreExplicitAndDoNotAdmitOperatorFiles(t 
 	}
 	*now = now.Add(31 * 24 * time.Hour)
 	preview, err := store.preview()
-	if err != nil || !preview.Eligible {
+	if want := modelCacheAllocation(t, store.root, "weights.bin", "generated.py", "generated.py.sha256"); err != nil || !preview.Eligible || preview.Bytes != want {
 		t.Fatalf("declared support files protected: %+v %v", preview, err)
 	}
-	if err := os.WriteFile(filepath.Join(store.root, "operator-notes.txt"), []byte("keep"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(store.root, "operator-notes.txt"), []byte("keep"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	preview, err = store.preview()
@@ -208,5 +215,247 @@ func TestModelCacheGeneratedSupportFilesAreExplicitAndDoNotAdmitOperatorFiles(t 
 	entry.Reclaim.GeneratedFiles = []string{"../operator-notes.txt"}
 	if _, _, err := modelCacheEntry(store.manifest, "models"); err == nil {
 		t.Fatal("generated-file traversal accepted")
+	}
+}
+
+func TestModelCacheUsesAllocationAndOnlyCountsLinksItWouldRemove(t *testing.T) {
+	store, _, now := modelCacheFixture(t)
+	weights := filepath.Join(store.root, "weights.bin")
+	if err := os.Truncate(weights, 64<<20); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(weights)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inode, _, allocated := artifactFileIdentity(info)
+	if inode == (artifactInode{}) || allocated == info.Size() {
+		t.Skip("filesystem does not expose allocated bytes for sparse files")
+	}
+	if err := os.Link(weights, filepath.Join(store.root, "second.bin")); err != nil {
+		t.Fatal(err)
+	}
+	store.manifest.ManagedService.DataArtifacts = append(store.manifest.ManagedService.DataArtifacts,
+		resourcedeployment.ManagedServiceDataArtifact{Name: "second", Path: "models/second.bin"})
+	if err := store.note(modelCacheEventStopped); err != nil {
+		t.Fatal(err)
+	}
+	*now = now.Add(31 * 24 * time.Hour)
+	preview, err := store.preview()
+	if err != nil || !preview.Eligible || preview.Bytes != allocated {
+		t.Fatalf("expected one inode to be counted: %+v %v", preview, err)
+	}
+	external := filepath.Join(filepath.Dir(store.root), "external.bin")
+	if err := os.Link(weights, external); err != nil {
+		t.Fatal(err)
+	}
+	if result, err := store.apply(preview); err == nil || result.Removed {
+		t.Fatalf("reviewed allocation changed after another link was created: %+v %v", result, err)
+	}
+	preview, err = store.preview()
+	if err != nil || !preview.Eligible || preview.Bytes != 0 {
+		t.Fatalf("a surviving outside link frees no payload bytes: %+v %v", preview, err)
+	}
+}
+
+func TestModelCacheAcceptsLegacyWholeCacheUsageAndProtectsUnexpectedDirectories(t *testing.T) {
+	store, _, now := modelCacheFixture(t)
+	const idle = 31 * 24 * time.Hour
+	if err := store.save(ModelCacheUsage{
+		Event: modelCacheEventStopped, LastActivity: now.Add(-idle).UTC(), Content: store.content(false),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	preview, err := store.preview()
+	if err != nil || !preview.Eligible {
+		t.Fatalf("legacy whole-cache usage lost its idle proof: %+v %v", preview, err)
+	}
+	if err := os.Mkdir(filepath.Join(store.root, "operator"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if result, err := store.apply(preview); err == nil || result.Removed {
+		t.Fatalf("unexpected directory did not prevent apply: %+v %v", result, err)
+	}
+}
+
+func modelCacheAllocation(t *testing.T, root string, names ...string) int64 {
+	t.Helper()
+	var total int64
+	for _, name := range names {
+		info, err := os.Stat(filepath.Join(root, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _, bytes := artifactFileIdentity(info)
+		total += bytes
+	}
+	return total
+}
+
+func whisperModelCacheFixture(t *testing.T) (*modelCacheStore, *bool, *time.Time) {
+	t.Helper()
+	root := t.TempDir()
+	models := filepath.Join(root, "data", "models")
+	if err := os.MkdirAll(models, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{
+		"ggml-small.bin":          "small default",
+		"ggml-medium.bin":         "medium tier",
+		"ggml-large-v3-turbo.bin": "turbo tier",
+	} {
+		if err := os.WriteFile(filepath.Join(models, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(models, "ggml-medium.bin.sha256"), []byte("medium checksum"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	now, running := time.Unix(100*86400, 0), false
+	artifacts := []resourcedeployment.ManagedServiceDataArtifact{
+		{Name: "small-model", Path: "models/ggml-small.bin"},
+		{Name: "medium-model", Path: "models/ggml-medium.bin", Group: "medium-model", AcquisitionMode: "on-demand"},
+		{Name: "turbo-model", Path: "models/ggml-large-v3-turbo.bin", Group: "turbo-model", AcquisitionMode: "on-demand"},
+	}
+	entry := func(artifact string) ResourceStorageEntry {
+		return ResourceStorageEntry{Kind: "dir", Class: "data", Subpath: "models", Budget: &manifestpkg.ResourceStorageBudget{MaxAge: "30d"}, Reclaim: &manifestpkg.ResourceStorageReclaim{Pruner: "custom", Command: modelCacheOwnerCommand + " whisper", ArtifactNames: []string{artifact}}}
+	}
+	manifest := ResourceManifest{
+		Name: "whisper", ManagedService: &resourcedeployment.ManagedService{DataArtifacts: artifacts},
+		Storage: &ResourceStorage{Entries: map[string]ResourceStorageEntry{
+			"medium-model-cache": entry("medium-model"), "turbo-model-cache": entry("turbo-model"),
+		}},
+	}
+	return &modelCacheStore{manifest: manifest, entryName: "medium-model-cache", root: models, state: filepath.Join(root, "state", "medium.json"), age: 30 * 24 * time.Hour, now: func() time.Time { return now }, running: func() (bool, error) { return running, nil }}, &running, &now
+}
+
+func TestModelCacheSelectedArtifactPrunePreservesOtherTiers(t *testing.T) {
+	store, running, now := whisperModelCacheFixture(t)
+	if err := store.note("stopped"); err != nil {
+		t.Fatal(err)
+	}
+	*now = now.Add(31 * 24 * time.Hour)
+	preview, err := store.preview()
+	if want := modelCacheAllocation(t, store.root, "ggml-medium.bin", "ggml-medium.bin.sha256"); err != nil || !preview.Eligible || preview.Bytes != want {
+		t.Fatalf("selected tier should be eligible and report only its bytes: %+v %v", preview, err)
+	}
+	*running = true
+	if result, err := store.apply(preview); err == nil || result.Removed {
+		t.Fatalf("running resource was pruned: %+v %v", result, err)
+	}
+	*running = false
+	usage, err := store.usage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	usage.Pinned = true
+	if err := store.save(usage); err != nil {
+		t.Fatal(err)
+	}
+	if result, err := store.apply(preview); err == nil || result.Removed {
+		t.Fatalf("pinned tier was pruned: %+v %v", result, err)
+	}
+	usage.Pinned = false
+	if err := store.save(usage); err != nil {
+		t.Fatal(err)
+	}
+	preview, err = store.preview()
+	if err != nil || !preview.Eligible {
+		t.Fatalf("unpin should restore eligibility: %+v %v", preview, err)
+	}
+	if err := os.WriteFile(filepath.Join(store.root, "operator.txt"), []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if result, err := store.apply(preview); err == nil || result.Removed {
+		t.Fatalf("unexpected file did not block prune: %+v %v", result, err)
+	}
+	if err := os.Remove(filepath.Join(store.root, "operator.txt")); err != nil {
+		t.Fatal(err)
+	}
+	preview, err = store.preview()
+	if err != nil || !preview.Eligible {
+		t.Fatalf("clean tier should be eligible: %+v %v", preview, err)
+	}
+	if err := os.WriteFile(filepath.Join(store.root, "ggml-medium.bin"), []byte("changed"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if result, err := store.apply(preview); err == nil || result.Removed {
+		t.Fatalf("changed tier snapshot did not block prune: %+v %v", result, err)
+	}
+	preview, err = store.preview()
+	if err != nil || !preview.Eligible {
+		t.Fatalf("updated tier should have a fresh eligible preview: %+v %v", preview, err)
+	}
+	result, err := store.apply(preview)
+	if err != nil || !result.Removed {
+		t.Fatalf("selected tier was not reclaimed: %+v %v", result, err)
+	}
+	for _, name := range []string{"ggml-small.bin", "ggml-large-v3-turbo.bin"} {
+		if _, err := os.Stat(filepath.Join(store.root, name)); err != nil {
+			t.Fatalf("unselected tier %s was removed: %v", name, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(store.root, "ggml-medium.bin")); !os.IsNotExist(err) {
+		t.Fatalf("selected tier remains after reclaim: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(store.root, "ggml-medium.bin.sha256")); !os.IsNotExist(err) {
+		t.Fatalf("selected checksum remains after reclaim: %v", err)
+	}
+	entry := store.manifest.Storage.Entries["medium-model-cache"]
+	entry.Reclaim.ArtifactNames = []string{"small-model"}
+	store.manifest.Storage.Entries["medium-model-cache"] = entry
+	if _, _, err := modelCacheEntry(store.manifest, "medium-model-cache"); err == nil {
+		t.Fatal("eager default artifact was allowed in a selective reclaim")
+	}
+}
+
+func TestModelCacheSelectiveProtectsPathsSharedByAnotherArtifact(t *testing.T) {
+	store, _, _ := whisperModelCacheFixture(t)
+	store.manifest.ManagedService.DataArtifacts[0].Path = "models/ggml-medium.bin.sha256"
+	if _, err := store.preview(); err == nil || !strings.Contains(err.Error(), "conflicting selection") {
+		t.Fatalf("shared path of a kept artifact was admitted: %v", err)
+	}
+}
+
+func TestModelCacheSelectiveCanFinishInterruptedRemoval(t *testing.T) {
+	store, _, now := whisperModelCacheFixture(t)
+	if err := store.note(modelCacheEventStopped); err != nil {
+		t.Fatal(err)
+	}
+	*now = now.Add(31 * 24 * time.Hour)
+	if err := os.Remove(filepath.Join(store.root, "ggml-medium.bin")); err != nil {
+		t.Fatal(err)
+	}
+	preview, err := store.preview()
+	if want := modelCacheAllocation(t, store.root, "ggml-medium.bin.sha256"); err != nil || !preview.Eligible || preview.Bytes != want {
+		t.Fatalf("leftover checksum was missed: %+v %v", preview, err)
+	}
+	if result, err := store.apply(preview); err != nil || !result.Removed {
+		t.Fatalf("leftover checksum remains: %+v %v", result, err)
+	}
+	preview, err = store.preview()
+	if err != nil || preview.Eligible || preview.Bytes != 0 {
+		t.Fatalf("empty selection reported reclaimable: %+v %v", preview, err)
+	}
+}
+
+func TestSelectiveModelCacheRequiresVersionedOwnerRoute(t *testing.T) {
+	store, _, _ := whisperModelCacheFixture(t)
+	if err := validateModelCacheOwnerRoute(store.manifest, "medium-model-cache", false); err == nil {
+		t.Fatal("legacy whole-root route accepted a selective artifact entry")
+	}
+	entry := store.manifest.Storage.Entries["medium-model-cache"]
+	entry.Reclaim.Command = modelCacheArtifactsOwnerCommand + " whisper"
+	store.manifest.Storage.Entries["medium-model-cache"] = entry
+	if err := validateModelCacheOwnerRoute(store.manifest, "medium-model-cache", true); err != nil {
+		t.Fatalf("selective owner route rejected its entry: %v", err)
+	}
+	if err := validateModelCacheOwnerRoute(store.manifest, "medium-model-cache", false); err == nil {
+		t.Fatal("legacy route accepted selective owner identity")
+	}
+	// Older binaries match only this exact legacy owner identity when they
+	// record lifecycle activity. The new declaration cannot be marked by them.
+	if entry.Reclaim.Command == modelCacheOwnerCommand+" whisper" {
+		t.Fatal("fixture unexpectedly matches legacy lifecycle recorder")
 	}
 }

@@ -91,7 +91,15 @@ func TestApplySuccessOrder(t *testing.T) {
 		hostreqkit.CombinedOutputFn, hostreqkit.RunCommandFn, hostreqkit.ElevationFactsFn, reloadFn = oldProbe, oldRun, oldFacts, oldReload
 	})
 	var got []string
-	hostreqkit.CombinedOutputFn = func(string, ...string) ([]byte, error) { return nil, errors.New("missing") }
+	hostreqkit.CombinedOutputFn = func(name string, args ...string) ([]byte, error) {
+		if name == "systemctl" && args[0] == "is-enabled" {
+			return []byte("enabled"), nil
+		}
+		if name == "systemctl" && args[0] == "show" {
+			return []byte("waiting"), nil
+		}
+		return nil, errors.New("missing")
+	}
 	hostreqkit.ElevationFactsFn = func() hostreqkit.ElevationFacts { return hostreqkit.ElevationFacts{Elevated: true} }
 	hostreqkit.RunCommandFn = func(name string, args []string, _ hostreqkit.EnsureOptions) error {
 		entry := name + " " + strings.Join(args, " ")
@@ -121,7 +129,8 @@ func TestApplySuccessOrder(t *testing.T) {
 		"install 644 " + PstoreServicePath,
 		"install 644 " + PstoreTimerPath,
 		"daemon-reload",
-		"systemctl enable --now " + PstoreTimerName,
+		"systemctl enable " + PstoreTimerName,
+		"systemctl restart " + PstoreTimerName,
 		"systemctl start " + PstoreServiceName,
 	}
 	if !reflect.DeepEqual(got, want) {

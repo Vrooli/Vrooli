@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "scenario": "math-research",
-  "input_digest": "sha256:0c6041ad397bca2f34620c510015ba02662a07a11b907c7cba2f8a4716c8750e",
+  "input_digest": "sha256:45db9cb00ca0bb653f36ffb53e02396a89d36b62a229b7cffe3b4590f7dc0249",
   "input_files": [
     "schemas/math-research/v1/research/research.proto"
   ],
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
+    "generator_digest": "sha256:afb27ace72138a23b6637bfb46bc6aaee9958659539564a694557c22324607de",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -17,14 +17,14 @@
     }
   },
   "outputs": {
-    "gen/go/math-research/v1/research/research.pb.go": "sha256:6c369f7c2f766f57675441d04d19c38fb735d50c1ca8e9bb5465353438028fcb",
-    "gen/go/math-research/v1/research/research_v1connect/research.connect.go": "sha256:0e7bb6501090fb8b5b77987c2fd6e2581a20e7392d4b5b8286f3f3b0ededf3fa",
+    "gen/go/math-research/v1/research/research.pb.go": "sha256:1031521c864e6e02cca4b7d4eb138be50e609f0c47e754ec766ead3ecaa0b4cd",
+    "gen/go/math-research/v1/research/research_v1connect/research.connect.go": "sha256:6551ea620ab1eb2db1195ae3862f0daefb2aeabfe2527981e043fa94ad4c6296",
     "gen/python/math_research/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/math_research/v1/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/math_research/v1/research/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/math_research/v1/research/research_pb2.py": "sha256:67bf7fd1dae25283f1fdf27c177c45f186b4fe5559c4d4de62807883756a8f98",
-    "gen/python/math_research/v1/research/research_pb2.pyi": "sha256:9b72621203df3ca6601cb19a7f42f68c2fd573c4935c4b2cfb9eeeba11d334e4",
-    "gen/typescript/math-research/v1/research/research_pb.ts": "sha256:00bf0ed110a91ed577c0104e247f3a3a9a86d4f0b6686095ba86abfd4ec91048",
+    "gen/python/math_research/v1/research/research_pb2.py": "sha256:72aa515c1aeeabf53614b32451e36794d5f5dc5e64f474ef1e38b0c1bed4a934",
+    "gen/python/math_research/v1/research/research_pb2.pyi": "sha256:793f1a48c2734071f96eecd92d826e539dff20e2d2ffb225e54a3af84f804faf",
+    "gen/typescript/math-research/v1/research/research_pb.ts": "sha256:cba0155d56a738e0e2e2579a448dade2e52f30e64ba8b55bc312ede3ab108fb9",
     "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331"
   }
 }

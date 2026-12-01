@@ -16,7 +16,7 @@ func TestLogSnapshotRejectsFIFOWithoutWriter(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			fifo := filepath.Join(t.TempDir(), "pipe")
-			if err := syscall.Mkfifo(fifo, 0600); err != nil {
+			if err := syscall.Mkfifo(fifo, 0o600); err != nil {
 				t.Fatal(err)
 			}
 			path := fifo

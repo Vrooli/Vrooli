@@ -74,9 +74,15 @@ func (c *Controller) PruneManagedServiceArtifacts(name string, opts ArtifactRete
 	if name == "" {
 		return ArtifactRetentionPlan{}, fmt.Errorf("resource name is required")
 	}
+	if err := validateManagedServiceArtifactResourceName(name); err != nil {
+		return ArtifactRetentionPlan{}, fmt.Errorf("refuse to prune unsafe resource artifact name %q: %w", name, err)
+	}
 	manifest, err := c.LoadManifest(filepath.Join(c.Root, "resources", name, "resource.json"))
 	if err != nil {
 		return ArtifactRetentionPlan{}, err
+	}
+	if manifest.Name != name {
+		return ArtifactRetentionPlan{}, fmt.Errorf("resource manifest name %q does not match requested resource %q", manifest.Name, name)
 	}
 	if manifest.ManagedService == nil || manifest.ManagedService.Acquisition == nil {
 		return ArtifactRetentionPlan{Resource: manifest.Name}, nil
@@ -140,6 +146,9 @@ func planManagedServiceArtifactRetention(c *Controller, manifest ResourceManifes
 		return plan, err
 	}
 	plan.Root = root
+	if err := validateManagedServiceArtifactRetentionRoot(c, manifest, root); err != nil {
+		return plan, err
+	}
 	// Caller death can leave neither a candidate nor a restored process alive.
 	// The operation's frozen bytes remain recovery inputs nonetheless. Read the
 	// strict ledger before planning any removals; an unreadable ledger is not
@@ -225,6 +234,38 @@ func planManagedServiceArtifactRetention(c *Controller, manifest ResourceManifes
 	return plan, nil
 }
 
+func validateManagedServiceArtifactRetentionRoot(c *Controller, manifest ResourceManifest, versionsRoot string) error {
+	storeRoot, err := managedServiceArtifactStoreRoot(c.Home)
+	if err != nil {
+		return err
+	}
+	storeInfo, err := os.Lstat(storeRoot)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("inspect managed artifact store root: %w", err)
+	}
+	if storeInfo.Mode()&os.ModeSymlink != 0 || !storeInfo.IsDir() {
+		return fmt.Errorf("refuse retention through non-directory or symlink artifact store %s", storeRoot)
+	}
+	resourceInfo, err := os.Lstat(versionsRoot)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("inspect managed artifact resource root: %w", err)
+	}
+	if resourceInfo.Mode()&os.ModeSymlink != 0 || !resourceInfo.IsDir() {
+		return fmt.Errorf("refuse retention through non-directory or symlink resource store %s", versionsRoot)
+	}
+	relative, err := filepath.Rel(storeRoot, versionsRoot)
+	if err != nil || relative != manifest.Name || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return fmt.Errorf("refuse retention path outside managed resource artifact store")
+	}
+	return nil
+}
+
 func managedUpdateArtifactVersions(resource, root string) (map[string]bool, error) {
 	store, err := newManagedUpdateStore(resource)
 	if err != nil {
@@ -285,6 +326,15 @@ type artifactFileUse struct {
 	links, found uint64
 }
 
+func noteArtifactFileUse(uses map[artifactInode]*artifactFileUse, key artifactInode, links uint64, bytes int64) {
+	use := uses[key]
+	if use == nil {
+		use = &artifactFileUse{bytes: bytes, links: links}
+		uses[key] = use
+	}
+	use.found++
+}
+
 // artifactTreeUsage adds every regular file under root to uses and returns the
 // allocated bytes of the distinct files it holds. Versions share files through
 // hardlinks, so a file is reclaimable only when all its links are removed.
@@ -308,12 +358,7 @@ func artifactTreeUsage(root string, uses map[artifactInode]*artifactFileUse) int
 			seen[key] = true
 			total += bytes
 		}
-		use := uses[key]
-		if use == nil {
-			use = &artifactFileUse{bytes: bytes, links: links}
-			uses[key] = use
-		}
-		use.found++
+		noteArtifactFileUse(uses, key, links, bytes)
 		return nil
 	})
 	return total

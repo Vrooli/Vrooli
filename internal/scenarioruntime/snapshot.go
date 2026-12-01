@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 )
@@ -26,7 +27,7 @@ func SnapshotDatabase(ctx context.Context, dbPath, dest string) error {
 	if _, err := os.Stat(filepath.Dir(dest)); err != nil {
 		return fmt.Errorf("snapshot destination directory: %w", err)
 	}
-	db, err := sql.Open("sqlite", dbPath)
+	db, err := sql.Open("sqlite", snapshotDSN(dbPath))
 	if err != nil {
 		return fmt.Errorf("open %s for snapshot: %w", dbPath, err)
 	}
@@ -37,4 +38,16 @@ func SnapshotDatabase(ctx context.Context, dbPath, dest string) error {
 		return fmt.Errorf("snapshot %s: %w", dbPath, err)
 	}
 	return nil
+}
+
+// snapshotDSN opens the database for the one read VACUUM INTO performs.
+//
+// busy_timeout is load-bearing. A forced transition snapshots the live serving
+// database before it pauses anything, so the supervisor or a companion can be
+// mid-commit or mid-checkpoint. Without the pragma SQLite returns SQLITE_BUSY
+// at once and the transition refuses for a reason that has nothing to do with
+// the transition. The wait is bounded so a genuinely wedged writer still ends
+// in a clear refusal.
+func snapshotDSN(path string) string {
+	return "file:" + url.PathEscape(path) + "?_pragma=busy_timeout(10000)&_pragma=temp_store(MEMORY)"
 }

@@ -49,6 +49,7 @@ type indexedActivation struct {
 func newIndexedActivation(ctx context.Context, baseline fs.FS, plan ActivationPlan, index copiedIndexer) (*indexedActivation, error) {
 	return newIndexedActivationAt(ctx, baseline, plan, index, "")
 }
+
 func newIndexedActivationAt(ctx context.Context, baseline fs.FS, plan ActivationPlan, index copiedIndexer, parent string) (*indexedActivation, error) {
 	if index == nil || !bundleID.MatchString(plan.Bundle) || len(plan.Modaliases) == 0 ||
 		!validSHA(plan.KernelSymbolsSHA256) || preservedSHA(plan, "/"+abiTree+"/build/Module.symvers") != plan.KernelSymbolsSHA256 {
@@ -328,7 +329,7 @@ func cloneABITree(ctx context.Context, baseline fs.FS, dest *os.Root) error {
 			return errors.New("private module tree exceeds entry bound")
 		}
 		if entry.IsDir() {
-			return dest.MkdirAll(name, 0700)
+			return dest.MkdirAll(name, 0o700)
 		}
 		info, err := entry.Info()
 		if err != nil {
@@ -353,7 +354,7 @@ func cloneRegular(ctx context.Context, source fs.FS, root *os.Root, name string,
 		return err
 	}
 	defer in.Close()
-	out, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	out, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return err
 	}

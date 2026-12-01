@@ -4,12 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 )
 
 func TestExclusiveGroupSerializesDifferentResourceLifecycles(t *testing.T) {

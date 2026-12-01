@@ -3,6 +3,7 @@ package resources
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/vrooli/binaryfetch"
 	"github.com/vrooli/envkit-go"
+	"github.com/vrooli/vrooli/internal/accel"
 	_ "github.com/vrooli/vrooli/internal/artifactcodecs" // register the caller-owned tar.zst archive decoder
 	"github.com/vrooli/vrooli/internal/artifactlock"
 	"github.com/vrooli/vrooli/internal/config"
@@ -49,7 +51,13 @@ func (c *Controller) managedServiceAcquisitionTarget(ctx context.Context, manife
 // comparing a target against a different observation than the one that produced
 // it.
 func (c *Controller) managedServiceAcquisitionTargetWithFacts(ctx context.Context, manifest ResourceManifest) (binaryfetch.AcquisitionTarget, binaryfetch.Facts, error) {
-	return managedServiceAcquisitionTargetWithFactSource(ctx, manifest, runtime.GOOS, runtime.GOARCH, c.collectManagedServiceAcquisitionFacts)
+	return managedServiceAcquisitionTargetWithFactSource(ctx, manifest, runtime.GOOS, runtime.GOARCH, func(ctx context.Context) (binaryfetch.Facts, error) {
+		facts, err := c.collectManagedServiceAcquisitionFacts(ctx)
+		if selection, ok := ctx.Value(managedServiceBackendKey{}).(managedServiceBackend); err == nil && ok && selection.resource == manifest.Name && selection.backend == accel.BackendCPU {
+			facts[binaryfetch.FactOperatorAccelPreference] = operatorstate.AccelPreferenceForceCPU
+		}
+		return facts, err
+	})
 }
 
 func managedServiceAcquisitionTargetWithFactSource(ctx context.Context, manifest ResourceManifest, hostOS, hostArch string, genericFacts func(context.Context) (binaryfetch.Facts, error)) (binaryfetch.AcquisitionTarget, binaryfetch.Facts, error) {
@@ -90,15 +98,26 @@ func (c *Controller) collectManagedServiceAcquisitionFacts(ctx context.Context) 
 	if err != nil {
 		return nil, err
 	}
-	return c.acquisitionFactsWithOperatorPreference(ctx, snapshot.AcceleratorFacts()), nil
+	return c.AcquisitionFactsWithOperatorPreference(ctx, snapshot.AcceleratorFacts()), nil
 }
 
-func (c *Controller) acquisitionFactsWithOperatorPreference(ctx context.Context, facts binaryfetch.Facts) binaryfetch.Facts {
-	preference := operatorstate.AccelPreferenceAuto
-	if state, err := c.operatorStateService().Effective(ctx); err == nil {
-		preference = state.EffectiveAccelPreference()
+// AcquisitionFactsWithOperatorPreference adds the effective control-plane
+// preference to observed facts. Acquisition and its explanation share it.
+func (c *Controller) AcquisitionFactsWithOperatorPreference(ctx context.Context, facts binaryfetch.Facts) binaryfetch.Facts {
+	return withOperatorAccelPreference(facts, c.managedServiceAccelPreference(ctx))
+}
+
+func (c *Controller) managedServiceAccelPreference(ctx context.Context) string {
+	switch gpuOverride() {
+	case "off":
+		return operatorstate.AccelPreferenceForceCPU
+	case "on":
+		return operatorstate.AccelPreferencePreferGPU
 	}
-	return withOperatorAccelPreference(facts, preference)
+	if state, err := c.operatorStateService().Effective(ctx); err == nil {
+		return state.EffectiveAccelPreference()
+	}
+	return operatorstate.AccelPreferenceAuto
 }
 
 func withOperatorAccelPreference(facts binaryfetch.Facts, preference string) binaryfetch.Facts {
@@ -205,7 +224,7 @@ func ensureManagedServiceAcquiredArtifact(ctx context.Context, controller *Contr
 	if err != nil {
 		return err
 	}
-	target, err := controller.managedServiceAcquisitionTarget(ctx, manifest)
+	target, facts, err := controller.managedServiceAcquisitionTargetWithFacts(ctx, manifest)
 	if err != nil {
 		return err
 	}
@@ -223,15 +242,15 @@ func ensureManagedServiceAcquiredArtifact(ctx context.Context, controller *Contr
 		if filepath.Base(path) != filepath.Base(target.Executable) {
 			return fmt.Errorf("resource %s host-tool executable %q does not match artifact %q", manifest.Name, target.Executable, manifest.ManagedService.Artifact.Path)
 		}
-		if err := verifyManagedServiceTargetArtifact(ctx, path, artifact, target); err != nil {
+		if _, err := verifyManagedServiceTargetArtifact(ctx, path, artifact, target); err != nil {
 			return fmt.Errorf("verify adopted %s host tool: %w", manifest.Name, err)
 		}
 		return ensureManagedServiceDataArtifacts(ctx, controller, manifest)
 	}
 	pending := managedServiceArtifactPendingPath(path)
-	if err := verifyManagedServiceTargetArtifact(ctx, path, artifact, target); err == nil {
+	if verified, err := verifyManagedServiceTargetArtifact(ctx, path, artifact, target); err == nil {
 		_ = os.RemoveAll(pending) // a staged copy of the installed bytes is redundant
-		controller.recordManagedServiceInstallFacts(ctx, manifest, path, target, artifact)
+		_ = writeInstallFacts(path, manifest.Name, facts, target, artifact, verified, time.Now())
 		return ensureManagedServiceDataArtifacts(ctx, controller, manifest)
 	}
 	if err := ctx.Err(); err != nil {
@@ -246,14 +265,14 @@ func ensureManagedServiceAcquiredArtifact(ctx context.Context, controller *Contr
 	if err != nil {
 		return err
 	}
-	if err := verifyManagedServiceTargetArtifact(ctx, pending, artifact, target); err == nil {
+	if verified, err := verifyManagedServiceTargetArtifact(ctx, pending, artifact, target); err == nil {
 		if running {
 			return ensureManagedServiceDataArtifacts(ctx, controller, manifest)
 		}
 		if err := replaceManagedServiceArtifact(pending, path); err != nil {
 			return fmt.Errorf("apply staged %s artifact: %w", manifest.Name, err)
 		}
-		controller.recordManagedServiceInstallFacts(ctx, manifest, path, target, artifact)
+		_ = writeInstallFacts(path, manifest.Name, facts, target, artifact, verified, time.Now())
 		return ensureManagedServiceDataArtifacts(ctx, controller, manifest)
 	}
 	if err := verifyManagedServiceProvenance(ctx, manifest.ManagedService.Acquisition.Provenance); err != nil {
@@ -295,6 +314,7 @@ func ensureManagedServiceAcquiredArtifact(ctx context.Context, controller *Contr
 			spec := binaryfetch.Target{
 				Name: filepath.Base(candidate), URL: target.URL, SHA256: target.SHA256,
 				Archive: target.Archive, Layout: layout, BinPath: target.BinPath, Mode: mode,
+				DownloadBytes: target.DownloadBytes, MaxExpandedBytes: target.MaxExpandedBytes, MaxEntries: target.MaxEntries,
 			}
 			auth, err := resolveAcquisitionAuthorization(ctx, manifest, target)
 			if err != nil {
@@ -321,8 +341,11 @@ func ensureManagedServiceAcquiredArtifact(ctx context.Context, controller *Contr
 		}
 		return nil
 	}
+	var verified verifiedStageDigest
 	validate := func(candidate string) error {
-		if err := verifyManagedServiceTargetArtifact(ctx, candidate, artifact, target); err != nil {
+		var err error
+		verified, err = verifyManagedServiceTargetArtifact(ctx, candidate, artifact, target)
+		if err != nil {
 			return fmt.Errorf("verify acquired %s artifact: %w", manifest.Name, err)
 		}
 		// The digest says these are the right bytes. The closure check says the
@@ -346,7 +369,7 @@ func ensureManagedServiceAcquiredArtifact(ctx context.Context, controller *Contr
 		return ensureManagedServiceDataArtifacts(ctx, controller, manifest)
 	}
 	_ = os.RemoveAll(pending) // superseded by the bytes just installed
-	controller.recordManagedServiceInstallFacts(ctx, manifest, path, target, artifact)
+	_ = writeInstallFacts(path, manifest.Name, facts, target, artifact, verified, time.Now())
 	return ensureManagedServiceDataArtifacts(ctx, controller, manifest)
 }
 
@@ -440,17 +463,6 @@ func replaceManagedServiceArtifact(candidate, destination string) error {
 		return fmt.Errorf("commit staged artifact: %w", err)
 	}
 	return nil
-}
-
-// recordManagedServiceInstallFacts writes the sidecar that makes a later
-// mismatch explainable. It is best-effort: the artifact is already staged and
-// verified, and a missing record only costs the better diagnosis later.
-func (c *Controller) recordManagedServiceInstallFacts(ctx context.Context, manifest ResourceManifest, path string, target binaryfetch.AcquisitionTarget, artifact resourcedeployment.ServiceArtifact) {
-	facts, err := managedServiceAcquisitionFactsWithSource(ctx, manifest, runtime.GOOS, runtime.GOARCH, c.collectManagedServiceAcquisitionFacts)
-	if err != nil {
-		return
-	}
-	_ = writeInstallFacts(path, manifest.Name, facts, target, artifact, time.Now())
 }
 
 //nolint:gocyclo // managed artifact composition preserves archive, binary, checksum, and filesystem outcomes.
@@ -787,76 +799,14 @@ func acquireManagedServiceDataArtifacts(ctx context.Context, controller *Control
 	if err != nil {
 		return fmt.Errorf("collect host facts for %s data artifacts: %w", manifest.Name, err)
 	}
-	facts := controller.acquisitionFactsWithOperatorPreference(ctx, snapshot.AcceleratorFacts())
-	for _, declaration := range declarations {
-		target, err := declaration.Acquisition.Resolve(facts)
-		if err != nil {
-			return fmt.Errorf("resolve %s data artifact target: %w", declaration.Name, err)
-		}
-		if target.Unsupported != "" {
-			return fmt.Errorf("data artifact %s is unsupported: %s", declaration.Name, target.Unsupported)
-		}
-		path := filepath.Join(dataRoot, filepath.FromSlash(declaration.Path))
-		cleanRoot := filepath.Clean(dataRoot)
-		cleanPath := filepath.Clean(path)
-		if cleanPath != cleanRoot && !strings.HasPrefix(cleanPath, cleanRoot+string(filepath.Separator)) {
-			return fmt.Errorf("data artifact %s path escapes RESOURCE_DATA_DIR", declaration.Name)
-		}
-		layout := strings.ToLower(strings.TrimSpace(target.Layout))
-		if layout == "" {
-			layout = managedServiceAcquisitionFile
-		}
-		if existingErr := binaryfetch.VerifyArtifactContext(ctx, path, layout, target.SHA256); existingErr == nil {
-			if err := writeDataArtifactChecksum(path, layout, target.SHA256); err != nil {
-				return fmt.Errorf("record %s data artifact checksum: %w", declaration.Name, err)
-			}
-			continue
-		}
-		if err := ctx.Err(); err != nil {
+	facts := controller.AcquisitionFactsWithOperatorPreference(ctx, snapshot.AcceleratorFacts())
+	artifacts, err := planManagedDataArtifacts(ctx, controller.Root, manifest, dataRoot, declarations, facts)
+	if err != nil {
+		return err
+	}
+	if len(artifacts) != 0 {
+		if err := controller.acquireAdmittedManagedData(ctx, manifest.Name, artifacts); err != nil {
 			return err
-		}
-		// A source checkout may already contain the exact release artifact
-		// produced by vrooli-dist. Treat it as a vendored input, not as a
-		// source-build instruction, and still verify it against the manifest
-		// digest before copying it into the managed data root.
-		if layout == managedServiceAcquisitionFile {
-			sourcePath := filepath.Join(controller.Root, "resources", manifest.Name, "artifacts", filepath.Base(cleanPath))
-			if err := binaryfetch.VerifyArtifactContext(ctx, sourcePath, layout, target.SHA256); err == nil {
-				if err := copyDataArtifact(sourcePath, cleanPath); err != nil {
-					return fmt.Errorf("stage vendored %s data artifact: %w", declaration.Name, err)
-				}
-				if err := writeDataArtifactChecksum(cleanPath, layout, target.SHA256); err != nil {
-					return fmt.Errorf("record %s data artifact checksum: %w", declaration.Name, err)
-				}
-				continue
-			}
-		}
-		if strings.EqualFold(strings.TrimSpace(declaration.Acquisition.Kind), "oci-image") {
-			return fmt.Errorf("data artifact %s uses unsupported OCI acquisition; model data must be a URL artifact", declaration.Name)
-		}
-		spec := binaryfetch.Target{
-			Name: filepath.Base(cleanPath), URL: target.URL, SHA256: target.SHA256,
-			Archive: target.Archive, Layout: layout, BinPath: target.BinPath, Mode: target.Mode,
-		}
-		auth, err := resolveAcquisitionAuthorization(ctx, manifest, target)
-		if err != nil {
-			return err
-		}
-		spec.Authorization = auth
-		if layout == managedServiceAcquisitionDir {
-			if _, err := binaryfetch.FetchDir(ctx, spec, cleanPath, nil); err != nil {
-				return fmt.Errorf("acquire %s data artifact tree: %w", declaration.Name, err)
-			}
-		} else {
-			if _, err := binaryfetch.FetchData(ctx, spec, filepath.Dir(cleanPath), nil); err != nil {
-				return fmt.Errorf("acquire %s data artifact: %w", declaration.Name, err)
-			}
-		}
-		if err := binaryfetch.VerifyArtifactContext(ctx, cleanPath, layout, target.SHA256); err != nil {
-			return fmt.Errorf("verify acquired %s data artifact: %w", declaration.Name, err)
-		}
-		if err := writeDataArtifactChecksum(cleanPath, layout, target.SHA256); err != nil {
-			return fmt.Errorf("record %s data artifact checksum: %w", declaration.Name, err)
 		}
 	}
 	if err := noteModelCachesLocked(manifest, modelCacheEventInstalled); err != nil {
@@ -865,7 +815,167 @@ func acquireManagedServiceDataArtifacts(ctx context.Context, controller *Control
 	return nil
 }
 
-func copyDataArtifact(sourcePath, destinationPath string) error {
+type managedServiceDataTreeReceipt struct {
+	SourceSHA256 string `json:"source_sha256"`
+	TreeSHA256   string `json:"tree_sha256"`
+}
+
+// A URL archive's SHA authenticates the downloaded archive, not its extracted
+// tree. For data trees, retain both identities so later acquisition requests
+// can detect accidental post-extraction changes without redownloading the
+// model. An explicit artifact_sha256 remains the stronger manifest-pinned tree
+// identity; otherwise the tree identity is derived only after FetchDir has
+// verified the source archive.
+func verifyManagedServiceDataArtifact(ctx context.Context, path, layout string, target binaryfetch.AcquisitionTarget) error {
+	if layout != managedServiceAcquisitionDir {
+		digest := target.SHA256
+		if target.ArtifactSHA256 != "" {
+			digest = target.ArtifactSHA256
+		}
+		return binaryfetch.VerifyArtifactContext(ctx, path, layout, digest)
+	}
+	treePath, err := managedServiceDataArtifactTreePath(path, target.BinPath)
+	if err != nil {
+		return err
+	}
+	treeSHA256 := strings.TrimSpace(target.ArtifactSHA256)
+	if treeSHA256 == "" {
+		data, err := os.ReadFile(managedServiceDataTreeReceiptPath(path, target.SHA256))
+		if err != nil {
+			return err
+		}
+		var receipt managedServiceDataTreeReceipt
+		if err := json.Unmarshal(data, &receipt); err != nil {
+			return fmt.Errorf("decode extracted data tree checksum receipt: %w", err)
+		}
+		if !strings.EqualFold(receipt.SourceSHA256, target.SHA256) || receipt.TreeSHA256 == "" {
+			return fmt.Errorf("extracted data tree checksum receipt does not match declared source")
+		}
+		treeSHA256 = receipt.TreeSHA256
+	}
+	return binaryfetch.VerifyArtifactContext(ctx, treePath, managedServiceAcquisitionDir, treeSHA256)
+}
+
+func acquiredDataTreeReceipt(ctx context.Context, stagedPath string, target binaryfetch.AcquisitionTarget) ([]byte, error) {
+	treePath, err := managedServiceDataArtifactTreePath(stagedPath, target.BinPath)
+	if err != nil {
+		return nil, err
+	}
+	treeSHA256, err := binaryfetch.TreeDigestContext(ctx, treePath)
+	if err != nil {
+		return nil, err
+	}
+	if expected := strings.TrimSpace(target.ArtifactSHA256); expected != "" && !strings.EqualFold(treeSHA256, expected) {
+		return nil, fmt.Errorf("extracted tree checksum mismatch: got %s, want %s", treeSHA256, expected)
+	}
+	receipt, err := json.Marshal(managedServiceDataTreeReceipt{SourceSHA256: target.SHA256, TreeSHA256: treeSHA256})
+	if err != nil {
+		return nil, err
+	}
+	return append(receipt, '\n'), nil
+}
+
+func managedServiceDataTreeReceiptPath(path, sourceSHA256 string) string {
+	return path + "." + strings.ToLower(strings.TrimSpace(sourceSHA256)) + ".sha256"
+}
+
+// managedServiceDataArtifactTreePath scopes integrity to the archive's model
+// subtree when its declared bin_path begins with a directory. Several model
+// archives intentionally share a RESOURCE_DATA_DIR parent so they can be
+// acquired independently without deleting one another.
+func managedServiceDataArtifactTreePath(path, binPath string) (string, error) {
+	cleanBinPath := filepath.Clean(filepath.FromSlash(strings.TrimSpace(binPath)))
+	if cleanBinPath == "." || filepath.IsAbs(cleanBinPath) || cleanBinPath == ".." || strings.HasPrefix(cleanBinPath, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("data artifact bin_path must be a safe relative path")
+	}
+	first := strings.Split(cleanBinPath, string(filepath.Separator))[0]
+	if filepath.Base(cleanBinPath) == first {
+		return path, nil
+	}
+	child := filepath.Join(path, first)
+	info, err := os.Lstat(child)
+	if err != nil {
+		return "", fmt.Errorf("data artifact subtree %q is unavailable: %w", first, err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+		return path, nil
+	}
+	return child, nil
+}
+
+func installManagedServiceDataTree(destinationRoot, stageRoot, binPath string) error {
+	cleanBinPath := filepath.Clean(filepath.FromSlash(strings.TrimSpace(binPath)))
+	if cleanBinPath == "." || filepath.IsAbs(cleanBinPath) || cleanBinPath == ".." || strings.HasPrefix(cleanBinPath, ".."+string(filepath.Separator)) {
+		return fmt.Errorf("data artifact bin_path must be a safe relative path")
+	}
+	first := strings.Split(cleanBinPath, string(filepath.Separator))[0]
+	stagedChild := filepath.Join(stageRoot, first)
+	info, err := os.Lstat(stagedChild)
+	if err != nil || info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+		// Flat archives own the complete destination path.
+		return replaceManagedServiceDataPath(stageRoot, destinationRoot)
+	}
+	if err := os.MkdirAll(destinationRoot, tuning.PermDir); err != nil {
+		return err
+	}
+	return replaceManagedServiceDataPath(stagedChild, filepath.Join(destinationRoot, first))
+}
+
+func replaceManagedServiceDataPath(stagedPath, destinationPath string) error {
+	if _, err := os.Lstat(destinationPath); err != nil {
+		if !os.IsNotExist(err) {
+			return err
+		}
+		return os.Rename(stagedPath, destinationPath)
+	}
+	backup, err := os.MkdirTemp(filepath.Dir(destinationPath), ".data-artifact-backup-*")
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(backup); err != nil {
+		return err
+	}
+	if err := os.Rename(destinationPath, backup); err != nil {
+		return err
+	}
+	if err := os.Rename(stagedPath, destinationPath); err != nil {
+		if restoreErr := os.Rename(backup, destinationPath); restoreErr != nil {
+			return errors.Join(err, fmt.Errorf("%w: restore original data from %s: %w", errManagedDataCleanup, backup, restoreErr))
+		}
+		return err
+	}
+	if err := os.RemoveAll(backup); err != nil {
+		return fmt.Errorf("%w at %s: %w", errManagedDataCleanup, backup, err)
+	}
+	return nil
+}
+
+func writeDataArtifactTreeReceipt(path string, data []byte) error {
+	file, err := os.CreateTemp(filepath.Dir(path), ".data-tree-checksum-*")
+	if err != nil {
+		return err
+	}
+	temporaryPath := file.Name()
+	defer os.Remove(temporaryPath)
+	if _, err := file.Write(data); err != nil {
+		_ = file.Close()
+		return err
+	}
+	if err := file.Chmod(tuning.PermFile); err != nil {
+		_ = file.Close()
+		return err
+	}
+	if err := file.Sync(); err != nil {
+		_ = file.Close()
+		return err
+	}
+	if err := file.Close(); err != nil {
+		return err
+	}
+	return config.CommitOwnedPathAtomic(temporaryPath, path)
+}
+
+func copyDataArtifact(ctx context.Context, sourcePath, destinationPath string, bytes int64) error {
 	if err := os.MkdirAll(filepath.Dir(destinationPath), tuning.PermDir); err != nil {
 		return err
 	}
@@ -874,13 +984,20 @@ func copyDataArtifact(sourcePath, destinationPath string) error {
 		return err
 	}
 	defer input.Close()
+	info, err := input.Stat()
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() || info.Size() != bytes {
+		return errors.New("vendored data artifact size or file type changed")
+	}
 	temporary, err := os.CreateTemp(filepath.Dir(destinationPath), ".data-artifact-*")
 	if err != nil {
 		return err
 	}
 	temporaryPath := temporary.Name()
 	defer os.Remove(temporaryPath)
-	if _, err := io.Copy(temporary, input); err != nil {
+	if _, err := io.CopyN(temporary, &managedUpdateContextReader{ctx: ctx, reader: input}, bytes); err != nil {
 		_ = temporary.Close()
 		return err
 	}
@@ -904,7 +1021,14 @@ func writeDataArtifactChecksum(path, layout, checksum string) error {
 	if strings.ToLower(strings.TrimSpace(layout)) != managedServiceAcquisitionFile || strings.TrimSpace(checksum) == "" {
 		return nil
 	}
-	return os.WriteFile(path+".sha256", []byte(strings.TrimSpace(checksum)+"\n"), tuning.PermFile)
+	data := strings.TrimSpace(checksum) + "\n"
+	receiptPath := path + ".sha256"
+	if info, err := os.Lstat(receiptPath); err == nil && info.Mode().IsRegular() && info.Size() == int64(len(data)) {
+		if existing, err := os.ReadFile(receiptPath); err == nil && string(existing) == data {
+			return nil
+		}
+	}
+	return writeDataArtifactTreeReceipt(receiptPath, []byte(data))
 }
 
 func managedServiceArtifactForTarget(manifest ResourceManifest, target binaryfetch.AcquisitionTarget) (resourcedeployment.ServiceArtifact, error) {
@@ -979,22 +1103,35 @@ func managedServiceArtifactForLaunch(ctx context.Context, controller *Controller
 	// it. "The bytes are corrupt" and "the host changed" have different cures,
 	// and only one of them is a re-download of the same artifact.
 	if strings.TrimSpace(artifactPath) != "" {
-		if driftErr := checkFactDrift(artifactPath, manifest.Name, facts, target); driftErr != nil {
+		if driftErr := checkFactDrift(ctx, artifactPath, manifest.Name, *manifest.ManagedService.Acquisition, facts, target); driftErr != nil {
 			return resourcedeployment.ServiceArtifact{}, driftErr
 		}
 	}
 	return managedServiceArtifactForTarget(manifest, target)
 }
 
-func verifyManagedServiceTargetArtifact(ctx context.Context, path string, artifact resourcedeployment.ServiceArtifact, target binaryfetch.AcquisitionTarget) error {
+// verifiedStageDigest is minted only after verification matches the pinned
+// checksum. A host-tool executable check alone produces no digest witness.
+type verifiedStageDigest struct{ sha256 string }
+
+func verifyManagedServiceTargetArtifact(ctx context.Context, path string, artifact resourcedeployment.ServiceArtifact, target binaryfetch.AcquisitionTarget) (verifiedStageDigest, error) {
 	if target.ArtifactSHA256 == "" {
-		return artifact.VerifyFileContext(ctx, path)
+		if err := artifact.VerifyFileContext(ctx, path); err != nil {
+			return verifiedStageDigest{}, err
+		}
+		if strings.EqualFold(strings.TrimSpace(artifact.Verification), "host-tool") {
+			return verifiedStageDigest{}, nil
+		}
+		return verifiedStageDigest{sha256: strings.ToLower(strings.TrimSpace(artifact.SHA256))}, nil
 	}
 	layout := target.Layout
 	if layout == "" {
 		layout = artifact.Layout
 	}
-	return binaryfetch.VerifyArtifactContext(ctx, path, layout, target.ArtifactSHA256)
+	if err := binaryfetch.VerifyArtifactContext(ctx, path, layout, target.ArtifactSHA256); err != nil {
+		return verifiedStageDigest{}, err
+	}
+	return verifiedStageDigest{sha256: strings.ToLower(strings.TrimSpace(target.ArtifactSHA256))}, nil
 }
 
 func verifyManagedServiceProvenance(ctx context.Context, declaration *binaryfetch.Provenance) error {
@@ -1083,7 +1220,10 @@ func verifyManagedServiceRuntimeClosure(manifest ResourceManifest, path string) 
 func composeManagedServiceStep(ctx context.Context, step binaryfetch.ComposeStep, resourceRoot, dest string) error {
 	switch strings.ToLower(strings.TrimSpace(step.Kind)) {
 	case "url":
-		if err := binaryfetch.FetchTree(ctx, binaryfetch.Target{URL: step.URL, SHA256: step.SHA256, Archive: step.Archive}, dest, nil); err != nil {
+		if err := binaryfetch.FetchTree(ctx, binaryfetch.Target{
+			URL: step.URL, SHA256: step.SHA256, Archive: step.Archive,
+			DownloadBytes: step.DownloadBytes, MaxExpandedBytes: step.MaxExpandedBytes, MaxEntries: step.MaxEntries,
+		}, dest, nil); err != nil {
 			return err
 		}
 		if step.BinPath != "" {

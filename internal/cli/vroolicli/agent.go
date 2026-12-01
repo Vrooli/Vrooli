@@ -20,10 +20,6 @@ import (
 )
 
 const (
-	agentGrok = "grok"
-)
-
-const (
 	agentClaude      = "claude"
 	agentCodex       = "codex"
 	agentOpencode    = "opencode"

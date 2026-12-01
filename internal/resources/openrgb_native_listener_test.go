@@ -1,9 +1,10 @@
 package resources
 
 import (
-	platform "github.com/vrooli/platform-go"
 	"net/netip"
 	"testing"
+
+	platform "github.com/vrooli/platform-go"
 )
 
 func TestNativeOpenRGBRejectsForeignWildcardAndAmbiguousListeners(t *testing.T) {

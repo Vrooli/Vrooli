@@ -24,6 +24,7 @@ import (
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/cli/authcli"
 	"github.com/vrooli/vrooli/internal/cli/authhandlers"
+	"github.com/vrooli/vrooli/internal/cli/browseraccess"
 	"github.com/vrooli/vrooli/internal/cli/capabilityhandlers"
 	"github.com/vrooli/vrooli/internal/cli/capacitycli"
 	"github.com/vrooli/vrooli/internal/cli/capacityhandlers"
@@ -144,11 +145,13 @@ func (ctx *AppContext) OperationContext() context.Context {
 }
 
 type versionOutput struct {
-	CLIVersion                    string `json:"cli_version"`
-	PlatformVersion               string `json:"platform_version"`
-	Root                          string `json:"root"`
-	BuildIdentity                 string `json:"build_identity"`
-	RuntimeHomeContractSHA256     string `json:"runtime_home_contract_sha256"`
+	CLIVersion                string `json:"cli_version"`
+	PlatformVersion           string `json:"platform_version"`
+	Root                      string `json:"root"`
+	BuildIdentity             string `json:"build_identity"`
+	RuntimeHomeContractSHA256 string `json:"runtime_home_contract_sha256"`
+	// PersistentStateContractSHA256 keeps its wire name for older readers. It
+	// is the state-format manifest's self-digest, not a digest of the source.
 	PersistentStateContractSHA256 string `json:"persistent_state_contract_sha256"`
 }
 
@@ -875,6 +878,9 @@ func topLevelHandlerDefinitions() map[topcli.CommandID]rootcli.Handler[*AppConte
 		},
 		topcli.CommandWorkload: hosthandlers.WorkloadHandler(rootcli.HandlerDeps[*AppContext]{Root: func(ctx *AppContext) string { return ctx.Root }, Globals: func(ctx *AppContext) rootcli.GlobalOptions { return ctx.Globals }, OperationContext: func(ctx *AppContext) context.Context { return ctx.OperationContext() }, Stdout: commandStdout, Stderr: func(ctx *AppContext) io.Writer { return ctx.Stderr }}),
 		topcli.CommandAgent:    func(ctx *AppContext, args []string) error { return ctx.app.runAgentCommand(ctx, args) },
+		topcli.CommandBrowser: func(ctx *AppContext, args []string) error {
+			return browseraccess.Handler(browseraccess.Config{Stdout: ctx.Stdout, Stderr: ctx.Stderr})(ctx.OperationContext(), args)
+		},
 		topcli.CommandCapacity: capacityhandlers.RootHandler(rootcli.HandlerDeps[*AppContext]{
 			Stdout:       commandStdout,
 			OutputFormat: projectOutputFormat,

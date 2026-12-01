@@ -123,11 +123,22 @@ func TestAllResourcesDeclareDesktopDeploymentContract(t *testing.T) {
 			if !ok {
 				t.Fatal("missing deployment.profiles.desktop")
 			}
-			if manifest.CLI == nil || manifest.CLI.Distribution == nil || manifest.CLI.Distribution.Kind != "prebuilt_artifact" {
-				t.Fatal("every resource must declare a prebuilt CLI distribution")
+			// A resource may intentionally delegate its operations to the control
+			// plane instead of shipping a second CLI binary. That opt-out is allowed,
+			// but it must be documented next to the resource so the absence stays a
+			// reviewed decision rather than a silent gap.
+			if manifest.CLI == nil || !manifest.CLI.Enabled {
+				rationale, err := os.ReadFile(filepath.Join(root, "resources", name, "cli", "README.md"))
+				if err != nil || strings.TrimSpace(string(rationale)) == "" {
+					t.Fatal("a resource without an enabled CLI must document the opt-out in cli/README.md")
+				}
+				return
+			}
+			if manifest.CLI.Distribution == nil || manifest.CLI.Distribution.Kind != "prebuilt_artifact" {
+				t.Fatal("every resource with an enabled CLI must declare a prebuilt CLI distribution")
 			}
 			if manifest.CLI.SourceBuild == nil || manifest.CLI.SourceBuild.Kind != resourceCLIGoModule || manifest.CLI.Freshness == nil || len(manifest.CLI.Freshness.Inputs) == 0 {
-				t.Fatal("every resource must declare a Go-native cli.source_build contract")
+				t.Fatal("every resource with an enabled CLI must declare a Go-native cli.source_build contract")
 			}
 			for platform, target := range map[string]*manifestpkg.ResourceDeploymentTarget{
 				"linux": profile.Linux, "macos": profile.MacOS, "windows": profile.Windows,

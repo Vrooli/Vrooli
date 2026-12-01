@@ -35,6 +35,8 @@ type Service struct {
 // ReclaimOptions selects one owner reclaim.
 type ReclaimOptions struct {
 	Cache string
+	// TargetBytes overrides the owner budget for an explicit idle alternate cache.
+	TargetBytes *int64
 	// Token binds the reclaim to a plan; empty plans afresh first.
 	Token string
 	// MaxBytes bounds the reclaim; zero frees everything the plan selected.
@@ -129,11 +131,16 @@ func (s Service) Status(cache string) (gocache.Status, error) {
 
 // Plan proposes an owner-budgeted reclaim.
 func (s Service) Plan(cache string, fresh bool) (gocache.Plan, error) {
-	store, program, err := s.storeAndProgram(cache)
-	if err != nil {
-		return gocache.Plan{}, err
-	}
-	policy, err := s.Policy()
+	return s.plan(cache, fresh, nil)
+}
+
+// PlanTo previews an explicit lower budget for one idle alternate cache.
+func (s Service) PlanTo(cache string, targetBytes int64) (gocache.Plan, error) {
+	return s.plan(cache, true, &targetBytes)
+}
+
+func (s Service) plan(cache string, fresh bool, targetBytes *int64) (gocache.Plan, error) {
+	store, program, policy, err := s.reclaimTarget(cache, targetBytes)
 	if err != nil {
 		return gocache.Plan{}, err
 	}
@@ -143,11 +150,10 @@ func (s Service) Plan(cache string, fresh bool) (gocache.Plan, error) {
 // Reclaim applies a plan. Without a token it plans afresh and applies that
 // plan, so an operator invocation is one command.
 func (s Service) Reclaim(opts ReclaimOptions) (gocache.Receipt, error) {
-	store, program, err := s.storeAndProgram(opts.Cache)
-	if err != nil {
-		return gocache.Receipt{}, err
+	if opts.TargetBytes != nil && opts.Token == "" {
+		return gocache.Receipt{}, errors.New("a lower target requires a plan token")
 	}
-	policy, err := s.Policy()
+	store, program, policy, err := s.reclaimTarget(opts.Cache, opts.TargetBytes)
 	if err != nil {
 		return gocache.Receipt{}, err
 	}
@@ -173,6 +179,27 @@ func (s Service) Reclaim(opts ReclaimOptions) (gocache.Receipt, error) {
 		deadline = s.now().Add(opts.TimeBudget)
 	}
 	return gocache.Apply(gocache.ApplyOptions{Store: store, Program: program, Policy: policy, Token: token, MaxBytes: opts.MaxBytes, Deadline: deadline, Now: s.Now})
+}
+
+func (s Service) reclaimTarget(cache string, targetBytes *int64) (gocache.Store, string, gocache.Policy, error) {
+	policy, err := s.Policy()
+	if err != nil {
+		return gocache.Store{}, "", policy, err
+	}
+	if targetBytes != nil && (*targetBytes < 0 || *targetBytes >= policy.BudgetBytes) {
+		return gocache.Store{}, "", policy, fmt.Errorf("target must be between 0 and %d bytes", policy.BudgetBytes-1)
+	}
+	if targetBytes != nil {
+		store, err := gocache.OpenAlternateStore(cache)
+		if err != nil {
+			return gocache.Store{}, "", policy, err
+		}
+		program, err := s.Program()
+		policy.BudgetBytes, policy.RequireIdle = *targetBytes, true
+		return store, program, policy, err
+	}
+	store, program, err := s.storeAndProgram(cache)
+	return store, program, policy, err
 }
 
 // Activate self-tests the installed helper and then points this user's go

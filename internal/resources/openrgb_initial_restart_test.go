@@ -4,10 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/vrooli/vrooli/internal/config"
 	"os"
 	"testing"
 	"time"
+
+	"github.com/vrooli/vrooli/internal/config"
 
 	platform "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/lightingruntime"
@@ -175,7 +176,7 @@ func TestOpenRGBInitialRestartRejectsUncertainOrChangedHistoricalIdentity(t *tes
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err = config.WriteOwnedFileDurable(path, data, 0600); err != nil {
+				if err = config.WriteOwnedFileDurable(path, data, 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}

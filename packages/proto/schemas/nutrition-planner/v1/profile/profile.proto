@@ -1,16 +1,65 @@
 syntax = "proto3";
 package vrooli.nutrition_planner.v1.profile;
+
+import "nutrition-planner/v1/shared/plan_eligibility.proto";
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/profile;profile_v1";
 service ProfileService {
   rpc GetProfile(GetProfileRequest) returns (GetProfileResponse);
   rpc SaveProfileDraft(SaveProfileDraftRequest) returns (SaveProfileDraftResponse);
+  rpc PreviewProfile(ApplyProfileRequest) returns (PreviewProfileResponse);
   rpc ApplyProfile(ApplyProfileRequest) returns (ApplyProfileResponse);
+  rpc SetTemporaryPriorities(SetTemporaryPrioritiesRequest) returns (SetTemporaryPrioritiesResponse);
 }
 message KitchenDevice { string id=1; string type=2; int32 count=3; string capacity=4; repeated string capabilities=5; }
-message Profile { string workspace_id=1; int64 revision=2; string preset=3; int64 preset_version=4; repeated string active_rules=5; repeated string excluded_groups=6; repeated string allergies=7; repeated string appliances=8; double cost_weight=9; double effort_weight=10; double variety_weight=11; string draft_json=12; repeated string cookware=13; repeated string tools=14; repeated KitchenDevice kitchen_devices=15; }
+message Profile { string workspace_id=1; int64 revision=2; string preset=3; int64 preset_version=4; repeated string active_rules=5; repeated string excluded_groups=6; repeated string allergies=7; repeated string appliances=8; double cost_weight=9; double effort_weight=10; double variety_weight=11; string draft_json=12; repeated string cookware=13; repeated string tools=14; repeated KitchenDevice kitchen_devices=15; TemporaryPriorities temporary_priorities=16; optional int32 household_servings=17; }
+
+// Relative planning weights for an inclusive range of up to 31 local dates.
+message TemporaryPriorities {
+  string from_date = 1;
+  // Omit for a single date.
+  string through_date = 2;
+  // Optional for a single date. Empty applies to every slot in scope.
+  string slot_name = 3;
+  double cost_weight = 4;
+  double effort_weight = 5;
+  double variety_weight = 6;
+  // IANA time zone used for the local expiration date.
+  string time_zone = 7;
+}
 message GetProfileRequest { string workspace_id=1; }
 message GetProfileResponse { Profile profile=1; }
-message SaveProfileDraftRequest { string workspace_id=1; string draft_json=2; }
+message SaveProfileDraftRequest { string workspace_id=1; string draft_json=2; optional int64 expected_revision=3; }
 message SaveProfileDraftResponse { Profile profile=1; }
-message ApplyProfileRequest { string workspace_id=1; string preset=2; repeated string excluded_groups=3; repeated string allergies=4; repeated string appliances=5; double cost_weight=6; double effort_weight=7; double variety_weight=8; repeated string cookware=9; repeated string tools=10; repeated KitchenDevice kitchen_devices=11; bool replace_kitchen_devices=12; }
+message ApplyProfileRequest {
+  string workspace_id = 1;
+  string preset = 2;
+  repeated string excluded_groups = 3;
+  repeated string allergies = 4;
+  repeated string appliances = 5;
+  double cost_weight = 6;
+  double effort_weight = 7;
+  double variety_weight = 8;
+  repeated string cookware = 9;
+  repeated string tools = 10;
+  repeated KitchenDevice kitchen_devices = 11;
+  bool replace_kitchen_devices = 12;
+  optional int64 expected_revision = 13;
+  // Whole servings to prepare per planned personal serving. Omit to retain the saved default.
+  optional int32 household_servings = 14;
+  bool complete_setup = 15;
+  // Applied with the profile only when completing setup.
+  optional string setup_draft_json = 16;
+  // Explicitly save zero planning weights. Older clients may omit all weights.
+  bool use_neutral_ranking = 17;
+}
 message ApplyProfileResponse { Profile profile=1; repeated string conflicts=2; int64 matching_meals=3; int64 needs_review_meals=4; int64 excluded_meals=5; }
+message PreviewProfileResponse {
+  vrooli.nutrition_planner.v1.shared.SavedPlanAssessment saved_plan_eligibility = 4; int64 matching_meals=1; int64 needs_review_meals=2; int64 excluded_meals=3; }
+message SetTemporaryPrioritiesRequest {
+  string workspace_id = 1;
+  // Required. Use 0 when the workspace has no saved profile.
+  optional int64 expected_revision = 2;
+  // Omit to clear the saved override.
+  TemporaryPriorities temporary_priorities = 3;
+}
+message SetTemporaryPrioritiesResponse { Profile profile = 1; }

@@ -66,10 +66,10 @@ func radioTestFixture(t *testing.T) *radioFixture {
 
 func (f *radioFixture) write(t *testing.T, name, value string) {
 	t.Helper()
-	if err := f.target.root.MkdirAll(path.Dir(name), 0700); err != nil {
+	if err := f.target.root.MkdirAll(path.Dir(name), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.target.root.WriteFile(name, []byte(value), 0600); err != nil {
+	if err := f.target.root.WriteFile(name, []byte(value), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -79,13 +79,13 @@ func (f *radioFixture) prepare(t *testing.T, profile, id string) {
 	f.write(t, "proc/sys/kernel/random/boot_id", radioFixtureBoot)
 	f.write(t, "sys/bus/usb/devices/1-6:1.0/modalias", "usb:v0489pE13Ad0100dcEFdsc02dp01icE0isc01ip01in00")
 	for _, name := range []string{"nvidia", "atlantic", "bluetooth"} {
-		if err := f.target.root.MkdirAll("sys/module/"+name+"/holders", 0700); err != nil {
+		if err := f.target.root.MkdirAll("sys/module/"+name+"/holders", 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, name := range radioModuleNames(profile) {
 		f.loaded[name] = "stock"
-		if err := f.target.root.MkdirAll("sys/module/"+name+"/holders", 0700); err != nil {
+		if err := f.target.root.MkdirAll("sys/module/"+name+"/holders", 0o700); err != nil {
 			t.Fatal(err)
 		}
 		f.write(t, "sys/module/"+name+"/parameters/test_flag", "N")
@@ -156,17 +156,17 @@ func (f *radioFixture) system() *wirelessRadioSystem {
 			}
 			for _, loaded := range names {
 				f.loaded[loaded] = kind
-				_ = f.target.root.MkdirAll("sys/module/"+loaded+"/holders", 0700)
-				_ = f.target.root.MkdirAll("sys/module/"+loaded+"/parameters", 0700)
+				_ = f.target.root.MkdirAll("sys/module/"+loaded+"/holders", 0o700)
+				_ = f.target.root.MkdirAll("sys/module/"+loaded+"/parameters", 0o700)
 			}
 			for _, arg := range args[separator+2:] {
 				key, value, ok := strings.Cut(arg, "=")
 				if ok {
-					_ = f.target.root.WriteFile("sys/module/"+module+"/parameters/"+key, []byte(value), 0600)
+					_ = f.target.root.WriteFile("sys/module/"+module+"/parameters/"+key, []byte(value), 0o600)
 				}
 			}
 			_ = f.target.root.Symlink("../../../../drivers/btusb", "sys/bus/usb/devices/1-6:1.0/driver")
-			_ = f.target.root.MkdirAll("sys/class/bluetooth/hci0", 0700)
+			_ = f.target.root.MkdirAll("sys/class/bluetooth/hci0", 0o700)
 			_ = f.target.root.Symlink("../../../1-6:1.0", "sys/class/bluetooth/hci0/device")
 			return nil, nil
 		},
@@ -282,7 +282,7 @@ func radioCommittedPeerFixture(t *testing.T) (*radioFixture, string) {
 			if name == "modules.dep" {
 				data = updated
 			}
-			if err := copied.root.WriteFile(path.Join(abiTree, name), []byte(data), 0600); err != nil {
+			if err := copied.root.WriteFile(path.Join(abiTree, name), []byte(data), 0o600); err != nil {
 				return err
 			}
 		}

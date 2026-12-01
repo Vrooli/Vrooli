@@ -32,14 +32,17 @@ func (f *resourceDisableLightingFixture) VerifyLightingSetup(context.Context, li
 	f.verifyCalls++
 	return errors.New("disable must not qualify a new launch")
 }
+
 func (f *resourceDisableLightingFixture) EnsureOpenRGB(context.Context, lightingruntime.Selection) (lightingruntime.Backend, error) {
 	f.t.Fatal("disable started OpenRGB")
 	return lightingruntime.Backend{}, nil
 }
+
 func (f *resourceDisableLightingFixture) EnsureLightingReconciler(context.Context, lightingruntime.Backend) error {
 	f.t.Fatal("disable started Light Desk")
 	return nil
 }
+
 func (f *resourceDisableLightingFixture) QuiesceLightingReconciler(context.Context) error {
 	state, err := f.intent.Current()
 	if err != nil || state.Phase != lightingruntime.Disabling {
@@ -48,6 +51,7 @@ func (f *resourceDisableLightingFixture) QuiesceLightingReconciler(context.Conte
 	f.calls = append(f.calls, "quiesce")
 	return nil
 }
+
 func (f *resourceDisableLightingFixture) DisableOpenRGB(ctx context.Context) error {
 	// The concrete resource owner has separate whole-owner retirement tests.
 	// Preserve its persist-disabled-before-native-stop contract here.

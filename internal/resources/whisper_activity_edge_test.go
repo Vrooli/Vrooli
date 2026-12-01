@@ -49,7 +49,7 @@ func TestRemoveStaleWhisperControlSocketRequiresDeadOwnedSocket(t *testing.T) {
 
 	t.Run("regular file", func(t *testing.T) {
 		path := filepath.Join(root, "regular.sock")
-		if err := os.WriteFile(path, []byte("keep"), 0600); err != nil {
+		if err := os.WriteFile(path, []byte("keep"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		if err := removeStaleWhisperControlSocket(path, deadPID); err == nil {
@@ -63,7 +63,7 @@ func TestRemoveStaleWhisperControlSocketRequiresDeadOwnedSocket(t *testing.T) {
 	t.Run("symlink", func(t *testing.T) {
 		target := filepath.Join(root, "target")
 		path := filepath.Join(root, "link.sock")
-		if err := os.WriteFile(target, []byte("keep"), 0600); err != nil {
+		if err := os.WriteFile(target, []byte("keep"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.Symlink(target, path); err != nil {

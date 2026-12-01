@@ -497,6 +497,25 @@ func TestSQLitePathKeepsOwnShadowNamespace(t *testing.T) {
 	}
 }
 
+func TestSQLiteReadPoolDSNAtIsTheWriterDSNMadeQueryOnly(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "pool.db")
+	tuning := SQLiteTuning{BusyTimeout: 3 * time.Second}
+	writer, err := SQLiteDSNAt(path, tuning)
+	if err != nil {
+		t.Fatalf("SQLiteDSNAt: %v", err)
+	}
+	reader, err := SQLiteReadPoolDSNAt(path, tuning)
+	if err != nil {
+		t.Fatalf("SQLiteReadPoolDSNAt: %v", err)
+	}
+	if reader != writer+"&_pragma=query_only(1)" {
+		t.Fatalf("read pool dsn = %s, want the writer dsn plus query_only", reader)
+	}
+	if _, err := SQLiteReadPoolDSNAt("file:"+path, tuning); err == nil {
+		t.Fatal("an assembled DSN must be rejected like SQLiteDSNAt rejects it")
+	}
+}
+
 // --- read-only inspection ------------------------------------------------
 
 func TestSQLiteReadOnlyDSNAtOnAQuiescentDatabase(t *testing.T) {

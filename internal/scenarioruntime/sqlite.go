@@ -16,15 +16,13 @@ import (
 	"time"
 
 	"github.com/vrooli/vrooli/internal/clock"
+	"github.com/vrooli/vrooli/internal/sqliteutil"
 	"github.com/vrooli/vrooli/internal/storagetime"
 	"github.com/vrooli/vrooli/internal/tuning"
 
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/config"
-
 	// Importing modernc.org/sqlite registers the pure-Go SQLite driver.
-	sqlite "modernc.org/sqlite"
-	sqlite3 "modernc.org/sqlite/lib"
 )
 
 const defaultBindHost = "127.0.0.1"
@@ -116,10 +114,10 @@ func NewSQLiteStore(ctx context.Context, cfg Config) (*SQLiteStore, error) {
 }
 
 func (s *SQLiteStore) Close() error {
-	if s == nil || s.db == nil {
+	if s == nil {
 		return nil
 	}
-	return s.db.Close()
+	return sqliteutil.Close(s.db)
 }
 
 func (s *SQLiteStore) CreateInstance(ctx context.Context, in Instance) (Instance, error) {
@@ -168,7 +166,7 @@ INSERT INTO runtime_instances (
 			in.InstanceID, in.Scenario, in.BuildIdentity, in.RuntimeReleaseID, in.RuntimeReleaseOperationID, in.StartOperationID, in.Variant, in.Generation, in.ScopePath, in.SandboxID, in.Status, in.Phase,
 			formatTime(in.StartedAt), formatTime(in.UpdatedAt), formatOptionalTime(in.LastHeartbeatAt),
 			formatOptionalTime(in.HeartbeatDeadlineAt), formatOptionalTime(in.StoppedAt),
-			in.StopReason, in.OwnerKind, optionalIntValue(in.OwnerPID), in.WorkingDir, in.HostBootID, in.HostSessionID,
+			in.StopReason, in.OwnerKind, sqliteutil.OptionalIntValue(in.OwnerPID), in.WorkingDir, in.HostBootID, in.HostSessionID,
 			in.SupervisorID, formatOptionalTime(in.SupervisedAt), formatOptionalTime(in.LastReconciledAt),
 			in.ReconciliationStatus, in.ReconciliationReason, in.SupervisionPolicy, in.SchemaVersion)
 		if err != nil {
@@ -255,7 +253,7 @@ func (s *SQLiteStore) ListInstances(ctx context.Context, filter InstanceFilter) 
 		args = append(args, filter.Variant)
 	}
 	if len(filter.Statuses) > 0 {
-		clauses = append(clauses, "status IN ("+placeholders(len(filter.Statuses))+")")
+		clauses = append(clauses, "status IN ("+sqliteutil.Placeholders(len(filter.Statuses))+")")
 		for _, status := range filter.Statuses {
 			args = append(args, status)
 		}
@@ -319,7 +317,7 @@ INSERT INTO runtime_port_claims (
 			formatOptionalTime(claim.ExpiresAt), formatOptionalTime(claim.LastBoundAt),
 			formatOptionalTime(claim.LastListenerCheckAt), formatOptionalTime(claim.LastListenerSeenAt),
 			formatOptionalTime(claim.FirstUnboundAt), claim.ConsecutiveListenerMisses, claim.ListenerStatus,
-			optionalIntValue(claim.ListenerPID), claim.ListenerProcessLabel)
+			sqliteutil.OptionalIntValue(claim.ListenerPID), claim.ListenerProcessLabel)
 		if err != nil {
 			if isUniqueConstraint(err) {
 				return ErrActiveClaimConflict
@@ -596,7 +594,7 @@ func (s *SQLiteStore) ListPortClaims(ctx context.Context, filter PortClaimFilter
 		args = append(args, filter.InstanceID)
 	}
 	if len(filter.Statuses) > 0 {
-		clauses = append(clauses, "status IN ("+placeholders(len(filter.Statuses))+")")
+		clauses = append(clauses, "status IN ("+sqliteutil.Placeholders(len(filter.Statuses))+")")
 		for _, status := range filter.Statuses {
 			args = append(args, status)
 		}
@@ -718,7 +716,7 @@ SET updated_at = ?, last_listener_check_at = ?, last_listener_seen_at = ?,
   listener_pid = ?, listener_process_label = ?
 WHERE claim_id = ?`,
 		formatTime(now), formatTime(checkedAt), formatOptionalTime(lastSeenAt),
-		formatOptionalTime(firstUnboundAt), misses, status, optionalIntValue(evidence.PID),
+		formatOptionalTime(firstUnboundAt), misses, status, sqliteutil.OptionalIntValue(evidence.PID),
 		evidence.ProcessLabel, claimID)
 	if err != nil {
 		return false, fmt.Errorf("update runtime port listener evidence: %w", err)
@@ -790,7 +788,7 @@ func (s *SQLiteStore) AddProcessRef(ctx context.Context, ref ProcessRef) (Proces
 INSERT INTO runtime_process_refs (
   ref_id, instance_id, pid, pgid, process_id, step, command, log_file, status, started_at, ended_at, host_boot_id
 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		ref.RefID, ref.InstanceID, optionalIntValue(ref.PID), optionalIntValue(ref.PGID),
+		ref.RefID, ref.InstanceID, sqliteutil.OptionalIntValue(ref.PID), sqliteutil.OptionalIntValue(ref.PGID),
 		ref.ProcessID, ref.Step, ref.Command, ref.LogFile, ref.Status,
 		formatTime(ref.StartedAt), formatOptionalTime(ref.EndedAt), ref.HostBootID)
 	if err != nil {
@@ -930,7 +928,7 @@ func (s *SQLiteStore) withRetryableTx(ctx context.Context, fn func(*sql.Tx) erro
 	delay := runtimeRegistryTxRetryBase
 	for attempt := 1; attempt <= runtimeRegistryTxRetryAttempts; attempt++ {
 		err = s.withTx(ctx, fn)
-		if err == nil || !isSQLiteLockContention(err) || attempt == runtimeRegistryTxRetryAttempts {
+		if err == nil || !sqliteutil.IsLockContention(err) || attempt == runtimeRegistryTxRetryAttempts {
 			return err
 		}
 		// Jitter the wait. Without it every loser of one collision sleeps the
@@ -949,18 +947,6 @@ func (s *SQLiteStore) withRetryableTx(ctx context.Context, fn func(*sql.Tx) erro
 		}
 	}
 	return err
-}
-
-func isSQLiteLockContention(err error) bool {
-	var sqliteErr *sqlite.Error
-	if errors.As(err, &sqliteErr) {
-		switch sqliteErr.Code() & 0xff {
-		case sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED:
-			return true
-		}
-	}
-	msg := strings.ToLower(err.Error())
-	return strings.Contains(msg, "database is locked") || strings.Contains(msg, "table in the database is locked")
 }
 
 // buildDSN opens the registry for writing.
@@ -1008,13 +994,6 @@ func newID(prefix string) string {
 	return prefix + "-" + hex.EncodeToString(b[:])
 }
 
-func placeholders(n int) string {
-	if n <= 0 {
-		return ""
-	}
-	return strings.TrimRight(strings.Repeat("?,", n), ",")
-}
-
 func isUniqueConstraint(err error) bool {
 	msg := err.Error()
 	return strings.Contains(msg, "constraint failed") || strings.Contains(msg, "UNIQUE constraint failed")
@@ -1029,26 +1008,9 @@ func normalizeListenerStatus(status string) string {
 	}
 }
 
-func optionalIntValue(v *int) any {
-	if v == nil {
-		return nil
-	}
-	return *v
-}
+func optionalInt64Value(v *int64) any { return sqliteutil.OptionalValue(v) }
 
-func optionalInt64Value(v *int64) any {
-	if v == nil {
-		return nil
-	}
-	return *v
-}
-
-func optionalBoolValue(v *bool) any {
-	if v == nil {
-		return nil
-	}
-	return *v
-}
+func optionalBoolValue(v *bool) any { return sqliteutil.OptionalValue(v) }
 
 func nullableString(v string) any {
 	if strings.TrimSpace(v) == "" {
@@ -1061,24 +1023,6 @@ var (
 	formatTime         = storagetime.FormatUTC
 	formatOptionalTime = storagetime.FormatOptionalUTC
 )
-
-func parseOptionalTime(v sql.NullString) (*time.Time, error) {
-	if !v.Valid || strings.TrimSpace(v.String) == "" {
-		return nil, nil
-	}
-	t, err := time.Parse(time.RFC3339Nano, v.String)
-	if err != nil {
-		return nil, err
-	}
-	return &t, nil
-}
-
-func parseRequiredTime(v string) (time.Time, error) {
-	if strings.TrimSpace(v) == "" {
-		return time.Time{}, nil
-	}
-	return time.Parse(time.RFC3339Nano, v)
-}
 
 func ptrInt(v sql.NullInt64) *int {
 	if !v.Valid {

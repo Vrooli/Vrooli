@@ -65,7 +65,6 @@ func (r *hostFactsReader) Read(ctx context.Context, class string) (json.RawMessa
 	if class == "" {
 		return nil, errors.New("host facts class is required")
 	}
-	now := r.now()
 	boot := ""
 	if r.BootID != nil {
 		boot = r.BootID()
@@ -77,7 +76,7 @@ func (r *hostFactsReader) Read(ctx context.Context, class string) (json.RawMessa
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	// Another local reader can hold the mutex longer than the cache TTL.
-	now = r.now()
+	now := r.now()
 	if entry, ok := r.load(class); ok && entry.Schema == hostFactsSchemaVersion && entry.BootID == boot && hostFactsFresh(entry.FetchedAt, now, ttl) {
 		return append([]byte(nil), entry.Value...), nil
 	}

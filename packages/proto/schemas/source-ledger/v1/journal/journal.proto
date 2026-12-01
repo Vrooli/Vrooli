@@ -3,6 +3,7 @@ package vrooli.source_ledger.v1.journal;
 
 import "google/protobuf/timestamp.proto";
 import "measures/v1/measures.proto";
+import "source-ledger/v1/shared/provenance.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/journal;journal_v1";
 
@@ -13,6 +14,8 @@ service JournalService {
   rpc ProcessClassificationRetries(ProcessClassificationRetriesRequest) returns (ProcessClassificationRetriesResponse);
   rpc ProcessEmbeddingRetries(ProcessEmbeddingRetriesRequest) returns (ProcessEmbeddingRetriesResponse);
   rpc CountEntries(CountEntriesRequest) returns (CountEntriesResponse);
+  rpc SetSourceTrust(SetSourceTrustRequest) returns (SetSourceTrustResponse);
+  rpc ListSourceTrust(ListSourceTrustRequest) returns (ListSourceTrustResponse);
   rpc ListClassificationNotices(ListClassificationNoticesRequest) returns (ListClassificationNoticesResponse);
 }
 message ListClassificationNoticesRequest {
@@ -68,6 +71,10 @@ message Entry {
   string kind = 10;
   string evidence = 11;
   string routing_hint = 12;
+  vrooli.source_ledger.v1.shared.SourceReference source = 13;
+  // Current corpus evidence policy for this observation.
+  vrooli.source_ledger.v1.shared.TrustState trust = 14;
+  vrooli.source_ledger.v1.shared.Submitter submitter = 15;
 }
 message AppendEntryRequest {
   string body = 1;
@@ -86,6 +93,7 @@ message AppendEntryRequest {
   optional string expected_latest_id = 12;
   string request_key = 13;
   string routing_hint = 14;
+  vrooli.source_ledger.v1.shared.SourceReference source = 15;
 }
 message AppendEntryResponse {
   Entry entry = 1;
@@ -98,6 +106,8 @@ message GetEntryRequest {
   // Resolve an imported entry by its immutable identity within the scope.
   // Exactly one of id, request_key, or import_provenance must be supplied.
   ImportProvenance import_provenance = 4;
+  // Requires corpus audit permission. Permits inspection of quarantined evidence.
+  bool audit = 5;
 }
 message GetEntryResponse {
   Entry entry = 1;
@@ -133,4 +143,27 @@ message ProcessEmbeddingRetriesResponse {
   int32 processed = 1;
   int32 deferred = 2;
   int32 already_resolved = 3;
+}
+
+message SetSourceTrustRequest {
+  string scope = 1;
+  vrooli.source_ledger.v1.shared.TrustTarget target = 2;
+  vrooli.source_ledger.v1.shared.TrustState state = 3;
+  string reason = 4;
+  // Required compare-and-set against the corpus trust revision. Fetch it
+  // with ListSourceTrust. Revision zero is valid for a new corpus.
+  optional int64 expected_revision = 5;
+}
+message SetSourceTrustResponse {
+  vrooli.source_ledger.v1.shared.TrustDecision decision = 1;
+  int32 invalidated_summaries = 2;
+}
+message ListSourceTrustRequest {
+  string scope = 1;
+  int64 after_revision = 2;
+  int32 limit = 3;
+}
+message ListSourceTrustResponse {
+  repeated vrooli.source_ledger.v1.shared.TrustDecision decisions = 1;
+  int64 revision = 2;
 }

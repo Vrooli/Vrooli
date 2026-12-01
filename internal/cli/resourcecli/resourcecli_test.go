@@ -116,3 +116,25 @@ func TestResourceNoReclaimCommandScope(t *testing.T) {
 		}
 	}
 }
+
+func TestResourceStartClaimReuseRequiresStrictAdmission(t *testing.T) {
+	for _, tc := range []struct {
+		args      []string
+		wantID    string
+		wantMin   int64
+		wantError bool
+	}{
+		{args: []string{"ollama", "--no-reclaim", "--capacity-claim-id", "claim-123", "--capacity-claim-min-bytes", "1024"}, wantID: "claim-123", wantMin: 1024},
+		{args: []string{"ollama", "--no-reclaim", "--capacity-claim-id", "claim-123"}, wantError: true},
+		{args: []string{"ollama", "--capacity-claim-id", "claim-123"}, wantError: true},
+		{args: []string{"ollama", "--capacity-claim-min-bytes", "1024"}, wantError: true},
+	} {
+		req, err := ParseControlRequest("start", tc.args)
+		if (err != nil) != tc.wantError || (err == nil && (req.CapacityClaimID != tc.wantID || req.CapacityClaimMinBytes != tc.wantMin)) {
+			t.Fatalf("parse %v = %+v, %v", tc.args, req, err)
+		}
+	}
+	if _, err := ParseControlRequest("restart", []string{"ollama", "--no-reclaim", "--capacity-claim-id", "claim-123"}); err == nil {
+		t.Fatal("accepted owner claim reuse on restart")
+	}
+}

@@ -285,6 +285,220 @@ func (ReplayArtifactRole) EnumDescriptor() ([]byte, []int) {
 	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{4}
 }
 
+type PeerReviewEvidenceKind int32
+
+const (
+	PeerReviewEvidenceKind_PEER_REVIEW_EVIDENCE_KIND_UNSPECIFIED       PeerReviewEvidenceKind = 0
+	PeerReviewEvidenceKind_PEER_REVIEW_EVIDENCE_KIND_MANUSCRIPT        PeerReviewEvidenceKind = 1
+	PeerReviewEvidenceKind_PEER_REVIEW_EVIDENCE_KIND_FORMAL_PROOF      PeerReviewEvidenceKind = 2
+	PeerReviewEvidenceKind_PEER_REVIEW_EVIDENCE_KIND_EXACT_COMPUTATION PeerReviewEvidenceKind = 3
+	PeerReviewEvidenceKind_PEER_REVIEW_EVIDENCE_KIND_SIMULATION        PeerReviewEvidenceKind = 4
+)
+
+// Enum value maps for PeerReviewEvidenceKind.
+var (
+	PeerReviewEvidenceKind_name = map[int32]string{
+		0: "PEER_REVIEW_EVIDENCE_KIND_UNSPECIFIED",
+		1: "PEER_REVIEW_EVIDENCE_KIND_MANUSCRIPT",
+		2: "PEER_REVIEW_EVIDENCE_KIND_FORMAL_PROOF",
+		3: "PEER_REVIEW_EVIDENCE_KIND_EXACT_COMPUTATION",
+		4: "PEER_REVIEW_EVIDENCE_KIND_SIMULATION",
+	}
+	PeerReviewEvidenceKind_value = map[string]int32{
+		"PEER_REVIEW_EVIDENCE_KIND_UNSPECIFIED":       0,
+		"PEER_REVIEW_EVIDENCE_KIND_MANUSCRIPT":        1,
+		"PEER_REVIEW_EVIDENCE_KIND_FORMAL_PROOF":      2,
+		"PEER_REVIEW_EVIDENCE_KIND_EXACT_COMPUTATION": 3,
+		"PEER_REVIEW_EVIDENCE_KIND_SIMULATION":        4,
+	}
+)
+
+func (x PeerReviewEvidenceKind) Enum() *PeerReviewEvidenceKind {
+	p := new(PeerReviewEvidenceKind)
+	*p = x
+	return p
+}
+
+func (x PeerReviewEvidenceKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PeerReviewEvidenceKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_math_research_v1_research_research_proto_enumTypes[5].Descriptor()
+}
+
+func (PeerReviewEvidenceKind) Type() protoreflect.EnumType {
+	return &file_math_research_v1_research_research_proto_enumTypes[5]
+}
+
+func (x PeerReviewEvidenceKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PeerReviewEvidenceKind.Descriptor instead.
+func (PeerReviewEvidenceKind) EnumDescriptor() ([]byte, []int) {
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{5}
+}
+
+type PeerReviewVerdict int32
+
+const (
+	PeerReviewVerdict_PEER_REVIEW_VERDICT_UNSPECIFIED      PeerReviewVerdict = 0
+	PeerReviewVerdict_PEER_REVIEW_VERDICT_ACCEPTED         PeerReviewVerdict = 1
+	PeerReviewVerdict_PEER_REVIEW_VERDICT_CHANGES_REQUIRED PeerReviewVerdict = 2
+	PeerReviewVerdict_PEER_REVIEW_VERDICT_INCONCLUSIVE     PeerReviewVerdict = 3
+)
+
+// Enum value maps for PeerReviewVerdict.
+var (
+	PeerReviewVerdict_name = map[int32]string{
+		0: "PEER_REVIEW_VERDICT_UNSPECIFIED",
+		1: "PEER_REVIEW_VERDICT_ACCEPTED",
+		2: "PEER_REVIEW_VERDICT_CHANGES_REQUIRED",
+		3: "PEER_REVIEW_VERDICT_INCONCLUSIVE",
+	}
+	PeerReviewVerdict_value = map[string]int32{
+		"PEER_REVIEW_VERDICT_UNSPECIFIED":      0,
+		"PEER_REVIEW_VERDICT_ACCEPTED":         1,
+		"PEER_REVIEW_VERDICT_CHANGES_REQUIRED": 2,
+		"PEER_REVIEW_VERDICT_INCONCLUSIVE":     3,
+	}
+)
+
+func (x PeerReviewVerdict) Enum() *PeerReviewVerdict {
+	p := new(PeerReviewVerdict)
+	*p = x
+	return p
+}
+
+func (x PeerReviewVerdict) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PeerReviewVerdict) Descriptor() protoreflect.EnumDescriptor {
+	return file_math_research_v1_research_research_proto_enumTypes[6].Descriptor()
+}
+
+func (PeerReviewVerdict) Type() protoreflect.EnumType {
+	return &file_math_research_v1_research_research_proto_enumTypes[6]
+}
+
+func (x PeerReviewVerdict) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PeerReviewVerdict.Descriptor instead.
+func (PeerReviewVerdict) EnumDescriptor() ([]byte, []int) {
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{6}
+}
+
+type PeerReviewFindingKind int32
+
+const (
+	PeerReviewFindingKind_PEER_REVIEW_FINDING_KIND_UNSPECIFIED     PeerReviewFindingKind = 0
+	PeerReviewFindingKind_PEER_REVIEW_FINDING_KIND_PRIOR_WORK      PeerReviewFindingKind = 1
+	PeerReviewFindingKind_PEER_REVIEW_FINDING_KIND_COVERAGE        PeerReviewFindingKind = 2
+	PeerReviewFindingKind_PEER_REVIEW_FINDING_KIND_CORRECTNESS     PeerReviewFindingKind = 3
+	PeerReviewFindingKind_PEER_REVIEW_FINDING_KIND_REPRODUCIBILITY PeerReviewFindingKind = 4
+	PeerReviewFindingKind_PEER_REVIEW_FINDING_KIND_EXPOSITION      PeerReviewFindingKind = 5
+)
+
+// Enum value maps for PeerReviewFindingKind.
+var (
+	PeerReviewFindingKind_name = map[int32]string{
+		0: "PEER_REVIEW_FINDING_KIND_UNSPECIFIED",
+		1: "PEER_REVIEW_FINDING_KIND_PRIOR_WORK",
+		2: "PEER_REVIEW_FINDING_KIND_COVERAGE",
+		3: "PEER_REVIEW_FINDING_KIND_CORRECTNESS",
+		4: "PEER_REVIEW_FINDING_KIND_REPRODUCIBILITY",
+		5: "PEER_REVIEW_FINDING_KIND_EXPOSITION",
+	}
+	PeerReviewFindingKind_value = map[string]int32{
+		"PEER_REVIEW_FINDING_KIND_UNSPECIFIED":     0,
+		"PEER_REVIEW_FINDING_KIND_PRIOR_WORK":      1,
+		"PEER_REVIEW_FINDING_KIND_COVERAGE":        2,
+		"PEER_REVIEW_FINDING_KIND_CORRECTNESS":     3,
+		"PEER_REVIEW_FINDING_KIND_REPRODUCIBILITY": 4,
+		"PEER_REVIEW_FINDING_KIND_EXPOSITION":      5,
+	}
+)
+
+func (x PeerReviewFindingKind) Enum() *PeerReviewFindingKind {
+	p := new(PeerReviewFindingKind)
+	*p = x
+	return p
+}
+
+func (x PeerReviewFindingKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PeerReviewFindingKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_math_research_v1_research_research_proto_enumTypes[7].Descriptor()
+}
+
+func (PeerReviewFindingKind) Type() protoreflect.EnumType {
+	return &file_math_research_v1_research_research_proto_enumTypes[7]
+}
+
+func (x PeerReviewFindingKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PeerReviewFindingKind.Descriptor instead.
+func (PeerReviewFindingKind) EnumDescriptor() ([]byte, []int) {
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{7}
+}
+
+type PeerReviewFindingResolution int32
+
+const (
+	PeerReviewFindingResolution_PEER_REVIEW_FINDING_RESOLUTION_UNSPECIFIED PeerReviewFindingResolution = 0
+	PeerReviewFindingResolution_PEER_REVIEW_FINDING_RESOLUTION_OPEN        PeerReviewFindingResolution = 1
+	PeerReviewFindingResolution_PEER_REVIEW_FINDING_RESOLUTION_RESOLVED    PeerReviewFindingResolution = 2
+)
+
+// Enum value maps for PeerReviewFindingResolution.
+var (
+	PeerReviewFindingResolution_name = map[int32]string{
+		0: "PEER_REVIEW_FINDING_RESOLUTION_UNSPECIFIED",
+		1: "PEER_REVIEW_FINDING_RESOLUTION_OPEN",
+		2: "PEER_REVIEW_FINDING_RESOLUTION_RESOLVED",
+	}
+	PeerReviewFindingResolution_value = map[string]int32{
+		"PEER_REVIEW_FINDING_RESOLUTION_UNSPECIFIED": 0,
+		"PEER_REVIEW_FINDING_RESOLUTION_OPEN":        1,
+		"PEER_REVIEW_FINDING_RESOLUTION_RESOLVED":    2,
+	}
+)
+
+func (x PeerReviewFindingResolution) Enum() *PeerReviewFindingResolution {
+	p := new(PeerReviewFindingResolution)
+	*p = x
+	return p
+}
+
+func (x PeerReviewFindingResolution) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PeerReviewFindingResolution) Descriptor() protoreflect.EnumDescriptor {
+	return file_math_research_v1_research_research_proto_enumTypes[8].Descriptor()
+}
+
+func (PeerReviewFindingResolution) Type() protoreflect.EnumType {
+	return &file_math_research_v1_research_research_proto_enumTypes[8]
+}
+
+func (x PeerReviewFindingResolution) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PeerReviewFindingResolution.Descriptor instead.
+func (PeerReviewFindingResolution) EnumDescriptor() ([]byte, []int) {
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{8}
+}
+
 // A problem records the local statement and exact Lean target supplied at registration.
 type Problem struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
@@ -956,9 +1170,9 @@ type CatalogSnapshot struct {
 	Sha256     string                 `protobuf:"bytes,2,opt,name=sha256,proto3" json:"sha256,omitempty"`
 	Source     *CatalogSource         `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
 	CapturedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=captured_at,json=capturedAt,proto3" json:"captured_at,omitempty"`
-	// Live Palomar advisory supplied only by PreviewCatalogEntry.
+	// Live Palomar advisory supplied by PreviewCatalogEntry and SearchCatalogPriority.
 	PriorityCheck *CatalogPriorityCheck `protobuf:"bytes,5,opt,name=priority_check,json=priorityCheck,proto3" json:"priority_check,omitempty"`
-	// Live GitHub advisory supplied only by PreviewCatalogEntry.
+	// Live GitHub advisory supplied by PreviewCatalogEntry and SearchCatalogPriority.
 	GithubPriorityCheck *CatalogPriorityCheck `protobuf:"bytes,6,opt,name=github_priority_check,json=githubPriorityCheck,proto3" json:"github_priority_check,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
@@ -1212,9 +1426,12 @@ type CatalogPriorityCandidate struct {
 	TheoremNames   []string               `protobuf:"bytes,7,rep,name=theorem_names,json=theoremNames,proto3" json:"theorem_names,omitempty"`
 	MatchedQueries []string               `protobuf:"bytes,8,rep,name=matched_queries,json=matchedQueries,proto3" json:"matched_queries,omitempty"`
 	// GitHub result kind, when applicable.
-	Kind          string `protobuf:"bytes,9,opt,name=kind,proto3" json:"kind,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Kind    string `protobuf:"bytes,9,opt,name=kind,proto3" json:"kind,omitempty"`
+	Version string `protobuf:"bytes,10,opt,name=version,proto3" json:"version,omitempty"`
+	// GitHub issue or pull request state, when available.
+	PublicationStatus string `protobuf:"bytes,11,opt,name=publication_status,json=publicationStatus,proto3" json:"publication_status,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *CatalogPriorityCandidate) Reset() {
@@ -1306,6 +1523,20 @@ func (x *CatalogPriorityCandidate) GetMatchedQueries() []string {
 func (x *CatalogPriorityCandidate) GetKind() string {
 	if x != nil {
 		return x.Kind
+	}
+	return ""
+}
+
+func (x *CatalogPriorityCandidate) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *CatalogPriorityCandidate) GetPublicationStatus() string {
+	if x != nil {
+		return x.PublicationStatus
 	}
 	return ""
 }
@@ -1759,8 +1990,10 @@ type PreviewCatalogEntryRequest struct {
 	AdditionalDefinitionIds []int32                `protobuf:"varint,3,rep,packed,name=additional_definition_ids,json=additionalDefinitionIds,proto3" json:"additional_definition_ids,omitempty"`
 	// Additional public theorem names or statement phrases to send to Palomar.
 	AdditionalPriorityQueries []string `protobuf:"bytes,4,rep,name=additional_priority_queries,json=additionalPriorityQueries,proto3" json:"additional_priority_queries,omitempty"`
-	unknownFields             protoimpl.UnknownFields
-	sizeCache                 protoimpl.SizeCache
+	// Read only current publisher metadata for a lightweight refresh.
+	SkipPriority  bool `protobuf:"varint,5,opt,name=skip_priority,json=skipPriority,proto3" json:"skip_priority,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PreviewCatalogEntryRequest) Reset() {
@@ -1819,6 +2052,13 @@ func (x *PreviewCatalogEntryRequest) GetAdditionalPriorityQueries() []string {
 		return x.AdditionalPriorityQueries
 	}
 	return nil
+}
+
+func (x *PreviewCatalogEntryRequest) GetSkipPriority() bool {
+	if x != nil {
+		return x.SkipPriority
+	}
+	return false
 }
 
 type PreviewCatalogEntryResponse struct {
@@ -2065,6 +2305,103 @@ func (x *GetCatalogSnapshotResponse) GetSnapshot() *CatalogSnapshot {
 	return nil
 }
 
+type SearchCatalogPriorityRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	SnapshotId string                 `protobuf:"bytes,1,opt,name=snapshot_id,json=snapshotId,proto3" json:"snapshot_id,omitempty"`
+	// Public phrases and pinned GitHub URLs. Never include draft text.
+	PublicQueries []string `protobuf:"bytes,2,rep,name=public_queries,json=publicQueries,proto3" json:"public_queries,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchCatalogPriorityRequest) Reset() {
+	*x = SearchCatalogPriorityRequest{}
+	mi := &file_math_research_v1_research_research_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchCatalogPriorityRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchCatalogPriorityRequest) ProtoMessage() {}
+
+func (x *SearchCatalogPriorityRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_math_research_v1_research_research_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchCatalogPriorityRequest.ProtoReflect.Descriptor instead.
+func (*SearchCatalogPriorityRequest) Descriptor() ([]byte, []int) {
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *SearchCatalogPriorityRequest) GetSnapshotId() string {
+	if x != nil {
+		return x.SnapshotId
+	}
+	return ""
+}
+
+func (x *SearchCatalogPriorityRequest) GetPublicQueries() []string {
+	if x != nil {
+		return x.PublicQueries
+	}
+	return nil
+}
+
+type SearchCatalogPriorityResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Snapshot      *CatalogSnapshot       `protobuf:"bytes,1,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchCatalogPriorityResponse) Reset() {
+	*x = SearchCatalogPriorityResponse{}
+	mi := &file_math_research_v1_research_research_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchCatalogPriorityResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchCatalogPriorityResponse) ProtoMessage() {}
+
+func (x *SearchCatalogPriorityResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_math_research_v1_research_research_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchCatalogPriorityResponse.ProtoReflect.Descriptor instead.
+func (*SearchCatalogPriorityResponse) Descriptor() ([]byte, []int) {
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *SearchCatalogPriorityResponse) GetSnapshot() *CatalogSnapshot {
+	if x != nil {
+		return x.Snapshot
+	}
+	return nil
+}
+
 // A reviewed target is one selected question within a saved catalog entry.
 type ReviewedClaimInput struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
@@ -2087,7 +2424,7 @@ type ReviewedClaimInput struct {
 
 func (x *ReviewedClaimInput) Reset() {
 	*x = ReviewedClaimInput{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[23]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2099,7 +2436,7 @@ func (x *ReviewedClaimInput) String() string {
 func (*ReviewedClaimInput) ProtoMessage() {}
 
 func (x *ReviewedClaimInput) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[23]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2112,7 +2449,7 @@ func (x *ReviewedClaimInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewedClaimInput.ProtoReflect.Descriptor instead.
 func (*ReviewedClaimInput) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{23}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ReviewedClaimInput) GetCatalogSnapshotId() string {
@@ -2202,13 +2539,20 @@ type PriorWorkObservation struct {
 	CheckedAt      *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=checked_at,json=checkedAt,proto3" json:"checked_at,omitempty"`
 	Notes          string                 `protobuf:"bytes,5,opt,name=notes,proto3" json:"notes,omitempty"`
 	EvidenceSha256 string                 `protobuf:"bytes,6,opt,name=evidence_sha256,json=evidenceSha256,proto3" json:"evidence_sha256,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Provider or primary_reference, when recorded from a discovery review.
+	Source             string `protobuf:"bytes,7,opt,name=source,proto3" json:"source,omitempty"`
+	SearchPacketSha256 string `protobuf:"bytes,8,opt,name=search_packet_sha256,json=searchPacketSha256,proto3" json:"search_packet_sha256,omitempty"`
+	// Candidate identity within the packet. Empty for provider coverage.
+	CandidateId string `protobuf:"bytes,9,opt,name=candidate_id,json=candidateId,proto3" json:"candidate_id,omitempty"`
+	// external, own_submission, or unknown. Empty for provider coverage.
+	Attribution   string `protobuf:"bytes,10,opt,name=attribution,proto3" json:"attribution,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PriorWorkObservation) Reset() {
 	*x = PriorWorkObservation{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[24]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2220,7 +2564,7 @@ func (x *PriorWorkObservation) String() string {
 func (*PriorWorkObservation) ProtoMessage() {}
 
 func (x *PriorWorkObservation) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[24]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2233,7 +2577,7 @@ func (x *PriorWorkObservation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PriorWorkObservation.ProtoReflect.Descriptor instead.
 func (*PriorWorkObservation) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{24}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *PriorWorkObservation) GetKind() PriorWorkKind {
@@ -2278,6 +2622,34 @@ func (x *PriorWorkObservation) GetEvidenceSha256() string {
 	return ""
 }
 
+func (x *PriorWorkObservation) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *PriorWorkObservation) GetSearchPacketSha256() string {
+	if x != nil {
+		return x.SearchPacketSha256
+	}
+	return ""
+}
+
+func (x *PriorWorkObservation) GetCandidateId() string {
+	if x != nil {
+		return x.CandidateId
+	}
+	return ""
+}
+
+func (x *PriorWorkObservation) GetAttribution() string {
+	if x != nil {
+		return x.Attribution
+	}
+	return ""
+}
+
 type ReviewedClaim struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ClaimId       string                 `protobuf:"bytes,1,opt,name=claim_id,json=claimId,proto3" json:"claim_id,omitempty"`
@@ -2289,7 +2661,7 @@ type ReviewedClaim struct {
 
 func (x *ReviewedClaim) Reset() {
 	*x = ReviewedClaim{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[25]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2301,7 +2673,7 @@ func (x *ReviewedClaim) String() string {
 func (*ReviewedClaim) ProtoMessage() {}
 
 func (x *ReviewedClaim) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[25]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2314,7 +2686,7 @@ func (x *ReviewedClaim) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewedClaim.ProtoReflect.Descriptor instead.
 func (*ReviewedClaim) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{25}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ReviewedClaim) GetClaimId() string {
@@ -2349,7 +2721,7 @@ type ReplayArtifact struct {
 
 func (x *ReplayArtifact) Reset() {
 	*x = ReplayArtifact{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[26]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2361,7 +2733,7 @@ func (x *ReplayArtifact) String() string {
 func (*ReplayArtifact) ProtoMessage() {}
 
 func (x *ReplayArtifact) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[26]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2374,7 +2746,7 @@ func (x *ReplayArtifact) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplayArtifact.ProtoReflect.Descriptor instead.
 func (*ReplayArtifact) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{26}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ReplayArtifact) GetRole() ReplayArtifactRole {
@@ -2419,7 +2791,7 @@ type ResearchReplayInput struct {
 
 func (x *ResearchReplayInput) Reset() {
 	*x = ResearchReplayInput{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[27]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2431,7 +2803,7 @@ func (x *ResearchReplayInput) String() string {
 func (*ResearchReplayInput) ProtoMessage() {}
 
 func (x *ResearchReplayInput) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[27]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2444,7 +2816,7 @@ func (x *ResearchReplayInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResearchReplayInput.ProtoReflect.Descriptor instead.
 func (*ResearchReplayInput) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{27}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ResearchReplayInput) GetClaimId() string {
@@ -2542,7 +2914,7 @@ type ResearchReplay struct {
 
 func (x *ResearchReplay) Reset() {
 	*x = ResearchReplay{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[28]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2554,7 +2926,7 @@ func (x *ResearchReplay) String() string {
 func (*ResearchReplay) ProtoMessage() {}
 
 func (x *ResearchReplay) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[28]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2567,7 +2939,7 @@ func (x *ResearchReplay) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResearchReplay.ProtoReflect.Descriptor instead.
 func (*ResearchReplay) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{28}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ResearchReplay) GetReplayId() string {
@@ -2600,7 +2972,7 @@ type RecordReviewedClaimRequest struct {
 
 func (x *RecordReviewedClaimRequest) Reset() {
 	*x = RecordReviewedClaimRequest{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[29]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2612,7 +2984,7 @@ func (x *RecordReviewedClaimRequest) String() string {
 func (*RecordReviewedClaimRequest) ProtoMessage() {}
 
 func (x *RecordReviewedClaimRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[29]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2625,7 +2997,7 @@ func (x *RecordReviewedClaimRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordReviewedClaimRequest.ProtoReflect.Descriptor instead.
 func (*RecordReviewedClaimRequest) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{29}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *RecordReviewedClaimRequest) GetInput() *ReviewedClaimInput {
@@ -2644,7 +3016,7 @@ type RecordReviewedClaimResponse struct {
 
 func (x *RecordReviewedClaimResponse) Reset() {
 	*x = RecordReviewedClaimResponse{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[30]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2656,7 +3028,7 @@ func (x *RecordReviewedClaimResponse) String() string {
 func (*RecordReviewedClaimResponse) ProtoMessage() {}
 
 func (x *RecordReviewedClaimResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[30]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2669,7 +3041,7 @@ func (x *RecordReviewedClaimResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordReviewedClaimResponse.ProtoReflect.Descriptor instead.
 func (*RecordReviewedClaimResponse) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{30}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *RecordReviewedClaimResponse) GetClaim() *ReviewedClaim {
@@ -2689,7 +3061,7 @@ type GetReviewedClaimRequest struct {
 
 func (x *GetReviewedClaimRequest) Reset() {
 	*x = GetReviewedClaimRequest{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[31]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2701,7 +3073,7 @@ func (x *GetReviewedClaimRequest) String() string {
 func (*GetReviewedClaimRequest) ProtoMessage() {}
 
 func (x *GetReviewedClaimRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[31]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2714,7 +3086,7 @@ func (x *GetReviewedClaimRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReviewedClaimRequest.ProtoReflect.Descriptor instead.
 func (*GetReviewedClaimRequest) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{31}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *GetReviewedClaimRequest) GetClaimId() string {
@@ -2742,7 +3114,7 @@ type GetReviewedClaimResponse struct {
 
 func (x *GetReviewedClaimResponse) Reset() {
 	*x = GetReviewedClaimResponse{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[32]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2754,7 +3126,7 @@ func (x *GetReviewedClaimResponse) String() string {
 func (*GetReviewedClaimResponse) ProtoMessage() {}
 
 func (x *GetReviewedClaimResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[32]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2767,7 +3139,7 @@ func (x *GetReviewedClaimResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReviewedClaimResponse.ProtoReflect.Descriptor instead.
 func (*GetReviewedClaimResponse) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{32}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *GetReviewedClaimResponse) GetClaim() *ReviewedClaim {
@@ -2801,7 +3173,7 @@ type ListReviewedClaimsRequest struct {
 
 func (x *ListReviewedClaimsRequest) Reset() {
 	*x = ListReviewedClaimsRequest{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[33]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2813,7 +3185,7 @@ func (x *ListReviewedClaimsRequest) String() string {
 func (*ListReviewedClaimsRequest) ProtoMessage() {}
 
 func (x *ListReviewedClaimsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[33]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2826,7 +3198,7 @@ func (x *ListReviewedClaimsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReviewedClaimsRequest.ProtoReflect.Descriptor instead.
 func (*ListReviewedClaimsRequest) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{33}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ListReviewedClaimsRequest) GetCatalogSnapshotId() string {
@@ -2853,7 +3225,7 @@ type ListReviewedClaimsResponse struct {
 
 func (x *ListReviewedClaimsResponse) Reset() {
 	*x = ListReviewedClaimsResponse{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[34]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2865,7 +3237,7 @@ func (x *ListReviewedClaimsResponse) String() string {
 func (*ListReviewedClaimsResponse) ProtoMessage() {}
 
 func (x *ListReviewedClaimsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[34]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2878,7 +3250,7 @@ func (x *ListReviewedClaimsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReviewedClaimsResponse.ProtoReflect.Descriptor instead.
 func (*ListReviewedClaimsResponse) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{34}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ListReviewedClaimsResponse) GetClaims() []*ReviewedClaim {
@@ -2904,7 +3276,7 @@ type RecordResearchReplayRequest struct {
 
 func (x *RecordResearchReplayRequest) Reset() {
 	*x = RecordResearchReplayRequest{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[35]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2916,7 +3288,7 @@ func (x *RecordResearchReplayRequest) String() string {
 func (*RecordResearchReplayRequest) ProtoMessage() {}
 
 func (x *RecordResearchReplayRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[35]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2929,7 +3301,7 @@ func (x *RecordResearchReplayRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordResearchReplayRequest.ProtoReflect.Descriptor instead.
 func (*RecordResearchReplayRequest) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{35}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *RecordResearchReplayRequest) GetInput() *ResearchReplayInput {
@@ -2948,7 +3320,7 @@ type RecordResearchReplayResponse struct {
 
 func (x *RecordResearchReplayResponse) Reset() {
 	*x = RecordResearchReplayResponse{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[36]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2960,7 +3332,7 @@ func (x *RecordResearchReplayResponse) String() string {
 func (*RecordResearchReplayResponse) ProtoMessage() {}
 
 func (x *RecordResearchReplayResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[36]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2973,12 +3345,562 @@ func (x *RecordResearchReplayResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordResearchReplayResponse.ProtoReflect.Descriptor instead.
 func (*RecordResearchReplayResponse) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{36}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *RecordResearchReplayResponse) GetReplay() *ResearchReplay {
 	if x != nil {
 		return x.Replay
+	}
+	return nil
+}
+
+type PeerReviewFinding struct {
+	state           protoimpl.MessageState      `protogen:"open.v1"`
+	Kind            PeerReviewFindingKind       `protobuf:"varint,1,opt,name=kind,proto3,enum=vrooli.math_research.v1.research.PeerReviewFindingKind" json:"kind,omitempty"`
+	Description     string                      `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	Resolution      PeerReviewFindingResolution `protobuf:"varint,3,opt,name=resolution,proto3,enum=vrooli.math_research.v1.research.PeerReviewFindingResolution" json:"resolution,omitempty"`
+	ResolutionNotes string                      `protobuf:"bytes,4,opt,name=resolution_notes,json=resolutionNotes,proto3" json:"resolution_notes,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *PeerReviewFinding) Reset() {
+	*x = PeerReviewFinding{}
+	mi := &file_math_research_v1_research_research_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PeerReviewFinding) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PeerReviewFinding) ProtoMessage() {}
+
+func (x *PeerReviewFinding) ProtoReflect() protoreflect.Message {
+	mi := &file_math_research_v1_research_research_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PeerReviewFinding.ProtoReflect.Descriptor instead.
+func (*PeerReviewFinding) Descriptor() ([]byte, []int) {
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *PeerReviewFinding) GetKind() PeerReviewFindingKind {
+	if x != nil {
+		return x.Kind
+	}
+	return PeerReviewFindingKind_PEER_REVIEW_FINDING_KIND_UNSPECIFIED
+}
+
+func (x *PeerReviewFinding) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *PeerReviewFinding) GetResolution() PeerReviewFindingResolution {
+	if x != nil {
+		return x.Resolution
+	}
+	return PeerReviewFindingResolution_PEER_REVIEW_FINDING_RESOLUTION_UNSPECIFIED
+}
+
+func (x *PeerReviewFinding) GetResolutionNotes() string {
+	if x != nil {
+		return x.ResolutionNotes
+	}
+	return ""
+}
+
+// An independent review of one evidence kind for one exact target and draft revision.
+type PeerReviewInput struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	ClaimId        string                 `protobuf:"bytes,1,opt,name=claim_id,json=claimId,proto3" json:"claim_id,omitempty"`
+	TargetSha256   string                 `protobuf:"bytes,2,opt,name=target_sha256,json=targetSha256,proto3" json:"target_sha256,omitempty"`
+	DraftSha256    string                 `protobuf:"bytes,3,opt,name=draft_sha256,json=draftSha256,proto3" json:"draft_sha256,omitempty"`
+	Author         string                 `protobuf:"bytes,4,opt,name=author,proto3" json:"author,omitempty"`
+	Reviewer       string                 `protobuf:"bytes,5,opt,name=reviewer,proto3" json:"reviewer,omitempty"`
+	EvidenceKind   PeerReviewEvidenceKind `protobuf:"varint,6,opt,name=evidence_kind,json=evidenceKind,proto3,enum=vrooli.math_research.v1.research.PeerReviewEvidenceKind" json:"evidence_kind,omitempty"`
+	ReviewedScope  string                 `protobuf:"bytes,7,opt,name=reviewed_scope,json=reviewedScope,proto3" json:"reviewed_scope,omitempty"`
+	CoverageLimits string                 `protobuf:"bytes,8,opt,name=coverage_limits,json=coverageLimits,proto3" json:"coverage_limits,omitempty"`
+	Verdict        PeerReviewVerdict      `protobuf:"varint,9,opt,name=verdict,proto3,enum=vrooli.math_research.v1.research.PeerReviewVerdict" json:"verdict,omitempty"`
+	Findings       []*PeerReviewFinding   `protobuf:"bytes,10,rep,name=findings,proto3" json:"findings,omitempty"`
+	// Optional prior review by the same reviewer for the same exact pins and kind.
+	SupersedesReviewId string `protobuf:"bytes,11,opt,name=supersedes_review_id,json=supersedesReviewId,proto3" json:"supersedes_review_id,omitempty"`
+	// Optional recorded replay considered by the reviewer. Its outcome has its own scope.
+	ReplayId      string `protobuf:"bytes,12,opt,name=replay_id,json=replayId,proto3" json:"replay_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PeerReviewInput) Reset() {
+	*x = PeerReviewInput{}
+	mi := &file_math_research_v1_research_research_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PeerReviewInput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PeerReviewInput) ProtoMessage() {}
+
+func (x *PeerReviewInput) ProtoReflect() protoreflect.Message {
+	mi := &file_math_research_v1_research_research_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PeerReviewInput.ProtoReflect.Descriptor instead.
+func (*PeerReviewInput) Descriptor() ([]byte, []int) {
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *PeerReviewInput) GetClaimId() string {
+	if x != nil {
+		return x.ClaimId
+	}
+	return ""
+}
+
+func (x *PeerReviewInput) GetTargetSha256() string {
+	if x != nil {
+		return x.TargetSha256
+	}
+	return ""
+}
+
+func (x *PeerReviewInput) GetDraftSha256() string {
+	if x != nil {
+		return x.DraftSha256
+	}
+	return ""
+}
+
+func (x *PeerReviewInput) GetAuthor() string {
+	if x != nil {
+		return x.Author
+	}
+	return ""
+}
+
+func (x *PeerReviewInput) GetReviewer() string {
+	if x != nil {
+		return x.Reviewer
+	}
+	return ""
+}
+
+func (x *PeerReviewInput) GetEvidenceKind() PeerReviewEvidenceKind {
+	if x != nil {
+		return x.EvidenceKind
+	}
+	return PeerReviewEvidenceKind_PEER_REVIEW_EVIDENCE_KIND_UNSPECIFIED
+}
+
+func (x *PeerReviewInput) GetReviewedScope() string {
+	if x != nil {
+		return x.ReviewedScope
+	}
+	return ""
+}
+
+func (x *PeerReviewInput) GetCoverageLimits() string {
+	if x != nil {
+		return x.CoverageLimits
+	}
+	return ""
+}
+
+func (x *PeerReviewInput) GetVerdict() PeerReviewVerdict {
+	if x != nil {
+		return x.Verdict
+	}
+	return PeerReviewVerdict_PEER_REVIEW_VERDICT_UNSPECIFIED
+}
+
+func (x *PeerReviewInput) GetFindings() []*PeerReviewFinding {
+	if x != nil {
+		return x.Findings
+	}
+	return nil
+}
+
+func (x *PeerReviewInput) GetSupersedesReviewId() string {
+	if x != nil {
+		return x.SupersedesReviewId
+	}
+	return ""
+}
+
+func (x *PeerReviewInput) GetReplayId() string {
+	if x != nil {
+		return x.ReplayId
+	}
+	return ""
+}
+
+type PeerReview struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	ReviewId   string                 `protobuf:"bytes,1,opt,name=review_id,json=reviewId,proto3" json:"review_id,omitempty"`
+	Input      *PeerReviewInput       `protobuf:"bytes,2,opt,name=input,proto3" json:"input,omitempty"`
+	RecordedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=recorded_at,json=recordedAt,proto3" json:"recorded_at,omitempty"`
+	// False when a subsequent review explicitly supersedes this record.
+	Current       bool `protobuf:"varint,4,opt,name=current,proto3" json:"current,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PeerReview) Reset() {
+	*x = PeerReview{}
+	mi := &file_math_research_v1_research_research_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PeerReview) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PeerReview) ProtoMessage() {}
+
+func (x *PeerReview) ProtoReflect() protoreflect.Message {
+	mi := &file_math_research_v1_research_research_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PeerReview.ProtoReflect.Descriptor instead.
+func (*PeerReview) Descriptor() ([]byte, []int) {
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *PeerReview) GetReviewId() string {
+	if x != nil {
+		return x.ReviewId
+	}
+	return ""
+}
+
+func (x *PeerReview) GetInput() *PeerReviewInput {
+	if x != nil {
+		return x.Input
+	}
+	return nil
+}
+
+func (x *PeerReview) GetRecordedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RecordedAt
+	}
+	return nil
+}
+
+func (x *PeerReview) GetCurrent() bool {
+	if x != nil {
+		return x.Current
+	}
+	return false
+}
+
+type PeerReviewDisposition struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EvidenceKind  PeerReviewEvidenceKind `protobuf:"varint,1,opt,name=evidence_kind,json=evidenceKind,proto3,enum=vrooli.math_research.v1.research.PeerReviewEvidenceKind" json:"evidence_kind,omitempty"`
+	Verdict       PeerReviewVerdict      `protobuf:"varint,2,opt,name=verdict,proto3,enum=vrooli.math_research.v1.research.PeerReviewVerdict" json:"verdict,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PeerReviewDisposition) Reset() {
+	*x = PeerReviewDisposition{}
+	mi := &file_math_research_v1_research_research_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PeerReviewDisposition) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PeerReviewDisposition) ProtoMessage() {}
+
+func (x *PeerReviewDisposition) ProtoReflect() protoreflect.Message {
+	mi := &file_math_research_v1_research_research_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PeerReviewDisposition.ProtoReflect.Descriptor instead.
+func (*PeerReviewDisposition) Descriptor() ([]byte, []int) {
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *PeerReviewDisposition) GetEvidenceKind() PeerReviewEvidenceKind {
+	if x != nil {
+		return x.EvidenceKind
+	}
+	return PeerReviewEvidenceKind_PEER_REVIEW_EVIDENCE_KIND_UNSPECIFIED
+}
+
+func (x *PeerReviewDisposition) GetVerdict() PeerReviewVerdict {
+	if x != nil {
+		return x.Verdict
+	}
+	return PeerReviewVerdict_PEER_REVIEW_VERDICT_UNSPECIFIED
+}
+
+type RecordPeerReviewRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Input         *PeerReviewInput       `protobuf:"bytes,1,opt,name=input,proto3" json:"input,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordPeerReviewRequest) Reset() {
+	*x = RecordPeerReviewRequest{}
+	mi := &file_math_research_v1_research_research_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordPeerReviewRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordPeerReviewRequest) ProtoMessage() {}
+
+func (x *RecordPeerReviewRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_math_research_v1_research_research_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordPeerReviewRequest.ProtoReflect.Descriptor instead.
+func (*RecordPeerReviewRequest) Descriptor() ([]byte, []int) {
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *RecordPeerReviewRequest) GetInput() *PeerReviewInput {
+	if x != nil {
+		return x.Input
+	}
+	return nil
+}
+
+type RecordPeerReviewResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Review        *PeerReview            `protobuf:"bytes,1,opt,name=review,proto3" json:"review,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordPeerReviewResponse) Reset() {
+	*x = RecordPeerReviewResponse{}
+	mi := &file_math_research_v1_research_research_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordPeerReviewResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordPeerReviewResponse) ProtoMessage() {}
+
+func (x *RecordPeerReviewResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_math_research_v1_research_research_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordPeerReviewResponse.ProtoReflect.Descriptor instead.
+func (*RecordPeerReviewResponse) Descriptor() ([]byte, []int) {
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *RecordPeerReviewResponse) GetReview() *PeerReview {
+	if x != nil {
+		return x.Review
+	}
+	return nil
+}
+
+type GetPeerReviewsRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	ClaimId string                 `protobuf:"bytes,1,opt,name=claim_id,json=claimId,proto3" json:"claim_id,omitempty"`
+	// Set both digests to read one exact revision, or leave both empty for history.
+	TargetSha256  string `protobuf:"bytes,2,opt,name=target_sha256,json=targetSha256,proto3" json:"target_sha256,omitempty"`
+	DraftSha256   string `protobuf:"bytes,3,opt,name=draft_sha256,json=draftSha256,proto3" json:"draft_sha256,omitempty"`
+	AfterReviewId string `protobuf:"bytes,4,opt,name=after_review_id,json=afterReviewId,proto3" json:"after_review_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPeerReviewsRequest) Reset() {
+	*x = GetPeerReviewsRequest{}
+	mi := &file_math_research_v1_research_research_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPeerReviewsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPeerReviewsRequest) ProtoMessage() {}
+
+func (x *GetPeerReviewsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_math_research_v1_research_research_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPeerReviewsRequest.ProtoReflect.Descriptor instead.
+func (*GetPeerReviewsRequest) Descriptor() ([]byte, []int) {
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *GetPeerReviewsRequest) GetClaimId() string {
+	if x != nil {
+		return x.ClaimId
+	}
+	return ""
+}
+
+func (x *GetPeerReviewsRequest) GetTargetSha256() string {
+	if x != nil {
+		return x.TargetSha256
+	}
+	return ""
+}
+
+func (x *GetPeerReviewsRequest) GetDraftSha256() string {
+	if x != nil {
+		return x.DraftSha256
+	}
+	return ""
+}
+
+func (x *GetPeerReviewsRequest) GetAfterReviewId() string {
+	if x != nil {
+		return x.AfterReviewId
+	}
+	return ""
+}
+
+type GetPeerReviewsResponse struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Claim             *ReviewedClaim         `protobuf:"bytes,1,opt,name=claim,proto3" json:"claim,omitempty"`
+	Reviews           []*PeerReview          `protobuf:"bytes,2,rep,name=reviews,proto3" json:"reviews,omitempty"`
+	NextAfterReviewId string                 `protobuf:"bytes,3,opt,name=next_after_review_id,json=nextAfterReviewId,proto3" json:"next_after_review_id,omitempty"`
+	// Computed from all current reviews for an exact revision, independent of pagination.
+	Dispositions  []*PeerReviewDisposition `protobuf:"bytes,4,rep,name=dispositions,proto3" json:"dispositions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPeerReviewsResponse) Reset() {
+	*x = GetPeerReviewsResponse{}
+	mi := &file_math_research_v1_research_research_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPeerReviewsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPeerReviewsResponse) ProtoMessage() {}
+
+func (x *GetPeerReviewsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_math_research_v1_research_research_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPeerReviewsResponse.ProtoReflect.Descriptor instead.
+func (*GetPeerReviewsResponse) Descriptor() ([]byte, []int) {
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *GetPeerReviewsResponse) GetClaim() *ReviewedClaim {
+	if x != nil {
+		return x.Claim
+	}
+	return nil
+}
+
+func (x *GetPeerReviewsResponse) GetReviews() []*PeerReview {
+	if x != nil {
+		return x.Reviews
+	}
+	return nil
+}
+
+func (x *GetPeerReviewsResponse) GetNextAfterReviewId() string {
+	if x != nil {
+		return x.NextAfterReviewId
+	}
+	return ""
+}
+
+func (x *GetPeerReviewsResponse) GetDispositions() []*PeerReviewDisposition {
+	if x != nil {
+		return x.Dispositions
 	}
 	return nil
 }
@@ -2997,7 +3919,7 @@ type RecordStatementReviewRequest struct {
 
 func (x *RecordStatementReviewRequest) Reset() {
 	*x = RecordStatementReviewRequest{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[37]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3009,7 +3931,7 @@ func (x *RecordStatementReviewRequest) String() string {
 func (*RecordStatementReviewRequest) ProtoMessage() {}
 
 func (x *RecordStatementReviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[37]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3022,7 +3944,7 @@ func (x *RecordStatementReviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordStatementReviewRequest.ProtoReflect.Descriptor instead.
 func (*RecordStatementReviewRequest) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{37}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *RecordStatementReviewRequest) GetProblemId() string {
@@ -3076,7 +3998,7 @@ type RecordStatementReviewResponse struct {
 
 func (x *RecordStatementReviewResponse) Reset() {
 	*x = RecordStatementReviewResponse{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[38]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3088,7 +4010,7 @@ func (x *RecordStatementReviewResponse) String() string {
 func (*RecordStatementReviewResponse) ProtoMessage() {}
 
 func (x *RecordStatementReviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[38]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3101,7 +4023,7 @@ func (x *RecordStatementReviewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordStatementReviewResponse.ProtoReflect.Descriptor instead.
 func (*RecordStatementReviewResponse) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{38}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *RecordStatementReviewResponse) GetReview() *StatementReview {
@@ -3121,7 +4043,7 @@ type CheckProofRequest struct {
 
 func (x *CheckProofRequest) Reset() {
 	*x = CheckProofRequest{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[39]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3133,7 +4055,7 @@ func (x *CheckProofRequest) String() string {
 func (*CheckProofRequest) ProtoMessage() {}
 
 func (x *CheckProofRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[39]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3146,7 +4068,7 @@ func (x *CheckProofRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckProofRequest.ProtoReflect.Descriptor instead.
 func (*CheckProofRequest) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{39}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *CheckProofRequest) GetProblemId() string {
@@ -3172,7 +4094,7 @@ type CheckProofResponse struct {
 
 func (x *CheckProofResponse) Reset() {
 	*x = CheckProofResponse{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[40]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3184,7 +4106,7 @@ func (x *CheckProofResponse) String() string {
 func (*CheckProofResponse) ProtoMessage() {}
 
 func (x *CheckProofResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[40]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3197,7 +4119,7 @@ func (x *CheckProofResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckProofResponse.ProtoReflect.Descriptor instead.
 func (*CheckProofResponse) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{40}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *CheckProofResponse) GetReceipt() *ProofReceipt {
@@ -3217,7 +4139,7 @@ type ReplayProofRequest struct {
 
 func (x *ReplayProofRequest) Reset() {
 	*x = ReplayProofRequest{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[41]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3229,7 +4151,7 @@ func (x *ReplayProofRequest) String() string {
 func (*ReplayProofRequest) ProtoMessage() {}
 
 func (x *ReplayProofRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[41]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3242,7 +4164,7 @@ func (x *ReplayProofRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplayProofRequest.ProtoReflect.Descriptor instead.
 func (*ReplayProofRequest) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{41}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ReplayProofRequest) GetProblemId() string {
@@ -3268,7 +4190,7 @@ type ReplayProofResponse struct {
 
 func (x *ReplayProofResponse) Reset() {
 	*x = ReplayProofResponse{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[42]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3280,7 +4202,7 @@ func (x *ReplayProofResponse) String() string {
 func (*ReplayProofResponse) ProtoMessage() {}
 
 func (x *ReplayProofResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[42]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3293,7 +4215,7 @@ func (x *ReplayProofResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplayProofResponse.ProtoReflect.Descriptor instead.
 func (*ReplayProofResponse) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{42}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ReplayProofResponse) GetReceipt() *ProofReceipt {
@@ -3314,7 +4236,7 @@ type ExportProofRequest struct {
 
 func (x *ExportProofRequest) Reset() {
 	*x = ExportProofRequest{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[43]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3326,7 +4248,7 @@ func (x *ExportProofRequest) String() string {
 func (*ExportProofRequest) ProtoMessage() {}
 
 func (x *ExportProofRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[43]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3339,7 +4261,7 @@ func (x *ExportProofRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportProofRequest.ProtoReflect.Descriptor instead.
 func (*ExportProofRequest) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{43}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ExportProofRequest) GetProblemId() string {
@@ -3373,7 +4295,7 @@ type ExportProofResponse struct {
 
 func (x *ExportProofResponse) Reset() {
 	*x = ExportProofResponse{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[44]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3385,7 +4307,7 @@ func (x *ExportProofResponse) String() string {
 func (*ExportProofResponse) ProtoMessage() {}
 
 func (x *ExportProofResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[44]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3398,7 +4320,7 @@ func (x *ExportProofResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportProofResponse.ProtoReflect.Descriptor instead.
 func (*ExportProofResponse) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{44}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *ExportProofResponse) GetBundle() []byte {
@@ -3424,7 +4346,7 @@ type ReplayExportRequest struct {
 
 func (x *ReplayExportRequest) Reset() {
 	*x = ReplayExportRequest{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[45]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3436,7 +4358,7 @@ func (x *ReplayExportRequest) String() string {
 func (*ReplayExportRequest) ProtoMessage() {}
 
 func (x *ReplayExportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[45]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3449,7 +4371,7 @@ func (x *ReplayExportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplayExportRequest.ProtoReflect.Descriptor instead.
 func (*ReplayExportRequest) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{45}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ReplayExportRequest) GetBundle() []byte {
@@ -3468,7 +4390,7 @@ type ReplayExportResponse struct {
 
 func (x *ReplayExportResponse) Reset() {
 	*x = ReplayExportResponse{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[46]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3480,7 +4402,7 @@ func (x *ReplayExportResponse) String() string {
 func (*ReplayExportResponse) ProtoMessage() {}
 
 func (x *ReplayExportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[46]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3493,7 +4415,7 @@ func (x *ReplayExportResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplayExportResponse.ProtoReflect.Descriptor instead.
 func (*ReplayExportResponse) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{46}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ReplayExportResponse) GetReceipt() *ProofReceipt {
@@ -3517,7 +4439,7 @@ type ProofProvenanceEvent struct {
 
 func (x *ProofProvenanceEvent) Reset() {
 	*x = ProofProvenanceEvent{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[47]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3529,7 +4451,7 @@ func (x *ProofProvenanceEvent) String() string {
 func (*ProofProvenanceEvent) ProtoMessage() {}
 
 func (x *ProofProvenanceEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[47]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3542,7 +4464,7 @@ func (x *ProofProvenanceEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProofProvenanceEvent.ProtoReflect.Descriptor instead.
 func (*ProofProvenanceEvent) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{47}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *ProofProvenanceEvent) GetProblemId() string {
@@ -3600,7 +4522,7 @@ type RecordProofProvenanceRequest struct {
 
 func (x *RecordProofProvenanceRequest) Reset() {
 	*x = RecordProofProvenanceRequest{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[48]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3612,7 +4534,7 @@ func (x *RecordProofProvenanceRequest) String() string {
 func (*RecordProofProvenanceRequest) ProtoMessage() {}
 
 func (x *RecordProofProvenanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[48]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3625,7 +4547,7 @@ func (x *RecordProofProvenanceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordProofProvenanceRequest.ProtoReflect.Descriptor instead.
 func (*RecordProofProvenanceRequest) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{48}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *RecordProofProvenanceRequest) GetProblemId() string {
@@ -3672,7 +4594,7 @@ type RecordProofProvenanceResponse struct {
 
 func (x *RecordProofProvenanceResponse) Reset() {
 	*x = RecordProofProvenanceResponse{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[49]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3684,7 +4606,7 @@ func (x *RecordProofProvenanceResponse) String() string {
 func (*RecordProofProvenanceResponse) ProtoMessage() {}
 
 func (x *RecordProofProvenanceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[49]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3697,7 +4619,7 @@ func (x *RecordProofProvenanceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordProofProvenanceResponse.ProtoReflect.Descriptor instead.
 func (*RecordProofProvenanceResponse) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{49}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *RecordProofProvenanceResponse) GetEvent() *ProofProvenanceEvent {
@@ -3717,7 +4639,7 @@ type GetProofStatusRequest struct {
 
 func (x *GetProofStatusRequest) Reset() {
 	*x = GetProofStatusRequest{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[50]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3729,7 +4651,7 @@ func (x *GetProofStatusRequest) String() string {
 func (*GetProofStatusRequest) ProtoMessage() {}
 
 func (x *GetProofStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[50]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3742,7 +4664,7 @@ func (x *GetProofStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProofStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetProofStatusRequest) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{50}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *GetProofStatusRequest) GetProblemId() string {
@@ -3770,7 +4692,7 @@ type GetProofStatusResponse struct {
 
 func (x *GetProofStatusResponse) Reset() {
 	*x = GetProofStatusResponse{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[51]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3782,7 +4704,7 @@ func (x *GetProofStatusResponse) String() string {
 func (*GetProofStatusResponse) ProtoMessage() {}
 
 func (x *GetProofStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[51]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3795,7 +4717,7 @@ func (x *GetProofStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProofStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetProofStatusResponse) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{51}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *GetProofStatusResponse) GetReceipt() *ProofReceipt {
@@ -3830,7 +4752,7 @@ type PrepareAttemptRequest struct {
 
 func (x *PrepareAttemptRequest) Reset() {
 	*x = PrepareAttemptRequest{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[52]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3842,7 +4764,7 @@ func (x *PrepareAttemptRequest) String() string {
 func (*PrepareAttemptRequest) ProtoMessage() {}
 
 func (x *PrepareAttemptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[52]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3855,7 +4777,7 @@ func (x *PrepareAttemptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareAttemptRequest.ProtoReflect.Descriptor instead.
 func (*PrepareAttemptRequest) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{52}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *PrepareAttemptRequest) GetProblemId() string {
@@ -3890,7 +4812,7 @@ type PrepareAttemptResponse struct {
 
 func (x *PrepareAttemptResponse) Reset() {
 	*x = PrepareAttemptResponse{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[53]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3902,7 +4824,7 @@ func (x *PrepareAttemptResponse) String() string {
 func (*PrepareAttemptResponse) ProtoMessage() {}
 
 func (x *PrepareAttemptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[53]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3915,7 +4837,7 @@ func (x *PrepareAttemptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareAttemptResponse.ProtoReflect.Descriptor instead.
 func (*PrepareAttemptResponse) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{53}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *PrepareAttemptResponse) GetAttempt() *Attempt {
@@ -3949,7 +4871,7 @@ type GetAttemptRequest struct {
 
 func (x *GetAttemptRequest) Reset() {
 	*x = GetAttemptRequest{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[54]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3961,7 +4883,7 @@ func (x *GetAttemptRequest) String() string {
 func (*GetAttemptRequest) ProtoMessage() {}
 
 func (x *GetAttemptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[54]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3974,7 +4896,7 @@ func (x *GetAttemptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAttemptRequest.ProtoReflect.Descriptor instead.
 func (*GetAttemptRequest) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{54}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *GetAttemptRequest) GetProblemId() string {
@@ -4000,7 +4922,7 @@ type GetAttemptResponse struct {
 
 func (x *GetAttemptResponse) Reset() {
 	*x = GetAttemptResponse{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[55]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4012,7 +4934,7 @@ func (x *GetAttemptResponse) String() string {
 func (*GetAttemptResponse) ProtoMessage() {}
 
 func (x *GetAttemptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[55]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4025,7 +4947,7 @@ func (x *GetAttemptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAttemptResponse.ProtoReflect.Descriptor instead.
 func (*GetAttemptResponse) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{55}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *GetAttemptResponse) GetAttempt() *Attempt {
@@ -4048,7 +4970,7 @@ type FinishAttemptRequest struct {
 
 func (x *FinishAttemptRequest) Reset() {
 	*x = FinishAttemptRequest{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[56]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4060,7 +4982,7 @@ func (x *FinishAttemptRequest) String() string {
 func (*FinishAttemptRequest) ProtoMessage() {}
 
 func (x *FinishAttemptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[56]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4073,7 +4995,7 @@ func (x *FinishAttemptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishAttemptRequest.ProtoReflect.Descriptor instead.
 func (*FinishAttemptRequest) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{56}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *FinishAttemptRequest) GetProblemId() string {
@@ -4120,7 +5042,7 @@ type FinishAttemptResponse struct {
 
 func (x *FinishAttemptResponse) Reset() {
 	*x = FinishAttemptResponse{}
-	mi := &file_math_research_v1_research_research_proto_msgTypes[57]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4132,7 +5054,7 @@ func (x *FinishAttemptResponse) String() string {
 func (*FinishAttemptResponse) ProtoMessage() {}
 
 func (x *FinishAttemptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_math_research_v1_research_research_proto_msgTypes[57]
+	mi := &file_math_research_v1_research_research_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4145,7 +5067,7 @@ func (x *FinishAttemptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishAttemptResponse.ProtoReflect.Descriptor instead.
 func (*FinishAttemptResponse) Descriptor() ([]byte, []int) {
-	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{57}
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *FinishAttemptResponse) GetAttempt() *Attempt {
@@ -4153,6 +5075,298 @@ func (x *FinishAttemptResponse) GetAttempt() *Attempt {
 		return x.Attempt
 	}
 	return nil
+}
+
+type RecoverProverHandoffRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProblemId     string                 `protobuf:"bytes,1,opt,name=problem_id,json=problemId,proto3" json:"problem_id,omitempty"`
+	AttemptId     string                 `protobuf:"bytes,2,opt,name=attempt_id,json=attemptId,proto3" json:"attempt_id,omitempty"`
+	ExecutionId   string                 `protobuf:"bytes,3,opt,name=execution_id,json=executionId,proto3" json:"execution_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecoverProverHandoffRequest) Reset() {
+	*x = RecoverProverHandoffRequest{}
+	mi := &file_math_research_v1_research_research_proto_msgTypes[68]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecoverProverHandoffRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecoverProverHandoffRequest) ProtoMessage() {}
+
+func (x *RecoverProverHandoffRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_math_research_v1_research_research_proto_msgTypes[68]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecoverProverHandoffRequest.ProtoReflect.Descriptor instead.
+func (*RecoverProverHandoffRequest) Descriptor() ([]byte, []int) {
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{68}
+}
+
+func (x *RecoverProverHandoffRequest) GetProblemId() string {
+	if x != nil {
+		return x.ProblemId
+	}
+	return ""
+}
+
+func (x *RecoverProverHandoffRequest) GetAttemptId() string {
+	if x != nil {
+		return x.AttemptId
+	}
+	return ""
+}
+
+func (x *RecoverProverHandoffRequest) GetExecutionId() string {
+	if x != nil {
+		return x.ExecutionId
+	}
+	return ""
+}
+
+type ProverAccounting struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	GrossTokens     int64                  `protobuf:"varint,1,opt,name=gross_tokens,json=grossTokens,proto3" json:"gross_tokens,omitempty"`
+	NonCacheTokens  int64                  `protobuf:"varint,2,opt,name=non_cache_tokens,json=nonCacheTokens,proto3" json:"non_cache_tokens,omitempty"`
+	CacheReadTokens int64                  `protobuf:"varint,3,opt,name=cache_read_tokens,json=cacheReadTokens,proto3" json:"cache_read_tokens,omitempty"`
+	Turns           int64                  `protobuf:"varint,4,opt,name=turns,proto3" json:"turns,omitempty"`
+	WallSeconds     int64                  `protobuf:"varint,5,opt,name=wall_seconds,json=wallSeconds,proto3" json:"wall_seconds,omitempty"`
+	TokensKnown     bool                   `protobuf:"varint,6,opt,name=tokens_known,json=tokensKnown,proto3" json:"tokens_known,omitempty"`
+	ChargeMicroUsd  *int64                 `protobuf:"varint,7,opt,name=charge_micro_usd,json=chargeMicroUsd,proto3,oneof" json:"charge_micro_usd,omitempty"`
+	Complete        bool                   `protobuf:"varint,8,opt,name=complete,proto3" json:"complete,omitempty"`
+	Model           string                 `protobuf:"bytes,9,opt,name=model,proto3" json:"model,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ProverAccounting) Reset() {
+	*x = ProverAccounting{}
+	mi := &file_math_research_v1_research_research_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProverAccounting) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProverAccounting) ProtoMessage() {}
+
+func (x *ProverAccounting) ProtoReflect() protoreflect.Message {
+	mi := &file_math_research_v1_research_research_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProverAccounting.ProtoReflect.Descriptor instead.
+func (*ProverAccounting) Descriptor() ([]byte, []int) {
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{69}
+}
+
+func (x *ProverAccounting) GetGrossTokens() int64 {
+	if x != nil {
+		return x.GrossTokens
+	}
+	return 0
+}
+
+func (x *ProverAccounting) GetNonCacheTokens() int64 {
+	if x != nil {
+		return x.NonCacheTokens
+	}
+	return 0
+}
+
+func (x *ProverAccounting) GetCacheReadTokens() int64 {
+	if x != nil {
+		return x.CacheReadTokens
+	}
+	return 0
+}
+
+func (x *ProverAccounting) GetTurns() int64 {
+	if x != nil {
+		return x.Turns
+	}
+	return 0
+}
+
+func (x *ProverAccounting) GetWallSeconds() int64 {
+	if x != nil {
+		return x.WallSeconds
+	}
+	return 0
+}
+
+func (x *ProverAccounting) GetTokensKnown() bool {
+	if x != nil {
+		return x.TokensKnown
+	}
+	return false
+}
+
+func (x *ProverAccounting) GetChargeMicroUsd() int64 {
+	if x != nil && x.ChargeMicroUsd != nil {
+		return *x.ChargeMicroUsd
+	}
+	return 0
+}
+
+func (x *ProverAccounting) GetComplete() bool {
+	if x != nil {
+		return x.Complete
+	}
+	return false
+}
+
+func (x *ProverAccounting) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+type RecoverProverHandoffResponse struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	ExecutionId      string                 `protobuf:"bytes,1,opt,name=execution_id,json=executionId,proto3" json:"execution_id,omitempty"`
+	RunId            string                 `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	SandboxId        string                 `protobuf:"bytes,3,opt,name=sandbox_id,json=sandboxId,proto3" json:"sandbox_id,omitempty"`
+	DefinitionDigest string                 `protobuf:"bytes,4,opt,name=definition_digest,json=definitionDigest,proto3" json:"definition_digest,omitempty"`
+	Proof            string                 `protobuf:"bytes,5,opt,name=proof,proto3" json:"proof,omitempty"`
+	Checkpoint       string                 `protobuf:"bytes,6,opt,name=checkpoint,proto3" json:"checkpoint,omitempty"`
+	ProofSource      string                 `protobuf:"bytes,7,opt,name=proof_source,json=proofSource,proto3" json:"proof_source,omitempty"`
+	CheckpointSource string                 `protobuf:"bytes,8,opt,name=checkpoint_source,json=checkpointSource,proto3" json:"checkpoint_source,omitempty"`
+	Accounting       *ProverAccounting      `protobuf:"bytes,9,opt,name=accounting,proto3" json:"accounting,omitempty"`
+	ProofSha256      string                 `protobuf:"bytes,10,opt,name=proof_sha256,json=proofSha256,proto3" json:"proof_sha256,omitempty"`
+	CheckpointSha256 string                 `protobuf:"bytes,11,opt,name=checkpoint_sha256,json=checkpointSha256,proto3" json:"checkpoint_sha256,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *RecoverProverHandoffResponse) Reset() {
+	*x = RecoverProverHandoffResponse{}
+	mi := &file_math_research_v1_research_research_proto_msgTypes[70]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecoverProverHandoffResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecoverProverHandoffResponse) ProtoMessage() {}
+
+func (x *RecoverProverHandoffResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_math_research_v1_research_research_proto_msgTypes[70]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecoverProverHandoffResponse.ProtoReflect.Descriptor instead.
+func (*RecoverProverHandoffResponse) Descriptor() ([]byte, []int) {
+	return file_math_research_v1_research_research_proto_rawDescGZIP(), []int{70}
+}
+
+func (x *RecoverProverHandoffResponse) GetExecutionId() string {
+	if x != nil {
+		return x.ExecutionId
+	}
+	return ""
+}
+
+func (x *RecoverProverHandoffResponse) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *RecoverProverHandoffResponse) GetSandboxId() string {
+	if x != nil {
+		return x.SandboxId
+	}
+	return ""
+}
+
+func (x *RecoverProverHandoffResponse) GetDefinitionDigest() string {
+	if x != nil {
+		return x.DefinitionDigest
+	}
+	return ""
+}
+
+func (x *RecoverProverHandoffResponse) GetProof() string {
+	if x != nil {
+		return x.Proof
+	}
+	return ""
+}
+
+func (x *RecoverProverHandoffResponse) GetCheckpoint() string {
+	if x != nil {
+		return x.Checkpoint
+	}
+	return ""
+}
+
+func (x *RecoverProverHandoffResponse) GetProofSource() string {
+	if x != nil {
+		return x.ProofSource
+	}
+	return ""
+}
+
+func (x *RecoverProverHandoffResponse) GetCheckpointSource() string {
+	if x != nil {
+		return x.CheckpointSource
+	}
+	return ""
+}
+
+func (x *RecoverProverHandoffResponse) GetAccounting() *ProverAccounting {
+	if x != nil {
+		return x.Accounting
+	}
+	return nil
+}
+
+func (x *RecoverProverHandoffResponse) GetProofSha256() string {
+	if x != nil {
+		return x.ProofSha256
+	}
+	return ""
+}
+
+func (x *RecoverProverHandoffResponse) GetCheckpointSha256() string {
+	if x != nil {
+		return x.CheckpointSha256
+	}
+	return ""
 }
 
 var File_math_research_v1_research_research_proto protoreflect.FileDescriptor
@@ -4255,7 +5469,7 @@ const file_math_research_v1_research_research_proto_rawDesc = "" +
 	"\brevision\x18\x02 \x01(\x03R\brevision\x12\x1a\n" +
 	"\bcomplete\x18\x03 \x01(\bR\bcomplete\x12\x14\n" +
 	"\x05issue\x18\x04 \x01(\tR\x05issue\x12\x12\n" +
-	"\x04kind\x18\x05 \x01(\tR\x04kind\"\xa9\x02\n" +
+	"\x04kind\x18\x05 \x01(\tR\x04kind\"\xf2\x02\n" +
 	"\x18CatalogPriorityCandidate\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -4266,7 +5480,10 @@ const file_math_research_v1_research_research_proto_rawDesc = "" +
 	"\fpublished_at\x18\x06 \x01(\tR\vpublishedAt\x12#\n" +
 	"\rtheorem_names\x18\a \x03(\tR\ftheoremNames\x12'\n" +
 	"\x0fmatched_queries\x18\b \x03(\tR\x0ematchedQueries\x12\x12\n" +
-	"\x04kind\x18\t \x01(\tR\x04kind\"\xa0\x03\n" +
+	"\x04kind\x18\t \x01(\tR\x04kind\x12\x18\n" +
+	"\aversion\x18\n" +
+	" \x01(\tR\aversion\x12-\n" +
+	"\x12publication_status\x18\v \x01(\tR\x11publicationStatus\"\xa0\x03\n" +
 	"\fProofReceipt\x12\x1d\n" +
 	"\n" +
 	"receipt_id\x18\x01 \x01(\tR\treceiptId\x12\x1d\n" +
@@ -4313,13 +5530,14 @@ const file_math_research_v1_research_research_proto_rawDesc = "" +
 	"\x11GetProblemRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"Y\n" +
 	"\x12GetProblemResponse\x12C\n" +
-	"\aproblem\x18\x01 \x01(\v2).vrooli.math_research.v1.research.ProblemR\aproblem\"\xd3\x01\n" +
+	"\aproblem\x18\x01 \x01(\v2).vrooli.math_research.v1.research.ProblemR\aproblem\"\xf8\x01\n" +
 	"\x1aPreviewCatalogEntryRequest\x12\x18\n" +
 	"\acatalog\x18\x01 \x01(\tR\acatalog\x12\x1f\n" +
 	"\vexternal_id\x18\x02 \x01(\tR\n" +
 	"externalId\x12:\n" +
 	"\x19additional_definition_ids\x18\x03 \x03(\x05R\x17additionalDefinitionIds\x12>\n" +
-	"\x1badditional_priority_queries\x18\x04 \x03(\tR\x19additionalPriorityQueries\"l\n" +
+	"\x1badditional_priority_queries\x18\x04 \x03(\tR\x19additionalPriorityQueries\x12#\n" +
+	"\rskip_priority\x18\x05 \x01(\bR\fskipPriority\"l\n" +
 	"\x1bPreviewCatalogEntryResponse\x12M\n" +
 	"\bsnapshot\x18\x01 \x01(\v21.vrooli.math_research.v1.research.CatalogSnapshotR\bsnapshot\"\xbb\x01\n" +
 	"\x19ImportCatalogEntryRequest\x12\x18\n" +
@@ -4334,6 +5552,12 @@ const file_math_research_v1_research_research_proto_rawDesc = "" +
 	"\vsnapshot_id\x18\x01 \x01(\tR\n" +
 	"snapshotId\"k\n" +
 	"\x1aGetCatalogSnapshotResponse\x12M\n" +
+	"\bsnapshot\x18\x01 \x01(\v21.vrooli.math_research.v1.research.CatalogSnapshotR\bsnapshot\"f\n" +
+	"\x1cSearchCatalogPriorityRequest\x12\x1f\n" +
+	"\vsnapshot_id\x18\x01 \x01(\tR\n" +
+	"snapshotId\x12%\n" +
+	"\x0epublic_queries\x18\x02 \x03(\tR\rpublicQueries\"n\n" +
+	"\x1dSearchCatalogPriorityResponse\x12M\n" +
 	"\bsnapshot\x18\x01 \x01(\v21.vrooli.math_research.v1.research.CatalogSnapshotR\bsnapshot\"\xe5\x03\n" +
 	"\x12ReviewedClaimInput\x12.\n" +
 	"\x13catalog_snapshot_id\x18\x01 \x01(\tR\x11catalogSnapshotId\x122\n" +
@@ -4351,7 +5575,7 @@ const file_math_research_v1_research_research_proto_rawDesc = "" +
 	"\breviewer\x18\n" +
 	" \x01(\tR\breviewer\x12U\n" +
 	"\n" +
-	"prior_work\x18\v \x03(\v26.vrooli.math_research.v1.research.PriorWorkObservationR\tpriorWork\"\xc8\x02\n" +
+	"prior_work\x18\v \x03(\v26.vrooli.math_research.v1.research.PriorWorkObservationR\tpriorWork\"\xd7\x03\n" +
 	"\x14PriorWorkObservation\x12C\n" +
 	"\x04kind\x18\x01 \x01(\x0e2/.vrooli.math_research.v1.research.PriorWorkKindR\x04kind\x12L\n" +
 	"\aoutcome\x18\x02 \x01(\x0e22.vrooli.math_research.v1.research.PriorWorkOutcomeR\aoutcome\x12#\n" +
@@ -4359,7 +5583,12 @@ const file_math_research_v1_research_research_proto_rawDesc = "" +
 	"\n" +
 	"checked_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\x12\x14\n" +
 	"\x05notes\x18\x05 \x01(\tR\x05notes\x12'\n" +
-	"\x0fevidence_sha256\x18\x06 \x01(\tR\x0eevidenceSha256\"\xb3\x01\n" +
+	"\x0fevidence_sha256\x18\x06 \x01(\tR\x0eevidenceSha256\x12\x16\n" +
+	"\x06source\x18\a \x01(\tR\x06source\x120\n" +
+	"\x14search_packet_sha256\x18\b \x01(\tR\x12searchPacketSha256\x12!\n" +
+	"\fcandidate_id\x18\t \x01(\tR\vcandidateId\x12 \n" +
+	"\vattribution\x18\n" +
+	" \x01(\tR\vattribution\"\xb3\x01\n" +
 	"\rReviewedClaim\x12\x19\n" +
 	"\bclaim_id\x18\x01 \x01(\tR\aclaimId\x12J\n" +
 	"\x05input\x18\x02 \x01(\v24.vrooli.math_research.v1.research.ReviewedClaimInputR\x05input\x12;\n" +
@@ -4409,7 +5638,52 @@ const file_math_research_v1_research_research_proto_rawDesc = "" +
 	"\x1bRecordResearchReplayRequest\x12K\n" +
 	"\x05input\x18\x01 \x01(\v25.vrooli.math_research.v1.research.ResearchReplayInputR\x05input\"h\n" +
 	"\x1cRecordResearchReplayResponse\x12H\n" +
-	"\x06replay\x18\x01 \x01(\v20.vrooli.math_research.v1.research.ResearchReplayR\x06replay\"\xed\x01\n" +
+	"\x06replay\x18\x01 \x01(\v20.vrooli.math_research.v1.research.ResearchReplayR\x06replay\"\x8c\x02\n" +
+	"\x11PeerReviewFinding\x12K\n" +
+	"\x04kind\x18\x01 \x01(\x0e27.vrooli.math_research.v1.research.PeerReviewFindingKindR\x04kind\x12 \n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\x12]\n" +
+	"\n" +
+	"resolution\x18\x03 \x01(\x0e2=.vrooli.math_research.v1.research.PeerReviewFindingResolutionR\n" +
+	"resolution\x12)\n" +
+	"\x10resolution_notes\x18\x04 \x01(\tR\x0fresolutionNotes\"\xc6\x04\n" +
+	"\x0fPeerReviewInput\x12\x19\n" +
+	"\bclaim_id\x18\x01 \x01(\tR\aclaimId\x12#\n" +
+	"\rtarget_sha256\x18\x02 \x01(\tR\ftargetSha256\x12!\n" +
+	"\fdraft_sha256\x18\x03 \x01(\tR\vdraftSha256\x12\x16\n" +
+	"\x06author\x18\x04 \x01(\tR\x06author\x12\x1a\n" +
+	"\breviewer\x18\x05 \x01(\tR\breviewer\x12]\n" +
+	"\revidence_kind\x18\x06 \x01(\x0e28.vrooli.math_research.v1.research.PeerReviewEvidenceKindR\fevidenceKind\x12%\n" +
+	"\x0ereviewed_scope\x18\a \x01(\tR\rreviewedScope\x12'\n" +
+	"\x0fcoverage_limits\x18\b \x01(\tR\x0ecoverageLimits\x12M\n" +
+	"\averdict\x18\t \x01(\x0e23.vrooli.math_research.v1.research.PeerReviewVerdictR\averdict\x12O\n" +
+	"\bfindings\x18\n" +
+	" \x03(\v23.vrooli.math_research.v1.research.PeerReviewFindingR\bfindings\x120\n" +
+	"\x14supersedes_review_id\x18\v \x01(\tR\x12supersedesReviewId\x12\x1b\n" +
+	"\treplay_id\x18\f \x01(\tR\breplayId\"\xc9\x01\n" +
+	"\n" +
+	"PeerReview\x12\x1b\n" +
+	"\treview_id\x18\x01 \x01(\tR\breviewId\x12G\n" +
+	"\x05input\x18\x02 \x01(\v21.vrooli.math_research.v1.research.PeerReviewInputR\x05input\x12;\n" +
+	"\vrecorded_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"recordedAt\x12\x18\n" +
+	"\acurrent\x18\x04 \x01(\bR\acurrent\"\xc5\x01\n" +
+	"\x15PeerReviewDisposition\x12]\n" +
+	"\revidence_kind\x18\x01 \x01(\x0e28.vrooli.math_research.v1.research.PeerReviewEvidenceKindR\fevidenceKind\x12M\n" +
+	"\averdict\x18\x02 \x01(\x0e23.vrooli.math_research.v1.research.PeerReviewVerdictR\averdict\"b\n" +
+	"\x17RecordPeerReviewRequest\x12G\n" +
+	"\x05input\x18\x01 \x01(\v21.vrooli.math_research.v1.research.PeerReviewInputR\x05input\"`\n" +
+	"\x18RecordPeerReviewResponse\x12D\n" +
+	"\x06review\x18\x01 \x01(\v2,.vrooli.math_research.v1.research.PeerReviewR\x06review\"\xa2\x01\n" +
+	"\x15GetPeerReviewsRequest\x12\x19\n" +
+	"\bclaim_id\x18\x01 \x01(\tR\aclaimId\x12#\n" +
+	"\rtarget_sha256\x18\x02 \x01(\tR\ftargetSha256\x12!\n" +
+	"\fdraft_sha256\x18\x03 \x01(\tR\vdraftSha256\x12&\n" +
+	"\x0fafter_review_id\x18\x04 \x01(\tR\rafterReviewId\"\xb5\x02\n" +
+	"\x16GetPeerReviewsResponse\x12E\n" +
+	"\x05claim\x18\x01 \x01(\v2/.vrooli.math_research.v1.research.ReviewedClaimR\x05claim\x12F\n" +
+	"\areviews\x18\x02 \x03(\v2,.vrooli.math_research.v1.research.PeerReviewR\areviews\x12/\n" +
+	"\x14next_after_review_id\x18\x03 \x01(\tR\x11nextAfterReviewId\x12[\n" +
+	"\fdispositions\x18\x04 \x03(\v27.vrooli.math_research.v1.research.PeerReviewDispositionR\fdispositions\"\xed\x01\n" +
 	"\x1cRecordStatementReviewRequest\x12\x1d\n" +
 	"\n" +
 	"problem_id\x18\x01 \x01(\tR\tproblemId\x12)\n" +
@@ -4505,7 +5779,42 @@ const file_math_research_v1_research_research_proto_rawDesc = "" +
 	"checkpoint\x12\x14\n" +
 	"\x05proof\x18\x05 \x01(\tR\x05proof\"\\\n" +
 	"\x15FinishAttemptResponse\x12C\n" +
-	"\aattempt\x18\x01 \x01(\v2).vrooli.math_research.v1.research.AttemptR\aattempt*\x9f\x01\n" +
+	"\aattempt\x18\x01 \x01(\v2).vrooli.math_research.v1.research.AttemptR\aattempt\"~\n" +
+	"\x1bRecoverProverHandoffRequest\x12\x1d\n" +
+	"\n" +
+	"problem_id\x18\x01 \x01(\tR\tproblemId\x12\x1d\n" +
+	"\n" +
+	"attempt_id\x18\x02 \x01(\tR\tattemptId\x12!\n" +
+	"\fexecution_id\x18\x03 \x01(\tR\vexecutionId\"\xdd\x02\n" +
+	"\x10ProverAccounting\x12!\n" +
+	"\fgross_tokens\x18\x01 \x01(\x03R\vgrossTokens\x12(\n" +
+	"\x10non_cache_tokens\x18\x02 \x01(\x03R\x0enonCacheTokens\x12*\n" +
+	"\x11cache_read_tokens\x18\x03 \x01(\x03R\x0fcacheReadTokens\x12\x14\n" +
+	"\x05turns\x18\x04 \x01(\x03R\x05turns\x12!\n" +
+	"\fwall_seconds\x18\x05 \x01(\x03R\vwallSeconds\x12!\n" +
+	"\ftokens_known\x18\x06 \x01(\bR\vtokensKnown\x12-\n" +
+	"\x10charge_micro_usd\x18\a \x01(\x03H\x00R\x0echargeMicroUsd\x88\x01\x01\x12\x1a\n" +
+	"\bcomplete\x18\b \x01(\bR\bcomplete\x12\x14\n" +
+	"\x05model\x18\t \x01(\tR\x05modelB\x13\n" +
+	"\x11_charge_micro_usd\"\xce\x03\n" +
+	"\x1cRecoverProverHandoffResponse\x12!\n" +
+	"\fexecution_id\x18\x01 \x01(\tR\vexecutionId\x12\x15\n" +
+	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1d\n" +
+	"\n" +
+	"sandbox_id\x18\x03 \x01(\tR\tsandboxId\x12+\n" +
+	"\x11definition_digest\x18\x04 \x01(\tR\x10definitionDigest\x12\x14\n" +
+	"\x05proof\x18\x05 \x01(\tR\x05proof\x12\x1e\n" +
+	"\n" +
+	"checkpoint\x18\x06 \x01(\tR\n" +
+	"checkpoint\x12!\n" +
+	"\fproof_source\x18\a \x01(\tR\vproofSource\x12+\n" +
+	"\x11checkpoint_source\x18\b \x01(\tR\x10checkpointSource\x12R\n" +
+	"\n" +
+	"accounting\x18\t \x01(\v22.vrooli.math_research.v1.research.ProverAccountingR\n" +
+	"accounting\x12!\n" +
+	"\fproof_sha256\x18\n" +
+	" \x01(\tR\vproofSha256\x12+\n" +
+	"\x11checkpoint_sha256\x18\v \x01(\tR\x10checkpointSha256*\x9f\x01\n" +
 	"\rPriorWorkKind\x12\x1f\n" +
 	"\x1bPRIOR_WORK_KIND_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bPRIOR_WORK_KIND_ACTIVE_WORK\x10\x01\x12%\n" +
@@ -4531,18 +5840,43 @@ const file_math_research_v1_research_research_proto_rawDesc = "" +
 	" REPLAY_ARTIFACT_ROLE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aREPLAY_ARTIFACT_ROLE_INPUT\x10\x01\x12\x1f\n" +
 	"\x1bREPLAY_ARTIFACT_ROLE_REPORT\x10\x02\x12\x1e\n" +
-	"\x1aREPLAY_ARTIFACT_ROLE_OTHER\x10\x032\x94\x15\n" +
+	"\x1aREPLAY_ARTIFACT_ROLE_OTHER\x10\x03*\xf4\x01\n" +
+	"\x16PeerReviewEvidenceKind\x12)\n" +
+	"%PEER_REVIEW_EVIDENCE_KIND_UNSPECIFIED\x10\x00\x12(\n" +
+	"$PEER_REVIEW_EVIDENCE_KIND_MANUSCRIPT\x10\x01\x12*\n" +
+	"&PEER_REVIEW_EVIDENCE_KIND_FORMAL_PROOF\x10\x02\x12/\n" +
+	"+PEER_REVIEW_EVIDENCE_KIND_EXACT_COMPUTATION\x10\x03\x12(\n" +
+	"$PEER_REVIEW_EVIDENCE_KIND_SIMULATION\x10\x04*\xaa\x01\n" +
+	"\x11PeerReviewVerdict\x12#\n" +
+	"\x1fPEER_REVIEW_VERDICT_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cPEER_REVIEW_VERDICT_ACCEPTED\x10\x01\x12(\n" +
+	"$PEER_REVIEW_VERDICT_CHANGES_REQUIRED\x10\x02\x12$\n" +
+	" PEER_REVIEW_VERDICT_INCONCLUSIVE\x10\x03*\x92\x02\n" +
+	"\x15PeerReviewFindingKind\x12(\n" +
+	"$PEER_REVIEW_FINDING_KIND_UNSPECIFIED\x10\x00\x12'\n" +
+	"#PEER_REVIEW_FINDING_KIND_PRIOR_WORK\x10\x01\x12%\n" +
+	"!PEER_REVIEW_FINDING_KIND_COVERAGE\x10\x02\x12(\n" +
+	"$PEER_REVIEW_FINDING_KIND_CORRECTNESS\x10\x03\x12,\n" +
+	"(PEER_REVIEW_FINDING_KIND_REPRODUCIBILITY\x10\x04\x12'\n" +
+	"#PEER_REVIEW_FINDING_KIND_EXPOSITION\x10\x05*\xa3\x01\n" +
+	"\x1bPeerReviewFindingResolution\x12.\n" +
+	"*PEER_REVIEW_FINDING_RESOLUTION_UNSPECIFIED\x10\x00\x12'\n" +
+	"#PEER_REVIEW_FINDING_RESOLUTION_OPEN\x10\x01\x12+\n" +
+	"'PEER_REVIEW_FINDING_RESOLUTION_RESOLVED\x10\x022\xed\x19\n" +
 	"\x13MathResearchService\x12\x88\x01\n" +
 	"\x0fRegisterProblem\x128.vrooli.math_research.v1.research.RegisterProblemRequest\x1a9.vrooli.math_research.v1.research.RegisterProblemResponse\"\x00\x12|\n" +
 	"\n" +
 	"GetProblem\x123.vrooli.math_research.v1.research.GetProblemRequest\x1a4.vrooli.math_research.v1.research.GetProblemResponse\"\x03\x90\x02\x01\x12\x97\x01\n" +
 	"\x13PreviewCatalogEntry\x12<.vrooli.math_research.v1.research.PreviewCatalogEntryRequest\x1a=.vrooli.math_research.v1.research.PreviewCatalogEntryResponse\"\x03\x90\x02\x01\x12\x91\x01\n" +
 	"\x12ImportCatalogEntry\x12;.vrooli.math_research.v1.research.ImportCatalogEntryRequest\x1a<.vrooli.math_research.v1.research.ImportCatalogEntryResponse\"\x00\x12\x94\x01\n" +
-	"\x12GetCatalogSnapshot\x12;.vrooli.math_research.v1.research.GetCatalogSnapshotRequest\x1a<.vrooli.math_research.v1.research.GetCatalogSnapshotResponse\"\x03\x90\x02\x01\x12\x97\x01\n" +
+	"\x12GetCatalogSnapshot\x12;.vrooli.math_research.v1.research.GetCatalogSnapshotRequest\x1a<.vrooli.math_research.v1.research.GetCatalogSnapshotResponse\"\x03\x90\x02\x01\x12\x9d\x01\n" +
+	"\x15SearchCatalogPriority\x12>.vrooli.math_research.v1.research.SearchCatalogPriorityRequest\x1a?.vrooli.math_research.v1.research.SearchCatalogPriorityResponse\"\x03\x90\x02\x01\x12\x97\x01\n" +
 	"\x13RecordReviewedClaim\x12<.vrooli.math_research.v1.research.RecordReviewedClaimRequest\x1a=.vrooli.math_research.v1.research.RecordReviewedClaimResponse\"\x03\x90\x02\x02\x12\x8e\x01\n" +
 	"\x10GetReviewedClaim\x129.vrooli.math_research.v1.research.GetReviewedClaimRequest\x1a:.vrooli.math_research.v1.research.GetReviewedClaimResponse\"\x03\x90\x02\x01\x12\x94\x01\n" +
 	"\x12ListReviewedClaims\x12;.vrooli.math_research.v1.research.ListReviewedClaimsRequest\x1a<.vrooli.math_research.v1.research.ListReviewedClaimsResponse\"\x03\x90\x02\x01\x12\x9a\x01\n" +
-	"\x14RecordResearchReplay\x12=.vrooli.math_research.v1.research.RecordResearchReplayRequest\x1a>.vrooli.math_research.v1.research.RecordResearchReplayResponse\"\x03\x90\x02\x02\x12\x9a\x01\n" +
+	"\x14RecordResearchReplay\x12=.vrooli.math_research.v1.research.RecordResearchReplayRequest\x1a>.vrooli.math_research.v1.research.RecordResearchReplayResponse\"\x03\x90\x02\x02\x12\x8e\x01\n" +
+	"\x10RecordPeerReview\x129.vrooli.math_research.v1.research.RecordPeerReviewRequest\x1a:.vrooli.math_research.v1.research.RecordPeerReviewResponse\"\x03\x90\x02\x02\x12\x88\x01\n" +
+	"\x0eGetPeerReviews\x127.vrooli.math_research.v1.research.GetPeerReviewsRequest\x1a8.vrooli.math_research.v1.research.GetPeerReviewsResponse\"\x03\x90\x02\x01\x12\x9a\x01\n" +
 	"\x15RecordStatementReview\x12>.vrooli.math_research.v1.research.RecordStatementReviewRequest\x1a?.vrooli.math_research.v1.research.RecordStatementReviewResponse\"\x00\x12y\n" +
 	"\n" +
 	"CheckProof\x123.vrooli.math_research.v1.research.CheckProofRequest\x1a4.vrooli.math_research.v1.research.CheckProofResponse\"\x00\x12\x7f\n" +
@@ -4554,7 +5888,8 @@ const file_math_research_v1_research_research_proto_rawDesc = "" +
 	"\x0ePrepareAttempt\x127.vrooli.math_research.v1.research.PrepareAttemptRequest\x1a8.vrooli.math_research.v1.research.PrepareAttemptResponse\"\x00\x12|\n" +
 	"\n" +
 	"GetAttempt\x123.vrooli.math_research.v1.research.GetAttemptRequest\x1a4.vrooli.math_research.v1.research.GetAttemptResponse\"\x03\x90\x02\x01\x12\x82\x01\n" +
-	"\rFinishAttempt\x126.vrooli.math_research.v1.research.FinishAttemptRequest\x1a7.vrooli.math_research.v1.research.FinishAttemptResponse\"\x00BVZTgithub.com/vrooli/vrooli/packages/proto/gen/go/math-research/v1/research;research_v1b\x06proto3"
+	"\rFinishAttempt\x126.vrooli.math_research.v1.research.FinishAttemptRequest\x1a7.vrooli.math_research.v1.research.FinishAttemptResponse\"\x00\x12\x9a\x01\n" +
+	"\x14RecoverProverHandoff\x12=.vrooli.math_research.v1.research.RecoverProverHandoffRequest\x1a>.vrooli.math_research.v1.research.RecoverProverHandoffResponse\"\x03\x90\x02\x02BVZTgithub.com/vrooli/vrooli/packages/proto/gen/go/math-research/v1/research;research_v1b\x06proto3"
 
 var (
 	file_math_research_v1_research_research_proto_rawDescOnce sync.Once
@@ -4568,173 +5903,214 @@ func file_math_research_v1_research_research_proto_rawDescGZIP() []byte {
 	return file_math_research_v1_research_research_proto_rawDescData
 }
 
-var file_math_research_v1_research_research_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_math_research_v1_research_research_proto_msgTypes = make([]protoimpl.MessageInfo, 58)
+var file_math_research_v1_research_research_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
+var file_math_research_v1_research_research_proto_msgTypes = make([]protoimpl.MessageInfo, 71)
 var file_math_research_v1_research_research_proto_goTypes = []any{
 	(PriorWorkKind)(0),                    // 0: vrooli.math_research.v1.research.PriorWorkKind
 	(PriorWorkOutcome)(0),                 // 1: vrooli.math_research.v1.research.PriorWorkOutcome
 	(ResearchReplayKind)(0),               // 2: vrooli.math_research.v1.research.ResearchReplayKind
 	(ResearchReplayOutcome)(0),            // 3: vrooli.math_research.v1.research.ResearchReplayOutcome
 	(ReplayArtifactRole)(0),               // 4: vrooli.math_research.v1.research.ReplayArtifactRole
-	(*Problem)(nil),                       // 5: vrooli.math_research.v1.research.Problem
-	(*StatementReview)(nil),               // 6: vrooli.math_research.v1.research.StatementReview
-	(*CatalogDefinition)(nil),             // 7: vrooli.math_research.v1.research.CatalogDefinition
-	(*CatalogVerification)(nil),           // 8: vrooli.math_research.v1.research.CatalogVerification
-	(*CatalogReference)(nil),              // 9: vrooli.math_research.v1.research.CatalogReference
-	(*CatalogRelatedRecord)(nil),          // 10: vrooli.math_research.v1.research.CatalogRelatedRecord
-	(*CatalogSource)(nil),                 // 11: vrooli.math_research.v1.research.CatalogSource
-	(*CatalogSnapshot)(nil),               // 12: vrooli.math_research.v1.research.CatalogSnapshot
-	(*CatalogPriorityCheck)(nil),          // 13: vrooli.math_research.v1.research.CatalogPriorityCheck
-	(*CatalogPriorityQuery)(nil),          // 14: vrooli.math_research.v1.research.CatalogPriorityQuery
-	(*CatalogPriorityCandidate)(nil),      // 15: vrooli.math_research.v1.research.CatalogPriorityCandidate
-	(*ProofReceipt)(nil),                  // 16: vrooli.math_research.v1.research.ProofReceipt
-	(*Attempt)(nil),                       // 17: vrooli.math_research.v1.research.Attempt
-	(*RegisterProblemRequest)(nil),        // 18: vrooli.math_research.v1.research.RegisterProblemRequest
-	(*RegisterProblemResponse)(nil),       // 19: vrooli.math_research.v1.research.RegisterProblemResponse
-	(*GetProblemRequest)(nil),             // 20: vrooli.math_research.v1.research.GetProblemRequest
-	(*GetProblemResponse)(nil),            // 21: vrooli.math_research.v1.research.GetProblemResponse
-	(*PreviewCatalogEntryRequest)(nil),    // 22: vrooli.math_research.v1.research.PreviewCatalogEntryRequest
-	(*PreviewCatalogEntryResponse)(nil),   // 23: vrooli.math_research.v1.research.PreviewCatalogEntryResponse
-	(*ImportCatalogEntryRequest)(nil),     // 24: vrooli.math_research.v1.research.ImportCatalogEntryRequest
-	(*ImportCatalogEntryResponse)(nil),    // 25: vrooli.math_research.v1.research.ImportCatalogEntryResponse
-	(*GetCatalogSnapshotRequest)(nil),     // 26: vrooli.math_research.v1.research.GetCatalogSnapshotRequest
-	(*GetCatalogSnapshotResponse)(nil),    // 27: vrooli.math_research.v1.research.GetCatalogSnapshotResponse
-	(*ReviewedClaimInput)(nil),            // 28: vrooli.math_research.v1.research.ReviewedClaimInput
-	(*PriorWorkObservation)(nil),          // 29: vrooli.math_research.v1.research.PriorWorkObservation
-	(*ReviewedClaim)(nil),                 // 30: vrooli.math_research.v1.research.ReviewedClaim
-	(*ReplayArtifact)(nil),                // 31: vrooli.math_research.v1.research.ReplayArtifact
-	(*ResearchReplayInput)(nil),           // 32: vrooli.math_research.v1.research.ResearchReplayInput
-	(*ResearchReplay)(nil),                // 33: vrooli.math_research.v1.research.ResearchReplay
-	(*RecordReviewedClaimRequest)(nil),    // 34: vrooli.math_research.v1.research.RecordReviewedClaimRequest
-	(*RecordReviewedClaimResponse)(nil),   // 35: vrooli.math_research.v1.research.RecordReviewedClaimResponse
-	(*GetReviewedClaimRequest)(nil),       // 36: vrooli.math_research.v1.research.GetReviewedClaimRequest
-	(*GetReviewedClaimResponse)(nil),      // 37: vrooli.math_research.v1.research.GetReviewedClaimResponse
-	(*ListReviewedClaimsRequest)(nil),     // 38: vrooli.math_research.v1.research.ListReviewedClaimsRequest
-	(*ListReviewedClaimsResponse)(nil),    // 39: vrooli.math_research.v1.research.ListReviewedClaimsResponse
-	(*RecordResearchReplayRequest)(nil),   // 40: vrooli.math_research.v1.research.RecordResearchReplayRequest
-	(*RecordResearchReplayResponse)(nil),  // 41: vrooli.math_research.v1.research.RecordResearchReplayResponse
-	(*RecordStatementReviewRequest)(nil),  // 42: vrooli.math_research.v1.research.RecordStatementReviewRequest
-	(*RecordStatementReviewResponse)(nil), // 43: vrooli.math_research.v1.research.RecordStatementReviewResponse
-	(*CheckProofRequest)(nil),             // 44: vrooli.math_research.v1.research.CheckProofRequest
-	(*CheckProofResponse)(nil),            // 45: vrooli.math_research.v1.research.CheckProofResponse
-	(*ReplayProofRequest)(nil),            // 46: vrooli.math_research.v1.research.ReplayProofRequest
-	(*ReplayProofResponse)(nil),           // 47: vrooli.math_research.v1.research.ReplayProofResponse
-	(*ExportProofRequest)(nil),            // 48: vrooli.math_research.v1.research.ExportProofRequest
-	(*ExportProofResponse)(nil),           // 49: vrooli.math_research.v1.research.ExportProofResponse
-	(*ReplayExportRequest)(nil),           // 50: vrooli.math_research.v1.research.ReplayExportRequest
-	(*ReplayExportResponse)(nil),          // 51: vrooli.math_research.v1.research.ReplayExportResponse
-	(*ProofProvenanceEvent)(nil),          // 52: vrooli.math_research.v1.research.ProofProvenanceEvent
-	(*RecordProofProvenanceRequest)(nil),  // 53: vrooli.math_research.v1.research.RecordProofProvenanceRequest
-	(*RecordProofProvenanceResponse)(nil), // 54: vrooli.math_research.v1.research.RecordProofProvenanceResponse
-	(*GetProofStatusRequest)(nil),         // 55: vrooli.math_research.v1.research.GetProofStatusRequest
-	(*GetProofStatusResponse)(nil),        // 56: vrooli.math_research.v1.research.GetProofStatusResponse
-	(*PrepareAttemptRequest)(nil),         // 57: vrooli.math_research.v1.research.PrepareAttemptRequest
-	(*PrepareAttemptResponse)(nil),        // 58: vrooli.math_research.v1.research.PrepareAttemptResponse
-	(*GetAttemptRequest)(nil),             // 59: vrooli.math_research.v1.research.GetAttemptRequest
-	(*GetAttemptResponse)(nil),            // 60: vrooli.math_research.v1.research.GetAttemptResponse
-	(*FinishAttemptRequest)(nil),          // 61: vrooli.math_research.v1.research.FinishAttemptRequest
-	(*FinishAttemptResponse)(nil),         // 62: vrooli.math_research.v1.research.FinishAttemptResponse
-	(*timestamppb.Timestamp)(nil),         // 63: google.protobuf.Timestamp
+	(PeerReviewEvidenceKind)(0),           // 5: vrooli.math_research.v1.research.PeerReviewEvidenceKind
+	(PeerReviewVerdict)(0),                // 6: vrooli.math_research.v1.research.PeerReviewVerdict
+	(PeerReviewFindingKind)(0),            // 7: vrooli.math_research.v1.research.PeerReviewFindingKind
+	(PeerReviewFindingResolution)(0),      // 8: vrooli.math_research.v1.research.PeerReviewFindingResolution
+	(*Problem)(nil),                       // 9: vrooli.math_research.v1.research.Problem
+	(*StatementReview)(nil),               // 10: vrooli.math_research.v1.research.StatementReview
+	(*CatalogDefinition)(nil),             // 11: vrooli.math_research.v1.research.CatalogDefinition
+	(*CatalogVerification)(nil),           // 12: vrooli.math_research.v1.research.CatalogVerification
+	(*CatalogReference)(nil),              // 13: vrooli.math_research.v1.research.CatalogReference
+	(*CatalogRelatedRecord)(nil),          // 14: vrooli.math_research.v1.research.CatalogRelatedRecord
+	(*CatalogSource)(nil),                 // 15: vrooli.math_research.v1.research.CatalogSource
+	(*CatalogSnapshot)(nil),               // 16: vrooli.math_research.v1.research.CatalogSnapshot
+	(*CatalogPriorityCheck)(nil),          // 17: vrooli.math_research.v1.research.CatalogPriorityCheck
+	(*CatalogPriorityQuery)(nil),          // 18: vrooli.math_research.v1.research.CatalogPriorityQuery
+	(*CatalogPriorityCandidate)(nil),      // 19: vrooli.math_research.v1.research.CatalogPriorityCandidate
+	(*ProofReceipt)(nil),                  // 20: vrooli.math_research.v1.research.ProofReceipt
+	(*Attempt)(nil),                       // 21: vrooli.math_research.v1.research.Attempt
+	(*RegisterProblemRequest)(nil),        // 22: vrooli.math_research.v1.research.RegisterProblemRequest
+	(*RegisterProblemResponse)(nil),       // 23: vrooli.math_research.v1.research.RegisterProblemResponse
+	(*GetProblemRequest)(nil),             // 24: vrooli.math_research.v1.research.GetProblemRequest
+	(*GetProblemResponse)(nil),            // 25: vrooli.math_research.v1.research.GetProblemResponse
+	(*PreviewCatalogEntryRequest)(nil),    // 26: vrooli.math_research.v1.research.PreviewCatalogEntryRequest
+	(*PreviewCatalogEntryResponse)(nil),   // 27: vrooli.math_research.v1.research.PreviewCatalogEntryResponse
+	(*ImportCatalogEntryRequest)(nil),     // 28: vrooli.math_research.v1.research.ImportCatalogEntryRequest
+	(*ImportCatalogEntryResponse)(nil),    // 29: vrooli.math_research.v1.research.ImportCatalogEntryResponse
+	(*GetCatalogSnapshotRequest)(nil),     // 30: vrooli.math_research.v1.research.GetCatalogSnapshotRequest
+	(*GetCatalogSnapshotResponse)(nil),    // 31: vrooli.math_research.v1.research.GetCatalogSnapshotResponse
+	(*SearchCatalogPriorityRequest)(nil),  // 32: vrooli.math_research.v1.research.SearchCatalogPriorityRequest
+	(*SearchCatalogPriorityResponse)(nil), // 33: vrooli.math_research.v1.research.SearchCatalogPriorityResponse
+	(*ReviewedClaimInput)(nil),            // 34: vrooli.math_research.v1.research.ReviewedClaimInput
+	(*PriorWorkObservation)(nil),          // 35: vrooli.math_research.v1.research.PriorWorkObservation
+	(*ReviewedClaim)(nil),                 // 36: vrooli.math_research.v1.research.ReviewedClaim
+	(*ReplayArtifact)(nil),                // 37: vrooli.math_research.v1.research.ReplayArtifact
+	(*ResearchReplayInput)(nil),           // 38: vrooli.math_research.v1.research.ResearchReplayInput
+	(*ResearchReplay)(nil),                // 39: vrooli.math_research.v1.research.ResearchReplay
+	(*RecordReviewedClaimRequest)(nil),    // 40: vrooli.math_research.v1.research.RecordReviewedClaimRequest
+	(*RecordReviewedClaimResponse)(nil),   // 41: vrooli.math_research.v1.research.RecordReviewedClaimResponse
+	(*GetReviewedClaimRequest)(nil),       // 42: vrooli.math_research.v1.research.GetReviewedClaimRequest
+	(*GetReviewedClaimResponse)(nil),      // 43: vrooli.math_research.v1.research.GetReviewedClaimResponse
+	(*ListReviewedClaimsRequest)(nil),     // 44: vrooli.math_research.v1.research.ListReviewedClaimsRequest
+	(*ListReviewedClaimsResponse)(nil),    // 45: vrooli.math_research.v1.research.ListReviewedClaimsResponse
+	(*RecordResearchReplayRequest)(nil),   // 46: vrooli.math_research.v1.research.RecordResearchReplayRequest
+	(*RecordResearchReplayResponse)(nil),  // 47: vrooli.math_research.v1.research.RecordResearchReplayResponse
+	(*PeerReviewFinding)(nil),             // 48: vrooli.math_research.v1.research.PeerReviewFinding
+	(*PeerReviewInput)(nil),               // 49: vrooli.math_research.v1.research.PeerReviewInput
+	(*PeerReview)(nil),                    // 50: vrooli.math_research.v1.research.PeerReview
+	(*PeerReviewDisposition)(nil),         // 51: vrooli.math_research.v1.research.PeerReviewDisposition
+	(*RecordPeerReviewRequest)(nil),       // 52: vrooli.math_research.v1.research.RecordPeerReviewRequest
+	(*RecordPeerReviewResponse)(nil),      // 53: vrooli.math_research.v1.research.RecordPeerReviewResponse
+	(*GetPeerReviewsRequest)(nil),         // 54: vrooli.math_research.v1.research.GetPeerReviewsRequest
+	(*GetPeerReviewsResponse)(nil),        // 55: vrooli.math_research.v1.research.GetPeerReviewsResponse
+	(*RecordStatementReviewRequest)(nil),  // 56: vrooli.math_research.v1.research.RecordStatementReviewRequest
+	(*RecordStatementReviewResponse)(nil), // 57: vrooli.math_research.v1.research.RecordStatementReviewResponse
+	(*CheckProofRequest)(nil),             // 58: vrooli.math_research.v1.research.CheckProofRequest
+	(*CheckProofResponse)(nil),            // 59: vrooli.math_research.v1.research.CheckProofResponse
+	(*ReplayProofRequest)(nil),            // 60: vrooli.math_research.v1.research.ReplayProofRequest
+	(*ReplayProofResponse)(nil),           // 61: vrooli.math_research.v1.research.ReplayProofResponse
+	(*ExportProofRequest)(nil),            // 62: vrooli.math_research.v1.research.ExportProofRequest
+	(*ExportProofResponse)(nil),           // 63: vrooli.math_research.v1.research.ExportProofResponse
+	(*ReplayExportRequest)(nil),           // 64: vrooli.math_research.v1.research.ReplayExportRequest
+	(*ReplayExportResponse)(nil),          // 65: vrooli.math_research.v1.research.ReplayExportResponse
+	(*ProofProvenanceEvent)(nil),          // 66: vrooli.math_research.v1.research.ProofProvenanceEvent
+	(*RecordProofProvenanceRequest)(nil),  // 67: vrooli.math_research.v1.research.RecordProofProvenanceRequest
+	(*RecordProofProvenanceResponse)(nil), // 68: vrooli.math_research.v1.research.RecordProofProvenanceResponse
+	(*GetProofStatusRequest)(nil),         // 69: vrooli.math_research.v1.research.GetProofStatusRequest
+	(*GetProofStatusResponse)(nil),        // 70: vrooli.math_research.v1.research.GetProofStatusResponse
+	(*PrepareAttemptRequest)(nil),         // 71: vrooli.math_research.v1.research.PrepareAttemptRequest
+	(*PrepareAttemptResponse)(nil),        // 72: vrooli.math_research.v1.research.PrepareAttemptResponse
+	(*GetAttemptRequest)(nil),             // 73: vrooli.math_research.v1.research.GetAttemptRequest
+	(*GetAttemptResponse)(nil),            // 74: vrooli.math_research.v1.research.GetAttemptResponse
+	(*FinishAttemptRequest)(nil),          // 75: vrooli.math_research.v1.research.FinishAttemptRequest
+	(*FinishAttemptResponse)(nil),         // 76: vrooli.math_research.v1.research.FinishAttemptResponse
+	(*RecoverProverHandoffRequest)(nil),   // 77: vrooli.math_research.v1.research.RecoverProverHandoffRequest
+	(*ProverAccounting)(nil),              // 78: vrooli.math_research.v1.research.ProverAccounting
+	(*RecoverProverHandoffResponse)(nil),  // 79: vrooli.math_research.v1.research.RecoverProverHandoffResponse
+	(*timestamppb.Timestamp)(nil),         // 80: google.protobuf.Timestamp
 }
 var file_math_research_v1_research_research_proto_depIdxs = []int32{
-	63, // 0: vrooli.math_research.v1.research.Problem.registered_at:type_name -> google.protobuf.Timestamp
-	6,  // 1: vrooli.math_research.v1.research.Problem.statement_review:type_name -> vrooli.math_research.v1.research.StatementReview
-	63, // 2: vrooli.math_research.v1.research.StatementReview.reviewed_at:type_name -> google.protobuf.Timestamp
-	7,  // 3: vrooli.math_research.v1.research.CatalogSource.definitions:type_name -> vrooli.math_research.v1.research.CatalogDefinition
-	8,  // 4: vrooli.math_research.v1.research.CatalogSource.verification:type_name -> vrooli.math_research.v1.research.CatalogVerification
-	9,  // 5: vrooli.math_research.v1.research.CatalogSource.references:type_name -> vrooli.math_research.v1.research.CatalogReference
-	10, // 6: vrooli.math_research.v1.research.CatalogSource.related_records:type_name -> vrooli.math_research.v1.research.CatalogRelatedRecord
-	11, // 7: vrooli.math_research.v1.research.CatalogSnapshot.source:type_name -> vrooli.math_research.v1.research.CatalogSource
-	63, // 8: vrooli.math_research.v1.research.CatalogSnapshot.captured_at:type_name -> google.protobuf.Timestamp
-	13, // 9: vrooli.math_research.v1.research.CatalogSnapshot.priority_check:type_name -> vrooli.math_research.v1.research.CatalogPriorityCheck
-	13, // 10: vrooli.math_research.v1.research.CatalogSnapshot.github_priority_check:type_name -> vrooli.math_research.v1.research.CatalogPriorityCheck
-	63, // 11: vrooli.math_research.v1.research.CatalogPriorityCheck.checked_at:type_name -> google.protobuf.Timestamp
-	14, // 12: vrooli.math_research.v1.research.CatalogPriorityCheck.queries:type_name -> vrooli.math_research.v1.research.CatalogPriorityQuery
-	15, // 13: vrooli.math_research.v1.research.CatalogPriorityCheck.candidates:type_name -> vrooli.math_research.v1.research.CatalogPriorityCandidate
-	63, // 14: vrooli.math_research.v1.research.ProofReceipt.checked_at:type_name -> google.protobuf.Timestamp
-	63, // 15: vrooli.math_research.v1.research.Attempt.started_at:type_name -> google.protobuf.Timestamp
-	63, // 16: vrooli.math_research.v1.research.Attempt.finished_at:type_name -> google.protobuf.Timestamp
-	5,  // 17: vrooli.math_research.v1.research.RegisterProblemResponse.problem:type_name -> vrooli.math_research.v1.research.Problem
-	5,  // 18: vrooli.math_research.v1.research.GetProblemResponse.problem:type_name -> vrooli.math_research.v1.research.Problem
-	12, // 19: vrooli.math_research.v1.research.PreviewCatalogEntryResponse.snapshot:type_name -> vrooli.math_research.v1.research.CatalogSnapshot
-	12, // 20: vrooli.math_research.v1.research.ImportCatalogEntryResponse.snapshot:type_name -> vrooli.math_research.v1.research.CatalogSnapshot
-	12, // 21: vrooli.math_research.v1.research.GetCatalogSnapshotResponse.snapshot:type_name -> vrooli.math_research.v1.research.CatalogSnapshot
-	29, // 22: vrooli.math_research.v1.research.ReviewedClaimInput.prior_work:type_name -> vrooli.math_research.v1.research.PriorWorkObservation
-	0,  // 23: vrooli.math_research.v1.research.PriorWorkObservation.kind:type_name -> vrooli.math_research.v1.research.PriorWorkKind
-	1,  // 24: vrooli.math_research.v1.research.PriorWorkObservation.outcome:type_name -> vrooli.math_research.v1.research.PriorWorkOutcome
-	63, // 25: vrooli.math_research.v1.research.PriorWorkObservation.checked_at:type_name -> google.protobuf.Timestamp
-	28, // 26: vrooli.math_research.v1.research.ReviewedClaim.input:type_name -> vrooli.math_research.v1.research.ReviewedClaimInput
-	63, // 27: vrooli.math_research.v1.research.ReviewedClaim.recorded_at:type_name -> google.protobuf.Timestamp
-	4,  // 28: vrooli.math_research.v1.research.ReplayArtifact.role:type_name -> vrooli.math_research.v1.research.ReplayArtifactRole
-	2,  // 29: vrooli.math_research.v1.research.ResearchReplayInput.kind:type_name -> vrooli.math_research.v1.research.ResearchReplayKind
-	3,  // 30: vrooli.math_research.v1.research.ResearchReplayInput.outcome:type_name -> vrooli.math_research.v1.research.ResearchReplayOutcome
-	31, // 31: vrooli.math_research.v1.research.ResearchReplayInput.artifacts:type_name -> vrooli.math_research.v1.research.ReplayArtifact
-	63, // 32: vrooli.math_research.v1.research.ResearchReplayInput.checked_at:type_name -> google.protobuf.Timestamp
-	32, // 33: vrooli.math_research.v1.research.ResearchReplay.input:type_name -> vrooli.math_research.v1.research.ResearchReplayInput
-	63, // 34: vrooli.math_research.v1.research.ResearchReplay.recorded_at:type_name -> google.protobuf.Timestamp
-	28, // 35: vrooli.math_research.v1.research.RecordReviewedClaimRequest.input:type_name -> vrooli.math_research.v1.research.ReviewedClaimInput
-	30, // 36: vrooli.math_research.v1.research.RecordReviewedClaimResponse.claim:type_name -> vrooli.math_research.v1.research.ReviewedClaim
-	30, // 37: vrooli.math_research.v1.research.GetReviewedClaimResponse.claim:type_name -> vrooli.math_research.v1.research.ReviewedClaim
-	33, // 38: vrooli.math_research.v1.research.GetReviewedClaimResponse.replays:type_name -> vrooli.math_research.v1.research.ResearchReplay
-	30, // 39: vrooli.math_research.v1.research.ListReviewedClaimsResponse.claims:type_name -> vrooli.math_research.v1.research.ReviewedClaim
-	32, // 40: vrooli.math_research.v1.research.RecordResearchReplayRequest.input:type_name -> vrooli.math_research.v1.research.ResearchReplayInput
-	33, // 41: vrooli.math_research.v1.research.RecordResearchReplayResponse.replay:type_name -> vrooli.math_research.v1.research.ResearchReplay
-	6,  // 42: vrooli.math_research.v1.research.RecordStatementReviewResponse.review:type_name -> vrooli.math_research.v1.research.StatementReview
-	16, // 43: vrooli.math_research.v1.research.CheckProofResponse.receipt:type_name -> vrooli.math_research.v1.research.ProofReceipt
-	16, // 44: vrooli.math_research.v1.research.ReplayProofResponse.receipt:type_name -> vrooli.math_research.v1.research.ProofReceipt
-	16, // 45: vrooli.math_research.v1.research.ReplayExportResponse.receipt:type_name -> vrooli.math_research.v1.research.ProofReceipt
-	63, // 46: vrooli.math_research.v1.research.ProofProvenanceEvent.recorded_at:type_name -> google.protobuf.Timestamp
-	52, // 47: vrooli.math_research.v1.research.RecordProofProvenanceResponse.event:type_name -> vrooli.math_research.v1.research.ProofProvenanceEvent
-	16, // 48: vrooli.math_research.v1.research.GetProofStatusResponse.receipt:type_name -> vrooli.math_research.v1.research.ProofReceipt
-	6,  // 49: vrooli.math_research.v1.research.GetProofStatusResponse.statement_review:type_name -> vrooli.math_research.v1.research.StatementReview
-	52, // 50: vrooli.math_research.v1.research.GetProofStatusResponse.external_provenance:type_name -> vrooli.math_research.v1.research.ProofProvenanceEvent
-	17, // 51: vrooli.math_research.v1.research.PrepareAttemptResponse.attempt:type_name -> vrooli.math_research.v1.research.Attempt
-	5,  // 52: vrooli.math_research.v1.research.PrepareAttemptResponse.problem:type_name -> vrooli.math_research.v1.research.Problem
-	17, // 53: vrooli.math_research.v1.research.GetAttemptResponse.attempt:type_name -> vrooli.math_research.v1.research.Attempt
-	17, // 54: vrooli.math_research.v1.research.FinishAttemptResponse.attempt:type_name -> vrooli.math_research.v1.research.Attempt
-	18, // 55: vrooli.math_research.v1.research.MathResearchService.RegisterProblem:input_type -> vrooli.math_research.v1.research.RegisterProblemRequest
-	20, // 56: vrooli.math_research.v1.research.MathResearchService.GetProblem:input_type -> vrooli.math_research.v1.research.GetProblemRequest
-	22, // 57: vrooli.math_research.v1.research.MathResearchService.PreviewCatalogEntry:input_type -> vrooli.math_research.v1.research.PreviewCatalogEntryRequest
-	24, // 58: vrooli.math_research.v1.research.MathResearchService.ImportCatalogEntry:input_type -> vrooli.math_research.v1.research.ImportCatalogEntryRequest
-	26, // 59: vrooli.math_research.v1.research.MathResearchService.GetCatalogSnapshot:input_type -> vrooli.math_research.v1.research.GetCatalogSnapshotRequest
-	34, // 60: vrooli.math_research.v1.research.MathResearchService.RecordReviewedClaim:input_type -> vrooli.math_research.v1.research.RecordReviewedClaimRequest
-	36, // 61: vrooli.math_research.v1.research.MathResearchService.GetReviewedClaim:input_type -> vrooli.math_research.v1.research.GetReviewedClaimRequest
-	38, // 62: vrooli.math_research.v1.research.MathResearchService.ListReviewedClaims:input_type -> vrooli.math_research.v1.research.ListReviewedClaimsRequest
-	40, // 63: vrooli.math_research.v1.research.MathResearchService.RecordResearchReplay:input_type -> vrooli.math_research.v1.research.RecordResearchReplayRequest
-	42, // 64: vrooli.math_research.v1.research.MathResearchService.RecordStatementReview:input_type -> vrooli.math_research.v1.research.RecordStatementReviewRequest
-	44, // 65: vrooli.math_research.v1.research.MathResearchService.CheckProof:input_type -> vrooli.math_research.v1.research.CheckProofRequest
-	46, // 66: vrooli.math_research.v1.research.MathResearchService.ReplayProof:input_type -> vrooli.math_research.v1.research.ReplayProofRequest
-	48, // 67: vrooli.math_research.v1.research.MathResearchService.ExportProof:input_type -> vrooli.math_research.v1.research.ExportProofRequest
-	50, // 68: vrooli.math_research.v1.research.MathResearchService.ReplayExport:input_type -> vrooli.math_research.v1.research.ReplayExportRequest
-	53, // 69: vrooli.math_research.v1.research.MathResearchService.RecordProofProvenance:input_type -> vrooli.math_research.v1.research.RecordProofProvenanceRequest
-	55, // 70: vrooli.math_research.v1.research.MathResearchService.GetProofStatus:input_type -> vrooli.math_research.v1.research.GetProofStatusRequest
-	57, // 71: vrooli.math_research.v1.research.MathResearchService.PrepareAttempt:input_type -> vrooli.math_research.v1.research.PrepareAttemptRequest
-	59, // 72: vrooli.math_research.v1.research.MathResearchService.GetAttempt:input_type -> vrooli.math_research.v1.research.GetAttemptRequest
-	61, // 73: vrooli.math_research.v1.research.MathResearchService.FinishAttempt:input_type -> vrooli.math_research.v1.research.FinishAttemptRequest
-	19, // 74: vrooli.math_research.v1.research.MathResearchService.RegisterProblem:output_type -> vrooli.math_research.v1.research.RegisterProblemResponse
-	21, // 75: vrooli.math_research.v1.research.MathResearchService.GetProblem:output_type -> vrooli.math_research.v1.research.GetProblemResponse
-	23, // 76: vrooli.math_research.v1.research.MathResearchService.PreviewCatalogEntry:output_type -> vrooli.math_research.v1.research.PreviewCatalogEntryResponse
-	25, // 77: vrooli.math_research.v1.research.MathResearchService.ImportCatalogEntry:output_type -> vrooli.math_research.v1.research.ImportCatalogEntryResponse
-	27, // 78: vrooli.math_research.v1.research.MathResearchService.GetCatalogSnapshot:output_type -> vrooli.math_research.v1.research.GetCatalogSnapshotResponse
-	35, // 79: vrooli.math_research.v1.research.MathResearchService.RecordReviewedClaim:output_type -> vrooli.math_research.v1.research.RecordReviewedClaimResponse
-	37, // 80: vrooli.math_research.v1.research.MathResearchService.GetReviewedClaim:output_type -> vrooli.math_research.v1.research.GetReviewedClaimResponse
-	39, // 81: vrooli.math_research.v1.research.MathResearchService.ListReviewedClaims:output_type -> vrooli.math_research.v1.research.ListReviewedClaimsResponse
-	41, // 82: vrooli.math_research.v1.research.MathResearchService.RecordResearchReplay:output_type -> vrooli.math_research.v1.research.RecordResearchReplayResponse
-	43, // 83: vrooli.math_research.v1.research.MathResearchService.RecordStatementReview:output_type -> vrooli.math_research.v1.research.RecordStatementReviewResponse
-	45, // 84: vrooli.math_research.v1.research.MathResearchService.CheckProof:output_type -> vrooli.math_research.v1.research.CheckProofResponse
-	47, // 85: vrooli.math_research.v1.research.MathResearchService.ReplayProof:output_type -> vrooli.math_research.v1.research.ReplayProofResponse
-	49, // 86: vrooli.math_research.v1.research.MathResearchService.ExportProof:output_type -> vrooli.math_research.v1.research.ExportProofResponse
-	51, // 87: vrooli.math_research.v1.research.MathResearchService.ReplayExport:output_type -> vrooli.math_research.v1.research.ReplayExportResponse
-	54, // 88: vrooli.math_research.v1.research.MathResearchService.RecordProofProvenance:output_type -> vrooli.math_research.v1.research.RecordProofProvenanceResponse
-	56, // 89: vrooli.math_research.v1.research.MathResearchService.GetProofStatus:output_type -> vrooli.math_research.v1.research.GetProofStatusResponse
-	58, // 90: vrooli.math_research.v1.research.MathResearchService.PrepareAttempt:output_type -> vrooli.math_research.v1.research.PrepareAttemptResponse
-	60, // 91: vrooli.math_research.v1.research.MathResearchService.GetAttempt:output_type -> vrooli.math_research.v1.research.GetAttemptResponse
-	62, // 92: vrooli.math_research.v1.research.MathResearchService.FinishAttempt:output_type -> vrooli.math_research.v1.research.FinishAttemptResponse
-	74, // [74:93] is the sub-list for method output_type
-	55, // [55:74] is the sub-list for method input_type
-	55, // [55:55] is the sub-list for extension type_name
-	55, // [55:55] is the sub-list for extension extendee
-	0,  // [0:55] is the sub-list for field type_name
+	80, // 0: vrooli.math_research.v1.research.Problem.registered_at:type_name -> google.protobuf.Timestamp
+	10, // 1: vrooli.math_research.v1.research.Problem.statement_review:type_name -> vrooli.math_research.v1.research.StatementReview
+	80, // 2: vrooli.math_research.v1.research.StatementReview.reviewed_at:type_name -> google.protobuf.Timestamp
+	11, // 3: vrooli.math_research.v1.research.CatalogSource.definitions:type_name -> vrooli.math_research.v1.research.CatalogDefinition
+	12, // 4: vrooli.math_research.v1.research.CatalogSource.verification:type_name -> vrooli.math_research.v1.research.CatalogVerification
+	13, // 5: vrooli.math_research.v1.research.CatalogSource.references:type_name -> vrooli.math_research.v1.research.CatalogReference
+	14, // 6: vrooli.math_research.v1.research.CatalogSource.related_records:type_name -> vrooli.math_research.v1.research.CatalogRelatedRecord
+	15, // 7: vrooli.math_research.v1.research.CatalogSnapshot.source:type_name -> vrooli.math_research.v1.research.CatalogSource
+	80, // 8: vrooli.math_research.v1.research.CatalogSnapshot.captured_at:type_name -> google.protobuf.Timestamp
+	17, // 9: vrooli.math_research.v1.research.CatalogSnapshot.priority_check:type_name -> vrooli.math_research.v1.research.CatalogPriorityCheck
+	17, // 10: vrooli.math_research.v1.research.CatalogSnapshot.github_priority_check:type_name -> vrooli.math_research.v1.research.CatalogPriorityCheck
+	80, // 11: vrooli.math_research.v1.research.CatalogPriorityCheck.checked_at:type_name -> google.protobuf.Timestamp
+	18, // 12: vrooli.math_research.v1.research.CatalogPriorityCheck.queries:type_name -> vrooli.math_research.v1.research.CatalogPriorityQuery
+	19, // 13: vrooli.math_research.v1.research.CatalogPriorityCheck.candidates:type_name -> vrooli.math_research.v1.research.CatalogPriorityCandidate
+	80, // 14: vrooli.math_research.v1.research.ProofReceipt.checked_at:type_name -> google.protobuf.Timestamp
+	80, // 15: vrooli.math_research.v1.research.Attempt.started_at:type_name -> google.protobuf.Timestamp
+	80, // 16: vrooli.math_research.v1.research.Attempt.finished_at:type_name -> google.protobuf.Timestamp
+	9,  // 17: vrooli.math_research.v1.research.RegisterProblemResponse.problem:type_name -> vrooli.math_research.v1.research.Problem
+	9,  // 18: vrooli.math_research.v1.research.GetProblemResponse.problem:type_name -> vrooli.math_research.v1.research.Problem
+	16, // 19: vrooli.math_research.v1.research.PreviewCatalogEntryResponse.snapshot:type_name -> vrooli.math_research.v1.research.CatalogSnapshot
+	16, // 20: vrooli.math_research.v1.research.ImportCatalogEntryResponse.snapshot:type_name -> vrooli.math_research.v1.research.CatalogSnapshot
+	16, // 21: vrooli.math_research.v1.research.GetCatalogSnapshotResponse.snapshot:type_name -> vrooli.math_research.v1.research.CatalogSnapshot
+	16, // 22: vrooli.math_research.v1.research.SearchCatalogPriorityResponse.snapshot:type_name -> vrooli.math_research.v1.research.CatalogSnapshot
+	35, // 23: vrooli.math_research.v1.research.ReviewedClaimInput.prior_work:type_name -> vrooli.math_research.v1.research.PriorWorkObservation
+	0,  // 24: vrooli.math_research.v1.research.PriorWorkObservation.kind:type_name -> vrooli.math_research.v1.research.PriorWorkKind
+	1,  // 25: vrooli.math_research.v1.research.PriorWorkObservation.outcome:type_name -> vrooli.math_research.v1.research.PriorWorkOutcome
+	80, // 26: vrooli.math_research.v1.research.PriorWorkObservation.checked_at:type_name -> google.protobuf.Timestamp
+	34, // 27: vrooli.math_research.v1.research.ReviewedClaim.input:type_name -> vrooli.math_research.v1.research.ReviewedClaimInput
+	80, // 28: vrooli.math_research.v1.research.ReviewedClaim.recorded_at:type_name -> google.protobuf.Timestamp
+	4,  // 29: vrooli.math_research.v1.research.ReplayArtifact.role:type_name -> vrooli.math_research.v1.research.ReplayArtifactRole
+	2,  // 30: vrooli.math_research.v1.research.ResearchReplayInput.kind:type_name -> vrooli.math_research.v1.research.ResearchReplayKind
+	3,  // 31: vrooli.math_research.v1.research.ResearchReplayInput.outcome:type_name -> vrooli.math_research.v1.research.ResearchReplayOutcome
+	37, // 32: vrooli.math_research.v1.research.ResearchReplayInput.artifacts:type_name -> vrooli.math_research.v1.research.ReplayArtifact
+	80, // 33: vrooli.math_research.v1.research.ResearchReplayInput.checked_at:type_name -> google.protobuf.Timestamp
+	38, // 34: vrooli.math_research.v1.research.ResearchReplay.input:type_name -> vrooli.math_research.v1.research.ResearchReplayInput
+	80, // 35: vrooli.math_research.v1.research.ResearchReplay.recorded_at:type_name -> google.protobuf.Timestamp
+	34, // 36: vrooli.math_research.v1.research.RecordReviewedClaimRequest.input:type_name -> vrooli.math_research.v1.research.ReviewedClaimInput
+	36, // 37: vrooli.math_research.v1.research.RecordReviewedClaimResponse.claim:type_name -> vrooli.math_research.v1.research.ReviewedClaim
+	36, // 38: vrooli.math_research.v1.research.GetReviewedClaimResponse.claim:type_name -> vrooli.math_research.v1.research.ReviewedClaim
+	39, // 39: vrooli.math_research.v1.research.GetReviewedClaimResponse.replays:type_name -> vrooli.math_research.v1.research.ResearchReplay
+	36, // 40: vrooli.math_research.v1.research.ListReviewedClaimsResponse.claims:type_name -> vrooli.math_research.v1.research.ReviewedClaim
+	38, // 41: vrooli.math_research.v1.research.RecordResearchReplayRequest.input:type_name -> vrooli.math_research.v1.research.ResearchReplayInput
+	39, // 42: vrooli.math_research.v1.research.RecordResearchReplayResponse.replay:type_name -> vrooli.math_research.v1.research.ResearchReplay
+	7,  // 43: vrooli.math_research.v1.research.PeerReviewFinding.kind:type_name -> vrooli.math_research.v1.research.PeerReviewFindingKind
+	8,  // 44: vrooli.math_research.v1.research.PeerReviewFinding.resolution:type_name -> vrooli.math_research.v1.research.PeerReviewFindingResolution
+	5,  // 45: vrooli.math_research.v1.research.PeerReviewInput.evidence_kind:type_name -> vrooli.math_research.v1.research.PeerReviewEvidenceKind
+	6,  // 46: vrooli.math_research.v1.research.PeerReviewInput.verdict:type_name -> vrooli.math_research.v1.research.PeerReviewVerdict
+	48, // 47: vrooli.math_research.v1.research.PeerReviewInput.findings:type_name -> vrooli.math_research.v1.research.PeerReviewFinding
+	49, // 48: vrooli.math_research.v1.research.PeerReview.input:type_name -> vrooli.math_research.v1.research.PeerReviewInput
+	80, // 49: vrooli.math_research.v1.research.PeerReview.recorded_at:type_name -> google.protobuf.Timestamp
+	5,  // 50: vrooli.math_research.v1.research.PeerReviewDisposition.evidence_kind:type_name -> vrooli.math_research.v1.research.PeerReviewEvidenceKind
+	6,  // 51: vrooli.math_research.v1.research.PeerReviewDisposition.verdict:type_name -> vrooli.math_research.v1.research.PeerReviewVerdict
+	49, // 52: vrooli.math_research.v1.research.RecordPeerReviewRequest.input:type_name -> vrooli.math_research.v1.research.PeerReviewInput
+	50, // 53: vrooli.math_research.v1.research.RecordPeerReviewResponse.review:type_name -> vrooli.math_research.v1.research.PeerReview
+	36, // 54: vrooli.math_research.v1.research.GetPeerReviewsResponse.claim:type_name -> vrooli.math_research.v1.research.ReviewedClaim
+	50, // 55: vrooli.math_research.v1.research.GetPeerReviewsResponse.reviews:type_name -> vrooli.math_research.v1.research.PeerReview
+	51, // 56: vrooli.math_research.v1.research.GetPeerReviewsResponse.dispositions:type_name -> vrooli.math_research.v1.research.PeerReviewDisposition
+	10, // 57: vrooli.math_research.v1.research.RecordStatementReviewResponse.review:type_name -> vrooli.math_research.v1.research.StatementReview
+	20, // 58: vrooli.math_research.v1.research.CheckProofResponse.receipt:type_name -> vrooli.math_research.v1.research.ProofReceipt
+	20, // 59: vrooli.math_research.v1.research.ReplayProofResponse.receipt:type_name -> vrooli.math_research.v1.research.ProofReceipt
+	20, // 60: vrooli.math_research.v1.research.ReplayExportResponse.receipt:type_name -> vrooli.math_research.v1.research.ProofReceipt
+	80, // 61: vrooli.math_research.v1.research.ProofProvenanceEvent.recorded_at:type_name -> google.protobuf.Timestamp
+	66, // 62: vrooli.math_research.v1.research.RecordProofProvenanceResponse.event:type_name -> vrooli.math_research.v1.research.ProofProvenanceEvent
+	20, // 63: vrooli.math_research.v1.research.GetProofStatusResponse.receipt:type_name -> vrooli.math_research.v1.research.ProofReceipt
+	10, // 64: vrooli.math_research.v1.research.GetProofStatusResponse.statement_review:type_name -> vrooli.math_research.v1.research.StatementReview
+	66, // 65: vrooli.math_research.v1.research.GetProofStatusResponse.external_provenance:type_name -> vrooli.math_research.v1.research.ProofProvenanceEvent
+	21, // 66: vrooli.math_research.v1.research.PrepareAttemptResponse.attempt:type_name -> vrooli.math_research.v1.research.Attempt
+	9,  // 67: vrooli.math_research.v1.research.PrepareAttemptResponse.problem:type_name -> vrooli.math_research.v1.research.Problem
+	21, // 68: vrooli.math_research.v1.research.GetAttemptResponse.attempt:type_name -> vrooli.math_research.v1.research.Attempt
+	21, // 69: vrooli.math_research.v1.research.FinishAttemptResponse.attempt:type_name -> vrooli.math_research.v1.research.Attempt
+	78, // 70: vrooli.math_research.v1.research.RecoverProverHandoffResponse.accounting:type_name -> vrooli.math_research.v1.research.ProverAccounting
+	22, // 71: vrooli.math_research.v1.research.MathResearchService.RegisterProblem:input_type -> vrooli.math_research.v1.research.RegisterProblemRequest
+	24, // 72: vrooli.math_research.v1.research.MathResearchService.GetProblem:input_type -> vrooli.math_research.v1.research.GetProblemRequest
+	26, // 73: vrooli.math_research.v1.research.MathResearchService.PreviewCatalogEntry:input_type -> vrooli.math_research.v1.research.PreviewCatalogEntryRequest
+	28, // 74: vrooli.math_research.v1.research.MathResearchService.ImportCatalogEntry:input_type -> vrooli.math_research.v1.research.ImportCatalogEntryRequest
+	30, // 75: vrooli.math_research.v1.research.MathResearchService.GetCatalogSnapshot:input_type -> vrooli.math_research.v1.research.GetCatalogSnapshotRequest
+	32, // 76: vrooli.math_research.v1.research.MathResearchService.SearchCatalogPriority:input_type -> vrooli.math_research.v1.research.SearchCatalogPriorityRequest
+	40, // 77: vrooli.math_research.v1.research.MathResearchService.RecordReviewedClaim:input_type -> vrooli.math_research.v1.research.RecordReviewedClaimRequest
+	42, // 78: vrooli.math_research.v1.research.MathResearchService.GetReviewedClaim:input_type -> vrooli.math_research.v1.research.GetReviewedClaimRequest
+	44, // 79: vrooli.math_research.v1.research.MathResearchService.ListReviewedClaims:input_type -> vrooli.math_research.v1.research.ListReviewedClaimsRequest
+	46, // 80: vrooli.math_research.v1.research.MathResearchService.RecordResearchReplay:input_type -> vrooli.math_research.v1.research.RecordResearchReplayRequest
+	52, // 81: vrooli.math_research.v1.research.MathResearchService.RecordPeerReview:input_type -> vrooli.math_research.v1.research.RecordPeerReviewRequest
+	54, // 82: vrooli.math_research.v1.research.MathResearchService.GetPeerReviews:input_type -> vrooli.math_research.v1.research.GetPeerReviewsRequest
+	56, // 83: vrooli.math_research.v1.research.MathResearchService.RecordStatementReview:input_type -> vrooli.math_research.v1.research.RecordStatementReviewRequest
+	58, // 84: vrooli.math_research.v1.research.MathResearchService.CheckProof:input_type -> vrooli.math_research.v1.research.CheckProofRequest
+	60, // 85: vrooli.math_research.v1.research.MathResearchService.ReplayProof:input_type -> vrooli.math_research.v1.research.ReplayProofRequest
+	62, // 86: vrooli.math_research.v1.research.MathResearchService.ExportProof:input_type -> vrooli.math_research.v1.research.ExportProofRequest
+	64, // 87: vrooli.math_research.v1.research.MathResearchService.ReplayExport:input_type -> vrooli.math_research.v1.research.ReplayExportRequest
+	67, // 88: vrooli.math_research.v1.research.MathResearchService.RecordProofProvenance:input_type -> vrooli.math_research.v1.research.RecordProofProvenanceRequest
+	69, // 89: vrooli.math_research.v1.research.MathResearchService.GetProofStatus:input_type -> vrooli.math_research.v1.research.GetProofStatusRequest
+	71, // 90: vrooli.math_research.v1.research.MathResearchService.PrepareAttempt:input_type -> vrooli.math_research.v1.research.PrepareAttemptRequest
+	73, // 91: vrooli.math_research.v1.research.MathResearchService.GetAttempt:input_type -> vrooli.math_research.v1.research.GetAttemptRequest
+	75, // 92: vrooli.math_research.v1.research.MathResearchService.FinishAttempt:input_type -> vrooli.math_research.v1.research.FinishAttemptRequest
+	77, // 93: vrooli.math_research.v1.research.MathResearchService.RecoverProverHandoff:input_type -> vrooli.math_research.v1.research.RecoverProverHandoffRequest
+	23, // 94: vrooli.math_research.v1.research.MathResearchService.RegisterProblem:output_type -> vrooli.math_research.v1.research.RegisterProblemResponse
+	25, // 95: vrooli.math_research.v1.research.MathResearchService.GetProblem:output_type -> vrooli.math_research.v1.research.GetProblemResponse
+	27, // 96: vrooli.math_research.v1.research.MathResearchService.PreviewCatalogEntry:output_type -> vrooli.math_research.v1.research.PreviewCatalogEntryResponse
+	29, // 97: vrooli.math_research.v1.research.MathResearchService.ImportCatalogEntry:output_type -> vrooli.math_research.v1.research.ImportCatalogEntryResponse
+	31, // 98: vrooli.math_research.v1.research.MathResearchService.GetCatalogSnapshot:output_type -> vrooli.math_research.v1.research.GetCatalogSnapshotResponse
+	33, // 99: vrooli.math_research.v1.research.MathResearchService.SearchCatalogPriority:output_type -> vrooli.math_research.v1.research.SearchCatalogPriorityResponse
+	41, // 100: vrooli.math_research.v1.research.MathResearchService.RecordReviewedClaim:output_type -> vrooli.math_research.v1.research.RecordReviewedClaimResponse
+	43, // 101: vrooli.math_research.v1.research.MathResearchService.GetReviewedClaim:output_type -> vrooli.math_research.v1.research.GetReviewedClaimResponse
+	45, // 102: vrooli.math_research.v1.research.MathResearchService.ListReviewedClaims:output_type -> vrooli.math_research.v1.research.ListReviewedClaimsResponse
+	47, // 103: vrooli.math_research.v1.research.MathResearchService.RecordResearchReplay:output_type -> vrooli.math_research.v1.research.RecordResearchReplayResponse
+	53, // 104: vrooli.math_research.v1.research.MathResearchService.RecordPeerReview:output_type -> vrooli.math_research.v1.research.RecordPeerReviewResponse
+	55, // 105: vrooli.math_research.v1.research.MathResearchService.GetPeerReviews:output_type -> vrooli.math_research.v1.research.GetPeerReviewsResponse
+	57, // 106: vrooli.math_research.v1.research.MathResearchService.RecordStatementReview:output_type -> vrooli.math_research.v1.research.RecordStatementReviewResponse
+	59, // 107: vrooli.math_research.v1.research.MathResearchService.CheckProof:output_type -> vrooli.math_research.v1.research.CheckProofResponse
+	61, // 108: vrooli.math_research.v1.research.MathResearchService.ReplayProof:output_type -> vrooli.math_research.v1.research.ReplayProofResponse
+	63, // 109: vrooli.math_research.v1.research.MathResearchService.ExportProof:output_type -> vrooli.math_research.v1.research.ExportProofResponse
+	65, // 110: vrooli.math_research.v1.research.MathResearchService.ReplayExport:output_type -> vrooli.math_research.v1.research.ReplayExportResponse
+	68, // 111: vrooli.math_research.v1.research.MathResearchService.RecordProofProvenance:output_type -> vrooli.math_research.v1.research.RecordProofProvenanceResponse
+	70, // 112: vrooli.math_research.v1.research.MathResearchService.GetProofStatus:output_type -> vrooli.math_research.v1.research.GetProofStatusResponse
+	72, // 113: vrooli.math_research.v1.research.MathResearchService.PrepareAttempt:output_type -> vrooli.math_research.v1.research.PrepareAttemptResponse
+	74, // 114: vrooli.math_research.v1.research.MathResearchService.GetAttempt:output_type -> vrooli.math_research.v1.research.GetAttemptResponse
+	76, // 115: vrooli.math_research.v1.research.MathResearchService.FinishAttempt:output_type -> vrooli.math_research.v1.research.FinishAttemptResponse
+	79, // 116: vrooli.math_research.v1.research.MathResearchService.RecoverProverHandoff:output_type -> vrooli.math_research.v1.research.RecoverProverHandoffResponse
+	94, // [94:117] is the sub-list for method output_type
+	71, // [71:94] is the sub-list for method input_type
+	71, // [71:71] is the sub-list for extension type_name
+	71, // [71:71] is the sub-list for extension extendee
+	0,  // [0:71] is the sub-list for field type_name
 }
 
 func init() { file_math_research_v1_research_research_proto_init() }
@@ -4742,13 +6118,14 @@ func file_math_research_v1_research_research_proto_init() {
 	if File_math_research_v1_research_research_proto != nil {
 		return
 	}
+	file_math_research_v1_research_research_proto_msgTypes[69].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_math_research_v1_research_research_proto_rawDesc), len(file_math_research_v1_research_research_proto_rawDesc)),
-			NumEnums:      5,
-			NumMessages:   58,
+			NumEnums:      9,
+			NumMessages:   71,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

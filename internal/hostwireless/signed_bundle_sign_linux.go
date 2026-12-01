@@ -16,8 +16,10 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const existingMOKPrivate = "/var/lib/shim-signed/mok/MOK.priv"
-const existingMOKPublic = "/var/lib/shim-signed/mok/MOK.der"
+const (
+	existingMOKPrivate = "/var/lib/shim-signed/mok/MOK.priv"
+	existingMOKPublic  = "/var/lib/shim-signed/mok/MOK.der"
+)
 
 // SignPreparedBundle uses only the installed exact-ABI sign-file and the
 // existing protected module-only shim MOK. It requires an already elevated
@@ -124,7 +126,7 @@ func openProtectedSignerInput(path string, executable bool) (*os.File, error) {
 		return nil, err
 	}
 	stat, ok := info.Sys().(*syscall.Stat_t)
-	if !ok || stat.Uid != 0 || !info.Mode().IsRegular() || info.Mode().Perm()&0022 != 0 || (!executable && info.Mode().Perm()&0077 != 0) || (executable && info.Mode().Perm()&0111 == 0) {
+	if !ok || stat.Uid != 0 || !info.Mode().IsRegular() || info.Mode().Perm()&0o022 != 0 || (!executable && info.Mode().Perm()&0o077 != 0) || (executable && info.Mode().Perm()&0o111 == 0) {
 		f.Close()
 		return nil, errors.New("signing input is not an exact protected root-owned regular file")
 	}
@@ -138,7 +140,7 @@ func openProtectedSignerInput(path string, executable bool) (*os.File, error) {
 			return nil, errors.New("protected signing ancestor unavailable")
 		}
 		s, ok := i.Sys().(*syscall.Stat_t)
-		if !ok || s.Uid != 0 || i.Mode().Perm()&0022 != 0 {
+		if !ok || s.Uid != 0 || i.Mode().Perm()&0o022 != 0 {
 			f.Close()
 			return nil, errors.New("protected signing ancestor is mutable")
 		}
@@ -152,11 +154,11 @@ type preparedModuleSigner func(context.Context, string, string) error
 // key signer here; production exposes no arbitrary key/executable path.
 func stageAndSignPrepared(ctx context.Context, inputs signedBundleInputs, source *os.Root, work string, certDER []byte, sign preparedModuleSigner) (string, error) {
 	signedDir := filepath.Join(work, "modules")
-	if err := os.Mkdir(signedDir, 0700); err != nil {
+	if err := os.Mkdir(signedDir, 0o700); err != nil {
 		return "", err
 	}
 	public := filepath.Join(work, "certificate.der")
-	if err := os.WriteFile(public, certDER, 0400); err != nil {
+	if err := os.WriteFile(public, certDER, 0o400); err != nil {
 		return "", err
 	}
 	for _, m := range inputs.files {
@@ -171,7 +173,7 @@ func stageAndSignPrepared(ctx context.Context, inputs signedBundleInputs, source
 			return "", errors.New("unsigned source changed before signing")
 		}
 		dest := filepath.Join(signedDir, m.Path)
-		if err = os.WriteFile(dest, data, 0600); err != nil {
+		if err = os.WriteFile(dest, data, 0o600); err != nil {
 			return "", err
 		}
 		if err = sign(ctx, dest, public); err != nil {

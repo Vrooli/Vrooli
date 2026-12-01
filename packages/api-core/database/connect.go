@@ -100,6 +100,19 @@ type Config struct {
 	// If zero, defaults to 5 minutes.
 	ConnMaxLifetime time.Duration
 
+	// ReadDSN optionally opens a second pool beside the primary that serves
+	// RoutedDB.Reader. It exists for SQLite in WAL mode, where one writer
+	// connection and several reader connections run concurrently: a long read
+	// then no longer queues every other request behind it on a single
+	// connection. Build it with storage.SQLiteReadPoolDSNAt so the pool refuses
+	// writes. Empty (the default) makes Reader serve from the primary pool,
+	// exactly as before. Only RoutedDB (database.Open) honours it.
+	ReadDSN string
+
+	// ReadMaxOpenConns bounds the read pool opened from ReadDSN. Zero
+	// defaults to DefaultReadMaxOpenConns.
+	ReadMaxOpenConns int
+
 	// Retry configures retry behavior for connection attempts.
 	// If nil, uses retry.DefaultConfig() (10 attempts, 500ms base, 30s max).
 	Retry *retry.Config

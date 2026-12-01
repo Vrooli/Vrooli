@@ -115,6 +115,23 @@ func TestBackoffDoublesAndResets(t *testing.T) {
 	}
 }
 
+func TestPreflightTimeoutKeepsBootRecoveryAvailable(t *testing.T) {
+	isolatedHome(t)
+	l, _ := testLoop(t, testConfig(t))
+	l.record.Preflight = &PreflightResult{Checks: []PreflightCheck{
+		{Name: "cli-answers", Status: CheckFailed, Class: "timeout", Reason: "deadline exceeded"},
+	}}
+	for range nonHealableExitThreshold + 1 {
+		if got := l.preflightFailure(context.Background()); got != stateDegraded {
+			t.Fatalf("transient timeout entered %s, want degraded", got)
+		}
+	}
+	status := readStatus(t, l)
+	if status.ConsecutiveFailures != 0 || status.LastFailureClass != "timeout" || status.DegradedReason == "" {
+		t.Fatalf("status = %+v, want visible timeout without spending the permanent failure budget", status)
+	}
+}
+
 // The status file is the escalation target's only evidence; it must carry the
 // exit code before the process ends, and every tick must refresh it.
 // [REQ:CLI-LOOP-003]

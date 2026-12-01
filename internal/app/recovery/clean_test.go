@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -12,20 +13,47 @@ import (
 // restart moves the instance to the working tree only when the engagement no
 // longer routes it to the frozen copy, as the lifecycle resolver does.
 type fakeLive struct {
-	svc         Service
-	instances   map[string]string // key -> working dir
-	failRestart bool
-	failStop    bool
-	restarts    []string
-	stops       []string
+	svc             Service
+	instances       map[string]string // key -> working dir
+	failRestart     bool
+	failStop        bool
+	instancesCalls  int
+	failInstancesAt int
+	restarts        []string
+	stops           []string
 }
 
 func (f *fakeLive) Instances(string) ([]ServingInstance, error) {
+	f.instancesCalls++
+	if f.instancesCalls == f.failInstancesAt {
+		return nil, errors.New("runtime registry unavailable")
+	}
 	out := []ServingInstance{}
 	for key, dir := range f.instances {
 		out = append(out, ServingInstance{Key: key, WorkingDir: dir})
 	}
 	return out, nil
+}
+
+// A restart is not enough to prove the engagement tree is no longer in use:
+// cleanup must retain the user's recovery point if its post-restart registry
+// check cannot establish the serving path.
+func TestCleanKeepsEngagementWhenPostRestartRegistryIsUnavailable(t *testing.T) {
+	svc, live := engagedLive(t)
+	live.failInstancesAt = 2
+	_, err := svc.Clean(CleanRequest{Scenario: "demo", Slug: "abc", Force: true})
+	if err == nil || !strings.Contains(err.Error(), "verify no instance") {
+		t.Fatalf("clean must fail when post-restart registry state is unknown, got %v", err)
+	}
+	if len(live.restarts) != 1 || len(live.stops) != 0 {
+		t.Fatalf("unexpected live transition: restarts=%v stops=%v", live.restarts, live.stops)
+	}
+	if _, err := svc.Store.ReadManifest("demo", "abc"); err != nil {
+		t.Fatalf("engagement manifest not reinstated: %v", err)
+	}
+	if _, err := os.Stat(svc.Store.EngagementDir("demo", "abc")); err != nil {
+		t.Fatalf("uncertain cleanup deleted user recovery data: %v", err)
+	}
 }
 
 func (f *fakeLive) Restart(key string) error {

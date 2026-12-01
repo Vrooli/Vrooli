@@ -7,20 +7,24 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class Timer(_message.Message):
-    __slots__ = ("id", "step_id", "duration_seconds", "started_at", "paused_at", "elapsed_seconds")
+    __slots__ = ("id", "step_id", "duration_seconds", "started_at", "paused_at", "elapsed_seconds", "original_duration_seconds", "expired_at")
     ID_FIELD_NUMBER: _ClassVar[int]
     STEP_ID_FIELD_NUMBER: _ClassVar[int]
     DURATION_SECONDS_FIELD_NUMBER: _ClassVar[int]
     STARTED_AT_FIELD_NUMBER: _ClassVar[int]
     PAUSED_AT_FIELD_NUMBER: _ClassVar[int]
     ELAPSED_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    ORIGINAL_DURATION_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    EXPIRED_AT_FIELD_NUMBER: _ClassVar[int]
     id: str
     step_id: str
     duration_seconds: int
     started_at: str
     paused_at: str
     elapsed_seconds: int
-    def __init__(self, id: _Optional[str] = ..., step_id: _Optional[str] = ..., duration_seconds: _Optional[int] = ..., started_at: _Optional[str] = ..., paused_at: _Optional[str] = ..., elapsed_seconds: _Optional[int] = ...) -> None: ...
+    original_duration_seconds: int
+    expired_at: str
+    def __init__(self, id: _Optional[str] = ..., step_id: _Optional[str] = ..., duration_seconds: _Optional[int] = ..., started_at: _Optional[str] = ..., paused_at: _Optional[str] = ..., elapsed_seconds: _Optional[int] = ..., original_duration_seconds: _Optional[int] = ..., expired_at: _Optional[str] = ...) -> None: ...
 
 class CookingSession(_message.Message):
     __slots__ = ("id", "workspace_id", "recipe_id", "recipe_revision", "method_id", "scale", "current_step_index", "completed_steps", "timers", "status", "actual_yield", "yield_unit", "version", "started_at", "updated_at", "finished_at")
@@ -119,7 +123,9 @@ class SaveSessionRequest(_message.Message):
     def __init__(self, workspace_id: _Optional[str] = ..., session_id: _Optional[str] = ..., event_id: _Optional[str] = ..., expected_version: _Optional[int] = ..., current_step_index: _Optional[int] = ..., completed_steps: _Optional[_Iterable[str]] = ..., timers: _Optional[_Iterable[_Union[Timer, _Mapping]]] = ..., finish: _Optional[bool] = ..., actual_yield: _Optional[str] = ..., yield_unit: _Optional[str] = ...) -> None: ...
 
 class SessionResponse(_message.Message):
-    __slots__ = ("session",)
+    __slots__ = ("session", "server_now")
     SESSION_FIELD_NUMBER: _ClassVar[int]
+    SERVER_NOW_FIELD_NUMBER: _ClassVar[int]
     session: CookingSession
-    def __init__(self, session: _Optional[_Union[CookingSession, _Mapping]] = ...) -> None: ...
+    server_now: str
+    def __init__(self, session: _Optional[_Union[CookingSession, _Mapping]] = ..., server_now: _Optional[str] = ...) -> None: ...

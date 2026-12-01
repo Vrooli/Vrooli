@@ -2,8 +2,9 @@ package resources
 
 import (
 	"errors"
-	platform "github.com/vrooli/platform-go"
 	"testing"
+
+	platform "github.com/vrooli/platform-go"
 )
 
 func TestOpenRGBNativeRuntimeRejectsUnobservedOrElevatedAuthority(t *testing.T) {

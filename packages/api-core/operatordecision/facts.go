@@ -55,6 +55,17 @@ type Facts struct {
 	ContextURL string
 	// Deadline, when set, bounds how long the hub waits before applying the default.
 	Deadline time.Time
+	// AnswerWindow says whether the operator may still answer once Deadline has
+	// passed without an answer. Empty, or AnswerWindowUntilAnswered, is the
+	// default: an ask that expired unanswered still accepts one late answer, and
+	// the resolution arrives as state "answered" with Late set, after the
+	// "expired" one. Set AnswerWindowDeadline when the decision is authority that
+	// ends at the deadline (a payment hold, a deletion grant, a time-bounded
+	// mode) or when the producer has already acted on the expiry; the Hub then
+	// refuses a late answer and tells the operator who closed it. A defaulted
+	// ask always accepts one late answer, because a default exists only on a
+	// reversible decision.
+	AnswerWindow string
 	// Correlation is returned verbatim on notification_hub.ask.resolved.v1, so the
 	// resolver can find the durable record the ask belongs to.
 	Correlation map[string]string
@@ -110,6 +121,22 @@ type Facts struct {
 	// asserted before the subject's last withdrawal is stale and is ignored. A
 	// Raiser fills it with the generation's RaisedAt when it is zero.
 	AssertedAt time.Time
+}
+
+// Answer windows (Facts.AnswerWindow).
+const (
+	// AnswerWindowUntilAnswered keeps a decision answerable after its deadline:
+	// one late answer is accepted until the operator answers it.
+	AnswerWindowUntilAnswered = "until_answered"
+	// AnswerWindowDeadline closes a decision at its deadline: once it expired
+	// unanswered, the Hub refuses a late answer.
+	AnswerWindowDeadline = "deadline"
+)
+
+// ValidAnswerWindow reports whether value is an answer window the Hub accepts;
+// empty means AnswerWindowUntilAnswered.
+func ValidAnswerWindow(value string) bool {
+	return value == "" || value == AnswerWindowUntilAnswered || value == AnswerWindowDeadline
 }
 
 // SubjectKeyRule is the hub's subject-key rule: 1-128 letters, digits, '.', '_',
@@ -214,6 +241,8 @@ func (f Facts) Validate() error {
 		return fmt.Errorf("packet %s", PacketPathProblem(f.Packet))
 	case !factsUrgency[f.Urgency]:
 		return fmt.Errorf("urgency must be low, normal, high or critical")
+	case !ValidAnswerWindow(f.AnswerWindow):
+		return fmt.Errorf("answer_window must be %q or %q", AnswerWindowUntilAnswered, AnswerWindowDeadline)
 	}
 	if f.TemplateData != nil {
 		encoded, err := json.Marshal(f.TemplateData)
@@ -376,6 +405,11 @@ func (f Facts) Payload() map[string]any {
 	}
 	if !f.Deadline.IsZero() {
 		payload["deadline"] = f.Deadline.UTC().Format(time.RFC3339)
+	}
+	// answer_window is omitted when unset, so a producer that keeps the default
+	// emits the bytes it always did.
+	if f.AnswerWindow != "" {
+		payload["answer_window"] = f.AnswerWindow
 	}
 	// subject_key, reassert_within_seconds and asserted_at are omitted when unset
 	// so a producer without a subject emits the bytes it always did.

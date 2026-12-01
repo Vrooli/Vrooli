@@ -22,7 +22,7 @@ func uninstallManagedServiceArtifact(ctx context.Context, controller *Controller
 		return nil
 	}
 	name := strings.TrimSpace(manifest.Name)
-	if name == "" || filepath.Base(name) != name || name == "." || name == ".." {
+	if err := validateManagedServiceArtifactResourceName(name); err != nil {
 		return fmt.Errorf("refuse to uninstall unsafe resource artifact name %q", manifest.Name)
 	}
 	storeRoot, err := managedServiceArtifactStoreRoot(controller.Home)

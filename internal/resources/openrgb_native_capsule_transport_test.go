@@ -72,6 +72,7 @@ func nativeTransportFixture(t *testing.T) (openRGBNativeCapsule, openRGBNativeMa
 	}, Prepare: func(context.Context, platform.ServiceRef) (openRGBNativeMaterial, error) { return m, nil }, Claim: func(context.Context, platform.ServiceRef, openRGBExecWitness) error { return nil }}
 	return c, m, ref, w, cb
 }
+
 func nativeTransportPipe(t *testing.T, s *openRGBNativeClaimServer, c openRGBNativeCapsule) *openRGBNativeClaimClient {
 	t.Helper()
 	a, b := net.Pipe()
@@ -88,6 +89,7 @@ func nativeTransportPipe(t *testing.T, s *openRGBNativeClaimServer, c openRGBNat
 	})
 	return cl
 }
+
 func nativeTransportServer(c openRGBNativeCapsule, cb openRGBNativeClaimCallbacks) *openRGBNativeClaimServer {
 	return newOpenRGBNativeClaimServer(context.Background(), c, cb, openRGBNativeTransportOps{peer: func(net.Conn) (int, string, error) { return 123, "unix:501", nil }})
 }
@@ -368,10 +370,12 @@ func (l *nativeTransportFixtureListener) Accept() (net.Conn, error) {
 		return nil, net.ErrClosed
 	}
 }
+
 func (l *nativeTransportFixtureListener) Close() error {
 	l.once.Do(func() { close(l.done) })
 	return nil
 }
+
 func (l *nativeTransportFixtureListener) Addr() net.Addr {
 	return &net.UnixAddr{Name: "fixture", Net: "unix"}
 }
@@ -420,7 +424,9 @@ func TestOpenRGBNativeTransportCloseRestoresPeerGrantOnce(t *testing.T) {
 	calls := 0
 	sentinel := errors.New("external ACL changed; refused overwrite")
 	s.releasePeer = func() error { calls++; return sentinel }
-	if !errors.Is(s.Close(), sentinel) || !errors.Is(s.Close(), sentinel) {
+	firstClose := s.Close()
+	secondClose := s.Close()
+	if !errors.Is(firstClose, sentinel) || !errors.Is(secondClose, sentinel) {
 		t.Fatal("peer grant cleanup error lost")
 	}
 	if calls != 1 {
@@ -430,7 +436,7 @@ func TestOpenRGBNativeTransportCloseRestoresPeerGrantOnce(t *testing.T) {
 
 func TestOpenRGBNativeTransportCleanupPreservesSuccessor(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "socket-fixture")
-	if e := os.WriteFile(path, []byte("old"), 0600); e != nil {
+	if e := os.WriteFile(path, []byte("old"), 0o600); e != nil {
 		t.Fatal(e)
 	}
 	prior, e := os.Lstat(path)
@@ -440,7 +446,7 @@ func TestOpenRGBNativeTransportCleanupPreservesSuccessor(t *testing.T) {
 	if e = os.Rename(path, path+".retired"); e != nil {
 		t.Fatal(e)
 	}
-	if e = os.WriteFile(path, []byte("new"), 0600); e != nil {
+	if e = os.WriteFile(path, []byte("new"), 0o600); e != nil {
 		t.Fatal(e)
 	}
 	if e = removeOpenRGBNativeOwnedSocket(path, prior); e == nil {

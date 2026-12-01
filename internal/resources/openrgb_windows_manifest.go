@@ -71,6 +71,7 @@ func (p openRGBReleaseProfile) verifyVendorStartupMode(path string) error {
 	}
 	return nil
 }
+
 func openRGBPEResourceEntry(table []byte, offset, id uint32) (uint32, error) {
 	if uint64(offset)+16 > uint64(len(table)) {
 		return 0, errors.New("truncated native resource directory")
@@ -88,6 +89,7 @@ func openRGBPEResourceEntry(table []byte, offset, id uint32) (uint32, error) {
 	}
 	return 0, fmt.Errorf("native Windows manifest resource %d is missing", id)
 }
+
 func openRGBPEResourceBytes(image *pe.File, rva, size uint32) ([]byte, error) {
 	for _, section := range image.Sections {
 		if rva < section.VirtualAddress || rva-section.VirtualAddress >= section.Size {
@@ -108,6 +110,7 @@ func openRGBPEResourceBytes(image *pe.File, rva, size uint32) ([]byte, error) {
 	}
 	return nil, errors.New("native process manifest is outside the image")
 }
+
 func verifyOpenRGBAsInvokerXML(data []byte) error {
 	decoder := xml.NewDecoder(bytes.NewReader(data))
 	found := 0

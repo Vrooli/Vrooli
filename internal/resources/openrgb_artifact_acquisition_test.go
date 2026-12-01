@@ -68,7 +68,7 @@ func TestManagedServiceArtifactSnapshotRejectsChangedManifestBeforeAcquisition(t
 	}
 	admitted := fmt.Sprintf("%x", sha256.Sum256(raw))
 	changed := strings.ReplaceAll(string(raw), strings.Repeat("a", 64), strings.Repeat("b", 64))
-	if err := os.WriteFile(path, []byte(changed), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(changed), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	controller := NewController(root, filepath.Join(root, "home"))

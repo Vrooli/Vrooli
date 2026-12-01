@@ -30,7 +30,7 @@ class GetEntitlementsRequest(_message.Message):
     def __init__(self) -> None: ...
 
 class GetEntitlementsResponse(_message.Message):
-    __slots__ = ("status", "plan_tier", "price_id", "features", "credits", "subscription", "billing_cycle_start")
+    __slots__ = ("status", "plan_tier", "price_id", "features", "credits", "subscription", "billing_cycle_start", "app_access")
     STATUS_FIELD_NUMBER: _ClassVar[int]
     PLAN_TIER_FIELD_NUMBER: _ClassVar[int]
     PRICE_ID_FIELD_NUMBER: _ClassVar[int]
@@ -38,6 +38,7 @@ class GetEntitlementsResponse(_message.Message):
     CREDITS_FIELD_NUMBER: _ClassVar[int]
     SUBSCRIPTION_FIELD_NUMBER: _ClassVar[int]
     BILLING_CYCLE_START_FIELD_NUMBER: _ClassVar[int]
+    APP_ACCESS_FIELD_NUMBER: _ClassVar[int]
     status: str
     plan_tier: str
     price_id: str
@@ -45,7 +46,18 @@ class GetEntitlementsResponse(_message.Message):
     credits: _commerce_pb2.CreditsBalance
     subscription: _commerce_pb2.SubscriptionStatus
     billing_cycle_start: int
-    def __init__(self, status: _Optional[str] = ..., plan_tier: _Optional[str] = ..., price_id: _Optional[str] = ..., features: _Optional[_Iterable[str]] = ..., credits: _Optional[_Union[_commerce_pb2.CreditsBalance, _Mapping]] = ..., subscription: _Optional[_Union[_commerce_pb2.SubscriptionStatus, _Mapping]] = ..., billing_cycle_start: _Optional[int] = ...) -> None: ...
+    app_access: _containers.RepeatedCompositeFieldContainer[AccountAppAccess]
+    def __init__(self, status: _Optional[str] = ..., plan_tier: _Optional[str] = ..., price_id: _Optional[str] = ..., features: _Optional[_Iterable[str]] = ..., credits: _Optional[_Union[_commerce_pb2.CreditsBalance, _Mapping]] = ..., subscription: _Optional[_Union[_commerce_pb2.SubscriptionStatus, _Mapping]] = ..., billing_cycle_start: _Optional[int] = ..., app_access: _Optional[_Iterable[_Union[AccountAppAccess, _Mapping]]] = ...) -> None: ...
+
+class AccountAppAccess(_message.Message):
+    __slots__ = ("app_key", "bundle_key", "status")
+    APP_KEY_FIELD_NUMBER: _ClassVar[int]
+    BUNDLE_KEY_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    app_key: str
+    bundle_key: str
+    status: str
+    def __init__(self, app_key: _Optional[str] = ..., bundle_key: _Optional[str] = ..., status: _Optional[str] = ...) -> None: ...
 
 class CommercialContextRequest(_message.Message):
     __slots__ = ("placement", "capability_id")

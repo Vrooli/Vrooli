@@ -107,9 +107,6 @@ type AgentOwnerView struct {
 // inject leases directly.
 type agentSessionLister func() ([]scenarioruntime.EditorLease, error)
 
-// scopeFrozenFn answers whether a scope is frozen; "" means unknown.
-type scopeFrozenFn func(scope string) string
-
 func (app *App) runAgentList(ctx *AppContext, args []string) error {
 	fs := commandtree.NewFlagSet("vrooli agent list")
 	fs.SetOutput(ctx.Stderr)

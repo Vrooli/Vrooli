@@ -51,10 +51,10 @@ func TestSnapshotLockChildProcessHelper(t *testing.T) {
 	root := os.Getenv("VROOLI_SNAPSHOT_LOCK_ROOT")
 	started := os.Getenv("VROOLI_SNAPSHOT_LOCK_STARTED")
 	acquired := os.Getenv("VROOLI_SNAPSHOT_LOCK_ACQUIRED")
-	if err := os.WriteFile(started, nil, 0600); err != nil {
+	if err := os.WriteFile(started, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := WithSnapshotLock(root, func() error { return os.WriteFile(acquired, nil, 0600) }); err != nil {
+	if err := WithSnapshotLock(root, func() error { return os.WriteFile(acquired, nil, 0o600) }); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -263,7 +263,7 @@ func TestPruneHubReadsCurrentPointerAfterWaitingForRootLock(t *testing.T) {
 		}
 	}
 	currentPointer := filepath.Join(root, "current")
-	if err := os.WriteFile(currentPointer, []byte(previous), 0600); err != nil {
+	if err := os.WriteFile(currentPointer, []byte(previous), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	rootHeld := make(chan struct{})
@@ -287,7 +287,7 @@ func TestPruneHubReadsCurrentPointerAfterWaitingForRootLock(t *testing.T) {
 	<-pruneStarted
 	// Let pruning reach the root-lock wait before switching the active locator.
 	time.Sleep(100 * time.Millisecond)
-	if err := os.WriteFile(currentPointer, []byte(current), 0600); err != nil {
+	if err := os.WriteFile(currentPointer, []byte(current), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	close(releaseRoot)
@@ -304,14 +304,14 @@ func TestPruneHubReadsCurrentPointerAfterWaitingForRootLock(t *testing.T) {
 func makeSnapshot(t *testing.T, root, prefix, suffix, marker string) string {
 	t.Helper()
 	path := filepath.Join(root, prefix+"."+suffix)
-	if err := os.Mkdir(path, 0700); err != nil {
+	if err := os.Mkdir(path, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(path, ".lease"), nil, 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(path, ".lease"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if marker != "" {
-		if err := os.WriteFile(filepath.Join(path, marker), nil, 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(path, marker), nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}

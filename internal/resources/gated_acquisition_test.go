@@ -5,13 +5,14 @@ import (
 	"crypto/sha1"
 	"crypto/sha256"
 	"fmt"
-	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 
 	"github.com/vrooli/binaryfetch"
 	"github.com/vrooli/vrooli/internal/credentialauthority"
@@ -27,6 +28,7 @@ func (f gatedRoundTrip) RoundTrip(r *http.Request) (*http.Response, error) { ret
 func gatedManifest() ResourceManifest {
 	return ResourceManifest{Name: "gated-fixture", Driver: "managed-service", Credentials: manifestpkg.ResourceCredentials{Descriptors: []manifestpkg.CredentialDescriptor{{LogicalID: "vrooli/gated-fixture", Field: "token"}}}}
 }
+
 func TestAcquisitionCredentialMissingOrUndeclaredMakesNoRequests(t *testing.T) {
 	for _, kind := range []string{"missing", "unavailable", "undeclared"} {
 		t.Run(kind, func(t *testing.T) {
@@ -97,7 +99,7 @@ func TestManagedDataDownloadUsesAuthAndAcceptsTinyVerifiedJSON(t *testing.T) {
 	body := []byte(`{"generation":1}`)
 	digest := fmt.Sprintf("%x", sha256.Sum256(body))
 	manifest := gatedManifest()
-	manifest.ManagedService = &resourcedeployment.ManagedService{DataArtifacts: []resourcedeployment.ManagedServiceDataArtifact{{Name: "config", Path: "models/config.json", Acquisition: &binaryfetch.Acquisition{Kind: "url", Targets: []binaryfetch.AcquisitionTarget{{URL: "https://origin.test/data", SHA256: digest, Auth: &binaryfetch.AcquisitionAuth{Scheme: "bearer", LogicalID: "vrooli/gated-fixture", Field: "token"}}}}}}}
+	manifest.ManagedService = &resourcedeployment.ManagedService{DataArtifacts: []resourcedeployment.ManagedServiceDataArtifact{{Name: "config", Path: "models/config.json", SizeBytes: int64(len(body)), Acquisition: &binaryfetch.Acquisition{Kind: "url", Targets: []binaryfetch.AcquisitionTarget{{URL: "https://origin.test/data", SHA256: digest, Auth: &binaryfetch.AcquisitionAuth{Scheme: "bearer", LogicalID: "vrooli/gated-fixture", Field: "token"}}}}}}}
 	calls := 0
 	old := binaryfetch.HTTPClient
 	binaryfetch.HTTPClient = &http.Client{Transport: gatedRoundTrip(func(r *http.Request) (*http.Response, error) {
@@ -105,10 +107,10 @@ func TestManagedDataDownloadUsesAuthAndAcceptsTinyVerifiedJSON(t *testing.T) {
 		if r.Header.Get("Authorization") != "Bearer secret-local-test" {
 			t.Error("missing bearer")
 		}
-		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(string(body)))}, nil
+		return &http.Response{StatusCode: 200, Header: http.Header{}, ContentLength: int64(len(body)), Body: io.NopCloser(strings.NewReader(string(body)))}, nil
 	})}
 	t.Cleanup(func() { binaryfetch.HTTPClient = old })
-	controller := NewController(root, t.TempDir())
+	controller, _ := newManagedDataTestController(t, root)
 
 	if err := ensureManagedServiceDataArtifacts(context.Background(), controller, manifest); err == nil || calls != 0 {
 		t.Fatalf("missing credential downloaded data: %v calls%d", err, calls)

@@ -9,7 +9,7 @@ func capabilities() []string {
 	return []string{
 		ActionCapabilitiesInspect, ActionTemporaryActivityObserve,
 		ActionKernelMemoryInspect, ActionKernelMemoryStackSample, ActionServiceRecover,
-		ActionSystemReboot, ActionSystemRebootCancel,
+		ActionSystemReboot, ActionSystemRebootCancel, ActionSystemRebootInspect,
 		ActionBridgeUFWInspect, ActionBridgeUFWAllow, ActionBridgeUFWVerify, ActionBridgeUFWRevoke,
 		ActionLocalAdmissionInspect, ActionLocalAdmissionEnsure, ActionLocalAdmissionRevoke,
 		ActionVolumeFilesystemCheck, ActionVolumeFilesystemRepair, ActionVolumeSMARTInspect, ActionRuntimeHomeOwnershipRepair,

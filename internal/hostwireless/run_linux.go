@@ -25,13 +25,15 @@ func runBuild(ctx context.Context, work, abi, phase string, aliases []string) er
 	}
 	defer logFile.Close()
 	home := filepath.Join(work, "build-home")
-	if err := os.MkdirAll(home, 0700); err != nil {
+	if err := os.MkdirAll(home, 0o700); err != nil {
 		return err
 	}
 	cmd := exec.CommandContext(ctx, "/usr/bin/bash", append([]string{"--noprofile", "--norc", "build.sh", phase, abi}, aliases...)...)
 	cmd.Dir = work
-	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C", "HOME=" + home, "TMPDIR=" + work,
-		"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null"}
+	cmd.Env = []string{
+		"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C", "HOME=" + home, "TMPDIR=" + work,
+		"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null",
+	}
 	cmd.Stdout, cmd.Stderr = logFile, logFile
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.WaitDelay = 2 * time.Second

@@ -3,8 +3,9 @@
 package resources
 
 import (
-	platform "github.com/vrooli/platform-go"
 	"net/netip"
+
+	platform "github.com/vrooli/platform-go"
 )
 
 func observeOpenRGBHeadlessListener(endpoint netip.AddrPort, pid int) error {

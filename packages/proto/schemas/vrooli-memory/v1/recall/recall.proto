@@ -3,6 +3,8 @@ package vrooli.vrooli_memory.v1.recall;
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-memory/v1/recall;recall_v1";
 import "source-ledger/v1/shared/degradation.proto";
+import "source-ledger/v1/shared/provenance.proto";
+import "search-hub/v1/routing/routing.proto";
 
 service RecallService {
   rpc Recall(RecallRequest) returns (RecallResponse);
@@ -27,6 +29,9 @@ message RecallHit {
   string actor_id = 20;
   string run_id = 21;
   string source_runtime = 22;
+  vrooli.source_ledger.v1.shared.SourceReference source = 23;
+  vrooli.source_ledger.v1.shared.TrustState trust = 24;
+  repeated string citation_node_ids = 25;
   int32 supported = 9;
   int32 contradicted = 10;
   string created_at = 11;
@@ -41,10 +46,15 @@ message RecallRequest {
   string scope = 3;
   // Limits recall to a category by stable ID, name, or alias.
   string category = 4;
+  // Explicit one-time query of the subscriber provider. Only the query and
+  // limit reach Search Hub. A dedicated subscriber credential is required.
+  bool include_subscriber_intelligence = 5;
 }
 message RecallResponse {
   repeated RecallHit hits = 1;
   repeated vrooli.source_ledger.v1.shared.Degradation degradations = 2;
+  // On-demand provider evidence and coverage. This material is ephemeral.
+  vrooli.search_hub.v1.routing.QueryResponse subscriber_intelligence = 3;
 }
 message WakeRequest {
   // Counts rendered text lines selected for the ambient view, not tokens.
@@ -54,6 +64,12 @@ message WakeRequest {
 message WakeResponse {
   repeated RecallHit hits = 1;
   bool overflow = 2;
+  int32 refused = 3;
+  int32 lines_used = 4;
+  int32 chars_used = 5;
+  int32 budget_lines = 6;
+  int32 budget_chars = 7;
+  repeated vrooli.source_ledger.v1.shared.Degradation degradations = 8;
 }
 message ZoomRequest {
   string node_id = 1;

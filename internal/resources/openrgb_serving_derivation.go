@@ -16,8 +16,10 @@ import (
 	platform "github.com/vrooli/platform-go"
 )
 
-const openRGBSealedServingProfile = "serving-profile.json"
-const openRGBMacOrphanFramework = "Contents/Frameworks/QtCore5Compat.framework"
+const (
+	openRGBSealedServingProfile = "serving-profile.json"
+	openRGBMacOrphanFramework   = "Contents/Frameworks/QtCore5Compat.framework"
+)
 
 func (p openRGBReleaseProfile) verifyServingStageLayout(ctx context.Context, root string) error {
 	if p.OS != "darwin" {

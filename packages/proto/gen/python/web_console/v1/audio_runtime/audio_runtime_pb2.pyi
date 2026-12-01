@@ -181,20 +181,26 @@ class StreamAcknowledgement(_message.Message):
     def __init__(self, received_sequence: _Optional[int] = ..., processed_sequence: _Optional[int] = ..., received_end_sample: _Optional[int] = ..., processed_end_sample: _Optional[int] = ..., delivery_class: _Optional[_Union[StreamDeliveryClass, str]] = ...) -> None: ...
 
 class StreamSessionStatus(_message.Message):
-    __slots__ = ("session_id", "generation", "state", "queue_position", "capability_outcome", "recovery_guidance")
+    __slots__ = ("session_id", "generation", "state", "queue_position", "capability_outcome", "recovery_guidance", "provider_id", "model_id", "provider_tier")
     SESSION_ID_FIELD_NUMBER: _ClassVar[int]
     GENERATION_FIELD_NUMBER: _ClassVar[int]
     STATE_FIELD_NUMBER: _ClassVar[int]
     QUEUE_POSITION_FIELD_NUMBER: _ClassVar[int]
     CAPABILITY_OUTCOME_FIELD_NUMBER: _ClassVar[int]
     RECOVERY_GUIDANCE_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_ID_FIELD_NUMBER: _ClassVar[int]
+    MODEL_ID_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_TIER_FIELD_NUMBER: _ClassVar[int]
     session_id: str
     generation: int
     state: str
     queue_position: int
     capability_outcome: str
     recovery_guidance: str
-    def __init__(self, session_id: _Optional[str] = ..., generation: _Optional[int] = ..., state: _Optional[str] = ..., queue_position: _Optional[int] = ..., capability_outcome: _Optional[str] = ..., recovery_guidance: _Optional[str] = ...) -> None: ...
+    provider_id: str
+    model_id: str
+    provider_tier: _audio_common_pb2.ProviderTier
+    def __init__(self, session_id: _Optional[str] = ..., generation: _Optional[int] = ..., state: _Optional[str] = ..., queue_position: _Optional[int] = ..., capability_outcome: _Optional[str] = ..., recovery_guidance: _Optional[str] = ..., provider_id: _Optional[str] = ..., model_id: _Optional[str] = ..., provider_tier: _Optional[_Union[_audio_common_pb2.ProviderTier, str]] = ...) -> None: ...
 
 class StreamSegment(_message.Message):
     __slots__ = ("text", "start_ms", "end_ms", "detected_language", "provider_tier", "model_id", "latency_ms", "segment_id", "generation", "start_sample", "end_sample", "alignment_quality", "speaker_policy")
@@ -227,10 +233,12 @@ class StreamSegment(_message.Message):
     def __init__(self, text: _Optional[str] = ..., start_ms: _Optional[int] = ..., end_ms: _Optional[int] = ..., detected_language: _Optional[str] = ..., provider_tier: _Optional[_Union[_audio_common_pb2.ProviderTier, str]] = ..., model_id: _Optional[str] = ..., latency_ms: _Optional[float] = ..., segment_id: _Optional[str] = ..., generation: _Optional[int] = ..., start_sample: _Optional[int] = ..., end_sample: _Optional[int] = ..., alignment_quality: _Optional[str] = ..., speaker_policy: _Optional[str] = ...) -> None: ...
 
 class StreamPartial(_message.Message):
-    __slots__ = ("text",)
+    __slots__ = ("text", "segment_local")
     TEXT_FIELD_NUMBER: _ClassVar[int]
+    SEGMENT_LOCAL_FIELD_NUMBER: _ClassVar[int]
     text: str
-    def __init__(self, text: _Optional[str] = ...) -> None: ...
+    segment_local: bool
+    def __init__(self, text: _Optional[str] = ..., segment_local: _Optional[bool] = ...) -> None: ...
 
 class StreamWakeWord(_message.Message):
     __slots__ = ("score", "sample_id")

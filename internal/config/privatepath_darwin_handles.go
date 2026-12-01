@@ -32,9 +32,11 @@ func openDarwinPrivateObject(path string, expected os.FileInfo) (*os.File, func(
 	}
 	return file, closeAll, nil
 }
+
 func openDarwinPrivateDirectory(path string, create bool) (*os.File, bool, error) {
 	return openDarwinDirectoryWithMode(path, create, 0o700)
 }
+
 func openDarwinDirectoryWithMode(path string, create bool, mode uint32) (*os.File, bool, error) {
 	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
 		return nil, false, errors.New("native private directory requires a canonical absolute path")

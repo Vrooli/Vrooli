@@ -66,6 +66,7 @@ import (
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/eventbus"
 	"github.com/vrooli/api-core/lifecycle"
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/api-core/provenance"
 	"github.com/vrooli/api-core/runtimediagnostics"
 	"github.com/vrooli/api-core/scenario"
@@ -147,6 +148,12 @@ type Config struct {
 	// read-only handlers remain available; domain writers must enforce humans.
 	Authentication *authn.Config
 
+	// LocalOwnerSocket enables a second HTTP ingress authenticated by the OS
+	// user that owns the process. It uses the same handler and lifecycle gates
+	// with no dependency on external identity verification. Domain handlers
+	// must still decide which operations accept localhttp.IsOwner.
+	LocalOwnerSocket string
+
 	// LifecycleHooks describe scenario-owned background work outside admitted
 	// HTTP requests. The standard server installs the shared maintenance-fence
 	// endpoint and ingress gate automatically when VROOLI_SCENARIO is set.
@@ -169,7 +176,8 @@ type Config struct {
 	Signals []os.Signal
 
 	// signalChan is used for testing to inject shutdown signals.
-	signalChan chan os.Signal
+	signalChan   chan os.Signal
+	ownerHandler http.Handler
 }
 
 // Run starts an HTTP server and blocks until a shutdown signal is received.
@@ -190,6 +198,9 @@ func Run(cfg Config) error {
 
 	// Validate configuration
 	if cfg.StartServer != nil {
+		if cfg.LocalOwnerSocket != "" {
+			return errors.New("server.Config.LocalOwnerSocket requires a standard HTTP handler")
+		}
 		if cfg.ShutdownServer == nil {
 			return errors.New("server.Config.ShutdownServer is required when StartServer is set")
 		}
@@ -221,6 +232,11 @@ func Run(cfg Config) error {
 	var stopEvents func()
 	cfg.Handler, stopEvents = eventbus.AutomaticRuntime(runtimeCtx, cfg.Handler)
 	defer stopEvents()
+	if cfg.LocalOwnerSocket != "" {
+		// Record invocation attribution without turning an ambient agent or
+		// bearer credential into a dependency of the private owner channel.
+		cfg.ownerHandler = recoverPanics(cfg.log, accessLog(cfg.log, provenance.Middleware(nil)(cfg.Handler)))
+	}
 	// Every standard API server recognizes a verified Agent Manager caller. The
 	// middleware is passive without the identity header, so scenarios inherit
 	// request-context capture without custom server wiring. Verification failure
@@ -366,8 +382,36 @@ func runStandardServer(cfg Config) error {
 		IdleTimeout:  cfg.IdleTimeout,
 	}
 
-	// Channel for server startup errors
-	errCh := make(chan error, 1)
+	var owner *http.Server
+	if cfg.LocalOwnerSocket != "" {
+		listener, err := localhttp.Listen(cfg.LocalOwnerSocket)
+		if err != nil {
+			return fmt.Errorf("start private owner HTTP ingress: %w", err)
+		}
+		defer listener.Close()
+		owner = &http.Server{
+			Handler:      cfg.ownerHandler,
+			ReadTimeout:  cfg.ReadTimeout,
+			WriteTimeout: cfg.WriteTimeout,
+			IdleTimeout:  cfg.IdleTimeout,
+		}
+		defer owner.Close()
+		return runHTTPServers(cfg, srv, owner, listener)
+	}
+	return runHTTPServers(cfg, srv, nil, nil)
+}
+
+func runHTTPServers(cfg Config, srv, owner *http.Server, ownerListener net.Listener) error {
+	errCh := make(chan error, 2)
+	defer srv.Close()
+	if owner != nil {
+		go func() {
+			cfg.log("Starting private owner HTTP ingress for %s", cfg.LocalOwnerSocket)
+			if err := localhttp.Serve(owner, ownerListener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				errCh <- fmt.Errorf("private owner HTTP ingress: %w", err)
+			}
+		}()
+	}
 
 	// Start server in goroutine
 	go func() {
@@ -382,12 +426,25 @@ func runStandardServer(cfg Config) error {
 		return err
 	}
 
-	return shutdownAndCleanup(cfg, srv.Shutdown, func() {
+	drain := srv.Shutdown
+	if owner != nil {
+		drain = func(ctx context.Context) error {
+			ownerErr := make(chan error, 1)
+			go func() { ownerErr <- owner.Shutdown(ctx) }()
+			return errors.Join(srv.Shutdown(ctx), <-ownerErr)
+		}
+	}
+	return shutdownAndCleanup(cfg, drain, func() {
 		// Shutdown leaves active connections in place when its context expires.
 		// Close them now so request contexts (including long-polls) are canceled
 		// before owner cleanup tears down their dependencies.
 		if err := srv.Close(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			cfg.log("forced server close failed: %v", err)
+		}
+		if owner != nil {
+			if err := owner.Close(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				cfg.log("forced private owner server close failed: %v", err)
+			}
 		}
 	})
 }

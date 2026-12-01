@@ -16,6 +16,7 @@ import (
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/hostinventory"
 	"github.com/vrooli/vrooli/internal/logx"
+	"github.com/vrooli/vrooli/internal/packagegov"
 	resourcecontrol "github.com/vrooli/vrooli/internal/resources/control"
 	"github.com/vrooli/vrooli/internal/scenario"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
@@ -505,21 +506,24 @@ func (r *Runner) startDependencyScenario(item scenario.Scenario, opts StartOptio
 	// recursive dependency starts bypass that wrapper and must finish the same
 	// protocol here before publishing completion.
 	if recorder != nil {
-		if err := recorder.providerFence.resume(opts.Context); err != nil {
+		if err := recorder.providerFence.resumeAtReplacement(opts.Context, result); err != nil {
 			return Result{}, fmt.Errorf("resume lifecycle fence for dependency %q: %w", item.Slug, err)
 		}
 	}
 	if result.AlreadyRunning {
 		return result, nil
 	}
-	r.publish(ProgressEvent{Kind: EventOperationCompleted, Scenario: item.Slug, Operation: defaultIfEmpty(opts.Operation, "start"), Verdict: result.Health,
+	r.publish(ProgressEvent{
+		Kind: EventOperationCompleted, Scenario: item.Slug, Operation: defaultIfEmpty(opts.Operation, "start"), Verdict: result.Health,
 		RuntimeInstanceID: result.RuntimeInstanceID, RuntimeReleaseID: result.RuntimeReleaseID, RuntimeReleaseOperationID: result.RuntimeReleaseOperationID,
 		RuntimeBuildIdentity: result.RuntimeBuildIdentity, HealthBuildIdentity: result.HealthBuildIdentity, HealthRuntimeReleaseID: result.HealthRuntimeReleaseID,
-		HealthRuntimeReleaseOperationID: result.HealthRuntimeReleaseOperationID, HealthStartOperationID: result.HealthStartOperationID})
+		HealthRuntimeReleaseOperationID: result.HealthRuntimeReleaseOperationID, HealthStartOperationID: result.HealthStartOperationID,
+	})
 	return result, nil
 }
 
 func clearDependencyOperationOwnership(opts StartOptions) StartOptions {
+	opts.InstanceStorageRoot = ""
 	opts.startRecorder = nil
 	opts.lifecycleOperationID = ""
 	opts.providerFenceOperationID = ""
@@ -684,6 +688,23 @@ func (r *Runner) applyDependencyFreshnessPolicyContext(ctx context.Context, star
 		r.logInfo("Rebuilding stale dependency without restart",
 			logx.AttrScenario, dep.Slug, "freshness_policy", scenario.DependencyFreshnessPolicyRebuildOnly, "freshness_reason", reasonStr)
 		if err := r.rebuildDependencyArtifactsContext(ctx, dep, view); err != nil {
+			// A healthy dependency may be serving from the very node_modules
+			// tree setup would replace. If pnpm cannot select that tree's store,
+			// preserve the live dependency and let this consumer continue with
+			// the available runtime. The package-manager guard has not mutated
+			// the tree; retrying via a restart would only turn this safe refusal
+			// into an outage for every consumer of the dependency.
+			var storeMismatch *packagegov.PnpmStoreMismatchError
+			if errors.As(err, &storeMismatch) {
+				reason := "pnpm store mismatch; preserving the healthy serving dependency"
+				r.publish(ProgressEvent{Kind: EventDependencyStalePolicy, Scenario: startingScenario, Dependency: dep.Slug, Policy: scenario.DependencyFreshnessPolicyReuseRunning, Reason: reason})
+				r.logWarn("Serving healthy dependency because setup cannot safely replace its pnpm-linked node_modules",
+					logx.AttrScenario, dep.Slug,
+					"pnpm_recorded_store", storeMismatch.Recorded,
+					"pnpm_selected_store", storeMismatch.Effective,
+				)
+				return true, nil
+			}
 			if arbitrated && (errors.Is(err, ErrOwnerMaintenanceRequired) || errors.Is(err, ErrScenarioBusy)) {
 				reason := "execution owner admission open; serving stale build"
 				if errors.Is(err, ErrScenarioBusy) {

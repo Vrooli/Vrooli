@@ -231,7 +231,7 @@ func (v *JWTVerifier) Verify(ctx context.Context, raw string) (identity.Principa
 		Kind: kind, Subject: subject, Email: strings.TrimSpace(claims.Email), Realm: strings.TrimSpace(claims.Realm),
 		Roles: append([]string(nil), claims.Roles...), Scopes: append([]string(nil), claims.Scopes...), Verified: true,
 		Source: v.Source(), Sources: []identity.AuthSource{v.Source()}, Issuer: claims.Issuer, Audience: v.cfg.Audience,
-		ExpiresAt: time.Unix(claims.ExpiresAt, 0).UTC(),
+		ExpiresAt: time.Unix(claims.ExpiresAt, 0).UTC(), AuthenticationMethods: claims.AuthenticationMethods,
 	}, nil
 }
 
@@ -253,18 +253,19 @@ type jwtHeader struct {
 }
 
 type jwtClaims struct {
-	UserID    string          `json:"user_id"`
-	Subject   string          `json:"sub"`
-	Email     string          `json:"email"`
-	Realm     string          `json:"realm"`
-	ActorKind string          `json:"actor_kind"`
-	Roles     []string        `json:"roles"`
-	Scopes    []string        `json:"scope"`
-	Issuer    string          `json:"iss"`
-	Audience  json.RawMessage `json:"aud"`
-	ExpiresAt int64           `json:"exp"`
-	NotBefore int64           `json:"nbf"`
-	IssuedAt  int64           `json:"iat"`
+	UserID                string          `json:"user_id"`
+	Subject               string          `json:"sub"`
+	Email                 string          `json:"email"`
+	Realm                 string          `json:"realm"`
+	ActorKind             string          `json:"actor_kind"`
+	AuthenticationMethods []string        `json:"amr"`
+	Roles                 []string        `json:"roles"`
+	Scopes                []string        `json:"scope"`
+	Issuer                string          `json:"iss"`
+	Audience              json.RawMessage `json:"aud"`
+	ExpiresAt             int64           `json:"exp"`
+	NotBefore             int64           `json:"nbf"`
+	IssuedAt              int64           `json:"iat"`
 }
 
 func parseJWT(raw string) (jwtHeader, jwtClaims, []byte, []byte, error) {
@@ -284,18 +285,19 @@ func parseJWT(raw string) (jwtHeader, jwtClaims, []byte, []byte, error) {
 		return jwtHeader{}, jwtClaims{}, nil, nil, errors.New("invalid jwt header")
 	}
 	var rawClaims struct {
-		UserID    string          `json:"user_id"`
-		Subject   string          `json:"sub"`
-		Email     string          `json:"email"`
-		Realm     string          `json:"realm"`
-		ActorKind string          `json:"actor_kind"`
-		Roles     json.RawMessage `json:"roles"`
-		Scope     json.RawMessage `json:"scope"`
-		Issuer    string          `json:"iss"`
-		Audience  json.RawMessage `json:"aud"`
-		Exp       int64           `json:"exp"`
-		Nbf       int64           `json:"nbf"`
-		Iat       int64           `json:"iat"`
+		UserID                string          `json:"user_id"`
+		Subject               string          `json:"sub"`
+		Email                 string          `json:"email"`
+		Realm                 string          `json:"realm"`
+		ActorKind             string          `json:"actor_kind"`
+		AuthenticationMethods []string        `json:"amr"`
+		Roles                 json.RawMessage `json:"roles"`
+		Scope                 json.RawMessage `json:"scope"`
+		Issuer                string          `json:"iss"`
+		Audience              json.RawMessage `json:"aud"`
+		Exp                   int64           `json:"exp"`
+		Nbf                   int64           `json:"nbf"`
+		Iat                   int64           `json:"iat"`
 	}
 	if err := decode(parts[1], &rawClaims); err != nil {
 		return jwtHeader{}, jwtClaims{}, nil, nil, errors.New("invalid jwt claims")
@@ -312,7 +314,11 @@ func parseJWT(raw string) (jwtHeader, jwtClaims, []byte, []byte, error) {
 	if err != nil || len(signature) == 0 {
 		return jwtHeader{}, jwtClaims{}, nil, nil, errors.New("invalid jwt signature")
 	}
-	claims := jwtClaims{UserID: rawClaims.UserID, Subject: rawClaims.Subject, Email: rawClaims.Email, Realm: rawClaims.Realm, ActorKind: rawClaims.ActorKind, Roles: roles, Scopes: scopes, Issuer: rawClaims.Issuer, Audience: rawClaims.Audience, ExpiresAt: rawClaims.Exp, NotBefore: rawClaims.Nbf, IssuedAt: rawClaims.Iat}
+	claims := jwtClaims{
+		UserID: rawClaims.UserID, Subject: rawClaims.Subject, Email: rawClaims.Email, Realm: rawClaims.Realm,
+		ActorKind: rawClaims.ActorKind, AuthenticationMethods: rawClaims.AuthenticationMethods, Roles: roles, Scopes: scopes,
+		Issuer: rawClaims.Issuer, Audience: rawClaims.Audience, ExpiresAt: rawClaims.Exp, NotBefore: rawClaims.Nbf, IssuedAt: rawClaims.Iat,
+	}
 	return header, claims, []byte(parts[0] + "." + parts[1]), signature, nil
 }
 

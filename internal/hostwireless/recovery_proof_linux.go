@@ -27,9 +27,11 @@ import (
 
 const recoveryRecordDir = "var/lib/vrooli/host-wireless/recovery"
 
-var recoveryReleaseName = regexp.MustCompile(`^[0-9][A-Za-z0-9_.-]{0,63}$`)
-var recoveryModuleName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
-var recoveryUUID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+var (
+	recoveryReleaseName = regexp.MustCompile(`^[0-9][A-Za-z0-9_.-]{0,63}$`)
+	recoveryModuleName  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
+	recoveryUUID        = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+)
 
 type recoveryObserver struct {
 	root    *os.Root
@@ -67,6 +69,7 @@ func nativeRecoveryObserver() (*recoveryObserver, error) {
 		return b.Bytes(), e
 	}}, nil
 }
+
 func recordNativeRecoveryProof(ctx context.Context, req RecoveryProofRequest) (RecoveryProof, error) {
 	o, e := nativeRecoveryObserver()
 	if e != nil {
@@ -75,6 +78,7 @@ func recordNativeRecoveryProof(ctx context.Context, req RecoveryProofRequest) (R
 	defer o.root.Close()
 	return o.record(ctx, req)
 }
+
 func verifyNativeRecoveryProof(ctx context.Context, req RecoveryProofRequest) (RecoveryProof, error) {
 	o, e := nativeRecoveryObserver()
 	if e != nil {
@@ -83,6 +87,7 @@ func verifyNativeRecoveryProof(ctx context.Context, req RecoveryProofRequest) (R
 	defer o.root.Close()
 	return o.verify(ctx, req)
 }
+
 func validateRecoveryRequest(r RecoveryProofRequest) error {
 	if !recoveryReleaseName.MatchString(r.TargetABI) || !recoveryReleaseName.MatchString(r.RecoveryRelease) || r.TargetABI == r.RecoveryRelease || r.MenuID == "" || len(r.MenuID) > 512 {
 		return errors.New("exact distinct target/fallback releases and GRUB menu ID required")
@@ -105,6 +110,7 @@ func validateRecoveryRequest(r RecoveryProofRequest) error {
 	}
 	return nil
 }
+
 func (o *recoveryObserver) text(name string) (string, error) {
 	f, e := o.root.Open(name)
 	if e != nil {
@@ -117,6 +123,7 @@ func (o *recoveryObserver) text(name string) (string, error) {
 	}
 	return strings.TrimSpace(string(b)), e
 }
+
 func (o *recoveryObserver) identity(ctx context.Context, name string) (FileIdentity, error) {
 	if e := ctx.Err(); e != nil {
 		return FileIdentity{}, e
@@ -128,7 +135,7 @@ func (o *recoveryObserver) identity(ctx context.Context, name string) (FileIdent
 			return FileIdentity{}, e
 		}
 		u, ok := st.Sys().(*syscall.Stat_t)
-		if !ok || u.Uid != o.uid || st.Mode().Perm()&0022 != 0 || !st.IsDir() {
+		if !ok || u.Uid != o.uid || st.Mode().Perm()&0o022 != 0 || !st.IsDir() {
 			return FileIdentity{}, fmt.Errorf("unprotected recovery artifact ancestor %s", ancestor)
 		}
 	}
@@ -145,7 +152,7 @@ func (o *recoveryObserver) identity(ctx context.Context, name string) (FileIdent
 	if e = unix.Fstat(int(f.Fd()), &before); e != nil {
 		return FileIdentity{}, e
 	}
-	if before.Mode&unix.S_IFMT != unix.S_IFREG || before.Uid != o.uid || before.Mode&0022 != 0 || before.Size > 512<<20 {
+	if before.Mode&unix.S_IFMT != unix.S_IFREG || before.Uid != o.uid || before.Mode&0o022 != 0 || before.Size > 512<<20 {
 		return FileIdentity{}, fmt.Errorf("unprotected recovery artifact %s", name)
 	}
 	hash := sha256.New()
@@ -168,6 +175,7 @@ func (o *recoveryObserver) identity(ctx context.Context, name string) (FileIdent
 	}
 	return FileIdentity{Path: "/" + name, SHA256: hex.EncodeToString(hash.Sum(nil))}, nil
 }
+
 func (o *recoveryObserver) artifacts(ctx context.Context, r RecoveryProofRequest) ([]FileIdentity, error) {
 	cfg, e := o.text("boot/grub/grub.cfg")
 	if e != nil {
@@ -241,6 +249,7 @@ func (o *recoveryObserver) artifacts(ctx context.Context, r RecoveryProofRequest
 	}
 	return files, nil
 }
+
 func (o *recoveryObserver) machineBoot() (string, string, error) {
 	m, e := o.text("etc/machine-id")
 	if e != nil || len(m) != 32 {
@@ -257,6 +266,7 @@ func (o *recoveryObserver) machineBoot() (string, string, error) {
 	}
 	return m, b, nil
 }
+
 func (o *recoveryObserver) ethernet(r RecoveryProofRequest) ([]string, error) {
 	routes, e := o.text("proc/net/route")
 	if e != nil {
@@ -307,6 +317,7 @@ func (o *recoveryObserver) ethernet(r RecoveryProofRequest) ([]string, error) {
 	slices.Sort(out)
 	return slices.Compact(out), nil
 }
+
 func (o *recoveryObserver) record(ctx context.Context, r RecoveryProofRequest) (RecoveryProof, error) {
 	var proof RecoveryProof
 	if e := validateRecoveryRequest(r); e != nil {
@@ -363,9 +374,11 @@ func (o *recoveryObserver) record(ctx context.Context, r RecoveryProofRequest) (
 	}
 	return proof, nil
 }
+
 func (o *recoveryObserver) verify(ctx context.Context, r RecoveryProofRequest) (RecoveryProof, error) {
 	return o.verifyRelease(ctx, r, r.TargetABI)
 }
+
 func (o *recoveryObserver) verifyRelease(ctx context.Context, r RecoveryProofRequest, expectedRelease string) (RecoveryProof, error) {
 	var p RecoveryProof
 	if e := validateRecoveryRequest(r); e != nil {

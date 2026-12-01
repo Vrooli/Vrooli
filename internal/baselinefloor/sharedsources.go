@@ -60,6 +60,9 @@ type SharedSources struct {
 	Reason string       `json:"reason,omitempty"`
 	Roots  []SharedRoot `json:"roots,omitempty"`
 	Bytes  int64        `json:"bytes,omitempty"`
+	// SnapshotID points at an immutable per-capture shared-source tree. Empty
+	// preserves compatibility with captures made before snapshot generations.
+	SnapshotID string `json:"snapshotId,omitempty"`
 	// ProtoArtifactID identifies the Proto artifact whose generated outputs
 	// were frozen, so a compile error can name the frozen capture.
 	ProtoArtifactID string `json:"protoArtifactId,omitempty"`
@@ -100,6 +103,21 @@ func (s *Store) CaptureRecordPath(scenario, slug string) string {
 // engagement: ~/.cache/vrooli/<scenario>/baseline-<slug>/shared-sources/.
 func (s *Store) SharedSourcesPath(scenario, slug string) string {
 	return filepath.Join(s.EngagementDir(scenario, slug), sharedSourcesDir)
+}
+
+// SharedSourcesSnapshotPath resolves an immutable generation below the
+// engagement's shared-source snapshots directory.
+func (s *Store) SharedSourcesSnapshotPath(scenario, slug, snapshotID string) string {
+	return filepath.Join(s.EngagementDir(scenario, slug), sharedSourcesDir, filepath.Base(snapshotID))
+}
+
+// SharedSourcesPathForRecord resolves a versioned snapshot when present and
+// falls back to the original shared-sources location for legacy captures.
+func (s *Store) SharedSourcesPathForRecord(scenario, slug string, sources SharedSources) string {
+	if id := strings.TrimSpace(sources.SnapshotID); id != "" && id == filepath.Base(id) && id != "." && id != ".." && !strings.ContainsAny(id, `/\\`) {
+		return s.SharedSourcesSnapshotPath(scenario, slug, id)
+	}
+	return s.SharedSourcesPath(scenario, slug)
 }
 
 // WriteCaptureRecord persists the capture record atomically.

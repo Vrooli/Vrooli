@@ -4,9 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+
 	platform "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
-	"slices"
 )
 
 func observeOpenRGBNativeAdmittedWitness(ctx context.Context, policy hostreqkit.OpenRGBNativePolicy, contract ManagedUpdateContract, invocation managedUpdateInvocation, catalog, settings []byte, admission openRGBWitnessAdmission, ref platform.ServiceRef, incarnation string, observeContext func(platform.ServiceRef, string) (string, error), observeAccess func(context.Context, hostreqkit.OpenRGBNativePolicy) (hostreqkit.OpenRGBNativeEvidence, error)) (openRGBExecWitness, error) {

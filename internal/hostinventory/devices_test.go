@@ -367,7 +367,8 @@ func TestCollectDevicesReportsPlatformStatus(t *testing.T) {
 
 func TestCollectWindowsDevicesUsesNativePNPIdentity(t *testing.T) {
 	id := `pnp:PCI\VEN_10DE&DEV_2705\INSTANCE`
-	collector := Collector{Commands: &shelltest.Fake{}, Files: fakeFileReader{}, GOOS: "windows", GOARCH: "amd64",
+	collector := Collector{
+		Commands: &shelltest.Fake{}, Files: fakeFileReader{}, GOOS: "windows", GOARCH: "amd64",
 		NativeDevices: func(context.Context, CommandRunner) NativeDeviceObservation {
 			return NativeDeviceObservation{Mechanism: "SetupAPI", Devices: []DeviceInfo{{ID: id, Class: "display controller", VendorName: "NVIDIA", DeviceName: "RTX fixture"}}, ProbeStatus: map[string]IntegrityProbeState{"devices": IntegrityProbeOK}}
 		},

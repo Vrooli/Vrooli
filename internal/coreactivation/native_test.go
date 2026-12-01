@@ -167,7 +167,7 @@ func TestNativeExclusionRequiresRevokeAndProvenTreeQuiescence(t *testing.T) {
 }
 
 func TestNativeReleaseRequiresTerminalOutcomeAndReconcilesLostAcknowledgement(t *testing.T) {
-	for _, state := range []string{"nonterminal", "released", "release_ack_lost", "still_present", "manager_unknown"} {
+	for _, state := range []string{"nonterminal", "released", "already_released", "release_ack_lost", "rootless_release_ack_lost", "still_present", "manager_unknown"} {
 		t.Run(state, func(t *testing.T) {
 			n, r, ref := nativeFixture(t)
 			r.WorkerRef = &ref
@@ -189,21 +189,48 @@ func TestNativeReleaseRequiresTerminalOutcomeAndReconcilesLostAcknowledgement(t 
 			if state == "nonterminal" {
 				r.Phase = Restoring
 			}
-			if state == "release_ack_lost" {
+			if state == "already_released" {
+				r.Phase, r.FailureClass, r.RestorationRequired = Verified, "", false
+				n.native.stop = func(context.Context, platform.OperationRef) (platform.OperationStopReceipt, error) {
+					return platform.OperationStopReceipt{}, platform.ErrOperationOutcomeLost
+				}
+			}
+			n.native.absent = func(context.Context, platform.OperationIntent) (bool, error) {
+				return false, errors.New("inactive operation slice has no manager cgroup path")
+			}
+			if state == "already_released" || state == "release_ack_lost" {
+				n.native.released = func(_ context.Context, got platform.OperationRef, incarnation string) (bool, error) {
+					boot, _, _ := strings.Cut(r.PriorIncarnation, ":")
+					if got.Scope != ref.Scope || got.NativeInvocationID != ref.NativeInvocationID || incarnation != boot+":"+ref.RootStartTime {
+						t.Fatal("release observation did not use the exact admission identity")
+					}
+					return true, nil
+				}
+			}
+			if state == "rootless_release_ack_lost" {
+				r.WorkerRef = nil
+				ref.RootPID, ref.RootStartTime = 0, ""
+				n.native.lookup = func(context.Context, platform.OperationIntent) (platform.OperationRef, error) { return ref, nil }
+				n.native.stop = func(context.Context, platform.OperationRef) (platform.OperationStopReceipt, error) {
+					return platform.OperationStopReceipt{Ref: ref, NativeQuiescent: true}, nil
+				}
 				n.native.absent = func(context.Context, platform.OperationIntent) (bool, error) { return true, nil }
 			}
 			if state == "manager_unknown" {
-				n.native.absent = func(context.Context, platform.OperationIntent) (bool, error) {
+				n.native.released = func(context.Context, platform.OperationRef, string) (bool, error) {
 					return false, errors.New("manager unavailable")
 				}
 			}
 			err := n.ReleaseWorker(context.Background(), r)
-			wantSuccess := state == "released" || state == "release_ack_lost"
+			wantSuccess := state == "released" || state == "already_released" || state == "release_ack_lost" || state == "rootless_release_ack_lost"
 			if (err == nil) != wantSuccess {
 				t.Fatalf("release state=%s err=%v", state, err)
 			}
 			if state == "nonterminal" && calls != 0 {
 				t.Fatal("manager evidence released before terminal outcome")
+			}
+			if state == "already_released" && calls != 0 {
+				t.Fatal("manager evidence release attempted after exact absence proved")
 			}
 		})
 	}

@@ -37,6 +37,16 @@ func TestWhisperUnloadRungKeepsStableWakeOwner(t *testing.T) {
 			Name     string `json:"name"`
 			Required bool   `json:"required"`
 		} `json:"companions"`
+		ManagedService struct {
+			DataArtifacts []struct {
+				Path        string `json:"path"`
+				Acquisition struct {
+					Targets []struct {
+						SHA256 string `json:"sha256"`
+					} `json:"targets"`
+				} `json:"acquisition"`
+			} `json:"data_artifacts"`
+		} `json:"managed_service"`
 	}
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		t.Fatal(err)
@@ -61,8 +71,11 @@ func TestWhisperUnloadRungKeepsStableWakeOwner(t *testing.T) {
 	if !wakeBoundary {
 		t.Fatal("Whisper must retain its required activity-edge request boundary")
 	}
-	if got := doc.Acceleration.Claim.Profile.Model; got.Name != "ggml-medium.bin" || got.Digest != "6c14d5adee5f86394037b4e4e8b59f1673b6cee10e3cf0b11bbdbee79c156208" {
-		t.Fatalf("Whisper claim model = %+v, want its exact pinned medium artifact", got)
+	// The claim must name a model the manifest actually pins. Which tier is the
+	// default is an operator decision; pointing at an undeclared or re-hashed
+	// model is the drift this test exists to catch.
+	if got := doc.Acceleration.Claim.Profile.Model; !pinnedWhisperModel(doc.ManagedService.DataArtifacts, got.Name, got.Digest) {
+		t.Fatalf("Whisper claim model = %+v, want a model pinned by its data artifacts", got)
 	}
 	loaded, err := manifest.Load(path)
 	if err != nil {
@@ -72,4 +85,27 @@ func TestWhisperUnloadRungKeepsStableWakeOwner(t *testing.T) {
 	if !ok || len(cpu.Arguments) != 1 || cpu.Arguments[0] != "--no-gpu" {
 		t.Fatalf("Whisper CPU arguments = %v (present=%t), want [--no-gpu]", cpu.Arguments, ok)
 	}
+}
+
+// pinnedWhisperModel reports whether the claim names a data artifact the
+// manifest declares with the same checksum.
+func pinnedWhisperModel(artifacts []struct {
+	Path        string `json:"path"`
+	Acquisition struct {
+		Targets []struct {
+			SHA256 string `json:"sha256"`
+		} `json:"targets"`
+	} `json:"acquisition"`
+}, name, digest string) bool {
+	for _, artifact := range artifacts {
+		if filepath.Base(artifact.Path) != name {
+			continue
+		}
+		for _, target := range artifact.Acquisition.Targets {
+			if target.SHA256 == digest {
+				return true
+			}
+		}
+	}
+	return false
 }

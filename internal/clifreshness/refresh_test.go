@@ -160,10 +160,26 @@ func TestMaybeReexecHonoursTheLoopGuardAndKillSwitch(t *testing.T) {
 
 func TestSkipForCommandLeavesBuildingServicesAndHelpAlone(t *testing.T) {
 	for _, args := range [][]string{
-		nil, {"version"}, {"--version"}, {"--help"}, {"-h"}, {"help"}, {"completion"},
-		{"build"}, {"install"}, {"develop"}, {"setup"}, {"__privilege-broker"}, {"--json", "install"},
-		{"runtime", "supervisor", "run"}, {"runtime", "watchdog"}, {"runtime", "update", "rebaseline", "x"},
-		{"agent", "launch", "opencode"}, {"agent", "exec", "run"}, {"agent", "review"}, {"watchdog", "run"},
+		nil,
+		{"version"},
+		{"--version"},
+		{"--help"},
+		{"-h"},
+		{"help"},
+		{"completion"},
+		{"build"},
+		{"install"},
+		{"develop"},
+		{"setup"},
+		{"__privilege-broker"},
+		{"--json", "install"},
+		{"runtime", "supervisor", "run"},
+		{"runtime", "watchdog"},
+		{"runtime", "update", "rebaseline", "x"},
+		{"agent", "launch", "opencode"},
+		{"agent", "exec", "run"},
+		{"agent", "review"},
+		{"watchdog", "run"},
 	} {
 		if !skipForCommand(args) {
 			t.Fatalf("refused to skip %v", args)

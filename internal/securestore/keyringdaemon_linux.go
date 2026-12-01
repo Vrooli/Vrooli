@@ -14,8 +14,6 @@ import (
 	"github.com/vrooli/vrooli/internal/shell"
 )
 
-const secureStoreStaleDaemonChecked = "checked"
-
 const (
 	keyringdaemonLinuxParameterA = 19
 )

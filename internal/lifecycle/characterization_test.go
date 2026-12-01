@@ -425,6 +425,7 @@ func TestCharacterizeDependencyStartProgressLines(t *testing.T) {
 	}{
 		{false, "starting alpha..."},
 		{true, "alpha: starting dependency beta ("},
+		{false, "starting beta..."},
 		{false, "running setup phase for beta..."},
 		{false, "running develop phase for beta..."},
 		{false, "waiting for beta to become healthy..."},

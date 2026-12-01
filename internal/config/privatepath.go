@@ -43,6 +43,7 @@ func verifyPrivateOwner(actual, owner, runtime, system string, p PrivatePathPoli
 	return nil
 }
 
+//nolint:unused // used on windows/darwin builds
 func privateTemporaryName() (string, error) {
 	var random [16]byte
 	if _, err := rand.Read(random[:]); err != nil {
@@ -90,6 +91,7 @@ func VerifyNativePathAccess(path string, info os.FileInfo, p PrivatePathPolicy) 
 	}
 	return confirmPrivatePathIdentity(path, info)
 }
+
 func confirmPrivatePathIdentity(path string, info os.FileInfo) error {
 	current, err := os.Lstat(path)
 	if err != nil || !os.SameFile(info, current) {
@@ -97,6 +99,7 @@ func confirmPrivatePathIdentity(path string, info os.FileInfo) error {
 	}
 	return nil
 }
+
 func ConfigureNativeReadOnlyPathAccess(path string, info os.FileInfo, p PrivatePathPolicy) error {
 	if !p.RuntimeReadOnly || p.RuntimeTraverseOnly || !p.NoInherit {
 		return errors.New("sealed native access requires an explicit read-only non-inheriting policy")
@@ -187,6 +190,7 @@ func AcquirePrivateFileLock(ctx context.Context, path string, p PrivatePathPolic
 	var once sync.Once
 	return func() { once.Do(func() { unlock(); closeFile() }) }, nil
 }
+
 func WritePrivateFileDurableStream(path string, perm os.FileMode, p PrivatePathPolicy, write func(io.Writer) error) error {
 	if write == nil || perm&0o077 != 0 {
 		return errors.New("private writer requires an owner-only mode and callback")

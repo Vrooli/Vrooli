@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/vrooli/vrooli/internal/buildinfo"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -15,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/vrooli/vrooli/internal/buildinfo"
 
 	"github.com/vrooli/vrooli/internal/artifactlease"
 	"github.com/vrooli/vrooli/internal/artifactledger"
@@ -34,15 +35,15 @@ func TestAtomicInstallRefusesConcurrentRebaseline(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("SUDO_USER", "")
 	bin := filepath.Join(home, ".vrooli", "bin")
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	destination := filepath.Join(bin, "vrooli")
 	source := filepath.Join(t.TempDir(), "candidate")
-	if err := os.WriteFile(destination, []byte("prior"), 0755); err != nil {
+	if err := os.WriteFile(destination, []byte("prior"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(source, []byte("candidate"), 0755); err != nil {
+	if err := os.WriteFile(source, []byte("candidate"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	lock := filepath.Join(home, ".vrooli", "state", "root-rebaseline", "transition.lock")
@@ -63,7 +64,7 @@ func TestAtomicInstallRefusesConcurrentRebaseline(t *testing.T) {
 func TestRebaselineLockedInstallDoesNotReacquireBinaryLock(t *testing.T) {
 	dir := t.TempDir()
 	dst := filepath.Join(dir, "vrooli")
-	if err := os.WriteFile(dst, []byte("fixture"), 0755); err != nil {
+	if err := os.WriteFile(dst, []byte("fixture"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	release, err := buildinfo.AcquireBinaryInstallLock(dst)
@@ -84,7 +85,7 @@ func TestRebaselineLockedInstallDoesNotReacquireBinaryLock(t *testing.T) {
 
 func TestRebaselineLockedDirectInstallDoesNotRequireMetricsAttempt(t *testing.T) {
 	dst := filepath.Join(t.TempDir(), "helper")
-	if err := os.WriteFile(dst, []byte("fixture"), 0755); err != nil {
+	if err := os.WriteFile(dst, []byte("fixture"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := AtomicInstallRebaselineLocked(dst, dst, strings.Repeat("0", 64)); err != nil {
@@ -1184,7 +1185,7 @@ func TestGuardedAtomicInstallChecksCurrentInsidePublicationLock(t *testing.T) {
 	dir := t.TempDir()
 	src, dst := filepath.Join(dir, "prior"), filepath.Join(dir, "fixture-tool")
 	for p, b := range map[string]string{src: "retained prior", dst: "own candidate", dst + ".previous": "prior fallback"} {
-		if err := os.WriteFile(p, []byte(b), 0700); err != nil {
+		if err := os.WriteFile(p, []byte(b), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1209,7 +1210,7 @@ func TestGuardedAtomicInstallChecksCurrentInsidePublicationLock(t *testing.T) {
 		t.Fatalf("guarded installer did not wait for shared publication lock: %v", err)
 	case <-time.After(100 * time.Millisecond):
 	}
-	if err := os.WriteFile(dst, []byte("foreign publisher"), 0700); err != nil {
+	if err := os.WriteFile(dst, []byte("foreign publisher"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	release()
@@ -1224,13 +1225,14 @@ func TestGuardedAtomicInstallChecksCurrentInsidePublicationLock(t *testing.T) {
 		}
 	}
 }
+
 func TestGuardedAtomicInstallAlreadyPriorIsIdempotent(t *testing.T) {
 	dir := t.TempDir()
 	src, dst := filepath.Join(dir, "prior"), filepath.Join(dir, "fixture-tool")
-	if err := os.WriteFile(src, []byte("retained prior"), 0700); err != nil {
+	if err := os.WriteFile(src, []byte("retained prior"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(dst, []byte("own candidate"), 0700); err != nil {
+	if err := os.WriteFile(dst, []byte("own candidate"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	expected, _ := installedImageSHA(dst)
@@ -1246,11 +1248,12 @@ func TestGuardedAtomicInstallAlreadyPriorIsIdempotent(t *testing.T) {
 		t.Fatal("idempotent prior observation republished image")
 	}
 }
+
 func TestGuardedAtomicInstallKeepsRootRoleCheckOnIdempotence(t *testing.T) {
 	dir := t.TempDir()
 	src, dst := filepath.Join(dir, "prior"), filepath.Join(dir, "vrooli")
 	for _, p := range []string{src, dst} {
-		if err := os.WriteFile(p, []byte("not root CLI"), 0700); err != nil {
+		if err := os.WriteFile(p, []byte("not root CLI"), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}

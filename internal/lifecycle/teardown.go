@@ -120,10 +120,6 @@ func descendantProcessTreeForTeardown(records []process.Record, immediate bool) 
 	return descendantProcessTreeBounded(roots, boundaries)
 }
 
-func descendantProcessTree(roots []int) ([]int, []int) {
-	return descendantProcessTreeBounded(roots, nil)
-}
-
 func descendantProcessTreeBounded(roots []int, boundaries map[int]int) ([]int, []int) {
 	if runtime.GOOS != "linux" || len(roots) == 0 {
 		return nil, nil
@@ -261,11 +257,10 @@ func (r *Runner) waitForInstanceReleased(ctx context.Context, name, variant stri
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	item, err := r.loadScenario(name, "")
+	item, err := r.loadScenarioVariant(name, "", variant)
 	if err != nil {
 		return err
 	}
-	item.Variant = variant
 	return AwaitContext(ctx, r.awaitClock(), restartReleasePolicy, func() (bool, error) {
 		view, lookupErr := r.lookupRegistryRuntime(ctx, item)
 		if lookupErr != nil {

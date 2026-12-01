@@ -146,11 +146,6 @@ func BuildDistribution(ctx context.Context, options DistributionBuildOptions) (D
 		return DistributionArtifact{}, fmt.Errorf("freeze distribution runtime-home authority: %w", err)
 	}
 	ldflags += " " + runtimeHomeFlag
-	stateFlag, err := PersistentStateBuildFlag(root)
-	if err != nil {
-		return DistributionArtifact{}, err
-	}
-	ldflags += " " + stateFlag
 	cgoEnabled, err := distributionCgoSetting(options.Target, options.AllowMissingDarwinKeychain)
 	if err != nil {
 		return DistributionArtifact{}, err

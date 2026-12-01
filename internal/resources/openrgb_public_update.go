@@ -84,6 +84,7 @@ func (c *Controller) runOpenRGBPublicUpdate(ctx context.Context, run func(contex
 	})
 	return result, err
 }
+
 func (c *Controller) qualifyOpenRGBResumption(ctx context.Context, u ManagedServiceUpdate) error {
 	if err := c.requireOpenRGBEnabled(ctx); err != nil {
 		return err
@@ -186,6 +187,7 @@ func (c *Controller) qualifyOpenRGBResumption(ctx context.Context, u ManagedServ
 	}
 	return nil
 }
+
 func (c *Controller) publishManagedUpdateWithPolicy(ctx context.Context, u ManagedServiceUpdate, role string) error {
 	if u.Resource != openRGBResourceName {
 		return publishManagedUpdateServing(ctx, u, role)
@@ -206,6 +208,7 @@ func (c *Controller) publishManagedUpdateWithPolicy(ctx context.Context, u Manag
 	}
 	return publishManagedUpdateServing(ctx, u, role)
 }
+
 func (c *Controller) publishOpenRGBPolicy(ctx context.Context, u ManagedServiceUpdate, desired openRGBFrozenUpdateRole) error {
 	path, err := openRGBDevicePolicyPath(c.Home)
 	if err != nil {
@@ -238,11 +241,12 @@ func (c *Controller) publishOpenRGBPolicy(ctx context.Context, u ManagedServiceU
 	if err != nil {
 		return err
 	}
-	if err := writeResourceOwnedFileDurable(path, data, 0600); err != nil {
+	if err := writeResourceOwnedFileDurable(path, data, 0o600); err != nil {
 		return fmt.Errorf("%w: OpenRGB policy publication: %w", ErrManagedUpdateCommitUnknown, err)
 	}
 	return nil
 }
+
 func (c *Controller) openRGBPublishedSelection(ctx context.Context, u ManagedServiceUpdate) (*lightingruntime.Selection, error) {
 	supervisor, _, err := managedServiceSupervisorFor(openRGBResourceName)
 	if err != nil {

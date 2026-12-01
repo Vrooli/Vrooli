@@ -66,7 +66,7 @@ func builderFreshnessContextWithRequiredClosure(ctx context.Context, appRoot, re
 			ArtifactPath: target.Output,
 			ManifestPath: cliutil.FreshnessManifestPath(target.Output),
 			CheckType:    component.Build.Kind,
-			KeyInputs:    cloneStringMap(keys),
+			KeyInputs:    componentBuildKeyInputs(keys, target.Tags),
 			Spec: cliutil.FreshnessSpec{
 				SourceRoot:      buildDir,
 				ContextRoot:     root,
@@ -78,6 +78,17 @@ func builderFreshnessContextWithRequiredClosure(ctx context.Context, appRoot, re
 		})
 	}
 	return artifacts, nil
+}
+
+func componentBuildKeyInputs(base map[string]string, tags []string) map[string]string {
+	inputs := cloneStringMap(base)
+	if len(tags) > 0 {
+		if inputs == nil {
+			inputs = make(map[string]string, 1)
+		}
+		inputs["component_build_tags"] = strings.Join(tags, ",")
+	}
+	return inputs
 }
 
 func builderFreshnessInputs(ctx context.Context, root, buildDir string, spec BuilderSpec, component scenario.Component, deps hostProbeDeps) ([]string, error) {

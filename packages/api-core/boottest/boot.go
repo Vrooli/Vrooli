@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"syscall"
 	"testing"
@@ -26,6 +27,11 @@ import (
 // Config declares the scenario-specific part of a binary boot check.
 type Config struct {
 	Service string
+	// Variant places process-wide endpoints, such as an owner socket, in a
+	// separate instance. The harness continues to own all filesystem paths.
+	Variant string
+	// AfterHealthy exercises live entry points before the process is stopped.
+	AfterHealthy func(context.Context, string) error
 	// StartupTimeout defaults to ten seconds. Override only for slower startup wiring.
 	StartupTimeout time.Duration
 	// Env supplies startup inputs such as BRIDGE_BOOTSTRAP_SCRIPT. The harness
@@ -73,11 +79,17 @@ func Run(t *testing.T, cfg Config) {
 	// validation and process-exit detection prevent a competing listener passing.
 	cmd := exec.Command(binary)
 	cmd.Env = environment(os.Environ(), cfg.Env, t.TempDir(), port)
+	if cfg.Variant != "" {
+		cmd.Env = envkit.WithOverlay(cmd.Env, envkit.SameScenario, envkit.Env{
+			"VROOLI_VARIANT=" + cfg.Variant,
+			"VROOLI_STORAGE_NAMESPACE=" + strings.TrimSuffix(cfg.Service, "-api") + "_" + cfg.Variant,
+		})
+	}
 	startup := cfg.StartupTimeout
 	if startup <= 0 {
 		startup = 10 * time.Second
 	}
-	if err := check(ctx, cmd, "http://"+addr+"/health", cfg.Service, startup, 15*time.Second); err != nil {
+	if err := check(ctx, cmd, "http://"+addr+"/health", cfg.Service, startup, 15*time.Second, cfg.AfterHealthy); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -91,7 +103,7 @@ func environment(parent, extra []string, root string, port int) []string {
 	})
 }
 
-func check(ctx context.Context, cmd *exec.Cmd, url, service string, startup, shutdown time.Duration) (result error) {
+func check(ctx context.Context, cmd *exec.Cmd, url, service string, startup, shutdown time.Duration, liveChecks ...func(context.Context, string) error) (result error) {
 	var logs logTail
 	cmd.Stdout, cmd.Stderr = &logs, &logs
 	cmd.WaitDelay = time.Second
@@ -124,6 +136,14 @@ func check(ctx context.Context, cmd *exec.Cmd, url, service string, startup, shu
 			return fmt.Errorf("API exited before health verification: %v (%w)", exitErr, err)
 		default:
 			return err
+		}
+	}
+	for _, liveCheck := range liveChecks {
+		if liveCheck == nil {
+			continue
+		}
+		if err := liveCheck(ctx, strings.TrimSuffix(url, "/health")); err != nil {
+			return fmt.Errorf("verify running API: %w", err)
 		}
 	}
 	select {

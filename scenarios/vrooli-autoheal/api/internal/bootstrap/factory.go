@@ -16,6 +16,7 @@ import (
 	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/checks/resourcegpu"
 	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/checks/system"
 	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/checks/vrooli"
+	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/hostmaintenance"
 	integration "github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/integrations/vrooli"
 	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/platform"
 	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/userconfig"
@@ -223,7 +224,10 @@ func (f *DefaultCheckFactory) CreateSystemChecks() []checks.Check {
 		system.NewMCERecentCheck(),             // Recent hardware errors via rasdaemon
 		system.NewPMRuntimeHogCheck(),          // Kernel pm_runtime CPU hogs
 		system.NewHostPressureCheck(system.WithReclaimer(system.NewProductionHostPressureReclaimer())), // CPU, memory, swap, process and fork pressure
-		system.NewEmergencyWatchdogReportCheck(system.WithContainStormMode(f.containStormMode)),        // watchdog sink: one incident per sustained finding, titled by the attributed parent
+		// Kernel slab does not clear on its own. This check observes it and
+		// raises an operator decision; its action set is intentionally empty.
+		hostmaintenance.NewCheck(),
+		system.NewEmergencyWatchdogReportCheck(system.WithContainStormMode(f.containStormMode)), // watchdog sink: one incident per sustained finding, titled by the attributed parent
 	}
 	collector := hostinventory.NewCachedIntegrityCollector(hostinventory.NewIntegrityCollector(hostinventory.IntegrityCollectorOptions{}), 30*time.Second)
 	systemChecks = append(systemChecks, hostchecks.NewChecks(collector)...)

@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/vrooli/api-core/retention/internal/sqlite"
 )
 
 // DefaultBatchSize is how many rows one delete statement removes. It is
@@ -260,7 +262,7 @@ type pageStats struct {
 	free int64
 }
 
-// allocated is what the filesystem sees.
+// allocated is SQLite's logical database size, including free pages.
 func (s pageStats) allocated() int64 { return s.count * s.size }
 
 // live is the payload actually held, which is what a full VACUUM copies.
@@ -366,7 +368,7 @@ func (p *SQLiteTablePruner) Prune(ctx context.Context, b Budget) (Result, error)
 		result.BoundBy = BoundAge
 	}
 	if err != nil {
-		result.Incomplete = isCancellation(err)
+		result.Incomplete = isCancellation(err) || sqlite.IsBusy(err)
 		return result, err
 	}
 
@@ -376,7 +378,7 @@ func (p *SQLiteTablePruner) Prune(ctx context.Context, b Budget) (Result, error)
 		result.BoundBy = BoundBytes
 	}
 	if err != nil {
-		result.Incomplete = isCancellation(err)
+		result.Incomplete = isCancellation(err) || sqlite.IsBusy(err)
 		return result, err
 	}
 
@@ -403,7 +405,7 @@ func (p *SQLiteTablePruner) Prune(ctx context.Context, b Budget) (Result, error)
 	return result, nil
 }
 
-// DatabaseBytes reports the database's allocated size: what the filesystem sees.
+// DatabaseBytes reports SQLite's logical size, including free pages.
 func (p *SQLiteTablePruner) DatabaseBytes(ctx context.Context) (int64, error) {
 	return p.databaseBytes(ctx)
 }
@@ -576,6 +578,7 @@ func (p *SQLiteTablePruner) pruneByBytes(ctx context.Context, b Budget) (int64, 
 		}
 
 		deleted, err := p.deleteOldestBatch(ctx)
+		total += deleted
 		if err != nil {
 			return total, err
 		}
@@ -585,7 +588,6 @@ func (p *SQLiteTablePruner) pruneByBytes(ctx context.Context, b Budget) (int64, 
 			// the engine reports the overage as a finding.
 			return total, nil
 		}
-		total += deleted
 		if err := p.yield(ctx); err != nil {
 			return total, err
 		}
@@ -631,16 +633,11 @@ func (p *SQLiteTablePruner) execDelete(ctx context.Context, query string, arg an
 // checkpoint truncates the WAL so a long prune does not simply relocate the
 // space it is reclaiming.
 func (p *SQLiteTablePruner) checkpoint(ctx context.Context) error {
-	rows, err := p.cfg.DB.QueryContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`)
-	if err != nil {
-		// A database not in WAL mode has nothing to checkpoint, which is not a
-		// pruning failure.
-		p.cfg.Logger.DebugContext(ctx, "wal checkpoint unavailable", "error", err)
-		return nil
+	if err := sqlite.Checkpoint(ctx, p.cfg.DB); err != nil {
+		return err
 	}
-	defer rows.Close()
 	p.record("wal_checkpoint")
-	return rows.Err()
+	return nil
 }
 
 // compact returns freed pages to the filesystem, refusing when the projected
@@ -652,16 +649,7 @@ func (p *SQLiteTablePruner) compact(ctx context.Context) (skipped bool, reason s
 	}
 
 	if mode == autoVacuumIncremental {
-		// Incremental reclamation moves pages out of the file without writing a
-		// second copy, so there is nothing for the free-space guard to protect
-		// and no reason to gate it behind an operator flag. It is also the only
-		// thing that lets the file shrink at all, so a byte bound is
-		// unsatisfiable without it.
-		if _, err := p.cfg.DB.ExecContext(ctx, `PRAGMA incremental_vacuum`); err != nil {
-			return false, "", fmt.Errorf("incremental vacuum: %w", err)
-		}
-		p.record("compact_incremental")
-		return false, "", nil
+		return p.compactIncrementally(ctx)
 	}
 
 	// Reaching incremental mode from mode 0 requires a full VACUUM, which
@@ -708,7 +696,38 @@ func (p *SQLiteTablePruner) compact(ctx context.Context) (skipped bool, reason s
 	if err := EnsureIncrementalAutoVacuum(ctx, p.cfg.DB, p.cfg.Logger); err != nil {
 		return false, "", err
 	}
+	if err := p.checkpoint(ctx); err != nil {
+		return true, err.Error(), err
+	}
 	p.record("compact_full")
+	return false, "", nil
+}
+
+func (p *SQLiteTablePruner) compactIncrementally(ctx context.Context) (bool, string, error) {
+	var free int64
+	if err := p.cfg.DB.QueryRowContext(ctx, "PRAGMA main.freelist_count").Scan(&free); err != nil {
+		return false, "", fmt.Errorf("read freelist: %w", err)
+	}
+	for free > 0 && !p.expired() {
+		if err := sqlite.VacuumPages(ctx, p.cfg.DB, min(free, sqlite.DefaultBatchPages)); err != nil {
+			return true, err.Error(), fmt.Errorf("incremental vacuum: %w", err)
+		}
+		p.record("compact_incremental")
+		if err := p.checkpoint(ctx); err != nil {
+			return true, err.Error(), err
+		}
+		var remaining int64
+		if err := p.cfg.DB.QueryRowContext(ctx, "PRAGMA main.freelist_count").Scan(&remaining); err != nil {
+			return false, "", fmt.Errorf("read freelist: %w", err)
+		}
+		if remaining >= free {
+			break
+		}
+		free = remaining
+	}
+	if p.outOfTime && free > 0 {
+		return true, "retention cycle time budget exhausted", nil
+	}
 	return false, "", nil
 }
 

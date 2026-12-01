@@ -176,6 +176,46 @@ func TestCaptureFailsClosedWhenSharedSourcesUnresolved(t *testing.T) {
 	}
 }
 
+func TestSharedSourceOnlyRecapturePreservesScenarioRestorePoint(t *testing.T) {
+	svc, scenarioDir := newTestService(t, time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC))
+	declaredScenario(t, svc, scenarioDir)
+	svc.SharedSourceRoots = fixedRoots(lifecycle.SharedSourceRoot{Path: "packages/shared", Reason: "file:@demo/shared", KeepOutputs: []string{"dist"}})
+	initial, err := svc.Capture(CaptureRequest{Scenario: "demo", Slug: "abc", NoReflink: true})
+	if err != nil {
+		t.Fatalf("initial capture: %v", err)
+	}
+	if _, err := svc.WriteEngagement(WriteRequest{Scenario: "demo", Slug: "abc", Mode: "shadow"}); err != nil {
+		t.Fatalf("write engagement: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(scenarioDir, "api", "main.go"), []byte("package candidate\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(svc.Root, "packages", "shared", "dist", "index.js"), []byte("export const v = 2;\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	refreshed, err := svc.Capture(CaptureRequest{
+		Scenario: "demo", Slug: "abc", NoReflink: true, Replace: true, SharedSourcesOnly: true,
+	})
+	if err != nil {
+		t.Fatalf("shared-source-only recapture: %v", err)
+	}
+	if refreshed.CaptureID == initial.CaptureID || refreshed.SharedSources.SnapshotID != refreshed.CaptureID {
+		t.Fatalf("refresh must publish an independent generation: initial=%+v refreshed=%+v", initial, refreshed)
+	}
+	oldSource := filepath.Join(svc.Store.SharedSourcesPath("demo", "abc"), "packages", "shared", "dist", "index.js")
+	if got, err := os.ReadFile(oldSource); err != nil || string(got) != "export const v = 1;\n" {
+		t.Fatalf("original frozen dependency generation changed: %q, %v", got, err)
+	}
+	newSource := filepath.Join(svc.Store.SharedSourcesPathForRecord("demo", "abc", refreshed.SharedSources), "packages", "shared", "dist", "index.js")
+	if got, err := os.ReadFile(newSource); err != nil || string(got) != "export const v = 2;\n" {
+		t.Fatalf("refreshed dependency generation = %q, %v", got, err)
+	}
+	restoredSource, err := os.ReadFile(filepath.Join(svc.Store.RestorePointPath("demo", "abc"), "api", "main.go"))
+	if err != nil || string(restoredSource) != "package main\n" {
+		t.Fatalf("scenario restore point changed during dependency refresh: %q, %v", restoredSource, err)
+	}
+}
+
 // Restore uses the destination's ignore rules: a restore point captured
 // before runtime data was excluded never overlays its stale database onto
 // the working tree.

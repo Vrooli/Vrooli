@@ -219,8 +219,10 @@ type GetEntitlementsResponse struct {
 	Subscription *shared.SubscriptionStatus `protobuf:"bytes,6,opt,name=subscription,proto3" json:"subscription,omitempty"`
 	// Billing-cycle day used by bundled clients for usage-period displays.
 	BillingCycleStart int32 `protobuf:"varint,7,opt,name=billing_cycle_start,json=billingCycleStart,proto3" json:"billing_cycle_start,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Effective app access on the selected account, for display only.
+	AppAccess     []*AccountAppAccess `protobuf:"bytes,8,rep,name=app_access,json=appAccess,proto3" json:"app_access,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetEntitlementsResponse) Reset() {
@@ -302,6 +304,73 @@ func (x *GetEntitlementsResponse) GetBillingCycleStart() int32 {
 	return 0
 }
 
+func (x *GetEntitlementsResponse) GetAppAccess() []*AccountAppAccess {
+	if x != nil {
+		return x.AppAccess
+	}
+	return nil
+}
+
+type AccountAppAccess struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AppKey        string                 `protobuf:"bytes,1,opt,name=app_key,json=appKey,proto3" json:"app_key,omitempty"`
+	BundleKey     string                 `protobuf:"bytes,2,opt,name=bundle_key,json=bundleKey,proto3" json:"bundle_key,omitempty"`
+	Status        string                 `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccountAppAccess) Reset() {
+	*x = AccountAppAccess{}
+	mi := &file_landing_page_business_suite_v1_account_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountAppAccess) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountAppAccess) ProtoMessage() {}
+
+func (x *AccountAppAccess) ProtoReflect() protoreflect.Message {
+	mi := &file_landing_page_business_suite_v1_account_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountAppAccess.ProtoReflect.Descriptor instead.
+func (*AccountAppAccess) Descriptor() ([]byte, []int) {
+	return file_landing_page_business_suite_v1_account_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *AccountAppAccess) GetAppKey() string {
+	if x != nil {
+		return x.AppKey
+	}
+	return ""
+}
+
+func (x *AccountAppAccess) GetBundleKey() string {
+	if x != nil {
+		return x.BundleKey
+	}
+	return ""
+}
+
+func (x *AccountAppAccess) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
 // CommercialContext contains account facts and presentation-only content.
 // Facts are authoritative for display and diagnostics; access decisions stay
 // in the trusted operation owner. Offers and recommendations can be cached,
@@ -316,7 +385,7 @@ type CommercialContextRequest struct {
 
 func (x *CommercialContextRequest) Reset() {
 	*x = CommercialContextRequest{}
-	mi := &file_landing_page_business_suite_v1_account_proto_msgTypes[5]
+	mi := &file_landing_page_business_suite_v1_account_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -328,7 +397,7 @@ func (x *CommercialContextRequest) String() string {
 func (*CommercialContextRequest) ProtoMessage() {}
 
 func (x *CommercialContextRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_landing_page_business_suite_v1_account_proto_msgTypes[5]
+	mi := &file_landing_page_business_suite_v1_account_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -341,7 +410,7 @@ func (x *CommercialContextRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommercialContextRequest.ProtoReflect.Descriptor instead.
 func (*CommercialContextRequest) Descriptor() ([]byte, []int) {
-	return file_landing_page_business_suite_v1_account_proto_rawDescGZIP(), []int{5}
+	return file_landing_page_business_suite_v1_account_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CommercialContextRequest) GetPlacement() string {
@@ -371,7 +440,7 @@ type CommercialAccountFacts struct {
 
 func (x *CommercialAccountFacts) Reset() {
 	*x = CommercialAccountFacts{}
-	mi := &file_landing_page_business_suite_v1_account_proto_msgTypes[6]
+	mi := &file_landing_page_business_suite_v1_account_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -383,7 +452,7 @@ func (x *CommercialAccountFacts) String() string {
 func (*CommercialAccountFacts) ProtoMessage() {}
 
 func (x *CommercialAccountFacts) ProtoReflect() protoreflect.Message {
-	mi := &file_landing_page_business_suite_v1_account_proto_msgTypes[6]
+	mi := &file_landing_page_business_suite_v1_account_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -396,7 +465,7 @@ func (x *CommercialAccountFacts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommercialAccountFacts.ProtoReflect.Descriptor instead.
 func (*CommercialAccountFacts) Descriptor() ([]byte, []int) {
-	return file_landing_page_business_suite_v1_account_proto_rawDescGZIP(), []int{6}
+	return file_landing_page_business_suite_v1_account_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CommercialAccountFacts) GetSubscriptionStatus() string {
@@ -453,7 +522,7 @@ type CommercialContent struct {
 
 func (x *CommercialContent) Reset() {
 	*x = CommercialContent{}
-	mi := &file_landing_page_business_suite_v1_account_proto_msgTypes[7]
+	mi := &file_landing_page_business_suite_v1_account_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -465,7 +534,7 @@ func (x *CommercialContent) String() string {
 func (*CommercialContent) ProtoMessage() {}
 
 func (x *CommercialContent) ProtoReflect() protoreflect.Message {
-	mi := &file_landing_page_business_suite_v1_account_proto_msgTypes[7]
+	mi := &file_landing_page_business_suite_v1_account_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -478,7 +547,7 @@ func (x *CommercialContent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommercialContent.ProtoReflect.Descriptor instead.
 func (*CommercialContent) Descriptor() ([]byte, []int) {
-	return file_landing_page_business_suite_v1_account_proto_rawDescGZIP(), []int{7}
+	return file_landing_page_business_suite_v1_account_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CommercialContent) GetContentId() string {
@@ -571,7 +640,7 @@ type CommercialContextResponse struct {
 
 func (x *CommercialContextResponse) Reset() {
 	*x = CommercialContextResponse{}
-	mi := &file_landing_page_business_suite_v1_account_proto_msgTypes[8]
+	mi := &file_landing_page_business_suite_v1_account_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -583,7 +652,7 @@ func (x *CommercialContextResponse) String() string {
 func (*CommercialContextResponse) ProtoMessage() {}
 
 func (x *CommercialContextResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_landing_page_business_suite_v1_account_proto_msgTypes[8]
+	mi := &file_landing_page_business_suite_v1_account_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -596,7 +665,7 @@ func (x *CommercialContextResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommercialContextResponse.ProtoReflect.Descriptor instead.
 func (*CommercialContextResponse) Descriptor() ([]byte, []int) {
-	return file_landing_page_business_suite_v1_account_proto_rawDescGZIP(), []int{8}
+	return file_landing_page_business_suite_v1_account_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CommercialContextResponse) GetAccount() *CommercialAccountFacts {
@@ -645,7 +714,7 @@ const file_landing_page_business_suite_v1_account_proto_rawDesc = "" +
 	"\abalance\x18\x01 \x01(\v2<.vrooli.landing_page_business_suite.v1.shared.CreditsBalanceR\abalance\x122\n" +
 	"\x15display_credits_label\x18\x02 \x01(\tR\x13displayCreditsLabel\x12<\n" +
 	"\x1adisplay_credits_multiplier\x18\x03 \x01(\x01R\x18displayCreditsMultiplier\"\x18\n" +
-	"\x16GetEntitlementsRequest\"\xf3\x02\n" +
+	"\x16GetEntitlementsRequest\"\xc4\x03\n" +
 	"\x17GetEntitlementsResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12\x1b\n" +
 	"\tplan_tier\x18\x02 \x01(\tR\bplanTier\x12\x19\n" +
@@ -653,7 +722,14 @@ const file_landing_page_business_suite_v1_account_proto_rawDesc = "" +
 	"\bfeatures\x18\x04 \x03(\tR\bfeatures\x12V\n" +
 	"\acredits\x18\x05 \x01(\v2<.vrooli.landing_page_business_suite.v1.shared.CreditsBalanceR\acredits\x12d\n" +
 	"\fsubscription\x18\x06 \x01(\v2@.vrooli.landing_page_business_suite.v1.shared.SubscriptionStatusR\fsubscription\x12.\n" +
-	"\x13billing_cycle_start\x18\a \x01(\x05R\x11billingCycleStart\"]\n" +
+	"\x13billing_cycle_start\x18\a \x01(\x05R\x11billingCycleStart\x12O\n" +
+	"\n" +
+	"app_access\x18\b \x03(\v20.landing_page_business_suite.v1.AccountAppAccessR\tappAccess\"b\n" +
+	"\x10AccountAppAccess\x12\x17\n" +
+	"\aapp_key\x18\x01 \x01(\tR\x06appKey\x12\x1d\n" +
+	"\n" +
+	"bundle_key\x18\x02 \x01(\tR\tbundleKey\x12\x16\n" +
+	"\x06status\x18\x03 \x01(\tR\x06status\"]\n" +
 	"\x18CommercialContextRequest\x12\x1c\n" +
 	"\tplacement\x18\x01 \x01(\tR\tplacement\x12#\n" +
 	"\rcapability_id\x18\x02 \x01(\tR\fcapabilityId\"\xd9\x01\n" +
@@ -703,40 +779,42 @@ func file_landing_page_business_suite_v1_account_proto_rawDescGZIP() []byte {
 	return file_landing_page_business_suite_v1_account_proto_rawDescData
 }
 
-var file_landing_page_business_suite_v1_account_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_landing_page_business_suite_v1_account_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_landing_page_business_suite_v1_account_proto_goTypes = []any{
 	(*GetMySubscriptionRequest)(nil),          // 0: landing_page_business_suite.v1.GetMySubscriptionRequest
 	(*GetMyCreditsRequest)(nil),               // 1: landing_page_business_suite.v1.GetMyCreditsRequest
 	(*GetMyCreditsResponse)(nil),              // 2: landing_page_business_suite.v1.GetMyCreditsResponse
 	(*GetEntitlementsRequest)(nil),            // 3: landing_page_business_suite.v1.GetEntitlementsRequest
 	(*GetEntitlementsResponse)(nil),           // 4: landing_page_business_suite.v1.GetEntitlementsResponse
-	(*CommercialContextRequest)(nil),          // 5: landing_page_business_suite.v1.CommercialContextRequest
-	(*CommercialAccountFacts)(nil),            // 6: landing_page_business_suite.v1.CommercialAccountFacts
-	(*CommercialContent)(nil),                 // 7: landing_page_business_suite.v1.CommercialContent
-	(*CommercialContextResponse)(nil),         // 8: landing_page_business_suite.v1.CommercialContextResponse
-	(*shared.CreditsBalance)(nil),             // 9: vrooli.landing_page_business_suite.v1.shared.CreditsBalance
-	(*shared.SubscriptionStatus)(nil),         // 10: vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus
-	(*shared.VerifySubscriptionResponse)(nil), // 11: vrooli.landing_page_business_suite.v1.shared.VerifySubscriptionResponse
+	(*AccountAppAccess)(nil),                  // 5: landing_page_business_suite.v1.AccountAppAccess
+	(*CommercialContextRequest)(nil),          // 6: landing_page_business_suite.v1.CommercialContextRequest
+	(*CommercialAccountFacts)(nil),            // 7: landing_page_business_suite.v1.CommercialAccountFacts
+	(*CommercialContent)(nil),                 // 8: landing_page_business_suite.v1.CommercialContent
+	(*CommercialContextResponse)(nil),         // 9: landing_page_business_suite.v1.CommercialContextResponse
+	(*shared.CreditsBalance)(nil),             // 10: vrooli.landing_page_business_suite.v1.shared.CreditsBalance
+	(*shared.SubscriptionStatus)(nil),         // 11: vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus
+	(*shared.VerifySubscriptionResponse)(nil), // 12: vrooli.landing_page_business_suite.v1.shared.VerifySubscriptionResponse
 }
 var file_landing_page_business_suite_v1_account_proto_depIdxs = []int32{
-	9,  // 0: landing_page_business_suite.v1.GetMyCreditsResponse.balance:type_name -> vrooli.landing_page_business_suite.v1.shared.CreditsBalance
-	9,  // 1: landing_page_business_suite.v1.GetEntitlementsResponse.credits:type_name -> vrooli.landing_page_business_suite.v1.shared.CreditsBalance
-	10, // 2: landing_page_business_suite.v1.GetEntitlementsResponse.subscription:type_name -> vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus
-	6,  // 3: landing_page_business_suite.v1.CommercialContextResponse.account:type_name -> landing_page_business_suite.v1.CommercialAccountFacts
-	7,  // 4: landing_page_business_suite.v1.CommercialContextResponse.content:type_name -> landing_page_business_suite.v1.CommercialContent
-	0,  // 5: landing_page_business_suite.v1.AccountService.GetMySubscription:input_type -> landing_page_business_suite.v1.GetMySubscriptionRequest
-	1,  // 6: landing_page_business_suite.v1.AccountService.GetMyCredits:input_type -> landing_page_business_suite.v1.GetMyCreditsRequest
-	3,  // 7: landing_page_business_suite.v1.AccountService.GetEntitlements:input_type -> landing_page_business_suite.v1.GetEntitlementsRequest
-	5,  // 8: landing_page_business_suite.v1.AccountService.GetCommercialContext:input_type -> landing_page_business_suite.v1.CommercialContextRequest
-	11, // 9: landing_page_business_suite.v1.AccountService.GetMySubscription:output_type -> vrooli.landing_page_business_suite.v1.shared.VerifySubscriptionResponse
-	2,  // 10: landing_page_business_suite.v1.AccountService.GetMyCredits:output_type -> landing_page_business_suite.v1.GetMyCreditsResponse
-	4,  // 11: landing_page_business_suite.v1.AccountService.GetEntitlements:output_type -> landing_page_business_suite.v1.GetEntitlementsResponse
-	8,  // 12: landing_page_business_suite.v1.AccountService.GetCommercialContext:output_type -> landing_page_business_suite.v1.CommercialContextResponse
-	9,  // [9:13] is the sub-list for method output_type
-	5,  // [5:9] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	10, // 0: landing_page_business_suite.v1.GetMyCreditsResponse.balance:type_name -> vrooli.landing_page_business_suite.v1.shared.CreditsBalance
+	10, // 1: landing_page_business_suite.v1.GetEntitlementsResponse.credits:type_name -> vrooli.landing_page_business_suite.v1.shared.CreditsBalance
+	11, // 2: landing_page_business_suite.v1.GetEntitlementsResponse.subscription:type_name -> vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus
+	5,  // 3: landing_page_business_suite.v1.GetEntitlementsResponse.app_access:type_name -> landing_page_business_suite.v1.AccountAppAccess
+	7,  // 4: landing_page_business_suite.v1.CommercialContextResponse.account:type_name -> landing_page_business_suite.v1.CommercialAccountFacts
+	8,  // 5: landing_page_business_suite.v1.CommercialContextResponse.content:type_name -> landing_page_business_suite.v1.CommercialContent
+	0,  // 6: landing_page_business_suite.v1.AccountService.GetMySubscription:input_type -> landing_page_business_suite.v1.GetMySubscriptionRequest
+	1,  // 7: landing_page_business_suite.v1.AccountService.GetMyCredits:input_type -> landing_page_business_suite.v1.GetMyCreditsRequest
+	3,  // 8: landing_page_business_suite.v1.AccountService.GetEntitlements:input_type -> landing_page_business_suite.v1.GetEntitlementsRequest
+	6,  // 9: landing_page_business_suite.v1.AccountService.GetCommercialContext:input_type -> landing_page_business_suite.v1.CommercialContextRequest
+	12, // 10: landing_page_business_suite.v1.AccountService.GetMySubscription:output_type -> vrooli.landing_page_business_suite.v1.shared.VerifySubscriptionResponse
+	2,  // 11: landing_page_business_suite.v1.AccountService.GetMyCredits:output_type -> landing_page_business_suite.v1.GetMyCreditsResponse
+	4,  // 12: landing_page_business_suite.v1.AccountService.GetEntitlements:output_type -> landing_page_business_suite.v1.GetEntitlementsResponse
+	9,  // 13: landing_page_business_suite.v1.AccountService.GetCommercialContext:output_type -> landing_page_business_suite.v1.CommercialContextResponse
+	10, // [10:14] is the sub-list for method output_type
+	6,  // [6:10] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_landing_page_business_suite_v1_account_proto_init() }
@@ -750,7 +828,7 @@ func file_landing_page_business_suite_v1_account_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_landing_page_business_suite_v1_account_proto_rawDesc), len(file_landing_page_business_suite_v1_account_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

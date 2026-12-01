@@ -4,7 +4,7 @@
 CREATE TABLE IF NOT EXISTS health_results (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     check_id TEXT NOT NULL,
-    status TEXT NOT NULL CHECK (status IN ('ok', 'warning', 'critical', 'not-applicable')),
+    status TEXT NOT NULL CHECK (status IN ('ok', 'warning', 'critical', 'not-applicable', 'undetermined')),
     message TEXT NOT NULL,
     details TEXT NOT NULL DEFAULT '{}',
     duration_ms INTEGER NOT NULL DEFAULT 0,
@@ -322,6 +322,75 @@ CREATE TABLE IF NOT EXISTS check_shelves (
 
 CREATE INDEX IF NOT EXISTS idx_check_shelves_expires_at
     ON check_shelves (expires_at);
+
+-- First unreclaimable-kernel-memory reading of each boot. The generation names
+-- the current episode: it advances when a condition clears so a late answer to
+-- the cleared episode cannot authorise a new one.
+CREATE TABLE IF NOT EXISTS host_maintenance_baselines (
+    boot_id TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    unreclaimable_bytes INTEGER NOT NULL,
+    observed_at TEXT NOT NULL,
+    generation INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    PRIMARY KEY (boot_id, fingerprint)
+);
+
+-- One durable operator ask per maintenance episode. The columns mirror
+-- operatordecision.PendingAsk so the shared raiser owns the state machine while
+-- the scenario owns the SQL.
+CREATE TABLE IF NOT EXISTS host_maintenance_asks (
+    id TEXT PRIMARY KEY,
+    subject TEXT NOT NULL,
+    state TEXT NOT NULL,
+    raised_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    event_id TEXT NOT NULL DEFAULT '',
+    published INTEGER NOT NULL DEFAULT 0,
+    resolved_at TEXT,
+    resolved_by TEXT NOT NULL DEFAULT '',
+    extra_json TEXT NOT NULL DEFAULT '{}'
+);
+
+CREATE INDEX IF NOT EXISTS idx_host_maintenance_asks_subject
+    ON host_maintenance_asks (subject, state, expires_at);
+
+-- A human-authorised reboot grant. Nothing in this repository executes it yet;
+-- a later executor re-validates boot, fingerprint, generation and expiry before
+-- calling the privileged host action. decision_id is unique so a replayed
+-- resolution cannot mint a second authorisation.
+CREATE TABLE IF NOT EXISTS host_maintenance_grants (
+    grant_id TEXT PRIMARY KEY,
+    boot_id TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    generation INTEGER NOT NULL,
+    decision_id TEXT NOT NULL UNIQUE,
+    not_before TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('pending_execution', 'consumed', 'revoked', 'expired')),
+    approved_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_host_maintenance_grants_episode
+    ON host_maintenance_grants (fingerprint, boot_id, generation, state);
+
+-- An operator answer that keeps the ask closed. boot_id is empty for a
+-- time-only horizon (remind-later) and set for a boot-scoped one (ignore), so a
+-- reboot ends the ignore without deleting the record.
+CREATE TABLE IF NOT EXISTS host_maintenance_suppressions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    fingerprint TEXT NOT NULL,
+    boot_id TEXT NOT NULL DEFAULT '',
+    kind TEXT NOT NULL,
+    until TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    decision_id TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_host_maintenance_suppressions_lookup
+    ON host_maintenance_suppressions (fingerprint, boot_id, until);
 
 CREATE VIEW IF NOT EXISTS latest_health_results AS
 SELECT hr.*

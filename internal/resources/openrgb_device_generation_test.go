@@ -62,6 +62,7 @@ func TestOpenRGBDeviceGenerationRefreshIsOneQuiescedExactReplacement(t *testing.
 		})
 	}
 }
+
 func TestOpenRGBNativeWitnessRequiresCurrentKernelDeviceGeneration(t *testing.T) {
 	x := newInitialExecFixture(t)
 	state := ManagedServiceState{InitialLaunch: &ManagedInitialServingLaunch{AttemptID: x.a.ID, NativeRef: x.ref}, InstanceID: x.a.ID, PID: x.ref.RootPID, Incarnation: "boot:" + x.ref.RootStartTime, ArtifactPath: x.a.Contract.Artifact.Path, ArtifactVersion: x.a.Contract.Artifact.Version, ArtifactSHA256: x.a.Contract.Artifact.SHA256}

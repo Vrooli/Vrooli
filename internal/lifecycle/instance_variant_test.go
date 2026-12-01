@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/vrooli/cli-core/cliutil"
 
 	"github.com/vrooli/vrooli/internal/process"
@@ -247,6 +248,73 @@ func TestVariantBuildAdmitsIndependentSourceTree(t *testing.T) {
 	}
 }
 
+func TestDisposableInstanceStopRetryUsesOriginalVariantAndSource(t *testing.T) {
+	root, home := t.TempDir(), t.TempDir()
+	writeLifecycleFixture(t, root, "alpha")
+	source := filepath.Join(root, "scenarios", "alpha")
+	runner := newLifecycleRunnerForTest(t, root, home, nil)
+
+	variant := "workspace-0123456789abcdef0123456789abcdef"
+	t.Cleanup(func() {
+		if err := runner.Stop("alpha", StopOptions{Variant: variant, CustomPath: source}); err != nil {
+			t.Errorf("cleanup disposable instance: %v", err)
+		}
+	})
+	started, err := runner.Start("alpha", StartOptions{Variant: variant, CustomPath: source})
+	if err != nil {
+		t.Fatalf("Start disposable instance: %v", err)
+	}
+	if got := started.AllocatedPorts["api"]; got == 0 {
+		t.Fatalf("disposable instance has no allocated API port: %v", started.AllocatedPorts)
+	}
+
+	stop := StopOptions{Variant: variant, CustomPath: source}
+	if err := runner.Stop("alpha", stop); err != nil {
+		t.Fatalf("first Stop: %v", err)
+	}
+	// Retrying cleanup after a lost acknowledgement is safe and targets the
+	// same variant/source contract rather than the operator's live instance.
+	if err := runner.Stop("alpha", stop); err != nil {
+		t.Fatalf("retry Stop: %v", err)
+	}
+}
+
+func TestWorkspaceSandboxVariantsClaimDistinctPortsAndLocks(t *testing.T) {
+	rootA, rootB, home := t.TempDir(), t.TempDir(), t.TempDir()
+	writeLifecycleFixture(t, rootA, "alpha")
+	writeLifecycleFixture(t, rootB, "alpha")
+	sourceA := filepath.Join(rootA, "scenarios", "alpha")
+	sourceB := filepath.Join(rootB, "scenarios", "alpha")
+	runner := newLifecycleRunnerForTest(t, rootA, home, nil)
+	variantA := "wsb-" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	variantB := "wsb-" + strings.ReplaceAll(uuid.NewString(), "-", "")
+
+	a, err := runner.Start("alpha", StartOptions{Variant: variantA, CustomPath: sourceA})
+	if err != nil {
+		t.Fatalf("start sandbox A: %v", err)
+	}
+	cleanupRunner(t, runner, "alpha", StopOptions{Variant: variantA, CustomPath: sourceA})
+	b, err := runner.Start("alpha", StartOptions{Variant: variantB, CustomPath: sourceB})
+	if err != nil {
+		t.Fatalf("start sandbox B: %v", err)
+	}
+	cleanupRunner(t, runner, "alpha", StopOptions{Variant: variantB, CustomPath: sourceB})
+	if a.AllocatedPorts["api"] == 0 || b.AllocatedPorts["api"] == 0 || a.AllocatedPorts["api"] == b.AllocatedPorts["api"] {
+		t.Fatalf("sandbox variants shared or missed API ports: A=%v B=%v", a.AllocatedPorts, b.AllocatedPorts)
+	}
+	if err := runner.Stop("alpha", StopOptions{Variant: variantA, CustomPath: sourceA}); err != nil {
+		t.Fatalf("stop sandbox A: %v", err)
+	}
+	store, err := scenarioruntime.NewSQLiteStore(context.Background(), scenarioruntime.Config{HomeDir: home})
+	if err != nil {
+		t.Fatalf("open runtime store: %v", err)
+	}
+	defer store.Close()
+	if instance := mustSingleRunningInstance(t, store, "alpha", variantB); instance.Variant != variantB {
+		t.Fatalf("sandbox B instance after A stop = %+v", instance)
+	}
+}
+
 // TestApplyVariantDependenciesPublishesFollowList covers the #4 routing switch:
 // a non-live instance publishes the list discovery reads, a live instance
 // refuses it, and an undeclared dependency is rejected before start.
@@ -349,6 +417,46 @@ func TestVariantBuildCanUseDistinctOutputsInTheSharedSourceTree(t *testing.T) {
 	if isolatedVariantBuild(item, root, "live", root, false) {
 		t.Fatal("default shared output was admitted alongside a serving variant")
 	}
+}
+
+func TestVariantBuildAllowsMissingGoInstallStateButRejectsUnsafeInstall(t *testing.T) {
+	t.Run("go module download is safe with staged output", func(t *testing.T) {
+		root := t.TempDir()
+		apiRoot := filepath.Join(root, "api")
+		if err := os.MkdirAll(apiRoot, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for name, value := range map[string]string{"go.mod": "module alpha\n", "go.sum": ""} {
+			if err := os.WriteFile(filepath.Join(apiRoot, name), []byte(value), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		component := scenario.Component{Build: scenario.ComponentBuild{Kind: "go_module", Dir: "api", Output: "api/bin/{scenario}-{variant}"}}
+		item := scenario.Scenario{Slug: "alpha", Variant: "lab", Path: root, Manifest: scenario.ServiceManifest{
+			Components: map[string]scenario.Component{"api": component},
+		}}
+		needed, reason, err := installNeeded(root, root, component, builderRegistry["go_module"])
+		if err != nil || !needed || reason != "install digest missing" {
+			t.Fatalf("installNeeded = (%t, %q, %v), want missing install digest", needed, reason, err)
+		}
+		if !isolatedVariantBuild(item, root, "live", root, false) {
+			t.Fatal("missing go mod download marker blocked a distinct staged variant build")
+		}
+	})
+
+	t.Run("pnpm install remains unsafe", func(t *testing.T) {
+		root := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(root, "ui"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		component := scenario.Component{Build: scenario.ComponentBuild{Kind: "pnpm_vite", Dir: "ui", Output: "ui/dist/{variant}"}}
+		item := scenario.Scenario{Slug: "alpha", Variant: "lab", Path: root, Manifest: scenario.ServiceManifest{
+			Components: map[string]scenario.Component{"ui": component},
+		}}
+		if isolatedVariantBuild(item, root, "live", root, false) {
+			t.Fatal("missing pnpm install state was admitted beside a serving variant")
+		}
+	})
 }
 
 func TestVariantBuildAdmissionAllowsFreshDependenciesAndDistinctArtifacts(t *testing.T) {

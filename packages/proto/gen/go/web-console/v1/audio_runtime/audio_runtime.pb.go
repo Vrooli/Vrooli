@@ -1031,13 +1031,16 @@ func (x *StreamAcknowledgement) GetDeliveryClass() StreamDeliveryClass {
 }
 
 type StreamSessionStatus struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	SessionId         string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	Generation        uint64                 `protobuf:"varint,2,opt,name=generation,proto3" json:"generation,omitempty"`
-	State             string                 `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
-	QueuePosition     int32                  `protobuf:"varint,4,opt,name=queue_position,json=queuePosition,proto3" json:"queue_position,omitempty"`
-	CapabilityOutcome string                 `protobuf:"bytes,5,opt,name=capability_outcome,json=capabilityOutcome,proto3" json:"capability_outcome,omitempty"`
-	RecoveryGuidance  string                 `protobuf:"bytes,6,opt,name=recovery_guidance,json=recoveryGuidance,proto3" json:"recovery_guidance,omitempty"`
+	state             protoimpl.MessageState    `protogen:"open.v1"`
+	SessionId         string                    `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Generation        uint64                    `protobuf:"varint,2,opt,name=generation,proto3" json:"generation,omitempty"`
+	State             string                    `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	QueuePosition     int32                     `protobuf:"varint,4,opt,name=queue_position,json=queuePosition,proto3" json:"queue_position,omitempty"`
+	CapabilityOutcome string                    `protobuf:"bytes,5,opt,name=capability_outcome,json=capabilityOutcome,proto3" json:"capability_outcome,omitempty"`
+	RecoveryGuidance  string                    `protobuf:"bytes,6,opt,name=recovery_guidance,json=recoveryGuidance,proto3" json:"recovery_guidance,omitempty"`
+	ProviderId        string                    `protobuf:"bytes,7,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	ModelId           string                    `protobuf:"bytes,8,opt,name=model_id,json=modelId,proto3" json:"model_id,omitempty"`
+	ProviderTier      audio_common.ProviderTier `protobuf:"varint,9,opt,name=provider_tier,json=providerTier,proto3,enum=vrooli.web_console.v1.audio_common.ProviderTier" json:"provider_tier,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -1112,6 +1115,27 @@ func (x *StreamSessionStatus) GetRecoveryGuidance() string {
 		return x.RecoveryGuidance
 	}
 	return ""
+}
+
+func (x *StreamSessionStatus) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *StreamSessionStatus) GetModelId() string {
+	if x != nil {
+		return x.ModelId
+	}
+	return ""
+}
+
+func (x *StreamSessionStatus) GetProviderTier() audio_common.ProviderTier {
+	if x != nil {
+		return x.ProviderTier
+	}
+	return audio_common.ProviderTier(0)
 }
 
 type StreamSegment struct {
@@ -1255,8 +1279,10 @@ func (x *StreamSegment) GetSpeakerPolicy() string {
 }
 
 type StreamPartial struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Text          string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Text  string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	// This hypothesis belongs to the active recognizer segment and is retired on commit.
+	SegmentLocal  bool `protobuf:"varint,2,opt,name=segment_local,json=segmentLocal,proto3" json:"segment_local,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1296,6 +1322,13 @@ func (x *StreamPartial) GetText() string {
 		return x.Text
 	}
 	return ""
+}
+
+func (x *StreamPartial) GetSegmentLocal() bool {
+	if x != nil {
+		return x.SegmentLocal
+	}
+	return false
 }
 
 type StreamWakeWord struct {
@@ -2652,7 +2685,7 @@ const file_web_console_v1_audio_runtime_audio_runtime_proto_rawDesc = "" +
 	"\x12processed_sequence\x18\x02 \x01(\x03R\x11processedSequence\x12.\n" +
 	"\x13received_end_sample\x18\x03 \x01(\x03R\x11receivedEndSample\x120\n" +
 	"\x14processed_end_sample\x18\x04 \x01(\x03R\x12processedEndSample\x12_\n" +
-	"\x0edelivery_class\x18\x05 \x01(\x0e28.vrooli.web_console.v1.audio_runtime.StreamDeliveryClassR\rdeliveryClass\"\xed\x01\n" +
+	"\x0edelivery_class\x18\x05 \x01(\x0e28.vrooli.web_console.v1.audio_runtime.StreamDeliveryClassR\rdeliveryClass\"\x80\x03\n" +
 	"\x13StreamSessionStatus\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1e\n" +
@@ -2662,7 +2695,11 @@ const file_web_console_v1_audio_runtime_audio_runtime_proto_rawDesc = "" +
 	"\x05state\x18\x03 \x01(\tR\x05state\x12%\n" +
 	"\x0equeue_position\x18\x04 \x01(\x05R\rqueuePosition\x12-\n" +
 	"\x12capability_outcome\x18\x05 \x01(\tR\x11capabilityOutcome\x12+\n" +
-	"\x11recovery_guidance\x18\x06 \x01(\tR\x10recoveryGuidance\"\xe8\x03\n" +
+	"\x11recovery_guidance\x18\x06 \x01(\tR\x10recoveryGuidance\x12\x1f\n" +
+	"\vprovider_id\x18\a \x01(\tR\n" +
+	"providerId\x12\x19\n" +
+	"\bmodel_id\x18\b \x01(\tR\amodelId\x12U\n" +
+	"\rprovider_tier\x18\t \x01(\x0e20.vrooli.web_console.v1.audio_common.ProviderTierR\fproviderTier\"\xe8\x03\n" +
 	"\rStreamSegment\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x19\n" +
 	"\bstart_ms\x18\x02 \x01(\x03R\astartMs\x12\x15\n" +
@@ -2682,9 +2719,10 @@ const file_web_console_v1_audio_runtime_audio_runtime_proto_rawDesc = "" +
 	"\n" +
 	"end_sample\x18\v \x01(\x03R\tendSample\x12+\n" +
 	"\x11alignment_quality\x18\f \x01(\tR\x10alignmentQuality\x12%\n" +
-	"\x0espeaker_policy\x18\r \x01(\tR\rspeakerPolicy\"#\n" +
+	"\x0espeaker_policy\x18\r \x01(\tR\rspeakerPolicy\"H\n" +
 	"\rStreamPartial\x12\x12\n" +
-	"\x04text\x18\x01 \x01(\tR\x04text\"C\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\x12#\n" +
+	"\rsegment_local\x18\x02 \x01(\bR\fsegmentLocal\"C\n" +
 	"\x0eStreamWakeWord\x12\x14\n" +
 	"\x05score\x18\x01 \x01(\x01R\x05score\x12\x1b\n" +
 	"\tsample_id\x18\x02 \x01(\tR\bsampleId\"\x89\x01\n" +
@@ -2883,37 +2921,38 @@ var file_web_console_v1_audio_runtime_audio_runtime_proto_depIdxs = []int32{
 	9,  // 16: vrooli.web_console.v1.audio_runtime.TranscribeStreamEvent.acknowledgement:type_name -> vrooli.web_console.v1.audio_runtime.StreamAcknowledgement
 	10, // 17: vrooli.web_console.v1.audio_runtime.TranscribeStreamEvent.session_status:type_name -> vrooli.web_console.v1.audio_runtime.StreamSessionStatus
 	0,  // 18: vrooli.web_console.v1.audio_runtime.StreamAcknowledgement.delivery_class:type_name -> vrooli.web_console.v1.audio_runtime.StreamDeliveryClass
-	32, // 19: vrooli.web_console.v1.audio_runtime.StreamSegment.provider_tier:type_name -> vrooli.web_console.v1.audio_common.ProviderTier
-	32, // 20: vrooli.web_console.v1.audio_runtime.StreamDone.provider_tier:type_name -> vrooli.web_console.v1.audio_common.ProviderTier
-	32, // 21: vrooli.web_console.v1.audio_runtime.AdapterMapping.tier:type_name -> vrooli.web_console.v1.audio_common.ProviderTier
-	18, // 22: vrooli.web_console.v1.audio_runtime.SynthesizeRequest.voice_overrides:type_name -> vrooli.web_console.v1.audio_runtime.AdapterMapping
-	35, // 23: vrooli.web_console.v1.audio_runtime.SynthesizeRequest.response_format:type_name -> vrooli.web_console.v1.audio_common.ResponseFormat
-	32, // 24: vrooli.web_console.v1.audio_runtime.SynthesizeResponse.provider_tier:type_name -> vrooli.web_console.v1.audio_common.ProviderTier
-	18, // 25: vrooli.web_console.v1.audio_runtime.Voice.adapter_mappings:type_name -> vrooli.web_console.v1.audio_runtime.AdapterMapping
-	21, // 26: vrooli.web_console.v1.audio_runtime.ListVoicesResponse.voices:type_name -> vrooli.web_console.v1.audio_runtime.Voice
-	35, // 27: vrooli.web_console.v1.audio_runtime.GetTTSCacheRequest.response_format:type_name -> vrooli.web_console.v1.audio_common.ResponseFormat
-	26, // 28: vrooli.web_console.v1.audio_runtime.RecordPlaybackEventRequest.event:type_name -> vrooli.web_console.v1.audio_runtime.PlaybackEvent
-	36, // 29: vrooli.web_console.v1.audio_runtime.SummarizeRequest.level:type_name -> vrooli.web_console.v1.audio_common.SummarizeLevel
-	32, // 30: vrooli.web_console.v1.audio_runtime.SummarizeResponse.provider_tier:type_name -> vrooli.web_console.v1.audio_common.ProviderTier
-	1,  // 31: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Transcribe:input_type -> vrooli.web_console.v1.audio_runtime.TranscribeRequest
-	3,  // 32: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.TranscribeStream:input_type -> vrooli.web_console.v1.audio_runtime.TranscribeStreamRequest
-	19, // 33: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Synthesize:input_type -> vrooli.web_console.v1.audio_runtime.SynthesizeRequest
-	22, // 34: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.ListVoices:input_type -> vrooli.web_console.v1.audio_runtime.ListVoicesRequest
-	24, // 35: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.GetTTSCache:input_type -> vrooli.web_console.v1.audio_runtime.GetTTSCacheRequest
-	27, // 36: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.RecordPlaybackEvent:input_type -> vrooli.web_console.v1.audio_runtime.RecordPlaybackEventRequest
-	29, // 37: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Summarize:input_type -> vrooli.web_console.v1.audio_runtime.SummarizeRequest
-	2,  // 38: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Transcribe:output_type -> vrooli.web_console.v1.audio_runtime.TranscribeResponse
-	8,  // 39: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.TranscribeStream:output_type -> vrooli.web_console.v1.audio_runtime.TranscribeStreamEvent
-	20, // 40: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Synthesize:output_type -> vrooli.web_console.v1.audio_runtime.SynthesizeResponse
-	23, // 41: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.ListVoices:output_type -> vrooli.web_console.v1.audio_runtime.ListVoicesResponse
-	25, // 42: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.GetTTSCache:output_type -> vrooli.web_console.v1.audio_runtime.GetTTSCacheResponse
-	28, // 43: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.RecordPlaybackEvent:output_type -> vrooli.web_console.v1.audio_runtime.RecordPlaybackEventResponse
-	30, // 44: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Summarize:output_type -> vrooli.web_console.v1.audio_runtime.SummarizeResponse
-	38, // [38:45] is the sub-list for method output_type
-	31, // [31:38] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	32, // 19: vrooli.web_console.v1.audio_runtime.StreamSessionStatus.provider_tier:type_name -> vrooli.web_console.v1.audio_common.ProviderTier
+	32, // 20: vrooli.web_console.v1.audio_runtime.StreamSegment.provider_tier:type_name -> vrooli.web_console.v1.audio_common.ProviderTier
+	32, // 21: vrooli.web_console.v1.audio_runtime.StreamDone.provider_tier:type_name -> vrooli.web_console.v1.audio_common.ProviderTier
+	32, // 22: vrooli.web_console.v1.audio_runtime.AdapterMapping.tier:type_name -> vrooli.web_console.v1.audio_common.ProviderTier
+	18, // 23: vrooli.web_console.v1.audio_runtime.SynthesizeRequest.voice_overrides:type_name -> vrooli.web_console.v1.audio_runtime.AdapterMapping
+	35, // 24: vrooli.web_console.v1.audio_runtime.SynthesizeRequest.response_format:type_name -> vrooli.web_console.v1.audio_common.ResponseFormat
+	32, // 25: vrooli.web_console.v1.audio_runtime.SynthesizeResponse.provider_tier:type_name -> vrooli.web_console.v1.audio_common.ProviderTier
+	18, // 26: vrooli.web_console.v1.audio_runtime.Voice.adapter_mappings:type_name -> vrooli.web_console.v1.audio_runtime.AdapterMapping
+	21, // 27: vrooli.web_console.v1.audio_runtime.ListVoicesResponse.voices:type_name -> vrooli.web_console.v1.audio_runtime.Voice
+	35, // 28: vrooli.web_console.v1.audio_runtime.GetTTSCacheRequest.response_format:type_name -> vrooli.web_console.v1.audio_common.ResponseFormat
+	26, // 29: vrooli.web_console.v1.audio_runtime.RecordPlaybackEventRequest.event:type_name -> vrooli.web_console.v1.audio_runtime.PlaybackEvent
+	36, // 30: vrooli.web_console.v1.audio_runtime.SummarizeRequest.level:type_name -> vrooli.web_console.v1.audio_common.SummarizeLevel
+	32, // 31: vrooli.web_console.v1.audio_runtime.SummarizeResponse.provider_tier:type_name -> vrooli.web_console.v1.audio_common.ProviderTier
+	1,  // 32: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Transcribe:input_type -> vrooli.web_console.v1.audio_runtime.TranscribeRequest
+	3,  // 33: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.TranscribeStream:input_type -> vrooli.web_console.v1.audio_runtime.TranscribeStreamRequest
+	19, // 34: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Synthesize:input_type -> vrooli.web_console.v1.audio_runtime.SynthesizeRequest
+	22, // 35: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.ListVoices:input_type -> vrooli.web_console.v1.audio_runtime.ListVoicesRequest
+	24, // 36: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.GetTTSCache:input_type -> vrooli.web_console.v1.audio_runtime.GetTTSCacheRequest
+	27, // 37: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.RecordPlaybackEvent:input_type -> vrooli.web_console.v1.audio_runtime.RecordPlaybackEventRequest
+	29, // 38: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Summarize:input_type -> vrooli.web_console.v1.audio_runtime.SummarizeRequest
+	2,  // 39: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Transcribe:output_type -> vrooli.web_console.v1.audio_runtime.TranscribeResponse
+	8,  // 40: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.TranscribeStream:output_type -> vrooli.web_console.v1.audio_runtime.TranscribeStreamEvent
+	20, // 41: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Synthesize:output_type -> vrooli.web_console.v1.audio_runtime.SynthesizeResponse
+	23, // 42: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.ListVoices:output_type -> vrooli.web_console.v1.audio_runtime.ListVoicesResponse
+	25, // 43: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.GetTTSCache:output_type -> vrooli.web_console.v1.audio_runtime.GetTTSCacheResponse
+	28, // 44: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.RecordPlaybackEvent:output_type -> vrooli.web_console.v1.audio_runtime.RecordPlaybackEventResponse
+	30, // 45: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Summarize:output_type -> vrooli.web_console.v1.audio_runtime.SummarizeResponse
+	39, // [39:46] is the sub-list for method output_type
+	32, // [32:39] is the sub-list for method input_type
+	32, // [32:32] is the sub-list for extension type_name
+	32, // [32:32] is the sub-list for extension extendee
+	0,  // [0:32] is the sub-list for field type_name
 }
 
 func init() { file_web_console_v1_audio_runtime_audio_runtime_proto_init() }

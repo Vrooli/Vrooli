@@ -21,6 +21,51 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Local clock times in HH:MM. An empty list represents one untimed occurrence.
+type ScheduleTimes struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	LocalTimes    []string               `protobuf:"bytes,1,rep,name=local_times,json=localTimes,proto3" json:"local_times,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScheduleTimes) Reset() {
+	*x = ScheduleTimes{}
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScheduleTimes) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScheduleTimes) ProtoMessage() {}
+
+func (x *ScheduleTimes) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScheduleTimes.ProtoReflect.Descriptor instead.
+func (*ScheduleTimes) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ScheduleTimes) GetLocalTimes() []string {
+	if x != nil {
+		return x.LocalTimes
+	}
+	return nil
+}
+
 type Schedule struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	Id                string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -34,13 +79,14 @@ type Schedule struct {
 	Paused            bool                   `protobuf:"varint,9,opt,name=paused,proto3" json:"paused,omitempty"`
 	Confirmed         bool                   `protobuf:"varint,10,opt,name=confirmed,proto3" json:"confirmed,omitempty"`
 	CreatedAt         string                 `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	LocalTimes        []string               `protobuf:"bytes,12,rep,name=local_times,json=localTimes,proto3" json:"local_times,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
 
 func (x *Schedule) Reset() {
 	*x = Schedule{}
-	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[0]
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -52,7 +98,7 @@ func (x *Schedule) String() string {
 func (*Schedule) ProtoMessage() {}
 
 func (x *Schedule) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[0]
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -65,7 +111,7 @@ func (x *Schedule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Schedule.ProtoReflect.Descriptor instead.
 func (*Schedule) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{0}
+	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *Schedule) GetId() string {
@@ -145,6 +191,13 @@ func (x *Schedule) GetCreatedAt() string {
 	return ""
 }
 
+func (x *Schedule) GetLocalTimes() []string {
+	if x != nil {
+		return x.LocalTimes
+	}
+	return nil
+}
+
 type ListSchedulesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -154,7 +207,7 @@ type ListSchedulesRequest struct {
 
 func (x *ListSchedulesRequest) Reset() {
 	*x = ListSchedulesRequest{}
-	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[1]
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -166,7 +219,7 @@ func (x *ListSchedulesRequest) String() string {
 func (*ListSchedulesRequest) ProtoMessage() {}
 
 func (x *ListSchedulesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[1]
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -179,7 +232,7 @@ func (x *ListSchedulesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSchedulesRequest.ProtoReflect.Descriptor instead.
 func (*ListSchedulesRequest) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{1}
+	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ListSchedulesRequest) GetWorkspaceId() string {
@@ -198,7 +251,7 @@ type ListSchedulesResponse struct {
 
 func (x *ListSchedulesResponse) Reset() {
 	*x = ListSchedulesResponse{}
-	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[2]
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -210,7 +263,7 @@ func (x *ListSchedulesResponse) String() string {
 func (*ListSchedulesResponse) ProtoMessage() {}
 
 func (x *ListSchedulesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[2]
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -223,7 +276,7 @@ func (x *ListSchedulesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSchedulesResponse.ProtoReflect.Descriptor instead.
 func (*ListSchedulesResponse) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{2}
+	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ListSchedulesResponse) GetSchedules() []*Schedule {
@@ -243,13 +296,14 @@ type CreateScheduleRequest struct {
 	StartDate         string                 `protobuf:"bytes,6,opt,name=start_date,json=startDate,proto3" json:"start_date,omitempty"`
 	EndDate           string                 `protobuf:"bytes,7,opt,name=end_date,json=endDate,proto3" json:"end_date,omitempty"`
 	Confirmed         bool                   `protobuf:"varint,8,opt,name=confirmed,proto3" json:"confirmed,omitempty"`
+	LocalTimes        []string               `protobuf:"bytes,9,rep,name=local_times,json=localTimes,proto3" json:"local_times,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
 
 func (x *CreateScheduleRequest) Reset() {
 	*x = CreateScheduleRequest{}
-	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[3]
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -261,7 +315,7 @@ func (x *CreateScheduleRequest) String() string {
 func (*CreateScheduleRequest) ProtoMessage() {}
 
 func (x *CreateScheduleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[3]
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -274,7 +328,7 @@ func (x *CreateScheduleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateScheduleRequest.ProtoReflect.Descriptor instead.
 func (*CreateScheduleRequest) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{3}
+	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *CreateScheduleRequest) GetWorkspaceId() string {
@@ -333,6 +387,13 @@ func (x *CreateScheduleRequest) GetConfirmed() bool {
 	return false
 }
 
+func (x *CreateScheduleRequest) GetLocalTimes() []string {
+	if x != nil {
+		return x.LocalTimes
+	}
+	return nil
+}
+
 type CreateScheduleResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Schedule      *Schedule              `protobuf:"bytes,1,opt,name=schedule,proto3" json:"schedule,omitempty"`
@@ -342,7 +403,7 @@ type CreateScheduleResponse struct {
 
 func (x *CreateScheduleResponse) Reset() {
 	*x = CreateScheduleResponse{}
-	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[4]
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -354,7 +415,7 @@ func (x *CreateScheduleResponse) String() string {
 func (*CreateScheduleResponse) ProtoMessage() {}
 
 func (x *CreateScheduleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[4]
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -367,7 +428,7 @@ func (x *CreateScheduleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateScheduleResponse.ProtoReflect.Descriptor instead.
 func (*CreateScheduleResponse) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{4}
+	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CreateScheduleResponse) GetSchedule() *Schedule {
@@ -389,13 +450,17 @@ type UpdateScheduleRequest struct {
 	EndDate          string                 `protobuf:"bytes,8,opt,name=end_date,json=endDate,proto3" json:"end_date,omitempty"`
 	Paused           bool                   `protobuf:"varint,9,opt,name=paused,proto3" json:"paused,omitempty"`
 	Confirmed        bool                   `protobuf:"varint,10,opt,name=confirmed,proto3" json:"confirmed,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Omit to keep the current pin.
+	ProductRevisionId string `protobuf:"bytes,11,opt,name=product_revision_id,json=productRevisionId,proto3" json:"product_revision_id,omitempty"`
+	// Omit to retain existing times.
+	Times         *ScheduleTimes `protobuf:"bytes,12,opt,name=times,proto3" json:"times,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateScheduleRequest) Reset() {
 	*x = UpdateScheduleRequest{}
-	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[5]
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -407,7 +472,7 @@ func (x *UpdateScheduleRequest) String() string {
 func (*UpdateScheduleRequest) ProtoMessage() {}
 
 func (x *UpdateScheduleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[5]
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -420,7 +485,7 @@ func (x *UpdateScheduleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateScheduleRequest.ProtoReflect.Descriptor instead.
 func (*UpdateScheduleRequest) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{5}
+	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *UpdateScheduleRequest) GetWorkspaceId() string {
@@ -493,6 +558,20 @@ func (x *UpdateScheduleRequest) GetConfirmed() bool {
 	return false
 }
 
+func (x *UpdateScheduleRequest) GetProductRevisionId() string {
+	if x != nil {
+		return x.ProductRevisionId
+	}
+	return ""
+}
+
+func (x *UpdateScheduleRequest) GetTimes() *ScheduleTimes {
+	if x != nil {
+		return x.Times
+	}
+	return nil
+}
+
 type UpdateScheduleResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Schedule      *Schedule              `protobuf:"bytes,1,opt,name=schedule,proto3" json:"schedule,omitempty"`
@@ -502,7 +581,7 @@ type UpdateScheduleResponse struct {
 
 func (x *UpdateScheduleResponse) Reset() {
 	*x = UpdateScheduleResponse{}
-	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[6]
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -514,7 +593,7 @@ func (x *UpdateScheduleResponse) String() string {
 func (*UpdateScheduleResponse) ProtoMessage() {}
 
 func (x *UpdateScheduleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[6]
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -527,7 +606,7 @@ func (x *UpdateScheduleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateScheduleResponse.ProtoReflect.Descriptor instead.
 func (*UpdateScheduleResponse) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{6}
+	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *UpdateScheduleResponse) GetSchedule() *Schedule {
@@ -548,7 +627,7 @@ type GetScheduleRequest struct {
 
 func (x *GetScheduleRequest) Reset() {
 	*x = GetScheduleRequest{}
-	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[7]
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -560,7 +639,7 @@ func (x *GetScheduleRequest) String() string {
 func (*GetScheduleRequest) ProtoMessage() {}
 
 func (x *GetScheduleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[7]
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -573,7 +652,7 @@ func (x *GetScheduleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetScheduleRequest.ProtoReflect.Descriptor instead.
 func (*GetScheduleRequest) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{7}
+	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetScheduleRequest) GetWorkspaceId() string {
@@ -606,7 +685,7 @@ type GetScheduleResponse struct {
 
 func (x *GetScheduleResponse) Reset() {
 	*x = GetScheduleResponse{}
-	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[8]
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -618,7 +697,7 @@ func (x *GetScheduleResponse) String() string {
 func (*GetScheduleResponse) ProtoMessage() {}
 
 func (x *GetScheduleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[8]
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -631,7 +710,7 @@ func (x *GetScheduleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetScheduleResponse.ProtoReflect.Descriptor instead.
 func (*GetScheduleResponse) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{8}
+	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetScheduleResponse) GetSchedule() *Schedule {
@@ -641,11 +720,378 @@ func (x *GetScheduleResponse) GetSchedule() *Schedule {
 	return nil
 }
 
+type Intake struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Id                 string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Date               string                 `protobuf:"bytes,2,opt,name=date,proto3" json:"date,omitempty"`
+	ProductRevisionId  string                 `protobuf:"bytes,3,opt,name=product_revision_id,json=productRevisionId,proto3" json:"product_revision_id,omitempty"`
+	Quantity           string                 `protobuf:"bytes,4,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	Unit               string                 `protobuf:"bytes,5,opt,name=unit,proto3" json:"unit,omitempty"`
+	ScheduleId         string                 `protobuf:"bytes,6,opt,name=schedule_id,json=scheduleId,proto3" json:"schedule_id,omitempty"`
+	ScheduleRevision   int64                  `protobuf:"varint,7,opt,name=schedule_revision,json=scheduleRevision,proto3" json:"schedule_revision,omitempty"`
+	ScheduledLocalTime string                 `protobuf:"bytes,8,opt,name=scheduled_local_time,json=scheduledLocalTime,proto3" json:"scheduled_local_time,omitempty"`
+	CorrectionOf       string                 `protobuf:"bytes,9,opt,name=correction_of,json=correctionOf,proto3" json:"correction_of,omitempty"`
+	RecordedAt         string                 `protobuf:"bytes,10,opt,name=recorded_at,json=recordedAt,proto3" json:"recorded_at,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *Intake) Reset() {
+	*x = Intake{}
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Intake) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Intake) ProtoMessage() {}
+
+func (x *Intake) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Intake.ProtoReflect.Descriptor instead.
+func (*Intake) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *Intake) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Intake) GetDate() string {
+	if x != nil {
+		return x.Date
+	}
+	return ""
+}
+
+func (x *Intake) GetProductRevisionId() string {
+	if x != nil {
+		return x.ProductRevisionId
+	}
+	return ""
+}
+
+func (x *Intake) GetQuantity() string {
+	if x != nil {
+		return x.Quantity
+	}
+	return ""
+}
+
+func (x *Intake) GetUnit() string {
+	if x != nil {
+		return x.Unit
+	}
+	return ""
+}
+
+func (x *Intake) GetScheduleId() string {
+	if x != nil {
+		return x.ScheduleId
+	}
+	return ""
+}
+
+func (x *Intake) GetScheduleRevision() int64 {
+	if x != nil {
+		return x.ScheduleRevision
+	}
+	return 0
+}
+
+func (x *Intake) GetScheduledLocalTime() string {
+	if x != nil {
+		return x.ScheduledLocalTime
+	}
+	return ""
+}
+
+func (x *Intake) GetCorrectionOf() string {
+	if x != nil {
+		return x.CorrectionOf
+	}
+	return ""
+}
+
+func (x *Intake) GetRecordedAt() string {
+	if x != nil {
+		return x.RecordedAt
+	}
+	return ""
+}
+
+type ListIntakesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListIntakesRequest) Reset() {
+	*x = ListIntakesRequest{}
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListIntakesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListIntakesRequest) ProtoMessage() {}
+
+func (x *ListIntakesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListIntakesRequest.ProtoReflect.Descriptor instead.
+func (*ListIntakesRequest) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ListIntakesRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+type ListIntakesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Intakes       []*Intake              `protobuf:"bytes,1,rep,name=intakes,proto3" json:"intakes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListIntakesResponse) Reset() {
+	*x = ListIntakesResponse{}
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListIntakesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListIntakesResponse) ProtoMessage() {}
+
+func (x *ListIntakesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListIntakesResponse.ProtoReflect.Descriptor instead.
+func (*ListIntakesResponse) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ListIntakesResponse) GetIntakes() []*Intake {
+	if x != nil {
+		return x.Intakes
+	}
+	return nil
+}
+
+type RecordIntakeRequest struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId        string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Id                 string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	Date               string                 `protobuf:"bytes,3,opt,name=date,proto3" json:"date,omitempty"`
+	ProductRevisionId  string                 `protobuf:"bytes,4,opt,name=product_revision_id,json=productRevisionId,proto3" json:"product_revision_id,omitempty"`
+	Quantity           string                 `protobuf:"bytes,5,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	Unit               string                 `protobuf:"bytes,6,opt,name=unit,proto3" json:"unit,omitempty"`
+	ScheduleId         string                 `protobuf:"bytes,7,opt,name=schedule_id,json=scheduleId,proto3" json:"schedule_id,omitempty"`
+	ScheduleRevision   int64                  `protobuf:"varint,8,opt,name=schedule_revision,json=scheduleRevision,proto3" json:"schedule_revision,omitempty"`
+	ScheduledLocalTime string                 `protobuf:"bytes,9,opt,name=scheduled_local_time,json=scheduledLocalTime,proto3" json:"scheduled_local_time,omitempty"`
+	CorrectionOf       string                 `protobuf:"bytes,10,opt,name=correction_of,json=correctionOf,proto3" json:"correction_of,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *RecordIntakeRequest) Reset() {
+	*x = RecordIntakeRequest{}
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordIntakeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordIntakeRequest) ProtoMessage() {}
+
+func (x *RecordIntakeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordIntakeRequest.ProtoReflect.Descriptor instead.
+func (*RecordIntakeRequest) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *RecordIntakeRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *RecordIntakeRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RecordIntakeRequest) GetDate() string {
+	if x != nil {
+		return x.Date
+	}
+	return ""
+}
+
+func (x *RecordIntakeRequest) GetProductRevisionId() string {
+	if x != nil {
+		return x.ProductRevisionId
+	}
+	return ""
+}
+
+func (x *RecordIntakeRequest) GetQuantity() string {
+	if x != nil {
+		return x.Quantity
+	}
+	return ""
+}
+
+func (x *RecordIntakeRequest) GetUnit() string {
+	if x != nil {
+		return x.Unit
+	}
+	return ""
+}
+
+func (x *RecordIntakeRequest) GetScheduleId() string {
+	if x != nil {
+		return x.ScheduleId
+	}
+	return ""
+}
+
+func (x *RecordIntakeRequest) GetScheduleRevision() int64 {
+	if x != nil {
+		return x.ScheduleRevision
+	}
+	return 0
+}
+
+func (x *RecordIntakeRequest) GetScheduledLocalTime() string {
+	if x != nil {
+		return x.ScheduledLocalTime
+	}
+	return ""
+}
+
+func (x *RecordIntakeRequest) GetCorrectionOf() string {
+	if x != nil {
+		return x.CorrectionOf
+	}
+	return ""
+}
+
+type RecordIntakeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Intake        *Intake                `protobuf:"bytes,1,opt,name=intake,proto3" json:"intake,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordIntakeResponse) Reset() {
+	*x = RecordIntakeResponse{}
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordIntakeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordIntakeResponse) ProtoMessage() {}
+
+func (x *RecordIntakeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_supplement_supplement_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordIntakeResponse.ProtoReflect.Descriptor instead.
+func (*RecordIntakeResponse) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *RecordIntakeResponse) GetIntake() *Intake {
+	if x != nil {
+		return x.Intake
+	}
+	return nil
+}
+
 var File_nutrition_planner_v1_supplement_supplement_proto protoreflect.FileDescriptor
 
 const file_nutrition_planner_v1_supplement_supplement_proto_rawDesc = "" +
 	"\n" +
-	"0nutrition-planner/v1/supplement/supplement.proto\x12&vrooli.nutrition_planner.v1.supplement\"\xc2\x02\n" +
+	"0nutrition-planner/v1/supplement/supplement.proto\x12&vrooli.nutrition_planner.v1.supplement\"0\n" +
+	"\rScheduleTimes\x12\x1f\n" +
+	"\vlocal_times\x18\x01 \x03(\tR\n" +
+	"localTimes\"\xe3\x02\n" +
 	"\bSchedule\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\x03R\brevision\x12.\n" +
@@ -660,11 +1106,13 @@ const file_nutrition_planner_v1_supplement_supplement_proto_rawDesc = "" +
 	"\tconfirmed\x18\n" +
 	" \x01(\bR\tconfirmed\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\v \x01(\tR\tcreatedAt\"9\n" +
+	"created_at\x18\v \x01(\tR\tcreatedAt\x12\x1f\n" +
+	"\vlocal_times\x18\f \x03(\tR\n" +
+	"localTimes\"9\n" +
 	"\x14ListSchedulesRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"g\n" +
 	"\x15ListSchedulesResponse\x12N\n" +
-	"\tschedules\x18\x01 \x03(\v20.vrooli.nutrition_planner.v1.supplement.ScheduleR\tschedules\"\x8f\x02\n" +
+	"\tschedules\x18\x01 \x03(\v20.vrooli.nutrition_planner.v1.supplement.ScheduleR\tschedules\"\xb0\x02\n" +
 	"\x15CreateScheduleRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12.\n" +
 	"\x13product_revision_id\x18\x02 \x01(\tR\x11productRevisionId\x12\x12\n" +
@@ -674,9 +1122,11 @@ const file_nutrition_planner_v1_supplement_supplement_proto_rawDesc = "" +
 	"\n" +
 	"start_date\x18\x06 \x01(\tR\tstartDate\x12\x19\n" +
 	"\bend_date\x18\a \x01(\tR\aendDate\x12\x1c\n" +
-	"\tconfirmed\x18\b \x01(\bR\tconfirmed\"f\n" +
+	"\tconfirmed\x18\b \x01(\bR\tconfirmed\x12\x1f\n" +
+	"\vlocal_times\x18\t \x03(\tR\n" +
+	"localTimes\"f\n" +
 	"\x16CreateScheduleResponse\x12L\n" +
-	"\bschedule\x18\x01 \x01(\v20.vrooli.nutrition_planner.v1.supplement.ScheduleR\bschedule\"\xb4\x02\n" +
+	"\bschedule\x18\x01 \x01(\v20.vrooli.nutrition_planner.v1.supplement.ScheduleR\bschedule\"\xb1\x03\n" +
 	"\x15UpdateScheduleRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12+\n" +
@@ -689,7 +1139,9 @@ const file_nutrition_planner_v1_supplement_supplement_proto_rawDesc = "" +
 	"\bend_date\x18\b \x01(\tR\aendDate\x12\x16\n" +
 	"\x06paused\x18\t \x01(\bR\x06paused\x12\x1c\n" +
 	"\tconfirmed\x18\n" +
-	" \x01(\bR\tconfirmed\"f\n" +
+	" \x01(\bR\tconfirmed\x12.\n" +
+	"\x13product_revision_id\x18\v \x01(\tR\x11productRevisionId\x12K\n" +
+	"\x05times\x18\f \x01(\v25.vrooli.nutrition_planner.v1.supplement.ScheduleTimesR\x05times\"f\n" +
 	"\x16UpdateScheduleResponse\x12L\n" +
 	"\bschedule\x18\x01 \x01(\v20.vrooli.nutrition_planner.v1.supplement.ScheduleR\bschedule\"c\n" +
 	"\x12GetScheduleRequest\x12!\n" +
@@ -697,12 +1149,47 @@ const file_nutrition_planner_v1_supplement_supplement_proto_rawDesc = "" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x1a\n" +
 	"\brevision\x18\x03 \x01(\x03R\brevision\"c\n" +
 	"\x13GetScheduleResponse\x12L\n" +
-	"\bschedule\x18\x01 \x01(\v20.vrooli.nutrition_planner.v1.supplement.ScheduleR\bschedule2\xcf\x04\n" +
+	"\bschedule\x18\x01 \x01(\v20.vrooli.nutrition_planner.v1.supplement.ScheduleR\bschedule\"\xd2\x02\n" +
+	"\x06Intake\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04date\x18\x02 \x01(\tR\x04date\x12.\n" +
+	"\x13product_revision_id\x18\x03 \x01(\tR\x11productRevisionId\x12\x1a\n" +
+	"\bquantity\x18\x04 \x01(\tR\bquantity\x12\x12\n" +
+	"\x04unit\x18\x05 \x01(\tR\x04unit\x12\x1f\n" +
+	"\vschedule_id\x18\x06 \x01(\tR\n" +
+	"scheduleId\x12+\n" +
+	"\x11schedule_revision\x18\a \x01(\x03R\x10scheduleRevision\x120\n" +
+	"\x14scheduled_local_time\x18\b \x01(\tR\x12scheduledLocalTime\x12#\n" +
+	"\rcorrection_of\x18\t \x01(\tR\fcorrectionOf\x12\x1f\n" +
+	"\vrecorded_at\x18\n" +
+	" \x01(\tR\n" +
+	"recordedAt\"7\n" +
+	"\x12ListIntakesRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"_\n" +
+	"\x13ListIntakesResponse\x12H\n" +
+	"\aintakes\x18\x01 \x03(\v2..vrooli.nutrition_planner.v1.supplement.IntakeR\aintakes\"\xe1\x02\n" +
+	"\x13RecordIntakeRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n" +
+	"\x04date\x18\x03 \x01(\tR\x04date\x12.\n" +
+	"\x13product_revision_id\x18\x04 \x01(\tR\x11productRevisionId\x12\x1a\n" +
+	"\bquantity\x18\x05 \x01(\tR\bquantity\x12\x12\n" +
+	"\x04unit\x18\x06 \x01(\tR\x04unit\x12\x1f\n" +
+	"\vschedule_id\x18\a \x01(\tR\n" +
+	"scheduleId\x12+\n" +
+	"\x11schedule_revision\x18\b \x01(\x03R\x10scheduleRevision\x120\n" +
+	"\x14scheduled_local_time\x18\t \x01(\tR\x12scheduledLocalTime\x12#\n" +
+	"\rcorrection_of\x18\n" +
+	" \x01(\tR\fcorrectionOf\"^\n" +
+	"\x14RecordIntakeResponse\x12F\n" +
+	"\x06intake\x18\x01 \x01(\v2..vrooli.nutrition_planner.v1.supplement.IntakeR\x06intake2\xe4\x06\n" +
 	"\x11SupplementService\x12\x8c\x01\n" +
 	"\rListSchedules\x12<.vrooli.nutrition_planner.v1.supplement.ListSchedulesRequest\x1a=.vrooli.nutrition_planner.v1.supplement.ListSchedulesResponse\x12\x8f\x01\n" +
 	"\x0eCreateSchedule\x12=.vrooli.nutrition_planner.v1.supplement.CreateScheduleRequest\x1a>.vrooli.nutrition_planner.v1.supplement.CreateScheduleResponse\x12\x8f\x01\n" +
 	"\x0eUpdateSchedule\x12=.vrooli.nutrition_planner.v1.supplement.UpdateScheduleRequest\x1a>.vrooli.nutrition_planner.v1.supplement.UpdateScheduleResponse\x12\x86\x01\n" +
-	"\vGetSchedule\x12:.vrooli.nutrition_planner.v1.supplement.GetScheduleRequest\x1a;.vrooli.nutrition_planner.v1.supplement.GetScheduleResponseB^Z\\github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/supplement;supplement_v1b\x06proto3"
+	"\vGetSchedule\x12:.vrooli.nutrition_planner.v1.supplement.GetScheduleRequest\x1a;.vrooli.nutrition_planner.v1.supplement.GetScheduleResponse\x12\x86\x01\n" +
+	"\vListIntakes\x12:.vrooli.nutrition_planner.v1.supplement.ListIntakesRequest\x1a;.vrooli.nutrition_planner.v1.supplement.ListIntakesResponse\x12\x89\x01\n" +
+	"\fRecordIntake\x12;.vrooli.nutrition_planner.v1.supplement.RecordIntakeRequest\x1a<.vrooli.nutrition_planner.v1.supplement.RecordIntakeResponseB^Z\\github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/supplement;supplement_v1b\x06proto3"
 
 var (
 	file_nutrition_planner_v1_supplement_supplement_proto_rawDescOnce sync.Once
@@ -716,36 +1203,49 @@ func file_nutrition_planner_v1_supplement_supplement_proto_rawDescGZIP() []byte 
 	return file_nutrition_planner_v1_supplement_supplement_proto_rawDescData
 }
 
-var file_nutrition_planner_v1_supplement_supplement_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_nutrition_planner_v1_supplement_supplement_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_nutrition_planner_v1_supplement_supplement_proto_goTypes = []any{
-	(*Schedule)(nil),               // 0: vrooli.nutrition_planner.v1.supplement.Schedule
-	(*ListSchedulesRequest)(nil),   // 1: vrooli.nutrition_planner.v1.supplement.ListSchedulesRequest
-	(*ListSchedulesResponse)(nil),  // 2: vrooli.nutrition_planner.v1.supplement.ListSchedulesResponse
-	(*CreateScheduleRequest)(nil),  // 3: vrooli.nutrition_planner.v1.supplement.CreateScheduleRequest
-	(*CreateScheduleResponse)(nil), // 4: vrooli.nutrition_planner.v1.supplement.CreateScheduleResponse
-	(*UpdateScheduleRequest)(nil),  // 5: vrooli.nutrition_planner.v1.supplement.UpdateScheduleRequest
-	(*UpdateScheduleResponse)(nil), // 6: vrooli.nutrition_planner.v1.supplement.UpdateScheduleResponse
-	(*GetScheduleRequest)(nil),     // 7: vrooli.nutrition_planner.v1.supplement.GetScheduleRequest
-	(*GetScheduleResponse)(nil),    // 8: vrooli.nutrition_planner.v1.supplement.GetScheduleResponse
+	(*ScheduleTimes)(nil),          // 0: vrooli.nutrition_planner.v1.supplement.ScheduleTimes
+	(*Schedule)(nil),               // 1: vrooli.nutrition_planner.v1.supplement.Schedule
+	(*ListSchedulesRequest)(nil),   // 2: vrooli.nutrition_planner.v1.supplement.ListSchedulesRequest
+	(*ListSchedulesResponse)(nil),  // 3: vrooli.nutrition_planner.v1.supplement.ListSchedulesResponse
+	(*CreateScheduleRequest)(nil),  // 4: vrooli.nutrition_planner.v1.supplement.CreateScheduleRequest
+	(*CreateScheduleResponse)(nil), // 5: vrooli.nutrition_planner.v1.supplement.CreateScheduleResponse
+	(*UpdateScheduleRequest)(nil),  // 6: vrooli.nutrition_planner.v1.supplement.UpdateScheduleRequest
+	(*UpdateScheduleResponse)(nil), // 7: vrooli.nutrition_planner.v1.supplement.UpdateScheduleResponse
+	(*GetScheduleRequest)(nil),     // 8: vrooli.nutrition_planner.v1.supplement.GetScheduleRequest
+	(*GetScheduleResponse)(nil),    // 9: vrooli.nutrition_planner.v1.supplement.GetScheduleResponse
+	(*Intake)(nil),                 // 10: vrooli.nutrition_planner.v1.supplement.Intake
+	(*ListIntakesRequest)(nil),     // 11: vrooli.nutrition_planner.v1.supplement.ListIntakesRequest
+	(*ListIntakesResponse)(nil),    // 12: vrooli.nutrition_planner.v1.supplement.ListIntakesResponse
+	(*RecordIntakeRequest)(nil),    // 13: vrooli.nutrition_planner.v1.supplement.RecordIntakeRequest
+	(*RecordIntakeResponse)(nil),   // 14: vrooli.nutrition_planner.v1.supplement.RecordIntakeResponse
 }
 var file_nutrition_planner_v1_supplement_supplement_proto_depIdxs = []int32{
-	0, // 0: vrooli.nutrition_planner.v1.supplement.ListSchedulesResponse.schedules:type_name -> vrooli.nutrition_planner.v1.supplement.Schedule
-	0, // 1: vrooli.nutrition_planner.v1.supplement.CreateScheduleResponse.schedule:type_name -> vrooli.nutrition_planner.v1.supplement.Schedule
-	0, // 2: vrooli.nutrition_planner.v1.supplement.UpdateScheduleResponse.schedule:type_name -> vrooli.nutrition_planner.v1.supplement.Schedule
-	0, // 3: vrooli.nutrition_planner.v1.supplement.GetScheduleResponse.schedule:type_name -> vrooli.nutrition_planner.v1.supplement.Schedule
-	1, // 4: vrooli.nutrition_planner.v1.supplement.SupplementService.ListSchedules:input_type -> vrooli.nutrition_planner.v1.supplement.ListSchedulesRequest
-	3, // 5: vrooli.nutrition_planner.v1.supplement.SupplementService.CreateSchedule:input_type -> vrooli.nutrition_planner.v1.supplement.CreateScheduleRequest
-	5, // 6: vrooli.nutrition_planner.v1.supplement.SupplementService.UpdateSchedule:input_type -> vrooli.nutrition_planner.v1.supplement.UpdateScheduleRequest
-	7, // 7: vrooli.nutrition_planner.v1.supplement.SupplementService.GetSchedule:input_type -> vrooli.nutrition_planner.v1.supplement.GetScheduleRequest
-	2, // 8: vrooli.nutrition_planner.v1.supplement.SupplementService.ListSchedules:output_type -> vrooli.nutrition_planner.v1.supplement.ListSchedulesResponse
-	4, // 9: vrooli.nutrition_planner.v1.supplement.SupplementService.CreateSchedule:output_type -> vrooli.nutrition_planner.v1.supplement.CreateScheduleResponse
-	6, // 10: vrooli.nutrition_planner.v1.supplement.SupplementService.UpdateSchedule:output_type -> vrooli.nutrition_planner.v1.supplement.UpdateScheduleResponse
-	8, // 11: vrooli.nutrition_planner.v1.supplement.SupplementService.GetSchedule:output_type -> vrooli.nutrition_planner.v1.supplement.GetScheduleResponse
-	8, // [8:12] is the sub-list for method output_type
-	4, // [4:8] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	1,  // 0: vrooli.nutrition_planner.v1.supplement.ListSchedulesResponse.schedules:type_name -> vrooli.nutrition_planner.v1.supplement.Schedule
+	1,  // 1: vrooli.nutrition_planner.v1.supplement.CreateScheduleResponse.schedule:type_name -> vrooli.nutrition_planner.v1.supplement.Schedule
+	0,  // 2: vrooli.nutrition_planner.v1.supplement.UpdateScheduleRequest.times:type_name -> vrooli.nutrition_planner.v1.supplement.ScheduleTimes
+	1,  // 3: vrooli.nutrition_planner.v1.supplement.UpdateScheduleResponse.schedule:type_name -> vrooli.nutrition_planner.v1.supplement.Schedule
+	1,  // 4: vrooli.nutrition_planner.v1.supplement.GetScheduleResponse.schedule:type_name -> vrooli.nutrition_planner.v1.supplement.Schedule
+	10, // 5: vrooli.nutrition_planner.v1.supplement.ListIntakesResponse.intakes:type_name -> vrooli.nutrition_planner.v1.supplement.Intake
+	10, // 6: vrooli.nutrition_planner.v1.supplement.RecordIntakeResponse.intake:type_name -> vrooli.nutrition_planner.v1.supplement.Intake
+	2,  // 7: vrooli.nutrition_planner.v1.supplement.SupplementService.ListSchedules:input_type -> vrooli.nutrition_planner.v1.supplement.ListSchedulesRequest
+	4,  // 8: vrooli.nutrition_planner.v1.supplement.SupplementService.CreateSchedule:input_type -> vrooli.nutrition_planner.v1.supplement.CreateScheduleRequest
+	6,  // 9: vrooli.nutrition_planner.v1.supplement.SupplementService.UpdateSchedule:input_type -> vrooli.nutrition_planner.v1.supplement.UpdateScheduleRequest
+	8,  // 10: vrooli.nutrition_planner.v1.supplement.SupplementService.GetSchedule:input_type -> vrooli.nutrition_planner.v1.supplement.GetScheduleRequest
+	11, // 11: vrooli.nutrition_planner.v1.supplement.SupplementService.ListIntakes:input_type -> vrooli.nutrition_planner.v1.supplement.ListIntakesRequest
+	13, // 12: vrooli.nutrition_planner.v1.supplement.SupplementService.RecordIntake:input_type -> vrooli.nutrition_planner.v1.supplement.RecordIntakeRequest
+	3,  // 13: vrooli.nutrition_planner.v1.supplement.SupplementService.ListSchedules:output_type -> vrooli.nutrition_planner.v1.supplement.ListSchedulesResponse
+	5,  // 14: vrooli.nutrition_planner.v1.supplement.SupplementService.CreateSchedule:output_type -> vrooli.nutrition_planner.v1.supplement.CreateScheduleResponse
+	7,  // 15: vrooli.nutrition_planner.v1.supplement.SupplementService.UpdateSchedule:output_type -> vrooli.nutrition_planner.v1.supplement.UpdateScheduleResponse
+	9,  // 16: vrooli.nutrition_planner.v1.supplement.SupplementService.GetSchedule:output_type -> vrooli.nutrition_planner.v1.supplement.GetScheduleResponse
+	12, // 17: vrooli.nutrition_planner.v1.supplement.SupplementService.ListIntakes:output_type -> vrooli.nutrition_planner.v1.supplement.ListIntakesResponse
+	14, // 18: vrooli.nutrition_planner.v1.supplement.SupplementService.RecordIntake:output_type -> vrooli.nutrition_planner.v1.supplement.RecordIntakeResponse
+	13, // [13:19] is the sub-list for method output_type
+	7,  // [7:13] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_nutrition_planner_v1_supplement_supplement_proto_init() }
@@ -759,7 +1259,7 @@ func file_nutrition_planner_v1_supplement_supplement_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_nutrition_planner_v1_supplement_supplement_proto_rawDesc), len(file_nutrition_planner_v1_supplement_supplement_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

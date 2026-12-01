@@ -156,10 +156,17 @@ func prepare(ctx context.Context, profile string, apply bool, observed *hostinve
 }
 
 func completeInspection(r Receipt, apply bool) (Receipt, error) {
+	return inspectionOutcome(r, r.Reason, apply)
+}
+
+// inspectionOutcome turns an apply-mode inspection into an error carrying the
+// recorded reason. Dry runs return the receipt unchanged so the caller can show
+// what would happen.
+func inspectionOutcome[T any](value T, reason string, apply bool) (T, error) {
 	if apply {
-		return r, errors.New(r.Reason)
+		return value, errors.New(reason)
 	}
-	return r, nil
+	return value, nil
 }
 
 func selectNobleHost(r *Receipt, osRelease []byte, inventory hostinventory.HostInventory) {

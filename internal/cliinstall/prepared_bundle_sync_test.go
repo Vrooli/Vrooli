@@ -11,7 +11,7 @@ import (
 func TestPrepareBundleDurabilityOrderAndFailures(t *testing.T) {
 	source := t.TempDir()
 	for _, name := range bundleNames {
-		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -214,7 +214,7 @@ class NegativeContext(_message.Message):
     def __init__(self, pinned: _Optional[_Iterable[str]] = ..., rejected: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class GenerateRequest(_message.Message):
-    __slots__ = ("profile_key", "query", "include_candidates", "session_id", "negative", "persistence_mode", "supported_claim_phrases")
+    __slots__ = ("profile_key", "query", "include_candidates", "session_id", "negative", "persistence_mode", "supported_claim_phrases", "cpu_only")
     PROFILE_KEY_FIELD_NUMBER: _ClassVar[int]
     QUERY_FIELD_NUMBER: _ClassVar[int]
     INCLUDE_CANDIDATES_FIELD_NUMBER: _ClassVar[int]
@@ -222,6 +222,7 @@ class GenerateRequest(_message.Message):
     NEGATIVE_FIELD_NUMBER: _ClassVar[int]
     PERSISTENCE_MODE_FIELD_NUMBER: _ClassVar[int]
     SUPPORTED_CLAIM_PHRASES_FIELD_NUMBER: _ClassVar[int]
+    CPU_ONLY_FIELD_NUMBER: _ClassVar[int]
     profile_key: str
     query: str
     include_candidates: bool
@@ -229,7 +230,8 @@ class GenerateRequest(_message.Message):
     negative: NegativeContext
     persistence_mode: str
     supported_claim_phrases: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, profile_key: _Optional[str] = ..., query: _Optional[str] = ..., include_candidates: _Optional[bool] = ..., session_id: _Optional[str] = ..., negative: _Optional[_Union[NegativeContext, _Mapping]] = ..., persistence_mode: _Optional[str] = ..., supported_claim_phrases: _Optional[_Iterable[str]] = ...) -> None: ...
+    cpu_only: bool
+    def __init__(self, profile_key: _Optional[str] = ..., query: _Optional[str] = ..., include_candidates: _Optional[bool] = ..., session_id: _Optional[str] = ..., negative: _Optional[_Union[NegativeContext, _Mapping]] = ..., persistence_mode: _Optional[str] = ..., supported_claim_phrases: _Optional[_Iterable[str]] = ..., cpu_only: _Optional[bool] = ...) -> None: ...
 
 class Eligibility(_message.Message):
     __slots__ = ("eligible", "reason")
@@ -248,7 +250,7 @@ class VerbalizedHint(_message.Message):
     def __init__(self, ordinal: _Optional[int] = ..., calibrated: _Optional[bool] = ...) -> None: ...
 
 class Provenance(_message.Message):
-    __slots__ = ("profile_version", "style_versions", "strategy", "strategy_parameters", "provider", "resolved_model_ref", "gateway_role", "temperature_sent", "temperature_support", "max_output_tokens_effective", "max_output_tokens_source", "input_tokens", "output_tokens", "cost_micros", "machine_generated", "disclosure", "context_snapshot")
+    __slots__ = ("profile_version", "style_versions", "strategy", "strategy_parameters", "provider", "resolved_model_ref", "gateway_role", "temperature_sent", "temperature_support", "max_output_tokens_effective", "max_output_tokens_source", "input_tokens", "output_tokens", "cost_micros", "machine_generated", "disclosure", "context_snapshot", "cpu_worker", "locality", "prompt_sha256")
     PROFILE_VERSION_FIELD_NUMBER: _ClassVar[int]
     STYLE_VERSIONS_FIELD_NUMBER: _ClassVar[int]
     STRATEGY_FIELD_NUMBER: _ClassVar[int]
@@ -266,6 +268,9 @@ class Provenance(_message.Message):
     MACHINE_GENERATED_FIELD_NUMBER: _ClassVar[int]
     DISCLOSURE_FIELD_NUMBER: _ClassVar[int]
     CONTEXT_SNAPSHOT_FIELD_NUMBER: _ClassVar[int]
+    CPU_WORKER_FIELD_NUMBER: _ClassVar[int]
+    LOCALITY_FIELD_NUMBER: _ClassVar[int]
+    PROMPT_SHA256_FIELD_NUMBER: _ClassVar[int]
     profile_version: str
     style_versions: _containers.RepeatedScalarFieldContainer[str]
     strategy: str
@@ -283,7 +288,10 @@ class Provenance(_message.Message):
     machine_generated: bool
     disclosure: str
     context_snapshot: ContextSnapshot
-    def __init__(self, profile_version: _Optional[str] = ..., style_versions: _Optional[_Iterable[str]] = ..., strategy: _Optional[str] = ..., strategy_parameters: _Optional[_Union[Sampler, _Mapping]] = ..., provider: _Optional[str] = ..., resolved_model_ref: _Optional[str] = ..., gateway_role: _Optional[str] = ..., temperature_sent: _Optional[float] = ..., temperature_support: _Optional[str] = ..., max_output_tokens_effective: _Optional[int] = ..., max_output_tokens_source: _Optional[str] = ..., input_tokens: _Optional[int] = ..., output_tokens: _Optional[int] = ..., cost_micros: _Optional[int] = ..., machine_generated: _Optional[bool] = ..., disclosure: _Optional[str] = ..., context_snapshot: _Optional[_Union[ContextSnapshot, _Mapping]] = ...) -> None: ...
+    cpu_worker: CPUWorkerReceipt
+    locality: str
+    prompt_sha256: str
+    def __init__(self, profile_version: _Optional[str] = ..., style_versions: _Optional[_Iterable[str]] = ..., strategy: _Optional[str] = ..., strategy_parameters: _Optional[_Union[Sampler, _Mapping]] = ..., provider: _Optional[str] = ..., resolved_model_ref: _Optional[str] = ..., gateway_role: _Optional[str] = ..., temperature_sent: _Optional[float] = ..., temperature_support: _Optional[str] = ..., max_output_tokens_effective: _Optional[int] = ..., max_output_tokens_source: _Optional[str] = ..., input_tokens: _Optional[int] = ..., output_tokens: _Optional[int] = ..., cost_micros: _Optional[int] = ..., machine_generated: _Optional[bool] = ..., disclosure: _Optional[str] = ..., context_snapshot: _Optional[_Union[ContextSnapshot, _Mapping]] = ..., cpu_worker: _Optional[_Union[CPUWorkerReceipt, _Mapping]] = ..., locality: _Optional[str] = ..., prompt_sha256: _Optional[str] = ...) -> None: ...
 
 class Candidate(_message.Message):
     __slots__ = ("id", "round_id", "derived_from", "text", "measurements", "set_measurements", "provenance", "verbalized_hint", "eligibility", "committed", "set_index")
@@ -612,7 +620,7 @@ class Document(_message.Message):
     def __init__(self, id: _Optional[str] = ..., title: _Optional[str] = ..., profile_key: _Optional[str] = ..., style_key: _Optional[str] = ..., outline_id: _Optional[str] = ..., section_ids: _Optional[_Iterable[str]] = ..., status: _Optional[str] = ..., assembled_text: _Optional[str] = ..., coherence: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., sections: _Optional[_Iterable[_Union[Section, _Mapping]]] = ..., outline_text: _Optional[str] = ..., outline: _Optional[_Iterable[_Union[OutlineSection, _Mapping]]] = ..., document_provenance: _Optional[_Union[DocumentProvenance, _Mapping]] = ..., created_at: _Optional[str] = ..., book_brief: _Optional[_Union[BookBrief, _Mapping]] = ...) -> None: ...
 
 class BookBrief(_message.Message):
-    __slots__ = ("schema_version", "title", "creative_direction", "audience", "reader_promise", "structure", "chapter_intent", "front_matter_intent", "back_matter_intent", "additional_direction", "production_metadata", "evidence_boundary")
+    __slots__ = ("schema_version", "title", "creative_direction", "audience", "reader_promise", "structure", "chapter_intent", "front_matter_intent", "back_matter_intent", "additional_direction", "production_metadata", "evidence_boundary", "cpu_only")
     SCHEMA_VERSION_FIELD_NUMBER: _ClassVar[int]
     TITLE_FIELD_NUMBER: _ClassVar[int]
     CREATIVE_DIRECTION_FIELD_NUMBER: _ClassVar[int]
@@ -625,6 +633,7 @@ class BookBrief(_message.Message):
     ADDITIONAL_DIRECTION_FIELD_NUMBER: _ClassVar[int]
     PRODUCTION_METADATA_FIELD_NUMBER: _ClassVar[int]
     EVIDENCE_BOUNDARY_FIELD_NUMBER: _ClassVar[int]
+    CPU_ONLY_FIELD_NUMBER: _ClassVar[int]
     schema_version: str
     title: str
     creative_direction: str
@@ -637,7 +646,8 @@ class BookBrief(_message.Message):
     additional_direction: str
     production_metadata: BookProductionMetadata
     evidence_boundary: BookEvidenceBoundary
-    def __init__(self, schema_version: _Optional[str] = ..., title: _Optional[str] = ..., creative_direction: _Optional[str] = ..., audience: _Optional[str] = ..., reader_promise: _Optional[str] = ..., structure: _Optional[str] = ..., chapter_intent: _Optional[_Iterable[str]] = ..., front_matter_intent: _Optional[_Iterable[str]] = ..., back_matter_intent: _Optional[_Iterable[str]] = ..., additional_direction: _Optional[str] = ..., production_metadata: _Optional[_Union[BookProductionMetadata, _Mapping]] = ..., evidence_boundary: _Optional[_Union[BookEvidenceBoundary, _Mapping]] = ...) -> None: ...
+    cpu_only: bool
+    def __init__(self, schema_version: _Optional[str] = ..., title: _Optional[str] = ..., creative_direction: _Optional[str] = ..., audience: _Optional[str] = ..., reader_promise: _Optional[str] = ..., structure: _Optional[str] = ..., chapter_intent: _Optional[_Iterable[str]] = ..., front_matter_intent: _Optional[_Iterable[str]] = ..., back_matter_intent: _Optional[_Iterable[str]] = ..., additional_direction: _Optional[str] = ..., production_metadata: _Optional[_Union[BookProductionMetadata, _Mapping]] = ..., evidence_boundary: _Optional[_Union[BookEvidenceBoundary, _Mapping]] = ..., cpu_only: _Optional[bool] = ...) -> None: ...
 
 class BookEvidenceBoundary(_message.Message):
     __slots__ = ("approved_facts", "unknown_details")
@@ -669,8 +679,18 @@ class BookProductionMetadata(_message.Message):
     generation_runs: _containers.RepeatedCompositeFieldContainer[BookGenerationRun]
     def __init__(self, subtitle: _Optional[str] = ..., language: _Optional[str] = ..., trim_width_in: _Optional[float] = ..., trim_height_in: _Optional[float] = ..., margin_in: _Optional[float] = ..., content_origin: _Optional[str] = ..., generated_with_ai: _Optional[bool] = ..., external_asset_refs: _Optional[_Iterable[str]] = ..., generation_runs: _Optional[_Iterable[_Union[BookGenerationRun, _Mapping]]] = ...) -> None: ...
 
+class CPUWorkerReceipt(_message.Message):
+    __slots__ = ("model", "artifact_digest_sha256", "observed_at")
+    MODEL_FIELD_NUMBER: _ClassVar[int]
+    ARTIFACT_DIGEST_SHA256_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    model: str
+    artifact_digest_sha256: str
+    observed_at: str
+    def __init__(self, model: _Optional[str] = ..., artifact_digest_sha256: _Optional[str] = ..., observed_at: _Optional[str] = ...) -> None: ...
+
 class BookGenerationRun(_message.Message):
-    __slots__ = ("date", "model", "prompt_sha256", "output_sha256", "provider", "section_id", "candidate_id", "part_index", "purpose", "word_count", "input_tokens", "output_tokens")
+    __slots__ = ("date", "model", "prompt_sha256", "output_sha256", "provider", "section_id", "candidate_id", "part_index", "purpose", "word_count", "input_tokens", "output_tokens", "cpu_worker")
     DATE_FIELD_NUMBER: _ClassVar[int]
     MODEL_FIELD_NUMBER: _ClassVar[int]
     PROMPT_SHA256_FIELD_NUMBER: _ClassVar[int]
@@ -683,6 +703,7 @@ class BookGenerationRun(_message.Message):
     WORD_COUNT_FIELD_NUMBER: _ClassVar[int]
     INPUT_TOKENS_FIELD_NUMBER: _ClassVar[int]
     OUTPUT_TOKENS_FIELD_NUMBER: _ClassVar[int]
+    CPU_WORKER_FIELD_NUMBER: _ClassVar[int]
     date: str
     model: str
     prompt_sha256: str
@@ -695,7 +716,8 @@ class BookGenerationRun(_message.Message):
     word_count: int
     input_tokens: int
     output_tokens: int
-    def __init__(self, date: _Optional[str] = ..., model: _Optional[str] = ..., prompt_sha256: _Optional[str] = ..., output_sha256: _Optional[str] = ..., provider: _Optional[str] = ..., section_id: _Optional[str] = ..., candidate_id: _Optional[str] = ..., part_index: _Optional[int] = ..., purpose: _Optional[str] = ..., word_count: _Optional[int] = ..., input_tokens: _Optional[int] = ..., output_tokens: _Optional[int] = ...) -> None: ...
+    cpu_worker: CPUWorkerReceipt
+    def __init__(self, date: _Optional[str] = ..., model: _Optional[str] = ..., prompt_sha256: _Optional[str] = ..., output_sha256: _Optional[str] = ..., provider: _Optional[str] = ..., section_id: _Optional[str] = ..., candidate_id: _Optional[str] = ..., part_index: _Optional[int] = ..., purpose: _Optional[str] = ..., word_count: _Optional[int] = ..., input_tokens: _Optional[int] = ..., output_tokens: _Optional[int] = ..., cpu_worker: _Optional[_Union[CPUWorkerReceipt, _Mapping]] = ...) -> None: ...
 
 class ManuscriptPart(_message.Message):
     __slots__ = ("id", "kind", "title", "intent", "text", "position", "candidate_id")

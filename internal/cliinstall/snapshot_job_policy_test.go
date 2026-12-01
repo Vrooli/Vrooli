@@ -199,10 +199,10 @@ func TestBlockingLeaseClaimDropsRootLockBeforeRetry(t *testing.T) {
 func TestSnapshotLeaseJobNameIsStableAndBoundToRoot(t *testing.T) {
 	root := t.TempDir()
 	snapshot := filepath.Join(root, "install-bundle.a1b2c3d4")
-	if err := os.Mkdir(snapshot, 0700); err != nil {
+	if err := os.Mkdir(snapshot, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(snapshot, ".lease"), nil, 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(snapshot, ".lease"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	first, err := SnapshotLeaseJobName(root, snapshot)
@@ -233,7 +233,7 @@ func TestSnapshotLeaseJobNameIsStableAndBoundToRoot(t *testing.T) {
 
 func TestSnapshotRootJobNameIsStable(t *testing.T) {
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "snapshots.lock"), nil, 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "snapshots.lock"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	first, err := SnapshotRootJobName(root)

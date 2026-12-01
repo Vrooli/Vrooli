@@ -184,8 +184,10 @@ func (c Collector) collectNativeGraphics(ctx context.Context, snap *Snapshot, ob
 			Driver: device.BoundDriver, DiscoveredBy: observation.Mechanism,
 		})
 	}
-	snap.FieldProvenance["devices"] = Provenance{SourceKind: SourceKindCommand,
-		Source: observation.Mechanism, ObservedAt: observedAt, Confidence: "high"}
+	snap.FieldProvenance["devices"] = Provenance{
+		SourceKind: SourceKindCommand,
+		Source:     observation.Mechanism, ObservedAt: observedAt, Confidence: "high",
+	}
 	snap.FieldProvenance["gpus"] = snap.FieldProvenance["devices"]
 }
 

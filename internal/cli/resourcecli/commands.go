@@ -51,6 +51,8 @@ const (
 	CommandSource                CommandID = "source"
 	CommandN8N                   CommandID = "n8n"
 	CommandWordPress             CommandID = "wordpress"
+	CommandOpenEMR               CommandID = "openemr"
+	CommandBahmniLite            CommandID = "bahmni-lite"
 )
 
 const (
@@ -75,13 +77,14 @@ const (
 )
 
 const (
-	AcquisitionCommandRuntimeProbe     AcquisitionCommandID = "runtime-probe"
-	AcquisitionCommandExplain          AcquisitionCommandID = "explain"
-	AcquisitionCommandInspectData      AcquisitionCommandID = "inspect-data"
-	AcquisitionCommandComposeCandidate AcquisitionCommandID = "compose-candidate"
-	AcquisitionCommandPrune            AcquisitionCommandID = "prune"
-	AcquisitionCommandModelCache       AcquisitionCommandID = "model-cache"
-	AcquisitionCommandDataGroup        AcquisitionCommandID = "data"
+	AcquisitionCommandRuntimeProbe        AcquisitionCommandID = "runtime-probe"
+	AcquisitionCommandExplain             AcquisitionCommandID = "explain"
+	AcquisitionCommandInspectData         AcquisitionCommandID = "inspect-data"
+	AcquisitionCommandComposeCandidate    AcquisitionCommandID = "compose-candidate"
+	AcquisitionCommandPrune               AcquisitionCommandID = "prune"
+	AcquisitionCommandModelCache          AcquisitionCommandID = "model-cache"
+	AcquisitionCommandModelCacheArtifacts AcquisitionCommandID = "model-cache-artifacts"
+	AcquisitionCommandDataGroup           AcquisitionCommandID = "data"
 )
 
 // AccelerationCommandID names a subcommand of `vrooli resource acceleration`.
@@ -224,6 +227,8 @@ func CommandSpecs() []commandtree.Spec[CommandID] {
 		{Name: string(CommandSource), Summary: "Select an explicit managed-service source", Args: commandtree.ArgSchema{Positionals: []commandtree.PositionalArg{{Name: "resource", Required: true}, {Name: "managed|host", Required: true}}}, Handler: CommandSource},
 		{Name: string(CommandN8N), Summary: "Manage task-scoped n8n rehearsal runtimes", Handler: CommandN8N},
 		{Name: string(CommandWordPress), Summary: "Manage isolated WordPress sites and recipes", Handler: CommandWordPress},
+		{Name: string(CommandOpenEMR), Summary: "Manage isolated OpenEMR instances and recovery", Handler: CommandOpenEMR},
+		{Name: string(CommandBahmniLite), Summary: "Manage isolated Bahmni Lite evaluation instances", Handler: CommandBahmniLite},
 	}
 }
 
@@ -304,6 +309,7 @@ func AcquisitionCommandSpecs() []commandtree.Spec[AcquisitionCommandID] {
 		{Name: string(AcquisitionCommandPrune), Summary: "Preview or apply managed-resource artifact version retention", Args: AcquisitionPruneArgs(), Handler: AcquisitionCommandPrune},
 		{Name: string(AcquisitionCommandDataGroup), Summary: "Acquire one explicitly declared data group", Args: AcquisitionDataGroupArgs(), Handler: AcquisitionCommandDataGroup},
 		{Name: string(AcquisitionCommandModelCache), Summary: "Preview or apply owner-fenced model-cache retention", Args: AcquisitionModelCacheArgs(), Handler: AcquisitionCommandModelCache},
+		{Name: string(AcquisitionCommandModelCacheArtifacts), Summary: "Preview or apply owner-fenced selective model artifact retention", Args: AcquisitionModelCacheArgs(), Handler: AcquisitionCommandModelCacheArtifacts},
 	}
 }
 
@@ -429,7 +435,7 @@ func AcquisitionModelCacheArgs() commandtree.ArgSchema {
 	return commandtree.ArgSchema{Positionals: []commandtree.PositionalArg{{Name: "name", Required: true}}, Options: []commandtree.OptionArg{
 		{Name: "--entry", ValueName: "entry", Description: "Declared storage entry (default models)"},
 		{Name: "--apply-preview", ValueName: "file", Description: "Apply one exact saved preview; never stop a resource"},
-		{Name: "--pin", ValueName: "true|false", Description: "Pin or unpin the resource's model bundle"},
+		{Name: "--pin", ValueName: "true|false", Description: "Pin or unpin the selected model-cache entry (use --entry to select a tier)"},
 	}}
 }
 
@@ -447,7 +453,9 @@ func AcquisitionDataGroupArgs() commandtree.ArgSchema {
 
 func resourceStartArgs() commandtree.ArgSchema {
 	args := nameArgSchema("name")
-	args.Options = append(args.Options, commandtree.OptionArg{Name: "--no-reclaim", Description: "Require manifest-derived admission using already-free capacity; refuse startup if unavailable"})
+	args.Options = append(args.Options, commandtree.OptionArg{Name: "--no-reclaim", Description: "Require admission using already-free capacity; refuse startup if unavailable"})
+	args.Options = append(args.Options, commandtree.OptionArg{Name: "--capacity-claim-id", ValueName: "id", Description: "With --no-reclaim, reuse this active owner-admitted resource claim"})
+	args.Options = append(args.Options, commandtree.OptionArg{Name: "--capacity-claim-min-bytes", ValueName: "bytes", Description: "Require a reused owner claim to still cover this confirmed minimum"})
 	return args
 }
 

@@ -7,6 +7,7 @@
 package profile_v1
 
 import (
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/shared"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -98,24 +99,26 @@ func (x *KitchenDevice) GetCapabilities() []string {
 }
 
 type Profile struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	WorkspaceId    string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	Revision       int64                  `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
-	Preset         string                 `protobuf:"bytes,3,opt,name=preset,proto3" json:"preset,omitempty"`
-	PresetVersion  int64                  `protobuf:"varint,4,opt,name=preset_version,json=presetVersion,proto3" json:"preset_version,omitempty"`
-	ActiveRules    []string               `protobuf:"bytes,5,rep,name=active_rules,json=activeRules,proto3" json:"active_rules,omitempty"`
-	ExcludedGroups []string               `protobuf:"bytes,6,rep,name=excluded_groups,json=excludedGroups,proto3" json:"excluded_groups,omitempty"`
-	Allergies      []string               `protobuf:"bytes,7,rep,name=allergies,proto3" json:"allergies,omitempty"`
-	Appliances     []string               `protobuf:"bytes,8,rep,name=appliances,proto3" json:"appliances,omitempty"`
-	CostWeight     float64                `protobuf:"fixed64,9,opt,name=cost_weight,json=costWeight,proto3" json:"cost_weight,omitempty"`
-	EffortWeight   float64                `protobuf:"fixed64,10,opt,name=effort_weight,json=effortWeight,proto3" json:"effort_weight,omitempty"`
-	VarietyWeight  float64                `protobuf:"fixed64,11,opt,name=variety_weight,json=varietyWeight,proto3" json:"variety_weight,omitempty"`
-	DraftJson      string                 `protobuf:"bytes,12,opt,name=draft_json,json=draftJson,proto3" json:"draft_json,omitempty"`
-	Cookware       []string               `protobuf:"bytes,13,rep,name=cookware,proto3" json:"cookware,omitempty"`
-	Tools          []string               `protobuf:"bytes,14,rep,name=tools,proto3" json:"tools,omitempty"`
-	KitchenDevices []*KitchenDevice       `protobuf:"bytes,15,rep,name=kitchen_devices,json=kitchenDevices,proto3" json:"kitchen_devices,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId         string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Revision            int64                  `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	Preset              string                 `protobuf:"bytes,3,opt,name=preset,proto3" json:"preset,omitempty"`
+	PresetVersion       int64                  `protobuf:"varint,4,opt,name=preset_version,json=presetVersion,proto3" json:"preset_version,omitempty"`
+	ActiveRules         []string               `protobuf:"bytes,5,rep,name=active_rules,json=activeRules,proto3" json:"active_rules,omitempty"`
+	ExcludedGroups      []string               `protobuf:"bytes,6,rep,name=excluded_groups,json=excludedGroups,proto3" json:"excluded_groups,omitempty"`
+	Allergies           []string               `protobuf:"bytes,7,rep,name=allergies,proto3" json:"allergies,omitempty"`
+	Appliances          []string               `protobuf:"bytes,8,rep,name=appliances,proto3" json:"appliances,omitempty"`
+	CostWeight          float64                `protobuf:"fixed64,9,opt,name=cost_weight,json=costWeight,proto3" json:"cost_weight,omitempty"`
+	EffortWeight        float64                `protobuf:"fixed64,10,opt,name=effort_weight,json=effortWeight,proto3" json:"effort_weight,omitempty"`
+	VarietyWeight       float64                `protobuf:"fixed64,11,opt,name=variety_weight,json=varietyWeight,proto3" json:"variety_weight,omitempty"`
+	DraftJson           string                 `protobuf:"bytes,12,opt,name=draft_json,json=draftJson,proto3" json:"draft_json,omitempty"`
+	Cookware            []string               `protobuf:"bytes,13,rep,name=cookware,proto3" json:"cookware,omitempty"`
+	Tools               []string               `protobuf:"bytes,14,rep,name=tools,proto3" json:"tools,omitempty"`
+	KitchenDevices      []*KitchenDevice       `protobuf:"bytes,15,rep,name=kitchen_devices,json=kitchenDevices,proto3" json:"kitchen_devices,omitempty"`
+	TemporaryPriorities *TemporaryPriorities   `protobuf:"bytes,16,opt,name=temporary_priorities,json=temporaryPriorities,proto3" json:"temporary_priorities,omitempty"`
+	HouseholdServings   *int32                 `protobuf:"varint,17,opt,name=household_servings,json=householdServings,proto3,oneof" json:"household_servings,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *Profile) Reset() {
@@ -253,6 +256,116 @@ func (x *Profile) GetKitchenDevices() []*KitchenDevice {
 	return nil
 }
 
+func (x *Profile) GetTemporaryPriorities() *TemporaryPriorities {
+	if x != nil {
+		return x.TemporaryPriorities
+	}
+	return nil
+}
+
+func (x *Profile) GetHouseholdServings() int32 {
+	if x != nil && x.HouseholdServings != nil {
+		return *x.HouseholdServings
+	}
+	return 0
+}
+
+// Relative planning weights for an inclusive range of up to 31 local dates.
+type TemporaryPriorities struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	FromDate string                 `protobuf:"bytes,1,opt,name=from_date,json=fromDate,proto3" json:"from_date,omitempty"`
+	// Omit for a single date.
+	ThroughDate string `protobuf:"bytes,2,opt,name=through_date,json=throughDate,proto3" json:"through_date,omitempty"`
+	// Optional for a single date. Empty applies to every slot in scope.
+	SlotName      string  `protobuf:"bytes,3,opt,name=slot_name,json=slotName,proto3" json:"slot_name,omitempty"`
+	CostWeight    float64 `protobuf:"fixed64,4,opt,name=cost_weight,json=costWeight,proto3" json:"cost_weight,omitempty"`
+	EffortWeight  float64 `protobuf:"fixed64,5,opt,name=effort_weight,json=effortWeight,proto3" json:"effort_weight,omitempty"`
+	VarietyWeight float64 `protobuf:"fixed64,6,opt,name=variety_weight,json=varietyWeight,proto3" json:"variety_weight,omitempty"`
+	// IANA time zone used for the local expiration date.
+	TimeZone      string `protobuf:"bytes,7,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TemporaryPriorities) Reset() {
+	*x = TemporaryPriorities{}
+	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TemporaryPriorities) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TemporaryPriorities) ProtoMessage() {}
+
+func (x *TemporaryPriorities) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TemporaryPriorities.ProtoReflect.Descriptor instead.
+func (*TemporaryPriorities) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_profile_profile_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *TemporaryPriorities) GetFromDate() string {
+	if x != nil {
+		return x.FromDate
+	}
+	return ""
+}
+
+func (x *TemporaryPriorities) GetThroughDate() string {
+	if x != nil {
+		return x.ThroughDate
+	}
+	return ""
+}
+
+func (x *TemporaryPriorities) GetSlotName() string {
+	if x != nil {
+		return x.SlotName
+	}
+	return ""
+}
+
+func (x *TemporaryPriorities) GetCostWeight() float64 {
+	if x != nil {
+		return x.CostWeight
+	}
+	return 0
+}
+
+func (x *TemporaryPriorities) GetEffortWeight() float64 {
+	if x != nil {
+		return x.EffortWeight
+	}
+	return 0
+}
+
+func (x *TemporaryPriorities) GetVarietyWeight() float64 {
+	if x != nil {
+		return x.VarietyWeight
+	}
+	return 0
+}
+
+func (x *TemporaryPriorities) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
+}
+
 type GetProfileRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -262,7 +375,7 @@ type GetProfileRequest struct {
 
 func (x *GetProfileRequest) Reset() {
 	*x = GetProfileRequest{}
-	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[2]
+	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -274,7 +387,7 @@ func (x *GetProfileRequest) String() string {
 func (*GetProfileRequest) ProtoMessage() {}
 
 func (x *GetProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[2]
+	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -287,7 +400,7 @@ func (x *GetProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProfileRequest.ProtoReflect.Descriptor instead.
 func (*GetProfileRequest) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_profile_profile_proto_rawDescGZIP(), []int{2}
+	return file_nutrition_planner_v1_profile_profile_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *GetProfileRequest) GetWorkspaceId() string {
@@ -306,7 +419,7 @@ type GetProfileResponse struct {
 
 func (x *GetProfileResponse) Reset() {
 	*x = GetProfileResponse{}
-	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[3]
+	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -318,7 +431,7 @@ func (x *GetProfileResponse) String() string {
 func (*GetProfileResponse) ProtoMessage() {}
 
 func (x *GetProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[3]
+	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -331,7 +444,7 @@ func (x *GetProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProfileResponse.ProtoReflect.Descriptor instead.
 func (*GetProfileResponse) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_profile_profile_proto_rawDescGZIP(), []int{3}
+	return file_nutrition_planner_v1_profile_profile_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetProfileResponse) GetProfile() *Profile {
@@ -342,16 +455,17 @@ func (x *GetProfileResponse) GetProfile() *Profile {
 }
 
 type SaveProfileDraftRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	DraftJson     string                 `protobuf:"bytes,2,opt,name=draft_json,json=draftJson,proto3" json:"draft_json,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId      string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	DraftJson        string                 `protobuf:"bytes,2,opt,name=draft_json,json=draftJson,proto3" json:"draft_json,omitempty"`
+	ExpectedRevision *int64                 `protobuf:"varint,3,opt,name=expected_revision,json=expectedRevision,proto3,oneof" json:"expected_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *SaveProfileDraftRequest) Reset() {
 	*x = SaveProfileDraftRequest{}
-	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[4]
+	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -363,7 +477,7 @@ func (x *SaveProfileDraftRequest) String() string {
 func (*SaveProfileDraftRequest) ProtoMessage() {}
 
 func (x *SaveProfileDraftRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[4]
+	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -376,7 +490,7 @@ func (x *SaveProfileDraftRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveProfileDraftRequest.ProtoReflect.Descriptor instead.
 func (*SaveProfileDraftRequest) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_profile_profile_proto_rawDescGZIP(), []int{4}
+	return file_nutrition_planner_v1_profile_profile_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SaveProfileDraftRequest) GetWorkspaceId() string {
@@ -393,6 +507,13 @@ func (x *SaveProfileDraftRequest) GetDraftJson() string {
 	return ""
 }
 
+func (x *SaveProfileDraftRequest) GetExpectedRevision() int64 {
+	if x != nil && x.ExpectedRevision != nil {
+		return *x.ExpectedRevision
+	}
+	return 0
+}
+
 type SaveProfileDraftResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Profile       *Profile               `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
@@ -402,7 +523,7 @@ type SaveProfileDraftResponse struct {
 
 func (x *SaveProfileDraftResponse) Reset() {
 	*x = SaveProfileDraftResponse{}
-	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[5]
+	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -414,7 +535,7 @@ func (x *SaveProfileDraftResponse) String() string {
 func (*SaveProfileDraftResponse) ProtoMessage() {}
 
 func (x *SaveProfileDraftResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[5]
+	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -427,7 +548,7 @@ func (x *SaveProfileDraftResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveProfileDraftResponse.ProtoReflect.Descriptor instead.
 func (*SaveProfileDraftResponse) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_profile_profile_proto_rawDescGZIP(), []int{5}
+	return file_nutrition_planner_v1_profile_profile_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *SaveProfileDraftResponse) GetProfile() *Profile {
@@ -451,13 +572,21 @@ type ApplyProfileRequest struct {
 	Tools                 []string               `protobuf:"bytes,10,rep,name=tools,proto3" json:"tools,omitempty"`
 	KitchenDevices        []*KitchenDevice       `protobuf:"bytes,11,rep,name=kitchen_devices,json=kitchenDevices,proto3" json:"kitchen_devices,omitempty"`
 	ReplaceKitchenDevices bool                   `protobuf:"varint,12,opt,name=replace_kitchen_devices,json=replaceKitchenDevices,proto3" json:"replace_kitchen_devices,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	ExpectedRevision      *int64                 `protobuf:"varint,13,opt,name=expected_revision,json=expectedRevision,proto3,oneof" json:"expected_revision,omitempty"`
+	// Whole servings to prepare per planned personal serving. Omit to retain the saved default.
+	HouseholdServings *int32 `protobuf:"varint,14,opt,name=household_servings,json=householdServings,proto3,oneof" json:"household_servings,omitempty"`
+	CompleteSetup     bool   `protobuf:"varint,15,opt,name=complete_setup,json=completeSetup,proto3" json:"complete_setup,omitempty"`
+	// Applied with the profile only when completing setup.
+	SetupDraftJson *string `protobuf:"bytes,16,opt,name=setup_draft_json,json=setupDraftJson,proto3,oneof" json:"setup_draft_json,omitempty"`
+	// Explicitly save zero planning weights. Older clients may omit all weights.
+	UseNeutralRanking bool `protobuf:"varint,17,opt,name=use_neutral_ranking,json=useNeutralRanking,proto3" json:"use_neutral_ranking,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ApplyProfileRequest) Reset() {
 	*x = ApplyProfileRequest{}
-	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[6]
+	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -469,7 +598,7 @@ func (x *ApplyProfileRequest) String() string {
 func (*ApplyProfileRequest) ProtoMessage() {}
 
 func (x *ApplyProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[6]
+	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -482,7 +611,7 @@ func (x *ApplyProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyProfileRequest.ProtoReflect.Descriptor instead.
 func (*ApplyProfileRequest) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_profile_profile_proto_rawDescGZIP(), []int{6}
+	return file_nutrition_planner_v1_profile_profile_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ApplyProfileRequest) GetWorkspaceId() string {
@@ -569,6 +698,41 @@ func (x *ApplyProfileRequest) GetReplaceKitchenDevices() bool {
 	return false
 }
 
+func (x *ApplyProfileRequest) GetExpectedRevision() int64 {
+	if x != nil && x.ExpectedRevision != nil {
+		return *x.ExpectedRevision
+	}
+	return 0
+}
+
+func (x *ApplyProfileRequest) GetHouseholdServings() int32 {
+	if x != nil && x.HouseholdServings != nil {
+		return *x.HouseholdServings
+	}
+	return 0
+}
+
+func (x *ApplyProfileRequest) GetCompleteSetup() bool {
+	if x != nil {
+		return x.CompleteSetup
+	}
+	return false
+}
+
+func (x *ApplyProfileRequest) GetSetupDraftJson() string {
+	if x != nil && x.SetupDraftJson != nil {
+		return *x.SetupDraftJson
+	}
+	return ""
+}
+
+func (x *ApplyProfileRequest) GetUseNeutralRanking() bool {
+	if x != nil {
+		return x.UseNeutralRanking
+	}
+	return false
+}
+
 type ApplyProfileResponse struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	Profile          *Profile               `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
@@ -582,7 +746,7 @@ type ApplyProfileResponse struct {
 
 func (x *ApplyProfileResponse) Reset() {
 	*x = ApplyProfileResponse{}
-	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[7]
+	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -594,7 +758,7 @@ func (x *ApplyProfileResponse) String() string {
 func (*ApplyProfileResponse) ProtoMessage() {}
 
 func (x *ApplyProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[7]
+	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -607,7 +771,7 @@ func (x *ApplyProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyProfileResponse.ProtoReflect.Descriptor instead.
 func (*ApplyProfileResponse) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_profile_profile_proto_rawDescGZIP(), []int{7}
+	return file_nutrition_planner_v1_profile_profile_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ApplyProfileResponse) GetProfile() *Profile {
@@ -645,17 +809,191 @@ func (x *ApplyProfileResponse) GetExcludedMeals() int64 {
 	return 0
 }
 
+type PreviewProfileResponse struct {
+	state                protoimpl.MessageState      `protogen:"open.v1"`
+	SavedPlanEligibility *shared.SavedPlanAssessment `protobuf:"bytes,4,opt,name=saved_plan_eligibility,json=savedPlanEligibility,proto3" json:"saved_plan_eligibility,omitempty"`
+	MatchingMeals        int64                       `protobuf:"varint,1,opt,name=matching_meals,json=matchingMeals,proto3" json:"matching_meals,omitempty"`
+	NeedsReviewMeals     int64                       `protobuf:"varint,2,opt,name=needs_review_meals,json=needsReviewMeals,proto3" json:"needs_review_meals,omitempty"`
+	ExcludedMeals        int64                       `protobuf:"varint,3,opt,name=excluded_meals,json=excludedMeals,proto3" json:"excluded_meals,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *PreviewProfileResponse) Reset() {
+	*x = PreviewProfileResponse{}
+	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewProfileResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewProfileResponse) ProtoMessage() {}
+
+func (x *PreviewProfileResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewProfileResponse.ProtoReflect.Descriptor instead.
+func (*PreviewProfileResponse) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_profile_profile_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *PreviewProfileResponse) GetSavedPlanEligibility() *shared.SavedPlanAssessment {
+	if x != nil {
+		return x.SavedPlanEligibility
+	}
+	return nil
+}
+
+func (x *PreviewProfileResponse) GetMatchingMeals() int64 {
+	if x != nil {
+		return x.MatchingMeals
+	}
+	return 0
+}
+
+func (x *PreviewProfileResponse) GetNeedsReviewMeals() int64 {
+	if x != nil {
+		return x.NeedsReviewMeals
+	}
+	return 0
+}
+
+func (x *PreviewProfileResponse) GetExcludedMeals() int64 {
+	if x != nil {
+		return x.ExcludedMeals
+	}
+	return 0
+}
+
+type SetTemporaryPrioritiesRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	// Required. Use 0 when the workspace has no saved profile.
+	ExpectedRevision *int64 `protobuf:"varint,2,opt,name=expected_revision,json=expectedRevision,proto3,oneof" json:"expected_revision,omitempty"`
+	// Omit to clear the saved override.
+	TemporaryPriorities *TemporaryPriorities `protobuf:"bytes,3,opt,name=temporary_priorities,json=temporaryPriorities,proto3" json:"temporary_priorities,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *SetTemporaryPrioritiesRequest) Reset() {
+	*x = SetTemporaryPrioritiesRequest{}
+	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetTemporaryPrioritiesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetTemporaryPrioritiesRequest) ProtoMessage() {}
+
+func (x *SetTemporaryPrioritiesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetTemporaryPrioritiesRequest.ProtoReflect.Descriptor instead.
+func (*SetTemporaryPrioritiesRequest) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_profile_profile_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *SetTemporaryPrioritiesRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *SetTemporaryPrioritiesRequest) GetExpectedRevision() int64 {
+	if x != nil && x.ExpectedRevision != nil {
+		return *x.ExpectedRevision
+	}
+	return 0
+}
+
+func (x *SetTemporaryPrioritiesRequest) GetTemporaryPriorities() *TemporaryPriorities {
+	if x != nil {
+		return x.TemporaryPriorities
+	}
+	return nil
+}
+
+type SetTemporaryPrioritiesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Profile       *Profile               `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetTemporaryPrioritiesResponse) Reset() {
+	*x = SetTemporaryPrioritiesResponse{}
+	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetTemporaryPrioritiesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetTemporaryPrioritiesResponse) ProtoMessage() {}
+
+func (x *SetTemporaryPrioritiesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_profile_profile_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetTemporaryPrioritiesResponse.ProtoReflect.Descriptor instead.
+func (*SetTemporaryPrioritiesResponse) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_profile_profile_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *SetTemporaryPrioritiesResponse) GetProfile() *Profile {
+	if x != nil {
+		return x.Profile
+	}
+	return nil
+}
+
 var File_nutrition_planner_v1_profile_profile_proto protoreflect.FileDescriptor
 
 const file_nutrition_planner_v1_profile_profile_proto_rawDesc = "" +
 	"\n" +
-	"*nutrition-planner/v1/profile/profile.proto\x12#vrooli.nutrition_planner.v1.profile\"\x89\x01\n" +
+	"*nutrition-planner/v1/profile/profile.proto\x12#vrooli.nutrition_planner.v1.profile\x1a2nutrition-planner/v1/shared/plan_eligibility.proto\"\x89\x01\n" +
 	"\rKitchenDevice\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x14\n" +
 	"\x05count\x18\x03 \x01(\x05R\x05count\x12\x1a\n" +
 	"\bcapacity\x18\x04 \x01(\tR\bcapacity\x12\"\n" +
-	"\fcapabilities\x18\x05 \x03(\tR\fcapabilities\"\xac\x04\n" +
+	"\fcapabilities\x18\x05 \x03(\tR\fcapabilities\"\xe4\x05\n" +
 	"\aProfile\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\x03R\brevision\x12\x16\n" +
@@ -676,17 +1014,31 @@ const file_nutrition_planner_v1_profile_profile_proto_rawDesc = "" +
 	"draft_json\x18\f \x01(\tR\tdraftJson\x12\x1a\n" +
 	"\bcookware\x18\r \x03(\tR\bcookware\x12\x14\n" +
 	"\x05tools\x18\x0e \x03(\tR\x05tools\x12[\n" +
-	"\x0fkitchen_devices\x18\x0f \x03(\v22.vrooli.nutrition_planner.v1.profile.KitchenDeviceR\x0ekitchenDevices\"6\n" +
+	"\x0fkitchen_devices\x18\x0f \x03(\v22.vrooli.nutrition_planner.v1.profile.KitchenDeviceR\x0ekitchenDevices\x12k\n" +
+	"\x14temporary_priorities\x18\x10 \x01(\v28.vrooli.nutrition_planner.v1.profile.TemporaryPrioritiesR\x13temporaryPriorities\x122\n" +
+	"\x12household_servings\x18\x11 \x01(\x05H\x00R\x11householdServings\x88\x01\x01B\x15\n" +
+	"\x13_household_servings\"\xfc\x01\n" +
+	"\x13TemporaryPriorities\x12\x1b\n" +
+	"\tfrom_date\x18\x01 \x01(\tR\bfromDate\x12!\n" +
+	"\fthrough_date\x18\x02 \x01(\tR\vthroughDate\x12\x1b\n" +
+	"\tslot_name\x18\x03 \x01(\tR\bslotName\x12\x1f\n" +
+	"\vcost_weight\x18\x04 \x01(\x01R\n" +
+	"costWeight\x12#\n" +
+	"\reffort_weight\x18\x05 \x01(\x01R\feffortWeight\x12%\n" +
+	"\x0evariety_weight\x18\x06 \x01(\x01R\rvarietyWeight\x12\x1b\n" +
+	"\ttime_zone\x18\a \x01(\tR\btimeZone\"6\n" +
 	"\x11GetProfileRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"\\\n" +
 	"\x12GetProfileResponse\x12F\n" +
-	"\aprofile\x18\x01 \x01(\v2,.vrooli.nutrition_planner.v1.profile.ProfileR\aprofile\"[\n" +
+	"\aprofile\x18\x01 \x01(\v2,.vrooli.nutrition_planner.v1.profile.ProfileR\aprofile\"\xa3\x01\n" +
 	"\x17SaveProfileDraftRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x1d\n" +
 	"\n" +
-	"draft_json\x18\x02 \x01(\tR\tdraftJson\"b\n" +
+	"draft_json\x18\x02 \x01(\tR\tdraftJson\x120\n" +
+	"\x11expected_revision\x18\x03 \x01(\x03H\x00R\x10expectedRevision\x88\x01\x01B\x14\n" +
+	"\x12_expected_revision\"b\n" +
 	"\x18SaveProfileDraftResponse\x12F\n" +
-	"\aprofile\x18\x01 \x01(\v2,.vrooli.nutrition_planner.v1.profile.ProfileR\aprofile\"\xeb\x03\n" +
+	"\aprofile\x18\x01 \x01(\v2,.vrooli.nutrition_planner.v1.profile.ProfileR\aprofile\"\x99\x06\n" +
 	"\x13ApplyProfileRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x16\n" +
 	"\x06preset\x18\x02 \x01(\tR\x06preset\x12'\n" +
@@ -703,18 +1055,40 @@ const file_nutrition_planner_v1_profile_profile_proto_rawDesc = "" +
 	"\x05tools\x18\n" +
 	" \x03(\tR\x05tools\x12[\n" +
 	"\x0fkitchen_devices\x18\v \x03(\v22.vrooli.nutrition_planner.v1.profile.KitchenDeviceR\x0ekitchenDevices\x126\n" +
-	"\x17replace_kitchen_devices\x18\f \x01(\bR\x15replaceKitchenDevices\"\xf8\x01\n" +
+	"\x17replace_kitchen_devices\x18\f \x01(\bR\x15replaceKitchenDevices\x120\n" +
+	"\x11expected_revision\x18\r \x01(\x03H\x00R\x10expectedRevision\x88\x01\x01\x122\n" +
+	"\x12household_servings\x18\x0e \x01(\x05H\x01R\x11householdServings\x88\x01\x01\x12%\n" +
+	"\x0ecomplete_setup\x18\x0f \x01(\bR\rcompleteSetup\x12-\n" +
+	"\x10setup_draft_json\x18\x10 \x01(\tH\x02R\x0esetupDraftJson\x88\x01\x01\x12.\n" +
+	"\x13use_neutral_ranking\x18\x11 \x01(\bR\x11useNeutralRankingB\x14\n" +
+	"\x12_expected_revisionB\x15\n" +
+	"\x13_household_servingsB\x13\n" +
+	"\x11_setup_draft_json\"\xf8\x01\n" +
 	"\x14ApplyProfileResponse\x12F\n" +
 	"\aprofile\x18\x01 \x01(\v2,.vrooli.nutrition_planner.v1.profile.ProfileR\aprofile\x12\x1c\n" +
 	"\tconflicts\x18\x02 \x03(\tR\tconflicts\x12%\n" +
 	"\x0ematching_meals\x18\x03 \x01(\x03R\rmatchingMeals\x12,\n" +
 	"\x12needs_review_meals\x18\x04 \x01(\x03R\x10needsReviewMeals\x12%\n" +
-	"\x0eexcluded_meals\x18\x05 \x01(\x03R\rexcludedMeals2\xa7\x03\n" +
+	"\x0eexcluded_meals\x18\x05 \x01(\x03R\rexcludedMeals\"\x83\x02\n" +
+	"\x16PreviewProfileResponse\x12m\n" +
+	"\x16saved_plan_eligibility\x18\x04 \x01(\v27.vrooli.nutrition_planner.v1.shared.SavedPlanAssessmentR\x14savedPlanEligibility\x12%\n" +
+	"\x0ematching_meals\x18\x01 \x01(\x03R\rmatchingMeals\x12,\n" +
+	"\x12needs_review_meals\x18\x02 \x01(\x03R\x10needsReviewMeals\x12%\n" +
+	"\x0eexcluded_meals\x18\x03 \x01(\x03R\rexcludedMeals\"\xf7\x01\n" +
+	"\x1dSetTemporaryPrioritiesRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x120\n" +
+	"\x11expected_revision\x18\x02 \x01(\x03H\x00R\x10expectedRevision\x88\x01\x01\x12k\n" +
+	"\x14temporary_priorities\x18\x03 \x01(\v28.vrooli.nutrition_planner.v1.profile.TemporaryPrioritiesR\x13temporaryPrioritiesB\x14\n" +
+	"\x12_expected_revision\"h\n" +
+	"\x1eSetTemporaryPrioritiesResponse\x12F\n" +
+	"\aprofile\x18\x01 \x01(\v2,.vrooli.nutrition_planner.v1.profile.ProfileR\aprofile2\xd5\x05\n" +
 	"\x0eProfileService\x12}\n" +
 	"\n" +
 	"GetProfile\x126.vrooli.nutrition_planner.v1.profile.GetProfileRequest\x1a7.vrooli.nutrition_planner.v1.profile.GetProfileResponse\x12\x8f\x01\n" +
-	"\x10SaveProfileDraft\x12<.vrooli.nutrition_planner.v1.profile.SaveProfileDraftRequest\x1a=.vrooli.nutrition_planner.v1.profile.SaveProfileDraftResponse\x12\x83\x01\n" +
-	"\fApplyProfile\x128.vrooli.nutrition_planner.v1.profile.ApplyProfileRequest\x1a9.vrooli.nutrition_planner.v1.profile.ApplyProfileResponseBXZVgithub.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/profile;profile_v1b\x06proto3"
+	"\x10SaveProfileDraft\x12<.vrooli.nutrition_planner.v1.profile.SaveProfileDraftRequest\x1a=.vrooli.nutrition_planner.v1.profile.SaveProfileDraftResponse\x12\x87\x01\n" +
+	"\x0ePreviewProfile\x128.vrooli.nutrition_planner.v1.profile.ApplyProfileRequest\x1a;.vrooli.nutrition_planner.v1.profile.PreviewProfileResponse\x12\x83\x01\n" +
+	"\fApplyProfile\x128.vrooli.nutrition_planner.v1.profile.ApplyProfileRequest\x1a9.vrooli.nutrition_planner.v1.profile.ApplyProfileResponse\x12\xa1\x01\n" +
+	"\x16SetTemporaryPriorities\x12B.vrooli.nutrition_planner.v1.profile.SetTemporaryPrioritiesRequest\x1aC.vrooli.nutrition_planner.v1.profile.SetTemporaryPrioritiesResponseBXZVgithub.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/profile;profile_v1b\x06proto3"
 
 var (
 	file_nutrition_planner_v1_profile_profile_proto_rawDescOnce sync.Once
@@ -728,34 +1102,47 @@ func file_nutrition_planner_v1_profile_profile_proto_rawDescGZIP() []byte {
 	return file_nutrition_planner_v1_profile_profile_proto_rawDescData
 }
 
-var file_nutrition_planner_v1_profile_profile_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_nutrition_planner_v1_profile_profile_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_nutrition_planner_v1_profile_profile_proto_goTypes = []any{
-	(*KitchenDevice)(nil),            // 0: vrooli.nutrition_planner.v1.profile.KitchenDevice
-	(*Profile)(nil),                  // 1: vrooli.nutrition_planner.v1.profile.Profile
-	(*GetProfileRequest)(nil),        // 2: vrooli.nutrition_planner.v1.profile.GetProfileRequest
-	(*GetProfileResponse)(nil),       // 3: vrooli.nutrition_planner.v1.profile.GetProfileResponse
-	(*SaveProfileDraftRequest)(nil),  // 4: vrooli.nutrition_planner.v1.profile.SaveProfileDraftRequest
-	(*SaveProfileDraftResponse)(nil), // 5: vrooli.nutrition_planner.v1.profile.SaveProfileDraftResponse
-	(*ApplyProfileRequest)(nil),      // 6: vrooli.nutrition_planner.v1.profile.ApplyProfileRequest
-	(*ApplyProfileResponse)(nil),     // 7: vrooli.nutrition_planner.v1.profile.ApplyProfileResponse
+	(*KitchenDevice)(nil),                  // 0: vrooli.nutrition_planner.v1.profile.KitchenDevice
+	(*Profile)(nil),                        // 1: vrooli.nutrition_planner.v1.profile.Profile
+	(*TemporaryPriorities)(nil),            // 2: vrooli.nutrition_planner.v1.profile.TemporaryPriorities
+	(*GetProfileRequest)(nil),              // 3: vrooli.nutrition_planner.v1.profile.GetProfileRequest
+	(*GetProfileResponse)(nil),             // 4: vrooli.nutrition_planner.v1.profile.GetProfileResponse
+	(*SaveProfileDraftRequest)(nil),        // 5: vrooli.nutrition_planner.v1.profile.SaveProfileDraftRequest
+	(*SaveProfileDraftResponse)(nil),       // 6: vrooli.nutrition_planner.v1.profile.SaveProfileDraftResponse
+	(*ApplyProfileRequest)(nil),            // 7: vrooli.nutrition_planner.v1.profile.ApplyProfileRequest
+	(*ApplyProfileResponse)(nil),           // 8: vrooli.nutrition_planner.v1.profile.ApplyProfileResponse
+	(*PreviewProfileResponse)(nil),         // 9: vrooli.nutrition_planner.v1.profile.PreviewProfileResponse
+	(*SetTemporaryPrioritiesRequest)(nil),  // 10: vrooli.nutrition_planner.v1.profile.SetTemporaryPrioritiesRequest
+	(*SetTemporaryPrioritiesResponse)(nil), // 11: vrooli.nutrition_planner.v1.profile.SetTemporaryPrioritiesResponse
+	(*shared.SavedPlanAssessment)(nil),     // 12: vrooli.nutrition_planner.v1.shared.SavedPlanAssessment
 }
 var file_nutrition_planner_v1_profile_profile_proto_depIdxs = []int32{
-	0, // 0: vrooli.nutrition_planner.v1.profile.Profile.kitchen_devices:type_name -> vrooli.nutrition_planner.v1.profile.KitchenDevice
-	1, // 1: vrooli.nutrition_planner.v1.profile.GetProfileResponse.profile:type_name -> vrooli.nutrition_planner.v1.profile.Profile
-	1, // 2: vrooli.nutrition_planner.v1.profile.SaveProfileDraftResponse.profile:type_name -> vrooli.nutrition_planner.v1.profile.Profile
-	0, // 3: vrooli.nutrition_planner.v1.profile.ApplyProfileRequest.kitchen_devices:type_name -> vrooli.nutrition_planner.v1.profile.KitchenDevice
-	1, // 4: vrooli.nutrition_planner.v1.profile.ApplyProfileResponse.profile:type_name -> vrooli.nutrition_planner.v1.profile.Profile
-	2, // 5: vrooli.nutrition_planner.v1.profile.ProfileService.GetProfile:input_type -> vrooli.nutrition_planner.v1.profile.GetProfileRequest
-	4, // 6: vrooli.nutrition_planner.v1.profile.ProfileService.SaveProfileDraft:input_type -> vrooli.nutrition_planner.v1.profile.SaveProfileDraftRequest
-	6, // 7: vrooli.nutrition_planner.v1.profile.ProfileService.ApplyProfile:input_type -> vrooli.nutrition_planner.v1.profile.ApplyProfileRequest
-	3, // 8: vrooli.nutrition_planner.v1.profile.ProfileService.GetProfile:output_type -> vrooli.nutrition_planner.v1.profile.GetProfileResponse
-	5, // 9: vrooli.nutrition_planner.v1.profile.ProfileService.SaveProfileDraft:output_type -> vrooli.nutrition_planner.v1.profile.SaveProfileDraftResponse
-	7, // 10: vrooli.nutrition_planner.v1.profile.ProfileService.ApplyProfile:output_type -> vrooli.nutrition_planner.v1.profile.ApplyProfileResponse
-	8, // [8:11] is the sub-list for method output_type
-	5, // [5:8] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	0,  // 0: vrooli.nutrition_planner.v1.profile.Profile.kitchen_devices:type_name -> vrooli.nutrition_planner.v1.profile.KitchenDevice
+	2,  // 1: vrooli.nutrition_planner.v1.profile.Profile.temporary_priorities:type_name -> vrooli.nutrition_planner.v1.profile.TemporaryPriorities
+	1,  // 2: vrooli.nutrition_planner.v1.profile.GetProfileResponse.profile:type_name -> vrooli.nutrition_planner.v1.profile.Profile
+	1,  // 3: vrooli.nutrition_planner.v1.profile.SaveProfileDraftResponse.profile:type_name -> vrooli.nutrition_planner.v1.profile.Profile
+	0,  // 4: vrooli.nutrition_planner.v1.profile.ApplyProfileRequest.kitchen_devices:type_name -> vrooli.nutrition_planner.v1.profile.KitchenDevice
+	1,  // 5: vrooli.nutrition_planner.v1.profile.ApplyProfileResponse.profile:type_name -> vrooli.nutrition_planner.v1.profile.Profile
+	12, // 6: vrooli.nutrition_planner.v1.profile.PreviewProfileResponse.saved_plan_eligibility:type_name -> vrooli.nutrition_planner.v1.shared.SavedPlanAssessment
+	2,  // 7: vrooli.nutrition_planner.v1.profile.SetTemporaryPrioritiesRequest.temporary_priorities:type_name -> vrooli.nutrition_planner.v1.profile.TemporaryPriorities
+	1,  // 8: vrooli.nutrition_planner.v1.profile.SetTemporaryPrioritiesResponse.profile:type_name -> vrooli.nutrition_planner.v1.profile.Profile
+	3,  // 9: vrooli.nutrition_planner.v1.profile.ProfileService.GetProfile:input_type -> vrooli.nutrition_planner.v1.profile.GetProfileRequest
+	5,  // 10: vrooli.nutrition_planner.v1.profile.ProfileService.SaveProfileDraft:input_type -> vrooli.nutrition_planner.v1.profile.SaveProfileDraftRequest
+	7,  // 11: vrooli.nutrition_planner.v1.profile.ProfileService.PreviewProfile:input_type -> vrooli.nutrition_planner.v1.profile.ApplyProfileRequest
+	7,  // 12: vrooli.nutrition_planner.v1.profile.ProfileService.ApplyProfile:input_type -> vrooli.nutrition_planner.v1.profile.ApplyProfileRequest
+	10, // 13: vrooli.nutrition_planner.v1.profile.ProfileService.SetTemporaryPriorities:input_type -> vrooli.nutrition_planner.v1.profile.SetTemporaryPrioritiesRequest
+	4,  // 14: vrooli.nutrition_planner.v1.profile.ProfileService.GetProfile:output_type -> vrooli.nutrition_planner.v1.profile.GetProfileResponse
+	6,  // 15: vrooli.nutrition_planner.v1.profile.ProfileService.SaveProfileDraft:output_type -> vrooli.nutrition_planner.v1.profile.SaveProfileDraftResponse
+	9,  // 16: vrooli.nutrition_planner.v1.profile.ProfileService.PreviewProfile:output_type -> vrooli.nutrition_planner.v1.profile.PreviewProfileResponse
+	8,  // 17: vrooli.nutrition_planner.v1.profile.ProfileService.ApplyProfile:output_type -> vrooli.nutrition_planner.v1.profile.ApplyProfileResponse
+	11, // 18: vrooli.nutrition_planner.v1.profile.ProfileService.SetTemporaryPriorities:output_type -> vrooli.nutrition_planner.v1.profile.SetTemporaryPrioritiesResponse
+	14, // [14:19] is the sub-list for method output_type
+	9,  // [9:14] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_nutrition_planner_v1_profile_profile_proto_init() }
@@ -763,13 +1150,17 @@ func file_nutrition_planner_v1_profile_profile_proto_init() {
 	if File_nutrition_planner_v1_profile_profile_proto != nil {
 		return
 	}
+	file_nutrition_planner_v1_profile_profile_proto_msgTypes[1].OneofWrappers = []any{}
+	file_nutrition_planner_v1_profile_profile_proto_msgTypes[5].OneofWrappers = []any{}
+	file_nutrition_planner_v1_profile_profile_proto_msgTypes[7].OneofWrappers = []any{}
+	file_nutrition_planner_v1_profile_profile_proto_msgTypes[10].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_nutrition_planner_v1_profile_profile_proto_rawDesc), len(file_nutrition_planner_v1_profile_profile_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

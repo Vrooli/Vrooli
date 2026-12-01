@@ -39,7 +39,6 @@ func runtimeHomeFor(t *testing.T, osHome string) string {
 }
 
 func TestPrepareForceControlsCapturesAndRestoresDeclaredState(t *testing.T) {
-	withRepositoryCodecStamp(t)
 	ctx := context.Background()
 	home := t.TempDir()
 	runtimeHome := runtimeHomeFor(t, home)
@@ -107,7 +106,6 @@ func TestPrepareForceControlsCapturesAndRestoresDeclaredState(t *testing.T) {
 }
 
 func TestPrepareForceControlsRefusesWithoutAuthorityOrSnapshot(t *testing.T) {
-	withRepositoryCodecStamp(t)
 	ctx := context.Background()
 	home := t.TempDir()
 	if _, err := PrepareForceControls(ctx, home, ForceRequest{Reason: "no authority"}); err == nil {
@@ -139,7 +137,6 @@ func TestPrepareForceControlsRefusesWithoutAuthorityOrSnapshot(t *testing.T) {
 // it during the transition that activation depends on is exactly the failure the
 // controls exist to prevent.
 func TestPrepareForceControlsCapturesEveryDeclaredStore(t *testing.T) {
-	withRepositoryCodecStamp(t)
 	ctx := context.Background()
 	home := t.TempDir()
 	runtimeHome := runtimeHomeFor(t, home)
@@ -195,7 +192,6 @@ func TestPrepareForceControlsCapturesEveryDeclaredStore(t *testing.T) {
 // at a terminal unable to take a transition without first asking themselves
 // for a standing grant.
 func TestPrepareForceControlsAcceptsOperatorAuthority(t *testing.T) {
-	withRepositoryCodecStamp(t)
 	home := t.TempDir()
 	decision := rootauthority.OperatorDecision(rootauthority.Target("host", "/home/owner/.vrooli"))
 	if decision.GrantID != "" || decision.ApprovedBy != "operator terminal" {
@@ -214,7 +210,6 @@ func TestPrepareForceControlsAcceptsOperatorAuthority(t *testing.T) {
 }
 
 func TestPrepareForceControlsRecordsStoreCoverage(t *testing.T) {
-	withRepositoryCodecStamp(t)
 	controls, err := PrepareForceControls(context.Background(), t.TempDir(), ForceRequest{Authority: forceDecision(), Reason: "coverage reporting"})
 	if err != nil {
 		t.Fatalf("prepare controls: %v", err)
@@ -379,7 +374,6 @@ func TestForceRestoreDropsEverySqliteSidecar(t *testing.T) {
 }
 
 func TestForceReceiptNamesTheServingImage(t *testing.T) {
-	withRepositoryCodecStamp(t)
 	home := t.TempDir()
 	runtimeHome := runtimeHomeFor(t, home)
 	bin, err := config.EnsureOwnedDir(filepath.Join(runtimeHome, "bin"))
@@ -404,7 +398,6 @@ func TestForceReceiptNamesTheServingImage(t *testing.T) {
 }
 
 func TestForceControlsGiveOverlappingAttemptsSeparateSnapshots(t *testing.T) {
-	withRepositoryCodecStamp(t)
 	ctx := context.Background()
 	home := t.TempDir()
 	first, err := PrepareForceControls(ctx, home, ForceRequest{Authority: forceDecision(), Reason: "first attempt"})

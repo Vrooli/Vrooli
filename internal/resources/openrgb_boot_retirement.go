@@ -10,8 +10,10 @@ import (
 	platform "github.com/vrooli/platform-go"
 )
 
-const openRGBNativeBootRetirementVersion = 1
-const openRGBNativeBootRetirementLimit = 16
+const (
+	openRGBNativeBootRetirementVersion = 1
+	openRGBNativeBootRetirementLimit   = 16
+)
 
 // A persisted native manager may start its frozen wrapper after a reboot. This
 // receipt captures that separate incarnation for cleanup; the consumed payload

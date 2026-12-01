@@ -192,6 +192,12 @@ message AskRequest {
   optional string decision_cause = 50;
   // Operator work type: judge, approve, review, or do.
   optional string decision_kind = 51;
+  // Whether the recipient may still answer once the deadline passed without an
+  // answer: "until_answered" (the default when unset) accepts one late answer
+  // on an expired ask; "deadline" closes the ask at its deadline, for authority
+  // that ends then or a requester that acts on the expiry. A defaulted ask
+  // always accepts one late answer.
+  optional string answer_window = 52;
 }
 message AskResponse {
   string ask_id = 1;
@@ -661,6 +667,14 @@ message Ask {
   // One plain line naming the first readiness findings, for a list row. Empty
   // when the ask is ready or was never assessed. Filled by GetAsk and ListAsks.
   string quality_summary = 72;
+  // The requester's answer window: "until_answered" or "deadline" (see
+  // AskRequest.answer_window). Never empty.
+  string answer_window = 73;
+  // The recipient can answer now: the ask is open, or it closed without an
+  // answer (defaulted, or expired with answer_window "until_answered") and
+  // still takes one late answer. AnswerAsk accepts an answer exactly when this
+  // is true.
+  bool answerable = 74;
 }
 
 // RelatedAsk is one suggestion from the Hub's relatedness read. Basis is the

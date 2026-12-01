@@ -5,7 +5,6 @@ package coreactivation
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -332,5 +331,5 @@ func (b *boundedFixtureOutput) Write(p []byte) (int, error) {
 func (b *boundedFixtureOutput) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return fmt.Sprintf("%s", b.text)
+	return string(b.text)
 }

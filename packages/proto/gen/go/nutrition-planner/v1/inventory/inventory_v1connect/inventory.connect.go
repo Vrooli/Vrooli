@@ -63,6 +63,9 @@ const (
 	// InventoryServiceApplyReceiptProposalProcedure is the fully-qualified name of the
 	// InventoryService's ApplyReceiptProposal RPC.
 	InventoryServiceApplyReceiptProposalProcedure = "/vrooli.nutrition_planner.v1.inventory.InventoryService/ApplyReceiptProposal"
+	// InventoryServicePreviewBatchPreparationProcedure is the fully-qualified name of the
+	// InventoryService's PreviewBatchPreparation RPC.
+	InventoryServicePreviewBatchPreparationProcedure = "/vrooli.nutrition_planner.v1.inventory.InventoryService/PreviewBatchPreparation"
 )
 
 // InventoryServiceClient is a client for the vrooli.nutrition_planner.v1.inventory.InventoryService
@@ -78,6 +81,7 @@ type InventoryServiceClient interface {
 	StageReceiptProposal(context.Context, *connect.Request[inventory.StageReceiptProposalRequest]) (*connect.Response[inventory.ReceiptProposalResponse], error)
 	ListReceiptProposals(context.Context, *connect.Request[inventory.ListReceiptProposalsRequest]) (*connect.Response[inventory.ListReceiptProposalsResponse], error)
 	ApplyReceiptProposal(context.Context, *connect.Request[inventory.ApplyReceiptProposalRequest]) (*connect.Response[inventory.ReceiptProposalResponse], error)
+	PreviewBatchPreparation(context.Context, *connect.Request[inventory.PrepareBatchRequest]) (*connect.Response[inventory.PreviewBatchPreparationResponse], error)
 }
 
 // NewInventoryServiceClient constructs a client for the
@@ -152,21 +156,29 @@ func NewInventoryServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(inventoryServiceMethods.ByName("ApplyReceiptProposal")),
 			connect.WithClientOptions(opts...),
 		),
+		previewBatchPreparation: connect.NewClient[inventory.PrepareBatchRequest, inventory.PreviewBatchPreparationResponse](
+			httpClient,
+			baseURL+InventoryServicePreviewBatchPreparationProcedure,
+			connect.WithSchema(inventoryServiceMethods.ByName("PreviewBatchPreparation")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // inventoryServiceClient implements InventoryServiceClient.
 type inventoryServiceClient struct {
-	listEvents           *connect.Client[inventory.ListEventsRequest, inventory.ListEventsResponse]
-	recordEvent          *connect.Client[inventory.RecordEventRequest, inventory.RecordEventResponse]
-	prepareBatch         *connect.Client[inventory.PrepareBatchRequest, inventory.PrepareBatchResponse]
-	consumeBatchPortion  *connect.Client[inventory.ConsumeBatchPortionRequest, inventory.BatchResponse]
-	undoBatchPortion     *connect.Client[inventory.ConsumeBatchPortionRequest, inventory.BatchResponse]
-	listBatches          *connect.Client[inventory.ListEventsRequest, inventory.ListBatchesResponse]
-	correctBatchYield    *connect.Client[inventory.CorrectBatchYieldRequest, inventory.BatchResponse]
-	stageReceiptProposal *connect.Client[inventory.StageReceiptProposalRequest, inventory.ReceiptProposalResponse]
-	listReceiptProposals *connect.Client[inventory.ListReceiptProposalsRequest, inventory.ListReceiptProposalsResponse]
-	applyReceiptProposal *connect.Client[inventory.ApplyReceiptProposalRequest, inventory.ReceiptProposalResponse]
+	listEvents              *connect.Client[inventory.ListEventsRequest, inventory.ListEventsResponse]
+	recordEvent             *connect.Client[inventory.RecordEventRequest, inventory.RecordEventResponse]
+	prepareBatch            *connect.Client[inventory.PrepareBatchRequest, inventory.PrepareBatchResponse]
+	consumeBatchPortion     *connect.Client[inventory.ConsumeBatchPortionRequest, inventory.BatchResponse]
+	undoBatchPortion        *connect.Client[inventory.ConsumeBatchPortionRequest, inventory.BatchResponse]
+	listBatches             *connect.Client[inventory.ListEventsRequest, inventory.ListBatchesResponse]
+	correctBatchYield       *connect.Client[inventory.CorrectBatchYieldRequest, inventory.BatchResponse]
+	stageReceiptProposal    *connect.Client[inventory.StageReceiptProposalRequest, inventory.ReceiptProposalResponse]
+	listReceiptProposals    *connect.Client[inventory.ListReceiptProposalsRequest, inventory.ListReceiptProposalsResponse]
+	applyReceiptProposal    *connect.Client[inventory.ApplyReceiptProposalRequest, inventory.ReceiptProposalResponse]
+	previewBatchPreparation *connect.Client[inventory.PrepareBatchRequest, inventory.PreviewBatchPreparationResponse]
 }
 
 // ListEvents calls vrooli.nutrition_planner.v1.inventory.InventoryService.ListEvents.
@@ -223,6 +235,12 @@ func (c *inventoryServiceClient) ApplyReceiptProposal(ctx context.Context, req *
 	return c.applyReceiptProposal.CallUnary(ctx, req)
 }
 
+// PreviewBatchPreparation calls
+// vrooli.nutrition_planner.v1.inventory.InventoryService.PreviewBatchPreparation.
+func (c *inventoryServiceClient) PreviewBatchPreparation(ctx context.Context, req *connect.Request[inventory.PrepareBatchRequest]) (*connect.Response[inventory.PreviewBatchPreparationResponse], error) {
+	return c.previewBatchPreparation.CallUnary(ctx, req)
+}
+
 // InventoryServiceHandler is an implementation of the
 // vrooli.nutrition_planner.v1.inventory.InventoryService service.
 type InventoryServiceHandler interface {
@@ -236,6 +254,7 @@ type InventoryServiceHandler interface {
 	StageReceiptProposal(context.Context, *connect.Request[inventory.StageReceiptProposalRequest]) (*connect.Response[inventory.ReceiptProposalResponse], error)
 	ListReceiptProposals(context.Context, *connect.Request[inventory.ListReceiptProposalsRequest]) (*connect.Response[inventory.ListReceiptProposalsResponse], error)
 	ApplyReceiptProposal(context.Context, *connect.Request[inventory.ApplyReceiptProposalRequest]) (*connect.Response[inventory.ReceiptProposalResponse], error)
+	PreviewBatchPreparation(context.Context, *connect.Request[inventory.PrepareBatchRequest]) (*connect.Response[inventory.PreviewBatchPreparationResponse], error)
 }
 
 // NewInventoryServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -305,6 +324,13 @@ func NewInventoryServiceHandler(svc InventoryServiceHandler, opts ...connect.Han
 		connect.WithSchema(inventoryServiceMethods.ByName("ApplyReceiptProposal")),
 		connect.WithHandlerOptions(opts...),
 	)
+	inventoryServicePreviewBatchPreparationHandler := connect.NewUnaryHandler(
+		InventoryServicePreviewBatchPreparationProcedure,
+		svc.PreviewBatchPreparation,
+		connect.WithSchema(inventoryServiceMethods.ByName("PreviewBatchPreparation")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.nutrition_planner.v1.inventory.InventoryService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case InventoryServiceListEventsProcedure:
@@ -327,6 +353,8 @@ func NewInventoryServiceHandler(svc InventoryServiceHandler, opts ...connect.Han
 			inventoryServiceListReceiptProposalsHandler.ServeHTTP(w, r)
 		case InventoryServiceApplyReceiptProposalProcedure:
 			inventoryServiceApplyReceiptProposalHandler.ServeHTTP(w, r)
+		case InventoryServicePreviewBatchPreparationProcedure:
+			inventoryServicePreviewBatchPreparationHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -374,4 +402,8 @@ func (UnimplementedInventoryServiceHandler) ListReceiptProposals(context.Context
 
 func (UnimplementedInventoryServiceHandler) ApplyReceiptProposal(context.Context, *connect.Request[inventory.ApplyReceiptProposalRequest]) (*connect.Response[inventory.ReceiptProposalResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.inventory.InventoryService.ApplyReceiptProposal is not implemented"))
+}
+
+func (UnimplementedInventoryServiceHandler) PreviewBatchPreparation(context.Context, *connect.Request[inventory.PrepareBatchRequest]) (*connect.Response[inventory.PreviewBatchPreparationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.inventory.InventoryService.PreviewBatchPreparation is not implemented"))
 }

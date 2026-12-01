@@ -4,19 +4,19 @@ import "testing"
 
 func TestRuntimeReleaseParsing(t *testing.T) {
 	for _, tc := range []struct {
-		id                  CommandID
-		args                []string
-		name, path, release string
-		json                bool
+		id                         CommandID
+		args                       []string
+		name, path, stage, release string
+		json                       bool
 	}{
-		{CommandCaptureRuntime, []string{"demo@shadow", "--path", "/fixture", "--json"}, "demo@shadow", "/fixture", "", true},
-		{CommandVerifyRuntime, []string{"demo", "abc123"}, "demo", "", "abc123", false},
+		{CommandCaptureRuntime, []string{"demo@shadow", "--path", "/fixture", "--artifact-dir", "/stage", "--json"}, "demo@shadow", "/fixture", "/stage", "", true},
+		{CommandVerifyRuntime, []string{"demo", "abc123"}, "demo", "", "", "abc123", false},
 	} {
 		got, err := ParseRuntimeReleaseRequest(tc.id, false, tc.args)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.Name != tc.name || got.CustomPath != tc.path || got.ReleaseID != tc.release || got.JSON != tc.json {
+		if got.Name != tc.name || got.CustomPath != tc.path || got.ArtifactDir != tc.stage || got.ReleaseID != tc.release || got.JSON != tc.json {
 			t.Fatalf("got %#v", got)
 		}
 	}
@@ -27,9 +27,14 @@ func TestRuntimeReleaseParsingRejectsInvalidRequests(t *testing.T) {
 		id   CommandID
 		args []string
 	}{
-		{CommandCaptureRuntime, nil}, {CommandVerifyRuntime, []string{"demo"}},
-		{CommandVerifyRuntime, []string{"demo", "source"}}, {CommandCaptureRuntime, []string{"node/demo"}},
-		{CommandCaptureRuntime, []string{"demo", "--force"}}, {CommandVerifyRuntime, []string{"demo", "id", "--path", "/tmp"}},
+		{CommandCaptureRuntime, nil},
+		{CommandVerifyRuntime, []string{"demo"}},
+		{CommandVerifyRuntime, []string{"demo", "source"}},
+		{CommandCaptureRuntime, []string{"node/demo"}},
+		{CommandCaptureRuntime, []string{"demo", "--force"}},
+		{CommandVerifyRuntime, []string{"demo", "id", "--path", "/tmp"}},
+		{CommandVerifyRuntime, []string{"demo", "id", "--artifact-dir", "/tmp"}},
+		{CommandCaptureRuntime, []string{"demo", "--artifact-dir", ""}},
 	} {
 		if _, err := ParseRuntimeReleaseRequest(tc.id, false, tc.args); err == nil {
 			t.Fatalf("accepted %s %v", tc.id, tc.args)
@@ -39,7 +44,8 @@ func TestRuntimeReleaseParsingRejectsInvalidRequests(t *testing.T) {
 
 func TestRestartRuntimeReleaseRequiresSelectionPair(t *testing.T) {
 	for _, args := range [][]string{
-		{"demo", "--runtime-release", "abc"}, {"demo", "--expected-runtime-release", "source"},
+		{"demo", "--runtime-release", "abc"},
+		{"demo", "--expected-runtime-release", "source"},
 		{"demo", "--runtime-release", "abc", "--force"},
 		{"demo", "--runtime-release", "", "--expected-runtime-release", "source"},
 	} {

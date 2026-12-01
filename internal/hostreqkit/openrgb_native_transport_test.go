@@ -17,7 +17,7 @@ func TestNativeHIDTransportRequiresEveryPawnIOModuleOmitted(t *testing.T) {
 	for _, name := range openRGBNativeBlockedWindowsModules {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(root, name)
-			if err := os.WriteFile(path, []byte("privileged module"), 0400); err != nil {
+			if err := os.WriteFile(path, []byte("privileged module"), 0o400); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := verifyNativeOpenRGBBlockedModules(t.Context(), root, os.Lstat); err == nil {

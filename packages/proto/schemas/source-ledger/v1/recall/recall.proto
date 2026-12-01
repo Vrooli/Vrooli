@@ -4,6 +4,7 @@ package vrooli.source_ledger.v1.recall;
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/recall;recall_v1";
 
 import "source-ledger/v1/shared/degradation.proto";
+import "source-ledger/v1/shared/provenance.proto";
 service RecallService {
   rpc Recall(RecallRequest) returns (RecallResponse);
   rpc Wake(WakeRequest) returns (WakeResponse);
@@ -28,6 +29,10 @@ message RecallHit {
   string actor_id = 20;
   string run_id = 21;
   string source_runtime = 22;
+  vrooli.source_ledger.v1.shared.SourceReference source = 23;
+  vrooli.source_ledger.v1.shared.TrustState trust = 24;
+  // Direct inputs used by a derived summary. Drill down for original observations.
+  repeated string citation_node_ids = 25;
 }
 message RecallRequest {
   string query = 1;

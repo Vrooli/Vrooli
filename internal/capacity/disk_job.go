@@ -661,6 +661,16 @@ func (s *SQLiteStore) ExtendDiskJob(ctx context.Context, id, capability string, 
 // all path samples; callers must use the exact owner and stable job identity.
 // The old capability is rotated and can no longer mutate the lease.
 func (s *SQLiteStore) ReattachDiskJob(ctx context.Context, ownerID, jobID, id string) (DiskJobReceipt, string, error) {
+	return s.reattachDiskJob(ctx, ownerID, jobID, id, false)
+}
+
+// ReattachDiskJobForCleanup transfers a lapsed receipt only to attest cleanup.
+// It never renews or recreates an expired reservation.
+func (s *SQLiteStore) ReattachDiskJobForCleanup(ctx context.Context, ownerID, jobID, id string) (DiskJobReceipt, string, error) {
+	return s.reattachDiskJob(ctx, ownerID, jobID, id, true)
+}
+
+func (s *SQLiteStore) reattachDiskJob(ctx context.Context, ownerID, jobID, id string, allowLapsed bool) (DiskJobReceipt, string, error) {
 	ownerID, jobID, id = strings.TrimSpace(ownerID), strings.TrimSpace(jobID), strings.TrimSpace(id)
 	if s == nil || s.db == nil || ownerID == "" || jobID == "" || id == "" {
 		return DiskJobReceipt{}, "", errors.New("disk job reattachment requires owner, job, and lease identity")
@@ -680,21 +690,36 @@ func (s *SQLiteStore) ReattachDiskJob(ctx context.Context, ownerID, jobID, id st
 	capHash := sha256.Sum256([]byte(capability))
 	now := s.now()
 	err = s.withRetryableTx(ctx, func(tx *sql.Tx) error {
-		var storedOwner, storedJob, oldStart, status string
-		var oldPID int
-		if err := tx.QueryRowContext(ctx, `SELECT owner_id,job_id,process_id,process_start,status FROM capacity_disk_jobs WHERE job_lease_id=?`, id).Scan(&storedOwner, &storedJob, &oldPID, &oldStart, &status); err != nil {
+		var storedOwner, storedJob, oldStart, status, deadlineText string
+		var oldPID, clean int
+		if err := tx.QueryRowContext(ctx, `SELECT owner_id,job_id,process_id,process_start,status,heartbeat_deadline_at,cleanup_verified FROM capacity_disk_jobs WHERE job_lease_id=?`, id).Scan(&storedOwner, &storedJob, &oldPID, &oldStart, &status, &deadlineText, &clean); err != nil {
 			return err
 		}
 		if storedOwner != ownerID || storedJob != jobID {
 			return fmt.Errorf("disk job lease does not match owner and stable job identity")
 		}
-		if status != "active" {
+		if status == "active" {
+			deadline, err := sqliteutil.ParseRequiredTime(deadlineText)
+			if err != nil {
+				return err
+			}
+			if !deadline.After(now) {
+				if _, _, err := settleLapsedDiskLeasesTx(ctx, tx, now); err != nil {
+					return err
+				}
+				status = "reconciled"
+			}
+		}
+		if status == "reconciled" && clean == 0 && !allowLapsed {
+			return ErrDiskLeaseLapsed
+		}
+		if status != "active" && !(allowLapsed && status == "reconciled" && clean == 0) {
 			return fmt.Errorf("disk job %s is not active", id)
 		}
 		if processIdentityMatches(oldPID, oldStart) {
 			return fmt.Errorf("disk job process %d is still running with the recorded identity", oldPID)
 		}
-		res, err := tx.ExecContext(ctx, `UPDATE capacity_disk_jobs SET process_id=?,process_start=?,capability_hash=?,updated_at=?,last_heartbeat_at=?,heartbeat_deadline_at=? WHERE job_lease_id=? AND owner_id=? AND job_id=? AND status='active' AND process_id=? AND process_start=?`, processID, processStart, hex.EncodeToString(capHash[:]), formatTime(now), formatTime(now), formatTime(now.Add(diskReservationTTL)), id, ownerID, jobID, oldPID, oldStart)
+		res, err := tx.ExecContext(ctx, `UPDATE capacity_disk_jobs SET process_id=?,process_start=?,capability_hash=?,updated_at=?,last_heartbeat_at=CASE WHEN status='active' THEN ? ELSE last_heartbeat_at END,heartbeat_deadline_at=CASE WHEN status='active' THEN ? ELSE heartbeat_deadline_at END WHERE job_lease_id=? AND owner_id=? AND job_id=? AND status=? AND process_id=? AND process_start=?`, processID, processStart, hex.EncodeToString(capHash[:]), formatTime(now), formatTime(now), formatTime(now.Add(diskReservationTTL)), id, ownerID, jobID, status, oldPID, oldStart)
 		if err != nil {
 			return err
 		}

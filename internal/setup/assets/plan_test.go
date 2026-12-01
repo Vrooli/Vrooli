@@ -76,9 +76,9 @@ func TestInspectCarriesVerifiedChecksumEvidenceIntoApply(t *testing.T) {
 	}
 }
 
-func TestScenarioToCloudA2PlanPinsExactScope(t *testing.T) {
+func TestComputeManagerA2PlanPinsExactScope(t *testing.T) {
 	root := filepath.Clean(filepath.Join("..", "..", ".."))
-	plan, _, found, err := LoadScenarioPlan(root, "scenario-to-cloud")
+	plan, _, found, err := LoadScenarioPlan(root, "compute-manager")
 	if err != nil || !found {
 		t.Fatalf("LoadScenarioPlan = found %v, err %v", found, err)
 	}
@@ -92,7 +92,7 @@ func TestScenarioToCloudA2PlanPinsExactScope(t *testing.T) {
 
 func TestPlanRejectsWidenedA2Scope(t *testing.T) {
 	root := filepath.Clean(filepath.Join("..", "..", ".."))
-	plan, _, _, err := LoadScenarioPlan(root, "scenario-to-cloud")
+	plan, _, _, err := LoadScenarioPlan(root, "compute-manager")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestPlanRejectsWidenedA2Scope(t *testing.T) {
 
 func TestValidateToolPreviewRequiresExactThreeOwnersAndAptPackages(t *testing.T) {
 	root := filepath.Clean(filepath.Join("..", "..", ".."))
-	plan, _, _, err := LoadScenarioPlan(root, "scenario-to-cloud")
+	plan, _, _, err := LoadScenarioPlan(root, "compute-manager")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,17 +139,17 @@ func TestValidateToolPreviewRequiresExactThreeOwnersAndAptPackages(t *testing.T)
 	}
 }
 
-func TestLoadScenarioPlanDoesNotMutateManifest(t *testing.T) {
+func TestLoadComputeManagerPlanDoesNotMutateCertificationManifest(t *testing.T) {
 	root := filepath.Clean(filepath.Join("..", "..", ".."))
-	planPath := filepath.Join(root, "scenarios", "scenario-to-cloud", ".vrooli", planName)
-	before, err := os.ReadFile(planPath)
+	manifestPath := filepath.Join(root, "scenarios", "scenario-to-cloud", "certification", "lanes", "qemu-images.json")
+	before, err := os.ReadFile(manifestPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, _, err := LoadScenarioPlan(root, "scenario-to-cloud"); err != nil {
+	if _, _, _, err := LoadScenarioPlan(root, "compute-manager"); err != nil {
 		t.Fatal(err)
 	}
-	after, err := os.ReadFile(planPath)
+	after, err := os.ReadFile(manifestPath)
 	if err != nil {
 		t.Fatal(err)
 	}

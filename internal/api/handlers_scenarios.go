@@ -41,11 +41,17 @@ func (a *App) ListScenariosNative(w http.ResponseWriter, r *http.Request) {
 		scenarios = append(scenarios, scenario)
 	}
 	response := map[string]interface{}{
-		"success": true,
-		"data":    scenarios,
+		"success":     true,
+		"observed_at": time.Now().UTC().Format(time.RFC3339Nano),
+		"data":        scenarios,
 	}
 	if len(report.Failures) > 0 {
 		response["discovery_failures"] = report.Failures
+	} else {
+		// A portfolio total is only meaningful when discovery completed. Keep
+		// partial rows available to the inventory UI, but do not let consumers
+		// mistake them for a complete count.
+		response["total_scenarios"] = len(report.Items)
 	}
 	var warnings []map[string]interface{}
 	if healthSnapshot.ZombieStatus != scenarioruntime.HealthStatusHealthy && healthSnapshot.ZombieStatus != maintenance.ProcessHealthNormal {

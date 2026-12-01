@@ -9,29 +9,37 @@ import (
 	engine "github.com/vrooli/vrooli/internal/capacity"
 )
 
-type DiskReserveArgs struct{ RequestFile, LeaseFile string }
-type DiskLeaseArgs struct{ LeaseFile string }
-type DiskExtendArgs struct{ LeaseFile, PathsFile string }
-type DiskCompleteArgs struct {
-	LeaseFile       string
-	CleanupVerified bool
-}
-type DiskListArgs struct{ Active, Observe bool }
-type DiskReservationsArgs struct {
-	Active            bool
-	Owner, Filesystem string
-}
+type (
+	DiskReserveArgs  struct{ RequestFile, LeaseFile string }
+	DiskLeaseArgs    struct{ LeaseFile string }
+	DiskExtendArgs   struct{ LeaseFile, PathsFile string }
+	DiskCompleteArgs struct {
+		LeaseFile       string
+		CleanupVerified bool
+	}
+)
+type (
+	DiskListArgs         struct{ Active, Observe bool }
+	DiskReservationsArgs struct {
+		Active            bool
+		Owner, Filesystem string
+	}
+)
 type DiskReconcileArgs struct {
 	LeaseID                         string
 	ProcessStopped, CleanupVerified bool
+	// Legacy selects a legacy single-path reservation instead of a disk job.
+	Legacy bool
 }
-type DiskObserveArgs struct{ LeaseFile string }
-type DiskSampleArgs struct {
-	LeaseFile, Path                    string
-	DockerContainer, DockerDestination string
-	DockerUpperDir, DockerRootDir      bool
-	Bytes, ExtendPeak                  int64
-}
+type (
+	DiskObserveArgs struct{ LeaseFile string }
+	DiskSampleArgs  struct {
+		LeaseFile, Path                    string
+		DockerContainer, DockerDestination string
+		DockerUpperDir, DockerRootDir      bool
+		Bytes, ExtendPeak                  int64
+	}
+)
 
 func ParseDiskReserveRequest(args []string) (DiskReserveArgs, error) {
 	p, err := parse(CommandDiskReserve, "vrooli capacity disk-reserve", args)
@@ -44,6 +52,7 @@ func ParseDiskReserveRequest(args []string) (DiskReserveArgs, error) {
 	}
 	return out, nil
 }
+
 func ParseDiskLeaseRequest(id CommandID, args []string) (DiskLeaseArgs, error) {
 	p, err := parse(id, "vrooli capacity "+string(id), args)
 	if err != nil {
@@ -55,6 +64,7 @@ func ParseDiskLeaseRequest(id CommandID, args []string) (DiskLeaseArgs, error) {
 	}
 	return out, nil
 }
+
 func ParseDiskExtendRequest(args []string) (DiskExtendArgs, error) {
 	p, err := parse(CommandDiskExtend, "vrooli capacity disk-extend", args)
 	if err != nil {
@@ -66,6 +76,7 @@ func ParseDiskExtendRequest(args []string) (DiskExtendArgs, error) {
 	}
 	return out, nil
 }
+
 func ParseDiskCompleteRequest(args []string) (DiskCompleteArgs, error) {
 	p, err := parse(CommandDiskComplete, "vrooli capacity disk-complete", args)
 	if err != nil {
@@ -77,6 +88,7 @@ func ParseDiskCompleteRequest(args []string) (DiskCompleteArgs, error) {
 	}
 	return out, nil
 }
+
 func ParseDiskListRequest(args []string) (DiskListArgs, error) {
 	p, err := parse(CommandDiskList, "vrooli capacity disk-list", args)
 	if err != nil {
@@ -84,6 +96,7 @@ func ParseDiskListRequest(args []string) (DiskListArgs, error) {
 	}
 	return DiskListArgs{Active: p.HasFlag("--active"), Observe: p.HasFlag("--observe")}, nil
 }
+
 func ParseDiskReservationsRequest(args []string) (DiskReservationsArgs, error) {
 	p, err := parse(CommandDiskReservations, "vrooli capacity disk-reservations", args)
 	if err != nil {
@@ -91,12 +104,13 @@ func ParseDiskReservationsRequest(args []string) (DiskReservationsArgs, error) {
 	}
 	return DiskReservationsArgs{Active: p.HasFlag("--active"), Owner: strings.TrimSpace(p.FlagValue("--owner")), Filesystem: strings.TrimSpace(p.FlagValue("--filesystem"))}, nil
 }
+
 func ParseDiskReconcileRequest(args []string) (DiskReconcileArgs, error) {
 	p, err := parse(CommandDiskReconcile, "vrooli capacity disk-reconcile", args)
 	if err != nil {
 		return DiskReconcileArgs{}, err
 	}
-	out := DiskReconcileArgs{LeaseID: strings.TrimSpace(p.FlagValue("--lease-id")), ProcessStopped: p.HasFlag("--process-stopped"), CleanupVerified: p.HasFlag("--cleanup-verified")}
+	out := DiskReconcileArgs{LeaseID: strings.TrimSpace(p.FlagValue("--lease-id")), ProcessStopped: p.HasFlag("--process-stopped"), CleanupVerified: p.HasFlag("--cleanup-verified"), Legacy: p.HasFlag("--legacy-reservation")}
 	if out.LeaseID == "" || !out.ProcessStopped || !out.CleanupVerified {
 		return out, fmt.Errorf("disk-reconcile requires --lease-id, --process-stopped, and --cleanup-verified")
 	}
@@ -138,6 +152,8 @@ func ParseDiskSampleRequest(args []string) (DiskSampleArgs, error) {
 	return out, nil
 }
 
-type DiskJobRequest = engine.DiskJobRequest
-type DiskJobPath = engine.DiskJobPath
-type DiskJobCredential = capacityapp.DiskJobCredential
+type (
+	DiskJobRequest    = engine.DiskJobRequest
+	DiskJobPath       = engine.DiskJobPath
+	DiskJobCredential = capacityapp.DiskJobCredential
+)

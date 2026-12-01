@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -16,6 +18,11 @@ import (
 // lifecycle proxy, not a target scenario endpoint: target ports continue to
 // be resolved by the host-side Vrooli CLI and its runtime registry.
 const HostLifecycleBaseEnv = "VROOLI_HOST_LIFECYCLE_BASE"
+
+// HostLifecycleSocketEnv is injected by workspace-sandbox for a tracked
+// process. The socket has a fixed in-sandbox path and conveys peer identity
+// through the kernel rather than request fields or shared TCP headers.
+const HostLifecycleSocketEnv = "VROOLI_HOST_LIFECYCLE_SOCKET"
 
 type ScenarioRequest struct {
 	Action               string `json:"action"`
@@ -61,6 +68,15 @@ func InSandbox() bool {
 }
 
 func RunScenario(ctx context.Context, req ScenarioRequest) (ScenarioResponse, error) {
+	if strings.TrimSpace(os.Getenv(HostLifecycleSocketEnv)) != "" {
+		if req.Action != "start" || req.PortName != "" || req.BestEffort || req.CleanStale || req.DemandManaged || req.AcceptCredentialLoss || req.CustomPath != "" {
+			return ScenarioResponse{}, fmt.Errorf("private sandbox lifecycle control accepts only a scenario start intent")
+		}
+		if err := RunDisposableScenarioIntent(ctx, req.Name); err != nil {
+			return ScenarioResponse{}, err
+		}
+		return ScenarioResponse{Success: false, Action: req.Action, Name: req.Name, Error: "start intent was recorded; contained scenario launch remains unavailable"}, fmt.Errorf("contained scenario launch remains unavailable")
+	}
 	baseURL, err := workspaceSandboxBaseURL()
 	if err != nil {
 		return ScenarioResponse{}, err
@@ -95,6 +111,52 @@ func RunScenario(ctx context.Context, req ScenarioRequest) (ScenarioResponse, er
 		return out, fmt.Errorf("%s", msg)
 	}
 	return out, nil
+}
+
+// RunDisposableScenarioIntent records a sandbox-derived, fail-closed start
+// intent. It cannot choose a sandbox, source path, variant or host command.
+func RunDisposableScenarioIntent(ctx context.Context, scenario string) error {
+	socket := strings.TrimSpace(os.Getenv(HostLifecycleSocketEnv))
+	if socket != "/tmp/vrooli-lifecycle-control.sock" {
+		return fmt.Errorf("sandbox lifecycle control socket is unavailable")
+	}
+	return runDisposableScenarioIntentAt(ctx, scenario, socket)
+}
+
+func runDisposableScenarioIntentAt(ctx context.Context, scenario, socket string) error {
+	if !filepath.IsAbs(socket) {
+		return fmt.Errorf("sandbox lifecycle control socket path must be absolute")
+	}
+	payload, err := json.Marshal(struct {
+		Scenario string `json:"scenario"`
+	}{Scenario: scenario})
+	if err != nil {
+		return err
+	}
+	transport := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+	}}
+	defer transport.CloseIdleConnections()
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://lifecycle/v1/disposable-scenario-intents", bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	request.Header.Set("Content-Type", "application/json")
+	response, err := (&http.Client{Transport: transport}).Do(request)
+	if err != nil {
+		return fmt.Errorf("call private workspace-sandbox lifecycle control: %w", err)
+	}
+	defer response.Body.Close()
+	var result struct {
+		Error string `json:"error"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
+		return fmt.Errorf("decode private lifecycle control response: %w", err)
+	}
+	if response.StatusCode != http.StatusServiceUnavailable || !strings.Contains(result.Error, "intent was recorded but no host process was started") {
+		return fmt.Errorf("sandbox lifecycle start remains unavailable: %s", strings.TrimSpace(result.Error))
+	}
+	return nil
 }
 
 // RunCLIRefresh delegates a stale CLI refresh to the host. Protected sandboxes

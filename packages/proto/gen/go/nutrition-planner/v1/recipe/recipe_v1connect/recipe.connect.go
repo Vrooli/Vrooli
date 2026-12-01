@@ -47,6 +47,21 @@ const (
 	// RecipeServiceUpdateRecipeProcedure is the fully-qualified name of the RecipeService's
 	// UpdateRecipe RPC.
 	RecipeServiceUpdateRecipeProcedure = "/vrooli.nutrition_planner.v1.recipe.RecipeService/UpdateRecipe"
+	// RecipeServiceSetRecipeFavoriteProcedure is the fully-qualified name of the RecipeService's
+	// SetRecipeFavorite RPC.
+	RecipeServiceSetRecipeFavoriteProcedure = "/vrooli.nutrition_planner.v1.recipe.RecipeService/SetRecipeFavorite"
+	// RecipeServiceSetRecipeArchivedProcedure is the fully-qualified name of the RecipeService's
+	// SetRecipeArchived RPC.
+	RecipeServiceSetRecipeArchivedProcedure = "/vrooli.nutrition_planner.v1.recipe.RecipeService/SetRecipeArchived"
+	// RecipeServiceForkRecipeDraftProcedure is the fully-qualified name of the RecipeService's
+	// ForkRecipeDraft RPC.
+	RecipeServiceForkRecipeDraftProcedure = "/vrooli.nutrition_planner.v1.recipe.RecipeService/ForkRecipeDraft"
+	// RecipeServiceGetStarterRecipeProcedure is the fully-qualified name of the RecipeService's
+	// GetStarterRecipe RPC.
+	RecipeServiceGetStarterRecipeProcedure = "/vrooli.nutrition_planner.v1.recipe.RecipeService/GetStarterRecipe"
+	// RecipeServiceSaveStarterRecipeProcedure is the fully-qualified name of the RecipeService's
+	// SaveStarterRecipe RPC.
+	RecipeServiceSaveStarterRecipeProcedure = "/vrooli.nutrition_planner.v1.recipe.RecipeService/SaveStarterRecipe"
 )
 
 // RecipeServiceClient is a client for the vrooli.nutrition_planner.v1.recipe.RecipeService service.
@@ -56,6 +71,11 @@ type RecipeServiceClient interface {
 	GetRecipe(context.Context, *connect.Request[recipe.GetRecipeRequest]) (*connect.Response[recipe.GetRecipeResponse], error)
 	GetRecipeRevision(context.Context, *connect.Request[recipe.GetRecipeRevisionRequest]) (*connect.Response[recipe.GetRecipeRevisionResponse], error)
 	UpdateRecipe(context.Context, *connect.Request[recipe.UpdateRecipeRequest]) (*connect.Response[recipe.UpdateRecipeResponse], error)
+	SetRecipeFavorite(context.Context, *connect.Request[recipe.SetRecipeFavoriteRequest]) (*connect.Response[recipe.SetRecipeFavoriteResponse], error)
+	SetRecipeArchived(context.Context, *connect.Request[recipe.SetRecipeArchivedRequest]) (*connect.Response[recipe.SetRecipeArchivedResponse], error)
+	ForkRecipeDraft(context.Context, *connect.Request[recipe.ForkRecipeDraftRequest]) (*connect.Response[recipe.ForkRecipeDraftResponse], error)
+	GetStarterRecipe(context.Context, *connect.Request[recipe.GetStarterRecipeRequest]) (*connect.Response[recipe.GetStarterRecipeResponse], error)
+	SaveStarterRecipe(context.Context, *connect.Request[recipe.SaveStarterRecipeRequest]) (*connect.Response[recipe.SaveStarterRecipeResponse], error)
 }
 
 // NewRecipeServiceClient constructs a client for the
@@ -100,6 +120,38 @@ func NewRecipeServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(recipeServiceMethods.ByName("UpdateRecipe")),
 			connect.WithClientOptions(opts...),
 		),
+		setRecipeFavorite: connect.NewClient[recipe.SetRecipeFavoriteRequest, recipe.SetRecipeFavoriteResponse](
+			httpClient,
+			baseURL+RecipeServiceSetRecipeFavoriteProcedure,
+			connect.WithSchema(recipeServiceMethods.ByName("SetRecipeFavorite")),
+			connect.WithClientOptions(opts...),
+		),
+		setRecipeArchived: connect.NewClient[recipe.SetRecipeArchivedRequest, recipe.SetRecipeArchivedResponse](
+			httpClient,
+			baseURL+RecipeServiceSetRecipeArchivedProcedure,
+			connect.WithSchema(recipeServiceMethods.ByName("SetRecipeArchived")),
+			connect.WithClientOptions(opts...),
+		),
+		forkRecipeDraft: connect.NewClient[recipe.ForkRecipeDraftRequest, recipe.ForkRecipeDraftResponse](
+			httpClient,
+			baseURL+RecipeServiceForkRecipeDraftProcedure,
+			connect.WithSchema(recipeServiceMethods.ByName("ForkRecipeDraft")),
+			connect.WithClientOptions(opts...),
+		),
+		getStarterRecipe: connect.NewClient[recipe.GetStarterRecipeRequest, recipe.GetStarterRecipeResponse](
+			httpClient,
+			baseURL+RecipeServiceGetStarterRecipeProcedure,
+			connect.WithSchema(recipeServiceMethods.ByName("GetStarterRecipe")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		saveStarterRecipe: connect.NewClient[recipe.SaveStarterRecipeRequest, recipe.SaveStarterRecipeResponse](
+			httpClient,
+			baseURL+RecipeServiceSaveStarterRecipeProcedure,
+			connect.WithSchema(recipeServiceMethods.ByName("SaveStarterRecipe")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -110,6 +162,11 @@ type recipeServiceClient struct {
 	getRecipe         *connect.Client[recipe.GetRecipeRequest, recipe.GetRecipeResponse]
 	getRecipeRevision *connect.Client[recipe.GetRecipeRevisionRequest, recipe.GetRecipeRevisionResponse]
 	updateRecipe      *connect.Client[recipe.UpdateRecipeRequest, recipe.UpdateRecipeResponse]
+	setRecipeFavorite *connect.Client[recipe.SetRecipeFavoriteRequest, recipe.SetRecipeFavoriteResponse]
+	setRecipeArchived *connect.Client[recipe.SetRecipeArchivedRequest, recipe.SetRecipeArchivedResponse]
+	forkRecipeDraft   *connect.Client[recipe.ForkRecipeDraftRequest, recipe.ForkRecipeDraftResponse]
+	getStarterRecipe  *connect.Client[recipe.GetStarterRecipeRequest, recipe.GetStarterRecipeResponse]
+	saveStarterRecipe *connect.Client[recipe.SaveStarterRecipeRequest, recipe.SaveStarterRecipeResponse]
 }
 
 // ListRecipes calls vrooli.nutrition_planner.v1.recipe.RecipeService.ListRecipes.
@@ -137,6 +194,31 @@ func (c *recipeServiceClient) UpdateRecipe(ctx context.Context, req *connect.Req
 	return c.updateRecipe.CallUnary(ctx, req)
 }
 
+// SetRecipeFavorite calls vrooli.nutrition_planner.v1.recipe.RecipeService.SetRecipeFavorite.
+func (c *recipeServiceClient) SetRecipeFavorite(ctx context.Context, req *connect.Request[recipe.SetRecipeFavoriteRequest]) (*connect.Response[recipe.SetRecipeFavoriteResponse], error) {
+	return c.setRecipeFavorite.CallUnary(ctx, req)
+}
+
+// SetRecipeArchived calls vrooli.nutrition_planner.v1.recipe.RecipeService.SetRecipeArchived.
+func (c *recipeServiceClient) SetRecipeArchived(ctx context.Context, req *connect.Request[recipe.SetRecipeArchivedRequest]) (*connect.Response[recipe.SetRecipeArchivedResponse], error) {
+	return c.setRecipeArchived.CallUnary(ctx, req)
+}
+
+// ForkRecipeDraft calls vrooli.nutrition_planner.v1.recipe.RecipeService.ForkRecipeDraft.
+func (c *recipeServiceClient) ForkRecipeDraft(ctx context.Context, req *connect.Request[recipe.ForkRecipeDraftRequest]) (*connect.Response[recipe.ForkRecipeDraftResponse], error) {
+	return c.forkRecipeDraft.CallUnary(ctx, req)
+}
+
+// GetStarterRecipe calls vrooli.nutrition_planner.v1.recipe.RecipeService.GetStarterRecipe.
+func (c *recipeServiceClient) GetStarterRecipe(ctx context.Context, req *connect.Request[recipe.GetStarterRecipeRequest]) (*connect.Response[recipe.GetStarterRecipeResponse], error) {
+	return c.getStarterRecipe.CallUnary(ctx, req)
+}
+
+// SaveStarterRecipe calls vrooli.nutrition_planner.v1.recipe.RecipeService.SaveStarterRecipe.
+func (c *recipeServiceClient) SaveStarterRecipe(ctx context.Context, req *connect.Request[recipe.SaveStarterRecipeRequest]) (*connect.Response[recipe.SaveStarterRecipeResponse], error) {
+	return c.saveStarterRecipe.CallUnary(ctx, req)
+}
+
 // RecipeServiceHandler is an implementation of the vrooli.nutrition_planner.v1.recipe.RecipeService
 // service.
 type RecipeServiceHandler interface {
@@ -145,6 +227,11 @@ type RecipeServiceHandler interface {
 	GetRecipe(context.Context, *connect.Request[recipe.GetRecipeRequest]) (*connect.Response[recipe.GetRecipeResponse], error)
 	GetRecipeRevision(context.Context, *connect.Request[recipe.GetRecipeRevisionRequest]) (*connect.Response[recipe.GetRecipeRevisionResponse], error)
 	UpdateRecipe(context.Context, *connect.Request[recipe.UpdateRecipeRequest]) (*connect.Response[recipe.UpdateRecipeResponse], error)
+	SetRecipeFavorite(context.Context, *connect.Request[recipe.SetRecipeFavoriteRequest]) (*connect.Response[recipe.SetRecipeFavoriteResponse], error)
+	SetRecipeArchived(context.Context, *connect.Request[recipe.SetRecipeArchivedRequest]) (*connect.Response[recipe.SetRecipeArchivedResponse], error)
+	ForkRecipeDraft(context.Context, *connect.Request[recipe.ForkRecipeDraftRequest]) (*connect.Response[recipe.ForkRecipeDraftResponse], error)
+	GetStarterRecipe(context.Context, *connect.Request[recipe.GetStarterRecipeRequest]) (*connect.Response[recipe.GetStarterRecipeResponse], error)
+	SaveStarterRecipe(context.Context, *connect.Request[recipe.SaveStarterRecipeRequest]) (*connect.Response[recipe.SaveStarterRecipeResponse], error)
 }
 
 // NewRecipeServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -184,6 +271,38 @@ func NewRecipeServiceHandler(svc RecipeServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(recipeServiceMethods.ByName("UpdateRecipe")),
 		connect.WithHandlerOptions(opts...),
 	)
+	recipeServiceSetRecipeFavoriteHandler := connect.NewUnaryHandler(
+		RecipeServiceSetRecipeFavoriteProcedure,
+		svc.SetRecipeFavorite,
+		connect.WithSchema(recipeServiceMethods.ByName("SetRecipeFavorite")),
+		connect.WithHandlerOptions(opts...),
+	)
+	recipeServiceSetRecipeArchivedHandler := connect.NewUnaryHandler(
+		RecipeServiceSetRecipeArchivedProcedure,
+		svc.SetRecipeArchived,
+		connect.WithSchema(recipeServiceMethods.ByName("SetRecipeArchived")),
+		connect.WithHandlerOptions(opts...),
+	)
+	recipeServiceForkRecipeDraftHandler := connect.NewUnaryHandler(
+		RecipeServiceForkRecipeDraftProcedure,
+		svc.ForkRecipeDraft,
+		connect.WithSchema(recipeServiceMethods.ByName("ForkRecipeDraft")),
+		connect.WithHandlerOptions(opts...),
+	)
+	recipeServiceGetStarterRecipeHandler := connect.NewUnaryHandler(
+		RecipeServiceGetStarterRecipeProcedure,
+		svc.GetStarterRecipe,
+		connect.WithSchema(recipeServiceMethods.ByName("GetStarterRecipe")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	recipeServiceSaveStarterRecipeHandler := connect.NewUnaryHandler(
+		RecipeServiceSaveStarterRecipeProcedure,
+		svc.SaveStarterRecipe,
+		connect.WithSchema(recipeServiceMethods.ByName("SaveStarterRecipe")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.nutrition_planner.v1.recipe.RecipeService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case RecipeServiceListRecipesProcedure:
@@ -196,6 +315,16 @@ func NewRecipeServiceHandler(svc RecipeServiceHandler, opts ...connect.HandlerOp
 			recipeServiceGetRecipeRevisionHandler.ServeHTTP(w, r)
 		case RecipeServiceUpdateRecipeProcedure:
 			recipeServiceUpdateRecipeHandler.ServeHTTP(w, r)
+		case RecipeServiceSetRecipeFavoriteProcedure:
+			recipeServiceSetRecipeFavoriteHandler.ServeHTTP(w, r)
+		case RecipeServiceSetRecipeArchivedProcedure:
+			recipeServiceSetRecipeArchivedHandler.ServeHTTP(w, r)
+		case RecipeServiceForkRecipeDraftProcedure:
+			recipeServiceForkRecipeDraftHandler.ServeHTTP(w, r)
+		case RecipeServiceGetStarterRecipeProcedure:
+			recipeServiceGetStarterRecipeHandler.ServeHTTP(w, r)
+		case RecipeServiceSaveStarterRecipeProcedure:
+			recipeServiceSaveStarterRecipeHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -223,4 +352,24 @@ func (UnimplementedRecipeServiceHandler) GetRecipeRevision(context.Context, *con
 
 func (UnimplementedRecipeServiceHandler) UpdateRecipe(context.Context, *connect.Request[recipe.UpdateRecipeRequest]) (*connect.Response[recipe.UpdateRecipeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.recipe.RecipeService.UpdateRecipe is not implemented"))
+}
+
+func (UnimplementedRecipeServiceHandler) SetRecipeFavorite(context.Context, *connect.Request[recipe.SetRecipeFavoriteRequest]) (*connect.Response[recipe.SetRecipeFavoriteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.recipe.RecipeService.SetRecipeFavorite is not implemented"))
+}
+
+func (UnimplementedRecipeServiceHandler) SetRecipeArchived(context.Context, *connect.Request[recipe.SetRecipeArchivedRequest]) (*connect.Response[recipe.SetRecipeArchivedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.recipe.RecipeService.SetRecipeArchived is not implemented"))
+}
+
+func (UnimplementedRecipeServiceHandler) ForkRecipeDraft(context.Context, *connect.Request[recipe.ForkRecipeDraftRequest]) (*connect.Response[recipe.ForkRecipeDraftResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.recipe.RecipeService.ForkRecipeDraft is not implemented"))
+}
+
+func (UnimplementedRecipeServiceHandler) GetStarterRecipe(context.Context, *connect.Request[recipe.GetStarterRecipeRequest]) (*connect.Response[recipe.GetStarterRecipeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.recipe.RecipeService.GetStarterRecipe is not implemented"))
+}
+
+func (UnimplementedRecipeServiceHandler) SaveStarterRecipe(context.Context, *connect.Request[recipe.SaveStarterRecipeRequest]) (*connect.Response[recipe.SaveStarterRecipeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.recipe.RecipeService.SaveStarterRecipe is not implemented"))
 }

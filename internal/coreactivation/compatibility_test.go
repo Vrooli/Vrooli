@@ -97,7 +97,7 @@ func TestStateContractRefusalExplanationNamesWhyItCannotCompare(t *testing.T) {
 		&cliv1.CliVersion{BuildIdentity: strings.Repeat("d", 64), RuntimeHomeContractSha256: strings.Repeat("b", 64), PersistentStateContractSha256: strings.Repeat("e", 64)})
 	missing := filepath.Join(t.TempDir(), "vrooli")
 	explained := ExplainRollbackRefusal(context.Background(), refusal, missing, missing)
-	if !errors.Is(explained, ErrStateContractChanged) || !strings.Contains(explained.Error(), "serving cccccccccccc, candidate eeeeeeeeeeee") || !strings.Contains(explained.Error(), "\n  - the candidate does not report a per-owner state manifest") {
+	if !errors.Is(explained, ErrStateContractChanged) || !strings.Contains(explained.Error(), "\n  - the two images report different state formats but neither explains the difference") {
 		t.Fatalf("explanation = %v", explained)
 	}
 	other := fmt.Errorf("%w: unrelated", ErrConflict)

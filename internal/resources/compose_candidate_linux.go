@@ -1,10 +1,11 @@
 package resources
 
 import (
-	"golang.org/x/sys/unix"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"golang.org/x/sys/unix"
 )
 
 func publishComposeCandidate(stage, destination string) error {

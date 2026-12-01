@@ -39,6 +39,9 @@ const (
 	// CookingServiceGetSessionProcedure is the fully-qualified name of the CookingService's GetSession
 	// RPC.
 	CookingServiceGetSessionProcedure = "/vrooli.nutrition_planner.v1.cooking.CookingService/GetSession"
+	// CookingServiceSyncTimersProcedure is the fully-qualified name of the CookingService's SyncTimers
+	// RPC.
+	CookingServiceSyncTimersProcedure = "/vrooli.nutrition_planner.v1.cooking.CookingService/SyncTimers"
 	// CookingServiceListSessionsProcedure is the fully-qualified name of the CookingService's
 	// ListSessions RPC.
 	CookingServiceListSessionsProcedure = "/vrooli.nutrition_planner.v1.cooking.CookingService/ListSessions"
@@ -52,6 +55,7 @@ const (
 type CookingServiceClient interface {
 	StartSession(context.Context, *connect.Request[cooking.StartSessionRequest]) (*connect.Response[cooking.SessionResponse], error)
 	GetSession(context.Context, *connect.Request[cooking.GetSessionRequest]) (*connect.Response[cooking.SessionResponse], error)
+	SyncTimers(context.Context, *connect.Request[cooking.GetSessionRequest]) (*connect.Response[cooking.SessionResponse], error)
 	ListSessions(context.Context, *connect.Request[cooking.ListSessionsRequest]) (*connect.Response[cooking.ListSessionsResponse], error)
 	SaveSession(context.Context, *connect.Request[cooking.SaveSessionRequest]) (*connect.Response[cooking.SessionResponse], error)
 }
@@ -80,6 +84,12 @@ func NewCookingServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(cookingServiceMethods.ByName("GetSession")),
 			connect.WithClientOptions(opts...),
 		),
+		syncTimers: connect.NewClient[cooking.GetSessionRequest, cooking.SessionResponse](
+			httpClient,
+			baseURL+CookingServiceSyncTimersProcedure,
+			connect.WithSchema(cookingServiceMethods.ByName("SyncTimers")),
+			connect.WithClientOptions(opts...),
+		),
 		listSessions: connect.NewClient[cooking.ListSessionsRequest, cooking.ListSessionsResponse](
 			httpClient,
 			baseURL+CookingServiceListSessionsProcedure,
@@ -99,6 +109,7 @@ func NewCookingServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 type cookingServiceClient struct {
 	startSession *connect.Client[cooking.StartSessionRequest, cooking.SessionResponse]
 	getSession   *connect.Client[cooking.GetSessionRequest, cooking.SessionResponse]
+	syncTimers   *connect.Client[cooking.GetSessionRequest, cooking.SessionResponse]
 	listSessions *connect.Client[cooking.ListSessionsRequest, cooking.ListSessionsResponse]
 	saveSession  *connect.Client[cooking.SaveSessionRequest, cooking.SessionResponse]
 }
@@ -111,6 +122,11 @@ func (c *cookingServiceClient) StartSession(ctx context.Context, req *connect.Re
 // GetSession calls vrooli.nutrition_planner.v1.cooking.CookingService.GetSession.
 func (c *cookingServiceClient) GetSession(ctx context.Context, req *connect.Request[cooking.GetSessionRequest]) (*connect.Response[cooking.SessionResponse], error) {
 	return c.getSession.CallUnary(ctx, req)
+}
+
+// SyncTimers calls vrooli.nutrition_planner.v1.cooking.CookingService.SyncTimers.
+func (c *cookingServiceClient) SyncTimers(ctx context.Context, req *connect.Request[cooking.GetSessionRequest]) (*connect.Response[cooking.SessionResponse], error) {
+	return c.syncTimers.CallUnary(ctx, req)
 }
 
 // ListSessions calls vrooli.nutrition_planner.v1.cooking.CookingService.ListSessions.
@@ -128,6 +144,7 @@ func (c *cookingServiceClient) SaveSession(ctx context.Context, req *connect.Req
 type CookingServiceHandler interface {
 	StartSession(context.Context, *connect.Request[cooking.StartSessionRequest]) (*connect.Response[cooking.SessionResponse], error)
 	GetSession(context.Context, *connect.Request[cooking.GetSessionRequest]) (*connect.Response[cooking.SessionResponse], error)
+	SyncTimers(context.Context, *connect.Request[cooking.GetSessionRequest]) (*connect.Response[cooking.SessionResponse], error)
 	ListSessions(context.Context, *connect.Request[cooking.ListSessionsRequest]) (*connect.Response[cooking.ListSessionsResponse], error)
 	SaveSession(context.Context, *connect.Request[cooking.SaveSessionRequest]) (*connect.Response[cooking.SessionResponse], error)
 }
@@ -151,6 +168,12 @@ func NewCookingServiceHandler(svc CookingServiceHandler, opts ...connect.Handler
 		connect.WithSchema(cookingServiceMethods.ByName("GetSession")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cookingServiceSyncTimersHandler := connect.NewUnaryHandler(
+		CookingServiceSyncTimersProcedure,
+		svc.SyncTimers,
+		connect.WithSchema(cookingServiceMethods.ByName("SyncTimers")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cookingServiceListSessionsHandler := connect.NewUnaryHandler(
 		CookingServiceListSessionsProcedure,
 		svc.ListSessions,
@@ -169,6 +192,8 @@ func NewCookingServiceHandler(svc CookingServiceHandler, opts ...connect.Handler
 			cookingServiceStartSessionHandler.ServeHTTP(w, r)
 		case CookingServiceGetSessionProcedure:
 			cookingServiceGetSessionHandler.ServeHTTP(w, r)
+		case CookingServiceSyncTimersProcedure:
+			cookingServiceSyncTimersHandler.ServeHTTP(w, r)
 		case CookingServiceListSessionsProcedure:
 			cookingServiceListSessionsHandler.ServeHTTP(w, r)
 		case CookingServiceSaveSessionProcedure:
@@ -188,6 +213,10 @@ func (UnimplementedCookingServiceHandler) StartSession(context.Context, *connect
 
 func (UnimplementedCookingServiceHandler) GetSession(context.Context, *connect.Request[cooking.GetSessionRequest]) (*connect.Response[cooking.SessionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.cooking.CookingService.GetSession is not implemented"))
+}
+
+func (UnimplementedCookingServiceHandler) SyncTimers(context.Context, *connect.Request[cooking.GetSessionRequest]) (*connect.Response[cooking.SessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.cooking.CookingService.SyncTimers is not implemented"))
 }
 
 func (UnimplementedCookingServiceHandler) ListSessions(context.Context, *connect.Request[cooking.ListSessionsRequest]) (*connect.Response[cooking.ListSessionsResponse], error) {

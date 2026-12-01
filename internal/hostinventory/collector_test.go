@@ -559,13 +559,15 @@ func TestParseNvidiaGPUCSVSkipsMalformedRows(t *testing.T) {
 func TestDarwinCollectionNeverInventsGPUFromSystemMemory(t *testing.T) {
 	for _, entry := range []string{"inventory", "gpu"} {
 		t.Run(entry, func(t *testing.T) {
-			collector := Collector{GOOS: "darwin", GOARCH: "arm64", Files: fakeFileReader{},
+			collector := Collector{
+				GOOS: "darwin", GOARCH: "arm64", Files: fakeFileReader{},
 				Commands: &shelltest.Fake{Paths: map[string]string{"system_profiler": "/usr/sbin/system_profiler"}, Outputs: map[string][]byte{
 					"sysctl -n hw.memsize":               []byte("34359738368\n"),
 					"system_profiler SPDisplaysDataType": []byte("Chipset Model: Apple M3 Pro\nMetal Support: Metal 3\n"),
 				}}, NativeDevices: func(context.Context, CommandRunner) NativeDeviceObservation {
 					return NativeDeviceObservation{Mechanism: "IORegistry", ProbeStatus: map[string]IntegrityProbeState{"devices": IntegrityProbeFailed}, ProbeErrors: map[string]string{"devices": "fixture probe unavailable"}}
-				}}
+				},
+			}
 			var snapshot Snapshot
 			var err error
 			if entry == "gpu" {

@@ -44,6 +44,7 @@ func evaluateKernelCertificate(ctx context.Context, cert *x509.Certificate) Kern
 		search: unix.KeyctlSearch, verify: kernelVerifyRSASHA256,
 	})
 }
+
 func evaluateKernelCertificateWith(ctx context.Context, cert *x509.Certificate, ops kernelTrustOps) KernelTrustEvidence {
 	r := KernelTrustEvidence{CertificateSHA256: digest(cert.Raw), State: "unverified"}
 	if err := ctx.Err(); err != nil {
@@ -141,6 +142,7 @@ func evaluateKernelCertificateWith(ctx context.Context, cert *x509.Certificate, 
 	}
 	return r
 }
+
 func trustedRingSerials(list string) (map[string]int, error) {
 	out := map[string]int{}
 	for _, line := range strings.Split(list, "\n") {
@@ -200,7 +202,7 @@ func kernelCertificateID(cert *x509.Certificate) (string, error) {
 		return "", e
 	}
 	if field.Class == 2 && field.Tag == 0 {
-		rest, e = asn1.Unmarshal(rest, &field)
+		_, e = asn1.Unmarshal(rest, &field)
 		if e != nil {
 			return "", e
 		}

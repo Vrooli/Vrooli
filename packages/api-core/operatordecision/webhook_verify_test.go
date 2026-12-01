@@ -343,3 +343,36 @@ func TestAContextRequestIsAnsweredWithTheHubsCorrelationNotTheBodys(t *testing.T
 		t.Fatalf("the producer must act on the Hub's record: %+v", got)
 	}
 }
+
+// An expired resolution delivered after the operator's late answer replaced it is
+// stale, not forged: it is acknowledged without effect and never reported, and
+// the answered resolution that follows applies as usual.
+func TestAnExpiryALateAnswerReplacedIsAcknowledgedWithoutEffect(t *testing.T) {
+	late := answeredGrant()
+	late.Late = true
+	f := newVerifyFixture(t, late)
+	var refusals []Refusal
+	f.webhook.cfg.OnRefused = func(_ context.Context, refusal Refusal) { refusals = append(refusals, refusal) }
+
+	expired := claimOf(late)
+	expired["state"], expired["answer"], expired["answered_by"] = StateExpired, "", ""
+	rec := f.post(AskResolvedEventType, expired)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "superseded by a late answer") {
+		t.Fatalf("a superseded expiry is acknowledged: %d %s", rec.Code, rec.Body.String())
+	}
+	if len(f.applied) != 0 || len(refusals) != 0 || len(f.webhook.Stats().Refused) != 0 {
+		t.Fatalf("a superseded expiry applies and reports nothing: applied=%v refusals=%v stats=%+v", f.applied, refusals, f.webhook.Stats())
+	}
+
+	rec = f.post(AskResolvedEventType, claimOf(late))
+	if rec.Code != http.StatusOK || len(f.applied) != 1 || !f.applied[0].Late || f.applied[0].Answer != "approve" {
+		t.Fatalf("the late answer itself applies: %d %v", rec.Code, f.applied)
+	}
+
+	// An expiry claim that names another request is still a mismatch.
+	forged := claimOf(late)
+	forged["state"], forged["requester_ref"] = StateExpired, "evt-other"
+	if rec := f.post(AskResolvedEventType, forged); rec.Code != http.StatusConflict {
+		t.Fatalf("an expiry for another request is refused: %d", rec.Code)
+	}
+}

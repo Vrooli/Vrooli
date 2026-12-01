@@ -75,6 +75,17 @@ func TestResidencyCLIHandlerCallsGenerationBoundOwnerAPI(t *testing.T) {
 	if record.ClaimID != claim.ClaimID || record.ClaimGeneration != claim.Generation || record.Transition.Model.Name != "ggml-medium.bin" {
 		t.Fatalf("record lost exact claim/model identity: %+v", record)
 	}
+	stdout.Reset()
+	if err := handlers[string(capacitycli.CommandResidency)]("test", []string{"open", "--owner", "whisper"}); err != nil {
+		t.Fatalf("capacity residency open: %v", err)
+	}
+	var open engine.ResidencyTransitionRecord
+	if err := json.Unmarshal(stdout.Bytes(), &open); err != nil {
+		t.Fatalf("decode open residency output: %v", err)
+	}
+	if open.Transition.ID != request.Transition.ID || open.ClaimID != claim.ClaimID || open.Revision != record.Revision {
+		t.Fatalf("open lookup did not return exact unresolved transition: %+v", open)
+	}
 	unknownAt := time.Now().UTC()
 	request.Revision = record.Revision
 	request.CurrentClaimGeneration = claim.Generation

@@ -115,6 +115,12 @@ func (c *remediationReachCheck) Run(_ context.Context) checks.Result {
 		if healable, ok := check.(checks.HealableCheck); ok {
 			actions[result.CheckID] = len(healable.RecoveryActions(&result))
 		}
+		// A decision-only check has a path to a person even though it registers
+		// no scripted action; counting it as unreachable would send someone to
+		// add a reboot command where a grant belongs.
+		if decision, ok := check.(checks.OperatorDecisionCheck); ok && decision.HasOperatorDecisionPath() {
+			actions[result.CheckID]++
+		}
 	}
 	return EvaluateRemediationReach(findings, actions)
 }

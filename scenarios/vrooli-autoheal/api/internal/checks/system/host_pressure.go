@@ -85,6 +85,9 @@ func (c *HostPressureCheck) Category() checks.Category  { return checks.Category
 func (c *HostPressureCheck) IntervalSeconds() int       { return 30 }
 func (c *HostPressureCheck) Platforms() []platform.Type { return nil }
 
+// pressureUnmanagedTop bounds the named unmanaged processes one reading shows.
+const pressureUnmanagedTop = 8
+
 func (c *HostPressureCheck) Run(ctx context.Context) checks.Result {
 	s := c.collect(ctx)
 	result := checks.Result{CheckID: c.ID(), Details: map[string]interface{}{}}
@@ -138,6 +141,32 @@ func (c *HostPressureCheck) Run(ctx context.Context) checks.Result {
 		strandedBytes += process.Swapped
 	}
 	result.Details["stranded_memory_mb"] = float64(strandedBytes) / (1024 * 1024)
+	// Where the stranded tail lives decides who can act: a contained slice is
+	// bounded already and needs reaping, while a slice with no ceiling needs its
+	// owner. Reporting only the total sent operators to the wrong layer.
+	bySlice := hostpressure.StrandedBySlice(s.Processes, 2)
+	if len(bySlice) > 0 {
+		result.Details["stranded_by_slice"] = bySlice
+		var unmanaged uint64
+		for _, group := range bySlice {
+			if !group.Managed && group.Slice != "(unknown)" {
+				unmanaged += group.Swapped
+			}
+		}
+		result.Details["stranded_outside_containment_mb"] = float64(unmanaged) / (1024 * 1024)
+		// Names, because the operator's next move is per process (adopt into a
+		// session, close the app, or accept it), and a total cannot be triaged.
+		triage := make([]map[string]interface{}, 0, pressureUnmanagedTop)
+		for _, p := range hostpressure.StrandedOutsideContainment(s.Processes, 2, pressureUnmanagedTop) {
+			triage = append(triage, map[string]interface{}{
+				"pid": p.PID, "name": p.Name, "scope": p.Scope,
+				"swapped_mb": float64(p.Swapped) / (1024 * 1024),
+			})
+		}
+		if len(triage) > 0 {
+			result.Details["stranded_unmanaged"] = triage
+		}
+	}
 	if s.SwapUsed.State == hostpressure.Read {
 		readable++
 		strandedMB := float64(strandedBytes) / (1024 * 1024)

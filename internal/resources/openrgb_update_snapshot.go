@@ -46,12 +46,14 @@ func (r openRGBFrozenUpdateRole) structuralBinding(contract ManagedUpdateContrac
 	}
 	return b, nil
 }
+
 func (r openRGBFrozenUpdateRole) binding(contract ManagedUpdateContract) (openRGBExecPolicy, error) {
 	if r.ContractDigest != contract.Digest || len(r.Catalog) == 0 || len(r.Catalog) > managedUpdateConfigMaxBytes {
 		return openRGBExecPolicy{}, errors.New("OpenRGB frozen role catalog or contract identity is invalid")
 	}
 	return r.record().freezeExecPolicy(contract.Artifact.SHA256, r.Catalog, contract.ConfigBytes)
 }
+
 func openRGBFrozenUpdateRoleFor(u ManagedServiceUpdate, contract ManagedUpdateContract) (openRGBFrozenUpdateRole, error) {
 	if u.Resource != openRGBResourceName || u.OpenRGBPolicies == nil {
 		return openRGBFrozenUpdateRole{}, errors.New("OpenRGB update has no frozen role policy and detector catalog")
@@ -66,6 +68,7 @@ func openRGBFrozenUpdateRoleFor(u ManagedServiceUpdate, contract ManagedUpdateCo
 	}
 	return openRGBFrozenUpdateRole{}, errors.New("OpenRGB contract is outside the frozen role policies")
 }
+
 func (c *Controller) loadOpenRGBFrozenUpdateRolePolicy(ctx context.Context, u ManagedServiceUpdate, contract ManagedUpdateContract) (openRGBUpdateRolePolicy, error) {
 	if _, err := c.verifyOpenRGBRoleArtifact(ctx, contract.Artifact); err != nil {
 		return openRGBUpdateRolePolicy{}, err
@@ -85,6 +88,7 @@ func (c *Controller) loadOpenRGBFrozenUpdateRolePolicy(ctx context.Context, u Ma
 	}
 	return openRGBUpdateRolePolicy{binding: b, policy: r.Policy, nativePolicy: r.NativePolicy}, nil
 }
+
 func (c *Controller) openRGBFrozenExecRole(ctx context.Context, fence managedUpdateExecFence, contract ManagedUpdateContract) (openRGBFrozenUpdateRole, error) {
 	if err := ctx.Err(); err != nil {
 		return openRGBFrozenUpdateRole{}, err
@@ -113,6 +117,7 @@ func (c *Controller) openRGBFrozenExecRole(ctx context.Context, fence managedUpd
 	}
 	return openRGBFrozenUpdateRole{}, ErrManagedUpdateNotFound
 }
+
 func validateOpenRGBUpdateSnapshot(u ManagedServiceUpdate) error {
 	if u.OpenRGBPolicies == nil {
 		return nil
@@ -141,6 +146,7 @@ func validateOpenRGBUpdateSnapshot(u ManagedServiceUpdate) error {
 	}
 	return nil
 }
+
 func (c *Controller) freezeOpenRGBUpdateSnapshot(ctx context.Context, u ManagedServiceUpdate) (*openRGBManagedUpdatePolicies, error) {
 	old, err := c.openRGBFrozenOriginalRole(ctx, u.Original)
 	if err != nil {
@@ -260,6 +266,7 @@ func (c *Controller) openRGBUpdateTargetCatalog(u ManagedServiceUpdate) ([]byte,
 	}
 	return readManagedUpdateConfigFile(filepath.Join(c.Root, "resources", openRGBResourceName), u.Target.ConfigFile)
 }
+
 func (c *Controller) mergeOpenRGBUpdateTarget(ctx context.Context, target ManagedUpdateContract, source managedUpdateAdmissionSource, rollbackOf string) (ManagedUpdateContract, error) {
 	u := ManagedServiceUpdate{Resource: openRGBResourceName, Original: source.Process, Target: target, RollbackOf: rollbackOf}
 	old, err := c.openRGBFrozenOriginalRole(ctx, source.Process)

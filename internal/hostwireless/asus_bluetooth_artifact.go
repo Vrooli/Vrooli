@@ -73,10 +73,10 @@ func publishBluetoothFirmware(ctx context.Context, r BluetoothFirmwareQualificat
 	if len(payload) != bluetoothFirmwareSize || digest(payload) != bluetoothFirmwareSHA {
 		return r, errors.New("local firmware publication payload differs from its pin")
 	}
-	if err := os.WriteFile(filepath.Join(work, bluetoothFirmwareName), payload, 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(work, bluetoothFirmwareName), payload, 0o600); err != nil {
 		return r, err
 	}
-	if err := os.WriteFile(filepath.Join(work, "receipt.json"), receipt, 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(work, "receipt.json"), receipt, 0o600); err != nil {
 		return r, err
 	}
 	if err := ctx.Err(); err != nil {

@@ -4,6 +4,8 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { ProposalTrailer } from "../shared/trailers_pb";
+import { file_git_control_tower_v1_shared_trailers } from "../shared/trailers_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file git-control-tower/v1/proposals/proposals.proto.
  */
 export const file_git_control_tower_v1_proposals_proposals: GenFile = /*@__PURE__*/
-  fileDesc("Ci5naXQtY29udHJvbC10b3dlci92MS9wcm9wb3NhbHMvcHJvcG9zYWxzLnByb3RvEiV2cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzIkgKBUFjdG9yEg8KB3N1YmplY3QYASABKAkSDAoEa2luZBgCIAEoCRIQCgh2ZXJpZmllZBgDIAEoCBIOCgZydW5faWQYBCABKAkigQEKDFByb3Bvc2FsV29yaxISCgplZmZvcnRfcmVmGAEgASgJEhcKD2VmZm9ydF9yZXZpc2lvbhgCIAEoCRINCgVlcG9jaBgDIAEoCRIPCgdydW5faWRzGAQgAygJEg0KBXBsYW5zGAUgAygJEhUKDWZvbGRlZF9lcG9jaHMYBiADKAkiygEKDFByb3Bvc2FsRm9sZBIKCgJpZBgBIAEoCRINCgVlcG9jaBgCIAEoCRIPCgdzdWJqZWN0GAMgASgJEg4KBnJlYXNvbhgEIAEoCRINCgVwYXRocxgFIAMoCRIQCghyZXZpc2lvbhgGIAEoBRISCgplZmZvcnRfcmVmGAcgASgJEkkKCGV2aWRlbmNlGAggASgLMjcudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbEV2aWRlbmNlIqgBCg9Qcm9wb3NhbFRyYWlsZXISCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJEgwKBGtpbmQYAyABKAkSTAoKcmVzb2x1dGlvbhgEIAEoDjI4LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuVHJhaWxlclJlc29sdXRpb24SDgoGZGV0YWlsGAUgASgJEg0KBWtub3duGAYgASgIIpEBCgxUcmFpbGVySXNzdWUSDQoFaW5kZXgYASABKAUSCwoDa2V5GAIgASgJEgwKBGNvZGUYAyABKAkSDwoHbWVzc2FnZRgEIAEoCRJGCghzZXZlcml0eRgFIAEoDjI0LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuSXNzdWVTZXZlcml0eSKlAQoPUHJvcG9zYWxNZXNzYWdlEg8KB3N1YmplY3QYASABKAkSDAoEYm9keRgCIAEoCRJICgh0cmFpbGVycxgDIAMoCzI2LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuUHJvcG9zYWxUcmFpbGVyEhAKCHJlbmRlcmVkGAQgASgJEhcKD29wZXJhdG9yX2VkaXRlZBgFIAEoCCIsCgxQcm9wb3NhbEZsYWcSDAoEY29kZRgBIAEoCRIOCgZkZXRhaWwYAiABKAkiyAIKDFByb3Bvc2FsRmlsZRIMCgRwYXRoGAEgASgJEkMKBGtpbmQYAiABKA4yNS52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLkZpbGVDaGFuZ2VLaW5kEg4KBnNoYTI1NhgDIAEoCRIPCgdibG9iX2lkGAQgASgJEg8KB2RlbGV0ZWQYBSABKAgSDgoGc291cmNlGAYgASgJEkIKBWZsYWdzGAcgAygLMjMudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbEZsYWcSFwoPY3VycmVudF9ibG9iX2lkGAggASgJEg8KB2RyaWZ0ZWQYCSABKAgSDAoEbW9kZRgKIAEoCRIRCgliYXNlX21vZGUYCyABKAkSFAoMYmFzZV9ibG9iX2lkGAwgASgJIkEKEVByb3Bvc2FsRXhjbHVzaW9uEgwKBHBhdGgYASABKAkSDgoGcmVhc29uGAIgASgJEg4KBmRldGFpbBgDIAEoCSKbAQoQUHJvcG9zYWxFdmlkZW5jZRIRCglhbmNob3JfaWQYASABKAkSEgoKZXBvY2hfZmlsZRgCIAEoCRIcChRhY2NlcHRlZF9saW5lX3NoYTI1NhgDIAEoCRIVCg1nYXRlX3JlY2VpcHRzGAQgAygJEhUKDW1ldHJpY19iZWZvcmUYBSABKAkSFAoMbWV0cmljX2FmdGVyGAYgASgJIoACChFQcm9wb3NhbEZyZXNobmVzcxJECgVzdGF0ZRgBIAEoDjI1LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuRnJlc2huZXNzU3RhdGUSFQoNZHJpZnRlZF9wYXRocxgCIAMoCRIaChJiYXNlX2NoYW5nZWRfcGF0aHMYAyADKAkSHAoUZm9yZWlnbl9zdGFnZWRfcGF0aHMYBCADKAkSFAoMY3VycmVudF9oZWFkGAUgASgJEg4KBmRldGFpbBgGIAEoCRIuCgpjaGVja2VkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKtAQoNUHJvcG9zYWxFdmVudBIOCgZhY3Rpb24YASABKAkSOwoFYWN0b3IYAiABKAsyLC52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLkFjdG9yEhAKCHJldmlzaW9uGAMgASgFEg4KBmRldGFpbBgEIAEoCRItCgl0aW1lc3RhbXAYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIqIJCghQcm9wb3NhbBIKCgJpZBgBIAEoCRIVCg1yZXBvc2l0b3J5X2lkGAIgASgJEkMKBXN0YXRlGAMgASgOMjQudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbFN0YXRlEhAKCHJldmlzaW9uGAQgASgFEkAKCmNyZWF0ZWRfYnkYBSABKAsyLC52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLkFjdG9yEhEKCWJhc2VfaGVhZBgGIAEoCRIOCgZicmFuY2gYByABKAkSQQoEd29yaxgIIAEoCzIzLnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuUHJvcG9zYWxXb3JrEkcKB21lc3NhZ2UYCSABKAsyNi52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLlByb3Bvc2FsTWVzc2FnZRJCCgVmaWxlcxgKIAMoCzIzLnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuUHJvcG9zYWxGaWxlEkoKCGV4Y2x1ZGVkGAsgAygLMjgudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbEV4Y2x1c2lvbhJJCghldmlkZW5jZRgMIAEoCzI3LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuUHJvcG9zYWxFdmlkZW5jZRIXCg9wcm9wb3NhbF9kaWdlc3QYDSABKAkSEgoKY29tbWl0X29pZBgOIAEoCRIVCg1zdXBlcnNlZGVkX2J5GA8gASgJEksKCWZyZXNobmVzcxgQIAEoCzI4LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuUHJvcG9zYWxGcmVzaG5lc3MSRAoGZXZlbnRzGBEgAygLMjQudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbEV2ZW50EkMKBmlzc3VlcxgSIAMoCzIzLnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuVHJhaWxlcklzc3VlEi4KCmNyZWF0ZWRfYXQYEyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYFCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGNvbW1pdHRlZF9hdBgVIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASQgoFZm9sZHMYFiADKAsyMy52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLlByb3Bvc2FsRm9sZBIQCghjYXB0dXJlZBgXIAEoCBIaChJyZXRhaW5lZF9yZXZpc2lvbnMYGCADKAUSFwoPcmVwb3NpdG9yeV9uYW1lGBkgASgJEhcKD3JlcG9zaXRvcnlfcGF0aBgaIAEoCSJaCgpBbmNob3JGaWxlEgwKBHBhdGgYASABKAkSDgoGc2hhMjU2GAIgASgJEg8KB2Jsb2JfaWQYAyABKAkSDwoHZGVsZXRlZBgEIAEoCBIMCgRtb2RlGAUgASgJIqACCgZBbmNob3ISCgoCaWQYASABKAkSFQoNcmVwb3NpdG9yeV9pZBgCIAEoCRISCgplZmZvcnRfcmVmGAMgASgJEg0KBWVwb2NoGAQgASgJEg4KBnNjb3BlcxgFIAMoCRIMCgRoZWFkGAYgASgJEkAKBWZpbGVzGAcgAygLMjEudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5BbmNob3JGaWxlEkAKCmNyZWF0ZWRfYnkYCCABKAsyLC52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLkFjdG9yEi4KCmNyZWF0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wInYKEkFuY2hvclNjb3BlUmVxdWVzdBIVCg1yZXBvc2l0b3J5X2lkGAEgASgJEhIKCmVmZm9ydF9yZWYYAiABKAkSDQoFZXBvY2gYAyABKAkSDgoGc2NvcGVzGAQgAygJEhYKDmNyZWF0b3JfcnVuX2lkGAUgASgJIlQKE0FuY2hvclNjb3BlUmVzcG9uc2USPQoGYW5jaG9yGAEgASgLMi0udnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5BbmNob3Ii9gIKFUNyZWF0ZVByb3Bvc2FsUmVxdWVzdBIVCg1yZXBvc2l0b3J5X2lkGAEgASgJEhEKCWFuY2hvcl9pZBgCIAEoCRJBCgR3b3JrGAMgASgLMjMudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbFdvcmsSDwoHc3ViamVjdBgEIAEoCRIMCgRib2R5GAUgASgJEkgKCHRyYWlsZXJzGAYgAygLMjYudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbFRyYWlsZXISDQoFcGF0aHMYByADKAkSSQoIZXZpZGVuY2UYCCABKAsyNy52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLlByb3Bvc2FsRXZpZGVuY2USFgoOY3JlYXRvcl9ydW5faWQYCSABKAkSFQoNdmFsaWRhdGVfb25seRgKIAEoCCLbAQoWQ3JlYXRlUHJvcG9zYWxSZXNwb25zZRJBCghwcm9wb3NhbBgBIAEoCzIvLnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuUHJvcG9zYWwSQwoGaXNzdWVzGAIgAygLMjMudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5UcmFpbGVySXNzdWUSDgoGc3RvcmVkGAMgASgISgQIBBAFSgQIBRAGUg1zdXBlcnNlZGVkX2lkUg5zdXBlcnNlZGVkX2lkcyKWAQoUTGlzdFByb3Bvc2Fsc1JlcXVlc3QSFQoNcmVwb3NpdG9yeV9pZBgBIAEoCRJECgZzdGF0ZXMYAiADKA4yNC52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLlByb3Bvc2FsU3RhdGUSEgoKZWZmb3J0X3JlZhgDIAEoCRINCgVsaW1pdBgEIAEoBSJvChVMaXN0UHJvcG9zYWxzUmVzcG9uc2USQgoJcHJvcG9zYWxzGAEgAygLMi8udnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbBISCgpvcGVuX2NvdW50GAIgASgFIjIKEkdldFByb3Bvc2FsUmVxdWVzdBIKCgJpZBgBIAEoCRIQCghyZXZpc2lvbhgCIAEoBSI5ChlQcm9wb3NhbFJldmlzaW9uUmVmZXJlbmNlEgoKAmlkGAEgASgJEhAKCHJldmlzaW9uGAIgASgFIosBChdDb21iaW5lUHJvcG9zYWxzUmVxdWVzdBJRCgdzb3VyY2VzGAEgAygLMkAudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbFJldmlzaW9uUmVmZXJlbmNlEg8KB3N1YmplY3QYAiABKAkSDAoEYm9keRgDIAEoCSJYChNHZXRQcm9wb3NhbFJlc3BvbnNlEkEKCHByb3Bvc2FsGAEgASgLMi8udnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbCL0AQoTRWRpdFByb3Bvc2FsUmVxdWVzdBIKCgJpZBgBIAEoCRIZChFleHBlY3RlZF9yZXZpc2lvbhgCIAEoBRIUCgdzdWJqZWN0GAMgASgJSACIAQESEQoEYm9keRgEIAEoCUgBiAEBEkgKCHRyYWlsZXJzGAUgAygLMjYudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbFRyYWlsZXISGAoQcmVwbGFjZV90cmFpbGVycxgGIAEoCBIUCgxyZW1vdmVfcGF0aHMYByADKAlCCgoIX3N1YmplY3RCBwoFX2JvZHkingEKFEVkaXRQcm9wb3NhbFJlc3BvbnNlEkEKCHByb3Bvc2FsGAEgASgLMi8udnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbBJDCgZpc3N1ZXMYAiADKAsyMy52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLlRyYWlsZXJJc3N1ZSJoChdXaXRoZHJhd1Byb3Bvc2FsUmVxdWVzdBIKCgJpZBgBIAEoCRIOCgZyZWFzb24YAiABKAkSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAyABKAUSFgoOcmVwbGFjZW1lbnRfaWQYBCABKAkiXQoYV2l0aGRyYXdQcm9wb3NhbFJlc3BvbnNlEkEKCHByb3Bvc2FsGAEgASgLMi8udnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbCI/ChZSZWZyZXNoUHJvcG9zYWxSZXF1ZXN0EgoKAmlkGAEgASgJEhkKEWV4cGVjdGVkX3JldmlzaW9uGAIgASgFInMKF1JlZnJlc2hQcm9wb3NhbFJlc3BvbnNlEkEKCHByb3Bvc2FsGAEgASgLMi8udnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbBIVCg1kcm9wcGVkX3BhdGhzGAIgAygJIrcBChRBcHBseVByb3Bvc2FsUmVxdWVzdBIVCg1yZXBvc2l0b3J5X2lkGAEgASgJEhEKCWludGVudF9pZBgCIAEoCRIKCgJpZBgDIAEoCRIQCghyZXZpc2lvbhgEIAEoBRIbChNza2lwX3ByZWNvbW1pdF9vbmNlGAUgASgIEh4KFmFja25vd2xlZGdlX3ByaW9yX3dvcmsYBiABKAgSGgoSa2VlcF9sYXRlcl9jaGFuZ2VzGAcgASgIIjsKDEFwcGx5UmVmdXNhbBIMCgRjb2RlGAEgASgJEg0KBXBhdGhzGAIgAygJEg4KBmRldGFpbBgDIAEoCSKKAQoOQXBwbHlQcmVjb21taXQSDgoGc3RhdHVzGAEgASgJEg8KB2NvbW1hbmQYAiABKAkSEQoJZXhpdF9jb2RlGAMgASgFEg8KB3N1bW1hcnkYBCABKAkSDgoGc3Rkb3V0GAUgASgJEg4KBnN0ZGVychgGIAEoCRITCgtkdXJhdGlvbl9tcxgHIAEoAyLTAgoVQXBwbHlQcm9wb3NhbFJlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSEgoKY29tbWl0X29pZBgCIAEoCRJBCghwcm9wb3NhbBgDIAEoCzIvLnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuUHJvcG9zYWwSRAoHcmVmdXNhbBgEIAEoCzIzLnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuQXBwbHlSZWZ1c2FsEg0KBWVycm9yGAUgASgJEkgKCXByZWNvbW1pdBgGIAEoCzI1LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuQXBwbHlQcmVjb21taXQSFwoPY29tbWl0X3ZlcmlmaWVkGAcgASgIEhoKEnZlcmlmaWNhdGlvbl9ub3RlcxgIIAMoCSqjAQoNUHJvcG9zYWxTdGF0ZRIeChpQUk9QT1NBTF9TVEFURV9VTlNQRUNJRklFRBAAEhcKE1BST1BPU0FMX1NUQVRFX09QRU4QARIcChhQUk9QT1NBTF9TVEFURV9DT01NSVRURUQQAhIcChhQUk9QT1NBTF9TVEFURV9XSVRIRFJBV04QAxIdChlQUk9QT1NBTF9TVEFURV9TVVBFUlNFREVEEAQqiwEKDkZpbGVDaGFuZ2VLaW5kEiAKHEZJTEVfQ0hBTkdFX0tJTkRfVU5TUEVDSUZJRUQQABIaChZGSUxFX0NIQU5HRV9LSU5EX0FEREVEEAESHQoZRklMRV9DSEFOR0VfS0lORF9NT0RJRklFRBACEhwKGEZJTEVfQ0hBTkdFX0tJTkRfREVMRVRFRBADKsoBCg5GcmVzaG5lc3NTdGF0ZRIfChtGUkVTSE5FU1NfU1RBVEVfVU5TUEVDSUZJRUQQABIZChVGUkVTSE5FU1NfU1RBVEVfRlJFU0gQARIbChdGUkVTSE5FU1NfU1RBVEVfRFJJRlRFRBACEh4KGkZSRVNITkVTU19TVEFURV9CQVNFX01PVkVEEAMSGwoXRlJFU0hORVNTX1NUQVRFX1VOS05PV04QBBIiCh5GUkVTSE5FU1NfU1RBVEVfTk9UX0FQUExJQ0FCTEUQBSqoAgoRVHJhaWxlclJlc29sdXRpb24SIgoeVFJBSUxFUl9SRVNPTFVUSU9OX1VOU1BFQ0lGSUVEEAASHwobVFJBSUxFUl9SRVNPTFVUSU9OX1JFU09MVkVEEAESIQodVFJBSUxFUl9SRVNPTFVUSU9OX1VOUkVTT0xWRUQQAhIgChxUUkFJTEVSX1JFU09MVVRJT05fQU1CSUdVT1VTEAMSIwofVFJBSUxFUl9SRVNPTFVUSU9OX0lOQUNDRVNTSUJMRRAEEh4KGlRSQUlMRVJfUkVTT0xVVElPTl9ERUxFVEVEEAUSHQoZVFJBSUxFUl9SRVNPTFVUSU9OX0xFR0FDWRAGEiUKIVRSQUlMRVJfUkVTT0xVVElPTl9OT1RfQVBQTElDQUJMRRAHKmUKDUlzc3VlU2V2ZXJpdHkSHgoaSVNTVUVfU0VWRVJJVFlfVU5TUEVDSUZJRUQQABIYChRJU1NVRV9TRVZFUklUWV9FUlJPUhABEhoKFklTU1VFX1NFVkVSSVRZX1dBUk5JTkcQAjKNCgoPUHJvcG9zYWxTZXJ2aWNlEoQBCgtBbmNob3JTY29wZRI5LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuQW5jaG9yU2NvcGVSZXF1ZXN0GjoudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5BbmNob3JTY29wZVJlc3BvbnNlEo0BCg5DcmVhdGVQcm9wb3NhbBI8LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuQ3JlYXRlUHJvcG9zYWxSZXF1ZXN0Gj0udnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5DcmVhdGVQcm9wb3NhbFJlc3BvbnNlEooBCg1MaXN0UHJvcG9zYWxzEjsudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5MaXN0UHJvcG9zYWxzUmVxdWVzdBo8LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuTGlzdFByb3Bvc2Fsc1Jlc3BvbnNlEoQBCgtHZXRQcm9wb3NhbBI5LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuR2V0UHJvcG9zYWxSZXF1ZXN0GjoudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5HZXRQcm9wb3NhbFJlc3BvbnNlEo4BChBDb21iaW5lUHJvcG9zYWxzEj4udnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Db21iaW5lUHJvcG9zYWxzUmVxdWVzdBo6LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuR2V0UHJvcG9zYWxSZXNwb25zZRKHAQoMRWRpdFByb3Bvc2FsEjoudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5FZGl0UHJvcG9zYWxSZXF1ZXN0GjsudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5FZGl0UHJvcG9zYWxSZXNwb25zZRKTAQoQV2l0aGRyYXdQcm9wb3NhbBI+LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuV2l0aGRyYXdQcm9wb3NhbFJlcXVlc3QaPy52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLldpdGhkcmF3UHJvcG9zYWxSZXNwb25zZRKQAQoPUmVmcmVzaFByb3Bvc2FsEj0udnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5SZWZyZXNoUHJvcG9zYWxSZXF1ZXN0Gj4udnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5SZWZyZXNoUHJvcG9zYWxSZXNwb25zZRKKAQoNQXBwbHlQcm9wb3NhbBI7LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuQXBwbHlQcm9wb3NhbFJlcXVlc3QaPC52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLkFwcGx5UHJvcG9zYWxSZXNwb25zZUJcWlpnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL2dpdC1jb250cm9sLXRvd2VyL3YxL3Byb3Bvc2Fscztwcm9wb3NhbHNfdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("Ci5naXQtY29udHJvbC10b3dlci92MS9wcm9wb3NhbHMvcHJvcG9zYWxzLnByb3RvEiV2cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzIkgKBUFjdG9yEg8KB3N1YmplY3QYASABKAkSDAoEa2luZBgCIAEoCRIQCgh2ZXJpZmllZBgDIAEoCBIOCgZydW5faWQYBCABKAkigQEKDFByb3Bvc2FsV29yaxISCgplZmZvcnRfcmVmGAEgASgJEhcKD2VmZm9ydF9yZXZpc2lvbhgCIAEoCRINCgVlcG9jaBgDIAEoCRIPCgdydW5faWRzGAQgAygJEg0KBXBsYW5zGAUgAygJEhUKDWZvbGRlZF9lcG9jaHMYBiADKAkiygEKDFByb3Bvc2FsRm9sZBIKCgJpZBgBIAEoCRINCgVlcG9jaBgCIAEoCRIPCgdzdWJqZWN0GAMgASgJEg4KBnJlYXNvbhgEIAEoCRINCgVwYXRocxgFIAMoCRIQCghyZXZpc2lvbhgGIAEoBRISCgplZmZvcnRfcmVmGAcgASgJEkkKCGV2aWRlbmNlGAggASgLMjcudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbEV2aWRlbmNlIpEBCgxUcmFpbGVySXNzdWUSDQoFaW5kZXgYASABKAUSCwoDa2V5GAIgASgJEgwKBGNvZGUYAyABKAkSDwoHbWVzc2FnZRgEIAEoCRJGCghzZXZlcml0eRgFIAEoDjI0LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuSXNzdWVTZXZlcml0eSKiAQoPUHJvcG9zYWxNZXNzYWdlEg8KB3N1YmplY3QYASABKAkSDAoEYm9keRgCIAEoCRJFCgh0cmFpbGVycxgDIAMoCzIzLnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5zaGFyZWQuUHJvcG9zYWxUcmFpbGVyEhAKCHJlbmRlcmVkGAQgASgJEhcKD29wZXJhdG9yX2VkaXRlZBgFIAEoCCIsCgxQcm9wb3NhbEZsYWcSDAoEY29kZRgBIAEoCRIOCgZkZXRhaWwYAiABKAkiyAIKDFByb3Bvc2FsRmlsZRIMCgRwYXRoGAEgASgJEkMKBGtpbmQYAiABKA4yNS52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLkZpbGVDaGFuZ2VLaW5kEg4KBnNoYTI1NhgDIAEoCRIPCgdibG9iX2lkGAQgASgJEg8KB2RlbGV0ZWQYBSABKAgSDgoGc291cmNlGAYgASgJEkIKBWZsYWdzGAcgAygLMjMudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbEZsYWcSFwoPY3VycmVudF9ibG9iX2lkGAggASgJEg8KB2RyaWZ0ZWQYCSABKAgSDAoEbW9kZRgKIAEoCRIRCgliYXNlX21vZGUYCyABKAkSFAoMYmFzZV9ibG9iX2lkGAwgASgJIkEKEVByb3Bvc2FsRXhjbHVzaW9uEgwKBHBhdGgYASABKAkSDgoGcmVhc29uGAIgASgJEg4KBmRldGFpbBgDIAEoCSKbAQoQUHJvcG9zYWxFdmlkZW5jZRIRCglhbmNob3JfaWQYASABKAkSEgoKZXBvY2hfZmlsZRgCIAEoCRIcChRhY2NlcHRlZF9saW5lX3NoYTI1NhgDIAEoCRIVCg1nYXRlX3JlY2VpcHRzGAQgAygJEhUKDW1ldHJpY19iZWZvcmUYBSABKAkSFAoMbWV0cmljX2FmdGVyGAYgASgJIoACChFQcm9wb3NhbEZyZXNobmVzcxJECgVzdGF0ZRgBIAEoDjI1LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuRnJlc2huZXNzU3RhdGUSFQoNZHJpZnRlZF9wYXRocxgCIAMoCRIaChJiYXNlX2NoYW5nZWRfcGF0aHMYAyADKAkSHAoUZm9yZWlnbl9zdGFnZWRfcGF0aHMYBCADKAkSFAoMY3VycmVudF9oZWFkGAUgASgJEg4KBmRldGFpbBgGIAEoCRIuCgpjaGVja2VkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKtAQoNUHJvcG9zYWxFdmVudBIOCgZhY3Rpb24YASABKAkSOwoFYWN0b3IYAiABKAsyLC52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLkFjdG9yEhAKCHJldmlzaW9uGAMgASgFEg4KBmRldGFpbBgEIAEoCRItCgl0aW1lc3RhbXAYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIqIJCghQcm9wb3NhbBIKCgJpZBgBIAEoCRIVCg1yZXBvc2l0b3J5X2lkGAIgASgJEkMKBXN0YXRlGAMgASgOMjQudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbFN0YXRlEhAKCHJldmlzaW9uGAQgASgFEkAKCmNyZWF0ZWRfYnkYBSABKAsyLC52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLkFjdG9yEhEKCWJhc2VfaGVhZBgGIAEoCRIOCgZicmFuY2gYByABKAkSQQoEd29yaxgIIAEoCzIzLnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuUHJvcG9zYWxXb3JrEkcKB21lc3NhZ2UYCSABKAsyNi52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLlByb3Bvc2FsTWVzc2FnZRJCCgVmaWxlcxgKIAMoCzIzLnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuUHJvcG9zYWxGaWxlEkoKCGV4Y2x1ZGVkGAsgAygLMjgudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbEV4Y2x1c2lvbhJJCghldmlkZW5jZRgMIAEoCzI3LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuUHJvcG9zYWxFdmlkZW5jZRIXCg9wcm9wb3NhbF9kaWdlc3QYDSABKAkSEgoKY29tbWl0X29pZBgOIAEoCRIVCg1zdXBlcnNlZGVkX2J5GA8gASgJEksKCWZyZXNobmVzcxgQIAEoCzI4LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuUHJvcG9zYWxGcmVzaG5lc3MSRAoGZXZlbnRzGBEgAygLMjQudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbEV2ZW50EkMKBmlzc3VlcxgSIAMoCzIzLnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuVHJhaWxlcklzc3VlEi4KCmNyZWF0ZWRfYXQYEyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYFCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGNvbW1pdHRlZF9hdBgVIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASQgoFZm9sZHMYFiADKAsyMy52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLlByb3Bvc2FsRm9sZBIQCghjYXB0dXJlZBgXIAEoCBIaChJyZXRhaW5lZF9yZXZpc2lvbnMYGCADKAUSFwoPcmVwb3NpdG9yeV9uYW1lGBkgASgJEhcKD3JlcG9zaXRvcnlfcGF0aBgaIAEoCSJaCgpBbmNob3JGaWxlEgwKBHBhdGgYASABKAkSDgoGc2hhMjU2GAIgASgJEg8KB2Jsb2JfaWQYAyABKAkSDwoHZGVsZXRlZBgEIAEoCBIMCgRtb2RlGAUgASgJIqACCgZBbmNob3ISCgoCaWQYASABKAkSFQoNcmVwb3NpdG9yeV9pZBgCIAEoCRISCgplZmZvcnRfcmVmGAMgASgJEg0KBWVwb2NoGAQgASgJEg4KBnNjb3BlcxgFIAMoCRIMCgRoZWFkGAYgASgJEkAKBWZpbGVzGAcgAygLMjEudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5BbmNob3JGaWxlEkAKCmNyZWF0ZWRfYnkYCCABKAsyLC52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLkFjdG9yEi4KCmNyZWF0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wInYKEkFuY2hvclNjb3BlUmVxdWVzdBIVCg1yZXBvc2l0b3J5X2lkGAEgASgJEhIKCmVmZm9ydF9yZWYYAiABKAkSDQoFZXBvY2gYAyABKAkSDgoGc2NvcGVzGAQgAygJEhYKDmNyZWF0b3JfcnVuX2lkGAUgASgJIlQKE0FuY2hvclNjb3BlUmVzcG9uc2USPQoGYW5jaG9yGAEgASgLMi0udnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5BbmNob3Ii8wIKFUNyZWF0ZVByb3Bvc2FsUmVxdWVzdBIVCg1yZXBvc2l0b3J5X2lkGAEgASgJEhEKCWFuY2hvcl9pZBgCIAEoCRJBCgR3b3JrGAMgASgLMjMudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbFdvcmsSDwoHc3ViamVjdBgEIAEoCRIMCgRib2R5GAUgASgJEkUKCHRyYWlsZXJzGAYgAygLMjMudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnNoYXJlZC5Qcm9wb3NhbFRyYWlsZXISDQoFcGF0aHMYByADKAkSSQoIZXZpZGVuY2UYCCABKAsyNy52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLlByb3Bvc2FsRXZpZGVuY2USFgoOY3JlYXRvcl9ydW5faWQYCSABKAkSFQoNdmFsaWRhdGVfb25seRgKIAEoCCLbAQoWQ3JlYXRlUHJvcG9zYWxSZXNwb25zZRJBCghwcm9wb3NhbBgBIAEoCzIvLnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuUHJvcG9zYWwSQwoGaXNzdWVzGAIgAygLMjMudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5UcmFpbGVySXNzdWUSDgoGc3RvcmVkGAMgASgISgQIBBAFSgQIBRAGUg1zdXBlcnNlZGVkX2lkUg5zdXBlcnNlZGVkX2lkcyKWAQoUTGlzdFByb3Bvc2Fsc1JlcXVlc3QSFQoNcmVwb3NpdG9yeV9pZBgBIAEoCRJECgZzdGF0ZXMYAiADKA4yNC52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLlByb3Bvc2FsU3RhdGUSEgoKZWZmb3J0X3JlZhgDIAEoCRINCgVsaW1pdBgEIAEoBSJvChVMaXN0UHJvcG9zYWxzUmVzcG9uc2USQgoJcHJvcG9zYWxzGAEgAygLMi8udnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbBISCgpvcGVuX2NvdW50GAIgASgFIjIKEkdldFByb3Bvc2FsUmVxdWVzdBIKCgJpZBgBIAEoCRIQCghyZXZpc2lvbhgCIAEoBSI5ChlQcm9wb3NhbFJldmlzaW9uUmVmZXJlbmNlEgoKAmlkGAEgASgJEhAKCHJldmlzaW9uGAIgASgFIosBChdDb21iaW5lUHJvcG9zYWxzUmVxdWVzdBJRCgdzb3VyY2VzGAEgAygLMkAudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbFJldmlzaW9uUmVmZXJlbmNlEg8KB3N1YmplY3QYAiABKAkSDAoEYm9keRgDIAEoCSJYChNHZXRQcm9wb3NhbFJlc3BvbnNlEkEKCHByb3Bvc2FsGAEgASgLMi8udnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbCLxAQoTRWRpdFByb3Bvc2FsUmVxdWVzdBIKCgJpZBgBIAEoCRIZChFleHBlY3RlZF9yZXZpc2lvbhgCIAEoBRIUCgdzdWJqZWN0GAMgASgJSACIAQESEQoEYm9keRgEIAEoCUgBiAEBEkUKCHRyYWlsZXJzGAUgAygLMjMudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnNoYXJlZC5Qcm9wb3NhbFRyYWlsZXISGAoQcmVwbGFjZV90cmFpbGVycxgGIAEoCBIUCgxyZW1vdmVfcGF0aHMYByADKAlCCgoIX3N1YmplY3RCBwoFX2JvZHkingEKFEVkaXRQcm9wb3NhbFJlc3BvbnNlEkEKCHByb3Bvc2FsGAEgASgLMi8udnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbBJDCgZpc3N1ZXMYAiADKAsyMy52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLlRyYWlsZXJJc3N1ZSJoChdXaXRoZHJhd1Byb3Bvc2FsUmVxdWVzdBIKCgJpZBgBIAEoCRIOCgZyZWFzb24YAiABKAkSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAyABKAUSFgoOcmVwbGFjZW1lbnRfaWQYBCABKAkiXQoYV2l0aGRyYXdQcm9wb3NhbFJlc3BvbnNlEkEKCHByb3Bvc2FsGAEgASgLMi8udnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbCI/ChZSZWZyZXNoUHJvcG9zYWxSZXF1ZXN0EgoKAmlkGAEgASgJEhkKEWV4cGVjdGVkX3JldmlzaW9uGAIgASgFInMKF1JlZnJlc2hQcm9wb3NhbFJlc3BvbnNlEkEKCHByb3Bvc2FsGAEgASgLMi8udnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5Qcm9wb3NhbBIVCg1kcm9wcGVkX3BhdGhzGAIgAygJIrcBChRBcHBseVByb3Bvc2FsUmVxdWVzdBIVCg1yZXBvc2l0b3J5X2lkGAEgASgJEhEKCWludGVudF9pZBgCIAEoCRIKCgJpZBgDIAEoCRIQCghyZXZpc2lvbhgEIAEoBRIbChNza2lwX3ByZWNvbW1pdF9vbmNlGAUgASgIEh4KFmFja25vd2xlZGdlX3ByaW9yX3dvcmsYBiABKAgSGgoSa2VlcF9sYXRlcl9jaGFuZ2VzGAcgASgIIjsKDEFwcGx5UmVmdXNhbBIMCgRjb2RlGAEgASgJEg0KBXBhdGhzGAIgAygJEg4KBmRldGFpbBgDIAEoCSKKAQoOQXBwbHlQcmVjb21taXQSDgoGc3RhdHVzGAEgASgJEg8KB2NvbW1hbmQYAiABKAkSEQoJZXhpdF9jb2RlGAMgASgFEg8KB3N1bW1hcnkYBCABKAkSDgoGc3Rkb3V0GAUgASgJEg4KBnN0ZGVychgGIAEoCRITCgtkdXJhdGlvbl9tcxgHIAEoAyLTAgoVQXBwbHlQcm9wb3NhbFJlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSEgoKY29tbWl0X29pZBgCIAEoCRJBCghwcm9wb3NhbBgDIAEoCzIvLnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuUHJvcG9zYWwSRAoHcmVmdXNhbBgEIAEoCzIzLnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuQXBwbHlSZWZ1c2FsEg0KBWVycm9yGAUgASgJEkgKCXByZWNvbW1pdBgGIAEoCzI1LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuQXBwbHlQcmVjb21taXQSFwoPY29tbWl0X3ZlcmlmaWVkGAcgASgIEhoKEnZlcmlmaWNhdGlvbl9ub3RlcxgIIAMoCSqjAQoNUHJvcG9zYWxTdGF0ZRIeChpQUk9QT1NBTF9TVEFURV9VTlNQRUNJRklFRBAAEhcKE1BST1BPU0FMX1NUQVRFX09QRU4QARIcChhQUk9QT1NBTF9TVEFURV9DT01NSVRURUQQAhIcChhQUk9QT1NBTF9TVEFURV9XSVRIRFJBV04QAxIdChlQUk9QT1NBTF9TVEFURV9TVVBFUlNFREVEEAQqiwEKDkZpbGVDaGFuZ2VLaW5kEiAKHEZJTEVfQ0hBTkdFX0tJTkRfVU5TUEVDSUZJRUQQABIaChZGSUxFX0NIQU5HRV9LSU5EX0FEREVEEAESHQoZRklMRV9DSEFOR0VfS0lORF9NT0RJRklFRBACEhwKGEZJTEVfQ0hBTkdFX0tJTkRfREVMRVRFRBADKsoBCg5GcmVzaG5lc3NTdGF0ZRIfChtGUkVTSE5FU1NfU1RBVEVfVU5TUEVDSUZJRUQQABIZChVGUkVTSE5FU1NfU1RBVEVfRlJFU0gQARIbChdGUkVTSE5FU1NfU1RBVEVfRFJJRlRFRBACEh4KGkZSRVNITkVTU19TVEFURV9CQVNFX01PVkVEEAMSGwoXRlJFU0hORVNTX1NUQVRFX1VOS05PV04QBBIiCh5GUkVTSE5FU1NfU1RBVEVfTk9UX0FQUExJQ0FCTEUQBSplCg1Jc3N1ZVNldmVyaXR5Eh4KGklTU1VFX1NFVkVSSVRZX1VOU1BFQ0lGSUVEEAASGAoUSVNTVUVfU0VWRVJJVFlfRVJST1IQARIaChZJU1NVRV9TRVZFUklUWV9XQVJOSU5HEAIyjQoKD1Byb3Bvc2FsU2VydmljZRKEAQoLQW5jaG9yU2NvcGUSOS52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLkFuY2hvclNjb3BlUmVxdWVzdBo6LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuQW5jaG9yU2NvcGVSZXNwb25zZRKNAQoOQ3JlYXRlUHJvcG9zYWwSPC52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLkNyZWF0ZVByb3Bvc2FsUmVxdWVzdBo9LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuQ3JlYXRlUHJvcG9zYWxSZXNwb25zZRKKAQoNTGlzdFByb3Bvc2FscxI7LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuTGlzdFByb3Bvc2Fsc1JlcXVlc3QaPC52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLkxpc3RQcm9wb3NhbHNSZXNwb25zZRKEAQoLR2V0UHJvcG9zYWwSOS52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLkdldFByb3Bvc2FsUmVxdWVzdBo6LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuR2V0UHJvcG9zYWxSZXNwb25zZRKOAQoQQ29tYmluZVByb3Bvc2FscxI+LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuQ29tYmluZVByb3Bvc2Fsc1JlcXVlc3QaOi52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLkdldFByb3Bvc2FsUmVzcG9uc2UShwEKDEVkaXRQcm9wb3NhbBI6LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuRWRpdFByb3Bvc2FsUmVxdWVzdBo7LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuRWRpdFByb3Bvc2FsUmVzcG9uc2USkwEKEFdpdGhkcmF3UHJvcG9zYWwSPi52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLldpdGhkcmF3UHJvcG9zYWxSZXF1ZXN0Gj8udnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5XaXRoZHJhd1Byb3Bvc2FsUmVzcG9uc2USkAEKD1JlZnJlc2hQcm9wb3NhbBI9LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuUmVmcmVzaFByb3Bvc2FsUmVxdWVzdBo+LnZyb29saS5naXRfY29udHJvbF90b3dlci52MS5wcm9wb3NhbHMuUmVmcmVzaFByb3Bvc2FsUmVzcG9uc2USigEKDUFwcGx5UHJvcG9zYWwSOy52cm9vbGkuZ2l0X2NvbnRyb2xfdG93ZXIudjEucHJvcG9zYWxzLkFwcGx5UHJvcG9zYWxSZXF1ZXN0GjwudnJvb2xpLmdpdF9jb250cm9sX3Rvd2VyLnYxLnByb3Bvc2Fscy5BcHBseVByb3Bvc2FsUmVzcG9uc2VCXFpaZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9naXQtY29udHJvbC10b3dlci92MS9wcm9wb3NhbHM7cHJvcG9zYWxzX3YxYgZwcm90bzM", [file_git_control_tower_v1_shared_trailers, file_google_protobuf_timestamp]);
 
 /**
  * Who created or changed a record.
@@ -186,64 +188,6 @@ export const ProposalFoldSchema: GenMessage<ProposalFold> = /*@__PURE__*/
   messageDesc(file_git_control_tower_v1_proposals_proposals, 2);
 
 /**
- * One commit-message trailer.
- *
- * @generated from message vrooli.git_control_tower.v1.proposals.ProposalTrailer
- */
-export type ProposalTrailer = Message<"vrooli.git_control_tower.v1.proposals.ProposalTrailer"> & {
-  /**
-   * Trailer key. Known Vrooli keys use canonical case.
-   * @example "Vrooli-Epoch"
-   *
-   * @generated from field: string key = 1;
-   */
-  key: string;
-
-  /**
-   * Unfolded single-line value.
-   *
-   * @generated from field: string value = 2;
-   */
-  value: string;
-
-  /**
-   * Work-reference kind for Vrooli keys (effort, epoch, run, plan, backlog,
-   * commit, proposal, or the kind named by Vrooli-Work). Empty otherwise.
-   *
-   * @generated from field: string kind = 3;
-   */
-  kind: string;
-
-  /**
-   * Owner resolution. Computed on read.
-   *
-   * @generated from field: vrooli.git_control_tower.v1.proposals.TrailerResolution resolution = 4;
-   */
-  resolution: TrailerResolution;
-
-  /**
-   * Resolution detail. Never contains a private item's title.
-   *
-   * @generated from field: string detail = 5;
-   */
-  detail: string;
-
-  /**
-   * True when the key is in the supported Vrooli trailer registry.
-   *
-   * @generated from field: bool known = 6;
-   */
-  known: boolean;
-};
-
-/**
- * Describes the message vrooli.git_control_tower.v1.proposals.ProposalTrailer.
- * Use `create(ProposalTrailerSchema)` to create a new message.
- */
-export const ProposalTrailerSchema: GenMessage<ProposalTrailer> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 3);
-
-/**
  * A message validation finding.
  *
  * @generated from message vrooli.git_control_tower.v1.proposals.TrailerIssue
@@ -292,7 +236,7 @@ export type TrailerIssue = Message<"vrooli.git_control_tower.v1.proposals.Traile
  * Use `create(TrailerIssueSchema)` to create a new message.
  */
 export const TrailerIssueSchema: GenMessage<TrailerIssue> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 4);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 3);
 
 /**
  * The commit message of a proposal.
@@ -318,7 +262,7 @@ export type ProposalMessage = Message<"vrooli.git_control_tower.v1.proposals.Pro
    * Trailers in render order. Generated work trailers come first, in
    * registry order; caller and operator trailers keep their order.
    *
-   * @generated from field: repeated vrooli.git_control_tower.v1.proposals.ProposalTrailer trailers = 3;
+   * @generated from field: repeated vrooli.git_control_tower.v1.shared.ProposalTrailer trailers = 3;
    */
   trailers: ProposalTrailer[];
 
@@ -342,7 +286,7 @@ export type ProposalMessage = Message<"vrooli.git_control_tower.v1.proposals.Pro
  * Use `create(ProposalMessageSchema)` to create a new message.
  */
 export const ProposalMessageSchema: GenMessage<ProposalMessage> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 5);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 4);
 
 /**
  * A flag on one proposal file.
@@ -371,7 +315,7 @@ export type ProposalFlag = Message<"vrooli.git_control_tower.v1.proposals.Propos
  * Use `create(ProposalFlagSchema)` to create a new message.
  */
 export const ProposalFlagSchema: GenMessage<ProposalFlag> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 6);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 5);
 
 /**
  * One file in a proposal.
@@ -466,7 +410,7 @@ export type ProposalFile = Message<"vrooli.git_control_tower.v1.proposals.Propos
  * Use `create(ProposalFileSchema)` to create a new message.
  */
 export const ProposalFileSchema: GenMessage<ProposalFile> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 7);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 6);
 
 /**
  * A changed path in the anchor scope that the proposal does not include.
@@ -501,7 +445,7 @@ export type ProposalExclusion = Message<"vrooli.git_control_tower.v1.proposals.P
  * Use `create(ProposalExclusionSchema)` to create a new message.
  */
 export const ProposalExclusionSchema: GenMessage<ProposalExclusion> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 8);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 7);
 
 /**
  * Evidence the creator attached. GCT stores it as supplied.
@@ -557,7 +501,7 @@ export type ProposalEvidence = Message<"vrooli.git_control_tower.v1.proposals.Pr
  * Use `create(ProposalEvidenceSchema)` to create a new message.
  */
 export const ProposalEvidenceSchema: GenMessage<ProposalEvidence> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 9);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 8);
 
 /**
  * Live freshness of an open proposal.
@@ -620,7 +564,7 @@ export type ProposalFreshness = Message<"vrooli.git_control_tower.v1.proposals.P
  * Use `create(ProposalFreshnessSchema)` to create a new message.
  */
 export const ProposalFreshnessSchema: GenMessage<ProposalFreshness> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 10);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 9);
 
 /**
  * One entry in a proposal's history.
@@ -670,7 +614,7 @@ export type ProposalEvent = Message<"vrooli.git_control_tower.v1.proposals.Propo
  * Use `create(ProposalEventSchema)` to create a new message.
  */
 export const ProposalEventSchema: GenMessage<ProposalEvent> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 11);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 10);
 
 /**
  * A commit proposal.
@@ -865,7 +809,7 @@ export type Proposal = Message<"vrooli.git_control_tower.v1.proposals.Proposal">
  * Use `create(ProposalSchema)` to create a new message.
  */
 export const ProposalSchema: GenMessage<Proposal> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 12);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 11);
 
 /**
  * A file recorded by an anchor.
@@ -914,7 +858,7 @@ export type AnchorFile = Message<"vrooli.git_control_tower.v1.proposals.AnchorFi
  * Use `create(AnchorFileSchema)` to create a new message.
  */
 export const AnchorFileSchema: GenMessage<AnchorFile> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 13);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 12);
 
 /**
  * Dirty files in a scope at epoch admission.
@@ -992,7 +936,7 @@ export type Anchor = Message<"vrooli.git_control_tower.v1.proposals.Anchor"> & {
  * Use `create(AnchorSchema)` to create a new message.
  */
 export const AnchorSchema: GenMessage<Anchor> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 14);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 13);
 
 /**
  * Request to anchor a scope.
@@ -1042,7 +986,7 @@ export type AnchorScopeRequest = Message<"vrooli.git_control_tower.v1.proposals.
  * Use `create(AnchorScopeRequestSchema)` to create a new message.
  */
 export const AnchorScopeRequestSchema: GenMessage<AnchorScopeRequest> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 15);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 14);
 
 /**
  * Result of anchoring a scope.
@@ -1063,7 +1007,7 @@ export type AnchorScopeResponse = Message<"vrooli.git_control_tower.v1.proposals
  * Use `create(AnchorScopeResponseSchema)` to create a new message.
  */
 export const AnchorScopeResponseSchema: GenMessage<AnchorScopeResponse> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 16);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 15);
 
 /**
  * Request to create a proposal.
@@ -1110,7 +1054,7 @@ export type CreateProposalRequest = Message<"vrooli.git_control_tower.v1.proposa
   /**
    * Extra trailers rendered after the generated ones, in order.
    *
-   * @generated from field: repeated vrooli.git_control_tower.v1.proposals.ProposalTrailer trailers = 6;
+   * @generated from field: repeated vrooli.git_control_tower.v1.shared.ProposalTrailer trailers = 6;
    */
   trailers: ProposalTrailer[];
 
@@ -1149,7 +1093,7 @@ export type CreateProposalRequest = Message<"vrooli.git_control_tower.v1.proposa
  * Use `create(CreateProposalRequestSchema)` to create a new message.
  */
 export const CreateProposalRequestSchema: GenMessage<CreateProposalRequest> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 17);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 16);
 
 /**
  * Result of creating a proposal.
@@ -1184,7 +1128,7 @@ export type CreateProposalResponse = Message<"vrooli.git_control_tower.v1.propos
  * Use `create(CreateProposalResponseSchema)` to create a new message.
  */
 export const CreateProposalResponseSchema: GenMessage<CreateProposalResponse> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 18);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 17);
 
 /**
  * Request to list proposals.
@@ -1226,7 +1170,7 @@ export type ListProposalsRequest = Message<"vrooli.git_control_tower.v1.proposal
  * Use `create(ListProposalsRequestSchema)` to create a new message.
  */
 export const ListProposalsRequestSchema: GenMessage<ListProposalsRequest> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 19);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 18);
 
 /**
  * Proposals in queue order: oldest open first.
@@ -1254,7 +1198,7 @@ export type ListProposalsResponse = Message<"vrooli.git_control_tower.v1.proposa
  * Use `create(ListProposalsResponseSchema)` to create a new message.
  */
 export const ListProposalsResponseSchema: GenMessage<ListProposalsResponse> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 20);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 19);
 
 /**
  * Request to read one proposal.
@@ -1282,7 +1226,7 @@ export type GetProposalRequest = Message<"vrooli.git_control_tower.v1.proposals.
  * Use `create(GetProposalRequestSchema)` to create a new message.
  */
 export const GetProposalRequestSchema: GenMessage<GetProposalRequest> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 21);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 20);
 
 /**
  * @generated from message vrooli.git_control_tower.v1.proposals.ProposalRevisionReference
@@ -1304,7 +1248,7 @@ export type ProposalRevisionReference = Message<"vrooli.git_control_tower.v1.pro
  * Use `create(ProposalRevisionReferenceSchema)` to create a new message.
  */
 export const ProposalRevisionReferenceSchema: GenMessage<ProposalRevisionReference> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 22);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 21);
 
 /**
  * @generated from message vrooli.git_control_tower.v1.proposals.CombineProposalsRequest
@@ -1331,7 +1275,7 @@ export type CombineProposalsRequest = Message<"vrooli.git_control_tower.v1.propo
  * Use `create(CombineProposalsRequestSchema)` to create a new message.
  */
 export const CombineProposalsRequestSchema: GenMessage<CombineProposalsRequest> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 23);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 22);
 
 /**
  * One proposal.
@@ -1352,7 +1296,7 @@ export type GetProposalResponse = Message<"vrooli.git_control_tower.v1.proposals
  * Use `create(GetProposalResponseSchema)` to create a new message.
  */
 export const GetProposalResponseSchema: GenMessage<GetProposalResponse> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 24);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 23);
 
 /**
  * Request to edit a proposal.
@@ -1391,7 +1335,7 @@ export type EditProposalRequest = Message<"vrooli.git_control_tower.v1.proposals
   /**
    * Replacement trailer list, used only when replace_trailers is set.
    *
-   * @generated from field: repeated vrooli.git_control_tower.v1.proposals.ProposalTrailer trailers = 5;
+   * @generated from field: repeated vrooli.git_control_tower.v1.shared.ProposalTrailer trailers = 5;
    */
   trailers: ProposalTrailer[];
 
@@ -1415,7 +1359,7 @@ export type EditProposalRequest = Message<"vrooli.git_control_tower.v1.proposals
  * Use `create(EditProposalRequestSchema)` to create a new message.
  */
 export const EditProposalRequestSchema: GenMessage<EditProposalRequest> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 25);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 24);
 
 /**
  * Result of an edit.
@@ -1443,7 +1387,7 @@ export type EditProposalResponse = Message<"vrooli.git_control_tower.v1.proposal
  * Use `create(EditProposalResponseSchema)` to create a new message.
  */
 export const EditProposalResponseSchema: GenMessage<EditProposalResponse> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 26);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 25);
 
 /**
  * Request to withdraw a proposal.
@@ -1483,7 +1427,7 @@ export type WithdrawProposalRequest = Message<"vrooli.git_control_tower.v1.propo
  * Use `create(WithdrawProposalRequestSchema)` to create a new message.
  */
 export const WithdrawProposalRequestSchema: GenMessage<WithdrawProposalRequest> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 27);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 26);
 
 /**
  * Result of a withdrawal.
@@ -1504,7 +1448,7 @@ export type WithdrawProposalResponse = Message<"vrooli.git_control_tower.v1.prop
  * Use `create(WithdrawProposalResponseSchema)` to create a new message.
  */
 export const WithdrawProposalResponseSchema: GenMessage<WithdrawProposalResponse> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 28);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 27);
 
 /**
  * Request to refresh a proposal.
@@ -1532,7 +1476,7 @@ export type RefreshProposalRequest = Message<"vrooli.git_control_tower.v1.propos
  * Use `create(RefreshProposalRequestSchema)` to create a new message.
  */
 export const RefreshProposalRequestSchema: GenMessage<RefreshProposalRequest> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 29);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 28);
 
 /**
  * Result of a refresh.
@@ -1560,7 +1504,7 @@ export type RefreshProposalResponse = Message<"vrooli.git_control_tower.v1.propo
  * Use `create(RefreshProposalResponseSchema)` to create a new message.
  */
 export const RefreshProposalResponseSchema: GenMessage<RefreshProposalResponse> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 30);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 29);
 
 /**
  * Request to apply a proposal.
@@ -1625,7 +1569,7 @@ export type ApplyProposalRequest = Message<"vrooli.git_control_tower.v1.proposal
  * Use `create(ApplyProposalRequestSchema)` to create a new message.
  */
 export const ApplyProposalRequestSchema: GenMessage<ApplyProposalRequest> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 31);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 30);
 
 /**
  * Why apply refused. Nothing was staged or committed.
@@ -1661,7 +1605,7 @@ export type ApplyRefusal = Message<"vrooli.git_control_tower.v1.proposals.ApplyR
  * Use `create(ApplyRefusalSchema)` to create a new message.
  */
 export const ApplyRefusalSchema: GenMessage<ApplyRefusal> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 32);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 31);
 
 /**
  * Pre-commit result recorded during apply.
@@ -1725,7 +1669,7 @@ export type ApplyPrecommit = Message<"vrooli.git_control_tower.v1.proposals.Appl
  * Use `create(ApplyPrecommitSchema)` to create a new message.
  */
 export const ApplyPrecommitSchema: GenMessage<ApplyPrecommit> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 33);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 32);
 
 /**
  * Result of applying a proposal.
@@ -1797,7 +1741,7 @@ export type ApplyProposalResponse = Message<"vrooli.git_control_tower.v1.proposa
  * Use `create(ApplyProposalResponseSchema)` to create a new message.
  */
 export const ApplyProposalResponseSchema: GenMessage<ApplyProposalResponse> = /*@__PURE__*/
-  messageDesc(file_git_control_tower_v1_proposals_proposals, 34);
+  messageDesc(file_git_control_tower_v1_proposals_proposals, 33);
 
 /**
  * Lifecycle state of a proposal. Freshness is computed on read and is not a
@@ -1946,76 +1890,6 @@ export const FreshnessStateSchema: GenEnum<FreshnessState> = /*@__PURE__*/
   enumDesc(file_git_control_tower_v1_proposals_proposals, 2);
 
 /**
- * Owner resolution of one trailer. Resolution never blocks a proposal.
- *
- * @generated from enum vrooli.git_control_tower.v1.proposals.TrailerResolution
- */
-export enum TrailerResolution {
-  /**
-   * Unset.
-   *
-   * @generated from enum value: TRAILER_RESOLUTION_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * The owner confirmed the exact reference.
-   *
-   * @generated from enum value: TRAILER_RESOLUTION_RESOLVED = 1;
-   */
-  RESOLVED = 1,
-
-  /**
-   * No owner confirmed the reference, or no resolver exists for its kind.
-   *
-   * @generated from enum value: TRAILER_RESOLUTION_UNRESOLVED = 2;
-   */
-  UNRESOLVED = 2,
-
-  /**
-   * The owner matched more than one item.
-   *
-   * @generated from enum value: TRAILER_RESOLUTION_AMBIGUOUS = 3;
-   */
-  AMBIGUOUS = 3,
-
-  /**
-   * The item exists but is private to this caller. No title is shown.
-   *
-   * @generated from enum value: TRAILER_RESOLUTION_INACCESSIBLE = 4;
-   */
-  INACCESSIBLE = 4,
-
-  /**
-   * The owner reports the item as deleted.
-   *
-   * @generated from enum value: TRAILER_RESOLUTION_DELETED = 5;
-   */
-  DELETED = 5,
-
-  /**
-   * An unknown Vrooli key, kept as written and never mapped without owner
-   * evidence.
-   *
-   * @generated from enum value: TRAILER_RESOLUTION_LEGACY = 6;
-   */
-  LEGACY = 6,
-
-  /**
-   * A non-Vrooli trailer such as Signed-off-by. Kept as written.
-   *
-   * @generated from enum value: TRAILER_RESOLUTION_NOT_APPLICABLE = 7;
-   */
-  NOT_APPLICABLE = 7,
-}
-
-/**
- * Describes the enum vrooli.git_control_tower.v1.proposals.TrailerResolution.
- */
-export const TrailerResolutionSchema: GenEnum<TrailerResolution> = /*@__PURE__*/
-  enumDesc(file_git_control_tower_v1_proposals_proposals, 3);
-
-/**
  * Severity of a message validation issue.
  *
  * @generated from enum vrooli.git_control_tower.v1.proposals.IssueSeverity
@@ -2047,7 +1921,7 @@ export enum IssueSeverity {
  * Describes the enum vrooli.git_control_tower.v1.proposals.IssueSeverity.
  */
 export const IssueSeveritySchema: GenEnum<IssueSeverity> = /*@__PURE__*/
-  enumDesc(file_git_control_tower_v1_proposals_proposals, 4);
+  enumDesc(file_git_control_tower_v1_proposals_proposals, 3);
 
 /**
  * @generated from service vrooli.git_control_tower.v1.proposals.ProposalService

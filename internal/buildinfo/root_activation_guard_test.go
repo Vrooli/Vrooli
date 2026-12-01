@@ -39,7 +39,7 @@ func TestRootInstallGuardRejectsInterruptedRebaseline(t *testing.T) {
 	if err := GuardRootActivation(context.Background(), filepath.Join(bin, "vrooli")); err != nil {
 		t.Fatalf("completed transition blocked: %v", err)
 	}
-	if err := os.WriteFile(path, []byte("invalid"), 0600); err != nil {
+	if err := os.WriteFile(path, []byte("invalid"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := GuardRootActivation(context.Background(), filepath.Join(bin, "vrooli")); err == nil {
@@ -134,7 +134,6 @@ func TestSelfRebuildPreservesServingImageWhenFallbackRetentionFails(t *testing.T
 	})
 	root := t.TempDir()
 	repocontracttest.WriteRepoContract(t, root, "scenarios")
-	writeStateContractFixture(t, root)
 	writeTestFile(t, root, "go.mod", "module example.com/test\n\ngo 1.21\n")
 	writeTestFile(t, root, "cmd/vrooli/main.go", "package main\n")
 	writeTestFile(t, root, "internal/buildinfo/buildinfo.go", "package buildinfo\n")

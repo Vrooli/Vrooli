@@ -43,6 +43,7 @@ func TestNativeOpenRGBLockNamespaceDoesNotFollowActorHOME(t *testing.T) {
 		t.Fatal("different lock identities collided")
 	}
 }
+
 func TestNativeOpenRGBMissingLockAuthorityHasNoEffects(t *testing.T) {
 	prepared, acquired := 0, 0
 	policy := func(context.Context, string) (config.PrivatePathPolicy, error) {
@@ -69,6 +70,7 @@ func TestNativeOpenRGBMissingLockAuthorityHasNoEffects(t *testing.T) {
 		t.Fatal("invalid lock principal caused effects")
 	}
 }
+
 func TestNativeOpenRGBActorsContendOnTheSamePrivateLock(t *testing.T) {
 	root := t.TempDir()
 	info, err := os.Lstat(root)

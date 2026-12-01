@@ -4,8 +4,9 @@ package hostreqkit
 
 import (
 	"errors"
-	platform "github.com/vrooli/platform-go"
 	"testing"
+
+	platform "github.com/vrooli/platform-go"
 )
 
 func TestDarwinInvokingAccountWithoutNativeDirectoryFailsExplicitly(t *testing.T) {

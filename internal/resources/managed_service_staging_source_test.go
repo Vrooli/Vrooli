@@ -160,7 +160,7 @@ func managedSourceRaceFixture(t *testing.T) (*Controller, ResourceManifest, *ope
 	t.Setenv("VROOLI_MANAGED_SOURCE_RACE_MARKER", marker)
 	host := filepath.Join(root, "adopted-openrgb")
 	script := "#!/bin/sh\nprintf touched > \"$VROOLI_MANAGED_SOURCE_RACE_MARKER\"\nprintf 'OpenRGB " + manifest.ManagedService.HostToolVersion + "\\n'\n"
-	if err := os.WriteFile(host, []byte(script), 0700); err != nil {
+	if err := os.WriteFile(host, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	return controller, manifest, writer, host, marker

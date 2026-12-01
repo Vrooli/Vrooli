@@ -165,7 +165,7 @@ func (t *CopiedActivation) stage(ctx context.Context, candidate fs.FS, maxFileBy
 	if err := t.root.RemoveAll(pending); err != nil {
 		return err
 	}
-	if err := t.root.Mkdir(pending, 0700); err != nil {
+	if err := t.root.Mkdir(pending, 0o700); err != nil {
 		return err
 	}
 	defer func() { resultErr = errors.Join(resultErr, t.root.RemoveAll(pending)) }()
@@ -181,7 +181,7 @@ func (t *CopiedActivation) stage(ctx context.Context, candidate fs.FS, maxFileBy
 		return err
 	}
 	updates := path.Dir(t.overlay)
-	if err := t.root.Mkdir(updates, 0700); err == nil {
+	if err := t.root.Mkdir(updates, 0o700); err == nil {
 		t.createdUpdates = true
 	} else if errors.Is(err, fs.ErrExist) {
 		info, statErr := t.root.Lstat(updates)
@@ -301,10 +301,10 @@ func verifyFile(ctx context.Context, tree fs.FS, file, expected string) error {
 }
 
 func copyVerified(ctx context.Context, source fs.FS, root *os.Root, dest string, file FileIdentity, maxBytes int64) (int64, error) {
-	if err := root.MkdirAll(path.Dir(dest), 0700); err != nil {
+	if err := root.MkdirAll(path.Dir(dest), 0o700); err != nil {
 		return 0, err
 	}
-	out, err := root.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	out, err := root.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return 0, err
 	}

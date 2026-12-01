@@ -12,7 +12,6 @@ const protocolSupported = false
 var errLocksUnsupported = errors.New("the Go build-cache protocol requires advisory file locks, which this platform does not provide")
 
 func lockShared(*os.File) error            { return errLocksUnsupported }
-func lockExclusive(*os.File) error         { return errLocksUnsupported }
 func unlock(*os.File) error                { return errLocksUnsupported }
 func tryLock(*os.File, bool) (bool, error) { return false, errLocksUnsupported }
 

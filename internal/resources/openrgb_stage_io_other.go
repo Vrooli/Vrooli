@@ -41,6 +41,7 @@ func openRGBStageParentLease(ctx context.Context, path string) (func() error, er
 	}
 	return func() error { return nil }, nil
 }
+
 func prepareOpenRGBStageLock(ctx context.Context, path string) error {
 	if runtime.GOOS != "darwin" {
 		return nil

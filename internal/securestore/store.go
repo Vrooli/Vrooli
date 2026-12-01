@@ -39,6 +39,9 @@ var (
 // "backend broken" is what turned a missing API key into a failed scenario
 // start, so adapters are required to keep the two apart.
 type Store interface {
+	// Put atomically replaces the value stored at one service/key address. A
+	// caller that needs multiple fields committed together must encode them in
+	// one value or use a backend-specific transaction capability.
 	Put(service, key, value string) error
 	Get(service, key string) (string, error)
 	Delete(service, key string) error

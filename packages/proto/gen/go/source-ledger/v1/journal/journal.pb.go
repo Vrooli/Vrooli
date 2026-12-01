@@ -8,6 +8,7 @@ package journal_v1
 
 import (
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/measures/v1"
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/shared"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -564,21 +565,25 @@ func (x *ImportProvenance) GetContentHash() string {
 }
 
 type Entry struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Body             string                 `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`
-	FacetId          string                 `protobuf:"bytes,3,opt,name=facet_id,json=facetId,proto3" json:"facet_id,omitempty"`
-	Attribution      *Attribution           `protobuf:"bytes,4,opt,name=attribution,proto3" json:"attribution,omitempty"`
-	Correlation      *Correlation           `protobuf:"bytes,5,opt,name=correlation,proto3" json:"correlation,omitempty"`
-	ImportProvenance *ImportProvenance      `protobuf:"bytes,6,opt,name=import_provenance,json=importProvenance,proto3" json:"import_provenance,omitempty"`
-	FacetTexts       []*FacetText           `protobuf:"bytes,7,rep,name=facet_texts,json=facetTexts,proto3" json:"facet_texts,omitempty"`
-	CreatedAt        *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	SupersededAt     *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=superseded_at,json=supersededAt,proto3" json:"superseded_at,omitempty"`
-	Kind             string                 `protobuf:"bytes,10,opt,name=kind,proto3" json:"kind,omitempty"`
-	Evidence         string                 `protobuf:"bytes,11,opt,name=evidence,proto3" json:"evidence,omitempty"`
-	RoutingHint      string                 `protobuf:"bytes,12,opt,name=routing_hint,json=routingHint,proto3" json:"routing_hint,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	state            protoimpl.MessageState  `protogen:"open.v1"`
+	Id               string                  `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Body             string                  `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`
+	FacetId          string                  `protobuf:"bytes,3,opt,name=facet_id,json=facetId,proto3" json:"facet_id,omitempty"`
+	Attribution      *Attribution            `protobuf:"bytes,4,opt,name=attribution,proto3" json:"attribution,omitempty"`
+	Correlation      *Correlation            `protobuf:"bytes,5,opt,name=correlation,proto3" json:"correlation,omitempty"`
+	ImportProvenance *ImportProvenance       `protobuf:"bytes,6,opt,name=import_provenance,json=importProvenance,proto3" json:"import_provenance,omitempty"`
+	FacetTexts       []*FacetText            `protobuf:"bytes,7,rep,name=facet_texts,json=facetTexts,proto3" json:"facet_texts,omitempty"`
+	CreatedAt        *timestamppb.Timestamp  `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	SupersededAt     *timestamppb.Timestamp  `protobuf:"bytes,9,opt,name=superseded_at,json=supersededAt,proto3" json:"superseded_at,omitempty"`
+	Kind             string                  `protobuf:"bytes,10,opt,name=kind,proto3" json:"kind,omitempty"`
+	Evidence         string                  `protobuf:"bytes,11,opt,name=evidence,proto3" json:"evidence,omitempty"`
+	RoutingHint      string                  `protobuf:"bytes,12,opt,name=routing_hint,json=routingHint,proto3" json:"routing_hint,omitempty"`
+	Source           *shared.SourceReference `protobuf:"bytes,13,opt,name=source,proto3" json:"source,omitempty"`
+	// Current corpus evidence policy for this observation.
+	Trust         shared.TrustState `protobuf:"varint,14,opt,name=trust,proto3,enum=vrooli.source_ledger.v1.shared.TrustState" json:"trust,omitempty"`
+	Submitter     *shared.Submitter `protobuf:"bytes,15,opt,name=submitter,proto3" json:"submitter,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Entry) Reset() {
@@ -695,6 +700,27 @@ func (x *Entry) GetRoutingHint() string {
 	return ""
 }
 
+func (x *Entry) GetSource() *shared.SourceReference {
+	if x != nil {
+		return x.Source
+	}
+	return nil
+}
+
+func (x *Entry) GetTrust() shared.TrustState {
+	if x != nil {
+		return x.Trust
+	}
+	return shared.TrustState(0)
+}
+
+func (x *Entry) GetSubmitter() *shared.Submitter {
+	if x != nil {
+		return x.Submitter
+	}
+	return nil
+}
+
 type AppendEntryRequest struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	Body             string                 `protobuf:"bytes,1,opt,name=body,proto3" json:"body,omitempty"`
@@ -710,9 +736,10 @@ type AppendEntryRequest struct {
 	Scope            string                 `protobuf:"bytes,11,opt,name=scope,proto3" json:"scope,omitempty"`
 	// Optional optimistic append condition on latest entry of the same scope/kind.
 	// Present empty string requires no predecessor. Request-key retries return the original receipt.
-	ExpectedLatestId *string `protobuf:"bytes,12,opt,name=expected_latest_id,json=expectedLatestId,proto3,oneof" json:"expected_latest_id,omitempty"`
-	RequestKey       string  `protobuf:"bytes,13,opt,name=request_key,json=requestKey,proto3" json:"request_key,omitempty"`
-	RoutingHint      string  `protobuf:"bytes,14,opt,name=routing_hint,json=routingHint,proto3" json:"routing_hint,omitempty"`
+	ExpectedLatestId *string                 `protobuf:"bytes,12,opt,name=expected_latest_id,json=expectedLatestId,proto3,oneof" json:"expected_latest_id,omitempty"`
+	RequestKey       string                  `protobuf:"bytes,13,opt,name=request_key,json=requestKey,proto3" json:"request_key,omitempty"`
+	RoutingHint      string                  `protobuf:"bytes,14,opt,name=routing_hint,json=routingHint,proto3" json:"routing_hint,omitempty"`
+	Source           *shared.SourceReference `protobuf:"bytes,15,opt,name=source,proto3" json:"source,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -845,6 +872,13 @@ func (x *AppendEntryRequest) GetRoutingHint() string {
 	return ""
 }
 
+func (x *AppendEntryRequest) GetSource() *shared.SourceReference {
+	if x != nil {
+		return x.Source
+	}
+	return nil
+}
+
 type AppendEntryResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Entry         *Entry                 `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
@@ -905,8 +939,10 @@ type GetEntryRequest struct {
 	// Resolve an imported entry by its immutable identity within the scope.
 	// Exactly one of id, request_key, or import_provenance must be supplied.
 	ImportProvenance *ImportProvenance `protobuf:"bytes,4,opt,name=import_provenance,json=importProvenance,proto3" json:"import_provenance,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Requires corpus audit permission. Permits inspection of quarantined evidence.
+	Audit         bool `protobuf:"varint,5,opt,name=audit,proto3" json:"audit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetEntryRequest) Reset() {
@@ -965,6 +1001,13 @@ func (x *GetEntryRequest) GetImportProvenance() *ImportProvenance {
 		return x.ImportProvenance
 	}
 	return nil
+}
+
+func (x *GetEntryRequest) GetAudit() bool {
+	if x != nil {
+		return x.Audit
+	}
+	return false
 }
 
 type GetEntryResponse struct {
@@ -1373,11 +1416,253 @@ func (x *ProcessEmbeddingRetriesResponse) GetAlreadyResolved() int32 {
 	return 0
 }
 
+type SetSourceTrustRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Scope  string                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
+	Target *shared.TrustTarget    `protobuf:"bytes,2,opt,name=target,proto3" json:"target,omitempty"`
+	State  shared.TrustState      `protobuf:"varint,3,opt,name=state,proto3,enum=vrooli.source_ledger.v1.shared.TrustState" json:"state,omitempty"`
+	Reason string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	// Required compare-and-set against the corpus trust revision. Fetch it
+	// with ListSourceTrust. Revision zero is valid for a new corpus.
+	ExpectedRevision *int64 `protobuf:"varint,5,opt,name=expected_revision,json=expectedRevision,proto3,oneof" json:"expected_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *SetSourceTrustRequest) Reset() {
+	*x = SetSourceTrustRequest{}
+	mi := &file_source_ledger_v1_journal_journal_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetSourceTrustRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetSourceTrustRequest) ProtoMessage() {}
+
+func (x *SetSourceTrustRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_source_ledger_v1_journal_journal_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetSourceTrustRequest.ProtoReflect.Descriptor instead.
+func (*SetSourceTrustRequest) Descriptor() ([]byte, []int) {
+	return file_source_ledger_v1_journal_journal_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *SetSourceTrustRequest) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *SetSourceTrustRequest) GetTarget() *shared.TrustTarget {
+	if x != nil {
+		return x.Target
+	}
+	return nil
+}
+
+func (x *SetSourceTrustRequest) GetState() shared.TrustState {
+	if x != nil {
+		return x.State
+	}
+	return shared.TrustState(0)
+}
+
+func (x *SetSourceTrustRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *SetSourceTrustRequest) GetExpectedRevision() int64 {
+	if x != nil && x.ExpectedRevision != nil {
+		return *x.ExpectedRevision
+	}
+	return 0
+}
+
+type SetSourceTrustResponse struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	Decision             *shared.TrustDecision  `protobuf:"bytes,1,opt,name=decision,proto3" json:"decision,omitempty"`
+	InvalidatedSummaries int32                  `protobuf:"varint,2,opt,name=invalidated_summaries,json=invalidatedSummaries,proto3" json:"invalidated_summaries,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *SetSourceTrustResponse) Reset() {
+	*x = SetSourceTrustResponse{}
+	mi := &file_source_ledger_v1_journal_journal_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetSourceTrustResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetSourceTrustResponse) ProtoMessage() {}
+
+func (x *SetSourceTrustResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_source_ledger_v1_journal_journal_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetSourceTrustResponse.ProtoReflect.Descriptor instead.
+func (*SetSourceTrustResponse) Descriptor() ([]byte, []int) {
+	return file_source_ledger_v1_journal_journal_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *SetSourceTrustResponse) GetDecision() *shared.TrustDecision {
+	if x != nil {
+		return x.Decision
+	}
+	return nil
+}
+
+func (x *SetSourceTrustResponse) GetInvalidatedSummaries() int32 {
+	if x != nil {
+		return x.InvalidatedSummaries
+	}
+	return 0
+}
+
+type ListSourceTrustRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Scope         string                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
+	AfterRevision int64                  `protobuf:"varint,2,opt,name=after_revision,json=afterRevision,proto3" json:"after_revision,omitempty"`
+	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSourceTrustRequest) Reset() {
+	*x = ListSourceTrustRequest{}
+	mi := &file_source_ledger_v1_journal_journal_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSourceTrustRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSourceTrustRequest) ProtoMessage() {}
+
+func (x *ListSourceTrustRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_source_ledger_v1_journal_journal_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSourceTrustRequest.ProtoReflect.Descriptor instead.
+func (*ListSourceTrustRequest) Descriptor() ([]byte, []int) {
+	return file_source_ledger_v1_journal_journal_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ListSourceTrustRequest) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *ListSourceTrustRequest) GetAfterRevision() int64 {
+	if x != nil {
+		return x.AfterRevision
+	}
+	return 0
+}
+
+func (x *ListSourceTrustRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListSourceTrustResponse struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Decisions     []*shared.TrustDecision `protobuf:"bytes,1,rep,name=decisions,proto3" json:"decisions,omitempty"`
+	Revision      int64                   `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSourceTrustResponse) Reset() {
+	*x = ListSourceTrustResponse{}
+	mi := &file_source_ledger_v1_journal_journal_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSourceTrustResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSourceTrustResponse) ProtoMessage() {}
+
+func (x *ListSourceTrustResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_source_ledger_v1_journal_journal_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSourceTrustResponse.ProtoReflect.Descriptor instead.
+func (*ListSourceTrustResponse) Descriptor() ([]byte, []int) {
+	return file_source_ledger_v1_journal_journal_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ListSourceTrustResponse) GetDecisions() []*shared.TrustDecision {
+	if x != nil {
+		return x.Decisions
+	}
+	return nil
+}
+
+func (x *ListSourceTrustResponse) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
 var File_source_ledger_v1_journal_journal_proto protoreflect.FileDescriptor
 
 const file_source_ledger_v1_journal_journal_proto_rawDesc = "" +
 	"\n" +
-	"&source-ledger/v1/journal/journal.proto\x12\x1fvrooli.source_ledger.v1.journal\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1ameasures/v1/measures.proto\"\x96\x01\n" +
+	"&source-ledger/v1/journal/journal.proto\x12\x1fvrooli.source_ledger.v1.journal\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1ameasures/v1/measures.proto\x1a(source-ledger/v1/shared/provenance.proto\"\x96\x01\n" +
 	" ListClassificationNoticesRequest\x12\x14\n" +
 	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x1f\n" +
 	"\vcategory_id\x18\x02 \x01(\tR\n" +
@@ -1417,7 +1702,7 @@ const file_source_ledger_v1_journal_journal_proto_rawDesc = "" +
 	"\x10ImportProvenance\x12\x18\n" +
 	"\aruntime\x18\x01 \x01(\tR\aruntime\x12%\n" +
 	"\x0esource_locator\x18\x02 \x01(\tR\rsourceLocator\x12!\n" +
-	"\fcontent_hash\x18\x03 \x01(\tR\vcontentHash\"\xe2\x04\n" +
+	"\fcontent_hash\x18\x03 \x01(\tR\vcontentHash\"\xb6\x06\n" +
 	"\x05Entry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04body\x18\x02 \x01(\tR\x04body\x12\x19\n" +
@@ -1433,7 +1718,10 @@ const file_source_ledger_v1_journal_journal_proto_rawDesc = "" +
 	"\x04kind\x18\n" +
 	" \x01(\tR\x04kind\x12\x1a\n" +
 	"\bevidence\x18\v \x01(\tR\bevidence\x12!\n" +
-	"\frouting_hint\x18\f \x01(\tR\vroutingHint\"\xe7\x04\n" +
+	"\frouting_hint\x18\f \x01(\tR\vroutingHint\x12G\n" +
+	"\x06source\x18\r \x01(\v2/.vrooli.source_ledger.v1.shared.SourceReferenceR\x06source\x12@\n" +
+	"\x05trust\x18\x0e \x01(\x0e2*.vrooli.source_ledger.v1.shared.TrustStateR\x05trust\x12G\n" +
+	"\tsubmitter\x18\x0f \x01(\v2).vrooli.source_ledger.v1.shared.SubmitterR\tsubmitter\"\xb0\x05\n" +
 	"\x12AppendEntryRequest\x12\x12\n" +
 	"\x04body\x18\x01 \x01(\tR\x04body\x12\x19\n" +
 	"\bfacet_id\x18\x02 \x01(\tR\afacetId\x12\x12\n" +
@@ -1450,17 +1738,19 @@ const file_source_ledger_v1_journal_journal_proto_rawDesc = "" +
 	"\x12expected_latest_id\x18\f \x01(\tH\x00R\x10expectedLatestId\x88\x01\x01\x12\x1f\n" +
 	"\vrequest_key\x18\r \x01(\tR\n" +
 	"requestKey\x12!\n" +
-	"\frouting_hint\x18\x0e \x01(\tR\vroutingHintB\x15\n" +
+	"\frouting_hint\x18\x0e \x01(\tR\vroutingHint\x12G\n" +
+	"\x06source\x18\x0f \x01(\v2/.vrooli.source_ledger.v1.shared.SourceReferenceR\x06sourceB\x15\n" +
 	"\x13_expected_latest_id\"o\n" +
 	"\x13AppendEntryResponse\x12<\n" +
 	"\x05entry\x18\x01 \x01(\v2&.vrooli.source_ledger.v1.journal.EntryR\x05entry\x12\x1a\n" +
-	"\bexisting\x18\x02 \x01(\bR\bexisting\"\xb8\x01\n" +
+	"\bexisting\x18\x02 \x01(\bR\bexisting\"\xce\x01\n" +
 	"\x0fGetEntryRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05scope\x18\x02 \x01(\tR\x05scope\x12\x1f\n" +
 	"\vrequest_key\x18\x03 \x01(\tR\n" +
 	"requestKey\x12^\n" +
-	"\x11import_provenance\x18\x04 \x01(\v21.vrooli.source_ledger.v1.journal.ImportProvenanceR\x10importProvenance\"P\n" +
+	"\x11import_provenance\x18\x04 \x01(\v21.vrooli.source_ledger.v1.journal.ImportProvenanceR\x10importProvenance\x12\x14\n" +
+	"\x05audit\x18\x05 \x01(\bR\x05audit\"P\n" +
 	"\x10GetEntryResponse\x12<\n" +
 	"\x05entry\x18\x01 \x01(\v2&.vrooli.source_ledger.v1.journal.EntryR\x05entry\"\xaa\x01\n" +
 	"\x12ListEntriesRequest\x12\x19\n" +
@@ -1487,14 +1777,33 @@ const file_source_ledger_v1_journal_journal_proto_rawDesc = "" +
 	"\x1fProcessEmbeddingRetriesResponse\x12\x1c\n" +
 	"\tprocessed\x18\x01 \x01(\x05R\tprocessed\x12\x1a\n" +
 	"\bdeferred\x18\x02 \x01(\x05R\bdeferred\x12)\n" +
-	"\x10already_resolved\x18\x03 \x01(\x05R\x0falreadyResolved2\xe4\a\n" +
+	"\x10already_resolved\x18\x03 \x01(\x05R\x0falreadyResolved\"\x94\x02\n" +
+	"\x15SetSourceTrustRequest\x12\x14\n" +
+	"\x05scope\x18\x01 \x01(\tR\x05scope\x12C\n" +
+	"\x06target\x18\x02 \x01(\v2+.vrooli.source_ledger.v1.shared.TrustTargetR\x06target\x12@\n" +
+	"\x05state\x18\x03 \x01(\x0e2*.vrooli.source_ledger.v1.shared.TrustStateR\x05state\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x120\n" +
+	"\x11expected_revision\x18\x05 \x01(\x03H\x00R\x10expectedRevision\x88\x01\x01B\x14\n" +
+	"\x12_expected_revision\"\x98\x01\n" +
+	"\x16SetSourceTrustResponse\x12I\n" +
+	"\bdecision\x18\x01 \x01(\v2-.vrooli.source_ledger.v1.shared.TrustDecisionR\bdecision\x123\n" +
+	"\x15invalidated_summaries\x18\x02 \x01(\x05R\x14invalidatedSummaries\"k\n" +
+	"\x16ListSourceTrustRequest\x12\x14\n" +
+	"\x05scope\x18\x01 \x01(\tR\x05scope\x12%\n" +
+	"\x0eafter_revision\x18\x02 \x01(\x03R\rafterRevision\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"\x82\x01\n" +
+	"\x17ListSourceTrustResponse\x12K\n" +
+	"\tdecisions\x18\x01 \x03(\v2-.vrooli.source_ledger.v1.shared.TrustDecisionR\tdecisions\x12\x1a\n" +
+	"\brevision\x18\x02 \x01(\x03R\brevision2\xef\t\n" +
 	"\x0eJournalService\x12x\n" +
 	"\vAppendEntry\x123.vrooli.source_ledger.v1.journal.AppendEntryRequest\x1a4.vrooli.source_ledger.v1.journal.AppendEntryResponse\x12o\n" +
 	"\bGetEntry\x120.vrooli.source_ledger.v1.journal.GetEntryRequest\x1a1.vrooli.source_ledger.v1.journal.GetEntryResponse\x12x\n" +
 	"\vListEntries\x123.vrooli.source_ledger.v1.journal.ListEntriesRequest\x1a4.vrooli.source_ledger.v1.journal.ListEntriesResponse\x12\xab\x01\n" +
 	"\x1cProcessClassificationRetries\x12D.vrooli.source_ledger.v1.journal.ProcessClassificationRetriesRequest\x1aE.vrooli.source_ledger.v1.journal.ProcessClassificationRetriesResponse\x12\x9c\x01\n" +
 	"\x17ProcessEmbeddingRetries\x12?.vrooli.source_ledger.v1.journal.ProcessEmbeddingRetriesRequest\x1a@.vrooli.source_ledger.v1.journal.ProcessEmbeddingRetriesResponse\x12{\n" +
-	"\fCountEntries\x124.vrooli.source_ledger.v1.journal.CountEntriesRequest\x1a5.vrooli.source_ledger.v1.journal.CountEntriesResponse\x12\xa2\x01\n" +
+	"\fCountEntries\x124.vrooli.source_ledger.v1.journal.CountEntriesRequest\x1a5.vrooli.source_ledger.v1.journal.CountEntriesResponse\x12\x81\x01\n" +
+	"\x0eSetSourceTrust\x126.vrooli.source_ledger.v1.journal.SetSourceTrustRequest\x1a7.vrooli.source_ledger.v1.journal.SetSourceTrustResponse\x12\x84\x01\n" +
+	"\x0fListSourceTrust\x127.vrooli.source_ledger.v1.journal.ListSourceTrustRequest\x1a8.vrooli.source_ledger.v1.journal.ListSourceTrustResponse\x12\xa2\x01\n" +
 	"\x19ListClassificationNotices\x12A.vrooli.source_ledger.v1.journal.ListClassificationNoticesRequest\x1aB.vrooli.source_ledger.v1.journal.ListClassificationNoticesResponseBTZRgithub.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/journal;journal_v1b\x06proto3"
 
 var (
@@ -1509,7 +1818,7 @@ func file_source_ledger_v1_journal_journal_proto_rawDescGZIP() []byte {
 	return file_source_ledger_v1_journal_journal_proto_rawDescData
 }
 
-var file_source_ledger_v1_journal_journal_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_source_ledger_v1_journal_journal_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_source_ledger_v1_journal_journal_proto_goTypes = []any{
 	(*ListClassificationNoticesRequest)(nil),     // 0: vrooli.source_ledger.v1.journal.ListClassificationNoticesRequest
 	(*ClassificationNotice)(nil),                 // 1: vrooli.source_ledger.v1.journal.ClassificationNotice
@@ -1531,44 +1840,65 @@ var file_source_ledger_v1_journal_journal_proto_goTypes = []any{
 	(*ProcessClassificationRetriesResponse)(nil), // 17: vrooli.source_ledger.v1.journal.ProcessClassificationRetriesResponse
 	(*ProcessEmbeddingRetriesRequest)(nil),       // 18: vrooli.source_ledger.v1.journal.ProcessEmbeddingRetriesRequest
 	(*ProcessEmbeddingRetriesResponse)(nil),      // 19: vrooli.source_ledger.v1.journal.ProcessEmbeddingRetriesResponse
-	(*v1.TimeWindow)(nil),                        // 20: vrooli.measures.v1.TimeWindow
-	(*timestamppb.Timestamp)(nil),                // 21: google.protobuf.Timestamp
+	(*SetSourceTrustRequest)(nil),                // 20: vrooli.source_ledger.v1.journal.SetSourceTrustRequest
+	(*SetSourceTrustResponse)(nil),               // 21: vrooli.source_ledger.v1.journal.SetSourceTrustResponse
+	(*ListSourceTrustRequest)(nil),               // 22: vrooli.source_ledger.v1.journal.ListSourceTrustRequest
+	(*ListSourceTrustResponse)(nil),              // 23: vrooli.source_ledger.v1.journal.ListSourceTrustResponse
+	(*v1.TimeWindow)(nil),                        // 24: vrooli.measures.v1.TimeWindow
+	(*timestamppb.Timestamp)(nil),                // 25: google.protobuf.Timestamp
+	(*shared.SourceReference)(nil),               // 26: vrooli.source_ledger.v1.shared.SourceReference
+	(shared.TrustState)(0),                       // 27: vrooli.source_ledger.v1.shared.TrustState
+	(*shared.Submitter)(nil),                     // 28: vrooli.source_ledger.v1.shared.Submitter
+	(*shared.TrustTarget)(nil),                   // 29: vrooli.source_ledger.v1.shared.TrustTarget
+	(*shared.TrustDecision)(nil),                 // 30: vrooli.source_ledger.v1.shared.TrustDecision
 }
 var file_source_ledger_v1_journal_journal_proto_depIdxs = []int32{
 	1,  // 0: vrooli.source_ledger.v1.journal.ListClassificationNoticesResponse.notices:type_name -> vrooli.source_ledger.v1.journal.ClassificationNotice
-	20, // 1: vrooli.source_ledger.v1.journal.CountEntriesRequest.window:type_name -> vrooli.measures.v1.TimeWindow
+	24, // 1: vrooli.source_ledger.v1.journal.CountEntriesRequest.window:type_name -> vrooli.measures.v1.TimeWindow
 	6,  // 2: vrooli.source_ledger.v1.journal.Entry.attribution:type_name -> vrooli.source_ledger.v1.journal.Attribution
 	7,  // 3: vrooli.source_ledger.v1.journal.Entry.correlation:type_name -> vrooli.source_ledger.v1.journal.Correlation
 	8,  // 4: vrooli.source_ledger.v1.journal.Entry.import_provenance:type_name -> vrooli.source_ledger.v1.journal.ImportProvenance
 	5,  // 5: vrooli.source_ledger.v1.journal.Entry.facet_texts:type_name -> vrooli.source_ledger.v1.journal.FacetText
-	21, // 6: vrooli.source_ledger.v1.journal.Entry.created_at:type_name -> google.protobuf.Timestamp
-	21, // 7: vrooli.source_ledger.v1.journal.Entry.superseded_at:type_name -> google.protobuf.Timestamp
-	6,  // 8: vrooli.source_ledger.v1.journal.AppendEntryRequest.attribution:type_name -> vrooli.source_ledger.v1.journal.Attribution
-	7,  // 9: vrooli.source_ledger.v1.journal.AppendEntryRequest.correlation:type_name -> vrooli.source_ledger.v1.journal.Correlation
-	8,  // 10: vrooli.source_ledger.v1.journal.AppendEntryRequest.import_provenance:type_name -> vrooli.source_ledger.v1.journal.ImportProvenance
-	9,  // 11: vrooli.source_ledger.v1.journal.AppendEntryResponse.entry:type_name -> vrooli.source_ledger.v1.journal.Entry
-	8,  // 12: vrooli.source_ledger.v1.journal.GetEntryRequest.import_provenance:type_name -> vrooli.source_ledger.v1.journal.ImportProvenance
-	9,  // 13: vrooli.source_ledger.v1.journal.GetEntryResponse.entry:type_name -> vrooli.source_ledger.v1.journal.Entry
-	9,  // 14: vrooli.source_ledger.v1.journal.ListEntriesResponse.entries:type_name -> vrooli.source_ledger.v1.journal.Entry
-	10, // 15: vrooli.source_ledger.v1.journal.JournalService.AppendEntry:input_type -> vrooli.source_ledger.v1.journal.AppendEntryRequest
-	12, // 16: vrooli.source_ledger.v1.journal.JournalService.GetEntry:input_type -> vrooli.source_ledger.v1.journal.GetEntryRequest
-	14, // 17: vrooli.source_ledger.v1.journal.JournalService.ListEntries:input_type -> vrooli.source_ledger.v1.journal.ListEntriesRequest
-	16, // 18: vrooli.source_ledger.v1.journal.JournalService.ProcessClassificationRetries:input_type -> vrooli.source_ledger.v1.journal.ProcessClassificationRetriesRequest
-	18, // 19: vrooli.source_ledger.v1.journal.JournalService.ProcessEmbeddingRetries:input_type -> vrooli.source_ledger.v1.journal.ProcessEmbeddingRetriesRequest
-	3,  // 20: vrooli.source_ledger.v1.journal.JournalService.CountEntries:input_type -> vrooli.source_ledger.v1.journal.CountEntriesRequest
-	0,  // 21: vrooli.source_ledger.v1.journal.JournalService.ListClassificationNotices:input_type -> vrooli.source_ledger.v1.journal.ListClassificationNoticesRequest
-	11, // 22: vrooli.source_ledger.v1.journal.JournalService.AppendEntry:output_type -> vrooli.source_ledger.v1.journal.AppendEntryResponse
-	13, // 23: vrooli.source_ledger.v1.journal.JournalService.GetEntry:output_type -> vrooli.source_ledger.v1.journal.GetEntryResponse
-	15, // 24: vrooli.source_ledger.v1.journal.JournalService.ListEntries:output_type -> vrooli.source_ledger.v1.journal.ListEntriesResponse
-	17, // 25: vrooli.source_ledger.v1.journal.JournalService.ProcessClassificationRetries:output_type -> vrooli.source_ledger.v1.journal.ProcessClassificationRetriesResponse
-	19, // 26: vrooli.source_ledger.v1.journal.JournalService.ProcessEmbeddingRetries:output_type -> vrooli.source_ledger.v1.journal.ProcessEmbeddingRetriesResponse
-	4,  // 27: vrooli.source_ledger.v1.journal.JournalService.CountEntries:output_type -> vrooli.source_ledger.v1.journal.CountEntriesResponse
-	2,  // 28: vrooli.source_ledger.v1.journal.JournalService.ListClassificationNotices:output_type -> vrooli.source_ledger.v1.journal.ListClassificationNoticesResponse
-	22, // [22:29] is the sub-list for method output_type
-	15, // [15:22] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	25, // 6: vrooli.source_ledger.v1.journal.Entry.created_at:type_name -> google.protobuf.Timestamp
+	25, // 7: vrooli.source_ledger.v1.journal.Entry.superseded_at:type_name -> google.protobuf.Timestamp
+	26, // 8: vrooli.source_ledger.v1.journal.Entry.source:type_name -> vrooli.source_ledger.v1.shared.SourceReference
+	27, // 9: vrooli.source_ledger.v1.journal.Entry.trust:type_name -> vrooli.source_ledger.v1.shared.TrustState
+	28, // 10: vrooli.source_ledger.v1.journal.Entry.submitter:type_name -> vrooli.source_ledger.v1.shared.Submitter
+	6,  // 11: vrooli.source_ledger.v1.journal.AppendEntryRequest.attribution:type_name -> vrooli.source_ledger.v1.journal.Attribution
+	7,  // 12: vrooli.source_ledger.v1.journal.AppendEntryRequest.correlation:type_name -> vrooli.source_ledger.v1.journal.Correlation
+	8,  // 13: vrooli.source_ledger.v1.journal.AppendEntryRequest.import_provenance:type_name -> vrooli.source_ledger.v1.journal.ImportProvenance
+	26, // 14: vrooli.source_ledger.v1.journal.AppendEntryRequest.source:type_name -> vrooli.source_ledger.v1.shared.SourceReference
+	9,  // 15: vrooli.source_ledger.v1.journal.AppendEntryResponse.entry:type_name -> vrooli.source_ledger.v1.journal.Entry
+	8,  // 16: vrooli.source_ledger.v1.journal.GetEntryRequest.import_provenance:type_name -> vrooli.source_ledger.v1.journal.ImportProvenance
+	9,  // 17: vrooli.source_ledger.v1.journal.GetEntryResponse.entry:type_name -> vrooli.source_ledger.v1.journal.Entry
+	9,  // 18: vrooli.source_ledger.v1.journal.ListEntriesResponse.entries:type_name -> vrooli.source_ledger.v1.journal.Entry
+	29, // 19: vrooli.source_ledger.v1.journal.SetSourceTrustRequest.target:type_name -> vrooli.source_ledger.v1.shared.TrustTarget
+	27, // 20: vrooli.source_ledger.v1.journal.SetSourceTrustRequest.state:type_name -> vrooli.source_ledger.v1.shared.TrustState
+	30, // 21: vrooli.source_ledger.v1.journal.SetSourceTrustResponse.decision:type_name -> vrooli.source_ledger.v1.shared.TrustDecision
+	30, // 22: vrooli.source_ledger.v1.journal.ListSourceTrustResponse.decisions:type_name -> vrooli.source_ledger.v1.shared.TrustDecision
+	10, // 23: vrooli.source_ledger.v1.journal.JournalService.AppendEntry:input_type -> vrooli.source_ledger.v1.journal.AppendEntryRequest
+	12, // 24: vrooli.source_ledger.v1.journal.JournalService.GetEntry:input_type -> vrooli.source_ledger.v1.journal.GetEntryRequest
+	14, // 25: vrooli.source_ledger.v1.journal.JournalService.ListEntries:input_type -> vrooli.source_ledger.v1.journal.ListEntriesRequest
+	16, // 26: vrooli.source_ledger.v1.journal.JournalService.ProcessClassificationRetries:input_type -> vrooli.source_ledger.v1.journal.ProcessClassificationRetriesRequest
+	18, // 27: vrooli.source_ledger.v1.journal.JournalService.ProcessEmbeddingRetries:input_type -> vrooli.source_ledger.v1.journal.ProcessEmbeddingRetriesRequest
+	3,  // 28: vrooli.source_ledger.v1.journal.JournalService.CountEntries:input_type -> vrooli.source_ledger.v1.journal.CountEntriesRequest
+	20, // 29: vrooli.source_ledger.v1.journal.JournalService.SetSourceTrust:input_type -> vrooli.source_ledger.v1.journal.SetSourceTrustRequest
+	22, // 30: vrooli.source_ledger.v1.journal.JournalService.ListSourceTrust:input_type -> vrooli.source_ledger.v1.journal.ListSourceTrustRequest
+	0,  // 31: vrooli.source_ledger.v1.journal.JournalService.ListClassificationNotices:input_type -> vrooli.source_ledger.v1.journal.ListClassificationNoticesRequest
+	11, // 32: vrooli.source_ledger.v1.journal.JournalService.AppendEntry:output_type -> vrooli.source_ledger.v1.journal.AppendEntryResponse
+	13, // 33: vrooli.source_ledger.v1.journal.JournalService.GetEntry:output_type -> vrooli.source_ledger.v1.journal.GetEntryResponse
+	15, // 34: vrooli.source_ledger.v1.journal.JournalService.ListEntries:output_type -> vrooli.source_ledger.v1.journal.ListEntriesResponse
+	17, // 35: vrooli.source_ledger.v1.journal.JournalService.ProcessClassificationRetries:output_type -> vrooli.source_ledger.v1.journal.ProcessClassificationRetriesResponse
+	19, // 36: vrooli.source_ledger.v1.journal.JournalService.ProcessEmbeddingRetries:output_type -> vrooli.source_ledger.v1.journal.ProcessEmbeddingRetriesResponse
+	4,  // 37: vrooli.source_ledger.v1.journal.JournalService.CountEntries:output_type -> vrooli.source_ledger.v1.journal.CountEntriesResponse
+	21, // 38: vrooli.source_ledger.v1.journal.JournalService.SetSourceTrust:output_type -> vrooli.source_ledger.v1.journal.SetSourceTrustResponse
+	23, // 39: vrooli.source_ledger.v1.journal.JournalService.ListSourceTrust:output_type -> vrooli.source_ledger.v1.journal.ListSourceTrustResponse
+	2,  // 40: vrooli.source_ledger.v1.journal.JournalService.ListClassificationNotices:output_type -> vrooli.source_ledger.v1.journal.ListClassificationNoticesResponse
+	32, // [32:41] is the sub-list for method output_type
+	23, // [23:32] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_source_ledger_v1_journal_journal_proto_init() }
@@ -1577,13 +1907,14 @@ func file_source_ledger_v1_journal_journal_proto_init() {
 		return
 	}
 	file_source_ledger_v1_journal_journal_proto_msgTypes[10].OneofWrappers = []any{}
+	file_source_ledger_v1_journal_journal_proto_msgTypes[20].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_source_ledger_v1_journal_journal_proto_rawDesc), len(file_source_ledger_v1_journal_journal_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

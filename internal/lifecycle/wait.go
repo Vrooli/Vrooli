@@ -107,11 +107,10 @@ func (r *Runner) WaitScenario(name string, opts WaitOptions) (WaitOutcome, error
 	if err != nil {
 		return WaitOutcome{}, err
 	}
-	item, err := r.loadScenario(key.Scenario, "")
+	item, err := r.loadScenarioVariant(key.Scenario, "", key.Variant)
 	if err != nil {
 		return WaitOutcome{}, err
 	}
-	item.Variant = key.Variant
 	timeout := opts.Timeout
 	if timeout <= 0 {
 		timeout = scenarioWaitDefaultTimeout

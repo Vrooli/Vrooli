@@ -6,9 +6,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
+	"github.com/vrooli/api-core/retention"
 	"github.com/vrooli/vrooli/internal/buildinfo"
 )
 
@@ -74,6 +76,14 @@ func TestCreateCapturesTheCompilerInputsByteForByte(t *testing.T) {
 	if snapshot.Files < 4 {
 		t.Fatalf("snapshot captured %d files, want the module, sources and the ignored source", snapshot.Files)
 	}
+	if !retention.IsBuildSnapshotTemporaryName(snapshot.Dir) {
+		t.Fatalf("snapshot did not use the governed producer name: %q", snapshot.Dir)
+	}
+	marker, err := snapshot.hold.Stat()
+	if err != nil || marker.Name() != retention.BuildSnapshotTemporaryMarker || marker.Size() != 0 ||
+		(runtime.GOOS != "windows" && marker.Mode().Perm() != 0o600) {
+		t.Fatalf("active snapshot lacks its held producer declaration: %v %v", marker, err)
+	}
 	if _, err := os.Stat(filepath.Join(snapshot.Dir, "generated.go")); err != nil {
 		t.Fatalf("snapshot lost the ignored compiler input: %v", err)
 	}
@@ -112,6 +122,9 @@ func TestCreateCapturesTheCompilerInputsByteForByte(t *testing.T) {
 	}
 	if _, err := os.Stat(snapshot.Dir); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("snapshot directory survived removal: %v", err)
+	}
+	if _, err := snapshot.hold.Stat(); !errors.Is(err, os.ErrClosed) {
+		t.Fatalf("removing the snapshot did not release its active declaration: %v", err)
 	}
 }
 

@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package vrooli.git_control_tower.v1.proposals;
 
+import "git-control-tower/v1/shared/trailers.proto";
 import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/proposals;proposals_v1";
@@ -94,27 +95,6 @@ enum FreshnessState {
   FRESHNESS_STATE_NOT_APPLICABLE = 5;
 }
 
-// Owner resolution of one trailer. Resolution never blocks a proposal.
-enum TrailerResolution {
-  // Unset.
-  TRAILER_RESOLUTION_UNSPECIFIED = 0;
-  // The owner confirmed the exact reference.
-  TRAILER_RESOLUTION_RESOLVED = 1;
-  // No owner confirmed the reference, or no resolver exists for its kind.
-  TRAILER_RESOLUTION_UNRESOLVED = 2;
-  // The owner matched more than one item.
-  TRAILER_RESOLUTION_AMBIGUOUS = 3;
-  // The item exists but is private to this caller. No title is shown.
-  TRAILER_RESOLUTION_INACCESSIBLE = 4;
-  // The owner reports the item as deleted.
-  TRAILER_RESOLUTION_DELETED = 5;
-  // An unknown Vrooli key, kept as written and never mapped without owner
-  // evidence.
-  TRAILER_RESOLUTION_LEGACY = 6;
-  // A non-Vrooli trailer such as Signed-off-by. Kept as written.
-  TRAILER_RESOLUTION_NOT_APPLICABLE = 7;
-}
-
 // Severity of a message validation issue.
 enum IssueSeverity {
   // Unset.
@@ -179,24 +159,6 @@ message ProposalFold {
   ProposalEvidence evidence = 8;
 }
 
-// One commit-message trailer.
-message ProposalTrailer {
-  // Trailer key. Known Vrooli keys use canonical case.
-  // @example "Vrooli-Epoch"
-  string key = 1;
-  // Unfolded single-line value.
-  string value = 2;
-  // Work-reference kind for Vrooli keys (effort, epoch, run, plan, backlog,
-  // commit, proposal, or the kind named by Vrooli-Work). Empty otherwise.
-  string kind = 3;
-  // Owner resolution. Computed on read.
-  TrailerResolution resolution = 4;
-  // Resolution detail. Never contains a private item's title.
-  string detail = 5;
-  // True when the key is in the supported Vrooli trailer registry.
-  bool known = 6;
-}
-
 // A message validation finding.
 message TrailerIssue {
   // Index of the trailer in ProposalMessage.trailers, or -1 for the subject
@@ -221,7 +183,7 @@ message ProposalMessage {
   string body = 2;
   // Trailers in render order. Generated work trailers come first, in
   // registry order; caller and operator trailers keep their order.
-  repeated ProposalTrailer trailers = 3;
+  repeated vrooli.git_control_tower.v1.shared.ProposalTrailer trailers = 3;
   // Exact commit message text that apply commits.
   string rendered = 4;
   // True after a human edit. Regeneration keeps human text.
@@ -451,7 +413,7 @@ message CreateProposalRequest {
   // Commit body.
   string body = 5;
   // Extra trailers rendered after the generated ones, in order.
-  repeated ProposalTrailer trailers = 6;
+  repeated vrooli.git_control_tower.v1.shared.ProposalTrailer trailers = 6;
   // Paths to commit. Repository-relative; deletions included.
   repeated string paths = 7;
   // Evidence to store with the proposal.
@@ -532,7 +494,7 @@ message EditProposalRequest {
   // New body. Unset keeps the current body.
   optional string body = 4;
   // Replacement trailer list, used only when replace_trailers is set.
-  repeated ProposalTrailer trailers = 5;
+  repeated vrooli.git_control_tower.v1.shared.ProposalTrailer trailers = 5;
   // Replace the trailer list with trailers.
   bool replace_trailers = 6;
   // Paths to drop from the proposal.

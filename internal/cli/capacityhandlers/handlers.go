@@ -169,6 +169,13 @@ func buildCommandTable[C any](deps rootcli.HandlerDeps[C]) []commandtree.Spec[ro
 			},
 			capacitycli.RenderFootprint,
 		),
+		capacitycli.CommandMaintenance: rootcli.BindService(deps.Stdout, deps.OutputFormat, serviceFactory,
+			func(_ C, args []string) (capacityapp.MaintenanceRequest, error) {
+				return capacitycli.ParseMaintenanceRequest(args)
+			},
+			capacityapp.Service.Maintenance,
+			capacitycli.RenderMaintenance,
+		),
 		capacitycli.CommandPolicy: rootcli.BindService(deps.Stdout, deps.OutputFormat, serviceFactory,
 			func(ctx C, args []string) (capacitycli.PolicyArgs, error) {
 				return capacitycli.ParsePolicyRequest(args)
@@ -400,6 +407,13 @@ func diskReconcileHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Handler[C]
 		parsed, err := capacitycli.ParseDiskReconcileRequest(args)
 		if err != nil {
 			return err
+		}
+		if parsed.Legacy {
+			record, err := svc.DiskReservationReconcile(context.Background(), parsed.LeaseID, parsed.ProcessStopped, parsed.CleanupVerified)
+			if err != nil {
+				return err
+			}
+			return renderDiskOutput(deps.Stdout(ctx), format, record)
 		}
 		receipt, err := svc.DiskJobReconcile(context.Background(), parsed.LeaseID, parsed.ProcessStopped, parsed.CleanupVerified)
 		if err != nil {

@@ -2,6 +2,7 @@ import datetime
 
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from measures.v1 import measures_pb2 as _measures_pb2
+from source_ledger.v1.shared import provenance_pb2 as _provenance_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
@@ -101,7 +102,7 @@ class ImportProvenance(_message.Message):
     def __init__(self, runtime: _Optional[str] = ..., source_locator: _Optional[str] = ..., content_hash: _Optional[str] = ...) -> None: ...
 
 class Entry(_message.Message):
-    __slots__ = ("id", "body", "facet_id", "attribution", "correlation", "import_provenance", "facet_texts", "created_at", "superseded_at", "kind", "evidence", "routing_hint")
+    __slots__ = ("id", "body", "facet_id", "attribution", "correlation", "import_provenance", "facet_texts", "created_at", "superseded_at", "kind", "evidence", "routing_hint", "source", "trust", "submitter")
     ID_FIELD_NUMBER: _ClassVar[int]
     BODY_FIELD_NUMBER: _ClassVar[int]
     FACET_ID_FIELD_NUMBER: _ClassVar[int]
@@ -114,6 +115,9 @@ class Entry(_message.Message):
     KIND_FIELD_NUMBER: _ClassVar[int]
     EVIDENCE_FIELD_NUMBER: _ClassVar[int]
     ROUTING_HINT_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    TRUST_FIELD_NUMBER: _ClassVar[int]
+    SUBMITTER_FIELD_NUMBER: _ClassVar[int]
     id: str
     body: str
     facet_id: str
@@ -126,10 +130,13 @@ class Entry(_message.Message):
     kind: str
     evidence: str
     routing_hint: str
-    def __init__(self, id: _Optional[str] = ..., body: _Optional[str] = ..., facet_id: _Optional[str] = ..., attribution: _Optional[_Union[Attribution, _Mapping]] = ..., correlation: _Optional[_Union[Correlation, _Mapping]] = ..., import_provenance: _Optional[_Union[ImportProvenance, _Mapping]] = ..., facet_texts: _Optional[_Iterable[_Union[FacetText, _Mapping]]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., superseded_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., kind: _Optional[str] = ..., evidence: _Optional[str] = ..., routing_hint: _Optional[str] = ...) -> None: ...
+    source: _provenance_pb2.SourceReference
+    trust: _provenance_pb2.TrustState
+    submitter: _provenance_pb2.Submitter
+    def __init__(self, id: _Optional[str] = ..., body: _Optional[str] = ..., facet_id: _Optional[str] = ..., attribution: _Optional[_Union[Attribution, _Mapping]] = ..., correlation: _Optional[_Union[Correlation, _Mapping]] = ..., import_provenance: _Optional[_Union[ImportProvenance, _Mapping]] = ..., facet_texts: _Optional[_Iterable[_Union[FacetText, _Mapping]]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., superseded_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., kind: _Optional[str] = ..., evidence: _Optional[str] = ..., routing_hint: _Optional[str] = ..., source: _Optional[_Union[_provenance_pb2.SourceReference, _Mapping]] = ..., trust: _Optional[_Union[_provenance_pb2.TrustState, str]] = ..., submitter: _Optional[_Union[_provenance_pb2.Submitter, _Mapping]] = ...) -> None: ...
 
 class AppendEntryRequest(_message.Message):
-    __slots__ = ("body", "facet_id", "kind", "attribution", "correlation", "import_provenance", "trigger", "approach", "evidence", "outcome", "scope", "expected_latest_id", "request_key", "routing_hint")
+    __slots__ = ("body", "facet_id", "kind", "attribution", "correlation", "import_provenance", "trigger", "approach", "evidence", "outcome", "scope", "expected_latest_id", "request_key", "routing_hint", "source")
     BODY_FIELD_NUMBER: _ClassVar[int]
     FACET_ID_FIELD_NUMBER: _ClassVar[int]
     KIND_FIELD_NUMBER: _ClassVar[int]
@@ -144,6 +151,7 @@ class AppendEntryRequest(_message.Message):
     EXPECTED_LATEST_ID_FIELD_NUMBER: _ClassVar[int]
     REQUEST_KEY_FIELD_NUMBER: _ClassVar[int]
     ROUTING_HINT_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
     body: str
     facet_id: str
     kind: str
@@ -158,7 +166,8 @@ class AppendEntryRequest(_message.Message):
     expected_latest_id: str
     request_key: str
     routing_hint: str
-    def __init__(self, body: _Optional[str] = ..., facet_id: _Optional[str] = ..., kind: _Optional[str] = ..., attribution: _Optional[_Union[Attribution, _Mapping]] = ..., correlation: _Optional[_Union[Correlation, _Mapping]] = ..., import_provenance: _Optional[_Union[ImportProvenance, _Mapping]] = ..., trigger: _Optional[str] = ..., approach: _Optional[str] = ..., evidence: _Optional[str] = ..., outcome: _Optional[str] = ..., scope: _Optional[str] = ..., expected_latest_id: _Optional[str] = ..., request_key: _Optional[str] = ..., routing_hint: _Optional[str] = ...) -> None: ...
+    source: _provenance_pb2.SourceReference
+    def __init__(self, body: _Optional[str] = ..., facet_id: _Optional[str] = ..., kind: _Optional[str] = ..., attribution: _Optional[_Union[Attribution, _Mapping]] = ..., correlation: _Optional[_Union[Correlation, _Mapping]] = ..., import_provenance: _Optional[_Union[ImportProvenance, _Mapping]] = ..., trigger: _Optional[str] = ..., approach: _Optional[str] = ..., evidence: _Optional[str] = ..., outcome: _Optional[str] = ..., scope: _Optional[str] = ..., expected_latest_id: _Optional[str] = ..., request_key: _Optional[str] = ..., routing_hint: _Optional[str] = ..., source: _Optional[_Union[_provenance_pb2.SourceReference, _Mapping]] = ...) -> None: ...
 
 class AppendEntryResponse(_message.Message):
     __slots__ = ("entry", "existing")
@@ -169,16 +178,18 @@ class AppendEntryResponse(_message.Message):
     def __init__(self, entry: _Optional[_Union[Entry, _Mapping]] = ..., existing: _Optional[bool] = ...) -> None: ...
 
 class GetEntryRequest(_message.Message):
-    __slots__ = ("id", "scope", "request_key", "import_provenance")
+    __slots__ = ("id", "scope", "request_key", "import_provenance", "audit")
     ID_FIELD_NUMBER: _ClassVar[int]
     SCOPE_FIELD_NUMBER: _ClassVar[int]
     REQUEST_KEY_FIELD_NUMBER: _ClassVar[int]
     IMPORT_PROVENANCE_FIELD_NUMBER: _ClassVar[int]
+    AUDIT_FIELD_NUMBER: _ClassVar[int]
     id: str
     scope: str
     request_key: str
     import_provenance: ImportProvenance
-    def __init__(self, id: _Optional[str] = ..., scope: _Optional[str] = ..., request_key: _Optional[str] = ..., import_provenance: _Optional[_Union[ImportProvenance, _Mapping]] = ...) -> None: ...
+    audit: bool
+    def __init__(self, id: _Optional[str] = ..., scope: _Optional[str] = ..., request_key: _Optional[str] = ..., import_provenance: _Optional[_Union[ImportProvenance, _Mapping]] = ..., audit: _Optional[bool] = ...) -> None: ...
 
 class GetEntryResponse(_message.Message):
     __slots__ = ("entry",)
@@ -245,3 +256,43 @@ class ProcessEmbeddingRetriesResponse(_message.Message):
     deferred: int
     already_resolved: int
     def __init__(self, processed: _Optional[int] = ..., deferred: _Optional[int] = ..., already_resolved: _Optional[int] = ...) -> None: ...
+
+class SetSourceTrustRequest(_message.Message):
+    __slots__ = ("scope", "target", "state", "reason", "expected_revision")
+    SCOPE_FIELD_NUMBER: _ClassVar[int]
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_REVISION_FIELD_NUMBER: _ClassVar[int]
+    scope: str
+    target: _provenance_pb2.TrustTarget
+    state: _provenance_pb2.TrustState
+    reason: str
+    expected_revision: int
+    def __init__(self, scope: _Optional[str] = ..., target: _Optional[_Union[_provenance_pb2.TrustTarget, _Mapping]] = ..., state: _Optional[_Union[_provenance_pb2.TrustState, str]] = ..., reason: _Optional[str] = ..., expected_revision: _Optional[int] = ...) -> None: ...
+
+class SetSourceTrustResponse(_message.Message):
+    __slots__ = ("decision", "invalidated_summaries")
+    DECISION_FIELD_NUMBER: _ClassVar[int]
+    INVALIDATED_SUMMARIES_FIELD_NUMBER: _ClassVar[int]
+    decision: _provenance_pb2.TrustDecision
+    invalidated_summaries: int
+    def __init__(self, decision: _Optional[_Union[_provenance_pb2.TrustDecision, _Mapping]] = ..., invalidated_summaries: _Optional[int] = ...) -> None: ...
+
+class ListSourceTrustRequest(_message.Message):
+    __slots__ = ("scope", "after_revision", "limit")
+    SCOPE_FIELD_NUMBER: _ClassVar[int]
+    AFTER_REVISION_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
+    scope: str
+    after_revision: int
+    limit: int
+    def __init__(self, scope: _Optional[str] = ..., after_revision: _Optional[int] = ..., limit: _Optional[int] = ...) -> None: ...
+
+class ListSourceTrustResponse(_message.Message):
+    __slots__ = ("decisions", "revision")
+    DECISIONS_FIELD_NUMBER: _ClassVar[int]
+    REVISION_FIELD_NUMBER: _ClassVar[int]
+    decisions: _containers.RepeatedCompositeFieldContainer[_provenance_pb2.TrustDecision]
+    revision: int
+    def __init__(self, decisions: _Optional[_Iterable[_Union[_provenance_pb2.TrustDecision, _Mapping]]] = ..., revision: _Optional[int] = ...) -> None: ...

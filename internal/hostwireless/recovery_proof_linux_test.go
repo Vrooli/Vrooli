@@ -15,17 +15,17 @@ import (
 func recoveryFixture(t *testing.T) (*recoveryObserver, RecoveryProofRequest, func(string, string)) {
 	t.Helper()
 	dir := t.TempDir()
-	if e := os.Chmod(dir, 0700); e != nil {
+	if e := os.Chmod(dir, 0o700); e != nil {
 		t.Fatal(e)
 	}
 	req := RecoveryProofRequest{TargetABI: "7.0.0-30-generic", RecoveryRelease: "7.0.0-29-generic", MenuID: "advanced>stock", RequiredEthernetModules: []string{"atlantic"}, RequiredNVIDIAModules: []string{"nvidia", "nvidia_drm"}}
 	write := func(name, data string) {
 		t.Helper()
 		p := filepath.Join(dir, name)
-		if e := os.MkdirAll(filepath.Dir(p), 0700); e != nil {
+		if e := os.MkdirAll(filepath.Dir(p), 0o700); e != nil {
 			t.Fatal(e)
 		}
-		if e := os.WriteFile(p, []byte(data), 0600); e != nil {
+		if e := os.WriteFile(p, []byte(data), 0o600); e != nil {
 			t.Fatal(e)
 		}
 	}
@@ -39,14 +39,14 @@ func recoveryFixture(t *testing.T) (*recoveryObserver, RecoveryProofRequest, fun
 	write("proc/net/route", "Iface Destination Gateway Flags\nenp1s0 00000000 01010101 0003\n")
 	write("sys/class/net/enp1s0/operstate", "up")
 	write("sys/class/net/enp1s0/carrier", "1")
-	if e := os.MkdirAll(filepath.Join(dir, "sys/class/net/enp1s0/device/driver"), 0700); e != nil {
+	if e := os.MkdirAll(filepath.Join(dir, "sys/class/net/enp1s0/device/driver"), 0o700); e != nil {
 		t.Fatal(e)
 	}
 	if e := os.Symlink("../../../../module/atlantic", filepath.Join(dir, "sys/class/net/enp1s0/device/driver/module")); e != nil {
 		t.Fatal(e)
 	}
 	for _, m := range []string{"atlantic", "nvidia", "nvidia_drm"} {
-		if e := os.MkdirAll(filepath.Join(dir, "sys/module", m), 0700); e != nil {
+		if e := os.MkdirAll(filepath.Join(dir, "sys/module", m), 0o700); e != nil {
 			t.Fatal(e)
 		}
 		write("lib/modules/"+req.RecoveryRelease+"/kernel/"+m+".ko", "stock "+m)
@@ -64,6 +64,7 @@ func recoveryFixture(t *testing.T) (*recoveryObserver, RecoveryProofRequest, fun
 	}}
 	return o, req, write
 }
+
 func TestRecoveryProofIndependentlyObservedAndReopened(t *testing.T) {
 	o, r, write := recoveryFixture(t)
 	p, e := o.record(context.Background(), r)
@@ -89,6 +90,7 @@ func TestRecoveryProofIndependentlyObservedAndReopened(t *testing.T) {
 		t.Fatal("changed fallback artifact accepted")
 	}
 }
+
 func TestRecoveryCannotUseAssertionsOrForeignRecord(t *testing.T) {
 	for _, mode := range []string{"console", "ethernet", "module", "image", "menu", "overlay", "artifact-parent", "machine", "symlink", "permissions", "unknown-json"} {
 		t.Run(mode, func(t *testing.T) {
@@ -109,7 +111,7 @@ func TestRecoveryCannotUseAssertionsOrForeignRecord(t *testing.T) {
 			case "overlay":
 				write("lib/modules/"+r.RecoveryRelease+"/updates/vrooli-mt7927/module.ko", "candidate")
 			case "artifact-parent":
-				if e := o.root.Chmod("boot", 0777); e != nil {
+				if e := o.root.Chmod("boot", 0o777); e != nil {
 					t.Fatal(e)
 				}
 			}
@@ -137,7 +139,7 @@ func TestRecoveryCannotUseAssertionsOrForeignRecord(t *testing.T) {
 					t.Fatal(e)
 				}
 			case "permissions":
-				if e := o.root.Chmod(name, 0666); e != nil {
+				if e := o.root.Chmod(name, 0o666); e != nil {
 					t.Fatal(e)
 				}
 			case "unknown-json":

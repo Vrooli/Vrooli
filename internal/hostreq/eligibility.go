@@ -2,6 +2,7 @@ package hostreq
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/vrooli/vrooli/internal/hostreqspec"
@@ -40,6 +41,13 @@ func EvaluateEligibility(requirement hostreqspec.ResolvedRequirement, tier Deplo
 	result := Eligibility{Requirement: requirement, Tier: tier, Platform: platform, Architecture: architecture, Verdict: EligibilityEligible}
 	if tier != TierDesktop {
 		result.Reason = "not a desktop bundle target"
+		return result
+	}
+	if len(requirement.Platforms) > 0 && !hostreqspec.ContainsPlatform(requirement.Platforms, platform) {
+		platforms := append([]string(nil), requirement.Platforms...)
+		slices.Sort(platforms)
+		result.Verdict = EligibilityIneligible
+		result.Reason = fmt.Sprintf("%s %q supports platforms %s; target platform is %q", requirement.Kind, requirement.Name, strings.Join(platforms, ", "), platform)
 		return result
 	}
 	switch requirement.Bundling {

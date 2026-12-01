@@ -59,6 +59,14 @@ message GetEntitlementsResponse {
   vrooli.landing_page_business_suite.v1.shared.SubscriptionStatus subscription = 6;
   // Billing-cycle day used by bundled clients for usage-period displays.
   int32 billing_cycle_start = 7;
+  // Effective app access on the selected account, for display only.
+  repeated AccountAppAccess app_access = 8;
+}
+
+message AccountAppAccess {
+  string app_key = 1;
+  string bundle_key = 2;
+  string status = 3;
 }
 
 // CommercialContext contains account facts and presentation-only content.

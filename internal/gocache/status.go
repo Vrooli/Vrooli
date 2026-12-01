@@ -1,6 +1,8 @@
 package gocache
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -108,9 +110,15 @@ func countLiveSessions(dir string) (int, error) {
 		if !strings.HasSuffix(entry.Name(), pinJournalSuffix) {
 			continue
 		}
+		if !entry.Type().IsRegular() {
+			return live, fmt.Errorf("pin journal %s is not a regular file", entry.Name())
+		}
 		file, err := os.Open(filepath.Join(dir, entry.Name()))
-		if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
 			continue
+		}
+		if err != nil {
+			return live, err
 		}
 		acquired, err := tryLock(file, false)
 		switch {
@@ -120,6 +128,9 @@ func countLiveSessions(dir string) (int, error) {
 			_ = unlock(file)
 		}
 		file.Close()
+		if err != nil {
+			return live, err
+		}
 	}
 	return live, nil
 }

@@ -165,10 +165,19 @@ func Apply(target Target, user string, content Content, opts hostreqkit.EnsureOp
 			if _, err := reloadFn(ctx, daemonreload.CurrentRoot(), opts); err != nil {
 				return err
 			}
-			if err := hostreqkit.RunPrivilegedCommand(opts.SudoMode, "systemctl", []string{"enable", "--now", f.timerName}, opts); err != nil {
+			if err := hostreqkit.RunPrivilegedCommand(opts.SudoMode, "systemctl", []string{"enable", f.timerName}, opts); err != nil {
 				return err
 			}
-			return hostreqkit.RunPrivilegedCommand(opts.SudoMode, "systemctl", []string{"start", f.serviceName}, opts)
+			if err := hostreqkit.RunPrivilegedCommand(opts.SudoMode, "systemctl", []string{"restart", f.timerName}, opts); err != nil {
+				return err
+			}
+			if err := hostreqkit.RunPrivilegedCommand(opts.SudoMode, "systemctl", []string{"start", f.serviceName}, opts); err != nil {
+				return err
+			}
+			if !TimerArmed(f.timerName) {
+				return fmt.Errorf("%s has no scheduled run", f.timerName)
+			}
+			return nil
 		}},
 	}
 	for _, step := range steps {
@@ -177,6 +186,18 @@ func Apply(target Target, user string, content Content, opts hostreqkit.EnsureOp
 		}
 	}
 	return nil
+}
+
+// TimerArmed checks whether the collector will run, including while it is
+// executing. A timer can be enabled and active yet elapsed indefinitely.
+func TimerArmed(unit string) bool {
+	out, err := hostreqkit.CombinedOutputFn("systemctl", "is-enabled", unit)
+	if err != nil || strings.TrimSpace(string(out)) != "enabled" {
+		return false
+	}
+	out, err = hostreqkit.CombinedOutputFn("systemctl", "show", "--property=SubState", "--value", unit)
+	state := strings.TrimSpace(string(out))
+	return err == nil && (state == "waiting" || state == "running")
 }
 
 func GroupExists() bool {

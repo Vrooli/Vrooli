@@ -28,7 +28,7 @@ func TestPrepareHubBundlePublishesInRecoveryOrder(t *testing.T) {
 			if path == pointer && string(data) != snapshot+"\n" {
 				t.Fatalf("locator = %q", data)
 			}
-			if mode != 0600 {
+			if mode != 0o600 {
 				t.Fatalf("mode = %v", mode)
 			}
 			return call(path)
@@ -51,7 +51,7 @@ func TestPrepareHubBundlePublishesInRecoveryOrder(t *testing.T) {
 func TestPrepareHubBundleCreatesResumableSnapshot(t *testing.T) {
 	source, parent := t.TempDir(), t.TempDir()
 	for _, name := range bundleNames {
-		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}

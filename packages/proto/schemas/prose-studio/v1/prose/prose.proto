@@ -95,6 +95,8 @@ message GenerateRequest {
   // local_only profile. Empty retains the existing persistent session flow.
   string persistence_mode = 6;
   repeated string supported_claim_phrases = 7;
+  // Require verified CPU-only execution on a local_only profile.
+  bool cpu_only = 8;
 }
 message Eligibility { bool eligible = 1; string reason = 2; }
 message VerbalizedHint { int32 ordinal = 1; bool calibrated = 2; }
@@ -116,6 +118,11 @@ message Provenance {
   bool machine_generated = 15;
   string disclosure = 16;
   ContextSnapshot context_snapshot = 17;
+  CPUWorkerReceipt cpu_worker = 18;
+  // Locality stance sent to the gateway, such as local_only.
+  string locality = 19;
+  // SHA-256 of the canonical prompt components used for this candidate set.
+  string prompt_sha256 = 20;
 }
 message Candidate {
   string id = 1;
@@ -304,6 +311,8 @@ message BookBrief {
   string additional_direction = 10;
   BookProductionMetadata production_metadata = 11;
   BookEvidenceBoundary evidence_boundary = 12;
+  // Require CPU-only generation and verified worker evidence for every part.
+  bool cpu_only = 13;
 }
 message BookEvidenceBoundary {
   repeated string approved_facts = 1;
@@ -322,6 +331,11 @@ message BookProductionMetadata {
   repeated string external_asset_refs = 8;
   repeated BookGenerationRun generation_runs = 9;
 }
+message CPUWorkerReceipt {
+  string model = 1;
+  string artifact_digest_sha256 = 2;
+  string observed_at = 3;
+}
 message BookGenerationRun {
   string date = 1;
   string model = 2;
@@ -335,6 +349,7 @@ message BookGenerationRun {
   int32 word_count = 10;
   int32 input_tokens = 11;
   int32 output_tokens = 12;
+  CPUWorkerReceipt cpu_worker = 13;
 }
 message ManuscriptPart {
   string id = 1;

@@ -225,7 +225,7 @@ func atomicInstallVerifiedSource(src, dst, expected string) error {
 	if hex.EncodeToString(sum[:]) != expected {
 		return fmt.Errorf("source image differs from the prepared SHA-256; refused install")
 	}
-	return config.WriteOwnedFileDurable(dst, data, 0755)
+	return config.WriteOwnedFileDurable(dst, data, 0o755)
 }
 
 // AtomicInstallExpected is guarded manual restoration. The current comparison

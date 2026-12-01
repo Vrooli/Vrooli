@@ -93,7 +93,7 @@ func (c *Controller) PrepareOpenRGBAppImageStage(ctx context.Context, envelope M
 	if err != nil {
 		return "", err
 	}
-	defer releaseParent()
+	defer func() { _ = releaseParent() }() // best-effort lease release
 	final := filepath.Dir(appDir)
 	owner, err := openRGBStagePreparationOwner()
 	if err != nil {

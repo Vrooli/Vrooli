@@ -7,6 +7,7 @@ import (
 	"github.com/vrooli/api-core/trustposture"
 	"github.com/vrooli/vrooli/internal/artifactledger"
 	"github.com/vrooli/vrooli/internal/credentialauthority"
+	"github.com/vrooli/vrooli/internal/credentialextension"
 	credentialrepair "github.com/vrooli/vrooli/internal/credentials"
 	"github.com/vrooli/vrooli/internal/securestore"
 )
@@ -48,4 +49,7 @@ func TestCredentialJSONContracts(t *testing.T) {
 	assertJSONKeys(t, "KeyringRepair", jsonContractValue(t, credentialrepair.RepairReport{}), "platform", "stateBefore", "stateAfter", "rungs", "resolved")
 	assertJSONKeys(t, "renderBreakGlassStatus", jsonContractValue(t, trustposture.KeyStatus{}), "complete", "metadata", "public", "wrapped_private")
 	assertJSONKeys(t, "renderBreakGlassCredential", jsonContractValue(t, breakGlassCredentialOutput{}), "path", "expires_at")
+	assertJSONKeys(t, "StoreAddPassphrase", jsonContractValue(t, map[string]any{"added": true, "generation": uint64(1)}), "added", "generation")
+	assertJSONKeys(t, "StoreVerifyPassphrase", jsonContractValue(t, securestore.PassphraseCheck{Valid: true, Generation: 1}), "valid", "generation")
+	assertJSONKeys(t, "Extensions", jsonContractValue(t, credentialextension.Result{}), "operation", "host_path", "extension_id", "changed", "targets")
 }

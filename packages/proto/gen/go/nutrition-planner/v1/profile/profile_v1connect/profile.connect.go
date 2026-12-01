@@ -39,9 +39,15 @@ const (
 	// ProfileServiceSaveProfileDraftProcedure is the fully-qualified name of the ProfileService's
 	// SaveProfileDraft RPC.
 	ProfileServiceSaveProfileDraftProcedure = "/vrooli.nutrition_planner.v1.profile.ProfileService/SaveProfileDraft"
+	// ProfileServicePreviewProfileProcedure is the fully-qualified name of the ProfileService's
+	// PreviewProfile RPC.
+	ProfileServicePreviewProfileProcedure = "/vrooli.nutrition_planner.v1.profile.ProfileService/PreviewProfile"
 	// ProfileServiceApplyProfileProcedure is the fully-qualified name of the ProfileService's
 	// ApplyProfile RPC.
 	ProfileServiceApplyProfileProcedure = "/vrooli.nutrition_planner.v1.profile.ProfileService/ApplyProfile"
+	// ProfileServiceSetTemporaryPrioritiesProcedure is the fully-qualified name of the ProfileService's
+	// SetTemporaryPriorities RPC.
+	ProfileServiceSetTemporaryPrioritiesProcedure = "/vrooli.nutrition_planner.v1.profile.ProfileService/SetTemporaryPriorities"
 )
 
 // ProfileServiceClient is a client for the vrooli.nutrition_planner.v1.profile.ProfileService
@@ -49,7 +55,9 @@ const (
 type ProfileServiceClient interface {
 	GetProfile(context.Context, *connect.Request[profile.GetProfileRequest]) (*connect.Response[profile.GetProfileResponse], error)
 	SaveProfileDraft(context.Context, *connect.Request[profile.SaveProfileDraftRequest]) (*connect.Response[profile.SaveProfileDraftResponse], error)
+	PreviewProfile(context.Context, *connect.Request[profile.ApplyProfileRequest]) (*connect.Response[profile.PreviewProfileResponse], error)
 	ApplyProfile(context.Context, *connect.Request[profile.ApplyProfileRequest]) (*connect.Response[profile.ApplyProfileResponse], error)
+	SetTemporaryPriorities(context.Context, *connect.Request[profile.SetTemporaryPrioritiesRequest]) (*connect.Response[profile.SetTemporaryPrioritiesResponse], error)
 }
 
 // NewProfileServiceClient constructs a client for the
@@ -76,10 +84,22 @@ func NewProfileServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(profileServiceMethods.ByName("SaveProfileDraft")),
 			connect.WithClientOptions(opts...),
 		),
+		previewProfile: connect.NewClient[profile.ApplyProfileRequest, profile.PreviewProfileResponse](
+			httpClient,
+			baseURL+ProfileServicePreviewProfileProcedure,
+			connect.WithSchema(profileServiceMethods.ByName("PreviewProfile")),
+			connect.WithClientOptions(opts...),
+		),
 		applyProfile: connect.NewClient[profile.ApplyProfileRequest, profile.ApplyProfileResponse](
 			httpClient,
 			baseURL+ProfileServiceApplyProfileProcedure,
 			connect.WithSchema(profileServiceMethods.ByName("ApplyProfile")),
+			connect.WithClientOptions(opts...),
+		),
+		setTemporaryPriorities: connect.NewClient[profile.SetTemporaryPrioritiesRequest, profile.SetTemporaryPrioritiesResponse](
+			httpClient,
+			baseURL+ProfileServiceSetTemporaryPrioritiesProcedure,
+			connect.WithSchema(profileServiceMethods.ByName("SetTemporaryPriorities")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -87,9 +107,11 @@ func NewProfileServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // profileServiceClient implements ProfileServiceClient.
 type profileServiceClient struct {
-	getProfile       *connect.Client[profile.GetProfileRequest, profile.GetProfileResponse]
-	saveProfileDraft *connect.Client[profile.SaveProfileDraftRequest, profile.SaveProfileDraftResponse]
-	applyProfile     *connect.Client[profile.ApplyProfileRequest, profile.ApplyProfileResponse]
+	getProfile             *connect.Client[profile.GetProfileRequest, profile.GetProfileResponse]
+	saveProfileDraft       *connect.Client[profile.SaveProfileDraftRequest, profile.SaveProfileDraftResponse]
+	previewProfile         *connect.Client[profile.ApplyProfileRequest, profile.PreviewProfileResponse]
+	applyProfile           *connect.Client[profile.ApplyProfileRequest, profile.ApplyProfileResponse]
+	setTemporaryPriorities *connect.Client[profile.SetTemporaryPrioritiesRequest, profile.SetTemporaryPrioritiesResponse]
 }
 
 // GetProfile calls vrooli.nutrition_planner.v1.profile.ProfileService.GetProfile.
@@ -102,9 +124,20 @@ func (c *profileServiceClient) SaveProfileDraft(ctx context.Context, req *connec
 	return c.saveProfileDraft.CallUnary(ctx, req)
 }
 
+// PreviewProfile calls vrooli.nutrition_planner.v1.profile.ProfileService.PreviewProfile.
+func (c *profileServiceClient) PreviewProfile(ctx context.Context, req *connect.Request[profile.ApplyProfileRequest]) (*connect.Response[profile.PreviewProfileResponse], error) {
+	return c.previewProfile.CallUnary(ctx, req)
+}
+
 // ApplyProfile calls vrooli.nutrition_planner.v1.profile.ProfileService.ApplyProfile.
 func (c *profileServiceClient) ApplyProfile(ctx context.Context, req *connect.Request[profile.ApplyProfileRequest]) (*connect.Response[profile.ApplyProfileResponse], error) {
 	return c.applyProfile.CallUnary(ctx, req)
+}
+
+// SetTemporaryPriorities calls
+// vrooli.nutrition_planner.v1.profile.ProfileService.SetTemporaryPriorities.
+func (c *profileServiceClient) SetTemporaryPriorities(ctx context.Context, req *connect.Request[profile.SetTemporaryPrioritiesRequest]) (*connect.Response[profile.SetTemporaryPrioritiesResponse], error) {
+	return c.setTemporaryPriorities.CallUnary(ctx, req)
 }
 
 // ProfileServiceHandler is an implementation of the
@@ -112,7 +145,9 @@ func (c *profileServiceClient) ApplyProfile(ctx context.Context, req *connect.Re
 type ProfileServiceHandler interface {
 	GetProfile(context.Context, *connect.Request[profile.GetProfileRequest]) (*connect.Response[profile.GetProfileResponse], error)
 	SaveProfileDraft(context.Context, *connect.Request[profile.SaveProfileDraftRequest]) (*connect.Response[profile.SaveProfileDraftResponse], error)
+	PreviewProfile(context.Context, *connect.Request[profile.ApplyProfileRequest]) (*connect.Response[profile.PreviewProfileResponse], error)
 	ApplyProfile(context.Context, *connect.Request[profile.ApplyProfileRequest]) (*connect.Response[profile.ApplyProfileResponse], error)
+	SetTemporaryPriorities(context.Context, *connect.Request[profile.SetTemporaryPrioritiesRequest]) (*connect.Response[profile.SetTemporaryPrioritiesResponse], error)
 }
 
 // NewProfileServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -134,10 +169,22 @@ func NewProfileServiceHandler(svc ProfileServiceHandler, opts ...connect.Handler
 		connect.WithSchema(profileServiceMethods.ByName("SaveProfileDraft")),
 		connect.WithHandlerOptions(opts...),
 	)
+	profileServicePreviewProfileHandler := connect.NewUnaryHandler(
+		ProfileServicePreviewProfileProcedure,
+		svc.PreviewProfile,
+		connect.WithSchema(profileServiceMethods.ByName("PreviewProfile")),
+		connect.WithHandlerOptions(opts...),
+	)
 	profileServiceApplyProfileHandler := connect.NewUnaryHandler(
 		ProfileServiceApplyProfileProcedure,
 		svc.ApplyProfile,
 		connect.WithSchema(profileServiceMethods.ByName("ApplyProfile")),
+		connect.WithHandlerOptions(opts...),
+	)
+	profileServiceSetTemporaryPrioritiesHandler := connect.NewUnaryHandler(
+		ProfileServiceSetTemporaryPrioritiesProcedure,
+		svc.SetTemporaryPriorities,
+		connect.WithSchema(profileServiceMethods.ByName("SetTemporaryPriorities")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/vrooli.nutrition_planner.v1.profile.ProfileService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -146,8 +193,12 @@ func NewProfileServiceHandler(svc ProfileServiceHandler, opts ...connect.Handler
 			profileServiceGetProfileHandler.ServeHTTP(w, r)
 		case ProfileServiceSaveProfileDraftProcedure:
 			profileServiceSaveProfileDraftHandler.ServeHTTP(w, r)
+		case ProfileServicePreviewProfileProcedure:
+			profileServicePreviewProfileHandler.ServeHTTP(w, r)
 		case ProfileServiceApplyProfileProcedure:
 			profileServiceApplyProfileHandler.ServeHTTP(w, r)
+		case ProfileServiceSetTemporaryPrioritiesProcedure:
+			profileServiceSetTemporaryPrioritiesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -165,6 +216,14 @@ func (UnimplementedProfileServiceHandler) SaveProfileDraft(context.Context, *con
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.profile.ProfileService.SaveProfileDraft is not implemented"))
 }
 
+func (UnimplementedProfileServiceHandler) PreviewProfile(context.Context, *connect.Request[profile.ApplyProfileRequest]) (*connect.Response[profile.PreviewProfileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.profile.ProfileService.PreviewProfile is not implemented"))
+}
+
 func (UnimplementedProfileServiceHandler) ApplyProfile(context.Context, *connect.Request[profile.ApplyProfileRequest]) (*connect.Response[profile.ApplyProfileResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.profile.ProfileService.ApplyProfile is not implemented"))
+}
+
+func (UnimplementedProfileServiceHandler) SetTemporaryPriorities(context.Context, *connect.Request[profile.SetTemporaryPrioritiesRequest]) (*connect.Response[profile.SetTemporaryPrioritiesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.nutrition_planner.v1.profile.ProfileService.SetTemporaryPriorities is not implemented"))
 }

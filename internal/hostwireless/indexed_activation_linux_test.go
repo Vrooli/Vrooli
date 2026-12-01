@@ -82,7 +82,7 @@ func fixtureIndexes(ctx context.Context, copied *CopiedActivation, plan Activati
 		if name == "modules.dep" {
 			data = []byte(dependencyFixture(plan, true))
 		}
-		if err := copied.root.WriteFile(path.Join(abiTree, name), data, 0600); err != nil {
+		if err := copied.root.WriteFile(path.Join(abiTree, name), data, 0o600); err != nil {
 			return err
 		}
 	}
@@ -140,7 +140,7 @@ func TestSignedIndexFailureCannotPublishPartialGeneration(t *testing.T) {
 			defer cancel()
 			plan, baseline, signed, cert := indexedFixture(t, NobleBluetoothProfile)
 			index := func(ctx context.Context, root *CopiedActivation, plan ActivationPlan) error {
-				if err := root.root.WriteFile(abiTree+"/modules.dep", []byte("partial"), 0600); err != nil {
+				if err := root.root.WriteFile(abiTree+"/modules.dep", []byte("partial"), 0o600); err != nil {
 					return err
 				}
 				switch failure {
@@ -152,17 +152,17 @@ func TestSignedIndexFailureCannotPublishPartialGeneration(t *testing.T) {
 					if err := fixtureIndexes(ctx, root, plan); err != nil {
 						return err
 					}
-					return root.root.WriteFile("boot/grub/grubenv", []byte("drift"), 0600)
+					return root.root.WriteFile("boot/grub/grubenv", []byte("drift"), 0o600)
 				case "untracked-index":
 					if err := fixtureIndexes(ctx, root, plan); err != nil {
 						return err
 					}
-					return root.root.WriteFile(abiTree+"/modules.unexpected", []byte("unknown index"), 0600)
+					return root.root.WriteFile(abiTree+"/modules.unexpected", []byte("unknown index"), 0o600)
 				case "protected-mode":
 					if err := fixtureIndexes(ctx, root, plan); err != nil {
 						return err
 					}
-					return root.root.Chmod("boot/grub/grubenv", 0644)
+					return root.root.Chmod("boot/grub/grubenv", 0o644)
 				default:
 					if err := fixtureIndexes(ctx, root, plan); err != nil {
 						return err
@@ -189,7 +189,7 @@ func TestSignedIndexFailureCannotPublishPartialGeneration(t *testing.T) {
 			if _, err := tx.stage(context.Background(), signed, cert); err != nil {
 				t.Fatalf("retry failed: %v", err)
 			}
-			if err := tx.candidate.root.WriteFile(abiTree+"/modules.dep.bin", []byte("foreign"), 0600); err != nil {
+			if err := tx.candidate.root.WriteFile(abiTree+"/modules.dep.bin", []byte("foreign"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			if err := tx.rollback(context.Background()); err == nil || !strings.Contains(err.Error(), "generation drifted") {

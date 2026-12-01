@@ -9,7 +9,7 @@ import (
 func TestManagedFilePathRejectsAliasesAndNonDirectories(t *testing.T) {
 	root := t.TempDir()
 	foreign := filepath.Join(root, "foreign")
-	if err := os.Mkdir(foreign, 0700); err != nil {
+	if err := os.Mkdir(foreign, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	alias := filepath.Join(root, "alias")
@@ -17,7 +17,7 @@ func TestManagedFilePathRejectsAliasesAndNonDirectories(t *testing.T) {
 		t.Fatal(err)
 	}
 	regular := filepath.Join(root, "regular")
-	if err := os.WriteFile(regular, []byte("operator"), 0600); err != nil {
+	if err := os.WriteFile(regular, []byte("operator"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, path := range []string{filepath.Join(alias, "owned.conf"), filepath.Join(alias, "nested", "owned.conf"), filepath.Join(regular, "owned.conf"), alias} {
@@ -38,7 +38,7 @@ func TestManagedFilePathRejectsAliasesAndNonDirectories(t *testing.T) {
 func TestManagedFilePathAllowsRegularAndMissingOwnedDestination(t *testing.T) {
 	root := t.TempDir()
 	regular := filepath.Join(root, "owned.conf")
-	if err := os.WriteFile(regular, []byte("owned"), 0600); err != nil {
+	if err := os.WriteFile(regular, []byte("owned"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, path := range []string{regular, filepath.Join(root, "new", "nested", "owned.conf")} {

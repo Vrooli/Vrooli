@@ -316,7 +316,7 @@ func TestOpenRGBExecUsesQualifiedRetainedImageAfterSourcePathDisappears(t *testi
 		t.Fatal(err)
 	}
 	retained := filepath.Join(t.TempDir(), "retained-qualified-image")
-	if err := os.WriteFile(retained, data, 0500); err != nil {
+	if err := os.WriteFile(retained, data, 0o500); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(x.update.Rollback.Artifact.Path); err != nil {

@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// A compatible transition may carry a different whole-source identity: the
+// A compatible transition may carry a different identity digest: the
 // versioned manifest is the authority, and the recorded identities are audit
 // evidence. Requiring equality here would make the legacy identity digest
 // override a directional answer the frozen images already proved safe.

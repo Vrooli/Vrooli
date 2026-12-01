@@ -19,6 +19,7 @@ func (r OpenRGBDevicePolicyRecord) ID() (string, error) {
 	}
 	return r.Policy.ID()
 }
+
 func (r OpenRGBDevicePolicyRecord) selectedDetectors(catalog map[string]bool) ([]string, error) {
 	if r.NativePolicy == nil {
 		return selectedOpenRGBDetectors(r.Policy, catalog)
@@ -41,6 +42,7 @@ func (r OpenRGBDevicePolicyRecord) selectedDetectors(catalog map[string]bool) ([
 	slices.Sort(detectors)
 	return detectors, nil
 }
+
 func (r OpenRGBDevicePolicyRecord) freezeExecPolicy(artifact string, catalog, settings []byte) (openRGBExecPolicy, error) {
 	if _, err := r.ID(); err != nil {
 		return openRGBExecPolicy{}, err
@@ -50,6 +52,7 @@ func (r OpenRGBDevicePolicyRecord) freezeExecPolicy(artifact string, catalog, se
 	}
 	return freezeOpenRGBExecPolicy(r.Policy, artifact, catalog, settings)
 }
+
 func freezeOpenRGBNativeExecPolicy(p hostreqkit.OpenRGBNativePolicy, artifact string, catalog, settings []byte) (openRGBExecPolicy, error) {
 	if err := hostreqkit.ValidateOpenRGBNativeDetectorScope(p); err != nil {
 		return openRGBExecPolicy{}, err
@@ -78,12 +81,14 @@ func freezeOpenRGBNativeExecPolicy(p hostreqkit.OpenRGBNativePolicy, artifact st
 	}
 	return openRGBExecPolicy{ID: id, ArtifactSHA256: artifact, DetectorCatalogSHA256: catalogSHA, ConfigSHA256: fmt.Sprintf("%x", sha256.Sum256(settings)), Platform: p.Platform, Account: p.Account}, nil
 }
+
 func (r openRGBFrozenUpdateRole) record() OpenRGBDevicePolicyRecord {
 	if r.NativePolicy != nil {
 		return OpenRGBDevicePolicyRecord{SchemaVersion: openRGBNativeDevicePolicySchemaVersion, Policy: r.Policy, NativePolicy: r.NativePolicy}
 	}
 	return OpenRGBDevicePolicyRecord{SchemaVersion: openRGBDevicePolicySchemaVersion, Policy: r.Policy}
 }
+
 func (r openRGBFrozenUpdateRole) policyIdentity() (id, artifact, catalog string, err error) {
 	id, err = r.record().ID()
 	if err != nil {
@@ -94,6 +99,7 @@ func (r openRGBFrozenUpdateRole) policyIdentity() (id, artifact, catalog string,
 	}
 	return id, r.Policy.ArtifactSHA256, r.Policy.DetectorSHA256, nil
 }
+
 func (r openRGBFrozenUpdateRole) samePhysicalGrant(other openRGBFrozenUpdateRole) bool {
 	if r.NativePolicy == nil && other.NativePolicy == nil {
 		return sameOpenRGBPhysicalGrant(r.Policy, other.Policy)
@@ -103,6 +109,7 @@ func (r openRGBFrozenUpdateRole) samePhysicalGrant(other openRGBFrozenUpdateRole
 	}
 	return sameNativeOpenRGBPhysicalGrant(*r.NativePolicy, *other.NativePolicy)
 }
+
 func sameNativeOpenRGBPhysicalGrant(a, b hostreqkit.OpenRGBNativePolicy) bool {
 	if a.Platform != b.Platform || a.MachineID != b.MachineID || a.Account != b.Account || len(a.Devices) != len(b.Devices) {
 		return false

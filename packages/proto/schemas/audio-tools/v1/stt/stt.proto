@@ -253,17 +253,19 @@ message GetSupportedFormatsRequest {}
 
 // GetSupportedFormatsResponse describes the STT ingress capability matrix.
 message GetSupportedFormatsResponse {
-  // Input codecs the API accepts as a `format`/`input_format` hint. Batch
-  // transcription always decodes these (Whisper has its own decoder); live
-  // streaming of non-PCM additionally requires ffmpeg_available=true.
+  // Input codec identifiers recognized by the API. Actual support depends on
+  // the chosen route and its available decoders.
   repeated vrooli.audio_tools.v1.common.AudioFormat accepted_formats = 1;
-  // True when the local ffmpeg decode backend is present. When false, live
-  // streaming of a non-PCM codec degrades to buffered whole-file decode.
+  // True when Audio Tools can decode containers to canonical PCM with FFmpeg.
   bool ffmpeg_available = 2;
   // The fixed canonical internal representation Whisper + VAD consume. Not
   // caller-tunable; reported so clients know the PCM fast-path target.
   int32 canonical_sample_rate_hz = 3;
   int32 canonical_channels = 4;
+  // Formats the packaged local whisper.cpp batch adapter can ingest with the
+  // present decoder tooling. Provider readiness and optional preprocessing
+  // (such as speaker isolation) are evaluated separately.
+  repeated vrooli.audio_tools.v1.common.AudioFormat local_whisper_batch_formats = 5;
 }
 
 // -----------------------------------------------------------------------------
@@ -473,6 +475,14 @@ message SpeakerResourceInfo {
   int32 sample_rate = 4;
   string version = 5;
   int32 embedding_dim = 6;
+  string extraction_model = 7;
+}
+
+enum SpeakerExtractionAvailability {
+  SPEAKER_EXTRACTION_AVAILABILITY_UNSPECIFIED = 0;
+  SPEAKER_EXTRACTION_AVAILABILITY_AVAILABLE = 1;
+  SPEAKER_EXTRACTION_AVAILABILITY_UNSUPPORTED = 2;
+  SPEAKER_EXTRACTION_AVAILABILITY_UNAVAILABLE = 3;
 }
 
 message SpeakerStatus {
@@ -486,6 +496,7 @@ message SpeakerStatus {
   repeated SpeakerProfile profiles = 8;
   SpeakerResourceInfo info = 9;
   google.protobuf.Timestamp checked_at = 10;
+  SpeakerExtractionAvailability extraction_availability = 11;
 }
 
 message GetSpeakerStatusRequest {}
@@ -715,6 +726,9 @@ message StreamSegment {
 
 message StreamPartial {
   string text = 1;
+  // Text covers only the active recognizer segment. The next accepted
+  // finalized segment retires this preview.
+  bool segment_local = 2;
 }
 
 message StreamWakeWord {

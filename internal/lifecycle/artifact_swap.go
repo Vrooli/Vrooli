@@ -15,8 +15,10 @@ import (
 	platform "github.com/vrooli/platform-go"
 )
 
-var artifactStageLocks sync.Map
-var artifactStageLockWaitTimeout = tuning.SetupExtendedOperationTimeout()
+var (
+	artifactStageLocks           sync.Map
+	artifactStageLockWaitTimeout = tuning.SetupExtendedOperationTimeout()
+)
 
 func stageArtifact(target string, directory bool) (stageRoot, staged string, cleanup func(), err error) {
 	parent := filepath.Dir(target)

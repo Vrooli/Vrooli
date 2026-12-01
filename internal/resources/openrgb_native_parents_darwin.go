@@ -3,8 +3,9 @@
 package resources
 
 import (
-	"github.com/vrooli/vrooli/internal/config"
 	"path/filepath"
+
+	"github.com/vrooli/vrooli/internal/config"
 )
 
 func prepareOpenRGBNativeRootParents(root string) error {

@@ -601,6 +601,350 @@ func (x *CancelJobResponse) GetJob() *Job {
 	return nil
 }
 
+type WeeklyDraftSchedule struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	Weekday       int32                  `protobuf:"varint,2,opt,name=weekday,proto3" json:"weekday,omitempty"`                     // 0 is Sunday.
+	LocalTime     string                 `protobuf:"bytes,3,opt,name=local_time,json=localTime,proto3" json:"local_time,omitempty"` // HH:MM wall-clock time.
+	Timezone      string                 `protobuf:"bytes,4,opt,name=timezone,proto3" json:"timezone,omitempty"`                    // IANA timezone.
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WeeklyDraftSchedule) Reset() {
+	*x = WeeklyDraftSchedule{}
+	mi := &file_nutrition_planner_v1_jobs_jobs_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WeeklyDraftSchedule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WeeklyDraftSchedule) ProtoMessage() {}
+
+func (x *WeeklyDraftSchedule) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_jobs_jobs_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WeeklyDraftSchedule.ProtoReflect.Descriptor instead.
+func (*WeeklyDraftSchedule) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_jobs_jobs_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *WeeklyDraftSchedule) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *WeeklyDraftSchedule) GetWeekday() int32 {
+	if x != nil {
+		return x.Weekday
+	}
+	return 0
+}
+
+func (x *WeeklyDraftSchedule) GetLocalTime() string {
+	if x != nil {
+		return x.LocalTime
+	}
+	return ""
+}
+
+func (x *WeeklyDraftSchedule) GetTimezone() string {
+	if x != nil {
+		return x.Timezone
+	}
+	return ""
+}
+
+type WeeklyDraftProposal struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Period        string                 `protobuf:"bytes,1,opt,name=period,proto3" json:"period,omitempty"` // Monday civil date of the scheduled week.
+	FromDate      string                 `protobuf:"bytes,2,opt,name=from_date,json=fromDate,proto3" json:"from_date,omitempty"`
+	ToDate        string                 `protobuf:"bytes,3,opt,name=to_date,json=toDate,proto3" json:"to_date,omitempty"`
+	BaseRevision  int64                  `protobuf:"varint,4,opt,name=base_revision,json=baseRevision,proto3" json:"base_revision,omitempty"`
+	DraftJson     string                 `protobuf:"bytes,5,opt,name=draft_json,json=draftJson,proto3" json:"draft_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WeeklyDraftProposal) Reset() {
+	*x = WeeklyDraftProposal{}
+	mi := &file_nutrition_planner_v1_jobs_jobs_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WeeklyDraftProposal) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WeeklyDraftProposal) ProtoMessage() {}
+
+func (x *WeeklyDraftProposal) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_jobs_jobs_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WeeklyDraftProposal.ProtoReflect.Descriptor instead.
+func (*WeeklyDraftProposal) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_jobs_jobs_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *WeeklyDraftProposal) GetPeriod() string {
+	if x != nil {
+		return x.Period
+	}
+	return ""
+}
+
+func (x *WeeklyDraftProposal) GetFromDate() string {
+	if x != nil {
+		return x.FromDate
+	}
+	return ""
+}
+
+func (x *WeeklyDraftProposal) GetToDate() string {
+	if x != nil {
+		return x.ToDate
+	}
+	return ""
+}
+
+func (x *WeeklyDraftProposal) GetBaseRevision() int64 {
+	if x != nil {
+		return x.BaseRevision
+	}
+	return 0
+}
+
+func (x *WeeklyDraftProposal) GetDraftJson() string {
+	if x != nil {
+		return x.DraftJson
+	}
+	return ""
+}
+
+type GetWeeklyDraftStatusRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWeeklyDraftStatusRequest) Reset() {
+	*x = GetWeeklyDraftStatusRequest{}
+	mi := &file_nutrition_planner_v1_jobs_jobs_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWeeklyDraftStatusRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWeeklyDraftStatusRequest) ProtoMessage() {}
+
+func (x *GetWeeklyDraftStatusRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_jobs_jobs_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWeeklyDraftStatusRequest.ProtoReflect.Descriptor instead.
+func (*GetWeeklyDraftStatusRequest) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_jobs_jobs_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *GetWeeklyDraftStatusRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+type GetWeeklyDraftStatusResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Schedule      *WeeklyDraftSchedule   `protobuf:"bytes,1,opt,name=schedule,proto3" json:"schedule,omitempty"`
+	LatestDraft   *WeeklyDraftProposal   `protobuf:"bytes,2,opt,name=latest_draft,json=latestDraft,proto3" json:"latest_draft,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWeeklyDraftStatusResponse) Reset() {
+	*x = GetWeeklyDraftStatusResponse{}
+	mi := &file_nutrition_planner_v1_jobs_jobs_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWeeklyDraftStatusResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWeeklyDraftStatusResponse) ProtoMessage() {}
+
+func (x *GetWeeklyDraftStatusResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_jobs_jobs_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWeeklyDraftStatusResponse.ProtoReflect.Descriptor instead.
+func (*GetWeeklyDraftStatusResponse) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_jobs_jobs_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *GetWeeklyDraftStatusResponse) GetSchedule() *WeeklyDraftSchedule {
+	if x != nil {
+		return x.Schedule
+	}
+	return nil
+}
+
+func (x *GetWeeklyDraftStatusResponse) GetLatestDraft() *WeeklyDraftProposal {
+	if x != nil {
+		return x.LatestDraft
+	}
+	return nil
+}
+
+type UpdateWeeklyDraftScheduleRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Schedule      *WeeklyDraftSchedule   `protobuf:"bytes,2,opt,name=schedule,proto3" json:"schedule,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateWeeklyDraftScheduleRequest) Reset() {
+	*x = UpdateWeeklyDraftScheduleRequest{}
+	mi := &file_nutrition_planner_v1_jobs_jobs_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateWeeklyDraftScheduleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateWeeklyDraftScheduleRequest) ProtoMessage() {}
+
+func (x *UpdateWeeklyDraftScheduleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_jobs_jobs_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateWeeklyDraftScheduleRequest.ProtoReflect.Descriptor instead.
+func (*UpdateWeeklyDraftScheduleRequest) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_jobs_jobs_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *UpdateWeeklyDraftScheduleRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *UpdateWeeklyDraftScheduleRequest) GetSchedule() *WeeklyDraftSchedule {
+	if x != nil {
+		return x.Schedule
+	}
+	return nil
+}
+
+type DismissWeeklyDraftRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Period        string                 `protobuf:"bytes,2,opt,name=period,proto3" json:"period,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DismissWeeklyDraftRequest) Reset() {
+	*x = DismissWeeklyDraftRequest{}
+	mi := &file_nutrition_planner_v1_jobs_jobs_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DismissWeeklyDraftRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DismissWeeklyDraftRequest) ProtoMessage() {}
+
+func (x *DismissWeeklyDraftRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_jobs_jobs_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DismissWeeklyDraftRequest.ProtoReflect.Descriptor instead.
+func (*DismissWeeklyDraftRequest) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_jobs_jobs_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *DismissWeeklyDraftRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *DismissWeeklyDraftRequest) GetPeriod() string {
+	if x != nil {
+		return x.Period
+	}
+	return ""
+}
+
 var File_nutrition_planner_v1_jobs_jobs_proto protoreflect.FileDescriptor
 
 const file_nutrition_planner_v1_jobs_jobs_proto_rawDesc = "" +
@@ -650,12 +994,39 @@ const file_nutrition_planner_v1_jobs_jobs_proto_rawDesc = "" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\"L\n" +
 	"\x11CancelJobResponse\x127\n" +
-	"\x03job\x18\x01 \x01(\v2%.vrooli.nutrition_planner.v1.jobs.JobR\x03job2\xef\x03\n" +
+	"\x03job\x18\x01 \x01(\v2%.vrooli.nutrition_planner.v1.jobs.JobR\x03job\"\x84\x01\n" +
+	"\x13WeeklyDraftSchedule\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x18\n" +
+	"\aweekday\x18\x02 \x01(\x05R\aweekday\x12\x1d\n" +
+	"\n" +
+	"local_time\x18\x03 \x01(\tR\tlocalTime\x12\x1a\n" +
+	"\btimezone\x18\x04 \x01(\tR\btimezone\"\xa7\x01\n" +
+	"\x13WeeklyDraftProposal\x12\x16\n" +
+	"\x06period\x18\x01 \x01(\tR\x06period\x12\x1b\n" +
+	"\tfrom_date\x18\x02 \x01(\tR\bfromDate\x12\x17\n" +
+	"\ato_date\x18\x03 \x01(\tR\x06toDate\x12#\n" +
+	"\rbase_revision\x18\x04 \x01(\x03R\fbaseRevision\x12\x1d\n" +
+	"\n" +
+	"draft_json\x18\x05 \x01(\tR\tdraftJson\"@\n" +
+	"\x1bGetWeeklyDraftStatusRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"\xcb\x01\n" +
+	"\x1cGetWeeklyDraftStatusResponse\x12Q\n" +
+	"\bschedule\x18\x01 \x01(\v25.vrooli.nutrition_planner.v1.jobs.WeeklyDraftScheduleR\bschedule\x12X\n" +
+	"\flatest_draft\x18\x02 \x01(\v25.vrooli.nutrition_planner.v1.jobs.WeeklyDraftProposalR\vlatestDraft\"\x98\x01\n" +
+	" UpdateWeeklyDraftScheduleRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12Q\n" +
+	"\bschedule\x18\x02 \x01(\v25.vrooli.nutrition_planner.v1.jobs.WeeklyDraftScheduleR\bschedule\"V\n" +
+	"\x19DismissWeeklyDraftRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x16\n" +
+	"\x06period\x18\x02 \x01(\tR\x06period2\xbd\a\n" +
 	"\vJobsService\x12q\n" +
 	"\bListJobs\x121.vrooli.nutrition_planner.v1.jobs.ListJobsRequest\x1a2.vrooli.nutrition_planner.v1.jobs.ListJobsResponse\x12t\n" +
 	"\tCreateJob\x122.vrooli.nutrition_planner.v1.jobs.CreateJobRequest\x1a3.vrooli.nutrition_planner.v1.jobs.CreateJobResponse\x12\x80\x01\n" +
 	"\rTransitionJob\x126.vrooli.nutrition_planner.v1.jobs.TransitionJobRequest\x1a7.vrooli.nutrition_planner.v1.jobs.TransitionJobResponse\x12t\n" +
-	"\tCancelJob\x122.vrooli.nutrition_planner.v1.jobs.CancelJobRequest\x1a3.vrooli.nutrition_planner.v1.jobs.CancelJobResponseBRZPgithub.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/jobs;jobs_v1b\x06proto3"
+	"\tCancelJob\x122.vrooli.nutrition_planner.v1.jobs.CancelJobRequest\x1a3.vrooli.nutrition_planner.v1.jobs.CancelJobResponse\x12\x95\x01\n" +
+	"\x14GetWeeklyDraftStatus\x12=.vrooli.nutrition_planner.v1.jobs.GetWeeklyDraftStatusRequest\x1a>.vrooli.nutrition_planner.v1.jobs.GetWeeklyDraftStatusResponse\x12\x9f\x01\n" +
+	"\x19UpdateWeeklyDraftSchedule\x12B.vrooli.nutrition_planner.v1.jobs.UpdateWeeklyDraftScheduleRequest\x1a>.vrooli.nutrition_planner.v1.jobs.GetWeeklyDraftStatusResponse\x12\x91\x01\n" +
+	"\x12DismissWeeklyDraft\x12;.vrooli.nutrition_planner.v1.jobs.DismissWeeklyDraftRequest\x1a>.vrooli.nutrition_planner.v1.jobs.GetWeeklyDraftStatusResponseBRZPgithub.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/jobs;jobs_v1b\x06proto3"
 
 var (
 	file_nutrition_planner_v1_jobs_jobs_proto_rawDescOnce sync.Once
@@ -669,36 +1040,51 @@ func file_nutrition_planner_v1_jobs_jobs_proto_rawDescGZIP() []byte {
 	return file_nutrition_planner_v1_jobs_jobs_proto_rawDescData
 }
 
-var file_nutrition_planner_v1_jobs_jobs_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_nutrition_planner_v1_jobs_jobs_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_nutrition_planner_v1_jobs_jobs_proto_goTypes = []any{
-	(*Job)(nil),                   // 0: vrooli.nutrition_planner.v1.jobs.Job
-	(*ListJobsRequest)(nil),       // 1: vrooli.nutrition_planner.v1.jobs.ListJobsRequest
-	(*ListJobsResponse)(nil),      // 2: vrooli.nutrition_planner.v1.jobs.ListJobsResponse
-	(*CreateJobRequest)(nil),      // 3: vrooli.nutrition_planner.v1.jobs.CreateJobRequest
-	(*CreateJobResponse)(nil),     // 4: vrooli.nutrition_planner.v1.jobs.CreateJobResponse
-	(*TransitionJobRequest)(nil),  // 5: vrooli.nutrition_planner.v1.jobs.TransitionJobRequest
-	(*TransitionJobResponse)(nil), // 6: vrooli.nutrition_planner.v1.jobs.TransitionJobResponse
-	(*CancelJobRequest)(nil),      // 7: vrooli.nutrition_planner.v1.jobs.CancelJobRequest
-	(*CancelJobResponse)(nil),     // 8: vrooli.nutrition_planner.v1.jobs.CancelJobResponse
+	(*Job)(nil),                              // 0: vrooli.nutrition_planner.v1.jobs.Job
+	(*ListJobsRequest)(nil),                  // 1: vrooli.nutrition_planner.v1.jobs.ListJobsRequest
+	(*ListJobsResponse)(nil),                 // 2: vrooli.nutrition_planner.v1.jobs.ListJobsResponse
+	(*CreateJobRequest)(nil),                 // 3: vrooli.nutrition_planner.v1.jobs.CreateJobRequest
+	(*CreateJobResponse)(nil),                // 4: vrooli.nutrition_planner.v1.jobs.CreateJobResponse
+	(*TransitionJobRequest)(nil),             // 5: vrooli.nutrition_planner.v1.jobs.TransitionJobRequest
+	(*TransitionJobResponse)(nil),            // 6: vrooli.nutrition_planner.v1.jobs.TransitionJobResponse
+	(*CancelJobRequest)(nil),                 // 7: vrooli.nutrition_planner.v1.jobs.CancelJobRequest
+	(*CancelJobResponse)(nil),                // 8: vrooli.nutrition_planner.v1.jobs.CancelJobResponse
+	(*WeeklyDraftSchedule)(nil),              // 9: vrooli.nutrition_planner.v1.jobs.WeeklyDraftSchedule
+	(*WeeklyDraftProposal)(nil),              // 10: vrooli.nutrition_planner.v1.jobs.WeeklyDraftProposal
+	(*GetWeeklyDraftStatusRequest)(nil),      // 11: vrooli.nutrition_planner.v1.jobs.GetWeeklyDraftStatusRequest
+	(*GetWeeklyDraftStatusResponse)(nil),     // 12: vrooli.nutrition_planner.v1.jobs.GetWeeklyDraftStatusResponse
+	(*UpdateWeeklyDraftScheduleRequest)(nil), // 13: vrooli.nutrition_planner.v1.jobs.UpdateWeeklyDraftScheduleRequest
+	(*DismissWeeklyDraftRequest)(nil),        // 14: vrooli.nutrition_planner.v1.jobs.DismissWeeklyDraftRequest
 }
 var file_nutrition_planner_v1_jobs_jobs_proto_depIdxs = []int32{
-	0, // 0: vrooli.nutrition_planner.v1.jobs.ListJobsResponse.jobs:type_name -> vrooli.nutrition_planner.v1.jobs.Job
-	0, // 1: vrooli.nutrition_planner.v1.jobs.CreateJobResponse.job:type_name -> vrooli.nutrition_planner.v1.jobs.Job
-	0, // 2: vrooli.nutrition_planner.v1.jobs.TransitionJobResponse.job:type_name -> vrooli.nutrition_planner.v1.jobs.Job
-	0, // 3: vrooli.nutrition_planner.v1.jobs.CancelJobResponse.job:type_name -> vrooli.nutrition_planner.v1.jobs.Job
-	1, // 4: vrooli.nutrition_planner.v1.jobs.JobsService.ListJobs:input_type -> vrooli.nutrition_planner.v1.jobs.ListJobsRequest
-	3, // 5: vrooli.nutrition_planner.v1.jobs.JobsService.CreateJob:input_type -> vrooli.nutrition_planner.v1.jobs.CreateJobRequest
-	5, // 6: vrooli.nutrition_planner.v1.jobs.JobsService.TransitionJob:input_type -> vrooli.nutrition_planner.v1.jobs.TransitionJobRequest
-	7, // 7: vrooli.nutrition_planner.v1.jobs.JobsService.CancelJob:input_type -> vrooli.nutrition_planner.v1.jobs.CancelJobRequest
-	2, // 8: vrooli.nutrition_planner.v1.jobs.JobsService.ListJobs:output_type -> vrooli.nutrition_planner.v1.jobs.ListJobsResponse
-	4, // 9: vrooli.nutrition_planner.v1.jobs.JobsService.CreateJob:output_type -> vrooli.nutrition_planner.v1.jobs.CreateJobResponse
-	6, // 10: vrooli.nutrition_planner.v1.jobs.JobsService.TransitionJob:output_type -> vrooli.nutrition_planner.v1.jobs.TransitionJobResponse
-	8, // 11: vrooli.nutrition_planner.v1.jobs.JobsService.CancelJob:output_type -> vrooli.nutrition_planner.v1.jobs.CancelJobResponse
-	8, // [8:12] is the sub-list for method output_type
-	4, // [4:8] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	0,  // 0: vrooli.nutrition_planner.v1.jobs.ListJobsResponse.jobs:type_name -> vrooli.nutrition_planner.v1.jobs.Job
+	0,  // 1: vrooli.nutrition_planner.v1.jobs.CreateJobResponse.job:type_name -> vrooli.nutrition_planner.v1.jobs.Job
+	0,  // 2: vrooli.nutrition_planner.v1.jobs.TransitionJobResponse.job:type_name -> vrooli.nutrition_planner.v1.jobs.Job
+	0,  // 3: vrooli.nutrition_planner.v1.jobs.CancelJobResponse.job:type_name -> vrooli.nutrition_planner.v1.jobs.Job
+	9,  // 4: vrooli.nutrition_planner.v1.jobs.GetWeeklyDraftStatusResponse.schedule:type_name -> vrooli.nutrition_planner.v1.jobs.WeeklyDraftSchedule
+	10, // 5: vrooli.nutrition_planner.v1.jobs.GetWeeklyDraftStatusResponse.latest_draft:type_name -> vrooli.nutrition_planner.v1.jobs.WeeklyDraftProposal
+	9,  // 6: vrooli.nutrition_planner.v1.jobs.UpdateWeeklyDraftScheduleRequest.schedule:type_name -> vrooli.nutrition_planner.v1.jobs.WeeklyDraftSchedule
+	1,  // 7: vrooli.nutrition_planner.v1.jobs.JobsService.ListJobs:input_type -> vrooli.nutrition_planner.v1.jobs.ListJobsRequest
+	3,  // 8: vrooli.nutrition_planner.v1.jobs.JobsService.CreateJob:input_type -> vrooli.nutrition_planner.v1.jobs.CreateJobRequest
+	5,  // 9: vrooli.nutrition_planner.v1.jobs.JobsService.TransitionJob:input_type -> vrooli.nutrition_planner.v1.jobs.TransitionJobRequest
+	7,  // 10: vrooli.nutrition_planner.v1.jobs.JobsService.CancelJob:input_type -> vrooli.nutrition_planner.v1.jobs.CancelJobRequest
+	11, // 11: vrooli.nutrition_planner.v1.jobs.JobsService.GetWeeklyDraftStatus:input_type -> vrooli.nutrition_planner.v1.jobs.GetWeeklyDraftStatusRequest
+	13, // 12: vrooli.nutrition_planner.v1.jobs.JobsService.UpdateWeeklyDraftSchedule:input_type -> vrooli.nutrition_planner.v1.jobs.UpdateWeeklyDraftScheduleRequest
+	14, // 13: vrooli.nutrition_planner.v1.jobs.JobsService.DismissWeeklyDraft:input_type -> vrooli.nutrition_planner.v1.jobs.DismissWeeklyDraftRequest
+	2,  // 14: vrooli.nutrition_planner.v1.jobs.JobsService.ListJobs:output_type -> vrooli.nutrition_planner.v1.jobs.ListJobsResponse
+	4,  // 15: vrooli.nutrition_planner.v1.jobs.JobsService.CreateJob:output_type -> vrooli.nutrition_planner.v1.jobs.CreateJobResponse
+	6,  // 16: vrooli.nutrition_planner.v1.jobs.JobsService.TransitionJob:output_type -> vrooli.nutrition_planner.v1.jobs.TransitionJobResponse
+	8,  // 17: vrooli.nutrition_planner.v1.jobs.JobsService.CancelJob:output_type -> vrooli.nutrition_planner.v1.jobs.CancelJobResponse
+	12, // 18: vrooli.nutrition_planner.v1.jobs.JobsService.GetWeeklyDraftStatus:output_type -> vrooli.nutrition_planner.v1.jobs.GetWeeklyDraftStatusResponse
+	12, // 19: vrooli.nutrition_planner.v1.jobs.JobsService.UpdateWeeklyDraftSchedule:output_type -> vrooli.nutrition_planner.v1.jobs.GetWeeklyDraftStatusResponse
+	12, // 20: vrooli.nutrition_planner.v1.jobs.JobsService.DismissWeeklyDraft:output_type -> vrooli.nutrition_planner.v1.jobs.GetWeeklyDraftStatusResponse
+	14, // [14:21] is the sub-list for method output_type
+	7,  // [7:14] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_nutrition_planner_v1_jobs_jobs_proto_init() }
@@ -712,7 +1098,7 @@ func file_nutrition_planner_v1_jobs_jobs_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_nutrition_planner_v1_jobs_jobs_proto_rawDesc), len(file_nutrition_planner_v1_jobs_jobs_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

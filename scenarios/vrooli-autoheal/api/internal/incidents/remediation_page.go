@@ -81,7 +81,10 @@ func remediationDecisionFacts(incident Incident, candidate RemediationCandidate,
 			about, admin, deadline.UTC().Format("15:04 MST on 2 Jan")),
 		TechnicalDetails: tech.String(),
 		Deadline:         deadline.UTC(),
-		SubjectKey:       RemediationDecisionSubjectKey(incident.ID),
+		// An expiry records the remediation as declined; a host script must not
+		// run from an answer after "do not answer by ...", so the Hub refuses one.
+		AnswerWindow: operatordecision.AnswerWindowDeadline,
+		SubjectKey:   RemediationDecisionSubjectKey(incident.ID),
 	}
 
 	page := operatordecision.NewPage(fmt.Sprintf("Run “%s”?", fix))

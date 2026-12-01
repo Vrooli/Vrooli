@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -40,13 +41,14 @@ type scenarioRuntimeStore interface {
 }
 
 type runtimeRegistrySession struct {
-	enabled          bool
-	store            scenarioRuntimeStore
-	instance         scenarioruntime.Instance
-	claims           map[string]scenarioruntime.PortClaim
-	version          string
-	diagnosticsDir   string
-	startOperationID string
+	enabled             bool
+	store               scenarioRuntimeStore
+	instance            scenarioruntime.Instance
+	claims              map[string]scenarioruntime.PortClaim
+	version             string
+	diagnosticsDir      string
+	instanceStorageRoot string
+	startOperationID    string
 }
 
 type runtimeRegistryStopSession struct {
@@ -68,6 +70,22 @@ type runtimeRegistryStopSession struct {
 	// prove ownership, but a PID still listening on the port it was observed
 	// holding is direct evidence that it is the orphan this stop must clear.
 	claimListenerPIDs map[int][]int
+}
+
+func resolveInstanceStorageRoot(root string) (string, error) {
+	root = strings.TrimSpace(root)
+	if root == "" {
+		return "", nil
+	}
+	if !filepath.IsAbs(root) {
+		return "", fmt.Errorf("instance storage root must be absolute")
+	}
+	return filepath.Clean(root), nil
+}
+
+func validateInstanceStorageRoot(root string) error {
+	_, err := resolveInstanceStorageRoot(root)
+	return err
 }
 
 func (s runtimeRegistryStopSession) peerOwnerPIDs() []int {
@@ -280,16 +298,22 @@ func (r *Runner) beginRuntimeRegistryStop(ctx context.Context, scenarioName, var
 	return runtimeRegistryStopSession{enabled: true, store: store, instances: instances, processRecords: processRecords, processRefIDs: processRefIDs, claimedPorts: claimedPorts, claimListenerPIDs: claimListenerPIDs}, nil
 }
 
+// closeRuntimeRegistryStore closes a session's store only when the session was
+// enabled and actually acquired one. A disabled session owns no handle.
+func closeRuntimeRegistryStore(enabled bool, store scenarioRuntimeStore) error {
+	if !enabled || store == nil {
+		return nil
+	}
+	return store.Close()
+}
+
 func filterWithoutStatuses(filter scenarioruntime.InstanceFilter) scenarioruntime.InstanceFilter {
 	filter.Statuses = nil
 	return filter
 }
 
 func (s runtimeRegistrySession) close() error {
-	if !s.enabled || s.store == nil {
-		return nil
-	}
-	return s.store.Close()
+	return closeRuntimeRegistryStore(s.enabled, s.store)
 }
 
 func (s *runtimeRegistrySession) setPhase(ctx context.Context, phase string) error {
@@ -438,6 +462,9 @@ func (s runtimeRegistrySession) injectEnv(env map[string]string) {
 	if !s.enabled || env == nil {
 		return
 	}
+	if s.instanceStorageRoot != "" {
+		env["VROOLI_STORAGE_ROOT"] = s.instanceStorageRoot
+	}
 	env[runtimeRegistryInstanceEnv] = s.instance.InstanceID
 	env[runtimeRegistryGenerationEnv] = strconv.FormatInt(s.instance.Generation, 10)
 	if s.diagnosticsDir != "" {
@@ -481,6 +508,24 @@ func (s runtimeRegistrySession) recordHealth(ctx context.Context, item scenario.
 	if health := item.Manifest.HealthConfig(); health != nil && len(health.Checks) > 0 &&
 		s.instance.StartOperationID != "" && snapshot.StartOperationID != s.instance.StartOperationID {
 		return fmt.Errorf("scenario %q reported start operation %q, expected %q", item.Slug, snapshot.StartOperationID, s.instance.StartOperationID)
+	}
+	return nil
+}
+
+// recordReusedHealth refreshes the profile-specific observation for an
+// already-running instance. Reuse probes allow legacy endpoints without
+// identity proof, so this deliberately persists the observation without
+// applying startup's stricter build-identity acceptance checks.
+func (r *Runner) recordReusedHealth(ctx context.Context, item scenario.Scenario, instance scenarioruntime.Instance, snapshot scenarioruntime.HealthSnapshot) error {
+	store, err := r.runtimeDeps().runtimeRegistry(ctx, r.Home)
+	if err != nil {
+		return fmt.Errorf("open scenario runtime registry to refresh reused health: %w", err)
+	}
+	defer store.Close()
+	snapshot.InstanceID = instance.InstanceID
+	snapshot.Scenario = item.Slug
+	if _, err := store.UpsertHealthSnapshot(ctx, snapshot); err != nil {
+		return fmt.Errorf("refresh reused scenario runtime health snapshot: %w", err)
 	}
 	return nil
 }
@@ -693,10 +738,7 @@ func (s *runtimeRegistrySession) fail(ctx context.Context, cause error) error {
 }
 
 func (s runtimeRegistryStopSession) close() error {
-	if !s.enabled || s.store == nil {
-		return nil
-	}
-	return s.store.Close()
+	return closeRuntimeRegistryStore(s.enabled, s.store)
 }
 
 func (s runtimeRegistryStopSession) finish(ctx context.Context) error {

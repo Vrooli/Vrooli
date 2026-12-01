@@ -183,14 +183,14 @@ func TestSameContractRebaselineHandlerWithPreparedImages(t *testing.T) {
 	t.Cleanup(func() { repoRootFromWorkingDirectory = old })
 	repoRootFromWorkingDirectory = func() (string, error) { return checkout, nil }
 	bin := filepath.Join(home, ".vrooli", "bin")
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	root, err := os.ReadFile(image)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(bin, "vrooli"), root, 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "vrooli"), root, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	store, err := coreactivation.NewStore(home)
@@ -226,10 +226,10 @@ func TestPreparedRuntimeSnapshotHandlerBindsCheckout(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("SUDO_USER", "")
 	source := filepath.Join(checkout, "cmd", "vrooli", "main.go")
-	if err := os.MkdirAll(filepath.Dir(source), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(source), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(source, []byte("package main\n"), 0600); err != nil {
+	if err := os.WriteFile(source, []byte("package main\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	fp, err := buildinfo.ComputeSourceFingerprintForPaths(checkout, buildinfo.FingerprintTargetsForExecutable("vrooli")...)
@@ -237,15 +237,15 @@ func TestPreparedRuntimeSnapshotHandlerBindsCheckout(t *testing.T) {
 		t.Fatal(err)
 	}
 	snapshot := filepath.Join(home, ".vrooli", "state", "root-rebaseline", "snapshots", "rebaseline-bundle.fixture")
-	if err := os.MkdirAll(snapshot, 0700); err != nil {
+	if err := os.MkdirAll(snapshot, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	candidate := filepath.Join(snapshot, "vrooli")
 	script := fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' '{\"cli_version\":\"1\",\"platform_version\":\"1\",\"build_identity\":\"%s\",\"runtime_home_contract_sha256\":\"%s\"}'\n", fp, strings.Repeat("a", 64))
-	if err := os.WriteFile(candidate, []byte(script), 0700); err != nil {
+	if err := os.WriteFile(candidate, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(snapshot, "SHA256SUMS"), []byte("invalid manifest"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(snapshot, "SHA256SUMS"), []byte("invalid manifest"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	old := repoRootFromWorkingDirectory
@@ -270,7 +270,7 @@ func TestPreparedRuntimeSnapshotHandlerBindsCheckout(t *testing.T) {
 	// An edit after the bundle was built is drift, not a refusal: the bundle is
 	// an immutable snapshot and provenance is the snapshot path, which the edit
 	// does not move. The check reports the drift so an operator can see it.
-	if err := os.WriteFile(source, []byte("package main\nvar changed=true\n"), 0600); err != nil {
+	if err := os.WriteFile(source, []byte("package main\nvar changed=true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := check(); err != nil {
@@ -282,7 +282,7 @@ func TestPreparedRuntimeSnapshotHandlerBindsCheckout(t *testing.T) {
 	// A snapshot outside this checkout was already refused above by path, and a
 	// bundle that reports no qualified identity is refused by the check.
 	unqualified := filepath.Join(snapshot, "vrooli")
-	if err := os.WriteFile(unqualified, []byte("#!/bin/sh\nprintf '%s\\n' '{}'\n"), 0700); err != nil {
+	if err := os.WriteFile(unqualified, []byte("#!/bin/sh\nprintf '%s\\n' '{}'\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := check(); err == nil {

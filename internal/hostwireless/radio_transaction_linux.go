@@ -32,11 +32,13 @@ type wirelessRadioRecord struct {
 	RecoveryBootID   string                   `json:"recovery_boot_id,omitempty"`
 }
 
-const radioPhaseUnloading = "unloading"
-const radioPhaseLoading = "loading"
-const radioPhaseObserved = "observed"
-const radioPhaseRestoring = "restoring_stock"
-const radioPhaseRestored = "stock_restored"
+const (
+	radioPhaseUnloading = "unloading"
+	radioPhaseLoading   = "loading"
+	radioPhaseObserved  = "observed"
+	radioPhaseRestoring = "restoring_stock"
+	radioPhaseRestored  = "stock_restored"
+)
 
 func nativeWirelessRadioSystem() *wirelessRadioSystem {
 	s := &wirelessRadioSystem{command: nativeWirelessRadioCommand, identity: nativeRadioModuleIdentity, aliases: nativeRadioAliases}
@@ -131,6 +133,7 @@ func (t *durableWireless) saveRadioRecord(r wirelessRadioRecord) error {
 	}
 	return t.writeState(t.statePath("radio.json"), data)
 }
+
 func wirelessRadioPending(t *durableWireless) bool {
 	r, err := t.readRadioRecord()
 	return err != nil && !errors.Is(err, fs.ErrNotExist) || err == nil && r.Phase != radioPhaseRestored

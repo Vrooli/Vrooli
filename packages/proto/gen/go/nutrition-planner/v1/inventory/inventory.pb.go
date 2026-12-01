@@ -7,6 +7,7 @@
 package inventory_v1
 
 import (
+	planning "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/planning"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -282,6 +283,7 @@ type RecordEventRequest struct {
 	BestBeforeDate string                 `protobuf:"bytes,13,opt,name=best_before_date,json=bestBeforeDate,proto3" json:"best_before_date,omitempty"`
 	UseSoon        bool                   `protobuf:"varint,14,opt,name=use_soon,json=useSoon,proto3" json:"use_soon,omitempty"`
 	LotId          string                 `protobuf:"bytes,15,opt,name=lot_id,json=lotId,proto3" json:"lot_id,omitempty"`
+	StockDraftBase *StockDraftBase        `protobuf:"bytes,16,opt,name=stock_draft_base,json=stockDraftBase,proto3" json:"stock_draft_base,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -421,6 +423,67 @@ func (x *RecordEventRequest) GetLotId() string {
 	return ""
 }
 
+func (x *RecordEventRequest) GetStockDraftBase() *StockDraftBase {
+	if x != nil {
+		return x.StockDraftBase
+	}
+	return nil
+}
+
+// The stock evidence seen before drafting an assertion. A correction pins its latest
+// lot event. A new lot pins the current evidence for the same ingredient.
+type StockDraftBase struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	LatestEventId    string                 `protobuf:"bytes,1,opt,name=latest_event_id,json=latestEventId,proto3" json:"latest_event_id,omitempty"`
+	MatchingEventIds []string               `protobuf:"bytes,2,rep,name=matching_event_ids,json=matchingEventIds,proto3" json:"matching_event_ids,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *StockDraftBase) Reset() {
+	*x = StockDraftBase{}
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StockDraftBase) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StockDraftBase) ProtoMessage() {}
+
+func (x *StockDraftBase) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StockDraftBase.ProtoReflect.Descriptor instead.
+func (*StockDraftBase) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *StockDraftBase) GetLatestEventId() string {
+	if x != nil {
+		return x.LatestEventId
+	}
+	return ""
+}
+
+func (x *StockDraftBase) GetMatchingEventIds() []string {
+	if x != nil {
+		return x.MatchingEventIds
+	}
+	return nil
+}
+
 type RecordEventResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Event         *InventoryEvent        `protobuf:"bytes,1,opt,name=event,proto3" json:"event,omitempty"`
@@ -430,7 +493,7 @@ type RecordEventResponse struct {
 
 func (x *RecordEventResponse) Reset() {
 	*x = RecordEventResponse{}
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[4]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -442,7 +505,7 @@ func (x *RecordEventResponse) String() string {
 func (*RecordEventResponse) ProtoMessage() {}
 
 func (x *RecordEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[4]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -455,7 +518,7 @@ func (x *RecordEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordEventResponse.ProtoReflect.Descriptor instead.
 func (*RecordEventResponse) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{4}
+	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *RecordEventResponse) GetEvent() *InventoryEvent {
@@ -473,13 +536,15 @@ type Batch struct {
 	YieldAmount     string                 `protobuf:"bytes,4,opt,name=yield_amount,json=yieldAmount,proto3" json:"yield_amount,omitempty"`
 	AvailableAmount string                 `protobuf:"bytes,5,opt,name=available_amount,json=availableAmount,proto3" json:"available_amount,omitempty"`
 	Unit            string                 `protobuf:"bytes,6,opt,name=unit,proto3" json:"unit,omitempty"`
+	PreparationCost *PreparationCost       `protobuf:"bytes,7,opt,name=preparation_cost,json=preparationCost,proto3" json:"preparation_cost,omitempty"`
+	CostPerServing  *PreparationCost       `protobuf:"bytes,8,opt,name=cost_per_serving,json=costPerServing,proto3" json:"cost_per_serving,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Batch) Reset() {
 	*x = Batch{}
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[5]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -491,7 +556,7 @@ func (x *Batch) String() string {
 func (*Batch) ProtoMessage() {}
 
 func (x *Batch) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[5]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -504,7 +569,7 @@ func (x *Batch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Batch.ProtoReflect.Descriptor instead.
 func (*Batch) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{5}
+	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Batch) GetId() string {
@@ -549,6 +614,89 @@ func (x *Batch) GetUnit() string {
 	return ""
 }
 
+func (x *Batch) GetPreparationCost() *PreparationCost {
+	if x != nil {
+		return x.PreparationCost
+	}
+	return nil
+}
+
+func (x *Batch) GetCostPerServing() *PreparationCost {
+	if x != nil {
+		return x.CostPerServing
+	}
+	return nil
+}
+
+type PreparationCost struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Amount and ISO currency code for the acquired, measured subtotal.
+	KnownAmount       string `protobuf:"bytes,1,opt,name=known_amount,json=knownAmount,proto3" json:"known_amount,omitempty"`
+	PricedIngredients int32  `protobuf:"varint,2,opt,name=priced_ingredients,json=pricedIngredients,proto3" json:"priced_ingredients,omitempty"`
+	TotalIngredients  int32  `protobuf:"varint,3,opt,name=total_ingredients,json=totalIngredients,proto3" json:"total_ingredients,omitempty"`
+	MixedCurrencies   bool   `protobuf:"varint,4,opt,name=mixed_currencies,json=mixedCurrencies,proto3" json:"mixed_currencies,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *PreparationCost) Reset() {
+	*x = PreparationCost{}
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreparationCost) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreparationCost) ProtoMessage() {}
+
+func (x *PreparationCost) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreparationCost.ProtoReflect.Descriptor instead.
+func (*PreparationCost) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *PreparationCost) GetKnownAmount() string {
+	if x != nil {
+		return x.KnownAmount
+	}
+	return ""
+}
+
+func (x *PreparationCost) GetPricedIngredients() int32 {
+	if x != nil {
+		return x.PricedIngredients
+	}
+	return 0
+}
+
+func (x *PreparationCost) GetTotalIngredients() int32 {
+	if x != nil {
+		return x.TotalIngredients
+	}
+	return 0
+}
+
+func (x *PreparationCost) GetMixedCurrencies() bool {
+	if x != nil {
+		return x.MixedCurrencies
+	}
+	return false
+}
+
 type PrepareRequirement struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ItemId        string                 `protobuf:"bytes,1,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
@@ -560,7 +708,7 @@ type PrepareRequirement struct {
 
 func (x *PrepareRequirement) Reset() {
 	*x = PrepareRequirement{}
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[6]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -572,7 +720,7 @@ func (x *PrepareRequirement) String() string {
 func (*PrepareRequirement) ProtoMessage() {}
 
 func (x *PrepareRequirement) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[6]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -585,7 +733,7 @@ func (x *PrepareRequirement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareRequirement.ProtoReflect.Descriptor instead.
 func (*PrepareRequirement) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{6}
+	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *PrepareRequirement) GetItemId() string {
@@ -610,22 +758,24 @@ func (x *PrepareRequirement) GetUnit() string {
 }
 
 type PrepareBatchRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	WorkspaceId    string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	EventId        string                 `protobuf:"bytes,2,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
-	BatchId        string                 `protobuf:"bytes,3,opt,name=batch_id,json=batchId,proto3" json:"batch_id,omitempty"`
-	RecipeId       string                 `protobuf:"bytes,4,opt,name=recipe_id,json=recipeId,proto3" json:"recipe_id,omitempty"`
-	RecipeRevision int64                  `protobuf:"varint,5,opt,name=recipe_revision,json=recipeRevision,proto3" json:"recipe_revision,omitempty"`
-	YieldAmount    string                 `protobuf:"bytes,6,opt,name=yield_amount,json=yieldAmount,proto3" json:"yield_amount,omitempty"`
-	Unit           string                 `protobuf:"bytes,7,opt,name=unit,proto3" json:"unit,omitempty"`
-	Requirements   []*PrepareRequirement  `protobuf:"bytes,8,rep,name=requirements,proto3" json:"requirements,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId        string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	EventId            string                 `protobuf:"bytes,2,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	BatchId            string                 `protobuf:"bytes,3,opt,name=batch_id,json=batchId,proto3" json:"batch_id,omitempty"`
+	RecipeId           string                 `protobuf:"bytes,4,opt,name=recipe_id,json=recipeId,proto3" json:"recipe_id,omitempty"`
+	RecipeRevision     int64                  `protobuf:"varint,5,opt,name=recipe_revision,json=recipeRevision,proto3" json:"recipe_revision,omitempty"`
+	YieldAmount        string                 `protobuf:"bytes,6,opt,name=yield_amount,json=yieldAmount,proto3" json:"yield_amount,omitempty"`
+	Unit               string                 `protobuf:"bytes,7,opt,name=unit,proto3" json:"unit,omitempty"`
+	Requirements       []*PrepareRequirement  `protobuf:"bytes,8,rep,name=requirements,proto3" json:"requirements,omitempty"`
+	ReviewToken        string                 `protobuf:"bytes,9,opt,name=review_token,json=reviewToken,proto3" json:"review_token,omitempty"`
+	UnmeasuredRawCount int32                  `protobuf:"varint,10,opt,name=unmeasured_raw_count,json=unmeasuredRawCount,proto3" json:"unmeasured_raw_count,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *PrepareBatchRequest) Reset() {
 	*x = PrepareBatchRequest{}
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[7]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -637,7 +787,7 @@ func (x *PrepareBatchRequest) String() string {
 func (*PrepareBatchRequest) ProtoMessage() {}
 
 func (x *PrepareBatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[7]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -650,7 +800,7 @@ func (x *PrepareBatchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareBatchRequest.ProtoReflect.Descriptor instead.
 func (*PrepareBatchRequest) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{7}
+	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *PrepareBatchRequest) GetWorkspaceId() string {
@@ -709,6 +859,20 @@ func (x *PrepareBatchRequest) GetRequirements() []*PrepareRequirement {
 	return nil
 }
 
+func (x *PrepareBatchRequest) GetReviewToken() string {
+	if x != nil {
+		return x.ReviewToken
+	}
+	return ""
+}
+
+func (x *PrepareBatchRequest) GetUnmeasuredRawCount() int32 {
+	if x != nil {
+		return x.UnmeasuredRawCount
+	}
+	return 0
+}
+
 type PrepareBatchResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Batch         *Batch                 `protobuf:"bytes,1,opt,name=batch,proto3" json:"batch,omitempty"`
@@ -718,7 +882,7 @@ type PrepareBatchResponse struct {
 
 func (x *PrepareBatchResponse) Reset() {
 	*x = PrepareBatchResponse{}
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[8]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -730,7 +894,7 @@ func (x *PrepareBatchResponse) String() string {
 func (*PrepareBatchResponse) ProtoMessage() {}
 
 func (x *PrepareBatchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[8]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -743,12 +907,164 @@ func (x *PrepareBatchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareBatchResponse.ProtoReflect.Descriptor instead.
 func (*PrepareBatchResponse) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{8}
+	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *PrepareBatchResponse) GetBatch() *Batch {
 	if x != nil {
 		return x.Batch
+	}
+	return nil
+}
+
+type PreparationStockChange struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ItemId        string                 `protobuf:"bytes,1,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	Unit          string                 `protobuf:"bytes,2,opt,name=unit,proto3" json:"unit,omitempty"`
+	BeforeAmount  string                 `protobuf:"bytes,3,opt,name=before_amount,json=beforeAmount,proto3" json:"before_amount,omitempty"`
+	UsedAmount    string                 `protobuf:"bytes,4,opt,name=used_amount,json=usedAmount,proto3" json:"used_amount,omitempty"`
+	AfterAmount   string                 `protobuf:"bytes,5,opt,name=after_amount,json=afterAmount,proto3" json:"after_amount,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreparationStockChange) Reset() {
+	*x = PreparationStockChange{}
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreparationStockChange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreparationStockChange) ProtoMessage() {}
+
+func (x *PreparationStockChange) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreparationStockChange.ProtoReflect.Descriptor instead.
+func (*PreparationStockChange) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *PreparationStockChange) GetItemId() string {
+	if x != nil {
+		return x.ItemId
+	}
+	return ""
+}
+
+func (x *PreparationStockChange) GetUnit() string {
+	if x != nil {
+		return x.Unit
+	}
+	return ""
+}
+
+func (x *PreparationStockChange) GetBeforeAmount() string {
+	if x != nil {
+		return x.BeforeAmount
+	}
+	return ""
+}
+
+func (x *PreparationStockChange) GetUsedAmount() string {
+	if x != nil {
+		return x.UsedAmount
+	}
+	return ""
+}
+
+func (x *PreparationStockChange) GetAfterAmount() string {
+	if x != nil {
+		return x.AfterAmount
+	}
+	return ""
+}
+
+type PreviewBatchPreparationResponse struct {
+	state           protoimpl.MessageState          `protogen:"open.v1"`
+	ReviewToken     string                          `protobuf:"bytes,1,opt,name=review_token,json=reviewToken,proto3" json:"review_token,omitempty"`
+	StockChanges    []*PreparationStockChange       `protobuf:"bytes,2,rep,name=stock_changes,json=stockChanges,proto3" json:"stock_changes,omitempty"`
+	Coverage        *planning.PreparedCoverageGroup `protobuf:"bytes,3,opt,name=coverage,proto3" json:"coverage,omitempty"`
+	AlreadyRecorded bool                            `protobuf:"varint,4,opt,name=already_recorded,json=alreadyRecorded,proto3" json:"already_recorded,omitempty"`
+	PreparationCost *PreparationCost                `protobuf:"bytes,5,opt,name=preparation_cost,json=preparationCost,proto3" json:"preparation_cost,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *PreviewBatchPreparationResponse) Reset() {
+	*x = PreviewBatchPreparationResponse{}
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewBatchPreparationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewBatchPreparationResponse) ProtoMessage() {}
+
+func (x *PreviewBatchPreparationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewBatchPreparationResponse.ProtoReflect.Descriptor instead.
+func (*PreviewBatchPreparationResponse) Descriptor() ([]byte, []int) {
+	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *PreviewBatchPreparationResponse) GetReviewToken() string {
+	if x != nil {
+		return x.ReviewToken
+	}
+	return ""
+}
+
+func (x *PreviewBatchPreparationResponse) GetStockChanges() []*PreparationStockChange {
+	if x != nil {
+		return x.StockChanges
+	}
+	return nil
+}
+
+func (x *PreviewBatchPreparationResponse) GetCoverage() *planning.PreparedCoverageGroup {
+	if x != nil {
+		return x.Coverage
+	}
+	return nil
+}
+
+func (x *PreviewBatchPreparationResponse) GetAlreadyRecorded() bool {
+	if x != nil {
+		return x.AlreadyRecorded
+	}
+	return false
+}
+
+func (x *PreviewBatchPreparationResponse) GetPreparationCost() *PreparationCost {
+	if x != nil {
+		return x.PreparationCost
 	}
 	return nil
 }
@@ -767,7 +1083,7 @@ type ConsumeBatchPortionRequest struct {
 
 func (x *ConsumeBatchPortionRequest) Reset() {
 	*x = ConsumeBatchPortionRequest{}
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[9]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -779,7 +1095,7 @@ func (x *ConsumeBatchPortionRequest) String() string {
 func (*ConsumeBatchPortionRequest) ProtoMessage() {}
 
 func (x *ConsumeBatchPortionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[9]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -792,7 +1108,7 @@ func (x *ConsumeBatchPortionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsumeBatchPortionRequest.ProtoReflect.Descriptor instead.
 func (*ConsumeBatchPortionRequest) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{9}
+	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ConsumeBatchPortionRequest) GetWorkspaceId() string {
@@ -846,7 +1162,7 @@ type BatchResponse struct {
 
 func (x *BatchResponse) Reset() {
 	*x = BatchResponse{}
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[10]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -858,7 +1174,7 @@ func (x *BatchResponse) String() string {
 func (*BatchResponse) ProtoMessage() {}
 
 func (x *BatchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[10]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -871,7 +1187,7 @@ func (x *BatchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchResponse.ProtoReflect.Descriptor instead.
 func (*BatchResponse) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{10}
+	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *BatchResponse) GetBatch() *Batch {
@@ -890,7 +1206,7 @@ type ListBatchesResponse struct {
 
 func (x *ListBatchesResponse) Reset() {
 	*x = ListBatchesResponse{}
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[11]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -902,7 +1218,7 @@ func (x *ListBatchesResponse) String() string {
 func (*ListBatchesResponse) ProtoMessage() {}
 
 func (x *ListBatchesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[11]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -915,7 +1231,7 @@ func (x *ListBatchesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBatchesResponse.ProtoReflect.Descriptor instead.
 func (*ListBatchesResponse) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{11}
+	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListBatchesResponse) GetBatches() []*Batch {
@@ -938,7 +1254,7 @@ type CorrectBatchYieldRequest struct {
 
 func (x *CorrectBatchYieldRequest) Reset() {
 	*x = CorrectBatchYieldRequest{}
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[12]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -950,7 +1266,7 @@ func (x *CorrectBatchYieldRequest) String() string {
 func (*CorrectBatchYieldRequest) ProtoMessage() {}
 
 func (x *CorrectBatchYieldRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[12]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -963,7 +1279,7 @@ func (x *CorrectBatchYieldRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CorrectBatchYieldRequest.ProtoReflect.Descriptor instead.
 func (*CorrectBatchYieldRequest) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{12}
+	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CorrectBatchYieldRequest) GetWorkspaceId() string {
@@ -1023,7 +1339,7 @@ type ReceiptProposal struct {
 
 func (x *ReceiptProposal) Reset() {
 	*x = ReceiptProposal{}
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[13]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1035,7 +1351,7 @@ func (x *ReceiptProposal) String() string {
 func (*ReceiptProposal) ProtoMessage() {}
 
 func (x *ReceiptProposal) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[13]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1048,7 +1364,7 @@ func (x *ReceiptProposal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReceiptProposal.ProtoReflect.Descriptor instead.
 func (*ReceiptProposal) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{13}
+	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ReceiptProposal) GetId() string {
@@ -1166,7 +1482,7 @@ type StageReceiptProposalRequest struct {
 
 func (x *StageReceiptProposalRequest) Reset() {
 	*x = StageReceiptProposalRequest{}
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[14]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1178,7 +1494,7 @@ func (x *StageReceiptProposalRequest) String() string {
 func (*StageReceiptProposalRequest) ProtoMessage() {}
 
 func (x *StageReceiptProposalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[14]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1191,7 +1507,7 @@ func (x *StageReceiptProposalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StageReceiptProposalRequest.ProtoReflect.Descriptor instead.
 func (*StageReceiptProposalRequest) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{14}
+	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *StageReceiptProposalRequest) GetWorkspaceId() string {
@@ -1266,7 +1582,7 @@ type ListReceiptProposalsRequest struct {
 
 func (x *ListReceiptProposalsRequest) Reset() {
 	*x = ListReceiptProposalsRequest{}
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[15]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1278,7 +1594,7 @@ func (x *ListReceiptProposalsRequest) String() string {
 func (*ListReceiptProposalsRequest) ProtoMessage() {}
 
 func (x *ListReceiptProposalsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[15]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1291,7 +1607,7 @@ func (x *ListReceiptProposalsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReceiptProposalsRequest.ProtoReflect.Descriptor instead.
 func (*ListReceiptProposalsRequest) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{15}
+	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ListReceiptProposalsRequest) GetWorkspaceId() string {
@@ -1310,7 +1626,7 @@ type ListReceiptProposalsResponse struct {
 
 func (x *ListReceiptProposalsResponse) Reset() {
 	*x = ListReceiptProposalsResponse{}
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[16]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1322,7 +1638,7 @@ func (x *ListReceiptProposalsResponse) String() string {
 func (*ListReceiptProposalsResponse) ProtoMessage() {}
 
 func (x *ListReceiptProposalsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[16]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1335,7 +1651,7 @@ func (x *ListReceiptProposalsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReceiptProposalsResponse.ProtoReflect.Descriptor instead.
 func (*ListReceiptProposalsResponse) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{16}
+	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListReceiptProposalsResponse) GetProposals() []*ReceiptProposal {
@@ -1355,7 +1671,7 @@ type ApplyReceiptProposalRequest struct {
 
 func (x *ApplyReceiptProposalRequest) Reset() {
 	*x = ApplyReceiptProposalRequest{}
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[17]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1367,7 +1683,7 @@ func (x *ApplyReceiptProposalRequest) String() string {
 func (*ApplyReceiptProposalRequest) ProtoMessage() {}
 
 func (x *ApplyReceiptProposalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[17]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1380,7 +1696,7 @@ func (x *ApplyReceiptProposalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyReceiptProposalRequest.ProtoReflect.Descriptor instead.
 func (*ApplyReceiptProposalRequest) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{17}
+	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ApplyReceiptProposalRequest) GetWorkspaceId() string {
@@ -1406,7 +1722,7 @@ type ReceiptProposalResponse struct {
 
 func (x *ReceiptProposalResponse) Reset() {
 	*x = ReceiptProposalResponse{}
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[18]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1418,7 +1734,7 @@ func (x *ReceiptProposalResponse) String() string {
 func (*ReceiptProposalResponse) ProtoMessage() {}
 
 func (x *ReceiptProposalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[18]
+	mi := &file_nutrition_planner_v1_inventory_inventory_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1431,7 +1747,7 @@ func (x *ReceiptProposalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReceiptProposalResponse.ProtoReflect.Descriptor instead.
 func (*ReceiptProposalResponse) Descriptor() ([]byte, []int) {
-	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{18}
+	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ReceiptProposalResponse) GetProposal() *ReceiptProposal {
@@ -1445,7 +1761,7 @@ var File_nutrition_planner_v1_inventory_inventory_proto protoreflect.FileDescrip
 
 const file_nutrition_planner_v1_inventory_inventory_proto_rawDesc = "" +
 	"\n" +
-	".nutrition-planner/v1/inventory/inventory.proto\x12%vrooli.nutrition_planner.v1.inventory\"\xaa\x03\n" +
+	".nutrition-planner/v1/inventory/inventory.proto\x12%vrooli.nutrition_planner.v1.inventory\x1a,nutrition-planner/v1/planning/planning.proto\"\xaa\x03\n" +
 	"\x0eInventoryEvent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fworkspace_id\x18\x02 \x01(\tR\vworkspaceId\x12\x12\n" +
@@ -1470,7 +1786,7 @@ const file_nutrition_planner_v1_inventory_inventory_proto_rawDesc = "" +
 	"\x11ListEventsRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\"c\n" +
 	"\x12ListEventsResponse\x12M\n" +
-	"\x06events\x18\x01 \x03(\v25.vrooli.nutrition_planner.v1.inventory.InventoryEventR\x06events\"\xae\x03\n" +
+	"\x06events\x18\x01 \x03(\v25.vrooli.nutrition_planner.v1.inventory.InventoryEventR\x06events\"\x8f\x04\n" +
 	"\x12RecordEventRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n" +
@@ -1491,20 +1807,31 @@ const file_nutrition_planner_v1_inventory_inventory_proto_rawDesc = "" +
 	"\astorage\x18\f \x01(\tR\astorage\x12(\n" +
 	"\x10best_before_date\x18\r \x01(\tR\x0ebestBeforeDate\x12\x19\n" +
 	"\buse_soon\x18\x0e \x01(\bR\auseSoon\x12\x15\n" +
-	"\x06lot_id\x18\x0f \x01(\tR\x05lotId\"b\n" +
+	"\x06lot_id\x18\x0f \x01(\tR\x05lotId\x12_\n" +
+	"\x10stock_draft_base\x18\x10 \x01(\v25.vrooli.nutrition_planner.v1.inventory.StockDraftBaseR\x0estockDraftBase\"f\n" +
+	"\x0eStockDraftBase\x12&\n" +
+	"\x0flatest_event_id\x18\x01 \x01(\tR\rlatestEventId\x12,\n" +
+	"\x12matching_event_ids\x18\x02 \x03(\tR\x10matchingEventIds\"b\n" +
 	"\x13RecordEventResponse\x12K\n" +
-	"\x05event\x18\x01 \x01(\v25.vrooli.nutrition_planner.v1.inventory.InventoryEventR\x05event\"\xbf\x01\n" +
+	"\x05event\x18\x01 \x01(\v25.vrooli.nutrition_planner.v1.inventory.InventoryEventR\x05event\"\x84\x03\n" +
 	"\x05Batch\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\trecipe_id\x18\x02 \x01(\tR\brecipeId\x12'\n" +
 	"\x0frecipe_revision\x18\x03 \x01(\x03R\x0erecipeRevision\x12!\n" +
 	"\fyield_amount\x18\x04 \x01(\tR\vyieldAmount\x12)\n" +
 	"\x10available_amount\x18\x05 \x01(\tR\x0favailableAmount\x12\x12\n" +
-	"\x04unit\x18\x06 \x01(\tR\x04unit\"Y\n" +
+	"\x04unit\x18\x06 \x01(\tR\x04unit\x12a\n" +
+	"\x10preparation_cost\x18\a \x01(\v26.vrooli.nutrition_planner.v1.inventory.PreparationCostR\x0fpreparationCost\x12`\n" +
+	"\x10cost_per_serving\x18\b \x01(\v26.vrooli.nutrition_planner.v1.inventory.PreparationCostR\x0ecostPerServing\"\xbb\x01\n" +
+	"\x0fPreparationCost\x12!\n" +
+	"\fknown_amount\x18\x01 \x01(\tR\vknownAmount\x12-\n" +
+	"\x12priced_ingredients\x18\x02 \x01(\x05R\x11pricedIngredients\x12+\n" +
+	"\x11total_ingredients\x18\x03 \x01(\x05R\x10totalIngredients\x12)\n" +
+	"\x10mixed_currencies\x18\x04 \x01(\bR\x0fmixedCurrencies\"Y\n" +
 	"\x12PrepareRequirement\x12\x17\n" +
 	"\aitem_id\x18\x01 \x01(\tR\x06itemId\x12\x16\n" +
 	"\x06amount\x18\x02 \x01(\tR\x06amount\x12\x12\n" +
-	"\x04unit\x18\x03 \x01(\tR\x04unit\"\xca\x02\n" +
+	"\x04unit\x18\x03 \x01(\tR\x04unit\"\x9f\x03\n" +
 	"\x13PrepareBatchRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x19\n" +
 	"\bevent_id\x18\x02 \x01(\tR\aeventId\x12\x19\n" +
@@ -1513,9 +1840,25 @@ const file_nutrition_planner_v1_inventory_inventory_proto_rawDesc = "" +
 	"\x0frecipe_revision\x18\x05 \x01(\x03R\x0erecipeRevision\x12!\n" +
 	"\fyield_amount\x18\x06 \x01(\tR\vyieldAmount\x12\x12\n" +
 	"\x04unit\x18\a \x01(\tR\x04unit\x12]\n" +
-	"\frequirements\x18\b \x03(\v29.vrooli.nutrition_planner.v1.inventory.PrepareRequirementR\frequirements\"Z\n" +
+	"\frequirements\x18\b \x03(\v29.vrooli.nutrition_planner.v1.inventory.PrepareRequirementR\frequirements\x12!\n" +
+	"\freview_token\x18\t \x01(\tR\vreviewToken\x120\n" +
+	"\x14unmeasured_raw_count\x18\n" +
+	" \x01(\x05R\x12unmeasuredRawCount\"Z\n" +
 	"\x14PrepareBatchResponse\x12B\n" +
-	"\x05batch\x18\x01 \x01(\v2,.vrooli.nutrition_planner.v1.inventory.BatchR\x05batch\"\xbe\x01\n" +
+	"\x05batch\x18\x01 \x01(\v2,.vrooli.nutrition_planner.v1.inventory.BatchR\x05batch\"\xae\x01\n" +
+	"\x16PreparationStockChange\x12\x17\n" +
+	"\aitem_id\x18\x01 \x01(\tR\x06itemId\x12\x12\n" +
+	"\x04unit\x18\x02 \x01(\tR\x04unit\x12#\n" +
+	"\rbefore_amount\x18\x03 \x01(\tR\fbeforeAmount\x12\x1f\n" +
+	"\vused_amount\x18\x04 \x01(\tR\n" +
+	"usedAmount\x12!\n" +
+	"\fafter_amount\x18\x05 \x01(\tR\vafterAmount\"\x8f\x03\n" +
+	"\x1fPreviewBatchPreparationResponse\x12!\n" +
+	"\freview_token\x18\x01 \x01(\tR\vreviewToken\x12b\n" +
+	"\rstock_changes\x18\x02 \x03(\v2=.vrooli.nutrition_planner.v1.inventory.PreparationStockChangeR\fstockChanges\x12W\n" +
+	"\bcoverage\x18\x03 \x01(\v2;.vrooli.nutrition_planner.v1.planning.PreparedCoverageGroupR\bcoverage\x12)\n" +
+	"\x10already_recorded\x18\x04 \x01(\bR\x0falreadyRecorded\x12a\n" +
+	"\x10preparation_cost\x18\x05 \x01(\v26.vrooli.nutrition_planner.v1.inventory.PreparationCostR\x0fpreparationCost\"\xbe\x01\n" +
 	"\x1aConsumeBatchPortionRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x19\n" +
 	"\bevent_id\x18\x02 \x01(\tR\aeventId\x12\x19\n" +
@@ -1570,7 +1913,7 @@ const file_nutrition_planner_v1_inventory_inventory_proto_rawDesc = "" +
 	"\vproposal_id\x18\x02 \x01(\tR\n" +
 	"proposalId\"m\n" +
 	"\x17ReceiptProposalResponse\x12R\n" +
-	"\bproposal\x18\x01 \x01(\v26.vrooli.nutrition_planner.v1.inventory.ReceiptProposalR\bproposal2\xb5\v\n" +
+	"\bproposal\x18\x01 \x01(\v26.vrooli.nutrition_planner.v1.inventory.ReceiptProposalR\bproposal2\xda\f\n" +
 	"\x10InventoryService\x12\x81\x01\n" +
 	"\n" +
 	"ListEvents\x128.vrooli.nutrition_planner.v1.inventory.ListEventsRequest\x1a9.vrooli.nutrition_planner.v1.inventory.ListEventsResponse\x12\x84\x01\n" +
@@ -1582,7 +1925,8 @@ const file_nutrition_planner_v1_inventory_inventory_proto_rawDesc = "" +
 	"\x11CorrectBatchYield\x12?.vrooli.nutrition_planner.v1.inventory.CorrectBatchYieldRequest\x1a4.vrooli.nutrition_planner.v1.inventory.BatchResponse\x12\x9a\x01\n" +
 	"\x14StageReceiptProposal\x12B.vrooli.nutrition_planner.v1.inventory.StageReceiptProposalRequest\x1a>.vrooli.nutrition_planner.v1.inventory.ReceiptProposalResponse\x12\x9f\x01\n" +
 	"\x14ListReceiptProposals\x12B.vrooli.nutrition_planner.v1.inventory.ListReceiptProposalsRequest\x1aC.vrooli.nutrition_planner.v1.inventory.ListReceiptProposalsResponse\x12\x9a\x01\n" +
-	"\x14ApplyReceiptProposal\x12B.vrooli.nutrition_planner.v1.inventory.ApplyReceiptProposalRequest\x1a>.vrooli.nutrition_planner.v1.inventory.ReceiptProposalResponseB\\ZZgithub.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/inventory;inventory_v1b\x06proto3"
+	"\x14ApplyReceiptProposal\x12B.vrooli.nutrition_planner.v1.inventory.ApplyReceiptProposalRequest\x1a>.vrooli.nutrition_planner.v1.inventory.ReceiptProposalResponse\x12\xa2\x01\n" +
+	"\x17PreviewBatchPreparation\x12:.vrooli.nutrition_planner.v1.inventory.PrepareBatchRequest\x1aF.vrooli.nutrition_planner.v1.inventory.PreviewBatchPreparationResponse\"\x03\x90\x02\x01B\\ZZgithub.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/inventory;inventory_v1b\x06proto3"
 
 var (
 	file_nutrition_planner_v1_inventory_inventory_proto_rawDescOnce sync.Once
@@ -1596,62 +1940,75 @@ func file_nutrition_planner_v1_inventory_inventory_proto_rawDescGZIP() []byte {
 	return file_nutrition_planner_v1_inventory_inventory_proto_rawDescData
 }
 
-var file_nutrition_planner_v1_inventory_inventory_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_nutrition_planner_v1_inventory_inventory_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_nutrition_planner_v1_inventory_inventory_proto_goTypes = []any{
-	(*InventoryEvent)(nil),               // 0: vrooli.nutrition_planner.v1.inventory.InventoryEvent
-	(*ListEventsRequest)(nil),            // 1: vrooli.nutrition_planner.v1.inventory.ListEventsRequest
-	(*ListEventsResponse)(nil),           // 2: vrooli.nutrition_planner.v1.inventory.ListEventsResponse
-	(*RecordEventRequest)(nil),           // 3: vrooli.nutrition_planner.v1.inventory.RecordEventRequest
-	(*RecordEventResponse)(nil),          // 4: vrooli.nutrition_planner.v1.inventory.RecordEventResponse
-	(*Batch)(nil),                        // 5: vrooli.nutrition_planner.v1.inventory.Batch
-	(*PrepareRequirement)(nil),           // 6: vrooli.nutrition_planner.v1.inventory.PrepareRequirement
-	(*PrepareBatchRequest)(nil),          // 7: vrooli.nutrition_planner.v1.inventory.PrepareBatchRequest
-	(*PrepareBatchResponse)(nil),         // 8: vrooli.nutrition_planner.v1.inventory.PrepareBatchResponse
-	(*ConsumeBatchPortionRequest)(nil),   // 9: vrooli.nutrition_planner.v1.inventory.ConsumeBatchPortionRequest
-	(*BatchResponse)(nil),                // 10: vrooli.nutrition_planner.v1.inventory.BatchResponse
-	(*ListBatchesResponse)(nil),          // 11: vrooli.nutrition_planner.v1.inventory.ListBatchesResponse
-	(*CorrectBatchYieldRequest)(nil),     // 12: vrooli.nutrition_planner.v1.inventory.CorrectBatchYieldRequest
-	(*ReceiptProposal)(nil),              // 13: vrooli.nutrition_planner.v1.inventory.ReceiptProposal
-	(*StageReceiptProposalRequest)(nil),  // 14: vrooli.nutrition_planner.v1.inventory.StageReceiptProposalRequest
-	(*ListReceiptProposalsRequest)(nil),  // 15: vrooli.nutrition_planner.v1.inventory.ListReceiptProposalsRequest
-	(*ListReceiptProposalsResponse)(nil), // 16: vrooli.nutrition_planner.v1.inventory.ListReceiptProposalsResponse
-	(*ApplyReceiptProposalRequest)(nil),  // 17: vrooli.nutrition_planner.v1.inventory.ApplyReceiptProposalRequest
-	(*ReceiptProposalResponse)(nil),      // 18: vrooli.nutrition_planner.v1.inventory.ReceiptProposalResponse
+	(*InventoryEvent)(nil),                  // 0: vrooli.nutrition_planner.v1.inventory.InventoryEvent
+	(*ListEventsRequest)(nil),               // 1: vrooli.nutrition_planner.v1.inventory.ListEventsRequest
+	(*ListEventsResponse)(nil),              // 2: vrooli.nutrition_planner.v1.inventory.ListEventsResponse
+	(*RecordEventRequest)(nil),              // 3: vrooli.nutrition_planner.v1.inventory.RecordEventRequest
+	(*StockDraftBase)(nil),                  // 4: vrooli.nutrition_planner.v1.inventory.StockDraftBase
+	(*RecordEventResponse)(nil),             // 5: vrooli.nutrition_planner.v1.inventory.RecordEventResponse
+	(*Batch)(nil),                           // 6: vrooli.nutrition_planner.v1.inventory.Batch
+	(*PreparationCost)(nil),                 // 7: vrooli.nutrition_planner.v1.inventory.PreparationCost
+	(*PrepareRequirement)(nil),              // 8: vrooli.nutrition_planner.v1.inventory.PrepareRequirement
+	(*PrepareBatchRequest)(nil),             // 9: vrooli.nutrition_planner.v1.inventory.PrepareBatchRequest
+	(*PrepareBatchResponse)(nil),            // 10: vrooli.nutrition_planner.v1.inventory.PrepareBatchResponse
+	(*PreparationStockChange)(nil),          // 11: vrooli.nutrition_planner.v1.inventory.PreparationStockChange
+	(*PreviewBatchPreparationResponse)(nil), // 12: vrooli.nutrition_planner.v1.inventory.PreviewBatchPreparationResponse
+	(*ConsumeBatchPortionRequest)(nil),      // 13: vrooli.nutrition_planner.v1.inventory.ConsumeBatchPortionRequest
+	(*BatchResponse)(nil),                   // 14: vrooli.nutrition_planner.v1.inventory.BatchResponse
+	(*ListBatchesResponse)(nil),             // 15: vrooli.nutrition_planner.v1.inventory.ListBatchesResponse
+	(*CorrectBatchYieldRequest)(nil),        // 16: vrooli.nutrition_planner.v1.inventory.CorrectBatchYieldRequest
+	(*ReceiptProposal)(nil),                 // 17: vrooli.nutrition_planner.v1.inventory.ReceiptProposal
+	(*StageReceiptProposalRequest)(nil),     // 18: vrooli.nutrition_planner.v1.inventory.StageReceiptProposalRequest
+	(*ListReceiptProposalsRequest)(nil),     // 19: vrooli.nutrition_planner.v1.inventory.ListReceiptProposalsRequest
+	(*ListReceiptProposalsResponse)(nil),    // 20: vrooli.nutrition_planner.v1.inventory.ListReceiptProposalsResponse
+	(*ApplyReceiptProposalRequest)(nil),     // 21: vrooli.nutrition_planner.v1.inventory.ApplyReceiptProposalRequest
+	(*ReceiptProposalResponse)(nil),         // 22: vrooli.nutrition_planner.v1.inventory.ReceiptProposalResponse
+	(*planning.PreparedCoverageGroup)(nil),  // 23: vrooli.nutrition_planner.v1.planning.PreparedCoverageGroup
 }
 var file_nutrition_planner_v1_inventory_inventory_proto_depIdxs = []int32{
 	0,  // 0: vrooli.nutrition_planner.v1.inventory.ListEventsResponse.events:type_name -> vrooli.nutrition_planner.v1.inventory.InventoryEvent
-	0,  // 1: vrooli.nutrition_planner.v1.inventory.RecordEventResponse.event:type_name -> vrooli.nutrition_planner.v1.inventory.InventoryEvent
-	6,  // 2: vrooli.nutrition_planner.v1.inventory.PrepareBatchRequest.requirements:type_name -> vrooli.nutrition_planner.v1.inventory.PrepareRequirement
-	5,  // 3: vrooli.nutrition_planner.v1.inventory.PrepareBatchResponse.batch:type_name -> vrooli.nutrition_planner.v1.inventory.Batch
-	5,  // 4: vrooli.nutrition_planner.v1.inventory.BatchResponse.batch:type_name -> vrooli.nutrition_planner.v1.inventory.Batch
-	5,  // 5: vrooli.nutrition_planner.v1.inventory.ListBatchesResponse.batches:type_name -> vrooli.nutrition_planner.v1.inventory.Batch
-	13, // 6: vrooli.nutrition_planner.v1.inventory.ListReceiptProposalsResponse.proposals:type_name -> vrooli.nutrition_planner.v1.inventory.ReceiptProposal
-	13, // 7: vrooli.nutrition_planner.v1.inventory.ReceiptProposalResponse.proposal:type_name -> vrooli.nutrition_planner.v1.inventory.ReceiptProposal
-	1,  // 8: vrooli.nutrition_planner.v1.inventory.InventoryService.ListEvents:input_type -> vrooli.nutrition_planner.v1.inventory.ListEventsRequest
-	3,  // 9: vrooli.nutrition_planner.v1.inventory.InventoryService.RecordEvent:input_type -> vrooli.nutrition_planner.v1.inventory.RecordEventRequest
-	7,  // 10: vrooli.nutrition_planner.v1.inventory.InventoryService.PrepareBatch:input_type -> vrooli.nutrition_planner.v1.inventory.PrepareBatchRequest
-	9,  // 11: vrooli.nutrition_planner.v1.inventory.InventoryService.ConsumeBatchPortion:input_type -> vrooli.nutrition_planner.v1.inventory.ConsumeBatchPortionRequest
-	9,  // 12: vrooli.nutrition_planner.v1.inventory.InventoryService.UndoBatchPortion:input_type -> vrooli.nutrition_planner.v1.inventory.ConsumeBatchPortionRequest
-	1,  // 13: vrooli.nutrition_planner.v1.inventory.InventoryService.ListBatches:input_type -> vrooli.nutrition_planner.v1.inventory.ListEventsRequest
-	12, // 14: vrooli.nutrition_planner.v1.inventory.InventoryService.CorrectBatchYield:input_type -> vrooli.nutrition_planner.v1.inventory.CorrectBatchYieldRequest
-	14, // 15: vrooli.nutrition_planner.v1.inventory.InventoryService.StageReceiptProposal:input_type -> vrooli.nutrition_planner.v1.inventory.StageReceiptProposalRequest
-	15, // 16: vrooli.nutrition_planner.v1.inventory.InventoryService.ListReceiptProposals:input_type -> vrooli.nutrition_planner.v1.inventory.ListReceiptProposalsRequest
-	17, // 17: vrooli.nutrition_planner.v1.inventory.InventoryService.ApplyReceiptProposal:input_type -> vrooli.nutrition_planner.v1.inventory.ApplyReceiptProposalRequest
-	2,  // 18: vrooli.nutrition_planner.v1.inventory.InventoryService.ListEvents:output_type -> vrooli.nutrition_planner.v1.inventory.ListEventsResponse
-	4,  // 19: vrooli.nutrition_planner.v1.inventory.InventoryService.RecordEvent:output_type -> vrooli.nutrition_planner.v1.inventory.RecordEventResponse
-	8,  // 20: vrooli.nutrition_planner.v1.inventory.InventoryService.PrepareBatch:output_type -> vrooli.nutrition_planner.v1.inventory.PrepareBatchResponse
-	10, // 21: vrooli.nutrition_planner.v1.inventory.InventoryService.ConsumeBatchPortion:output_type -> vrooli.nutrition_planner.v1.inventory.BatchResponse
-	10, // 22: vrooli.nutrition_planner.v1.inventory.InventoryService.UndoBatchPortion:output_type -> vrooli.nutrition_planner.v1.inventory.BatchResponse
-	11, // 23: vrooli.nutrition_planner.v1.inventory.InventoryService.ListBatches:output_type -> vrooli.nutrition_planner.v1.inventory.ListBatchesResponse
-	10, // 24: vrooli.nutrition_planner.v1.inventory.InventoryService.CorrectBatchYield:output_type -> vrooli.nutrition_planner.v1.inventory.BatchResponse
-	18, // 25: vrooli.nutrition_planner.v1.inventory.InventoryService.StageReceiptProposal:output_type -> vrooli.nutrition_planner.v1.inventory.ReceiptProposalResponse
-	16, // 26: vrooli.nutrition_planner.v1.inventory.InventoryService.ListReceiptProposals:output_type -> vrooli.nutrition_planner.v1.inventory.ListReceiptProposalsResponse
-	18, // 27: vrooli.nutrition_planner.v1.inventory.InventoryService.ApplyReceiptProposal:output_type -> vrooli.nutrition_planner.v1.inventory.ReceiptProposalResponse
-	18, // [18:28] is the sub-list for method output_type
-	8,  // [8:18] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	4,  // 1: vrooli.nutrition_planner.v1.inventory.RecordEventRequest.stock_draft_base:type_name -> vrooli.nutrition_planner.v1.inventory.StockDraftBase
+	0,  // 2: vrooli.nutrition_planner.v1.inventory.RecordEventResponse.event:type_name -> vrooli.nutrition_planner.v1.inventory.InventoryEvent
+	7,  // 3: vrooli.nutrition_planner.v1.inventory.Batch.preparation_cost:type_name -> vrooli.nutrition_planner.v1.inventory.PreparationCost
+	7,  // 4: vrooli.nutrition_planner.v1.inventory.Batch.cost_per_serving:type_name -> vrooli.nutrition_planner.v1.inventory.PreparationCost
+	8,  // 5: vrooli.nutrition_planner.v1.inventory.PrepareBatchRequest.requirements:type_name -> vrooli.nutrition_planner.v1.inventory.PrepareRequirement
+	6,  // 6: vrooli.nutrition_planner.v1.inventory.PrepareBatchResponse.batch:type_name -> vrooli.nutrition_planner.v1.inventory.Batch
+	11, // 7: vrooli.nutrition_planner.v1.inventory.PreviewBatchPreparationResponse.stock_changes:type_name -> vrooli.nutrition_planner.v1.inventory.PreparationStockChange
+	23, // 8: vrooli.nutrition_planner.v1.inventory.PreviewBatchPreparationResponse.coverage:type_name -> vrooli.nutrition_planner.v1.planning.PreparedCoverageGroup
+	7,  // 9: vrooli.nutrition_planner.v1.inventory.PreviewBatchPreparationResponse.preparation_cost:type_name -> vrooli.nutrition_planner.v1.inventory.PreparationCost
+	6,  // 10: vrooli.nutrition_planner.v1.inventory.BatchResponse.batch:type_name -> vrooli.nutrition_planner.v1.inventory.Batch
+	6,  // 11: vrooli.nutrition_planner.v1.inventory.ListBatchesResponse.batches:type_name -> vrooli.nutrition_planner.v1.inventory.Batch
+	17, // 12: vrooli.nutrition_planner.v1.inventory.ListReceiptProposalsResponse.proposals:type_name -> vrooli.nutrition_planner.v1.inventory.ReceiptProposal
+	17, // 13: vrooli.nutrition_planner.v1.inventory.ReceiptProposalResponse.proposal:type_name -> vrooli.nutrition_planner.v1.inventory.ReceiptProposal
+	1,  // 14: vrooli.nutrition_planner.v1.inventory.InventoryService.ListEvents:input_type -> vrooli.nutrition_planner.v1.inventory.ListEventsRequest
+	3,  // 15: vrooli.nutrition_planner.v1.inventory.InventoryService.RecordEvent:input_type -> vrooli.nutrition_planner.v1.inventory.RecordEventRequest
+	9,  // 16: vrooli.nutrition_planner.v1.inventory.InventoryService.PrepareBatch:input_type -> vrooli.nutrition_planner.v1.inventory.PrepareBatchRequest
+	13, // 17: vrooli.nutrition_planner.v1.inventory.InventoryService.ConsumeBatchPortion:input_type -> vrooli.nutrition_planner.v1.inventory.ConsumeBatchPortionRequest
+	13, // 18: vrooli.nutrition_planner.v1.inventory.InventoryService.UndoBatchPortion:input_type -> vrooli.nutrition_planner.v1.inventory.ConsumeBatchPortionRequest
+	1,  // 19: vrooli.nutrition_planner.v1.inventory.InventoryService.ListBatches:input_type -> vrooli.nutrition_planner.v1.inventory.ListEventsRequest
+	16, // 20: vrooli.nutrition_planner.v1.inventory.InventoryService.CorrectBatchYield:input_type -> vrooli.nutrition_planner.v1.inventory.CorrectBatchYieldRequest
+	18, // 21: vrooli.nutrition_planner.v1.inventory.InventoryService.StageReceiptProposal:input_type -> vrooli.nutrition_planner.v1.inventory.StageReceiptProposalRequest
+	19, // 22: vrooli.nutrition_planner.v1.inventory.InventoryService.ListReceiptProposals:input_type -> vrooli.nutrition_planner.v1.inventory.ListReceiptProposalsRequest
+	21, // 23: vrooli.nutrition_planner.v1.inventory.InventoryService.ApplyReceiptProposal:input_type -> vrooli.nutrition_planner.v1.inventory.ApplyReceiptProposalRequest
+	9,  // 24: vrooli.nutrition_planner.v1.inventory.InventoryService.PreviewBatchPreparation:input_type -> vrooli.nutrition_planner.v1.inventory.PrepareBatchRequest
+	2,  // 25: vrooli.nutrition_planner.v1.inventory.InventoryService.ListEvents:output_type -> vrooli.nutrition_planner.v1.inventory.ListEventsResponse
+	5,  // 26: vrooli.nutrition_planner.v1.inventory.InventoryService.RecordEvent:output_type -> vrooli.nutrition_planner.v1.inventory.RecordEventResponse
+	10, // 27: vrooli.nutrition_planner.v1.inventory.InventoryService.PrepareBatch:output_type -> vrooli.nutrition_planner.v1.inventory.PrepareBatchResponse
+	14, // 28: vrooli.nutrition_planner.v1.inventory.InventoryService.ConsumeBatchPortion:output_type -> vrooli.nutrition_planner.v1.inventory.BatchResponse
+	14, // 29: vrooli.nutrition_planner.v1.inventory.InventoryService.UndoBatchPortion:output_type -> vrooli.nutrition_planner.v1.inventory.BatchResponse
+	15, // 30: vrooli.nutrition_planner.v1.inventory.InventoryService.ListBatches:output_type -> vrooli.nutrition_planner.v1.inventory.ListBatchesResponse
+	14, // 31: vrooli.nutrition_planner.v1.inventory.InventoryService.CorrectBatchYield:output_type -> vrooli.nutrition_planner.v1.inventory.BatchResponse
+	22, // 32: vrooli.nutrition_planner.v1.inventory.InventoryService.StageReceiptProposal:output_type -> vrooli.nutrition_planner.v1.inventory.ReceiptProposalResponse
+	20, // 33: vrooli.nutrition_planner.v1.inventory.InventoryService.ListReceiptProposals:output_type -> vrooli.nutrition_planner.v1.inventory.ListReceiptProposalsResponse
+	22, // 34: vrooli.nutrition_planner.v1.inventory.InventoryService.ApplyReceiptProposal:output_type -> vrooli.nutrition_planner.v1.inventory.ReceiptProposalResponse
+	12, // 35: vrooli.nutrition_planner.v1.inventory.InventoryService.PreviewBatchPreparation:output_type -> vrooli.nutrition_planner.v1.inventory.PreviewBatchPreparationResponse
+	25, // [25:36] is the sub-list for method output_type
+	14, // [14:25] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_nutrition_planner_v1_inventory_inventory_proto_init() }
@@ -1665,7 +2022,7 @@ func file_nutrition_planner_v1_inventory_inventory_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_nutrition_planner_v1_inventory_inventory_proto_rawDesc), len(file_nutrition_planner_v1_inventory_inventory_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   19,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

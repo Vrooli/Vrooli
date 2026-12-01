@@ -530,6 +530,7 @@ func TestOpenRGBPermissionARMSoCHIDPlanApplyRollback(t *testing.T) {
 		t.Fatal("ARM rollback lost original node authority")
 	}
 }
+
 func TestOpenRGBPermissionArchitecturesRemainBounded(t *testing.T) {
 	for _, arch := range []string{"amd64", "arm64"} {
 		if !linuxOpenRGBPermissionArchitectureSupported(arch) {

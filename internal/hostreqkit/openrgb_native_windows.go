@@ -16,17 +16,20 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-var openRGBHIDDLL = windows.NewLazySystemDLL("hid.dll")
-var openRGBGetAttributes = openRGBHIDDLL.NewProc("HidD_GetAttributes")
-var openRGBGetPreparsed = openRGBHIDDLL.NewProc("HidD_GetPreparsedData")
-var openRGBFreePreparsed = openRGBHIDDLL.NewProc("HidD_FreePreparsedData")
-var openRGBGetCaps = openRGBHIDDLL.NewProc("HidP_GetCaps")
-var openRGBGetProperty = windows.NewLazySystemDLL("setupapi.dll").NewProc("SetupDiGetDevicePropertyW")
+var (
+	openRGBHIDDLL        = windows.NewLazySystemDLL("hid.dll")
+	openRGBGetAttributes = openRGBHIDDLL.NewProc("HidD_GetAttributes")
+	openRGBGetPreparsed  = openRGBHIDDLL.NewProc("HidD_GetPreparsedData")
+	openRGBFreePreparsed = openRGBHIDDLL.NewProc("HidD_FreePreparsedData")
+	openRGBGetCaps       = openRGBHIDDLL.NewProc("HidP_GetCaps")
+	openRGBGetProperty   = windows.NewLazySystemDLL("setupapi.dll").NewProc("SetupDiGetDevicePropertyW")
+)
 
 func nativeOpenRGBPlatform() string { return "windows" }
 func confineNativeOpenRGBTransport(ctx context.Context, root string) (string, error) {
 	return verifyNativeOpenRGBBlockedModules(ctx, root, os.Lstat)
 }
+
 func nativeOpenRGBIdentity() (string, string, error) {
 	token := windows.GetCurrentThreadEffectiveToken()
 	// Query explicitly: Token.IsElevated cannot distinguish query failure from false.
@@ -61,6 +64,7 @@ func nativeOpenRGBIdentity() (string, string, error) {
 	}
 	return machine, account, nil
 }
+
 func nativeOpenRGBMachineID() (string, error) {
 	key, err := registry.OpenKey(registry.LOCAL_MACHINE, `SOFTWARE\Microsoft\Cryptography`, registry.QUERY_VALUE|registry.WOW64_64KEY)
 	if err != nil {

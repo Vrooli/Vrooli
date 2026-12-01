@@ -311,8 +311,7 @@ func managedUpdateTemplateResolver(values, declared map[string]string) (func(str
 	}
 	visiting := map[string]bool{}
 	var resolve func(string) (string, error)
-	var expand func(string) (string, error)
-	expand = func(s string) (string, error) {
+	expand := func(s string) (string, error) {
 		var failure error
 		v := os.Expand(s, func(key string) string {
 			if failure != nil {

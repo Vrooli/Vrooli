@@ -11,23 +11,25 @@ import (
 
 func put(t *testing.T, p, body string, mode os.FileMode) {
 	t.Helper()
-	if e := os.MkdirAll(filepath.Dir(p), 0700); e != nil {
+	if e := os.MkdirAll(filepath.Dir(p), 0o700); e != nil {
 		t.Fatal(e)
 	}
 	if e := os.WriteFile(p, []byte(body), mode); e != nil {
 		t.Fatal(e)
 	}
 }
+
 func fixture(t *testing.T) (*Store, CaptureSpec) {
 	t.Helper()
 	root := t.TempDir()
 	src := filepath.Join(root, "source")
-	put(t, filepath.Join(src, "bin/api"), "native-v1", 0755)
-	put(t, filepath.Join(src, "ui/server.js"), "require('./dep.js')", 0644)
-	put(t, filepath.Join(src, "ui/dep.js"), "module.exports='v1'", 0644)
-	put(t, filepath.Join(src, ".vrooli/runtime-release.json"), `{"version":1,"state_contract":"fixture-v1","paths":["bin","ui"],"interpreters":[]}`, 0600)
+	put(t, filepath.Join(src, "bin/api"), "native-v1", 0o755)
+	put(t, filepath.Join(src, "ui/server.js"), "require('./dep.js')", 0o644)
+	put(t, filepath.Join(src, "ui/dep.js"), "module.exports='v1'", 0o644)
+	put(t, filepath.Join(src, ".vrooli/runtime-release.json"), `{"version":1,"state_contract":"fixture-v1","paths":["bin","ui"],"interpreters":[]}`, 0o600)
 	return NewStore(filepath.Join(root, "store")), CaptureSpec{Scenario: "sample", Variant: "main", SourceDir: src, BuildIdentity: "build-1", SourceRuntimeIdentity: "observed-1", ServiceManifest: []byte(`{"lifecycle":{}}`)}
 }
+
 func capture(t *testing.T, s *Store, spec CaptureSpec) Release {
 	t.Helper()
 	r, e := s.Capture(context.Background(), spec)
@@ -36,11 +38,12 @@ func capture(t *testing.T, s *Store, spec CaptureSpec) Release {
 	}
 	return r
 }
+
 func TestRetainsExactNativeAndNodeBytes(t *testing.T) {
 	s, spec := fixture(t)
 	r := capture(t, s, spec)
-	put(t, filepath.Join(spec.SourceDir, "bin/api"), "native-v2", 0755)
-	put(t, filepath.Join(spec.SourceDir, "ui/dep.js"), "module.exports='v2'", 0644)
+	put(t, filepath.Join(spec.SourceDir, "bin/api"), "native-v2", 0o755)
+	put(t, filepath.Join(spec.SourceDir, "ui/dep.js"), "module.exports='v2'", 0o644)
 	v, e := s.Verify(context.Background(), spec.Scenario, spec.Variant, r.ID)
 	if e != nil {
 		t.Fatal(e)
@@ -59,6 +62,58 @@ func TestRetainsExactNativeAndNodeBytes(t *testing.T) {
 		t.Fatal("changed runtime reused release ID")
 	}
 }
+
+func TestStagedCaptureKeepsCanonicalPolicyAndCopiesOnlyDeclaredArtifacts(t *testing.T) {
+	s, spec := fixture(t)
+	stage := filepath.Join(filepath.Dir(spec.SourceDir), "staged")
+	put(t, filepath.Join(stage, "bin/api"), "staged-api", 0o755)
+	put(t, filepath.Join(stage, "ui/server.js"), "staged-ui", 0o644)
+	put(t, filepath.Join(stage, ".vrooli/runtime-release.json"), `{"version":1,"state_contract":"other-policy","paths":["private"]}`, 0o600)
+	put(t, filepath.Join(stage, "private"), "never retained", 0o600)
+	spec.ArtifactDir = stage
+	r := capture(t, s, spec)
+	if r.SourceDir != spec.SourceDir || r.StateContract != "fixture-v1" || r.ProvenanceLimitation != stagedLimitation {
+		t.Fatalf("unexpected staged capture metadata: %#v", r)
+	}
+	for _, sample := range []struct{ path, want string }{
+		{filepath.Join(spec.SourceDir, "bin/api"), "native-v1"},
+		{filepath.Join(r.RuntimeDir, "bin/api"), "staged-api"},
+		{filepath.Join(r.RuntimeDir, "ui/server.js"), "staged-ui"},
+	} {
+		got, err := os.ReadFile(sample.path)
+		if err != nil || string(got) != sample.want {
+			t.Fatalf("%s: got %q, want %q, err %v", sample.path, got, sample.want, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(r.RuntimeDir, "private")); !os.IsNotExist(err) {
+		t.Fatalf("an undeclared staged file reached the release: %v", err)
+	}
+	if _, err := s.Verify(context.Background(), spec.Scenario, spec.Variant, r.ID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestStagedCaptureRejectsOverlapOrNonPrivateSource(t *testing.T) {
+	s, spec := fixture(t)
+	if err := os.Mkdir(s.base, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	public := filepath.Join(filepath.Dir(spec.SourceDir), "public")
+	if err := os.Mkdir(public, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(filepath.Dir(spec.SourceDir), "alias")
+	if err := os.Symlink(public, alias); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{spec.SourceDir, filepath.Dir(spec.SourceDir), s.base, public, alias} {
+		spec.ArtifactDir = path
+		if _, err := s.Capture(context.Background(), spec); err == nil {
+			t.Fatalf("unsafe staged capture accepted: %s", path)
+		}
+	}
+}
+
 func TestSymlinkClosure(t *testing.T) {
 	for _, target := range []string{"dep.js", "../../outside", "/tmp/outside", "missing.js"} {
 		t.Run(target, func(t *testing.T) {
@@ -80,21 +135,23 @@ func TestSymlinkClosure(t *testing.T) {
 		})
 	}
 }
+
 func TestRejectsMissingForbiddenAndSpecialPaths(t *testing.T) {
 	for _, p := range []string{"missing", "../escape", ".git", "credentials", ".env", ".env.production", ".vrooli/runtime", "data"} {
 		t.Run(p, func(t *testing.T) {
 			s, spec := fixture(t)
 			spec.ForbiddenPaths = []string{"data"}
 			if p != "missing" && p != "../escape" {
-				put(t, filepath.Join(spec.SourceDir, p), "secret", 0600)
+				put(t, filepath.Join(spec.SourceDir, p), "secret", 0o600)
 			}
-			put(t, filepath.Join(spec.SourceDir, ".vrooli/runtime-release.json"), `{"version":1,"state_contract":"fixture-v1","paths":["`+p+`"]}`, 0600)
+			put(t, filepath.Join(spec.SourceDir, ".vrooli/runtime-release.json"), `{"version":1,"state_contract":"fixture-v1","paths":["`+p+`"]}`, 0o600)
 			if _, e := s.Capture(context.Background(), spec); e == nil {
 				t.Fatal("accepted forbidden closure")
 			}
 		})
 	}
 }
+
 func TestRejectsTampering(t *testing.T) {
 	for _, change := range []string{"bytes", "mode", "extra", "missing", "manifest", "root-mode"} {
 		t.Run(change, func(t *testing.T) {
@@ -103,21 +160,21 @@ func TestRejectsTampering(t *testing.T) {
 			p := filepath.Join(r.RuntimeDir, "bin/api")
 			switch change {
 			case "bytes":
-				put(t, p, "tampered", 0755)
+				put(t, p, "tampered", 0o755)
 			case "mode":
-				if e := os.Chmod(p, 0644); e != nil {
+				if e := os.Chmod(p, 0o644); e != nil {
 					t.Fatal(e)
 				}
 			case "extra":
-				put(t, filepath.Join(r.RuntimeDir, "extra"), "x", 0600)
+				put(t, filepath.Join(r.RuntimeDir, "extra"), "x", 0o600)
 			case "missing":
 				if e := os.Remove(p); e != nil {
 					t.Fatal(e)
 				}
 			case "manifest":
-				put(t, filepath.Join(filepath.Dir(r.RuntimeDir), "manifest.json"), "{}", 0600)
+				put(t, filepath.Join(filepath.Dir(r.RuntimeDir), "manifest.json"), "{}", 0o600)
 			case "root-mode":
-				if e := os.Chmod(r.RuntimeDir, 0755); e != nil {
+				if e := os.Chmod(r.RuntimeDir, 0o755); e != nil {
 					t.Fatal(e)
 				}
 			}
@@ -127,9 +184,10 @@ func TestRejectsTampering(t *testing.T) {
 		})
 	}
 }
+
 func TestDetectsConcurrentSourceMutation(t *testing.T) {
 	s, spec := fixture(t)
-	s.afterCopy = func() { put(t, filepath.Join(spec.SourceDir, "ui/dep.js"), "changed", 0644) }
+	s.afterCopy = func() { put(t, filepath.Join(spec.SourceDir, "ui/dep.js"), "changed", 0o644) }
 	if _, e := s.Capture(context.Background(), spec); e == nil {
 		t.Fatal("source mutation accepted")
 	}
@@ -139,21 +197,23 @@ func TestDetectsConcurrentSourceMutation(t *testing.T) {
 		t.Fatalf("partial published: %v %v", entries, e)
 	}
 }
+
 func TestPinsInterpreter(t *testing.T) {
 	s, spec := fixture(t)
 	bin := filepath.Join(t.TempDir(), "bin")
-	put(t, filepath.Join(bin, "synthetic-node"), "interpreter-v1", 0755)
+	put(t, filepath.Join(bin, "synthetic-node"), "interpreter-v1", 0o755)
 	t.Setenv("PATH", bin)
-	put(t, filepath.Join(spec.SourceDir, ".vrooli/runtime-release.json"), `{"version":1,"state_contract":"fixture-v1","paths":["ui"],"interpreters":["synthetic-node"]}`, 0600)
+	put(t, filepath.Join(spec.SourceDir, ".vrooli/runtime-release.json"), `{"version":1,"state_contract":"fixture-v1","paths":["ui"],"interpreters":["synthetic-node"]}`, 0o600)
 	r := capture(t, s, spec)
 	if len(r.Interpreters) != 1 {
 		t.Fatal(r)
 	}
-	put(t, filepath.Join(bin, "synthetic-node"), "interpreter-v2", 0755)
+	put(t, filepath.Join(bin, "synthetic-node"), "interpreter-v2", 0o755)
 	if _, e := s.Verify(context.Background(), spec.Scenario, spec.Variant, r.ID); e == nil {
 		t.Fatal("changed interpreter accepted")
 	}
 }
+
 func TestSelectionCASDurabilityAndPrivateDirectories(t *testing.T) {
 	s, spec := fixture(t)
 	ctx := context.Background()
@@ -178,7 +238,7 @@ func TestSelectionCASDurabilityAndPrivateDirectories(t *testing.T) {
 	scope, _ := s.scope(spec.Scenario, spec.Variant)
 	for _, p := range []string{s.base, filepath.Dir(scope), scope} {
 		st, e := os.Stat(p)
-		if e != nil || st.Mode().Perm() != 0700 {
+		if e != nil || st.Mode().Perm() != 0o700 {
 			t.Fatalf("nonprivate %s", p)
 		}
 	}
@@ -189,7 +249,7 @@ func TestSelectionRejectsSymlinks(t *testing.T) {
 	r := capture(t, s, spec)
 	scope, _ := s.scope(spec.Scenario, spec.Variant)
 	target := filepath.Join(t.TempDir(), "pointer")
-	put(t, target, `{}`, 0600)
+	put(t, target, `{}`, 0o600)
 	if e := os.Symlink(target, filepath.Join(scope, "selection.json")); e != nil {
 		t.Fatal(e)
 	}
@@ -200,6 +260,7 @@ func TestSelectionRejectsSymlinks(t *testing.T) {
 		t.Fatal("symlink pointer read accepted")
 	}
 }
+
 func TestIdenticalCaptureIsContentAddressed(t *testing.T) {
 	s, spec := fixture(t)
 	a := capture(t, s, spec)
@@ -211,30 +272,33 @@ func TestIdenticalCaptureIsContentAddressed(t *testing.T) {
 
 func TestRequiresExplicitStateContract(t *testing.T) {
 	s, spec := fixture(t)
-	put(t, filepath.Join(spec.SourceDir, ".vrooli/runtime-release.json"), `{"version":1,"paths":["bin"],"interpreters":[]}`, 0600)
+	put(t, filepath.Join(spec.SourceDir, ".vrooli/runtime-release.json"), `{"version":1,"paths":["bin"],"interpreters":[]}`, 0o600)
 	if _, e := s.Capture(context.Background(), spec); e == nil {
 		t.Fatal("missing compatibility contract accepted")
 	}
 }
+
 func TestRejectsForbiddenDescendant(t *testing.T) {
 	s, spec := fixture(t)
-	put(t, filepath.Join(spec.SourceDir, "ui/.env"), "never-retain", 0600)
+	put(t, filepath.Join(spec.SourceDir, "ui/.env"), "never-retain", 0o600)
 	if _, e := s.Capture(context.Background(), spec); e == nil {
 		t.Fatal("secret descendant accepted")
 	}
 }
+
 func TestRejectsSymlinkAncestor(t *testing.T) {
 	s, spec := fixture(t)
 	external := t.TempDir()
-	put(t, filepath.Join(external, "out.js"), "outside", 0644)
+	put(t, filepath.Join(external, "out.js"), "outside", 0o644)
 	if e := os.Symlink(external, filepath.Join(spec.SourceDir, "alias")); e != nil {
 		t.Fatal(e)
 	}
-	put(t, filepath.Join(spec.SourceDir, ".vrooli/runtime-release.json"), `{"version":1,"state_contract":"fixture-v1","paths":["alias/out.js"]}`, 0600)
+	put(t, filepath.Join(spec.SourceDir, ".vrooli/runtime-release.json"), `{"version":1,"state_contract":"fixture-v1","paths":["alias/out.js"]}`, 0o600)
 	if _, e := s.Capture(context.Background(), spec); e == nil {
 		t.Fatal("symlink ancestor accepted")
 	}
 }
+
 func TestCanceledCaptureDoesNotPublish(t *testing.T) {
 	s, spec := fixture(t)
 	ctx, cancel := context.WithCancel(context.Background())

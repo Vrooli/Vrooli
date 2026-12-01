@@ -77,6 +77,31 @@ func TestIncompleteSharedPackageInstallIgnoresUnshippedOutputDirectories(t *test
 	}
 }
 
+func TestIncompleteSharedPackageInstallIgnoresDependencyBuildInstallMarker(t *testing.T) {
+	repoRoot, uiDir, packageRoot := installCompletenessFixture(t)
+	manifest := filepath.Join(packageRoot, ".vrooli", "package.json")
+	raw, err := os.ReadFile(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Replace(string(raw), `"outputs":["dist/**"]`, `"outputs":["dist/**","node_modules/.modules.yaml"]`, 1)
+	if err := os.WriteFile(manifest, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(packageRoot, "node_modules"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(packageRoot, "node_modules", ".modules.yaml"), []byte("build-only marker\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(uiDir, "node_modules", "@vrooli", "demo", "node_modules", ".bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if gap, incomplete := incompleteSharedPackageInstall(repoRoot, uiDir); incomplete {
+		t.Fatalf("a dependency with peer bins still has a complete install: %s", gap)
+	}
+}
+
 // hardlinkInstalledCopy replaces the fixture's installed copy with a hard link
 // to the package output, the shape a pnpm file: install produces.
 func hardlinkInstalledCopy(t *testing.T, uiDir, packageRoot string) string {

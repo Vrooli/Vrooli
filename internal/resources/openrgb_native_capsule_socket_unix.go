@@ -23,6 +23,7 @@ func configureOpenRGBNativeClaimSocket(ctx context.Context, c openRGBNativeCapsu
 
 	return configureOpenRGBNativeSocketAccess(ctx, c.Endpoint, c.OwnerPrincipal, "")
 }
+
 func configureOpenRGBNativeSocketAccess(ctx context.Context, path, ownerPrincipal, runtimePrincipal string) (os.FileInfo, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -38,11 +39,11 @@ func configureOpenRGBNativeSocketAccess(ctx context.Context, path, ownerPrincipa
 	if info.Mode()&os.ModeSocket == 0 || info.Mode()&os.ModeSymlink != 0 {
 		return nil, errors.New("native claim endpoint is not a real socket")
 	}
-	if err = os.Chmod(path, 0600); err != nil {
+	if err = os.Chmod(path, 0o600); err != nil {
 		return info, err
 	}
 	after, err := os.Lstat(path)
-	if err != nil || !os.SameFile(info, after) || after.Mode().Perm() != 0600 {
+	if err != nil || !os.SameFile(info, after) || after.Mode().Perm() != 0o600 {
 		return info, errors.New("native claim socket changed during access setup")
 	}
 	return after, nil

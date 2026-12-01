@@ -15,6 +15,7 @@ import (
 func validateOpenRGBNativeFrameFields(data []byte, target any) error {
 	return validateOpenRGBNativeFrameType(data, reflect.TypeOf(target), 0)
 }
+
 func validateOpenRGBNativeFrameType(data []byte, target reflect.Type, depth int) error {
 	if target == nil || depth > 128 {
 		return errors.New("invalid native frame schema or nesting")
@@ -76,6 +77,7 @@ func validateOpenRGBNativeFrameType(data []byte, target reflect.Type, depth int)
 	}
 	return nil
 }
+
 func collectOpenRGBNativeFrameFields(target reflect.Type, fields map[string]reflect.Type) {
 	for i := 0; i < target.NumField(); i++ {
 		field := target.Field(i)

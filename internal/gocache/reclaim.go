@@ -1,12 +1,11 @@
 package gocache
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -51,6 +50,9 @@ type Policy struct {
 	BudgetBytes int64
 	// MinIdle is the minimum time since last use before an entry is eligible.
 	MinIdle time.Duration
+	// RequireIdle reserves an explicitly approved alternate-cache reclaim for
+	// a store with no live sessions.
+	RequireIdle bool
 }
 
 func (p Policy) validate() error {
@@ -143,6 +145,15 @@ type sweepCursor struct {
 	Exhausted bool   `json:"exhausted"`
 }
 
+const alternateTokenPrefix = "idle."
+
+func reclaimPlanFile(policy Policy) string {
+	if policy.RequireIdle {
+		return "alternate-" + planFileName
+	}
+	return planFileName
+}
+
 // MakePlan proposes the least-recently-used entries whose removal brings the
 // store within budget. It never removes anything.
 func MakePlan(opts PlanOptions) (Plan, error) {
@@ -165,7 +176,14 @@ func MakePlan(opts PlanOptions) (Plan, error) {
 		BudgetBytes: opts.Policy.BudgetBytes, MinIdleSeconds: int64(opts.Policy.MinIdle / time.Second),
 		Activation: ReadActivation(opts.Program),
 	}
-	plan.LiveSessions, _ = countLiveSessions(state.sessionsDir())
+	plan.LiveSessions, err = countLiveSessions(state.sessionsDir())
+	if opts.Policy.RequireIdle && (err != nil || plan.LiveSessions > 0) {
+		plan.BlockedReason = "alternate cache must have no live sessions"
+		if err != nil {
+			plan.BlockedReason = "verify alternate cache sessions: " + err.Error()
+		}
+		return plan, nil
+	}
 	if !plan.Activation.Active {
 		plan.BlockedReason = "build-cache protocol inactive: " + plan.Activation.Reason
 		return plan, nil
@@ -182,7 +200,7 @@ func MakePlan(opts PlanOptions) (Plan, error) {
 			return cached, nil
 		}
 	}
-	scan, err := scanStore(opts.Store, now)
+	scan, err := scanStore(opts.Store, now, opts.Policy.RequireIdle)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -196,7 +214,10 @@ func MakePlan(opts PlanOptions) (Plan, error) {
 	plan.Cutoff = &cutoff
 	plan.ReclaimableBytes, plan.ReclaimableEntries = bytes, entries
 	plan.Token = encodeToken(storeID, cutoff, scannedAt)
-	if err := writeJSONAtomic(state.path(planFileName), savedPlan{Plan: plan, Cutoff: cutoff}); err != nil {
+	if opts.Policy.RequireIdle {
+		plan.Token = alternateTokenPrefix + rand.Text()
+	}
+	if err := writeJSONAtomic(state.path(reclaimPlanFile(opts.Policy)), savedPlan{Plan: plan, Cutoff: cutoff}); err != nil {
 		return Plan{}, fmt.Errorf("record plan: %w", err)
 	}
 	return plan, nil
@@ -206,7 +227,7 @@ func MakePlan(opts PlanOptions) (Plan, error) {
 // while it is recent, unexhausted, and made under the same policy.
 func continuablePlan(state *protocolState, storeID string, policy Policy, now time.Time) (Plan, bool) {
 	var saved savedPlan
-	if err := readJSON(state.path(planFileName), &saved); err != nil {
+	if err := readJSON(state.path(reclaimPlanFile(policy)), &saved); err != nil {
 		return Plan{}, false
 	}
 	plan := saved.Plan
@@ -245,6 +266,9 @@ func Apply(opts ApplyOptions) (Receipt, error) {
 	if err := opts.Policy.validate(); err != nil {
 		return receipt, err
 	}
+	if strings.HasPrefix(opts.Token, alternateTokenPrefix) != opts.Policy.RequireIdle {
+		return receipt, errors.New("lower-target reclaim requires its plan token and the same explicit alternate cache and target")
+	}
 	state, err := openState(opts.Store)
 	if err != nil {
 		return receipt, err
@@ -255,15 +279,9 @@ func Apply(opts ApplyOptions) (Receipt, error) {
 		return receipt, err
 	}
 	receipt.StoreID = storeID
-	tokenStore, cutoff, err := decodeToken(opts.Token)
+	cutoff, err := reclaimCutoff(state, storeID, opts, now())
 	if err != nil {
 		return receipt, err
-	}
-	if tokenStore != storeID {
-		return receipt, fmt.Errorf("plan token is bound to store %s, not %s at %s; make a new plan", tokenStore, storeID, opts.Store.Root)
-	}
-	if cutoff.After(now().Add(-opts.Policy.MinIdle)) {
-		return receipt, fmt.Errorf("plan cutoff %s is inside the %s minimum idle window", cutoff.Format(time.RFC3339), opts.Policy.MinIdle)
 	}
 	receipt.Cutoff = &cutoff
 
@@ -278,7 +296,32 @@ func Apply(opts ApplyOptions) (Receipt, error) {
 		receipt.BlockedReason = "another reclaim of this store is running"
 		return finish(nil, StopBusy)
 	}
-	defer unlock(reclaimLock)
+	defer func() { _ = unlock(reclaimLock) }() // cleanup only; the receipt already records the outcome
+
+	var root *os.Root
+	cursorName := cursorFileName
+	if opts.Policy.RequireIdle {
+		root, err = os.OpenRoot(opts.Store.Root)
+		if err != nil {
+			return receipt, err
+		}
+		defer root.Close()
+		if !sameRoot(root, opts.Store.Root) {
+			return receipt, errors.New("alternate cache was replaced after plan verification")
+		}
+		if currentID, err := state.StoreID(); err != nil || currentID != storeID {
+			return receipt, errors.New("alternate cache identity changed after plan verification")
+		}
+		receipt.LiveSessions, err = countLiveSessions(state.sessionsDir())
+		if err != nil || receipt.LiveSessions != 0 {
+			receipt.BlockedReason = "alternate cache must have no live sessions"
+			if err != nil {
+				receipt.BlockedReason = "verify alternate cache sessions: " + err.Error()
+			}
+			return finish(state, StopBlocked)
+		}
+		cursorName = "alternate-" + cursorFileName
+	}
 
 	if activation := ReadActivation(opts.Program); !activation.Active {
 		receipt.BlockedReason = "build-cache protocol inactive: " + activation.Reason
@@ -289,9 +332,9 @@ func Apply(opts ApplyOptions) (Receipt, error) {
 		receipt.BlockedReason = err.Error()
 		return finish(state, StopBlocked)
 	}
-	sweep := &sweeper{state: state, store: opts.Store, cutoff: cutoff, now: now, audit: audit, pins: newPinSnapshot(), receipt: &receipt, deadline: opts.Deadline}
+	sweep := &sweeper{state: state, store: opts.Store, root: root, cutoff: cutoff, now: now, audit: audit, pins: newPinSnapshot(), receipt: &receipt, deadline: opts.Deadline}
 	var cursor sweepCursor
-	if err := readJSON(state.path(cursorFileName), &cursor); err != nil || cursor.Token != opts.Token {
+	if err := readJSON(state.path(cursorName), &cursor); err != nil || cursor.Token != opts.Token {
 		cursor = sweepCursor{Token: opts.Token}
 	}
 	if cursor.Exhausted {
@@ -330,15 +373,49 @@ func Apply(opts ApplyOptions) (Receipt, error) {
 	cursor.Exhausted = shard >= shardCount
 	receipt.NextShard, receipt.PlanExhausted = shard, cursor.Exhausted
 	receipt.LiveSessions = sweep.pins.liveSessions()
-	if err := writeJSONAtomic(state.path(cursorFileName), cursor); err != nil {
+	if err := writeJSONAtomic(state.path(cursorName), cursor); err != nil {
 		return receipt, fmt.Errorf("record sweep position: %w", err)
 	}
 	return finish(state, reason)
 }
 
+func reclaimCutoff(state *protocolState, storeID string, opts ApplyOptions, now time.Time) (time.Time, error) {
+	var cutoff time.Time
+	if opts.Policy.RequireIdle {
+		var saved savedPlan
+		if err := readJSON(state.path(reclaimPlanFile(opts.Policy)), &saved); err != nil ||
+			saved.Plan.Token != opts.Token || saved.Plan.StoreID != storeID || saved.Plan.Cache != opts.Store.Root ||
+			saved.Plan.BudgetBytes != opts.Policy.BudgetBytes || saved.Plan.MinIdleSeconds != int64(opts.Policy.MinIdle/time.Second) ||
+			saved.Plan.ScannedAt == nil || now.Sub(*saved.Plan.ScannedAt) > planTTL {
+			return time.Time{}, errors.New("lower-target plan token does not match a current plan for this cache and target")
+		}
+		cutoff = saved.Cutoff
+	} else {
+		tokenStore, decoded, err := decodeToken(opts.Token)
+		if err != nil {
+			return time.Time{}, err
+		}
+		if tokenStore != storeID {
+			return time.Time{}, fmt.Errorf("plan token is bound to store %s, not %s at %s; make a new plan", tokenStore, storeID, opts.Store.Root)
+		}
+		cutoff = decoded
+	}
+	if cutoff.After(now.Add(-opts.Policy.MinIdle)) {
+		return time.Time{}, fmt.Errorf("plan cutoff %s is inside the %s minimum idle window", cutoff.Format(time.RFC3339), opts.Policy.MinIdle)
+	}
+	return cutoff, nil
+}
+
+func sameRoot(root *os.Root, path string) bool {
+	opened, openedErr := root.Stat(".")
+	current, currentErr := os.Stat(path)
+	return openedErr == nil && currentErr == nil && os.SameFile(opened, current)
+}
+
 type sweeper struct {
 	state    *protocolState
 	store    Store
+	root     *os.Root
 	cutoff   time.Time
 	now      func() time.Time
 	audit    storeAuditor
@@ -370,7 +447,11 @@ func (s *sweeper) shard(shard byte, maxBytes int64) (bool, string, error) {
 		s.receipt.BlockedReason = "timed out waiting for live sessions to release the coordination lock"
 		return false, StopLockTimeout, nil
 	}
-	defer unlock(s.state.coord)
+	defer func() { _ = unlock(s.state.coord) }() // cleanup only; the audit result is the outcome
+	if s.root != nil && !sameRoot(s.root, s.store.Root) {
+		s.receipt.BlockedReason = "alternate cache changed identity during reclaim"
+		return false, StopBlocked, nil
+	}
 	report, err := s.audit.run()
 	s.receipt.Audit = &report
 	if err != nil {
@@ -388,6 +469,10 @@ func (s *sweeper) shard(shard byte, maxBytes int64) (bool, string, error) {
 		s.receipt.BlockedReason = "live session journal " + s.pins.unreadable + " has an unknown format"
 		return false, StopBlocked, nil
 	}
+	if s.root != nil && s.pins.liveSessions() != 0 {
+		s.receipt.BlockedReason = "alternate cache must have no live sessions"
+		return false, StopBlocked, nil
+	}
 	for _, c := range candidates {
 		if maxBytes > 0 && s.receipt.FreedBytes >= maxBytes {
 			return false, "", nil
@@ -396,7 +481,13 @@ func (s *sweeper) shard(shard byte, maxBytes int64) (bool, string, error) {
 			s.receipt.SkippedPinned++
 			continue
 		}
-		info, err := os.Lstat(c.path)
+		path := c.path
+		lstat := os.Lstat
+		if s.root != nil {
+			path = filepath.Join(shardName(shard), filepath.Base(path))
+			lstat = s.root.Lstat
+		}
+		info, err := lstat(path)
 		if err != nil {
 			continue
 		}
@@ -404,10 +495,16 @@ func (s *sweeper) shard(shard byte, maxBytes int64) (bool, string, error) {
 			s.receipt.SkippedRecentlyUsed++
 			continue
 		}
-		if info.IsDir() {
-			err = os.RemoveAll(c.path)
+		if s.root != nil {
+			if info.IsDir() {
+				err = s.root.RemoveAll(path)
+			} else {
+				err = s.root.Remove(path)
+			}
+		} else if info.IsDir() {
+			err = os.RemoveAll(path)
 		} else {
-			err = os.Remove(c.path)
+			err = os.Remove(path)
 		}
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			s.receipt.FailedRemovals++
@@ -428,7 +525,7 @@ func (s *sweeper) shard(shard byte, maxBytes int64) (bool, string, error) {
 // under it.
 func (s *sweeper) candidates(shard byte) ([]candidate, error) {
 	dir := filepath.Join(s.store.Root, shardName(shard))
-	entries, err := os.ReadDir(dir)
+	entries, err := readCacheShard(dir, s.root != nil)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
@@ -457,164 +554,4 @@ func (s *sweeper) candidates(shard byte) ([]candidate, error) {
 		}
 	}
 	return out, nil
-}
-
-func (s *sweeper) lockExclusive() (bool, error) {
-	wait := time.Millisecond
-	limit := s.now().Add(30 * time.Second)
-	if !s.deadline.IsZero() && s.deadline.Before(limit) {
-		limit = s.deadline
-	}
-	for {
-		acquired, err := tryLock(s.state.coord, true)
-		if err != nil || acquired {
-			return acquired, err
-		}
-		if !s.now().Before(limit) {
-			return false, nil
-		}
-		time.Sleep(wait)
-		wait = min(wait*2, 50*time.Millisecond)
-	}
-}
-
-func unmediatedReason(report AuditReport) string {
-	first := report.Unmediated[0]
-	reason := fmt.Sprintf("%d go command(s) may use the store outside the protocol; pid %d: %s", len(report.Unmediated), first.PID, first.Reason)
-	if first.Command != "" {
-		reason += " (" + first.Command + ")"
-	}
-	return reason
-}
-
-// auditStore runs a one-off audit and reports why reclaim must wait, if it
-// must.
-func auditStore(store Store, program string, now func() time.Time) (string, *AuditReport) {
-	audit, err := newStoreAuditor(store, program, now)
-	if err != nil {
-		return err.Error(), nil
-	}
-	report, err := audit.run()
-	if err != nil {
-		return "go-command audit failed: " + err.Error(), &report
-	}
-	if !report.Clear() {
-		return unmediatedReason(report), &report
-	}
-	return "", &report
-}
-
-type bucket struct {
-	bytes   int64
-	entries int
-}
-
-type storeScan struct {
-	bytes   int64
-	entries int
-	buckets []bucket // index = age / bucketWidth
-}
-
-func scanStore(store Store, now func() time.Time) (storeScan, error) {
-	at := now()
-	scan := storeScan{buckets: make([]bucket, int(maxBucketAge/bucketWidth)+1)}
-	for shard := range shardCount {
-		dir := filepath.Join(store.Root, shardName(byte(shard)))
-		entries, err := os.ReadDir(dir)
-		if errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return storeScan{}, fmt.Errorf("list cache shard %s: %w", shardName(byte(shard)), err)
-		}
-		for _, entry := range entries {
-			if _, _, ok := parseEntryName(entry.Name()); !ok {
-				continue
-			}
-			info, err := entry.Info()
-			if err != nil {
-				continue
-			}
-			size := treeBytes(filepath.Join(dir, entry.Name()), info)
-			index := min(max(int(at.Sub(info.ModTime())/bucketWidth), 0), len(scan.buckets)-1)
-			scan.buckets[index].bytes += size
-			scan.buckets[index].entries++
-			scan.bytes += size
-			scan.entries++
-		}
-	}
-	return scan, nil
-}
-
-// cutoff finds the newest last-use time such that removing every entry used
-// at or before it brings the store within budget, never reaching into the
-// minimum idle window. It reports false when nothing needs removing.
-func (s storeScan) cutoff(now time.Time, policy Policy) (time.Time, int64, int, bool) {
-	excess := s.bytes - policy.BudgetBytes
-	if excess <= 0 {
-		return time.Time{}, 0, 0, false
-	}
-	floor := int((policy.MinIdle + bucketWidth - 1) / bucketWidth)
-	var bytes int64
-	entries, chosen := 0, -1
-	for index := len(s.buckets) - 1; index >= floor; index-- {
-		if s.buckets[index].entries == 0 {
-			continue
-		}
-		bytes += s.buckets[index].bytes
-		entries += s.buckets[index].entries
-		chosen = index
-		if bytes >= excess {
-			break
-		}
-	}
-	if chosen < 0 {
-		return time.Time{}, 0, 0, false
-	}
-	return now.Add(-time.Duration(chosen) * bucketWidth), bytes, entries, true
-}
-
-// treeBytes sizes a cache entry; native executable-cache entries are
-// directories.
-func treeBytes(path string, info os.FileInfo) int64 {
-	if !info.IsDir() {
-		return allocatedBytes(info)
-	}
-	var total int64
-	_ = filepath.WalkDir(path, func(_ string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
-		if child, err := entry.Info(); err == nil {
-			total += allocatedBytes(child)
-		}
-		return nil
-	})
-	return total
-}
-
-func encodeToken(storeID string, cutoff, scannedAt time.Time) string {
-	return fmt.Sprintf("v1.%s.%d.%d", storeID, cutoff.UnixNano(), scannedAt.UnixNano())
-}
-
-func decodeToken(token string) (string, time.Time, error) {
-	parts := strings.Split(token, ".")
-	if len(parts) != 4 || parts[0] != "v1" || parts[1] == "" {
-		return "", time.Time{}, errors.New("malformed plan token")
-	}
-	cutoff, err := strconv.ParseInt(parts[2], 10, 64)
-	if err != nil {
-		return "", time.Time{}, errors.New("malformed plan token")
-	}
-	if _, err := strconv.ParseInt(parts[3], 10, 64); err != nil {
-		return "", time.Time{}, errors.New("malformed plan token")
-	}
-	return parts[1], time.Unix(0, cutoff), nil
-}
-
-func clock(now func() time.Time) func() time.Time {
-	if now == nil {
-		return time.Now
-	}
-	return now
 }

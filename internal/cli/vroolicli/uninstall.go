@@ -176,26 +176,30 @@ func writeUninstallHuman(w io.Writer, value any) error {
 	return nil
 }
 
-func writeVerificationSection(w io.Writer, title string, entries []cliinstall.RemovalReceiptEntry) {
+// writeEntrySection renders the shared "- [scope] kind path" list used by
+// plans and verification receipts. The entry types differ but their printed
+// shape does not, so one renderer keeps them from drifting apart.
+func writeEntrySection[T any](w io.Writer, title string, entries []T, format func(T) string) {
 	_, _ = fmt.Fprintf(w, "%s:\n", title)
 	if len(entries) == 0 {
 		_, _ = fmt.Fprintln(w, "- none")
 		return
 	}
 	for _, entry := range entries {
-		_, _ = fmt.Fprintf(w, "- [%s] %s %s\n", entry.Scope, entry.Kind, entry.Path)
+		_, _ = fmt.Fprintln(w, format(entry))
 	}
 }
 
+func writeVerificationSection(w io.Writer, title string, entries []cliinstall.RemovalReceiptEntry) {
+	writeEntrySection(w, title, entries, func(entry cliinstall.RemovalReceiptEntry) string {
+		return fmt.Sprintf("- [%s] %s %s", entry.Scope, entry.Kind, entry.Path)
+	})
+}
+
 func writePlanSection(w io.Writer, title string, entries []cliinstall.InstallEntry) {
-	_, _ = fmt.Fprintf(w, "%s:\n", title)
-	if len(entries) == 0 {
-		_, _ = fmt.Fprintln(w, "- none")
-		return
-	}
-	for _, entry := range entries {
-		_, _ = fmt.Fprintf(w, "- [%s] %s %s\n", entry.Scope, entry.Kind, entry.Path)
-	}
+	writeEntrySection(w, title, entries, func(entry cliinstall.InstallEntry) string {
+		return fmt.Sprintf("- [%s] %s %s", entry.Scope, entry.Kind, entry.Path)
+	})
 }
 
 func writeDecisionSection(w io.Writer, title string, entries []cliinstall.UninstallDecision) {

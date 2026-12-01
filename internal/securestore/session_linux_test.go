@@ -283,6 +283,9 @@ func TestWithEnvDoesNotMutateCallerBackingArray(t *testing.T) {
 		t.Fatalf("input was mutated: %v", input)
 	}
 	input = append(input, "HOME=/root")
+	if len(input) != 2 || input[1] != "HOME=/root" {
+		t.Fatalf("caller append did not land in the caller's array: %v", input)
+	}
 	if len(got) != 2 || got[1] != "DBUS_SESSION_BUS_ADDRESS=unix:path="+testBus {
 		t.Fatalf("result does not own the appended assignment: %v", got)
 	}

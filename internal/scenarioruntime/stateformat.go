@@ -1,9 +1,7 @@
 package scenarioruntime
 
 import (
-	"crypto/sha256"
 	"embed"
-	"encoding/hex"
 	"fmt"
 	"io/fs"
 	"path"
@@ -110,16 +108,12 @@ func parseSchemaSnapshotName(name string) (int, error) {
 	return version, nil
 }
 
-func digestSchemaText(text string) string {
-	sum := sha256.Sum256([]byte(canonicalDDL(text)))
-	return hex.EncodeToString(sum[:])
-}
+func digestSchemaText(text string) string { return stateformat.DigestDDL(text) }
 
 // canonicalDDL removes layout differences so a reformatted statement keeps its
-// digest while a changed declaration does not.
-func canonicalDDL(ddl string) string {
-	return strings.Join(strings.Fields(ddl), " ")
-}
+// digest while a changed declaration does not. The rule lives in stateformat so
+// every SQL-backed store is compared the same way.
+func canonicalDDL(ddl string) string { return stateformat.CanonicalDDL(ddl) }
 
 // liveSchemaDigest is the canonical digest of the schema this binary creates.
 func liveSchemaDigest() string { return digestSchemaText(schemaSQL) }

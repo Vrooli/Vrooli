@@ -4,10 +4,11 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-pl
 service CookingService {
   rpc StartSession(StartSessionRequest) returns (SessionResponse);
   rpc GetSession(GetSessionRequest) returns (SessionResponse);
+  rpc SyncTimers(GetSessionRequest) returns (SessionResponse);
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
   rpc SaveSession(SaveSessionRequest) returns (SessionResponse);
 }
-message Timer { string id=1; string step_id=2; int64 duration_seconds=3; string started_at=4; string paused_at=5; int64 elapsed_seconds=6; }
+message Timer { string id=1; string step_id=2; int64 duration_seconds=3; string started_at=4; string paused_at=5; int64 elapsed_seconds=6; int64 original_duration_seconds=7; string expired_at=8; }
 message CookingSession {
   string id=1; string workspace_id=2; string recipe_id=3; int64 recipe_revision=4; string method_id=5; string scale=6;
   int32 current_step_index=7; repeated string completed_steps=8; repeated Timer timers=9; string status=10;
@@ -22,4 +23,4 @@ message SaveSessionRequest {
   int32 current_step_index=5; repeated string completed_steps=6; repeated Timer timers=7;
   bool finish=8; string actual_yield=9; string yield_unit=10;
 }
-message SessionResponse { CookingSession session=1; }
+message SessionResponse { CookingSession session=1; string server_now=2; }

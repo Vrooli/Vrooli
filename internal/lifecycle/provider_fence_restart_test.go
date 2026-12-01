@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"strconv"
@@ -1183,6 +1184,7 @@ func restartFenceTestRunner(t *testing.T, drainMode string) (*Runner, *restartFe
 		// signal it; the current-host registry lease is the only stop target.
 		deps.listeningPIDs = func(int) ([]int, error) { return nil, nil }
 	})
+	runner.WithProgressSink(&restartFenceReplacement{t: t, runner: runner, handler: handler})
 	store, err := runner.runtimeDeps().runtimeRegistry(context.Background(), runner.Home)
 	if err != nil {
 		t.Fatal(err)
@@ -1211,6 +1213,52 @@ func restartFenceTestRunner(t *testing.T, drainMode string) (*Runner, *restartFe
 		t.Fatal(err)
 	}
 	return runner, service, &events
+}
+
+type restartFenceReplacement struct {
+	t       *testing.T
+	runner  *Runner
+	handler http.Handler
+	server  *http.Server
+}
+
+func (s *restartFenceReplacement) Publish(event ProgressEvent) {
+	if event.Scenario != "alpha" {
+		return
+	}
+	if event.Kind == EventStopStarted && s.server != nil {
+		_ = s.server.Close()
+		s.server = nil
+	}
+	if event.Kind != EventPhaseStarted || event.Phase != "develop" {
+		return
+	}
+	ctx := s.t.Context()
+	store, err := s.runner.runtimeDeps().runtimeRegistry(ctx, s.runner.Home)
+	if err != nil {
+		s.t.Errorf("open replacement port registry: %v", err)
+		return
+	}
+	defer store.Close()
+	instances, err := store.ListInstances(ctx, scenarioruntime.InstanceFilter{Scenario: "alpha", Variant: "live", Statuses: scenarioruntime.ActiveInstanceStatuses()})
+	if err != nil || len(instances) != 1 {
+		s.t.Errorf("replacement instances = %d, err = %v, want exactly one", len(instances), err)
+		return
+	}
+	claims, err := store.ListPortClaims(ctx, scenarioruntime.PortClaimFilter{InstanceID: instances[0].InstanceID})
+	if err != nil || len(claims) != 1 || claims[0].EnvVar != "API_PORT" {
+		s.t.Errorf("replacement API claims = %v, err = %v", claims, err)
+		return
+	}
+	listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(claims[0].Port)))
+	if err != nil {
+		s.t.Errorf("listen on the allocated replacement API port: %v", err)
+		return
+	}
+	server := &http.Server{Handler: s.handler}
+	s.server = server
+	s.t.Cleanup(func() { _ = server.Close() })
+	go func() { _ = server.Serve(listener) }()
 }
 
 func registerRestartFenceTestProvider(t *testing.T, runner *Runner, port int) {

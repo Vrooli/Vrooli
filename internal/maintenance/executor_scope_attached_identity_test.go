@@ -73,8 +73,8 @@ func TestExecutorScopeProvesExactScopedChildOfAttachedLauncher(t *testing.T) {
 			wrapperStart, childStart := "1001", "1002"
 			wrapperPID, childPID := 42, 43
 			scopeFixture(t, map[int]processTableEntry{
-				wrapperPID: {PID: wrapperPID, PPID: 1, PGID: wrapperPID, State: "S", Cgroup: wrapperCgroup},
-				childPID:   {PID: childPID, PPID: wrapperPID, PGID: wrapperPID, State: "S", Cgroup: "0::" + scopePath},
+				wrapperPID: {PID: wrapperPID, PPID: 1, PGID: wrapperPID, State: "S", Cgroup: strings.TrimPrefix(wrapperCgroup, "0::")},
+				childPID:   {PID: childPID, PPID: wrapperPID, PGID: wrapperPID, State: "S", Cgroup: scopePath},
 			}, map[int]scopeIdentity{})
 			scopeCurrentBootID = func() string { return boot }
 			birth := started.Add(time.Second)

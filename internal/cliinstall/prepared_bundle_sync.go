@@ -1,8 +1,9 @@
 package cliinstall
 
 import (
-	"github.com/vrooli/vrooli/internal/config"
 	"os"
+
+	"github.com/vrooli/vrooli/internal/config"
 )
 
 // syncPreparedPath persists file contents or directory entries before a

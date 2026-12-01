@@ -244,6 +244,58 @@ func (StrategyPreference) EnumDescriptor() ([]byte, []int) {
 	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{3}
 }
 
+type SpeakerExtractionAvailability int32
+
+const (
+	SpeakerExtractionAvailability_SPEAKER_EXTRACTION_AVAILABILITY_UNSPECIFIED SpeakerExtractionAvailability = 0
+	SpeakerExtractionAvailability_SPEAKER_EXTRACTION_AVAILABILITY_AVAILABLE   SpeakerExtractionAvailability = 1
+	SpeakerExtractionAvailability_SPEAKER_EXTRACTION_AVAILABILITY_UNSUPPORTED SpeakerExtractionAvailability = 2
+	SpeakerExtractionAvailability_SPEAKER_EXTRACTION_AVAILABILITY_UNAVAILABLE SpeakerExtractionAvailability = 3
+)
+
+// Enum value maps for SpeakerExtractionAvailability.
+var (
+	SpeakerExtractionAvailability_name = map[int32]string{
+		0: "SPEAKER_EXTRACTION_AVAILABILITY_UNSPECIFIED",
+		1: "SPEAKER_EXTRACTION_AVAILABILITY_AVAILABLE",
+		2: "SPEAKER_EXTRACTION_AVAILABILITY_UNSUPPORTED",
+		3: "SPEAKER_EXTRACTION_AVAILABILITY_UNAVAILABLE",
+	}
+	SpeakerExtractionAvailability_value = map[string]int32{
+		"SPEAKER_EXTRACTION_AVAILABILITY_UNSPECIFIED": 0,
+		"SPEAKER_EXTRACTION_AVAILABILITY_AVAILABLE":   1,
+		"SPEAKER_EXTRACTION_AVAILABILITY_UNSUPPORTED": 2,
+		"SPEAKER_EXTRACTION_AVAILABILITY_UNAVAILABLE": 3,
+	}
+)
+
+func (x SpeakerExtractionAvailability) Enum() *SpeakerExtractionAvailability {
+	p := new(SpeakerExtractionAvailability)
+	*p = x
+	return p
+}
+
+func (x SpeakerExtractionAvailability) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SpeakerExtractionAvailability) Descriptor() protoreflect.EnumDescriptor {
+	return file_audio_tools_v1_stt_stt_proto_enumTypes[4].Descriptor()
+}
+
+func (SpeakerExtractionAvailability) Type() protoreflect.EnumType {
+	return &file_audio_tools_v1_stt_stt_proto_enumTypes[4]
+}
+
+func (x SpeakerExtractionAvailability) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SpeakerExtractionAvailability.Descriptor instead.
+func (SpeakerExtractionAvailability) EnumDescriptor() ([]byte, []int) {
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{4}
+}
+
 type StreamDeliveryClass int32
 
 const (
@@ -277,11 +329,11 @@ func (x StreamDeliveryClass) String() string {
 }
 
 func (StreamDeliveryClass) Descriptor() protoreflect.EnumDescriptor {
-	return file_audio_tools_v1_stt_stt_proto_enumTypes[4].Descriptor()
+	return file_audio_tools_v1_stt_stt_proto_enumTypes[5].Descriptor()
 }
 
 func (StreamDeliveryClass) Type() protoreflect.EnumType {
-	return &file_audio_tools_v1_stt_stt_proto_enumTypes[4]
+	return &file_audio_tools_v1_stt_stt_proto_enumTypes[5]
 }
 
 func (x StreamDeliveryClass) Number() protoreflect.EnumNumber {
@@ -290,7 +342,7 @@ func (x StreamDeliveryClass) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use StreamDeliveryClass.Descriptor instead.
 func (StreamDeliveryClass) EnumDescriptor() ([]byte, []int) {
-	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{4}
+	return file_audio_tools_v1_stt_stt_proto_rawDescGZIP(), []int{5}
 }
 
 type TranscribeRequest struct {
@@ -923,19 +975,21 @@ func (*GetSupportedFormatsRequest) Descriptor() ([]byte, []int) {
 // GetSupportedFormatsResponse describes the STT ingress capability matrix.
 type GetSupportedFormatsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Input codecs the API accepts as a `format`/`input_format` hint. Batch
-	// transcription always decodes these (Whisper has its own decoder); live
-	// streaming of non-PCM additionally requires ffmpeg_available=true.
+	// Input codec identifiers recognized by the API. Actual support depends on
+	// the chosen route and its available decoders.
 	AcceptedFormats []common.AudioFormat `protobuf:"varint,1,rep,packed,name=accepted_formats,json=acceptedFormats,proto3,enum=vrooli.audio_tools.v1.common.AudioFormat" json:"accepted_formats,omitempty"`
-	// True when the local ffmpeg decode backend is present. When false, live
-	// streaming of a non-PCM codec degrades to buffered whole-file decode.
+	// True when Audio Tools can decode containers to canonical PCM with FFmpeg.
 	FfmpegAvailable bool `protobuf:"varint,2,opt,name=ffmpeg_available,json=ffmpegAvailable,proto3" json:"ffmpeg_available,omitempty"`
 	// The fixed canonical internal representation Whisper + VAD consume. Not
 	// caller-tunable; reported so clients know the PCM fast-path target.
 	CanonicalSampleRateHz int32 `protobuf:"varint,3,opt,name=canonical_sample_rate_hz,json=canonicalSampleRateHz,proto3" json:"canonical_sample_rate_hz,omitempty"`
 	CanonicalChannels     int32 `protobuf:"varint,4,opt,name=canonical_channels,json=canonicalChannels,proto3" json:"canonical_channels,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// Formats the packaged local whisper.cpp batch adapter can ingest with the
+	// present decoder tooling. Provider readiness and optional preprocessing
+	// (such as speaker isolation) are evaluated separately.
+	LocalWhisperBatchFormats []common.AudioFormat `protobuf:"varint,5,rep,packed,name=local_whisper_batch_formats,json=localWhisperBatchFormats,proto3,enum=vrooli.audio_tools.v1.common.AudioFormat" json:"local_whisper_batch_formats,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *GetSupportedFormatsResponse) Reset() {
@@ -994,6 +1048,13 @@ func (x *GetSupportedFormatsResponse) GetCanonicalChannels() int32 {
 		return x.CanonicalChannels
 	}
 	return 0
+}
+
+func (x *GetSupportedFormatsResponse) GetLocalWhisperBatchFormats() []common.AudioFormat {
+	if x != nil {
+		return x.LocalWhisperBatchFormats
+	}
+	return nil
 }
 
 type ListEnginesRequest struct {
@@ -2421,15 +2482,16 @@ func (x *SpeakerProfileClip) GetEmbeddingDim() int32 {
 }
 
 type SpeakerResourceInfo struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Backend       string                 `protobuf:"bytes,1,opt,name=backend,proto3" json:"backend,omitempty"`
-	Model         string                 `protobuf:"bytes,2,opt,name=model,proto3" json:"model,omitempty"`
-	Device        string                 `protobuf:"bytes,3,opt,name=device,proto3" json:"device,omitempty"`
-	SampleRate    int32                  `protobuf:"varint,4,opt,name=sample_rate,json=sampleRate,proto3" json:"sample_rate,omitempty"`
-	Version       string                 `protobuf:"bytes,5,opt,name=version,proto3" json:"version,omitempty"`
-	EmbeddingDim  int32                  `protobuf:"varint,6,opt,name=embedding_dim,json=embeddingDim,proto3" json:"embedding_dim,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Backend         string                 `protobuf:"bytes,1,opt,name=backend,proto3" json:"backend,omitempty"`
+	Model           string                 `protobuf:"bytes,2,opt,name=model,proto3" json:"model,omitempty"`
+	Device          string                 `protobuf:"bytes,3,opt,name=device,proto3" json:"device,omitempty"`
+	SampleRate      int32                  `protobuf:"varint,4,opt,name=sample_rate,json=sampleRate,proto3" json:"sample_rate,omitempty"`
+	Version         string                 `protobuf:"bytes,5,opt,name=version,proto3" json:"version,omitempty"`
+	EmbeddingDim    int32                  `protobuf:"varint,6,opt,name=embedding_dim,json=embeddingDim,proto3" json:"embedding_dim,omitempty"`
+	ExtractionModel string                 `protobuf:"bytes,7,opt,name=extraction_model,json=extractionModel,proto3" json:"extraction_model,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *SpeakerResourceInfo) Reset() {
@@ -2504,20 +2566,28 @@ func (x *SpeakerResourceInfo) GetEmbeddingDim() int32 {
 	return 0
 }
 
+func (x *SpeakerResourceInfo) GetExtractionModel() string {
+	if x != nil {
+		return x.ExtractionModel
+	}
+	return ""
+}
+
 type SpeakerStatus struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	Config            *SpeakerConfig         `protobuf:"bytes,1,opt,name=config,proto3" json:"config,omitempty"`
-	Capability        string                 `protobuf:"bytes,2,opt,name=capability,proto3" json:"capability,omitempty"`
-	CapabilityLabel   string                 `protobuf:"bytes,3,opt,name=capability_label,json=capabilityLabel,proto3" json:"capability_label,omitempty"`
-	ResourceReady     bool                   `protobuf:"varint,4,opt,name=resource_ready,json=resourceReady,proto3" json:"resource_ready,omitempty"`
-	ProfileConfigured bool                   `protobuf:"varint,5,opt,name=profile_configured,json=profileConfigured,proto3" json:"profile_configured,omitempty"`
-	ProfileExists     bool                   `protobuf:"varint,6,opt,name=profile_exists,json=profileExists,proto3" json:"profile_exists,omitempty"`
-	ProfileCount      int32                  `protobuf:"varint,7,opt,name=profile_count,json=profileCount,proto3" json:"profile_count,omitempty"`
-	Profiles          []*SpeakerProfile      `protobuf:"bytes,8,rep,name=profiles,proto3" json:"profiles,omitempty"`
-	Info              *SpeakerResourceInfo   `protobuf:"bytes,9,opt,name=info,proto3" json:"info,omitempty"`
-	CheckedAt         *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=checked_at,json=checkedAt,proto3" json:"checked_at,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state                  protoimpl.MessageState        `protogen:"open.v1"`
+	Config                 *SpeakerConfig                `protobuf:"bytes,1,opt,name=config,proto3" json:"config,omitempty"`
+	Capability             string                        `protobuf:"bytes,2,opt,name=capability,proto3" json:"capability,omitempty"`
+	CapabilityLabel        string                        `protobuf:"bytes,3,opt,name=capability_label,json=capabilityLabel,proto3" json:"capability_label,omitempty"`
+	ResourceReady          bool                          `protobuf:"varint,4,opt,name=resource_ready,json=resourceReady,proto3" json:"resource_ready,omitempty"`
+	ProfileConfigured      bool                          `protobuf:"varint,5,opt,name=profile_configured,json=profileConfigured,proto3" json:"profile_configured,omitempty"`
+	ProfileExists          bool                          `protobuf:"varint,6,opt,name=profile_exists,json=profileExists,proto3" json:"profile_exists,omitempty"`
+	ProfileCount           int32                         `protobuf:"varint,7,opt,name=profile_count,json=profileCount,proto3" json:"profile_count,omitempty"`
+	Profiles               []*SpeakerProfile             `protobuf:"bytes,8,rep,name=profiles,proto3" json:"profiles,omitempty"`
+	Info                   *SpeakerResourceInfo          `protobuf:"bytes,9,opt,name=info,proto3" json:"info,omitempty"`
+	CheckedAt              *timestamppb.Timestamp        `protobuf:"bytes,10,opt,name=checked_at,json=checkedAt,proto3" json:"checked_at,omitempty"`
+	ExtractionAvailability SpeakerExtractionAvailability `protobuf:"varint,11,opt,name=extraction_availability,json=extractionAvailability,proto3,enum=vrooli.audio_tools.v1.stt.SpeakerExtractionAvailability" json:"extraction_availability,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *SpeakerStatus) Reset() {
@@ -2618,6 +2688,13 @@ func (x *SpeakerStatus) GetCheckedAt() *timestamppb.Timestamp {
 		return x.CheckedAt
 	}
 	return nil
+}
+
+func (x *SpeakerStatus) GetExtractionAvailability() SpeakerExtractionAvailability {
+	if x != nil {
+		return x.ExtractionAvailability
+	}
+	return SpeakerExtractionAvailability_SPEAKER_EXTRACTION_AVAILABILITY_UNSPECIFIED
 }
 
 type GetSpeakerStatusRequest struct {
@@ -4449,8 +4526,11 @@ func (x *StreamSegment) GetSpeakerPolicy() string {
 }
 
 type StreamPartial struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Text          string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Text  string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	// Text covers only the active recognizer segment. The next accepted
+	// finalized segment retires this preview.
+	SegmentLocal  bool `protobuf:"varint,2,opt,name=segment_local,json=segmentLocal,proto3" json:"segment_local,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4490,6 +4570,13 @@ func (x *StreamPartial) GetText() string {
 		return x.Text
 	}
 	return ""
+}
+
+func (x *StreamPartial) GetSegmentLocal() bool {
+	if x != nil {
+		return x.SegmentLocal
+	}
+	return false
 }
 
 type StreamWakeWord struct {
@@ -4932,12 +5019,13 @@ const file_audio_tools_v1_stt_stt_proto_rawDesc = "" +
 	"\x16GetStreamConfigRequest\"Z\n" +
 	"\x17GetStreamConfigResponse\x12?\n" +
 	"\x06config\x18\x01 \x01(\v2'.vrooli.audio_tools.v1.stt.StreamConfigR\x06config\"\x1c\n" +
-	"\x1aGetSupportedFormatsRequest\"\x86\x02\n" +
+	"\x1aGetSupportedFormatsRequest\"\xf0\x02\n" +
 	"\x1bGetSupportedFormatsResponse\x12T\n" +
 	"\x10accepted_formats\x18\x01 \x03(\x0e2).vrooli.audio_tools.v1.common.AudioFormatR\x0facceptedFormats\x12)\n" +
 	"\x10ffmpeg_available\x18\x02 \x01(\bR\x0fffmpegAvailable\x127\n" +
 	"\x18canonical_sample_rate_hz\x18\x03 \x01(\x05R\x15canonicalSampleRateHz\x12-\n" +
-	"\x12canonical_channels\x18\x04 \x01(\x05R\x11canonicalChannels\"\x14\n" +
+	"\x12canonical_channels\x18\x04 \x01(\x05R\x11canonicalChannels\x12h\n" +
+	"\x1blocal_whisper_batch_formats\x18\x05 \x03(\x0e2).vrooli.audio_tools.v1.common.AudioFormatR\x18localWhisperBatchFormats\"\x14\n" +
 	"\x12ListEnginesRequest\"\xeb\x01\n" +
 	"\n" +
 	"EngineInfo\x12\x0e\n" +
@@ -5040,7 +5128,7 @@ const file_audio_tools_v1_stt_stt_proto_rawDesc = "" +
 	"\raudio_seconds\x18\x04 \x01(\x01R\faudioSeconds\x129\n" +
 	"\n" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12#\n" +
-	"\rembedding_dim\x18\x06 \x01(\x05R\fembeddingDim\"\xbd\x01\n" +
+	"\rembedding_dim\x18\x06 \x01(\x05R\fembeddingDim\"\xe8\x01\n" +
 	"\x13SpeakerResourceInfo\x12\x18\n" +
 	"\abackend\x18\x01 \x01(\tR\abackend\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12\x16\n" +
@@ -5048,7 +5136,8 @@ const file_audio_tools_v1_stt_stt_proto_rawDesc = "" +
 	"\vsample_rate\x18\x04 \x01(\x05R\n" +
 	"sampleRate\x12\x18\n" +
 	"\aversion\x18\x05 \x01(\tR\aversion\x12#\n" +
-	"\rembedding_dim\x18\x06 \x01(\x05R\fembeddingDim\"\x84\x04\n" +
+	"\rembedding_dim\x18\x06 \x01(\x05R\fembeddingDim\x12)\n" +
+	"\x10extraction_model\x18\a \x01(\tR\x0fextractionModel\"\xf7\x04\n" +
 	"\rSpeakerStatus\x12@\n" +
 	"\x06config\x18\x01 \x01(\v2(.vrooli.audio_tools.v1.stt.SpeakerConfigR\x06config\x12\x1e\n" +
 	"\n" +
@@ -5063,7 +5152,8 @@ const file_audio_tools_v1_stt_stt_proto_rawDesc = "" +
 	"\x04info\x18\t \x01(\v2..vrooli.audio_tools.v1.stt.SpeakerResourceInfoR\x04info\x129\n" +
 	"\n" +
 	"checked_at\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\"\x19\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\x12q\n" +
+	"\x17extraction_availability\x18\v \x01(\x0e28.vrooli.audio_tools.v1.stt.SpeakerExtractionAvailabilityR\x16extractionAvailability\"\x19\n" +
 	"\x17GetSpeakerStatusRequest\"\\\n" +
 	"\x18GetSpeakerStatusResponse\x12@\n" +
 	"\x06status\x18\x01 \x01(\v2(.vrooli.audio_tools.v1.stt.SpeakerStatusR\x06status\"\x1c\n" +
@@ -5219,9 +5309,10 @@ const file_audio_tools_v1_stt_stt_proto_rawDesc = "" +
 	"\n" +
 	"end_sample\x18\v \x01(\x03R\tendSample\x12+\n" +
 	"\x11alignment_quality\x18\f \x01(\tR\x10alignmentQuality\x12%\n" +
-	"\x0espeaker_policy\x18\r \x01(\tR\rspeakerPolicy\"#\n" +
+	"\x0espeaker_policy\x18\r \x01(\tR\rspeakerPolicy\"H\n" +
 	"\rStreamPartial\x12\x12\n" +
-	"\x04text\x18\x01 \x01(\tR\x04text\"C\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\x12#\n" +
+	"\rsegment_local\x18\x02 \x01(\bR\fsegmentLocal\"C\n" +
 	"\x0eStreamWakeWord\x12\x14\n" +
 	"\x05score\x18\x01 \x01(\x01R\x05score\x12\x1b\n" +
 	"\tsample_id\x18\x02 \x01(\tR\bsampleId\"\x89\x01\n" +
@@ -5271,7 +5362,12 @@ const file_audio_tools_v1_stt_stt_proto_rawDesc = "" +
 	"\x18STRATEGY_PREFERENCE_AUTO\x10\x01\x12\x1b\n" +
 	"\x17STRATEGY_PREFERENCE_VAD\x10\x02\x12\x1f\n" +
 	"\x1bSTRATEGY_PREFERENCE_OVERLAP\x10\x03\x12#\n" +
-	"\x1fSTRATEGY_PREFERENCE_PASSTHROUGH\x10\x04*\x83\x01\n" +
+	"\x1fSTRATEGY_PREFERENCE_PASSTHROUGH\x10\x04*\xe1\x01\n" +
+	"\x1dSpeakerExtractionAvailability\x12/\n" +
+	"+SPEAKER_EXTRACTION_AVAILABILITY_UNSPECIFIED\x10\x00\x12-\n" +
+	")SPEAKER_EXTRACTION_AVAILABILITY_AVAILABLE\x10\x01\x12/\n" +
+	"+SPEAKER_EXTRACTION_AVAILABILITY_UNSUPPORTED\x10\x02\x12/\n" +
+	"+SPEAKER_EXTRACTION_AVAILABILITY_UNAVAILABLE\x10\x03*\x83\x01\n" +
 	"\x13StreamDeliveryClass\x12%\n" +
 	"!STREAM_DELIVERY_CLASS_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eSTREAM_DELIVERY_CLASS_PROGRESS\x10\x01\x12!\n" +
@@ -5296,161 +5392,164 @@ func file_audio_tools_v1_stt_stt_proto_rawDescGZIP() []byte {
 	return file_audio_tools_v1_stt_stt_proto_rawDescData
 }
 
-var file_audio_tools_v1_stt_stt_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_audio_tools_v1_stt_stt_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
 var file_audio_tools_v1_stt_stt_proto_msgTypes = make([]protoimpl.MessageInfo, 66)
 var file_audio_tools_v1_stt_stt_proto_goTypes = []any{
 	(SpeakerMode)(0),                           // 0: vrooli.audio_tools.v1.stt.SpeakerMode
 	(RejectBehavior)(0),                        // 1: vrooli.audio_tools.v1.stt.RejectBehavior
 	(StreamingMode)(0),                         // 2: vrooli.audio_tools.v1.stt.StreamingMode
 	(StrategyPreference)(0),                    // 3: vrooli.audio_tools.v1.stt.StrategyPreference
-	(StreamDeliveryClass)(0),                   // 4: vrooli.audio_tools.v1.stt.StreamDeliveryClass
-	(*TranscribeRequest)(nil),                  // 5: vrooli.audio_tools.v1.stt.TranscribeRequest
-	(*TranscribeResponse)(nil),                 // 6: vrooli.audio_tools.v1.stt.TranscribeResponse
-	(*WordTimestamp)(nil),                      // 7: vrooli.audio_tools.v1.stt.WordTimestamp
-	(*StreamConfig)(nil),                       // 8: vrooli.audio_tools.v1.stt.StreamConfig
-	(*GetStreamConfigRequest)(nil),             // 9: vrooli.audio_tools.v1.stt.GetStreamConfigRequest
-	(*GetStreamConfigResponse)(nil),            // 10: vrooli.audio_tools.v1.stt.GetStreamConfigResponse
-	(*GetSupportedFormatsRequest)(nil),         // 11: vrooli.audio_tools.v1.stt.GetSupportedFormatsRequest
-	(*GetSupportedFormatsResponse)(nil),        // 12: vrooli.audio_tools.v1.stt.GetSupportedFormatsResponse
-	(*ListEnginesRequest)(nil),                 // 13: vrooli.audio_tools.v1.stt.ListEnginesRequest
-	(*EngineInfo)(nil),                         // 14: vrooli.audio_tools.v1.stt.EngineInfo
-	(*ListEnginesResponse)(nil),                // 15: vrooli.audio_tools.v1.stt.ListEnginesResponse
-	(*GetEngineSwitchImpactRequest)(nil),       // 16: vrooli.audio_tools.v1.stt.GetEngineSwitchImpactRequest
-	(*ScenarioResourceConsumer)(nil),           // 17: vrooli.audio_tools.v1.stt.ScenarioResourceConsumer
-	(*GetEngineSwitchImpactResponse)(nil),      // 18: vrooli.audio_tools.v1.stt.GetEngineSwitchImpactResponse
-	(*UpdateStreamConfigRequest)(nil),          // 19: vrooli.audio_tools.v1.stt.UpdateStreamConfigRequest
-	(*UpdateStreamConfigResponse)(nil),         // 20: vrooli.audio_tools.v1.stt.UpdateStreamConfigResponse
-	(*WakeWordSample)(nil),                     // 21: vrooli.audio_tools.v1.stt.WakeWordSample
-	(*WakeWordTemplate)(nil),                   // 22: vrooli.audio_tools.v1.stt.WakeWordTemplate
-	(*WakeWordConfig)(nil),                     // 23: vrooli.audio_tools.v1.stt.WakeWordConfig
-	(*GetWakeWordConfigRequest)(nil),           // 24: vrooli.audio_tools.v1.stt.GetWakeWordConfigRequest
-	(*GetWakeWordConfigResponse)(nil),          // 25: vrooli.audio_tools.v1.stt.GetWakeWordConfigResponse
-	(*UpdateWakeWordTemplateRequest)(nil),      // 26: vrooli.audio_tools.v1.stt.UpdateWakeWordTemplateRequest
-	(*UpdateWakeWordTemplateResponse)(nil),     // 27: vrooli.audio_tools.v1.stt.UpdateWakeWordTemplateResponse
-	(*DeleteWakeWordTemplateRequest)(nil),      // 28: vrooli.audio_tools.v1.stt.DeleteWakeWordTemplateRequest
-	(*DeleteWakeWordTemplateResponse)(nil),     // 29: vrooli.audio_tools.v1.stt.DeleteWakeWordTemplateResponse
-	(*SpeakerConfig)(nil),                      // 30: vrooli.audio_tools.v1.stt.SpeakerConfig
-	(*GetSpeakerConfigRequest)(nil),            // 31: vrooli.audio_tools.v1.stt.GetSpeakerConfigRequest
-	(*GetSpeakerConfigResponse)(nil),           // 32: vrooli.audio_tools.v1.stt.GetSpeakerConfigResponse
-	(*UpdateSpeakerConfigRequest)(nil),         // 33: vrooli.audio_tools.v1.stt.UpdateSpeakerConfigRequest
-	(*UpdateSpeakerConfigResponse)(nil),        // 34: vrooli.audio_tools.v1.stt.UpdateSpeakerConfigResponse
-	(*SpeakerProfile)(nil),                     // 35: vrooli.audio_tools.v1.stt.SpeakerProfile
-	(*SpeakerProfileClip)(nil),                 // 36: vrooli.audio_tools.v1.stt.SpeakerProfileClip
-	(*SpeakerResourceInfo)(nil),                // 37: vrooli.audio_tools.v1.stt.SpeakerResourceInfo
-	(*SpeakerStatus)(nil),                      // 38: vrooli.audio_tools.v1.stt.SpeakerStatus
-	(*GetSpeakerStatusRequest)(nil),            // 39: vrooli.audio_tools.v1.stt.GetSpeakerStatusRequest
-	(*GetSpeakerStatusResponse)(nil),           // 40: vrooli.audio_tools.v1.stt.GetSpeakerStatusResponse
-	(*ListSpeakerProfilesRequest)(nil),         // 41: vrooli.audio_tools.v1.stt.ListSpeakerProfilesRequest
-	(*ListSpeakerProfilesResponse)(nil),        // 42: vrooli.audio_tools.v1.stt.ListSpeakerProfilesResponse
-	(*SpeakerEnrollment)(nil),                  // 43: vrooli.audio_tools.v1.stt.SpeakerEnrollment
-	(*EnrollSpeakerProfileRequest)(nil),        // 44: vrooli.audio_tools.v1.stt.EnrollSpeakerProfileRequest
-	(*EnrollSpeakerProfileResponse)(nil),       // 45: vrooli.audio_tools.v1.stt.EnrollSpeakerProfileResponse
-	(*ClearSpeakerProfileBindingRequest)(nil),  // 46: vrooli.audio_tools.v1.stt.ClearSpeakerProfileBindingRequest
-	(*ClearSpeakerProfileBindingResponse)(nil), // 47: vrooli.audio_tools.v1.stt.ClearSpeakerProfileBindingResponse
-	(*UnbindSpeakerProfileRequest)(nil),        // 48: vrooli.audio_tools.v1.stt.UnbindSpeakerProfileRequest
-	(*UnbindSpeakerProfileResponse)(nil),       // 49: vrooli.audio_tools.v1.stt.UnbindSpeakerProfileResponse
-	(*DeleteSpeakerProfileRequest)(nil),        // 50: vrooli.audio_tools.v1.stt.DeleteSpeakerProfileRequest
-	(*DeleteSpeakerProfileResponse)(nil),       // 51: vrooli.audio_tools.v1.stt.DeleteSpeakerProfileResponse
-	(*ListSpeakerProfileClipsRequest)(nil),     // 52: vrooli.audio_tools.v1.stt.ListSpeakerProfileClipsRequest
-	(*ListSpeakerProfileClipsResponse)(nil),    // 53: vrooli.audio_tools.v1.stt.ListSpeakerProfileClipsResponse
-	(*DeleteSpeakerProfileClipRequest)(nil),    // 54: vrooli.audio_tools.v1.stt.DeleteSpeakerProfileClipRequest
-	(*DeleteSpeakerProfileClipResponse)(nil),   // 55: vrooli.audio_tools.v1.stt.DeleteSpeakerProfileClipResponse
-	(*TranscribeStreamRequest)(nil),            // 56: vrooli.audio_tools.v1.stt.TranscribeStreamRequest
-	(*StreamStart)(nil),                        // 57: vrooli.audio_tools.v1.stt.StreamStart
-	(*StreamAudioChunk)(nil),                   // 58: vrooli.audio_tools.v1.stt.StreamAudioChunk
-	(*StreamEnd)(nil),                          // 59: vrooli.audio_tools.v1.stt.StreamEnd
-	(*TranscribeStreamEvent)(nil),              // 60: vrooli.audio_tools.v1.stt.TranscribeStreamEvent
-	(*StreamAcknowledgement)(nil),              // 61: vrooli.audio_tools.v1.stt.StreamAcknowledgement
-	(*StreamSessionStatus)(nil),                // 62: vrooli.audio_tools.v1.stt.StreamSessionStatus
-	(*StreamSegment)(nil),                      // 63: vrooli.audio_tools.v1.stt.StreamSegment
-	(*StreamPartial)(nil),                      // 64: vrooli.audio_tools.v1.stt.StreamPartial
-	(*StreamWakeWord)(nil),                     // 65: vrooli.audio_tools.v1.stt.StreamWakeWord
-	(*StreamSpeakerRejection)(nil),             // 66: vrooli.audio_tools.v1.stt.StreamSpeakerRejection
-	(*StreamError)(nil),                        // 67: vrooli.audio_tools.v1.stt.StreamError
-	(*StreamVadState)(nil),                     // 68: vrooli.audio_tools.v1.stt.StreamVadState
-	(*StreamDone)(nil),                         // 69: vrooli.audio_tools.v1.stt.StreamDone
-	nil,                                        // 70: vrooli.audio_tools.v1.stt.TranscribeResponse.PolicyDetailsEntry
-	(common.AudioFormat)(0),                    // 71: vrooli.audio_tools.v1.common.AudioFormat
-	(common.ProviderTier)(0),                   // 72: vrooli.audio_tools.v1.common.ProviderTier
-	(*fieldmaskpb.FieldMask)(nil),              // 73: google.protobuf.FieldMask
-	(*timestamppb.Timestamp)(nil),              // 74: google.protobuf.Timestamp
+	(SpeakerExtractionAvailability)(0),         // 4: vrooli.audio_tools.v1.stt.SpeakerExtractionAvailability
+	(StreamDeliveryClass)(0),                   // 5: vrooli.audio_tools.v1.stt.StreamDeliveryClass
+	(*TranscribeRequest)(nil),                  // 6: vrooli.audio_tools.v1.stt.TranscribeRequest
+	(*TranscribeResponse)(nil),                 // 7: vrooli.audio_tools.v1.stt.TranscribeResponse
+	(*WordTimestamp)(nil),                      // 8: vrooli.audio_tools.v1.stt.WordTimestamp
+	(*StreamConfig)(nil),                       // 9: vrooli.audio_tools.v1.stt.StreamConfig
+	(*GetStreamConfigRequest)(nil),             // 10: vrooli.audio_tools.v1.stt.GetStreamConfigRequest
+	(*GetStreamConfigResponse)(nil),            // 11: vrooli.audio_tools.v1.stt.GetStreamConfigResponse
+	(*GetSupportedFormatsRequest)(nil),         // 12: vrooli.audio_tools.v1.stt.GetSupportedFormatsRequest
+	(*GetSupportedFormatsResponse)(nil),        // 13: vrooli.audio_tools.v1.stt.GetSupportedFormatsResponse
+	(*ListEnginesRequest)(nil),                 // 14: vrooli.audio_tools.v1.stt.ListEnginesRequest
+	(*EngineInfo)(nil),                         // 15: vrooli.audio_tools.v1.stt.EngineInfo
+	(*ListEnginesResponse)(nil),                // 16: vrooli.audio_tools.v1.stt.ListEnginesResponse
+	(*GetEngineSwitchImpactRequest)(nil),       // 17: vrooli.audio_tools.v1.stt.GetEngineSwitchImpactRequest
+	(*ScenarioResourceConsumer)(nil),           // 18: vrooli.audio_tools.v1.stt.ScenarioResourceConsumer
+	(*GetEngineSwitchImpactResponse)(nil),      // 19: vrooli.audio_tools.v1.stt.GetEngineSwitchImpactResponse
+	(*UpdateStreamConfigRequest)(nil),          // 20: vrooli.audio_tools.v1.stt.UpdateStreamConfigRequest
+	(*UpdateStreamConfigResponse)(nil),         // 21: vrooli.audio_tools.v1.stt.UpdateStreamConfigResponse
+	(*WakeWordSample)(nil),                     // 22: vrooli.audio_tools.v1.stt.WakeWordSample
+	(*WakeWordTemplate)(nil),                   // 23: vrooli.audio_tools.v1.stt.WakeWordTemplate
+	(*WakeWordConfig)(nil),                     // 24: vrooli.audio_tools.v1.stt.WakeWordConfig
+	(*GetWakeWordConfigRequest)(nil),           // 25: vrooli.audio_tools.v1.stt.GetWakeWordConfigRequest
+	(*GetWakeWordConfigResponse)(nil),          // 26: vrooli.audio_tools.v1.stt.GetWakeWordConfigResponse
+	(*UpdateWakeWordTemplateRequest)(nil),      // 27: vrooli.audio_tools.v1.stt.UpdateWakeWordTemplateRequest
+	(*UpdateWakeWordTemplateResponse)(nil),     // 28: vrooli.audio_tools.v1.stt.UpdateWakeWordTemplateResponse
+	(*DeleteWakeWordTemplateRequest)(nil),      // 29: vrooli.audio_tools.v1.stt.DeleteWakeWordTemplateRequest
+	(*DeleteWakeWordTemplateResponse)(nil),     // 30: vrooli.audio_tools.v1.stt.DeleteWakeWordTemplateResponse
+	(*SpeakerConfig)(nil),                      // 31: vrooli.audio_tools.v1.stt.SpeakerConfig
+	(*GetSpeakerConfigRequest)(nil),            // 32: vrooli.audio_tools.v1.stt.GetSpeakerConfigRequest
+	(*GetSpeakerConfigResponse)(nil),           // 33: vrooli.audio_tools.v1.stt.GetSpeakerConfigResponse
+	(*UpdateSpeakerConfigRequest)(nil),         // 34: vrooli.audio_tools.v1.stt.UpdateSpeakerConfigRequest
+	(*UpdateSpeakerConfigResponse)(nil),        // 35: vrooli.audio_tools.v1.stt.UpdateSpeakerConfigResponse
+	(*SpeakerProfile)(nil),                     // 36: vrooli.audio_tools.v1.stt.SpeakerProfile
+	(*SpeakerProfileClip)(nil),                 // 37: vrooli.audio_tools.v1.stt.SpeakerProfileClip
+	(*SpeakerResourceInfo)(nil),                // 38: vrooli.audio_tools.v1.stt.SpeakerResourceInfo
+	(*SpeakerStatus)(nil),                      // 39: vrooli.audio_tools.v1.stt.SpeakerStatus
+	(*GetSpeakerStatusRequest)(nil),            // 40: vrooli.audio_tools.v1.stt.GetSpeakerStatusRequest
+	(*GetSpeakerStatusResponse)(nil),           // 41: vrooli.audio_tools.v1.stt.GetSpeakerStatusResponse
+	(*ListSpeakerProfilesRequest)(nil),         // 42: vrooli.audio_tools.v1.stt.ListSpeakerProfilesRequest
+	(*ListSpeakerProfilesResponse)(nil),        // 43: vrooli.audio_tools.v1.stt.ListSpeakerProfilesResponse
+	(*SpeakerEnrollment)(nil),                  // 44: vrooli.audio_tools.v1.stt.SpeakerEnrollment
+	(*EnrollSpeakerProfileRequest)(nil),        // 45: vrooli.audio_tools.v1.stt.EnrollSpeakerProfileRequest
+	(*EnrollSpeakerProfileResponse)(nil),       // 46: vrooli.audio_tools.v1.stt.EnrollSpeakerProfileResponse
+	(*ClearSpeakerProfileBindingRequest)(nil),  // 47: vrooli.audio_tools.v1.stt.ClearSpeakerProfileBindingRequest
+	(*ClearSpeakerProfileBindingResponse)(nil), // 48: vrooli.audio_tools.v1.stt.ClearSpeakerProfileBindingResponse
+	(*UnbindSpeakerProfileRequest)(nil),        // 49: vrooli.audio_tools.v1.stt.UnbindSpeakerProfileRequest
+	(*UnbindSpeakerProfileResponse)(nil),       // 50: vrooli.audio_tools.v1.stt.UnbindSpeakerProfileResponse
+	(*DeleteSpeakerProfileRequest)(nil),        // 51: vrooli.audio_tools.v1.stt.DeleteSpeakerProfileRequest
+	(*DeleteSpeakerProfileResponse)(nil),       // 52: vrooli.audio_tools.v1.stt.DeleteSpeakerProfileResponse
+	(*ListSpeakerProfileClipsRequest)(nil),     // 53: vrooli.audio_tools.v1.stt.ListSpeakerProfileClipsRequest
+	(*ListSpeakerProfileClipsResponse)(nil),    // 54: vrooli.audio_tools.v1.stt.ListSpeakerProfileClipsResponse
+	(*DeleteSpeakerProfileClipRequest)(nil),    // 55: vrooli.audio_tools.v1.stt.DeleteSpeakerProfileClipRequest
+	(*DeleteSpeakerProfileClipResponse)(nil),   // 56: vrooli.audio_tools.v1.stt.DeleteSpeakerProfileClipResponse
+	(*TranscribeStreamRequest)(nil),            // 57: vrooli.audio_tools.v1.stt.TranscribeStreamRequest
+	(*StreamStart)(nil),                        // 58: vrooli.audio_tools.v1.stt.StreamStart
+	(*StreamAudioChunk)(nil),                   // 59: vrooli.audio_tools.v1.stt.StreamAudioChunk
+	(*StreamEnd)(nil),                          // 60: vrooli.audio_tools.v1.stt.StreamEnd
+	(*TranscribeStreamEvent)(nil),              // 61: vrooli.audio_tools.v1.stt.TranscribeStreamEvent
+	(*StreamAcknowledgement)(nil),              // 62: vrooli.audio_tools.v1.stt.StreamAcknowledgement
+	(*StreamSessionStatus)(nil),                // 63: vrooli.audio_tools.v1.stt.StreamSessionStatus
+	(*StreamSegment)(nil),                      // 64: vrooli.audio_tools.v1.stt.StreamSegment
+	(*StreamPartial)(nil),                      // 65: vrooli.audio_tools.v1.stt.StreamPartial
+	(*StreamWakeWord)(nil),                     // 66: vrooli.audio_tools.v1.stt.StreamWakeWord
+	(*StreamSpeakerRejection)(nil),             // 67: vrooli.audio_tools.v1.stt.StreamSpeakerRejection
+	(*StreamError)(nil),                        // 68: vrooli.audio_tools.v1.stt.StreamError
+	(*StreamVadState)(nil),                     // 69: vrooli.audio_tools.v1.stt.StreamVadState
+	(*StreamDone)(nil),                         // 70: vrooli.audio_tools.v1.stt.StreamDone
+	nil,                                        // 71: vrooli.audio_tools.v1.stt.TranscribeResponse.PolicyDetailsEntry
+	(common.AudioFormat)(0),                    // 72: vrooli.audio_tools.v1.common.AudioFormat
+	(common.ProviderTier)(0),                   // 73: vrooli.audio_tools.v1.common.ProviderTier
+	(*fieldmaskpb.FieldMask)(nil),              // 74: google.protobuf.FieldMask
+	(*timestamppb.Timestamp)(nil),              // 75: google.protobuf.Timestamp
 }
 var file_audio_tools_v1_stt_stt_proto_depIdxs = []int32{
-	71, // 0: vrooli.audio_tools.v1.stt.TranscribeRequest.format:type_name -> vrooli.audio_tools.v1.common.AudioFormat
-	72, // 1: vrooli.audio_tools.v1.stt.TranscribeResponse.provider_tier:type_name -> vrooli.audio_tools.v1.common.ProviderTier
-	70, // 2: vrooli.audio_tools.v1.stt.TranscribeResponse.policy_details:type_name -> vrooli.audio_tools.v1.stt.TranscribeResponse.PolicyDetailsEntry
-	7,  // 3: vrooli.audio_tools.v1.stt.TranscribeResponse.word_timestamps:type_name -> vrooli.audio_tools.v1.stt.WordTimestamp
+	72, // 0: vrooli.audio_tools.v1.stt.TranscribeRequest.format:type_name -> vrooli.audio_tools.v1.common.AudioFormat
+	73, // 1: vrooli.audio_tools.v1.stt.TranscribeResponse.provider_tier:type_name -> vrooli.audio_tools.v1.common.ProviderTier
+	71, // 2: vrooli.audio_tools.v1.stt.TranscribeResponse.policy_details:type_name -> vrooli.audio_tools.v1.stt.TranscribeResponse.PolicyDetailsEntry
+	8,  // 3: vrooli.audio_tools.v1.stt.TranscribeResponse.word_timestamps:type_name -> vrooli.audio_tools.v1.stt.WordTimestamp
 	2,  // 4: vrooli.audio_tools.v1.stt.StreamConfig.streaming_mode:type_name -> vrooli.audio_tools.v1.stt.StreamingMode
 	3,  // 5: vrooli.audio_tools.v1.stt.StreamConfig.strategy_preference:type_name -> vrooli.audio_tools.v1.stt.StrategyPreference
-	8,  // 6: vrooli.audio_tools.v1.stt.GetStreamConfigResponse.config:type_name -> vrooli.audio_tools.v1.stt.StreamConfig
-	71, // 7: vrooli.audio_tools.v1.stt.GetSupportedFormatsResponse.accepted_formats:type_name -> vrooli.audio_tools.v1.common.AudioFormat
-	14, // 8: vrooli.audio_tools.v1.stt.ListEnginesResponse.engines:type_name -> vrooli.audio_tools.v1.stt.EngineInfo
-	17, // 9: vrooli.audio_tools.v1.stt.GetEngineSwitchImpactResponse.consumers:type_name -> vrooli.audio_tools.v1.stt.ScenarioResourceConsumer
-	73, // 10: vrooli.audio_tools.v1.stt.UpdateStreamConfigRequest.update_mask:type_name -> google.protobuf.FieldMask
-	8,  // 11: vrooli.audio_tools.v1.stt.UpdateStreamConfigRequest.config:type_name -> vrooli.audio_tools.v1.stt.StreamConfig
-	8,  // 12: vrooli.audio_tools.v1.stt.UpdateStreamConfigResponse.config:type_name -> vrooli.audio_tools.v1.stt.StreamConfig
-	71, // 13: vrooli.audio_tools.v1.stt.WakeWordSample.format:type_name -> vrooli.audio_tools.v1.common.AudioFormat
-	21, // 14: vrooli.audio_tools.v1.stt.WakeWordTemplate.samples:type_name -> vrooli.audio_tools.v1.stt.WakeWordSample
-	74, // 15: vrooli.audio_tools.v1.stt.WakeWordTemplate.updated_at:type_name -> google.protobuf.Timestamp
-	22, // 16: vrooli.audio_tools.v1.stt.WakeWordConfig.template:type_name -> vrooli.audio_tools.v1.stt.WakeWordTemplate
-	23, // 17: vrooli.audio_tools.v1.stt.GetWakeWordConfigResponse.config:type_name -> vrooli.audio_tools.v1.stt.WakeWordConfig
-	22, // 18: vrooli.audio_tools.v1.stt.UpdateWakeWordTemplateRequest.template:type_name -> vrooli.audio_tools.v1.stt.WakeWordTemplate
-	23, // 19: vrooli.audio_tools.v1.stt.UpdateWakeWordTemplateResponse.config:type_name -> vrooli.audio_tools.v1.stt.WakeWordConfig
-	23, // 20: vrooli.audio_tools.v1.stt.DeleteWakeWordTemplateResponse.config:type_name -> vrooli.audio_tools.v1.stt.WakeWordConfig
-	0,  // 21: vrooli.audio_tools.v1.stt.SpeakerConfig.mode:type_name -> vrooli.audio_tools.v1.stt.SpeakerMode
-	1,  // 22: vrooli.audio_tools.v1.stt.SpeakerConfig.reject_behavior:type_name -> vrooli.audio_tools.v1.stt.RejectBehavior
-	30, // 23: vrooli.audio_tools.v1.stt.GetSpeakerConfigResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
-	73, // 24: vrooli.audio_tools.v1.stt.UpdateSpeakerConfigRequest.update_mask:type_name -> google.protobuf.FieldMask
-	30, // 25: vrooli.audio_tools.v1.stt.UpdateSpeakerConfigRequest.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
-	30, // 26: vrooli.audio_tools.v1.stt.UpdateSpeakerConfigResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
-	74, // 27: vrooli.audio_tools.v1.stt.SpeakerProfile.created_at:type_name -> google.protobuf.Timestamp
-	74, // 28: vrooli.audio_tools.v1.stt.SpeakerProfile.updated_at:type_name -> google.protobuf.Timestamp
-	74, // 29: vrooli.audio_tools.v1.stt.SpeakerProfileClip.created_at:type_name -> google.protobuf.Timestamp
-	30, // 30: vrooli.audio_tools.v1.stt.SpeakerStatus.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
-	35, // 31: vrooli.audio_tools.v1.stt.SpeakerStatus.profiles:type_name -> vrooli.audio_tools.v1.stt.SpeakerProfile
-	37, // 32: vrooli.audio_tools.v1.stt.SpeakerStatus.info:type_name -> vrooli.audio_tools.v1.stt.SpeakerResourceInfo
-	74, // 33: vrooli.audio_tools.v1.stt.SpeakerStatus.checked_at:type_name -> google.protobuf.Timestamp
-	38, // 34: vrooli.audio_tools.v1.stt.GetSpeakerStatusResponse.status:type_name -> vrooli.audio_tools.v1.stt.SpeakerStatus
-	35, // 35: vrooli.audio_tools.v1.stt.ListSpeakerProfilesResponse.profiles:type_name -> vrooli.audio_tools.v1.stt.SpeakerProfile
-	74, // 36: vrooli.audio_tools.v1.stt.SpeakerEnrollment.created_at:type_name -> google.protobuf.Timestamp
-	71, // 37: vrooli.audio_tools.v1.stt.EnrollSpeakerProfileRequest.format:type_name -> vrooli.audio_tools.v1.common.AudioFormat
-	43, // 38: vrooli.audio_tools.v1.stt.EnrollSpeakerProfileResponse.enrollment:type_name -> vrooli.audio_tools.v1.stt.SpeakerEnrollment
-	30, // 39: vrooli.audio_tools.v1.stt.EnrollSpeakerProfileResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
-	30, // 40: vrooli.audio_tools.v1.stt.ClearSpeakerProfileBindingResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
-	30, // 41: vrooli.audio_tools.v1.stt.UnbindSpeakerProfileResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
-	30, // 42: vrooli.audio_tools.v1.stt.DeleteSpeakerProfileResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
-	36, // 43: vrooli.audio_tools.v1.stt.ListSpeakerProfileClipsResponse.clips:type_name -> vrooli.audio_tools.v1.stt.SpeakerProfileClip
-	57, // 44: vrooli.audio_tools.v1.stt.TranscribeStreamRequest.start:type_name -> vrooli.audio_tools.v1.stt.StreamStart
-	58, // 45: vrooli.audio_tools.v1.stt.TranscribeStreamRequest.audio_chunk:type_name -> vrooli.audio_tools.v1.stt.StreamAudioChunk
-	59, // 46: vrooli.audio_tools.v1.stt.TranscribeStreamRequest.end:type_name -> vrooli.audio_tools.v1.stt.StreamEnd
-	8,  // 47: vrooli.audio_tools.v1.stt.StreamStart.config:type_name -> vrooli.audio_tools.v1.stt.StreamConfig
-	71, // 48: vrooli.audio_tools.v1.stt.StreamStart.input_format:type_name -> vrooli.audio_tools.v1.common.AudioFormat
-	63, // 49: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.segment:type_name -> vrooli.audio_tools.v1.stt.StreamSegment
-	64, // 50: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.partial:type_name -> vrooli.audio_tools.v1.stt.StreamPartial
-	65, // 51: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.wake_word:type_name -> vrooli.audio_tools.v1.stt.StreamWakeWord
-	66, // 52: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.speaker_rejection:type_name -> vrooli.audio_tools.v1.stt.StreamSpeakerRejection
-	67, // 53: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.error:type_name -> vrooli.audio_tools.v1.stt.StreamError
-	69, // 54: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.done:type_name -> vrooli.audio_tools.v1.stt.StreamDone
-	68, // 55: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.vad_state:type_name -> vrooli.audio_tools.v1.stt.StreamVadState
-	61, // 56: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.acknowledgement:type_name -> vrooli.audio_tools.v1.stt.StreamAcknowledgement
-	62, // 57: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.session_status:type_name -> vrooli.audio_tools.v1.stt.StreamSessionStatus
-	4,  // 58: vrooli.audio_tools.v1.stt.StreamAcknowledgement.delivery_class:type_name -> vrooli.audio_tools.v1.stt.StreamDeliveryClass
-	72, // 59: vrooli.audio_tools.v1.stt.StreamSessionStatus.provider_tier:type_name -> vrooli.audio_tools.v1.common.ProviderTier
-	72, // 60: vrooli.audio_tools.v1.stt.StreamSegment.provider_tier:type_name -> vrooli.audio_tools.v1.common.ProviderTier
-	72, // 61: vrooli.audio_tools.v1.stt.StreamDone.provider_tier:type_name -> vrooli.audio_tools.v1.common.ProviderTier
-	5,  // 62: vrooli.audio_tools.v1.stt.STTService.Transcribe:input_type -> vrooli.audio_tools.v1.stt.TranscribeRequest
-	56, // 63: vrooli.audio_tools.v1.stt.STTService.TranscribeStream:input_type -> vrooli.audio_tools.v1.stt.TranscribeStreamRequest
-	11, // 64: vrooli.audio_tools.v1.stt.STTService.GetSupportedFormats:input_type -> vrooli.audio_tools.v1.stt.GetSupportedFormatsRequest
-	13, // 65: vrooli.audio_tools.v1.stt.STTService.ListEngines:input_type -> vrooli.audio_tools.v1.stt.ListEnginesRequest
-	6,  // 66: vrooli.audio_tools.v1.stt.STTService.Transcribe:output_type -> vrooli.audio_tools.v1.stt.TranscribeResponse
-	60, // 67: vrooli.audio_tools.v1.stt.STTService.TranscribeStream:output_type -> vrooli.audio_tools.v1.stt.TranscribeStreamEvent
-	12, // 68: vrooli.audio_tools.v1.stt.STTService.GetSupportedFormats:output_type -> vrooli.audio_tools.v1.stt.GetSupportedFormatsResponse
-	15, // 69: vrooli.audio_tools.v1.stt.STTService.ListEngines:output_type -> vrooli.audio_tools.v1.stt.ListEnginesResponse
-	66, // [66:70] is the sub-list for method output_type
-	62, // [62:66] is the sub-list for method input_type
-	62, // [62:62] is the sub-list for extension type_name
-	62, // [62:62] is the sub-list for extension extendee
-	0,  // [0:62] is the sub-list for field type_name
+	9,  // 6: vrooli.audio_tools.v1.stt.GetStreamConfigResponse.config:type_name -> vrooli.audio_tools.v1.stt.StreamConfig
+	72, // 7: vrooli.audio_tools.v1.stt.GetSupportedFormatsResponse.accepted_formats:type_name -> vrooli.audio_tools.v1.common.AudioFormat
+	72, // 8: vrooli.audio_tools.v1.stt.GetSupportedFormatsResponse.local_whisper_batch_formats:type_name -> vrooli.audio_tools.v1.common.AudioFormat
+	15, // 9: vrooli.audio_tools.v1.stt.ListEnginesResponse.engines:type_name -> vrooli.audio_tools.v1.stt.EngineInfo
+	18, // 10: vrooli.audio_tools.v1.stt.GetEngineSwitchImpactResponse.consumers:type_name -> vrooli.audio_tools.v1.stt.ScenarioResourceConsumer
+	74, // 11: vrooli.audio_tools.v1.stt.UpdateStreamConfigRequest.update_mask:type_name -> google.protobuf.FieldMask
+	9,  // 12: vrooli.audio_tools.v1.stt.UpdateStreamConfigRequest.config:type_name -> vrooli.audio_tools.v1.stt.StreamConfig
+	9,  // 13: vrooli.audio_tools.v1.stt.UpdateStreamConfigResponse.config:type_name -> vrooli.audio_tools.v1.stt.StreamConfig
+	72, // 14: vrooli.audio_tools.v1.stt.WakeWordSample.format:type_name -> vrooli.audio_tools.v1.common.AudioFormat
+	22, // 15: vrooli.audio_tools.v1.stt.WakeWordTemplate.samples:type_name -> vrooli.audio_tools.v1.stt.WakeWordSample
+	75, // 16: vrooli.audio_tools.v1.stt.WakeWordTemplate.updated_at:type_name -> google.protobuf.Timestamp
+	23, // 17: vrooli.audio_tools.v1.stt.WakeWordConfig.template:type_name -> vrooli.audio_tools.v1.stt.WakeWordTemplate
+	24, // 18: vrooli.audio_tools.v1.stt.GetWakeWordConfigResponse.config:type_name -> vrooli.audio_tools.v1.stt.WakeWordConfig
+	23, // 19: vrooli.audio_tools.v1.stt.UpdateWakeWordTemplateRequest.template:type_name -> vrooli.audio_tools.v1.stt.WakeWordTemplate
+	24, // 20: vrooli.audio_tools.v1.stt.UpdateWakeWordTemplateResponse.config:type_name -> vrooli.audio_tools.v1.stt.WakeWordConfig
+	24, // 21: vrooli.audio_tools.v1.stt.DeleteWakeWordTemplateResponse.config:type_name -> vrooli.audio_tools.v1.stt.WakeWordConfig
+	0,  // 22: vrooli.audio_tools.v1.stt.SpeakerConfig.mode:type_name -> vrooli.audio_tools.v1.stt.SpeakerMode
+	1,  // 23: vrooli.audio_tools.v1.stt.SpeakerConfig.reject_behavior:type_name -> vrooli.audio_tools.v1.stt.RejectBehavior
+	31, // 24: vrooli.audio_tools.v1.stt.GetSpeakerConfigResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
+	74, // 25: vrooli.audio_tools.v1.stt.UpdateSpeakerConfigRequest.update_mask:type_name -> google.protobuf.FieldMask
+	31, // 26: vrooli.audio_tools.v1.stt.UpdateSpeakerConfigRequest.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
+	31, // 27: vrooli.audio_tools.v1.stt.UpdateSpeakerConfigResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
+	75, // 28: vrooli.audio_tools.v1.stt.SpeakerProfile.created_at:type_name -> google.protobuf.Timestamp
+	75, // 29: vrooli.audio_tools.v1.stt.SpeakerProfile.updated_at:type_name -> google.protobuf.Timestamp
+	75, // 30: vrooli.audio_tools.v1.stt.SpeakerProfileClip.created_at:type_name -> google.protobuf.Timestamp
+	31, // 31: vrooli.audio_tools.v1.stt.SpeakerStatus.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
+	36, // 32: vrooli.audio_tools.v1.stt.SpeakerStatus.profiles:type_name -> vrooli.audio_tools.v1.stt.SpeakerProfile
+	38, // 33: vrooli.audio_tools.v1.stt.SpeakerStatus.info:type_name -> vrooli.audio_tools.v1.stt.SpeakerResourceInfo
+	75, // 34: vrooli.audio_tools.v1.stt.SpeakerStatus.checked_at:type_name -> google.protobuf.Timestamp
+	4,  // 35: vrooli.audio_tools.v1.stt.SpeakerStatus.extraction_availability:type_name -> vrooli.audio_tools.v1.stt.SpeakerExtractionAvailability
+	39, // 36: vrooli.audio_tools.v1.stt.GetSpeakerStatusResponse.status:type_name -> vrooli.audio_tools.v1.stt.SpeakerStatus
+	36, // 37: vrooli.audio_tools.v1.stt.ListSpeakerProfilesResponse.profiles:type_name -> vrooli.audio_tools.v1.stt.SpeakerProfile
+	75, // 38: vrooli.audio_tools.v1.stt.SpeakerEnrollment.created_at:type_name -> google.protobuf.Timestamp
+	72, // 39: vrooli.audio_tools.v1.stt.EnrollSpeakerProfileRequest.format:type_name -> vrooli.audio_tools.v1.common.AudioFormat
+	44, // 40: vrooli.audio_tools.v1.stt.EnrollSpeakerProfileResponse.enrollment:type_name -> vrooli.audio_tools.v1.stt.SpeakerEnrollment
+	31, // 41: vrooli.audio_tools.v1.stt.EnrollSpeakerProfileResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
+	31, // 42: vrooli.audio_tools.v1.stt.ClearSpeakerProfileBindingResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
+	31, // 43: vrooli.audio_tools.v1.stt.UnbindSpeakerProfileResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
+	31, // 44: vrooli.audio_tools.v1.stt.DeleteSpeakerProfileResponse.config:type_name -> vrooli.audio_tools.v1.stt.SpeakerConfig
+	37, // 45: vrooli.audio_tools.v1.stt.ListSpeakerProfileClipsResponse.clips:type_name -> vrooli.audio_tools.v1.stt.SpeakerProfileClip
+	58, // 46: vrooli.audio_tools.v1.stt.TranscribeStreamRequest.start:type_name -> vrooli.audio_tools.v1.stt.StreamStart
+	59, // 47: vrooli.audio_tools.v1.stt.TranscribeStreamRequest.audio_chunk:type_name -> vrooli.audio_tools.v1.stt.StreamAudioChunk
+	60, // 48: vrooli.audio_tools.v1.stt.TranscribeStreamRequest.end:type_name -> vrooli.audio_tools.v1.stt.StreamEnd
+	9,  // 49: vrooli.audio_tools.v1.stt.StreamStart.config:type_name -> vrooli.audio_tools.v1.stt.StreamConfig
+	72, // 50: vrooli.audio_tools.v1.stt.StreamStart.input_format:type_name -> vrooli.audio_tools.v1.common.AudioFormat
+	64, // 51: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.segment:type_name -> vrooli.audio_tools.v1.stt.StreamSegment
+	65, // 52: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.partial:type_name -> vrooli.audio_tools.v1.stt.StreamPartial
+	66, // 53: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.wake_word:type_name -> vrooli.audio_tools.v1.stt.StreamWakeWord
+	67, // 54: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.speaker_rejection:type_name -> vrooli.audio_tools.v1.stt.StreamSpeakerRejection
+	68, // 55: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.error:type_name -> vrooli.audio_tools.v1.stt.StreamError
+	70, // 56: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.done:type_name -> vrooli.audio_tools.v1.stt.StreamDone
+	69, // 57: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.vad_state:type_name -> vrooli.audio_tools.v1.stt.StreamVadState
+	62, // 58: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.acknowledgement:type_name -> vrooli.audio_tools.v1.stt.StreamAcknowledgement
+	63, // 59: vrooli.audio_tools.v1.stt.TranscribeStreamEvent.session_status:type_name -> vrooli.audio_tools.v1.stt.StreamSessionStatus
+	5,  // 60: vrooli.audio_tools.v1.stt.StreamAcknowledgement.delivery_class:type_name -> vrooli.audio_tools.v1.stt.StreamDeliveryClass
+	73, // 61: vrooli.audio_tools.v1.stt.StreamSessionStatus.provider_tier:type_name -> vrooli.audio_tools.v1.common.ProviderTier
+	73, // 62: vrooli.audio_tools.v1.stt.StreamSegment.provider_tier:type_name -> vrooli.audio_tools.v1.common.ProviderTier
+	73, // 63: vrooli.audio_tools.v1.stt.StreamDone.provider_tier:type_name -> vrooli.audio_tools.v1.common.ProviderTier
+	6,  // 64: vrooli.audio_tools.v1.stt.STTService.Transcribe:input_type -> vrooli.audio_tools.v1.stt.TranscribeRequest
+	57, // 65: vrooli.audio_tools.v1.stt.STTService.TranscribeStream:input_type -> vrooli.audio_tools.v1.stt.TranscribeStreamRequest
+	12, // 66: vrooli.audio_tools.v1.stt.STTService.GetSupportedFormats:input_type -> vrooli.audio_tools.v1.stt.GetSupportedFormatsRequest
+	14, // 67: vrooli.audio_tools.v1.stt.STTService.ListEngines:input_type -> vrooli.audio_tools.v1.stt.ListEnginesRequest
+	7,  // 68: vrooli.audio_tools.v1.stt.STTService.Transcribe:output_type -> vrooli.audio_tools.v1.stt.TranscribeResponse
+	61, // 69: vrooli.audio_tools.v1.stt.STTService.TranscribeStream:output_type -> vrooli.audio_tools.v1.stt.TranscribeStreamEvent
+	13, // 70: vrooli.audio_tools.v1.stt.STTService.GetSupportedFormats:output_type -> vrooli.audio_tools.v1.stt.GetSupportedFormatsResponse
+	16, // 71: vrooli.audio_tools.v1.stt.STTService.ListEngines:output_type -> vrooli.audio_tools.v1.stt.ListEnginesResponse
+	68, // [68:72] is the sub-list for method output_type
+	64, // [64:68] is the sub-list for method input_type
+	64, // [64:64] is the sub-list for extension type_name
+	64, // [64:64] is the sub-list for extension extendee
+	0,  // [0:64] is the sub-list for field type_name
 }
 
 func init() { file_audio_tools_v1_stt_stt_proto_init() }
@@ -5481,7 +5580,7 @@ func file_audio_tools_v1_stt_stt_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_audio_tools_v1_stt_stt_proto_rawDesc), len(file_audio_tools_v1_stt_stt_proto_rawDesc)),
-			NumEnums:      5,
+			NumEnums:      6,
 			NumMessages:   66,
 			NumExtensions: 0,
 			NumServices:   1,

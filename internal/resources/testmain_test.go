@@ -24,8 +24,10 @@ type resourceTestEnvValue struct {
 	set   bool
 }
 
-var inheritedResourceTestEnvironment map[string]resourceTestEnvValue
-var inheritedResourceTestHome string
+var (
+	inheritedResourceTestEnvironment map[string]resourceTestEnvValue
+	inheritedResourceTestHome        string
+)
 
 func runResourceTests(m *testing.M) int {
 	root, err := os.MkdirTemp("", "vrooli-resource-tests-")

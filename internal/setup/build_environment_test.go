@@ -12,7 +12,7 @@ import (
 func TestGoBuildEnvironmentPinsConfigAndWorkspace(t *testing.T) {
 	root := t.TempDir()
 	nested := filepath.Join(root, "cmd", "vrooli-policy-runner")
-	if err := os.MkdirAll(nested, 0700); err != nil {
+	if err := os.MkdirAll(nested, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	for path, data := range map[string]string{
@@ -20,12 +20,12 @@ func TestGoBuildEnvironmentPinsConfigAndWorkspace(t *testing.T) {
 		filepath.Join(nested, "go.mod"): "module example.com/nested\ngo 1.23\n",
 		filepath.Join(root, "go.work"):  "go 1.23\nuse (\n .\n ./cmd/vrooli-policy-runner\n)\n",
 	} {
-		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	config := filepath.Join(t.TempDir(), "go-env")
-	if err := os.WriteFile(config, []byte("GOPROXY=https://first.invalid\n"), 0600); err != nil {
+	if err := os.WriteFile(config, []byte("GOPROXY=https://first.invalid\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("GOENV", config)
@@ -35,7 +35,7 @@ func TestGoBuildEnvironmentPinsConfigAndWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(config, []byte("GOPROXY=https://second.invalid\n"), 0600); err != nil {
+	if err := os.WriteFile(config, []byte("GOPROXY=https://second.invalid\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("GOPROXY", "https://third.invalid")
@@ -51,7 +51,7 @@ func TestGoBuildEnvironmentPinsConfigAndWorkspace(t *testing.T) {
 	if err := frozen.verifyWorkspaces(); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "go.work.sum"), []byte("changed"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "go.work.sum"), []byte("changed"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := frozen.verifyWorkspaces(); err == nil {
@@ -66,7 +66,7 @@ func TestGoBuildInputsRejectUncoveredWorkspaceAndOverlay(t *testing.T) {
 		filepath.Join(root, "go.mod"):     "module example.com/root\ngo 1.23\n",
 		filepath.Join(external, "go.mod"): "module example.com/external\ngo 1.23\n",
 	} {
-		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -75,7 +75,7 @@ func TestGoBuildInputsRejectUncoveredWorkspaceAndOverlay(t *testing.T) {
 		"use " + external,
 		"use .\nreplace example.com/external => " + external,
 	} {
-		if err := os.WriteFile(workspace, []byte("go 1.23\n"+directive+"\n"), 0600); err != nil {
+		if err := os.WriteFile(workspace, []byte("go 1.23\n"+directive+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		if err := validateWorkspace(root, workspace); err == nil || !strings.Contains(err.Error(), "outside cohort input coverage") {
@@ -95,11 +95,11 @@ func TestGoBuildInputsRejectUncoveredWorkspaceAndOverlay(t *testing.T) {
 func TestGoBuildInputsRejectEffectiveOverlay(t *testing.T) {
 	root := t.TempDir()
 	nested := filepath.Join(root, "cmd", "vrooli-policy-runner")
-	if err := os.MkdirAll(nested, 0700); err != nil {
+	if err := os.MkdirAll(nested, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	for _, dir := range []string{root, nested} {
-		if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/test\ngo 1.23\n"), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/test\ngo 1.23\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -115,7 +115,7 @@ func TestGoBuildInputsRejectExcludedLocalModules(t *testing.T) {
 	root := t.TempDir()
 	for _, excluded := range []string{".git", ".vrooli", "build", "dist", "node_modules", "tmp"} {
 		path := filepath.Join(root, "packages", excluded, "module")
-		if err := os.MkdirAll(path, 0700); err != nil {
+		if err := os.MkdirAll(path, 0o700); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := coveredModule(root, root, path); err == nil || !strings.Contains(err.Error(), "excluded") {
@@ -132,11 +132,11 @@ func TestGoBuildInputsRejectVendorModeAndVendorCreation(t *testing.T) {
 	}
 	root := t.TempDir()
 	nested := filepath.Join(root, "cmd", "vrooli-policy-runner")
-	if err := os.MkdirAll(nested, 0700); err != nil {
+	if err := os.MkdirAll(nested, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	for _, dir := range []string{root, nested} {
-		if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/test\ngo 1.23\n"), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/test\ngo 1.23\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -147,7 +147,7 @@ func TestGoBuildInputsRejectVendorModeAndVendorCreation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Mkdir(filepath.Join(root, "vendor"), 0700); err != nil {
+	if err := os.Mkdir(filepath.Join(root, "vendor"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := env.verifyNoVendor(); err == nil {

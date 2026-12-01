@@ -286,6 +286,15 @@ func (w *Webhook) serveResolution(rw http.ResponseWriter, r *http.Request, paylo
 	switch outcome {
 	case checkVerified:
 		verified, err := VerifiedResolution(claimed, hubAsk)
+		var refused *RefusedError
+		if errors.As(err, &refused) && refused.Reason == ReasonSuperseded {
+			// A genuine earlier resolution, delivered after the late answer that
+			// replaced it: acknowledge it, so it is not retried, and act on nothing.
+			// The answered resolution arrives on its own.
+			w.cfg.Logf("operatordecision: superseded resolution for ask %s acknowledged without effect: %s", claimed.AskID, refused.Detail)
+			_ = json.NewEncoder(rw).Encode(map[string]any{"ignored": true, "reason": "superseded by a late answer"})
+			return
+		}
 		if err != nil {
 			w.reject(r.Context(), rw, "resolution", claimed.AskID, hubAsk.Question, err)
 			return

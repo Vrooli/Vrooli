@@ -35,13 +35,15 @@ type ManagedInstance struct {
 // derived from the process-only ownership token; the token itself is never
 // persisted in broker state or returned to applications.
 type OwnershipAttestation struct {
-	InstanceID        string    `json:"instance_id"`
-	ArtifactSHA256    string    `json:"artifact_sha256"`
-	Endpoint          string    `json:"endpoint"`
-	ControlCapability string    `json:"control_capability"`
-	IssuedAt          time.Time `json:"issued_at"`
-	ExpiresAt         time.Time `json:"expires_at"`
-	Proof             string    `json:"proof"`
+	Generation        string             `json:"generation,omitempty"`
+	SelectedData      *ManagedLaunchData `json:"selected_data,omitempty"`
+	InstanceID        string             `json:"instance_id"`
+	ArtifactSHA256    string             `json:"artifact_sha256"`
+	Endpoint          string             `json:"endpoint"`
+	ControlCapability string             `json:"control_capability"`
+	IssuedAt          time.Time          `json:"issued_at"`
+	ExpiresAt         time.Time          `json:"expires_at"`
+	Proof             string             `json:"proof"`
 }
 
 // Lease grants use access to one shared instance. It deliberately carries no

@@ -3,8 +3,9 @@
 package resources
 
 import (
-	"golang.org/x/sys/windows"
 	"path/filepath"
+
+	"golang.org/x/sys/windows"
 )
 
 func nativeOpenRGBSealedRoot() (string, error) {

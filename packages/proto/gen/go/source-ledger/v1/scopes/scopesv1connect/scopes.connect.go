@@ -46,6 +46,12 @@ const (
 	// ScopesServiceResetPolicyProcedure is the fully-qualified name of the ScopesService's ResetPolicy
 	// RPC.
 	ScopesServiceResetPolicyProcedure = "/vrooli.source_ledger.v1.scopes.ScopesService/ResetPolicy"
+	// ScopesServiceGetCorpusAccessProcedure is the fully-qualified name of the ScopesService's
+	// GetCorpusAccess RPC.
+	ScopesServiceGetCorpusAccessProcedure = "/vrooli.source_ledger.v1.scopes.ScopesService/GetCorpusAccess"
+	// ScopesServiceReplaceCorpusAccessProcedure is the fully-qualified name of the ScopesService's
+	// ReplaceCorpusAccess RPC.
+	ScopesServiceReplaceCorpusAccessProcedure = "/vrooli.source_ledger.v1.scopes.ScopesService/ReplaceCorpusAccess"
 )
 
 // ScopesServiceClient is a client for the vrooli.source_ledger.v1.scopes.ScopesService service.
@@ -55,6 +61,8 @@ type ScopesServiceClient interface {
 	GetPolicy(context.Context, *connect.Request[scopes.GetPolicyRequest]) (*connect.Response[scopes.GetPolicyResponse], error)
 	SetPolicy(context.Context, *connect.Request[scopes.SetPolicyRequest]) (*connect.Response[scopes.SetPolicyResponse], error)
 	ResetPolicy(context.Context, *connect.Request[scopes.ResetPolicyRequest]) (*connect.Response[scopes.ResetPolicyResponse], error)
+	GetCorpusAccess(context.Context, *connect.Request[scopes.GetCorpusAccessRequest]) (*connect.Response[scopes.GetCorpusAccessResponse], error)
+	ReplaceCorpusAccess(context.Context, *connect.Request[scopes.ReplaceCorpusAccessRequest]) (*connect.Response[scopes.ReplaceCorpusAccessResponse], error)
 }
 
 // NewScopesServiceClient constructs a client for the vrooli.source_ledger.v1.scopes.ScopesService
@@ -98,16 +106,30 @@ func NewScopesServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(scopesServiceMethods.ByName("ResetPolicy")),
 			connect.WithClientOptions(opts...),
 		),
+		getCorpusAccess: connect.NewClient[scopes.GetCorpusAccessRequest, scopes.GetCorpusAccessResponse](
+			httpClient,
+			baseURL+ScopesServiceGetCorpusAccessProcedure,
+			connect.WithSchema(scopesServiceMethods.ByName("GetCorpusAccess")),
+			connect.WithClientOptions(opts...),
+		),
+		replaceCorpusAccess: connect.NewClient[scopes.ReplaceCorpusAccessRequest, scopes.ReplaceCorpusAccessResponse](
+			httpClient,
+			baseURL+ScopesServiceReplaceCorpusAccessProcedure,
+			connect.WithSchema(scopesServiceMethods.ByName("ReplaceCorpusAccess")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // scopesServiceClient implements ScopesServiceClient.
 type scopesServiceClient struct {
-	createScope *connect.Client[scopes.CreateScopeRequest, scopes.CreateScopeResponse]
-	listScopes  *connect.Client[scopes.ListScopesRequest, scopes.ListScopesResponse]
-	getPolicy   *connect.Client[scopes.GetPolicyRequest, scopes.GetPolicyResponse]
-	setPolicy   *connect.Client[scopes.SetPolicyRequest, scopes.SetPolicyResponse]
-	resetPolicy *connect.Client[scopes.ResetPolicyRequest, scopes.ResetPolicyResponse]
+	createScope         *connect.Client[scopes.CreateScopeRequest, scopes.CreateScopeResponse]
+	listScopes          *connect.Client[scopes.ListScopesRequest, scopes.ListScopesResponse]
+	getPolicy           *connect.Client[scopes.GetPolicyRequest, scopes.GetPolicyResponse]
+	setPolicy           *connect.Client[scopes.SetPolicyRequest, scopes.SetPolicyResponse]
+	resetPolicy         *connect.Client[scopes.ResetPolicyRequest, scopes.ResetPolicyResponse]
+	getCorpusAccess     *connect.Client[scopes.GetCorpusAccessRequest, scopes.GetCorpusAccessResponse]
+	replaceCorpusAccess *connect.Client[scopes.ReplaceCorpusAccessRequest, scopes.ReplaceCorpusAccessResponse]
 }
 
 // CreateScope calls vrooli.source_ledger.v1.scopes.ScopesService.CreateScope.
@@ -135,6 +157,16 @@ func (c *scopesServiceClient) ResetPolicy(ctx context.Context, req *connect.Requ
 	return c.resetPolicy.CallUnary(ctx, req)
 }
 
+// GetCorpusAccess calls vrooli.source_ledger.v1.scopes.ScopesService.GetCorpusAccess.
+func (c *scopesServiceClient) GetCorpusAccess(ctx context.Context, req *connect.Request[scopes.GetCorpusAccessRequest]) (*connect.Response[scopes.GetCorpusAccessResponse], error) {
+	return c.getCorpusAccess.CallUnary(ctx, req)
+}
+
+// ReplaceCorpusAccess calls vrooli.source_ledger.v1.scopes.ScopesService.ReplaceCorpusAccess.
+func (c *scopesServiceClient) ReplaceCorpusAccess(ctx context.Context, req *connect.Request[scopes.ReplaceCorpusAccessRequest]) (*connect.Response[scopes.ReplaceCorpusAccessResponse], error) {
+	return c.replaceCorpusAccess.CallUnary(ctx, req)
+}
+
 // ScopesServiceHandler is an implementation of the vrooli.source_ledger.v1.scopes.ScopesService
 // service.
 type ScopesServiceHandler interface {
@@ -143,6 +175,8 @@ type ScopesServiceHandler interface {
 	GetPolicy(context.Context, *connect.Request[scopes.GetPolicyRequest]) (*connect.Response[scopes.GetPolicyResponse], error)
 	SetPolicy(context.Context, *connect.Request[scopes.SetPolicyRequest]) (*connect.Response[scopes.SetPolicyResponse], error)
 	ResetPolicy(context.Context, *connect.Request[scopes.ResetPolicyRequest]) (*connect.Response[scopes.ResetPolicyResponse], error)
+	GetCorpusAccess(context.Context, *connect.Request[scopes.GetCorpusAccessRequest]) (*connect.Response[scopes.GetCorpusAccessResponse], error)
+	ReplaceCorpusAccess(context.Context, *connect.Request[scopes.ReplaceCorpusAccessRequest]) (*connect.Response[scopes.ReplaceCorpusAccessResponse], error)
 }
 
 // NewScopesServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -182,6 +216,18 @@ func NewScopesServiceHandler(svc ScopesServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(scopesServiceMethods.ByName("ResetPolicy")),
 		connect.WithHandlerOptions(opts...),
 	)
+	scopesServiceGetCorpusAccessHandler := connect.NewUnaryHandler(
+		ScopesServiceGetCorpusAccessProcedure,
+		svc.GetCorpusAccess,
+		connect.WithSchema(scopesServiceMethods.ByName("GetCorpusAccess")),
+		connect.WithHandlerOptions(opts...),
+	)
+	scopesServiceReplaceCorpusAccessHandler := connect.NewUnaryHandler(
+		ScopesServiceReplaceCorpusAccessProcedure,
+		svc.ReplaceCorpusAccess,
+		connect.WithSchema(scopesServiceMethods.ByName("ReplaceCorpusAccess")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.source_ledger.v1.scopes.ScopesService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ScopesServiceCreateScopeProcedure:
@@ -194,6 +240,10 @@ func NewScopesServiceHandler(svc ScopesServiceHandler, opts ...connect.HandlerOp
 			scopesServiceSetPolicyHandler.ServeHTTP(w, r)
 		case ScopesServiceResetPolicyProcedure:
 			scopesServiceResetPolicyHandler.ServeHTTP(w, r)
+		case ScopesServiceGetCorpusAccessProcedure:
+			scopesServiceGetCorpusAccessHandler.ServeHTTP(w, r)
+		case ScopesServiceReplaceCorpusAccessProcedure:
+			scopesServiceReplaceCorpusAccessHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -221,4 +271,12 @@ func (UnimplementedScopesServiceHandler) SetPolicy(context.Context, *connect.Req
 
 func (UnimplementedScopesServiceHandler) ResetPolicy(context.Context, *connect.Request[scopes.ResetPolicyRequest]) (*connect.Response[scopes.ResetPolicyResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.source_ledger.v1.scopes.ScopesService.ResetPolicy is not implemented"))
+}
+
+func (UnimplementedScopesServiceHandler) GetCorpusAccess(context.Context, *connect.Request[scopes.GetCorpusAccessRequest]) (*connect.Response[scopes.GetCorpusAccessResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.source_ledger.v1.scopes.ScopesService.GetCorpusAccess is not implemented"))
+}
+
+func (UnimplementedScopesServiceHandler) ReplaceCorpusAccess(context.Context, *connect.Request[scopes.ReplaceCorpusAccessRequest]) (*connect.Response[scopes.ReplaceCorpusAccessResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.source_ledger.v1.scopes.ScopesService.ReplaceCorpusAccess is not implemented"))
 }

@@ -175,3 +175,26 @@ func TestOtherActivityNetworkCommandsDoNotAcquireOllamaEndpoint(t *testing.T) {
 		t.Fatal("non-Ollama owner endpoint was unexpectedly rewritten")
 	}
 }
+
+func TestClassifyRootlessKitReExecGrandchild(t *testing.T) {
+	facts := activityNetworkLaunchFacts{
+		PID: 1411181, Executable: "/usr/bin/rootlesskit",
+		CommandLine:     "/usr/bin/rootlesskit --state-dir /tmp/vra-ollama",
+		RootlessKitPath: "/usr/bin/rootlesskit",
+		RootlessKitArgs: []string{"--state-dir", "/tmp/vra-ollama"},
+		StateDir:        "/tmp/vra-ollama", ArtifactPath: "/opt/ollama/ollama",
+		ChildPID: 1411183, ChildParentPID: 1411182,
+		ChildAncestorPID: 1411181,
+		ChildExecutable:  "/opt/ollama/ollama",
+		ChildCommandLine: "/opt/ollama/ollama serve",
+		ChildArgs:        []string{"serve"},
+	}
+	kind, err := classifyActivityNetworkLaunch(facts)
+	if err != nil || kind != activityNetworkLaunchRootlessKit {
+		t.Fatalf("grandchild chain = %v, %v; want rootlesskit", kind, err)
+	}
+	facts.ChildAncestorPID = 0
+	if _, err := classifyActivityNetworkLaunch(facts); err == nil {
+		t.Fatal("unproven grandchild chain was accepted")
+	}
+}

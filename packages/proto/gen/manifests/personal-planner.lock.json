@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "personal-planner",
-  "input_digest": "sha256:126f7ec06abed291e1b2b1314b96923bc76e7591765102308bdf31f81e51bab3",
+  "input_digest": "sha256:cf27ffae6d40d41a17d253860edc8a12a5819eb6d55139631390cea2eff3b0a1",
   "input_files": [
     "schemas/personal-planner/v1/calendar/calendar.proto",
     "schemas/personal-planner/v1/commitments/commitments.proto",
@@ -18,7 +18,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
+    "generator_digest": "sha256:afb27ace72138a23b6637bfb46bc6aaee9958659539564a694557c22324607de",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -27,8 +27,8 @@
     }
   },
   "outputs": {
-    "gen/go/personal-planner/v1/calendar/calendar.pb.go": "sha256:058def8e0649b504fb15d5f503d243df58da79ec42728a33ff45365ef4f5f13b",
-    "gen/go/personal-planner/v1/calendar/calendar_v1connect/calendar.connect.go": "sha256:1493f002a7115e7fe75f3b69249f0a48b0388028465892206d568ef488427e1f",
+    "gen/go/personal-planner/v1/calendar/calendar.pb.go": "sha256:172a8fd347616810661c0b35fbcc5660db8c6eda073a7feb08a4d8c7e2e5d5fa",
+    "gen/go/personal-planner/v1/calendar/calendar_v1connect/calendar.connect.go": "sha256:53ed9de6c6cf7c45d5f6a060102a115650187eb9f50b39a25c20f39b9c02cfb4",
     "gen/go/personal-planner/v1/commitments/commitments.pb.go": "sha256:4beb4e7703133bf3fb6a44b3a8ed3400ea7887ccd6bf05a86ab2d3db7f586164",
     "gen/go/personal-planner/v1/commitments/commitments_v1connect/commitments.connect.go": "sha256:67434e79c6c44188a1e7edba00647bbe353d7335e96179c2cba82f477efa652c",
     "gen/go/personal-planner/v1/focus/focus.pb.go": "sha256:f0e7875a51d5b093e47386fda5abec8e88b0f30745c9bc4a7ec2b67da0e3986a",
@@ -48,8 +48,8 @@
     "gen/go/personal-planner/v1/workspace/workspace.pb.go": "sha256:5fb81e13acc8c7e534e148279382e1043670231144989158828049e5ff5eea0b",
     "gen/go/personal-planner/v1/workspace/workspace_v1connect/workspace.connect.go": "sha256:67f0f48765a0ef1c61025f6ecac52670d050ae45f716f28d4ea943776f105c19",
     "gen/python/personal_planner/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/personal_planner/v1/calendar/calendar_pb2.py": "sha256:b993a03919e5f3a7d36a2ce938e80db0954d81825d9eef4bca27d8dc0470e058",
-    "gen/python/personal_planner/v1/calendar/calendar_pb2.pyi": "sha256:14a6e835da4be5fcb931f7315ddaf66385f6580cf758b90807b4d15505ef34a9",
+    "gen/python/personal_planner/v1/calendar/calendar_pb2.py": "sha256:61665861f26ade052b9bc3d770af74de010593bb2e0e0a0a3866af2630f08982",
+    "gen/python/personal_planner/v1/calendar/calendar_pb2.pyi": "sha256:f9be56695be72a0006b547e4db1728a9eb1ec43ada30f3724982f2ec13f5346e",
     "gen/python/personal_planner/v1/calendar/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/personal_planner/v1/commitments/commitments_pb2.py": "sha256:e9a98408c13d70bce6eb3f8823337046b46fc0c13a6fe5ba875ac6ae92d4f326",
     "gen/python/personal_planner/v1/commitments/commitments_pb2.pyi": "sha256:a91bac092be71b19565f2d48670cfb8f82d6e3eb3e2dd1e0c1c659d4303e84e0",
@@ -82,7 +82,7 @@
     "gen/python/personal_planner/v1/workspace/workspace_pb2.py": "sha256:a4104d3b555d54154166ab1cf38cf053d4167a8c31659d6d44c475911f31a218",
     "gen/python/personal_planner/v1/workspace/workspace_pb2.pyi": "sha256:af6b757d76f5276e2be632b6a6d41fa24c7c10cccb90362181830df525e9543a",
     "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331",
-    "gen/typescript/personal-planner/v1/calendar/calendar_pb.ts": "sha256:708e5c0ecc268efb46c4860a7cf0c8ba661f14938d7fe06e18e8faab691763b7",
+    "gen/typescript/personal-planner/v1/calendar/calendar_pb.ts": "sha256:b47c81bcf2e3a90ebb19acb219c9534e276892f83fc2d7eb18c402255549e0df",
     "gen/typescript/personal-planner/v1/commitments/commitments_pb.ts": "sha256:59284ca8677d49e5db25e3da11931719225be5d692554e365923f96b25d3a892",
     "gen/typescript/personal-planner/v1/focus/focus_pb.ts": "sha256:3bf5154a95d86ec354f36b245a0e37736afb03ae44131a7b083698bbf870e674",
     "gen/typescript/personal-planner/v1/forecasts/forecasts_pb.ts": "sha256:dcffeb9a5f0312e5ff5057343ecaca9ff048ab165a7268981838f7f7142f9b13",

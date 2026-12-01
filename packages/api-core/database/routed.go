@@ -94,6 +94,10 @@ type RoutedDB struct {
 	// fires when a pick falls through to primary because the lease expired
 	// only logs once per lease.
 	expiryWarned atomic.Bool
+	// reader is the optional read pool opened from Config.ReadDSN. It serves
+	// Reader() for requests routed to the primary; nil means Reader() uses
+	// the primary pool. See read_pool.go.
+	reader *sql.DB
 }
 
 // leaseState holds the current install's ownership data.
@@ -204,7 +208,12 @@ func openWithClock(ctx context.Context, cfg Config, clock Clock) (*RoutedDB, err
 	if err != nil {
 		return nil, err
 	}
-	return &RoutedDB{primary: primary, cfg: cfg, primaryFingerprint: primaryFingerprintForConfig(cfg), clock: clock}, nil
+	reader, err := connectReadPool(ctx, cfg)
+	if err != nil {
+		_ = primary.Close()
+		return nil, err
+	}
+	return &RoutedDB{primary: primary, reader: reader, cfg: cfg, primaryFingerprint: primaryFingerprintForConfig(cfg), clock: clock}, nil
 }
 
 func resolvePrimaryDSN(cfg Config) (Config, error) {
@@ -785,12 +794,18 @@ func (r *RoutedDB) Close() error {
 	}
 	r.closed = true
 	primary := r.primary
+	reader := r.reader
 	test := r.test
 	r.test = nil
 	r.lease = leaseState{}
 	r.mu.Unlock()
 
 	var errPrimary, errTest error
+	if reader != nil {
+		// The read pool holds no state of its own; a close failure here is
+		// not allowed to mask the primary's.
+		_ = reader.Close()
+	}
 	if primary != nil {
 		errPrimary = primary.Close()
 	}

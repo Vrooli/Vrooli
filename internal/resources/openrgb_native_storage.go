@@ -3,11 +3,12 @@ package resources
 import (
 	"errors"
 	"fmt"
-	runtimestorage "github.com/vrooli/vrooli/internal/resources/runtime/storage"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	runtimestorage "github.com/vrooli/vrooli/internal/resources/runtime/storage"
 )
 
 // OpenRGBNativeResourceRoot names the maintained machine-level native resource
@@ -27,6 +28,7 @@ func OpenRGBNativeResourceRoot() (string, error) {
 func nativeOpenRGBStoragePaths() (runtimestorage.Paths, bool, error) {
 	return nativeOpenRGBStoragePathsFor(runtime.GOOS)
 }
+
 func nativeOpenRGBStoragePathsFor(goos string) (runtimestorage.Paths, bool, error) {
 	if goos != "darwin" && goos != "windows" {
 		return runtimestorage.Paths{}, false, nil
@@ -67,6 +69,7 @@ func validateOpenRGBNativeSetupStorage() error {
 	}
 	return validateOpenRGBNativeEndpointRoot(root)
 }
+
 func validateOpenRGBNativeEndpointRoot(root string) error {
 	// Every claim endpoint has this fixed hash-name width, irrespective of ID.
 	if _, err := openRGBNativeCapsuleEndpointAt(root, "storage-validation"); err != nil {

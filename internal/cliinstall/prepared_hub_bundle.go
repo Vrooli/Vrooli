@@ -18,13 +18,13 @@ func prepareHubBundle(source, snapshot, pointer string, prepare func(string, str
 	if err := prepare(source, snapshot); err != nil {
 		return err
 	}
-	if err := write(filepath.Join(snapshot, ".lease"), nil, 0600); err != nil {
+	if err := write(filepath.Join(snapshot, ".lease"), nil, 0o600); err != nil {
 		return fmt.Errorf("publish snapshot lease: %w", err)
 	}
-	if err := write(filepath.Join(snapshot, ".ready"), nil, 0600); err != nil {
+	if err := write(filepath.Join(snapshot, ".ready"), nil, 0o600); err != nil {
 		return fmt.Errorf("publish snapshot readiness: %w", err)
 	}
-	if err := write(pointer, []byte(snapshot+"\n"), 0600); err != nil {
+	if err := write(pointer, []byte(snapshot+"\n"), 0o600); err != nil {
 		return fmt.Errorf("publish snapshot locator: %w", err)
 	}
 	return nil

@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file nutrition-planner/v1/recipe/recipe.proto.
  */
 export const file_nutrition_planner_v1_recipe_recipe: GenFile = /*@__PURE__*/
-  fileDesc("CihudXRyaXRpb24tcGxhbm5lci92MS9yZWNpcGUvcmVjaXBlLnByb3RvEiJ2cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlIvMECgZSZWNpcGUSCgoCaWQYASABKAkSEAoIcmV2aXNpb24YAiABKAMSDAoEbmFtZRgDIAEoCRINCgVub3RlcxgEIAEoCRISCgpzb3VyY2VfdXJsGAUgASgJEhMKC3NvdXJjZV90eXBlGAYgASgJEhUKDW9yaWdpbmFsX3RleHQYByABKAkSDgoGc3RhdHVzGAggASgJEi4KCmNyZWF0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEkEKB21ldGhvZHMYCyADKAsyMC52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLlJlY2lwZU1ldGhvZBIOCgZncm91cHMYDCADKAkSGwoTcmVxdWlyZWRfYXBwbGlhbmNlcxgNIAMoCRJbChFhbGxlcmdlbl9ldmlkZW5jZRgOIAMoCzJALnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuUmVjaXBlLkFsbGVyZ2VuRXZpZGVuY2VFbnRyeRIXCg9jYW5vbmljYWxfeWllbGQYDyABKAkSFAoMc2VydmluZ191bml0GBAgASgJEkkKC2luZ3JlZGllbnRzGBEgAygLMjQudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5SZWNpcGVJbmdyZWRpZW50GjcKFUFsbGVyZ2VuRXZpZGVuY2VFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBInEKEFJlY2lwZUluZ3JlZGllbnQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZhbW91bnQYAyABKAkSDAoEdW5pdBgEIAEoCRIQCghkaXNjcmV0ZRgFIAEoCBITCgtwcmVwYXJhdGlvbhgGIAEoCSL0AQoMUmVjaXBlTWV0aG9kEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSPQoFc3RlcHMYAyADKAsyLi52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLlJlY2lwZVN0ZXASGAoQcHJlcGFyYXRpb25fbW9kZRgEIAEoCRIbChNyZXF1aXJlZF9hcHBsaWFuY2VzGAUgAygJEhkKEXJlcXVpcmVkX2Nvb2t3YXJlGAYgAygJEhYKDnJlcXVpcmVkX3Rvb2xzGAcgAygJEiEKGXJlcXVpcmVkX2RldmljZV9mdW5jdGlvbnMYCCADKAkihwEKClJlY2lwZVN0ZXASCgoCaWQYASABKAkSEwoLaW5zdHJ1Y3Rpb24YAiABKAkSEgoKZGVwZW5kc19vbhgDIAMoCRIOCgZpbnB1dHMYBCADKAkSDwoHb3V0cHV0cxgFIAMoCRIRCgllcXVpcG1lbnQYBiADKAkSEAoIc2V0dGluZ3MYByADKAkiKgoSTGlzdFJlY2lwZXNSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoCSJSChNMaXN0UmVjaXBlc1Jlc3BvbnNlEjsKB3JlY2lwZXMYASADKAsyKi52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLlJlY2lwZSKuBAoTQ3JlYXRlUmVjaXBlUmVxdWVzdBIMCgRuYW1lGAEgASgJEg0KBW5vdGVzGAIgASgJEhIKCnNvdXJjZV91cmwYAyABKAkSFQoNb3JpZ2luYWxfdGV4dBgEIAEoCRITCgtzb3VyY2VfdHlwZRgFIAEoCRIUCgx3b3Jrc3BhY2VfaWQYBiABKAkSFwoPaWRlbXBvdGVuY3lfa2V5GAcgASgJEkEKB21ldGhvZHMYCCADKAsyMC52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLlJlY2lwZU1ldGhvZBIOCgZncm91cHMYCSADKAkSGwoTcmVxdWlyZWRfYXBwbGlhbmNlcxgKIAMoCRJoChFhbGxlcmdlbl9ldmlkZW5jZRgLIAMoCzJNLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuQ3JlYXRlUmVjaXBlUmVxdWVzdC5BbGxlcmdlbkV2aWRlbmNlRW50cnkSFwoPY2Fub25pY2FsX3lpZWxkGAwgASgJEhQKDHNlcnZpbmdfdW5pdBgNIAEoCRJJCgtpbmdyZWRpZW50cxgOIAMoCzI0LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuUmVjaXBlSW5ncmVkaWVudBo3ChVBbGxlcmdlbkV2aWRlbmNlRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJSChRDcmVhdGVSZWNpcGVSZXNwb25zZRI6CgZyZWNpcGUYASABKAsyKi52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLlJlY2lwZSI0ChBHZXRSZWNpcGVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoCRIKCgJpZBgCIAEoCSJPChFHZXRSZWNpcGVSZXNwb25zZRI6CgZyZWNpcGUYASABKAsyKi52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLlJlY2lwZSJOChhHZXRSZWNpcGVSZXZpc2lvblJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgJEgoKAmlkGAIgASgJEhAKCHJldmlzaW9uGAMgASgDIlcKGUdldFJlY2lwZVJldmlzaW9uUmVzcG9uc2USOgoGcmVjaXBlGAEgASgLMioudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5SZWNpcGUi1QQKE1VwZGF0ZVJlY2lwZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgJEgoKAmlkGAIgASgJEhkKEWV4cGVjdGVkX3JldmlzaW9uGAMgASgDEgwKBG5hbWUYBCABKAkSDQoFbm90ZXMYBSABKAkSEgoKc291cmNlX3VybBgGIAEoCRIVCg1vcmlnaW5hbF90ZXh0GAcgASgJEhMKC3NvdXJjZV90eXBlGAggASgJEhcKD2lkZW1wb3RlbmN5X2tleRgJIAEoCRJBCgdtZXRob2RzGAogAygLMjAudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5SZWNpcGVNZXRob2QSDgoGZ3JvdXBzGAsgAygJEhsKE3JlcXVpcmVkX2FwcGxpYW5jZXMYDCADKAkSaAoRYWxsZXJnZW5fZXZpZGVuY2UYDSADKAsyTS52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLlVwZGF0ZVJlY2lwZVJlcXVlc3QuQWxsZXJnZW5FdmlkZW5jZUVudHJ5EhcKD2Nhbm9uaWNhbF95aWVsZBgOIAEoCRIUCgxzZXJ2aW5nX3VuaXQYDyABKAkSSQoLaW5ncmVkaWVudHMYECADKAsyNC52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLlJlY2lwZUluZ3JlZGllbnQaNwoVQWxsZXJnZW5FdmlkZW5jZUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiUgoUVXBkYXRlUmVjaXBlUmVzcG9uc2USOgoGcmVjaXBlGAEgASgLMioudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5SZWNpcGUypAUKDVJlY2lwZVNlcnZpY2USfgoLTGlzdFJlY2lwZXMSNi52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLkxpc3RSZWNpcGVzUmVxdWVzdBo3LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuTGlzdFJlY2lwZXNSZXNwb25zZRKBAQoMQ3JlYXRlUmVjaXBlEjcudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5DcmVhdGVSZWNpcGVSZXF1ZXN0GjgudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5DcmVhdGVSZWNpcGVSZXNwb25zZRJ4CglHZXRSZWNpcGUSNC52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLkdldFJlY2lwZVJlcXVlc3QaNS52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLkdldFJlY2lwZVJlc3BvbnNlEpABChFHZXRSZWNpcGVSZXZpc2lvbhI8LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuR2V0UmVjaXBlUmV2aXNpb25SZXF1ZXN0Gj0udnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5HZXRSZWNpcGVSZXZpc2lvblJlc3BvbnNlEoEBCgxVcGRhdGVSZWNpcGUSNy52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLlVwZGF0ZVJlY2lwZVJlcXVlc3QaOC52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLlVwZGF0ZVJlY2lwZVJlc3BvbnNlQlZaVGdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vbnV0cml0aW9uLXBsYW5uZXIvdjEvcmVjaXBlO3JlY2lwZV92MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("CihudXRyaXRpb24tcGxhbm5lci92MS9yZWNpcGUvcmVjaXBlLnByb3RvEiJ2cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlIsQGCgZSZWNpcGUSCgoCaWQYASABKAkSEAoIcmV2aXNpb24YAiABKAMSDAoEbmFtZRgDIAEoCRINCgVub3RlcxgEIAEoCRISCgpzb3VyY2VfdXJsGAUgASgJEhMKC3NvdXJjZV90eXBlGAYgASgJEhUKDW9yaWdpbmFsX3RleHQYByABKAkSDgoGc3RhdHVzGAggASgJEi4KCmNyZWF0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEkEKB21ldGhvZHMYCyADKAsyMC52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLlJlY2lwZU1ldGhvZBIOCgZncm91cHMYDCADKAkSGwoTcmVxdWlyZWRfYXBwbGlhbmNlcxgNIAMoCRJbChFhbGxlcmdlbl9ldmlkZW5jZRgOIAMoCzJALnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuUmVjaXBlLkFsbGVyZ2VuRXZpZGVuY2VFbnRyeRIXCg9jYW5vbmljYWxfeWllbGQYDyABKAkSFAoMc2VydmluZ191bml0GBAgASgJEkkKC2luZ3JlZGllbnRzGBEgAygLMjQudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5SZWNpcGVJbmdyZWRpZW50EhIKCm1lYWxfc2xvdHMYEiADKAkSEAoIZmF2b3JpdGUYEyABKAgSRgoMYWRhcHRlZF9mcm9tGBQgASgLMjAudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5SZWNpcGVPcmlnaW4STwoOY3VyYXRlZF9zb3VyY2UYFSABKAsyNy52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLkN1cmF0ZWRSZWNpcGVTb3VyY2USEAoIYXJjaGl2ZWQYFiABKAgaNwoVQWxsZXJnZW5FdmlkZW5jZUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiMwoMUmVjaXBlT3JpZ2luEhEKCXJlY2lwZV9pZBgBIAEoCRIQCghyZXZpc2lvbhgCIAEoAyJZChNDdXJhdGVkUmVjaXBlU291cmNlEgsKA2tleRgBIAEoCRIQCghyZXZpc2lvbhgCIAEoAxITCgthdHRyaWJ1dGlvbhgDIAEoCRIOCgZyaWdodHMYBCABKAkiXAoXR2V0U3RhcnRlclJlY2lwZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgJEhIKCnNvdXJjZV9rZXkYAiABKAkSFwoPc291cmNlX3JldmlzaW9uGAMgASgDIlYKGEdldFN0YXJ0ZXJSZWNpcGVSZXNwb25zZRI6CgZyZWNpcGUYASABKAsyKi52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLlJlY2lwZSJdChhTYXZlU3RhcnRlclJlY2lwZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgJEhIKCnNvdXJjZV9rZXkYAiABKAkSFwoPc291cmNlX3JldmlzaW9uGAMgASgDIlcKGVNhdmVTdGFydGVyUmVjaXBlUmVzcG9uc2USOgoGcmVjaXBlGAEgASgLMioudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5SZWNpcGUiTgoYU2V0UmVjaXBlRmF2b3JpdGVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoCRIKCgJpZBgCIAEoCRIQCghmYXZvcml0ZRgDIAEoCCItChlTZXRSZWNpcGVGYXZvcml0ZVJlc3BvbnNlEhAKCGZhdm9yaXRlGAEgASgIIp8BChhTZXRSZWNpcGVBcmNoaXZlZFJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgJEgoKAmlkGAIgASgJEhkKEWV4cGVjdGVkX3JldmlzaW9uGAMgASgDEhAKCGFyY2hpdmVkGAQgASgIEjQKEGRyYWZ0X3VwZGF0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIlcKGVNldFJlY2lwZUFyY2hpdmVkUmVzcG9uc2USOgoGcmVjaXBlGAEgASgLMioudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5SZWNpcGUigQEKFkZvcmtSZWNpcGVEcmFmdFJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgJEhEKCXNvdXJjZV9pZBgCIAEoCRIXCg9zb3VyY2VfcmV2aXNpb24YAyABKAMSDAoEbmFtZRgEIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYBSABKAkiVQoXRm9ya1JlY2lwZURyYWZ0UmVzcG9uc2USOgoGcmVjaXBlGAEgASgLMioudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5SZWNpcGUiqAEKEFJlY2lwZUluZ3JlZGllbnQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZhbW91bnQYAyABKAkSDAoEdW5pdBgEIAEoCRIQCghkaXNjcmV0ZRgFIAEoCBITCgtwcmVwYXJhdGlvbhgGIAEoCRIbChNjYXRhbG9nX3JldmlzaW9uX2lkGAcgASgJEhgKEGNhdGFsb2dfcmV2aXNpb24YCCABKAMinQMKDFJlY2lwZU1ldGhvZBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEj0KBXN0ZXBzGAMgAygLMi4udnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5SZWNpcGVTdGVwEhgKEHByZXBhcmF0aW9uX21vZGUYBCABKAkSGwoTcmVxdWlyZWRfYXBwbGlhbmNlcxgFIAMoCRIZChFyZXF1aXJlZF9jb29rd2FyZRgGIAMoCRIWCg5yZXF1aXJlZF90b29scxgHIAMoCRIhChlyZXF1aXJlZF9kZXZpY2VfZnVuY3Rpb25zGAggAygJEhEKCWJhdGNoYWJsZRgJIAEoCBIbCg5yZWhlYXRfbWludXRlcxgKIAEoBUgAiAEBEhoKEm1heF9iYXRjaF9zZXJ2aW5ncxgLIAEoCRJICgtjb21wb3NpdGlvbhgMIAEoCzIzLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuTWVhbENvbXBvc2l0aW9uQhEKD19yZWhlYXRfbWludXRlcyKFAQoPTWVhbENvbXBvc2l0aW9uEg4KBmZhbWlseRgBIAEoCRJECgdjaG9pY2VzGAIgAygLMjMudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5Db21wb25lbnRDaG9pY2USHAoUYXNzZW1ibHlfaW5zdHJ1Y3Rpb24YAyABKAkimwEKD0NvbXBvbmVudENob2ljZRIMCgRzbG90GAEgASgJEkAKBnNvdXJjZRgCIAEoCzIwLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuUmVjaXBlT3JpZ2luEhEKCW1ldGhvZF9pZBgDIAEoCRIQCghzZXJ2aW5ncxgEIAEoCRITCgtzb3VyY2VfbmFtZRgFIAEoCSLNAgoKUmVjaXBlU3RlcBIKCgJpZBgBIAEoCRITCgtpbnN0cnVjdGlvbhgCIAEoCRISCgpkZXBlbmRzX29uGAMgAygJEg4KBmlucHV0cxgEIAMoCRIPCgdvdXRwdXRzGAUgAygJEhEKCWVxdWlwbWVudBgGIAMoCRIQCghzZXR0aW5ncxgHIAMoCRIbCg5hY3RpdmVfbWludXRlcxgIIAEoBUgAiAEBEhwKD3Bhc3NpdmVfbWludXRlcxgJIAEoBUgBiAEBEg0KBXRpdGxlGAogASgJElMKC2FsbG9jYXRpb25zGAsgAygLMj4udnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5SZWNpcGVJbmdyZWRpZW50QWxsb2NhdGlvbkIRCg9fYWN0aXZlX21pbnV0ZXNCEgoQX3Bhc3NpdmVfbWludXRlcyJDChpSZWNpcGVJbmdyZWRpZW50QWxsb2NhdGlvbhIVCg1pbmdyZWRpZW50X2lkGAEgASgJEg4KBmFtb3VudBgCIAEoCSIqChJMaXN0UmVjaXBlc1JlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgJIlIKE0xpc3RSZWNpcGVzUmVzcG9uc2USOwoHcmVjaXBlcxgBIAMoCzIqLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuUmVjaXBlIqAFChNDcmVhdGVSZWNpcGVSZXF1ZXN0EgwKBG5hbWUYASABKAkSDQoFbm90ZXMYAiABKAkSEgoKc291cmNlX3VybBgDIAEoCRIVCg1vcmlnaW5hbF90ZXh0GAQgASgJEhMKC3NvdXJjZV90eXBlGAUgASgJEhQKDHdvcmtzcGFjZV9pZBgGIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYByABKAkSQQoHbWV0aG9kcxgIIAMoCzIwLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuUmVjaXBlTWV0aG9kEg4KBmdyb3VwcxgJIAMoCRIbChNyZXF1aXJlZF9hcHBsaWFuY2VzGAogAygJEmgKEWFsbGVyZ2VuX2V2aWRlbmNlGAsgAygLMk0udnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5DcmVhdGVSZWNpcGVSZXF1ZXN0LkFsbGVyZ2VuRXZpZGVuY2VFbnRyeRIXCg9jYW5vbmljYWxfeWllbGQYDCABKAkSFAoMc2VydmluZ191bml0GA0gASgJEkkKC2luZ3JlZGllbnRzGA4gAygLMjQudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5SZWNpcGVJbmdyZWRpZW50EhIKCm1lYWxfc2xvdHMYDyADKAkSEgoKc2F2ZV9kcmFmdBgQIAEoCBJICgtjb21wb3NpdGlvbhgRIAEoCzIzLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuTWVhbENvbXBvc2l0aW9uGjcKFUFsbGVyZ2VuRXZpZGVuY2VFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIlIKFENyZWF0ZVJlY2lwZVJlc3BvbnNlEjoKBnJlY2lwZRgBIAEoCzIqLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuUmVjaXBlIjQKEEdldFJlY2lwZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgJEgoKAmlkGAIgASgJIk8KEUdldFJlY2lwZVJlc3BvbnNlEjoKBnJlY2lwZRgBIAEoCzIqLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuUmVjaXBlIk4KGEdldFJlY2lwZVJldmlzaW9uUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAkSCgoCaWQYAiABKAkSEAoIcmV2aXNpb24YAyABKAMiVwoZR2V0UmVjaXBlUmV2aXNpb25SZXNwb25zZRI6CgZyZWNpcGUYASABKAsyKi52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLlJlY2lwZSLtBQoTVXBkYXRlUmVjaXBlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAkSCgoCaWQYAiABKAkSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAyABKAMSDAoEbmFtZRgEIAEoCRINCgVub3RlcxgFIAEoCRISCgpzb3VyY2VfdXJsGAYgASgJEhUKDW9yaWdpbmFsX3RleHQYByABKAkSEwoLc291cmNlX3R5cGUYCCABKAkSFwoPaWRlbXBvdGVuY3lfa2V5GAkgASgJEkEKB21ldGhvZHMYCiADKAsyMC52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLlJlY2lwZU1ldGhvZBIOCgZncm91cHMYCyADKAkSGwoTcmVxdWlyZWRfYXBwbGlhbmNlcxgMIAMoCRJoChFhbGxlcmdlbl9ldmlkZW5jZRgNIAMoCzJNLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuVXBkYXRlUmVjaXBlUmVxdWVzdC5BbGxlcmdlbkV2aWRlbmNlRW50cnkSFwoPY2Fub25pY2FsX3lpZWxkGA4gASgJEhQKDHNlcnZpbmdfdW5pdBgPIAEoCRJJCgtpbmdyZWRpZW50cxgQIAMoCzI0LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuUmVjaXBlSW5ncmVkaWVudBJJCgptZWFsX3Nsb3RzGBEgASgLMjUudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5NZWFsU2xvdFNlbGVjdGlvbhI0ChBkcmFmdF91cGRhdGVkX2F0GBIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIVCg1wdWJsaXNoX2RyYWZ0GBMgASgIGjcKFUFsbGVyZ2VuRXZpZGVuY2VFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIiMKEU1lYWxTbG90U2VsZWN0aW9uEg4KBnZhbHVlcxgBIAMoCSJSChRVcGRhdGVSZWNpcGVSZXNwb25zZRI6CgZyZWNpcGUYASABKAsyKi52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLlJlY2lwZTKECwoNUmVjaXBlU2VydmljZRJ+CgtMaXN0UmVjaXBlcxI2LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuTGlzdFJlY2lwZXNSZXF1ZXN0GjcudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5MaXN0UmVjaXBlc1Jlc3BvbnNlEoEBCgxDcmVhdGVSZWNpcGUSNy52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLkNyZWF0ZVJlY2lwZVJlcXVlc3QaOC52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLkNyZWF0ZVJlY2lwZVJlc3BvbnNlEngKCUdldFJlY2lwZRI0LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuR2V0UmVjaXBlUmVxdWVzdBo1LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuR2V0UmVjaXBlUmVzcG9uc2USkAEKEUdldFJlY2lwZVJldmlzaW9uEjwudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5HZXRSZWNpcGVSZXZpc2lvblJlcXVlc3QaPS52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLkdldFJlY2lwZVJldmlzaW9uUmVzcG9uc2USgQEKDFVwZGF0ZVJlY2lwZRI3LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuVXBkYXRlUmVjaXBlUmVxdWVzdBo4LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuVXBkYXRlUmVjaXBlUmVzcG9uc2USkAEKEVNldFJlY2lwZUZhdm9yaXRlEjwudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5TZXRSZWNpcGVGYXZvcml0ZVJlcXVlc3QaPS52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLlNldFJlY2lwZUZhdm9yaXRlUmVzcG9uc2USkAEKEVNldFJlY2lwZUFyY2hpdmVkEjwudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5TZXRSZWNpcGVBcmNoaXZlZFJlcXVlc3QaPS52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLlNldFJlY2lwZUFyY2hpdmVkUmVzcG9uc2USigEKD0ZvcmtSZWNpcGVEcmFmdBI6LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuRm9ya1JlY2lwZURyYWZ0UmVxdWVzdBo7LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuRm9ya1JlY2lwZURyYWZ0UmVzcG9uc2USkgEKEEdldFN0YXJ0ZXJSZWNpcGUSOy52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLkdldFN0YXJ0ZXJSZWNpcGVSZXF1ZXN0GjwudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnJlY2lwZS5HZXRTdGFydGVyUmVjaXBlUmVzcG9uc2UiA5ACARKVAQoRU2F2ZVN0YXJ0ZXJSZWNpcGUSPC52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucmVjaXBlLlNhdmVTdGFydGVyUmVjaXBlUmVxdWVzdBo9LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5yZWNpcGUuU2F2ZVN0YXJ0ZXJSZWNpcGVSZXNwb25zZSIDkAICQlZaVGdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vbnV0cml0aW9uLXBsYW5uZXIvdjEvcmVjaXBlO3JlY2lwZV92MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.recipe.Recipe
@@ -102,6 +102,33 @@ export type Recipe = Message<"vrooli.nutrition_planner.v1.recipe.Recipe"> & {
    * @generated from field: repeated vrooli.nutrition_planner.v1.recipe.RecipeIngredient ingredients = 17;
    */
   ingredients: RecipeIngredient[];
+
+  /**
+   * @generated from field: repeated string meal_slots = 18;
+   */
+  mealSlots: string[];
+
+  /**
+   * Workspace-local metadata independent of immutable recipe revisions.
+   *
+   * @generated from field: bool favorite = 19;
+   */
+  favorite: boolean;
+
+  /**
+   * @generated from field: vrooli.nutrition_planner.v1.recipe.RecipeOrigin adapted_from = 20;
+   */
+  adaptedFrom?: RecipeOrigin | undefined;
+
+  /**
+   * @generated from field: vrooli.nutrition_planner.v1.recipe.CuratedRecipeSource curated_source = 21;
+   */
+  curatedSource?: CuratedRecipeSource | undefined;
+
+  /**
+   * @generated from field: bool archived = 22;
+   */
+  archived: boolean;
 };
 
 /**
@@ -110,6 +137,300 @@ export type Recipe = Message<"vrooli.nutrition_planner.v1.recipe.Recipe"> & {
  */
 export const RecipeSchema: GenMessage<Recipe> = /*@__PURE__*/
   messageDesc(file_nutrition_planner_v1_recipe_recipe, 0);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.recipe.RecipeOrigin
+ */
+export type RecipeOrigin = Message<"vrooli.nutrition_planner.v1.recipe.RecipeOrigin"> & {
+  /**
+   * @generated from field: string recipe_id = 1;
+   */
+  recipeId: string;
+
+  /**
+   * @generated from field: int64 revision = 2;
+   */
+  revision: bigint;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.recipe.RecipeOrigin.
+ * Use `create(RecipeOriginSchema)` to create a new message.
+ */
+export const RecipeOriginSchema: GenMessage<RecipeOrigin> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 1);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.recipe.CuratedRecipeSource
+ */
+export type CuratedRecipeSource = Message<"vrooli.nutrition_planner.v1.recipe.CuratedRecipeSource"> & {
+  /**
+   * @generated from field: string key = 1;
+   */
+  key: string;
+
+  /**
+   * @generated from field: int64 revision = 2;
+   */
+  revision: bigint;
+
+  /**
+   * @generated from field: string attribution = 3;
+   */
+  attribution: string;
+
+  /**
+   * @generated from field: string rights = 4;
+   */
+  rights: string;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.recipe.CuratedRecipeSource.
+ * Use `create(CuratedRecipeSourceSchema)` to create a new message.
+ */
+export const CuratedRecipeSourceSchema: GenMessage<CuratedRecipeSource> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 2);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.recipe.GetStarterRecipeRequest
+ */
+export type GetStarterRecipeRequest = Message<"vrooli.nutrition_planner.v1.recipe.GetStarterRecipeRequest"> & {
+  /**
+   * @generated from field: string workspace_id = 1;
+   */
+  workspaceId: string;
+
+  /**
+   * @generated from field: string source_key = 2;
+   */
+  sourceKey: string;
+
+  /**
+   * @generated from field: int64 source_revision = 3;
+   */
+  sourceRevision: bigint;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.recipe.GetStarterRecipeRequest.
+ * Use `create(GetStarterRecipeRequestSchema)` to create a new message.
+ */
+export const GetStarterRecipeRequestSchema: GenMessage<GetStarterRecipeRequest> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 3);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.recipe.GetStarterRecipeResponse
+ */
+export type GetStarterRecipeResponse = Message<"vrooli.nutrition_planner.v1.recipe.GetStarterRecipeResponse"> & {
+  /**
+   * @generated from field: vrooli.nutrition_planner.v1.recipe.Recipe recipe = 1;
+   */
+  recipe?: Recipe | undefined;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.recipe.GetStarterRecipeResponse.
+ * Use `create(GetStarterRecipeResponseSchema)` to create a new message.
+ */
+export const GetStarterRecipeResponseSchema: GenMessage<GetStarterRecipeResponse> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 4);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.recipe.SaveStarterRecipeRequest
+ */
+export type SaveStarterRecipeRequest = Message<"vrooli.nutrition_planner.v1.recipe.SaveStarterRecipeRequest"> & {
+  /**
+   * @generated from field: string workspace_id = 1;
+   */
+  workspaceId: string;
+
+  /**
+   * @generated from field: string source_key = 2;
+   */
+  sourceKey: string;
+
+  /**
+   * @generated from field: int64 source_revision = 3;
+   */
+  sourceRevision: bigint;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.recipe.SaveStarterRecipeRequest.
+ * Use `create(SaveStarterRecipeRequestSchema)` to create a new message.
+ */
+export const SaveStarterRecipeRequestSchema: GenMessage<SaveStarterRecipeRequest> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 5);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.recipe.SaveStarterRecipeResponse
+ */
+export type SaveStarterRecipeResponse = Message<"vrooli.nutrition_planner.v1.recipe.SaveStarterRecipeResponse"> & {
+  /**
+   * @generated from field: vrooli.nutrition_planner.v1.recipe.Recipe recipe = 1;
+   */
+  recipe?: Recipe | undefined;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.recipe.SaveStarterRecipeResponse.
+ * Use `create(SaveStarterRecipeResponseSchema)` to create a new message.
+ */
+export const SaveStarterRecipeResponseSchema: GenMessage<SaveStarterRecipeResponse> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 6);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.recipe.SetRecipeFavoriteRequest
+ */
+export type SetRecipeFavoriteRequest = Message<"vrooli.nutrition_planner.v1.recipe.SetRecipeFavoriteRequest"> & {
+  /**
+   * @generated from field: string workspace_id = 1;
+   */
+  workspaceId: string;
+
+  /**
+   * @generated from field: string id = 2;
+   */
+  id: string;
+
+  /**
+   * @generated from field: bool favorite = 3;
+   */
+  favorite: boolean;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.recipe.SetRecipeFavoriteRequest.
+ * Use `create(SetRecipeFavoriteRequestSchema)` to create a new message.
+ */
+export const SetRecipeFavoriteRequestSchema: GenMessage<SetRecipeFavoriteRequest> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 7);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.recipe.SetRecipeFavoriteResponse
+ */
+export type SetRecipeFavoriteResponse = Message<"vrooli.nutrition_planner.v1.recipe.SetRecipeFavoriteResponse"> & {
+  /**
+   * @generated from field: bool favorite = 1;
+   */
+  favorite: boolean;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.recipe.SetRecipeFavoriteResponse.
+ * Use `create(SetRecipeFavoriteResponseSchema)` to create a new message.
+ */
+export const SetRecipeFavoriteResponseSchema: GenMessage<SetRecipeFavoriteResponse> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 8);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.recipe.SetRecipeArchivedRequest
+ */
+export type SetRecipeArchivedRequest = Message<"vrooli.nutrition_planner.v1.recipe.SetRecipeArchivedRequest"> & {
+  /**
+   * @generated from field: string workspace_id = 1;
+   */
+  workspaceId: string;
+
+  /**
+   * @generated from field: string id = 2;
+   */
+  id: string;
+
+  /**
+   * @generated from field: int64 expected_revision = 3;
+   */
+  expectedRevision: bigint;
+
+  /**
+   * @generated from field: bool archived = 4;
+   */
+  archived: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp draft_updated_at = 5;
+   */
+  draftUpdatedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.recipe.SetRecipeArchivedRequest.
+ * Use `create(SetRecipeArchivedRequestSchema)` to create a new message.
+ */
+export const SetRecipeArchivedRequestSchema: GenMessage<SetRecipeArchivedRequest> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 9);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.recipe.SetRecipeArchivedResponse
+ */
+export type SetRecipeArchivedResponse = Message<"vrooli.nutrition_planner.v1.recipe.SetRecipeArchivedResponse"> & {
+  /**
+   * @generated from field: vrooli.nutrition_planner.v1.recipe.Recipe recipe = 1;
+   */
+  recipe?: Recipe | undefined;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.recipe.SetRecipeArchivedResponse.
+ * Use `create(SetRecipeArchivedResponseSchema)` to create a new message.
+ */
+export const SetRecipeArchivedResponseSchema: GenMessage<SetRecipeArchivedResponse> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 10);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.recipe.ForkRecipeDraftRequest
+ */
+export type ForkRecipeDraftRequest = Message<"vrooli.nutrition_planner.v1.recipe.ForkRecipeDraftRequest"> & {
+  /**
+   * @generated from field: string workspace_id = 1;
+   */
+  workspaceId: string;
+
+  /**
+   * @generated from field: string source_id = 2;
+   */
+  sourceId: string;
+
+  /**
+   * @generated from field: int64 source_revision = 3;
+   */
+  sourceRevision: bigint;
+
+  /**
+   * @generated from field: string name = 4;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string idempotency_key = 5;
+   */
+  idempotencyKey: string;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.recipe.ForkRecipeDraftRequest.
+ * Use `create(ForkRecipeDraftRequestSchema)` to create a new message.
+ */
+export const ForkRecipeDraftRequestSchema: GenMessage<ForkRecipeDraftRequest> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 11);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.recipe.ForkRecipeDraftResponse
+ */
+export type ForkRecipeDraftResponse = Message<"vrooli.nutrition_planner.v1.recipe.ForkRecipeDraftResponse"> & {
+  /**
+   * @generated from field: vrooli.nutrition_planner.v1.recipe.Recipe recipe = 1;
+   */
+  recipe?: Recipe | undefined;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.recipe.ForkRecipeDraftResponse.
+ * Use `create(ForkRecipeDraftResponseSchema)` to create a new message.
+ */
+export const ForkRecipeDraftResponseSchema: GenMessage<ForkRecipeDraftResponse> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 12);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.recipe.RecipeIngredient
@@ -144,6 +465,16 @@ export type RecipeIngredient = Message<"vrooli.nutrition_planner.v1.recipe.Recip
    * @generated from field: string preparation = 6;
    */
   preparation: string;
+
+  /**
+   * @generated from field: string catalog_revision_id = 7;
+   */
+  catalogRevisionId: string;
+
+  /**
+   * @generated from field: int64 catalog_revision = 8;
+   */
+  catalogRevision: bigint;
 };
 
 /**
@@ -151,7 +482,7 @@ export type RecipeIngredient = Message<"vrooli.nutrition_planner.v1.recipe.Recip
  * Use `create(RecipeIngredientSchema)` to create a new message.
  */
 export const RecipeIngredientSchema: GenMessage<RecipeIngredient> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_recipe_recipe, 1);
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 13);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.recipe.RecipeMethod
@@ -196,6 +527,30 @@ export type RecipeMethod = Message<"vrooli.nutrition_planner.v1.recipe.RecipeMet
    * @generated from field: repeated string required_device_functions = 8;
    */
   requiredDeviceFunctions: string[];
+
+  /**
+   * @generated from field: bool batchable = 9;
+   */
+  batchable: boolean;
+
+  /**
+   * @generated from field: optional int32 reheat_minutes = 10;
+   */
+  reheatMinutes?: number | undefined;
+
+  /**
+   * Reviewed maximum servings in one run with the method's required equipment.
+   *
+   * @generated from field: string max_batch_servings = 11;
+   */
+  maxBatchServings: string;
+
+  /**
+   * Exact source revisions and methods used to assemble this method.
+   *
+   * @generated from field: vrooli.nutrition_planner.v1.recipe.MealComposition composition = 12;
+   */
+  composition?: MealComposition | undefined;
 };
 
 /**
@@ -203,7 +558,73 @@ export type RecipeMethod = Message<"vrooli.nutrition_planner.v1.recipe.RecipeMet
  * Use `create(RecipeMethodSchema)` to create a new message.
  */
 export const RecipeMethodSchema: GenMessage<RecipeMethod> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_recipe_recipe, 2);
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 14);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.recipe.MealComposition
+ */
+export type MealComposition = Message<"vrooli.nutrition_planner.v1.recipe.MealComposition"> & {
+  /**
+   * @generated from field: string family = 1;
+   */
+  family: string;
+
+  /**
+   * @generated from field: repeated vrooli.nutrition_planner.v1.recipe.ComponentChoice choices = 2;
+   */
+  choices: ComponentChoice[];
+
+  /**
+   * @generated from field: string assembly_instruction = 3;
+   */
+  assemblyInstruction: string;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.recipe.MealComposition.
+ * Use `create(MealCompositionSchema)` to create a new message.
+ */
+export const MealCompositionSchema: GenMessage<MealComposition> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 15);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.recipe.ComponentChoice
+ */
+export type ComponentChoice = Message<"vrooli.nutrition_planner.v1.recipe.ComponentChoice"> & {
+  /**
+   * @generated from field: string slot = 1;
+   */
+  slot: string;
+
+  /**
+   * @generated from field: vrooli.nutrition_planner.v1.recipe.RecipeOrigin source = 2;
+   */
+  source?: RecipeOrigin | undefined;
+
+  /**
+   * @generated from field: string method_id = 3;
+   */
+  methodId: string;
+
+  /**
+   * Servings of this component for the whole assembled recipe.
+   *
+   * @generated from field: string servings = 4;
+   */
+  servings: string;
+
+  /**
+   * @generated from field: string source_name = 5;
+   */
+  sourceName: string;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.recipe.ComponentChoice.
+ * Use `create(ComponentChoiceSchema)` to create a new message.
+ */
+export const ComponentChoiceSchema: GenMessage<ComponentChoice> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 16);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.recipe.RecipeStep
@@ -243,6 +664,26 @@ export type RecipeStep = Message<"vrooli.nutrition_planner.v1.recipe.RecipeStep"
    * @generated from field: repeated string settings = 7;
    */
   settings: string[];
+
+  /**
+   * @generated from field: optional int32 active_minutes = 8;
+   */
+  activeMinutes?: number | undefined;
+
+  /**
+   * @generated from field: optional int32 passive_minutes = 9;
+   */
+  passiveMinutes?: number | undefined;
+
+  /**
+   * @generated from field: string title = 10;
+   */
+  title: string;
+
+  /**
+   * @generated from field: repeated vrooli.nutrition_planner.v1.recipe.RecipeIngredientAllocation allocations = 11;
+   */
+  allocations: RecipeIngredientAllocation[];
 };
 
 /**
@@ -250,7 +691,29 @@ export type RecipeStep = Message<"vrooli.nutrition_planner.v1.recipe.RecipeStep"
  * Use `create(RecipeStepSchema)` to create a new message.
  */
 export const RecipeStepSchema: GenMessage<RecipeStep> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_recipe_recipe, 3);
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 17);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.recipe.RecipeIngredientAllocation
+ */
+export type RecipeIngredientAllocation = Message<"vrooli.nutrition_planner.v1.recipe.RecipeIngredientAllocation"> & {
+  /**
+   * @generated from field: string ingredient_id = 1;
+   */
+  ingredientId: string;
+
+  /**
+   * @generated from field: string amount = 2;
+   */
+  amount: string;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.recipe.RecipeIngredientAllocation.
+ * Use `create(RecipeIngredientAllocationSchema)` to create a new message.
+ */
+export const RecipeIngredientAllocationSchema: GenMessage<RecipeIngredientAllocation> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 18);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.recipe.ListRecipesRequest
@@ -267,7 +730,7 @@ export type ListRecipesRequest = Message<"vrooli.nutrition_planner.v1.recipe.Lis
  * Use `create(ListRecipesRequestSchema)` to create a new message.
  */
 export const ListRecipesRequestSchema: GenMessage<ListRecipesRequest> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_recipe_recipe, 4);
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 19);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.recipe.ListRecipesResponse
@@ -284,7 +747,7 @@ export type ListRecipesResponse = Message<"vrooli.nutrition_planner.v1.recipe.Li
  * Use `create(ListRecipesResponseSchema)` to create a new message.
  */
 export const ListRecipesResponseSchema: GenMessage<ListRecipesResponse> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_recipe_recipe, 5);
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 20);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.recipe.CreateRecipeRequest
@@ -359,6 +822,25 @@ export type CreateRecipeRequest = Message<"vrooli.nutrition_planner.v1.recipe.Cr
    * @generated from field: repeated vrooli.nutrition_planner.v1.recipe.RecipeIngredient ingredients = 14;
    */
   ingredients: RecipeIngredient[];
+
+  /**
+   * @generated from field: repeated string meal_slots = 15;
+   */
+  mealSlots: string[];
+
+  /**
+   * Save an editable draft (revision zero) before the first canonical revision.
+   *
+   * @generated from field: bool save_draft = 16;
+   */
+  saveDraft: boolean;
+
+  /**
+   * A composition creates an immutable recipe with server-derived ingredients and method.
+   *
+   * @generated from field: vrooli.nutrition_planner.v1.recipe.MealComposition composition = 17;
+   */
+  composition?: MealComposition | undefined;
 };
 
 /**
@@ -366,7 +848,7 @@ export type CreateRecipeRequest = Message<"vrooli.nutrition_planner.v1.recipe.Cr
  * Use `create(CreateRecipeRequestSchema)` to create a new message.
  */
 export const CreateRecipeRequestSchema: GenMessage<CreateRecipeRequest> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_recipe_recipe, 6);
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 21);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.recipe.CreateRecipeResponse
@@ -383,7 +865,7 @@ export type CreateRecipeResponse = Message<"vrooli.nutrition_planner.v1.recipe.C
  * Use `create(CreateRecipeResponseSchema)` to create a new message.
  */
 export const CreateRecipeResponseSchema: GenMessage<CreateRecipeResponse> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_recipe_recipe, 7);
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 22);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.recipe.GetRecipeRequest
@@ -405,7 +887,7 @@ export type GetRecipeRequest = Message<"vrooli.nutrition_planner.v1.recipe.GetRe
  * Use `create(GetRecipeRequestSchema)` to create a new message.
  */
 export const GetRecipeRequestSchema: GenMessage<GetRecipeRequest> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_recipe_recipe, 8);
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 23);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.recipe.GetRecipeResponse
@@ -422,7 +904,7 @@ export type GetRecipeResponse = Message<"vrooli.nutrition_planner.v1.recipe.GetR
  * Use `create(GetRecipeResponseSchema)` to create a new message.
  */
 export const GetRecipeResponseSchema: GenMessage<GetRecipeResponse> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_recipe_recipe, 9);
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 24);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.recipe.GetRecipeRevisionRequest
@@ -449,7 +931,7 @@ export type GetRecipeRevisionRequest = Message<"vrooli.nutrition_planner.v1.reci
  * Use `create(GetRecipeRevisionRequestSchema)` to create a new message.
  */
 export const GetRecipeRevisionRequestSchema: GenMessage<GetRecipeRevisionRequest> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_recipe_recipe, 10);
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 25);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.recipe.GetRecipeRevisionResponse
@@ -466,7 +948,7 @@ export type GetRecipeRevisionResponse = Message<"vrooli.nutrition_planner.v1.rec
  * Use `create(GetRecipeRevisionResponseSchema)` to create a new message.
  */
 export const GetRecipeRevisionResponseSchema: GenMessage<GetRecipeRevisionResponse> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_recipe_recipe, 11);
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 26);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.recipe.UpdateRecipeRequest
@@ -551,6 +1033,25 @@ export type UpdateRecipeRequest = Message<"vrooli.nutrition_planner.v1.recipe.Up
    * @generated from field: repeated vrooli.nutrition_planner.v1.recipe.RecipeIngredient ingredients = 16;
    */
   ingredients: RecipeIngredient[];
+
+  /**
+   * @generated from field: vrooli.nutrition_planner.v1.recipe.MealSlotSelection meal_slots = 17;
+   */
+  mealSlots?: MealSlotSelection | undefined;
+
+  /**
+   * Required optimistic concurrency token when editing an unpublished draft.
+   *
+   * @generated from field: google.protobuf.Timestamp draft_updated_at = 18;
+   */
+  draftUpdatedAt?: Timestamp | undefined;
+
+  /**
+   * Save the reviewed draft as the first immutable, canonical revision.
+   *
+   * @generated from field: bool publish_draft = 19;
+   */
+  publishDraft: boolean;
 };
 
 /**
@@ -558,7 +1059,24 @@ export type UpdateRecipeRequest = Message<"vrooli.nutrition_planner.v1.recipe.Up
  * Use `create(UpdateRecipeRequestSchema)` to create a new message.
  */
 export const UpdateRecipeRequestSchema: GenMessage<UpdateRecipeRequest> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_recipe_recipe, 12);
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 27);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.recipe.MealSlotSelection
+ */
+export type MealSlotSelection = Message<"vrooli.nutrition_planner.v1.recipe.MealSlotSelection"> & {
+  /**
+   * @generated from field: repeated string values = 1;
+   */
+  values: string[];
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.recipe.MealSlotSelection.
+ * Use `create(MealSlotSelectionSchema)` to create a new message.
+ */
+export const MealSlotSelectionSchema: GenMessage<MealSlotSelection> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 28);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.recipe.UpdateRecipeResponse
@@ -575,7 +1093,7 @@ export type UpdateRecipeResponse = Message<"vrooli.nutrition_planner.v1.recipe.U
  * Use `create(UpdateRecipeResponseSchema)` to create a new message.
  */
 export const UpdateRecipeResponseSchema: GenMessage<UpdateRecipeResponse> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_recipe_recipe, 13);
+  messageDesc(file_nutrition_planner_v1_recipe_recipe, 29);
 
 /**
  * @generated from service vrooli.nutrition_planner.v1.recipe.RecipeService
@@ -620,6 +1138,46 @@ export const RecipeService: GenService<{
     methodKind: "unary";
     input: typeof UpdateRecipeRequestSchema;
     output: typeof UpdateRecipeResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.nutrition_planner.v1.recipe.RecipeService.SetRecipeFavorite
+   */
+  setRecipeFavorite: {
+    methodKind: "unary";
+    input: typeof SetRecipeFavoriteRequestSchema;
+    output: typeof SetRecipeFavoriteResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.nutrition_planner.v1.recipe.RecipeService.SetRecipeArchived
+   */
+  setRecipeArchived: {
+    methodKind: "unary";
+    input: typeof SetRecipeArchivedRequestSchema;
+    output: typeof SetRecipeArchivedResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.nutrition_planner.v1.recipe.RecipeService.ForkRecipeDraft
+   */
+  forkRecipeDraft: {
+    methodKind: "unary";
+    input: typeof ForkRecipeDraftRequestSchema;
+    output: typeof ForkRecipeDraftResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.nutrition_planner.v1.recipe.RecipeService.GetStarterRecipe
+   */
+  getStarterRecipe: {
+    methodKind: "unary";
+    input: typeof GetStarterRecipeRequestSchema;
+    output: typeof GetStarterRecipeResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.nutrition_planner.v1.recipe.RecipeService.SaveStarterRecipe
+   */
+  saveStarterRecipe: {
+    methodKind: "unary";
+    input: typeof SaveStarterRecipeRequestSchema;
+    output: typeof SaveStarterRecipeResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_nutrition_planner_v1_recipe_recipe, 0);

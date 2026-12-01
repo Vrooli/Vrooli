@@ -62,6 +62,7 @@ func writeResourceOwnedFileDurable(path string, data []byte, mode os.FileMode) e
 	}
 	return config.WritePrivateFileDurable(path, data, mode, p)
 }
+
 func writeResourceOwnedFileDurableStream(path string, mode os.FileMode, write func(io.Writer) error) error {
 	native, err := nativeOpenRGBPrivatePath(path)
 	if err != nil {

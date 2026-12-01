@@ -41,7 +41,6 @@ func TestDistributionTargetsAreTheCompleteSupportedMatrix(t *testing.T) {
 func TestBuildDistributionUsesCanonicalFingerprintAndCGODisabled(t *testing.T) {
 	root := t.TempDir()
 	repocontracttest.WriteRepoContract(t, root, "scenarios")
-	writeStateContractFixture(t, root)
 	writeTestFile(t, root, "go.mod", "module example.com/test\n\ngo 1.21\n")
 	writeTestFile(t, root, "go.sum", "")
 	writeTestFile(t, root, "cmd/vrooli/main.go", "package main\n")

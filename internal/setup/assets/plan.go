@@ -25,12 +25,14 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 )
 
-const planName = "setup-assets.json"
-const metadataGrowthAllowance = uint64(64 * 1024)
-const assetPlanVersion = 1
-const aptPackageManager = "apt"
-const imageManifestSchemaVersion = 1
-const imageReceiptVersion = 1
+const (
+	planName                   = "setup-assets.json"
+	metadataGrowthAllowance    = uint64(64 * 1024)
+	assetPlanVersion           = 1
+	aptPackageManager          = "apt"
+	imageManifestSchemaVersion = 1
+	imageReceiptVersion        = 1
+)
 
 type Plan struct {
 	Version            int        `json:"version"`
@@ -447,7 +449,7 @@ func inspect(ctx context.Context, root string, plan Plan, planPath string, fetch
 				inspection.Stops = append(inspection.Stops, "existing destination image is not the pinned digest; refusing replacement: "+destination)
 			} else {
 				entry.State = "already_present_verified"
-				if existing.Mode().Perm() != 0444 {
+				if existing.Mode().Perm() != 0o444 {
 					inspection.Stops = append(inspection.Stops, "existing pinned image is not read-only (0444): "+destination)
 				}
 				if existing.Size() >= 0 {
@@ -651,7 +653,7 @@ func downloadBounded(ctx context.Context, source, destination string, max uint64
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("GET %s returned HTTP %d", source, resp.StatusCode)
 	}
-	file, err := os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	file, err := os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
@@ -994,7 +996,7 @@ func writeManifestAtomic(path string, manifest ImageManifest) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".qemu-images-*.tmp")

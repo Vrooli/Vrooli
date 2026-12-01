@@ -105,3 +105,59 @@ class CancelJobResponse(_message.Message):
     JOB_FIELD_NUMBER: _ClassVar[int]
     job: Job
     def __init__(self, job: _Optional[_Union[Job, _Mapping]] = ...) -> None: ...
+
+class WeeklyDraftSchedule(_message.Message):
+    __slots__ = ("enabled", "weekday", "local_time", "timezone")
+    ENABLED_FIELD_NUMBER: _ClassVar[int]
+    WEEKDAY_FIELD_NUMBER: _ClassVar[int]
+    LOCAL_TIME_FIELD_NUMBER: _ClassVar[int]
+    TIMEZONE_FIELD_NUMBER: _ClassVar[int]
+    enabled: bool
+    weekday: int
+    local_time: str
+    timezone: str
+    def __init__(self, enabled: _Optional[bool] = ..., weekday: _Optional[int] = ..., local_time: _Optional[str] = ..., timezone: _Optional[str] = ...) -> None: ...
+
+class WeeklyDraftProposal(_message.Message):
+    __slots__ = ("period", "from_date", "to_date", "base_revision", "draft_json")
+    PERIOD_FIELD_NUMBER: _ClassVar[int]
+    FROM_DATE_FIELD_NUMBER: _ClassVar[int]
+    TO_DATE_FIELD_NUMBER: _ClassVar[int]
+    BASE_REVISION_FIELD_NUMBER: _ClassVar[int]
+    DRAFT_JSON_FIELD_NUMBER: _ClassVar[int]
+    period: str
+    from_date: str
+    to_date: str
+    base_revision: int
+    draft_json: str
+    def __init__(self, period: _Optional[str] = ..., from_date: _Optional[str] = ..., to_date: _Optional[str] = ..., base_revision: _Optional[int] = ..., draft_json: _Optional[str] = ...) -> None: ...
+
+class GetWeeklyDraftStatusRequest(_message.Message):
+    __slots__ = ("workspace_id",)
+    WORKSPACE_ID_FIELD_NUMBER: _ClassVar[int]
+    workspace_id: str
+    def __init__(self, workspace_id: _Optional[str] = ...) -> None: ...
+
+class GetWeeklyDraftStatusResponse(_message.Message):
+    __slots__ = ("schedule", "latest_draft")
+    SCHEDULE_FIELD_NUMBER: _ClassVar[int]
+    LATEST_DRAFT_FIELD_NUMBER: _ClassVar[int]
+    schedule: WeeklyDraftSchedule
+    latest_draft: WeeklyDraftProposal
+    def __init__(self, schedule: _Optional[_Union[WeeklyDraftSchedule, _Mapping]] = ..., latest_draft: _Optional[_Union[WeeklyDraftProposal, _Mapping]] = ...) -> None: ...
+
+class UpdateWeeklyDraftScheduleRequest(_message.Message):
+    __slots__ = ("workspace_id", "schedule")
+    WORKSPACE_ID_FIELD_NUMBER: _ClassVar[int]
+    SCHEDULE_FIELD_NUMBER: _ClassVar[int]
+    workspace_id: str
+    schedule: WeeklyDraftSchedule
+    def __init__(self, workspace_id: _Optional[str] = ..., schedule: _Optional[_Union[WeeklyDraftSchedule, _Mapping]] = ...) -> None: ...
+
+class DismissWeeklyDraftRequest(_message.Message):
+    __slots__ = ("workspace_id", "period")
+    WORKSPACE_ID_FIELD_NUMBER: _ClassVar[int]
+    PERIOD_FIELD_NUMBER: _ClassVar[int]
+    workspace_id: str
+    period: str
+    def __init__(self, workspace_id: _Optional[str] = ..., period: _Optional[str] = ...) -> None: ...

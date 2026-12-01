@@ -4,13 +4,15 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file source-ledger/v1/scopes/scopes.proto.
  */
 export const file_source_ledger_v1_scopes_scopes: GenFile = /*@__PURE__*/
-  fileDesc("CiRzb3VyY2UtbGVkZ2VyL3YxL3Njb3Blcy9zY29wZXMucHJvdG8SHnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNjb3BlcyKIAQoJRmFjZXRTcGVjEgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJEhAKCGd1aWRhbmNlGAMgASgJEhgKEHJldGVudGlvbl9wb2xpY3kYBCABKAkSGwoTY29tcGFjdGlvbl9lbGlnaWJsZRgFIAEoCBIXCg9yZXNpZGVudF9idWRnZXQYBiABKAUi2AEKBVNjb3BlEgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJEhcKD2Zyb250aWVyX3RhcmdldBgDIAEoBRITCgt3YWtlX2J1ZGdldBgEIAEoBRIXCg9tYXhfZW50cnlfbGluZXMYBSABKAUSOQoGZmFjZXRzGAYgAygLMikudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2NvcGVzLkZhY2V0U3BlYxIZChF3YWtlX2J1ZGdldF9jaGFycxgHIAEoBRIXCg9tYXhfZW50cnlfY2hhcnMYCCABKAUiSgoSQ3JlYXRlU2NvcGVSZXF1ZXN0EjQKBXNjb3BlGAEgASgLMiUudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2NvcGVzLlNjb3BlIksKE0NyZWF0ZVNjb3BlUmVzcG9uc2USNAoFc2NvcGUYASABKAsyJS52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuU2NvcGUiIgoRTGlzdFNjb3Blc1JlcXVlc3QSDQoFc2NvcGUYASABKAkiSwoSTGlzdFNjb3Blc1Jlc3BvbnNlEjUKBnNjb3BlcxgBIAMoCzIlLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNjb3Blcy5TY29wZSK1AgoOUG9saWN5U25hcHNob3QSFwoPZnJvbnRpZXJfdGFyZ2V0GAEgASgFEhkKEXdha2VfYnVkZ2V0X2xpbmVzGAIgASgFEhkKEXdha2VfYnVkZ2V0X2NoYXJzGAMgASgFEhcKD21heF9lbnRyeV9saW5lcxgEIAEoBRIXCg9tYXhfZW50cnlfY2hhcnMYBSABKAUSHgoWZnJvbnRpZXJfdGFyZ2V0X29yaWdpbhgGIAEoCRIgChh3YWtlX2J1ZGdldF9saW5lc19vcmlnaW4YByABKAkSIAoYd2FrZV9idWRnZXRfY2hhcnNfb3JpZ2luGAggASgJEh4KFm1heF9lbnRyeV9saW5lc19vcmlnaW4YCSABKAkSHgoWbWF4X2VudHJ5X2NoYXJzX29yaWdpbhgKIAEoCSIhChBHZXRQb2xpY3lSZXF1ZXN0Eg0KBXNjb3BlGAEgASgJIt4BChFHZXRQb2xpY3lSZXNwb25zZRJBCgllZmZlY3RpdmUYASABKAsyLi52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuUG9saWN5U25hcHNob3QSQAoIZGVmYXVsdHMYAiABKAsyLi52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuUG9saWN5U25hcHNob3QSRAoIbGl2ZW5lc3MYAyABKAsyMi52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuQ29tcGFjdGlvbkxpdmVuZXNzInMKEkNvbXBhY3Rpb25MaXZlbmVzcxIfChd1bnN1bW1hcml6ZWRfbGVhZl9jb3VudBgBIAEoBRIjChtvbGRlc3RfdW5zdW1tYXJpemVkX2xlYWZfYXQYAiABKAkSFwoPbGFzdF9zdW1tYXJ5X2F0GAMgASgJIqMCChBTZXRQb2xpY3lSZXF1ZXN0Eg0KBXNjb3BlGAEgASgJEhwKD2Zyb250aWVyX3RhcmdldBgCIAEoBUgAiAEBEh4KEXdha2VfYnVkZ2V0X2xpbmVzGAMgASgFSAGIAQESHgoRd2FrZV9idWRnZXRfY2hhcnMYBCABKAVIAogBARIcCg9tYXhfZW50cnlfbGluZXMYBSABKAVIA4gBARIcCg9tYXhfZW50cnlfY2hhcnMYBiABKAVIBIgBAUISChBfZnJvbnRpZXJfdGFyZ2V0QhQKEl93YWtlX2J1ZGdldF9saW5lc0IUChJfd2FrZV9idWRnZXRfY2hhcnNCEgoQX21heF9lbnRyeV9saW5lc0ISChBfbWF4X2VudHJ5X2NoYXJzIt4BChFTZXRQb2xpY3lSZXNwb25zZRJBCgllZmZlY3RpdmUYASABKAsyLi52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuUG9saWN5U25hcHNob3QSQAoIZGVmYXVsdHMYAiABKAsyLi52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuUG9saWN5U25hcHNob3QSRAoIbGl2ZW5lc3MYAyABKAsyMi52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuQ29tcGFjdGlvbkxpdmVuZXNzIiMKElJlc2V0UG9saWN5UmVxdWVzdBINCgVzY29wZRgBIAEoCSLgAQoTUmVzZXRQb2xpY3lSZXNwb25zZRJBCgllZmZlY3RpdmUYASABKAsyLi52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuUG9saWN5U25hcHNob3QSQAoIZGVmYXVsdHMYAiABKAsyLi52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuUG9saWN5U25hcHNob3QSRAoIbGl2ZW5lc3MYAyABKAsyMi52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuQ29tcGFjdGlvbkxpdmVuZXNzMtgECg1TY29wZXNTZXJ2aWNlEnYKC0NyZWF0ZVNjb3BlEjIudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2NvcGVzLkNyZWF0ZVNjb3BlUmVxdWVzdBozLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNjb3Blcy5DcmVhdGVTY29wZVJlc3BvbnNlEnMKCkxpc3RTY29wZXMSMS52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuTGlzdFNjb3Blc1JlcXVlc3QaMi52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuTGlzdFNjb3Blc1Jlc3BvbnNlEnAKCUdldFBvbGljeRIwLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNjb3Blcy5HZXRQb2xpY3lSZXF1ZXN0GjEudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2NvcGVzLkdldFBvbGljeVJlc3BvbnNlEnAKCVNldFBvbGljeRIwLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNjb3Blcy5TZXRQb2xpY3lSZXF1ZXN0GjEudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2NvcGVzLlNldFBvbGljeVJlc3BvbnNlEnYKC1Jlc2V0UG9saWN5EjIudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2NvcGVzLlJlc2V0UG9saWN5UmVxdWVzdBozLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNjb3Blcy5SZXNldFBvbGljeVJlc3BvbnNlQlFaT2dpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vc291cmNlLWxlZGdlci92MS9zY29wZXM7c2NvcGVzdjFiBnByb3RvMw");
+  fileDesc("CiRzb3VyY2UtbGVkZ2VyL3YxL3Njb3Blcy9zY29wZXMucHJvdG8SHnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNjb3BlcyKIAQoJRmFjZXRTcGVjEgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJEhAKCGd1aWRhbmNlGAMgASgJEhgKEHJldGVudGlvbl9wb2xpY3kYBCABKAkSGwoTY29tcGFjdGlvbl9lbGlnaWJsZRgFIAEoCBIXCg9yZXNpZGVudF9idWRnZXQYBiABKAUi2AEKBVNjb3BlEgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJEhcKD2Zyb250aWVyX3RhcmdldBgDIAEoBRITCgt3YWtlX2J1ZGdldBgEIAEoBRIXCg9tYXhfZW50cnlfbGluZXMYBSABKAUSOQoGZmFjZXRzGAYgAygLMikudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2NvcGVzLkZhY2V0U3BlYxIZChF3YWtlX2J1ZGdldF9jaGFycxgHIAEoBRIXCg9tYXhfZW50cnlfY2hhcnMYCCABKAUiSgoSQ3JlYXRlU2NvcGVSZXF1ZXN0EjQKBXNjb3BlGAEgASgLMiUudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2NvcGVzLlNjb3BlIksKE0NyZWF0ZVNjb3BlUmVzcG9uc2USNAoFc2NvcGUYASABKAsyJS52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuU2NvcGUiIgoRTGlzdFNjb3Blc1JlcXVlc3QSDQoFc2NvcGUYASABKAkiSwoSTGlzdFNjb3Blc1Jlc3BvbnNlEjUKBnNjb3BlcxgBIAMoCzIlLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNjb3Blcy5TY29wZSK1AgoOUG9saWN5U25hcHNob3QSFwoPZnJvbnRpZXJfdGFyZ2V0GAEgASgFEhkKEXdha2VfYnVkZ2V0X2xpbmVzGAIgASgFEhkKEXdha2VfYnVkZ2V0X2NoYXJzGAMgASgFEhcKD21heF9lbnRyeV9saW5lcxgEIAEoBRIXCg9tYXhfZW50cnlfY2hhcnMYBSABKAUSHgoWZnJvbnRpZXJfdGFyZ2V0X29yaWdpbhgGIAEoCRIgChh3YWtlX2J1ZGdldF9saW5lc19vcmlnaW4YByABKAkSIAoYd2FrZV9idWRnZXRfY2hhcnNfb3JpZ2luGAggASgJEh4KFm1heF9lbnRyeV9saW5lc19vcmlnaW4YCSABKAkSHgoWbWF4X2VudHJ5X2NoYXJzX29yaWdpbhgKIAEoCSIhChBHZXRQb2xpY3lSZXF1ZXN0Eg0KBXNjb3BlGAEgASgJIqYCChFHZXRQb2xpY3lSZXNwb25zZRJBCgllZmZlY3RpdmUYASABKAsyLi52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuUG9saWN5U25hcHNob3QSQAoIZGVmYXVsdHMYAiABKAsyLi52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuUG9saWN5U25hcHNob3QSRAoIbGl2ZW5lc3MYAyABKAsyMi52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuQ29tcGFjdGlvbkxpdmVuZXNzEkYKCmVucmljaG1lbnQYBCABKAsyMi52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuRW5yaWNobWVudExpdmVuZXNzIrEBChJFbnJpY2htZW50TGl2ZW5lc3MSGgoScGVuZGluZ19lbWJlZGRpbmdzGAEgASgDEh8KF3BlbmRpbmdfY2xhc3NpZmljYXRpb25zGAIgASgDEh8KF29sZGVzdF9wZW5kaW5nX2VudHJ5X2F0GAMgASgJEhsKE2RlZmVycmVkX2VtYmVkZGluZ3MYBCABKAMSIAoYZGVmZXJyZWRfY2xhc3NpZmljYXRpb25zGAUgASgDInMKEkNvbXBhY3Rpb25MaXZlbmVzcxIfChd1bnN1bW1hcml6ZWRfbGVhZl9jb3VudBgBIAEoBRIjChtvbGRlc3RfdW5zdW1tYXJpemVkX2xlYWZfYXQYAiABKAkSFwoPbGFzdF9zdW1tYXJ5X2F0GAMgASgJIqMCChBTZXRQb2xpY3lSZXF1ZXN0Eg0KBXNjb3BlGAEgASgJEhwKD2Zyb250aWVyX3RhcmdldBgCIAEoBUgAiAEBEh4KEXdha2VfYnVkZ2V0X2xpbmVzGAMgASgFSAGIAQESHgoRd2FrZV9idWRnZXRfY2hhcnMYBCABKAVIAogBARIcCg9tYXhfZW50cnlfbGluZXMYBSABKAVIA4gBARIcCg9tYXhfZW50cnlfY2hhcnMYBiABKAVIBIgBAUISChBfZnJvbnRpZXJfdGFyZ2V0QhQKEl93YWtlX2J1ZGdldF9saW5lc0IUChJfd2FrZV9idWRnZXRfY2hhcnNCEgoQX21heF9lbnRyeV9saW5lc0ISChBfbWF4X2VudHJ5X2NoYXJzIt4BChFTZXRQb2xpY3lSZXNwb25zZRJBCgllZmZlY3RpdmUYASABKAsyLi52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuUG9saWN5U25hcHNob3QSQAoIZGVmYXVsdHMYAiABKAsyLi52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuUG9saWN5U25hcHNob3QSRAoIbGl2ZW5lc3MYAyABKAsyMi52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuQ29tcGFjdGlvbkxpdmVuZXNzIiMKElJlc2V0UG9saWN5UmVxdWVzdBINCgVzY29wZRgBIAEoCSLgAQoTUmVzZXRQb2xpY3lSZXNwb25zZRJBCgllZmZlY3RpdmUYASABKAsyLi52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuUG9saWN5U25hcHNob3QSQAoIZGVmYXVsdHMYAiABKAsyLi52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuUG9saWN5U25hcHNob3QSRAoIbGl2ZW5lc3MYAyABKAsyMi52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuQ29tcGFjdGlvbkxpdmVuZXNzIqwBCgtDb3JwdXNHcmFudBIWCg5wcmluY2lwYWxfa2luZBgBIAEoCRIPCgdzdWJqZWN0GAIgASgJEhMKC3Blcm1pc3Npb25zGAMgAygJEi4KCmV4cGlyZXNfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCHByb3ZpZGVyGAUgASgJEg4KBmlzc3VlchgGIAEoCRINCgVyZWFsbRgHIAEoCSLyAQoSQ29ycHVzQWNjZXNzUG9saWN5EgwKBG1vZGUYASABKAkSDgoGdGVuYW50GAIgASgJEg0KBW93bmVyGAMgASgJEi8KC3ZhbGlkX3VudGlsGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI7CgZncmFudHMYBSADKAsyKy52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuQ29ycHVzR3JhbnQSFgoOb3duZXJfcHJvdmlkZXIYBiABKAkSFAoMb3duZXJfaXNzdWVyGAcgASgJEhMKC293bmVyX3JlYWxtGAggASgJIicKFkdldENvcnB1c0FjY2Vzc1JlcXVlc3QSDQoFc2NvcGUYASABKAkibwoXR2V0Q29ycHVzQWNjZXNzUmVzcG9uc2USQgoGcG9saWN5GAEgASgLMjIudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2NvcGVzLkNvcnB1c0FjY2Vzc1BvbGljeRIQCghyZXZpc2lvbhgCIAEoAyKaAQoaUmVwbGFjZUNvcnB1c0FjY2Vzc1JlcXVlc3QSDQoFc2NvcGUYASABKAkSQgoGcG9saWN5GAIgASgLMjIudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2NvcGVzLkNvcnB1c0FjY2Vzc1BvbGljeRIZChFleHBlY3RlZF9yZXZpc2lvbhgDIAEoAxIOCgZyZWFzb24YBCABKAkiLwobUmVwbGFjZUNvcnB1c0FjY2Vzc1Jlc3BvbnNlEhAKCHJldmlzaW9uGAEgASgDMu4GCg1TY29wZXNTZXJ2aWNlEnYKC0NyZWF0ZVNjb3BlEjIudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2NvcGVzLkNyZWF0ZVNjb3BlUmVxdWVzdBozLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNjb3Blcy5DcmVhdGVTY29wZVJlc3BvbnNlEnMKCkxpc3RTY29wZXMSMS52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuTGlzdFNjb3Blc1JlcXVlc3QaMi52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuTGlzdFNjb3Blc1Jlc3BvbnNlEnAKCUdldFBvbGljeRIwLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNjb3Blcy5HZXRQb2xpY3lSZXF1ZXN0GjEudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2NvcGVzLkdldFBvbGljeVJlc3BvbnNlEnAKCVNldFBvbGljeRIwLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNjb3Blcy5TZXRQb2xpY3lSZXF1ZXN0GjEudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2NvcGVzLlNldFBvbGljeVJlc3BvbnNlEnYKC1Jlc2V0UG9saWN5EjIudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2NvcGVzLlJlc2V0UG9saWN5UmVxdWVzdBozLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNjb3Blcy5SZXNldFBvbGljeVJlc3BvbnNlEoIBCg9HZXRDb3JwdXNBY2Nlc3MSNi52cm9vbGkuc291cmNlX2xlZGdlci52MS5zY29wZXMuR2V0Q29ycHVzQWNjZXNzUmVxdWVzdBo3LnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNjb3Blcy5HZXRDb3JwdXNBY2Nlc3NSZXNwb25zZRKOAQoTUmVwbGFjZUNvcnB1c0FjY2VzcxI6LnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNjb3Blcy5SZXBsYWNlQ29ycHVzQWNjZXNzUmVxdWVzdBo7LnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNjb3Blcy5SZXBsYWNlQ29ycHVzQWNjZXNzUmVzcG9uc2VCUVpPZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9zb3VyY2UtbGVkZ2VyL3YxL3Njb3BlcztzY29wZXN2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message vrooli.source_ledger.v1.scopes.FacetSpec
@@ -271,6 +273,11 @@ export type GetPolicyResponse = Message<"vrooli.source_ledger.v1.scopes.GetPolic
    * @generated from field: vrooli.source_ledger.v1.scopes.CompactionLiveness liveness = 3;
    */
   liveness?: CompactionLiveness | undefined;
+
+  /**
+   * @generated from field: vrooli.source_ledger.v1.scopes.EnrichmentLiveness enrichment = 4;
+   */
+  enrichment?: EnrichmentLiveness | undefined;
 };
 
 /**
@@ -279,6 +286,43 @@ export type GetPolicyResponse = Message<"vrooli.source_ledger.v1.scopes.GetPolic
  */
 export const GetPolicyResponseSchema: GenMessage<GetPolicyResponse> = /*@__PURE__*/
   messageDesc(file_source_ledger_v1_scopes_scopes, 8);
+
+/**
+ * @generated from message vrooli.source_ledger.v1.scopes.EnrichmentLiveness
+ */
+export type EnrichmentLiveness = Message<"vrooli.source_ledger.v1.scopes.EnrichmentLiveness"> & {
+  /**
+   * @generated from field: int64 pending_embeddings = 1;
+   */
+  pendingEmbeddings: bigint;
+
+  /**
+   * @generated from field: int64 pending_classifications = 2;
+   */
+  pendingClassifications: bigint;
+
+  /**
+   * @generated from field: string oldest_pending_entry_at = 3;
+   */
+  oldestPendingEntryAt: string;
+
+  /**
+   * @generated from field: int64 deferred_embeddings = 4;
+   */
+  deferredEmbeddings: bigint;
+
+  /**
+   * @generated from field: int64 deferred_classifications = 5;
+   */
+  deferredClassifications: bigint;
+};
+
+/**
+ * Describes the message vrooli.source_ledger.v1.scopes.EnrichmentLiveness.
+ * Use `create(EnrichmentLivenessSchema)` to create a new message.
+ */
+export const EnrichmentLivenessSchema: GenMessage<EnrichmentLiveness> = /*@__PURE__*/
+  messageDesc(file_source_ledger_v1_scopes_scopes, 9);
 
 /**
  * @generated from message vrooli.source_ledger.v1.scopes.CompactionLiveness
@@ -305,7 +349,7 @@ export type CompactionLiveness = Message<"vrooli.source_ledger.v1.scopes.Compact
  * Use `create(CompactionLivenessSchema)` to create a new message.
  */
 export const CompactionLivenessSchema: GenMessage<CompactionLiveness> = /*@__PURE__*/
-  messageDesc(file_source_ledger_v1_scopes_scopes, 9);
+  messageDesc(file_source_ledger_v1_scopes_scopes, 10);
 
 /**
  * @generated from message vrooli.source_ledger.v1.scopes.SetPolicyRequest
@@ -347,7 +391,7 @@ export type SetPolicyRequest = Message<"vrooli.source_ledger.v1.scopes.SetPolicy
  * Use `create(SetPolicyRequestSchema)` to create a new message.
  */
 export const SetPolicyRequestSchema: GenMessage<SetPolicyRequest> = /*@__PURE__*/
-  messageDesc(file_source_ledger_v1_scopes_scopes, 10);
+  messageDesc(file_source_ledger_v1_scopes_scopes, 11);
 
 /**
  * @generated from message vrooli.source_ledger.v1.scopes.SetPolicyResponse
@@ -374,7 +418,7 @@ export type SetPolicyResponse = Message<"vrooli.source_ledger.v1.scopes.SetPolic
  * Use `create(SetPolicyResponseSchema)` to create a new message.
  */
 export const SetPolicyResponseSchema: GenMessage<SetPolicyResponse> = /*@__PURE__*/
-  messageDesc(file_source_ledger_v1_scopes_scopes, 11);
+  messageDesc(file_source_ledger_v1_scopes_scopes, 12);
 
 /**
  * @generated from message vrooli.source_ledger.v1.scopes.ResetPolicyRequest
@@ -391,7 +435,7 @@ export type ResetPolicyRequest = Message<"vrooli.source_ledger.v1.scopes.ResetPo
  * Use `create(ResetPolicyRequestSchema)` to create a new message.
  */
 export const ResetPolicyRequestSchema: GenMessage<ResetPolicyRequest> = /*@__PURE__*/
-  messageDesc(file_source_ledger_v1_scopes_scopes, 12);
+  messageDesc(file_source_ledger_v1_scopes_scopes, 13);
 
 /**
  * @generated from message vrooli.source_ledger.v1.scopes.ResetPolicyResponse
@@ -418,7 +462,194 @@ export type ResetPolicyResponse = Message<"vrooli.source_ledger.v1.scopes.ResetP
  * Use `create(ResetPolicyResponseSchema)` to create a new message.
  */
 export const ResetPolicyResponseSchema: GenMessage<ResetPolicyResponse> = /*@__PURE__*/
-  messageDesc(file_source_ledger_v1_scopes_scopes, 13);
+  messageDesc(file_source_ledger_v1_scopes_scopes, 14);
+
+/**
+ * @generated from message vrooli.source_ledger.v1.scopes.CorpusGrant
+ */
+export type CorpusGrant = Message<"vrooli.source_ledger.v1.scopes.CorpusGrant"> & {
+  /**
+   * @generated from field: string principal_kind = 1;
+   */
+  principalKind: string;
+
+  /**
+   * @generated from field: string subject = 2;
+   */
+  subject: string;
+
+  /**
+   * @generated from field: repeated string permissions = 3;
+   */
+  permissions: string[];
+
+  /**
+   * @generated from field: google.protobuf.Timestamp expires_at = 4;
+   */
+  expiresAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string provider = 5;
+   */
+  provider: string;
+
+  /**
+   * @generated from field: string issuer = 6;
+   */
+  issuer: string;
+
+  /**
+   * @generated from field: string realm = 7;
+   */
+  realm: string;
+};
+
+/**
+ * Describes the message vrooli.source_ledger.v1.scopes.CorpusGrant.
+ * Use `create(CorpusGrantSchema)` to create a new message.
+ */
+export const CorpusGrantSchema: GenMessage<CorpusGrant> = /*@__PURE__*/
+  messageDesc(file_source_ledger_v1_scopes_scopes, 15);
+
+/**
+ * @generated from message vrooli.source_ledger.v1.scopes.CorpusAccessPolicy
+ */
+export type CorpusAccessPolicy = Message<"vrooli.source_ledger.v1.scopes.CorpusAccessPolicy"> & {
+  /**
+   * @generated from field: string mode = 1;
+   */
+  mode: string;
+
+  /**
+   * @generated from field: string tenant = 2;
+   */
+  tenant: string;
+
+  /**
+   * @generated from field: string owner = 3;
+   */
+  owner: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp valid_until = 4;
+   */
+  validUntil?: Timestamp | undefined;
+
+  /**
+   * @generated from field: repeated vrooli.source_ledger.v1.scopes.CorpusGrant grants = 5;
+   */
+  grants: CorpusGrant[];
+
+  /**
+   * @generated from field: string owner_provider = 6;
+   */
+  ownerProvider: string;
+
+  /**
+   * @generated from field: string owner_issuer = 7;
+   */
+  ownerIssuer: string;
+
+  /**
+   * @generated from field: string owner_realm = 8;
+   */
+  ownerRealm: string;
+};
+
+/**
+ * Describes the message vrooli.source_ledger.v1.scopes.CorpusAccessPolicy.
+ * Use `create(CorpusAccessPolicySchema)` to create a new message.
+ */
+export const CorpusAccessPolicySchema: GenMessage<CorpusAccessPolicy> = /*@__PURE__*/
+  messageDesc(file_source_ledger_v1_scopes_scopes, 16);
+
+/**
+ * @generated from message vrooli.source_ledger.v1.scopes.GetCorpusAccessRequest
+ */
+export type GetCorpusAccessRequest = Message<"vrooli.source_ledger.v1.scopes.GetCorpusAccessRequest"> & {
+  /**
+   * @generated from field: string scope = 1;
+   */
+  scope: string;
+};
+
+/**
+ * Describes the message vrooli.source_ledger.v1.scopes.GetCorpusAccessRequest.
+ * Use `create(GetCorpusAccessRequestSchema)` to create a new message.
+ */
+export const GetCorpusAccessRequestSchema: GenMessage<GetCorpusAccessRequest> = /*@__PURE__*/
+  messageDesc(file_source_ledger_v1_scopes_scopes, 17);
+
+/**
+ * @generated from message vrooli.source_ledger.v1.scopes.GetCorpusAccessResponse
+ */
+export type GetCorpusAccessResponse = Message<"vrooli.source_ledger.v1.scopes.GetCorpusAccessResponse"> & {
+  /**
+   * @generated from field: vrooli.source_ledger.v1.scopes.CorpusAccessPolicy policy = 1;
+   */
+  policy?: CorpusAccessPolicy | undefined;
+
+  /**
+   * @generated from field: int64 revision = 2;
+   */
+  revision: bigint;
+};
+
+/**
+ * Describes the message vrooli.source_ledger.v1.scopes.GetCorpusAccessResponse.
+ * Use `create(GetCorpusAccessResponseSchema)` to create a new message.
+ */
+export const GetCorpusAccessResponseSchema: GenMessage<GetCorpusAccessResponse> = /*@__PURE__*/
+  messageDesc(file_source_ledger_v1_scopes_scopes, 18);
+
+/**
+ * @generated from message vrooli.source_ledger.v1.scopes.ReplaceCorpusAccessRequest
+ */
+export type ReplaceCorpusAccessRequest = Message<"vrooli.source_ledger.v1.scopes.ReplaceCorpusAccessRequest"> & {
+  /**
+   * @generated from field: string scope = 1;
+   */
+  scope: string;
+
+  /**
+   * @generated from field: vrooli.source_ledger.v1.scopes.CorpusAccessPolicy policy = 2;
+   */
+  policy?: CorpusAccessPolicy | undefined;
+
+  /**
+   * @generated from field: int64 expected_revision = 3;
+   */
+  expectedRevision: bigint;
+
+  /**
+   * @generated from field: string reason = 4;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message vrooli.source_ledger.v1.scopes.ReplaceCorpusAccessRequest.
+ * Use `create(ReplaceCorpusAccessRequestSchema)` to create a new message.
+ */
+export const ReplaceCorpusAccessRequestSchema: GenMessage<ReplaceCorpusAccessRequest> = /*@__PURE__*/
+  messageDesc(file_source_ledger_v1_scopes_scopes, 19);
+
+/**
+ * @generated from message vrooli.source_ledger.v1.scopes.ReplaceCorpusAccessResponse
+ */
+export type ReplaceCorpusAccessResponse = Message<"vrooli.source_ledger.v1.scopes.ReplaceCorpusAccessResponse"> & {
+  /**
+   * @generated from field: int64 revision = 1;
+   */
+  revision: bigint;
+};
+
+/**
+ * Describes the message vrooli.source_ledger.v1.scopes.ReplaceCorpusAccessResponse.
+ * Use `create(ReplaceCorpusAccessResponseSchema)` to create a new message.
+ */
+export const ReplaceCorpusAccessResponseSchema: GenMessage<ReplaceCorpusAccessResponse> = /*@__PURE__*/
+  messageDesc(file_source_ledger_v1_scopes_scopes, 20);
 
 /**
  * @generated from service vrooli.source_ledger.v1.scopes.ScopesService
@@ -463,6 +694,22 @@ export const ScopesService: GenService<{
     methodKind: "unary";
     input: typeof ResetPolicyRequestSchema;
     output: typeof ResetPolicyResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.source_ledger.v1.scopes.ScopesService.GetCorpusAccess
+   */
+  getCorpusAccess: {
+    methodKind: "unary";
+    input: typeof GetCorpusAccessRequestSchema;
+    output: typeof GetCorpusAccessResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.source_ledger.v1.scopes.ScopesService.ReplaceCorpusAccess
+   */
+  replaceCorpusAccess: {
+    methodKind: "unary";
+    input: typeof ReplaceCorpusAccessRequestSchema;
+    output: typeof ReplaceCorpusAccessResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_source_ledger_v1_scopes_scopes, 0);

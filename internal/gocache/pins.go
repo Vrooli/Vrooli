@@ -116,6 +116,9 @@ func (p *pinSnapshot) refresh(sessionsDir string) error {
 		if !strings.HasSuffix(name, pinJournalSuffix) {
 			continue
 		}
+		if !entry.Type().IsRegular() {
+			return fmt.Errorf("pin journal %s is not a regular file", name)
+		}
 		live, err := p.refreshJournal(filepath.Join(sessionsDir, name), name)
 		if err != nil {
 			return err

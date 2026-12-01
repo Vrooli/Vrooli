@@ -88,9 +88,9 @@ message CatalogSnapshot {
   string sha256 = 2;
   CatalogSource source = 3;
   google.protobuf.Timestamp captured_at = 4;
-  // Live Palomar advisory supplied only by PreviewCatalogEntry.
+  // Live Palomar advisory supplied by PreviewCatalogEntry and SearchCatalogPriority.
   CatalogPriorityCheck priority_check = 5;
-  // Live GitHub advisory supplied only by PreviewCatalogEntry.
+  // Live GitHub advisory supplied by PreviewCatalogEntry and SearchCatalogPriority.
   CatalogPriorityCheck github_priority_check = 6;
 }
 
@@ -127,6 +127,9 @@ message CatalogPriorityCandidate {
   repeated string matched_queries = 8;
   // GitHub result kind, when applicable.
   string kind = 9;
+  string version = 10;
+  // GitHub issue or pull request state, when available.
+  string publication_status = 11;
 }
 
 // A proof receipt binds the checked term to the registered target and checker environment.
@@ -181,6 +184,8 @@ message PreviewCatalogEntryRequest {
   repeated int32 additional_definition_ids = 3;
   // Additional public theorem names or statement phrases to send to Palomar.
   repeated string additional_priority_queries = 4;
+  // Read only current publisher metadata for a lightweight refresh.
+  bool skip_priority = 5;
 }
 message PreviewCatalogEntryResponse {
   CatalogSnapshot snapshot = 1;
@@ -200,6 +205,15 @@ message GetCatalogSnapshotRequest {
   string snapshot_id = 1;
 }
 message GetCatalogSnapshotResponse {
+  CatalogSnapshot snapshot = 1;
+}
+
+message SearchCatalogPriorityRequest {
+  string snapshot_id = 1;
+  // Public phrases and pinned GitHub URLs. Never include draft text.
+  repeated string public_queries = 2;
+}
+message SearchCatalogPriorityResponse {
   CatalogSnapshot snapshot = 1;
 }
 
@@ -244,6 +258,13 @@ message PriorWorkObservation {
   google.protobuf.Timestamp checked_at = 4;
   string notes = 5;
   string evidence_sha256 = 6;
+  // Provider or primary_reference, when recorded from a discovery review.
+  string source = 7;
+  string search_packet_sha256 = 8;
+  // Candidate identity within the packet. Empty for provider coverage.
+  string candidate_id = 9;
+  // external, own_submission, or unknown. Empty for provider coverage.
+  string attribution = 10;
 }
 
 message ReviewedClaim {
@@ -329,6 +350,95 @@ message RecordResearchReplayRequest {
 }
 message RecordResearchReplayResponse {
   ResearchReplay replay = 1;
+}
+
+enum PeerReviewEvidenceKind {
+  PEER_REVIEW_EVIDENCE_KIND_UNSPECIFIED = 0;
+  PEER_REVIEW_EVIDENCE_KIND_MANUSCRIPT = 1;
+  PEER_REVIEW_EVIDENCE_KIND_FORMAL_PROOF = 2;
+  PEER_REVIEW_EVIDENCE_KIND_EXACT_COMPUTATION = 3;
+  PEER_REVIEW_EVIDENCE_KIND_SIMULATION = 4;
+}
+
+enum PeerReviewVerdict {
+  PEER_REVIEW_VERDICT_UNSPECIFIED = 0;
+  PEER_REVIEW_VERDICT_ACCEPTED = 1;
+  PEER_REVIEW_VERDICT_CHANGES_REQUIRED = 2;
+  PEER_REVIEW_VERDICT_INCONCLUSIVE = 3;
+}
+
+enum PeerReviewFindingKind {
+  PEER_REVIEW_FINDING_KIND_UNSPECIFIED = 0;
+  PEER_REVIEW_FINDING_KIND_PRIOR_WORK = 1;
+  PEER_REVIEW_FINDING_KIND_COVERAGE = 2;
+  PEER_REVIEW_FINDING_KIND_CORRECTNESS = 3;
+  PEER_REVIEW_FINDING_KIND_REPRODUCIBILITY = 4;
+  PEER_REVIEW_FINDING_KIND_EXPOSITION = 5;
+}
+
+enum PeerReviewFindingResolution {
+  PEER_REVIEW_FINDING_RESOLUTION_UNSPECIFIED = 0;
+  PEER_REVIEW_FINDING_RESOLUTION_OPEN = 1;
+  PEER_REVIEW_FINDING_RESOLUTION_RESOLVED = 2;
+}
+
+message PeerReviewFinding {
+  PeerReviewFindingKind kind = 1;
+  string description = 2;
+  PeerReviewFindingResolution resolution = 3;
+  string resolution_notes = 4;
+}
+
+// An independent review of one evidence kind for one exact target and draft revision.
+message PeerReviewInput {
+  string claim_id = 1;
+  string target_sha256 = 2;
+  string draft_sha256 = 3;
+  string author = 4;
+  string reviewer = 5;
+  PeerReviewEvidenceKind evidence_kind = 6;
+  string reviewed_scope = 7;
+  string coverage_limits = 8;
+  PeerReviewVerdict verdict = 9;
+  repeated PeerReviewFinding findings = 10;
+  // Optional prior review by the same reviewer for the same exact pins and kind.
+  string supersedes_review_id = 11;
+  // Optional recorded replay considered by the reviewer. Its outcome has its own scope.
+  string replay_id = 12;
+}
+
+message PeerReview {
+  string review_id = 1;
+  PeerReviewInput input = 2;
+  google.protobuf.Timestamp recorded_at = 3;
+  // False when a subsequent review explicitly supersedes this record.
+  bool current = 4;
+}
+
+message PeerReviewDisposition {
+  PeerReviewEvidenceKind evidence_kind = 1;
+  PeerReviewVerdict verdict = 2;
+}
+
+message RecordPeerReviewRequest {
+  PeerReviewInput input = 1;
+}
+message RecordPeerReviewResponse {
+  PeerReview review = 1;
+}
+message GetPeerReviewsRequest {
+  string claim_id = 1;
+  // Set both digests to read one exact revision, or leave both empty for history.
+  string target_sha256 = 2;
+  string draft_sha256 = 3;
+  string after_review_id = 4;
+}
+message GetPeerReviewsResponse {
+  ReviewedClaim claim = 1;
+  repeated PeerReview reviews = 2;
+  string next_after_review_id = 3;
+  // Computed from all current reviews for an exact revision, independent of pagination.
+  repeated PeerReviewDisposition dispositions = 4;
 }
 
 message RecordStatementReviewRequest {
@@ -436,6 +546,38 @@ message FinishAttemptResponse {
   Attempt attempt = 1;
 }
 
+message RecoverProverHandoffRequest {
+  string problem_id = 1;
+  string attempt_id = 2;
+  string execution_id = 3;
+}
+
+message ProverAccounting {
+  int64 gross_tokens = 1;
+  int64 non_cache_tokens = 2;
+  int64 cache_read_tokens = 3;
+  int64 turns = 4;
+  int64 wall_seconds = 5;
+  bool tokens_known = 6;
+  optional int64 charge_micro_usd = 7;
+  bool complete = 8;
+  string model = 9;
+}
+
+message RecoverProverHandoffResponse {
+  string execution_id = 1;
+  string run_id = 2;
+  string sandbox_id = 3;
+  string definition_digest = 4;
+  string proof = 5;
+  string checkpoint = 6;
+  string proof_source = 7;
+  string checkpoint_source = 8;
+  ProverAccounting accounting = 9;
+  string proof_sha256 = 10;
+  string checkpoint_sha256 = 11;
+}
+
 service MathResearchService {
   // RegisterProblem is idempotent for the same ID and exact problem contents.
   rpc RegisterProblem(RegisterProblemRequest) returns (RegisterProblemResponse) {}
@@ -449,6 +591,9 @@ service MathResearchService {
   rpc GetCatalogSnapshot(GetCatalogSnapshotRequest) returns (GetCatalogSnapshotResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  rpc SearchCatalogPriority(SearchCatalogPriorityRequest) returns (SearchCatalogPriorityResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   rpc RecordReviewedClaim(RecordReviewedClaimRequest) returns (RecordReviewedClaimResponse) {
     option idempotency_level = IDEMPOTENT;
   }
@@ -460,6 +605,12 @@ service MathResearchService {
   }
   rpc RecordResearchReplay(RecordResearchReplayRequest) returns (RecordResearchReplayResponse) {
     option idempotency_level = IDEMPOTENT;
+  }
+  rpc RecordPeerReview(RecordPeerReviewRequest) returns (RecordPeerReviewResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc GetPeerReviews(GetPeerReviewsRequest) returns (GetPeerReviewsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
   }
   rpc RecordStatementReview(RecordStatementReviewRequest) returns (RecordStatementReviewResponse) {}
   rpc CheckProof(CheckProofRequest) returns (CheckProofResponse) {}
@@ -483,4 +634,8 @@ service MathResearchService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
   rpc FinishAttempt(FinishAttemptRequest) returns (FinishAttemptResponse) {}
+  // RecoverProverHandoff retains terminal prover work before the independent proof check.
+  rpc RecoverProverHandoff(RecoverProverHandoffRequest) returns (RecoverProverHandoffResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
 }

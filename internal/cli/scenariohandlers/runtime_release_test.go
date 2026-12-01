@@ -5,15 +5,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"reflect"
+	"strings"
+	"testing"
+
 	scenarioapp "github.com/vrooli/vrooli/internal/app/scenario"
 	"github.com/vrooli/vrooli/internal/cli/rootcli"
 	. "github.com/vrooli/vrooli/internal/cli/scenariocli"
 	"github.com/vrooli/vrooli/internal/lifecycle"
 	"github.com/vrooli/vrooli/internal/lifecycle/retainedruntime"
-	"io"
-	"reflect"
-	"strings"
-	"testing"
 )
 
 type releaseFake struct {
@@ -24,14 +25,16 @@ type releaseFake struct {
 	selected                string
 }
 
-func (r *releaseFake) CaptureRuntimeRelease(_ context.Context, n, p string) (retainedruntime.Release, error) {
-	r.calls = append(r.calls, "capture:"+n+":"+p)
+func (r *releaseFake) CaptureRuntimeRelease(_ context.Context, n, p, artifacts string) (retainedruntime.Release, error) {
+	r.calls = append(r.calls, "capture:"+n+":"+p+":"+artifacts)
 	return r.result, r.err
 }
+
 func (r *releaseFake) VerifyRuntimeRelease(_ context.Context, n, id string) (retainedruntime.Release, error) {
 	r.calls = append(r.calls, "verify:"+n+":"+id)
 	return r.result, r.err
 }
+
 func (r *releaseFake) SelectedRuntimeReleaseID(_ context.Context, n string) (string, error) {
 	return r.selected, r.err
 }
@@ -43,10 +46,12 @@ func TestRuntimeReleaseHandlersPreserveMetadataAndFailClosed(t *testing.T) {
 			fake := &releaseFake{result: retainedruntime.Release{ID: "exact-id", Scenario: "demo", RuntimeDir: "/retained", BuildIdentity: "build", ServiceManifestSHA256: "manifest-sha256"}}
 			deps := rootcli.HandlerDeps[struct{}]{Stdout: func(struct{}) io.Writer { return &out }, Globals: func(struct{}) rootcli.GlobalOptions { return rootcli.GlobalOptions{} }, LifecycleRunner: func(struct{}) (scenarioapp.PhaseRunner, error) { return fake, nil }}
 			args := []string{"demo", "--json"}
-			want := "capture:demo:"
+			want := "capture:demo:/canonical:/stage"
 			if id == CommandVerifyRuntime {
 				args = append(args, "exact-id")
 				want = "verify:demo:exact-id"
+			} else {
+				args = append(args, "--path", "/canonical", "--artifact-dir", "/stage")
 			}
 			handler := buildRuntimeReleaseHandlers(deps)[id]
 			if err := handler(struct{}{}, args); err != nil {

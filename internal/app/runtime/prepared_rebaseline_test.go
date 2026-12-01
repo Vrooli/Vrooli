@@ -25,7 +25,6 @@ func TestPreparedRebaselineStatePathsUseSharedHomeInterlock(t *testing.T) {
 	transitions := filepath.Join(stateDir, "root-rebaseline")
 	want := preparedRebaselineStatePaths{
 		transitions: transitions,
-		pause:       filepath.Join(transitions, "pause.json"),
 		progress:    filepath.Join(transitions, "progress.json"),
 		lock:        filepath.Join(transitions, "transition.lock"),
 	}
@@ -56,7 +55,7 @@ func TestPreparePreparedRebaselineRecoveryPreservesRetainedPathOnFailure(t *test
 			watchdogSHA := "qualified-digest"
 			if !tc.missingWatchdog {
 				data := []byte("qualified watchdog")
-				if err := os.WriteFile(stagedWatchdog, data, 0700); err != nil {
+				if err := os.WriteFile(stagedWatchdog, data, 0o700); err != nil {
 					t.Fatal(err)
 				}
 				watchdogSHA = fmtHash(data)
@@ -64,7 +63,7 @@ func TestPreparePreparedRebaselineRecoveryPreservesRetainedPathOnFailure(t *test
 			progressPath := filepath.Join(dir, "progress.json")
 			if tc.badProgress {
 				parentFile := filepath.Join(dir, "not-a-directory")
-				if err := os.WriteFile(parentFile, []byte("file"), 0600); err != nil {
+				if err := os.WriteFile(parentFile, []byte("file"), 0o600); err != nil {
 					t.Fatal(err)
 				}
 				progressPath = filepath.Join(parentFile, "progress.json")
@@ -99,7 +98,7 @@ func TestPreparePreparedRebaselineRecoveryMarksProgressAfterDurableWrite(t *test
 	dir := t.TempDir()
 	watchdog := filepath.Join(dir, "watchdog")
 	data := []byte("qualified watchdog")
-	if err := os.WriteFile(watchdog, data, 0700); err != nil {
+	if err := os.WriteFile(watchdog, data, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	const bundleSHA = "bundle-sha"

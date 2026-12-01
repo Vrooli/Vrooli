@@ -22,7 +22,7 @@ func TestWriteSetupStatusJSONCarriesSafeguardVerdicts(t *testing.T) {
 		},
 		MissingRequired: []string{"runtime_supervisor"},
 	}
-	if err := writeSetupStatusJSON(&out, "readiness", report, SetupReadiness{Status: "missing", Blockers: []string{"runtime_supervisor"}, Source: ReadinessSourceInProcess}); err != nil {
+	if err := renderSetupStatus(&out, "readiness", report, SetupReadiness{Status: "missing", Blockers: []string{"runtime_supervisor"}, Source: ReadinessSourceInProcess}); err != nil {
 		t.Fatal(err)
 	}
 	var decoded SetupStatusReport

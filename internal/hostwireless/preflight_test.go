@@ -15,9 +15,11 @@ func TestPreflightRejectsMissingIdentityBeforeObservation(t *testing.T) {
 }
 
 func TestPreflightDoesNotPromoteSignedBytesOrEnrollmentToLiveReadiness(t *testing.T) {
-	r := ActivationPreflight{Plan: ActivationPlan{KernelRelease: nobleABI, RecoveryRelease: "7.0.0-29-generic", Preserved: []FileIdentity{{Path: "/boot/grub/grub.cfg", Issue: "permission denied"}}},
+	r := ActivationPreflight{
+		Plan:       ActivationPlan{KernelRelease: nobleABI, RecoveryRelease: "7.0.0-29-generic", Preserved: []FileIdentity{{Path: "/boot/grub/grub.cfg", Issue: "permission denied"}}},
 		SignedCopy: &SignedCopyEvidence{SignaturesVerified: true}, SigningTrust: &SigningTrust{Enrollment: "enrolled", KernelKeyring: "subject_key_identifier_found"},
-		Firmware: []FirmwarePreflight{{CandidateVerified: true}}}
+		Firmware: []FirmwarePreflight{{CandidateVerified: true}},
+	}
 	steps := activationSteps(r)
 	want := map[string]string{"stock_recovery": "protected_identity_unavailable", "sign": "authenticated_copies_observed", "kernel_trust": "independent_native_proof_required", "firmware": "verified_candidates_require_transaction", "stage_and_rollback": "privileged_adapter_and_live_qualification_required", "activate": "coordinated_device_effect_required"}
 	for _, step := range steps {

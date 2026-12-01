@@ -2,11 +2,11 @@ package setup
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
 
+	"github.com/vrooli/vrooli/internal/cliout"
 	"github.com/vrooli/vrooli/internal/hostreq"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
@@ -63,7 +63,7 @@ func (s *setupService) runSetupStatus(root, home string, opts Options, stdout io
 	verdict := verifySetupReadiness(root, report, nil)
 	broker := s.deps.inspectPrivilegeBroker()
 	if opts.JSON {
-		return writeSetupStatusJSON(stdout, phase, report, verdict, broker)
+		return renderSetupStatus(stdout, phase, report, verdict, broker)
 	}
 	if verdict.Source == ReadinessSourceUnavailable {
 		_, _ = fmt.Fprintf(stdout, "[INFO]    Readiness: unverified (%s)\n", verdict.Reason)
@@ -114,7 +114,7 @@ type SetupStatusMissing struct {
 // branch on it and ignore unknown fields.
 const SetupStatusReportVersion = "1"
 
-func writeSetupStatusJSON(stdout io.Writer, phase string, report hostreqkit.Report, verdict SetupReadiness, broker ...privilegebroker.SetupStatus) error {
+func renderSetupStatus(stdout io.Writer, phase string, report hostreqkit.Report, verdict SetupReadiness, broker ...privilegebroker.SetupStatus) error {
 	payload := SetupStatusReport{
 		Version:     SetupStatusReportVersion,
 		Phase:       phase,
@@ -128,9 +128,7 @@ func writeSetupStatusJSON(stdout io.Writer, phase string, report hostreqkit.Repo
 	if len(broker) > 0 {
 		payload.PrivilegeBroker = &broker[0]
 	}
-	encoder := json.NewEncoder(stdout)
-	encoder.SetIndent("", "  ")
-	return encoder.Encode(payload)
+	return cliout.WriteJSON(stdout, payload)
 }
 
 func renderPrivilegeBrokerStatus(stdout io.Writer, status privilegebroker.SetupStatus) {

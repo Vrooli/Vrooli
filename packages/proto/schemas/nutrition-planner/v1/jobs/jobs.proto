@@ -7,6 +7,9 @@ service JobsService {
   rpc CreateJob(CreateJobRequest) returns (CreateJobResponse);
   rpc TransitionJob(TransitionJobRequest) returns (TransitionJobResponse);
   rpc CancelJob(CancelJobRequest) returns (CancelJobResponse);
+  rpc GetWeeklyDraftStatus(GetWeeklyDraftStatusRequest) returns (GetWeeklyDraftStatusResponse);
+  rpc UpdateWeeklyDraftSchedule(UpdateWeeklyDraftScheduleRequest) returns (GetWeeklyDraftStatusResponse);
+  rpc DismissWeeklyDraft(DismissWeeklyDraftRequest) returns (GetWeeklyDraftStatusResponse);
 }
 
 message Job {
@@ -30,3 +33,35 @@ message TransitionJobRequest { string workspace_id = 1; string id = 2; string ne
 message TransitionJobResponse { Job job = 1; }
 message CancelJobRequest { string workspace_id = 1; string id = 2; }
 message CancelJobResponse { Job job = 1; }
+
+
+message WeeklyDraftSchedule {
+  bool enabled = 1;
+  int32 weekday = 2; // 0 is Sunday.
+  string local_time = 3; // HH:MM wall-clock time.
+  string timezone = 4; // IANA timezone.
+}
+
+message WeeklyDraftProposal {
+  string period = 1; // Monday civil date of the scheduled week.
+  string from_date = 2;
+  string to_date = 3;
+  int64 base_revision = 4;
+  string draft_json = 5;
+}
+
+message GetWeeklyDraftStatusRequest { string workspace_id = 1; }
+message GetWeeklyDraftStatusResponse {
+  WeeklyDraftSchedule schedule = 1;
+  WeeklyDraftProposal latest_draft = 2;
+}
+
+message UpdateWeeklyDraftScheduleRequest {
+  string workspace_id = 1;
+  WeeklyDraftSchedule schedule = 2;
+}
+
+message DismissWeeklyDraftRequest {
+  string workspace_id = 1;
+  string period = 2;
+}

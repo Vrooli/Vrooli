@@ -2,6 +2,8 @@ package host
 
 import (
 	"context"
+	"slices"
+	"strings"
 
 	"github.com/vrooli/vrooli/internal/hostinventory"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
@@ -50,6 +52,22 @@ func runKernelModuleDrift(inv hostinventory.HostInventory) checks.Result {
 	}
 	registry := hostreqkit.NewRegistry(hostreqkit.AptProvider{}, hostreqkit.DarwinProvider{})
 	for _, driver := range inv.Packages.Drivers {
+		// A newly installed kernel can be selected at the next boot while the
+		// running kernel is still healthy. Check actual installed kernel images,
+		// not leftover /lib/modules directories from removed kernels.
+		if inv.Packages.Manager == "dpkg" && strings.EqualFold(driver.VendorID, "10de") {
+			for _, pkg := range inv.Packages.InstalledPackages {
+				kernel, ok := strings.CutPrefix(pkg.Name, "linux-image-")
+				if !ok || len(kernel) == 0 || kernel[0] < '0' || kernel[0] > '9' || kernel == inv.Kernel.Release {
+					continue
+				}
+				expected, ok := hostreqkit.DeriveNvidiaModulePackage(firstDriverPackage(driver), kernel)
+				if ok && !slices.Contains(inv.Packages.Installed, expected) {
+					warning++
+					evidence = append(evidence, map[string]any{"kind": "unverified_nvidia_module_for_installed_kernel", "kernel": kernel, "imagePackage": pkg.Name, "expectedPackage": expected, "note": "A DKMS module may provide this driver; verify module availability before booting this kernel."})
+				}
+			}
+		}
 		facts := hostreqkit.Facts{
 			OS:              inv.Platform,
 			VendorID:        driver.VendorID,
@@ -96,6 +114,7 @@ func runKernelModuleDrift(inv hostinventory.HostInventory) checks.Result {
 		Details: baseDetails(inv, evidence, []string{
 			"Compare the running kernel release with installed module packages.",
 			"Confirm required kernel module packages are installed for the running kernel before reboot-sensitive workloads run.",
+			"Before reboot, verify the selected installed kernel has a compatible NVIDIA module, including any DKMS-provided module.",
 			"When a missing NVIDIA module package has an apt candidate, generate an operator-approved remediation script instead of running package commands automatically.",
 		}),
 	}

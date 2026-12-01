@@ -34,7 +34,7 @@ func lockWirelessPackageState(root *os.Root) (func(), error) {
 			return nil, err
 		}
 		var st unix.Stat_t
-		if err = unix.Fstat(int(file.Fd()), &st); err != nil || st.Uid != uint32(os.Geteuid()) || st.Mode&022 != 0 || st.Mode&unix.S_IFMT != unix.S_IFREG {
+		if err = unix.Fstat(int(file.Fd()), &st); err != nil || st.Uid != uint32(os.Geteuid()) || st.Mode&0o22 != 0 || st.Mode&unix.S_IFMT != unix.S_IFREG {
 			file.Close()
 			release()
 			return nil, errors.New("untrusted package-maintenance lock")
@@ -70,7 +70,7 @@ func qualifyWirelessScratchParent(root *os.Root) error {
 		}
 		st = &value
 	}
-	if !info.IsDir() || st.Uid != uint32(os.Geteuid()) || (st.Mode&022 != 0 && st.Mode&unix.S_ISVTX == 0) {
+	if !info.IsDir() || st.Uid != uint32(os.Geteuid()) || (st.Mode&0o22 != 0 && st.Mode&unix.S_ISVTX == 0) {
 		return errors.New("untrusted native wireless scratch parent")
 	}
 	return nil

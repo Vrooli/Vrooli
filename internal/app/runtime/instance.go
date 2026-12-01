@@ -113,8 +113,20 @@ func (app *Service) InspectRuntimeInstance(ctx context.Context, home, instanceID
 	return nil
 }
 
+// runtimeProcessRefUsable reports whether the reference carries enough identity
+// to compare against a live process table. A missing probe, boot, pid, or start
+// time means the answer is unknown rather than absent.
+func runtimeProcessRefUsable(ref scenarioruntime.ProcessRef, currentBootID string, processErr error) bool {
+	return processErr == nil &&
+		currentBootID != "" &&
+		ref.PID != nil &&
+		*ref.PID > 1 &&
+		ref.HostBootID != "" &&
+		!ref.StartedAt.IsZero()
+}
+
 func runtimeProcessRefState(ref scenarioruntime.ProcessRef, currentBootID string, processes map[int]supervision.ProcessInfo, processErr error) string {
-	if processErr != nil || currentBootID == "" || ref.PID == nil || *ref.PID <= 1 || ref.HostBootID == "" || ref.StartedAt.IsZero() {
+	if !runtimeProcessRefUsable(ref, currentBootID, processErr) {
 		return "unknown"
 	}
 	if ref.HostBootID != currentBootID {

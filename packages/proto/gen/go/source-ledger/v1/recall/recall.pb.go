@@ -36,13 +36,17 @@ type RecallHit struct {
 	Scope       string                 `protobuf:"bytes,16,opt,name=scope,proto3" json:"scope,omitempty"`
 	CategoryIds []string               `protobuf:"bytes,17,rep,name=category_ids,json=categoryIds,proto3" json:"category_ids,omitempty"`
 	// Original evidence and routing hint are exposed when zooming a leaf.
-	Evidence      string `protobuf:"bytes,18,opt,name=evidence,proto3" json:"evidence,omitempty"`
-	RoutingHint   string `protobuf:"bytes,19,opt,name=routing_hint,json=routingHint,proto3" json:"routing_hint,omitempty"`
-	ActorId       string `protobuf:"bytes,20,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
-	RunId         string `protobuf:"bytes,21,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	SourceRuntime string `protobuf:"bytes,22,opt,name=source_runtime,json=sourceRuntime,proto3" json:"source_runtime,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Evidence      string                  `protobuf:"bytes,18,opt,name=evidence,proto3" json:"evidence,omitempty"`
+	RoutingHint   string                  `protobuf:"bytes,19,opt,name=routing_hint,json=routingHint,proto3" json:"routing_hint,omitempty"`
+	ActorId       string                  `protobuf:"bytes,20,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	RunId         string                  `protobuf:"bytes,21,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	SourceRuntime string                  `protobuf:"bytes,22,opt,name=source_runtime,json=sourceRuntime,proto3" json:"source_runtime,omitempty"`
+	Source        *shared.SourceReference `protobuf:"bytes,23,opt,name=source,proto3" json:"source,omitempty"`
+	Trust         shared.TrustState       `protobuf:"varint,24,opt,name=trust,proto3,enum=vrooli.source_ledger.v1.shared.TrustState" json:"trust,omitempty"`
+	// Direct inputs used by a derived summary. Drill down for original observations.
+	CitationNodeIds []string `protobuf:"bytes,25,rep,name=citation_node_ids,json=citationNodeIds,proto3" json:"citation_node_ids,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *RecallHit) Reset() {
@@ -185,6 +189,27 @@ func (x *RecallHit) GetSourceRuntime() string {
 		return x.SourceRuntime
 	}
 	return ""
+}
+
+func (x *RecallHit) GetSource() *shared.SourceReference {
+	if x != nil {
+		return x.Source
+	}
+	return nil
+}
+
+func (x *RecallHit) GetTrust() shared.TrustState {
+	if x != nil {
+		return x.Trust
+	}
+	return shared.TrustState(0)
+}
+
+func (x *RecallHit) GetCitationNodeIds() []string {
+	if x != nil {
+		return x.CitationNodeIds
+	}
+	return nil
 }
 
 type RecallRequest struct {
@@ -650,7 +675,7 @@ var File_source_ledger_v1_recall_recall_proto protoreflect.FileDescriptor
 
 const file_source_ledger_v1_recall_recall_proto_rawDesc = "" +
 	"\n" +
-	"$source-ledger/v1/recall/recall.proto\x12\x1evrooli.source_ledger.v1.recall\x1a)source-ledger/v1/shared/degradation.proto\"\xb8\x03\n" +
+	"$source-ledger/v1/recall/recall.proto\x12\x1evrooli.source_ledger.v1.recall\x1a)source-ledger/v1/shared/degradation.proto\x1a(source-ledger/v1/shared/provenance.proto\"\xef\x04\n" +
 	"\tRecallHit\x12\x19\n" +
 	"\bentry_id\x18\x01 \x01(\tR\aentryId\x12\x19\n" +
 	"\bfacet_id\x18\x02 \x01(\tR\afacetId\x12\x12\n" +
@@ -668,7 +693,10 @@ const file_source_ledger_v1_recall_recall_proto_rawDesc = "" +
 	"\frouting_hint\x18\x13 \x01(\tR\vroutingHint\x12\x19\n" +
 	"\bactor_id\x18\x14 \x01(\tR\aactorId\x12\x15\n" +
 	"\x06run_id\x18\x15 \x01(\tR\x05runId\x12%\n" +
-	"\x0esource_runtime\x18\x16 \x01(\tR\rsourceRuntime\"m\n" +
+	"\x0esource_runtime\x18\x16 \x01(\tR\rsourceRuntime\x12G\n" +
+	"\x06source\x18\x17 \x01(\v2/.vrooli.source_ledger.v1.shared.SourceReferenceR\x06source\x12@\n" +
+	"\x05trust\x18\x18 \x01(\x0e2*.vrooli.source_ledger.v1.shared.TrustStateR\x05trust\x12*\n" +
+	"\x11citation_node_ids\x18\x19 \x03(\tR\x0fcitationNodeIds\"m\n" +
 	"\rRecallRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x14\n" +
@@ -730,27 +758,31 @@ var file_source_ledger_v1_recall_recall_proto_goTypes = []any{
 	(*ZoomResponse)(nil),              // 6: vrooli.source_ledger.v1.recall.ZoomResponse
 	(*ListSiblingEventsRequest)(nil),  // 7: vrooli.source_ledger.v1.recall.ListSiblingEventsRequest
 	(*ListSiblingEventsResponse)(nil), // 8: vrooli.source_ledger.v1.recall.ListSiblingEventsResponse
-	(*shared.Degradation)(nil),        // 9: vrooli.source_ledger.v1.shared.Degradation
+	(*shared.SourceReference)(nil),    // 9: vrooli.source_ledger.v1.shared.SourceReference
+	(shared.TrustState)(0),            // 10: vrooli.source_ledger.v1.shared.TrustState
+	(*shared.Degradation)(nil),        // 11: vrooli.source_ledger.v1.shared.Degradation
 }
 var file_source_ledger_v1_recall_recall_proto_depIdxs = []int32{
-	0, // 0: vrooli.source_ledger.v1.recall.RecallResponse.hits:type_name -> vrooli.source_ledger.v1.recall.RecallHit
-	9, // 1: vrooli.source_ledger.v1.recall.RecallResponse.degradations:type_name -> vrooli.source_ledger.v1.shared.Degradation
-	0, // 2: vrooli.source_ledger.v1.recall.WakeResponse.hits:type_name -> vrooli.source_ledger.v1.recall.RecallHit
-	0, // 3: vrooli.source_ledger.v1.recall.ZoomResponse.constituents:type_name -> vrooli.source_ledger.v1.recall.RecallHit
-	0, // 4: vrooli.source_ledger.v1.recall.ListSiblingEventsResponse.entries:type_name -> vrooli.source_ledger.v1.recall.RecallHit
-	1, // 5: vrooli.source_ledger.v1.recall.RecallService.Recall:input_type -> vrooli.source_ledger.v1.recall.RecallRequest
-	3, // 6: vrooli.source_ledger.v1.recall.RecallService.Wake:input_type -> vrooli.source_ledger.v1.recall.WakeRequest
-	5, // 7: vrooli.source_ledger.v1.recall.RecallService.Zoom:input_type -> vrooli.source_ledger.v1.recall.ZoomRequest
-	7, // 8: vrooli.source_ledger.v1.recall.RecallService.ListSiblingEvents:input_type -> vrooli.source_ledger.v1.recall.ListSiblingEventsRequest
-	2, // 9: vrooli.source_ledger.v1.recall.RecallService.Recall:output_type -> vrooli.source_ledger.v1.recall.RecallResponse
-	4, // 10: vrooli.source_ledger.v1.recall.RecallService.Wake:output_type -> vrooli.source_ledger.v1.recall.WakeResponse
-	6, // 11: vrooli.source_ledger.v1.recall.RecallService.Zoom:output_type -> vrooli.source_ledger.v1.recall.ZoomResponse
-	8, // 12: vrooli.source_ledger.v1.recall.RecallService.ListSiblingEvents:output_type -> vrooli.source_ledger.v1.recall.ListSiblingEventsResponse
-	9, // [9:13] is the sub-list for method output_type
-	5, // [5:9] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	9,  // 0: vrooli.source_ledger.v1.recall.RecallHit.source:type_name -> vrooli.source_ledger.v1.shared.SourceReference
+	10, // 1: vrooli.source_ledger.v1.recall.RecallHit.trust:type_name -> vrooli.source_ledger.v1.shared.TrustState
+	0,  // 2: vrooli.source_ledger.v1.recall.RecallResponse.hits:type_name -> vrooli.source_ledger.v1.recall.RecallHit
+	11, // 3: vrooli.source_ledger.v1.recall.RecallResponse.degradations:type_name -> vrooli.source_ledger.v1.shared.Degradation
+	0,  // 4: vrooli.source_ledger.v1.recall.WakeResponse.hits:type_name -> vrooli.source_ledger.v1.recall.RecallHit
+	0,  // 5: vrooli.source_ledger.v1.recall.ZoomResponse.constituents:type_name -> vrooli.source_ledger.v1.recall.RecallHit
+	0,  // 6: vrooli.source_ledger.v1.recall.ListSiblingEventsResponse.entries:type_name -> vrooli.source_ledger.v1.recall.RecallHit
+	1,  // 7: vrooli.source_ledger.v1.recall.RecallService.Recall:input_type -> vrooli.source_ledger.v1.recall.RecallRequest
+	3,  // 8: vrooli.source_ledger.v1.recall.RecallService.Wake:input_type -> vrooli.source_ledger.v1.recall.WakeRequest
+	5,  // 9: vrooli.source_ledger.v1.recall.RecallService.Zoom:input_type -> vrooli.source_ledger.v1.recall.ZoomRequest
+	7,  // 10: vrooli.source_ledger.v1.recall.RecallService.ListSiblingEvents:input_type -> vrooli.source_ledger.v1.recall.ListSiblingEventsRequest
+	2,  // 11: vrooli.source_ledger.v1.recall.RecallService.Recall:output_type -> vrooli.source_ledger.v1.recall.RecallResponse
+	4,  // 12: vrooli.source_ledger.v1.recall.RecallService.Wake:output_type -> vrooli.source_ledger.v1.recall.WakeResponse
+	6,  // 13: vrooli.source_ledger.v1.recall.RecallService.Zoom:output_type -> vrooli.source_ledger.v1.recall.ZoomResponse
+	8,  // 14: vrooli.source_ledger.v1.recall.RecallService.ListSiblingEvents:output_type -> vrooli.source_ledger.v1.recall.ListSiblingEventsResponse
+	11, // [11:15] is the sub-list for method output_type
+	7,  // [7:11] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_source_ledger_v1_recall_recall_proto_init() }

@@ -116,6 +116,8 @@ func proveAttachedScopedChild(ctx context.Context, ref ExecutorScopeRef, lease s
 	if err != nil || canonicalPath == "" || !strings.HasPrefix(canonicalPath, "/") {
 		return 0, false
 	}
+	// Process-table entries store the unified path. Exact process bindings
+	// retain the kernel's hierarchy prefix.
 	wantCgroup := "0::" + canonicalPath
 
 	provenancePresent := lease.BindingID != ""
@@ -159,7 +161,7 @@ func proveAttachedScopedChild(ctx context.Context, ref ExecutorScopeRef, lease s
 		// live work conservatively; it still cannot prove eventual absence.
 		for _, member := range members {
 			entry, ok := entries[member]
-			if !ok || strings.HasPrefix(entry.State, "Z") || entry.PPID != lease.PID || entry.Cgroup != wantCgroup {
+			if !ok || strings.HasPrefix(entry.State, "Z") || entry.PPID != lease.PID || entry.Cgroup != canonicalPath {
 				continue
 			}
 			if childPID != 0 {
@@ -172,7 +174,7 @@ func proveAttachedScopedChild(ctx context.Context, ref ExecutorScopeRef, lease s
 		return 0, false
 	}
 	entry, exists := entries[childPID]
-	if !exists || strings.HasPrefix(entry.State, "Z") || entry.PPID != lease.PID || entry.Cgroup != wantCgroup {
+	if !exists || strings.HasPrefix(entry.State, "Z") || entry.PPID != lease.PID || entry.Cgroup != canonicalPath {
 		return 0, false
 	}
 	childBinding, err := scopeReadProcessBinding(childPID)

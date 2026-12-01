@@ -93,9 +93,8 @@ func (r Record) validate(home string) error {
 	// CandidateStateContract and PriorStateContract are recorded identities, not
 	// the compatibility decision. The decision is directional and is re-derived
 	// from the frozen images (QualifyRollbackImages) before a record is admitted,
-	// so a compatible pair may legitimately carry different whole-source
-	// identities. Requiring equality here would make the legacy identity digest
-	// override the versioned manifest and force a transition for a change the
+	// so a compatible pair may legitimately carry different state-format
+	// digests. Requiring equality here would force a transition for a change the
 	// manifest already proved safe.
 	if r.PriorPID <= 0 || !validIncarnation(r.PriorIncarnation) || !idPattern.MatchString(r.PriorNativeInvocation) {
 		return fmt.Errorf("%w: prior native identity is incomplete", ErrConflict)

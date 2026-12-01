@@ -109,14 +109,15 @@ func (c *Controller) prepareManagedUpdateLaunch(ctx context.Context, u ManagedSe
 		if _, err := image.Seek(0, io.SeekStart); err != nil {
 			return ManagedUpdateLaunchIntent{}, err
 		}
-		if err := writeResourceOwnedFileDurableStream(launcher, 0755, func(dst io.Writer) error {
+		if err := writeResourceOwnedFileDurableStream(launcher, 0o755, func(dst io.Writer) error {
 			_, err := io.Copy(dst, &managedUpdateContextReader{ctx: ctx, reader: image})
 			return err
 		}); err != nil {
 			return ManagedUpdateLaunchIntent{}, err
 		}
 	}
-	r := ManagedUpdateRuntime{NativeAccount: nativeAccount, OwnerPrincipal: ownerPrincipal,
+	r := ManagedUpdateRuntime{
+		NativeAccount: nativeAccount, OwnerPrincipal: ownerPrincipal,
 		Root: c.Root, Home: c.Home, StateHome: os.Getenv("XDG_STATE_HOME"), StateDir: paths.StateDir, Launcher: launcher, LauncherSHA256: digest, Port: port,
 		Limits: platform.ServiceLimits{MemoryMaxBytes: managedUpdateRoleMemory, TasksMax: 128, CPUWeight: 100},
 	}

@@ -268,21 +268,42 @@ func scenarioGeneratedOutputs(item scenario.Scenario) (generatedOutputSet, error
 	if scenarioName == "" {
 		scenarioName = filepath.Base(scenarioRoot)
 	}
-	for name, component := range item.Manifest.Components {
+	components := item.ProfileComponents
+	if components == nil {
+		components = item.Manifest.Components
+	}
+	// Evidence produced by one profile can be consumed by another profile of
+	// the same authored tree. Neither profile's build output is source input.
+	variants := map[string]struct{}{"live": {}, componentVariantOutputLabel([]string{item.Variant}): {}}
+	for profile := range item.Manifest.Profiles {
+		variants[componentVariantOutputLabel([]string{profile})] = struct{}{}
+	}
+	for name, component := range components {
 		spec, ok := builderRegistry[strings.TrimSpace(component.Build.Kind)]
 		if !ok || spec.Reserved {
 			continue
 		}
-		targets, err := componentBuildTargets(name, scenarioRoot, scenarioName, component, spec, "", item.Variant)
-		if err != nil {
-			return nil, fmt.Errorf("derive generated output for component %q: %w", name, err)
-		}
-		for _, target := range targets {
-			relative, err := filepath.Rel(scenarioRoot, target.Output)
-			if err != nil || filepath.IsAbs(relative) || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-				continue
+		for variant := range variants {
+			targets, err := componentBuildTargets(name, scenarioRoot, scenarioName, component, spec, "", variant)
+			if err != nil {
+				return nil, fmt.Errorf("derive generated output for component %q: %w", name, err)
 			}
-			outputs[filepath.ToSlash(filepath.Clean(relative))] = struct{}{}
+			for _, target := range targets {
+				output := target.Output
+				if spec.StageDirectory {
+					publishDir := componentPublishTarget(output, true)
+					sourceDir := filepath.Join(scenarioRoot, filepath.FromSlash(component.Build.Dir))
+					// Exclude the published asset tree only when it cannot hide the build source.
+					if source, err := filepath.Rel(publishDir, sourceDir); err == nil && !filepath.IsLocal(source) {
+						output = publishDir
+					}
+				}
+				relative, err := filepath.Rel(scenarioRoot, output)
+				if err != nil || relative == "." || !filepath.IsLocal(relative) {
+					continue
+				}
+				outputs[filepath.ToSlash(relative)] = struct{}{}
+			}
 		}
 	}
 	return outputs, nil

@@ -28,15 +28,19 @@ const (
 )
 
 type activityNetworkLaunchFacts struct {
-	PID              int
-	Executable       string
-	CommandLine      string
-	RootlessKitPath  string
-	RootlessKitArgs  []string
-	ArtifactPath     string
-	StateDir         string
-	ChildPID         int
-	ChildParentPID   int
+	PID             int
+	Executable      string
+	CommandLine     string
+	RootlessKitPath string
+	RootlessKitArgs []string
+	ArtifactPath    string
+	StateDir        string
+	ChildPID        int
+	ChildParentPID  int
+	// ChildAncestorPID is the managed owner whose private state directory
+	// published the child chain. RootlessKit may re-exec itself, so the service
+	// artifact can be a grandchild of the owner; this anchors the proven chain.
+	ChildAncestorPID int
 	ChildExecutable  string
 	ChildCommandLine string
 	ChildArgs        []string
@@ -56,7 +60,7 @@ func classifyActivityNetworkLaunch(f activityNetworkLaunchFacts) (activityNetwor
 		if !processCommandLineMatches(f.CommandLine, f.RootlessKitPath, f.RootlessKitArgs) {
 			return activityNetworkLaunchUnknown, fmt.Errorf("RootlessKit owner does not match its declared launcher arguments")
 		}
-		if f.ChildPID <= 1 || f.ChildParentPID != f.PID ||
+		if f.ChildPID <= 1 || (f.ChildParentPID != f.PID && f.ChildAncestorPID != f.PID) ||
 			filepath.Clean(strings.TrimSuffix(f.ChildExecutable, " (deleted)")) != filepath.Clean(f.ArtifactPath) ||
 			!processCommandLineMatches(f.ChildCommandLine, f.ArtifactPath, f.ChildArgs) {
 			return activityNetworkLaunchUnknown, fmt.Errorf("RootlessKit child is not proven to belong to its managed owner")
@@ -128,12 +132,9 @@ func RunActivityNetworkOwnerCommand(resource string, command []string) (bool, er
 	if err != nil || !strings.Contains(commandLine, "--state-dir "+stateDir) {
 		return false, fmt.Errorf("%s RootlessKit process does not own its declared private state directory", resource)
 	}
-	childPID, err := activitynetwork.ReadChildPID(stateDir)
+	childPID, err := activityNetworkOwnerChildPID(resource, stateDir, state.PID)
 	if err != nil {
 		return false, err
-	}
-	if cliutil.ProcessParent(childPID) != state.PID {
-		return false, fmt.Errorf("%s RootlessKit child PID is not owned by its managed service", resource)
 	}
 	if strings.TrimSpace(os.Getenv(activityNetworkJoinedEnv)) == "1" {
 		if !sameNetworkNamespace(os.Getpid(), childPID) {
@@ -176,6 +177,44 @@ func RunActivityNetworkOwnerCommand(resource string, command []string) (bool, er
 		return true, err
 	}
 	return true, nil
+}
+
+func activityNetworkOwnerChildPID(resource, stateDir string, ownerPID int) (int, error) {
+	childPID, err := activitynetwork.ReadChildPID(stateDir)
+	if err != nil {
+		return 0, err
+	}
+	if ownerPID <= 1 || cliutil.ProcessParent(childPID) != ownerPID {
+		return 0, fmt.Errorf("%s RootlessKit child PID is not owned by its managed service", resource)
+	}
+	return childPID, nil
+}
+
+// ActivityNetworkOwnerEnvironmentPID selects the process whose environment can
+// be used to verify managed-service ownership. The RootlessKit child inherits
+// the supervisor's ownership token and service configuration. The host parent
+// is unreadable from the child user namespace, so a joined caller must read
+// the environment of the published child and validate its token against the
+// supervisor record.
+func ActivityNetworkOwnerEnvironmentPID(resource string, ownerPID int) (int, error) {
+	if strings.TrimSpace(os.Getenv(activityNetworkJoinedEnv)) != "1" {
+		return ownerPID, nil
+	}
+	if runtime.GOOS != "linux" || !isActivityNetworkResource(resource) {
+		return 0, fmt.Errorf("%s has no private activity network owner", resource)
+	}
+	return joinedActivityNetworkOwnerChildPID(resource, filepath.Join(os.TempDir(), "vra-"+resource), ownerPID)
+}
+
+func joinedActivityNetworkOwnerChildPID(resource, stateDir string, ownerPID int) (int, error) {
+	childPID, err := activityNetworkOwnerChildPID(resource, stateDir, ownerPID)
+	if err != nil {
+		return 0, err
+	}
+	if !sameNetworkNamespace(os.Getpid(), childPID) {
+		return 0, fmt.Errorf("%s activity-network joined marker is not backed by the managed owner's namespace", resource)
+	}
+	return childPID, nil
 }
 
 func verifiedActivityNetworkOwnerEnvironment(state ManagedServiceState) (map[string]string, error) {

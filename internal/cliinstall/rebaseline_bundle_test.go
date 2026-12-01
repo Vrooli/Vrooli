@@ -16,7 +16,7 @@ func TestRetainRebaselineBundleRecovery(t *testing.T) {
 	source := filepath.Join(t.TempDir(), "source")
 	inputs := t.TempDir()
 	for _, name := range bundleNames {
-		if err := os.WriteFile(filepath.Join(inputs, name), []byte(name), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(inputs, name), []byte(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -48,10 +48,10 @@ func TestRetainRebaselineBundleRecovery(t *testing.T) {
 		t.Fatalf("partial bundle published: %v", err)
 	}
 	// Simulate a process killed before deferred staging cleanup.
-	if err := os.MkdirAll(dest+".staging", 0700); err != nil {
+	if err := os.MkdirAll(dest+".staging", 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dest+".staging", "partial"), []byte("partial"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dest+".staging", "partial"), []byte("partial"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	got, err := RetainRebaselineBundle(home, source, manifest)
@@ -67,7 +67,7 @@ func TestRetainRebaselineBundleRecovery(t *testing.T) {
 	if _, err := RetainRebaselineBundle(home, dest, manifest); err != nil {
 		t.Fatalf("resume retained source: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(dest, bundleNames[0]), []byte("tampered"), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(dest, bundleNames[0]), []byte("tampered"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := RetainRebaselineBundle(home, source, manifest); err == nil {
@@ -86,7 +86,7 @@ func TestRetainRebaselineBundleReturnsVisiblePathWhenParentSyncFails(t *testing.
 	source := filepath.Join(t.TempDir(), "source")
 	inputs := t.TempDir()
 	for _, name := range bundleNames {
-		if err := os.WriteFile(filepath.Join(inputs, name), []byte(name), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(inputs, name), []byte(name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -130,12 +130,12 @@ func TestRetainLegacyAndWatchdogBundles(t *testing.T) {
 			var manifestData []byte
 			for _, name := range names {
 				data := []byte(name)
-				if err := os.WriteFile(filepath.Join(source, name), data, 0700); err != nil {
+				if err := os.WriteFile(filepath.Join(source, name), data, 0o700); err != nil {
 					t.Fatal(err)
 				}
 				manifestData = append(manifestData, []byte(fmt.Sprintf("%x  %s\n", sha256.Sum256(data), name))...)
 			}
-			if err := os.WriteFile(filepath.Join(source, "SHA256SUMS"), manifestData, 0600); err != nil {
+			if err := os.WriteFile(filepath.Join(source, "SHA256SUMS"), manifestData, 0o600); err != nil {
 				t.Fatal(err)
 			}
 			manifest := fmt.Sprintf("%x", sha256.Sum256(manifestData))
@@ -148,7 +148,7 @@ func TestRetainLegacyAndWatchdogBundles(t *testing.T) {
 				t.Fatalf("watchdog digest %q, error %v", watchdog, err)
 			}
 			if !legacy {
-				if err := os.WriteFile(filepath.Join(retained, "vrooli-watchdog"), []byte("tampered"), 0700); err != nil {
+				if err := os.WriteFile(filepath.Join(retained, "vrooli-watchdog"), []byte("tampered"), 0o700); err != nil {
 					t.Fatal(err)
 				}
 				if err := VerifyPreparedBundle(retained, manifest); err == nil {

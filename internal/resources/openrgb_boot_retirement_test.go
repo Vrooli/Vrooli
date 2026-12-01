@@ -24,6 +24,7 @@ func nativeBootFixture(t *testing.T) (*managedUpdateExecStore, managedUpdateExec
 	}
 	return s, f, ref
 }
+
 func nextBootRef(ref platform.ServiceRef, boot string, pid int) platform.ServiceRef {
 	n := *ref.Native
 	ref.Native = &n

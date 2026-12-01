@@ -204,7 +204,7 @@ func systemdUnitWithRuntimeHome(executable string, uid, gid int, runtimeRoot str
 	}
 	return fmt.Sprintf(`[Unit]
 Description=Vrooli setup-managed privilege broker
-After=network.target
+After=network.target user@%d.service
 
 [Service]
 Type=simple
@@ -217,6 +217,8 @@ RuntimeDirectory=vrooli
 RuntimeDirectoryMode=755
 LogsDirectory=vrooli
 LogsDirectoryMode=750
+StateDirectory=vrooli/host-reboot
+StateDirectoryMode=700
 NoNewPrivileges=true
 # Temporary activity must be observed against the host namespace. Give it
 # read-only visibility rather than a private, empty temporary filesystem.
@@ -233,7 +235,7 @@ ReadWritePaths=/run/vrooli -/run/ufw.lock /etc/ufw /var/log/vrooli /var/lib/vroo
 
 [Install]
 WantedBy=multi-user.target
-`, strconv.Quote(executable), SocketPath(), uid, gid, defaultAuditPath, runtimeArg)
+`, uid, strconv.Quote(executable), SocketPath(), uid, gid, defaultAuditPath, runtimeArg)
 }
 
 func invokingIdentity() (int, int, error) {

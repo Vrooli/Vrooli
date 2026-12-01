@@ -10,14 +10,45 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class CapabilityHealth(_message.Message):
-    __slots__ = ("capability", "providers", "effective_state")
+    __slots__ = ("capability", "providers", "effective_state", "provider_features", "dictation_stream")
+    class ProviderFeaturesEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: ProviderFeatures
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[_Union[ProviderFeatures, _Mapping]] = ...) -> None: ...
     CAPABILITY_FIELD_NUMBER: _ClassVar[int]
     PROVIDERS_FIELD_NUMBER: _ClassVar[int]
     EFFECTIVE_STATE_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_FEATURES_FIELD_NUMBER: _ClassVar[int]
+    DICTATION_STREAM_FIELD_NUMBER: _ClassVar[int]
     capability: _diagnostics_pb2.Capability
     providers: _containers.RepeatedCompositeFieldContainer[_shared_pb2.ProviderHealth]
     effective_state: _shared_pb2.ProviderState
-    def __init__(self, capability: _Optional[_Union[_diagnostics_pb2.Capability, str]] = ..., providers: _Optional[_Iterable[_Union[_shared_pb2.ProviderHealth, _Mapping]]] = ..., effective_state: _Optional[_Union[_shared_pb2.ProviderState, str]] = ...) -> None: ...
+    provider_features: _containers.MessageMap[str, ProviderFeatures]
+    dictation_stream: DictationStreamReadiness
+    def __init__(self, capability: _Optional[_Union[_diagnostics_pb2.Capability, str]] = ..., providers: _Optional[_Iterable[_Union[_shared_pb2.ProviderHealth, _Mapping]]] = ..., effective_state: _Optional[_Union[_shared_pb2.ProviderState, str]] = ..., provider_features: _Optional[_Mapping[str, ProviderFeatures]] = ..., dictation_stream: _Optional[_Union[DictationStreamReadiness, _Mapping]] = ...) -> None: ...
+
+class ProviderFeatures(_message.Message):
+    __slots__ = ("features", "operator_command")
+    FEATURES_FIELD_NUMBER: _ClassVar[int]
+    OPERATOR_COMMAND_FIELD_NUMBER: _ClassVar[int]
+    features: _containers.RepeatedScalarFieldContainer[str]
+    operator_command: str
+    def __init__(self, features: _Optional[_Iterable[str]] = ..., operator_command: _Optional[str] = ...) -> None: ...
+
+class DictationStreamReadiness(_message.Message):
+    __slots__ = ("state", "provider_id", "reason", "operator_command")
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_ID_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    OPERATOR_COMMAND_FIELD_NUMBER: _ClassVar[int]
+    state: _shared_pb2.ProviderState
+    provider_id: str
+    reason: str
+    operator_command: str
+    def __init__(self, state: _Optional[_Union[_shared_pb2.ProviderState, str]] = ..., provider_id: _Optional[str] = ..., reason: _Optional[str] = ..., operator_command: _Optional[str] = ...) -> None: ...
 
 class GetProviderHealthRequest(_message.Message):
     __slots__ = ()

@@ -32,19 +32,20 @@ func policyFixture(t *testing.T) (FirmwarePolicyRequest, func(string, []byte)) {
 	write := func(name string, data []byte) {
 		t.Helper()
 		full := filepath.Join(dir, name)
-		if err := os.MkdirAll(filepath.Dir(full), 0755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(full, data, 0644); err != nil {
+		if err := os.WriteFile(full, data, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
 	write("boot/config-test-kernel", []byte("CONFIG_FW_LOADER=y\nCONFIG_EXTRA_FIRMWARE=\"\"\nCONFIG_FW_LOADER_COMPRESS_ZSTD=y\nCONFIG_FW_LOADER_COMPRESS_XZ=y\n"))
 	write("sys/module/firmware_class/parameters/path", []byte("\n"))
 	write("lib/modules/test-kernel/modules.builtin", nil)
-	write("boot/initrd.img-test-kernel", policyCPIO(policyEntry{"init", 0100755, []byte("fixture only")}))
+	write("boot/initrd.img-test-kernel", policyCPIO(policyEntry{"init", 0o100755, []byte("fixture only")}))
 	return FirmwarePolicyRequest{Root: root, KernelRelease: "test-kernel", Firmware: []FirmwarePolicyTarget{{Name: policyFirmwareName, SHA256: digest(policyCandidate)}}, Modules: []string{"mt7925e", "mt7925_common"}}, write
 }
+
 func policyInspect(t *testing.T, r FirmwarePolicyRequest) FirmwarePolicyEvidence {
 	t.Helper()
 	e, err := InspectFirmwarePolicy(context.Background(), r)
@@ -53,6 +54,7 @@ func policyInspect(t *testing.T, r FirmwarePolicyRequest) FirmwarePolicyEvidence
 	}
 	return e
 }
+
 func policyZstd(t *testing.T, data []byte) []byte {
 	t.Helper()
 	z, err := zstd.NewWriter(nil, zstd.WithEncoderConcurrency(1), zstd.WithSingleSegment(true))
@@ -62,6 +64,7 @@ func policyZstd(t *testing.T, data []byte) []byte {
 	defer z.Close()
 	return z.EncodeAll(data, nil)
 }
+
 func policyGzip(t *testing.T, data []byte) []byte {
 	t.Helper()
 	var b bytes.Buffer
@@ -74,6 +77,7 @@ func policyGzip(t *testing.T, data []byte) []byte {
 	}
 	return b.Bytes()
 }
+
 func policyXZ(t *testing.T) []byte {
 	t.Helper()
 	b, err := base64.StdEncoding.DecodeString("/Td6WFoAAAFpIt42AgAhARYAAAB0L+WjAQARY2FuZGlkYXRlIGZpcm13YXJlAAAAE5moWwABJhJHR+EQkEKZDQEAAAAAAVla")
@@ -119,6 +123,7 @@ func TestFirmwarePolicySupportedAbsentAndExact(t *testing.T) {
 		t.Fatalf("exact evidence differs: %+v", e)
 	}
 }
+
 func TestFirmwarePolicyRawPrecedesEveryCompressedDirectory(t *testing.T) {
 	r, w := policyFixture(t)
 	w("sys/module/firmware_class/parameters/path", []byte("/custom\nignored"))
@@ -129,6 +134,7 @@ func TestFirmwarePolicyRawPrecedesEveryCompressedDirectory(t *testing.T) {
 		t.Fatalf("raw lookup order differs: %+v", e)
 	}
 }
+
 func TestFirmwarePolicyRawDirectoryOrderAndOverrides(t *testing.T) {
 	dirs := []string{"custom", "lib/firmware/updates/test-kernel", "lib/firmware/updates", "lib/firmware/test-kernel"}
 	for _, dir := range dirs {
@@ -159,6 +165,7 @@ func TestFirmwarePolicyRawDirectoryOrderAndOverrides(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
 func TestFirmwarePolicyCompressedSelectionAndStaging(t *testing.T) {
 	for _, encoding := range []string{"zstd", "xz"} {
 		t.Run(encoding, func(t *testing.T) {
@@ -185,6 +192,7 @@ func TestFirmwarePolicyCompressedSelectionAndStaging(t *testing.T) {
 		t.Fatalf("zstd then xz order or raw stage differs: %+v", e)
 	}
 }
+
 func TestFirmwarePolicyBuiltinAndConfiguration(t *testing.T) {
 	r, w := policyFixture(t)
 	w("boot/config-test-kernel", []byte("CONFIG_FW_LOADER=y\nCONFIG_EXTRA_FIRMWARE=\""+policyFirmwareName+"\"\n"))
@@ -202,11 +210,12 @@ func TestFirmwarePolicyBuiltinAndConfiguration(t *testing.T) {
 		t.Fatal("duplicate config admitted")
 	}
 }
+
 func TestFirmwarePolicyInitramfsAffectedAndBuiltinModules(t *testing.T) {
 	for _, name := range []string{"lib/modules/test-kernel/kernel/mt7925e.ko.zst", "usr/lib/modules/test-kernel/mt7925-common.ko", "lib/firmware/" + policyFirmwareName, "usr/lib/firmware/" + policyFirmwareName + ".xz", "custom/" + policyFirmwareName + ".zst", "relocated/image.bin"} {
 		t.Run(strings.ReplaceAll(name, "/", "_"), func(t *testing.T) {
 			r, w := policyFixture(t)
-			w("boot/initrd.img-test-kernel", policyCPIO(policyEntry{name, 0100644, []byte("old bytes")}))
+			w("boot/initrd.img-test-kernel", policyCPIO(policyEntry{name, 0o100644, []byte("old bytes")}))
 			e := policyInspect(t, r)
 			if e.StageAllowed || len(e.InitramfsAffected) != 1 || e.InitramfsAffected[0] != name {
 				t.Fatal(e)
@@ -220,9 +229,10 @@ func TestFirmwarePolicyInitramfsAffectedAndBuiltinModules(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
 func TestFirmwarePolicyInitramfsSupportedArchiveLayouts(t *testing.T) {
-	raw := policyCPIO(policyEntry{"init", 0100755, []byte("fixture")})
-	early := policyCPIO(policyEntry{"kernel/x86/microcode/vendor.bin", 0100644, []byte("microcode")})
+	raw := policyCPIO(policyEntry{"init", 0o100755, []byte("fixture")})
+	early := policyCPIO(policyEntry{"kernel/x86/microcode/vendor.bin", 0o100644, []byte("microcode")})
 	xzArchive, _ := base64.StdEncoding.DecodeString("/Td6WFoAAAFpIt42AgAhARYAAAB0L+Wj4AD3ADxdABgN3QRjnHIbdqHA2jmwVfruHqrzy7hCepji+6+zi/IW1qWy4+0s6DVn3Jodi3aHItHnA9x8PzsGDnDwAADf00wlAAFU+AEAAADF4rKUPjANiwIAAAAAAVla")
 	for _, data := range [][]byte{raw, xzArchive, policyCPIO(), append(append([]byte{}, early...), raw...), policyGzip(t, raw), policyZstd(t, raw), append(append(early, make([]byte, 512)...), policyGzip(t, raw)...)} {
 		r, w := policyFixture(t)
@@ -232,9 +242,10 @@ func TestFirmwarePolicyInitramfsSupportedArchiveLayouts(t *testing.T) {
 		}
 	}
 }
+
 func TestFirmwarePolicyArchiveRejectsAmbiguityAndMalformed(t *testing.T) {
-	raw := policyCPIO(policyEntry{"init", 0100755, []byte("fixture")})
-	bad := [][]byte{nil, []byte("unrecognized codec"), append(raw, []byte("garbage")...), append(append([]byte{}, raw...), raw...), policyCPIO(policyEntry{"../escape", 0100644, nil}), policyCPIO(policyEntry{"/absolute", 0100644, nil}), policyCPIO(policyEntry{"init", 0100644, nil}, policyEntry{"init", 0120777, []byte("elsewhere")}), policyGzip(t, []byte("not cpio")), append(policyGzip(t, raw), policyZstd(t, raw)...)}
+	raw := policyCPIO(policyEntry{"init", 0o100755, []byte("fixture")})
+	bad := [][]byte{nil, []byte("unrecognized codec"), append(raw, []byte("garbage")...), append(append([]byte{}, raw...), raw...), policyCPIO(policyEntry{"../escape", 0o100644, nil}), policyCPIO(policyEntry{"/absolute", 0o100644, nil}), policyCPIO(policyEntry{"init", 0o100644, nil}, policyEntry{"init", 0o120777, []byte("elsewhere")}), policyGzip(t, []byte("not cpio")), append(policyGzip(t, raw), policyZstd(t, raw)...)}
 	for i, data := range bad {
 		if _, err := firmwarePolicyArchive(context.Background(), data); err == nil {
 			t.Fatalf("malformed archive %d admitted", i)
@@ -246,6 +257,7 @@ func TestFirmwarePolicyArchiveRejectsAmbiguityAndMalformed(t *testing.T) {
 		}
 	}
 }
+
 func TestFirmwarePolicyRejectsUnsafePathsAndUnreadableCandidates(t *testing.T) {
 	for _, name := range []string{"../image", "/image", "foo/../../image", "foo//image", "foo/./image", "image\x00", "foo\\bar"} {
 		r, _ := policyFixture(t)
@@ -268,7 +280,7 @@ func TestFirmwarePolicyRejectsUnsafePathsAndUnreadableCandidates(t *testing.T) {
 	}
 	dir := t.TempDir()
 	outside := filepath.Join(t.TempDir(), "secret")
-	if err := os.WriteFile(outside, policyCandidate, 0600); err != nil {
+	if err := os.WriteFile(outside, policyCandidate, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	root, err := os.OpenRoot(dir)
@@ -282,13 +294,14 @@ func TestFirmwarePolicyRejectsUnsafePathsAndUnreadableCandidates(t *testing.T) {
 	if _, err := firmwarePolicyRead(context.Background(), root, "escape", 1024); err == nil {
 		t.Fatal("root escaping symlink admitted")
 	}
-	if err := syscall.Mkfifo(filepath.Join(dir, "pipe"), 0600); err != nil {
+	if err := syscall.Mkfifo(filepath.Join(dir, "pipe"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := firmwarePolicyRead(context.Background(), root, "pipe", 1024); err == nil {
 		t.Fatal("FIFO admitted")
 	}
 }
+
 func TestFirmwarePolicyCompressionBoundsAndTruncation(t *testing.T) {
 	for _, suffix := range []string{".zst", ".xz"} {
 		data := policyZstd(t, policyCandidate)
@@ -314,6 +327,7 @@ func TestFirmwarePolicyCompressionBoundsAndTruncation(t *testing.T) {
 		t.Fatal("cancellation ignored")
 	}
 }
+
 func TestFirmwarePolicyUsrMergeSymlinksStayWithinInjectedRoot(t *testing.T) {
 	r, w := policyFixture(t)
 	w("usr/lib/firmware/"+policyFirmwareName, policyCandidate)
@@ -366,6 +380,7 @@ func TestFirmwarePolicyDisabledCompressionIsNotProvider(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
 func TestFirmwarePolicyMissingPrerequisitesFailClosed(t *testing.T) {
 	for _, name := range []string{"boot/config-test-kernel", "sys/module/firmware_class/parameters/path", "lib/modules/test-kernel/modules.builtin", "boot/initrd.img-test-kernel"} {
 		r, _ := policyFixture(t)
@@ -378,6 +393,7 @@ func TestFirmwarePolicyMissingPrerequisitesFailClosed(t *testing.T) {
 		}
 	}
 }
+
 func TestFirmwarePolicyReadBounds(t *testing.T) {
 	r, w := policyFixture(t)
 	w("large", bytes.Repeat([]byte{'x'}, 128))
@@ -389,14 +405,15 @@ func TestFirmwarePolicyReadBounds(t *testing.T) {
 		t.Fatal("parameter bound ignored")
 	}
 }
+
 func TestFirmwarePolicyCPIOChecksumAndHeaderErrors(t *testing.T) {
-	raw := policyCPIO(policyEntry{"init", 0100644, []byte("payload")})
+	raw := policyCPIO(policyEntry{"init", 0o100644, []byte("payload")})
 	copy(raw[:6], "070702")
 	if _, err := firmwarePolicyArchive(context.Background(), raw); err == nil {
 		t.Fatal("invalid CRC accepted")
 	}
 	for _, offset := range []int{6, 14, 54, 94, 102} {
-		bad := policyCPIO(policyEntry{"init", 0100644, nil})
+		bad := policyCPIO(policyEntry{"init", 0o100644, nil})
 		bad[offset] = 'z'
 		if _, err := firmwarePolicyArchive(context.Background(), bad); err == nil {
 			t.Fatalf("invalid numeric field %d accepted", offset)

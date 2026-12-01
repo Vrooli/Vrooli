@@ -97,11 +97,12 @@ func TestDependencyStartGetsIndependentOperationAndFenceOwnership(t *testing.T) 
 		lifecycleOperationID: "parent-start", providerFenceOperationID: "parent-fence",
 		providerFence: parentFence, priorStartOperation: prior,
 		priorStartOperationErr: errors.New("parent snapshot error"),
+		InstanceStorageRoot:    "/sandbox/state/alpha",
 	})
 	if opts.Operation != lifecycleOperationRestart {
 		t.Fatalf("dependency operation kind = %q, want inherited restart semantics", opts.Operation)
 	}
-	if opts.startRecorder != nil || opts.lifecycleOperationID != "" || opts.providerFenceOperationID != "" || opts.providerFence != nil || opts.priorStartOperation != nil || opts.priorStartOperationErr != nil {
+	if opts.startRecorder != nil || opts.lifecycleOperationID != "" || opts.providerFenceOperationID != "" || opts.providerFence != nil || opts.priorStartOperation != nil || opts.priorStartOperationErr != nil || opts.InstanceStorageRoot != "" {
 		t.Fatalf("dependency inherited parent operation ownership: %+v", opts)
 	}
 }

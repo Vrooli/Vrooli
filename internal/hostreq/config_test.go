@@ -93,6 +93,62 @@ func TestResolveSafeguardConfigKeepsMissingRequiredConfigInvalid(t *testing.T) {
 	}
 }
 
+func TestResolveSafeguardConfigRejectsUnknownAfterDefaultsAreComposed(t *testing.T) {
+	manifest := hostreqkit.SafeguardManifest{Name: "example", Config: map[string]any{
+		"type": "object", "properties": map[string]any{
+			"mode": map[string]any{"type": "string", "default": "safe"},
+		},
+	}}
+	config, configError, _ := resolveSafeguardConfig("example", manifest, map[string]any{"unexpected": true}, true)
+	if config != nil || !strings.Contains(configError, "unknown configuration field unexpected") {
+		t.Fatalf("config=%#v error=%q; want unknown field refusal", config, configError)
+	}
+}
+
+func TestResolveSafeguardConfigRejectsSensitiveComposedValue(t *testing.T) {
+	manifest := hostreqkit.SafeguardManifest{Name: "example", Config: map[string]any{
+		"type": "object", "properties": map[string]any{
+			"endpoint": map[string]any{"type": "string", "default": "https://collector.invalid"},
+			"token":    map[string]any{"type": "string", "sensitive": true},
+		},
+	}}
+	config, configError, _ := resolveSafeguardConfig("example", manifest, map[string]any{"token": "do-not-forward"}, true)
+	if config != nil || !strings.Contains(configError, "sensitive configuration field token") || strings.Contains(configError, "do-not-forward") {
+		t.Fatalf("config=%#v error=%q; want redacted sensitive field refusal", config, configError)
+	}
+}
+
+func TestResolveSafeguardConfigRejectsSensitiveNameWithoutSchemaAnnotation(t *testing.T) {
+	manifest := hostreqkit.SafeguardManifest{Name: "example", Config: map[string]any{
+		"type": "object", "properties": map[string]any{
+			"apiToken": map[string]any{"type": "string"},
+		},
+	}}
+	config, configError, _ := resolveSafeguardConfig("example", manifest, map[string]any{"apiToken": "do-not-forward"}, true)
+	if config != nil || !strings.Contains(configError, "sensitive configuration field apiToken") || strings.Contains(configError, "do-not-forward") {
+		t.Fatalf("config=%#v error=%q; want redacted sensitive-name refusal", config, configError)
+	}
+}
+
+func TestResolveSafeguardConfigValidatesOptionalCompositionBeforeDeferral(t *testing.T) {
+	manifest := hostreqkit.SafeguardManifest{Name: "example", Config: map[string]any{
+		"type": "object", "required": []any{"target"}, "properties": map[string]any{
+			"target":  map[string]any{"type": "string"},
+			"enabled": map[string]any{"type": "boolean", "default": "not-a-bool"},
+		},
+	}}
+	config, configError, unconfigured := resolveSafeguardConfig("example", manifest, nil, false)
+	if config != nil || configError == "" || unconfigured != "" {
+		t.Fatalf("config=%#v error=%q unconfigured=%q; invalid defaults must not be deferred", config, configError, unconfigured)
+	}
+}
+
+func TestValidateSafeguardConfigRefusesUnknownPartialField(t *testing.T) {
+	if err := ValidateSafeguardConfig("netconsole", map[string]any{"target": "collector", "secret_alias": "x"}); err == nil || !strings.Contains(err.Error(), "unknown configuration field secret_alias") {
+		t.Fatalf("unknown field error=%v", err)
+	}
+}
+
 func TestResolvedRequirementConfigAccessorsAreTyped(t *testing.T) {
 	requirement := hostreqspec.ResolvedRequirement{Config: map[string]any{
 		"text":     "value",

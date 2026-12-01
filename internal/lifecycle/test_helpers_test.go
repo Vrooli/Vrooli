@@ -80,11 +80,9 @@ func writeLifecycleFixtureManifest(t *testing.T, root string, manifest scenario.
 		apiPort.Range = ""
 		apiPort.Port = &port
 		manifest.Ports["api"] = apiPort
-		if health := manifest.Lifecycle.Health; health != nil {
-			for i := range health.Checks {
-				health.Checks[i].Target = strings.ReplaceAll(health.Checks[i].Target, "${API_PORT}", strconv.Itoa(port))
-			}
-		}
+		// Keep ${API_PORT} as the health target: the lifecycle expands it from
+		// each variant's resolved ports. Pinning the literal port here would make
+		// a second variant probe the first variant's listener.
 	}
 
 	testresource.WritePortRegistry(t, root, nil)
@@ -138,6 +136,8 @@ func writeLifecycleFixtureManifest(t *testing.T, root string, manifest scenario.
 		if err := os.WriteFile(filepath.Join(apiDir, "go.sum"), []byte(strings.Join(sumLines, "\n")+"\n"), 0o600); err != nil {
 			t.Fatalf("write fixture module sums: %v", err)
 		}
+		// The embedded fixture root survives replacement and frozen source
+		// builds while keeping another test's launch home out of fence storage.
 		mainSource := `package main
 import (
  "context"
@@ -151,9 +151,10 @@ import (
  commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
  commonv1connect "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1/commonv1connect"
 )
+const fixtureMaintenanceRoot = ` + strconv.Quote(filepath.Join(root, ".vrooli", "fixture-maintenance")) + `
 type maintenance struct { commonv1connect.UnimplementedLifecycleMaintenanceServiceHandler; mu sync.Mutex; op string; closed, drained bool; statePath string }
 type maintenanceState struct { OperationID string ` + "`json:\"operation_id\"`" + `; Closed bool ` + "`json:\"closed\"`" + `; Drained bool ` + "`json:\"drained\"`" + ` }
-func newMaintenance() *maintenance { home:=os.Getenv("VROOLI_HOME"); if home=="" { home=os.TempDir() }; dir:=filepath.Join(home,"fixture-maintenance"); _=os.MkdirAll(dir,0700); s:=&maintenance{statePath:filepath.Join(dir,os.Getenv("VROOLI_SCENARIO")+".json")}; if data,err:=os.ReadFile(s.statePath); err==nil { var state maintenanceState; if json.Unmarshal(data,&state)==nil { s.op=state.OperationID; s.closed=state.Closed; s.drained=state.Drained } }; return s }
+func newMaintenance() *maintenance { dir:=filepath.Join(fixtureMaintenanceRoot,os.Getenv("VROOLI_VARIANT")); _=os.MkdirAll(dir,0700); s:=&maintenance{statePath:filepath.Join(dir,os.Getenv("VROOLI_SCENARIO")+".json")}; if data,err:=os.ReadFile(s.statePath); err==nil { var state maintenanceState; if json.Unmarshal(data,&state)==nil { s.op=state.OperationID; s.closed=state.Closed; s.drained=state.Drained } }; return s }
 func (s *maintenance) persist() error { data,err:=json.Marshal(maintenanceState{OperationID:s.op,Closed:s.closed,Drained:s.drained}); if err!=nil{return err}; return os.WriteFile(s.statePath,data,0600) }
 func (s *maintenance) standing() *commonv1.LifecycleStanding { return &commonv1.LifecycleStanding{Provider: os.Getenv("VROOLI_SCENARIO"), ProviderInstanceId: "fixture-provider", OperationId: s.op, FenceToken: "fixture-fence", Revision: 1, AdmissionClosed: s.closed, InventoryComplete: true, Drained: s.drained, ComponentStopReady: s.drained} }
 func (s *maintenance) Status(context.Context, *connect.Request[commonv1.LifecycleStatusRequest]) (*connect.Response[commonv1.LifecycleStatusResponse], error) { s.mu.Lock(); defer s.mu.Unlock(); return connect.NewResponse(&commonv1.LifecycleStatusResponse{Standing:s.standing()}),nil }

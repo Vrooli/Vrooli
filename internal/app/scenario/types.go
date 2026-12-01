@@ -22,8 +22,9 @@ type StartRequest struct {
 }
 
 type StopRequest struct {
-	Name string
-	JSON bool
+	Name       string
+	CustomPath string
+	JSON       bool
 }
 
 type RestartRequest struct {

@@ -5,9 +5,10 @@ package resources
 import (
 	"context"
 	"fmt"
-	platform "github.com/vrooli/platform-go"
 	"os"
 	"sort"
+
+	platform "github.com/vrooli/platform-go"
 )
 
 func (o openRGBServingObservation) observeAppImageStage(ctx context.Context, stage openRGBAppImageStage, image os.FileInfo, imageSHA256 string) error {

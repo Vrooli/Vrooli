@@ -2,6 +2,7 @@ package resources
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -53,8 +54,8 @@ func writeWitness(t *testing.T, artifactPath, declared, observed string) {
 func TestClassifyArtifactMismatchReturnsNilWhenVerified(t *testing.T) {
 	root := t.TempDir()
 	path, digest := stageTree(t, root, "artifact", map[string]string{"bin/run": "#!/bin/sh\n"})
-	if got := classifyArtifactMismatch(path, "test-resource", digest, "dir"); got != nil {
-		t.Fatalf("classifyArtifactMismatch() = %v, want nil", got)
+	if err := verifyFixtureTree(t, path, digest); err != nil {
+		t.Fatalf("verifyStagedServiceArtifact() = %v, want nil", err)
 	}
 }
 
@@ -66,10 +67,7 @@ func TestClassifyArtifactMismatchDetectsMovedDeclaration(t *testing.T) {
 	path, digest := stageTree(t, root, "artifact", map[string]string{"bin/run": "#!/bin/sh\n"})
 	writeWitness(t, path, digest, digest)
 
-	got := classifyArtifactMismatch(path, "test-resource", strings.Repeat("a", 64), "dir")
-	if got == nil {
-		t.Fatal("classifyArtifactMismatch() = nil, want a mismatch")
-	}
+	got := requireFixtureTreeMismatch(t, path, strings.Repeat("a", 64))
 	if got.Cause != MismatchDeclarationMoved {
 		t.Fatalf("Cause = %q, want %q", got.Cause, MismatchDeclarationMoved)
 	}
@@ -95,10 +93,7 @@ func TestClassifyArtifactMismatchDetectsAlteredBytes(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(path, "bin", "run.pyc"), []byte("derived"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	got := classifyArtifactMismatch(path, "test-resource", staged, "dir")
-	if got == nil {
-		t.Fatal("classifyArtifactMismatch() = nil, want a mismatch")
-	}
+	got := requireFixtureTreeMismatch(t, path, staged)
 	if got.Cause != MismatchBytesChanged {
 		t.Fatalf("Cause = %q, want %q", got.Cause, MismatchBytesChanged)
 	}
@@ -111,10 +106,7 @@ func TestClassifyArtifactMismatchDetectsAlteredBytes(t *testing.T) {
 func TestClassifyArtifactMismatchWithoutWitnessSaysSo(t *testing.T) {
 	root := t.TempDir()
 	path, _ := stageTree(t, root, "artifact", map[string]string{"bin/run": "#!/bin/sh\n"})
-	got := classifyArtifactMismatch(path, "test-resource", strings.Repeat("b", 64), "dir")
-	if got == nil {
-		t.Fatal("classifyArtifactMismatch() = nil, want a mismatch")
-	}
+	got := requireFixtureTreeMismatch(t, path, strings.Repeat("b", 64))
 	if got.Cause != MismatchUnwitnessed {
 		t.Fatalf("Cause = %q, want %q", got.Cause, MismatchUnwitnessed)
 	}
@@ -123,14 +115,34 @@ func TestClassifyArtifactMismatchWithoutWitnessSaysSo(t *testing.T) {
 	}
 }
 
+func verifyFixtureTree(t *testing.T, path, digest string) error {
+	t.Helper()
+	artifact := resourcedeployment.ServiceArtifact{Path: "artifact", Version: "1.0.0", Layout: "dir", EntryPath: "bin/run", SHA256: digest}
+	return verifyStagedServiceArtifact(t.Context(), "test-resource", path, artifact)
+}
+
+func requireFixtureTreeMismatch(t *testing.T, path, digest string) *ArtifactMismatchError {
+	t.Helper()
+	var mismatch *ArtifactMismatchError
+	if err := verifyFixtureTree(t, path, digest); !errors.As(err, &mismatch) {
+		t.Fatalf("verifyStagedServiceArtifact() = %v, want a typed mismatch", err)
+	}
+	return mismatch
+}
+
 // writeInstallFacts must record what it SAW, not merely repeat what the
 // manifest claimed. A record that only echoes the declaration cannot witness
 // anything, which is exactly why the original outage was unattributable.
 func TestWriteInstallFactsRecordsTheObservedDigest(t *testing.T) {
 	root := t.TempDir()
 	path, digest := stageTree(t, root, "artifact", map[string]string{"bin/run": "#!/bin/sh\n"})
-	target := binaryfetch.AcquisitionTarget{ArtifactSHA256: digest, Layout: "dir"}
-	if err := writeInstallFacts(path, "test-resource", binaryfetch.Facts{"os": "linux"}, target, resourcedeployment.ServiceArtifact{Path: "artifact", Version: "1.0.0", Layout: "dir", SHA256: digest}, time.Now()); err != nil {
+	target := binaryfetch.AcquisitionTarget{Layout: "dir"}
+	artifact := resourcedeployment.ServiceArtifact{Path: "artifact", Version: "1.0.0", Layout: "dir", EntryPath: "bin/run", SHA256: digest}
+	verified, err := verifyManagedServiceTargetArtifact(t.Context(), path, artifact, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writeInstallFacts(path, "test-resource", binaryfetch.Facts{"os": "linux"}, target, artifact, verified, time.Now()); err != nil {
 		t.Fatalf("writeInstallFacts() error = %v", err)
 	}
 	record, ok, err := readInstallFacts(path)
@@ -139,5 +151,28 @@ func TestWriteInstallFactsRecordsTheObservedDigest(t *testing.T) {
 	}
 	if record.ObservedSHA256 != digest {
 		t.Fatalf("ObservedSHA256 = %q, want the digest of the staged bytes %q", record.ObservedSHA256, digest)
+	}
+}
+
+func TestInstallFactsKeepVerifiedDigestAcrossSubsequentChange(t *testing.T) {
+	path, digest := stageTree(t, t.TempDir(), "artifact", map[string]string{"bin/run": "#!/bin/sh\n"})
+	target := binaryfetch.AcquisitionTarget{ArtifactSHA256: digest, Layout: "dir"}
+	artifact := resourcedeployment.ServiceArtifact{Path: "artifact", Version: "1.0.0", Layout: "dir", EntryPath: "bin/run", SHA256: digest}
+	verified, err := verifyManagedServiceTargetArtifact(t.Context(), path, artifact, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(path, "changed"), []byte("changed after verification"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeInstallFacts(path, "test-resource", binaryfetch.Facts{"os": "linux"}, target, artifact, verified, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if unexpected, err := verifyManagedServiceTargetArtifact(t.Context(), path, artifact, target); err == nil || unexpected.sha256 != "" {
+		t.Fatalf("changed bytes produced a staging witness: %+v, %v", unexpected, err)
+	}
+	var mismatch *ArtifactMismatchError
+	if err := verifyStagedServiceArtifact(t.Context(), "test-resource", path, artifact); !errors.As(err, &mismatch) || mismatch.Cause != MismatchBytesChanged {
+		t.Fatalf("later launch verification = %v, want changed bytes since staging", err)
 	}
 }

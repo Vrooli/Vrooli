@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/vrooli/vrooli/internal/sqliteutil"
 )
 
 const (
@@ -133,15 +135,16 @@ func scanEditorProvenance(row editorLeaseScanner) (EditorLeaseProvenance, error)
 		return b, err
 	}
 	var err error
-	if b.CreatedAt, err = parseRequiredTime(created); err != nil {
+	if b.CreatedAt, err = sqliteutil.ParseRequiredTime(created); err != nil {
 		return b, err
 	}
-	if b.UpdatedAt, err = parseRequiredTime(updated); err != nil {
+	if b.UpdatedAt, err = sqliteutil.ParseRequiredTime(updated); err != nil {
 		return b, err
 	}
-	b.EndedAt, err = parseOptionalTime(ended)
+	b.EndedAt, err = sqliteutil.ParseOptionalTime(ended)
 	return b, err
 }
+
 func (s *SQLiteStore) GetEditorLeaseProvenance(ctx context.Context, bindingID string) (EditorLeaseProvenance, error) {
 	b, err := scanEditorProvenance(s.db.QueryRowContext(ctx, editorProvenanceSelectSQL+` WHERE binding_id=?`, bindingID))
 	if err == sql.ErrNoRows {
@@ -205,6 +208,7 @@ func (s *SQLiteStore) ListEditorLeaseProvenance(ctx context.Context, sessionID s
 	}
 	return out, rows.Err()
 }
+
 func (s *SQLiteStore) HeartbeatEditorLeaseBinding(ctx context.Context, sessionID, bindingID string, ttl time.Duration) (bool, error) {
 	if strings.TrimSpace(bindingID) == "" || strings.TrimSpace(sessionID) == "" {
 		return false, fmt.Errorf("heartbeat binding: session and binding required")
@@ -217,6 +221,7 @@ func (s *SQLiteStore) HeartbeatEditorLeaseBinding(ctx context.Context, sessionID
 	n, err := result.RowsAffected()
 	return n > 0, err
 }
+
 func (s *SQLiteStore) StopEditorLeaseBinding(ctx context.Context, sessionID, bindingID, reason string) (bool, error) {
 	if strings.TrimSpace(bindingID) == "" || strings.TrimSpace(sessionID) == "" {
 		return false, fmt.Errorf("stop binding: session and binding required")

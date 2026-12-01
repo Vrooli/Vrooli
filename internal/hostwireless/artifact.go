@@ -94,7 +94,7 @@ func buildCandidate(ctx context.Context, r Receipt, source mt7927source.Profile,
 	}
 	r.SourceSHA256 = sourceHash
 	for path, bytes := range map[string][]byte{"adapted.patch": spec.patch, "build.sh": spec.recipe} {
-		if err := os.WriteFile(filepath.Join(work, path), bytes, 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(work, path), bytes, 0o600); err != nil {
 			return r, err
 		}
 	}
@@ -171,7 +171,7 @@ func publishCandidate(ctx context.Context, r Receipt, bundle, path string) (Rece
 	if err != nil {
 		return r, err
 	}
-	if err := os.WriteFile(filepath.Join(bundle, "receipt.json"), data, 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(bundle, "receipt.json"), data, 0o600); err != nil {
 		return r, err
 	}
 	if err := ctx.Err(); err != nil {

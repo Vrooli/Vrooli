@@ -93,6 +93,11 @@ type RebaselineRequest struct {
 	ExpectedCandidateSHA string
 	// BundleSHA binds progress evidence to the exact prepared bundle, when present.
 	BundleSHA string
+	// Forced records that the caller explicitly forced this transition. It
+	// never delegates back to the ordinary installer: the caller forced it
+	// *because* the ordinary path refused, so re-entering that path would
+	// repeat the refusal instead of replacing the coordinator that made it.
+	Forced bool
 }
 
 // RebaselineResult identifies the established baseline.
@@ -132,6 +137,7 @@ type rebaselineEffects struct {
 	buildWatchdog     func(root, output string) error
 	selectWatchdog    func(string, string, *rebaselineprogress.Progress, string, string) (string, string, error)
 	probeWorker       func(context.Context, string, *cliv1.CliVersion, string) error
+	qualify           func(context.Context, *cliv1.CliVersion, *cliv1.CliVersion, string, string) error
 	enrollment        func(string) (coreactivation.Enrollment, bool, error)
 	compareEnrollment func(context.Context, string, coreactivation.Enrollment, bool, bool) error
 	installRoot       func(string, string, string) error
@@ -182,9 +188,10 @@ func defaultRebaselineEffects() rebaselineEffects {
 		validateRole:   coreactivation.ValidateRootExecutableRole,
 		imageDigest:    coreactivation.ImageDigest,
 		probeIdentity:  coreactivation.ProbeRootIdentity,
-		explain:        coreactivation.ExplainStateContractChange,
+		explain:        coreactivation.ExplainStateFormatChange,
 		buildWatchdog:  watchdog.BuildImage,
 		selectWatchdog: selectPreparedRebaselineWatchdog,
+		qualify:        coreactivation.QualifyRollbackImages,
 		probeWorker: func(ctx context.Context, image string, root *cliv1.CliVersion, rootImage string) error {
 			_, err := coreactivation.ProbeWorkerIdentity(ctx, image, root, rootImage)
 			return err

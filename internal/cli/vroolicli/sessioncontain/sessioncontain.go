@@ -32,7 +32,9 @@ func Register() {
 }
 
 func containment(c cliutil.SessionContainment) platform.Containment {
-	return platform.Containment{Slice: c.Slice, CPUWeight: c.CPUWeight, MemoryHigh: c.MemoryHigh, MemoryMax: c.MemoryMax, TasksMax: c.TasksMax}
+	// Keep oomd from choosing an interactive chat scope during memory pressure.
+	// The agent slice's MemoryMax and swap ceiling remain the hard safeguards.
+	return platform.Containment{Slice: c.Slice, CPUWeight: c.CPUWeight, MemoryHigh: c.MemoryHigh, MemoryMax: c.MemoryMax, TasksMax: c.TasksMax, ManagedOOMOmit: true}
 }
 
 // Run starts the process inside the scope and waits for it. A failure before
@@ -184,7 +186,7 @@ func CeilingDiagnostic() string {
 	}
 	if memory := occupancy.MemorySaturation(); memory >= ceilingSaturationFloor {
 		return fmt.Sprintf(
-			"%s holds %d of its %d memory bytes. At the ceiling systemd-oomd kills inside the slice, which may take this session or another one.",
+			"%s holds %d of its %d memory bytes. If reclaim cannot enforce the hard limit, the kernel can kill processes inside the slice.",
 			cliutil.AgentSlice, occupancy.MemoryBytes, occupancy.MemoryMaxBytes)
 	}
 	return ""

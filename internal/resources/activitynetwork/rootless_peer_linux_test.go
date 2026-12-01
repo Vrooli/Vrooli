@@ -40,7 +40,7 @@ func startRootlessPeerUIDProbe(socketPath, resultPath string) error {
 		}); err != nil || sockErr != nil {
 			return
 		}
-		if err := os.WriteFile(resultPath, []byte(fmt.Sprintf("%d %d", cred.Pid, cred.Uid)), 0600); err != nil {
+		if err := os.WriteFile(resultPath, []byte(fmt.Sprintf("%d %d", cred.Pid, cred.Uid)), 0o600); err != nil {
 			return
 		}
 	}()

@@ -5,9 +5,10 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	platform "github.com/vrooli/platform-go"
 	"os"
 	"path/filepath"
+
+	platform "github.com/vrooli/platform-go"
 )
 
 const openRGBNativeDarwinTransportProfile = `(version 1)

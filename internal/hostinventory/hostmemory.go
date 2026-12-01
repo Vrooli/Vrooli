@@ -32,6 +32,7 @@ func validateHostMemoryFacts(facts HostMemory) (HostMemory, error) {
 	}
 	return facts, nil
 }
+
 func hostMemoryFromDarwinPages(total, pageSize, free, inactive uint64) (HostMemory, error) {
 	if pageSize == 0 || free > math.MaxUint64-inactive || free+inactive > math.MaxUint64/pageSize {
 		return HostMemory{}, errors.New("native memory page counter overflow or invalid page size")

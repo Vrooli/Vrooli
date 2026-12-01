@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/vrooli/vrooli/internal/sqliteutil"
 )
 
 var ErrSupervisorAlreadyRunning = errors.New("runtime supervisor already running")
@@ -44,7 +46,7 @@ INSERT INTO runtime_supervisor_sessions (
   supervisor_id, host_boot_id, host_session_id, pid, status, started_at,
   last_heartbeat_at, heartbeat_deadline_at, stopped_at, stop_reason, version, metadata_json
 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			session.SupervisorID, session.HostBootID, session.HostSessionID, optionalIntValue(session.PID),
+			session.SupervisorID, session.HostBootID, session.HostSessionID, sqliteutil.OptionalIntValue(session.PID),
 			session.Status, formatTime(session.StartedAt), formatTime(session.LastHeartbeatAt),
 			formatTime(session.HeartbeatDeadlineAt), formatOptionalTime(session.StoppedAt), session.StopReason,
 			session.Version, session.MetadataJSON)
@@ -84,7 +86,7 @@ INSERT INTO runtime_supervisor_sessions (
   supervisor_id, host_boot_id, host_session_id, pid, status, started_at,
   last_heartbeat_at, heartbeat_deadline_at, stopped_at, stop_reason, version, metadata_json
 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		session.SupervisorID, session.HostBootID, session.HostSessionID, optionalIntValue(session.PID),
+		session.SupervisorID, session.HostBootID, session.HostSessionID, sqliteutil.OptionalIntValue(session.PID),
 		session.Status, formatTime(session.StartedAt), formatTime(session.LastHeartbeatAt),
 		formatTime(session.HeartbeatDeadlineAt), formatOptionalTime(session.StoppedAt),
 		session.StopReason, session.Version, session.MetadataJSON)
@@ -165,7 +167,7 @@ func (s *SQLiteStore) ListSupervisorSessions(ctx context.Context, filter Supervi
 	query := supervisorSessionSelectSQL
 	args := []any{}
 	if len(filter.Statuses) > 0 {
-		query += " WHERE status IN (" + placeholders(len(filter.Statuses)) + ")"
+		query += " WHERE status IN (" + sqliteutil.Placeholders(len(filter.Statuses)) + ")"
 		for _, status := range filter.Statuses {
 			args = append(args, status)
 		}

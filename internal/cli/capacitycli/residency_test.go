@@ -19,6 +19,8 @@ func TestParseResidencyActionsRequireExactInputs(t *testing.T) {
 		{"recover", []string{"recover", "--request-file", "request.json"}, false},
 		{"history", []string{"history", "--transition-id", "t-1"}, false},
 		{"get", []string{"get", "--transition-id", "t-1"}, false},
+		{"open", []string{"open", "--owner", "whisper"}, false},
+		{"open missing owner", []string{"open"}, true},
 		{"release", []string{"release", "--request-file", "request.json"}, false},
 		{"release missing identity file", []string{"release"}, true},
 		{"begin missing file", []string{"begin"}, true},

@@ -117,7 +117,7 @@ func (c *Controller) ProbeManagedRuntime(ctx context.Context, name string, impor
 		return receipt, err
 	}
 	receipt = RuntimeProbeReceipt{Resource: name, ArtifactPath: path, ArtifactSHA256: artifact.SHA256, Imports: append([]string(nil), imports...), Status: "prepared", Intent: intent}
-	if err := writeRuntimeProbeJSON(filepath.Join(output, "intent.json"), receipt); err != nil {
+	if err := storeRuntimeProbe(filepath.Join(output, "intent.json"), receipt); err != nil {
 		return receipt, err
 	}
 	// The existing native owner supplies wall/memory/task ceilings and process
@@ -128,7 +128,7 @@ func (c *Controller) ProbeManagedRuntime(ctx context.Context, name string, impor
 			receipt.Status = runtimeProbeStatusFailed
 			receipt.Error = resultErr.Error()
 		}
-		resultErr = errors.Join(resultErr, writeRuntimeProbeJSON(filepath.Join(output, "result.json"), receipt))
+		resultErr = errors.Join(resultErr, storeRuntimeProbe(filepath.Join(output, "result.json"), receipt))
 	}()
 	operation, err := platform.StartOwnedOperation(ctx, intent, spec)
 	if err != nil {
@@ -199,7 +199,7 @@ func runtimeProbeSpec(bubblewrap, executable string, env, imports []string) (pla
 	return platform.OperationSpec{Path: bubblewrap, Args: args, Env: []string{}, Dir: "/", Limits: platform.OperationLimits{MemoryMaxBytes: 2 << 30, TasksMax: 64, CPUWeight: 20, WallTime: 30 * time.Second}}, nil
 }
 
-func writeRuntimeProbeJSON(path string, value any) error {
+func storeRuntimeProbe(path string, value any) error {
 	b, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return err

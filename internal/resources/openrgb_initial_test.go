@@ -30,10 +30,10 @@ func newInitialExecFixture(t *testing.T) *initialExecFixture {
 	a.Intent, _ = platform.NewServiceIntent("resource-initial", a.ID, a.wrapperSpec())
 	token := "initial-test-token"
 	a.TokenHash = managedServiceTokenHash(token)
-	if err := os.MkdirAll(a.root(), 0700); err != nil {
+	if err := os.MkdirAll(a.root(), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(a.root(), "ownership-token"), []byte(token), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(a.root(), "ownership-token"), []byte(token), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.validate(); err != nil {
@@ -55,6 +55,7 @@ func newInitialExecFixture(t *testing.T) *initialExecFixture {
 	}
 	return z
 }
+
 func TestOpenRGBInitialExecUsesOneClaimWithoutUpdateLedger(t *testing.T) {
 	x := newInitialExecFixture(t)
 	x.a.State = openRGBInitialSubmitted
@@ -84,6 +85,7 @@ func TestOpenRGBInitialExecUsesOneClaimWithoutUpdateLedger(t *testing.T) {
 		t.Fatal("cross-admission digest collision")
 	}
 }
+
 func TestOpenRGBInitialExecWitnessAndNativeDriftFailBeforeClaim(t *testing.T) {
 	for _, mode := range []string{"access", "native", "launcher"} {
 		t.Run(mode, func(t *testing.T) {
@@ -117,6 +119,7 @@ func TestOpenRGBInitialExecWitnessAndNativeDriftFailBeforeClaim(t *testing.T) {
 		})
 	}
 }
+
 func TestOpenRGBInitialAdmissionLostSubmitAcknowledgementNeverRedispatches(t *testing.T) {
 	x := newInitialExecFixture(t)
 	if err := x.store.prepare(t.Context(), x.a); err != nil {
@@ -144,6 +147,7 @@ func TestOpenRGBInitialAdmissionLostSubmitAcknowledgementNeverRedispatches(t *te
 		t.Fatal("pending attempt overwritten")
 	}
 }
+
 func TestOpenRGBInitialCleanupRetainsQuiescenceBeforeReleaseAndResumes(t *testing.T) {
 	x := newInitialExecFixture(t)
 	if err := x.store.prepare(t.Context(), x.a); err != nil {
@@ -208,6 +212,7 @@ func TestOpenRGBInitialCleanupCannotTreatUnknownNativeAsAbsent(t *testing.T) {
 		t.Fatalf("unknown cleanup did not fence late execution %+v %v", f, e)
 	}
 }
+
 func TestOpenRGBInitialSettingsPreserveOwnedPreferencesWithoutAmbientRead(t *testing.T) {
 	c, m, _ := openRGBHeadlessFixture(t)
 	paths, e := resourceStoragePaths(openRGBResourceName)
@@ -215,11 +220,11 @@ func TestOpenRGBInitialSettingsPreserveOwnedPreferencesWithoutAmbientRead(t *tes
 		t.Fatal(e)
 	}
 	path := filepath.Join(paths.ConfigDir, filepath.FromSlash(m.ManagedService.Config.Path))
-	if e = os.MkdirAll(filepath.Dir(path), 0700); e != nil {
+	if e = os.MkdirAll(filepath.Dir(path), 0o700); e != nil {
 		t.Fatal(e)
 	}
 	original := []byte(`{"UserInterface":{"language":"retain"},"Detectors":{"detectors":{"unqualified":true}}}`)
-	if e = os.WriteFile(path, original, 0600); e != nil {
+	if e = os.WriteFile(path, original, 0o600); e != nil {
 		t.Fatal(e)
 	}
 	catalog, e := os.ReadFile(filepath.Join(c.Root, "resources", openRGBResourceName, m.ManagedService.Config.ContentFile))

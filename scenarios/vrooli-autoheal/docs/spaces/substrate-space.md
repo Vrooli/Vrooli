@@ -6,7 +6,7 @@
 |---|---|
 | Projection | substrate |
 | Owner | `vrooli-autoheal` |
-| Denominator confidence | `PARTIAL` — eleven of nineteen cells are NOW, seven are IN-REACH, and SB6 remains the one open-loop crash-accounting gap; SB17 is joined by workload reconciliation |
+| Denominator confidence | `PARTIAL` — fourteen of twenty-two cells are NOW, seven are IN-REACH, and SB6 remains the one open-loop crash-accounting gap; SB17 is joined by workload reconciliation |
 | Leg unit | host subsystem |
 
 ## Why This Projection Exists
@@ -52,6 +52,7 @@ read as OK.
 | SB17 | Is every workload accounted for under the declared host workload posture? | vrooli-autoheal | NOW | | `system-host-pressure` joins workload ownership reporting. `host_workload_posture` changes reporting, grading, and recorded detail, never classification. |
 | SB20 | Does the runtime supervisor refuse to start a recovery while host memory is stalling? | vrooli-autoheal | NOW | | The runtime supervisor's pressure gate reads memory PSI `some.avg10` against the setpoint bar for this cell (`internal/setpoint`, the one reader); the bar is instantaneous by design because a recovery attempted into a stalling host deepens the stall. |
 | SB21 | Does every containment slice stay below its task and memory ceilings? | vrooli-autoheal | NOW | | `system-containment-occupancy` reads each containment slice's task and memory occupancy against its cgroup ceiling and names session scopes that hold the ceiling after their coding agent is gone. Host-wide pressure cells cannot see this failure: on 2026-09-04 the agents slice filled its task ceiling while every host bar read green. |
+| SB22 | Does unreclaimable kernel slab stay small, and when it does not, has its owner or a reboot been authorised? | vrooli-autoheal | NOW | | `system-host-maintenance` reads `SUnreclaim` from the shared host-inventory memory snapshot and grades it against `substrate/SB22` (share of used memory) and `substrate/SB23` (growth since the first reading of this boot). A breach raises one operator decision per boot generation with three answers. The check has no scripted action: `reboot-scheduled` records a `pending_execution` grant that the same check executes on a later tick, and only when `VROOLI_AUTOHEAL_HOST_REBOOT` is enabled and the boot, fingerprint and generation still match; the reboot is a transient timer that `vrooli host reboot --cancel` reverses. Both bars are authored in the reliability setpoint (`substrate/SB22`, `substrate/SB23`). |
 
 ## Reading Contract
 
@@ -97,6 +98,15 @@ a machine that is not broken.
   `internal/collectors/devicegraph.go`, the 60s collector that publishes it.
 
 ## Change Log
+
+- `2026-11-24` — `SB22` added for unreclaimable kernel slab. Its sensor
+  (`hostinventory`'s `SUnreclaim` meminfo field) already shipped; what was
+  missing was a check, a per-boot baseline and an operator decision. The check
+  observes, asks, and records a grant or suppression. Execution is implemented
+  but gated: the same check acts on a `pending_execution` grant only when the
+  operator has enabled reboot execution, and it re-validates boot, fingerprint,
+  generation and expiry first. The bars were ratified by the operator on the
+  same date (`substrate/SB22`, `substrate/SB23`).
 
 - `2026-08-22` — `SB14`-`SB17` authored by the host-pressure recovery plan;
   `SB14`-`SB16` join portable pressure readings and `SB17` joins workload

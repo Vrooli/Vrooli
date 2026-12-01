@@ -678,6 +678,10 @@ message ReconcileScenarioDeclarationsRequest {
   }];
   bool dry_run = 2;
   bool validate_only = 3;
+  // Set both digests to reconcile just the reviewed math-research/prove workflow.
+  // Each is a canonical sha256:<hex> workflow digest, including resolved prompts.
+  string expected_workflow_digest = 4;
+  string expected_active_workflow_digest = 5;
 }
 
 // ReconcileScenarioDeclarationsResponse aggregates the per-kind reconciliation

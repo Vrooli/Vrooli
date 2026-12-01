@@ -254,6 +254,15 @@ type ContextAwareHealableCheck interface {
 	RecoveryActionsWithContext(ctx context.Context, lastResult *Result) []RecoveryAction
 }
 
+// OperatorDecisionCheck marks a check whose remediation path is an operator
+// decision, not a scripted recovery action. It deliberately exposes no action:
+// a coverage reading that only counts RecoveryActions would otherwise report a
+// decision-capable finding as unreachable.
+type OperatorDecisionCheck interface {
+	Check
+	HasOperatorDecisionPath() bool
+}
+
 // ConfigProvider provides check configuration for the registry.
 // This interface decouples the registry from the userconfig package.
 // [REQ:CONFIG-CHECK-001]

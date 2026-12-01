@@ -16,6 +16,7 @@ import (
 
 	"github.com/vrooli/cli-core/cliapp"
 	climanifest "github.com/vrooli/vrooli/cli"
+	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/cli/manifestdispatch"
 	"github.com/vrooli/vrooli/internal/cli/rootcli"
 	"github.com/vrooli/vrooli/internal/cliout"
@@ -30,7 +31,7 @@ const groupName = "cloud-target"
 var groupCommandNames = map[string][]string{
 	"receipt":    {"get"},
 	"release":    {"verify", "stage", "activate", "rollback", "list", "prune"},
-	"data":       {"inventory", "backup", "restore", "verify"},
+	"data":       {"inventory", "backup", "schedule", "restore", "verify"},
 	"host":       {"observe", "bootstrap", "repair"},
 	"credential": {"ingest", "acknowledge", "revoke"},
 	"edge":       {"route-apply", "route-rollback", "route-status"},
@@ -156,6 +157,7 @@ func writeHelp(out io.Writer) error {
 		"  vrooli cloud-target release prune --deployment <id> --release <digest>...   (refuses active, previous and staging releases)",
 		"  vrooli cloud-target data inventory --deployment <id> --workdir <path> --scenario <id> [--bindings <json>]",
 		"  vrooli cloud-target data backup --deployment <id> --operation <id> --step <id> --fence <n> --binding <json>... --key-ref <logical_id:field> [--schema-version --configuration-digest --credential-version-ref... --provider --provider-ref --retention-policy --migration-posture]",
+		"  vrooli cloud-target data schedule --deployment <id> --operation <id> --step <id> --fence <n> --scenario <id> --policy <json> --binding <json>...",
 		"  vrooli cloud-target data restore --deployment <id> --operation <id> --step <id> --fence <n> --recovery-point <id> --into <binding>=<locator>... [--binding <id>]...",
 		"  vrooli cloud-target data verify --deployment <id> --recovery-point <id> [--open] [--expect <json>]",
 		"  vrooli cloud-target host observe --kind <typed observation> [--arg <semantic argument>]...",
@@ -313,6 +315,33 @@ func execute(ctx *rootcli.CommandContext, verbs Deps, verb string, runCtx cliapp
 			value.(map[string]any)["recovery_point"] = manifest
 		}
 		return value, err
+	case "data schedule":
+		effect, err := effectFromFlags(runCtx)
+		if err != nil {
+			return nil, err
+		}
+		rawPolicy, err := jsonFlag(runCtx.Flag("policy"))
+		if err != nil {
+			return nil, err
+		}
+		var policy cloudtarget.DataSchedulePolicy
+		if err := json.Unmarshal([]byte(rawPolicy), &policy); err != nil {
+			return nil, err
+		}
+		rawBindings, err := jsonFlags(runCtx.FlagValues("binding"))
+		if err != nil {
+			return nil, err
+		}
+		bindingsList, err := cloudtarget.ParseDataBindings(rawBindings)
+		if err != nil {
+			return nil, err
+		}
+		report, result, err := store.DataSchedule(operationCtx, cloudtarget.DataScheduleRequest{Effect: effect, Scenario: runCtx.Flag("scenario"), Policy: policy, Bindings: bindingsList, Runner: verbs.Data.DBMRunner})
+		value, err := withReceipt(result, err)
+		if value != nil && report != nil {
+			value.(map[string]any)["report"] = report
+		}
+		return value, err
 	case "data restore":
 		effect, err := effectFromFlags(runCtx)
 		if err != nil {
@@ -366,7 +395,7 @@ func execute(ctx *rootcli.CommandContext, verbs Deps, verb string, runCtx cliapp
 		if err != nil {
 			return nil, fmt.Errorf("resolve target CLI executable: %w", err)
 		}
-		repoRoot := strings.TrimSpace(os.Getenv("VROOLI_ROOT"))
+		repoRoot := strings.TrimSpace(os.Getenv(buildinfo.SourceRootFallbackEnvVar))
 		// The managed artifact runner intentionally changes source-root
 		// environment variables. The durable repository contract beside the
 		// delivered CLI is the authoritative bootstrap anchor.
@@ -642,15 +671,6 @@ func effectFromFlags(runCtx cliapp.RunContext) (cloudtarget.EffectRequest, error
 		return cloudtarget.EffectRequest{}, &cloudtarget.Error{Code: cloudtarget.CodeInvalidArgument, Message: fmt.Sprintf("--fence %q is not an unsigned integer", fenceText), Exit: cloudtarget.ExitRefused}
 	}
 	return cloudtarget.EffectRequest{DeploymentID: runCtx.Flag("deployment"), OperationID: runCtx.Flag("operation"), Step: runCtx.Flag("step"), Fence: fence}, nil
-}
-
-func versionFlag(runCtx cliapp.RunContext) (int64, error) {
-	text := strings.TrimSpace(runCtx.Flag("version"))
-	version, err := strconv.ParseInt(text, 10, 64)
-	if err != nil || version <= 0 {
-		return 0, &cloudtarget.Error{Code: cloudtarget.CodeInvalidArgument, Message: fmt.Sprintf("--version %q is not a positive integer", text), Exit: cloudtarget.ExitRefused}
-	}
-	return version, nil
 }
 
 // ErrorJSON renders a typed error the way dispatch prints it; exported for

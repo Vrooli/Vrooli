@@ -40,6 +40,11 @@ type HealthProbeInput struct {
 	ExpectedRuntimeReleaseID          string
 	ExpectedRuntimeReleaseOperationID string
 	ExpectedStartOperationID          string
+	// AllowUnprovenIdentity keeps availability checks compatible with endpoints
+	// that serve health without identity fields. A served identity that differs
+	// from the expected one is still a failure; an absent one is not proof of a
+	// different incarnation. Startup acceptance leaves this false.
+	AllowUnprovenIdentity bool
 }
 
 func (p HealthProbe) Probe(ctx context.Context, in HealthProbeInput) HealthSnapshot {
@@ -72,7 +77,7 @@ func (p HealthProbe) Probe(ctx context.Context, in HealthProbeInput) HealthSnaps
 	var startOperationID string
 
 	for _, check := range in.HealthConfig.Checks {
-		result := p.performCheck(ctx, client, check, in.Ports, in.ExpectedBuildIdentity, in.ExpectedRuntimeReleaseID, in.ExpectedRuntimeReleaseOperationID, in.ExpectedStartOperationID)
+		result := p.performCheck(ctx, client, check, in.Ports, in.ExpectedBuildIdentity, in.ExpectedRuntimeReleaseID, in.ExpectedRuntimeReleaseOperationID, in.ExpectedStartOperationID, in.AllowUnprovenIdentity)
 		if result.responseJSON != "" && responseJSON == "" {
 			responseJSON = result.responseJSON
 		}
@@ -126,7 +131,7 @@ func (p HealthProbe) Probe(ctx context.Context, in HealthProbeInput) HealthSnaps
 	// Legacy transport responses can participate in availability, but cannot
 	// establish served-image identity. At least one recognized standard health
 	// endpoint must verify the requested scenario build.
-	if expected := strings.TrimSpace(in.ExpectedBuildIdentity); expected != "" && buildIdentity != expected {
+	if expected := strings.TrimSpace(in.ExpectedBuildIdentity); expected != "" && buildIdentity != expected && !(in.AllowUnprovenIdentity && buildIdentity == "") {
 		criticalFailure = true
 		failures = append(failures, fmt.Sprintf("no standard health endpoint verified expected build identity %q", expected))
 	}
@@ -182,10 +187,10 @@ type checkProbeResult struct {
 	startOperationID          string
 }
 
-func (p HealthProbe) performCheck(ctx context.Context, client *http.Client, check scenario.HealthCheck, ports map[string]int, expectedBuildIdentity, expectedRuntimeReleaseID, expectedRuntimeReleaseOperationID, expectedStartOperationID string) checkProbeResult {
+func (p HealthProbe) performCheck(ctx context.Context, client *http.Client, check scenario.HealthCheck, ports map[string]int, expectedBuildIdentity, expectedRuntimeReleaseID, expectedRuntimeReleaseOperationID, expectedStartOperationID string, allowUnprovenIdentity bool) checkProbeResult {
 	switch strings.TrimSpace(check.Type) {
 	case "", "http":
-		return p.performHTTPCheck(ctx, client, check, ports, expectedBuildIdentity, expectedRuntimeReleaseID, expectedRuntimeReleaseOperationID, expectedStartOperationID)
+		return p.performHTTPCheck(ctx, client, check, ports, expectedBuildIdentity, expectedRuntimeReleaseID, expectedRuntimeReleaseOperationID, expectedStartOperationID, allowUnprovenIdentity)
 	default:
 		if err := scenario.PerformHealthCheck(check, ports); err != nil {
 			return checkProbeResult{err: err}
@@ -194,7 +199,7 @@ func (p HealthProbe) performCheck(ctx context.Context, client *http.Client, chec
 	}
 }
 
-func (p HealthProbe) performHTTPCheck(ctx context.Context, client *http.Client, check scenario.HealthCheck, ports map[string]int, expectedBuildIdentity, expectedRuntimeReleaseID, expectedRuntimeReleaseOperationID, expectedStartOperationID string) checkProbeResult {
+func (p HealthProbe) performHTTPCheck(ctx context.Context, client *http.Client, check scenario.HealthCheck, ports map[string]int, expectedBuildIdentity, expectedRuntimeReleaseID, expectedRuntimeReleaseOperationID, expectedStartOperationID string, allowUnprovenIdentity bool) checkProbeResult {
 	target, err := scenario.ExpandHealthTarget(check.Target, ports)
 	if err != nil {
 		return checkProbeResult{err: err}
@@ -261,7 +266,7 @@ func (p HealthProbe) performHTTPCheck(ctx context.Context, client *http.Client, 
 			err:          fmt.Errorf("invalid health response schema"),
 		}
 	}
-	if expected := strings.TrimSpace(expectedBuildIdentity); expected != "" && decoded.BuildIdentity != expected {
+	if expected := strings.TrimSpace(expectedBuildIdentity); expected != "" && decoded.BuildIdentity != expected && !(allowUnprovenIdentity && strings.TrimSpace(decoded.BuildIdentity) == "") {
 		return checkProbeResult{
 			status:        decoded.Status,
 			readiness:     &decoded.Readiness,
@@ -276,7 +281,7 @@ func (p HealthProbe) performHTTPCheck(ctx context.Context, client *http.Client, 
 		{"runtime release selection operation", expectedRuntimeReleaseOperationID, decoded.RuntimeReleaseOperationID},
 		{"start operation", expectedStartOperationID, decoded.StartOperationID},
 	} {
-		if expected := strings.TrimSpace(identity.expected); expected != "" && identity.served != expected {
+		if expected := strings.TrimSpace(identity.expected); expected != "" && identity.served != expected && !(allowUnprovenIdentity && strings.TrimSpace(identity.served) == "") {
 			return checkProbeResult{
 				status: decoded.Status, readiness: &decoded.Readiness, schemaValid: &valid,
 				responseJSON: responseJSON, buildIdentity: decoded.BuildIdentity,

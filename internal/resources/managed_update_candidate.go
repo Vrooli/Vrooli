@@ -23,7 +23,6 @@ import (
 // launch reconciles the persisted intent; absence or caller loss never causes
 // redispatch. The complete promotion/recovery runner owns subsequent phases.
 func (c *Controller) AdvanceManagedUpdateCandidate(ctx context.Context, resource, request string) (ManagedServiceUpdate, error) {
-
 	if resource == openRGBResourceName {
 		return c.runOpenRGBPublicUpdate(ctx, func(ctx context.Context) (ManagedServiceUpdate, error) {
 			return c.advanceManagedUpdateCandidate(ctx, resource, request)

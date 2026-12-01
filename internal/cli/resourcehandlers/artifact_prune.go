@@ -7,11 +7,11 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"text/tabwriter"
 
 	"github.com/vrooli/vrooli/internal/cli/commandtree"
 	"github.com/vrooli/vrooli/internal/cli/resourcecli"
 	"github.com/vrooli/vrooli/internal/cli/rootcli"
+	"github.com/vrooli/vrooli/internal/cliout"
 	"github.com/vrooli/vrooli/internal/resources"
 )
 
@@ -70,8 +70,7 @@ func resourceArtifactPruneHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Re
 }
 
 func writeArtifactRetentionPlans(w io.Writer, plans []resources.ArtifactRetentionPlan, applied bool) error {
-	table := tabwriter.NewWriter(w, 0, 2, 2, ' ', 0)
-	_, _ = fmt.Fprintln(table, "RESOURCE\tVERSION\tSIZE\tDECISION\tREASON")
+	var rows [][]string
 	var total int64
 	for _, plan := range plans {
 		for _, version := range plan.Versions {
@@ -82,7 +81,7 @@ func writeArtifactRetentionPlans(w io.Writer, plans []resources.ArtifactRetentio
 					decision = "removed"
 				}
 			}
-			_, _ = fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\n", plan.Resource, version.Version, artifactBytes(version.Bytes), decision, version.Reason)
+			rows = append(rows, []string{plan.Resource, version.Version, artifactBytes(version.Bytes), decision, version.Reason})
 		}
 		if applied {
 			total += plan.RemovedBytes
@@ -90,7 +89,7 @@ func writeArtifactRetentionPlans(w io.Writer, plans []resources.ArtifactRetentio
 			total += plan.ReclaimableBytes
 		}
 	}
-	if err := table.Flush(); err != nil {
+	if err := cliout.RenderTable(w, []string{"RESOURCE", "VERSION", "SIZE", "DECISION", "REASON"}, rows); err != nil {
 		return err
 	}
 	if applied {

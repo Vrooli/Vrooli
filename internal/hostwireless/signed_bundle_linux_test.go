@@ -27,14 +27,16 @@ func signedBundleFixture(t *testing.T) (signedBundleInputs, string, string, stri
 	unsigned := filepath.Join(root, "host-wireless", NobleBluetoothProfile, "abcdef")
 	signed := filepath.Join(root, "signed")
 	for _, d := range []string{stage, candidate, filepath.Dir(unsigned), signed} {
-		if err := os.MkdirAll(d, 0700); err != nil {
+		if err := os.MkdirAll(d, 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
 	writeFixture(t, filepath.Join(stage, mt7927source.Manifest), "reviewed source")
-	expected := Receipt{SchemaVersion: 1, Profile: NobleBluetoothProfile, KernelRelease: nobleABI, SourceDirectory: stage,
+	expected := Receipt{
+		SchemaVersion: 1, Profile: NobleBluetoothProfile, KernelRelease: nobleABI, SourceDirectory: stage,
 		SourceSHA256: digest([]byte("reviewed source")), PatchSHA256: digest(spec.patch), BuildRecipeSHA256: digest(spec.recipe),
-		Modaliases: []string{"fixture"}, CopiedTreeRollback: true, StockABI: ABIProof{StockExports: 14, Imports: 198}, CandidateABI: ABIProof{StockExports: 14, Imports: 199}}
+		Modaliases: []string{"fixture"}, CopiedTreeRollback: true, StockABI: ABIProof{StockExports: 14, Imports: 198}, CandidateABI: ABIProof{StockExports: 14, Imports: 199},
+	}
 	cert, key := testCertificate(t, root, "bundle")
 	for _, name := range spec.modules {
 		payload := []byte("reviewed " + name)
@@ -86,16 +88,17 @@ func TestSignedBundlePublicationRetainsAuthenticatedClosure(t *testing.T) {
 	if _, err := verifyPublishedSignedBundle(ctx, inputs, "abcdef", r.ReceiptSHA256); err != nil {
 		t.Fatal(err)
 	}
-	for _, m := range r.Modules {
-		file := filepath.Join(r.ModulesDirectory, m.Name)
-		if err := os.Chmod(file, 0600); err != nil {
-			t.Fatal(err)
-		}
-		writeFixture(t, file, "foreign bytes")
-		if _, err := verifyPublishedSignedBundle(ctx, inputs, "abcdef", r.ReceiptSHA256); err == nil {
-			t.Fatal("accepted changed signed publication")
-		}
-		break
+	if len(r.Modules) == 0 {
+		t.Fatal("signed publication has no modules to corrupt")
+	}
+	module := r.Modules[0]
+	file := filepath.Join(r.ModulesDirectory, module.Name)
+	if err := os.Chmod(file, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	writeFixture(t, file, "foreign bytes")
+	if _, err := verifyPublishedSignedBundle(ctx, inputs, "abcdef", r.ReceiptSHA256); err == nil {
+		t.Fatal("accepted changed signed publication")
 	}
 }
 
@@ -202,7 +205,7 @@ func TestSignedBundleRejectsExtraFilesCertificateAndReceiptDrift(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.Chmod(r.PublicCertificate, 0600); err != nil {
+	if err = os.Chmod(r.PublicCertificate, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	writeFixture(t, r.PublicCertificate, string(wrongBytes))
@@ -227,7 +230,7 @@ func TestSignedBundleRejectsExtraFilesCertificateAndReceiptDrift(t *testing.T) {
 		t.Fatal(e)
 	}
 	receiptPath := filepath.Join(r.Directory, "receipt.json")
-	if e = os.Chmod(receiptPath, 0600); e != nil {
+	if e = os.Chmod(receiptPath, 0o600); e != nil {
 		t.Fatal(e)
 	}
 	writeFixture(t, receiptPath, "changed receipt")
@@ -273,7 +276,7 @@ func TestSignedBundleEphemeralSigningUsesExactUnsignedPayload(t *testing.T) {
 			return e
 		}
 		sig := signFixture(t, t.TempDir(), cert, key, payload)
-		return os.WriteFile(module, appendModuleSignature(payload, sig), 0600)
+		return os.WriteFile(module, appendModuleSignature(payload, sig), 0o600)
 	})
 	if err != nil {
 		t.Fatal(err)

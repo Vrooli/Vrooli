@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/vrooli/vrooli/internal/cli/rootcli"
-	. "github.com/vrooli/vrooli/internal/cli/scenariocli"
+	"github.com/vrooli/vrooli/internal/cli/scenariocli"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
 )
 
@@ -42,7 +42,7 @@ func newDemandOutput(lease scenarioruntime.DemandLease) demandOutput {
 
 func demandHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Handler[C] {
 	return func(ctx C, args []string) error {
-		req, err := ParseDemandRequest(deps.Globals(ctx).JSON, args)
+		req, err := scenariocli.ParseDemandRequest(deps.Globals(ctx).JSON, args)
 		if err != nil {
 			return err
 		}

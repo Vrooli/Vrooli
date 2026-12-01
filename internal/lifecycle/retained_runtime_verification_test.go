@@ -32,14 +32,14 @@ func TestRetainedRuntimeVerificationRoutesRecheckBinding(t *testing.T) {
 				t.Setenv("NODE_OPTIONS", "")
 				t.Setenv("NODE_PATH", "")
 				if mutation == "ancestor-optional" || mutation == "internal-directory-with-ancestor" {
-					retainedIntegrationWrite(t, filepath.Join(item.Path, "worker/package.json"), []byte(`{"dependencies":{},"optionalDependencies":{"external-fixture":"*"}}`), 0600)
+					retainedIntegrationWrite(t, filepath.Join(item.Path, "worker/package.json"), []byte(`{"dependencies":{},"optionalDependencies":{"external-fixture":"*"}}`), 0o600)
 					if mutation == "internal-directory-with-ancestor" {
-						retainedIntegrationWrite(t, filepath.Join(item.Path, "worker/node_modules/external-fixture/package.json"), []byte(`{}`), 0600)
+						retainedIntegrationWrite(t, filepath.Join(item.Path, "worker/node_modules/external-fixture/package.json"), []byte(`{}`), 0o600)
 					}
 					release = recaptureRetainedVerificationFixture(t, r, item)
 				}
 				if mutation == "escaping-main" {
-					retainedIntegrationWrite(t, filepath.Join(item.Path, "worker/package.json"), []byte(`{"dependencies":{},"main":"../../outside.js"}`), 0600)
+					retainedIntegrationWrite(t, filepath.Join(item.Path, "worker/package.json"), []byte(`{"dependencies":{},"main":"../../outside.js"}`), 0o600)
 					release = recaptureRetainedVerificationFixture(t, r, item)
 				}
 				if route == "selected-capture" {
@@ -53,9 +53,9 @@ func TestRetainedRuntimeVerificationRoutesRecheckBinding(t *testing.T) {
 				}
 				switch mutation {
 				case "state-contract":
-					retainedIntegrationWrite(t, filepath.Join(item.Path, ".vrooli/runtime-release.json"), []byte(`{"version":1,"state_contract":"changed"}`), 0600)
+					retainedIntegrationWrite(t, filepath.Join(item.Path, ".vrooli/runtime-release.json"), []byte(`{"version":1,"state_contract":"changed"}`), 0o600)
 				case "ancestor-optional", "internal-directory-with-ancestor":
-					retainedIntegrationWrite(t, filepath.Join(filepath.Dir(filepath.Dir(release.RuntimeDir)), "node_modules/external-fixture/package.json"), []byte(`{}`), 0600)
+					retainedIntegrationWrite(t, filepath.Join(filepath.Dir(filepath.Dir(release.RuntimeDir)), "node_modules/external-fixture/package.json"), []byte(`{}`), 0o600)
 				}
 				// File/interpreter hashes remain valid. Only owner binding/closure can
 				// detect these conditions; neither route is allowed to launch anything.
@@ -66,7 +66,7 @@ func TestRetainedRuntimeVerificationRoutesRecheckBinding(t *testing.T) {
 				if route == "verify" {
 					got, err = r.VerifyRuntimeRelease(context.Background(), item.Slug, release.ID)
 				} else {
-					got, err = r.CaptureRuntimeRelease(context.Background(), item.Slug, "")
+					got, err = r.CaptureRuntimeRelease(context.Background(), item.Slug, "", "")
 				}
 				if mutation == "none" {
 					if err != nil || got.ID != release.ID {
@@ -110,15 +110,15 @@ func TestRetainedRuntimeVerificationPreservesCaptureSourcePath(t *testing.T) {
 	if _, err := r.runtimeReleaseStore().Select(context.Background(), item.Slug, item.Variant, release.ID, "", "custom-path-fixture"); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := r.CaptureRuntimeRelease(context.Background(), item.Slug, custom); err != nil || got.SourceDir != custom {
+	if got, err := r.CaptureRuntimeRelease(context.Background(), item.Slug, custom, ""); err != nil || got.SourceDir != custom {
 		t.Fatalf("selected capture lost explicit path: %+v %v", got, err)
 	}
 	raw, err := os.ReadFile(item.ServicePath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	retainedIntegrationWrite(t, filepath.Join(original, ".vrooli/service.json"), raw, 0600)
-	if _, err := r.CaptureRuntimeRelease(context.Background(), item.Slug, original); err == nil || !strings.Contains(err.Error(), "different canonical scenario path") {
+	retainedIntegrationWrite(t, filepath.Join(original, ".vrooli/service.json"), raw, 0o600)
+	if _, err := r.CaptureRuntimeRelease(context.Background(), item.Slug, original, ""); err == nil || !strings.Contains(err.Error(), "different canonical scenario path") {
 		t.Fatalf("accepted selected capture through wrong source: %v", err)
 	}
 	if selected, err := r.SelectedRuntimeReleaseID(context.Background(), item.Slug); err != nil || selected != release.ID {

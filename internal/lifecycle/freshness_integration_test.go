@@ -1,8 +1,10 @@
 package lifecycle
 
 import (
+	"context"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -60,6 +62,49 @@ func freshnessTestItem(appPath string) scenario.Scenario {
 
 func freshnessBinaryCheck() scenario.ConditionCheck {
 	return scenario.ConditionCheck{Type: "binaries", Targets: []string{"api/alpha-api"}}
+}
+
+func TestEmbeddedSourceIdentityChangeMakesComponentArtifactStale(t *testing.T) {
+	repoRoot, appPath, _, _ := freshnessTestScene(t)
+	item := freshnessTestItem(appPath)
+	component := item.Manifest.Components["api"]
+	component.Build.SourceIdentitySymbol = "alpha/buildidentity.SourceIdentity"
+	item.Manifest.Components["api"] = component
+	readme := filepath.Join(appPath, "README.md")
+	if err := os.WriteFile(readme, []byte("first identity input"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	deps := defaultHostProbeDeps()
+	before, err := componentFreshnessArtifactsForItem(context.Background(), repoRoot, item, "api", component, deps)
+	if err != nil || len(before) != 1 {
+		t.Fatalf("before identity artifacts: %v, %v", before, err)
+	}
+	if err := (&Runner{Root: repoRoot}).stampArtifactFreshness(before[0]); err != nil {
+		t.Fatalf("stamp old identity: %v", err)
+	}
+	if err := os.WriteFile(readme, []byte("changed identity input"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	after, err := componentFreshnessArtifactsForItem(context.Background(), repoRoot, item, "api", component, deps)
+	if err != nil || len(after) != 1 {
+		t.Fatalf("after identity artifacts: %v, %v", after, err)
+	}
+	// README.md is authored scenario input but not part of the Go package's
+	// compile input set, so only the embedded identity key should go stale.
+	if !reflect.DeepEqual(before[0].Spec.Inputs, after[0].Spec.Inputs) {
+		t.Fatalf("Go compile inputs changed unexpectedly: before=%v after=%v", before[0].Spec.Inputs, after[0].Spec.Inputs)
+	}
+	if before[0].KeyInputs["embedded_source_identity"] == after[0].KeyInputs["embedded_source_identity"] {
+		t.Fatal("scenario source identity did not change after authored documentation changed")
+	}
+	verdict, err := (&Runner{Root: repoRoot}).evaluateArtifactFreshnessContext(context.Background(), after[0], deps)
+	if err != nil {
+		t.Fatalf("evaluate changed source identity: %v", err)
+	}
+	if !verdict.Stale {
+		t.Fatal("artifact with stale embedded source identity was considered fresh")
+	}
 }
 
 func TestBinariesFreshnessBootstrapStampsManifest(t *testing.T) {

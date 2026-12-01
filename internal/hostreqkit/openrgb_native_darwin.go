@@ -77,10 +77,11 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	platform "github.com/vrooli/platform-go"
 	"os"
 	"strconv"
 	"unsafe"
+
+	platform "github.com/vrooli/platform-go"
 )
 
 func nativeOpenRGBPlatform() string { return "darwin" }
@@ -98,6 +99,7 @@ func confineNativeOpenRGBTransport(ctx context.Context, _ string) (string, error
 	}
 	return NativeOpenRGBTransportPolicySHA256("darwin")
 }
+
 func nativeOpenRGBIdentity() (string, string, error) {
 	if os.Geteuid() <= 0 {
 		return "", "", errors.New("native OpenRGB HID access requires a non-root account")
@@ -108,6 +110,7 @@ func nativeOpenRGBIdentity() (string, string, error) {
 	}
 	return machine, fmt.Sprintf("uid:%d", os.Geteuid()), nil
 }
+
 func nativeOpenRGBMachineID() (string, error) {
 	var uuid [128]C.char
 	if C.vrooli_machine_uuid(&uuid[0], C.int(len(uuid))) != 0 {
@@ -115,6 +118,7 @@ func nativeOpenRGBMachineID() (string, error) {
 	}
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(C.GoString(&uuid[0])))), nil
 }
+
 func nativeOpenRGBDiscover(ctx context.Context) ([]OpenRGBNativeNode, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -139,6 +143,7 @@ func nativeOpenRGBDiscover(ctx context.Context) ([]OpenRGBNativeNode, error) {
 	}
 	return result, ctx.Err()
 }
+
 func nativeOpenRGBAccess(ctx context.Context, node OpenRGBNativeNode) error {
 	if err := ctx.Err(); err != nil {
 		return err

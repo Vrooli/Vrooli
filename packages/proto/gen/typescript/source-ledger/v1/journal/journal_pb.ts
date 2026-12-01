@@ -8,13 +8,15 @@ import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { TimeWindow } from "../../../measures/v1/measures_pb";
 import { file_measures_v1_measures } from "../../../measures/v1/measures_pb";
+import type { SourceReference, Submitter, TrustDecision, TrustState, TrustTarget } from "../shared/provenance_pb";
+import { file_source_ledger_v1_shared_provenance } from "../shared/provenance_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file source-ledger/v1/journal/journal.proto.
  */
 export const file_source_ledger_v1_journal_journal: GenFile = /*@__PURE__*/
-  fileDesc("CiZzb3VyY2UtbGVkZ2VyL3YxL2pvdXJuYWwvam91cm5hbC5wcm90bxIfdnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuam91cm5hbCJtCiBMaXN0Q2xhc3NpZmljYXRpb25Ob3RpY2VzUmVxdWVzdBINCgVzY29wZRgBIAEoCRITCgtjYXRlZ29yeV9pZBgCIAEoCRIWCg5hZnRlcl9zZXF1ZW5jZRgDIAEoAxINCgVsaW1pdBgEIAEoBSJkChRDbGFzc2lmaWNhdGlvbk5vdGljZRIQCghzZXF1ZW5jZRgBIAEoAxIWCg5vYnNlcnZhdGlvbl9pZBgCIAEoCRITCgtjYXRlZ29yeV9pZBgDIAEoCRINCgVzY29wZRgEIAEoCSJrCiFMaXN0Q2xhc3NpZmljYXRpb25Ob3RpY2VzUmVzcG9uc2USRgoHbm90aWNlcxgBIAMoCzI1LnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmpvdXJuYWwuQ2xhc3NpZmljYXRpb25Ob3RpY2UiVAoTQ291bnRFbnRyaWVzUmVxdWVzdBIuCgZ3aW5kb3cYASABKAsyHi52cm9vbGkubWVhc3VyZXMudjEuVGltZVdpbmRvdxINCgVzY29wZRgCIAEoCSIlChRDb3VudEVudHJpZXNSZXNwb25zZRINCgVjb3VudBgBIAEoAyI+CglGYWNldFRleHQSDAoEa2luZBgBIAEoCRIMCgR0ZXh0GAIgASgJEhUKDWVtYmVkZGluZ19yZWYYAyABKAkimgEKC0F0dHJpYnV0aW9uEhAKCGFjdG9yX2lkGAEgASgJEhIKCmFjdG9yX2tpbmQYAiABKAkSFgoOc291cmNlX3J1bnRpbWUYAyABKAkSGwoTdmVyaWZpY2F0aW9uX3N0YXR1cxgEIAEoCRIaChJoYXJuZXNzX3Nlc3Npb25faWQYBSABKAkSFAoMaGFybmVzc19raW5kGAYgASgJIlAKC0NvcnJlbGF0aW9uEg4KBnJ1bl9pZBgBIAEoCRIdChV3b3JrZmxvd19leGVjdXRpb25faWQYAiABKAkSEgoKYWN0b3Jfa2luZBgDIAEoCSJRChBJbXBvcnRQcm92ZW5hbmNlEg8KB3J1bnRpbWUYASABKAkSFgoOc291cmNlX2xvY2F0b3IYAiABKAkSFAoMY29udGVudF9oYXNoGAMgASgJIuEDCgVFbnRyeRIKCgJpZBgBIAEoCRIMCgRib2R5GAIgASgJEhAKCGZhY2V0X2lkGAMgASgJEkEKC2F0dHJpYnV0aW9uGAQgASgLMiwudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuam91cm5hbC5BdHRyaWJ1dGlvbhJBCgtjb3JyZWxhdGlvbhgFIAEoCzIsLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmpvdXJuYWwuQ29ycmVsYXRpb24STAoRaW1wb3J0X3Byb3ZlbmFuY2UYBiABKAsyMS52cm9vbGkuc291cmNlX2xlZGdlci52MS5qb3VybmFsLkltcG9ydFByb3ZlbmFuY2USPwoLZmFjZXRfdGV4dHMYByADKAsyKi52cm9vbGkuc291cmNlX2xlZGdlci52MS5qb3VybmFsLkZhY2V0VGV4dBIuCgpjcmVhdGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIxCg1zdXBlcnNlZGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRraW5kGAogASgJEhAKCGV2aWRlbmNlGAsgASgJEhQKDHJvdXRpbmdfaGludBgMIAEoCSLOAwoSQXBwZW5kRW50cnlSZXF1ZXN0EgwKBGJvZHkYASABKAkSEAoIZmFjZXRfaWQYAiABKAkSDAoEa2luZBgDIAEoCRJBCgthdHRyaWJ1dGlvbhgEIAEoCzIsLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmpvdXJuYWwuQXR0cmlidXRpb24SQQoLY29ycmVsYXRpb24YBSABKAsyLC52cm9vbGkuc291cmNlX2xlZGdlci52MS5qb3VybmFsLkNvcnJlbGF0aW9uEkwKEWltcG9ydF9wcm92ZW5hbmNlGAYgASgLMjEudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuam91cm5hbC5JbXBvcnRQcm92ZW5hbmNlEg8KB3RyaWdnZXIYByABKAkSEAoIYXBwcm9hY2gYCCABKAkSEAoIZXZpZGVuY2UYCSABKAkSDwoHb3V0Y29tZRgKIAEoCRINCgVzY29wZRgLIAEoCRIfChJleHBlY3RlZF9sYXRlc3RfaWQYDCABKAlIAIgBARITCgtyZXF1ZXN0X2tleRgNIAEoCRIUCgxyb3V0aW5nX2hpbnQYDiABKAlCFQoTX2V4cGVjdGVkX2xhdGVzdF9pZCJeChNBcHBlbmRFbnRyeVJlc3BvbnNlEjUKBWVudHJ5GAEgASgLMiYudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuam91cm5hbC5FbnRyeRIQCghleGlzdGluZxgCIAEoCCKPAQoPR2V0RW50cnlSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBXNjb3BlGAIgASgJEhMKC3JlcXVlc3Rfa2V5GAMgASgJEkwKEWltcG9ydF9wcm92ZW5hbmNlGAQgASgLMjEudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuam91cm5hbC5JbXBvcnRQcm92ZW5hbmNlIkkKEEdldEVudHJ5UmVzcG9uc2USNQoFZW50cnkYASABKAsyJi52cm9vbGkuc291cmNlX2xlZGdlci52MS5qb3VybmFsLkVudHJ5IngKEkxpc3RFbnRyaWVzUmVxdWVzdBIQCghmYWNldF9pZBgBIAEoCRINCgVsaW1pdBgCIAEoBRIOCgZjdXJzb3IYAyABKAkSDQoFc2NvcGUYBCABKAkSFAoMbmV3ZXN0X2ZpcnN0GAUgASgIEgwKBGtpbmQYBiABKAkiYwoTTGlzdEVudHJpZXNSZXNwb25zZRI3CgdlbnRyaWVzGAEgAygLMiYudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuam91cm5hbC5FbnRyeRITCgtuZXh0X2N1cnNvchgCIAEoCSJDCiNQcm9jZXNzQ2xhc3NpZmljYXRpb25SZXRyaWVzUmVxdWVzdBINCgVsaW1pdBgBIAEoBRINCgVzY29wZRgCIAEoCSJlCiRQcm9jZXNzQ2xhc3NpZmljYXRpb25SZXRyaWVzUmVzcG9uc2USEQoJcHJvY2Vzc2VkGAEgASgFEhAKCGRlZmVycmVkGAIgASgFEhgKEGFscmVhZHlfcmVzb2x2ZWQYAyABKAUiPgoeUHJvY2Vzc0VtYmVkZGluZ1JldHJpZXNSZXF1ZXN0Eg0KBWxpbWl0GAEgASgFEg0KBXNjb3BlGAIgASgJImAKH1Byb2Nlc3NFbWJlZGRpbmdSZXRyaWVzUmVzcG9uc2USEQoJcHJvY2Vzc2VkGAEgASgFEhAKCGRlZmVycmVkGAIgASgFEhgKEGFscmVhZHlfcmVzb2x2ZWQYAyABKAUy5AcKDkpvdXJuYWxTZXJ2aWNlEngKC0FwcGVuZEVudHJ5EjMudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuam91cm5hbC5BcHBlbmRFbnRyeVJlcXVlc3QaNC52cm9vbGkuc291cmNlX2xlZGdlci52MS5qb3VybmFsLkFwcGVuZEVudHJ5UmVzcG9uc2USbwoIR2V0RW50cnkSMC52cm9vbGkuc291cmNlX2xlZGdlci52MS5qb3VybmFsLkdldEVudHJ5UmVxdWVzdBoxLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmpvdXJuYWwuR2V0RW50cnlSZXNwb25zZRJ4CgtMaXN0RW50cmllcxIzLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmpvdXJuYWwuTGlzdEVudHJpZXNSZXF1ZXN0GjQudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuam91cm5hbC5MaXN0RW50cmllc1Jlc3BvbnNlEqsBChxQcm9jZXNzQ2xhc3NpZmljYXRpb25SZXRyaWVzEkQudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuam91cm5hbC5Qcm9jZXNzQ2xhc3NpZmljYXRpb25SZXRyaWVzUmVxdWVzdBpFLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmpvdXJuYWwuUHJvY2Vzc0NsYXNzaWZpY2F0aW9uUmV0cmllc1Jlc3BvbnNlEpwBChdQcm9jZXNzRW1iZWRkaW5nUmV0cmllcxI/LnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmpvdXJuYWwuUHJvY2Vzc0VtYmVkZGluZ1JldHJpZXNSZXF1ZXN0GkAudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuam91cm5hbC5Qcm9jZXNzRW1iZWRkaW5nUmV0cmllc1Jlc3BvbnNlEnsKDENvdW50RW50cmllcxI0LnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmpvdXJuYWwuQ291bnRFbnRyaWVzUmVxdWVzdBo1LnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmpvdXJuYWwuQ291bnRFbnRyaWVzUmVzcG9uc2USogEKGUxpc3RDbGFzc2lmaWNhdGlvbk5vdGljZXMSQS52cm9vbGkuc291cmNlX2xlZGdlci52MS5qb3VybmFsLkxpc3RDbGFzc2lmaWNhdGlvbk5vdGljZXNSZXF1ZXN0GkIudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuam91cm5hbC5MaXN0Q2xhc3NpZmljYXRpb25Ob3RpY2VzUmVzcG9uc2VCVFpSZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9zb3VyY2UtbGVkZ2VyL3YxL2pvdXJuYWw7am91cm5hbF92MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_measures_v1_measures]);
+  fileDesc("CiZzb3VyY2UtbGVkZ2VyL3YxL2pvdXJuYWwvam91cm5hbC5wcm90bxIfdnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuam91cm5hbCJtCiBMaXN0Q2xhc3NpZmljYXRpb25Ob3RpY2VzUmVxdWVzdBINCgVzY29wZRgBIAEoCRITCgtjYXRlZ29yeV9pZBgCIAEoCRIWCg5hZnRlcl9zZXF1ZW5jZRgDIAEoAxINCgVsaW1pdBgEIAEoBSJkChRDbGFzc2lmaWNhdGlvbk5vdGljZRIQCghzZXF1ZW5jZRgBIAEoAxIWCg5vYnNlcnZhdGlvbl9pZBgCIAEoCRITCgtjYXRlZ29yeV9pZBgDIAEoCRINCgVzY29wZRgEIAEoCSJrCiFMaXN0Q2xhc3NpZmljYXRpb25Ob3RpY2VzUmVzcG9uc2USRgoHbm90aWNlcxgBIAMoCzI1LnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmpvdXJuYWwuQ2xhc3NpZmljYXRpb25Ob3RpY2UiVAoTQ291bnRFbnRyaWVzUmVxdWVzdBIuCgZ3aW5kb3cYASABKAsyHi52cm9vbGkubWVhc3VyZXMudjEuVGltZVdpbmRvdxINCgVzY29wZRgCIAEoCSIlChRDb3VudEVudHJpZXNSZXNwb25zZRINCgVjb3VudBgBIAEoAyI+CglGYWNldFRleHQSDAoEa2luZBgBIAEoCRIMCgR0ZXh0GAIgASgJEhUKDWVtYmVkZGluZ19yZWYYAyABKAkimgEKC0F0dHJpYnV0aW9uEhAKCGFjdG9yX2lkGAEgASgJEhIKCmFjdG9yX2tpbmQYAiABKAkSFgoOc291cmNlX3J1bnRpbWUYAyABKAkSGwoTdmVyaWZpY2F0aW9uX3N0YXR1cxgEIAEoCRIaChJoYXJuZXNzX3Nlc3Npb25faWQYBSABKAkSFAoMaGFybmVzc19raW5kGAYgASgJIlAKC0NvcnJlbGF0aW9uEg4KBnJ1bl9pZBgBIAEoCRIdChV3b3JrZmxvd19leGVjdXRpb25faWQYAiABKAkSEgoKYWN0b3Jfa2luZBgDIAEoCSJRChBJbXBvcnRQcm92ZW5hbmNlEg8KB3J1bnRpbWUYASABKAkSFgoOc291cmNlX2xvY2F0b3IYAiABKAkSFAoMY29udGVudF9oYXNoGAMgASgJIpsFCgVFbnRyeRIKCgJpZBgBIAEoCRIMCgRib2R5GAIgASgJEhAKCGZhY2V0X2lkGAMgASgJEkEKC2F0dHJpYnV0aW9uGAQgASgLMiwudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuam91cm5hbC5BdHRyaWJ1dGlvbhJBCgtjb3JyZWxhdGlvbhgFIAEoCzIsLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmpvdXJuYWwuQ29ycmVsYXRpb24STAoRaW1wb3J0X3Byb3ZlbmFuY2UYBiABKAsyMS52cm9vbGkuc291cmNlX2xlZGdlci52MS5qb3VybmFsLkltcG9ydFByb3ZlbmFuY2USPwoLZmFjZXRfdGV4dHMYByADKAsyKi52cm9vbGkuc291cmNlX2xlZGdlci52MS5qb3VybmFsLkZhY2V0VGV4dBIuCgpjcmVhdGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIxCg1zdXBlcnNlZGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRraW5kGAogASgJEhAKCGV2aWRlbmNlGAsgASgJEhQKDHJvdXRpbmdfaGludBgMIAEoCRI/CgZzb3VyY2UYDSABKAsyLy52cm9vbGkuc291cmNlX2xlZGdlci52MS5zaGFyZWQuU291cmNlUmVmZXJlbmNlEjkKBXRydXN0GA4gASgOMioudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2hhcmVkLlRydXN0U3RhdGUSPAoJc3VibWl0dGVyGA8gASgLMikudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2hhcmVkLlN1Ym1pdHRlciKPBAoSQXBwZW5kRW50cnlSZXF1ZXN0EgwKBGJvZHkYASABKAkSEAoIZmFjZXRfaWQYAiABKAkSDAoEa2luZBgDIAEoCRJBCgthdHRyaWJ1dGlvbhgEIAEoCzIsLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmpvdXJuYWwuQXR0cmlidXRpb24SQQoLY29ycmVsYXRpb24YBSABKAsyLC52cm9vbGkuc291cmNlX2xlZGdlci52MS5qb3VybmFsLkNvcnJlbGF0aW9uEkwKEWltcG9ydF9wcm92ZW5hbmNlGAYgASgLMjEudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuam91cm5hbC5JbXBvcnRQcm92ZW5hbmNlEg8KB3RyaWdnZXIYByABKAkSEAoIYXBwcm9hY2gYCCABKAkSEAoIZXZpZGVuY2UYCSABKAkSDwoHb3V0Y29tZRgKIAEoCRINCgVzY29wZRgLIAEoCRIfChJleHBlY3RlZF9sYXRlc3RfaWQYDCABKAlIAIgBARITCgtyZXF1ZXN0X2tleRgNIAEoCRIUCgxyb3V0aW5nX2hpbnQYDiABKAkSPwoGc291cmNlGA8gASgLMi8udnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2hhcmVkLlNvdXJjZVJlZmVyZW5jZUIVChNfZXhwZWN0ZWRfbGF0ZXN0X2lkIl4KE0FwcGVuZEVudHJ5UmVzcG9uc2USNQoFZW50cnkYASABKAsyJi52cm9vbGkuc291cmNlX2xlZGdlci52MS5qb3VybmFsLkVudHJ5EhAKCGV4aXN0aW5nGAIgASgIIp4BCg9HZXRFbnRyeVJlcXVlc3QSCgoCaWQYASABKAkSDQoFc2NvcGUYAiABKAkSEwoLcmVxdWVzdF9rZXkYAyABKAkSTAoRaW1wb3J0X3Byb3ZlbmFuY2UYBCABKAsyMS52cm9vbGkuc291cmNlX2xlZGdlci52MS5qb3VybmFsLkltcG9ydFByb3ZlbmFuY2USDQoFYXVkaXQYBSABKAgiSQoQR2V0RW50cnlSZXNwb25zZRI1CgVlbnRyeRgBIAEoCzImLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmpvdXJuYWwuRW50cnkieAoSTGlzdEVudHJpZXNSZXF1ZXN0EhAKCGZhY2V0X2lkGAEgASgJEg0KBWxpbWl0GAIgASgFEg4KBmN1cnNvchgDIAEoCRINCgVzY29wZRgEIAEoCRIUCgxuZXdlc3RfZmlyc3QYBSABKAgSDAoEa2luZBgGIAEoCSJjChNMaXN0RW50cmllc1Jlc3BvbnNlEjcKB2VudHJpZXMYASADKAsyJi52cm9vbGkuc291cmNlX2xlZGdlci52MS5qb3VybmFsLkVudHJ5EhMKC25leHRfY3Vyc29yGAIgASgJIkMKI1Byb2Nlc3NDbGFzc2lmaWNhdGlvblJldHJpZXNSZXF1ZXN0Eg0KBWxpbWl0GAEgASgFEg0KBXNjb3BlGAIgASgJImUKJFByb2Nlc3NDbGFzc2lmaWNhdGlvblJldHJpZXNSZXNwb25zZRIRCglwcm9jZXNzZWQYASABKAUSEAoIZGVmZXJyZWQYAiABKAUSGAoQYWxyZWFkeV9yZXNvbHZlZBgDIAEoBSI+Ch5Qcm9jZXNzRW1iZWRkaW5nUmV0cmllc1JlcXVlc3QSDQoFbGltaXQYASABKAUSDQoFc2NvcGUYAiABKAkiYAofUHJvY2Vzc0VtYmVkZGluZ1JldHJpZXNSZXNwb25zZRIRCglwcm9jZXNzZWQYASABKAUSEAoIZGVmZXJyZWQYAiABKAUSGAoQYWxyZWFkeV9yZXNvbHZlZBgDIAEoBSLkAQoVU2V0U291cmNlVHJ1c3RSZXF1ZXN0Eg0KBXNjb3BlGAEgASgJEjsKBnRhcmdldBgCIAEoCzIrLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNoYXJlZC5UcnVzdFRhcmdldBI5CgVzdGF0ZRgDIAEoDjIqLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNoYXJlZC5UcnVzdFN0YXRlEg4KBnJlYXNvbhgEIAEoCRIeChFleHBlY3RlZF9yZXZpc2lvbhgFIAEoA0gAiAEBQhQKEl9leHBlY3RlZF9yZXZpc2lvbiJ4ChZTZXRTb3VyY2VUcnVzdFJlc3BvbnNlEj8KCGRlY2lzaW9uGAEgASgLMi0udnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2hhcmVkLlRydXN0RGVjaXNpb24SHQoVaW52YWxpZGF0ZWRfc3VtbWFyaWVzGAIgASgFIk4KFkxpc3RTb3VyY2VUcnVzdFJlcXVlc3QSDQoFc2NvcGUYASABKAkSFgoOYWZ0ZXJfcmV2aXNpb24YAiABKAMSDQoFbGltaXQYAyABKAUibQoXTGlzdFNvdXJjZVRydXN0UmVzcG9uc2USQAoJZGVjaXNpb25zGAEgAygLMi0udnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2hhcmVkLlRydXN0RGVjaXNpb24SEAoIcmV2aXNpb24YAiABKAMy7wkKDkpvdXJuYWxTZXJ2aWNlEngKC0FwcGVuZEVudHJ5EjMudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuam91cm5hbC5BcHBlbmRFbnRyeVJlcXVlc3QaNC52cm9vbGkuc291cmNlX2xlZGdlci52MS5qb3VybmFsLkFwcGVuZEVudHJ5UmVzcG9uc2USbwoIR2V0RW50cnkSMC52cm9vbGkuc291cmNlX2xlZGdlci52MS5qb3VybmFsLkdldEVudHJ5UmVxdWVzdBoxLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmpvdXJuYWwuR2V0RW50cnlSZXNwb25zZRJ4CgtMaXN0RW50cmllcxIzLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmpvdXJuYWwuTGlzdEVudHJpZXNSZXF1ZXN0GjQudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuam91cm5hbC5MaXN0RW50cmllc1Jlc3BvbnNlEqsBChxQcm9jZXNzQ2xhc3NpZmljYXRpb25SZXRyaWVzEkQudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuam91cm5hbC5Qcm9jZXNzQ2xhc3NpZmljYXRpb25SZXRyaWVzUmVxdWVzdBpFLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmpvdXJuYWwuUHJvY2Vzc0NsYXNzaWZpY2F0aW9uUmV0cmllc1Jlc3BvbnNlEpwBChdQcm9jZXNzRW1iZWRkaW5nUmV0cmllcxI/LnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmpvdXJuYWwuUHJvY2Vzc0VtYmVkZGluZ1JldHJpZXNSZXF1ZXN0GkAudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuam91cm5hbC5Qcm9jZXNzRW1iZWRkaW5nUmV0cmllc1Jlc3BvbnNlEnsKDENvdW50RW50cmllcxI0LnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmpvdXJuYWwuQ291bnRFbnRyaWVzUmVxdWVzdBo1LnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmpvdXJuYWwuQ291bnRFbnRyaWVzUmVzcG9uc2USgQEKDlNldFNvdXJjZVRydXN0EjYudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuam91cm5hbC5TZXRTb3VyY2VUcnVzdFJlcXVlc3QaNy52cm9vbGkuc291cmNlX2xlZGdlci52MS5qb3VybmFsLlNldFNvdXJjZVRydXN0UmVzcG9uc2UShAEKD0xpc3RTb3VyY2VUcnVzdBI3LnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmpvdXJuYWwuTGlzdFNvdXJjZVRydXN0UmVxdWVzdBo4LnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLmpvdXJuYWwuTGlzdFNvdXJjZVRydXN0UmVzcG9uc2USogEKGUxpc3RDbGFzc2lmaWNhdGlvbk5vdGljZXMSQS52cm9vbGkuc291cmNlX2xlZGdlci52MS5qb3VybmFsLkxpc3RDbGFzc2lmaWNhdGlvbk5vdGljZXNSZXF1ZXN0GkIudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuam91cm5hbC5MaXN0Q2xhc3NpZmljYXRpb25Ob3RpY2VzUmVzcG9uc2VCVFpSZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9zb3VyY2UtbGVkZ2VyL3YxL2pvdXJuYWw7am91cm5hbF92MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_measures_v1_measures, file_source_ledger_v1_shared_provenance]);
 
 /**
  * @generated from message vrooli.source_ledger.v1.journal.ListClassificationNoticesRequest
@@ -322,6 +324,23 @@ export type Entry = Message<"vrooli.source_ledger.v1.journal.Entry"> & {
    * @generated from field: string routing_hint = 12;
    */
   routingHint: string;
+
+  /**
+   * @generated from field: vrooli.source_ledger.v1.shared.SourceReference source = 13;
+   */
+  source?: SourceReference | undefined;
+
+  /**
+   * Current corpus evidence policy for this observation.
+   *
+   * @generated from field: vrooli.source_ledger.v1.shared.TrustState trust = 14;
+   */
+  trust: TrustState;
+
+  /**
+   * @generated from field: vrooli.source_ledger.v1.shared.Submitter submitter = 15;
+   */
+  submitter?: Submitter | undefined;
 };
 
 /**
@@ -407,6 +426,11 @@ export type AppendEntryRequest = Message<"vrooli.source_ledger.v1.journal.Append
    * @generated from field: string routing_hint = 14;
    */
   routingHint: string;
+
+  /**
+   * @generated from field: vrooli.source_ledger.v1.shared.SourceReference source = 15;
+   */
+  source?: SourceReference | undefined;
 };
 
 /**
@@ -464,6 +488,13 @@ export type GetEntryRequest = Message<"vrooli.source_ledger.v1.journal.GetEntryR
    * @generated from field: vrooli.source_ledger.v1.journal.ImportProvenance import_provenance = 4;
    */
   importProvenance?: ImportProvenance | undefined;
+
+  /**
+   * Requires corpus audit permission. Permits inspection of quarantined evidence.
+   *
+   * @generated from field: bool audit = 5;
+   */
+  audit: boolean;
 };
 
 /**
@@ -656,6 +687,117 @@ export const ProcessEmbeddingRetriesResponseSchema: GenMessage<ProcessEmbeddingR
   messageDesc(file_source_ledger_v1_journal_journal, 19);
 
 /**
+ * @generated from message vrooli.source_ledger.v1.journal.SetSourceTrustRequest
+ */
+export type SetSourceTrustRequest = Message<"vrooli.source_ledger.v1.journal.SetSourceTrustRequest"> & {
+  /**
+   * @generated from field: string scope = 1;
+   */
+  scope: string;
+
+  /**
+   * @generated from field: vrooli.source_ledger.v1.shared.TrustTarget target = 2;
+   */
+  target?: TrustTarget | undefined;
+
+  /**
+   * @generated from field: vrooli.source_ledger.v1.shared.TrustState state = 3;
+   */
+  state: TrustState;
+
+  /**
+   * @generated from field: string reason = 4;
+   */
+  reason: string;
+
+  /**
+   * Required compare-and-set against the corpus trust revision. Fetch it
+   * with ListSourceTrust. Revision zero is valid for a new corpus.
+   *
+   * @generated from field: optional int64 expected_revision = 5;
+   */
+  expectedRevision?: bigint | undefined;
+};
+
+/**
+ * Describes the message vrooli.source_ledger.v1.journal.SetSourceTrustRequest.
+ * Use `create(SetSourceTrustRequestSchema)` to create a new message.
+ */
+export const SetSourceTrustRequestSchema: GenMessage<SetSourceTrustRequest> = /*@__PURE__*/
+  messageDesc(file_source_ledger_v1_journal_journal, 20);
+
+/**
+ * @generated from message vrooli.source_ledger.v1.journal.SetSourceTrustResponse
+ */
+export type SetSourceTrustResponse = Message<"vrooli.source_ledger.v1.journal.SetSourceTrustResponse"> & {
+  /**
+   * @generated from field: vrooli.source_ledger.v1.shared.TrustDecision decision = 1;
+   */
+  decision?: TrustDecision | undefined;
+
+  /**
+   * @generated from field: int32 invalidated_summaries = 2;
+   */
+  invalidatedSummaries: number;
+};
+
+/**
+ * Describes the message vrooli.source_ledger.v1.journal.SetSourceTrustResponse.
+ * Use `create(SetSourceTrustResponseSchema)` to create a new message.
+ */
+export const SetSourceTrustResponseSchema: GenMessage<SetSourceTrustResponse> = /*@__PURE__*/
+  messageDesc(file_source_ledger_v1_journal_journal, 21);
+
+/**
+ * @generated from message vrooli.source_ledger.v1.journal.ListSourceTrustRequest
+ */
+export type ListSourceTrustRequest = Message<"vrooli.source_ledger.v1.journal.ListSourceTrustRequest"> & {
+  /**
+   * @generated from field: string scope = 1;
+   */
+  scope: string;
+
+  /**
+   * @generated from field: int64 after_revision = 2;
+   */
+  afterRevision: bigint;
+
+  /**
+   * @generated from field: int32 limit = 3;
+   */
+  limit: number;
+};
+
+/**
+ * Describes the message vrooli.source_ledger.v1.journal.ListSourceTrustRequest.
+ * Use `create(ListSourceTrustRequestSchema)` to create a new message.
+ */
+export const ListSourceTrustRequestSchema: GenMessage<ListSourceTrustRequest> = /*@__PURE__*/
+  messageDesc(file_source_ledger_v1_journal_journal, 22);
+
+/**
+ * @generated from message vrooli.source_ledger.v1.journal.ListSourceTrustResponse
+ */
+export type ListSourceTrustResponse = Message<"vrooli.source_ledger.v1.journal.ListSourceTrustResponse"> & {
+  /**
+   * @generated from field: repeated vrooli.source_ledger.v1.shared.TrustDecision decisions = 1;
+   */
+  decisions: TrustDecision[];
+
+  /**
+   * @generated from field: int64 revision = 2;
+   */
+  revision: bigint;
+};
+
+/**
+ * Describes the message vrooli.source_ledger.v1.journal.ListSourceTrustResponse.
+ * Use `create(ListSourceTrustResponseSchema)` to create a new message.
+ */
+export const ListSourceTrustResponseSchema: GenMessage<ListSourceTrustResponse> = /*@__PURE__*/
+  messageDesc(file_source_ledger_v1_journal_journal, 23);
+
+/**
  * @generated from service vrooli.source_ledger.v1.journal.JournalService
  */
 export const JournalService: GenService<{
@@ -706,6 +848,22 @@ export const JournalService: GenService<{
     methodKind: "unary";
     input: typeof CountEntriesRequestSchema;
     output: typeof CountEntriesResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.source_ledger.v1.journal.JournalService.SetSourceTrust
+   */
+  setSourceTrust: {
+    methodKind: "unary";
+    input: typeof SetSourceTrustRequestSchema;
+    output: typeof SetSourceTrustResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.source_ledger.v1.journal.JournalService.ListSourceTrust
+   */
+  listSourceTrust: {
+    methodKind: "unary";
+    input: typeof ListSourceTrustRequestSchema;
+    output: typeof ListSourceTrustResponseSchema;
   },
   /**
    * @generated from rpc vrooli.source_ledger.v1.journal.JournalService.ListClassificationNotices

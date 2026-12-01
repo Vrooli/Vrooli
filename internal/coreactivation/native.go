@@ -162,46 +162,59 @@ func (n NativeWorker) AuthorizeWorker(ctx context.Context, r Record, ref platfor
 // manager state is an error. Neither a failed lookup nor an old boot alone is
 // enough: both deterministic unit and cgroup absence must be observed.
 func (n NativeWorker) ExcludeWorker(ctx context.Context, r Record) error {
+	_, err := n.excludeWorker(ctx, r)
+	return err
+}
+
+// excludeWorker returns a quiescent reference only when native evidence
+// still needs to be released.
+func (n NativeWorker) excludeWorker(ctx context.Context, r Record) (*platform.OperationRef, error) {
 	if ctx == nil {
-		return ErrConflict
+		return nil, ErrConflict
 	}
 	if err := ctx.Err(); err != nil {
-		return err
+		return nil, err
 	}
 	if err := r.validate(r.Home); err != nil {
-		return err
+		return nil, err
 	}
 	if r.Fence != Revoked {
-		return ErrClaimed
+		return nil, ErrClaimed
 	}
 	if !r.DispatchCommitted {
-		return nil
+		return nil, nil
 	}
 	o := n.ops()
 	ref, err := n.resolveForRecovery(ctx, r, o)
-	if err != nil {
-		return err
-	}
-	if ref == nil {
-		return nil
+	if err != nil || ref == nil {
+		return nil, err
 	}
 	if ref.RootPID == o.pid() {
-		return fmt.Errorf("core activation recovery requires an independent native owner")
+		return nil, fmt.Errorf("core activation recovery requires an independent native owner")
 	}
 	receipt, err := o.stop(ctx, *ref)
 	if err == nil {
 		if !receipt.NativeQuiescent || !reflect.DeepEqual(receipt.Ref, *ref) {
-			return fmt.Errorf("core activation native worker quiescence is unproven")
+			return nil, fmt.Errorf("core activation native worker quiescence is unproven")
 		}
-		return nil
+		return ref, nil
 	}
 	if ref.RootPID > 0 {
-		boot, _, _ := strings.Cut(r.PriorIncarnation, ":")
-		if released, observeErr := o.released(ctx, *ref, boot+":"+ref.RootStartTime); observeErr == nil && released {
-			return nil
+		if released, observeErr := observeWorkerRelease(ctx, r, *ref, o); observeErr == nil && released {
+			return nil, nil
 		}
 	}
-	return fmt.Errorf("core activation native worker exclusion is unresolved")
+	return nil, fmt.Errorf("core activation native worker exclusion is unresolved")
+}
+
+func observeWorkerRelease(ctx context.Context, r Record, ref platform.OperationRef, o nativeWorkerOps) (bool, error) {
+	if ref.RootPID == 0 {
+		return o.absent(ctx, r.WorkerIntent)
+	}
+	// Use the frozen cgroup and admission boot. The manager may discard
+	// the now-empty parent slice after collecting the last worker unit.
+	boot, _, _ := strings.Cut(r.PriorIncarnation, ":")
+	return o.released(ctx, ref, boot+":"+ref.RootStartTime)
 }
 
 func (n NativeWorker) resolveForRecovery(ctx context.Context, r Record, o nativeWorkerOps) (*platform.OperationRef, error) {
@@ -231,21 +244,15 @@ func (n NativeWorker) ReleaseWorker(ctx context.Context, r Record) error {
 	if !r.Terminal() {
 		return ErrConflict
 	}
-	if err := n.ExcludeWorker(ctx, r); err != nil {
-		return err
-	}
-	if !r.DispatchCommitted {
-		return nil
-	}
-	o := n.ops()
-	ref, err := n.resolveForRecovery(ctx, r, o)
+	ref, err := n.excludeWorker(ctx, r)
 	if err != nil || ref == nil {
 		return err
 	}
+	o := n.ops()
 	if err := o.release(ctx, *ref); err != nil {
 		// A lost release acknowledgement is reconcilable through absence.
-		absent, observeErr := o.absent(ctx, r.WorkerIntent)
-		if observeErr != nil || !absent {
+		released, observeErr := observeWorkerRelease(ctx, r, *ref, o)
+		if observeErr != nil || !released {
 			return fmt.Errorf("core activation native worker release is unresolved")
 		}
 	}

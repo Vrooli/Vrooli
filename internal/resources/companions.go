@@ -38,7 +38,7 @@ import (
 // the health probe). When no companions are declared this is a no-op, keeping the
 // driver byte-identical for every non-adopting managed-service resource.
 func startCompanions(resourceName string, companions []ResourceCompanion, recoveryAttempts int, stderr io.Writer, parentPIDs ...int) {
-	startCompanionsWithNetwork(resourceName, companions, recoveryAttempts, stderr, nil, parentPIDs...)
+	startCompanionsWithNetwork(resourceName, companions, recoveryAttempts, stderr, nil, false, parentPIDs...)
 }
 
 type activityEdgeNamespace struct {
@@ -48,13 +48,13 @@ type activityEdgeNamespace struct {
 	SocketPath   string
 }
 
-func startCompanionsWithNetwork(resourceName string, companions []ResourceCompanion, recoveryAttempts int, stderr io.Writer, network *activityEdgeNamespace, parentPIDs ...int) {
+func startCompanionsWithNetwork(resourceName string, companions []ResourceCompanion, recoveryAttempts int, stderr io.Writer, network *activityEdgeNamespace, replaceStaleEdge bool, parentPIDs ...int) {
 	parentPID := 0
 	if len(parentPIDs) > 0 {
 		parentPID = parentPIDs[0]
 	}
 	for _, c := range companions {
-		if err := startCompanionWithNetwork(resourceName, c, recoveryAttempts, parentPID, network); err != nil {
+		if err := startCompanionWithNetwork(resourceName, c, recoveryAttempts, parentPID, network, replaceStaleEdge); err != nil {
 			fmt.Fprintf(stderr, "warning: companion %q for %s did not start: %v\n", c.Name, resourceName, err)
 		}
 	}
@@ -90,18 +90,23 @@ func activityEdgeNamespaceForManifest(manifest ResourceManifest) (*activityEdgeN
 		return nil, fmt.Errorf("%s activity edge private ports are incomplete", manifest.Name)
 	}
 	socketDir := filepath.Join(os.TempDir(), "vru-"+manifest.Name)
-	if err := os.MkdirAll(socketDir, 0700); err != nil {
+	if err := os.MkdirAll(socketDir, 0o700); err != nil {
 		return nil, err
 	}
-	if err := os.Chmod(socketDir, 0700); err != nil {
+	if err := os.Chmod(socketDir, 0o700); err != nil {
 		return nil, err
 	}
 	return &activityEdgeNamespace{ChildPID: childPID, EdgePort: edgePort, UpstreamPort: upstreamPort, SocketPath: filepath.Join(socketDir, "upstream.sock")}, nil
 }
 
-func startManagedServiceCompanions(manifest ResourceManifest, recoveryAttempts int, stderr io.Writer, parentPID int) {
+// startManagedServiceCompanions starts a managed service's companions.
+// replaceStaleEdge is set only by restart: the stable activity edge is drained
+// then, so a live edge whose executable predates the installed CLI is
+// replaced and edge code changes take effect. Start keeps any live edge,
+// because start is also how the edge's own wake path recovers the backend.
+func startManagedServiceCompanions(manifest ResourceManifest, recoveryAttempts int, stderr io.Writer, parentPID int, replaceStaleEdge bool) {
 	if manifest.ActivityNetwork == nil {
-		startCompanions(manifest.Name, manifest.Companions, recoveryAttempts, stderr, parentPID)
+		startCompanionsWithNetwork(manifest.Name, manifest.Companions, recoveryAttempts, stderr, nil, replaceStaleEdge, parentPID)
 		return
 	}
 	if runtime.GOOS != "linux" {
@@ -113,7 +118,7 @@ func startManagedServiceCompanions(manifest ResourceManifest, recoveryAttempts i
 				companions = append(companions, companion)
 			}
 		}
-		startCompanions(manifest.Name, companions, recoveryAttempts, stderr, parentPID)
+		startCompanionsWithNetwork(manifest.Name, companions, recoveryAttempts, stderr, nil, replaceStaleEdge, parentPID)
 		return
 	}
 	network, err := activityEdgeNamespaceForManifest(manifest)
@@ -137,7 +142,7 @@ func startManagedServiceCompanions(manifest ResourceManifest, recoveryAttempts i
 		}
 		return rank(ordered[i].Name) < rank(ordered[j].Name)
 	})
-	startCompanionsWithNetwork(manifest.Name, ordered, recoveryAttempts, stderr, network, parentPID)
+	startCompanionsWithNetwork(manifest.Name, ordered, recoveryAttempts, stderr, network, replaceStaleEdge, parentPID)
 }
 
 func sameNetworkNamespace(firstPID, secondPID int) bool {
@@ -163,8 +168,10 @@ func stopCompanions(resourceName string, companions []ResourceCompanion, stderr 
 // the supervisor never touches the real runtime home).
 var resolveCompanionDir = companionDir
 
-var findExistingCompanion = existingResourceCompanion
-var activityEdgeControlSocketReady = activityedge.ControlSocketReady
+var (
+	findExistingCompanion          = existingResourceCompanion
+	activityEdgeControlSocketReady = activityedge.ControlSocketReady
+)
 
 type CompanionStatus struct {
 	Name     string `json:"name"`
@@ -266,10 +273,10 @@ func startCompanion(resourceName string, c ResourceCompanion, recoveryAttempts i
 	if len(parentPIDs) > 0 {
 		parentPID = parentPIDs[0]
 	}
-	return startCompanionWithNetwork(resourceName, c, recoveryAttempts, parentPID, nil)
+	return startCompanionWithNetwork(resourceName, c, recoveryAttempts, parentPID, nil, false)
 }
 
-func startCompanionWithNetwork(resourceName string, c ResourceCompanion, recoveryAttempts, parentPID int, network *activityEdgeNamespace) error {
+func startCompanionWithNetwork(resourceName string, c ResourceCompanion, recoveryAttempts, parentPID int, network *activityEdgeNamespace, replaceStaleEdge bool) error {
 	if strings.TrimSpace(c.Name) == "" || strings.TrimSpace(c.Command) == "" {
 		return fmt.Errorf("companion declaration is missing name/command")
 	}
@@ -291,6 +298,11 @@ func startCompanionWithNetwork(resourceName string, c ResourceCompanion, recover
 			if network != nil && stableControlEdge && !sameNetworkNamespace(pid, os.Getpid()) {
 				wrongNamespace = true
 			}
+			if joinNetwork && !wrongNamespace && !bridgeAuthorizesCurrentEdge(dir, pid) {
+				// The bridge admits exactly one edge PID. After the edge was
+				// replaced, a surviving bridge would refuse every request.
+				wrongNamespace = true
+			}
 			if wrongNamespace {
 				if stableControlEdge {
 					bin, binErr := exec.LookPath(c.Command)
@@ -301,7 +313,7 @@ func startCompanionWithNetwork(resourceName string, c ResourceCompanion, recover
 				if stopErr := stopCompanion(resourceName, c); stopErr != nil {
 					return fmt.Errorf("move %s companion into its private network namespace: %w", resourceName, stopErr)
 				}
-				return startCompanionWithNetwork(resourceName, c, recoveryAttempts, parentPID, network)
+				return startCompanionWithNetwork(resourceName, c, recoveryAttempts, parentPID, network, replaceStaleEdge)
 			} else {
 				if stableControlEdge {
 					readyCtx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -318,7 +330,13 @@ func startCompanionWithNetwork(resourceName string, c ResourceCompanion, recover
 						if stopErr := stopCompanion(resourceName, c); stopErr != nil {
 							return fmt.Errorf("retire %s activity edge without lifecycle control: %w", resourceName, stopErr)
 						}
-						pidfileOK = false
+					} else if bin, binErr := exec.LookPath(c.Command); replaceStaleEdge && binErr == nil && companionExecutableReplaced(pid, bin) {
+						if !activityEdgeProcessOwned(pid, bin, filepath.Join(dir, "activity-edge.control.sock"), c.Args) {
+							return fmt.Errorf("%s activity edge PID %d runs a replaced executable but lacks exact argv ownership proof", resourceName, pid)
+						}
+						if stopErr := stopCompanion(resourceName, c); stopErr != nil {
+							return fmt.Errorf("replace %s activity edge running a superseded executable: %w", resourceName, stopErr)
+						}
 					} else {
 						clearCompanionCrashState(dir, c.Name)
 						return nil
@@ -391,6 +409,9 @@ func startCompanionWithNetwork(resourceName string, c ResourceCompanion, recover
 		companionEnv = valuehelpers.SetEnv(companionEnv, prefix+"_ACTIVITY_EDGE_LISTEN", fmt.Sprintf("127.0.0.1:%d", network.EdgePort))
 		privateEndpoint := "unix://" + network.SocketPath + "?host=" + url.QueryEscape(fmt.Sprintf("127.0.0.1:%d", network.UpstreamPort))
 		companionEnv = valuehelpers.SetEnv(companionEnv, prefix+"_ACTIVITY_EDGE_UPSTREAM", privateEndpoint)
+		if resourceName == "whisper" {
+			companionEnv = valuehelpers.SetEnv(companionEnv, activityedge.WhisperInferenceOwnerEnv, filepath.Join(dir, activityedge.WhisperInferenceOwnerFile))
+		}
 		cmd = shell.NewCommand(companionBin, companionArgs...)
 		cmd.Env = detachedResourceEnvironment(companionEnv)
 	} else if network != nil && c.Name == manifestpkg.UpstreamBridgeCompanionName {
@@ -417,12 +438,22 @@ func startCompanionWithNetwork(resourceName string, c ResourceCompanion, recover
 	if err := platform.ConfigureCommand(cmd, platform.ProcessOptions{Detached: true}); err != nil {
 		return err
 	}
-	if err := cmd.Start(); err != nil {
+	// Place the companion while it is held before exec: nsenter and any
+	// helper the companion starts are then born in its scope, never in the
+	// caller's.
+	held, err := platform.StartHeld(cmd, nil)
+	if err != nil {
 		return err
 	}
 	pid := cmd.Process.Pid
 	if placeErr := placeResourceProcess(resourceName, "companion-"+c.Name, pid); placeErr != nil {
 		fmt.Fprintf(logf, "warning: companion not placed in its own scope, staying in the caller's: %v\n", placeErr)
+	}
+	if err := held.Release(); err != nil {
+		held.Abort()
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		return err
 	}
 	// Detach: the companion outlives this short-lived control process.
 	_ = cmd.Process.Release()
@@ -472,7 +503,7 @@ func gracefullyRetireLegacyActivityEdge(resourceName string, companion ResourceC
 	pidPath := filepath.Join(dir, companion.Name+".pid")
 	pid, ok := readCompanionPID(pidPath)
 	if !ok || pid <= 1 || !process.IsPIDRunning(pid) {
-		return fmt.Errorf("%s activity edge is not a live tracked process; cannot prove graceful completion", resourceName)
+		return fmt.Errorf("%s activity edge is not a live tracked process; cannot prove graceful completion: %w", resourceName, errActivityEdgeNotRunning)
 	}
 	incarnation, err := managedServiceProcessIncarnation(pid)
 	if err != nil {
@@ -553,6 +584,9 @@ func resourceActivityEdgeCompanion(manifest ResourceManifest) (ResourceCompanion
 	return ResourceCompanion{}, false
 }
 
+// errActivityEdgeNotRunning marks a drain that found no tracked edge process.
+var errActivityEdgeNotRunning = errors.New("activity edge is not running")
+
 func drainActivityEdgeForRestart(ctx context.Context, manifest ResourceManifest, servicePID int) error {
 	return drainActivityEdgeForRestartWith(
 		func() error { return controlResourceActivityEdge(ctx, manifest.Name, "drain") },
@@ -561,9 +595,53 @@ func drainActivityEdgeForRestart(ctx context.Context, manifest ResourceManifest,
 			if !ok || !companion.Required {
 				return fmt.Errorf("activity-edge control socket is missing and no required owner is declared")
 			}
-			return gracefullyRetireLegacyActivityEdge(manifest.Name, companion, servicePID)
+			return retireActivityEdgeUnlessAbsent(
+				func() error { return gracefullyRetireLegacyActivityEdge(manifest.Name, companion, servicePID) },
+				func() (bool, error) { return activityEdgeAbsent(manifest.Name, companion, servicePID) },
+			)
 		},
 	)
+}
+
+// retireActivityEdgeUnlessAbsent lets stop and restart proceed when the edge
+// is already gone: with no tracked process, no control socket and no edge in
+// its scope, nothing is serving, so there is nothing to drain.
+func retireActivityEdgeUnlessAbsent(retire func() error, absent func() (bool, error)) error {
+	err := retire()
+	if err == nil || !errors.Is(err, errActivityEdgeNotRunning) {
+		return err
+	}
+	gone, checkErr := absent()
+	if checkErr != nil {
+		return errors.Join(err, checkErr)
+	}
+	if !gone {
+		return fmt.Errorf("%w; an untracked edge process remains in its scope", err)
+	}
+	return nil
+}
+
+// activityEdgeAbsent reports whether no edge process remains in the
+// companion scope, and clears the stale tracking files when none does.
+func activityEdgeAbsent(resourceName string, companion ResourceCompanion, servicePID int) (bool, error) {
+	bin, err := exec.LookPath(companion.Command)
+	if err != nil {
+		return false, err
+	}
+	pid, err := findExistingCompanion(resourceName, companion, bin, servicePID)
+	if err != nil || pid > 1 {
+		return false, err
+	}
+	dir, err := resolveCompanionDir(resourceName)
+	if err != nil {
+		return false, err
+	}
+	for _, name := range []string{companion.Name + ".pid", companion.Name + ".state"} {
+		if err := os.Remove(filepath.Join(dir, name)); err != nil && !os.IsNotExist(err) {
+			return false, err
+		}
+	}
+	return true, nil
 }
 
 func drainActivityEdgeForRestartWith(control, retireLegacy func() error) error {
@@ -597,7 +675,7 @@ func companionLaunchArgs(resourceName string, c ResourceCompanion, dir string, p
 
 func hasStableActivityEdge(resourceName string) bool {
 	switch resourceName {
-	case "whisper", "reranker", "ollama", "kyutai-stt":
+	case "whisper", "reranker", "ollama", "kyutai-stt", "nemotron-stt":
 		return true
 	default:
 		return false
@@ -607,6 +685,11 @@ func hasStableActivityEdge(resourceName string) bool {
 func terminateCompanion(pid int) error {
 	return platform.KillProcess(pid, false)
 }
+
+// companionStopTimeout bounds the wait for a signalled companion to exit. It
+// exceeds an activity edge's own shutdown: up to 5 s for in-flight requests
+// plus up to 5 s for its final model-usage flush.
+const companionStopTimeout = 15 * time.Second
 
 func stopCompanion(resourceName string, c ResourceCompanion) error {
 	dir, err := resolveCompanionDir(resourceName)
@@ -625,10 +708,10 @@ func stopCompanion(resourceName string, c ResourceCompanion) error {
 		}
 		// Signal delivery is not completion. A proxy may hold the public port
 		// while it drains, so retain its ownership record until it has exited.
-		deadline := time.Now().Add(5 * time.Second)
+		deadline := time.Now().Add(companionStopTimeout)
 		for process.IsPIDRunning(pid) {
 			if time.Now().After(deadline) {
-				return fmt.Errorf("companion %s pid %d did not exit within 5s; ownership retained", c.Name, pid)
+				return fmt.Errorf("companion %s pid %d did not exit within %s; ownership retained", c.Name, pid, companionStopTimeout)
 			}
 			time.Sleep(20 * time.Millisecond)
 		}
@@ -844,14 +927,41 @@ func boundCompanionLog(path string, maxBytes int64) {
 // Detached resources belong to their resource lifecycle, not to the agent that
 // requested startup. Retaining that agent's credentials or run labels both
 // leaks its authority and makes historical run drainage follow a live service.
+//
+// VROOLI_GPU is a one-shot startup selection, not a runtime fact. A companion
+// started during a CPU start (or by an agent whose shell exported GPU=off) must
+// not replay that override forever: a later lifecycle action it triggers (an
+// upshift, a recovery restart) would silently keep the resource on the CPU even
+// after the operator cleared the override.
 func detachedResourceEnvironment(env []string) []string {
 	out := make([]string, 0, len(env))
 	for _, entry := range env {
 		key, _, _ := strings.Cut(entry, "=")
-		if key == cliutil.EnvIdentityToken || key == "VROOLI_RUN_ID" || strings.HasSuffix(key, "AGENT_TAG") {
+		if key == cliutil.EnvIdentityToken || key == "VROOLI_GPU" || key == "VROOLI_RUN_ID" || strings.HasSuffix(key, "AGENT_TAG") {
 			continue
 		}
 		out = append(out, entry)
 	}
 	return out
+}
+
+// bridgeAuthorizesCurrentEdge reports whether a live upstream bridge admits
+// the activity edge recorded now. The bridge's --peer-pid is fixed at launch,
+// so a replaced edge needs a new bridge. Unreadable evidence keeps the bridge.
+func bridgeAuthorizesCurrentEdge(dir string, bridgePID int) bool {
+	edgePID, ok := readCompanionPID(filepath.Join(dir, manifestpkg.ActivityEdgeCompanionName+".pid"))
+	if !ok || edgePID <= 1 {
+		return true
+	}
+	command, err := platform.ProcessCommandLine(bridgePID)
+	if err != nil {
+		return true
+	}
+	fields := strings.Fields(command)
+	for i := 0; i+1 < len(fields); i++ {
+		if fields[i] == "--peer-pid" {
+			return fields[i+1] == strconv.Itoa(edgePID)
+		}
+	}
+	return true
 }

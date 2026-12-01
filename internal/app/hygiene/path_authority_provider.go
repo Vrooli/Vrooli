@@ -17,14 +17,14 @@ const pathAuthorityProviderID = "runtime-path-authority"
 
 // handBuiltRuntimeHomeJoin matches a home directory joined inline with the
 // ".vrooli" runtime-home name.
-var handBuiltRuntimeHomeJoin = regexp.MustCompile("(?i)(filepath\\.Join\\([^\\n)]*(home|userHome)[^\\n)]*\\\"\\.vrooli\\\"|filepath\\.Join\\([^\\n)]*\\\"\\.vrooli\\\"[^\\n)]*(home|userHome)|\\b(home|userHome)\\s*\\+\\s*[\\\"`]\\.?/?\\.vrooli)")
+var handBuiltRuntimeHomeJoin = regexp.MustCompile(`(?i)(filepath\.Join\([^\n)]*(home|userHome)[^\n)]*"\.vrooli"|filepath\.Join\([^\n)]*"\.vrooli"[^\n)]*(home|userHome)|\b(home|userHome)\s*\+\s*["\x60]\.?/?\.vrooli)`)
 
 // runtimeHomeRelLiteral matches a named constant or variable holding a
 // runtime-home-relative path (".vrooli/..."). Joined to a home directory it is
 // the same bypass as an inline join, one declaration removed.
-var runtimeHomeRelLiteral = regexp.MustCompile("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*[\"`]\\.vrooli/")
+var runtimeHomeRelLiteral = regexp.MustCompile(`\b([A-Za-z_][A-Za-z0-9_]*)\s*=\s*["\x60]\.vrooli/`)
 
-var homeJoin = regexp.MustCompile("(?i)filepath\\.Join\\([^\\n]*\\b(home|userHome)\\b")
+var homeJoin = regexp.MustCompile(`(?i)filepath\.Join\([^\n]*\b(home|userHome)\b`)
 
 // pathAuthorityProvider scans every source root the repo contract declares.
 // debt is the per-file ratchet of known sites (nil means pathAuthorityDebt).

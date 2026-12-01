@@ -16,9 +16,11 @@ import (
 	"github.com/vrooli/vrooli/internal/rootmetrics"
 )
 
-var companionNames = []string{"vrooli-api", "vrooli-agent-launcher", "vrooli-policy-runner", "vrooli-gocacheprog"}
-var legacyBundleNames = append([]string{"vrooli", "vrooli-atomic-install"}, companionNames...)
-var bundleNames = append(append([]string{}, legacyBundleNames...), "vrooli-watchdog")
+var (
+	companionNames    = []string{"vrooli-api", "vrooli-agent-launcher", "vrooli-policy-runner", "vrooli-gocacheprog"}
+	legacyBundleNames = append([]string{"vrooli", "vrooli-atomic-install"}, companionNames...)
+	bundleNames       = append(append([]string{}, legacyBundleNames...), "vrooli-watchdog")
+)
 
 func manifestBundleNames(manifest map[string]string) []string {
 	if _, ok := manifest["vrooli-watchdog"]; ok {
@@ -34,7 +36,7 @@ func PrepareBundle(sourceDir, outputDir string) error {
 }
 
 func prepareBundle(sourceDir, outputDir string, syncPath func(string) error) (err error) {
-	if err = os.Mkdir(outputDir, 0700); err != nil {
+	if err = os.Mkdir(outputDir, 0o700); err != nil {
 		return err
 	}
 	defer func() {
@@ -81,7 +83,7 @@ func prepareBundle(sourceDir, outputDir string, syncPath func(string) error) (er
 		if before != digest || after != digest {
 			return fmt.Errorf("prepared image %s changed during snapshot", name)
 		}
-		if err = os.WriteFile(filepath.Join(outputDir, name), data, 0700); err != nil {
+		if err = os.WriteFile(filepath.Join(outputDir, name), data, 0o700); err != nil {
 			return err
 		}
 		if err = config.ChownToInvokingUser(filepath.Join(outputDir, name)); err != nil {
@@ -93,7 +95,7 @@ func prepareBundle(sourceDir, outputDir string, syncPath func(string) error) (er
 		fmt.Fprintf(&manifest, "%s  %s\n", digest, name)
 	}
 	manifestPath := filepath.Join(outputDir, "SHA256SUMS")
-	if err = os.WriteFile(manifestPath, []byte(manifest.String()), 0600); err != nil {
+	if err = os.WriteFile(manifestPath, []byte(manifest.String()), 0o600); err != nil {
 		return err
 	}
 	if err = config.ChownToInvokingUser(manifestPath); err != nil {
@@ -202,7 +204,7 @@ func PublishPreparedBundleSourceLocked(sourceDir, binDir, manifestSHA, sourceRoo
 			return fmt.Errorf("installed bundle changed before source pointer publication: %s", name)
 		}
 	}
-	return config.WriteOwnedFileDurable(repocontract.SourceRootPointerPath(home), []byte(sourceRoot+"\n"), 0600)
+	return config.WriteOwnedFileDurable(repocontract.SourceRootPointerPath(home), []byte(sourceRoot+"\n"), 0o600)
 }
 
 // VerifyPreparedBundle checks every image before any root activation. The
@@ -364,6 +366,7 @@ func readPreparedManifest(sourceDir, manifestSHA string) (map[string]string, err
 	}
 	return expected, nil
 }
+
 func installCompanions(sourceDir, binDir string, expected map[string]string, attempt *rootmetrics.Deferred) error {
 	// Refuse a known incomplete bundle before publishing the first companion.
 	// Each source is checked again while copied to close replacement races.

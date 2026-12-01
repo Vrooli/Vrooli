@@ -3,23 +3,24 @@ package scenariohandlers
 import (
 	"context"
 	"fmt"
+
 	"github.com/vrooli/vrooli/internal/cli/commandtree"
 	"github.com/vrooli/vrooli/internal/cli/rootcli"
-	. "github.com/vrooli/vrooli/internal/cli/scenariocli"
+	"github.com/vrooli/vrooli/internal/cli/scenariocli"
 	"github.com/vrooli/vrooli/internal/cliout"
 	"github.com/vrooli/vrooli/internal/lifecycle/retainedruntime"
 )
 
 type runtimeReleaseRunner interface {
-	CaptureRuntimeRelease(context.Context, string, string) (retainedruntime.Release, error)
+	CaptureRuntimeRelease(context.Context, string, string, string) (retainedruntime.Release, error)
 	VerifyRuntimeRelease(context.Context, string, string) (retainedruntime.Release, error)
 }
 
-func buildRuntimeReleaseHandlers[C any](deps rootcli.HandlerDeps[C]) map[CommandID]rootcli.Handler[C] {
-	result := make(map[CommandID]rootcli.Handler[C])
-	for _, id := range []CommandID{CommandCaptureRuntime, CommandVerifyRuntime} {
+func buildRuntimeReleaseHandlers[C any](deps rootcli.HandlerDeps[C]) map[scenariocli.CommandID]rootcli.Handler[C] {
+	result := make(map[scenariocli.CommandID]rootcli.Handler[C])
+	for _, id := range []scenariocli.CommandID{scenariocli.CommandCaptureRuntime, scenariocli.CommandVerifyRuntime} {
 		result[id] = func(ctx C, args []string) error {
-			req, err := ParseRuntimeReleaseRequest(id, deps.Globals(ctx).JSON, args)
+			req, err := scenariocli.ParseRuntimeReleaseRequest(id, deps.Globals(ctx).JSON, args)
 			if err != nil {
 				if commandtree.HandleHelp(deps.Stdout(ctx), err) {
 					return nil
@@ -35,8 +36,8 @@ func buildRuntimeReleaseHandlers[C any](deps rootcli.HandlerDeps[C]) map[Command
 				return fmt.Errorf("lifecycle runner does not support retained runtime releases")
 			}
 			var release retainedruntime.Release
-			if id == CommandCaptureRuntime {
-				release, err = releases.CaptureRuntimeRelease(rootcli.ResolveOperationContext(deps, ctx), req.Name, req.CustomPath)
+			if id == scenariocli.CommandCaptureRuntime {
+				release, err = releases.CaptureRuntimeRelease(rootcli.ResolveOperationContext(deps, ctx), req.Name, req.CustomPath, req.ArtifactDir)
 			} else {
 				release, err = releases.VerifyRuntimeRelease(rootcli.ResolveOperationContext(deps, ctx), req.Name, req.ReleaseID)
 			}
@@ -46,7 +47,7 @@ func buildRuntimeReleaseHandlers[C any](deps rootcli.HandlerDeps[C]) map[Command
 			if req.JSON {
 				return cliout.WriteJSONValue(deps.Stdout(ctx), release)
 			}
-			if id == CommandCaptureRuntime {
+			if id == scenariocli.CommandCaptureRuntime {
 				_, err = fmt.Fprintf(deps.Stdout(ctx), "Captured runtime release %s for %s. No processes started or stopped; capture is not a health or data-compatibility proof.\n", release.ID, req.Name)
 			} else {
 				_, err = fmt.Fprintf(deps.Stdout(ctx), "Verified runtime release %s for %s. No processes started or stopped.\n", release.ID, req.Name)

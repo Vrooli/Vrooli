@@ -103,6 +103,7 @@ func renderDiagnostics(w io.Writer, report apicoreset.Report) error {
 func responseMessage(report apicoreset.Report) *cliv1.SupervisionSetResponse {
 	message := &cliv1.SupervisionSetResponse{
 		Source:                report.Source,
+		ClosureDigest:         report.ClosureDigest,
 		CoreSet:               append([]string(nil), report.CoreSet...),
 		Seed:                  append([]string(nil), report.Seed...),
 		AddedByClosure:        append([]string(nil), report.AddedByClosure...),

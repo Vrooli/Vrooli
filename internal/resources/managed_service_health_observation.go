@@ -14,7 +14,7 @@ func (d managedServiceDriver) observeManagedServiceHealth(ctx context.Context, c
 		status.Installed, status.Running = true, true
 		status.RunningArtifactVersion = state.ArtifactVersion
 		status.ArtifactUpdateAvailable = state.ArtifactVersion != status.DeclaredArtifactVersion
-		return d.withRunningHealth(ctx, controller, status, manifest, fast)
+		return d.withRunningHealth(ctx, controller, status, manifest, state, fast)
 	}
 	path, err := managedServiceArtifactPath(controller, manifest)
 	if err == nil {

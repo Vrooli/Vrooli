@@ -46,7 +46,7 @@ func CommandSpecs() []commandtree.Spec[CommandID] {
 	return []commandtree.Spec[CommandID]{
 		{
 			Name:    string(CommandCapture),
-			Summary: "Capture a restore point of a scenario's working tree",
+			Summary: "Capture a scenario restore point and its frozen shared build sources",
 			Group:   groupRestorePoint,
 			Args: commandtree.ArgSchema{
 				Options: []commandtree.OptionArg{
@@ -56,6 +56,7 @@ func CommandSpecs() []commandtree.Spec[CommandID] {
 					{Name: "--no-reflink", Description: "Force the portable deep-copy floor instead of the CoW fast path"},
 					{Name: "--allow-unfrozen", Description: "Capture even when the shared sources the build needs cannot be frozen (the serving build then reads the repository's current shared packages)"},
 					{Name: "--replace", Description: "Recapture the restore point of an open engagement for the same scenario and slug (refused without it)"},
+					{Name: "--shared-sources-only", Description: "Refresh only frozen dependencies of an open shadow engagement; preserve its scenario restore point (requires --replace)"},
 					commandtree.JSONOption(),
 				},
 			},
@@ -214,12 +215,13 @@ func ParseCaptureRequest(args []string) (recoveryapp.CaptureRequest, error) {
 		return recoveryapp.CaptureRequest{}, err
 	}
 	return recoveryapp.CaptureRequest{
-		Scenario:      parsed.FlagValue("--scenario"),
-		Slug:          parsed.FlagValue("--slug"),
-		Source:        parsed.FlagValue("--source"),
-		NoReflink:     parsed.HasFlag("--no-reflink"),
-		AllowUnfrozen: parsed.HasFlag("--allow-unfrozen"),
-		Replace:       parsed.HasFlag("--replace"),
+		Scenario:          parsed.FlagValue("--scenario"),
+		Slug:              parsed.FlagValue("--slug"),
+		Source:            parsed.FlagValue("--source"),
+		NoReflink:         parsed.HasFlag("--no-reflink"),
+		AllowUnfrozen:     parsed.HasFlag("--allow-unfrozen"),
+		Replace:           parsed.HasFlag("--replace"),
+		SharedSourcesOnly: parsed.HasFlag("--shared-sources-only"),
 	}, nil
 }
 

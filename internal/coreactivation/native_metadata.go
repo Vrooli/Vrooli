@@ -115,7 +115,7 @@ func ProbeWorkerIdentity(ctx context.Context, image string, prior *cliv1.CliVers
 	}
 	// The versioned manifests decide when both images report one. A watchdog
 	// built before the last compatible install can carry a different legacy
-	// whole-source identity while speaking the same state formats; refusing it
+	// identity digest while speaking the same state formats; refusing it
 	// would make the next ordinary install impossible until the watchdog
 	// self-updated. Compatibility is directional, so compare the manifests and
 	// fall back to the identity rule only for an image that cannot report one.

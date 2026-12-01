@@ -10,10 +10,11 @@ func TestHelpText() string {
 			{Name: "test-genie args"},
 		},
 		Options: []commandtree.OptionArg{
+			{Name: "--cohort", ValueName: "scenario,...", Description: "Run canonical experience for multiple scenarios and emit a combined receipt"},
 			{Name: "<test-genie args>", Description: "Arguments after the scenario name pass through to `test-genie execute`"},
 		},
 	}
-	spec.Help.Description = "Run scenario tests as a direct alias for `test-genie --auto-start execute <scenario> ...`.\n\n" +
+	spec.Help.Description = "Run scenario tests as a direct alias for `test-genie --auto-start execute <scenario> ...`. Use `--cohort a,b,c` to run the canonical experience phase for each listed scenario and receive one versioned combined receipt.\n\n" +
 		"Vrooli does not run a lifecycle test phase or provide wrapper-specific fallback behavior here. Test Genie owns phases, presets, JSON/JSONL output, foreground/background policy, and the exit code.\n\n" +
 		"The run is owned by the test-genie SERVER, so this command is cancel-survivable: the run id and a\n" +
 		"re-attach command are printed up front, and the run keeps going if your shell/tool times out. Do NOT\n" +

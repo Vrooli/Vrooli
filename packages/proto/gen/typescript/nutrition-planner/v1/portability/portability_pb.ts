@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file nutrition-planner/v1/portability/portability.proto.
  */
 export const file_nutrition_planner_v1_portability_portability: GenFile = /*@__PURE__*/
-  fileDesc("CjJudXRyaXRpb24tcGxhbm5lci92MS9wb3J0YWJpbGl0eS9wb3J0YWJpbGl0eS5wcm90bxIndnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnBvcnRhYmlsaXR5IiwKFEV4cG9ydFJlY2lwZXNSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoCSJoChVFeHBvcnRSZWNpcGVzUmVzcG9uc2USDgoGZm9ybWF0GAEgASgJEhYKDnNjaGVtYV92ZXJzaW9uGAIgASgFEhQKDGNvbnRlbnRfanNvbhgDIAEoCRIRCglvbWlzc2lvbnMYBCADKAkiLgoWRXhwb3J0V29ya3NwYWNlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAkigQEKF0V4cG9ydFdvcmtzcGFjZVJlc3BvbnNlEg4KBmZvcm1hdBgBIAEoCRIWCg5zY2hlbWFfdmVyc2lvbhgCIAEoBRIUCgxjb250ZW50X2pzb24YAyABKAkSEQoJb21pc3Npb25zGAQgAygJEhUKDXBsYW5fcmV2aXNpb24YBSABKAMiSwodUHJldmlld1dvcmtzcGFjZUltcG9ydFJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgJEhQKDGNvbnRlbnRfanNvbhgCIAEoCSKmAQoeUHJldmlld1dvcmtzcGFjZUltcG9ydFJlc3BvbnNlEg0KBXZhbGlkGAEgASgIEg4KBmZvcm1hdBgCIAEoCRIWCg5zY2hlbWFfdmVyc2lvbhgDIAEoBRIUCgxyZWNvcmRfY291bnQYBCABKAUSFAoMcmVjb3JkX2tpbmRzGAUgAygJEhEKCW9taXNzaW9ucxgGIAMoCRIOCgZlcnJvcnMYByADKAkihwEKG0FwcGx5V29ya3NwYWNlSW1wb3J0UmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAkSIwobZXhwZWN0ZWRfd29ya3NwYWNlX3JldmlzaW9uGAIgASgDEhQKDGNvbnRlbnRfanNvbhgDIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYBCABKAkiagocQXBwbHlXb3Jrc3BhY2VJbXBvcnRSZXNwb25zZRIaChJ3b3Jrc3BhY2VfcmV2aXNpb24YASABKAMSFwoPcmVjaXBlc19hcHBsaWVkGAIgASgFEhUKDWNoZWNrcG9pbnRfaWQYAyABKAkiSgobR2V0UmVzdG9yZUNoZWNrcG9pbnRSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoCRIVCg1jaGVja3BvaW50X2lkGAIgASgJIqMBChxHZXRSZXN0b3JlQ2hlY2twb2ludFJlc3BvbnNlEhUKDWNoZWNrcG9pbnRfaWQYASABKAkSEgoKY3JlYXRlZF9hdBgCIAEoCRIYChByZXN0b3JlX3JldmlzaW9uGAMgASgDEhQKDHJlY2lwZV9jb3VudBgEIAEoBRIVCg1wbGFuX2luY2x1ZGVkGAUgASgIEhEKCW9taXNzaW9ucxgGIAMoCSKMAQofUmVjb3ZlclJlc3RvcmVDaGVja3BvaW50UmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAkSFQoNY2hlY2twb2ludF9pZBgCIAEoCRIjChtleHBlY3RlZF93b3Jrc3BhY2VfcmV2aXNpb24YAyABKAMSFwoPaWRlbXBvdGVuY3lfa2V5GAQgASgJIqIBCiBSZWNvdmVyUmVzdG9yZUNoZWNrcG9pbnRSZXNwb25zZRIaChJ3b3Jrc3BhY2VfcmV2aXNpb24YASABKAMSGAoQcmVjaXBlc19yZXN0b3JlZBgCIAEoBRIVCg1wbGFuX3Jlc3RvcmVkGAMgASgIEh4KFnJlY292ZXJ5X2NoZWNrcG9pbnRfaWQYBCABKAkSEQoJb21pc3Npb25zGAUgAygJIkkKG1ByZXZpZXdSZWNpcGVzSW1wb3J0UmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAkSFAoMY29udGVudF9qc29uGAIgASgJIqwBChxQcmV2aWV3UmVjaXBlc0ltcG9ydFJlc3BvbnNlEg0KBXZhbGlkGAEgASgIEg4KBmZvcm1hdBgCIAEoCRIWCg5zY2hlbWFfdmVyc2lvbhgDIAEoBRIUCgxyZWNpcGVfY291bnQYBCABKAUSFwoPZHVwbGljYXRlX2NvdW50GAUgASgFEhYKDmNvbmZsaWN0X2NvdW50GAYgASgFEg4KBmVycm9ycxgHIAMoCSKeAQoZQXBwbHlSZWNpcGVzSW1wb3J0UmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAkSIwobZXhwZWN0ZWRfd29ya3NwYWNlX3JldmlzaW9uGAIgASgDEhQKDGNvbnRlbnRfanNvbhgDIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYBCABKAkSFwoPY29uZmxpY3RfcG9saWN5GAUgASgJIoABChpBcHBseVJlY2lwZXNJbXBvcnRSZXNwb25zZRIaChJ3b3Jrc3BhY2VfcmV2aXNpb24YASABKAMSFwoPcmVjaXBlc19hcHBsaWVkGAIgASgFEhcKD3JlY2lwZXNfc2tpcHBlZBgDIAEoBRIUCgxyZW1hcHBlZF9pZHMYBCADKAkiTAoZRXhwb3J0R3JvY2VyaWVzQ1NWUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAkSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKAMiVQoaRXhwb3J0R3JvY2VyaWVzQ1NWUmVzcG9uc2USEAoIZmlsZW5hbWUYASABKAkSEwoLY29udGVudF9jc3YYAiABKAkSEAoIcmV2aXNpb24YAyABKAMiVAoWRXhwb3J0UmVjaXBlUERGUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAkSEQoJcmVjaXBlX2lkGAIgASgJEhEKCXBhZ2Vfc2l6ZRgDIAEoCSJcChZFeHBvcnRXZWVrbHlQREZSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoCRIZChFleHBlY3RlZF9yZXZpc2lvbhgCIAEoAxIRCglwYWdlX3NpemUYAyABKAkiSAoRRXhwb3J0UERGUmVzcG9uc2USEAoIZmlsZW5hbWUYASABKAkSDwoHY29udGVudBgCIAEoDBIQCghyZXZpc2lvbhgDIAEoAzLuDQoSUG9ydGFiaWxpdHlTZXJ2aWNlEo4BCg1FeHBvcnRSZWNpcGVzEj0udnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnBvcnRhYmlsaXR5LkV4cG9ydFJlY2lwZXNSZXF1ZXN0Gj4udnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnBvcnRhYmlsaXR5LkV4cG9ydFJlY2lwZXNSZXNwb25zZRKUAQoPRXhwb3J0V29ya3NwYWNlEj8udnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnBvcnRhYmlsaXR5LkV4cG9ydFdvcmtzcGFjZVJlcXVlc3QaQC52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucG9ydGFiaWxpdHkuRXhwb3J0V29ya3NwYWNlUmVzcG9uc2USqQEKFlByZXZpZXdXb3Jrc3BhY2VJbXBvcnQSRi52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucG9ydGFiaWxpdHkuUHJldmlld1dvcmtzcGFjZUltcG9ydFJlcXVlc3QaRy52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucG9ydGFiaWxpdHkuUHJldmlld1dvcmtzcGFjZUltcG9ydFJlc3BvbnNlEqMBChRBcHBseVdvcmtzcGFjZUltcG9ydBJELnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5wb3J0YWJpbGl0eS5BcHBseVdvcmtzcGFjZUltcG9ydFJlcXVlc3QaRS52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucG9ydGFiaWxpdHkuQXBwbHlXb3Jrc3BhY2VJbXBvcnRSZXNwb25zZRKjAQoUR2V0UmVzdG9yZUNoZWNrcG9pbnQSRC52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucG9ydGFiaWxpdHkuR2V0UmVzdG9yZUNoZWNrcG9pbnRSZXF1ZXN0GkUudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnBvcnRhYmlsaXR5LkdldFJlc3RvcmVDaGVja3BvaW50UmVzcG9uc2USrwEKGFJlY292ZXJSZXN0b3JlQ2hlY2twb2ludBJILnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5wb3J0YWJpbGl0eS5SZWNvdmVyUmVzdG9yZUNoZWNrcG9pbnRSZXF1ZXN0GkkudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnBvcnRhYmlsaXR5LlJlY292ZXJSZXN0b3JlQ2hlY2twb2ludFJlc3BvbnNlEqMBChRQcmV2aWV3UmVjaXBlc0ltcG9ydBJELnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5wb3J0YWJpbGl0eS5QcmV2aWV3UmVjaXBlc0ltcG9ydFJlcXVlc3QaRS52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucG9ydGFiaWxpdHkuUHJldmlld1JlY2lwZXNJbXBvcnRSZXNwb25zZRKdAQoSQXBwbHlSZWNpcGVzSW1wb3J0EkIudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnBvcnRhYmlsaXR5LkFwcGx5UmVjaXBlc0ltcG9ydFJlcXVlc3QaQy52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucG9ydGFiaWxpdHkuQXBwbHlSZWNpcGVzSW1wb3J0UmVzcG9uc2USnQEKEkV4cG9ydEdyb2Nlcmllc0NTVhJCLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5wb3J0YWJpbGl0eS5FeHBvcnRHcm9jZXJpZXNDU1ZSZXF1ZXN0GkMudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnBvcnRhYmlsaXR5LkV4cG9ydEdyb2Nlcmllc0NTVlJlc3BvbnNlEo4BCg9FeHBvcnRSZWNpcGVQREYSPy52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucG9ydGFiaWxpdHkuRXhwb3J0UmVjaXBlUERGUmVxdWVzdBo6LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5wb3J0YWJpbGl0eS5FeHBvcnRQREZSZXNwb25zZRKOAQoPRXhwb3J0V2Vla2x5UERGEj8udnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnBvcnRhYmlsaXR5LkV4cG9ydFdlZWtseVBERlJlcXVlc3QaOi52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucG9ydGFiaWxpdHkuRXhwb3J0UERGUmVzcG9uc2VCYFpeZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9udXRyaXRpb24tcGxhbm5lci92MS9wb3J0YWJpbGl0eTtwb3J0YWJpbGl0eV92MWIGcHJvdG8z");
+  fileDesc("CjJudXRyaXRpb24tcGxhbm5lci92MS9wb3J0YWJpbGl0eS9wb3J0YWJpbGl0eS5wcm90bxIndnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnBvcnRhYmlsaXR5IiwKFEV4cG9ydFJlY2lwZXNSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoCSJoChVFeHBvcnRSZWNpcGVzUmVzcG9uc2USDgoGZm9ybWF0GAEgASgJEhYKDnNjaGVtYV92ZXJzaW9uGAIgASgFEhQKDGNvbnRlbnRfanNvbhgDIAEoCRIRCglvbWlzc2lvbnMYBCADKAkiLgoWRXhwb3J0V29ya3NwYWNlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAkigQEKF0V4cG9ydFdvcmtzcGFjZVJlc3BvbnNlEg4KBmZvcm1hdBgBIAEoCRIWCg5zY2hlbWFfdmVyc2lvbhgCIAEoBRIUCgxjb250ZW50X2pzb24YAyABKAkSEQoJb21pc3Npb25zGAQgAygJEhUKDXBsYW5fcmV2aXNpb24YBSABKAMiSwodUHJldmlld1dvcmtzcGFjZUltcG9ydFJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgJEhQKDGNvbnRlbnRfanNvbhgCIAEoCSKEAwoeUHJldmlld1dvcmtzcGFjZUltcG9ydFJlc3BvbnNlEg0KBXZhbGlkGAEgASgIEg4KBmZvcm1hdBgCIAEoCRIWCg5zY2hlbWFfdmVyc2lvbhgDIAEoBRIUCgxyZWNvcmRfY291bnQYBCABKAUSFAoMcmVjb3JkX2tpbmRzGAUgAygJEhEKCW9taXNzaW9ucxgGIAMoCRIOCgZlcnJvcnMYByADKAkScgoOY3VycmVudF9jb3VudHMYCCADKAsyWi52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucG9ydGFiaWxpdHkuUHJldmlld1dvcmtzcGFjZUltcG9ydFJlc3BvbnNlLkN1cnJlbnRDb3VudHNFbnRyeRIaChJ3b3Jrc3BhY2VfcmV2aXNpb24YCSABKAMSFgoOc25hcHNob3RfdG9rZW4YCiABKAkaNAoSQ3VycmVudENvdW50c0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoBToCOAEiqAEKG0FwcGx5V29ya3NwYWNlSW1wb3J0UmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAkSIwobZXhwZWN0ZWRfd29ya3NwYWNlX3JldmlzaW9uGAIgASgDEhQKDGNvbnRlbnRfanNvbhgDIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYBCABKAkSHwoXZXhwZWN0ZWRfc25hcHNob3RfdG9rZW4YBSABKAkiagocQXBwbHlXb3Jrc3BhY2VJbXBvcnRSZXNwb25zZRIaChJ3b3Jrc3BhY2VfcmV2aXNpb24YASABKAMSFwoPcmVjaXBlc19hcHBsaWVkGAIgASgFEhUKDWNoZWNrcG9pbnRfaWQYAyABKAkiSgobR2V0UmVzdG9yZUNoZWNrcG9pbnRSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoCRIVCg1jaGVja3BvaW50X2lkGAIgASgJItcBChxHZXRSZXN0b3JlQ2hlY2twb2ludFJlc3BvbnNlEhUKDWNoZWNrcG9pbnRfaWQYASABKAkSEgoKY3JlYXRlZF9hdBgCIAEoCRIYChByZXN0b3JlX3JldmlzaW9uGAMgASgDEhQKDHJlY2lwZV9jb3VudBgEIAEoBRIVCg1wbGFuX2luY2x1ZGVkGAUgASgIEhEKCW9taXNzaW9ucxgGIAMoCRIaChJ3b3Jrc3BhY2VfcmV2aXNpb24YByABKAMSFgoOc25hcHNob3RfdG9rZW4YCCABKAkirQEKH1JlY292ZXJSZXN0b3JlQ2hlY2twb2ludFJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgJEhUKDWNoZWNrcG9pbnRfaWQYAiABKAkSIwobZXhwZWN0ZWRfd29ya3NwYWNlX3JldmlzaW9uGAMgASgDEhcKD2lkZW1wb3RlbmN5X2tleRgEIAEoCRIfChdleHBlY3RlZF9zbmFwc2hvdF90b2tlbhgFIAEoCSKiAQogUmVjb3ZlclJlc3RvcmVDaGVja3BvaW50UmVzcG9uc2USGgoSd29ya3NwYWNlX3JldmlzaW9uGAEgASgDEhgKEHJlY2lwZXNfcmVzdG9yZWQYAiABKAUSFQoNcGxhbl9yZXN0b3JlZBgDIAEoCBIeChZyZWNvdmVyeV9jaGVja3BvaW50X2lkGAQgASgJEhEKCW9taXNzaW9ucxgFIAMoCSJjChtQcmV2aWV3UmVjaXBlc0ltcG9ydFJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgJEhQKDGNvbnRlbnRfanNvbhgCIAEoCRIYChBsZWdhY3lfcHJvdG90eXBlGAMgASgIIoMCChxQcmV2aWV3UmVjaXBlc0ltcG9ydFJlc3BvbnNlEg0KBXZhbGlkGAEgASgIEg4KBmZvcm1hdBgCIAEoCRIWCg5zY2hlbWFfdmVyc2lvbhgDIAEoBRIUCgxyZWNpcGVfY291bnQYBCABKAUSFwoPZHVwbGljYXRlX2NvdW50GAUgASgFEhYKDmNvbmZsaWN0X2NvdW50GAYgASgFEg4KBmVycm9ycxgHIAMoCRJVCg1sZWdhY3lfcmV2aWV3GAggASgLMj4udnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnBvcnRhYmlsaXR5LkxlZ2FjeVByb3RvdHlwZVJldmlldyKsAQoVTGVnYWN5UHJvdG90eXBlUmV2aWV3EhMKC2ZpbmdlcnByaW50GAEgASgJEhAKCHdhcm5pbmdzGAIgAygJElAKB3JlY2lwZXMYAyADKAsyPy52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucG9ydGFiaWxpdHkuTGVnYWN5UmVjaXBlQXNzZXJ0aW9ucxIaChJ3ZWVrX3RlbXBsYXRlX2pzb24YBCABKAki5QEKFkxlZ2FjeVJlY2lwZUFzc2VydGlvbnMSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIVCghyZXZpZXdlZBgDIAEoCEgAiAEBEg4KBnNhbXBsZRgEIAEoCBIQCghzZXJ2aW5ncxgFIAEoCRIcChRjYWxvcmllc19wZXJfc2VydmluZxgGIAEoCRIbChNwcm90ZWluX3Blcl9zZXJ2aW5nGAcgASgJEhgKEGNvc3RfcGVyX3NlcnZpbmcYCCABKAkSFgoOZWZmb3J0X21pbnV0ZXMYCSABKAlCCwoJX3Jldmlld2VkItsBChlBcHBseVJlY2lwZXNJbXBvcnRSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoCRIjChtleHBlY3RlZF93b3Jrc3BhY2VfcmV2aXNpb24YAiABKAMSFAoMY29udGVudF9qc29uGAMgASgJEhcKD2lkZW1wb3RlbmN5X2tleRgEIAEoCRIXCg9jb25mbGljdF9wb2xpY3kYBSABKAkSGAoQbGVnYWN5X3Byb3RvdHlwZRgGIAEoCBIhChlsZWdhY3lfcmV2aWV3X2ZpbmdlcnByaW50GAcgASgJIoABChpBcHBseVJlY2lwZXNJbXBvcnRSZXNwb25zZRIaChJ3b3Jrc3BhY2VfcmV2aXNpb24YASABKAMSFwoPcmVjaXBlc19hcHBsaWVkGAIgASgFEhcKD3JlY2lwZXNfc2tpcHBlZBgDIAEoBRIUCgxyZW1hcHBlZF9pZHMYBCADKAkiTAoZRXhwb3J0R3JvY2VyaWVzQ1NWUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAkSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKAMiVQoaRXhwb3J0R3JvY2VyaWVzQ1NWUmVzcG9uc2USEAoIZmlsZW5hbWUYASABKAkSEwoLY29udGVudF9jc3YYAiABKAkSEAoIcmV2aXNpb24YAyABKAMilwEKFkV4cG9ydFJlY2lwZVBERlJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgJEhEKCXJlY2lwZV9pZBgCIAEoCRIRCglwYWdlX3NpemUYAyABKAkSFwoPcmVjaXBlX3JldmlzaW9uGAQgASgDEhEKCW1ldGhvZF9pZBgFIAEoCRIVCg1kaXNwbGF5X3lpZWxkGAYgASgJIoABChZFeHBvcnRXZWVrbHlQREZSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoCRIZChFleHBlY3RlZF9yZXZpc2lvbhgCIAEoAxIRCglwYWdlX3NpemUYAyABKAkSEQoJZnJvbV9kYXRlGAQgASgJEg8KB3RvX2RhdGUYBSABKAkiSAoRRXhwb3J0UERGUmVzcG9uc2USEAoIZmlsZW5hbWUYASABKAkSDwoHY29udGVudBgCIAEoDBIQCghyZXZpc2lvbhgDIAEoAzLuDQoSUG9ydGFiaWxpdHlTZXJ2aWNlEo4BCg1FeHBvcnRSZWNpcGVzEj0udnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnBvcnRhYmlsaXR5LkV4cG9ydFJlY2lwZXNSZXF1ZXN0Gj4udnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnBvcnRhYmlsaXR5LkV4cG9ydFJlY2lwZXNSZXNwb25zZRKUAQoPRXhwb3J0V29ya3NwYWNlEj8udnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnBvcnRhYmlsaXR5LkV4cG9ydFdvcmtzcGFjZVJlcXVlc3QaQC52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucG9ydGFiaWxpdHkuRXhwb3J0V29ya3NwYWNlUmVzcG9uc2USqQEKFlByZXZpZXdXb3Jrc3BhY2VJbXBvcnQSRi52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucG9ydGFiaWxpdHkuUHJldmlld1dvcmtzcGFjZUltcG9ydFJlcXVlc3QaRy52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucG9ydGFiaWxpdHkuUHJldmlld1dvcmtzcGFjZUltcG9ydFJlc3BvbnNlEqMBChRBcHBseVdvcmtzcGFjZUltcG9ydBJELnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5wb3J0YWJpbGl0eS5BcHBseVdvcmtzcGFjZUltcG9ydFJlcXVlc3QaRS52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucG9ydGFiaWxpdHkuQXBwbHlXb3Jrc3BhY2VJbXBvcnRSZXNwb25zZRKjAQoUR2V0UmVzdG9yZUNoZWNrcG9pbnQSRC52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucG9ydGFiaWxpdHkuR2V0UmVzdG9yZUNoZWNrcG9pbnRSZXF1ZXN0GkUudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnBvcnRhYmlsaXR5LkdldFJlc3RvcmVDaGVja3BvaW50UmVzcG9uc2USrwEKGFJlY292ZXJSZXN0b3JlQ2hlY2twb2ludBJILnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5wb3J0YWJpbGl0eS5SZWNvdmVyUmVzdG9yZUNoZWNrcG9pbnRSZXF1ZXN0GkkudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnBvcnRhYmlsaXR5LlJlY292ZXJSZXN0b3JlQ2hlY2twb2ludFJlc3BvbnNlEqMBChRQcmV2aWV3UmVjaXBlc0ltcG9ydBJELnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5wb3J0YWJpbGl0eS5QcmV2aWV3UmVjaXBlc0ltcG9ydFJlcXVlc3QaRS52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucG9ydGFiaWxpdHkuUHJldmlld1JlY2lwZXNJbXBvcnRSZXNwb25zZRKdAQoSQXBwbHlSZWNpcGVzSW1wb3J0EkIudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnBvcnRhYmlsaXR5LkFwcGx5UmVjaXBlc0ltcG9ydFJlcXVlc3QaQy52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucG9ydGFiaWxpdHkuQXBwbHlSZWNpcGVzSW1wb3J0UmVzcG9uc2USnQEKEkV4cG9ydEdyb2Nlcmllc0NTVhJCLnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5wb3J0YWJpbGl0eS5FeHBvcnRHcm9jZXJpZXNDU1ZSZXF1ZXN0GkMudnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnBvcnRhYmlsaXR5LkV4cG9ydEdyb2Nlcmllc0NTVlJlc3BvbnNlEo4BCg9FeHBvcnRSZWNpcGVQREYSPy52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucG9ydGFiaWxpdHkuRXhwb3J0UmVjaXBlUERGUmVxdWVzdBo6LnZyb29saS5udXRyaXRpb25fcGxhbm5lci52MS5wb3J0YWJpbGl0eS5FeHBvcnRQREZSZXNwb25zZRKOAQoPRXhwb3J0V2Vla2x5UERGEj8udnJvb2xpLm51dHJpdGlvbl9wbGFubmVyLnYxLnBvcnRhYmlsaXR5LkV4cG9ydFdlZWtseVBERlJlcXVlc3QaOi52cm9vbGkubnV0cml0aW9uX3BsYW5uZXIudjEucG9ydGFiaWxpdHkuRXhwb3J0UERGUmVzcG9uc2VCYFpeZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9udXRyaXRpb24tcGxhbm5lci92MS9wb3J0YWJpbGl0eTtwb3J0YWJpbGl0eV92MWIGcHJvdG8z");
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.portability.ExportRecipesRequest
@@ -175,6 +175,23 @@ export type PreviewWorkspaceImportResponse = Message<"vrooli.nutrition_planner.v
    * @generated from field: repeated string errors = 7;
    */
   errors: string[];
+
+  /**
+   * Counts and snapshot token are calculated together from one destination snapshot.
+   *
+   * @generated from field: map<string, int32> current_counts = 8;
+   */
+  currentCounts: { [key: string]: number };
+
+  /**
+   * @generated from field: int64 workspace_revision = 9;
+   */
+  workspaceRevision: bigint;
+
+  /**
+   * @generated from field: string snapshot_token = 10;
+   */
+  snapshotToken: string;
 };
 
 /**
@@ -207,6 +224,13 @@ export type ApplyWorkspaceImportRequest = Message<"vrooli.nutrition_planner.v1.p
    * @generated from field: string idempotency_key = 4;
    */
   idempotencyKey: string;
+
+  /**
+   * A preview token fences writes in domains with independent revisions.
+   *
+   * @generated from field: string expected_snapshot_token = 5;
+   */
+  expectedSnapshotToken: string;
 };
 
 /**
@@ -298,6 +322,16 @@ export type GetRestoreCheckpointResponse = Message<"vrooli.nutrition_planner.v1.
    * @generated from field: repeated string omissions = 6;
    */
   omissions: string[];
+
+  /**
+   * @generated from field: int64 workspace_revision = 7;
+   */
+  workspaceRevision: bigint;
+
+  /**
+   * @generated from field: string snapshot_token = 8;
+   */
+  snapshotToken: string;
 };
 
 /**
@@ -330,6 +364,11 @@ export type RecoverRestoreCheckpointRequest = Message<"vrooli.nutrition_planner.
    * @generated from field: string idempotency_key = 4;
    */
   idempotencyKey: string;
+
+  /**
+   * @generated from field: string expected_snapshot_token = 5;
+   */
+  expectedSnapshotToken: string;
 };
 
 /**
@@ -389,6 +428,11 @@ export type PreviewRecipesImportRequest = Message<"vrooli.nutrition_planner.v1.p
    * @generated from field: string content_json = 2;
    */
   contentJson: string;
+
+  /**
+   * @generated from field: bool legacy_prototype = 3;
+   */
+  legacyPrototype: boolean;
 };
 
 /**
@@ -436,6 +480,11 @@ export type PreviewRecipesImportResponse = Message<"vrooli.nutrition_planner.v1.
    * @generated from field: repeated string errors = 7;
    */
   errors: string[];
+
+  /**
+   * @generated from field: vrooli.nutrition_planner.v1.portability.LegacyPrototypeReview legacy_review = 8;
+   */
+  legacyReview?: LegacyPrototypeReview | undefined;
 };
 
 /**
@@ -444,6 +493,97 @@ export type PreviewRecipesImportResponse = Message<"vrooli.nutrition_planner.v1.
  */
 export const PreviewRecipesImportResponseSchema: GenMessage<PreviewRecipesImportResponse> = /*@__PURE__*/
   messageDesc(file_nutrition_planner_v1_portability_portability, 13);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.portability.LegacyPrototypeReview
+ */
+export type LegacyPrototypeReview = Message<"vrooli.nutrition_planner.v1.portability.LegacyPrototypeReview"> & {
+  /**
+   * @generated from field: string fingerprint = 1;
+   */
+  fingerprint: string;
+
+  /**
+   * @generated from field: repeated string warnings = 2;
+   */
+  warnings: string[];
+
+  /**
+   * @generated from field: repeated vrooli.nutrition_planner.v1.portability.LegacyRecipeAssertions recipes = 3;
+   */
+  recipes: LegacyRecipeAssertions[];
+
+  /**
+   * Reviewable undated template, preferences and prototype UI history.
+   *
+   * @generated from field: string week_template_json = 4;
+   */
+  weekTemplateJson: string;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.portability.LegacyPrototypeReview.
+ * Use `create(LegacyPrototypeReviewSchema)` to create a new message.
+ */
+export const LegacyPrototypeReviewSchema: GenMessage<LegacyPrototypeReview> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_portability_portability, 14);
+
+/**
+ * @generated from message vrooli.nutrition_planner.v1.portability.LegacyRecipeAssertions
+ */
+export type LegacyRecipeAssertions = Message<"vrooli.nutrition_planner.v1.portability.LegacyRecipeAssertions"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: optional bool reviewed = 3;
+   */
+  reviewed?: boolean | undefined;
+
+  /**
+   * @generated from field: bool sample = 4;
+   */
+  sample: boolean;
+
+  /**
+   * @generated from field: string servings = 5;
+   */
+  servings: string;
+
+  /**
+   * @generated from field: string calories_per_serving = 6;
+   */
+  caloriesPerServing: string;
+
+  /**
+   * @generated from field: string protein_per_serving = 7;
+   */
+  proteinPerServing: string;
+
+  /**
+   * @generated from field: string cost_per_serving = 8;
+   */
+  costPerServing: string;
+
+  /**
+   * @generated from field: string effort_minutes = 9;
+   */
+  effortMinutes: string;
+};
+
+/**
+ * Describes the message vrooli.nutrition_planner.v1.portability.LegacyRecipeAssertions.
+ * Use `create(LegacyRecipeAssertionsSchema)` to create a new message.
+ */
+export const LegacyRecipeAssertionsSchema: GenMessage<LegacyRecipeAssertions> = /*@__PURE__*/
+  messageDesc(file_nutrition_planner_v1_portability_portability, 15);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.portability.ApplyRecipesImportRequest
@@ -473,6 +613,16 @@ export type ApplyRecipesImportRequest = Message<"vrooli.nutrition_planner.v1.por
    * @generated from field: string conflict_policy = 5;
    */
   conflictPolicy: string;
+
+  /**
+   * @generated from field: bool legacy_prototype = 6;
+   */
+  legacyPrototype: boolean;
+
+  /**
+   * @generated from field: string legacy_review_fingerprint = 7;
+   */
+  legacyReviewFingerprint: string;
 };
 
 /**
@@ -480,7 +630,7 @@ export type ApplyRecipesImportRequest = Message<"vrooli.nutrition_planner.v1.por
  * Use `create(ApplyRecipesImportRequestSchema)` to create a new message.
  */
 export const ApplyRecipesImportRequestSchema: GenMessage<ApplyRecipesImportRequest> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_portability_portability, 14);
+  messageDesc(file_nutrition_planner_v1_portability_portability, 16);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.portability.ApplyRecipesImportResponse
@@ -512,7 +662,7 @@ export type ApplyRecipesImportResponse = Message<"vrooli.nutrition_planner.v1.po
  * Use `create(ApplyRecipesImportResponseSchema)` to create a new message.
  */
 export const ApplyRecipesImportResponseSchema: GenMessage<ApplyRecipesImportResponse> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_portability_portability, 15);
+  messageDesc(file_nutrition_planner_v1_portability_portability, 17);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.portability.ExportGroceriesCSVRequest
@@ -534,7 +684,7 @@ export type ExportGroceriesCSVRequest = Message<"vrooli.nutrition_planner.v1.por
  * Use `create(ExportGroceriesCSVRequestSchema)` to create a new message.
  */
 export const ExportGroceriesCSVRequestSchema: GenMessage<ExportGroceriesCSVRequest> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_portability_portability, 16);
+  messageDesc(file_nutrition_planner_v1_portability_portability, 18);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.portability.ExportGroceriesCSVResponse
@@ -561,7 +711,7 @@ export type ExportGroceriesCSVResponse = Message<"vrooli.nutrition_planner.v1.po
  * Use `create(ExportGroceriesCSVResponseSchema)` to create a new message.
  */
 export const ExportGroceriesCSVResponseSchema: GenMessage<ExportGroceriesCSVResponse> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_portability_portability, 17);
+  messageDesc(file_nutrition_planner_v1_portability_portability, 19);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.portability.ExportRecipePDFRequest
@@ -581,6 +731,21 @@ export type ExportRecipePDFRequest = Message<"vrooli.nutrition_planner.v1.portab
    * @generated from field: string page_size = 3;
    */
   pageSize: string;
+
+  /**
+   * @generated from field: int64 recipe_revision = 4;
+   */
+  recipeRevision: bigint;
+
+  /**
+   * @generated from field: string method_id = 5;
+   */
+  methodId: string;
+
+  /**
+   * @generated from field: string display_yield = 6;
+   */
+  displayYield: string;
 };
 
 /**
@@ -588,7 +753,7 @@ export type ExportRecipePDFRequest = Message<"vrooli.nutrition_planner.v1.portab
  * Use `create(ExportRecipePDFRequestSchema)` to create a new message.
  */
 export const ExportRecipePDFRequestSchema: GenMessage<ExportRecipePDFRequest> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_portability_portability, 18);
+  messageDesc(file_nutrition_planner_v1_portability_portability, 20);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.portability.ExportWeeklyPDFRequest
@@ -608,6 +773,16 @@ export type ExportWeeklyPDFRequest = Message<"vrooli.nutrition_planner.v1.portab
    * @generated from field: string page_size = 3;
    */
   pageSize: string;
+
+  /**
+   * @generated from field: string from_date = 4;
+   */
+  fromDate: string;
+
+  /**
+   * @generated from field: string to_date = 5;
+   */
+  toDate: string;
 };
 
 /**
@@ -615,7 +790,7 @@ export type ExportWeeklyPDFRequest = Message<"vrooli.nutrition_planner.v1.portab
  * Use `create(ExportWeeklyPDFRequestSchema)` to create a new message.
  */
 export const ExportWeeklyPDFRequestSchema: GenMessage<ExportWeeklyPDFRequest> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_portability_portability, 19);
+  messageDesc(file_nutrition_planner_v1_portability_portability, 21);
 
 /**
  * @generated from message vrooli.nutrition_planner.v1.portability.ExportPDFResponse
@@ -642,7 +817,7 @@ export type ExportPDFResponse = Message<"vrooli.nutrition_planner.v1.portability
  * Use `create(ExportPDFResponseSchema)` to create a new message.
  */
 export const ExportPDFResponseSchema: GenMessage<ExportPDFResponse> = /*@__PURE__*/
-  messageDesc(file_nutrition_planner_v1_portability_portability, 20);
+  messageDesc(file_nutrition_planner_v1_portability_portability, 22);
 
 /**
  * @generated from service vrooli.nutrition_planner.v1.portability.PortabilityService

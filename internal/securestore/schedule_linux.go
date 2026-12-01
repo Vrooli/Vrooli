@@ -17,7 +17,6 @@ import (
 const (
 	nativeScheduleProvider  = "systemd-user"
 	nativeScheduleSupported = true
-	credentialCopyTimer     = "vrooli-credential-store-copy.timer"
 )
 
 func installNativeCopySchedule(executable string, interval time.Duration, enabled bool) error {

@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/santhosh-tekuri/jsonschema/v5"
+
+	"github.com/vrooli/vrooli/internal/buildinfo"
 )
 
 // Cells the control plane consumes, named once.
@@ -21,6 +23,12 @@ const (
 	CellForkRate       = "substrate/SB16"
 	CellMemoryPSI      = "substrate/SB20"
 	CellCrashLoop      = "availability/A2"
+	// CellUnreclaimableSlab is the share of used memory the kernel's
+	// unreclaimable slab may hold before the host needs its owner (or a reboot).
+	CellUnreclaimableSlab = "substrate/SB22"
+	// CellUnreclaimableSlabGrowth bounds how fast that slab may grow: a small
+	// but leaking slab is a future outage even while the share looks healthy.
+	CellUnreclaimableSlabGrowth = "substrate/SB23"
 )
 
 // RelativePath is where the setpoint lives under a repository root.
@@ -32,7 +40,7 @@ const fallbackDocumentSchemaVersion = "1.0.0"
 // PathEnv overrides the file location; RootEnv is the repository root.
 const (
 	PathEnv = "VROOLI_SETPOINT_PATH"
-	RootEnv = "VROOLI_ROOT"
+	RootEnv = buildinfo.SourceRootFallbackEnvVar
 )
 
 // FallbackPath is the Path a Setpoint reports when no file could be read.
@@ -278,6 +286,8 @@ const (
 	fallbackForksPerSecond      = 200.0
 	fallbackMemoryPSIPercent    = 10.0
 	fallbackCrashLoopsPerHour   = 2700.0
+	fallbackSlabSharePercent    = 10.0
+	fallbackSlabGrowthMBPerDay  = 64.0
 	fallbackPressureSustainText = "10m"
 	fallbackDecisionRef         = "compiled-fallback"
 )
@@ -290,6 +300,8 @@ func Fallback() Setpoint {
 		{ID: "substrate-memory-swap-pressure", CellRef: CellStrandedMemory, Projection: "substrate", DecisionRef: fallbackDecisionRef, Unit: "megabytes of stranded memory", Max: f(fallbackStrandedMemoryMB), Window: DefaultPressureSustain, Sustain: fallbackPressureSustainText, Gradeable: true},
 		{ID: "substrate-process-and-fork-growth", CellRef: CellForkRate, Projection: "substrate", DecisionRef: fallbackDecisionRef, Unit: "forks per second", Max: f(fallbackForksPerSecond), Window: DefaultPressureSustain, Sustain: fallbackPressureSustainText, Gradeable: true},
 		{ID: "substrate-memory-psi-stall", CellRef: CellMemoryPSI, Projection: "substrate", DecisionRef: fallbackDecisionRef, Unit: "percent", Max: f(fallbackMemoryPSIPercent), Sustain: "one read", Gradeable: true},
+		{ID: "substrate-unreclaimable-kernel-memory", CellRef: CellUnreclaimableSlab, Projection: "substrate", DecisionRef: fallbackDecisionRef, Unit: "percent of used memory", Max: f(fallbackSlabSharePercent), Window: DefaultPressureSustain, Sustain: fallbackPressureSustainText, Gradeable: true},
+		{ID: "substrate-unreclaimable-kernel-memory-growth", CellRef: CellUnreclaimableSlabGrowth, Projection: "substrate", DecisionRef: fallbackDecisionRef, Unit: "megabytes per day", Max: f(fallbackSlabGrowthMBPerDay), Window: DefaultPressureSustain, Sustain: fallbackPressureSustainText, Gradeable: true},
 		{ID: "availability-declared-crash-loop", CellRef: CellCrashLoop, Projection: "availability", DecisionRef: fallbackDecisionRef, Unit: "restarts per hour", Max: f(fallbackCrashLoopsPerHour), Window: time.Hour, Sustain: "1h", Gradeable: true},
 	}
 	out := Setpoint{Path: FallbackPath, Document: Document{SchemaVersion: fallbackDocumentSchemaVersion, Bars: bars}, byCell: make(map[string]Bar, len(bars))}

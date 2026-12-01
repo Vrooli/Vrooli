@@ -209,6 +209,10 @@ message RevenueSummary {
   string cost_unit = 20;
   // Paid revenue split by the producer's checkout session type.
   repeated RevenueLine revenue_by_line = 21;
+  string contract_version = 22;
+  int64 unclassified_subscriptions = 23;
+  int64 unclassified_checkouts_window = 24;
+  int64 unverified_live_checkouts_window = 25;
 }
 
 // GetAnalyticsSummaryRequest requests the aggregate summary for a date window.

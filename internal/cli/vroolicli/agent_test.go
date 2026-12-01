@@ -15,6 +15,7 @@ import (
 	"github.com/vrooli/cli-core/cliutil"
 
 	"github.com/vrooli/vrooli/internal/shell/shelltest"
+	"github.com/vrooli/vrooli/internal/testenv"
 )
 
 func TestAgentRunnerBinaryAllowlist(t *testing.T) {
@@ -41,6 +42,7 @@ func TestAgentRunnerBinaryAllowlist(t *testing.T) {
 }
 
 func TestRunAgentCommandUsesTypedRunnerArguments(t *testing.T) {
+	testenv.SetIdentityEnv(t, map[string]string{"HOME": t.TempDir()})
 	dir := t.TempDir()
 	t.Setenv("PATH", dir)
 

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/vrooli/vrooli/internal/testenv"
 	"io"
 	"os"
 	"os/exec"
@@ -25,9 +26,11 @@ import (
 	onboardingapplyprivileges "github.com/vrooli/vrooli/internal/safeguards/onboarding-apply-privileges"
 )
 
-const helperProcessEnv = "VROOLI_SETUP_PRIVILEGE_TEST_HELPER"
-const helperWaitForCancelEnv = "VROOLI_SETUP_PRIVILEGE_TEST_WAIT_FOR_CANCEL"
-const helperOperationMarkerEnv = "VROOLI_SETUP_PRIVILEGE_TEST_OPERATION_MARKER"
+const (
+	helperProcessEnv         = "VROOLI_SETUP_PRIVILEGE_TEST_HELPER"
+	helperWaitForCancelEnv   = "VROOLI_SETUP_PRIVILEGE_TEST_WAIT_FOR_CANCEL"
+	helperOperationMarkerEnv = "VROOLI_SETUP_PRIVILEGE_TEST_OPERATION_MARKER"
+)
 
 type stagedCancelContext struct {
 	context.Context
@@ -366,7 +369,7 @@ func TestWorkerObservabilityRequestIsClosedAndIdentityBound(t *testing.T) {
 	oldRootFn := hostreqkit.RunningAsRootFn
 	hostreqkit.RunningAsRootFn = func() bool { return true }
 	t.Cleanup(func() { hostreqkit.RunningAsRootFn = oldRootFn })
-	t.Setenv("SUDO_USER", "operator")
+	testenv.SetSudoUser(t, "operator")
 	valid := []string{
 		`{"version":1,"kind":"install-observability","observability_target":1,"target_user":"operator"}`,
 		`{"version":1,"kind":"install-observability","observability_target":2,"target_user":"operator","retain_vmcores":3}`,
@@ -562,8 +565,7 @@ func TestSessionKeepsOneTypedWorkerForSelectedOperations(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("setup privilege session is Linux-only")
 	}
-	t.Setenv("USER", "operator")
-	t.Setenv("SUDO_USER", "operator")
+	testenv.SetIdentityEnv(t, map[string]string{"USER": "operator", "SUDO_USER": "operator"})
 	var stdout, stderr strings.Builder
 	session := NewSession(context.Background(), os.Args[0], &stdout, &stderr)
 	starts := 0

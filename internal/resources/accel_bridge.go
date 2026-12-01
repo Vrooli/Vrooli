@@ -15,6 +15,7 @@ import (
 	"github.com/vrooli/vrooli/internal/capacity"
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/gpuaccess"
+	"github.com/vrooli/vrooli/internal/operatorstate"
 	resourcecontrol "github.com/vrooli/vrooli/internal/resources/control"
 	manifestpkg "github.com/vrooli/vrooli/internal/resources/manifest"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
@@ -141,6 +142,13 @@ func placementTargetFor(ctx context.Context, controller *Controller, manifest Re
 
 // probeWorkloadIdle accepts only explicit bounded JSON evidence. Missing fields,
 // redirects, and unavailable probes produce unknown placement, never invented CPU.
+//
+// Two explicit shapes are accepted:
+//   - {"workload_active": bool} — a purpose-built idle probe.
+//   - {"models": [...]} — Ollaya/Ollama's resident-model list, where an empty
+//     list is the explicit "no workload loaded" answer. A lazy-loading daemon
+//     with no resident model has no device placement to observe, so reporting
+//     it as CPU drift would be a false negative that restarts a healthy service.
 func probeWorkloadIdle(parent context.Context, endpoint string) (bool, error) {
 	ctx, cancel := context.WithTimeout(parent, 2*time.Second)
 	defer cancel()
@@ -159,12 +167,19 @@ func probeWorkloadIdle(parent context.Context, endpoint string) (bool, error) {
 		return false, err
 	}
 	var status struct {
-		Active *bool `json:"workload_active"`
+		Active *bool              `json:"workload_active"`
+		Models *[]json.RawMessage `json:"models"`
 	}
-	if response.StatusCode != http.StatusOK || len(raw) > 65536 || json.Unmarshal(raw, &status) != nil || status.Active == nil {
-		return false, fmt.Errorf("workload idle probe requires workload_active boolean in bounded 200 JSON")
+	if response.StatusCode != http.StatusOK || len(raw) > 65536 || json.Unmarshal(raw, &status) != nil {
+		return false, fmt.Errorf("workload idle probe requires a bounded 200 JSON body")
 	}
-	return !*status.Active, nil
+	if status.Active != nil {
+		return !*status.Active, nil
+	}
+	if status.Models != nil {
+		return len(*status.Models) == 0, nil
+	}
+	return false, fmt.Errorf("workload idle probe requires workload_active boolean or a models array in bounded 200 JSON")
 }
 
 func noWorkloadReasonFor(manifest ResourceManifest) string {
@@ -219,6 +234,27 @@ func observePlacement(ctx context.Context, controller *Controller, manifest Reso
 	if !ok {
 		return nil, nil
 	}
+	operatorCPU := false
+	if hasManagedCPUPlacement(manifest) {
+		// A durable operator choice sets the intended mode. An automatic
+		// fallback or emergency environment override still reports drift.
+		operatorCPU = gpuOverride() == "auto" && controller.managedServiceAccelPreference(ctx) == operatorstate.AccelPreferenceForceCPU
+		supervisor, _, err := managedServiceSupervisorFor(manifest.Name)
+		if err == nil {
+			state, running, err := supervisor.Status()
+			if err == nil && running && managedCPUInvocationObserved(manifest, state) {
+				placement := &accel.Placement{
+					Declared: spec.Backends[0], Observed: accel.BackendCPU, State: accel.StateDrift,
+					ObservedAt: time.Now().UTC(), Reason: "exact supervised process matches the declared CPU launch configuration",
+				}
+				if operatorCPU {
+					placement.Declared, placement.State = accel.BackendCPU, accel.StateOK
+					placement.Reason = "exact supervised process matches the operator-selected CPU launch configuration"
+				}
+				return placement, nil
+			}
+		}
+	}
 
 	verifier := accelVerifierWithFacts()
 	snapshot, err := accel.SnapshotForPlacement(ctx, verifier.Facts)
@@ -248,13 +284,26 @@ func observePlacement(ctx context.Context, controller *Controller, manifest Reso
 	// backend it *declared*. Report the declared backend so the operator sees
 	// the whole story rather than a locally consistent one.
 	placement.Declared = readiness.Declared
-	if placement.State == accel.StateOK && readiness.Drift {
-		placement.State = accel.StateDrift
+	if readiness.Drift {
+		// The selection decision already proves this run is below the declared
+		// backend, whether or not physical placement could be observed. A CPU
+		// run has no device to probe, so letting that unknown state win would
+		// hide a deliberate override or an unreachable accelerator as "unknown".
+		if placement.State != accel.StateDrift {
+			placement.State = accel.StateDrift
+			if placement.Observed == "" {
+				placement.Observed = readiness.Selected
+			}
+		}
 		reason := overrideReason
 		if reason == "" {
 			reason = fmt.Sprintf("declared %s is not reachable on this host", readiness.Declared)
 		}
-		placement.Reason = fmt.Sprintf("%s; %s", placement.Reason, reason)
+		placement.Reason = strings.Trim(strings.TrimSpace(placement.Reason+"; "+reason), "; ")
+	}
+	if operatorCPU && placement.Observed != "" && placement.Observed != accel.BackendCPU {
+		placement.Declared, placement.State = accel.BackendCPU, accel.StateDrift
+		placement.Reason = "operator selected CPU but the supervised process is on " + string(placement.Observed)
 	}
 	return &placement, nil
 }
@@ -290,6 +339,13 @@ func applyGPUOverride(readiness accel.ReadinessResult, spec accel.Spec) (accel.R
 // managedServiceBackendEnvironment applies the selected backend's declared
 // process configuration after generic environment/config files. Selecting CPU
 // must actually constrain an auto-detecting daemon, not just change its ledger.
+//
+// The selected backend is authoritative for every key it declares, so a stale
+// value inherited from the caller or a previous run on another backend cannot
+// survive a restart. This is why a resource whose device is chosen by a
+// resource-specific variable must declare that variable on each backend: Ollaya
+// declares OLLAYA_DEVICE=cuda on cuda and OLLAYA_DEVICE=cpu on cpu, so switching
+// back to the accelerator replaces the degraded value instead of inheriting it.
 func managedServiceBackendEnvironment(ctx context.Context, manifest ResourceManifest, env []string) ([]string, error) {
 	config, ok, err := managedServiceBackendConfig(ctx, manifest)
 	if err != nil || !ok {
@@ -324,9 +380,31 @@ func managedServiceBackendConfig(ctx context.Context, manifest ResourceManifest)
 	if !hasConfiguration {
 		return manifestpkg.BackendConfig{}, false, nil
 	}
+	selected, ok, err := managedServiceSelectedBackend(ctx, manifest)
+	if err != nil || !ok {
+		return manifestpkg.BackendConfig{}, false, err
+	}
+	config, ok := declaration.Config(string(selected))
+	if !ok {
+		return manifestpkg.BackendConfig{}, false, fmt.Errorf("resource %q has no configuration for selected backend %s", manifest.Name, selected)
+	}
+	return config, true, nil
+}
+
+// managedServiceSelectedBackend resolves the backend a managed service will run
+// on. It is the single selection rule shared by the process environment and the
+// declared arguments, so both cannot disagree about the device.
+func managedServiceSelectedBackend(ctx context.Context, manifest ResourceManifest) (accel.Backend, bool, error) {
+	if selection, ok := ctx.Value(managedServiceBackendKey{}).(managedServiceBackend); ok && selection.resource == manifest.Name {
+		return selection.backend, true, nil
+	}
+	declaration := manifest.EffectiveAcceleration()
+	if declaration == nil || len(declaration.Backends) == 0 {
+		return "", false, nil
+	}
 	backends, err := accel.ParseBackends(declaration.Backends)
 	if err != nil {
-		return manifestpkg.BackendConfig{}, false, err
+		return "", false, err
 	}
 	selected := backends[0]
 	switch gpuOverride() {
@@ -338,16 +416,12 @@ func managedServiceBackendConfig(ctx context.Context, manifest ResourceManifest)
 		if len(backends) > 1 {
 			readiness, err := accel.Readiness(ctx, accelFactSource, accel.Spec{Resource: manifest.Name, Backends: backends, Require: declaration.EffectiveRequire()})
 			if err != nil {
-				return manifestpkg.BackendConfig{}, false, fmt.Errorf("select managed-service backend configuration: %w", err)
+				return "", false, fmt.Errorf("select managed-service backend configuration: %w", err)
 			}
 			selected = readiness.Selected
 		}
 	}
-	config, ok := declaration.Config(string(selected))
-	if !ok {
-		return manifestpkg.BackendConfig{}, false, fmt.Errorf("resource %q has no configuration for selected backend %s", manifest.Name, selected)
-	}
-	return config, true, nil
+	return selected, true, nil
 }
 
 // applyHealthToStatus is the single place a health verdict becomes a status
@@ -414,103 +488,4 @@ type AccelerationExplanation struct {
 	Remediation string `json:"remediation,omitempty"`
 	// Claim is the capacity reservation the resource declares, if any.
 	Claim *capacity.ResourceClaimSpec `json:"claim,omitempty"`
-}
-
-// ExplainAcceleration assembles the accelerator explanation for one resource.
-func (c *Controller) ExplainAcceleration(ctx context.Context, manifest ResourceManifest) (AccelerationExplanation, error) {
-	explanation := AccelerationExplanation{Resource: manifest.Name}
-
-	snapshot, err := accelFactSource.Snapshot(ctx)
-	if err != nil {
-		return explanation, fmt.Errorf("read host accelerator facts: %w", err)
-	}
-	explanation.Facts = snapshot.AcceleratorFacts()
-	for _, backend := range accel.ReachableBackends(snapshot) {
-		explanation.HostBackends = append(explanation.HostBackends, string(backend))
-	}
-	if declaration := manifest.EffectiveAcceleration(); declaration != nil {
-		explanation.Claim = declaration.Claim
-	}
-
-	spec, accelerated := accelSpecFor(manifest)
-	if !accelerated {
-		return explanation, nil
-	}
-	explanation.Require = spec.EffectiveRequire()
-	for _, backend := range spec.Backends {
-		explanation.Declared = append(explanation.Declared, string(backend))
-	}
-
-	readiness, readinessErr := accel.ReadinessFromSnapshot(snapshot, spec)
-	explanation.Considered = readiness.Considered
-	explanation.Selected = string(readiness.Selected)
-	var noBackend *accel.NoBackendReadyError
-	if errors.As(readinessErr, &noBackend) {
-		explanation.Remediation = noBackend.Remediation
-	}
-
-	placement, err := observePlacement(ctx, c, manifest)
-	if err != nil {
-		return explanation, err
-	}
-	explanation.Placement = placement
-	if placement != nil && placement.State == accel.StateDrift && explanation.Remediation == "" {
-		explanation.Remediation = accel.RemediationFor(spec.Backends)
-	}
-	return explanation, nil
-}
-
-// gateAcceleratorReadiness runs before a resource process is launched. It is
-// the mechanism that makes the fifteen-hour silent CPU session impossible: a
-// resource that declared it needs an accelerator does not start on a host that
-// cannot give it one, and a resource that merely prefers one starts with the
-// fallback recorded rather than hidden.
-//
-// It never escalates privilege. When repair needs it, the typed error carries
-// the command for the operator to run.
-func gateAcceleratorReadiness(ctx context.Context, manifest ResourceManifest, warning io.Writer) error {
-	spec, accelerated := accelSpecFor(manifest)
-	if !accelerated {
-		return nil
-	}
-	snapshot, err := accelFactSource.Snapshot(ctx)
-	if err != nil {
-		// A host probe that cannot run is not evidence that the accelerator is
-		// absent. Let the start proceed; placement verification after start
-		// reports what actually happened.
-		if warning != nil {
-			_, _ = fmt.Fprintf(warning, "warning: could not read accelerator readiness for %q before start: %v\n", manifest.Name, err)
-		}
-		return nil
-	}
-
-	readiness, err := accel.ReadinessFromSnapshot(snapshot, spec)
-	if err != nil {
-		var noBackend *accel.NoBackendReadyError
-		if errors.As(err, &noBackend) {
-			return &Error{
-				Code:      "accel_unready",
-				Resource:  manifest.Name,
-				Operation: "start",
-				Category:  "Accelerator",
-				Err:       noBackend,
-			}
-		}
-		return err
-	}
-	readiness, overrideReason := applyGPUOverride(readiness, spec)
-	if !readiness.Drift || warning == nil {
-		return nil
-	}
-	reason := overrideReason
-	if reason == "" {
-		for _, verdict := range readiness.Considered {
-			if verdict.Backend == readiness.Declared && !verdict.Ready {
-				reason = verdict.Reason
-				break
-			}
-		}
-	}
-	_, _ = fmt.Fprintf(warning, "warning: resource %q declared %s but this host can only give it %s: %s\n", manifest.Name, readiness.Declared, readiness.Selected, reason)
-	return nil
 }

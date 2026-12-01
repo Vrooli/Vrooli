@@ -33,6 +33,9 @@ type scenarioControlPlaneHandler struct {
 	// real scenarios. Production uses the same orchestrator as the root CLI.
 	lifecycleOperations scenarioapp.ScenarioOperations
 	phaseRunner         scenarioapp.PhaseRunner
+	deployReporter      interface {
+		DeployReportByName(context.Context, string, string) (lifecycle.DeployReport, error)
+	}
 }
 
 func (h *scenarioControlPlaneHandler) lifecycleService() scenarioapp.Service {
@@ -91,6 +94,142 @@ func (h *scenarioControlPlaneHandler) GetScenarioStatus(_ context.Context, req *
 		return nil, controlPlaneInternalError("get scenario status returned no single scenario")
 	}
 	return connect.NewResponse(statusSingleMessage(*result.Single)), nil
+}
+
+const maxScenarioWaitSeconds = 90
+
+func (h *scenarioControlPlaneHandler) WaitScenario(_ context.Context, req *connect.Request[cliv1.WaitScenarioRequest]) (*connect.Response[cliv1.ScenarioWaitResponse], error) {
+	if err := requireScenarioName(req.Msg.GetName()); err != nil {
+		return nil, err
+	}
+	timeout := req.Msg.GetTimeoutSeconds()
+	if timeout < 1 || timeout > maxScenarioWaitSeconds {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("timeout_seconds must be between 1 and %d", maxScenarioWaitSeconds))
+	}
+	runner := h.phaseRunner
+	if runner == nil {
+		var err error
+		runner, err = h.app.Services.LifecycleRunner()
+		if err != nil {
+			return nil, controlPlaneInternalError("create lifecycle runner", err)
+		}
+	}
+	result, err := (scenarioapp.Service{Runner: runner}).Wait(scenarioapp.WaitRequest{Name: req.Msg.GetName(), TimeoutSeconds: int(timeout), JSON: true})
+	if err != nil {
+		return nil, controlPlaneLifecycleError("wait for scenario", err)
+	}
+	return connect.NewResponse(&cliv1.ScenarioWaitResponse{
+		Success: result.Success, Scenario: result.Scenario, Verdict: result.Verdict,
+		ExitCode: int32(result.ExitCode), Source: result.Source, WaitedSeconds: int32(result.WaitedSeconds),
+	}), nil
+}
+
+const (
+	maxDeployArtifacts = 50
+	maxDeployItems     = 100
+)
+
+func (h *scenarioControlPlaneHandler) GetScenarioDeployReport(ctx context.Context, req *connect.Request[cliv1.GetScenarioDeployReportRequest]) (*connect.Response[cliv1.ScenarioDeployReportResponse], error) {
+	if err := requireScenarioName(req.Msg.GetName()); err != nil {
+		return nil, err
+	}
+	reporter := h.deployReporter
+	if reporter == nil {
+		runner, err := h.app.Services.LifecycleRunner()
+		if err != nil {
+			return nil, controlPlaneInternalError("create lifecycle runner", err)
+		}
+		reporter = runner
+	}
+	report, err := reporter.DeployReportByName(ctx, req.Msg.GetName(), "")
+	if err != nil {
+		return nil, controlPlaneLifecycleError("read scenario deploy report", err)
+	}
+	return connect.NewResponse(projectDeployReport(report)), nil
+}
+
+// projectDeployReport strips build values, file contents, capture ids and host
+// paths before a report crosses the control-plane boundary.
+func projectDeployReport(report lifecycle.DeployReport) *cliv1.ScenarioDeployReportResponse {
+	out := &cliv1.ScenarioDeployReportResponse{
+		Success: true, Scenario: report.Scenario, Changed: report.Changed, SourceRole: report.SourceRole,
+		Artifacts: make([]*cliv1.ScenarioDeployArtifactSummary, 0), ChangedPaths: make([]string, 0),
+		BuildKeyNames: make([]string, 0), EnvironmentSwitchNames: make([]string, 0),
+	}
+	switch out.SourceRole {
+	case "working_tree", "frozen_serving_tree":
+	default:
+		out.SourceRole = "unknown"
+	}
+	seen := map[*[]string]map[string]struct{}{}
+	appendUnique := func(dst *[]string, value string, cap int) {
+		if value == "" {
+			return
+		}
+		if seen[dst] == nil {
+			seen[dst] = map[string]struct{}{}
+		}
+		if _, ok := seen[dst][value]; ok {
+			return
+		}
+		seen[dst][value] = struct{}{}
+		if len(*dst) < cap {
+			*dst = append(*dst, value)
+		} else {
+			out.Truncated = true
+		}
+	}
+	if len(report.Artifacts) > maxDeployArtifacts {
+		out.Truncated = true
+	}
+	for i, artifact := range report.Artifacts {
+		if i >= maxDeployArtifacts {
+			break
+		}
+		out.Artifacts = append(out.Artifacts, &cliv1.ScenarioDeployArtifactSummary{
+			Component: boundedDeployLabel(artifact.Component, 128), CheckType: boundedDeployLabel(artifact.CheckType, 64),
+			Baseline: boundedDeployLabel(artifact.Baseline, 64), Running: boundedDeployLabel(artifact.Running, 64),
+		})
+		for _, file := range artifact.Files {
+			path, ok := safeDeployRelativePath(file.Path)
+			if !ok {
+				continue
+			}
+			appendUnique(&out.ChangedPaths, path, maxDeployItems)
+		}
+		for _, key := range artifact.KeyChanges {
+			appendUnique(&out.BuildKeyNames, boundedDeployLabel(key.Name, 128), maxDeployItems)
+		}
+		for _, sw := range artifact.NewSwitches {
+			appendUnique(&out.EnvironmentSwitchNames, boundedDeployLabel(sw.Name, 128), maxDeployItems)
+		}
+		for _, sw := range artifact.SwitchesInChangedFiles {
+			appendUnique(&out.EnvironmentSwitchNames, boundedDeployLabel(sw.Name, 128), maxDeployItems)
+		}
+	}
+	return out
+}
+
+func safeDeployRelativePath(raw string) (string, bool) {
+	if strings.TrimSpace(raw) == "" || strings.ContainsRune(raw, '\x00') {
+		return "", false
+	}
+	normalized := strings.ReplaceAll(raw, "\\", "/")
+	if strings.HasPrefix(normalized, "/") || (len(normalized) >= 2 && normalized[1] == ':') {
+		return "", false
+	}
+	cleaned := filepath.ToSlash(filepath.Clean(normalized))
+	if cleaned == "." || cleaned == ".." || strings.HasPrefix(cleaned, "../") {
+		return "", false
+	}
+	return boundedDeployLabel(cleaned, 512), true
+}
+
+func boundedDeployLabel(value string, max int) string {
+	if len(value) > max {
+		return value[:max]
+	}
+	return value
 }
 
 func (h *scenarioControlPlaneHandler) GetScenarioFreshness(ctx context.Context, req *connect.Request[cliv1.GetScenarioFreshnessRequest]) (*connect.Response[cliv1.ScenarioFreshnessResponse], error) {

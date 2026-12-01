@@ -102,9 +102,11 @@ func observeFirmwarePreflight(ctx context.Context, profile string) ([]FirmwarePr
 	for _, image := range images {
 		candidate := observeFile(ctx, filepath.Join(image.candidate, image.name))
 		live := observeFile(ctx, filepath.Join("/lib/firmware/mediatek/mt7927", image.name))
-		result = append(result, FirmwarePreflight{Candidate: candidate, Live: live, ExpectedSHA256: image.sha,
+		result = append(result, FirmwarePreflight{
+			Candidate: candidate, Live: live, ExpectedSHA256: image.sha,
 			CandidateVerified: candidate.Issue == "" && candidate.SHA256 == image.sha,
-			LiveMatches:       live.Issue == "" && live.SHA256 == image.sha})
+			LiveMatches:       live.Issue == "" && live.SHA256 == image.sha,
+		})
 	}
 	return result, nil
 }

@@ -137,7 +137,7 @@ func TestCopiedActivationRefusesForeignOverlayAndBootDrift(t *testing.T) {
 		t.Fatal(err)
 	}
 	target := path.Join(plan.OverlayDirectory, "btusb.ko")
-	if err := tx.root.WriteFile(target, []byte("foreign overlay"), 0600); err != nil {
+	if err := tx.root.WriteFile(target, []byte("foreign overlay"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Rollback(ctx); err == nil || !strings.Contains(err.Error(), "digest mismatch") {
@@ -146,11 +146,11 @@ func TestCopiedActivationRefusesForeignOverlayAndBootDrift(t *testing.T) {
 	if got, err := tx.root.ReadFile(target); err != nil || string(got) != "foreign overlay" {
 		t.Fatalf("foreign bytes changed: %s %v", got, err)
 	}
-	if err := tx.root.WriteFile(target, candidate["btusb.ko"].Data, 0600); err != nil {
+	if err := tx.root.WriteFile(target, candidate["btusb.ko"].Data, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	const boot = "boot/grub/grubenv"
-	if err := tx.root.WriteFile(boot, []byte("drift"), 0600); err != nil {
+	if err := tx.root.WriteFile(boot, []byte("drift"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Stage(ctx, candidate); err == nil || !strings.Contains(err.Error(), "protected baseline changed") {
@@ -207,7 +207,7 @@ func TestVerifyPreparedBundleRejectsChangedBytesAndMetadata(t *testing.T) {
 	temp := filepath.Join(root, "temporary")
 	destination := filepath.Join(root, "host-wireless", NobleBluetoothProfile, generation)
 	for _, dir := range []string{stage, temp, filepath.Dir(destination)} {
-		if err := os.MkdirAll(dir, 0700); err != nil {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -63,6 +63,11 @@ type Request struct {
 	// TechnicalDetails is the ask's technical details, for the writer's
 	// understanding only; the page shows no IDs or paths from it.
 	TechnicalDetails string `json:"technical_details,omitempty"`
+	// TemplateName, TemplateData and Packet describe a Hub kit page for a
+	// packet check. The writer uses its generated HTML instead.
+	TemplateName string         `json:"template_name,omitempty"`
+	TemplateData map[string]any `json:"template_data,omitempty"`
+	Packet       string         `json:"packet,omitempty"`
 }
 
 // Option is one answer. Effect is what happens next when it is chosen, from

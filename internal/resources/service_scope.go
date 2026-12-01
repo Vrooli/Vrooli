@@ -18,6 +18,7 @@ import (
 	"time"
 
 	platform "github.com/vrooli/platform-go"
+	"github.com/vrooli/vrooli/internal/process"
 )
 
 // resourceServiceScopeName returns the scope unit stem for one resource
@@ -49,8 +50,10 @@ func resourceServiceScopeName(resource, component string) string {
 }
 
 // placeResourceProcess adopts a resource-owned daemon into its own scope
-// under the services slice. Failure is reported, not fatal: the process is
-// already recorded and supervised, it just keeps running where it was born.
+// under the services slice. Callers start the daemon with platform.StartHeld
+// and place it before releasing it: adoption moves one process, so anything
+// the daemon had already forked would stay in the caller's scope. Failure is
+// reported, not fatal: the process then runs, whole, where it was born.
 // Platforms without an adoption primitive are not an error.
 func placeResourceProcess(resource, component string, pid int) error {
 	_, _, err := platform.AdoptIntoScope(platform.AdoptSpec{
@@ -88,7 +91,11 @@ func existingResourceCompanion(resource string, c ResourceCompanion, bin string,
 	if err != nil {
 		return 0, fmt.Errorf("inspect existing companion scope: %w", err)
 	}
-	pid, uniqueErr := uniqueCompanionScopePID(pids)
+	candidates, err := companionScopeCandidates(pids, bin, c, inspectScopedProcess)
+	if err != nil {
+		return 0, err
+	}
+	pid, uniqueErr := uniqueCompanionScopePID(candidates)
 	if uniqueErr != nil {
 		return 0, uniqueErr
 	}
@@ -106,6 +113,61 @@ func existingResourceCompanion(resource string, c ResourceCompanion, bin string,
 		return 0, err
 	}
 	return pid, nil
+}
+
+// companionScopeCandidates keeps the scoped processes that run the
+// companion's own command. A scope outlives its companion's children: an
+// activity edge's last `vrooli capacity` report keeps running after the edge
+// exits, and the cgroup can still list a process that has already exited.
+// Neither is a companion, so neither may block a relaunch or be adopted. A
+// process running the companion's executable and subcommand stays a candidate
+// even with the wrong arguments, so a mismatched owner still refuses recovery.
+func companionScopeCandidates(pids []int, bin string, c ResourceCompanion, inspect func(int) (executable, command string, gone bool, err error)) ([]int, error) {
+	var candidates []int
+	for _, pid := range pids {
+		executable, command, gone, err := inspect(pid)
+		if gone {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("existing companion scope process identity does not match the current service")
+		}
+		if runsCompanionCommand(bin, c, executable, command) {
+			candidates = append(candidates, pid)
+		}
+	}
+	return candidates, nil
+}
+
+func runsCompanionCommand(bin string, c ResourceCompanion, executable, command string) bool {
+	if filepath.Base(strings.TrimSuffix(executable, " (deleted)")) != filepath.Base(bin) {
+		return false
+	}
+	argv := strings.Fields(command)
+	if len(argv) < len(c.Args)+1 {
+		return false
+	}
+	for i, arg := range c.Args {
+		if argv[i+1] != arg {
+			return false
+		}
+	}
+	return true
+}
+
+func inspectScopedProcess(pid int) (string, string, bool, error) {
+	executable, err := platform.ProcessExecutablePath(pid)
+	if errors.Is(err, os.ErrNotExist) || (err != nil && !process.IsPIDRunning(pid)) {
+		return "", "", true, nil
+	}
+	if err != nil {
+		return "", "", false, err
+	}
+	command, err := platform.ProcessCommandLine(pid)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", "", true, nil
+	}
+	return executable, command, false, err
 }
 
 func uniqueCompanionScopePID(pids []int) (int, error) {

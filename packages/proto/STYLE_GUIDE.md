@@ -551,10 +551,12 @@ Stable public services may not depend on less-stable transitive message
 payloads. If a stable RPC accepts or returns a message, every scenario-local
 message reachable through its fields must also be stable.
 
-Reusable scenario-local support messages belong in `v<n>/shared/`. A message
-used by multiple domains, including REST exception error envelopes shared by
-health and product endpoints, is misplaced if it lives in a domain-specific
-folder such as `errors/`.
+Reusable scenario-local support messages without a distinct domain owner belong
+in `v<n>/shared/`. A domain-owned entity or value message may be imported by
+another domain when that consumer uses the canonical owner's data; keep it in
+the owner package and declare the exact message and `owner_domain` in the
+scenario's `.vrooli/proto-health-exceptions.json`. This declaration is for
+published, owner-aligned contracts, not a general cross-domain import waiver.
 
 ---
 
@@ -571,7 +573,9 @@ Before committing proto changes:
       `experimental`.
 - [ ] New files do not include deprecated `@layer`, `@domain`, or `@imports`
       annotations.
-- [ ] Domain files do not import other local domain folders directly.
+- [ ] Domain files avoid importing other local domain folders directly; any
+      owner-aligned cross-domain message reference is declared by exact full
+      name and matching `owner_domain` in `.vrooli/proto-health-exceptions.json`.
 - [ ] Shared local types live in `v<n>/shared/`; fleet shared types live in
       reviewed top-level shared packages.
 - [ ] REST exception endpoint metadata declares request, response, and error

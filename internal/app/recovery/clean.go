@@ -49,8 +49,9 @@ type CleanRequest struct {
 	RestartLive bool
 	// Force removes the engagement even when an instance runs from it: the
 	// instance is restarted from the working tree, and stopped if that
-	// restart fails. It is also the override when the runtime registry
-	// cannot be read.
+	// restart fails. It is also the override when the initial runtime registry
+	// check cannot be read. Cleanup still requires a successful final registry
+	// check after moving an instance off the engagement.
 	Force bool
 }
 
@@ -120,10 +121,19 @@ func (s Service) moveInstancesOffEngagement(req CleanRequest, dir string, out *C
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("recovery: end engagement split: %w", err)
 	}
-	reinstate := func() {
+	reinstate := func() error {
 		if hadManifest {
-			_ = os.Rename(parked, manifest)
+			if err := os.Rename(parked, manifest); err != nil {
+				return fmt.Errorf("recovery: restore engagement manifest: %w", err)
+			}
 		}
+		return nil
+	}
+	keepEngagement := func(cause error) error {
+		if err := reinstate(); err != nil {
+			return fmt.Errorf("%w; engagement manifest could not be restored: %v", cause, err)
+		}
+		return cause
 	}
 
 	for _, instance := range serving {
@@ -133,12 +143,10 @@ func (s Service) moveInstancesOffEngagement(req CleanRequest, dir string, out *C
 			continue
 		}
 		if !req.Force {
-			reinstate()
-			return fmt.Errorf("recovery: restart %s from the working tree: %w; the engagement is kept and %s still runs from it", instance.Key, restartErr, instance.Key)
+			return keepEngagement(fmt.Errorf("recovery: restart %s from the working tree: %w; the engagement is kept and %s still runs from it", instance.Key, restartErr, instance.Key))
 		}
 		if stopErr := s.Live.Stop(instance.Key); stopErr != nil {
-			reinstate()
-			return fmt.Errorf("recovery: restart %s failed (%v) and stopping it failed: %w; the engagement is kept", instance.Key, restartErr, stopErr)
+			return keepEngagement(fmt.Errorf("recovery: restart %s failed (%v) and stopping it failed: %w; the engagement is kept", instance.Key, restartErr, stopErr))
 		}
 		out.Stopped = append(out.Stopped, instance.Key)
 	}
@@ -146,9 +154,11 @@ func (s Service) moveInstancesOffEngagement(req CleanRequest, dir string, out *C
 	// Never delete a tree that is still in use: a restart that resolved the
 	// frozen copy again (a concurrent engagement write) leaves it in place.
 	still, err := s.instancesInside(req.Scenario, dir)
-	if err == nil && len(still) > 0 {
-		reinstate()
-		return fmt.Errorf("%w: %s still runs from %s after the restart", ErrServingFromEngagement, strings.Join(instanceKeys(still), ", "), dir)
+	if err != nil {
+		return keepEngagement(fmt.Errorf("recovery: verify no instance of %s runs from engagement %s after restart: %w", req.Scenario, req.Slug, err))
+	}
+	if len(still) > 0 {
+		return keepEngagement(fmt.Errorf("%w: %s still runs from %s after the restart", ErrServingFromEngagement, strings.Join(instanceKeys(still), ", "), dir))
 	}
 	return nil
 }

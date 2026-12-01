@@ -30,7 +30,6 @@ type shapeSkipped struct {
 	Alpha string `json:"alpha"`
 	Beta  int    `json:"beta"`
 	Cache string `json:"-"`
-	note  string
 }
 
 type shapeUntagged struct {

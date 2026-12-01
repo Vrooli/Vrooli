@@ -73,6 +73,14 @@ func TestScenarioControlPlaneServiceIsMounted(t *testing.T) {
 			_, err := client.GetScenarioStatus(context.Background(), connect.NewRequest(&cliv1.GetScenarioStatusRequest{}))
 			return err
 		}},
+		{name: "WaitScenario", call: func() error {
+			_, err := client.WaitScenario(context.Background(), connect.NewRequest(&cliv1.WaitScenarioRequest{}))
+			return err
+		}},
+		{name: "GetScenarioDeployReport", call: func() error {
+			_, err := client.GetScenarioDeployReport(context.Background(), connect.NewRequest(&cliv1.GetScenarioDeployReportRequest{}))
+			return err
+		}},
 		{name: "GetScenarioFreshness", call: func() error {
 			_, err := client.GetScenarioFreshness(context.Background(), connect.NewRequest(&cliv1.GetScenarioFreshnessRequest{}))
 			return err
@@ -327,6 +335,14 @@ type freshnessRunner struct {
 	name string
 }
 
+func (r *freshnessRunner) WaitScenario(name string, opts lifecycle.WaitOptions) (lifecycle.WaitOutcome, error) {
+	r.name = name
+	if opts.Timeout != 17*time.Second {
+		return lifecycle.WaitOutcome{}, fmt.Errorf("timeout %s, want 17s", opts.Timeout)
+	}
+	return lifecycle.WaitOutcome{Scenario: name, Attached: true, Verdict: lifecycle.WaitVerdictTimeout, TimedOut: true, Waited: 17 * time.Second}, nil
+}
+
 func (r *freshnessRunner) FreshnessReportByName(name, customPath string) (lifecycle.FreshnessReport, error) {
 	r.name = name
 	if customPath != "" {
@@ -364,6 +380,97 @@ func TestScenarioFreshnessRPCUsesLifecycleReport(t *testing.T) {
 	}
 	if len(response.Msg.GetDependencies()) != 1 || response.Msg.GetDependencies()[0].GetPolicy() != "rebuild_only" {
 		t.Fatalf("freshness dependencies = %+v", response.Msg.GetDependencies())
+	}
+}
+
+type deployReportFixture struct {
+	report lifecycle.DeployReport
+	name   string
+}
+
+func (f *deployReportFixture) DeployReportByName(_ context.Context, name, customPath string) (lifecycle.DeployReport, error) {
+	f.name = name
+	if customPath != "" {
+		return lifecycle.DeployReport{}, fmt.Errorf("unexpected custom path %q", customPath)
+	}
+	return f.report, nil
+}
+
+func TestScenarioWaitRPCValidatesCeilingAndReturnsTypedTimeout(t *testing.T) {
+	runner := &freshnessRunner{}
+	_, handler := cliv1connect.NewScenarioControlPlaneServiceHandler(&scenarioControlPlaneHandler{phaseRunner: runner})
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	client := cliv1connect.NewScenarioControlPlaneServiceClient(server.Client(), server.URL)
+	for _, seconds := range []int32{0, 91} {
+		_, err := client.WaitScenario(context.Background(), connect.NewRequest(&cliv1.WaitScenarioRequest{Name: "fixture", TimeoutSeconds: seconds}))
+		if connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("timeout %d error = %v", seconds, err)
+		}
+	}
+	response, err := client.WaitScenario(context.Background(), connect.NewRequest(&cliv1.WaitScenarioRequest{Name: "fixture", TimeoutSeconds: 17}))
+	if err != nil {
+		t.Fatalf("WaitScenario: %v", err)
+	}
+	if runner.name != "fixture" || response.Msg.GetScenario() != "fixture" || response.Msg.GetVerdict() != "timeout" || response.Msg.GetExitCode() != 124 || response.Msg.GetWaitedSeconds() != 17 {
+		t.Fatalf("wait result = %+v, runner target = %q", response.Msg, runner.name)
+	}
+}
+
+func TestScenarioDeployReportRPCProjectsBoundedPrivacySafeSummary(t *testing.T) {
+	fixture := &deployReportFixture{report: lifecycle.DeployReport{
+		Scenario: "fixture", Changed: true, SourceRole: "working_tree", CandidateSource: "/secret/root", CaptureID: "private-capture",
+		Artifacts: []lifecycle.DeployReportArtifact{{Component: "api", CheckType: "go_module", Baseline: "recorded", Running: "replaced",
+			Files:       []lifecycle.DeployReportFile{{Path: "api/main.go", Change: "modified"}, {Path: "../../secret", Change: "added"}},
+			KeyChanges:  []lifecycle.DeployReportKeyInput{{Name: "go_version", Recorded: "SECRET_OLD", Current: "SECRET_NEW"}},
+			NewSwitches: []lifecycle.DeployReportSwitch{{Name: "FEATURE_GATE", Files: []string{"secret/path"}}},
+		}},
+	}}
+	_, handler := cliv1connect.NewScenarioControlPlaneServiceHandler(&scenarioControlPlaneHandler{deployReporter: fixture})
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	client := cliv1connect.NewScenarioControlPlaneServiceClient(server.Client(), server.URL)
+	response, err := client.GetScenarioDeployReport(context.Background(), connect.NewRequest(&cliv1.GetScenarioDeployReportRequest{Name: "fixture"}))
+	if err != nil {
+		t.Fatalf("GetScenarioDeployReport: %v", err)
+	}
+	got := response.Msg
+	if fixture.name != "fixture" || !got.GetSuccess() || got.GetScenario() != "fixture" || !got.GetChanged() || got.GetSourceRole() != "working_tree" {
+		t.Fatalf("report = %+v, called target = %q", got, fixture.name)
+	}
+	if len(got.GetChangedPaths()) != 1 || got.GetChangedPaths()[0] != "api/main.go" {
+		t.Fatalf("changed paths = %v", got.GetChangedPaths())
+	}
+	if len(got.GetBuildKeyNames()) != 1 || got.GetBuildKeyNames()[0] != "go_version" || len(got.GetEnvironmentSwitchNames()) != 1 || got.GetEnvironmentSwitchNames()[0] != "FEATURE_GATE" {
+		t.Fatalf("safe names = keys %v switches %v", got.GetBuildKeyNames(), got.GetEnvironmentSwitchNames())
+	}
+	for _, raw := range []string{got.String(), fmt.Sprint(got)} {
+		for _, secret := range []string{"SECRET_OLD", "SECRET_NEW", "/secret/root", "private-capture", "secret/path"} {
+			if strings.Contains(raw, secret) {
+				t.Fatalf("private value %q leaked in %s", secret, raw)
+			}
+		}
+	}
+}
+
+func TestProjectDeployReportCapsAllCollectionsAndMarksTruncation(t *testing.T) {
+	report := lifecycle.DeployReport{Scenario: "fixture", SourceRole: "working_tree"}
+	for i := 0; i < maxDeployArtifacts+1; i++ {
+		report.Artifacts = append(report.Artifacts, lifecycle.DeployReportArtifact{
+			Component: fmt.Sprintf("component-%d", i), CheckType: "go_module", Baseline: "recorded", Running: "current",
+			Files:       []lifecycle.DeployReportFile{{Path: fmt.Sprintf("api/file-%d.go", i)}},
+			KeyChanges:  []lifecycle.DeployReportKeyInput{{Name: fmt.Sprintf("key-%d", i)}},
+			NewSwitches: []lifecycle.DeployReportSwitch{{Name: fmt.Sprintf("switch-%d", i)}},
+		})
+	}
+	for i := maxDeployArtifacts + 1; i < maxDeployItems+2; i++ {
+		report.Artifacts[0].Files = append(report.Artifacts[0].Files, lifecycle.DeployReportFile{Path: fmt.Sprintf("api/extra-%d.go", i)})
+		report.Artifacts[0].KeyChanges = append(report.Artifacts[0].KeyChanges, lifecycle.DeployReportKeyInput{Name: fmt.Sprintf("key-extra-%d", i)})
+		report.Artifacts[0].NewSwitches = append(report.Artifacts[0].NewSwitches, lifecycle.DeployReportSwitch{Name: fmt.Sprintf("switch-extra-%d", i)})
+	}
+	got := projectDeployReport(report)
+	if len(got.GetArtifacts()) != maxDeployArtifacts || len(got.GetChangedPaths()) != maxDeployItems || len(got.GetBuildKeyNames()) != maxDeployItems || len(got.GetEnvironmentSwitchNames()) != maxDeployItems || !got.GetTruncated() {
+		t.Fatalf("bounded sizes: artifacts=%d paths=%d keys=%d switches=%d truncated=%v", len(got.GetArtifacts()), len(got.GetChangedPaths()), len(got.GetBuildKeyNames()), len(got.GetEnvironmentSwitchNames()), got.GetTruncated())
 	}
 }
 

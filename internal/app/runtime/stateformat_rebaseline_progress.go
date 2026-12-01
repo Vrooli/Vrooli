@@ -12,8 +12,8 @@ import (
 // change moves it. A deliberate change must bump Progress.Version and re-pin.
 const rebaselineProgressSchemaDigest = "0905d4fda6ba64baca6c359b0b2792934ddee4a718ff2b298e716996772eb9b2"
 
-// rebaselineProgressStateFormat describes the durable transition progress and
-// pause marker as a versioned store. The paths match
+// rebaselineProgressStateFormat describes the durable transition progress
+// record as a versioned store. The path matches
 // preparedRebaselineStatePathsForHome, which is the only writer.
 func rebaselineProgressStateFormat() (stateformat.Store, error) {
 	digest, err := stateformat.DigestTypes(reflect.TypeFor[rebaselineprogress.Progress]())
@@ -29,7 +29,6 @@ func rebaselineProgressStateFormat() (stateformat.Store, error) {
 		},
 		StatePaths: []string{
 			"state/root-rebaseline/progress.json",
-			"state/root-rebaseline/pause.json",
 		},
 	}, nil
 }

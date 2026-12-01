@@ -195,6 +195,18 @@ message RunRequest {
   // shape but does not itself authenticate the run, session, or grant; those
   // remain owned by their existing authorities.
   BrowserSessionBinding browser_session = 16;
+  // Require a local Ollama CPU-only worker with verified identity and cleanup.
+  // Requires LOCAL_ONLY. Ineligible routes are skipped before provider dispatch.
+  bool cpu_only = 17;
+}
+
+// CPUWorkerReceipt records a digest-verified CPU-only worker that reported
+// zero VRAM and was verified unloaded before the provider returned its output.
+message CPUWorkerReceipt {
+  string model = 1;
+  string artifact_digest_sha256 = 2;
+  // RFC3339 timestamp of the resource inventory observation.
+  string observed_at = 3;
 }
 
 message RunResponse {
@@ -219,6 +231,8 @@ message RunResponse {
   // billing_operation_id is the owner-reported operation identity used for
   // metered accounting reconciliation. It is not an authorization token.
   string billing_operation_id = 11;
+  // Present on successful CPU-only calls.
+  CPUWorkerReceipt cpu_worker = 12;
 }
 
 message RunBatchItem {

@@ -26,6 +26,7 @@ type permissionNormalOwners struct{}
 func (permissionNormalOwners) VerifyLightingSetup(context.Context, lightingruntime.Selection) error {
 	return nil
 }
+
 func (permissionNormalOwners) EnsureOpenRGB(context.Context, lightingruntime.Selection) (lightingruntime.Backend, error) {
 	return lightingruntime.Backend{Endpoint: netip.MustParseAddrPort("127.0.0.1:6742")}, nil
 }

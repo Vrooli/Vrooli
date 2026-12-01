@@ -457,6 +457,25 @@ func TestComponentBuildTargetsIncludesDeclaredSecondaryArtifacts(t *testing.T) {
 	}
 }
 
+func TestComponentBuildTargetsCarryGoTagsIntoFreshnessAndCommand(t *testing.T) {
+	component := scenario.Component{Build: scenario.ComponentBuild{Kind: "go_module", Dir: "api", Tags: []string{"audio_lab"}}}
+	targets, err := componentBuildTargets("lab-api", "/repo/scenarios/audio-tools", "audio-tools", component, builderRegistry["go_module"], "linux")
+	if err != nil {
+		t.Fatalf("componentBuildTargets: %v", err)
+	}
+	if len(targets) != 1 || !reflect.DeepEqual(targets[0].Tags, []string{"audio_lab"}) {
+		t.Fatalf("target tags = %+v, want [audio_lab]", targets)
+	}
+	argv := withGoBuildFlags(goModuleBuildArgv(), []string{"-tags", strings.Join(targets[0].Tags, ",")})
+	if !slices.Contains(argv, "-tags") || !slices.Contains(argv, "audio_lab") {
+		t.Fatalf("tagged build argv = %v", argv)
+	}
+	keys := componentBuildKeyInputs(map[string]string{"toolchain": "go"}, targets[0].Tags)
+	if keys["component_build_tags"] != "audio_lab" {
+		t.Fatalf("freshness keys = %v", keys)
+	}
+}
+
 func TestVariantComponentArtifactsResolveDistinctDeclaredPaths(t *testing.T) {
 	components := map[string]scenario.Component{
 		"api": {Build: scenario.ComponentBuild{Kind: "go_module", Dir: "api", Output: "api/bin/{scenario}-{variant}"}},

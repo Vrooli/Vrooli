@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
+
+	"github.com/vrooli/vrooli/internal/sqliteutil"
 )
 
 // UpsertRecoveryPolicy stores an explicit desired-state declaration. A
@@ -229,7 +231,7 @@ func scanRecoveryPolicy(row scanner) (RecoveryPolicy, error) {
 		&policy.Enabled, &policy.RetryBudget, &policy.OptOut, &updatedAt); err != nil {
 		return RecoveryPolicy{}, mapRowErr(err)
 	}
-	parsed, err := parseRequiredTime(updatedAt)
+	parsed, err := sqliteutil.ParseRequiredTime(updatedAt)
 	if err != nil {
 		return RecoveryPolicy{}, fmt.Errorf("parse recovery policy updated_at: %w", err)
 	}
@@ -257,13 +259,13 @@ func scanPressureEpoch(row scanner) (PressureEpoch, error) {
 		return PressureEpoch{}, mapRowErr(err)
 	}
 	var err error
-	if epoch.DetectedAt, err = parseRequiredTime(detectedAt); err != nil {
+	if epoch.DetectedAt, err = sqliteutil.ParseRequiredTime(detectedAt); err != nil {
 		return PressureEpoch{}, fmt.Errorf("parse pressure epoch detected_at: %w", err)
 	}
-	if epoch.ClearedAt, err = parseOptionalTime(clearedAt); err != nil {
+	if epoch.ClearedAt, err = sqliteutil.ParseOptionalTime(clearedAt); err != nil {
 		return PressureEpoch{}, fmt.Errorf("parse pressure epoch cleared_at: %w", err)
 	}
-	if epoch.UpdatedAt, err = parseRequiredTime(updatedAt); err != nil {
+	if epoch.UpdatedAt, err = sqliteutil.ParseRequiredTime(updatedAt); err != nil {
 		return PressureEpoch{}, fmt.Errorf("parse pressure epoch updated_at: %w", err)
 	}
 	return epoch, nil
@@ -291,10 +293,10 @@ func scanRecoveryDecision(row scanner) (RecoveryDecision, error) {
 		return RecoveryDecision{}, mapRowErr(err)
 	}
 	var err error
-	if decision.CooldownUntil, err = parseOptionalTime(cooldown); err != nil {
+	if decision.CooldownUntil, err = sqliteutil.ParseOptionalTime(cooldown); err != nil {
 		return RecoveryDecision{}, fmt.Errorf("parse recovery decision cooldown_until: %w", err)
 	}
-	if decision.CreatedAt, err = parseRequiredTime(createdAt); err != nil {
+	if decision.CreatedAt, err = sqliteutil.ParseRequiredTime(createdAt); err != nil {
 		return RecoveryDecision{}, fmt.Errorf("parse recovery decision created_at: %w", err)
 	}
 	return decision, nil

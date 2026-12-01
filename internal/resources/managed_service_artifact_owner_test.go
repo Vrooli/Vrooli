@@ -27,12 +27,20 @@ func TestManagedServiceArtifactOwnerStagesVerifiesAndNeverStarts(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { calls++; _, _ = w.Write(body) }))
 	defer server.Close()
 	m := managedServiceTestManifest(fmt.Sprintf("%x", sha256.Sum256(body)))
-	m.ManagedService.Acquisition = &binaryfetch.Acquisition{Kind: "url", Targets: []binaryfetch.AcquisitionTarget{{URL: server.URL, SHA256: m.ManagedService.Artifact.SHA256, Layout: "file", Archive: "none"}}}
+	m.ManagedService.Acquisition = &binaryfetch.Acquisition{Kind: "url", Targets: []binaryfetch.AcquisitionTarget{{URL: server.URL, SHA256: m.ManagedService.Artifact.SHA256, DownloadBytes: int64(len(body)), Layout: "file", Archive: "none"}}}
 	m.ManagedService.ProviderPolicy.AllowedModes = m.ManagedService.ProviderPolicy.AllowedModes[:1]
 	m.ManagedService.ProviderPolicy.ExternalAccessCapabilities = nil
 	writeResourceManifest(t, root, m.Name, m)
 	c := NewController(root, filepath.Join(root, "home"))
 	ctx := context.Background()
+	raw, err := os.ReadFile(filepath.Join(root, "resources", m.Name, "resource.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := c.PlanManagedServiceArtifactStage(ctx, m.Name, "1.0.0", fmt.Sprintf("%x", sha256.Sum256(raw)))
+	if err != nil || plan.DownloadBytes != int64(len(body)) {
+		t.Fatalf("exact raw byte bound missing from capacity plan: %+v %v", plan, err)
+	}
 	missing, err := c.InspectManagedServiceArtifact(ctx, m.Name)
 	if err == nil || missing.Version != "1.0.0" {
 		t.Fatalf("missing artifact must retain target intent: %+v %v", missing, err)
@@ -72,6 +80,115 @@ func TestManagedServiceArtifactOwnerStagesVerifiesAndNeverStarts(t *testing.T) {
 		if _, err := c.StageManagedServiceArtifact(ctx, name, "1.0.0"); err == nil {
 			t.Fatalf("unsafe resource name accepted: %q", name)
 		}
+	}
+}
+
+func TestArchiveStagePlanCarriesCompressedExpandedAndPeakBounds(t *testing.T) {
+	root := t.TempDir()
+	digest := fmt.Sprintf("%x", sha256.Sum256([]byte("fixture artifact")))
+	m := managedServiceTestManifest(digest)
+	m.ManagedService.ProviderPolicy.AllowedModes = m.ManagedService.ProviderPolicy.AllowedModes[:1]
+	m.ManagedService.ProviderPolicy.ExternalAccessCapabilities = nil
+	m.ManagedService.Artifact.Layout = "dir"
+	m.ManagedService.Artifact.EntryPath = "bin/service"
+	m.ManagedService.Acquisition = &binaryfetch.Acquisition{Kind: "url", Targets: []binaryfetch.AcquisitionTarget{{
+		URL: "https://example.test/release.tar.gz", SHA256: digest, ArtifactSHA256: digest,
+		DownloadBytes: 2 << 20, MaxExpandedBytes: 8 << 20, MaxEntries: 1000,
+		Archive: "tar.gz", Layout: "dir", BinPath: "bin/service",
+	}}}
+	writeResourceManifest(t, root, m.Name, m)
+	raw, err := os.ReadFile(filepath.Join(root, "resources", m.Name, "resource.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := NewController(root, filepath.Join(root, "home")).PlanManagedServiceArtifactStage(context.Background(), m.Name, "1.0.0", fmt.Sprintf("%x", sha256.Sum256(raw)))
+	wantPeak := int64(3*(10<<20) + (1 << 20))
+	if err != nil || plan.DownloadBytes != 2<<20 || plan.ExpandedBytes != 8<<20 || plan.PeakBytes != wantPeak {
+		t.Fatalf("archive bounds not carried to stage plan: %+v err=%v wantPeak=%d", plan, err, wantPeak)
+	}
+}
+
+func TestComposedURLCapacityPlanSumsStepsAndKeepsAcquisitionIdle(t *testing.T) {
+	root := t.TempDir()
+	digest := fmt.Sprintf("%x", sha256.Sum256([]byte("fixture composed artifact")))
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { calls++; _, _ = w.Write([]byte("unexpected")) }))
+	defer server.Close()
+	m := managedServiceTestManifest(digest)
+	m.ManagedService.ProviderPolicy.AllowedModes = m.ManagedService.ProviderPolicy.AllowedModes[:1]
+	m.ManagedService.ProviderPolicy.ExternalAccessCapabilities = nil
+	m.ManagedService.Artifact.Layout = "dir"
+	m.ManagedService.Artifact.EntryPath = "runtime/bin/service"
+	m.ManagedService.Acquisition = &binaryfetch.Acquisition{Kind: "composed", Targets: []binaryfetch.AcquisitionTarget{{
+		Kind: "composed", Layout: "dir", ArtifactSHA256: digest,
+		Compose: []binaryfetch.ComposeStep{
+			{Role: "runtime", Kind: "url", Dest: "runtime", URL: server.URL + "/runtime.tar.gz", SHA256: digest, Archive: "tar.gz", DownloadBytes: 3 << 20, MaxExpandedBytes: 9 << 20, MaxEntries: 500},
+			{Role: "source", Kind: "url", Dest: "source", URL: server.URL + "/source.tar.gz", SHA256: digest, Archive: "tar.gz", DownloadBytes: 2 << 20, MaxExpandedBytes: 7 << 20, MaxEntries: 1000},
+		},
+	}}}
+	writeResourceManifest(t, root, m.Name, m)
+	raw, err := os.ReadFile(filepath.Join(root, "resources", m.Name, "resource.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := NewController(root, filepath.Join(root, "home")).PlanManagedServiceArtifactStage(context.Background(), m.Name, "1.0.0", fmt.Sprintf("%x", sha256.Sum256(raw)))
+	wantPeak := int64(3*(5<<20+16<<20) + 1<<20)
+	if err != nil || plan.DownloadBytes != 5<<20 || plan.ExpandedBytes != 16<<20 || plan.PeakBytes != wantPeak {
+		t.Fatalf("composed plan=%+v err=%v wantPeak=%d", plan, err, wantPeak)
+	}
+	if calls != 0 {
+		t.Fatalf("capacity planning acquired composed inputs: calls=%d", calls)
+	}
+}
+
+func TestComposedCapacityRejectsUnboundedAndChangedManifestBeforeAcquisition(t *testing.T) {
+	for _, changed := range []bool{false, true} {
+		t.Run(fmt.Sprintf("changed=%t", changed), func(t *testing.T) {
+			root := t.TempDir()
+			digest := fmt.Sprintf("%x", sha256.Sum256([]byte("fixture composed artifact")))
+			calls := 0
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { calls++; _, _ = w.Write([]byte("unexpected")) }))
+			defer server.Close()
+			m := managedServiceTestManifest(digest)
+			m.ManagedService.ProviderPolicy.AllowedModes = m.ManagedService.ProviderPolicy.AllowedModes[:1]
+			m.ManagedService.ProviderPolicy.ExternalAccessCapabilities = nil
+			m.ManagedService.Artifact.Layout = "dir"
+			m.ManagedService.Artifact.EntryPath = "runtime/bin/service"
+			step := binaryfetch.ComposeStep{Role: "runtime", Kind: "url", Dest: "runtime", URL: server.URL + "/runtime.tar.gz", SHA256: digest, Archive: "tar.gz", DownloadBytes: 3 << 20, MaxExpandedBytes: 9 << 20, MaxEntries: 500}
+			m.ManagedService.Acquisition = &binaryfetch.Acquisition{Kind: "composed", Targets: []binaryfetch.AcquisitionTarget{{Kind: "composed", Layout: "dir", ArtifactSHA256: digest, Compose: []binaryfetch.ComposeStep{step}}}}
+			writeResourceManifest(t, root, m.Name, m)
+			manifestPath := filepath.Join(root, "resources", m.Name, "resource.json")
+			raw, err := os.ReadFile(manifestPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			admittedHash := fmt.Sprintf("%x", sha256.Sum256(raw))
+			controller := NewController(root, filepath.Join(root, "home"))
+			if changed {
+				if _, err := controller.PlanManagedServiceArtifactStage(context.Background(), m.Name, "1.0.0", admittedHash); err != nil {
+					t.Fatalf("valid source plan failed: %v", err)
+				}
+				m.ManagedService.Acquisition.Targets[0].Compose[0].MaxEntries++
+				writeResourceManifest(t, root, m.Name, m)
+				_, err = controller.StageManagedServiceArtifactSnapshot(context.Background(), m.Name, "1.0.0", admittedHash)
+				if err == nil {
+					t.Fatal("changed manifest was accepted after capacity plan")
+				}
+			} else {
+				m.ManagedService.Acquisition = &binaryfetch.Acquisition{Kind: "composed", Targets: []binaryfetch.AcquisitionTarget{{Kind: "composed", Layout: "dir", ArtifactSHA256: digest, Compose: []binaryfetch.ComposeStep{
+					step,
+					{Role: "wheels", Kind: "python-wheels", Dest: "wheels", Lockfile: "requirements.lock"},
+				}}}}
+				writeResourceManifest(t, root, m.Name, m)
+				_, err = controller.PlanManagedServiceArtifactStage(context.Background(), m.Name, "1.0.0", admittedHash)
+				if err == nil {
+					t.Fatal("accepted unsupported python-wheels step")
+				}
+			}
+			if calls != 0 {
+				t.Fatalf("rejected plan acquired composed input: calls=%d err=%v", calls, err)
+			}
+		})
 	}
 }
 

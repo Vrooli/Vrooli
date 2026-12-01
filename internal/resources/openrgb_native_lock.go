@@ -26,6 +26,7 @@ func openRGBNativeOwnerLockPath(root, key string) (string, error) {
 	}
 	return filepath.Join(root, "state", "locks", fmt.Sprintf("%x.lock", sha256.Sum256([]byte(key)))), nil
 }
+
 func openRGBNativeOwnerLockPolicy(ctx context.Context, path string) (config.PrivatePathPolicy, error) {
 	owner, err := readOpenRGBNativeOwnerContext(ctx)
 	if err == nil {
@@ -42,6 +43,7 @@ func openRGBNativeOwnerLockPolicy(ctx context.Context, path string) (config.Priv
 	}
 	return p, nil
 }
+
 func acquireOpenRGBNativeOwnerLock(ctx context.Context, key string) (func(), error) {
 	root, err := OpenRGBNativeResourceRoot()
 	if err != nil {
@@ -49,6 +51,7 @@ func acquireOpenRGBNativeOwnerLock(ctx context.Context, key string) (func(), err
 	}
 	return acquireOpenRGBNativeOwnerLockWith(ctx, root, key, openRGBNativeOwnerLockPolicy, config.ConfigurePrivateDirectoryAccess, config.AcquirePrivateFileLock)
 }
+
 func acquireOpenRGBNativeOwnerLockWith(ctx context.Context, root, key string, policy func(context.Context, string) (config.PrivatePathPolicy, error), prepare func(string, config.PrivatePathPolicy) error, acquire func(context.Context, string, config.PrivatePathPolicy) (func(), error)) (func(), error) {
 	if ctx == nil {
 		return nil, errors.New("native resource lock requires context")
@@ -126,4 +129,3 @@ func acquireOpenRGBDevicePolicyPublicationLock(ctx context.Context, path string)
 	}
 	return artifactlock.AcquireWithPathContext(ctx, path, func(string) (string, error) { return path + ".lock", nil })
 }
-

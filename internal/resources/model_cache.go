@@ -14,9 +14,11 @@ import (
 	"github.com/vrooli/api-core/retention"
 	"github.com/vrooli/vrooli/internal/artifactlock"
 	runtimestorage "github.com/vrooli/vrooli/internal/resources/runtime/storage"
+	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 )
 
 const modelCacheOwnerCommand = "vrooli resource acquisition model-cache"
+const modelCacheArtifactsOwnerCommand = "vrooli resource acquisition model-cache-artifacts"
 
 type ModelCacheUsage struct {
 	LastActivity time.Time `json:"last_activity"`
@@ -30,7 +32,7 @@ type ModelCachePreview struct {
 	Entry          string    `json:"entry"`
 	Eligible       bool      `json:"eligible"`
 	Reason         string    `json:"reason"`
-	Bytes          int64     `json:"bytes"`
+	Bytes          int64     `json:"bytes"` // estimated reclaimable file allocation
 	MinIdleSeconds int64     `json:"min_idle_seconds"`
 	LastActivity   time.Time `json:"last_activity"`
 	Pinned         bool      `json:"pinned"`
@@ -66,15 +68,49 @@ func modelCacheEntry(manifest ResourceManifest, name string) (ResourceStorageEnt
 		return ResourceStorageEntry{}, 0, fmt.Errorf("resource has no owned model cache")
 	}
 	entry, ok := manifest.Storage.Entries[name]
-	if !ok || entry.Reclaim == nil || entry.Reclaim.Command != modelCacheOwnerCommand+" "+manifest.Name || entry.Reclaim.Pruner != "custom" || entry.Budget == nil || entry.Class != "data" || entry.Kind != "dir" {
+	if !ok || entry.Reclaim == nil || (entry.Reclaim.Command != modelCacheOwnerCommand+" "+manifest.Name && entry.Reclaim.Command != modelCacheArtifactsOwnerCommand+" "+manifest.Name) || entry.Reclaim.Pruner != "custom" || entry.Budget == nil || entry.Class != "data" || entry.Kind != "dir" {
 		return entry, 0, fmt.Errorf("storage entry does not delegate model-cache retention to this owner")
 	}
-	if entry.Subpath == "" || entry.Subpath == "." || entry.Subpath == ".." || filepath.Base(entry.Subpath) != entry.Subpath || strings.ContainsAny(entry.Subpath, `/\\`) {
+	if !validModelCachePath(entry.Subpath) || strings.Contains(entry.Subpath, "/") {
 		return entry, 0, fmt.Errorf("model cache requires one named child of the owned data directory")
 	}
 	for _, path := range entry.Reclaim.GeneratedFiles {
-		if !fs.ValidPath(path) || path == "." || strings.ContainsAny(path, `\:*?[]`) {
+		if !validModelCachePath(path) {
 			return entry, 0, fmt.Errorf("model-cache generated_files requires exact relative file paths")
+		}
+	}
+	if len(entry.Reclaim.ArtifactNames) > 0 {
+		if len(entry.Reclaim.GeneratedFiles) > 0 {
+			return entry, 0, fmt.Errorf("model-cache artifact selection cannot be combined with generated_files")
+		}
+		selected := map[string]bool{}
+		for _, name := range entry.Reclaim.ArtifactNames {
+			if strings.TrimSpace(name) == "" || selected[name] {
+				return entry, 0, fmt.Errorf("model-cache artifact_names must be unique non-empty names")
+			}
+			selected[name] = true
+		}
+		artifacts := map[string]resourcedeployment.ManagedServiceDataArtifact{}
+		artifactCounts := map[string]int{}
+		for _, artifact := range manifest.ManagedService.DataArtifacts {
+			artifacts[artifact.Name] = artifact
+			artifactCounts[artifact.Name]++
+		}
+		group := ""
+		for name := range selected {
+			artifact, ok := artifacts[name]
+			if !ok || artifactCounts[name] != 1 || artifact.AcquisitionMode != "on-demand" || strings.TrimSpace(artifact.Group) == "" {
+				return entry, 0, fmt.Errorf("model-cache artifact %q must name an on-demand data artifact", name)
+			}
+			if group != "" && group != artifact.Group {
+				return entry, 0, fmt.Errorf("model-cache artifact_names must belong to one on-demand data group")
+			}
+			group = artifact.Group
+			path := filepath.Clean(filepath.FromSlash(artifact.Path))
+			rel, err := filepath.Rel(entry.Subpath, path)
+			if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+				return entry, 0, fmt.Errorf("model-cache artifact %q must be inside the owned storage entry", name)
+			}
 		}
 	}
 	age, err := retention.ParseAge(entry.Budget.MaxAge)
@@ -82,6 +118,28 @@ func modelCacheEntry(manifest ResourceManifest, name string) (ResourceStorageEnt
 		return entry, 0, fmt.Errorf("model cache requires a positive declared max_age")
 	}
 	return entry, age, nil
+}
+
+func validModelCachePath(path string) bool {
+	return fs.ValidPath(path) && path != "." && !strings.ContainsAny(path, `\:*?[]`)
+}
+
+func validateModelCacheOwnerRoute(manifest ResourceManifest, entryName string, selective bool) error {
+	if _, _, err := modelCacheEntry(manifest, entryName); err != nil {
+		return err
+	}
+	entry := manifest.Storage.Entries[entryName]
+	declared := entry.Reclaim.Command
+	if selective {
+		if declared != modelCacheArtifactsOwnerCommand+" "+manifest.Name || len(entry.Reclaim.ArtifactNames) == 0 {
+			return fmt.Errorf("storage entry does not delegate selective model-cache retention to this owner")
+		}
+		return nil
+	}
+	if declared != modelCacheOwnerCommand+" "+manifest.Name || len(entry.Reclaim.ArtifactNames) != 0 {
+		return fmt.Errorf("storage entry does not delegate whole-entry model-cache retention to this owner")
+	}
+	return nil
 }
 
 func newModelCacheStore(manifest ResourceManifest, entryName string) (*modelCacheStore, error) {
@@ -101,10 +159,19 @@ func newModelCacheStore(manifest ResourceManifest, entryName string) (*modelCach
 	}, nil
 }
 
-func (s *modelCacheStore) content() string {
+func (s *modelCacheStore) content(selectionAware bool) string {
 	entry := s.manifest.Storage.Entries[s.entryName]
-	data, _ := json.Marshal([]any{s.manifest.ManagedService.DataArtifacts, entry.Reclaim.GeneratedFiles})
+	identity := []any{s.manifest.ManagedService.DataArtifacts, entry.Reclaim.GeneratedFiles}
+	if selectionAware {
+		identity = append(identity, entry.Reclaim.ArtifactNames)
+	}
+	data, _ := json.Marshal(identity)
 	return fmt.Sprintf("%x", sha256.Sum256(data))
+}
+
+func (s *modelCacheStore) knownContent(content string) bool {
+	return content == s.content(true) ||
+		len(s.manifest.Storage.Entries[s.entryName].Reclaim.ArtifactNames) == 0 && content == s.content(false)
 }
 
 func (s *modelCacheStore) usage() (ModelCacheUsage, error) {
@@ -161,26 +228,93 @@ func (s *modelCacheStore) note(event string) error {
 	if running {
 		event = modelCacheEventStarted
 	}
-	usage.LastActivity, usage.Content, usage.Event = s.now().UTC(), s.content(), event
+	usage.LastActivity, usage.Content, usage.Event = s.now().UTC(), s.content(true), event
 	return s.save(usage)
 }
 
+type modelCacheFile struct {
+	Path          string
+	Size          int64
+	Modified      int64
+	Mode          fs.FileMode
+	Device, Inode uint64
+	Links         uint64
+	Allocated     int64
+}
+
+type modelCacheInventory struct {
+	files    []modelCacheFile
+	dirs     []modelCacheFile
+	selected []string
+	bytes    int64
+	blocked  bool
+}
+
 func (s *modelCacheStore) preview() (ModelCachePreview, error) {
+	data, cache, err := s.openCache()
+	if err != nil && !os.IsNotExist(err) {
+		return ModelCachePreview{}, err
+	}
+	if data != nil {
+		defer data.Close()
+		defer cache.Close()
+	}
+	p, _, err := s.inspectInventory(cache)
+	return p, err
+}
+
+func (s *modelCacheStore) openCache() (*os.Root, *os.Root, error) {
+	data, err := os.OpenRoot(filepath.Dir(s.root))
+	if err != nil {
+		return nil, nil, err
+	}
+	cache, err := openModelCacheRoot(data, filepath.Base(s.root))
+	if err != nil {
+		data.Close()
+		return nil, nil, err
+	}
+	return data, cache, nil
+}
+
+func openModelCacheRoot(data *os.Root, path string) (*os.Root, error) {
+	info, err := data.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("model cache root is not an owned directory")
+	}
+	cache, err := data.OpenRoot(path)
+	if err != nil {
+		return nil, err
+	}
+	opened, err := cache.Stat(".")
+	if err != nil || !os.SameFile(info, opened) {
+		cache.Close()
+		return nil, fmt.Errorf("model cache root changed while opening")
+	}
+	return cache, nil
+}
+
+// inspectInventory returns the preview and exact paths seen during a walk
+// anchored at the same cache root that apply uses.
+func (s *modelCacheStore) inspectInventory(cache *os.Root) (ModelCachePreview, modelCacheInventory, error) {
+	var inventory modelCacheInventory
 	usage, err := s.usage()
 	if err != nil {
-		return ModelCachePreview{}, err
+		return ModelCachePreview{}, inventory, err
 	}
 	p := ModelCachePreview{Resource: s.manifest.Name, Entry: s.entryName, Pinned: usage.Pinned, LastActivity: usage.LastActivity, MinIdleSeconds: int64(s.age / time.Second)}
 	running, err := s.running()
 	if err != nil {
-		return p, err
+		return p, inventory, err
 	}
 	switch {
 	case running:
 		p.Reason = "resource is running"
 	case usage.Pinned:
 		p.Reason = "model cache is pinned"
-	case usage.LastActivity.IsZero() || usage.Content != s.content():
+	case usage.LastActivity.IsZero() || !s.knownContent(usage.Content):
 		p.Reason = "usage or model identity is unknown"
 	case usage.Event != modelCacheEventStopped && usage.Event != modelCacheEventInstalled:
 		p.Reason = "last active lifetime has no confirmed stop; use normal resource stop first"
@@ -189,77 +323,142 @@ func (s *modelCacheStore) preview() (ModelCachePreview, error) {
 	default:
 		p.Eligible = true
 	}
-	info, err := os.Lstat(s.root)
-	if os.IsNotExist(err) {
+	if cache == nil {
 		p.Eligible, p.Reason = false, "model cache is absent"
-		return p, nil
+		return p, inventory, nil
 	}
+	inventory, err = s.inventory(cache)
 	if err != nil {
-		return p, err
+		return p, inventory, err
 	}
-	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		return p, fmt.Errorf("model cache root is not an owned directory")
+	switch {
+	case inventory.blocked:
+		p.Eligible, p.Reason = false, "cache contains undeclared or special files"
+	case len(inventory.selected) == 0:
+		p.Eligible, p.Reason = false, "selected model cache is absent"
 	}
-	expected := map[string]bool{}
-	dataRoot := filepath.Dir(s.root)
+	p.Bytes = inventory.bytes
+	snapshot, err := json.Marshal([]any{usage, s.content(true), inventory.dirs, inventory.files})
+	if err != nil {
+		return p, inventory, err
+	}
+	p.Snapshot = fmt.Sprintf("%x", sha256.Sum256(snapshot))
+	return p, inventory, nil
+}
+
+func (s *modelCacheStore) inventory(cache *os.Root) (modelCacheInventory, error) {
+	var inventory modelCacheInventory
+	entry := s.manifest.Storage.Entries[s.entryName]
+	root := filepath.Base(s.root)
+	info, err := cache.Stat(".")
+	if err != nil {
+		return inventory, err
+	}
+	rootInode, _, _ := artifactFileIdentity(info)
+
+	selectedNames := make(map[string]bool, len(entry.Reclaim.ArtifactNames))
+	for _, name := range entry.Reclaim.ArtifactNames {
+		selectedNames[name] = true
+	}
+	wholeEntry := len(selectedNames) == 0
+	expectedFiles := map[string]bool{}
+	expectedDirs := map[string]bool{".": true}
+	declareFile := func(path string, selected bool) error {
+		for _, name := range []string{path, path + ".sha256"} {
+			if current, exists := expectedFiles[name]; exists && current != selected {
+				return fmt.Errorf("model cache has conflicting selection for path %q", name)
+			}
+			expectedFiles[name] = selected
+		}
+		for dir := filepath.Dir(path); dir != "."; dir = filepath.Dir(dir) {
+			expectedDirs[dir] = true
+		}
+		return nil
+	}
 	for _, artifact := range s.manifest.ManagedService.DataArtifacts {
-		path := filepath.Join(dataRoot, filepath.FromSlash(artifact.Path))
-		if strings.HasPrefix(path, s.root+string(filepath.Separator)) {
-			expected[path], expected[path+".sha256"] = true, true
+		path := filepath.Clean(filepath.FromSlash(artifact.Path))
+		if relative, inside := strings.CutPrefix(path, root+string(filepath.Separator)); inside {
+			if !validModelCachePath(filepath.ToSlash(relative)) {
+				return inventory, fmt.Errorf("model-cache artifact %q requires an exact relative file path", artifact.Name)
+			}
+			if err := declareFile(relative, wholeEntry || selectedNames[artifact.Name]); err != nil {
+				return inventory, err
+			}
 		}
 	}
-	for _, file := range s.manifest.Storage.Entries[s.entryName].Reclaim.GeneratedFiles {
-		path := filepath.Join(s.root, filepath.FromSlash(file))
-		expected[path], expected[path+".sha256"] = true, true
+	for _, file := range entry.Reclaim.GeneratedFiles {
+		if !validModelCachePath(file) {
+			return inventory, fmt.Errorf("model-cache generated_files requires exact relative file paths")
+		}
+		if err := declareFile(filepath.FromSlash(file), wholeEntry); err != nil {
+			return inventory, err
+		}
+	}
+	if len(expectedFiles) == 0 {
+		return inventory, fmt.Errorf("model cache has no declared model files")
 	}
 
-	if len(expected) == 0 {
-		return p, fmt.Errorf("model cache has no declared model files")
-	}
-	type fileState struct {
-		Path     string
-		Size     int64
-		Modified int64
-		Mode     fs.FileMode
-	}
-	files := []fileState{}
-	err = filepath.WalkDir(s.root, func(path string, entry fs.DirEntry, walkErr error) error {
+	uses := map[artifactInode]*artifactFileUse{}
+	pathCount := 0
+	err = fs.WalkDir(cache.FS(), ".", func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
-			return walkErr
+			return fmt.Errorf("read model cache path %q: %w", path, walkErr)
 		}
+		path = filepath.FromSlash(path)
 		if entry.Type()&os.ModeSymlink != 0 {
 			return fmt.Errorf("model cache contains a symlink")
 		}
-		if entry.IsDir() {
-			return nil
-		}
 		stat, err := entry.Info()
 		if err != nil {
-			return err
+			return fmt.Errorf("read model cache metadata for %q: %w", path, err)
 		}
-		if !stat.Mode().IsRegular() || !expected[path] {
-			p.Eligible, p.Reason = false, "cache contains undeclared or special files"
+		key, links, allocated := artifactFileIdentity(stat)
+		if rootInode != (artifactInode{}) && key.dev != rootInode.dev {
+			return fmt.Errorf("model cache crosses a filesystem boundary at %q", path)
 		}
-		p.Bytes += stat.Size()
-		files = append(files, fileState{Path: path, Size: stat.Size(), Modified: stat.ModTime().UnixNano(), Mode: stat.Mode()})
-		if len(files) > 100000 {
-			return fmt.Errorf("model-cache inventory exceeds 100000 files")
+		record := modelCacheFile{Path: path, Size: stat.Size(), Modified: stat.ModTime().UnixNano(), Mode: stat.Mode(), Device: key.dev, Inode: key.ino, Links: links, Allocated: allocated}
+		pathCount++
+		if pathCount > 100000 {
+			return fmt.Errorf("model-cache inventory exceeds 100000 paths")
+		}
+		if entry.IsDir() {
+			if !expectedDirs[path] {
+				inventory.blocked = true
+				return fs.SkipDir
+			}
+			inventory.dirs = append(inventory.dirs, record)
+			return nil
+		}
+		inventory.files = append(inventory.files, record)
+		selected, declared := expectedFiles[path]
+		if !stat.Mode().IsRegular() || !declared {
+			inventory.blocked = true
+			return nil
+		}
+		if selected {
+			inventory.selected = append(inventory.selected, path)
+			if key == (artifactInode{}) {
+				inventory.bytes += allocated
+			} else {
+				noteArtifactFileUse(uses, key, links, allocated)
+			}
 		}
 		return nil
 	})
-	if err != nil {
-		return p, err
-	}
-	data, err := json.Marshal([]any{usage, s.content(), files})
-	if err != nil {
-		return p, err
-	}
-	p.Snapshot = fmt.Sprintf("%x", sha256.Sum256(data))
-	return p, nil
+	inventory.bytes += reclaimableArtifactBytes(uses)
+	return inventory, err
 }
 
 func (s *modelCacheStore) apply(reviewed ModelCachePreview) (ModelCacheResult, error) {
-	current, err := s.preview()
+	data, cache, err := s.openCache()
+	if err != nil && !os.IsNotExist(err) {
+		return ModelCacheResult{}, err
+	}
+	if data != nil {
+		defer data.Close()
+		defer cache.Close()
+	}
+	current, inventory, err := s.inspectInventory(cache)
 	result := ModelCacheResult{Preview: current}
 	if err != nil {
 		return result, err
@@ -267,8 +466,31 @@ func (s *modelCacheStore) apply(reviewed ModelCachePreview) (ModelCacheResult, e
 	if reviewed != current || !current.Eligible {
 		return result, fmt.Errorf("model-cache preview changed or cache is protected: %s", current.Reason)
 	}
-	if err := os.RemoveAll(s.root); err != nil {
-		return result, err
+	for _, path := range inventory.selected {
+		if err := cache.Remove(path); err != nil && !os.IsNotExist(err) {
+			return result, err
+		}
+	}
+	if len(s.manifest.Storage.Entries[s.entryName].Reclaim.ArtifactNames) == 0 {
+		// Remove only the reviewed directories, deepest first. Remove
+		// rejects a nonempty directory if an unexpected file arrived.
+		for i := len(inventory.dirs) - 1; i > 0; i-- {
+			if err := cache.Remove(inventory.dirs[i].Path); err != nil && !os.IsNotExist(err) {
+				return result, err
+			}
+		}
+		root := filepath.Base(s.root)
+		info, err := data.Lstat(root)
+		if err != nil {
+			return result, err
+		}
+		opened, err := cache.Stat(".")
+		if err != nil || !os.SameFile(info, opened) {
+			return result, fmt.Errorf("model cache root changed during removal")
+		}
+		if err := data.Remove(root); err != nil {
+			return result, err
+		}
 	}
 	result.Removed = true
 	return result, nil
@@ -277,11 +499,22 @@ func (s *modelCacheStore) apply(reviewed ModelCachePreview) (ModelCacheResult, e
 // ModelCache retains lifecycle and acquisition fences until the exact preview
 // has been revalidated and applied. It never stops a resource to reclaim disk.
 func (c *Controller) ModelCache(ctx context.Context, name, entry string, pin *bool, reviewed *ModelCachePreview) (ModelCacheResult, error) {
+	return c.modelCache(ctx, name, entry, pin, reviewed, false)
+}
+
+// ModelCacheArtifacts is the versioned owner route for selective, exact
+// on-demand artifact retention. Keeping a distinct command identity makes an
+// older binary that knows only whole-entry eviction fail closed.
+func (c *Controller) ModelCacheArtifacts(ctx context.Context, name, entry string, pin *bool, reviewed *ModelCachePreview) (ModelCacheResult, error) {
+	return c.modelCache(ctx, name, entry, pin, reviewed, true)
+}
+
+func (c *Controller) modelCache(ctx context.Context, name, entry string, pin *bool, reviewed *ModelCachePreview, selective bool) (ModelCacheResult, error) {
 	manifest, err := c.ResourceManifest(name)
 	if err != nil {
 		return ModelCacheResult{}, err
 	}
-	if _, _, err := modelCacheEntry(manifest, entry); err != nil {
+	if err := validateModelCacheOwnerRoute(manifest, entry, selective); err != nil {
 		return ModelCacheResult{}, err
 	}
 	release, err := acquireManagedLifecycleLocks(ctx, manifest)
@@ -325,7 +558,7 @@ func noteModelCachesLocked(manifest ResourceManifest, event string) error {
 		return nil
 	}
 	for name, entry := range manifest.Storage.Entries {
-		if entry.Reclaim == nil || entry.Reclaim.Command != modelCacheOwnerCommand+" "+manifest.Name {
+		if entry.Reclaim == nil || (entry.Reclaim.Command != modelCacheOwnerCommand+" "+manifest.Name && entry.Reclaim.Command != modelCacheArtifactsOwnerCommand+" "+manifest.Name) {
 			continue
 		}
 		store, err := newModelCacheStore(manifest, name)

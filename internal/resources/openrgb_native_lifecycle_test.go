@@ -24,6 +24,7 @@ type nativeLifecycleFenceSession struct {
 func (s *nativeLifecycleFenceSession) Prepare(context.Context) (openRGBNativeMaterial, platform.ServiceRef, error) {
 	return s.material, s.ref, nil
 }
+
 func (s *nativeLifecycleFenceSession) Claim(ctx context.Context, ref platform.ServiceRef, w openRGBExecWitness) error {
 	if !ref.Equal(s.ref) {
 		return errors.New("changed native peer")
@@ -158,9 +159,11 @@ type nativeLifecycleLightingResource struct {
 func (*nativeLifecycleLightingResource) VerifyLightingSetup(context.Context, lightingruntime.Selection) error {
 	return nil
 }
+
 func (r *nativeLifecycleLightingResource) EnsureOpenRGB(ctx context.Context, s lightingruntime.Selection) (lightingruntime.Backend, error) {
 	return r.ensure(ctx, s)
 }
+
 func (r *nativeLifecycleLightingResource) DisableOpenRGB(ctx context.Context) error {
 	return r.disable(ctx)
 }

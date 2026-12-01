@@ -3,9 +3,10 @@ package resources
 import (
 	"context"
 	"errors"
-	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"os"
 	"path/filepath"
+
+	"github.com/vrooli/vrooli/internal/hostreqkit"
 )
 
 // The privileged executor already holds the lighting intent fence. This

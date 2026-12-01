@@ -2,6 +2,7 @@ package authn
 
 import (
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"slices"
@@ -28,6 +29,9 @@ var interactivePolicies = []struct {
 	// declared bounds. run.create is the sole operation; the concurrency/budget
 	// limits and the accountable owner live on the grant record, not here.
 	{"run-creation", Policy{[]string{"agent-manager:read", "agent-manager:write"}, []string{"run.create"}, []string{"agent-manager"}}},
+	{"ledger-corpus-reading", Policy{[]string{"source-ledger:read"}, []string{"ledger.read"}, []string{"source-ledger"}}},
+	{"ledger-corpus-appending", Policy{[]string{"source-ledger:write"}, []string{"ledger.append"}, []string{"source-ledger"}}},
+	{"ledger-publication-reading", Policy{[]string{"source-ledger:read"}, []string{"ledger.read_publication"}, []string{"source-ledger"}}},
 	{"agent-investigation", Policy{[]string{"agent-manager:read", "agent-manager:write"}, []string{"agent.investigate"}, []string{"agent-manager"}}},
 	{"agent-management", Policy{[]string{"agent-manager:read", "agent-manager:write"}, []string{"agent.investigate", "agent.manage"}, []string{"agent-manager"}}},
 	// run-deletion permanently deletes named agent-manager runs
@@ -52,12 +56,20 @@ var interactivePolicies = []struct {
 	// domain preserves enrollment authority and owns clock, revision and
 	// retained-run checks.
 	{"delivery-management", Policy{[]string{"agent-manager:read", "agent-manager:write"}, []string{"effort.delivery"}, []string{"agent-manager"}}},
+	{"math-research-workflow-reconciliation", Policy{[]string{"agent-declaration:reconcile"}, []string{"declarations.reconcile_math_workflow"}, []string{"agent-manager"}}},
 	// Session reclamation is one exact scope plus the digest of its current
 	// owner/process-incarnation proof. A grant cannot name a wildcard target.
 	{"agent-session-reaping", Policy{[]string{"agent-session:reap"}, []string{"agent-session.reap"}, []string{"agent-session"}}},
 	// Research commission effects stay bounded to named commission targets;
 	// this never authorizes answers, verdicts or grant issuance.
 	{"research-management", Policy{[]string{"research-desk:read", "research-desk:write"}, []string{"research.launch", "research.control"}, []string{"research-desk"}}},
+	// research-wind-down authorizes only the fixed wind-down entry on one exact
+	// commission. It cannot authorize launch, control, freeform directions or
+	// decisions.
+	{"research-wind-down", Policy{[]string{"research-desk:read", "research-desk:write"}, []string{"research.wind_down"}, []string{"research-desk"}}},
+	// research-closeout authorizes only ending one exact commission after its
+	// manager has paused its goal. It cannot launch or otherwise control work.
+	{"research-closeout", Policy{[]string{"research-desk:read", "research-desk:write"}, []string{"research.closeout"}, []string{"research-desk"}}},
 	// research-decisions lets an agent record an answer to a needs-you item
 	// for the operator who approved it (research-desk:decision/<owner>/<item>,
 	// or research-desk:decision/* for every item). The desk still refuses
@@ -99,6 +111,31 @@ func ValidateInteractiveTarget(policyName, target string) error {
 	if !ok || object == "" || !slices.Contains(policy.Domains, domain) {
 		return errors.New("target is outside the reviewed policy domain")
 	}
+	switch policyName {
+	case "ledger-corpus-reading", "ledger-corpus-appending":
+		if id, matched := strings.CutPrefix(object, "corpus/"); !matched || !validLedgerTarget(id) {
+			return errors.New("requires one exact source-ledger:corpus/<scope> target")
+		}
+		return nil
+	case "ledger-publication-reading":
+		if id, matched := strings.CutPrefix(object, "publication/"); !matched || !validLedgerTarget(id) {
+			return errors.New("requires one exact source-ledger:publication/<id> target")
+		}
+		return nil
+	}
+	if policyName == "math-research-workflow-reconciliation" {
+		parts := strings.Split(object, "/")
+		if len(parts) != 5 || parts[0] != "declaration" || parts[1] != "math-research" || parts[2] != "prove" || !validProofDigest(parts[3]) || !validProofDigest(parts[4]) {
+			return errors.New("requires agent-manager:declaration/math-research/prove/<active-sha256>/<reviewed-sha256>")
+		}
+		return nil
+	}
+	if policyName == "research-wind-down" || policyName == "research-closeout" {
+		if !validExactResearchCommissionTarget(object) {
+			return fmt.Errorf("%s requires one exact research-desk:commission/<id> target", policyName)
+		}
+		return nil
+	}
 	if policyName != "agent-session-reaping" {
 		return nil
 	}
@@ -107,6 +144,35 @@ func ValidateInteractiveTarget(policyName, target string) error {
 		return errors.New("agent-session-reaping requires agent-session:reap/<exact-scope>/proof/<sha256>")
 	}
 	return nil
+}
+
+func validLedgerTarget(id string) bool {
+	if len(id) == 0 || len(id) > 256 {
+		return false
+	}
+	for _, r := range id {
+		if !(r >= 'A' && r <= 'Z') && !(r >= 'a' && r <= 'z') && !(r >= '0' && r <= '9') && !strings.ContainsRune("._-:/", r) {
+			return false
+		}
+	}
+	return true
+}
+
+func validExactResearchCommissionTarget(object string) bool {
+	parts := strings.Split(object, "/")
+	if len(parts) != 2 || parts[0] != "commission" || len(parts[1]) == 0 || len(parts[1]) > 128 {
+		return false
+	}
+	for i, r := range parts[1] {
+		valid := r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || r >= '0' && r <= '9'
+		if !valid && i > 0 {
+			valid = r == '.' || r == '_' || r == '-'
+		}
+		if !valid {
+			return false
+		}
+	}
+	return true
 }
 
 func validExactScope(scope string) bool {

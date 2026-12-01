@@ -62,12 +62,13 @@ import "C"
 import (
 	"errors"
 	"fmt"
-	"golang.org/x/sys/unix"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
+
+	"golang.org/x/sys/unix"
 )
 
 func darwinPrivatePrincipals(p PrivatePathPolicy) (owner, runtime uint32, hasRuntime bool, err error) {
@@ -105,12 +106,15 @@ func darwinPrivatePrincipals(p PrivatePathPolicy) (owner, runtime uint32, hasRun
 	}
 	return
 }
+
 func verifyNativePrivatePath(path string, info os.FileInfo, p PrivatePathPolicy) error {
 	return verifyDarwinNativeAccess(path, info, p, true)
 }
+
 func verifyNativePathAccess(path string, info os.FileInfo, p PrivatePathPolicy) error {
 	return verifyDarwinNativeAccess(path, info, p, false)
 }
+
 func verifyDarwinNativeAccess(path string, info os.FileInfo, p PrivatePathPolicy, private bool) error {
 	owner, runtime, hasRuntime, err := darwinPrivatePrincipals(p)
 	if err != nil {
@@ -153,6 +157,7 @@ func verifyDarwinNativeAccess(path string, info os.FileInfo, p PrivatePathPolicy
 	}
 	return nil
 }
+
 func configureNativeReadOnlyPathAccess(path string, info os.FileInfo, p PrivatePathPolicy) error {
 	prior := p
 	prior.NoInherit = false
@@ -166,9 +171,11 @@ func configureNativeReadOnlyPathAccess(path string, info os.FileInfo, p PrivateP
 	defer closeFile()
 	return configurePrivateWriterAccess(file, p)
 }
+
 func ensureNativePrivateDirectory(path string, p PrivatePathPolicy) error {
 	return ensureDarwinPrivateDirectoryWith(path, p, openDarwinPrivateDirectory)
 }
+
 func ensureDarwinPrivateDirectoryWith(path string, p PrivatePathPolicy, open func(string, bool) (*os.File, bool, error)) error {
 	file, _, err := open(path, true)
 	if err != nil {
@@ -184,6 +191,7 @@ func ensureDarwinPrivateDirectoryWith(path string, p PrivatePathPolicy, open fun
 	}
 	return verifyNativePrivatePath(path, info, p)
 }
+
 func ConfigurePrivateDirectoryAccess(path string, p PrivatePathPolicy) error {
 	if err := EnsurePrivateDirectory(path, p); err != nil {
 		return err
@@ -230,6 +238,7 @@ func ConfigurePrivateDirectoryAccess(path string, p PrivatePathPolicy) error {
 	}
 	return verifyNativePrivatePath(path, info, p)
 }
+
 func configurePrivateWriterAccess(file *os.File, p PrivatePathPolicy) error {
 	owner, runtime, hasRuntime, err := darwinPrivatePrincipals(p)
 	if err != nil {
@@ -244,6 +253,7 @@ func configurePrivateWriterAccess(file *os.File, p PrivatePathPolicy) error {
 	}
 	return nil
 }
+
 func assignPrivateWriterOwner(file *os.File, p PrivatePathPolicy) error {
 	if os.Geteuid() != 0 || p.OwnerPrincipal == "" {
 		return nil
@@ -254,6 +264,7 @@ func assignPrivateWriterOwner(file *os.File, p PrivatePathPolicy) error {
 	}
 	return file.Chown(int(owner), -1)
 }
+
 func darwinPrivateAccess(p PrivatePathPolicy) C.int {
 	if p.RuntimeTraverseOnly {
 		return 2
@@ -263,12 +274,14 @@ func darwinPrivateAccess(p PrivatePathPolicy) C.int {
 	}
 	return 0
 }
+
 func publishNativePrivateFile(from, to string) error {
 	if err := os.Rename(from, to); err != nil {
 		return err
 	}
 	return syncOwnedDirectory(filepath.Dir(to))
 }
+
 func removeNativePrivateFile(path string) error {
 	if err := os.Remove(path); err != nil {
 		return err

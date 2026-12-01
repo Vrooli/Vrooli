@@ -149,12 +149,17 @@ func TestDiskReservationListExposesLegacyAdmissionRows(t *testing.T) {
 	ctx := context.Background()
 	dbPath := filepath.Join(t.TempDir(), "capacity.db")
 	root := t.TempDir()
+	// This test exercises list visibility of legacy leases, not the production
+	// host-floor policy. The test may run on a machine already below 120 GiB;
+	// give its isolated ledger an explicit test-only floor so fixture creation is
+	// independent of ambient free disk while production keeps the real floor.
+	testDiskFloor := int64(0)
 	now := time.Date(2026, 11, 10, 22, 0, 0, 0, time.UTC)
 	svc := Service{OpenStore: func(ctx context.Context) (Store, error) {
-		return engine.NewSQLiteStore(ctx, engine.Config{DBPath: dbPath, Clock: clockFunc(func() time.Time { return now })})
+		return engine.NewSQLiteStore(ctx, engine.Config{DBPath: dbPath, Clock: clockFunc(func() time.Time { return now }), MinimumDiskFloorBytes: &testDiskFloor})
 	}}
 
-	store, err := engine.NewSQLiteStore(ctx, engine.Config{DBPath: dbPath, Clock: clockFunc(func() time.Time { return now })})
+	store, err := engine.NewSQLiteStore(ctx, engine.Config{DBPath: dbPath, Clock: clockFunc(func() time.Time { return now }), MinimumDiskFloorBytes: &testDiskFloor})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,6 +225,32 @@ func TestServiceListShowsWarmAndColdIdleState(t *testing.T) {
 	}
 }
 
+// The claim verb records the idle-unload TTL the companion passes from the
+// manifest, and the list view reports it next to the idle grace.
+func TestServiceClaimStoresIdleUnloadTTL(t *testing.T) {
+	ctx := context.Background()
+	svc := testService(t, gpuSnapshot(16, 4), nil)
+
+	claimed, err := svc.Claim(ctx, ClaimRequest{
+		OwnerKind: engine.OwnerKindResource, OwnerID: "ollama", ResourceKind: engine.ResourceKindVRAM,
+		PreferredBytes: gib(3), PriorityTier: "service", YieldWhenIdle: true,
+		IdleGrace: 15 * time.Minute, IdleUnloadTTL: 15 * time.Minute,
+	})
+	if err != nil {
+		t.Fatalf("Claim() error = %v", err)
+	}
+	if claimed.Claim.IdleUnloadTTL != "15m0s" || claimed.Claim.IdleGrace != "15m0s" {
+		t.Fatalf("claim idle policy = grace %q / unload %q, want 15m0s for both", claimed.Claim.IdleGrace, claimed.Claim.IdleUnloadTTL)
+	}
+	list, err := svc.List(ctx, ListRequest{ActiveOnly: true})
+	if err != nil || len(list.Claims) != 1 {
+		t.Fatalf("List() = %+v, %v; want the stored claim", list.Claims, err)
+	}
+	if got := list.Claims[0].IdleUnloadTTL; got != "15m0s" {
+		t.Fatalf("stored idle_unload_ttl = %q, want 15m0s", got)
+	}
+}
+
 func TestServiceClaimDegradeInAdvisoryStillRecords(t *testing.T) {
 	ctx := context.Background()
 	svc := testService(t, gpuSnapshot(16, 14), nil) // only 2 GiB free
@@ -256,6 +287,34 @@ func TestServiceAdvisoryDenialStillRecordsRequestedClaim(t *testing.T) {
 	}
 	if out.Claim.Status != engine.StatusReserved || out.Claim.AmountBytes != gib(4) || out.Claim.InstanceID != "experiment-1" || !out.Claim.Protected || !out.Claim.YieldWhenIdle {
 		t.Fatalf("advisory claim lost requested reservation or identity: %+v", out.Claim)
+	}
+}
+
+func TestServiceRequireAdmissionDoesNotRecordDeniedClaim(t *testing.T) {
+	t.Setenv(engine.EnvEnforce, engine.EnforceAdvisory)
+	ctx := context.Background()
+	svc := testService(t, gpuSnapshot(16, 16), nil)
+	req := ClaimRequest{OwnerKind: engine.OwnerKindOp, OwnerID: "research", ResourceKind: engine.ResourceKindVRAM, PreferredBytes: gib(4), FloorBytes: gib(4), PriorityTier: "batch", NoReclaim: true, RequireAdmission: true}
+	out, err := svc.Claim(ctx, req)
+	if err != nil || out.Verdict.Kind != engine.VerdictDeny || out.Claim.ClaimID != "" {
+		t.Fatalf("denied claim = %+v, %v", out, err)
+	}
+	list, err := svc.List(ctx, ListRequest{ActiveOnly: true})
+	if err != nil || len(list.Claims) != 0 {
+		t.Fatalf("denial left claims = %+v, %v", list, err)
+	}
+	req.NoReclaim = false
+	if _, err := svc.Claim(ctx, req); err == nil {
+		t.Fatal("require-admission without atomic no-reclaim accepted")
+	}
+}
+
+func TestServiceRequireAdmissionRecordsGrantedClaim(t *testing.T) {
+	ctx := context.Background()
+	svc := testService(t, gpuSnapshot(16, 0), nil)
+	out, err := svc.Claim(ctx, ClaimRequest{OwnerKind: engine.OwnerKindOp, OwnerID: "research", ResourceKind: engine.ResourceKindVRAM, PreferredBytes: gib(4), FloorBytes: gib(4), PriorityTier: "batch", NoReclaim: true, RequireAdmission: true})
+	if err != nil || out.Verdict.Kind != engine.VerdictGrant || out.Claim.ClaimID == "" {
+		t.Fatalf("granted claim = %+v, %v", out, err)
 	}
 }
 

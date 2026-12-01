@@ -120,3 +120,22 @@ func TestLayoutProviderPassesWhenNoEmptyDirectoriesRemain(t *testing.T) {
 	}
 	t.Fatal("empty-directory check was not reported")
 }
+
+func TestFindEmptyDirectoriesIgnoresGeneratedDependencyTrees(t *testing.T) {
+	root := t.TempDir()
+	generated := filepath.Join(root, "packages", "ui", "node_modules", ".cache", "jiti")
+	if err := os.MkdirAll(generated, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	real := filepath.Join(root, "packages", "ui", "abandoned")
+	if err := os.MkdirAll(real, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	found, err := findEmptyDirectories(root, []string{"packages"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) != 1 || found[0] != real {
+		t.Fatalf("findEmptyDirectories = %#v, want only the source directory %q", found, real)
+	}
+}

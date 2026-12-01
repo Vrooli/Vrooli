@@ -43,7 +43,7 @@ func Validate(req Request) error {
 		return validateServiceRecovery(req)
 	case ActionSystemReboot:
 		return validateSystemReboot(req)
-	case ActionSystemRebootCancel:
+	case ActionSystemRebootCancel, ActionSystemRebootInspect:
 		return validateSystemRebootCancel(req)
 	case ActionKernelMemoryStackSample:
 		return validateKernelMemoryStacks(req)
@@ -330,8 +330,8 @@ func validateKernelMemoryStacks(req Request) error {
 }
 
 // validateSystemReboot requires a delay in range. The delay is the only input;
-// there is no target, unit, or command. A zero delay reboots immediately, so
-// the caller must already hold a human decision — the broker cannot tell.
+// there is no target, unit, or command. The caller owns the authorization
+// decision, and the broker enforces the supplied decision expiry.
 func validateSystemReboot(req Request) error {
 	if req.Reboot == nil {
 		return fmt.Errorf("reboot_subject_required")
@@ -339,12 +339,18 @@ func validateSystemReboot(req Request) error {
 	if err := rejectOtherSubjects(req, false, true); err != nil {
 		return err
 	}
+	if !rebootDecisionIDPattern.MatchString(req.RequestID) {
+		return fmt.Errorf("reboot_operation_id_invalid")
+	}
 	if req.Reboot.DelayMinutes < 0 || req.Reboot.DelayMinutes > rebootMaxDelayMinutes {
 		return fmt.Errorf("reboot_delay_out_of_range")
 	}
 	if id := req.Reboot.DecisionID; id != "" &&
 		(len(id) > rebootDecisionIDMax || !rebootDecisionIDPattern.MatchString(id)) {
 		return fmt.Errorf("reboot_decision_id_invalid")
+	}
+	if req.Reboot.DecisionID != "" && (req.Reboot.DispatchDeadline == nil || req.Reboot.DispatchDeadline.IsZero()) {
+		return fmt.Errorf("reboot_decision_deadline_required")
 	}
 	return nil
 }

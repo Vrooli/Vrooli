@@ -27,6 +27,7 @@ type nativeExecSessionFixture struct {
 func (s *nativeExecSessionFixture) Prepare(context.Context) (openRGBNativeMaterial, platform.ServiceRef, error) {
 	return s.material, s.ref, s.prepareError
 }
+
 func (s *nativeExecSessionFixture) Claim(context.Context, platform.ServiceRef, openRGBExecWitness) error {
 	if s.claimed {
 		return ErrManagedUpdateExecClaimed
@@ -51,7 +52,7 @@ func newNativeCapsuleExecFixture(t *testing.T) *nativeExecFixture {
 	t.Helper()
 	c, m, ref, w, _ := nativeTransportFixture(t)
 	image := filepath.Join(t.TempDir(), "launcher")
-	if err := os.WriteFile(image, []byte("verified launcher bytes"), 0600); err != nil {
+	if err := os.WriteFile(image, []byte("verified launcher bytes"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	file, err := os.Open(image)
@@ -101,6 +102,7 @@ func newNativeCapsuleExecFixture(t *testing.T) *nativeExecFixture {
 	}
 	return f
 }
+
 func TestOpenRGBNativeCapsuleExecRequiresDurableClaimBeforeConfigurationOrExec(t *testing.T) {
 	f := newNativeCapsuleExecFixture(t)
 	if err := executeOpenRGBNativeCapsule(t.Context(), f.capsule, f.owner); err != nil {
@@ -116,6 +118,7 @@ func TestOpenRGBNativeCapsuleExecRequiresDurableClaimBeforeConfigurationOrExec(t
 		t.Fatal("replay performed side effects", f.events)
 	}
 }
+
 func TestOpenRGBNativeCapsuleOwnerDeathOrRevocationNeverExecutes(t *testing.T) {
 	for _, when := range []string{"before-prepare", "revoked-before-claim", "after-durable-claim-before-ack"} {
 		t.Run(when, func(t *testing.T) {
@@ -142,6 +145,7 @@ func TestOpenRGBNativeCapsuleOwnerDeathOrRevocationNeverExecutes(t *testing.T) {
 		})
 	}
 }
+
 func TestOpenRGBNativeCapsuleRejectsChangedWrapperAndMaterial(t *testing.T) {
 	for _, change := range []string{"material", "launcher", "root-after-observation"} {
 		t.Run(change, func(t *testing.T) {
@@ -191,6 +195,7 @@ func (c *nativePreparedChildFixture) Abort() error {
 	*c.events = append(*c.events, "abort")
 	return nil
 }
+
 func nativeWindowsCapsuleExecFixture(t *testing.T) (*nativeExecFixture, *nativePreparedChildFixture) {
 	t.Helper()
 	f := newNativeCapsuleExecFixture(t)
@@ -236,6 +241,7 @@ func nativeWindowsCapsuleExecFixture(t *testing.T) (*nativeExecFixture, *nativeP
 	}
 	return f, child
 }
+
 func TestOpenRGBNativeCapsuleWindowsChildIsClaimedBeforeResume(t *testing.T) {
 	f, _ := nativeWindowsCapsuleExecFixture(t)
 	if err := executeOpenRGBNativeCapsule(t.Context(), f.capsule, f.owner); err != nil {
@@ -245,6 +251,7 @@ func TestOpenRGBNativeCapsuleWindowsChildIsClaimedBeforeResume(t *testing.T) {
 		t.Fatal(f.events)
 	}
 }
+
 func TestOpenRGBNativeCapsuleWindowsChildAbortedOnUncertainClaim(t *testing.T) {
 	f, child := nativeWindowsCapsuleExecFixture(t)
 	f.session.claimError = io.EOF
@@ -273,13 +280,18 @@ func TestOpenRGBNativeCapsuleMaterialHashCanPrecedeNativeRoot(t *testing.T) {
 		t.Fatal("excluding dynamic claim weakened frozen invocation binding")
 	}
 }
+
 func TestOpenRGBNativeCapsuleOwnerMappingAcceptsOnlyActualOperator(t *testing.T) {
 	for _, item := range []struct {
 		owner, actual string
 		allowed       bool
 	}{
-		{"uid:501", "unix:501", true}, {"uid:501", "unix:0", false}, {"uid:501", "unix:502", false},
-		{"sid:S-1-5-21-1-2-3-1001", "windows:S-1-5-21-1-2-3-1001", true}, {"sid:S-1-5-21-1-2-3-1001", "windows:S-1-5-18", false}, {"sid:S-1-5-21-1-2-3-1001", "windows:S-1-5-19", false},
+		{"uid:501", "unix:501", true},
+		{"uid:501", "unix:0", false},
+		{"uid:501", "unix:502", false},
+		{"sid:S-1-5-21-1-2-3-1001", "windows:S-1-5-21-1-2-3-1001", true},
+		{"sid:S-1-5-21-1-2-3-1001", "windows:S-1-5-18", false},
+		{"sid:S-1-5-21-1-2-3-1001", "windows:S-1-5-19", false},
 		{"uid:501", "windows:S-1-5-18", false},
 	} {
 		if actual := nativeCapsuleOwnerAllowed(item.owner, item.actual); actual != item.allowed {

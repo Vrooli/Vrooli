@@ -31,6 +31,19 @@ func controlResourceActivityEdge(ctx context.Context, resourceName, action strin
 	return activityedge.ControlSocketRequest(callCtx, filepath.Join(dir, "activity-edge.control.sock"), action)
 }
 
+// UnloadIdleResourceModel routes a named memory release through the owning
+// activity edge, which alone can connect to an isolated native worker.
+func UnloadIdleResourceModel(ctx context.Context, resourceName, model string) (activityedge.ModelUnloadResult, error) {
+	if !hasStableActivityEdge(resourceName) {
+		return activityedge.ModelUnloadResult{}, fmt.Errorf("resource %q has no stable activity edge", resourceName)
+	}
+	dir, err := resolveCompanionDir(resourceName)
+	if err != nil {
+		return activityedge.ModelUnloadResult{}, err
+	}
+	return activityedge.ControlSocketUnloadIdle(ctx, filepath.Join(dir, "activity-edge.control.sock"), model)
+}
+
 // removeStaleWhisperControlSocket only removes a socket that is unreachable,
 // belongs to the exact dead companion recorded in both owner pid files, and
 // still has socket type. A live listener, symlink, regular file, or uncertain

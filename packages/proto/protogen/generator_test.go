@@ -102,6 +102,8 @@ func TestProductionPipelineIsShellFree(t *testing.T) {
 }
 
 func TestGeneratorLockSerializesInProcessCalls(t *testing.T) {
+	// Exercise lock acquisition even when the test runner is a lifecycle child.
+	t.Setenv(protoLockHeldEnv, "")
 	lockPath := filepath.Join(t.TempDir(), "generator.lock")
 	first, err := New(Config{RepoRoot: t.TempDir(), ProtoRoot: t.TempDir(), LockPath: lockPath, LockPoll: time.Millisecond})
 	if err != nil {

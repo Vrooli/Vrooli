@@ -8,7 +8,12 @@ service SupplementService {
   rpc CreateSchedule(CreateScheduleRequest) returns (CreateScheduleResponse);
   rpc UpdateSchedule(UpdateScheduleRequest) returns (UpdateScheduleResponse);
   rpc GetSchedule(GetScheduleRequest) returns (GetScheduleResponse);
+  rpc ListIntakes(ListIntakesRequest) returns (ListIntakesResponse);
+  rpc RecordIntake(RecordIntakeRequest) returns (RecordIntakeResponse);
 }
+
+// Local clock times in HH:MM. An empty list represents one untimed occurrence.
+message ScheduleTimes { repeated string local_times = 1; }
 
 message Schedule {
   string id = 1;
@@ -22,6 +27,7 @@ message Schedule {
   bool paused = 9;
   bool confirmed = 10;
   string created_at = 11;
+  repeated string local_times = 12;
 }
 message ListSchedulesRequest { string workspace_id = 1; }
 message ListSchedulesResponse { repeated Schedule schedules = 1; }
@@ -34,6 +40,7 @@ message CreateScheduleRequest {
   string start_date = 6;
   string end_date = 7;
   bool confirmed = 8;
+  repeated string local_times = 9;
 }
 message CreateScheduleResponse { Schedule schedule = 1; }
 message UpdateScheduleRequest {
@@ -47,7 +54,39 @@ message UpdateScheduleRequest {
   string end_date = 8;
   bool paused = 9;
   bool confirmed = 10;
+  // Omit to keep the current pin.
+  string product_revision_id = 11;
+  // Omit to retain existing times.
+  ScheduleTimes times = 12;
 }
 message UpdateScheduleResponse { Schedule schedule = 1; }
 message GetScheduleRequest { string workspace_id = 1; string id = 2; int64 revision = 3; }
 message GetScheduleResponse { Schedule schedule = 1; }
+
+message Intake {
+  string id = 1;
+  string date = 2;
+  string product_revision_id = 3;
+  string quantity = 4;
+  string unit = 5;
+  string schedule_id = 6;
+  int64 schedule_revision = 7;
+  string scheduled_local_time = 8;
+  string correction_of = 9;
+  string recorded_at = 10;
+}
+message ListIntakesRequest { string workspace_id = 1; }
+message ListIntakesResponse { repeated Intake intakes = 1; }
+message RecordIntakeRequest {
+  string workspace_id = 1;
+  string id = 2;
+  string date = 3;
+  string product_revision_id = 4;
+  string quantity = 5;
+  string unit = 6;
+  string schedule_id = 7;
+  int64 schedule_revision = 8;
+  string scheduled_local_time = 9;
+  string correction_of = 10;
+}
+message RecordIntakeResponse { Intake intake = 1; }

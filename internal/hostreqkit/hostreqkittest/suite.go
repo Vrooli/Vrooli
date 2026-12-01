@@ -808,25 +808,6 @@ func RunInstallSupportedProbe(t *testing.T, configure func(), inspect func() hos
 	assertInstallSupported(t, inspect(), packageNeedle)
 }
 
-// assertSupportClass checks the result of a package-specific fallback probe.
-func assertSupportClass(t *testing.T, status hostreqkit.ItemStatus, want hostreqkit.SupportClass) {
-	t.Helper()
-	if status.SupportClass != want {
-		t.Fatalf("SupportClass = %q, want %q", status.SupportClass, want)
-	}
-}
-
-// runFallbackUnsupported keeps the common unsupported-package-manager probe
-// shared between handlers with otherwise distinct install implementations.
-func runFallbackUnsupported(t *testing.T, apply func() (hostreqkit.ItemStatus, error)) {
-	t.Helper()
-	result, err := apply()
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertSupportClass(t, result, hostreqkit.SupportUnsupported)
-}
-
 // AssertDryRunNote checks the common dry-run state and note evidence while
 // retaining the package-specific assertion about the requested package.
 func AssertDryRunNote(t *testing.T, status hostreqkit.ItemStatus, packageNeedle string) {
@@ -840,50 +821,6 @@ func AssertDryRunNote(t *testing.T, status hostreqkit.ItemStatus, packageNeedle 
 		}
 	}
 	t.Fatalf("dry-run note should mention npm install and %q, got %v", packageNeedle, status.Notes)
-}
-
-// runApplyWithCommandEvidence runs an install flow and checks its state and
-// recorded command without repeating that harness in each tool package.
-func runApplyWithCommandEvidence(t *testing.T, configure func(), apply func() (hostreqkit.ItemStatus, error), commands func() []string, fragment string) {
-	t.Helper()
-	configure()
-	result, err := apply()
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertExecutionState(t, result, hostreqkit.ExecutionInstalled)
-	assertSingleCommandContaining(t, commands(), fragment)
-}
-
-// runBrewInstallFlow owns the common command recorder for package-specific
-// Homebrew tests. The lookup callback retains each handler's distinct binary
-// and version behavior.
-func runBrewInstallFlow(t *testing.T, lookPath func(string, int) (string, error), version string, apply func() (hostreqkit.ItemStatus, error), fragment string) {
-	t.Helper()
-	var commands []string
-	hostreqkit.LookPathFn = func(name string) (string, error) { return lookPath(name, len(commands)) }
-	hostreqkit.RunCommandFn = func(name string, args []string, opts hostreqkit.EnsureOptions) error {
-		commands = append(commands, name+" "+strings.Join(args, " "))
-		return nil
-	}
-	hostreqkit.CombinedOutputFn = func(string, ...string) ([]byte, error) {
-		return []byte(version + "\n"), nil
-	}
-	result, err := apply()
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertExecutionState(t, result, hostreqkit.ExecutionInstalled)
-	assertSingleCommandContaining(t, commands, fragment)
-}
-
-// assertSingleCommandContaining checks the command evidence retained by
-// package-specific install-flow tests.
-func assertSingleCommandContaining(t *testing.T, commands []string, fragment string) {
-	t.Helper()
-	if len(commands) != 1 || !strings.Contains(commands[0], fragment) {
-		t.Fatalf("expected %s command, got %v", fragment, commands)
-	}
 }
 
 // RunApplyShortCircuitCases exercises the shared terminal support-state

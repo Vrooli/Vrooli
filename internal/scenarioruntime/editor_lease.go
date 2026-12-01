@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/vrooli/vrooli/internal/sqliteutil"
 )
 
 // Editor lease statuses.
@@ -285,19 +287,19 @@ func scanEditorLease(row editorLeaseScanner) (EditorLease, error) {
 	}
 	_ = json.Unmarshal([]byte(claims), &lease.Claims)
 	var err error
-	if lease.CreatedAt, err = parseRequiredTime(createdAt); err != nil {
+	if lease.CreatedAt, err = sqliteutil.ParseRequiredTime(createdAt); err != nil {
 		return EditorLease{}, err
 	}
-	if lease.LastHeartbeatAt, err = parseRequiredTime(heartbeatAt); err != nil {
+	if lease.LastHeartbeatAt, err = sqliteutil.ParseRequiredTime(heartbeatAt); err != nil {
 		return EditorLease{}, err
 	}
-	if lease.HeartbeatDeadlineAt, err = parseRequiredTime(deadlineAt); err != nil {
+	if lease.HeartbeatDeadlineAt, err = sqliteutil.ParseRequiredTime(deadlineAt); err != nil {
 		return EditorLease{}, err
 	}
-	if lease.StoppedAt, err = parseOptionalTime(stoppedAt); err != nil {
+	if lease.StoppedAt, err = sqliteutil.ParseOptionalTime(stoppedAt); err != nil {
 		return EditorLease{}, err
 	}
-	if lease.Owner.RecordedAt, err = parseOptionalTime(ownerRecordedAt); err != nil {
+	if lease.Owner.RecordedAt, err = sqliteutil.ParseOptionalTime(ownerRecordedAt); err != nil {
 		return EditorLease{}, err
 	}
 	return lease, nil
@@ -437,7 +439,7 @@ FROM runtime_agent_session_reaps ORDER BY created_at DESC, reap_id DESC LIMIT ?`
 			&reap.MemoryBytes, &reap.SwapBytes, &reap.Tasks, &reap.Outcome, &reap.Error, &reap.Initiator, &createdAt); err != nil {
 			return nil, err
 		}
-		if reap.CreatedAt, err = parseRequiredTime(createdAt); err != nil {
+		if reap.CreatedAt, err = sqliteutil.ParseRequiredTime(createdAt); err != nil {
 			return nil, err
 		}
 		out = append(out, reap)

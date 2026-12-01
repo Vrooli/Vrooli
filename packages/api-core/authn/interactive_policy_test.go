@@ -33,6 +33,8 @@ func TestRequireOperationRefusalCarriesTheExactRequest(t *testing.T) {
 		{"swarm", "swarm-manager:write", "swarm.bookkeeping", "swarm-manager:backlog/execute/x", "swarm-bookkeeping"},
 		{"research launch", "research-desk:write", "research.launch", "research-desk:commission/new", "research-management"},
 		{"research control", "research-desk:write", "research.control", "research-desk:commission/old", "research-management"},
+		{"research wind-down", "research-desk:write", "research.wind_down", "research-desk:commission/old", "research-wind-down"},
+		{"research closeout", "research-desk:write", "research.closeout", "research-desk:commission/old", "research-closeout"},
 		{"exact session reap", "agent-session:reap", "agent-session.reap", "agent-session:reap/vrooli-agent-abc123.scope/proof/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "agent-session-reaping"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -80,6 +82,56 @@ func TestAgentSessionReapingTargetIsExactAndProofBound(t *testing.T) {
 	ctx := identity.WithPrincipal(context.Background(), identity.Principal{Kind: identity.ActorAgent, Subject: "run", Verified: true, Scopes: []string{"agent-session:reap"}, Grant: grant})
 	if _, err := RequireOperation(ctx, "agent-session:reap", "agent-session.reap", target); err != nil {
 		t.Fatalf("canonical evaluator refused exact proof-bound grant: %v", err)
+	}
+}
+
+func TestMathResearchWorkflowReconciliationTargetsExactDigests(t *testing.T) {
+	const policy = "math-research-workflow-reconciliation"
+	current, reviewed := strings.Repeat("a", 64), strings.Repeat("b", 64)
+	prefix := "agent-manager:declaration/math-research/prove/"
+	if err := ValidateInteractiveTarget(policy, prefix+current+"/"+reviewed); err != nil {
+		t.Fatalf("exact digest pair refused: %v", err)
+	}
+	for _, invalid := range []string{
+		"agent-manager:*", prefix + "*", prefix + current + "/*", prefix + current,
+		prefix + current + "/" + strings.ToUpper(reviewed),
+		"agent-manager:declaration/another-scenario/prove/" + current + "/" + reviewed,
+	} {
+		if err := ValidateInteractiveTarget(policy, invalid); err == nil {
+			t.Errorf("accepted invalid Math Research workflow target %q", invalid)
+		}
+	}
+}
+
+func TestResearchWindDownTargetIsOneExactCommission(t *testing.T) {
+	if err := ValidateInteractiveTarget("research-wind-down", "research-desk:commission/example-20261124"); err != nil {
+		t.Fatalf("exact commission target refused: %v", err)
+	}
+	for _, target := range []string{
+		"research-desk:*",
+		"research-desk:commission/*",
+		"research-desk:commission/one/other",
+		"research-desk:commission/has space",
+	} {
+		if err := ValidateInteractiveTarget("research-wind-down", target); err == nil {
+			t.Errorf("broad or malformed wind-down target accepted: %s", target)
+		}
+	}
+}
+
+func TestResearchCloseoutTargetIsOneExactCommission(t *testing.T) {
+	if err := ValidateInteractiveTarget("research-closeout", "research-desk:commission/example-20261124"); err != nil {
+		t.Fatalf("exact commission target refused: %v", err)
+	}
+	for _, target := range []string{
+		"research-desk:*",
+		"research-desk:commission/*",
+		"research-desk:commission/one/other",
+		"research-desk:commission/has space",
+	} {
+		if err := ValidateInteractiveTarget("research-closeout", target); err == nil {
+			t.Errorf("broad or malformed closeout target accepted: %s", target)
+		}
 	}
 }
 
@@ -191,7 +243,8 @@ func TestCatalogueIsConsistentAndReverseLookupMatches(t *testing.T) {
 // covers. It must list exactly the catalogue's policies and operations, so
 // neither a code-only policy nor a stale doc row can drift unnoticed.
 func TestAuthorizationDocPolicyTableMatchesCatalogue(t *testing.T) {
-	doc, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "concepts", "AUTHORIZATION.md"))
+	docPath := filepath.Join("..", "..", "..", "docs", "concepts", "AUTHORIZATION.md")
+	doc, err := os.ReadFile(docPath)
 	if err != nil {
 		t.Skipf("authorization doc is not reachable from this checkout: %v", err)
 	}
@@ -201,7 +254,7 @@ func TestAuthorizationDocPolicyTableMatchesCatalogue(t *testing.T) {
 		t.Fatal("the reviewed-policy table is missing from AUTHORIZATION.md")
 	}
 	token := regexp.MustCompile("`([a-z-]+)`")
-	operation := regexp.MustCompile("`([a-z][a-z-]*\\.[a-z][a-z-]*)`")
+	operation := regexp.MustCompile("`([a-z][a-z_-]*\\.[a-z][a-z_-]*)`")
 	documented := map[string][]string{}
 	for _, line := range lines[start+2:] {
 		if !strings.HasPrefix(line, "|") {
@@ -220,7 +273,7 @@ func TestAuthorizationDocPolicyTableMatchesCatalogue(t *testing.T) {
 		policy, _ := InteractivePolicy(name)
 		got, ok := documented[name]
 		if !ok {
-			t.Errorf("policy %s is in the catalogue but not in AUTHORIZATION.md", name)
+			t.Errorf("policy %s is in the catalogue but not in AUTHORIZATION.md at %s", name, docPath)
 			continue
 		}
 		slices.Sort(got)

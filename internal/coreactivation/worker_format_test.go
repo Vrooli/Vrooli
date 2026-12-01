@@ -26,7 +26,7 @@ func workerManifest(t *testing.T, name string, write stateformat.Version, reads 
 }
 
 // A watchdog published before the last compatible install can carry a different
-// legacy whole-source identity while speaking the same formats. The versioned
+// legacy identity digest while speaking the same formats. The versioned
 // manifests decide, so the worker is accepted.
 func TestWorkerFormatAgreementAcceptsACompatibleStaleWatchdog(t *testing.T) {
 	agrees, err := workerFormatAgreement(workerManifest(t, "registry", 1, []stateformat.Version{1}), workerManifest(t, "registry", 1, []stateformat.Version{1}), true)

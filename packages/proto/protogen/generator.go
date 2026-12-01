@@ -1054,10 +1054,24 @@ func (g *Generator) acquireFileLock(ctx context.Context) (func(), error) {
 // outside a Generator run and undo the change before releasing it. It waits
 // until ctx ends.
 func LockGeneration(ctx context.Context, logger io.Writer) (func(), error) {
+	home, err := platform.HomeDir()
+	if err != nil {
+		return nil, fmt.Errorf("resolve operator home: %w", err)
+	}
+	return LockGenerationForHome(ctx, home, logger)
+}
+
+// LockGenerationForHome takes the generation lock for an explicitly selected
+// runtime home, including consumers that need a stable compatibility view.
+func LockGenerationForHome(ctx context.Context, home string, logger io.Writer) (func(), error) {
 	if logger == nil {
 		logger = io.Discard
 	}
-	return acquireGenerationLockFile(ctx, "", 25*time.Millisecond, logger)
+	path, err := platform.ResolveHomePath(home, filepath.Join(".vrooli", "locks", "proto-generation.lock"))
+	if err != nil {
+		return nil, fmt.Errorf("resolve generation lock: %w", err)
+	}
+	return acquireGenerationLockFile(ctx, path, 25*time.Millisecond, logger)
 }
 
 func acquireGenerationLockFile(ctx context.Context, path string, poll time.Duration, logger io.Writer) (func(), error) {

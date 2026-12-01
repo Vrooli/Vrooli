@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -16,7 +17,47 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/vrooli/vrooli/internal/recovery"
 	apiHandlers "github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/handlers"
+	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/persistence"
 )
+
+func TestHealthResultStatusMigrationPreservesHistoryAndViews(t *testing.T) {
+	for _, legacy := range []string{"'undetermined'", "'not-applicable', 'undetermined'"} {
+		t.Run(legacy, func(t *testing.T) {
+			db, err := sql.Open("sqlite", ":memory:")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			db.SetMaxOpenConns(1)
+			exec := func(query string) {
+				t.Helper()
+				if _, err := db.Exec(query); err != nil {
+					t.Fatal(err)
+				}
+			}
+			exec(strings.Replace(persistence.Schema(), ", "+legacy, "", 1))
+			exec(`INSERT INTO health_results (id, check_id, status, message)
+				VALUES (5, 'existing', 'ok', 'kept'), (99, 'pruned', 'warning', 'gone');
+				DELETE FROM health_results WHERE id = 99;
+				DROP VIEW latest_health_results;
+				CREATE VIEW latest_health_results AS SELECT * FROM health_results_legacy;`)
+			if err := initializeSchema(db); err != nil {
+				t.Fatal(err)
+			}
+			exec(`INSERT INTO health_results (check_id, status, message) VALUES ('coverage', 'undetermined', 'unavailable')`)
+			if err := initializeSchema(db); err != nil {
+				t.Fatalf("repeat initialization: %v", err)
+			}
+			var count, maxID int
+			if err := db.QueryRow("SELECT COUNT(*), MAX(id) FROM latest_health_results").Scan(&count, &maxID); err != nil || count != 2 || maxID != 100 {
+				t.Fatalf("latest result view count=%d maxID=%d err=%v", count, maxID, err)
+			}
+			if err := db.QueryRow("SELECT total_checks FROM health_summary").Scan(&count); err != nil || count != 2 {
+				t.Fatalf("health summary count=%d err=%v", count, err)
+			}
+		})
+	}
+}
 
 func TestUnavailableCodingAgentLedgerDoesNotRemoveMechanicalRecoveryRequester(t *testing.T) {
 	t.Setenv("VROOLI_STORAGE_ROOT", t.TempDir())

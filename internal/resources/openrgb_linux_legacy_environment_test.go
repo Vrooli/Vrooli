@@ -37,6 +37,7 @@ func TestOpenRGBConstructorEnvironmentPreservesLegacyLinuxAndNativeIsolation(t *
 		t.Fatal("unknown platform admitted")
 	}
 }
+
 func TestOpenRGBLinuxLegacyEndpointPreservesAllOtherLaunchGuards(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("old qualified profile is Linux")

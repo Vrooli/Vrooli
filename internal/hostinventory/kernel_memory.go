@@ -24,12 +24,16 @@ type KernelMemoryReport struct {
 // stacks. Output contains symbol names only; the sampler never requests raw
 // allocation addresses or accepts caller-supplied arguments.
 type KernelMemoryStackReport struct {
-	CapturedAt      time.Time `json:"captured_at"`
-	WindowSeconds   int       `json:"window_seconds"`
-	SampleEvery     int       `json:"sample_every"`
-	StackLimit      int       `json:"stack_limit"`
-	Output          string    `json:"output"`
-	OutputTruncated bool      `json:"output_truncated,omitempty"`
+	CapturedAt    time.Time `json:"captured_at"`
+	WindowSeconds int       `json:"window_seconds"`
+	SampleEvery   int       `json:"sample_every"`
+	StackLimit    int       `json:"stack_limit"`
+	// SortBy names the ranking the sampler used: "size" ranks by bytes held,
+	// "count" ranks by outstanding allocation count. A small-object leak is
+	// invisible in a size ranking, so the caller must be able to ask for count.
+	SortBy          string `json:"sort_by,omitempty"`
+	Output          string `json:"output"`
+	OutputTruncated bool   `json:"output_truncated,omitempty"`
 }
 
 type SlabCache struct {

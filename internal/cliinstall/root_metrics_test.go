@@ -14,17 +14,17 @@ func TestDirectRootInstallRecordsEnrollmentReadFailure(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("SUDO_USER", "")
 	bin := filepath.Join(home, ".vrooli", "bin")
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	store, err := coreactivation.NewStore(home)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(store.Directory(), 0700); err != nil {
+	if err := os.MkdirAll(store.Directory(), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(store.Directory(), "enrollment.json"), []byte("invalid"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(store.Directory(), "enrollment.json"), []byte("invalid"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := AtomicInstall("missing", filepath.Join(bin, "vrooli")); err == nil {
@@ -56,7 +56,7 @@ func TestDirectRootInstallRecordsFailureWithoutChangingOutcome(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("SUDO_USER", "")
 	bin := filepath.Join(home, ".vrooli", "bin")
-	if err := os.MkdirAll(bin, 0700); err != nil {
+	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := AtomicInstall(filepath.Join(t.TempDir(), "missing"), filepath.Join(bin, "vrooli")); err == nil {

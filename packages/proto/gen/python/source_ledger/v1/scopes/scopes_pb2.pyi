@@ -1,3 +1,6 @@
+import datetime
+
+from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
@@ -97,14 +100,30 @@ class GetPolicyRequest(_message.Message):
     def __init__(self, scope: _Optional[str] = ...) -> None: ...
 
 class GetPolicyResponse(_message.Message):
-    __slots__ = ("effective", "defaults", "liveness")
+    __slots__ = ("effective", "defaults", "liveness", "enrichment")
     EFFECTIVE_FIELD_NUMBER: _ClassVar[int]
     DEFAULTS_FIELD_NUMBER: _ClassVar[int]
     LIVENESS_FIELD_NUMBER: _ClassVar[int]
+    ENRICHMENT_FIELD_NUMBER: _ClassVar[int]
     effective: PolicySnapshot
     defaults: PolicySnapshot
     liveness: CompactionLiveness
-    def __init__(self, effective: _Optional[_Union[PolicySnapshot, _Mapping]] = ..., defaults: _Optional[_Union[PolicySnapshot, _Mapping]] = ..., liveness: _Optional[_Union[CompactionLiveness, _Mapping]] = ...) -> None: ...
+    enrichment: EnrichmentLiveness
+    def __init__(self, effective: _Optional[_Union[PolicySnapshot, _Mapping]] = ..., defaults: _Optional[_Union[PolicySnapshot, _Mapping]] = ..., liveness: _Optional[_Union[CompactionLiveness, _Mapping]] = ..., enrichment: _Optional[_Union[EnrichmentLiveness, _Mapping]] = ...) -> None: ...
+
+class EnrichmentLiveness(_message.Message):
+    __slots__ = ("pending_embeddings", "pending_classifications", "oldest_pending_entry_at", "deferred_embeddings", "deferred_classifications")
+    PENDING_EMBEDDINGS_FIELD_NUMBER: _ClassVar[int]
+    PENDING_CLASSIFICATIONS_FIELD_NUMBER: _ClassVar[int]
+    OLDEST_PENDING_ENTRY_AT_FIELD_NUMBER: _ClassVar[int]
+    DEFERRED_EMBEDDINGS_FIELD_NUMBER: _ClassVar[int]
+    DEFERRED_CLASSIFICATIONS_FIELD_NUMBER: _ClassVar[int]
+    pending_embeddings: int
+    pending_classifications: int
+    oldest_pending_entry_at: str
+    deferred_embeddings: int
+    deferred_classifications: int
+    def __init__(self, pending_embeddings: _Optional[int] = ..., pending_classifications: _Optional[int] = ..., oldest_pending_entry_at: _Optional[str] = ..., deferred_embeddings: _Optional[int] = ..., deferred_classifications: _Optional[int] = ...) -> None: ...
 
 class CompactionLiveness(_message.Message):
     __slots__ = ("unsummarized_leaf_count", "oldest_unsummarized_leaf_at", "last_summary_at")
@@ -157,3 +176,73 @@ class ResetPolicyResponse(_message.Message):
     defaults: PolicySnapshot
     liveness: CompactionLiveness
     def __init__(self, effective: _Optional[_Union[PolicySnapshot, _Mapping]] = ..., defaults: _Optional[_Union[PolicySnapshot, _Mapping]] = ..., liveness: _Optional[_Union[CompactionLiveness, _Mapping]] = ...) -> None: ...
+
+class CorpusGrant(_message.Message):
+    __slots__ = ("principal_kind", "subject", "permissions", "expires_at", "provider", "issuer", "realm")
+    PRINCIPAL_KIND_FIELD_NUMBER: _ClassVar[int]
+    SUBJECT_FIELD_NUMBER: _ClassVar[int]
+    PERMISSIONS_FIELD_NUMBER: _ClassVar[int]
+    EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_FIELD_NUMBER: _ClassVar[int]
+    ISSUER_FIELD_NUMBER: _ClassVar[int]
+    REALM_FIELD_NUMBER: _ClassVar[int]
+    principal_kind: str
+    subject: str
+    permissions: _containers.RepeatedScalarFieldContainer[str]
+    expires_at: _timestamp_pb2.Timestamp
+    provider: str
+    issuer: str
+    realm: str
+    def __init__(self, principal_kind: _Optional[str] = ..., subject: _Optional[str] = ..., permissions: _Optional[_Iterable[str]] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., provider: _Optional[str] = ..., issuer: _Optional[str] = ..., realm: _Optional[str] = ...) -> None: ...
+
+class CorpusAccessPolicy(_message.Message):
+    __slots__ = ("mode", "tenant", "owner", "valid_until", "grants", "owner_provider", "owner_issuer", "owner_realm")
+    MODE_FIELD_NUMBER: _ClassVar[int]
+    TENANT_FIELD_NUMBER: _ClassVar[int]
+    OWNER_FIELD_NUMBER: _ClassVar[int]
+    VALID_UNTIL_FIELD_NUMBER: _ClassVar[int]
+    GRANTS_FIELD_NUMBER: _ClassVar[int]
+    OWNER_PROVIDER_FIELD_NUMBER: _ClassVar[int]
+    OWNER_ISSUER_FIELD_NUMBER: _ClassVar[int]
+    OWNER_REALM_FIELD_NUMBER: _ClassVar[int]
+    mode: str
+    tenant: str
+    owner: str
+    valid_until: _timestamp_pb2.Timestamp
+    grants: _containers.RepeatedCompositeFieldContainer[CorpusGrant]
+    owner_provider: str
+    owner_issuer: str
+    owner_realm: str
+    def __init__(self, mode: _Optional[str] = ..., tenant: _Optional[str] = ..., owner: _Optional[str] = ..., valid_until: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., grants: _Optional[_Iterable[_Union[CorpusGrant, _Mapping]]] = ..., owner_provider: _Optional[str] = ..., owner_issuer: _Optional[str] = ..., owner_realm: _Optional[str] = ...) -> None: ...
+
+class GetCorpusAccessRequest(_message.Message):
+    __slots__ = ("scope",)
+    SCOPE_FIELD_NUMBER: _ClassVar[int]
+    scope: str
+    def __init__(self, scope: _Optional[str] = ...) -> None: ...
+
+class GetCorpusAccessResponse(_message.Message):
+    __slots__ = ("policy", "revision")
+    POLICY_FIELD_NUMBER: _ClassVar[int]
+    REVISION_FIELD_NUMBER: _ClassVar[int]
+    policy: CorpusAccessPolicy
+    revision: int
+    def __init__(self, policy: _Optional[_Union[CorpusAccessPolicy, _Mapping]] = ..., revision: _Optional[int] = ...) -> None: ...
+
+class ReplaceCorpusAccessRequest(_message.Message):
+    __slots__ = ("scope", "policy", "expected_revision", "reason")
+    SCOPE_FIELD_NUMBER: _ClassVar[int]
+    POLICY_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_REVISION_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    scope: str
+    policy: CorpusAccessPolicy
+    expected_revision: int
+    reason: str
+    def __init__(self, scope: _Optional[str] = ..., policy: _Optional[_Union[CorpusAccessPolicy, _Mapping]] = ..., expected_revision: _Optional[int] = ..., reason: _Optional[str] = ...) -> None: ...
+
+class ReplaceCorpusAccessResponse(_message.Message):
+    __slots__ = ("revision",)
+    REVISION_FIELD_NUMBER: _ClassVar[int]
+    revision: int
+    def __init__(self, revision: _Optional[int] = ...) -> None: ...

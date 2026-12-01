@@ -44,6 +44,10 @@ func ResolveSafeguard(root, name, platform string) (hostreqspec.ResolvedRequirem
 	if name == "" {
 		return hostreqspec.ResolvedRequirement{}, fmt.Errorf("safeguard name is required")
 	}
+	platform, err := resolvePlatform(platform)
+	if err != nil {
+		return hostreqspec.ResolvedRequirement{}, err
+	}
 	catalog, err := loadRequirementCatalog()
 	if err != nil {
 		return hostreqspec.ResolvedRequirement{}, err
@@ -55,7 +59,6 @@ func ResolveSafeguard(root, name, platform string) (hostreqspec.ResolvedRequirem
 	if err != nil {
 		return hostreqspec.ResolvedRequirement{}, err
 	}
-	platform = hostreqspec.NormalizePlatform(platform)
 	state := resolverState{
 		root:          root,
 		platform:      platform,
@@ -77,6 +80,10 @@ func ResolveSafeguard(root, name, platform string) (hostreqspec.ResolvedRequirem
 }
 
 func Resolve(root, home string, opts ResolveOptions) (Resolution, error) {
+	platform, err := resolvePlatform(opts.Platform)
+	if err != nil {
+		return Resolution{}, err
+	}
 	rootManifestPath := filepath.Join(root, repocontractmeta.ProjectConfigDir, "service.json")
 	rootManifest, err := scenario.ReadService(rootManifestPath)
 	if err != nil {
@@ -85,11 +92,6 @@ func Resolve(root, home string, opts ResolveOptions) (Resolution, error) {
 	operatorState, err := LoadOperatorState(root)
 	if err != nil {
 		return Resolution{}, err
-	}
-
-	platform := hostreqspec.NormalizePlatform(opts.Platform)
-	if platform == "" {
-		platform = hostreqspec.CurrentPlatform()
 	}
 
 	catalog, err := loadRequirementCatalog()
@@ -136,6 +138,19 @@ func Resolve(root, home string, opts ResolveOptions) (Resolution, error) {
 		Tools:      sortedRequirements(state.tools),
 		Safeguards: sortedRequirements(state.safeguards),
 	}, nil
+}
+
+func resolvePlatform(value string) (string, error) {
+	platform := hostreqspec.NormalizePlatform(value)
+	if platform == "" {
+		platform = hostreqspec.CurrentPlatform()
+	}
+	switch platform {
+	case string(hostreqspec.PlatformLinux), string(hostreqspec.PlatformMacOS), string(hostreqspec.PlatformWindows):
+		return platform, nil
+	default:
+		return "", fmt.Errorf("unsupported host requirements platform %q; supported platforms are linux, macos, and windows", value)
+	}
 }
 
 // ResolveHostRequirements is the read-only control-plane accessor for callers

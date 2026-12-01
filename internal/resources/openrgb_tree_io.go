@@ -33,6 +33,7 @@ func openRGBPrivateTreeIO() openRGBTreeIO {
 		return errors.Join(write(f), f.Close())
 	}}
 }
+
 func openRGBSealedTreeIO() openRGBTreeIO {
 	return openRGBTreeIO{mkdir: openRGBMakeStageDirectory, write: openRGBWriteStageFile}
 }

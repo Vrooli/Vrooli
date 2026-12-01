@@ -40,7 +40,9 @@ import (
 	"github.com/vrooli/vrooli/internal/recovery"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	"github.com/vrooli/vrooli/packages/credential-authority-go/eventpublishing"
+	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/elevation"
 	apiHandlers "github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/handlers"
+	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/hostmaintenance"
 	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/incidents"
 	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/middleware"
 	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/remediation"
@@ -296,10 +298,28 @@ func run() error {
 	h.SetCodingAgentRecoveryInitialization(codingAgentErr)
 	close(incidentReporterReady)
 	log.Printf("startup stage=handlers-created")
-	h.SetIncidentEventPublisher(incidents.NewEventBusPublisherResolver(func(ctx context.Context) (string, error) {
+	publisher := incidents.NewEventBusPublisherResolver(func(ctx context.Context) (string, error) {
 		return discovery.ResolveScenarioURLDefault(ctx, "vrooli-events")
-	}))
+	})
+	h.SetIncidentEventPublisher(publisher)
 	log.Printf("startup stage=event-publisher-resolved")
+	// The kernel-slab check is registered before handlers exist, so attach the
+	// decision service here and give it the same events publisher the incident
+	// decisions use. Its actions stay empty: a reboot is never scripted.
+	if maintenance := h.HostMaintenanceService(); maintenance != nil {
+		if decisionPublisher, ok := publisher.(hostmaintenance.Publisher); ok {
+			maintenance.SetPublisher(decisionPublisher)
+		}
+		maintenance.SetRebooter(elevation.NewHostRebooter())
+		maintenance.SetExecutionPolicy(func(ctx context.Context) (bool, string, string) {
+			if !configMgr.IsAutoHealEnabled(hostmaintenance.CheckID) {
+				return false, hostmaintenance.ExecutionDisabled, "auto-heal is disabled for " + hostmaintenance.CheckID
+			}
+			return elevation.HostRebootAvailability(ctx)
+		})
+		attached := hostmaintenance.Attach(registry, maintenance)
+		log.Printf("startup stage=host-maintenance-configured execution=coordinated attached=%t", attached)
+	}
 	if verifier, verifierErr := remediation.NewNotificationHubAskVerifierResolver(func(ctx context.Context) (string, error) {
 		return discovery.ResolveScenarioURLDefault(ctx, "notification-hub")
 	}, remediation.NewAskReaderTokens()); verifierErr == nil {
@@ -661,6 +681,7 @@ func loggingMiddleware(next http.Handler) http.Handler {
 func initializeSchema(db interface {
 	database.SchemaExecer
 	database.SchemaQuerier
+	BeginTx(context.Context, *sql.TxOptions) (*sql.Tx, error)
 },
 ) error {
 	if err := database.EnsureSchemas(context.Background(), db, database.SchemaProviderFunc(persistence.Schema)); err != nil {
@@ -679,59 +700,50 @@ func initializeSchema(db interface {
 	return nil
 }
 
-// migrateHealthResultStatusContract upgrades the original three-value health
-// status constraint so platform-boundary observations can be persisted as
-// not-applicable. SQLite cannot alter a CHECK constraint in place, so this is
-// a transactional table rebuild that preserves every observation and index.
+// migrateHealthResultStatusContract upgrades older health status constraints.
+// SQLite requires a table rebuild. Drop the dependent views before renaming so
+// SQLite does not rewrite them to reference the temporary table.
 func migrateHealthResultStatusContract(db interface {
-	database.SchemaExecer
-	database.SchemaQuerier
-},
-) error {
-	var createSQL string
-	rows, err := db.QueryContext(context.Background(), `SELECT sql FROM sqlite_master WHERE type='table' AND name='health_results'`)
+	BeginTx(context.Context, *sql.TxOptions) (*sql.Tx, error)
+}) error {
+	ctx := context.Background()
+	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	if rows.Next() {
-		if err := rows.Scan(&createSQL); err != nil {
-			rows.Close()
+	defer tx.Rollback()
+
+	var ddl string
+	err = tx.QueryRowContext(ctx, `SELECT sql FROM sqlite_schema WHERE type='table' AND name='health_results'`).Scan(&ddl)
+	if err != nil {
+		return err
+	}
+	if strings.Contains(ddl, "'undetermined'") {
+		return nil
+	}
+
+	for _, statement := range []string{
+		"DROP VIEW IF EXISTS health_summary",
+		"DROP VIEW IF EXISTS latest_health_results",
+		"ALTER TABLE health_results RENAME TO health_results_legacy",
+		"DROP INDEX IF EXISTS idx_health_results_check_id_created",
+		"DROP INDEX IF EXISTS idx_health_results_created_at",
+		persistence.Schema(),
+		`INSERT INTO health_results (id, check_id, status, message, details, duration_ms, created_at)
+		 SELECT id, check_id, status, message, details, duration_ms, created_at FROM health_results_legacy`,
+		`INSERT INTO sqlite_sequence (name, seq)
+		 SELECT 'health_results', seq FROM sqlite_sequence WHERE name = 'health_results_legacy'
+		 AND NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'health_results')`,
+		`UPDATE sqlite_sequence SET seq = MAX(seq, COALESCE(
+			(SELECT seq FROM sqlite_sequence WHERE name = 'health_results_legacy'), 0))
+		 WHERE name = 'health_results'`,
+		"DROP TABLE health_results_legacy",
+	} {
+		if _, err := tx.ExecContext(ctx, statement); err != nil {
 			return err
 		}
 	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return err
-	}
-	rows.Close()
-	if createSQL == "" {
-		return nil
-	}
-	if strings.Contains(strings.ToLower(createSQL), "not-applicable") {
-		return nil
-	}
-	_, err = db.ExecContext(context.Background(), `
-BEGIN;
-ALTER TABLE health_results RENAME TO health_results_legacy;
-CREATE TABLE health_results (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    check_id TEXT NOT NULL,
-    status TEXT NOT NULL CHECK (status IN ('ok', 'warning', 'critical', 'not-applicable')),
-    message TEXT NOT NULL,
-    details TEXT NOT NULL DEFAULT '{}',
-    duration_ms INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-);
-INSERT INTO health_results (id, check_id, status, message, details, duration_ms, created_at)
-SELECT id, check_id, status, message, details, duration_ms, created_at FROM health_results_legacy;
-DROP TABLE health_results_legacy;
-CREATE INDEX IF NOT EXISTS idx_health_results_check_id_created ON health_results (check_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_health_results_created_at ON health_results (created_at DESC);
-COMMIT;`)
-	if err != nil {
-		_, _ = db.ExecContext(context.Background(), "ROLLBACK")
-	}
-	return err
+	return tx.Commit()
 }
 
 // migrateActionLogsAddTimedOut adds the timed_out column to action_logs for

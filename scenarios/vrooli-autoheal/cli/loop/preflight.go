@@ -53,13 +53,24 @@ func (r PreflightResult) Failed() []string {
 	return names
 }
 
-// FailureClass is the class of the first failed check that carries one, or
-// "preflight" when the failure is not a CLI invocation's.
+// FailureClass reports timeout only when every failed check timed out.
 func (r PreflightResult) FailureClass() string {
+	var timeout, unclassified bool
 	for _, check := range r.Checks {
-		if check.Status == CheckFailed && check.Class != "" {
+		if check.Status != CheckFailed {
+			continue
+		}
+		switch check.Class {
+		case cliinvoke.Timeout.String():
+			timeout = true
+		case "":
+			unclassified = true
+		default:
 			return check.Class
 		}
+	}
+	if timeout && !unclassified {
+		return cliinvoke.Timeout.String()
 	}
 	return "preflight"
 }

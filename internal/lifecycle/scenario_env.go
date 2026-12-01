@@ -3,6 +3,8 @@ package lifecycle
 import (
 	"slices"
 	"strings"
+
+	"github.com/vrooli/vrooli/internal/buildinfo"
 )
 
 // Scenario process environment boundary.
@@ -85,11 +87,11 @@ func init() {
 		// environments redirect them, and the scenario must follow the same
 		// redirection as the control plane that started it.
 		{
-			"VROOLI_ROOT", "VROOLI_SOURCE_ROOT", "VROOLI_HOME", "VROOLI_BIN", "VROOLI_DATA", "VROOLI_DATA_ROOT",
+			buildinfo.SourceRootFallbackEnvVar, buildinfo.SourceRootEnvVar, "VROOLI_HOME", "VROOLI_BIN", "VROOLI_DATA", "VROOLI_DATA_ROOT",
 			"VROOLI_STATE_ROOT", "VROOLI_CONFIG_ROOT", "VROOLI_CACHE_ROOT", "VROOLI_LOGS_ROOT", "VROOLI_STORAGE_ROOT",
 			"VROOLI_STORAGE_PLATFORM", "VROOLI_RESOURCE_STORAGE_ROOT", "VROOLI_RESOURCE_ARTIFACT_DIR",
 			"VROOLI_RCL_ARTIFACT_ROOT", "VROOLI_PROTO_ARTIFACT_ROOT", "VROOLI_CLI_ARTIFACT_MODE", "VROOLI_SANDBOX_ID", "VROOLI_SANDBOX_MERGED",
-			"VROOLI_SANDBOX_SCOPE", "VROOLI_HOST_LIFECYCLE_BASE", "VROOLI_API_PORT",
+			"VROOLI_SANDBOX_SCOPE", "VROOLI_HOST_LIFECYCLE_BASE", "VROOLI_HOST_LIFECYCLE_SOCKET", "VROOLI_API_PORT",
 		},
 	}
 	for _, group := range groups {

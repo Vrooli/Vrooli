@@ -8,6 +8,10 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/device-contr
 // Local user-session helper protocol. Grants travel only in authenticated
 // transport metadata; references and this service do not confer authority.
 service DesktopHelperService {
+ // Select only the currently focused writable caret, using a text-only grant.
+ rpc SelectFocusedInsertion(SelectFocusedInsertionRequest) returns (FocusedInsertionTarget);
+ // Insert one exact transcript only after the owner signs its approval.
+ rpc InsertFocusedText(InsertFocusedTextRequest) returns (InsertFocusedTextResponse);
  rpc CaptureCompanionActivation(CompanionActivationRequest) returns (ActivationReference);
  rpc CaptureActivation(StopRequest) returns (ActivationReference);
  rpc ReadActivation(ReadActivationRequest) returns (ActivationReference);
@@ -85,6 +89,19 @@ message Lease {
  google.protobuf.Timestamp expires_at = 5;
  bool control = 6;
 }
+message SelectFocusedInsertionRequest { Lease lease = 1; }
+message FocusedInsertionTarget {
+ string selection_id = 1;
+ string application = 2;
+ string field = 3;
+ google.protobuf.Timestamp expires_at = 4;
+}
+message InsertFocusedTextRequest {
+ Lease lease = 1;
+ string selection_id = 2;
+ string text = 3;
+}
+message InsertFocusedTextResponse {}
 message OpenRequest { Lease lease = 1; uint64 expected_epoch = 2; bool takeover = 3; }
 message OpenResponse { Lease lease = 1; }
 message PointerAction {

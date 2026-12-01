@@ -79,6 +79,7 @@ func (c openRGBNativeCapsule) validate() error {
 	}
 	return nil
 }
+
 func (m openRGBNativeMaterial) digest() string {
 	// The claim binds the native root and is unavailable before dispatch. It is
 	// authenticated after lookup and independently recomputed by durable Claim.
@@ -89,6 +90,7 @@ func (m openRGBNativeMaterial) digest() string {
 	}
 	return fmt.Sprintf("%x", sha256.Sum256(b))
 }
+
 func (m openRGBNativeMaterial) validate(c openRGBNativeCapsule) error {
 	if err := c.validate(); err != nil {
 		return err
@@ -123,6 +125,7 @@ func (m openRGBNativeMaterial) validate(c openRGBNativeCapsule) error {
 	}
 	return nil
 }
+
 func nativeCapsulePathWithin(root, p string) bool {
 	rel, err := filepath.Rel(root, p)
 	return err == nil && (rel == "." || rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))

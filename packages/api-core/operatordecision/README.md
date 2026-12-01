@@ -15,6 +15,17 @@ that carries out the answer (`PacketPathProblem` states the rule); it returns in
 the resolution is verified. Further page parts: `Proportion`, `Command`, `Recurrence`, `Matrix`
 (`page_parts.go`).
 
+## Answers after the deadline
+
+An ask that reaches its deadline unanswered expires, and the `expired` resolution is published. By
+default the operator can still answer it once: the answer arrives as a second resolution, state
+`answered` with `Late` set. A defaulted ask likewise takes one late answer that supersedes the
+default. An effect that acted on the expiry (released a hold, recorded a refusal) must either apply the
+late answer properly or declare `Facts.AnswerWindow = AnswerWindowDeadline`: the Hub then refuses a
+late answer on an expired ask and tells the operator the requester closed it at its deadline. Declare
+it whenever the decision is authority that ends at the deadline (a payment hold, a deletion grant, a
+time-bounded mode, a host action) or the effect would drop a late answer the operator believes counted.
+
 ## Resolutions are confirmed with the Hub
 
 The webhook body is a claim, not evidence. vrooli-events signs what it delivers, but it accepts an
@@ -43,6 +54,7 @@ scenario raised, never one a forger chose. A context request is confirmed the sa
 | Hub confirms | effect runs | counted `Verified` |
 | Ask is another scenario's (body `source`) | 200 `ignored` | no read; every scenario sees every resolution |
 | Hub holds no such ask, still has it open, or disagrees with the body | 409 | refused, logged, counted by reason; the bus redelivers and dead-letters it where an operator can retry it |
+| Body is the expired or defaulted resolution a late answer has since replaced | 200 `ignored` | not refused and not reported; the answered resolution follows it (`ReasonSuperseded`) |
 | Hub or authenticator cannot be read | 503 | counted `Unavailable`; the bus redelivers (5 attempts, 1 s to 16 s apart, then dead letter), so a real approval is delayed, never lost; `POST /api/v1/subscriptions/{id}/deliveries/retry` requeues a dead letter |
 | Scenario has no ask-reader credential yet | effect runs on the body | counted `UnverifiedApplied` and logged on every resolution with the operator's command |
 

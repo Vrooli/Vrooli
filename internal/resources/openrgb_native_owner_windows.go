@@ -3,8 +3,9 @@
 package resources
 
 import (
-	platform "github.com/vrooli/platform-go"
 	"os"
+
+	platform "github.com/vrooli/platform-go"
 )
 
 func openRGBNativeOperatorPrincipal() (string, error) {

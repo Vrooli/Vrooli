@@ -212,6 +212,23 @@ func TestWaitForAPIHealthy(t *testing.T) {
 	}
 }
 
+func TestStartupWaitBoundsSlowCLIDiscovery(t *testing.T) {
+	isolatedHome(t)
+	config := testConfig(t)
+	config.StartupTimeout = 100 * time.Millisecond
+	config.VrooliCmdPath = fakeVrooli(t, "exec sleep 10")
+
+	started := time.Now()
+	err := waitForAPIHealthy(context.Background(), config, "")
+	var failure *healError
+	if !errors.As(err, &failure) || failure.Class != cliinvoke.Lifecycle {
+		t.Fatalf("wait returned %v, want a healable lifecycle failure", err)
+	}
+	if elapsed := time.Since(started); elapsed > 2*time.Second {
+		t.Fatalf("startup deadline did not bound CLI discovery: %v", elapsed)
+	}
+}
+
 // errNotHealthy marks the table rows that expect the healable deadline error.
 var errNotHealthy = errors.New("not healthy")
 

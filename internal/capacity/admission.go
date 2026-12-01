@@ -88,9 +88,28 @@ type AdmitStore interface {
 // tests; nil values resolve production defaults.
 type AdmitOptions struct {
 	// NoReclaim makes this startup a required admission from already-free capacity.
-	NoReclaim    bool
-	Root         string
-	ResourceName string
+	NoReclaim bool
+	// PreferredBytesOverride replaces the manifest's preferred/floor rung for
+	// an owner-controlled model reservation. It is valid only with NoReclaim;
+	// the manifest remains the source of priority and idle policy.
+	PreferredBytesOverride int64
+	// AdmissionBytesOverride is the incremental strict-admission amount when
+	// PreferredBytesOverride is the final owner claim amount. Current residency
+	// is already included in host usage, so only the new target needs free bytes.
+	AdmissionBytesOverride int64
+	// ObservedResidentBytes requests an accounting correction for an already
+	// resident owner. The broker requires a fresh, complete GPU process snapshot
+	// attributed to this exact resource and verifies the observed bytes cover the
+	// final claim before it changes the ledger. It never admits a new placement.
+	ObservedResidentBytes int64
+	// ReuseClaimID lets strict lifecycle startup reuse one exact active claim
+	// already admitted by the resource owner. It does not alter the claim amount.
+	ReuseClaimID string
+	// MinimumClaimBytes prevents lifecycle reuse if the owner-admitted claim was
+	// reduced after the resource's reservation was confirmed.
+	MinimumClaimBytes int64
+	Root              string
+	ResourceName      string
 	// EnforceEnv overrides the VROOLI_CAPACITY_ENFORCE read (tests).
 	EnforceEnv string
 	Source     CapacitySource
@@ -111,12 +130,21 @@ type AdmitOptions struct {
 // AdmissionResult reports what admission did. Skipped=true means no claim was
 // recorded (no profile, or enforcement disabled).
 type AdmissionResult struct {
-	Skipped bool          `json:"skipped"`
-	Reason  string        `json:"reason,omitempty"`
-	Enforce string        `json:"enforce,omitempty"`
-	Verdict Verdict       `json:"verdict,omitempty"`
-	ClaimID string        `json:"claim_id,omitempty"`
-	ttl     time.Duration // Same manifest snapshot as the admitted request.
+	Skipped      bool          `json:"skipped"`
+	ClaimCreated bool          `json:"claim_created,omitempty"`
+	Reason       string        `json:"reason,omitempty"`
+	Enforce      string        `json:"enforce,omitempty"`
+	Verdict      Verdict       `json:"verdict,omitempty"`
+	ClaimID      string        `json:"claim_id,omitempty"`
+	ClaimBytes   int64         `json:"claim_bytes,omitempty"`
+	ttl          time.Duration // Same manifest snapshot as the admitted request.
+}
+
+// NoReclaimRefusal identifies a denied placement before lifecycle execution.
+type NoReclaimRefusal struct{ Verdict Verdict }
+
+func (e *NoReclaimRefusal) Error() string {
+	return "no-reclaim admission refused: " + e.Verdict.Reason
 }
 
 // AdmitResource derives the lifecycle request from the resource manifest.
@@ -126,6 +154,21 @@ type AdmissionResult struct {
 //
 //nolint:gocyclo // admission evaluates resource identity, budget, lease, and contention outcomes explicitly.
 func AdmitResource(ctx context.Context, opts AdmitOptions) (AdmissionResult, error) {
+	if opts.PreferredBytesOverride < 0 || opts.AdmissionBytesOverride < 0 || opts.ObservedResidentBytes < 0 {
+		return AdmissionResult{}, fmt.Errorf("preferred-byte override must be positive when set")
+	}
+	if opts.AdmissionBytesOverride > 0 && (!opts.NoReclaim || opts.PreferredBytesOverride <= 0) {
+		return AdmissionResult{}, fmt.Errorf("incremental admission override requires a strict final-claim override")
+	}
+	if opts.ObservedResidentBytes > 0 && (!opts.NoReclaim || opts.PreferredBytesOverride <= 0 || opts.AdmissionBytesOverride != 0) {
+		return AdmissionResult{}, fmt.Errorf("observed-resident accounting requires a strict final-claim override without incremental admission")
+	}
+	if strings.TrimSpace(opts.ReuseClaimID) != "" && (!opts.NoReclaim || opts.PreferredBytesOverride > 0 || opts.AdmissionBytesOverride > 0 || opts.MinimumClaimBytes <= 0) {
+		return AdmissionResult{}, fmt.Errorf("claim reuse requires strict admission without byte overrides")
+	}
+	if opts.MinimumClaimBytes < 0 || (opts.MinimumClaimBytes > 0 && strings.TrimSpace(opts.ReuseClaimID) == "") {
+		return AdmissionResult{}, fmt.Errorf("minimum claim bytes require an owner-admitted claim ID")
+	}
 	enforceEnv := opts.EnforceEnv
 	if strings.TrimSpace(enforceEnv) == "" {
 		enforceEnv = strings.TrimSpace(os.Getenv(EnvEnforce))
@@ -160,13 +203,14 @@ func AdmitResource(ctx context.Context, opts AdmitOptions) (AdmissionResult, err
 	admission := AdmissionOptions{
 		Source: opts.Source, MemoryPressure: opts.MemoryPressure, Attributor: opts.Attributor,
 		Exec: opts.Exec, Policy: policy, Enforce: effective, Clock: opts.Clock,
+		RequireGPUProcessOwners: opts.ObservedResidentBytes > 0,
 	}
 	// A strict no-reclaim startup serializes its decision and write against
 	// every other admission, but it senses the host BEFORE taking the lock: it
 	// used to hold the fleet-wide lock across hardware probing, and a lifecycle
 	// restart held it for over 50 s.
 	var sensing AdmissionSensing
-	if opts.NoReclaim {
+	if opts.NoReclaim && strings.TrimSpace(opts.ReuseClaimID) == "" {
 		var release func()
 		sensing, release, err = SenseThenLock(ctx, store, admission)
 		if err != nil {
@@ -176,7 +220,44 @@ func AdmitResource(ctx context.Context, opts AdmitOptions) (AdmissionResult, err
 	}
 
 	req := spec.toRequest(opts.ResourceName)
+	if claimID := strings.TrimSpace(opts.ReuseClaimID); claimID != "" {
+		unlock, err := store.LockAdmission(ctx)
+		if err != nil {
+			return AdmissionResult{}, err
+		}
+		defer unlock()
+		claim, err := store.GetClaim(ctx, claimID)
+		if err != nil {
+			return AdmissionResult{}, err
+		}
+		minimum := opts.MinimumClaimBytes
+		if !claimMatchesLifecyclePolicy(claim, req) || claim.Status != StatusGranted || claim.AmountBytes <= 0 {
+			return AdmissionResult{}, fmt.Errorf("capacity claim %s is not an active granted claim for resource %s under its current manifest policy", claimID, opts.ResourceName)
+		}
+		if claim.AmountBytes < minimum {
+			return AdmissionResult{}, fmt.Errorf("capacity claim %s covers %d bytes, below the confirmed reservation minimum of %d bytes", claimID, claim.AmountBytes, minimum)
+		}
+		refreshed, err := store.HeartbeatClaim(ctx, claim.ClaimID, claim.Generation, normalizeAdmitTTL(req.TTL))
+		if err != nil {
+			return AdmissionResult{}, err
+		}
+		return AdmissionResult{Enforce: effective, Verdict: Verdict{Kind: VerdictGrant, GrantedBytes: refreshed.AmountBytes, Step: "owner-reservation", Reason: "reused exact owner-admitted claim"}, ClaimID: refreshed.ClaimID, ClaimBytes: refreshed.AmountBytes, Reason: "reused exact owner-admitted claim", ttl: normalizeAdmitTTL(req.TTL)}, nil
+	}
+	if opts.PreferredBytesOverride > 0 {
+		if !opts.NoReclaim {
+			return AdmissionResult{}, fmt.Errorf("preferred-byte overrides require no-reclaim admission")
+		}
+		if opts.AdmissionBytesOverride > opts.PreferredBytesOverride {
+			return AdmissionResult{}, fmt.Errorf("incremental admission bytes cannot exceed the final claim amount")
+		}
+		req.PreferredBytes = opts.PreferredBytesOverride
+		req.FloorBytes = opts.PreferredBytesOverride
+		req.Profile = nil
+	}
 	req.NoReclaim = opts.NoReclaim
+	if opts.ObservedResidentBytes > 0 {
+		return correctObservedResidentClaim(ctx, store, req, admission, sensing, opts)
+	}
 	existing, err := store.ListClaims(ctx, ClaimFilter{
 		OwnerKind: OwnerKindResource, OwnerID: opts.ResourceName,
 		ResourceKind: req.ResourceKind, Statuses: ActiveClaimStatuses(),
@@ -210,6 +291,11 @@ func AdmitResource(ctx context.Context, opts AdmitOptions) (AdmissionResult, err
 			// recommendation. Require its full budget; explicit claim callers can still
 			// request and execute smaller rungs through their own owner path.
 			decisionReq.FloorBytes, decisionReq.Profile = req.PreferredBytes, nil
+			if opts.AdmissionBytesOverride > 0 {
+				decisionReq.PreferredBytes = opts.AdmissionBytesOverride
+				decisionReq.FloorBytes = opts.AdmissionBytesOverride
+				decisionReq.Profile = nil
+			}
 		}
 		admission.ExcludeClaims = ignored
 		if opts.NoReclaim {
@@ -221,7 +307,7 @@ func AdmitResource(ctx context.Context, opts AdmitOptions) (AdmissionResult, err
 			return AdmissionResult{}, err
 		}
 		if opts.NoReclaim && !verdict.Granted() {
-			return AdmissionResult{Enforce: effective, Verdict: verdict}, fmt.Errorf("no-reclaim admission refused: %s", verdict.Reason)
+			return AdmissionResult{Enforce: effective, Verdict: verdict}, &NoReclaimRefusal{Verdict: verdict}
 		}
 		if reusable != nil {
 			warnings := verdict.Warnings
@@ -234,7 +320,11 @@ func AdmitResource(ctx context.Context, opts AdmitOptions) (AdmissionResult, err
 	if reusable != nil {
 		recorded, err = store.HeartbeatClaim(ctx, reusable.ClaimID, reusable.Generation, normalizeAdmitTTL(req.TTL))
 	} else {
-		recorded, err = store.CreateClaim(ctx, req.Claim(verdict), req.TTL)
+		claim := req.Claim(verdict)
+		if opts.AdmissionBytesOverride > 0 && verdict.Granted() {
+			claim.AmountBytes = req.PreferredBytes
+		}
+		recorded, err = store.CreateClaim(ctx, claim, req.TTL)
 	}
 	if err != nil {
 		return AdmissionResult{}, err
@@ -250,7 +340,77 @@ func AdmitResource(ctx context.Context, opts AdmitOptions) (AdmissionResult, err
 	if reusable != nil {
 		reason = "reused existing active claim"
 	}
-	return AdmissionResult{Enforce: effective, Verdict: verdict, ClaimID: recorded.ClaimID, Reason: reason, ttl: normalizeAdmitTTL(req.TTL)}, nil
+	return AdmissionResult{Enforce: effective, Verdict: verdict, ClaimID: recorded.ClaimID, ClaimBytes: recorded.AmountBytes, ClaimCreated: reusable == nil, Reason: reason, ttl: normalizeAdmitTTL(req.TTL)}, nil
+}
+
+func correctObservedResidentClaim(ctx context.Context, store ClaimRepository, req CapacityRequest, admission AdmissionOptions, sensing AdmissionSensing, opts AdmitOptions) (AdmissionResult, error) {
+	if sensing.Unavailable != "" {
+		return AdmissionResult{}, fmt.Errorf("observed-resident capacity sensing unavailable: %s", sensing.Unavailable)
+	}
+	now := clock.Real{}.Now()
+	if opts.Clock != nil {
+		now = opts.Clock().UTC()
+	}
+	snapshot := sensing.Snapshot
+	if !completeGPUProcessProbe(snapshot) {
+		return AdmissionResult{}, fmt.Errorf("observed-resident correction requires a complete GPU process snapshot")
+	}
+	observedAt := snapshot.FieldProvenance["gpu_processes"].ObservedAt
+	if observedAt.IsZero() || observedAt.After(now) || now.Sub(observedAt) > DefaultHeartbeatTTL {
+		return AdmissionResult{}, fmt.Errorf("observed-resident correction requires a fresh GPU process snapshot")
+	}
+	var observed int64
+	for _, process := range snapshot.GPUProcesses {
+		if req.GPUIndex != nil && process.GPUIndex != *req.GPUIndex {
+			continue
+		}
+		attribution := sensing.gpuOwners[process.PID]
+		owners := ownerCandidates(attribution, process)
+		if len(owners) > 1 {
+			return AdmissionResult{}, fmt.Errorf("GPU process %d has ambiguous ownership for observed-resident correction", process.PID)
+		}
+		if len(owners) == 1 && owners[req.OwnerID] {
+			observed += int64(process.UsedBytes)
+		} else if len(owners) == 0 && processIdentityCouldHideOwner(process) {
+			return AdmissionResult{}, fmt.Errorf("GPU process %d (%q) has unresolved ownership and could hide %s residency", process.PID, process.ProcessName, req.OwnerID)
+		}
+	}
+	minimum := opts.ObservedResidentBytes
+	if observed < minimum {
+		return AdmissionResult{}, fmt.Errorf("GPU-attributed %s residency (%d bytes) does not prove the required resident footprint (%d bytes)", req.OwnerID, observed, minimum)
+	}
+	claimBytes := observed
+	if claimBytes < req.PreferredBytes {
+		claimBytes = req.PreferredBytes
+	}
+	claims, err := store.ListClaims(ctx, ClaimFilter{OwnerKind: OwnerKindResource, OwnerID: req.OwnerID, ResourceKind: req.ResourceKind, Statuses: ActiveClaimStatuses()})
+	if err != nil {
+		return AdmissionResult{}, err
+	}
+	if len(claims) > 1 {
+		return AdmissionResult{}, fmt.Errorf("observed-resident correction found multiple active %s claims for %s", req.ResourceKind, req.OwnerID)
+	}
+	verdict := Verdict{Kind: VerdictGrant, GrantedBytes: claimBytes, Step: "observed-resident", Reason: "fresh GPU process attribution confirms owner residency"}
+	var recorded CapacityClaim
+	if len(claims) == 1 {
+		claim := claims[0]
+		if !claimMatchesLifecyclePolicy(claim, req) || claim.Status == StatusReserved {
+			return AdmissionResult{}, fmt.Errorf("active claim %s does not match %s's current manifest policy", claim.ClaimID, req.OwnerID)
+		}
+		if claim.AmountBytes < claimBytes {
+			recorded, err = store.ResizeClaim(ctx, claim.ClaimID, claim.Generation, claimBytes)
+		} else {
+			recorded, err = store.HeartbeatClaim(ctx, claim.ClaimID, claim.Generation, normalizeAdmitTTL(req.TTL))
+		}
+	} else {
+		claim := req.Claim(verdict)
+		claim.AmountBytes = claimBytes
+		recorded, err = store.CreateClaim(ctx, claim, req.TTL)
+	}
+	if err != nil {
+		return AdmissionResult{}, err
+	}
+	return AdmissionResult{Enforce: admission.Enforce, Verdict: verdict, ClaimID: recorded.ClaimID, ClaimBytes: recorded.AmountBytes, ClaimCreated: len(claims) == 0, Reason: "corrected claim from fresh owner-attributed GPU residency", ttl: normalizeAdmitTTL(req.TTL)}, nil
 }
 
 func reusedClaimVerdict(claim CapacityClaim) Verdict {
@@ -276,11 +436,14 @@ type AdmissionOptions struct {
 	Source         CapacitySource
 	MemoryPressure func() hostpressure.Reading
 	Attributor     Attributor
-	Exec           ApplyExecutor
-	Policy         Policy
-	Enforce        string
-	Clock          func() time.Time
-	ExcludeClaims  []string
+	// RequireGPUProcessOwners captures pre-lock attribution when an owner-only
+	// resident correction needs to prove exact process ownership.
+	RequireGPUProcessOwners bool
+	Exec                    ApplyExecutor
+	Policy                  Policy
+	Enforce                 string
+	Clock                   func() time.Time
+	ExcludeClaims           []string
 }
 
 // AdmissionSensing is the host observation an admission decision rests on:
@@ -290,6 +453,10 @@ type AdmissionOptions struct {
 // which takes the lock only around the ledger read, the decision and the write.
 type AdmissionSensing struct {
 	Snapshot hostinventory.Snapshot
+	// gpuOwners is resolved before the admission lock for owner-specific
+	// accounting corrections; those corrections must not shell out while the
+	// shared admission lock is held.
+	gpuOwners map[int]Attribution
 	// Unavailable is non-empty when the host could not be sensed; the decision
 	// is then a denial, in advisory mode too.
 	Unavailable string
@@ -324,11 +491,18 @@ func SenseAdmission(ctx context.Context, store ClaimRepository, opts AdmissionOp
 	if attr == nil {
 		attr = NewDockerAttributor()
 	}
+	var gpuOwners map[int]Attribution
+	if opts.RequireGPUProcessOwners {
+		gpuOwners = make(map[int]Attribution, len(snapshot.GPUProcesses))
+		for _, process := range snapshot.GPUProcesses {
+			gpuOwners[process.PID] = attr.Attribute(ctx, process.PID)
+		}
+	}
 	swept, err := Sweep(ctx, store, snapshot, attr, opts.Policy, now)
 	if err != nil {
 		return AdmissionSensing{}, err
 	}
-	return AdmissionSensing{Snapshot: snapshot, swept: swept, sensedAt: time.Now()}, nil
+	return AdmissionSensing{Snapshot: snapshot, gpuOwners: gpuOwners, swept: swept, sensedAt: time.Now()}, nil
 }
 
 // SenseThenLock senses outside the admission lock, takes the lock, and
@@ -422,6 +596,15 @@ func claimMatchesResourceRequest(claim CapacityClaim, req CapacityRequest) bool 
 		claim.IdleUnloadTTL == req.IdleUnloadTTL &&
 		claim.IdleGrace == req.IdleGrace &&
 		reflect.DeepEqual(claim.DegradeProfile, req.Profile)
+}
+
+func claimMatchesLifecyclePolicy(claim CapacityClaim, req CapacityRequest) bool {
+	return claim.OwnerKind == req.OwnerKind && claim.OwnerID == req.OwnerID &&
+		claim.ResourceKind == req.ResourceKind &&
+		(req.ResourceKind != ResourceKindVRAM || sameGPU(claim.GPUIndex, req.GPUIndex)) &&
+		claim.Priority == req.Priority && claim.Protected == req.Protected &&
+		claim.YieldWhenIdle == req.YieldWhenIdle &&
+		claim.IdleUnloadTTL == req.IdleUnloadTTL && claim.IdleGrace == req.IdleGrace
 }
 
 // normalizeAdmitTTL resolves the heartbeat TTL for a reused claim: a declared

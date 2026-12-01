@@ -151,14 +151,16 @@ func runLifecycleWithRecovery(ctx context.Context, config *Config, verb string) 
 // first at pending (a port the registry named before anything answered) and
 // then at full detection. A port is adopted only through adoptPort.
 func waitForAPIHealthy(ctx context.Context, config *Config, pending string) error {
-	deadline := time.Now().Add(config.StartupTimeout)
+	probeCtx, cancel := context.WithTimeout(ctx, config.StartupTimeout)
+	defer cancel()
+	deadline, _ := probeCtx.Deadline()
 	lastState := "no port detected yet"
-	for {
-		if pending != "" && config.adoptPort(ctx, pending) {
+	for probeCtx.Err() == nil {
+		if pending != "" && config.adoptPort(probeCtx, pending) {
 			return nil
 		}
-		found := detectAPIPort(ctx, config)
-		if found.Verified != "" && config.adoptPort(ctx, found.Verified) {
+		found := detectAPIPort(probeCtx, config)
+		if found.Verified != "" && config.adoptPort(probeCtx, found.Verified) {
 			return nil
 		}
 		if found.Pending != "" {
@@ -167,18 +169,19 @@ func waitForAPIHealthy(ctx context.Context, config *Config, pending string) erro
 		if pending != "" {
 			lastState = fmt.Sprintf("port %s named but autoheal does not answer there yet", pending)
 		}
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
 		remaining := time.Until(deadline)
 		if remaining <= 0 {
-			return &healError{Class: cliinvoke.Lifecycle, Err: fmt.Errorf("API failed to become healthy within %v: %s", config.StartupTimeout, lastState)}
+			break
 		}
 		log.Printf("Waiting for API... (%v left) - %s", remaining.Round(time.Second), lastState)
-		if !sleepCtx(ctx, min(config.HealthCheckInterval, remaining)) {
-			return ctx.Err()
+		if !sleepCtx(probeCtx, min(config.HealthCheckInterval, remaining)) {
+			break
 		}
 	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return &healError{Class: cliinvoke.Lifecycle, Err: fmt.Errorf("API failed to become healthy within %v: %s", config.StartupTimeout, lastState)}
 }
 
 // isScenarioRunning reports whether the lifecycle engine has a live process

@@ -2,6 +2,7 @@ package cliinstall
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -464,12 +465,19 @@ func finishOrdinaryBundle(home, bin string, expected map[string]string) error {
 	return clearOrdinaryBundleIntent(home)
 }
 
+// clearOrdinaryBundleIntent retires the durable intent and the retained bundle
+// copy it describes. Removing only the intent would leave the candidate
+// binaries behind, and an empty bundle directory reads to the recovery guard as
+// an install that is still in progress.
 func clearOrdinaryBundleIntent(home string) error {
-	path, _, err := buildinfo.PreparedBundlePaths(home)
+	path, bundle, err := buildinfo.PreparedBundlePaths(home)
 	if err != nil {
 		return err
 	}
-	if err := os.Remove(path); err != nil {
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err := os.RemoveAll(bundle); err != nil {
 		return err
 	}
 	dir, err := os.Open(filepath.Dir(path))

@@ -4,8 +4,10 @@ package privilegebroker
 
 import (
 	"strings"
+	"time"
 
 	"github.com/vrooli/vrooli/internal/hostinventory"
+	"github.com/vrooli/vrooli/internal/hostreboot"
 	"github.com/vrooli/vrooli/internal/storageactivity"
 )
 
@@ -52,8 +54,9 @@ const (
 	// interactive sudo prompt. The delay is a bounded scalar, never a command:
 	// the argv is fixed and the scheduled unit is named so a pending reboot can
 	// be found, verified and cancelled.
-	ActionSystemReboot       = "host.system.reboot"
-	ActionSystemRebootCancel = "host.system.reboot-cancel"
+	ActionSystemReboot        = "host.system.coordinated-reboot"
+	ActionSystemRebootCancel  = "host.system.coordinated-reboot-cancel"
+	ActionSystemRebootInspect = "host.system.coordinated-reboot-inspect"
 
 	// Cloud target actions replace the shell strings scenario-to-cloud used to
 	// run over SSH. Each has a closed subject: package names from a compiled
@@ -114,6 +117,8 @@ type RebootSubject struct {
 	// DecisionID is the operator decision that authorised this reboot. It is
 	// audit evidence only; the broker never verifies it.
 	DecisionID string `json:"decision_id,omitempty"`
+	// DispatchDeadline is the exclusive expiry of the authorizing decision.
+	DispatchDeadline *time.Time `json:"dispatch_deadline,omitempty"`
 }
 
 type ServiceSubject struct {
@@ -201,6 +206,7 @@ type Result struct {
 	Changed            bool                                   `json:"changed,omitempty"`
 	Evidence           Evidence                               `json:"evidence,omitempty"`
 	TemporaryActivity  *storageactivity.Snapshot              `json:"temporary_activity,omitempty"`
+	HostReboot         *hostreboot.Status                     `json:"host_reboot,omitempty"`
 	Capabilities       []string                               `json:"capabilities,omitempty"`
 	LocalAdmission     *LocalAdmissionReport                  `json:"local_admission,omitempty"`
 	KernelMemory       *hostinventory.KernelMemoryReport      `json:"kernel_memory,omitempty"`

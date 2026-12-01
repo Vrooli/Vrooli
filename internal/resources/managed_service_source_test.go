@@ -90,6 +90,16 @@ func TestCompatibleHostToolVersionRequiresExactOpenRGBRelease(t *testing.T) {
 	}
 }
 
+func TestCompatibleHostToolVersionAcceptsExactPinnedVersionLine(t *testing.T) {
+	version := "version: 0.9.0-dev (build 12224, commit 806b3c2be)"
+	if !compatibleHostToolVersion("version: 0.9.0-dev (build 12224, commit 806b3c2be)\nbuilt with GNU 11.4.0 for Linux x86_64", version) {
+		t.Fatal("exact pinned llama.cpp version line was rejected")
+	}
+	if compatibleHostToolVersion("version: 0.9.0-dev (build 12225, commit fffffffff)", version) {
+		t.Fatal("different llama.cpp build was accepted")
+	}
+}
+
 func TestSourceSelectionRequiredDoesNotSilentlySelectManaged(t *testing.T) {
 	root := t.TempDir()
 	manifest := managedServiceTestManifest(strings.Repeat("a", 64))
