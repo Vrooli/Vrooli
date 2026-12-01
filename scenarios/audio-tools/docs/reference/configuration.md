@@ -296,6 +296,11 @@ output. Diagnostics reports the same decision as readiness metadata:
 processed audio; `transcript_filtered=true` means the smoke transcript
 was not displayed because the quality policy filtered it.
 
+Saved recording results include `policy_details.recording_speaker_attribution`
+with value `unavailable`. This applies to completed recordings and saved
+prefixes, independently of the speaker-extraction outcome. Timed WebVTT
+downloads carry the attribution status as a `NOTE` outside the cues.
+
 ### Diagnostics STT quality smoke
 
 Diagnostics run two STT layers. **Readiness** (above) proves the provider
@@ -424,6 +429,13 @@ keeps the original audio. Batch responses report `speaker_extraction_applied`
 and the degradation reason. The independent verification stage still decides
 whether the configured policy permits recognition and text output.
 
+For a Whisper stream, Audio Tools skips separation when the resource reports a
+minimum voiced duration longer than the entire PCM window. The original
+window reaches the recognizer, and speaker filtering still applies to
+completed segments. Strict filtering without fail-open also withholds live
+previews, whose text has no audio range the server can verify. Completed
+segments allowed by the configured filter still appear.
+
 **Default posture: OFF.** Verification ships disabled (`speaker.enabled=false`,
 effectively `mode=off`) so the gate adds zero overhead until an operator opts
 in. Turning it on is a single CLI call once a profile is enrolled:
@@ -454,6 +466,19 @@ audio-tools stt speaker-config --mode advisory
 > Audio-domain *target extraction* (isolating your voice before recognition)
 > is the engine-agnostic answer and is tracked separately.
 
+### Streaming noise suppression
+
+`audio-tools stt stream-config --denoise true` enables FFmpeg `afftdn` before
+recognition for Whisper's VAD and overlap strategies. It defaults off and
+requires local FFmpeg. When FFmpeg is unavailable, the stream uses its original
+audio. Batch transcription and native-streaming passthrough do not use this
+stage. The operator-facing switch controls enablement. The internal graph uses
+a −25 dB noise floor and FFmpeg's other defaults. Its 25 ms analysis delay is
+compensated in output sample positions and the tail is drained at normal EOF.
+
+This spectral filter can attenuate or alter speech as well as background sound.
+Improved transcription depends on the source and noise conditions.
+
 ### Audio format: per-session declaration, not a lever
 
 The inbound **codec is per-session client-declared, not an operator
@@ -466,14 +491,12 @@ Whisper both depend on it. ffmpeg low-latency decode flags
 (`-flush_packets 1`, decode-only, `-loglevel error`) are fixed-internal,
 not levers, for predictable latency and a minimal untrusted-input surface.
 
-To inspect the live capability matrix, run `audio-tools stt formats`
-(accepted ingress codecs + whether the local ffmpeg decode backend is
-present + the canonical PCM target) and `audio-tools tts formats`
-(producible egress containers). Both print human-readable output and are
-backed by the `STTService.GetSupportedFormats` / `TTSService.GetSupportedFormats`
-RPCs, which read the `internal/audioformat` substrate's vocabulary. When
-ffmpeg is absent, batch STT still decodes containers via Whisper's own
-decoder; only live non-PCM streaming degrades to buffered whole-file decode.
+Run `audio-tools stt formats` to see the known codec identifiers, the local
+Whisper batch formats, FFmpeg availability, and the canonical PCM target.
+Without FFmpeg, the local Whisper batch adapter accepts PCM, WAV, MP3, and
+FLAC. WebM, Ogg, Opus, and AAC/M4A require FFmpeg. A codec listed for batch
+still needs a ready provider and any enabled preprocessing. Run
+`audio-tools tts formats` to see the supported synthesis output containers.
 
 ### Whisper concurrency
 

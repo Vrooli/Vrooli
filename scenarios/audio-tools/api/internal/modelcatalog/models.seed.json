@@ -330,6 +330,64 @@
       "notes": "On-demand fast tier: 148 MB, about 3x less disk than small and faster on constrained hosts. Accuracy on real dictation is below small; use it only where footprint dominates."
     },
     {
+      "id": "whisper-small-q5-1",
+      "name": "Whisper Small Q5_1 (multilingual)",
+      "provider_ids": ["whisper-stt"],
+      "engine_ids": ["whisper-local"],
+      "capability": "stt",
+      "runtime": "whisper.cpp",
+      "artifact": {"resource": "whisper", "name": "small-q5-1-model"},
+      "languages": ["en", "mul"],
+      "size_mb_approx": 190,
+      "params": "244M",
+      "license": "MIT",
+      "commercial_use": "yes",
+      "license_notes": "The publisher identifies the quantized OpenAI Whisper weights and whisper.cpp runtime as MIT-licensed.",
+      "source": {
+        "url": "https://huggingface.co/ggerganov/whisper.cpp/tree/5359861c739e955e79d9a303bcbc70fb988958b1",
+        "repo": "https://github.com/ggml-org/whisper.cpp"
+      },
+      "readiness": "candidate",
+      "roles": ["edge"],
+      "hardware": {
+        "cpu_capable": true,
+        "gpu_required": false,
+        "min_vram_gb": 0,
+        "min_ram_gb": 2,
+        "os_arch": ["linux/amd64"]
+      },
+      "notes": "On-demand Q5_1 weights for CPU qualification against the existing full-precision Whisper Small. Requires exact managed model identity, product-path quality, and platform evidence before promotion."
+    },
+    {
+      "id": "whisper-base-q5-1",
+      "name": "Whisper Base Q5_1 (multilingual)",
+      "provider_ids": ["whisper-stt"],
+      "engine_ids": ["whisper-local"],
+      "capability": "stt",
+      "runtime": "whisper.cpp",
+      "artifact": {"resource": "whisper", "name": "base-q5-1-model"},
+      "languages": ["en", "mul"],
+      "size_mb_approx": 60,
+      "params": "74M",
+      "license": "MIT",
+      "commercial_use": "yes",
+      "license_notes": "The publisher identifies the quantized OpenAI Whisper weights and whisper.cpp runtime as MIT-licensed.",
+      "source": {
+        "url": "https://huggingface.co/ggerganov/whisper.cpp/tree/5359861c739e955e79d9a303bcbc70fb988958b1",
+        "repo": "https://github.com/ggml-org/whisper.cpp"
+      },
+      "readiness": "candidate",
+      "roles": ["edge"],
+      "hardware": {
+        "cpu_capable": true,
+        "gpu_required": false,
+        "min_vram_gb": 0,
+        "min_ram_gb": 1,
+        "os_arch": ["linux/amd64"]
+      },
+      "notes": "On-demand Q5_1 weights for a constrained two-core CPU comparison. Requires exact managed model identity, product-path quality, and platform evidence before promotion."
+    },
+    {
       "id": "whisper-tiny",
       "name": "Whisper Tiny (multilingual)",
       "provider_ids": [

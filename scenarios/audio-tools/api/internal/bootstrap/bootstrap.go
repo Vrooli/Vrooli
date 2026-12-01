@@ -1,9 +1,11 @@
 package bootstrap
 
 import (
+	sttH "audio-tools/handlers/stt"
 	"context"
 	"fmt"
 	"log"
+	"time"
 
 	"audio-tools/internal/byok"
 	"audio-tools/internal/capabilities"
@@ -35,19 +37,20 @@ func (accountCreditCredentials) Resolve(ctx context.Context, identity, field str
 // struct is exported for tests that want to introspect individual
 // singletons without re-running Build.
 type Deps struct {
-	Env       Env
-	DB        *database.RoutedDB
-	FileRoots *filerouting.RoutedRoots
-	DSN       string
-	Stores    Stores
-	Chains    Chains
-	BYOK      byok.Registries
-	TTS       *inttts.Service
-	Summ      *intsumm.Summarizer
-	Cache     *inttts.Cache
-	Session   *intsession.Registry
-	Usage     *usagereport.AsyncRecorder
-	Cleanup   func() error
+	NativeTurns *sttH.NativeTurnLifetime
+	Env         Env
+	DB          *database.RoutedDB
+	FileRoots   *filerouting.RoutedRoots
+	DSN         string
+	Stores      Stores
+	Chains      Chains
+	BYOK        byok.Registries
+	TTS         *inttts.Service
+	Summ        *intsumm.Summarizer
+	Cache       *inttts.Cache
+	Session     *intsession.Registry
+	Usage       *usagereport.AsyncRecorder
+	Cleanup     func() error
 }
 
 // Build wires the entire audio-tools API and returns the composed
@@ -142,8 +145,10 @@ func BuildWithDeps(ctx context.Context) (*server.Server, *Deps, func() error, er
 
 	experiments := buildExperimentSubsystem(ctx, env, db, logger, whisperSvc, speakerClient, ttsSvc, audioEngine)
 
+	nativeTurns := sttH.NewNativeTurnLifetime(ctx)
 	compositionDeps := server.CompositionDeps{
-		DB: db, Capabilities: capsRegistry, Logger: logger, CapabilityLivenessLatency: livenessLatency,
+		NativeTurnLifetime: nativeTurns,
+		DB:                 db, Capabilities: capsRegistry, Logger: logger, CapabilityLivenessLatency: livenessLatency,
 		Env: server.Env{
 			OllamaURL:       env.OllamaURL,
 			TTSCacheBackend: ttsPlan.cacheBackend,
@@ -185,12 +190,15 @@ func BuildWithDeps(ctx context.Context) (*server.Server, *Deps, func() error, er
 	srv := composeAPI(compositionDeps, experiments.labRuntime)
 
 	cleanup := func() error {
+		stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = nativeTurns.Close(stopCtx)
 		stopUploadSweep()
 		recordingRuntime.Close()
 		closeExperimentSubsystem(experiments)
 		return db.Close()
 	}
-	return srv, &Deps{Env: env, DB: db, FileRoots: fileRoots, Stores: stores, Chains: chs, BYOK: byokRegistries, TTS: ttsSvc, Summ: summarizer, Cache: ttsCache, Session: sessionRegistry, Usage: usageRecorder, Cleanup: cleanup}, cleanup, nil
+	return srv, &Deps{NativeTurns: nativeTurns, Env: env, DB: db, FileRoots: fileRoots, Stores: stores, Chains: chs, BYOK: byokRegistries, TTS: ttsSvc, Summ: summarizer, Cache: ttsCache, Session: sessionRegistry, Usage: usageRecorder, Cleanup: cleanup}, cleanup, nil
 }
 
 // Build is the compatibility constructor used by in-process tests and callers

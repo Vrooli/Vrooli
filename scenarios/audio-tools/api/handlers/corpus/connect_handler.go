@@ -99,6 +99,9 @@ func (h *connectHandler) ReviewReferenceGroup(ctx context.Context, req *connect.
 	}
 	clips, err := svc.ReviewReferenceGroup(ctx, members, m.GetReferenceText(), m.GetReviewer(), m.GetProtocol())
 	if err != nil {
+		if authErr := referenceReviewAuthError(err); authErr != nil {
+			return nil, authErr
+		}
 		var stale intcorpus.ErrStaleReference
 		if errors.As(err, &stale) {
 			return nil, connect.NewError(connect.CodeAborted, err)
@@ -212,6 +215,9 @@ func (h *connectHandler) ReviewReference(ctx context.Context, req *connect.Reque
 	}
 	clip, err := svc.ReviewReference(ctx, m.GetId(), m.GetExpectedReferenceSha256(), m.GetReferenceText(), m.GetReviewer(), m.GetProtocol())
 	if err != nil {
+		if authErr := referenceReviewAuthError(err); authErr != nil {
+			return nil, authErr
+		}
 		var stale intcorpus.ErrStaleReference
 		if errors.As(err, &stale) {
 			return nil, connect.NewError(connect.CodeAborted, err)
@@ -223,6 +229,17 @@ func (h *connectHandler) ReviewReference(ctx context.Context, req *connect.Reque
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(&corpusv1.ReviewReferenceResponse{Clip: clipToProto(clip)}), nil
+}
+
+func referenceReviewAuthError(err error) error {
+	switch {
+	case errors.Is(err, intcorpus.ErrReviewerIdentity):
+		return connect.NewError(connect.CodeUnauthenticated, err)
+	case errors.Is(err, intcorpus.ErrReviewerCapability):
+		return connect.NewError(connect.CodePermissionDenied, err)
+	default:
+		return nil
+	}
 }
 
 // mapClipError maps a not-found to connect.CodeNotFound; everything else is

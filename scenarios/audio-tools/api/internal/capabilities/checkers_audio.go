@@ -5,12 +5,14 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
 	"strings"
 
 	"audio-tools/internal/httpc"
+	"github.com/vrooli/vrooli/packages/capacity/activityedge"
 )
 
 // WhisperChecker verifies that Whisper can accept and process an ASR request by
@@ -21,6 +23,7 @@ import (
 type WhisperChecker struct {
 	BaseURL string
 	Doer    httpc.Doer
+	Managed *activityedge.WhisperInferenceClient
 }
 
 // generateSilentWAV builds a minimal 16kHz mono 16-bit PCM WAV file
@@ -69,6 +72,9 @@ func (c *WhisperChecker) Check(ctx context.Context) (Status, string) {
 	if liveResp.StatusCode != http.StatusOK && liveResp.StatusCode != http.StatusTemporaryRedirect {
 		return StatusUnavailable, "resource returned unexpected status"
 	}
+	// Select only a protocol option from this response. The Server header is
+	// not model identity or readiness evidence.
+	nativeWhisper := liveResp.Header.Get("Server") == "whisper.cpp"
 
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
@@ -78,6 +84,20 @@ func (c *WhisperChecker) Check(ctx context.Context) (Status, string) {
 	}
 	if _, err := part.Write(generateSilentWAV()); err != nil {
 		return StatusUnavailable, "failed to write transcription fixture: " + err.Error()
+	}
+	if nativeWhisper {
+		// Probe the live recognizer with a 200 ms clip, one decoding
+		// temperature, and a text-only response. Transcription retries and
+		// language probabilities add work without strengthening readiness.
+		for _, field := range []struct{ name, value string }{
+			{"audio_ctx", "64"},
+			{"temperature_inc", "0"},
+			{"response_format", "json"},
+		} {
+			if err := writer.WriteField(field.name, field.value); err != nil {
+				return StatusUnavailable, "failed to configure transcription fixture: " + err.Error()
+			}
+		}
 	}
 	if err := writer.Close(); err != nil {
 		return StatusUnavailable, "failed to finalize transcription fixture: " + err.Error()
@@ -90,7 +110,7 @@ func (c *WhisperChecker) Check(ctx context.Context) (Status, string) {
 	}
 	asrReq.Header.Set("Content-Type", writer.FormDataContentType())
 
-	asrResp, err := c.Doer.Do(asrReq)
+	asrResp, identity, err := c.Managed.Do(asrReq, c.Doer)
 	if err != nil {
 		return StatusUnavailable, "transcription request failed: " + err.Error()
 	}
@@ -108,6 +128,9 @@ func (c *WhisperChecker) Check(ctx context.Context) (Status, string) {
 	}
 	if result.Text == nil {
 		return StatusUnavailable, "transcription response is missing text"
+	}
+	if identity != nil {
+		return StatusAvailable, fmt.Sprintf("fresh ASR verified, managed Whisper generation %s, selected model SHA-256 %s", identity.Generation, identity.SelectedModelSHA256)
 	}
 
 	return StatusAvailable, "resource is healthy and ASR readiness verified; transcript quality not assessed"

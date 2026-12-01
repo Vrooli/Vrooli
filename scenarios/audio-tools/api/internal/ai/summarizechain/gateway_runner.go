@@ -119,13 +119,15 @@ func NewAIGatewayRunnerWithResolver(resolve InferenceResolver) summarize.TaskRun
 			return nil, errors.New("ai-gateway returned an empty summary")
 		}
 		result := struct {
-			Model      string `json:"model"`
-			Response   string `json:"response"`
-			EvalCount  int64  `json:"eval_count"`
-			DoneReason string `json:"done_reason,omitempty"`
+			Model           string `json:"model"`
+			Response        string `json:"response"`
+			EvalCount       int64  `json:"eval_count"`
+			PromptEvalCount int64  `json:"prompt_eval_count,omitempty"`
+			DoneReason      string `json:"done_reason,omitempty"`
 		}{Model: response.Msg.GetModel(), Response: decoded.Summary}
 		if usage := response.Msg.GetUsage(); usage != nil {
 			result.EvalCount = usage.GetOutputTokens()
+			result.PromptEvalCount = usage.GetInputTokens()
 		}
 		return json.Marshal(result)
 	}

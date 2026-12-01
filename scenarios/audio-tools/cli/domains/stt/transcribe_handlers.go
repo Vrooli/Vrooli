@@ -16,6 +16,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
+	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 	"google.golang.org/protobuf/encoding/protojson"
 )
@@ -44,10 +45,23 @@ func (h *handlers) transcribePrimitive() cliapp.PrimitiveHandler {
 			return resp.Msg, nil
 		},
 		func(ctx cliapp.RunContext, resp *sttv1.TranscribeResponse) error {
-			return cliapp.RenderMutationReport(ctx.Stdout(), cliapp.MutationReport{Result: []string{
+			disposition := resp.GetPolicyDetails()["speaker_extraction_disposition"]
+			if disposition == "rejected" {
+				return cliapp.RenderMutationReport(ctx.Stdout(), cliapp.MutationReport{
+					Result: []string{"Speaker policy withheld the transcript."},
+				})
+			}
+			result := []string{
 				fmt.Sprintf("Transcribed via %s/%s (%.0fms): %s",
 					providerlabels.TierLabel(resp.GetProviderTier()), resp.GetProviderId(), resp.GetLatencyMs(), resp.GetText()),
-			}})
+			}
+			switch disposition {
+			case "original":
+				result = append(result, "The transcript used the original speaker mix.")
+			case "separated":
+				result = append(result, "The transcript used separated speech from the target speaker.")
+			}
+			return cliapp.RenderMutationReport(ctx.Stdout(), cliapp.MutationReport{Result: result})
 		},
 	)
 }
@@ -61,11 +75,13 @@ func (h *handlers) transcribe(ctx cliapp.RunContext) error { return h.transcribe
 // With --json, each line is the canonical proto JSON event (JSON Lines).
 // Exits non-zero on a chain error.
 func (h *handlers) transcribeStream(ctx cliapp.RunContext) error {
-	data, err := readStreamAudio(ctx)
+	chunkBytes, err := streamChunkBytes(ctx.Flag("chunk-bytes"))
 	if err != nil {
 		return err
 	}
-	chunkBytes, err := streamChunkBytes(ctx.Flag("chunk-bytes"))
+	streamCtx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	data, err := h.readStreamPCM(streamCtx, ctx.Flag("file"), ctx.Flag("format"))
 	if err != nil {
 		return err
 	}
@@ -74,8 +90,6 @@ func (h *handlers) transcribeStream(ctx cliapp.RunContext) error {
 	if streamClient == nil {
 		streamClient = h.client
 	}
-	streamCtx, cancel := context.WithCancel(context.Background())
-	defer cancel()
 	stream := streamClient.TranscribeStream(streamCtx)
 	if err := startTranscribeStream(stream, ctx.Flag("language"), ctx.Flag("engine")); err != nil {
 		return err
@@ -113,24 +127,15 @@ func (h *handlers) transcribeStream(ctx cliapp.RunContext) error {
 	return lastErr
 }
 
-func readStreamAudio(ctx cliapp.RunContext) ([]byte, error) {
-	path := ctx.Flag("file")
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", path, err)
-	}
-	return data, nil
-}
-
 func streamChunkBytes(raw string) (int, error) {
 	if raw == "" {
 		return 32 * 1024, nil
 	}
 	value, err := strconv.Atoi(raw)
-	if err != nil || value <= 0 {
-		return 0, fmt.Errorf("--chunk-bytes must be a positive integer: %q", raw)
+	if err != nil || value < streamSampleBytes {
+		return 0, fmt.Errorf("--chunk-bytes must allow at least one %d-byte sample: %q", streamSampleBytes, raw)
 	}
-	return value, nil
+	return value - value%streamSampleBytes, nil
 }
 
 func startTranscribeStream(stream *connect.BidiStreamForClient[sttv1.TranscribeStreamRequest, sttv1.TranscribeStreamEvent], language, engineID string) error {
@@ -142,7 +147,10 @@ func startTranscribeStream(stream *connect.BidiStreamForClient[sttv1.TranscribeS
 	if err != nil {
 		return err
 	}
-	start := &sttv1.StreamStart{Language: language, ProtocolVersion: 2, SessionId: sessionID, ResumeToken: resumeToken}
+	start := &sttv1.StreamStart{
+		Language: language, ProtocolVersion: 2, SessionId: sessionID, ResumeToken: resumeToken,
+		InputFormat: commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE, InputSampleRateHz: streamSampleRate,
+	}
 	if engineID = strings.TrimSpace(engineID); engineID != "" {
 		start.Config = &sttv1.StreamConfig{EngineId: engineID}
 	}
@@ -165,7 +173,7 @@ func sendTranscribeAudio(stream *connect.BidiStreamForClient[sttv1.TranscribeStr
 		digest := sha256.Sum256(chunk)
 		request := &sttv1.TranscribeStreamRequest{
 			Payload: &sttv1.TranscribeStreamRequest_AudioChunk{AudioChunk: &sttv1.StreamAudioChunk{
-				Audio: chunk, Sequence: sequence, StartSample: int64(offset / 2), EndSample: int64(end / 2), Sha256: digest[:],
+				Audio: chunk, Sequence: sequence, StartSample: int64(offset / streamSampleBytes), EndSample: int64(end / streamSampleBytes), Sha256: digest[:],
 			}},
 		}
 		if err := stream.Send(request); err != nil {

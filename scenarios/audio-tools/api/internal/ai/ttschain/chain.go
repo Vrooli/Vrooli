@@ -2,8 +2,11 @@ package ttschain
 
 import (
 	"context"
+	"fmt"
+	"strings"
 
 	"audio-tools/internal/ai/chains/tiered"
+	"audio-tools/internal/tts"
 )
 
 // Chain composes automatic Local/BYOK and explicit hosted batch synthesis.
@@ -57,6 +60,15 @@ func NewChain(opts Options) *Chain {
 }
 
 func (c *Chain) Execute(ctx context.Context, req Request) (*Result, error) {
+	if strings.HasPrefix(req.Voice, tts.LocalPresetPrefix) {
+		if req.HostedBatch {
+			return nil, ErrUnknownCanonicalVoice
+		}
+		if c == nil || c.CredentialProviderChain == nil || c.Coordinator == nil || !c.Enabled(tiered.SlotLocal) {
+			return nil, fmt.Errorf("%w: local speech is disabled", tts.ErrUnavailable)
+		}
+		return c.Local.Synthesize(ctx, req)
+	}
 	if req.HostedBatch {
 		if !c.Eligible(ctx, tiered.SlotVrooli, req) {
 			return nil, ErrHostedBatchUnavailable
@@ -64,4 +76,32 @@ func (c *Chain) Execute(ctx context.Context, req Request) (*Result, error) {
 		return c.Vrooli.Synthesize(ctx, req)
 	}
 	return c.Coordinator.Execute(ctx, req)
+}
+
+// LocalPresetVoices exposes the configured owner state without starting a
+// resource merely because a picker was opened.
+func (c *Chain) LocalPresetVoices(ctx context.Context) []tts.Voice {
+	if c == nil || c.CredentialProviderChain == nil || c.Coordinator == nil || !c.Enabled(tiered.SlotLocal) {
+		return nil
+	}
+	var voices []tts.Voice
+	for _, preset := range tts.LocalPresets() {
+		owner := c.Local.presetOwner(preset)
+		if owner == nil {
+			continue
+		}
+		name := preset.Name
+		switch {
+		case localBackendReady(ctx, owner):
+			if !owner.listsPreset(ctx, preset.BackendVoice) {
+				continue
+			}
+		case owner.canAttemptStart():
+			name += " · on demand"
+		default:
+			continue
+		}
+		voices = append(voices, tts.Voice{ID: preset.ID, Name: name})
+	}
+	return voices
 }

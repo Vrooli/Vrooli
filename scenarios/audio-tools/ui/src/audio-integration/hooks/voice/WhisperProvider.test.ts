@@ -115,10 +115,11 @@ describe("WhisperProvider", () => {
   it("start() uses pre-warmed stream when all tracks are live", async () => {
     const preWarmed = makeMediaStream("live");
     const p = new WhisperProvider();
-    await p.start(preWarmed);
+    const started = p.start(preWarmed);
     expect(getUserMediaMock).not.toHaveBeenCalled();
     expect(FakeMediaRecorder.lastInstance).not.toBeNull();
     expect(FakeMediaRecorder.lastInstance!.start).toHaveBeenCalled();
+    await started;
   });
 
   it("start() ignores pre-warmed stream with ended tracks and falls through to getUserMedia", async () => {

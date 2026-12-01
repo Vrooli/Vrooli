@@ -15,6 +15,7 @@ import { getVoiceOverrides, setVoiceOverride, type VoiceOverrideRow } from "../.
 import { getStatus } from "../../services/tts";
 import { useTranslation } from "../../i18n";
 import { strings } from "../../consts/strings";
+import { CloneAudition } from "./CloneAudition";
 import { TTS_ADAPTERS } from "../providers/providerCatalog.generated";
 
 const CANONICAL_VOICES = [
@@ -120,6 +121,8 @@ export function VoicesPage() {
   return (
     <div className="flex max-w-6xl flex-col gap-4 md:gap-6">
       <PageHeader title={t(strings.voices.title)} description={t(strings.voices.description)} />
+
+      <CloneAudition />
 
       <Panel title={t(strings.voices.matrixTitle)} bodyless>
         {overrides.isLoading ? (

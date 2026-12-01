@@ -5,12 +5,12 @@ import {
   NormalizationMethod,
   type AudioMetadata,
 } from "@vrooli/proto-types/audio-tools/v1/audio/audio_pb";
-import { transport } from "../api/client";
+import { mediaTransport } from "../api/client";
 import { tryCall, type Result } from "./result";
 import { normalizeConnectError } from "./settings";
 import type { AudioOpId, AudioOpMethod } from "../features/diagnostics/audioOps.generated";
 
-const client = createClient(AudioProcessingService, transport);
+const client = createClient(AudioProcessingService, mediaTransport);
 
 export type AudioOpValue = string | File | File[] | boolean | undefined;
 export type AudioOpValues = Record<string, AudioOpValue>;

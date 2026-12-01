@@ -55,10 +55,9 @@ const (
 
 // AllInputCodecs returns every input codec this build understands, in
 // stable Codec order. It is the format vocabulary the STT API accepts:
-// batch transcription always decodes these (Whisper has its own decoder),
-// and live streaming decodes them when ffmpeg is present. Engine.Accepts
-// reports the narrower ffmpeg-gated subset the substrate can normalize
-// itself for the live path.
+// selected providers may decode these directly or use the format engine.
+// Engine.Accepts reports the subset the format engine can normalize itself
+// based on FFmpeg availability.
 func AllInputCodecs() []Codec {
 	return []Codec{CodecPCMS16LE, CodecWAV, CodecMP3, CodecFLAC, CodecOGG, CodecWebM, CodecOpus, CodecAAC}
 }

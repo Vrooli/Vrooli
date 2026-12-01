@@ -7,18 +7,19 @@ import (
 
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/logx"
+	trustfloor "audio-tools/internal/qualification"
 	sttpipeline "audio-tools/internal/stt/pipeline"
 	inttts "audio-tools/internal/tts"
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/schedule"
 )
 
-// buildExperimentSubsystem is intentionally empty in the product build. The
-// product API has no experiment, corpus replay, or report-retention service;
-// measures report zero when no product-owned count source exists.
-func buildExperimentSubsystem(context.Context, Env, *database.RoutedDB, logx.Logger, *sttpipeline.WhisperTranscriber, *sttpipeline.SpeakerClient, *inttts.Service, *audioformat.Engine) experimentSubsystem {
+// The product build reads the product qualification table without starting
+// experiment, corpus, or report-retention services.
+func buildExperimentSubsystem(_ context.Context, _ Env, db *database.RoutedDB, _ logx.Logger, _ *sttpipeline.WhisperTranscriber, _ *sttpipeline.SpeakerClient, _ *inttts.Service, _ *audioformat.Engine) experimentSubsystem {
 	return experimentSubsystem{
 		experimentCounter:     emptyExperimentCounter{},
-		qualificationEvidence: emptyQualificationEvidenceStore{},
+		qualificationEvidence: trustfloor.NewSQLiteEvidenceRepository(db, schedule.System()),
 		corpusCounter:         corpusCounterProjection{},
 	}
 }

@@ -28,7 +28,10 @@ func DictationStreamReadiness(d Deps) func(context.Context, []capabilities.State
 		ctx, cancel := context.WithTimeout(ctx, dictationReadinessTimeout)
 		defer cancel()
 
-		cfg := h.resolveStreamPipelineConfig(ctx)
+		cfg, configErr := h.resolveStreamPipelineConfig(ctx)
+		if configErr != nil {
+			return capabilities.DictationStream{Status: capabilities.StatusUnknown, Reason: configErr.Error()}
+		}
 		if cfg.Mode == stt.ModeOff {
 			return capabilities.DictationStream{Status: capabilities.StatusUnavailable, Reason: "Streaming is disabled in Audio Tools settings"}
 		}

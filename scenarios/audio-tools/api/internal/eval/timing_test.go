@@ -6,12 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"math/rand"
 	"testing"
 
 	"github.com/stretchr/testify/require"
-
-	"audio-tools/internal/transcriptmetrics"
 )
 
 func TestScoreTimestampDrift_ReportsMatchedWordBoundaryErrors(t *testing.T) {
@@ -99,112 +96,18 @@ func TestScoreTimestampDrift_RejectsInvalidEvidence(t *testing.T) {
 	}
 }
 
-func TestTimestampMatchesPreservesCanonicalMinimumEditPath(t *testing.T) {
-	rng := rand.New(rand.NewSource(42))
-	for trial := 0; trial < 500; trial++ {
-		n, m := rng.Intn(9), rng.Intn(9)
-		ref, hyp := make([]string, n), make([]string, m)
-		for i := range ref {
-			ref[i] = string(rune('a' + rng.Intn(4)))
-		}
-		for i := range hyp {
-			hyp[i] = string(rune('a' + rng.Intn(4)))
-		}
-		_, operations := transcriptmetrics.AlignOperations(ref, hyp)
-		want := make([][2]int, 0)
-		for _, operation := range operations {
-			if operation.Kind == "match" {
-				want = append(want, [2]int{operation.ReferenceIndex, operation.HypothesisIndex})
-			}
-		}
-		got, err := timestampMatches(ref, hyp)
-		require.NoError(t, err)
-		require.Equal(t, want, got, "trial=%d ref=%v hyp=%v", trial, ref, hyp)
-	}
-}
-
-func TestTimestampMatchesRepeatedPrefixDoesNotForceEarlyMatch(t *testing.T) {
-	// A shared leading token may be matched later on the canonical optimal
-	// path when repeated tokens compete with deletion/insertion placement.
-	ref, hyp := []string{"d", "a", "d", "d", "b", "d"}, []string{"d", "d"}
-	got, err := timestampMatches(ref, hyp)
-	require.NoError(t, err)
-	require.Equal(t, [][2]int{{3, 0}, {5, 1}}, got)
-}
-
-func TestTimestampMatchesRejectsOversizedInputBeforeAllocation(t *testing.T) {
-	words := make([]string, 24_000)
-	for i := range words {
-		words[i] = "word"
-	}
-	hypothesis := append([]string(nil), words...)
-	hypothesis[len(hypothesis)-1] = "different"
-	_, err := timestampMatches(words, hypothesis)
-	require.ErrorContains(t, err, "exceeds 20000 words per side")
-}
-
-func TestTimestampMatchesAdmittedTwentyThousandWordIdentity(t *testing.T) {
-	words := make([]string, 20_000)
-	for i := range words {
-		words[i] = "word"
-	}
-	got, err := timestampMatches(words, words)
-	require.NoError(t, err)
-	require.Len(t, got, len(words))
-	require.Equal(t, [2]int{0, 0}, got[0])
-	require.Equal(t, [2]int{len(words) - 1, len(words) - 1}, got[len(got)-1])
-}
-
-func TestTimestampMatchesLongExactSuffixAvoidsFullAlignment(t *testing.T) {
-	words := make([]string, 20_000)
-	for i := range words {
-		words[i] = fmt.Sprintf("word%d", i)
-	}
-	hypothesis := append([]string(nil), words...)
-	hypothesis[0] = "corrected"
-
-	got, err := timestampMatches(words, hypothesis)
-	require.NoError(t, err)
-	require.Len(t, got, len(words)-1)
-	require.Equal(t, [2]int{1, 1}, got[0])
-	require.Equal(t, [2]int{len(words) - 1, len(words) - 1}, got[len(got)-1])
-}
-
-func TestTimestampMatchesUniquePrefixAndSuffixPreserveCanonicalPath(t *testing.T) {
-	const wordCount = 20_000
-	ref := make([]string, wordCount)
-	for i := range ref {
-		ref[i] = fmt.Sprintf("word%d", i)
-	}
-	hyp := append([]string(nil), ref...)
-	const changed = wordCount / 2
-	hyp[changed] = "corrected"
-
-	got, err := timestampMatches(ref, hyp)
-	require.NoError(t, err)
-	require.Len(t, got, wordCount-1)
-	require.Equal(t, [2]int{changed - 1, changed - 1}, got[changed-1])
-	require.Equal(t, [2]int{changed + 1, changed + 1}, got[changed])
-	require.Equal(t, [2]int{wordCount - 1, wordCount - 1}, got[len(got)-1])
-}
-
-func TestScoreTimestampDriftRejectsOversizedIdentityBeforeFastPath(t *testing.T) {
+func TestScoreTimestampDriftRejectsOversizedInputBeforeFastPaths(t *testing.T) {
 	words := make([]TimedWord, maxTimestampWords+1)
 	for i := range words {
 		start := float64(i) * .36
 		words[i] = TimedWord{Word: "word", Start: start, End: start + .2}
 	}
-	_, err := ScoreTimestampDrift(words, words)
-	require.ErrorContains(t, err, "exceeds 20000 words per side")
-}
-
-func TestTimestampMatchesRejectsOversizedIdentityBeforeFastPath(t *testing.T) {
-	words := make([]string, maxTimestampWords+1)
-	for i := range words {
-		words[i] = "word"
+	corrected := append([]TimedWord(nil), words...)
+	corrected[len(corrected)-1].Word = "corrected"
+	for _, hypothesis := range [][]TimedWord{words, corrected} {
+		_, err := ScoreTimestampDrift(words, hypothesis)
+		require.ErrorContains(t, err, "exceeds 20000 words per side")
 	}
-	_, err := timestampMatches(words, words)
-	require.ErrorContains(t, err, "exceeds 20000 words per side")
 }
 
 func BenchmarkScoreTimestampDrift_61MinuteWordCount(b *testing.B) {

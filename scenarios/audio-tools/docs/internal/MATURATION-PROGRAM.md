@@ -550,24 +550,25 @@ hardcoded winner:
   exception is a code-owned allowlist of the four current model IDs and their
   exact reason strings; seed data cannot authorize a fifth model.
 
-The current gate resolves corpus-quality references against the experiment
-service's persisted `QualificationEvidence` rows, requiring a passing owner
-verdict and matching model, capability, engine, and strategy in the machine
-receipt. The latency owner accepts only a persisted browser product-path row
-whose machine receipt contains the real-time `interactive-latency` claim from
-30 or more passing attempts; raw replay timing is not enough. Memory, platform,
-and license promotion receipts still lack integrated owners. The adjacent
-sources audited do not satisfy those contracts: host-portability rows currently
-record an incomplete aggregate matrix as `passed: false` (and their bounded
-cgroup sample is not a model-isolated memory qualification); resource manifests
-declare platform support but do not qualify model inference across the target
-matrix; model license fields are catalog declarations. Resource Ollama's
-rights evaluator can produce model-use decisions, but no persisted
-Audio-Tools promotion receipt owner currently joins those decisions to the
-catalog's commercial-license claim. These facets remain hard blockers;
-catalog-seed status strings and arbitrary references cannot satisfy them.
-`make catalog-check` exercises this fail-closed verification contract; it does
-not treat declaration strings as receipts. `modelcatalog.DefaultForVerified`
+The product and experiment use the same qualification evidence repository.
+The product reads its routed database while corpus and experiment execution
+remain in the lab. A corpus claim requires a current report joining the
+reviewed corpus, model, capability, engine, strategy and policy with all 12
+measured WER cells. Interactive latency requires the automated browser soak's
+measured capture-ready, first-partial, committed-lag, interim and final-tail
+results over at least 30 attempts and an hour. Both proofs are reserved to
+their producers. The release review register carries exact receipt bytes
+across namespaces. Product verification checks the reviewed source build,
+runtime composition, execution platform and artifact reference before
+accepting the measurement. Any copy in the local qualification database
+must agree. Publishing a row requires an independent release review.
+
+Platform promotion uses the reviewed physical device register. Memory
+verification requires an exact bounded measurement and reviewed ownership.
+Commercial promotion requires a rights decision over the exact composition.
+Ollama's local model-use decisions, manifest support and fixture host checks
+apply to their own scopes. `make catalog-check` exercises the fail-closed
+declaration contract. `modelcatalog.DefaultForVerified`
 and `DefaultForEngineVerified` provide a generic selection seam, and the
 opaque `modelpromotion.Result.VerifiedFor` callback is bound to the complete
 model declaration, including evidence refs and provider/engine identity. The

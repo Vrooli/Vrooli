@@ -135,6 +135,28 @@ type Connection interface {
 	Close() error
 }
 
+// ResponseCanceler is an optional extension for providers which can cancel an
+// exact session-owned response without changing another response or capture.
+// Implementations must ignore stale, unknown and repeated identities.
+type ResponseCanceler interface {
+	SupportsResponseCancellation() bool
+	CancelResponse(context.Context, string) error
+}
+
+// ResponseContextInterrupter can stop an exact response and reconcile its
+// assistant item before allowing the interrupted context to create new output.
+// A nil cutoff means the client could not establish a playback position.
+type ResponseContextInterrupter interface {
+	SupportsResponseContextInterruption() bool
+	InterruptResponse(context.Context, string, *PlaybackCutoff) error
+}
+
+type PlaybackCutoff struct {
+	ItemID       string
+	ContentIndex int32
+	AudioEndMs   uint32
+}
+
 // ProviderUsage is a provider-measured terminal usage record. ProviderReceiptID
 // identifies the provider session/usage record for idempotency; for GPT-Live
 // this is the session ID, not a financial invoice or an authenticated receipt.

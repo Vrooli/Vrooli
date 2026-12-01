@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"mime/multipart"
 	"net"
 	"net/http"
@@ -18,6 +19,7 @@ import (
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/envx"
 	"audio-tools/internal/logx"
+	"github.com/vrooli/vrooli/packages/capacity/activityedge"
 )
 
 // PackageLogger is the package-level logx.Logger used by stateless
@@ -96,11 +98,15 @@ func ResolveWhisperURLWith(env envx.Reader) string {
 // advance committedAudioBytes to the exact audio offset corresponding to
 // committed text, eliminating re-emission on subsequent transcriptions.
 type TranscriptionResult struct {
-	Text          string
-	HasConfidence bool
-	NoSpeechProb  float64
-	AvgLogProb    float64
-	Words         []TimedWord
+	Text           string
+	ManagedWhisper *activityedge.WhisperInferenceIdentity
+	// DecodedDurationSeconds is the duration before recognition, or zero
+	// when the decoder did not measure it. Segment endpoints are estimates.
+	DecodedDurationSeconds float64
+	HasConfidence          bool
+	NoSpeechProb           float64
+	AvgLogProb             float64
+	Words                  []TimedWord
 }
 
 // TimedWord is a single word with its audio-relative start/end seconds and
@@ -116,9 +122,9 @@ type TimedWord struct {
 // TranscribeBytes sends audio bytes to the Whisper /asr endpoint and returns
 // the transcribed text plus per-segment confidence signals.
 //
-// The audioformat engine owns container handling: canonical PCM is wrapped
-// in a WAV header (ffmpeg-free) and real containers pass straight to
-// Whisper's own decoder. format is the audioformat codec vocabulary
+// The audioformat engine wraps canonical PCM in a WAV header and decodes
+// containers outside the packaged native Whisper decoder's supported group.
+// WAV, FLAC and MP3 pass through. format is the codec vocabulary
 // describing the bytes; empty triggers a magic-byte sniff. The language
 // parameter is an ISO-639-1 code (e.g. "en"); when empty, Whisper
 // auto-detects. initialPrompt provides Whisper with context from previous
@@ -137,8 +143,21 @@ func TranscribeBytes(
 	initialPrompt string,
 	vadFilter bool,
 ) (TranscriptionResult, error) {
+	return transcribeBytes(ctx, whisperURL, httpClient, nil, engine, audio, format, language, initialPrompt, vadFilter)
+}
+
+func transcribeBytes(
+	ctx context.Context,
+	whisperURL string,
+	httpClient HTTPDoer,
+	managed *activityedge.WhisperInferenceClient,
+	engine *audioformat.Engine,
+	audio []byte,
+	format, language, initialPrompt string,
+	vadFilter bool,
+) (TranscriptionResult, error) {
 	// Entry trace: when a transcription hangs or comes back empty, this is
-	// the breadcrumb that tells operators which Whisper endpoint was hit and
+	// the breadcrumb that tells operators which Whisper endpoint was selected and
 	// how much audio went in. Paired with the event=whisper_response /
 	// event=whisper_error completion lines below.
 	packageLogger.Printf("event=whisper_request audio_bytes=%d format=%q language=%q vad_filter=%t whisper_url=%q",
@@ -160,6 +179,22 @@ func TranscribeBytes(
 			return TranscriptionResult{}, derr
 		}
 		codec = sniffed
+	}
+	if codec.RequiresNativeWhisperDecode() {
+		// The packaged native decoder rejects these containers. Normalize
+		// once for the local request. Durable recordings already arrive as PCM.
+		pcm, err := engine.NormalizeBounded(ctx, codec, audio, MaxAudioSize)
+		if err != nil {
+			return TranscriptionResult{}, fmt.Errorf("prepare %s for local Whisper: %w", codec, err)
+		}
+		audio, codec = pcm, audioformat.CodecPCMS16LE
+	}
+	if engine.IsExactWhisperSilence(ctx, codec, audio) {
+		if err := ctx.Err(); err != nil {
+			return TranscriptionResult{}, err
+		}
+		packageLogger.Printf("event=whisper_skipped reason=exact_silence audio_bytes=%d format=%q", len(audio), codec)
+		return TranscriptionResult{}, nil
 	}
 	transcoded, filename, err := engine.PrepareForWhisper(codec, audio)
 	if err != nil {
@@ -189,6 +224,7 @@ func TranscribeBytes(
 	targetURL += "&word_timestamps=true"
 
 	pr, pw := io.Pipe()
+	defer pr.Close()
 	writer := multipart.NewWriter(pw)
 
 	go func() {
@@ -215,7 +251,7 @@ func TranscribeBytes(
 		return TranscriptionResult{}, fmt.Errorf("voice transcription HTTP client is not configured")
 	}
 	httpStart := time.Now()
-	resp, err := httpClient.Do(req)
+	resp, identity, err := managed.Do(req, httpClient)
 	if err != nil {
 		latencyMS := time.Since(httpStart).Milliseconds()
 		reason := "transport"
@@ -243,15 +279,16 @@ func TranscribeBytes(
 	// fold the segment signals into a single TranscriptionResult so the
 	// signal-domain egress stage can gate on them.
 	var result struct {
-		Text     string `json:"text"`
+		Text     string  `json:"text"`
+		Duration float64 `json:"duration"`
 		Segments []struct {
 			NoSpeechProb float64 `json:"no_speech_prob"`
 			AvgLogprob   float64 `json:"avg_logprob"`
 			Words        []struct {
-				Word        string  `json:"word"`
-				Start       float64 `json:"start"`
-				End         float64 `json:"end"`
-				Probability float64 `json:"probability"`
+				Word        string   `json:"word"`
+				Start       *float64 `json:"start"`
+				End         *float64 `json:"end"`
+				Probability float64  `json:"probability"`
 			} `json:"words"`
 		} `json:"segments"`
 	}
@@ -270,17 +307,35 @@ func TranscribeBytes(
 	packageLogger.Printf("event=whisper_response status=%d latency_ms=%d chars=%d empty=%t",
 		resp.StatusCode, latencyMS, len([]rune(result.Text)), empty)
 
-	out := TranscriptionResult{Text: result.Text}
+	// Native Whisper serializes the decoded 16 kHz sample count divided by
+	// the sample rate as float32. Recover sample precision for short inputs.
+	decodedSamples := math.Round(result.Duration * audioformat.CanonicalSampleRate)
+	if codec.IsCanonicalPCM() {
+		decodedSamples = 0
+		if len(audio)%audioformat.CanonicalBytesPerSample == 0 {
+			decodedSamples = float64(len(audio) / audioformat.CanonicalBytesPerSample)
+		}
+	}
+	out := TranscriptionResult{
+		Text:                   result.Text,
+		ManagedWhisper:         identity,
+		DecodedDurationSeconds: decodedSamples / audioformat.CanonicalSampleRate,
+	}
 	if n := len(result.Segments); n > 0 {
 		var sumNoSpeech, sumLogprob float64
+		missingWordGeometry := false
 		for _, seg := range result.Segments {
 			sumNoSpeech += seg.NoSpeechProb
 			sumLogprob += seg.AvgLogprob
 			for _, w := range seg.Words {
+				if w.Start == nil || w.End == nil {
+					missingWordGeometry = true
+					continue
+				}
 				out.Words = append(out.Words, TimedWord{
 					Word:  w.Word,
-					Start: w.Start,
-					End:   w.End,
+					Start: *w.Start,
+					End:   *w.End,
 					Prob:  w.Probability,
 				})
 			}
@@ -288,6 +343,9 @@ func TranscribeBytes(
 		out.HasConfidence = true
 		out.NoSpeechProb = sumNoSpeech / float64(n)
 		out.AvgLogProb = sumLogprob / float64(n)
+		if missingWordGeometry {
+			out.Words = nil
+		}
 	}
 	return out, nil
 }

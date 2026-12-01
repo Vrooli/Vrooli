@@ -491,20 +491,40 @@ func TestKyutaiProvider_BoundsInFlightAudioUntilProcessedCredit(t *testing.T) {
 				return
 			}
 		}
-		_ = conn.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
-		mt, _, readErr := conn.ReadMessage()
-		ninthArrivedEarly <- readErr == nil && mt == websocket.BinaryMessage
-		_ = conn.SetReadDeadline(time.Time{})
-		if err = conn.WriteMessage(websocket.TextMessage, []byte(vendorws.EncodeJSON(map[string]any{"type": "processed", "processed_batches": expectedWindow}))); err != nil {
+		// The claimed ninth batch has never been sent. It cannot replenish credits.
+		if err = conn.WriteJSON(map[string]any{"type": "processed", "processed_batches": expectedWindow + 1}); err != nil {
 			return
 		}
-		for i := 0; i < 2; i++ {
-			mt, _, readErr = conn.ReadMessage()
-			if readErr != nil || mt != websocket.BinaryMessage {
+		next := make(chan int, 3)
+		go func() {
+			defer close(next)
+			for i := 0; i < 3; i++ {
+				mt, _, err := conn.ReadMessage()
+				if err != nil {
+					return
+				}
+				next <- mt
+			}
+		}()
+		remaining := 2
+		select {
+		case mt := <-next:
+			ninthArrivedEarly <- mt == websocket.BinaryMessage
+			remaining--
+		case <-time.After(100 * time.Millisecond):
+			ninthArrivedEarly <- false
+		}
+		if err = conn.WriteJSON(map[string]any{"type": "processed", "processed_batches": expectedWindow}); err != nil {
+			return
+		}
+		for i := 0; i < remaining; i++ {
+			if <-next != websocket.BinaryMessage {
 				return
 			}
 		}
-		_, _, _ = conn.ReadMessage() // end
+		if <-next != websocket.TextMessage {
+			return
+		}
 		_ = conn.WriteMessage(websocket.TextMessage, []byte(vendorws.EncodeJSON(map[string]any{"type": "done"})))
 	}))
 	defer srv.Close()
@@ -516,11 +536,19 @@ func TestKyutaiProvider_BoundsInFlightAudioUntilProcessedCredit(t *testing.T) {
 		chunks <- sttchain.AudioChunk{Audio: []byte{byte(i), 0x01}}
 	}
 	close(chunks)
-	events, err := p.TranscribeStreaming(context.Background(), sttchain.StreamStart{}, chunks)
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	events, err := p.TranscribeStreaming(ctx, sttchain.StreamStart{}, chunks)
 	require.NoError(t, err)
 	for range events {
 	}
-	require.False(t, <-ninthArrivedEarly, "the ninth PCM batch must wait for resource processed credit")
+	select {
+	case early := <-ninthArrivedEarly:
+		require.False(t, early, "an acknowledgement beyond the sent window must not replenish credit")
+	default:
+		t.Fatal("resource never observed the initial send window")
+	}
+	require.NoError(t, ctx.Err(), "valid cumulative acknowledgement must unlock the remaining audio")
 }
 
 func TestKyutaiProvider_TranslatesEventStream(t *testing.T) {

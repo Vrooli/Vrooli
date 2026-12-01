@@ -59,6 +59,12 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 )
 
 func (s *sqliteRepository) Create(ctx context.Context, c Clip) (created Clip, retErr error) {
+	if c.ReferenceReview != nil {
+		annotation := *c.ReferenceReview
+		annotation.Authority = nil
+		annotation.ReviewGroupID = ""
+		c.ReferenceReview = &annotation
+	}
 	if err := c.TimedReference.Validate(c.DurationMs); err != nil {
 		return Clip{}, fmt.Errorf("corpus: clip %q: %w", c.ID, err)
 	}
@@ -191,10 +197,6 @@ func (s *sqliteRepository) ReviewReferenceGroup(ctx context.Context, members []R
 	if groupCount != len(members) {
 		return nil, fmt.Errorf("corpus: source variants changed during grouped review; reload the group")
 	}
-	encoded, err := json.Marshal(review)
-	if err != nil {
-		return nil, fmt.Errorf("encode grouped reference review: %w", err)
-	}
 	for _, member := range members {
 		var savedText, gotSourceID, gotRevision, gotSpeaker, gotAccent, gotManifestDigest, gotLineageDigest string
 		if err := tx.QueryRowContext(ctx, `SELECT reference_text, source_id, corpus_revision, speaker_pseudonym, accent_group, manifest_transcript_sha256, lineage_manifest_sha256 FROM corpus_clips WHERE id = ?`, member.ID).Scan(&savedText, &gotSourceID, &gotRevision, &gotSpeaker, &gotAccent, &gotManifestDigest, &gotLineageDigest); errors.Is(err, sql.ErrNoRows) {
@@ -223,6 +225,16 @@ func (s *sqliteRepository) ReviewReferenceGroup(ctx context.Context, members []R
 			if _, err := tx.ExecContext(ctx, `DELETE FROM corpus_timed_references WHERE clip_id = ?`, member.ID); err != nil {
 				return nil, fmt.Errorf("clear stale timings for %q: %w", member.ID, err)
 			}
+		}
+		memberReview := review
+		if review.Authority != nil {
+			authority := *review.Authority
+			authority.ClipSHA256 = member.qualificationBinding
+			memberReview.Authority = &authority
+		}
+		encoded, err := json.Marshal(memberReview)
+		if err != nil {
+			return nil, fmt.Errorf("encode grouped reference review for %q: %w", member.ID, err)
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO corpus_reference_reviews (clip_id, review_json, updated_at) VALUES (?, ?, ?) ON CONFLICT(clip_id) DO UPDATE SET review_json = excluded.review_json, updated_at = excluded.updated_at`, member.ID, string(encoded), s.clock.Now().UTC().Format(clipTimeFormat)); err != nil {
 			return nil, fmt.Errorf("store grouped review for %q: %w", member.ID, err)

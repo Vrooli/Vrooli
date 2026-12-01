@@ -62,10 +62,44 @@ func TestTranscribeModelFlagSelectsModelHeader(t *testing.T) {
 	require.Equal(t, "rumble-2-flash", fake.transcribeModelID)
 }
 
+func TestTranscribeReportsSpeakerExtractionDisposition(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "clip.wav")
+	require.NoError(t, os.WriteFile(file, []byte("pcm"), 0o600))
+	for _, tt := range []struct {
+		disposition string
+		message     string
+	}{
+		{"original", "The transcript used the original speaker mix."},
+		{"separated", "The transcript used separated speech from the target speaker."},
+		{"rejected", "Speaker policy withheld the transcript."},
+	} {
+		t.Run(tt.disposition, func(t *testing.T) {
+			fake := &fakeSvc{transcribe: func(*sttv1.TranscribeRequest) (*sttv1.TranscribeResponse, error) {
+				return &sttv1.TranscribeResponse{
+					Text:          "hello",
+					PolicyDetails: map[string]string{"speaker_extraction_disposition": tt.disposition},
+				}, nil
+			}}
+			app := mountSTT(t, fake)
+			h := newHandlers(app)
+			schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}}}
+			ctx, buf := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
+				Flags: map[string]string{"file": file},
+			})
+			require.NoError(t, h.transcribe(ctx))
+			require.Contains(t, buf.String(), tt.message)
+			if tt.disposition == "rejected" {
+				require.NotContains(t, buf.String(), "Transcribed via")
+				require.NotContains(t, buf.String(), "hello")
+			}
+		})
+	}
+}
+
 func TestTranscribeStreamUsesH2CGRPCTransport(t *testing.T) {
 	dir := t.TempDir()
-	file := filepath.Join(dir, "in.wav")
-	require.NoError(t, os.WriteFile(file, []byte("PCMDATA"), 0o600))
+	file := filepath.Join(dir, "in.pcm")
+	require.NoError(t, os.WriteFile(file, []byte("PCMDATA!"), 0o600))
 
 	app := mountSTTH2C(t, &fakeSvc{
 		transcribeStream: func(_ context.Context, stream *connect.BidiStream[sttv1.TranscribeStreamRequest, sttv1.TranscribeStreamEvent]) error {
@@ -85,7 +119,7 @@ func TestTranscribeStreamUsesH2CGRPCTransport(t *testing.T) {
 					require.Equal(t, "kyutai", p.Start.GetConfig().GetEngineId())
 				case *sttv1.TranscribeStreamRequest_AudioChunk:
 					sawChunk = true
-					require.Equal(t, []byte("PCMDATA"), p.AudioChunk.Audio)
+					require.Equal(t, []byte("PCMDATA!"), p.AudioChunk.Audio)
 					require.Equal(t, uint64(0), p.AudioChunk.Sequence)
 					require.Len(t, p.AudioChunk.Sha256, 32)
 				case *sttv1.TranscribeStreamRequest_End:
@@ -117,7 +151,7 @@ func TestTranscribeStreamUsesH2CGRPCTransport(t *testing.T) {
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "engine"}, {Name: "chunk-bytes"}}}
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "engine"}, {Name: "format"}, {Name: "chunk-bytes"}}}
 	ctx, buf := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"file": file, "engine": "kyutai", "chunk-bytes": "999"}, JSON: true,
 	})

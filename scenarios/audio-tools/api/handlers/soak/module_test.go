@@ -14,6 +14,7 @@ import (
 	"audio-tools/internal/acceptance"
 	"audio-tools/internal/conformance"
 	intexp "audio-tools/internal/experiment"
+	trustfloor "audio-tools/internal/qualification"
 	"audio-tools/internal/soak"
 
 	"github.com/stretchr/testify/require"
@@ -137,10 +138,14 @@ func TestDeviceEvidenceRequiresQualifiedRunAndEnumeratedQualificationDevice(t *t
 	require.False(t, deviceEvidencePassed(run, nil, device))
 
 	device.SelectedLabel = "Vrooli_Qualification_Microphone"
-	machine := map[string]any{"acceptance": map[string]any{"dictation-trust": true}, "device_profile": "D1", "run_id": run.RunID}
+	machine := map[string]any{
+		"acceptance": map[string]any{"dictation-trust": true}, "device_profile": "D1", "run_id": run.RunID,
+		trustfloor.RealtimeLatencyOwnerField: trustfloor.RealtimeLatencyProof{Attempts: 30},
+	}
 	deviceMachine := deviceMachineEvidence(machine, device)
 	require.NotContains(t, deviceMachine, "acceptance")
 	require.NotContains(t, deviceMachine, "device_profile")
+	require.NotContains(t, deviceMachine, trustfloor.RealtimeLatencyOwnerField)
 	require.Equal(t, "pipewire-host-device", deviceMachine["device_path"])
 	require.NotContains(t, deviceEvidenceNotes(device), "BAS returned no device evidence")
 	require.Contains(t, deviceEvidenceNotes(nil), "BAS returned no device evidence")
@@ -170,6 +175,33 @@ func TestProviderParityRequiresProductAndIndependentProviderReceipts(t *testing.
 			"corpus-quality": map[string]any{"in_band": true, "negative_controls_passed": true},
 		})},
 	}
+	require.False(t, providerParityEligible(run, "D1", history), "compatibility flags alone cannot qualify parity")
+	history[1].Kind = trustfloor.QualificationCorpusQuality
+	history[1].PolicyProfile = "test-policy"
+	var qualityEnvelope map[string]any
+	require.NoError(t, json.Unmarshal(history[1].MachineJSON, &qualityEnvelope))
+	qualityCell := map[string]string{"engine_id": "kyutai", "model_id": "model-1", "strategy": "passthrough", "capability": "stt", "policy_profile": "test-policy"}
+	var metrics []map[string]any
+	for _, group := range []struct {
+		name, suffix string
+		limit        float64
+	}{{"clean", "clean", 0.10}, {"noisy_20db", "20db", 0.20}, {"noisy_10db", "10db", 0.20}} {
+		for _, accent := range []string{"", "uk", "us", "south_african"} {
+			name := group.name
+			if accent != "" {
+				name = "accent_noise:" + accent + ":" + group.suffix
+			}
+			metrics = append(metrics, map[string]any{"name": name, "available": true, "wer": 0.01, "max_wer": group.limit, "ref_words": 50})
+		}
+	}
+	qualityEnvelope[trustfloor.CorpusQualityMeasurementField] = map[string]any{
+		"schema_version": trustfloor.CorpusQualityMeasurementSchema,
+		"passed":         true, "metrics": metrics, "provider_cell": qualityCell,
+		"corpus": map[string]any{"eligible": true, "revision": acceptance.Cohort},
+	}
+	encoded, err := json.Marshal(qualityEnvelope)
+	require.NoError(t, err)
+	history[1].MachineJSON = encoded
 	require.True(t, providerParityEligible(run, "D1", history))
 	history[1].Passed = false
 	require.False(t, providerParityEligible(run, "D1", history))

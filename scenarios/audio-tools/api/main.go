@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
@@ -77,7 +78,7 @@ func main() {
 			if httpServer == nil {
 				return nil
 			}
-			return httpServer.Shutdown(ctx)
+			return errors.Join(deps.NativeTurns.Close(ctx), httpServer.Shutdown(ctx))
 		},
 		LifecycleConfiguredExternally: true,
 		Cleanup:                       func(ctx context.Context) error { return cleanup() },

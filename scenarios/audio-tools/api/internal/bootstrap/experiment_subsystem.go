@@ -16,6 +16,7 @@ import (
 	expreport "audio-tools/internal/experiment/report"
 	"audio-tools/internal/logx"
 	"audio-tools/internal/providercatalog"
+	trustfloor "audio-tools/internal/qualification"
 	sttpkg "audio-tools/internal/stt"
 	sttpipeline "audio-tools/internal/stt/pipeline"
 	inttts "audio-tools/internal/tts"
@@ -28,7 +29,7 @@ import (
 
 func buildExperimentSubsystem(ctx context.Context, env Env, db *database.RoutedDB, logger logx.Logger, whisperSvc *sttpipeline.WhisperTranscriber, speakerClient *sttpipeline.SpeakerClient, ttsSvc *inttts.Service, audioEngine *audioformat.Engine) experimentSubsystem {
 	if !env.EnableLabAPI {
-		return experimentSubsystem{experimentCounter: emptyExperimentCounter{}}
+		return experimentSubsystem{experimentCounter: emptyExperimentCounter{}, qualificationEvidence: trustfloor.NewSQLiteEvidenceRepository(db, schedule.System())}
 	}
 	// The lab API keeps aggregate projections colocated with the metadata
 	// repository while the product build has no dependency on these packages.

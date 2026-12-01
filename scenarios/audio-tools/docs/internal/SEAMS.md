@@ -759,28 +759,26 @@ The scenario boundary tests instead assert that each production
 from `@vrooli/audio-capture-browser`. Scenario API calls, provider classes,
 audio cues, and transport URLs remain host-owned in `voiceCoreServices.ts`.
 
-### `voice/pcmCapture.PcmCaptureFactory` (embed PCM capture seam)
+### `pcmCapture.AsyncPcmCaptureFactory` (browser PCM capture seam)
 
 The browser-streaming provider captures microphone audio as raw PCM rather
 than MediaRecorder/WebM, so it can declare `format=pcm_s16le` and hit the
 server's ffmpeg-free fast-path. Lives in
 `packages/audio-capture-browser/src/pcmCapture.ts`.
 
-- **Interface**: `PcmCaptureFactory = (stream, onFrame) => PcmCapture`. The
-  factory wires the Web Audio graph and invokes `onFrame(Float32Array,
-  sampleRate)` per delivered frame; `PcmCapture.stop()` tears the graph down.
-- **Production wiring**: `PcmVoiceStreamProvider` uses the package's canonical
-  capture factory, which taps the shared AudioContext via a ScriptProcessor
-  fallback (the AudioWorklet migration remains a tracked PROBLEMS.md
-  follow-up).
+- The factory accepts a MediaStream and delivers each frame as Float32 PCM
+  with its sample rate. It returns a capture handle or a promise for one.
+  The handle's `stop()` removes callbacks and attempts to disconnect each
+  node, even if the browser has already released an earlier node.
+- `PcmVoiceStreamProvider` uses the shared AudioContext and the package's
+  canonical factory. The factory prefers AudioWorklet and uses a
+  ScriptProcessor when a usable worklet cannot deliver the first frame.
 - **Test seam**: the package long-session harness injects a fake capture factory
   that records the `onFrame` callback and lets tests push synthetic frames —
   no real AudioContext (jsdom has none).
-- **Why a seam**: isolates the only un-unit-testable part (live Web Audio
-  wiring) from the provider's send/buffer/drop/retain policy, and lets the
-  AudioWorklet migration swap one factory without touching the provider or
-  its tests. The pure Float32→s16le + WAV conversion lives separately in
-  `voice/pcm.ts` (fully unit-tested in `pcm.test.ts`).
+- The shared browser package tests graph wiring and teardown separately
+  from provider send, buffering and retention policy. Float32 to signed
+  16-bit PCM and WAV conversion live in the package's `pcm.ts`.
 - **Protocol coupling**: the provider wraps each canonical chunk with the v2
   session identity, absolute sample cursors, and SHA-256 digest from
   `packages/audio-capture-browser`; the server verifies the digest before it

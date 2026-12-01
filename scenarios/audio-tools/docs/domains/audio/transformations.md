@@ -203,59 +203,37 @@ The presence check is intentionally not a general seam in production;
 | Unknown output format (ffmpeg muxer error) | `runFfmpeg` | `CodeInvalidArgument` |
 | ffmpeg not on PATH | `hasFfmpeg() == false` | `CodeFailedPrecondition` |
 | ffprobe not on PATH | `Probe` | `CodeFailedPrecondition` |
+| Aggregate transform output or concurrent request limit | Renderer / module admission | `CodeResourceExhausted` |
 | Context canceled or deadline exceeded | `runFfmpeg` / `runFfprobeJSON` | `CodeCanceled` / `CodeDeadlineExceeded` |
 | Temp-file creation failure (disk full, perms) | `writeTempInputs` / `runFfprobeJSON` | `CodeInternal` |
 | Unexpected ffmpeg error | stderr-joined error | `CodeInternal` |
 
 ## Capacity Notes
 
-Every operation forks an ffmpeg subprocess. Concurrency is bounded by
-the host's CPU and ffmpeg's own threading; there is no in-process
-queue or rate limit. Operators expecting bursty traffic should front
-the API with a request-concurrency limit upstream rather than adding
-one inside the chain.
+The Connect module admits two transform requests at a time before decoding
+their message bodies. Requests above that limit receive
+`resource_exhausted`. An admitted request has five minutes for upload and
+processing, subject to any shorter caller deadline. The response has one
+additional second to report a timeout.
 
-Pipe-based operations (transcode, trim, fade, volume, normalize)
-allocate roughly `2× audio bytes` (input buffer + ffmpeg stdout
-capture) and one subprocess per request. The temp-file paths (probe,
-metadata, merge, split) additionally write to `os.TempDir()`; large
-inputs hit the disk twice (write, then read by ffmpeg/ffprobe).
-Cleanup is deferred so a panic between create and defer registration
-does not leak; paths are recorded immediately after creation.
+The request and encoded response limits are 256 MiB. FFmpeg output has a
+128 MiB audio budget per request. Split shares that budget across all
+chunks. Exceeding it stops the renderer and returns
+`resource_exhausted` for the whole operation. FFprobe JSON has a separate
+1 MiB allowance. Native decoder working memory and Go serialization still
+depend on the input and codec.
 
-Uniform `chunk_seconds` splits with 2–32 output chunks use one `Probe`
-and one ffmpeg process. The process decodes once, applies a separate
-`atrim` branch to each chunk, and writes each encoded output to a temp
-file. Explicit `boundaries_seconds`, one-chunk results, and uniform
-splits above 32 chunks retain the existing `Probe` plus one ffmpeg trim
-per chunk. The 32-chunk threshold bounds filter-graph size and the
-number of simultaneously open outputs; `maxSplitChunks` still caps all
-routes at 10,001 output chunks.
+On platforms that support inherited file descriptors, uniform
+`chunk_seconds` splits with 2–32 chunks use one FFmpeg decode after probing.
+Each `atrim` branch sends encoded data through a separate pipe that spends
+from the shared budget. Streamed WAV lengths are finalized from the actual
+output. Windows, explicit boundaries, and larger plans use separate
+bounded trims. Split caps computed cuts at 10,000.
 
-The batch route preserves the existing reported start, duration, and
-content-type metadata. `atrim` works on decoded timestamps, rather than
-the packet-boundary `-segment_time` muxer. On a local Linux host with
-FFmpeg 6.1.1, the six-chunk end-to-end Go benchmark (including probe and
-temp-file work) measured 0.094 s for WAV batch vs. 0.315 s for independent
-trims, and 0.102 s vs. 0.281 s for MP3 input, about 3.4× and 2.8× faster.
-This is a single-host measurement, not a cross-platform qualification.
-Container encoders can
-report durations quantized by codec frames (for example MP3 priming),
-as they already do for independent trims.
-
-The batch path writes one temp input and one temp output per chunk under
-`os.TempDir()`; cleanup runs on success, ffmpeg error, or cancellation.
-Other operations and fallback splits continue to use the stdout pipe
-path and/or their existing temp-file behavior.
-
-`Merge` writes every source to a temp file before invoking ffmpeg
-with `-i path` for each. Merging many sources opens many temp files
-concurrently; the host's `ulimit -n` is the practical ceiling. Sources
-are expected to share a compatible sample rate/layout; mismatches
-fail at ffmpeg rather than being silently resampled.
-
-The Connect transform module limits each unary request to 256 MiB before
-decoding. Both explicit and uniform splits cap computed cuts at 10,000.
+Merge stages its source files before starting FFmpeg. A crossfade measures
+decoded samples from bounded prefixes so missing container durations do
+not bypass validation. Temporary inputs are removed on success, error, and
+cancellation.
 
 ## Cross-References
 

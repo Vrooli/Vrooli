@@ -33,12 +33,26 @@ func (t *wallStreamIdleTimer) Reset(d time.Duration) {
 	t.timer.Reset(d)
 }
 
-// watchStreamIdle tracks audio arrival independently of Receive. Receive is
-// synchronous and cannot be canceled directly, so timeout must cancel the
-// pipeline and let the handler return; Connect then tears down the transport.
-func watchStreamIdle(ctx context.Context, timer StreamIdleTimer, timeout time.Duration, activity <-chan struct{}, inputDone <-chan struct{}, onExpire func()) <-chan struct{} {
-	expired := make(chan struct{})
+type streamIdleWatch struct {
+	expired chan struct{}
+	stopped chan struct{}
+}
+
+func (w streamIdleWatch) timedOut() bool {
+	select {
+	case <-w.expired:
+		return true
+	default:
+		return false
+	}
+}
+
+// watchStreamIdle bounds a stage's time without progress. Its caller can join
+// the watcher before switching stages so an old timer cannot cancel new work.
+func watchStreamIdle(ctx context.Context, timer StreamIdleTimer, timeout time.Duration, activity <-chan struct{}, inputDone <-chan struct{}, onExpire func()) streamIdleWatch {
+	watch := streamIdleWatch{expired: make(chan struct{}), stopped: make(chan struct{})}
 	go func() {
+		defer close(watch.stopped)
 		defer timer.Stop()
 		for {
 			select {
@@ -49,12 +63,31 @@ func watchStreamIdle(ctx context.Context, timer StreamIdleTimer, timeout time.Du
 			case <-activity:
 				timer.Reset(timeout)
 			case <-timer.C():
+				// A deadline can become readable with a queued progress or
+				// completion signal. Honor that signal before expiring.
+				select {
+				case <-ctx.Done():
+					return
+				case <-inputDone:
+					return
+				case <-activity:
+					timer.Reset(timeout)
+					continue
+				default:
+				}
 				// Publish the reason before cancellation wakes the handler.
-				close(expired)
+				close(watch.expired)
 				onExpire()
 				return
 			}
 		}
 	}()
-	return expired
+	return watch
+}
+
+func signalStreamActivity(activity chan<- struct{}) {
+	select {
+	case activity <- struct{}{}:
+	default:
+	}
 }

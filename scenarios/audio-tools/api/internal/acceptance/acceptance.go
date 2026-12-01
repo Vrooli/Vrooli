@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"audio-tools/internal/conformance"
+	qualification "audio-tools/internal/qualification"
 )
 
 const (
@@ -48,6 +49,11 @@ func MachineJSON(run conformance.Run, deviceProfile, corpusRevision, policyRevis
 		"provider_cell": providerCell,
 		"run_id":        run.RunID, "lane": run.Lane, "acceptance": claims,
 	}
+	if _, claimed := claims["interactive-latency"]; claimed {
+		if latency := realtimeLatencyProof(run); latency.Complete() {
+			envelope[qualification.RealtimeLatencyOwnerField] = latency
+		}
+	}
 	return json.Marshal(envelope)
 }
 
@@ -81,7 +87,7 @@ func MachineJSONForCell(build, deviceProfile, corpusRevision, policyRevision, en
 // treats recognition mistakes separately from interval loss and recovery.
 // Accelerated or partial runs earn no claims.
 func ClaimsForRealtimeRun(run conformance.Run) map[string]any {
-	if run.Lane != conformance.LaneRealtime || run.DurationMs < 60*60*1000 || strings.TrimSpace(run.Fault) != "" {
+	if run.Lane != conformance.LaneRealtime || run.DurationMs < qualification.MinimumRealtimeLatencyDuration || strings.TrimSpace(run.Fault) != "" {
 		return nil
 	}
 	claims := map[string]any{}
@@ -100,11 +106,29 @@ func ClaimsForRealtimeRun(run conformance.Run) map[string]any {
 	// but the adopted latency gate also requires at least 30 paced attempts for
 	// each route/profile cohort. Do not let a long single-turn soak claim the
 	// latency row.
-	if run.Turns >= 30 && conformance.PassedAssertions(run, "capture_ready_latency", "first_partial_latency_stable", "committed_text_lag_stable", "continuous_interim_text_visible") {
+	if realtimeLatencyProof(run).Complete() {
 		claims["interactive-latency"] = map[string]any{"in_band": true, "negative_controls_passed": true, "attempts": run.Turns}
 	}
 	if len(claims) == 0 {
 		return nil
 	}
 	return claims
+}
+
+func realtimeLatencyProof(run conformance.Run) qualification.RealtimeLatencyProof {
+	if run.Lane != conformance.LaneRealtime || run.Fault != "" ||
+		!conformance.PassedAssertions(run, qualification.RealtimeLatencyAssertions()...) {
+		return qualification.RealtimeLatencyProof{}
+	}
+	proof := qualification.RealtimeLatencyProof{
+		DurationMs:   run.DurationMs,
+		Attempts:     run.Turns,
+		Observations: make(map[string]string, len(run.Assertions)),
+	}
+	for _, observation := range run.Assertions {
+		if observation.Outcome == conformance.OutcomePassed {
+			proof.Observations[observation.Name] = observation.Detail
+		}
+	}
+	return proof
 }

@@ -75,13 +75,17 @@ type openMessage struct {
 }
 
 type clientMessage struct {
-	Type        string `json:"type"`
-	AudioBase64 string `json:"audio_base64,omitempty"`
-	Format      string `json:"format,omitempty"`
-	SampleRate  int32  `json:"sample_rate,omitempty"`
-	Sequence    uint64 `json:"sequence,omitempty"`
-	Text        string `json:"text,omitempty"`
-	Reason      string `json:"reason,omitempty"`
+	Type         string  `json:"type"`
+	AudioBase64  string  `json:"audio_base64,omitempty"`
+	Format       string  `json:"format,omitempty"`
+	SampleRate   int32   `json:"sample_rate,omitempty"`
+	Sequence     uint64  `json:"sequence,omitempty"`
+	Text         string  `json:"text,omitempty"`
+	Reason       string  `json:"reason,omitempty"`
+	ResponseID   string  `json:"response_id,omitempty"`
+	ItemID       string  `json:"item_id,omitempty"`
+	ContentIndex *int32  `json:"content_index,omitempty"`
+	AudioEndMs   *uint32 `json:"audio_end_ms,omitempty"`
 }
 
 func serveWebSocket(coordinator *Coordinator, w http.ResponseWriter, req *http.Request) {
@@ -114,7 +118,11 @@ func serveWebSocket(coordinator *Coordinator, w http.ResponseWriter, req *http.R
 	// admission checks have succeeded. Keep this acknowledgment ahead of the
 	// session event pump so its meaning is unambiguous to clients.
 	_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
-	if err := conn.WriteJSON(map[string]string{"type": "ready"}); err != nil {
+	ready := map[string]string{"type": "ready"}
+	if mode := handle.playbackMode(); mode != "" {
+		ready["playback_mode"] = mode
+	}
+	if err := conn.WriteJSON(ready); err != nil {
 		_ = handle.Close("client-disconnected")
 		return
 	}
@@ -256,11 +264,43 @@ func handleClientMessage(ctx context.Context, handle *Handle, message clientMess
 		}
 		return true
 	case "barge_in":
+		if handle.playbackMode() != "" {
+			writeError("unscoped interruption unavailable")
+			return false
+		}
 		reason := session.BargeInExplicit
 		if message.Reason == string(session.BargeInVAD) {
 			reason = session.BargeInVAD
 		}
 		handle.BargeIn(reason)
+		return true
+	case "cancel_response":
+		if message.Reason != string(session.BargeInExplicit) || !validDelegationID(message.ResponseID) {
+			writeError("invalid explicit response cancellation")
+			return false
+		}
+		if handle.cancelResponse(ctx, message.ResponseID) != nil {
+			writeError("response cancellation unavailable")
+			return false
+		}
+		return true
+	case "interrupt_response":
+		if message.Reason != string(session.BargeInExplicit) || !validDelegationID(message.ResponseID) {
+			writeError("invalid explicit response interruption")
+			return false
+		}
+		var cutoff *PlaybackCutoff
+		if message.ItemID != "" || message.ContentIndex != nil || message.AudioEndMs != nil {
+			if !validDelegationID(message.ItemID) || message.ContentIndex == nil || *message.ContentIndex != 0 || message.AudioEndMs == nil {
+				writeError("invalid response playback position")
+				return false
+			}
+			cutoff = &PlaybackCutoff{ItemID: message.ItemID, ContentIndex: *message.ContentIndex, AudioEndMs: *message.AudioEndMs}
+		}
+		if handle.interruptResponse(ctx, message.ResponseID, cutoff) != nil {
+			writeError("response context interruption unavailable")
+			return false
+		}
 		return true
 	case "close":
 		return false

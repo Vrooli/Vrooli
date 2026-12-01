@@ -241,7 +241,7 @@ func TestStreamIdlePublishesTimeoutBeforeCancelingPipeline(t *testing.T) {
 		t.Fatal("idle timer did not fire")
 	}
 	select {
-	case <-expired:
+	case <-expired.expired:
 	default:
 		t.Fatal("the idle reason is still hidden when pipeline cancellation begins")
 	}

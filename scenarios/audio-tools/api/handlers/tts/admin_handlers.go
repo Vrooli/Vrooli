@@ -31,18 +31,8 @@ func (h *connectHandler) GetCache(ctx context.Context, req *connect.Request[ttsv
 	if h.deps.Cache == nil || req.Msg.GetEventId() == "" {
 		return connect.NewResponse(&ttsv1.GetCacheResponse{Hit: false}), nil
 	}
-	key := inttts.CacheKey{
-		EventID:        req.Msg.GetEventId(),
-		Backend:        h.deps.CacheBackend,
-		Voice:          req.Msg.GetVoice(),
-		Speed:          req.Msg.GetSpeed(),
-		ResponseFormat: h.effectiveResponseFormat(ctx, protomap.ResponseFormatFromProto(req.Msg.GetResponseFormat())),
-		Version:        req.Msg.GetVersion(),
-		ChunkIndex:     req.Msg.GetChunkIndex(),
-	}
-	if key.Version == "" {
-		key.Version = "active"
-	}
+	format := h.effectiveResponseFormat(ctx, protomap.ResponseFormatFromProto(req.Msg.GetResponseFormat()))
+	key := eventAudioKey(req.Msg, h.deps.CacheBackend, format)
 	entry, ok := h.deps.Cache.Get(key)
 	if !ok && key.Backend == "auto" {
 		var backends []string

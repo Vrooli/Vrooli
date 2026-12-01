@@ -16,11 +16,23 @@ import (
 const (
 	defaultSummarizeConcurrency  = 2
 	autoSummarizeFailureCooldown = 30 * time.Second
+	briefSummaryWordLimit        = 40
 )
 
 // ErrSummarizeCoolingDown is returned by SummarizationService.Summarize when
 // the auto path is in backoff after a recent failure.
 var ErrSummarizeCoolingDown = errors.New("summarization cooling down after a recent failure")
+
+var ErrBriefSummaryWordLimit = fmt.Errorf("local brief summary exceeded its %d-word limit", briefSummaryWordLimit)
+
+// ValidateSpokenWordBudget checks the delivered local Brief text. The lexical
+// limit counts whitespace-delimited groups independently of provider tokens.
+func ValidateSpokenWordBudget(level, summary string) error {
+	if level == "heavy" && len(strings.Fields(summary)) > briefSummaryWordLimit {
+		return ErrBriefSummaryWordLimit
+	}
+	return nil
+}
 
 // ErrSummarizeBudgetInThink / ErrSummarizeTruncated / ErrSummarizeEmptyAfterStrip
 // / ErrSummarizeTrulyEmpty are the four categorized empty-result sentinels used
@@ -195,7 +207,10 @@ func (s *SummarizationService) run(ctx context.Context, req SummarizeRequest, cf
 
 	// Capture exact source spans before speech normalization so a rescue can
 	// preserve the original wording and provenance boundaries.
-	preservationFacts := ExtractSourceAssignments(req.Text)
+	var preservationFacts []SourceAssignment
+	if cfg.Level != "heavy" {
+		preservationFacts = ExtractSourceAssignments(req.Text)
+	}
 	normalized := normalizer.NormalizeTextForSpeech(req.Text)
 	if strings.TrimSpace(normalized) == "" {
 		return SummarizeResult{Config: cfg}, errors.New("normalized text is empty")
@@ -244,9 +259,11 @@ func (s *SummarizationService) run(ctx context.Context, req SummarizeRequest, cf
 	if summary == "" {
 		return result, classifyEmptySummary(resp)
 	}
-	// Restore source-grounded owner assignments if the model dropped either the
-	// assignee or action. This may extend a truncated or concise model response;
-	// the exact source sentence takes precedence over the model length budget.
+	if err := ValidateSpokenWordBudget(cfg.Level, summary); err != nil {
+		return result, err
+	}
+	// Detail-oriented levels can restore exact source assignments. Brief is
+	// a takeaway and has no assignment spans to append.
 	summary = PreserveSourceAssignments(preservationFacts, summary)
 
 	result.Summary = summary
@@ -301,6 +318,8 @@ func SummarizeErrorMessage(err error) string {
 		return "Model spent its entire token budget on internal reasoning. Try a shorter input or a non-reasoning model."
 	case errors.Is(err, ErrSummarizeTruncated):
 		return "Model response was truncated before producing a summary. Increase the token budget or try a smaller level."
+	case errors.Is(err, ErrBriefSummaryWordLimit):
+		return fmt.Sprintf("The local model returned more than %d words for a brief summary. Try a shorter input or a more detailed summary level.", briefSummaryWordLimit)
 	case errors.Is(err, ErrSummarizeEmptyAfterStrip):
 		return "Model produced only reasoning, no summary. Try a different model."
 	case errors.Is(err, ErrSummarizeTrulyEmpty):

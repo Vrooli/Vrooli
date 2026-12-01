@@ -13,7 +13,10 @@ import (
 	"github.com/vrooli/cli-core/cliapp"
 )
 
-const defaultDeviceMatrixPath = "coverage/device-qualification-matrix.json"
+const (
+	defaultDeviceMatrixPath     = "api/internal/modelpromotion/register/device-qualification-matrix.json"
+	defaultDeviceMatrixReceipts = "api/internal/modelpromotion/register/device-qualification-receipts.json"
+)
 
 const (
 	matrixPolicyRequiredWhenClaimed                      = "required_when_claimed"
@@ -84,6 +87,20 @@ type deviceMatrixReceipt struct {
 	ProductState string `json:"product_path_status"`
 	ArtifactRef  string `json:"artifact_ref"`
 	ArtifactHash string `json:"artifact_sha256"`
+
+	// Promotion provenance is also accepted here so the CLI can inspect the
+	// same reviewed register consumed by the product promotion gate.
+	ExecutionMode      string `json:"execution_mode,omitempty"`
+	EngineID           string `json:"engine_id,omitempty"`
+	Runtime            string `json:"runtime,omitempty"`
+	RuntimeModelID     string `json:"runtime_model_id,omitempty"`
+	RuntimeSHA256      string `json:"runtime_sha256,omitempty"`
+	RuntimeComposition string `json:"runtime_composition_sha256,omitempty"`
+	ModelArtifact      *struct {
+		Resource string `json:"resource"`
+		Name     string `json:"name"`
+	} `json:"model_artifact,omitempty"`
+	ModelArtifactSHA256 string `json:"model_artifact_sha256,omitempty"`
 }
 
 type deviceMatrixReceiptFile struct {
@@ -99,7 +116,8 @@ func (h *handlers) runDeviceMatrix(ctx cliapp.RunContext) error {
 		return err
 	}
 	path := strings.TrimSpace(ctx.Flag("matrix-path"))
-	if path == "" {
+	usingReviewedMatrix := path == ""
+	if usingReviewedMatrix {
 		path = filepath.Join(root, defaultDeviceMatrixPath)
 	}
 	declaration, err := loadDeviceMatrix(path)
@@ -108,6 +126,9 @@ func (h *handlers) runDeviceMatrix(ctx cliapp.RunContext) error {
 	}
 	cells := enumerateDeviceMatrix(declaration)
 	receiptPath := strings.TrimSpace(ctx.Flag("receipt-path"))
+	if receiptPath == "" && usingReviewedMatrix {
+		receiptPath = defaultDeviceMatrixReceipts
+	}
 	if receiptPath != "" {
 		if !filepath.IsAbs(receiptPath) {
 			receiptPath = filepath.Join(root, receiptPath)
@@ -187,6 +208,9 @@ func evaluateDeviceMatrix(declaration deviceMatrixDeclaration, data []byte) ([]d
 			cell.Qualification = "unqualified"
 			cell.MissingEvidence = "failed: " + nonempty(receipt.Reason, "failed receipts require a reason")
 		case "passed":
+			if receipt.ExecutionMode != "" && receipt.ExecutionMode != "physical_device" {
+				return nil, fmt.Errorf("passed receipt for %q must use physical_device execution", receipt.CellID)
+			}
 			if declaration.Boundary != "product_path_receipts" {
 				return nil, fmt.Errorf("passed receipt for %q is forbidden by inventory_only qualification boundary", receipt.CellID)
 			}

@@ -13,16 +13,11 @@ import (
 	inteval "audio-tools/internal/eval"
 	intexp "audio-tools/internal/experiment"
 	"audio-tools/internal/modelcatalog"
-)
-
-const (
-	maxQualityCleanWER       = 0.10
-	maxQualityNoisyWER       = 0.20
-	qualityMeasurementSchema = "corpus-quality-subgroups-v1"
+	trustfloor "audio-tools/internal/qualification"
 )
 
 // An empty accent is the aggregate condition, before the required subgroups.
-var qualityAccents = []string{"", "uk", "us", "south_african"}
+var qualityAccents = trustfloor.CorpusQualityAccents()
 
 type qualityCounts struct{ edits, words int }
 
@@ -85,7 +80,7 @@ func QualityEvidenceForReport(clips []intcorpus.Clip, report inteval.EvalReport,
 			reasons = append(reasons, err.Error())
 		}
 		payload := map[string]any{
-			"schema_version": qualityMeasurementSchema,
+			"schema_version": trustfloor.CorpusQualityMeasurementSchema,
 			"metrics":        metrics,
 			"provider_cell": map[string]string{
 				"engine_id": cell.EngineID, "model_id": canonicalModelID, "capability": capability,
@@ -97,19 +92,18 @@ func QualityEvidenceForReport(clips []intcorpus.Clip, report inteval.EvalReport,
 				"speaker_count": cohort.SpeakerCount, "clean_count": cohort.CleanCount,
 				"noisy_20db_count": cohort.Noisy20dBCount, "noisy_10db_count": cohort.Noisy10dBCount,
 			},
-			"quality": metrics, "passed": passed, "reasons": reasons,
+			"passed": passed, "reasons": reasons,
 		}
 		// Preserve the metrics alongside the exact target-aware envelope so the
 		// receipt remains auditable without retaining transcript text.
 		var envelope map[string]any
 		if json.Unmarshal(machine, &envelope) == nil {
-			envelope["quality_measurement"] = payload
+			envelope[trustfloor.CorpusQualityMeasurementField] = payload
 			machine, _ = json.Marshal(envelope)
 		}
 		out = append(out, intexp.QualificationEvidence{
 			EngineID: cell.EngineID, ModelID: canonicalModelID, Strategy: strategy,
-			PolicyProfile: cell.PolicyProfile, Kind: "corpus_quality", Passed: passed,
-			ArtifactRef: fmt.Sprintf("experiment-quality:%s:%s:%s", safePart(cell.EngineID), safePart(canonicalModelID), safePart(string(cell.Strategy))),
+			PolicyProfile: cell.PolicyProfile, Kind: trustfloor.QualificationCorpusQuality, Passed: passed,
 			Notes:       "server-owned held-out corpus quality qualification; pass requires provenance, cohort coverage, and subgroup WER thresholds",
 			MachineJSON: machine,
 		})
@@ -133,18 +127,7 @@ func measuredCohortClips(clips []intcorpus.Clip, report inteval.EvalReport) []in
 	return out
 }
 
-type qualityMetric struct {
-	Name      string   `json:"name"`
-	Condition string   `json:"condition"`
-	Accent    string   `json:"accent,omitempty"`
-	Available bool     `json:"available"`
-	SNRDB     float64  `json:"snr_db"`
-	WER       *float64 `json:"wer,omitempty"`
-	RefWords  int      `json:"ref_words"`
-	MaxWER    float64  `json:"max_wer"`
-}
-
-func assessQualityCell(clips []intcorpus.Clip, cell inteval.StrategyReport, measured bool, cohort intcorpus.QualityCohortReport, build string) (bool, []qualityMetric, []string) {
+func assessQualityCell(clips []intcorpus.Clip, cell inteval.StrategyReport, measured bool, cohort intcorpus.QualityCohortReport, build string) (bool, []trustfloor.CorpusQualityMetric, []string) {
 	reasons := append([]string(nil), cohort.Reasons...)
 	reasons = qualityCellPrerequisiteReasons(reasons, cell, measured, build)
 	byID := make(map[string]intcorpus.Clip, len(clips))
@@ -165,7 +148,7 @@ func assessQualityCell(clips []intcorpus.Clip, cell inteval.StrategyReport, meas
 		}
 		seen[clip.ClipID] = true
 		condition := meta.QualityCondition()
-		accent := qualityAccent(meta.Tags)
+		accent := qualityAccent(meta)
 		keys := []qualityGroup{{condition: condition}, {condition, accent}}
 		if accent == "" {
 			reasons = append(reasons, fmt.Sprintf("clip %q has no recognized accent group", meta.ID))
@@ -181,12 +164,12 @@ func assessQualityCell(clips []intcorpus.Clip, cell inteval.StrategyReport, meas
 	if len(seen) != len(clips) {
 		reasons = append(reasons, fmt.Sprintf("report covers %d of %d corpus clips", len(seen), len(clips)))
 	}
-	metrics := make([]qualityMetric, 0, 12)
+	metrics := make([]trustfloor.CorpusQualityMetric, 0, 12)
 	for _, accent := range qualityAccents {
 		for _, spec := range []struct {
 			condition intcorpus.QualityCondition
 			max       float64
-		}{{intcorpus.QualityClean, maxQualityCleanWER}, {intcorpus.QualityNoisy20dB, maxQualityNoisyWER}, {intcorpus.QualityNoisy10dB, maxQualityNoisyWER}} {
+		}{{intcorpus.QualityClean, trustfloor.CorpusQualityCleanMaxWER}, {intcorpus.QualityNoisy20dB, trustfloor.CorpusQualityNoisyMaxWER}, {intcorpus.QualityNoisy10dB, trustfloor.CorpusQualityNoisyMaxWER}} {
 			group := qualityGroup{spec.condition, accent}
 			appendQualityMetric(&metrics, &reasons, group, groups[group], spec.max)
 		}
@@ -194,12 +177,12 @@ func assessQualityCell(clips []intcorpus.Clip, cell inteval.StrategyReport, meas
 	return len(reasons) == 0, metrics, reasons
 }
 
-func appendQualityMetric(metrics *[]qualityMetric, reasons *[]string, group qualityGroup, counts qualityCounts, max float64) {
+func appendQualityMetric(metrics *[]trustfloor.CorpusQualityMetric, reasons *[]string, group qualityGroup, counts qualityCounts, max float64) {
 	name := string(group.condition)
 	if group.accent != "" {
 		name = "accent_noise:" + group.accent + ":" + strings.TrimPrefix(name, "noisy_")
 	}
-	metric := qualityMetric{Name: name, Condition: string(group.condition), Accent: group.accent, MaxWER: max, RefWords: counts.words, Available: counts.words > 0}
+	metric := trustfloor.CorpusQualityMetric{Name: name, Condition: string(group.condition), Accent: group.accent, MaxWER: max, RefWords: counts.words, Available: counts.words > 0}
 	switch group.condition {
 	case intcorpus.QualityNoisy20dB:
 		metric.SNRDB = 20
@@ -219,9 +202,15 @@ func appendQualityMetric(metrics *[]qualityMetric, reasons *[]string, group qual
 	}
 }
 
-func qualityAccent(tags []string) string {
+func qualityAccent(clip intcorpus.Clip) string {
+	if clip.AccentGroup != "" {
+		if slices.Contains(qualityAccents, clip.AccentGroup) {
+			return clip.AccentGroup
+		}
+		return ""
+	}
 	accent := ""
-	for _, tag := range tags {
+	for _, tag := range clip.Tags {
 		if !strings.HasPrefix(tag, "accent_") {
 			continue
 		}
@@ -265,12 +254,4 @@ func qualityDeviceProfile(lane string) string {
 	// provenance explicitly unqualified so a future quality pass cannot be
 	// joined as native D2 evidence by inference.
 	return "UNQUALIFIED"
-}
-
-func safePart(value string) string {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return "unknown"
-	}
-	return strings.NewReplacer("/", "_", ":", "_", " ", "_").Replace(value)
 }

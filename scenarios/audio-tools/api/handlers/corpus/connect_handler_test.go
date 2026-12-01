@@ -5,6 +5,7 @@ package corpus
 import (
 	"context"
 	"errors"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -14,14 +15,17 @@ import (
 	apidb "github.com/vrooli/api-core/database"
 
 	intcorpus "audio-tools/internal/corpus"
+	"audio-tools/internal/corpus/corpustest"
 	localdb "audio-tools/internal/database"
 	"audio-tools/internal/logx"
 
 	db "github.com/vrooli/api-core/databasetest"
 
+	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/scheduletest"
 
 	corpusv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/corpus"
+	corpusconnect "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/corpus/corpus_v1connect"
 )
 
 type memBlobs struct{ m map[string][]byte }
@@ -136,16 +140,74 @@ func TestConnectHandler_ReviewReferenceRequiresHumanFieldsAndRejectsStaleForms(t
 	require.Error(t, err)
 	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 
-	saved, err := h.ReviewReference(context.Background(), connect.NewRequest(&corpusv1.ReviewReferenceRequest{Id: id, ExpectedReferenceSha256: intcorpus.ReferenceDigest("old reference"), ReferenceText: "corrected reference", Reviewer: "human-1", Protocol: "listen-v1"}))
+	review := &corpusv1.ReviewReferenceRequest{Id: id, ExpectedReferenceSha256: intcorpus.ReferenceDigest("old reference"), ReferenceText: "corrected reference", Reviewer: "review-display-label", Protocol: "listen-v1"}
+	_, err = h.ReviewReference(context.Background(), connect.NewRequest(review))
+	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+
+	withoutScope := identity.WithPrincipal(context.Background(), identity.Principal{
+		Kind: identity.ActorHuman, Verified: true, Subject: "read-only-fixture",
+		Source: identity.SourceScenarioAuthenticator, Issuer: "fixture-authenticator", Scopes: []string{"audio-tools:read"},
+	})
+	_, err = h.ReviewReference(withoutScope, connect.NewRequest(review))
+	require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+
+	agentCtx := identity.WithPrincipal(context.Background(), identity.Principal{
+		Kind: identity.ActorAgent, Verified: true, Subject: "agent-fixture",
+		Source: identity.SourceScenarioAuthenticator, Scopes: []string{"audio-tools:write"},
+	})
+	_, err = h.ReviewReference(agentCtx, connect.NewRequest(review))
+	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+	_, err = h.ReviewReferenceGroup(agentCtx, connect.NewRequest(&corpusv1.ReviewReferenceGroupRequest{
+		Reviewer: "review-display-label", Protocol: "listen-v1",
+		Members: []*corpusv1.ReviewReferenceGroupMember{
+			{Id: id, ExpectedReferenceSha256: review.GetExpectedReferenceSha256()},
+			{Id: "another-clip", ExpectedReferenceSha256: review.GetExpectedReferenceSha256()},
+		},
+	}))
+	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+
+	ctx := corpustest.ReviewerContext(context.Background())
+	saved, err := h.ReviewReference(ctx, connect.NewRequest(review))
 	require.NoError(t, err)
 	require.Equal(t, "corrected reference", saved.Msg.GetClip().GetReferenceText())
 	require.Equal(t, intcorpus.ReferenceDigest("corrected reference"), saved.Msg.GetClip().GetReferenceReview().GetReferenceSha256())
-	require.Equal(t, "human-1", saved.Msg.GetClip().GetReferenceReview().GetReviewer())
+	require.Equal(t, "review-display-label", saved.Msg.GetClip().GetReferenceReview().GetReviewer())
 	require.NotEmpty(t, saved.Msg.GetClip().GetReferenceReview().GetReviewedAt())
 
-	_, err = h.ReviewReference(context.Background(), connect.NewRequest(&corpusv1.ReviewReferenceRequest{Id: id, ExpectedReferenceSha256: intcorpus.ReferenceDigest("old reference"), ReferenceText: "stale write", Reviewer: "human-2", Protocol: "listen-v1"}))
+	_, err = h.ReviewReference(ctx, connect.NewRequest(&corpusv1.ReviewReferenceRequest{Id: id, ExpectedReferenceSha256: intcorpus.ReferenceDigest("old reference"), ReferenceText: "stale write", Reviewer: "human-2", Protocol: "listen-v1"}))
 	require.Error(t, err)
 	require.Equal(t, connect.CodeAborted, connect.CodeOf(err))
+}
+
+func TestCorpusHTTPImportLabelsCannotAuthorizeReview(t *testing.T) {
+	_, handler := corpusconnect.NewCorpusServiceHandler(newHandler(t))
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	client := corpusconnect.NewCorpusServiceClient(server.Client(), server.URL)
+	ctx := context.Background()
+	created, err := client.CreateClip(ctx, connect.NewRequest(&corpusv1.CreateClipRequest{
+		Audio: []byte{1, 2}, ReferenceText: "fixture speech", Format: "pcm_s16le", CorpusRevision: "voice-pilot-en-v1",
+		Split: corpusv1.CorpusSplit_CORPUS_SPLIT_HELD_OUT,
+		ReferenceReview: &corpusv1.ReferenceReview{
+			Reviewer: "claimed-human", Protocol: "listen-v1", ReviewedAt: "2026-06-29T12:00:00Z",
+			ReferenceSha256: intcorpus.ReferenceDigest("fixture speech"), ReviewGroupId: "claimed-group",
+		},
+	}))
+	require.NoError(t, err)
+	clip := created.Msg.GetClip()
+	require.Equal(t, "claimed-human", clip.GetReferenceReview().GetReviewer())
+	require.Empty(t, clip.GetReferenceReview().GetReviewGroupId())
+
+	request := connect.NewRequest(&corpusv1.ReviewReferenceRequest{
+		Id: clip.GetId(), ExpectedReferenceSha256: clip.GetReferenceReview().GetReferenceSha256(),
+		ReferenceText: "replacement speech", Reviewer: "claimed-human", Protocol: "listen-v1",
+	})
+	request.Header().Set("X-Reviewer-Identity", "claimed-human")
+	_, err = client.ReviewReference(ctx, request)
+	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+	stored, err := client.GetClip(ctx, connect.NewRequest(&corpusv1.GetClipRequest{Id: clip.GetId()}))
+	require.NoError(t, err)
+	require.Equal(t, "fixture speech", stored.Msg.GetClip().GetReferenceText())
 }
 
 func TestConnectHandler_NoServiceFailsPrecondition(t *testing.T) {

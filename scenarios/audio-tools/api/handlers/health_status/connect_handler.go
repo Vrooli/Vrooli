@@ -47,20 +47,25 @@ func (h *connectHandler) RefreshProviderHealth(ctx context.Context, _ *connect.R
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&hsv1.RefreshProviderHealthResponse{
+	response := connect.NewResponse(&hsv1.RefreshProviderHealthResponse{
 		Capabilities:    snapshot.capabilities,
 		GeneratedAt:     snapshot.generatedAt,
 		CacheTtlSeconds: snapshot.cacheTTLSeconds,
-	}), nil
+	})
+	if snapshot.whisperReadiness != "" {
+		response.Header().Set("X-Audio-Whisper-Readiness", snapshot.whisperReadiness)
+	}
+	return response, nil
 }
 
 // healthSnapshot is the shared Get/Refresh body so a cache-TTL or latency
 // change cannot land in one RPC and miss the other. force bypasses the
 // registry's liveness cache.
 type healthSnapshot struct {
-	capabilities    []*hsv1.CapabilityHealth
-	generatedAt     string
-	cacheTTLSeconds int32
+	capabilities     []*hsv1.CapabilityHealth
+	generatedAt      string
+	cacheTTLSeconds  int32
+	whisperReadiness string
 }
 
 func (h *connectHandler) snapshot(ctx context.Context, force bool) (healthSnapshot, error) {
@@ -68,15 +73,23 @@ func (h *connectHandler) snapshot(ctx context.Context, force bool) (healthSnapsh
 		return healthSnapshot{}, connect.NewError(connect.CodeUnavailable, errors.New("capabilities registry not configured"))
 	}
 	var states []capabilities.State
+	var whisperReadiness string
 	if force {
 		states = h.deps.Registry.ResolveForce(ctx)
+		for _, state := range states {
+			if state.Def.ID == "whisper-stt" && state.Status == capabilities.StatusAvailable {
+				whisperReadiness = state.Message
+				break
+			}
+		}
 	} else {
 		states = h.deps.Registry.ResolveLiveness(ctx)
 	}
 	return healthSnapshot{
-		capabilities:    h.buildCapabilities(ctx, states),
-		generatedAt:     h.deps.Clock.Now().UTC().Format(time.RFC3339),
-		cacheTTLSeconds: ttlSeconds(h.deps.Registry.CacheTTL()),
+		capabilities:     h.buildCapabilities(ctx, states),
+		generatedAt:      h.deps.Clock.Now().UTC().Format(time.RFC3339),
+		cacheTTLSeconds:  ttlSeconds(h.deps.Registry.CacheTTL()),
+		whisperReadiness: whisperReadiness,
 	}, nil
 }
 

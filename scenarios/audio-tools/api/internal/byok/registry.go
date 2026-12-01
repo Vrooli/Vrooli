@@ -5,11 +5,13 @@ package byok
 
 import (
 	"fmt"
+	"maps"
 
 	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/ai/summarizechain"
 	"audio-tools/internal/ai/ttschain"
 	"audio-tools/internal/providercatalog"
+	"audio-tools/internal/tts"
 )
 
 type Registries struct {
@@ -23,7 +25,7 @@ type Registries struct {
 // provider-specific branch here.
 type protocolFactories struct {
 	stt       map[string]func(string) sttchain.BYOKAdapter
-	tts       map[string]func(string) ttschain.BYOKAdapter
+	tts       map[string]func(providercatalog.Provider) ttschain.BYOKAdapter
 	summarize map[string]func(string) summarizechain.BYOKAdapter
 }
 
@@ -34,10 +36,23 @@ func defaultProtocolFactories() protocolFactories {
 			"stt.openai-whisper-v1":    func(id string) sttchain.BYOKAdapter { a := NewOpenAIWhisperSTT(); a.ProviderID = id; return a },
 			"stt.deepgram-v1":          func(id string) sttchain.BYOKAdapter { a := NewDeepgramSTT(); a.ProviderID = id; return a },
 		},
-		tts: map[string]func(string) ttschain.BYOKAdapter{
-			"tts.openai-realtime-v1": func(id string) ttschain.BYOKAdapter { a := NewOpenAIRealtimeTTS(); a.ProviderID = id; return a },
-			"tts.openai-speech-v1":   func(id string) ttschain.BYOKAdapter { a := NewOpenAITTS(); a.ProviderID = id; return a },
-			"tts.elevenlabs-v1":      func(id string) ttschain.BYOKAdapter { a := NewElevenLabsTTS(); a.ProviderID = id; return a },
+		tts: map[string]func(providercatalog.Provider) ttschain.BYOKAdapter{
+			"tts.openai-realtime-v1": func(p providercatalog.Provider) ttschain.BYOKAdapter {
+				a := NewOpenAIRealtimeTTS()
+				a.ProviderID = p.ID
+				a.voices = tts.AdapterVoiceMap(maps.Clone(p.VoiceAliases))
+				return a
+			},
+			"tts.openai-speech-v1": func(p providercatalog.Provider) ttschain.BYOKAdapter {
+				a := NewOpenAITTS()
+				a.ProviderID = p.ID
+				return a
+			},
+			"tts.elevenlabs-v1": func(p providercatalog.Provider) ttschain.BYOKAdapter {
+				a := NewElevenLabsTTS()
+				a.ProviderID = p.ID
+				return a
+			},
 		},
 		summarize: map[string]func(string) summarizechain.BYOKAdapter{
 			"summarize.openrouter-cli-v1": func(id string) summarizechain.BYOKAdapter { a := NewOpenRouterSummarize(); a.ProviderID = id; return a },
@@ -84,7 +99,7 @@ func buildRegistries(providers []providercatalog.Provider, factories protocolFac
 				if factory == nil {
 					return Registries{}, fmt.Errorf("provider %q declares unsupported TTS BYOK adapter %q", p.ID, p.BYOKAdapterID)
 				}
-				r.TTS[p.ID] = factory(p.ID)
+				r.TTS[p.ID] = factory(p)
 			case providercatalog.CapabilitySummarize:
 				factory := factories.summarize[p.BYOKAdapterID]
 				if factory == nil {

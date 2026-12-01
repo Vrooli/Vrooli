@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { GPTLiveOpenRequest, GPTLiveSessionEvent, GPTLiveSessionOptions } from "@vrooli/audio-capture-browser";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { strings } from "../../consts/strings";
+import type { AppNavigationGuard } from "../../components/AppShell";
 import { renderWithProviders } from "../../test-utils";
 import { ConversationPage } from "./ConversationPage";
 import { getConversationAvailability, type ConversationAvailability } from "./api";
@@ -9,6 +10,10 @@ import { getConversationAvailability, type ConversationAvailability } from "./ap
 vi.mock("./api", async (load) => ({
   ...await load<typeof import("./api")>(),
   getConversationAvailability: vi.fn<typeof getConversationAvailability>(),
+}));
+vi.mock("react-router-dom", async (load) => ({
+  ...await load<typeof import("react-router-dom")>(),
+  useOutletContext: () => navigationGuard,
 }));
 vi.mock("@vrooli/audio-capture-browser", () => ({
   GPTLiveSessionClient: class {
@@ -33,6 +38,7 @@ type TestClient = {
 
 const clients: TestClient[] = [];
 let startup: Promise<void>;
+let navigationGuard: AppNavigationGuard | null;
 const availability = vi.mocked(getConversationAvailability);
 const copy = strings.conversation;
 const ready = {
@@ -100,6 +106,7 @@ beforeEach(() => {
   clients.length = 0;
   availability.mockReset().mockResolvedValue(ready);
   startup = Promise.resolve();
+  navigationGuard = null;
 });
 
 describe("Conversation", () => {
@@ -210,6 +217,50 @@ describe("Conversation", () => {
     expect(screen.getByText(response)).toBeInTheDocument();
   });
 
+  it("requires fresh consent and opens a new client when interrupted context is unconfirmed", async () => {
+    renderConversation();
+    const old = await start();
+    await screen.findByText(copy.live);
+    deliver(old, { Type: "audio_response_context_unconfirmed" });
+    expect(screen.getByRole("status")).toHaveTextContent(copy.contextUnconfirmed);
+    expect(old.close).toHaveBeenCalledOnce();
+    expect(receipt()).toHaveFocus();
+    expect(receipt()).toHaveValue("");
+    expect(confirmation()).not.toBeChecked();
+    expect(control(copy.startFresh)).toBeDisabled();
+    approve("fresh-scoped-receipt");
+    await clickStart(copy.startFresh);
+    expect(clients).toHaveLength(2);
+    expect(latestClient().start).toHaveBeenCalledWith(expect.objectContaining({ consent_receipt: "fresh-scoped-receipt" }));
+    deliver(old, { Type: "closed" });
+    expect(await screen.findByText(copy.live)).toBeInTheDocument();
+  });
+
+  it("shows a dismissible tool refusal and never renders supplier arguments", async () => {
+    renderConversation();
+    const client = await start();
+    await screen.findByText(copy.live);
+    const payload = "private tool arguments";
+    deliver(client, { Type: "tool", EventID: "unsupported", Tool: { Name: "execute", PayloadJSON: payload } });
+    expect(screen.queryByText(copy.handoffTitle)).toBeNull();
+    const event: GPTLiveSessionEvent = {
+      Type: "tool", EventID: "first-refusal",
+      Tool: { Name: "duplex_handoff_unavailable", PayloadJSON: payload },
+    };
+    deliver(client, event, event);
+    expect(screen.getAllByText(copy.handoffTitle)).toHaveLength(1);
+    expect(screen.getByText(copy.handoffDetail)).toBeInTheDocument();
+    expect(screen.queryByText(payload)).toBeNull();
+    fireEvent.click(control(copy.handoffDismiss));
+    deliver(client, event);
+    expect(screen.queryByText(copy.handoffTitle)).toBeNull();
+    deliver(client, { ...event, EventID: "new-refusal" });
+    expect(screen.getByText(copy.handoffTitle)).toBeInTheDocument();
+    fireEvent.click(control(copy.interrupt));
+    expect(client.bargeIn).toHaveBeenCalledOnce();
+    expect(screen.queryByText(copy.handoffTitle)).toBeNull();
+  });
+
   it("requires a new approval after interruption fails and ignores events from the replaced session", async () => {
     const view = renderConversation();
     const first = await start();
@@ -256,6 +307,28 @@ describe("Conversation", () => {
     } finally {
       hidden.mockRestore();
     }
+  });
+
+  it.each(["live", "opening"] as const)("closes a %s session before shell navigation can load the destination", async (phase) => {
+    const pending = phase === "opening" ? pendingStartup() : undefined;
+    const unregister = vi.fn();
+    const registerBeforePageChange = vi.fn<AppNavigationGuard["registerBeforePageChange"]>(() => unregister);
+    navigationGuard = { registerBeforePageChange, shouldDelayPageChange: () => false };
+    const view = renderConversation();
+    const client = await start();
+    await screen.findByText(phase === "live" ? copy.live : copy.connecting);
+    const leave = registerBeforePageChange.mock.lastCall?.[0];
+    expect(leave).toBeDefined();
+    act(() => expect(leave?.()).toBe(false));
+    expect(client.close).toHaveBeenCalledOnce();
+    expect(screen.getByRole("status")).toHaveTextContent(copy.stopped);
+    expect(receipt()).toHaveValue("");
+    expect(confirmation()).not.toBeChecked();
+    if (pending) await act(() => { pending.resolve(); return startup; });
+    expect(screen.getByRole("status")).toHaveTextContent(copy.stopped);
+    view.unmount();
+    expect(unregister).toHaveBeenCalledOnce();
+    expect(client.close).toHaveBeenCalledOnce();
   });
 
   it.each(["provider event", "startup rejection"])("clears a failed startup from the %s", async (source) => {

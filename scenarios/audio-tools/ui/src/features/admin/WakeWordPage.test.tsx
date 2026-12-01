@@ -67,6 +67,16 @@ beforeEach(() => {
 });
 
 describe("WakeWordPage enrollment", () => {
+  it("displays an unsupported-format failure and can record another sample", async () => {
+    recordWakeWordSample.mockRejectedValueOnce(new Error("The browser produced an unsupported recording format."));
+    renderPage();
+    await userEvent.click(await screen.findByTestId(selectors.wakeWord.record));
+    expect(await screen.findByRole("alert")).toHaveTextContent("unsupported recording format");
+    expect(screen.getByTestId(selectors.wakeWord.sampleCount)).toHaveAttribute("data-count", "0");
+    await recordN(0, 1);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("enforces a minimum of 3 samples before save is enabled", async () => {
     renderPage();
     await waitFor(() => expect(screen.getByTestId(selectors.wakeWord.record)).toBeInTheDocument());

@@ -44,10 +44,7 @@ func (h *connectHandler) pumpStreamChunks(
 				continue
 			}
 			if err == nil {
-				select {
-				case inputDone <- struct{}{}:
-				default:
-				}
+				close(inputDone)
 			}
 			pumpErr <- err
 			if isStreamTransportInterruption(err) {
@@ -55,7 +52,7 @@ func (h *connectHandler) pumpStreamChunks(
 				// flush incomplete speech into a segment on normal EOF.
 				cancel()
 			}
-			if err != nil && !errors.Is(err, io.EOF) {
+			if err != nil && !errors.Is(err, io.EOF) && !(ledger.NativeRoute().Actor != "" && isStreamTransportInterruption(err)) {
 				logStreamPumpFailure(h.deps.Logger, err, ledger.MetadataSnapshot())
 			}
 			return
@@ -131,10 +128,7 @@ func (h *connectHandler) receiveStreamChunk(
 			return &streamPumpError{stage: "validate_chunk", cause: errors.New("empty audio chunk")}
 		}
 		chunk := payload.AudioChunk
-		select {
-		case activity <- struct{}{}:
-		default:
-		}
+		signalStreamActivity(activity)
 		if len(chunk.Sha256) != 0 {
 			digest := sha256.Sum256(chunk.Audio)
 			if !bytes.Equal(digest[:], chunk.Sha256) {
@@ -162,6 +156,12 @@ func (h *connectHandler) receiveStreamChunk(
 			return &streamPumpError{stage: "forward_chunk", cause: ctx.Err()}
 		}
 	case *sttv1.TranscribeStreamRequest_End:
+		if ledger.NativeRoute().Actor != "" {
+			ledger.RecordInputEnd()
+			if err := registry.PersistContext(ctx, ledger); err != nil {
+				return &streamPumpError{stage: "persist_end", cause: err}
+			}
+		}
 		return nil
 	case *sttv1.TranscribeStreamRequest_Start:
 		return &streamPumpError{stage: "validate_message", cause: errors.New("duplicate start")}

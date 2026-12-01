@@ -94,6 +94,7 @@ type (
 		Stores                    CompositionStores
 		Sessions                  *intsession.Registry
 		StreamLedgers             *sttsession.Registry
+		NativeTurnLifetime        *sttH.NativeTurnLifetime
 		RecordingJobs             *recordingjobs.Runtime
 		RecordingUploads          *recordinguploads.Service
 		Cache                     *inttts.Cache
@@ -152,24 +153,25 @@ func compose(d CompositionDeps, labModules []modulekit.Module) *Server {
 		// The resolver combines bounded control-plane facts with the chain's
 		// provider-owned liveness signal. Its cache is shared by the picker and
 		// automatic stream selection.
-		Chain:             chains.STT,
-		Selector:          selector,
-		Registry:          engineRegistry,
-		EngineResolver:    engineResolver,
-		SpeakerResource:   speakerResource,
-		Engine:            audioEngine,
-		Logger:            logger,
-		Clock:             schedule.System(),
-		Usage:             usage,
-		StreamConfig:      stores.STTStream,
-		SpeakerConfig:     stores.STTSpeaker,
-		Wakeword:          stores.Wakeword,
-		Speaker:           stores.Speaker,
-		Capacity:          sttcapacity.NewCLIReporter(),
-		Sessions:          streamLedgers,
-		RecordingJobs:     d.RecordingJobs,
-		RecordingUploads:  d.RecordingUploads,
-		DefaultCredential: defaultCredential,
+		Chain:              chains.STT,
+		Selector:           selector,
+		Registry:           engineRegistry,
+		EngineResolver:     engineResolver,
+		SpeakerResource:    speakerResource,
+		Engine:             audioEngine,
+		Logger:             logger,
+		Clock:              schedule.System(),
+		Usage:              usage,
+		StreamConfig:       stores.STTStream,
+		SpeakerConfig:      stores.STTSpeaker,
+		Wakeword:           stores.Wakeword,
+		Speaker:            stores.Speaker,
+		Capacity:           sttcapacity.NewCLIReporter(),
+		Sessions:           streamLedgers,
+		NativeTurnLifetime: d.NativeTurnLifetime,
+		RecordingJobs:      d.RecordingJobs,
+		RecordingUploads:   d.RecordingUploads,
+		DefaultCredential:  defaultCredential,
 	}
 	diagnostics := diagcore.New(diagcore.Deps{
 		STT:       chains.STT,
@@ -177,7 +179,7 @@ func compose(d CompositionDeps, labModules []modulekit.Module) *Server {
 		Summarize: chains.Summarize,
 		Transcode: audioformat.Transcoder{},
 		Usage:     usage,
-		STTConfig: func(ctx context.Context) sttpkg.StreamConfig {
+		STTConfig: func(ctx context.Context) (sttpkg.StreamConfig, error) {
 			return sttH.ResolveStreamPipelineConfig(ctx, stores.STTStream)
 		},
 		Registry:        engineRegistry,
@@ -194,7 +196,10 @@ func compose(d CompositionDeps, labModules []modulekit.Module) *Server {
 		// The model registry is static, validated data: one embedded seed, one
 		// projection. It is mounted here so the CLI, UI, and operators read the
 		// same facts the selector uses instead of hardcoding model ids.
-		modelsH.Module(modelsH.Deps{Catalog: modelcatalog.Default(), QualificationEvidence: d.QualificationEvidence}),
+		modelsH.Module(modelsH.Deps{
+			Catalog: modelcatalog.Default(), QualificationEvidence: d.QualificationEvidence,
+			PromotionRegister: modelpromotion.ScenarioQualificationRegisterFS(), ProductBuild: buildidentity.SourceIdentity,
+		}),
 		measuresH.Module(measuresH.Deps{BYOK: stores.BYOK, Corpus: d.CorpusCounter, Experiments: d.ExperimentCounter, Speakers: stores.Speaker, Wakewords: stores.Wakeword, DuplexAccounting: stores.DuplexJournal, Logger: logger, Clock: schedule.System()}),
 		audioH.Module(logger),
 		sessionH.Module(sessions, logger, schedule.System()),

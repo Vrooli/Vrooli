@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"audio-tools/internal/conformance"
+	qualification "audio-tools/internal/qualification"
 )
 
 func completeRun() conformance.Run {
@@ -39,6 +40,36 @@ func TestClaimsForRealtimeRunRequiresThirtyLatencyAttempts(t *testing.T) {
 	claim, ok := ClaimsForRealtimeRun(run)["interactive-latency"].(map[string]any)
 	if !ok || claim["in_band"] != true || claim["attempts"] != 30 {
 		t.Fatalf("latency claim = %#v", ClaimsForRealtimeRun(run)["interactive-latency"])
+	}
+}
+
+func TestOwnerLatencyProofRequiresAnObservedFinalTail(t *testing.T) {
+	run := completeRun()
+	run.Turns = 30
+	for _, tailPasses := range []bool{true, false} {
+		for i := range run.Assertions {
+			if run.Assertions[i].Name == "stop_to_final_tail_latency" && !tailPasses {
+				run.Assertions[i].Outcome = conformance.OutcomeNotMeasured
+			}
+		}
+		claims := ClaimsForRealtimeRun(run)
+		if _, ok := claims["interactive-latency"]; ok != tailPasses {
+			t.Fatalf("claim presence = %v, want %v", ok, tailPasses)
+		}
+		// Even an optimistic compatibility claim cannot supply missing observations.
+		claims["interactive-latency"] = true
+		payload, err := MachineJSON(run, "D1", Cohort, Policy, claims)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(payload, &fields); err != nil {
+			t.Fatal(err)
+		}
+		_, ownerIssued := fields[qualification.RealtimeLatencyOwnerField]
+		if ownerIssued != tailPasses {
+			t.Fatalf("owner-issued proof = %v, want %v", ownerIssued, tailPasses)
+		}
 	}
 }
 

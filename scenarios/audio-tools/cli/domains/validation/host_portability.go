@@ -356,6 +356,7 @@ const (
 	d2ExpectedText        = "The quick brown, fox jumps."
 	d2ExpectedFinalSuffix = "fox jumps."
 	defaultD2SherpaRoot   = "/tmp/sherpa-root"
+	d2SherpaModelID       = "sherpa-zipformer-en-2023-06-26-int8"
 )
 
 // d2SherpaSmokeExpectationArgs keeps producer expectations aligned with the
@@ -369,7 +370,7 @@ func d2SherpaSmokeExpectationArgs() []string {
 
 func d2Unavailable(reason string) map[string]any {
 	return map[string]any{
-		"state": "unavailable", "inference": "not_run", "selected_route": "sherpa-streaming-zipformer-en-2023-06-26",
+		"state": "unavailable", "inference": "not_run", "selected_route": "sherpa-streaming-zipformer-en-2023-06-26", "model_id": d2SherpaModelID,
 		"quantization": "int8", "model_files": map[string]string{"encoder": d2SherpaInt8ModelFiles[0], "decoder": d2SherpaInt8ModelFiles[1], "joiner": d2SherpaInt8ModelFiles[2], "tokens": d2SherpaInt8ModelFiles[3]},
 		"profile": map[string]any{"cpu_count": 2, "memory_limit_bytes": int64(4 * 1024 * 1024 * 1024), "memory_swap_limit_bytes": int64(4 * 1024 * 1024 * 1024), "accelerator": "none", "network": "none"},
 		"reason":  reason,
@@ -486,10 +487,15 @@ func runD2SherpaInference(parent context.Context, h *handlers) map[string]any {
 		artifacts[filepath.Base(path)] = fmt.Sprintf("sha256:%s,size_bytes:%d", digest, size)
 	}
 	peakMemory := parseD2PeakMemory(string(output))
+	composition, err := readMemoryOutputMarker(string(output), "D2_COMPOSITION_SHA256=")
+	if err != nil || !validSHA256(composition) {
+		return unavailable("D2 native smoke test did not report its runtime composition")
+	}
 	return map[string]any{
-		"state": "available", "inference": "passed", "selected_route": "sherpa-streaming-zipformer-en-2023-06-26",
-		"profile":         map[string]any{"os": runtime.GOOS, "arch": runtime.GOARCH, "cpu_count": 2, "memory_limit_bytes": int64(4 * 1024 * 1024 * 1024), "memory_swap_limit_bytes": int64(4 * 1024 * 1024 * 1024), "accelerator": "none", "network": "none", "pids_limit": 256, "timeout_seconds": int(containerTimeout.Seconds())},
-		"container_image": whisperCppImage, "test": "resources/sherpa-onnx/server:TestNativeStreamingModelSmoke", "build": "go test -c -tags sherpa_onnx",
+		"state": "available", "inference": "passed", "selected_route": "sherpa-streaming-zipformer-en-2023-06-26", "model_id": d2SherpaModelID,
+		"runtime_composition_sha256": composition,
+		"profile":                    map[string]any{"os": runtime.GOOS, "arch": runtime.GOARCH, "cpu_count": 2, "memory_limit_bytes": int64(4 * 1024 * 1024 * 1024), "memory_swap_limit_bytes": int64(4 * 1024 * 1024 * 1024), "accelerator": "none", "network": "none", "pids_limit": 256, "timeout_seconds": int(containerTimeout.Seconds())},
+		"container_image":            whisperCppImage, "test": "resources/sherpa-onnx/server:TestNativeStreamingModelSmoke", "build": "go test -c -tags sherpa_onnx",
 		"model": "sherpa-onnx-streaming-zipformer-en-2023-06-26", "quantization": "int8",
 		"model_files": map[string]string{"encoder": d2SherpaInt8ModelFiles[0], "decoder": d2SherpaInt8ModelFiles[1], "joiner": d2SherpaInt8ModelFiles[2], "tokens": d2SherpaInt8ModelFiles[3]},
 		"artifacts":   artifacts,

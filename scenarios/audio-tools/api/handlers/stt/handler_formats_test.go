@@ -29,14 +29,13 @@ func TestGetSupportedFormats_ReportsFullVocabularyAndFfmpegOn(t *testing.T) {
 		commonv1.AudioFormat_AUDIO_FORMAT_OPUS,
 		commonv1.AudioFormat_AUDIO_FORMAT_AAC,
 	}, resp.Msg.GetAcceptedFormats())
+	require.Equal(t, resp.Msg.GetAcceptedFormats(), resp.Msg.GetLocalWhisperBatchFormats())
 	require.True(t, resp.Msg.GetFfmpegAvailable())
 	require.Equal(t, int32(audioformat.CanonicalSampleRate), resp.Msg.GetCanonicalSampleRateHz())
 	require.Equal(t, int32(audioformat.CanonicalChannels), resp.Msg.GetCanonicalChannels())
 }
 
-// The accepted-format vocabulary is independent of ffmpeg (batch decodes
-// containers via Whisper); only the ffmpeg flag flips.
-func TestGetSupportedFormats_FfmpegOffStillReportsVocabulary(t *testing.T) {
+func TestGetSupportedFormats_FfmpegOffReportsDirectWhisperFormats(t *testing.T) {
 	c := newSTTRuntimeClient(t, Deps{
 		Engine: audioformat.New(audioformat.WithFfmpegProbe(func() bool { return false })),
 	})
@@ -44,6 +43,12 @@ func TestGetSupportedFormats_FfmpegOffStillReportsVocabulary(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, resp.Msg.GetAcceptedFormats(), 8)
 	require.False(t, resp.Msg.GetFfmpegAvailable())
+	require.Equal(t, []commonv1.AudioFormat{
+		commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE,
+		commonv1.AudioFormat_AUDIO_FORMAT_WAV,
+		commonv1.AudioFormat_AUDIO_FORMAT_MP3,
+		commonv1.AudioFormat_AUDIO_FORMAT_FLAC,
+	}, resp.Msg.GetLocalWhisperBatchFormats())
 }
 
 // A nil Engine must not panic — the handler falls back to a default engine.

@@ -119,6 +119,11 @@ func Percentile(samples []float64, p float64) float64 {
 	sorted := make([]float64, n)
 	copy(sorted, samples)
 	sort.Float64s(sorted)
+	return percentileOfSorted(sorted, p)
+}
+
+func percentileOfSorted(sorted []float64, p float64) float64 {
+	n := len(sorted)
 	rank := p / 100 * float64(n-1)
 	lo := int(rank)
 	frac := rank - float64(lo)

@@ -55,7 +55,7 @@ func mapChainError(err error) error {
 	case errors.Is(err, summarizechain.ErrAllProvidersFailed):
 		return connect.NewError(connect.CodeUnavailable, err)
 	}
-	if errors.Is(err, intsumm.ErrSummarizeModelNotInstalled) {
+	if errors.Is(err, intsumm.ErrSummarizeModelNotInstalled) || errors.Is(err, intsumm.ErrBriefSummaryWordLimit) {
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	return connect.NewError(connect.CodeInternal, err)

@@ -44,13 +44,16 @@ func TestEngineImpactPrimitiveHumanAndJSONOutput(t *testing.T) {
 	require.Equal(t, "whisper-local", gotEngine)
 }
 
-func mountSTTH2C(t *testing.T, svc *fakeSvc) *cliapp.ScenarioApp {
+func mountSTTH2C(t *testing.T, svc *fakeSvc, extra ...func(*http.ServeMux)) *cliapp.ScenarioApp {
 	t.Helper()
 	runtimePath, runtimeHandler := sttconnect.NewSTTServiceHandler(svc)
 	adminPath, adminHandler := sttconnect.NewSTTAdminServiceHandler(svc)
 	mux := http.NewServeMux()
 	mux.Handle(runtimePath, runtimeHandler)
 	mux.Handle(adminPath, adminHandler)
+	for _, mount := range extra {
+		mount(mux)
+	}
 	srv := httptest.NewUnstartedServer(mux)
 	srv.Config.Protocols = new(http.Protocols)
 	srv.Config.Protocols.SetHTTP1(true)
@@ -129,20 +132,19 @@ func TestFormatsWithFfmpeg(t *testing.T) {
 	require.Contains(t, out, "- webm")
 	require.Contains(t, out, "ffmpeg decode backend = available")
 	require.Contains(t, out, "16000 Hz, 1 channel(s), s16le")
+	require.NotContains(t, out, "local Whisper batch formats", "older servers omit the route-specific field")
 	require.NotContains(t, out, "fall back to buffered")
 }
-
-// When ffmpeg is absent, the degrade note is printed so operators know live
-// non-PCM streams will buffer.
 
 func TestFormatsWithoutFfmpeg(t *testing.T) {
 	app := mountSTT(t, &fakeSvc{
 		getFormats: func() *sttv1.GetSupportedFormatsResponse {
 			return &sttv1.GetSupportedFormatsResponse{
-				AcceptedFormats:       []commonv1.AudioFormat{commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE},
-				FfmpegAvailable:       false,
-				CanonicalSampleRateHz: 16000,
-				CanonicalChannels:     1,
+				AcceptedFormats:          []commonv1.AudioFormat{commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE, commonv1.AudioFormat_AUDIO_FORMAT_WEBM},
+				FfmpegAvailable:          false,
+				CanonicalSampleRateHz:    16000,
+				CanonicalChannels:        1,
+				LocalWhisperBatchFormats: []commonv1.AudioFormat{commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE},
 			}
 		},
 	})
@@ -151,14 +153,16 @@ func TestFormatsWithoutFfmpeg(t *testing.T) {
 	require.NoError(t, h.formats(ctx))
 	out := buf.String()
 	require.Contains(t, out, "ffmpeg decode backend = unavailable")
-	require.Contains(t, out, "fall back to buffered")
+	require.Contains(t, out, "local Whisper batch formats = pcm_s16le\n")
+	require.NotContains(t, out, "fall back to buffered")
 }
 
 func TestFormatsJSONUsesCanonicalProtoShape(t *testing.T) {
 	app := mountSTT(t, &fakeSvc{getFormats: func() *sttv1.GetSupportedFormatsResponse {
 		return &sttv1.GetSupportedFormatsResponse{
-			AcceptedFormats: []commonv1.AudioFormat{commonv1.AudioFormat_AUDIO_FORMAT_WAV},
-			FfmpegAvailable: true, CanonicalSampleRateHz: 16000, CanonicalChannels: 1,
+			AcceptedFormats:          []commonv1.AudioFormat{commonv1.AudioFormat_AUDIO_FORMAT_WAV},
+			LocalWhisperBatchFormats: []commonv1.AudioFormat{commonv1.AudioFormat_AUDIO_FORMAT_WAV},
+			FfmpegAvailable:          true, CanonicalSampleRateHz: 16000, CanonicalChannels: 1,
 		}
 	}})
 	h := newHandlers(app)
@@ -167,8 +171,9 @@ func TestFormatsJSONUsesCanonicalProtoShape(t *testing.T) {
 	var response sttv1.GetSupportedFormatsResponse
 	require.NoError(t, protojson.Unmarshal(buf.Bytes(), &response))
 	require.Equal(t, []commonv1.AudioFormat{commonv1.AudioFormat_AUDIO_FORMAT_WAV}, response.GetAcceptedFormats())
+	require.Equal(t, response.GetAcceptedFormats(), response.GetLocalWhisperBatchFormats())
 	require.True(t, response.GetFfmpegAvailable())
-	require.NotContains(t, buf.String(), "STT ingress — accepted input formats:")
+	require.NotContains(t, buf.String(), "Known STT input formats:")
 }
 
 func TestEnginesJSONUsesCanonicalProtoShape(t *testing.T) {

@@ -1,8 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { applyCms, MfccDtwEngine, createWakeWordEngine } from "./engine";
-import type { AudioFeatures } from "./types";
-import { NUM_MFCC_COEFFICIENTS } from "./types";
+import { applyCms, MfccDtwEngine, createWakeWordEngine, NUM_MFCC_COEFFICIENTS, type AudioFeatures } from "@vrooli/audio-capture-browser";
 
 // ---------------------------------------------------------------------------
 // Helpers

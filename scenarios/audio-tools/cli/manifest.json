@@ -283,8 +283,13 @@
               "local_only": true
             },
             {
+              "name": "format",
+              "description": "Input format: auto (default), or pcm_s16le for raw 16 kHz mono signed 16-bit PCM",
+              "local_only": true
+            },
+            {
               "name": "chunk-bytes",
-              "description": "Chunk size to feed the stream in bytes (default 32768)",
+              "description": "Chunk size in PCM bytes, rounded down to a whole sample (minimum 2, default 32768)",
               "local_only": true
             }
           ],

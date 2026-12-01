@@ -1,16 +1,24 @@
 package audioformat
 
+// RequiresNativeWhisperDecode reports the formats that Audio Tools decodes
+// before dispatch to the packaged local whisper.cpp adapter.
+func (c Codec) RequiresNativeWhisperDecode() bool {
+	switch c {
+	case CodecWebM, CodecOGG, CodecOpus, CodecAAC:
+		return true
+	default:
+		return false
+	}
+}
+
 // PrepareForWhisper converts batch / per-segment audio into a payload the
 // Whisper HTTP endpoint accepts, returning the bytes and a filename whose
 // extension matches the container (Whisper keys decoding off the upload's
 // content, but a correct extension avoids ambiguity).
 //
-// Whisper decodes every real container (wav/mp3/ogg/webm/m4a/flac/aac)
-// with its own bundled ffmpeg, so those pass through untouched — no local
-// ffmpeg is needed for the batch path. The one representation Whisper
-// cannot read is headerless PCM, so canonical PCM is wrapped in a native
-// 44-byte WAV header (ffmpeg-free). An undeclared, unrecognized codec is
-// rejected with ErrUnknownFormat rather than sent as corrupt bytes.
+// Containers pass through untouched. Callers normalize containers that the
+// selected backend cannot decode. Canonical PCM is wrapped in a 44-byte WAV
+// header without ffmpeg. Unknown codecs return ErrUnknownFormat.
 func (e *Engine) PrepareForWhisper(codec Codec, in []byte) (payload []byte, filename string, err error) {
 	switch codec {
 	case CodecPCMS16LE:

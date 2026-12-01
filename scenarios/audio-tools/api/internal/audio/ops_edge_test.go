@@ -415,27 +415,15 @@ func TestNormalizeRejectsOutOfRangeTarget(t *testing.T) {
 	require.Empty(t, fake.Calls, "out-of-range loudness targets must be rejected before ffmpeg")
 }
 
-func TestMergeRejectsCrossfadeLongerThanShortestSource(t *testing.T) {
-	const probe = `{"streams":[{"sample_rate":"16000","channels":1,"codec_name":"pcm_s16le"}],"format":{"duration":"1.0","format_name":"wav"}}`
-	fake := respondFake([]byte("OUT"), probe, nil)
+func TestMergeRejectsCrossfadeLongerThanDecodedSource(t *testing.T) {
+	fake := crossfadeFrameRunner(16000)
 	swapRunner(t, fake)
 
 	_, err := audio.Merge(context.Background(), [][]byte{[]byte("A"), []byte("B")}, []string{"wav", "wav"}, "wav", 1.5)
-	require.Error(t, err)
-	require.True(t, errors.Is(err, audio.ErrInvalidArgument), "want ErrInvalidArgument, got %v", err)
-	for _, c := range fake.Calls {
-		require.Equal(t, "ffprobe", c.Name, "crossfade validation must reject before ffmpeg writes an empty stream")
-	}
-}
-
-func TestMergeAcceptsCrossfadeShorterThanSource(t *testing.T) {
-	const probe = `{"streams":[{"sample_rate":"16000","channels":1,"codec_name":"pcm_s16le"}],"format":{"duration":"1.0","format_name":"wav"}}`
-	fake := respondFake([]byte("OUT"), probe, nil)
-	swapRunner(t, fake)
-
-	out, err := audio.Merge(context.Background(), [][]byte{[]byte("A"), []byte("B")}, []string{"wav", "wav"}, "wav", 0.5)
-	require.NoError(t, err)
-	require.Equal(t, []byte("OUT"), out)
+	require.ErrorIs(t, err, audio.ErrInvalidArgument)
+	require.ErrorContains(t, err, "source 0 (1 s decoded)")
+	require.Len(t, fake.Calls, 1, "oversized fade must stop before the final mix")
+	require.True(t, hasSubsequence(fake.Calls[0].Args, "-f", "framecrc"))
 }
 
 func TestTransformsRejectEmptyFfmpegOutput(t *testing.T) {

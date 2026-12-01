@@ -36,12 +36,13 @@ func TestLoggingMiddleware_LogsDuration(t *testing.T) {
 	}))
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/probe", nil)
+	req := httptest.NewRequest(http.MethodGet, "/probe?secret=private", nil)
 	handler.ServeHTTP(rec, req)
 
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Contains(t, buf.String(), "[GET]", "method should appear in log line")
 	require.Contains(t, buf.String(), "/probe", "URI should appear in log line")
+	require.NotContains(t, buf.String(), "private")
 	require.Contains(t, buf.String(), "150ms", "deterministic duration must appear (150 * time.Millisecond)")
 }
 

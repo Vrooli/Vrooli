@@ -1,93 +1,179 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Mic, Square } from "lucide-react";
+import { acquireMicStream, installVoicePageLifecycle, releaseMicLease, type MicLease, type MicReleaseReason } from "@vrooli/audio-capture-browser";
 import { MicReadinessIndicator } from "../../../audio-integration";
 import { Button } from "../../../components/ui/button";
 import { ApiErrorState } from "../../../components/composites/ApiErrorState";
-import { transcribe, type ProviderTrace } from "../../../services/diagnostics";
+import { transcribe, type ProviderTrace, type TranscribeResult } from "../../../services/diagnostics";
 import type { ApiError } from "../../../api/client";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
 import { useMicPermission } from "../useMicPermission";
+import { TranscriptResult } from "./TranscriptResult";
 
 interface Props {
   onTrace: (t: ProviderTrace) => void;
 }
 
-// OneshotTry records a short clip via MediaRecorder and uploads through
-// the multipart REST endpoint (the declared multipart_upload exception),
-// exercising the unary STT chain.
+interface RecordingAttempt {
+  abort: AbortController;
+  lease: MicLease | null;
+  recorder: MediaRecorder | null;
+  chunks: Blob[];
+  uploadRequested: boolean;
+}
+
+function releaseCapture(attempt: RecordingAttempt, reason: MicReleaseReason) {
+  const { lease, recorder } = attempt;
+  attempt.lease = null;
+  attempt.recorder = null;
+  attempt.chunks.length = 0;
+  if (recorder) {
+    recorder.ondataavailable = null;
+    recorder.onstop = null;
+    recorder.onerror = null;
+    if (recorder.state !== "inactive") {
+      try {
+        recorder.stop();
+      } catch {
+        // The browser may have stopped the recorder while the lease was ending.
+      }
+    }
+  }
+  releaseMicLease(lease, reason);
+}
+
 export function OneshotTry({ onTrace }: Props) {
   const { t } = useTranslation();
-  const mediaRef = useRef<MediaRecorder | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const chunksRef = useRef<BlobPart[]>([]);
-  const [recording, setRecording] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState("");
+  const attemptRef = useRef<RecordingAttempt | null>(null);
+  const [phase, setPhase] = useState<"idle" | "starting" | "recording" | "uploading">("idle");
+  const [result, setResult] = useState<TranscribeResult | null>(null);
   const [error, setError] = useState<ApiError | string | null>(null);
   const micPermission = useMicPermission();
 
-  useEffect(() => () => {
-    streamRef.current?.getTracks().forEach((track) => track.stop());
+  const discard = useCallback((reason: MicReleaseReason) => {
+    const attempt = attemptRef.current;
+    if (!attempt) return;
+    attemptRef.current = null;
+    attempt.abort.abort();
+    releaseCapture(attempt, reason);
+    if (reason !== "unmount") setPhase("idle");
   }, []);
 
-  const upload = async (blob: Blob) => {
-    setBusy(true);
+  useEffect(() => {
+    const uninstall = installVoicePageLifecycle({
+      onVisibilityChange: () => {},
+      cancelPendingStarts: (reason) => {
+        const attempt = attemptRef.current;
+        if (attempt?.uploadRequested && !attempt.recorder) return;
+        discard(reason);
+      },
+      isActiveRecording: () => false,
+      stopActiveRecording: () => {},
+      suspendAudio: () => {},
+    });
+    return () => {
+      uninstall();
+      discard("unmount");
+    };
+  }, [discard]);
+
+  const upload = async (attempt: RecordingAttempt, blob: Blob) => {
     const file = new File([blob], "oneshot.webm", { type: blob.type });
     const r = await transcribe(file);
-    setBusy(false);
+    if (attemptRef.current !== attempt) return;
+    attemptRef.current = null;
+    setPhase("idle");
     if (!r.ok) {
       setError(r.error);
       return;
     }
-    setResult(r.data.text);
+    setResult(r.data);
     onTrace(r.data.trace);
   };
 
   const start = async () => {
+    if (attemptRef.current || document.visibilityState === "hidden") return;
+    const attempt: RecordingAttempt = {
+      abort: new AbortController(), lease: null, recorder: null, chunks: [], uploadRequested: false,
+    };
+    attemptRef.current = attempt;
+    setPhase("starting");
     setError(null);
-    setResult("");
-    chunksRef.current = [];
+    setResult(null);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
-      const mr = new MediaRecorder(stream);
-      mr.ondataavailable = (ev) => {
-        if (ev.data.size > 0) chunksRef.current.push(ev.data);
+      const lease = await acquireMicStream("diagnostics-oneshot", { audio: true }, {
+        signal: attempt.abort.signal,
+        onRelease: (reason) => {
+          if (attemptRef.current === attempt && attempt.lease) discard(reason);
+        },
+      });
+      if (attemptRef.current !== attempt) {
+        releaseMicLease(lease, "owner-replaced");
+        return;
+      }
+      if (lease.released) {
+        discard("ended");
+        return;
+      }
+      attempt.lease = lease;
+      const recorder = new MediaRecorder(lease.stream);
+      attempt.recorder = recorder;
+      recorder.ondataavailable = (ev) => {
+        if (attemptRef.current === attempt && ev.data.size > 0) attempt.chunks.push(ev.data);
       };
-      mr.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: mr.mimeType || "audio/webm" });
-        streamRef.current?.getTracks().forEach((track) => track.stop());
-        streamRef.current = null;
-        void upload(blob);
+      recorder.onerror = () => {
+        if (attemptRef.current !== attempt) return;
+        discard("provider-error");
+        setError(t(strings.diagnostics.liveStartFailed));
       };
-      mr.start();
-      mediaRef.current = mr;
-      setRecording(true);
+      recorder.onstop = () => {
+        if (attemptRef.current !== attempt) return;
+        if (!attempt.uploadRequested) {
+          discard("ended");
+          return;
+        }
+        const blob = new Blob(attempt.chunks, { type: recorder.mimeType || "audio/webm" });
+        releaseCapture(attempt, "manual-stop");
+        void upload(attempt, blob);
+      };
+      recorder.start();
+      setPhase("recording");
     } catch (e) {
+      if (attemptRef.current !== attempt) return;
+      discard("setup-error");
       setError((e as Error).message || t(strings.diagnostics.micPermissionDenied));
     }
   };
 
   const stop = () => {
-    mediaRef.current?.stop();
-    setRecording(false);
+    const attempt = attemptRef.current;
+    if (!attempt?.recorder || attempt.uploadRequested || attempt.recorder.state !== "recording") return;
+    attempt.uploadRequested = true;
+    setPhase("uploading");
+    try {
+      attempt.recorder.stop();
+    } catch {
+      discard("provider-error");
+      setError(t(strings.diagnostics.liveStartFailed));
+    }
   };
 
+  const recording = phase === "recording";
   return (
     <div className="flex flex-col gap-3">
       <p className="text-xs text-app-muted-foreground">{t(strings.diagnostics.oneshotHint)}</p>
       <div className="flex items-center gap-3">
-        <Button onClick={() => (recording ? stop() : void start())} disabled={busy} aria-pressed={recording}>
+        <Button onClick={() => (recording ? stop() : void start())} disabled={phase === "starting" || phase === "uploading"} aria-pressed={recording}>
           {recording ? (
             <>
               <Square className="h-4 w-4" aria-hidden="true" />
               {t(strings.diagnostics.oneshotStopUpload)}
             </>
-          ) : busy ? (
+          ) : phase === "starting" || phase === "uploading" ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              {t(strings.diagnostics.oneshotUploading)}
+              {t(phase === "starting" ? strings.dictationStudio.preparing : strings.diagnostics.oneshotUploading)}
             </>
           ) : (
             <>
@@ -105,11 +191,8 @@ export function OneshotTry({ onTrace }: Props) {
           <ApiErrorState error={error} />
         )
       ) : null}
-      {result ? (
-        <div className="rounded-control border border-app-border bg-app-surface-muted p-3 text-sm">
-          <p className="mb-1 text-xs uppercase tracking-wide text-app-muted-foreground">{t(strings.diagnostics.finalLabel)}</p>
-          <p className="whitespace-pre-wrap font-mono text-sm">{result}</p>
-        </div>
+      {result && (result.text || result.speakerExtraction) ? (
+        <TranscriptResult result={result} baseName="recorded-transcript" />
       ) : null}
     </div>
   );

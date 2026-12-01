@@ -50,7 +50,7 @@ func TestServiceDependencySettersAreRaceFree(t *testing.T) {
 	}()
 
 	for i := 0; i < 100; i++ {
-		res, err := svc.Transcribe(context.Background(), []byte{0x00, 0x00}, "pcm_s16le", "", "", false)
+		res, err := svc.Transcribe(context.Background(), []byte{0x01, 0x00}, "pcm_s16le", "", "", false)
 		if err != nil {
 			t.Fatalf("transcribe %d: %v", i, err)
 		}

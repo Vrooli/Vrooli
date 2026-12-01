@@ -3,7 +3,7 @@ import {
   type AppShellLinkProps,
   type AppShellNavItem,
 } from "@vrooli/react-component-library/AppShell/2";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { Settings } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 
@@ -19,6 +19,11 @@ const SettingsDrawer = lazy(() =>
 
 const SIDEBAR_STORAGE = "audio-tools.sidebar.width.v1";
 
+export interface AppNavigationGuard {
+  registerBeforePageChange(guard: () => boolean): () => void;
+  shouldDelayPageChange(): boolean;
+}
+
 /**
  * Application shell. Full-bleed layout (no centered card) with a sticky top
  * bar, persistent sidebar on desktop, and a bottom tab nav on mobile. Pages
@@ -28,6 +33,16 @@ export function AppShell() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const beforePageChange = useRef<(() => boolean) | undefined>();
+  const navigationGuard = useMemo<AppNavigationGuard>(() => ({
+    registerBeforePageChange(guard) {
+      beforePageChange.current = guard;
+      return () => {
+        if (beforePageChange.current === guard) beforePageChange.current = undefined;
+      };
+    },
+    shouldDelayPageChange: () => beforePageChange.current?.() === true,
+  }), []);
 
   useKeyboardShortcuts([
     {
@@ -59,7 +74,13 @@ export function AppShell() {
       aria-current={props["aria-current"]}
       aria-disabled={props["aria-disabled"]}
       data-testid={props["data-testid"]}
-      onClick={props.onClick}
+      onClick={(event) => {
+        if (!item.current && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey &&
+            navigationGuard.shouldDelayPageChange()) {
+          event.preventDefault();
+        }
+        props.onClick?.(event);
+      }}
     >
       {props.children}
     </NavLink>
@@ -99,7 +120,7 @@ export function AppShell() {
         testId="audio-tools-app-shell"
       >
         <main id="main" aria-label={t(strings.shell.mainContent)}>
-          <Outlet />
+          <Outlet context={navigationGuard} />
         </main>
       </LibraryAppShell>
       {settingsOpen ? (

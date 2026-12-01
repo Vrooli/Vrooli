@@ -154,6 +154,11 @@ Local and Vrooli providers carry their own level handling
 (`internal/summarize.Summarizer` passes `level` to the Ollama prompt;
 LPBS hosts its own template).
 
+The local Heavy level delivers the model's brief takeaway without appending
+assignment sentences. It refuses text above 40 whitespace-delimited words.
+This delivery check occurs after provider selection and keeps the actual local
+usage on a refused response.
+
 ## Seams
 
 | Seam | Interface | Production | Test fake |

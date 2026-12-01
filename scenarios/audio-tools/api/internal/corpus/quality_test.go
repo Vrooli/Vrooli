@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"audio-tools/internal/corpus"
+	"audio-tools/internal/corpus/corpustest"
 )
 
 func TestAssessQualityCohortRejectsLocalCleanOnlyCorpus(t *testing.T) {
@@ -40,10 +41,38 @@ func TestAssessQualityCohortAcceptsCompleteRecipe(t *testing.T) {
 			ReferenceReview: &corpus.ReferenceReview{Reviewer: "auditor@example.test", Protocol: "listen-and-correct-v1", ReviewedAt: "2026-06-29T12:00:00Z", ReferenceSHA256: corpus.ReferenceDigest(strings.Repeat("one two three four five six seven eight nine ten ", 10))},
 		})
 	}
+	untrusted := corpus.AssessQualityCohort(clips, "voice-pilot-en-v1")
+	require.False(t, untrusted.Eligible)
+	require.Len(t, untrusted.Reasons, corpus.RequiredQualityClips)
+	require.Contains(t, untrusted.Reasons, `clip "clip-0" reference review is invalid: no verified human review from the corpus owner`)
+
+	clips = corpustest.ReviewedClips(t, clips)
 	got := corpus.AssessQualityCohort(clips, "voice-pilot-en-v1")
 	require.True(t, got.Eligible, "reasons: %v", got.Reasons)
 	require.Equal(t, corpus.RequiredQualityClips, got.ClipCount)
 	require.Equal(t, corpus.RequiredQualitySpeakers, got.SpeakerCount)
+
+	t.Run("same transcript under a different clip", func(t *testing.T) {
+		mutated := append([]corpus.Clip(nil), clips...)
+		mutated[0].ReferenceReview = mutated[1].ReferenceReview
+		replayed := corpus.AssessQualityCohort(mutated, "voice-pilot-en-v1")
+		require.False(t, replayed.Eligible)
+		require.Contains(t, replayed.Reasons, `clip "clip-0" reference review is invalid: review is stale for the exact clip and provenance`)
+	})
+	t.Run("different license provenance", func(t *testing.T) {
+		mutated := append([]corpus.Clip(nil), clips...)
+		mutated[0].LicenseReference = "replacement-license"
+		replayed := corpus.AssessQualityCohort(mutated, "voice-pilot-en-v1")
+		require.False(t, replayed.Eligible)
+		require.Contains(t, replayed.Reasons, `clip "clip-0" reference review is invalid: review is stale for the exact clip and provenance`)
+	})
+	t.Run("different grading tag", func(t *testing.T) {
+		mutated := append([]corpus.Clip(nil), clips...)
+		mutated[0].Tags = []string{"accent_reclassified"}
+		replayed := corpus.AssessQualityCohort(mutated, "voice-pilot-en-v1")
+		require.False(t, replayed.Eligible)
+		require.Contains(t, replayed.Reasons, `clip "clip-0" reference review is invalid: review is stale for the exact clip and provenance`)
+	})
 }
 
 func TestAssessQualityCohortRejectsUnreviewedImportedReferences(t *testing.T) {

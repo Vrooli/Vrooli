@@ -160,6 +160,11 @@ func defaultVoice(s string) string {
 }
 
 type liveEvent struct {
+	Delegation struct {
+		ID     string `json:"id"`
+		Target string `json:"target"`
+		Type   string `json:"type"`
+	} `json:"delegation"`
 	Type          string `json:"type"`
 	EventID       string `json:"event_id"`
 	ClientEventID string `json:"client_event_id"`
@@ -179,27 +184,29 @@ type liveEvent struct {
 }
 
 type openAILiveConn struct {
-	ws             *websocket.Conn
-	sink           Sink
-	model          string
-	inputDeadline  time.Time
-	closeDeadline  time.Time
-	writeMu        sync.Mutex
-	opMu           sync.RWMutex
-	outputMu       sync.RWMutex
-	mu             sync.Mutex
-	closing        bool
-	terminal       bool
-	fixtureActive  bool
-	fixtureEpoch   uint64
-	fixtureID      string
-	fixtureWaiters map[string]chan struct{}
-	closeErr       error
-	finalUsage     ProviderUsage
-	confirmed      bool
-	done           chan struct{}
-	closeSignal    chan struct{}
-	closeComplete  chan struct{}
+	delegationIDs      map[string]struct{}
+	delegationRejected bool
+	ws                 *websocket.Conn
+	sink               Sink
+	model              string
+	inputDeadline      time.Time
+	closeDeadline      time.Time
+	writeMu            sync.Mutex
+	opMu               sync.RWMutex
+	outputMu           sync.RWMutex
+	mu                 sync.Mutex
+	closing            bool
+	terminal           bool
+	fixtureActive      bool
+	fixtureEpoch       uint64
+	fixtureID          string
+	fixtureWaiters     map[string]chan struct{}
+	closeErr           error
+	finalUsage         ProviderUsage
+	confirmed          bool
+	done               chan struct{}
+	closeSignal        chan struct{}
+	closeComplete      chan struct{}
 }
 
 // The provider's active window and the caller's deadline both constrain a
@@ -361,13 +368,18 @@ func (c *openAILiveConn) mapEvent(e liveEvent) {
 		c.outputMu.RLock()
 		defer c.outputMu.RUnlock()
 		c.mu.Lock()
-		interrupted := c.fixtureActive
+		interrupted := c.fixtureActive || c.delegationRejected
 		c.mu.Unlock()
 		if interrupted {
 			return
 		}
 	}
 	switch e.Type {
+	case "session.delegation.created":
+		c.refuseDelegation(e)
+	case "response.event", "decision.event":
+		// Client delegation never authorizes provider-managed backends.
+		c.rejectDelegation("OpenAI Live offered an unsupported backend")
 	case "session.output_audio.delta":
 		b, err := base64.StdEncoding.DecodeString(e.Delta)
 		if err != nil {
@@ -382,6 +394,76 @@ func (c *openAILiveConn) mapEvent(e liveEvent) {
 	case "error":
 		c.sink.Emit(Event{Err: errors.New("OpenAI Live returned an error")})
 	}
+}
+
+const (
+	handoffUnavailable = "duplex_handoff_unavailable"
+	maxLiveDelegations = 64
+)
+
+// Only the first unsupported offer can end the session. Supplier retries
+// must not generate duplicate terminal notices while close drains.
+func (c *openAILiveConn) rejectDelegation(message string) {
+	c.mu.Lock()
+	if c.closing || c.terminal || c.delegationRejected {
+		c.mu.Unlock()
+		return
+	}
+	c.delegationRejected = true
+	c.mu.Unlock()
+	c.sink.Emit(Event{Err: errors.New(message)})
+}
+
+func (c *openAILiveConn) refuseDelegation(e liveEvent) {
+	offer := e.Delegation
+	if offer.Target != "client" || offer.Type != "delegation" || !validDelegationID(offer.ID) {
+		c.rejectDelegation("OpenAI Live offered an unsupported delegation")
+		return
+	}
+	// Share the interruption boundary with assistant output. Mark even an
+	// interrupted offer as seen so a replay can't resurrect a dismissed task.
+	c.outputMu.RLock()
+	defer c.outputMu.RUnlock()
+	c.mu.Lock()
+	if c.terminal || c.closing || c.delegationRejected {
+		c.mu.Unlock()
+		return
+	}
+	if _, seen := c.delegationIDs[offer.ID]; seen {
+		c.mu.Unlock()
+		return
+	}
+	if len(c.delegationIDs) == maxLiveDelegations {
+		c.mu.Unlock()
+		c.rejectDelegation("OpenAI Live delegation limit reached")
+		return
+	}
+	if c.delegationIDs == nil {
+		c.delegationIDs = make(map[string]struct{})
+	}
+	c.delegationIDs[offer.ID] = struct{}{}
+	interrupted := c.fixtureActive
+	c.mu.Unlock()
+	if !interrupted {
+		// No task text or tool arguments are in a documented offer. The
+		// application creates the only displayed notice and sends no result.
+		c.sink.Emit(Event{Value: session.SessionEvent{
+			Type: session.EventTool, Tool: &session.ToolEvent{Name: handoffUnavailable, PayloadJSON: "{}"},
+		}})
+	}
+}
+
+func validDelegationID(id string) bool {
+	if len(id) == 0 || len(id) > 128 {
+		return false
+	}
+	for _, char := range id {
+		if !(char >= 'a' && char <= 'z' || char >= 'A' && char <= 'Z' ||
+			char >= '0' && char <= '9' || char == '_' || char == '-') {
+			return false
+		}
+	}
+	return true
 }
 
 func (c *openAILiveConn) SendAudio(ctx context.Context, f session.AudioFrame) error {
@@ -403,7 +485,7 @@ func (c *openAILiveConn) SendAudio(ctx context.Context, f session.AudioFrame) er
 	}
 	c.mu.Lock()
 	dropped := active || epoch != c.fixtureEpoch || c.fixtureActive
-	terminal := c.terminal || c.closing
+	terminal := c.terminal || c.closing || c.delegationRejected
 	c.mu.Unlock()
 	if dropped {
 		return ErrLiveInputDropped
@@ -443,7 +525,7 @@ func (c *openAILiveConn) Cancel(ctx context.Context, _ session.BargeInReason, _ 
 	defer c.opMu.Unlock()
 	c.outputMu.Lock()
 	c.mu.Lock()
-	if c.closing || c.terminal {
+	if c.closing || c.terminal || c.delegationRejected {
 		c.mu.Unlock()
 		c.outputMu.Unlock()
 		return ErrClosed

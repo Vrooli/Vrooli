@@ -85,7 +85,7 @@ func AssessQualityCohort(clips []Clip, revision string) QualityCohortReport {
 		}
 		if clip.ReferenceReview == nil {
 			report.Reasons = appendUnique(report.Reasons, fmt.Sprintf("clip %q has no human-reviewed reference", clip.ID))
-		} else if err := clip.ReferenceReview.Validate(clip.ReferenceText); err != nil {
+		} else if err := clip.ReferenceReview.validateQualification(clip); err != nil {
 			report.Reasons = appendUnique(report.Reasons, fmt.Sprintf("clip %q reference review is invalid: %v", clip.ID, err))
 		}
 		if clip.Split != RequiredQualityCorpusSplit {

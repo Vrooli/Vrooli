@@ -21,6 +21,7 @@
 package httpc
 
 import (
+	"errors"
 	"net/http"
 	"time"
 )
@@ -32,6 +33,26 @@ import (
 // every callsite to thread Doer from main.go on day one.
 func DefaultDoer() Doer {
 	return &http.Client{Timeout: 120 * time.Second}
+}
+
+// DeadlineBoundDoer lets an existing operation deadline own the whole HTTP
+// exchange. Calls without a request deadline are refused before I/O.
+func DeadlineBoundDoer() Doer {
+	return deadlineBoundDoer{client: &http.Client{}}
+}
+
+type deadlineBoundDoer struct {
+	client *http.Client
+}
+
+func (d deadlineBoundDoer) Do(req *http.Request) (*http.Response, error) {
+	if _, ok := req.Context().Deadline(); !ok {
+		if req.Body != nil {
+			_ = req.Body.Close()
+		}
+		return nil, errors.New("outbound HTTP request requires a context deadline")
+	}
+	return d.client.Do(req)
 }
 
 // NoRedirectDoer constructs a bounded client that returns 3xx responses to

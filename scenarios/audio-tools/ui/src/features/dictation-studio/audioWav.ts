@@ -5,7 +5,8 @@
 // encodeWavFromPcm16). The corpus stores raw PCM with a `format` hint, so we
 // strip the RIFF container back down to its `data` chunk and read the real
 // sample rate from the `fmt ` chunk. Parsing the chunk table (rather than
-// assuming a fixed 44-byte header) keeps this robust to extra chunks.
+// assuming a fixed 44-byte header) allows extra chunks. The returned PCM
+// view borrows the WAV buffer and excludes its headers and chunk padding.
 
 export interface ExtractedPcm {
   pcm: Uint8Array;
@@ -30,31 +31,37 @@ export function extractPcm16FromWav(buffer: ArrayBuffer): ExtractedPcm {
     throw new Error("not a RIFF/WAVE buffer");
   }
 
-  let sampleRateHz = 16_000;
-  let dataStart = -1;
-  let dataLen = 0;
-  let offset = 12;
+  const end = view.getUint32(4, true) + 8;
+  if (end < 12 || end > buffer.byteLength) throw new Error("invalid RIFF size");
 
-  while (offset + 8 <= buffer.byteLength) {
+  let sampleRateHz = 0;
+  let pcm: Uint8Array | undefined;
+  let offset = 12;
+  while (offset < end) {
+    const body = offset + 8;
+    if (body > end) throw new Error("truncated WAV chunk header");
     const id = readTag(view, offset);
     const size = view.getUint32(offset + 4, true);
-    const body = offset + 8;
-    if (id === "fmt " && body + 8 <= buffer.byteLength) {
-      // fmt layout: audioFormat(2) numChannels(2) sampleRate(4) ...
-      sampleRateHz = view.getUint32(body + 4, true);
-    } else if (id === "data") {
-      dataStart = body;
-      dataLen = size;
-    }
-    // Chunks are word-aligned: an odd-sized chunk is followed by a pad byte.
     offset = body + size + (size % 2);
+    if (offset > end) throw new Error("truncated WAV chunk");
+
+    if (id === "fmt ") {
+      if (sampleRateHz > 0 || size < 16) throw new Error("invalid WAV format chunk");
+      const rate = view.getUint32(body + 4, true);
+      if (view.getUint16(body, true) !== 1 || view.getUint16(body + 2, true) !== 1 ||
+          view.getUint16(body + 12, true) !== 2 || view.getUint16(body + 14, true) !== 16 ||
+          rate === 0 || view.getUint32(body + 8, true) !== 2 * rate) {
+        throw new Error("WAV must contain mono 16-bit PCM");
+      }
+      sampleRateHz = rate;
+    } else if (id === "data") {
+      if (pcm || size === 0 || size % 2 !== 0) throw new Error("invalid WAV PCM data chunk");
+      pcm = new Uint8Array(buffer, body, size);
+    }
   }
 
-  if (dataStart < 0) {
-    throw new Error("WAV buffer has no data chunk");
-  }
-  const end = Math.min(dataStart + dataLen, buffer.byteLength);
-  return { pcm: new Uint8Array(buffer.slice(dataStart, end)), sampleRateHz };
+  if (!sampleRateHz || !pcm) throw new Error("WAV requires format and PCM data chunks");
+  return { pcm, sampleRateHz };
 }
 
 /** Derive duration in ms from a signed-16-bit mono PCM byte length. */

@@ -32,15 +32,19 @@ func (h *handlers) formatsPrimitive() cliapp.PrimitiveHandler {
 func (h *handlers) formats(ctx cliapp.RunContext) error { return h.formatsPrimitive().Run(ctx) }
 
 func renderFormats(ctx cliapp.RunContext, msg *sttv1.GetSupportedFormatsResponse) error {
-	fmt.Fprintf(ctx.Stdout(), "STT ingress — accepted input formats:\n")
+	fmt.Fprintln(ctx.Stdout(), "Known STT input formats:")
 	for _, f := range msg.GetAcceptedFormats() {
 		fmt.Fprintf(ctx.Stdout(), "  - %s\n", audioFormatLabel(f))
 	}
 	fmt.Fprintf(ctx.Stdout(), "ffmpeg decode backend = %s\n", availabilityLabel(msg.GetFfmpegAvailable()))
 	fmt.Fprintf(ctx.Stdout(), "canonical PCM target  = %d Hz, %d channel(s), s16le\n",
 		msg.GetCanonicalSampleRateHz(), msg.GetCanonicalChannels())
-	if !msg.GetFfmpegAvailable() {
-		fmt.Fprintf(ctx.Stdout(), "note: ffmpeg absent — live non-PCM streams fall back to buffered whole-file decode.\n")
+	if formats := msg.GetLocalWhisperBatchFormats(); len(formats) > 0 {
+		labels := make([]string, 0, len(formats))
+		for _, format := range formats {
+			labels = append(labels, audioFormatLabel(format))
+		}
+		fmt.Fprintf(ctx.Stdout(), "local Whisper batch formats = %s\n", strings.Join(labels, ", "))
 	}
 	return nil
 }

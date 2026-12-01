@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"io"
 	"time"
 )
 
@@ -78,16 +77,19 @@ func requireHoldChange(result sql.Result, err error, unchanged error) error {
 	return err
 }
 
-// WithJobSource opens the authenticated bytes for an active job hold. Active
+// WithJobSource provides sequential and bounded random access to authenticated
+// chunks for an active job hold. The source is valid during consume. Active
 // holds outlive upload expiry and remain attached across process restarts.
-func (s *Service) WithJobSource(ctx context.Context, owner, id, jobID string, consume func(Metadata, io.Reader) error) error {
+func (s *Service) WithJobSource(ctx context.Context, owner, id, jobID string, consume func(Metadata, Source) error) error {
 	if owner == "" || !validID(id) || !validID(jobID) || consume == nil {
 		return ErrInvalid
 	}
-	return s.repo.withJobSource(ctx, owner, id, jobID, consume)
+	sourceCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	return s.repo.withJobSource(sourceCtx, owner, id, jobID, consume)
 }
 
-func (r *SQLite) withJobSource(ctx context.Context, owner, id, jobID string, consume func(Metadata, io.Reader) error) error {
+func (r *SQLite) withJobSource(ctx context.Context, owner, id, jobID string, consume func(Metadata, Source) error) error {
 	meta, err := readUpload(r.db.QueryRowContext(ctx, `SELECT `+uploadColumns+`
 		FROM stt_recording_uploads WHERE owner = ? AND id = ? AND sealed = 1
 		AND EXISTS (SELECT 1 FROM stt_recording_upload_job_holds WHERE upload_id = ? AND job_id = ? AND active = 1)`,
@@ -95,5 +97,5 @@ func (r *SQLite) withJobSource(ctx context.Context, owner, id, jobID string, con
 	if err != nil {
 		return err
 	}
-	return consume(meta, r.reader(ctx, r.db, owner, meta))
+	return consume(meta, r.reader(ctx, owner, meta))
 }

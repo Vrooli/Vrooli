@@ -13,6 +13,9 @@ var ErrUnknownFormat = errors.New("audio-tools/audioformat: could not determine 
 // this to a capability decision (STT: BufferedFallback; TTS: FailedPrecondition).
 var ErrFfmpegRequired = errors.New("audio-tools/audioformat: ffmpeg required for this codec")
 
+// ErrPCMOutputLimit indicates a compressed batch upload expands beyond its decoded size limit.
+var ErrPCMOutputLimit = errors.New("audio-tools/audioformat: decoded audio exceeds the short transcription limit")
+
 // ErrUnsupportedOutput is returned by Encode for an output format outside
 // the {mp3,wav,opus,flac} set.
 var ErrUnsupportedOutput = errors.New("audio-tools/audioformat: unsupported output format")

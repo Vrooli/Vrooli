@@ -113,8 +113,6 @@ func (h *connectHandler) SynthesizeStream(ctx context.Context, req *connect.Requ
 		BYOKProvider:   env.Provider,
 		BYOKKey:        env.Key,
 		UserIdentity:   env.UserIdentity,
-		EventID:        req.Msg.EventId,
-		Version:        req.Msg.Version,
 	}
 	frames, err := h.deps.Chain.Stream(ctx, chainReq)
 	if err != nil {
@@ -139,6 +137,9 @@ func (h *connectHandler) SynthesizeStream(ctx context.Context, req *connect.Requ
 		}
 		if err := stream.Send(msg); err != nil {
 			return err
+		}
+		if frame.IsFinal && frame.CompleteAudio && frame.Tier == ttschain.TierLocal {
+			h.saveEventAudio(ctx, req.Msg, frame.CacheBackend, chainReq.ResponseFormat, frame.Audio, frame.ContentType)
 		}
 	}
 	return nil
@@ -187,8 +188,6 @@ func (h *connectHandler) Synthesize(ctx context.Context, req *connect.Request[tt
 		UserIdentity:   env.UserIdentity,
 		HostedBatch:    hosted,
 		OperationID:    opID,
-		EventID:        req.Msg.EventId,
-		Version:        req.Msg.Version,
 	}
 	start := h.deps.Clock.Now()
 	resp := connect.NewResponse(&ttsv1.SynthesizeResponse{})
@@ -242,35 +241,46 @@ func (h *connectHandler) Synthesize(ctx context.Context, req *connect.Request[tt
 		LatencyMs:    float64(res.Latency) / float64(time.Millisecond),
 	}
 
-	// Populate the event-glue byte cache so a later replay of this paragraph
-	// serves from cache instead of re-synthesizing. Keyed symmetrically with
-	// GetCache (event_id + request voice/speed + version + chunk_index); the
-	// chain path never wrote this cache before, so replays always missed.
-	if !hosted && h.deps.Cache != nil && req.Msg.GetEventId() != "" && len(res.Audio) > 0 {
-		version := req.Msg.GetVersion()
-		if version == "" {
-			version = "active"
-		}
-		cacheBackend := res.CacheBackend
-		if cacheBackend == "" {
-			cacheBackend = h.deps.CacheBackend
-		}
-		h.deps.Cache.Put(inttts.CacheKey{
-			EventID:        req.Msg.GetEventId(),
-			Backend:        cacheBackend,
-			Voice:          req.Msg.GetVoice(),
-			Speed:          req.Msg.GetSpeed(),
-			ResponseFormat: chainReq.ResponseFormat,
-			Version:        version,
-			ChunkIndex:     req.Msg.GetChunkIndex(),
-		}, res.Audio, res.ContentType)
+	if !hosted {
+		h.saveEventAudio(ctx, req.Msg, res.CacheBackend, chainReq.ResponseFormat, res.Audio, res.ContentType)
 	}
 	return resp, nil
 }
 
-// ListVoices returns the canonical voice catalog. Until internal/tts/voice_catalog.go
-// lands, we ship a static list of canonical IDs so consumers can enumerate
-// the wire-stable set.
+type eventAudioRequest interface {
+	GetEventId() string
+	GetVersion() string
+	GetVoice() string
+	GetSpeed() float64
+	GetChunkIndex() int32
+}
+
+func eventAudioKey(req eventAudioRequest, backend, format string) inttts.CacheKey {
+	version := req.GetVersion()
+	if version == "" {
+		version = "active"
+	}
+	return inttts.CacheKey{
+		ProductEvent: true, EventID: req.GetEventId(), Backend: backend,
+		Voice: req.GetVoice(), Speed: req.GetSpeed(), ResponseFormat: format,
+		Version: version, ChunkIndex: req.GetChunkIndex(),
+	}
+}
+
+func (h *connectHandler) saveEventAudio(ctx context.Context, req *ttsv1.SynthesizeRequest, backend, format string, audio []byte, contentType string) {
+	// GetCache cannot specify an override, so an override must never replace
+	// the standard preset for this event.
+	if ctx.Err() != nil || h.deps.Cache == nil || req.GetEventId() == "" || len(audio) == 0 || len(req.GetVoiceOverrides()) != 0 {
+		return
+	}
+	if backend == "" {
+		backend = h.deps.CacheBackend
+	}
+	h.deps.Cache.Put(eventAudioKey(req, backend, format), audio, contentType)
+}
+
+// ListVoices returns the portable canonical IDs and any discoverable stock
+// presets whose configured local owner can serve them or start on demand.
 func (h *connectHandler) ListVoices(ctx context.Context, req *connect.Request[ttsv1.ListVoicesRequest]) (*connect.Response[ttsv1.ListVoicesResponse], error) {
 	voices := []*ttsv1.Voice{
 		{Id: "voice.feminine.warm", Name: "Feminine — Warm"},
@@ -278,6 +288,9 @@ func (h *connectHandler) ListVoices(ctx context.Context, req *connect.Request[tt
 		{Id: "voice.masculine.warm", Name: "Masculine — Warm"},
 		{Id: "voice.masculine.neutral", Name: "Masculine — Neutral"},
 		{Id: "voice.neutral.default", Name: "Neutral — Default"},
+	}
+	for _, preset := range h.deps.Chain.LocalPresetVoices(ctx) {
+		voices = append(voices, &ttsv1.Voice{Id: preset.ID, Name: preset.Name})
 	}
 	return connect.NewResponse(&ttsv1.ListVoicesResponse{Voices: voices}), nil
 }

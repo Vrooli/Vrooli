@@ -55,7 +55,10 @@ func (p *LocalProvider) Summarize(ctx context.Context, req Request) (*Result, er
 	if err != nil {
 		return nil, err
 	}
-	content := summarize.PreserveExplicitAssignments(req.Text, resp.Content)
+	content := resp.Content
+	if req.Level != "heavy" {
+		content = summarize.PreserveExplicitAssignments(req.Text, content)
+	}
 	resolvedModel := strings.TrimSpace(resp.Model)
 	if resolvedModel == "" {
 		// Older gateway adapters may omit the resolved tag. Preserve the
@@ -64,6 +67,7 @@ func (p *LocalProvider) Summarize(ctx context.Context, req Request) (*Result, er
 	}
 	return &Result{
 		Text:         content,
+		PromptTokens: resp.PromptEvalCount,
 		OutputTokens: resp.EvalCount,
 		Tier:         TierLocal,
 		ProviderID:   "ollama-local",

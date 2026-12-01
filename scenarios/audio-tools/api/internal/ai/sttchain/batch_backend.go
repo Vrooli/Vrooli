@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/vrooli/api-core/schedule"
+	"github.com/vrooli/vrooli/packages/capacity/activityedge"
 )
 
 // BatchBackend is the protocol boundary for a local, batch-only STT runtime.
@@ -25,6 +26,8 @@ type BatchResult struct {
 	DetectedLanguage string
 	Words            []TimedWord
 	Confidence       *Confidence
+	ModelID          string
+	ManagedWhisper   *activityedge.WhisperInferenceIdentity
 }
 
 // BatchProvider adapts a protocol-specific BatchBackend to the common STT
@@ -89,7 +92,8 @@ func (p *BatchProvider) Transcribe(ctx context.Context, req Request) (*Result, e
 		DetectedLanguage: firstNonEmpty(got.DetectedLanguage, req.Language),
 		Tier:             TierLocal,
 		ProviderID:       p.providerID,
-		ModelID:          p.backend.Model(),
+		ModelID:          firstNonEmpty(got.ModelID, p.backend.Model()),
+		ManagedWhisper:   got.ManagedWhisper,
 		Latency:          p.clock.Now().Sub(started),
 		Words:            append([]TimedWord(nil), got.Words...),
 		Confidence:       got.Confidence,

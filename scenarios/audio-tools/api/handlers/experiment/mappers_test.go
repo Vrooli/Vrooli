@@ -43,6 +43,22 @@ func TestQualificationEvidenceProviderTierRoundTripsAsTypedProvenance(t *testing
 	require.Equal(t, commonv1.ProviderTier_PROVIDER_TIER_LOCAL, qualificationEvidenceToProto(domain).GetProviderTier())
 }
 
+func TestExternalEvidenceCannotActAsRealtimeLatencyOwner(t *testing.T) {
+	value := &experimentv1.QualificationEvidence{
+		EngineId: "whisper-local", ModelId: "whisper-small", Strategy: "passthrough", ArtifactRef: "browser:user-reported",
+		Kind:   experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_BROWSER_PRODUCT_PATH,
+		Passed: true,
+	}
+	for _, field := range []string{"audio_tools_realtime_latency", "AUDIO_TOOLS_REALTIME_LATENCY"} {
+		value.MachineJson = `{"` + field + `":null}`
+		_, err := qualificationEvidenceFromProto(value)
+		require.ErrorContains(t, err, "must come from the soak owner")
+	}
+	value.MachineJson = `{"duration_ms":3600000,"diagnostic":true}`
+	_, err := qualificationEvidenceFromProto(value)
+	require.NoError(t, err)
+}
+
 func TestQualificationEvidenceFromProto_RequiresKnownFaultAndArtifact(t *testing.T) {
 	valid := &experimentv1.QualificationEvidence{
 		EngineId: "kyutai", ModelId: "kyutai/stt-1b-en_fr", Strategy: "passthrough",
@@ -64,14 +80,20 @@ func TestQualificationEvidenceFromProto_RequiresKnownFaultAndArtifact(t *testing
 }
 
 func TestQualificationEvidenceFromProto_RetainsCorpusQualityKind(t *testing.T) {
-	got, err := qualificationEvidenceFromProto(&experimentv1.QualificationEvidence{
+	input := &experimentv1.QualificationEvidence{
 		EngineId: "whisper-local", ModelId: "whisper-medium", Strategy: "vad_segment",
 		Kind:        experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_CORPUS_QUALITY,
 		ArtifactRef: "experiment-quality:test", MachineJson: `{}`,
-	})
+	}
+	got, err := qualificationEvidenceFromProto(input)
 	require.NoError(t, err)
 	require.Equal(t, "corpus_quality", got.Kind)
 	require.Equal(t, experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_CORPUS_QUALITY, qualificationKindToProto(got.Kind))
+	for _, field := range []string{"quality_measurement", "QUALITY_MEASUREMENT"} {
+		input.MachineJson = `{"` + field + `":{"schema_version":"corpus-quality-subgroups-v2"}}`
+		_, err = qualificationEvidenceFromProto(input)
+		require.ErrorContains(t, err, "must come from the experiment report owner")
+	}
 }
 
 func TestQualificationEvidenceModelMemoryKindRoundTrips(t *testing.T) {

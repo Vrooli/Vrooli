@@ -136,8 +136,8 @@ func TestStripMarkedLineKeepsTranscriptWhenMemoryMarkerIsAppended(t *testing.T) 
 
 func TestMemoryObservationFromRunRequiresCanonicalModelAndIsolatedMeasuredProfile(t *testing.T) {
 	model := &modelsv1.ModelRecord{
-		Id: "sherpa-zipformer-en-2023-06-26", EngineIds: []string{"sherpa-streaming"}, Capability: "stt",
-		Runtime: "sherpa-onnx", RuntimeModelId: "sherpa-onnx/streaming-zipformer-en-2023-06-26",
+		Id: d2SherpaModelID, EngineIds: []string{"sherpa-streaming"}, Capability: "stt",
+		Runtime: "sherpa-onnx", RuntimeModelId: "sherpa-onnx/streaming-zipformer-en-2023-06-26-int8-composition",
 		ArtifactResource: "sherpa-onnx", ArtifactName: "streaming-zipformer-en-2023-06-26",
 		Hardware: &modelsv1.Hardware{MinRamGb: 2},
 	}
@@ -147,8 +147,11 @@ func TestMemoryObservationFromRunRequiresCanonicalModelAndIsolatedMeasuredProfil
 	}
 	artifacts["libsherpa-onnx-c-api.so"] = "sha256:" + testDigest("sherpa-runtime") + ",size_bytes:10"
 	artifacts["libonnxruntime.so"] = "sha256:" + testDigest("onnx-runtime") + ",size_bytes:10"
+	artifacts["model.int8.onnx"] = "sha256:" + testDigest("punctuation") + ",size_bytes:10"
+	artifacts["sherpa-d2.test"] = "sha256:" + testDigest("native-smoke") + ",size_bytes:10"
 	result := map[string]any{
 		"state": "available", "inference": "passed", "peak_memory_measured": true,
+		"model_id": d2SherpaModelID, "runtime_composition_sha256": testDigest("native-composition"),
 		"peak_memory_bytes": int64(426_516_480), "artifacts": artifacts,
 		"profile": map[string]any{"os": "linux", "arch": "amd64", "accelerator": "none", "network": "none", "container_memory_limit_bytes": int64(4 * 1024 * 1024 * 1024)},
 	}
@@ -158,6 +161,16 @@ func TestMemoryObservationFromRunRequiresCanonicalModelAndIsolatedMeasuredProfil
 	require.True(t, validSHA256(observation.ArtifactSHA256))
 	require.True(t, validSHA256(observation.RuntimeSHA256))
 
+	model.Id = "sherpa-zipformer-en-2023-06-26"
+	_, available, reason = memoryObservationFromRun("sherpa-streaming", "cpu_streaming", model, result)
+	require.False(t, available)
+	require.Contains(t, reason, "measured model does not match")
+	model.Id = d2SherpaModelID
+
+	delete(artifacts, "model.int8.onnx")
+	_, available, reason = memoryObservationFromRun("sherpa-streaming", "cpu_streaming", model, result)
+	require.False(t, available)
+	require.Contains(t, reason, "complete model/runtime artifact hashes")
 	model.EngineIds = []string{"different-engine"}
 	_, available, reason = memoryObservationFromRun("sherpa-streaming", "cpu_streaming", model, result)
 	require.False(t, available)
@@ -170,7 +183,7 @@ func TestMemoryObservationUsesCanonicalModelIDWhenRuntimeModelIDIsOmitted(t *tes
 		ArtifactResource: "whisper", ArtifactName: "small-model", Hardware: &modelsv1.Hardware{MinRamGb: 2},
 	}
 	result := map[string]any{
-		"state": "available", "inference": "passed", "peak_memory_measured": true,
+		"state": "available", "inference": "passed", "peak_memory_measured": true, "model_id": "whisper-small",
 		"peak_memory_bytes": int64(512_000_000),
 		"artifacts":         map[string]string{"ggml-small.bin": "sha256:" + testDigest("whisper-model") + ",size_bytes:10"},
 		"profile":           map[string]any{"os": "linux", "arch": "amd64", "accelerator": "none", "network": "none", "container_memory_limit_bytes": int64(8 * 1024 * 1024 * 1024)},

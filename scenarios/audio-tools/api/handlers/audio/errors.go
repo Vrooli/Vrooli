@@ -29,6 +29,8 @@ func requireBytes(b []byte) error {
 //     format), or a request parameter is out of range. This is a
 //     caller-fixable problem, not a server bug — the underlying ffmpeg stderr
 //     is preserved in the wrapped error so the message stays diagnosable.
+//   - ErrOutputLimit → ResourceExhausted: use a smaller source, a shorter
+//     selection, or a more compact output format.
 //   - everything else → Internal: a genuine unexpected failure.
 //
 // This is the honest-error contract: precondition/dependency/input failures
@@ -42,6 +44,8 @@ func mapAudioErr(err error) error {
 		return connect.NewError(connect.CodeCanceled, err)
 	case errors.Is(err, context.DeadlineExceeded):
 		return connect.NewError(connect.CodeDeadlineExceeded, err)
+	case errors.Is(err, intaudio.ErrOutputLimit):
+		return connect.NewError(connect.CodeResourceExhausted, err)
 	case errors.Is(err, intaudio.ErrInvalidArgument):
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	case errors.Is(err, intaudio.ErrFfmpegExec):

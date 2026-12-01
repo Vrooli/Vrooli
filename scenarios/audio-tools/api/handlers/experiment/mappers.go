@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	intexp "audio-tools/internal/experiment"
@@ -217,6 +218,18 @@ func validateQualificationMachineEvidence(evidence *experimentv1.QualificationEv
 	machineJSON := []byte(evidence.GetMachineJson())
 	if len(machineJSON) > 0 && !json.Valid(machineJSON) {
 		return nil, errors.New("qualification evidence machine_json must be valid JSON")
+	}
+	var machineFields map[string]json.RawMessage
+	if json.Unmarshal(machineJSON, &machineFields) == nil {
+		for field := range machineFields {
+			// The typed readers match JSON field names case-insensitively.
+			switch {
+			case strings.EqualFold(field, trustfloor.RealtimeLatencyOwnerField):
+				return nil, errors.New("automated realtime latency evidence must come from the soak owner")
+			case strings.EqualFold(field, trustfloor.CorpusQualityMeasurementField):
+				return nil, errors.New("corpus quality measurements must come from the experiment report owner")
+			}
+		}
 	}
 	if kind != trustfloor.QualificationIntervalAccounting {
 		if kind == trustfloor.QualificationModelMemory {

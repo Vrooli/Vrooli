@@ -10,7 +10,7 @@ import (
 )
 
 func TestDeclaredDeviceMatrixEnumeratesEveryTargetAsUnqualifiedAndUnrun(t *testing.T) {
-	path := filepath.Join("..", "..", "..", "coverage", "device-qualification-matrix.json")
+	path := filepath.Join("..", "..", "..", defaultDeviceMatrixPath)
 	declaration, err := loadDeviceMatrix(path)
 	require.NoError(t, err)
 	cells := enumerateDeviceMatrix(declaration)

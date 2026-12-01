@@ -14,6 +14,7 @@ import (
 	apidb "github.com/vrooli/api-core/database"
 
 	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/audioformat"
 	"audio-tools/internal/logx"
 	"audio-tools/internal/store"
 	intstt "audio-tools/internal/stt"
@@ -52,6 +53,12 @@ func newSTTRuntimeClient(t *testing.T, d Deps) sttconnect.STTServiceClient {
 
 func newSTTRuntimeClientWithMiddleware(t *testing.T, d Deps, middleware func(http.Handler) http.Handler) sttconnect.STTServiceClient {
 	t.Helper()
+	server := newSTTRuntimeServerWithMiddleware(t, d, middleware)
+	return sttconnect.NewSTTServiceClient(http.DefaultClient, server.URL)
+}
+
+func newSTTRuntimeServerWithMiddleware(t *testing.T, d Deps, middleware func(http.Handler) http.Handler) *httptest.Server {
+	t.Helper()
 	if d.Logger == nil {
 		d.Logger = logx.Std{}
 	}
@@ -63,7 +70,7 @@ func newSTTRuntimeClientWithMiddleware(t *testing.T, d Deps, middleware func(htt
 	mod.Mount(r)
 	srv := httptest.NewServer(middleware(r))
 	t.Cleanup(srv.Close)
-	return sttconnect.NewSTTServiceClient(http.DefaultClient, srv.URL)
+	return srv
 }
 
 func newSpeakerStoreT(t *testing.T) *store.SpeakerStore {
@@ -263,6 +270,8 @@ func TestMapChainError_Codes(t *testing.T) {
 		{"wrapped_credits", fmt.Errorf("provider: %w", sttchain.ErrInsufficientCredits), connect.CodeResourceExhausted},
 		{"wrapped_missing_byok", fmt.Errorf("provider: %w", sttchain.ErrMissingBYOKProvider), connect.CodeInvalidArgument},
 		{"wrapped_all_failed", fmt.Errorf("provider: %w", sttchain.ErrAllProvidersFailed), connect.CodeUnavailable},
+		{"decoded_audio_too_large", fmt.Errorf("provider: %w", audioformat.ErrPCMOutputLimit), connect.CodeInvalidArgument},
+		{"missing_audio_decoder", fmt.Errorf("provider: %w", audioformat.ErrFfmpegRequired), connect.CodeFailedPrecondition},
 		{"generic", errors.New("other"), connect.CodeInternal},
 	}
 	for _, tc := range cases {
@@ -545,7 +554,8 @@ func TestStreamConfig_GetDefaultsWithoutStore(t *testing.T) {
 
 func TestResolveStreamPipelineConfigProjectsPersistedLevers(t *testing.T) {
 	repo := staticStreamConfig{raw: `{"streaming_mode":"off","strategy_preference":"overlap","engine_id":"kyutai","vad_silence_ms":800,"overlap_window_ms":2400,"overlap_commit_runs":3,"overlap_max_stall_rejects":0,"hallucination_filter_enabled":false,"vad_filter_enabled":false,"no_speech_threshold":0.4,"logprob_threshold":-2.5,"denoise_enabled":true}`}
-	cfg := ResolveStreamPipelineConfig(context.Background(), repo)
+	cfg, err := ResolveStreamPipelineConfig(context.Background(), repo)
+	require.NoError(t, err)
 	require.Equal(t, intstt.StreamingMode("off"), cfg.Mode)
 	require.Equal(t, intstt.StrategyPreference("overlap"), cfg.StrategyPreference)
 	require.Equal(t, "kyutai", cfg.EngineID)

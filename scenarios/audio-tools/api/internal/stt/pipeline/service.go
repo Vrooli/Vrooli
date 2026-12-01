@@ -8,6 +8,7 @@ import (
 	"audio-tools/internal/capabilities"
 	"audio-tools/internal/logx"
 	"audio-tools/internal/sttbackend"
+	"github.com/vrooli/vrooli/packages/capacity/activityedge"
 )
 
 // WhisperTranscriber owns the local Whisper batch transcription and recovery path.
@@ -18,6 +19,9 @@ type WhisperTranscriber struct {
 	whisperURL string
 	httpClient HTTPDoer
 	engine     *audioformat.Engine
+
+	ordinaryRecordingHTTPClient HTTPDoer
+	managedInferenceClient      *activityedge.WhisperInferenceClient
 	// ensurer brings the backing STT backend resource (backendResource) up on
 	// demand when a transcribe hits a down backend (plan L1). nil disables
 	// on-demand recovery (the existing behavior; tests leave it nil). autoEnsure
@@ -44,13 +48,17 @@ type WhisperTranscriber struct {
 // reads. Holding depMu across network I/O would serialize every stream, so
 // callers snapshot once and use the values locally.
 type runtimeDeps struct {
-	whisperURL      string
-	httpClient      HTTPDoer
-	engine          *audioformat.Engine
+	whisperURL string
+	httpClient HTTPDoer
+	engine     *audioformat.Engine
+
 	ensurer         sttbackend.Ensurer
 	backendResource string
 	autoEnsure      bool
 	whisperSem      chan struct{}
+
+	ordinaryRecordingHTTPClient HTTPDoer
+	managedInferenceClient      *activityedge.WhisperInferenceClient
 }
 
 func (s *WhisperTranscriber) snapshotDeps() runtimeDeps {
@@ -64,7 +72,16 @@ func (s *WhisperTranscriber) snapshotDeps() runtimeDeps {
 		backendResource: s.backendResource,
 		autoEnsure:      s.autoEnsure,
 		whisperSem:      s.whisperSem,
+
+		ordinaryRecordingHTTPClient: s.ordinaryRecordingHTTPClient,
+		managedInferenceClient:      s.managedInferenceClient,
 	}
+}
+
+func (s *WhisperTranscriber) SetManagedInferenceClient(client *activityedge.WhisperInferenceClient) {
+	s.depMu.Lock()
+	defer s.depMu.Unlock()
+	s.managedInferenceClient = client
 }
 
 // log returns the injected Logger or falls back to logx.Std with the
@@ -116,6 +133,15 @@ func (s *WhisperTranscriber) SetHTTPClient(c HTTPDoer) {
 	s.depMu.Lock()
 	defer s.depMu.Unlock()
 	s.httpClient = c
+}
+
+// SetOrdinaryRecordingHTTPClient wires the client governed by the durable
+// worker's attempt deadline. Interactive and checkpoint requests keep the
+// shared inference client.
+func (s *WhisperTranscriber) SetOrdinaryRecordingHTTPClient(c HTTPDoer) {
+	s.depMu.Lock()
+	defer s.depMu.Unlock()
+	s.ordinaryRecordingHTTPClient = c
 }
 
 // SetBackendEnsurer wires the on-demand recovery seam (plan L1): when a
@@ -176,12 +202,20 @@ func (s *WhisperTranscriber) transcribe(ctx context.Context, audio []byte, forma
 		}
 	}
 
+	doer := d.httpClient
+	ordinary := isOrdinaryRecording(ctx) && d.ordinaryRecordingHTTPClient != nil
+	if ordinary {
+		doer = d.ordinaryRecordingHTTPClient
+	}
 	call := func() (TranscriptionResult, error) {
-		return TranscribeBytes(ctx, d.whisperURL, d.httpClient, d.engine, audio, format, language, initialPrompt, vadFilter)
+		return transcribeBytes(ctx, d.whisperURL, doer, d.managedInferenceClient, d.engine, audio, format, language, initialPrompt, vadFilter)
 	}
 	res, err := call()
+	if ordinary && ctx.Err() != nil {
+		return TranscriptionResult{}, ctx.Err()
+	}
 	if err == nil {
-		return res, err
+		return res, nil
 	}
 	if isBackendTimeout(err) {
 		resource := d.backendResource
@@ -215,6 +249,9 @@ func (s *WhisperTranscriber) transcribe(ctx context.Context, audio []byte, forma
 	}
 
 	res, err = call()
+	if ordinary && ctx.Err() != nil {
+		return TranscriptionResult{}, ctx.Err()
+	}
 	if err == nil {
 		s.log().Printf("event=stt_backend_recovered resource=%q", resource)
 		return res, nil
@@ -238,7 +275,10 @@ func (s *WhisperTranscriber) WhisperAvailable(ctx context.Context) bool {
 	if s.capabilities == nil {
 		return false
 	}
-	return s.capabilities.IsAvailable(ctx, "whisper-stt")
+	// A stream's admission deadline belongs to Whisper, independently of
+	// other providers or a concurrent aggregate readiness refresh.
+	state, ok := s.capabilities.ResolveOne(ctx, "whisper-stt")
+	return ok && state.Status == capabilities.StatusAvailable
 }
 
 // EnsureWhisperAvailable probes Whisper and, when it is unavailable, asks the
@@ -251,7 +291,7 @@ func (s *WhisperTranscriber) EnsureWhisperAvailable(ctx context.Context) bool {
 	}
 	d := s.snapshotDeps()
 	resource := d.backendResource
-	if s.capabilities == nil || d.ensurer == nil || !d.autoEnsure || resource == "" {
+	if ctx.Err() != nil || s.capabilities == nil || d.ensurer == nil || !d.autoEnsure || resource == "" {
 		return false
 	}
 	s.log().Printf("event=stt_backend_unavailable resource=%q action=ensure_probe", resource)
@@ -259,14 +299,10 @@ func (s *WhisperTranscriber) EnsureWhisperAvailable(ctx context.Context) bool {
 		s.log().Printf("event=stt_backend_ensure_probe_failed resource=%q err=%v", resource, err)
 		return false
 	}
-	for _, state := range s.capabilities.ResolveForce(ctx) {
-		if state.ID == "whisper-stt" {
-			recovered := state.Status == capabilities.StatusAvailable
-			s.log().Printf("event=stt_backend_ensure_probe_result resource=%q recovered=%t status=%q", resource, recovered, state.Status)
-			return recovered
-		}
-	}
-	return false
+	state, ok := s.capabilities.ResolveOne(ctx, "whisper-stt")
+	recovered := ok && state.Status == capabilities.StatusAvailable
+	s.log().Printf("event=stt_backend_ensure_probe_result resource=%q recovered=%t status=%q", resource, recovered, state.Status)
+	return recovered
 }
 
 // Transcribe sends audio to Whisper. format is the audioformat codec

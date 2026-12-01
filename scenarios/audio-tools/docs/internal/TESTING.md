@@ -537,17 +537,21 @@ disjoint. Record every missing subgroup as an unqualified scope, not an excluded
 denominator. Follow the existing report normalization policy; WER can exceed 1
 and must not be clamped. Inspect insertions/deletions/substitutions alongside WER.
 
-Each clip's transcript must have a separate human audit record before it can
-support a quality receipt. `corpus import --reference-review-file` accepts one
-JSON object containing `reviewer`, `protocol`, and RFC3339 `reviewed_at`; the
-server binds it to the exact reference text with `reference_sha256`. The
-reviewer must compare the transcript with the recording using the named
-protocol and correct every discrepancy. Automated alignment, dataset-provided
-labels, and an unattended import do not count as review. Existing rows and
-imports without this record remain unreviewed and fail the quality cohort gate.
-The record is an accountable provenance assertion; software does not observe
-or independently certify the human listening session. Never backfill review
-records onto existing references without performing and recording that audit.
+Each clip's transcript needs an audit through the lab CorpusService
+`ReviewReference` or `ReviewReferenceGroup` operation to support a quality
+receipt. The reviewer signs in as an independent human with
+`audio-tools:write`, compares the transcript with the recording, corrects
+discrepancies, and submits the expected current reference digest and the
+protocol used. The corpus owner records the authenticated reviewer identity in
+hashed form and binds it to the exact audio, corrected transcript, and corpus
+provenance. The review is the reviewer's accountable assertion about that
+listening session.
+
+`corpus import --reference-review-file` retains reviewer, protocol and
+RFC3339 `reviewed_at` as diagnostic metadata. Imported annotations, automated
+alignment and legacy rows without an owner-bound review stay ineligible for
+quality receipts. Submit a fresh audit when the audio, reference or bound
+corpus provenance changes.
 
 The server-owned quality experiment budget permits up to two hours for one
 explicit provider cell. Paired held-out noise cohorts can require more wall time
@@ -566,10 +570,10 @@ hashes and metadata, not speech or transcript payloads.
 These are proposed coverage commitments, not a list of supported deployments.
 Pin actual OS/browser versions, architecture, CPU, memory, accelerator, engine and
 model revision in each receipt; `latest browser` is not a reproducible identity.
-`audio-tools validation device-matrix` (or `--json`) enumerates the declared
-cells from `coverage/device-qualification-matrix.json`. The empty starting
-receipt register is `coverage/device-qualification-receipts.json`. To evaluate
-observations, pass `--receipt-path coverage/device-qualification-receipts.json`. The receipt
+`audio-tools validation device-matrix` (or `--json`) reads the canonical
+declaration and its reviewed receipts from `api/internal/modelpromotion/register`.
+For separate diagnostic observations, pass `--receipt-path` explicitly. A
+custom `--matrix-path` uses an explicit receipt file when supplied. The receipt
 file uses schema version 1 and a `receipts` array keyed by exact `cell_id`.
 The checked-in declaration uses `qualification_boundary: product_path_receipts`;
 an `inventory_only` declaration is never allowed to accept a passing receipt.
@@ -586,6 +590,42 @@ when every declared cell has a valid passing receipt. Receipts are accountable
 operator evidence; the command checks structure and identity consistency but
 cannot independently observe a human/device session. Kale Nano remains
 conditional on its runtime being available.
+
+The compiled product reads the reviewed register embedded from the fixed
+`api/internal/modelpromotion/register/device-qualification-receipts.json` path. `promotion_evidence.platform.ref`
+identifies the exact `profile-id/target-id` cell. In addition to the report fields,
+a promotion receipt requires `execution_mode: physical_device`, `engine_id`,
+`runtime`, `runtime_model_id`, `runtime_sha256`, `model_artifact` (resource and
+name), and `model_artifact_sha256`. Supply `runtime_composition_sha256` when
+the model declares a pinned composition. Admission checks the request's
+OS, architecture, acceleration and declared resource envelope. The browser and
+its version belong to the reviewed cell. The model registry request carries no
+browser identity. Device observations enter the promotion register through owner
+review. Experiment evidence and CLI-supplied files have no role in this gate.
+
+Model-memory observations from `audio-tools validation run-host-portability`
+are recorded in the lab for diagnostics. D1 measures Whisper Small on CPU. D2
+measures the INT8 Zipformer composition, including its punctuation model.
+Both report cgroup v2 `memory.peak` and exact model and runtime digests. D2
+also reports the composition digest from the loaded native engine.
+
+A model-memory promotion claim refers to a review slot in
+`api/internal/modelpromotion/register/model-memory-promotion-reviews.json`. The release owner must
+independently establish the runner and artifact provenance before recording
+`release_ref`, the original `receipt_id`, the exact stored `machine_json` string and its `machine_sha256`,
+`artifact_ref`, `observed_at` and a `review_ref`. The CLI reports the digest
+and persisted receipt identity for review. Product resolution uses this
+reviewed register and matches the model declaration, runtime composition,
+and selected CPU OS and architecture. Merely posting valid evidence to
+the lab does not qualify the promotion facet.
+
+For memory, corpus and latency evidence, the catalog's reference names a release
+review slot. Define the slots before measuring the cohort so the tested source
+identity includes the catalog declaration. Release review records the original
+lab receipt ID separately in `model-experiment-promotion-reviews.json` in the
+same directory. The API embeds all four registers. The lifecycle excludes the
+three result registers from the measured source identity. Editing an embedded
+register still makes the compiled artifact stale and requires a new build.
 
 | Profile | Native cohort to nominate | Required distinction |
 | --- | --- | --- |

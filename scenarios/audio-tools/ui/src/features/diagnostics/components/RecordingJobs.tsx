@@ -39,6 +39,15 @@ function signInRequired(error: unknown) {
   return code === Code.Unauthenticated || code === Code.PermissionDenied;
 }
 
+const failureMessages = new Map<string, (typeof copy)[keyof typeof copy]>([
+  ["recording_source_requires_seek", copy.sourceRequiresSeek],
+  ["checkpoint_boundary_unavailable", copy.noCheckpointBoundary],
+  ["local_backend_starting", copy.localBackendStarting],
+  ["local_backend_degraded", copy.localBackendDegraded],
+  ["local_backend_unavailable", copy.localBackendUnavailable],
+  ["transcription_timeout", copy.transcriptionTimeout],
+]);
+
 export function RecordingJobs({ file, disabled, onTrace }: {
   file: File | null;
   disabled: boolean;
@@ -116,6 +125,7 @@ export function RecordingJobs({ file, disabled, onTrace }: {
     ? (detail.data && detail.data.committedSamples > 0n ? detail.data.partialResult : undefined)
     : detail.data?.result;
   const transcript = payload && transcriptionResult(payload);
+  const hasTranscriptDetail = transcript && (transcript.text || transcript.speakerExtraction);
 
   return (
     <section aria-labelledby={scope} className="flex flex-col gap-3 border-t border-app-border pt-4">
@@ -187,7 +197,9 @@ export function RecordingJobs({ file, disabled, onTrace }: {
             const showingResult = selected === job.jobId && canOpen;
             const openLabel = job.status === RecordingJobStatus.COMPLETED ? copy.viewResult : copy.viewCheckpoint;
             const when = job.submittedAt ? new Date(Number(job.submittedAt.seconds) * 1000) : null;
-            const retry = job.status === RecordingJobStatus.FAILED;
+            const seekRequired = job.failureCode === "recording_source_requires_seek";
+            const retry = job.status === RecordingJobStatus.FAILED && !seekRequired;
+            const failureMessage = failureMessages.get(job.failureCode);
             return (
               <li key={job.jobId} className="flex flex-col gap-2 p-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -205,7 +217,7 @@ export function RecordingJobs({ file, disabled, onTrace }: {
                     )}
                     {job.status === RecordingJobStatus.FAILED && job.failureCode && (
                       <p className="break-words text-xs text-app-muted-foreground">
-                        {job.failureCode === "checkpoint_boundary_unavailable" ? t(copy.noCheckpointBoundary) : job.failureCode}
+                        {failureMessage ? t(failureMessage) : job.failureCode}
                       </p>
                     )}
                   </div>
@@ -236,20 +248,22 @@ export function RecordingJobs({ file, disabled, onTrace }: {
                     {t(copy.reloadResult)}
                   </Button>
                 )}
-                {showingResult && detail.isSuccess && partial && !transcript?.text && (
+                {showingResult && detail.isSuccess && partial && !hasTranscriptDetail && (
                   <p className="text-sm text-app-muted-foreground">{t(copy.noCheckpointYet)}</p>
                 )}
-                {showingResult && detail.isSuccess && transcript && (!partial || transcript.text) && (transcript.text ? (
+                {showingResult && detail.isSuccess && transcript && (hasTranscriptDetail ? (
                   <div>
                     <TranscriptResult result={partial ? {
                       ...transcript,
                       durationSeconds: Number(detail.data.committedSamples) / CHECKPOINT_SAMPLE_RATE,
                     } : transcript} baseName={`${partial ? "partial-transcript" : "transcript"}-${job.jobId}`} partial={partial} />
-                    <Button variant="ghost" size="sm" type="button" onClick={() => onTrace(transcript.trace)}>
-                      {t(copy.showTrace)}
-                    </Button>
+                    {transcript.text && transcript.speakerExtraction !== "rejected" && (
+                      <Button variant="ghost" size="sm" type="button" onClick={() => onTrace(transcript.trace)}>
+                        {t(copy.showTrace)}
+                      </Button>
+                    )}
                   </div>
-                ) : <p className="text-sm text-app-muted-foreground">{t(copy.noSpeech)}</p>)}
+                ) : !partial && <p className="text-sm text-app-muted-foreground">{t(copy.noSpeech)}</p>)}
               </li>
             );
           })}

@@ -209,7 +209,7 @@ describe("transcribeAudioWithRetry", () => {
   });
 
   it("pins retained recovery to the exact local model route", async () => {
-    const transcribe = vi.fn().mockResolvedValue({ text: "recovered", providerId: "whisper-stt", modelId: "whisper-large-v3-turbo" });
+    const transcribe = vi.fn().mockResolvedValue({ text: "recovered", providerTier: 1, providerId: "whisper-stt", modelId: "whisper-large-v3-turbo" });
     const api = createVoiceApi(makeFakeClient({ transcribe }));
     const route = { providerTier: "local" as const, providerId: "whisper-stt", modelId: "whisper-large-v3-turbo" };
 
@@ -226,6 +226,25 @@ describe("transcribeAudioWithRetry", () => {
         "X-Audio-Model-ID": "whisper-large-v3-turbo",
       },
     });
+  });
+
+  it("withholds pinned recovery text from a different model without retrying", async () => {
+    const transcribe = vi.fn().mockResolvedValue({ text: "wrong model text", providerTier: 1, providerId: "whisper-stt", modelId: "whisper-base" });
+    const api = createVoiceApi(makeFakeClient({ transcribe }));
+    const route = { providerTier: "local" as const, providerId: "whisper-stt", modelId: "whisper-small" };
+
+    await expect(api.transcribeAudioWithRetryDetailed(makeBlob("audio/wav"), 2, "en", route)).rejects.toThrow("Retained transcription route could not be verified");
+    expect(transcribe).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a speaker-filtered empty result without inventing route identity", async () => {
+    const transcribe = vi.fn().mockResolvedValue({ text: "", filtered: true });
+    const api = createVoiceApi(makeFakeClient({ transcribe }));
+    const route = { providerTier: "local" as const, providerId: "whisper-stt", modelId: "whisper-small" };
+
+    await expect(api.transcribeAudioWithRetryDetailed(makeBlob("audio/wav"), 2, "en", route))
+      .resolves.toEqual({ text: "", providerIdentity: undefined });
+    expect(transcribe).toHaveBeenCalledOnce();
   });
 
   it("retries once and succeeds on second attempt", async () => {

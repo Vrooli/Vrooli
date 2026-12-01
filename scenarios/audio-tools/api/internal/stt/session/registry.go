@@ -1,16 +1,18 @@
 package session
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/storage"
 )
@@ -34,6 +36,8 @@ type Registry struct {
 	timers         map[string]*time.Timer
 	generation     map[string]uint64
 	nextGeneration uint64
+	nativeReplay   *nativeReplayCapacity
+	nativePins     map[*Ledger]int
 }
 
 type registryLock struct {
@@ -52,7 +56,7 @@ type persistenceDelta struct {
 }
 
 func persistenceDeltas(previous, next PersistedState) []persistenceDelta {
-	if previous.NativeRoute == nil && next.NativeRoute != nil {
+	if (previous.NativeRoute == nil && next.NativeRoute != nil) || previous.MaxBytes != next.MaxBytes {
 		return []persistenceDelta{{Kind: "snapshot", Snapshot: &next}}
 	}
 	var deltas []persistenceDelta
@@ -78,6 +82,9 @@ func persistenceDeltas(previous, next PersistedState) []persistenceDelta {
 			copySegment := segment
 			deltas = append(deltas, persistenceDelta{Kind: "commit", Segment: &copySegment})
 		}
+	}
+	if next.InputEnded && !previous.InputEnded {
+		deltas = append(deltas, persistenceDelta{Kind: "input_end"})
 	}
 	if next.TerminalReason != previous.TerminalReason {
 		deltas = append(deltas, persistenceDelta{Kind: "terminal", Terminal: next.TerminalReason})
@@ -115,6 +122,8 @@ func applyPersistenceDelta(state *PersistedState, delta persistenceDelta) *Persi
 		if delta.Segment != nil {
 			state.Committed = append(state.Committed, *delta.Segment)
 		}
+	case "input_end":
+		state.InputEnded = true
 	case "terminal":
 		state.TerminalReason = delta.Terminal
 	}
@@ -139,6 +148,12 @@ func NewRoutedDiskRegistry(roots *filerouting.RoutedRoots, maxBytes int) (*Regis
 	}
 	r := NewRegistry(maxBytes)
 	r.roots = roots
+	if maxBytes <= 0 {
+		r.nativeReplay = newNativeReplayCapacity()
+		if err := r.inventoryNativeReplay(filepath.Join(directory, "stt-session-spool")); err != nil {
+			return nil, err
+		}
+	}
 	return r, nil
 }
 
@@ -182,17 +197,53 @@ func (r *Registry) Open(sessionID, resumeToken string) (*Ledger, bool, error) {
 }
 
 func (r *Registry) touch(sessionID string) {
+	r.scheduleExpiry(sessionID, r.expiry)
+}
+
+func (r *Registry) scheduleExpiry(sessionID string, delay time.Duration) {
 	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.scheduleExpiryLocked(sessionID, delay)
+}
+
+func (r *Registry) scheduleExpiryLocked(sessionID string, delay time.Duration) {
 	if timer := r.timers[sessionID]; timer != nil {
 		timer.Stop()
 	}
 	r.nextGeneration++
 	generation := r.nextGeneration
 	r.generation[sessionID] = generation
-	r.timers[sessionID] = time.AfterFunc(r.expiry, func() {
+	r.timers[sessionID] = time.AfterFunc(delay, func() {
 		r.expire(sessionID, generation)
 	})
-	r.mu.Unlock()
+}
+
+func (r *Registry) inventoryNativeReplay(directory string) error {
+	if r.nativeReplay == nil {
+		return nil
+	}
+	found, err := r.nativeReplay.inventory(directory, r.expiry)
+	if err != nil {
+		return fmt.Errorf("inventory native replay reservations: %w", err)
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for key, expiry := range found {
+		if r.spoolDirs[key.sessionID] != "" {
+			continue
+		}
+		r.spoolDirs[key.sessionID] = key.directory
+		r.scheduleExpiryLocked(key.sessionID, time.Until(expiry))
+	}
+	return nil
+}
+
+func (r *Registry) attachNativeReplay(ledger *Ledger, directory string) error {
+	if r.nativeReplay == nil {
+		return nil
+	}
+	key := nativeReplayKey{directory, ledger.SessionID()}
+	return ledger.prepareNativeReservation(func() (int, error) { return r.nativeReplay.reserve(key) })
 }
 
 func (r *Registry) expire(sessionID string, generation uint64) {
@@ -228,18 +279,55 @@ func validSessionID(sessionID string) bool {
 }
 
 func (r *Registry) OpenContext(ctx context.Context, sessionID, resumeToken string) (*Ledger, bool, error) {
+	return r.OpenStreamContext(ctx, sessionID, resumeToken, "")
+}
+
+// OpenStreamContext verifies the routed storage scope, resume token and bound actor
+// before refreshing an existing turn or exposing persisted speech.
+func (r *Registry) OpenStreamContext(ctx context.Context, sessionID, resumeToken, actor string) (*Ledger, bool, error) {
+	ledger, resumed, _, err := r.openStreamContext(ctx, sessionID, resumeToken, actor, false)
+	return ledger, resumed, err
+}
+
+// OpenPinnedStreamContext admits a transport and pins its ledger in the same
+// critical section. A previous owner may release concurrently.
+func (r *Registry) OpenPinnedStreamContext(ctx context.Context, sessionID, resumeToken, actor string) (*Ledger, bool, func() error, error) {
+	return r.openStreamContext(ctx, sessionID, resumeToken, actor, true)
+}
+
+func (r *Registry) openStreamContext(ctx context.Context, sessionID, resumeToken, actor string, pin bool) (*Ledger, bool, func() error, error) {
 	if sessionID == "" || resumeToken == "" {
-		return nil, false, fmt.Errorf("stt session: session id and resume token are required")
+		return nil, false, nil, fmt.Errorf("stt session: session id and resume token are required")
 	}
 	if !validSessionID(sessionID) {
-		return nil, false, fmt.Errorf("stt session: invalid session id")
+		return nil, false, nil, fmt.Errorf("stt session: invalid session id")
 	}
 	release := r.acquireSessionLock(sessionID)
 	defer release()
+	ledger, resumed, err := r.openStreamLocked(ctx, sessionID, resumeToken, actor)
+	if err != nil || !pin {
+		return ledger, resumed, nil, err
+	}
+	unpin, err := r.pinNativeReplayLocked(ctx, sessionID, ledger)
+	return ledger, resumed, unpin, err
+}
+
+func (r *Registry) openStreamLocked(ctx context.Context, sessionID, resumeToken, actor string) (*Ledger, bool, error) {
+	directory, err := r.directoryFor(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	if err := r.inventoryNativeReplay(directory); err != nil {
+		return nil, false, err
+	}
 	r.mu.Lock()
+	if bound := r.spoolDirs[sessionID]; bound != "" && bound != directory {
+		r.mu.Unlock()
+		return nil, false, ErrInvalidResumeToken
+	}
 	if ledger, ok := r.sessions[sessionID]; ok {
 		r.mu.Unlock()
-		if _, err := ledger.Resume(resumeToken); err != nil {
+		if err := ledger.validateResumeToken(resumeToken, actor); err != nil {
 			return nil, false, err
 		}
 		r.touch(sessionID)
@@ -247,15 +335,50 @@ func (r *Registry) OpenContext(ctx context.Context, sessionID, resumeToken strin
 	}
 	r.mu.Unlock()
 	if r.directory != "" || r.roots != nil {
-		if state, err := r.loadLocked(ctx, sessionID); err != nil {
-			return nil, false, err
-		} else if state != nil {
-			ledger, err := Restore(*state)
+		key := nativeReplayKey{directory, sessionID}
+		var coldResume bool
+		if r.nativeReplay != nil {
+			coldResume, err = r.nativeReplay.beginResume(key, resumeToken, actor)
 			if err != nil {
 				return nil, false, err
 			}
-			if _, err := ledger.Resume(resumeToken); err != nil {
+			defer func() {
+				if coldResume {
+					_ = r.nativeReplay.finishResume(key, false)
+				}
+			}()
+		}
+		if state, err := r.loadLocked(ctx, sessionID); err != nil {
+			return nil, false, err
+		} else if state != nil {
+			if state.ResumeToken != resumeToken || (state.NativeRoute != nil && state.NativeRoute.Actor != "" && state.NativeRoute.Actor != actor) {
+				return nil, false, ErrInvalidResumeToken
+			}
+			if r.nativeReplay != nil && state.NativeRoute != nil && state.TerminalReason == TerminalNone {
+				if _, err := r.nativeReplay.reserve(key); err != nil {
+					return nil, false, err
+				}
+			}
+			// The decoder allocated private PCM that can be shared immutably
+			// with the ledger and the persistence cursor.
+			ledger, err := restore(*state, false)
+			if err != nil {
 				return nil, false, err
+			}
+			if err := r.attachNativeReplay(ledger, directory); err != nil {
+				return nil, false, err
+			}
+			if coldResume {
+				if state.NativeRoute == nil || state.TerminalReason != TerminalNone {
+					return nil, false, ErrTerminal
+				}
+				if err := r.nativeReplay.finishResume(key, true); err != nil {
+					return nil, false, err
+				}
+				coldResume = false
+			}
+			if limit := ledger.nativeJournalLimit(); limit > 0 && limit == state.MaxBytes {
+				state.Received = nil
 			}
 			r.mu.Lock()
 			r.sessions[sessionID] = ledger
@@ -263,19 +386,25 @@ func (r *Registry) OpenContext(ctx context.Context, sessionID, resumeToken strin
 			r.mu.Unlock()
 			r.touch(sessionID)
 			return ledger, true, nil
+		} else if coldResume {
+			return nil, false, ErrTerminal
 		}
 	}
 	ledger, err := New(Config{SessionID: sessionID, ResumeToken: resumeToken, MaxBytes: r.maxBytes})
 	if err != nil {
 		return nil, false, err
 	}
+	ledger.openerActor = actor
+	if err := r.attachNativeReplay(ledger, directory); err != nil {
+		return nil, false, err
+	}
+	if err := r.persistLocked(ctx, ledger); err != nil {
+		return nil, false, err
+	}
 	r.mu.Lock()
 	r.sessions[sessionID] = ledger
 	r.mu.Unlock()
 	r.touch(sessionID)
-	if err := r.persistLocked(ctx, ledger); err != nil {
-		return nil, false, err
-	}
 	return ledger, false, nil
 }
 
@@ -287,8 +416,15 @@ func (r *Registry) PersistContext(ctx context.Context, ledger *Ledger) error {
 	if r == nil || ledger == nil {
 		return nil
 	}
-	release := r.acquireSessionLock(ledger.SessionID())
+	id := ledger.SessionID()
+	release := r.acquireSessionLock(id)
 	defer release()
+	r.mu.Lock()
+	current := r.sessions[id]
+	r.mu.Unlock()
+	if current != ledger || ledger.isRetired() {
+		return ErrTerminal
+	}
 	var err error
 	if r.directory != "" || r.roots != nil {
 		err = r.persistLocked(ctx, ledger)
@@ -325,6 +461,41 @@ func (r *Registry) removeContext(ctx context.Context, sessionID string, expected
 		r.mu.Unlock()
 		return nil
 	}
+	ledger := r.sessions[sessionID]
+	if expectedGeneration != 0 && r.nativePins[ledger] > 0 {
+		r.scheduleExpiryLocked(sessionID, r.expiry)
+		r.mu.Unlock()
+		return nil
+	}
+	spoolDirectory := r.spoolDirs[sessionID]
+	r.mu.Unlock()
+	if ledger != nil {
+		ledger.retire()
+	}
+	if spoolDirectory == "" {
+		var err error
+		spoolDirectory, err = r.directoryFor(ctx)
+		if err != nil {
+			return err
+		}
+	}
+	if spoolDirectory != "" {
+		key := nativeReplayKey{spoolDirectory, sessionID}
+		if err := unlinkSessionSpool(key); err != nil {
+			r.touch(sessionID)
+			return err
+		}
+		if r.nativeReplay != nil {
+			if err := r.nativeReplay.release(key); err != nil {
+				r.touch(sessionID)
+				return err
+			}
+		}
+		if r.roots != nil {
+			r.roots.RecordWrite(ctx)
+		}
+	}
+	r.mu.Lock()
 	if timer := r.timers[sessionID]; timer != nil {
 		timer.Stop()
 	}
@@ -333,28 +504,8 @@ func (r *Registry) removeContext(ctx context.Context, sessionID string, expected
 	delete(r.sessions, sessionID)
 	delete(r.persisted, sessionID)
 	delete(r.logOps, sessionID)
-	spoolDirectory := r.spoolDirs[sessionID]
 	delete(r.spoolDirs, sessionID)
 	r.mu.Unlock()
-	if r.directory == "" && r.roots == nil {
-		return nil
-	}
-
-	if spoolDirectory == "" {
-		var err error
-		spoolDirectory, err = r.directoryFor(ctx)
-		if err != nil {
-			return err
-		}
-	}
-	for _, suffix := range []string{".json", ".jsonl"} {
-		if err := os.Remove(filepath.Join(spoolDirectory, sessionID+suffix)); err != nil && !os.IsNotExist(err) {
-			return fmt.Errorf("remove session spool %q: %w", sessionID, err)
-		}
-	}
-	if r.roots != nil {
-		r.roots.RecordWrite(ctx)
-	}
 	return nil
 }
 
@@ -392,31 +543,49 @@ func (r *Registry) persistLocked(ctx context.Context, ledger *Ledger) error {
 	if err != nil {
 		return err
 	}
-	persisted := ledger.persistedState()
+	id := ledger.SessionID()
 	r.mu.Lock()
-	previous, ok := r.persisted[persisted.SessionID]
+	previous, ok := r.persisted[id]
+	bound := r.spoolDirs[id]
 	r.mu.Unlock()
+	if bound != "" && bound != directory {
+		return ErrInvalidResumeToken
+	}
+	nativeLimit := ledger.nativeJournalLimit()
+	persistAfter := int64(-1)
+	if nativeLimit > 0 && previous.NativeRoute != nil && previous.MaxBytes == nativeLimit {
+		persistAfter = previous.ReceivedSequence
+	}
+	persisted := ledger.persistedStateAfter(persistAfter)
+	closedNative := nativeLimit > 0 && persisted.TerminalReason != TerminalNone && persisted.ProcessedSequence == persisted.ReceivedSequence
 	if ok {
 		deltas := persistenceDeltas(previous, persisted)
-		if err := r.appendDeltas(ctx, persisted.SessionID, deltas); err != nil {
+		appendRoom := int64(-1)
+		if nativeLimit > 0 && !closedNative && len(deltas) > 0 {
+			var err error
+			appendRoom, err = r.nativeReplay.appendRoom(nativeReplayKey{directory, id})
+			if err != nil {
+				return err
+			}
+		}
+		if err := r.appendDeltas(ctx, directory, id, deltas, appendRoom); err != nil {
 			return err
 		}
+		next := persisted
+		if nativeLimit > 0 {
+			next.Received = nil
+		}
 		r.mu.Lock()
-		r.persisted[persisted.SessionID] = persisted
-		r.logOps[persisted.SessionID] += len(deltas)
-		logOps := r.logOps[persisted.SessionID]
+		r.persisted[id] = next
+		r.logOps[id] += len(deltas)
+		logOps := r.logOps[id]
 		r.mu.Unlock()
-		if logOps < 128 {
+		// Native streams need the entire prefix until exact end coverage.
+		// Avoid rewriting it during each normal compaction interval.
+		if !closedNative && (nativeLimit > 0 || logOps < 128) {
 			return nil
 		}
-	} else {
-		r.mu.Lock()
-		r.persisted[persisted.SessionID] = persisted
-		r.mu.Unlock()
 	}
-	r.mu.Lock()
-	r.spoolDirs[persisted.SessionID] = directory
-	r.mu.Unlock()
 	state, err := json.Marshal(persisted)
 	if err != nil {
 		return fmt.Errorf("marshal session ledger: %w", err)
@@ -445,9 +614,18 @@ func (r *Registry) persistLocked(ctx context.Context, ledger *Ledger) error {
 	if err := os.Rename(name, path); err != nil {
 		return fmt.Errorf("atomically persist session ledger: %w", err)
 	}
-	_ = os.Remove(filepath.Join(directory, persisted.SessionID+".jsonl"))
+	if err := os.Remove(filepath.Join(directory, id+".jsonl")); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("reclaim session journal: %w", err)
+	}
+	if closedNative {
+		if err := r.nativeReplay.release(nativeReplayKey{directory, id}); err != nil {
+			return fmt.Errorf("release native replay reservation: %w", err)
+		}
+	}
 	r.mu.Lock()
-	r.logOps[persisted.SessionID] = 0
+	r.persisted[id] = persisted
+	r.spoolDirs[id] = directory
+	r.logOps[id] = 0
 	r.mu.Unlock()
 	if r.roots != nil {
 		r.roots.RecordWrite(ctx)
@@ -455,13 +633,9 @@ func (r *Registry) persistLocked(ctx context.Context, ledger *Ledger) error {
 	return nil
 }
 
-func (r *Registry) appendDeltas(ctx context.Context, sessionID string, deltas []persistenceDelta) error {
+func (r *Registry) appendDeltas(ctx context.Context, directory, sessionID string, deltas []persistenceDelta, appendRoom int64) error {
 	if len(deltas) == 0 {
 		return nil
-	}
-	directory, err := r.directoryFor(ctx)
-	if err != nil {
-		return err
 	}
 	if err := os.MkdirAll(directory, 0o700); err != nil {
 		return fmt.Errorf("create session persistence directory: %w", err)
@@ -478,6 +652,13 @@ func (r *Registry) appendDeltas(ctx context.Context, sessionID string, deltas []
 		encoded, err := json.Marshal(delta)
 		if err != nil {
 			return fmt.Errorf("marshal session ledger journal: %w", err)
+		}
+		if appendRoom >= 0 {
+			n := int64(len(encoded)) + 1
+			if n > appendRoom {
+				return ErrResourceExhausted
+			}
+			appendRoom -= n
 		}
 		if _, err := file.Write(append(encoded, '\n')); err != nil {
 			return fmt.Errorf("append session ledger journal: %w", err)
@@ -505,19 +686,24 @@ func (r *Registry) loadLocked(ctx context.Context, sessionID string) (*Persisted
 	} else if !os.IsNotExist(err) {
 		return nil, fmt.Errorf("read session ledger: %w", err)
 	}
-	logContents, logErr := os.ReadFile(filepath.Join(directory, sessionID+".jsonl"))
+	log, logErr := os.Open(filepath.Join(directory, sessionID+".jsonl"))
 	if logErr != nil && !os.IsNotExist(logErr) {
 		return nil, fmt.Errorf("read session ledger journal: %w", logErr)
 	}
-	for _, line := range bytes.Split(logContents, []byte{'\n'}) {
-		if len(bytes.TrimSpace(line)) == 0 {
-			continue
+	if logErr == nil {
+		defer log.Close()
+		decoder := json.NewDecoder(log)
+		for {
+			var delta persistenceDelta
+			err := decoder.Decode(&delta)
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				return nil, fmt.Errorf("decode session ledger journal: %w", err)
+			}
+			state = applyPersistenceDelta(state, delta)
 		}
-		var delta persistenceDelta
-		if err := json.Unmarshal(line, &delta); err != nil {
-			return nil, fmt.Errorf("decode session ledger journal: %w", err)
-		}
-		state = applyPersistenceDelta(state, delta)
 	}
 	if state == nil {
 		return nil, nil
@@ -528,9 +714,30 @@ func (r *Registry) loadLocked(ctx context.Context, sessionID string) (*Persisted
 	return state, nil
 }
 
+// OwnerContext carries only routed storage authority into a retained worker.
+// The worker never inherits caller headers, deadline or arbitrary context values.
+func (r *Registry) OwnerContext(lifetime, request context.Context) (context.Context, error) {
+	if r.roots == nil || !database.IsTestMode(request) {
+		return lifetime, nil
+	}
+	testRoot, err := r.roots.PickRequired(request, storage.ClassData)
+	if err != nil {
+		return nil, err
+	}
+	scoped, err := r.roots.PinTestRoots(lifetime, r.roots.ActiveLeaseID())
+	if err != nil {
+		return nil, err
+	}
+	pinnedRoot, err := r.roots.PickRequired(scoped, storage.ClassData)
+	if err != nil || pinnedRoot != testRoot {
+		return nil, errors.New("native owner storage route changed")
+	}
+	return scoped, nil
+}
+
 func (r *Registry) directoryFor(ctx context.Context) (string, error) {
 	if r.roots != nil {
-		root, err := r.roots.Pick(ctx, storage.ClassData)
+		root, err := r.roots.PickRequired(ctx, storage.ClassData)
 		if err != nil {
 			return "", fmt.Errorf("resolve session persistence root: %w", err)
 		}

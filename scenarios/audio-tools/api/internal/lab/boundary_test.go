@@ -34,28 +34,11 @@ func TestPackagePatternSeparatesProductAndLabProfiles(t *testing.T) {
 	root := moduleRoot(t)
 	list := func(tags ...string) map[string]bool {
 		t.Helper()
-		args := []string{"list"}
+		var args []string
 		if len(tags) > 0 {
 			args = append(args, "-tags", strings.Join(tags, ","))
 		}
-		args = append(args, "-f", "{{.ImportPath}}", "./...")
-		cmd := exec.Command("go", args...)
-		cmd.Dir = root
-		for _, item := range os.Environ() {
-			if !strings.HasPrefix(item, "GOFLAGS=") {
-				cmd.Env = append(cmd.Env, item)
-			}
-		}
-		cmd.Env = append(cmd.Env, "GOFLAGS=")
-		output, err := cmd.CombinedOutput()
-		if err != nil {
-			t.Fatalf("list packages with tags %v: %v\n%s", tags, err, output)
-		}
-		packages := make(map[string]bool)
-		for _, pkg := range strings.Fields(string(output)) {
-			packages[pkg] = true
-		}
-		return packages
+		return listGoPackages(t, root, append(args, "./...")...)
 	}
 
 	product := list()
@@ -71,6 +54,25 @@ func TestPackagePatternSeparatesProductAndLabProfiles(t *testing.T) {
 	for _, pkg := range labPackages(product) {
 		t.Errorf("product package pattern includes lab package %s; every package below a lab prefix must require audio_lab", pkg)
 	}
+}
+
+func listGoPackages(t *testing.T, root string, args ...string) map[string]bool {
+	t.Helper()
+	// Control the build profile explicitly so the package graph is identical
+	// in the working tree and in Test Genie's staged workspace.
+	options := append([]string{"list", "-buildvcs=false", "-f", "{{.ImportPath}}"}, args...)
+	cmd := exec.Command("go", options...)
+	cmd.Dir = root
+	cmd.Env = append(os.Environ(), "GOFLAGS=")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("list packages with %v: %v\n%s", args, err, output)
+	}
+	packages := make(map[string]bool)
+	for _, pkg := range strings.Fields(string(output)) {
+		packages[pkg] = true
+	}
+	return packages
 }
 
 func TestLabPackageClassificationIncludesDescendants(t *testing.T) {

@@ -1,6 +1,7 @@
 package recordingjobs
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"io"
@@ -26,15 +27,19 @@ func TestStagedSourceHoldProtectsRecoveryAndReleasesOnFailure(t *testing.T) {
 	uploadStore, err := recordinguploads.NewSQLite(db, key)
 	require.NoError(t, err)
 	uploads := recordinguploads.New(uploadStore, clock)
-	payload := []byte("fixture recording")
+	payload := append(bytes.Repeat([]byte{0x17}, recordinguploads.ChunkBytes), []byte("fixture recording")...)
 	hash := sha256.Sum256(payload)
 	const owner = "buyer"
 	stage := func() recordinguploads.Metadata {
 		t.Helper()
 		m, err := uploads.Begin(ctx, owner, uuid.NewString(), int64(len(payload)), hash[:])
 		require.NoError(t, err)
-		_, err = uploads.Append(ctx, owner, m.ID, 0, payload, hash[:])
-		require.NoError(t, err)
+		for sequence, offset := int32(0), 0; offset < len(payload); sequence, offset = sequence+1, offset+recordinguploads.ChunkBytes {
+			chunk := payload[offset:min(offset+recordinguploads.ChunkBytes, len(payload))]
+			chunkHash := sha256.Sum256(chunk)
+			_, err = uploads.Append(ctx, owner, m.ID, sequence, chunk, chunkHash[:])
+			require.NoError(t, err)
+		}
 		m, err = uploads.Seal(ctx, owner, m.ID)
 		require.NoError(t, err)
 		return m
@@ -55,15 +60,26 @@ func TestStagedSourceHoldProtectsRecoveryAndReleasesOnFailure(t *testing.T) {
 	require.Equal(t, m.ID, work.UploadID)
 	require.Equal(t, owner, work.Owner)
 	require.ErrorIs(t, uploads.WithJobSource(ctx, "another-owner", m.ID, work.ID,
-		func(recordinguploads.Metadata, io.Reader) error { return nil }), recordinguploads.ErrNotFound)
+		func(recordinguploads.Metadata, recordinguploads.Source) error { return nil }), recordinguploads.ErrNotFound)
 	require.ErrorIs(t, uploads.WithJobSource(ctx, owner, m.ID, uuid.NewString(),
-		func(recordinguploads.Metadata, io.Reader) error { return nil }), recordinguploads.ErrNotFound)
-	require.NoError(t, uploads.WithJobSource(ctx, owner, m.ID, work.ID, func(_ recordinguploads.Metadata, source io.Reader) error {
+		func(recordinguploads.Metadata, recordinguploads.Source) error { return nil }), recordinguploads.ErrNotFound)
+	var released recordinguploads.Source
+	require.NoError(t, uploads.WithJobSource(ctx, owner, m.ID, work.ID, func(_ recordinguploads.Metadata, source recordinguploads.Source) error {
+		released = source
+		window := make([]byte, 9)
+		n, err := source.ReadAt(window, int64(len(payload)-4))
+		require.ErrorIs(t, err, io.EOF)
+		require.Equal(t, payload[len(payload)-4:], window[:n])
+		n, err = source.ReadAt(window, recordinguploads.ChunkBytes-3)
+		require.NoError(t, err)
+		require.Equal(t, payload[recordinguploads.ChunkBytes-3:recordinguploads.ChunkBytes+6], window[:n])
 		raw, err := io.ReadAll(source)
 		require.NoError(t, err)
 		require.Equal(t, payload, raw)
 		return nil
 	}))
+	_, err = released.ReadAt(make([]byte, 1), int64(len(payload)-1))
+	require.ErrorIs(t, err, context.Canceled)
 	require.NoError(t, store.Finish(ctx, work, nil, "local_transcription_failed", clock.Now()))
 	_, err = store.Retry(ctx, owner, work.ID, clock.Now())
 	require.ErrorIs(t, err, ErrUploadUnavailable)

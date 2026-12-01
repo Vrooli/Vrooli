@@ -12,26 +12,24 @@ import { AudioFormat } from "@vrooli/proto-types/audio-tools/v1/common/common_pb
 import { TranscribeStreamEventSchema, TranscribeStreamRequestSchema, type TranscribeStreamEvent, type TranscribeStreamRequest } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
 import { FieldMaskSchema } from "@bufbuild/protobuf/wkt";
 
+import { recordingTranscriptionInput } from "../../services/recordingInput";
 import { getActiveAudioToolsClient, useAudioToolsClient, type AudioToolsClient } from "../client";
-import type { RetainedTranscriptionRoute } from "@vrooli/audio-capture-browser";
-import type { WakeWordTemplate } from "../hooks/voice/wakeword/types";
+import type { RetainedTranscriptionRoute, WakeWordTemplate } from "@vrooli/audio-capture-browser";
 import { openWebSocketVoiceStream, voiceProtobufEvent, type VoiceWebSocketCodec, type VoiceStreamConnection, type VoiceStreamHandlers, type VoiceStreamStart } from "@vrooli/audio-capture-browser";
 import {
-  audioFormatFromString,
-  rejectBehaviorFromString,
-  rejectBehaviorLabel,
-  speakerModeFromString,
-  speakerModeLabel,
-  streamingModeLabel,
-  strategyPreferenceLabel,
-  streamingModeFromString,
-  strategyPreferenceFromString,
+  decodeSpeakerVerificationConfig,
+  decodeVoiceStreamConfig,
+  encodeSpeakerVerificationConfigPatch,
+  encodeVoiceStreamConfigPatch,
+  readTranscriptionReply,
+  retainedTranscriptionOptions,
+  retryTranscription,
   timestampToISO,
-  type StreamingModeLabel,
-  type StrategyPreferenceLabel,
+  type SpeakerVerificationConfig,
+  type VoiceStreamConfig as SharedVoiceStreamConfig,
 } from "@vrooli/audio-capture-browser";
 
-import type { SpeakerConfig, SpeakerProfile, StreamConfig as StreamConfigMsg, WakeWordConfig as WakeWordConfigMsg, WakeWordTemplate as WakeWordTemplateMsg } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
+import type { SpeakerProfile, StreamConfig as StreamConfigMsg, WakeWordConfig as WakeWordConfigMsg, WakeWordTemplate as WakeWordTemplateMsg } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
 
 const voiceWebSocketCodec: VoiceWebSocketCodec<TranscribeStreamRequest, TranscribeStreamEvent> = {
   start: (start) => {
@@ -73,20 +71,8 @@ export interface VoiceTranscriptionResult {
 // overlapCommitRuns) are the authoritative source for client-side VAD
 // timing — the mic-button ring and segment-boundary emission must derive
 // from vadSilenceMs, not from any local default.
-export interface VoiceStreamConfig {
+export interface VoiceStreamConfig extends SharedVoiceStreamConfig {
   engineId: string;
-  flushIntervalMs: number;
-  minDeltaBytes: number;
-  overlapBytes: number;
-  persistentMode: boolean;
-  wakeWordEnabled: boolean;
-  wakeWordThreshold: number;
-  segmentSilenceMs: number;
-  streamingMode: StreamingModeLabel;
-  strategyPreference: StrategyPreferenceLabel;
-  vadSilenceMs: number;
-  overlapWindowMs: number;
-  overlapCommitRuns: number;
   /**
    * overlapMaxStallRejects bounds how many consecutive divergence-rejected
    * commit attempts the Overlap-Agree strategy tolerates before it
@@ -101,14 +87,7 @@ export interface WakeWordConfig {
   template: WakeWordTemplate | null;
 }
 
-export interface SpeakerVerificationConfig {
-  enabled: boolean;
-  profileIds: string[];
-  threshold: number;
-  mode: "off" | "filter" | "advisory";
-  rejectBehavior: "drop" | "show-muted";
-  fallbackWithoutVerification: boolean;
-}
+export type { SpeakerVerificationConfig } from "@vrooli/audio-capture-browser";
 
 export interface SpeakerVerificationProfile {
   id: string;
@@ -163,35 +142,14 @@ export interface SpeakerVerificationEnrollResult {
   config: SpeakerVerificationConfig;
 }
 
-async function blobToBytes(b: Blob): Promise<Uint8Array> {
-  return new Uint8Array(await b.arrayBuffer());
-}
-
-function blobFormat(b: Blob): string {
-  const mime = (b.type || "").toLowerCase();
-  if (mime.includes("webm")) return "webm";
-  if (mime.includes("wav")) return "wav";
-  if (mime.includes("mp3") || mime.includes("mpeg")) return "mp3";
-  if (mime.includes("ogg")) return "ogg";
-  if (mime.includes("flac")) return "flac";
-  return mime.split(";")[0]?.split("/")[1] ?? "webm";
+function capturedAudioInput(blob: Blob) {
+  return recordingTranscriptionInput(blob, blob.type ? AudioFormat.UNSPECIFIED : AudioFormat.WEBM);
 }
 
 function decodeStreamConfig(c: StreamConfigMsg | undefined): VoiceStreamConfig {
   return {
+    ...decodeVoiceStreamConfig(c),
     engineId: c?.engineId ?? "",
-    flushIntervalMs: c?.flushIntervalMs ?? 0,
-    minDeltaBytes: c?.minDeltaBytes ?? 0,
-    overlapBytes: c?.overlapBytes ?? 0,
-    persistentMode: c?.persistentMode ?? false,
-    wakeWordEnabled: c?.wakeWordEnabled ?? false,
-    wakeWordThreshold: c?.wakeWordThreshold ?? 0,
-    segmentSilenceMs: c?.segmentSilenceMs ?? 0,
-    streamingMode: streamingModeLabel(c?.streamingMode),
-    strategyPreference: strategyPreferenceLabel(c?.strategyPreference),
-    vadSilenceMs: c?.vadSilenceMs ?? 0,
-    overlapWindowMs: c?.overlapWindowMs ?? 0,
-    overlapCommitRuns: c?.overlapCommitRuns ?? 0,
     overlapMaxStallRejects: c?.overlapMaxStallRejects ?? 0,
   };
 }
@@ -213,17 +171,6 @@ function decodeWakeWord(cfg: WakeWordConfigMsg | undefined): WakeWordConfig {
     };
   }
   return { configured, template };
-}
-
-function decodeSpeakerConfig(c: SpeakerConfig | undefined): SpeakerVerificationConfig {
-  return {
-    enabled: c?.enabled ?? false,
-    profileIds: c?.profileIds ?? [],
-    threshold: c?.threshold ?? 0,
-    mode: speakerModeLabel(c?.mode),
-    rejectBehavior: rejectBehaviorLabel(c?.rejectBehavior),
-    fallbackWithoutVerification: c?.fallbackWithoutVerification ?? false,
-  };
 }
 
 function decodeSpeakerProfile(p: SpeakerProfile): SpeakerVerificationProfile {
@@ -249,18 +196,12 @@ export function createVoiceApi(client: AudioToolsClient) {
 
     async transcribeAudioDetailed(audioBlob: Blob, language?: string, route?: RetainedTranscriptionRoute): Promise<VoiceTranscriptionResult> {
       const resp = await client.stt.transcribe({
-        audio: await blobToBytes(audioBlob),
-        format: audioFormatFromString(blobFormat(audioBlob)),
+        ...await capturedAudioInput(audioBlob),
         language: language ?? "",
         skipSpeakerVerification: false,
         initialPrompt: "",
-      }, route ? { headers: { "X-Audio-Provider-Tier": route.providerTier, ...(route.providerId ? { "X-Audio-Provider-ID": route.providerId } : {}), "X-Audio-Model-ID": route.modelId } } : undefined);
-      const providerIdentity = resp.providerId || resp.modelId
-        ? { providerId: resp.providerId || undefined, modelId: resp.modelId || undefined, ...(route ? { providerTier: route.providerTier } : {}) }
-        : route
-          ? { providerId: route.providerId, modelId: route.modelId, providerTier: route.providerTier }
-        : undefined;
-      return { text: resp.text, providerIdentity };
+      }, retainedTranscriptionOptions(route));
+      return readTranscriptionReply(resp, route);
     },
 
     async transcribeAudio(audioBlob: Blob, language?: string): Promise<string> {
@@ -269,8 +210,7 @@ export function createVoiceApi(client: AudioToolsClient) {
 
     async transcribeAudioBypassFilter(audioBlob: Blob, language?: string): Promise<string> {
       const resp = await client.stt.transcribe({
-        audio: await blobToBytes(audioBlob),
-        format: audioFormatFromString(blobFormat(audioBlob)),
+        ...await capturedAudioInput(audioBlob),
         language: language ?? "",
         skipSpeakerVerification: true,
         initialPrompt: "",
@@ -283,18 +223,7 @@ export function createVoiceApi(client: AudioToolsClient) {
     },
 
     async transcribeAudioWithRetryDetailed(audioBlob: Blob, maxAttempts = 2, language?: string, route?: RetainedTranscriptionRoute): Promise<VoiceTranscriptionResult> {
-      let lastError: unknown;
-      for (let attempt = 0; attempt < maxAttempts; attempt++) {
-        try {
-          return await api.transcribeAudioDetailed(audioBlob, language, route);
-        } catch (err) {
-          lastError = err;
-          if (attempt < maxAttempts - 1) {
-            await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
-          }
-        }
-      }
-      throw lastError;
+      return retryTranscription(() => api.transcribeAudioDetailed(audioBlob, language, route), maxAttempts);
     },
 
     async getVoiceStreamConfig(): Promise<VoiceStreamConfig> {
@@ -303,24 +232,15 @@ export function createVoiceApi(client: AudioToolsClient) {
     },
 
     async updateVoiceStreamConfig(patch: Partial<VoiceStreamConfig>): Promise<VoiceStreamConfig> {
-      const paths: string[] = [];
-      const cfg: Record<string, unknown> = {};
-      if (patch.flushIntervalMs !== undefined) { cfg.flushIntervalMs = patch.flushIntervalMs; paths.push("flush_interval_ms"); }
-      if (patch.minDeltaBytes !== undefined) { cfg.minDeltaBytes = patch.minDeltaBytes; paths.push("min_delta_bytes"); }
-      if (patch.overlapBytes !== undefined) { cfg.overlapBytes = patch.overlapBytes; paths.push("overlap_bytes"); }
-      if (patch.persistentMode !== undefined) { cfg.persistentMode = patch.persistentMode; paths.push("persistent_mode"); }
-      if (patch.wakeWordEnabled !== undefined) { cfg.wakeWordEnabled = patch.wakeWordEnabled; paths.push("wake_word_enabled"); }
-      if (patch.wakeWordThreshold !== undefined) { cfg.wakeWordThreshold = patch.wakeWordThreshold; paths.push("wake_word_threshold"); }
-      if (patch.segmentSilenceMs !== undefined) { cfg.segmentSilenceMs = patch.segmentSilenceMs; paths.push("segment_silence_ms"); }
-      if (patch.streamingMode !== undefined) { cfg.streamingMode = streamingModeFromString(patch.streamingMode); paths.push("streaming_mode"); }
-      if (patch.strategyPreference !== undefined) { cfg.strategyPreference = strategyPreferenceFromString(patch.strategyPreference); paths.push("strategy_preference"); }
-      if (patch.vadSilenceMs !== undefined) { cfg.vadSilenceMs = patch.vadSilenceMs; paths.push("vad_silence_ms"); }
-      if (patch.overlapWindowMs !== undefined) { cfg.overlapWindowMs = patch.overlapWindowMs; paths.push("overlap_window_ms"); }
-      if (patch.overlapCommitRuns !== undefined) { cfg.overlapCommitRuns = patch.overlapCommitRuns; paths.push("overlap_commit_runs"); }
-      if (patch.overlapMaxStallRejects !== undefined) { cfg.overlapMaxStallRejects = patch.overlapMaxStallRejects; paths.push("overlap_max_stall_rejects"); }
+      const { paths, config: sharedConfig } = encodeVoiceStreamConfigPatch(patch);
+      const { overlapMaxStallRejects } = patch;
+      if (overlapMaxStallRejects !== undefined) {
+        paths.push("overlap_max_stall_rejects");
+      }
+      const config = overlapMaxStallRejects === undefined ? sharedConfig : { ...sharedConfig, overlapMaxStallRejects };
       const resp = await client.sttAdmin.updateStreamConfig({
         updateMask: create(FieldMaskSchema, { paths }),
-        config: cfg,
+        config,
       });
       return decodeStreamConfig(resp.config);
     },
@@ -348,25 +268,18 @@ export function createVoiceApi(client: AudioToolsClient) {
 
     async getSpeakerVerificationConfig(): Promise<SpeakerVerificationConfig> {
       const resp = await client.sttAdmin.getSpeakerConfig({});
-      return decodeSpeakerConfig(resp.config);
+      return decodeSpeakerVerificationConfig(resp.config);
     },
 
     async updateSpeakerVerificationConfig(
       patch: Partial<SpeakerVerificationConfig>,
     ): Promise<SpeakerVerificationConfig> {
-      const paths: string[] = [];
-      const cfg: Record<string, unknown> = {};
-      if (patch.enabled !== undefined) { cfg.enabled = patch.enabled; paths.push("enabled"); }
-      if (patch.profileIds !== undefined) { cfg.profileIds = patch.profileIds; paths.push("profile_ids"); }
-      if (patch.threshold !== undefined) { cfg.threshold = patch.threshold; paths.push("threshold"); }
-      if (patch.mode !== undefined) { cfg.mode = speakerModeFromString(patch.mode); paths.push("mode"); }
-      if (patch.rejectBehavior !== undefined) { cfg.rejectBehavior = rejectBehaviorFromString(patch.rejectBehavior); paths.push("reject_behavior"); }
-      if (patch.fallbackWithoutVerification !== undefined) { cfg.fallbackWithoutVerification = patch.fallbackWithoutVerification; paths.push("fallback_without_verification"); }
+      const { paths, config } = encodeSpeakerVerificationConfigPatch(patch);
       const resp = await client.sttAdmin.updateSpeakerConfig({
         updateMask: create(FieldMaskSchema, { paths }),
-        config: cfg,
+        config,
       });
-      return decodeSpeakerConfig(resp.config);
+      return decodeSpeakerVerificationConfig(resp.config);
     },
 
     async getSpeakerVerificationStatus(): Promise<SpeakerVerificationStatusResponse> {
@@ -374,7 +287,7 @@ export function createVoiceApi(client: AudioToolsClient) {
       const st = resp.status;
       if (!st) throw new Error("speaker status response missing status field");
       return {
-        config: decodeSpeakerConfig(st.config),
+        config: decodeSpeakerVerificationConfig(st.config),
         capability: st.capability,
         capabilityLabel: st.capabilityLabel || undefined,
         resourceReady: st.resourceReady,
@@ -411,8 +324,7 @@ export function createVoiceApi(client: AudioToolsClient) {
       enable?: boolean;
     }): Promise<SpeakerVerificationEnrollResult> {
       const req: Record<string, unknown> = {
-        audio: await blobToBytes(args.audioBlob),
-        format: audioFormatFromString(blobFormat(args.audioBlob)),
+        ...await capturedAudioInput(args.audioBlob),
         profileId: args.profileId ?? "",
         displayName: args.displayName ?? "",
         notes: args.notes ?? "",
@@ -437,23 +349,23 @@ export function createVoiceApi(client: AudioToolsClient) {
           model_name: en?.modelName ?? "",
           created_at: timestampToISO(en?.createdAt),
         },
-        config: decodeSpeakerConfig(resp.config),
+        config: decodeSpeakerVerificationConfig(resp.config),
       };
     },
 
     async clearSpeakerVerificationProfile(): Promise<SpeakerVerificationConfig> {
       const resp = await client.sttAdmin.clearSpeakerProfileBinding({});
-      return decodeSpeakerConfig(resp.config);
+      return decodeSpeakerVerificationConfig(resp.config);
     },
 
     async removeSpeakerVerificationProfile(profileId: string): Promise<SpeakerVerificationConfig> {
       const resp = await client.sttAdmin.unbindSpeakerProfile({ profileId });
-      return decodeSpeakerConfig(resp.config);
+      return decodeSpeakerVerificationConfig(resp.config);
     },
 
     async deleteSpeakerVerificationProfile(profileId: string): Promise<SpeakerVerificationConfig> {
       const resp = await client.sttAdmin.deleteSpeakerProfile({ profileId });
-      return decodeSpeakerConfig(resp.config);
+      return decodeSpeakerVerificationConfig(resp.config);
     },
   };
   return api;

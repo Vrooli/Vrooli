@@ -20,6 +20,19 @@ import (
 
 type httpAdmission struct{ err error }
 
+func TestResponseCancellationRequiresExplicitIdentifiedRequest(t *testing.T) {
+	for _, message := range []clientMessage{
+		{Type: "cancel_response", Reason: "vad", ResponseID: "resp_first"},
+		{Type: "cancel_response", Reason: "explicit"},
+		{Type: "cancel_response", Reason: "explicit", ResponseID: "resp first"},
+	} {
+		var publicError string
+		// A denied envelope must never inspect the provider connection.
+		require.False(t, handleClientMessage(t.Context(), nil, message, func(text string) { publicError = text }))
+		require.Equal(t, "invalid explicit response cancellation", publicError)
+	}
+}
+
 func (a httpAdmission) Authorize(context.Context, Request) error { return a.err }
 func (a httpAdmission) Reserve(ctx context.Context, request Request) (Reservation, error) {
 	if err := a.Authorize(ctx, request); err != nil {

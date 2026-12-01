@@ -15,6 +15,7 @@ import (
 	"audio-tools/internal/logx"
 	"audio-tools/internal/recordingjobs"
 	"audio-tools/internal/recordinguploads"
+	sttpipeline "audio-tools/internal/stt/pipeline"
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
 	"github.com/stretchr/testify/require"
@@ -43,7 +44,7 @@ func TestRecordingJobsOwnerControlsRetryAndReadsPersistedResult(t *testing.T) {
 	p.TranscribeFn = func(_ context.Context, req sttchain.Request) (*sttchain.Result, error) {
 		seen <- req
 		if p.CallCount() == 1 {
-			return nil, errors.New("fixture provider failed")
+			return nil, &sttpipeline.STTBackendError{State: sttpipeline.STTBackendStateDegraded, Transient: true, Message: "fixture provider slow"}
 		}
 		return &sttchain.Result{Text: "durable local transcript", ModelID: "small", Tier: sttchain.TierLocal}, nil
 	}
@@ -99,12 +100,13 @@ func TestRecordingJobsOwnerControlsRetryAndReadsPersistedResult(t *testing.T) {
 		return job
 	}
 	failed := waitStatus(sttv1.RecordingJobStatus_RECORDING_JOB_STATUS_FAILED)
-	require.Equal(t, "local_transcription_failed", failed.GetFailureCode())
+	require.Equal(t, "local_backend_degraded", failed.GetFailureCode())
 	_, err = api.RetryRecordingJob(ctx, recordingTestRequest("buyer", &sttv1.RetryRecordingJobRequest{JobId: id}))
 	require.NoError(t, err)
 	final := waitStatus(sttv1.RecordingJobStatus_RECORDING_JOB_STATUS_COMPLETED)
 	require.EqualValues(t, 2, final.GetAttempt())
 	require.Equal(t, "durable local transcript", final.GetResult().GetText())
+	require.Equal(t, "unavailable", final.GetResult().GetPolicyDetails()["recording_speaker_attribution"])
 	require.Equal(t, input.Transcription.Audio, (<-seen).Audio)
 	secondAttempt := <-seen
 	require.Empty(t, secondAttempt.BYOKKey)
@@ -117,6 +119,21 @@ func TestRecordingJobsOwnerControlsRetryAndReadsPersistedResult(t *testing.T) {
 	require.Equal(t, "no-store", listed.Header().Get("Cache-Control"))
 	require.Len(t, listed.Msg.GetJobs(), 1)
 	require.Nil(t, listed.Msg.GetJobs()[0].GetResult())
+}
+
+func TestRecordingFailuresPreserveCheckpointBackendStatus(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		code string
+	}{
+		{err: &sttpipeline.STTBackendError{State: sttpipeline.STTBackendStateStarting, Transient: true}, code: "local_backend_starting"},
+		{err: &sttpipeline.STTBackendError{State: sttpipeline.STTBackendStateUnavailable}, code: "local_backend_unavailable"},
+		{err: sttchain.ErrUnaryModelUnavailable, code: "local_backend_unavailable"},
+		{err: context.DeadlineExceeded, code: "transcription_timeout"},
+		{err: errors.New("private provider detail"), code: "local_transcription_failed"},
+	} {
+		require.Equal(t, tc.code, checkpointFailure(errors.Join(errCheckpointSTT, mapChainError(tc.err))))
+	}
 }
 
 func recordingTestRequest[T any](owner string, msg *T) *connect.Request[T] {
@@ -145,6 +162,7 @@ func TestRecordingCheckpointSkipsCommittedSamplesOnReclaim(t *testing.T) {
 	old, err := repo.Claim(ctx, now.Add(-time.Minute), 30*time.Second)
 	require.NoError(t, err)
 	prefix := &sttv1.TranscribeResponse{Text: "first phrase", DurationSeconds: 60, ProviderId: "local", ModelId: "whisper-small",
+		PolicyDetails:  map[string]string{speakerExtractionDispositionKey: "original"},
 		WordTimestamps: []*sttv1.WordTimestamp{{Word: "first", StartSeconds: 1, EndSeconds: 2}, {Word: " phrase", StartSeconds: 2, EndSeconds: 3}}}
 	encodedPrefix, err := proto.Marshal(prefix)
 	require.NoError(t, err)
@@ -157,6 +175,8 @@ func TestRecordingCheckpointSkipsCommittedSamplesOnReclaim(t *testing.T) {
 	partial, err := recordingJobResponse(work.Job, nil)
 	require.NoError(t, err)
 	require.Equal(t, "first phrase", partial.Msg.GetPartialResult().GetText())
+	require.Equal(t, "original", partial.Msg.GetPartialResult().GetPolicyDetails()[speakerExtractionDispositionKey])
+	require.Equal(t, "unavailable", partial.Msg.GetPartialResult().GetPolicyDetails()["recording_speaker_attribution"])
 	require.Equal(t, prefixSample, partial.Msg.GetCommittedSamples())
 	p := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{})
 	p.TranscribeFn = func(_ context.Context, req sttchain.Request) (*sttchain.Result, error) {
@@ -175,6 +195,8 @@ func TestRecordingCheckpointSkipsCommittedSamplesOnReclaim(t *testing.T) {
 	require.Nil(t, finished.Msg.GetPartialResult())
 	require.EqualValues(t, 82*audioformat.CanonicalSampleRate, finished.Msg.GetCommittedSamples())
 	require.Equal(t, "first phrase\nsecond phrase", finished.Msg.GetResult().GetText())
+	require.Equal(t, "incomplete", finished.Msg.GetResult().GetPolicyDetails()[speakerExtractionDispositionKey])
+	require.Equal(t, "\nsecond", finished.Msg.GetResult().GetWordTimestamps()[2].GetWord())
 	require.Equal(t, 61.0, finished.Msg.GetResult().GetWordTimestamps()[2].GetStartSeconds())
 	list, err := repo.List(ctx, "buyer")
 	require.NoError(t, err)
@@ -182,11 +204,32 @@ func TestRecordingCheckpointSkipsCommittedSamplesOnReclaim(t *testing.T) {
 	require.Nil(t, list[0].Checkpoint.Result)
 }
 
+func TestRecordingWindowTimingUsesCaptionUnicodeEquivalence(t *testing.T) {
+	for _, tc := range []struct {
+		transcript string
+		token      string
+		compatible bool
+	}{
+		{transcript: "Café", token: "CAFE\u0301", compatible: true},
+		{transcript: "Width 12", token: "Ｗｉｄｔｈ １２", compatible: true},
+		{transcript: "कि", token: "कु", compatible: false},
+		{transcript: "क्", token: "क", compatible: false},
+		{transcript: "ΟΣ", token: "ος", compatible: true},
+	} {
+		part := &sttv1.TranscribeResponse{Text: tc.transcript,
+			WordTimestamps: []*sttv1.WordTimestamp{{Word: tc.token, StartSeconds: 1, EndSeconds: 2}}}
+		_, ok := recordingWindowTimes(part, 0, 3)
+		require.Equal(t, tc.compatible, ok, "%q against %q", tc.transcript, tc.token)
+	}
+}
+
 func TestCheckpointedTranscriptsSurviveMissingTimingsButDoNotOfferBrokenCaptions(t *testing.T) {
 	const rate = audioformat.CanonicalSampleRate
 	output := &sttv1.TranscribeResponse{Text: "first", ProviderId: "local", ModelId: "small",
+		PolicyDetails:  map[string]string{speakerExtractionDispositionKey: "original"},
 		WordTimestamps: []*sttv1.WordTimestamp{{Word: "first", StartSeconds: 1, EndSeconds: 2}}}
 	part := &sttv1.TranscribeResponse{Text: "second", ProviderId: "local", ModelId: "small",
+		PolicyDetails:  map[string]string{speakerExtractionDispositionKey: "separated"},
 		WordTimestamps: []*sttv1.WordTimestamp{{Word: "second", StartSeconds: 1, EndSeconds: 12}}}
 	window := recordingjobs.Window{StartSample: 60 * rate, EndSample: 70 * rate}
 	require.NoError(t, mergeRecordingWindow(output, part, window))
@@ -194,6 +237,45 @@ func TestCheckpointedTranscriptsSurviveMissingTimingsButDoNotOfferBrokenCaptions
 	require.Equal(t, 70.0, output.GetDurationSeconds())
 	require.Empty(t, output.GetWordTimestamps())
 	require.Equal(t, "unavailable", output.GetPolicyDetails()["recording_word_timing"])
+	require.Equal(t, "mixed", output.GetPolicyDetails()[speakerExtractionDispositionKey])
 	part.ModelId = "other"
 	require.ErrorIs(t, mergeRecordingWindow(output, part, window), errCheckpointTimes)
+}
+
+func TestCheckpointedSpeakerExtractionDescribesAllCommittedWindows(t *testing.T) {
+	for _, tc := range []struct {
+		name, want string
+		windows    []string
+	}{
+		{"disabled", "", []string{"", ""}},
+		{"original", "original", []string{"original", "original"}},
+		{"rejected", "rejected", []string{"rejected", "rejected"}},
+		{"mixed", "mixed", []string{"separated", "rejected", "separated"}},
+		{"legacy prefix", "incomplete", []string{"", "separated", "separated"}},
+		{"disabled continuation", "incomplete", []string{"separated", "", "original"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out := &sttv1.TranscribeResponse{}
+			for i, disposition := range tc.windows {
+				part := &sttv1.TranscribeResponse{}
+				if disposition != "" {
+					part.PolicyDetails = map[string]string{speakerExtractionDispositionKey: disposition}
+				}
+				if disposition == "rejected" {
+					part.Filtered, part.FilterReason = true, "speaker not matched"
+				}
+				window := recordingjobs.Window{
+					StartSample: int64(i * audioformat.CanonicalSampleRate),
+					EndSample:   int64((i + 1) * audioformat.CanonicalSampleRate),
+				}
+				require.NoError(t, mergeRecordingWindow(out, part, window))
+				encoded, err := proto.Marshal(out)
+				require.NoError(t, err)
+				out = &sttv1.TranscribeResponse{}
+				require.NoError(t, proto.Unmarshal(encoded, out))
+			}
+			require.Equal(t, tc.want, out.GetPolicyDetails()[speakerExtractionDispositionKey])
+			require.Equal(t, tc.want == "rejected", out.GetFiltered())
+		})
+	}
 }

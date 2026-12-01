@@ -100,6 +100,20 @@ func (g *Gate) Stages() []string {
 	return names
 }
 
+// AllowsTextWithoutAudio reports whether the composed policy can emit text
+// which has no independently verifiable audio range, such as a preview.
+func (g *Gate) AllowsTextWithoutAudio() bool {
+	if g == nil {
+		return true
+	}
+	for _, stage := range g.stages {
+		if policy, ok := stage.(interface{ allowsTextWithoutAudio() bool }); ok && !policy.allowsTextWithoutAudio() {
+			return false
+		}
+	}
+	return true
+}
+
 // Apply runs the candidate through every stage in order, stopping at the
 // first stage that assigns a terminal (non-Emit) outcome. A nil Gate and a
 // stage-less Gate both emit every segment.

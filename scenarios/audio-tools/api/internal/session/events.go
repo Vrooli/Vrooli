@@ -16,16 +16,20 @@ import "time"
 type EventType string
 
 const (
-	EventTranscriptDelta EventType = "transcript_delta"
-	EventTranscriptFinal EventType = "transcript_final"
-	EventAssistantDelta  EventType = "assistant_delta"
-	EventAssistantFinal  EventType = "assistant_final"
-	EventVAD             EventType = "vad"
-	EventTool            EventType = "tool"
-	EventAudioOutput     EventType = "audio_output"
-	EventProviderError   EventType = "provider_error"
-	EventBargeInCancel   EventType = "barge_in_cancel"
-	EventClosed          EventType = "closed"
+	EventTranscriptDelta                 EventType = "transcript_delta"
+	EventTranscriptFinal                 EventType = "transcript_final"
+	EventAssistantDelta                  EventType = "assistant_delta"
+	EventAssistantFinal                  EventType = "assistant_final"
+	EventVAD                             EventType = "vad"
+	EventTool                            EventType = "tool"
+	EventAudioResponseStarted            EventType = "audio_response_started"
+	EventAudioResponseFinished           EventType = "audio_response_finished"
+	EventAudioResponseCancelFailed       EventType = "audio_response_cancel_failed"
+	EventAudioResponseContextUnconfirmed EventType = "audio_response_context_unconfirmed"
+	EventAudioOutput                     EventType = "audio_output"
+	EventProviderError                   EventType = "provider_error"
+	EventBargeInCancel                   EventType = "barge_in_cancel"
+	EventClosed                          EventType = "closed"
 )
 
 // SessionEvent is what observers receive over Session.Subscribe channels.
@@ -36,16 +40,20 @@ type SessionEvent struct {
 	EmittedAt time.Time
 
 	// Typed payload — exactly one is set per Type.
-	TranscriptDelta *TranscriptDelta
-	TranscriptFinal *TranscriptFinal
-	AssistantDelta  *AssistantDelta
-	AssistantFinal  *AssistantFinal
-	VAD             *VADEvent
-	Tool            *ToolEvent
-	AudioOutput     *AudioFrame
-	ProviderError   *ProviderError
-	BargeInCancel   *BargeInCancel
-	Closed          *SessionClosed
+	TranscriptDelta                 *TranscriptDelta
+	TranscriptFinal                 *TranscriptFinal
+	AssistantDelta                  *AssistantDelta
+	AssistantFinal                  *AssistantFinal
+	VAD                             *VADEvent
+	Tool                            *ToolEvent
+	AudioResponseStarted            *AudioResponse `json:",omitempty"`
+	AudioResponseFinished           *AudioResponse `json:",omitempty"`
+	AudioResponseCancelFailed       *AudioResponse `json:",omitempty"`
+	AudioResponseContextUnconfirmed *AudioResponse `json:",omitempty"`
+	AudioOutput                     *AudioFrame
+	ProviderError                   *ProviderError
+	BargeInCancel                   *BargeInCancel
+	Closed                          *SessionClosed
 }
 
 type TranscriptDelta struct {
@@ -69,14 +77,24 @@ type AssistantFinal struct {
 	HadAudio bool
 }
 
+// AudioResponse names an authoritative generation for response-scoped
+// WebSocket playback. Individual event IDs do not identify a generation.
+type AudioResponse struct {
+	ResponseID string
+	Status     string `json:",omitempty"`
+}
+
 // AudioFrame is one provider-produced output frame. Bytes are copied before
 // the event enters the session fan-out so providers may reuse their buffers.
 type AudioFrame struct {
-	Bytes      []byte
-	Format     string
-	SampleRate int32
-	Sequence   uint64
-	IsFinal    bool
+	Bytes        []byte
+	Format       string
+	SampleRate   int32
+	Sequence     uint64
+	IsFinal      bool
+	ResponseID   string `json:",omitempty"`
+	ItemID       string `json:",omitempty"`
+	ContentIndex *int32 `json:",omitempty"`
 }
 
 type ProviderError struct {

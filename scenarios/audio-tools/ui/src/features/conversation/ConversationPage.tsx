@@ -1,21 +1,25 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useOutletContext } from "react-router-dom";
 import { GPTLiveSessionClient, type GPTLiveSessionEvent } from "@vrooli/audio-capture-browser";
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
+import type { AppNavigationGuard } from "../../components/AppShell";
 import { Button } from "../../components/ui/button";
 import { Panel } from "../../components/ui/panel";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { getConversationAvailability, parseBudgetMicros } from "./api";
 
-type Phase = "idle" | "connecting" | "live" | "stopped" | "disconnected";
+type Phase = "idle" | "connecting" | "live" | "stopped" | "disconnected" | "contextUnconfirmed";
 type Turn = { id: string; speaker: "user" | "assistant"; text: string };
 
 const copy = strings.conversation;
+const handoffUnavailable = "duplex_handoff_unavailable";
 const fieldStyle = "h-12 w-full rounded-control border border-app-border bg-app-surface px-3 text-app-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-focus/60";
 
 export function ConversationPage() {
   const { t, i18n } = useTranslation();
+  const navigationGuard = useOutletContext<AppNavigationGuard | null>();
   const availability = useQuery({
     queryKey: ["duplex-readiness"],
     queryFn: ({ signal }) => getConversationAvailability(signal),
@@ -28,6 +32,7 @@ export function ConversationPage() {
   const [agreedMicros, setAgreedMicros] = useState(0);
   const [muted, setMuted] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [handoff, setHandoff] = useState<{ id: string; visible: boolean } | null>(null);
   const session = useRef<GPTLiveSessionClient | null>(null);
   const statusLine = useRef<HTMLParagraphElement>(null);
   const receiptField = useRef<HTMLInputElement>(null);
@@ -41,7 +46,7 @@ export function ConversationPage() {
   const money = (micros: number) => usd.format(micros / 1_000_000);
 
   useEffect(() => {
-    function stopInBackground() {
+    function stopForDeparture() {
       setReceipt("");
       setConfirmed(false);
       const current = session.current;
@@ -52,36 +57,55 @@ export function ConversationPage() {
     }
 
     function onVisibilityChange() {
-      if (document.hidden) stopInBackground();
+      if (document.hidden) stopForDeparture();
     }
 
+    const unregister = navigationGuard?.registerBeforePageChange(() => {
+      stopForDeparture();
+      return false;
+    });
     document.addEventListener("visibilitychange", onVisibilityChange);
-    window.addEventListener("pagehide", stopInBackground);
+    window.addEventListener("pagehide", stopForDeparture);
     return () => {
+      unregister?.();
       document.removeEventListener("visibilitychange", onVisibilityChange);
-      window.removeEventListener("pagehide", stopInBackground);
+      window.removeEventListener("pagehide", stopForDeparture);
       const current = session.current;
       session.current = null;
       current?.close();
     };
-  }, []);
+  }, [navigationGuard]);
 
   useEffect(() => {
     if (phase === "connecting") statusLine.current?.focus();
-    if (phase === "disconnected" || phase === "stopped") receiptField.current?.focus();
+    if (phase === "disconnected" || phase === "stopped" || phase === "contextUnconfirmed") receiptField.current?.focus();
   }, [phase]);
 
-  function finish(next: "stopped" | "disconnected") {
+  function finish(next: "stopped" | "disconnected" | "contextUnconfirmed") {
     const current = session.current;
     session.current = null;
     current?.close();
+    if (next === "contextUnconfirmed") {
+      setReceipt("");
+      setConfirmed(false);
+    }
     setPhase(next);
   }
 
   function receive(client: GPTLiveSessionClient, event: GPTLiveSessionEvent) {
     if (session.current !== client) return;
+    if (event.Type === "audio_response_context_unconfirmed" ||
+      (event.Type === "closed" && event.Closed?.Reason === "interrupted-context-unconfirmed")) {
+      finish("contextUnconfirmed");
+      return;
+    }
     if (event.Type === "closed") {
       finish("stopped");
+      return;
+    }
+    if (event.Type === "tool" && event.Tool?.Name === handoffUnavailable && event.EventID) {
+      const id = event.EventID;
+      setHandoff((previous) => previous?.id === id ? previous : { id, visible: true });
       return;
     }
     const transcript = event.Type === "transcript_final" ? event.TranscriptFinal : undefined;
@@ -111,6 +135,7 @@ export function ConversationPage() {
     setAgreedMicros(budgetMicros);
     setMuted(false);
     setTurns([]);
+    setHandoff(null);
     setReceipt("");
     setConfirmed(false);
     void client.start({
@@ -129,7 +154,12 @@ export function ConversationPage() {
     });
   }
 
+  function dismissHandoff() {
+    setHandoff((previous) => previous && { ...previous, visible: false });
+  }
+
   function interrupt() {
+    dismissHandoff();
     try {
       session.current?.bargeIn();
     } catch {
@@ -197,7 +227,7 @@ export function ConversationPage() {
               {withinLimit ? t(copy.confirmAmount, { amount: money(budgetMicros) }) : t(copy.confirm)}
             </label>
             <Button className="justify-self-start" type="submit" disabled={!withinLimit || !receipt.trim() || !confirmed || availability.isFetching}>
-              {t(phase === "disconnected" ? copy.reconnect : copy.start)}
+              {t(phase === "contextUnconfirmed" ? copy.startFresh : phase === "disconnected" ? copy.reconnect : copy.start)}
             </Button>
           </form>
         ) : !availability.isPending && availability.data?.status !== "unsupported-browser" ? (
@@ -206,6 +236,14 @@ export function ConversationPage() {
           </Button>
         ) : null}
       </Panel>
+      {handoff?.visible && (
+        <Panel title={t(copy.handoffTitle)}>
+          <p role="status" className="text-sm text-app-muted-foreground">{t(copy.handoffDetail)}</p>
+          <Button className="mt-3" type="button" variant="outline" onClick={dismissHandoff}>
+            {t(copy.handoffDismiss)}
+          </Button>
+        </Panel>
+      )}
       {(active || turns.length > 0) && (
         <Panel title={t(copy.transcript)}>
           <div role="log" aria-label={t(copy.transcript)} className="space-y-3">

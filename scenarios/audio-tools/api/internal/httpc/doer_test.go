@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -50,8 +51,22 @@ func TestDoer_ProductionPath(t *testing.T) {
 	require.Equal(t, "hello from production", got)
 }
 
-func TestDefaultDoer_NonNil(t *testing.T) {
-	require.NotNil(t, httpc.DefaultDoer())
+func TestDefaultDoerTimeout(t *testing.T) {
+	client, ok := httpc.DefaultDoer().(*http.Client)
+	require.True(t, ok)
+	require.Equal(t, 120*time.Second, client.Timeout)
+}
+
+func TestDeadlineBoundDoerRefusesUnboundedRequest(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		_, _ = io.WriteString(w, "unexpected request")
+	}))
+	defer srv.Close()
+	_, err := fetchBody(httpc.DeadlineBoundDoer(), srv.URL)
+	require.ErrorContains(t, err, "requires a context deadline")
+	require.Zero(t, calls.Load())
 }
 
 // TestDoer_TestPath substitutes the fake. Same caller, different seam

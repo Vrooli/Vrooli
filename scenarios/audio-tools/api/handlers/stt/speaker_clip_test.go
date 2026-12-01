@@ -10,7 +10,6 @@ import (
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
 
-	"audio-tools/internal/audioformat"
 	"audio-tools/internal/store"
 	sttpipeline "audio-tools/internal/stt/pipeline"
 
@@ -88,22 +87,4 @@ func TestDeleteSpeakerProfileClip_MapsResourceFailureToUnavailable(t *testing.T)
 		ProfileId: "profile-1", ClipId: "clip-1",
 	}))
 	require.Equal(t, connect.CodeUnavailable, connect.CodeOf(err))
-}
-
-func TestSpeakerCodecMapsEveryIngressVocabulary(t *testing.T) {
-	cases := map[string]audioformat.Codec{
-		" pcm ":       audioformat.CodecPCMS16LE,
-		"PCM_S16LE":   audioformat.CodecPCMS16LE,
-		"wav":         audioformat.CodecWAV,
-		"mp3":         audioformat.CodecMP3,
-		"flac":        audioformat.CodecFLAC,
-		"ogg":         audioformat.CodecOGG,
-		"webm":        audioformat.CodecWebM,
-		"opus":        audioformat.CodecOpus,
-		"aac":         audioformat.CodecAAC,
-		"unsupported": audioformat.CodecUnknown,
-	}
-	for input, want := range cases {
-		require.Equal(t, want, speakerCodec(input), "input %q", input)
-	}
 }

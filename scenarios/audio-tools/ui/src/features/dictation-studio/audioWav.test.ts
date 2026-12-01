@@ -39,6 +39,42 @@ describe("extractPcm16FromWav", () => {
     expect(out.sampleRateHz).toBe(8_000);
   });
 
+  it("extracts only the PCM view after word-aligned metadata", () => {
+    const canonical = buildWav(Uint8Array.of(1, 2, 3, 4), 16_000);
+    const buffer = new ArrayBuffer(canonical.byteLength + 10);
+    const bytes = new Uint8Array(buffer);
+    const original = new Uint8Array(canonical);
+    bytes.set(original.subarray(0, 12));
+    bytes.set(new TextEncoder().encode("JUNK"), 12);
+    const view = new DataView(buffer);
+    view.setUint32(4, buffer.byteLength - 8, true);
+    view.setUint32(16, 1, true);
+    bytes[20] = 99;
+    bytes.set(original.subarray(12), 22);
+
+    const clip = extractPcm16FromWav(buffer);
+    expect(clip.pcm).toEqual(Uint8Array.of(1, 2, 3, 4));
+    expect(clip.pcm.buffer).toBe(buffer);
+    expect(clip.sampleRateHz).toBe(16_000);
+  });
+
+  it.each([
+    ["floating point", (wav: DataView) => wav.setUint16(20, 3, true)],
+    ["stereo", (wav: DataView) => wav.setUint16(22, 2, true)],
+    ["8-bit", (wav: DataView) => wav.setUint16(34, 8, true)],
+    ["zero sample rate", (wav: DataView) => wav.setUint32(24, 0, true)],
+    ["missing format", (wav: DataView) => wav.setUint32(12, 0)],
+    ["incorrect block alignment", (wav: DataView) => wav.setUint16(32, 4, true)],
+    ["incorrect byte rate", (wav: DataView) => wav.setUint32(28, 123, true)],
+    ["truncated data", (wav: DataView) => wav.setUint32(40, 6, true)],
+    ["partial sample", (wav: DataView) => wav.setUint32(40, 3, true)],
+    ["data outside RIFF", (wav: DataView) => wav.setUint32(4, 28, true)],
+  ])("refuses %s instead of producing corpus PCM", (_label, corrupt) => {
+    const buffer = buildWav(Uint8Array.of(1, 2, 3, 4), 16_000);
+    corrupt(new DataView(buffer));
+    expect(() => extractPcm16FromWav(buffer)).toThrow();
+  });
+
   it("rejects a buffer that is not RIFF/WAVE", () => {
     const buf = new ArrayBuffer(16);
     expect(() => extractPcm16FromWav(buf)).toThrow();

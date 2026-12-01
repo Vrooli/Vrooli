@@ -197,29 +197,51 @@ func TestSegmenterPCMFastPathNoDecodeProcess(t *testing.T) {
 	require.Equal(t, "hello", final)
 }
 
-// TestSegmenterNoFfmpegFallsBackToBuffered confirms the selector gate: a
-// non-PCM stream with no ffmpeg runs BufferedFallback (whole file →
-// Whisper) and starts no decode process.
-func TestSegmenterNoFfmpegFallsBackToBuffered(t *testing.T) {
+func TestSegmenterNoFfmpegRespectsNativeWhisperFormats(t *testing.T) {
 	defer goleak.VerifyNone(t, ignoreDependencyGoroutines())
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
+	for _, format := range []string{"flac", "webm"} {
+		t.Run(format, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
 
-	ws := whisperStub(t, "hello")
-	defer ws.Close()
-	proc := &afmocks.FakeProcessRunner{}
-	engine := audioformat.New(audioformat.WithProcessRunner(proc), audioformat.WithFfmpegProbe(func() bool { return false }))
-	chain, selector := localChainWithWhisper(t, engine, ws.URL, noKeepAliveClient())
+			uploads := make(chan string, 2)
+			ws := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+				file, header, err := request.FormFile("audio_file")
+				if err != nil {
+					http.Error(w, "invalid audio upload", http.StatusBadRequest)
+					return
+				}
+				defer file.Close()
+				uploads <- header.Filename
+				_ = json.NewEncoder(w).Encode(map[string]string{"text": "hello"})
+			}))
+			defer ws.Close()
+			proc := &afmocks.FakeProcessRunner{}
+			engine := audioformat.New(audioformat.WithProcessRunner(proc), audioformat.WithFfmpegProbe(func() bool { return false }))
+			chain, selector := localChainWithWhisper(t, engine, ws.URL, noKeepAliveClient())
 
-	seg := New(Deps{Chain: chain, Selector: selector, Engine: engine})
-	events := make(chan sttchain.StreamEvent, 64)
-	start := sttchain.StreamStart{InputFormat: "webm"}
-	go func() { _ = seg.Run(ctx, start, stt.Defaults(), feed(testaudio.SpeechTonePauseTone3s(), 3), events) }()
+			seg := New(Deps{Chain: chain, Selector: selector, Engine: engine})
+			events := make(chan sttchain.StreamEvent, 64)
+			done := make(chan error, 1)
+			start := sttchain.StreamStart{InputFormat: format}
+			go func() { done <- seg.Run(ctx, start, stt.Defaults(), feed([]byte("container fixture"), 3), events) }()
 
-	_, final, fellBack := collect(t, events)
-	require.Empty(t, proc.Calls, "no decode process when ffmpeg is absent")
-	require.Equal(t, "hello", final)
-	require.True(t, fellBack, "buffered fallback must mark FellBackToUnary")
+			_, final, fellBack := collect(t, events)
+			err := <-done
+			require.Empty(t, proc.Calls, "no streaming decode process without ffmpeg")
+			require.True(t, fellBack, "buffered fallback must mark FellBackToUnary")
+			if format == "flac" {
+				require.NoError(t, err)
+				require.Equal(t, "hello", final)
+				require.Len(t, uploads, 1)
+				require.Equal(t, "recording.flac", <-uploads)
+			} else {
+				require.ErrorIs(t, err, audioformat.ErrFfmpegRequired)
+				require.Empty(t, final)
+				require.Empty(t, uploads)
+			}
+		})
+	}
 }
 
 type decodeFailureProcess struct{}

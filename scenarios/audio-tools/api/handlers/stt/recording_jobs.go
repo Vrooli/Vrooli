@@ -11,6 +11,7 @@ import (
 	"audio-tools/internal/protomap"
 	"audio-tools/internal/recordingjobs"
 	"audio-tools/internal/recordinguploads"
+	sttpipeline "audio-tools/internal/stt/pipeline"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -149,6 +150,7 @@ func recordingJobResponse(job recordingjobs.Job, err error) (*connect.Response[s
 		if err := proto.Unmarshal(job.Result, response.Result); err != nil {
 			return nil, recordingJobError(err)
 		}
+		markRecordingSpeakerAttributionUnavailable(response.Result)
 	}
 	if job.Checkpoint != nil {
 		response.Checkpointed = true
@@ -158,9 +160,16 @@ func recordingJobResponse(job recordingjobs.Job, err error) (*connect.Response[s
 			if err := proto.Unmarshal(job.Checkpoint.Result, response.PartialResult); err != nil {
 				return nil, recordingJobError(err)
 			}
+			markRecordingSpeakerAttributionUnavailable(response.PartialResult)
 		}
 	}
 	return recordingNoStore(response), nil
+}
+
+func markRecordingSpeakerAttributionUnavailable(result *sttv1.TranscribeResponse) {
+	// Recording transcribes the selected audio and can apply speaker extraction.
+	// Neither operation assigns timed words to speakers in the recording.
+	setRecordingPolicyDetail(result, "recording_speaker_attribution", "unavailable")
 }
 
 func recordingNoStore[T any](message *T) *connect.Response[T] {
@@ -199,15 +208,36 @@ func (h *connectHandler) transcribeRecordingJob(ctx context.Context, work record
 	if work.Checkpoint != nil {
 		return h.transcribeCheckpointedRecording(ctx, work, message)
 	}
-	response, err := h.transcribeRecordingPart(ctx, message, work.ModelID, work.ID)
+	response, err := h.transcribeRecordingPart(sttpipeline.WithOrdinaryRecording(ctx), message, work.ModelID, work.ID)
 	if err != nil {
-		return nil, "local_transcription_failed"
+		return nil, recordingTranscriptionFailure(err)
 	}
 	result, err := proto.Marshal(response)
 	if err != nil {
 		return nil, "invalid_transcript"
 	}
 	return result, ""
+}
+
+func recordingTranscriptionFailure(err error) string {
+	if errors.Is(err, context.DeadlineExceeded) || connect.CodeOf(err) == connect.CodeDeadlineExceeded {
+		return "transcription_timeout"
+	}
+	if errors.Is(err, sttchain.ErrUnaryModelUnavailable) || errors.Is(err, sttchain.ErrLocalModelDisabled) {
+		return "local_backend_unavailable"
+	}
+	var backend *sttpipeline.STTBackendError
+	if errors.As(err, &backend) {
+		switch backend.EffectiveState() {
+		case sttpipeline.STTBackendStateStarting:
+			return "local_backend_starting"
+		case sttpipeline.STTBackendStateDegraded:
+			return "local_backend_degraded"
+		case sttpipeline.STTBackendStateUnavailable:
+			return "local_backend_unavailable"
+		}
+	}
+	return "local_transcription_failed"
 }
 
 func (h *connectHandler) transcribeRecordingPart(ctx context.Context, message *sttv1.TranscribeRequest, modelID, id string) (*sttv1.TranscribeResponse, error) {

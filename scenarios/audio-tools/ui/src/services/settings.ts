@@ -1,4 +1,5 @@
 import { createClient } from "@connectrpc/connect";
+import { codeToHttpStatus, codeToString } from "@connectrpc/connect/protocol-connect";
 import { create } from "@bufbuild/protobuf";
 import { FieldMaskSchema, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { SettingsService } from "@vrooli/proto-types/audio-tools/v1/settings/settings_pb";
@@ -177,7 +178,12 @@ export async function setVoiceOverride(canonicalVoice: string, tierProvider: str
 function normalizeConnectError(e: unknown): ApiError {
   if (e instanceof ApiError) return e;
   const message = e instanceof Error ? e.message : String(e);
-  const code = (e as { code?: string | number }).code ?? "internal";
+  const code = (e as { code?: string | number } | null | undefined)?.code ?? "internal";
+  // Connect errors carry the protocol enum, while older settings adapters
+  // can return a plain object with an arbitrary application code.
+  if (e instanceof Error && typeof code === "number") {
+    return makeApiError(codeToString(code), message, codeToHttpStatus(code));
+  }
   const codeStr = typeof code === "string" ? code : String(code);
   const status = codeStr === "unimplemented" ? 501 : 500;
   return makeApiError(codeStr, message, status);

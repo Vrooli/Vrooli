@@ -40,7 +40,7 @@ func (c *Chain) StreamCandidates(ctx context.Context, start StreamStart, observe
 				out = append(out, local)
 			}
 		case tiered.SlotBYOK:
-			if c.byok != nil && c.Eligible(ctx, slot, req) {
+			if !start.LocalOnly && c.byok != nil && c.Eligible(ctx, slot, req) {
 				out = append(out, c.byok)
 			}
 		}

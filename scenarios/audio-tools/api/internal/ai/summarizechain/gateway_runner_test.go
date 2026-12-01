@@ -26,7 +26,7 @@ func TestAIGatewayRunnerUsesAudioToolsScopedSummaryTaskContract(t *testing.T) {
 			return connect.NewResponse(&inferencev1.RunResponse{
 				ValueJson: `{"summary":"Keep the release date and action."}`,
 				Model:     "resource-reported-model", Validated: true,
-				Usage: &inferencev1.Usage{OutputTokens: 9},
+				Usage: &inferencev1.Usage{InputTokens: 42, OutputTokens: 9},
 			}), nil
 		}), nil
 	})
@@ -49,14 +49,16 @@ func TestAIGatewayRunnerUsesAudioToolsScopedSummaryTaskContract(t *testing.T) {
 	require.JSONEq(t, `{"type":"object","required":["summary"],"properties":{"summary":{"type":"string"}},"additionalProperties":false}`, received.GetSchemaJson())
 
 	var result struct {
-		Model     string `json:"model"`
-		Response  string `json:"response"`
-		EvalCount int64  `json:"eval_count"`
+		Model           string `json:"model"`
+		Response        string `json:"response"`
+		EvalCount       int64  `json:"eval_count"`
+		PromptEvalCount int64  `json:"prompt_eval_count"`
 	}
 	require.NoError(t, json.Unmarshal(resultBytes, &result))
 	require.Equal(t, "resource-reported-model", result.Model)
 	require.Equal(t, "Keep the release date and action.", result.Response)
 	require.EqualValues(t, 9, result.EvalCount)
+	require.EqualValues(t, 42, result.PromptEvalCount)
 }
 
 func TestAIGatewayRunnerMapsQualitySelectorToQualityTaskRole(t *testing.T) {

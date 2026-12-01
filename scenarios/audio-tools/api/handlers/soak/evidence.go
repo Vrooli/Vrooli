@@ -187,7 +187,7 @@ func deviceMachineEvidence(machine map[string]any, device *soak.AudioDeviceEvide
 	for key, value := range machine {
 		deviceMachine[key] = value
 	}
-	for _, key := range []string{"target_revision", "method", "cohort", "build", "device_profile", "policy_revision", "corpus_revision", "acceptance"} {
+	for _, key := range []string{"target_revision", "method", "cohort", "build", "device_profile", "policy_revision", "corpus_revision", "acceptance", trustfloor.RealtimeLatencyOwnerField} {
 		delete(deviceMachine, key)
 	}
 	return deviceMachine
@@ -232,10 +232,8 @@ func qualificationHistory(ctx context.Context, service *intexp.Service, opt soak
 }
 
 func parityQualificationHistory(ctx context.Context, service *intexp.Service, opt soak.Options) ([]intexp.QualificationEvidence, error) {
-	// Corpus-quality producers intentionally have no product policy profile;
-	// they qualify the held-out recognition cell independently of the browser's
-	// default policy. Keep the exact cell filter for the repeated product-trust
-	// gate, but use an engine/model-only view for the composite parity gate.
+	// The held-out experiment has its own policy profile. Use an engine/model
+	// view here and join its measured policy to the row within the owner proof.
 	return service.ListQualificationEvidence(ctx, intexp.QualificationEvidenceFilter{
 		EngineID: opt.EngineID, ModelID: opt.ModelID,
 	})
@@ -324,7 +322,7 @@ func providerParityReceiptsMatch(run conformance.Run, deviceProfile string, hist
 		if claimInBand(acceptanceMap["speaker-policy"]) {
 			speakerPolicy = true
 		}
-		if claimInBand(acceptanceMap["corpus-quality"]) {
+		if trustfloor.ValidateCorpusQuality(item, "stt") == nil {
 			corpusQuality = true
 		}
 	}

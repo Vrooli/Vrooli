@@ -32,6 +32,7 @@ type QualificationEvidence struct {
 
 // QualificationEvidenceFilter selects persisted proof for a provider cell.
 type QualificationEvidenceFilter struct {
+	ID            string
 	EngineID      string
 	ModelID       string
 	Strategy      string
@@ -44,8 +45,8 @@ type QualificationEvidenceFilter struct {
 // digest over the exact model input-file hashes. runtime_sha256 pins the exact
 // runtime executable or canonical runtime-artifact set used by the runner
 // (for example, an OCI image digest or the Sherpa/ONNX runtime libraries).
-// The isolated owner producer attests these digests; the promotion resolver
-// checks their encoding and joins the declared model/runtime identities.
+// The runner reports these digests. Promotion uses the independently reviewed
+// copy of the observation to join the declared model and runtime identities.
 type ModelMemoryReceipt struct {
 	SchemaVersion int `json:"schema_version"`
 	ProviderCell  struct {
@@ -55,12 +56,13 @@ type ModelMemoryReceipt struct {
 		Strategy   string `json:"strategy"`
 	} `json:"provider_cell"`
 	Model struct {
-		Runtime          string `json:"runtime"`
-		RuntimeModelID   string `json:"runtime_model_id"`
-		ArtifactResource string `json:"artifact_resource"`
-		ArtifactName     string `json:"artifact_name"`
-		ArtifactSHA256   string `json:"artifact_sha256"`
-		RuntimeSHA256    string `json:"runtime_sha256"`
+		Runtime            string `json:"runtime"`
+		RuntimeModelID     string `json:"runtime_model_id"`
+		ArtifactResource   string `json:"artifact_resource"`
+		ArtifactName       string `json:"artifact_name"`
+		ArtifactSHA256     string `json:"artifact_sha256"`
+		RuntimeSHA256      string `json:"runtime_sha256"`
+		RuntimeComposition string `json:"runtime_composition_sha256,omitempty"`
 	} `json:"model"`
 	Execution struct {
 		Lane              string `json:"lane"`
@@ -106,8 +108,9 @@ func ParseModelMemoryReceipt(raw []byte, passed bool) (ModelMemoryReceipt, error
 	if model.Runtime == "" || model.RuntimeModelID == "" || model.ArtifactResource == "" || model.ArtifactName == "" {
 		return ModelMemoryReceipt{}, errors.New("model-memory model requires runtime, runtime_model_id, artifact_resource, and artifact_name")
 	}
-	if !lowercaseSHA256(model.ArtifactSHA256) || !lowercaseSHA256(model.RuntimeSHA256) {
-		return ModelMemoryReceipt{}, errors.New("model-memory artifact_sha256 and runtime_sha256 must be lowercase 64-character SHA-256 hex")
+	if !lowercaseSHA256(model.ArtifactSHA256) || !lowercaseSHA256(model.RuntimeSHA256) ||
+		(model.RuntimeComposition != "" && !lowercaseSHA256(model.RuntimeComposition)) {
+		return ModelMemoryReceipt{}, errors.New("model-memory artifact, runtime, and supplied composition digests must be lowercase 64-character SHA-256 hex")
 	}
 	execution := receipt.Execution
 	if execution.Lane != "cpu" || execution.OS == "" || execution.Arch == "" || execution.Accelerator != "none" {

@@ -5,12 +5,17 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
+	"audio-tools/internal/acceptance"
+	"audio-tools/internal/conformance"
 	"audio-tools/internal/modelcatalog"
 	trustfloor "audio-tools/internal/qualification"
 )
 
 type receiptResolverFunc func(context.Context, string, string, modelcatalog.Model) (Receipt, error)
+
+const experimentFixtureBuild = "2222222222222222222222222222222222222222222222222222222222222222"
 
 func (f receiptResolverFunc) ResolvePromotionReceipt(ctx context.Context, facet, reference string, model modelcatalog.Model) (Receipt, error) {
 	return f(ctx, facet, reference, model)
@@ -106,40 +111,18 @@ func TestExperimentResolverPropagatesStoreFailure(t *testing.T) {
 	resolver := ExperimentResolver{Store: evidenceStoreFunc(func(context.Context, trustfloor.QualificationEvidenceFilter) ([]trustfloor.QualificationEvidence, error) {
 		return nil, want
 	}), Catalog: catalog}
-	if _, err := resolver.ResolvePromotionReceipt(context.Background(), FacetMemory, "receipt", model); !errors.Is(err, want) {
+	if _, err := resolver.ResolvePromotionReceipt(context.Background(), FacetLatency, "receipt", model); !errors.Is(err, want) {
 		t.Fatalf("error=%v, want %v", err, want)
 	}
 }
 
-func TestExperimentResolverAcceptsValidQualityLatencyAndMemoryReceipts(t *testing.T) {
+func TestExperimentResolverAcceptsValidLatencyAndMemoryReceipts(t *testing.T) {
 	catalog := modelcatalog.Default()
 	model, ok := catalog.ByID("whisper-small")
 	if !ok {
 		t.Fatal("default catalog lacks whisper-small")
 	}
-	cell := map[string]any{
-		"engine_id": "whisper-local", "model_id": model.ID,
-		"capability": string(model.Capability), "strategy": "passthrough",
-	}
-	qualityPayload := map[string]any{
-		"provider_cell":       cell,
-		"acceptance":          map[string]any{"corpus-quality": map[string]any{"in_band": true, "negative_controls_passed": true}},
-		"quality_measurement": map[string]any{"passed": true, "provider_cell": cell},
-	}
-	qualityJSON, err := json.Marshal(qualityPayload)
-	if err != nil {
-		t.Fatal(err)
-	}
-	latencyPayload := map[string]any{
-		"lane": "realtime", "run_id": "browser-run-1", "browser_product_path": true,
-		"acceptance": map[string]any{"interactive-latency": map[string]any{
-			"in_band": true, "negative_controls_passed": true, "attempts": 30,
-		}},
-	}
-	latencyJSON, err := json.Marshal(latencyPayload)
-	if err != nil {
-		t.Fatal(err)
-	}
+	latencyJSON := latencyMachineJSON(t, model, 30, true)
 	budget := int64(model.Hardware.MinRAMGB) * 1024 * 1024 * 1024
 	runtimeModelID := model.RuntimeModelID
 	if runtimeModelID == "" {
@@ -175,7 +158,6 @@ func TestExperimentResolverAcceptsValidQualityLatencyAndMemoryReceipts(t *testin
 		facet, kind, reference string
 		machineJSON            []byte
 	}{
-		{FacetCorpusQuality, "corpus_quality", "quality-1", qualityJSON},
 		{FacetLatency, "browser_product_path", "latency-1", latencyJSON},
 		{FacetMemory, trustfloor.QualificationModelMemory, "memory-1", memoryJSON},
 	} {
@@ -185,9 +167,14 @@ func TestExperimentResolverAcceptsValidQualityLatencyAndMemoryReceipts(t *testin
 				Strategy: "passthrough", PolicyProfile: "dictation", Kind: tc.kind,
 				Passed: true, ArtifactRef: "bas:run-1", MachineJSON: tc.machineJSON,
 			}
-			resolver := ExperimentResolver{Store: evidenceStoreFunc(func(context.Context, trustfloor.QualificationEvidenceFilter) ([]trustfloor.QualificationEvidence, error) {
+			var resolver Resolver = ExperimentResolver{Store: evidenceStoreFunc(func(context.Context, trustfloor.QualificationEvidenceFilter) ([]trustfloor.QualificationEvidence, error) {
 				return []trustfloor.QualificationEvidence{item}, nil
 			}), Catalog: catalog}
+			if tc.facet == FacetMemory {
+				item.PolicyProfile = "model-memory-v1"
+				item.ObservedAt = time.Date(2026, time.November, 1, 0, 0, 0, 0, time.UTC)
+				resolver = MemoryResolver{Catalog: catalog, Register: memoryReviewFixture(t, item), Platform: memoryLinuxCPU}
+			}
 			got, err := resolver.ResolvePromotionReceipt(context.Background(), tc.facet, tc.reference, model)
 			if err != nil {
 				t.Fatalf("ResolvePromotionReceipt() error = %v", err)
@@ -199,20 +186,52 @@ func TestExperimentResolverAcceptsValidQualityLatencyAndMemoryReceipts(t *testin
 	}
 }
 
+func latencyMachineJSON(t *testing.T, model modelcatalog.Model, attempts int, passing bool) []byte {
+	t.Helper()
+	run := conformance.Run{
+		RunID: "browser-run-1", Lane: conformance.LaneRealtime, DurationMs: trustfloor.MinimumRealtimeLatencyDuration,
+		Turns: attempts, Code: conformance.Code{Server: "sha256:" + experimentFixtureBuild},
+		Cell: conformance.Cell{EngineID: model.EngineIDs[0], ModelID: model.ID, Strategy: "passthrough"},
+	}
+	for _, name := range trustfloor.RealtimeLatencyAssertions() {
+		outcome := conformance.OutcomePassed
+		if !passing {
+			outcome = conformance.OutcomeFailed
+		}
+		run.Assertions = append(run.Assertions, conformance.Assertion{Name: name, Outcome: outcome, Detail: "measured"})
+	}
+	machine, err := acceptance.MachineJSON(run, "D1", acceptance.Cohort, acceptance.Policy, acceptance.ClaimsForRealtimeRun(run))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(machine, &payload); err != nil {
+		t.Fatal(err)
+	}
+	payload["browser_product_path"] = true
+	body, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body
+}
+
 func TestExperimentResolverRejectsInvalidOwnerMachineClaims(t *testing.T) {
 	catalog := modelcatalog.Default()
 	model, ok := catalog.ByID("whisper-small")
 	if !ok {
 		t.Fatal("default catalog lacks whisper-small")
 	}
-	validLatency := []byte(`{"lane":"realtime","run_id":"run-1","browser_product_path":true,"acceptance":{"interactive-latency":{"in_band":true,"negative_controls_passed":true,"attempts":29}}}`)
+	validLatency := []byte(`{"lane":"realtime","run_id":"run-1","browser_product_path":true,"acceptance":{"interactive-latency":{"in_band":true,"negative_controls_passed":true,"attempts":30}}}`)
 	validQuality := []byte(`{"provider_cell":{"engine_id":"whisper-local","model_id":"whisper-small","capability":"stt","strategy":"passthrough"},"acceptance":{"corpus-quality":{"in_band":true,"negative_controls_passed":true}},"quality_measurement":{"passed":true,"provider_cell":{"engine_id":"whisper-local","model_id":"whisper-small","capability":"stt","strategy":"passthrough"}}}`)
 	for _, tc := range []struct {
 		name, facet, kind string
 		passed            bool
 		machineJSON       []byte
 	}{
-		{"short latency cohort", FacetLatency, "browser_product_path", true, validLatency},
+		{"short latency cohort", FacetLatency, "browser_product_path", true, latencyMachineJSON(t, model, 29, true)},
+		{"unowned compatibility claim", FacetLatency, "browser_product_path", true, validLatency},
+		{"unowned quality compatibility claim", FacetCorpusQuality, "corpus_quality", true, validQuality},
 		{"failed owner outcome", FacetCorpusQuality, "corpus_quality", false, validQuality},
 		{"malformed quality JSON", FacetCorpusQuality, "corpus_quality", true, []byte(`{`)},
 		{"quality identity mismatch", FacetCorpusQuality, "corpus_quality", true, []byte(`{"provider_cell":{"engine_id":"other","model_id":"whisper-small","capability":"stt","strategy":"passthrough"},"quality_measurement":{"passed":true,"provider_cell":{"engine_id":"whisper-local","model_id":"whisper-small","capability":"stt","strategy":"passthrough"}},"acceptance":{"corpus-quality":{"in_band":true,"negative_controls_passed":true}}}`)},
@@ -269,10 +288,9 @@ func TestExperimentResolverRejectsMemoryModelIdentityAndBudgetDrift(t *testing.T
 			if err != nil {
 				t.Fatal(err)
 			}
-			item := trustfloor.QualificationEvidence{ID: "memory", EngineID: "whisper-local", ModelID: model.ID, Strategy: "passthrough", Kind: trustfloor.QualificationModelMemory, Passed: true, MachineJSON: machineJSON}
-			resolver := ExperimentResolver{Store: evidenceStoreFunc(func(context.Context, trustfloor.QualificationEvidenceFilter) ([]trustfloor.QualificationEvidence, error) {
-				return []trustfloor.QualificationEvidence{item}, nil
-			}), Catalog: catalog}
+			item := trustfloor.QualificationEvidence{ID: "memory", EngineID: "whisper-local", ModelID: model.ID, Strategy: "passthrough", Kind: trustfloor.QualificationModelMemory, Passed: true, ArtifactRef: "audio-tools:model-memory:fixture", MachineJSON: machineJSON}
+			item.ObservedAt = time.Date(2026, time.November, 1, 0, 0, 0, 0, time.UTC)
+			resolver := MemoryResolver{Catalog: catalog, Register: memoryReviewFixture(t, item), Platform: memoryLinuxCPU}
 			if _, err := resolver.ResolvePromotionReceipt(context.Background(), FacetMemory, item.ID, model); err == nil {
 				t.Fatal("ResolvePromotionReceipt() accepted memory identity or budget drift")
 			}

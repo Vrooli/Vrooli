@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"audio-tools/internal/corpus"
+	"audio-tools/internal/corpus/corpustest"
 	"audio-tools/internal/testutil/mocks"
 
 	"github.com/vrooli/api-core/scheduletest"
@@ -75,7 +76,7 @@ func TestService_CreateRequiresAudio(t *testing.T) {
 }
 
 func TestService_ReviewReferenceBindsExactSavedTranscriptAndRejectsStaleDigest(t *testing.T) {
-	ctx := context.Background()
+	ctx := corpustest.ReviewerContext(context.Background())
 	svc, _ := newService(t)
 	clip, err := svc.CreateClip(ctx, corpus.CreateClipInput{Audio: []byte{1, 2}, ReferenceText: "old words", Format: "pcm_s16le"})
 	require.NoError(t, err)
@@ -94,6 +95,23 @@ func TestService_ReviewReferenceBindsExactSavedTranscriptAndRejectsStaleDigest(t
 	require.Equal(t, "reviewer-1", saved.ReferenceReview.Reviewer)
 	require.Equal(t, "listen-v1", saved.ReferenceReview.Protocol)
 	require.NotEmpty(t, saved.ReferenceReview.ReviewedAt)
+	require.NotNil(t, saved.ReferenceReview.Authority)
+}
+
+func TestService_ReviewedClipRejectsSubstitutedAudio(t *testing.T) {
+	ctx := corpustest.ReviewerContext(context.Background())
+	svc, blobs := newService(t)
+	clip, err := svc.CreateClip(ctx, corpus.CreateClipInput{Audio: []byte{1, 2}, ReferenceText: "original words", Format: "pcm_s16le"})
+	require.NoError(t, err)
+	_, err = svc.ReviewReference(ctx, clip.ID, corpus.ReferenceDigest(clip.ReferenceText), clip.ReferenceText, "reviewer", "listen-v1")
+	require.NoError(t, err)
+	audio, _, err := svc.GetClipAudio(ctx, clip.ID)
+	require.NoError(t, err)
+	require.Equal(t, []byte{1, 2}, audio)
+	require.NoError(t, blobs.Put(ctx, clip.BlobKey, []byte{3, 4}, "audio/pcm"))
+	audio, _, err = svc.GetClipAudio(ctx, clip.ID)
+	require.ErrorContains(t, err, "does not match its stored digest")
+	require.Empty(t, audio)
 }
 
 func makeReviewGroup(t *testing.T, alter func(index int, in *corpus.CreateClipInput), lineageAlter func(index int, entry *corpus.LineageEntry)) (*corpus.Service, []corpus.Clip) {
@@ -135,7 +153,7 @@ func reviewGroupMembers(clips []corpus.Clip) []corpus.ReviewMember {
 
 func TestService_ReviewReferenceGroupAuditsEveryExactVariant(t *testing.T) {
 	svc, clips := makeReviewGroup(t, nil, nil)
-	saved, err := svc.ReviewReferenceGroup(context.Background(), reviewGroupMembers(clips), "corrected source transcript", "human-1", "listen-and-correct-each-source-variant-v1")
+	saved, err := svc.ReviewReferenceGroup(corpustest.ReviewerContext(context.Background()), reviewGroupMembers(clips), "corrected source transcript", "human-1", "listen-and-correct-each-source-variant-v1")
 	require.NoError(t, err)
 	require.Len(t, saved, 3)
 	groupID := saved[0].ReferenceReview.ReviewGroupID
@@ -146,7 +164,9 @@ func TestService_ReviewReferenceGroupAuditsEveryExactVariant(t *testing.T) {
 		require.Equal(t, corpus.ReferenceDigest(clip.ReferenceText), clip.ReferenceReview.ReferenceSHA256)
 		require.Equal(t, "listen-and-correct-each-source-variant-v1", clip.ReferenceReview.Protocol)
 		require.Equal(t, groupID, clip.ReferenceReview.ReviewGroupID)
+		require.NotNil(t, clip.ReferenceReview.Authority)
 	}
+	require.NotEqual(t, saved[0].ReferenceReview.Authority, saved[1].ReferenceReview.Authority)
 }
 
 func TestService_ReviewReferenceGroupRejectsUnsafeScopesAndStaleMembers(t *testing.T) {
@@ -195,7 +215,7 @@ func TestService_ReviewReferenceGroupRejectsUnsafeScopesAndStaleMembers(t *testi
 			if tt.name == "partial group" {
 				members = members[:2]
 			}
-			_, err := svc.ReviewReferenceGroup(context.Background(), members, "corrected", "human-1", "listen-each-v1")
+			_, err := svc.ReviewReferenceGroup(corpustest.ReviewerContext(context.Background()), members, "corrected", "human-1", "listen-each-v1")
 			require.ErrorContains(t, err, tt.want)
 			for _, before := range clips {
 				after, getErr := svc.GetClip(context.Background(), before.ID)

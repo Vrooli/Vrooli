@@ -62,15 +62,21 @@ type Metadata struct {
 	Consumed     bool
 }
 
+// Source exposes the sealed recording without exposing its ciphertext or storage path.
+type Source interface {
+	io.Reader
+	io.ReaderAt
+}
+
 type repository interface {
 	begin(ctx context.Context, owner, key string, total int64, digest []byte, now time.Time) (Metadata, error)
 	get(ctx context.Context, owner, id string, now time.Time) (Metadata, error)
 	appendChunk(ctx context.Context, owner, id string, seq int32, data []byte, now time.Time) (Metadata, error)
-	seal(ctx context.Context, owner, id string, now time.Time) (Metadata, error)
+	seal(ctx context.Context, owner, id string, now func() time.Time) (Metadata, error)
 	remove(ctx context.Context, owner, id string) error
 	sweepExpired(ctx context.Context, now time.Time) error
 	withSealed(ctx context.Context, owner, id string, now time.Time, consume func(Metadata, io.Reader) error) error
-	withJobSource(ctx context.Context, owner, id, jobID string, consume func(Metadata, io.Reader) error) error
+	withJobSource(ctx context.Context, owner, id, jobID string, consume func(Metadata, Source) error) error
 }
 
 type Service struct {
@@ -112,7 +118,7 @@ func (s *Service) Seal(ctx context.Context, owner, id string) (Metadata, error) 
 	if owner == "" || !validID(id) {
 		return Metadata{}, ErrInvalid
 	}
-	return s.repo.seal(ctx, owner, id, s.clock.Now())
+	return s.repo.seal(ctx, owner, id, s.clock.Now)
 }
 
 func (s *Service) Delete(ctx context.Context, owner, id string) error {
@@ -126,7 +132,7 @@ func (s *Service) SweepExpired(ctx context.Context) error {
 	return s.repo.sweepExpired(ctx, s.clock.Now())
 }
 
-// WithSealed provides a an immutable, owner-bound stream of sealed bytes with at most
+// WithSealed provides an immutable, owner-bound stream of sealed bytes with at most
 // one decrypted chunk in memory. Read errors must abort consumption. Explicit
 // deletion or expiry can interrupt a read. No database connection is held
 // between Read calls. The reader is valid only during consume.

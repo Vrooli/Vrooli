@@ -32,6 +32,7 @@ import (
 	"audio-tools/internal/sttengine"
 
 	"github.com/vrooli/api-core/schedule"
+	"github.com/vrooli/vrooli/packages/capacity/activityedge"
 
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
@@ -60,9 +61,10 @@ type Deps struct {
 	DefaultCredential DefaultCredentialResolver
 	EngineResolver    *sttengine.LiveResolver
 	// Sessions is the server-owned replay ledger registry for Connect streams.
-	Sessions         *session.Registry
-	RecordingJobs    *recordingjobs.Runtime
-	RecordingUploads *recordinguploads.Service
+	Sessions           *session.Registry
+	NativeTurnLifetime *NativeTurnLifetime
+	RecordingJobs      *recordingjobs.Runtime
+	RecordingUploads   *recordinguploads.Service
 	// StreamIdleTimeout bounds periods with no inbound audio after the stream
 	// handshake. Zero selects the conservative default.
 	StreamIdleTimeout time.Duration
@@ -103,7 +105,8 @@ func (h *connectHandler) applyDefaultCredential(ctx context.Context, capability,
 type UsageRecorder interface{ Enqueue(store.UsageRow) }
 
 type connectHandler struct {
-	deps Deps
+	deps        Deps
+	nativeTurns nativeTurnRegistry
 }
 
 // NewConnectHandler builds the Connect handler. Deps.Logger and
@@ -114,6 +117,9 @@ func NewConnectHandler(d Deps) *connectHandler {
 	}
 	if d.Clock == nil {
 		panic("stt.NewConnectHandler requires Deps.Clock")
+	}
+	if d.NativeTurnLifetime == nil {
+		d.NativeTurnLifetime = NewNativeTurnLifetime(context.Background())
 	}
 	if d.Sessions == nil {
 		d.Sessions = session.NewRegistry(0)
@@ -139,8 +145,15 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[st
 		return nil, connect.NewError(connect.CodeInvalidArgument,
 			fmt.Errorf("audio exceeds maximum size of %d bytes", sttpipeline.MaxAudioSize))
 	}
+	headers := req.Header()
+	modelID := strings.TrimSpace(headers.Get("X-Audio-Model-ID"))
+	providerTier := strings.TrimSpace(headers.Get("X-Audio-Provider-Tier"))
+	hasProvider := len(headers.Values("X-Audio-Provider-Tier")) > 0 || len(headers.Values("X-Audio-Provider-ID")) > 0
+	hasModel := len(headers.Values("X-Audio-Model-ID")) > 0
+	if ((hasModel || hasProvider) && modelID == "") || (hasProvider && providerTier != "local") {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("retained transcription requires an exact local model"))
+	}
 	env := envelope.FromConnectRequest(req)
-	modelID := strings.TrimSpace(req.Header().Get("X-Audio-Model-ID"))
 	opID := req.Header().Get("X-Audio-Operation-ID")
 	hostedBatch := false
 	switch req.Header().Get(envelope.HeaderProcessingDestination) {
@@ -159,16 +172,20 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[st
 	default:
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unknown transcription processing destination"))
 	}
+	cfg, err := h.resolveStreamPipelineConfig(ctx)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, err)
+	}
 	if modelID == "" && !hostedBatch {
 		env.Provider, env.Key = h.applyDefaultCredential(ctx, "stt", env.Provider, env.Key)
 	}
 	if opID == "" {
 		opID = uuid.NewString()
 	}
-	cfg := h.resolveStreamPipelineConfig(ctx)
+	format, _ := audioformat.FromProto(req.Msg.GetFormat())
 	chainReq := sttchain.Request{
 		Audio:                   req.Msg.Audio,
-		Format:                  protomap.AudioFormatFromProto(req.Msg.GetFormat()),
+		Format:                  format.String(),
 		Language:                req.Msg.Language,
 		SkipSpeakerVerification: req.Msg.SkipSpeakerVerification,
 		InitialPrompt:           req.Msg.InitialPrompt,
@@ -184,8 +201,11 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[st
 	var speakerBatch *batchSpeakerOutcome
 	if !req.Msg.SkipSpeakerVerification {
 		var policyErr error
-		chainReq.Audio, speakerBatch, policyErr = h.applyBatchSpeakerPolicy(ctx, chainReq.Audio, speakerCodec(chainReq.Format))
+		chainReq.Audio, speakerBatch, policyErr = h.applyBatchSpeakerPolicy(ctx, chainReq.Audio, format)
 		if policyErr != nil {
+			if errors.Is(policyErr, audioformat.ErrPCMOutputLimit) {
+				return nil, mapChainError(policyErr)
+			}
 			return nil, connect.NewError(connect.CodeFailedPrecondition, policyErr)
 		}
 		if speakerBatch != nil {
@@ -242,58 +262,38 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[st
 	return resp, nil
 }
 
-func speakerCodec(format string) audioformat.Codec {
-	switch strings.ToLower(strings.TrimSpace(format)) {
-	case "pcm", "pcm_s16le":
-		return audioformat.CodecPCMS16LE
-	case "wav":
-		return audioformat.CodecWAV
-	case "mp3":
-		return audioformat.CodecMP3
-	case "flac":
-		return audioformat.CodecFLAC
-	case "ogg":
-		return audioformat.CodecOGG
-	case "webm":
-		return audioformat.CodecWebM
-	case "opus":
-		return audioformat.CodecOpus
-	case "aac":
-		return audioformat.CodecAAC
-	default:
-		return audioformat.CodecUnknown
-	}
-}
-
 // batchSpeakerOutcome is the batch equivalent of the per-segment streaming
 // speaker gate. Keeping this result explicit prevents batch transcription from
 // silently bypassing an enabled policy and gives clients an honest applied vs
 // degraded state.
 type batchSpeakerOutcome struct {
-	Allowed      bool
-	Applied      bool
-	FallbackUsed bool
-	Extracted    bool
-	Reason       string
-	Score        float64
-	Threshold    float64
+	Allowed           bool
+	Applied           bool
+	FallbackUsed      bool
+	ExtractionEnabled bool
+	Extracted         bool
+	Reason            string
+	Score             float64
+	Threshold         float64
 }
+
+const speakerExtractionDispositionKey = "speaker_extraction_disposition"
 
 func (h *connectHandler) applyBatchSpeakerPolicy(ctx context.Context, audio []byte, format audioformat.Codec) ([]byte, *batchSpeakerOutcome, error) {
 	cfg := currentSpeakerPolicyConfig()
 	if !cfg.Enabled || cfg.Mode == "off" {
 		return audio, nil, nil
 	}
-	extractor := sttspeaker.NewExtraction(cfg, h.deps.SpeakerResource)
+	extractor := sttspeaker.NewBatchExtraction(cfg, h.deps.SpeakerResource)
 	engine := h.deps.Engine
 	if engine == nil {
 		engine = audioformat.New()
 	}
-	pcm, err := engine.Normalize(ctx, format, audio)
+	pcm, err := engine.NormalizeBounded(ctx, format, audio, sttpipeline.MaxAudioSize)
 	if err != nil {
 		return nil, nil, fmt.Errorf("normalize audio for speaker policy: %w", err)
 	}
-	out := &batchSpeakerOutcome{Allowed: true}
+	out := &batchSpeakerOutcome{Allowed: true, ExtractionEnabled: cfg.ExtractionEnabled}
 	if extractor != nil {
 		cleaned, extractErr := extractor.Extract(ctx, pcm)
 		if extractErr != nil {
@@ -338,6 +338,16 @@ func (h *connectHandler) addBatchSpeakerPolicy(resp *sttv1.TranscribeResponse, o
 	resp.PolicyDetails["speaker_policy"] = state
 	resp.PolicyDetails["speaker_verification_applied"] = fmt.Sprintf("%t", outcome.Applied)
 	resp.PolicyDetails["speaker_extraction_applied"] = fmt.Sprintf("%t", outcome.Extracted)
+	if outcome.ExtractionEnabled {
+		disposition := "original"
+		switch {
+		case !outcome.Allowed:
+			disposition = "rejected"
+		case outcome.Extracted:
+			disposition = "separated"
+		}
+		resp.PolicyDetails[speakerExtractionDispositionKey] = disposition
+	}
 	resp.PolicyDetails["speaker_fallback_used"] = fmt.Sprintf("%t", outcome.FallbackUsed)
 	resp.PolicyDetails["speaker_score"] = fmt.Sprintf("%g", outcome.Score)
 	resp.PolicyDetails["speaker_threshold"] = fmt.Sprintf("%g", outcome.Threshold)
@@ -387,14 +397,19 @@ func (h *connectHandler) responseFromResult(ctx context.Context, res *sttchain.R
 			resp.PolicyDetails["engine_substitution"] = "true"
 		}
 	}
+	if identity := res.ManagedWhisper; identity != nil {
+		if resp.PolicyDetails == nil {
+			resp.PolicyDetails = make(map[string]string, 3)
+		}
+		resp.PolicyDetails[managedWhisperGenerationKey] = identity.Generation
+		resp.PolicyDetails[managedWhisperModelDigestKey] = identity.SelectedModelSHA256
+		resp.PolicyDetails[managedWhisperRuntimeDigestKey] = identity.RuntimeSHA256
+	}
 	return resp
 }
 
 // GetSupportedFormats reports the STT ingress capability matrix from the
-// audioformat substrate. It is informational and provider-agnostic: the
-// accepted-format vocabulary is the full set the API understands, and the
-// ffmpeg flag tells operators whether live non-PCM streams normalize
-// locally or degrade to buffered whole-file decode.
+// audioformat substrate, including the format limits of local Whisper.
 func (h *connectHandler) GetSupportedFormats(_ context.Context, _ *connect.Request[sttv1.GetSupportedFormatsRequest]) (*connect.Response[sttv1.GetSupportedFormatsResponse], error) {
 	eng := h.deps.Engine
 	if eng == nil {
@@ -402,14 +417,21 @@ func (h *connectHandler) GetSupportedFormats(_ context.Context, _ *connect.Reque
 	}
 	codecs := audioformat.AllInputCodecs()
 	formats := make([]commonv1.AudioFormat, 0, len(codecs))
+	localBatch := make([]commonv1.AudioFormat, 0, len(codecs))
+	ffmpegAvailable := eng.HasFfmpeg()
 	for _, c := range codecs {
-		formats = append(formats, audioformat.ToProto(c))
+		format := audioformat.ToProto(c)
+		formats = append(formats, format)
+		if ffmpegAvailable || !c.RequiresNativeWhisperDecode() {
+			localBatch = append(localBatch, format)
+		}
 	}
 	return connect.NewResponse(&sttv1.GetSupportedFormatsResponse{
-		AcceptedFormats:       formats,
-		FfmpegAvailable:       eng.HasFfmpeg(),
-		CanonicalSampleRateHz: audioformat.CanonicalSampleRate,
-		CanonicalChannels:     audioformat.CanonicalChannels,
+		AcceptedFormats:          formats,
+		FfmpegAvailable:          ffmpegAvailable,
+		CanonicalSampleRateHz:    audioformat.CanonicalSampleRate,
+		CanonicalChannels:        audioformat.CanonicalChannels,
+		LocalWhisperBatchFormats: localBatch,
 	}), nil
 }
 
@@ -433,17 +455,23 @@ func mapChainError(err error) error {
 		return connect.NewError(connect.CodeFailedPrecondition, mismatch)
 	case errors.Is(err, sttchain.ErrInsufficientCredits):
 		return connect.NewError(connect.CodeResourceExhausted, err)
+	case errors.Is(err, audioformat.ErrPCMOutputLimit):
+		return connect.NewError(connect.CodeInvalidArgument, err)
+	case errors.Is(err, audioformat.ErrFfmpegRequired):
+		return connect.NewError(connect.CodeFailedPrecondition, err)
 	case errors.Is(err, sttchain.ErrUnknownBYOKProvider), errors.Is(err, sttchain.ErrMissingBYOKProvider):
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	case errors.Is(err, sttchain.ErrUnaryModelUnconfigured):
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	case errors.Is(err, sttchain.ErrUnaryModelUnavailable), errors.Is(err, sttchain.ErrLocalModelDisabled):
 		return connect.NewError(connect.CodeUnavailable, err)
+	case errors.Is(err, activityedge.ErrWhisperInferenceIdentity):
+		return connect.NewError(connect.CodeUnavailable, err)
 	case errors.Is(err, sttchain.ErrAllProvidersFailed):
 		return connect.NewError(connect.CodeUnavailable, err)
 	case errors.Is(err, sttpkg.ErrIncompatibleStrategyProvider), errors.Is(err, sttpkg.ErrStreamingDisabled):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
-	case errors.Is(err, sttpkg.ErrNoEligibleProvider):
+	case errors.Is(err, sttpkg.ErrNoEligibleProvider), errors.Is(err, sttengine.ErrNoServiceableEngine):
 		return connect.NewError(connect.CodeUnavailable, err)
 	}
 	return connect.NewError(connect.CodeInternal, err)

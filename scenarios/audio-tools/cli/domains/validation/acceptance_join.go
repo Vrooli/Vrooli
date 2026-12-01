@@ -175,6 +175,9 @@ func selectCompositeSources(items []*experimentv1.QualificationEvidence, now tim
 			if row == "host-portability" && !hostPortabilityMatrixComplete(envelope) {
 				continue
 			}
+			if row == "corpus-quality" && !corpusQualityReportMatches(item, envelope) {
+				continue
+			}
 			current, exists := selected[row]
 			if !exists || at.After(current.ObservedAt) {
 				selected[row] = compositeSource{ArtifactRef: item.GetArtifactRef(), ObservedAt: at, Lane: lane, Claim: claim}
@@ -188,6 +191,19 @@ func selectCompositeSources(items []*experimentv1.QualificationEvidence, now tim
 		}
 	}
 	return selected, missing
+}
+
+func corpusQualityReportMatches(item *experimentv1.QualificationEvidence, envelope map[string]any) bool {
+	if item.GetKind() != experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_CORPUS_QUALITY {
+		return false
+	}
+	measurement, _ := envelope["quality_measurement"].(map[string]any)
+	cohort, _ := measurement["corpus"].(map[string]any)
+	cell, _ := measurement["provider_cell"].(map[string]any)
+	return measurement["schema_version"] == "corpus-quality-subgroups-v2" && measurement["passed"] == true &&
+		cohort["eligible"] == true && cohort["revision"] == envelope["corpus_revision"] &&
+		cell["engine_id"] == item.GetEngineId() && cell["model_id"] == item.GetModelId() &&
+		cell["strategy"] == item.GetStrategy() && cell["capability"] == "stt" && cell["policy_profile"] == item.GetPolicyProfile()
 }
 
 func simulatedClaimChecksMatch(row string, raw any) bool {

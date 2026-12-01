@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -50,6 +51,24 @@ func TestSummarizationService_PreservesOmittedExplicitAssignment(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, res.Summary, "Marcus owns legal approval.")
 	require.Contains(t, res.Summary, "Priya manages caption follow-up.")
+}
+
+func TestSummarizationService_BriefKeepsScopeAndRejectsOverBudget(t *testing.T) {
+	const source = "The cooperative reviewed moving its collection to the east hall, pending clearance. Mina owns legal approval."
+	const brief = "The cooperative reviewed moving its collection to the east hall, pending clearance."
+	r := SummarizeRequest{EventID: "brief", Path: "manual", Text: source, Level: "heavy"}
+	svc := mkServiceRuntime(t, map[string]any{"response": brief})
+	res, err := svc.Summarize(context.Background(), r)
+	require.NoError(t, err)
+	require.Equal(t, brief, res.Summary)
+	require.Equal(t, []string{brief}, res.Paragraphs)
+
+	svc = mkServiceRuntime(t, map[string]any{"response": strings.Repeat("detail ", 40) + "detail.", "eval_count": 100})
+	res, err = svc.Summarize(context.Background(), r)
+	require.ErrorIs(t, err, ErrBriefSummaryWordLimit)
+	require.Empty(t, res.Summary)
+	require.Empty(t, res.Paragraphs)
+	require.Equal(t, 100, res.EvalCount)
 }
 
 func TestSummarizationService_PreservesSourceFactAfterTruncatedModelOutput(t *testing.T) {

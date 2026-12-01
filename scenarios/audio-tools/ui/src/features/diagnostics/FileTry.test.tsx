@@ -29,7 +29,7 @@ vi.mock("../../services/recordingUploads", async (importOriginal) => ({
 }));
 
 import { FileTry } from "./FileTry";
-import { transcribe } from "../../services/diagnostics";
+import { transcribe, transcriptionResult } from "../../services/diagnostics";
 import { recordingJobs, submitRecording } from "../../services/recordingJobs";
 import {
   INLINE_RECORDING_MAX_BYTES, STAGED_RECORDING_MAX_BYTES,
@@ -111,6 +111,28 @@ describe("FileTry", () => {
     expect(screen.getByText(strings.diagnostics.captionTimingUnavailable)).toBeInTheDocument();
   });
 
+  it.each([
+    ["original", strings.diagnostics.speakerExtractionOriginal],
+    ["separated", strings.diagnostics.speakerExtractionSeparated],
+    ["rejected", strings.diagnostics.speakerExtractionRejected],
+  ])("shows the reported %s speaker extraction result", async (disposition, label) => {
+    const rejected = disposition === "rejected";
+    const response = create(TranscribeResponseSchema, {
+      text: rejected ? "" : "hello world",
+      filtered: rejected,
+      policyDetails: { speaker_extraction_disposition: disposition },
+    });
+    vi.mocked(transcribe).mockResolvedValue({ ok: true, data: transcriptionResult(response) });
+    const user = userEvent.setup();
+    renderWithProviders(<FileTry onTrace={() => {}} />);
+    await user.upload(screen.getByLabelText(strings.diagnostics.audioFileLabel), new File(["x"], "clip.wav", { type: "audio/wav" }));
+    await user.click(screen.getByRole("button", { name: strings.diagnostics.transcribeAction }));
+    expect(await screen.findByText(label)).toBeInTheDocument();
+    const download = screen.queryByRole("button", { name: strings.diagnostics.downloadTranscript });
+    if (rejected) expect(download).not.toBeInTheDocument();
+    else expect(download).toBeEnabled();
+  });
+
   it("on error: renders the ApiErrorState load-failed copy key", async () => {
     vi.mocked(transcribe).mockResolvedValue({ ok: false, error: makeApiError("internal", "transcribe-failed", 500) });
     const user = userEvent.setup();
@@ -161,6 +183,7 @@ describe("FileTry", () => {
       ...completed,
       result: create(TranscribeResponseSchema, {
         text: "durable transcript", durationSeconds: 1,
+        policyDetails: { speaker_extraction_disposition: "mixed", recording_speaker_attribution: "unavailable" },
         wordTimestamps: [
           create(WordTimestampSchema, { word: "durable", startSeconds: 0, endSeconds: .5 }),
           create(WordTimestampSchema, { word: " transcript", startSeconds: .5, endSeconds: 1 }),
@@ -173,6 +196,8 @@ describe("FileTry", () => {
     expect(recordingJobs.getRecordingJob).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: jobsCopy.viewResult }));
     expect(await screen.findByText("durable transcript")).toBeInTheDocument();
+    expect(screen.getByText(strings.diagnostics.speakerExtractionMixed)).toBeInTheDocument();
+    expect(screen.getByText(jobsCopy.speakerAttributionUnavailable)).toBeInTheDocument();
     expect(recordingJobs.getRecordingJob).toHaveBeenCalledWith({ jobId: "job-42" }, expect.anything());
     expect(screen.getByRole("button", { name: strings.diagnostics.downloadTranscript })).toBeEnabled();
     expect(screen.getByRole("button", { name: strings.diagnostics.downloadCaptions })).toBeEnabled();
@@ -180,6 +205,29 @@ describe("FileTry", () => {
     expect(onTrace).toHaveBeenCalledOnce();
     await user.click(screen.getByRole("button", { name: jobsCopy.hideResult }));
     expect(screen.queryByText("durable transcript")).not.toBeInTheDocument();
+  });
+
+  it.each([false, true])("reports a rejected saved recording when partial is %s", async (partial) => {
+    const user = userEvent.setup();
+    const saved = {
+      ...job(partial ? RecordingJobStatus.FAILED : RecordingJobStatus.COMPLETED),
+      checkpointed: partial,
+      committedSamples: partial ? 16_000n : 0n,
+    };
+    const rejected = create(TranscribeResponseSchema, {
+      filtered: true, policyDetails: { speaker_extraction_disposition: "rejected" },
+    });
+    vi.mocked(recordingJobs.listRecordingJobs).mockResolvedValue(history(saved));
+    vi.mocked(recordingJobs.getRecordingJob).mockResolvedValue({
+      ...saved, ...(partial ? { partialResult: rejected } : { result: rejected }),
+    });
+    renderWithProviders(<FileTry onTrace={() => {}} />);
+    await user.click(await screen.findByRole("button", { name: partial ? jobsCopy.viewCheckpoint : jobsCopy.viewResult }));
+    expect(await screen.findByText(strings.diagnostics.speakerExtractionRejected)).toBeInTheDocument();
+    expect(screen.queryByText(jobsCopy.noSpeech)).not.toBeInTheDocument();
+    expect(screen.queryByText(jobsCopy.noCheckpointYet)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: partial ? jobsCopy.downloadPartialTranscript : strings.diagnostics.downloadTranscript })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: partial ? jobsCopy.downloadPartialCaptions : strings.diagnostics.downloadCaptions })).not.toBeInTheDocument();
   });
 
   it("cancels a running job and retries a failed job", async () => {
@@ -288,6 +336,7 @@ describe("FileTry", () => {
       ...checkpoint,
       partialResult: create(TranscribeResponseSchema, {
         text: "Saved prefix.",
+        policyDetails: { recording_speaker_attribution: "unavailable" },
         wordTimestamps: [
           create(WordTimestampSchema, { word: "Saved", startSeconds: 0, endSeconds: 1 }),
           create(WordTimestampSchema, { word: " prefix.", startSeconds: 1, endSeconds: 2.5 }),
@@ -300,6 +349,7 @@ describe("FileTry", () => {
     await user.click(screen.getByRole("button", { name: jobsCopy.viewCheckpoint }));
     expect(await screen.findByText("Saved prefix.")).toBeInTheDocument();
     expect(screen.getByText(jobsCopy.partialResult)).toBeInTheDocument();
+    expect(screen.getByText(jobsCopy.speakerAttributionUnavailable)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: jobsCopy.downloadPartialTranscript })).toBeEnabled();
     expect(screen.getByRole("button", { name: jobsCopy.downloadPartialCaptions })).toBeEnabled();
     expect(screen.queryByRole("button", { name: strings.diagnostics.downloadTranscript })).not.toBeInTheDocument();
@@ -324,6 +374,33 @@ describe("FileTry", () => {
     await user.click(screen.getByRole("button", { name: jobsCopy.viewCheckpoint }));
     expect(await screen.findByRole("button", { name: jobsCopy.downloadPartialTranscript })).toBeEnabled();
     expect(screen.queryByRole("button", { name: jobsCopy.downloadPartialCaptions })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["local_backend_starting", jobsCopy.localBackendStarting],
+    ["local_backend_degraded", jobsCopy.localBackendDegraded],
+    ["local_backend_unavailable", jobsCopy.localBackendUnavailable],
+    ["transcription_timeout", jobsCopy.transcriptionTimeout],
+  ])("explains a recording failure %s and keeps Retry available", async (failureCode, message) => {
+    vi.mocked(recordingJobs.listRecordingJobs).mockResolvedValue(history({
+      ...job(RecordingJobStatus.FAILED),
+      checkpointed: true,
+      failureCode,
+    }));
+    renderWithProviders(<FileTry onTrace={() => {}} />);
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(screen.getByRole("button", { name: jobsCopy.retry })).toBeEnabled();
+  });
+
+  it("explains how to submit a recording that requires a seekable source", async () => {
+    vi.mocked(recordingJobs.listRecordingJobs).mockResolvedValue(history({
+      ...job(RecordingJobStatus.FAILED),
+      checkpointed: true,
+      failureCode: "recording_source_requires_seek",
+    }));
+    renderWithProviders(<FileTry onTrace={() => {}} />);
+    expect(await screen.findByText(jobsCopy.sourceRequiresSeek)).toBeVisible();
+    expect(screen.queryByRole("button", { name: jobsCopy.retry })).not.toBeInTheDocument();
   });
 
   it("keeps a checkpointed result partial until the job actually completes", async () => {

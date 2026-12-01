@@ -21,23 +21,24 @@ import (
 const modelMemoryPolicy = "model-memory-v1"
 
 type modelMemoryObservation struct {
-	EngineID          string
-	ModelID           string
-	Strategy          string
-	Runtime           string
-	RuntimeModelID    string
-	ArtifactResource  string
-	ArtifactName      string
-	ArtifactSHA256    string
-	RuntimeSHA256     string
-	OS                string
-	Arch              string
-	MemoryBudgetBytes int64
-	PeakMemoryBytes   int64
-	PeakMemorySource  string
-	InferencePassed   bool
-	MeasurementValid  bool
-	ObservedAt        time.Time
+	EngineID           string
+	ModelID            string
+	Strategy           string
+	Runtime            string
+	RuntimeModelID     string
+	ArtifactResource   string
+	ArtifactName       string
+	ArtifactSHA256     string
+	RuntimeSHA256      string
+	RuntimeComposition string
+	OS                 string
+	Arch               string
+	MemoryBudgetBytes  int64
+	PeakMemoryBytes    int64
+	PeakMemorySource   string
+	InferencePassed    bool
+	MeasurementValid   bool
+	ObservedAt         time.Time
 }
 
 type modelMemoryProviderCell struct {
@@ -48,12 +49,13 @@ type modelMemoryProviderCell struct {
 }
 
 type modelMemoryModelIdentity struct {
-	Runtime          string `json:"runtime"`
-	RuntimeModelID   string `json:"runtime_model_id"`
-	ArtifactResource string `json:"artifact_resource"`
-	ArtifactName     string `json:"artifact_name"`
-	ArtifactSHA256   string `json:"artifact_sha256"`
-	RuntimeSHA256    string `json:"runtime_sha256"`
+	Runtime            string `json:"runtime"`
+	RuntimeModelID     string `json:"runtime_model_id"`
+	ArtifactResource   string `json:"artifact_resource"`
+	ArtifactName       string `json:"artifact_name"`
+	ArtifactSHA256     string `json:"artifact_sha256"`
+	RuntimeSHA256      string `json:"runtime_sha256"`
+	RuntimeComposition string `json:"runtime_composition_sha256,omitempty"`
 }
 
 type modelMemoryExecution struct {
@@ -89,6 +91,7 @@ func buildModelMemoryEvidence(observation modelMemoryObservation) (*experimentv1
 		strings.TrimSpace(observation.Runtime) == "" || strings.TrimSpace(observation.RuntimeModelID) == "" ||
 		strings.TrimSpace(observation.ArtifactResource) == "" || strings.TrimSpace(observation.ArtifactName) == "" ||
 		!validSHA256(observation.ArtifactSHA256) || !validSHA256(observation.RuntimeSHA256) ||
+		(observation.RuntimeComposition != "" && !validSHA256(observation.RuntimeComposition)) ||
 		strings.TrimSpace(observation.OS) == "" || strings.TrimSpace(observation.Arch) == "" || observation.ObservedAt.IsZero() ||
 		observation.MemoryBudgetBytes <= 0 || observation.PeakMemoryBytes <= 0 || observation.PeakMemorySource != "cgroup-v2-memory.peak" {
 		return nil, fmt.Errorf("model memory receipt is missing a valid identity, digest, profile, budget, or measured peak")
@@ -104,7 +107,7 @@ func buildModelMemoryEvidence(observation modelMemoryObservation) (*experimentv1
 		Model: modelMemoryModelIdentity{
 			Runtime: observation.Runtime, RuntimeModelID: observation.RuntimeModelID,
 			ArtifactResource: observation.ArtifactResource, ArtifactName: observation.ArtifactName,
-			ArtifactSHA256: observation.ArtifactSHA256, RuntimeSHA256: observation.RuntimeSHA256,
+			ArtifactSHA256: observation.ArtifactSHA256, RuntimeSHA256: observation.RuntimeSHA256, RuntimeComposition: observation.RuntimeComposition,
 		},
 		Execution: modelMemoryExecution{
 			Lane: "cpu", OS: observation.OS, Arch: observation.Arch, Accelerator: "none",
@@ -166,29 +169,35 @@ func minRAMBudgetBytes(minRAMGiB float64) (int64, error) {
 }
 
 func parseCgroupV2MemoryPeak(output, marker string) (int64, error) {
-	if strings.TrimSpace(marker) == "" || !strings.HasSuffix(marker, "=") {
-		return 0, fmt.Errorf("memory peak marker must end with '='")
+	raw, err := readMemoryOutputMarker(output, marker)
+	if err != nil {
+		return 0, err
 	}
-	var value int64
+	value, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || value <= 0 {
+		return 0, fmt.Errorf("memory peak value is not a positive int64")
+	}
+	return value, nil
+}
+
+func readMemoryOutputMarker(output, marker string) (string, error) {
+	if strings.TrimSpace(marker) == "" || !strings.HasSuffix(marker, "=") {
+		return "", fmt.Errorf("measurement marker must end with '='")
+	}
+	var value string
 	found := false
 	for _, line := range strings.Split(output, "\n") {
-		line = strings.TrimSpace(line)
-		if !strings.HasPrefix(line, marker) {
+		raw, ok := strings.CutPrefix(strings.TrimSpace(line), marker)
+		if !ok {
 			continue
 		}
 		if found {
-			return 0, fmt.Errorf("memory peak marker occurred more than once")
+			return "", fmt.Errorf("measurement marker %q occurred more than once", marker)
 		}
-		found = true
-		raw := strings.TrimSpace(strings.TrimPrefix(line, marker))
-		parsed, err := strconv.ParseInt(raw, 10, 64)
-		if err != nil || parsed <= 0 {
-			return 0, fmt.Errorf("memory peak value is not a positive int64")
-		}
-		value = parsed
+		value, found = strings.TrimSpace(raw), true
 	}
 	if !found {
-		return 0, fmt.Errorf("memory peak marker %q is missing", marker)
+		return "", fmt.Errorf("measurement marker %q is missing", marker)
 	}
 	return value, nil
 }
@@ -208,13 +217,14 @@ func recordHostMemoryEvidence(
 		result                            map[string]any
 	}{
 		{"D1 CPU Whisper", "whisper-small", "whisper-local", "cpu_batch", d1CPU},
-		{"D2 CPU Sherpa", "sherpa-zipformer-en-2023-06-26", "sherpa-streaming", "cpu_streaming", d2},
+		{"D2 CPU Sherpa", d2SherpaModelID, "sherpa-streaming", "cpu_streaming", d2},
 	}
 	recorded := make(map[string]any, len(profiles))
 	for _, profile := range profiles {
 		model := models[profile.modelID]
 		if model == nil {
-			return nil, fmt.Errorf("canonical model %q is missing from the model registry response", profile.modelID)
+			recorded[profile.modelID] = map[string]any{"state": "unavailable", "reason": "measured model is missing from the model registry"}
+			continue
 		}
 		observation, available, reason := memoryObservationFromRun(profile.engineID, profile.strategy, model, profile.result)
 		if !available {
@@ -234,8 +244,11 @@ func recordHostMemoryEvidence(
 			return nil, fmt.Errorf("persist %s memory receipt returned no stored evidence", profile.name)
 		}
 		stored := resp.Msg.GetEvidence()
+		machineSHA256 := sha256.Sum256([]byte(stored.GetMachineJson()))
 		recorded[profile.modelID] = map[string]any{
 			"state": "recorded", "receipt_id": stored.GetId(), "passed": stored.GetPassed(),
+			"promotion_review": "required", "machine_sha256": hex.EncodeToString(machineSHA256[:]),
+			"artifact_ref": stored.GetArtifactRef(), "observed_at": stored.GetObservedAt().AsTime().UTC().Format(time.RFC3339Nano),
 			"peak_memory_bytes": observation.PeakMemoryBytes, "memory_budget_bytes": observation.MemoryBudgetBytes,
 		}
 	}
@@ -248,6 +261,13 @@ func memoryObservationFromRun(engineID, strategy string, model *modelsv1.ModelRe
 	}
 	if model.GetCapability() != "stt" || !modelDeclaresEngine(model, engineID) {
 		return modelMemoryObservation{}, false, "canonical model does not declare the observed STT engine"
+	}
+	if memoryString(result["model_id"]) != model.GetId() {
+		return modelMemoryObservation{}, false, "measured model does not match the canonical model"
+	}
+	composition := memoryString(result["runtime_composition_sha256"])
+	if model.GetId() == d2SherpaModelID && !validSHA256(composition) {
+		return modelMemoryObservation{}, false, "runner did not prove the native INT8 runtime composition"
 	}
 	if result["peak_memory_measured"] != true {
 		if reason, ok := result["memory_measurement_error"].(string); ok && reason != "" {
@@ -304,7 +324,7 @@ func memoryObservationFromRun(engineID, strategy string, model *modelsv1.ModelRe
 		EngineID: engineID, ModelID: model.GetId(), Strategy: strategy,
 		Runtime: model.GetRuntime(), RuntimeModelID: runtimeModelID,
 		ArtifactResource: model.GetArtifactResource(), ArtifactName: model.GetArtifactName(),
-		ArtifactSHA256: artifactHash, RuntimeSHA256: runtimeHash,
+		ArtifactSHA256: artifactHash, RuntimeSHA256: runtimeHash, RuntimeComposition: composition,
 		OS: memoryString(profile["os"]), Arch: memoryString(profile["arch"]),
 		MemoryBudgetBytes: budget, PeakMemoryBytes: peak, PeakMemorySource: "cgroup-v2-memory.peak",
 		InferencePassed: true, MeasurementValid: true,
@@ -337,25 +357,30 @@ func memoryArtifactHashes(modelID string, artifacts map[string]string) (map[stri
 			if name == "ggml-small.bin" {
 				modelHashes[name] = digest
 			}
-		case "sherpa-zipformer-en-2023-06-26":
+		case d2SherpaModelID:
+			if name == "model.int8.onnx" {
+				modelHashes[name] = digest
+			}
 			for _, modelFile := range d2SherpaInt8ModelFiles {
 				if name == modelFile {
 					modelHashes[name] = digest
 				}
 			}
 		}
-		if strings.Contains(name, "sherpa-onnx") || strings.Contains(name, "onnxruntime") {
+		if name == "sherpa-d2.test" || name == "libsherpa-onnx-c-api.so" || name == "libonnxruntime.so" {
 			runtimeHashes[name] = digest
 		}
 	}
-	if modelID == "whisper-small" {
+	if modelID == "whisper-small" || modelID == d2SherpaModelID {
 		imageDigest := digestFromPinnedImage(whisperCppImage)
 		if !validSHA256(imageDigest) {
 			return nil, nil, fmt.Errorf("pinned whisper.cpp image digest is invalid")
 		}
 		runtimeHashes["container-image"] = imageDigest
 	}
-	if len(modelHashes) == 0 || len(runtimeHashes) == 0 {
+	if (modelID == "whisper-small" && (len(modelHashes) != 1 || len(runtimeHashes) != 1)) ||
+		(modelID == d2SherpaModelID && (len(modelHashes) != len(d2SherpaInt8ModelFiles)+1 || len(runtimeHashes) != 4)) ||
+		len(modelHashes) == 0 || len(runtimeHashes) == 0 {
 		return nil, nil, fmt.Errorf("runner did not provide complete model/runtime artifact hashes")
 	}
 	return modelHashes, runtimeHashes, nil

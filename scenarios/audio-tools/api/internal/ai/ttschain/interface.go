@@ -33,11 +33,6 @@ type Request struct {
 	OperationID  string
 
 	Model string
-
-	// Optional cache control. EventID + Version snapshot the synthesized audio
-	// into the event-index alongside the content-addressable store.
-	EventID string
-	Version string
 }
 
 type Result struct {
@@ -89,7 +84,11 @@ type AudioFrame struct {
 	VoiceUsed   string
 	Latency     time.Duration
 	ContentHash string
-	Err         error // populated when IsFinal=true and the stream errored.
+	// CompleteAudio marks the buffered path where the final frame contains
+	// the entire playable response and can be saved as one event snapshot.
+	CompleteAudio bool
+	CacheBackend  string
+	Err           error // populated when IsFinal=true and the stream errored.
 }
 
 var (

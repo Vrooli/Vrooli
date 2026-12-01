@@ -9,6 +9,30 @@ import re
 import time
 
 
+def spoken_copy(text, pronunciations):
+    if not isinstance(pronunciations, dict) or any(
+        not isinstance(term, str) or not isinstance(sound, str)
+        or not term or term != term.strip() or not sound or sound != sound.strip()
+        for term, sound in pronunciations.items()
+    ):
+        raise ValueError("Pronunciations require exact terms and nonempty spoken spellings")
+    if not pronunciations:
+        return text
+    terms = sorted(pronunciations, key=len, reverse=True)
+    pattern = re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, terms)) + r")(?!\w)")
+    used = set()
+
+    def replace(match):
+        term = match.group()
+        used.add(term)
+        return pronunciations[term]
+
+    spoken = pattern.sub(replace, text)
+    if unused := pronunciations.keys() - used:
+        raise ValueError(f"Pronunciation terms are absent from the approved line: {', '.join(sorted(unused))}")
+    return spoken
+
+
 def render(recipe, checkpoint, output, device, threads, decoder_device=None):
     import numpy as np
     import soundfile as sf
@@ -25,6 +49,7 @@ def render(recipe, checkpoint, output, device, threads, decoder_device=None):
     speakers = [item.get("speaker", recipe.get("speaker")) for item in lines]
     if any(not isinstance(speaker, str) or not speaker.strip() for speaker in speakers):
         raise ValueError("Supply a stock speaker for each line or a default speaker for the recipe")
+    spoken_lines = [spoken_copy(line["text"], line.get("pronunciations", {})) for line in lines]
 
     torch.set_num_threads(threads)
     seed = recipe.get("seed", 11)
@@ -42,13 +67,13 @@ def render(recipe, checkpoint, output, device, threads, decoder_device=None):
     tracks = []
     rate = None
     cursor = 0
-    for item, speaker in zip(lines, speakers, strict=True):
+    for item, speaker, spoken in zip(lines, speakers, spoken_lines, strict=True):
         name, text, direction = item["id"], item["text"], item["direction"]
         if "seed" in item:
             torch.manual_seed(item["seed"])
         started = time.monotonic()
         wavs, sample_rate = model.generate_custom_voice(
-            text=text, language="English", speaker=speaker, instruct=direction,
+            text=spoken, language="English", speaker=speaker, instruct=direction,
             max_new_tokens=400, top_p=.9, temperature=.75)
         if rate is not None and sample_rate != rate:
             raise ValueError("Model changed sample rate between lines")
@@ -70,6 +95,9 @@ def render(recipe, checkpoint, output, device, threads, decoder_device=None):
                        sha256=hashlib.sha256(line_file.read_bytes()).hexdigest())
         if "seed" in item:
             segment["seed"] = item["seed"]
+        if item.get("pronunciations"):
+            segment["spoken_text"] = spoken
+            segment["pronunciations"] = item["pronunciations"]
         segments.append(segment)
         cursor = end
         print(f"{name}: {len(wave)/rate:.2f}s in {provider['latency_ms']/1000:.1f}s", flush=True)

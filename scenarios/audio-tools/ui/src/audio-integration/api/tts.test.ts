@@ -71,17 +71,23 @@ function makeFakeClient(fns: FnMap = {}, baseUrl = "http://test"): AudioToolsCli
 // ---------------------------------------------------------------------------
 
 describe("synthesizeTTS", () => {
-  it("returns a Blob with the response audio", async () => {
+  it.each(["audio/mpeg", "audio/wav", "audio/ogg", "audio/flac"])("preserves response bytes and MIME type %s", async (contentType) => {
     const audio = new Uint8Array([1, 2, 3]);
     const synthesize = vi.fn().mockResolvedValue({
       audio,
-      contentType: "audio/mpeg",
+      contentType,
     });
     const api = createTtsApi(makeFakeClient({ synthesize }));
     const blob = await api.synthesizeTTS("hello");
     expect(blob).toBeInstanceOf(Blob);
-    expect(blob.type).toBe("audio/mpeg");
-    expect(blob.size).toBe(3);
+    expect(blob.type).toBe(contentType);
+    const bytes = await new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as ArrayBuffer);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsArrayBuffer(blob);
+    });
+    expect(new Uint8Array(bytes)).toEqual(audio);
   });
 
   it("defaults to audio/mpeg when contentType is absent", async () => {

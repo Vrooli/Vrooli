@@ -69,12 +69,14 @@ type SpeakerClipDeleteResult struct {
 }
 
 type SpeakerResourceInfo struct {
-	Backend      string `json:"backend"`
-	Model        string `json:"model"`
-	Device       string `json:"device"`
-	SampleRate   int    `json:"sample_rate"`
-	Version      string `json:"version"`
-	EmbeddingDim int    `json:"embedding_dim"`
+	Backend                string  `json:"backend"`
+	Model                  string  `json:"model"`
+	Device                 string  `json:"device"`
+	SampleRate             int     `json:"sample_rate"`
+	Version                string  `json:"version"`
+	EmbeddingDim           int     `json:"embedding_dim"`
+	ExtractionModel        string  `json:"extraction_model"`
+	MinVerifyVoicedSeconds float64 `json:"min_verify_voiced_seconds"`
 }
 
 type SpeakerResourceReady struct {

@@ -283,20 +283,22 @@ func (c *Coordinator[Req, Resp]) classifyReason(req Req, err error) string {
 // request: enabled, non-nil, route-true, and currently-available.
 // Exposed so chains can reuse the gate from their bespoke Stream paths.
 func (c *Coordinator[Req, Resp]) Eligible(ctx context.Context, slot Slot, req Req) bool {
-	c.mu.Lock()
-	enabled := c.enabled(slot)
-	c.mu.Unlock()
-	if !enabled {
-		return false
-	}
-	t := c.tier(slot)
-	if t == nil {
+	if !c.Enabled(slot) {
 		return false
 	}
 	if !c.route(slot, req) {
 		return false
 	}
 	return c.available(ctx, slot)
+}
+
+// Enabled reports configuration independently of current backend health.
+// A capability can use this gate before its own on-demand startup.
+func (c *Coordinator[Req, Resp]) Enabled(slot Slot) bool {
+	c.mu.Lock()
+	enabled := c.enabled(slot)
+	c.mu.Unlock()
+	return enabled && c.tier(slot) != nil
 }
 
 // Reconfigure swaps runtime toggles + TTLs; invalidates availability caches.

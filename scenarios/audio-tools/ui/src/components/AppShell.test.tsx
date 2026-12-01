@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import { cleanup, screen, act, fireEvent } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { useEffect } from "react";
+import { MemoryRouter, Route, Routes, useOutletContext } from "react-router-dom";
 
 import { renderWithProviders } from "../test-utils";
 import { strings } from "../consts/strings";
-import { AppShell } from "./AppShell";
+import { AppShell, type AppNavigationGuard } from "./AppShell";
 import { PreferencesProvider } from "../hooks/usePreferences";
 
 vi.mock("../api/health", () => ({
@@ -54,6 +55,40 @@ function renderShell(initialPath = "/") {
 }
 
 describe("AppShell", () => {
+  it("keeps a guarded page mounted while it saves and permits an explicit retry", async () => {
+    const block = vi.fn().mockReturnValueOnce(true).mockReturnValue(false);
+    function RecordingPage() {
+      const guard = useOutletContext<AppNavigationGuard>();
+      useEffect(() => guard.registerBeforePageChange(block), [guard]);
+      return <p>Recording page</p>;
+    }
+    renderWithProviders(
+      <MemoryRouter future={routerFuture}>
+        <PreferencesProvider>
+          <Routes>
+            <Route element={<AppShell />}>
+              <Route index element={<RecordingPage />} />
+              <Route path="diagnostics" element={<p>Destination page</p>} />
+            </Route>
+          </Routes>
+        </PreferencesProvider>
+      </MemoryRouter>,
+      { withoutRouter: true },
+    );
+    const choose = (name: string) => {
+      fireEvent.click(screen.getByTestId("audio-tools-app-shell-menu"));
+      fireEvent.click(screen.getByRole("link", { name }));
+    };
+    choose(strings.nav.overview);
+    expect(block).not.toHaveBeenCalled();
+    choose(strings.nav.diagnostics);
+    expect(screen.getByText("Recording page")).toBeInTheDocument();
+    expect(block).toHaveBeenCalledOnce();
+
+    choose(strings.nav.diagnostics);
+    expect(await screen.findByText("Destination page")).toBeInTheDocument();
+  });
+
   it("renders the main content area", () => {
     renderShell();
     expect(screen.getByRole("main", { name: strings.shell.mainContent })).toBeInTheDocument();

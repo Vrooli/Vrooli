@@ -8,7 +8,12 @@
 |---|---|---|
 | `audio-tools status` | Health probe (provided by cli-core's StandardScenarioApp) | `GET /health` |
 | `audio-tools stt transcribe --file PATH [--language EN] [--format FMT]` | Transcribe an audio file | `STTService.Transcribe` |
-| `audio-tools stt transcribe-stream --file PATH [--language EN] [--chunk-bytes N]` | Stream-transcribe a file (one event per line) | `STTService.TranscribeStream` |
+| `audio-tools stt transcribe-stream --file PATH [--language EN] [--format pcm_s16le] [--chunk-bytes N]` | Stream-transcribe a file (one event per line) | `STTService.TranscribeStream` |
+| `audio-tools stt recording-submit --file PATH --request-key UUID [--format FMT] [--language EN] [--model ID]` | Save a private audio file for local background transcription | `RecordingJobsService.SubmitRecordingJob`, with `RecordingUploadsService` for large files |
+| `audio-tools stt recording-get ID` | Read status, saved progress, or the final transcript | `RecordingJobsService.GetRecordingJob` |
+| `audio-tools stt recording-list` | List jobs for the authenticated account | `RecordingJobsService.ListRecordingJobs` |
+| `audio-tools stt recording-cancel ID` | Cancel an active job | `RecordingJobsService.CancelRecordingJob` |
+| `audio-tools stt recording-retry ID` | Retry a failed job while its source is available | `RecordingJobsService.RetryRecordingJob` |
 | `audio-tools stt stream-config` | Show the resolved streaming STT levers | `STTService.GetStreamConfig` |
 | `audio-tools stt stream-config-set [--streaming-mode auto\|off] [--strategy-preference …] [--vad-silence-ms N] [--overlap-window-ms N] [--overlap-commit-runs N] [--overlap-max-stall-rejects N]` | Mutate streaming STT levers (incl. the overlap stall-fallback; `0` disables it) | `STTService.UpdateStreamConfig` |
 | `audio-tools corpus list [--tag SUBSTR] [--limit N]` | List speech-eval corpus clips (newest first) | `CorpusService.ListClips` |
@@ -45,19 +50,43 @@
 
 Output defaults to human-readable rendering; pass `--json` for machine output (Connect-RPC wire shape).
 
+One-shot transcription reports the speaker-extraction outcome when extraction
+is enabled. The transcript can use separated speech or the original speaker
+mix. A speaker-policy rejection returns a withheld transcript. JSON clients
+can read `policy_details.speaker_extraction_disposition` for `separated`,
+`original`, or `rejected`. Verification-only results and older servers may
+omit the field.
+
 `audio-tools stt transcribe-stream` uses Connect gRPC over HTTP/2. Against
 the local scenario API it uses h2c, matching the production handler wrapper,
-so the command can stream against the default cleartext development URL.
+so the command can stream against the default cleartext development URL. It
+sends 16 kHz mono signed 16-bit PCM so durable acknowledgement and terminal
+sample counts describe the audio waveform. It extracts canonical WAV data
+locally and uses Audio Tools Transcode for other encoded inputs. Raw
+`.pcm` and `.s16le` files must already have that geometry. Use
+`--format pcm_s16le` for raw input with another filename. Odd
+`--chunk-bytes` values round down to a complete two-byte sample, with a
+minimum of two bytes.
+
+For files over 10 MiB and up to 256 MiB, `recording-submit` transfers
+verified chunks and uses checkpointed local Whisper. If a transfer or
+submission is interrupted, run the same command with the same file,
+options, and request UUID. Checkpointed jobs save progress at pauses and
+keep the saved prefix when no suitable pause occurs before the segment
+limit. Checkpointed transcription accepts WAV, streaming-optimized M4A
+or MP4, and supported single-track AAC or ALAC M4A with its index at the
+end. If a job reports that its recording needs seeking, resubmit it as
+WAV or as M4A optimized for streaming. Read the transcript payload with
+`recording-get ID --json`.
 
 The former synchronous eval command was retired on 2026-07-01. Use
 `audio-tools experiment start` plus `experiment wait`, `experiment report`,
 and `experiment compare` for all STT evaluation runs.
 
-The scenario CLI is a thin Go wrapper over the API. Every command
-calls a single API endpoint and renders the result; there is no
-business logic in the CLI. If a command needs to make a decision the
-API doesn't expose, the correct fix is to add the API endpoint —
-**not** to compute it locally.
+The scenario CLI wraps the Go API clients and renders their results.
+Staged recording submission hashes the file locally and transfers it
+through the upload API before submitting the job. The API owns upload
+state, authorization, and transcription policy.
 
 The CLI binary is built from `cli/`, installed by `make setup` to
 `~/.vrooli/bin/audio-tools`, and rebuilt automatically when its

@@ -19,11 +19,16 @@ const PROTO_READ_OPTIONS = { ignoreUnknownFields: true } as const;
 // We construct the transport directly here (instead of using the shared
 // createScenarioConnectTransport helper) because that helper does not yet
 // expose an interceptors hook; the rest of the configuration is identical.
-export const transport = createConnectTransport({
-  baseUrl: API_BASE,
-  interceptors: [createFallbackInterceptor()],
-});
+function makeTransport(useBinaryFormat: boolean) {
+  return createConnectTransport({
+    baseUrl: API_BASE,
+    interceptors: [createFallbackInterceptor()],
+    useBinaryFormat,
+  });
+}
 
+export const transport = makeTransport(false);
+export const mediaTransport = makeTransport(true);
 
 /**
  * Typed error thrown when the API returns a non-2xx response. The

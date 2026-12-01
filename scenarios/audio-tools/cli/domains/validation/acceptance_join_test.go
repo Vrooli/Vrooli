@@ -249,14 +249,32 @@ func TestCompositeRequiredRowsMatchCurrentSetpointInventory(t *testing.T) {
 	for _, row := range wantRows {
 		claims[row] = map[string]any{"in_band": true, "negative_controls_passed": true}
 	}
-	machine, err := json.Marshal(map[string]any{
+	envelope := map[string]any{
 		"target_revision": "portable-voice-v2", "method": "audio-tools-acceptance-v2", "cohort": "voice-pilot-en-v1",
 		"build": "complete", "device_profile": "D1", "policy_revision": "policy-v1", "corpus_revision": "voice-pilot-en-v1",
 		"acceptance": claims,
 		"details":    completeHostMatrixDetails(false),
-	})
+	}
+	machine, err := json.Marshal(envelope)
 	require.NoError(t, err)
 	items := []*experimentv1.QualificationEvidence{{Passed: true, ArtifactRef: "complete", MachineJson: string(machine), ObservedAt: timestamppb.New(now)}}
+	selected, missing = selectCompositeSources(items, now)
+	require.NotContains(t, selected, "corpus-quality")
+	require.Equal(t, []string{"corpus-quality"}, missing)
+
+	envelope["acceptance"] = map[string]any{"corpus-quality": claims["corpus-quality"]}
+	envelope["quality_measurement"] = map[string]any{
+		"schema_version": "corpus-quality-subgroups-v2", "passed": true,
+		"corpus":        map[string]any{"eligible": true, "revision": "voice-pilot-en-v1"},
+		"provider_cell": map[string]any{"engine_id": "sherpa", "model_id": "zipformer", "strategy": "streaming", "capability": "stt", "policy_profile": "held-out"},
+	}
+	quality, err := json.Marshal(envelope)
+	require.NoError(t, err)
+	items = append(items, &experimentv1.QualificationEvidence{
+		Passed: true, ArtifactRef: "quality", MachineJson: string(quality), ObservedAt: timestamppb.New(now),
+		Kind:     experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_CORPUS_QUALITY,
+		EngineId: "sherpa", ModelId: "zipformer", Strategy: "streaming", PolicyProfile: "held-out",
+	})
 	selected, missing = selectCompositeSources(items, now)
 	require.ElementsMatch(t, wantRows, keys(selected))
 	require.Empty(t, missing)
@@ -302,7 +320,7 @@ func TestSelectCompositeSourcesDoesNotRefreshExpiredSourceThroughComposite(t *te
 	require.NoError(t, err)
 	composite := &experimentv1.QualificationEvidence{
 		EngineId: "acceptance-join", Strategy: "composite",
-		Kind: experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_ACCEPTANCE_COMPOSITE,
+		Kind:   experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_ACCEPTANCE_COMPOSITE,
 		Passed: true, ArtifactRef: "compiled-run", MachineJson: string(machine), ObservedAt: timestamppb.New(now),
 	}
 	selected, missing := selectCompositeSources([]*experimentv1.QualificationEvidence{composite}, now.Add(2*time.Minute))

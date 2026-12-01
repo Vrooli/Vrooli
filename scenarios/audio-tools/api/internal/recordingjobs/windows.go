@@ -13,6 +13,7 @@ var (
 	ErrNoQuietBoundary = errors.New("no quiet checkpoint boundary before the segment limit")
 	ErrRecordingLength = errors.New("recording exceeds the two-hour decoded limit")
 	ErrInvalidPCM      = errors.New("decoded recording ends inside a PCM sample")
+	ErrEmptyRecording  = errors.New("recording decoded to no audio samples")
 )
 
 const (
@@ -32,7 +33,14 @@ type Window struct {
 // Windows are borrowed until visit returns. A running worker retains only a
 // segment, a limited decode queue, and its encrypted transcript checkpoint.
 func DecodeWindows(ctx context.Context, engine *audioformat.Engine, codec audioformat.Codec, source io.Reader, visit func(Window) error) error {
-	decoder, err := engine.NewStreamDecoder(ctx, codec)
+	if !codec.IsCanonicalPCM() {
+		var err error
+		source, err = audioformat.PreparePCMDecodeSource(source, nil, 0)
+		if err != nil {
+			return err
+		}
+	}
+	decoder, err := engine.NewRecordingStreamDecoder(ctx, codec)
 	if err != nil {
 		return err
 	}
@@ -79,6 +87,9 @@ func DecodeWindows(ctx context.Context, engine *audioformat.Engine, codec audiof
 				}
 				if len(buffer) > 0 {
 					return produce(len(buffer) / sampleBytes)
+				}
+				if cursor == 0 {
+					return ErrEmptyRecording
 				}
 				return nil
 			}

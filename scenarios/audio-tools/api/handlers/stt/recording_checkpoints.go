@@ -16,6 +16,9 @@ import (
 	"github.com/google/uuid"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
+	"golang.org/x/text/unicode/norm"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -27,10 +30,11 @@ var (
 )
 
 func (h *connectHandler) transcribeCheckpointedRecording(ctx context.Context, work recordingjobs.Work, input *sttv1.TranscribeRequest) ([]byte, string) {
-	return h.transcribeCheckpointedSource(ctx, work, input, bytes.NewReader(input.GetAudio()))
+	source := bytes.NewReader(input.GetAudio())
+	return h.transcribeCheckpointedSource(ctx, work, input, source, source, source.Size())
 }
 
-func (h *connectHandler) transcribeCheckpointedSource(ctx context.Context, work recordingjobs.Work, input *sttv1.TranscribeRequest, source io.Reader) ([]byte, string) {
+func (h *connectHandler) transcribeCheckpointedSource(ctx context.Context, work recordingjobs.Work, input *sttv1.TranscribeRequest, source io.Reader, indexed io.ReaderAt, size int64) ([]byte, string) {
 	var output sttv1.TranscribeResponse
 	cursor := work.Checkpoint.Samples
 	if cursor > 0 && (len(work.Checkpoint.Result) == 0 || proto.Unmarshal(work.Checkpoint.Result, &output) != nil) {
@@ -41,6 +45,13 @@ func (h *connectHandler) transcribeCheckpointedSource(ctx context.Context, work 
 		engine = audioformat.New()
 	}
 	codec, _ := audioformat.FromProto(input.GetFormat())
+	if !codec.IsCanonicalPCM() {
+		prepared, err := audioformat.PreparePCMDecodeSource(source, indexed, size)
+		if err != nil {
+			return nil, checkpointFailure(err)
+		}
+		source = prepared
+	}
 	var decoded int64
 	err := recordingjobs.DecodeWindows(ctx, engine, codec, source, func(window recordingjobs.Window) error {
 		decoded = window.EndSample
@@ -56,7 +67,7 @@ func (h *connectHandler) transcribeCheckpointedSource(ctx context.Context, work 
 			Language: input.Language, InitialPrompt: input.InitialPrompt, SkipSpeakerVerification: input.SkipSpeakerVerification,
 		}, work.ModelID, operationID)
 		if err != nil {
-			return errCheckpointSTT
+			return errors.Join(errCheckpointSTT, err)
 		}
 		if err := mergeRecordingWindow(&output, part, window); err != nil {
 			return err
@@ -72,20 +83,7 @@ func (h *connectHandler) transcribeCheckpointedSource(ctx context.Context, work 
 		return nil
 	})
 	if err != nil {
-		switch err {
-		case recordingjobs.ErrNoQuietBoundary:
-			return nil, "checkpoint_boundary_unavailable"
-		case recordingjobs.ErrRecordingLength:
-			return nil, "recording_too_long"
-		case errCheckpointSource, errCheckpointTimes:
-			return nil, "invalid_transcript_checkpoint"
-		case errCheckpointWrite:
-			return nil, "checkpoint_save_failed"
-		case errCheckpointSTT:
-			return nil, "local_transcription_failed"
-		default:
-			return nil, "invalid_recording"
-		}
+		return nil, checkpointFailure(err)
 	}
 	if decoded == 0 || decoded != cursor {
 		return nil, "invalid_transcript_checkpoint"
@@ -95,6 +93,26 @@ func (h *connectHandler) transcribeCheckpointedSource(ctx context.Context, work 
 		return nil, "invalid_transcript"
 	}
 	return result, ""
+}
+
+func checkpointFailure(err error) string {
+	if errors.Is(err, errCheckpointSTT) {
+		return recordingTranscriptionFailure(err)
+	}
+	switch err {
+	case recordingjobs.ErrNoQuietBoundary:
+		return "checkpoint_boundary_unavailable"
+	case recordingjobs.ErrRecordingLength:
+		return "recording_too_long"
+	case audioformat.ErrSourceRequiresSeek:
+		return "recording_source_requires_seek"
+	case errCheckpointSource, errCheckpointTimes:
+		return "invalid_transcript_checkpoint"
+	case errCheckpointWrite:
+		return "checkpoint_save_failed"
+	default:
+		return "invalid_recording"
+	}
 }
 
 func mergeRecordingWindow(out, part *sttv1.TranscribeResponse, window recordingjobs.Window) error {
@@ -109,14 +127,26 @@ func mergeRecordingWindow(out, part *sttv1.TranscribeResponse, window recordingj
 	if out.GetPolicyDetails()["recording_word_timing"] != "unavailable" {
 		times, ok := recordingWindowTimes(part, float64(window.StartSample)/rate, float64(window.EndSample-window.StartSample)/rate)
 		if ok {
+			if len(out.WordTimestamps) != 0 {
+				// Keep the window boundary with the timed text. The caption
+				// renderer distinguishes this from provider subword spacing.
+				for _, word := range times {
+					if checkpointLexemes(word.Word) != "" {
+						word.Word = "\n" + word.Word
+						break
+					}
+				}
+			}
 			out.WordTimestamps = append(out.WordTimestamps, times...)
 		} else {
 			// The source position is independent of the provider's word timing.
 			// Retain its transcript and suppress captions for the incomplete clock.
 			out.WordTimestamps = nil
-			out.PolicyDetails = map[string]string{"recording_word_timing": "unavailable"}
+			setRecordingPolicyDetail(out, "recording_word_timing", "unavailable")
 		}
 	}
+	mergeRecordingSpeakerDisposition(out, part, window.StartSample > 0)
+	mergeRecordingWhisperIdentity(out, part, window)
 	if out.GetDetectedLanguage() == "" {
 		out.DetectedLanguage = part.GetDetectedLanguage()
 	}
@@ -134,6 +164,34 @@ func mergeRecordingWindow(out, part *sttv1.TranscribeResponse, window recordingj
 	out.DurationSeconds = float64(window.EndSample) / rate
 	out.LatencyMs += part.GetLatencyMs()
 	return nil
+}
+
+func setRecordingPolicyDetail(out *sttv1.TranscribeResponse, key, value string) {
+	if out.PolicyDetails == nil {
+		out.PolicyDetails = make(map[string]string)
+	}
+	out.PolicyDetails[key] = value
+}
+
+func mergeRecordingSpeakerDisposition(out, part *sttv1.TranscribeResponse, hasPrefix bool) {
+	next := part.GetPolicyDetails()[speakerExtractionDispositionKey]
+	if !hasPrefix {
+		if next != "" {
+			setRecordingPolicyDetail(out, speakerExtractionDispositionKey, next)
+		}
+		return
+	}
+	previous := out.GetPolicyDetails()[speakerExtractionDispositionKey]
+	switch {
+	case previous == next:
+		return
+	case previous == "" || next == "" || previous == "incomplete":
+		// A prefix written by an older worker and a window with extraction
+		// disabled both lack a per-window result. Avoid claiming full coverage.
+		setRecordingPolicyDetail(out, speakerExtractionDispositionKey, "incomplete")
+	default:
+		setRecordingPolicyDetail(out, speakerExtractionDispositionKey, "mixed")
+	}
 }
 
 func recordingWindowTimes(part *sttv1.TranscribeResponse, start, duration float64) ([]*sttv1.WordTimestamp, bool) {
@@ -156,9 +214,11 @@ func recordingWindowTimes(part *sttv1.TranscribeResponse, start, duration float6
 }
 
 func checkpointLexemes(text string) string {
+	// Match the caption export's NFKC, lowercase and L/M/N policy.
+	text = cases.Lower(language.Und).String(norm.NFKC.String(text))
 	return strings.Map(func(char rune) rune {
-		if unicode.IsLetter(char) || unicode.IsNumber(char) {
-			return unicode.ToLower(char)
+		if unicode.IsLetter(char) || unicode.IsMark(char) || unicode.IsNumber(char) {
+			return char
 		}
 		return -1
 	}, text)

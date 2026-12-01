@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"sync"
 	"time"
 
 	"audio-tools/internal/byokstore"
@@ -26,9 +27,15 @@ const (
 	receiptColumns = "id, total_bytes, total_bytes, next_sequence, sha256, expires_at_ms, 1, 1"
 )
 
+type chunkCodec interface {
+	SealWithAAD(plaintext, associatedData []byte) ([]byte, error)
+	OpenWithAAD(ciphertext, associatedData []byte) ([]byte, error)
+}
+
 type SQLite struct {
-	db    *database.RoutedDB
-	codec *byokstore.Encryptor
+	db             *database.RoutedDB
+	codec          chunkCodec
+	sealVerifySlot chan struct{}
 }
 
 func NewSQLite(db *database.RoutedDB, localRootKey []byte) (*SQLite, error) {
@@ -41,7 +48,7 @@ func NewSQLite(db *database.RoutedDB, localRootKey []byte) (*SQLite, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &SQLite{db: db, codec: codec}, nil
+	return &SQLite{db: db, codec: codec, sealVerifySlot: make(chan struct{}, 1)}, nil
 }
 
 func (r *SQLite) begin(ctx context.Context, owner, key string, total int64, digest []byte, now time.Time) (Metadata, error) {
@@ -140,28 +147,77 @@ func (r *SQLite) appendChunk(ctx context.Context, owner, id string, seq int32, d
 	return commitUpload(tx, meta, err)
 }
 
-func (r *SQLite) seal(ctx context.Context, owner, id string, now time.Time) (Metadata, error) {
-	tx, meta, err := r.lock(ctx, owner, id, now)
-	if err != nil {
-		return Metadata{}, err
-	}
-	defer tx.Rollback()
-	if meta.Sealed {
-		return commitUpload(tx, meta, nil)
+func liveUpload(ctx context.Context, query queryRower, owner, id string, now time.Time) (Metadata, error) {
+	return readUpload(query.QueryRowContext(ctx, `SELECT `+uploadColumns+`
+		FROM stt_recording_uploads WHERE owner = ? AND id = ? AND expires_at_ms > ?`, owner, id, now.UnixMilli()))
+}
+
+func (r *SQLite) seal(ctx context.Context, owner, id string, now func() time.Time) (Metadata, error) {
+	meta, err := liveUpload(ctx, r.db, owner, id, now())
+	if err != nil || meta.Sealed {
+		return meta, err
 	}
 	if meta.Received != meta.TotalBytes {
 		return Metadata{}, ErrIncomplete
 	}
+
+	// Keep one scan per repository without making unrelated SQLite writers
+	// queue behind the decrypt and hash work.
+	select {
+	case r.sealVerifySlot <- struct{}{}:
+		defer func() { <-r.sealVerifySlot }()
+	case <-ctx.Done():
+		return Metadata{}, ctx.Err()
+	}
+	meta, err = liveUpload(ctx, r.db, owner, id, now())
+	if err != nil || meta.Sealed {
+		return meta, err
+	}
+	if meta.Received != meta.TotalBytes {
+		return Metadata{}, ErrIncomplete
+	}
+
+	// A complete upload's chunks can only disappear. Transactional append
+	// cannot replace an existing chunk or add bytes after the declared total.
+	// The owner-bound reader gives the connection back after each chunk query.
 	digest := sha256.New()
-	_, err = io.Copy(digest, r.reader(ctx, tx, owner, meta))
-	if err != nil {
+	if _, err := io.Copy(digest, r.reader(ctx, owner, meta)); err != nil {
+		if errors.Is(err, errCorrupt) {
+			_, lookupErr := liveUpload(ctx, r.db, owner, id, now())
+			if errors.Is(lookupErr, ErrNotFound) {
+				return Metadata{}, ErrNotFound
+			}
+		}
 		return Metadata{}, err
 	}
 	if !bytes.Equal(meta.SHA256, digest.Sum(nil)) {
 		return Metadata{}, ErrDigest
 	}
-	meta, err = readUpload(tx.QueryRowContext(ctx, `UPDATE stt_recording_uploads
-		SET sealed = 1, expires_at_ms = ? WHERE id = ? RETURNING `+uploadColumns, now.Add(sealedTTL).UnixMilli(), id))
+	return r.publishSeal(ctx, owner, meta, now)
+}
+
+func (r *SQLite) publishSeal(ctx context.Context, owner string, verified Metadata, now func() time.Time) (Metadata, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Metadata{}, err
+	}
+	defer tx.Rollback()
+	publishedAt := now()
+	// Acquire the writer only for publication. Keep deletion, expiry and
+	// another successful seal authoritative if they won before this update.
+	meta, err := readUpload(tx.QueryRowContext(ctx, `UPDATE stt_recording_uploads
+		SET sealed = 1, expires_at_ms = ?
+		WHERE owner = ? AND id = ? AND sealed = 0 AND expires_at_ms > ?
+		AND total_bytes = ? AND received_bytes = ? AND next_sequence = ? AND sha256 = ?
+		RETURNING `+uploadColumns, publishedAt.Add(sealedTTL).UnixMilli(),
+		owner, verified.ID, publishedAt.UnixMilli(), verified.TotalBytes, verified.Received, verified.NextSequence, verified.SHA256))
+	if errors.Is(err, ErrNotFound) {
+		meta, err = liveUpload(ctx, tx, owner, verified.ID, publishedAt)
+		if err == nil && (!meta.Sealed || meta.Received != verified.Received || meta.NextSequence != verified.NextSequence) {
+			err = ErrConflict
+		}
+		err = matchUpload(meta, verified.TotalBytes, verified.SHA256, err)
+	}
 	return commitUpload(tx, meta, err)
 }
 
@@ -259,77 +315,80 @@ func (r *SQLite) withSealed(ctx context.Context, owner, id string, now time.Time
 	if !meta.Sealed {
 		return ErrUnsealed
 	}
-	return consume(meta, r.reader(ctx, r.db, owner, meta))
+	return consume(meta, r.reader(ctx, owner, meta))
 }
 
 type queryRower interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
-func (r *SQLite) reader(ctx context.Context, query queryRower, owner string, meta Metadata) *chunkReader {
-	return &chunkReader{
-		ctx: ctx, query: query, codec: r.codec, owner: owner, id: meta.ID, remaining: meta.TotalBytes,
+func (r *SQLite) reader(ctx context.Context, owner string, meta Metadata) *io.SectionReader {
+	reader := &chunkReader{
+		ctx: ctx, db: r.db, codec: r.codec, owner: owner, id: meta.ID, size: meta.TotalBytes,
+		sequence: -1,
 	}
+	return io.NewSectionReader(reader, 0, meta.TotalBytes)
 }
 
 type chunkReader struct {
-	ctx       context.Context
-	query     queryRower
-	codec     *byokstore.Encryptor
-	owner     string
-	id        string
-	sequence  int32
-	remaining int64
-	buffer    []byte
-	err       error
+	ctx      context.Context
+	db       *database.RoutedDB
+	codec    chunkCodec
+	owner    string
+	id       string
+	size     int64
+	mu       sync.Mutex
+	sequence int32
+	buffer   []byte
 }
 
-func (r *chunkReader) Read(p []byte) (int, error) {
-	if err := r.ctx.Err(); err != nil {
-		return 0, err
-	}
-	if len(p) == 0 {
-		return 0, nil
-	}
-	if len(r.buffer) == 0 {
-		if r.err == nil {
-			r.err = r.nextChunk()
+func (r *chunkReader) ReadAt(p []byte, offset int64) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	var read int
+	for len(p) != 0 {
+		if err := r.ctx.Err(); err != nil {
+			return read, err
 		}
-		if r.err != nil {
-			return 0, r.err
+		if offset >= r.size {
+			return read, io.EOF
 		}
+		sequence := int32(offset / ChunkBytes)
+		if sequence != r.sequence {
+			if err := r.loadChunk(sequence); err != nil {
+				return read, err
+			}
+		}
+		n := copy(p, r.buffer[offset%ChunkBytes:])
+		p = p[n:]
+		offset += int64(n)
+		read += n
 	}
-	n := copy(p, r.buffer)
-	r.buffer = r.buffer[n:]
-	if len(r.buffer) == 0 {
-		r.buffer = nil
-	}
-	return n, nil
+	return read, nil
 }
 
-func (r *chunkReader) nextChunk() error {
-	if r.remaining == 0 {
-		return io.EOF
-	}
+func (r *chunkReader) loadChunk(sequence int32) error {
+	r.buffer = nil
+	r.sequence = -1
 	var ciphertext []byte
-	err := r.query.QueryRowContext(r.ctx, `SELECT ciphertext FROM stt_recording_upload_chunks
-		WHERE upload_id = ? AND sequence = ?`, r.id, r.sequence).Scan(&ciphertext)
+	err := r.db.QueryRowContext(r.ctx, `SELECT ciphertext FROM stt_recording_upload_chunks
+		WHERE upload_id = ? AND sequence = ?`, r.id, sequence).Scan(&ciphertext)
 	if errors.Is(err, sql.ErrNoRows) {
 		return errCorrupt
 	}
 	if err != nil {
 		return err
 	}
-	data, err := r.codec.OpenWithAAD(ciphertext, binding(r.owner, r.id, r.sequence))
+	data, err := r.codec.OpenWithAAD(ciphertext, binding(r.owner, r.id, sequence))
 	if err != nil {
 		return err
 	}
-	if int64(len(data)) != chunkSize(r.remaining) {
+	if int64(len(data)) != chunkSize(r.size-int64(sequence)*ChunkBytes) {
 		return errCorrupt
 	}
 	r.buffer = data
-	r.remaining -= int64(len(data))
-	r.sequence++
+	r.sequence = sequence
 	return nil
 }
 

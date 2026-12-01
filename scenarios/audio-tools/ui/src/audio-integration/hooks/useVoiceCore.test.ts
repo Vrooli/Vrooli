@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { useScenarioVoiceCore } from "./useVoiceCore";
 import { voiceCoreServices } from "../voiceCoreServices";
 import { computeFinalTimeout } from "./voice/types";
-import { decideAutoStop } from "./voice/autoStopDecision";
+import { decideAutoStop } from "@vrooli/audio-capture-browser";
 import type { ServerVadStateSnapshot } from "@vrooli/audio-capture-browser";
 
 describe("audio-tools shared voice-core adapter", () => {

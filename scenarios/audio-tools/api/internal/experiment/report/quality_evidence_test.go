@@ -12,7 +12,9 @@ import (
 
 	"audio-tools/internal/ai/sttchain"
 	intcorpus "audio-tools/internal/corpus"
+	"audio-tools/internal/corpus/corpustest"
 	inteval "audio-tools/internal/eval"
+	trustfloor "audio-tools/internal/qualification"
 )
 
 func qualityFixtureClips(n int) []intcorpus.Clip {
@@ -30,7 +32,8 @@ func qualityFixtureClips(n int) []intcorpus.Clip {
 			Tags:           []string{"accent_" + []string{"uk", "us", "south_african"}[(i/3)%3]},
 			CorpusRevision: "voice-pilot-en-v1", LicenseReference: "license-1",
 			SpeakerPseudonym: fmt.Sprintf("speaker-%d", i%6), Split: intcorpus.SplitHeldOut,
-			NoiseCondition: condition, SNRDB: snr, ContentSHA256: fmt.Sprintf("hash-%d", i),
+			NoiseCondition: condition, SNRDB: snr,
+			BlobKey: fmt.Sprintf("fixture/clip-%d", i), ContentSHA256: intcorpus.ReferenceDigest(fmt.Sprintf("synthetic audio %d", i)),
 			ReferenceReview: &intcorpus.ReferenceReview{Reviewer: "auditor", Protocol: "listen-v1", ReviewedAt: "2026-06-29T12:00:00Z", ReferenceSHA256: intcorpus.ReferenceDigest(strings.Repeat("one two three four five six seven eight nine ten ", 5))},
 		})
 	}
@@ -64,6 +67,8 @@ func TestQualityEvidenceForReportPassesOnlyCompleteQualifiedCell(t *testing.T) {
 			clips[i].SNRDB += 0.005 // Inside the corpus owner's tolerance, away from exact equality.
 		}
 	}
+	clips[0].AccentGroup, clips[0].Tags = "uk", nil
+	clips = corpustest.ReviewedClips(t, clips)
 	evidence := QualityEvidenceForReport(clips, qualityFixtureReport(clips), "build-1")
 	require.Len(t, evidence, 1)
 	require.True(t, evidence[0].Passed, "%s", evidence[0].MachineJSON)
@@ -74,7 +79,7 @@ func TestQualityEvidenceForReportPassesOnlyCompleteQualifiedCell(t *testing.T) {
 	require.Equal(t, true, claim["in_band"])
 	require.Equal(t, "UNQUALIFIED", machine["device_profile"], "batch replay must not infer a native D2 profile")
 	quality := machine["quality_measurement"].(map[string]any)
-	require.Equal(t, qualityMeasurementSchema, quality["schema_version"])
+	require.Equal(t, trustfloor.CorpusQualityMeasurementSchema, quality["schema_version"])
 	metrics := quality["metrics"].([]any)
 	require.Len(t, metrics, 12)
 	names := make([]string, 0, len(metrics))
@@ -99,7 +104,7 @@ func TestQualityEvidenceRejectsOutOfBandNoiseMetadata(t *testing.T) {
 }
 
 func TestQualityEvidenceFailsAccentSubgroupWhileAggregateNoisePasses(t *testing.T) {
-	clips := qualityFixtureClips(intcorpus.RequiredQualityClips)
+	clips := corpustest.ReviewedClips(t, qualityFixtureClips(intcorpus.RequiredQualityClips))
 	report := qualityFixtureReport(clips)
 	for i, clip := range clips {
 		if (i/3)%3 == 0 && clip.NoiseCondition == intcorpus.NoiseClean {
@@ -119,8 +124,8 @@ func TestQualityEvidenceFailsAccentSubgroupWhileAggregateNoisePasses(t *testing.
 		metric := raw.(map[string]any)
 		byName[metric["name"].(string)] = metric
 	}
-	require.Less(t, byName["clean"]["wer"].(float64), maxQualityCleanWER)
-	require.Greater(t, byName["accent_noise:uk:clean"]["wer"].(float64), maxQualityCleanWER)
+	require.Less(t, byName["clean"]["wer"].(float64), trustfloor.CorpusQualityCleanMaxWER)
+	require.Greater(t, byName["accent_noise:uk:clean"]["wer"].(float64), trustfloor.CorpusQualityCleanMaxWER)
 	require.Contains(t, quality["reasons"], "accent_noise:uk:clean WER 0.1071 exceeds 0.1000")
 }
 
@@ -131,7 +136,7 @@ func TestQualityEvidenceFailsClosedWhenAccentNoiseSubgroupIsMissing(t *testing.T
 			clips[i].Tags = nil
 		}
 	}
-	evidence := QualityEvidenceForReport(clips, qualityFixtureReport(clips), "build-1")
+	evidence := QualityEvidenceForReport(corpustest.ReviewedClips(t, clips), qualityFixtureReport(clips), "build-1")
 	require.Len(t, evidence, 1)
 	require.False(t, evidence[0].Passed)
 	var machine map[string]any
@@ -165,7 +170,7 @@ func TestQualityEvidenceUsesCanonicalStrategyForExplicitCell(t *testing.T) {
 }
 
 func TestQualityEvidenceResolvesCanonicalModelFromRuntimeID(t *testing.T) {
-	clips := qualityFixtureClips(intcorpus.RequiredQualityClips)
+	clips := corpustest.ReviewedClips(t, qualityFixtureClips(intcorpus.RequiredQualityClips))
 	report := qualityFixtureReport(clips)
 	report.PerStrategy[0].EngineID = "sherpa-streaming"
 	report.PerStrategy[0].ModelID = "sherpa-onnx/streaming-zipformer-en-2023-06-26"
@@ -181,7 +186,7 @@ func TestQualityEvidenceResolvesCanonicalModelFromRuntimeID(t *testing.T) {
 }
 
 func TestQualityEvidenceForReportScopesCohortToMeasuredClips(t *testing.T) {
-	measured := qualityFixtureClips(intcorpus.RequiredQualityClips)
+	measured := corpustest.ReviewedClips(t, qualityFixtureClips(intcorpus.RequiredQualityClips))
 	legacy := intcorpus.Clip{ID: "legacy", ReferenceText: "legacy", CorpusRevision: "old"}
 	all := append(append([]intcorpus.Clip{}, measured...), legacy)
 	evidence := QualityEvidenceForReport(all, qualityFixtureReport(measured), "build-1")
@@ -207,7 +212,7 @@ func TestQualityEvidenceRetainsFailedReceiptForIncompleteCorpus(t *testing.T) {
 }
 
 func TestQualityEvidenceRejectsSafetyFailureEvenWhenWERIsInBand(t *testing.T) {
-	clips := qualityFixtureClips(intcorpus.RequiredQualityClips)
+	clips := corpustest.ReviewedClips(t, qualityFixtureClips(intcorpus.RequiredQualityClips))
 	report := qualityFixtureReport(clips)
 	report.PerStrategy[0].Safety = inteval.SafetyGateReport{
 		RetractionFree: true, DroppedSpanFree: false, MaxDroppedSpanWords: 27,
@@ -227,7 +232,7 @@ func TestQualityEvidenceRejectsSafetyFailureEvenWhenWERIsInBand(t *testing.T) {
 }
 
 func TestQualityEvidenceRejectsReportsWithoutSafetyObservation(t *testing.T) {
-	clips := qualityFixtureClips(intcorpus.RequiredQualityClips)
+	clips := corpustest.ReviewedClips(t, qualityFixtureClips(intcorpus.RequiredQualityClips))
 	report := qualityFixtureReport(clips)
 	report.PerStrategy[0].Safety = inteval.SafetyGateReport{}
 	evidence := QualityEvidenceForReport(clips, report, "build-1")

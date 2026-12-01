@@ -507,6 +507,12 @@ provider cell is mandatory and is checked against identity delivered by the
 stream itself; provider identity is durable transport evidence, not a CLI
 label.
 
+The separate `scripts/browser-paced-dictation.mjs` diagnostic canary uses
+Chrome's WAV-backed microphone to exercise a staged product. Its capture
+targets use the recorded sample clock. The runner allows 10% wall-clock
+headroom for pacing and fails after 15 seconds without sample progress. A
+failed capture target reports the last browser sample and sequence cursors.
+
 The soak requires request-scoped Agent Manager identity and browser-grant receipts plus an active Test Genie demand-lease receipt. Audio Tools verifies the lease, selects its own UI and fixed WAV, then sends only the Agent Manager identity and browser grant to BAS. BAS opens one fresh Broker session; every browser action, audio diagnostic, restart, stop, and close uses that session. The Test Genie lease never leaves Audio Tools.
 
 Example bounded realtime run:

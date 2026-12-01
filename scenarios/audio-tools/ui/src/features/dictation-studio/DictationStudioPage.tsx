@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useOutletContext } from "react-router-dom";
 
 import { Panel } from "../../components/ui/panel";
+import type { AppNavigationGuard } from "../../components/AppShell";
 import { Button } from "../../components/ui/button";
 import { Tabs } from "../../components/ui/tabs";
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
@@ -24,7 +26,9 @@ type Mode = "free" | "scripted";
 export function DictationStudioPage() {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const navigationGuard = useOutletContext<AppNavigationGuard | null>();
 
+  const [tab, setTab] = useState("record");
   const [mode, setMode] = useState<Mode>("free");
   const [selectedScriptId, setSelectedScriptId] = useState(CUSTOM_SCRIPT_ID);
   const [scriptedPrompt, setScriptedPrompt] = useState("");
@@ -86,7 +90,10 @@ export function DictationStudioPage() {
         description={t(strings.dictationStudio.pageDescription)}
       />
 
-      <Tabs items={tabs} defaultValue="record" ariaLabel={t(strings.dictationStudio.tabsLabel)}>
+      <Tabs items={tabs} value={tab} onValueChange={(next) => {
+        if (tab === "record" && next !== "record" && navigationGuard?.shouldDelayPageChange()) return;
+        setTab(next);
+      }} ariaLabel={t(strings.dictationStudio.tabsLabel)}>
         {(active) =>
           active === "record" ? (
             <div className="flex flex-col gap-4">

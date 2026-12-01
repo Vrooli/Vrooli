@@ -10,8 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { makeMediaStream } from "../../../test-support/browser";
 
-import { useWakeWordTest, type UseWakeWordTestOpts } from "./useWakeWordTest";
-import type { AudioFeatures, MatchResult, WakeWordEngine } from "./types";
+import { useWakeWordTest, type UseWakeWordTestOpts, type AudioFeatures, type MatchResult, type WakeWordEngine } from "@vrooli/audio-capture-browser";
 
 // ── Browser fakes ──────────────────────────────────────────────────────────
 

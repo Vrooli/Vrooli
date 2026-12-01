@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/logx"
@@ -79,22 +80,54 @@ func EvaluateBatch(ctx context.Context, cfg sttpipeline.SpeakerConfig, client *s
 }
 
 type extraction struct {
-	profileIDs []string
-	threshold  float64
-	client     *sttpipeline.SpeakerClient
+	profileIDs             []string
+	threshold              float64
+	client                 *sttpipeline.SpeakerClient
+	preferVerifiedOriginal bool
+	streamWindow           bool
+	loadVerificationFloor  sync.Once
+	minVerifyVoicedSeconds float64
 }
 
 var errNoMatchedSpeaker = errors.New("no enrolled speaker matched the extracted audio")
+var errWindowTooShort = errors.New("speaker extraction window cannot meet the resource's minimum voiced duration")
 
 // NewExtraction builds the target-speaker ingress stage for one session.
 func NewExtraction(cfg sttpipeline.SpeakerConfig, client *sttpipeline.SpeakerClient) ingress.TargetExtractor {
+	return newExtraction(cfg, client, false, true)
+}
+
+// NewBatchExtraction allows an advisory upload to keep verified original audio
+// when separation significantly weakens the same speaker's verification.
+func NewBatchExtraction(cfg sttpipeline.SpeakerConfig, client *sttpipeline.SpeakerClient) ingress.TargetExtractor {
+	return newExtraction(cfg, client, cfg.Mode == "advisory", false)
+}
+
+func newExtraction(cfg sttpipeline.SpeakerConfig, client *sttpipeline.SpeakerClient, preferVerifiedOriginal, streamWindow bool) ingress.TargetExtractor {
 	if !cfg.Enabled || cfg.Mode == "off" || !cfg.ExtractionEnabled || len(cfg.ProfileIDs) == 0 || client == nil {
 		return nil
 	}
-	return extraction{profileIDs: cfg.ProfileIDs, threshold: cfg.Threshold, client: client}
+	return &extraction{
+		profileIDs: cfg.ProfileIDs, threshold: cfg.Threshold,
+		client: client, preferVerifiedOriginal: preferVerifiedOriginal, streamWindow: streamWindow,
+	}
 }
 
-func (s extraction) Extract(ctx context.Context, pcm []byte) ([]byte, error) {
+func (s *extraction) Extract(ctx context.Context, pcm []byte) ([]byte, error) {
+	if s.streamWindow {
+		s.loadVerificationFloor.Do(func() {
+			if info, err := s.client.Info(ctx); err == nil {
+				s.minVerifyVoicedSeconds = info.MinVerifyVoicedSeconds
+			}
+		})
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		samples := len(pcm) / audioformat.CanonicalBytesPerSample
+		if float64(samples)/audioformat.CanonicalSampleRate < s.minVerifyVoicedSeconds {
+			return nil, errWindowTooShort
+		}
+	}
 	wav := audioformat.WAVFromCanonicalPCM(pcm)
 	var unavailable error
 	for _, profileID := range s.profileIDs {
@@ -128,10 +161,36 @@ func (s extraction) Extract(ctx context.Context, pcm []byte) ([]byte, error) {
 			(proof.ProfileID != "" && proof.ProfileID != profileID) {
 			continue
 		}
+		if s.preferVerifiedOriginal && proof.ProfileID == profileID && calibratedFidelityVerification(proof) {
+			preferred := s.verifiedOriginalPreferred(ctx, wav, profileID, proof.Score)
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			if preferred {
+				return pcm, nil
+			}
+		}
 		return result.Audio, nil
 	}
 	if unavailable != nil {
 		return nil, unavailable
 	}
 	return nil, errNoMatchedSpeaker
+}
+
+func calibratedFidelityVerification(proof sttpipeline.SpeakerVerifyResult) bool {
+	return proof.Backend == "speechbrain" && proof.Model == "speechbrain/spkrec-ecapa-voxceleb" && proof.VadModel == "silero"
+}
+
+func (s *extraction) verifiedOriginalPreferred(ctx context.Context, wav []byte, profileID string, extractedScore float64) bool {
+	// This comparison was qualified for one SepFormer composition.
+	info, err := s.client.Info(ctx)
+	if err != nil || info.Backend != "speechbrain" || info.ExtractionModel != "speechbrain/sepformer-wsj02mix" {
+		return false
+	}
+	original, err := s.client.Verify(ctx, wav, profileID, s.threshold)
+	const minimumOriginalScoreAdvantage = 0.10
+	return err == nil && calibratedFidelityVerification(original) && original.ProfileID == profileID &&
+		original.Sufficient && original.Matched && original.Score >= s.threshold &&
+		original.Score >= extractedScore+minimumOriginalScoreAdvantage
 }

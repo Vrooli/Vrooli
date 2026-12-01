@@ -331,27 +331,12 @@ func Split(ctx context.Context, audio []byte, format string, chunkSeconds float6
 	}
 	starts := append([]float64{0}, cuts...)
 	ends := append(append([]float64{}, cuts...), 0) // 0 sentinel = EOF
-	if chunkSeconds > 0 {
-		if batch, used, err := splitUniformBatch(ctx, audio, format, outFormat, starts, ends); used {
-			if err != nil {
-				return nil, err
-			}
-			out := make([]SplitChunk, len(batch))
-			for i, bytes := range batch {
-				dur := 0.0
-				switch {
-				case ends[i] > 0 && isFinitePositive(inputDuration):
-					if end := math.Min(ends[i], inputDuration); end > starts[i] {
-						dur = end - starts[i]
-					}
-				case ends[i] > 0:
-					dur = ends[i] - starts[i]
-				case isFinitePositive(inputDuration) && inputDuration > starts[i]:
-					dur = inputDuration - starts[i]
-				}
-				out[i] = SplitChunk{Audio: bytes, Start: starts[i], Duration: dur, ContentType: ContentTypeFor(outFormat)}
-			}
-			return out, nil
+	var batch [][]byte
+	if chunkSeconds > 0 && canBatchSplit(len(starts)) {
+		var err error
+		batch, err = splitUniformBatch(ctx, audio, format, outFormat, starts, ends)
+		if err != nil {
+			return nil, err
 		}
 	}
 	out := make([]SplitChunk, 0, len(starts))
@@ -361,14 +346,14 @@ func Split(ctx context.Context, audio []byte, format string, chunkSeconds float6
 		}
 		e := ends[i]
 		var bytes []byte
-		var err error
-		if e > 0 {
-			bytes, err = trimWithDuration(ctx, audio, format, s, e, outFormat, inputDuration)
+		if batch != nil {
+			bytes = batch[i]
 		} else {
-			bytes, err = trimWithDuration(ctx, audio, format, s, 0, outFormat, inputDuration)
-		}
-		if err != nil {
-			return nil, err
+			var err error
+			bytes, err = trimWithDuration(ctx, audio, format, s, e, outFormat, inputDuration)
+			if err != nil {
+				return nil, err
+			}
 		}
 		dur := 0.0
 		switch {
@@ -407,28 +392,6 @@ func validateBoundaries(boundaries []float64) error {
 	return nil
 }
 
-// shortestSourceDuration returns the shortest measurable source duration.
-// known is false when any source cannot be probed or reports no duration, in
-// which case callers must not reject the request: ffmpeg remains the final
-// authority and the empty-output guard reports a failure.
-func shortestSourceDuration(ctx context.Context, sources [][]byte, formats []string) (float64, bool) {
-	shortest := 0.0
-	for i, src := range sources {
-		format := ""
-		if i < len(formats) {
-			format = formats[i]
-		}
-		meta, err := ProbeWithInput(ctx, src, format)
-		if err != nil || !isFinitePositive(meta.DurationSeconds) {
-			return 0, false
-		}
-		if shortest == 0 || meta.DurationSeconds < shortest {
-			shortest = meta.DurationSeconds
-		}
-	}
-	return shortest, shortest > 0
-}
-
 // validTime rejects negative and non-finite durations before they reach
 // ffmpeg's time parser (NaN/Inf would otherwise be formatted into argv).
 func validTime(v float64, field string) error {
@@ -464,12 +427,6 @@ func Merge(ctx context.Context, sources [][]byte, formats []string, outFormat st
 	if outFormat == "" {
 		outFormat = "wav"
 	}
-	if crossfade > 0 && len(sources) > 1 {
-		if shortest, known := shortestSourceDuration(ctx, sources, formats); known && crossfade >= shortest {
-			return nil, fmt.Errorf("%w: crossfade_seconds (%g) must be shorter than the shortest source (%g s); ffmpeg otherwise writes an empty stream",
-				ErrInvalidArgument, crossfade, shortest)
-		}
-	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -493,14 +450,26 @@ func Merge(ctx context.Context, sources [][]byte, formats []string, outFormat st
 
 	var filter, mapLabel string
 	if crossfade > 0 && len(sources) > 1 {
+		samples, err := crossfadeSamples(ctx, tmp.paths, formats, crossfade)
+		if err != nil {
+			return nil, err
+		}
 		var graph strings.Builder
-		prev := "[0:a]"
+		// FFmpeg 6.1 can drop the second input with large decoder frames
+		// near a cut. Repack without padding before each overlap.
+		const crossfadeFrames = "asetnsamples=n=512:p=0"
+		for i := range sources {
+			fmt.Fprintf(&graph, "[%d:a]%s[in%d];", i, crossfadeFrames, i)
+		}
+		prev := "[in0]"
 		for i := 1; i < len(sources); i++ {
 			out := fmt.Sprintf("[a%d]", i)
-			if graph.Len() > 0 {
-				graph.WriteString(";")
+			fmt.Fprintf(&graph, "%s[in%d]acrossfade=ns=%d", prev, i, samples)
+			if i < len(sources)-1 {
+				fmt.Fprintf(&graph, ",%s%s;", crossfadeFrames, out)
+			} else {
+				graph.WriteString(out)
 			}
-			fmt.Fprintf(&graph, "%s[%d:a]acrossfade=d=%g%s", prev, i, crossfade, out)
 			prev = out
 		}
 		// The final acrossfade output is the one to map; mapping a

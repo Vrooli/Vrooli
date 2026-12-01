@@ -1,8 +1,13 @@
 package audioformat
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"io"
+
+	"audio-tools/internal/audio"
 )
 
 // canonicalDecodeArgs builds the ffmpeg argv that decodes ANY container
@@ -30,7 +35,21 @@ func canonicalDecodeArgs() []string {
 //     turns this into a capability decision; the substrate never returns
 //     undecoded bytes pretending to be PCM).
 func (e *Engine) Normalize(ctx context.Context, codec Codec, in []byte) ([]byte, error) {
+	return e.normalize(ctx, codec, in, 0)
+}
+
+// NormalizeBounded decodes a complete short upload or fails when its PCM
+// exceeds maxPCMBytes. It prepares indexed containers for a nonseekable pipe
+// and cancels FFmpeg instead of retaining oversized output.
+func (e *Engine) NormalizeBounded(ctx context.Context, codec Codec, in []byte, maxPCMBytes int) ([]byte, error) {
+	return e.normalize(ctx, codec, in, maxPCMBytes)
+}
+
+func (e *Engine) normalize(ctx context.Context, codec Codec, in []byte, maxPCMBytes int) ([]byte, error) {
 	if codec.IsCanonicalPCM() {
+		if maxPCMBytes > 0 && len(in) > maxPCMBytes {
+			return nil, ErrPCMOutputLimit
+		}
 		return in, nil
 	}
 	if codec == CodecUnknown {
@@ -39,7 +58,26 @@ func (e *Engine) Normalize(ctx context.Context, codec Codec, in []byte) ([]byte,
 	if !e.hasFfmpeg() {
 		return nil, ErrFfmpegRequired
 	}
-	out, err := e.runner.Run(ctx, "ffmpeg", in, canonicalDecodeArgs()...)
+	args := canonicalDecodeArgs()
+	if maxPCMBytes > 0 {
+		if isISOBaseMedia(in) {
+			indexed := bytes.NewReader(in)
+			prepared, err := PreparePCMDecodeSource(indexed, indexed, indexed.Size())
+			if err != nil {
+				return nil, err
+			}
+			in, err = io.ReadAll(prepared)
+			if err != nil {
+				return nil, fmt.Errorf("audio-tools/audioformat: read prepared source: %w", err)
+			}
+		}
+		ctx = audio.WithOutputLimit(ctx, maxPCMBytes)
+		args = append([]string{"-nostdin", "-xerror", "-protocol_whitelist", "pipe"}, args...)
+	}
+	out, err := e.runner.Run(ctx, "ffmpeg", in, args...)
+	if maxPCMBytes > 0 && (errors.Is(err, audio.ErrOutputLimit) || len(out) > maxPCMBytes) {
+		return nil, ErrPCMOutputLimit
+	}
 	if err != nil {
 		return nil, fmt.Errorf("audio-tools/audioformat: normalize %s: %w", codec, err)
 	}

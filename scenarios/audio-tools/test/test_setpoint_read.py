@@ -36,13 +36,14 @@ EXPECTED_TARGET_BY_ROW = {
 REQUIRED_ROW_IDS = set(EXPECTED_TARGET_BY_ROW) - {"shared-voice-capabilities", "device-qualification"}
 
 
-def passing_quality_measurement():
+def passing_quality_measurement(revision):
     """Complete synthetic subgroup metrics for receipt-join behavior tests."""
     names = ["clean", "noisy_20db", "noisy_10db"]
     names.extend(f"accent_noise:{accent}:{noise}"
                  for accent in ("uk", "us", "south_african")
                  for noise in ("clean", "20db", "10db"))
-    return {"schema_version": "corpus-quality-subgroups-v1", "passed": True,
+    return {"schema_version": "corpus-quality-subgroups-v2", "passed": True,
+            "corpus": {"eligible": True, "revision": revision},
             "metrics": [{"name": name, "available": True, "wer": 0.01,
                          "max_wer": 0.10 if name.endswith("clean") or name == "clean" else 0.20,
                          "ref_words": 100} for name in names]}
@@ -220,7 +221,7 @@ class EvidenceBoardTests(unittest.TestCase):
                 "policy_revision": "policy-v1", "corpus_revision": "corpus-v1",
                 "provider_cell": {"engine_id": "local", "model_id": "model-1", "strategy": "native", "device_profile": "D1"},
                 "acceptance": {name: {"in_band": True, "negative_controls_passed": True} for name in required},
-                "quality_measurement": passing_quality_measurement(),
+                "quality_measurement": passing_quality_measurement("corpus-v1"),
                 "details": host_matrix("qualification:portable-voice-v2:build-1"),
             }),
         }]
@@ -436,7 +437,7 @@ class EvidenceBoardTests(unittest.TestCase):
                                "policy_revision": context, "corpus_revision": "corpus",
                                "provider_cell": {"engine_id": "local", "model_id": "m", "strategy": "s", "device_profile": "D1"},
                                "acceptance": {name: {"in_band": True, "negative_controls_passed": True} for name in names},
-                               "quality_measurement": passing_quality_measurement()})
+                               "quality_measurement": passing_quality_measurement("corpus")})
         evidence = [
             {"engineId": "local", "modelId": "m", "strategy": "s", "kind": "fault", "artifactRef": "a1",
              "passed": True, "machineJson": receipt("policy-a", required - {"corpus-quality"})},
@@ -446,6 +447,29 @@ class EvidenceBoardTests(unittest.TestCase):
         board, _ = run_board(evidence=evidence)
         self.assertFalse(board["signals"]["acceptance_join"]["in_band"])
         self.assertTrue(next(item for item in board["signals"]["rows"] if item["row"] == "corpus-quality")["in_band"])
+
+    def test_quality_row_requires_current_measured_corpus_receipt(self):
+        base = {"target_revision": "portable-voice-v2", "method": "audio-tools-acceptance-v2",
+                "cohort": "voice-pilot-en-v1", "build": "measured", "device_profile": "D1",
+                "policy_revision": "policy-v1", "corpus_revision": "voice-pilot-en-v1",
+                "provider_cell": {"engine_id": "local", "model_id": "m", "strategy": "s", "device_profile": "D1"},
+                "acceptance": {"corpus-quality": {"in_band": True, "negative_controls_passed": True}}}
+        for case in ("current", "previous schema", "wrong revision", "missing subgroup"):
+            with self.subTest(case=case):
+                measurement = passing_quality_measurement("voice-pilot-en-v1")
+                if case == "previous schema":
+                    measurement["schema_version"] = "corpus-quality-subgroups-v1"
+                elif case == "wrong revision":
+                    measurement["corpus"]["revision"] = "unmeasured"
+                elif case == "missing subgroup":
+                    measurement["metrics"].pop()
+                board, _ = run_board(evidence=[{
+                    "engineId": "local", "modelId": "m", "strategy": "s", "kind": "corpus_quality",
+                    "artifactRef": "quality-report", "passed": True,
+                    "machineJson": json.dumps({**base, "quality_measurement": measurement}),
+                }])
+                quality = next(item for item in board["signals"]["rows"] if item["row"] == "corpus-quality")
+                self.assertEqual(quality["in_band"] is True, case == "current")
 
     def test_out_of_band_owner_claim_is_visible_as_failure(self):
         evidence = [{"engineId": "local", "modelId": "m", "strategy": "s", "kind": "fault",
@@ -572,7 +596,7 @@ class EvidenceBoardTests(unittest.TestCase):
                    "cohort": "c", "build": "b", "device_profile": "D1", "policy_revision": "p",
                    "corpus_revision": "c1", "provider_cell": {"engine_id": "local", "model_id": "m", "strategy": "s", "device_profile": "D1"}, "acceptance": {
                        name: {"in_band": True, "negative_controls_passed": True} for name in required},
-                   "quality_measurement": passing_quality_measurement(),
+                   "quality_measurement": passing_quality_measurement("c1"),
                    "details": host_matrix("current", model="m")}
         legacy.append({"engineId": "local", "modelId": "m", "strategy": "s", "kind": "fault",
                        "artifactRef": "current", "passed": True, "machineJson": json.dumps(receipt)})

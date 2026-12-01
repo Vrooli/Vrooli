@@ -2,6 +2,7 @@ package summarize_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -20,6 +21,7 @@ import (
 	summocks "audio-tools/internal/ai/summarizechain/mocks"
 	"audio-tools/internal/byok/envelope"
 	"audio-tools/internal/logx"
+	"audio-tools/internal/store"
 	intsumm "audio-tools/internal/summarize"
 
 	"github.com/vrooli/api-core/schedule"
@@ -29,8 +31,16 @@ import (
 	summconnect "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/summarize/summarize_v1connect"
 )
 
-func newServer(t *testing.T, chain *summarizechain.Chain) summconnect.SummarizeServiceClient {
+type usageRecorderFunc func(store.UsageRow)
+
+func (f usageRecorderFunc) Enqueue(row store.UsageRow) { f(row) }
+
+func newServer(t *testing.T, chain *summarizechain.Chain, usage ...summH.UsageRecorder) summconnect.SummarizeServiceClient {
 	t.Helper()
+	var recorder summH.UsageRecorder
+	if len(usage) != 0 {
+		recorder = usage[0]
+	}
 	var mu sync.Mutex
 	cfg := intsumm.DefaultSummarizeConfig()
 	mod := summH.ModuleWithRoleResolver(chain, func() intsumm.SummarizeConfig {
@@ -45,7 +55,7 @@ func newServer(t *testing.T, chain *summarizechain.Chain) summconnect.SummarizeS
 		return intsumm.SummarizeRoleOptions([]intsumm.DeclaredSummaryRole{{ID: intsumm.DefaultSummarizeModel}, {ID: "summarize.audio_tools.quality"}}), nil
 	}, func(_ context.Context, role string) (bool, error) {
 		return role == intsumm.DefaultSummarizeModel || role == "summarize.audio_tools.quality", nil
-	}, logx.Std{}, schedule.System(), nil)
+	}, logx.Std{}, schedule.System(), recorder)
 	r := mux.NewRouter()
 	mod.Mount(r)
 	srv := httptest.NewServer(r)
@@ -107,6 +117,54 @@ func TestSummarizeHandlerPreservesSourceAssignmentWithoutChangingResponseContrac
 	require.Equal(t, commonv1.ProviderTier_PROVIDER_TIER_LOCAL, res.Msg.GetProviderTier())
 }
 
+func TestLocalBriefSummaryPreservesTheSelectedScopeAndWordLimit(t *testing.T) {
+	const source = "The cooperative reviewed an autumn move of its reference collection to the east hall. The approved move depends on a separate clearance. Marta owns the entrance audit due February 14. Neil handles the crate count due February 17. Yara is responsible for the lift assessment due February 21. Colin will handle the delivery notice due February 24. Inez owns the final invoice due March 3."
+	const brief = "The cooperative reviewed an autumn move of its reference collection to the east hall. The approved move depends on a separate clearance."
+	for _, tc := range []struct {
+		name, candidate string
+		code            connect.Code
+	}{
+		{name: "grounded brief", candidate: brief},
+		{name: "exactly forty words", candidate: strings.Repeat("word ", 39) + "word."},
+		{name: "over forty words", candidate: strings.Repeat("word ", 40) + "word.", code: connect.CodeFailedPrecondition},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rows := make(chan store.UsageRow, 2)
+			local := intsumm.NewSummarizerWithTaskRunner(func(_ context.Context, task intsumm.TaskRequest) ([]byte, error) {
+				require.Equal(t, intsumm.DefaultSummarizeModel, task.Selector)
+				require.Equal(t, source, task.Source)
+				return json.Marshal(map[string]any{"model": "qwen3:1.7b", "response": tc.candidate, "prompt_eval_count": 127, "eval_count": 35})
+			})
+			c := newServer(t, summarizechain.NewChain(summarizechain.Options{
+				EnableLocal: true, Local: summarizechain.NewLocalProvider(local, intsumm.DefaultSummarizeModel),
+			}), usageRecorderFunc(func(row store.UsageRow) { rows <- row }))
+			res, err := c.Summarize(context.Background(), connect.NewRequest(&summv1.SummarizeRequest{
+				Text: source, Level: summv1.SummarizeLevel_SUMMARIZE_LEVEL_HEAVY, LocalModelRole: intsumm.DefaultSummarizeModel,
+			}))
+			require.Len(t, rows, 1)
+			row := <-rows
+			require.Equal(t, "local", row.ProviderTier)
+			require.Equal(t, "qwen3:1.7b", row.ModelID)
+			require.EqualValues(t, 127, row.PromptTokens)
+			require.EqualValues(t, 35, row.OutputTokens)
+			if tc.code != 0 {
+				require.ErrorContains(t, err, "40-word")
+				require.Equal(t, tc.code, connect.CodeOf(err))
+				require.Nil(t, res)
+				require.Contains(t, row.Error, "40-word")
+				return
+			}
+			require.NoError(t, err)
+			require.Empty(t, row.Error)
+			require.Equal(t, tc.candidate, res.Msg.GetText())
+			require.Equal(t, "qwen3:1.7b", res.Msg.GetModelId())
+			require.Equal(t, commonv1.ProviderTier_PROVIDER_TIER_LOCAL, res.Msg.GetProviderTier())
+			require.EqualValues(t, 127, res.Msg.GetPromptTokens())
+			require.EqualValues(t, 35, res.Msg.GetOutputTokens())
+		})
+	}
+}
+
 func TestSummarize_ListModelsReturnsCatalog(t *testing.T) {
 	c := newServer(t, nil)
 	res, err := c.ListSummarizeModels(context.Background(), connect.NewRequest(&summv1.ListSummarizeModelsRequest{}))
@@ -125,7 +183,7 @@ func TestSummarize_HappyPathViaVrooli(t *testing.T) {
 		}),
 	})
 	c := newServer(t, chain)
-	req := connect.NewRequest(&summv1.SummarizeRequest{Text: "long text", Level: summv1.SummarizeLevel_SUMMARIZE_LEVEL_MODERATE})
+	req := connect.NewRequest(&summv1.SummarizeRequest{Text: strings.Repeat("fact ", 300), Level: summv1.SummarizeLevel_SUMMARIZE_LEVEL_MODERATE})
 	req.Header().Set(envelope.HeaderLPBSToken, "tok")
 	res, err := c.Summarize(context.Background(), req)
 	require.NoError(t, err)
@@ -174,7 +232,7 @@ func TestSummarizePreservesSlashStyleBYOKModelOverride(t *testing.T) {
 		}),
 	})
 	c := newServer(t, chain)
-	req := connect.NewRequest(&summv1.SummarizeRequest{Text: "facts", Model: "anthropic/claude-3.7-sonnet"})
+	req := connect.NewRequest(&summv1.SummarizeRequest{Text: strings.Repeat("fact ", 300), Model: "anthropic/claude-3.7-sonnet"})
 	req.Header().Set(envelope.HeaderProvider, "openrouter")
 	req.Header().Set(envelope.HeaderBYOKKey, "test-key")
 	_, err := c.Summarize(context.Background(), req)

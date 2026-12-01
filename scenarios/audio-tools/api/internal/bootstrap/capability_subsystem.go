@@ -37,7 +37,7 @@ type healthAdapter func(Env, httpc.Doer, httpc.Doer, capabilities.Checker, intsu
 // here, so providers can reuse a profile without adding another branch.
 var healthAdapters = map[providercatalog.HealthProfile]healthAdapter{
 	providercatalog.HealthProfileWhisperSilent: func(env Env, ready, live httpc.Doer, _ capabilities.Checker, _ intsumm.SummarizeConfig) healthCheckers {
-		return healthCheckers{readiness: &capabilities.WhisperChecker{BaseURL: env.WhisperURL, Doer: ready}, liveness: &capabilities.ResourceChecker{URL: env.WhisperURL + "/", Doer: live}}
+		return healthCheckers{readiness: &capabilities.WhisperChecker{BaseURL: env.WhisperURL, Doer: ready, Managed: env.WhisperOwner}, liveness: &capabilities.ResourceChecker{URL: env.WhisperURL + "/", Doer: live}}
 	},
 	providercatalog.HealthProfileOllamaModelAware: func(env Env, ready, live httpc.Doer, _ capabilities.Checker, cfg intsumm.SummarizeConfig) healthCheckers {
 		return healthCheckers{readiness: &capabilities.OllamaChecker{BaseURL: env.OllamaURL, Doer: ready, ModelFn: func() string { return cfg.Model }}, liveness: &capabilities.ResourceChecker{URL: env.OllamaURL + "/api/tags", Doer: live}}

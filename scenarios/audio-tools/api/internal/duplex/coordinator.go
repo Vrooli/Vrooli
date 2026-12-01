@@ -271,6 +271,52 @@ func (h *Handle) ID() string       { return h.session.ID() }
 func (h *Handle) Voice() string    { return h.voice }
 func (h *Handle) Language() string { return h.language }
 
+func (h *Handle) playbackMode() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	playback, ok := h.connection.(interface{ SupportsResponseScopedPlayback() bool })
+	if !ok || !playback.SupportsResponseScopedPlayback() {
+		return ""
+	}
+	if interrupt, ok := h.connection.(ResponseContextInterrupter); ok && interrupt.SupportsResponseContextInterruption() {
+		return "response_scoped_context"
+	}
+	if cancel, ok := h.connection.(ResponseCanceler); ok && cancel.SupportsResponseCancellation() {
+		return "response_scoped_cancel"
+	}
+	return "response_scoped_local"
+}
+
+func (h *Handle) cancelResponse(ctx context.Context, id string) error {
+	conn, err := h.connectionForIO()
+	if err != nil {
+		return err
+	}
+	defer h.ioMu.RUnlock()
+	playback, ok := conn.(interface{ SupportsResponseScopedPlayback() bool })
+	if !ok || !playback.SupportsResponseScopedPlayback() {
+		return errors.New("response cancellation is unavailable")
+	}
+	canceler, ok := conn.(ResponseCanceler)
+	if !ok || !canceler.SupportsResponseCancellation() {
+		return errors.New("response cancellation is unavailable")
+	}
+	return canceler.CancelResponse(ctx, id)
+}
+
+func (h *Handle) interruptResponse(ctx context.Context, id string, cutoff *PlaybackCutoff) error {
+	conn, err := h.connectionForIO()
+	if err != nil {
+		return err
+	}
+	defer h.ioMu.RUnlock()
+	interrupter, ok := conn.(ResponseContextInterrupter)
+	if !ok || !interrupter.SupportsResponseContextInterruption() {
+		return errors.New("response context interruption unavailable")
+	}
+	return interrupter.InterruptResponse(ctx, id, cutoff)
+}
+
 func (h *Handle) Events() *session.Session { return h.session }
 func (h *Handle) Subscribe(ctx context.Context, buffer int) (string, <-chan session.SessionEvent, error) {
 	return h.session.Subscribe(ctx, buffer)
@@ -349,6 +395,25 @@ func (h *Handle) Emit(event Event) {
 	}
 	if ev.EventID == "" {
 		ev.EventID = uuid.NewString()
+	}
+	if ev.Type == session.EventAudioResponseContextUnconfirmed {
+		if h.playbackMode() != "response_scoped_context" || ev.AudioResponseContextUnconfirmed == nil {
+			h.emitProviderError(errors.New("unexpected response context outcome"))
+			return
+		}
+		h.session.EmitEvent(ev)
+		// Leave a bounded interval for the browser's ordered close command so
+		// PCM already sent on this socket can reach the provider first.
+		go func() {
+			timer := time.NewTimer(time.Second)
+			defer timer.Stop()
+			select {
+			case <-h.done:
+			case <-timer.C:
+				_ = h.Close("interrupted-context-unconfirmed")
+			}
+		}()
+		return
 	}
 	if ev.Type == session.EventAssistantDelta {
 		h.mu.Lock()
@@ -492,5 +557,9 @@ func (h *Handle) Close(reason string) error {
 
 func cloneAudio(frame session.AudioFrame) session.AudioFrame {
 	frame.Bytes = append([]byte(nil), frame.Bytes...)
+	if frame.ContentIndex != nil {
+		index := *frame.ContentIndex
+		frame.ContentIndex = &index
+	}
 	return frame
 }

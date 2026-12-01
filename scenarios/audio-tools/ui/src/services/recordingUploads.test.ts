@@ -1,5 +1,6 @@
-import { Blob as NodeBlob } from "node:buffer";
+import { Blob as NodeBlob, Buffer } from "node:buffer";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { AudioFormat } from "@vrooli/proto-types/audio-tools/v1/common/common_pb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SavedRecordingUploadUnavailable, submitStagedRecording } from "./recordingUploads";
 
@@ -11,7 +12,7 @@ const state = vi.hoisted(() => ({
   submit: vi.fn(),
 }));
 vi.mock("@vrooli/audio-capture-browser", () => ({
-  digestAudioBlob: async () => new Uint8Array(32).fill(18).buffer,
+  digestAudioBlobInWorker: async () => new Uint8Array(32).fill(18).buffer,
   digestAudio: async () => new Uint8Array(32).fill(42).buffer,
 }));
 vi.mock("../api/client", async (importOriginal) => {
@@ -19,27 +20,25 @@ vi.mock("../api/client", async (importOriginal) => {
   const { createRouterTransport } = await import("@connectrpc/connect");
   const { RecordingUploadsService } = await import("@vrooli/proto-types/audio-tools/v1/stt/recording_uploads_pb");
   const { RecordingJobsService } = await import("@vrooli/proto-types/audio-tools/v1/stt/recording_jobs_pb");
-  return {
-    ...actual,
-    transport: createRouterTransport((router) => {
-      router.service(RecordingUploadsService, {
-        beginRecordingUpload: state.begin,
-        getRecordingUpload: state.get,
-        appendRecordingUploadChunk: state.append,
-        sealRecordingUpload: state.seal,
-      });
-      router.service(RecordingJobsService, { submitRecordingJob: state.submit });
-    }),
-  };
+  const transport = createRouterTransport((router) => {
+    router.service(RecordingUploadsService, {
+      beginRecordingUpload: state.begin,
+      getRecordingUpload: state.get,
+      appendRecordingUploadChunk: state.append,
+      sealRecordingUpload: state.seal,
+    });
+    router.service(RecordingJobsService, { submitRecordingJob: state.submit });
+  });
+  return { ...actual, transport, mediaTransport: transport };
 });
 
 const mib = 1024 * 1024;
 const size = 11 * mib;
 const slot = `audio-tools.recording-upload.v1:${size}:${"12".repeat(32)}`;
 
-function fixtureFile() {
+function fixtureFile(name = "recording.wav") {
   const bytes = new Uint8Array(size);
-  const file = new File([bytes], "recording.wav");
+  const file = new File([bytes], name);
   const buffer = new NodeBlob([bytes]);
   // jsdom lacks Blob.arrayBuffer; retain its File identity and standard slice semantics.
   Object.defineProperty(file, "slice", { value: buffer.slice.bind(buffer) });
@@ -94,11 +93,68 @@ describe("staged recording uploads", () => {
     expect(sessionStorage.getItem(slot)).toBe(saved);
   });
 
+  it("recovers a committed chunk after losing its response without sending that chunk again", async () => {
+    state.begin.mockReturnValue(upload(0, 0));
+    state.append.mockRejectedValueOnce(new ConnectError("connection lost", Code.Unknown))
+      .mockReturnValueOnce(upload(8 * mib, 2))
+      .mockReturnValueOnce(upload(size, 3));
+    state.get.mockReturnValue(upload(4 * mib, 1));
+    state.seal.mockReturnValue(upload(size, 3, true));
+    state.submit.mockReturnValue({ jobId: "one-job" });
+    const staging = options();
+
+    await expect(submitStagedRecording(fixtureFile(), "one-key", staging)).resolves.toMatchObject({ jobId: "one-job" });
+    expect(state.get).toHaveBeenCalledOnce();
+    expect(state.append.mock.calls.map(([request]) => request.sequence)).toEqual([0, 1, 2]);
+    expect(staging.onProgress.mock.calls).toEqual([[0], [4 * mib], [8 * mib], [size]]);
+    expect(state.submit).toHaveBeenCalledOnce();
+  });
+
+  it("retries exactly one identical chunk when the verified cursor did not advance", async () => {
+    state.begin.mockReturnValue(upload(0, 0));
+    state.append.mockRejectedValue(new ConnectError("unavailable", Code.Unavailable));
+    state.get.mockReturnValue(upload(0, 0));
+
+    await expect(submitStagedRecording(fixtureFile(), "one-key", options())).rejects.toThrow("unavailable");
+    expect(state.get).toHaveBeenCalledOnce();
+    expect(state.append).toHaveBeenCalledTimes(2);
+    const [first, retry] = state.append.mock.calls.map(([request]) => request);
+    expect(retry).toMatchObject({ uploadId: first.uploadId, sequence: first.sequence, sha256: first.sha256 });
+    expect(Buffer.compare(retry.data, first.data)).toBe(0);
+    expect(state.submit).not.toHaveBeenCalled();
+  });
+
+  it("surfaces a terminal append refusal without making another upload request", async () => {
+    state.begin.mockReturnValue(upload(0, 0));
+    state.append.mockRejectedValue(new ConnectError("refused", Code.PermissionDenied));
+    await expect(submitStagedRecording(fixtureFile(), "one-key", options())).rejects.toThrow("refused");
+    expect(state.get).not.toHaveBeenCalled();
+    expect(state.append).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["another upload", { uploadId: "different-upload" }, "did not acknowledge"],
+    ["another file", { sha256: new Uint8Array(32).fill(19) }, "metadata does not match"],
+    ["an inconsistent cursor", { nextSequence: 1 }, "metadata does not match"],
+  ])("does not resend when the recovery read returns %s", async (_case, mismatch, error) => {
+    state.begin.mockReturnValue(upload(0, 0));
+    state.append.mockRejectedValue(new ConnectError("connection lost", Code.Unknown));
+    state.get.mockReturnValue({ ...upload(0, 0), ...mismatch });
+
+    await expect(submitStagedRecording(fixtureFile(), "one-key", options())).rejects.toThrow(error);
+    expect(state.get).toHaveBeenCalledOnce();
+    expect(state.append).toHaveBeenCalledOnce();
+    expect(state.seal).not.toHaveBeenCalled();
+    expect(state.submit).not.toHaveBeenCalled();
+  });
+
   it("retains only an authenticated upload handle after an unacknowledged append", async () => {
     state.begin.mockReturnValue(upload(0, 0));
     state.append.mockReturnValue(upload(0, 0));
     await expect(submitStagedRecording(fixtureFile(), "new-key", options(true))).rejects.toThrow("did not acknowledge");
-    expect(sessionStorage.getItem(slot)).toBe(JSON.stringify({ requestKey: "new-key", uploadId: "owned-upload" }));
+    expect(JSON.parse(sessionStorage.getItem(slot)!)).toEqual({
+      requestKey: "new-key", uploadId: "owned-upload", format: AudioFormat.WAV,
+    });
     expect(state.seal).not.toHaveBeenCalled();
     expect(state.submit).not.toHaveBeenCalled();
   });
@@ -107,9 +163,23 @@ describe("staged recording uploads", () => {
     sessionStorage.setItem(slot, JSON.stringify({ uploadId: "owned-upload", requestKey: "saved-key" }));
     state.get.mockReturnValue({ ...upload(size, 3, true), consumed: true });
     state.submit.mockReturnValue({ jobId: "original-job" });
-    expect(await submitStagedRecording(fixtureFile(), "unused", options())).toMatchObject({ jobId: "original-job" });
+    expect(await submitStagedRecording(fixtureFile("renamed.flac"), "unused", options())).toMatchObject({ jobId: "original-job" });
     expect(state.append).not.toHaveBeenCalled();
     expect(state.seal).not.toHaveBeenCalled();
-    expect(state.submit.mock.calls[0]?.[0]).toMatchObject({ requestKey: "saved-key", sealedUploadId: "owned-upload" });
+    expect(state.submit.mock.calls[0]?.[0]).toMatchObject({
+      requestKey: "saved-key", sealedUploadId: "owned-upload", transcription: { format: AudioFormat.WAV },
+    });
+  });
+
+  it("persists the declared format when the job response is lost and the same file is renamed", async () => {
+    state.begin.mockReturnValue(upload(size, 3, true));
+    state.submit.mockRejectedValueOnce(new ConnectError("response lost", Code.Unavailable));
+    await expect(submitStagedRecording(fixtureFile("recording.flac"), "new-key", options())).rejects.toThrow("response lost");
+    expect(state.submit.mock.calls[0]?.[0]).toMatchObject({ transcription: { format: AudioFormat.FLAC } });
+    state.get.mockReturnValue({ ...upload(size, 3, true), consumed: true });
+    state.submit.mockReturnValue({ jobId: "same-job" });
+    expect(await submitStagedRecording(fixtureFile("renamed.wav"), "unused", options())).toMatchObject({ jobId: "same-job" });
+    expect(state.submit.mock.calls[1]?.[0]).toEqual(state.submit.mock.calls[0]?.[0]);
+    expect(state.append).not.toHaveBeenCalled();
   });
 });

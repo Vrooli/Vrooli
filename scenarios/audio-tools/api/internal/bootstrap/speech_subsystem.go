@@ -51,6 +51,8 @@ func buildSpeechSubsystem(env Env, plan ttsStartupPlan, logger logx.Logger, caps
 		env.WhisperURL+"/asr?output=json",
 		doer, audioEngine,
 	)
+	whisperSvc.SetOrdinaryRecordingHTTPClient(httpc.DeadlineBoundDoer())
+	whisperSvc.SetManagedInferenceClient(env.WhisperOwner)
 	// On-demand STT backend recovery (plan L1): when a transcribe hits a down
 	// whisper backend, ensure it is running and retry once. Single-flight +
 	// cooldown + allowlist live in the Ensurer. STT_AUTO_ENSURE (default on)

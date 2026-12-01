@@ -3,7 +3,6 @@ package stt
 import (
 	"context"
 	"errors"
-	"io"
 
 	"audio-tools/internal/recordingjobs"
 	"audio-tools/internal/recordinguploads"
@@ -34,8 +33,8 @@ func (h *connectHandler) transcribeStagedRecording(ctx context.Context, work rec
 	}
 	var result []byte
 	var failure string
-	err := h.deps.RecordingUploads.WithJobSource(ctx, work.Owner, work.UploadID, work.ID, func(_ recordinguploads.Metadata, source io.Reader) error {
-		result, failure = h.transcribeCheckpointedSource(ctx, work, input, source)
+	err := h.deps.RecordingUploads.WithJobSource(ctx, work.Owner, work.UploadID, work.ID, func(meta recordinguploads.Metadata, source recordinguploads.Source) error {
+		result, failure = h.transcribeCheckpointedSource(ctx, work, input, source, source, meta.TotalBytes)
 		return nil
 	})
 	if err != nil {

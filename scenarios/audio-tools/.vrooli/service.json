@@ -193,6 +193,16 @@
       "startup_grace_period": 15000
     }
   },
+  "build_identity": {
+    "exclude_paths": [
+      "api/audio-tools",
+      "api/audio-tools-api",
+      "api/audio-tools-lab-api",
+      "api/internal/modelpromotion/register/device-qualification-receipts.json",
+      "api/internal/modelpromotion/register/model-memory-promotion-reviews.json",
+      "api/internal/modelpromotion/register/model-experiment-promotion-reviews.json"
+    ]
+  },
   "components": {
     "api": {
       "role": "api",

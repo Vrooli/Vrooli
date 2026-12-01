@@ -7,7 +7,10 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { TranscriptEditor } from "./TranscriptEditor";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("TranscriptEditor", () => {
   it("renders the current value", () => {
@@ -70,5 +73,27 @@ describe("TranscriptEditor", () => {
   it("keeps the clipboard untouched for a blank transcript", () => {
     renderWithProviders(<TranscriptEditor value="   " onChange={() => {}} />);
     expect(screen.getByRole("button", { name: strings.dictationStudio.copyTranscript })).toBeDisabled();
+  });
+  it("keeps standalone clipboard fallback and hides unprovisioned native insertion", async () => {
+    const available = vi.fn().mockResolvedValue(false);
+    vi.stubGlobal("panInsertion", { available, request: vi.fn() });
+    renderWithProviders(<TranscriptEditor value="fallback" onChange={() => {}} />);
+    await waitFor(() => expect(available).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("button", { name: strings.dictationStudio.insertTranscript })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: strings.dictationStudio.copyTranscript })).toBeEnabled();
+  });
+
+  it("hands off the exact edited text and reports a refused destination without copying", async () => {
+    const user = userEvent.setup();
+    const request = vi.fn().mockResolvedValue("refused");
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    vi.stubGlobal("panInsertion", { available: vi.fn().mockResolvedValue(true), request });
+    const value = "日本語 café العربية 🙂 ";
+    renderWithProviders(<TranscriptEditor value={value} onChange={() => {}} />);
+    const insert = await screen.findByRole("button", { name: strings.dictationStudio.insertTranscript });
+    await user.click(insert);
+    expect(request).toHaveBeenCalledExactlyOnceWith(value);
+    expect(screen.getByRole("status")).toHaveTextContent(strings.dictationStudio.insertTranscriptRefused);
+    expect(writeText).not.toHaveBeenCalled();
   });
 });

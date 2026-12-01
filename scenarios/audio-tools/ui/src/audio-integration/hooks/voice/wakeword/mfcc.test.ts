@@ -8,8 +8,11 @@ import {
   buildMelFilterbank,
   dctII,
   extractMfcc,
-} from "./mfcc";
-import { NUM_MFCC_COEFFICIENTS, MEL_FILTER_COUNT, MEL_LOW_HZ, MEL_HIGH_HZ } from "./types";
+  NUM_MFCC_COEFFICIENTS,
+  MEL_FILTER_COUNT,
+  MEL_LOW_HZ,
+  MEL_HIGH_HZ,
+} from "@vrooli/audio-capture-browser";
 
 // ---------------------------------------------------------------------------
 // nextPow2

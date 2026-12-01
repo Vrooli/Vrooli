@@ -1,6 +1,7 @@
 package providercatalog
 
 import (
+	"maps"
 	"sort"
 	"strings"
 )
@@ -11,6 +12,7 @@ func cloneProvider(p Provider) Provider {
 	p.EngineIDs = append([]string(nil), p.EngineIDs...)
 	p.RuntimeAliases = append([]string(nil), p.RuntimeAliases...)
 	p.Actions = append([]Action(nil), p.Actions...)
+	p.VoiceAliases = maps.Clone(p.VoiceAliases)
 	if p.Probe != nil {
 		probe := *p.Probe
 		p.Probe = &probe

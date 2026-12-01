@@ -4,10 +4,12 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"sync"
 	"time"
 
 	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/httporigin"
+	sttpkg "audio-tools/internal/stt"
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/websocket"
@@ -50,6 +52,7 @@ func (h *connectHandler) serveTranscribeStreamWebSocket(w http.ResponseWriter, r
 type webSocketTranscribeStream struct {
 	conn   *websocket.Conn
 	header http.Header
+	write  sync.Mutex
 }
 
 func (s *webSocketTranscribeStream) Receive() (*sttv1.TranscribeStreamRequest, error) {
@@ -77,15 +80,27 @@ func (s *webSocketTranscribeStream) Send(event *sttv1.TranscribeStreamEvent) err
 	if err != nil {
 		return err
 	}
+	// Cancellation can return the handler while the event forwarder finishes
+	// its last write. The typed terminal error shares the same socket writer.
+	s.write.Lock()
+	defer s.write.Unlock()
 	if err := s.conn.SetWriteDeadline(time.Now().Add(10 * time.Second)); err != nil {
 		return err
 	}
-	return s.conn.WriteMessage(websocket.BinaryMessage, encoded)
+	if err := s.conn.WriteMessage(websocket.BinaryMessage, encoded); err != nil {
+		return errors.Join(errStreamTransportInterrupted, err)
+	}
+	return nil
 }
 
 func (s *webSocketTranscribeStream) RequestHeader() http.Header { return s.header }
 
 func webSocketAdmissionFailure(err error) *sttv1.TranscribeStreamEvent {
+	if errors.Is(err, errStreamReplayStalled) {
+		return &sttv1.TranscribeStreamEvent{Event: &sttv1.TranscribeStreamEvent_Error{Error: &sttv1.StreamError{
+			Code: "backend_restart", Message: errStreamReplayStalled.Error(),
+		}}}
+	}
 	if errors.Is(err, sttchain.ErrNativeRecognizerInterrupted) {
 		return &sttv1.TranscribeStreamEvent{Event: &sttv1.TranscribeStreamEvent_Error{Error: &sttv1.StreamError{
 			Code: "backend_restart", Message: sttchain.ErrNativeRecognizerInterrupted.Error(),
@@ -94,6 +109,11 @@ func webSocketAdmissionFailure(err error) *sttv1.TranscribeStreamEvent {
 	var mismatch *sttchain.StreamCompositionError
 	if errors.As(err, &mismatch) {
 		return protoStreamError(mismatch)
+	}
+	if errors.Is(err, sttpkg.ErrIncompatibleStrategyProvider) || errors.Is(err, sttpkg.ErrStreamingDisabled) {
+		return &sttv1.TranscribeStreamEvent{Event: &sttv1.TranscribeStreamEvent_Error{Error: &sttv1.StreamError{
+			Code: "stream_failed_precondition", Message: err.Error(),
+		}}}
 	}
 	code := connect.CodeOf(err)
 	message := "stream request failed"
@@ -104,6 +124,9 @@ func webSocketAdmissionFailure(err error) *sttv1.TranscribeStreamEvent {
 		message = "stream session cannot be resumed"
 	case connect.CodeUnavailable:
 		message = "streaming service unavailable"
+		if errors.Is(err, sttpkg.ErrStreamSettingsUnavailable) {
+			message = sttpkg.ErrStreamSettingsUnavailable.Error()
+		}
 	case connect.CodeUnauthenticated, connect.CodePermissionDenied:
 		message = "stream access denied"
 	}

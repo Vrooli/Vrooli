@@ -1,7 +1,11 @@
 package transcriptmetrics
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"slices"
+	"strconv"
 	"testing"
 )
 
@@ -81,13 +85,88 @@ func TestAlignCountsMatchesTracebackAcrossTokenSequences(t *testing.T) {
 			sequences = append(sequences, seq)
 		}
 	}
+	digest := sha256.New()
+	record := json.NewEncoder(digest)
 	for _, ref := range sequences {
 		for _, hyp := range sequences {
-			want := alignPath(ref, hyp, false).counts
-			if got := Align(ref, hyp); got != want {
-				t.Fatalf("Align(%v, %v) = %+v, matrix = %+v", ref, hyp, got, want)
+			counts, operations := AlignOperations(ref, hyp)
+			if got := Align(ref, hyp); got != counts {
+				t.Fatalf("Align(%v, %v) = %+v, path = %+v", ref, hyp, got, counts)
+			}
+			var matches [][2]int
+			for _, op := range operations {
+				if op.Kind == "match" {
+					matches = append(matches, [2]int{op.ReferenceIndex, op.HypothesisIndex})
+				}
+			}
+			if got := ExactMatches(ref, hyp); !slices.Equal(got, matches) {
+				t.Fatalf("ExactMatches(%v, %v) = %v, path = %v", ref, hyp, got, matches)
+			}
+			if err := record.Encode(counts); err != nil {
+				t.Fatal(err)
+			}
+			if err := record.Encode(operations); err != nil {
+				t.Fatal(err)
 			}
 		}
+	}
+	// Frozen from an independent full-matrix traceback, including empty paths,
+	// repeated tokens and every equal-cost tie on this small alphabet.
+	const want = "22fa478e521c4bae4566e67a16e50ba59e2d8a5a2af29605dcc794388e105894"
+	if got := hex.EncodeToString(digest.Sum(nil)); got != want {
+		t.Fatalf("traceback changed across %d pairs, digest %s", len(sequences)*len(sequences), got)
+	}
+}
+
+func TestExactMatchesKeepsRepeatedPrefixInTraceback(t *testing.T) {
+	ref, hyp := []string{"d", "a", "d", "d", "b", "d"}, []string{"d", "d"}
+	want := [][2]int{{3, 0}, {5, 1}}
+	if got := ExactMatches(ref, hyp); !slices.Equal(got, want) {
+		t.Fatalf("matches = %v, want %v", got, want)
+	}
+}
+
+func TestExactMatchesHandlesLongIdentityAndLocalizedEdits(t *testing.T) {
+	const wordCount = 20_000
+	ref := make([]string, wordCount)
+	for i := range ref {
+		ref[i] = "word" + strconv.Itoa(i)
+	}
+	for _, changed := range []int{-1, 0, wordCount / 2} {
+		hyp := slices.Clone(ref)
+		if changed >= 0 {
+			hyp[changed] = "corrected"
+		}
+		matches := ExactMatches(ref, hyp)
+		wantCount := wordCount
+		if changed >= 0 {
+			wantCount--
+		}
+		if len(matches) != wantCount {
+			t.Fatalf("edit at %d: %d matches, want %d", changed, len(matches), wantCount)
+		}
+		for i, match := range matches {
+			original := i
+			if changed >= 0 && i >= changed {
+				original++
+			}
+			if want := [2]int{original, original}; match != want {
+				t.Fatalf("edit at %d: match %d = %v, want %v", changed, i, match, want)
+			}
+		}
+	}
+}
+
+func BenchmarkAlignOperationsLongSequence(b *testing.B) {
+	ref, hyp := make([]string, 3_000), make([]string, 3_000)
+	for i := range ref {
+		ref[i] = strconv.Itoa(i % 137)
+		hyp[i] = strconv.Itoa((i + i/400) % 137)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		AlignOperations(ref, hyp)
 	}
 }
 

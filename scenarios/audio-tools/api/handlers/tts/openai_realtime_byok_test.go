@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/binary"
+	"fmt"
 	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -35,15 +37,47 @@ func TestOpenAIRealtimeBYOKPublicSynthesis(t *testing.T) {
 		pcm = binary.LittleEndian.AppendUint16(pcm, uint16(sample))
 	}
 	for _, tc := range []struct {
-		name, contentType, magic string
-		format                   commonv1.ResponseFormat
-		speed                    float64
+		name, contentType, magic   string
+		format                     commonv1.ResponseFormat
+		speed                      float64
+		voice, wantVoice, override string
+		rejectVoice, omitKey       bool
 	}{
-		{"native WAV", "audio/wav", "RIFF", commonv1.ResponseFormat_RESPONSE_FORMAT_WAV, 1},
-		{"four-times paced WAV", "audio/wav", "RIFF", commonv1.ResponseFormat_RESPONSE_FORMAT_WAV, 4},
-		{"half-speed FLAC", "audio/flac", "fLaC", commonv1.ResponseFormat_RESPONSE_FORMAT_FLAC, 0.5},
-		{"Ogg Opus", "audio/ogg", "OggS", commonv1.ResponseFormat_RESPONSE_FORMAT_OPUS, 1},
-		{"MP3", "audio/mpeg", "ID3", commonv1.ResponseFormat_RESPONSE_FORMAT_MP3, 1},
+		{name: "native WAV", contentType: "audio/wav", magic: "RIFF", format: commonv1.ResponseFormat_RESPONSE_FORMAT_WAV, speed: 1},
+		{name: "four-times paced WAV", contentType: "audio/wav", magic: "RIFF", format: commonv1.ResponseFormat_RESPONSE_FORMAT_WAV, speed: 4},
+		{name: "half-speed FLAC", contentType: "audio/flac", magic: "fLaC", format: commonv1.ResponseFormat_RESPONSE_FORMAT_FLAC, speed: 0.5},
+		{
+			name: "Ogg Opus", contentType: "audio/ogg", magic: "OggS", format: commonv1.ResponseFormat_RESPONSE_FORMAT_OPUS, speed: 1,
+			voice: "voice.feminine.neutral", wantVoice: "coral",
+		},
+		{
+			name: "MP3", contentType: "audio/mpeg", magic: "ID3", format: commonv1.ResponseFormat_RESPONSE_FORMAT_MP3, speed: 1,
+			voice: "voice.masculine.warm", wantVoice: "cedar",
+		},
+		{
+			name: "shared feminine preset keeps its alias", contentType: "audio/wav", magic: "RIFF", format: commonv1.ResponseFormat_RESPONSE_FORMAT_WAV,
+			voice: "voice.feminine.warm", wantVoice: "shimmer",
+		},
+		{
+			name: "shared masculine preset keeps its alias", contentType: "audio/wav", magic: "RIFF", format: commonv1.ResponseFormat_RESPONSE_FORMAT_WAV,
+			voice: "voice.masculine.neutral", wantVoice: "echo",
+		},
+		{
+			name: "supported explicit override wins", contentType: "audio/wav", magic: "RIFF", format: commonv1.ResponseFormat_RESPONSE_FORMAT_WAV,
+			voice: "voice.feminine.neutral", override: "marin", wantVoice: "marin",
+		},
+		{
+			name: "retired explicit nova is rejected", format: commonv1.ResponseFormat_RESPONSE_FORMAT_WAV,
+			voice: "voice.feminine.neutral", override: "nova", rejectVoice: true,
+		},
+		{
+			name: "retired explicit onyx is rejected", format: commonv1.ResponseFormat_RESPONSE_FORMAT_WAV,
+			voice: "voice.masculine.warm", override: "onyx", rejectVoice: true,
+		},
+		{
+			name: "preset alone cannot dispatch BYOK", format: commonv1.ResponseFormat_RESPONSE_FORMAT_WAV,
+			voice: "voice.feminine.neutral", omitKey: true,
+		},
 		{name: "incomplete"},
 		{name: "disconnect"},
 		{name: "cancellation"},
@@ -55,7 +89,13 @@ func TestOpenAIRealtimeBYOKPublicSynthesis(t *testing.T) {
 
 			dispatched := make(chan struct{})
 			disconnected := make(chan struct{})
+			var supplierCalls atomic.Int32
+			wantVoice := tc.wantVoice
+			if wantVoice == "" {
+				wantVoice = "alloy"
+			}
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				supplierCalls.Add(1)
 				assert.Equal(t, "/v1/realtime", r.URL.Path)
 				assert.Equal(t, "gpt-realtime-2.1-mini", r.URL.Query().Get("model"))
 				assert.Equal(t, "Bearer "+key, r.Header.Get("Authorization"))
@@ -102,7 +142,7 @@ func TestOpenAIRealtimeBYOKPublicSynthesis(t *testing.T) {
 				assert.Equal(t, "none", response.ToolChoice)
 				assert.Equal(t, 4096, response.MaxOutputTokens)
 				assert.Equal(t, []string{"audio"}, response.OutputModalities)
-				assert.Equal(t, "alloy", response.Audio.Output.Voice)
+				assert.Equal(t, wantVoice, response.Audio.Output.Voice)
 				assert.Equal(t, "audio/pcm", response.Audio.Output.Format.Type)
 				assert.Equal(t, 24000, response.Audio.Output.Format.Rate)
 				if assert.Len(t, response.Input, 1) && assert.Len(t, response.Input[0].Content, 1) {
@@ -111,7 +151,7 @@ func TestOpenAIRealtimeBYOKPublicSynthesis(t *testing.T) {
 					assert.Equal(t, "Read “café prêt.”", response.Input[0].Content[0].Text)
 				}
 
-				write(`{"type":"response.created","response":{"id":"resp_tts","status":"in_progress","audio":{"output":{"voice":"alloy","format":{"type":"audio/pcm","rate":24000}}}}}`)
+				write(fmt.Sprintf(`{"type":"response.created","response":{"id":"resp_tts","status":"in_progress","audio":{"output":{"voice":%q,"format":{"type":"audio/pcm","rate":24000}}}}}`, wantVoice))
 				for _, chunk := range [][]byte{pcm[:14000], pcm[14000:]} {
 					write(`{"type":"response.output_audio.delta","response_id":"resp_tts","item_id":"item_tts","output_index":0,"content_index":0,"delta":"` + base64.StdEncoding.EncodeToString(chunk) + `"}`)
 				}
@@ -141,6 +181,15 @@ func TestOpenAIRealtimeBYOKPublicSynthesis(t *testing.T) {
 			require.True(t, ok)
 			require.Equal(t, "tts.openai-speech-v1", declared.BYOKAdapterID, "default remains the existing contract")
 			declared.BYOKAdapterID = "tts.openai-realtime-v1"
+			require.Equal(t, "nova", declared.VoiceAliases["voice.feminine.neutral"])
+			require.Equal(t, "onyx", declared.VoiceAliases["voice.masculine.warm"])
+			// The opt-in catalog explicitly chooses these fixture replacements.
+			declared.VoiceAliases["voice.feminine.neutral"] = "coral"
+			declared.VoiceAliases["voice.masculine.warm"] = "cedar"
+			shipped, ok := providercatalog.ByID(declared.ID)
+			require.True(t, ok)
+			require.Equal(t, "nova", shipped.VoiceAliases["voice.feminine.neutral"])
+			require.Equal(t, "onyx", shipped.VoiceAliases["voice.masculine.warm"])
 			registry, err := byok.NewRegistriesForProviders([]providercatalog.Provider{declared})
 			require.NoError(t, err)
 			adapter, ok := registry.TTS[declared.ID].(*byok.OpenAIRealtimeTTS)
@@ -148,12 +197,24 @@ func TestOpenAIRealtimeBYOKPublicSynthesis(t *testing.T) {
 			adapter.Endpoint = "ws" + strings.TrimPrefix(srv.URL, "http") + "/v1/realtime?model=gpt-realtime-2.1-mini"
 			chain := ttschain.NewChain(ttschain.Options{BYOK: ttschain.NewBYOKProvider(registry.TTS), EnableBYOK: true})
 			client := newServer(t, ttsh.Deps{Chain: chain})
-			req := connect.NewRequest(&ttsv1.SynthesizeRequest{
-				Text: "Read “café prêt.”", Voice: "voice.neutral.default", Speed: tc.speed,
+			voice := tc.voice
+			if voice == "" {
+				voice = "voice.neutral.default"
+			}
+			message := &ttsv1.SynthesizeRequest{
+				Text: "Read “café prêt.”", Voice: voice, Speed: tc.speed,
 				ResponseFormat: tc.format,
-			})
+			}
+			if tc.override != "" {
+				message.VoiceOverrides = []*ttsv1.AdapterMapping{{
+					Tier: commonv1.ProviderTier_PROVIDER_TIER_BYOK, ProviderId: declared.ID, BackendVoiceId: tc.override,
+				}}
+			}
+			req := connect.NewRequest(message)
 			req.Header().Set(envelope.HeaderProvider, declared.ID)
-			req.Header().Set(envelope.HeaderKey, key)
+			if !tc.omitKey {
+				req.Header().Set(envelope.HeaderKey, key)
+			}
 			ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 			defer cancel()
 			if tc.name == "cancellation" {
@@ -166,9 +227,19 @@ func TestOpenAIRealtimeBYOKPublicSynthesis(t *testing.T) {
 				}()
 			}
 			result, err := client.Synthesize(ctx, req)
+			if tc.rejectVoice {
+				require.ErrorContains(t, err, "selected voice is unavailable in OpenAI Realtime")
+				require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+				require.Nil(t, result)
+				require.Zero(t, supplierCalls.Load())
+				return
+			}
 			if tc.contentType == "" {
 				require.Error(t, err)
 				require.Nil(t, result)
+				if tc.omitKey {
+					require.Zero(t, supplierCalls.Load())
+				}
 				if tc.name == "cancellation" {
 					require.Equal(t, connect.CodeCanceled, connect.CodeOf(err))
 					select {
@@ -182,10 +253,22 @@ func TestOpenAIRealtimeBYOKPublicSynthesis(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, "openai-tts", result.Msg.GetProviderId())
 			require.Equal(t, "gpt-realtime-2.1-mini", result.Msg.GetModelId())
-			require.Equal(t, "alloy", result.Msg.GetVoiceUsed())
+			require.Equal(t, wantVoice, result.Msg.GetVoiceUsed())
 			require.Equal(t, commonv1.ProviderTier_PROVIDER_TIER_BYOK, result.Msg.GetProviderTier())
 			require.Equal(t, tc.contentType, result.Msg.GetContentType())
 			require.True(t, strings.HasPrefix(string(result.Msg.GetAudio()), tc.magic))
+			require.EqualValues(t, 1, supplierCalls.Load())
+			if tc.format == commonv1.ResponseFormat_RESPONSE_FORMAT_OPUS {
+				require.GreaterOrEqual(t, len(result.Msg.GetAudio()), 64)
+				require.Contains(t, string(result.Msg.GetAudio()[:64]), "OpusHead")
+				if audio.HasFfprobe() {
+					metadata, err := audio.Probe(ctx, result.Msg.GetAudio())
+					require.NoError(t, err)
+					require.Equal(t, "ogg", metadata.Format)
+					require.Equal(t, "opus", metadata.Codec)
+					require.EqualValues(t, 1, metadata.Channels)
+				}
+			}
 			if tc.name == "native WAV" {
 				wav := result.Msg.GetAudio()
 				require.Len(t, wav, 44+len(pcm))

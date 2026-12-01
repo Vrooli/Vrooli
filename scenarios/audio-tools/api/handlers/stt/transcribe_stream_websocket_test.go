@@ -3,6 +3,7 @@ package stt
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -21,6 +22,7 @@ import (
 	"audio-tools/internal/stt/session"
 	"audio-tools/internal/sttengine"
 
+	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
 	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/require"
@@ -30,6 +32,53 @@ import (
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 )
+
+type brokenSpeechSettings struct{ staticStreamConfig }
+
+func (brokenSpeechSettings) Get(context.Context) (string, bool, error) {
+	return "", false, errors.New("fixture DB read failed")
+}
+
+func TestUnreadableSpeechSettingsStopReadinessAndAdmission(t *testing.T) {
+	for name, settings := range map[string]STTStreamConfigRepository{
+		"storage error": brokenSpeechSettings{}, "corrupt document": staticStreamConfig{raw: `{"engine_id":`},
+		"null document":    staticStreamConfig{raw: `null`},
+		"unknown mode":     staticStreamConfig{raw: `{"streaming_mode":"other"}`},
+		"unknown strategy": staticStreamConfig{raw: `{"strategy_preference":"other"}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			provider := observableSTTProvider{sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{Batch: true})}
+			chain := sttchain.NewChain(sttchain.Options{EnableLocal: true, LocalEngines: map[string]sttchain.Provider{"whisper-local": provider}})
+			reg := sttengine.Default()
+			deps := Deps{Chain: chain, Registry: reg, Selector: sttpkg.NewSelectorWithRegistry(chain, nil, reg),
+				Logger: logx.Std{}, Clock: schedule.System(), StreamConfig: settings}
+			ctx := context.Background()
+			readiness := DictationStreamReadiness(deps)(ctx, nil)
+			require.Equal(t, capabilities.StatusUnknown, readiness.Status)
+			require.Empty(t, readiness.ProviderID)
+
+			h := NewConnectHandler(deps)
+			_, err := h.Transcribe(ctx, connect.NewRequest(&sttv1.TranscribeRequest{Audio: testaudio.SpeechTonePauseTone3s()}))
+			require.Equal(t, connect.CodeUnavailable, connect.CodeOf(err))
+			require.NotContains(t, err.Error(), "fixture DB read")
+			_, err = h.ListEngines(ctx, connect.NewRequest(&sttv1.ListEnginesRequest{}))
+			require.Equal(t, connect.CodeUnavailable, connect.CodeOf(err))
+
+			server := httptest.NewServer(http.HandlerFunc(h.serveTranscribeStreamWebSocket))
+			t.Cleanup(server.Close)
+			conn, _, err := websocket.DefaultDialer.Dial("ws"+server.URL[len("http"):], nil)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = conn.Close() })
+			writeProtoFrame(t, conn, &sttv1.TranscribeStreamRequest{Payload: &sttv1.TranscribeStreamRequest_Start{Start: &sttv1.StreamStart{
+				ProtocolVersion: 2, SessionId: "unreadable-settings", ResumeToken: "unreadable-settings-token",
+			}}})
+			first := readProtoEvent(t, conn)
+			require.Equal(t, "stream_unavailable", first.GetError().GetCode())
+			require.Equal(t, readiness.Reason, first.GetError().GetMessage())
+			require.Zero(t, provider.CallCount())
+		})
+	}
+}
 
 func TestBrowserTranscribeStreamWebSocketUsesV2AdmissionAndDone(t *testing.T) {
 	deps := Deps{

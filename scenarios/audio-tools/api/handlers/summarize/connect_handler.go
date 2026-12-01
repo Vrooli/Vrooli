@@ -47,8 +47,11 @@ func (h *connectHandler) Summarize(ctx context.Context, req *connect.Request[sum
 	if h.deps.Chain == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("summarize chain not configured"))
 	}
+	env := envelope.FromConnectRequest(req)
 	localModelRole := strings.TrimSpace(req.Msg.GetLocalModelRole())
-	if localModelRole == "" {
+	// Automatic quality selection belongs to the unqualified local request.
+	// A supplied model or credential envelope still follows its normal chain.
+	if localModelRole == "" && strings.TrimSpace(req.Msg.GetModel()) == "" && env.Key == "" && env.LPBSToken == "" {
 		localModelRole = h.qualityEscalationRole(ctx, req.Msg.GetText())
 	}
 	if localModelRole != "" {
@@ -60,7 +63,6 @@ func (h *connectHandler) Summarize(ctx context.Context, req *connect.Request[sum
 			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("unsupported local summarize role %q", localModelRole))
 		}
 	}
-	env := envelope.FromConnectRequest(req)
 	chainReq := summarizechain.Request{
 		Text:           req.Msg.Text,
 		Level:          protomap.SummarizeLevelFromProto(req.Msg.GetLevel()),
@@ -107,8 +109,18 @@ func (h *connectHandler) Summarize(ctx context.Context, req *connect.Request[sum
 	row.PromptTokens = protoint.FromInt64(int64(res.PromptTokens))
 	row.OutputTokens = protoint.FromInt64(int64(res.OutputTokens))
 	row.FallbackReason = fallbackReason
+	if res.Tier == summarizechain.TierLocal {
+		// A delivery check runs after routing, so a format refusal does not
+		// trigger a second provider or discard usage from the local inference.
+		if err = intsumm.ValidateSpokenWordBudget(chainReq.Level, res.Text); err != nil {
+			row.Error = err.Error()
+		}
+	}
 	if h.deps.Usage != nil {
 		h.deps.Usage.Enqueue(row)
+	}
+	if err != nil {
+		return nil, mapChainError(err)
 	}
 	resp.Msg = &summv1.SummarizeResponse{
 		Text:         res.Text,

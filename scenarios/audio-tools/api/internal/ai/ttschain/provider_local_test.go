@@ -202,6 +202,60 @@ func TestFailoverLocalProviderDoesNotMaskSynthesisErrors(t *testing.T) {
 	require.ErrorIs(t, err, tts.ErrInternal)
 }
 
+func TestAutoLocalProviderResolvesNamedPresetsBeforeSynthesis(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		voice     string
+		overrides map[string]string
+		kaleError error
+		wantVoice string
+		wantOwner string
+		wantCalls []string
+	}{
+		{name: "French stock preset", voice: "ff_siwis", wantVoice: "ff_siwis", wantOwner: "kokoro", wantCalls: []string{"kale list", "kokoro list", "kokoro synth"}},
+		{name: "runtime voice name", voice: "KeNziE", wantVoice: "KeNziE", wantOwner: "kale", wantCalls: []string{"kale list", "kale synth"}},
+		{name: "historical default", voice: "af_heart", wantVoice: "kenzie", wantOwner: "kale", wantCalls: []string{"kale synth"}},
+		{name: "explicit Kale override", voice: "ff_siwis", overrides: map[string]string{tts.AdapterLocalKale: "simone"}, wantVoice: "simone", wantOwner: "kale", wantCalls: []string{"kale synth"}},
+		{name: "unknown preset", voice: "missing", kaleError: tts.ErrInvalidArgument, wantCalls: []string{"kale list", "kokoro list", "kale synth"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls []string
+			service := func(owner string, voice tts.Voice, synthErr error) *tts.Service {
+				return tts.NewService(tts.Deps{
+					GetConfig: func() tts.Config { return tts.DefaultConfig() },
+					KokoroCapability: func(context.Context) (string, string) {
+						return "available", owner
+					},
+					ListVoiceCatalog: func(context.Context) ([]tts.Voice, error) {
+						calls = append(calls, owner+" list")
+						return []tts.Voice{voice}, nil
+					},
+					SynthesizeAudio: func(context.Context, tts.SynthesizeInput) (io.ReadCloser, string, error) {
+						calls = append(calls, owner+" synth")
+						if synthErr != nil {
+							return nil, "", synthErr
+						}
+						return io.NopCloser(strings.NewReader("audio")), "audio/mpeg", nil
+					},
+					Logger: logx.Std{L: log.New(io.Discard, "", 0)},
+				})
+			}
+			kale := ttschain.NewConfiguredLocalProvider(service("kale", tts.Voice{ID: "s057b", Name: "Kenzie"}, tc.kaleError), nil, "kale", "kale", tts.AdapterLocalKale, tts.LocalKaleMapping)
+			kokoro := ttschain.NewConfiguredLocalProvider(service("kokoro", tts.Voice{ID: "ff_siwis"}, nil), nil, "kokoro", "kokoro", tts.AdapterLocalKokoro, tts.LocalKokoroMapping)
+			auto := ttschain.NewFailoverLocalProvider(kale, kokoro)
+			res, err := auto.Synthesize(t.Context(), ttschain.Request{Text: "A generated fixture", Voice: tc.voice, VoiceOverrides: tc.overrides})
+			require.Equal(t, tc.wantCalls, calls)
+			if tc.kaleError != nil {
+				require.ErrorIs(t, err, tc.kaleError)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tc.wantOwner, res.ProviderID)
+			require.Equal(t, tc.wantVoice, res.VoiceUsed)
+		})
+	}
+}
+
 func TestFailoverStartsKaleLazilyThenStartsKokoroOnFallback(t *testing.T) {
 	var kaleReady, kokoroReady atomic.Bool
 	var starts atomic.Int32

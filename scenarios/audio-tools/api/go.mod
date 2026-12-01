@@ -41,6 +41,8 @@ require (
 
 require github.com/vrooli/envkit-go v0.0.0
 
+require golang.org/x/text v0.42.0
+
 require (
 	github.com/santhosh-tekuri/jsonschema/v5 v5.3.1 // indirect
 	github.com/vrooli/ai-go v0.0.0 // indirect

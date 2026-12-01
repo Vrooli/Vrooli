@@ -8,6 +8,8 @@
 // complete, accounted final result. `--offline-after-partial-ms` closes the
 // active product WebSocket while CDP network emulation is offline. Set
 // `--offline-attempt all` to inject the interruption on every cohort turn.
+// Use `--require-journal-cleanup` to verify that the captured turn was
+// persisted and that its IndexedDB key is removed after successful delivery.
 
 import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -16,6 +18,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { capturePacing, waitForBrowserCapture } from './browser-capture-progress.mjs';
 
 const args = new Map();
 for (let i = 2; i < process.argv.length; i += 1) {
@@ -40,6 +43,7 @@ if (offlineAttempt !== 'all' && (!Number.isInteger(offlineAttempt) || offlineAtt
 }
 const injectOfflineOnAttempt = (index) => offlineAttempt === 'all' || offlineAttempt === index;
 const interruptAfterPartial = args.has('interrupt-after-partial');
+const requireJournalCleanup = args.has('require-journal-cleanup');
 const captureAtLeastMs = Number(get('capture-at-least-ms', '0'));
 const interruptAtCaptureMs = Number(get('interrupt-at-capture-ms', '0'));
 if (![captureAtLeastMs, interruptAtCaptureMs].every((value) => Number.isSafeInteger(value) && value >= 0)) {
@@ -118,6 +122,47 @@ function evaluate(expression, sessionId, timeout = 30000) {
   });
 }
 
+async function inspectJournalInBrowser(turn, waitForRemoval) {
+  const databaseName = 'vrooli-audio-turn-journal';
+  if (!(await indexedDB.databases()).some(({name}) => name === databaseName)) return null;
+  const key = turn.sessionId + ':' + turn.generation;
+  const counts = () => new Promise((resolve, reject) => {
+    const request = indexedDB.open(databaseName);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const stores = ['turns', 'turnMeta', 'turnRecords'];
+      if (!stores.every(name => db.objectStoreNames.contains(name))) {
+        db.close();
+        reject(new Error('voice journal schema is incomplete'));
+        return;
+      }
+      const transaction = db.transaction(stores, 'readonly');
+      const snapshots = transaction.objectStore('turns').count(key);
+      const metadata = transaction.objectStore('turnMeta').count(key);
+      const records = transaction.objectStore('turnRecords').index('byKey').count(key);
+      transaction.oncomplete = () => {
+        db.close();
+        resolve({snapshots: snapshots.result, metadata: metadata.result, records: records.result});
+      };
+      transaction.onabort = () => { db.close(); reject(transaction.error); };
+    };
+  });
+  const deadline = performance.now() + 2_000;
+  let observed;
+  do {
+    observed = await counts();
+    if (!waitForRemoval || Object.values(observed).every(count => count === 0)) return observed;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  } while (performance.now() < deadline);
+  return observed;
+}
+
+async function journalRows(sessionId, turn, waitForRemoval = false) {
+  const key = {sessionId: turn.sessionId, generation: turn.generation};
+  return evaluate(`(${inspectJournalInBrowser.toString()})(${JSON.stringify(key)}, ${waitForRemoval})`, sessionId, 4_000);
+}
+
 async function waitForChrome() {
   const deadline = Date.now() + 15000;
   while (Date.now() < deadline) {
@@ -137,21 +182,13 @@ async function waitForChrome() {
 }
 
 async function waitForCapture(sessionId, turnId, targetMs) {
-  return evaluate(`(async (turnId, targetMs) => {
-    const deadline = performance.now() + targetMs + 15000;
-    while (performance.now() < deadline) {
-      const diag = globalThis.__VROOLI_AUDIO_STREAM_DIAGNOSTIC__?.latest;
-      if (diag?.sessionId === turnId) {
-        const captureMs = diag.capturedSamples * 1000 / diag.streamSampleRateHz;
-        if (['completed', 'failed', 'cancelled'].includes(diag.state)) {
-          throw new Error('turn ended before the capture target: ' + diag.state + ' at ' + Math.round(captureMs) + ' ms');
-        }
-        if (captureMs >= targetMs) return captureMs;
-      }
-      await new Promise(resolve => setTimeout(resolve, 50));
-    }
-    throw new Error('timed out before capturing ' + targetMs + ' ms');
-  })(${JSON.stringify(turnId)}, ${targetMs})`, sessionId, targetMs + 20000);
+  const inputs = [turnId, targetMs, capturePacing].map(value => JSON.stringify(value)).join(', ');
+  const timeout = Math.ceil(targetMs * capturePacing.wallToCaptureRatio) + capturePacing.stallMs + 5_000;
+  const outcome = await evaluate(`(${waitForBrowserCapture.toString()})(${inputs})`, sessionId, timeout);
+  if (outcome.failure) {
+    throw Object.assign(new Error(outcome.failure), { captureFailure: outcome });
+  }
+  return outcome.captureMs;
 }
 
 async function runTurn(sessionId, index) {
@@ -176,7 +213,7 @@ async function runTurn(sessionId, index) {
       if (diag?.firstPartialAtMs != null && visible && diag.visibleRevisionCount >= 2) {
         return {
           firstVisibleAtMs, firstSignalAtMs: diag.firstSignalAtMs ?? null,
-          visibleRevisionCount: diag.visibleRevisionCount, sessionId: diag.sessionId,
+          visibleRevisionCount: diag.visibleRevisionCount, sessionId: diag.sessionId, generation: diag.generation,
           providerId: diag.providerId, modelId: diag.modelId, providerTier: diag.providerTier,
         };
       }
@@ -224,6 +261,7 @@ async function runTurn(sessionId, index) {
   } else {
     await delay(1200);
   }
+  const journalBefore = requireJournalCleanup ? await journalRows(sessionId, observed) : null;
   await clickRecord(sessionId);
   const terminal = await evaluate(`(async (sessionId) => {
     const deadline = performance.now() + 15000;
@@ -240,6 +278,10 @@ async function runTurn(sessionId, index) {
   const finalWords = transcriptWords(added);
   const textMatches = !expectedText || finalWords === expectedWords;
   const complete = terminal.state === 'completed' && terminal.terminalReason === 'final';
+  const journalAfter = requireJournalCleanup && complete ? await journalRows(sessionId, terminal, true) : null;
+  const journalCleaned = requireJournalCleanup ? terminal.durability === 'persistent'
+    && (journalBefore?.records > 0 || journalBefore?.snapshots > 0)
+    && journalAfter !== null && Object.values(journalAfter).every(count => count === 0) : null;
   const accounted = terminal.capturedSamples === terminal.processedEndSample
     && terminal.capturedSequence === terminal.sentSequence
     && terminal.sentSequence === terminal.processedSequence
@@ -304,7 +346,8 @@ async function runTurn(sessionId, index) {
     clickToFirstVisiblePartialMs: observed.firstVisibleAtMs - started,
     startedAtMs: started,
     transportPassed,
-    passed: transportPassed && textMatches,
+    journalCleanup: requireJournalCleanup ? {before: journalBefore, after: journalAfter, passed: journalCleaned} : null,
+    passed: transportPassed && textMatches && journalCleaned !== false,
     failure: !complete
       ? `terminal ${terminal.state} (${terminal.terminalReason ?? 'no terminal reason'})`
       : !textMatches
@@ -317,7 +360,9 @@ async function runTurn(sessionId, index) {
       ? `expected provider ${expectedProvider}, received ${terminal.providerId ?? 'unknown'}`
       : !injectedInterruptionObserved
         ? 'the injected interruption did not produce a replay transition'
-      : undefined,
+      : journalCleaned === false
+        ? 'could not verify a persisted journal was removed after the final transcript'
+        : undefined,
   };
 }
 
@@ -407,7 +452,12 @@ try {
   const runs = [];
   for (let i = 1; i <= attempts; i += 1) {
     try { runs.push(await runTurn(sessionId, i)); }
-    catch (error) { runs.push({ attempt: i, passed: false, state: 'failed', finishedAt: new Date().toISOString(), failure: String(error) }); }
+    catch (error) {
+      runs.push({
+        attempt: i, passed: false, state: 'failed', finishedAt: new Date().toISOString(),
+        failure: String(error), captureFailure: error.captureFailure,
+      });
+    }
     if (i < attempts) await delay(250);
   }
   const successes = runs.filter((run) => run.passed);
@@ -434,6 +484,8 @@ try {
       host: `${os.platform()}-${os.arch()}`,
       capture: 'Chrome file-backed fake microphone, paced by browser media device',
       minimumCaptureMs: captureAtLeastMs || null,
+      capturePacing: captureAtLeastMs > 0 ? capturePacing : null,
+      requireJournalCleanup,
       interruptionCaptureTargetMs: interruptAtCaptureMs || null,
       injectedInterruption: offlineDurationMs > 0 && offlineAttempt !== 0
         ? `Product WebSocket closed with code 4001 while Chrome was offline for ${offlineDurationMs} ms after the first visible partial on ${offlineAttempt === 'all' ? 'every attempt' : `attempt ${offlineAttempt}`}`
@@ -446,7 +498,9 @@ try {
     },
     buildIdentity: { api: apiHealth?.build_identity ?? apiHealth?.upstream?.build_identity ?? null },
     attemptCount: attempts,
-    completedFinalCount: successes.filter((run) => run.state === 'completed' && run.terminalReason === 'final').length,
+    journalCleanupPassedCount: requireJournalCleanup ? runs.filter(run => run.journalCleanup?.passed).length : null,
+    completedFinalCount: runs.filter((run) => run.state === 'completed' && run.terminalReason === 'final').length,
+    passedCount: successes.length,
     failedOrIncompleteCount: attempts - successes.length,
     transportCompleteCount: transportRuns.length,
     lexicalMatchCount: expectedText ? runs.filter((run) => run.expectedTextMatches).length : null,

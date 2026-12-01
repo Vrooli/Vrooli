@@ -1,5 +1,5 @@
 import { createClient } from "@connectrpc/connect";
-import { AudioFormat, ProviderTier } from "@vrooli/proto-types/audio-tools/v1/common/common_pb";
+import { ProviderTier } from "@vrooli/proto-types/audio-tools/v1/common/common_pb";
 import {
   Capability,
   DiagnosticsService,
@@ -8,6 +8,7 @@ import {
 import { SummarizeService, SummarizeLevel } from "@vrooli/proto-types/audio-tools/v1/summarize/summarize_pb";
 import { STTService, type TranscribeResponse, type WordTimestamp } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
 import { transport } from "../api/client";
+import { recordingTranscriptionInput } from "./recordingInput";
 import { tryCall, type Result } from "./result";
 import { normalizeConnectError } from "./settings";
 
@@ -105,17 +106,21 @@ export interface TranscribeResult {
   trace: ProviderTrace;
   durationSeconds?: number;
   wordTimestamps?: WordTimestamp[];
-}
-
-export async function recordingTranscriptionInput(file: File) {
-  return { audio: new Uint8Array(await file.arrayBuffer()), format: AudioFormat.WAV };
+  speakerExtraction?: "separated" | "original" | "rejected" | "mixed" | "incomplete";
+  speakerAttributionUnavailable?: boolean;
 }
 
 export function transcriptionResult(response: TranscribeResponse): TranscribeResult {
+  const disposition = response.policyDetails?.speaker_extraction_disposition;
   return {
     text: response.text,
     durationSeconds: response.durationSeconds,
     wordTimestamps: response.wordTimestamps,
+    speakerAttributionUnavailable: response.policyDetails?.recording_speaker_attribution === "unavailable",
+    speakerExtraction: disposition === "separated" || disposition === "original" || disposition === "rejected"
+      || disposition === "mixed" || disposition === "incomplete"
+      ? disposition
+      : undefined,
     trace: {
       providerTier: providerTierLabel(response.providerTier),
       providerId: response.providerId,

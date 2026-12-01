@@ -2,8 +2,10 @@ package ttschain
 
 import (
 	"context"
+	"strings"
 
 	"audio-tools/internal/ai/chains/tiered"
+	"audio-tools/internal/tts"
 )
 
 // Stream runs a streaming synthesis session through the chain. Tier
@@ -15,6 +17,9 @@ import (
 func (c *Chain) Stream(ctx context.Context, req Request) (<-chan AudioFrame, error) {
 	if req.HostedBatch {
 		return nil, ErrHostedBatchUnavailable
+	}
+	if strings.HasPrefix(req.Voice, tts.LocalPresetPrefix) {
+		return c.bufferedFallback(ctx, req), nil
 	}
 	for _, slot := range tiered.Order(c.localFirst) {
 		if c.Coordinator == nil {
@@ -57,15 +62,17 @@ func (c *Chain) bufferedFallback(ctx context.Context, req Request) <-chan AudioF
 			return
 		}
 		out <- AudioFrame{
-			Audio:       res.Audio,
-			ContentType: res.ContentType,
-			IsFinal:     true,
-			Tier:        res.Tier,
-			ProviderID:  res.ProviderID,
-			ModelID:     res.ModelID,
-			VoiceUsed:   res.VoiceUsed,
-			Latency:     res.Latency,
-			ContentHash: res.ContentHash,
+			Audio:         res.Audio,
+			ContentType:   res.ContentType,
+			IsFinal:       true,
+			Tier:          res.Tier,
+			ProviderID:    res.ProviderID,
+			ModelID:       res.ModelID,
+			VoiceUsed:     res.VoiceUsed,
+			Latency:       res.Latency,
+			ContentHash:   res.ContentHash,
+			CompleteAudio: true,
+			CacheBackend:  res.CacheBackend,
 		}
 	}()
 	return out

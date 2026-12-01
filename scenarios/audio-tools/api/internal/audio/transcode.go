@@ -10,6 +10,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"os/exec"
 	"strconv"
@@ -77,13 +78,6 @@ type Runner interface {
 	Run(ctx context.Context, name string, stdin []byte, args ...string) (stdout []byte, err error)
 }
 
-// FileOutputRunner is the optional runner extension used by operations that
-// need several seekable outputs from one ffmpeg process. Keeping this
-// separate preserves the simple stdout contract used by existing fakes.
-type FileOutputRunner interface {
-	RunToFiles(ctx context.Context, name string, args ...string) error
-}
-
 // StderrRunner is the optional Runner extension for invocations whose real
 // output is diagnostic text on stderr (loudnorm reports its pass-1/pass-2
 // measurements there). Runner's stdout-only contract would discard it, so
@@ -91,6 +85,11 @@ type FileOutputRunner interface {
 // normalization treats that as unknown rather than fatal.
 type StderrRunner interface {
 	RunWithStderr(ctx context.Context, name string, stdin []byte, args ...string) (stdout, stderr []byte, err error)
+}
+
+// writerRunner streams structured FFmpeg output without retaining the report.
+type writerRunner interface {
+	RunToWriter(ctx context.Context, name string, stdout io.Writer, args ...string) error
 }
 
 type execRunner struct{}
@@ -101,25 +100,75 @@ func (r execRunner) Run(ctx context.Context, name string, stdin []byte, args ...
 }
 
 func (execRunner) RunWithStderr(ctx context.Context, name string, stdin []byte, args ...string) ([]byte, []byte, error) {
+	var stdout bytes.Buffer
+	var stderr nativeDiagnostics
+	var destination io.Writer = &stdout
+	var capped *cappedOutput
+	if budget := budgetFromContext(ctx); budget != nil {
+		limit := int(budget.remaining.Load())
+		if name == "ffprobe" {
+			// Probe output is JSON metadata and has a separate allowance.
+			const maxProbeBytes = 1 << 20
+			limit = maxProbeBytes
+		}
+		var stop context.CancelFunc
+		ctx, stop = context.WithCancel(ctx)
+		defer stop()
+		capped = &cappedOutput{budget: newOutputBudget(limit), stop: stop}
+		destination = capped
+	}
 	cmd := exec.CommandContext(ctx, name, args...)
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)
 	}
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		return stdout.Bytes(), stderr.Bytes(), fmt.Errorf("%s: %w: %s", name, err, stderr.String())
+	cmd.Stdout, cmd.Stderr = destination, &stderr
+	err := cmd.Run()
+	output := stdout.Bytes()
+	if capped != nil {
+		if capped.err != nil {
+			return nil, stderr.Bytes(), capped.err
+		}
+		output = capped.buffer
 	}
-	return stdout.Bytes(), stderr.Bytes(), nil
+	if err != nil {
+		return output, stderr.Bytes(), fmt.Errorf("%s: %w: %s", name, err, stderr.String())
+	}
+	return output, stderr.Bytes(), nil
 }
 
-func (execRunner) RunToFiles(ctx context.Context, name string, args ...string) error {
+func (execRunner) RunToWriter(ctx context.Context, name string, stdout io.Writer, args ...string) error {
 	cmd := exec.CommandContext(ctx, name, args...)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
+	var stderr nativeDiagnostics
+	cmd.Stdout, cmd.Stderr = stdout, &stderr
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("%s: %w: %s", name, err, stderr.String())
+	}
+	return nil
+}
+
+func runFfmpegToWriter(ctx context.Context, stdout io.Writer, args ...string) error {
+	if !hasFfmpeg() {
+		return ErrFFmpegMissing
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	full := append(ffmpegBaseArgsAt("error"), args...)
+	var err error
+	if r, ok := DefaultRunner.(writerRunner); ok {
+		err = r.RunToWriter(ctx, "ffmpeg", stdout, full...)
+	} else {
+		var report []byte
+		report, err = DefaultRunner.Run(ctx, "ffmpeg", nil, full...)
+		if err == nil {
+			_, err = stdout.Write(report)
+		}
+	}
+	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		return fmt.Errorf("%w: %w", ErrFfmpegExec, err)
 	}
 	return nil
 }
@@ -226,6 +275,11 @@ func runFfmpegAt(ctx context.Context, input []byte, logLevel string, args ...str
 		// chain) so handlers can surface an actionable InvalidArgument
 		// instead of a bare Internal error.
 		return nil, stderr, fmt.Errorf("%w: %w", ErrFfmpegExec, err)
+	}
+	if budget := budgetFromContext(ctx); budget != nil {
+		if err := budget.use(len(stdout)); err != nil {
+			return nil, stderr, err
+		}
 	}
 	if err := CompleteStreamedWAV(stdout); err != nil {
 		return nil, stderr, err

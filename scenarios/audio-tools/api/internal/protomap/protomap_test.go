@@ -42,12 +42,14 @@ func TestProviderTier_Roundtrip(t *testing.T) {
 
 func TestAudioFormat_Roundtrip(t *testing.T) {
 	pairs := map[string]commonv1.AudioFormat{
-		"wav":  commonv1.AudioFormat_AUDIO_FORMAT_WAV,
-		"mp3":  commonv1.AudioFormat_AUDIO_FORMAT_MP3,
-		"flac": commonv1.AudioFormat_AUDIO_FORMAT_FLAC,
-		"ogg":  commonv1.AudioFormat_AUDIO_FORMAT_OGG,
-		"webm": commonv1.AudioFormat_AUDIO_FORMAT_WEBM,
-		"opus": commonv1.AudioFormat_AUDIO_FORMAT_OPUS,
+		"wav":       commonv1.AudioFormat_AUDIO_FORMAT_WAV,
+		"mp3":       commonv1.AudioFormat_AUDIO_FORMAT_MP3,
+		"flac":      commonv1.AudioFormat_AUDIO_FORMAT_FLAC,
+		"ogg":       commonv1.AudioFormat_AUDIO_FORMAT_OGG,
+		"webm":      commonv1.AudioFormat_AUDIO_FORMAT_WEBM,
+		"opus":      commonv1.AudioFormat_AUDIO_FORMAT_OPUS,
+		"aac":       commonv1.AudioFormat_AUDIO_FORMAT_AAC,
+		"pcm_s16le": commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE,
 	}
 	for s, p := range pairs {
 		if got := protomap.AudioFormatToProto(s); got != p {
@@ -59,6 +61,9 @@ func TestAudioFormat_Roundtrip(t *testing.T) {
 	}
 	if got := protomap.AudioFormatToProto("xyz"); got != commonv1.AudioFormat_AUDIO_FORMAT_UNSPECIFIED {
 		t.Errorf("unknown → %v", got)
+	}
+	if got := protomap.AudioFormatToProto("pcm"); got != commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE {
+		t.Errorf("pcm alias → %v", got)
 	}
 	if got := protomap.AudioFormatFromProto(commonv1.AudioFormat_AUDIO_FORMAT_UNSPECIFIED); got != "" {
 		t.Errorf("UNSPECIFIED → %q", got)

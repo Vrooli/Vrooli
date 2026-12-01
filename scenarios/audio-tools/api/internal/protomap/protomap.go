@@ -3,13 +3,14 @@
 // and the typed proto enums + well-known types now used on the API
 // surface.
 //
-// Two-way maps are intentionally explicit per enum so unknown inputs
-// translate to the UNSPECIFIED zero value rather than panicking — the
-// API layer rejects UNSPECIFIED via protovalidate or explicit checks.
+// Unknown inputs translate to the UNSPECIFIED zero value. The API layer
+// rejects UNSPECIFIED via protovalidate or explicit checks.
 package protomap
 
 import (
 	"time"
+
+	"audio-tools/internal/audioformat"
 
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -45,23 +46,12 @@ var providerTierFromProto = map[commonv1.ProviderTier]string{
 // -----------------------------------------------------------------------------
 
 func AudioFormatToProto(s string) commonv1.AudioFormat {
-	return enumToProto(s, audioFormatToProto, commonv1.AudioFormat_AUDIO_FORMAT_UNSPECIFIED)
+	return audioformat.ToProto(audioformat.CodecFromString(s))
 }
 
 func AudioFormatFromProto(f commonv1.AudioFormat) string {
-	return enumFromProto(f, audioFormatFromProto)
-}
-
-var audioFormatToProto = map[string]commonv1.AudioFormat{
-	"wav": commonv1.AudioFormat_AUDIO_FORMAT_WAV, "mp3": commonv1.AudioFormat_AUDIO_FORMAT_MP3, "flac": commonv1.AudioFormat_AUDIO_FORMAT_FLAC,
-	"ogg": commonv1.AudioFormat_AUDIO_FORMAT_OGG, "webm": commonv1.AudioFormat_AUDIO_FORMAT_WEBM, "opus": commonv1.AudioFormat_AUDIO_FORMAT_OPUS,
-	"aac": commonv1.AudioFormat_AUDIO_FORMAT_AAC, "pcm_s16le": commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE, "pcm": commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE,
-}
-
-var audioFormatFromProto = map[commonv1.AudioFormat]string{
-	commonv1.AudioFormat_AUDIO_FORMAT_WAV: "wav", commonv1.AudioFormat_AUDIO_FORMAT_MP3: "mp3", commonv1.AudioFormat_AUDIO_FORMAT_FLAC: "flac",
-	commonv1.AudioFormat_AUDIO_FORMAT_OGG: "ogg", commonv1.AudioFormat_AUDIO_FORMAT_WEBM: "webm", commonv1.AudioFormat_AUDIO_FORMAT_OPUS: "opus",
-	commonv1.AudioFormat_AUDIO_FORMAT_AAC: "aac", commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE: "pcm_s16le",
+	codec, _ := audioformat.FromProto(f)
+	return codec.String()
 }
 
 // -----------------------------------------------------------------------------

@@ -17,6 +17,7 @@ import (
 	"audio-tools/internal/ai/ttschain"
 	"audio-tools/internal/audio"
 	"audio-tools/internal/audioformat"
+	"audio-tools/internal/tts"
 )
 
 const (
@@ -36,6 +37,7 @@ type OpenAIRealtimeTTS struct {
 	ProviderID string
 	Endpoint   string
 	Dialer     *websocket.Dialer
+	voices     tts.AdapterVoiceMap
 }
 
 func NewOpenAIRealtimeTTS() *OpenAIRealtimeTTS {
@@ -43,6 +45,7 @@ func NewOpenAIRealtimeTTS() *OpenAIRealtimeTTS {
 		ProviderID: "openai-tts",
 		Endpoint:   "wss://api.openai.com/v1/realtime?model=" + openAIRealtimeTTSModel,
 		Dialer:     websocket.DefaultDialer,
+		voices:     tts.OpenAIMapping,
 	}
 }
 
@@ -81,11 +84,14 @@ func (a *OpenAIRealtimeTTS) Synthesize(ctx context.Context, key string, req ttsc
 	if (speed != 1 || format != audioformat.OutputWAV) && !audio.HasFfmpeg() {
 		return nil, audioformat.ErrFfmpegRequired
 	}
-	voice := canonicalToOpenAIVoice(req.Voice, req.VoiceOverrides)
+	voice, ok := a.voices.Resolve(req.Voice, req.VoiceOverrides, "byok:"+a.ProviderID)
+	if !ok {
+		voice = "alloy"
+	}
 	switch voice {
 	case "alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse", "marin", "cedar":
 	default:
-		return nil, errors.New("OpenAI Realtime TTS: selected voice is unavailable in Realtime")
+		return nil, fmt.Errorf("%w: selected voice is unavailable in OpenAI Realtime", tts.ErrInvalidArgument)
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, realtimeSpeechTimeout)

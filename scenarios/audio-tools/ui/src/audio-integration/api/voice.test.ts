@@ -11,10 +11,6 @@ import {
 } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
 import { TranscribeStreamEventSchema } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
 
-import {
-  streamingModeLabel,
-  strategyPreferenceLabel,
-} from "@vrooli/audio-capture-browser";
 import { createVoiceApi } from "./voice";
 import type { AudioToolsClient } from "../client";
 
@@ -34,15 +30,6 @@ function makeFakeClient(opts: {
     summarize: {} as never,
   };
 }
-
-describe("streamingModeLabel", () => {
-  it("maps each enum value to its CLI label", () => {
-    expect(streamingModeLabel(StreamingMode.AUTO)).toBe("auto");
-    expect(streamingModeLabel(StreamingMode.OFF)).toBe("off");
-    expect(streamingModeLabel(StreamingMode.UNSPECIFIED)).toBe("unspecified");
-    expect(streamingModeLabel(undefined)).toBe("unspecified");
-  });
-});
 
 describe("browser voice WebSocket routing", () => {
   it("uses the canonical same-origin upgrade path without duplicating api-base /ws", () => {
@@ -118,17 +105,6 @@ describe("browser voice WebSocket routing", () => {
     } finally {
       vi.stubGlobal("WebSocket", original);
     }
-  });
-});
-
-describe("strategyPreferenceLabel", () => {
-  it("maps each enum value to its CLI label", () => {
-    expect(strategyPreferenceLabel(StrategyPreference.AUTO)).toBe("auto");
-    expect(strategyPreferenceLabel(StrategyPreference.VAD)).toBe("vad");
-    expect(strategyPreferenceLabel(StrategyPreference.OVERLAP)).toBe("overlap");
-    expect(strategyPreferenceLabel(StrategyPreference.PASSTHROUGH)).toBe("passthrough");
-    expect(strategyPreferenceLabel(StrategyPreference.UNSPECIFIED)).toBe("unspecified");
-    expect(strategyPreferenceLabel(undefined)).toBe("unspecified");
   });
 });
 

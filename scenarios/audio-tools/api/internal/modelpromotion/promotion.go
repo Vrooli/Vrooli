@@ -1,9 +1,9 @@
 // Package modelpromotion joins model-catalog declarations to owner-produced
 // qualification receipts. A seed reference or status string is never proof.
 // Catalog selection consumes results through DefaultForVerified and
-// Result.VerifiedFor. Corpus quality, interactive latency, and model-memory
-// receipt resolution are integrated; defaults remain unchanged until all five
-// facets have passing owner receipts.
+// Result.VerifiedFor. Corpus quality, interactive latency, model memory, and
+// device platform evidence have integrated owners. Promotion requires passing
+// owner receipts for every facet.
 package modelpromotion
 
 import (
@@ -94,7 +94,10 @@ func ownerForFacet(facet string) (string, bool) {
 		return "audio-tools.experiment.qualification_evidence", true
 	}
 	if facet == FacetMemory {
-		return "audio-tools.experiment.qualification_evidence", true
+		return modelMemoryReviewOwner, true
+	}
+	if facet == FacetPlatform {
+		return platformReceiptOwner, true
 	}
 	return "", false
 }

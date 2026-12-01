@@ -71,12 +71,20 @@ type SpeakerStage struct {
 
 func (SpeakerStage) Name() string { return "speaker" }
 
+func (s SpeakerStage) allowsTextWithoutAudio() bool {
+	if s.Isolation == nil {
+		return true
+	}
+	policy, ok := s.Isolation.(MissingAudioPolicy)
+	return ok && policy.AllowMissingAudio()
+}
+
 func (s SpeakerStage) Apply(ctx context.Context, in SegmentDecision) SegmentDecision {
 	if s.Isolation == nil {
 		return in
 	}
 	if len(in.Audio) == 0 {
-		if policy, ok := s.Isolation.(MissingAudioPolicy); ok && policy.AllowMissingAudio() {
+		if s.allowsTextWithoutAudio() {
 			in.FallbackUsed = true
 			in.SpeakerPolicy = "degraded"
 			return in

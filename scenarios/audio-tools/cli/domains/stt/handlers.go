@@ -17,6 +17,7 @@ import (
 
 	"github.com/vrooli/cli-core/cliapp"
 
+	audioconnect "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/audio/audio_v1connect"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 	sttconnect "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt/stt_v1connect"
@@ -26,6 +27,7 @@ type handlers struct {
 	core    *cliapp.ScenarioApp
 	client  sttconnect.STTServiceClient
 	stream  sttconnect.STTServiceClient
+	audio   audioconnect.AudioProcessingServiceClient
 	admin   sttconnect.STTAdminServiceClient
 	jobs    sttconnect.RecordingJobsServiceClient
 	uploads sttconnect.RecordingUploadsServiceClient
@@ -109,6 +111,7 @@ func newHandlers(core *cliapp.ScenarioApp) *handlers {
 		core:    core,
 		client:  sttconnect.NewSTTServiceClient(httpClient, baseURL),
 		stream:  NewStreamingSTTClient(core, baseURL),
+		audio:   audioconnect.NewAudioProcessingServiceClient(httpClient, baseURL),
 		admin:   sttconnect.NewSTTAdminServiceClient(httpClient, baseURL),
 		jobs:    sttconnect.NewRecordingJobsServiceClient(httpClient, baseURL),
 		uploads: sttconnect.NewRecordingUploadsServiceClient(httpClient, baseURL),

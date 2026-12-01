@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"audio-tools/internal/modelcatalog"
 	"audio-tools/internal/tts"
@@ -55,8 +56,8 @@ func NewConfiguredLocalProvider(svc *tts.Service, clk schedule.Clock, providerID
 }
 
 // NewFailoverLocalProvider keeps Kale preferred while retaining the Kokoro
-// local route as an availability fallback. Fallback is only attempted for
-// ErrUnavailable; invalid input and synthesis faults remain visible.
+// local route as a fallback for availability and explicit preset eligibility.
+// Invalid synthesis input and backend faults remain visible.
 func NewFailoverLocalProvider(preferred, fallback *LocalProvider) *LocalProvider {
 	if preferred == nil {
 		return fallback
@@ -66,8 +67,7 @@ func NewFailoverLocalProvider(preferred, fallback *LocalProvider) *LocalProvider
 }
 
 // NewFailoverLocalProviders links declared providers in preference order. The
-// last provider is the terminal route; each provider only falls back when its
-// own backend is unavailable.
+// last provider is the terminal route.
 func NewFailoverLocalProviders(providers ...*LocalProvider) *LocalProvider {
 	var head *LocalProvider
 	for i := len(providers) - 1; i >= 0; i-- {
@@ -147,6 +147,23 @@ func (p *LocalProvider) Synthesize(ctx context.Context, req Request) (*Result, e
 	if p == nil {
 		return nil, fmt.Errorf("audio-tools/ttschain: local provider not configured")
 	}
+	selected := strings.HasPrefix(req.Voice, tts.LocalPresetPrefix)
+	var preset tts.LocalPreset
+	if selected {
+		var ok bool
+		preset, ok = tts.FindLocalPreset(req.Voice)
+		if !ok {
+			return nil, fmt.Errorf("%w: unknown local stock preset", tts.ErrInvalidArgument)
+		}
+		if len(req.VoiceOverrides) != 0 {
+			return nil, fmt.Errorf("%w: a local stock preset cannot be overridden", tts.ErrInvalidArgument)
+		}
+		p = p.presetOwner(preset)
+		if p == nil {
+			return nil, fmt.Errorf("%w: the selected local voice owner is not configured", tts.ErrUnavailable)
+		}
+		req.Voice = preset.BackendVoice
+	}
 	clk := p.clk
 	if clk == nil {
 		clk = schedule.System()
@@ -154,17 +171,31 @@ func (p *LocalProvider) Synthesize(ctx context.Context, req Request) (*Result, e
 	start := clk.Now()
 	var lastErr error
 	for provider := p; provider != nil; provider = provider.fallback {
+		if selected && provider != p {
+			break
+		}
 		if provider.svc == nil {
 			lastErr = fmt.Errorf("audio-tools/ttschain: local provider %q not configured", provider.providerID)
 			continue
 		}
 		if !localBackendReady(ctx, provider) {
-			if err := ensureBackend(ctx, provider); err != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
-				return nil, err
+			if err := ensureBackend(ctx, provider); err != nil {
+				if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+					return nil, err
+				}
+				if selected {
+					return nil, fmt.Errorf("%w: could not start the selected local voice owner", tts.ErrUnavailable)
+				}
 			}
 		}
 		if !localBackendReady(ctx, provider) {
 			lastErr = tts.ErrUnavailable
+			continue
+		}
+		if selected && !provider.listsPreset(ctx, preset.BackendVoice) {
+			return nil, fmt.Errorf("%w: the selected local voice is not in the runtime inventory", tts.ErrUnavailable)
+		}
+		if provider.usesFallbackPreset(ctx, req) {
 			continue
 		}
 		out, voice, err := provider.synthesize(ctx, req)
@@ -188,6 +219,33 @@ func (p *LocalProvider) Synthesize(ctx context.Context, req Request) (*Result, e
 	return nil, lastErr
 }
 
+func (p *LocalProvider) presetOwner(preset tts.LocalPreset) *LocalProvider {
+	for owner := p; owner != nil; owner = owner.fallback {
+		if owner.adapterID == preset.AdapterID && owner.modelID == preset.ModelID && owner.svc != nil {
+			return owner
+		}
+	}
+	return nil
+}
+
+func (p *LocalProvider) canAttemptStart() bool {
+	start, ok := p.ensurer.(interface{ CanAttemptStart(string) bool })
+	return ok && start.CanAttemptStart(p.resource)
+}
+
+func (p *LocalProvider) listsPreset(ctx context.Context, voice string) bool {
+	voices, err := p.svc.ListVoices(ctx)
+	if err != nil {
+		return false
+	}
+	for _, preset := range voices {
+		if preset.ID == voice {
+			return true
+		}
+	}
+	return false
+}
+
 func ensureBackend(ctx context.Context, p *LocalProvider) error {
 	if p == nil || p.svc == nil || p.ensurer == nil || p.resource == "" || localBackendReady(ctx, p) {
 		return nil
@@ -201,6 +259,30 @@ func ensureBackend(ctx context.Context, p *LocalProvider) error {
 
 func localBackendReady(ctx context.Context, provider *LocalProvider) bool {
 	return provider != nil && provider.svc != nil && provider.svc.LocalBackendReady(ctx)
+}
+
+// Runtime inventories can identify a raw stock preset owned by Kokoro before
+// Kale tries to load its English model. Declared mappings and overrides keep
+// priority. Missing inventory or unknown names retain normal error handling.
+func (p *LocalProvider) usesFallbackPreset(ctx context.Context, req Request) bool {
+	if p.adapterID != tts.AdapterLocalKale || p.fallback == nil ||
+		p.fallback.adapterID != tts.AdapterLocalKokoro || p.fallback.svc == nil ||
+		req.Voice == "" || req.Voice == tts.DefaultConfig().KokoroVoice ||
+		p.voiceMap[req.Voice] != "" || req.VoiceOverrides[p.adapterID] != "" ||
+		resolveLocalVoiceWith(req.Voice, req.VoiceOverrides, p.fallback.adapterID, p.fallback.voiceMap) != req.Voice {
+		return false
+	}
+	voices, err := p.svc.ListVoices(ctx)
+	if err != nil || len(voices) == 0 {
+		return false
+	}
+	requested := strings.TrimSpace(req.Voice)
+	for _, preset := range voices {
+		if strings.EqualFold(preset.ID, requested) || strings.EqualFold(preset.Name, requested) {
+			return false
+		}
+	}
+	return p.fallback.listsPreset(ctx, req.Voice)
 }
 
 func (p *LocalProvider) synthesize(ctx context.Context, req Request) (tts.SynthesizeResult, string, error) {
@@ -220,8 +302,6 @@ func (p *LocalProvider) synthesize(ctx context.Context, req Request) (tts.Synthe
 		Voice:          resolveLocalVoiceWith(voice, req.VoiceOverrides, p.adapterID, p.voiceMap),
 		ResponseFormat: req.ResponseFormat,
 		Speed:          req.Speed,
-		EventID:        req.EventID,
-		Version:        req.Version,
 	}
 	out, err := p.svc.Synthesize(ctx, in)
 	return out, in.Voice, err

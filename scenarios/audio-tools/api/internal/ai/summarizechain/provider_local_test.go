@@ -26,7 +26,7 @@ func TestLocalProvider_HappyPath(t *testing.T) {
 			"summarize.audio_tools.quality": "qwen3.5:4b",
 			"custom-model":                  "custom-model-v2",
 		}[selector]
-		return json.Marshal(map[string]any{"model": resolved, "response": "summary", "done_reason": "stop", "eval_count": 7})
+		return json.Marshal(map[string]any{"model": resolved, "response": "summary", "done_reason": "stop", "prompt_eval_count": 42, "eval_count": 7})
 	})
 	p := summarizechain.NewLocalProvider(s, summarize.DefaultSummarizeModel)
 	require.True(t, p.IsAvailable(context.Background()))
@@ -35,6 +35,8 @@ func TestLocalProvider_HappyPath(t *testing.T) {
 	require.Equal(t, "summary", res.Text)
 	require.Equal(t, summarizechain.TierLocal, res.Tier)
 	require.Equal(t, "ollama-local", res.ProviderID)
+	require.Equal(t, 42, res.PromptTokens)
+	require.Equal(t, 7, res.OutputTokens)
 	require.Equal(t, "qwen3:1.7b", res.ModelID, "record the runtime-resolved tag rather than summarize.default")
 
 	// Custom model override.

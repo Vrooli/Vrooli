@@ -395,6 +395,69 @@ func TestWhisperChecker_HealthyAndTranscribes(t *testing.T) {
 	}
 }
 
+func TestWhisperCheckerBoundsNativeModelContextWithoutSkippingInference(t *testing.T) {
+	for _, tc := range []struct {
+		name, server, context, responseFormat, temperatureIncrement string
+		code                                                        int
+		want                                                        Status
+	}{
+		{"native succeeds", "whisper.cpp", "64", "json", "0", http.StatusOK, StatusAvailable},
+		{"legacy", "", "", "", "", http.StatusOK, StatusAvailable},
+		{"native rejects context hint", "whisper.cpp", "64", "json", "0", http.StatusUnprocessableEntity, StatusUnavailable},
+		{"native inference unavailable", "whisper.cpp", "64", "json", "0", http.StatusServiceUnavailable, StatusUnavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			probe := make(chan struct{}, 1)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodGet && r.URL.Path == "/" {
+					if tc.server != "" {
+						w.Header().Set("Server", tc.server)
+					}
+					w.WriteHeader(http.StatusOK)
+					return
+				}
+				if r.Method != http.MethodPost || r.URL.Path != "/asr" {
+					http.NotFound(w, r)
+					return
+				}
+				file, _, err := r.FormFile("audio_file")
+				if err != nil {
+					t.Error(err)
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				defer file.Close()
+				if got := r.FormValue("audio_ctx"); got != tc.context {
+					t.Errorf("audio_ctx = %q, want %q", got, tc.context)
+				}
+				if got := r.FormValue("response_format"); got != tc.responseFormat {
+					t.Errorf("response_format = %q, want %q", got, tc.responseFormat)
+				}
+				if got := r.FormValue("temperature_inc"); got != tc.temperatureIncrement {
+					t.Errorf("temperature_inc = %q, want %q", got, tc.temperatureIncrement)
+				}
+				if size, err := io.Copy(io.Discard, file); err != nil || size != 6444 {
+					t.Errorf("readiness WAV = %d bytes (%v), want 6444 bytes", size, err)
+				}
+				probe <- struct{}{}
+				w.WriteHeader(tc.code)
+				_, _ = io.WriteString(w, `{"text":""}`)
+			}))
+			defer srv.Close()
+
+			checker := &WhisperChecker{BaseURL: srv.URL, Doer: srv.Client()}
+			if status, msg := checker.Check(t.Context()); status != tc.want {
+				t.Fatalf("readiness = %s (%q), want %s", status, msg, tc.want)
+			}
+			select {
+			case <-probe:
+			default:
+				t.Fatal("the health response must not replace an inference probe")
+			}
+		})
+	}
+}
+
 func TestWhisperChecker_LiveButTranscriptionFails(t *testing.T) {
 	srv := fakeWhisperServer(t, http.StatusInternalServerError, nil)
 	defer srv.Close()

@@ -144,10 +144,10 @@ func TestRunSuite_STTReadinessPropagatesVADFilter(t *testing.T) {
 		Summarize: okSumm(),
 		Transcode: okTranscode(),
 		NewRunID:  func() string { return "run-1" },
-		STTConfig: func(context.Context) sttpkg.StreamConfig {
+		STTConfig: func(context.Context) (sttpkg.StreamConfig, error) {
 			cfg := sttpkg.Defaults()
 			cfg.VADFilterEnabled = true
-			return cfg
+			return cfg, nil
 		},
 	})
 	run, err := o.RunSuite(context.Background(), []diagnostics.Capability{diagnostics.CapabilitySTT})
@@ -159,6 +159,23 @@ func TestRunSuite_STTReadinessPropagatesVADFilter(t *testing.T) {
 	}
 	if !stt.LastReq.VADFilter {
 		t.Fatal("diagnostics STT request should propagate VADFilter=true")
+	}
+}
+
+func TestRunSuiteSkipsSTTWhenSavedSettingsCannotBeRead(t *testing.T) {
+	worker := okSTT()
+	o := diagnostics.New(diagnostics.Deps{
+		STT: worker,
+		STTConfig: func(context.Context) (sttpkg.StreamConfig, error) {
+			return sttpkg.StreamConfig{}, sttpkg.ErrStreamSettingsUnavailable
+		},
+	})
+	run, err := o.RunSuite(context.Background(), []diagnostics.Capability{diagnostics.CapabilitySTT})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.Steps[0].OK || run.Steps[0].ErrorCode != "speech_settings_unavailable" || len(worker.LastReq.Audio) != 0 {
+		t.Fatalf("diagnostic attempted STT without saved policy: %+v", run.Steps[0])
 	}
 }
 

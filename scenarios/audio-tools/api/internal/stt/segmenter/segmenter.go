@@ -88,6 +88,13 @@ func (s *Segmenter) selectRoute(ctx context.Context, start sttchain.StreamStart,
 	// (the single per-session orchestration point) keeps engine selection out
 	// of the transports.
 	engineID := cfg.EngineID
+	if cfg.RequestEngineID != "" {
+		if cfg.RequestEngineID != engineID {
+			cfg.StrategyPreference = stt.PreferenceAuto
+		}
+		engineID = cfg.RequestEngineID
+		start.LocalOnly = true
+	}
 	if engineID == "" && s.deps.Registry != nil {
 		resolverRejected := false
 		if s.deps.EngineResolver != nil {
@@ -159,13 +166,13 @@ func (s *Segmenter) Run(
 	events chan<- sttchain.StreamEvent,
 ) error {
 	run, _, _ := s.Prepare(ctx, start, cfg)
-	return run(ctx, chunks, events)
+	return run(ctx, start, chunks, events)
 }
 
-// Prepare resolves once and returns a runnable session, even for the legacy
-// failed stream that emits a terminal error. The transport can refuse a
-// permanent attestation failure before acknowledging PCM admission.
-func (s *Segmenter) Prepare(ctx context.Context, start sttchain.StreamStart, cfg stt.StreamConfig) (func(context.Context, <-chan sttchain.AudioChunk, chan<- sttchain.StreamEvent) error, session.NativeRoute, error) {
+// Prepare resolves once and returns a runnable session. Transports must reject
+// a preparation error before acknowledging PCM. Run retains terminal events
+// for in-process callers.
+func (s *Segmenter) Prepare(ctx context.Context, start sttchain.StreamStart, cfg stt.StreamConfig) (func(context.Context, sttchain.StreamStart, <-chan sttchain.AudioChunk, chan<- sttchain.StreamEvent) error, session.NativeRoute, error) {
 	selection, engineID, err := s.selectRoute(ctx, start, cfg, false)
 	var route session.NativeRoute
 	if err == nil && engineID != "" && selection.Tier == sttchain.TierLocal &&
@@ -174,7 +181,7 @@ func (s *Segmenter) Prepare(ctx context.Context, start sttchain.StreamStart, cfg
 			route = session.NativeRoute{EngineID: engineID, ModelID: modelID}
 		}
 	}
-	return func(ctx context.Context, chunks <-chan sttchain.AudioChunk, events chan<- sttchain.StreamEvent) error {
+	return func(ctx context.Context, start sttchain.StreamStart, chunks <-chan sttchain.AudioChunk, events chan<- sttchain.StreamEvent) error {
 		defer close(events)
 		if err != nil {
 			emitTerminal(events, err)
@@ -195,8 +202,8 @@ func (s *Segmenter) runAdmitted(ctx context.Context, start sttchain.StreamStart,
 	// PCM. Route the inbound chunks through the audioformat substrate here
 	// — the single per-session injection point both transports inherit, so
 	// the WS and Connect paths cannot drift. BufferedFallback and
-	// Passthrough see the raw bytes (the former hands the whole file to
-	// Whisper, the latter's native provider decodes for itself).
+	// Passthrough see the raw bytes. The batch or streaming adapter handles
+	// its own container support.
 	pcmChunks := chunks
 	var timeline *AudioTimeline
 	// captureFailure carries a terminal timeline-capture error to the egress
@@ -391,6 +398,7 @@ func runEgress(ctx context.Context, gate *egress.Gate, timeline *AudioTimeline, 
 	var finalParts []string
 	gatedAny := false
 	sawDone := false
+	requiresVerifiedText := !gate.AllowsTextWithoutAudio()
 	for ev := range in {
 		switch ev.Kind {
 		case sttchain.StreamEventAcknowledgement:
@@ -440,12 +448,18 @@ func runEgress(ctx context.Context, gate *egress.Gate, timeline *AudioTimeline, 
 				finalParts = append(finalParts, seg.Text)
 				emit(ev)
 			}
+		case sttchain.StreamEventPartial:
+			// The preview event carries no source range to verify. The
+			// completed segment still goes through the exact audio gate.
+			if !requiresVerifiedText {
+				emit(ev)
+			}
 		case sttchain.StreamEventDone:
 			sawDone = true
 			if err := captureError(); err != nil {
 				emitTerminal(sttchain.StreamEvent{Kind: sttchain.StreamEventError, Error: err})
 			}
-			if gatedAny && ev.Done != nil {
+			if (gatedAny || requiresVerifiedText) && ev.Done != nil {
 				ev.Done.FinalText = strings.Join(finalParts, " ")
 			}
 			emitTerminal(ev)
@@ -518,9 +532,9 @@ func requiresPCMDecode(kind sttchain.StrategyKind) bool {
 // PCM before the strategy runs. VADSegment/OverlapAgree always need it (they
 // slice PCM client-side). Passthrough needs it ONLY when the active engine
 // declares requires.pcm16kMono in the manifest (Kyutai does; a Passthrough
-// BYOK vendor that decodes for itself does not). BufferedFallback never needs
-// it (Whisper decodes the whole reassembled file). Manifest-driven — no engine
-// id branching here.
+// BYOK vendor that decodes for itself does not). BufferedFallback hands the
+// original bytes to the batch route. Manifest-driven — no engine id
+// branching here.
 func (s *Segmenter) requiresPCM(kind sttchain.StrategyKind, engineID string) bool {
 	if requiresPCMDecode(kind) {
 		return true

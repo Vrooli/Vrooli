@@ -6,6 +6,15 @@ function span(word: string, startSeconds: number, endSeconds: number) {
 }
 
 describe("caption export", () => {
+  it("records unavailable attribution outside cue text and timing", () => {
+    const words = [span("Timed", 1, 1.5), span(" speech.", 1.5, 2)];
+    const track = transcriptWebVtt("Timed speech.", words, 2, true);
+    expect(track).toContain("WEBVTT\n\nNOTE Speaker attribution unavailable\n\n");
+    expect(track?.replace("NOTE Speaker attribution unavailable\n\n", ""))
+      .toBe(transcriptWebVtt("Timed speech.", words, 2));
+    expect(transcriptWebVtt("Timed speech.", [], 2, true)).toBeNull();
+  });
+
   it("keeps provider cue offsets through gaps and beyond an hour", () => {
     expect(transcriptWebVtt("First entry. Second entry.", [
       span("First", 1.2, 1.6), span("entry.", 1.6, 2),
@@ -36,6 +45,23 @@ describe("caption export", () => {
     expect(transcriptWebVtt("Two words", [span("Two", 2, 3), span("words", 3, 5)], 4)).toBeNull();
     expect(transcriptWebVtt("Two words", [span("Two", 1, 1), span("words", 3, 4)], 4)).toBeNull();
     expect(transcriptWebVtt("Two words", [span("Two", 1, 1), span("words", 1, 1)], 4)).toBeNull();
+  });
+
+  it("keeps checkpoint boundaries for spaced subwords and bare word tokens", () => {
+    for (const suffix of [" phrase", "phrase"]) {
+      expect(transcriptWebVtt("First phrase\nSecond phrase", [
+        span("First", 1, 2), span(suffix, 2, 3),
+        span("\nSecond", 61, 62), span(suffix, 62, 63),
+      ], 82)).toBe(
+        "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nFirst phrase\n\n00:01:01.000 --> 00:01:03.000\nSecond phrase\n",
+      );
+    }
+  });
+
+  it("normalizes equivalent Unicode forms while preserving lexical marks", () => {
+    expect(transcriptWebVtt("Café", [span("CAFE\u0301", 1, 2)], 3)).toContain("CAFE\u0301");
+    expect(transcriptWebVtt("Width 12", [span("Ｗｉｄｔｈ １２", 1, 2)], 3)).not.toBeNull();
+    expect(transcriptWebVtt("कि", [span("कु", 1, 2)], 3)).toBeNull();
   });
 
   it("escapes subtitle markup and coalesces overlapping timing ranges", () => {

@@ -324,7 +324,11 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 		// dial. A request can cancel after its first PCM chunk is accepted and
 		// before the socket exists; we must still establish the connection long
 		// enough to send its terminal drain marker and retain Kyutai's tail.
-		dialCtx, dialCancel := context.WithTimeout(context.WithoutCancel(ctx), kyutaiDrainTimeout)
+		dialParent := ctx
+		if !start.AbortOnCancel {
+			dialParent = context.WithoutCancel(ctx)
+		}
+		dialCtx, dialCancel := context.WithTimeout(dialParent, kyutaiDrainTimeout)
 		conn, _, err := websocket.DefaultDialer.DialContext(dialCtx, streamURL, nil)
 		dialCancel()
 		if err != nil {
@@ -377,7 +381,7 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 		type writeReq struct {
 			mt    int
 			data  []byte
-			audio bool
+			chunk *AudioChunk
 		}
 		writeCh := make(chan writeReq, 16)
 		// The resource's processed_batches counter is an absolute count of
@@ -397,9 +401,9 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 			credits <- struct{}{}
 		}
 		writerGone := make(chan struct{})
-		send := func(mt int, data []byte, audio bool) bool {
+		send := func(mt int, data []byte, chunk *AudioChunk) bool {
 			select {
-			case writeCh <- writeReq{mt: mt, data: data, audio: audio}:
+			case writeCh <- writeReq{mt: mt, data: data, chunk: chunk}:
 				return true
 			case <-writerGone:
 				return false
@@ -409,19 +413,20 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 		}
 		var endOnce sync.Once
 		sendEnd := func() {
-			endOnce.Do(func() { send(websocket.TextMessage, []byte(`{"type":"end"}`), false) })
+			endOnce.Do(func() { send(websocket.TextMessage, []byte(`{"type":"end"}`), nil) })
 		}
 		go func(done <-chan struct{}) {
 			defer close(writerGone)
 			for {
 				select {
 				case req := <-writeCh:
-					if req.audio {
+					if req.chunk != nil {
 						select {
 						case <-credits:
 						case <-done:
 							return
 						}
+						recordAudio(*req.chunk)
 					}
 					if err := conn.WriteMessage(req.mt, req.data); err != nil {
 						return
@@ -439,6 +444,10 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 		go func() {
 			select {
 			case <-ctx.Done():
+				if start.AbortOnCancel {
+					_ = conn.Close()
+					return
+				}
 				sendEnd()
 				select {
 				case <-streamDone:
@@ -467,8 +476,7 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 			if p.compositionSHA256 != "" && !waitForReady() {
 				return
 			}
-			recordAudio(first)
-			if !send(websocket.BinaryMessage, first.Audio, true) {
+			if !send(websocket.BinaryMessage, first.Audio, &first) {
 				return
 			}
 			if !waitForReady() {
@@ -480,11 +488,12 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 					return
 				case ch, ok := <-chunks:
 					if !ok {
-						sendEnd()
+						if !start.AbortOnCancel || ctx.Err() == nil {
+							sendEnd()
+						}
 						return
 					}
-					recordAudio(ch)
-					if !send(websocket.BinaryMessage, ch.Audio, true) {
+					if !send(websocket.BinaryMessage, ch.Audio, &ch) {
 						return
 					}
 				}
@@ -517,16 +526,16 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 				}
 			}
 		}
-		emitProcessedAcknowledgement := func(processed int64) {
+		emitProcessedAcknowledgement := func(processed int64) bool {
 			sentMu.Lock()
 			if processed <= acknowledgedBatches || processed <= 0 {
 				sentMu.Unlock()
-				return
+				return false
 			}
 			chunk, ok := sentChunks.acknowledge(processed)
 			if !ok {
 				sentMu.Unlock()
-				return
+				return false
 			}
 			acknowledgedBatches = processed
 			sentMu.Unlock()
@@ -534,6 +543,7 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 				ReceivedSequence: int64(chunk.Sequence), ProcessedSequence: int64(chunk.Sequence),
 				ReceivedEndSample: chunk.EndSample, ProcessedEndSample: chunk.EndSample,
 			}}
+			return true
 		}
 		for {
 			_, data, err := conn.ReadMessage()
@@ -568,8 +578,9 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 			}
 			switch msg.Type {
 			case "processed":
-				grantProcessedBatches(msg.ProcessedBatches)
-				emitProcessedAcknowledgement(msg.ProcessedBatches)
+				if emitProcessedAcknowledgement(msg.ProcessedBatches) {
+					grantProcessedBatches(msg.ProcessedBatches)
+				}
 			case "queued":
 				events <- StreamEvent{Kind: StreamEventSessionStatus, SessionStatus: &SessionStatusEvent{
 					SessionID: start.SessionID, Generation: start.Generation, State: "queued", QueuePosition: msg.Position,

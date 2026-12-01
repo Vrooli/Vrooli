@@ -10,6 +10,8 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/vrooli/vrooli/packages/capacity/activityedge"
 )
 
 // ProviderTier identifies which tier handled a request.
@@ -68,6 +70,7 @@ type Result struct {
 	Tier             ProviderTier
 	ProviderID       string
 	ModelID          string
+	ManagedWhisper   *activityedge.WhisperInferenceIdentity
 	Latency          time.Duration
 	// Confidence carries the backend's per-segment confidence signals when
 	// available (Local/Whisper). nil for tiers that report none.
@@ -195,10 +198,12 @@ type Provider interface {
 type StreamStart struct {
 	// ProtocolVersion is the negotiated transport contract. Version 2 adds
 	// replay-safe chunk and acknowledgement identities.
-	ProtocolVersion         int32
-	SessionID               string
-	Generation              uint64
-	ResumeToken             string
+	ProtocolVersion int32
+	SessionID       string
+	Generation      uint64
+	ResumeToken     string
+	// AbortOnCancel closes a retained native owner without a clean end.
+	AbortOnCancel           bool
 	Language                string
 	InitialPrompt           string
 	SkipSpeakerVerification bool
@@ -224,6 +229,8 @@ type StreamStart struct {
 	// distinguished only by this id.
 	// Empty resolves to the chain's default local provider (Whisper).
 	EngineID string
+	// LocalOnly locks an explicit or resumed local route against tier fallback.
+	LocalOnly bool
 	// Per-request creds (same shape as Request) so streaming sessions
 	// can carry BYOK/LPBS credentials without piggy-backing on Request.
 	BYOKProvider string

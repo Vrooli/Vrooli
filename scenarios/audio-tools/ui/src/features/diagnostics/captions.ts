@@ -26,6 +26,7 @@ export function transcriptWebVtt(
   transcript: string,
   words: readonly TimedWord[],
   durationSeconds: number,
+  speakerAttributionUnavailable = false,
 ): string | null {
   const expected = lexicalText(transcript);
   if (!expected || lexicalText(words.map(({ word }) => word).join("")) !== expected ||
@@ -34,7 +35,9 @@ export function transcriptWebVtt(
   const duration = durationSeconds > 0 ? Math.round(durationSeconds * 1000) : Infinity;
   // Whisper uses leading whitespace for word boundaries. A token without it
   // can be a continuation, such as "wind" after " cross".
-  const hasWordSpacing = words.slice(1).some(({ word }) => /^\s/u.test(word));
+  // Recording jobs prefix each later window with a newline. Its whitespace
+  // is a boundary even for providers that put no spaces on their word tokens.
+  const hasWordSpacing = words.slice(1).some(({ word }) => /^[^\S\r\n]/u.test(word));
   const cues: Cue[] = [];
   let cue: Cue | undefined;
   let previousStart = 0;
@@ -72,6 +75,8 @@ export function transcriptWebVtt(
   }
   if (!cue || cue.start === cue.end) return null;
   cues.push(cue);
-  return "WEBVTT\n\n" + cues.map(({ start, end, text }) =>
+  // Keep provenance in metadata so playback and cue timing stay unchanged.
+  const note = speakerAttributionUnavailable ? "NOTE Speaker attribution unavailable\n\n" : "";
+  return "WEBVTT\n\n" + note + cues.map(({ start, end, text }) =>
     cueTime(start) + " --> " + cueTime(end) + "\n" + cueText(text)).join("\n\n") + "\n";
 }

@@ -3,7 +3,7 @@
 <!-- Generated from api/internal/modelcatalog/models.seed.json. Do not edit by hand.
      Regenerate from api/ with: go run ./internal/modelcatalog/cmd/render-models -->
 
-Generated 2026-11-20 from `api/internal/modelcatalog/models.seed.json` (schema `1.0.0`, 38 records).
+Generated 2026-11-20 from `api/internal/modelcatalog/models.seed.json` (schema `1.0.0`, 40 records).
 
 Model choice is data plus evidence. This is the audio-tools analogue of image-tools' `models/registry.seed.json`: one record per model or voice family, carrying stable provider ids, STT engine ids, licence and commercial eligibility, readiness, the hardware envelope, and benchmark evidence. Consumers ask `api/internal/modelcatalog` instead of hardcoding engine ids.
 
@@ -35,6 +35,8 @@ Entry points: `All`, `ByCapability`, `ByProvider`, `ByEngine`, `CandidatesFor`, 
 | `whisper-large-v3-turbo` | whisper-stt | whisper-local | — | whisper.cpp |  |  | `whisper/turbo-model` | 809M | 1620 MB | en, mul | MIT | yes | available | — | — | quality | not promoted |
 | `whisper-small` | whisper-stt | whisper-local | — | whisper.cpp |  |  | `whisper/small-model` | 244M | 488 MB | en, mul | MIT | yes | available | — | yes | default | legacy exception |
 | `whisper-base` | whisper-stt | whisper-local | — | whisper.cpp |  |  | `whisper/base-model` | 74M | 148 MB | en, mul | MIT | yes | available | — | — | fast, edge | not promoted |
+| `whisper-small-q5-1` | whisper-stt | whisper-local | — | whisper.cpp |  |  | `whisper/small-q5-1-model` | 244M | 190 MB | en, mul | MIT | yes | candidate | — | — | edge | not promoted |
+| `whisper-base-q5-1` | whisper-stt | whisper-local | — | whisper.cpp |  |  | `whisper/base-q5-1-model` | 74M | 60 MB | en, mul | MIT | yes | candidate | — | — | edge | not promoted |
 | `whisper-tiny` | whisper-stt | whisper-local | — | whisper.cpp |  |  | `whisper/tiny-model` | 39M | 78 MB | en, mul | MIT | yes | available | — | — | edge | not promoted |
 | `kyutai-stt-1b-en-fr` | kyutai-stt | kyutai | — | kyutai |  |  | `kyutai-stt/moshi-weights` | 1B | 2000 MB | en, fr | CC-BY-4.0 | yes | available | — | — | fast | not promoted |
 | `kyutai-stt-2.6b-en` | kyutai-stt | kyutai | — | kyutai |  |  | — | 2.6B | 5200 MB | en | CC-BY-4.0 | yes | candidate | — | — | quality | not promoted |
@@ -130,6 +132,8 @@ Promoted defaults (the weight disk a fresh install of the referenced resources n
 Records that are not both available and commercially clear. A caution is not a selection ban by itself: the readiness and commercial filters already enforce the hard rules.
 
 - `whisper-large-v3` — readiness `candidate`, commercial `yes`. ~3.1 GB ggml artifact. The 6 GB VRAM figure is an operational comfort estimate, not a measured floor; CPU inference works but is slow.
+- `whisper-small-q5-1` — readiness `candidate`, commercial `yes`. On-demand Q5_1 weights for CPU qualification against the existing full-precision Whisper Small. Requires exact managed model identity, product-path quality, and platform evidence before promotion.
+- `whisper-base-q5-1` — readiness `candidate`, commercial `yes`. On-demand Q5_1 weights for a constrained two-core CPU comparison. Requires exact managed model identity, product-path quality, and platform evidence before promotion.
 - `kyutai-stt-2.6b-en` — readiness `candidate`, commercial `yes`. Candidate quality tier. The 16 GB VRAM figure is an estimate for the 2.6B checkpoint plus decoder overhead and is not measured on this host.
 - `sherpa-zipformer-en-2023-06-26-int8` — readiness `candidate`, commercial `yes`. Explicit local attachment candidate. The running adapter must confirm the declared digest before audio. Fresh signed acquisition, device qualification, and human review remain open.
 - `sherpa-zipformer-en-20m-2023-02-17` — readiness `candidate`, commercial `yes`. Registry-only candidate. The existing sherpa-onnx online Zipformer runtime is protocol-compatible with this model's encoder/decoder/joiner layout, but the managed resource pins and loads the 310 MB 2023-06-26 model and has no selectable model-dir route. No artifact is declared or acquired for this candidate, and no model default changes. Add a separately pinned resource artifact and runtime selection only after checksum, corpus quality, latency, memory, and platform qualification.

@@ -83,15 +83,15 @@ type Clip struct {
 	ReferenceReview          *ReferenceReview `json:"reference_review,omitempty"`
 }
 
-// ReferenceReview records a human audit of the clip transcript. ReferenceSHA256
-// binds the review to the exact stored transcript; legacy/imported rows without
-// this record remain unreviewed and cannot support quality qualification.
+// ReferenceReview records transcript review metadata. Imported and legacy
+// annotations carry no owner-generated Authority and remain diagnostic.
 type ReferenceReview struct {
-	Reviewer        string `json:"reviewer"`
-	Protocol        string `json:"protocol"`
-	ReviewedAt      string `json:"reviewed_at"`
-	ReferenceSHA256 string `json:"reference_sha256"`
-	ReviewGroupID   string `json:"review_group_id,omitempty"`
+	Reviewer        string                    `json:"reviewer"`
+	Protocol        string                    `json:"protocol"`
+	ReviewedAt      string                    `json:"reviewed_at"`
+	ReferenceSHA256 string                    `json:"reference_sha256"`
+	ReviewGroupID   string                    `json:"review_group_id,omitempty"`
+	Authority       *referenceReviewAuthority `json:"authority,omitempty"`
 }
 
 func (r *ReferenceReview) Validate(reference string) error {
@@ -290,6 +290,7 @@ type LineageEntry struct {
 type ReviewMember struct {
 	ID                      string
 	ExpectedReferenceSHA256 string
+	qualificationBinding    string
 }
 
 // ErrStaleReference means a review form was opened against a transcript that

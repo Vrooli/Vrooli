@@ -205,7 +205,7 @@ def host_portability_matrix_status(details, item, artifact, source_artifacts):
 def quality_subgroup_metrics_complete(receipt):
     """Require current transcript-free quality evidence for every accent/noise cell."""
     measurement = receipt.get("quality_measurement") if isinstance(receipt, dict) else None
-    if not isinstance(measurement, dict) or measurement.get("schema_version") != "corpus-quality-subgroups-v1":
+    if not isinstance(measurement, dict) or measurement.get("schema_version") != "corpus-quality-subgroups-v2":
         return False
     metrics = measurement.get("metrics")
     if not isinstance(metrics, list) or len(metrics) != 3 + len(REQUIRED_QUALITY_ACCENTS) * len(REQUIRED_QUALITY_NOISE):
@@ -232,7 +232,7 @@ def quality_subgroup_metrics_complete(receipt):
         wer, max_wer, words = metric.get("wer"), metric.get("max_wer"), metric.get("ref_words")
         if (metric.get("available") is not True or not finite(wer, 0)
                 or not finite(max_wer, 0) or not finite(words, 1)
-                or max_wer > threshold):
+                or max_wer != threshold):
             return False
     return True
 
@@ -242,7 +242,9 @@ def quality_subgroup_metrics_in_band(receipt):
     if not quality_subgroup_metrics_complete(receipt):
         return False
     measurement = receipt["quality_measurement"]
-    if measurement.get("passed") is not True:
+    corpus = measurement.get("corpus")
+    if (measurement.get("passed") is not True or not isinstance(corpus, dict)
+            or corpus.get("eligible") is not True or corpus.get("revision") != receipt.get("corpus_revision")):
         return False
     return all(metric["wer"] <= metric["max_wer"] for metric in measurement["metrics"])
 

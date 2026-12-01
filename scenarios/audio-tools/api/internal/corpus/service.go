@@ -75,10 +75,14 @@ func (s *Service) CreateClip(ctx context.Context, in CreateClipInput) (Clip, err
 		}
 	}
 	if in.ReferenceReview != nil {
-		in.ReferenceReview.ReferenceSHA256 = ReferenceDigest(in.ReferenceText)
-		if err := in.ReferenceReview.Validate(in.ReferenceText); err != nil {
+		annotation := *in.ReferenceReview
+		annotation.Authority = nil
+		annotation.ReviewGroupID = ""
+		annotation.ReferenceSHA256 = ReferenceDigest(in.ReferenceText)
+		if err := annotation.Validate(in.ReferenceText); err != nil {
 			return Clip{}, fmt.Errorf("corpus: invalid reference review: %w", err)
 		}
+		in.ReferenceReview = &annotation
 	}
 	now := s.clock.Now().UTC()
 	id := uuid.NewString()
@@ -142,12 +146,23 @@ func (s *Service) GetClipAudio(ctx context.Context, id string) ([]byte, Clip, er
 	if err != nil {
 		return nil, Clip{}, fmt.Errorf("corpus: load audio for %q: %w", id, err)
 	}
+	if clip.ReferenceReview != nil && clip.ReferenceReview.Authority != nil {
+		digest := sha256.Sum256(audio)
+		if hex.EncodeToString(digest[:]) != clip.ContentSHA256 {
+			return nil, Clip{}, fmt.Errorf("corpus: audio for reviewed clip %q does not match its stored digest", id)
+		}
+	}
 	return audio, clip, nil
 }
 
 // ReviewReference saves a corrected transcript and review provenance only
 // when the submitted digest still identifies the currently stored text.
 func (s *Service) ReviewReference(ctx context.Context, id, expectedDigest, referenceText, reviewer, protocol string) (Clip, error) {
+	now := s.clock.Now()
+	authority, err := reviewAuthority(ctx, now)
+	if err != nil {
+		return Clip{}, err
+	}
 	if strings.TrimSpace(reviewer) == "" || strings.TrimSpace(protocol) == "" {
 		return Clip{}, fmt.Errorf("corpus: reference review requires reviewer and protocol")
 	}
@@ -161,7 +176,11 @@ func (s *Service) ReviewReference(ctx context.Context, id, expectedDigest, refer
 	if ReferenceDigest(current.ReferenceText) != expectedDigest {
 		return Clip{}, ErrStaleReference{ID: id}
 	}
-	review := ReferenceReview{Reviewer: strings.TrimSpace(reviewer), Protocol: strings.TrimSpace(protocol), ReviewedAt: s.clock.Now().UTC().Format(time.RFC3339Nano), ReferenceSHA256: ReferenceDigest(referenceText)}
+	review := ReferenceReview{Reviewer: strings.TrimSpace(reviewer), Protocol: strings.TrimSpace(protocol), ReviewedAt: now.UTC().Format(time.RFC3339Nano), ReferenceSHA256: ReferenceDigest(referenceText), Authority: authority}
+	authority.ClipSHA256, err = review.qualificationBinding(current)
+	if err != nil {
+		return Clip{}, err
+	}
 	return s.repo.ReviewReference(ctx, id, current.ReferenceText, referenceText, review)
 }
 
@@ -169,6 +188,11 @@ func (s *Service) ReviewReference(ctx context.Context, id, expectedDigest, refer
 // of the same manifest source. The caller must submit every exact member and
 // expected digest; repository CAS makes the transcript/review writes atomic.
 func (s *Service) ReviewReferenceGroup(ctx context.Context, members []ReviewMember, referenceText, reviewer, protocol string) ([]Clip, error) {
+	now := s.clock.Now()
+	authority, err := reviewAuthority(ctx, now)
+	if err != nil {
+		return nil, err
+	}
 	if len(members) < 2 {
 		return nil, fmt.Errorf("corpus: grouped review requires at least two variants")
 	}
@@ -234,14 +258,26 @@ func (s *Service) ReviewReferenceGroup(ctx context.Context, members []ReviewMemb
 			return nil, ErrStaleReference{ID: clip.ID}
 		}
 	}
-	review := ReferenceReview{Reviewer: strings.TrimSpace(reviewer), Protocol: strings.TrimSpace(protocol), ReviewedAt: s.clock.Now().UTC().Format(time.RFC3339Nano), ReferenceSHA256: ReferenceDigest(referenceText), ReviewGroupID: uuid.NewString()}
+	review := ReferenceReview{Reviewer: strings.TrimSpace(reviewer), Protocol: strings.TrimSpace(protocol), ReviewedAt: now.UTC().Format(time.RFC3339Nano), ReferenceSHA256: ReferenceDigest(referenceText), ReviewGroupID: uuid.NewString(), Authority: authority}
 	if err := review.Validate(referenceText); err != nil {
 		return nil, err
 	}
 	if base.LineageManifestSHA256 == "" {
 		return nil, fmt.Errorf("corpus: source lineage has no verified manifest evidence")
 	}
-	return s.repo.ReviewReferenceGroup(ctx, members, base.SourceID, base.CorpusRevision, base.SpeakerPseudonym, base.AccentGroup, base.ManifestTranscriptSHA256, base.LineageManifestSHA256, referenceText, review)
+	for _, clip := range selected {
+		member := byID[clip.ID]
+		member.qualificationBinding, err = review.qualificationBinding(clip)
+		if err != nil {
+			return nil, err
+		}
+		byID[clip.ID] = member
+	}
+	boundMembers := make([]ReviewMember, len(members))
+	for i, member := range members {
+		boundMembers[i] = byID[member.ID]
+	}
+	return s.repo.ReviewReferenceGroup(ctx, boundMembers, base.SourceID, base.CorpusRevision, base.SpeakerPseudonym, base.AccentGroup, base.ManifestTranscriptSHA256, base.LineageManifestSHA256, referenceText, review)
 }
 
 func (s *Service) BackfillSourceLineage(ctx context.Context, entries []LineageEntry, dryRun bool) (int, error) {

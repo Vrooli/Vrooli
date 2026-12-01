@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Panel } from "../../../components/ui/panel";
@@ -33,8 +33,15 @@ export function SpeakerEnrollmentPanel({ recordClip = recordEnrollmentClip }: Sp
   const [label, setLabel] = useState("");
   const [activate, setActivate] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [recordError, setRecordError] = useState<string | null>(null);
   const [last, setLast] = useState<SpeakerEnrollmentResult | null>(null);
   const handleRef = useRef<EnrollRecordHandle | null>(null);
+  const attemptRef = useRef<AbortController | null>(null);
+  useEffect(() => () => {
+    const attempt = attemptRef.current;
+    attemptRef.current = null;
+    attempt?.abort();
+  }, []);
 
   const enrollMut = useMutation({
     mutationFn: enrollSpeakerProfile,
@@ -47,25 +54,41 @@ export function SpeakerEnrollmentPanel({ recordClip = recordEnrollmentClip }: Sp
   });
 
   const startRecording = async () => {
+    if (attemptRef.current) return;
+    const attempt = new AbortController();
+    attemptRef.current = attempt;
     setRecording(true);
-    const handle = await recordClip();
-    handleRef.current = handle;
-    const clip = await handle.done;
-    setRecording(false);
-    handleRef.current = null;
-    enrollMut.mutate({
-      audio: clip.audio,
-      format: clip.format,
-      profileId: profileId || undefined,
-      displayName: displayName || undefined,
-      label: label || undefined,
-      addToActive: activate || undefined,
-      enable: activate || undefined,
-    });
+    setRecordError(null);
+    try {
+      const handle = await recordClip(undefined, attempt.signal);
+      handleRef.current = handle;
+      const clip = await handle.done;
+      if (attempt.signal.aborted) return;
+      enrollMut.mutate({
+        audio: clip.audio,
+        format: clip.format,
+        profileId: profileId || undefined,
+        displayName: displayName || undefined,
+        label: label || undefined,
+        addToActive: activate || undefined,
+        enable: activate || undefined,
+      });
+    } catch (error) {
+      if (!attempt.signal.aborted) {
+        setRecordError(error instanceof Error ? error.message : t(strings.diagnostics.liveStartFailed));
+      }
+    } finally {
+      if (attemptRef.current === attempt) {
+        attemptRef.current = null;
+        handleRef.current = null;
+        setRecording(false);
+      }
+    }
   };
 
   const stopRecording = () => {
-    handleRef.current?.stop();
+    if (handleRef.current) handleRef.current.stop();
+    else attemptRef.current?.abort();
   };
 
   return (
@@ -110,6 +133,7 @@ export function SpeakerEnrollmentPanel({ recordClip = recordEnrollmentClip }: Sp
           )}
           {recording && <span className="text-xs text-app-muted-foreground">{t(strings.speakerAdmin.enrollRecording)}</span>}
         </div>
+        {recordError && <p role="alert" className="text-xs text-app-danger">{recordError}</p>}
         {last && (
           <div data-testid="speaker-enroll-last-clip" className="text-xs text-app-muted-foreground">
             {t(strings.speakerAdmin.enrollLastClip)}:{" "}

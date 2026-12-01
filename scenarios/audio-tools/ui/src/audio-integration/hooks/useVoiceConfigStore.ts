@@ -5,7 +5,7 @@
 //
 // Hydration is performed by useHydrateVoiceConfig (mounted at app root).
 // Until hydration completes the store returns the documented fallbacks,
-// which match the VAD_FALLBACK_* constants in hooks/voice/vad.ts.
+// which match the VAD_FALLBACK_* constants in the shared capture package.
 //
 // Uses React's built-in useSyncExternalStore so this file has no external
 // state-library dependency — the audio-integration folder stays portable.
@@ -15,7 +15,7 @@ import { useSyncExternalStore } from "react";
 import {
   VAD_FALLBACK_SEGMENT_SILENCE_MS,
   VAD_FALLBACK_SILENCE_TIMEOUT_MS,
-} from "./voice";
+} from "@vrooli/audio-capture-browser";
 
 export interface VoiceConfigState {
   hydrated: boolean;

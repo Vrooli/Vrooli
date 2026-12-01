@@ -5,6 +5,7 @@ package session
 
 import (
 	"crypto/sha256"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"sort"
@@ -55,11 +56,15 @@ type Chunk struct {
 }
 
 type Segment struct {
-	ID            string
-	Text          string
-	StartSample   int64
-	EndSample     int64
-	SpeakerPolicy string
+	ID               string
+	Text             string
+	StartSample      int64
+	EndSample        int64
+	SpeakerPolicy    string
+	Language         string  `json:",omitempty"`
+	ModelID          string  `json:",omitempty"`
+	AlignmentQuality string  `json:",omitempty"`
+	LatencyMS        float64 `json:",omitempty"`
 }
 
 type Snapshot struct {
@@ -101,13 +106,17 @@ type PersistedState struct {
 	ProcessedEndSample int64 `json:",omitempty"`
 	TerminalReason     TerminalReason
 	NativeRoute        *NativeRoute `json:",omitempty"`
+	InputEnded         bool         `json:",omitempty"`
 }
 
 // NativeRoute binds a replayable turn to the local recognizer that first
-// admitted it. Only routing identifiers survive in the ledger.
+// admitted it. Retained turns also bind the verified actor and start contract.
 type NativeRoute struct {
-	EngineID string
-	ModelID  string
+	EngineID      string
+	ModelID       string
+	Composition   string `json:",omitempty"`
+	Actor         string `json:",omitempty"`
+	StartContract string `json:",omitempty"`
 }
 
 type retainedChunk struct {
@@ -130,6 +139,11 @@ type Ledger struct {
 	retainedBytes      int
 	terminal           TerminalReason
 	nativeRoute        NativeRoute
+	reserveNative      func() (int, error)
+	governedNative     bool
+	retired            bool
+	inputEnded         bool
+	openerActor        string
 }
 
 func New(cfg Config) (*Ledger, error) {
@@ -140,9 +154,15 @@ func New(cfg Config) (*Ledger, error) {
 }
 
 func (l *Ledger) Receive(chunk Chunk) (ReceiveResult, error) {
+	return l.receive(chunk, true)
+}
+
+// receive can adopt PCM allocated by the private journal decoder. Buffers
+// supplied by public callers are copied so they can be reused or modified.
+func (l *Ledger) receive(chunk Chunk, copyPCM bool) (ReceiveResult, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.terminal != TerminalNone {
+	if l.retired || l.terminal != TerminalNone {
 		return "", ErrTerminal
 	}
 	if chunk.EndSample < chunk.StartSample {
@@ -158,12 +178,14 @@ func (l *Ledger) Receive(chunk Chunk) (ReceiveResult, error) {
 	if chunk.Sequence != protoint.ToUint64(l.receivedSequence+1) {
 		return "", ErrGap
 	}
-	if l.retainedBytes+len(chunk.Audio) > l.cfg.MaxBytes {
+	if len(chunk.Audio) > l.cfg.MaxBytes-l.retainedBytes ||
+		(l.governedNative && len(l.received) >= nativeReplayMaxEntries) {
 		l.terminal = TerminalResourceExhausted
 		return "", ErrResourceExhausted
 	}
-	copyAudio := append([]byte(nil), chunk.Audio...)
-	chunk.Audio = copyAudio
+	if copyPCM || len(chunk.Audio) == 0 {
+		chunk.Audio = append([]byte(nil), chunk.Audio...)
+	}
 	l.received[chunk.Sequence] = retainedChunk{Chunk: chunk, digest: digest}
 	l.receivedSequence = protoint.FromUint64(chunk.Sequence)
 	l.receivedEndSample = chunk.EndSample
@@ -203,6 +225,14 @@ func (l *Ledger) MatchesRetained(sequence int64, endSample int64) bool {
 	defer l.mu.Unlock()
 	chunk, ok := l.received[protoint.ToUint64(sequence)]
 	return ok && chunk.EndSample == endSample
+}
+
+// MatchesChunk compares a retransmission to the retained bytes without copying them.
+func (l *Ledger) MatchesChunk(sequence uint64, start, end int64, digest [32]byte) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	chunk, ok := l.received[sequence]
+	return ok && chunk.StartSample == start && chunk.EndSample == end && chunk.digest == digest
 }
 
 func (l *Ledger) Commit(segment Segment) (bool, error) {
@@ -247,6 +277,63 @@ func (l *Ledger) Fail(reason TerminalReason) {
 	if l.terminal == TerminalNone {
 		l.terminal = reason
 	}
+}
+
+func (l *Ledger) validateResumeToken(token, actor string) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if subtle.ConstantTimeCompare([]byte(token), []byte(l.cfg.ResumeToken)) != 1 ||
+		l.retired || (l.nativeRoute.Actor != "" && l.nativeRoute.Actor != actor) ||
+		(l.nativeRoute == (NativeRoute{}) && l.openerActor != "" && l.openerActor != actor) {
+		return ErrInvalidResumeToken
+	}
+	return nil
+}
+
+func (l *Ledger) retire() {
+	l.mu.Lock()
+	l.retired = true
+	l.mu.Unlock()
+}
+
+func (l *Ledger) isRetired() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.retired
+}
+
+func (l *Ledger) prepareNativeReservation(reserve func() (int, error)) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.reserveNative = reserve
+	if l.nativeRoute != (NativeRoute{}) && l.terminal == TerminalNone {
+		return l.reserveNativeLocked()
+	}
+	return nil
+}
+
+func (l *Ledger) reserveNativeLocked() error {
+	if l.governedNative || l.reserveNative == nil {
+		return nil
+	}
+	limit, err := l.reserveNative()
+	if err != nil {
+		return err
+	}
+	if limit > l.cfg.MaxBytes {
+		l.cfg.MaxBytes = limit
+	}
+	l.governedNative = true
+	return nil
+}
+
+func (l *Ledger) nativeJournalLimit() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if !l.governedNative {
+		return 0
+	}
+	return l.cfg.MaxBytes
 }
 
 func (l *Ledger) Resume(token string) (Snapshot, error) {
@@ -294,6 +381,42 @@ func (l *Ledger) CommittedSegments() []Segment {
 	return committedInSampleOrder(l.committed, l.committedOrder)
 }
 
+// CommittedSince returns a bounded page of native commits in arrival order.
+func (l *Ledger) CommittedSince(offset, limit int) []Segment {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if offset >= len(l.committedOrder) {
+		return nil
+	}
+	ids := l.committedOrder[offset:min(offset+limit, len(l.committedOrder))]
+	out := make([]Segment, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, l.committed[id])
+	}
+	return out
+}
+
+func (l *Ledger) RecordInputEnd() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.inputEnded = true
+}
+
+func (l *Ledger) InputEnded() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.inputEnded
+}
+
+// ReleaseOpeningActor ends the temporary enrollment fence on an unbound legacy route.
+func (l *Ledger) ReleaseOpeningActor(actor string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.nativeRoute == (NativeRoute{}) && l.openerActor == actor {
+		l.openerActor = ""
+	}
+}
+
 func (l *Ledger) SessionID() string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -309,11 +432,18 @@ func (l *Ledger) NativeRoute() NativeRoute {
 func (l *Ledger) BindNativeRoute(route NativeRoute) (bool, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if route.EngineID == "" || route.ModelID == "" || l.nativeRoute != (NativeRoute{}) && l.nativeRoute != route {
+	if route.EngineID == "" || route.ModelID == "" || l.nativeRoute != (NativeRoute{}) && l.nativeRoute != route ||
+		(route.Actor != "" && l.openerActor != "" && route.Actor != l.openerActor) {
 		return false, ErrRouteConflict
+	}
+	if l.retired {
+		return false, ErrTerminal
 	}
 	if l.nativeRoute == route {
 		return false, nil
+	}
+	if err := l.reserveNativeLocked(); err != nil {
+		return false, err
 	}
 	l.nativeRoute = route
 	return true, nil
@@ -322,19 +452,26 @@ func (l *Ledger) BindNativeRoute(route NativeRoute) (bool, error) {
 // persistedState is private to the journal. It shares immutable PCM with the
 // ledger so each append can serialize the new chunk without cloning the turn.
 func (l *Ledger) persistedState() PersistedState {
+	return l.persistedStateAfter(-1)
+}
+
+func (l *Ledger) persistedStateAfter(after int64) PersistedState {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	state := PersistedState{
 		SessionID: l.cfg.SessionID, ResumeToken: l.cfg.ResumeToken, MaxBytes: l.cfg.MaxBytes,
 		ReceivedSequence: l.receivedSequence, ProcessedSequence: l.processedSequence, TerminalReason: l.terminal,
-		ProcessedEndSample: l.processedEndSample,
+		ProcessedEndSample: l.processedEndSample, InputEnded: l.inputEnded,
 	}
 	if l.nativeRoute != (NativeRoute{}) {
 		route := l.nativeRoute
 		state.NativeRoute = &route
 	}
-	state.Received = make([]Chunk, 0, len(l.received))
-	for sequence := l.processedSequence + 1; sequence <= l.receivedSequence; sequence++ {
+	start := max(l.processedSequence, after) + 1
+	if start <= l.receivedSequence {
+		state.Received = make([]Chunk, 0, min(int64(len(l.received)), l.receivedSequence-start+1))
+	}
+	for sequence := start; sequence <= l.receivedSequence; sequence++ {
 		if chunk, ok := l.received[protoint.ToUint64(sequence)]; ok {
 			state.Received = append(state.Received, chunk.Chunk)
 		}
@@ -344,6 +481,10 @@ func (l *Ledger) persistedState() PersistedState {
 }
 
 func Restore(state PersistedState) (*Ledger, error) {
+	return restore(state, true)
+}
+
+func restore(state PersistedState, copyPCM bool) (*Ledger, error) {
 	ledger, err := New(Config{SessionID: state.SessionID, ResumeToken: state.ResumeToken, MaxBytes: state.MaxBytes})
 	if err != nil {
 		return nil, err
@@ -360,13 +501,14 @@ func Restore(state PersistedState) (*Ledger, error) {
 	ledger.receivedEndSample = state.ProcessedEndSample
 	ledger.mu.Unlock()
 	for _, chunk := range state.Received {
-		if _, err := ledger.Receive(chunk); err != nil {
+		if _, err := ledger.receive(chunk, copyPCM); err != nil {
 			return nil, fmt.Errorf("restore retained chunk: %w", err)
 		}
 	}
 	ledger.mu.Lock()
 	ledger.receivedSequence = state.ReceivedSequence
 	ledger.terminal = state.TerminalReason
+	ledger.inputEnded = state.InputEnded
 	ledger.mu.Unlock()
 	for _, segment := range state.Committed {
 		if _, err := ledger.Commit(segment); err != nil {

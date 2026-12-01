@@ -30,6 +30,8 @@ func mapChainError(err error) error {
 	switch {
 	case errors.Is(err, inttts.ErrInvalidArgument):
 		return connect.NewError(connect.CodeInvalidArgument, err)
+	case errors.Is(err, inttts.ErrUnavailable):
+		return connect.NewError(connect.CodeUnavailable, err)
 	case errors.Is(err, ttschain.ErrInsufficientCredits):
 		return connect.NewError(connect.CodeResourceExhausted, err)
 	case errors.Is(err, ttschain.ErrUnknownBYOKProvider), errors.Is(err, ttschain.ErrMissingBYOKProvider):

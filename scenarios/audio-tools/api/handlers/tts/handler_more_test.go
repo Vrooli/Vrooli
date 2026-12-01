@@ -66,7 +66,7 @@ func newPlaybackStoreDB(t *testing.T) *store.PlaybackStore {
 
 func TestTTS_GetCache_Hit(t *testing.T) {
 	cache := inttts.NewCache(1024 * 1024)
-	key := inttts.CacheKey{EventID: "evt1", Voice: "voice.feminine.warm", Speed: 1.0, Version: "active"}
+	key := inttts.CacheKey{ProductEvent: true, EventID: "evt1", Voice: "voice.feminine.warm", Speed: 1.0, Version: "active"}
 	cache.Put(key, []byte("AUDIO"), "audio/mpeg")
 	c := newServer2(t, ttsH.Deps{Cache: cache})
 	res, err := c.GetCache(context.Background(), connect.NewRequest(&ttsv1.GetCacheRequest{
@@ -90,7 +90,7 @@ func TestTTS_GetCache_AutoBackendUsesConfiguredLocalFallbacks(t *testing.T) {
 	})
 	cache := inttts.NewCache(1024 * 1024)
 	cache.Put(inttts.CacheKey{
-		EventID: "evt-fallback", Backend: "declared-fallback-cache",
+		ProductEvent: true, EventID: "evt-fallback", Backend: "declared-fallback-cache",
 		Voice: "voice.neutral.default", Speed: 1, Version: "active",
 	}, []byte("fallback-audio"), "audio/wav")
 	c := newServer2(t, ttsH.Deps{Chain: chain, Cache: cache, CacheBackend: "auto"})
@@ -224,7 +224,7 @@ func TestTTS_GetCache_MissOnUnknownEvent(t *testing.T) {
 
 func TestTTS_GetCache_VersionDefaultsToActive(t *testing.T) {
 	cache := inttts.NewCache(1024 * 1024)
-	cache.Put(inttts.CacheKey{EventID: "e", Voice: "v", Speed: 1, Version: "active"}, []byte("X"), "audio/mpeg")
+	cache.Put(inttts.CacheKey{ProductEvent: true, EventID: "e", Voice: "v", Speed: 1, Version: "active"}, []byte("X"), "audio/mpeg")
 	c := newServer2(t, ttsH.Deps{Cache: cache})
 	res, err := c.GetCache(context.Background(), connect.NewRequest(&ttsv1.GetCacheRequest{
 		EventId: "e", Voice: "v", Speed: 1,
@@ -235,7 +235,7 @@ func TestTTS_GetCache_VersionDefaultsToActive(t *testing.T) {
 
 func TestTTS_GetCache_UsesResponseFormat(t *testing.T) {
 	cache := inttts.NewCache(1024 * 1024)
-	base := inttts.CacheKey{EventID: "e", Voice: "v", Speed: 1, Version: "active", ResponseFormat: "mp3"}
+	base := inttts.CacheKey{ProductEvent: true, EventID: "e", Voice: "v", Speed: 1, Version: "active", ResponseFormat: "mp3"}
 	cache.Put(base, []byte("MP3"), "audio/mpeg")
 	wav := base
 	wav.ResponseFormat = "wav"

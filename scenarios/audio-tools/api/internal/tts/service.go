@@ -54,6 +54,9 @@ func normalizeSynthesisSpeed(speed float64) (float64, error) {
 }
 
 type CacheKey struct {
+	// ProductEvent identifies snapshots keyed by the public request. Older
+	// product records could mix the resolved runtime voice and paragraph zero.
+	ProductEvent   bool
 	EventID        string
 	Backend        string
 	Voice          string

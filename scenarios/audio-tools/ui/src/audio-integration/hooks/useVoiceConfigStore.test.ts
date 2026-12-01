@@ -21,7 +21,7 @@ import {
 import {
   VAD_FALLBACK_SILENCE_TIMEOUT_MS,
   VAD_FALLBACK_SEGMENT_SILENCE_MS,
-} from "./voice";
+} from "@vrooli/audio-capture-browser";
 
 // Reset to clean fallbacks before every test.
 beforeEach(() => {

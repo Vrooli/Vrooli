@@ -7,6 +7,7 @@ import (
 	"audio-tools/internal/ai/sttchain"
 	sttmocks "audio-tools/internal/ai/sttchain/mocks"
 	"audio-tools/internal/stt"
+	"audio-tools/internal/stt/egress"
 )
 
 // runBuffered drives a single-chunk buffered-fallback session (Mode=off)
@@ -26,6 +27,59 @@ func runBuffered(t *testing.T, res *sttchain.Result, cfg stt.StreamConfig) []stt
 	cfg.Mode = stt.ModeOff
 	_ = seg.Run(context.Background(), sttchain.StreamStart{}, cfg, chunks, events)
 	return drain(events)
+}
+
+type previewSpeakerPolicy struct {
+	allowMissing, match bool
+}
+
+func (s previewSpeakerPolicy) AllowMissingAudio() bool { return s.allowMissing }
+func (s previewSpeakerPolicy) Evaluate(context.Context, []byte) egress.SpeakerVerdict {
+	return egress.SpeakerVerdict{Allowed: s.match, Applied: true}
+}
+
+func TestSpeakerFilterRequiresExactAudioBeforePublishingStreamText(t *testing.T) {
+	for _, tc := range []struct {
+		name                         string
+		policy                       previewSpeakerPolicy
+		hasSegment                   bool
+		wantPartials, wantRejections int
+		wantFinal                    string
+	}{
+		{"strict rejected", previewSpeakerPolicy{}, true, 0, 1, ""},
+		{"strict approved", previewSpeakerPolicy{match: true}, true, 0, 0, "verified words"},
+		{"strict terminal only", previewSpeakerPolicy{match: true}, false, 0, 0, ""},
+		{"configured fail open", previewSpeakerPolicy{allowMissing: true, match: true}, true, 1, 0, "ungated terminal"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gate := egress.NewGate(egress.SpeakerStage{Isolation: tc.policy})
+			in, out := make(chan sttchain.StreamEvent, 3), make(chan sttchain.StreamEvent, 3)
+			in <- sttchain.StreamEvent{Kind: sttchain.StreamEventPartial, Partial: &sttchain.PartialEvent{Text: "ungated preview"}}
+			if tc.hasSegment {
+				in <- sttchain.StreamEvent{Kind: sttchain.StreamEventSegment, Segment: &sttchain.SegmentEvent{Text: "verified words", Audio: []byte{1, 0}}}
+			}
+			in <- sttchain.StreamEvent{Kind: sttchain.StreamEventDone, Done: &sttchain.DoneEvent{FinalText: "ungated terminal"}}
+			close(in)
+			runEgress(context.Background(), gate, nil, in, out, nil, nil, make(chan error, 1))
+			close(out)
+			events := drain(out)
+			partials, rejections := 0, 0
+			for _, event := range events {
+				if event.Kind == sttchain.StreamEventPartial {
+					partials++
+				}
+				if event.Kind == sttchain.StreamEventSpeakerRejection {
+					rejections++
+				}
+			}
+			if partials != tc.wantPartials || rejections != tc.wantRejections {
+				t.Fatalf("got %d previews and %d rejections, want %d and %d", partials, rejections, tc.wantPartials, tc.wantRejections)
+			}
+			if got := doneOf(t, events).FinalText; got != tc.wantFinal {
+				t.Fatalf("terminal text = %q, want %q", got, tc.wantFinal)
+			}
+		})
+	}
 }
 
 func segmentsOf(events []sttchain.StreamEvent) []*sttchain.SegmentEvent {

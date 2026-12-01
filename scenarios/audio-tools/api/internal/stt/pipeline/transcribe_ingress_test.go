@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"context"
+	"encoding/binary"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"audio-tools/internal/audio/mocks"
 	"audio-tools/internal/audioformat"
 )
 
@@ -45,18 +47,92 @@ func TestTranscribeBytesPCMWrapsWAV(t *testing.T) {
 	require.True(t, strings.HasPrefix(body, "RIFF"), "PCM must be wrapped as WAV before upload")
 }
 
+func TestTranscribeBytesSkipsOnlyExactSilence(t *testing.T) {
+	var filename, body string
+	srv := captureWhisper(t, &filename, &body)
+	defer srv.Close()
+
+	runner := mocks.NewFakeRunner([]byte{0, 0, 0, 0}, nil)
+	engine := audioformat.New(audioformat.WithRunner(runner), audioformat.WithFfmpegProbe(func() bool { return true }))
+	ctx := context.Background()
+	for _, input := range []struct {
+		format string
+		data   []byte
+	}{
+		{format: "pcm_s16le", data: []byte{0, 0}},
+		{format: "webm", data: []byte("declared WebM")},
+	} {
+		res, err := TranscribeBytes(ctx, srv.URL+"/asr", srv.Client(), engine,
+			input.data, input.format, "en", "Context from an earlier turn", false)
+		require.NoError(t, err)
+		require.Equal(t, TranscriptionResult{}, res)
+		require.Empty(t, filename)
+	}
+	res, err := TranscribeBytes(ctx, srv.URL+"/asr", srv.Client(), engine,
+		[]byte{1, 0, 0, 0}, "pcm_s16le", "en", "", false)
+	require.NoError(t, err)
+	require.Equal(t, "transcribed", res.Text)
+	require.Equal(t, "recording.wav", filename)
+	require.Equal(t, []byte{1, 0, 0, 0}, []byte(body[44:]))
+}
+
+func TestTranscribeBytesDecodesWebMForNativeWhisper(t *testing.T) {
+	raw := []byte{0x1a, 0x45, 0xdf, 0xa3, 0x10}
+	pcm := []byte{0x01, 0x00, 0x02, 0x00}
+	runner := mocks.NewFakeRunner(pcm, nil)
+	engine := audioformat.New(audioformat.WithRunner(runner), audioformat.WithFfmpegProbe(func() bool { return true }))
+	var filename, body string
+	srv := captureWhisper(t, &filename, &body)
+	defer srv.Close()
+
+	tr, err := TranscribeBytes(context.Background(), srv.URL+"/asr", srv.Client(), engine, raw, "", "en", "", false)
+	require.NoError(t, err)
+	require.Equal(t, "transcribed", tr.Text)
+	require.Equal(t, "recording.wav", filename)
+	require.Len(t, body, 44+len(pcm))
+	require.Equal(t, "RIFF", body[:4])
+	require.Equal(t, uint32(audioformat.CanonicalSampleRate), binary.LittleEndian.Uint32([]byte(body[24:28])))
+	require.Equal(t, pcm, []byte(body[44:]), "all decoded samples must reach Whisper")
+	require.Len(t, runner.Calls, 1)
+	require.Equal(t, raw, runner.Calls[0].Stdin)
+	require.Subset(t, runner.Calls[0].Args, []string{"-xerror", "-protocol_whitelist", "pipe"})
+}
+
+func TestTranscribeBytesRejectsUndecodableWebMBeforeDispatch(t *testing.T) {
+	var filename, body string
+	srv := captureWhisper(t, &filename, &body)
+	defer srv.Close()
+	const raw = "declared-webm"
+	for _, tc := range []struct {
+		name   string
+		ffmpeg bool
+		want   error
+	}{
+		{"missing decoder", false, audioformat.ErrFfmpegRequired},
+		{"oversized decode", true, audioformat.ErrPCMOutputLimit},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			runner := mocks.NewFakeRunner(make([]byte, MaxAudioSize+2), nil)
+			engine := audioformat.New(audioformat.WithRunner(runner), audioformat.WithFfmpegProbe(func() bool { return tc.ffmpeg }))
+			_, err := TranscribeBytes(context.Background(), srv.URL+"/asr", srv.Client(), engine, []byte(raw), "webm", "", "", false)
+			require.ErrorIs(t, err, tc.want)
+			require.Empty(t, filename, "invalid or truncated decoded audio must not be sent")
+		})
+	}
+}
+
 func TestTranscribeBytesContainerPassthrough(t *testing.T) {
 	var filename, body string
 	srv := captureWhisper(t, &filename, &body)
 	defer srv.Close()
 
 	engine := audioformat.New(audioformat.WithFfmpegProbe(func() bool { return false }))
-	raw := "fake-webm-bytes"
+	raw := "fake-flac-bytes"
 	tr, err := TranscribeBytes(context.Background(), srv.URL+"/asr", srv.Client(), engine,
-		[]byte(raw), "webm", "", "", false)
+		[]byte(raw), "flac", "", "", false)
 	require.NoError(t, err)
 	require.Equal(t, "transcribed", tr.Text)
-	require.Equal(t, "recording.webm", filename)
+	require.Equal(t, "recording.flac", filename)
 	require.Equal(t, raw, body, "containers pass straight to Whisper's own decoder")
 }
 

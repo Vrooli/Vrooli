@@ -20,6 +20,16 @@ function renderPanel(recordClip: () => Promise<EnrollRecordHandle>) {
 }
 
 describe("SpeakerEnrollmentPanel", () => {
+  it("surfaces an unsupported recording format, leaves enrollment untouched, and allows retry", async () => {
+    enrollMock.mockClear();
+    const recordClip = vi.fn().mockRejectedValue(new Error("This browser has no supported audio format for enrollment."));
+    renderPanel(recordClip);
+    fireEvent.click(screen.getByTestId("speaker-enroll-record"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("no supported audio format");
+    expect(screen.getByTestId("speaker-enroll-record")).toBeEnabled();
+    expect(enrollMock).not.toHaveBeenCalled();
+  });
+
   it("records a clip, enrolls it, and surfaces the result", async () => {
     enrollMock.mockResolvedValue({
       profileId: "p-gen",

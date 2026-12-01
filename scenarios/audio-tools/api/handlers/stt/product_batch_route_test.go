@@ -62,3 +62,34 @@ func TestTranscribeExplicitBatchEngineReachesConfiguredProvider(t *testing.T) {
 	require.Equal(t, "rumble-stt", res.Msg.GetProviderId())
 	require.Equal(t, "Reson8/Rumble-2-Flash", res.Msg.GetModelId())
 }
+
+func TestTranscribeRejectsIncompleteLocalRouteBeforeResolvingCredentials(t *testing.T) {
+	client := newSTTRuntimeClient(t, Deps{
+		Chain: sttchain.NewChain(sttchain.Options{Local: sttchain.NewLocalProvider(nil), EnableLocal: true}),
+		DefaultCredential: func(context.Context, string) (string, string, bool) {
+			t.Error("an incomplete local route reached credential selection")
+			return "", "", false
+		},
+	})
+	for _, tc := range []struct {
+		name    string
+		headers map[string]string
+	}{
+		{"tier without model", map[string]string{"X-Audio-Provider-Tier": "local"}},
+		{"provider without tier or model", map[string]string{"X-Audio-Provider-ID": "whisper-stt"}},
+		{"empty explicit model", map[string]string{"X-Audio-Model-ID": " "}},
+		{"inconsistent tier", map[string]string{"X-Audio-Provider-Tier": "byok", "X-Audio-Model-ID": "whisper-small"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := connect.NewRequest(&sttv1.TranscribeRequest{
+				Audio: []byte{1, 0, 2, 0}, Format: commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE,
+				SkipSpeakerVerification: true,
+			})
+			for key, value := range tc.headers {
+				req.Header().Set(key, value)
+			}
+			_, err := client.Transcribe(context.Background(), req)
+			require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+		})
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -14,12 +15,17 @@ import (
 	"audio-tools/internal/byok/envelope"
 	"audio-tools/internal/logx"
 	"audio-tools/internal/protomap"
+	sttpkg "audio-tools/internal/stt"
 	"audio-tools/internal/stt/segmenter"
 	"audio-tools/internal/stt/session"
 	"audio-tools/internal/sttengine"
 
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 )
+
+// Admission may need a real ASR readiness probe on CPU Whisper. The
+// much shorter display-readiness deadline must not decide actual admission.
+const streamAdmissionTimeout = 5 * time.Second
 
 // reportStreamActive resolves the engine that will serve this stream to its
 // backing local resource and marks that resource's capacity claim active for
@@ -42,8 +48,8 @@ func (h *connectHandler) reportStreamActive(ctx context.Context, engineID string
 	return h.deps.Capacity.Active(ctx, engine.Resource)
 }
 
-// TranscribeStream is the Connect bidi-stream implementation of browser voice
-// capture. It feeds the STT pipeline and session ledger directly.
+// TranscribeStream is the native Connect bidi entry to the same admission,
+// STT pipeline and session ledger used by the browser WebSocket.
 //
 // Wire shape on the Connect side:
 //
@@ -54,9 +60,7 @@ func (h *connectHandler) reportStreamActive(ctx context.Context, engineID string
 // The chain returns a typed `<-chan sttchain.StreamEvent`; this handler
 // translates each event to its proto counterpart and forwards it.
 //
-// When no streaming-capable provider accepts the session, the chain
-// emits a synthetic Segment + Done pair from the buffered fallback path
-// so consumers see a consistent shape regardless of routing.
+// Provider and strategy admission precede PCM acceptance.
 func (h *connectHandler) TranscribeStream(
 	ctx context.Context,
 	stream *connect.BidiStream[sttv1.TranscribeStreamRequest, sttv1.TranscribeStreamEvent],
@@ -65,12 +69,24 @@ func (h *connectHandler) TranscribeStream(
 }
 
 func (h *connectHandler) transcribeStream(ctx context.Context, stream transcribeStreamTransport) error {
-	startCfg, registry, ledger, resumed, err := h.openStreamSession(ctx, stream)
+	startCfg, registry, ledger, resumed, releaseAdmission, err := h.openStreamSession(ctx, stream)
 	if err != nil {
 		return err
 	}
+	defer func() {
+		logStreamHandlerFailure(h.deps.Logger, "park_native_replay", releaseAdmission())
+	}()
+	boundRoute := ledger.NativeRoute()
+	actor := nativeStreamActor(ctx)
+	if boundRoute.Actor != "" {
+		if !nativeStartMatches(boundRoute, startCfg) {
+			return connect.NewError(connect.CodeFailedPrecondition, session.ErrRouteConflict)
+		}
+		if turn := h.nativeTurns.find(ledger); turn != nil {
+			return turn.attach(ctx, stream, startCfg)
+		}
+	}
 	env := envelope.FromConnectStream(stream.RequestHeader())
-	env.Provider, env.Key = h.applyDefaultCredential(ctx, "stt", env.Provider, env.Key)
 	start := sttchain.StreamStart{
 		ProtocolVersion:         startCfg.ProtocolVersion,
 		SessionID:               startCfg.SessionId,
@@ -83,25 +99,15 @@ func (h *connectHandler) transcribeStream(ctx context.Context, stream transcribe
 		// "" so the Segmenter sniffs the first chunk.
 		InputFormat:     protomap.AudioFormatFromProto(startCfg.GetInputFormat()),
 		InputSampleRate: startCfg.GetInputSampleRateHz(),
-		BYOKProvider:    env.Provider,
-		BYOKKey:         env.Key,
 		UserIdentity:    env.UserIdentity,
 	}
 
-	seg := segmenter.New(segmenter.Deps{Chain: h.deps.Chain, Selector: h.deps.Selector, Engine: h.deps.Engine, Registry: h.deps.Registry, EngineResolver: h.deps.EngineResolver, SpeakerIsolation: currentSpeakerIsolation(h.deps), SpeakerExtraction: currentSpeakerExtraction(h.deps)})
-	cfg := h.resolveStreamPipelineConfig(ctx)
-	// StreamStart.config carries the per-session engine override. Apply it before
-	// entering the Segmenter so the selected engine matches the request.
-	if engineID := streamStartEngineID(startCfg); engineID != "" {
-		cfg.EngineID = engineID
-	}
-	boundRoute := ledger.NativeRoute()
 	accepted := protoSessionStatus(&sttchain.SessionStatusEvent{
 		SessionID: startCfg.SessionId, Generation: startCfg.Generation, State: "accepted",
 	})
 	if boundRoute != (session.NativeRoute{}) {
 		state := ledger.MetadataSnapshot()
-		if resumed && state.TerminalReason == session.TerminalCompleted && state.CommittedCount > 0 {
+		if resumed && state.TerminalReason == session.TerminalCompleted && (state.CommittedCount > 0 || boundRoute.Actor != "") {
 			if err := stream.Send(accepted); err != nil {
 				return err
 			}
@@ -111,15 +117,34 @@ func (h *connectHandler) transcribeStream(ctx context.Context, stream transcribe
 			done := &sttchain.DoneEvent{LockedTier: sttchain.TierLocal, ProviderID: boundRoute.EngineID, ModelID: boundRoute.ModelID}
 			return h.finishStream(ctx, stream, registry, ledger, start.Generation, make(map[string]struct{}), streamForwardResult{terminal: done}, nil)
 		}
+	}
+	cfg, err := h.resolveStreamPipelineConfig(ctx)
+	if err != nil {
+		return connect.NewError(connect.CodeUnavailable, err)
+	}
+	cfg.RequestEngineID = streamStartEngineID(startCfg)
+	if boundRoute != (session.NativeRoute{}) {
+		// The durable ledger, rather than a reconnect's parameters or the
+		// current saved configuration, owns the native processing route.
 		cfg.EngineID = boundRoute.EngineID
+		cfg.RequestEngineID = boundRoute.EngineID
+		cfg.StrategyPreference = sttpkg.PreferencePassthrough
+	}
+	if cfg.RequestEngineID == "" {
+		start.BYOKProvider, start.BYOKKey = h.applyDefaultCredential(ctx, "stt", env.Provider, env.Key)
 	}
 
-	admissionCtx, cancelAdmission := context.WithTimeout(ctx, dictationReadinessTimeout)
+	seg := segmenter.New(segmenter.Deps{Chain: h.deps.Chain, Selector: h.deps.Selector, Engine: h.deps.Engine, Registry: h.deps.Registry, EngineResolver: h.deps.EngineResolver, SpeakerIsolation: currentSpeakerIsolation(h.deps), SpeakerExtraction: currentSpeakerExtraction(h.deps)})
+	admissionCtx, cancelAdmission := context.WithTimeout(ctx, streamAdmissionTimeout)
 	run, selectedRoute, err := seg.Prepare(admissionCtx, start, cfg)
+	admissionErr := admissionCtx.Err()
 	cancelAdmission()
 	var mismatch *sttchain.StreamCompositionError
 	if errors.As(err, &mismatch) {
 		return mapChainError(err)
+	}
+	if selectedRoute != (session.NativeRoute{}) && (boundRoute.Actor != "" || boundRoute == (session.NativeRoute{})) {
+		selectedRoute = bindRetainedNativeRoute(selectedRoute, startCfg, actor)
 	}
 	if boundRoute != (session.NativeRoute{}) && selectedRoute != boundRoute {
 		if selectedRoute == (session.NativeRoute{}) {
@@ -127,19 +152,52 @@ func (h *connectHandler) transcribeStream(ctx context.Context, stream transcribe
 		}
 		return connect.NewError(connect.CodeFailedPrecondition, session.ErrRouteConflict)
 	}
+	if err != nil {
+		return mapChainError(err)
+	}
+	if admissionErr != nil {
+		return connect.NewError(connect.CodeUnavailable, sttpkg.ErrNoEligibleProvider)
+	}
 	if selectedRoute != (session.NativeRoute{}) {
 		newBinding, err := ledger.BindNativeRoute(selectedRoute)
+		if errors.Is(err, session.ErrResourceExhausted) {
+			if !resumed {
+				_ = registry.RemoveContext(ctx, startCfg.SessionId)
+			}
+			return connect.NewError(connect.CodeResourceExhausted, err)
+		}
 		if err != nil {
 			return connect.NewError(connect.CodeFailedPrecondition, err)
 		}
-		// First PCM persistence carries a new route. Write the binding now
-		// only when migrating a legacy ledger that already holds replay audio.
-		if newBinding && resumed {
+		// Persist a retained authority before attaching any transport. Legacy
+		// first-open routes still persist with the first PCM.
+		if selectedRoute.Actor != "" || (newBinding && resumed) {
 			if err := registry.PersistContext(ctx, ledger); err != nil {
 				return connect.NewError(connect.CodeInternal, err)
 			}
 		}
 	}
+	runTurn := func(ownerCtx context.Context, ownerStream transcribeStreamTransport, retained bool) error {
+		return h.runAdmittedStream(ownerCtx, ownerStream, registry, ledger, resumed, &start, cfg, run, accepted, retained)
+	}
+	if selectedRoute.Actor != "" {
+		cfg.EngineID, cfg.RequestEngineID = selectedRoute.EngineID, selectedRoute.EngineID
+		start.Generation = 0 // Segment identity is stable across owner recreation.
+		start.AbortOnCancel = true
+		start.BYOKProvider, start.BYOKKey, start.ResumeToken = "", "", ""
+		start.UserIdentity = actor
+		return h.nativeTurns.serve(ctx, stream, startCfg, registry, ledger, h.deps.StreamIdleTimeout, h.deps.NativeTurnLifetime, h.deps.Logger, runTurn)
+	}
+	ledger.ReleaseOpeningActor(actor)
+	return runTurn(ctx, stream, false)
+}
+
+func (h *connectHandler) runAdmittedStream(
+	ctx context.Context, stream transcribeStreamTransport, registry *session.Registry, ledger *session.Ledger,
+	resumed bool, start *sttchain.StreamStart, cfg sttpkg.StreamConfig,
+	run func(context.Context, sttchain.StreamStart, <-chan sttchain.AudioChunk, chan<- sttchain.StreamEvent) error,
+	accepted *sttv1.TranscribeStreamEvent, retained bool,
+) error {
 	// Confirm admission before the client starts sending PCM. Browser consumers
 	// use this response as the server-side readiness boundary; without it, a
 	// client that correctly waits for admission before sending would deadlock.
@@ -152,7 +210,7 @@ func (h *connectHandler) transcribeStream(ctx context.Context, stream transcribe
 	// audio. Consumers deduplicate these stable segment IDs across reconnects.
 	delivered := make(map[string]struct{})
 	if resumed {
-		if _, err := replayCommittedSegments(stream, ledger, startCfg.Generation, delivered); err != nil {
+		if _, err := replayCommittedSegments(stream, ledger, start.Generation, delivered); err != nil {
 			return err
 		}
 	}
@@ -169,30 +227,52 @@ func (h *connectHandler) transcribeStream(ctx context.Context, stream transcribe
 	if timerFactory == nil {
 		timerFactory = newWallStreamIdleTimer
 	}
-	activity := make(chan struct{}, 1)
-	inputDone := make(chan struct{}, 1)
-	idleExpired := watchStreamIdle(streamCtx, timerFactory(idleTimeout), idleTimeout, activity, inputDone, cancel)
-
 	// Report transcription activity to the capacity broker for the whole session
 	// (advisory, best-effort): mark the backing local resource active now and
 	// idle when the session ends. Bracketing the session — not each segment —
 	// avoids active/idle thrash from the per-segment Transcribe calls. Idle uses
 	// a detached context because streamCtx is cancelled on session teardown.
-	if claimID := h.reportStreamActive(ctx, cfg.EngineID); claimID != "" {
+	activeEngine := cfg.EngineID
+	if cfg.RequestEngineID != "" {
+		activeEngine = cfg.RequestEngineID
+	}
+	if claimID := h.reportStreamActive(ctx, activeEngine); claimID != "" {
 		defer h.deps.Capacity.Idle(context.WithoutCancel(ctx), claimID)
 	}
 
 	events := make(chan sttchain.StreamEvent, 16)
 	runErrCh := make(chan error, 1)
 	runDone := make(chan struct{})
+	var releaseNativeRun func() error
+	if !retained && ledger.NativeRoute() != (session.NativeRoute{}) {
+		// A transport-owned native fallback has no detached grace owner,
+		// but its decoder can still outlive the HTTP handler on cancellation.
+		var err error
+		releaseNativeRun, err = registry.PinNativeReplay(ctx, ledger)
+		if err != nil {
+			return connect.NewError(connect.CodeUnavailable, err)
+		}
+	}
 	go func() {
 		defer close(runDone)
-		runErrCh <- run(streamCtx, chunkCh, events)
+		if releaseNativeRun != nil {
+			defer func() {
+				logStreamHandlerFailure(h.deps.Logger, "park_native_replay", releaseNativeRun())
+			}()
+		}
+		runErrCh <- run(streamCtx, *start, chunkCh, events)
 	}()
+
+	if retained {
+		defer func() {
+			cancel()
+			<-runDone
+		}()
+	}
 
 	forwarded := make(chan streamForwardResult, 1)
 	go func() {
-		forwarded <- h.forwardStreamEvents(ctx, streamCtx, stream, registry, ledger, &start, events, resumed, delivered)
+		forwarded <- h.forwardStreamEvents(ctx, streamCtx, stream, registry, ledger, start, events, resumed, delivered)
 	}()
 
 	// The server ledger is authoritative for any audio that remains unprocessed
@@ -201,47 +281,45 @@ func (h *connectHandler) transcribeStream(ctx context.Context, stream transcribe
 	// these chunks after receiving an adapter-acceptance acknowledgement. Client
 	// retries of the same sequence are then deduplicated by the ledger.
 	if resumed {
-		for _, chunk := range ledger.Snapshot().Replay {
-			select {
-			case chunkCh <- sttchain.AudioChunk{Audio: chunk.Audio, Sequence: chunk.Sequence, StartSample: chunk.StartSample, EndSample: chunk.EndSample}:
-			case <-runDone:
-				cancel()
-				runErr := <-runErrCh
-				if errors.Is(runErr, sttchain.ErrNativeRecognizerInterrupted) {
-					if result := <-forwarded; result.err != nil {
-						return result.err
-					}
-					return retainNativeInterruption(ctx, registry, ledger)
-				}
-				if runErr == nil {
-					runErr = fmt.Errorf("stream ended before retained audio replay completed")
-				}
-				return connect.NewError(connect.CodeInternal, runErr)
-			case <-streamCtx.Done():
-				cancel()
-				return streamCtx.Err()
-			case result := <-forwarded:
-				cancel()
-				if result.err != nil {
-					return result.err
-				}
-				if result.recognizerInterrupted {
-					return retainNativeInterruption(ctx, registry, ledger)
-				}
-				return connect.NewError(connect.CodeInternal, fmt.Errorf("stream ended before retained audio replay completed"))
+		if replay := ledger.Snapshot().Replay; len(replay) > 0 {
+			replayCtx, stopReplay := context.WithCancel(streamCtx)
+			progress := make(chan struct{}, 1)
+			replayWatch := watchStreamIdle(replayCtx, timerFactory(idleTimeout), idleTimeout, progress, nil, cancel)
+			err := feedStreamReplay(streamCtx, replay, chunkCh, progress, runDone, runErrCh, forwarded)
+			stopReplay()
+			<-replayWatch.stopped
+			if replayWatch.timedOut() {
+				// Replay has no new client input to fail. Its original audio
+				// and backfilled commits remain available to the next attempt.
+				err := connect.NewError(connect.CodeUnavailable, errStreamReplayStalled)
+				logStreamHandlerFailure(h.deps.Logger, "replay_stalled", err)
+				return err
+			}
+			if errors.Is(err, sttchain.ErrNativeRecognizerInterrupted) {
+				return retainNativeInterruption(ctx, registry, ledger)
+			}
+			if err != nil {
+				return err
 			}
 		}
+	}
+	activity := make(chan struct{}, 1)
+	inputDone := make(chan struct{})
+	// Receive can block on the transport. Cancel the pipeline on an idle
+	// client so the handler can return and tear down the pending Receive.
+	var inputWatch streamIdleWatch
+	if !retained {
+		inputWatch = watchStreamIdle(streamCtx, timerFactory(idleTimeout), idleTimeout, activity, inputDone, cancel)
 	}
 	pumpErr := h.pumpStreamChunks(streamCtx, cancel, stream, registry, ledger, chunkCh, activity, inputDone)
 
 	result := <-forwarded
-	err = result.err
+	err := result.err
 	if err != nil {
 		logStreamHandlerFailure(h.deps.Logger, "forward_events", err)
 		return err
 	}
-	select {
-	case <-idleExpired:
+	if !retained && inputWatch.timedOut() {
 		// Do not join the input pump: its synchronous Receive may still be
 		// blocked. Returning tears down the Connect transport and unblocks it.
 		cancel()
@@ -251,7 +329,6 @@ func (h *connectHandler) transcribeStream(ctx context.Context, stream transcribe
 			return connect.NewError(connect.CodeInternal, err)
 		}
 		return nil
-	default:
 	}
 
 	var pumpFailure error
@@ -292,7 +369,7 @@ func (h *connectHandler) transcribeStream(ctx context.Context, stream transcribe
 					return nil
 				}
 				if runErr != nil {
-					logPostDoneStreamError(h.deps.Logger, startCfg.Language, runErr)
+					logPostDoneStreamError(h.deps.Logger, start.Language, runErr)
 				}
 				markStreamPipelineFailure(ledger)
 				if err := h.finishStream(ctx, stream, registry, ledger, start.Generation, delivered, result, nil); err != nil {
@@ -309,7 +386,7 @@ func (h *connectHandler) transcribeStream(ctx context.Context, stream transcribe
 	}
 	interrupted := ctx.Err() != nil || isStreamTransportInterruption(pumpFailure)
 	if runErr != nil && !interrupted {
-		logPostDoneStreamError(h.deps.Logger, startCfg.Language, runErr)
+		logPostDoneStreamError(h.deps.Logger, start.Language, runErr)
 		markStreamPipelineFailure(ledger)
 	}
 	if interrupted {
@@ -322,6 +399,43 @@ func (h *connectHandler) transcribeStream(ctx context.Context, stream transcribe
 	if err := h.finishStream(ctx, stream, registry, ledger, start.Generation, delivered, result, pumpFailure); err != nil {
 		logStreamHandlerFailure(h.deps.Logger, "finish", err)
 		return err
+	}
+	return nil
+}
+
+var errStreamReplayStalled = errors.New("retained audio replay stalled")
+var errStreamReplayEnded = errors.New("stream ended before retained audio replay completed")
+
+func feedStreamReplay(ctx context.Context, replay []session.Chunk, chunks chan<- sttchain.AudioChunk, progress chan<- struct{}, runDone <-chan struct{}, runErrCh <-chan error, forwarded <-chan streamForwardResult) error {
+	for _, chunk := range replay {
+		select {
+		case chunks <- sttchain.AudioChunk{Audio: chunk.Audio, Sequence: chunk.Sequence, StartSample: chunk.StartSample, EndSample: chunk.EndSample}:
+			// After the fixed-depth queue fills, only the running pipeline
+			// freeing space can make replay progress.
+			signalStreamActivity(progress)
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-runDone:
+			runErr := <-runErrCh
+			if errors.Is(runErr, sttchain.ErrNativeRecognizerInterrupted) {
+				if result := <-forwarded; result.err != nil {
+					return result.err
+				}
+				return runErr
+			}
+			if runErr == nil {
+				runErr = errStreamReplayEnded
+			}
+			return connect.NewError(connect.CodeInternal, runErr)
+		case result := <-forwarded:
+			if result.err != nil {
+				return result.err
+			}
+			if result.recognizerInterrupted {
+				return sttchain.ErrNativeRecognizerInterrupted
+			}
+			return connect.NewError(connect.CodeInternal, errStreamReplayEnded)
+		}
 	}
 	return nil
 }
@@ -339,22 +453,34 @@ func replayCommittedSegments(stream transcribeStreamTransport, ledger *session.L
 		if _, seen := delivered[committed.ID]; seen {
 			continue
 		}
-		segment := &sttchain.SegmentEvent{
-			SegmentID:     committed.ID,
-			Generation:    generation,
-			Text:          committed.Text,
-			StartSample:   committed.StartSample,
-			EndSample:     committed.EndSample,
-			StartMs:       committed.StartSample * 1000 / int64(audioformat.CanonicalSampleRate),
-			EndMs:         committed.EndSample * 1000 / int64(audioformat.CanonicalSampleRate),
-			SpeakerPolicy: committed.SpeakerPolicy,
-		}
-		if err := stream.Send(protoSegment(segment)); err != nil {
+		if err := stream.Send(protoNativeCommit(committed, generation)); err != nil {
 			return nil, err
 		}
 		delivered[committed.ID] = struct{}{}
 	}
 	return segments, nil
+}
+
+func protoNativeCommit(committed session.Segment, generation uint64) *sttv1.TranscribeStreamEvent {
+	var tier sttchain.ProviderTier
+	if committed.ModelID != "" {
+		tier = sttchain.TierLocal
+	}
+	return protoSegment(&sttchain.SegmentEvent{
+		SegmentID:        committed.ID,
+		Generation:       generation,
+		Text:             committed.Text,
+		StartSample:      committed.StartSample,
+		EndSample:        committed.EndSample,
+		StartMs:          committed.StartSample * 1000 / int64(audioformat.CanonicalSampleRate),
+		EndMs:            committed.EndSample * 1000 / int64(audioformat.CanonicalSampleRate),
+		SpeakerPolicy:    committed.SpeakerPolicy,
+		DetectedLanguage: committed.Language,
+		ModelID:          committed.ModelID,
+		AlignmentQuality: committed.AlignmentQuality,
+		LatencyMs:        committed.LatencyMS,
+		ProviderTier:     tier,
+	})
 }
 
 func logStreamHandlerFailure(lg logx.Logger, stage string, err error) {
@@ -469,6 +595,12 @@ func commitStreamSegment(ctx context.Context, registry *session.Registry, ledger
 	}
 	segment.Generation = start.Generation
 	committed := session.Segment{ID: segment.SegmentID, Text: segment.Text, StartSample: segment.StartSample, EndSample: segment.EndSample, SpeakerPolicy: segment.SpeakerPolicy}
+	if ledger.NativeRoute().Actor != "" {
+		committed.Language = segment.DetectedLanguage
+		committed.ModelID = segment.ModelID
+		committed.AlignmentQuality = segment.AlignmentQuality
+		committed.LatencyMS = segment.LatencyMs
+	}
 	created, err := ledger.Commit(committed)
 	if err != nil {
 		if resumed && errors.Is(err, session.ErrSegmentConflict) {
@@ -588,37 +720,40 @@ func logStreamPumpFailure(lg logx.Logger, err error, state session.MetadataSnaps
 func (h *connectHandler) openStreamSession(
 	ctx context.Context,
 	stream transcribeStreamTransport,
-) (*sttv1.StreamStart, *session.Registry, *session.Ledger, bool, error) {
+) (*sttv1.StreamStart, *session.Registry, *session.Ledger, bool, func() error, error) {
 	if h.deps.Chain == nil || h.deps.Selector == nil {
-		return nil, nil, nil, false, connect.NewError(connect.CodeUnavailable, fmt.Errorf("stt streaming pipeline not configured"))
+		return nil, nil, nil, false, nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("stt streaming pipeline not configured"))
 	}
 	first, err := stream.Receive()
 	if err != nil {
 		if errors.Is(err, io.EOF) {
-			return nil, nil, nil, false, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("client closed before StreamStart"))
+			return nil, nil, nil, false, nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("client closed before StreamStart"))
 		}
-		return nil, nil, nil, false, connect.NewError(connect.CodeInternal, err)
+		return nil, nil, nil, false, nil, connect.NewError(connect.CodeInternal, err)
 	}
 	startPayload, ok := first.GetPayload().(*sttv1.TranscribeStreamRequest_Start)
 	if !ok {
-		return nil, nil, nil, false, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("first message must be StreamStart"))
+		return nil, nil, nil, false, nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("first message must be StreamStart"))
 	}
 	startCfg := startPayload.Start
 	if startCfg.ProtocolVersion != 2 || startCfg.SessionId == "" || startCfg.ResumeToken == "" {
-		return nil, nil, nil, false, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("TranscribeStream requires protocol_version=2, session_id, and resume_token"))
+		return nil, nil, nil, false, nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("TranscribeStream requires protocol_version=2, session_id, and resume_token"))
 	}
 	if err := validateStreamStartEngine(startCfg, h.deps.Registry); err != nil {
-		return nil, nil, nil, false, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, nil, nil, false, nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	registry := h.deps.Sessions
 	if registry == nil {
 		registry = session.NewRegistry(0)
 	}
-	ledger, resumed, err := registry.OpenContext(ctx, startCfg.SessionId, startCfg.ResumeToken)
-	if err != nil {
-		return nil, nil, nil, false, connect.NewError(connect.CodeFailedPrecondition, err)
+	ledger, resumed, unpin, err := registry.OpenPinnedStreamContext(ctx, startCfg.SessionId, startCfg.ResumeToken, nativeStreamActor(ctx))
+	if errors.Is(err, session.ErrResourceExhausted) {
+		return nil, nil, nil, false, nil, connect.NewError(connect.CodeResourceExhausted, err)
 	}
-	return startCfg, registry, ledger, resumed, nil
+	if err != nil {
+		return nil, nil, nil, false, nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	return startCfg, registry, ledger, resumed, unpin, nil
 }
 
 // streamStartEngineID returns only the explicit per-session engine selection.

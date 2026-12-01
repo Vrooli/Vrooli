@@ -6,7 +6,6 @@ import (
 
 	measuretypes "audio-tools/internal/measures"
 	"audio-tools/internal/modelpromotion"
-	trustfloor "audio-tools/internal/qualification"
 )
 
 type experimentSubsystem struct {
@@ -33,12 +32,6 @@ type emptyExperimentCounter struct{}
 
 func (emptyExperimentCounter) CountCreatedInRange(context.Context, time.Time, time.Time) (measuretypes.ExperimentCreatedCounts, error) {
 	return measuretypes.ExperimentCreatedCounts{}, nil
-}
-
-type emptyQualificationEvidenceStore struct{}
-
-func (emptyQualificationEvidenceStore) ListQualificationEvidence(context.Context, trustfloor.QualificationEvidenceFilter) ([]trustfloor.QualificationEvidence, error) {
-	return nil, nil
 }
 
 func shouldStartLabWorker(labAPIEnabled, experimentServiceAvailable bool) bool {

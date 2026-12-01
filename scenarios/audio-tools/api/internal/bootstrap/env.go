@@ -9,6 +9,7 @@ import (
 	"time"
 
 	intsumm "audio-tools/internal/summarize"
+	"github.com/vrooli/vrooli/packages/capacity/activityedge"
 )
 
 // Bool parses a boolean env var with conventional truthy/falsy spellings.
@@ -66,6 +67,7 @@ func Duration(key string, def time.Duration) time.Duration {
 // reads in main.go.
 type Env struct {
 	WhisperURL                    string
+	WhisperOwner                  *activityedge.WhisperInferenceClient
 	KokoroURL                     string
 	KaleURL                       string
 	TTSBackend                    string
@@ -91,8 +93,14 @@ type Env struct {
 // Load reads all audio-tools env vars at process start. No side effects.
 func Load() Env {
 	budgetMicros, _ := strconv.ParseUint(strings.TrimSpace(os.Getenv("AUDIO_GPT_LIVE_MAX_SESSION_BUDGET_MICROS")), 10, 64)
+	whisperURL := ResourceURL("AUDIO_WHISPER_URL", "WHISPER_URL")
+	var whisperOwner *activityedge.WhisperInferenceClient
+	if whisperURL != "" && whisperURL == Optional("WHISPER_URL") {
+		whisperOwner = activityedge.NewWhisperInferenceClient(Optional(activityedge.WhisperOwnerDirectoryEnv))
+	}
 	return Env{
-		WhisperURL:                    ResourceURL("AUDIO_WHISPER_URL", "WHISPER_URL"),
+		WhisperURL:                    whisperURL,
+		WhisperOwner:                  whisperOwner,
 		KokoroURL:                     ResourceURL("AUDIO_KOKORO_URL", "KOKORO_URL"),
 		KaleURL:                       ResourceURL("AUDIO_KALE_URL", "KALE_TTS_URL"),
 		TTSBackend:                    Or("AUDIO_TTS_BACKEND", "auto"),

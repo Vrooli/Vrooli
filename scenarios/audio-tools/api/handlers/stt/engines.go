@@ -23,7 +23,10 @@ func (h *connectHandler) ListEngines(ctx context.Context, _ *connect.Request[stt
 	if h.deps.Registry == nil {
 		return connect.NewResponse(resp), nil
 	}
-	streamConfig := h.resolveStreamPipelineConfig(ctx)
+	streamConfig, err := h.resolveStreamPipelineConfig(ctx)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, err)
+	}
 	active := streamConfig.EngineID
 	// Picker inventory is a latency-sensitive read. Resolve from current,
 	// read-only provider liveness instead of shelling out to the control plane

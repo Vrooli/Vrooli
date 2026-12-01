@@ -64,7 +64,7 @@ export function FileTry({ onTrace }: Props) {
         </Button>
       </div>
       {error ? <ApiErrorState error={error} /> : null}
-      {result?.text ? (
+      {result && (result.text || result.speakerExtraction) ? (
         <TranscriptResult result={result} baseName={baseName} />
       ) : null}
       <RecordingJobs file={file} disabled={busy} onTrace={onTrace} />

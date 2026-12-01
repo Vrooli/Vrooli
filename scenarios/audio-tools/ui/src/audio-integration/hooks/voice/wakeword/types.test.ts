@@ -15,7 +15,7 @@ import {
   DEFAULT_WAKE_WORD_THRESHOLD,
   MIN_ENROLLMENT_SAMPLES,
   MAX_ENROLLMENT_SAMPLES,
-} from "./types";
+} from "@vrooli/audio-capture-browser";
 
 describe("wake-word tunable constants", () => {
   it("NUM_MFCC_COEFFICIENTS is 13", () => {

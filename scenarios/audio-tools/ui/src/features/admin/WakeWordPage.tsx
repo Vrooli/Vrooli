@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Mic, Square } from "lucide-react";
 
@@ -37,11 +37,16 @@ export function WakeWordPage() {
   const [samples, setSamples] = useState<WakeWordSample[]>([]);
   const [recordHandle, setRecordHandle] = useState<RecordHandle | null>(null);
   const [recordError, setRecordError] = useState<string | null>(null);
+  const attemptRef = useRef<AbortController | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  useEffect(() => () => {
+    const attempt = attemptRef.current;
+    attemptRef.current = null;
+    attempt?.abort();
+  }, []);
 
-  // Hydrate the form from the persisted template on first successful load.
-  // (Audio bytes are not echoed back by the server, so we only restore the
-  // label + threshold and treat the sample set as a fresh re-enrollment.)
+  // Restore the label and threshold on first load. Enrollment counts only
+  // samples recorded for this replacement template.
   if (config.data && !hydrated) {
     setHydrated(true);
     const tpl = config.data.template;
@@ -69,17 +74,26 @@ export function WakeWordPage() {
   });
 
   const startRecording = async () => {
-    if (samples.length >= MAX_SAMPLES || recordHandle) return;
+    if (samples.length >= MAX_SAMPLES || attemptRef.current) return;
+    const attempt = new AbortController();
+    attemptRef.current = attempt;
     setRecordError(null);
     try {
-      const handle = await recordWakeWordSample();
-      setRecordHandle(handle);
+      const handle = await recordWakeWordSample(attempt.signal);
+      if (!attempt.signal.aborted) setRecordHandle(handle);
       const sample = await handle.done;
+      if (attempt.signal.aborted) return;
       setSamples((prev) => (prev.length >= MAX_SAMPLES ? prev : [...prev, sample]));
-      setRecordHandle(null);
-    } catch {
-      setRecordError(t(strings.wakeWordAdmin.micDenied));
-      setRecordHandle(null);
+    } catch (error) {
+      if (!attempt.signal.aborted) {
+        const permissionDenied = error instanceof DOMException && error.name === "NotAllowedError";
+        setRecordError(error instanceof Error && !permissionDenied ? error.message : t(strings.wakeWordAdmin.micDenied));
+      }
+    } finally {
+      if (attemptRef.current === attempt) {
+        attemptRef.current = null;
+        setRecordHandle(null);
+      }
     }
   };
 
@@ -223,7 +237,7 @@ export function WakeWordPage() {
                 {t(strings.wakeWordAdmin.needMinSamples, { min: MIN_SAMPLES })}
               </p>
             ) : null}
-            {recordError ? <p className="text-xs text-app-danger">{recordError}</p> : null}
+            {recordError ? <p role="alert" className="text-xs text-app-danger">{recordError}</p> : null}
           </div>
 
           <div className="flex gap-2">

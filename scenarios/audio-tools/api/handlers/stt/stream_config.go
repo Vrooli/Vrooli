@@ -23,15 +23,19 @@ import (
 // projects the streaming-pipeline lever subset into the selector's
 // StreamConfig shape, falling back to documented defaults when fields
 // are missing.
-func ResolveStreamPipelineConfig(ctx context.Context, repo STTStreamConfigRepository) sttpkg.StreamConfig {
+func ResolveStreamPipelineConfig(ctx context.Context, repo STTStreamConfigRepository) (sttpkg.StreamConfig, error) {
 	h := &connectHandler{deps: Deps{StreamConfig: repo}}
 	return h.resolveStreamPipelineConfig(ctx)
 }
 
-func (h *connectHandler) resolveStreamPipelineConfig(ctx context.Context) sttpkg.StreamConfig {
+func (h *connectHandler) resolveStreamPipelineConfig(ctx context.Context) (sttpkg.StreamConfig, error) {
 	d, err := h.loadStreamCfg(ctx)
+	if err == nil {
+		err = errors.Join(validateStreamingMode(d.StreamingMode), validateStrategyPreference(d.StrategyPreference))
+	}
 	if err != nil {
-		return sttpkg.Defaults()
+		logStreamHandlerFailure(h.deps.Logger, "load_stream_settings", err)
+		return sttpkg.StreamConfig{}, sttpkg.ErrStreamSettingsUnavailable
 	}
 	cfg := sttpkg.Defaults()
 	if d.StreamingMode != "" {
@@ -70,7 +74,7 @@ func (h *connectHandler) resolveStreamPipelineConfig(ctx context.Context) sttpkg
 	}
 	// Ingress denoise: plain bool, default off — read directly.
 	cfg.DenoiseEnabled = d.DenoiseEnabled
-	return cfg
+	return cfg, nil
 }
 
 func validateStreamingLevers(d streamCfgDoc) error {
@@ -151,14 +155,17 @@ func (h *connectHandler) loadStreamCfg(ctx context.Context) (streamCfgDoc, error
 	if err != nil {
 		return streamCfgDoc{}, err
 	}
-	if !ok || raw == "" {
+	if !ok {
 		return defaultStreamCfg(), nil
 	}
-	var d streamCfgDoc
+	var d *streamCfgDoc
 	if err := json.Unmarshal([]byte(raw), &d); err != nil {
-		return defaultStreamCfg(), nil
+		return streamCfgDoc{}, fmt.Errorf("decode saved stream settings: %w", err)
 	}
-	return backfillStreamCfgDefaults(d), nil
+	if d == nil {
+		return streamCfgDoc{}, errors.New("saved stream settings must be an object")
+	}
+	return backfillStreamCfgDefaults(*d), nil
 }
 
 // backfillStreamCfgDefaults replaces any zero-valued field with its

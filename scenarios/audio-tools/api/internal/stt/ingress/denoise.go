@@ -7,12 +7,11 @@ import (
 	"audio-tools/internal/audioformat"
 )
 
-// DefaultDenoiseFilter is the ffmpeg -af chain used by the denoise enhancer.
-// afftdn is ffmpeg's built-in adaptive FFT denoiser — no model file, no GPU,
-// available in any standard ffmpeg build. nf=-25 sets a moderate noise floor
-// (dB): aggressive enough to attenuate steady background noise (fans, TV hum)
-// without clipping speech. Operators can override via the StreamConfig lever.
-const DefaultDenoiseFilter = "afftdn=nf=-25"
+// DefaultDenoiseFilter is the graph for canonical 16 kHz PCM. afftdn uses
+// two analysis hops of lookahead (2 × sample_rate / 80 = 400 samples). Padding at
+// EOF releases the delayed tail, and trimming the startup samples keeps
+// the result on the original audio timeline. The noise floor is fixed.
+const DefaultDenoiseFilter = "apad=pad_len=400,afftdn=nf=-25,atrim=start_sample=400"
 
 // FilterRunner is the substrate seam the DenoiseEnhancer drives: a per-session
 // canonical-PCM→canonical-PCM streaming filter. Production wires
@@ -21,11 +20,9 @@ type FilterRunner interface {
 	NewStreamFilter(ctx context.Context, filter string) (audioformat.StreamDecoder, error)
 }
 
-// DenoiseEnhancer suppresses background noise on the canonical-PCM stream
-// before the VAD and Whisper see it, improving both silence detection and
-// transcription accuracy in noisy environments. It is backed by a per-session
-// ffmpeg afftdn process via the FilterRunner seam (mirrors the audioformat
-// stream decoder's lifecycle).
+// DenoiseEnhancer applies FFT noise suppression to canonical PCM before VAD
+// and recognition. A per-session FFmpeg process uses the audioformat stream
+// decoder lifecycle.
 type DenoiseEnhancer struct {
 	Runner FilterRunner
 	// Filter overrides DefaultDenoiseFilter when non-empty.

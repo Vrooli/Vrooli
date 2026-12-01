@@ -77,7 +77,7 @@ func NewSummarizerWithTaskRunner(runner TaskRunner) *Summarizer {
 var summarizeSystemPrompts = map[string]string{
 	"light":    "Tighten the following text for text-to-speech. Budget: at most 55% of the source word count. Remove filler, examples, and redundant phrasing. Keep technical details verbatim. End on a complete sentence. No preamble, no greeting, no restating the request — output only the tightened text.",
 	"moderate": "Produce a spoken summary under the output budget. Cover the key outcome, decisions, approvals, actions, owners, dates, numbers, risks, and contingencies in source order. Preserve named owners with their action and deadline, and preserve dates and amounts exactly. Omit background and repetition before key details. If all details cannot fit, prioritize committed decisions and required actions. End with a complete sentence. Output only the summary.",
-	"heavy":    "Write a brief spoken summary of the following text. Budget: at most 2 sentences and 40 words total. Focus on the single actionable takeaway. No preamble, no greeting, no restating the request — output only the summary.",
+	"heavy":    fmt.Sprintf("Write a brief spoken summary of the following text. Budget: at most 2 sentences and %d words total. Focus on the single actionable takeaway. No preamble, no greeting, no restating the request — output only the summary.", briefSummaryWordLimit),
 }
 
 // summarizeTokenBudget returns the hard max-output-tokens (Ollama num_predict)

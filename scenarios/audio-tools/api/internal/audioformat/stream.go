@@ -62,6 +62,16 @@ type StreamDecoder interface {
 //   - ffmpeg absent for a non-PCM codec → ErrFfmpegRequired (the selector
 //     turns this into a BufferedFallback decision upstream).
 func (e *Engine) NewStreamDecoder(ctx context.Context, codec Codec) (StreamDecoder, error) {
+	return e.newStreamDecoder(ctx, codec, false)
+}
+
+// NewRecordingStreamDecoder requires errors reported by ffmpeg to fail a
+// complete recording, even when the process has already emitted valid PCM.
+func (e *Engine) NewRecordingStreamDecoder(ctx context.Context, codec Codec) (StreamDecoder, error) {
+	return e.newStreamDecoder(ctx, codec, true)
+}
+
+func (e *Engine) newStreamDecoder(ctx context.Context, codec Codec, strict bool) (StreamDecoder, error) {
 	if codec.IsCanonicalPCM() {
 		return newIdentityDecoder(), nil
 	}
@@ -71,16 +81,18 @@ func (e *Engine) NewStreamDecoder(ctx context.Context, codec Codec) (StreamDecod
 	if !e.hasFfmpeg() {
 		return nil, ErrFfmpegRequired
 	}
-	args := []string{
-		"-nostdin", "-hide_banner", "-loglevel", "error",
-		"-protocol_whitelist", "pipe",
-		"-i", "pipe:0",
+	args := []string{"-nostdin", "-hide_banner", "-loglevel", "error"}
+	if strict {
+		args = append(args, "-xerror", "-err_detect", "explode")
+	}
+	args = append(args, "-protocol_whitelist", "pipe", "-i", "pipe:0")
+	args = append(args,
 		"-f", "s16le",
 		"-ar", fmt.Sprint(CanonicalSampleRate),
 		"-ac", fmt.Sprint(CanonicalChannels),
 		"-flush_packets", "1",
 		"pipe:1",
-	}
+	)
 	proc, err := e.process.Start(ctx, "ffmpeg", args)
 	if err != nil {
 		return nil, fmt.Errorf("audio-tools/audioformat: start decode process: %w", err)
@@ -107,6 +119,9 @@ func (e *Engine) NewStreamFilter(ctx context.Context, filter string) (StreamDeco
 	}
 	args := []string{
 		"-nostdin", "-hide_banner", "-loglevel", "error",
+		// The raw input contract is known. Skip the demuxer's normal probe
+		// window so short speech turns can produce output before EOF.
+		"-probesize", "32", "-analyzeduration", "0",
 		"-f", "s16le",
 		"-ar", fmt.Sprint(CanonicalSampleRate),
 		"-ac", fmt.Sprint(CanonicalChannels),

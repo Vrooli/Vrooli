@@ -22,9 +22,15 @@ vi.mock("../api/client", async (importOriginal) => {
 });
 
 describe("recording jobs client", () => {
-  it.each([false, true])("passes the WAV envelope, request key and checkpoint mode %s over Connect", async (checkpointed) => {
+  it.each([
+    [false, "recording.wav", "", AudioFormat.WAV],
+    [true, "recording.M4A", "application/octet-stream", AudioFormat.AAC],
+    [false, "unknown-recording", "audio/flac", AudioFormat.FLAC],
+    [true, "recording.webm", "audio/mp4; codecs=mp4a.40.2", AudioFormat.AAC],
+    [false, "legacy-recording", "", AudioFormat.WAV],
+  ])("passes checkpoint mode %s and source %s over Connect", async (checkpointed, name, type, format) => {
     const bytes = Uint8Array.of(1, 4, 5);
-    const file = Object.assign(new File([bytes], "recording.wav"), {
+    const file = Object.assign(new File([bytes], name, { type }), {
       arrayBuffer: async () => bytes.buffer,
     });
     const result = await submitRecording(file, "a377d54c-ce7b-4dbf-96c4-3f942c188414", checkpointed);
@@ -33,7 +39,18 @@ describe("recording jobs client", () => {
       requestKey: "a377d54c-ce7b-4dbf-96c4-3f942c188414",
       checkpointed,
       localModelId: "",
-      transcription: expect.objectContaining({ audio: bytes, format: AudioFormat.WAV }),
+      transcription: expect.objectContaining({ audio: bytes, format }),
+    }));
+  });
+
+  it("uses recognized bytes before a conflicting MIME type and filename", async () => {
+    const bytes = Uint8Array.of(0x66, 0x4c, 0x61, 0x43);
+    const file = Object.assign(new File([bytes], "renamed.wav", { type: "audio/wav" }), {
+      arrayBuffer: async () => bytes.buffer,
+    });
+    await submitRecording(file, "a377d54c-ce7b-4dbf-96c4-3f942c188414");
+    expect(submitted).toHaveBeenLastCalledWith(expect.objectContaining({
+      transcription: expect.objectContaining({ audio: bytes, format: AudioFormat.FLAC }),
     }));
   });
 });

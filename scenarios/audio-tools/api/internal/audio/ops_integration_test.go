@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"math"
 	"testing"
 )
@@ -294,8 +295,8 @@ func (stdoutOnlyExecRunner) Run(ctx context.Context, name string, stdin []byte, 
 	return (execRunner{}).Run(ctx, name, stdin, args...)
 }
 
-// BenchmarkSplitUniformRoutes compares the one-process batch graph with the
-// established per-chunk trim route on WAV and compressed MP3 input.
+// BenchmarkSplitUniformRoutes compares the bounded one-process pipe graph
+// with the portable per-chunk trim route on WAV and MP3.
 func BenchmarkSplitUniformRoutes(b *testing.B) {
 	if !ffmpegOnPath() || !hasFfprobe() {
 		b.Skip("ffmpeg/ffprobe not available")
@@ -322,7 +323,7 @@ func BenchmarkSplitUniformRoutes(b *testing.B) {
 				DefaultRunner = route.runner
 				b.ResetTimer()
 				for i := 0; i < b.N; i++ {
-					if _, err := Split(context.Background(), fixture.data, fixture.format, 2, nil, fixture.format); err != nil {
+					if _, err := Split(WithOutputLimit(context.Background(), 1<<20), fixture.data, fixture.format, 2, nil, fixture.format); err != nil {
 						b.Fatal(err)
 					}
 				}
@@ -338,5 +339,46 @@ func TestIntegrationTrimBeyondEndFails(t *testing.T) {
 	src := sineWAV(t, 1, 8000)
 	if _, err := Trim(context.Background(), src, "wav", 5, 0, "wav"); err == nil {
 		t.Fatal("trimming past the input duration must fail, not return a header-only clip")
+	}
+}
+
+func TestIntegrationCrossfadeWithUnpublishedFLACDuration(t *testing.T) {
+	requireRealFFmpeg(t)
+	ctx := context.Background()
+	left := sineWAV(t, 2.4, 16000)
+	right := sineWAV(t, 1.2, 16000)
+	flac, err := TranscodeWithInput(ctx, right, "wav", "flac", 0, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	meta, err := Probe(ctx, flac)
+	if err != nil || meta.DurationSeconds != 0 {
+		t.Fatalf("fixture requires unpublished FLAC duration: metadata=%+v error=%v", meta, err)
+	}
+	for _, fade := range []float64{1.2, 1.3, 0.000001} {
+		_, err := Merge(ctx, [][]byte{left, flac}, []string{"wav", "flac"}, "wav", fade)
+		if !errors.Is(err, ErrInvalidArgument) {
+			t.Fatalf("crossfade %g accepted or misclassified: %v", fade, err)
+		}
+	}
+	got, err := Merge(ctx, [][]byte{left, flac}, []string{"wav", "flac"}, "wav", .2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if duration := probeDuration(t, got); math.Abs(duration-3.4) > 0.0001 {
+		t.Fatalf("crossfade duration = %.6f, want 3.4s", duration)
+	}
+
+	short := sineWAV(t, 1.024, 16000)
+	shortFLAC, err := TranscodeWithInput(ctx, short, "wav", "flac", 0, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err = Merge(ctx, [][]byte{shortFLAC, shortFLAC, shortFLAC}, []string{"flac", "flac", "flac"}, "wav", .2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if samples := len(wavSamples(t, got)); samples != 3*16384-2*3200 {
+		t.Fatalf("mixed short FLAC retained %d samples, want %d", samples, 3*16384-2*3200)
 	}
 }

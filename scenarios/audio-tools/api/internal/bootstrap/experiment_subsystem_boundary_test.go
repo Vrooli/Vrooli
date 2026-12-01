@@ -4,15 +4,21 @@ package bootstrap
 
 import (
 	"context"
+	"encoding/json"
 	"io/fs"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"audio-tools/internal/acceptance"
+	"audio-tools/internal/conformance"
+	"audio-tools/internal/modelcatalog"
+	"audio-tools/internal/modelpromotion"
 	trustfloor "audio-tools/internal/qualification"
 	"audio-tools/internal/testutil/mocks"
 
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/api-core/schedule"
 )
 
 func TestProductExperimentProjectionsDoNotInitializeLabArtifacts(t *testing.T) {
@@ -40,6 +46,35 @@ func TestProductExperimentProjectionsDoNotInitializeLabArtifacts(t *testing.T) {
 	evidence, err := subsystem.qualificationEvidence.ListQualificationEvidence(ctx, trustfloor.QualificationEvidenceFilter{})
 	require.NoError(t, err)
 	require.Empty(t, evidence)
+
+	catalog := modelcatalog.Default()
+	model, ok := catalog.ByID("whisper-small")
+	require.True(t, ok)
+	run := conformance.Run{
+		RunID: "fixture-paced-owner", Lane: conformance.LaneRealtime, DurationMs: trustfloor.MinimumRealtimeLatencyDuration,
+		Turns: trustfloor.MinimumRealtimeLatencyAttempts, Code: conformance.Code{Server: "fixture-build"},
+		Cell: conformance.Cell{EngineID: "whisper-local", ModelID: model.ID, Strategy: "passthrough"},
+	}
+	for _, name := range trustfloor.RealtimeLatencyAssertions() {
+		run.Assertions = append(run.Assertions, conformance.Measured(name, true, "fixture observation"))
+	}
+	payload, err := acceptance.MachineJSON(run, "D1", acceptance.Cohort, acceptance.Policy, acceptance.ClaimsForRealtimeRun(run))
+	require.NoError(t, err)
+	var envelope map[string]any
+	require.NoError(t, json.Unmarshal(payload, &envelope))
+	envelope["browser_product_path"] = true
+	payload, err = json.Marshal(envelope)
+	require.NoError(t, err)
+	owner := trustfloor.NewSQLiteEvidenceRepository(db, schedule.System())
+	saved, err := owner.CreateQualificationEvidence(ctx, trustfloor.QualificationEvidence{
+		ModelID: model.ID, EngineID: "whisper-local", Strategy: "passthrough", PolicyProfile: "default",
+		Kind: trustfloor.QualificationBrowserProductPath, ArtifactRef: "fixture:latency", Passed: true, MachineJSON: payload,
+	})
+	require.NoError(t, err)
+	resolver := modelpromotion.ExperimentResolver{Store: subsystem.qualificationEvidence, Catalog: catalog}
+	receipt, err := resolver.ResolvePromotionReceipt(ctx, modelpromotion.FacetLatency, saved.ID, model)
+	require.NoError(t, err)
+	require.Equal(t, saved.ID, receipt.Reference)
 
 	var artifactDirs []string
 	require.NoError(t, filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {

@@ -3,6 +3,7 @@ package audio_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"strings"
@@ -15,7 +16,7 @@ import (
 )
 
 func TestMergeCrossfadeMapsFinalLabel(t *testing.T) {
-	fake := mocks.NewFakeRunner([]byte("OUT"), nil)
+	fake := crossfadeFrameRunner(16000)
 	swapRunner(t, fake)
 
 	sources := [][]byte{[]byte("a"), []byte("b"), []byte("c")}
@@ -24,8 +25,19 @@ func TestMergeCrossfadeMapsFinalLabel(t *testing.T) {
 
 	filter, mapLabel := filterAndMap(t, lastFfmpegCall(t, fake).Args)
 	require.Equal(t, "[a2]", mapLabel)
-	require.Contains(t, filter, "acrossfade")
+	require.Contains(t, filter, "acrossfade=ns=8000")
 	require.True(t, strings.HasSuffix(filter, "[a2]"), "filter must emit the mapped label: %s", filter)
+}
+
+func crossfadeFrameRunner(samples int) *mocks.FakeRunner {
+	return &mocks.FakeRunner{
+		Respond: func(_ string, args []string) ([]byte, error) {
+			if hasSubsequence(args, "-f", "framecrc") {
+				return fmt.Appendf(nil, "#sample_rate 0: 16000\n0, 0, 0, %d, 0, 0x00000000\n", samples), nil
+			}
+			return []byte("OUT"), nil
+		},
+	}
 }
 
 func TestMergeConcatMapsConcatOutput(t *testing.T) {

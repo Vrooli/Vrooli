@@ -15,7 +15,6 @@ import (
 	"audio-tools/internal/logx"
 	sttpkg "audio-tools/internal/stt"
 	"audio-tools/internal/stt/session"
-	"audio-tools/internal/sttengine"
 	"github.com/vrooli/api-core/schedule"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 	sttconnect "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt/stt_v1connect"
@@ -95,18 +94,17 @@ func TestTranscribeStream_CloseBeforeDoneCancelsBatchProvider(t *testing.T) {
 // the client is still waiting for server events and has not half-closed.
 func TestTranscribeStream_PipelineFailureBeforeInputEndDoesNotHang(t *testing.T) {
 	sessions := session.NewRegistry(0)
-	resolver := sttengine.NewLiveResolver(func(context.Context, ...string) ([]byte, error) {
-		return nil, errors.New("inventory unavailable")
-	}, time.Minute)
+	provider := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{Stream: true})
+	provider.StreamFn = func(context.Context, sttchain.StreamStart, <-chan sttchain.AudioChunk) (<-chan sttchain.StreamEvent, error) {
+		return nil, errors.New("provider stopped after admission")
+	}
 	deps := Deps{
-		Chain:          sttchain.NewChain(sttchain.Options{}),
-		Selector:       sttpkg.NewSelector(&sttmocks.FakeBatchExecutor{}),
-		Registry:       sttengine.Default(),
-		EngineResolver: resolver,
-		Sessions:       sessions,
-		StreamConfig:   staticStreamConfig{raw: `{"streaming_mode":"off"}`},
-		Logger:         logx.Std{},
-		Clock:          schedule.System(),
+		Chain:        sttchain.NewChain(sttchain.Options{EnableLocal: true, LocalEngines: map[string]sttchain.Provider{"local-stream": provider}}),
+		Selector:     sttpkg.NewSelector(&sttmocks.FakeBatchExecutor{}),
+		Sessions:     sessions,
+		StreamConfig: staticStreamConfig{raw: `{"engine_id":"local-stream"}`},
+		Logger:       logx.Std{},
+		Clock:        schedule.System(),
 	}
 	connectPath, handler := sttconnect.NewSTTServiceHandler(NewConnectHandler(deps))
 	handlerExited := make(chan struct{})

@@ -16,6 +16,30 @@ var CanonicalVoiceIDs = []string{
 	"voice.neutral.default",
 }
 
+// LocalPresetPrefix namespaces qualified stock presets that belong to a
+// single local runtime. They are outside the portable and hosted voice IDs.
+const LocalPresetPrefix = "local:"
+
+type LocalPreset struct {
+	ID, AdapterID, ModelID, BackendVoice, Name string
+}
+
+func LocalPresets() []LocalPreset {
+	return []LocalPreset{{
+		ID: "local:kokoro:ff_siwis", AdapterID: AdapterLocalKokoro, ModelID: "kokoro-82m-v1.0",
+		BackendVoice: "ff_siwis", Name: "French — Siwis (local Kokoro)",
+	}}
+}
+
+func FindLocalPreset(id string) (LocalPreset, bool) {
+	for _, preset := range LocalPresets() {
+		if preset.ID == id {
+			return preset, true
+		}
+	}
+	return LocalPreset{}, false
+}
+
 // Stable adapter ids. These are the same strings the provider catalog declares
 // as adapter_id and the UI uses as voice-override matrix columns; the
 // conformance test fails when the two drift.

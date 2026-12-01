@@ -1,17 +1,8 @@
-// Package whisperinfo is the model-truth seam for the local Whisper
-// sidecar. It exists because the upstream onerahmet/openai-whisper-asr-
-// webservice image (v1.9.1) exposes only /asr and /detect-language —
-// there is no /models or /health endpoint to query, so the audio-tools
-// process cannot ask the sidecar "what model are you running?" at
-// runtime. Instead, the resource lifecycle passes the chosen model into
-// the audio-tools process via the AUDIO_WHISPER_MODEL env var
-// (mirroring the ASR_MODEL the sidecar received), and EnvClient reads
-// it.
-//
-// This keeps LocalProvider.Model() honest without inventing the value
-// or fetching it from the sidecar via an endpoint that does not exist.
-// When the env var is unset (e.g. ad-hoc dev runs), Client returns
-// ModelUnknown rather than fabricating a model name.
+// Package whisperinfo reports the configured local Whisper model. Lifecycle
+// passes the chosen model to Audio Tools via AUDIO_WHISPER_MODEL. This value
+// has configuration provenance. The managed inference client separately
+// verifies the worker's selected launch artifact at request time. EnvClient
+// returns ModelUnknown when configuration is absent.
 package whisperinfo
 
 import (

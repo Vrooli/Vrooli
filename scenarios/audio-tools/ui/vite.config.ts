@@ -31,6 +31,8 @@ export default defineConfig(({ mode }): UserConfig => {
     // INTEROP-CRITICAL: relative base required for tunnel/iframe proxy contexts.
     base: './',
     plugins: [sourceLibraryResolver({ devOnly: true }), react(), stringsCodegen()],
+    // Keep the packaged digest worker next to its client during development.
+    optimizeDeps: { exclude: ['@vrooli/audio-capture-browser'] },
     server: {
       // Audio Tools intentionally loads scenario-root Markdown in the docs
       // viewer; keep the development server scoped to that scenario plus the

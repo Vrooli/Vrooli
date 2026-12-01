@@ -31,6 +31,11 @@ directory. The recipe supplies optional `seed` and ordered `lines` with
 `speaker` per line to audition several characters with one checkpoint load.
 Set the same per-line `seed` when comparing two directions for identical text
 and speaker. The aligner retains native direction and seed on selected lines.
+For a specialist term, a line can also supply `pronunciations` as an object
+mapping exact terms in its approved `text` to the spelling sent to synthesis,
+such as `{"Langton's ant": "Lang-tun's ant"}`. The receipt records both forms
+and the shared aligner uses the approved wording for captions. A term absent
+from the approved line causes the audition to fail before model loading.
 The checkpoint receives
 direction separately from transcript text. The runner emits individual PCM
 takes and a shared receipt with the speaker, timing, and audio hash for each

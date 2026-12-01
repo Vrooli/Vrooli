@@ -28,11 +28,12 @@ import (
 // matrix.
 var ErrIncompatibleStrategyProvider = errors.New("audio-tools/stt: strategy is not compatible with the negotiated provider")
 
-// ErrStreamingDisabled is returned by Select when StreamConfig.Mode is
-// "off". The caller is expected to use BufferedFallback instead — the
-// Segmenter handles this fan-out so transports do not branch on the
-// error.
+// ErrStreamingDisabled rejects an explicitly routed stream when the operator
+// disabled streaming. Unscoped sessions may still use BufferedFallback.
 var ErrStreamingDisabled = errors.New("audio-tools/stt: streaming disabled by operator config")
+
+// ErrStreamSettingsUnavailable means admission cannot establish the saved policy.
+var ErrStreamSettingsUnavailable = errors.New("Saved speech settings are unavailable")
 
 // ErrNoEligibleProvider is returned by Select when no enabled tier is
 // available for the request (e.g. BYOK key missing, Vrooli flag off,
@@ -68,6 +69,9 @@ const (
 // selector. Field semantics are documented in
 // scenarios/audio-tools/docs/reference/configuration.md.
 type StreamConfig struct {
+	// RequestEngineID is a per-stream local route. The persisted EngineID and
+	// its strategy remain separate so a different engine can select its own.
+	RequestEngineID    string
 	Mode               StreamingMode
 	StrategyPreference StrategyPreference
 	// EngineID is the active STT engine selection (sttengine manifest id,
@@ -312,6 +316,9 @@ func (s *Selector) Select(
 	// "off" as one Segment + one Done per session with
 	// FellBackToUnary=true.
 	if cfg.Mode == ModeOff {
+		if start.LocalOnly {
+			return Selection{}, ErrStreamingDisabled
+		}
 		chosen, _ := firstAvailable(providers)
 		return Selection{
 			Strategy: &strategy.BufferedFallback{Executor: s.BatchExecutor},
@@ -323,12 +330,8 @@ func (s *Selector) Select(
 
 	chosen, ok := firstAvailable(providers)
 	if !ok {
-		// No eligible tier at all: the buffered fallback still runs and
-		// reports the error from Execute via its event stream. The
-		// selector surfaces the typed error so the Segmenter can decide
-		// whether to fast-fail or proceed; both transports today
-		// proceed-and-emit-error for backward parity with the legacy
-		// path.
+		// The typed error lets transports refuse admission before PCM.
+		// In-process Segmenter callers retain their terminal event shape.
 		return Selection{
 			Strategy: &strategy.BufferedFallback{Executor: s.BatchExecutor},
 			Kind:     sttchain.StrategyBuffered,
@@ -439,14 +442,20 @@ func (s *Selector) Select(
 	// Capability gate: a PCM-consuming strategy can only run if the
 	// Segmenter can produce live PCM for the declared input format. When it
 	// can't (non-PCM input + no ffmpeg), downgrade to BufferedFallback,
-	// which hands the whole reassembled file to Whisper's own decoder.
+	// which hands the whole reassembled file to the selected batch route.
 	if requiresPCMDecode(chosenKind) && !s.canDecodeStream(start.InputFormat) {
+		if start.LocalOnly {
+			return Selection{}, ErrIncompatibleStrategyProvider
+		}
 		return Selection{
 			Strategy: &strategy.BufferedFallback{Executor: s.BatchExecutor},
 			Provider: chosen.Provider,
 			Tier:     chosen.Tier,
 			Kind:     sttchain.StrategyBuffered,
 		}, nil
+	}
+	if start.LocalOnly && chosenKind == sttchain.StrategyBuffered {
+		return Selection{}, ErrIncompatibleStrategyProvider
 	}
 
 	return Selection{

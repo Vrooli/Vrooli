@@ -5,6 +5,14 @@ import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
 import { transcriptWebVtt } from "../captions";
 
+const speakerExtractionCopy = {
+  rejected: strings.diagnostics.speakerExtractionRejected,
+  separated: strings.diagnostics.speakerExtractionSeparated,
+  original: strings.diagnostics.speakerExtractionOriginal,
+  mixed: strings.diagnostics.speakerExtractionMixed,
+  incomplete: strings.diagnostics.speakerExtractionIncomplete,
+};
+
 function downloadText(text: string, mime: string, filename: string) {
   const url = URL.createObjectURL(new Blob([text], { type: mime }));
   const link = document.createElement("a");
@@ -20,13 +28,32 @@ export function TranscriptResult({ result, baseName, partial = false }: {
   partial?: boolean;
 }) {
   const { t } = useTranslation();
-  const captions = transcriptWebVtt(result.text, result.wordTimestamps ?? [], result.durationSeconds ?? 0);
+  const speakerStatus = result.speakerExtraction && t(speakerExtractionCopy[result.speakerExtraction]);
+  if (!result.text || result.speakerExtraction === "rejected") {
+    return speakerStatus ? (
+      <p role="status" className="rounded-control border border-app-border bg-app-surface-muted p-3 text-sm">
+        {speakerStatus}
+      </p>
+    ) : null;
+  }
+  const captions = transcriptWebVtt(result.text, result.wordTimestamps ?? [], result.durationSeconds ?? 0,
+    result.speakerAttributionUnavailable);
   return (
     <div className="rounded-control border border-app-border bg-app-surface-muted p-3 text-sm">
       <p className="mb-1 text-xs uppercase tracking-wide text-app-muted-foreground">
         {t(partial ? strings.diagnostics.recordingJobs.partialResult : strings.diagnostics.resultLabel)}
       </p>
       <p className="whitespace-pre-wrap font-mono text-sm">{result.text}</p>
+      {speakerStatus && (
+        <p role="status" className="mt-2 text-xs text-app-muted-foreground">
+          {speakerStatus}
+        </p>
+      )}
+      {result.speakerAttributionUnavailable && (
+        <p className="mt-2 text-xs text-app-muted-foreground">
+          {t(strings.diagnostics.recordingJobs.speakerAttributionUnavailable)}
+        </p>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
         <Button type="button" size="sm" variant="outline" onClick={() => downloadText(result.text, "text/plain;charset=utf-8", baseName + ".txt")}>
           <Download className="h-4 w-4" aria-hidden="true" />

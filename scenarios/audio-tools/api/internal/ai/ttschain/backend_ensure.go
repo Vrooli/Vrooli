@@ -79,6 +79,21 @@ func resourceSet(resources []string) map[string]struct{} {
 	return set
 }
 
+// CanAttemptStart reports whether a configured owner can receive an on-demand
+// start. Admission still depends on the resource control plane.
+func (e *CLIBackendEnsurer) CanAttemptStart(resource string) bool {
+	if e == nil || e.control == nil || !e.control.Available() {
+		return false
+	}
+	if _, allowed := e.allowed[resource]; !allowed {
+		return false
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	last, attempted := e.last[resource]
+	return !attempted || last.err == nil || e.now().Sub(last.at) >= ttsStartCooldown
+}
+
 func (e *CLIBackendEnsurer) EnsureRunning(ctx context.Context, resource string) error {
 	if e == nil {
 		return fmt.Errorf("cannot start %q: TTS backend ensurer is not configured", resource)
@@ -121,6 +136,9 @@ func (e *CLIBackendEnsurer) EnsureRunning(ctx context.Context, resource string) 
 			attempted = true
 			cctx, cancel := context.WithTimeout(ctx, ttsStartTimeout)
 			err = e.start(cctx, resource)
+			if cctx.Err() != nil {
+				err = cctx.Err()
+			}
 			cancel()
 		}
 		<-e.startSlot

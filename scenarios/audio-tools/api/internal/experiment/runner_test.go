@@ -37,6 +37,9 @@ func TestManager_SubmitWaitStoresReportAndRuns(t *testing.T) {
 				Strategy:      "batch",
 				ConditionJSON: []byte(`{"clean":true}`),
 			}},
+			QualificationEvidence: []experiment.QualificationEvidence{{
+				EngineID: "whisper-local", ModelID: "whisper-small", Strategy: "batch", Kind: "corpus_quality",
+			}},
 		}, nil
 	})
 
@@ -58,6 +61,10 @@ func TestManager_SubmitWaitStoresReportAndRuns(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, runs, 1)
 	require.Equal(t, "batch", runs[0].Strategy)
+	evidence, err := repo.ListQualificationEvidence(context.Background(), experiment.QualificationEvidenceFilter{ModelID: "whisper-small"})
+	require.NoError(t, err)
+	require.Len(t, evidence, 1)
+	require.Equal(t, "experiment:"+exp.ID, evidence[0].ArtifactRef)
 }
 
 func TestManager_WaitContextCancelDoesNotCancelRun(t *testing.T) {

@@ -8,9 +8,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeMediaStream } from "../../../test-support/browser";
 
-import { PassiveListener } from "./passiveListener";
-import type { PassiveListenerOpts, PassiveListenerSeams } from "./passiveListener";
-import type { AudioFeatures, MatchResult, WakeWordEngine, WakeWordTemplate } from "./types";
+import {
+  PassiveListener,
+  type PassiveListenerOpts,
+  type PassiveListenerSeams,
+  type AudioFeatures,
+  type MatchResult,
+  type WakeWordEngine,
+  type WakeWordTemplate,
+} from "@vrooli/audio-capture-browser";
 
 // ── Mock the audio + VAD seams ──────────────────────────────────────────────
 

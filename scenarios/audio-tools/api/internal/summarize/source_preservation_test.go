@@ -38,8 +38,10 @@ func TestPreserveExplicitAssignmentsRecognizesEquivalentDeadlines(t *testing.T) 
 		{"Public access remains disabled until Mina completes her checksum audit by June 14.", false},
 		{"Mina is responsible for checksum audit by June 14.", false},
 		{"Mina owns the checksum audit due on June 14.", false},
+		{"Key actions include Mina owning the checksum audit by June 14.", false},
 		{"Mina completes her checksum audit by June 15.", true},
 		{"Mina monitors while Luna completes her checksum audit by June 14.", true},
+		{"Mina monitors while Luna owns the checksum audit due June 14.", true},
 		{"Mina does not complete her checksum audit by June 14.", true},
 		{"Armina completes her checksum audit by June 14.", true},
 		{"Mina completes her checksum audit by June 140.", true},
@@ -54,6 +56,19 @@ func TestPreserveExplicitAssignmentsRecognizesEquivalentDeadlines(t *testing.T) 
 				t.Fatalf("preservation = %q, want %q", got, want)
 			}
 		})
+	}
+}
+
+func TestPreserveExplicitAssignmentsRejectsAnUnboundTask(t *testing.T) {
+	const source = "Marcus owns legal approval."
+	for _, summary := range []string{
+		"Marcus monitors while Eva owns legal approval.",
+		"Marcus does not own legal approval.",
+		"Demarcus owns legal approval.",
+	} {
+		if got := PreserveExplicitAssignments(source, summary); got != summary+"\n\n"+source {
+			t.Errorf("lost binding for %q: %q", summary, got)
+		}
 	}
 }
 

@@ -126,7 +126,7 @@ type Deps struct {
 	NewRunID func() string
 	// STTConfig supplies the active stream/STT quality levers for the STT
 	// readiness probe. nil falls back to documented defaults.
-	STTConfig func(context.Context) sttpkg.StreamConfig
+	STTConfig func(context.Context) (sttpkg.StreamConfig, error)
 	Registry  *sttengine.Registry
 	// QualityFixtures, when non-empty, enable the STT quality-smoke layer:
 	// each fixture is transcribed through the STT chain and the shared egress
@@ -241,7 +241,13 @@ func (o *Orchestrator) runSTT(ctx context.Context, started time.Time) StepResult
 	if o.deps.STT == nil {
 		return finishUnavailable(res, o.deps.Clock.Now())
 	}
-	cfg := o.sttConfig(ctx)
+	cfg, err := o.sttConfig(ctx)
+	if err != nil {
+		res.FinishedAt = o.deps.Clock.Now()
+		res.ErrorCode = "speech_settings_unavailable"
+		res.ErrorMessage = sttpkg.ErrStreamSettingsUnavailable.Error()
+		return res
+	}
 	pol := quality.New(cfg, o.deps.Registry, nil)
 	out, err := o.deps.STT.Execute(ctx, sttchain.Request{Audio: smokedata.SmokeWAV(), Format: "wav", VADFilter: cfg.VADFilterEnabled})
 	res.FinishedAt = o.deps.Clock.Now()
@@ -299,9 +305,9 @@ func (o *Orchestrator) applyQualitySmoke(ctx context.Context, res *StepResult, p
 	}
 }
 
-func (o *Orchestrator) sttConfig(ctx context.Context) sttpkg.StreamConfig {
+func (o *Orchestrator) sttConfig(ctx context.Context) (sttpkg.StreamConfig, error) {
 	if o.deps.STTConfig == nil {
-		return sttpkg.Defaults()
+		return sttpkg.Defaults(), nil
 	}
 	return o.deps.STTConfig(ctx)
 }

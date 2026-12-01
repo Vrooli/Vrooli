@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"sort"
 	"strings"
 
@@ -24,6 +25,8 @@ import (
 type Deps struct {
 	Catalog               *modelcatalog.Catalog
 	QualificationEvidence modelpromotion.QualificationEvidenceStore
+	PromotionRegister     fs.FS
+	ProductBuild          string
 }
 
 type connectHandler struct {
@@ -51,7 +54,7 @@ func (h *connectHandler) ListModels(ctx context.Context, req *connect.Request[mo
 	language := strings.TrimSpace(msg.GetLanguage())
 	platform := platformFromProto(msg.GetPlatform())
 
-	verifiedFor := h.verificationCache(ctx)
+	verifiedFor := h.verificationCache(ctx, platform, "")
 	defaults := h.defaults(language, platform, verifiedFor, msg.GetCommercialOnly())
 	records := make([]*modelsv1.ModelRecord, 0, 32)
 	for _, model := range h.deps.Catalog.SortedForDisplay() {
@@ -95,7 +98,7 @@ func (h *connectHandler) ResolveModel(ctx context.Context, req *connect.Request[
 		model modelcatalog.Model
 		rerr  error
 	)
-	verifiedFor := h.verificationCache(ctx)
+	verifiedFor := h.verificationCache(ctx, platform, engineID)
 	if engineID != "" && modelcatalog.Capability(capability) != modelcatalog.CapabilitySTT {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("engine_id is supported only for stt model resolution"))
 	}
@@ -131,10 +134,8 @@ func (h *connectHandler) ResolveModel(ctx context.Context, req *connect.Request[
 	}), nil
 }
 
-// verificationCache memoizes owner checks for one request. The experiment
-// service is useful even in product-only composition; only the missing facet
-// owners remain blockers in modelpromotion.Verify.
-func (h *connectHandler) verificationCache(ctx context.Context) func(modelcatalog.Model) bool {
+// verificationCache memoizes release evidence checks for one request.
+func (h *connectHandler) verificationCache(ctx context.Context, platform modelcatalog.Platform, engineID string) func(modelcatalog.Model) bool {
 	cache := make(map[string]bool)
 	checked := make(map[string]bool)
 	return func(model modelcatalog.Model) bool {
@@ -143,12 +144,15 @@ func (h *connectHandler) verificationCache(ctx context.Context) func(modelcatalo
 		}
 		checked[model.ID] = true
 		resolvers := map[string]modelpromotion.Resolver{}
-		if h.deps.QualificationEvidence != nil {
-			resolver := modelpromotion.ExperimentResolver{
-				Store: h.deps.QualificationEvidence, Catalog: h.deps.Catalog,
+		if h.deps.PromotionRegister != nil {
+			resolver := modelpromotion.ReviewedExperimentResolver{
+				Register: h.deps.PromotionRegister, Store: h.deps.QualificationEvidence, Catalog: h.deps.Catalog,
+				Platform: platform, EngineID: engineID, ProductBuild: h.deps.ProductBuild,
 			}
 			resolvers[modelpromotion.FacetCorpusQuality] = resolver
 			resolvers[modelpromotion.FacetLatency] = resolver
+			resolvers[modelpromotion.FacetMemory] = modelpromotion.MemoryResolver{Register: h.deps.PromotionRegister, Catalog: h.deps.Catalog, Platform: platform, EngineID: engineID}
+			resolvers[modelpromotion.FacetPlatform] = modelpromotion.PlatformResolver{Register: h.deps.PromotionRegister, Platform: platform, EngineID: engineID}
 		}
 		cache[model.ID] = modelpromotion.Verify(ctx, model, resolvers).VerifiedFor(model)
 		return cache[model.ID]
