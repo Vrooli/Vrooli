@@ -172,7 +172,7 @@ func (s *Store) List(ctx context.Context, user string) ([]Grant, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []Grant
+	out := make([]Grant, 0)
 	for rows.Next() {
 		var g Grant
 		var created, expires, revoked string

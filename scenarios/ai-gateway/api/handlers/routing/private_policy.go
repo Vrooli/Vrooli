@@ -100,6 +100,10 @@ func (h *connectHandler) receiptPrivate(w http.ResponseWriter, r *http.Request) 
 }
 
 func decodePrivateJSON(w http.ResponseWriter, r *http.Request, target any) error {
+	return decodeBoundedPrivateJSON(w, r, target, 1<<20)
+}
+
+func decodeBoundedPrivateJSON(w http.ResponseWriter, r *http.Request, target any, limit int64) error {
 	if r.Method != http.MethodPost {
 		return errors.New("method must be POST")
 	}
@@ -107,7 +111,11 @@ func decodePrivateJSON(w http.ResponseWriter, r *http.Request, target any) error
 	if err != nil || mediaType != "application/json" {
 		return errors.New("content-type must be application/json")
 	}
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	return decodePrivateJSONValue(http.MaxBytesReader(w, r.Body, limit), target)
+}
+
+func decodePrivateJSONValue(body io.Reader, target any) error {
+	decoder := json.NewDecoder(body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
 		return err

@@ -80,6 +80,45 @@ func TestConsentHTTPIssuesOnceListsAndRevokesOnlyOwnerGrant(t *testing.T) {
 	require.ErrorIs(t, authority.Verify(ctx, body.Receipt, "own-key"), store.ErrInvalidGrant)
 }
 
+func TestConsentHTTPCookieMutationsRequireBrowserOrigin(t *testing.T) {
+	_, handler := consentHTTPFixture(t)
+	ctx := identity.WithPrincipal(context.Background(), identity.Principal{Kind: identity.ActorHuman, Subject: "cookie-user", Verified: true})
+	request := func(method, path, origin, authorization, body string) *httptest.ResponseRecorder {
+		t.Helper()
+		r := httptest.NewRequest(method, "http://localhost:4000"+path, strings.NewReader(body)).WithContext(ctx)
+		r.RemoteAddr = "127.0.0.1:5432"
+		r.Header.Set("X-Forwarded-Host", "gateway.example.test")
+		if origin != "" {
+			r.Header.Set("Origin", origin)
+		}
+		if authorization != "" {
+			r.Header.Set("Authorization", authorization)
+		}
+		r.AddCookie(&http.Cookie{Name: "__Host-access_token", Value: "test-cookie"})
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		require.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+		return w
+	}
+	const path = "/api/v1/ai/privacy-consent"
+	const body = `{"source":"audio-tools-openai-gpt-live","lifetime_days":7}`
+	before := request(http.MethodGet, path, "", "", "")
+	require.Equal(t, http.StatusOK, before.Code)
+	require.JSONEq(t, `{"grants":[]}`, before.Body.String())
+	require.Equal(t, http.StatusForbidden, request(http.MethodPost, path, "https://untrusted.example.test", "", body).Code)
+	require.Equal(t, http.StatusForbidden, request(http.MethodPost, path, "", "", body).Code)
+	issued := request(http.MethodPost, path, "https://gateway.example.test", "", body)
+	require.Equal(t, http.StatusCreated, issued.Code)
+	var result struct{ Grant store.Grant }
+	require.NoError(t, json.Unmarshal(issued.Body.Bytes(), &result))
+	require.Equal(t, 7*24*time.Hour, result.Grant.ExpiresAt.Sub(result.Grant.CreatedAt))
+	grantPath := path + "/" + result.Grant.ID
+	require.Equal(t, http.StatusForbidden, request(http.MethodDelete, grantPath, "https://untrusted.example.test", "", "").Code)
+	require.Equal(t, http.StatusNoContent, request(http.MethodDelete, grantPath, "https://gateway.example.test", "", "").Code)
+	require.Equal(t, http.StatusCreated, request(http.MethodPost, path, "", "Bearer test-explicit-token", body).Code)
+	require.Equal(t, http.StatusBadRequest, request(http.MethodPost, path, "https://gateway.example.test", "", `{"source":"audio-tools-openai-gpt-live","lifetime_days":91}`).Code)
+}
+
 func TestConsentHTTPVerifyRequiresExactOwnerAndSourceWithoutEchoingReceipt(t *testing.T) {
 	authority, handler := consentHTTPFixture(t)
 	alice := identity.WithPrincipal(context.Background(), identity.Principal{Kind: identity.ActorHuman, Subject: "alice", Verified: true})

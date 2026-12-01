@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/identity"
 
 	store "ai-gateway/internal/privacyconsent"
@@ -24,7 +25,27 @@ func New(authority *store.Store) http.Handler {
 	router.HandleFunc("/api/v1/ai/privacy-consent", h.grant).Methods(http.MethodPost)
 	router.HandleFunc("/api/v1/ai/privacy-consent/verify", h.verify).Methods(http.MethodPost)
 	router.HandleFunc("/api/v1/ai/privacy-consent/{id}", h.revoke).Methods(http.MethodDelete)
-	return router
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		if (r.Method == http.MethodPost || r.Method == http.MethodDelete) && cookieAuthenticated(r) && !apihttp.MatchesWebSocketOrigin(r) {
+			writeError(w, http.StatusForbidden, "same-origin browser request required")
+			return
+		}
+		router.ServeHTTP(w, r)
+	})
+}
+
+func cookieAuthenticated(r *http.Request) bool {
+	// API Core gives the explicit Authorization token precedence over cookies.
+	if strings.TrimSpace(r.Header.Get("Authorization")) != "" {
+		return false
+	}
+	for _, name := range []string{"access_token", "__Host-access_token"} {
+		if cookie, err := r.Cookie(name); err == nil && strings.TrimSpace(cookie.Value) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // verify is a bounded online check for services that must gate an external
@@ -86,6 +107,10 @@ func (h *Handler) grant(w http.ResponseWriter, r *http.Request) {
 	}
 	if input.LifetimeDays == 0 {
 		input.LifetimeDays = 30
+	}
+	if input.LifetimeDays < 1 || input.LifetimeDays > int(store.MaxLifetime/(24*time.Hour)) {
+		writeError(w, http.StatusBadRequest, "consent source or lifetime is invalid")
+		return
 	}
 	receipt, grant, err := h.authority.Grant(r.Context(), principal.Subject, input.Source, time.Duration(input.LifetimeDays)*24*time.Hour)
 	if err != nil {

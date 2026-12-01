@@ -8,6 +8,7 @@ import { cleanup, screen } from "@testing-library/react";
 
 import { renderWithProviders } from "../test-utils";
 import { selectors } from "../consts/selectors";
+import { strings } from "../consts/strings";
 import { resolveRouterBasename, TestAppRouter } from "./routes";
 
 const proxyBase = "/apps/ai-gateway/proxy";
@@ -32,6 +33,11 @@ vi.mock("../api/gateway", async (importOriginal) => {
   return { ...actual, ...makeGatewayApiMocks() };
 });
 
+vi.mock("../api/liveConsent", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../api/liveConsent")>();
+  return { ...actual, listLiveConsent: vi.fn().mockResolvedValue([]) };
+});
+
 describe("AppRouter", () => {
   afterEach(() => {
     cleanup();
@@ -42,9 +48,10 @@ describe("AppRouter", () => {
     expect(screen.getByTestId(selectors.pages.dashboard)).toBeInTheDocument();
   });
 
-  it("renders the settings page at /settings", () => {
+  it("renders the settings page at /settings", async () => {
     renderWithProviders(<TestAppRouter initialEntries={["/settings"]} />, { withoutRouter: true });
     expect(screen.getByTestId(selectors.pages.settings)).toBeInTheDocument();
+    expect(await screen.findByText(strings.pages.settings.liveConsent.empty)).toBeVisible();
   });
 
   it("renders provider inventory at /providers", () => {
@@ -66,7 +73,7 @@ describe("AppRouter", () => {
     expect(resolveRouterBasename("/", null)).toBe("/");
   });
 
-  it("uses the matching injected proxy base for a nested deep link", () => {
+  it("uses the matching injected proxy base for a nested deep link", async () => {
     const basename = resolveRouterBasename(`${proxyBase}/settings`, appMonitorProxyInfo);
     expect(basename).toBe(proxyBase);
 
@@ -75,6 +82,7 @@ describe("AppRouter", () => {
       { withoutRouter: true },
     );
     expect(screen.getByTestId(selectors.pages.settings)).toBeInTheDocument();
+    expect(await screen.findByText(strings.pages.settings.liveConsent.empty)).toBeVisible();
   });
 
   it("rejects proxy metadata for another app or an unrelated browser path", () => {
