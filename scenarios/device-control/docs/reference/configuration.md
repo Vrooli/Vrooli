@@ -290,6 +290,30 @@ service. The context key is an explicit comparison label, not automatic proof
 of application compatibility across machines.
 
 
+### Verify a Pan AppImage enrollment candidate
+
+Run the local desktop helper's `verify-pan-enrollment` command with the exact
+release selection from the release owner and the files produced by the Linux
+signing hook. Supply the expected SHA-512 and signing fingerprint from
+independent installer policy. The Linux metadata supplies the matching artifact
+and detached signature record.
+
+```sh
+device-control-desktop-helper verify-pan-enrollment \
+  --release-id "$release_id" --version "$release_version" --channel "$release_channel" \
+  --architecture x64 --appimage "$appimage" --signature "$appimage.asc" \
+  --linux-metadata "$linux_metadata" --keyring "$trusted_public_keyring" \
+  --fingerprint "$signer_fingerprint" --sha512 "$approved_sha512"
+```
+
+Use absolute file paths. The verifier checks the AppImage's ELF architecture,
+approved digest, and detached signature against the pinned signer. It emits a
+JSON `candidate_verified` receipt to standard output. Pass `--installed` to
+require the exact AppImage in its protected, root-owned install location and
+receive `protected_install_verified`. Both checks are read-only. Device Control's
+private launcher independently verifies the enrolled image before granting its
+insertion channel.
+
 ### Desktop cleanup readback
 
 After an uncertain Stop reply, use the same typed session request file to read

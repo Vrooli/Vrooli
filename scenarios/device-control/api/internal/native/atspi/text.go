@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -130,4 +131,34 @@ func (c *Client) InsertTextChecked(ctx context.Context, ref Ref, observed string
 		return ErrOutcomeUnknown
 	}
 	return nil
+}
+
+// CaretForInsertion verifies that the exact object is a focused, editable
+// non-password field with no selection to replace. It reads no text contents.
+func (c *Client) CaretForInsertion(ctx context.Context, ref Ref) (int32, error) {
+	ctx, cancel := context.WithTimeout(ctx, 750*time.Millisecond)
+	defer cancel()
+	editable, err := c.Editable(ctx, ref)
+	if err != nil || !editable {
+		return 0, ErrRefused
+	}
+	states, err := c.State(ctx, ref)
+	if err != nil || !slices.Contains(states, "focused") || !slices.Contains(states, "enabled") || !slices.Contains(states, "editable") || slices.Contains(states, "defunct") || slices.Contains(states, "read_only") {
+		return 0, ErrRefused
+	}
+	body, err := c.wire.call(ctx, ref.Owner, ref.Path, "org.a11y.atspi.Text.GetNSelections")
+	var count int32
+	if err != nil || dbus.Store(body, &count) != nil || count != 0 {
+		return 0, ErrRefused
+	}
+	body, err = c.wire.call(ctx, ref.Owner, ref.Path, "org.freedesktop.DBus.Properties.Get", "org.a11y.atspi.Text", "CaretOffset")
+	var property dbus.Variant
+	if err != nil || dbus.Store(body, &property) != nil {
+		return 0, ErrRefused
+	}
+	caret, ok := property.Value().(int32)
+	if !ok || caret < 0 {
+		return 0, ErrRefused
+	}
+	return caret, nil
 }

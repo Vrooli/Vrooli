@@ -20,6 +20,53 @@ import (
 	"time"
 )
 
+func TestOfflineElectronReapsDetachedRuntimeOnFailedLaunch(t *testing.T) {
+	for _, tool := range []string{"bwrap", "python3"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s is unavailable", tool)
+		}
+	}
+	private := filepath.Join(t.TempDir(), "private")
+	if err := os.Mkdir(private, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	root, _, err := prepareOfflineNetworkRoot(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	artifact := filepath.Join(root, "failed-electron")
+	// The detached child keeps the artifact's diagnostic descriptors open.
+	// Without an owned process namespace, it survives the failing parent.
+	script := `#!/usr/bin/env python3
+import os, sys, time
+reader, writer = os.pipe()
+if os.fork() == 0:
+    os.close(reader)
+    os.setsid()
+    os.write(writer, b'1')
+    time.sleep(5)
+    sys.exit(0)
+os.close(writer)
+assert os.read(reader, 1) == b'1'
+print('detached runtime started', flush=True)
+`
+	if err := os.WriteFile(artifact, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path, args, err := isolatedElectronCommand(root, filepath.Join(root, "profile"), filepath.Join(root, "cdp.sock"), filepath.Join(root, "renderer.sock"), 19224, artifact, nil, nil, false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, path, args...)
+	cmd.WaitDelay = time.Second
+	output, err := cmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(output), "detached runtime started") {
+		t.Fatalf("expected launch to exit before providing a renderer and release inherited descriptors: %v: %s", err, output)
+	}
+}
+
 func TestOfflineElectronSessionBlocksExternalNetworkAndBridgesLoopbackAcrossRestart(t *testing.T) {
 	if _, err := exec.LookPath("bwrap"); err != nil {
 		t.Skip("bubblewrap is unavailable")
@@ -404,6 +451,42 @@ func TestOfflineBundledAPIEndpointRequiresMatchingRendererAndPrivateOrigin(t *te
 			_, err := offlineBundledAPIPort(descriptor, root, "http://127.0.0.1:41001/")
 			if err == nil || !strings.Contains(err.Error(), test.wantReason) {
 				t.Fatalf("descriptor accepted or wrong error: %v", err)
+			}
+		})
+	}
+}
+
+func TestIsolatedX11BindingRejectsAmbientOrUnsafeDisplayAuthority(t *testing.T) {
+	root := t.TempDir()
+	private := filepath.Join(root, "authority")
+	if err := os.WriteFile(private, []byte("fixture"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	public := filepath.Join(root, "public")
+	if err := os.WriteFile(public, []byte("fixture"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "linked")
+	if err := os.Symlink(private, link); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DISPLAY", ":33")
+	t.Setenv("XAUTHORITY", private)
+	if args, err := isolatedX11Arguments(root, nil); err != nil || len(args) != 0 {
+		t.Fatalf("ambient display must not add a mount: %d arguments, %v", len(args), err)
+	}
+	for _, tc := range []struct {
+		name, display, authority, want string
+	}{
+		{"remote display", "host:33", private, "local display"},
+		{"relative authority", ":33", "relative", "explicit authority file"},
+		{"public authority", ":33", public, "private regular file"},
+		{"symlink authority", ":33", link, "private regular file"},
+		{"absent display socket", ":999999", private, "display socket is unavailable"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := isolatedX11Arguments(root, map[string]string{"DISPLAY": tc.display, "XAUTHORITY": tc.authority}); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("expected %q, got %v", tc.want, err)
 			}
 		})
 	}

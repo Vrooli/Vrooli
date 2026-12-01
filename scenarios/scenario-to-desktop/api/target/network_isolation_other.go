@@ -22,7 +22,7 @@ func (*unixCDPBridge) Endpoint() string  { return "" }
 func (*unixCDPBridge) Close() error      { return nil }
 func (*unixUpstreamBridge) Close() error { return nil }
 
-func isolatedElectronCommand(string, string, string, string, int, string, []string, []OfflineLoopbackUpstream, bool) (string, []string, error) {
+func isolatedElectronCommand(string, string, string, string, int, string, []string, []OfflineLoopbackUpstream, bool, map[string]string) (string, []string, error) {
 	return "", nil, fmt.Errorf("offline Electron network isolation is only supported on Linux")
 }
 

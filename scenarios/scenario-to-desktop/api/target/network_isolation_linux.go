@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -167,6 +168,7 @@ if [ "${1:-}" = "--" ]; then
 fi
 "$@" &
 app_pid=$!
+trap 'kill -TERM "$app_pid" 2>/dev/null || true' INT TERM
 wait "$app_pid"
 app_status=$?
 if [ "$app_status" -ne 0 ]; then
@@ -361,7 +363,40 @@ func (b *unixCDPBridge) Close() error {
 	return err
 }
 
-func isolatedElectronCommand(root, profile, cdpSocketPath, rendererSocketPath string, port int, artifact string, electronArgs []string, upstreams []OfflineLoopbackUpstream, privateSecretService bool) (string, []string, error) {
+var localX11Display = regexp.MustCompile(`^:([0-9]+)(?:\.[0-9]+)?$`)
+
+func isolatedX11Arguments(root string, environment map[string]string) ([]string, error) {
+	display, authority := environment["DISPLAY"], environment["XAUTHORITY"]
+	if display == "" && authority == "" {
+		return nil, nil
+	}
+	match := localX11Display.FindStringSubmatch(display)
+	if match == nil || !filepath.IsAbs(authority) || filepath.Clean(authority) != authority {
+		return nil, fmt.Errorf("offline X11 requires a local display and an explicit authority file")
+	}
+	file, err := os.Lstat(authority)
+	if err != nil || !file.Mode().IsRegular() || file.Mode().Perm()&0o077 != 0 {
+		return nil, fmt.Errorf("offline X11 authority must be a private regular file")
+	}
+	socket := filepath.Join("/tmp/.X11-unix", "X"+match[1])
+	info, err := os.Lstat(socket)
+	if err != nil || info.Mode()&os.ModeSocket == 0 {
+		return nil, fmt.Errorf("offline X11 display socket is unavailable")
+	}
+	mountedAuthority := filepath.Join(root, "runtime", "xauthority")
+	return []string{
+		"--ro-bind", socket, socket,
+		"--ro-bind", authority, mountedAuthority,
+		"--setenv", "DISPLAY", display, "--setenv", "XAUTHORITY", mountedAuthority,
+		"--setenv", "XDG_SESSION_TYPE", "x11", "--unsetenv", "WAYLAND_DISPLAY",
+	}, nil
+}
+
+func isolatedElectronCommand(root, profile, cdpSocketPath, rendererSocketPath string, port int, artifact string, electronArgs []string, upstreams []OfflineLoopbackUpstream, privateSecretService bool, environment map[string]string) (string, []string, error) {
+	artifact, err := filepath.Abs(artifact)
+	if err != nil {
+		return "", nil, fmt.Errorf("resolve offline Electron artifact: %w", err)
+	}
 	bwrap, err := exec.LookPath("bwrap")
 	if err != nil {
 		return "", nil, fmt.Errorf("offline Electron validation requires bubblewrap: %w", err)
@@ -387,8 +422,11 @@ func isolatedElectronCommand(root, profile, cdpSocketPath, rendererSocketPath st
 		return "", nil, fmt.Errorf("offline Electron launch has an invalid private root, socket, or CDP port")
 	}
 	args := []string{
-		"--unshare-net", "--ro-bind", "/", "/", "--tmpfs", "/run/user", "--tmpfs", "/tmp", "--proc", "/proc", "--dev", "/dev",
+		// A bundled runtime can detach into its own process group. Keep all
+		// descendants in one PID namespace so a failed launch reaps them too.
+		"--unshare-net", "--unshare-pid", "--as-pid-1", "--ro-bind", "/", "/", "--tmpfs", "/run/user", "--tmpfs", "/tmp", "--proc", "/proc", "--dev", "/dev",
 		"--tmpfs", "/dev/shm", "--bind", root, root,
+		"--ro-bind", artifact, artifact,
 		"--setenv", "HOME", profile, "--setenv", "TMPDIR", filepath.Join(root, "tmp"),
 		"--setenv", "XDG_CACHE_HOME", filepath.Join(root, "cache"),
 		"--setenv", "XDG_DATA_HOME", filepath.Join(root, "xdg-data"),
@@ -396,6 +434,11 @@ func isolatedElectronCommand(root, profile, cdpSocketPath, rendererSocketPath st
 		"--setenv", "XDG_STATE_HOME", filepath.Join(root, "xdg-state"),
 		"--setenv", "XDG_RUNTIME_DIR", filepath.Join(root, "runtime"),
 	}
+	displayArgs, err := isolatedX11Arguments(root, environment)
+	if err != nil {
+		return "", nil, err
+	}
+	args = append(args, displayArgs...)
 	if privateSecretService {
 		args = append(args, "--setenv", "VROOLI_S2D_PRIVATE_SECRET_SERVICE", "1")
 	}

@@ -87,7 +87,7 @@ func TestRecoveryPointRoutes(t *testing.T) {
 	if strings.Contains(rec.Body.String(), "fixture-recovery-key-material") {
 		t.Fatalf("response must never carry key material")
 	}
-	provider := srv.testProvider
+	provider := srv.testProvider.(*FakePrincipalProvider)
 	if provider == nil {
 		t.Fatal("test server did not install its authorization provider")
 	}

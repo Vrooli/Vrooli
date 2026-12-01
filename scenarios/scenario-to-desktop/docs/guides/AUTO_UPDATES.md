@@ -34,6 +34,20 @@ The auto-update system uses [electron-updater](https://www.electron.build/docs/a
 | **github** | GitHub Releases | Open source projects with public releases |
 | **none** | Disabled | Development or manual-update-only builds |
 
+### Manual AppImage replacement on Linux
+
+For a build configured with provider `none`, quit the installed application and
+keep a copy of its AppImage. Place the new executable alongside the installation
+under a temporary filename and verify its checksum against the release receipt.
+Rename the verified executable over the installed filename, then launch it with
+the same application data directory. Staging in the same directory keeps the
+installed filename available if the copy is interrupted.
+
+To roll back, quit and repeat the replacement with the verified prior AppImage.
+Use an application version that can read the current profile's data format.
+Retain the application ID across builds so the default profile location stays
+consistent.
+
 ## Provider: Generic (Self-Hosted)
 
 The generic provider is the default and recommended choice for most scenarios. It works with any HTTP server that can serve static files.

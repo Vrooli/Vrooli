@@ -4,17 +4,34 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/vrooli/api-core/localprincipal"
 )
 
 const desktopGrantDomain = "vrooli.device-control.desktop-grant.v1."
+
+const (
+	DesktopSelectInsertion = "select-focused-insertion"
+	DesktopInsertApproved  = "insert-focused-text"
+)
+
+// DesktopInsertionGrant attenuates control to the focused-field operation.
+// The selection grant supplies only RequesterPID. The commit grant additionally
+// names the selection and hash independently approved by the owner.
+type DesktopInsertionGrant struct {
+	RequesterPID     uint32 `json:"requester_pid"`
+	SelectionID      string `json:"selection_id,omitempty"`
+	TranscriptSHA256 string `json:"transcript_sha256,omitempty"`
+}
 
 // DesktopGrant is issued by destination admission after operator authorization.
 // Principal binds the grant to the local API-to-helper peer, not to a UID from
@@ -24,6 +41,7 @@ type DesktopGrant struct {
 	ID         string                   `json:"id"`
 	Principal  localprincipal.Principal `json:"principal"`
 	Lease      DesktopLease             `json:"lease"`
+	Insertion  *DesktopInsertionGrant   `json:"insertion,omitempty"`
 	Operations []string                 `json:"operations"`
 	IssuedAt   time.Time                `json:"issued_at"`
 	ExpiresAt  time.Time                `json:"expires_at"`
@@ -32,6 +50,9 @@ type DesktopGrant struct {
 func validDesktopGrant(g DesktopGrant, now time.Time) bool {
 	if g.ID == "" || len(g.ID) > 128 || g.Principal == "" || len(g.Principal) > 256 || g.Lease.Ref.Validate() != nil || g.Lease.Actor == "" || g.Lease.HelperID == "" || g.Lease.Ref.DesktopSessionID == "" || g.Lease.Epoch == 0 || len(g.Operations) == 0 || len(g.Operations) > 5 || g.IssuedAt.IsZero() || now.Before(g.IssuedAt) || !now.Before(g.ExpiresAt) || !g.IssuedAt.Before(g.ExpiresAt) || g.ExpiresAt.Sub(g.IssuedAt) > 10*time.Minute || g.Lease.ExpiresAt.After(g.ExpiresAt) || !now.Before(g.Lease.ExpiresAt) {
 		return false
+	}
+	if g.Insertion != nil {
+		return validDesktopInsertionGrant(g)
 	}
 	seen := map[string]bool{}
 	for _, op := range g.Operations {
@@ -50,6 +71,45 @@ func validDesktopGrant(g DesktopGrant, now time.Time) bool {
 		}
 	}
 	return true
+}
+
+func validDesktopInsertionGrant(g DesktopGrant) bool {
+	if !g.Lease.Control || g.Insertion.RequesterPID == 0 || g.ExpiresAt.Sub(g.IssuedAt) > 60*time.Second {
+		return false
+	}
+	if g.Insertion.SelectionID == "" && g.Insertion.TranscriptSHA256 == "" {
+		return len(g.Operations) == 3 && g.Operations[0] == "open" && g.Operations[1] == DesktopSelectInsertion && g.Operations[2] == "stop"
+	}
+	selection, err := uuid.Parse(g.Insertion.SelectionID)
+	digest, hashErr := hex.DecodeString(g.Insertion.TranscriptSHA256)
+	return err == nil && selection != uuid.Nil && selection.String() == g.Insertion.SelectionID &&
+		hashErr == nil && len(digest) == sha256.Size &&
+		len(g.Operations) == 1 && g.Operations[0] == DesktopInsertApproved
+}
+
+// authorizeFocusedInsertion returns the authenticated peer's exact text scope.
+// A general act grant permits neither selecting nor committing on this lane.
+func (a *SignedDesktopAuthority) authorizeFocusedInsertion(ctx context.Context, lease DesktopLease, operation string, selection uuid.UUID, digest [32]byte) (DesktopGrant, error) {
+	credential, ok := ctx.Value(desktopPeerContextKey{}).(desktopPeerCredential)
+	if !ok {
+		return DesktopGrant{}, ErrDesktopAdmission
+	}
+	grant, err := a.verify(ctx, credential)
+	if err != nil || !sameDesktopLease(grant.Lease, lease) || grant.Insertion == nil {
+		return DesktopGrant{}, ErrDesktopAdmission
+	}
+	switch operation {
+	case DesktopSelectInsertion:
+		if len(grant.Operations) == 3 && grant.Operations[1] == operation {
+			return grant, nil
+		}
+	case DesktopInsertApproved:
+		if len(grant.Operations) == 1 && grant.Operations[0] == operation &&
+			grant.Insertion.SelectionID == selection.String() && grant.Insertion.TranscriptSHA256 == hex.EncodeToString(digest[:]) {
+			return grant, nil
+		}
+	}
+	return DesktopGrant{}, ErrDesktopAdmission
 }
 
 // SignDesktopGrant runs in the trusted admission owner. Signing keys must never

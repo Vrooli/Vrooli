@@ -53,6 +53,10 @@ func NewLocalDesktopAdmission(service *Service, key ed25519.PrivateKey, deviceID
 // Portal/renderers. No actor, principal, helper generation, or target is accepted
 // from the caller. Observation-only access cannot mint input or takeover rights.
 func (a *LocalDesktopAdmission) Acquire(ctx context.Context, peer *net.UnixConn, ttl time.Duration, control bool) (sessions.DesktopGrant, string, error) {
+	return a.acquire(ctx, peer, ttl, control, 0)
+}
+
+func (a *LocalDesktopAdmission) acquire(ctx context.Context, peer *net.UnixConn, ttl time.Duration, control bool, insertionPID uint32) (sessions.DesktopGrant, string, error) {
 	deny := func() (sessions.DesktopGrant, string, error) {
 		return sessions.DesktopGrant{}, "", sessions.ErrDesktopAdmission
 	}
@@ -98,7 +102,10 @@ func (a *LocalDesktopAdmission) Acquire(ctx context.Context, peer *net.UnixConn,
 		Lease:      sessions.DesktopLease{Ref: targetmodel.SessionRef{Surface: a.surface, SessionID: lease.ID, DesktopSessionID: registration.SessionID}, Actor: actor, HelperID: registration.HelperID, Epoch: registration.Epoch + 1, ExpiresAt: lease.ExpiresAt, Control: control},
 		Operations: []string{"open", "observe", "stop"}, IssuedAt: lease.CreatedAt, ExpiresAt: lease.ExpiresAt,
 	}
-	if control {
+	if insertionPID != 0 {
+		grant.Operations = []string{"open", sessions.DesktopSelectInsertion, "stop"}
+		grant.Insertion = &sessions.DesktopInsertionGrant{RequesterPID: insertionPID}
+	} else if control {
 		grant.Operations = append(grant.Operations, "act")
 	}
 	if identity, ok := ctx.Value(desktopWebIdentityKey{}).(owneridentity.Identity); ok && identity.ExpiresAt.Before(grant.ExpiresAt) {

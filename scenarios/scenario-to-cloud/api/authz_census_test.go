@@ -99,7 +99,7 @@ func TestRouteCensusMatchesAuthorizationTable(t *testing.T) {
 // public allowlist honest: the health body carries no deployment or target data.
 func TestPublicHealthDisclosesNothingTargetSpecific(t *testing.T) {
 	srv := newTestServer()
-	srv.testProvider.Anonymous = true
+	srv.testProvider.(*FakePrincipalProvider).Anonymous = true
 	for _, path := range []string{"/health", "/api/v1/health"} {
 		rec := httptest.NewRecorder()
 		srv.Router().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
@@ -175,7 +175,7 @@ func nonPublicRoutes() []authz.Route {
 func TestAnonymousIsRefusedOnEveryRouteWithoutEffects(t *testing.T) {
 	srv := newCensusServer(t, "authz-anonymous")
 	sshFake := srv.sshRunner.(*FakeSSHRunner)
-	srv.testProvider.Anonymous = true
+	srv.testProvider.(*FakePrincipalProvider).Anonymous = true
 	for _, route := range nonPublicRoutes() {
 		rec := httptest.NewRecorder()
 		srv.Router().ServeHTTP(rec, boundaryRequest(route, nil))
@@ -273,7 +273,7 @@ func TestTerminalUpgradeIsRefusedBeforeAnySession(t *testing.T) {
 		{"missing origin", false, nil, http.StatusForbidden, apierrors.CodeForbiddenOrigin},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			srv.testProvider.Anonymous = tc.anonymous
+			srv.testProvider.(*FakePrincipalProvider).Anonymous = tc.anonymous
 			req := boundaryRequest(terminal, tc.headers)
 			req.Header.Set("Connection", "Upgrade")
 			req.Header.Set("Upgrade", "websocket")
@@ -331,7 +331,7 @@ func TestRevokedPrincipalIsRefusedAtEffect(t *testing.T) {
 	sshFake := srv.sshRunner.(*FakeSSHRunner)
 	// The provider verifies once at admission; the second verification (the
 	// effect recheck inside the gate) fails.
-	srv.testProvider.RevokeAfterCalls = 1
+	srv.testProvider.(*FakePrincipalProvider).RevokeAfterCalls = 1
 	kill, _ := authz.Lookup(http.MethodPost, "/api/v1/deployments/{id}/actions/kill")
 	rec := httptest.NewRecorder()
 	srv.Router().ServeHTTP(rec, boundaryRequest(kill, map[string]string{"Origin": "http://example.com"}))

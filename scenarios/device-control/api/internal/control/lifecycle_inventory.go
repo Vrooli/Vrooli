@@ -9,11 +9,12 @@ import (
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 )
 
-// QuiesceObservers requests cancellation of every in-process state observer
-// and waits for each worker's completion receipt. It is called only after the
+// QuiesceObservers cancels workspace target discovery and every in-process state
+// observer, then waits for their completion receipts. It is called only after the
 // lifecycle provider has closed request admission; cancellation alone is not
 // treated as completed cleanup.
 func (s *Service) QuiesceObservers(ctx context.Context) error {
+	discoveryDone := s.targetDiscovery.stop()
 	s.mu.Lock()
 	// The lifecycle fence stops new requests, but already-admitted handlers can
 	// still finish inventory and identity work. Close observer creation while
@@ -34,6 +35,13 @@ func (s *Service) QuiesceObservers(ctx context.Context) error {
 	}
 	s.mu.Unlock()
 
+	if discoveryDone != nil {
+		select {
+		case <-discoveryDone:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 	for _, job := range jobs {
 		select {
 		case <-job.done:
@@ -122,6 +130,9 @@ func (s *Service) LifecycleInventory(ctx context.Context) ([]*commonv1.Lifecycle
 	}
 	if observers == 0 {
 		add("observers", "owner/observers", "idle", "")
+	}
+	if s.targetDiscovery.active() {
+		add("android-target-discovery", "", "active", "Android target discovery has not exited")
 	}
 	if active := s.androidEmulatorBoots.active(); active > 0 {
 		add("android-emulator-boot", "", "active", fmt.Sprintf("%d Android emulator boot operation(s) still own startup or cleanup", active))

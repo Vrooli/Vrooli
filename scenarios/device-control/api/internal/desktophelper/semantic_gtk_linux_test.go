@@ -198,6 +198,8 @@ func TestSignedHelperInsertsUnicodeIntoGTK(t *testing.T) {
 	require.Equal(t, "Go AT-SPI Unicode fixture", window.Name)
 	require.True(t, element.Editable)
 	require.True(t, element.StateKnown)
+	require.Contains(t, element.States, "editable")
+	require.Contains(t, element.States, "enabled")
 	if element.BoundsKnown {
 		require.Positive(t, element.Width)
 		require.Positive(t, element.Height)

@@ -38,6 +38,7 @@ type Service struct {
 	// Inventory and identity mutations remain ordered while probes run unlocked.
 	inventoryGate     chan struct{}
 	inventoryGateOnce sync.Once
+	targetDiscovery   deviceTargetDiscovery
 	// Lease admission and cancellation must not wait for transport inventory.
 	sessionMu               sync.Mutex
 	sessions                map[string]Session

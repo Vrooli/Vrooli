@@ -76,24 +76,9 @@ func (c *Client) State(ctx context.Context, ref Ref) ([]string, error) {
 	if err != nil {
 		return nil, ErrRefused
 	}
-	var values []uint32
-	if dbus.Store(body, &values) == nil {
-		states := make([]string, 0, len(values))
-		for _, value := range values {
-			if value == 0 || value >= uint32(len(atspiStateNames)) || value == 44 || atspiStateNames[value] == "" {
-				continue
-			}
-			states = append(states, atspiStateNames[value])
-		}
-		return states, nil
-	}
-	var bits uint64
-	if dbus.Store(body, &bits) != nil {
-		var narrow uint32
-		if dbus.Store(body, &narrow) != nil {
-			return nil, ErrRefused
-		}
-		bits = uint64(narrow)
+	bits, ok := atspiStateBits(body)
+	if !ok {
+		return nil, ErrRefused
 	}
 	states := make([]string, 0, len(atspiStateNames))
 	for bit, name := range atspiStateNames {
@@ -102,6 +87,15 @@ func (c *Client) State(ctx context.Context, ref Ref) ([]string, error) {
 		}
 	}
 	return states, nil
+}
+
+// The AT-SPI wire representation is two 32-bit bit-mask words.
+func atspiStateBits(body []any) (uint64, bool) {
+	var words []uint32
+	if dbus.Store(body, &words) != nil || len(words) != 2 {
+		return 0, false
+	}
+	return uint64(words[0]) | uint64(words[1])<<32, true
 }
 
 // Bounds returns screen-coordinate extents when the exact object implements

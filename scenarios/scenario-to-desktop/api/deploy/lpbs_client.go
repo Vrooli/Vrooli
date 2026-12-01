@@ -213,6 +213,9 @@ type UploadRequest struct {
 	ReadinessReviewKey     string
 	Channel                string
 	ArtifactManifestDigest string
+	AppImageSignature      *AppImageSignatureIdentity
+	ExpectedArtifactDigest string
+	linuxAppImageProof     *linuxAppImageProof
 }
 
 // UploadResult is the outcome of a single artifact upload.
@@ -333,6 +336,9 @@ func (c *LPBSClient) UploadArtifact(ctx context.Context, req *UploadRequest) (*U
 	}
 	sha256Hex := hex.EncodeToString(sha256Hasher.Sum(nil))
 	sha512Hex := hex.EncodeToString(sha512Hasher.Sum(nil))
+	if expected := req.ExpectedArtifactDigest; expected != "" && expected != "sha256:"+sha256Hex && expected != "sha512:"+sha512Hex {
+		return nil, fmt.Errorf("upload bytes do not equal the approved artifact digest")
+	}
 
 	// Rewind for upload
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
@@ -341,6 +347,13 @@ func (c *LPBSClient) UploadArtifact(ctx context.Context, req *UploadRequest) (*U
 
 	filename := filepath.Base(req.FilePath)
 	contentType := inferContentType(filename)
+	proof, err := checkedAppImageProof(req, filename, sha512Hex)
+	if err != nil {
+		return nil, err
+	}
+	upload := *req
+	upload.linuxAppImageProof = proof
+	req = &upload
 
 	// Step 1: Presign upload
 	presignResp, err := c.proxyPresign(ctx, req, filename, contentType)
@@ -692,6 +705,9 @@ func artifactMetadata(req *UploadRequest, manifest *MonetizationManifest, sha256
 		metadata["destination_revision_id"] = strings.TrimSpace(req.DestinationRevisionID)
 		metadata["authorization_epoch"] = req.AuthorizationEpoch
 		metadata["readiness_review_key"] = strings.TrimSpace(req.ReadinessReviewKey)
+	}
+	if req.linuxAppImageProof != nil {
+		metadata["linux_appimage_proof"] = req.linuxAppImageProof
 	}
 	if manifest != nil {
 		metadata["bundle_key"] = manifest.BundleKey

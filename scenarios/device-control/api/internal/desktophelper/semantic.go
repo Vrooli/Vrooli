@@ -47,6 +47,7 @@ type semanticEntry struct {
 	supportedActions []string
 }
 type semanticBackend struct {
+	insertion                             *focusedInsertion
 	observed                              []sessions.DesktopSemanticElement
 	pixels                                semanticPixels
 	access                                semanticAccess

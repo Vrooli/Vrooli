@@ -2,10 +2,12 @@ package deviceworkspace
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -15,6 +17,7 @@ import (
 	strategyregistry "device-control/strategy/registry"
 
 	"github.com/gorilla/mux"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/identity"
 )
@@ -244,6 +247,71 @@ func (f *physicalWorkspaceFixture) Enumerate(context.Context) ([]strategy.Device
 		ID: "android-fixture", Serial: "fixture-serial", Model: "Fixture Android",
 		StrategyID: f.ID(), Transport: "usb", Health: strategy.StatusAvailable, ObservedAt: time.Now().UTC(),
 	}}, nil
+}
+
+type delayedWorkspaceDiscovery struct {
+	*physicalWorkspaceFixture
+	release chan struct{}
+	calls   atomic.Int32
+}
+
+func (f *delayedWorkspaceDiscovery) Enumerate(ctx context.Context) ([]strategy.Device, error) {
+	f.calls.Add(1)
+	select {
+	case <-f.release:
+		return f.physicalWorkspaceFixture.Enumerate(ctx)
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func TestDeviceWorkspaceListReturnsSnapshotWhileDiscoveryRuns(t *testing.T) {
+	adapter := &delayedWorkspaceDiscovery{
+		physicalWorkspaceFixture: &physicalWorkspaceFixture{Strategy: fakes.New("android-adb", strategy.StatusAvailable, strategy.CapInput, strategy.CapScreenshot)},
+		release:                  make(chan struct{}),
+	}
+	service := control.New(strategyregistry.New(adapter))
+	t.Cleanup(func() { _ = service.QuiesceObservers(context.Background()) })
+	handler := LocalGatewayHandler(Module(service, nil))
+	request := func(ctx context.Context) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, Path, nil).WithContext(ctx)
+		req.Header.Set(OwnerHeader, strings.Repeat("a", 64))
+		reply := httptest.NewRecorder()
+		handler.ServeHTTP(reply, req)
+		return reply
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	initial := make(chan *httptest.ResponseRecorder, 1)
+	go func() { initial <- request(ctx) }()
+	select {
+	case reply := <-initial:
+		require.Equal(t, http.StatusOK, reply.Code)
+		require.JSONEq(t, `{"targets":[],"discovery_pending":true}`, reply.Body.String())
+	case <-time.After(time.Second):
+		t.Fatal("target list blocked on device discovery")
+	}
+	cancel()
+
+	reply := request(t.Context())
+	require.Equal(t, http.StatusOK, reply.Code)
+	require.JSONEq(t, `{"targets":[],"discovery_pending":true}`, reply.Body.String())
+	close(adapter.release)
+
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		reply := request(t.Context())
+		assert.Equal(c, http.StatusOK, reply.Code)
+		var snapshot struct {
+			Targets          []control.DeviceTarget `json:"targets"`
+			DiscoveryPending bool                   `json:"discovery_pending"`
+		}
+		if assert.NoError(c, json.Unmarshal(reply.Body.Bytes(), &snapshot)) && assert.Len(c, snapshot.Targets, 1) {
+			assert.Equal(c, "android-fixture", snapshot.Targets[0].ID)
+			assert.Equal(c, "ready", snapshot.Targets[0].Availability)
+		}
+		assert.False(c, snapshot.DiscoveryPending)
+	}, time.Second, 10*time.Millisecond)
+	require.EqualValues(t, 1, adapter.calls.Load())
 }
 
 func TestDeviceWorkspacePrepareGatewayAndProviderOutcomes(t *testing.T) {

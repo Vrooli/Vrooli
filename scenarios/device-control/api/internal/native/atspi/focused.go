@@ -30,17 +30,16 @@ func (c *Client) FocusedRole(ctx context.Context, busID string, pid uint32) (Ref
 		}
 		seen[ref.Path] = true
 		body, err := c.wire.call(ctx, ref.Owner, ref.Path, "org.a11y.atspi.Accessible.GetState")
-		var bits []uint32
-		// The native GetState array contains two bit-mask words.
-		if err != nil || dbus.Store(body, &bits) != nil || len(bits) != 2 {
+		bits, ok := atspiStateBits(body)
+		if err != nil || !ok {
 			return Ref{}, 0, ErrRefused
 		}
 		const focusedState = 1 << 12
 		const defunctState = 1 << 6
-		if bits[0]&defunctState != 0 {
+		if bits&defunctState != 0 {
 			return Ref{}, 0, ErrRefused
 		}
-		if bits[0]&focusedState != 0 {
+		if bits&focusedState != 0 {
 			value, err := c.Role(ctx, ref)
 			if err != nil || value == 0 {
 				return Ref{}, 0, ErrRefused

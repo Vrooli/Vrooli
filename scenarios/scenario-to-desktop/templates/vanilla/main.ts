@@ -17,6 +17,7 @@
 
 import { app, autoUpdater as electronAutoUpdater, BrowserWindow, net as electronNet, protocol, session, shell, Menu, ipcMain, dialog, Tray, nativeImage, clipboard, safeStorage, screen, contentTracing } from "electron";
 import { type ChildProcess, fork, spawn } from "node:child_process";
+import { inheritedPanInsertionOwner, installPanInsertion } from "./native/pan-insertion";
 import { configuredLocalActivationCapture } from "./native/activation-owner";
 import { installPresentation, type PresentationController } from "./native/presentation";
 import * as nodeNet from "node:net";
@@ -229,6 +230,7 @@ let runtimeProcess: ChildProcess | null = null;
 let runtimeQuitPending = false;
 let updateApplyTransition: ReturnType<typeof createUpdateApplyTransition> | undefined;
 let mainWindow: BrowserWindow | null = null;
+let panInsertionOwner: ReturnType<typeof inheritedPanInsertionOwner> | null = null;
 let ownedRendererURL: string | null = null;
 const isTrustedRenderer = createRendererAuthority(() => mainWindow && ownedRendererURL ? {
     sender: mainWindow.webContents, mainFrame: mainWindow.webContents.mainFrame, url: ownedRendererURL,
@@ -1648,6 +1650,10 @@ async function createMainWindow(rendererURL: string = ownedRendererURL ?? ""): P
     const companionWindow = mainWindow;
     const presentation = installPresentation(mainWindow, NATIVE_EXTENSION_CONFIG, NATIVE_EXTENSION_CONFIG?.version === 3 ? configuredLocalActivationCapture(process.env.VROOLI_DESKTOP_ACTIVATION_CONFIG, () => companionWindow.getNativeWindowHandle()) : undefined);
     presentationController = presentation;
+    if (app.isPackaged && LOCAL_VROOLI_BOOTSTRAP.SCENARIO_NAME === "audio-tools") {
+        if (panInsertionOwner === null) panInsertionOwner = inheritedPanInsertionOwner(process.argv);
+        installPanInsertion(companionWindow, isTrustedRenderer, panInsertionOwner);
+    }
     windowStateManager.manage(mainWindow, presentation?.persistenceState);
     protectRendererNavigation(mainWindow.webContents, rendererURL);
     mainWindow.webContents.setWindowOpenHandler(({ url }) => { if (isExternalBrowserURL(url)) void shell.openExternal(url); return { action: "deny" }; });

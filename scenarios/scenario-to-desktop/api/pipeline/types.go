@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"scenario-to-desktop-api/deploy"
 	"scenario-to-desktop-api/generation"
 
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
@@ -280,6 +281,7 @@ func (c *PipelineConfig) ValidateFramework() error {
 
 // DeployConfig configures the deploy stage for LPBS deployment.
 type DeployConfig struct {
+	AppImageSignatures map[string]deploy.AppImageSignatureIdentity `json:"appimage_signatures,omitempty"`
 	// TargetName is the saved deploy target key from deploy-targets.json.
 	TargetName string `json:"target_name,omitempty"`
 

@@ -9,6 +9,7 @@ import (
 
 	"scenario-to-desktop-api/build"
 	"scenario-to-desktop-api/bundle"
+	"scenario-to-desktop-api/deploy"
 	"scenario-to-desktop-api/generation"
 	"scenario-to-desktop-api/preflight"
 	"scenario-to-desktop-api/smoketest"
@@ -419,7 +420,8 @@ func configFromProto(value *pipelinev1.PipelineConfig) (*PipelineConfig, error) 
 	}
 	if deploy := value.GetDeploy(); deploy != nil {
 		config.DeployConfig = &DeployConfig{
-			TargetName: deploy.GetTargetName(), ScenarioName: deploy.GetScenarioName(), RemoteProfile: deploy.GetRemoteProfile(),
+			AppImageSignatures: appImageSignaturesFromProto(deploy.GetAppimageSignatures()),
+			TargetName:         deploy.GetTargetName(), ScenarioName: deploy.GetScenarioName(), RemoteProfile: deploy.GetRemoteProfile(),
 			AppKey: deploy.GetAppKey(), UpdateURL: deploy.GetUpdateUrl(), ReleaseID: deploy.GetReleaseId(), Channel: deploy.GetChannel(),
 			CandidateID: deploy.GetCandidateId(), DestinationRevisionID: deploy.GetDestinationRevisionId(), AuthorizationEpoch: deploy.GetAuthorizationEpoch(), ReadinessReviewKey: deploy.GetReadinessReviewKey(),
 			DeploymentManagerProfileID: deploy.GetDeploymentManagerProfileId(), GateTimeout: deploy.GetGateTimeout(), GatePollInterval: deploy.GetGatePollInterval(),
@@ -839,7 +841,8 @@ func applyOptionalProtoExecutionConfig(result *pipelinev1.PipelineConfig, config
 	}
 	if deploy := config.DeployConfig; deploy != nil {
 		result.Deploy = &pipelinev1.DeployConfig{
-			TargetName: deploy.TargetName, ScenarioName: deploy.ScenarioName, RemoteProfile: deploy.RemoteProfile,
+			AppimageSignatures: appImageSignaturesToProto(deploy.AppImageSignatures),
+			TargetName:         deploy.TargetName, ScenarioName: deploy.ScenarioName, RemoteProfile: deploy.RemoteProfile,
 			AppKey: deploy.AppKey, UpdateUrl: deploy.UpdateURL, ReleaseId: deploy.ReleaseID, Channel: deploy.Channel,
 			CandidateId: deploy.CandidateID, DestinationRevisionId: deploy.DestinationRevisionID, AuthorizationEpoch: deploy.AuthorizationEpoch, ReadinessReviewKey: deploy.ReadinessReviewKey,
 			DeploymentManagerProfileId: deploy.DeploymentManagerProfileID, GateTimeout: deploy.GateTimeout, GatePollInterval: deploy.GatePollInterval,
@@ -1109,3 +1112,25 @@ func unixTimestamp(value int64) *timestamppb.Timestamp {
 }
 func boolPtr(value bool) *bool       { return &value }
 func stringPtr(value string) *string { return &value }
+
+func appImageSignaturesFromProto(values map[string]*pipelinev1.AppImageSignatureIdentity) map[string]deploy.AppImageSignatureIdentity {
+	if len(values) == 0 {
+		return nil
+	}
+	result := make(map[string]deploy.AppImageSignatureIdentity, len(values))
+	for target, value := range values {
+		result[target] = deploy.AppImageSignatureIdentity{Digest: value.GetDigest(), SignerRef: value.GetSignerRef()}
+	}
+	return result
+}
+
+func appImageSignaturesToProto(values map[string]deploy.AppImageSignatureIdentity) map[string]*pipelinev1.AppImageSignatureIdentity {
+	if len(values) == 0 {
+		return nil
+	}
+	result := make(map[string]*pipelinev1.AppImageSignatureIdentity, len(values))
+	for target, value := range values {
+		result[target] = &pipelinev1.AppImageSignatureIdentity{Digest: value.Digest, SignerRef: value.SignerRef}
+	}
+	return result
+}

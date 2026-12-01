@@ -52,7 +52,9 @@ type ElectronSessionOptions struct {
 	Renderer     RendererExpectation
 	Environment  map[string]string
 	// OfflineNetwork isolates the full packaged application process tree from
-	// external networking. Unsupported platforms fail closed.
+	// external networking. Unsupported platforms fail closed. A managed X11
+	// display can be attached explicitly through DISPLAY and XAUTHORITY in
+	// Environment, without mounting the host's /tmp directory.
 	OfflineNetwork bool
 
 	StartupTimeout  time.Duration
@@ -268,7 +270,7 @@ func StartElectronSession(ctx context.Context, opts ElectronSessionOptions) (*El
 	processPath, processArgs := opts.ArtifactPath, args
 	upstreamBridges := make([]*unixUpstreamBridge, 0, len(opts.Launch.OfflineLoopbackUpstreams))
 	if opts.OfflineNetwork {
-		processPath, processArgs, err = isolatedElectronCommand(opts.networkRoot, opts.Launch.UserDataDir, cdpBridge.socketPath, filepath.Join(opts.networkRoot, "renderer.sock"), opts.Launch.CDPPort, opts.ArtifactPath, args, opts.Launch.OfflineLoopbackUpstreams, opts.Launch.PrivateSecretService)
+		processPath, processArgs, err = isolatedElectronCommand(opts.networkRoot, opts.Launch.UserDataDir, cdpBridge.socketPath, filepath.Join(opts.networkRoot, "renderer.sock"), opts.Launch.CDPPort, opts.ArtifactPath, args, opts.Launch.OfflineLoopbackUpstreams, opts.Launch.PrivateSecretService, opts.Environment)
 		if err != nil {
 			_ = cdpBridge.Close()
 			if ownedNetworkRoot {
@@ -805,8 +807,12 @@ func (s *ElectronSession) Close(ctx context.Context) error {
 	s.closed = true
 	s.closeOnce.Do(func() {
 		var errs []error
-		if err := s.process.Signal(os.Interrupt); err != nil {
-			errs = append(errs, fmt.Errorf("signal Electron shutdown: %w", err))
+		select {
+		case <-s.waitDone:
+		default:
+			if err := s.process.Signal(os.Interrupt); err != nil && !errors.Is(err, os.ErrProcessDone) {
+				errs = append(errs, fmt.Errorf("signal Electron shutdown: %w", err))
+			}
 		}
 		shutdownCtx, cancel := context.WithTimeout(ctx, s.shutdownLimit)
 		defer cancel()

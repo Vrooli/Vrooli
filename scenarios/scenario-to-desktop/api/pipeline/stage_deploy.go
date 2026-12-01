@@ -254,6 +254,13 @@ func (s *DeployStage) Execute(ctx context.Context, input *StageInput) *StageResu
 		return result
 	}
 	if releaseBound {
+		for target := range cfg.AppImageSignatures {
+			if _, ok := artifacts[target]; !ok {
+				failStage(result, s.timeProvider, errors.New(errors.CodeValidation,
+					fmt.Sprintf("signature proof names an unapproved AppImage target %q", target)).InDomain("deploy"))
+				return result
+			}
+		}
 		expected := input.Config.ExpectedArtifactDigests
 		if len(artifacts) != len(expected) {
 			failStage(result, s.timeProvider, errors.New(errors.CodeValidation,
@@ -341,7 +348,13 @@ func (s *DeployStage) uploadArtifacts(ctx context.Context, client *deploy.LPBSCl
 			}
 			appendInfo(result, "Verified candidate artifact binding for %s", platform)
 		}
+		var appImageSignature *deploy.AppImageSignatureIdentity
+		if signature, ok := cfg.AppImageSignatures[platform]; ok {
+			appImageSignature = &signature
+		}
 		uploadResult, err := client.UploadArtifact(ctx, &deploy.UploadRequest{
+			ExpectedArtifactDigest: strings.TrimSpace(input.Config.ExpectedArtifactDigests[platform]),
+			AppImageSignature:      appImageSignature,
 			RemoteProfile:          remoteProfile,
 			ScenarioName:           input.Config.ScenarioName,
 			AppKey:                 cfg.AppKey,

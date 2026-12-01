@@ -49,6 +49,7 @@ import (
 	"github.com/gorilla/mux"
 	_ "github.com/lib/pq"
 	"github.com/vrooli/api-core/apihttp"
+	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/eventbus"
@@ -91,7 +92,7 @@ type Server struct {
 	authzInstalled bool
 	// testProvider is set only by newTestEnforcer so authorization tests can
 	// change the principal between admission and effect.
-	testProvider *FakePrincipalProvider
+	testProvider authn.Provider
 
 	// Seam: SSH command execution for the bounded reach adapter (defaults to
 	// sshadapter.ExecRunner)

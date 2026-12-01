@@ -860,3 +860,11 @@ if (JSON.parse("{{NATIVE_EXTENSION_CONFIG}}")) {
         set: async (mode: "expanded" | "palette" | "pill" | "hidden") => { await awaitReady(); return ipcRenderer.invoke("native:presentation:set", mode); },
     });
 }
+
+if (String("{{SCENARIO_NAME}}") === "audio-tools") {
+    contextBridge.exposeInMainWorld("panInsertion", {
+        available: async (): Promise<boolean> => ipcRenderer.invoke("native:pan-insertion:available"),
+        request: async (text: string): Promise<"inserted" | "cancelled" | "refused" | "unconfirmed"> =>
+            ipcRenderer.invoke("native:pan-insertion:request", text),
+    });
+}

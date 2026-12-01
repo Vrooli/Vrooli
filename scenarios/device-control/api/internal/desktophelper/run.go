@@ -100,7 +100,8 @@ func RunBound(ctx context.Context, path, ownerPath string, session SessionEnviro
 				if clientErr != nil {
 					return ErrBootstrap
 				}
-				native = &semanticBackend{pixels: backend, access: client, busID: config.AccessibilityBusID}
+				native = &semanticBackend{pixels: backend, access: client, busID: config.AccessibilityBusID,
+					insertion: &focusedInsertion{display: backend, access: client, busID: config.AccessibilityBusID}}
 			}
 		}
 	} else {

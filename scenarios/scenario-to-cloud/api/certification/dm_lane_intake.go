@@ -208,7 +208,7 @@ func hasAllDMLaneTags(tags []string, gap DMLaneGap) bool {
 		"dm-lane-gap:" + strings.TrimPrefix(gap.ID, "sha256:"), "owner-scenario:" + gap.Scenario,
 		"owner-workstream:" + gap.WorkstreamID, "owner-workstream-ref:" + gap.WorkstreamRef,
 		"profile:" + gap.ProfileID, "stage:" + gap.Stage, "status:" + string(gap.Status)} {
-		if !containsDMLaneTag(tags, tag) {
+		if !containsDMLaneString(tags, tag) {
 			return false
 		}
 	}

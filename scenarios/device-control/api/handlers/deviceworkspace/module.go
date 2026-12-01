@@ -95,7 +95,11 @@ func moduleWithEmulators(service *control.Service, verifier authn.TokenVerifier,
 			return requireGateway(service, verifier, next)
 		})
 		router.Handle(Path, requireGateway(service, verifier, func(w http.ResponseWriter, r *http.Request, owner, _, _ string) {
-			writeJSON(w, http.StatusOK, map[string]any{"targets": service.ListDeviceTargets(r.Context(), owner)})
+			targets, pending := service.DeviceTargetSnapshot(r.Context(), owner)
+			writeJSON(w, http.StatusOK, struct {
+				Targets          []control.DeviceTarget `json:"targets"`
+				DiscoveryPending bool                   `json:"discovery_pending,omitempty"`
+			}{Targets: targets, DiscoveryPending: pending})
 		})).Methods(http.MethodGet)
 		router.Handle(Path+"/physical", requireGateway(service, verifier, func(w http.ResponseWriter, r *http.Request, owner, _, _ string) {
 			targets, err := service.DiscoverPhysicalDeviceTargets(r.Context(), owner)

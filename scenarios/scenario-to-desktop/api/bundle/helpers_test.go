@@ -199,7 +199,7 @@ func TestResolveManifestPath(t *testing.T) {
 	fileOps := &defaultFileOperations{}
 
 	t.Run("valid path", func(t *testing.T) {
-		root := "/tmp/test"
+		root := t.TempDir()
 		result, err := resolveManifestPath(fileOps, root, "subdir/file.json")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -211,7 +211,7 @@ func TestResolveManifestPath(t *testing.T) {
 	})
 
 	t.Run("path traversal attempt", func(t *testing.T) {
-		root := "/tmp/test"
+		root := t.TempDir()
 		_, err := resolveManifestPath(fileOps, root, "../etc/passwd")
 		if err == nil {
 			t.Error("expected error for path traversal")

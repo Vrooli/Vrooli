@@ -266,6 +266,9 @@ func main() {
 			}
 			stopDesktop()
 			stopHistory()
+			if err := controlService.QuiesceObservers(ctx); err != nil {
+				return err
+			}
 			if err := controlService.QuiesceDeviceTargetHistory(ctx); err != nil {
 				return err
 			}

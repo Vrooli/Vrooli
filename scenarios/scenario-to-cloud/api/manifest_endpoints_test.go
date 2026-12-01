@@ -111,7 +111,7 @@ func TestManifestValidateRequiresAuthenticatedReadScope(t *testing.T) {
 	srv := newTestServer()
 	ts := httptest.NewServer(srv.router)
 	defer ts.Close()
-	provider := srv.testProvider
+	provider := srv.testProvider.(*FakePrincipalProvider)
 	if provider == nil {
 		t.Fatal("test server did not install its authorization provider")
 	}
