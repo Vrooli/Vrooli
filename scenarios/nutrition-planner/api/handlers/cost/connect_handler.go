@@ -92,7 +92,8 @@ func (h *connectHandler) CreatePriceObservation(ctx context.Context, req *connec
 }
 
 func toProto(v internal.Observation) *v1.PriceObservation {
-	out := &v1.PriceObservation{Id: v.ID, WorkspaceId: v.WorkspaceID, ItemId: v.ItemID, ProductId: v.ProductID, PackageLabel: v.PackageLabel, PackageAmount: v.PackageAmount.String(), PackageUnit: v.PackageUnit, PriceMinor: v.Price.Minor, Currency: v.Price.Currency, CurrencyExponent: int32(v.Price.Exponent), Retailer: v.Retailer, ObservedAt: v.ObservedAt.UTC().Format(time.RFC3339Nano), Available: v.Available, MembershipRequired: v.MembershipRequired, CouponRequired: v.CouponRequired, MinimumBuy: v.MinimumBuy, Source: v.Source}
+	out := &v1.PriceObservation{Id: v.ID, WorkspaceId: v.WorkspaceID, ItemId: v.ItemID, ProductId: v.ProductID, PackageLabel: v.PackageLabel, PackageAmount: v.PackageAmount.String(), PackageUnit: v.PackageUnit, PriceMinor: v.Price.Minor, Currency: v.Price.Currency, CurrencyExponent: int32(v.Price.Exponent), // #nosec G115 -- repository writes and reads validate exponent in 0..9.
+		Retailer: v.Retailer, ObservedAt: v.ObservedAt.UTC().Format(time.RFC3339Nano), Available: v.Available, MembershipRequired: v.MembershipRequired, CouponRequired: v.CouponRequired, MinimumBuy: v.MinimumBuy, Source: v.Source}
 	if !v.ValidThrough.IsZero() {
 		out.ValidThrough = v.ValidThrough.UTC().Format(time.RFC3339Nano)
 	}

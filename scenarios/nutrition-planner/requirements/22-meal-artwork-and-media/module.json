@@ -54,7 +54,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: the R27.3 artwork fixtures (approved table scene, overhead wrap, portrait phone photo, overhead photo, no image, incompatible scene revision, rejected generated image, load failure, no evening asset) each resolve to the expected treatment (AT-004, AT-005)."
+          "notes": "Tagged test verifies exact recipe/appearance scene selection and fallback to meal art then curated art. It does not cover the full R27.3 fixture matrix or wrong-revision integration behavior.",
+          "ref": "ui/src/features/media/mealMedia.test.tsx"
         },
         {
           "type": "test",

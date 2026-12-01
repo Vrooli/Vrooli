@@ -3,6 +3,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../test-utils";
+import { requireArrayItem } from "../../test-utils/assertions";
 import { i18n } from "../../i18n";
 import { strings } from "../../consts/strings";
 
@@ -30,6 +31,29 @@ vi.mock("../../api/profile", () => ({ getProfile }));
 vi.mock("../../api/portability", () => ({ exportGroceriesCSV }));
 vi.mock("../../api/workspace", () => ({ ensureWorkspace: vi.fn().mockResolvedValue({ id: "w1" }) }));
 import { GroceriesPage } from "./GroceriesPage";
+
+type PurchaseRequest = Parameters<typeof import("../../api/planning").confirmShoppingPurchases>[0];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isPurchaseRequest(value: unknown): value is PurchaseRequest {
+  return isRecord(value) && typeof value.workspaceId === "string" && typeof value.reviewId === "string"
+    && Array.isArray(value.lines) && value.lines.every((line) => isRecord(line)
+      && typeof line.lineKey === "string" && typeof line.itemId === "string" && typeof line.amount === "string"
+      && typeof line.unit === "string" && typeof line.price === "string" && typeof line.omitted === "boolean"
+      && (line.label === undefined || typeof line.label === "string")
+      && (line.pickupId === undefined || typeof line.pickupId === "string")
+      && (line.purchaseOnly === undefined || typeof line.purchaseOnly === "boolean"));
+}
+
+function purchaseRequestAt(index: number): PurchaseRequest {
+  const args = requireArrayItem(confirmShoppingPurchases.mock.calls, index, "purchase confirmation call");
+  const candidate: unknown = args[0];
+  if (!isPurchaseRequest(candidate)) throw new Error("Purchase confirmation call did not contain a valid request.");
+  return candidate;
+}
 
 describe("GroceriesPage", () => {
   beforeEach(async () => { await i18n.changeLanguage("en"); localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks(); getShoppingPreview.mockReset(); setShoppingChecked.mockResolvedValue(true); setShoppingHaveThis.mockResolvedValue(true); confirmShoppingPurchases.mockResolvedValue(undefined); listInventoryEvents.mockResolvedValue([]); listInventoryBatches.mockResolvedValue([]); listRecipes.mockResolvedValue([]); getProfile.mockResolvedValue(undefined); exportGroceriesCSV.mockResolvedValue({ filename: "daily-groceries.csv", content: "key,label\n", revision: 1n }); });
@@ -75,7 +99,7 @@ describe("GroceriesPage", () => {
     }] }));
   });
 
-  it("separates review from the store checklist and remembers the chosen mode", async () => {
+  it("[REQ:GROC-006] separates review from the store checklist and remembers the chosen mode", async () => {
     getShoppingPreview.mockResolvedValue({ revision: 1n, lines: [
       { key: "ingredient:rice", label: "rice", need: "300 g", stock: "unknown", missing: "300 g", packageCount: "unknown", price: "unknown", sourceRecipeIds: [], checked: false, haveThis: false },
       { key: "ingredient:beans", label: "beans", need: "2 cans", stock: "unknown", missing: "2 cans", packageCount: "unknown", price: "unknown", sourceRecipeIds: [], checked: true, haveThis: false },
@@ -116,7 +140,7 @@ describe("GroceriesPage", () => {
     renderWithProviders(<GroceriesPage />);
     await screen.findByRole("heading", { name: "Review what you need" });
     expect(screen.getByText(i18n.t(strings.groceries.checkoutEstimate)).nextElementSibling).toHaveTextContent("Not recorded");
-    await userEvent.click(screen.getAllByText(i18n.t(strings.groceries.reviewDetail))[0]!);
+    await userEvent.click(requireArrayItem(screen.getAllByText(i18n.t(strings.groceries.reviewDetail)), 0, "first purchase detail"));
     expect(screen.getAllByText(/Checkout total: \$4\.00/)).toHaveLength(2);
   });
   it("keeps basket estimate unavailable when line currencies are mixed or unknown", async () => {
@@ -147,7 +171,7 @@ describe("GroceriesPage", () => {
     await userEvent.click(screen.getByRole("checkbox", { name: "Check rice" }));
     expect(screen.getByRole("checkbox", { name: "Check rice" })).not.toBeChecked();
   });
-  it("queues offline pickup through reload, then writes the desired state once when reconnected", async () => {
+  it("[REQ:SYS-006] queues offline pickup through reload, then writes the desired state once when reconnected", async () => {
     const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     try {
       localStorage.setItem("nutrition-planner.groceries.mode", "shop");
@@ -212,7 +236,7 @@ describe("GroceriesPage", () => {
   });
 
 
-  it("restores actual purchase drafts through an offline reload and requires live review before an explicit write", async () => {
+  it("[REQ:SYS-006] restores actual purchase drafts through an offline reload and requires live review before an explicit write", async () => {
     const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     const rice = { key: "ingredient:rice", label: "rice", need: "100 g", missing: "100 g", stock: "0 g", packageCount: "1", price: "", sourceRecipeIds: [], checked: false, haveThis: false };
     const beans = { ...rice, key: "ingredient:beans", label: "beans", need: "1 can" };
@@ -432,7 +456,7 @@ describe("GroceriesPage", () => {
     expect(recovery).toHaveTextContent("Actual price: 1.20");
     expect(recovery).toHaveTextContent("Not purchased");
     expect(within(recovery).queryByRole("textbox")).not.toBeInTheDocument();
-    const firstRequest = structuredClone(confirmShoppingPurchases.mock.calls[0]![0]);
+    const firstRequest = structuredClone(purchaseRequestAt(0));
     expect(JSON.parse(localStorage.getItem("nutrition-planner.groceries.pending-purchase:w1") || "null")).toEqual(firstRequest);
 
     firstView.unmount();
@@ -460,8 +484,8 @@ describe("GroceriesPage", () => {
     expect(confirmShoppingPurchases).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByRole("button", { name: "Retry exact confirmation" }));
     await waitFor(() => expect(confirmShoppingPurchases).toHaveBeenCalledTimes(2));
-    expect(confirmShoppingPurchases.mock.calls[1]![0]).toEqual(firstRequest);
-    expect(confirmShoppingPurchases.mock.calls[1]![0].reviewId).toBe(firstRequest.reviewId);
+    expect(purchaseRequestAt(1)).toEqual(firstRequest);
+    expect(purchaseRequestAt(1).reviewId).toBe(firstRequest.reviewId);
     await waitFor(() => expect(localStorage.getItem("nutrition-planner.groceries.pending-purchase:w1")).toBeNull());
   });
 
@@ -473,7 +497,7 @@ describe("GroceriesPage", () => {
     await userEvent.type(await screen.findByRole("textbox", { name: "Actual quantity Firm tofu" }), "400");
     await userEvent.click(screen.getByRole("button", { name: "Preview purchase" }));
     await userEvent.click(screen.getByRole("button", { name: "Confirm and record purchase" }));
-    const request = confirmShoppingPurchases.mock.calls[0]![0];
+    const request = purchaseRequestAt(0);
     expect(await screen.findByRole("heading", { name: "Check before recording again" })).toHaveFocus();
     getShoppingPreview.mockResolvedValue({
       revision: 1n,
@@ -555,14 +579,14 @@ describe("GroceriesPage", () => {
     expect(correctedQuantity).toBeEnabled();
     expect(correctedQuantity).toHaveValue("0");
     expect(localStorage.getItem("nutrition-planner.groceries.pending-purchase:w1")).toBeNull();
-    const rejectedReviewId = confirmShoppingPurchases.mock.calls[0]![0].reviewId;
+    const rejectedReviewId = purchaseRequestAt(0).reviewId;
 
     await userEvent.clear(correctedQuantity);
     await userEvent.type(correctedQuantity, "20");
     await userEvent.click(screen.getByRole("button", { name: "Confirm and record purchase" }));
     await waitFor(() => expect(confirmShoppingPurchases).toHaveBeenCalledTimes(2));
-    expect(confirmShoppingPurchases.mock.calls[1]![0].reviewId).not.toBe(rejectedReviewId);
-    expect(confirmShoppingPurchases.mock.calls[1]![0].lines[0]).toMatchObject({ amount: "20", unit: "g" });
+    expect(purchaseRequestAt(1).reviewId).not.toBe(rejectedReviewId);
+    expect(requireArrayItem(purchaseRequestAt(1).lines, 0, "corrected purchase line")).toMatchObject({ amount: "20", unit: "g" });
   });
   it("prepares and portions a declared recipe batch", async () => {
     getShoppingPreview.mockResolvedValue({ revision: 1n, lines: [] });

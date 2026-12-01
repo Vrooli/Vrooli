@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import { strings } from "../../consts/strings";
+import { equipmentCatalog } from "../kitchen/equipmentCatalog";
 
 type EligibilityReason = { code: string; rule: string };
 
@@ -19,10 +20,12 @@ const reasonKeys = {
   recipe_revision_unavailable: copy.unavailableRecipe,
 };
 
+const equipmentRuleLabels = Object.fromEntries(Object.values(equipmentCatalog).flatMap((choices) => choices.map(({ id, label }) => [id, label])));
 const ruleLabels = {
   ...strings.kitchenFood,
-  ...strings.setupWizard.appliances,
-  ...strings.setupWizard.cookware,
+  ...equipmentRuleLabels,
+  stock_pot: strings.kitchen.stockpot,
+  sheet_pan: strings.kitchen.bakingSheet,
 };
 
 export function savedPlanReasonText(t: TFunction, reason: EligibilityReason) {

@@ -108,7 +108,9 @@ func (r *sqliteRepository) listEvents(ctx context.Context, workspaceID string) (
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	rows.Close()
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
 	for i := range out {
 		if out[i].Kind == PreparedEaten || out[i].Kind == PreparedUndo {
 			out[i].Intake, err = r.preparedIntake(ctx, workspaceID, out[i])
@@ -217,16 +219,16 @@ func (r *sqliteRepository) ensureEvidenceColumns(ctx context.Context) error {
 		var name, kind string
 		var defaultValue any
 		if err := rows.Scan(&cid, &name, &kind, &notnull, &defaultValue, &pk); err != nil {
-			rows.Close()
-			return err
+			return errors.Join(err, rows.Close())
 		}
 		columns[name] = true
 	}
 	if err := rows.Err(); err != nil {
-		rows.Close()
+		return errors.Join(err, rows.Close())
+	}
+	if err := rows.Close(); err != nil {
 		return err
 	}
-	rows.Close()
 	if !columns["amount_mode"] {
 		if _, err := r.db.ExecContext(ctx, `ALTER TABLE inventory_events ADD COLUMN amount_mode TEXT NOT NULL DEFAULT 'exact'`); err != nil {
 			return err

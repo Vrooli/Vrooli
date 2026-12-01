@@ -22,6 +22,7 @@ func jobRepo(t *testing.T) Repository {
 	return NewSQLiteRepository(db, schedule.System())
 }
 
+// [REQ:JOB-001]
 func TestSQLiteJobsPersistDedupAndReviewGate(t *testing.T) {
 	repo := jobRepo(t)
 	ctx := context.Background()
@@ -51,6 +52,7 @@ func TestSQLiteJobsPersistDedupAndReviewGate(t *testing.T) {
 	}
 }
 
+// [REQ:JOB-002]
 func TestSQLiteJobsRejectForeignAccessAndCancelExactlyOnce(t *testing.T) {
 	repo := jobRepo(t)
 	ctx := context.Background()

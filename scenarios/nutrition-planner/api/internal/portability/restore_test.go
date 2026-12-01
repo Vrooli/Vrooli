@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -23,6 +24,15 @@ import (
 	"nutrition-planner/internal/supplement"
 	"nutrition-planner/internal/workspace"
 )
+
+func TestCheckedRecordCountRejectsOverflow(t *testing.T) {
+	if got, err := checkedRecordCount("recipe", math.MaxInt32); err != nil || got != math.MaxInt32 {
+		t.Fatalf("int32 boundary = %d, %v", got, err)
+	}
+	if _, err := checkedRecordCount("recipe", math.MaxInt32+1); err == nil {
+		t.Fatal("record count overflow was accepted")
+	}
+}
 
 func restoreDB(t *testing.T) *sql.DB {
 	t.Helper()
@@ -1208,6 +1218,7 @@ func TestCheckpointReviewAndExplicitRecoveryAreRevisionFencedAndIdempotent(t *te
 	}
 }
 
+// [REQ:PORT-004]
 func TestApplyWorkspaceRollsBackWhenImportedPlanIsInvalid(t *testing.T) {
 	db := restoreDB(t)
 	ctx := context.Background()

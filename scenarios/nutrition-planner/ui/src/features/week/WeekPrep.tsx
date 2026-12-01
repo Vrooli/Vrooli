@@ -335,6 +335,7 @@ function PrepSourceList({ sources, returnPath }: { sources: PrepSlot[]; returnPa
 
 function PrepCosts({ workspaceId, revision, saved, fromDate, toDate }: { workspaceId: string; revision: bigint; saved: boolean; fromDate: string; toDate: string }) {
   const { t } = useTranslation();
+  const summaryHeadingId = useId();
   const [result, setResult] = useState<{ key: string; lines: ShoppingLine[]; actualSpend?: ShoppingActualSpend }>();
   const key = [workspaceId, revision.toString(), fromDate, toDate].join("|");
   useEffect(() => {
@@ -349,15 +350,15 @@ function PrepCosts({ workspaceId, revision, saved, fromDate, toDate }: { workspa
   const lines = current?.lines ?? [];
   const actualSpend = current?.actualSpend;
   const groceryQuery = new URLSearchParams({ workspace: workspaceId, fromDate, toDate }).toString();
-  return <aside className="week-context-summary">
-    <h2>{t(copy.checkoutAndPortionCost)}</h2>
+  return <section className="week-context-summary" aria-labelledby={summaryHeadingId}>
+    <h2 id={summaryHeadingId}>{t(copy.checkoutAndPortionCost)}</h2>
     {lines.length || actualSpend ? <dl className="week-prep-costs">
       <div><dt>{t(copy.portionCost)}</dt><dd>{moneyCoverage(lines.map((line) => line.portionCost))}</dd></div>
       <div><dt>{t(copy.incrementalCheckout)}</dt><dd>{moneyCoverage(lines.map((line) => line.checkoutTotal))}</dd></div>
       <div><dt>{t(copy.actualSpend)}</dt><dd>{actualSpend ? actualSpendCoverage(actualSpend) : moneyCoverage(lines.map((line) => line.actualSpend))}</dd></div>
     </dl> : <p>{t(saved ? copy.unknownCosts : copy.saveForCosts)}</p>}
     <Link to={"/groceries?" + groceryQuery}>{t(copy.groceryQuantities)} <ArrowRight aria-hidden="true" /></Link>
-  </aside>;
+  </section>;
 }
 
 function actualSpendCoverage(spend: ShoppingActualSpend) {

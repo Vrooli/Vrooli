@@ -22,7 +22,7 @@ func exploreIngredients(item recipe.Recipe) (names, ids []string) {
 
 func exploreMethodTiming(item recipe.Recipe, method recipe.Method, devices []profile.KitchenDevice) (*int32, *int32) {
 	active, elapsed, known := internal.RecipeMethodTiming(item, method, devices)
-	if !known || active > math.MaxInt32 || elapsed > math.MaxInt32 {
+	if !known || active < 0 || elapsed < 0 || active > math.MaxInt32 || elapsed > math.MaxInt32 {
 		return nil, nil
 	}
 	activeMinutes, elapsedMinutes := int32(active), int32(elapsed)

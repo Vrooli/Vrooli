@@ -36,6 +36,10 @@ const amountModeLabels: Record<InventoryAmountMode, KitchenKey> = {
   exact: strings.kitchen.exact, estimated: strings.kitchen.estimated, qualitative: strings.kitchen.qualitative,
   out: strings.kitchen.out, unknown: strings.kitchen.unknown,
 };
+
+function isInventoryAmountMode(value: string): value is InventoryAmountMode {
+  return Object.keys(amountModeLabels).some((mode) => mode === value);
+}
 const knownEventLabels: Record<string, KitchenKey | undefined> = {
   assertion: strings.kitchen.assertionEvent, purchase: strings.kitchen.purchaseEvent, purchase_reversal: strings.kitchen.reversalEvent,
 };
@@ -328,7 +332,7 @@ export function KitchenPage() {
                 <div className="kitchen-stock-fields">
                   <label className="kitchen-stock-field">{t(strings.kitchen.ingredient)}<input ref={ingredientInput} required readOnly={Boolean(adjustingEventId)} value={stockItem} onChange={(event) => setStockItem(event.target.value)} placeholder={t(strings.kitchen.ingredientExample)} /></label>
                   <label className="kitchen-stock-field">{t(strings.kitchen.storage)}<select value={stockStorage} onChange={(event) => { if (isStorage(event.target.value)) setStockStorage(event.target.value); }}>{storageChoices.map((option) => <option key={option} value={option}>{t(storageLabels[option])}</option>)}</select></label>
-                  <label className="kitchen-stock-field">{t(strings.kitchen.amountMode)}<select ref={amountModeInput} value={stockMode} onChange={(event) => setStockMode(event.target.value as InventoryAmountMode)}>{Object.entries(amountModeLabels).map(([mode, label]) => <option key={mode} value={mode}>{t(label)}</option>)}</select></label>
+                  <label className="kitchen-stock-field">{t(strings.kitchen.amountMode)}<select ref={amountModeInput} value={stockMode} onChange={(event) => { if (isInventoryAmountMode(event.target.value)) setStockMode(event.target.value); }}>{Object.entries(amountModeLabels).map(([mode, label]) => <option key={mode} value={mode}>{t(label)}</option>)}</select></label>
                   {(stockMode === "exact" || stockMode === "estimated") && <div className="kitchen-stock-number">
                     <label className="kitchen-stock-field">{t(strings.kitchen.amount)}<input required inputMode="decimal" value={stockAmount} onChange={(event) => setStockAmount(event.target.value)} placeholder="0" /></label>
                     <label className="kitchen-stock-field">{t(strings.kitchen.unit)}<input required value={stockUnit} onChange={(event) => setStockUnit(event.target.value)} placeholder={t(strings.kitchen.unitExample)} /></label>

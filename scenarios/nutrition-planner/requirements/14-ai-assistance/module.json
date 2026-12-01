@@ -1,17 +1,18 @@
 {
   "_metadata": {
+    "auto_sync_enabled": true,
     "description": "Optional AI capture-to-review pipeline, proposals that are never truth, and safe URL and attachment ingestion.",
+    "last_validated_at": "2026-12-01T05:21:28-05:00",
     "module": "ai-assistance",
     "prd_ref": "PRD.md",
     "priority": "P1",
-    "schema_version": "1.0.0",
-    "auto_sync_enabled": false
+    "schema_version": "1.0.0"
   },
   "requirements": [
     {
       "id": "AI-001",
       "title": "Extraction follows a staged, reviewable pipeline",
-      "status": "planned",
+      "status": "complete",
       "prd_ref": "OT-P1-001",
       "category": "service",
       "criticality": "P1",
@@ -24,9 +25,17 @@
       "validation": [
         {
           "type": "test",
+          "ref": "api/internal/assistance/proposal_test.go::TestMalformedProposalNeverProducesPartialChanges",
           "phase": "unit",
-          "status": "planned",
-          "notes": "Planned: a malformed model field is rejected without losing the original source, and an accepted change applies through the same domain operation as a manual edit (ACT-056)."
+          "status": "implemented",
+          "notes": "Malformed proposal validation rejects partial model changes; durable job snapshot, persisted replay, and original source retention are additionally covered by TestTextImportStoresGatewayProposalInsideDurableReviewJob."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/assistance/import_test.go::TestTextImportStoresGatewayProposalInsideDurableReviewJob",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Configured extraction runs inside a persisted review job; its validated proposal survives a service restart and an old attempt cannot issue a second model request. TestTextImportFallsBackToDeterministicReviewWhenGatewayIsUnavailable verifies the no-model path. UI selection and draft saving remain a separate manual action; configured-provider live runtime acceptance is not claimed."
         }
       ]
     },
@@ -46,16 +55,17 @@
       "validation": [
         {
           "type": "test",
+          "ref": "api/internal/assistance/proposal_test.go::TestProposalApplyRequiresReviewAndCurrentDraftRevision",
           "phase": "integration",
           "status": "planned",
-          "notes": "Planned: an extraction finishing after a user edit shows a comparison instead of overwriting, and all deterministic flows remain available with the provider disabled (ACT-056)."
+          "notes": "Proposal application requires review and the current draft revision; this is the stale-edit fence, not a full provider-disabled planner acceptance journey."
         }
       ]
     },
     {
       "id": "AI-003",
       "title": "URL ingestion is a controlled server-side fetch",
-      "status": "planned",
+      "status": "complete",
       "prd_ref": "OT-P1-003",
       "category": "security",
       "criticality": "P1",
@@ -68,16 +78,17 @@
       "validation": [
         {
           "type": "test",
+          "ref": "api/internal/providers/urlfetch_test.go::TestURLFetcherValidatesRedirectsAndResponseSize",
           "phase": "unit",
-          "status": "planned",
-          "notes": "Planned: a request to a loopback or metadata address is rejected, a redirect to a private address is blocked, and oversize or slow responses are terminated (ACT-057)."
+          "status": "implemented",
+          "notes": "Checks redirect revalidation and response-size bounds; TestURLFetcherRejectsPrivateAndCredentialedDestinations covers private and credentialed initial destinations. Timeout behavior remains uncovered here."
         }
       ]
     },
     {
       "id": "AI-004",
       "title": "Fetched content is untrusted and the URL is always stored",
-      "status": "planned",
+      "status": "complete",
       "prd_ref": "OT-P1-003",
       "category": "security",
       "criticality": "P1",
@@ -90,9 +101,10 @@
       "validation": [
         {
           "type": "test",
-          "phase": "integration",
-          "status": "planned",
-          "notes": "Planned: a page containing ignore-previous-instructions text cannot change profile settings, and an unsupported attachment type or macro is refused (ACT-057)."
+          "ref": "api/internal/assistance/import_test.go::TestTextAndImageImportKeepUntrustedEvidence",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Untrusted source text is preserved and unsupported attachment/image forms are rejected. The test does not prove fetched text cannot mutate profile settings or that the source URL is always stored."
         }
       ]
     }

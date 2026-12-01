@@ -53,6 +53,7 @@ func TestPortableIngredientLimitAppliesToEachRecipe(t *testing.T) {
 	}
 }
 
+// [REQ:PORT-001]
 func TestNativeRecipeExportIsNamespacedAndHonest(t *testing.T) {
 	b, err := Recipes([]recipe.Recipe{{
 		ID: "r1", Revision: 1, Name: "Draft", Status: "draft",
@@ -641,6 +642,7 @@ func TestWorkspaceImportStagesOnlySupportedRecords(t *testing.T) {
 	}
 }
 
+// [REQ:PORT-002]
 func TestImportRecipesStagesAndRejectsDuplicateRevisions(t *testing.T) {
 	content, err := Recipes([]recipe.Recipe{{ID: "r1", Revision: 1, Name: "Soup"}})
 	if err != nil {

@@ -8,13 +8,14 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { IntakeEvent } from "../../api/nutrition";
 import { localDateString } from "../../lib/dates";
-import { renderWithProviders } from "../../test-utils";
+import { renderWithProviders, requireValue } from "../../test-utils";
 
 const listTargets = vi.hoisted(() => vi.fn());
 const listCatalogRevisions = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 const createTarget = vi.hoisted(() => vi.fn());
 const listIntakes = vi.hoisted(() => vi.fn());
-const recordIntake = vi.hoisted(() => vi.fn());
+type RecordIntakeInput = Parameters<typeof import("../../api/nutrition").recordIntake>[0];
+const recordIntake = vi.hoisted(() => vi.fn<(input: RecordIntakeInput) => Promise<IntakeEvent>>());
 const getCoverage = vi.hoisted(() => vi.fn());
 const listSupplementSchedules = vi.hoisted(() => vi.fn());
 const createSupplementSchedule = vi.hoisted(() => vi.fn());
@@ -172,7 +173,7 @@ describe("NutritionPage", () => {
     expect(amount).toHaveValue("4.5");
     expect(screen.queryByText(i18n.t(strings.nutritionPage.superseded))).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: i18n.t(strings.nutritionPage.saveCorrection) }));
-    const request = recordIntake.mock.calls[0]?.[0] as Parameters<typeof import("../../api/nutrition").recordIntake>[0];
+    const request = requireValue(recordIntake.mock.calls.at(0)?.at(0), "recorded intake request");
     expect(request).toMatchObject({
       id: expect.any(String), date: event.date, recipeId: event.recipeId, recipeRevision: event.recipeRevision,
       nutrientId: "vitamin_b12", amount: "4.5", unit: "ug", correctionOf: "original",

@@ -19,7 +19,7 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-i18next": "15.1.1",
-    "react-router-dom": "6.30.4",
+    "react-router-dom": "6.30.6",
     "tailwind-merge": "^2.3.0"
   },
   "description": "React + Vite front-end for Nutrition Planner",
@@ -34,7 +34,7 @@
     "@typescript-eslint/eslint-plugin": "^8.7.0",
     "@typescript-eslint/parser": "^8.7.0",
     "@vitejs/plugin-react": "^4.3.1",
-    "@vitest/coverage-v8": "^2.1.4",
+    "@vitest/coverage-v8": "^2.1.9",
     "autoprefixer": "^10.4.20",
     "axe-core": "4.10.2",
     "eslint": "^9.9.1",
@@ -45,21 +45,26 @@
     "eslint-plugin-react-refresh": "^0.4.11",
     "globals": "^15.15.0",
     "jsdom": "^25.0.1",
-    "postcss": "^8.4.44",
+    "postcss": "^8.5.18",
     "tailwindcss": "^3.4.13",
     "typescript": "^5.6.3",
     "typescript-eslint": "^8.54.0",
-    "vite": "^5.4.21",
+    "vite": "^6.4.6",
     "vitest": "^2.1.9"
   },
   "name": "nutrition-planner-ui",
   "packageManager": "pnpm@10.34.9+sha512.f49b5a8ea0fdedb44bb3c0c1d6575092a53c2950d95b7ad15df11f17974877a2de3a01c07e934e9b28ce716e51c09a94962c7306d09be2e1e4b18a8c8762fd32",
+  "pnpm": {
+    "overrides": {
+      "vite": "6.4.6"
+    }
+  },
   "private": true,
   "scripts": {
-    "build": "pnpm selector:manifest && pnpm strings:gen && vite build",
-    "build:profile": "pnpm selector:manifest && pnpm strings:gen && vite build --mode profile",
+    "build": "pnpm selector:manifest \u0026\u0026 pnpm strings:gen \u0026\u0026 vite build",
+    "build:profile": "pnpm selector:manifest \u0026\u0026 pnpm strings:gen \u0026\u0026 vite build --mode profile",
     "dev": "vrooli lifecycle protect -- vite",
-    "lint": "node --test eslint-rules/*.test.mjs && eslint .",
+    "lint": "node --test eslint-rules/*.test.mjs \u0026\u0026 eslint .",
     "lint:fix": "eslint . --fix",
     "preview": "vite preview",
     "selector:check": "node scripts/generate-selector-manifest.mjs --check",
@@ -69,7 +74,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:template-library": "node --test scripts/template-library-link.test.mjs scripts/design-tokens-composed.test.mjs",
-    "type-check": "pnpm strings:check && tsc --noEmit"
+    "type-check": "pnpm strings:check \u0026\u0026 tsc --noEmit"
   },
   "type": "module",
   "version": "1.0.0"

@@ -11,6 +11,7 @@ import (
 	"nutrition-planner/internal/decimalx"
 )
 
+// [REQ:SYS-006]
 func TestStockDraftConfirmationKeepsCurrentEvidenceAndRetriesOnce(t *testing.T) {
 	ctx := context.Background()
 	db, err := sql.Open("sqlite", ":memory:")

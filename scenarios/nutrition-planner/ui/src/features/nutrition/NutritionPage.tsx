@@ -23,6 +23,7 @@ import { CoverageTable, NutritionScopeTabs } from "./CoverageTable";
 import {
   nutrientName,
   nutrientOptions,
+  isNutritionScope,
   scopeDescriptions,
   scopeLabels,
   unitName,
@@ -43,8 +44,10 @@ const targetPriorities = {
   informational: strings.nutritionPage.informational,
 } as const;
 
-const nutritionScopes = Object.keys(targetScopes) as NutritionScope[];
-const priorities = Object.keys(targetPriorities) as Array<keyof typeof targetPriorities>;
+const nutritionScopes = Object.keys(targetScopes).filter(isNutritionScope);
+type TargetPriority = keyof typeof targetPriorities;
+const priorities = Object.keys(targetPriorities).filter((priority): priority is TargetPriority =>
+  Object.keys(targetPriorities).some((candidate) => candidate === priority));
 
 export function NutritionPage() {
   const { t } = useTranslation();
@@ -59,7 +62,7 @@ export function NutritionPage() {
   const [targetUpper, setTargetUpper] = useState("");
   const [scope, setScope] = useState<NutritionScope>("planned");
   const [targetScope, setTargetScope] = useState<NutritionScope>("planned");
-  const [targetPriority, setTargetPriority] = useState<keyof typeof targetPriorities>("preferred");
+  const [targetPriority, setTargetPriority] = useState<TargetPriority>("preferred");
   const [coverageRevision, setCoverageRevision] = useState(0);
   const today = localDateString();
   const coverage = useCoverage(workspaceId, today, today, undefined, coverageRevision, state === "ready");

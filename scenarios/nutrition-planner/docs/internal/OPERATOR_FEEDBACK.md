@@ -86,3 +86,20 @@ The rules and entries below document the historical convergence process.
 - **Status:** `standing` — hard cap of US$15 on image generation for this effort
   (D-043). Verify every pass that the ledger's running total is current and
   below the cap; generation that would exceed it waits for the operator.
+
+### OF-007 — 2026-12-01 — Wrap the goal up soon
+
+> "i think you can weap this goal up soon please"
+>
+> "i still insist you wrap it up soon"
+>
+> "i still insist you wrap it up soon. hurry it up"
+
+- **Source:** the operator's follow-up during the active Nooch convergence work.
+- **Status:** `open` — prioritize short, outcome-moving slices and finish promptly,
+  while retaining the original completion bar in [`REDESIGN_PLAN.md`](REDESIGN_PLAN.md)
+  §1 and §9. Do not claim full completion until its explicit evidence gates pass.
+- **Current handling:** a current-build visual capture slice, a manual shopping
+  coverage slice, a fresh unit-health run, and the operator's time-baseline
+  disposition are recorded in [`PROGRESS.md`](PROGRESS.md). Remaining release
+  gates are tracked as A-002, A-003, A-004, and A-006.

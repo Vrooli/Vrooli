@@ -40,7 +40,7 @@ describe("Meal preferences", () => {
     expect(onDismiss).toHaveBeenCalledOnce();
   });
 
-  it("shows named breaks and resets learned choices while preserving an excluded meal", async () => {
+  it("[REQ:FDB-003] shows named breaks and resets learned choices while preserving an excluded meal", async () => {
     const user = userEvent.setup();
     const exclusion = { recipeId: "r2", recipeName: "Pasta", excluded: true, learnedSignal: "", cooldownUntil: "" };
     getMealPreferences.mockResolvedValue({ cooldownDays: 14, meals: [

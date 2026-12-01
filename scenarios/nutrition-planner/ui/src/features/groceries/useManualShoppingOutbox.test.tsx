@@ -1,9 +1,10 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import type { ManualShoppingInput } from "../../api/planning";
 import { strings } from "../../consts/strings";
 
-const addManualShoppingItem = vi.hoisted(() => vi.fn());
+const addManualShoppingItem = vi.hoisted(() => vi.fn<(workspaceId: string, item: ManualShoppingInput) => Promise<void>>());
 vi.mock("../../api/planning", () => ({ addManualShoppingItem }));
 
 import { useManualShoppingOutbox } from "./useManualShoppingOutbox";
@@ -11,20 +12,20 @@ import { useManualShoppingOutbox } from "./useManualShoppingOutbox";
 const item = { lineKey: "manual:soap", label: "Dish soap", amount: "2", unit: "bottle", aisle: "household" };
 
 describe("manual grocery outbox", () => {
-  let refresh: ReturnType<typeof vi.fn>;
+  let refresh: Mock<() => Promise<void>>;
   let connected: boolean;
 
   beforeEach(() => {
     localStorage.clear();
     addManualShoppingItem.mockReset().mockResolvedValue(undefined);
-    refresh = vi.fn().mockResolvedValue(undefined);
+    refresh = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
     connected = false;
     vi.spyOn(navigator, "onLine", "get").mockImplementation(() => connected);
   });
 
   afterEach(() => { vi.restoreAllMocks(); });
 
-  it("retains offline additions through reload, partitions by workspace, and reconciles on reconnect", async () => {
+  it("[REQ:SYS-006] retains offline additions through reload, partitions by workspace, and reconciles on reconnect", async () => {
     const { result, unmount } = renderHook(() => useManualShoppingOutbox("one", false, true, refresh));
     act(() => { expect(result.current.add(item)).toBe(true); });
     expect(result.current.entries).toMatchObject([{ item, status: "queued" }]);

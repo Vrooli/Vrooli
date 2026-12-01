@@ -48,7 +48,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: pressing Next without Mark step done advances the view and leaves completion unchanged (AT-026)."
+          "notes": "Tagged test confirms step navigation does not mark completion. It does not establish matching state across desktop rail and phone step-list sheet.",
+          "ref": "ui/src/features/recipe/CookSessionPage.test.tsx"
         },
         {
           "type": "test",
@@ -76,7 +77,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: +1 min adds to the deadline while running and to the remainder while paused; reload reconstructs the displayed time (AT-027)."
+          "notes": "Tagged TestCookingTimerRetainsOriginalDurationAcrossExtensionAndReset verifies API timer duration across extension and reset. Separate tagged UI cases cover running/paused +1 minute behavior and restoration after reload; offline, cross-tab, and wall-clock coordination remain uncovered.",
+          "ref": "api/handlers/cooking/connect_handler_test.go"
         },
         {
           "type": "test",
@@ -141,7 +143,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: an elapsed timer leaves the step incomplete and emits one live-region announcement (R13.3, R07)."
+          "notes": "Tagged test confirms each expired timer is announced once without saving or completing cooking. It does not cover all timer expiry paths.",
+          "ref": "ui/src/features/recipe/CookSessionPage.test.tsx"
         }
       ]
     },

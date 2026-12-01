@@ -56,10 +56,10 @@ the v2.0 redesign (decision D-025).
    the owner-selected contract/specification takes precedence, then reconciled PRD targets and requirement obligations.
 2. `requirements/index.json` imports every module. Auto-sync is **off**
    (`auto_sync_enabled: false` in the index and every module, decision
-   D-037) because Test Genie currently promotes validations that have no
-   `ref` from a phase-level pass. When **every** validation in a module points at a
-   `[REQ:<ID>]`-tagged test or an attested manual record, set its
-   `auto_sync_enabled` back to `true` in the same change so status is
+   D-037) because Test Genie can promote validations that have no `ref` from a phase-level
+   pass. Auto-sync is enabled only for fully referenced modules 14–17; all
+   other modules remain disabled. Enable a module only when every validation
+   points to a `[REQ:<ID>]`-tagged test or attested manual record, so status is
    earned rather than asserted.
 3. `validation` entries name the layer that will prove a requirement —
    unit, integration, business, or performance — and the fixture or
@@ -75,6 +75,7 @@ the v2.0 redesign (decision D-025).
   request as unauthenticated, the database has never held a row, and no
   test carries a `[REQ:<ID>]` tag. Every requirement is `planned` until
   tagged tests sync. See `docs/internal/REDESIGN_PLAN.md` §3.
+- **Current traceability (2026-12-01):** an exact ref/tag source scan matched 86 of 276 validation entries across 24 of 29 modules; four modules are fully referenced. The remaining 190 entries need matching tagged tests or attested manual evidence. Auto-sync is enabled only for fully referenced modules 14–17; all other modules remain off.
 - The product specification (`docs/reference/product-specification.md`)
   is the source of substance: redesign sections R01–R30 and the retained
   domain specification in Appendix A. Descriptions cite fixtures

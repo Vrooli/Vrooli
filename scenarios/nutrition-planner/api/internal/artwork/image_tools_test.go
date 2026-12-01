@@ -29,6 +29,15 @@ import (
 	"nutrition-planner/internal/workspace"
 )
 
+func TestValidateImageDimensions(t *testing.T) {
+	for _, dimensions := range [][2]int{{0, 0}, {1, 1}, {maxArtworkDimension, maxArtworkDimension}} {
+		require.NoError(t, validateImageDimensions(dimensions[0], dimensions[1]))
+	}
+	for _, dimensions := range [][2]int{{-1, 1}, {1, -1}, {0, 1}, {1, 0}, {maxArtworkDimension + 1, 1}, {1, maxArtworkDimension + 1}} {
+		require.Error(t, validateImageDimensions(dimensions[0], dimensions[1]))
+	}
+}
+
 type imageToolsFixture struct {
 	ai.UnimplementedAIServiceHandler
 	jobs.UnimplementedJobsServiceHandler

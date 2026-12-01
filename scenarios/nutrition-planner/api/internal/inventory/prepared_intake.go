@@ -122,7 +122,10 @@ func (r PreparedIntakes) Record(ctx context.Context, workspaceID string, input P
 			Amount: input.Quantity, CreatedAt: time.Now().UTC(),
 			Intake: &PreparedIntake{Date: input.Meal.Date, SlotName: input.Meal.Slot, RecipeRevision: batch.RecipeRevision, MeasuredYield: batch.Yield}}
 		if batch.Cost != nil {
-			summary := batch.Cost.Summary(input.Quantity, batch.Yield)
+			summary, err := batch.Cost.Summary(input.Quantity, batch.Yield)
+			if err != nil {
+				return err
+			}
 			receipt.Intake.Cost = &summary
 		}
 		available, _ := decimalx.Sub(batch.Available, input.Quantity)
@@ -279,7 +282,10 @@ func (r *sqliteRepository) preparedIntake(ctx context.Context, workspaceID strin
 		if err := json.Unmarshal([]byte(snapshot.String), &cost); err != nil {
 			return nil, err
 		}
-		summary := cost.Summary(event.Amount, item.MeasuredYield)
+		summary, err := cost.Summary(event.Amount, item.MeasuredYield)
+		if err != nil {
+			return nil, err
+		}
 		item.Cost = &summary
 	}
 	return &item, nil
@@ -295,13 +301,14 @@ func (r PreparedIntakes) List(ctx context.Context, workspaceID, from, to string)
 	for rows.Next() {
 		var id string
 		if err := rows.Scan(&id); err != nil {
-			rows.Close()
-			return nil, err
+			return nil, errors.Join(err, rows.Close())
 		}
 		ids = append(ids, id)
 	}
-	rows.Close()
 	if err := rows.Err(); err != nil {
+		return nil, errors.Join(err, rows.Close())
+	}
+	if err := rows.Close(); err != nil {
 		return nil, err
 	}
 	events := make([]Event, 0, len(ids))

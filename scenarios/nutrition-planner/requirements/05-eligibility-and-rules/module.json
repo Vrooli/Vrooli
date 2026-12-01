@@ -26,7 +26,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: FIX-06 keeps the soy tofu bowl, chicken salad, and stove-only soup ineligible at any weight vector, while the ready-to-eat lentil salad B and the interchangeably-instantiated bean bowl remain eligible (ACT-020)."
+          "notes": "FIX-06 fixture asserts hard food-group and appliance exclusions remain ineligible, unresolved soy evidence remains NeedsInformation, and ready-to-eat/interchangeable candidates remain eligible. It does not cover every cross-surface integration path.",
+          "ref": "api/internal/eligibility/fixtures_test.go::TestFIX06RulesBeatPreferencesAcrossCandidates"
         }
       ]
     },
@@ -48,7 +49,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: the FIX-06 lentil salad A with unresolved soy status is not automatically recommended, and an empty allergen list does not pass an active exclusion (ACT-004)."
+          "notes": "Checks missing and unrecognized allergen evidence remains NeedsInformation, while declared absence is decisive; it does not exercise the named FIX-06 candidate fixture.",
+          "ref": "api/internal/eligibility/evaluate_test.go::TestMissingEvidenceIsNotAbsence"
         }
       ]
     },

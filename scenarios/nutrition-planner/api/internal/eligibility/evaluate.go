@@ -2,7 +2,7 @@ package eligibility
 
 import "slices"
 
-const EvaluatorVersion = "eligibility-v2-methods"
+const EvaluatorVersion = "eligibility-v3-canonical-equipment"
 
 const (
 	PreparationCooking    = "cooking"
@@ -101,7 +101,7 @@ func assessMethod(profile Profile, method Method) MethodDecision {
 				add("method_requirement_invalid", category, "recipe.methods."+method.ID+"."+category, "method requirements must use explicit non-empty IDs", NeedsInformation)
 				continue
 			}
-			if !slices.Contains(selected, required) {
+			if !slices.ContainsFunc(selected, func(value string) bool { return sameEquipmentID(value, required) }) {
 				add("method_requirement_unavailable", required, selectionPath, "this method requires a kitchen capability that is not selected", Ineligible)
 			}
 		}
@@ -111,6 +111,21 @@ func assessMethod(profile Profile, method Method) MethodDecision {
 	check(method.RequiredTools, profile.Tools, "tool", "profile.tools")
 	check(method.RequiredDeviceFunctions, profile.DeviceFunctions, "device function", "profile.kitchen_devices.capabilities")
 	return out
+}
+
+func sameEquipmentID(left, right string) bool {
+	return canonicalEquipmentID(left) == canonicalEquipmentID(right)
+}
+
+func canonicalEquipmentID(id string) string {
+	switch id {
+	case "stock_pot":
+		return "stockpot"
+	case "sheet_pan":
+		return "baking_sheet"
+	default:
+		return id
+	}
 }
 
 func combine(current, next Status) Status {

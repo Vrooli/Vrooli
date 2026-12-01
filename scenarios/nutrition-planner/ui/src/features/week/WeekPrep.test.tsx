@@ -4,6 +4,7 @@ import type { PlanDraft } from "../../api/planning";
 import { strings } from "../../consts/strings";
 import { i18n, setLocale } from "../../i18n";
 import { renderWithProviders } from "../../test-utils";
+import { requireValue } from "../../test-utils/assertions";
 import { WeekPrep } from "./WeekPrep";
 
 const copy = strings.weekPrep;
@@ -71,6 +72,9 @@ it("keeps untimed and intentionally open slots in chronological order without tr
   expect(workload).toHaveAttribute("tabindex", "-1");
   const groceries = screen.getByRole("link", { name: i18n.t(copy.groceryQuantities) });
   expect(new URL(groceries.getAttribute("href") ?? "", "http://localhost").searchParams.get("workspace")).toBe("test-scope");
+  const costSummary = screen.getByRole("region", { name: i18n.t(copy.checkoutAndPortionCost) });
+  expect(costSummary.tagName).toBe("SECTION");
+  expect(within(costSummary).getByRole("link", { name: i18n.t(copy.groceryQuantities) })).toBe(groceries);
 });
 
 it.each([
@@ -79,7 +83,7 @@ it.each([
   { locale: "ja", elapsed: 1344, formatted: "22時間24分" },
 ] as const)("formats $elapsed elapsed minutes in $locale while preserving the hands-on comparison", async ({ locale, elapsed, formatted }) => {
   await setLocale(locale);
-  const prep = draft.prep!;
+  const prep = requireValue(draft.prep, "draft prep workload");
   const withElapsed = {
     ...draft, prep: { ...prep, elapsedMinutes: elapsed, days: prep.days.map((day) => ({ ...day, elapsedMinutes: elapsed })) },
   };

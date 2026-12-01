@@ -199,21 +199,21 @@
           "type": "test",
           "phase": "integration",
           "status": "planned",
-          "notes": "Planned: adding an allergy that conflicts with a locked future meal previews the conflict and leaves history unchanged (ACT-007, R26)."
+          "notes": "Planned: adding an allergy that conflicts with a locked future meal previews the conflict and leaves history unchanged (ACT-007, R26). No matching test is currently linked."
         },
         {
           "type": "test",
           "phase": "unit",
           "status": "planned",
           "ref": "api/handlers/planning/household_servings_test.go",
-          "notes": "Setting two household servings increases cooking and shopping demand while preserving one-person portions, nutrition targets and Planned, Recorded, and Expected coverage (R15.3, R23)."
+          "notes": "Existing tagged API test verifies household serving demand increases cooking/shopping quantities while preserving per-person portions and nutrition targets. It does not prove grouped preference UX or conflict review."
         },
         {
           "type": "test",
           "phase": "unit",
           "status": "implemented",
           "ref": "ui/src/features/kitchen/KitchenPreferences.test.tsx",
-          "notes": "Exercises distinct temporary and baseline settings, one-meal and date scopes, zero weights, an explicit clear, and links to an affected draft review."
+          "notes": "Tagged UI tests keep a proposed group rule pending when plan review fails or is canceled, and require explicit neutral save/restore for preference edits. They do not prove cross-surface grouping or the locked-future-meal conflict preview."
         }
       ]
     }

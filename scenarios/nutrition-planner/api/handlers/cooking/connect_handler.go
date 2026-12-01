@@ -292,7 +292,8 @@ func (h *connectHandler) SaveSession(ctx context.Context, req *connect.Request[v
 }
 
 func toProto(s internal.Session) *v1.CookingSession {
-	out := &v1.CookingSession{Id: s.ID, WorkspaceId: s.WorkspaceID, RecipeId: s.RecipeID, RecipeRevision: s.RecipeRevision, MethodId: s.MethodID, Scale: s.Scale, CurrentStepIndex: int32(s.CurrentStepIndex), CompletedSteps: s.CompletedSteps, Status: s.Status, ActualYield: s.ActualYield, YieldUnit: s.YieldUnit, Version: s.Version, StartedAt: s.StartedAt.UTC().Format(time.RFC3339Nano), UpdatedAt: s.UpdatedAt.UTC().Format(time.RFC3339Nano)}
+	out := &v1.CookingSession{Id: s.ID, WorkspaceId: s.WorkspaceID, RecipeId: s.RecipeID, RecipeRevision: s.RecipeRevision, MethodId: s.MethodID, Scale: s.Scale, CurrentStepIndex: int32(s.CurrentStepIndex), // #nosec G115 -- scanSession rejects persisted indexes outside 0..MaxInt32.
+		CompletedSteps: s.CompletedSteps, Status: s.Status, ActualYield: s.ActualYield, YieldUnit: s.YieldUnit, Version: s.Version, StartedAt: s.StartedAt.UTC().Format(time.RFC3339Nano), UpdatedAt: s.UpdatedAt.UTC().Format(time.RFC3339Nano)}
 	if !s.FinishedAt.IsZero() {
 		out.FinishedAt = s.FinishedAt.UTC().Format(time.RFC3339Nano)
 	}

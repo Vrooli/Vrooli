@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 
 	"github.com/vrooli/api-core/database"
 )
@@ -30,7 +31,13 @@ func scanJob(row interface{ Scan(...any) error }) (Job, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return Job{}, ErrNotFound
 	}
-	return j, err
+	if err != nil {
+		return Job{}, err
+	}
+	if err := validateImageDimensions(j.Width, j.Height); err != nil {
+		return Job{}, fmt.Errorf("invalid persisted artwork dimensions: %w", err)
+	}
+	return j, nil
 }
 
 func (s *SQLite) permission(ctx context.Context, ws string) (bool, error) {

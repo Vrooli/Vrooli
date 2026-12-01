@@ -76,6 +76,7 @@ func TestManualAndRecurringDraftsUseDurablePriorityWeights(t *testing.T) {
 	require.Contains(t, recurring.InputReferences, "profile:1")
 }
 
+// [REQ:PLAN-006]
 func TestTemporaryPriorityScopesUsePrepAndPortionEvidence(t *testing.T) {
 	ctx := t.Context()
 	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "priority-scopes.db"))

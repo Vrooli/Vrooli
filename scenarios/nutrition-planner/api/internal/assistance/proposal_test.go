@@ -12,6 +12,7 @@ func TestProposalValidationRejectsModelAuthorityFields(t *testing.T) {
 	}
 }
 
+// [REQ:AI-002]
 func TestProposalApplyRequiresReviewAndCurrentDraftRevision(t *testing.T) {
 	proposal := Proposal{SchemaVersion: 1, BaseDraftRevision: 4, Changes: []Change{{Field: "name", Value: "Soup"}}}
 	if _, err := Apply(proposal, 3); !errors.Is(err, ErrStaleDraft) {
@@ -23,6 +24,7 @@ func TestProposalApplyRequiresReviewAndCurrentDraftRevision(t *testing.T) {
 	}
 }
 
+// [REQ:AI-001]
 func TestMalformedProposalNeverProducesPartialChanges(t *testing.T) {
 	proposal := Proposal{SchemaVersion: 1, BaseDraftRevision: 1, Changes: []Change{{Field: "name", Value: "Soup"}, {Field: "targets", Value: "80g"}}}
 	if changes, err := Apply(proposal, 1); err == nil || changes != nil {

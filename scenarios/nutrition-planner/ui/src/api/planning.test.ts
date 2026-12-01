@@ -7,7 +7,7 @@ import {
   generatePlan, getPlan, getPreparedCoverage, getShoppingPreview, previewMealMove, previewMealPortions,
   previewPlanUndo, previewPreparedRepair, previewShoppingPurchaseCorrection, previewSwap, recordFeedback,
   recoverShoppingPurchase, setManualShoppingItemRemoved, setShoppingAisles, setShoppingChecked,
-  setShoppingHaveThis, setShoppingPickup, undoFeedback, undoPlanSwap, type PlanOccurrence,
+  setShoppingHaveThis, setShoppingPickup, undoFeedback, undoPlanSwap, type MealMoveChoice, type PlanOccurrence,
 } from "./planning";
 
 vi.mock("./offlineReads", async (importOriginal) => {
@@ -43,8 +43,12 @@ async function sent(request: Mock<typeof fetch>) {
   return Promise.all(request.mock.calls.map(async ([url, init]) => [
     new URL(url instanceof Request ? url.url : url).pathname,
     init?.method,
-    await new Response(init?.body).json() as unknown,
+    await readRequestBody(init),
   ]));
+}
+
+async function readRequestBody(init: RequestInit | undefined): Promise<unknown> {
+  return new Response(init?.body).json();
 }
 
 function post(method: string, body: object) {
@@ -251,9 +255,11 @@ describe("meal and batch reviews", () => {
     })]);
   });
 
-  it.each([
+  const moveChoices: [MealMoveChoice, string][] = [
     ["move", "MEAL_MOVE_ACTION_MOVE"], ["swap", "MEAL_MOVE_ACTION_SWAP"], ["replace", "MEAL_MOVE_ACTION_REPLACE"],
-  ] as const)("maps the %s choice to its wire enum and normalizes a legacy shopping projection", async (action, wire) => {
+  ];
+
+  it.each(moveChoices)("maps the %s choice to its wire enum and normalizes a legacy shopping projection", async (action, wire) => {
     const request = replies({ revision: revision.toString(), previewJson: JSON.stringify({
       draft: { ...wireDraft, inputReferences: null }, changed: [dinner, lunch], shoppingChanges: null,
     }) });

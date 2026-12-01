@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"sync"
 	"time"
 
@@ -29,12 +30,13 @@ type ImageReader interface {
 }
 
 type ImportService struct {
-	repo    ImportRepository
-	fetcher importFetcher
-	ocr     ImageReader
-	clock   schedule.Clock
-	mu      sync.Mutex
-	active  map[importRunKey]context.CancelFunc
+	repo      ImportRepository
+	fetcher   importFetcher
+	ocr       ImageReader
+	extractor Extractor
+	clock     schedule.Clock
+	mu        sync.Mutex
+	active    map[importRunKey]context.CancelFunc
 }
 
 type importRunKey struct {
@@ -43,8 +45,8 @@ type importRunKey struct {
 	testMode bool
 }
 
-func NewImportService(repo ImportRepository, fetcher importFetcher, ocr ImageReader, clock schedule.Clock) *ImportService {
-	return &ImportService{repo: repo, fetcher: fetcher, ocr: ocr, clock: clock, active: make(map[importRunKey]context.CancelFunc)}
+func NewImportService(repo ImportRepository, fetcher importFetcher, ocr ImageReader, clock schedule.Clock, extractor Extractor) *ImportService {
+	return &ImportService{repo: repo, fetcher: fetcher, ocr: ocr, extractor: extractor, clock: clock, active: make(map[importRunKey]context.CancelFunc)}
 }
 
 func (s *ImportService) Stage(ctx context.Context, workspaceID string, source ImportSource) (ImportJob, error) {
@@ -71,6 +73,9 @@ func (s *ImportService) Run(ctx context.Context, workspaceID, id string, expecte
 	current, err := s.Get(ctx, workspaceID, id)
 	if err != nil || current.Attempts != expectedAttempts || !runnable(current.State) {
 		return current, err
+	}
+	if current.Attempts == math.MaxInt32 {
+		return current, ErrImportAttemptsOutOfRange
 	}
 
 	timeout := maxImportTime
@@ -162,6 +167,11 @@ func (s *ImportService) prepare(ctx context.Context, source ImportSource) (Impor
 	if source.Kind != "url" {
 		result := parseTextRecipe(source.Text)
 		result.SourceDigest = sourceDigest(source.Text)
+		if (source.Kind == "notes" || source.Kind == "attachment") && s.extractor != nil {
+			if proposal, err := s.extractor.Extract(ctx, source.Text); err == nil {
+				result = mergeAssistedProposal(result, proposal)
+			}
+		}
 		return result, ""
 	}
 	fetched, err := s.fetcher.Fetch(ctx, source.Name)
@@ -180,6 +190,25 @@ func (s *ImportService) prepare(ctx context.Context, source ImportSource) (Impor
 	result, code := parseFetchedRecipe(fetched.MediaType, fetched.Body)
 	result.FinalURL, result.ObservedAt = fetched.FinalURL, fetched.FetchedAt.UTC().Format(time.RFC3339)
 	return result, code
+}
+
+func mergeAssistedProposal(result ImportedRecipe, proposal MealProposal) ImportedRecipe {
+	if proposal.Name != "" {
+		result.Proposal.Name = proposal.Name
+	}
+	if len(proposal.Ingredients) != 0 {
+		result.Proposal.Ingredients = append([]string(nil), proposal.Ingredients...)
+	}
+	seen := make(map[string]bool, len(result.Proposal.Questions)+len(proposal.Questions))
+	questions := make([]string, 0, len(result.Proposal.Questions)+len(proposal.Questions))
+	for _, question := range append(proposal.Questions, result.Proposal.Questions...) {
+		if question != "" && !seen[question] {
+			seen[question] = true
+			questions = append(questions, question)
+		}
+	}
+	result.Proposal.Questions = questions
+	return result
 }
 
 func sourceDigest(text string) string {

@@ -29,6 +29,7 @@ import (
 	"nutrition-planner/internal/workspace"
 )
 
+// [REQ:WS-007]
 func TestSetupReviewUsesSavedPinsAndLeavesPlanAndIntakeUntouched(t *testing.T) {
 	db := databasetest.NewSQLite(t)
 	for _, schema := range []string{workspace.Schema(), profile.Schema(), planning.Schema(), recipe.Schema(), nutrition.Schema()} {

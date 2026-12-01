@@ -138,6 +138,16 @@
         "startup_policy": "ignore",
         "purpose": "Opt-in local artwork generation",
         "degraded_behavior": "Keep curated meal artwork and the deterministic planning loop available."
+      },
+      "ai-gateway": {
+        "degraded_behavior": "Disable assisted extraction with an honest capability state; manual meal entry and deterministic planning remain available.",
+        "description": "Optional local inference for assisted meal capture.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "The API constructs an ai-gateway Connect client only when configured; otherwise assisted extraction is unavailable while manual meal entry and the core planning loop remain usable.",
+        "startup_policy": "ignore",
+        "type": "scenario"
       }
     },
     "resources": {}
@@ -155,7 +165,11 @@
           "max_bytes": "2GiB",
           "rationale": "Durable workspace, recipe, profile, plan, catalog, feedback, and shopping state."
         },
-        "rationale": "Primary scenario SQLite database."
+        "rationale": "Primary scenario SQLite database.",
+        "sqlite_maintenance": {
+          "mode": "reuse",
+          "rationale": "Retain durable user state without scheduled row pruning, so reusable free pages serve future edits while the main file stays within its declared byte budget."
+        }
       },
       "nutrition-planner-db-wal": {
         "rung": "owned",

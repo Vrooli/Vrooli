@@ -23,6 +23,9 @@ func NewSQLiteRepository(db database.SQLExecutor, clock schedule.Clock) Reposito
 }
 
 func (r *sqliteRepository) Create(ctx context.Context, job Job) (Job, error) {
+	if err := validateCounts(job); err != nil {
+		return Job{}, err
+	}
 	if job.ID == "" {
 		job.ID = uuid.NewString()
 	}
@@ -96,6 +99,9 @@ func (r *sqliteRepository) Transition(ctx context.Context, in TransitionInput) (
 	if in.Attempts > 0 {
 		next.Attempts = in.Attempts
 	}
+	if err := validateCounts(next); err != nil {
+		return Job{}, err
+	}
 	next.Provider = in.Provider
 	next.ResultReference = in.ResultReference
 	next.ErrorCode = in.ErrorCode
@@ -123,6 +129,9 @@ func scan(s interface{ Scan(...any) error }) (Job, error) {
 	job.State = State(state)
 	if err := json.Unmarshal([]byte(revisions), &job.InputRevisions); err != nil {
 		return Job{}, err
+	}
+	if err := validateCounts(job); err != nil {
+		return Job{}, fmt.Errorf("invalid persisted job counts: %w", err)
 	}
 	return job, nil
 }

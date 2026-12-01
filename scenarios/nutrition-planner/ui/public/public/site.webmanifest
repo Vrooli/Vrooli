@@ -1,5 +1,5 @@
 {
-  "background_color": "#ffffff",
+  "background_color": "#f7f4ee",
   "description": "Plan meals, recipes, and nutrition from food on hand — track calories and macros toward dietary goals and generate grocery lists.",
   "display": "standalone",
   "icons": [
@@ -28,9 +28,9 @@
       "type": "image/png"
     }
   ],
-  "name": "Nutrition Planner",
+  "name": "Nooch",
   "scope": "../",
-  "short_name": "nutrition-planner",
+  "short_name": "Nooch",
   "start_url": "../",
-  "theme_color": "#ffffff"
+  "theme_color": "#f7f4ee"
 }

@@ -12,6 +12,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
+// [REQ:FDB-003]
 func TestPreferenceResetAndRetriesSurviveRepositoryReopen(t *testing.T) {
 	ctx := t.Context()
 	clock := schedule.NewFake(time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC))
@@ -81,6 +82,7 @@ func TestPreferenceResetAndRetriesSurviveRepositoryReopen(t *testing.T) {
 	require.Equal(t, RecipePreference{}, read("home").Recipes["soup"])
 }
 
+// [REQ:FDB-002]
 func TestPreferenceSignalsRequireMatchingContext(t *testing.T) {
 	reason := PreferenceSignal{
 		WorkspaceID: "home", EventKey: "recorded-swap", RecipeID: "soup", Source: "swap",

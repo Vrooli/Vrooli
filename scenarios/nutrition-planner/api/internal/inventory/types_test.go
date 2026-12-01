@@ -15,6 +15,7 @@ func invDecimal(t *testing.T, value string) decimalx.Decimal {
 	return d
 }
 
+// [REQ:GROC-004] Preparation consumes raw stock once; later portions consume the batch.
 func TestPreparationConsumesRawOnceAndPortionsConsumeBatch(t *testing.T) {
 	state := NewState()
 	var err error
@@ -38,6 +39,7 @@ func TestPreparationConsumesRawOnceAndPortionsConsumeBatch(t *testing.T) {
 	}
 }
 
+// [REQ:GROC-003] Event replay is idempotent and changed payload reuse conflicts.
 func TestInventoryRetryIsIdempotentAndPayloadReuseConflicts(t *testing.T) {
 	state := NewState()
 	event := Event{ID: "purchase-1", Kind: Purchase, ItemID: "rice", Amount: invDecimal(t, "500"), Unit: "g"}

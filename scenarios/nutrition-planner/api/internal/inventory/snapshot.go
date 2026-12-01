@@ -159,8 +159,15 @@ func ValidateSnapshotReceipt(receipt ReceiptProposal) error {
 // ReplaceSnapshot imports the original durable records inside the restore
 // transaction. Inventory IDs are scoped by the destination workspace.
 func ReplaceSnapshot(ctx context.Context, tx *sql.Tx, workspaceID string, snapshot Snapshot) error {
-	for _, table := range []string{"inventory_preparation_costs", "inventory_receipt_proposals", "inventory_batch_preparations", "inventory_prepared_intakes", "inventory_events", "inventory_batches"} {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE workspace_id=?`, workspaceID); err != nil {
+	for _, statement := range []string{
+		`DELETE FROM inventory_preparation_costs WHERE workspace_id=?`,
+		`DELETE FROM inventory_receipt_proposals WHERE workspace_id=?`,
+		`DELETE FROM inventory_batch_preparations WHERE workspace_id=?`,
+		`DELETE FROM inventory_prepared_intakes WHERE workspace_id=?`,
+		`DELETE FROM inventory_events WHERE workspace_id=?`,
+		`DELETE FROM inventory_batches WHERE workspace_id=?`,
+	} {
+		if _, err := tx.ExecContext(ctx, statement, workspaceID); err != nil {
 			return err
 		}
 	}

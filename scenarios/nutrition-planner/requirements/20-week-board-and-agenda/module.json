@@ -27,7 +27,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: the data model accepts slot sets other than three rows and a week starting on Sunday; unknown durations render as Time not set (R09.1)."
+          "notes": "Tagged test confirms multiple saved slots for one date remain visible. It does not prove arbitrary slot configuration, local-date/DST behavior, or unknown-duration rendering.",
+          "ref": "ui/src/features/week/WeekPage.test.tsx"
         },
         {
           "type": "test",
@@ -56,7 +57,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: the layout switches to the agenda below the minimum day width and never renders a seven-column grid on a phone (R06.1, R09.6)."
+          "notes": "Tagged test at 390 px confirms compact screens default to the selected-day agenda. It does not verify the minimum-width breakpoint, large-text behavior, or page overflow.",
+          "ref": "ui/src/features/week/WeekPage.test.tsx"
         },
         {
           "type": "test",
@@ -84,8 +86,9 @@
         {
           "type": "test",
           "phase": "unit",
-          "status": "planned",
-          "notes": "Planned: switching views keeps the date range and occurrence ids; Expected never double-counts planned and recorded intake (AT-013); a missing upper-bound contribution yields an unknown assessment (AT-014)."
+          "status": "implemented",
+          "ref": "ui/src/features/week/WeekPage.test.tsx",
+          "notes": "The tagged regression follows one persisted revision through Meals, Nutrition, and Time & cost, preserves explicit sodium unknowns and intake state, and keeps batch workload plus portion, checkout, actual-spend, and request-revision evidence distinct. Other expected-scope and upper-bound behavior remains evidenced separately."
         },
         {
           "type": "test",
@@ -114,7 +117,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: every drag has a Move to and Copy to menu path reachable by keyboard (R07, R09.2)."
+          "notes": "Tagged tests require an explicit reviewed choice and cover keyboard review/cancel behavior. They do not prove the full board drag menu or occupied-slot integration flow.",
+          "ref": "ui/src/features/week/MealMoveDialog.test.tsx"
         },
         {
           "type": "test",
@@ -193,7 +197,8 @@
           "type": "test",
           "phase": "integration",
           "status": "planned",
-          "notes": "Planned: a replan with locks and open or social slots preserves the locks and leaves open slots honestly unknown (AT-010, ACT-019)."
+          "notes": "Tagged integration test rejects a plan that omits a locked occurrence and allows its explicit unlock. It does not prove that replan preserves open/social slots or their unknown state.",
+          "ref": "api/handlers/planning/connect_handler_test.go"
         }
       ]
     },

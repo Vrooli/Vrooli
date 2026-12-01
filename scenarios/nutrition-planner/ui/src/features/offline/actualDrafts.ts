@@ -74,6 +74,27 @@ function isPortionState(value: unknown): value is PortionState {
     && typeof value.remainingQuantity === "string" && Boolean(normalizeQuantity(value.remainingQuantity));
 }
 
+function isInventoryAmountMode(value: unknown): value is InventoryAmountMode {
+  return value === "exact" || value === "estimated" || value === "qualitative" || value === "out" || value === "unknown";
+}
+
+function isStockDraft(value: Record<string, unknown>): value is StockDraft {
+  return value.kind === "stock" && hasTextFields(value, ["id", "workspaceId", "lotId", "baseEventId", "itemId", "amount", "expression", "bestBeforeDate", "unit", "storage"])
+    && typeof value.useSoon === "boolean" && isInventoryAmountMode(value.amountMode)
+    && Array.isArray(value.matchingEventIds) && value.matchingEventIds.every((id) => typeof id === "string")
+    && (value.receiptUnconfirmed === undefined || typeof value.receiptUnconfirmed === "boolean");
+}
+
+function isPortionDraft(value: Record<string, unknown>): value is PortionDraft {
+  return value.kind === "portion" && hasTextFields(value, ["id", "workspaceId", "date", "slotName", "recipeName", "plannedQuantity", "planRevision"])
+    && /^\d{4}-\d{2}-\d{2}$/.test(String(value.date))
+    && /^[1-9]\d*$/.test(String(value.planRevision))
+    && typeof value.undo === "boolean"
+    && (value.previous === null ? !value.undo : isPortionState(value.previous))
+    && (value.receiptUnconfirmed === undefined || typeof value.receiptUnconfirmed === "boolean")
+    && isPortionState(value);
+}
+
 function parseDraft(raw: string | null, key: string): ActualDraft | undefined {
   if (!raw || raw.length > MAX_DRAFT_SIZE) return;
   try {
@@ -82,17 +103,9 @@ function parseDraft(raw: string | null, key: string): ActualDraft | undefined {
       || (value.kind !== "stock" && value.kind !== "portion") || prefix(value.workspaceId, value.kind) + value.id !== key
       || value.receiptUnconfirmed !== undefined && typeof value.receiptUnconfirmed !== "boolean") return;
     if (value.kind === "stock") {
-      if (hasTextFields(value, ["lotId", "baseEventId", "itemId", "amount", "expression", "bestBeforeDate", "unit", "storage"])
-        && typeof value.useSoon === "boolean"
-        && ["exact", "estimated", "qualitative", "out", "unknown"].includes(String(value.amountMode))
-        && Array.isArray(value.matchingEventIds) && value.matchingEventIds.every((id) => typeof id === "string")) {
-        return value as StockDraft;
-      }
-    } else if (hasTextFields(value, ["slotName", "recipeName", "plannedQuantity"])
-      && typeof value.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.date)
-      && typeof value.planRevision === "string" && /^[1-9]\d*$/.test(value.planRevision)
-      && typeof value.undo === "boolean" && (value.previous === null ? !value.undo : isPortionState(value.previous)) && isPortionState(value)) {
-      return value as unknown as PortionDraft;
+      if (isStockDraft(value)) return value;
+    } else if (isPortionDraft(value)) {
+      return value;
     }
   } catch { /* Ignore malformed drafts left by invalid or interrupted browser storage. */ }
 }
@@ -201,6 +214,9 @@ export function isPending(draft: ActualDraft) {
 
 export function withDraftLock(draft: ActualDraft, action: () => Promise<void>) {
   // Older browsers and insecure origins may omit Web Locks.
-  const locks = navigator.locks as LockManager | undefined;
-  return locks ? locks.request(draftKey(draft), action) : action();
+  const locks: unknown = Reflect.get(navigator, "locks");
+  const request = isObject(locks) ? Reflect.get(locks, "request") : undefined;
+  return typeof request === "function"
+    ? Promise.resolve(Reflect.apply(request, locks, [draftKey(draft), action])).then(() => undefined)
+    : action();
 }

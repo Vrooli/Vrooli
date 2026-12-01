@@ -75,6 +75,7 @@ func stripComments(s string) string {
 	return b.String()
 }
 
+// [REQ:SYS-005]
 func TestInitializeDatabaseUpgradesPopulatedPredecessorAndReopensIdempotently(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "predecessor.sqlite")

@@ -114,6 +114,7 @@ func TestShoppingPickupMountedQuantityAndAtomicClaim(t *testing.T) {
 	require.Equal(t, second.Id, original.GetLines()[0].GetPickupId())
 }
 
+// [REQ:SYS-006]
 func TestOfflineShoppingReplayFencesPlanAndOnlyStagesOnePickup(t *testing.T) {
 	f := newPickupFixture(t)
 	revision := f.preview("").Revision

@@ -28,6 +28,7 @@ func TestAggregateScalesExactAndPreservesUnknown(t *testing.T) {
 	}
 }
 
+// [REQ:NUT-004]
 func TestEvaluateUnknownRules(t *testing.T) {
 	partial := Result{NutrientID: "energy", Known: d(t, "400"), Complete: false}
 	if got := Evaluate(partial, Target{NutrientID: "energy", Lower: d(t, "300"), Upper: d(t, "600")}); got.Status != Unknown {
@@ -71,6 +72,7 @@ func TestAggregateScopeDistinguishesMissingEvidenceFromMeasuredZero(t *testing.T
 	}
 }
 
+// [REQ:NUT-003]
 func TestEvaluateCompleteRange(t *testing.T) {
 	result := Result{NutrientID: "protein", Known: d(t, "41.5"), Complete: true}
 	got := Evaluate(result, Target{NutrientID: "protein", Lower: d(t, "40"), Upper: d(t, "50")})

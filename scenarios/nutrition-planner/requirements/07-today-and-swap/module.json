@@ -32,9 +32,9 @@
         {
           "type": "test",
           "phase": "unit",
-          "ref": "ui/src/features/today/TodayPage.test.tsx",
+          "ref": "ui/src/features/today/TodayPage.test.tsx::[REQ:TODAY-001] renders the persisted day while the week is pending and retries only the failed week",
           "status": "planned",
-          "notes": "Exercise independent day and week requests, retry without generating a plan, and suppression of the empty state when the saved day could not be read (ACT-022)."
+          "notes": "Exercises independent day/week reads, week retry without plan generation, and persisted-day rendering."
         },
         {
           "type": "test",

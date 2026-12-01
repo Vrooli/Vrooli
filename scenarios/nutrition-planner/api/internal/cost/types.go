@@ -66,8 +66,8 @@ func ValidateObservation(v Observation) error {
 	if v.PackageAmount.IsUnknown() || v.PackageAmount.IsZero() || v.PackageUnit == "" {
 		return ErrInvalid{"package", "known non-zero amount and unit are required"}
 	}
-	if !v.Price.Known || v.Price.Currency == "" {
-		return ErrInvalid{"price", "known price and currency are required"}
+	if !v.Price.Known || v.Price.Currency == "" || v.Price.Exponent < 0 || v.Price.Exponent > 9 {
+		return ErrInvalid{"price", "known price and valid currency metadata are required"}
 	}
 	if v.ObservedAt.IsZero() {
 		return ErrInvalid{"observed_at", "is required"}

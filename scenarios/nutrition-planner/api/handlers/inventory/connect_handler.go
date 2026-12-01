@@ -78,7 +78,11 @@ func (h *connectHandler) ListBatches(ctx context.Context, req *connect.Request[v
 	}
 	out := &v1.ListBatchesResponse{Batches: make([]*v1.Batch, 0, len(items))}
 	for _, item := range items {
-		out.Batches = append(out.Batches, batchProto(item))
+		converted, err := batchProto(item)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+		out.Batches = append(out.Batches, converted)
 	}
 	return connect.NewResponse(out), nil
 }
@@ -103,7 +107,11 @@ func (h *connectHandler) CorrectBatchYield(ctx context.Context, req *connect.Req
 	if err != nil {
 		return nil, connect.NewError(connect.CodeAborted, err)
 	}
-	return connect.NewResponse(&v1.BatchResponse{Batch: batchProto(batch)}), nil
+	converted, err := batchProto(batch)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&v1.BatchResponse{Batch: converted}), nil
 }
 
 func (h *connectHandler) RecordEvent(ctx context.Context, req *connect.Request[v1.RecordEventRequest]) (*connect.Response[v1.RecordEventResponse], error) {
@@ -180,7 +188,11 @@ func (h *connectHandler) PrepareBatch(ctx context.Context, req *connect.Request[
 		}
 		return nil, connect.NewError(connect.CodeAborted, err)
 	}
-	return connect.NewResponse(&v1.PrepareBatchResponse{Batch: batchProto(batch)}), nil
+	converted, err := batchProto(batch)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&v1.PrepareBatchResponse{Batch: converted}), nil
 }
 
 func (h *connectHandler) PreviewBatchPreparation(ctx context.Context, req *connect.Request[v1.PrepareBatchRequest]) (*connect.Response[v1.PreviewBatchPreparationResponse], error) {
@@ -201,7 +213,10 @@ func (h *connectHandler) PreviewBatchPreparation(ctx context.Context, req *conne
 	}
 	out := &v1.PreviewBatchPreparationResponse{ReviewToken: preview.ReviewToken, AlreadyRecorded: preview.AlreadyRecorded}
 	if preview.Cost != nil {
-		summary := preview.Cost.Summary(preview.Yield, preview.Yield)
+		summary, err := preview.Cost.Summary(preview.Yield, preview.Yield)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
 		out.PreparationCost = costProto(summary)
 	}
 	for _, row := range preview.StockChanges {
@@ -273,7 +288,11 @@ func (h *connectHandler) batchPortion(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, connect.NewError(connect.CodeAborted, err)
 	}
-	return connect.NewResponse(&v1.BatchResponse{Batch: batchProto(batch)}), nil
+	converted, err := batchProto(batch)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&v1.BatchResponse{Batch: converted}), nil
 }
 
 func (h *connectHandler) StageReceiptProposal(ctx context.Context, req *connect.Request[v1.StageReceiptProposalRequest]) (*connect.Response[v1.ReceiptProposalResponse], error) {
@@ -329,13 +348,21 @@ func (h *connectHandler) ApplyReceiptProposal(ctx context.Context, req *connect.
 	return connect.NewResponse(&v1.ReceiptProposalResponse{Proposal: receiptProposalProto(req.Msg.WorkspaceId, proposal)}), nil
 }
 
-func batchProto(batch internal.Batch) *v1.Batch {
+func batchProto(batch internal.Batch) (*v1.Batch, error) {
 	out := &v1.Batch{Id: batch.ID, RecipeId: batch.RecipeID, RecipeRevision: batch.RecipeRevision, YieldAmount: batch.Yield.String(), AvailableAmount: batch.Available.String(), Unit: batch.Unit}
 	if batch.Cost != nil {
-		out.PreparationCost = costProto(batch.Cost.Summary(batch.Yield, batch.Yield))
-		out.CostPerServing = costProto(batch.Cost.Summary(decimalx.KnownInt(1), batch.Yield))
+		preparation, err := batch.Cost.Summary(batch.Yield, batch.Yield)
+		if err != nil {
+			return nil, err
+		}
+		perServing, err := batch.Cost.Summary(decimalx.KnownInt(1), batch.Yield)
+		if err != nil {
+			return nil, err
+		}
+		out.PreparationCost = costProto(preparation)
+		out.CostPerServing = costProto(perServing)
 	}
-	return out
+	return out, nil
 }
 
 func costProto(summary internal.CostSummary) *v1.PreparationCost {

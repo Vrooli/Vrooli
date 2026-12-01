@@ -84,7 +84,7 @@ export function ExploreSelection({
       {planAction && evidence}
     </article>
     {compact
-      ? <details className="explore-collection explore-collection--compact" open={forkHref ? true : undefined}>
+      ? <details className="explore-collection explore-collection--compact" open>
         <summary>{t(starter ? strings.explore.starter.sourceHeading : strings.explore.keepInCollection)}</summary>{choices}
       </details>
       : <aside className="explore-collection" aria-label={t(starter ? strings.explore.starter.sourceHeading : strings.explore.keepInCollection)}>

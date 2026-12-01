@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllGlobals());
 it("records a swap reason and round-trips workspace preference settings over Connect", async () => {
   const workspaceId = "demo";
   const eventKey = newMealPreferenceEventKey();
-  const feedback = { workspaceId, eventKey, source: "swap", signal: "bored", recipeId: "chickpea-bowl", mealDate: "2026-11-30", slotName: "dinner" } as const;
+  const feedback: Parameters<typeof recordMealPreference>[0] = { workspaceId, eventKey, source: "swap", signal: "bored", recipeId: "chickpea-bowl", mealDate: "2026-11-30", slotName: "dinner" };
   const meal = { recipeId: "chickpea-bowl", recipeName: "Chickpea bowl", learnedSignal: "bored", cooldownUntil: "2026-12-03" };
   const request = vi.fn<typeof fetch>()
     .mockResolvedValueOnce(Response.json({}))

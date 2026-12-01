@@ -13,6 +13,7 @@ import (
 	"nutrition-planner/internal/shopping"
 )
 
+// [REQ:PORT-006]
 func TestWorkspaceStockRoundTripPreservesBatchesAndReceiptRecovery(t *testing.T) {
 	ctx := context.Background()
 	db := restoreDB(t)
@@ -239,10 +240,14 @@ func TestWorkspaceRoundTripPreservesPurchasedPreparationCost(t *testing.T) {
 	}
 	preview, err := reviews.PreviewBatchPreparation(ctx, "source", input)
 	require.NoError(t, err)
-	require.Equal(t, inventory.CostSummary{KnownAmount: "2.4 USD", Priced: 1, Total: 1}, preview.Cost.Summary(input.Yield, input.Yield))
+	summary, err := preview.Cost.Summary(input.Yield, input.Yield)
+	require.NoError(t, err)
+	require.Equal(t, inventory.CostSummary{KnownAmount: "2.4 USD", Priced: 1, Total: 1}, summary)
 	prepared, err := reviews.ConfirmBatchPreparation(ctx, "source", input, preview.ReviewToken)
 	require.NoError(t, err)
-	require.Equal(t, "0.8 USD", prepared.Cost.Summary(decimalx.KnownInt(1), prepared.Yield).KnownAmount)
+	summary, err = prepared.Cost.Summary(decimalx.KnownInt(1), prepared.Yield)
+	require.NoError(t, err)
+	require.Equal(t, "0.8 USD", summary.KnownAmount)
 
 	// A later price and batch yield correction cannot reprice the batch.
 	require.NoError(t, purchases.ConfirmPurchases(ctx, "source", "higher-cost", []shopping.PurchaseLine{
@@ -251,7 +256,9 @@ func TestWorkspaceRoundTripPreservesPurchasedPreparationCost(t *testing.T) {
 	batches := stock.(inventory.BatchRepository)
 	corrected, err := batches.CorrectBatchYield(ctx, "source", "correct", "batch", decimalx.KnownInt(4), "servings")
 	require.NoError(t, err)
-	require.Equal(t, "0.6 USD", corrected.Cost.Summary(decimalx.KnownInt(1), corrected.Yield).KnownAmount)
+	summary, err = corrected.Cost.Summary(decimalx.KnownInt(1), corrected.Yield)
+	require.NoError(t, err)
+	require.Equal(t, "0.6 USD", summary.KnownAmount)
 
 	source, err := readStockSnapshot(ctx, db, "source")
 	require.NoError(t, err)
@@ -276,8 +283,12 @@ func TestWorkspaceRoundTripPreservesPurchasedPreparationCost(t *testing.T) {
 	require.Len(t, copied.Batches, 1)
 	cost := copied.Batches[0].Cost
 	require.Equal(t, source.Batches[0].Cost, cost)
-	require.Equal(t, "2.4 USD", cost.Summary(copied.Batches[0].Yield, copied.Batches[0].Yield).KnownAmount)
-	require.Equal(t, "0.6 USD", cost.Summary(decimalx.KnownInt(1), copied.Batches[0].Yield).KnownAmount)
+	summary, err = cost.Summary(copied.Batches[0].Yield, copied.Batches[0].Yield)
+	require.NoError(t, err)
+	require.Equal(t, "2.4 USD", summary.KnownAmount)
+	summary, err = cost.Summary(decimalx.KnownInt(1), copied.Batches[0].Yield)
+	require.NoError(t, err)
+	require.Equal(t, "0.6 USD", summary.KnownAmount)
 	copied.Batches[0].Cost.Raw[0].Lots[0].Used = decimalx.KnownInt(1)
 	require.ErrorContains(t, validateStockLinks(*copied), "invalid cost coverage")
 }

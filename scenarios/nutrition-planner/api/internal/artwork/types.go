@@ -23,6 +23,8 @@ const (
 
 const RightsBasis = "Generated locally from a text-only visual summary"
 
+const maxArtworkDimension = 4096
+
 type Target struct {
 	RecipeID   string
 	Revision   int64
@@ -84,3 +86,13 @@ var (
 	ErrRemote      = errors.New("Image Tools is unavailable; the job can be resumed safely")
 	ErrBadOutput   = errors.New("Image Tools returned an invalid or unsupported artwork file")
 )
+
+func validateImageDimensions(width, height int) error {
+	if width == 0 && height == 0 {
+		return nil
+	}
+	if width < 1 || height < 1 || width > maxArtworkDimension || height > maxArtworkDimension {
+		return errors.New("dimensions must be between 1 and the maximum artwork dimension")
+	}
+	return nil
+}

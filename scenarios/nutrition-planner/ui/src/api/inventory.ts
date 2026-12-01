@@ -14,8 +14,14 @@ export type InventoryBatch = {
 };
 export type { PreparationCost };
 
+function isInventoryAmountMode(value: string): value is InventoryAmountMode {
+  return value === "exact" || value === "estimated" || value === "qualitative" || value === "out" || value === "unknown";
+}
+
 function mapEvent(event: { id: string; lotId?: string; workspaceId: string; kind: string; itemId: string; batchId: string; amount: string; amountMode?: string; expression?: string; storage?: string; bestBeforeDate?: string; useSoon?: boolean; unit: string; recipeId: string; createdAt: string }): InventoryEvent {
-  return { id: event.id, lotId: event.lotId || event.id, workspaceId: event.workspaceId, kind: event.kind, itemId: event.itemId, batchId: event.batchId, amount: event.amount, amountMode: (event.amountMode || "exact") as InventoryAmountMode, expression: event.expression || "", storage: event.storage || "", bestBeforeDate: event.bestBeforeDate || "", useSoon: event.useSoon ?? false, unit: event.unit, recipeId: event.recipeId, createdAt: event.createdAt };
+  const amountMode = event.amountMode || "exact";
+  if (!isInventoryAmountMode(amountMode)) throw new Error("The API returned an unsupported inventory amount mode.");
+  return { id: event.id, lotId: event.lotId || event.id, workspaceId: event.workspaceId, kind: event.kind, itemId: event.itemId, batchId: event.batchId, amount: event.amount, amountMode, expression: event.expression || "", storage: event.storage || "", bestBeforeDate: event.bestBeforeDate || "", useSoon: event.useSoon ?? false, unit: event.unit, recipeId: event.recipeId, createdAt: event.createdAt };
 }
 
 export async function listInventoryEvents(workspaceId: string, options?: ReadOptions): Promise<InventoryEvent[]> {

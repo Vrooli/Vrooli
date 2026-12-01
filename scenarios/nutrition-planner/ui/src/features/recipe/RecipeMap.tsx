@@ -3,8 +3,12 @@ import { strings } from "../../consts/strings";
 import { i18n, useTranslation } from "../../i18n";
 import { ArrowDown, ArrowRight, Info } from "lucide-react";
 import { dependencyLabel, ingredientQuantity, timingLabel, type GraphInput, type GraphStep, type MethodGraph } from "./methodGraph";
+import "./recipe-map.css";
 
-type MapProps = { graph: MethodGraph; onOpenStep: (index: number) => void; focusedStep?: number };
+/** Standalone recipe-method map contract. `graph` is derived from the selected
+ * recipe method and display yield; the map never owns or mutates recipe data. */
+export type RecipeMapProps = { graph: MethodGraph; onOpenStep: (index: number) => void; focusedStep?: number };
+type MapProps = RecipeMapProps;
 type Connection = { key: string; path: string; label: string; x: number; y: number; width: number };
 
 const phoneQuery = "(max-width: 700px)";
@@ -166,6 +170,9 @@ function MethodDiagram({ graph, onOpenStep, focusedStep }: MapProps) {
           {steps.map((step) => <button type="button" className="recipe-node" key={step.step.id} data-step-number={step.number} aria-current={focusedStep === step.number - 1 ? "step" : undefined} onClick={() => onOpenStep(step.number - 1)}>
             <strong><span>{step.number}</span> {step.title}</strong>
             <span className="recipe-node-dependency">{dependencyLabel(step)}</span>
+            {step.inputs.length > 0 && <span className="recipe-node-inputs">
+              {step.inputs.map((input) => <span key={`${input.kind}:${input.id}`}>{input.name} · {inputQuantity(input)}</span>)}
+            </span>}
             {step.outputs.length > 0 && <small><ArrowRight size={13} aria-hidden /> {step.outputs.map((output) => output.name).join(" · ")}</small>}
           </button>)}
         </div>;

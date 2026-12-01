@@ -8,6 +8,7 @@ import { applyRecipesImport, applyWorkspaceImport, exportGroceriesCSV, exportRec
 import { listRecipes } from "../../api/recipes";
 import { selectors } from "../../consts/selectors";
 import { LegacyImport } from "./LegacyImport";
+import { incomingRecordCounts, parseImportObject } from "./importContent";
 
 const copy = strings.transfer;
 
@@ -77,7 +78,9 @@ export function DataTransferPage() {
   }
 
   function saveBytes(filename: string, content: Uint8Array, type: string) {
-    const url = URL.createObjectURL(new Blob([content.buffer as ArrayBuffer], { type }));
+    const bytes = new Uint8Array(content.byteLength);
+    bytes.set(content);
+    const url = URL.createObjectURL(new Blob([bytes.buffer], { type }));
     const anchor = document.createElement("a"); anchor.href = url; anchor.download = filename; anchor.click(); URL.revokeObjectURL(url);
   }
 
@@ -140,8 +143,8 @@ export function DataTransferPage() {
       const contentJson = await file.text();
       setWorkspace({ id: workspace.id, revision: workspace.revision });
       setPendingContent(contentJson);
-      let format = "";
-      try { format = (JSON.parse(contentJson) as { format?: string }).format ?? ""; } catch { /* server returns the authoritative validation error */ }
+      const importedContent = parseImportObject(contentJson);
+      const format = typeof importedContent?.format === "string" ? importedContent.format : "";
       if (format === "daily.recipes") {
         const result = await previewRecipesImport({ workspaceId: workspace.id, contentJson });
         setPreview({ kind: "recipes", ...result, recordCount: result.recipeCount, recordKinds: [], omissions: [] });
@@ -155,13 +158,11 @@ export function DataTransferPage() {
           setPreview({ kind: "workspace", ...result, recipeCount: 0, duplicateCount: 0, conflictCount: 0, comparisonError: t(copy.restore.compareFailed, { reason: t(copy.restore.compareUnavailable) }) });
           return;
         }
-        const staged = JSON.parse(contentJson) as { records?: { kind?: string }[] };
         const kinds = RESTORE_FAMILIES.map(([kind]) => kind);
-        const count = (kind: string) => staged.records?.filter((record) => record.kind === kind).length ?? 0;
         setWorkspace({ id: workspace.id, revision: result.workspaceRevision });
         setPreview({
           kind: "workspace", ...result, recipeCount: 0, duplicateCount: 0, conflictCount: 0,
-          incomingCounts: Object.fromEntries(kinds.map((kind) => [kind, count(kind)])), declarations: result.recordKinds,
+          incomingCounts: incomingRecordCounts(importedContent, kinds), declarations: result.recordKinds,
         });
       }
     } catch (error) {

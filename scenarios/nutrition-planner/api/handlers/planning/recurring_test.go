@@ -18,6 +18,7 @@ import (
 	"nutrition-planner/internal/workspace"
 )
 
+// [REQ:JOB-004]
 func TestScheduledWeekUsesNormalGeneratorAndLeavesAcceptedPlanUntouched(t *testing.T) {
 	ctx := context.Background()
 	db, err := sql.Open("sqlite", ":memory:")

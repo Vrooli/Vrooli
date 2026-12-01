@@ -1,5 +1,6 @@
 import { create, fromJsonString, toJsonString } from "@bufbuild/protobuf";
 import { GetSessionRequestSchema, SaveSessionRequestSchema, SessionResponseSchema } from "@vrooli/proto-types/nutrition-planner/v1/cooking/cooking_pb";
+import { isRecord } from "./json";
 
 const snapshots = "nooch-read-snapshots-v1";
 const getSessionProcedure = "cooking.CookingService/GetSession";
@@ -63,8 +64,8 @@ function coverageSnapshotInput(bytes: Uint8Array) {
   // A cached day represents the last online assessment for that local date.
   // Clock ticks should not prevent access to that same offline snapshot.
   try {
-    const payload = JSON.parse(new TextDecoder().decode(bytes)) as { localTime?: string };
-    if (!payload.localTime) return bytes;
+    const payload: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    if (!isRecord(payload) || typeof payload.localTime !== "string" || !payload.localTime) return bytes;
     delete payload.localTime;
     return new TextEncoder().encode(JSON.stringify(payload));
   } catch {
@@ -125,7 +126,7 @@ async function retainCookingSession(url: URL, procedure: string, body: Uint8Arra
   };
   // Order competing reads and write receipts across this page and supported
   // tabs before looking at the version already retained.
-  const locks = navigator.locks as LockManager | undefined;
+  const locks = "locks" in navigator ? navigator.locks : undefined;
   const pending = (sessionSnapshotWrites.get(key) ?? Promise.resolve()).catch(() => undefined)
     .then(async () => {
       if (locks) await locks.request(key, write);

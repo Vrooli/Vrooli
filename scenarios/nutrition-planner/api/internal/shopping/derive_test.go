@@ -46,6 +46,7 @@ func TestEnrichUsesOnlyCurrentUnconditionalCompatibleEvidence(t *testing.T) {
 	}
 }
 
+// [REQ:GROC-001] Unknown or incompatible demand does not erase recorded stock.
 func TestEnrichKeepsOnHandWhenCompetingDemandExhaustsOrObscuresAvailability(t *testing.T) {
 	events := testInventory{{ID: "p1", Kind: inventory.Purchase, ItemID: "rice", Amount: decimalx.KnownInt(100), Unit: "g"}}
 	for _, tc := range []struct {
@@ -131,6 +132,19 @@ func TestDeriveScalesKnownIngredientDemandByPlannedQuantity(t *testing.T) {
 	}
 }
 
+func TestDeriveLabelsUnresolvedRecipeDemandFromThePinnedName(t *testing.T) {
+	draft := planning.Draft{Occurrences: []planning.Occurrence{{
+		RecipeID: "r1", RecipeRevision: 1, RecipeName: "Previous title",
+	}}}
+	item := recipe.Recipe{ID: "r1", Revision: 1, Name: "Tuesday soup"}
+	key := "ingredient:recipe:r1"
+	lines := Derive(draft, []recipe.Recipe{item}, map[string]bool{key: true})
+	if len(lines) != 1 || lines[0].Key != key || lines[0].Label != "Ingredients for Tuesday soup" ||
+		lines[0].Need != "unknown" || !lines[0].Amount.IsUnknown() || !lines[0].Checked {
+		t.Fatalf("unresolved recipe demand=%+v", lines)
+	}
+}
+
 func TestDeriveUsesPinnedRecipeRevision(t *testing.T) {
 	draft := planning.Draft{Occurrences: []planning.Occurrence{
 		{RecipeID: "r1", RecipeRevision: 1, RecipeName: "Bowl"},
@@ -171,6 +185,7 @@ func TestDiffShowsOnlyIngredientIdentitiesAddedOrRemovedAndRetainsUnknowns(t *te
 	}
 }
 
+// [REQ:GROC-007]
 func TestDiffIncludesChangedNeedForAnExistingIngredient(t *testing.T) {
 	before := []Line{{Key: "ingredient:rice", Need: "100 g", Stock: "20 g", Missing: "80 g", PackageCount: "1", Price: "2 USD / 500 g"}}
 	after := []Line{{Key: "ingredient:rice", Need: "200 g", Stock: "20 g", Missing: "180 g", PackageCount: "1", Price: "2 USD / 500 g"}}

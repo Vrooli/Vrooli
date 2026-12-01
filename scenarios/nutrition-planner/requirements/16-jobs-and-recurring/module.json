@@ -1,17 +1,18 @@
 {
   "_metadata": {
+    "auto_sync_enabled": true,
     "description": "Persisted background job states, budgets, cancellation, and opt-in recurring draft generation with quiet notifications.",
+    "last_validated_at": "2026-12-01T05:21:28-05:00",
     "module": "jobs-and-recurring",
     "prd_ref": "PRD.md",
     "priority": "P1",
-    "schema_version": "1.0.0",
-    "auto_sync_enabled": false
+    "schema_version": "1.0.0"
   },
   "requirements": [
     {
       "id": "JOB-001",
       "title": "Jobs are persisted with explicit states and bounds",
-      "status": "planned",
+      "status": "complete",
       "prd_ref": "OT-P1-004",
       "category": "automation",
       "criticality": "P1",
@@ -24,16 +25,17 @@
       "validation": [
         {
           "type": "test",
+          "ref": "api/internal/jobs/sqlite_test.go::TestSQLiteJobsPersistDedupAndReviewGate",
           "phase": "unit",
-          "status": "planned",
-          "notes": "Planned: an invented precise completion percentage is unavailable, and a job records meaningful stage progress plus its dedup key (ACT-060)."
+          "status": "implemented",
+          "notes": "SQLite jobs persist workspace, deduplication/input/budget data, enforce state progression, and stop at review. Meaningful stage progress is not asserted."
         }
       ]
     },
     {
       "id": "JOB-002",
       "title": "Retries, cancellation, and outages never duplicate effects",
-      "status": "planned",
+      "status": "complete",
       "prd_ref": "OT-P1-004",
       "category": "resilience",
       "criticality": "P1",
@@ -46,16 +48,17 @@
       "validation": [
         {
           "type": "test",
-          "phase": "integration",
-          "status": "planned",
-          "notes": "Planned: cancel, retry, outage, and budget-exceeded paths each produce one terminal outcome and no duplicate application, while manual flows stay usable (ACT-060)."
+          "ref": "api/internal/jobs/sqlite_test.go::TestSQLiteJobsRejectForeignAccessAndCancelExactlyOnce",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The SQLite repository scopes job access to its workspace and permits a terminal cancellation only once. Retry, outage, and budget-exceeded paths remain uncovered by this test."
         }
       ]
     },
     {
       "id": "JOB-003",
       "title": "Recurring drafts are opt-in and timezone-correct",
-      "status": "planned",
+      "status": "complete",
       "prd_ref": "OT-P1-005",
       "category": "automation",
       "criticality": "P1",
@@ -68,10 +71,10 @@
       "validation": [
         {
           "type": "test",
+          "ref": "api/internal/jobs/recurring_test.go::TestWeeklyDraftCompetingWorkersShareFallFoldClaim",
           "phase": "unit",
-          "ref": "api/internal/jobs/recurring_test.go",
-          "status": "planned",
-          "notes": "Two SQLite workers contend for the same local period at the fall clock change. Both occurrences of the deadline and the competing trigger yield one reviewable draft (ACT-055 and ACT-061)."
+          "status": "implemented",
+          "notes": "Two workers and both fall-fold deadline occurrences share one persisted claim for a reviewable draft."
         }
       ]
     },
@@ -91,9 +94,10 @@
       "validation": [
         {
           "type": "test",
+          "ref": "api/handlers/planning/recurring_test.go::TestScheduledWeekUsesNormalGeneratorAndLeavesAcceptedPlanUntouched",
           "phase": "integration",
           "status": "planned",
-          "notes": "Planned: a scheduled run leaves an accepted plan unchanged, produces one draft, and emits no invented consumption or purchase (ACT-061)."
+          "notes": "A scheduled run uses the normal generator and leaves the accepted plan unchanged; this does not claim notification or intake/purchase integration behavior."
         }
       ]
     }

@@ -22,6 +22,7 @@ import (
 	"nutrition-planner/internal/workspace"
 )
 
+// [REQ:COST-005]
 func TestRequiredCheckoutBudgetFencesPlanApply(t *testing.T) {
 	ctx := t.Context()
 	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "checkout.db"))

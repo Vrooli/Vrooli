@@ -96,7 +96,8 @@ func importResponse(job assistance.ImportJob, err error) (*connect.Response[v1.M
 	out := &v1.MealImport{
 		Id: job.ID, State: string(job.State), SourceKind: job.Source.Kind, SourceName: job.Source.Name,
 		OriginalText: result.OriginalText, FinalUrl: result.FinalURL, ObservedAt: result.ObservedAt,
-		Attempts: int32(job.Attempts), ErrorCode: job.ErrorCode, SourceDigest: result.SourceDigest,
+		Attempts:  int32(job.Attempts), // #nosec G115 -- import store and worker enforce int32 bounds.
+		ErrorCode: job.ErrorCode, SourceDigest: result.SourceDigest,
 		Instructions: result.Instructions,
 	}
 	if out.OriginalText == "" {

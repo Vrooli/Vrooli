@@ -107,6 +107,12 @@ proposed titles and ingredient lines appear in the source. The operator can sele
 details, edit the resulting draft, and save it separately. The original source is retained at
 save. An unavailable model leaves the source and manual capture available.
 
+The durable **Review notes** path also uses the local extractor when configured. It stores the
+source before running extraction, saves the validated proposal in the same review job, and
+replays that stored result instead of requesting another model response. When the gateway is
+unavailable or returns an invalid proposal, the deterministic parser remains the fallback;
+neither path saves a recipe until the user selects details and saves the draft.
+
 ### USDA FoodData Central
 
 With `NUTRITION_FDC_API_KEY` configured, **Meals → FoodData Central** searches provider

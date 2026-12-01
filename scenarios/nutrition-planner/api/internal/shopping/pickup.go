@@ -78,8 +78,7 @@ func (r *sqliteRepository) beginPurchaseMutation(ctx context.Context) (*sql.Tx, 
 		return nil, err
 	}
 	if _, err := tx.ExecContext(ctx, "UPDATE shopping_pickups SET status=status WHERE 0"); err != nil {
-		tx.Rollback()
-		return nil, err
+		return nil, errors.Join(err, tx.Rollback())
 	}
 	return tx, nil
 }

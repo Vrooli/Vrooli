@@ -48,7 +48,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: FIX-07 replays a record-intake request with no second portion, rejects a changed payload under the same key, and keeps revision 5 while returning a conflict to a client expecting revision 4 (ACT-035)."
+          "notes": "A repeated intake event is stored once, changed payload reuse conflicts, and correction links remain append-only. This covers intake events, not every mutation or expected-revision conflict.",
+          "ref": "api/internal/nutrition/intake_sqlite_test.go::TestSQLiteIntakeEventsAreImmutableAndIdempotent"
         }
       ]
     },
@@ -114,7 +115,8 @@
           "type": "test",
           "phase": "integration",
           "status": "planned",
-          "notes": "Planned: upgrading a populated prior database preserves ids, history, plans, and unknown values and reports the applied schema version (AT-051, ACT-054, blocker B13)."
+          "notes": "The database upgrade preserves populated predecessor data and can reopen idempotently; this does not enumerate every future migration domain.",
+          "ref": "api/internal/database/system_test.go::TestInitializeDatabaseUpgradesPopulatedPredecessorAndReopensIdempotently"
         }
       ]
     },
@@ -137,84 +139,85 @@
           "type": "test",
           "phase": "unit",
           "status": "implemented",
-          "ref": "ui/src/features/offline/actualDrafts.test.tsx",
-          "notes": "Workspace partitioning, malformed record recovery, and bounded draft retention."
+          "ref": "ui/src/features/offline/actualDrafts.test.tsx::restores valid drafts by workspace and ignores malformed or misfiled entries",
+          "notes": "Offline actual drafts are partitioned by workspace and malformed or misfiled records are ignored; capacity is bounded in the adjacent tagged case."
         },
         {
           "type": "test",
           "phase": "unit",
           "status": "implemented",
-          "ref": "ui/src/api/offlineReads.test.ts::Nooch offline snapshots requires a live response for draft review even with a retained snapshot",
-          "notes": "Draft reviews require a live response even when a matching retained read exists."
+          "ref": "ui/src/api/offlineReads.test.ts::requires a live response for draft review even with a retained snapshot",
+          "notes": "Offline cached reads do not satisfy a draft review that requires a live response."
         },
         {
           "type": "test",
           "phase": "unit",
           "status": "implemented",
-          "ref": "ui/src/features/kitchen/KitchenPage.test.tsx",
-          "notes": "Kitchen stock drafts survive reload, reconnect without writing, and require explicit confirmation. A stale lot retains its local draft."
+          "ref": "ui/src/features/kitchen/KitchenPage.test.tsx::persists disconnected stock locally and requires an online review and explicit confirmation",
+          "notes": "A disconnected stock draft survives locally and reconnect requires online review plus explicit confirmation."
         },
         {
           "type": "test",
           "phase": "unit",
           "status": "implemented",
-          "ref": "ui/src/features/today/TodayPage.test.tsx",
-          "notes": "Today portion drafts survive reload, preserve their meal date, and reject outdated portions. A lost receipt resolves against saved intake without a repeated write."
+          "ref": "ui/src/features/today/TodayPage.test.tsx::keeps tomorrow’s review tied to the saved portion’s own date after an offline reload",
+          "notes": "An offline portion draft retains its own date through reload; adjacent tagged cases cover altered draft amounts and lost receipts."
         },
         {
           "type": "test",
           "phase": "unit",
           "status": "implemented",
           "ref": "ui/src/features/groceries/purchaseDraft.test.ts",
-          "notes": "Purchase drafts isolate captured quantities by workspace and list scope and keep existing drafts at the device limit."
+          "notes": "Existing purchase drafts are partitioned by workspace/list scope and bounded at the device limit."
         },
         {
           "type": "test",
           "phase": "unit",
           "status": "implemented",
-          "ref": "ui/src/features/groceries/GroceriesPage.test.tsx",
-          "notes": "Offline purchase quantities, prices, and omissions survive a reload and require fresh review and explicit confirmation. Changed rows preserve edits, and matching receipts resolve without an extra write."
+          "ref": "ui/src/features/groceries/GroceriesPage.test.tsx::restores actual purchase drafts through an offline reload and requires live review before an explicit write",
+          "notes": "Offline purchase drafts survive reload and require live review before explicit confirmation; related tagged cases cover changed requirements and lost receipts."
         },
         {
           "type": "test",
           "phase": "unit",
           "status": "implemented",
-          "ref": "ui/src/features/recipe/CookSessionPage.test.tsx",
-          "notes": "Measured yield remains staged across an offline reload, uses an explicitly reviewed live session revision, and reconciles a lost Finish receipt without dispatching stock."
+          "ref": "ui/src/features/recipe/CookSessionPage.test.tsx::restores measured yield after an offline reload and records it only on explicit online Finish",
+          "notes": "Measured yield remains staged across offline reload and is recorded only after explicit online Finish; separate tagged case checks lost-receipt recovery."
         },
         {
           "type": "test",
           "phase": "unit",
           "status": "implemented",
-          "ref": "ui/src/api/offlineReads.test.ts::Nooch offline snapshots retains a confirmed timer save under the exact canonical session read key",
-          "notes": "An immediate offline session reload recovers the timer state from its confirmed save. Related tests reject stale and mismatched receipts, isolate workspaces and sessions, and cover a live restore."
+          "ref": "ui/src/api/offlineReads.test.ts::retains a confirmed timer save under the exact canonical session read key",
+          "notes": "Offline read cache retains a confirmed cooking-timer save under the canonical session key."
         },
         {
           "type": "test",
           "phase": "unit",
           "status": "implemented",
           "ref": "api/internal/inventory/sqlite_test.go::TestStockDraftConfirmationKeepsCurrentEvidenceAndRetriesOnce",
-          "notes": "Persisted stock rejects outdated lot and ingredient reviews; the same confirmed event ID adds a single row."
+          "notes": "Persisted stock confirmation fences stale lot/ingredient evidence and applies a repeated confirmed event once."
         },
         {
           "type": "test",
           "phase": "unit",
           "status": "implemented",
           "ref": "api/internal/nutrition/coverage_test.go::TestDailyCoverageUsesPinnedQuantitiesAndReplacesOnlyTheLoggedSlot",
-          "notes": "Offline confirmation guards the previously recorded portion and the saved plan revision within the database write."
+          "notes": "Database write guards offline intake confirmation against the prior portion and plan revision."
         },
         {
           "type": "test",
           "phase": "integration",
           "status": "planned",
-          "notes": "The disposable service-worker browser replay preserved 700 g through offline reload and a live change to 900 g. Reconnect required explicit review, staged the saved amount and left 200 g. Manual addition replayed a dropped response with one saved row. The managed browser gate remains open (AT-035, R22)."
+          "notes": "Mounted replay rejects stale revisions, deduplicates desired-state checklist updates, and recovers staging without stock mutation.",
+          "ref": "api/handlers/planning/pickup_test.go::TestOfflineShoppingReplayFencesPlanAndOnlyStagesOnePickup"
         },
         {
           "type": "test",
           "phase": "unit",
           "status": "implemented",
-          "ref": "api/handlers/planning/pickup_test.go::TestOfflineShoppingReplayFencesPlanAndOnlyStagesOnePickup",
-          "notes": "Mounted Connect and SQLite reject stale revisions, accept duplicate desired-state requests as one checklist row, and recover a staging receipt without changing stock. The GroceriesPage measured replay regression also preserves the old amount and asks before applying on the changed list."
+          "ref": "ui/src/features/groceries/useManualShoppingOutbox.test.tsx",
+          "notes": "Manual shopping outbox persists across offline reload, partitions by workspace, and replays the same line identity."
         },
         {
           "type": "test",

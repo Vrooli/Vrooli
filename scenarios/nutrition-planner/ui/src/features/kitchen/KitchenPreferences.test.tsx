@@ -196,7 +196,7 @@ it("halts a stale edit until the new profile is loaded", async () => {
   expect(applyProfile).toHaveBeenLastCalledWith(expect.objectContaining({ expectedRevision: 8n, allergies: ["peanut", "sesame"] }));
 });
 
-it("requires an explicit neutral save or lets the user restore the balanced edit", async () => {
+it("[REQ:KIT-008] requires an explicit neutral save or lets the user restore the balanced edit", async () => {
   const user = userEvent.setup();
   renderWithProviders(<PreferencesFixture />);
   for (const label of [copy.lowCost, copy.savingTime, copy.variety]) {
@@ -216,7 +216,7 @@ it("requires an explicit neutral save or lets the user restore the balanced edit
   expect(screen.getByRole("button", { name: copy.useNeutralRanking })).toBeDisabled();
 });
 
-it("keeps a proposed group rule pending if the plan check fails or is canceled", async () => {
+it("[REQ:KIT-008] keeps a proposed group rule pending if the plan check fails or is canceled", async () => {
   const user = userEvent.setup();
   getPlan.mockRejectedValueOnce(new Error("unavailable")).mockResolvedValueOnce({ hasPlan: false, draft: { occurrences: [] } });
   renderWithProviders(<PreferencesFixture />);

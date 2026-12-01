@@ -27,9 +27,11 @@ describe("locale-aware Intl formatters", () => {
   it("returns a missing key rather than silently rendering an empty label", async () => {
     await i18n.changeLanguage("en");
     // Deliberately bypass typed valid-key input to exercise missing-key policy.
-    const missing = "testing.intentionallyMissing" as typeof strings.health.refresh;
+    const missing = "testing.intentionallyMissing";
     expect(i18n.exists(missing)).toBe(false);
-    expect(i18n.t(missing)).toBe("testing.intentionallyMissing");
+    const translated: unknown = Reflect.apply(i18n.t, i18n, [missing]);
+    expect(typeof translated).toBe("string");
+    expect(translated).toBe("testing.intentionallyMissing");
   });
 
   afterEach(async () => {

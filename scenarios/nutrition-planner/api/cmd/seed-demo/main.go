@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"log/slog"
 	"path/filepath"
 	"time"
 
@@ -50,18 +51,18 @@ func run(ctx context.Context, databasePath string) error {
 		return err
 	}
 	defer db.Close()
-	if err := modules.InitializeDatabase(ctx, db.Primary()); err != nil {
+	if err := modules.InitializeDatabase(ctx, db); err != nil {
 		return err
 	}
-	created, err := starter.EnsureDemo(ctx, db.Primary(), schedule.System())
+	created, err := starter.EnsureDemo(ctx, db, schedule.System())
 	if err != nil {
 		return fmt.Errorf("install Nooch demo: %w", err)
 	}
 	if created {
-		fmt.Println("Created Nooch demo with a seven-day plan, grocery needs, stock, and example intake.")
+		slog.Info("Created Nooch demo", "plan_days", 7, "includes", []string{"grocery needs", "stock", "example intake"})
 	} else {
-		fmt.Println("Nooch demo already exists. Retained the saved plan and history.")
+		slog.Info("Nooch demo already exists; retained the saved plan and history")
 	}
-	fmt.Printf("Choose %s in Settings, or open /today?workspace=%s.\n", starter.DemoWorkspaceName, starter.DemoWorkspaceID)
+	slog.Info("Choose the demo workspace in Settings or open its Today page", "workspace_name", starter.DemoWorkspaceName, "workspace_id", starter.DemoWorkspaceID, "path", "/today")
 	return nil
 }

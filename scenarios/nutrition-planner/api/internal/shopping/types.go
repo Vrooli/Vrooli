@@ -247,13 +247,19 @@ func Derive(draft planning.Draft, recipes []recipe.Recipe, checked map[string]bo
 				delete(inputs, output)
 			}
 		}
+		fallbackInput := ""
 		if len(inputs) == 0 {
-			inputs["recipe:"+item.ID] = true
+			fallbackInput = "recipe:" + item.ID
+			inputs[fallbackInput] = true
 		}
 		for input := range inputs {
 			key := "ingredient:" + input
 			if lines[key] == nil {
-				lines[key] = &Line{Key: key, Label: input, Need: "unknown", Stock: "unknown", Missing: "unknown", PackageCount: "unknown", Price: "unknown", PortionCost: "unknown", CheckoutTotal: "unknown", ActualSpend: "unknown", ItemID: input, Amount: decimalx.Unknown}
+				label := input
+				if input == fallbackInput {
+					label = "Ingredients for " + item.Name
+				}
+				lines[key] = &Line{Key: key, Label: label, Need: "unknown", Stock: "unknown", Missing: "unknown", PackageCount: "unknown", Price: "unknown", PortionCost: "unknown", CheckoutTotal: "unknown", ActualSpend: "unknown", ItemID: input, Amount: decimalx.Unknown}
 			}
 			if ingredient, found := ingredients[input]; found {
 				if lines[key].Label == input && ingredient.Name != "" {

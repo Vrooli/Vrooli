@@ -10,7 +10,7 @@ import { getCurrentLocale, getLocaleConfig, i18n, useTranslation } from "../../i
 import { formatList, formatNumber } from "../../i18n/format";
 import { Trans } from "react-i18next";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { applyPlan, exploreRecipes, generatePlan, getPlan, previewSwap, type CheckoutBudget, type DependentSwapChoice, type PlanDraft, type PlanOccurrence, type PrepMeal, type PrepSlot, type SavedMealEligibility, type SwapShoppingChange } from "../../api/planning";
+import { applyPlan, exploreRecipes, generatePlan, getPlan, previewSwap, type CheckoutBudget, type CheckoutBudgetReview, type DependentSwapChoice, type PlanDayNutritionFit, type PlanDraft, type PlanOccurrence, type PrepMeal, type PrepSlot, type PrepWorkload, type SavedMealEligibility, type SwapShoppingChange } from "../../api/planning";
 import { mealFromSwapChanges, type PreferenceMeal } from "../../api/preferences";
 import { SwapFeedback } from "../preferences/MealFeedback";
 import { getProfile } from "../../api/profile";
@@ -26,7 +26,8 @@ import { savedPlanFindingStatusKey, savedPlanReasonText } from "../onboarding/sa
 import { firstWeekSlots, mealSlotsFromOnboardingDraft } from "../onboarding/mealSlotDraft";
 import { scheduledSupplementNutrients } from "../../lib/supplementNutrition";
 import { selectors } from "../../consts/selectors";
-import { CoverageTable, NutritionScopeTabs } from "../nutrition/CoverageTable";
+import { CoverageNutrientRow, CoverageTable, NutritionScopeTabs } from "../nutrition/CoverageTable";
+import { leadingKnownNutrient } from "../nutrition/coverageLead";
 import { scopeDescriptions } from "../nutrition/nutrients";
 import { PlanNutritionReview } from "../nutrition/PlanNutritionReview";
 import { useCoverage } from "../nutrition/useCoverage";
@@ -50,6 +51,85 @@ import {
 } from "./weekCopy";
 
 const copy = strings.week;
+
+type ScheduledDraft = Omit<PlanDraft, "currentRevision" | "occurrences" | "unresolved" | "inputReferences"> & {
+  occurrences?: PlanOccurrence[] | null;
+  unresolved?: PlanDraft["unresolved"] | null;
+  inputReferences?: string[] | null;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isString(value: unknown): value is string { return typeof value === "string"; }
+function isNumber(value: unknown): value is number { return typeof value === "number" && Number.isFinite(value); }
+function isBoolean(value: unknown): value is boolean { return typeof value === "boolean"; }
+function isStringArray(value: unknown): value is string[] { return Array.isArray(value) && value.every(isString); }
+
+function isOptionalFields(record: Record<string, unknown>, fields: Record<string, (value: unknown) => boolean>) {
+  return Object.entries(fields).every(([key, accepts]) => record[key] === undefined || accepts(record[key]));
+}
+
+function isPlanOccurrence(value: unknown): value is PlanOccurrence {
+  return isRecord(value) && isString(value.date) && isString(value.recipeId) && isString(value.recipeName)
+    && isString(value.reason) && isBoolean(value.locked) && isOptionalFields(value, {
+      slotName: isString, mode: isString, quantity: isString, householdQuantity: isString, recipeRevision: isNumber,
+      leftoverSourceDate: isString, leftoverSourceSlot: isString, userSelected: isBoolean,
+    });
+}
+
+function isUnresolved(value: unknown): value is PlanDraft["unresolved"][number] {
+  return isRecord(value) && isString(value.date) && isString(value.code) && isString(value.message)
+    && isOptionalFields(value, { slotName: isString, candidateIds: isStringArray, quantity: isString, householdQuantity: isString });
+}
+
+function isPrepSlot(value: unknown): value is PrepSlot {
+  return isRecord(value) && isString(value.date) && isString(value.slotName);
+}
+
+function isPrepWorkload(value: unknown): value is PrepWorkload {
+  return isRecord(value) && isNumber(value.activeMinutes) && isNumber(value.elapsedMinutes) && isNumber(value.separateActiveMinutes)
+    && isNumber(value.savingsMinutes) && isNumber(value.unknownMeals) && Array.isArray(value.days) && value.days.every((day) =>
+      isRecord(day) && isString(day.date) && isNumber(day.activeMinutes) && isNumber(day.elapsedMinutes)
+      && isNumber(day.separateActiveMinutes) && Array.isArray(day.meals) && day.meals.every((meal) =>
+        isRecord(meal) && isString(meal.slotName) && isString(meal.recipeName) && isString(meal.recipeId) && isNumber(meal.revision)
+        && isOptionalFields(meal, { portions: isString, householdPortions: isString, batchYield: isString, servingUnit: isString,
+          methodId: isString, methodName: isString, preparationMode: isString, leftoverFrom: isPrepSlot,
+          laterUses: (items) => Array.isArray(items) && items.every(isPrepSlot), reuseOptions: (items) => Array.isArray(items) && items.every(isPrepSlot), unknown: isString }))
+      && isOptionalFields(day, { tasks: (tasks) => Array.isArray(tasks) && tasks.every((task) => isRecord(task) && isString(task.slotName)
+        && isString(task.label) && isNumber(task.startMinute) && isNumber(task.activeMinutes) && isNumber(task.passiveMinutes)) }));
+}
+
+function isNutritionFit(value: unknown): value is PlanDayNutritionFit[] {
+  return Array.isArray(value) && value.every((day) => isRecord(day) && isString(day.date)
+    && ["within_bounds", "outside_bounds", "incomplete", "required_conflict", "historical"].includes(String(day.status))
+    && isBoolean(day.searchLimited) && Array.isArray(day.targets) && day.targets.every((target) => isRecord(target)
+      && isString(target.nutrientId) && isString(target.unit) && isString(target.known) && isBoolean(target.complete)
+      && isStringArray(target.unresolved) && isString(target.lower) && isString(target.upper) && isString(target.status)
+      && isString(target.reason) && isString(target.provenance) && isString(target.enforcement))
+    && isOptionalFields(day, { search: (search) => isRecord(search) && ["timed_out", "bounded", "infeasible"].includes(String(search.outcome))
+      && isNumber(search.choiceLimit) && isNumber(search.beamWidth) && isNumber(search.seconds) }));
+}
+
+function isCheckoutBudgetReview(value: unknown): value is CheckoutBudgetReview {
+  return isRecord(value) && isString(value.amount) && isString(value.currency) && isString(value.fromDate) && isString(value.toDate)
+    && ["within_budget", "over_budget", "incomplete"].includes(String(value.status))
+    && isOptionalFields(value, { knownAmount: isString, unknownItems: isStringArray, unknownSlots: isNumber });
+}
+
+function isScheduledDraft(value: unknown): value is ScheduledDraft {
+  return isRecord(value) && (value.occurrences === undefined || value.occurrences === null
+    || (Array.isArray(value.occurrences) && value.occurrences.every(isPlanOccurrence)))
+    && (value.unresolved === undefined || value.unresolved === null || (Array.isArray(value.unresolved) && value.unresolved.every(isUnresolved)))
+    && (value.inputReferences === undefined || value.inputReferences === null || isStringArray(value.inputReferences))
+    && isString(value.runId) && isNumber(value.seed) && isOptionalFields(value, {
+      prep: isPrepWorkload, nutritionFit: isNutritionFit,
+      evaluation: (evaluation) => isRecord(evaluation) && isBoolean(evaluation.complete)
+        && isOptionalFields(evaluation, { evidenceGaps: isStringArray }),
+      checkoutBudget: isCheckoutBudgetReview,
+    });
+}
 
 function datesFrom(start: Date): string[] { return Array.from({ length: 7 }, (_, index) => { const date = new Date(start); date.setDate(start.getDate() + index); return localDateString(date); }); }
 function agendaFromSearch(value: string | null, compact: boolean): "all" | "day" {
@@ -83,7 +163,8 @@ export function WeekPage() {
   const requestedAgenda = searchParams.get("range");
   const initialView = requestedView === "nutrition" || requestedView === "time-cost" ? requestedView : "meals";
   const initialAgenda = agendaFromSearch(requestedAgenda, typeof window !== "undefined" && window.innerWidth < 1100);
-  const initialNutritionScope = searchParams.get("scope") === "recorded" || searchParams.get("scope") === "expected" ? searchParams.get("scope") as "recorded" | "expected" : "planned";
+  const requestedNutritionScope = searchParams.get("scope");
+  const initialNutritionScope = requestedNutritionScope === "recorded" || requestedNutritionScope === "expected" ? requestedNutritionScope : "planned";
   const requestedStart = searchParams.get("start");
   const start = useMemo(() => {
     const requested = requestedStart;
@@ -203,6 +284,7 @@ export function WeekPage() {
   const coverage = useCoverage(workspaceId, dates[0] ?? "", dates[6] ?? "", draft, 0, state === "ready" && view === "nutrition");
   const selectedCoverage = coverage.state === "ready" ? coverage.days.find((day) => day.date === activeDate) : undefined;
   const selectedScope = selectedCoverage?.[nutritionScope];
+  const nutritionGlance = phone && selectedScope ? leadingKnownNutrient(selectedScope) : undefined;
 
   function changeWeek(direction: number) {
     setSwapFeedback(undefined);
@@ -261,8 +343,15 @@ export function WeekPage() {
       return;
     }
     try {
-      const proposed = JSON.parse(proposal.draftJson) as Omit<PlanDraft, "currentRevision">;
-      setDraft({ ...proposed, currentRevision });
+      const proposed: unknown = JSON.parse(proposal.draftJson);
+      if (!isScheduledDraft(proposed)) throw new Error("The scheduled plan draft is invalid.");
+      setDraft({
+        ...proposed,
+        occurrences: proposed.occurrences ?? [],
+        unresolved: proposed.unresolved ?? [],
+        inputReferences: proposed.inputReferences ?? [],
+        currentRevision,
+      });
       setScheduledPeriod(proposal.period);
       setAppliedReview(undefined);
       setError("");
@@ -708,8 +797,8 @@ export function WeekPage() {
         {iconDownload ? <Download aria-hidden="true" /> : downloadLabel}
       </summary>
       <div className="week-pdf-options">
-        <button type="button" disabled={exporting || !draft} onClick={(event) => void downloadPDF("A4", event.currentTarget)}>{t(strings.groceries.pdfA4)}</button>
-        <button type="button" disabled={exporting || !draft} onClick={(event) => void downloadPDF("LETTER", event.currentTarget)}>{t(strings.groceries.pdfLetter)}</button>
+        <button type="button" disabled={exporting || !draft} onClick={(event) => void downloadPDF("A4", event.currentTarget)}>{t(strings.recipe.a4)}</button>
+        <button type="button" disabled={exporting || !draft} onClick={(event) => void downloadPDF("LETTER", event.currentTarget)}>{t(strings.recipe.letter)}</button>
       </div>
     </details>
   </div>;
@@ -816,7 +905,7 @@ export function WeekPage() {
         </div>
         {phone ? <>
           <div className="week-phone-stepper">{previousWeek}{nextWeek}</div>
-          {phoneMeals ? <div className="week-phone-tools">{replan}{download}{scheduledDrafts}{save}</div> : save}
+          {save}
         </> : <div className="week-heading-actions">
           {previousWeek}
           <span className="week-range-label" aria-live="polite">{rangeLabel}</span>
@@ -841,7 +930,7 @@ export function WeekPage() {
         <>
           {!phone && view === "meals" && summary}
           {reviewingDraft && <WeekReview draft={draft} saved={savedDraft} />}
-          {view !== "nutrition" && <WeekCheckoutBudget key={dates[0]} busy={generating || saving} onDraft={(budget) => void makeWeekDraft(savedDraft, budget)} />}
+          {view !== "nutrition" && !phoneMeals && <WeekCheckoutBudget key={dates[0]} busy={generating || saving} onDraft={(budget) => void makeWeekDraft(savedDraft, budget)} />}
           {checkoutBudget && <WeekCheckoutBudgetReview review={checkoutBudget} stale={checkoutBudgetStale}
             busy={generating || saving} onRetry={() => void makeWeekDraft()} onUsePreference={() => void makeWeekDraft(savedDraft, null)} />}
           {reviewingDraft && draft.evaluation?.evidenceGaps?.map((gap) => <p key={gap} className="text-sm text-app-muted">{evidenceGap(gap)}</p>)}
@@ -916,10 +1005,19 @@ export function WeekPage() {
                 onSkip={skipOccurrence}
               />}
               {phoneMeals && summary}
+              {phoneMeals && <>
+                <div className="week-phone-tools">{replan}{download}{scheduledDrafts}</div>
+                <WeekCheckoutBudget key={dates[0]} busy={generating || saving} onDraft={(budget) => void makeWeekDraft(savedDraft, budget)} />
+              </>}
             </>
           )}
           {view === "nutrition" && (
-            <div className="week-nutrition-layout">
+            <>
+              {nutritionGlance && <section className="week-nutrition-glance" aria-labelledby="week-nutrition-glance-heading">
+                <h2 id="week-nutrition-glance-heading">{t(strings.weekNutritionDay.knownSoFar)}</h2>
+                <dl className="coverage-grid"><CoverageNutrientRow item={nutritionGlance} /></dl>
+              </section>}
+              <div className="week-nutrition-layout">
               <section className="week-nutrition-chronology" aria-labelledby="week-nutrition-date">
                 <h2 id="week-nutrition-date">{t(strings.weekNutritionDay.fullDay, { date: formatLongDate(activeDate) })}</h2>
                 <WeekNutritionDay
@@ -935,14 +1033,17 @@ export function WeekPage() {
                 />
               </section>
               <aside className="week-context-summary week-nutrition-rail" aria-labelledby="week-nutrition-bounds">
-                <h2 id="week-nutrition-bounds">{t(strings.weekNutritionDay.bounds)}</h2>
-                <p>{t(scopeDescriptions[nutritionScope])}</p>
                 {nutritionScope !== "recorded" && selectedCoverage?.recorded &&
                   !selectedCoverage.recorded.contributions.length && !selectedCoverage.mealIntakes.length &&
-                  <p>{t(strings.weekNutritionDay.noIntake)}</p>}
+                  <section className={`week-nutrition-status${nutritionScope === "planned" ? " is-planned" : ""}`} aria-labelledby={nutritionScope === "planned" ? "week-nutrition-status-heading" : undefined}>
+                    {nutritionScope === "planned" && <h2 id="week-nutrition-status-heading">{t(strings.weekNutritionDay.noIntakeHeading)}</h2>}
+                    <p>{t(strings.weekNutritionDay.noIntake)}</p>
+                  </section>}
+                <h2 id="week-nutrition-bounds">{t(strings.weekNutritionDay.bounds)}</h2>
+                <p>{t(scopeDescriptions[nutritionScope])}</p>
                 {coverage.state === "loading" && <p role="status">{t(copy.checkingEvidence)}</p>}
                 {coverage.state === "error" && <p role="status">{t(copy.coverageUnavailable)}</p>}
-                {selectedScope && <CoverageTable coverage={selectedScope} />}
+                {selectedScope && <CoverageTable coverage={selectedScope} omitNutrientId={nutritionGlance?.nutrientId} />}
                 {agenda === "all" && coverage.state === "ready" && <details className="week-other-nutrition">
                   <summary>{t(copy.dailyScopes)}</summary>
                   {visibleDates.filter((date) => date !== activeDate).map((date) => {
@@ -955,7 +1056,8 @@ export function WeekPage() {
                 </details>}
                 <Link to="/nutrition">{t(copy.manageGoals)} <Next aria-hidden="true" /></Link>
               </aside>
-            </div>
+              </div>
+            </>
           )}
           {view === "time-cost" && <WeekPrep
             draft={draft} dates={visibleDates} workspaceId={workspaceId}
@@ -1216,13 +1318,13 @@ function WeekAgenda({ dates, occurrences, unresolved, selectedDate, supplements,
           ].filter(Boolean).join(" · ") : t(unresolvedItem ? copy.needsChoice : copy.noSavedMeals)}</span><span className="week-day-full-day">{t(copy.fullDay)}</span></div></header>
           {items.length ? items.map((item) => <MealOccurrence key={`${date}-${item.slotName}`} item={item} unresolved={unresolvedItems.find((entry) => entry.slotName ? entry.slotName === (item.slotName ?? "meal") : entry.candidateIds?.includes(item.recipeId))} planRevision={planRevision} phone={phone} {...actions} />) : unresolvedItems.length ? <div className="week-unresolved-day-list">{unresolvedItems.map((entry) => { const slot = entry.slotName || "dinner"; return <p key={`${entry.date}-${slot}-${entry.code}`}>{t(copy.warningLine, { subject: entry.slotName ? mealSlotLabel(entry.slotName) : t(copy.needsChoice), message: unresolvedMessage(entry) })} <Link to={exploreSlotPath(date, slot, planRevision, entry.candidateIds?.[0] ?? "")}>{t(copy.exploreSlot, { slot: mealSlotLabel(slot) })}</Link></p>; })}</div> : <p>{t(copy.noMealForDate)} <Link to={exploreSlotPath(date, "dinner", planRevision, "")}>{t(copy.exploreSlot, { slot: mealSlotLabel("dinner") })}</Link></p>}
           {items.length > 0 && unassignedWarnings.map((entry) => { const slot = entry.slotName || "dinner"; return <p key={`${entry.date}-${slot}-${entry.code}`} className="week-unresolved-day-warning">{t(copy.warningLine, { subject: entry.slotName ? mealSlotLabel(entry.slotName) : t(copy.needsReview), message: unresolvedMessage(entry) })} <Link to={exploreSlotPath(date, slot, planRevision, entry.candidateIds?.[0] ?? "")}>{t(copy.exploreSlot, { slot: mealSlotLabel(slot) })}</Link></p>; })}
-          <section className="week-agenda-supplements" aria-label={t(copy.supplementSchedule, { date: formatLongDate(date) })}>
+          {(!phone || scheduled.length > 0) && <section className="week-agenda-supplements" aria-label={t(copy.supplementSchedule, { date: formatLongDate(date) })}>
             <header><strong>{t(copy.supplements)}</strong><span>{t(copy.optional)}</span></header>
             {scheduled.length ? scheduled.map((item) => <p key={`${item.id}:${item.revision}`}>{scheduledSupplementNutrients(item, catalog).map((contribution, index) => <span key={`${contribution.nutrientId}:${index}`}>{index > 0 ? "; " : ""}{t(copy.supplementDose, {
                   product: contribution.productName, dose: item.dose, unit: item.doseUnit, contribution: supplementContribution(contribution),
                 })}</span>)}{Boolean(item.localTimes.length) && <> · {formatList(item.localTimes)}</>}</p>) : <p>{t(copy.noSupplements)}</p>}
             <small>{t(copy.scheduleOnly)}</small>
-          </section>
+          </section>}
         </li>;
       })}
     </ol>

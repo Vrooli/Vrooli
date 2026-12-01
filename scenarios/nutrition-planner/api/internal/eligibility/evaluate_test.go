@@ -13,6 +13,7 @@ func TestRequiredRulesCannotBeOverriddenByPreferences(t *testing.T) {
 	}
 }
 
+// [REQ:ELIG-002]
 func TestMissingEvidenceIsNotAbsence(t *testing.T) {
 	ready := []Method{{ID: "ready", PreparationMode: PreparationReadyToEat}}
 	decision := Evaluate(Profile{Allergies: []string{"soy"}}, Candidate{AllergenEvidence: map[string]EvidenceState{}, Methods: ready})
@@ -93,6 +94,32 @@ func TestMethodsRequireEveryCapabilityAndRecipeNeedsAMethod(t *testing.T) {
 	decision = Evaluate(profile, Candidate{})
 	if decision.Status != NeedsInformation || len(decision.Methods) != 0 {
 		t.Fatalf("methodless legacy recipe was treated as a complete method: %#v", decision)
+	}
+}
+
+func TestLegacySetupEquipmentIDsMatchTheirCanonicalIDs(t *testing.T) {
+	for _, pair := range [][2]string{{"stock_pot", "stockpot"}, {"sheet_pan", "baking_sheet"}} {
+		if !sameEquipmentID(pair[0], pair[1]) {
+			t.Errorf("legacy ID %q should match canonical ID %q", pair[0], pair[1])
+		}
+	}
+	profile := Profile{
+		Appliances: []string{"pressure_cooker"},
+		Cookware:   []string{"baking_sheet"},
+		Tools:      []string{"kitchen_scale"},
+	}
+	candidate := Candidate{Methods: []Method{{
+		ID: "legacy-sheet-pan", PreparationMode: PreparationCooking,
+		RequiredAppliances: []string{"pressure_cooker"},
+		RequiredCookware:   []string{"sheet_pan"},
+		RequiredTools:      []string{"kitchen_scale"},
+	}}}
+	decision := Evaluate(profile, candidate)
+	if decision.Status != Eligible || len(decision.ViableMethodIDs) != 1 {
+		t.Fatalf("legacy sheet-pan requirement did not match canonical profile capability: %#v", decision)
+	}
+	if sameEquipmentID("stockpot", "pressure_cooker") {
+		t.Fatal("distinct equipment IDs were treated as aliases")
 	}
 }
 

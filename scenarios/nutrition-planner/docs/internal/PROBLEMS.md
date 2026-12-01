@@ -193,6 +193,17 @@ Test Genie run `20261201-061811-6b9b5c89` passed unit, storage, portability, per
 - Program Runtime's empty portfolio aggregate returned a nullable sum. The owner query now returns zero counts and the mounted provider passed Nooch validation. The live provider still needs the repaired build. [Program Runtime repair](/tmp/nooch-release-gates/programs-repair/REPORT.md)
 - The comprehensive catalog admitted the Landing Page Business Suite Stripe phase for Nooch. Its receipt reported 12 test catalog verification reads, zero catalog changes, and unknown payment outcomes. The owner descriptor and service now enforce phase scope in source. The existing running Test Genie loaded the earlier descriptor. [Redacted phase receipt](/tmp/nooch-release-gates/stripe-nonowner-receipt.json) · [Source applicability regression](/tmp/nooch-release-gates/stripe-descriptor-tests.log)
 
+### Refreshed comprehensive validation — 2026-12-01
+
+Fresh Test Genie run `20261201-122050-8a72b944` used the current 30-phase catalog after the Test Genie lifecycle refresh. **23 passed, four failed, one skipped, and two were not evaluated.** Unit, dependencies, quality, docs, performance, business, experience-contract, storage, programs, proto, AI conformance, branding, and the other local gates passed. The LPBS Stripe phase was correctly `not_applicable` for Nooch.
+
+- `workflow` failed seven BAS cases because workflow execution requires an authenticated BAS account. The execution receipt is `effbc2ab-b882-4a8a-abda-5b0f8cbd57ee`; no account was added or configured.
+- `security` remains failed with 30 redacted Gitleaks matches in the preserved, hash-pinned `docs/reference/selected-2026-10-03/selected-dossier-native-snapshot.json:1`, 12 advisory warnings, and 184 informational findings. Current Gosec code findings are cleared, including those inside retained source archives. Gitleaks scanning remains active. Do not rewrite the pinned snapshot without its owner’s disposition.
+- `channel-conformance` and `launch-video-media` are provider-unavailable. `experience` and `credential-leak-proof` are not evaluated because runtime evidence depends on BAS. Static UI health now has zero errors for the repaired API-base resolver and Week Prep shell findings; its full run records 155 warnings and 174 infos.
+- Architecture was skipped. The refreshed run’s exact terminal summary is retained at `/tmp/nooch-final2-findings.json`; per-phase artifacts remain cataloged by run ID.
+
+The targeted changes and current run are recorded in [`PROGRESS.md`](PROGRESS.md). No Nooch server restart, deployment, public/demo database mutation, provider installation, or provider configuration occurred. The selected visual matrix, production artwork, personal timed baseline, and required provider receipts remain open.
+
 
 ### 2026-12-01 — Cooking timers across tabs and reconnects
 
@@ -251,3 +262,8 @@ The superseded 2026-09-18 scaffold implementation entry was retired on 2026-11-2
 The earlier unit PASS/storage FAIL is preserved as historical evidence. Shared analyzer defects have now been repaired without modifying the Nooch query code or suppressing safety gates: checked Close initializers and the qualified split bootstrap are recognized. Source package regressions and storage-manager unit run `20261013-231238-5ce819c4` pass; the supported detector restart is healthy; live validation reports zero errors and two startup raw-handle warnings. Nooch storage run `20261013-231714-b3c867ad` passes. Remaining: acknowledge and qualify Nooch's repaired API build through the existing owner, then finish E30/connected/exact-build visual/restore acceptance. Product acceptance and native team continuation are not inferred from this repair.
 
 Final adversarial tightening: return-before-reconciliation and pool rebinding regressions also pass; final storage-manager unit run `20261013-232826-4ca9559f` PASS, final deployed detector build `c878fd39…` healthy and live Nooch validation still has zero errors/two warnings. Summary: `docs/internal/delivery-operations/2026-10-12/sources/execution-evidence/2026-10-13/storage-repair-final-summary.json`.
+
+
+### Instruction conflict — plan execution — 2026-12-01
+
+The repository's `implementation-plan-execution` skill requires Plan Manager reads, execution logs, and boundary extensions. Nutrition Planner's active redesign plan §10 explicitly prohibits Plan Manager, and the operator's standing constraint repeats that prohibition. The more specific project authorization governs this work; no Plan Manager command was run. This is an unresolved skill/workflow conflict, not a product finding. Follow the active Nooch prohibition until its owner changes it.

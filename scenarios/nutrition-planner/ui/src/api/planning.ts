@@ -3,6 +3,7 @@ import { MealMoveAction, PlanningService, type GetPlanResponse, type GetShopping
 import { freshTransport, transport, type ReadOptions } from "./client";
 import type { CuratedRecipeSource } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
 import type { CoverageSlice } from "./nutrition";
+import { isBoolean, isNumber, isRecord, isString, isStringArray, parseJson } from "./json";
 
 const client = createClient(PlanningService, transport);
 const freshClient = createClient(PlanningService, freshTransport);
@@ -49,13 +50,75 @@ type WireDraft = Omit<PlanDraft, DraftArrayKey | "currentRevision"> & {
   [Key in DraftArrayKey]?: PlanDraft[Key] | null;
 };
 
-function decodeDraft(draft: WireDraft, currentRevision: bigint): PlanDraft {
+function isOptionalFields(record: Record<string, unknown>, fields: Record<string, (value: unknown) => boolean>): boolean {
+  return Object.entries(fields).every(([key, accepts]) => record[key] === undefined || accepts(record[key]));
+}
+
+function isPlanOccurrence(value: unknown): value is PlanOccurrence {
+  return isRecord(value) && isString(value.date) && isString(value.recipeId) && isString(value.recipeName) &&
+    isString(value.reason) && isBoolean(value.locked) && isOptionalFields(value, {
+      slotName: isString, mode: isString, quantity: isString, householdQuantity: isString, recipeRevision: isNumber,
+      leftoverSourceDate: isString, leftoverSourceSlot: isString, userSelected: isBoolean,
+    });
+}
+
+function isPlanUnresolved(value: unknown): value is PlanDraft["unresolved"][number] {
+  return isRecord(value) && isString(value.date) && isString(value.code) && isString(value.message) &&
+    isOptionalFields(value, { slotName: isString, candidateIds: isStringArray, quantity: isString, householdQuantity: isString });
+}
+
+function isNutritionFit(value: unknown): value is PlanDayNutritionFit[] {
+  return Array.isArray(value) && value.every((day) => isRecord(day) && isString(day.date) &&
+    (day.status === "within_bounds" || day.status === "outside_bounds" || day.status === "incomplete" || day.status === "required_conflict" || day.status === "historical") &&
+    isBoolean(day.searchLimited) && Array.isArray(day.targets) && day.targets.every((target) => isRecord(target) &&
+      isString(target.nutrientId) && isString(target.unit) && isString(target.known) && isBoolean(target.complete) && isStringArray(target.unresolved) &&
+      isString(target.lower) && isString(target.upper) && isString(target.status) && isString(target.reason) && isString(target.provenance) && isString(target.enforcement)) &&
+    isOptionalFields(day, { search: (search) => isRecord(search) &&
+      (search.outcome === "timed_out" || search.outcome === "bounded" || search.outcome === "infeasible") &&
+      isNumber(search.choiceLimit) && isNumber(search.beamWidth) && isNumber(search.seconds) }));
+}
+
+function isPrepWorkload(value: unknown): value is PrepWorkload {
+  return isRecord(value) && isNumber(value.activeMinutes) && isNumber(value.elapsedMinutes) && isNumber(value.separateActiveMinutes) &&
+    isNumber(value.savingsMinutes) && isNumber(value.unknownMeals) && Array.isArray(value.days) && value.days.every((day) =>
+      isRecord(day) && isString(day.date) && isNumber(day.activeMinutes) && isNumber(day.elapsedMinutes) &&
+      isNumber(day.separateActiveMinutes) && Array.isArray(day.meals) && day.meals.every((meal) =>
+        isRecord(meal) && isString(meal.slotName) && isString(meal.recipeName) && isString(meal.recipeId) && isNumber(meal.revision) &&
+        isOptionalFields(meal, { portions: isString, householdPortions: isString, batchYield: isString, servingUnit: isString, methodId: isString,
+          methodName: isString, preparationMode: isString, leftoverFrom: isPrepSlot, laterUses: isPrepSlotArray, reuseOptions: isPrepSlotArray, unknown: isString })) &&
+      isOptionalFields(day, { tasks: (tasks) => Array.isArray(tasks) && tasks.every((task) => isRecord(task) && isString(task.slotName) &&
+        isString(task.label) && isNumber(task.startMinute) && isNumber(task.activeMinutes) && isNumber(task.passiveMinutes)) }));
+}
+
+function isPrepSlot(value: unknown): value is PrepSlot {
+  return isRecord(value) && isString(value.date) && isString(value.slotName);
+}
+
+function isPrepSlotArray(value: unknown): value is PrepSlot[] {
+  return Array.isArray(value) && value.every(isPrepSlot);
+}
+
+function isWireDraft(value: unknown): value is WireDraft {
+  return isRecord(value) && (value.occurrences === undefined || value.occurrences === null || (Array.isArray(value.occurrences) && value.occurrences.every(isPlanOccurrence))) &&
+    (value.unresolved === undefined || value.unresolved === null || (Array.isArray(value.unresolved) && value.unresolved.every(isPlanUnresolved))) &&
+    (value.inputReferences === undefined || value.inputReferences === null || isStringArray(value.inputReferences)) &&
+    isString(value.runId) && isNumber(value.seed) && isOptionalFields(value, {
+      prep: isPrepWorkload, nutritionFit: isNutritionFit,
+      evaluation: (evaluation) => isRecord(evaluation) && isBoolean(evaluation.complete) && isOptionalFields(evaluation, { evidenceGaps: isStringArray }),
+      checkoutBudget: (budget) => isRecord(budget) && isString(budget.amount) && isString(budget.currency) && isString(budget.fromDate) &&
+        isString(budget.toDate) && (budget.status === "within_budget" || budget.status === "over_budget" || budget.status === "incomplete") &&
+        isOptionalFields(budget, { knownAmount: isString, unknownItems: isStringArray, unknownSlots: isNumber }),
+    });
+}
+
+function decodeDraft(value: unknown, currentRevision: bigint): PlanDraft {
+  if (!isWireDraft(value)) throw new Error("The API returned an invalid plan draft.");
   return {
-    ...draft,
+    ...value,
     currentRevision,
-    occurrences: draft.occurrences ?? [],
-    unresolved: draft.unresolved ?? [],
-    inputReferences: draft.inputReferences ?? [],
+    occurrences: value.occurrences ?? [],
+    unresolved: value.unresolved ?? [],
+    inputReferences: value.inputReferences ?? [],
   };
 }
 
@@ -86,14 +149,14 @@ export type PreparedCoverageGroup = {
 type WirePreparedGroup = Omit<PreparedCoverageGroup, "source" | "recipeRevision" | "reservations"> & {
   source?: PrepSlot;
   recipeRevision: bigint | string;
-  reservations: (Omit<PreparedReservation, "meal"> & { meal?: PrepSlot })[];
+  reservations: (Omit<PreparedReservation, "meal" | "locked"> & { meal?: PrepSlot; locked?: boolean })[];
 };
 
 export function decodePreparedGroup(group: WirePreparedGroup): PreparedCoverageGroup {
   if (!group.source) throw new Error("The API returned a prepared batch without a source meal.");
   const reservations = group.reservations.map((row) => {
     if (!row.meal) throw new Error("The API returned a prepared reservation without a meal.");
-    return { ...row, meal: row.meal };
+    return { ...row, meal: row.meal, locked: row.locked ?? false };
   });
   return { ...group, source: group.source, recipeRevision: Number(group.recipeRevision), reservations };
 }
@@ -125,19 +188,13 @@ type PreparedRepairInput = {
 export async function previewPreparedRepair(input: PreparedRepairInput): Promise<{ revision: bigint; preview: PreparedRepairPreview }> {
   const response = await freshClient.previewPreparedRepair(input);
   try {
-    type WirePreview = Omit<PreparedRepairPreview, "draft" | "before" | "after" | "shoppingChanges"> & {
-      draft: WireDraft;
-      before: WirePreparedGroup;
-      after?: WirePreparedGroup;
-      shoppingChanges?: SwapShoppingChange[] | null;
-    };
-    const parsed = JSON.parse(response.previewJson) as WirePreview;
+    const parsed = parseJson(response.previewJson, isPreparedRepairPreview);
     const preview = {
       ...parsed,
       draft: decodeDraft(parsed.draft, response.revision),
       before: decodePreparedGroup(parsed.before),
       after: parsed.after && decodePreparedGroup(parsed.after),
-      shoppingChanges: parsed.shoppingChanges ?? [],
+      shoppingChanges: decodeSwapShoppingChanges(parsed.shoppingChanges ?? []),
     };
     return { revision: response.revision, preview };
   } catch {
@@ -161,7 +218,7 @@ export async function generatePlan(input: { workspaceId: string; dates: string[]
     lockedRecipeIds: input.lockedRecipeIds ?? {}, seed: 0n, useProfilePriorities: true,
     ...(input.requiredCheckoutBudget && { requiredCheckoutBudget: input.requiredCheckoutBudget }),
   });
-  try { return decodeDraft(JSON.parse(response.draftJson) as WireDraft, response.currentRevision); } catch { throw new Error("The API returned an unreadable plan draft."); }
+  try { return decodeDraft(parseJson(response.draftJson, isWireDraft), response.currentRevision); } catch { throw new Error("The API returned an unreadable plan draft."); }
 }
 
 export type SavedMealEligibility = NonNullable<GetPlanResponse["savedMealEligibility"]>;
@@ -170,7 +227,7 @@ export type PlanUndo = NonNullable<GetPlanResponse["latestSwapUndo"]>;
 export async function getPlan(input: { workspaceId: string; fromDate: string; toDate: string }, options?: ReadOptions): Promise<{ draft: PlanDraft; hasPlan: boolean; savedMealEligibility?: SavedMealEligibility; latestUndo?: PlanUndo }> {
   const response = await (options?.fresh ? freshClient : client).getPlan(input);
   try {
-    const draft = decodeDraft(JSON.parse(response.draftJson) as WireDraft, response.currentRevision);
+    const draft = decodeDraft(parseJson(response.draftJson, isWireDraft), response.currentRevision);
     return { draft, hasPlan: response.hasPlan, savedMealEligibility: response.savedMealEligibility, ...(response.latestSwapUndo && { latestUndo: response.latestSwapUndo }) };
   } catch {
     throw new Error("The API returned an unreadable saved plan.");
@@ -182,7 +239,8 @@ export async function applyPlan(input: { workspaceId: string; expectedRevision: 
   const response = await client.applyPlan({ workspaceId: input.workspaceId, expectedRevision: input.expectedRevision, draftJson: JSON.stringify(draft) });
   const result = { revision: response.revision, ...(response.undoId && { undoId: response.undoId }) };
   try {
-    const accepted = JSON.parse(response.planJson) as Omit<PlanDraft, "currentRevision">;
+    const accepted: unknown = JSON.parse(response.planJson);
+    if (!isRecord(accepted) || !isStringArray(accepted.inputReferences)) return result;
     return { ...result, inputReferences: accepted.inputReferences };
   } catch {
     return result;
@@ -206,7 +264,7 @@ export async function previewMealPortions(input: {
 }): Promise<MealPortionsReview> {
   const response = await freshClient.previewMealPortions(input);
   try {
-    const preview = JSON.parse(response.previewJson) as Omit<MealPortionsReview, "revision" | "draft"> & { draft: WireDraft };
+    const preview = parseJson(response.previewJson, isMealPortionsPreview);
     return { ...preview, revision: response.revision, draft: decodeDraft(preview.draft, response.revision) };
   } catch {
     throw new Error("The API returned an unreadable portion review.");
@@ -229,14 +287,10 @@ export async function previewMealMove(input: {
 }, signal: AbortSignal): Promise<MealMoveReview> {
   const response = await freshClient.previewMealMove({ ...input, action: mealMoveActions[input.action] }, { signal });
   try {
-    type WireReview = Omit<MealMoveReview, "revision" | "draft" | "shoppingChanges"> & {
-      draft: WireDraft;
-      shoppingChanges?: SwapShoppingChange[] | null;
-    };
-    const preview = JSON.parse(response.previewJson) as WireReview;
+    const preview = parseJson(response.previewJson, isMealMoveReview);
     return {
       ...preview, revision: response.revision, draft: decodeDraft(preview.draft, response.revision),
-      shoppingChanges: preview.shoppingChanges ?? [],
+      shoppingChanges: decodeSwapShoppingChanges(preview.shoppingChanges ?? []),
     };
   } catch {
     throw new Error("The API returned an unreadable meal move review.");
@@ -248,7 +302,7 @@ export type DayNutritionImpact = { date: string; before: CoverageSlice; after: C
 export type PreparedBatchImpact = { batchId: string; recipeId: string; recipeName: string; recipeRevision: number; available: string; unit: string };
 export async function previewSwap(input: { workspaceId: string; expectedRevision: bigint; date: string; slotName: string; replacementRecipeId: string; replaceMatchingFuture?: boolean; unlockSelected?: boolean; dependentChoices?: DependentSwapChoice[] }): Promise<{ revision: bigint; preview: { draft: PlanDraft; changes: SwapMealChange[]; relatedOccurrences: RelatedOccurrence[]; preparedBatchImpacts: PreparedBatchImpact[]; leftoverChanges?: LeftoverChange[]; nutritionChanges?: DayNutritionImpact[]; prepChanges?: DayPrepImpact[]; shoppingChanges: { key: string; before?: ShoppingLine; after?: ShoppingLine }[] }; affectedDates: string[] }> {
   const response = await client.previewSwap({ workspaceId: input.workspaceId, expectedRevision: input.expectedRevision, date: input.date, slotName: input.slotName, replacementRecipeId: input.replacementRecipeId, replaceMatchingFuture: input.replaceMatchingFuture ?? false, unlockSelected: input.unlockSelected ?? false, ...(input.dependentChoices?.length && { dependentChoices: input.dependentChoices }) });
-  try { const parsed = JSON.parse(response.previewJson) as { draft: WireDraft; changes: SwapMealChange[]; relatedOccurrences?: RelatedOccurrence[]; preparedBatchImpacts?: PreparedBatchImpact[]; leftoverChanges?: LeftoverChange[]; nutritionChanges?: DayNutritionImpact[]; prepChanges?: DayPrepImpact[]; shoppingChanges?: { key: string; before?: ShoppingLine; after?: ShoppingLine }[] }; return { revision: response.revision, preview: { draft: decodeDraft(parsed.draft, response.revision), changes: parsed.changes, relatedOccurrences: parsed.relatedOccurrences ?? [], preparedBatchImpacts: parsed.preparedBatchImpacts ?? [], leftoverChanges: parsed.leftoverChanges, nutritionChanges: parsed.nutritionChanges, prepChanges: parsed.prepChanges, shoppingChanges: parsed.shoppingChanges ?? [] }, affectedDates: response.affectedDates }; } catch { throw new Error("The API returned an unreadable swap preview."); }
+  try { const parsed = parseJson(response.previewJson, isSwapPreview); return { revision: response.revision, preview: { draft: decodeDraft(parsed.draft, response.revision), changes: parsed.changes, relatedOccurrences: parsed.relatedOccurrences ?? [], preparedBatchImpacts: parsed.preparedBatchImpacts ?? [], leftoverChanges: parsed.leftoverChanges, nutritionChanges: parsed.nutritionChanges, prepChanges: parsed.prepChanges, shoppingChanges: decodeSwapShoppingChanges(parsed.shoppingChanges ?? []) }, affectedDates: response.affectedDates }; } catch { throw new Error("The API returned an unreadable swap preview."); }
 }
 
 type UndoMealChange = SwapMealChange & {
@@ -262,8 +316,8 @@ export type PlanUndoPreview = { changes: UndoMealChange[]; shoppingChanges: Swap
 export async function previewPlanUndo(input: { workspaceId: string; undoId: string }): Promise<{ reviewToken: string; preview: PlanUndoPreview }> {
   const response = await freshClient.previewPlanUndo(input);
   try {
-    const result = JSON.parse(response.previewJson) as { changes?: PlanUndoPreview["changes"] | null; shoppingChanges?: PlanUndoPreview["shoppingChanges"] | null };
-    return { reviewToken: response.reviewToken, preview: { changes: result.changes ?? [], shoppingChanges: result.shoppingChanges ?? [] } };
+    const result = parseJson(response.previewJson, isPlanUndoPreview);
+    return { reviewToken: response.reviewToken, preview: { changes: result.changes ?? [], shoppingChanges: decodeSwapShoppingChanges(result.shoppingChanges ?? []) } };
   } catch {
     throw new Error("The API returned an unreadable undo review.");
   }
@@ -378,4 +432,177 @@ export async function recordFeedback(input: { workspaceId: string; expectedRevis
 
 export async function undoFeedback(input: { workspaceId: string; date: string }): Promise<void> {
   await client.undoFeedback(input);
+}
+
+
+type WirePreparedRepairPreview = Omit<PreparedRepairPreview, "draft" | "before" | "after" | "shoppingChanges"> & {
+  draft: WireDraft;
+  before: WirePreparedGroup;
+  after?: WirePreparedGroup;
+  shoppingChanges?: WireSwapShoppingChange[] | null;
+};
+type WireMealPortionsPreview = Omit<MealPortionsReview, "revision" | "draft"> & { draft: WireDraft };
+type WireMealMoveReview = Omit<MealMoveReview, "revision" | "draft" | "shoppingChanges"> & {
+  draft: WireDraft;
+  shoppingChanges?: WireSwapShoppingChange[] | null;
+};
+type WireSwapPreview = {
+  draft: WireDraft;
+  changes: SwapMealChange[];
+  relatedOccurrences?: RelatedOccurrence[];
+  preparedBatchImpacts?: PreparedBatchImpact[];
+  leftoverChanges?: LeftoverChange[];
+  nutritionChanges?: DayNutritionImpact[];
+  prepChanges?: DayPrepImpact[];
+  shoppingChanges?: WireSwapShoppingChange[];
+};
+type WirePlanUndoPreview = { changes?: UndoMealChange[] | null; shoppingChanges?: WireSwapShoppingChange[] | null };
+
+function isWirePreparedGroup(value: unknown): value is WirePreparedGroup {
+  return isRecord(value) && isString(value.recipeId) && isString(value.recipeName) &&
+    (typeof value.recipeRevision === "bigint" || (isString(value.recipeRevision) && Number.isFinite(Number(value.recipeRevision)))) && isString(value.unit) &&
+    isStringArray(value.batchIds) && isString(value.planned) && isString(value.actual) && isString(value.available) &&
+    isString(value.shortfall) && Array.isArray(value.reservations) && value.reservations.every((row) =>
+      isRecord(row) && isString(row.planned) && isString(row.covered) && isString(row.taken) && isString(row.shortfall) &&
+      (row.locked === undefined || isBoolean(row.locked)) && isBoolean(row.canRepair) && isOptionalFields(row, { meal: isPrepSlot, state: isString })) &&
+    isOptionalFields(value, { source: isPrepSlot });
+}
+
+function isPreparedRepairPreview(value: unknown): value is WirePreparedRepairPreview {
+  return isRecord(value) && isWireDraft(value.draft) && isWirePreparedGroup(value.before) &&
+    isOptionalFields(value, { after: isWirePreparedGroup, shoppingChanges: (rows) => rows === null || isArrayOf(rows, isSwapShoppingChange),
+      prepChanges: (rows) => rows === undefined || isArrayOf(rows, isDayPrepImpact),
+      nutritionChanges: (rows) => rows === undefined || isArrayOf(rows, isDayNutritionImpact) });
+}
+
+function isMealPortionsPreview(value: unknown): value is WireMealPortionsPreview {
+  return isRecord(value) && isWireDraft(value.draft) && isPlanOccurrence(value.before) && isPlanOccurrence(value.after) &&
+    isArrayOf(value.shoppingChanges, isSwapShoppingChange) && isOptionalFields(value, {
+      prepChanges: (rows) => isArrayOf(rows, isDayPrepImpact), nutritionChanges: (rows) => isArrayOf(rows, isDayNutritionImpact),
+    });
+}
+
+function isMealMoveReview(value: unknown): value is WireMealMoveReview {
+  return isRecord(value) && isWireDraft(value.draft) && isPrepSlotArray(value.changed) &&
+    isOptionalFields(value, { shoppingChanges: (rows) => rows === null || isArrayOf(rows, isSwapShoppingChange),
+      prepChanges: (rows) => isArrayOf(rows, isDayPrepImpact), nutritionChanges: (rows) => isArrayOf(rows, isDayNutritionImpact) });
+}
+
+function isSwapPreview(value: unknown): value is WireSwapPreview {
+  return isRecord(value) && isWireDraft(value.draft) && isArrayOf(value.changes, isSwapMealChange) &&
+    isOptionalFields(value, { relatedOccurrences: (rows) => isArrayOf(rows, isRelatedOccurrence),
+      preparedBatchImpacts: (rows) => isArrayOf(rows, isPreparedBatchImpact), leftoverChanges: (rows) => isArrayOf(rows, isLeftoverChange),
+      nutritionChanges: (rows) => isArrayOf(rows, isDayNutritionImpact), prepChanges: (rows) => isArrayOf(rows, isDayPrepImpact),
+      shoppingChanges: (rows) => isArrayOf(rows, isSwapShoppingChange) });
+}
+
+function isPlanUndoPreview(value: unknown): value is WirePlanUndoPreview {
+  return isRecord(value) && isOptionalFields(value, {
+    changes: (rows) => rows === null || isArrayOf(rows, isUndoMealChange),
+    shoppingChanges: (rows) => rows === null || isArrayOf(rows, isSwapShoppingChange),
+  });
+}
+
+function isArrayOf<T>(value: unknown, guard: (item: unknown) => item is T): value is T[] {
+  return Array.isArray(value) && value.every(guard);
+}
+
+function isShoppingLine(value: unknown): value is Partial<ShoppingLine> {
+  return isRecord(value) && isOptionalFields(value, { key: isString, label: isString, need: isString, stock: isString, missing: isString,
+    packageCount: isString, price: isString, sourceRecipeIds: isStringArray, checked: isBoolean, haveThis: isBoolean, actualQuantity: isString,
+    actualUnit: isString, actualPrice: isString, purchaseOmitted: isBoolean,
+      availableStock: isString, portionCost: isString, checkoutTotal: isString, actualSpend: isString, manual: isBoolean,
+      aisle: isString, manualFulfilled: isString, manualRemoved: isBoolean, pickup: (pickup) => isRecord(pickup) &&
+        isString(pickup.id) && isString(pickup.amount) && isString(pickup.unit) && isBoolean(pickup.stockCompatible),
+      pickupAmount: isString, pickupUnit: isString, remainingToPickUp: isString,
+    });
+}
+
+type WireSwapShoppingChange = { key: string; before?: Partial<ShoppingLine>; after?: Partial<ShoppingLine> };
+
+function isSwapShoppingChange(value: unknown): value is WireSwapShoppingChange {
+  return isRecord(value) && isString(value.key) && isOptionalFields(value, { before: isShoppingLine, after: isShoppingLine });
+}
+
+function decodeShoppingLine(value: Partial<ShoppingLine>): ShoppingLine {
+  return {
+    key: value.key ?? "", label: value.label ?? "", need: value.need ?? "", stock: value.stock ?? "",
+    missing: value.missing ?? "", packageCount: value.packageCount ?? "", price: value.price ?? "",
+    sourceRecipeIds: value.sourceRecipeIds ?? [], checked: value.checked ?? false, haveThis: value.haveThis ?? false,
+    actualQuantity: value.actualQuantity ?? "", actualUnit: value.actualUnit ?? "", actualPrice: value.actualPrice ?? "",
+    purchaseOmitted: value.purchaseOmitted ?? false, ...value,
+  };
+}
+
+function decodeSwapShoppingChanges(changes: WireSwapShoppingChange[]): SwapShoppingChange[] {
+  return changes.map(({ key, before, after }) => ({ key, ...(before && { before: decodeShoppingLine(before) }), ...(after && { after: decodeShoppingLine(after) }) }));
+}
+
+function isSwapMealChange(value: unknown): value is SwapMealChange {
+  return isRecord(value) && isString(value.date) && isString(value.slotName) && isString(value.beforeName) &&
+    isString(value.afterName) && isOptionalFields(value, { beforeId: isString, beforeUnresolved: isBoolean, afterUnresolved: isBoolean });
+}
+
+function isRelatedOccurrence(value: unknown): value is RelatedOccurrence {
+  return isRecord(value) && isString(value.date) && isString(value.slotName) && isNumber(value.recipeRevision) &&
+    isString(value.recipeName) && isBoolean(value.locked);
+}
+
+function isPreparedBatchImpact(value: unknown): value is PreparedBatchImpact {
+  return isRecord(value) && isString(value.batchId) && isString(value.recipeId) && isString(value.recipeName) &&
+    isNumber(value.recipeRevision) && isString(value.available) && isString(value.unit);
+}
+
+function isLeftoverChange(value: unknown): value is LeftoverChange {
+  return isRecord(value) && isPrepSlot(value.meal) && isPrepSlot(value.formerSource) && isBoolean(value.freshCooking) &&
+    isOptionalFields(value, { disposition: (item) => item === "replacement" || item === "unresolved", quantity: isString,
+      locked: isBoolean, repairable: isBoolean });
+}
+
+function isDayPrepImpact(value: unknown): value is DayPrepImpact {
+  return isRecord(value) && isString(value.date) && isPrepTiming(value.before) && isPrepTiming(value.after);
+}
+
+function isPrepTiming(value: unknown): value is PrepTiming {
+  return isRecord(value) && isNumber(value.activeMinutes) && isNumber(value.elapsedMinutes) && isNumber(value.unknownMeals);
+}
+
+function isDayNutritionImpact(value: unknown): value is DayNutritionImpact {
+  return isRecord(value) && isString(value.date) && isCoverageSlice(value.before) && isCoverageSlice(value.after) &&
+    isOptionalFields(value, { expectedBefore: isCoverageSlice, expectedAfter: isCoverageSlice });
+}
+
+function isCoverageSlice(value: unknown): value is CoverageSlice {
+  return isRecord(value) && isArrayOf(value.nutrients, isCoverageNutrient) && isStringArray(value.unresolved) &&
+    isStringArray(value.contributions) && isArrayOf(value.supplementOverlaps, isSupplementOverlap);
+}
+
+function isCoverageNutrient(value: unknown): value is CoverageSlice["nutrients"][number] {
+  return isRecord(value) && isString(value.nutrientId) && isString(value.known) && isString(value.unit) &&
+    isBoolean(value.complete) && isStringArray(value.unresolved) && isArrayOf(value.sources, isCoverageSource) &&
+    isArrayOf(value.targets, isCoverageTarget);
+}
+
+function isCoverageSource(value: unknown): value is CoverageSlice["nutrients"][number]["sources"][number] {
+  return isRecord(value) && isString(value.label) && isString(value.reference) && isString(value.kind);
+}
+
+function isCoverageTarget(value: unknown): value is CoverageSlice["nutrients"][number]["targets"][number] {
+  return isRecord(value) && isString(value.lower) && isString(value.upper) && isString(value.status) &&
+    isString(value.reason) && isString(value.provenance) && isString(value.enforcement);
+}
+
+function isSupplementOverlap(value: unknown): value is CoverageSlice["supplementOverlaps"][number] {
+  return isRecord(value) && isString(value.productName) && isArrayOf(value.mealEntries, isSupplementOverlapEntry) &&
+    isArrayOf(value.supplementEntries, isSupplementOverlapEntry);
+}
+
+function isSupplementOverlapEntry(value: unknown): value is CoverageSlice["supplementOverlaps"][number]["mealEntries"][number] {
+  return isRecord(value) && isString(value.label) && isString(value.productRevisionId) && isString(value.productLabel) &&
+    isString(value.quantity) && isString(value.unit) && isBoolean(value.scheduled) && isString(value.scheduledLocalTime);
+}
+
+function isUndoMealChange(value: unknown): value is UndoMealChange {
+  return isSwapMealChange(value) && isOptionalFields(value, { beforePortions: isString, afterPortions: isString,
+    beforeResidual: isString, afterResidual: isString });
 }

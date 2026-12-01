@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { create } from "@bufbuild/protobuf";
+import { ProfileSchema } from "@vrooli/proto-types/nutrition-planner/v1/profile/profile_pb";
 import { expectNoA11yViolations, renderWithProviders } from "../../test-utils";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -153,6 +155,9 @@ describe("KitchenPage", () => {
     expect(screen.getByText(stock.itemId)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: t(kitchen.manageShopping) })).toHaveAttribute("href", "/groceries");
     await userEvent.click(screen.getByRole("tab", { name: t(kitchen.equipment) }));
+    expect(screen.getByRole("heading", { name: t(kitchen.equipmentQuestion) })).toBeVisible();
+    expect(screen.getByText(t(kitchen.equipmentHelp))).toBeVisible();
+    expect(screen.getByTestId("kitchen-selected-count")).toHaveTextContent(t(kitchen.selectedEquipmentCount, { count: 3 }));
     expect(screen.getByRole("button", { name: t(kitchen.removeEquipment, { equipment: t(kitchen.cooktop) }) })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: t(kitchen.selectEquipment, { equipment: t(kitchen.oven) }) })).toHaveAttribute("aria-pressed", "false");
   });
@@ -213,7 +218,7 @@ describe("KitchenPage", () => {
     await waitFor(() => expect(recordInventoryEvent).toHaveBeenCalledWith(expect.objectContaining({ itemId: "beans", lotId: "beans-lot", amount: "1", storage: "fridge" })));
   });
 
-  it("persists disconnected stock locally and requires an online review and explicit confirmation", async () => {
+  it("[REQ:SYS-006] persists disconnected stock locally and requires an online review and explicit confirmation", async () => {
     localStorage.clear();
     const connection = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     try {
@@ -360,7 +365,7 @@ describe("KitchenPage", () => {
     renderWithProviders(<KitchenPage />);
     await userEvent.click(await screen.findByRole("tab", { name: t(kitchen.equipment) }));
     fireEvent.error(screen.getByRole("img", { name: t(strings.kitchenScene.alt) }));
-    expect(screen.getByRole("status")).toHaveTextContent(t(strings.kitchenScene.unavailable));
+    expect(screen.getByText(t(strings.kitchenScene.unavailable))).toHaveAttribute("role", "status");
     expect(screen.getByRole("button", { name: t(kitchen.removeEquipment, { equipment: t(kitchen.cooktop) }) })).toBeEnabled();
     expect(applyProfile).not.toHaveBeenCalled();
   });
@@ -382,6 +387,41 @@ describe("KitchenPage", () => {
       workspaceId: "w1", expectedRevision: 1n, preset: "vegan", excludedGroups: ["meat"], allergies: ["peanut"], appliances: ["stove", "oven"], cookware: ["saucepan"], tools: ["chef_knife"], costWeight: 0.2, effortWeight: 0.4, varietyWeight: 0.4,
     }));
     expect(screen.getByRole("button", { name: t(kitchen.removeEquipment, { equipment: t(kitchen.oven) }) })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("offers the complete R15.2 equipment catalog and persists canonical IDs", async () => {
+    renderWithProviders(<KitchenPage />);
+    await userEvent.click(await screen.findByRole("tab", { name: t(kitchen.equipment) }));
+    await userEvent.click(screen.getByText(t(kitchen.moreEquipment), { selector: "summary" }));
+    for (const label of [kitchen.pressureCooker, kitchen.kettle, kitchen.foodProcessor, kitchen.immersionBlender, kitchen.refrigerator, kitchen.freezerAccess]) {
+      expect(screen.getByRole("button", { name: t(kitchen.selectEquipment, { equipment: t(label) }) })).toBeVisible();
+    }
+    await userEvent.click(screen.getByRole("button", { name: t(kitchen.selectEquipment, { equipment: t(kitchen.pressureCooker) }) }));
+    await waitFor(() => expect(applyProfile).toHaveBeenLastCalledWith(expect.objectContaining({ appliances: ["stove", "pressure_cooker"] })));
+
+    await userEvent.click(screen.getByRole("tab", { name: t(kitchen.cookware) }));
+    for (const label of [kitchen.casseroleDish, kitchen.steamerBasket]) {
+      expect(screen.getByRole("button", { name: t(kitchen.selectEquipment, { equipment: t(label) }) })).toBeVisible();
+    }
+    await userEvent.click(screen.getByRole("button", { name: t(kitchen.selectEquipment, { equipment: t(kitchen.casseroleDish) }) }));
+    await waitFor(() => expect(applyProfile).toHaveBeenLastCalledWith(expect.objectContaining({ cookware: ["saucepan", "casserole_dish"] })));
+
+    await userEvent.click(screen.getByRole("tab", { name: t(kitchen.tools) }));
+    expect(screen.getByRole("button", { name: t(kitchen.selectEquipment, { equipment: t(kitchen.basicUtensils) }) })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: t(kitchen.selectEquipment, { equipment: t(kitchen.kitchenScale) }) }));
+    await waitFor(() => expect(applyProfile).toHaveBeenLastCalledWith(expect.objectContaining({ tools: ["chef_knife", "kitchen_scale"] })));
+  });
+
+  it("shows legacy cookware IDs as their canonical selected choices", async () => {
+    getProfile.mockResolvedValue(create(ProfileSchema, {
+      workspaceId: "w1", revision: 3n, preset: "vegan", appliances: ["stove"],
+      cookware: ["stock_pot", "sheet_pan"], tools: ["chef_knife"],
+    }));
+    renderWithProviders(<KitchenPage />);
+    await userEvent.click(await screen.findByRole("tab", { name: t(kitchen.equipment) }));
+    await userEvent.click(screen.getByRole("tab", { name: t(kitchen.cookware) }));
+    expect(screen.getByRole("button", { name: t(kitchen.removeEquipment, { equipment: t(kitchen.stockpot) }) })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: t(kitchen.removeEquipment, { equipment: t(kitchen.bakingSheet) }) })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("saves range and pressure-only multicooker device details without changing categories, then reloads them", async () => {
@@ -441,23 +481,33 @@ describe("KitchenPage", () => {
     expect(screen.getByRole("button", { name: t(kitchen.selectEquipment, { equipment: t(kitchen.chefsKnife) }) })).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("rolls an optimistic equipment choice back when profile saving fails", async () => {
-    applyProfile.mockRejectedValue(new Error("offline"));
+  it("keeps an equipment choice visible after save failure and retries it", async () => {
+    applyProfile.mockRejectedValueOnce(new Error("offline"));
     renderWithProviders(<KitchenPage />);
     await userEvent.click(await screen.findByRole("tab", { name: t(kitchen.equipment) }));
     await userEvent.click(screen.getByRole("button", { name: t(kitchen.selectEquipment, { equipment: t(kitchen.oven) }) }));
     expect(await screen.findByRole("alert")).toHaveTextContent("offline");
-    expect(screen.getByRole("button", { name: t(kitchen.selectEquipment, { equipment: t(kitchen.oven) }) })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: t(kitchen.removeEquipment, { equipment: t(kitchen.oven) }) })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(t(kitchen.unsavedEquipmentChoice, { equipment: t(kitchen.oven) }))).toBeVisible();
+    expect(screen.getByTestId("kitchen-selected-count")).toHaveTextContent(t(kitchen.selectedEquipmentCount, { count: 4 }));
+    await userEvent.click(screen.getByRole("button", { name: t(kitchen.retryEquipmentSave) }));
+    await waitFor(() => expect(screen.queryByText(t(kitchen.unsavedEquipmentChoice, { equipment: t(kitchen.oven) }))).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: t(kitchen.removeEquipment, { equipment: t(kitchen.oven) }) })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("kitchen-selected-count")).toHaveTextContent(t(kitchen.selectedEquipmentCount, { count: 4 }));
+    expect(applyProfile).toHaveBeenCalledTimes(2);
   });
 
-  it("rolls a cookware choice back and exposes the save failure", async () => {
+  it("lets a user discard a cookware choice that could not be saved", async () => {
     applyProfile.mockRejectedValue(new Error("profile unavailable"));
     renderWithProviders(<KitchenPage />);
     await userEvent.click(await screen.findByRole("tab", { name: t(kitchen.equipment) }));
     await userEvent.click(screen.getByRole("tab", { name: t(kitchen.cookware) }));
     await userEvent.click(screen.getByRole("button", { name: t(kitchen.selectEquipment, { equipment: t(kitchen.fryingPan) }) }));
     expect(await screen.findByRole("alert")).toHaveTextContent("profile unavailable");
+    expect(screen.getByRole("button", { name: t(kitchen.removeEquipment, { equipment: t(kitchen.fryingPan) }) })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: t(kitchen.discardEquipmentChoice) }));
     expect(screen.getByRole("button", { name: t(kitchen.selectEquipment, { equipment: t(kitchen.fryingPan) }) })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByTestId("kitchen-selected-count")).toHaveTextContent(t(kitchen.selectedEquipmentCount, { count: 3 }));
   });
 
   it("mounts saved priorities beside household rules with a link to nutrition targets", async () => {
@@ -559,7 +609,7 @@ describe("KitchenPage", () => {
     expect(screen.queryByText(historicalRecipe)).not.toBeInTheDocument();
   });
 
-  it("reports Kitchen loading errors and rolls back a non-Error appliance save failure", async () => {
+  it("reports Kitchen loading errors and retains a non-Error appliance save failure", async () => {
     listRecipes.mockRejectedValueOnce("offline");
     const first = renderWithProviders(<KitchenPage />);
     expect(await screen.findByRole("alert")).toHaveTextContent(t(kitchen.loadError));
@@ -572,6 +622,7 @@ describe("KitchenPage", () => {
     await userEvent.click(await screen.findByRole("tab", { name: t(kitchen.equipment) }));
     await userEvent.click(screen.getByRole("button", { name: t(kitchen.selectEquipment, { equipment: t(kitchen.oven) }) }));
     expect(await screen.findByRole("alert")).toHaveTextContent(t(kitchen.equipmentSaveError));
-    expect(screen.getByRole("button", { name: t(kitchen.selectEquipment, { equipment: t(kitchen.oven) }) })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: t(kitchen.removeEquipment, { equipment: t(kitchen.oven) }) })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: t(kitchen.discardEquipmentChoice) })).toBeVisible();
   });
 });

@@ -65,6 +65,7 @@ func TestPriceRecipePortionsUsesShoppingQuantityAndPackageSelection(t *testing.T
 	}
 }
 
+// [REQ:COST-003]
 func TestPriceRecipePortionsKeepsIncompleteAndMixedSubtotalsUnknown(t *testing.T) {
 	now := time.Date(2026, 10, 3, 12, 0, 0, 0, time.UTC)
 	item := pricedRecipe(recipe.Ingredient{ID: "rice", Amount: "100", Unit: "g"}, recipe.Ingredient{ID: "beans", Amount: "200", Unit: "g"})

@@ -71,10 +71,11 @@ Quick fixes:
 make start
 
 # Or let the CLI auto-start it
-nutrition-planner --auto-start status
+nutrition-planner status --auto-start
 
 # Or override the API base for this invocation
-nutrition-planner --api-base "http://localhost:$(vrooli scenario port nutrition-planner API_PORT)" status
+API_PORT="$(vrooli scenario port nutrition-planner API_PORT)"
+nutrition-planner status --api-base "http://localhost:${API_PORT}"
 ```
 
 ### CLI behaves like an old version after editing source

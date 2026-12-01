@@ -9,7 +9,8 @@ The October 3 amendments select core30 and Today v02 over the historical fifteen
 
 **Scenario:** `nutrition-planner` (display name **Nooch**) · **Written:** 2026-09-22 ·
 **Historical goal:** the convergence goal in [`REDESIGN_GOAL.md`](REDESIGN_GOAL.md) ·
-**Historical progress records:** [`REDESIGN_LEDGER.md`](REDESIGN_LEDGER.md) and
+**Current work record:** [`PROGRESS.md`](PROGRESS.md) · **Historical findings snapshot:**
+[`REDESIGN_LEDGER.md`](REDESIGN_LEDGER.md) · **Operator feedback:**
 [`OPERATOR_FEEDBACK.md`](OPERATOR_FEEDBACK.md)
 
 This document turns the v2.0 specification and the fifteen approved concept
@@ -55,7 +56,7 @@ record what they ate. Nothing is faked, nothing is zero that is actually unknown
 and no required dietary rule is ever traded away.
 
 The effort is done only when **all** of the following hold, each with evidence in
-the ledger:
+the active acceptance record in [`PROGRESS.md`](PROGRESS.md):
 
 1. **Every surface matches its mockup.** Today (scene, editorial, and minimal
    treatments), Week, Meals, Explore, Recipe detail with Reading and Recipe map,
@@ -111,7 +112,8 @@ no test-only production code survives. Settings › Notifications is omitted or 
 as honestly unavailable unless a notification integration is built.
 
 **Blocked items do not hold the loop open forever.** An item that needs a decision,
-credential, or approval the agent does not have is recorded in the ledger with the
+credential, or approval the agent does not have is recorded in the active
+acceptance record with the
 exact ask; it does not block completion of everything else. The final report lists
 it. Everything that is not genuinely blocked must converge.
 
@@ -136,17 +138,19 @@ specification R01–R30 → Appendix A → mockups → incidental generated deta
 in `docs/mockups/`, an image brief at `docs/mockups/image-generation-brief.md`,
 and findings in a durable design doc. In this scenario the mockups live in
 [`../reference/mockups/`](../reference/mockups/README.md) (documentation-manifest
-convention), the image brief is section 7 of this plan, and findings live in
-[`REDESIGN_LEDGER.md`](REDESIGN_LEDGER.md) with the design summary in
+convention), the image brief is section 7 of this plan, active findings and review
+receipts live in [`PROGRESS.md`](PROGRESS.md), and the historical
+[`REDESIGN_LEDGER.md`](REDESIGN_LEDGER.md) is retained for provenance only, with the design summary in
 [`../concepts/EXPERIENCE.md`](../concepts/EXPERIENCE.md). Apply the ladder's gates
 to these locations.
 
 ## 3. Current state inventory
 
 Seeded 2026-09-22 from a read-only audit of the source, the live database, and
-the running instance. It answers R02.3 for this repository. **Re-verify it at the
-start of the work (milestone D0) and keep it current**; a row that is fixed moves
-to the ledger with its evidence.
+the running instance. It answers R02.3 for that baseline. This section is a
+historical starting snapshot, not current-state evidence. Reconciled findings and
+their current evidence belong in the active acceptance record in
+[`PROGRESS.md`](PROGRESS.md).
 
 ### 3.1 Headline facts
 
@@ -330,7 +334,8 @@ violation as a finding.
 
 Work in complete vertical slices (R28). This is a dependency order, not a phased
 plan; revisit any earlier slice when a later one exposes a defect. Each slice ends
-with its proof recorded in the ledger.
+  with its proof recorded in the active acceptance record in
+  [`PROGRESS.md`](PROGRESS.md).
 
 ### D0 — Foundation repair and inventory
 
@@ -445,7 +450,8 @@ Workspace export covering every record kind with explicit omissions; import and
 restore; recipe, week, and grocery PDFs in the light print theme with embedded
 fonts on A4 and Letter; CSV with formula-injection handling; legacy importer;
 populated-database migration test; accessibility; performance; the full visual
-review; the R30 report in the ledger.
+  review; the R30 report in the active acceptance record in
+  [`PROGRESS.md`](PROGRESS.md).
 
 **Exit proof:** AT-047–AT-052, ACT-026–ACT-038, ACT-054, the R27.6 journey, the
 R27.5 capture matrix reviewed against every mockup, and the final comprehensive
@@ -758,7 +764,7 @@ through image-tools (OF-003).
    (D-043). Do not stop to ask below the cap; stop generating and ask the
    operator before any call that would cross it. Record every attempt's reported
    cost (or the model-policy price when none is reported) in the manifest and the
-   running total in the ledger. At most four attempts per delivered asset without
+   active spend record in `PROGRESS.md`. At most four attempts per delivered asset without
    a recorded reason; never generate on page view, theme toggle, search, hover, or
    resize. Generation beyond this inventory needs a recorded operator decision.
 8. **Spend economically.** At policy prices, Seedream 4.5 (`image.generate.default`
@@ -811,7 +817,7 @@ runs when a milestone or certification needs them.
 | Experience contract | `experience-manager spec validate nutrition-planner --json` | Clean; bound test ids exist; machine claims pass in the experience phase. |
 | Documentation | `knowledge-observatory docs audit nutrition-planner --json` | No new findings in authored docs. |
 | Runtime | `vrooli scenario status nutrition-planner` and real CLI/API calls | Healthy, and a real workspace flow succeeds. |
-| Visual | R27.5 captures per surface, both appearances, compared side by side with the mockups | Verdict and residual gaps recorded in the ledger per surface. |
+| Visual | R27.5 captures per surface, both appearances, compared side by side with the mockups | Verdict and residual gaps recorded in the active acceptance record in `PROGRESS.md`. |
 | Integrated journey | R27.6 as a BAS flow asserting outcomes | Every step's persisted effect is verified, not just rendering. |
 | Certification | `vrooli scenario test nutrition-planner` (comprehensive), then one blocking `test-genie runs wait --json` | Every phase passes. Required before done and after the last change. |
 
@@ -821,7 +827,7 @@ driven through the repository's Playwright when a measurement needs script acces
 Store each pass's reviewed comparison set as small WebP files under
 `docs/internal/evidence/captures/<pass-id>/` (one per surface × appearance ×
 composition, named after the mockup it is compared with) and cite them from the
-ledger. Keep the set curated; do not commit raw capture dumps.
+active acceptance record in `PROGRESS.md`. Keep the set curated; do not commit raw capture dumps.
 
 **Experience states** (D-038). A state's `fixture=<state>` setup in `experience/`
 is a contract with the capture harness, not a production code path: data conditions
@@ -838,8 +844,8 @@ edit a band, baseline, test, or claim to make a check pass.
 This is the loop the goal runs. It follows `harness-goal-authoring` §6.
 
 1. At the start of every pass, re-read
-   [`OPERATOR_FEEDBACK.md`](OPERATOR_FEEDBACK.md), the open findings in
-   [`REDESIGN_LEDGER.md`](REDESIGN_LEDGER.md), and this plan's section 1.
+   [`OPERATOR_FEEDBACK.md`](OPERATOR_FEEDBACK.md), the active open findings and
+   review receipts in [`PROGRESS.md`](PROGRESS.md), and this plan's section 1.
 2. Build or repair the highest-priority open item along the section 5 spine.
 3. When everything looks finished, run a **fresh hostile review pass** as a
    skeptic who wants to reject the work. Judge:
@@ -855,7 +861,8 @@ This is the loop the goal runs. It follows `harness-goal-authoring` §6.
    - **Accessibility and performance:** keyboard, focus, names, contrast, reduced
      motion, 200 % zoom, touch targets, image budgets, layout shift.
    - **Docs:** code and docs agree; this plan's section 3 reflects reality.
-4. Record every finding in the ledger with an id, fix it, and record the
+4. Record every finding in the active acceptance record in `PROGRESS.md` with an
+   id, fix it, and record the
    resolution with evidence. Over-engineering, ornament the design did not ask
    for, and new technical debt are findings too.
 5. Done = **two consecutive fresh passes with zero material findings** and zero

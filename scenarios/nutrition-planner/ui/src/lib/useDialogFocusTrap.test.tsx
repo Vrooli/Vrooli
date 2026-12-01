@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { renderWithProviders } from "../test-utils";
+import { renderWithProviders, requireValue } from "../test-utils";
 import { describe, expect, it, vi } from "vitest";
 
 import { useDialogFocusTrap } from "./useDialogFocusTrap";
@@ -55,7 +55,7 @@ describe("useDialogFocusTrap", () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
-  it("wraps Tab focus at both ends of a dialog and closes on Escape", () => {
+  it("[REQ:UX-002] wraps Tab focus at both ends of a dialog and closes on Escape", () => {
     const onClose = vi.fn();
     renderWithProviders(<FocusableDialog onClose={onClose} />);
     const first = screen.getByRole("button", { name: "First action" });
@@ -85,7 +85,7 @@ describe("useDialogFocusTrap", () => {
     expect(review).toHaveFocus();
 
     fireEvent.click(review);
-    const details = screen.getByRole("dialog").querySelector("summary")!;
+    const details = requireValue(screen.getByRole("dialog").querySelector("summary"), "dialog summary");
     await waitFor(() => expect(details).toHaveFocus());
     fireEvent.keyDown(details, { key: "Tab" });
     expect(details).toHaveFocus();

@@ -247,8 +247,12 @@ func readManualItems(ctx context.Context, db shoppingQuery, workspaceID string) 
 // RestoreManualState restores only shopping records. The receipt data is
 // restored by the caller and supplies the fulfilled quantities on the next read.
 func RestoreManualState(ctx context.Context, tx *sql.Tx, workspaceID string, state PersistedState) error {
-	for _, table := range []string{"shopping_manual_items", "shopping_aisle_orders", "shopping_line_aisles"} {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE workspace_id=?`, workspaceID); err != nil {
+	for _, statement := range []string{
+		`DELETE FROM shopping_manual_items WHERE workspace_id=?`,
+		`DELETE FROM shopping_aisle_orders WHERE workspace_id=?`,
+		`DELETE FROM shopping_line_aisles WHERE workspace_id=?`,
+	} {
+		if _, err := tx.ExecContext(ctx, statement, workspaceID); err != nil {
 			return err
 		}
 	}

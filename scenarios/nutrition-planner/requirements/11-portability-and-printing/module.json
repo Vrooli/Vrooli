@@ -26,7 +26,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: FIX-09 identifies the format string as authoritative rather than the version number alone, resolves immutable references within the export, and reports omissions honestly (ACT-029)."
+          "notes": "Checks the native recipe export envelope, namespace, and truthful unknown fields. Full workspace manifest completeness and immutable-reference resolution are separate obligations.",
+          "ref": "api/internal/portability/export_test.go::TestNativeRecipeExportIsNamespacedAndHonest"
         }
       ]
     },
@@ -48,8 +49,8 @@
           "type": "test",
           "phase": "unit",
           "status": "implemented",
-          "ref": "api/meal_journey_test.go::TestMountedMealJourneyReconcilesPlanStockAndIntake",
-          "notes": "A mounted preview writes nothing. Applying against the reviewed destination revision restores a readable plan and remaps the pinned recipe to the destination."
+          "ref": "api/internal/portability/export_test.go::TestImportRecipesStagesAndRejectsDuplicateRevisions",
+          "notes": "Checks staged recipe import and duplicate revision rejection. It does not cover all workspace conflict policies or semantic round-trip equality."
         },
         {
           "type": "test",
@@ -83,22 +84,22 @@
           "type": "test",
           "phase": "unit",
           "status": "implemented",
-          "ref": "api/internal/portability/legacy_test.go",
-          "notes": "FIX-08 exercises all four prototype shapes and rejects unidentified versions and broken ingredient or step references (ACT-030)."
+          "ref": "api/internal/portability/legacy_test.go::TestLegacyRecipeShapesPreserveTheSameDraft",
+          "notes": "FIX-08 accepts supported legacy recipe shapes as the same draft; malformed/unidentified inputs are covered in a separate test in this file."
         },
         {
           "type": "test",
           "phase": "integration",
           "status": "implemented",
           "ref": "api/handlers/portability/legacy_import_test.go::TestMountedLegacyImportReviewsSourceAssertionsAndKeepsHistoryUndated",
-          "notes": "The mounted route reviews exact decimal assertions and sample provenance, requires the reviewed file at apply, preserves source and yields in a draft, and leaves dated plans and shopping intact."
+          "notes": "Mounted legacy import requires review before apply and preserves source assertions, yields, and undated history."
         },
         {
           "type": "test",
           "phase": "unit",
           "status": "implemented",
-          "ref": "ui/src/features/transfer/DataTransferPage.test.tsx",
-          "notes": "Transfer reviews and applies legacy drafts, reopens undated templates, and submits only eligible dated choices on empty days after explicit review. A stale save requires fresh review."
+          "ref": "ui/src/features/transfer/DataTransferPage.test.tsx::reviews legacy source flags and undated workspace history before adding drafts",
+          "notes": "The transfer UI reviews legacy source flags and undated history before creating drafts; dated choices still require explicit review."
         }
       ]
     },
@@ -118,9 +119,10 @@
       "validation": [
         {
           "type": "test",
-          "phase": "integration",
+          "phase": "unit",
           "status": "planned",
-          "notes": "Planned: a malformed reference prevents replacement and leaves the prior workspace intact; account authority is preserved and never imported from the backup (ACT-028)."
+          "notes": "An invalid imported plan rolls back workspace replacement and leaves existing state intact. Authority preservation and excluded credentials are not asserted by this test.",
+          "ref": "api/internal/portability/restore_test.go::TestApplyWorkspaceRollsBackWhenImportedPlanIsInvalid"
         }
       ]
     },
@@ -143,7 +145,7 @@
           "phase": "unit",
           "status": "implemented",
           "ref": "api/internal/portability/export_test.go::TestGroceriesCSVQuotesAndNeutralizesFormulaCells",
-          "notes": "Decodes the exported cells and verifies commas, quotes, line breaks and accented text round trip, formula-like labels are literal text, and absent evidence stays unknown."
+          "notes": "Decodes CSV output to verify quoting, Unicode, literal formula-like text, and unknown evidence. It does not exercise PDFs or all CSV export columns."
         },
         {
           "type": "test",
@@ -178,21 +180,21 @@
           "phase": "unit",
           "status": "implemented",
           "ref": "api/meal_journey_test.go::TestMountedMealJourneyReconcilesPlanStockAndIntake",
-          "notes": "The mounted restore preserves profile equipment, linked portions, measured prepared intake and all five stock events in a second workspace."
+          "notes": "Mounted workspace restore preserves profile equipment, linked portions, measured prepared intake, and stock events in a second workspace."
         },
         {
           "type": "test",
           "phase": "unit",
           "status": "implemented",
           "ref": "api/internal/portability/stock_test.go::TestWorkspaceStockRoundTripPreservesBatchesAndReceiptRecovery",
-          "notes": "A real SQLite round trip preserves stock quantities, prepared batches and receipt recovery and remaps pinned recipes. Checkpoint recovery restores the previous stock evidence."
+          "notes": "SQLite stock round-trip preserves quantities, prepared batches, receipt recovery, and pinned-recipe remapping; checkpoint recovery restores prior stock evidence."
         },
         {
           "type": "test",
           "phase": "unit",
           "status": "implemented",
           "ref": "api/internal/portability/cooking_test.go::TestCookingArchivePreservesFactsAndFreezesTimersAtCapture",
-          "notes": "Cooking restores pinned recipe, method, scale, steps and measured yield. Running timers pause at capture and retain their recorded intervals."
+          "notes": "Cooking archive preserves pinned recipe/method/scale/steps and measured yield; running timers are captured paused with recorded intervals."
         },
         {
           "type": "test",

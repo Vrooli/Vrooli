@@ -6,6 +6,7 @@ import (
 	"testing"
 )
 
+// [REQ:PROV-003]
 func TestDisabledProviderIsExplicitAndSafe(t *testing.T) {
 	d := Disabled{Name: "usda"}
 	if d.Status().State != "not_configured" {
@@ -25,6 +26,7 @@ func TestDisabledProviderIsExplicitAndSafe(t *testing.T) {
 	}
 }
 
+// [REQ:PROV-002]
 func TestReceiptDedupUsesSourceTransactionAndNormalizedLine(t *testing.T) {
 	result := ReceiptResult{SourceID: "receipt-provider", TransactionID: "txn-7"}
 	first := ReceiptLine{ItemID: "rice", Description: "Long Grain Rice", Amount: "1", Unit: "package", Price: "4.50"}

@@ -138,7 +138,12 @@ Append one entry per completed slice.
 - Unverified: …
 ```
 
-_No checkpoints yet._
+### 2026-12-01 — experience, security and owner-validator follow-up
+
+- Changed: added the Recipe Map allocation view and local brand assets; tightened UI JSON boundaries and API-base ownership; repaired the CLI list primitive; documented exact V1 proto compatibility debt; improved the owned security, storage, proto, program and ui-health validators.
+- Verified: API and CLI suites, UI type-check/lint/build and 746 UI tests; Test Genie unit `20261201-115748-437f8237`; storage scenario and isolation validation; proto validation; quality-health; SDA dependency health; fresh comprehensive Test Genie `20261201-122050-8a72b944`.
+- Remaining: comprehensive status is 23/30 passed, four failed, one skipped and two not evaluated. BAS account is missing for seven workflows; the preserved pinned snapshot has 30 Gitleaks findings; channel-conformance and launch-video media providers are unavailable. The exact selected visual matrix, reviewed production artwork, configured optional providers, and personal timed baseline remain open.
+- Unverified: comprehensive BAS runtime journey, credential-leak proof, two consecutive empty hostile passes, and public serving of the candidate. No Nooch restart/deployment or database change occurred.
 
 ## Evidence index
 
@@ -154,6 +159,9 @@ status board and findings.
 | 2026-09-22 | Test Genie run `20260922-210637-adf9f222` (`docs,business,experience`) | business passed, experience passed, docs failed on 11 broken template command snippets, since fixed. |
 | 2026-09-22 | Test Genie run `20260922-210930-c1264609` (`docs`) | Reference integrity L3; residual findings recorded as F-016. |
 | 2026-09-22 | Test Genie run `20260922-211925-5ed75a24` (`docs`) after the cold-read fixes | Content issues cleared; remaining blockers were one generated-doc placeholder (then quoted) and the host-blocked NIH link; F-016. |
+| 2026-12-01 | Test Genie unit run `20261201-115748-437f8237` | Passed after reverting the Vitest major upgrade that dropped coverage below the committed floor. |
+| 2026-12-01 | Test Genie comprehensive run `20261201-122050-8a72b944` | 23/30 passed; four failed, one skipped, two not evaluated. Workflow requires BAS account; security retains pinned-snapshot detections; two provider phases unavailable; experience runtime and credential-leak proof not evaluated. |
+| 2026-12-01 | `quality-health audit run nutrition-planner --json`, `storage-manager validate scenario nutrition-planner --json`, `storage-manager validate prove-isolation nutrition-planner --json`, `proto-health validate scenario nutrition-planner --json` | Quality, storage, isolation and proto validations pass; proto shows four exact V1 compatibility warnings and remaining provider/adoption advisories. |
 
 ## Final report (R30)
 

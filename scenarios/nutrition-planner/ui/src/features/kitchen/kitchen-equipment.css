@@ -19,14 +19,23 @@
   margin-block-start: .375rem;
   overflow-wrap: anywhere;
 }
+.kitchen-equipment-intro { margin-block: .5rem .25rem; }
+.kitchen-equipment-intro h2 { margin: 0; font: 500 clamp(1.5rem, 2.4vw, 2rem)/1.15 var(--font-display); }
+.kitchen-equipment-intro p { max-inline-size: 42rem; margin: .35rem 0 0; color: var(--color-muted-foreground); font-size: .9375rem; line-height: 1.5; }
 .kitchen-equipment-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: start;
   gap: clamp(1rem, 3vw, 2.5rem);
 }
+.kitchen-equipment-context { min-inline-size: 0; }
+.kitchen-equipment-selected-count { margin: .5rem 0 0; color: var(--color-muted-foreground); font-size: .875rem; }
 .kitchen-equipment-panel { min-inline-size: 0; }
 .kitchen-equipment-panel .kitchen-category-tabs { max-inline-size: none; }
+.kitchen-equipment-panel .kitchen-category-tabs button[aria-selected="true"] {
+  background: var(--color-selection-surface);
+  color: var(--color-selection-text);
+}
 .kitchen-equipment-tiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -49,16 +58,21 @@
   overflow-wrap: anywhere;
 }
 .kitchen-equipment-tiles button[aria-pressed="true"] {
-  border-color: var(--color-primary);
-  background: color-mix(in srgb, var(--color-focus) 14%, var(--color-surface));
+  border-color: var(--color-focus);
+  background: var(--color-selection-surface);
+  color: var(--color-selection-text);
 }
 .kitchen-equipment-tiles button[aria-disabled="true"] { cursor: default; }
 .kitchen-equipment-tiles button > svg { color: var(--color-primary); }
+.kitchen-equipment-tiles button[aria-pressed="true"] > svg { color: var(--color-focus); }
 .kitchen-equipment-indicator { grid-column: 2; grid-row: 1; }
 .kitchen-equipment-tiles button span { grid-column: 1 / -1; }
 .kitchen-equipment-tiles strong { display: block; font-size: .9375rem; }
 .kitchen-equipment-tiles small { display: block; margin-block-start: .125rem; color: var(--color-muted-foreground); }
 .kitchen-equipment-more { margin-block-start: .75rem; }
+.kitchen-equipment-recovery { display:grid; gap:.625rem; margin-block-start:.75rem; padding:.75rem; border:1px solid var(--color-border); border-radius:.625rem; background:var(--color-surface-muted); }
+.kitchen-equipment-recovery p { margin:0; color:var(--color-foreground); font-size:.875rem; line-height:1.45; }
+.kitchen-equipment-recovery > div { display:flex; flex-wrap:wrap; gap:.5rem; }
 .kitchen-equipment-more summary,
 .kitchen-device-details summary {
   align-content: center;

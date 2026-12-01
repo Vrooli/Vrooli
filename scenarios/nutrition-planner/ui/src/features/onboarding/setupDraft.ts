@@ -1,4 +1,5 @@
 import type { Profile } from "@vrooli/proto-types/nutrition-planner/v1/profile/profile_pb";
+import { canonicalEquipmentIds } from "../kitchen/equipmentCatalog";
 
 export type SetupAnswers = {
   preset: string;
@@ -19,20 +20,19 @@ const defaults: SetupAnswers = {
   householdServings: "1", cost: .34, effort: .33, variety: .33,
 };
 
-type StoredSetupDraft = Partial<SetupAnswers> & { step?: number };
-export type SetupDocument = Record<string, unknown> & {
-  step?: number;
-  setupCompleted?: boolean;
-  setupDraft?: StoredSetupDraft;
-  mealSlots?: unknown;
-};
+export type SetupDocument = Record<string, unknown>;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 export function readSetup(profile?: Profile) {
   const parsed: unknown = profile?.draftJson ? JSON.parse(profile.draftJson) : {};
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid setup draft.");
-  const saved = parsed as SetupDocument;
-  const legacy = !saved.setupCompleted && !saved.setupDraft && typeof saved.step === "number" ? saved as StoredSetupDraft : undefined;
-  const candidate = saved.setupDraft ?? legacy;
+  if (!isRecord(parsed)) throw new Error("Invalid setup draft.");
+  const saved: SetupDocument = parsed;
+  const legacy = !saved.setupCompleted && !saved.setupDraft && typeof saved.step === "number" ? saved : undefined;
+  const storedDraft = isRecord(saved.setupDraft) ? saved.setupDraft : undefined;
+  const candidate = storedDraft ?? legacy;
   const storedStep = candidate?.step;
   const step = typeof storedStep === "number" && Number.isInteger(storedStep) ? storedStep : 0;
   const answers = activeAnswers(profile, saved.mealSlots);
@@ -49,8 +49,8 @@ export function readSetup(profile?: Profile) {
       preset: typeof editable?.preset === "string" ? editable.preset : answers.preset,
       allergies: legacy ? [...new Set([...enteredAllergies(answers.allergies), ...enteredAllergies(entered)])].join(", ") : entered,
       excludedGroups: stringList(editable?.excludedGroups, answers.excludedGroups),
-      appliances: stringList(editable?.appliances, answers.appliances).filter((item) => item !== "none"),
-      cookware: stringList(editable?.cookware, answers.cookware),
+      appliances: canonicalEquipmentIds(stringList(editable?.appliances, answers.appliances).filter((item) => item !== "none")),
+      cookware: canonicalEquipmentIds(stringList(editable?.cookware, answers.cookware)),
       mealSlots: selectedSlots(candidate?.mealSlots ?? answers.mealSlots),
       householdServings: typeof editable?.householdServings === "string" ? editable.householdServings : answers.householdServings,
       cost: weight(editable?.cost, answers.cost),
@@ -66,8 +66,8 @@ export function activeAnswers(profile?: Profile, storedSlots?: unknown): SetupAn
     preset: profile.preset || defaults.preset,
     allergies: profile.allergies.join(", "),
     excludedGroups: profile.excludedGroups,
-    appliances: profile.appliances,
-    cookware: profile.cookware,
+    appliances: canonicalEquipmentIds(profile.appliances),
+    cookware: canonicalEquipmentIds(profile.cookware),
     mealSlots: selectedSlots(storedSlots),
     householdServings: String(profile.householdServings ?? 1),
     cost: profile.costWeight,

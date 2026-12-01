@@ -121,3 +121,4 @@ export type {
 // at module top level. See mocks/api.ts for the canonical usage shape.
 export { makeApiMocks } from "./mocks/api";
 export type { ApiMocks } from "./mocks/api";
+export { requireArrayItem, requireHTMLElement, requireInstanceOf, requireValue } from "./assertions";

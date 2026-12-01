@@ -18,10 +18,10 @@ const saved = () => new Response('{"revision":"8"}', { headers: { "content-type"
 const cooking = createClient(CookingService, createScenarioConnectTransport({ baseUrl: new URL("/proxy/nooch", window.location.href).href, fetch: fetchWithOfflineReads }));
 const session = { workspaceId: "work-a", sessionId: "cook-a" };
 const saveInput = { ...session, eventId: "pause-1", expectedVersion: 1n };
-const sessionResponse = (version: number, pausedAt = "", workspaceId = session.workspaceId) => new Response(JSON.stringify({
+const sessionResponse = (version: number, pausedAt = "", workspaceId = session.workspaceId, expiredAt?: string) => new Response(JSON.stringify({
   session: {
     id: session.sessionId, workspaceId, version: String(version), startedAt: "2026-10-03T10:00:00Z",
-    timers: [{ id: "timer-a", durationSeconds: "600", startedAt: "2026-10-03T10:00:00Z", pausedAt }],
+    timers: [{ id: "timer-a", durationSeconds: "600", startedAt: "2026-10-03T10:00:00Z", pausedAt, ...(expiredAt ? { expiredAt } : {}) }],
   },
 }), { headers: { "content-type": "application/json" } });
 
@@ -69,7 +69,7 @@ describe("Nooch offline snapshots", () => {
     await fetchWithOfflineReads(plan, request("work-a"));
   });
 
-  it("requires a live response for draft review even with a retained snapshot", async () => {
+  it("[REQ:SYS-006] requires a live response for draft review even with a retained snapshot", async () => {
     network.mockResolvedValueOnce(saved());
     await fetchWithOfflineReads(plan, request("work-a"));
     await waitFor(() => expect(stored.size).toBe(1));
@@ -123,7 +123,7 @@ describe("Nooch offline snapshots", () => {
     expect(stored.size).toBe(1);
   });
 
-  it("retains a confirmed timer save under the exact canonical session read key", async () => {
+  it("[REQ:SYS-006] retains a confirmed timer save under the exact canonical session read key", async () => {
     network.mockResolvedValueOnce(sessionResponse(1));
     await cooking.getSession(session);
     await waitFor(() => expect(stored.size).toBe(1));
@@ -142,11 +142,7 @@ describe("Nooch offline snapshots", () => {
 
   it("retains server-confirmed expiry under the read key without treating SyncTimers as an offline read", async () => {
     const expiredAt = "2026-10-03T10:01:00Z";
-    const completed = await sessionResponse(2).json() as { session: { timers: { expiredAt?: string }[] } };
-    completed.session.timers[0]!.expiredAt = expiredAt;
-    network.mockResolvedValueOnce(sessionResponse(1)).mockResolvedValueOnce(new Response(JSON.stringify(completed), {
-      status: 200, headers: { "Content-Type": "application/json" },
-    }));
+    network.mockResolvedValueOnce(sessionResponse(1)).mockResolvedValueOnce(sessionResponse(2, "", session.workspaceId, expiredAt));
     await cooking.getSession(session);
     await cooking.syncTimers(session);
     network.mockRejectedValue(new TypeError("disconnected"));

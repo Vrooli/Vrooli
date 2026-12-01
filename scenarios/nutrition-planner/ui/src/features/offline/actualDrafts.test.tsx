@@ -16,7 +16,7 @@ describe("offline stock and portion outbox", () => {
     await i18n.changeLanguage("en");
   });
 
-  it("restores valid drafts by workspace and ignores malformed or misfiled entries", () => {
+  it("[REQ:SYS-006] restores valid drafts by workspace and ignores malformed or misfiled entries", () => {
     const source = renderHook(() => useActualDrafts("main", "stock"));
     act(() => { expect(source.result.current.save(entry)).toBe(true); });
     source.unmount();
@@ -31,7 +31,7 @@ describe("offline stock and portion outbox", () => {
     expect(isPending(entry)).toBe(false);
   });
 
-  it("keeps existing drafts when the local outbox reaches capacity", async () => {
+  it("[REQ:SYS-006] keeps existing drafts when the local outbox reaches capacity", async () => {
     const { result } = renderHook(() => useActualDrafts("main", "stock"));
     act(() => {
       for (let index = 0; index < 20; index++) {

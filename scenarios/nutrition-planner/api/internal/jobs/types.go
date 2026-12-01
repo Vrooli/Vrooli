@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 )
 
 type ErrNotFound struct{ ID string }
@@ -40,6 +41,16 @@ type Job struct {
 	InputRevisions                                                        []string
 	Attempts                                                              int
 	BudgetUnits                                                           int
+}
+
+func validateCounts(job Job) error {
+	if job.Attempts < 0 || job.Attempts > math.MaxInt32 {
+		return errors.New("job attempts are outside the supported range")
+	}
+	if job.BudgetUnits < 0 || job.BudgetUnits > math.MaxInt32 {
+		return errors.New("job budget units are outside the supported range")
+	}
+	return nil
 }
 
 type TransitionInput struct {

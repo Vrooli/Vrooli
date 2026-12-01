@@ -26,7 +26,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: equivalent units combine only through valid mappings and unresolved quantities stay visibly unresolved; a row can show known needed mass with an unknown package count (ACT-023)."
+          "notes": "Tests that known on-hand stock remains available as recorded evidence when competing demand is larger, incompatible, or unknown. It does not cover canonical grouping, unit conversion, or package counts.",
+          "ref": "api/internal/shopping/derive_test.go::TestEnrichKeepsOnHandWhenCompetingDemandExhaustsOrObscuresAvailability"
         }
       ]
     },
@@ -70,7 +71,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: retrying a committed stock operation does not change event counts or projections, and the projection recomputes from the ledger (ACT-024)."
+          "notes": "The state reducer applies a repeated purchase once and rejects changed payload reuse; recomputing the projection from a persisted event ledger is not covered.",
+          "ref": "api/internal/inventory/types_test.go::TestInventoryRetryIsIdempotentAndPayloadReuseConflicts"
         }
       ]
     },
@@ -92,7 +94,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: FIX-03 confirmation consumes raw ingredients once, later portions reduce the prepared batch only, and a cancel releases a reservation without erasing prepared food (ACT-048, ACT-049)."
+          "notes": "Preparation consumes raw ingredients once and subsequent portions reduce the prepared batch. Future reservation handling and cancellation are not covered.",
+          "ref": "api/internal/inventory/types_test.go::TestPreparationConsumesRawOnceAndPortionsConsumeBatch"
         }
       ]
     },
@@ -134,6 +137,13 @@
           "phase": "business",
           "status": "planned",
           "notes": "Given the selected 2026-10-03 contract, when GROC-005 behavior is exercised on persisted isolated fixtures, then the selected amendment and unchanged domain invariants hold. Exact test reference must be earned; no validation claimed."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "planned",
+          "ref": "api/internal/shopping/recovery_test.go::[REQ:GROC-005] TestPurchaseHistoryPaginatesReceiptsWithMatchingStockSnapshot",
+          "notes": "Tests persisted receipt history paging in 12-row pages, non-repeating continuation, and stock read from the matching workspace snapshot. It does not test shopping checkboxes, payment, or the full UI journey."
         }
       ]
     },
@@ -156,7 +166,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: checking a row in Shop moves it to Picked up, Undo restores it, and keyboard focus stays on the next row (R14.1)."
+          "notes": "The UI switches between Review and Shop, stores the selected mode, keeps checklisting separate from purchase confirmation, and moves focus to Undo. Reload persistence and phone/desktop coverage are not asserted.",
+          "ref": "ui/src/features/groceries/GroceriesPage.test.tsx::separates review from the store checklist and remembers the chosen mode"
         },
         {
           "type": "test",
@@ -183,9 +194,10 @@
       "validation": [
         {
           "type": "test",
-          "phase": "integration",
+          "phase": "unit",
           "status": "planned",
-          "notes": "Planned: removing Tuesday curry keeps a manual item and the tofu purchase; adding 150 g more rice keeps the fulfilled amount and flags the new shortage (AT-033, AT-034, R14.3)."
+          "notes": "The domain diff surfaces an increased need for an existing ingredient. Preservation of manual items, completed purchases, and revision-checked application are not asserted.",
+          "ref": "api/internal/shopping/derive_test.go::TestDiffIncludesChangedNeedForAnExistingIngredient"
         }
       ]
     },

@@ -45,7 +45,7 @@ describe("Artwork generation settings", () => {
     listRecipes.mockResolvedValue([{ id: "recipe-a", name: "Lemon chickpeas", revision: 2n }]);
   });
 
-  it("opens Off and requires distinct quote, submit, review, and activation actions", async () => {
+  it("[REQ:GEN-001] opens Off and requires distinct quote, submit, review, and activation actions", async () => {
     const user = userEvent.setup();
     quoteArtwork.mockResolvedValue(job(ArtworkState.QUOTED));
     updateArtwork.mockResolvedValueOnce(job(ArtworkState.RUNNING));

@@ -72,14 +72,12 @@ func (r *sqliteRepository) PurchaseHistory(ctx context.Context, workspaceID, bef
 	for rows.Next() {
 		var review RecordedReview
 		if err := rows.Scan(&review.ID, &review.CreatedAt, &review.RecoveredAt, &review.ReplacementReviewID); err != nil {
-			rows.Close()
-			return PurchaseHistoryPage{}, err
+			return PurchaseHistoryPage{}, errors.Join(err, rows.Close())
 		}
 		reviews = append(reviews, review)
 	}
 	if err := rows.Err(); err != nil {
-		rows.Close()
-		return PurchaseHistoryPage{}, err
+		return PurchaseHistoryPage{}, errors.Join(err, rows.Close())
 	}
 	if err := rows.Close(); err != nil {
 		return PurchaseHistoryPage{}, err

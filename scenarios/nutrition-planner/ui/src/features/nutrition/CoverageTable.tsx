@@ -5,7 +5,8 @@ import { ListChecks } from "lucide-react";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { formatNumber } from "../../i18n/format";
-import { massUnitExponents, nutrientName, nutritionMassUnits, scopeLabels, unitName, type NutritionMassUnit, type NutritionScope } from "./nutrients";
+import { isNutritionMassUnit, isNutritionScope, massUnitExponents, nutrientName, scopeLabels, unitName, type NutritionMassUnit, type NutritionScope } from "./nutrients";
+import type { CoveredNutrient } from "./coverageLead";
 
 import "./coverage.css";
 
@@ -19,7 +20,7 @@ export function NutritionScopeTabs({
   const { t } = useTranslation();
   return (
     <div className="week-scope-tabs" role="group" aria-label={t(strings.nutritionPage.scopeSelector)}>
-      {(Object.keys(scopeLabels) as NutritionScope[]).map((item) => (
+      {Object.keys(scopeLabels).filter(isNutritionScope).map((item) => (
         <button key={item} type="button" aria-pressed={scope === item} onClick={() => onChange(item)}>
           {t(scopeLabels[item])}
         </button>
@@ -31,7 +32,7 @@ export function NutritionScopeTabs({
 const essentials = ["energy_kcal", "protein", "carbohydrate", "fat", "fiber"];
 
 function isMassUnit(unit: string): unit is NutritionMassUnit {
-  return nutritionMassUnits.some((candidate) => candidate === unit);
+  return isNutritionMassUnit(unit);
 }
 
 function amountText(t: TFunction, value: string, unit: string, displayMassUnit?: NutritionMassUnit) {
@@ -104,99 +105,104 @@ function SupplementOverlapReview({ overlaps }: { overlaps: CoverageSlice["supple
   );
 }
 
+export function CoverageNutrientRow({ item, displayMassUnit }: { item: CoveredNutrient; displayMassUnit?: NutritionMassUnit }) {
+  const { t } = useTranslation();
+  const sources = [
+    ...new Map(item.sources.map((source) => [`${source.kind}:${source.reference}:${source.label}`, source])).values(),
+  ];
+  const gaps = [...new Set(item.unresolved)];
+  return (
+    <div className="coverage-nutrient">
+      <dt>{nutrientName(t, item.nutrientId)}</dt>
+      <dd>
+        <div className="coverage-value">
+          <strong>{amountText(t, item.known, item.unit, displayMassUnit)}</strong>
+          {item.known !== "unknown" && !item.complete && <span>{t(strings.nutritionPage.subtotal)}</span>}
+        </div>
+        {item.targets.map((target, index) => (
+          <div key={index} className="coverage-target">
+            <span>
+              {target.lower !== "unknown" &&
+                t(strings.nutritionPage.minimum, { amount: amountText(t, target.lower, item.unit, displayMassUnit) })}
+              {target.lower !== "unknown" && target.upper !== "unknown" && " · "}
+              {target.upper !== "unknown" &&
+                t(strings.nutritionPage.maximum, { amount: amountText(t, target.upper, item.unit, displayMassUnit) })}
+            </span>
+            <span className={`coverage-status is-${target.status}`}>
+              {t(statusLabel(target.status))}
+              {target.status === "pass" && !item.complete && <> · {t(strings.nutritionPage.incompleteEvidence)}</>}
+            </span>
+          </div>
+        ))}
+        {(gaps.length > 0 || sources.length > 0 || item.targets.length > 0) && (
+          <details>
+            <summary>{t(strings.nutritionPage.evidenceFor, { nutrient: nutrientName(t, item.nutrientId) })}</summary>
+            {item.targets.length > 0 && (
+              <ul aria-label={t(strings.nutritionPage.targetEvaluation)}>
+                {item.targets.map((target, index) => (
+                  <li key={index}>
+                    {target.reason}
+                    {target.provenance && <> · {target.provenance.replace(/_/g, " ")}</>}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {gaps.length > 0 && (
+              <ul>
+                {gaps.map((gap) => (
+                  <li key={gap}>{gap}</li>
+                ))}
+              </ul>
+            )}
+            {sources.length > 0 && (
+              <ul aria-label={t(strings.nutritionPage.nutrientSources)}>
+                {sources.map((source, index) => {
+                  const href = safeReference(source.reference);
+                  return (
+                    <li key={index}>
+                      {href ? (
+                        <a href={href} target="_blank" rel="noreferrer">
+                          {source.label}
+                        </a>
+                      ) : (
+                        source.label
+                      )}
+                      {source.kind && <> · {source.kind.replace(/_/g, " ")}</>}
+                      {!href && source.reference && <> · {source.reference}</>}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </details>
+        )}
+      </dd>
+    </div>
+  );
+}
+
 export function CoverageTable({
   coverage,
   displayMassUnit,
+  omitNutrientId,
 }: {
   coverage: Pick<CoverageSlice, "nutrients" | "unresolved" | "contributions"> & Partial<Pick<CoverageSlice, "supplementOverlaps">>;
   displayMassUnit?: NutritionMassUnit;
+  omitNutrientId?: string;
 }) {
   const { t } = useTranslation();
+  const nutrients = coverage.nutrients.filter((item) => item.nutrientId !== omitNutrientId);
   const unresolved = [...new Set(coverage.unresolved)];
-  const primary = coverage.nutrients.filter((item) => essentials.includes(item.nutrientId) || item.targets.length > 0);
-  const secondary = coverage.nutrients.filter((item) => !primary.includes(item));
-  const renderRow = (item: CoverageSlice["nutrients"][number]) => {
-    const sources = [
-      ...new Map(item.sources.map((source) => [`${source.kind}:${source.reference}:${source.label}`, source])).values(),
-    ];
-    const gaps = [...new Set(item.unresolved)];
-    return (
-      <div className="coverage-nutrient" key={item.nutrientId}>
-        <dt>{nutrientName(t, item.nutrientId)}</dt>
-        <dd>
-          <div className="coverage-value">
-            <strong>{amountText(t, item.known, item.unit, displayMassUnit)}</strong>
-            {item.known !== "unknown" && !item.complete && <span>{t(strings.nutritionPage.subtotal)}</span>}
-          </div>
-          {item.targets.map((target, index) => (
-            <div key={index} className="coverage-target">
-              <span>
-                {target.lower !== "unknown" &&
-                  t(strings.nutritionPage.minimum, { amount: amountText(t, target.lower, item.unit, displayMassUnit) })}
-                {target.lower !== "unknown" && target.upper !== "unknown" && " · "}
-                {target.upper !== "unknown" &&
-                  t(strings.nutritionPage.maximum, { amount: amountText(t, target.upper, item.unit, displayMassUnit) })}
-              </span>
-              <span className={`coverage-status is-${target.status}`}>
-                {t(statusLabel(target.status))}
-                {target.status === "pass" && !item.complete && <> · {t(strings.nutritionPage.incompleteEvidence)}</>}
-              </span>
-            </div>
-          ))}
-          {(gaps.length > 0 || sources.length > 0 || item.targets.length > 0) && (
-            <details>
-              <summary>{t(strings.nutritionPage.evidenceFor, { nutrient: nutrientName(t, item.nutrientId) })}</summary>
-              {item.targets.length > 0 && (
-                <ul aria-label={t(strings.nutritionPage.targetEvaluation)}>
-                  {item.targets.map((target, index) => (
-                    <li key={index}>
-                      {target.reason}
-                      {target.provenance && <> · {target.provenance.replace(/_/g, " ")}</>}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {gaps.length > 0 && (
-                <ul>
-                  {gaps.map((gap) => (
-                    <li key={gap}>{gap}</li>
-                  ))}
-                </ul>
-              )}
-              {sources.length > 0 && (
-                <ul aria-label={t(strings.nutritionPage.nutrientSources)}>
-                  {sources.map((source, index) => {
-                    const href = safeReference(source.reference);
-                    return (
-                      <li key={index}>
-                        {href ? (
-                          <a href={href} target="_blank" rel="noreferrer">
-                            {source.label}
-                          </a>
-                        ) : (
-                          source.label
-                        )}
-                        {source.kind && <> · {source.kind.replace(/_/g, " ")}</>}
-                        {!href && source.reference && <> · {source.reference}</>}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </details>
-          )}
-        </dd>
-      </div>
-    );
-  };
+  const primary = nutrients.filter((item) => essentials.includes(item.nutrientId) || item.targets.length > 0);
+  const secondary = nutrients.filter((item) => !primary.includes(item));
   return (
     <div className="nutrition-coverage">
       {!!coverage.supplementOverlaps?.length && <SupplementOverlapReview overlaps={coverage.supplementOverlaps} />}
-      <dl className="coverage-grid">{primary.map(renderRow)}</dl>
+      <dl className="coverage-grid">{primary.map((item) => <CoverageNutrientRow key={item.nutrientId} item={item} displayMassUnit={displayMassUnit} />)}</dl>
       {secondary.length > 0 && (
         <details className="coverage-expand">
           <summary>{t(strings.nutritionPage.moreNutrients)}</summary>
-          <dl className="coverage-grid">{secondary.map(renderRow)}</dl>
+          <dl className="coverage-grid">{secondary.map((item) => <CoverageNutrientRow key={item.nutrientId} item={item} displayMassUnit={displayMassUnit} />)}</dl>
         </details>
       )}
       {unresolved.length > 0 && (

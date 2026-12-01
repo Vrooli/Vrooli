@@ -55,6 +55,13 @@
           "phase": "unit",
           "status": "planned",
           "notes": "Planned: decimals and fractions remain correct or unresolved, 1.5 cups is never rewritten as 5 cups, and a parse failure returns the original text with Save draft / Edit manually (ACT-009)."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "planned",
+          "ref": "ui/src/features/meals/MealsPage.test.tsx::[REQ:CAP-002] saves and reopens the original text when extraction is not configured",
+          "notes": "Synthetic UI test verifies a manual draft saves the exact original text and manual source type without assistance, then reopens with original text visible and editable notes intact. It does not validate amount parsing or backend persistence."
         }
       ]
     },

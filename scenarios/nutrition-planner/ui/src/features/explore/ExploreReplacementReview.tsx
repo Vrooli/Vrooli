@@ -23,7 +23,7 @@ export function ExploreReplacementReview({ recipeName, date, slotName, preview, 
   return <ResponsiveDialog open title={<span ref={heading} tabIndex={-1}>{title}</span>} ariaLabel={title}
     initialFocusRef={heading} onClose={() => { if (!busy) onClose(); }} closeLabel={t(strings.actions.cancel)}
     contentPadding="comfortable" size="lg"
-    footer={<OverlayActionBar label={t(strings.actions.replacementLabel)} maxLabelLength={24} actions={[
+    footer={<OverlayActionBar className="explore-replacement-actions" label={t(strings.actions.replacementLabel)} maxLabelLength={24} actions={[
       { id: "confirm-replacement", label: busy ? t(strings.actions.applying) : t(strings.actions.confirmReplacement), onSelect: onConfirm, disabled: busy, primary: true },
       { id: "keep-current-meal", label: t(strings.actions.keepMeal), onSelect: onClose, disabled: busy },
     ]} />}>

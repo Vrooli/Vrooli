@@ -3,6 +3,7 @@ package shopping
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"testing"
 	"time"
 
@@ -128,6 +129,39 @@ func TestImportedReceiptWithoutStockCanBeReadWithoutChangingInventory(t *testing
 	require.False(t, review.RecoveryAvailable)
 	require.ErrorIs(t, repo.RecoverPurchase(ctx, "restored", "trip", "", nil, ""), ErrMissingPurchaseStock)
 	require.ErrorIs(t, repo.RecoverPurchase(ctx, "restored", "other", "", nil, ""), ErrPurchaseNotFound)
+}
+
+// [REQ:GROC-005] Purchase history retains a stock snapshot across pages.
+func TestPurchaseHistoryPaginatesReceiptsWithMatchingStockSnapshot(t *testing.T) {
+	ctx := context.Background()
+	repo, _ := recoveryFixture(t)
+	for i := range purchaseReviewHistoryPageSize + 3 {
+		reviewID := fmt.Sprintf("trip-%02d", i)
+		line := actual("rice", int64(i+1), "g")
+		require.NoError(t, repo.ConfirmPurchases(ctx, "w", reviewID, []PurchaseLine{line}))
+	}
+
+	first, err := repo.PurchaseHistory(ctx, "w", "")
+	require.NoError(t, err)
+	require.Len(t, first.Reviews, purchaseReviewHistoryPageSize)
+	require.NotEmpty(t, first.NextBeforeReviewID)
+	require.Equal(t, first.Reviews[len(first.Reviews)-1].ID, first.NextBeforeReviewID)
+	require.Len(t, first.Stock, purchaseReviewHistoryPageSize+3)
+
+	second, err := repo.PurchaseHistory(ctx, "w", first.NextBeforeReviewID)
+	require.NoError(t, err)
+	require.Len(t, second.Reviews, 3)
+	require.Empty(t, second.NextBeforeReviewID)
+	require.Len(t, second.Stock, purchaseReviewHistoryPageSize+3)
+
+	seen := make(map[string]bool, purchaseReviewHistoryPageSize+3)
+	for _, review := range append(first.Reviews, second.Reviews...) {
+		require.False(t, seen[review.ID], "purchase history pages must not repeat receipts")
+		seen[review.ID] = true
+		require.Len(t, review.Lines, 1)
+		require.Equal(t, "rice", review.Lines[0].ItemID)
+	}
+	require.Len(t, seen, purchaseReviewHistoryPageSize+3)
 }
 
 func recoveryFixture(t *testing.T) (Repository, *sql.DB) {

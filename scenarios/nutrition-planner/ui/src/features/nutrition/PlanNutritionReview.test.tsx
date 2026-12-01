@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
-import { renderWithProviders } from "../../test-utils";
+import { renderWithProviders, requireHTMLElement } from "../../test-utils";
 import { PlanNutritionReview } from "./PlanNutritionReview";
 import { setLocale } from "../../i18n";
 import en from "../../i18n/locales/en.json";
@@ -57,7 +57,41 @@ it("distinguishes deadline, exhausted search, and missing day evidence in draft 
   expect(review.getByText(/Known subtotal 20 g/)).toBeVisible();
   expect(review.queryByText(copy.withinBounds)).toBeNull();
 
-  const firstDay = review.getByText(copy.searchTimedOutTitle).closest("details")!;
+  const firstDay = requireHTMLElement(review.getByText(copy.searchTimedOutTitle).closest("details"), "timed-out search details");
   await user.click(within(firstDay).getByText(copy.searchDetails));
   expect(within(firstDay).getByText(/up to 20 choices per slot.*24 combinations.*2 seconds/)).toBeVisible();
+});
+
+it("keeps absent totals, unrestricted bounds, advisory targets, and limited search explicit", async () => {
+  await setLocale("en");
+  const copy = en.planNutritionReview;
+  const { rerender } = renderWithProviders(<PlanNutritionReview days={[]} />);
+  expect(screen.queryByRole("region", { name: copy.region })).not.toBeInTheDocument();
+
+  rerender(<PlanNutritionReview days={[
+    {
+      date: "2026-12-01", status: "historical", searchLimited: false,
+      search: { choiceLimit: 10, beamWidth: 8, seconds: 1, outcome: "bounded" },
+      targets: [{ nutrientId: "selenium", unit: "ug", known: "unknown", complete: true,
+        unresolved: [], lower: "unknown", upper: "unknown", status: "unknown", reason: "No target is configured",
+        provenance: "User-entered target", enforcement: "advisory" }],
+    },
+    {
+      date: "2026-12-02", status: "incomplete", searchLimited: true,
+      targets: [{ nutrientId: "fiber", unit: "g", known: "4", complete: false,
+        unresolved: ["Dinner · unknown grain"], lower: "unknown", upper: "30", status: "unknown",
+        reason: "Only a known subtotal is available", provenance: "User-entered target", enforcement: "preferred" }],
+    },
+  ]} />);
+
+  const review = within(screen.getByRole("region", { name: copy.region }));
+  await userEvent.click(review.getByText(/Tue, Dec 1/));
+  await userEvent.click(review.getByText(/Wed, Dec 2/));
+  expect(review.getByText(/No bounds available/)).toBeVisible();
+  expect(review.getByText(/No confirmed total/)).toBeVisible();
+  expect(review.getByText(/preferred · At most 30 g/)).toBeVisible();
+  expect(review.getByText(copy.searchLimited)).toBeVisible();
+  const details = requireHTMLElement(review.getByText(copy.searchDetails).closest("details"), "search details");
+  await userEvent.click(within(details).getByText(copy.searchDetails));
+  expect(within(details).getByText(copy.searchBoundedTitle)).toBeVisible();
 });

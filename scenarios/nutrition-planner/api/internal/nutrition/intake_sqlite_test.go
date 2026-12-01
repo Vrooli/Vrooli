@@ -10,6 +10,7 @@ import (
 	"nutrition-planner/internal/decimalx"
 )
 
+// [REQ:SYS-002] Intake event retries are idempotent and events remain immutable.
 func TestSQLiteIntakeEventsAreImmutableAndIdempotent(t *testing.T) {
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {

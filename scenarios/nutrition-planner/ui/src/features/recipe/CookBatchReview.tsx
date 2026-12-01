@@ -11,6 +11,7 @@ import { localDateString } from "../../lib/dates";
 import { leftoverReviewPath } from "../../lib/prepLinks";
 import { mealSlotLabel } from "../week/weekCopy";
 import { isValidYield, servingUnitForAmount } from "./methodGraph";
+import { normalizeQuantity } from "../offline/actualDrafts";
 import type { PreparationReview } from "./useBatchPreparation";
 import "./cook-batch-review.css";
 
@@ -38,6 +39,13 @@ export function CookBatchReview({ ingredients, amounts, yieldField, canRecord, i
   const impact = review.status === "ready" && !pendingReceipt ? review.preview : undefined;
   const group = impact?.coverage;
   const shortfall = group && isValidYield(group.shortfall);
+  const affected = shortfall
+    ? group.reservations.find(({ meal, shortfall: amount }) => isValidYield(amount) && (meal.date !== group.source.date || meal.slotName !== group.source.slotName))
+      ?? group.reservations.find(({ shortfall: amount }) => isValidYield(amount))
+    : undefined;
+  const recordLabel = pendingReceipt ? t(copy.checkBatch)
+    : affected ? t(copy.recordBatchReview, { slot: `${formatDate(new Date(affected.meal.date + "T12:00:00Z"), { weekday: "long", timeZone: "UTC" })} ${mealSlotLabel(affected.meal.slotName)}` })
+      : t(copy.recordBatch);
 
   return <div className="cook-batch-layout">
     <section className="recipe-panel cook-batch-record" aria-labelledby="cook-batch-record">
@@ -86,13 +94,13 @@ export function CookBatchReview({ ingredients, amounts, yieldField, canRecord, i
         <p role="alert">{t(review.status === "stale" ? copy.stockPreviewStale : copy.stockPreviewFailed)}</p>
         <button type="button" className="recipe-control" disabled={!online || saving} onClick={onRefresh}>{t(copy.refreshStockPreview)}</button>
       </>}
-      {impact?.preparationCost && <dl className="cook-batch-totals">
+      {impact?.preparationCost && <dl className="cook-batch-costs">
         <div><dt>{t(strings.preparationCost.review)}</dt><dd><PreparationCostText cost={impact.preparationCost} /></dd></div>
       </dl>}
       <p>{t(copy.batchConfirmationDescription)}</p>
       {pendingReceipt && <p role="status">{t(copy.batchReceiptPending)}</p>}
       <button type="button" className="recipe-control recipe-primary" disabled={saving || !canRecord || invalidAmounts}
-        onClick={onConfirm}>{t(saving ? copy.updatingStock : pendingReceipt ? copy.checkBatch : copy.recordBatch)}</button>
+        onClick={onConfirm}>{saving ? t(copy.updatingStock) : recordLabel}</button>
     </section>
   </div>;
 }
@@ -142,8 +150,8 @@ function PreparedReservationList({ group }: { group: PreparedCoverageGroup }) {
   </dl>;
 }
 
-export function CookBatchReceipt({ batch, focus, workspaceId, sourceDate, online }: {
-  batch: InventoryBatch; focus: boolean; workspaceId: string; sourceDate?: string; online: boolean;
+export function CookBatchReceipt({ batch, focus, workspaceId, sourceDate, online, recordedYield }: {
+  batch: InventoryBatch; focus: boolean; workspaceId: string; sourceDate?: string; online: boolean; recordedYield?: string;
 }) {
   const { t } = useTranslation();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -160,8 +168,13 @@ export function CookBatchReceipt({ batch, focus, workspaceId, sourceDate, online
       <dl className="cook-batch-totals">
         <div><dt>{t(strings.cook.measuredOutput)}</dt><dd>{quantity(batch.yieldAmount)}</dd></div>
         <div><dt>{t(strings.cook.availableStock)}</dt><dd>{quantity(batch.availableAmount)}</dd></div>
+      </dl>
+      {recordedYield && isValidYield(recordedYield) && normalizeQuantity(recordedYield) !== normalizeQuantity(batch.yieldAmount) && <p className="cook-correction-evidence" role="note">
+        {t(strings.cook.originalRecordedYield, { amount: recordedYield, unit: servingUnitForAmount(batch.unit, recordedYield) })}
+      </p>}
+      <dl className="cook-batch-costs">
         <div><dt>{t(strings.preparationCost.batch)}</dt><dd><PreparationCostText cost={batch.preparationCost} /></dd></div>
-        {batch.costPerServing?.knownAmount && <div>
+        {batch.costPerServing?.knownAmount && batch.costPerServing.pricedIngredients === batch.costPerServing.totalIngredients && <div>
           <dt>{t(strings.preparationCost.perUnit, { unit: servingUnitForAmount(batch.unit, "1") })}</dt>
           <dd><PreparationCostText cost={batch.costPerServing} /></dd>
         </div>}

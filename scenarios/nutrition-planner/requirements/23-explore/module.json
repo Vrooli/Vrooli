@@ -46,9 +46,16 @@
       "validation": [
         {
           "type": "test",
+          "ref": "ui/src/features/explore/ExplorePage.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Tagged tests render the structured saved meal-time reason, avoid claiming fit before setup is applied, and show evaluated blockers in the no-fit state (R11.2). They do not prove dated stock assertions, empty-section collapse, or learned-dismissal behavior."
+        },
+        {
+          "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: a Uses your spinach reason is produced from a dated stock assertion without implying sufficient quantity, and a section with no candidates is not rendered (R11.2)."
+          "notes": "Planned: a dated stock assertion yields a use-soon reason without implying sufficient quantity, and empty sections collapse into useful guidance (R11.2)."
         },
         {
           "type": "test",
@@ -74,9 +81,16 @@
       "validation": [
         {
           "type": "test",
-          "phase": "integration",
+          "ref": "ui/src/features/explore/ExplorePage.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Tagged tests show the selected slot in its banner and Add/Replace actions, preserve the target through add and recipe links, preview and confirm replacement, and block stale or concurrent slot changes pending review (AT-020)."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
           "status": "planned",
-          "notes": "Planned: Explore opened from Wednesday dinner shows the context and Add or Replace affects only that slot; a concurrent plan change produces a refreshed choice, not an overwrite (AT-020)."
+          "notes": "Planned: dismissing the contextual banner returns to general discovery without deleting or changing the occurrence (AT-020)."
         }
       ]
     },
@@ -98,7 +112,33 @@
           "type": "test",
           "phase": "integration",
           "status": "planned",
-          "notes": "Planned: saving the same catalog meal twice through a retry produces one saved recipe (AT-021); adding an Explore meal to the week preserves both the snapshot and the occurrence (AT-022)."
+          "notes": "Planned: saving the same catalog meal twice through a retry produces one saved recipe (AT-021)."
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "planned",
+          "notes": "Planned: adding an Explore meal to the week preserves an accessible recipe snapshot and the occurrence together (AT-022)."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/explore/ExplorePage.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Tagged tests verify a repeated add for the same pinned recipe is treated as already complete without another plan write, and filling an open slot creates one occurrence (R11.3). They do not prove the saved collection snapshot is created."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/explore/ExplorePage.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The tagged adaptation retry reuses the original idempotency key and links to the returned distinct draft, preserving the source revision link (R11.3)."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "planned",
+          "notes": "Planned: Favorite remains personal metadata separate from saving a recipe (R11.3)."
         }
       ]
     },

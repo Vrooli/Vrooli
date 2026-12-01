@@ -26,7 +26,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: entitlements are evaluated server-side and separate from local UI visibility (ACT-062)."
+          "notes": "Server-side entitlement state enforces optional-compute disablement and budget limits and ignores an older event. Local UI visibility separation is not asserted.",
+          "ref": "api/internal/entitlements/sqlite_test.go::TestSQLiteEntitlementsServerBudgetAndOutOfOrderEvents"
         }
       ]
     },

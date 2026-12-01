@@ -26,7 +26,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: at launch no automatic trigger or activation is allowed even with a nonzero cap; a cost/variant-reviewed manual request and separate deliberate result activation succeed. Views/themes/search/resize never dispatch (ND-024)."
+          "notes": "Tagged UI test opens with generation Off and exercises separate quote, submit, review, and activation actions; views do not dispatch in this test. It does not prove server-side policy bounds or all automatic-trigger prohibitions.",
+          "ref": "ui/src/features/media/ArtworkSettings.test.tsx"
         },
         {
           "type": "test",

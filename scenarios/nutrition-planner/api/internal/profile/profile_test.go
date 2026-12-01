@@ -231,3 +231,28 @@ func TestKitchenDevicesRoundTripSeparatelyFromEquipmentSelections(t *testing.T) 
 		t.Fatalf("empty device list should be retained: %#v, %v", empty.KitchenDevices, err)
 	}
 }
+
+func TestKitchenDeviceValidationRequiresIdentityTypeCapacityAndPositiveCount(t *testing.T) {
+	valid := KitchenDevice{ID: "fridge-1", Type: "refrigerator", Count: 1, Capacity: "full-size"}
+	if err := valid.Validate(); err != nil {
+		t.Fatalf("valid kitchen device rejected: %v", err)
+	}
+	for name, device := range map[string]KitchenDevice{
+		"missing identity":   {Type: valid.Type, Count: valid.Count, Capacity: valid.Capacity},
+		"missing type":       {ID: valid.ID, Count: valid.Count, Capacity: valid.Capacity},
+		"non-positive count": {ID: valid.ID, Type: valid.Type, Count: 0, Capacity: valid.Capacity},
+		"missing capacity":   {ID: valid.ID, Type: valid.Type, Count: valid.Count},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := device.Validate(); err == nil {
+				t.Fatal("invalid kitchen device was accepted")
+			}
+		})
+	}
+}
+
+func TestProfileNotFoundNamesWorkspace(t *testing.T) {
+	if got, want := (ErrNotFound{WorkspaceID: "home"}).Error(), `profile for workspace "home" not found`; got != want {
+		t.Fatalf("not-found message=%q want=%q", got, want)
+	}
+}

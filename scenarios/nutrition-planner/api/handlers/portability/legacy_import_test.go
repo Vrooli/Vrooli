@@ -16,6 +16,7 @@ import (
 	"nutrition-planner/internal/shopping"
 )
 
+// [REQ:PORT-003]
 func TestMountedLegacyImportReviewsSourceAssertionsAndKeepsHistoryUndated(t *testing.T) {
 	ctx := context.Background()
 	f := mountTransfer(t)

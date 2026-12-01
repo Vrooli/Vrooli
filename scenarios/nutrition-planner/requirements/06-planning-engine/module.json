@@ -150,7 +150,7 @@
           "phase": "integration",
           "status": "implemented",
           "ref": "api/handlers/planning/profile_priorities_test.go::TestTemporaryPriorityScopesUsePrepAndPortionEvidence",
-          "notes": "Exercises scoped manual and recurring ranking, current portion prices, known active prep, Explore and swap review, local expiry, and stale price evidence."
+          "notes": "Checks the selected scoped-priority behavior using prep and portion evidence, including stale price evidence; this does not prove all replan-lock validations."
         },
         {
           "type": "test",

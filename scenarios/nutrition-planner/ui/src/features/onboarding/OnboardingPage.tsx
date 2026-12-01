@@ -10,14 +10,15 @@ import { ensureWorkspace } from "../../api/workspace";
 import { strings } from "../../consts/strings";
 import { i18n, useTranslation } from "../../i18n";
 import { formatList, formatNumber } from "../../i18n/format";
+import { equipmentCatalog } from "../kitchen/equipmentCatalog";
 import { EquipmentScene } from "../kitchen/EquipmentScene";
 import { SavedPlanImpact } from "./SavedPlanImpact";
 import { activeAnswers, activeDocument, enteredAllergies, mealSlots, readSetup, type SetupAnswers, type SetupDocument } from "./setupDraft";
 
 const copy = strings.setupWizard;
 const steps = [copy.foodStep, copy.kitchen, copy.rhythmStep, copy.readyStep];
-const appliances = ["oven", "stove", "microwave", "air_fryer", "blender", "rice_cooker", "slow_cooker"] as const;
-const cookware = ["frying_pan", "saucepan", "stock_pot", "sheet_pan"] as const;
+const appliances = equipmentCatalog.appliances;
+const cookware = equipmentCatalog.cookware;
 const presets = ["everything", "vegan", "vegetarian", "pescatarian", "plant-forward", "my-own-way"] as const;
 const foodGroups = ["animal_products", "milk", "eggs", "meat", "red_meat", "fish", "shellfish"] as const;
 const foodLabels = Object.entries(strings.kitchenFood);
@@ -41,8 +42,8 @@ function SetupChoices({ answers, stacked = false }: { answers: SetupAnswers; sta
   const slots = mealSlots.filter((slot) => answers.mealSlots.includes(slot));
   const allergies = enteredAllergies(answers.allergies);
   const kitchen = [
-    ...appliances.filter((item) => answers.appliances.includes(item)).map((item) => t(copy.appliances[item])),
-    ...cookware.filter((item) => answers.cookware.includes(item)).map((item) => t(copy.cookware[item])),
+    ...appliances.filter((item) => answers.appliances.includes(item.id)).map((item) => t(item.label)),
+    ...cookware.filter((item) => answers.cookware.includes(item.id)).map((item) => t(item.label)),
   ];
   return <dl className={stacked
     ? "grid gap-3 divide-y divide-app-border text-sm [&>div:not(:first-child)]:pt-3"
@@ -124,6 +125,7 @@ export function OnboardingPage() {
   const [mealCounts, setMealCounts] = useState<MealCounts>();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const revision = profile?.revision ?? 0n;
+  const cooktopChoice = useRef<HTMLInputElement>(null);
   const edit = useMemo<ProfileEdit>(() => ({
     workspaceId, expectedRevision: revision, preset: answers.preset,
     excludedGroups: answers.excludedGroups,
@@ -306,6 +308,12 @@ export function OnboardingPage() {
     }));
   }
 
+  function showCooktopChoice() {
+    const choice = cooktopChoice.current;
+    choice?.focus();
+    choice?.scrollIntoView({ block: "center" });
+  }
+
   if (status === "saved") {
     return <SetupReady workspaceId={workspaceId} answers={answers} counts={mealCounts} onEdit={() => {
       setStep(0);
@@ -365,20 +373,20 @@ export function OnboardingPage() {
           </fieldset>
         </>}
         {step === 1 && <>
-          <EquipmentScene selected={answers.appliances.includes("stove")} disabled={busy} toggleCooktop={() => toggle("appliances", "stove")} />
+          <EquipmentScene selected={answers.appliances.includes("stove")} disabled={busy} showCooktop={showCooktopChoice} />
           <fieldset disabled={busy}>
             <legend className="font-semibold">{t(copy.kitchenQuestion)}</legend>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">{appliances.map((value) => <label key={value} className={setupOption}>
-              <input type="checkbox" className="accent-app-primary" checked={answers.appliances.includes(value)} onChange={() => toggle("appliances", value)} />
-              {t(copy.appliances[value])}
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">{appliances.map(({ id, label }) => <label key={id} className={setupOption}>
+              <input ref={id === "stove" ? cooktopChoice : undefined} type="checkbox" className="accent-app-primary" checked={answers.appliances.includes(id)} onChange={() => toggle("appliances", id)} />
+              {t(label)}
             </label>)}</div>
             <p className="mt-2 text-sm text-app-muted-foreground">{t(copy.noAppliances)}</p>
           </fieldset>
           <fieldset className="mt-4" disabled={busy}>
             <legend className="font-semibold">{t(copy.cookwareLabel)}</legend>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">{cookware.map((value) => <label key={value} className={setupOption}>
-              <input type="checkbox" className="accent-app-primary" checked={answers.cookware.includes(value)} onChange={() => toggle("cookware", value)} />
-              {t(copy.cookware[value])}
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">{cookware.map(({ id, label }) => <label key={id} className={setupOption}>
+              <input type="checkbox" className="accent-app-primary" checked={answers.cookware.includes(id)} onChange={() => toggle("cookware", id)} />
+              {t(label)}
             </label>)}</div>
           </fieldset>
         </>}
@@ -435,7 +443,7 @@ export function OnboardingPage() {
                 if (!busy && !stale) void persistStep(step, explore);
               }
             }}>{t(copy.exploreFirst)}</Link>}
-          {savedDocument.setupCompleted && <button type="button" className="min-h-11 text-app-primary underline"
+          {savedDocument.setupCompleted === true && <button type="button" className="min-h-11 text-app-primary underline"
             onClick={cancelEdit} disabled={busy || stale}>{t(copy.cancelEdit)}</button>}
           <button type="button" className="ms-auto min-h-11 rounded bg-app-primary px-4 font-medium text-app-primary-foreground disabled:opacity-60"
             disabled={busy || !workspaceId || stale || (step >= 2 && !validServings) || (step === 3 && !canApply)}

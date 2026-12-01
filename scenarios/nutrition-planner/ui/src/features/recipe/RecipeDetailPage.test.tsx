@@ -5,6 +5,7 @@ import { create } from "@bufbuild/protobuf";
 import { CookingSessionSchema } from "@vrooli/proto-types/nutrition-planner/v1/cooking/cooking_pb";
 import { RecipeSchema } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
 import { renderWithProviders } from "../../test-utils";
+import { requireArrayItem, requireHTMLElement } from "../../test-utils/assertions";
 import { TestAppRouter } from "../../app/routes";
 import { i18n } from "../../i18n";
 import { strings } from "../../consts/strings";
@@ -51,8 +52,8 @@ describe("RecipeDetailPage", () => {
   it("loads the requested immutable revision and scales only displayed ingredients", async () => {
     const user = userEvent.setup();
     const recipe = create(RecipeSchema, { id: "r1", revision: 1n, name: "Original soup", canonicalYield: "3", servingUnit: "bowls", originalText: "Original instructions", requiredAppliances: ["oven", "stove"], ingredients: [{ id: "lentils", name: "Lentils", amount: "1", unit: "cup", discrete: true }, { id: "onion", name: "Onion", amount: "1", unit: "each" }, { id: "salt", amount: "as needed", unit: "pinch" }], methods: [{ id: "stovetop", name: "Stovetop", steps: [{ id: "chop", instruction: "Chop onion", inputs: ["onion"], outputs: ["prepared_onion"], equipment: ["chef's knife", "cutting board"] }, { id: "simmer", instruction: "Simmer gently", dependsOn: ["chop"], inputs: ["lentils", "prepared_onion"], outputs: ["soup"], equipment: ["saucepan"], settings: ["low heat", "20 minutes"] }] }, { id: "oven", name: "Oven", steps: [{ id: "bake", instruction: "Bake until browned" }] }] });
-    Object.assign(recipe.methods[0]!, { preparationMode: "cooking", requiredAppliances: ["stove"], requiredCookware: ["saucepan"], requiredTools: ["chef_knife"], requiredDeviceFunctions: ["cooktop"] });
-    Object.assign(recipe.methods[1]!, { preparationMode: "cooking", requiredAppliances: ["oven"], requiredDeviceFunctions: ["oven"] });
+    Object.assign(requireArrayItem(recipe.methods, 0, "stovetop recipe method"), { preparationMode: "cooking", requiredAppliances: ["stove"], requiredCookware: ["saucepan"], requiredTools: ["chef_knife"], requiredDeviceFunctions: ["cooktop"] });
+    Object.assign(requireArrayItem(recipe.methods, 1, "oven recipe method"), { preparationMode: "cooking", requiredAppliances: ["oven"], requiredDeviceFunctions: ["oven"] });
     getRecipeRevision.mockResolvedValue(recipe);
     renderWithProviders(<TestAppRouter initialEntries={["/recipes/r1/revisions/1"]} />, { withoutRouter: true });
     await screen.findByRole("heading", { name: "Original soup" });
@@ -72,7 +73,7 @@ describe("RecipeDetailPage", () => {
     expect(screen.getByRole("tab", { name: "Reading" })).toHaveAttribute("aria-selected", "true");
     const simmer = screen.getByRole("heading", { name: "2. Simmer gently" });
     expect(simmer).toHaveFocus();
-    const details = within(simmer.closest("li") as HTMLElement);
+    const details = within(requireHTMLElement(simmer.closest("li"), "simmer instruction list item"));
     expect(details.getByText(i18n.t(strings.recipe.afterStep, { number: 1 }))).toBeInTheDocument();
     expect(details.getByText(/^saucepan$/)).toBeInTheDocument();
     expect(details.getByText(/^low heat, 20 minutes$/)).toBeInTheDocument();

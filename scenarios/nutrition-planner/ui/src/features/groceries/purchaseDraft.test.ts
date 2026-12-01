@@ -10,14 +10,14 @@ const draft: PurchaseDraft = {
 describe("local purchase draft", () => {
   beforeEach(() => localStorage.clear());
 
-  it("isolates captured quantities by workspace and list dates", () => {
+  it("[REQ:SYS-006] isolates captured quantities by workspace and list dates", () => {
     expect(storePurchaseDraft("w1", "2026-10-11", "2026-10-17", draft)).toBe(true);
     expect(readPurchaseDraft("w1", "2026-10-11", "2026-10-17")).toEqual(draft);
     expect(readPurchaseDraft("w2", "2026-10-11", "2026-10-17")).toBeUndefined();
     expect(readPurchaseDraft("w1", "2026-10-12", "2026-10-17")).toBeUndefined();
   });
 
-  it("does not evict a prior draft when all local list scopes are in use", () => {
+  it("[REQ:SYS-006] does not evict a prior draft when all local list scopes are in use", () => {
     for (let day = 11; day <= 20; day += 1) {
       expect(storePurchaseDraft("w1", `2026-10-${day}`, undefined, draft)).toBe(true);
     }

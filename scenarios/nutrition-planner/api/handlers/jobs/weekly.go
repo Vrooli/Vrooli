@@ -67,7 +67,11 @@ func (h *connectHandler) weeklyStatus(ctx context.Context, workspaceID string) (
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	msg := &v1.GetWeeklyDraftStatusResponse{Schedule: &v1.WeeklyDraftSchedule{Enabled: cfg.Enabled, Weekday: int32(cfg.Weekday), LocalTime: cfg.LocalTime, Timezone: cfg.Timezone}}
+	if cfg.Weekday < time.Sunday || cfg.Weekday > time.Saturday {
+		return nil, connect.NewError(connect.CodeInternal, errors.New("stored weekly schedule has an invalid weekday"))
+	}
+	msg := &v1.GetWeeklyDraftStatusResponse{Schedule: &v1.WeeklyDraftSchedule{Enabled: cfg.Enabled, Weekday: int32(cfg.Weekday), // #nosec G115 -- ValidateWeeklySchedule restricts weekdays to 0..6.
+		LocalTime: cfg.LocalTime, Timezone: cfg.Timezone}}
 	if draft != nil {
 		msg.LatestDraft = &v1.WeeklyDraftProposal{Period: draft.Period, FromDate: draft.FromDate, ToDate: draft.ToDate, BaseRevision: draft.BaseRevision, DraftJson: draft.DraftJSON}
 	}

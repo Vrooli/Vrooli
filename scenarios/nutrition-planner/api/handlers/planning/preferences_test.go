@@ -20,6 +20,7 @@ import (
 	"nutrition-planner/internal/workspace"
 )
 
+// [REQ:FDB-002]
 func TestMealPreferencesAcrossSuggestionsAndReset(t *testing.T) {
 	db, err := sql.Open("sqlite", ":memory:")
 	require.NoError(t, err)

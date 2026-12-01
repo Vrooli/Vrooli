@@ -4,6 +4,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { renderWithProviders } from "../test-utils";
+import { requireInstanceOf, requireValue } from "../test-utils";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -65,11 +66,11 @@ describe("ErrorBoundary", () => {
       </ErrorBoundary>, "boundary-test",
     );
     expect(onError).toHaveBeenCalledTimes(1);
-    const call = onError.mock.calls[0];
-    expect(call).toBeDefined();
-    const [err, info] = call!;
+    const call = requireValue(onError.mock.calls.at(0), "error boundary callback");
+    const err = requireInstanceOf(call[0], (value): value is Error => value instanceof Error, "reported error");
+    const info = call[1];
     expect(err).toBeInstanceOf(Error);
-    expect((err as Error).message).toBe("boundary-test");
+    expect(err.message).toBe("boundary-test");
     expect(info).toHaveProperty("componentStack");
   });
 

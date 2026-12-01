@@ -16,6 +16,7 @@ import (
 	"nutrition-planner/internal/recipe"
 )
 
+// [REQ:PORT-006]
 func TestCookingArchivePreservesFactsAndFreezesTimersAtCapture(t *testing.T) {
 	ctx := context.Background()
 	db := databasetest.NewSQLite(t)

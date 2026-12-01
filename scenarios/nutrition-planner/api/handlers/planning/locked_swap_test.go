@@ -46,6 +46,7 @@ func (r *lockedSwapTestRepository) ApplyWithGuard(ctx context.Context, id string
 	return r.Repository.(internal.GuardedApplyRepository).ApplyWithGuard(ctx, id, expected, raw, guard)
 }
 
+// [REQ:WS-007]
 func TestMountedLockedSwapRepairPreservesOtherMealsAndChecksIntakeAtCommit(t *testing.T) {
 	ctx := context.Background()
 	clock := schedule.NewFake(time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC))

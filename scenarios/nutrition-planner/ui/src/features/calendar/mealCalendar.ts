@@ -1,16 +1,25 @@
 import { useQuery } from "@tanstack/react-query";
-import { buildApiUrl, resolveApiBase } from "@vrooli/api-base";
+import { buildApiUrl } from "@vrooli/api-base";
+import { REST_API_BASE } from "../../api/client";
 
-const restBase = resolveApiBase({ appendSuffix: true });
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function mealCalendarTargetFromConfig(config: unknown): string {
+  if (!isRecord(config)) return "";
+  const url = config.url;
+  return typeof url === "string" ? url : "";
+}
 
 export function useMealCalendarTarget(enabled: boolean) {
   return useQuery({
     queryKey: ["meal-calendar-target"],
     queryFn: async () => {
-      const response = await fetch(buildApiUrl("/calendar-target", { baseUrl: restBase }), { cache: "no-store" });
+      const response = await fetch(buildApiUrl("/calendar-target", { baseUrl: REST_API_BASE }), { cache: "no-store" });
       if (!response.ok) throw new Error("Calendar destination is unavailable.");
-      const config = await response.json() as { url?: string };
-      return config.url ?? "";
+      const config: unknown = await response.json();
+      return mealCalendarTargetFromConfig(config);
     },
     enabled,
     retry: false,

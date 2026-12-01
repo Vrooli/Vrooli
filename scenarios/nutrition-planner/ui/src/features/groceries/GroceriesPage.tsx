@@ -113,7 +113,7 @@ function ShoppingWorkspace() {
   const heading = useRef<HTMLHeadingElement>(null);
   const matchedReceiptSummary = useRef<HTMLElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
-  const previousHeading = useRef(strings.groceries.heading as string);
+  const previousHeading = useRef<string>(strings.groceries.heading);
   const purchaseBusy = useRef(false);
   const headingKey = purchasePreviewOpen
     ? pendingPurchase ? strings.groceries.recoveryHeading : strings.groceries.confirmHeading

@@ -135,7 +135,7 @@ func ints(v []int32) []int {
 func ints32(v []int) []int32 {
 	out := make([]int32, 0, len(v))
 	for _, item := range v {
-		out = append(out, int32(item))
+		out = append(out, int32(item)) // #nosec G115 -- repository reads validate every weekday to 0..6.
 	}
 	return out
 }

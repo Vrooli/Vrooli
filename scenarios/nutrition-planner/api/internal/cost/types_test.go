@@ -2,6 +2,7 @@ package cost
 
 import (
 	"testing"
+	"time"
 
 	"nutrition-planner/internal/decimalx"
 	"nutrition-planner/internal/money"
@@ -14,6 +15,19 @@ func mustDecimal(t *testing.T, value string) decimalx.Decimal {
 		t.Fatal(err)
 	}
 	return d
+}
+
+func TestValidateObservationRejectsOutOfRangeCurrencyExponent(t *testing.T) {
+	for _, exponent := range []int{-1, 10} {
+		observation := Observation{
+			WorkspaceID: "workspace", ItemID: "item", PackageAmount: decimalx.KnownInt(1), PackageUnit: "count",
+			Price:      money.Money{Minor: 100, Currency: "USD", Exponent: exponent, Known: true},
+			ObservedAt: time.Now(), Source: "test",
+		}
+		if err := ValidateObservation(observation); err == nil {
+			t.Fatalf("ValidateObservation accepted currency exponent %d", exponent)
+		}
+	}
 }
 
 func TestCalculateSeparatesAllocatedAndCheckoutCost(t *testing.T) {

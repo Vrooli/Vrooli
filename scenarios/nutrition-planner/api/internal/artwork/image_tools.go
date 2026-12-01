@@ -189,7 +189,7 @@ func (t *ImageTools) Download(ctx context.Context, j Job, result string) (Image,
 		return Image{}, ErrBadOutput
 	}
 	config, format, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil || config.Width < 1 || config.Height < 1 || config.Width > 4096 || config.Height > 4096 {
+	if err != nil || validateImageDimensions(config.Width, config.Height) != nil {
 		return Image{}, ErrBadOutput
 	}
 	if _, _, err := image.Decode(bytes.NewReader(data)); err != nil {

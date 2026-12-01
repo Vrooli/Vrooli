@@ -14,11 +14,15 @@ type ErrorKey = "" | typeof copy.outboxStorage | typeof copy.outboxFull | typeof
 
 function isEntry(value: unknown): value is Entry {
   if (!value || typeof value !== "object" || !("item" in value) || !("status" in value) || !("createdAt" in value)) return false;
-  const item = value.item as Partial<ManualShoppingInput> | null;
+  const item = value.item;
+  if (!item || typeof item !== "object" || Array.isArray(item)) return false;
   return (value.status === "queued" || value.status === "sent" || value.status === "acknowledged" || value.status === "rejected")
-    && typeof value.createdAt === "number" && Number.isFinite(value.createdAt) && Boolean(item)
-    && typeof item?.lineKey === "string" && /^manual:[\w-]+$/.test(item.lineKey)
-    && typeof item.label === "string" && typeof item.amount === "string" && typeof item.unit === "string" && typeof item.aisle === "string";
+    && typeof value.createdAt === "number" && Number.isFinite(value.createdAt)
+    && "lineKey" in item && typeof item.lineKey === "string" && /^manual:[\w-]+$/.test(item.lineKey)
+    && "label" in item && typeof item.label === "string"
+    && "amount" in item && typeof item.amount === "string"
+    && "unit" in item && typeof item.unit === "string"
+    && "aisle" in item && typeof item.aisle === "string";
 }
 
 function readEntry(workspaceId: string, lineKey: string) {

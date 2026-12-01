@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -296,7 +297,11 @@ func (h *connectHandler) ExportWorkspace(ctx context.Context, req *connect.Reque
 	if err := json.Unmarshal(content, &envelope); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(&v1.ExportWorkspaceResponse{Format: envelope.Format, SchemaVersion: int32(envelope.SchemaVersion), ContentJson: string(content), Omissions: envelope.Manifest.Omissions, PlanRevision: planRevision}), nil
+	schemaVersion, err := checkedInt32("schema version", envelope.SchemaVersion)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&v1.ExportWorkspaceResponse{Format: envelope.Format, SchemaVersion: schemaVersion, ContentJson: string(content), Omissions: envelope.Manifest.Omissions, PlanRevision: planRevision}), nil
 }
 
 func (h *connectHandler) PreviewWorkspaceImport(ctx context.Context, req *connect.Request[v1.PreviewWorkspaceImportRequest]) (*connect.Response[v1.PreviewWorkspaceImportResponse], error) {
@@ -313,11 +318,19 @@ func (h *connectHandler) PreviewWorkspaceImport(ctx context.Context, req *connec
 	}
 	kinds := make([]string, 0, len(envelope.Manifest.RecordKinds))
 	kinds = append(kinds, envelope.Manifest.RecordKinds...)
+	schemaVersion, err := checkedInt32("schema version", envelope.SchemaVersion)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	recordCount, err := checkedInt32("record count", envelope.Manifest.RecordCount)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
 	response := &v1.PreviewWorkspaceImportResponse{
 		Valid:         true,
 		Format:        envelope.Format,
-		SchemaVersion: int32(envelope.SchemaVersion),
-		RecordCount:   int32(envelope.Manifest.RecordCount),
+		SchemaVersion: schemaVersion,
+		RecordCount:   recordCount,
 		RecordKinds:   kinds,
 		Omissions:     envelope.Manifest.Omissions,
 	}
@@ -357,7 +370,11 @@ func (h *connectHandler) ApplyWorkspaceImport(ctx context.Context, req *connect.
 		}
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(&v1.ApplyWorkspaceImportResponse{WorkspaceRevision: result.WorkspaceRevision, RecipesApplied: int32(result.RecipesApplied), CheckpointId: result.CheckpointID}), nil
+	recipesApplied, err := checkedInt32("applied recipe count", result.RecipesApplied)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&v1.ApplyWorkspaceImportResponse{WorkspaceRevision: result.WorkspaceRevision, RecipesApplied: recipesApplied, CheckpointId: result.CheckpointID}), nil
 }
 
 func (h *connectHandler) GetRestoreCheckpoint(ctx context.Context, req *connect.Request[v1.GetRestoreCheckpointRequest]) (*connect.Response[v1.GetRestoreCheckpointResponse], error) {
@@ -379,7 +396,11 @@ func (h *connectHandler) GetRestoreCheckpoint(ctx context.Context, req *connect.
 		}
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(&v1.GetRestoreCheckpointResponse{CheckpointId: checkpoint.ID, CreatedAt: checkpoint.CreatedAt, RestoreRevision: checkpoint.RestoreRevision, RecipeCount: int32(checkpoint.RecipeCount), PlanIncluded: checkpoint.PlanIncluded, Omissions: checkpoint.Omissions, WorkspaceRevision: checkpoint.WorkspaceRevision, SnapshotToken: checkpoint.SnapshotToken}), nil
+	recipeCount, err := checkedInt32("checkpoint recipe count", checkpoint.RecipeCount)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&v1.GetRestoreCheckpointResponse{CheckpointId: checkpoint.ID, CreatedAt: checkpoint.CreatedAt, RestoreRevision: checkpoint.RestoreRevision, RecipeCount: recipeCount, PlanIncluded: checkpoint.PlanIncluded, Omissions: checkpoint.Omissions, WorkspaceRevision: checkpoint.WorkspaceRevision, SnapshotToken: checkpoint.SnapshotToken}), nil
 }
 
 func (h *connectHandler) RecoverRestoreCheckpoint(ctx context.Context, req *connect.Request[v1.RecoverRestoreCheckpointRequest]) (*connect.Response[v1.RecoverRestoreCheckpointResponse], error) {
@@ -411,7 +432,11 @@ func (h *connectHandler) RecoverRestoreCheckpoint(ctx context.Context, req *conn
 		}
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(&v1.RecoverRestoreCheckpointResponse{WorkspaceRevision: result.WorkspaceRevision, RecipesRestored: int32(result.RecipesApplied), PlanRestored: result.PlanRestored, RecoveryCheckpointId: result.CheckpointID, Omissions: result.Omissions}), nil
+	recipesRestored, err := checkedInt32("restored recipe count", result.RecipesApplied)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&v1.RecoverRestoreCheckpointResponse{WorkspaceRevision: result.WorkspaceRevision, RecipesRestored: recipesRestored, PlanRestored: result.PlanRestored, RecoveryCheckpointId: result.CheckpointID, Omissions: result.Omissions}), nil
 }
 
 func (h *connectHandler) PreviewRecipesImport(ctx context.Context, req *connect.Request[v1.PreviewRecipesImportRequest]) (*connect.Response[v1.PreviewRecipesImportResponse], error) {
@@ -433,7 +458,23 @@ func (h *connectHandler) PreviewRecipesImport(ctx context.Context, req *connect.
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	result := &v1.PreviewRecipesImportResponse{Valid: len(preview.Errors) == 0, Format: envelope.Format, SchemaVersion: int32(envelope.SchemaVersion), RecipeCount: int32(preview.RecipeCount), DuplicateCount: int32(preview.DuplicateCount), ConflictCount: int32(preview.ConflictCount), Errors: preview.Errors}
+	schemaVersion, err := checkedInt32("schema version", envelope.SchemaVersion)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	recipeCount, err := checkedInt32("recipe count", preview.RecipeCount)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	duplicateCount, err := checkedInt32("duplicate count", preview.DuplicateCount)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	conflictCount, err := checkedInt32("conflict count", preview.ConflictCount)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	result := &v1.PreviewRecipesImportResponse{Valid: len(preview.Errors) == 0, Format: envelope.Format, SchemaVersion: schemaVersion, RecipeCount: recipeCount, DuplicateCount: duplicateCount, ConflictCount: conflictCount, Errors: preview.Errors}
 	if legacy != nil {
 		review := &v1.LegacyPrototypeReview{
 			Fingerprint: legacy.Fingerprint,
@@ -493,7 +534,15 @@ func (h *connectHandler) ApplyRecipesImport(ctx context.Context, req *connect.Re
 		}
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(&v1.ApplyRecipesImportResponse{WorkspaceRevision: result.WorkspaceRevision, RecipesApplied: int32(result.RecipesApplied), RecipesSkipped: int32(result.RecipesSkipped), RemappedIds: result.RemappedIDs}), nil
+	recipesApplied, err := checkedInt32("applied recipe count", result.RecipesApplied)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	recipesSkipped, err := checkedInt32("skipped recipe count", result.RecipesSkipped)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&v1.ApplyRecipesImportResponse{WorkspaceRevision: result.WorkspaceRevision, RecipesApplied: recipesApplied, RecipesSkipped: recipesSkipped, RemappedIds: result.RemappedIDs}), nil
 }
 
 func recipeImportFile(content string, legacyMode bool) (internalPortability.Export, *internalPortability.LegacyImport, error) {
@@ -721,4 +770,11 @@ func workspacePlanRecipeReferenceError(err error) error {
 		return errWorkspacePlanRecipeReferenceUnavailable
 	}
 	return err
+}
+
+func checkedInt32(field string, value int) (int32, error) {
+	if value < math.MinInt32 || value > math.MaxInt32 {
+		return 0, fmt.Errorf("%s is outside the int32 range", field)
+	}
+	return int32(value), nil // #nosec G115 -- the value is checked against int32 bounds above.
 }

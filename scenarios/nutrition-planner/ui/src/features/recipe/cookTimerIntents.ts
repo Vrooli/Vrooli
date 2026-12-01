@@ -44,16 +44,29 @@ function validIntent(value: unknown): value is TimerIntent {
     : updateKinds.some((kind) => value.kind === kind);
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export function readCookTimerDraft(key: string): TimerDraft | undefined {
   try {
     const raw = localStorage.getItem(key);
     if (!raw || raw.length > 32_768) return;
-    const value = JSON.parse(raw) as Partial<TimerDraft> | null;
-    if (value && typeof value.startedAt === "string" && typeof value.baseVersion === "string" &&
+    const value: unknown = JSON.parse(raw);
+    if (!isRecord(value)) return;
+    const intents = Array.isArray(value.intents) ? value.intents.filter(validIntent) : [];
+    if (typeof value.startedAt === "string" && typeof value.baseVersion === "string" &&
       /^[1-9]\d*$/.test(value.baseVersion) && typeof value.eventId === "string" && value.eventId &&
       typeof value.uncertainClock === "boolean" &&
-      Array.isArray(value.intents) && value.intents.length > 0 && value.intents.length <= maxIntents &&
-      value.intents.every(validIntent)) return value as TimerDraft;
+      Array.isArray(value.intents) && intents.length > 0 && intents.length <= maxIntents && intents.length === value.intents.length) {
+      return {
+        startedAt: value.startedAt,
+        baseVersion: value.baseVersion,
+        eventId: value.eventId,
+        uncertainClock: value.uncertainClock,
+        intents,
+      };
+    }
   } catch { /* The live session remains usable when storage is unavailable. */ }
 }
 
@@ -112,7 +125,7 @@ export function applyTimerIntents(timers: Timer[], intents: TimerIntent[]): Time
 }
 
 export async function withCookTimerLock<T>(key: string, task: () => T | Promise<T>): Promise<T> {
-  const locks = navigator.locks as LockManager | undefined;
+  const locks: LockManager | undefined = "locks" in navigator ? navigator.locks : undefined;
   return locks ? await locks.request(key, task) : task();
 }
 

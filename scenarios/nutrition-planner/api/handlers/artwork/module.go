@@ -131,7 +131,9 @@ func (h *handler) ListActiveArtwork(ctx context.Context, req *connect.Request[v1
 	response := &v1.ListActiveArtworkResponse{}
 	for _, item := range items {
 		response.Assets = append(response.Assets, &v1.ArtworkJob{Id: item.ID, Target: targetToProto(item.Target),
-			Width: int32(item.Width), Height: int32(item.Height), ContentSha256: item.ContentHash})
+			Width:         int32(item.Width),  // #nosec G115 -- scanJob rejects persisted dimensions outside 1..4096.
+			Height:        int32(item.Height), // #nosec G115 -- scanJob rejects persisted dimensions outside 1..4096.
+			ContentSha256: item.ContentHash})
 	}
 	return connect.NewResponse(response), nil
 }
@@ -173,7 +175,8 @@ func jobToProto(j artwork.Job) *v1.ArtworkJob {
 	return &v1.ArtworkJob{Id: j.ID, Target: targetToProto(j.Target), RecipeName: j.RecipeName, VisualPrompt: j.Prompt,
 		ModelId: j.ModelID, State: v1.ArtworkState(v1.ArtworkState_value["ARTWORK_STATE_"+strings.ToUpper(string(j.State))]),
 		QuoteExpiresAt: time.Unix(j.Expires, 0).UTC().Format(time.RFC3339), MaximumProviderChargeCents: j.MaximumProviderChargeCents,
-		Detail: j.Detail, ContentSha256: j.ContentHash, Width: int32(j.Width), Height: int32(j.Height),
+		Detail: j.Detail, ContentSha256: j.ContentHash, Width: int32(j.Width), // #nosec G115 -- scanJob rejects persisted dimensions outside 1..4096.
+		Height:        int32(j.Height), // #nosec G115 -- scanJob rejects persisted dimensions outside 1..4096.
 		ExecutionTier: j.Tier, ImageToolsJobId: j.ProviderJobID, RightsBasis: artwork.RightsBasis, ContentType: j.ContentType}
 }
 

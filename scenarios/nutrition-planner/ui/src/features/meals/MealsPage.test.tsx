@@ -5,6 +5,7 @@ import { create } from "@bufbuild/protobuf";
 import { RecipeSchema } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
 import { Route, Routes } from "react-router-dom";
 import { renderWithProviders } from "../../test-utils";
+import { requireArrayItem, requireInstanceOf } from "../../test-utils/assertions";
 import { CatalogRevisionSchema } from "@vrooli/proto-types/nutrition-planner/v1/catalog/catalog_pb";
 import { strings } from "../../consts/strings";
 import { i18n } from "../../i18n";
@@ -369,8 +370,8 @@ describe("Meals export", () => {
     expect(createObjectURL).toHaveBeenCalled();
     expect(click).toHaveBeenCalled();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:recipe-pdf");
-    delete (URL as unknown as { createObjectURL?: unknown }).createObjectURL;
-    delete (URL as unknown as { revokeObjectURL?: unknown }).revokeObjectURL;
+    Reflect.deleteProperty(URL, "createObjectURL");
+    Reflect.deleteProperty(URL, "revokeObjectURL");
     click.mockRestore();
   });
 });
@@ -519,11 +520,14 @@ describe("Optional meal capture", () => {
   it("keeps the failed source with manual corrections and restores the filtered Meals collection", async () => {
     await i18n.changeLanguage("en");
     const user = userEvent.setup();
-    const draft = create(RecipeSchema, { id: "sesame", name: "Sesame bowl", revision: 1n, status: "draft" });
+    const original = "Sesame tofu bowl\nTofu and broccoli";
+    const draft = create(RecipeSchema, {
+      id: "sesame", name: "Sesame bowl", revision: 0n, status: "draft",
+      originalText: original, notes: `${original}\nServe warm`, sourceType: "manual",
+    });
     createRecipe.mockResolvedValue(draft);
     extractMeal.mockRejectedValue(new Error("Unavailable"));
     getCaptureCapabilities.mockResolvedValue({ assistance: { state: "configured" } });
-    const original = "Sesame tofu bowl\nTofu and broccoli";
     renderMeals("/meals?q=sesame&status=drafts#meal-name");
 
     expect(await screen.findByRole("heading", { level: 1, name: i18n.t(strings.capture.keepRecipe) })).toBeVisible();
@@ -548,6 +552,35 @@ describe("Optional meal capture", () => {
     expect(await screen.findByRole("searchbox")).toHaveValue("sesame");
     expect(screen.getByRole("button", { name: i18n.t(strings.meals.filterDrafts) })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("listitem")).toHaveAttribute("data-recently-saved", "true");
+
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.editRecipe, { name: draft.name }) }));
+    expect(await screen.findByText((_text, node) => node?.textContent === original)).toBeVisible();
+    expect(screen.getByLabelText(i18n.t(strings.meals.mealNotes))).toHaveValue(`${original}\nServe warm`);
+    expect(screen.getByLabelText(i18n.t(strings.meals.mealName))).toHaveValue(draft.name);
+    expect(screen.getByText(i18n.t(strings.capture.sourceRetained))).toBeVisible();
+  });
+
+  it("[REQ:CAP-002] saves and reopens the original text when extraction is not configured", async () => {
+    const user = userEvent.setup();
+    const original = "Quick pantry soup\nA can of beans and whatever greens are left.";
+    getCaptureCapabilities.mockResolvedValue({ assistance: { state: "unavailable" } });
+    createRecipe.mockImplementation((input) => Promise.resolve(create(RecipeSchema, {
+      id: "manual-draft", name: input.name, notes: input.notes, originalText: input.originalText,
+      sourceType: input.sourceType, status: "draft", revision: 0n,
+    })));
+    renderMeals("/meals#meal-name");
+
+    const title = await screen.findByLabelText(i18n.t(strings.meals.mealName));
+    await user.type(title, "Pantry soup");
+    await user.type(screen.getByLabelText(i18n.t(strings.meals.mealNotes)), original);
+    expect(screen.queryByRole("button", { name: i18n.t(strings.capture.suggest) })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.saveDraft) }));
+    expect(createRecipe).toHaveBeenCalledWith(expect.objectContaining({ originalText: original, sourceType: "manual" }));
+
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.editRecipe, { name: "Pantry soup" }) }));
+    const sourceText = await screen.findByText((_text, node) => node?.classList.contains("capture-original-text") === true);
+    expect(sourceText.textContent).toBe(original);
+    expect(screen.getByLabelText(i18n.t(strings.meals.mealNotes))).toHaveValue(original);
   });
 });
 
@@ -672,7 +705,11 @@ describe("Recipe source imports", () => {
     expect(within(review).getByText(/# Lentil soup/).textContent).toBe(originalText);
     expect(stageMealImport).toHaveBeenCalledTimes(1);
     expect(stageMealImport).toHaveBeenCalledWith("w1", { case: "attachment", value: expect.objectContaining({ filename: file.name }) }, expect.any(AbortSignal));
-    const transmitted = stageMealImport.mock.calls[0]?.[1].value.content as Uint8Array;
+    const transmitted = requireInstanceOf(
+      requireArrayItem(stageMealImport.mock.calls, 0, "staged meal import call")[1].value.content,
+      (value): value is Uint8Array => value instanceof Uint8Array,
+      "staged attachment content",
+    );
     expect(Array.from(transmitted)).toEqual(Array.from(bytes));
     expect(screen.getByRole("textbox", { name: i18n.t(strings.meals.mealName) })).toHaveValue("");
     expect(createRecipe).not.toHaveBeenCalled();

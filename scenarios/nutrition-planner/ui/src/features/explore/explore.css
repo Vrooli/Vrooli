@@ -320,6 +320,7 @@
 .explore-impact > p { margin: 0; color: var(--color-muted-foreground); }
 .explore-impact ul { margin: 0; padding: 0; list-style: none; }
 .explore-impact li { padding: 10px 0; border-block-end: 1px solid var(--color-border); overflow-wrap: anywhere; }
+.explore-replacement-actions[data-rcl-overlay-action-bar] > button { white-space: normal; overflow-wrap: anywhere; }
 
 .explore-more-card small { display: block; color: var(--color-muted-foreground); font-weight: 500; }
 .explore-primary-action:has(svg) { gap: 8px; }

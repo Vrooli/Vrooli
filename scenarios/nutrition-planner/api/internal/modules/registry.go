@@ -18,7 +18,6 @@ package modules
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 
 	artworkH "nutrition-planner/handlers/artwork"
@@ -80,7 +79,7 @@ const NativeSchemaVersion = 3
 // InitializeDatabase is the single native bootstrap path used by API startup
 // and populated-predecessor tests. The version receipt is committed only
 // after every schema, data migration and declared-column reconciliation succeeds.
-func InitializeDatabase(ctx context.Context, db *sql.DB) error {
+func InitializeDatabase(ctx context.Context, db apidb.SQLTxExecutor) error {
 	if err := apidb.ApplySchemas(ctx, db, AllSchemas()...); err != nil {
 		return fmt.Errorf("apply native schemas: %w", err)
 	}

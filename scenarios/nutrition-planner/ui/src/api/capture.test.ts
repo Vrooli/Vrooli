@@ -14,6 +14,17 @@ const handlers = vi.hoisted(() => ({
   cancelMealImport: vi.fn(),
 }));
 
+function attachmentBytes(source: unknown): Uint8Array {
+  if (typeof source !== "object" || source === null || !("case" in source) || source.case !== "attachment" || !("value" in source)) {
+    throw new Error("Expected an attachment import source");
+  }
+  const value = source.value;
+  if (typeof value !== "object" || value === null || !("content" in value) || !(value.content instanceof Uint8Array)) {
+    throw new Error("Expected attachment content as bytes");
+  }
+  return value.content;
+}
+
 vi.mock("./client", async () => {
   const { createRouterTransport } = await import("@connectrpc/connect");
   const { CaptureService } = await import("@vrooli/proto-types/nutrition-planner/v1/capture/capture_pb");
@@ -35,7 +46,9 @@ describe("Capture Connect client", () => {
     const caps = await getCaptureCapabilities(workspaceId, signal);
     expect(caps.assistance).toMatchObject({ state: "not_configured", reason: "No local model" });
     const matches = await searchFoods(workspaceId, "lentils", signal);
-    const review = await reviewFood(workspaceId, matches.matches[0]!.sourceId, signal);
+    const firstMatch = matches.matches[0];
+    if (!firstMatch) throw new Error("Expected the fixture search result to include a match");
+    const review = await reviewFood(workspaceId, firstMatch.sourceId, signal);
     const saved = await saveFood(workspaceId, review.reviewId);
 
     expect(saved.revision).toMatchObject(revision);
@@ -63,9 +76,9 @@ describe("Capture Connect client", () => {
 
     const signal = new AbortController().signal;
     const staged = await stageMealImport("w-1", { case: "attachment", value: { filename: "soup.md", content } }, signal);
-    const source = handlers.stageMealImport.mock.calls[0]?.[0].source;
+    const source: unknown = handlers.stageMealImport.mock.calls[0]?.[0].source;
     expect(source).toMatchObject({ case: "attachment", value: { filename: "soup.md" } });
-    expect(Array.from(source.value.content as Uint8Array)).toEqual(Array.from(content));
+    expect(Array.from(attachmentBytes(source))).toEqual(Array.from(content));
 
     const failed = await getMealImport("w-1", staged.id, signal);
     expect(failed).toMatchObject({ state: "failed", errorCode: "interrupted", originalText: job.originalText });

@@ -530,6 +530,10 @@ export function MealsPage() {
           const disclosure = event.target.closest("details:not([open])");
           if (disclosure instanceof HTMLDetailsElement) disclosure.open = true;
         }}>
+        {editingDraft && <details className="capture-review-source" open={Boolean(originalSource)}>
+          <summary>{t(strings.capture.sourceAndCorrections)}</summary>
+          {sourcePanel}
+        </details>}
         {!editingDraft && sourcePanel}
         <section className="capture-panel capture-details" aria-labelledby="capture-details-heading">
           <h2 id="capture-details-heading">{t(editingRecipe ? strings.meals.recipeDetails : strings.capture.mealDraft)}</h2>
@@ -558,10 +562,6 @@ export function MealsPage() {
           </>}
           {captureActions}
         </div>}
-        {editingDraft && <details className="capture-review-source">
-          <summary>{t(strings.capture.sourceAndCorrections)}</summary>
-          {sourcePanel}
-        </details>}
       </form>
     </section>}
 

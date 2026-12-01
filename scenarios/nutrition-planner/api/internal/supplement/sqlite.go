@@ -190,7 +190,13 @@ func scan(s interface{ Scan(...any) error }) (Schedule, error) {
 	v.Paused = paused != 0
 	v.Confirmed = confirmed != 0
 	v.CreatedAt, err = time.Parse(time.RFC3339Nano, created)
-	return v, err
+	if err != nil {
+		return Schedule{}, err
+	}
+	if err := Validate(v); err != nil {
+		return Schedule{}, fmt.Errorf("invalid persisted supplement schedule: %w", err)
+	}
+	return v, nil
 }
 
 func boolInt(v bool) int {

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -403,9 +404,11 @@ func (r *sqliteRestorer) reviewWorkspace(ctx context.Context, tx *sql.Tx, worksp
 	if err != nil {
 		return WorkspaceRestoreReview{}, err
 	}
-	return WorkspaceRestoreReview{
-		Revision: revision, SnapshotToken: token, CurrentCounts: snapshot.recordCounts(),
-	}, nil
+	counts, err := snapshot.recordCounts()
+	if err != nil {
+		return WorkspaceRestoreReview{}, err
+	}
+	return WorkspaceRestoreReview{Revision: revision, SnapshotToken: token, CurrentCounts: counts}, nil
 }
 
 func workspaceSnapshotToken(workspaceID string, snapshot workspaceCheckpointState) (string, error) {
@@ -420,21 +423,29 @@ func workspaceSnapshotToken(workspaceID string, snapshot workspaceCheckpointStat
 	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
-func (snapshot workspaceCheckpointState) recordCounts() map[string]int32 {
-	counts := map[string]int32{
-		"workspace":                    1,
-		"recipe":                       int32(len(snapshot.Recipes)),
-		"recipe_revision":              int32(len(snapshot.RecipeHistory)),
-		"plan":                         0,
-		"shopping_state":               1,
-		"nutrition_target":             int32(len(snapshot.NutritionTargets)),
-		"profile":                      0,
-		"intake_event":                 int32(len(snapshot.IntakeEvents)),
-		"supplement_schedule":          0,
-		"supplement_schedule_revision": int32(len(snapshot.SupplementSchedules)),
-		supplementIntakeKind:           int32(len(snapshot.SupplementIntakes)),
-		"catalog_revision":             int32(len(snapshot.CatalogRevisions)),
-		"meal_intake":                  int32(len(snapshot.MealIntakes)),
+func (snapshot workspaceCheckpointState) recordCounts() (map[string]int32, error) {
+	counts := map[string]int32{"workspace": 1, "plan": 0, "shopping_state": 1, "profile": 0, "supplement_schedule": 0}
+	setCount := func(kind string, value int) error {
+		count, err := checkedRecordCount(kind, value)
+		if err != nil {
+			return err
+		}
+		counts[kind] = count
+		return nil
+	}
+	for kind, value := range map[string]int{
+		"recipe":                       len(snapshot.Recipes),
+		"recipe_revision":              len(snapshot.RecipeHistory),
+		"nutrition_target":             len(snapshot.NutritionTargets),
+		"intake_event":                 len(snapshot.IntakeEvents),
+		"supplement_schedule_revision": len(snapshot.SupplementSchedules),
+		supplementIntakeKind:           len(snapshot.SupplementIntakes),
+		"catalog_revision":             len(snapshot.CatalogRevisions),
+		"meal_intake":                  len(snapshot.MealIntakes),
+	} {
+		if err := setCount(kind, value); err != nil {
+			return nil, err
+		}
 	}
 	if snapshot.PlanJSON != "" {
 		counts["plan"] = 1
@@ -446,16 +457,33 @@ func (snapshot workspaceCheckpointState) recordCounts() map[string]int32 {
 	for _, schedule := range snapshot.SupplementSchedules {
 		schedules[schedule.ID] = struct{}{}
 	}
-	counts["supplement_schedule"] = int32(len(schedules))
+	if err := setCount("supplement_schedule", len(schedules)); err != nil {
+		return nil, err
+	}
 	if snapshot.Stock != nil {
-		counts[stockEventKind] = int32(len(snapshot.Stock.Events))
-		counts[stockBatchKind] = int32(len(snapshot.Stock.Batches))
-		counts[stockReceiptProposalKind] = int32(len(snapshot.Stock.Receipts))
+		for kind, value := range map[string]int{
+			stockEventKind:           len(snapshot.Stock.Events),
+			stockBatchKind:           len(snapshot.Stock.Batches),
+			stockReceiptProposalKind: len(snapshot.Stock.Receipts),
+		} {
+			if err := setCount(kind, value); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if snapshot.Cooking != nil {
-		counts[cookingSessionRecordKind] = int32(len(snapshot.Cooking.Sessions))
+		if err := setCount(cookingSessionRecordKind, len(snapshot.Cooking.Sessions)); err != nil {
+			return nil, err
+		}
 	}
-	return counts
+	return counts, nil
+}
+
+func checkedRecordCount(kind string, value int) (int32, error) {
+	if value < 0 || value > math.MaxInt32 {
+		return 0, fmt.Errorf("%s record count is outside the int32 range", kind)
+	}
+	return int32(value), nil // #nosec G115 -- record count is range checked above.
 }
 
 func (r *sqliteRestorer) snapshotWorkspace(ctx context.Context, tx *sql.Tx, workspaceID string, recordKinds []string) (workspaceCheckpointState, error) {
@@ -968,8 +996,15 @@ func replaceNutritionTargets(ctx context.Context, tx *sql.Tx, workspaceID string
 // replaceShoppingState mutates only persisted checklist and review tables.
 // Purchase review replay never calls ConfirmPurchases and cannot create inventory events.
 func replaceShoppingState(ctx context.Context, tx *sql.Tx, workspaceID string, state shopping.PersistedState, now string) error {
-	for _, table := range []string{"shopping_purchase_line_details", "shopping_purchase_recoveries", "shopping_purchase_review_lines", "shopping_purchase_reviews", "shopping_checks", "shopping_have_this"} {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE workspace_id=?`, workspaceID); err != nil {
+	for _, statement := range []string{
+		`DELETE FROM shopping_purchase_line_details WHERE workspace_id=?`,
+		`DELETE FROM shopping_purchase_recoveries WHERE workspace_id=?`,
+		`DELETE FROM shopping_purchase_review_lines WHERE workspace_id=?`,
+		`DELETE FROM shopping_purchase_reviews WHERE workspace_id=?`,
+		`DELETE FROM shopping_checks WHERE workspace_id=?`,
+		`DELETE FROM shopping_have_this WHERE workspace_id=?`,
+	} {
+		if _, err := tx.ExecContext(ctx, statement, workspaceID); err != nil {
 			return err
 		}
 	}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/vrooli/api-core/database"
@@ -148,6 +149,9 @@ func scanSession(row scanner) (Session, error) {
 	var completed, timers, started, updated, finished string
 	if err := row.Scan(&s.ID, &s.WorkspaceID, &s.RecipeID, &s.RecipeRevision, &s.MethodID, &s.Scale, &s.CurrentStepIndex, &completed, &timers, &s.Status, &s.ActualYield, &s.YieldUnit, &s.Version, &started, &updated, &finished); err != nil {
 		return Session{}, err
+	}
+	if s.CurrentStepIndex < 0 || s.CurrentStepIndex > math.MaxInt32 {
+		return Session{}, errors.New("persisted cooking step index is outside the supported range")
 	}
 	if err := json.Unmarshal([]byte(completed), &s.CompletedSteps); err != nil {
 		return Session{}, err

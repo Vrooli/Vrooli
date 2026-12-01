@@ -126,6 +126,7 @@ func TestCookingConnectHandlerPinsWorkspaceRevisionAndRetriesFinish(t *testing.T
 	}
 }
 
+// [REQ:COOK-003]
 func TestCookingTimerRetainsOriginalDurationAcrossExtensionAndReset(t *testing.T) {
 	ctx := context.Background()
 	db, err := sql.Open("sqlite", ":memory:")

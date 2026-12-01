@@ -1,4 +1,4 @@
-import { buildApiUrl, resolveApiBase } from "@vrooli/api-base";
+import { buildApiUrl } from "@vrooli/api-base";
 import { createClient } from "@connectrpc/connect";
 import {
   ArtworkAction,
@@ -6,10 +6,9 @@ import {
   type ArtworkTarget,
 } from "@vrooli/proto-types/nutrition-planner/v1/artwork/artwork_pb";
 
-import { transport } from "./client";
+import { REST_API_BASE, transport } from "./client";
 
 const client = createClient(ArtworkService, transport);
-const restBase = resolveApiBase({ appendSuffix: true });
 
 export const artworkSettingsKey = (workspaceId: string) => ["artwork-settings", workspaceId] as const;
 export const activeArtworkKey = (workspaceId: string) => ["active-artwork", workspaceId] as const;
@@ -25,5 +24,5 @@ export const listActiveArtwork = async (workspaceId: string) =>
   (await client.listActiveArtwork({ workspaceId })).assets;
 
 export function artworkImageUrl(workspaceId: string, id: string) {
-  return buildApiUrl(`/artwork/${encodeURIComponent(workspaceId)}/${encodeURIComponent(id)}`, { baseUrl: restBase });
+  return buildApiUrl(`/artwork/${encodeURIComponent(workspaceId)}/${encodeURIComponent(id)}`, { baseUrl: REST_API_BASE });
 }

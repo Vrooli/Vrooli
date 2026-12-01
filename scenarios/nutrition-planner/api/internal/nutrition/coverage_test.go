@@ -18,6 +18,7 @@ import (
 	"nutrition-planner/internal/supplement"
 )
 
+// [REQ:SYS-006]
 func TestDailyCoverageUsesPinnedQuantitiesAndReplacesOnlyTheLoggedSlot(t *testing.T) {
 	ctx := context.Background()
 	db, err := sql.Open("sqlite", ":memory:")

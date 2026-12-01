@@ -28,7 +28,10 @@ export const nutrientOptions = [
 export type NutritionScope = "planned" | "recorded" | "expected";
 export const massUnitExponents = { g: 0, mg: -3, ug: -6 } as const;
 export type NutritionMassUnit = keyof typeof massUnitExponents;
-export const nutritionMassUnits = Object.keys(massUnitExponents) as NutritionMassUnit[];
+export function isNutritionMassUnit(value: string): value is NutritionMassUnit {
+  return Object.keys(massUnitExponents).some((unit) => unit === value);
+}
+export const nutritionMassUnits = Object.keys(massUnitExponents).filter(isNutritionMassUnit);
 
 export const scopeLabels = {
   planned: strings.nutritionPage.planned,
@@ -41,6 +44,10 @@ export const scopeDescriptions = {
   recorded: strings.nutritionPage.recordedDescription,
   expected: strings.nutritionPage.expectedDescription,
 } satisfies Record<NutritionScope, string>;
+
+export function isNutritionScope(value: string): value is NutritionScope {
+  return Object.keys(scopeLabels).some((scope) => scope === value);
+}
 
 type NutrientName = (typeof nutrientOptions)[number][2];
 

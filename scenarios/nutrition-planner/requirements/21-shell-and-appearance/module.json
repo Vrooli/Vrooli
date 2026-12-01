@@ -26,7 +26,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: the navigation model has exactly five destinations in order on every width, and each tab has a visible label and accessible name (R01.2, R29.3)."
+          "notes": "Tagged test checks the five core links and tabs, their canonical destinations, and current-route state. It does not prove direct-link behavior for a fresh authenticated user.",
+          "ref": "ui/src/layout/AppShell.test.tsx"
         },
         {
           "type": "test",

@@ -31,7 +31,7 @@ export function readCookYieldDraft(workspaceId: string, sessionId: string): Cook
     const raw = localStorage.getItem(keyFor(workspaceId, sessionId));
     if (!raw || raw.length > 2048) return;
     const draft: unknown = JSON.parse(raw);
-    if (typeof draft !== "object" || draft === null) return;
+    if (!isRecord(draft)) return;
     if ("amount" in draft && typeof draft.amount === "string" && Boolean(draft.amount.trim()) && draft.amount.length <= 64
       && "unit" in draft && typeof draft.unit === "string" && Boolean(draft.unit)
       && "recipeId" in draft && typeof draft.recipeId === "string" && Boolean(draft.recipeId)
@@ -40,7 +40,19 @@ export function readCookYieldDraft(workspaceId: string, sessionId: string): Cook
       && "startedAt" in draft && typeof draft.startedAt === "string"
       && "baseVersion" in draft && typeof draft.baseVersion === "string" && /^[1-9]\d*$/.test(draft.baseVersion)
       && "eventId" in draft && typeof draft.eventId === "string" && Boolean(draft.eventId)
-      && "awaitingReceipt" in draft && typeof draft.awaitingReceipt === "boolean") return draft as CookYieldDraft;
+      && "awaitingReceipt" in draft && typeof draft.awaitingReceipt === "boolean") {
+      return {
+        amount: draft.amount,
+        unit: draft.unit,
+        recipeId: draft.recipeId,
+        recipeRevision: draft.recipeRevision,
+        methodId: draft.methodId,
+        startedAt: draft.startedAt,
+        baseVersion: draft.baseVersion,
+        eventId: draft.eventId,
+        awaitingReceipt: draft.awaitingReceipt,
+      };
+    }
   } catch { /* Ignore invalid or unavailable local storage. */ }
 }
 
@@ -76,18 +88,23 @@ export function matchesCookSession(draft: CookSessionIdentity, session: CookingS
 const rawUseKey = (workspaceId: string, sessionId: string) => "nooch.cook-raw.v1:" + encodeURIComponent(workspaceId) + ":" + encodeURIComponent(sessionId);
 const rawUseSizeLimit = 32_768;
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export function readCookRawUseDraft(workspaceId: string, session: CookingSession): CookRawUseDraft | undefined {
   try {
     const raw = localStorage.getItem(rawUseKey(workspaceId, session.id));
     if (!raw || raw.length > rawUseSizeLimit) return;
-    const draft = JSON.parse(raw) as Partial<CookRawUseDraft> | null;
-    if (!draft || !Array.isArray(draft.amounts) || !draft.amounts.every((amount) => typeof amount === "string" && amount.length <= 64)
-      || typeof draft.awaitingReceipt !== "boolean") return;
+    const draft: unknown = JSON.parse(raw);
+    if (!isRecord(draft) || !Array.isArray(draft.amounts) || typeof draft.awaitingReceipt !== "boolean") return;
+    const amounts = draft.amounts.filter((amount): amount is string => typeof amount === "string" && amount.length <= 64);
+    if (amounts.length !== draft.amounts.length) return;
     const identity = cookSessionIdentity(session);
     if (draft.recipeId !== identity.recipeId || draft.recipeRevision !== identity.recipeRevision || draft.methodId !== identity.methodId
       || draft.startedAt !== identity.startedAt) return;
     const reviewToken = typeof draft.reviewToken === "string" && draft.reviewToken.length <= 256 ? draft.reviewToken : undefined;
-    return { ...identity, amounts: draft.amounts, awaitingReceipt: draft.awaitingReceipt, reviewToken };
+    return { ...identity, amounts, awaitingReceipt: draft.awaitingReceipt, reviewToken };
   } catch { /* Ignore malformed data or unavailable local storage. */ }
 }
 

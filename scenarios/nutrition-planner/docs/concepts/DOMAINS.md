@@ -7,8 +7,12 @@ removed.
 The map follows specification ARCH-02 (module boundaries), DOM-01 (vocabulary), and the
 redesign extension entities in R21.1. The `Source Paths` column names **real paths** where
 code exists today and the **intended location** where it does not; the `Today` line in each
-domain's details says which. The current-state evidence comes from the 2026-09-22 audit in
-[`../internal/REDESIGN_PLAN.md` §3](../internal/REDESIGN_PLAN.md#3-current-state-inventory).
+domain's details says which. Today descriptions reflect the current source and the
+2026-12-01 receipts in [`../internal/PROGRESS.md`](../internal/PROGRESS.md). Focused tests,
+local captures, and synthetic or disposable-runtime evidence establish only the behavior
+they exercised; they do not establish end-to-end or production acceptance. Provider
+configuration, live runtime behavior, and build identity remain unverified wherever the
+receipts say so.
 
 
 Use this document to answer:
@@ -34,8 +38,8 @@ belong in [`FLOWS.md`](FLOWS.md). Storage details belong in [`DATA.md`](DATA.md)
 | equipment | Own the equipment catalog, the user's physical devices, their capabilities, and the equipment scene manifest. | EquipmentType, KitchenDevice, EquipmentSceneManifest. | classification | crud, query | EquipmentType, KitchenDevice, Capability, SceneSlot | `api/internal/equipment/`, `api/handlers/equipment/`, `ui/src/features/kitchen/` |
 | food-and-product-catalog | Own food/product identities, immutable nutrient revisions, label evidence, nutrient definitions, and unit mappings. | Food, Product, revisions, NutrientDefinition, SourceArtifact. | crud | provider, validation | Food, Product, NutrientDefinition, Basis | `api/internal/catalog/`, `api/handlers/catalog/`, `api/internal/nutrients/`, `api/internal/units/`, `packages/proto/schemas/nutrition-planner/v1/catalog/` |
 | recipe-library | Own stable recipe identities, immutable revisions, method graphs, components, families, favourites, and archive state. | Recipe, RecipeRevision, Component, MealFamily, favourite flags. | crud | validation, mutation | Recipe, Revision, Draft, Component, Favourite | `api/internal/recipe/`, `api/handlers/recipe/`, `cli/domains/recipe/`, `ui/src/features/meals/`, `ui/src/features/recipe/`, `packages/proto/schemas/nutrition-planner/v1/recipe/` |
-| media-and-scenes | Own media assets, scene template versions, meal presentations, the asset manifest, and the deterministic presentation chooser. | MediaAsset, SceneTemplateVersion, MealPresentation. | classification | query, crud | MediaAsset, SceneTemplate, Treatment, SafeTextRegion | `api/internal/media/`, `api/handlers/media/`, `ui/public/` |
-| generation | Quote, reserve, run, review, and activate bounded image-generation jobs through the image-tools adapter. | GenerationPolicy, GenerationJob, BudgetReservation. | orchestration | provider, validation | GenerationPolicy, Quote, Reservation, DedupKey | `api/internal/generation/`, `api/internal/jobs/`, `api/internal/entitlements/` |
+| media-and-scenes | Own media assets, scene template versions, meal presentations, the asset manifest, and the deterministic presentation chooser. | MediaAsset, SceneTemplateVersion, MealPresentation. | classification | query, crud | MediaAsset, SceneTemplate, Treatment, SafeTextRegion | `api/internal/artwork/`, `api/handlers/artwork/`, `ui/src/features/media/`, `ui/public/` |
+| generation | Quote, reserve, run, review, and activate bounded image-generation jobs through the image-tools adapter. | GenerationPolicy, GenerationJob, BudgetReservation. | orchestration | provider, validation | GenerationPolicy, Quote, Reservation, DedupKey | `api/internal/artwork/`, `api/internal/jobs/`, `api/internal/entitlements/` |
 | nutrition-engine | Compute unit-aware contributions, known subtotals, coverage, and target evaluations over explicit scopes. | NutritionTarget; assessments are derived. | scoring | validation, reporting | Contribution, Target, Evaluation, Scope | `api/internal/nutrition/`, `api/handlers/nutrition/`, `packages/proto/schemas/nutrition-planner/v1/nutrition/` |
 | routines-and-supplements | Own recurring slot templates and fixed user-defined supplement schedules. | RoutineTemplate revisions, SupplementSchedule revisions. | crud | service | Routine, Anchor, SupplementSchedule, Dose | `api/internal/routine/`, `api/handlers/routine/`, `api/internal/supplement/`, `api/handlers/supplement/` |
 | planning-engine | Filter eligible candidates, run the bounded deterministic search, persist plans as dated occurrences, and explain choices. | Plan, PlannedOccurrence, PreparationTask, drafts and run metadata. | orchestration | scoring, validation | Occurrence, Slot, Draft, Lock, ReasonCode | `api/internal/planning/`, `api/handlers/planning/`, `ui/src/features/today/`, `ui/src/features/week/`, `packages/proto/schemas/nutrition-planner/v1/planning/` |
@@ -63,9 +67,11 @@ serves, and what exists today.
   stale prices, unknown targets, unresolved recipes), and the capability states other
   surfaces read to decide whether an action exists (R21.3, OPS-02).
 - **Key rule**: an unconfigured provider is a supported state, not an unhealthy app.
-- **Targets**: OT-P0-014, OT-P0-017. **Today**: present; the UI calls the wrong diagnostics
-  path (B6). The template `capabilities` module advertising `audio-tools` is a remnant to
-  remove.
+- **Targets**: OT-P0-014, OT-P0-017. **Today**: health and diagnostics handlers are present;
+  diagnostics is served at `/api/v1/diagnostics` and reports workspace-scoped findings and
+  configured capabilities. Unit/handler evidence exists. Live readiness and provider
+  capability state are not established by the December receipts; the template
+  `capabilities` module advertising `audio-tools` remains a remnant.
 
 ### workspace
 
@@ -73,8 +79,10 @@ serves, and what exists today.
   authenticated principal (SYS-03).
 - **Key rule**: the local runtime resolves a principal through the platform authentication
   profile (D-032); handlers never skip ownership checks.
-- **Targets**: OT-P0-001. **Today**: present, but unreachable — every RPC returns 401 (B1);
-  the UI can create duplicate workspaces (B11).
+- **Targets**: OT-P0-001. **Today**: owner-scoped workspace CRUD and the CLI workspace
+  primitive are implemented; API, CLI, and browser journeys are covered by current tests and
+  disposable-workspace receipts. The local authentication profile and live public identity
+  behavior are not independently established here.
 
 ### profile-and-preferences
 
@@ -85,8 +93,11 @@ serves, and what exists today.
   Follow device; presentation Immersive, Editorial, Minimal; generation permission).
 - **Key rule**: a draft is never active; applying is atomic and previews conflicts. Theme
   has no food or planning side effects (R05.2).
-- **Targets**: OT-P0-002, OT-P0-016, OT-P0-020. **Today**: partial; `Get` returns raw
-  no-rows (B2), a scan bug collapses lists (B9), and onboarding is unreachable.
+- **Targets**: OT-P0-002, OT-P0-016, OT-P0-020. **Today**: applied profile, resumable setup,
+  grouped preferences, appearance, and canonical equipment selection are implemented and
+  exercised in UI/API tests. Setup recovery now retains unsaved choices on failure and
+  supports retry/discard. The full selected visual matrix and live identity/runtime
+  acceptance remain open.
 
 ### dietary-rules-and-eligibility
 
@@ -95,8 +106,10 @@ serves, and what exists today.
 - **Key rule**: missing evidence is `needs_information`, never a pass; no preference weight
   overrides a required rule (ACT-020). Planning, Explore, and swap build eligibility input
   through one shared builder (B7).
-- **Targets**: OT-P0-006, OT-P0-018. **Today**: the evaluator exists; planning ignores
-  `ExcludedGroups` (B7).
+- **Targets**: OT-P0-006, OT-P0-018. **Today**: the evaluator and shared planner eligibility
+  path apply exclusions, allergens, evidence states, and canonical equipment IDs; current Go
+  eligibility tests cover excluded groups and legacy equipment aliases. Full visual and
+  production-provider acceptance are not established.
 
 ### equipment
 
@@ -106,8 +119,12 @@ serves, and what exists today.
 - **Key rule**: tiles are the complete selection interface; the scene reflects selection
   from data; zero equipment is valid; removing a device previews affected future methods
   (R15.2, R20).
-- **Targets**: OT-P0-020, OT-P0-021. **Today**: absent; eight appliance strings on the
-  profile.
+- **Targets**: OT-P0-020, OT-P0-021. **Today**: the profile persists appliance, cookware,
+  tool, and physical-device selections; Kitchen and setup share canonical catalog IDs, and
+  eligibility checks method requirements against those IDs. The UI supports the specified
+  appliance and cookware/tool choices, including refrigeration/freezer and basic-utensil
+  access. The scene is still a single kitchen image with a cooktop marker, not the layered
+  selectable equipment scene required by R20; device records also need stricter validation.
 
 ### food-and-product-catalog
 
@@ -115,8 +132,11 @@ serves, and what exists today.
   source artifacts, unit mappings.
 - **Key rule**: provider or model output arrives as a proposal; a generic profile and a
   label profile are never added together.
-- **Targets**: OT-P0-010, OT-P1-002. **Today**: CRUD exists; nutrients never reach recipes
-  or plans because the contribution path is test-only.
+- **Targets**: OT-P0-010, OT-P1-002. **Today**: catalog CRUD, immutable product evidence,
+  nutrient definitions, and unit-aware recipe/plan contribution paths are implemented and
+  covered by API/UI and export fixtures. Review surfaces flag possible duplicate product
+  evidence without changing counts. External catalog/provider configuration and full
+  production acceptance remain unverified.
 
 ### recipe-library
 
@@ -124,8 +144,10 @@ serves, and what exists today.
   evidence, source), components, families, favourites, archive.
 - **Key rule**: a name-only draft is valid; readiness is separate from eligibility; edits
   create revisions and never rewrite pinned history (FIX-01, FIX-07).
-- **Targets**: OT-P0-003, OT-P0-004, OT-P0-005. **Today**: revisions and the graph validator
-  exist; create/update is not transactional (B12); the UI cannot edit a recipe.
+- **Targets**: OT-P0-003, OT-P0-004, OT-P0-005. **Today**: revisioned recipes, graph validation,
+  editing, pinned source/evidence, visual Recipe Map, and explicit plan-only scaling are
+  implemented. UI/API tests and disposable backup/restore journeys cover these paths; live
+  production acceptance and the full visual matrix remain open.
 
 ### media-and-scenes
 
@@ -138,7 +160,10 @@ serves, and what exists today.
 - **Key rule**: choosing a presentation never enqueues generation; an image failure falls to
   the next treatment without shifting titles or controls; rendering eligibility is not
   recipe eligibility.
-- **Targets**: OT-P0-017, OT-P0-021. **Today**: absent; no media anywhere.
+- **Targets**: OT-P0-017, OT-P0-021. **Today**: a typed starter artwork manifest, selector,
+  Nooch brand assets, and a subset of reviewed interface imagery exist. The complete reviewed
+  scene/equipment/ingredient inventory, full presentation matrix, and production artwork
+  acceptance remain open.
 
 ### generation
 
@@ -148,8 +173,10 @@ serves, and what exists today.
 - **Key rule**: default Off; no generation from views, theme changes, search, hover, or
   resize; a stale result is never activated against a newer revision; execution goes through
   the image-tools adapter only (D-029).
-- **Targets**: OT-P1-007, OT-P1-004, OT-P2-006. **Today**: generic jobs and entitlement
-  reservations exist with no worker.
+- **Targets**: OT-P1-007, OT-P1-004, OT-P2-006. **Today**: policy, job, reservation, review,
+  and Image Tools workflow code exists. The image-tools execution route and complete
+  in-app generation workflow are not accepted: provider configuration, live execution, and
+  reviewed production inventory remain open.
 
 ### nutrition-engine
 
@@ -158,8 +185,11 @@ serves, and what exists today.
   week (NUT-04).
 - **Key rule**: unknown is not zero; an upper bound cannot pass with unbounded unknowns; a
   dinner's protein never appears as the day's (R08.3).
-- **Targets**: OT-P0-010. **Today**: evaluates only client-supplied intake; plans contribute
-  nothing.
+- **Targets**: OT-P0-010. **Today**: unit-aware assessments cover pinned recipe and plan
+  evidence, known subtotals, unresolved contributors, supplements, and scoped targets;
+  recorded intake and corrections persist through native backup/restore. UI, API, and export
+  fixtures exercise these paths. A dinner-only daily upper target remains unresolved, and
+  this evidence is not end-to-end production acceptance.
 
 ### routines-and-supplements
 
@@ -167,7 +197,10 @@ serves, and what exists today.
   user-entered doses, pause, and resume.
 - **Key rule**: the optimizer never changes a dose (R23 #13); templates generate dated
   occurrences, never history.
-- **Targets**: OT-P0-010. **Today**: revisioned CRUD exists; the UI asks for raw IDs.
+- **Targets**: OT-P0-010. **Today**: revisioned routine and supplement schedules have UI
+  flows; schedules support expected amounts while historical intake retains its recorded
+  product evidence. Standalone and scheduled supplement intake preserve local dates and
+  corrections through native recovery. Full visual/runtime acceptance remains open.
 
 ### planning-engine
 
@@ -176,8 +209,12 @@ serves, and what exists today.
   preparation tasks, swap quotes, and explanations.
 - **Key rule**: generation is separate from apply; a timeout is not infeasibility; Today and
   Week read the persisted plan (D-033); Next week never replans unrelated days silently.
-- **Targets**: OT-P0-007, OT-P0-008, OT-P0-009. **Today**: greedy picker with `Cost: 0`;
-  one plan JSON row per workspace (B4); no read RPC (B5).
+- **Targets**: OT-P0-007, OT-P0-008, OT-P0-009. **Today**: bounded planning, persisted dated
+  occurrences, locks, open/social slots, swap/review, preparation tasks, and explicit apply
+  flows are implemented. Current local and read-only public receipts exercised plan-to-cook,
+  revalidation, and selected-day edits; a measured synthetic fixture estimated 271 hands-on
+  minutes with reuse versus 328 without. Public optional providers, the personal baseline,
+  full visual acceptance, and end-to-end release acceptance remain open.
 
 ### explore
 
@@ -186,7 +223,10 @@ serves, and what exists today.
   Save (idempotent), Add to or Replace an occurrence with revalidation.
 - **Key rule**: hard constraints filter first through the planner's eligibility path; a
   reason never claims more than its evaluated inputs (R11.2).
-- **Targets**: OT-P0-018. **Today**: absent.
+- **Targets**: OT-P0-018. **Today**: Explore provides evidence-aware sections, filtering,
+  independent favorite/save actions, and explicit Add, Replace, and Adapt flows through
+  eligibility and plan revalidation. Browser/component journeys cover recovery and action
+  separation; the selected full visual matrix and production acceptance remain open.
 
 ### cooking-sessions
 
@@ -194,7 +234,10 @@ serves, and what exists today.
   completion events; timers with absolute timestamps and revisions; the finish flow.
 - **Key rule**: viewing a step never completes it; timer expiry never completes a step or
   meal; finishing never records intake by itself (R13).
-- **Targets**: OT-P0-019. **Today**: absent; one fixed `localStorage` timer in the viewer.
+- **Targets**: OT-P0-019. **Today**: cooking sessions pin recipe/method context and support
+  step actions, durable timers, and finish flows. Current browser journeys cover timer
+  expiry, offline replay, stale-write recovery, step focus, and plan-to-cook. Cross-tab timer
+  synchronization and physical assistive-technology acceptance remain open.
 
 ### inventory-and-batches
 
@@ -203,15 +246,20 @@ serves, and what exists today.
   evidence, prepared batches, reservations, purchase events.
 - **Key rule**: reservations never decrement on-hand; batches consume raw ingredients once;
   "Have some" never subtracts invented grams (R23 #8–#10).
-- **Targets**: OT-P0-011, OT-P0-020. **Today**: decimal-only event log; no storage or
-  qualitative model.
+- **Targets**: OT-P0-011, OT-P0-020. **Today**: stock assertions preserve qualitative or
+  exact amounts and original source; storage, use-soon, prepared batches, leftovers, and
+  reservations are represented. Disposable journeys covered partial purchases, batch use,
+  restore, and plan demand. Physical accessibility and full release acceptance remain open.
 
 ### cost-and-price-book
 
 - **Owns**: price observations with conditions and freshness, package offers, allocated
   portion cost, checkout estimate, recorded actual spend.
 - **Key rule**: the three money views stay separate; unknown price is never free.
-- **Targets**: OT-P0-012. **Today**: observation CRUD exists; the calculator is test-only.
+- **Targets**: OT-P0-012. **Today**: price observations feed distinct allocated ingredient,
+  estimated checkout, and confirmed-spend views. Current receipts exercised grocery pricing,
+  acquisition evidence, partial known prepared-batch cost, PDF, and CSV fixtures. External
+  price-provider configuration and production acceptance remain unverified.
 
 ### shopping-list
 
@@ -220,8 +268,11 @@ serves, and what exists today.
   diffs (Added, Changed, No longer needed).
 - **Key rule**: checking is picked-up only; Have this is a stock assertion, not a check;
   Confirm purchases is the only path to purchase events (R14.2).
-- **Targets**: OT-P0-011, OT-P0-014. **Today**: rows come from step inputs with every
-  quantity "unknown"; checks are keyed by strings.
+- **Targets**: OT-P0-011, OT-P0-014. **Today**: stable rows derive from plan demand and stock
+  policy, with source contributions, quantities, review/shop state, manual items, overrides,
+  and explicit purchase confirmation. Offline retry/review/undo and repeated-trip quantities
+  were exercised in disposable browser journeys. Provider and full release acceptance remain
+  open.
 
 ### intake-and-feedback
 
@@ -229,8 +280,10 @@ serves, and what exists today.
   explicit dislikes, cooldowns.
 - **Key rule**: a scheduled or cooked meal is not evidence of eating; missing feedback stays
   unknown.
-- **Targets**: OT-P0-008, OT-P1-006. **Today**: manual intake events; feedback keyed per date,
-  not per occurrence.
+- **Targets**: OT-P0-008, OT-P1-006. **Today**: intake records can pin planned/cooked meal or
+  supplement evidence, preserve recorded amounts and dates, and accept corrections; explicit
+  preference feedback is represented separately. Native backup/restore and browser journeys
+  cover selected intake flows. Personal baseline and full production acceptance remain open.
 
 ### calendar-link
 
@@ -239,7 +292,10 @@ serves, and what exists today.
   and a stable idempotent external key.
 - **Key rule**: deleting a calendar block unschedules time only; completing a calendar task
   never records eating; a cross-day move previews plan implications (R24.3).
-- **Targets**: OT-P1-008. **Today**: absent.
+- **Targets**: OT-P1-008. **Today**: the calendar handoff preserves plan, recipe, method, slot,
+  and browser time-zone pins and supports explicit time/fold selection, unscheduling, and
+  recovery in disposable Personal Planner journeys. The managed Personal Planner is stopped
+  and the running Nooch calendar target is empty; live account acceptance is unverified.
 
 #### Ownership Boundary With personal-planner
 
@@ -259,8 +315,11 @@ untimed inside nutrition-planner; nutrition-planner never builds a competing cal
   imports, restore checkpoints, recipe/week/grocery PDFs, grocery CSV.
 - **Key rule**: parse and preview never mutate; restore never carries authority; exports
   include new media, equipment, and preference metadata and state omissions (R25.2).
-- **Targets**: OT-P0-013. **Today**: present but limited — the backup omits eleven record
-  kinds and PDFs need a host font (B14).
+- **Targets**: OT-P0-013. **Today**: versioned backup/restore, legacy migration, scoped recipe,
+  week, and grocery PDFs, and grocery CSV are implemented. Current fixtures cover mapped
+  records, checkpoint recovery, legacy formats, long A4/Letter documents, and multiline CSV;
+  disposable restore journeys preserved recipe, plan, equipment, stock, and nutrition.
+  Broader coverage warnings and end-to-end production acceptance remain open.
 
 ### provider-and-job-adapters
 
@@ -268,23 +327,32 @@ untimed inside nutrition-planner; nutrition-planner never builds a competing cal
   cancellation, and safe URL fetch.
 - **Key rule**: every provider is optional; extraction success is tracked separately from
   proposal application; fetched content is untrusted data.
-- **Targets**: OT-P1-001, OT-P1-002, OT-P1-003, OT-P1-004, OT-P1-005. **Today**: libraries
-  with tests; nothing executes jobs.
+- **Targets**: OT-P1-001, OT-P1-002, OT-P1-003, OT-P1-004, OT-P1-005. **Today**: provider
+  adapters, proposal/extraction flows, durable text-import jobs, retries, cancellation, and
+  safe-fetch paths have implementation and focused tests; the local build candidate exercised
+  capture/retry/save/reopen. Pasted text and text attachments use validated local-only Gateway
+  proposals when configured, with deterministic manual fallback and persisted review results.
+  Configured external providers, credentials, and live runtime execution remain unverified.
 
 ### entitlements-and-budgets
 
 - **Owns**: per-workspace optional-compute allowances and reservations shared with the
   generation budget.
 - **Key rule**: required restrictions, nutrition checks, and own-data export are never gated.
-- **Targets**: OT-P2-001, OT-P2-002. **Today**: reservations exist; billing is a disabled seam.
+- **Targets**: OT-P2-001, OT-P2-002. **Today**: workspace-scoped optional-compute allowances
+  and reservations are implemented and exercised with jobs/generation flows. Billing remains
+  a disabled seam; provider settlement and live billing behavior are not established.
 
 ### application-services
 
 - **Owns**: authentication context, authorization, transaction boundaries, revision checks,
   idempotency, orchestration.
 - **Key rule**: the same idempotency key with a materially different payload is a conflict.
-- **Targets**: OT-P0-001, OT-P0-014. **Today**: idempotency tables exist; only restore uses a
-  transaction.
+- **Targets**: OT-P0-001, OT-P0-014. **Today**: application modules compose authentication,
+  ownership checks, idempotency, revisions, and domain operations; focused API suites and
+  disposable browser/API journeys cover several transactional flows, including restore and
+  explicit recovery. Live identity integration and comprehensive production transaction
+  behavior remain unverified.
 
 ### ui
 
@@ -292,7 +360,11 @@ untimed inside nutrition-planner; nutrition-planner never builds a competing cal
   states, the offline outbox for shopping and timers.
 - **Does not own**: arithmetic, eligibility, planning, cost, presentation choice, or
   authorization.
-- **Targets**: OT-P0-015, OT-P0-016, OT-P0-021. **Today**: prototype; see
+- **Targets**: OT-P0-015, OT-P0-016, OT-P0-021. **Today**: the five-destination application,
+  responsive surfaces, i18n, offline shopping/timer recovery, and domain-backed editing are
+  implemented and covered by the reported UI suite and focused browser captures. The selected
+  full visual matrix, physical assistive-technology acceptance, BAS account journeys, public
+  optional providers, and end-to-end/production acceptance remain open; see
   [`EXPERIENCE.md`](EXPERIENCE.md) and [`UI-ARCHITECTURE.md`](UI-ARCHITECTURE.md).
 
 ### Which Domain Backs Each Surface

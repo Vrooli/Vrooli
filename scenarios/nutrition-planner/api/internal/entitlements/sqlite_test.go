@@ -44,6 +44,7 @@ func TestSQLiteEntitlementsDefaultEnabledAndReservationIsIdempotent(t *testing.T
 	}
 }
 
+// [REQ:BIZ-001]
 func TestSQLiteEntitlementsServerBudgetAndOutOfOrderEvents(t *testing.T) {
 	db := entitlementDB(t)
 	defer db.Close()

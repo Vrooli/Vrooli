@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
@@ -54,11 +55,15 @@ type CostSummary struct {
 	Mixed         bool
 }
 
-func (s *PreparationCost) Summary(quantity, yield decimalx.Decimal) CostSummary {
+func (s *PreparationCost) Summary(quantity, yield decimalx.Decimal) (CostSummary, error) {
 	if s == nil {
-		return CostSummary{}
+		return CostSummary{}, nil
 	}
-	summary := CostSummary{Total: int32(len(s.Raw)) + s.Unmeasured}
+	totalCount, err := checkedPreparationTotal(len(s.Raw), s.Unmeasured)
+	if err != nil {
+		return CostSummary{}, err
+	}
+	summary := CostSummary{Total: totalCount}
 	total := decimalx.KnownInt(0)
 	currency := ""
 	for _, raw := range s.Raw {
@@ -85,7 +90,14 @@ func (s *PreparationCost) Summary(quantity, yield decimalx.Decimal) CostSummary 
 			summary.KnownAmount = amount.RoundedString(6) + " " + currency
 		}
 	}
-	return summary
+	return summary, nil
+}
+
+func checkedPreparationTotal(rawCount int, unmeasured int32) (int32, error) {
+	if rawCount < 0 || unmeasured < 0 || rawCount > math.MaxInt32-int(unmeasured) {
+		return 0, errors.New("preparation ingredient count is outside the int32 range")
+	}
+	return int32(rawCount + int(unmeasured)), nil // #nosec G115 -- the combined count is range checked above.
 }
 
 func (r *sqliteRepository) preparationCost(ctx context.Context, workspaceID string, raw, stockEvents []Event, unmeasured int32) (*PreparationCost, error) {

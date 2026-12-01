@@ -35,7 +35,7 @@ func testCapture(t *testing.T, provider providers.NutritionCatalog) (*handler, r
 	item, err := ws.Create(t.Context(), workspace.CreateInput{Name: "Capture test", OwnerSubject: workspace.LocalOwnerSubject})
 	require.NoError(t, err)
 	h := newHandler(ws, catalog.NewSQLiteRepository(db, clock), provider, nil, clock)
-	h.imports = assistance.NewImportService(assistance.NewSQLiteImportRepository(db), providers.NewURLFetcher(4096, 2, time.Second), nil, clock)
+	h.imports = assistance.NewImportService(assistance.NewSQLiteImportRepository(db), providers.NewURLFetcher(4096, 2, time.Second), nil, clock, nil)
 	_, httpHandler := rpc.NewCaptureServiceHandler(h)
 	server := httptest.NewServer(httpHandler)
 	t.Cleanup(server.Close)

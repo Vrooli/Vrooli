@@ -42,7 +42,7 @@ func Module(db *database.RoutedDB, clock schedule.Clock, workspaces workspace.Se
 		extractor = assistance.GatewayExtractor{Client: gateway.NewInferenceServiceClient(client, base, connect.WithReadMaxBytes(64<<10))}
 	}
 	handler := newHandler(workspaces, catalog.NewSQLiteRepository(db, clock), nutrition, extractor, clock)
-	handler.imports = assistance.NewImportService(assistance.NewSQLiteImportRepository(db), providers.NewURLFetcher(assistance.MaxRecipeFetchBytes, 4, 10*time.Second), assistance.NewImageToolsOCR(), clock)
+	handler.imports = assistance.NewImportService(assistance.NewSQLiteImportRepository(db), providers.NewURLFetcher(assistance.MaxRecipeFetchBytes, 4, 10*time.Second), assistance.NewImageToolsOCR(), clock, extractor)
 	path, service := rpc.NewCaptureServiceHandler(handler, connect.WithReadMaxBytes(3<<20))
 	return module.Module{Name: "capture", Mount: func(r *mux.Router) {
 		connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: service})

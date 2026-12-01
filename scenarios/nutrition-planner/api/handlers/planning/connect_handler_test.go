@@ -527,6 +527,7 @@ func TestPreviewSwapReportsPreparedBatchAvailabilityWithoutConsumingPortions(t *
 	}
 }
 
+// [REQ:WEEK-007]
 func TestApplyPlanRequiresLockedSlotsAndHonorsExplicitUnlock(t *testing.T) {
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {

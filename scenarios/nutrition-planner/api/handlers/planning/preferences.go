@@ -3,6 +3,7 @@ package planning
 import (
 	"context"
 	"errors"
+	"math"
 	"sort"
 
 	"connectrpc.com/connect"
@@ -94,17 +95,24 @@ func (h *connectHandler) loadMealPreferences(ctx context.Context, repository fee
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	if preferences.CooldownDays < 0 || preferences.CooldownDays > feedback.MaxCooldownDays {
+		return nil, connect.NewError(connect.CodeInternal, errors.New("stored meal preference has an invalid cooldown"))
+	}
 	recipes, err := h.recipes.List(ctx, workspaceID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	result := &v1.GetMealPreferencesResponse{CooldownDays: int32(preferences.CooldownDays)}
+	result := &v1.GetMealPreferencesResponse{CooldownDays: int32(preferences.CooldownDays)} // #nosec G115 -- settings are bounded to 0..MaxCooldownDays.
 	for _, item := range recipes {
 		value := preferences.Recipes[item.ID]
 		if value.Excluded || value.LearnedSignal != "" || value.EffortReports != 0 {
 			meal := &v1.MealPreference{RecipeId: item.ID, RecipeName: item.Name, Excluded: value.Excluded, LearnedSignal: value.LearnedSignal, CooldownUntil: value.CooldownUntil}
 			if value.EffortReports != 0 {
-				meal.RecentEffortFeedback = &v1.RecentEffortFeedback{MealDays: int32(value.EffortReports), ExpiresOn: value.EffortUntil}
+				if value.EffortReports < 0 || value.EffortReports > math.MaxInt32 {
+					return nil, connect.NewError(connect.CodeInternal, errors.New("stored effort feedback count is out of range"))
+				}
+				meal.RecentEffortFeedback = &v1.RecentEffortFeedback{MealDays: int32(value.EffortReports), // #nosec G115 -- the persisted count is range checked above.
+					ExpiresOn: value.EffortUntil}
 			}
 			result.Meals = append(result.Meals, meal)
 		}

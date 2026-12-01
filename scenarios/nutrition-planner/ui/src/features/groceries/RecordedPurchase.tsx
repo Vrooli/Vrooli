@@ -26,16 +26,35 @@ type Props = {
 
 function readPendingRecovery(key: string, workspaceId: string, review: ShoppingPurchaseReview): ShoppingPurchaseRecovery | undefined {
   try {
-    const value = JSON.parse(sessionStorage.getItem(key) ?? "null") as ShoppingPurchaseRecovery | null;
-    if (value?.workspaceId !== workspaceId || value.reviewId !== review.reviewId) return;
-    if (value.replacementReviewId === undefined && value.lines === undefined) return value;
-    if (typeof value.replacementReviewId !== "string" || !value.replacementReviewId || !Array.isArray(value.lines) || value.lines.length !== review.lines.length) return;
-    const lines: (ShoppingPurchaseActual | null)[] = value.lines;
-    if (lines.every((line, index) => {
+    const value: unknown = JSON.parse(sessionStorage.getItem(key) ?? "null");
+    if (!value || typeof value !== "object" || Array.isArray(value) || !("workspaceId" in value) || !("reviewId" in value)
+      || value.workspaceId !== workspaceId || value.reviewId !== review.reviewId) return;
+    if (!("replacementReviewId" in value) && !("lines" in value)) return { workspaceId, reviewId: review.reviewId };
+    if (!("replacementReviewId" in value) || !("lines" in value) || typeof value.replacementReviewId !== "string"
+      || !value.replacementReviewId || !Array.isArray(value.lines) || value.lines.length !== review.lines.length) return;
+    const rawLines: unknown[] = value.lines;
+    const lines = rawLines.filter((line): line is ShoppingPurchaseActual =>
+      Boolean(line && typeof line === "object" && !Array.isArray(line)
+      && "lineKey" in line && typeof line.lineKey === "string"
+      && "itemId" in line && typeof line.itemId === "string"
+      && "amount" in line && typeof line.amount === "string"
+      && "unit" in line && typeof line.unit === "string"
+      && "price" in line && typeof line.price === "string"
+      && "omitted" in line && typeof line.omitted === "boolean"
+      && (!("label" in line) || typeof line.label === "string")
+      && (!("pickupId" in line) || typeof line.pickupId === "string")
+      && (!("purchaseOnly" in line) || typeof line.purchaseOnly === "boolean")));
+    if (lines.length === value.lines.length && lines.every((line, index) => {
       const original = review.lines.at(index);
-      return line && original && line.lineKey === original.lineKey && line.itemId === original.itemId
-        && typeof line.amount === "string" && typeof line.unit === "string" && typeof line.price === "string" && typeof line.omitted === "boolean";
-    })) return value;
+      return original && line.lineKey === original.lineKey && line.itemId === original.itemId
+    })) return {
+      workspaceId,
+      reviewId: review.reviewId,
+      replacementReviewId: value.replacementReviewId,
+      lines,
+      ...( "expectedPreviewRevision" in value && typeof value.expectedPreviewRevision === "string"
+        && { expectedPreviewRevision: value.expectedPreviewRevision }),
+    };
   } catch { /* The receipt can be reviewed without tab storage. */ }
 }
 

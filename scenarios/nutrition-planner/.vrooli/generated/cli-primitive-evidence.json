@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "nutrition-planner",
   "generator": "v1.0.0",
-  "manifest_hash": "9b0d60e915b07b6e54c1c26deaefbbbd3ffeca044fc995533dc23abc47ba042d",
+  "manifest_hash": "d066b1e5724706ae0ce6d8bd69bde99d32679a522dc5770c7111008e4ec6ea81",
   "commands": [
     {
       "path": "recipe create",
@@ -26,7 +26,9 @@
       "path": "workspace list",
       "group": "workspace",
       "command": "list",
-      "binding": "WorkspaceService.ListWorkspaces"
+      "binding": "WorkspaceService.ListWorkspaces",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
     }
   ]
 }

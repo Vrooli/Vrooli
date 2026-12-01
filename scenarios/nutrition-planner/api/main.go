@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"strings"
@@ -96,10 +97,10 @@ func main() {
 		log.Fatalf("Database connection failed: %v", err)
 	}
 
-	if err := modules.InitializeDatabase(context.Background(), db.Primary()); err != nil {
+	if err := modules.InitializeDatabase(context.Background(), db); err != nil {
 		log.Fatalf("database initialization failed: %v", err)
 	}
-	if err := starter.EnsureDefault(context.Background(), db.Primary(), schedule.System()); err != nil {
+	if err := starter.EnsureDefault(context.Background(), db, schedule.System()); err != nil {
 		log.Fatalf("starter library initialization failed: %v", err)
 	}
 	primaryFileRoots, err := scenarioStorageRoots()
@@ -179,7 +180,7 @@ func main() {
 		defer ticker.Stop()
 		for {
 			if err := weeklyDrafts.RunDue(ctx, clock.Now(), generator); err != nil && ctx.Err() == nil {
-				log.Printf("weekly plan draft: %v", err)
+				slog.Error("Weekly plan draft run failed", "error", err)
 			}
 			select {
 			case <-ctx.Done():

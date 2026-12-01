@@ -30,6 +30,28 @@
 .cook-batch-totals :is(dt, dd) { margin: 0; }
 .cook-batch-totals dt { color: var(--color-muted-foreground); font-size: 14px; }
 .cook-batch-totals dd { font: 500 clamp(24px, 3vw, 32px)/1.2 var(--font-display); }
+.cook-correction-evidence {
+  margin: 0;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--color-border);
+  color: var(--color-muted-foreground);
+  font-size: 14px;
+}
+.cook-batch-costs {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--color-border);
+  font-size: 14px;
+}
+.cook-batch-costs dt { font-weight: 650; }
+.cook-batch-costs dd {
+  margin-block-start: 2px;
+  margin-inline-start: 0;
+  color: var(--color-muted-foreground);
+  overflow-wrap: anywhere;
+}
 .cook-batch-confirm .recipe-control { justify-self: stretch; }
 .cook-actual-yield { display: grid; gap: 6px; }
 .cook-actual-yield label, .cook-raw-use legend, .cook-raw-row label { font-weight: 700; }
@@ -78,4 +100,8 @@
 }
 @media (max-width: 500px) {
   .cook-finish-heading .recipe-actions, .cook-finish-heading .recipe-control { width: 100%; }
+}
+@media (max-width: 639px) {
+  .cook-prepared-reservations > div { align-items: flex-start; flex-direction: column; }
+  .cook-prepared-reservations dd { text-align: start; }
 }

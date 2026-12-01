@@ -4,6 +4,7 @@ import "testing"
 
 // FIX-06 candidates intentionally keep hard exclusions independent from any
 // preference score: the evaluator must never trade them away.
+// [REQ:ELIG-001]
 func TestFIX06RulesBeatPreferencesAcrossCandidates(t *testing.T) {
 	profile := Profile{Revision: 4, ExcludedGroups: []string{"soy", "meat"}, Allergies: []string{"peanut", "soy"}, Appliances: []string{"oven"}}
 	cases := []struct {

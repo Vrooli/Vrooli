@@ -73,11 +73,13 @@ func (r *sqliteRepository) PersistedState(ctx context.Context, workspaceID strin
 func ReadPersistedState(ctx context.Context, tx *sql.Tx, workspaceID string) (PersistedState, error) {
 	state := PersistedState{Checks: map[string]bool{}, HaveThis: map[string]bool{}, Reviews: []PersistedReview{}}
 	for _, query := range []struct {
-		table string
-		dest  map[string]bool
-		col   string
-	}{{"shopping_checks", state.Checks, "checked"}, {"shopping_have_this", state.HaveThis, "asserted"}} {
-		rows, err := tx.QueryContext(ctx, `SELECT line_key,`+query.col+` FROM `+query.table+` WHERE workspace_id=?`, workspaceID)
+		statement string
+		dest      map[string]bool
+	}{
+		{`SELECT line_key,checked FROM shopping_checks WHERE workspace_id=?`, state.Checks},
+		{`SELECT line_key,asserted FROM shopping_have_this WHERE workspace_id=?`, state.HaveThis},
+	} {
+		rows, err := tx.QueryContext(ctx, query.statement, workspaceID)
 		if err != nil {
 			return PersistedState{}, err
 		}
@@ -85,14 +87,12 @@ func ReadPersistedState(ctx context.Context, tx *sql.Tx, workspaceID string) (Pe
 			var key string
 			var value int
 			if err := rows.Scan(&key, &value); err != nil {
-				rows.Close()
-				return PersistedState{}, err
+				return PersistedState{}, errors.Join(err, rows.Close())
 			}
 			query.dest[key] = value != 0
 		}
 		if err := rows.Err(); err != nil {
-			rows.Close()
-			return PersistedState{}, err
+			return PersistedState{}, errors.Join(err, rows.Close())
 		}
 		if err := rows.Close(); err != nil {
 			return PersistedState{}, err
@@ -105,14 +105,12 @@ func ReadPersistedState(ctx context.Context, tx *sql.Tx, workspaceID string) (Pe
 	for rows.Next() {
 		var review PersistedReview
 		if err := rows.Scan(&review.ID, &review.PayloadHash, &review.CreatedAt, &review.RecoveredAt, &review.ReplacementReviewID); err != nil {
-			rows.Close()
-			return PersistedState{}, err
+			return PersistedState{}, errors.Join(err, rows.Close())
 		}
 		state.Reviews = append(state.Reviews, review)
 	}
 	if err := rows.Err(); err != nil {
-		rows.Close()
-		return PersistedState{}, err
+		return PersistedState{}, errors.Join(err, rows.Close())
 	}
 	if err := rows.Close(); err != nil {
 		return PersistedState{}, err
@@ -127,15 +125,13 @@ func ReadPersistedState(ctx context.Context, tx *sql.Tx, workspaceID string) (Pe
 			var line PersistedLine
 			var omitted int
 			if err := lines.Scan(&line.Key, &line.ItemID, &line.Amount, &line.Unit, &line.Price, &omitted, &line.PickupID, &line.PurchaseOnly, &line.Label); err != nil {
-				lines.Close()
-				return PersistedState{}, err
+				return PersistedState{}, errors.Join(err, lines.Close())
 			}
 			line.Omitted = omitted != 0
 			review.Lines = append(review.Lines, line)
 		}
 		if err := lines.Err(); err != nil {
-			lines.Close()
-			return PersistedState{}, err
+			return PersistedState{}, errors.Join(err, lines.Close())
 		}
 		if err := lines.Close(); err != nil {
 			return PersistedState{}, err

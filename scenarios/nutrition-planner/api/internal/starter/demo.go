@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/schedule"
 
 	"nutrition-planner/internal/decimalx"
@@ -20,7 +21,7 @@ import (
 
 // EnsureDemo installs one complete snapshot of example data. A committed demo
 // workspace is retained verbatim on later runs, including any user edits.
-func EnsureDemo(ctx context.Context, db *sql.DB, clock schedule.Clock) (bool, error) {
+func EnsureDemo(ctx context.Context, db database.SQLTxExecutor, clock schedule.Clock) (bool, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return false, err

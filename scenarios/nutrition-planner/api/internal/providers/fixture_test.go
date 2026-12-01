@@ -6,6 +6,7 @@ import (
 	"testing"
 )
 
+// [REQ:PROV-001]
 func TestFixtureNutritionPreservesSourceAndPreparationIdentity(t *testing.T) {
 	provider := FixtureNutrition{Records: []NutritionFixtureRecord{{
 		Search: NutritionSearchResult{SourceID: "fdc-1", SourceVersion: "fixture-v1", Name: "Beans", Preparation: "cooked", DataType: "foundation"},

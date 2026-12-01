@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ArtworkKind, ArtworkAppearance } from "@vrooli/proto-types/nutrition-planner/v1/artwork/artwork_pb";
-import { renderWithProviders } from "../../test-utils";
+import { renderWithProviders, requireHTMLElement } from "../../test-utils";
 import { strings } from "../../consts/strings";
 import { MealMediaFrame } from "./mealMedia";
 import { selectMealMedia, type MealMediaRecord } from "./mealMediaInventory";
@@ -61,7 +61,7 @@ describe("bundled starter artwork", () => {
     const recipeId = "nooch-starter-nooch-demo-smoky-bean-chili";
     const { container } = renderWithProviders(<MealMediaFrame className="today-hero-scene" recipeId={recipeId} recipeRevision={1}
       label="Smoky bean chili" fallbackText="Meal photo unavailable" appearance="evening" preferScene />);
-    const image = () => container.querySelector("img")!;
+    const image = () => requireHTMLElement(container.querySelector("img"), "rendered meal image");
     expect(image().getAttribute("src")).toContain("smoky-bean-chili-evening-large.");
     fireEvent.error(image());
     expect(image().getAttribute("src")).toContain("smoky-bean-chili-large.");
@@ -125,7 +125,7 @@ describe.each(surfaces)("$name meal imagery", ({ className, fallback }) => {
     expect(frame?.classList.contains(className)).toBe(true);
     const image = container.querySelector("img");
     expect(image?.getAttribute("src")).toMatch(/^\/assets\/meal-media\//);
-    fireEvent.error(image!);
+    fireEvent.error(requireHTMLElement(image, "rendered meal image"));
     expect(screen.getByText(fallback)).toBeTruthy();
     expect(container.firstElementChild?.classList.contains(className)).toBe(true);
     expect(container.querySelector("img")).toBeNull();
@@ -134,7 +134,7 @@ describe.each(surfaces)("$name meal imagery", ({ className, fallback }) => {
   });
 });
 
-it("uses the active scene for the exact recipe and appearance, then falls back to meal art and curated art", async () => {
+it("[REQ:MEDIA-002] uses the active scene for the exact recipe and appearance, then falls back to meal art and curated art", async () => {
   const target = { recipeId: "recipe-1", recipeRevision: 3n, appearance: ArtworkAppearance.LIGHT, kind: ArtworkKind.SCENE };
   listActiveArtwork.mockResolvedValue([
     { id: "wrong-revision", target: { ...target, recipeRevision: 4n }, width: 512, height: 512 },
@@ -143,7 +143,7 @@ it("uses the active scene for the exact recipe and appearance, then falls back t
     { id: "active-scene", target, width: 512, height: 512 },
   ]);
   const { container } = renderWithProviders(<MealMediaFrame workspaceId="home" className="today-hero-scene" recipeId="recipe-1" recipeRevision={3} appearance="light" preferScene label="Lentil bowl" fallbackText="Meal photo unavailable" records={[approved]} />);
-  const image = () => container.querySelector("img")!;
+  const image = () => requireHTMLElement(container.querySelector("img"), "rendered meal image");
   await waitFor(() => expect(image().getAttribute("src")).toContain("/artwork/home/active-scene"));
   fireEvent.error(image());
   expect(image().getAttribute("src")).toContain("/artwork/home/active-meal");

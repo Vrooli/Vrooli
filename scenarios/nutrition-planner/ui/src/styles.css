@@ -28,6 +28,8 @@ body {
   --color-primary: #a9472d;
   --color-primary-hover: #923a25;
   --color-primary-foreground: #ffffff;
+  --color-selection-surface: #e3e9da;
+  --color-selection-text: #203f2d;
   --color-border: #dcd9cf;
   --color-focus: #2e6a4c;
   --font-display: Georgia, "Times New Roman", serif;
@@ -43,6 +45,8 @@ body {
   --color-primary: #e9b564;
   --color-primary-hover: #f0c579;
   --color-primary-foreground: #211c13;
+  --color-selection-surface: color-mix(in srgb, var(--color-primary) 20%, var(--color-surface));
+  --color-selection-text: #211c13;
   --color-border: #454c3d;
   --color-focus: #f5ca80;
 }

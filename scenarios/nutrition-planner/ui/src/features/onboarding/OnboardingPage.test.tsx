@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { ProfileSchema } from "@vrooli/proto-types/nutrition-planner/v1/profile/profile_pb";
 
 import { strings } from "../../consts/strings";
-import { renderWithProviders } from "../../test-utils";
+import { renderWithProviders, requireInstanceOf } from "../../test-utils";
 import { i18n, setLocale } from "../../i18n";
 import { OnboardingPage } from "./OnboardingPage";
 
@@ -19,6 +19,7 @@ vi.mock("../../api/workspace", () => ({ ensureWorkspace: vi.fn().mockResolvedVal
 
 const copy = strings.setupWizard;
 const impactCopy = strings.setupPlanImpact;
+Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
 
 function completedDraft(setupDraft: Record<string, unknown>) {
   return create(ProfileSchema, {
@@ -81,6 +82,18 @@ describe("OnboardingPage", () => {
     expect(applyProfile).not.toHaveBeenCalled();
   });
 
+  it("opens the authoritative cooktop choice from the scene without toggling it", async () => {
+    const user = await begin();
+    await user.click(screen.getByRole("button", { name: copy.nextKitchen }));
+    const cooktop = await screen.findByRole("checkbox", { name: strings.kitchen.cooktop });
+    expect(cooktop).not.toBeChecked();
+    await user.click(screen.getByRole("button", { name: strings.kitchenScene.viewTile }));
+    expect(cooktop).toHaveFocus();
+    expect(cooktop).not.toBeChecked();
+    await user.click(cooktop);
+    expect(cooktop).toBeChecked();
+  });
+
   it("saves unfinished food choices before leaving through Explore first", async () => {
     const user = await begin();
     await user.type(screen.getByLabelText(copy.allergyQuestion), "soy");
@@ -104,7 +117,7 @@ describe("OnboardingPage", () => {
     expect(previewProfile).toHaveBeenCalledWith(expect.objectContaining({
       expectedRevision: 3n, appliances: [], householdServings: 2, allergies: ["soy"], excludedGroups: ["fish"],
     }));
-    const draftJSON = saveProfileDraft.mock.lastCall?.[1] as string;
+    const draftJSON = requireInstanceOf(saveProfileDraft.mock.lastCall?.[1], (value): value is string => typeof value === "string", "saved profile draft JSON");
     expect(draftJSON).toContain('"setupDraft"');
     expect(Object.prototype.hasOwnProperty.call(JSON.parse(draftJSON), "mealSlots")).toBe(false);
     expect(applyProfile).not.toHaveBeenCalled();
@@ -118,7 +131,8 @@ describe("OnboardingPage", () => {
     expect(saveProfileDraft).toHaveBeenCalledTimes(3);
   });
 
-  it("resumes the rhythm draft independently from active preferences", async () => {
+    // [REQ:WS-004]
+it("resumes the rhythm draft independently from active preferences", async () => {
     getProfile.mockResolvedValue(create(ProfileSchema, {
       revision: 7n,
       draftJson: JSON.stringify({ mealSlots: ["lunch"], setupDraft: { step: 2, mealSlots: ["breakfast", "dinner"] } }),

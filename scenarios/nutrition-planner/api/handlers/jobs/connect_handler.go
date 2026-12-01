@@ -129,5 +129,11 @@ func (h *connectHandler) authorize(ctx context.Context, workspaceID string) (str
 }
 
 func toProto(item internalJobs.Job) *v1.Job {
-	return &v1.Job{Id: item.ID, WorkspaceId: item.WorkspaceID, Type: item.Type, DedupKey: item.DedupKey, State: string(item.State), InputRevisions: item.InputRevisions, Attempts: int32(item.Attempts), Provider: item.Provider, BudgetUnits: int32(item.BudgetUnits), ResultReference: item.ResultReference, ErrorCode: item.ErrorCode}
+	return &v1.Job{
+		Id: item.ID, WorkspaceId: item.WorkspaceID, Type: item.Type, DedupKey: item.DedupKey, State: string(item.State), InputRevisions: item.InputRevisions,
+		Attempts:        int32(item.Attempts), // #nosec G115 -- repository write and read paths enforce int32 bounds.
+		Provider:        item.Provider,
+		BudgetUnits:     int32(item.BudgetUnits), // #nosec G115 -- repository write and read paths enforce int32 bounds.
+		ResultReference: item.ResultReference, ErrorCode: item.ErrorCode,
+	}
 }

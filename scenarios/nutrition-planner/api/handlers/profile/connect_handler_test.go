@@ -63,6 +63,7 @@ func TestApplyProfileCountsRecipesByOneCompleteMethodAndStoredDeviceFunctions(t 
 	}
 }
 
+// [REQ:WS-007]
 func TestApplyProfilePersistsNonDefaultDietaryRulesAndReportsHardExclusions(t *testing.T) {
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {

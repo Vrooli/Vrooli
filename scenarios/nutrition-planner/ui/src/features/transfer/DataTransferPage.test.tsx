@@ -39,8 +39,19 @@ vi.mock("../../api/portability", () => ({ exportRecipes, exportWorkspace, export
 vi.mock("../../api/planning", () => ({ exploreRecipes, getPlan, generatePlan, applyPlan }));
 
 import { DataTransferPage } from "./DataTransferPage";
+import { incomingRecordCounts, parseImportObject } from "./importContent";
 
 describe("DataTransferPage", () => {
+  it("guards parsed restore JSON before reading format or record kinds", () => {
+    expect(parseImportObject(JSON.stringify({ format: "daily.workspace" }))?.format).toBe("daily.workspace");
+    expect(parseImportObject("not-json")).toBeUndefined();
+    expect(parseImportObject("null")).toBeUndefined();
+    expect(parseImportObject(JSON.stringify([1, 2]))).toBeUndefined();
+    expect(incomingRecordCounts({ records: [{ kind: "recipe" }, null, { kind: 4 }, "workspace"] }, ["recipe", "workspace"]))
+      .toEqual({ recipe: 1, workspace: 0 });
+    expect(incomingRecordCounts({ records: "not-an-array" }, ["recipe"])).toEqual({ recipe: 0 });
+  });
+
   beforeEach(async () => {
     await setLocale("en");
     vi.clearAllMocks();
@@ -63,7 +74,7 @@ describe("DataTransferPage", () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
   });
 
-  afterEach(() => { vi.restoreAllMocks(); delete (URL as unknown as { createObjectURL?: unknown }).createObjectURL; delete (URL as unknown as { revokeObjectURL?: unknown }).revokeObjectURL; });
+  afterEach(() => { vi.restoreAllMocks(); Reflect.deleteProperty(URL, "createObjectURL"); Reflect.deleteProperty(URL, "revokeObjectURL"); });
 
   it("exposes distinct native, PDF, and CSV export cards", async () => {
     renderWithProviders(<DataTransferPage />);
@@ -189,7 +200,7 @@ describe("DataTransferPage", () => {
     expect(applyRecipesImport).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: "w1", expectedWorkspaceRevision: 2n, conflictPolicy: "replace" }));
   });
 
-  it("reviews legacy source flags and undated workspace history before adding drafts", async () => {
+  it("[REQ:PORT-003] reviews legacy source flags and undated workspace history before adding drafts", async () => {
     const user = userEvent.setup();
     const content = '{"schemaVersion":1,"recipes":[]}';
     const file = new File([content], "prototype.json", { type: "application/json" });

@@ -136,7 +136,13 @@ func scan(s interface{ Scan(...any) error }) (Template, error) {
 	}
 	t.Active = active != 0
 	t.CreatedAt, err = time.Parse(time.RFC3339Nano, created)
-	return t, err
+	if err != nil {
+		return Template{}, err
+	}
+	if err := Validate(t); err != nil {
+		return Template{}, fmt.Errorf("invalid persisted routine template: %w", err)
+	}
+	return t, nil
 }
 
 func boolInt(v bool) int {

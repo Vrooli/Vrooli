@@ -20,7 +20,8 @@ export function readPurchaseDraft(workspaceId: string, fromDate?: string, toDate
     if (!value || typeof value !== "object" || !("reviewId" in value) || typeof value.reviewId !== "string" || !value.reviewId
       || !("baseRevision" in value) || typeof value.baseRevision !== "string" || !/^-?\d+$/.test(value.baseRevision)
       || !("rows" in value) || !Array.isArray(value.rows) || !value.rows.length || value.rows.length > maxDraftRows) return;
-    const rows = (value.rows as unknown[]).filter((row): row is DraftPurchaseRow =>
+    const rawRows: unknown[] = value.rows;
+    const rows = rawRows.filter((row): row is DraftPurchaseRow =>
       typeof row === "object" && row !== null
       && "key" in row && typeof row.key === "string" && Boolean(row.key)
       && "label" in row && typeof row.label === "string"
@@ -95,6 +96,10 @@ export type PendingPurchase = Readonly<{
   stockBefore?: Readonly<Record<string, string>>;
 }>;
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function pendingPurchaseKey(workspaceId: string) { return `nutrition-planner.groceries.pending-purchase:${workspaceId}`; }
 
 export function immutablePurchase(workspaceId: string, reviewId: string, lines: readonly PurchaseLineRequest[], stockBefore?: Readonly<Record<string, string>>): PendingPurchase {
@@ -109,9 +114,11 @@ export function readPendingPurchase(workspaceId: string): PendingPurchase | unde
     const key = pendingPurchaseKey(workspaceId);
     const raw = localStorage.getItem(key) ?? sessionStorage.getItem(key);
     if (!raw) return undefined;
-    const value = JSON.parse(raw) as Partial<PendingPurchase>;
+    const value: unknown = JSON.parse(raw);
+    if (!isRecord(value)) return undefined;
     if (value.workspaceId !== workspaceId || typeof value.reviewId !== "string" || !value.reviewId || !Array.isArray(value.lines) || value.lines.length === 0) return undefined;
-    const validLines = (value.lines as unknown[]).filter((line): line is PurchaseLineRequest =>
+    const rawLines: unknown[] = value.lines;
+    const validLines = rawLines.filter((line): line is PurchaseLineRequest =>
       typeof line === "object" && line !== null
       && "lineKey" in line && typeof line.lineKey === "string"
       && "itemId" in line && typeof line.itemId === "string"
@@ -124,7 +131,7 @@ export function readPendingPurchase(workspaceId: string): PendingPurchase | unde
     );
     if (validLines.length !== value.lines.length) return undefined;
     const stock = value.stockBefore;
-    const stockBefore = stock && typeof stock === "object" ? Object.fromEntries(validLines.flatMap(({ lineKey }) => {
+    const stockBefore = isRecord(stock) ? Object.fromEntries(validLines.flatMap(({ lineKey }) => {
       const quantity = stock[lineKey];
       return typeof quantity === "string" && /^\d+(?:\.\d+)?\s+\S/.test(quantity) ? [[lineKey, quantity]] : [];
     })) : undefined;
@@ -146,8 +153,8 @@ export function storePendingPurchase(request: PendingPurchase) {
 export function clearPendingPurchase(request: PendingPurchase) {
   const key = pendingPurchaseKey(request.workspaceId);
   function clearMatching(storage: Storage) {
-    const current = JSON.parse(storage.getItem(key) ?? "null") as Partial<PendingPurchase> | null;
-    if (current?.reviewId === request.reviewId) storage.removeItem(key);
+    const current: unknown = JSON.parse(storage.getItem(key) ?? "null");
+    if (isRecord(current) && current.reviewId === request.reviewId) storage.removeItem(key);
   }
   try { clearMatching(localStorage); } catch { /* In-memory state remains available. */ }
   try { clearMatching(sessionStorage); } catch { /* Older browser sessions may lack storage. */ }

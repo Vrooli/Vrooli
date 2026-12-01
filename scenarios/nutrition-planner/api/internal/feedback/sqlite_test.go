@@ -9,6 +9,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
+// [REQ:FDB-001]
 func TestFeedbackRecordAndUndoAreExplicit(t *testing.T) {
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {

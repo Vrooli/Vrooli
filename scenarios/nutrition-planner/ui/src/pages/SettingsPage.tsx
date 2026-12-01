@@ -14,6 +14,8 @@ import { MealPreferenceSettings } from "../features/preferences/MealPreferenceSe
 import { ArtworkSettings } from "../features/media/ArtworkSettings";
 
 const THEME_CHOICES: readonly ThemeChoice[] = ["light", "dark", "system"];
+const isThemeChoice = (value: string): value is ThemeChoice => THEME_CHOICES.some((choice) => choice === value);
+const isLocale = (value: string): value is Locale => SUPPORTED_LOCALES.some((locale) => locale === value);
 // Literal references so the strings lint can see every catalog key in use.
 const THEME_LABEL_KEY: Record<ThemeChoice, (typeof strings.theme.choice)[ThemeChoice]> = {
   light: strings.theme.choice.light,
@@ -74,7 +76,10 @@ export function SettingsPage() {
               aria-label={t(strings.theme.switcherLabel)}
               data-testid={selectors.settingsPage.themeSelect}
               value={choice}
-              onChange={(event) => setTheme(event.target.value as ThemeChoice)}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (isThemeChoice(value)) setTheme(value);
+              }}
               options={THEME_CHOICES.map((c) => ({ value: c, label: t(THEME_LABEL_KEY[c]) }))}
             />
           </SettingsList.Row>
@@ -83,7 +88,10 @@ export function SettingsPage() {
               aria-label={t(strings.locale.switcherLabel)}
               data-testid={selectors.settingsPage.localeSelect}
               value={currentLocale}
-              onChange={(event) => void changeLocale(event.target.value as Locale)}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (isLocale(value)) void changeLocale(value);
+              }}
               options={SUPPORTED_LOCALES.map((lng) => ({ value: lng, label: getLocaleConfig(lng).nativeLabel }))}
             />
             {localeError && <p role="alert">{t(strings.pages.settings.localeLoadError)}</p>}

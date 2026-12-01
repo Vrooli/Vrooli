@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/schedule"
 
 	"nutrition-planner/internal/catalog"
@@ -30,7 +31,7 @@ const (
 //go:embed foods.csv
 var foodData string
 
-func EnsureDefault(ctx context.Context, db *sql.DB, clock schedule.Clock) error {
+func EnsureDefault(ctx context.Context, db database.SQLTxExecutor, clock schedule.Clock) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -64,7 +65,7 @@ func EnsureDefault(ctx context.Context, db *sql.DB, clock schedule.Clock) error 
 
 // ReconcileMealSlots records newly curated metadata for starter revisions
 // created before meal-slot suitability was stored. Recipe and plan identities stay pinned.
-func ReconcileMealSlots(ctx context.Context, db *sql.DB) error {
+func ReconcileMealSlots(ctx context.Context, db database.SQLTxExecutor) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err

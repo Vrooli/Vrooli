@@ -41,7 +41,7 @@ describe("AppShell structure (cimode)", () => {
     expect(screen.queryByTestId(selectors.settingsPage.themeSelect)).not.toBeInTheDocument();
   });
 
-  it("renders the five core destinations in the RCL shell and Settings as a utility link", async () => {
+  it("[REQ:SHELL-001] renders the five core destinations in the RCL shell and Settings as a utility link", async () => {
     renderShell("/settings");
     await screen.findByTestId(selectors.pages.settings);
     for (const key of [

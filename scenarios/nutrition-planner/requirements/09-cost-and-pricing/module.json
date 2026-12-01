@@ -76,7 +76,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: a missing price never renders as $0 or a satisfied required budget, and absent baseline produces tradeoffs instead of a savings percentage (ACT-052)."
+          "notes": "Checks missing, incompatible, mixed-currency, and mixed-exponent price evidence remains unknown rather than being rendered as a zero subtotal.",
+          "ref": "api/internal/shopping/price_evidence_test.go::TestPriceRecipePortionsKeepsIncompleteAndMixedSubtotalsUnknown"
         }
       ]
     },
@@ -120,7 +121,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: a required budget over a plan with unpriced products reports that compliance cannot be validated (AT-015); an unpriced candidate never ranks as cheaper than a priced one (R23)."
+          "notes": "Checks a required checkout budget is marked incomplete and cannot be applied while a demanded item has no price; later checks cover over-budget, changed evidence, and successful revalidation.",
+          "ref": "api/handlers/planning/checkout_budget_test.go::TestRequiredCheckoutBudgetFencesPlanApply"
         },
         {
           "type": "test",

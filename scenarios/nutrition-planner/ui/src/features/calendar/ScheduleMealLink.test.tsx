@@ -1,8 +1,8 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ScheduleMealLink } from "./ScheduleMealLink";
-import { mealBlockURL } from "./mealCalendar";
-import { renderWithProviders } from "../../test-utils";
+import { mealBlockURL, mealCalendarTargetFromConfig } from "./mealCalendar";
+import { renderWithProviders, requireValue } from "../../test-utils";
 import { strings } from "../../consts/strings";
 
 const meal = {
@@ -11,11 +11,19 @@ const meal = {
 };
 
 describe("ScheduleMealLink", () => {
+  it("accepts only a string calendar destination from runtime configuration", () => {
+    expect(mealCalendarTargetFromConfig({ url: "https://planner.example.test" })).toBe("https://planner.example.test");
+    expect(mealCalendarTargetFromConfig({ url: 12 })).toBe("");
+    expect(mealCalendarTargetFromConfig({})).toBe("");
+    expect(mealCalendarTargetFromConfig(null)).toBe("");
+    expect(mealCalendarTargetFromConfig(["https://planner.example.test"])).toBe("");
+  });
+
   it("opens an explicit handoff and keeps meal details in the browser fragment", () => {
     renderWithProviders(<ScheduleMealLink calendarURL="https://planner.example.test/nested/" {...meal} />);
     const link = screen.getByRole("link", { name: strings.mealCalendar.scheduleCooking });
     expect(link).toHaveAttribute("rel", "noreferrer");
-    const url = new URL(link.getAttribute("href")!);
+    const url = new URL(requireValue(link.getAttribute("href"), "schedule link href"));
     expect(url.pathname).toBe("/nested/plan/meal-block");
     expect(url.search).toBe("");
     const proposal = new URLSearchParams(url.hash.slice(1));
@@ -31,8 +39,14 @@ describe("ScheduleMealLink", () => {
 
   it("omits a duration without timing evidence and rejects unsafe base URLs", () => {
     const pending = mealBlockURL("http://localhost:1234", { ...meal, minutes: undefined });
-    expect(new URLSearchParams(new URL(pending!).hash.slice(1)).has("minutes")).toBe(false);
+    expect(new URLSearchParams(new URL(requireValue(pending, "safe pending meal URL")).hash.slice(1)).has("minutes")).toBe(false);
     expect(mealBlockURL("javascript:alert(1)", meal)).toBeUndefined();
     expect(mealBlockURL("https://user:pass@planner.example.test", meal)).toBeUndefined();
+  });
+
+  it("offers the prep handoff when a calendar destination is available", () => {
+    renderWithProviders(<ScheduleMealLink calendarURL="https://planner.example.test" {...meal} kind="prep" />);
+    const link = screen.getByRole("link", { name: strings.mealCalendar.schedulePrep });
+    expect(new URL(requireValue(link.getAttribute("href"), "prep schedule link href")).hash).toContain("kind=prep");
   });
 });

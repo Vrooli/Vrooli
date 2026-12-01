@@ -1,7 +1,6 @@
 import {
   create,
   fromJson,
-  type JsonValue,
 } from "@bufbuild/protobuf";
 import { resolveApiBase, buildApiUrl, createScenarioConnectTransport } from "@vrooli/api-base";
 import {
@@ -10,9 +9,10 @@ import {
 } from "@vrooli/proto-types/nutrition-planner/v1/shared/errors_pb";
 
 import { fetchWithFreshReads, fetchWithOfflineReads } from "./offlineReads";
+import { jsonValue } from "./json";
 
 export const API_BASE = resolveApiBase();
-const REST_API_BASE = resolveApiBase({ appendSuffix: true });
+export const REST_API_BASE = resolveApiBase({ appendSuffix: true });
 const PROTO_READ_OPTIONS = { ignoreUnknownFields: true } as const;
 
 export const transport = createScenarioConnectTransport({ baseUrl: API_BASE, fetch: fetchWithOfflineReads });
@@ -44,8 +44,8 @@ export function makeApiError(code: string, message: string, status = 500): ApiEr
 export async function decodeApiError(res: Response): Promise<ApiError> {
   let envelope: ErrorEnvelope;
   try {
-    const json = (await res.json()) as JsonValue;
-    envelope = fromJson(ErrorEnvelopeSchema, json, PROTO_READ_OPTIONS);
+    const json: unknown = await res.json();
+    envelope = fromJson(ErrorEnvelopeSchema, jsonValue(json), PROTO_READ_OPTIONS);
   } catch {
     envelope = create(ErrorEnvelopeSchema, {
       code: "internal",
@@ -64,4 +64,4 @@ export async function uploadFile(path: string, formData: FormData): Promise<Resp
 }
 
 export { fromJson, PROTO_READ_OPTIONS };
-export type { ErrorEnvelope, JsonValue };
+export type { ErrorEnvelope };

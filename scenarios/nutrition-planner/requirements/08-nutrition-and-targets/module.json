@@ -38,8 +38,8 @@
           "type": "test",
           "phase": "unit",
           "status": "implemented",
-          "ref": "ui/src/features/recipe/RecipeDetailPage.test.tsx",
-          "notes": "The tagged Recipe Nutrition test switches the mass display, retains a trace amount and a separate unknown, preserves kcal, and issues no new calculation."
+          "ref": "ui/src/features/recipe/RecipeDetailPage.test.tsx::[REQ:NUT-001] converts displayed nutrient mass without requesting another calculation or changing energy",
+          "notes": "The tagged Recipe Nutrition test switches displayed mass units, retains trace and unknown values, preserves energy, and does not issue another calculation; it does not validate the FIX-02 arithmetic fixture."
         }
       ]
     },
@@ -83,7 +83,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: a range target requires both bounds to be assessed, and setting a daily target does not automatically create a weekly target (ACT-042)."
+          "notes": "Checks a complete range target passes only when the evaluated amount falls between its lower and upper bounds. Persistence and daily-versus-weekly target behavior remain uncovered.",
+          "ref": "api/internal/nutrition/types_test.go::TestEvaluateCompleteRange"
         },
         {
           "type": "test",
@@ -111,7 +112,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: FIX-04 distinguishes a met lower protein bound with partial completeness, an unresolved energy upper bound, a range with an unresolved upper bound, a fail at 540 kcal against a 500 kcal ceiling, and unknown rather than zero B12 (ACT-040)."
+          "notes": "Checks partial evidence against known and unresolved target bounds, including an unresolved upper bound remaining Unknown.",
+          "ref": "api/internal/nutrition/types_test.go::TestEvaluateUnknownRules"
         }
       ]
     },
@@ -134,7 +136,7 @@
           "phase": "unit",
           "status": "implemented",
           "ref": "api/meal_journey_test.go::TestMountedMealJourneyReconcilesPlanStockAndIntake",
-          "notes": "Mounted coverage uses the measured three-serving yield for one eaten portion. Planned coverage and prepared intake remain independently observable after backup restore."
+          "notes": "Mounted coverage uses measured three-serving yield for one eaten portion and observes planned and prepared intake separately; it does not prove all daily coverage cases."
         },
         {
           "type": "test",

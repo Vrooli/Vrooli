@@ -5,6 +5,7 @@ import (
 	"testing"
 )
 
+// [REQ:PORT-003]
 func TestLegacyRecipeShapesPreserveTheSameDraft(t *testing.T) {
 	const recipe = `{"id":"old-soup","name":"Old soup","reviewed":false,"servings":2.500}`
 	for _, content := range []string{recipe, "[" + recipe + "]", `{"recipes":[` + recipe + "]}", `{"schemaVersion":1,"profile":{},"recipes":[` + recipe + `],"plan":[null,null,null,null,null,null,null],"completed":[],"checked":[]}`} {

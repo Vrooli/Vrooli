@@ -87,7 +87,7 @@ beforeEach(async () => {
   vi.resetAllMocks();
 });
 
-it("requires an explicit choice and applies the reviewed swap once", async () => {
+it("[REQ:WEEK-004] requires an explicit choice and applies the reviewed swap once", async () => {
   api.previewMealMove.mockResolvedValue(swapped);
   api.applyPlan.mockResolvedValue({ revision: 7n, inputReferences: ["saved-reference"], undoId: "move-undo" });
   const { user, trigger, onApplied } = setup();
@@ -122,7 +122,7 @@ it("requires an explicit choice and applies the reviewed swap once", async () =>
   );
 });
 
-it("lets keyboard users review a replacement and Escape without writing", async () => {
+it("[REQ:WEEK-004] lets keyboard users review a replacement and Escape without writing", async () => {
   api.previewMealMove.mockResolvedValue(replaced);
   const { user, trigger, onApplied } = setup(destination);
   await user.tab();

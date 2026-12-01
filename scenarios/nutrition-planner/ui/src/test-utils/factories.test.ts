@@ -24,6 +24,7 @@ import { describe, expect, it } from "vitest";
 import { ResponseSchema } from "@vrooli/proto-types/nutrition-planner/v1/shared/health_pb";
 
 import { makeHealthResponse } from "./factories";
+import { requireValue } from "./assertions";
 
 describe("makeHealthResponse", () => {
   it("preserves deliberately invalid field overrides", () => {
@@ -38,7 +39,7 @@ describe("makeHealthResponse", () => {
     const first = makeHealthResponse(overrides);
     const second = makeHealthResponse(overrides);
     expect(first.dependencies.database).toBeDefined();
-    first.dependencies.database!.database = "changed";
+    requireValue(first.dependencies.database, "database dependency").database = "changed";
     delete first.dependencies.database;
     expect(second.dependencies.database?.database).toBe("original");
     expect(overrides.dependencies.database.database).toBe("original");
@@ -48,7 +49,7 @@ describe("makeHealthResponse", () => {
     const source = makeHealthResponse({ dependencies: { database: { database: "source" } } });
     const copied = makeHealthResponse({ dependencies: source.dependencies });
     expect(copied.dependencies.database).toBeDefined();
-    copied.dependencies.database!.database = "changed";
+    requireValue(copied.dependencies.database, "copied database dependency").database = "changed";
     expect(source.dependencies.database?.database).toBe("source");
   });
 

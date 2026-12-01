@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"slices"
 	"sort"
 	"strconv"
@@ -352,7 +353,11 @@ func (h *connectHandler) ExploreRecipes(ctx context.Context, req *connect.Reques
 	} else if _, err := parseLocalDate(date); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	response := &v1.ExploreRecipesResponse{PlanRevision: planRevision, ProfileRevision: profileRevision, ProfileConfigured: profileConfigured, Candidates: make([]*v1.ExploreRecipeCandidate, 0, len(items)), BlockingReasons: make([]*v1.ExploreFitReason, 0), SavedRecipeCount: int32(len(items)), HouseholdServings: &householdServings}
+	if len(items) > math.MaxInt32 {
+		return nil, connect.NewError(connect.CodeInternal, errors.New("saved recipe count is out of range"))
+	}
+	response := &v1.ExploreRecipesResponse{PlanRevision: planRevision, ProfileRevision: profileRevision, ProfileConfigured: profileConfigured, Candidates: make([]*v1.ExploreRecipeCandidate, 0, len(items)), BlockingReasons: make([]*v1.ExploreFitReason, 0), SavedRecipeCount: int32(len(items)), // #nosec G115 -- recipe count is range checked above.
+		HouseholdServings: &householdServings}
 	blockingReasonSet := make(map[string]bool)
 	applyTemporary := req.Msg.RecommendationDate != "" && date >= temporary.LocalDate(h.planningNow()) && temporary.Matches(date, req.Msg.RecommendationSlotName)
 	unsaved := starter.Available(req.Msg.WorkspaceId, items)
@@ -1374,7 +1379,10 @@ func (h *connectHandler) RecordFeedback(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(&v1.RecordFeedbackResponse{Date: saved.Date, RecipeId: saved.RecipeID, Portion: saved.Portion, Minutes: int32(saved.Minutes)}), nil
+	if saved.Minutes < math.MinInt32 || saved.Minutes > math.MaxInt32 {
+		return nil, connect.NewError(connect.CodeInternal, errors.New("stored feedback minutes are out of range"))
+	}
+	return connect.NewResponse(&v1.RecordFeedbackResponse{Date: saved.Date, RecipeId: saved.RecipeID, Portion: saved.Portion, Minutes: int32(saved.Minutes)}), nil // #nosec G115 -- stored feedback minutes are range checked above.
 }
 
 func (h *connectHandler) UndoFeedback(ctx context.Context, req *connect.Request[v1.UndoFeedbackRequest]) (*connect.Response[v1.UndoFeedbackResponse], error) {

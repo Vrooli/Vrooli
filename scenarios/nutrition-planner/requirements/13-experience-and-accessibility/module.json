@@ -54,7 +54,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: opening, tabbing, escaping, and closing a dialog returns focus to the trigger, and error states carry a non-color cue (ACT-038)."
+          "notes": "The focus trap wraps both Tab directions and closes on Escape. Focus restoration and non-color status/live-region behavior are not asserted in this case.",
+          "ref": "ui/src/lib/useDialogFocusTrap.test.tsx::wraps Tab focus at both ends of a dialog and closes on Escape"
         }
       ]
     },
@@ -76,7 +77,8 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: the breakpoint hook selects the agenda instead of the seven-column board below the minimum day width, and the page never overflows horizontally (ACT-037)."
+          "notes": "At a 390 px viewport, the Week page selects an agenda rather than the board. Large-text reflow and horizontal overflow are not measured in this test.",
+          "ref": "ui/src/features/week/WeekPage.test.tsx::defaults compact screens to a selected-day agenda and labels the full-day scope"
         },
         {
           "type": "test",

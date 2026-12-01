@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"math"
 	"time"
 
 	"github.com/vrooli/api-core/database"
@@ -13,6 +14,14 @@ import (
 )
 
 var ErrImportNotFound = errors.New("meal import not found")
+var ErrImportAttemptsOutOfRange = errors.New("meal import attempts are outside the supported range")
+
+func validateImportAttempts(attempts int) error {
+	if attempts < 0 || attempts > math.MaxInt32 {
+		return ErrImportAttemptsOutOfRange
+	}
+	return nil
+}
 
 type ImportSource struct {
 	Kind  string
@@ -76,10 +85,16 @@ func (r *sqliteImportRepository) Get(ctx context.Context, workspaceID, id string
 	if err != nil {
 		return ImportJob{}, err
 	}
+	if err := validateImportAttempts(job.Attempts); err != nil {
+		return ImportJob{}, err
+	}
 	return job, json.Unmarshal([]byte(raw), &job.Result)
 }
 
 func (r *sqliteImportRepository) Replace(ctx context.Context, previous, next ImportJob) (bool, error) {
+	if err := validateImportAttempts(next.Attempts); err != nil {
+		return false, err
+	}
 	resultJSON, err := json.Marshal(next.Result)
 	if err != nil {
 		return false, err

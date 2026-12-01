@@ -639,7 +639,7 @@ export function CookSessionPage() {
         </div>}
         {finishError && <p role="alert" className="recipe-warning">{finishError}</p>}
       </header>
-      {kitchenBatch ? <CookBatchReceipt batch={kitchenBatch} focus={focusBatchReceipt.current} workspaceId={workspaceId} sourceDate={sourceDate} online={online} />
+      {kitchenBatch ? <CookBatchReceipt batch={kitchenBatch} focus={focusBatchReceipt.current} workspaceId={workspaceId} sourceDate={sourceDate} online={online} recordedYield={session.actualYield} />
         : (!finished || session.actualYield) && <CookBatchReview ingredients={stockIngredients} amounts={rawAmounts} saving={saving}
           canRecord={online && Boolean(batchInput) && previewAllowsConfirmation}
           isPlanned={Boolean(sourceDate)} online={online} review={review} onRefresh={refresh}

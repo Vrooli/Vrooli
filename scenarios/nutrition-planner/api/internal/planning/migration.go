@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	apidb "github.com/vrooli/api-core/database"
 )
 
 const legacyPlanMigration = "legacy-plan-json-to-occurrences-v1"
@@ -17,7 +19,7 @@ const legacyPlanMigration = "legacy-plan-json-to-occurrences-v1"
 // normalized plan state and dated occurrence rows. The source is retained as
 // an archival copy. Schema creation must run first; all copied rows and the
 // migration receipt commit together or none do.
-func MigrateLegacyPlans(ctx context.Context, db *sql.DB) error {
+func MigrateLegacyPlans(ctx context.Context, db apidb.SQLTxExecutor) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -59,14 +61,12 @@ func MigrateLegacyPlans(ctx context.Context, db *sql.DB) error {
 		for rows.Next() {
 			var row legacyRow
 			if err := rows.Scan(&row.workspace, &row.revision, &row.raw, &row.updated); err != nil {
-				rows.Close()
-				return err
+				return errors.Join(err, rows.Close())
 			}
 			legacy = append(legacy, row)
 		}
 		if err := rows.Err(); err != nil {
-			rows.Close()
-			return err
+			return errors.Join(err, rows.Close())
 		}
 		if err := rows.Close(); err != nil {
 			return err

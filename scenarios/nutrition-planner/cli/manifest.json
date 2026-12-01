@@ -11,7 +11,8 @@
           "name": "list",
           "description": "List workspaces stored on this instance.",
           "binding": {"kind": "connect-rpc", "service": "WorkspaceService", "method": "ListWorkspaces"},
-          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]}
+          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "proto_list"}
         }
       ]
     },

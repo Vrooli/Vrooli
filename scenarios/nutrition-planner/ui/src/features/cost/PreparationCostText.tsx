@@ -7,7 +7,7 @@ export function PreparationCostText({ cost }: { cost?: PreparationCost }) {
   const { t } = useTranslation();
   const copy = strings.preparationCost;
   if (cost?.mixedCurrencies) return t(copy.mixed);
-  if (!cost?.knownAmount) return t(copy.unavailable);
+  if (!cost?.knownAmount) return t(cost ? copy.unavailable : copy.notSaved);
   const [value = "", currency = ""] = cost.knownAmount.split(" ");
   const digits = value.split(".")[1]?.length ?? 0;
   const amount = Number.isFinite(Number(value)) && String(Number(value)) === value && /^[A-Z]{3}$/.test(currency)

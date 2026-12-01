@@ -54,6 +54,42 @@
 .week-nutrition-action:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
 .week-nutrition-layout .week-nutrition-rail { position: static; }
+.week-nutrition-glance {
+  padding: .7rem .9rem;
+  border: 1px solid color-mix(in srgb, var(--color-focus) 32%, var(--color-border));
+  border-radius: .75rem;
+  background: color-mix(in srgb, var(--color-focus) 8%, var(--color-surface));
+}
+.week-nutrition-glance h2 {
+  margin: 0;
+  font: 600 .82rem/1.25 var(--font-sans);
+  color: var(--color-foreground);
+}
+.week-nutrition-glance .coverage-grid { grid-template-columns: minmax(0, 1fr); margin-block-start: .3rem; }
+.week-nutrition-glance .coverage-nutrient {
+  display: grid;
+  grid-template-columns: minmax(5rem, .8fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: .5rem;
+  padding: .2rem 0 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.week-nutrition-glance .coverage-nutrient dt { color: var(--color-foreground); font-weight: 650; }
+.week-nutrition-glance .coverage-value { margin: 0; }
+.week-nutrition-status {
+  margin-block-end: 1rem;
+  padding: .9rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: .75rem;
+  background: var(--color-surface);
+}
+.week-nutrition-rail .week-nutrition-status h2 {
+  margin: 0;
+  font: 500 clamp(1.25rem, 2vw, 1.6rem)/1.2 var(--font-display);
+}
+.week-nutrition-rail .week-nutrition-status p { margin: .4rem 0 0; }
 .week-nutrition-rail .coverage-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .week-nutrition-rail .coverage-nutrient {
   display: grid;
@@ -136,7 +172,9 @@
   .is-phone-evidence .week-prep-meal:has(> .week-prep-meal-overview) { padding-block: .3rem; }
   .is-phone-evidence .week-prep > .week-evidence-list > li { padding-block: .65rem; }
   .is-phone-evidence .week-prep > .week-evidence-list > li:first-child { padding-block-start: 0; }
-  .is-phone-evidence .week-nutrition-day > ol > li { padding-block: .55rem; }
+  .is-phone-evidence .week-nutrition-status { margin-block-end: .65rem; padding: .65rem .75rem; }
+  .is-phone-evidence .week-nutrition-rail .week-nutrition-status h2 { font-size: 1.2rem; }
+  .is-phone-evidence .week-nutrition-day > ol > li { padding-block: .4rem; }
 }
 .week-pdf-picker {
   position: relative;
@@ -169,6 +207,7 @@
   inset-inline-end: 0;
   display: grid;
   inline-size: max-content;
+  min-inline-size: 120px;
   max-inline-size: min(200px, 55vw);
   padding: 4px;
   border: 1px solid var(--color-border);

@@ -10,6 +10,7 @@ import (
 	"github.com/vrooli/api-core/apihttptest"
 )
 
+// [REQ:PROV-001]
 func TestUSDAAdapterPreservesSourceIdentityAndNutrients(t *testing.T) {
 	fake := &apihttptest.FakeDoer{}
 	fake.AddResponse(http.StatusOK, []byte(`{"foods":[{"fdcId":123,"description":"Beans","dataType":"Foundation","brandOwner":"","foodNutrients":[]}]}`))

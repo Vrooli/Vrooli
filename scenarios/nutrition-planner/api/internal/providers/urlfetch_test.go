@@ -51,6 +51,7 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
+// [REQ:AI-003]
 func TestURLFetcherRejectsPrivateAndCredentialedDestinations(t *testing.T) {
 	fetcher := newURLFetcher(nil, testLookup, 1024, 2, time.Second)
 	for _, rawURL := range []string{"http://127.0.0.1/", "http://169.254.169.254/latest", "http://localhost/", "file:///tmp/secret", "https://user:pass@example.test/"} {
@@ -60,6 +61,7 @@ func TestURLFetcherRejectsPrivateAndCredentialedDestinations(t *testing.T) {
 	}
 }
 
+// [REQ:AI-003] Redirects are revalidated and response size is bounded.
 func TestURLFetcherValidatesRedirectsAndResponseSize(t *testing.T) {
 	client := &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: http.StatusFound, Header: http.Header{"Location": []string{"http://127.0.0.1/private"}}, Body: io.NopCloser(strings.NewReader("")), Request: req}, nil

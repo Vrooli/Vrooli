@@ -1,12 +1,123 @@
 package nutrition
 
 import (
+	"context"
 	"testing"
+	"time"
 
 	"nutrition-planner/internal/catalog"
 	"nutrition-planner/internal/decimalx"
+	"nutrition-planner/internal/nutrients"
 	"nutrition-planner/internal/planning"
+	"nutrition-planner/internal/routine"
 )
+
+func TestPlanTargetFitsKeepUnknownAndPartialEvidenceDistinct(t *testing.T) {
+	bound := func(value string) decimalx.Decimal {
+		t.Helper()
+		got, err := decimalx.Parse(value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	target := Target{NutrientID: "protein", Lower: bound("10"), Upper: bound("20"), Enforcement: "required"}
+	fact := func(amount string) contributor {
+		return contributor{label: "Measured meal", values: map[string]measuredNutrient{
+			"protein": {unit: "g", amount: bound(amount), source: CoverageSource{Kind: string(catalog.EvidenceSource)}},
+		}}
+	}
+
+	for _, tc := range []struct {
+		name      string
+		facts     []contributor
+		known     string
+		complete  bool
+		status    EvaluationStatus
+		dayStatus string
+	}{
+		{name: "no evidence", facts: nil, known: "unknown", status: Unknown, dayStatus: "incomplete"},
+		{name: "partial and under minimum", facts: []contributor{fact("5"), {label: "Unresolved ingredient", gap: "quantity unknown"}}, known: "5", status: Unknown, dayStatus: "incomplete"},
+		{name: "partial within bounds", facts: []contributor{fact("15"), {label: "Unresolved ingredient", gap: "quantity unknown"}}, known: "15", status: Unknown, dayStatus: "incomplete"},
+		{name: "partial but confirmed over maximum", facts: []contributor{fact("21"), {label: "Unresolved ingredient", gap: "quantity unknown"}}, known: "21", status: Fail, dayStatus: "required_conflict"},
+		{name: "complete below minimum", facts: []contributor{fact("9")}, known: "9", complete: true, status: Fail, dayStatus: "required_conflict"},
+		{name: "complete within bounds", facts: []contributor{fact("15")}, known: "15", complete: true, status: Pass, dayStatus: "within_bounds"},
+		{name: "complete above maximum", facts: []contributor{fact("21")}, known: "21", complete: true, status: Fail, dayStatus: "required_conflict"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fit := planDayFit("2026-12-01", tc.facts, []Target{target})
+			got := fit.Targets[0]
+			if fit.Status != tc.dayStatus || got.Status != tc.status || got.Known != tc.known || got.Complete != tc.complete {
+				t.Fatalf("day fit = %#v, want day=%q target status=%q known=%q complete=%v", fit, tc.dayStatus, tc.status, tc.known, tc.complete)
+			}
+		})
+	}
+}
+
+func TestPlanTargetHelpersKeepUnregisteredNutrientsInspectable(t *testing.T) {
+	facts := []contributor{{label: "Imported nutrient", values: map[string]measuredNutrient{
+		"custom_marker": {unit: "mg", amount: decimalx.KnownInt(3)},
+	}}}
+	if got := targetUnit(facts, "custom_marker"); got != "mg" {
+		t.Fatalf("custom nutrient unit = %q", got)
+	}
+	if _, ok := nutrients.Lookup("custom_marker"); ok {
+		t.Fatal("custom nutrient unexpectedly registered")
+	}
+	parts := targetVector(facts, []Target{{NutrientID: "custom_marker"}})
+	if len(parts) != 1 || parts[0].known.String() != "0" || parts[0].measured != 0 {
+		t.Fatalf("unregistered nutrient must not enter optimization arithmetic: %#v", parts)
+	}
+	if hasScoredTarget([]Target{{Enforcement: "informational"}}) || !hasScoredTarget([]Target{{Enforcement: "preferred"}}) {
+		t.Fatal("target scoring must skip informational targets and include preferred targets")
+	}
+}
+
+type planTargetRepoStub []Target
+
+func (r planTargetRepoStub) Create(context.Context, Target) (Target, error) {
+	panic("unexpected Create")
+}
+func (r planTargetRepoStub) List(context.Context, string) ([]Target, error) { return []Target(r), nil }
+func (r planTargetRepoStub) Get(context.Context, string, string, int64) (Target, error) {
+	panic("unexpected Get")
+}
+
+type planRoutineRepoStub []routine.Template
+
+func (r planRoutineRepoStub) Create(context.Context, routine.Template) (routine.Template, error) {
+	panic("unexpected Create")
+}
+func (r planRoutineRepoStub) List(context.Context, string) ([]routine.Template, error) {
+	return []routine.Template(r), nil
+}
+func (r planRoutineRepoStub) Get(context.Context, string, string, int64) (routine.Template, error) {
+	panic("unexpected Get")
+}
+func (r planRoutineRepoStub) Update(context.Context, routine.UpdateInput) (routine.Template, error) {
+	panic("unexpected Update")
+}
+
+func TestFitPlanReportsUnknownOpenSlotWithPinnedTargetScope(t *testing.T) {
+	date, err := time.Parse(LocalDateLayout, "2026-12-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := Target{ID: "protein-day", Revision: 1, NutrientID: "protein", Lower: decimalx.KnownInt(10), Upper: decimalx.KnownInt(20),
+		Period: "local_day", Scope: "planned_day", Enforcement: "required", Active: true, EffectiveFrom: date}
+	service := CoverageService{Targets: planTargetRepoStub{target}, Routines: planRoutineRepoStub{}}
+	draft := &planning.Draft{Occurrences: []planning.Occurrence{{Date: "2026-12-01", SlotName: "breakfast", Reason: "Choose a meal"}}}
+	days, reference, err := service.FitPlan(context.Background(), "workspace", draft, nil, "2026-12-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(days) != 1 || days[0].Status != "incomplete" || days[0].Targets[0].Status != Unknown || days[0].Targets[0].Known != "unknown" || days[0].Targets[0].Complete {
+		t.Fatalf("open slot fit = %#v", days)
+	}
+	if reference == "" || days[0].Date != "2026-12-01" {
+		t.Fatalf("fit reference/date missing: reference=%q days=%#v", reference, days)
+	}
+}
 
 func TestTargetSearchDistinguishesConfirmedExcessFromMissingEvidence(t *testing.T) {
 	required := Target{NutrientID: "protein", Lower: decimalx.KnownInt(30), Upper: decimalx.KnownInt(40), Enforcement: "required"}
