@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { create } from "@bufbuild/protobuf";
-import { CatalogRevisionSchema, NutrientValueSchema } from "@vrooli/proto-types/nutrition-planner/v1/catalog/catalog_pb";
 import { useLocation } from "react-router-dom";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../test-utils";
 import { strings } from "../../consts/strings";
@@ -11,25 +9,44 @@ import { localDateString } from "../../lib/dates";
 import type { PlanDraft } from "../../api/planning";
 const generatePlan = vi.hoisted(() => vi.fn());
 const getPlan = vi.hoisted(() => vi.fn());
+const getShoppingPreview = vi.hoisted(() => vi.fn().mockResolvedValue({ lines: [] }));
 const listRecipes = vi.hoisted(() => vi.fn());
 const listCatalogRevisions = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 const applyPlan = vi.hoisted(() => vi.fn());
+const exploreRecipes = vi.hoisted(() => vi.fn().mockResolvedValue({ candidates: [], blockingReasons: [] }));
 const previewSwap = vi.hoisted(() => vi.fn());
 const exportWeeklyPDF = vi.hoisted(() => vi.fn());
-const listIntakes = vi.hoisted(() => vi.fn().mockResolvedValue([]));
+const getCoverage = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 const listSupplementSchedules = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 const scheduleAppliesOnLocalDate = vi.hoisted(() => vi.fn((_schedule: unknown, _date: string) => false));
 const getProfile = vi.hoisted(() => vi.fn());
-vi.mock("../../api/planning", () => ({ generatePlan, getPlan, applyPlan, previewSwap }));
+vi.mock("../../api/planning", () => ({ generatePlan, getPlan, applyPlan, previewSwap, getShoppingPreview, exploreRecipes }));
 vi.mock("../../api/recipes", () => ({ listRecipes }));
 vi.mock("../../api/catalog", () => ({ listCatalogRevisions }));
 vi.mock("../../api/portability", () => ({ exportWeeklyPDF }));
-vi.mock("../../api/nutrition", () => ({ listIntakes }));
+vi.mock("../../api/nutrition", () => ({ getCoverage }));
 vi.mock("../../api/supplement", () => ({ listSupplementSchedules, scheduleAppliesOnLocalDate }));
 vi.mock("../../api/workspace", () => ({ ensureWorkspace: vi.fn().mockResolvedValue({ id: "w1" }) }));
 vi.mock("../../api/profile", () => ({ getProfile }));
-beforeEach(() => { generatePlan.mockReset(); getPlan.mockReset(); getProfile.mockReset(); getProfile.mockResolvedValue(undefined); listRecipes.mockReset(); listCatalogRevisions.mockReset(); applyPlan.mockReset(); previewSwap.mockReset(); exportWeeklyPDF.mockReset(); listIntakes.mockReset(); listSupplementSchedules.mockReset(); scheduleAppliesOnLocalDate.mockReset(); listRecipes.mockResolvedValue([]); listCatalogRevisions.mockResolvedValue([]); listIntakes.mockResolvedValue([]); listSupplementSchedules.mockResolvedValue([]); scheduleAppliesOnLocalDate.mockReturnValue(false); generatePlan.mockResolvedValue({ occurrences: [], unresolved: [], currentRevision: 0n }); getPlan.mockImplementation(async (input) => ({ draft: await generatePlan(input), hasPlan: true })); });
+beforeEach(() => { generatePlan.mockReset(); getPlan.mockReset(); getProfile.mockReset(); getProfile.mockResolvedValue(undefined); listRecipes.mockReset(); listCatalogRevisions.mockReset(); applyPlan.mockReset(); previewSwap.mockReset(); exportWeeklyPDF.mockReset(); getCoverage.mockReset(); listSupplementSchedules.mockReset(); scheduleAppliesOnLocalDate.mockReset(); listRecipes.mockResolvedValue([]); listCatalogRevisions.mockResolvedValue([]); getCoverage.mockImplementation(async ({fromDate, toDate}) => mockCoverageDays(fromDate, toDate)); listSupplementSchedules.mockResolvedValue([]); scheduleAppliesOnLocalDate.mockReturnValue(false); generatePlan.mockResolvedValue({ occurrences: [], unresolved: [], currentRevision: 0n }); getPlan.mockImplementation(async (input) => ({ draft: await generatePlan(input), hasPlan: true })); });
 import { WeekPage } from "./WeekPage";
+function nutrient(nutrientId: string, known: string, unit = "g") {
+  return { nutrientId, known, unit, complete: true, unresolved: [], sources: [], targets: [] };
+}
+function mockCoverageDays(from: string, to: string) {
+  const current = new Date(`${from}T12:00:00`);
+  const days = [];
+  for (let index = 0; index < 7 && localDateString(current) <= to; index++, current.setDate(current.getDate() + 1)) {
+    days.push({
+      date: localDateString(current), mealIntakes: [],
+      planned: { nutrients: [nutrient("protein", index === 1 ? "34" : "32")], contributions: [], unresolved: [] },
+      recorded: { nutrients: [nutrient("protein", "21")], contributions: [], unresolved: [] },
+      expected: { nutrients: [nutrient("protein", "42")], contributions: [], unresolved: [] },
+    });
+  }
+  return days;
+}
+
 it("maps the persisted onboarding meal-slot choices across the first generated week", async () => {
   vi.clearAllMocks();
   listRecipes.mockResolvedValue([]);
@@ -211,7 +228,6 @@ it("separates planned and recorded nutrition and supports a one-day agenda", asy
   vi.clearAllMocks();
   listRecipes.mockResolvedValue([]);
   let today = "";
-  let weekDates: string[] = [];
   getPlan.mockImplementation(async (input) => {
     today = input.fromDate;
     const occurrences = Array.from({ length: 7 }, (_, index) => {
@@ -220,46 +236,46 @@ it("separates planned and recorded nutrition and supports a one-day agenda", asy
       const dayString = localDateString(day);
       return { date: dayString, slotName: index === 1 ? "lunch" : "dinner", recipeId: index === 1 ? "r2" : "r1", recipeName: index === 1 ? "Bean soup" : "Lentil bowl", locked: false, reason: "planned" };
     });
-    weekDates = occurrences.map((item) => item.date);
     return { draft: { occurrences, unresolved: [], currentRevision: 1n }, hasPlan: true };
   });
-  listIntakes.mockImplementation(async () => weekDates.map((date) => ({ date, nutrientId: "protein", amount: "21", unit: "g" })));
   renderWithProviders(<WeekPage />, { routerEntries: ["/week?range=all"] });
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "Nutrition" }));
-  expect(screen.getByRole("button", { name: "Planned" })).toHaveAttribute("aria-pressed", "true");
-  expect(screen.getAllByText(/Lentil bowl/)).toHaveLength(6);
-  expect(screen.queryByText(/protein 21 g/)).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Recorded" }));
-  expect(screen.getAllByText(/protein 21 g/)).toHaveLength(7);
-  expect(screen.queryByText(/Lentil bowl/)).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Expected" }));
-  expect(screen.getAllByText(/no confirmed supplement schedule applies/)).toHaveLength(7);
+  expect(screen.getByRole("button", { name: strings.nutritionPage.planned })).toHaveAttribute("aria-pressed", "true");
+  expect(await screen.findAllByText("32 g")).toHaveLength(6);
+  expect(screen.queryByText("21 g")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: strings.nutritionPage.recorded }));
+  expect(screen.getAllByText("21 g")).toHaveLength(7);
+  expect(screen.queryByText("32 g")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: strings.nutritionPage.expected }));
+  expect(screen.getAllByText("42 g")).toHaveLength(7);
   await user.click(screen.getByRole("button", { name: "Day" }));
   const daySelect = screen.getByLabelText("Selected day");
   await user.selectOptions(daySelect, daySelect.querySelectorAll("option")[1]?.getAttribute("value") ?? "");
-  expect(screen.getByText(/Bean soup/)).toBeInTheDocument();
-  expect(screen.queryByText(/protein 21 g/)).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Recorded" }));
-  expect(screen.getAllByText(/protein 21 g/)).toHaveLength(1);
+  expect(screen.getByText("42 g")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: strings.nutritionPage.planned }));
+  expect(screen.getByText("34 g")).toBeInTheDocument();
+  expect(screen.queryByText("21 g")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: strings.nutritionPage.recorded }));
+  expect(screen.getAllByText("21 g")).toHaveLength(1);
 });
 
 it("shows a confirmed supplement schedule as expected without recording or changing its dose", async () => {
   vi.clearAllMocks();
   listRecipes.mockResolvedValue([]);
   getPlan.mockResolvedValue({ draft: { occurrences: [], unresolved: [], currentRevision: 1n }, hasPlan: true });
-  listSupplementSchedules.mockResolvedValue([{ id: "schedule-1", revision: 4n, productRevisionId: "catalog:vitamin-d:3", dose: "1000", doseUnit: "IU", weekdays: [1], startDate: "2026-10-01", endDate: "2026-12-31", paused: false, confirmed: true, createdAt: "2026-10-01T00:00:00Z" }]);
-  listCatalogRevisions.mockResolvedValue([create(CatalogRevisionSchema, { id: "vitamin-d", revision: 3n, name: "Vitamin D", productName: "Vitamin D3", servingQuantity: "1000", servingUnit: "IU", nutrients: [create(NutrientValueSchema, { nutrientId: "vitamin_d", amount: "25", unit: "mcg", basis: "1000", basisUnit: "IU", evidence: "label", sourceRef: "fixture label" })] })]);
-  scheduleAppliesOnLocalDate.mockReturnValue(true);
+  getCoverage.mockImplementation(async ({fromDate, toDate}) => mockCoverageDays(fromDate, toDate).map((day) => ({
+    ...day,
+    expected: { nutrients: [nutrient("vitamin_d", "25", "ug")], contributions: [], unresolved: [] },
+  })));
   renderWithProviders(<WeekPage />);
   await userEvent.click(await screen.findByRole("button", { name: "Nutrition" }));
-  await userEvent.click(screen.getByRole("button", { name: "Expected" }));
-  expect(await screen.findByText(/Vitamin D3 · 1000 IU scheduled · vitamin_d: 25 mcg expected \(label\)/)).toBeInTheDocument();
-  expect(screen.getByText("Confirmed supplement schedules appear as expected contributions below; they are not recorded as taken.")).toBeInTheDocument();
-  expect(await screen.findAllByText(/vitamin_d: 25 mcg expected \(label\)/)).not.toHaveLength(0);
-  await userEvent.click(screen.getByRole("button", { name: "Recorded" }));
-  expect(screen.getAllByText(/no recorded intake/).length).toBeGreaterThan(0);
-  expect(listSupplementSchedules).toHaveBeenCalledWith("w1");
+  await userEvent.click(screen.getByRole("button", { name: strings.nutritionPage.expected }));
+  await userEvent.click(await screen.findByText(strings.nutritionPage.moreNutrients));
+  expect(screen.getByText("25 µg")).toBeVisible();
+  expect(screen.getByText(strings.nutritionPage.expectedDescription)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: strings.nutritionPage.recorded }));
+  expect(screen.queryByText("25 µg")).not.toBeInTheDocument();
 });
 
 it("defaults compact screens to a selected-day agenda and labels the full-day scope", async () => {
@@ -315,7 +331,7 @@ it("requires review of unchanged later occurrences of the same recipe", async ()
   expect(impact).toHaveTextContent("Later uses to review");
   expect(impact).toHaveTextContent(`${later} · lunch: A`);
   expect(impact).toHaveTextContent("revision 3");
-  expect(impact).toHaveTextContent("no batch or leftover relationship is inferred");
+  expect(impact).toHaveTextContent("These slots use the original recipe");
   expect(impact).toHaveTextContent("Prepared portions to review");
   expect(impact).toHaveTextContent("A · revision 3 · batch batch-a: 2 servings available");
   expect(impact).toHaveTextContent("does not allocate or consume a batch");
@@ -384,7 +400,9 @@ it("reviews and rebases non-overlapping local and current-week changes after a s
   applyPlan.mockRejectedValueOnce(new Error("plan changed elsewhere")).mockResolvedValueOnce({ revision: 6n });
   renderWithProviders(<WeekPage />);
   const user = userEvent.setup();
-  await user.click((await screen.findAllByRole("button", { name: "Lock" }))[0]!);
+  const dinnerCard = (await screen.findByText("Dinner", { exact: true })).closest("article");
+  if (!dinnerCard) throw new Error("Dinner card is missing");
+  await user.click(within(dinnerCard).getByRole("button", { name: "Lock" }));
   await user.click(screen.getByRole("button", { name: "Save week" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("plan changed elsewhere");
   await user.click(screen.getByRole("button", { name: "Review latest week" }));
@@ -497,22 +515,22 @@ it("requires a full impact review when a swap affects another date without chang
 it("switches between persisted daily nutrition evidence and unknown weekly time and cost", async () => {
   const date = localDateString(new Date());
   vi.stubGlobal("innerWidth", 1280);
-  listIntakes.mockResolvedValue([{ date, nutrientId: "protein", amount: "18", unit: "g" }]);
+
   scheduleAppliesOnLocalDate.mockImplementation((_schedule, checkDate) => checkDate === date);
   listSupplementSchedules.mockResolvedValue([{ id: "schedule", revision: 1n, productRevisionId: "confirmed:1", dose: "1", doseUnit: "capsule", confirmed: true, paused: false, startDate: date, endDate: "", weekdays: [] }]);
   getPlan.mockResolvedValue({ draft: { occurrences: [{ date, slotName: "dinner", recipeId: "meal", recipeName: "Saved dinner", locked: false, reason: "Persisted" }], unresolved: [{ date: "2099-12-31", code: "none", message: "No eligible dinner" }], currentRevision: 3n }, hasPlan: true });
   const user = userEvent.setup();
   renderWithProviders(<WeekPage />, { routerEntries: ["/week?view=nutrition&range=day"] });
-  expect(await screen.findByRole("list", { name: "Daily nutrition scopes" })).toHaveTextContent("Planned meals: Saved dinner");
+  expect(await screen.findByRole("list", { name: "Daily nutrition scopes" })).toHaveTextContent("32 g");
   expect(screen.getByRole("navigation", { name: "Choose a day" })).toHaveClass("is-visible");
-  await user.click(screen.getByRole("button", { name: "Recorded" }));
-  expect(screen.getByRole("list", { name: "Daily nutrition scopes" })).toHaveTextContent("Recorded intake: protein 18 g");
-  await user.click(screen.getByRole("button", { name: "Expected" }));
-  expect(screen.getByRole("list", { name: "Daily nutrition scopes" })).toHaveTextContent("catalog revision is not linked; nutrient amount remains unknown");
+  await user.click(screen.getByRole("button", { name: strings.nutritionPage.recorded }));
+  expect(screen.getByRole("list", { name: "Daily nutrition scopes" })).toHaveTextContent("21 g");
+  await user.click(screen.getByRole("button", { name: strings.nutritionPage.expected }));
+  expect(screen.getByRole("list", { name: "Daily nutrition scopes" })).toHaveTextContent("42 g");
   await user.click(screen.getByRole("button", { name: "All week" }));
   expect(screen.getByRole("list", { name: "Daily nutrition scopes" }).querySelectorAll("li")).toHaveLength(7);
   await user.click(screen.getByRole("button", { name: "Time & cost" }));
-  expect(screen.getByRole("list", { name: "Daily time and cost coverage" })).toHaveTextContent("Portion cost, checkout total, and actual spend: unknown");
+  expect(screen.getByText("Portion cost, checkout total, and actual spend: unknown.")).toBeInTheDocument();
   expect(screen.getByRole("list", { name: "Daily time and cost coverage" })).toHaveTextContent("Prep and cook time: unknown");
   expect(screen.getByRole("button", { name: "All week" })).toHaveAttribute("aria-pressed", "true");
   vi.unstubAllGlobals();
@@ -520,9 +538,9 @@ it("switches between persisted daily nutrition evidence and unknown weekly time 
 it("restores and links the selected Planned, Recorded, or Expected nutrition scope", async () => {
   getPlan.mockResolvedValue({ draft: { occurrences: [], unresolved: [], currentRevision: 1n }, hasPlan: true });
   renderWithProviders(<><WeekPage /><CurrentSearch /></>, { routerEntries: ["/week?view=nutrition&range=day&scope=expected"] });
-  expect(await screen.findByRole("button", { name: "Expected" })).toHaveAttribute("aria-pressed", "true");
-  await userEvent.click(screen.getByRole("button", { name: "Recorded" }));
-  expect(screen.getByRole("button", { name: "Recorded" })).toHaveAttribute("aria-pressed", "true");
+  expect(await screen.findByRole("button", { name: strings.nutritionPage.expected })).toHaveAttribute("aria-pressed", "true");
+  await userEvent.click(screen.getByRole("button", { name: strings.nutritionPage.recorded }));
+  expect(screen.getByRole("button", { name: strings.nutritionPage.recorded })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByTestId("current-search")).toHaveTextContent("scope=recorded");
 });
 it("reviews additions, removals, slot states, lock changes, and unresolved dates after replan", async () => {
@@ -557,7 +575,7 @@ it("restores the linked Week view and range, and keeps them in the URL when chan
   const nutrition = await screen.findByRole("button", { name: "Nutrition" });
   expect(nutrition).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByRole("button", { name: "Day" })).toHaveAttribute("aria-pressed", "true");
-  expect(screen.getByRole("list", { name: "Daily nutrition scopes" })).toBeInTheDocument();
+  expect(await screen.findByRole("list", { name: "Daily nutrition scopes" })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Time & cost" }));
   expect(screen.getByRole("button", { name: "Time & cost" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByTestId("current-search")).toHaveTextContent("view=time-cost");
@@ -606,8 +624,25 @@ it("labels the selected empty slot honestly and keeps meal photography absent", 
   getPlan.mockResolvedValue({ draft: { occurrences: [{ date: localDateString(new Date()), slotName: "dinner", recipeId: "", recipeName: "", mode: "open", quantity: "1", locked: false, reason: "Open by choice" }], unresolved: [], currentRevision: 1n }, hasPlan: true });
   renderWithProviders(<WeekPage />);
   expect(await screen.findByText("Intentionally open")).toBeInTheDocument();
-  expect(screen.getByText("No photo")).toBeInTheDocument();
+  expect(screen.getByText("Intentionally open").closest("article")?.querySelector("img")).toBeNull();
   expect(screen.queryByRole("button", { name: "Swap meal" })).not.toBeInTheDocument();
+});
+
+it("orders named meals and shows the thumbnail for the pinned starter revision", async () => {
+  const date = localDateString();
+  const starter = { date, recipeId: "nooch-starter-nooch-demo-crispy-tofu-bowls", locked: false, reason: "Saved" };
+  getPlan.mockResolvedValue({ draft: { currentRevision: 1n, unresolved: [], occurrences: [
+    { ...starter, slotName: "dinner", recipeRevision: 1, recipeName: "Pinned dinner" },
+    { ...starter, slotName: "lunch", recipeRevision: 2, recipeName: "Revised lunch" },
+    { ...starter, slotName: "breakfast", recipeId: "unillustrated", recipeRevision: 1, recipeName: "Breakfast" },
+  ] }, hasPlan: true });
+
+  renderWithProviders(<WeekPage />);
+  const agenda = await screen.findByRole("list", { name: "Meals by day" });
+  const meals = within(agenda).getAllByRole("article");
+  expect(meals.map((meal) => meal.querySelector("strong")?.textContent)).toEqual(["Breakfast", "Revised lunch", "Pinned dinner"]);
+  expect(meals[1]?.querySelector("img")).toBeNull();
+  expect(meals[2]?.querySelector("img")).toHaveAttribute("src", expect.stringContaining("crispy-tofu-bowls-small"));
 });
 
 it("shows the applied plan end state only after the revision is saved", async () => {
@@ -641,4 +676,81 @@ it("summarizes a saved multi-day change from the persisted affected dates", asyn
   expect(saved).toHaveTextContent("Changes across 2 days are saved");
   expect(saved).not.toHaveTextContent(/and .* and .* updated together/);
   expect(saved).toHaveTextContent("The plan changes are saved.");
+});
+
+it("shows a batch estimate, pins the recipe yield, and lets the user unlink a later portion", async () => {
+  const source = localDateString(new Date());
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const consumer = localDateString(tomorrow);
+  const item = { recipeId: "beans", recipeRevision: 2, recipeName: "Smoky beans", quantity: "1", locked: false, reason: "" };
+  const prepMeal = { recipeId: "beans", revision: 2, recipeName: "Smoky beans", portions: "1", methodId: "oven", servingUnit: "servings" };
+  const laterSlot = { date: consumer, slotName: "lunch" };
+  const sourceSlot = { date: source, slotName: "dinner" };
+  const draft: PlanDraft = {
+    currentRevision: 4n, runId: "test", seed: 1, inputReferences: [], unresolved: [],
+    occurrences: [
+      { ...item, date: source, slotName: "dinner" },
+      { ...item, date: consumer, slotName: "lunch", leftoverSourceDate: source, leftoverSourceSlot: "dinner" },
+    ],
+    prep: {
+      activeMinutes: 14, elapsedMinutes: 22, separateActiveMinutes: 22, savingsMinutes: 8, unknownMeals: 0,
+      days: [
+        { date: source, activeMinutes: 11, elapsedMinutes: 19, separateActiveMinutes: 11, meals: [{ ...prepMeal, slotName: "dinner", batchYield: "2", laterUses: [laterSlot] }] },
+        { date: consumer, activeMinutes: 3, elapsedMinutes: 3, separateActiveMinutes: 11, meals: [{ ...prepMeal, slotName: "lunch", leftoverFrom: sourceSlot, reuseOptions: [sourceSlot] }] },
+      ],
+    },
+  };
+  getPlan.mockResolvedValue({ draft, hasPlan: true });
+  applyPlan.mockResolvedValue({ revision: 5n });
+  getShoppingPreview.mockResolvedValue({ lines: [{ portionCost: "5.25 USD", checkoutTotal: "6 USD", actualSpend: "unknown" }, { portionCost: "unknown", checkoutTotal: "unknown", actualSpend: "unknown" }] });
+  renderWithProviders(<WeekPage />, { routerEntries: ["/week?view=time-cost&range=all"] });
+  expect(await screen.findByText(/Cooking the same portions separately takes 22 hands-on min/)).toBeInTheDocument();
+  expect(await screen.findByText(/USD.*5.25.*1 of 2 lines/)).toBeInTheDocument();
+  const recipePath = screen.getByRole("link", { name: "Open recipe" }).getAttribute("href") ?? "";
+  const target = new URL(recipePath, "https://nooch.test");
+  expect(target.pathname).toBe("/recipes/beans/revisions/2");
+  expect(target.searchParams.get("yield")).toBe("2");
+  expect(target.searchParams.get("sourceDate")).toBe(source);
+  expect(screen.getByRole("link", { name: "Review prepared portion" }).getAttribute("href")).toContain("serveDate=" + consumer);
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Portion source" }), "");
+  expect(await screen.findByText("Save your meal changes to refresh the prep estimate.")).toBeInTheDocument();
+  getShoppingPreview.mockResolvedValue({ lines: [] });
+  getPlan.mockResolvedValue({ draft: { ...draft, currentRevision: 5n, occurrences: draft.occurrences.map(({ leftoverSourceDate: _date, leftoverSourceSlot: _slot, ...occurrence }) => occurrence) }, hasPlan: true });
+  await userEvent.click(screen.getByRole("button", { name: "Save week" }));
+  expect(applyPlan).toHaveBeenCalledWith(expect.objectContaining({ expectedRevision: 4n, draft: expect.objectContaining({
+    occurrences: expect.arrayContaining([expect.objectContaining({ date: consumer, leftoverSourceDate: undefined })]),
+  }) }));
+});
+
+it("suggests replacements for the active dinner slot and explains other saved choices", async () => {
+  const user = userEvent.setup();
+  const date = localDateString();
+  generatePlan.mockResolvedValue({ occurrences: [{ date, slotName: "dinner", recipeId: "a", recipeName: "Current meal", locked: false, reason: "Saved" }], unresolved: [], currentRevision: 1n });
+  listRecipes.mockResolvedValue([{ id: "chili", name: "Bean chili" }, { id: "oats", name: "Pear oats" }]);
+  exploreRecipes.mockResolvedValueOnce({
+    candidates: [{ recipeId: "chili", name: "Bean chili", fitReasons: [{ code: "meal_slot_match", message: "Suggested for dinner." }] }],
+    blockingReasons: [{ code: "meal_slot_mismatch", reference: "recipe.meal_slots.oats", message: "Pear oats: Suggested for breakfast." }],
+  });
+  renderWithProviders(<WeekPage />);
+  await user.click(await screen.findByRole("button", { name: "Swap meal" }));
+  expect(await screen.findByRole("group", { name: "Suggested for dinner" })).toHaveTextContent("Bean chili");
+  expect(screen.getByRole("group", { name: "Other saved meals" })).toHaveTextContent("Pear oats");
+  expect(exploreRecipes).toHaveBeenCalledWith("w1", date, "dinner");
+  await user.selectOptions(screen.getByLabelText("Replacement meal"), "oats");
+  expect(screen.getByText("Pear oats: Suggested for breakfast.")).toBeInTheDocument();
+});
+
+it("prints the visible seven-day range after moving between weeks", async () => {
+  const user = userEvent.setup();
+  const button = { name: /Download weekly PDF/ };
+  getPlan.mockResolvedValue({ draft: { occurrences: [], unresolved: [], currentRevision: 5n }, hasPlan: true });
+  exportWeeklyPDF.mockRejectedValue(new Error("Printer unavailable"));
+  renderWithProviders(<WeekPage />, { routerEntries: ["/week?start=2026-11-30"] });
+
+  await user.click(await screen.findByRole("button", button));
+  expect(exportWeeklyPDF).toHaveBeenNthCalledWith(1, { workspaceId: "w1", expectedRevision: 5n, fromDate: "2026-11-30", toDate: "2026-12-06" });
+  await user.click(screen.getByRole("button", { name: /Next week/ }));
+  await user.click(await screen.findByRole("button", button));
+  expect(exportWeeklyPDF).toHaveBeenNthCalledWith(2, { workspaceId: "w1", expectedRevision: 5n, fromDate: "2026-12-07", toDate: "2026-12-13" });
 });

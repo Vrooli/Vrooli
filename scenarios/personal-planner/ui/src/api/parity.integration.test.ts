@@ -24,7 +24,9 @@ describe.skipIf(!apiBase || !eventId || !cliBinary || !actorToken)("Planner UI a
       new Headers(init?.headers).forEach((value, name) => headers.set(name, value));
       headers.set("X-Vrooli-Test-Mode", "1");
       headers.set("Authorization", `Bearer ${actorToken}`);
-      return fetchImpl(input, { ...init, headers });
+      // Vitest supplies DOM AbortSignal; Node fetch requires its own realm.
+      const { signal: _signal, ...nodeInit } = init ?? {};
+      return fetchImpl(input, { ...nodeInit, headers });
     });
 
     calendar = await import("./calendar");

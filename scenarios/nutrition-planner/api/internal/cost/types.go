@@ -108,8 +108,25 @@ func Calculate(requirement Requirement, stock Stock, offers []Package) (ItemResu
 	if requirement.ItemID == "" || requirement.Amount.IsUnknown() || requirement.Amount.IsZero() {
 		return ItemResult{}, errors.New("requirement must have a known non-zero amount and item")
 	}
+
+	if stock.Unit != "" && stock.Unit != requirement.Unit {
+		return ItemResult{}, fmt.Errorf("stock unit is incompatible with requirement")
+	}
+	available := stock.Amount
+	missing := decimalx.Unknown
+	if !available.IsUnknown() {
+		missing = decimalx.KnownInt(0)
+		if comparison, err := decimalx.Compare(requirement.Amount, available); err != nil {
+			return ItemResult{}, err
+		} else if comparison > 0 {
+			missing, err = decimalx.Sub(requirement.Amount, available)
+			if err != nil {
+				return ItemResult{}, err
+			}
+		}
+	}
 	if len(offers) == 0 {
-		return ItemResult{ItemID: requirement.ItemID, Required: requirement.Amount, Available: stock.Amount, Missing: decimalx.Unknown, PackagesToBuy: decimalx.Unknown, AllocatedMinorCost: decimalx.Unknown, CheckoutMinorCost: decimalx.Unknown, Complete: false, Reason: "no compatible price offer"}, nil
+		return ItemResult{ItemID: requirement.ItemID, Required: requirement.Amount, Available: available, Missing: missing, PackagesToBuy: decimalx.Unknown, AllocatedMinorCost: decimalx.Unknown, CheckoutMinorCost: decimalx.Unknown, Complete: false, Reason: "no compatible price offer"}, nil
 	}
 	offer := offers[0]
 	for _, candidate := range offers[1:] {
@@ -119,9 +136,6 @@ func Calculate(requirement Requirement, stock Stock, offers []Package) (ItemResu
 	}
 	if offer.ItemID != requirement.ItemID || offer.Amount.IsUnknown() || offer.Amount.IsZero() || offer.Unit != requirement.Unit {
 		return ItemResult{}, fmt.Errorf("offer is incompatible with requirement")
-	}
-	if stock.Unit != "" && stock.Unit != requirement.Unit {
-		return ItemResult{}, fmt.Errorf("stock unit is incompatible with requirement")
 	}
 	allocated := decimalx.Unknown
 	if offer.Price.Known {
@@ -134,18 +148,8 @@ func Calculate(requirement Requirement, stock Stock, offers []Package) (ItemResu
 			return ItemResult{}, err
 		}
 	}
-	available := stock.Amount
-	if available.IsUnknown() {
+	if missing.IsUnknown() {
 		return ItemResult{ItemID: requirement.ItemID, Required: requirement.Amount, Available: available, Missing: decimalx.Unknown, PackagesToBuy: decimalx.Unknown, AllocatedMinorCost: allocated, CheckoutMinorCost: decimalx.Unknown, Currency: offer.Price.Currency, PriceKnown: offer.Price.Known, Complete: false, Reason: "available stock is unknown"}, nil
-	}
-	missing := decimalx.KnownInt(0)
-	if comparison, err := decimalx.Compare(requirement.Amount, available); err != nil {
-		return ItemResult{}, err
-	} else if comparison > 0 {
-		missing, err = decimalx.Sub(requirement.Amount, available)
-		if err != nil {
-			return ItemResult{}, err
-		}
 	}
 	packages := decimalx.KnownInt(0)
 	checkout := decimalx.KnownInt(0)

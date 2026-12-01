@@ -39,7 +39,7 @@ Each domain owns its tables and is the source of truth for its data. Domains fol
 | Data | Owning Domain | Intended Source Of Truth | Today | Invariant |
 |---|---|---|---|---|
 | Workspace, idempotency | workspace | `api/internal/workspace/schema.sql` | `workspaces`, `workspace_idempotency` | Ownership is server-derived from the principal. |
-| Profile, setup draft, preferences, appearance | profile-and-preferences | `api/internal/profile/schema.sql` | `profiles` (draft and applied JSON; no expected-revision check) | A draft is never active; theme has no domain side effects. |
+| Profile, setup draft, preferences, appearance | profile-and-preferences | `api/internal/profile/schema.sql` | `profiles` (setup draft and applied settings) | Household servings use the profile revision. Setup drafts and appearance are independent of applied household servings. |
 | Diet rules, presets, allergen evidence | dietary-rules-and-eligibility | `api/internal/profile/schema.sql` | inside `profiles` | Preset versions stored; expanded rules are the contract. |
 | Equipment devices, capabilities, scene manifest | equipment | `api/internal/equipment/schema.sql` | — (`profiles.appliances_json` strings) | Devices are distinct from capabilities; display strings are not ids. |
 | Foods, products, revisions, nutrient definitions | food-and-product-catalog | `api/internal/catalog/schema.sql` | `catalog_concepts`, `catalog_revisions` | Revisions immutable once referenced. |
@@ -48,7 +48,7 @@ Each domain owns its tables and is the source of truth for its data. Domains fol
 | Generation policy, jobs, budget reservations | generation | `api/internal/generation/schema.sql` | generic `jobs`, `entitlement_reservations` | Atomic reservation; exactly-once settlement. |
 | Nutrition targets | nutrition-engine | `api/internal/nutrition/schema.sql` | `nutrition_targets` | At least one bound; history kept after deactivation. |
 | Routines and supplement schedules | routines-and-supplements | `api/internal/routine/schema.sql`, `api/internal/supplement/schema.sql` | `routine_templates`, `routine_template_revisions`, `supplement_schedules`, `supplement_schedule_revisions` | Doses are user-defined and never changed by the planner. |
-| Plans, occurrences, preparation tasks | planning-engine | `api/internal/planning/schema.sql` | `plans` — **one whole-plan JSON row per workspace** (B4) | Occurrences have stable identities and revisions (D-033). |
+| Plans, occurrences, preparation tasks | planning-engine | `api/internal/planning/schema.sql` | `plan_state`, `plan_occurrences`, `plan_leftover_links` | Occurrences have stable identities and revisions (D-033). |
 | Recommendation context | explore | `api/internal/explore/` (transient plus revalidation inputs) | — | Revalidated at apply; no stale rule bypass. |
 | Cooking sessions, step completions, timers | cooking-sessions | `api/internal/cooking/schema.sql` | — | View, completion, timers, batches, intake are separate records. |
 | Inventory events, assertions, batches, purchases | inventory-and-batches | `api/internal/inventory/schema.sql` | `inventory_events` (decimal amounts only), `inventory_batches`, `inventory_receipt_proposals` | Append-only events; reservations never decrement on-hand. |
@@ -69,6 +69,12 @@ constraints, indexes for real access paths, and foreign keys to `workspaces`; an
 correction history plus current projections is sufficient — full event sourcing is not
 required, and no endlessly growing JSON blob may be the only queryable store.
 
+New meal drafts use the workspace's household serving count, which starts at one.
+Each saved recipe occurrence carries its personal portions and can carry a separate
+household prep quantity. Older occurrences without that quantity use their saved
+portions for prep. Cooking, leftovers, and groceries use the stored prep demand.
+Planned, Recorded, and Expected nutrition use personal portions and personal targets.
+
 ### Baseline entities (DOM-06)
 
 | Entity | Owner | Minimum Persisted Information | Today |
@@ -82,8 +88,8 @@ required, and no endlessly growing JSON blob may be the only queryable store.
 | MealFamily | recipe-library | Typed slots, options, portion bounds. | — |
 | NutritionTarget | nutrition-engine | Bounds, period, scope, enforcement, provenance, effective dates. | Present |
 | SupplementSchedule | routines-and-supplements | Product revision, dose, recurrence, dates, pause. | Present |
-| Plan + revision | planning-engine | Range/timezone, scope, profile ref, solver inputs/version/seed, status. | Blob |
-| PlannedOccurrence | planning-engine | Local date, slot, recipe revision or open item, servings, method, lock, batch relation. | Inside blob |
+| Plan + revision | planning-engine | Range/timezone, scope, profile ref, solver inputs/version/seed, status. | State metadata |
+| PlannedOccurrence | planning-engine | Local date, slot, recipe revision or open item, personal portions, optional household prep portions, lock, batch relation. | Dated occurrence rows |
 | PreparationTask | planning-engine | Output, resources, active/elapsed effort, dependent occurrences. | — |
 | PreparedBatch | inventory-and-batches | Recipe revision, yield, remaining, storage. | Present |
 | ConsumptionEvent | intake-and-feedback | Local/UTC time, pinned content and quantity, source, snapshot totals, correction link. | Present |
@@ -179,10 +185,10 @@ today, but the migration path must still be exercised against a populated fixtur
 | Path | Format | Owner | Today |
 |---|---|---|---|
 | Native recipe collection | `daily.recipes`, `schemaVersion: 2`, records keyed by `(kind, id, revision)`. | transfer-and-documents | Present (export/import with conflict policy and remapping). |
-| Native workspace backup | `daily.workspace`, `scope.kind: workspace_backup`. | transfer-and-documents | Present but covers only workspace, recipes, and plan; declares eleven omissions. |
+| Native workspace backup | `daily.workspace`, `scope.kind: workspace_backup`. | transfer-and-documents | Includes recipe revisions, the saved plan, profile, source food evidence, targets, supplement history, intake, shopping, stock, and cooking sessions. The manifest lists the omitted domains. |
 | Legacy prototype adapter | Single recipes, arrays, `{recipes: […]}`, `schemaVersion: 1` workspaces. | transfer-and-documents | Library only; not wired. |
-| Grocery CSV | Spreadsheet view of a shopping list with formula-injection handling. | shopping-list | Present (all values "unknown" today). |
-| Recipe / week / grocery PDF | Real text/vector documents in the light print theme on A4 and Letter. | transfer-and-documents | Recipe and weekly PDFs exist in the old style and depend on a host font (B14). |
+| Grocery CSV | Spreadsheet view of a shopping list with formula-injection handling. | shopping-list | Exports the saved plan's grocery quantities and manual lines with unknown fields identified. |
+| Recipe, week and grocery PDF | Searchable text and vector documents in the light print theme on A4 and US Letter. | transfer-and-documents | The scenario embeds DejaVu fonts. Week and Groceries label the selected dates on the printout. |
 
 Rules (R25.2, UX-DAT-05):
 
@@ -197,6 +203,7 @@ Rules (R25.2, UX-DAT-05):
   never exported; restore never grants them.
 - Import stages first and validates ownership remapping, schema version, references, cycles,
   and limits; no live mutation during preview; full restore requires a checkpoint.
+- Workspace restore retains pinned cooking steps and measured batch history. Running timers pause at the archive's capture time and require explicit resume after reviewing the food and equipment.
 - Generated assets are not regenerated on restore unless explicitly requested and
   budget-authorized.
 - Round-trip compares semantic content after normalization.
@@ -212,12 +219,12 @@ Rules (R25.2, UX-DAT-05):
 | Consumption events and corrections | Not deletable in place. | Corrections are linked events. | — |
 | Inventory and purchase events | Append-only. | Projection recomputable. | — |
 | Price observations | Superseded, not deleted. | Usable with an age label. | Freshness window not chosen. |
-| Cooking sessions and timers | Session completed or abandoned. | Kept with completion events; timers settle to a terminal state. | Not built. |
-| Shopping list snapshots | List completed or archived. | Picked-up and purchase history kept. | Not built. |
+| Cooking sessions and timers | Session completed or abandoned. | Keep completed steps, timer facts and measured yield. | Portable sessions omit transport retry receipts. |
+| Shopping list snapshots | List completed or archived. | Keep shopping decisions and purchase history. | — |
 | Media assets | Owning recipe or presentation removed; asset unreferenced. | Originals kept for recrops and export while referenced; rejected generation results keep the source photo. | Not built. |
 | Generation jobs and reservations | Settled, canceled, or expired. | Usage and reservation history kept for budget honesty. | Not built. |
 | Calendar links | Task unscheduled or link revoked. | Link history kept; never deletes meals or intake. | Not built. |
-| Offline outbox and caches | Replay success, sign-out, account switch. | Partitioned by account and workspace; cleared on sign-out per policy (R22). | Not built. |
+| Offline outbox and caches | Explicit confirmation or draft discard. | Nooch keeps stock, intake and grocery purchase drafts in the current browser by workspace. Reconnect requires a fresh review before any authoritative write. | Browser storage persists until cleared. |
 | Stale `notes`/`attachments` tables | Migration. | Remove. | Present in the live database. |
 
 Derived assessments and caches are never authoritative. Consumption, purchases, corrections,

@@ -6,7 +6,7 @@
     "id": "recipe",
     "title": "Recipe",
     "routes": [
-      "/meals/:id"
+      "/recipes/:id/revisions/:revision"
     ],
     "purpose": "Show one meal so it can be read, understood, scaled, planned, and cooked: header actions, Recipe, Nutrition, and Notes tabs, and Reading and Recipe map views driven by the same method graph as cooking and print.",
     "prd_refs": [
@@ -52,14 +52,14 @@
       "id": "default",
       "description": "The Recipe tab in Reading view for the current or pinned revision.",
       "setup": {
-        "route": "/meals/:id"
+        "route": "/recipes/:id/revisions/:revision"
       }
     },
     {
       "id": "loading",
       "description": "First read of the page's data; stable skeletons reserve the layout so nothing shifts on arrival, and no sample food is shown as saved data.",
       "setup": {
-        "route": "/meals/:id",
+        "route": "/recipes/:id/revisions/:revision",
         "query": {
           "fixture": "loading"
         }
@@ -69,7 +69,7 @@
       "id": "partial",
       "description": "Some contributing data is unknown or could not be read; what is missing is named rather than shown as zero.",
       "setup": {
-        "route": "/meals/:id",
+        "route": "/recipes/:id/revisions/:revision",
         "query": {
           "fixture": "partial"
         }
@@ -79,7 +79,7 @@
       "id": "stale",
       "description": "Displayed data is older than its freshness window; its age is shown next to it.",
       "setup": {
-        "route": "/meals/:id",
+        "route": "/recipes/:id/revisions/:revision",
         "query": {
           "fixture": "stale"
         }
@@ -89,7 +89,7 @@
       "id": "saving",
       "description": "A write is in flight; the affected control shows a busy state and says why it is unavailable, and success appears only after the durable save.",
       "setup": {
-        "route": "/meals/:id",
+        "route": "/recipes/:id/revisions/:revision",
         "query": {
           "fixture": "saving"
         }
@@ -99,7 +99,7 @@
       "id": "request-error",
       "description": "The request failed; the reason and the next action are stated, pending edits are kept, and nothing is edited against a fake empty account.",
       "setup": {
-        "route": "/meals/:id",
+        "route": "/recipes/:id/revisions/:revision",
         "query": {
           "fixture": "request-error"
         }
@@ -109,7 +109,7 @@
       "id": "validation-error",
       "description": "Input was rejected; the offending field is identified next to it and every other edit is preserved.",
       "setup": {
-        "route": "/meals/:id",
+        "route": "/recipes/:id/revisions/:revision",
         "query": {
           "fixture": "validation-error"
         }
@@ -119,7 +119,7 @@
       "id": "offline",
       "description": "The client cannot reach the API; cached data, locally pending actions, and server-confirmed saves are distinguished and unsupported actions say why.",
       "setup": {
-        "route": "/meals/:id",
+        "route": "/recipes/:id/revisions/:revision",
         "query": {
           "fixture": "offline"
         }
@@ -129,7 +129,7 @@
       "id": "empty",
       "description": "The recipe id does not resolve in this workspace; a not-found state offers Back to meals and reveals nothing about other workspaces.",
       "setup": {
-        "route": "/meals/:id",
+        "route": "/recipes/:id/revisions/:revision",
         "query": {
           "fixture": "empty"
         }
@@ -139,7 +139,7 @@
       "id": "recipe-map",
       "description": "The Recipe map view: ingredient allocations as rows and actions as columns in their own scroll region.",
       "setup": {
-        "route": "/meals/:id",
+        "route": "/recipes/:id/revisions/:revision",
         "query": {
           "view": "map"
         }
@@ -149,7 +149,7 @@
       "id": "nutrition-tab",
       "description": "The Nutrition tab: per serving or selected yield, provenance, unknowns, contributors, and scoped target comparisons.",
       "setup": {
-        "route": "/meals/:id",
+        "route": "/recipes/:id/revisions/:revision",
         "query": {
           "tab": "nutrition"
         }
@@ -159,7 +159,7 @@
       "id": "notes-tab",
       "description": "The Notes tab: personal notes, source and attribution, revision details, and recorded feedback.",
       "setup": {
-        "route": "/meals/:id",
+        "route": "/recipes/:id/revisions/:revision",
         "query": {
           "tab": "notes"
         }
@@ -169,7 +169,7 @@
       "id": "scaled",
       "description": "Servings differ from the recipe yield; quantities are scaled for display with Reset, and Apply to planned meal when opened from an occurrence.",
       "setup": {
-        "route": "/meals/:id",
+        "route": "/recipes/:id/revisions/:revision",
         "query": {
           "servings": "4"
         }
@@ -179,7 +179,7 @@
       "id": "draft-incomplete",
       "description": "A draft shows No ingredients added yet and No method added yet with Edit.",
       "setup": {
-        "route": "/meals/:id",
+        "route": "/recipes/:id/revisions/:revision",
         "query": {
           "fixture": "draft-incomplete"
         }
@@ -189,7 +189,7 @@
       "id": "ready-to-eat",
       "description": "A ready-to-eat item deliberately has no cooking steps; the primary action is Add to week or Log meal.",
       "setup": {
-        "route": "/meals/:id",
+        "route": "/recipes/:id/revisions/:revision",
         "query": {
           "fixture": "ready-to-eat"
         }
@@ -199,7 +199,7 @@
       "id": "archived-pinned",
       "description": "An archived recipe opened from history; the pinned revision stays readable and cookable.",
       "setup": {
-        "route": "/meals/:id",
+        "route": "/recipes/:id/revisions/:revision",
         "query": {
           "fixture": "archived-pinned"
         }
@@ -209,7 +209,7 @@
       "id": "generated-image",
       "description": "The header image is generated serving inspiration and carries that caption.",
       "setup": {
-        "route": "/meals/:id",
+        "route": "/recipes/:id/revisions/:revision",
         "query": {
           "fixture": "generated-image"
         }
@@ -219,7 +219,7 @@
       "id": "no-image",
       "description": "The recipe has no usable image; the header uses the minimal treatment without an empty frame.",
       "setup": {
-        "route": "/meals/:id",
+        "route": "/recipes/:id/revisions/:revision",
         "query": {
           "fixture": "no-image"
         }

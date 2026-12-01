@@ -1,6 +1,9 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../test-utils";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const listInventoryBatches = vi.hoisted(() => vi.fn());
@@ -16,6 +19,11 @@ vi.mock("../../api/profile", () => ({ getProfile, applyProfile, saveKitchenDevic
 vi.mock("../../api/workspace", () => ({ ensureWorkspace: vi.fn().mockResolvedValue({ id: "w1" }) }));
 
 import { KitchenPage } from "./KitchenPage";
+import { kitchenScene } from "./equipmentArtwork";
+import { strings } from "../../consts/strings";
+import { i18n } from "../../i18n";
+import { localDateString } from "../../lib/dates";
+import { mealPrioritiesPath } from "../../lib/priorityScope";
 
 describe("KitchenPage", () => {
   beforeEach(() => {
@@ -31,6 +39,14 @@ describe("KitchenPage", () => {
       return { profile: persistedProfile, matchingMeals: 0n, needsReviewMeals: 0n, excludedMeals: 0n };
     });
     saveKitchenDevices.mockImplementation(async (_workspaceId, devices) => { persistedProfile = { ...persistedProfile, kitchenDevices: devices, revision: persistedProfile.revision + 1n }; return persistedProfile; });
+  });
+
+  it("opens the Preferences tab with the meal scope selected from a planner link", async () => {
+    await i18n.changeLanguage("en");
+    renderWithProviders(<KitchenPage />, { route: mealPrioritiesPath({ date: localDateString(), slotName: "family dinner" }) });
+    expect(await screen.findByRole("radio", { name: i18n.t(strings.kitchenPreferences.mealScope) })).toBeChecked();
+    expect(screen.getByRole("tab", { name: "Preferences" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText(/Applies to family dinner on .* only/)).toBeVisible();
   });
 
   it("shows saved equipment and groups recorded inventory evidence by storage", async () => {
@@ -75,6 +91,101 @@ describe("KitchenPage", () => {
     expect(screen.getAllByText("Out").length).toBeGreaterThan(1);
   });
 
+
+  it("reveals stock editing on request and keeps adjustments tied to their saved lot", async () => {
+    const lot = { id: "a1", lotId: "beans-lot", kind: "assertion", itemId: "beans", amount: "2", amountMode: "exact", unit: "cans", storage: "fridge", createdAt: "2026-10-08T14:00:00Z" };
+    listInventoryEvents.mockResolvedValue([lot]);
+    renderWithProviders(<KitchenPage />);
+    const user = userEvent.setup();
+    const add = await screen.findByRole("button", { name: "Add ingredient" });
+    expect(add).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByLabelText("Ingredient")).not.toBeInTheDocument();
+    await user.click(add);
+    expect(screen.getByLabelText("Ingredient")).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(add).toHaveFocus();
+
+    await user.click(screen.getByText("Actions"));
+    const saveStorage = screen.getByRole("button", { name: "Save storage change" });
+    expect(saveStorage).toBeDisabled();
+    await user.selectOptions(screen.getByLabelText("Move beans to storage"), "freezer");
+    expect(saveStorage).toBeEnabled();
+
+    const adjust = screen.getByRole("button", { name: "Adjust amount" });
+    await user.click(adjust);
+    expect(screen.getByLabelText("Amount mode")).toHaveFocus();
+    expect(screen.getByLabelText("Ingredient")).toHaveAttribute("readonly");
+    expect(screen.getByLabelText("Ingredient")).toHaveValue("beans");
+    await user.clear(screen.getByLabelText("Amount"));
+    await user.type(screen.getByLabelText("Amount"), "1");
+    await user.click(screen.getByRole("button", { name: "Save amount update" }));
+    await waitFor(() => expect(recordInventoryEvent).toHaveBeenCalledWith(expect.objectContaining({ itemId: "beans", lotId: "beans-lot", amount: "1", storage: "fridge" })));
+  });
+
+  it("persists disconnected stock locally and requires an online review and explicit confirmation", async () => {
+    localStorage.clear();
+    const connection = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      await i18n.changeLanguage("en");
+      const user = userEvent.setup();
+      const opened = renderWithProviders(<KitchenPage />);
+      await user.click(await screen.findByRole("button", { name: "Add ingredient" }));
+      await user.type(await screen.findByLabelText("Ingredient"), "chickpeas");
+      await user.type(screen.getByLabelText("Amount"), "2");
+      await user.type(screen.getByLabelText("Unit"), "cans");
+      await user.click(screen.getByRole("button", { name: "Save stock draft" }));
+      expect(await screen.findByText(/Saved on this device. Not yet recorded/)).toBeInTheDocument();
+      expect(recordInventoryEvent).not.toHaveBeenCalled();
+      opened.unmount();
+
+      renderWithProviders(<KitchenPage />);
+      const panel = await screen.findByRole("region", { name: "Stock drafts" });
+      expect(within(panel).getByText("chickpeas · 2 cans · pantry")).toBeInTheDocument();
+      expect(within(panel).getByRole("button", { name: "Review draft" })).toBeDisabled();
+      act(() => { connection.mockReturnValue(true); window.dispatchEvent(new Event("online")); });
+      expect(recordInventoryEvent).not.toHaveBeenCalled();
+      await user.click(within(panel).getByRole("button", { name: "Review draft" }));
+      expect(await within(panel).findByText(/There are no existing entries/)).toBeInTheDocument();
+      expect(listInventoryEvents).toHaveBeenLastCalledWith("w1", { fresh: true });
+      expect(recordInventoryEvent).not.toHaveBeenCalled();
+
+      const confirm = within(panel).getByRole("button", { name: "Confirm and record" });
+      fireEvent.click(confirm);
+      fireEvent.click(confirm);
+      expect(await within(panel).findByText("Recorded in this workspace.")).toBeInTheDocument();
+      expect(recordInventoryEvent).toHaveBeenCalledTimes(1);
+      expect(recordInventoryEvent).toHaveBeenCalledWith(expect.objectContaining({ itemId: "chickpeas", amount: "2", unit: "cans", stockDraftBase: { latestEventId: "", matchingEventIds: [] } }));
+    } finally {
+      connection.mockRestore();
+      localStorage.clear();
+    }
+  });
+
+  it("preserves a stock draft if its lot changes after online review", async () => {
+    localStorage.clear();
+    const connection = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      await i18n.changeLanguage("en");
+      const lot = { id: "a1", lotId: "beans-lot", kind: "assertion", itemId: "beans", amount: "2", amountMode: "exact", unit: "cans", storage: "pantry", bestBeforeDate: "", createdAt: "2026-10-08T14:00:00Z" };
+      listInventoryEvents.mockResolvedValue([lot]);
+      const user = userEvent.setup();
+      renderWithProviders(<KitchenPage />);
+      await user.click(await screen.findByText("Actions"));
+      await user.click(screen.getByRole("button", { name: "Mark out" }));
+      const panel = await screen.findByRole("region", { name: "Stock drafts" });
+      act(() => { connection.mockReturnValue(true); window.dispatchEvent(new Event("online")); });
+      await user.click(within(panel).getByRole("button", { name: "Review draft" }));
+      const confirm = await within(panel).findByRole("button", { name: "Confirm and record" });
+      listInventoryEvents.mockResolvedValue([lot, { ...lot, id: "a2", amount: "5", createdAt: "2026-10-09T14:00:00Z" }]);
+      await user.click(confirm);
+      expect(await within(panel).findByRole("alert")).toHaveTextContent("Stock evidence for this ingredient changed");
+      expect(within(panel).getByText("beans · Out · pantry")).toBeInTheDocument();
+      expect(recordInventoryEvent).not.toHaveBeenCalled();
+    } finally {
+      connection.mockRestore();
+      localStorage.clear();
+    }
+  });
   it("keeps inventory unknown when no evidence exists", async () => {
     getProfile.mockResolvedValue(undefined);
     renderWithProviders(<KitchenPage />);
@@ -84,6 +195,7 @@ describe("KitchenPage", () => {
 
   it("records and displays qualitative evidence without turning it into a quantity", async () => {
     renderWithProviders(<KitchenPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Add ingredient" }));
     await userEvent.type(await screen.findByLabelText("Ingredient"), "rice");
     await userEvent.selectOptions(screen.getByLabelText("Amount mode"), "qualitative");
     await userEvent.selectOptions(screen.getByLabelText("Storage"), "freezer");
@@ -95,8 +207,36 @@ describe("KitchenPage", () => {
     expect(screen.getByRole("heading", { name: "Freezer" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Find meals" })).toHaveAttribute("href", expect.stringContaining("ingredients=rice"));
     expect(screen.getByRole("link", { name: "Find meals" })).toHaveAttribute("href", expect.stringContaining("rules=vegan"));
-    expect(screen.getAllByText(/Use soon \(set by you\)/).length).toBeGreaterThan(0);
+    expect(screen.getByText("Use soon · set by you")).toBeVisible();
     expect(screen.queryByText(/Some left g/)).not.toBeInTheDocument();
+  });
+
+  it("saves the scene cooktop through the same profile action as the equipment tiles", async () => {
+    renderWithProviders(<KitchenPage />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Equipment" }));
+    const hotspot = screen.getByRole("button", { name: strings.kitchenScene.action });
+    expect(hotspot).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(hotspot);
+    await waitFor(() => expect(applyProfile).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: "w1", appliances: [] })));
+    expect(screen.getByRole("button", { name: "Select Cooktop" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("retains equipment controls when the scene fails", async () => {
+    renderWithProviders(<KitchenPage />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Equipment" }));
+    fireEvent.error(screen.getByRole("img", { name: strings.kitchenScene.alt }));
+    expect(screen.getByRole("status")).toHaveTextContent(strings.kitchenScene.unavailable);
+    expect(screen.getByRole("button", { name: "Remove Cooktop" })).toBeEnabled();
+    expect(applyProfile).not.toHaveBeenCalled();
+  });
+
+  it("ships the reviewed, bounded Light and Evening scene assets", () => {
+    for (const appearance of [kitchenScene.light, kitchenScene.dark]) {
+      const bytes = readFileSync(resolve("public", appearance.src.slice(1)));
+      expect(bytes.toString("ascii", 8, 12)).toBe("WEBP");
+      expect(bytes.length).toBeLessThan(150 * 1024);
+      expect(createHash("sha256").update(bytes).digest("hex")).toBe(appearance.sha256);
+    }
   });
 
   it("saves an appliance change immediately while preserving the rest of the profile", async () => {
@@ -104,7 +244,7 @@ describe("KitchenPage", () => {
     await userEvent.click(await screen.findByRole("tab", { name: "Equipment" }));
     await userEvent.click(screen.getByRole("button", { name: "Select Oven" }));
     await waitFor(() => expect(applyProfile).toHaveBeenCalledWith({
-      workspaceId: "w1", preset: "vegan", excludedGroups: ["meat"], allergies: ["peanut"], appliances: ["stove", "oven"], cookware: ["saucepan"], tools: ["chef_knife"], costWeight: 0.2, effortWeight: 0.4, varietyWeight: 0.4,
+      workspaceId: "w1", expectedRevision: 1n, preset: "vegan", excludedGroups: ["meat"], allergies: ["peanut"], appliances: ["stove", "oven"], cookware: ["saucepan"], tools: ["chef_knife"], costWeight: 0.2, effortWeight: 0.4, varietyWeight: 0.4,
     }));
     expect(screen.getByRole("button", { name: "Remove Oven" })).toHaveAttribute("aria-pressed", "true");
   });
@@ -183,13 +323,15 @@ describe("KitchenPage", () => {
     expect(screen.getByRole("button", { name: "Select Frying pan" })).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("shows saved preferences without turning missing fields into targets", async () => {
+  it("mounts saved priorities beside household rules with a link to nutrition targets", async () => {
     renderWithProviders(<KitchenPage />);
     await userEvent.click(await screen.findByRole("tab", { name: "Preferences" }));
-    expect(screen.getByRole("heading", { name: "Your preferences" })).toBeInTheDocument();
+    const copy = strings.kitchenPreferences;
+    expect(screen.getByRole("heading", { name: copy.heading })).toBeInTheDocument();
     expect(screen.getAllByText("vegan")).toHaveLength(2);
-    expect(screen.getByText("Cost 0.20 · Effort 0.40 · Variety 0.40")).toBeInTheDocument();
-    expect(screen.getByText(/Nutrition targets, household servings, schedules and shopping preferences are not represented/)).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: copy.lowCost })).toHaveValue("20");
+    expect(screen.getByRole("slider", { name: copy.savingTime })).toHaveValue("40");
+    expect(screen.getByRole("link", { name: copy.nutritionTargets })).toHaveAttribute("href", "/nutrition");
   });
 
   it("keeps keyboard focus and selection aligned across Kitchen and equipment tabs", async () => {
@@ -230,7 +372,7 @@ describe("KitchenPage", () => {
     await userEvent.click(screen.getByRole("tab", { name: "Cookware" }));
     expect(screen.getByRole("button", { name: "Select Frying pan" })).toBeDisabled();
     await userEvent.click(screen.getByRole("tab", { name: "Preferences" }));
-    expect(screen.getByText("No saved profile yet")).toBeInTheDocument();
+    expect(screen.getByText(strings.kitchenPreferences.noProfile)).toBeInTheDocument();
   });
 
   it("labels saved preference fields when the profile records no values", async () => {
@@ -238,10 +380,9 @@ describe("KitchenPage", () => {
     getProfile.mockResolvedValue(profile);
     renderWithProviders(<KitchenPage />);
     await userEvent.click(await screen.findByRole("tab", { name: "Preferences" }));
-    expect(screen.getByText("Not configured")).toBeInTheDocument();
-    expect(screen.getByText("No allergies recorded")).toBeInTheDocument();
-    expect(screen.getByText("No excluded groups recorded")).toBeInTheDocument();
-    expect(screen.getByText("No active rules recorded")).toBeInTheDocument();
+    expect(screen.getByText(strings.kitchenPreferences.notConfigured)).toBeInTheDocument();
+    expect(screen.getByText(strings.kitchenPreferences.noAllergies)).toBeInTheDocument();
+    expect(screen.getByText(strings.kitchenPreferences.noGroups)).toBeInTheDocument();
   });
 
   it("shows one measured batch and falls back to event facts without inferring amounts", async () => {
@@ -251,7 +392,7 @@ describe("KitchenPage", () => {
       { id: "e2", kind: "purchase", recipeId: "", itemId: "", amount: "", unit: "", createdAt: "2026-10-04T12:00:00Z" },
     ]);
     renderWithProviders(<KitchenPage />);
-    await waitFor(() => expect(screen.getByRole("heading", { name: "On hand" })).toBeInTheDocument());
+    await screen.findByRole("heading", { name: "Prepared batches" });
     expect(screen.getByText("1 batch")).toBeInTheDocument();
     expect(screen.getByText("Saved recipe")).toBeInTheDocument();
     expect(screen.queryByText("soup")).not.toBeInTheDocument();

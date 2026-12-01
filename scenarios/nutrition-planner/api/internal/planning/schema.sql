@@ -12,15 +12,26 @@ CREATE TABLE IF NOT EXISTS plan_occurrences (
   slot_name TEXT NOT NULL,
   mode TEXT NOT NULL,
   quantity TEXT NOT NULL,
+  household_quantity TEXT NOT NULL DEFAULT '',
   recipe_id TEXT NOT NULL,
   recipe_revision INTEGER NOT NULL DEFAULT 0,
   recipe_name TEXT NOT NULL,
   reason TEXT NOT NULL,
   locked INTEGER NOT NULL DEFAULT 0,
+  user_selected INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (workspace_id, date, slot_name),
   FOREIGN KEY (workspace_id) REFERENCES plan_state(workspace_id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_plan_occurrences_date ON plan_occurrences(workspace_id, date);
+
+CREATE TABLE IF NOT EXISTS plan_leftover_links (
+  workspace_id TEXT NOT NULL,
+  date TEXT NOT NULL,
+  slot_name TEXT NOT NULL,
+  source_date TEXT NOT NULL,
+  source_slot_name TEXT NOT NULL,
+  PRIMARY KEY (workspace_id, date, slot_name)
+);
 
 CREATE TABLE IF NOT EXISTS plan_apply_receipts (
   workspace_id TEXT NOT NULL,

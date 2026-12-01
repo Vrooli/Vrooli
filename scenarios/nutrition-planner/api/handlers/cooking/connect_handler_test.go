@@ -97,3 +97,72 @@ func TestCookingConnectHandlerPinsWorkspaceRevisionAndRetriesFinish(t *testing.T
 		t.Fatalf("finish=%#v retry=%#v", finished.Msg.Session, retry.Msg.Session)
 	}
 }
+
+func TestCookingTimerRetainsOriginalDurationAcrossExtensionAndReset(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(internal.Schema()); err != nil {
+		t.Fatal(err)
+	}
+	method := recipe.Method{ID: "stove", Steps: []recipe.MethodStep{{ID: "prep"}, {ID: "simmer"}}}
+	pinned := recipe.Recipe{ID: "r1", WorkspaceID: "w1", Revision: 3, Methods: []recipe.Method{method}}
+	h := NewConnectHandler(internal.NewSQLiteRepository(db), testRecipeService{revision: pinned}, testWorkspaceService{}, nil)
+	start := &cookingv1.StartSessionRequest{WorkspaceId: "w1", SessionId: "s1", RecipeId: "r1", RecipeRevision: 3, MethodId: "stove", Scale: "4"}
+	started, err := h.StartSession(ctx, connect.NewRequest(start))
+	if err != nil {
+		t.Fatal(err)
+	}
+	save := func(state *cookingv1.CookingSession, eventID string, timers ...*cookingv1.Timer) (*connect.Response[cookingv1.SessionResponse], error) {
+		t.Helper()
+		return h.SaveSession(ctx, connect.NewRequest(&cookingv1.SaveSessionRequest{
+			WorkspaceId: "w1", SessionId: state.Id, EventId: eventID, ExpectedVersion: state.Version,
+			CurrentStepIndex: 1, CompletedSteps: []string{"prep"}, Timers: timers,
+		}))
+	}
+	first := &cookingv1.Timer{Id: "tofu", StepId: "simmer", DurationSeconds: 300, StartedAt: "2026-10-03T10:00:00Z"}
+	other := &cookingv1.Timer{Id: "rice", StepId: "prep", DurationSeconds: 600, StartedAt: "2026-10-03T10:01:00Z"}
+	created, err := save(started.Msg.Session, "start-timers", first, other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if timer := created.Msg.Session.Timers[0]; timer.OriginalDurationSeconds != 300 {
+		t.Fatalf("starting a timer did not persist the original duration: %v", timer)
+	}
+	first.DurationSeconds = 360 // A legacy client only sends the current duration.
+	extended, err := save(created.Msg.Session, "extend-one", first, other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if timer := extended.Msg.Session.Timers[0]; timer.OriginalDurationSeconds != 300 || timer.DurationSeconds != 360 {
+		t.Fatalf("extending changed the original duration: %v", timer)
+	}
+	first.OriginalDurationSeconds = 360
+	if _, err := save(extended.Msg.Session, "invalid-original", first, other); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("rewriting the original duration returned %v", err)
+	}
+	first.OriginalDurationSeconds, first.DurationSeconds = 300, 300
+	first.StartedAt = "2026-10-03T10:06:00Z"
+	reset, err := save(extended.Msg.Session, "reset-one", first, other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := h.GetSession(ctx, connect.NewRequest(&cookingv1.GetSessionRequest{WorkspaceId: "w1", SessionId: "s1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := reloaded.Msg.Session
+	if got.Version != reset.Msg.Session.Version || got.CurrentStepIndex != 1 || len(got.CompletedSteps) != 1 || got.CompletedSteps[0] != "prep" || len(got.Timers) != 2 {
+		t.Fatalf("reset changed cooking progress: %v", got)
+	}
+	timer, unaffected := got.Timers[0], got.Timers[1]
+	if timer.Id != first.Id || timer.DurationSeconds != 300 || timer.OriginalDurationSeconds != 300 || timer.StartedAt != first.StartedAt || timer.ElapsedSeconds != 0 || timer.PausedAt != "" {
+		t.Fatalf("unexpected reset state: %v", timer)
+	}
+	if unaffected.Id != other.Id || unaffected.StartedAt != other.StartedAt || unaffected.DurationSeconds != 600 || unaffected.OriginalDurationSeconds != 600 {
+		t.Fatalf("reset touched a separate timer: %v", unaffected)
+	}
+}

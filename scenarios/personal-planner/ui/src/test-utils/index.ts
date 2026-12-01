@@ -46,6 +46,7 @@
  */
 import { createElement, type ReactElement, type ReactNode } from "react";
 import { renderWithProviders as renderWithBaseProviders, type ProviderRenderOptions, type ProviderRenderResult } from "@vrooli/api-base/testing";
+import { MemoryRouter } from "react-router-dom";
 import { i18n } from "../i18n";
 import { ThemeProvider } from "../theme/ThemeProvider";
 
@@ -57,8 +58,18 @@ import { ThemeProvider } from "../theme/ThemeProvider";
  * "real locale" assertion fails.
  */
 export function renderWithProviders(ui: ReactElement, options: ProviderRenderOptions = {}): ProviderRenderResult {
-  const extraProviders = options.extraProviders ?? ((children: ReactNode) => createElement(ThemeProvider, null, children));
-  return renderWithBaseProviders(ui, { ...options, i18n, extraProviders });
+  const { withRouter, withoutRouter, routerEntries, initialEntries, initialIndex, route, ...shared } = options;
+  const theme = options.extraProviders ?? ((children: ReactNode) => createElement(ThemeProvider, null, children));
+  const useRouter = withRouter ?? !withoutRouter;
+  // Use the same router installation as the scenario hooks and links.
+  const extraProviders = (children: ReactNode) => useRouter
+    ? createElement(MemoryRouter, {
+      initialEntries: routerEntries ?? initialEntries ?? [route ?? "/"],
+      initialIndex,
+      future: { v7_startTransition: true, v7_relativeSplatPath: true },
+    }, theme(children))
+    : theme(children);
+  return renderWithBaseProviders(ui, { ...shared, withoutRouter: true, i18n, extraProviders });
 }
 export type { ProviderRenderOptions, ProviderRenderResult } from "@vrooli/api-base/testing";
 export { interp } from "./interp";

@@ -14,19 +14,9 @@ Use this document to answer:
 - Where do secrets come from?
 - Which threats are known and how are they mitigated?
 
-**Status: partly built; current operator direction requires authentication to
-be fully removed from Nooch. The source still requires it, so the requested
-behavior is not yet delivered.** The 2026-09-22 audit
-([`REDESIGN_PLAN.md`](REDESIGN_PLAN.md) §3) predates the current
-`.vrooli/service.json` authentication declaration and must not be used as
-evidence that the local runtime has no principal. `api/main.go` installs the
-shared `authn` middleware when lifecycle configuration is provided. The E3
-fixture verifies Nooch's issuer, audience, signature, identity and routed test
-storage in an isolated browser-connected path; this does not prove a live
-account sign-in or every route's authorization. Each mitigation below still
-requires its own passing `AT-*`/`ACT-*`, handler, or schema evidence. The v2.0
-redesign adds media, generation, offline, and calendar surfaces whose rows are
-marked **(redesign)**.
+The adopted access contract is recorded in the
+[operator decision](../../../../.vrooli/work/delivery/nooch-delivery/FEEDBACK.md).
+The Nooch UI, API, and CLI serve workspace data without sign-in.
 
 **The one-paragraph summary.** This scenario holds sensitive personal data:
 what a person eats, dietary rules and allergies, body-related targets,
@@ -60,14 +50,13 @@ bug.
 | Curated scene, editorial, equipment, and ingredient assets (redesign) | low | bundled asset manifest | Public decorative assets; shared artwork never implies shared recipes (R25.3). |
 | Equipment and kitchen inventory (redesign) | medium | kitchen | Reveals the household and what is in the home. |
 | Cooking sessions, step completions, timers (redesign) | low | cooking | Routine timing; still workspace-scoped. |
-| Offline outbox and cached shopping/recipe data (redesign) | **high** | UI outbox / service worker | Personal data at rest in the browser; must be partitioned per account and workspace and cleared on sign-out (R22). |
+| Offline outbox and cached shopping/recipe data (redesign) | **high** | UI outbox / service worker | Personal data can remain on that browser. Read snapshots are keyed by resolved API path and the exact request body, including workspace when applicable (R22). |
 | personal-planner calendar links (redesign) | medium | calendar adapter | External event ids and times; non-authoritative references in exports (R24, R25.2). |
 
 ## Auth And Authorization
 
 **Current operator direction (2026-10-17): Nooch must not require
-authentication.** This supersedes the historical posture below for Nooch
-only. The intended product serves existing Nooch data without login, session,
+authentication.** This applies to Nooch. The intended product serves existing Nooch data without login, session,
 bearer token, authenticator proxy, agent grant, or caller-controlled owner
 identity. Workspace ownership must remain server-derived, and existing
 workspace/data mappings must be preserved rather than merged or replaced by
@@ -75,62 +64,30 @@ an empty anonymous namespace. Anyone who can reach the Nooch URL can access
 the data that the app serves; this is not a multi-user-isolated deployment.
 Authentication for other scenarios and the platform remains unchanged.
 
-The implementation target removes the Nooch `authentication` declaration,
-`api-core/authn` server configuration, handler-level verified-actor
-requirements, and the Cloudflare Access/Tunnel gate for Nooch's registered
-public hostname only. Do not call this complete until the exact public serving
-build works without a sign-in prompt or authentication error. The current
-Cloudflare 403 is a separate edge response and does not prove that the API
-change alone will restore external access.
+The API uses a server-defined local data namespace and retains each workspace
+ID. Requests can select a workspace by ID. Request headers and caller-supplied
+owner identities cannot change the namespace.
 
-Historical posture (superseded):
-
-Nooch declared the `scenario_authenticator` profile with `local_multi_user` as
-its default mode and required human sign-in. The same-origin relying-party
-middleware validates the session before workspace handlers derive ownership;
-**ownership remains a server-side property** (`SYS-03`, `OT-P0-001`). An
-isolated fixture proves the verifier and routed test-storage path, while live
-account sign-in and remaining protected routes still need their own evidence.
-
-**Local authentication profile (decision D-032; current manifest supersedes
-its original premise).** `.vrooli/service.json` declares the
-`scenario_authenticator` profile with `local_multi_user` as its default mode,
-required human sign-in, resource `nutrition-planner`, and audience
-`scenario-authenticator:nutrition-planner`. `api/main.go` installs the shared
-`authn` middleware when the lifecycle provides that configuration. The old
-D-032 statement that no authentication block exists and the proposed
-`hybrid`/`personal_local` configuration are stale; do not apply that proposal.
-The connected relying-party path still requires Nooch-specific evidence for
-signature, issuer, audience, identity/session, and routed storage isolation.
-Never add a handler-level "skip auth in dev" branch or a hard-coded owner
-subject.
-
-- **Derive actor and workspace scope from the authenticated server
-  session.** A client-supplied `workspaceId` or owner ID is a *requested
-  scope, never proof of authorization* (spec §17.5). Never trust a
-  client-supplied owner ID.
 - **Validate ownership of every referenced aggregate**, including nested
   references inside imports and AI proposals: recipes, revisions, files,
   plans, batches, prices, stock events, sources, and jobs. A foreign nested
   reference must deny the whole operation, not silently drop the item.
-- **No cross-workspace reads, writes, or downloads.** This includes
-  background job result URLs, generated PDFs, and export downloads, which
-  are as much an access surface as an API read (`SYS-03`).
+- **Scope each request to its selected workspace.** Background job result URLs,
+  generated PDFs, and exports use the same workspace scope as API reads.
+  A reachable anonymous caller may select another workspace by ID (`SYS-03`).
 - **Authorization belongs at the API/service layer.** The CLI and UI are
   translation layers over the same services and must enforce nothing
   locally; the CLI is equally reachable.
-- **Do not expose another workspace's existence** through detailed
-  authorization errors (spec §17.5 error guidance). Return `UNAUTHORIZED`
-  or `NOT_FOUND` without leaking which.
+- **Use a scoped error for a foreign nested reference.** A recipe or stock ID
+  from a different workspace cannot stand in for a record in the selected workspace.
 - **Restore/import cannot grant authority.** An import or restore into the
   authorized workspace must not import original account membership,
   credentials, entitlements, or access tokens (`SYS-05`, `DOM-07` #11).
 
-**Public/community recipe sharing is deferred** (`OT-P2-004`). Until it is
-deliberately designed, saved recipes and source attachments are private to
-their workspace. A future sharing feature must handle attribution,
-permission, redaction, and copied-versus-linked revisions before any public
-catalog exists. Do not add a public read path as a convenience.
+**Public/community recipe sharing is deferred** (`OT-P2-004`). Saved recipes
+and source attachments use their workspace APIs under the current instance
+access contract. A community catalog has distinct attribution, permission,
+redaction, and revision requirements.
 
 ## Secrets
 
@@ -162,7 +119,7 @@ Rules that hold for every secret:
 
 | Risk | Impact | Mitigation | Status |
 |---|---|---|---|
-| Cross-workspace access via a forged client owner ID | Private diet/health/financial data disclosed or corrupted | Scope is derived server-side from the session; client IDs are requested scope only (`SYS-03`, `ACT-036`) | by-design |
+| Cross-workspace access via a forged client owner ID | Private diet/health/financial data disclosed or corrupted | The local namespace is derived on the server. Workspace IDs select records in that namespace (`SYS-03`, `ACT-036`) | by-design |
 | Foreign reference smuggled in through import or AI proposal | Cross-workspace read/write through a nested reference | Ownership validated on every referenced aggregate, including nested references (`SYS-03`, `ACT-036`) | by-design |
 | Prompt injection via a fetched recipe page or imported document | The page instructs the app/model to change rules, buy, or exfiltrate | Fetched content and document text are untrusted data; scripts/instructions have no authority; model output is a proposal that passes domain validation (`AI-02`, `AI-03`, `ACT-057`) | by-design |
 | SSRF through URL ingestion | Server-side requests to internal/private destinations | Restrict schemes; reject local, private, and link-local targets; validate resolved address and each redirect; bound size, redirects, and time; isolate outbound credentials (`AI-03`, `ACT-057`) | by-design |
@@ -180,7 +137,7 @@ Rules that hold for every secret:
 | Malicious or oversized image upload (redesign) | Decompression bomb, polyglot file, or oversized media exhausts storage or executes in a viewer | Validate MIME by content (not extension), decoded dimensions, byte and decompression limits, and an allowed-format list before storing; re-encode derivatives; strip metadata from shared renditions (R25.3, AT-049) | planned |
 | SVG or rich text carrying script (redesign) | Stored XSS through imported recipes, notes, or SVG media | Render imported rich text as plain text or a safe allowed subset; never inline user SVG — rasterize or sanitize it (R25.3, AT-049) | planned |
 | Private media read from another workspace (redesign) | Photo or generated-image disclosure | Every media and job-result lookup checks workspace authorization; signed URLs are short-lived, never cached indefinitely, and never used as public image identities (R22, R25.3, AT-044) | planned |
-| Offline cache shown to the next person (redesign) | Previous user's meals or list visible after sign-out or account switch | Service-worker and IndexedDB data partitioned by account and workspace; purged on sign-out per policy; an offline account switch shows nothing private (R22, AT-050) | planned |
+| Offline cache shown to the next person (redesign) | Previous user's meals or list visible after sign-out or account switch | The service worker holds static assets. Retained API reads require the original request key. Anyone using the same browser profile can read that profile’s local snapshots (R22, AT-050). | planned |
 | Unbounded generation spend (redesign) | Surprise cost from repeated clicks, retries, or concurrent jobs | Generation Off by default; quote before start; atomic reservation covering the maximum attempt cost; idempotency key; no generation on view, theme toggle, search, hover, or resize (R18, AT-040, AT-041) | planned |
 | More personal data than an image task needs (redesign) | A generation request leaks targets, supplements, or history | Send only the reviewed visual summary, vessel, and appearance; never the target history or supplement schedule (R25.3) | planned |
 | Demo content adopted as real data (redesign) | Invented foods, prices, or targets shown as the user's facts | Demo fixtures load only through the explicit demo seed into a separate demo workspace; the normal app never loads them (R27.1, AT-001) | planned |
@@ -190,7 +147,7 @@ Rules that hold for every secret:
 
 | Gap | Severity | Revisit Trigger |
 |---|---|---|
-| **Some security surfaces remain unverified.** Nooch's isolated fixture qualifies the declared verifier and routed test storage, but does not prove live-account sign-in or every protected route. | high | Complete the approved browser journey and the remaining security-relevant `AT-*`/`ACT-*` cases (`ACT-035`, `ACT-036`, `ACT-057`, `AT-044`, `AT-049`, `AT-050`), plus schema tests for ownership. |
+| **Some security surfaces remain unverified.** The Nooch access decision covers the running anonymous instance. Isolation and nested-reference checks need their own verification. | high | Complete the approved browser journey and the remaining security-relevant `AT-*`/`ACT-*` cases (`ACT-035`, `ACT-036`, `ACT-057`, `AT-044`, `AT-049`, `AT-050`), plus schema tests for ownership. |
 | Workspace-scoped tables carry `workspace_id` without a foreign key to `workspaces`, and most multi-statement writes are not transactional | medium | Versioned migrations add the keys and transactions (D-034, blockers B12–B13). |
 | Media, offline cache, and calendar surfaces do not exist yet, so their controls are unbuilt | high | Each redesign row above becomes "tested" only with its acceptance case. |
 | No at-rest encryption of the SQLite database | medium | Any deployment where the host is not solely the user's own machine, or a shared device. |

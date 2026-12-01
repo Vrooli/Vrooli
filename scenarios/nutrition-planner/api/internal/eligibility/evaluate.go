@@ -21,15 +21,16 @@ func Evaluate(profile Profile, candidate Candidate) Decision {
 		}
 	}
 	for _, allergen := range profile.Allergies {
-		state, ok := candidate.AllergenEvidence[allergen]
-		if !ok || state == Unknown || state == Conflicting || state == Precautionary {
+		switch candidate.AllergenEvidence[allergen] {
+		case DeclaredAbsent:
+		case DeclaredPresent:
+			globalStatus = Ineligible
+			globalReasons = append(globalReasons, Reason{Code: "allergen_present", Rule: allergen, Reference: "recipe.allergens." + allergen, Message: "recipe declares an active allergen"})
+		default:
 			if globalStatus == Eligible {
 				globalStatus = NeedsInformation
 			}
 			globalReasons = append(globalReasons, Reason{Code: "allergen_evidence_unknown", Rule: allergen, Reference: "recipe.allergens." + allergen, Message: "active allergen restriction lacks decisive evidence"})
-		} else if state == DeclaredPresent {
-			globalStatus = Ineligible
-			globalReasons = append(globalReasons, Reason{Code: "allergen_present", Rule: allergen, Reference: "recipe.allergens." + allergen, Message: "recipe declares an active allergen"})
 		}
 	}
 

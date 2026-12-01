@@ -1,0 +1,152 @@
+.meals-capture .capture-assist,
+.meals-capture .capture-ingredients,
+.meals-capture .capture-import,
+.meals-capture .capture-import-applied {
+  grid-column: 1 / -1;
+}
+.capture-review,
+.capture-ingredients {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  margin: 10px 0;
+  padding: 12px;
+}
+.capture-review legend,
+.capture-ingredients legend {
+  color: var(--color-foreground);
+  font-weight: 600;
+  padding: 0 6px;
+}
+.capture-review label {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.meals-capture .capture-review input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-height: auto;
+  flex: none;
+  accent-color: var(--color-primary);
+}
+.capture-ingredient-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(70px, .55fr) minmax(65px, .55fr) minmax(0, 1.5fr) auto;
+  align-items: end;
+  gap: 8px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--color-border);
+}
+.capture-ingredient-row label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.capture-ingredient-row select,
+.capture-ingredients button {
+  min-height: 43px;
+  padding: 7px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface-raised);
+  color: var(--color-foreground);
+}
+.capture-ingredients > button {
+  margin-top: 8px;
+}
+.capture-assist button:disabled,
+.capture-ingredients button:disabled,
+.food-source-capture button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+.food-source-capture p,
+.capture-review p {
+  margin: 8px 0;
+  color: var(--color-muted-foreground);
+}
+.food-source-capture[open] {
+  padding-bottom: 16px;
+}
+.food-source-results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.food-source-results li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border);
+}
+.food-source-results p {
+  margin: 4px 0 0;
+}
+.food-source-review table {
+  width: 100%;
+  margin: 12px 0;
+  border-collapse: collapse;
+}
+.food-source-review caption,
+.food-source-review td,
+.food-source-review th {
+  padding: 7px;
+  text-align: left;
+}
+.food-source-review tr {
+  border-top: 1px solid var(--color-border);
+}
+.food-source-review a {
+  text-decoration: underline;
+}
+@media (max-width: 760px) {
+  .capture-ingredient-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .capture-ingredient-row label:first-child,
+  .capture-ingredient-row label:last-of-type {
+    grid-column: 1 / -1;
+  }
+}
+
+.capture-import {
+  margin-block: .75rem;
+  padding: .8rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: .75rem;
+}
+.capture-import summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.capture-import-result {
+  display: grid;
+  gap: .55rem;
+  margin-block-start: .8rem;
+}
+.capture-import-source {
+  overflow-wrap: anywhere;
+}
+.capture-import-photo {
+  max-inline-size: 100%;
+  max-block-size: 12rem;
+  object-fit: contain;
+  justify-self: start;
+  border-radius: .5rem;
+}
+.capture-import-result pre {
+  max-block-size: 12rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.capture-import-result ol {
+  list-style: decimal;
+  margin-inline-start: 1.5rem;
+}

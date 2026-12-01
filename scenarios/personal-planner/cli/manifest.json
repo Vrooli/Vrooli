@@ -770,6 +770,7 @@
   },
   "exceptions": [],
   "omitted": [
+    { "service": "CalendarService", "method": "SetEventCanceled", "reason": "Calendar cancellation is exposed through the linked meal editor with explicit owner confirmation." },
     { "service": "CalendarService", "method": "ListTodayAllocations", "reason": "The first calendar vertical slice is UI/API-owned; CLI placement is intentionally deferred until the date and overlap UX is finalized." },
     { "service": "CalendarService", "method": "CreateAllocation", "reason": "The first calendar vertical slice is UI/API-owned; CLI placement is intentionally deferred until the date and overlap UX is finalized." },
     { "service": "CalendarService", "method": "ListAllocations", "reason": "The calendar range projection is UI/API-owned while Day, Week, and Agenda view semantics stabilize; CLI range selection is intentionally deferred." }

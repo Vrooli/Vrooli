@@ -8,10 +8,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
 const eventColumns = `id,title,subject,notes,availability,timezone,all_day,start_date,end_date_exclusive,start_at,end_at,provider,provider_calendar_id,provider_event_id,occurrence_id,revision,created_at,updated_at`
+
+const eventCancellation = `EXISTS(SELECT 1 FROM calendar_event_cancellations x WHERE x.event_id=e.id)`
+const eventSelectColumns = eventColumns + "," + eventCancellation
 
 type eventScanner interface{ Scan(...any) error }
 
@@ -20,7 +24,7 @@ func (r *sqliteRepository) ListEvents(ctx context.Context, start, end string) ([
 	if owner == "" {
 		return []Event{}, nil
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT `+eventColumns+` FROM calendar_events e JOIN calendar_event_owners o ON o.event_id=e.id WHERE o.owner_subject=? AND e.range_start<=? AND e.range_end>? ORDER BY e.range_start,e.id`, owner, end, start)
+	rows, err := r.db.QueryContext(ctx, `SELECT `+eventSelectColumns+` FROM calendar_events e JOIN calendar_event_owners o ON o.event_id=e.id WHERE o.owner_subject=? AND e.range_start<=? AND e.range_end>? AND NOT `+eventCancellation+` ORDER BY e.range_start,e.id`, owner, end, start)
 	if err != nil {
 		return nil, fmt.Errorf("list calendar events: %w", err)
 	}
@@ -41,7 +45,7 @@ func (r *sqliteRepository) GetEvent(ctx context.Context, id string) (Event, erro
 	if owner == "" {
 		return Event{}, ErrEventNotFound{ID: id}
 	}
-	e, err := scanEvent(r.db.QueryRowContext(ctx, `SELECT `+eventColumns+` FROM calendar_events e JOIN calendar_event_owners o ON o.event_id=e.id WHERE e.id=? AND o.owner_subject=?`, id, owner))
+	e, err := scanEvent(r.db.QueryRowContext(ctx, `SELECT `+eventSelectColumns+` FROM calendar_events e JOIN calendar_event_owners o ON o.event_id=e.id WHERE e.id=? AND o.owner_subject=?`, id, owner))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Event{}, ErrEventNotFound{ID: id}
 	}
@@ -54,10 +58,10 @@ func (r *sqliteRepository) GetEvent(ctx context.Context, id string) (Event, erro
 func (r *sqliteRepository) GetEventByIdempotencyKey(ctx context.Context, key string) (Event, error) {
 	owner := eventOwnerSubject(ctx)
 	if owner == "" {
-		return Event{}, ErrEventNotFound{ID: "idempotency key " + key}
+		return Event{}, ErrEventOwnerRequired{}
 	}
 	var id string
-	err := r.db.QueryRowContext(ctx, `SELECT c.event_id FROM calendar_event_commands c JOIN calendar_event_owners o ON o.event_id=c.event_id WHERE c.idempotency_key=? AND o.owner_subject=?`, key, owner).Scan(&id)
+	err := r.db.QueryRowContext(ctx, `SELECT c.event_id FROM calendar_event_commands c JOIN calendar_event_owners o ON o.event_id=c.event_id WHERE c.idempotency_key=? AND o.owner_subject=?`, ownerCommandKey(owner, key), owner).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Event{}, ErrEventNotFound{ID: "idempotency key " + key}
 	}
@@ -72,6 +76,7 @@ func (r *sqliteRepository) CreateEvent(ctx context.Context, in CreateEventInput)
 	if owner == "" {
 		return Event{}, ErrEventOwnerRequired{}
 	}
+	in.IdempotencyKey = ownerCommandKey(owner, in.IdempotencyKey)
 	if err := validateEvent(in.Event); err != nil {
 		return Event{}, err
 	}
@@ -101,7 +106,7 @@ func (r *sqliteRepository) CreateEvent(ctx context.Context, in CreateEventInput)
 		if priorFingerprint != fingerprint {
 			return fail(ErrEventIdempotencyConflict{Key: in.IdempotencyKey})
 		}
-		prior, loadErr := scanEvent(tx.QueryRowContext(ctx, `SELECT `+eventColumns+` FROM calendar_events WHERE id=?`, priorID))
+		prior, loadErr := scanEvent(tx.QueryRowContext(ctx, `SELECT `+eventSelectColumns+` FROM calendar_events e WHERE e.id=?`, priorID))
 		if loadErr != nil {
 			return fail(fmt.Errorf("read idempotent calendar event: %w", loadErr))
 		}
@@ -114,6 +119,7 @@ func (r *sqliteRepository) CreateEvent(ctx context.Context, in CreateEventInput)
 		return fail(fmt.Errorf("read event idempotency key: %w", err))
 	}
 	e := in.Event
+	e.Canceled = false
 	if e.ProviderEventID != "" {
 		var existingID string
 		var existingOwner string
@@ -122,7 +128,7 @@ func (r *sqliteRepository) CreateEvent(ctx context.Context, in CreateEventInput)
 			if existingOwner != owner {
 				return fail(ErrEventIdentityConflict{Provider: e.Provider, CalendarID: e.ProviderCalendarID, EventID: e.ProviderEventID, OccurrenceID: e.OccurrenceID})
 			}
-			existing, readErr := scanEvent(tx.QueryRowContext(ctx, `SELECT `+eventColumns+` FROM calendar_events WHERE id=?`, existingID))
+			existing, readErr := scanEvent(tx.QueryRowContext(ctx, `SELECT `+eventSelectColumns+` FROM calendar_events e WHERE e.id=?`, existingID))
 			if readErr != nil {
 				return fail(fmt.Errorf("read existing provider event identity: %w", readErr))
 			}
@@ -188,7 +194,7 @@ func (r *sqliteRepository) UpdateEvent(ctx context.Context, in UpdateEventInput)
 		return Event{}, fmt.Errorf("begin update event: %w", err)
 	}
 	fail := func(cause error) (Event, error) { _ = tx.Rollback(); return Event{}, cause }
-	current, err := scanEvent(tx.QueryRowContext(ctx, `SELECT `+eventColumns+` FROM calendar_events e JOIN calendar_event_owners o ON o.event_id=e.id WHERE e.id=? AND o.owner_subject=?`, in.ID, owner))
+	current, err := scanEvent(tx.QueryRowContext(ctx, `SELECT `+eventSelectColumns+` FROM calendar_events e JOIN calendar_event_owners o ON o.event_id=e.id WHERE e.id=? AND o.owner_subject=?`, in.ID, owner))
 	if errors.Is(err, sql.ErrNoRows) {
 		return fail(ErrEventNotFound{ID: in.ID})
 	}
@@ -200,6 +206,7 @@ func (r *sqliteRepository) UpdateEvent(ctx context.Context, in UpdateEventInput)
 	}
 	e := in.Event
 	e.ID, e.Revision, e.CreatedAt = current.ID, current.Revision+1, current.CreatedAt
+	e.Canceled = current.Canceled
 	// Provider identity is immutable: edits change event content, not which
 	// upstream occurrence this durable local row represents.
 	e.Provider, e.ProviderCalendarID, e.ProviderEventID, e.OccurrenceID = current.Provider, current.ProviderCalendarID, current.ProviderEventID, current.OccurrenceID
@@ -218,7 +225,7 @@ func (r *sqliteRepository) UpdateEvent(ctx context.Context, in UpdateEventInput)
 		return fail(fmt.Errorf("inspect calendar event update: %w", err))
 	}
 	if changed != 1 {
-		latest, readErr := scanEvent(tx.QueryRowContext(ctx, `SELECT `+eventColumns+` FROM calendar_events e JOIN calendar_event_owners o ON o.event_id=e.id WHERE e.id=? AND o.owner_subject=?`, in.ID, owner))
+		latest, readErr := scanEvent(tx.QueryRowContext(ctx, `SELECT `+eventSelectColumns+` FROM calendar_events e JOIN calendar_event_owners o ON o.event_id=e.id WHERE e.id=? AND o.owner_subject=?`, in.ID, owner))
 		if errors.Is(readErr, sql.ErrNoRows) {
 			return fail(ErrEventNotFound{ID: in.ID})
 		}
@@ -233,8 +240,56 @@ func (r *sqliteRepository) UpdateEvent(ctx context.Context, in UpdateEventInput)
 	return e, nil
 }
 
+func (r *sqliteRepository) SetEventCanceled(ctx context.Context, id string, expectedRevision int64, canceled bool) (Event, error) {
+	owner := eventOwnerSubject(ctx)
+	if owner == "" {
+		return Event{}, ErrEventOwnerRequired{}
+	}
+	beginner, ok := r.db.(interface {
+		BeginTx(context.Context, *sql.TxOptions) (*sql.Tx, error)
+	})
+	if !ok {
+		return Event{}, fmt.Errorf("calendar storage does not support transactional cancellation")
+	}
+	tx, err := beginner.BeginTx(ctx, nil)
+	if err != nil {
+		return Event{}, err
+	}
+	defer tx.Rollback()
+
+	current, err := scanEvent(tx.QueryRowContext(ctx, `SELECT `+eventSelectColumns+` FROM calendar_events e JOIN calendar_event_owners o ON o.event_id=e.id WHERE e.id=? AND o.owner_subject=?`, id, owner))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Event{}, ErrEventNotFound{ID: id}
+	}
+	if err != nil {
+		return Event{}, err
+	}
+	if current.Revision != expectedRevision {
+		return Event{}, ErrEventRevisionConflict{Expected: expectedRevision, Current: current.Revision}
+	}
+	if current.Canceled == canceled {
+		return current, nil
+	}
+	command := `DELETE FROM calendar_event_cancellations WHERE event_id=?`
+	if canceled {
+		command = `INSERT INTO calendar_event_cancellations(event_id) VALUES(?)`
+	}
+	if _, err := tx.ExecContext(ctx, command, id); err != nil {
+		return Event{}, err
+	}
+	now := r.clock.Now().UTC()
+	if _, err := tx.ExecContext(ctx, `UPDATE calendar_events SET revision=revision+1,updated_at=? WHERE id=?`, now.Format(time.RFC3339Nano), id); err != nil {
+		return Event{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Event{}, err
+	}
+	current.Canceled, current.Revision, current.UpdatedAt = canceled, current.Revision+1, now
+	return current, nil
+}
+
 func eventFingerprint(e Event) (string, error) {
-	e.ID, e.Revision = "", 0
+	e.ID, e.Revision, e.Canceled = "", 0, false
 	e.CreatedAt, e.UpdatedAt = time.Time{}, time.Time{}
 	encoded, err := json.Marshal(e)
 	if err != nil {
@@ -265,15 +320,15 @@ func eventRange(e Event) (string, string, error) {
 
 func scanEvent(row eventScanner) (Event, error) {
 	var e Event
-	var allDay int
+	var allDay, canceled int
 	var created, updated string
 	err := row.Scan(&e.ID, &e.Title, &e.Subject, &e.Notes, &e.Availability, &e.Timezone, &allDay,
 		&e.StartDate, &e.EndDateExclusive, &e.StartAt, &e.EndAt, &e.Provider, &e.ProviderCalendarID,
-		&e.ProviderEventID, &e.OccurrenceID, &e.Revision, &created, &updated)
+		&e.ProviderEventID, &e.OccurrenceID, &e.Revision, &created, &updated, &canceled)
 	if err != nil {
 		return Event{}, err
 	}
-	e.AllDay = allDay != 0
+	e.AllDay, e.Canceled = allDay != 0, canceled != 0
 	e.CreatedAt, err = time.Parse(time.RFC3339Nano, created)
 	if err != nil {
 		return Event{}, fmt.Errorf("parse event creation time: %w", err)
@@ -283,4 +338,15 @@ func scanEvent(row eventScanner) (Event, error) {
 		return Event{}, fmt.Errorf("parse event update time: %w", err)
 	}
 	return e, nil
+}
+
+// A source task can be scheduled from more than one verified calendar
+// account. Existing native calendar command keys retain their on-disk form.
+func ownerCommandKey(owner, key string) string {
+	if !strings.HasPrefix(key, "nooch.") && !strings.HasPrefix(key, "nooch-owner.") {
+		return key
+	}
+	encoded, _ := json.Marshal([2]string{owner, key})
+	sum := sha256.Sum256(encoded)
+	return "nooch-owner." + hex.EncodeToString(sum[:])
 }

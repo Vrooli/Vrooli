@@ -32,3 +32,24 @@ func contains(value, want string) bool {
 	}
 	return false
 }
+
+func TestSplitAllocationsResolveBranchesWithoutDuplicatingTheIngredient(t *testing.T) {
+	item := Recipe{CanonicalYield: "3", Ingredients: []Ingredient{{ID: "oil", Name: "Olive oil", Amount: "30", Unit: "g"}}}
+	method := Method{Steps: []MethodStep{
+		{ID: "base", Title: "Build the base", Outputs: []string{"vegetable-base"}, Allocations: []IngredientAllocation{{IngredientID: "oil", Amount: "20"}}},
+		{ID: "garnish", Outputs: []string{"herb-garnish"}},
+		{ID: "combine", Inputs: []string{"vegetable-base", "herb-garnish", "oil"}, Allocations: []IngredientAllocation{{IngredientID: "oil", Amount: "10"}}},
+	}}
+	if err := validateRecipeMethods([]Method{method}, item.Ingredients); err != nil {
+		t.Fatal(err)
+	}
+	steps := ProjectMethod(item, method, "2")
+	if steps[0].Inputs[0].Amount != "13.333333" || !steps[0].Inputs[0].Split ||
+		steps[2].Stage != 1 || len(steps[2].Prerequisites) != 2 || steps[2].Inputs[0].Producer != 1 || steps[2].Inputs[2].Amount != "6.666666" {
+		t.Fatalf("incorrect branch and split projection: %#v", steps)
+	}
+	method.Steps[2].Allocations[0].Amount = "11"
+	if err := validateRecipeMethods([]Method{method}, item.Ingredients); err == nil || !contains(err.Error(), "exceeds") {
+		t.Fatalf("overallocated amount rejected incorrectly: %v", err)
+	}
+}

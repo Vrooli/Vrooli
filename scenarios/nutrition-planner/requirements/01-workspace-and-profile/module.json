@@ -1,6 +1,6 @@
 {
   "_metadata": {
-    "description": "Durable private workspace, on-boarding draft, dietary rules, kitchen capabilities, and priority weights.",
+    "description": "Durable local workspaces, onboarding drafts, dietary rules, kitchen capabilities, and priority weights.",
     "module": "workspace-and-profile",
     "prd_ref": "PRD.md",
     "priority": "P0",
@@ -10,16 +10,15 @@
   "requirements": [
     {
       "id": "WS-001",
-      "title": "User-owned records belong to a server-authorized workspace",
+      "title": "Records stay scoped to server-managed workspaces",
       "status": "planned",
       "prd_ref": "OT-P0-001",
       "category": "security",
       "criticality": "P0",
-      "description": "The scenario shall scope every user-owned aggregate to a server-authorized private workspace, deriving the actor and accessible scope from the authenticated session rather than any client-supplied owner identifier, and the local personal runtime shall resolve that principal through the platform authentication profile instead of rejecting every request or bypassing authorization in handlers.",
+      "description": "The scenario shall serve Nooch without sign-in or caller-supplied ownership. Every aggregate shall remain scoped to its stored workspace, including nested references, even though anyone who reaches the instance can access each served workspace.",
       "tags": [
         "workspace",
-        "isolation",
-        "authorization",
+        "data-integrity",
         "local-runtime"
       ],
       "validation": [
@@ -27,19 +26,19 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: domain store rejects an aggregate created without a workspace; a workspace-scoped query never returns another workspace's rows. Cross-workspace reads, writes, downloads, and nested foreign references are denied (ACT-036)."
+          "notes": "A query for one workspace returns only its records. Reject a nested reference to an aggregate in a different workspace."
         },
         {
           "type": "test",
           "phase": "integration",
           "status": "planned",
-          "notes": "Planned: a generated API client cannot read or mutate a foreign workspace even when it supplies that owner ID."
+          "notes": "Verify that an owner field or owner header cannot switch the server-managed data namespace."
         },
         {
           "type": "test",
           "phase": "integration",
           "status": "planned",
-          "notes": "Planned: in the running scenario the CLI and UI list and create a workspace without an unauthenticated error, because the declared authentication profile supplies a local principal (blocker B1, docs/internal/REDESIGN_PLAN.md §3.2); AT-044 denies another workspace's private media."
+          "notes": "Verify a fresh browser, CLI, and a direct request to the registered serving endpoint can read the existing workspace without a sign-in, bearer token, or forwarded identity."
         }
       ]
     },
@@ -50,7 +49,7 @@
       "prd_ref": "OT-P0-001",
       "category": "storage",
       "criticality": "P0",
-      "description": "When a saved edit is committed, the scenario shall persist it durably so that a refresh, a new session, or another authorized device reloads the same records rather than resetting to demo seed data.",
+      "description": "When a saved edit is committed, the scenario shall persist it durably across refresh and new sessions.",
       "tags": [
         "persistence",
         "durability",
@@ -72,7 +71,7 @@
       "prd_ref": "OT-P0-001",
       "category": "policy",
       "criticality": "P0",
-      "description": "The scenario shall keep development fixtures and anonymous exploration deliberately isolated from authenticated accounts, so sample food content can never be presented or persisted as the user's own records.",
+      "description": "The scenario shall keep demo records in a separate workspace selected explicitly. Sample catalog entries remain identifiable as samples and never count as recorded meals or personal history.",
       "tags": [
         "fixtures",
         "honesty",
@@ -83,7 +82,7 @@
           "type": "test",
           "phase": "integration",
           "status": "planned",
-          "notes": "Planned: a fresh real account starts with an intentional empty state, not a demo profile (ACT-001); loading or error states never render sample numbers as saved facts (ACT-022)."
+          "notes": "A fresh ordinary workspace has no sample plan, intake or profile. Loading and error states never display sample numbers as saved facts."
         }
       ]
     },

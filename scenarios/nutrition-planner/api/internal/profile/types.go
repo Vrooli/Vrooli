@@ -2,8 +2,12 @@ package profile
 
 import (
 	"context"
+	"errors"
 	"fmt"
 )
+
+var ErrStaleRevision = errors.New("profile changed; reload it before saving")
+var ErrInvalidTemporaryPriorities = errors.New("invalid temporary priorities")
 
 type (
 	Profile struct {
@@ -13,7 +17,9 @@ type (
 		ActiveRules, ExcludedGroups, Allergies, Appliances, Cookware, Tools []string
 		KitchenDevices                                                      []KitchenDevice
 		CostWeight, EffortWeight, VarietyWeight                             float64
+		TemporaryPriorities                                                 *TemporaryPriorities
 		DraftJSON                                                           string
+		HouseholdServings                                                   int32
 	}
 	KitchenDevice struct {
 		ID, Type, Capacity string
@@ -22,6 +28,9 @@ type (
 	}
 	ApplyInput struct {
 		WorkspaceID, Preset                                    string
+		ExpectedRevision                                       *int64
+		HouseholdServings                                      *int32
+		CompleteSetup                                          bool
 		ExcludedGroups, Allergies, Appliances, Cookware, Tools []string
 		KitchenDevices                                         []KitchenDevice
 		CostWeight, EffortWeight, VarietyWeight                float64
@@ -30,6 +39,7 @@ type (
 		Get(context.Context, string) (Profile, error)
 		SaveDraft(context.Context, string, string) (Profile, error)
 		Apply(context.Context, ApplyInput) (Profile, error)
+		SetTemporaryPriorities(context.Context, string, int64, *TemporaryPriorities) (Profile, error)
 	}
 	ErrNotFound struct{ WorkspaceID string }
 )

@@ -75,3 +75,19 @@ func TestCalculateDoesNotRenderUnknownPriceAsZero(t *testing.T) {
 		t.Fatalf("unknown price was rendered as known: %#v", result)
 	}
 }
+
+func TestCalculateStockShortageWithoutPriceOffer(t *testing.T) {
+	requirement := Requirement{ItemID: "tofu", Amount: decimalx.KnownInt(800), Unit: "g"}
+	for _, example := range []struct {
+		stock   int64
+		missing string
+	}{{100, "700"}, {800, "0"}, {900, "0"}} {
+		result, err := Calculate(requirement, Stock{Amount: decimalx.KnownInt(example.stock), Unit: "g"}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if result.Missing.String() != example.missing || !result.CheckoutMinorCost.IsUnknown() {
+			t.Fatalf("stock %d: expected shortage %s with unknown checkout cost, got %+v", example.stock, example.missing, result)
+		}
+	}
+}

@@ -1,16 +1,53 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import type { Recipe } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { currentPageFragment } from "../../lib/currentPageFragment";
+import { create } from "@bufbuild/protobuf";
+import { RecipeIngredientSchema, RecipeMethodSchema, type Recipe } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { strings } from "../../consts/strings";
+import { useTranslation } from "../../i18n";
 import { createRecipe, listRecipes, updateRecipe } from "../../api/recipes";
 import { ensureWorkspace } from "../../api/workspace";
 import { exportRecipePDF } from "../../api/portability";
 import { reviewRoutine, type RoutineCaptureReview } from "./routineCapture";
+import { getCaptureCapabilities } from "../../api/capture";
+import { listCatalogRevisions, type CatalogRevision } from "../../api/catalog";
+import { AssistedCapture } from "./AssistedCapture";
+import { FoodSourceCapture } from "./FoodSourceCapture";
+import { IngredientEditor } from "./IngredientEditor";
+import { SourceImport, type SelectedImport } from "./SourceImport";
+import { forgetMealImport } from "./sourceImportState";
+import { MealMediaFrame } from "../media/mealMedia";
+import "./capture.css";
+
+const mealFilters = [["all", "All meals"], ["drafts", "Drafts"], ["archived", "Archived"]] as const;
 
 function recipeStatus(recipe: Recipe) {
   return recipe.status ? recipe.status.replace(/_/g, " ") : "Draft";
 }
 
+function ingredientFromSource(line: string) {
+  const match = /^(\d+(?:\.\d+)?)\s*(kg|g|mg|ml|l|tsp|tbsp|cups?|oz|lbs?)\s+(.+)$/i.exec(line);
+  const id = crypto.randomUUID();
+  const amount = match?.[1];
+  const unit = match?.[2]?.toLowerCase();
+  const name = match?.[3];
+  return create(RecipeIngredientSchema, amount && unit && name ? {
+    id, name, amount, unit: unit === "ml" ? "mL" : unit === "l" ? "L" : unit,
+  } : { id, name: line });
+}
+
 export function MealsPage() {
+  const { t } = useTranslation();
+  const { hash } = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const query = searchParams.get("q") ?? "";
+  const requestedFilter = searchParams.get("status");
+  const statusFilter = mealFilters.find(([value]) => value === requestedFilter)?.[0] ?? "all";
+  const recipeParams = new URLSearchParams();
+  const requestedWorkspace = searchParams.get("workspace");
+  if (requestedWorkspace) recipeParams.set("workspace", requestedWorkspace);
+  if (searchParams.size) recipeParams.set("return", `/meals?${searchParams}`);
+  const recipeContext = recipeParams.size ? `?${recipeParams}` : "";
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [name, setName] = useState("");
   const [notes, setNotes] = useState("");
@@ -20,12 +57,42 @@ export function MealsPage() {
   const [workspaceId, setWorkspaceId] = useState("");
   const [editingRecipe, setEditingRecipe] = useState<Recipe | undefined>();
   const [exportingId, setExportingId] = useState("");
-  const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
   const [routineText, setRoutineText] = useState("");
   const [routineReview, setRoutineReview] = useState<RoutineCaptureReview>();
   const [routineSaving, setRoutineSaving] = useState(false);
   const [routineSaved, setRoutineSaved] = useState<Recipe[]>([]);
+  const [ingredients, setIngredients] = useState<Recipe["ingredients"]>([]);
+  const [canonicalYield, setCanonicalYield] = useState("");
+  const [catalog, setCatalog] = useState<CatalogRevision[]>([]);
+  const [capabilities, setCapabilities] = useState({ assistance: false, nutrition: false });
+  const [assistedSource, setAssistedSource] = useState("");
+  const [importedSource, setImportedSource] = useState<SelectedImport>();
+  const [captureVersion, setCaptureVersion] = useState(0);
+  const draftSaveKey = useRef<string>();
+
+  useEffect(() => {
+    if (hash === "#meal-name" && state === "ready") document.getElementById("meal-name")?.focus();
+  }, [hash, state]);
+
+  function updateCollectionParameter(key: "q" | "status", value: string) {
+    // Keep the controlled search input in step with keystrokes in the data router.
+    setSearchParams((current) => {
+      const updated = new URLSearchParams(current);
+      if (value) updated.set(key, value);
+      else updated.delete(key);
+      return updated;
+    }, { replace: true, flushSync: true });
+  }
+
+  const requiredIngredients = useMemo(() => new Set(
+    editingRecipe?.methods.flatMap((method) => method.steps.flatMap((step) =>
+      [...step.inputs, ...(step.allocations ?? []).map((allocation) => allocation.ingredientId)],
+    )) ?? [],
+  ), [editingRecipe]);
+
+  useEffect(() => {
+    draftSaveKey.current = undefined;
+  }, [name, notes, sourceUrl, ingredients, canonicalYield, editingRecipe, assistedSource, importedSource]);
 
   const filteredRecipes = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
@@ -50,17 +117,109 @@ export function MealsPage() {
     return () => { mounted = false; };
   }, []);
 
+  useEffect(() => {
+    if (!workspaceId) return;
+    const request = new AbortController();
+    void getCaptureCapabilities(workspaceId, request.signal).then((status) => {
+      if (!request.signal.aborted) setCapabilities({
+        assistance: status.assistance?.state === "configured",
+        nutrition: status.nutrition?.state === "configured",
+      });
+    }).catch(() => {});
+    void listCatalogRevisions(workspaceId).then((items) => {
+      if (!request.signal.aborted) setCatalog((current) => [
+        ...current,
+        ...items.filter((item) => !current.some((food) => food.id === item.id && food.revision === item.revision)),
+      ]);
+    }).catch(() => {});
+    return () => request.abort();
+  }, [workspaceId]);
+
+  function clearDraft() {
+    setEditingRecipe(undefined);
+    setName("");
+    setNotes("");
+    setSourceUrl("");
+    setCanonicalYield("");
+    setIngredients([]);
+    setAssistedSource("");
+    setImportedSource(undefined);
+  }
+
+  function applyProposal(title: string, lines: string[]) {
+    addProposedIngredients(title, lines);
+    setAssistedSource(notes);
+  }
+
+  function addProposedIngredients(title: string, lines: string[]) {
+    if (title) setName(title);
+    setIngredients((current) => {
+      const added = lines.map(ingredientFromSource).filter((candidate) => !current.some((ingredient) =>
+        ingredient.name === candidate.name && ingredient.amount === candidate.amount && ingredient.unit === candidate.unit,
+      ));
+      return [...current, ...added];
+    });
+  }
+
+  function applyImport(selection: SelectedImport) {
+    addProposedIngredients(selection.title, selection.ingredients);
+    if (selection.source.sourceKind === "url" && !sourceUrl.trim()) setSourceUrl(selection.source.sourceName);
+    setImportedSource(selection);
+  }
+
+  function openEditor(recipe: Recipe) {
+    setEditingRecipe(recipe);
+    setName(recipe.name);
+    setNotes(recipe.notes || "");
+    setSourceUrl(recipe.sourceUrl || "");
+    setCanonicalYield(recipe.canonicalYield || "");
+    setIngredients(recipe.ingredients);
+    setAssistedSource("");
+    setImportedSource(undefined);
+    setState("ready");
+    setError("");
+    document.getElementById("meal-name")?.focus();
+  }
+
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (!name.trim()) { setError("Give this meal a name before saving."); setState("error"); return; }
+    const title = name.trim() || (/^https?:\/\//i.test(sourceUrl.trim()) ? t(strings.capture.sourceImport.untitledRecipe) : "");
+    if (!title) { setError("Give this meal a name before saving."); setState("error"); return; }
     setState("saving"); setError("");
     if (!workspaceId) { setError("Your workspace is still loading. Try again in a moment."); setState("error"); return; }
     try {
+      const item = {
+        workspaceId, name: title, notes, sourceUrl: sourceUrl.trim(), canonicalYield: canonicalYield.trim(),
+        ingredients: ingredients.map((ingredient) => ({
+          ...ingredient, name: ingredient.name.trim(), amount: ingredient.amount.trim(), unit: ingredient.unit.trim(),
+        })),
+      };
+      draftSaveKey.current ??= crypto.randomUUID();
       const recipe = editingRecipe
-        ? await updateRecipe({ workspaceId, id: editingRecipe.id, expectedRevision: editingRecipe.revision, name: name.trim(), notes, sourceUrl, originalText: editingRecipe.originalText, sourceType: editingRecipe.sourceType, methods: editingRecipe.methods, groups: editingRecipe.groups, requiredAppliances: editingRecipe.requiredAppliances, allergenEvidence: editingRecipe.allergenEvidence, canonicalYield: editingRecipe.canonicalYield, servingUnit: editingRecipe.servingUnit, ingredients: editingRecipe.ingredients })
-        : await createRecipe({ workspaceId, name: name.trim(), notes, sourceUrl, originalText: notes, sourceType: sourceUrl ? "url" : "manual" });
+        ? await updateRecipe({
+          ...item, id: editingRecipe.id, expectedRevision: editingRecipe.revision,
+          originalText: editingRecipe.originalText, sourceType: editingRecipe.sourceType,
+          methods: editingRecipe.methods, groups: editingRecipe.groups, requiredAppliances: editingRecipe.requiredAppliances,
+          allergenEvidence: editingRecipe.allergenEvidence, servingUnit: editingRecipe.servingUnit,
+        })
+        : await createRecipe({
+          ...item,
+          originalText: importedSource?.source.originalText || assistedSource || notes,
+          sourceType: importedSource?.source.sourceKind || (assistedSource ? "local_assisted" : sourceUrl ? "url" : "manual"),
+          ...(importedSource?.instructions.length ? { methods: [create(RecipeMethodSchema, {
+            id: "imported-method", name: t(strings.capture.sourceImport.importedMethod),
+            steps: importedSource.instructions.map((instruction, index) => ({
+              id: `imported-step-${index + 1}`, instruction,
+              dependsOn: index === 0 ? [] : [`imported-step-${index}`],
+            })),
+          })] } : {}),
+          idempotencyKey: draftSaveKey.current,
+        });
       setRecipes((current) => editingRecipe ? current.map((item) => item.id === recipe.id ? recipe : item) : [recipe, ...current]);
-      setEditingRecipe(undefined); setName(""); setNotes(""); setSourceUrl(""); setState("saved");
+      if (importedSource) forgetMealImport(workspaceId);
+      setCaptureVersion((current) => current + 1);
+      clearDraft();
+      setState("saved");
     } catch (err: unknown) { setError(err instanceof Error ? err.message : "The meal was not saved. Your draft is still here."); setState("error"); }
   }
 
@@ -102,7 +261,7 @@ export function MealsPage() {
   return <section aria-labelledby="meals-heading" className="meals-page">
     <header className="meals-heading">
       <div><p>Your collection, ready for the week</p><h1 id="meals-heading">Your meals</h1><span>Keep the recipes and rough notes you want close.</span></div>
-      <div className="flex flex-wrap gap-2"><Link to="/meals/explore" className="min-h-11 rounded border border-emerald-800 px-4 py-2 text-emerald-900">Explore meals</Link><a href="#meal-name">Add a meal <span aria-hidden="true">＋</span></a></div>
+      <div className="flex flex-wrap gap-2"><Link to="/meals/explore" className="inline-flex min-h-11 items-center rounded border border-app-border bg-app-surface px-4 py-2 text-app-foreground hover:bg-app-surface-muted focus-visible:outline-app-focus">Explore meals</Link><a href={currentPageFragment("meal-name")}>Add a meal <span aria-hidden="true">＋</span></a></div>
     </header>
 
     <section className="meals-collection" aria-labelledby="saved-meals-heading">
@@ -111,19 +270,21 @@ export function MealsPage() {
         <span className="meals-count" aria-live="polite">{state === "loading" ? "Loading…" : `${filteredRecipes.length} shown · ${recipes.length} saved`}</span>
       </div>
       <div className="meals-tools">
-        <label className="meals-search" htmlFor="meal-search"><span aria-hidden="true">⌕</span><span className="sr-only">Search saved meals</span><input id="meal-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search meals, ingredients, or notes" /></label>
+        <label className="meals-search" htmlFor="meal-search"><span aria-hidden="true">⌕</span><span className="sr-only">Search saved meals</span><input id="meal-search" type="search" value={query} onChange={(event) => updateCollectionParameter("q", event.target.value)} placeholder="Search meals, ingredients, or notes" /></label>
         <div className="meals-filters" role="group" aria-label="Filter saved meals">
-          {[ ["all", "All meals"], ["drafts", "Drafts"], ["archived", "Archived"] ].map(([value, label]) => <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => setStatusFilter(value || "all")}>{label}</button>)}
+          {mealFilters.map(([value, label]) => <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => updateCollectionParameter("status", value === "all" ? "" : value)}>{label}</button>)}
         </div>
       </div>
       {state === "loading" && <p role="status" className="meals-empty">Loading your collection…</p>}
       {error && <p role="alert" className="meals-empty">{error}</p>}
-      {state !== "loading" && state !== "error" && recipes.length === 0 && <div className="meals-empty"><span aria-hidden="true" className="meals-empty-mark">＋</span><h3>Your collection starts here</h3><p>Save a meal by name or rough notes. You can fill in the details whenever you’re ready.</p><a href="#meal-name">Capture your first meal</a></div>}
+      {state !== "loading" && state !== "error" && recipes.length === 0 && <div className="meals-empty"><span aria-hidden="true" className="meals-empty-mark">＋</span><h3>Your collection starts here</h3><p>Save a meal by name or rough notes. You can fill in the details whenever you’re ready.</p><a href={currentPageFragment("meal-name")}>Capture your first meal</a></div>}
       {state !== "loading" && recipes.length > 0 && filteredRecipes.length === 0 && <p role="status" className="meals-empty">No saved meals match {query ? `“${query}”` : "this filter"}. Try another search or show all meals.</p>}
       <ul className="meals-grid">{filteredRecipes.map((recipe) => <li key={recipe.id} className="meal-card">
-        <div className="meal-card-art" aria-hidden="true"><span>{recipe.name.trim().charAt(0).toLocaleUpperCase()}</span><i></i></div>
+        <MealMediaFrame workspaceId={workspaceId} className="meal-card-art" recipeId={recipe.id} recipeRevision={Number(recipe.revision)}
+          label={recipe.name} fallbackText={t(strings.artwork.missingPhoto)} thumbnailOnly decorative
+          fallbackContent={<><span>{recipe.name.trim().charAt(0).toLocaleUpperCase()}</span><i /></>} />
         <div className="meal-card-body">
-          <div className="meal-card-meta"><span>{recipeStatus(recipe)}</span><span>Revision {recipe.revision.toString()}</span></div>
+          <div className="meal-card-meta"><span>{recipeStatus(recipe)}</span><span>Revision {recipe.revision.toString()}</span>{recipe.sourceType === "starter" && <span>{t(strings.meals.starterRecipe)}</span>}</div>
           <h3>{recipe.name}</h3>
           <p className="meal-card-summary">{recipe.notes || recipe.originalText || "No notes added yet."}</p>
           <div className="meal-card-facts" aria-label="Recipe details">
@@ -133,8 +294,8 @@ export function MealsPage() {
           </div>
           {recipe.sourceUrl && <p className="meal-card-source">Source saved <span aria-hidden="true">↗</span></p>}
           <div className="meal-card-actions">
-            <Link to={`/recipes/${encodeURIComponent(recipe.id)}/revisions/${recipe.revision.toString()}`}>Open recipe <span aria-hidden="true">→</span></Link>
-            <button type="button" aria-label={`Edit ${recipe.name}`} onClick={() => { setEditingRecipe(recipe); setName(recipe.name); setNotes(recipe.notes || ""); setSourceUrl(recipe.sourceUrl || ""); setState("ready"); setError(""); document.getElementById("meal-name")?.focus(); }}>Edit</button>
+            <Link to={`/recipes/${encodeURIComponent(recipe.id)}/revisions/${recipe.revision.toString()}${recipeContext}`}>Open recipe <span aria-hidden="true">→</span></Link>
+            <button type="button" aria-label={`Edit ${recipe.name}`} onClick={() => openEditor(recipe)}>Edit</button>
             <button type="button" aria-label={`Download PDF for ${recipe.name}`} onClick={() => void downloadPDF(recipe)} disabled={exportingId === recipe.id}>{exportingId === recipe.id ? "Exporting…" : "PDF"}</button>
           </div>
         </div>
@@ -144,13 +305,23 @@ export function MealsPage() {
     <details className="meals-capture" open>
       <summary>{editingRecipe ? "Edit captured meal" : "Quick capture a meal"}<span>{editingRecipe ? "Update your saved notes" : "Start with a name or rough notes"}</span></summary>
       <form onSubmit={save} aria-label="Quick capture meal">
-        <label htmlFor="meal-name">Meal name</label><input id="meal-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Name this meal" />
-        <label htmlFor="meal-notes">Notes or pasted text</label><textarea id="meal-notes" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Keep the original rough notes; refine later." />
-        <label htmlFor="meal-url">Source URL <span>(optional)</span></label><input id="meal-url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} placeholder="https://…" />
+        <label htmlFor="meal-name">Meal name</label><input id="meal-name" value={name} disabled={state === "saving"} onChange={(event) => setName(event.target.value)} placeholder="Name this meal" />
+        <label htmlFor="meal-notes">Notes or pasted text</label><textarea id="meal-notes" value={notes} disabled={state === "saving"} onChange={(event) => setNotes(event.target.value)} placeholder="Keep the original rough notes; refine later." />
+        {!editingRecipe && <AssistedCapture workspaceId={workspaceId} available={capabilities.assistance} source={notes} title={name} disabled={state === "saving"} onApply={applyProposal} />}
+        <IngredientEditor items={ingredients} catalog={catalog} disabled={state === "saving"} onChange={setIngredients} requiredIds={requiredIngredients} />
+        <label htmlFor="meal-yield">{t(strings.capture.yield)} <span>{t(strings.capture.optional)}</span></label><input id="meal-yield" value={canonicalYield} inputMode="decimal" disabled={state === "saving"} onChange={(event) => setCanonicalYield(event.target.value)} placeholder={editingRecipe?.servingUnit || t(strings.capture.servings)} />
+        <label htmlFor="meal-url">Source URL <span>(optional)</span></label><input id="meal-url" value={sourceUrl} disabled={state === "saving"} readOnly={importedSource?.source.sourceKind === "url"} onChange={(event) => setSourceUrl(event.target.value)} placeholder="https://…" />
+        {!editingRecipe && !importedSource && workspaceId && <SourceImport key={`${workspaceId}:${captureVersion}`} workspaceId={workspaceId} title={name} notes={notes} url={sourceUrl} disabled={state === "saving"} onApply={applyImport} />}
+        {importedSource && <div className="capture-import-applied"><p role="status">{t(strings.capture.sourceImport.attachedToDraft, { source: importedSource.source.sourceName })}</p>
+          <div className="meals-capture-actions"><button type="button" disabled={state === "saving"} onClick={() => setImportedSource(undefined)}>{t(strings.capture.sourceImport.detach)}</button></div>
+        </div>}
         {state === "saved" && <p role="status">Saved to your workspace.</p>}
-        <div className="meals-capture-actions"><button type="submit" disabled={state === "saving"}>{state === "saving" ? "Saving…" : editingRecipe ? "Save changes" : "Save draft"}</button>{editingRecipe && <button type="button" onClick={() => { setEditingRecipe(undefined); setName(""); setNotes(""); setSourceUrl(""); setError(""); }}>Cancel edit</button>}</div>
+        <div className="meals-capture-actions"><button type="submit" disabled={state === "saving"}>{state === "saving" ? "Saving…" : editingRecipe ? "Save changes" : "Save draft"}</button>{editingRecipe && <button type="button" disabled={state === "saving"} onClick={() => { clearDraft(); setError(""); }}>Cancel edit</button>}</div>
       </form>
     </details>
+
+    <FoodSourceCapture key={workspaceId} workspaceId={workspaceId} available={capabilities.nutrition}
+      onSave={(food) => setCatalog((current) => [food, ...current.filter((item) => item.id !== food.id || item.revision !== food.revision)])} />
 
     <section className="meals-capture" aria-labelledby="routine-capture-heading">
       <h2 id="routine-capture-heading">Capture an existing routine</h2>

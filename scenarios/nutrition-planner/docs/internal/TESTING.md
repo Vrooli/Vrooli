@@ -18,10 +18,15 @@ persistence boundary.
 
 ## Scenario-specific testing
 
-### Current reality (audit 2026-09-22)
+### Current evidence
 
-Validation today proves almost nothing about product behavior. Read this before
-trusting any green result (details in [`REDESIGN_PLAN.md`](REDESIGN_PLAN.md) §3):
+The [progress log](PROGRESS.md) records the November 30 demo runs and their fixture boundaries. Mounted Connect and SQLite tests cover plan revisions, saved nutrition and intake, receipt recovery, batch consumption and restore. UI suites cover review and confirmation. The disposable Test Genie seed provides a real browser plan, swap, groceries, cooking and leftover journey. Its recipe canary distinguishes the routed test database from the serving instance before any write.
+
+Static workflow validation passes. Test Genie run `20261130-232809-146b06cc` could not run its seven browser cases because Browser Automation Studio required an authenticated account. The routed Chromium runs give direct persistence evidence. Independent visual review is tracked separately under the [selected references](../reference/selected-2026-10-03/VISUAL-ACCEPTANCE.md).
+
+### Historical audit, 2026-09-22
+
+The findings below describe the September checkout. [`REDESIGN_PLAN.md`](REDESIGN_PLAN.md) §3 records that baseline.
 
 - **Requirements:** all 161 are `planned` (the audit found 83 of the then 84
   `planned`); no validation entry references a real test, and no test in `api/`,

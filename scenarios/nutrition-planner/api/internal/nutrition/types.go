@@ -123,6 +123,7 @@ func (e IntakeEvent) RecordedAt() time.Time { return e.timeRecorded }
 
 type IntakeRepository interface {
 	Append(context.Context, string, IntakeEvent) error
+	Record(context.Context, string, IntakeEvent) (IntakeEvent, error)
 	List(context.Context, string) ([]IntakeEvent, error)
 }
 

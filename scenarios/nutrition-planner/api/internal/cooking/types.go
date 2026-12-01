@@ -8,12 +8,13 @@ import (
 )
 
 type Timer struct {
-	ID              string    `json:"id"`
-	StepID          string    `json:"step_id"`
-	DurationSeconds int64     `json:"duration_seconds"`
-	StartedAt       time.Time `json:"started_at"`
-	PausedAt        time.Time `json:"paused_at,omitempty"`
-	ElapsedSeconds  int64     `json:"elapsed_seconds"`
+	ID                      string    `json:"id"`
+	StepID                  string    `json:"step_id"`
+	DurationSeconds         int64     `json:"duration_seconds"`
+	OriginalDurationSeconds int64     `json:"original_duration_seconds,omitempty"`
+	StartedAt               time.Time `json:"started_at"`
+	PausedAt                time.Time `json:"paused_at,omitempty"`
+	ElapsedSeconds          int64     `json:"elapsed_seconds"`
 }
 
 type Session struct {

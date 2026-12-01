@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/vrooli/api-core/database"
 )
 
 type SQLExecutor interface {
@@ -42,10 +44,8 @@ func (r *sqliteRepository) Create(ctx context.Context, s Session) (Session, erro
 	if s.Timers == nil {
 		s.Timers = []Timer{}
 	}
-	completed, _ := json.Marshal(s.CompletedSteps)
-	timers, _ := json.Marshal(s.Timers)
-	_, err := r.db.ExecContext(ctx, `INSERT INTO cooking_sessions(workspace_id,session_id,recipe_id,recipe_revision,method_id,scale,current_step_index,completed_steps_json,timers_json,status,actual_yield,yield_unit,version,started_at,updated_at,finished_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, s.WorkspaceID, s.ID, s.RecipeID, s.RecipeRevision, s.MethodID, s.Scale, s.CurrentStepIndex, string(completed), string(timers), s.Status, s.ActualYield, s.YieldUnit, s.Version, stamp(s.StartedAt), stamp(s.UpdatedAt), "")
-	if err != nil {
+	s.FinishedAt = time.Time{}
+	if err := insertSession(ctx, r.db, s); err != nil {
 		if old, getErr := r.Get(ctx, s.WorkspaceID, s.ID); getErr == nil && samePin(old, s) {
 			return old, nil
 		}
@@ -63,7 +63,12 @@ func (r *sqliteRepository) Get(ctx context.Context, workspaceID, id string) (Ses
 }
 
 func (r *sqliteRepository) List(ctx context.Context, workspaceID string) ([]Session, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT session_id,workspace_id,recipe_id,recipe_revision,method_id,scale,current_step_index,completed_steps_json,timers_json,status,actual_yield,yield_unit,version,started_at,updated_at,finished_at FROM cooking_sessions WHERE workspace_id=? ORDER BY updated_at DESC,session_id`, workspaceID)
+	return ReadSessions(ctx, r.db, workspaceID)
+}
+
+// ReadSessions reads the current durable session history using a caller's snapshot executor.
+func ReadSessions(ctx context.Context, db database.SQLExecutor, workspaceID string) ([]Session, error) {
+	rows, err := db.QueryContext(ctx, `SELECT session_id,workspace_id,recipe_id,recipe_revision,method_id,scale,current_step_index,completed_steps_json,timers_json,status,actual_yield,yield_unit,version,started_at,updated_at,finished_at FROM cooking_sessions WHERE workspace_id=? ORDER BY updated_at DESC,session_id`, workspaceID)
 	if err != nil {
 		return nil, err
 	}

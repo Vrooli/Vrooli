@@ -26,9 +26,9 @@ scenario starts a separate listener process.
 | _(none)_ | — | The SQLite file location is **not** configurable through the environment. It is resolved from the scenario id by `api-core/storage`, so no inherited variable can point one scenario at another's database. Set `VROOLI_STORAGE_ROOT` to relocate the whole storage tree for a test run. |
 | `API_TOKEN` | unset | Shared bearer token for CLI ↔ API auth (only enforce in production deployments). |
 | `UI_BASE_URL` | (resolved by `@vrooli/api-base`) | External UI URL when the scenario is iframe-embedded. |
-| `VROOLI_AUTH_PROVIDERS` and the other `VROOLI_AUTH_*` values | unset today | Read by `authn.FromEnvironment` in `api/main.go`; the lifecycle derives them from the `authentication` block in `.vrooli/service.json`. **None is set today, so no principal exists and every workspace RPC returns `401`** (blocker B1). Do not hand-set them; declare the authentication profile instead (D-032). |
-| `NUTRITION_FDC_API_KEY` | unset | Read only by the diagnostics module to report whether USDA FoodData Central lookup is configured. The USDA adapter itself is not wired into a production path yet. |
-| `AI_GATEWAY_URL` | unset | Read only by the diagnostics module to report whether assisted extraction is configured. |
+| `NUTRITION_FDC_API_KEY` | unset | Server-side FoodData Central API key for the optional food search in Meals. Supply through the deployment secret configuration. |
+| `PERSONAL_PLANNER_UI_URL` | unset | Browser-facing Personal Planner base URL for a remote deployment. Same-machine access can use lifecycle discovery. |
+| `AI_GATEWAY_URL` | unset | Optional AI Gateway HTTP(S) base URL for local-only extraction of pasted meal notes. Set to enable **Suggest from notes** in Meals. |
 
 ### Planned adapter configuration (redesign)
 
@@ -38,7 +38,6 @@ fallback with an honest capability state when its configuration is absent.
 | Setting | Purpose | Status |
 |---|---|---|
 | image-tools base URL (resolved through the platform's scenario discovery, not a hard-coded port) | In-app scene and meal image generation, edit, and background removal; image-tools routes model execution through ai-gateway roles, so no provider key is configured here (R18.2, D-029) | planned (D7) |
-| personal-planner adapter enablement and base URL (scenario discovery) | Schedule prep / Schedule cooking calendar links (R24) | planned (D7); the personal-planner API must be discovered first |
 | Generation defaults (deployment default mode, allowed variants, maximum attempt cost) | Server-side bounds for R18 generation; new accounts start with generation **Off** | planned (D7) |
 
 The browser UI does not read `API_PORT` directly. It resolves API calls through
@@ -74,7 +73,6 @@ Single source of truth for everything the lifecycle needs to know.
 | `lifecycle.stop` | how to shut down cleanly |
 | `environment` | static env vars set for every lifecycle step |
 | `dependencies.resources` | shared local resources (postgres, redis, qdrant, …) |
-| `authentication` | the scenario's authentication profile (for example `hybrid` with the default mode `personal_local`), protected routes, and capabilities; see repository `docs/concepts/IDENTITY-AND-AUTHENTICATION.md` and `scenarios/git-control-tower/.vrooli/service.json`. **Not declared in this scenario yet** — the cause of blocker B1 (D-032). |
 | `storage.entries` | the SQLite database and its WAL/SHM companions with a storage budget |
 
 Testing is not a lifecycle phase. `.vrooli/testing.json` declares suites,

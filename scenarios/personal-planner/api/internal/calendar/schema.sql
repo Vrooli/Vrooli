@@ -58,6 +58,11 @@ CREATE TABLE IF NOT EXISTS calendar_event_owners (
 );
 CREATE INDEX IF NOT EXISTS idx_calendar_event_owners_subject ON calendar_event_owners(owner_subject, event_id);
 
+-- A canceled event keeps its command and source identity for safe reconciliation.
+CREATE TABLE IF NOT EXISTS calendar_event_cancellations (
+  event_id TEXT PRIMARY KEY REFERENCES calendar_events(id)
+);
+
 CREATE TABLE IF NOT EXISTS placement_proposals (
   id TEXT PRIMARY KEY,
   work_item_id TEXT NOT NULL,

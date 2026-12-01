@@ -42,6 +42,10 @@ func (r *eventRepoStub) UpdateEvent(_ context.Context, input UpdateEventInput) (
 	return input.Event, nil
 }
 
+func (r *eventRepoStub) SetEventCanceled(_ context.Context, id string, revision int64, canceled bool) (Event, error) {
+	return Event{ID: id, Revision: revision + 1, Canceled: canceled}, nil
+}
+
 func TestEventServicePreservesCivilDatesAndExclusiveEnd(t *testing.T) {
 	repo := &eventRepoStub{}
 	event := Event{
@@ -413,5 +417,60 @@ func TestSQLiteCalendarRetainsImportedFixtureIdentitiesAcrossReopen(t *testing.T
 		if event.Title == "Coastal trip" && (event.StartDate != "2026-11-01" || event.EndDateExclusive != "2026-11-04") {
 			t.Fatalf("New York DST date-only event shifted: %#v", event)
 		}
+	}
+}
+
+func TestNoochEventKeyReconcilesPerOwnerThroughCancellationAndRestore(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	if _, err := db.Exec(Schema()); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewSQLiteRepository(db, schedule.System()).(EventRepository)
+	ownerA, ownerB := eventOwnerContext("nooch-a"), eventOwnerContext("nooch-b")
+	key := "nooch.workspace~2026-11-01~dinner~cook"
+	input := CreateEventInput{IdempotencyKey: key, Event: Event{
+		Title: "Cook synthetic dinner", Availability: "busy", Timezone: "America/New_York",
+		StartAt: "2026-11-01T01:30:00-05:00", EndAt: "2026-11-01T02:15:00-05:00",
+	}}
+	if _, err := repo.GetEventByIdempotencyKey(context.Background(), key); err == nil {
+		t.Fatal("anonymous request must not inspect a private event command")
+	}
+	a, err := repo.CreateEvent(ownerA, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.GetEventByIdempotencyKey(ownerB, key); err == nil {
+		t.Fatal("owner B read owner A's event command")
+	}
+	b, err := repo.CreateEvent(ownerB, input)
+	if err != nil || b.ID == a.ID {
+		t.Fatalf("same Nooch task must scope commands per calendar owner: %s %s, %v", a.ID, b.ID, err)
+	}
+	if _, err := repo.SetEventCanceled(ownerB, a.ID, a.Revision, true); err == nil {
+		t.Fatal("owner B canceled owner A's event")
+	}
+	canceled, err := repo.SetEventCanceled(ownerA, a.ID, a.Revision, true)
+	if err != nil || !canceled.Canceled || canceled.Revision != 2 {
+		t.Fatalf("expected revisioned cancellation: %#v, %v", canceled, err)
+	}
+	recovered, err := repo.CreateEvent(ownerA, input)
+	if err != nil || !recovered.Canceled || recovered.ID != a.ID {
+		t.Fatalf("retry changed canceled state or durable identity: %#v, %v", recovered, err)
+	}
+	events, err := repo.ListEvents(ownerA, "2026-11-01", "2026-11-01")
+	if err != nil || len(events) != 0 {
+		t.Fatalf("canceled event is still shown on the calendar: %#v, %v", events, err)
+	}
+	if _, err := repo.SetEventCanceled(ownerA, a.ID, a.Revision, false); err == nil {
+		t.Fatal("stale revision restored an event")
+	}
+	restored, err := repo.SetEventCanceled(ownerA, a.ID, canceled.Revision, false)
+	if err != nil || restored.Canceled || restored.ID != a.ID || restored.Revision != 3 {
+		t.Fatalf("expected restoration of the same durable event: %#v, %v", restored, err)
 	}
 }

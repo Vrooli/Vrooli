@@ -67,6 +67,9 @@ func (r *sqliteRepository) Apply(ctx context.Context, id string, expected int64,
 		return 0, fmt.Errorf("invalid plan draft: %w", err)
 	}
 	canonicalizeDraft(&draft)
+	if err := ValidateHouseholdQuantities(draft.Occurrences); err != nil {
+		return 0, err
+	}
 	canonical, err := json.Marshal(draft)
 	if err != nil {
 		return 0, err
@@ -102,9 +105,12 @@ func (r *sqliteRepository) Apply(ctx context.Context, id string, expected int64,
 	if len(touched) == 0 {
 		return 0, errors.New("plan draft must include an occurrence or an unresolved date")
 	}
+	if _, err := BatchYields(MergeOccurrences(current, draft)); err != nil {
+		return 0, err
+	}
 	next := expected + 1
 	updated := r.clock.Now().UTC().Format(time.RFC3339Nano)
-	metadata := draft
+	metadata := draft.WithoutImpactReferences()
 	metadata.Occurrences = nil
 	metadata.Unresolved = nil
 	metadataJSON, err := json.Marshal(metadata)
@@ -139,6 +145,9 @@ func (r *sqliteRepository) Apply(ctx context.Context, id string, expected int64,
 		return 0, err
 	}
 	for date := range touched {
+		if _, err = tx.ExecContext(ctx, `DELETE FROM plan_leftover_links WHERE workspace_id=? AND date=?`, id, date); err != nil {
+			return 0, err
+		}
 		if _, err = tx.ExecContext(ctx, `DELETE FROM plan_occurrences WHERE workspace_id=? AND date=?`, id, date); err != nil {
 			return 0, err
 		}
@@ -151,9 +160,12 @@ func (r *sqliteRepository) Apply(ctx context.Context, id string, expected int64,
 		if occurrence.Locked {
 			locked = 1
 		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO plan_occurrences(workspace_id,date,slot_name,mode,quantity,recipe_id,recipe_revision,recipe_name,reason,locked) VALUES(?,?,?,?,?,?,?,?,?,?)`, id, occurrence.Date, occurrence.SlotName, occurrence.Mode, occurrence.Quantity, occurrence.RecipeID, occurrence.RecipeRevision, occurrence.RecipeName, occurrence.Reason, locked); err != nil {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO plan_occurrences(workspace_id,date,slot_name,mode,quantity,household_quantity,recipe_id,recipe_revision,recipe_name,reason,locked,user_selected) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, id, occurrence.Date, occurrence.SlotName, occurrence.Mode, occurrence.Quantity, occurrence.HouseholdQuantity, occurrence.RecipeID, occurrence.RecipeRevision, occurrence.RecipeName, occurrence.Reason, locked, occurrence.UserSelected); err != nil {
 			return 0, err
 		}
+	}
+	if err = writeLeftoverLinks(ctx, tx, id, draft.Occurrences); err != nil {
+		return 0, err
 	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO plan_apply_receipts(workspace_id,expected_revision,payload_hash,applied_revision) VALUES(?,?,?,?)`, id, expected, payloadHash, next); err != nil {
 		return 0, err
@@ -237,10 +249,13 @@ func readDraft(ctx context.Context, q rowQuerier, id string) (Draft, int64, erro
 	if err := json.Unmarshal([]byte(metadataJSON), &draft); err != nil {
 		return Draft{}, 0, fmt.Errorf("decode plan metadata for workspace %q: %w", id, err)
 	}
+	draft = draft.WithoutImpactReferences()
 	if err := json.Unmarshal([]byte(unresolvedJSON), &draft.Unresolved); err != nil {
 		return Draft{}, 0, fmt.Errorf("decode unresolved plan slots for workspace %q: %w", id, err)
 	}
-	rows, err := q.QueryContext(ctx, `SELECT date,slot_name,mode,quantity,recipe_id,recipe_revision,recipe_name,reason,locked FROM plan_occurrences WHERE workspace_id=? ORDER BY date,slot_name`, id)
+	rows, err := q.QueryContext(ctx, `SELECT o.date,o.slot_name,o.mode,o.quantity,o.household_quantity,o.recipe_id,o.recipe_revision,o.recipe_name,o.reason,o.locked,o.user_selected,COALESCE(l.source_date,''),COALESCE(l.source_slot_name,'')
+        FROM plan_occurrences o LEFT JOIN plan_leftover_links l ON l.workspace_id=o.workspace_id AND l.date=o.date AND l.slot_name=o.slot_name
+        WHERE o.workspace_id=? ORDER BY o.date,o.slot_name`, id)
 	if err != nil {
 		return Draft{}, 0, err
 	}
@@ -248,7 +263,7 @@ func readDraft(ctx context.Context, q rowQuerier, id string) (Draft, int64, erro
 	for rows.Next() {
 		var occurrence Occurrence
 		var locked int
-		if err := rows.Scan(&occurrence.Date, &occurrence.SlotName, &occurrence.Mode, &occurrence.Quantity, &occurrence.RecipeID, &occurrence.RecipeRevision, &occurrence.RecipeName, &occurrence.Reason, &locked); err != nil {
+		if err := rows.Scan(&occurrence.Date, &occurrence.SlotName, &occurrence.Mode, &occurrence.Quantity, &occurrence.HouseholdQuantity, &occurrence.RecipeID, &occurrence.RecipeRevision, &occurrence.RecipeName, &occurrence.Reason, &locked, &occurrence.UserSelected, &occurrence.LeftoverSourceDate, &occurrence.LeftoverSourceSlot); err != nil {
 			return Draft{}, 0, err
 		}
 		occurrence.Locked = locked != 0
@@ -275,7 +290,8 @@ func ReadPlanTx(ctx context.Context, tx *sql.Tx, workspaceID string) (int64, str
 }
 
 // ReplacePlanTx replaces a complete workspace plan within the caller's
-// transaction. It is reserved for workspace restore; normal edits use Apply
+// transaction. Workspace restore and initialization can write a complete
+// snapshot; normal edits use Apply
 // so range preservation, conflict checks, and idempotency receipts are kept.
 func ReplacePlanTx(ctx context.Context, tx *sql.Tx, workspaceID string, revision int64, raw, updatedAt string) error {
 	var draft Draft
@@ -283,7 +299,13 @@ func ReplacePlanTx(ctx context.Context, tx *sql.Tx, workspaceID string, revision
 		return fmt.Errorf("invalid restored plan: %w", err)
 	}
 	canonicalizeDraft(&draft)
-	metadata := draft
+	if err := ValidateHouseholdQuantities(draft.Occurrences); err != nil {
+		return err
+	}
+	if _, err := BatchYields(draft.Occurrences); err != nil {
+		return err
+	}
+	metadata := draft.WithoutImpactReferences()
 	metadata.Occurrences = nil
 	metadata.Unresolved = nil
 	metadataJSON, err := json.Marshal(metadata)
@@ -305,9 +327,15 @@ func ReplacePlanTx(ctx context.Context, tx *sql.Tx, workspaceID string, revision
 		if occurrence.Locked {
 			locked = 1
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO plan_occurrences(workspace_id,date,slot_name,mode,quantity,recipe_id,recipe_revision,recipe_name,reason,locked) VALUES(?,?,?,?,?,?,?,?,?,?)`, workspaceID, occurrence.Date, occurrence.SlotName, occurrence.Mode, occurrence.Quantity, occurrence.RecipeID, occurrence.RecipeRevision, occurrence.RecipeName, occurrence.Reason, locked); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO plan_occurrences(workspace_id,date,slot_name,mode,quantity,household_quantity,recipe_id,recipe_revision,recipe_name,reason,locked,user_selected) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, workspaceID, occurrence.Date, occurrence.SlotName, occurrence.Mode, occurrence.Quantity, occurrence.HouseholdQuantity, occurrence.RecipeID, occurrence.RecipeRevision, occurrence.RecipeName, occurrence.Reason, locked, occurrence.UserSelected); err != nil {
 			return err
 		}
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM plan_leftover_links WHERE workspace_id=?`, workspaceID); err != nil {
+		return err
+	}
+	if err := writeLeftoverLinks(ctx, tx, workspaceID, draft.Occurrences); err != nil {
+		return err
 	}
 	_, err = tx.ExecContext(ctx, `DELETE FROM plan_apply_receipts WHERE workspace_id=?`, workspaceID)
 	return err
@@ -316,6 +344,9 @@ func ReplacePlanTx(ctx context.Context, tx *sql.Tx, workspaceID string, revision
 // DeletePlanTx removes the normalized state during an explicit workspace
 // restore that contains no plan.
 func DeletePlanTx(ctx context.Context, tx *sql.Tx, workspaceID string) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM plan_leftover_links WHERE workspace_id=?`, workspaceID); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM plan_occurrences WHERE workspace_id=?`, workspaceID); err != nil {
 		return err
 	}
@@ -324,4 +355,16 @@ func DeletePlanTx(ctx context.Context, tx *sql.Tx, workspaceID string) error {
 	}
 	_, err := tx.ExecContext(ctx, `DELETE FROM plan_state WHERE workspace_id=?`, workspaceID)
 	return err
+}
+
+func writeLeftoverLinks(ctx context.Context, tx *sql.Tx, workspaceID string, occurrences []Occurrence) error {
+	for _, occurrence := range occurrences {
+		if occurrence.LeftoverSource() == (MealSlotKey{}) {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO plan_leftover_links(workspace_id,date,slot_name,source_date,source_slot_name) VALUES(?,?,?,?,?)`, workspaceID, occurrence.Date, occurrence.SlotName, occurrence.LeftoverSourceDate, occurrence.LeftoverSourceSlot); err != nil {
+			return err
+		}
+	}
+	return nil
 }

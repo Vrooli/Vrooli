@@ -117,6 +117,106 @@
       "category": "focus"
     },
     {
+      "id": "calendar_events",
+      "path": "/api/v1/calendar/events",
+      "method": "GET",
+      "summary": "List native events",
+      "description": "Lists timed and date-only events overlapping an inclusive local civil-date range.",
+      "category": "calendar",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract."
+      }
+    },
+    {
+      "id": "calendar_event_create",
+      "path": "/api/v1/calendar/events",
+      "method": "POST",
+      "summary": "Create native event",
+      "description": "Creates a timed or date-only event with idempotent retry recovery and durable identity.",
+      "category": "calendar",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract."
+      }
+    },
+    {
+      "id": "calendar_event_get",
+      "path": "/api/v1/calendar/events/{eventID}",
+      "method": "GET",
+      "summary": "Read native event",
+      "description": "Reads a durable event by identity and returns its current revision.",
+      "category": "calendar",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract."
+      }
+    },
+    {
+      "id": "calendar_event_update",
+      "path": "/api/v1/calendar/events/{eventID}",
+      "method": "PUT",
+      "summary": "Update native event",
+      "description": "Updates a durable event only at its expected current revision.",
+      "category": "calendar",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract."
+      }
+    },
+    {
+      "id": "calendar_event_status",
+      "path": "/api/v1/calendar/event-commands/{idempotencyKey}",
+      "method": "GET",
+      "summary": "Resolve event create outcome",
+      "description": "Looks up the durable event created by an idempotency key after an uncertain response.",
+      "category": "calendar",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract."
+      }
+    },
+    {
+      "id": "calendar_connect_list_events",
+      "path": "/vrooli.personal_planner.v1.calendar.CalendarService/ListEvents",
+      "method": "POST",
+      "summary": "List native events through Connect",
+      "description": "Lists native calendar events over the generated CalendarService contract.",
+      "category": "calendar"
+    },
+    {
+      "id": "calendar_connect_get_event",
+      "path": "/vrooli.personal_planner.v1.calendar.CalendarService/GetEvent",
+      "method": "POST",
+      "summary": "Read native event through Connect",
+      "description": "Reads one durable event identity and its current revision over Connect.",
+      "category": "calendar"
+    },
+    {
+      "id": "calendar_connect_create_event",
+      "path": "/vrooli.personal_planner.v1.calendar.CalendarService/CreateEvent",
+      "method": "POST",
+      "summary": "Create native event through Connect",
+      "description": "Creates a native event with idempotent retry recovery over Connect.",
+      "category": "calendar"
+    },
+    {
+      "id": "calendar_connect_update_event",
+      "path": "/vrooli.personal_planner.v1.calendar.CalendarService/UpdateEvent",
+      "method": "POST",
+      "summary": "Update native event through Connect",
+      "description": "Updates a durable event at its expected revision over Connect.",
+      "category": "calendar"
+    },
+    {
+      "id": "calendar_connect_set_event_canceled",
+      "path": "/vrooli.personal_planner.v1.calendar.CalendarService/SetEventCanceled",
+      "method": "POST",
+      "summary": "Cancel or restore a native event",
+      "description": "Changes calendar visibility at the expected revision and retains the durable event and command identity.",
+      "category": "calendar"
+    },
+    {
       "id": "calendar_today",
       "path": "/vrooli.personal_planner.v1.calendar.CalendarService/ListTodayAllocations",
       "method": "POST",

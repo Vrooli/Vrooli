@@ -56,6 +56,16 @@ func (r *httpEventRepository) CreateEvent(_ context.Context, input d.CreateEvent
 	return event, nil
 }
 
+func (r *httpEventRepository) SetEventCanceled(_ context.Context, id string, revision int64, canceled bool) (d.Event, error) {
+	event, ok := r.events[id]
+	if !ok {
+		return d.Event{}, d.ErrEventNotFound{ID: id}
+	}
+	event.Revision, event.Canceled = revision+1, canceled
+	r.events[id] = event
+	return event, nil
+}
+
 func TestCalendarEventHTTPOwnerRequiredIsUnauthenticatedAndDoesNotInsert(t *testing.T) {
 	repository := &httpEventRepository{events: map[string]d.Event{}, eventKeys: map[string]string{}, createErr: d.ErrEventOwnerRequired{}}
 	router := mux.NewRouter()

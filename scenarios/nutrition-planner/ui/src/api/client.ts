@@ -9,11 +9,15 @@ import {
   type ErrorEnvelope,
 } from "@vrooli/proto-types/nutrition-planner/v1/shared/errors_pb";
 
+import { fetchWithFreshReads, fetchWithOfflineReads } from "./offlineReads";
+
 export const API_BASE = resolveApiBase();
 const REST_API_BASE = resolveApiBase({ appendSuffix: true });
 const PROTO_READ_OPTIONS = { ignoreUnknownFields: true } as const;
 
-export const transport = createScenarioConnectTransport({ baseUrl: API_BASE });
+export const transport = createScenarioConnectTransport({ baseUrl: API_BASE, fetch: fetchWithOfflineReads });
+export const freshTransport = createScenarioConnectTransport({ baseUrl: API_BASE, fetch: fetchWithFreshReads });
+export type ReadOptions = { fresh?: boolean };
 
 /**
  * Typed error thrown when the API returns a non-2xx response. The

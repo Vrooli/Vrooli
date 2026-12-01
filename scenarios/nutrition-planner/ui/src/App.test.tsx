@@ -16,6 +16,7 @@ import { renderWithProviders } from "./test-utils";
 import { Providers } from "./app/providers";
 import { TestAppRouter } from "./app/routes";
 import { selectors } from "./consts/selectors";
+import { strings } from "./consts/strings";
 
 vi.mock("./api/recipes", () => ({ listRecipes: () => new Promise(() => undefined), createRecipe: vi.fn() }));
 vi.mock("./api/workspace", () => ({ ensureWorkspace: () => new Promise(() => undefined) }));
@@ -33,25 +34,25 @@ describe("App composition", () => {
       { withoutRouter: true },
     );
     expect(screen.getByTestId(selectors.layout.shell)).toBeInTheDocument();
-    expect(screen.getByTestId(selectors.layout.brand)).toHaveTextContent("Nooch");
+    expect(screen.getByTestId(selectors.layout.brand)).toHaveTextContent(strings.layout.brand);
   });
 });
 
-// The application shell must remain navigable with the built-in controller.
-it("changes the theme when the focused setting receives gamepad Select", async () => {
+it("changes the Settings theme with spatial navigation active", async () => {
+  const originalScroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
+  // JSDOM has no layout or scrolling. The real application uses the browser method.
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
   const controller = initSpatialNav({
+    autoActivate: false,
     isVisible: () => true,
-    getGamepads: () => [{ id: 'test-controller', index: 0, connected: true,
-      timestamp: 0, mapping: 'standard', axes: [0, 0], vibrationActuator: { type: "dual-rumble", effects: [],
-        playEffect: async () => "complete", reset: async () => "complete" },
-      buttons: [{ pressed: true, touched: true, value: 1 }],
-    } as Gamepad],
   });
   const view = renderWithProviders(
     <Providers><TestAppRouter initialEntries={["/settings"]} /></Providers>,
     { withoutRouter: true },
   );
   try {
+    controller.enterSpatialMode();
+    expect(controller.isActive()).toBe(true);
     const dark = screen.getByTestId(selectors.settingsPage.themeSelect);
     await import("@testing-library/user-event").then(async ({ default: userEvent }) => {
       const user = userEvent.setup();
@@ -63,5 +64,7 @@ it("changes the theme when the focused setting receives gamepad Select", async (
   } finally {
     view.unmount();
     controller.dispose();
+    if (originalScroll) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", originalScroll);
+    else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
   }
 });

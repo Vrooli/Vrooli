@@ -373,3 +373,16 @@ captures including text over imagery.
 - Use colour as the only signal.
 - Let a component library or an asset become a second source of design truth.
 - Change structure between appearances.
+
+
+## Groceries reference refinements
+
+| ID | Source | Change and rationale | Evidence | Status |
+|---|---|---|---|---|
+| groceries-phone-undo-2026-11-30 | Codex refinement of selected Groceries Review, Shop and Purchase Preview, 2026-11-30 | Keep a dedicated phone action bar above the five destinations. Move the latest Undo into that bar immediately after pickup to keep the current aisle in view on a long list. Earlier pickups retain their Undo in Picked up. Use a disclosure for contributing meals and checkout on the phone, and show both beside the checklist on desktop. | Chromium exercised 30 seeded items at 390 × 844 and 1440 × 950 in Light and Evening. It verified focus and scroll position after pickup and the restored pickup after offline reload. The scenario progress log records the evidence boundary. | Implemented and verified on the grocery surface. Independent core30 acceptance remains open. |
+
+## Kitchen reference refinements
+
+| ID | Source | Change and rationale | Evidence | Status |
+|---|---|---|---|---|
+| kitchen-on-hand-stock-2026-11-30 | Codex refinement of the selected Kitchen Acquisitions reference, 2026-11-30 | Make ingredients the main list and prepared batches a separate desktop panel. Put Add ingredient in the heading and open the editor only when requested. On phones, keep the search and storage filters close to the top and link straight to batches. Each lot retains its recorded amount, source, date, and actions. | Chromium verified both appearances at 1440 × 1000, 390 × 844, and 320 × 800 using the seeded demo. It checked 44 px tabs and filters, no horizontal overflow, keyboard opening and focus return, filtered entries, row adjustments, and the phone batch link. The Kitchen test suite also covers saving stock drafts offline and reviewing them on reconnect. | Implemented and verified on Kitchen On hand. Independent core30 acceptance remains open. |

@@ -20,6 +20,16 @@ const renderShell = (path = "/") =>
   renderWithProviders(<TestAppRouter initialEntries={[path]} />, { withoutRouter: true });
 
 describe("AppShell structure (cimode)", () => {
+  beforeEach(() => {
+    const NodeRequest = Request;
+    // The memory router only needs a request URL in these view tests.
+    // Node Request and jsdom AbortSignal belong to different realms.
+    vi.stubGlobal("Request", class extends NodeRequest {
+      constructor(input: RequestInfo | URL, init?: RequestInit) {
+        super(input, { ...init, signal: undefined });
+      }
+    });
+  });
   afterEach(() => {
     cleanup();
     window.localStorage.removeItem("personal-planner.sidebar-collapsed");
@@ -112,7 +122,7 @@ describe("AppShell structure (cimode)", () => {
     scrollTo.mockClear();
     try {
       await user.click(screen.getByTestId(selectors.layout.navTab({ key: "plan" })));
-      await waitFor(() => expect(screen.getByTestId(selectors.pages.settings)).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByTestId(selectors.pages.plan)).toBeInTheDocument());
       expect(scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: "auto" });
       expect(sidebarContent?.scrollTop ?? 0).toBe(0);
       expect(routeScroller?.scrollTop ?? 0).toBe(0);

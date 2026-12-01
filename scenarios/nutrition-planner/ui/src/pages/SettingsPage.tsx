@@ -9,7 +9,9 @@ import { strings } from "../consts/strings";
 import { SUPPORTED_LOCALES, getCurrentLocale, getLocaleConfig, setLocale, useTranslation, type Locale } from "../i18n";
 import { useTheme, type ThemeChoice } from "../theme/ThemeProvider";
 import { fetchDiagnostics, type DiagnosticsReport } from "../api/diagnostics";
-import { ensureWorkspace } from "../api/workspace";
+import { ensureWorkspace, listWorkspaces, selectWorkspace } from "../api/workspace";
+import { MealPreferenceSettings } from "../features/preferences/MealPreferenceSettings";
+import { ArtworkSettings } from "../features/media/ArtworkSettings";
 
 const THEME_CHOICES: readonly ThemeChoice[] = ["light", "dark", "system"];
 // Literal references so the strings lint can see every catalog key in use.
@@ -30,10 +32,18 @@ export function SettingsPage() {
   const { choice, setTheme } = useTheme();
   const [diagnostics, setDiagnostics] = useState<DiagnosticsReport>();
   const [diagnosticsError, setDiagnosticsError] = useState("");
+  const [workspaces, setWorkspaces] = useState<{ id: string; name: string }[]>([]);
+  const [workspaceId, setWorkspaceId] = useState("");
 
   useEffect(() => {
     let active = true;
-    void ensureWorkspace().then((workspace) => fetchDiagnostics(workspace.id)).then((report) => {
+    void ensureWorkspace().then((workspace) => {
+      if (active) setWorkspaceId(workspace.id);
+      void listWorkspaces().then((items) => {
+        if (active) setWorkspaces(items);
+      }).catch(() => { /* The current workspace stays available. */ });
+      return fetchDiagnostics(workspace.id);
+    }).then((report) => {
       if (active) setDiagnostics(report);
     }).catch((error: unknown) => {
       if (active) setDiagnosticsError(error instanceof Error ? error.message : "Unable to load data health.");
@@ -65,26 +75,38 @@ export function SettingsPage() {
             />
           </SettingsList.Row>
         </SettingsList.Group>
+        {workspaces.length > 1 && <SettingsList.Group label={t(strings.pages.settings.workspaceHeading)}>
+          <SettingsList.Row label={t(strings.pages.settings.activeWorkspace)} hint={t(strings.pages.settings.workspaceHint)}>
+            <Select
+              aria-label={t(strings.pages.settings.activeWorkspace)}
+              value={workspaceId}
+              options={workspaces.map((workspace) => ({ value: workspace.id, label: workspace.name }))}
+              onChange={(event) => {
+                selectWorkspace(event.target.value);
+                const next = new URL(window.location.href);
+                next.searchParams.delete("workspace");
+                window.location.replace(next);
+              }}
+            />
+          </SettingsList.Row>
+        </SettingsList.Group>}
       </SettingsList>
-      <section aria-labelledby="data-health-heading" className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 id="data-health-heading" className="text-lg font-semibold text-slate-900">Data health</h2>
-        <p className="mt-1 text-sm text-slate-600">Actionable gaps for this workspace. Unknown data is reported honestly, not scored as failure.</p>
-        {diagnosticsError && <p role="alert" className="mt-3 text-sm text-red-700">{diagnosticsError}</p>}
-        {!diagnostics && !diagnosticsError && <p role="status" className="mt-3 text-sm text-slate-600">Checking workspace data…</p>}
+      {workspaceId && <MealPreferenceSettings key={workspaceId} workspaceId={workspaceId} />}
+      {workspaceId && <ArtworkSettings key={`artwork-${workspaceId}`} workspaceId={workspaceId} />}
+      <section aria-labelledby="data-health-heading" className="rounded-lg border border-app-border bg-app-surface p-5 shadow-sm">
+        <h2 id="data-health-heading" className="text-lg font-semibold text-app-foreground">Data health</h2>
+        <p className="mt-1 text-sm text-app-muted-foreground">Actionable gaps for this workspace. Unknown data is reported honestly, not scored as failure.</p>
+        {diagnosticsError && <p role="alert" className="mt-3 text-sm text-app-danger">{diagnosticsError}</p>}
+        {!diagnostics && !diagnosticsError && <p role="status" className="mt-3 text-sm text-app-muted-foreground">Checking workspace data…</p>}
         {diagnostics && <>
-          <p className="mt-3 text-sm text-slate-700">Database: {diagnostics.databaseOk ? "available" : "unavailable"} · Schema version: {diagnostics.schemaVersion}</p>
-          <section aria-labelledby="image-generation-heading" className="mt-4 rounded border border-slate-200 bg-slate-50 p-3">
-            <h3 id="image-generation-heading" className="font-medium text-slate-900">Image generation</h3>
-            <p className="mt-1 text-sm text-slate-700">Image Tools capability: {diagnostics.imageGeneration?.capability ?? "unknown"}</p>
-            <p className="mt-1 text-sm text-slate-600">Permission: Off. {diagnostics.imageGeneration?.reason ?? "Capability status is unavailable."} Manual dispatch is disabled because no reliable pre-dispatch cost upper bound is available.</p>
-          </section>
-          {diagnostics.findings.length === 0 ? <p className="mt-3 text-sm text-emerald-700">No material data-health findings for the current workspace.</p> : <ul className="mt-3 space-y-3" aria-label="Data health findings">
-            {diagnostics.findings.map((finding) => <li key={finding.code} className="rounded border border-amber-200 bg-amber-50 p-3 text-sm"><p className="font-medium text-amber-950">{finding.message} ({finding.count})</p><p className="mt-1 text-amber-900">{finding.action}</p></li>)}
+          <p className="mt-3 text-sm text-app-muted-foreground">Database: {diagnostics.databaseOk ? "available" : "unavailable"} · Schema version: {diagnostics.schemaVersion}</p>
+          {diagnostics.findings.length === 0 ? <p className="mt-3 text-sm text-app-success">No material data-health findings for the current workspace.</p> : <ul className="mt-3 space-y-3" aria-label="Data health findings">
+            {diagnostics.findings.map((finding) => <li key={finding.code} className="rounded border border-app-warning bg-app-surface-muted p-3 text-sm"><p className="font-medium text-app-foreground">{finding.message} ({finding.count})</p><p className="mt-1 text-app-muted-foreground">{finding.action}</p></li>)}
           </ul>}
-          <details className="mt-4"><summary className="cursor-pointer text-sm font-medium text-slate-700">Provider availability</summary><ul className="mt-2 space-y-1 text-sm text-slate-600">{diagnostics.providers.map((provider) => <li key={provider.name}><span className="font-medium">{provider.name}</span>: {provider.state} — {provider.reason}</li>)}</ul></details>
+          <details className="mt-4"><summary className="cursor-pointer text-sm font-medium text-app-muted-foreground">Provider availability</summary><ul className="mt-2 space-y-1 text-sm text-app-muted-foreground">{diagnostics.providers.map((provider) => <li key={provider.name}><span className="font-medium">{provider.name}</span>: {provider.state} — {provider.reason}</li>)}</ul></details>
         </>}
       </section>
-      <Link className="min-h-11 rounded border px-4 py-3 text-sm font-medium text-slate-800" to="/transfer">Open backup and restore</Link>
+      <Link className="min-h-11 rounded border border-app-border bg-app-surface px-4 py-3 text-sm font-medium text-app-primary" to="/transfer">Open backup and restore</Link>
     </section>
   );
 }

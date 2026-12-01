@@ -40,7 +40,14 @@ const literalSelectors = {
     settings: "page-settings",
     today: "page-today",
     week: "page-week",
+    recipe: "page-recipe",
     transfer: "page-transfer",
+  },
+  weekActions: {
+    replan: "week-replan",
+    save: "week-save",
+    review: "week-review",
+    applied: "week-applied",
   },
   transfer: {
     importInput: "data-transfer-import-input",

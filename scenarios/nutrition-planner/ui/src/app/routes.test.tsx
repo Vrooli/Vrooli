@@ -3,14 +3,25 @@
  * document. Page-internal behaviour is exercised in per-page tests; this
  * file's job is to assert the router config. Add one case per route you add.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, fireEvent } from "@testing-library/react";
 
 import { renderWithProviders } from "../test-utils";
 import { selectors } from "../consts/selectors";
+import { strings } from "../consts/strings";
 import { AppRouter, TestAppRouter } from "./routes";
 
 describe("AppRouter", () => {
+  beforeEach(() => {
+    const NodeRequest = Request;
+    // These routing assertions need navigation URLs only. The DOM signal from
+    // jsdom belongs to a different realm than Node's Request implementation.
+    vi.stubGlobal("Request", class extends NodeRequest {
+      constructor(input: RequestInfo | URL, init?: RequestInit) {
+        super(input, { ...init, signal: undefined });
+      }
+    });
+  });
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
@@ -48,10 +59,12 @@ describe("AppRouter", () => {
     expect(screen.queryByText("Quick capture")).not.toBeInTheDocument();
   });
 
-  it("redirects the legacy Today URL to the normal root route", async () => {
-    renderWithProviders(<TestAppRouter initialEntries={["/today"]} />, { withoutRouter: true });
+  it("redirects the legacy Today URL and preserves its demo workspace", async () => {
+    window.history.replaceState({}, "", "/today?workspace=nooch-demo");
+    renderWithProviders(<AppRouter />, { withoutRouter: true });
     expect(await screen.findByTestId(selectors.pages.today)).toBeInTheDocument();
     expect(screen.getByTestId(selectors.layout.navLink({ key: "today" }))).toHaveAttribute("aria-current", "page");
+    expect(window.location.pathname + window.location.search).toBe("/?workspace=nooch-demo");
   });
 
   it("routes the selected Meals destination", async () => {
@@ -71,7 +84,7 @@ describe("AppRouter", () => {
 
   it("routes the selected Groceries destination", async () => {
     renderWithProviders(<TestAppRouter initialEntries={["/groceries"]} />, { withoutRouter: true });
-    expect(await screen.findByRole("heading", { name: "Your groceries" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: strings.groceries.heading })).toBeInTheDocument();
   });
 
   it("routes the selected Kitchen destination", async () => {

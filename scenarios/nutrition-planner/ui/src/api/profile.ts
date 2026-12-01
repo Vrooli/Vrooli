@@ -1,6 +1,6 @@
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { create } from "@bufbuild/protobuf";
-import { KitchenDeviceSchema, ProfileService, type Profile } from "@vrooli/proto-types/nutrition-planner/v1/profile/profile_pb";
+import { KitchenDeviceSchema, ProfileService, type Profile, type TemporaryPriorities } from "@vrooli/proto-types/nutrition-planner/v1/profile/profile_pb";
 import { transport } from "./client";
 
 const client = createClient(ProfileService, transport);
@@ -10,11 +10,19 @@ export async function getProfile(workspaceId: string): Promise<Profile | undefin
   return response.profile;
 }
 
+export type TemporaryPriorityInput = Pick<TemporaryPriorities, "fromDate" | "throughDate" | "slotName" | "costWeight" | "effortWeight" | "varietyWeight" | "timeZone">;
+
+export async function setTemporaryPriorities(input: { workspaceId: string; expectedRevision: bigint; temporaryPriorities?: TemporaryPriorityInput }): Promise<Profile> {
+  const response = await client.setTemporaryPriorities(input);
+  if (!response.profile) throw new Error("The API returned no saved profile.");
+  return response.profile;
+}
+
 export async function saveKitchenDevices(workspaceId: string, devices: Array<{ id: string; type: string; count: number; capacity: string; capabilities: string[] }>): Promise<Profile> {
   const current = await getProfile(workspaceId);
   if (!current) throw new Error("Complete profile setup before saving physical devices.");
   const response = await client.applyProfile({
-    workspaceId, preset: current.preset, excludedGroups: current.excludedGroups, allergies: current.allergies,
+    workspaceId, expectedRevision: current.revision, preset: current.preset, excludedGroups: current.excludedGroups, allergies: current.allergies,
     appliances: current.appliances, cookware: current.cookware, tools: current.tools,
     costWeight: current.costWeight, effortWeight: current.effortWeight, varietyWeight: current.varietyWeight,
     kitchenDevices: devices.map((device) => create(KitchenDeviceSchema, device)), replaceKitchenDevices: true,
@@ -29,7 +37,7 @@ export async function saveProfileDraft(workspaceId: string, draftJson: string): 
   return response.profile;
 }
 
-export async function applyProfile(input: { workspaceId: string; preset: string; excludedGroups: string[]; allergies: string[]; appliances: string[]; cookware?: string[]; tools?: string[]; costWeight: number; effortWeight: number; varietyWeight: number }): Promise<{ profile: Profile; matchingMeals: bigint; needsReviewMeals: bigint; excludedMeals: bigint }> {
+export async function applyProfile(input: { workspaceId: string; expectedRevision?: bigint; householdServings?: number; completeSetup?: boolean; preset: string; excludedGroups: string[]; allergies: string[]; appliances: string[]; cookware?: string[]; tools?: string[]; costWeight: number; effortWeight: number; varietyWeight: number }): Promise<{ profile: Profile; matchingMeals: bigint; needsReviewMeals: bigint; excludedMeals: bigint }> {
   let existing: Profile | undefined;
   if (input.cookware === undefined || input.tools === undefined) {
     try {

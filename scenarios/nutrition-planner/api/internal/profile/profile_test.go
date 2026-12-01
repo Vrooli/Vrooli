@@ -3,6 +3,7 @@ package profile
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -39,7 +40,7 @@ func TestDraftIsSeparateUntilApply(t *testing.T) {
 	}
 	s := NewService(NewSQLiteRepository(db, schedule.System()))
 	ctx := context.Background()
-	if _, err = s.SaveDraft(ctx, "w1", `{"step":2,"preset":"vegan"}`); err != nil {
+	if _, err = s.SaveDraft(ctx, "w1", `{"step":3,"preset":"vegan","mealSlots":["breakfast"]}`); err != nil {
 		t.Fatal(err)
 	}
 	p, err := s.Get(ctx, "w1")
@@ -49,7 +50,16 @@ func TestDraftIsSeparateUntilApply(t *testing.T) {
 	if p.DraftJSON == "" || p.Preset != "everything" {
 		t.Fatalf("draft mutated active profile: %#v", p)
 	}
-	p, err = s.Apply(ctx, ApplyInput{WorkspaceID: "w1", Preset: "vegan", Allergies: []string{"peanut"}, Appliances: []string{"stove"}, Cookware: []string{"saucepan"}, Tools: []string{"chef_knife"}})
+	expected := p.Revision
+	stale := expected - 1
+	if _, err := s.Apply(ctx, ApplyInput{WorkspaceID: "w1", ExpectedRevision: &stale, CompleteSetup: true}); !errors.Is(err, ErrStaleRevision) {
+		t.Fatalf("stale setup apply: %v", err)
+	}
+	current, err := s.Get(ctx, "w1")
+	if err != nil || current.DraftJSON != p.DraftJSON {
+		t.Fatalf("stale apply changed draft: %#v, %v", current, err)
+	}
+	p, err = s.Apply(ctx, ApplyInput{WorkspaceID: "w1", ExpectedRevision: &expected, CompleteSetup: true, Preset: "vegan", Allergies: []string{"peanut"}, Appliances: []string{"stove"}, Cookware: []string{"saucepan"}, Tools: []string{"chef_knife"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,6 +69,13 @@ func TestDraftIsSeparateUntilApply(t *testing.T) {
 	p, err = s.Get(ctx, "w1")
 	if err != nil || len(p.Appliances) != 1 || p.Appliances[0] != "stove" || len(p.Cookware) != 1 || p.Cookware[0] != "saucepan" || len(p.Tools) != 1 || p.Tools[0] != "chef_knife" {
 		t.Fatalf("equipment selections did not round-trip: %#v, %v", p, err)
+	}
+	var setup struct {
+		Completed bool     `json:"setupCompleted"`
+		MealSlots []string `json:"mealSlots"`
+	}
+	if err := json.Unmarshal([]byte(p.DraftJSON), &setup); err != nil || !setup.Completed || len(setup.MealSlots) != 1 || setup.MealSlots[0] != "breakfast" {
+		t.Fatalf("completed setup did not preserve meal slots: %#v, %v", setup, err)
 	}
 	p, err = s.Apply(ctx, ApplyInput{WorkspaceID: "w1", Preset: p.Preset, Appliances: p.Appliances, Cookware: []string{}, Tools: []string{}})
 	if err != nil || len(p.Cookware) != 0 || len(p.Tools) != 0 {
@@ -97,7 +114,7 @@ func TestGetMissingProfileReturnsDomainErrorAndApplyCreatesFirstProfile(t *testi
 	}
 }
 
-func TestSQLiteRepositoryAddsEquipmentColumnsToExistingProfiles(t *testing.T) {
+func TestSQLiteRepositoryAddsOptionalColumnsToExistingProfiles(t *testing.T) {
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -131,6 +148,9 @@ func TestSQLiteRepositoryAddsEquipmentColumnsToExistingProfiles(t *testing.T) {
 	}
 	if len(loaded.KitchenDevices) != 0 {
 		t.Fatalf("legacy profile should have no inferred physical devices: %#v", loaded.KitchenDevices)
+	}
+	if loaded.TemporaryPriorities != nil {
+		t.Fatalf("legacy profile should have no temporary priorities: %#v", loaded.TemporaryPriorities)
 	}
 }
 

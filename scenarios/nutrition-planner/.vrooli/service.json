@@ -130,7 +130,16 @@
     }
   },
   "dependencies": {
-    "scenarios": {},
+    "scenarios": {
+      "image-tools": {
+        "name": "image-tools",
+        "description": "Local image generation and label recognition for Nooch.",
+        "required": false,
+        "startup_policy": "ignore",
+        "purpose": "Opt-in local artwork generation",
+        "degraded_behavior": "Keep curated meal artwork and the deterministic planning loop available."
+      }
+    },
     "resources": {}
   },
   "storage": {

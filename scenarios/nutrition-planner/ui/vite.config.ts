@@ -1,7 +1,30 @@
-import { defineConfig, type UserConfig } from "vite";
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
+import { defineConfig, type UserConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import stringsCodegen from "./scripts/vite-plugin-strings-codegen.mjs";
 import { sourceLibraryResolver } from "../../../packages/react-component-library/tooling/resolve-specifier.mjs";
+
+function offlineWorker(): Plugin {
+  return {
+    name: "nooch-offline-worker",
+    apply: "build",
+    enforce: "post",
+    generateBundle(_options, bundle) {
+      const mealMedia = readdirSync(new URL("./public/assets/meal-media", import.meta.url), { withFileTypes: true })
+        .filter((entry) => entry.isFile() && /\.[a-f0-9]{12}\.webp$/.test(entry.name))
+        .map((entry) => `assets/meal-media/${entry.name}`);
+      const assets = [...Object.keys(bundle).filter((file) => file.startsWith("assets/")), ...mealMedia].sort();
+      const version = createHash("sha256").update(assets.join("\n")).digest("hex").slice(0, 16);
+      const worker = readFileSync(new URL("./scripts/service-worker.js", import.meta.url), "utf8");
+      this.emitFile({
+        type: "asset",
+        fileName: "sw.js",
+        source: `const shellVersion = ${JSON.stringify(version)};\nconst assets = ${JSON.stringify(assets)};\n${worker}`,
+      });
+    },
+  };
+}
 
 // Mode-aware config. A regular `vite build` ships the lean prod artifact;
 // `vite build --mode profile` produces a perf-build channel for performance
@@ -30,18 +53,19 @@ export default defineConfig(({ mode }): UserConfig => {
 
   return {
     base: './',  // Required for tunnel/proxy contexts
-    plugins: [sourceLibraryResolver({ devOnly: true }), react(), stringsCodegen()],
-    resolve: isProfile
-      ? {
-          alias: {
-            "react-dom/client": "react-dom/profiling",
-            // Internal references inside react-dom/client.js do
-            // `require('react-dom')`, which would resolve back to the
-            // stripped-prod bundle. Force them through the profiling entry too.
-            "react-dom$": "react-dom/profiling",
-          },
-        }
-      : undefined,
+    plugins: [sourceLibraryResolver({ devOnly: true }), react(), stringsCodegen(), offlineWorker()],
+    resolve: {
+      dedupe: ["react", "react-dom", "react-router-dom", "@tanstack/react-query", "react-i18next", "i18next", "@testing-library/react"],
+      ...(isProfile && {
+        alias: {
+          "react-dom/client": "react-dom/profiling",
+          // Internal references inside react-dom/client.js do
+          // `require('react-dom')`, which would resolve back to the
+          // stripped-prod bundle. Force them through the profiling entry too.
+          "react-dom$": "react-dom/profiling",
+        },
+      }),
+    },
     esbuild: isProfile
       ? {
           keepNames: true,
@@ -49,6 +73,7 @@ export default defineConfig(({ mode }): UserConfig => {
       : undefined,
     test: {
       globals: true,
+      server: { deps: { inline: [/@vrooli\/api-base/] } },
       environment: 'jsdom',
       setupFiles: ['./src/test-setup.ts'],
       // `scripts/*.test.mjs` are node:test suites run by `pnpm test:template-library`;

@@ -1,8 +1,9 @@
 import { createClient } from "@connectrpc/connect";
 import { InventoryService } from "@vrooli/proto-types/nutrition-planner/v1/inventory/inventory_pb";
-import { transport } from "./client";
+import { freshTransport, transport, type ReadOptions } from "./client";
 
 const client = createClient(InventoryService, transport);
+const freshClient = createClient(InventoryService, freshTransport);
 
 export type InventoryAmountMode = "exact" | "estimated" | "qualitative" | "out" | "unknown";
 export type InventoryEvent = { id: string; lotId: string; workspaceId: string; kind: string; itemId: string; batchId: string; amount: string; amountMode: InventoryAmountMode; expression: string; storage: string; bestBeforeDate: string; useSoon: boolean; unit: string; recipeId: string; createdAt: string };
@@ -12,8 +13,8 @@ function mapEvent(event: { id: string; lotId?: string; workspaceId: string; kind
   return { id: event.id, lotId: event.lotId || event.id, workspaceId: event.workspaceId, kind: event.kind, itemId: event.itemId, batchId: event.batchId, amount: event.amount, amountMode: (event.amountMode || "exact") as InventoryAmountMode, expression: event.expression || "", storage: event.storage || "", bestBeforeDate: event.bestBeforeDate || "", useSoon: event.useSoon ?? false, unit: event.unit, recipeId: event.recipeId, createdAt: event.createdAt };
 }
 
-export async function listInventoryEvents(workspaceId: string): Promise<InventoryEvent[]> {
-  const response = await client.listEvents({ workspaceId });
+export async function listInventoryEvents(workspaceId: string, options?: ReadOptions): Promise<InventoryEvent[]> {
+  const response = await (options?.fresh ? freshClient : client).listEvents({ workspaceId });
   return response.events.map(mapEvent);
 }
 
@@ -28,7 +29,7 @@ export async function correctInventoryBatchYield(input: { workspaceId: string; e
   return { id: response.batch.id, recipeId: response.batch.recipeId, recipeRevision: response.batch.recipeRevision, yieldAmount: response.batch.yieldAmount, availableAmount: response.batch.availableAmount, unit: response.batch.unit };
 }
 
-export async function recordInventoryEvent(input: { workspaceId: string; id: string; lotId?: string; kind: string; itemId: string; amount: string; amountMode?: InventoryAmountMode; expression?: string; storage?: string; bestBeforeDate?: string; useSoon?: boolean; unit: string }): Promise<InventoryEvent> {
+export async function recordInventoryEvent(input: { workspaceId: string; id: string; lotId?: string; kind: string; itemId: string; amount: string; amountMode?: InventoryAmountMode; expression?: string; storage?: string; bestBeforeDate?: string; useSoon?: boolean; unit: string; stockDraftBase?: { latestEventId: string; matchingEventIds: string[] } }): Promise<InventoryEvent> {
   const response = await client.recordEvent({ ...input, lotId: input.lotId ?? input.id, amountMode: input.amountMode ?? "exact", expression: input.expression ?? "", storage: input.storage ?? "pantry", bestBeforeDate: input.bestBeforeDate ?? "", useSoon: input.useSoon ?? false, batchId: "", recipeId: "", createdAt: new Date().toISOString() });
   if (!response.event) throw new Error("The API returned no inventory event.");
   return mapEvent(response.event);

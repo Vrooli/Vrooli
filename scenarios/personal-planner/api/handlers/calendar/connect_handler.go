@@ -198,6 +198,14 @@ func (h *connectHandler) UpdateEvent(ctx context.Context, req *connect.Request[v
 	return connect.NewResponse(&v.UpdateEventResponse{Event: eventToProto(updated)}), nil
 }
 
+func (h *connectHandler) SetEventCanceled(ctx context.Context, req *connect.Request[v.SetEventCanceledRequest]) (*connect.Response[v.SetEventCanceledResponse], error) {
+	event, err := h.deps.Events.SetCanceled(ctx, req.Msg.EventId, req.Msg.ExpectedRevision, req.Msg.Canceled)
+	if err != nil {
+		return nil, d.ToConnectError(err)
+	}
+	return connect.NewResponse(&v.SetEventCanceledResponse{Event: eventToProto(event)}), nil
+}
+
 func ints(values []int32) []int {
 	out := make([]int, len(values))
 	for i, value := range values {
@@ -215,7 +223,7 @@ func routineToProto(r d.Routine) *v.Routine {
 }
 
 func eventToProto(event d.Event) *v.CalendarEvent {
-	return &v.CalendarEvent{Id: event.ID, Title: event.Title, Subject: event.Subject, Notes: event.Notes, Availability: event.Availability, Timezone: event.Timezone, AllDay: event.AllDay, StartDate: event.StartDate, EndDateExclusive: event.EndDateExclusive, StartAt: event.StartAt, EndAt: event.EndAt, Provider: event.Provider, ProviderCalendarId: event.ProviderCalendarID, ProviderEventId: event.ProviderEventID, OccurrenceId: event.OccurrenceID, Revision: event.Revision, CreatedAt: timestamppb.New(event.CreatedAt), UpdatedAt: timestamppb.New(event.UpdatedAt)}
+	return &v.CalendarEvent{Id: event.ID, Title: event.Title, Subject: event.Subject, Notes: event.Notes, Availability: event.Availability, Timezone: event.Timezone, AllDay: event.AllDay, StartDate: event.StartDate, EndDateExclusive: event.EndDateExclusive, StartAt: event.StartAt, EndAt: event.EndAt, Provider: event.Provider, ProviderCalendarId: event.ProviderCalendarID, ProviderEventId: event.ProviderEventID, OccurrenceId: event.OccurrenceID, Revision: event.Revision, Canceled: event.Canceled, CreatedAt: timestamppb.New(event.CreatedAt), UpdatedAt: timestamppb.New(event.UpdatedAt)}
 }
 
 func eventFromProto(event *v.CalendarEvent) d.Event {

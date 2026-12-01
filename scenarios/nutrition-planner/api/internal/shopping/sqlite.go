@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"nutrition-planner/internal/decimalx"
+	"nutrition-planner/internal/inventory"
 
 	"github.com/vrooli/api-core/schedule"
 )
@@ -61,6 +62,15 @@ func (r *sqliteRepository) PersistedState(ctx context.Context, workspaceID strin
 		return PersistedState{}, err
 	}
 	defer tx.Rollback()
+	state, err := ReadPersistedState(ctx, tx, workspaceID)
+	if err != nil {
+		return PersistedState{}, err
+	}
+	return state, tx.Commit()
+}
+
+// ReadPersistedState reads the shopping records inside the caller's snapshot.
+func ReadPersistedState(ctx context.Context, tx *sql.Tx, workspaceID string) (PersistedState, error) {
 	state := PersistedState{Checks: map[string]bool{}, HaveThis: map[string]bool{}, Reviews: []PersistedReview{}}
 	for _, query := range []struct {
 		table string
@@ -88,13 +98,13 @@ func (r *sqliteRepository) PersistedState(ctx context.Context, workspaceID strin
 			return PersistedState{}, err
 		}
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT review_id,payload_hash,created_at FROM shopping_purchase_reviews WHERE workspace_id=? ORDER BY review_id`, workspaceID)
+	rows, err := tx.QueryContext(ctx, `SELECT r.review_id,r.payload_hash,r.created_at,COALESCE(c.created_at,''),COALESCE(c.replacement_review_id,'') FROM shopping_purchase_reviews r LEFT JOIN shopping_purchase_recoveries c USING(workspace_id,review_id) WHERE r.workspace_id=? ORDER BY r.review_id`, workspaceID)
 	if err != nil {
 		return PersistedState{}, err
 	}
 	for rows.Next() {
 		var review PersistedReview
-		if err := rows.Scan(&review.ID, &review.PayloadHash, &review.CreatedAt); err != nil {
+		if err := rows.Scan(&review.ID, &review.PayloadHash, &review.CreatedAt, &review.RecoveredAt, &review.ReplacementReviewID); err != nil {
 			rows.Close()
 			return PersistedState{}, err
 		}
@@ -131,37 +141,67 @@ func (r *sqliteRepository) PersistedState(ctx context.Context, workspaceID strin
 			return PersistedState{}, err
 		}
 	}
-	if err := tx.Commit(); err != nil {
+	state.ManualItems, err = readManualItems(ctx, tx, workspaceID)
+	if err != nil {
 		return PersistedState{}, err
 	}
-	return state, nil
+	state.Aisles, err = readAisles(ctx, tx, workspaceID)
+	return state, err
 }
 
 // ConfirmPurchases stores the reviewed trip and appends all actual purchase events
 // in one transaction. Repeating an identical review is safe; changing its payload conflicts.
 func (r *sqliteRepository) ConfirmPurchases(ctx context.Context, workspaceID, reviewID string, lines []PurchaseLine) error {
 	if workspaceID == "" || reviewID == "" {
-		return errors.New("workspace and review id are required")
+		return invalidPurchase("workspace and review id are required")
 	}
+	lines, payloadHash, err := canonicalPurchase(lines)
+	if err != nil {
+		return err
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var existing string
+	err = tx.QueryRowContext(ctx, `SELECT payload_hash FROM shopping_purchase_reviews WHERE workspace_id=? AND review_id=?`, workspaceID, reviewID).Scan(&existing)
+	if err == nil {
+		if existing != payloadHash {
+			return fmt.Errorf("%w: purchase review ID %q already has different recorded details", ErrPurchaseConflict, reviewID)
+		}
+		return tx.Commit()
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if err := validateManualPurchases(ctx, tx, workspaceID, lines, false); err != nil {
+		return err
+	}
+	created := r.clock.Now().UTC().Format(time.RFC3339Nano)
+	if err := storePurchase(ctx, tx, workspaceID, reviewID, payloadHash, lines, created, created); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func canonicalPurchase(lines []PurchaseLine) ([]PurchaseLine, string, error) {
 	if len(lines) == 0 {
-		return errors.New("purchase review must include reviewed rows")
+		return nil, "", invalidPurchase("purchase review must include reviewed rows")
 	}
 	lines = append([]PurchaseLine(nil), lines...)
 	sort.Slice(lines, func(i, j int) bool { return lines[i].Key < lines[j].Key })
 	seen := map[string]bool{}
 	for _, line := range lines {
 		if line.Key == "" || line.ItemID == "" || line.Unit == "" || seen[line.Key] {
-			return errors.New("purchase review rows require unique keys, item ids, and units")
+			return nil, "", invalidPurchase("purchase review rows require unique keys, item ids, and units")
 		}
 		seen[line.Key] = true
 		if line.Omitted {
 			continue
 		}
-		if line.Amount.IsUnknown() || line.Amount.IsZero() {
-			return fmt.Errorf("purchase row %q requires a positive actual quantity", line.Key)
-		}
-		if comparison, _ := decimalx.Compare(line.Amount, decimalx.KnownInt(0)); comparison < 0 {
-			return fmt.Errorf("purchase row %q requires a positive actual quantity", line.Key)
+		if comparison, err := decimalx.Compare(line.Amount, decimalx.KnownInt(0)); err != nil || comparison <= 0 {
+			return nil, "", invalidPurchase("purchase row %q requires a positive actual quantity", line.Key)
 		}
 	}
 	type canonicalLine struct {
@@ -178,28 +218,14 @@ func (r *sqliteRepository) ConfirmPurchases(ctx context.Context, workspaceID, re
 	}
 	payload, err := json.Marshal(canonical)
 	if err != nil {
-		return err
+		return nil, "", err
 	}
 	digest := sha256.Sum256(payload)
-	payloadHash := hex.EncodeToString(digest[:])
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	var existing string
-	err = tx.QueryRowContext(ctx, `SELECT payload_hash FROM shopping_purchase_reviews WHERE workspace_id=? AND review_id=?`, workspaceID, reviewID).Scan(&existing)
-	if err == nil {
-		if existing != payloadHash {
-			return fmt.Errorf("purchase review id %q reused with different payload", reviewID)
-		}
-		return tx.Commit()
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return err
-	}
-	created := r.clock.Now().UTC().Format(time.RFC3339Nano)
-	if _, err = tx.ExecContext(ctx, `INSERT INTO shopping_purchase_reviews(workspace_id,review_id,payload_hash,created_at) VALUES(?,?,?,?)`, workspaceID, reviewID, payloadHash, created); err != nil {
+	return lines, hex.EncodeToString(digest[:]), nil
+}
+
+func storePurchase(ctx context.Context, tx *sql.Tx, workspaceID, reviewID, payloadHash string, lines []PurchaseLine, receiptTime, eventTime string) error {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO shopping_purchase_reviews(workspace_id,review_id,payload_hash,created_at) VALUES(?,?,?,?)`, workspaceID, reviewID, payloadHash, receiptTime); err != nil {
 		return err
 	}
 	for _, line := range lines {
@@ -207,46 +233,33 @@ func (r *sqliteRepository) ConfirmPurchases(ctx context.Context, workspaceID, re
 		if !line.Omitted {
 			amount = line.Amount.String()
 		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO shopping_purchase_review_lines(workspace_id,review_id,line_key,item_id,amount,unit,price,omitted) VALUES(?,?,?,?,?,?,?,?)`, workspaceID, reviewID, line.Key, line.ItemID, amount, line.Unit, line.Price, boolInt(line.Omitted)); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO shopping_purchase_review_lines(workspace_id,review_id,line_key,item_id,amount,unit,price,omitted) VALUES(?,?,?,?,?,?,?,?)`, workspaceID, reviewID, line.Key, line.ItemID, amount, line.Unit, line.Price, boolInt(line.Omitted)); err != nil {
 			return err
 		}
 		if line.Omitted {
 			continue
 		}
-		eventHash := sha256.Sum256([]byte(reviewID + "\x1f" + line.Key))
-		eventID := "shopping-purchase:" + hex.EncodeToString(eventHash[:])
-		if _, err = tx.ExecContext(ctx, `INSERT INTO inventory_events(workspace_id,event_id,kind,item_id,batch_id,amount,unit,recipe_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)`, workspaceID, eventID, "purchase", line.ItemID, "", line.Amount.String(), line.Unit, "", created); err != nil {
+		if IsManualKey(line.Key) {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM shopping_checks WHERE workspace_id=? AND line_key=?`, workspaceID, line.Key); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := appendPurchaseStock(ctx, tx, workspaceID, purchaseEventID(reviewID, line.Key), inventory.Purchase, "", line, eventTime); err != nil {
 			return err
 		}
 	}
-	return tx.Commit()
+	return nil
 }
 
-func (r *sqliteRepository) LatestPurchaseReview(ctx context.Context, workspaceID string) (map[string]PurchaseLine, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT line_key,item_id,amount,unit,price,omitted FROM shopping_purchase_review_lines WHERE workspace_id=? AND review_id=(SELECT review_id FROM shopping_purchase_reviews WHERE workspace_id=? ORDER BY created_at DESC,review_id DESC LIMIT 1)`, workspaceID, workspaceID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]PurchaseLine{}
-	for rows.Next() {
-		var line PurchaseLine
-		var amount string
-		var omitted int
-		if err := rows.Scan(&line.Key, &line.ItemID, &amount, &line.Unit, &line.Price, &omitted); err != nil {
-			return nil, err
-		}
-		line.Omitted = omitted != 0
-		if !line.Omitted {
-			var err error
-			line.Amount, err = decimalx.Parse(amount)
-			if err != nil {
-				return nil, err
-			}
-		}
-		out[line.Key] = line
-	}
-	return out, rows.Err()
+func purchaseEventID(reviewID, lineKey string) string {
+	digest := sha256.Sum256([]byte(reviewID + "\x1f" + lineKey))
+	return "shopping-purchase:" + hex.EncodeToString(digest[:])
+}
+
+func appendPurchaseStock(ctx context.Context, tx *sql.Tx, workspaceID, eventID string, kind inventory.EventKind, lotID string, line PurchaseLine, created string) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO inventory_events(workspace_id,event_id,kind,item_id,amount,unit,created_at,lot_id) VALUES(?,?,?,?,?,?,?,?)`, workspaceID, eventID, kind, line.ItemID, line.Amount.String(), line.Unit, created, lotID)
+	return err
 }
 
 func boolInt(value bool) int {
@@ -284,10 +297,17 @@ func (r *sqliteRepository) Checked(ctx context.Context, workspaceID string) (map
 }
 
 func (r *sqliteRepository) SetChecked(ctx context.Context, workspaceID, key string, checked bool) error {
-	value := 0
-	if checked {
-		value = 1
+	updatedAt := r.clock.Now().UTC().Format(time.RFC3339Nano)
+	if IsManualKey(key) {
+		// A queued pickup can arrive after another device removed the item.
+		// Treat it as already resolved so it does not block the rest of the queue.
+		_, err := r.db.ExecContext(ctx, `INSERT INTO shopping_checks(workspace_id,line_key,checked,updated_at)
+			SELECT workspace_id, line_key, ?, ? FROM shopping_manual_items
+			WHERE workspace_id=? AND line_key=? AND removed=0
+			ON CONFLICT(workspace_id,line_key) DO UPDATE SET checked=excluded.checked,updated_at=excluded.updated_at`, boolInt(checked), updatedAt, workspaceID, key)
+		return err
 	}
-	_, err := r.db.ExecContext(ctx, `INSERT INTO shopping_checks(workspace_id,line_key,checked,updated_at) VALUES(?,?,?,?) ON CONFLICT(workspace_id,line_key) DO UPDATE SET checked=excluded.checked,updated_at=excluded.updated_at`, workspaceID, key, value, r.clock.Now().UTC().Format(time.RFC3339Nano))
+	_, err := r.db.ExecContext(ctx, `INSERT INTO shopping_checks(workspace_id,line_key,checked,updated_at)
+		VALUES(?,?,?,?) ON CONFLICT(workspace_id,line_key) DO UPDATE SET checked=excluded.checked,updated_at=excluded.updated_at`, workspaceID, key, boolInt(checked), updatedAt)
 	return err
 }

@@ -248,3 +248,34 @@ func TestMigrateLegacyPlansRollsBackAllRowsOnMalformedData(t *testing.T) {
 		}
 	}
 }
+
+func TestHouseholdColumnMigratesExistingNormalizedPlans(t *testing.T) {
+	ctx := context.Background()
+	db := planningDB(t)
+	repo := NewSQLiteRepository(db, schedule.System())
+	draft := `{"occurrences":[{"date":"2026-12-01","recipeId":"old-r","quantity":"1.5"}]}`
+	if _, err := repo.Apply(ctx, "w", 0, draft); err != nil {
+		t.Fatal(err)
+	}
+	if err := MigrateLegacyPlans(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`ALTER TABLE plan_occurrences DROP COLUMN household_quantity`); err != nil {
+		t.Fatal(err)
+	}
+	if err := MigrateLegacyPlans(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	revision, raw, err := repo.Get(ctx, "w")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var restored Draft
+	if err := json.Unmarshal([]byte(raw), &restored); err != nil {
+		t.Fatal(err)
+	}
+	if revision != 1 || len(restored.Occurrences) != 1 || restored.Occurrences[0].Quantity != "1.5" ||
+		restored.Occurrences[0].HouseholdQuantity != "" || restored.Occurrences[0].PrepQuantity() != "1.5" {
+		t.Fatalf("legacy quantity did not keep its original interpretation: revision=%d draft=%+v", revision, restored)
+	}
+}

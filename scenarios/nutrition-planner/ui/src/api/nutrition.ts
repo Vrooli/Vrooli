@@ -1,8 +1,9 @@
 import { createClient } from "@connectrpc/connect";
 import { NutritionService } from "@vrooli/proto-types/nutrition-planner/v1/nutrition/nutrition_pb";
-import { transport } from "./client";
+import { freshTransport, transport, type ReadOptions } from "./client";
 
 const client = createClient(NutritionService, transport);
+const freshClient = createClient(NutritionService, freshTransport);
 export type NutritionTarget = { id: string; revision: bigint; nutrientId: string; lower: string; upper: string; period: string; scope: string; enforcement: string; provenance: string; effectiveFrom: string; effectiveTo: string; active: boolean };
 export type IntakeEvent = { id: string; date: string; recipeId: string; recipeRevision: bigint; nutrientId: string; amount: string; unit: string; reason: string; correctionOf: string; recordedAt: string };
 export type NutritionEvaluation = { nutrientId: string; known: string; complete: boolean; unresolved: string[]; status: string; reason: string };
@@ -37,4 +38,31 @@ export async function recordIntake(input: { workspaceId: string; id: string; dat
 export async function evaluateScope(input: { workspaceId: string; targetId: string; targetRevision: bigint; nutrientId: string; scope: string; intakes: Array<{ date: string; nutrientId: string; planned?: string; actual?: string; recorded: boolean; past: boolean }> }): Promise<NutritionEvaluation> {
   const response = await client.evaluateScope({ ...input, intakes: input.intakes.map((item) => ({ ...item, planned: item.planned ?? "", actual: item.actual ?? "" })) });
   return { nutrientId: response.nutrientId, known: response.known, complete: response.complete, unresolved: response.unresolved, status: response.status, reason: response.reason };
+}
+
+export type { DailyCoverage, CoverageSlice, CoverageNutrient, CoverageTarget, MealIntake } from "@vrooli/proto-types/nutrition-planner/v1/nutrition/nutrition_pb";
+
+export async function getCoverage(input: { workspaceId: string; fromDate: string; toDate: string; localDate: string; draftJson?: string }, options?: ReadOptions) {
+  return (await (options?.fresh ? freshClient : client).getCoverage(input)).days;
+}
+
+export async function getRecipeCoverage(input: { workspaceId: string; recipeId: string; recipeRevision: bigint; quantity: string }) {
+  const result = await client.getRecipeCoverage(input);
+  if (!result.coverage) throw new Error("Recipe nutrition is unavailable.");
+  return result.coverage;
+}
+
+export async function setMealIntake(input: {
+  workspaceId: string;
+  date: string;
+  slotName: string;
+  recipeId: string;
+  recipeRevision: bigint;
+  expectedPlanRevision: bigint;
+  quantity?: string;
+  remainingQuantity?: string;
+  undo?: boolean;
+  expectedIntake?: { recipeId?: string; recipeRevision?: bigint; quantity?: string; remainingQuantity?: string };
+}) {
+  return (await client.setMealIntake(input)).intake;
 }

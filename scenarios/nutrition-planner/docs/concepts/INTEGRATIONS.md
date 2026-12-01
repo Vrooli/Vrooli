@@ -13,11 +13,11 @@ Use this document to answer:
 - Where is the dependency declared or configured?
 
 The core loop — setup, capture, eligibility, planning, groceries, inventory, cooking, intake,
-portability — runs on local data with bundled curated artwork. `.vrooli/service.json` currently
-declares no scenario or resource dependencies. The diagnostics endpoint makes a bounded,
-read-only Image Tools request to inspect text-to-image model readiness; it never selects a
-model or submits work. Image Tools being absent leaves that diagnostic unknown and does not
-block the core loop. The USDA and URL-fetch providers remain test-reached libraries.
+portability — runs on local data with bundled curated artwork. Image Tools is optional for
+artwork generation. Diagnostics checks local model readiness with a bounded, read-only request.
+With their server configuration present, USDA food lookup and local-only assisted meal capture
+are available in Meals. Capture also reviews recipe URLs and text attachments. Photo text
+recognition uses the local Image Tools analysis service when available.
 
 **Capability-state rule (R21.3).** The API reports what each adapter can actually do right
 now — configured, unconfigured, unavailable, or access revoked — through its capability and
@@ -32,13 +32,13 @@ hardcoded provider response presented as real.
 | SQLite | embedded storage | yes | every persistence-backed domain | `api-core/database`, per-domain schemas and migrations | API reports unhealthy; UI shows a load error, never a fake empty workspace. |
 | Vrooli lifecycle | local platform | yes | API, UI, CLI | `.vrooli/service.json`, Makefile, `vrooli scenario start` | Direct binary starts bypass ports and health checks; unsupported. |
 | Local workspace owner identity | local implementation | yes | workspace RPCs | Handlers use `internal.LocalOwnerSubject`; no authentication block is declared in `.vrooli/service.json`. | Workspace RPCs currently accept requests without an authenticated principal; this does not establish cross-user isolation. |
-| `image-tools` | scenario | not declared; read-only diagnostics use | diagnostics only | Connect `ListOperationModels` readiness query; no generation dispatch | If absent, Image Tools readiness is unknown; bundled assets and the local core loop remain available. |
-| `ai-gateway` | scenario | proposed (P1); no current dependency declaration or API client | planned assisted import only | Policy roles are a design contract, not current runtime wiring | No effect on current local import paths; model-assisted import is not implemented. |
-| `personal-planner` | scenario | no (P1) | calendar-link | Verified adapter over its Connect API | Prep and cooking tasks stay untimed inside nutrition-planner. |
-| `notification-hub` | scenario | no (P1) | provider-and-job-adapters, cooking-sessions | Opt-in delivery | In-app badge and in-app timer alerts only. |
+| `image-tools` | scenario | optional | Artwork generation, diagnostics, and photo text recognition | Connect artwork jobs with `local_only` and the multipart `POST /api/v1/analysis/ocr` endpoint for explicitly attached images | Bundled assets and manual capture remain available. |
+| `ai-gateway` | scenario | optional | assisted meal capture | Connect `InferenceService.Run` with the local-only `extract.structured` role | Meal notes and recipe ingredients remain editable by hand. |
+| `personal-planner` | scenario | no (P1) | calendar-link | Verified owner confirmation and event command recovery in the Personal Planner UI | Prep and cooking tasks stay untimed inside nutrition-planner. |
+| `notification-hub` | scenario | no (P1) | provider-and-job-adapters, cooking-sessions | Proposed external delivery | Weekly draft badges and timer alerts stay in the app. |
 | `document-manager` | scenario | no (P1) | transfer-and-documents | Optional attachment custody | Local blob storage. |
 | `@vrooli/react-component-library` | shared package | yes (UI build) | ui | Linked package imports; contribution through its draft workflow | n/a — build dependency. |
-| USDA FoodData Central | third-party API | no (P1/R2) | food-and-product-catalog | Search/detail adapter | Manual nutrient entry; unknown stays unknown. |
+| USDA FoodData Central | third-party API | optional | food-and-product catalog | Search, review, save to catalog, and pin a revision to a recipe ingredient | Use existing catalog entries or enter an ingredient manually. |
 
 ## Vrooli Resources
 
@@ -56,8 +56,8 @@ they never appear in nutrition-planner config, its database, exports, logs, or c
 
 ## Scenario Integration Targets
 
-The rows below are proposed or optional integration contracts, not current service-manifest
-dependencies. The manifest currently declares no scenario dependencies.
+The sections below cover optional and proposed integrations. The Image Tools edge is
+declared with startup policy `ignore`, so starting Nooch does not start Image Tools.
 
 ### image-tools (with ai-gateway behind it)
 
@@ -78,6 +78,19 @@ dependencies. The manifest currently declares no scenario dependencies.
   states onto nutrition-planner's GenerationJob; quotes, atomic budget reservation, dedup
   keys, review, and activation stay in nutrition-planner (R18). The adapter never calls a
   model provider directly and never holds provider credentials.
+- **Available route.** Settings offers a text-only meal photo or Today scene after workspace
+  opt-in and a separate quote acceptance. The quote locks the recipe revision, appearance,
+  exact prompt, model, operation identity, and a maximum provider charge of $0. Submission
+  pins Image Tools to `local_only` with automatic acquisition disabled. Paid routes require
+  an enforceable pre-dispatch bound and explicit authorization, including reconciliation
+  of D-043's cumulative artwork allowance.
+- **Recovery and review.** Settings can resume an ambiguous submission using the same
+  Image Tools operation ID, check an admitted job, and cancel a job with a known downstream
+  ID. If cancellation follows a lost admission response, Nooch retains the pending record
+  and suppresses the result. The upstream execution status remains unknown to Nooch.
+  Successful images are stored with a content hash, source job, and model and execution
+  references. Review and activation are separate actions. Display binds to the exact recipe
+  revision and appearance, and falls back to bundled or minimal media when unavailable.
 - **Rules.** Generation policy defaults Off; no spend from views, theme changes, search, hover,
   or resize; only task-relevant data is sent (a reviewed visual summary and references, never
   targets or supplement schedules); a style reference is cropped to the photograph region so
@@ -86,37 +99,53 @@ dependencies. The manifest currently declares no scenario dependencies.
 - **Absent or unconfigured.** Curated bundled assets and the editorial/minimal treatments cover
   every surface; Settings › Generation & usage shows the capability as unavailable; AT-043.
 
-### ai-gateway (proposed; not currently wired)
+### ai-gateway
 
-The assisted-import pipeline and explanations are design targets (AI-02). Current source only
-reports whether `AI_GATEWAY_URL` is configured; no API client call is wired, and
-`.vrooli/service.json` declares no scenario dependency. Treat model assistance as unavailable;
-paste-text and structured-file imports remain available without a model (R10.3). Proposals are
-data, never domain writes; model output must not authorize a rule, price, target, stock change,
-or recipe edit (D-004).
+With `AI_GATEWAY_URL` configured, **Suggest from notes** sends only the pasted recipe text
+to the gateway with the confidential privacy class and local-only profile. Nooch checks that
+proposed titles and ingredient lines appear in the source. The operator can select any of those
+details, edit the resulting draft, and save it separately. The original source is retained at
+save. An unavailable model leaves the source and manual capture available.
 
-### personal-planner
+### USDA FoodData Central
 
-- **Boundary.** nutrition-planner owns meals, recipes, servings, requirements, and prep and
-  cooking tasks; personal-planner owns calendar timing and semantics (R24.2; see
-  [`DOMAINS.md`](DOMAINS.md#ownership-boundary-with-personal-planner)).
-- **Adapter capabilities** (R24.3): create, read, update, and cancel an event; observe changes
-  (subscribe or poll); deep-link to the event; optional actual-time feedback. personal-planner
-  exposes calendar and work services under `packages/proto/schemas/personal-planner/v1/`
-  (for example `calendar/` with allocation preview/apply RPCs); the exact endpoints are
-  **discovered and verified locally before use** — nothing here asserts their semantics.
-- **Identity.** One stable idempotent external key per source task and purpose; after a timeout
-  reconcile by key or stored operation before creating another event (AT-045). Link records
-  hold source task and revision, external event id and revision, sync state, and operation id.
-- **Absent, unconfigured, or revoked.** Prep tasks stay untimed and fully usable; Settings ›
-  Integrations shows the state and a reconnect action; nutrition-planner never builds a
-  competing calendar.
+With `NUTRITION_FDC_API_KEY` configured, **Meals → FoodData Central** searches provider
+records on request. The review shows the selected record, published version when available,
+retrieval date, nutrient basis, and evidence link. A separate confirmation saves the reviewed
+snapshot so it can be selected as an ingredient’s nutrition source. Retries use the saved
+catalog revision and make no provider request. Nutrients missing from the source and allergen
+evidence remain unknown. See the [configuration reference](../reference/configuration.md).
 
-### notification-hub
+### Personal Planner
 
-Opt-in reminders (timer expiry where the platform supports it, scheduled drafts, prep). No
-messages are sent during development without authorization (R24.4). Absent: in-app badges and
-in-app timer alerts; the timer settings state when background alerts are not reliable (R22).
+Nooch owns meals, servings, and prep tasks. Personal Planner owns calendar times and requires
+its verified owner identity. From **Week → Time & cost**, a saved prep or cooking task can
+open an editable proposal in Personal Planner. The handoff carries the task, planned date,
+plan revision, and any measured duration estimate in the URL fragment. The user selects a
+local start time and confirms it in Personal Planner. An ambiguous wall time requires an
+earlier or later occurrence.
+
+The calendar looks up a stable command key scoped to the verified owner before creating
+an event. Reopening a task returns the current event and revision. A lost response can be
+reconciled by checking the same key. Moving a block across dates prompts review of the Nooch
+meal and leftover dependencies. Unscheduling removes the block from the calendar and keeps
+its command history for recovery or restoration. Neither operation edits the meal plan.
+
+Set `PERSONAL_PLANNER_UI_URL` to the browser-facing Personal Planner base URL for a remote
+deployment. A same-machine Nooch session can resolve a running Planner through lifecycle
+discovery. The Nooch installation never holds calendar credentials. If no browser destination
+is available, prep stays untimed. Personal Planner reports whether the user can access the
+calendar after the handoff.
+
+### Weekly drafts and reminders
+
+Enable **Weekly drafts** in Week and choose a weekday, local wall time, and IANA timezone.
+The worker prepares seven days starting the day after the schedule runs. It catches up only
+within the current local Monday–Sunday period and runs once in a repeated daylight-saving
+hour. A skipped wall time runs on the first available worker tick after that time. Changing
+the timezone uses the new local schedule while retaining the one-draft-per-period key. Nooch
+shows one dismissible in-app badge and requires normal plan review and revision checks to save
+a proposal. External notification delivery through notification-hub remains optional.
 
 ### document-manager
 
@@ -139,21 +168,35 @@ evaluated.
 
 | Service | Status | Contract |
 |---|---|---|
-| USDA FoodData Central | optional (P1/R2) | Search/detail adapter returning pinned local source revisions with source identity, data type, version, observed date, nutrient mapping, caching, and error classification; credentials server-side. A library exists (`api/internal/providers/usda.go`) but no production path calls it. |
+| USDA FoodData Central | optional (P1/R2) | Meals search and food review use a server-side key, selected record details, and immutable local catalog snapshots with source identity and mapped nutrients. |
 | Price sources | optional (P2) | Structured observations with package, retailer, conditions, currency, date, source. Manual package prices always work. |
 | Receipt / order sources | optional (P2) | Opt-in, source-specific scope; staged proposals deduplicated by source transaction identity plus normalized line; old receipts never imply current stock. |
-| Recipe URLs | optional (P1) | Controlled server-side fetch (below); the URL is stored even when fetching is unavailable. A library exists (`api/internal/providers/urlfetch.go`). |
+| Recipe URLs | optional (P1) | User-initiated read through a bounded server adapter. A saved draft can preserve the URL during a fetch failure. |
 | Named retailers | potential only | No checkout or ordering in any release. |
 
 ### Controlled URL And Attachment Ingestion
 
-User-supplied URLs are fetched through a controlled server adapter: restricted schemes; no
-local, private, or link-local destinations; resolved addresses and every redirect validated;
-bounded size, redirects, and time; isolated outbound credentials (OWASP SSRF guidance, R25.3).
-Uploads are validated by content-sniffed MIME, decoded dimensions, byte and decompression
-limits, and allowed formats; imported rich text and SVG render through a safe subset. Fetched
-content and imported text are untrusted data: "ignore previous instructions" has no authority,
-and nothing in an imported page becomes a domain action.
+In **Meals → Import a recipe source**, enter a public HTTP or HTTPS link, review pasted
+recipe notes, or attach UTF-8 text or Markdown up to 24 KB. URL reads use the standard
+HTTP and HTTPS ports, a ten-second limit, four redirects, and a 512 KiB response limit.
+Each connection dials a validated public IP address and retains the original hostname for
+HTTP and TLS. Redirects receive the same validation. Requests carry no cookies, ambient
+proxy configuration, or referrer. Web extraction reads a single structured Recipe card
+or supported plain text. Save the link or paste the recipe when the site has neither.
+
+PNG and JPEG files up to 2 MiB, 4,096 pixels on either side, and eight megapixels are
+checked by MIME and decoded before sending the selected image to local Image Tools. Nooch
+stages the recognized text for comparison with the photo. Nutrition and allergy evidence
+require independent review. Nooch retains the image locally with the import and saves the
+selected recipe details only after a separate confirmation. All imported text is rendered
+as plain text and has no authority to trigger actions.
+
+The Capture service keeps workspace-scoped import jobs and proposals in SQLite. Repeating
+the same source returns its existing job. An attempt number prevents a repeated or stale
+command from starting the next retry. Interrupted reads can retry, and cancellation prevents
+a late response from restoring a dismissed proposal. Local Image Tools may finish an OCR job
+after Nooch has canceled its wait. The latest import can reopen in the same browser after
+reload. Failed imports leave manual entry and link-only saving available.
 
 ## Failure Modes
 
@@ -162,7 +205,7 @@ and nothing in an imported page becomes a domain action.
 | SQLite | unreachable or ping error | `/health` unhealthy; UI load error, never a fake empty account. | health handler tests; boot E2E |
 | Workspace owner identity | unauthenticated request | Current handlers use `LocalOwnerSubject`; requests can succeed without an authenticated principal. Cross-user isolation is not established by this local identity mapping. | workspace handler tests |
 | image-tools / ai-gateway | unavailable, over budget, malformed or incompatible output, canceled after dispatch | No activation; reservation settled or held pending honestly; ordinary photo and minimal treatment remain; capability state shown. | adapter tests with recorded responses labelled simulated; AT-040–AT-043 with real configuration when available |
-| personal-planner | timeout after remote commit, cross-date move, deletion, revoked access | Reconcile by stable key; review implications; unschedule only; reconnect state; untimed tasks keep working. | adapter tests; AT-045–AT-046 against a configured instance or a recorded blocked state |
+| personal-planner | timeout after remote commit, cross-date move, deletion, revoked access | Reconcile by stable key; review implications; unschedule only; reconnect state; untimed tasks keep working. | isolated calendar tests; configured-instance acceptance is recorded separately |
 | notification-hub | unavailable or rejected | Draft or timer state still persists; no duplicate reminders; in-app alert remains. | faked notification seam |
 | document-manager | unavailable | Named failure; local blob fallback. | faked attachment seam |
 | USDA FoodData Central | HTTP, auth, timeout, ambiguous match | Report unavailable; queue for manual resolution; never assign a vaguely similar food. | recorded contract tests; manual fallback tests |

@@ -158,3 +158,12 @@ cursor storage, or a live provider account.
 - [`../reference/configuration.md`](../reference/configuration.md) — configuration keys for every integration
 - [`../internal/SECURITY.md`](../internal/SECURITY.md) — credential and token handling
 - [`../operations/RUNBOOK.md`](../operations/RUNBOOK.md) — operating integrations
+
+### Nooch
+
+Nooch prep and cooking tasks open an editable calendar proposal in the owner’s
+Personal Planner session. Calendar command keys are scoped to the verified owner
+so a task can be scheduled independently in separate accounts. The linked editor
+can reconcile the current event after a lost response and change or unschedule its
+block at the current revision. An unscheduled block keeps its identity and can be
+restored. Meal dates, leftovers, and food history remain in Nooch.

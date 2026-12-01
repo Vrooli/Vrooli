@@ -34,3 +34,39 @@ CREATE TABLE IF NOT EXISTS shopping_purchase_review_lines (
   PRIMARY KEY(workspace_id,review_id,line_key),
   FOREIGN KEY(workspace_id,review_id) REFERENCES shopping_purchase_reviews(workspace_id,review_id)
 );
+
+CREATE TABLE IF NOT EXISTS shopping_purchase_recoveries (
+  workspace_id TEXT NOT NULL,
+  review_id TEXT NOT NULL,
+  replacement_review_id TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  PRIMARY KEY(workspace_id,review_id),
+  FOREIGN KEY(workspace_id,review_id) REFERENCES shopping_purchase_reviews(workspace_id,review_id)
+);
+
+CREATE TABLE IF NOT EXISTS shopping_manual_items (
+  workspace_id TEXT NOT NULL,
+  line_key TEXT NOT NULL,
+  label TEXT NOT NULL,
+  amount TEXT NOT NULL,
+  unit TEXT NOT NULL,
+  aisle TEXT NOT NULL,
+  removed INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY(workspace_id,line_key)
+);
+
+CREATE TABLE IF NOT EXISTS shopping_aisle_orders (
+  workspace_id TEXT PRIMARY KEY,
+  aisle_order_json TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS shopping_line_aisles (
+  workspace_id TEXT NOT NULL,
+  line_key TEXT NOT NULL,
+  aisle TEXT NOT NULL,
+  PRIMARY KEY(workspace_id,line_key)
+);
+
+CREATE INDEX IF NOT EXISTS shopping_purchase_review_lines_by_line
+  ON shopping_purchase_review_lines(workspace_id,line_key);

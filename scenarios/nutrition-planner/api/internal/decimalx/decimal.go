@@ -40,15 +40,31 @@ func Parse(s string) (Decimal, error) {
 }
 
 func KnownInt(n int64) Decimal    { return Decimal{value: big.NewRat(n, 1)} }
-func (d Decimal) IsUnknown() bool { return d.unknown }
-func (d Decimal) IsZero() bool    { return !d.unknown && d.value.Sign() == 0 }
+func (d Decimal) IsUnknown() bool { return d.unknown || d.value == nil }
+func (d Decimal) IsZero() bool    { return !d.IsUnknown() && d.value.Sign() == 0 }
 func (d Decimal) String() string {
-	if d.unknown {
+	if d.IsUnknown() {
 		return "unknown"
 	}
 	return canonical(d.value)
 }
 func (d Decimal) MarshalJSON() ([]byte, error) { return json.Marshal(d.String()) }
+
+// RoundedString provides a finite interchange representation for calculated
+// ratios, including results such as one serving out of a three-serving yield.
+func (d Decimal) RoundedString(places int) string {
+	if d.IsUnknown() {
+		return "unknown"
+	}
+	s := d.value.FloatString(places)
+	if places > 0 {
+		s = strings.TrimRight(strings.TrimRight(s, "0"), ".")
+	}
+	if s == "-0" {
+		return "0"
+	}
+	return s
+}
 func (d *Decimal) UnmarshalJSON(b []byte) error {
 	var s string
 	if err := json.Unmarshal(b, &s); err != nil {
@@ -108,7 +124,33 @@ func binary(a, b Decimal, op func(*big.Rat, *big.Rat) *big.Rat) (Decimal, error)
 	return Decimal{value: op(a.value, b.value)}, nil
 }
 
+// Display truncates the fractional part to the requested precision without
+// changing the underlying exact value.
+func (d Decimal) Display(precision int) string {
+	if d.IsUnknown() {
+		return "unknown"
+	}
+	return format(d.value, max(0, precision))
+}
+
 func canonical(r *big.Rat) string {
+	// A reduced fraction terminates in base 10 only when the denominator
+	// has no prime factors except 2 and 5. Bound recurring decimals.
+	denominator := new(big.Int).Set(r.Denom())
+	remainder := new(big.Int)
+	for _, factor := range []*big.Int{big.NewInt(2), big.NewInt(5)} {
+		for remainder.Mod(denominator, factor).Sign() == 0 {
+			denominator.Quo(denominator, factor)
+		}
+	}
+	precision := -1
+	if denominator.Cmp(big.NewInt(1)) != 0 {
+		precision = 12
+	}
+	return format(r, precision)
+}
+
+func format(r *big.Rat, precision int) string {
 	if r.Sign() == 0 {
 		return "0"
 	}
@@ -125,13 +167,19 @@ func canonical(r *big.Rat) string {
 		return whole.String()
 	}
 	var frac strings.Builder
-	for rem.Sign() != 0 {
+	for rem.Sign() != 0 && (precision < 0 || frac.Len() < precision) {
 		rem.Mul(rem, big.NewInt(10))
 		digit := new(big.Int)
 		digit.QuoRem(rem, d, rem)
 		frac.WriteString(digit.String())
 	}
-	result := whole.String() + "." + frac.String()
+	result := whole.String()
+	if fraction := strings.TrimRight(frac.String(), "0"); fraction != "" {
+		result += "." + fraction
+	}
+	if result == "0" {
+		return result
+	}
 	if neg {
 		return "-" + result
 	}

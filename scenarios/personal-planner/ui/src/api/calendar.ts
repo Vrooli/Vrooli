@@ -20,11 +20,12 @@ export type CalendarEvent = {
   provider_event_id: string;
   occurrence_id: string;
   revision: number;
+  canceled?: boolean;
   created_at: string;
   updated_at: string;
 };
 
-export type CalendarEventInput = Omit<CalendarEvent, "id" | "revision" | "created_at" | "updated_at" | "provider" | "provider_calendar_id" | "provider_event_id" | "occurrence_id">;
+export type CalendarEventInput = Omit<CalendarEvent, "id" | "revision" | "canceled" | "created_at" | "updated_at" | "provider" | "provider_calendar_id" | "provider_event_id" | "occurrence_id">;
 
 export class CalendarEventRequestError extends Error {
   constructor(message: string, readonly status: number, readonly code?: string) {
@@ -62,10 +63,12 @@ export async function fetchCalendarEvent(id: string): Promise<CalendarEvent> {
 }
 
 export async function lookupCalendarEventByIdempotencyKey(key: string): Promise<CalendarEvent | null> {
-  const response = await fetch(`${API_BASE}/api/v1/calendar/event-commands/${encodeURIComponent(key)}`);
-  if (response.status === 404) return null;
-  if (!response.ok) throw new Error((await response.text()).trim() || `Calendar event status failed (${response.status})`);
-  return await response.json() as CalendarEvent;
+  try {
+    return await eventRequest<CalendarEvent>(`/api/v1/calendar/event-commands/${encodeURIComponent(key)}`, { cache: "no-store" });
+  } catch (error) {
+    if (error instanceof CalendarEventRequestError && error.status === 404) return null;
+    throw error;
+  }
 }
 
 export async function createCalendarEvent(event: CalendarEventInput, idempotencyKey: string): Promise<CalendarEvent> {
@@ -77,6 +80,9 @@ export async function updateCalendarEvent(id: string, event: CalendarEventInput,
 }
 
 export const calendarClient = createClient(CalendarService, transport);
+export async function setCalendarEventCanceled(event: CalendarEvent, canceled: boolean): Promise<void> {
+  await calendarClient.setEventCanceled({ eventId: event.id, expectedRevision: BigInt(event.revision), canceled });
+}
 export async function fetchTodayAllocations(localDate = ""): Promise<ListTodayAllocationsResponse> { return calendarClient.listTodayAllocations({ localDate }); }
 export async function fetchAllocations(startLocalDate: string, endLocalDate: string): Promise<ListAllocationsResponse> {
   return calendarClient.listAllocations({ startLocalDate, endLocalDate });

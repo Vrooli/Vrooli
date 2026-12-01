@@ -1,6 +1,10 @@
 package recipe
 
-import "fmt"
+import (
+	"fmt"
+
+	"nutrition-planner/internal/decimalx"
+)
 
 type (
 	Method struct {
@@ -8,12 +12,19 @@ type (
 		RequiredAppliances, RequiredCookware   []string
 		RequiredTools, RequiredDeviceFunctions []string
 		Steps                                  []MethodStep
+		Batchable                              bool
+		ReheatMinutes                          *int32
 	}
 	MethodStep struct {
-		ID, Instruction            string
-		DependsOn, Inputs, Outputs []string
-		Equipment, Settings        []string
-		AllocationCount            int
+		ID, Instruction, Title        string
+		DependsOn, Inputs, Outputs    []string
+		Equipment, Settings           []string
+		AllocationCount               int
+		Allocations                   []IngredientAllocation
+		ActiveMinutes, PassiveMinutes *int32
+	}
+	IngredientAllocation struct {
+		IngredientID, Amount string
 	}
 )
 
@@ -79,6 +90,25 @@ func ValidateMethod(m Method, available map[string]bool) error {
 		if step.AllocationCount > 1 {
 			return GraphError{fmt.Sprintf("steps[%d].allocation_count", i), "one ingredient use cannot be split across multiple allocations"}
 		}
+		seenAllocations := map[string]bool{}
+		for j, allocation := range step.Allocations {
+			path := fmt.Sprintf("steps[%d].allocations[%d]", i, j)
+			if !available[allocation.IngredientID] {
+				return GraphError{path, "allocation must reference a recipe ingredient"}
+			}
+			if seenAllocations[allocation.IngredientID] {
+				return GraphError{path, "duplicate allocation in one step"}
+			}
+			seenAllocations[allocation.IngredientID] = true
+			amount, err := decimalx.Parse(allocation.Amount)
+			if err != nil || amount.IsUnknown() {
+				return GraphError{path, "allocation amount must be a positive decimal in the ingredient unit"}
+			}
+			sign, _ := decimalx.Compare(amount, decimalx.KnownInt(0))
+			if sign <= 0 {
+				return GraphError{path, "allocation amount must be a positive decimal in the ingredient unit"}
+			}
+		}
 		for _, input := range step.Inputs {
 			if !available[input] && !produced[input] {
 				return GraphError{fmt.Sprintf("steps[%d].inputs", i), "dangling component reference: " + input}
@@ -89,6 +119,36 @@ func ValidateMethod(m Method, available map[string]bool) error {
 				return GraphError{fmt.Sprintf("steps[%d].outputs", i), "duplicate output: " + output}
 			}
 			produced[output] = true
+		}
+	}
+	return nil
+}
+
+// validateRecipeMethods checks allocation quantities against the canonical use.
+func validateRecipeMethods(methods []Method, ingredients []Ingredient) error {
+	available := ingredientIDs(ingredients)
+	quantities := make(map[string]decimalx.Decimal, len(ingredients))
+	for _, ingredient := range ingredients {
+		amount, _ := decimalx.Parse(ingredient.Amount)
+		quantities[ingredient.ID] = amount
+	}
+	for _, method := range methods {
+		if err := ValidateMethod(method, available); err != nil {
+			return err
+		}
+		allocated := make(map[string]decimalx.Decimal)
+		for _, step := range method.Steps {
+			for _, allocation := range step.Allocations {
+				id := allocation.IngredientID
+				amount, _ := decimalx.Parse(allocation.Amount)
+				if prior, exists := allocated[id]; exists {
+					amount, _ = decimalx.Add(prior, amount)
+				}
+				allocated[id] = amount
+				if comparison, err := decimalx.Compare(amount, quantities[id]); err == nil && comparison > 0 {
+					return GraphError{"steps.allocations", fmt.Sprintf("allocated amount for %q exceeds the recipe ingredient amount", id)}
+				}
+			}
 		}
 	}
 	return nil

@@ -205,7 +205,15 @@
           "type": "test",
           "phase": "unit",
           "status": "planned",
-          "notes": "Planned: setting two household servings leaves the individual's nutrition targets unchanged (R15.3, R23)."
+          "ref": "api/handlers/planning/household_servings_test.go",
+          "notes": "Setting two household servings increases cooking and shopping demand while preserving one-person portions, nutrition targets and Planned, Recorded, and Expected coverage (R15.3, R23)."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "ui/src/features/kitchen/KitchenPreferences.test.tsx",
+          "notes": "Exercises distinct temporary and baseline settings, one-meal and date scopes, zero weights, an explicit clear, and links to an affected draft review."
         }
       ]
     }

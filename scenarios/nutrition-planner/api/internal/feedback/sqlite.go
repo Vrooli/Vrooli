@@ -10,6 +10,7 @@ import (
 
 type SQLExecutor interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 type sqliteRepository struct {
@@ -17,7 +18,7 @@ type sqliteRepository struct {
 	clock schedule.Clock
 }
 
-func NewSQLiteRepository(db SQLExecutor, clock schedule.Clock) Repository {
+func NewSQLiteRepository(db SQLExecutor, clock schedule.Clock) *sqliteRepository {
 	return &sqliteRepository{db: db, clock: clock}
 }
 

@@ -1,13 +1,15 @@
 {
   "metadata": {
     "name": "perf-example-scroll",
-    "description": "EXAMPLE perf-capture flow (intent:performance). Assertion-free: it only drives an interaction so performance-health can trace it. Copy + edit the selector for the journey you are auditing, then: test-genie registry build → performance-health audit run <scenario> --workflow perf-example-scroll. NEVER bind a perf flow as a requirement automation case — it must stay out of the functional Playbooks suite.",
+    "description": "Capture scrolling below the meal hero on Today.",
     "labels": {
       "intent": "performance",
-      "reset": "none"
+      "reset": "none",
+      "requires_confirmation": "true",
+      "routed_isolation": "true"
     },
     "version": "1",
-    "execution_mode": "observer"
+    "execution_mode": "mutating"
   },
   "settings": {
     "viewport_width": 1440,
@@ -19,11 +21,13 @@
       "action": {
         "type": "ACTION_TYPE_WAIT",
         "wait": {
-          "selector": "@selector/layout.shell",
+          "selector": "@selector/layout.main",
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 15000
         },
-        "metadata": { "label": "Wait for app shell to mount" }
+        "metadata": {
+          "label": "Wait for app shell to mount"
+        }
       }
     },
     {
@@ -31,10 +35,12 @@
       "action": {
         "type": "ACTION_TYPE_SCROLL",
         "scroll": {
-          "selector": "@selector/layout.shell",
+          "selector": "@selector/layout.main",
           "delta_y": 2000
         },
-        "metadata": { "label": "Scroll the shell (replace with the journey under audit)" }
+        "metadata": {
+          "label": "Scroll the Today content"
+        }
       }
     }
   ],

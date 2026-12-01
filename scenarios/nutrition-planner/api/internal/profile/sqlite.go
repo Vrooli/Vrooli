@@ -27,11 +27,11 @@ type (
 
 func NewSQLiteRepository(db SQLExecutor, clock schedule.Clock) Repository {
 	r := &sqliteRepository{db: db, clock: clock}
-	r.initErr = r.ensureEquipmentColumns(context.Background())
+	r.initErr = r.ensureOptionalColumns(context.Background())
 	return r
 }
 
-func (r *sqliteRepository) ensureEquipmentColumns(ctx context.Context) error {
+func (r *sqliteRepository) ensureOptionalColumns(ctx context.Context) error {
 	rows, err := r.db.QueryContext(ctx, `PRAGMA table_info(profiles)`)
 	if err != nil {
 		return fmt.Errorf("inspect profile schema: %w", err)
@@ -54,12 +54,17 @@ func (r *sqliteRepository) ensureEquipmentColumns(ctx context.Context) error {
 	if err := rows.Close(); err != nil {
 		return fmt.Errorf("close profile schema: %w", err)
 	}
-	for _, column := range []string{"cookware_json", "tools_json", "kitchen_devices_json"} {
+	for _, column := range []string{"cookware_json", "tools_json", "kitchen_devices_json", "temporary_priorities_json"} {
 		if columns[column] {
 			continue
 		}
 		if _, err := r.db.ExecContext(ctx, `ALTER TABLE profiles ADD COLUMN `+column+` TEXT NOT NULL DEFAULT 'null'`); err != nil {
 			return fmt.Errorf("add profile column %s: %w", column, err)
+		}
+	}
+	if !columns["household_servings"] {
+		if _, err := r.db.ExecContext(ctx, `ALTER TABLE profiles ADD COLUMN household_servings INTEGER NOT NULL DEFAULT 1 CHECK (household_servings > 0)`); err != nil {
+			return fmt.Errorf("add profile household servings: %w", err)
 		}
 	}
 	return nil
@@ -69,7 +74,7 @@ func (r *sqliteRepository) Get(ctx context.Context, id string) (Profile, error) 
 	if r.initErr != nil {
 		return Profile{}, r.initErr
 	}
-	row := r.db.QueryRowContext(ctx, `SELECT workspace_id,revision,preset,preset_version,active_rules_json,excluded_groups_json,allergies_json,appliances_json,cookware_json,tools_json,kitchen_devices_json,cost_weight,effort_weight,variety_weight,draft_json FROM profiles WHERE workspace_id=?`, id)
+	row := r.db.QueryRowContext(ctx, `SELECT workspace_id,revision,preset,preset_version,active_rules_json,excluded_groups_json,allergies_json,appliances_json,cookware_json,tools_json,kitchen_devices_json,cost_weight,effort_weight,variety_weight,draft_json,temporary_priorities_json,household_servings FROM profiles WHERE workspace_id=?`, id)
 	profile, err := scan(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Profile{}, ErrNotFound{WorkspaceID: id}
@@ -78,13 +83,9 @@ func (r *sqliteRepository) Get(ctx context.Context, id string) (Profile, error) 
 }
 
 func (r *sqliteRepository) SaveDraft(ctx context.Context, id, draft string) (Profile, error) {
-	cur, err := r.Get(ctx, id)
+	cur, err := r.getOrDefault(ctx, id)
 	if err != nil {
-		var missing ErrNotFound
-		if !errors.As(err, &missing) {
-			return Profile{}, err
-		}
-		cur = Profile{WorkspaceID: id, Revision: 0, Preset: "everything", PresetVersion: CurrentPresetVersion, CostWeight: .34, EffortWeight: .33, VarietyWeight: .33}
+		return Profile{}, err
 	}
 	cur.Revision++
 	cur.DraftJSON = draft
@@ -94,19 +95,72 @@ func (r *sqliteRepository) SaveDraft(ctx context.Context, id, draft string) (Pro
 	return cur, nil
 }
 
-func (r *sqliteRepository) Apply(ctx context.Context, in ApplyInput) (Profile, error) {
-	cur, err := r.Get(ctx, in.WorkspaceID)
+func (r *sqliteRepository) SetTemporaryPriorities(ctx context.Context, id string, expected int64, priorities *TemporaryPriorities) (Profile, error) {
+	if err := priorities.Validate(); err != nil {
+		return Profile{}, err
+	}
+	cur, err := r.getOrDefault(ctx, id)
 	if err != nil {
-		var missing ErrNotFound
-		if !errors.As(err, &missing) {
+		return Profile{}, err
+	}
+	if expected != cur.Revision {
+		return Profile{}, ErrStaleRevision
+	}
+	cur.Revision++
+	cur.TemporaryPriorities = priorities
+	if err := r.write(ctx, cur); err != nil {
+		return Profile{}, err
+	}
+	return cur, nil
+}
+
+func (r *sqliteRepository) getOrDefault(ctx context.Context, id string) (Profile, error) {
+	cur, err := r.Get(ctx, id)
+	var missing ErrNotFound
+	if errors.As(err, &missing) {
+		return Profile{WorkspaceID: id, Preset: "everything", PresetVersion: CurrentPresetVersion, HouseholdServings: 1, CostWeight: .34, EffortWeight: .33, VarietyWeight: .33}, nil
+	}
+	return cur, err
+}
+
+func (r *sqliteRepository) Apply(ctx context.Context, in ApplyInput) (Profile, error) {
+	if in.HouseholdServings != nil && (*in.HouseholdServings < 1 || in.ExpectedRevision == nil) {
+		return Profile{}, errors.New("household servings require a positive whole number and an expected profile revision")
+	}
+	cur, err := r.getOrDefault(ctx, in.WorkspaceID)
+	if err != nil {
+		return Profile{}, err
+	}
+	if in.ExpectedRevision != nil && *in.ExpectedRevision != cur.Revision {
+		return Profile{}, ErrStaleRevision
+	}
+	if in.CompleteSetup {
+		if in.ExpectedRevision == nil {
+			return Profile{}, errors.New("completing setup requires an expected profile revision")
+		}
+		draft := make(map[string]json.RawMessage)
+		if cur.DraftJSON != "" {
+			if err := json.Unmarshal([]byte(cur.DraftJSON), &draft); err != nil || draft == nil {
+				return Profile{}, errors.New("the saved setup draft must be a JSON object")
+			}
+		}
+		draft["setupCompleted"] = json.RawMessage("true")
+		raw, err := json.Marshal(draft)
+		if err != nil {
 			return Profile{}, err
 		}
+		cur.DraftJSON = string(raw)
+	}
+	if in.ExpectedRevision == nil || cur.Revision == 0 || cur.Preset != in.Preset {
+		cur.PresetVersion = CurrentPresetVersion
+		cur.ActiveRules = ExpandPreset(in.Preset)
+	}
+	if in.HouseholdServings != nil {
+		cur.HouseholdServings = *in.HouseholdServings
 	}
 	cur.WorkspaceID = in.WorkspaceID
 	cur.Revision++
 	cur.Preset = in.Preset
-	cur.PresetVersion = CurrentPresetVersion
-	cur.ActiveRules = ExpandPreset(in.Preset)
 	cur.ExcludedGroups = in.ExcludedGroups
 	cur.Allergies = in.Allergies
 	cur.Appliances = in.Appliances
@@ -132,19 +186,49 @@ func (r *sqliteRepository) Apply(ctx context.Context, in ApplyInput) (Profile, e
 func (r *sqliteRepository) write(ctx context.Context, p Profile) error {
 	b := func(v []string) string { x, _ := json.Marshal(v); return string(x) }
 	devices, _ := json.Marshal(p.KitchenDevices)
-	_, err := r.db.ExecContext(ctx, `INSERT INTO profiles(workspace_id,revision,preset,preset_version,active_rules_json,excluded_groups_json,allergies_json,appliances_json,cookware_json,tools_json,kitchen_devices_json,cost_weight,effort_weight,variety_weight,draft_json,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(workspace_id) DO UPDATE SET revision=excluded.revision,preset=excluded.preset,preset_version=excluded.preset_version,active_rules_json=excluded.active_rules_json,excluded_groups_json=excluded.excluded_groups_json,allergies_json=excluded.allergies_json,appliances_json=excluded.appliances_json,cookware_json=excluded.cookware_json,tools_json=excluded.tools_json,kitchen_devices_json=excluded.kitchen_devices_json,cost_weight=excluded.cost_weight,effort_weight=excluded.effort_weight,variety_weight=excluded.variety_weight,draft_json=excluded.draft_json,updated_at=excluded.updated_at`, p.WorkspaceID, p.Revision, p.Preset, p.PresetVersion, b(p.ActiveRules), b(p.ExcludedGroups), b(p.Allergies), b(p.Appliances), b(p.Cookware), b(p.Tools), string(devices), strconv.FormatFloat(p.CostWeight, 'f', -1, 64), strconv.FormatFloat(p.EffortWeight, 'f', -1, 64), strconv.FormatFloat(p.VarietyWeight, 'f', -1, 64), p.DraftJSON, r.clock.Now().UTC().Format(time.RFC3339Nano))
+	priorities, err := json.Marshal(p.TemporaryPriorities)
+	if err != nil {
+		return fmt.Errorf("encode temporary priorities: %w", err)
+	}
+	expected := p.Revision - 1
+	result, err := r.db.ExecContext(ctx, `INSERT INTO profiles
+		(workspace_id,revision,preset,preset_version,active_rules_json,excluded_groups_json,allergies_json,appliances_json,cookware_json,tools_json,kitchen_devices_json,cost_weight,effort_weight,variety_weight,draft_json,updated_at,temporary_priorities_json,household_servings)
+		SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
+		WHERE ?=0 OR EXISTS (SELECT 1 FROM profiles WHERE workspace_id=? AND revision=?)
+		ON CONFLICT(workspace_id) DO UPDATE SET
+		  revision=excluded.revision,preset=excluded.preset,preset_version=excluded.preset_version,
+		  active_rules_json=excluded.active_rules_json,excluded_groups_json=excluded.excluded_groups_json,
+		  allergies_json=excluded.allergies_json,appliances_json=excluded.appliances_json,
+		  cookware_json=excluded.cookware_json,tools_json=excluded.tools_json,kitchen_devices_json=excluded.kitchen_devices_json,
+		  cost_weight=excluded.cost_weight,effort_weight=excluded.effort_weight,variety_weight=excluded.variety_weight,
+		  draft_json=excluded.draft_json,updated_at=excluded.updated_at,temporary_priorities_json=excluded.temporary_priorities_json,household_servings=excluded.household_servings
+		WHERE profiles.revision=?`, p.WorkspaceID, p.Revision, p.Preset, p.PresetVersion, b(p.ActiveRules), b(p.ExcludedGroups),
+		b(p.Allergies), b(p.Appliances), b(p.Cookware), b(p.Tools), string(devices),
+		strconv.FormatFloat(p.CostWeight, 'f', -1, 64), strconv.FormatFloat(p.EffortWeight, 'f', -1, 64),
+		strconv.FormatFloat(p.VarietyWeight, 'f', -1, 64), p.DraftJSON, r.clock.Now().UTC().Format(time.RFC3339Nano), string(priorities), p.HouseholdServings,
+		expected, p.WorkspaceID, expected, expected)
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err == nil && count != 1 {
+		return ErrStaleRevision
+	}
 	return err
 }
 
 func scan(s interface{ Scan(...any) error }) (Profile, error) {
 	var p Profile
-	var a, b, c, d, cookware, tools, devices, ew, vw, cw string
-	err := s.Scan(&p.WorkspaceID, &p.Revision, &p.Preset, &p.PresetVersion, &a, &b, &c, &d, &cookware, &tools, &devices, &cw, &ew, &vw, &p.DraftJSON)
+	var a, b, c, d, cookware, tools, devices, ew, vw, cw, priorities string
+	err := s.Scan(&p.WorkspaceID, &p.Revision, &p.Preset, &p.PresetVersion, &a, &b, &c, &d, &cookware, &tools, &devices, &cw, &ew, &vw, &p.DraftJSON, &priorities, &p.HouseholdServings)
 	if err != nil {
 		return Profile{}, err
 	}
 	if err = json.Unmarshal([]byte(devices), &p.KitchenDevices); err != nil {
 		return Profile{}, fmt.Errorf("decode profile kitchen devices: %w", err)
+	}
+	if err = json.Unmarshal([]byte(priorities), &p.TemporaryPriorities); err != nil {
+		return Profile{}, fmt.Errorf("decode temporary priorities: %w", err)
 	}
 	for _, item := range []struct {
 		raw string

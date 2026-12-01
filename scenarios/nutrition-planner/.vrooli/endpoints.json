@@ -79,7 +79,7 @@
       "category": "operations",
       "rest_exception": {
         "reason": "ops_probe",
-        "note": "Authenticated operator and workspace data-health report; no generated RPC is required.",
+        "note": "Anonymous workspace data-health report scoped to the server-derived local owner.",
         "proto_payloads": {
           "request": {
             "transport": "query",
@@ -94,6 +94,87 @@
             "conformance": "external_shape"
           }
         }
+      }
+    },
+    {
+      "id": "calendar_target",
+      "path": "/api/v1/calendar-target",
+      "method": "GET",
+      "summary": "Resolve the optional browser destination for meal calendar links",
+      "description": "",
+      "category": "operations",
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Read-only integration availability probe for the browser handoff.",
+        "proto_payloads": {
+          "request": {
+            "transport": "",
+            "conformance": ""
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "",
+            "conformance": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "artwork_get_settings",
+      "path": "/vrooli.nutrition_planner.v1.artwork.ArtworkService/GetArtworkSettings",
+      "method": "POST",
+      "summary": "Read local artwork permission, capability, and job history",
+      "description": "",
+      "category": "artwork"
+    },
+    {
+      "id": "artwork_set_permission",
+      "path": "/vrooli.nutrition_planner.v1.artwork.ArtworkService/SetArtworkPermission",
+      "method": "POST",
+      "summary": "Set workspace permission for local artwork generation",
+      "description": "",
+      "category": "artwork"
+    },
+    {
+      "id": "artwork_quote",
+      "path": "/vrooli.nutrition_planner.v1.artwork.ArtworkService/QuoteArtwork",
+      "method": "POST",
+      "summary": "Quote a local artwork attempt without submitting it",
+      "description": "",
+      "category": "artwork"
+    },
+    {
+      "id": "artwork_update",
+      "path": "/vrooli.nutrition_planner.v1.artwork.ArtworkService/UpdateArtwork",
+      "method": "POST",
+      "summary": "Accept, resume, cancel, review, or activate a scoped artwork job",
+      "description": "",
+      "category": "artwork"
+    },
+    {
+      "id": "artwork_list_active",
+      "path": "/vrooli.nutrition_planner.v1.artwork.ArtworkService/ListActiveArtwork",
+      "method": "POST",
+      "summary": "Read activated artwork for pinned recipe revisions",
+      "description": "",
+      "category": "artwork"
+    },
+    {
+      "id": "artwork_image",
+      "path": "/api/v1/artwork/{workspace}/{id}",
+      "method": "GET",
+      "summary": "Load generated artwork for review or display",
+      "description": "",
+      "category": "artwork",
+      "response": {
+        "type": "binary"
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Browsers load reviewed images by URL in a native image element."
       }
     },
     {
@@ -183,6 +264,78 @@
       "summary": "Get a food or product revision",
       "description": "",
       "category": "catalog"
+    },
+    {
+      "id": "capture_get_capabilities",
+      "path": "/vrooli.nutrition_planner.v1.capture.CaptureService/GetCaptureCapabilities",
+      "method": "POST",
+      "summary": "Get optional capture capabilities",
+      "description": "",
+      "category": "capture"
+    },
+    {
+      "id": "capture_search_foods",
+      "path": "/vrooli.nutrition_planner.v1.capture.CaptureService/SearchFoods",
+      "method": "POST",
+      "summary": "Search USDA FoodData Central",
+      "description": "",
+      "category": "capture"
+    },
+    {
+      "id": "capture_review_food",
+      "path": "/vrooli.nutrition_planner.v1.capture.CaptureService/ReviewFood",
+      "method": "POST",
+      "summary": "Review the sourced nutrient values for a food",
+      "description": "",
+      "category": "capture"
+    },
+    {
+      "id": "capture_save_food",
+      "path": "/vrooli.nutrition_planner.v1.capture.CaptureService/SaveFood",
+      "method": "POST",
+      "summary": "Save a reviewed food to the catalog",
+      "description": "",
+      "category": "capture"
+    },
+    {
+      "id": "capture_extract_meal",
+      "path": "/vrooli.nutrition_planner.v1.capture.CaptureService/ExtractMeal",
+      "method": "POST",
+      "summary": "Propose a meal draft from notes",
+      "description": "",
+      "category": "capture"
+    },
+    {
+      "id": "capture_stage_meal_import",
+      "path": "/vrooli.nutrition_planner.v1.capture.CaptureService/StageMealImport",
+      "method": "POST",
+      "summary": "Stage a recipe source for review",
+      "description": "",
+      "category": "capture"
+    },
+    {
+      "id": "capture_get_meal_import",
+      "path": "/vrooli.nutrition_planner.v1.capture.CaptureService/GetMealImport",
+      "method": "POST",
+      "summary": "Read a staged recipe and its proposal",
+      "description": "",
+      "category": "capture"
+    },
+    {
+      "id": "capture_run_meal_import",
+      "path": "/vrooli.nutrition_planner.v1.capture.CaptureService/RunMealImport",
+      "method": "POST",
+      "summary": "Read a staged recipe source or retry an interrupted import",
+      "description": "",
+      "category": "capture"
+    },
+    {
+      "id": "capture_cancel_meal_import",
+      "path": "/vrooli.nutrition_planner.v1.capture.CaptureService/CancelMealImport",
+      "method": "POST",
+      "summary": "Cancel a recipe import",
+      "description": "",
+      "category": "capture"
     },
     {
       "id": "cost_list_price_observations",
@@ -361,6 +514,30 @@
       "category": "nutrition"
     },
     {
+      "id": "nutrition_get_coverage",
+      "path": "/vrooli.nutrition_planner.v1.nutrition.NutritionService/GetCoverage",
+      "method": "POST",
+      "summary": "Evaluate daily meal and intake coverage",
+      "description": "",
+      "category": "nutrition"
+    },
+    {
+      "id": "nutrition_get_recipe_coverage",
+      "path": "/vrooli.nutrition_planner.v1.nutrition.NutritionService/GetRecipeCoverage",
+      "method": "POST",
+      "summary": "Evaluate pinned recipe portions",
+      "description": "",
+      "category": "nutrition"
+    },
+    {
+      "id": "nutrition_set_meal_intake",
+      "path": "/vrooli.nutrition_planner.v1.nutrition.NutritionService/SetMealIntake",
+      "method": "POST",
+      "summary": "Record, correct, or undo a meal portion",
+      "description": "",
+      "category": "nutrition"
+    },
+    {
       "id": "supplement_list_schedules",
       "path": "/vrooli.nutrition_planner.v1.supplement.SupplementService/ListSchedules",
       "method": "POST",
@@ -457,6 +634,22 @@
       "category": "portability"
     },
     {
+      "id": "portability_get_restore_checkpoint",
+      "path": "/vrooli.nutrition_planner.v1.portability.PortabilityService/GetRestoreCheckpoint",
+      "method": "POST",
+      "summary": "Inspect a saved pre-restore workspace checkpoint",
+      "description": "",
+      "category": "portability"
+    },
+    {
+      "id": "portability_recover_restore_checkpoint",
+      "path": "/vrooli.nutrition_planner.v1.portability.PortabilityService/RecoverRestoreCheckpoint",
+      "method": "POST",
+      "summary": "Explicitly recover a workspace from its saved checkpoint",
+      "description": "",
+      "category": "portability"
+    },
+    {
       "id": "portability_preview_recipes_import",
       "path": "/vrooli.nutrition_planner.v1.portability.PortabilityService/PreviewRecipesImport",
       "method": "POST",
@@ -521,6 +714,14 @@
       "category": "profile"
     },
     {
+      "id": "profile_set_temporary_priorities",
+      "path": "/vrooli.nutrition_planner.v1.profile.ProfileService/SetTemporaryPriorities",
+      "method": "POST",
+      "summary": "Set or clear temporary planning priorities",
+      "description": "",
+      "category": "profile"
+    },
+    {
       "id": "eligibility_evaluate",
       "path": "/vrooli.nutrition_planner.v1.eligibility.EligibilityService/Evaluate",
       "method": "POST",
@@ -561,6 +762,30 @@
       "category": "jobs"
     },
     {
+      "id": "jobs_weekly_status",
+      "path": "/vrooli.nutrition_planner.v1.jobs.JobsService/GetWeeklyDraftStatus",
+      "method": "POST",
+      "summary": "Read weekly draft schedule and latest proposal",
+      "description": "",
+      "category": "jobs"
+    },
+    {
+      "id": "jobs_weekly_schedule_update",
+      "path": "/vrooli.nutrition_planner.v1.jobs.JobsService/UpdateWeeklyDraftSchedule",
+      "method": "POST",
+      "summary": "Update an opt-in weekly draft schedule",
+      "description": "",
+      "category": "jobs"
+    },
+    {
+      "id": "jobs_weekly_dismiss",
+      "path": "/vrooli.nutrition_planner.v1.jobs.JobsService/DismissWeeklyDraft",
+      "method": "POST",
+      "summary": "Dismiss an in-app draft notice",
+      "description": "",
+      "category": "jobs"
+    },
+    {
       "id": "planning_generate",
       "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/GeneratePlan",
       "method": "POST",
@@ -593,6 +818,14 @@
       "category": "planning"
     },
     {
+      "id": "planning_explore_recipes",
+      "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/ExploreRecipes",
+      "method": "POST",
+      "summary": "Discover saved recipes through shared eligibility",
+      "description": "",
+      "category": "planning"
+    },
+    {
       "id": "planning_shopping_preview",
       "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/GetShoppingPreview",
       "method": "POST",
@@ -601,10 +834,66 @@
       "category": "shopping"
     },
     {
+      "id": "planning_shopping_pdf",
+      "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/ExportGroceriesPDF",
+      "method": "POST",
+      "summary": "Export the selected grocery checklist as a printable PDF",
+      "description": "",
+      "category": "shopping"
+    },
+    {
       "id": "planning_shopping_checked",
       "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/SetShoppingChecked",
       "method": "POST",
       "summary": "Persist checklist state without changing inventory",
+      "description": "",
+      "category": "shopping"
+    },
+    {
+      "id": "planning_shopping_have_this",
+      "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/SetShoppingHaveThis",
+      "method": "POST",
+      "summary": "Persist a qualitative pantry assertion without quantity",
+      "description": "",
+      "category": "shopping"
+    },
+    {
+      "id": "planning_shopping_confirm_purchases",
+      "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/ConfirmShoppingPurchases",
+      "method": "POST",
+      "summary": "Confirm reviewed actual purchases atomically",
+      "description": "",
+      "category": "shopping"
+    },
+    {
+      "id": "planning_shopping_recover_purchase",
+      "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/RecoverShoppingPurchase",
+      "method": "POST",
+      "summary": "Undo or correct a recorded purchase review",
+      "description": "",
+      "category": "shopping"
+    },
+    {
+      "id": "planning_shopping_manual_add",
+      "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/AddManualShoppingItem",
+      "method": "POST",
+      "summary": "Add a manual grocery item to the workspace list",
+      "description": "",
+      "category": "shopping"
+    },
+    {
+      "id": "planning_shopping_manual_remove",
+      "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/SetManualShoppingItemRemoved",
+      "method": "POST",
+      "summary": "Remove or restore a manual grocery item",
+      "description": "",
+      "category": "shopping"
+    },
+    {
+      "id": "planning_shopping_aisles_set",
+      "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/SetShoppingAisles",
+      "method": "POST",
+      "summary": "Save grocery aisle order or assign a grocery line",
       "description": "",
       "category": "shopping"
     },
@@ -621,6 +910,30 @@
       "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/UndoFeedback",
       "method": "POST",
       "summary": "Undo explicit meal feedback",
+      "description": "",
+      "category": "feedback"
+    },
+    {
+      "id": "planning_meal_preference_record",
+      "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/RecordMealPreference",
+      "method": "POST",
+      "summary": "Record an optional meal reason or an explicit preference",
+      "description": "",
+      "category": "feedback"
+    },
+    {
+      "id": "planning_meal_preferences_get",
+      "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/GetMealPreferences",
+      "method": "POST",
+      "summary": "Inspect active meal preferences and rotation breaks",
+      "description": "",
+      "category": "feedback"
+    },
+    {
+      "id": "planning_meal_preferences_update",
+      "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/UpdateMealPreferences",
+      "method": "POST",
+      "summary": "Configure the rotation break or reset learned preferences",
       "description": "",
       "category": "feedback"
     }

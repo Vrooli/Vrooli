@@ -27,6 +27,7 @@ type Event struct {
 	ProviderCalendarID string    `json:"provider_calendar_id"`
 	ProviderEventID    string    `json:"provider_event_id"`
 	OccurrenceID       string    `json:"occurrence_id"`
+	Canceled           bool      `json:"canceled,omitempty"`
 	Revision           int64     `json:"revision"`
 	CreatedAt          time.Time `json:"created_at"`
 	UpdatedAt          time.Time `json:"updated_at"`
@@ -48,6 +49,7 @@ type EventRepository interface {
 	GetEventByIdempotencyKey(context.Context, string) (Event, error)
 	CreateEvent(context.Context, CreateEventInput) (Event, error)
 	UpdateEvent(context.Context, UpdateEventInput) (Event, error)
+	SetEventCanceled(context.Context, string, int64, bool) (Event, error)
 }
 
 type EventService interface {
@@ -56,6 +58,7 @@ type EventService interface {
 	GetByIdempotencyKey(context.Context, string) (Event, error)
 	Create(context.Context, CreateEventInput) (Event, error)
 	Update(context.Context, UpdateEventInput) (Event, error)
+	SetCanceled(context.Context, string, int64, bool) (Event, error)
 }
 
 type eventService struct{ repo EventRepository }
@@ -112,6 +115,13 @@ func (s *eventService) Update(ctx context.Context, in UpdateEventInput) (Event, 
 		return Event{}, err
 	}
 	return s.repo.UpdateEvent(ctx, in)
+}
+
+func (s *eventService) SetCanceled(ctx context.Context, id string, expectedRevision int64, canceled bool) (Event, error) {
+	if strings.TrimSpace(id) == "" || expectedRevision <= 0 {
+		return Event{}, ErrInvalidAllocation{"event", "event ID and positive expected revision are required"}
+	}
+	return s.repo.SetEventCanceled(ctx, id, expectedRevision, canceled)
 }
 
 func validateEvent(e Event) error {

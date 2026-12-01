@@ -146,16 +146,29 @@ func (h *connectHandler) SaveSession(ctx context.Context, req *connect.Request[v
 	}
 	s.CurrentStepIndex = int(m.CurrentStepIndex)
 	s.CompletedSteps = append([]string(nil), m.CompletedSteps...)
+	originalDurations := make(map[string]int64, len(s.Timers))
+	for _, timer := range s.Timers {
+		originalDurations[timer.ID] = timer.OriginalDurationSeconds
+	}
 	s.Timers = make([]internal.Timer, 0, len(m.Timers))
+	seenTimers := make(map[string]bool, len(m.Timers))
 	for _, t := range m.Timers {
-		if t.Id == "" || !validSteps[t.StepId] || t.DurationSeconds <= 0 || t.ElapsedSeconds < 0 {
+		if t == nil || t.Id == "" || seenTimers[t.Id] || !validSteps[t.StepId] || t.DurationSeconds <= 0 || t.ElapsedSeconds < 0 {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("timer must reference a pinned step and have a positive duration"))
+		}
+		seenTimers[t.Id] = true
+		original, exists := originalDurations[t.Id]
+		if !exists {
+			original = t.DurationSeconds
+		}
+		if (t.OriginalDurationSeconds != 0 && t.OriginalDurationSeconds != original) || original > t.DurationSeconds {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("timer must preserve its original duration"))
 		}
 		started, e := time.Parse(time.RFC3339Nano, t.StartedAt)
 		if e != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("timer started_at must be RFC3339"))
 		}
-		timer := internal.Timer{ID: t.Id, StepID: t.StepId, DurationSeconds: t.DurationSeconds, StartedAt: started, ElapsedSeconds: t.ElapsedSeconds}
+		timer := internal.Timer{ID: t.Id, StepID: t.StepId, DurationSeconds: t.DurationSeconds, OriginalDurationSeconds: original, StartedAt: started, ElapsedSeconds: t.ElapsedSeconds}
 		if t.PausedAt != "" {
 			timer.PausedAt, e = time.Parse(time.RFC3339Nano, t.PausedAt)
 			if e != nil {
@@ -200,7 +213,7 @@ func toProto(s internal.Session) *v1.CookingSession {
 		if !t.PausedAt.IsZero() {
 			pt = t.PausedAt.UTC().Format(time.RFC3339Nano)
 		}
-		out.Timers = append(out.Timers, &v1.Timer{Id: t.ID, StepId: t.StepID, DurationSeconds: t.DurationSeconds, StartedAt: t.StartedAt.UTC().Format(time.RFC3339Nano), PausedAt: pt, ElapsedSeconds: t.ElapsedSeconds})
+		out.Timers = append(out.Timers, &v1.Timer{Id: t.ID, StepId: t.StepID, DurationSeconds: t.DurationSeconds, OriginalDurationSeconds: t.OriginalDurationSeconds, StartedAt: t.StartedAt.UTC().Format(time.RFC3339Nano), PausedAt: pt, ElapsedSeconds: t.ElapsedSeconds})
 	}
 	return out
 }

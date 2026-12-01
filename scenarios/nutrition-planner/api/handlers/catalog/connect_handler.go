@@ -54,7 +54,7 @@ func (h *connectHandler) ListCatalog(ctx context.Context, req *connect.Request[v
 	}
 	out := &v1.ListCatalogResponse{Revisions: make([]*v1.CatalogRevision, 0, len(items))}
 	for _, item := range items {
-		out.Revisions = append(out.Revisions, toProto(item))
+		out.Revisions = append(out.Revisions, ToProto(item))
 	}
 	return connect.NewResponse(out), nil
 }
@@ -71,7 +71,7 @@ func (h *connectHandler) CreateRevision(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	return connect.NewResponse(&v1.CreateRevisionResponse{Revision: toProto(created)}), nil
+	return connect.NewResponse(&v1.CreateRevisionResponse{Revision: ToProto(created)}), nil
 }
 
 func (h *connectHandler) GetRevision(ctx context.Context, req *connect.Request[v1.GetRevisionRequest]) (*connect.Response[v1.GetRevisionResponse], error) {
@@ -86,7 +86,7 @@ func (h *connectHandler) GetRevision(ctx context.Context, req *connect.Request[v
 		}
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(&v1.GetRevisionResponse{Revision: toProto(item)}), nil
+	return connect.NewResponse(&v1.GetRevisionResponse{Revision: ToProto(item)}), nil
 }
 
 func fromProto(req *v1.CreateRevisionRequest) (internal.Revision, error) {
@@ -112,8 +112,11 @@ func fromProto(req *v1.CreateRevisionRequest) (internal.Revision, error) {
 	return internal.Revision{WorkspaceID: req.WorkspaceId, ConceptID: req.ConceptId, Name: req.Name, ProductName: req.ProductName, Preparation: req.Preparation, ServingQuantity: serving, ServingUnit: req.ServingUnit, Nutrients: nutrients, AllergenEvidence: req.AllergenEvidence, SourceType: req.SourceType, SourceRef: req.SourceRef}, nil
 }
 
-func toProto(v internal.Revision) *v1.CatalogRevision {
-	out := &v1.CatalogRevision{Id: v.ID, Revision: v.Revision, ConceptId: v.ConceptID, Name: v.Name, ProductName: v.ProductName, Preparation: v.Preparation, ServingQuantity: v.ServingQuantity.String(), ServingUnit: v.ServingUnit, AllergenEvidence: v.AllergenEvidence, SourceType: v.SourceType, SourceRef: v.SourceRef, CreatedAt: v.CreatedAt.Format("2006-01-02T15:04:05.999999999Z07:00")}
+func ToProto(v internal.Revision) *v1.CatalogRevision {
+	out := &v1.CatalogRevision{Id: v.ID, Revision: v.Revision, ConceptId: v.ConceptID, Name: v.Name, ProductName: v.ProductName, Preparation: v.Preparation, ServingQuantity: v.ServingQuantity.String(), ServingUnit: v.ServingUnit, AllergenEvidence: v.AllergenEvidence, SourceType: v.SourceType, SourceRef: v.SourceRef}
+	if !v.CreatedAt.IsZero() {
+		out.CreatedAt = v.CreatedAt.Format("2006-01-02T15:04:05.999999999Z07:00")
+	}
 	out.Nutrients = make([]*v1.NutrientValue, 0, len(v.Nutrients))
 	for _, n := range v.Nutrients {
 		out.Nutrients = append(out.Nutrients, &v1.NutrientValue{NutrientId: n.NutrientID, Amount: n.Amount.String(), Unit: n.Unit, Basis: n.Basis.String(), BasisUnit: n.BasisUnit, Evidence: string(n.Evidence), SourceRef: n.SourceRef})

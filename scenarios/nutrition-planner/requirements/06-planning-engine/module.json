@@ -140,6 +140,13 @@
         },
         {
           "type": "test",
+          "phase": "integration",
+          "status": "implemented",
+          "ref": "api/handlers/planning/profile_priorities_test.go::TestTemporaryPriorityScopesUsePrepAndPortionEvidence",
+          "notes": "Exercises scoped manual and recurring ranking, current portion prices, known active prep, Explore and swap review, local expiry, and stale price evidence."
+        },
+        {
+          "type": "test",
           "phase": "business",
           "status": "planned",
           "notes": "Given the selected 2026-10-03 contract, when PLAN-006 behavior is exercised on persisted isolated fixtures, then the selected amendment and unchanged domain invariants hold. Exact test reference must be earned; no validation claimed."

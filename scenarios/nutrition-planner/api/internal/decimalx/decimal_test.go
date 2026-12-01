@@ -18,3 +18,20 @@ func TestCanonicalAndUnknown(t *testing.T) {
 		t.Fatal("unknown arithmetic must remain unknown")
 	}
 }
+
+func TestRepeatingDivisionFormatsAndKeepsExactArithmetic(t *testing.T) {
+	ratio, err := Div(KnownInt(2), KnownInt(3))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ratio.String(); got != "0.666666666666" {
+		t.Fatalf("formatted ratio = %q", got)
+	}
+	if got := ratio.Display(6); got != "0.666666" {
+		t.Fatalf("display ratio = %q", got)
+	}
+	recovered, err := Mul(ratio, KnownInt(3))
+	if err != nil || recovered.String() != "2" {
+		t.Fatalf("recovered ratio = %v, error %v", recovered, err)
+	}
+}

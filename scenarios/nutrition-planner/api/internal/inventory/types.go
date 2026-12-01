@@ -13,31 +13,45 @@ import (
 type EventKind string
 
 const (
-	Purchase        EventKind = "purchase"
-	Assertion       EventKind = "assertion"
-	Correction      EventKind = "correction"
-	Waste           EventKind = "waste"
-	Preparation     EventKind = "preparation"
-	BatchPortion    EventKind = "batch_portion"
-	PortionUndo     EventKind = "batch_portion_undo"
-	YieldCorrection EventKind = "batch_yield_correction"
+	Purchase         EventKind = "purchase"
+	PurchaseReversal EventKind = "purchase_reversal"
+	Assertion        EventKind = "assertion"
+	Correction       EventKind = "correction"
+	Waste            EventKind = "waste"
+	Preparation      EventKind = "preparation"
+	BatchPortion     EventKind = "batch_portion"
+	PortionUndo      EventKind = "batch_portion_undo"
+	YieldCorrection  EventKind = "batch_yield_correction"
 )
 
 type Event struct {
-	ID             string
-	LotID          string
-	Kind           EventKind
-	ItemID         string
-	BatchID        string
-	Amount         decimalx.Decimal
-	AmountMode     AmountMode
-	Expression     string
-	Storage        string
-	BestBeforeDate string
-	UseSoon        bool
-	Unit           string
-	RecipeID       string
-	CreatedAt      time.Time
+	ID             string           `json:"id"`
+	LotID          string           `json:"lotId,omitempty"`
+	Kind           EventKind        `json:"kind"`
+	ItemID         string           `json:"itemId,omitempty"`
+	BatchID        string           `json:"batchId,omitempty"`
+	Amount         decimalx.Decimal `json:"amount"`
+	AmountMode     AmountMode       `json:"amountMode,omitempty"`
+	Expression     string           `json:"expression,omitempty"`
+	Storage        string           `json:"storage,omitempty"`
+	BestBeforeDate string           `json:"bestBeforeDate,omitempty"`
+	UseSoon        bool             `json:"useSoon,omitempty"`
+	Unit           string           `json:"unit,omitempty"`
+	RecipeID       string           `json:"recipeId,omitempty"`
+	CreatedAt      time.Time        `json:"createdAt"`
+}
+
+// StockDelta returns the signed contribution of a raw-stock event.
+func (e Event) StockDelta() (decimalx.Decimal, bool) {
+	switch e.Kind {
+	case Purchase, Assertion, Correction:
+		return e.Amount, true
+	case Waste, Preparation, PurchaseReversal:
+		delta, _ := decimalx.Mul(e.Amount, decimalx.KnownInt(-1))
+		return delta, true
+	default:
+		return decimalx.Unknown, false
+	}
 }
 
 // AmountMode preserves whether recorded stock is numeric or qualitative.
@@ -61,19 +75,19 @@ const (
 // ReceiptProposal is a reviewable purchase candidate. Staging a proposal does
 // not affect stock; ApplyReceiptProposal must be called explicitly.
 type ReceiptProposal struct {
-	ID            string
-	SourceID      string
-	TransactionID string
-	LineKey       string
-	Description   string
-	ItemID        string
-	Amount        decimalx.Decimal
-	Unit          string
-	Price         string
-	Status        ReceiptProposalStatus
-	EventID       string
-	CreatedAt     time.Time
-	AppliedAt     time.Time
+	ID            string                `json:"id"`
+	SourceID      string                `json:"sourceId"`
+	TransactionID string                `json:"transactionId"`
+	LineKey       string                `json:"lineKey"`
+	Description   string                `json:"description,omitempty"`
+	ItemID        string                `json:"itemId"`
+	Amount        decimalx.Decimal      `json:"amount"`
+	Unit          string                `json:"unit"`
+	Price         string                `json:"price,omitempty"`
+	Status        ReceiptProposalStatus `json:"status"`
+	EventID       string                `json:"eventId"`
+	CreatedAt     time.Time             `json:"createdAt"`
+	AppliedAt     time.Time             `json:"appliedAt,omitzero"`
 }
 
 type ReceiptRepository interface {
@@ -87,6 +101,17 @@ type Repository interface {
 	List(context.Context, string) ([]Event, error)
 }
 
+type StockDraftBase struct {
+	LatestEventID    string
+	MatchingEventIDs []string
+}
+
+var ErrStockDraftStale = errors.New("stock evidence changed before this draft was confirmed")
+
+type StockDraftRepository interface {
+	AppendStockDraft(context.Context, string, Event, StockDraftBase) error
+}
+
 type BatchRepository interface {
 	Repository
 	ListBatches(context.Context, string) ([]Batch, error)
@@ -96,12 +121,12 @@ type BatchRepository interface {
 }
 
 type Batch struct {
-	ID             string
-	RecipeID       string
-	RecipeRevision int64
-	Yield          decimalx.Decimal
-	Available      decimalx.Decimal
-	Unit           string
+	ID             string           `json:"id"`
+	RecipeID       string           `json:"recipeId,omitempty"`
+	RecipeRevision int64            `json:"recipeRevision,omitempty"`
+	Yield          decimalx.Decimal `json:"yield"`
+	Available      decimalx.Decimal `json:"available"`
+	Unit           string           `json:"unit"`
 }
 
 type State struct {
@@ -175,7 +200,7 @@ func Apply(state State, event Event) (State, error) {
 			current = decimalx.KnownInt(0)
 		}
 		next.OnHand[event.ItemID], _ = decimalx.Add(current, event.Amount)
-	case Waste, Preparation:
+	case Waste, Preparation, PurchaseReversal:
 		if event.ItemID == "" {
 			return state, errors.New("consumption event requires item")
 		}

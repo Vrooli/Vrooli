@@ -50,10 +50,7 @@ approved concept mockups are in [`docs/reference/mockups/`](docs/reference/mocku
   linked; all statuses stay `planned` until tagged tests earn them.
 - **An experience contract.** `experience/` defines the redesigned pages and
   journeys with states, elements, claims, and test-id bindings.
-- **A native finite delivery target.** The build order, engineering bar, surface
-  specifications, production-artwork plan, verification commands, and the
-  convergence protocol retained as history; current admission, status, feedback
-  and acceptance live in `docs/internal/goal/` under the existing orchestrator.
+- **A recorded delivery history.** The original build order and engineering bar are in the [redesign plan](docs/internal/REDESIGN_PLAN.md). See the [progress log](docs/internal/PROGRESS.md) for verified journeys and the [visual acceptance contract](docs/reference/selected-2026-10-03/VISUAL-ACCEPTANCE.md) for release comparisons.
 - **A deterministic core by design.** Business rules, nutrition arithmetic,
   cost, eligibility, and planning are pure domain logic callable without a
   browser, database, network, or model; image generation, calendar links, and
@@ -96,17 +93,27 @@ make setup   # wraps `vrooli scenario setup`
 # Start API + UI in the background
 make start   # wraps `vrooli scenario start`
 
+# Load a saved week, stock, and intake in a separate workspace
+make demo
+
 # Machine-readable initialization gates
 make orient
 ```
+
+The first-run library includes six example meals. Choose **Nooch demo** under
+**Settings → Active workspace**, or add `?workspace=nooch-demo` to the Today URL.
+The sample week starts on the day the demo is first created. Running `make demo`
+again preserves the saved week and subsequent edits. Ingredient composition uses
+the [USDA FoodData Central SR Legacy release](https://fdc.nal.usda.gov/download-datasets/).
+Demo targets are illustrative.
 
 Run tests with `make test` (which wraps `vrooli scenario test`), or use
 `vrooli scenario test nutrition-planner --phases <relevant-phases>` for scoped
 validation. Requirements are validated with
 `vrooli scenario requirements validate nutrition-planner --json`.
 
-Until the redesign's first milestone lands, the retained first-use probe returned `401 unauthenticated` because the scenario
-declares no authentication profile (blocker B1 in the redesign plan).
+Nooch opens without sign-in. Anyone who can reach the instance can access its
+served workspaces. See [deployment access](docs/operations/DEPLOYMENT.md).
 
 ## Customize Safely
 

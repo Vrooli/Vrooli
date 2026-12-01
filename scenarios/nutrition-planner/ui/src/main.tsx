@@ -19,7 +19,7 @@ if (import.meta.hot) import.meta.hot.dispose(() => spatialNav.dispose());
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js").catch((error: unknown) => {
+    navigator.serviceWorker.register(new URL("sw.js", document.baseURI)).catch((error: unknown) => {
       console.warn("Service worker registration failed", error);
     });
   });

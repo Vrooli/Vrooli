@@ -15,6 +15,7 @@ import { ThemeProvider } from "../theme/ThemeProvider";
 // independent route chunks so a new user does not download every form,
 // timeline, review table, and goal editor before seeing the first useful view.
 const PlanPage = lazy(() => import("../pages/PlanPage").then(({ PlanPage: page }) => ({ default: page })));
+const MealCalendarBlockPage = lazy(() => import("../pages/MealCalendarBlockPage").then(({ MealCalendarBlockPage: page }) => ({ default: page })));
 const GoalsPage = lazy(() => import("../pages/GoalsPage").then(({ GoalsPage: page }) => ({ default: page })));
 const FocusPage = lazy(() => import("../pages/FocusPage").then(({ FocusPage: page }) => ({ default: page })));
 const ReviewPage = lazy(() => import("../pages/ReviewPage").then(({ ReviewPage: page }) => ({ default: page })));
@@ -36,6 +37,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <DashboardPage /> },
       { path: "plan", element: <DeferredRoute><PlanPage /></DeferredRoute> },
+      { path: "plan/meal-block", element: <DeferredRoute><MealCalendarBlockPage /></DeferredRoute> },
       { path: "goals", element: <DeferredRoute><GoalsPage /></DeferredRoute> },
       { path: "focus", element: <DeferredRoute><FocusPage /></DeferredRoute> },
       { path: "review", element: <DeferredRoute><ReviewPage /></DeferredRoute> },

@@ -10,14 +10,17 @@ import (
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/nutrition"
 	"nutrition-planner/internal/decimalx"
 	internal "nutrition-planner/internal/nutrition"
+	"nutrition-planner/internal/planning"
 	workspace "nutrition-planner/internal/workspace"
 )
 
 type connectHandler struct {
-	repo    internal.TargetRepository
-	intakes internal.IntakeRepository
-	ws      workspace.Service
-	logger  *log.Logger
+	repo     internal.TargetRepository
+	intakes  internal.IntakeRepository
+	coverage *internal.CoverageService
+	plans    planning.Repository
+	ws       workspace.Service
+	logger   *log.Logger
 }
 
 func NewConnectHandler(repo internal.TargetRepository, intakes internal.IntakeRepository, ws workspace.Service, logger *log.Logger) *connectHandler {
@@ -159,10 +162,11 @@ func (h *connectHandler) RecordIntake(ctx context.Context, req *connect.Request[
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("amount: invalid decimal"))
 	}
 	event := internal.IntakeEvent{ID: req.Msg.Id, WorkspaceID: req.Msg.WorkspaceId, Date: req.Msg.Date, RecipeID: req.Msg.RecipeId, RecipeRevision: req.Msg.RecipeRevision, NutrientID: req.Msg.NutrientId, Amount: amount, Unit: req.Msg.Unit, Reason: req.Msg.Reason, CorrectionOf: req.Msg.CorrectionOf}
-	if err := h.intakes.Append(ctx, req.Msg.WorkspaceId, event); err != nil {
+	receipt, err := h.intakes.Record(ctx, req.Msg.WorkspaceId, event)
+	if err != nil {
 		return nil, connect.NewError(connect.CodeAborted, err)
 	}
-	return connect.NewResponse(&v1.RecordIntakeResponse{Event: intakeToProto(event)}), nil
+	return connect.NewResponse(&v1.RecordIntakeResponse{Event: intakeToProto(receipt)}), nil
 }
 
 func intakeToProto(event internal.IntakeEvent) *v1.IntakeEvent {

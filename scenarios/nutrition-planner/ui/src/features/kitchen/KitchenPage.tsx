@@ -1,5 +1,8 @@
-import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { currentPageFragment } from "../../lib/currentPageFragment";
+import { ChevronDown, Plus, Search } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Code, ConnectError } from "@connectrpc/connect";
 import type { Recipe } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
 import type { Profile } from "@vrooli/proto-types/nutrition-planner/v1/profile/profile_pb";
 
@@ -7,6 +10,15 @@ import { listInventoryBatches, listInventoryEvents, recordInventoryEvent, type I
 import { listRecipes } from "../../api/recipes";
 import { applyProfile, getProfile, saveKitchenDevices } from "../../api/profile";
 import { ensureWorkspace } from "../../api/workspace";
+import { strings } from "../../consts/strings";
+import { useTranslation } from "../../i18n";
+import { priorityMealFromSearch } from "../../lib/priorityScope";
+import { ActualDraftReview } from "../offline/ActualDraftReview";
+import { connectionFailed, isOnline, useActualDrafts, type StockDraft } from "../offline/actualDrafts";
+import { itemStockEventIds, latestStockLots, summarizeStockAmount, summarizeStockDraft, validateStockDraft } from "../offline/revalidateActualDrafts";
+import { EquipmentScene } from "./EquipmentScene";
+import { KitchenPreferences } from "./KitchenPreferences";
+import "./kitchen-on-hand.css";
 
 type KitchenState = "loading" | "ready" | "error";
 type KitchenTab = "on-hand" | "equipment" | "preferences";
@@ -58,6 +70,7 @@ function moveTabFocus<T extends string>(event: KeyboardEvent<HTMLButtonElement>,
 }
 
 export function KitchenPage() {
+  const { t } = useTranslation();
   const [state, setState] = useState<KitchenState>("loading");
   const [error, setError] = useState("");
   const [batches, setBatches] = useState<InventoryBatch[]>([]);
@@ -67,7 +80,10 @@ export function KitchenPage() {
   const [appliances, setAppliances] = useState<string[]>([]);
   const [cookware, setCookware] = useState<string[]>([]);
   const [tools, setTools] = useState<string[]>([]);
-  const [tab, setTab] = useState<KitchenTab>("on-hand");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  const tab = requestedTab === "equipment" || requestedTab === "preferences" ? requestedTab : "on-hand";
+  const priorityMeal = priorityMealFromSearch(searchParams);
   const [equipmentCategory, setEquipmentCategory] = useState<EquipmentCategory>("Appliances");
   const [savingAppliance, setSavingAppliance] = useState("");
   const [deviceID, setDeviceID] = useState("");
@@ -76,6 +92,11 @@ export function KitchenPage() {
   const [deviceCapacity, setDeviceCapacity] = useState("");
   const [deviceFunctions, setDeviceFunctions] = useState<string[]>([]);
   const [savingDevices, setSavingDevices] = useState(false);
+  const [stockFormOpen, setStockFormOpen] = useState(false);
+  const addStockButton = useRef<HTMLButtonElement>(null);
+  const ingredientInput = useRef<HTMLInputElement>(null);
+  const amountModeInput = useRef<HTMLSelectElement>(null);
+  const returnStockFocus = useRef<HTMLButtonElement | null>(null);
   const [stockItem, setStockItem] = useState("");
   const [stockMode, setStockMode] = useState<InventoryAmountMode>("exact");
   const [stockAmount, setStockAmount] = useState("");
@@ -90,6 +111,20 @@ export function KitchenPage() {
   const [useSoon, setUseSoon] = useState(false);
   const [adjustingEventId, setAdjustingEventId] = useState("");
   const [movingStorage, setMovingStorage] = useState<Record<string, Exclude<StorageFilter, "all">>>({});
+  const stockDrafts = useActualDrafts(workspaceId, "stock");
+
+  function setTab(next: KitchenTab) {
+    setSearchParams((previous) => {
+      const params = new URLSearchParams(previous);
+      if (next === "on-hand") params.delete("tab");
+      else params.set("tab", next);
+      if (next !== "preferences") {
+        params.delete("mealDate");
+        params.delete("mealSlot");
+      }
+      return params;
+    });
+  }
 
   useEffect(() => {
     let active = true;
@@ -99,7 +134,10 @@ export function KitchenPage() {
         listInventoryBatches(id),
         listInventoryEvents(id),
         listRecipes(id),
-        getProfile(id),
+        getProfile(id).catch((reason: unknown) => {
+          if (reason instanceof ConnectError && reason.code === Code.NotFound) return undefined;
+          throw reason;
+        }),
       ]);
       if (!active) return;
       setBatches(inventory);
@@ -118,6 +156,21 @@ export function KitchenPage() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    if (!stockFormOpen) return;
+    const control = adjustingEventId ? amountModeInput.current : ingredientInput.current;
+    control?.focus();
+  }, [stockFormOpen, adjustingEventId]);
+
+  function closeStockForm() {
+    setStockFormOpen(false);
+    setAdjustingEventId("");
+    setStockItem(""); setStockAmount(""); setStockExpression(""); setStockUnit(""); setBestBeforeDate(""); setUseSoon(false);
+    setStockStorage("pantry"); setStockMode("exact");
+    const trigger = returnStockFocus.current;
+    (trigger?.isConnected ? trigger : addStockButton.current)?.focus();
+  }
+
   async function toggleAppliance(appliance: string) {
     if (!profile || savingAppliance) return;
     const previous = appliances;
@@ -130,6 +183,7 @@ export function KitchenPage() {
     try {
       const result = await applyProfile({
         workspaceId: profile.workspaceId,
+        expectedRevision: profile.revision,
         preset: profile.preset,
         excludedGroups: profile.excludedGroups,
         allergies: profile.allergies,
@@ -160,7 +214,7 @@ export function KitchenPage() {
     setError("");
     try {
       const result = await applyProfile({
-        workspaceId: profile.workspaceId, preset: profile.preset,
+        workspaceId: profile.workspaceId, expectedRevision: profile.revision, preset: profile.preset,
         excludedGroups: profile.excludedGroups, allergies: profile.allergies,
         appliances: profile.appliances, cookware: category === "Cookware" ? next : profile.cookware,
         tools: category === "Tools" ? next : profile.tools,
@@ -224,42 +278,62 @@ export function KitchenPage() {
   async function addStockAssertion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!workspaceId || savingStock) return;
-    setSavingStock(true);
-    setError("");
-    try {
-      const saved = await recordInventoryEvent({
-        workspaceId, id: `assertion-${crypto.randomUUID()}`, lotId: adjustingEventId || `lot-${crypto.randomUUID()}`, kind: "assertion", itemId: stockItem.trim(),
+    const baseline = events.find((entry) => entry.id === adjustingEventId);
+    const itemId = stockItem.trim();
+    if (await saveStock({
+        kind: "stock",
+        workspaceId, id: `assertion-${crypto.randomUUID()}`, lotId: baseline?.lotId || baseline?.id || `lot-${crypto.randomUUID()}`, itemId,
+        baseEventId: baseline?.id ?? "", matchingEventIds: baseline ? [] : itemStockEventIds(latestByLot, itemId),
         amount: stockMode === "exact" || stockMode === "estimated" ? stockAmount.trim() : "unknown",
         amountMode: stockMode, expression: stockMode === "qualitative" ? stockExpression.trim() : "",
         storage: stockStorage, bestBeforeDate, useSoon,
         unit: stockMode === "exact" || stockMode === "estimated" ? stockUnit.trim() : "",
-      });
-      setEvents((current) => [...current, saved]);
-      setAdjustingEventId("");
-      setStockItem(""); setStockAmount(""); setStockExpression(""); setStockUnit(""); setBestBeforeDate(""); setUseSoon(false);
-    } catch (reason: unknown) {
-      setError(reason instanceof Error ? reason.message : "Stock evidence could not be saved.");
-    } finally { setSavingStock(false); }
+      })) {
+      closeStockForm();
+    }
   }
 
   async function recordEvidenceRevision(event: InventoryEvent, changes: Partial<Pick<InventoryEvent, "amount" | "amountMode" | "expression" | "storage" | "bestBeforeDate" | "useSoon" | "unit">>) {
     if (savingStock || !workspaceId) return;
     const mode = changes.amountMode ?? event.amountMode;
     const numeric = mode === "exact" || mode === "estimated";
-    setSavingStock(true);
-    setError("");
-    try {
-      const saved = await recordInventoryEvent({ workspaceId, id: `assertion-${crypto.randomUUID()}`, lotId: event.lotId || event.id, kind: "assertion", itemId: event.itemId,
+    await saveStock({ workspaceId, id: `assertion-${crypto.randomUUID()}`, lotId: event.lotId || event.id, kind: "stock", itemId: event.itemId,
+        baseEventId: event.id, matchingEventIds: [],
         amount: numeric ? changes.amount ?? event.amount : "unknown", amountMode: mode, expression: mode === "qualitative" ? changes.expression ?? event.expression : "",
         storage: changes.storage ?? event.storage, bestBeforeDate: changes.bestBeforeDate ?? event.bestBeforeDate, useSoon: changes.useSoon ?? event.useSoon,
         unit: numeric ? changes.unit ?? event.unit : "" });
-      setEvents((current) => [...current, saved]);
+  }
+
+  async function confirmStock(draft: StockDraft, reviewed = true) {
+    const { workspaceId, id, lotId, itemId, amount, amountMode, expression, storage, bestBeforeDate, useSoon, unit, baseEventId, matchingEventIds } = draft;
+    const saved = await recordInventoryEvent({
+      workspaceId, id, lotId, itemId, amount, amountMode, expression, storage, bestBeforeDate, useSoon, unit, kind: "assertion",
+      ...(reviewed && { stockDraftBase: { latestEventId: baseEventId, matchingEventIds } }),
+    });
+    setEvents((current) => current.some((event) => event.id === saved.id) ? current : [...current, saved]);
+  }
+
+  async function saveStock(draft: StockDraft) {
+    setError("");
+    if (stockDrafts.drafts.some((item) => item.itemId.toLowerCase() === draft.itemId.toLowerCase()
+      && (item.lotId === draft.lotId || !item.baseEventId && !draft.baseEventId))) {
+      setError(t(strings.actualDrafts.stockPending));
+      return false;
+    }
+    if (!isOnline()) return stockDrafts.save(draft);
+    setSavingStock(true);
+    try {
+      await confirmStock(draft, false);
+      return true;
     } catch (reason: unknown) {
+      if (connectionFailed(reason)) return stockDrafts.save({ ...draft, receiptUnconfirmed: true });
       setError(reason instanceof Error ? reason.message : "Stock evidence could not be saved.");
+      return false;
     } finally { setSavingStock(false); }
   }
 
-  function prepareAmountAdjustment(event: InventoryEvent) {
+  function prepareAmountAdjustment(event: InventoryEvent, trigger: HTMLButtonElement) {
+    returnStockFocus.current = trigger;
     setStockItem(event.itemId);
     setStockMode(event.amountMode);
     setStockAmount(event.amount === "unknown" ? "" : event.amount);
@@ -269,34 +343,18 @@ export function KitchenPage() {
     setBestBeforeDate(event.bestBeforeDate);
     setUseSoon(event.useSoon);
     setAdjustingEventId(event.id);
-    document.querySelector(".kitchen-stock-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }
-
-  function eventAmount(event: InventoryEvent) {
-    if (event.amountMode === "qualitative") return event.expression || "Qualitative amount not recorded";
-    if (event.amountMode === "out") return "Out";
-    if (event.amountMode === "unknown") return "Amount not set";
-    const quantity = event.amount && event.amount !== "unknown" ? `${event.amount}${event.unit ? ` ${event.unit}` : ""}` : "Amount not set";
-    return event.amountMode === "estimated" ? `About ${quantity}` : quantity;
+    setStockFormOpen(true);
   }
 
   const localNow = new Date();
   const today = `${localNow.getFullYear()}-${String(localNow.getMonth() + 1).padStart(2, "0")}-${String(localNow.getDate()).padStart(2, "0")}`;
-  const latestByLot = new Map<string, InventoryEvent>();
-  for (const event of events) {
-    if (!event.itemId) continue;
-    const key = event.lotId || event.id;
-    const current = latestByLot.get(key);
-    if (!current || event.createdAt >= current.createdAt) latestByLot.set(key, event);
-  }
+  const latestByLot = latestStockLots(events);
   const currentLots = [...latestByLot.values()];
   const useSoonItems = currentLots.filter((event) => {
     if (!event.itemId) return false;
-    if (event.amountMode === "out") return false;
+    if (event.amountMode === "out" || event.kind === "purchase_reversal") return false;
     if (event.useSoon) return true;
-    if (!event.bestBeforeDate) return false;
-    const days = Math.floor((Date.parse(event.bestBeforeDate) - Date.parse(today)) / 86400000);
-    return days >= 0 && days <= 3;
+    return dateDerivedUseSoon(event);
   });
   function dateDerivedUseSoon(event: InventoryEvent) {
     if (!event.bestBeforeDate) return false;
@@ -304,8 +362,9 @@ export function KitchenPage() {
     return days >= 0 && days <= 3;
   }
   function eventStatus(event: InventoryEvent) {
-    if (event.useSoon || dateDerivedUseSoon(event)) return event.useSoon ? "Use soon · set by you" : "Use soon · based on recorded date";
+    if (event.kind === "purchase_reversal") return "Reversed";
     if (event.amountMode === "out") return "Out";
+    if (event.useSoon || dateDerivedUseSoon(event)) return event.useSoon ? "Use soon · set by you" : "Use soon · based on recorded date";
     if (event.amountMode === "unknown") return "Unknown";
     return "Available";
   }
@@ -313,66 +372,124 @@ export function KitchenPage() {
   const searchTerm = inventorySearch.trim().toLocaleLowerCase();
   const inventoryEvents = currentLots.filter((event) => (storageFilter === "all" || event.storage === storageFilter) && (!searchTerm || event.itemId.toLocaleLowerCase().includes(searchTerm)));
   function inventoryEventRow(event: InventoryEvent) {
-    return <li key={event.id}><div><strong>{event.itemId}</strong><span>{event.kind.replace(/_/g, " ")} · {new Date(event.createdAt).toLocaleDateString()}</span><span>{eventStatus(event)}</span></div><span>{eventAmount(event)}{event.bestBeforeDate ? ` · Best before ${event.bestBeforeDate}` : ""}</span>
-      <details><summary>Actions</summary><button type="button" onClick={() => prepareAmountAdjustment(event)}>Adjust amount</button>
-        <label>Move to<select aria-label={`Move ${event.itemId} to storage`} value={movingStorage[event.id] ?? (event.storage === "fridge" || event.storage === "freezer" ? event.storage : "pantry")} onChange={(change) => setMovingStorage((current) => ({ ...current, [event.id]: change.target.value as Exclude<StorageFilter, "all"> }))}><option value="fridge">Fridge</option><option value="freezer">Freezer</option><option value="pantry">Pantry</option></select></label>
-        <button type="button" disabled={savingStock} onClick={() => void recordEvidenceRevision(event, { storage: movingStorage[event.id] ?? "pantry" })}>Save storage change</button>
-        <button type="button" disabled={savingStock || event.amountMode === "out"} onClick={() => void recordEvidenceRevision(event, { amountMode: "out", amount: "unknown", unit: "", useSoon: false })}>Mark out</button>
-        <button type="button" disabled={savingStock || event.useSoon} onClick={() => void recordEvidenceRevision(event, { useSoon: true })}>Flag use soon</button>
-        <details><summary>View evidence</summary><p>Recorded {new Date(event.createdAt).toLocaleString()}; storage {storageLabels[event.storage as Exclude<StorageFilter, "all"> | ""] ?? "not recorded"}; amount mode {event.amountMode}{event.expression ? `: ${event.expression}` : ""}.</p></details>
-      </details>
+    const status = eventStatus(event);
+    const storage = movingStorage[event.id] ?? (event.storage === "fridge" || event.storage === "freezer" ? event.storage : "pantry");
+    return <li key={event.lotId || event.id} className="kitchen-stock-row">
+      <div className="kitchen-stock-name">
+        <strong>{event.itemId}</strong>
+        <span>{event.kind.replace(/_/g, " ")} · {new Date(event.createdAt).toLocaleDateString()}</span>
+        <span className="kitchen-stock-status" data-use-soon={status.startsWith("Use soon")}>{status}</span>
+      </div>
+      <div className="kitchen-stock-quantity">
+        <strong>{summarizeStockAmount(event)}</strong>
+        {event.bestBeforeDate && <span>Best before {event.bestBeforeDate}</span>}
+      </div>
+      {event.kind !== "purchase_reversal" && <details className="kitchen-stock-actions">
+        <summary aria-label={`Actions for ${event.itemId}`}>Actions <ChevronDown aria-hidden="true" /></summary>
+        <div className="kitchen-stock-actions-content">
+          <button type="button" className="kitchen-stock-secondary" onClick={(click) => prepareAmountAdjustment(event, click.currentTarget)}>Adjust amount</button>
+          <div className="kitchen-stock-move">
+            <label className="kitchen-stock-field">Move to<select aria-label={`Move ${event.itemId} to storage`} value={storage} onChange={(change) => setMovingStorage((current) => ({ ...current, [event.id]: change.target.value as Exclude<StorageFilter, "all"> }))}><option value="fridge">Fridge</option><option value="freezer">Freezer</option><option value="pantry">Pantry</option></select></label>
+            <button type="button" className="kitchen-stock-secondary" disabled={savingStock || storage === event.storage} onClick={() => void recordEvidenceRevision(event, { storage })}>Save storage change</button>
+          </div>
+          <div className="kitchen-stock-action-buttons">
+            <button type="button" className="kitchen-stock-secondary" disabled={savingStock || event.amountMode === "out"} onClick={() => void recordEvidenceRevision(event, { amountMode: "out", amount: "unknown", unit: "", useSoon: false })}>Mark out</button>
+            <button type="button" className="kitchen-stock-secondary" disabled={savingStock || event.useSoon} onClick={() => void recordEvidenceRevision(event, { useSoon: true })}>Flag use soon</button>
+          </div>
+          <details><summary>View evidence</summary><p>Recorded {new Date(event.createdAt).toLocaleString()} · {storageLabels[event.storage as Exclude<StorageFilter, "all"> | ""] ?? "Storage not recorded"} · {event.amountMode}{event.expression ? `: ${event.expression}` : ""}.</p></details>
+        </div>
+      </details>}
     </li>;
   }
 
+  const stockReview = <ActualDraftReview title={t(strings.actualDrafts.stockTitle)} {...stockDrafts}
+    summarize={summarizeStockDraft} validate={(draft) => validateStockDraft(draft, setEvents)} confirm={confirmStock} />;
   const selectedApplianceLabels = appliances.map((id) => applianceChoices.find((choice) => choice.id === id)?.label ?? id.replace(/_/g, " "));
   return <section className="kitchen-page" aria-labelledby="kitchen-heading">
-    <header className="kitchen-heading">
-      <div><p>Your kitchen</p><h1 id="kitchen-heading">{tab === "on-hand" ? "Your kitchen" : tab === "equipment" ? "Your kitchen, your methods" : "Your preferences"}</h1><span>{tab === "on-hand" ? "On hand · recorded stock evidence" : tab === "equipment" ? selectedApplianceLabels.length ? `Selected: ${selectedApplianceLabels.join(", ")}` : "No appliance capabilities selected" : "Saved food and planning profile"}</span></div>
-      <Link to="/groceries">Open groceries</Link>
+    <header className={tab === "preferences" ? "kitchen-heading kitchen-preferences-heading" : "kitchen-heading"}>
+      <div>{tab === "equipment" && <p>Your kitchen</p>}<h1 id="kitchen-heading">{tab === "on-hand" ? "Your kitchen" : tab === "equipment" ? "Your kitchen, your methods" : t(strings.kitchenPreferences.heading)}</h1><span>{tab === "on-hand" ? "On hand · recorded stock evidence" : tab === "equipment" ? selectedApplianceLabels.length ? `Selected: ${selectedApplianceLabels.join(", ")}` : "No appliance capabilities selected" : t(strings.kitchenPreferences.lead)}</span></div>
+      {tab === "on-hand" ? state === "ready" && <button
+        type="button" className={`kitchen-stock-trigger ${stockFormOpen ? "kitchen-stock-secondary" : "kitchen-stock-primary"}`} ref={addStockButton}
+        aria-controls="kitchen-stock-editor" aria-expanded={stockFormOpen} disabled={savingStock}
+        onClick={() => {
+          if (stockFormOpen) {
+            closeStockForm();
+          } else {
+            returnStockFocus.current = addStockButton.current;
+            setStockFormOpen(true);
+          }
+        }}
+      >{!stockFormOpen && <Plus aria-hidden="true" />}{stockFormOpen ? "Close editor" : "Add ingredient"}</button> : tab === "equipment" && <Link to="/groceries">Open groceries</Link>}
     </header>
     {state === "loading" && <p role="status" className="kitchen-state">Loading your saved kitchen…</p>}
     {state === "error" && <p role="alert" className="kitchen-state">{error}</p>}
+    {state !== "ready" && stockReview}
     {state === "ready" && <>
       <nav className="kitchen-tabs" aria-label="Kitchen sections" role="tablist">
         {tabs.map((item) => <button key={item.id} id={`kitchen-tab-${item.id}`} type="button" role="tab" tabIndex={tab === item.id ? 0 : -1} aria-selected={tab === item.id} aria-controls="kitchen-panel" onKeyDown={(event) => moveTabFocus(event, tabs.map((entry) => entry.id), tab, setTab, "kitchen-tab-")} onClick={() => setTab(item.id)}>{item.label}</button>)}
       </nav>
-      {error && <p role="alert" className="kitchen-inline-error">{error}</p>}
+      {error && !(tab === "on-hand" && stockFormOpen) && <p role="alert" className="kitchen-inline-error">{error}</p>}
       <div id="kitchen-panel" role="tabpanel" aria-labelledby={`kitchen-tab-${tab}`} className="kitchen-panel">
-        {tab === "on-hand" && <div className="kitchen-layout">
-          <article className="kitchen-card kitchen-stock">
-            <div className="kitchen-card-heading"><div><p>Prepared food</p><h2>On hand</h2></div><span>{batches.length} {batches.length === 1 ? "batch" : "batches"}</span></div>
+        {tab === "on-hand" && <div className="kitchen-on-hand">
+          <section className="kitchen-ingredients" aria-labelledby="kitchen-ingredients-heading">
+            <div className="kitchen-ingredients-heading">
+              <div><h2 id="kitchen-ingredients-heading">Ingredients</h2>
+                <p>Last checked: {latestCheck ? new Date(latestCheck).toLocaleString() : "No check recorded"}</p>
+              </div>
+              <a className="kitchen-batches-jump" href={currentPageFragment("kitchen-batches-heading")}>Batches ({batches.length})</a>
+            </div>
+            <div id="kitchen-stock-editor" hidden={!stockFormOpen}>
+              {stockFormOpen && <form className="kitchen-stock-form" aria-label={adjustingEventId ? "Adjust ingredient amount" : "Add ingredient"} onSubmit={(event) => void addStockAssertion(event)}>
+                <h3>{adjustingEventId ? "Adjust ingredient amount" : "Record an ingredient"}</h3>
+                <div className="kitchen-stock-fields">
+                  <label className="kitchen-stock-field">Ingredient<input ref={ingredientInput} required readOnly={Boolean(adjustingEventId)} value={stockItem} onChange={(event) => setStockItem(event.target.value)} placeholder="e.g. rice" /></label>
+                  <label className="kitchen-stock-field">Storage<select value={stockStorage} onChange={(event) => setStockStorage(event.target.value as Exclude<StorageFilter, "all">)}><option value="fridge">Fridge</option><option value="freezer">Freezer</option><option value="pantry">Pantry</option></select></label>
+                  <label className="kitchen-stock-field">Amount mode<select ref={amountModeInput} value={stockMode} onChange={(event) => setStockMode(event.target.value as InventoryAmountMode)}><option value="exact">Exact</option><option value="estimated">Estimated</option><option value="qualitative">Qualitative</option><option value="out">Out</option><option value="unknown">Unknown</option></select></label>
+                  {(stockMode === "exact" || stockMode === "estimated") && <div className="kitchen-stock-number">
+                    <label className="kitchen-stock-field">Amount<input required inputMode="decimal" value={stockAmount} onChange={(event) => setStockAmount(event.target.value)} placeholder="0" /></label>
+                    <label className="kitchen-stock-field">Unit<input required value={stockUnit} onChange={(event) => setStockUnit(event.target.value)} placeholder="e.g. g" /></label>
+                  </div>}
+                  {stockMode === "qualitative" && <label className="kitchen-stock-field">Original expression<input required value={stockExpression} onChange={(event) => setStockExpression(event.target.value)} placeholder="e.g. half a bag" /></label>}
+                  <label className="kitchen-stock-field">Best-before date<input type="date" value={bestBeforeDate} onChange={(event) => setBestBeforeDate(event.target.value)} /></label>
+                  <label className="kitchen-stock-check"><input type="checkbox" checked={useSoon} onChange={(event) => setUseSoon(event.target.checked)} />Use soon (set by you)</label>
+                </div>
+                {error && <p role="alert" className="kitchen-inline-error">{error}</p>}
+                <div className="kitchen-stock-action-buttons">
+                  <button type="submit" className="kitchen-stock-primary" disabled={savingStock || !workspaceId}>{savingStock ? "Saving…" : !stockDrafts.online ? t(strings.actualDrafts.saveStock) : adjustingEventId ? "Save amount update" : "Add ingredient"}</button>
+                  <button type="button" className="kitchen-stock-secondary" disabled={savingStock} onClick={closeStockForm}>Cancel</button>
+                </div>
+              </form>}
+            </div>
+            {stockReview}
+            {useSoonItems.length > 0 && <section className="kitchen-use-soon" aria-label="Use soon">
+              <div><h3>Use soon</h3><Link to={`/meals/explore?ingredients=${encodeURIComponent([...new Set(useSoonItems.map((event) => event.itemId))].join(","))}&rules=${encodeURIComponent(profile?.activeRules.join(",") ?? "")}`}>Find meals</Link></div>
+              <p>Includes items you flag and best-before dates in the next 3 days.</p>
+              <ul>{[...new Set(useSoonItems.map((event) => event.itemId))].map((item) => <li key={item}>{item} · {useSoonItems.some((event) => event.itemId === item && event.useSoon) ? "set by you" : "based on recorded date"}</li>)}</ul>
+            </section>}
+            <div className="kitchen-stock-filters">
+              <label className="kitchen-stock-field">Search ingredients<span className="kitchen-stock-search"><Search aria-hidden="true" /><input type="search" value={inventorySearch} onChange={(event) => setInventorySearch(event.target.value)} placeholder="Search your stock" /></span></label>
+              <div className="kitchen-storage-filters" aria-label="Storage filters" role="group">{(["all", "fridge", "freezer", "pantry"] as const).map((filter) => <button key={filter} type="button" aria-pressed={storageFilter === filter} onClick={() => setStorageFilter(filter)}>{filter === "all" ? "All" : storageLabels[filter]}</button>)}</div>
+            </div>
+            {inventoryEvents.length ? <div className="kitchen-stock-groups" aria-label="Inventory grouped by storage">{(["fridge", "freezer", "pantry", ""] as const).filter((storage) => inventoryEvents.some((event) => event.storage === storage)).map((storage) => <section key={storage || "unrecorded"}><h3>{storageLabels[storage]}</h3><ul>{inventoryEvents.filter((event) => event.storage === storage).map(inventoryEventRow)}</ul></section>)}</div> : <p className="kitchen-empty-copy">No ingredient evidence matches this search and storage filter. Add an ingredient or change the filter.</p>}
+            <footer className="kitchen-stock-footer">
+              <p>Each amount is recorded for one lot. Check the date before relying on it.</p>
+              <Link to="/groceries">Manage shopping and receipts</Link>
+            </footer>
+          </section>
+          <aside className="kitchen-card kitchen-stock" aria-labelledby="kitchen-batches-heading">
+            <div className="kitchen-card-heading"><h2 id="kitchen-batches-heading" tabIndex={-1}>Prepared batches</h2><span>{batches.length} {batches.length === 1 ? "batch" : "batches"}</span></div>
             {batches.length ? <ul aria-label="Prepared portions">{batches.map((batch) => {
               const recipe = recipes.find((item) => item.id === batch.recipeId);
-              return <li key={batch.id}><div><h3>{recipe?.name ?? "Saved recipe"}</h3><p>Recipe revision {batch.recipeRevision.toString()} · measured yield {batch.yieldAmount} {batch.unit}</p></div><strong>{batch.availableAmount} {batch.unit}<span>recorded portions</span></strong></li>;
-            })}</ul> : <div className="kitchen-empty"><h3>No prepared portions yet</h3><p>Finished cooking sessions appear here only after you confirm a measured yield.</p><Link to="/meals">Browse your meals</Link></div>}
-            <p className="kitchen-note">Prepared portions, raw ingredients, shopping pickups and eaten meals remain separate records.</p>
-          </article>
-          <aside className="kitchen-ledger">
-            <p className="kitchen-eyebrow">Stock evidence</p><h2>Ingredients</h2>
-            <p>Last checked: {latestCheck ? new Date(latestCheck).toLocaleString() : "No check recorded"}. Opening this page does not change it.</p>
-            <label htmlFor="kitchen-inventory-search">Search ingredients<input id="kitchen-inventory-search" type="search" value={inventorySearch} onChange={(event) => setInventorySearch(event.target.value)} placeholder="Search your stock" /></label>
-            <div aria-label="Storage filters" role="group">{(["all", "fridge", "freezer", "pantry"] as const).map((filter) => <button key={filter} type="button" aria-pressed={storageFilter === filter} onClick={() => setStorageFilter(filter)}>{filter === "all" ? "All" : storageLabels[filter]}</button>)}</div>
-            <form className="kitchen-stock-form" aria-label="Add ingredient" onSubmit={(event) => void addStockAssertion(event)}>
-              <label>Ingredient<input required value={stockItem} onChange={(event) => setStockItem(event.target.value)} placeholder="e.g. rice" /></label>
-              <label>Storage<select value={stockStorage} onChange={(event) => setStockStorage(event.target.value as Exclude<StorageFilter, "all">)}><option value="fridge">Fridge</option><option value="freezer">Freezer</option><option value="pantry">Pantry</option></select></label>
-              <label>Best-before date<input type="date" value={bestBeforeDate} onChange={(event) => setBestBeforeDate(event.target.value)} /></label>
-              <label><input type="checkbox" checked={useSoon} onChange={(event) => setUseSoon(event.target.checked)} />Use soon (set by you)</label>
-              <label>Amount mode<select value={stockMode} onChange={(event) => setStockMode(event.target.value as InventoryAmountMode)}><option value="exact">Exact</option><option value="estimated">Estimated</option><option value="qualitative">Qualitative</option><option value="out">Out</option><option value="unknown">Unknown</option></select></label>
-              {(stockMode === "exact" || stockMode === "estimated") && <><label>Amount<input required inputMode="decimal" value={stockAmount} onChange={(event) => setStockAmount(event.target.value)} placeholder="0" /></label><label>Unit<input required value={stockUnit} onChange={(event) => setStockUnit(event.target.value)} placeholder="g, bags…" /></label></>}
-              {stockMode === "qualitative" && <label>Original expression<input required value={stockExpression} onChange={(event) => setStockExpression(event.target.value)} placeholder="Some left, about half a bag…" /></label>}
-              <button type="submit" disabled={savingStock || !workspaceId}>{savingStock ? "Saving…" : adjustingEventId ? "Save amount update" : "Add ingredient"}</button>
-            </form>
-            {useSoonItems.length > 0 && <section aria-label="Use soon"><h3>Use soon</h3><p>Date-derived items appear within 3 days of their recorded best-before date. This is a planning reminder, not food-safety advice.</p><ul>{[...new Set(useSoonItems.map((event) => event.itemId))].map((item) => <li key={item}>{item} · {useSoonItems.some((event) => event.itemId === item && event.useSoon) ? "set by you" : "based on recorded date"}</li>)}</ul><Link to={`/meals/explore?ingredients=${encodeURIComponent([...new Set(useSoonItems.map((event) => event.itemId))].join(","))}&rules=${encodeURIComponent(profile?.activeRules.join(",") ?? "")}`}>Find meals</Link></section>}
-            <p>Storage is where you recorded each item. Entries are evidence, not a computed stock total.</p>
-            {inventoryEvents.length ? <div aria-label="Inventory grouped by storage">{(["fridge", "freezer", "pantry", ""] as const).filter((storage) => inventoryEvents.some((event) => event.storage === storage)).map((storage) => <section key={storage || "unrecorded"}><h3>{storageLabels[storage]}</h3><ul>{inventoryEvents.filter((event) => event.storage === storage).map(inventoryEventRow)}</ul></section>)}</div> : <p className="kitchen-empty-copy">No ingredient evidence matches this search and storage filter. Add an ingredient or change the filter.</p>}
-            <Link to="/groceries">Manage shopping and receipts</Link>
+              const availableUnit = batch.unit === "servings" && batch.availableAmount === "1" ? "serving" : batch.unit;
+              const yieldUnit = batch.unit === "servings" && batch.yieldAmount === "1" ? "serving" : batch.unit;
+              return <li key={batch.id}><div><h3>{recipe?.name ?? "Saved recipe"}</h3><p>Measured yield {batch.yieldAmount} {yieldUnit} · Recipe revision {batch.recipeRevision.toString()}</p></div><strong>{batch.availableAmount} {availableUnit}<span>remaining</span></strong></li>;
+            })}</ul> : <div className="kitchen-empty"><h3>No prepared portions yet</h3><p>Confirmed cooking yields appear here.</p><Link to="/meals">Browse your meals</Link></div>}
           </aside>
         </div>}
 
         {tab === "equipment" && <div className="kitchen-equipment-layout">
-          <div className="kitchen-scene-fallback" role="img" aria-label="Kitchen scene preview unavailable; equipment tiles show saved capabilities">
-            <span aria-hidden="true">✳</span><p>Equipment defines your methods</p><small>No approved kitchen scene is available in this build.</small>
-          </div>
+          <EquipmentScene selected={appliances.includes("stove")}
+            disabled={!profile || Boolean(savingAppliance)} toggleCooktop={() => void toggleAppliance("stove")} />
           <article className="kitchen-card kitchen-equipment-panel">
             <div className="kitchen-card-heading"><div><p>Capabilities, not decoration</p><h2>Equipment</h2></div><Link to="/setup">Setup</Link></div>
             <nav className="kitchen-category-tabs" aria-label="Equipment categories" role="tablist">
@@ -406,19 +523,12 @@ export function KitchenPage() {
           </article>
         </div>}
 
-        {tab === "preferences" && <div className="kitchen-preferences-layout">
-          <article className="kitchen-card kitchen-preferences">
-            <div className="kitchen-card-heading"><div><p>Your saved setup</p><h2>Preferences</h2></div><Link to="/setup">Review setup</Link></div>
-            {profile ? <div className="kitchen-preference-groups">
-              <section><h3>Food pattern</h3><p>{profile.preset || "Not configured"}</p></section>
-              <section><h3>Allergies</h3><p>{profile.allergies.length ? profile.allergies.join(", ") : "No allergies recorded"}</p></section>
-              <section><h3>Excluded groups</h3><p>{profile.excludedGroups.length ? profile.excludedGroups.join(", ") : "No excluded groups recorded"}</p></section>
-              <section><h3>Planning priorities</h3><p>Cost {profile.costWeight.toFixed(2)} · Effort {profile.effortWeight.toFixed(2)} · Variety {profile.varietyWeight.toFixed(2)}</p></section>
-              <section><h3>Active rules</h3><p>{profile.activeRules.length ? profile.activeRules.join(", ") : "No active rules recorded"}</p></section>
-            </div> : <div className="kitchen-empty"><h3>No saved profile yet</h3><p>Preferences remain unconfigured until you complete setup.</p><Link to="/setup">Start setup</Link></div>}
-            <p className="kitchen-note">These are saved profile values. Nutrition targets, household servings, schedules and shopping preferences are not represented in this profile response.</p>
-          </article>
-        </div>}
+        {tab === "preferences" && <KitchenPreferences profile={profile} recipes={recipes} meal={priorityMeal} onSaved={(saved) => {
+          setProfile(saved);
+          setAppliances(saved.appliances);
+          setCookware(saved.cookware);
+          setTools(saved.tools);
+        }} />}
       </div>
     </>}
   </section>;

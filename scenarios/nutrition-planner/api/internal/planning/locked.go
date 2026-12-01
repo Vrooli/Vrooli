@@ -6,8 +6,9 @@ import "fmt"
 // replaces a locked slot. A user can explicitly unlock a retained slot before
 // changing or clearing its meal.
 func EnsureLockedOccurrencesRetained(current, proposed Draft) error {
-	byKey := make(map[string]Occurrence, len(proposed.Occurrences))
-	for _, occurrence := range proposed.Occurrences {
+	merged := MergeOccurrences(current, proposed)
+	byKey := make(map[string]Occurrence, len(merged))
+	for _, occurrence := range merged {
 		byKey[occurrenceKey(occurrence)] = occurrence
 	}
 	for _, before := range current.Occurrences {

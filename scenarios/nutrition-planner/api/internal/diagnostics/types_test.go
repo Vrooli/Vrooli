@@ -30,7 +30,9 @@ func TestBuildReportsScopedActionableFindings(t *testing.T) {
 	if _, err := db.Exec(`INSERT INTO jobs(id,workspace_id,type,dedup_key,state,created_at,updated_at) VALUES('j1','w1','research','d1','failed',?,?)`, old, old); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`INSERT INTO nutrition_targets(id,revision,workspace_id,nutrient_id,lower_bound,upper_bound,period,scope,enforcement,provenance,effective_from,active) VALUES('t1',1,'w1','b12','','','local_day','planned','required','manual',?,1)`, old); err != nil {
+	if _, err := db.Exec(`INSERT INTO nutrition_targets(id,revision,workspace_id,nutrient_id,lower_bound,upper_bound,period,scope,enforcement,provenance,effective_from,active)
+		VALUES ('t1',1,'w1','b12','','unknown','local_day','planned','required','manual',?,1),
+		       ('t2',1,'w1','iron','0','unknown','local_day','planned','required','manual',?,1)`, old, old); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`INSERT INTO price_observations(id,workspace_id,item_id,package_amount,package_unit,price_minor,currency,currency_exponent,observed_at,source) VALUES('p1','w1','rice','1','kg',100,'USD',2,?,'manual')`, old); err != nil {
@@ -63,35 +65,26 @@ func TestBuildReportsScopedActionableFindings(t *testing.T) {
 	}
 }
 
-func TestImageGenerationClassificationFailsClosed(t *testing.T) {
-	tests := []struct {
-		name           string
-		serviceFound   bool
-		readSucceeded  bool
-		readyStates    []string
-		wantCapability string
-	}{
-		{name: "service missing", wantCapability: "unknown"},
-		{name: "read failure", serviceFound: true, wantCapability: "unknown"},
-		{name: "empty candidates", serviceFound: true, readSucceeded: true, wantCapability: "unavailable"},
-		{name: "known non-ready candidate", serviceFound: true, readSucceeded: true, readyStates: []string{"needs_model_install"}, wantCapability: "unavailable"},
-		{name: "environment not provisioned", serviceFound: true, readSucceeded: true, readyStates: []string{"env_not_provisioned"}, wantCapability: "unavailable"},
-		{name: "smoke failed", serviceFound: true, readSucceeded: true, readyStates: []string{"smoke_failed"}, wantCapability: "unavailable"},
-		{name: "ready candidate", serviceFound: true, readSucceeded: true, readyStates: []string{"disabled", "ready"}, wantCapability: "available"},
-		{name: "unknown candidate state", serviceFound: true, readSucceeded: true, readyStates: []string{"future_state"}, wantCapability: "unknown"},
+func TestSavedPlanFindingDistinguishesMalformedDataFromStorageErrors(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			status := ImageGenerationFromCandidates(tt.serviceFound, tt.readSucceeded, tt.readyStates)
-			if status.Capability != tt.wantCapability {
-				t.Errorf("capability = %q, want %q", status.Capability, tt.wantCapability)
-			}
-			if status.Permission != "off" || status.QuoteAvailable || status.DispatchAllowed {
-				t.Errorf("classification did not keep generation disabled: %#v", status)
-			}
-			if status.Reason == "" {
-				t.Error("classification reason is empty")
-			}
-		})
+	defer db.Close()
+
+	if _, err := currentPlanFinding(ctx, db, "w1"); err == nil {
+		t.Fatal("missing plan table was reported as an empty workspace")
+	}
+	if _, err := db.Exec(planning.Schema()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO plan_state(workspace_id,revision,metadata_json,unresolved_json,updated_at)
+		VALUES('w1',1,'{}','[42]','2026-09-18T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	finding, err := currentPlanFinding(ctx, db, "w1")
+	if err != nil || finding.Code != "unreadable_plan" || finding.Count != 1 || finding.Action == "" {
+		t.Fatalf("malformed unresolved rows: finding=%#v err=%v", finding, err)
 	}
 }

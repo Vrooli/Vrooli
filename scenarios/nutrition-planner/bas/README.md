@@ -45,13 +45,4 @@ performance-health analysis analyze "<scenario>" --trace "<key>"
 performance-health budget set "<scenario>" --flow "<slug>" --lcp-max-ms 2500 --ratchet
 ```
 
-Reusable perf interaction helpers live in `actions/`:
-
-- `perf-scroll-ancestor` — scroll a virtualized list's nearest scrollable ancestor.
-- `perf-drag-horizontal` — stepped horizontal drag of a resize handle / divider.
-
-See `bas/flows/perf-example-scroll.json` for a starting point.
-
-> **Rule:** NEVER bind a perf flow as a requirement `automation` validation —
-> that would run it in the functional Playbooks pass/fail suite. Perf flows are
-> continuous, out-of-band capture targets, not assertions.
+The Today scroll flow traces the production scroll container.

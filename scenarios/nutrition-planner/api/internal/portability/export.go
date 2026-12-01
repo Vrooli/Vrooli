@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"nutrition-planner/internal/catalog"
 	"nutrition-planner/internal/decimalx"
 	"nutrition-planner/internal/nutrients"
 	"nutrition-planner/internal/nutrition"
@@ -67,7 +68,11 @@ type WorkspaceSnapshot struct {
 	NutritionTargets    []nutrition.Target
 	Profile             *profile.Profile
 	IntakeEvents        []nutrition.IntakeEvent
+	CatalogRevisions    []catalog.Revision
+	MealIntakes         []nutrition.MealIntake
 	SupplementSchedules []supplement.Schedule
+	Stock               *StockSnapshot
+	Cooking             *CookingSnapshot
 }
 
 type intakeEventRecord struct {
@@ -85,18 +90,20 @@ type intakeEventRecord struct {
 }
 
 type profileRecord struct {
-	WorkspaceID    string   `json:"workspaceId"`
-	Revision       int64    `json:"revision"`
-	Preset         string   `json:"preset"`
-	PresetVersion  int64    `json:"presetVersion"`
-	ActiveRules    []string `json:"activeRules"`
-	ExcludedGroups []string `json:"excludedGroups"`
-	Allergies      []string `json:"allergies"`
-	Appliances     []string `json:"appliances"`
-	CostWeight     float64  `json:"costWeight"`
-	EffortWeight   float64  `json:"effortWeight"`
-	VarietyWeight  float64  `json:"varietyWeight"`
-	DraftJSON      string   `json:"draftJson"`
+	WorkspaceID         string                       `json:"workspaceId"`
+	Revision            int64                        `json:"revision"`
+	Preset              string                       `json:"preset"`
+	PresetVersion       int64                        `json:"presetVersion"`
+	ActiveRules         []string                     `json:"activeRules"`
+	ExcludedGroups      []string                     `json:"excludedGroups"`
+	Allergies           []string                     `json:"allergies"`
+	Appliances          []string                     `json:"appliances"`
+	CostWeight          float64                      `json:"costWeight"`
+	EffortWeight        float64                      `json:"effortWeight"`
+	VarietyWeight       float64                      `json:"varietyWeight"`
+	DraftJSON           string                       `json:"draftJson"`
+	TemporaryPriorities *profile.TemporaryPriorities `json:"temporaryPriorities,omitempty"`
+	HouseholdServings   int32                        `json:"householdServings,omitempty"`
 }
 
 type supplementScheduleRecord struct {
@@ -122,11 +129,11 @@ func portableSupplementSchedule(value supplement.Schedule) supplementScheduleRev
 }
 
 func portableProfile(value profile.Profile) profileRecord {
-	return profileRecord{WorkspaceID: value.WorkspaceID, Revision: value.Revision, Preset: value.Preset, PresetVersion: value.PresetVersion, ActiveRules: value.ActiveRules, ExcludedGroups: value.ExcludedGroups, Allergies: value.Allergies, Appliances: value.Appliances, CostWeight: value.CostWeight, EffortWeight: value.EffortWeight, VarietyWeight: value.VarietyWeight, DraftJSON: value.DraftJSON}
+	return profileRecord{WorkspaceID: value.WorkspaceID, Revision: value.Revision, Preset: value.Preset, PresetVersion: value.PresetVersion, ActiveRules: value.ActiveRules, ExcludedGroups: value.ExcludedGroups, Allergies: value.Allergies, Appliances: value.Appliances, CostWeight: value.CostWeight, EffortWeight: value.EffortWeight, VarietyWeight: value.VarietyWeight, DraftJSON: value.DraftJSON, TemporaryPriorities: value.TemporaryPriorities, HouseholdServings: value.HouseholdServings}
 }
 
 func (value profileRecord) domain() profile.Profile {
-	return profile.Profile{WorkspaceID: value.WorkspaceID, Revision: value.Revision, Preset: value.Preset, PresetVersion: value.PresetVersion, ActiveRules: value.ActiveRules, ExcludedGroups: value.ExcludedGroups, Allergies: value.Allergies, Appliances: value.Appliances, CostWeight: value.CostWeight, EffortWeight: value.EffortWeight, VarietyWeight: value.VarietyWeight, DraftJSON: value.DraftJSON}
+	return profile.Profile{WorkspaceID: value.WorkspaceID, Revision: value.Revision, Preset: value.Preset, PresetVersion: value.PresetVersion, ActiveRules: value.ActiveRules, ExcludedGroups: value.ExcludedGroups, Allergies: value.Allergies, Appliances: value.Appliances, CostWeight: value.CostWeight, EffortWeight: value.EffortWeight, VarietyWeight: value.VarietyWeight, DraftJSON: value.DraftJSON, TemporaryPriorities: value.TemporaryPriorities, HouseholdServings: value.HouseholdServings}
 }
 
 // Workspace emits a truthful R0 workspace backup. It includes only domains
@@ -136,7 +143,10 @@ func Workspace(snapshot WorkspaceSnapshot) ([]byte, error) {
 	if snapshot.ID == "" {
 		return nil, errors.New("workspace export requires an id")
 	}
-	out := Export{Format: "daily.workspace", SchemaVersion: 2, ExportID: "workspace-" + snapshot.ID, Scope: Scope{Kind: "workspace_backup"}, Manifest: Manifest{RecordKinds: []string{"workspace", "recipe", "recipe_revision", "plan", "shopping_state", "nutrition_target", "profile", "intake_event", "supplement_schedule", "supplement_schedule_revision"}, AttachmentsIncluded: false, Omissions: []string{"catalog", "inventory", "prices", "feedback", "jobs", "provider_credentials", "authentication", "entitlements"}}}
+	out := Export{Format: "daily.workspace", SchemaVersion: 2, ExportID: "workspace-" + snapshot.ID, Scope: Scope{Kind: "workspace_backup"}, Manifest: Manifest{RecordKinds: []string{"workspace", "recipe", "recipe_revision", "plan", "shopping_state", "nutrition_target", "profile", "intake_event", "supplement_schedule", "supplement_schedule_revision"}, AttachmentsIncluded: false, Omissions: workspaceHistoryOmissions(snapshot.Stock, snapshot.Cooking)}}
+	if snapshot.CatalogRevisions == nil {
+		out.Manifest.Omissions = append(out.Manifest.Omissions, "catalog")
+	}
 	workspaceData, _ := json.Marshal(map[string]any{"name": snapshot.Name, "revision": snapshot.Revision})
 	out.Records = append(out.Records, Record{Kind: "workspace", ID: snapshot.ID, Revision: snapshot.Revision, Data: workspaceData})
 	content, err := RecipesWithHistory(snapshot.Recipes, snapshot.RecipeHistory)
@@ -225,6 +235,15 @@ func Workspace(snapshot WorkspaceSnapshot) ([]byte, error) {
 		}
 		out.Records = append(out.Records, Record{Kind: "supplement_schedule", ID: id, Revision: current.Revision, Data: data})
 	}
+	if err := appendNutritionRecords(&out, snapshot.ID, snapshot.CatalogRevisions, snapshot.MealIntakes); err != nil {
+		return nil, err
+	}
+	if err := appendStockRecords(&out, snapshot.ID, snapshot.Stock); err != nil {
+		return nil, err
+	}
+	if err := appendCookingRecords(&out, snapshot.ID, snapshot.Cooking); err != nil {
+		return nil, err
+	}
 	out.Manifest.RecordCount = len(out.Records)
 	return json.Marshal(out)
 }
@@ -259,16 +278,17 @@ func ImportWorkspace(data []byte) (Export, error) {
 	if declaredKinds["nutrition_target"] && containsString(envelope.Manifest.Omissions, "nutrition_targets") {
 		return Export{}, errors.New("workspace manifest both declares and omits nutrition targets")
 	}
-	allowed := map[string]bool{"workspace": true, "recipe": true, "recipe_revision": true, "plan": true, "shopping_state": true, "nutrition_target": true, "profile": true, "intake_event": true, "supplement_schedule": true, "supplement_schedule_revision": true}
+	allowed := map[string]bool{"workspace": true, "recipe": true, "recipe_revision": true, "plan": true, "shopping_state": true, "nutrition_target": true, "profile": true, "intake_event": true, catalogRecordKind: true, mealIntakeRecordKind: true, "supplement_schedule": true, "supplement_schedule_revision": true, stockEventKind: true, stockBatchKind: true, stockReceiptProposalKind: true, cookingSessionRecordKind: true}
 	workspaceCount := 0
 	workspaceID := ""
 	shoppingCount := 0
 	profileCount := 0
 	intakeIDs := map[string]bool{}
 	intakeEvents := map[string]intakeEventRecord{}
+	mealIntakes := map[string]mealIntakeRecord{}
+	catalogRevisions := map[string]bool{}
 	targetRevisions := map[string]bool{}
-	recipeCount := 0
-	ingredientUses := 0
+	recipeIDs := map[string]bool{}
 	seenRevisions := map[string]bool{}
 	current := map[string]int64{}
 	scheduleCurrent := map[string]int64{}
@@ -307,12 +327,14 @@ func ImportWorkspace(data []byte) (Export, error) {
 			if record.ID != workspaceID || item.WorkspaceID != workspaceID || item.Revision < 0 || item.Revision != record.Revision || item.PresetVersion != profile.CurrentPresetVersion {
 				return Export{}, errors.New("profile identity or revision is invalid")
 			}
-			if !validProfilePreset(item.Preset) || !validProfileWeight(item.CostWeight) || !validProfileWeight(item.EffortWeight) || !validProfileWeight(item.VarietyWeight) {
+			if item.HouseholdServings < 0 || !validProfilePreset(item.Preset) || !validProfileWeight(item.CostWeight) || !validProfileWeight(item.EffortWeight) || !validProfileWeight(item.VarietyWeight) {
 				return Export{}, errors.New("profile preferences are invalid")
 			}
-			total := item.CostWeight + item.EffortWeight + item.VarietyWeight
-			if total < .99 || total > 1.01 {
-				return Export{}, errors.New("profile weights must sum to one")
+			if item.CostWeight+item.EffortWeight+item.VarietyWeight == 0 {
+				return Export{}, errors.New("at least one profile weight must be positive")
+			}
+			if err := item.TemporaryPriorities.Validate(); err != nil {
+				return Export{}, err
 			}
 			if len(item.DraftJSON) > 256*1024 || (item.DraftJSON != "" && !json.Valid([]byte(item.DraftJSON))) {
 				return Export{}, errors.New("profile draft is invalid JSON or exceeds its size limit")
@@ -324,6 +346,20 @@ func ImportWorkspace(data []byte) (Export, error) {
 					}
 				}
 			}
+		}
+		if record.Kind == mealIntakeRecordKind {
+			item, err := readMealIntakeRecord(record, workspaceID)
+			if _, exists := mealIntakes[record.ID]; err != nil || exists {
+				return Export{}, fmt.Errorf("invalid or duplicate meal intake %q", record.ID)
+			}
+			mealIntakes[record.ID] = item
+		}
+		if record.Kind == catalogRecordKind {
+			key := fmt.Sprintf("%s:%d", record.ID, record.Revision)
+			if _, err := readCatalogRecord(record, workspaceID); err != nil || catalogRevisions[key] {
+				return Export{}, fmt.Errorf("invalid or duplicate catalog revision %q", key)
+			}
+			catalogRevisions[key] = true
 		}
 		if record.Kind == "intake_event" {
 			var item intakeEventRecord
@@ -431,8 +467,7 @@ func ImportWorkspace(data []byte) (Export, error) {
 				return Export{}, fmt.Errorf("duplicate recipe revision %s", key)
 			}
 			seenRevisions[key] = true
-			recipeCount++
-			ingredientUses += len(item.Ingredients)
+			recipeIDs[item.ID] = true
 		}
 		if record.Kind == "recipe" {
 			var identity struct {
@@ -484,6 +519,11 @@ func ImportWorkspace(data []byte) (Export, error) {
 			return Export{}, fmt.Errorf("intake event %q references missing imported recipe revision %s:%d", id, item.RecipeID, item.RecipeRevision)
 		}
 	}
+	for id, item := range mealIntakes {
+		if current[item.RecipeID] != 0 && !seenRevisions[fmt.Sprintf("%s:%d", item.RecipeID, item.RecipeRevision)] {
+			return Export{}, fmt.Errorf("meal intake %q references a missing imported recipe revision", id)
+		}
+	}
 	if workspaceCount != 1 {
 		return Export{}, errors.New("workspace export must contain exactly one workspace record")
 	}
@@ -519,8 +559,14 @@ func ImportWorkspace(data []byte) (Export, error) {
 	if declaredKinds["profile"] && containsString(envelope.Manifest.Omissions, "profile") {
 		return Export{}, errors.New("workspace manifest both declares and omits profile")
 	}
-	if recipeCount > 200 || ingredientUses > 80 {
-		return Export{}, errors.New("workspace export exceeds recipe or ingredient-use limit")
+	if len(recipeIDs) > 200 {
+		return Export{}, errors.New("workspace export exceeds 200 recipe limit")
+	}
+	if err := validateStockRecords(envelope); err != nil {
+		return Export{}, err
+	}
+	if err := validateCookingReferences(envelope, workspaceID); err != nil {
+		return Export{}, err
 	}
 	return envelope, nil
 }
@@ -598,6 +644,16 @@ func validateShoppingState(state shopping.PersistedState) error {
 			}
 		}
 	}
+	for _, review := range state.Reviews {
+		if review.RecoveredAt != "" {
+			if _, err := time.Parse(time.RFC3339Nano, review.RecoveredAt); err != nil {
+				return fmt.Errorf("purchase review %q has invalid recovery time", review.ID)
+			}
+		}
+		if next := review.ReplacementReviewID; next != "" && (review.RecoveredAt == "" || next == review.ID || !seenReviews[next]) {
+			return fmt.Errorf("purchase review %q has an invalid replacement review", review.ID)
+		}
+	}
 	return nil
 }
 
@@ -617,6 +673,7 @@ type Recipe struct {
 	RequiredAppliances []string            `json:"requiredAppliances,omitempty"`
 	AllergenEvidence   map[string]string   `json:"allergenEvidence,omitempty"`
 	Methods            []recipe.Method     `json:"methods,omitempty"`
+	MealSlots          []string            `json:"mealSlots"`
 }
 
 func Recipes(items []recipe.Recipe) ([]byte, error) {
@@ -641,13 +698,13 @@ func RecipesWithHistory(items, history []recipe.Recipe) ([]byte, error) {
 		}
 	}
 	for _, r := range items {
-		portable := Recipe{ID: r.ID, Revision: r.Revision, Name: r.Name, Notes: r.Notes, SourceURL: r.SourceURL, SourceType: r.SourceType, OriginalText: r.OriginalText, Status: r.Status, CanonicalYield: r.CanonicalYield, ServingUnit: r.ServingUnit, Ingredients: r.Ingredients, Groups: r.Groups, RequiredAppliances: r.RequiredAppliances, AllergenEvidence: r.AllergenEvidence, Methods: r.Methods}
+		portable := Recipe{ID: r.ID, Revision: r.Revision, Name: r.Name, Notes: r.Notes, SourceURL: r.SourceURL, SourceType: r.SourceType, OriginalText: r.OriginalText, Status: r.Status, CanonicalYield: r.CanonicalYield, ServingUnit: r.ServingUnit, Ingredients: r.Ingredients, Groups: r.Groups, RequiredAppliances: r.RequiredAppliances, AllergenEvidence: r.AllergenEvidence, Methods: r.Methods, MealSlots: r.MealSlots}
 		out.Recipes = append(out.Recipes, portable)
 		out.Scope.RecipeIDs = append(out.Scope.RecipeIDs, r.ID)
 		identity, _ := json.Marshal(map[string]any{"currentRevision": r.Revision, "status": r.Status})
 		out.Records = append(out.Records, Record{Kind: "recipe", ID: r.ID, Revision: r.Revision, Data: identity})
 		for _, version := range byID[r.ID] {
-			portableVersion := Recipe{ID: version.ID, Revision: version.Revision, Name: version.Name, Notes: version.Notes, SourceURL: version.SourceURL, SourceType: version.SourceType, OriginalText: version.OriginalText, Status: version.Status, CanonicalYield: version.CanonicalYield, ServingUnit: version.ServingUnit, Ingredients: version.Ingredients, Groups: version.Groups, RequiredAppliances: version.RequiredAppliances, AllergenEvidence: version.AllergenEvidence, Methods: version.Methods}
+			portableVersion := Recipe{ID: version.ID, Revision: version.Revision, Name: version.Name, Notes: version.Notes, SourceURL: version.SourceURL, SourceType: version.SourceType, OriginalText: version.OriginalText, Status: version.Status, CanonicalYield: version.CanonicalYield, ServingUnit: version.ServingUnit, Ingredients: version.Ingredients, Groups: version.Groups, RequiredAppliances: version.RequiredAppliances, AllergenEvidence: version.AllergenEvidence, Methods: version.Methods, MealSlots: version.MealSlots}
 			revision, _ := json.Marshal(portableVersion)
 			out.Records = append(out.Records, Record{Kind: "recipe_revision", ID: r.ID, Revision: version.Revision, Data: revision})
 		}
@@ -685,11 +742,8 @@ func ImportRecipes(data []byte) (Export, error) {
 			envelope.Recipes = append(envelope.Recipes, item)
 		}
 	}
-	if len(envelope.Recipes) > 200 {
-		return Export{}, errors.New("recipe export exceeds 200 recipe limit")
-	}
 	seen := map[string]bool{}
-	ingredientUses := 0
+	recipeIDs := map[string]bool{}
 	for _, item := range envelope.Recipes {
 		if err := validatePortableRecipe(item); err != nil {
 			return Export{}, err
@@ -699,7 +753,7 @@ func ImportRecipes(data []byte) (Export, error) {
 			return Export{}, fmt.Errorf("duplicate recipe revision %s", key)
 		}
 		seen[key] = true
-		ingredientUses += len(item.Ingredients)
+		recipeIDs[item.ID] = true
 	}
 	seenRecords := map[string]bool{}
 	for _, record := range envelope.Records {
@@ -716,10 +770,11 @@ func ImportRecipes(data []byte) (Export, error) {
 				return Export{}, fmt.Errorf("duplicate recipe revision %s", key)
 			}
 			seenRecords[key] = true
+			recipeIDs[item.ID] = true
 		}
 	}
-	if ingredientUses > 80 {
-		return Export{}, errors.New("recipe export exceeds 80 ingredient-use limit")
+	if len(recipeIDs) > 200 {
+		return Export{}, errors.New("recipe export exceeds 200 recipe limit")
 	}
 	return envelope, nil
 }
@@ -728,8 +783,14 @@ func validatePortableRecipe(item Recipe) error {
 	if item.ID == "" || item.Revision < 1 || item.Name == "" {
 		return errors.New("recipe export contains an invalid recipe")
 	}
+	if _, err := recipe.NormalizeMealSlots(item.MealSlots); err != nil {
+		return fmt.Errorf("recipe %q: %w", item.ID, err)
+	}
 	if len(item.Notes) > 10_000 {
 		return fmt.Errorf("recipe %q notes exceed 10,000 characters", item.ID)
+	}
+	if len(item.Ingredients) > 80 {
+		return fmt.Errorf("recipe %q exceeds 80 ingredient uses", item.ID)
 	}
 	steps := 0
 	for _, method := range item.Methods {

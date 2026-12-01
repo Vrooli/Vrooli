@@ -52,9 +52,10 @@ function isOwnerRequired(error: unknown): boolean {
   return responseError.status === 401 && responseError.code === "unauthenticated";
 }
 
-export function CalendarMonth() {
+export function CalendarMonth({ initialDate }: { initialDate?: string | null } = {}) {
   const queryClient = useQueryClient();
   const [month, setMonth] = useState(() => {
+    if (initialDate && /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(initialDate)) return initialDate.slice(0, 7);
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   });

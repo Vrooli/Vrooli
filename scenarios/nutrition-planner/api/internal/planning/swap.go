@@ -1,6 +1,9 @@
 package planning
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 type SwapRequest struct {
 	Date                  string
@@ -26,6 +29,13 @@ type SwapPreview struct {
 	Changes              []SwapChange          `json:"changes"`
 	RelatedOccurrences   []RelatedOccurrence   `json:"relatedOccurrences,omitempty"`
 	PreparedBatchImpacts []PreparedBatchImpact `json:"preparedBatchImpacts,omitempty"`
+	LeftoverChanges      []LeftoverChange      `json:"leftoverChanges,omitempty"`
+}
+
+type LeftoverChange struct {
+	Meal         PrepSlot `json:"meal"`
+	FormerSource PrepSlot `json:"formerSource"`
+	FreshCooking bool     `json:"freshCooking"`
 }
 
 // RelatedOccurrence identifies a later use of the meal being replaced. It is
@@ -49,6 +59,35 @@ type PreparedBatchImpact struct {
 	RecipeRevision int64  `json:"recipeRevision"`
 	Available      string `json:"available"`
 	Unit           string `json:"unit"`
+}
+
+const manualSwapReason = "Manually swapped in the selected scope"
+
+// WasSelected recognizes explicit user choices saved by the current and earlier app.
+func (o Occurrence) WasSelected() bool {
+	if o.RecipeID == "" {
+		return false
+	}
+	if o.UserSelected || o.Reason == manualSwapReason {
+		return true
+	}
+	if o.Mode != "fixed" {
+		return false
+	}
+	// Earlier Explore releases recorded their first eligibility reason on
+	// manually filled slots. Keep those choices when opening existing plans.
+	for _, prefix := range []string{
+		"No setup rules are saved yet;",
+		"No excluded food group is declared",
+		"Recipe evidence declares this allergen absent",
+		"This complete preparation method meets",
+		"No conflict was found between",
+	} {
+		if strings.HasPrefix(o.Reason, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 func PreviewSwap(draft Draft, request SwapRequest) (SwapPreview, error) {
@@ -75,6 +114,9 @@ func PreviewSwap(draft Draft, request SwapRequest) (SwapPreview, error) {
 			continue
 		}
 		if occurrence.Date == request.Date {
+			if occurrence.RecipeID == request.ReplacementID && occurrence.RecipeRevision == request.ReplacementRevision {
+				return SwapPreview{}, fmt.Errorf("this meal and recipe revision are already planned in the selected slot")
+			}
 			found = true
 			replacedRecipeID = occurrence.RecipeID
 		}
@@ -85,10 +127,24 @@ func PreviewSwap(draft Draft, request SwapRequest) (SwapPreview, error) {
 		occurrence.RecipeID = request.ReplacementID
 		occurrence.RecipeRevision = request.ReplacementRevision
 		occurrence.RecipeName = request.ReplacementName
-		occurrence.Reason = "Manually swapped in the selected scope"
+		occurrence.Reason = manualSwapReason
+		occurrence.UserSelected = true
 	}
 	if !found {
 		return SwapPreview{}, fmt.Errorf("no planned occurrence for %s", request.Date)
+	}
+	UnlinkInvalidLeftovers(&out)
+	leftoverChanges := make([]LeftoverChange, 0)
+	for i, before := range draft.Occurrences {
+		source := before.LeftoverSource()
+		if source == (MealSlotKey{}) || out.Occurrences[i].LeftoverSource() == source {
+			continue
+		}
+		leftoverChanges = append(leftoverChanges, LeftoverChange{
+			Meal:         PrepSlot{before.Date, before.Key().Slot},
+			FormerSource: PrepSlot{source.Date, source.Slot},
+			FreshCooking: out.Occurrences[i].RecipeID == before.RecipeID,
+		})
 	}
 	related := make([]RelatedOccurrence, 0)
 	if replacedRecipeID != "" && !request.ReplaceMatchingFuture {
@@ -99,7 +155,7 @@ func PreviewSwap(draft Draft, request SwapRequest) (SwapPreview, error) {
 			related = append(related, RelatedOccurrence{Date: occurrence.Date, SlotName: occurrence.SlotName, RecipeRevision: occurrence.RecipeRevision, RecipeName: occurrence.RecipeName, Locked: occurrence.Locked})
 		}
 	}
-	return SwapPreview{Draft: out, Changes: changes, RelatedOccurrences: related}, nil
+	return SwapPreview{Draft: out, Changes: changes, RelatedOccurrences: related, LeftoverChanges: leftoverChanges}, nil
 }
 
 func draftOccurrence(draft Draft, date, slotName string) Occurrence {

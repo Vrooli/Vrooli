@@ -6,7 +6,7 @@ const evaluateScope = vi.hoisted(() => vi.fn());
 const listTargets = vi.hoisted(() => vi.fn());
 const createTarget = vi.hoisted(() => vi.fn());
 vi.mock("@connectrpc/connect", () => ({ createClient: () => ({ listTargets, createTarget, listIntakes, recordIntake, evaluateScope }) }));
-vi.mock("./client", () => ({ transport: {} }));
+vi.mock("./client", () => ({ transport: {}, freshTransport: {} }));
 
 import { createTarget as create, evaluateScope as evaluate, listIntakes as list, listTargets as targets, recordIntake as record } from "./nutrition";
 

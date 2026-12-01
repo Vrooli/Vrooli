@@ -1,0 +1,750 @@
+.groceries-page {
+  gap: 20px;
+  overflow-wrap: anywhere;
+}
+
+.groceries-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.groceries-heading h1 {
+  margin: 0;
+  font: 500 clamp(36px, 4vw, 52px)/1.05 var(--font-display);
+}
+
+.groceries-heading p {
+  margin: 7px 0 0;
+  color: var(--color-muted-foreground);
+  font-size: 14px;
+}
+
+.groceries-heading-links {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex: none;
+}
+
+.groceries-heading a,
+.groceries-quiet-button,
+.groceries-primary-button,
+.groceries-text-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.groceries-heading a,
+.groceries-text-button {
+  color: var(--color-primary);
+  text-underline-offset: 3px;
+}
+
+.groceries-heading a:hover,
+.groceries-text-button:hover {
+  text-decoration: underline;
+}
+
+.groceries-quiet-button,
+.groceries-primary-button {
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-foreground);
+}
+
+.groceries-primary-button {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+
+.groceries-primary-button:hover:not(:disabled) {
+  border-color: var(--color-primary-hover);
+  background: var(--color-primary-hover);
+}
+
+.groceries-page :is(button, input):disabled,
+.groceries-page [aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: .62;
+}
+
+.groceries-workspace {
+  display: grid;
+  gap: 14px;
+}
+
+.groceries-toolbar,
+.groceries-list-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.groceries-modebar {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  gap: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--color-surface-muted);
+}
+
+.groceries-modebar button {
+  min-width: 100px;
+  min-height: 36px;
+  border-radius: 6px;
+  color: var(--color-muted-foreground);
+  font-size: 14px;
+}
+
+.groceries-modebar button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--color-focus) 12%, var(--color-surface));
+  color: var(--color-foreground);
+  font-weight: 700;
+}
+
+.groceries-progress {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.groceries-progress strong {
+  color: var(--color-foreground);
+}
+
+.groceries-progress span {
+  margin-inline: 3px;
+}
+
+.groceries-columns,
+.groceries-purchase-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(240px, 1fr);
+  align-items: start;
+  gap: clamp(16px, 3vw, 40px);
+}
+
+.groceries-list-card,
+.groceries-purchase-entries {
+  min-width: 0;
+}
+
+.groceries-list-toolbar {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.groceries-list-toolbar h2,
+.groceries-summary h2,
+.groceries-purchase-entry h2,
+.groceries-ledger-card h2 {
+  margin: 0;
+  font: 500 clamp(23px, 2.4vw, 29px)/1.1 var(--font-display);
+}
+
+.groceries-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: min(220px, 100%);
+  color: var(--color-muted-foreground);
+}
+
+.groceries-search svg {
+  position: absolute;
+  inset-inline-start: 11px;
+  pointer-events: none;
+}
+
+.groceries-page input:not([type="checkbox"]),
+.groceries-page select {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-foreground);
+}
+
+.groceries-search input[type="search"] {
+  width: 100%;
+  padding-inline-start: 36px;
+}
+
+.groceries-context,
+.groceries-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-focus) 16%, var(--color-border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-focus) 9%, var(--color-background));
+  color: var(--color-foreground);
+  font-size: 13px;
+}
+
+.groceries-context svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--color-focus);
+}
+
+.groceries-context p {
+  margin: 3px 0 0;
+  color: var(--color-muted-foreground);
+  line-height: 1.4;
+}
+
+.groceries-feedback-error {
+  border-color: var(--color-danger-border);
+  background: var(--color-danger-subtle);
+  color: var(--color-danger-foreground);
+}
+
+.groceries-item-group,
+.groceries-picked {
+  padding-top: 15px;
+}
+
+.groceries-item-group > h3,
+.groceries-picked > h3 {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font: 700 11px/1.4 var(--font-sans);
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+
+.groceries-line-list,
+.groceries-picked ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.groceries-line-list > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(85px, 1fr);
+  column-gap: 16px;
+  align-items: center;
+  padding-block: 12px;
+  padding-inline-end: 64px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.groceries-line-name {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.groceries-line-name h4,
+.groceries-picked strong {
+  display: block;
+  margin: 0;
+  font: 500 21px/1.1 var(--font-display);
+}
+
+.groceries-line-name p,
+.groceries-line-quantity small,
+.groceries-picked p {
+  display: block;
+  margin: 4px 0 0;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+
+.groceries-check {
+  display: grid;
+  flex: none;
+  width: 33px;
+  height: 44px;
+  place-items: center;
+  cursor: pointer;
+}
+
+.groceries-page input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-focus);
+}
+
+.groceries-line-quantity strong {
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.groceries-details {
+  grid-column: 1 / -1;
+}
+
+.groceries-details summary {
+  position: absolute;
+  top: 12px;
+  inset-inline-end: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 5px;
+  color: var(--color-primary);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  list-style: none;
+}
+
+.groceries-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.groceries-details[open] summary {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.groceries-detail-body {
+  margin-block-start: 12px;
+  margin-inline-end: -64px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+}
+
+.groceries-detail-body p {
+  margin: 0 0 8px;
+}
+
+.groceries-have,
+.groceries-purchase-fields .groceries-omit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--color-foreground);
+  cursor: pointer;
+}
+
+.groceries-purchase-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, .8fr) minmax(0, 1.1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.groceries-purchase-fields label {
+  display: grid;
+  align-content: end;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.groceries-purchase-fields label small {
+  color: var(--color-muted-foreground);
+  font-weight: 400;
+}
+
+.groceries-purchase-fields input:not([type="checkbox"]) {
+  width: 100%;
+  font-size: 16px;
+}
+
+.groceries-purchase-fields .groceries-omit {
+  grid-column: 1 / -1;
+}
+
+.groceries-picked ul {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.groceries-picked li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-focus) 10%, var(--color-background));
+}
+
+.groceries-picked-icon {
+  display: grid;
+  width: 23px;
+  height: 23px;
+  place-items: center;
+  border: 1px solid var(--color-focus);
+  border-radius: 5px;
+  color: var(--color-focus);
+}
+
+.groceries-picked button,
+.groceries-empty button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.groceries-empty {
+  margin: 14px 0 0;
+  color: var(--color-muted-foreground);
+  font-size: 14px;
+}
+
+.groceries-empty a {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.groceries-summary,
+.groceries-ledger-card,
+.groceries-purchase-entry {
+  min-width: 0;
+  padding: clamp(16px, 2vw, 23px);
+  border: 1px solid var(--color-border);
+  border-radius: 13px;
+  background: var(--color-surface);
+}
+
+.groceries-summary { position: sticky; top: 14px; }
+.groceries-summary p,
+.groceries-purchase-entry p,
+.groceries-purchase-entry small,
+.groceries-ledger-card p { margin: 7px 0; color: var(--color-muted-foreground); font-size: 13px; line-height: 1.5; }
+.groceries-summary ul { margin: 12px 0; padding: 0; list-style: none; }
+.groceries-summary ul li { padding: 8px 0; border-bottom: 1px solid var(--color-border); font-size: 14px; font-weight: 600; }
+.groceries-summary dl { margin: 12px 0 0; }
+.groceries-summary dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--color-border); font-size: 13px; }
+.groceries-summary dt { color: var(--color-muted-foreground); }
+.groceries-summary dd { margin: 0; text-align: end; font-weight: 700; }
+
+.groceries-meal-art {
+  display: grid;
+  aspect-ratio: 1.82;
+  place-content: center;
+  justify-items: center;
+  gap: 7px;
+  margin-bottom: 16px;
+  border-radius: 8px;
+  background: var(--color-surface-muted);
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+}
+
+.groceries-trip-actions {
+  display: grid;
+  gap: 5px;
+  margin-top: 16px;
+}
+
+.groceries-trip-actions p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--color-foreground);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.groceries-purchase-preview,
+.groceries-purchase-entries {
+  display: grid;
+  gap: 12px;
+}
+
+.groceries-purchase-entry > small {
+  display: block;
+}
+
+.groceries-ledger-card li { border-color: var(--color-border); }
+.groceries-ledger-card button { border-color: var(--color-border); border-radius: 7px; }
+.groceries-ledger-card .bg-slate-100 { background: var(--color-surface-muted); color: var(--color-foreground); }
+
+@media (max-width: 767px) {
+  .groceries-page { gap: 16px; }
+  .groceries-heading { align-items: flex-start; }
+  .groceries-heading h1 { font-size: clamp(33px, 8.5vw, 40px); }
+  .groceries-heading-links { gap: 0; flex-direction: column; align-items: flex-end; }
+  .groceries-heading-links button { padding: 0; border: 0; background: transparent; color: var(--color-primary); }
+  .groceries-heading a, .groceries-heading-links button { font-size: 12px; }
+  .groceries-heading-links a { min-height: 32px; }
+  .groceries-toolbar { gap: 8px 12px; }
+  .groceries-modebar { flex: 1 1 164px; }
+  .groceries-modebar button { flex: 1; min-width: 0; min-height: 44px; }
+  .groceries-progress { font-size: 12px; }
+  .groceries-columns, .groceries-purchase-columns { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .groceries-list-toolbar { gap: 9px; }
+  .groceries-search { width: 100%; }
+  .groceries-line-list > li { grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: 10px; padding-inline-end: 51px; }
+  .groceries-line-name h4 { font-size: 20px; }
+  .groceries-line-quantity { padding-inline-start: 42px; }
+  .groceries-line-quantity small { display: inline; margin-inline-start: 6px; }
+  .groceries-check { width: 33px; }
+  .groceries-details summary { padding-inline: 1px; top: 10px; }
+  .groceries-detail-body { margin-inline-end: -51px; }
+  .groceries-summary { position: static; }
+  .groceries-summary-compact { padding: 0 12px; }
+  .groceries-summary-compact summary { display: list-item; min-height: 44px; padding: 12px 0; cursor: pointer; font-size: 13px; font-weight: 650; }
+  .groceries-summary-compact[open] { padding-bottom: 10px; }
+  .groceries-phone-actions {
+    display: flex;
+    gap: 8px;
+  }
+  .groceries-phone-actions:has(.groceries-trip-actions) {
+    position: sticky;
+    z-index: 2;
+    bottom: 0;
+    padding: 8px 0;
+    background: var(--color-background);
+    box-shadow: 0 -1px 0 var(--color-border);
+  }
+  .groceries-phone-actions .groceries-trip-actions {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin: 0;
+  }
+  .groceries-phone-actions .groceries-primary-button { flex: 1; }
+  .groceries-phone-actions .groceries-text-button { padding: 0 6px; }
+  .groceries-phone-actions .groceries-quick-undo { flex: none; color: var(--color-primary); }
+  .groceries-purchase-summary { margin-top: 4px; }
+  .groceries-purchase-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (pointer: coarse) {
+  .groceries-check { width: 44px; }
+  .groceries-details summary { min-width: 44px; }
+  .groceries-line-quantity { padding-inline-start: 0; }
+}
+
+@media (pointer: coarse) and (max-width: 767px) {
+  .groceries-line-list > li:has(.groceries-check) .groceries-line-quantity { padding-inline-start: 53px; }
+}
+
+.groceries-extra-meals > summary {
+  min-height: 44px;
+  padding: 12px 0;
+  color: var(--color-primary);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+@media (max-width: 767px) {
+  .groceries-line-list > li:not(:has(.groceries-check)) .groceries-line-quantity { padding-inline-start: 0; }
+  .groceries-heading-links a { min-height: 44px; }
+}
+
+.groceries-kitchen-panels {
+  display: grid;
+  gap: 12px;
+}
+
+.groceries-kitchen-tools > summary {
+  min-height: 44px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-muted-foreground);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.groceries-ledger-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.groceries-ledger-actions label {
+  display: grid;
+  gap: 4px;
+  max-width: 100%;
+  font-size: 13px;
+}
+
+.groceries-ledger-actions button { max-width: 100%; }
+
+.groceries-extra-meals > summary {
+  min-height: 36px;
+  padding-block: 7px;
+}
+.groceries-extra-meals ul { margin: 0 0 8px; }
+.groceries-more-purchases { display: grid; gap: 5px; width: min(100%, 280px); font-size: 13px; font-weight: 650; }
+
+.groceries-entry-impact { display: grid; gap: 6px; margin: 9px 0; font-size: 13px; }
+.groceries-entry-impact div { display: flex; justify-content: space-between; gap: 8px; }
+.groceries-entry-impact dt { color: var(--color-muted-foreground); }
+.groceries-entry-impact dd { margin: 0; font-weight: 700; }
+
+.groceries-manual-tools {
+  display: grid;
+  gap: 12px;
+}
+
+.groceries-manual-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.groceries-manual-panel,
+.groceries-manual-history {
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+.groceries-manual-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.groceries-manual-panel p,
+.groceries-manual-history p {
+  margin: 0;
+  color: var(--color-muted-foreground);
+}
+
+.groceries-manual-fields {
+  display: grid;
+  grid-template-columns: minmax(150px, 2fr) repeat(2, minmax(65px, 1fr)) minmax(135px, 1fr);
+  gap: 10px;
+}
+
+.groceries-manual-fields label,
+.groceries-aisle-select {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+}
+
+.groceries-manual-fields input,
+.groceries-aisle-select select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  font-size: 16px;
+}
+
+.groceries-aisle-order,
+.groceries-manual-history ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.groceries-aisle-order li,
+.groceries-manual-history li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 52px;
+  padding-block: 4px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.groceries-aisle-order li > span,
+.groceries-manual-history li > div {
+  flex: 1;
+}
+
+.groceries-aisle-order button {
+  display: grid;
+  width: 44px;
+  min-height: 44px;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.groceries-manual-history summary {
+  cursor: pointer;
+  font-weight: 650;
+  min-height: 32px;
+}
+
+.groceries-detail-body .groceries-aisle-select {
+  max-width: 240px;
+}
+
+@media (max-width: 767px) {
+  .groceries-manual-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .groceries-manual-fields label:first-child,
+  .groceries-manual-fields .groceries-aisle-select {
+    grid-column: 1 / -1;
+  }
+}
+
+.groceries-exports { position: relative; }
+.groceries-exports summary { cursor: pointer; list-style: none; }
+.groceries-exports summary::-webkit-details-marker { display: none; }
+.groceries-exports > div {
+  position: absolute;
+  z-index: 5;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  display: grid;
+  min-inline-size: 10.5rem;
+  padding: .3rem;
+  border: 1px solid var(--color-border);
+  border-radius: .5rem;
+  background: var(--color-surface);
+}
+.groceries-exports > div > button {
+  min-block-size: 44px;
+  padding: .4rem .55rem;
+  border: 0;
+  border-radius: .25rem;
+  background: none;
+  color: var(--color-foreground);
+  text-align: start;
+}
+.groceries-exports > div > button:enabled:hover { background: var(--color-surface-muted); }
+.groceries-exports > div > button:disabled { opacity: .65; }
+@media (max-width: 767px) {
+  .groceries-exports summary { min-block-size: 44px; padding: 0; border: 0; background: none; color: var(--color-primary); font-size: 12px; }
+}

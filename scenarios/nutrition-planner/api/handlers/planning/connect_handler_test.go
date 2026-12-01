@@ -300,6 +300,10 @@ func TestPreviewSwapChangesOnlyRequestedPersistedSlotAndRejectsStaleRevision(t *
 	}
 	handler := NewConnectHandler(workspaces, recipes, nil, repository, nil, nil, nil)
 	authorized := identity.WithPrincipal(ctx, identity.Principal{Kind: identity.ActorHuman, Subject: "owner", Verified: true})
+	_, err = handler.PreviewSwap(authorized, connect.NewRequest(&planningv1.PreviewSwapRequest{WorkspaceId: ownerWorkspace.ID, ExpectedRevision: 1, Date: "2026-10-03", SlotName: "breakfast", ReplacementRecipeId: original.ID}))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "already planned") {
+		t.Fatalf("identical swap error=%v, want an explicit no-change rejection", err)
+	}
 	response, err := handler.PreviewSwap(authorized, connect.NewRequest(&planningv1.PreviewSwapRequest{WorkspaceId: ownerWorkspace.ID, ExpectedRevision: 1, Date: "2026-10-03", SlotName: "breakfast", ReplacementRecipeId: replacement.ID}))
 	if err != nil {
 		t.Fatal(err)
@@ -1001,6 +1005,30 @@ func TestNoochConnectRoutesWorkWithoutIdentity(t *testing.T) {
 	if err != nil || len(stockAfterPlan) != 3 || stockTotal.String() != "85" {
 		t.Fatalf("planned future and current portions must not reserve or consume stock: events=%+v err=%v", stockAfterPlan, err)
 	}
+	receipt := targetWeek.Msg.GetLatestPurchaseReview()
+	if receipt.GetReviewId() != "trip-review-1" || !receipt.GetRecoveryAvailable() || len(receipt.GetLines()) != 2 || !receipt.GetLines()[0].GetOmitted() {
+		t.Fatalf("selected-week demand excluded a row but the receipt must retain its complete review: %v", receipt)
+	}
+	undoPurchase := connect.NewRequest(&planningv1.RecoverShoppingPurchaseRequest{WorkspaceId: ownerWorkspace.ID, ReviewId: receipt.GetReviewId()})
+	for range 2 {
+		if result, err := client.RecoverShoppingPurchase(ctx, undoPurchase); err != nil || !result.Msg.GetRecovered() {
+			t.Fatalf("routed purchase reversal and identical retry: response=%v err=%v", result, err)
+		}
+	}
+	afterUndo, err := client.GetShoppingPreview(ctx, targetWeekRequest)
+	if err != nil || afterUndo.Msg.GetLatestPurchaseReview() != nil || len(afterUndo.Msg.GetLines()) != 1 ||
+		afterUndo.Msg.GetLines()[0].GetStock() != "60 g" || afterUndo.Msg.GetLines()[0].GetMissing() != "90 g" {
+		t.Fatalf("purchase undo must restore grocery shortage without changing the plan: response=%v err=%v", afterUndo, err)
+	}
+	eventsAfterUndo, err := inventoryRepository.List(ctx, ownerWorkspace.ID)
+	if err != nil || len(eventsAfterUndo) != 4 || eventsAfterUndo[3].Kind != inventory.PurchaseReversal || eventsAfterUndo[3].Amount.String() != "25" {
+		t.Fatalf("purchase reversal must append exactly once and preserve original events: events=%+v err=%v", eventsAfterUndo, err)
+	}
+	checkedAfterUndo, err := shoppingRepository.Checked(ctx, ownerWorkspace.ID)
+	if err != nil || !checkedAfterUndo["ingredient:beans"] {
+		t.Fatalf("purchase reversal changed a pickup check: checked=%v err=%v", checkedAfterUndo, err)
+	}
+
 	stats := db.LeaseStats()
 	if stats.TestPoolRequests == 0 || stats.PrimaryDuringTestModeRequests != 0 {
 		t.Fatalf("routed storage stats=%+v; anonymous route should use only the isolated test SQL pool", stats)

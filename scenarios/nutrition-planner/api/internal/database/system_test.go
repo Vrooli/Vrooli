@@ -97,6 +97,8 @@ CREATE TABLE profiles (workspace_id TEXT PRIMARY KEY, revision INTEGER NOT NULL,
 INSERT INTO workspaces VALUES ('w1','Home','subject-1',3,'2026-10-01T00:00:00Z','2026-10-02T00:00:00Z');
 INSERT INTO recipes VALUES ('r1','w1',2,'2026-10-01T00:00:00Z','2026-10-02T00:00:00Z');
 INSERT INTO recipe_revisions(recipe_id,revision,workspace_id,name,status,created_at) VALUES ('r1',1,'w1','Soup old','active','2026-10-01T00:00:00Z'),('r1',2,'w1','Soup current','active','2026-10-02T00:00:00Z');
+INSERT INTO recipes VALUES ('nooch-starter-w1-cinnamon-pear-oats','w1',1,'2026-10-01T00:00:00Z','2026-10-01T00:00:00Z');
+INSERT INTO recipe_revisions(recipe_id,revision,workspace_id,name,source_type,status,created_at) VALUES ('nooch-starter-w1-cinnamon-pear-oats',1,'w1','My cinnamon oats','starter','active','2026-10-01T00:00:00Z');
 INSERT INTO shopping_checks VALUES ('w1','ingredient:rice',1,'checked-at');
 INSERT INTO inventory_batches VALUES ('w1','batch-1','r1',1,'unknown','unknown','serving');
 INSERT INTO inventory_events VALUES ('w1','event-1','purchase','rice','','2.5','kg','','2026-10-01T00:00:00Z');
@@ -123,6 +125,11 @@ INSERT INTO profiles VALUES ('w1',4,'everything',1,'[]','[]','[]','["oven"]','0.
 	oldRecipe, err := recipes.GetRevision(ctx, "r1", "w1", 1)
 	require.NoError(t, err)
 	require.Equal(t, "Soup old", oldRecipe.Name)
+	require.Empty(t, oldRecipe.MealSlots)
+	starter, err := recipes.GetRevision(ctx, "nooch-starter-w1-cinnamon-pear-oats", "w1", 1)
+	require.NoError(t, err)
+	require.Equal(t, "My cinnamon oats", starter.Name)
+	require.Equal(t, []string{"breakfast"}, starter.MealSlots)
 	var revisionCount int
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT count(*) FROM recipe_revisions WHERE recipe_id='r1'`).Scan(&revisionCount))
 	require.Equal(t, 2, revisionCount)
@@ -143,13 +150,14 @@ INSERT INTO profiles VALUES ('w1',4,'everything',1,'[]','[]','[]','["oven"]','0.
 	require.Zero(t, useSoon)
 	require.Empty(t, lot)
 	var profileRevision int64
-	var appliances, cookware, tools, devices, profileDraft string
-	require.NoError(t, db.QueryRowContext(ctx, `SELECT revision,appliances_json,cookware_json,tools_json,kitchen_devices_json,draft_json FROM profiles WHERE workspace_id='w1'`).Scan(&profileRevision, &appliances, &cookware, &tools, &devices, &profileDraft))
+	var appliances, cookware, tools, devices, profileDraft, temporaryPriorities string
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT revision,appliances_json,cookware_json,tools_json,kitchen_devices_json,draft_json,temporary_priorities_json FROM profiles WHERE workspace_id='w1'`).Scan(&profileRevision, &appliances, &cookware, &tools, &devices, &profileDraft, &temporaryPriorities))
 	require.EqualValues(t, 4, profileRevision)
 	require.Equal(t, `["oven"]`, appliances)
 	require.Equal(t, "null", cookware)
 	require.Equal(t, "null", tools)
 	require.Equal(t, "null", devices)
+	require.Equal(t, "null", temporaryPriorities)
 	require.Equal(t, `{"saved":true}`, profileDraft)
 	var archived string
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT plan_json FROM plans WHERE workspace_id='w1'`).Scan(&archived))

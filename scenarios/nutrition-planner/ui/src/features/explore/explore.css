@@ -1,0 +1,113 @@
+.explore-context-details {
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+}
+
+.explore-context-details > summary,
+.explore-card-evidence > summary {
+  padding-block: 8px;
+  cursor: pointer;
+  color: var(--color-foreground);
+  font-weight: 650;
+}
+
+.explore-context-details > p {
+  max-inline-size: 58ch;
+  margin-block: 0 6px;
+}
+
+.explore-tools label:focus-within {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.explore-page--slot .explore-card {
+  grid-template-rows: auto auto auto 1fr;
+  align-content: start;
+}
+
+.explore-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-block-start: 10px;
+}
+
+.explore-card-actions .explore-primary-action {
+  flex: 1 1 auto;
+  min-block-size: 44px;
+  margin: 0;
+  padding-block: 6px;
+}
+
+.explore-card-actions > a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding-inline: 4px;
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.explore-card-evidence {
+  margin-block-start: 7px;
+  border-block-start: 1px solid var(--color-border);
+}
+
+.explore-card-evidence > summary {
+  padding: 12px 3px;
+  font-size: 13px;
+}
+
+.explore-card-evidence > .explore-card-copy {
+  padding-block-start: 0;
+}
+
+@media (max-width: 767px) {
+  .explore-page--slot { gap: 12px; }
+
+  .explore-page--slot > .explore-heading {
+    padding-block: 0 4px;
+    border: 0;
+  }
+
+  .explore-page--slot > .explore-heading h1 { font-size: clamp(31px, 8vw, 39px); }
+
+  .explore-page--slot .explore-tabs > a { min-block-size: 44px; }
+
+  .explore-page--slot .explore-card {
+    grid-template-columns: clamp(94px, 28vw, 112px) minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    align-items: center;
+    column-gap: 11px;
+  }
+
+  .explore-page--slot .explore-card-art {
+    min-block-size: 0;
+    aspect-ratio: 1.33;
+  }
+
+  .explore-page--slot .explore-card-art:not(.has-eligible-media) {
+    gap: 2px;
+    padding: 4px;
+    font-size: 10px;
+  }
+
+  .explore-page--slot .explore-card-art > .meal-media-caption {
+    inset-inline-end: 3px;
+    inset-block-end: 3px;
+    padding: 2px 4px;
+    font-size: 9px;
+  }
+
+  .explore-page--slot .explore-card-copy { padding-block-start: 0; }
+  .explore-page--slot .explore-card-copy h2 { font-size: 22px; }
+  .explore-card-actions, .explore-card-evidence { grid-column: 1 / -1; }
+
+  .explore-review-actions[data-rcl-overlay-action-bar] > button {
+    padding: 6px 8px;
+    white-space: normal;
+  }
+}

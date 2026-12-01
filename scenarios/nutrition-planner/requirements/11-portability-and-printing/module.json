@@ -75,8 +75,23 @@
         {
           "type": "test",
           "phase": "unit",
-          "status": "planned",
-          "notes": "Planned: FIX-08 imports the minimal legacy recipe with evidence limitations, converts finite values to canonical decimals without added precision, and keeps sample data illustrative (ACT-030)."
+          "status": "implemented",
+          "ref": "api/internal/portability/legacy_test.go",
+          "notes": "FIX-08 exercises all four prototype shapes and rejects unidentified versions and broken ingredient or step references (ACT-030)."
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "implemented",
+          "ref": "api/handlers/portability/legacy_import_test.go::TestMountedLegacyImportReviewsSourceAssertionsAndKeepsHistoryUndated",
+          "notes": "The mounted route reviews exact decimal assertions and sample provenance, requires the reviewed file at apply, preserves source and yields in a draft, and leaves dated plans and shopping intact."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "ui/src/features/transfer/DataTransferPage.test.tsx",
+          "notes": "Transfer reviews and applies legacy drafts, reopens undated templates, and submits only eligible dated choices on empty days after explicit review. A stale save requires fresh review."
         }
       ]
     },
@@ -146,9 +161,17 @@
       "validation": [
         {
           "type": "test",
-          "phase": "integration",
-          "status": "planned",
-          "notes": "Planned: exporting a populated workspace, importing into an empty authorized workspace, and re-exporting yields semantically equal content with source and revision references resolved and omissions listed (AT-047, ACT-029)."
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/internal/portability/stock_test.go::TestWorkspaceStockRoundTripPreservesBatchesAndReceiptRecovery",
+          "notes": "A real SQLite round trip preserves stock quantities, prepared batches and receipt recovery and remaps pinned recipes. Checkpoint recovery restores the previous stock evidence."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/internal/portability/cooking_test.go::TestCookingArchivePreservesFactsAndFreezesTimersAtCapture",
+          "notes": "Cooking restores pinned recipe, method, scale, steps and measured yield. Running timers pause at capture and retain their recorded intervals."
         },
         {
           "type": "test",

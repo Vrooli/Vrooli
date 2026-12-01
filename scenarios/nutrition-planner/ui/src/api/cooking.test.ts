@@ -7,7 +7,7 @@ const get = vi.hoisted(() => vi.fn());
 const list = vi.hoisted(() => vi.fn());
 const save = vi.hoisted(() => vi.fn());
 vi.mock("@connectrpc/connect", () => ({ createClient: () => ({ startSession: start, getSession: get, listSessions: list, saveSession: save }) }));
-vi.mock("./client", () => ({ transport: {} }));
+vi.mock("./client", () => ({ transport: {}, freshTransport: {} }));
 
 import { getCookingSession, listCookingSessions, saveCookingSession, startCookingSession } from "./cooking";
 

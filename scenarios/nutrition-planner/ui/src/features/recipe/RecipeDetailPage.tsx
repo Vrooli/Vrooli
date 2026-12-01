@@ -1,75 +1,279 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import type { Recipe } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, ArrowRight, ChefHat, FileDown } from "lucide-react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import type { Recipe, RecipeMethod } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
+import { strings } from "../../consts/strings";
+import { selectors } from "../../consts/selectors";
+import { useTranslation } from "../../i18n";
+import { isPlannedCookSession, plannedCookSessionID } from "../../lib/prepLinks";
 import { ensureWorkspace } from "../../api/workspace";
+import { getRecipeCoverage } from "../../api/nutrition";
+import { CoverageTable } from "../nutrition/CoverageTable";
 import { getRecipeRevision } from "../../api/recipes";
+import { exportRecipePDF } from "../../api/portability";
 import { listCookingSessions, startCookingSession, type CookingSession } from "../../api/cooking";
-import { scaleAmount } from "./scaling";
+import { MealMediaFrame } from "../media/mealMedia";
+import { buildMethodGraph, isValidYield, readableName, type MethodGraph } from "./methodGraph";
+import { IngredientList, RecipeMap, StepDetails } from "./RecipeMap";
+import "./recipe.css";
 
-type View = "map" | "read";
+const views = [
+  { id: "map", label: strings.recipe.map },
+  { id: "read", label: strings.recipe.reading },
+  { id: "nutrition", label: strings.recipe.nutrition },
+  { id: "notes", label: strings.recipe.notes },
+] as const;
+type View = typeof views[number]["id"];
+
+function MethodRequirements({ method }: { method: RecipeMethod }) {
+  const { t } = useTranslation();
+  const requirements = [
+    [t(strings.recipe.preparationType), method.preparationMode],
+    [t(strings.recipe.requiredAppliances), method.requiredAppliances.join(", ")],
+    [t(strings.recipe.requiredCookware), method.requiredCookware.join(", ")],
+    [t(strings.recipe.requiredTools), method.requiredTools.join(", ")],
+    [t(strings.recipe.requiredFunctions), method.requiredDeviceFunctions.join(", ")],
+  ].filter(([, value]) => value);
+  if (!requirements.length) return null;
+  return <details className="recipe-panel"><summary>{t(strings.recipe.methodEquipment)}</summary>
+    <dl className="recipe-step-settings">{requirements.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{readableName(value ?? "")}</dd></div>)}</dl>
+  </details>;
+}
+
+function RecipeReading({ graph, onStepFocus }: { graph: MethodGraph; onStepFocus: (index: number, node: HTMLHeadingElement | null) => void }) {
+  const { t } = useTranslation();
+  return <div className="recipe-reading">
+    <section className="recipe-panel recipe-reading-ingredients"><h2>{t(strings.recipe.ingredients)}</h2><IngredientList graph={graph} /></section>
+    <section className="recipe-reading-method"><h2>{t(strings.recipe.method)}</h2>
+      {graph.steps.length > 0 && <ol className="recipe-step-cards">{graph.steps.map((action, index) =>
+        <li className="recipe-reading-step" key={action.step.id}>
+          <h3 tabIndex={-1} ref={(node) => onStepFocus(index, node)}><span>{action.number}.</span> {action.title}</h3>
+          <StepDetails action={action} />
+        </li>)}</ol>}
+    </section>
+  </div>;
+}
+
+function RecipeNotes({ recipe }: { recipe: Recipe }) {
+  const { t } = useTranslation();
+  const source = /^https?:\/\//i.test(recipe.sourceUrl) ? recipe.sourceUrl : "";
+  return <div className="recipe-reading">
+    <section className="recipe-panel"><h2>{t(strings.recipe.notes)}</h2><p className="recipe-prose">{recipe.notes || t(strings.recipe.noNotes)}</p>
+      {source && <a href={source}>{t(strings.recipe.openSource)} <ArrowRight size={14} aria-hidden /></a>}
+    </section>
+    <section className="recipe-panel"><h2>{t(strings.recipe.original)}</h2><p className="recipe-prose">{recipe.originalText || t(strings.recipe.noOriginal)}</p></section>
+  </div>;
+}
+
+function RecipeNutrition({ recipe, workspaceId, quantity }: { recipe: Recipe; workspaceId: string; quantity: string }) {
+  const { t } = useTranslation();
+  const [scope, setScope] = useState<"serving" | "yield">("yield");
+  const selectedQuantity = scope === "serving" ? "1" : quantity;
+  const query = useQuery({
+    queryKey: ["recipe-coverage", workspaceId, recipe.id, recipe.revision.toString(), selectedQuantity],
+    queryFn: () => getRecipeCoverage({ workspaceId, recipeId: recipe.id, recipeRevision: recipe.revision, quantity: selectedQuantity }),
+    enabled: isValidYield(recipe.canonicalYield) && isValidYield(selectedQuantity),
+  });
+  const allergens = Object.entries(recipe.allergenEvidence).sort(([a], [b]) => a.localeCompare(b));
+  return <section className="recipe-panel">
+    <h2>{t(strings.recipe.evidence)}</h2>
+    {isValidYield(recipe.canonicalYield) ? <>
+      <label className="recipe-scope">{t(strings.recipe.nutritionAmount)}
+        <select className="recipe-control" value={scope} onChange={(event) => setScope(event.target.value === "serving" ? "serving" : "yield")}>
+          <option value="yield">{t(strings.recipe.selectedYield, { amount: quantity, unit: recipe.servingUnit || t(strings.recipe.servings) })}</option>
+          <option value="serving">{t(strings.recipe.perServing)}</option>
+        </select>
+      </label>
+      {query.isPending && <p role="status">{t(strings.recipe.loadingEvidence)}</p>}
+      {query.isError && <p role="alert">{t(strings.recipe.evidenceError)} <button type="button" className="recipe-control" onClick={() => void query.refetch()}>{t(strings.recipe.retry)}</button></p>}
+      {query.data && <CoverageTable coverage={query.data} />}
+    </> : <p>{t(strings.recipe.evidenceYield)}</p>}
+    <h3>{t(strings.recipe.allergens)}</h3>
+    {allergens.length ? <ul className="recipe-input-list">{allergens.map(([allergen, status]) => <li key={allergen}><span>{readableName(allergen)}</span><strong>{readableName(status)}</strong></li>)}</ul> : <p>{t(strings.recipe.noAllergens)}</p>}
+  </section>;
+}
 
 export function RecipeDetailPage() {
   const { id = "", revision = "" } = useParams();
-  const returnPath = new URLSearchParams(window.location.search).get("return") || "/meals";
+  const { t } = useTranslation();
+  const [query] = useSearchParams();
+  const requestedMethod = query.get("method");
+  const requestedYield = query.get("yield") ?? "";
+  const requestedReturn = query.get("return") ?? "";
+  const sourceDate = query.get("sourceDate") ?? "";
+  const sourceSlot = query.get("sourceSlot") ?? "";
+  const hasPlannedSource = /^\d{4}-\d{2}-\d{2}$/.test(sourceDate) && sourceSlot.length > 0 && sourceSlot.length <= 100;
+  const returnPath = /^\/(meals|week|today|kitchen)(?:[/?#]|$)/.test(requestedReturn) ? requestedReturn : "/meals";
+  const backLabel = returnPath.startsWith("/meals/explore") ? t(strings.recipe.explore) : returnPath.startsWith("/week") ? t(strings.layout.nav.week) : returnPath.startsWith("/today") ? t(strings.layout.nav.today) : returnPath.startsWith("/kitchen") ? t(strings.layout.nav.kitchen) : t(strings.layout.nav.meals);
   const navigate = useNavigate();
+  const [workspaceId, setWorkspaceId] = useState("");
   const [recipe, setRecipe] = useState<Recipe>();
-  const [selectedMethodID, setSelectedMethodID] = useState("");
+  const [selectedMethodId, setSelectedMethodId] = useState("");
   const [view, setView] = useState<View>("map");
+  const [focusedStep, setFocusedStep] = useState<number>();
   const [yieldAmount, setYieldAmount] = useState("");
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
   const [starting, setStarting] = useState(false);
   const [sessions, setSessions] = useState<CookingSession[]>([]);
+  const [paper, setPaper] = useState<string>(() => /-(US|CA)(-|$)/i.test(navigator.language) ? "LETTER" : "A4");
+  const [exporting, setExporting] = useState(false);
+  const [download, setDownload] = useState<{ url: string; filename: string }>();
+  const focusStep = useRef<number>();
+  const headings = useRef(new Map<number, HTMLHeadingElement>());
 
   useEffect(() => {
-    let mounted = true;
-    if (!/^\d+$/.test(revision) || BigInt(revision) < 1n || !id) {
-      setError("This recipe revision link is invalid.");
+    const request = new AbortController();
+    setState("loading");
+    setError("");
+    setRecipe(undefined);
+    setFocusedStep(undefined);
+    setSessions([]);
+    setDownload(undefined);
+    if (!/^\d{1,19}$/.test(revision) || BigInt(revision) < 1n || BigInt(revision) > 9223372036854775807n || !id) {
+      setError(t(strings.recipe.invalidLink));
       setState("error");
-      return () => { mounted = false; };
+      return;
     }
     void ensureWorkspace().then(async (workspace) => {
-      const [loaded, cookingSessions] = await Promise.all([getRecipeRevision(workspace.id, id, BigInt(revision)), listCookingSessions(workspace.id)]);
-      if (mounted) { setRecipe(loaded); setSessions(cookingSessions); setSelectedMethodID(loaded.methods[0]?.id ?? ""); setYieldAmount(loaded.canonicalYield); setState("ready"); }
-    }).catch((err: unknown) => {
-      if (mounted) { setError(err instanceof Error ? err.message : "Unable to load this recipe revision."); setState("error"); }
+      const loaded = await getRecipeRevision(workspace.id, id, BigInt(revision));
+      if (request.signal.aborted) return;
+      setWorkspaceId(workspace.id);
+      setRecipe(loaded);
+      setSelectedMethodId(loaded.methods.find((method) => method.id === requestedMethod)?.id ?? loaded.methods[0]?.id ?? "");
+      setYieldAmount(isValidYield(loaded.canonicalYield) && isValidYield(requestedYield) ? requestedYield : loaded.canonicalYield);
+      setState("ready");
+      void listCookingSessions(workspace.id).then((cooking) => {
+        if (!request.signal.aborted) setSessions(cooking);
+      }).catch(() => undefined);
+    }).catch((reason: unknown) => {
+      if (!request.signal.aborted) {
+        setError(reason instanceof Error ? reason.message : t(strings.recipe.loadError));
+        setState("error");
+      }
     });
-    return () => { mounted = false; };
-  }, [id, revision]);
+    return () => request.abort();
+  }, [id, revision, requestedMethod, requestedYield, t]);
 
-  if (state === "loading") return <section aria-labelledby="recipe-detail-heading"><p role="status">Loading recipe revision…</p></section>;
-  if (state === "error" || !recipe) return <section aria-labelledby="recipe-detail-heading"><Link to={returnPath}>Back to Explore</Link><h1 id="recipe-detail-heading" className="mt-4 text-2xl font-semibold">Recipe unavailable</h1><p role="alert" className="mt-2 text-red-800">{error}</p></section>;
+  useEffect(() => () => { if (download) URL.revokeObjectURL(download.url); }, [download]);
 
-  const canonicalYield = recipe.canonicalYield ?? "";
-  const hasYield = canonicalYield.trim() !== "";
-  const method = recipe.methods.find((candidate) => candidate.id === selectedMethodID) ?? recipe.methods[0];
-  const preparationMode = method?.preparationMode ? method.preparationMode.split("_").join(" ") : "Not recorded";
-  const resumable = sessions.find((session) => session.status === "active" && session.recipeId === recipe.id && session.recipeRevision === recipe.revision && session.methodId === method?.id);
-  const ingredientNames = new Map(recipe.ingredients.map((ingredient) => [ingredient.id, ingredient.name || ingredient.id]));
-  const outputOwners = new Map((method?.steps ?? []).flatMap((step) => step.outputs.map((output) => [output, step.id] as const)));
-  const resolveInput = (id: string) => ingredientNames.get(id) ?? (outputOwners.has(id) ? `${id} from ${outputOwners.get(id)}` : `Unresolved component: ${id}`);
-  const resolveStep = (id: string) => method?.steps.find((step) => step.id === id)?.instruction || id;
+  const canonicalYield = recipe?.canonicalYield ?? "";
+  const hasYield = isValidYield(canonicalYield);
+  const validYield = !hasYield || isValidYield(yieldAmount);
+  const displayYield = hasYield ? validYield ? yieldAmount.trim() : canonicalYield : "";
+  const method = recipe?.methods.find((candidate) => candidate.id === selectedMethodId) ?? recipe?.methods[0];
+  const graph = useMemo(() => recipe ? buildMethodGraph(recipe, method, displayYield) : undefined, [recipe, method, displayYield]);
+
+  useEffect(() => {
+    if (view === "read" && focusStep.current !== undefined) {
+      const heading = headings.current.get(focusStep.current);
+      heading?.focus({ preventScroll: true });
+      if (heading && typeof heading.scrollIntoView === "function") heading.scrollIntoView({ block: "nearest" });
+      focusStep.current = undefined;
+    }
+  }, [view]);
+
+  if (state === "loading") return <section className="recipe-page"><p role="status">{t(strings.recipe.loading)}</p></section>;
+  if (state === "error" || !recipe || !graph) return <section className="recipe-page" aria-labelledby="recipe-detail-heading">
+    <Link className="recipe-back" to={returnPath}><ArrowLeft size={16} aria-hidden /> {backLabel}</Link>
+    <h1 id="recipe-detail-heading">{t(strings.recipe.unavailable)}</h1><p role="alert">{error}</p>
+  </section>;
+
+  const pinned = recipe;
+  const resumable = sessions.find((session) => session.status === "active" && session.recipeId === id && session.recipeRevision === pinned.revision && session.methodId === method?.id && (!hasYield || Number(session.scale) === Number(displayYield)) && (hasPlannedSource ? isPlannedCookSession(session.id, sourceDate, sourceSlot) : !session.id.startsWith("planned.")));
+  const cookQuery = new URLSearchParams(returnPath === "/meals" ? {} : { return: returnPath });
+  if (hasPlannedSource) {
+    cookQuery.set("sourceDate", sourceDate);
+    cookQuery.set("sourceSlot", sourceSlot);
+  }
+  const cookPath = (sessionId: string) => `/cook/${encodeURIComponent(sessionId)}${cookQuery.size ? `?${cookQuery}` : ""}`;
+  const activeMinutes = graph.steps.reduce((sum, { step }) => sum + (step.activeMinutes ?? 0), 0);
+  const readyToEat = method?.preparationMode === "ready_to_eat";
+  const methodName = method?.name || method?.id;
+  function openStep(index: number) {
+    focusStep.current = index;
+    setFocusedStep(index);
+    setView("read");
+  }
+
+  function tabKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const keys: Record<string, number> = { ArrowRight: (index + 1) % views.length, ArrowLeft: (index + views.length - 1) % views.length, Home: 0, End: views.length - 1 };
+    const next = views[keys[event.key] ?? -1];
+    if (!next) return;
+    event.preventDefault();
+    setView(next.id);
+    document.getElementById(`recipe-tab-${next.id}`)?.focus();
+  }
+
   async function startCooking() {
-    const pinnedRecipe = recipe;
-    if (!method || !pinnedRecipe) { setError("Choose a saved method before starting cooking."); return; }
-    setStarting(true);
+    if (!method || !validYield) return;
+    setStarting(true); setError("");
     try {
-      const workspace = await ensureWorkspace();
-      const session = await startCookingSession({ workspaceId: workspace.id, sessionId: crypto.randomUUID(), recipeId: pinnedRecipe.id, recipeRevision: pinnedRecipe.revision, methodId: method.id, scale: yieldAmount.trim() || canonicalYield || "1" });
-      navigate(`/cook/${session.id}`);
-    } catch (reason: unknown) { setError(reason instanceof Error ? reason.message : "Unable to start cooking."); }
+      const session = await startCookingSession({ workspaceId, sessionId: hasPlannedSource ? plannedCookSessionID(sourceDate, sourceSlot) : crypto.randomUUID(), recipeId: pinned.id, recipeRevision: pinned.revision, methodId: method.id, scale: displayYield || "1" });
+      navigate(cookPath(session.id), { state: session.version === 1n ? { newCookingSessionId: session.id } : undefined });
+    } catch (reason: unknown) { setError(reason instanceof Error ? reason.message : t(strings.recipe.startError)); }
     finally { setStarting(false); }
   }
-  return <section aria-labelledby="recipe-detail-heading" className="flex flex-col gap-5">
-    <Link to={returnPath} className="min-h-11 self-start rounded border bg-white px-3 py-2">Back to {returnPath.startsWith("/meals/explore") ? "Explore" : "meals"}</Link>
-    <header><p className="text-sm font-medium uppercase tracking-wide text-cyan-700">Recipe detail · revision {recipe.revision.toString()}</p><h1 id="recipe-detail-heading" className="mt-1 text-3xl font-semibold text-slate-900">{recipe.name}</h1><p className="mt-2 text-slate-600">This page is pinned to revision {recipe.revision.toString()}. Later edits do not change this recipe map.</p></header>
-    {hasYield && <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-white p-4"><label className="grid gap-1 text-sm font-medium" htmlFor="recipe-serving-scale">Displayed servings<input id="recipe-serving-scale" className="min-h-11 rounded border px-3" inputMode="decimal" value={yieldAmount} onChange={(event) => setYieldAmount(event.target.value)} /></label><p className="text-sm text-slate-600">Canonical yield: {canonicalYield} {recipe.servingUnit || "servings"}. Scaling changes display amounts only; method times and this revision stay unchanged.</p></div>}
-    {recipe.methods.length > 1 && <label className="grid max-w-md gap-1 text-sm font-medium" htmlFor="recipe-method">Preparation method<select id="recipe-method" className="min-h-11 rounded border bg-white px-3" value={method?.id ?? ""} onChange={(event) => setSelectedMethodID(event.target.value)}>{recipe.methods.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name || candidate.id}</option>)}</select></label>}
-    {error && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-red-800">{error}</p>}
-    {resumable && <Link className="min-h-11 self-start rounded border bg-emerald-50 px-4 py-2 text-emerald-900" to={`/cook/${resumable.id}`}>Resume active cooking session</Link>}
-    <button type="button" className="min-h-11 self-start rounded bg-blue-700 px-4 text-white" disabled={!method || starting} onClick={() => void startCooking()}>{starting ? "Starting cooking…" : "Start cooking this method"}</button>
-    <div role="tablist" aria-label="Recipe detail views" className="flex gap-2"><button type="button" role="tab" aria-selected={view === "map"} className={`min-h-11 rounded px-4 ${view === "map" ? "bg-blue-700 text-white" : "border bg-white"}`} onClick={() => setView("map")}>Recipe map</button><button type="button" role="tab" aria-selected={view === "read"} className={`min-h-11 rounded px-4 ${view === "read" ? "bg-blue-700 text-white" : "border bg-white"}`} onClick={() => setView("read")}>Read original</button></div>
-    {view === "map" && <div className="grid gap-4 lg:grid-cols-2"><article className="rounded-lg border bg-white p-5"><h2 className="text-lg font-semibold">Ingredients</h2>{recipe.ingredients.length ? <ul aria-label="Recipe ingredients" className="mt-3 space-y-2">{recipe.ingredients.map((item) => { const amount = hasYield ? scaleAmount(item.amount, canonicalYield, yieldAmount) : item.amount; return <li key={item.id} className="rounded bg-slate-50 p-3"><strong>{item.name || item.id}</strong>: {amount || "Unknown"} {item.unit}{item.preparation && <span className="text-slate-600"> · {item.preparation}</span>}{item.discrete && amount?.includes(".") && <p className="mt-1 text-sm text-amber-800">Whole units are required; adjust servings.</p>}</li>; })}</ul> : <p className="mt-3 text-slate-600">Ingredient amounts have not been entered.</p>}</article><article className="rounded-lg border bg-white p-5"><h2 className="text-lg font-semibold">Preparation method map</h2><p className="mt-1 text-sm text-slate-600">Connections below come from this saved revision’s ingredient inputs, outputs, and declared step dependencies.</p>{method && <dl aria-label="Method requirements" className="mt-3 grid gap-2 rounded border bg-slate-50 p-3 text-sm sm:grid-cols-2"><div><dt className="font-medium text-slate-600">Preparation type</dt><dd className="capitalize">{preparationMode}</dd></div><div><dt className="font-medium text-slate-600">Required appliances</dt><dd>{(method.requiredAppliances ?? []).join(", ") || "None declared"}</dd></div><div><dt className="font-medium text-slate-600">Required cookware</dt><dd>{(method.requiredCookware ?? []).join(", ") || "None declared"}</dd></div><div><dt className="font-medium text-slate-600">Required tools</dt><dd>{(method.requiredTools ?? []).join(", ") || "None declared"}</dd></div><div><dt className="font-medium text-slate-600">Required device functions</dt><dd>{(method.requiredDeviceFunctions ?? []).join(", ") || "None declared"}</dd></div></dl>}{method?.steps.length ? <ol aria-label="Recipe method map" className="mt-3 space-y-3">{method.steps.map((step) => <li key={step.id} className="rounded border bg-slate-50 p-3"><h3 className="font-semibold">{resolveStep(step.id)}</h3><p className="mt-1">{step.instruction || "Instruction not entered."}</p>{((step.equipment?.length ?? 0) > 0 || (step.settings?.length ?? 0) > 0) && <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">{(step.equipment?.length ?? 0) > 0 && <div><dt className="font-medium text-slate-600">Equipment</dt><dd>{step.equipment.join(", ")}</dd></div>}{(step.settings?.length ?? 0) > 0 && <div><dt className="font-medium text-slate-600">Settings</dt><dd>{step.settings.join(", ")}</dd></div>}</dl>}<dl className="mt-3 grid gap-2 text-sm sm:grid-cols-3"><div><dt className="font-medium text-slate-600">Uses</dt><dd>{step.inputs.map(resolveInput).join(", ") || "No inputs linked."}</dd></div><div><dt className="font-medium text-slate-600">After</dt><dd>{step.dependsOn.map(resolveStep).join(", ") || "No step dependency recorded."}</dd></div><div><dt className="font-medium text-slate-600">Makes</dt><dd>{step.outputs.join(", ") || "No output recorded."}</dd></div></dl></li>)}</ol> : <p className="mt-3 text-slate-600">No preparation method has been entered for this recipe revision.</p>}</article></div>}
-    {view === "read" && <article className="whitespace-pre-wrap rounded-lg border bg-white p-5 text-slate-700">{recipe.originalText || recipe.notes || "No original recipe text has been entered."}</article>}
+
+  async function downloadPDF() {
+    setExporting(true); setError(""); setDownload(undefined);
+    try {
+      const result = await exportRecipePDF({ workspaceId, recipeId: pinned.id, recipeRevision: pinned.revision, methodId: method?.id, displayYield: hasYield ? displayYield : undefined, pageSize: paper });
+      const bytes = new Uint8Array(result.content);
+      const url = URL.createObjectURL(new Blob([bytes.buffer], { type: "application/pdf" }));
+      setDownload({ url, filename: result.filename });
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = result.filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (reason: unknown) { setError(reason instanceof Error ? reason.message : t(strings.recipe.exportError)); }
+    finally { setExporting(false); }
+  }
+
+  return <section aria-labelledby="recipe-detail-heading" className="recipe-page recipe-detail" data-view={view} data-testid={selectors.pages.recipe}>
+    <Link to={returnPath} className="recipe-back"><ArrowLeft size={16} aria-hidden /> {backLabel}</Link>
+    <header className="recipe-hero">
+      <div className="recipe-hero-copy">
+        <p className="recipe-revision">{pinned.sourceType === "starter" ? t(strings.meals.starterRecipe) : t(strings.recipe.kind)} · {t(strings.recipe.revision, { revision: pinned.revision.toString() })}</p>
+        <h1 id="recipe-detail-heading">{pinned.name}</h1>
+        <p className="recipe-hero-meta">{[methodName, hasYield ? `${displayYield} ${pinned.servingUnit || t(strings.recipe.servings)}` : t(strings.recipe.yieldUnknown), graph.steps.length > 1 ? t(strings.recipe.stepTotal, { total: graph.steps.length }) : graph.steps.length === 1 ? t(strings.recipe.stepSingle) : "", activeMinutes ? t(strings.recipe.activeMinutes, { minutes: activeMinutes }) : ""].filter(Boolean).join(" · ")}</p>
+      </div>
+      <MealMediaFrame workspaceId={workspaceId} className="recipe-hero-media" recipeId={pinned.id} recipeRevision={Number(pinned.revision)} label={pinned.name} fallbackText={t(strings.recipe.noPhoto)} showOnlyWhenAvailable />
+      <div className="recipe-actions">
+        {resumable
+          ? <Link className="recipe-control recipe-primary" to={cookPath(resumable.id)}><ChefHat size={17} aria-hidden /> {t(strings.recipe.resumeCook)}</Link>
+          : <button type="button" className="recipe-control recipe-primary" disabled={!method || readyToEat || starting || !validYield} onClick={() => void startCooking()}><ChefHat size={17} aria-hidden /> {starting ? t(strings.recipe.startingCook) : t(strings.recipe.startCook)}</button>}
+        <details className="recipe-export">
+          <summary className="recipe-control"><FileDown size={17} aria-hidden /> {t(strings.recipe.pdf)}</summary>
+          <div className="recipe-export-popover">
+            <label>{t(strings.recipe.paper)}<select className="recipe-control" value={paper} disabled={exporting} onChange={(event) => { setPaper(event.target.value); setDownload(undefined); }}><option value="LETTER">{t(strings.recipe.letter)}</option><option value="A4">{t(strings.recipe.a4)}</option></select></label>
+            <button type="button" className="recipe-control" disabled={exporting || !validYield} onClick={() => void downloadPDF()}>{exporting ? t(strings.recipe.downloading) : t(strings.recipe.download)}</button>
+            {download && <a href={download.url} download={download.filename}>{t(strings.recipe.downloadAgain)}</a>}
+          </div>
+        </details>
+      </div>
+    </header>
+    {(hasYield || pinned.methods.length > 1) && <div className="recipe-settings">
+      {hasYield && <label>{t(strings.recipe.displayedServings)}<input className="recipe-control recipe-yield" inputMode="decimal" value={yieldAmount} disabled={exporting || starting} aria-invalid={!validYield} onChange={(event) => { setYieldAmount(event.target.value); setDownload(undefined); }} /></label>}
+      {pinned.methods.length > 1 && <label>{t(strings.recipe.preparationMethod)}<select className="recipe-control" value={method?.id ?? ""} disabled={exporting || starting} onChange={(event) => { setSelectedMethodId(event.target.value); setFocusedStep(undefined); setDownload(undefined); }}>
+        {pinned.methods.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name || candidate.id}</option>)}
+      </select></label>}
+      {!validYield && <p className="recipe-warning" role="status">{t(strings.recipe.positiveYield)}</p>}
+    </div>}
+    {error && <p role="alert" className="recipe-warning">{error}</p>}
+    <div role="tablist" aria-label={t(strings.recipe.views)} className="recipe-tabs">{views.map((tab, index) => <button type="button" role="tab" id={`recipe-tab-${tab.id}`} key={tab.id} aria-selected={view === tab.id} aria-controls="recipe-tab-panel" tabIndex={view === tab.id ? 0 : -1} onClick={() => setView(tab.id)} onKeyDown={(event) => tabKey(event, index)}>{t(tab.label)}</button>)}</div>
+    <div className="recipe-tab-panel" id="recipe-tab-panel" role="tabpanel" aria-labelledby={`recipe-tab-${view}`}>
+      {view === "map" && <RecipeMap graph={graph} onOpenStep={openStep} focusedStep={focusedStep} />}
+      {view === "read" && <RecipeReading graph={graph} onStepFocus={(index, node) => { if (node) headings.current.set(index, node); else headings.current.delete(index); }} />}
+      {(view === "map" || view === "read") && <>
+        {!graph.steps.length && <p>{readyToEat ? t(strings.recipe.readyToEat) : t(strings.recipe.noMethod)}</p>}
+        {method && <MethodRequirements method={method} />}
+      </>}
+      {view === "nutrition" && <RecipeNutrition recipe={pinned} workspaceId={workspaceId} quantity={displayYield} />}
+      {view === "notes" && <RecipeNotes recipe={pinned} />}
+    </div>
   </section>;
 }

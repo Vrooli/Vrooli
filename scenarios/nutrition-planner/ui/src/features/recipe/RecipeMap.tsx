@@ -1,0 +1,207 @@
+import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { strings } from "../../consts/strings";
+import { i18n, useTranslation } from "../../i18n";
+import { ArrowDown, ArrowRight } from "lucide-react";
+import { dependencyLabel, ingredientQuantity, timingLabel, type GraphInput, type GraphStep, type MethodGraph } from "./methodGraph";
+
+type MapProps = { graph: MethodGraph; onOpenStep: (index: number) => void; focusedStep?: number };
+
+const phoneQuery = "(max-width: 700px)";
+function subscribeToPhoneLayout(listener: () => void) {
+  if (typeof window.matchMedia !== "function") return () => undefined;
+  const query = window.matchMedia(phoneQuery);
+  query.addEventListener("change", listener);
+  return () => query.removeEventListener("change", listener);
+}
+function isPhone() { return typeof window.matchMedia === "function" && window.matchMedia(phoneQuery).matches; }
+
+function inputQuantity(input: GraphInput): string {
+  if (input.kind === "component") return i18n.t(strings.recipe.fromStep, { number: input.producer });
+  if (input.kind === "unresolved") return i18n.t(strings.recipe.sourceUnknown);
+  if (input.split && input.amount === undefined) return i18n.t(strings.recipe.allocationUnknown);
+  return ingredientQuantity(input.amount, input.ingredient.unit);
+}
+
+export function RecipeInputs({ inputs }: { inputs: GraphInput[] }) {
+  const { t } = useTranslation();
+  if (!inputs.length) return <p>{t(strings.recipe.noInputs)}</p>;
+  return <ul className="recipe-input-list">{inputs.map((input) => <li key={input.id}>
+    <span>{input.kind === "unresolved" ? t(strings.recipe.unresolvedComponent, { id: input.id }) : input.name}
+      {input.kind === "ingredient" && input.ingredient.preparation && <small>{input.ingredient.preparation}</small>}</span>
+    <strong>{inputQuantity(input)}</strong>
+  </li>)}</ul>;
+}
+
+export function IngredientList({ graph }: { graph: MethodGraph }) {
+  const { t } = useTranslation();
+  if (!graph.ingredients.length) return <p>{t(strings.recipe.noIngredients)}</p>;
+  return <ul aria-label={t(strings.recipe.ingredients)} className="recipe-input-list">{graph.ingredients.map(({ ingredient, amount, uses }) =>
+    <li key={ingredient.id}>
+      <span>{ingredient.name || ingredient.id}{ingredient.preparation && <small>{ingredient.preparation}</small>}
+        {!uses && <small>{t(strings.recipe.unlinked)}</small>}
+        {ingredient.discrete && amount?.includes(".") && <small className="recipe-warning">{t(strings.recipe.wholeUnits)}</small>}
+      </span>
+      <strong>{ingredientQuantity(amount, ingredient.unit)}</strong>
+    </li>)}</ul>;
+}
+
+function MethodDiagram({ graph, onOpenStep, focusedStep }: MapProps) {
+  const arrowId = useId();
+  const container = useRef<HTMLDivElement>(null);
+  const [connections, setConnections] = useState<string[]>([]);
+  const stages = Array.from({ length: 1 + Math.max(...graph.steps.map((step) => step.stage)) }, (_, index) => graph.steps.filter((step) => step.stage === index));
+  const lanes = new Map<number, number>();
+  const laneAverage = (step: GraphStep) => step.dependencies.reduce((sum, id) => sum + (lanes.get(id) ?? 0.5), 0) / Math.max(1, step.dependencies.length);
+  stages.forEach((group) => {
+    group.sort((a, b) => laneAverage(a) - laneAverage(b) || a.number - b.number);
+    group.forEach((step, index) => lanes.set(step.number, (index + 0.5) / group.length));
+  });
+
+  useLayoutEffect(() => {
+    const diagram = container.current;
+    if (!diagram) return;
+    const buttons = Array.from(diagram.querySelectorAll<HTMLButtonElement>("[data-step-number]"));
+    const byNumber = new Map(buttons.map((button) => [Number(button.dataset.stepNumber), button]));
+    const measure = () => {
+      const origin = diagram.getBoundingClientRect();
+      const vertical = getComputedStyle(diagram).flexDirection === "column";
+      const paths = graph.steps.flatMap((step) => {
+        const target = byNumber.get(step.number)?.getBoundingClientRect();
+        if (!target) return [];
+        return step.dependencies.flatMap((dependency, index) => {
+          const sourceNode = byNumber.get(dependency);
+          if (!sourceNode) return [];
+          const source = sourceNode.getBoundingClientRect();
+          const offset = (index - (step.dependencies.length - 1) / 2) * 12;
+          const skipsStage = step.stage - (graph.steps[dependency - 1]?.stage ?? 0) > 1;
+          if (vertical) {
+            const x1 = source.left - origin.left + source.width / 2;
+            const x2 = target.left - origin.left + target.width / 2 + offset;
+            const y1 = source.bottom - origin.top;
+            const y2 = target.top - origin.top - 4;
+            const bend = y2 - 15 - index * 3;
+            const sourceStageBottom = sourceNode.parentElement?.getBoundingClientRect().bottom ?? source.bottom;
+            if (skipsStage || source.bottom < sourceStageBottom - 4) {
+              const laneOffset = 3 + (index % 3) * 2;
+              const lane = x1 < origin.width / 2 ? laneOffset : origin.width - laneOffset;
+              return [`M ${x1} ${y1} V ${y1 + 4} H ${lane} V ${bend} H ${x2} V ${y2}`];
+            }
+            return [`M ${x1} ${y1} V ${bend} H ${x2} V ${y2}`];
+          }
+          const x1 = source.right - origin.left;
+          const x2 = target.left - origin.left - 4;
+          const y1 = source.top - origin.top + source.height / 2;
+          const y2 = target.top - origin.top + target.height / 2 + offset;
+          const bend = x2 - 8 - Math.min(24, index * 4) - ((dependency - 1) % 4) * 2;
+          if (skipsStage) {
+            const lane = origin.height - 7 - index * 5;
+            return [`M ${x1} ${y1} H ${x1 + 12} V ${lane} H ${bend} V ${y2} H ${x2}`];
+          }
+          return [`M ${x1} ${y1} H ${bend} V ${y2} H ${x2}`];
+        });
+      });
+      setConnections(paths);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(diagram);
+    buttons.forEach((button) => observer.observe(button));
+    return () => observer.disconnect();
+  }, [graph]);
+
+  return <div className="recipe-diagram-scroll">
+    <div ref={container} className="recipe-diagram">
+      <svg className="recipe-diagram-lines" aria-hidden="true">
+        <defs><marker id={arrowId} markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+          <path d="M 0 0 L 7 3.5 L 0 7 Z" fill="currentColor" />
+        </marker></defs>
+        {connections.map((path, index) => <path key={index} d={path} stroke="currentColor" strokeWidth="1.5" fill="none" markerEnd={`url(#${arrowId})`} />)}
+      </svg>
+      {stages.map((steps, index) => <div className="recipe-diagram-stage" key={index}>
+        {steps.map((step) => <button type="button" className="recipe-node" key={step.step.id} data-step-number={step.number} aria-current={focusedStep === step.number - 1 ? "step" : undefined} onClick={() => onOpenStep(step.number - 1)}>
+          <span className="recipe-node-dependency">{dependencyLabel(step)}</span>
+          <strong><span>{step.number}</span> {step.title}</strong>
+          {step.outputs.length > 0 && <small><ArrowRight size={13} aria-hidden /> {step.outputs.map((output) => output.name).join(" · ")}</small>}
+        </button>)}
+      </div>)}
+    </div>
+  </div>;
+}
+
+function AllocationMatrix({ graph, onOpenStep }: MapProps) {
+  const { t } = useTranslation();
+  const usedComponents = new Set(graph.steps.flatMap((step) => step.inputs.filter((input) => input.kind === "component").map((input) => input.id)));
+  const unresolvedInputs = new Map(graph.steps.flatMap((step) => step.inputs.filter((input) => input.kind === "unresolved").map((input) => [input.id, input] as const)));
+  const rows = [
+    ...graph.ingredients.map(({ ingredient, amount, uses }) => ({ id: ingredient.id, kind: "ingredient" as const, name: ingredient.name || ingredient.id, caption: ingredientQuantity(amount, ingredient.unit), preparation: ingredient.preparation, unlinked: !uses, fractionalDiscrete: ingredient.discrete && amount?.includes(".") })),
+    ...graph.steps.flatMap((step) => step.outputs.filter((output) => usedComponents.has(output.id)).map((output) => ({ ...output, kind: "component" as const, caption: t(strings.recipe.fromStep, { number: step.number }), preparation: "", unlinked: false, fractionalDiscrete: false }))),
+    ...Array.from(unresolvedInputs.values(), (input) => ({ ...input, kind: "unresolved" as const, caption: t(strings.recipe.unresolved), preparation: "", unlinked: false, fractionalDiscrete: false })),
+  ];
+  return <div className="recipe-matrix-scroll">
+    <table className="recipe-matrix">
+      <caption className="sr-only">{t(strings.recipe.allocations)}</caption>
+      <thead><tr><th scope="col">{t(strings.recipe.input)}</th>{graph.steps.map((step) => <th scope="col" key={step.step.id}>
+        <button type="button" onClick={() => onOpenStep(step.number - 1)}>{step.number}. {step.title}</button>
+      </th>)}</tr></thead>
+      <tbody>
+        {rows.map((row) => <tr key={`${row.kind}:${row.id}`}>
+          <th scope="row">
+            {row.name}<small>{row.caption}{row.preparation && ` · ${row.preparation}`}</small>
+            {row.unlinked && <small>{t(strings.recipe.unlinked)}</small>}
+            {row.fractionalDiscrete && <small className="recipe-warning">{t(strings.recipe.wholeUnits)}</small>}
+          </th>
+          {graph.steps.map((step) => {
+            const input = step.inputs.find((item) => item.id === row.id && item.kind === row.kind);
+            return <td key={step.step.id}>{input
+              ? <button type="button" aria-label={t(strings.recipe.allocationCell, { name: row.name, number: step.number, amount: inputQuantity(input) })} onClick={() => onOpenStep(step.number - 1)}>{inputQuantity(input)}</button>
+              : <span aria-hidden="true">—</span>}</td>;
+          })}
+        </tr>)}
+        <tr><th scope="row">{t(strings.recipe.namedOutput)}</th>{graph.steps.map((step) => <td key={step.step.id}>{step.outputs.map((output) => output.name).join(", ") || "—"}</td>)}</tr>
+      </tbody>
+    </table>
+  </div>;
+}
+
+export function StepDetails({ action }: { action: GraphStep }) {
+  const { t } = useTranslation();
+  const instruction = action.step.instruction.trim();
+  return <>
+    <p className="recipe-step-dependency">{dependencyLabel(action)}{timingLabel(action.step) && ` · ${timingLabel(action.step)}`}</p>
+    {instruction !== action.title && <p>{instruction || t(strings.recipe.noInstruction)}</p>}
+    <RecipeInputs inputs={action.inputs} />
+    {action.outputs.length > 0 && <p className="recipe-step-output"><ArrowRight size={16} aria-hidden /> {action.outputs.map((output) => output.name).join(", ")}</p>}
+    {(action.step.equipment.length > 0 || action.step.settings.length > 0) && <dl className="recipe-step-settings">
+      {action.step.equipment.length > 0 && <div><dt>{t(strings.recipe.equipment)}</dt><dd>{action.step.equipment.join(", ")}</dd></div>}
+      {action.step.settings.length > 0 && <div><dt>{t(strings.recipe.settings)}</dt><dd>{action.step.settings.join(", ")}</dd></div>}
+    </dl>}
+  </>;
+}
+
+export function RecipeMap({ graph, onOpenStep, focusedStep }: MapProps) {
+  const { t } = useTranslation();
+  const phone = useSyncExternalStore(subscribeToPhoneLayout, isPhone, () => false);
+  if (!graph.steps.length) return <section className="recipe-panel"><h2>{t(strings.recipe.ingredients)}</h2><IngredientList graph={graph} /></section>;
+  const joins = graph.steps.some((step) => step.dependencies.length > 1);
+  return <>
+    <section className="recipe-map-section" aria-labelledby="recipe-flow-heading">
+      <div className="recipe-section-heading"><h2 id="recipe-flow-heading">{t(strings.recipe.flow)}</h2>
+        {joins && <p>{t(strings.recipe.joins)}</p>}
+      </div>
+      <MethodDiagram graph={graph} onOpenStep={onOpenStep} focusedStep={focusedStep} />
+    </section>
+    {phone ? <section className="recipe-map-section recipe-map-phone">
+      <h2>{t(strings.recipe.ingredientPaths)}</h2>
+      <details className="recipe-panel"><summary>{t(strings.recipe.fullIngredientList)}</summary><IngredientList graph={graph} /></details>
+      <ol className="recipe-step-cards">{graph.steps.map((action) => <li className="recipe-panel" key={action.step.id}>
+        <h3>{action.number}. {action.title}</h3>
+        <StepDetails action={action} />
+        <button type="button" className="recipe-control" onClick={() => onOpenStep(action.number - 1)}>{t(strings.recipe.openStep, { number: action.number })} <ArrowDown size={16} aria-hidden /></button>
+      </li>)}</ol>
+    </section> : <section className="recipe-map-section">
+      <h2>{t(strings.recipe.allocations)}</h2>
+      <AllocationMatrix graph={graph} onOpenStep={onOpenStep} />
+    </section>}
+  </>;
+}

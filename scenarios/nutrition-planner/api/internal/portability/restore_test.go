@@ -12,6 +12,7 @@ import (
 
 	"github.com/vrooli/api-core/schedule"
 	_ "modernc.org/sqlite"
+	"nutrition-planner/internal/catalog"
 	"nutrition-planner/internal/decimalx"
 	"nutrition-planner/internal/inventory"
 	"nutrition-planner/internal/nutrition"
@@ -31,7 +32,7 @@ func restoreDB(t *testing.T) *sql.DB {
 	}
 	db.SetMaxOpenConns(1)
 	t.Cleanup(func() { _ = db.Close() })
-	for _, schema := range []string{workspace.Schema(), recipe.Schema(), planning.Schema(), nutrition.Schema(), profile.Schema(), Schema(), shopping.Schema(), inventory.Schema(), supplement.Schema()} {
+	for _, schema := range []string{workspace.Schema(), recipe.Schema(), planning.Schema(), nutrition.Schema(), catalog.Schema(), profile.Schema(), Schema(), shopping.Schema(), inventory.Schema(), supplement.Schema()} {
 		if _, err := db.Exec(schema); err != nil {
 			t.Fatal(err)
 		}
@@ -241,7 +242,15 @@ func TestWorkspaceProfileRoundTripAuthorizedRemapAndCheckpointRecovery(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	source := profile.Profile{WorkspaceID: "source-workspace", Revision: 7, Preset: "vegan", PresetVersion: profile.CurrentPresetVersion, ActiveRules: profile.ExpandPreset("vegan"), ExcludedGroups: []string{"citrus"}, Allergies: []string{"sesame"}, Appliances: []string{"stovetop", "blender"}, CostWeight: .25, EffortWeight: .25, VarietyWeight: .5, DraftJSON: `{"servings":2,"custom":true}`}
+	before, err = repo.SetTemporaryPriorities(ctx, "w1", before.Revision, &profile.TemporaryPriorities{
+		FromDate: "2026-12-01", SlotName: "lunch", CostWeight: .8, VarietyWeight: .5, TimeZone: "America/New_York",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := profile.Profile{WorkspaceID: "source-workspace", Revision: 7, Preset: "vegan", PresetVersion: profile.CurrentPresetVersion, ActiveRules: profile.ExpandPreset("vegan"), ExcludedGroups: []string{"citrus"}, Allergies: []string{"sesame"}, Appliances: []string{"stovetop", "blender"}, CostWeight: .55, EffortWeight: .7, VarietyWeight: .35, DraftJSON: `{"servings":2,"custom":true}`}
+	source.HouseholdServings = 2
+	source.TemporaryPriorities = &profile.TemporaryPriorities{FromDate: "2026-12-01", ThroughDate: "2026-12-10", EffortWeight: 1, VarietyWeight: .5, TimeZone: "America/Los_Angeles"}
 	content, err := Workspace(WorkspaceSnapshot{ID: source.WorkspaceID, Profile: &source})
 	if err != nil {
 		t.Fatal(err)
@@ -258,8 +267,11 @@ func TestWorkspaceProfileRoundTripAuthorizedRemapAndCheckpointRecovery(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.WorkspaceID != "w1" || got.Revision != source.Revision || got.Preset != source.Preset || got.PresetVersion != source.PresetVersion || !reflect.DeepEqual(got.ActiveRules, source.ActiveRules) || !reflect.DeepEqual(got.ExcludedGroups, source.ExcludedGroups) || !reflect.DeepEqual(got.Allergies, source.Allergies) || !reflect.DeepEqual(got.Appliances, source.Appliances) || got.CostWeight != source.CostWeight || got.EffortWeight != source.EffortWeight || got.VarietyWeight != source.VarietyWeight || got.DraftJSON != source.DraftJSON {
+	if got.WorkspaceID != "w1" || got.Revision != source.Revision || got.Preset != source.Preset || got.PresetVersion != source.PresetVersion || !reflect.DeepEqual(got.ActiveRules, source.ActiveRules) || !reflect.DeepEqual(got.ExcludedGroups, source.ExcludedGroups) || !reflect.DeepEqual(got.Allergies, source.Allergies) || !reflect.DeepEqual(got.Appliances, source.Appliances) || got.CostWeight != source.CostWeight || got.EffortWeight != source.EffortWeight || got.VarietyWeight != source.VarietyWeight || got.DraftJSON != source.DraftJSON || got.HouseholdServings != source.HouseholdServings {
 		t.Fatalf("profile import mismatch: %#v", got)
+	}
+	if !reflect.DeepEqual(got.TemporaryPriorities, source.TemporaryPriorities) {
+		t.Fatalf("profile import lost temporary priorities: %#v", got.TemporaryPriorities)
 	}
 	reexport, err := Workspace(WorkspaceSnapshot{ID: "w1", Profile: &got})
 	if err != nil {
@@ -277,7 +289,7 @@ func TestWorkspaceProfileRoundTripAuthorizedRemapAndCheckpointRecovery(t *testin
 			}
 		}
 	}
-	if roundTrip.WorkspaceID != "w1" || roundTrip.DraftJSON != source.DraftJSON || !reflect.DeepEqual(roundTrip.ActiveRules, source.ActiveRules) {
+	if roundTrip.WorkspaceID != "w1" || roundTrip.DraftJSON != source.DraftJSON || roundTrip.HouseholdServings != source.HouseholdServings || !reflect.DeepEqual(roundTrip.ActiveRules, source.ActiveRules) || !reflect.DeepEqual(roundTrip.TemporaryPriorities, source.TemporaryPriorities) {
 		t.Fatalf("profile re-export mismatch: %#v", roundTrip)
 	}
 	if _, err := NewSQLiteRestorer(db, schedule.System()).RecoverRestoreCheckpoint(ctx, "w1", result.CheckpointID, result.WorkspaceRevision, "profile-recover"); err != nil {
@@ -717,7 +729,7 @@ func TestApplyWorkspaceReplacesSupportedDomainsWithCheckpoint(t *testing.T) {
 	content, err := Workspace(WorkspaceSnapshot{
 		ID: "w-export", Name: "Imported", Revision: 9,
 		Recipes:      []recipe.Recipe{{ID: "r1", Revision: 2, Name: "Soup", Status: "draft", CanonicalYield: "4", ServingUnit: "servings", Ingredients: []recipe.Ingredient{{ID: "i1", Name: "Rice", Amount: "200", Unit: "g"}}}},
-		PlanRevision: 4, PlanJSON: `{"occurrences":[{"recipeId":"r1"}]}`,
+		PlanRevision: 4, PlanJSON: `{"occurrences":[{"recipeId":"r1","quantity":"1","householdQuantity":"2"}]}`,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -740,7 +752,7 @@ func TestApplyWorkspaceReplacesSupportedDomainsWithCheckpoint(t *testing.T) {
 	}
 	_, plan, planErr := planning.ReadPlanTx(ctx, tx, "w1")
 	_ = tx.Rollback()
-	if planErr != nil || plan == "" {
+	if planErr != nil || !strings.Contains(plan, `"quantity":"1","householdQuantity":"2"`) {
 		t.Fatalf("plan=%q err=%v", plan, planErr)
 	}
 	var yield, unit, ingredients string
@@ -787,10 +799,13 @@ func TestWorkspaceShoppingStateRoundTripAndCheckpointRecovery(t *testing.T) {
 	if err := db.QueryRow(`SELECT count(*) FROM inventory_events WHERE workspace_id='w1'`).Scan(&inventoryBefore); err != nil {
 		t.Fatal(err)
 	}
-	source := shopping.PersistedState{Checks: map[string]bool{"ingredient:rice": true, "ingredient:beans": false}, HaveThis: map[string]bool{"ingredient:rice": true, "ingredient:beans": false}, Reviews: []shopping.PersistedReview{
-		{ID: "trip-1", PayloadHash: "hash-one", CreatedAt: "2026-10-01T10:00:00Z", Lines: []shopping.PersistedLine{{Key: "ingredient:rice", ItemID: "rice", Amount: "2.5", Unit: "kg", Price: "5.00"}, {Key: "ingredient:unknown", ItemID: "beans", Unit: "can", Price: "", Omitted: true}}},
-		{ID: "trip-2", PayloadHash: "hash-two", CreatedAt: "2026-10-02T11:00:00Z", Lines: []shopping.PersistedLine{{Key: "ingredient:rice", ItemID: "rice", Amount: "3", Unit: "kg", Price: "6.00"}}},
-	}}
+	source := shopping.PersistedState{
+		ManualItems: []shopping.ManualItem{{Key: "manual:soap", Label: "Dish soap", Amount: "2", Unit: "bottle", Aisle: "household", CreatedAt: "2026-10-01T10:00:00Z"}},
+		Aisles:      shopping.Aisles{Order: []string{"household", "produce", "bakery", "meat-seafood", "dairy-eggs", "pantry", "frozen", "other"}, Assignment: map[string]string{"ingredient:rice": "pantry"}},
+		Checks:      map[string]bool{"ingredient:rice": true, "ingredient:beans": false}, HaveThis: map[string]bool{"ingredient:rice": true, "ingredient:beans": false}, Reviews: []shopping.PersistedReview{
+			{ID: "trip-1", PayloadHash: "hash-one", CreatedAt: "2026-10-01T10:00:00Z", RecoveredAt: "2026-10-03T12:00:00Z", ReplacementReviewID: "trip-2", Lines: []shopping.PersistedLine{{Key: "ingredient:rice", ItemID: "rice", Amount: "2.5", Unit: "kg", Price: "5.00"}, {Key: "ingredient:unknown", ItemID: "beans", Unit: "can", Price: "", Omitted: true}}},
+			{ID: "trip-2", PayloadHash: "hash-two", CreatedAt: "2026-10-02T11:00:00Z", Lines: []shopping.PersistedLine{{Key: "ingredient:rice", ItemID: "rice", Amount: "3", Unit: "kg", Price: "6.00"}, {Key: "manual:soap", ItemID: "manual:soap", Amount: "1", Unit: "bottle"}}},
+		}}
 	content, err := Workspace(WorkspaceSnapshot{ID: "source", Shopping: source})
 	if err != nil {
 		t.Fatal(err)
@@ -817,6 +832,11 @@ func TestWorkspaceShoppingStateRoundTripAndCheckpointRecovery(t *testing.T) {
 		if _, err := db.Exec(`INSERT INTO shopping_purchase_reviews(workspace_id,review_id,payload_hash,created_at) VALUES('w2',?,?,?)`, review.ID, review.PayloadHash, review.CreatedAt); err != nil {
 			t.Fatal(err)
 		}
+		if review.RecoveredAt != "" {
+			if _, err := db.Exec(`INSERT INTO shopping_purchase_recoveries(workspace_id,review_id,replacement_review_id,created_at) VALUES('w2',?,?,?)`, review.ID, review.ReplacementReviewID, review.RecoveredAt); err != nil {
+				t.Fatal(err)
+			}
+		}
 		for _, line := range review.Lines {
 			omitted := 0
 			if line.Omitted {
@@ -826,6 +846,17 @@ func TestWorkspaceShoppingStateRoundTripAndCheckpointRecovery(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := shopping.RestoreManualState(ctx, tx, "w2", source); err != nil {
+		tx.Rollback()
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
 	}
 	// Export from the source repository and verify all review headers and lines are read.
 	exportedState, err := shopping.NewSQLiteRepository(db, schedule.System()).(shopping.PortableRepository).PersistedState(ctx, "w2")
@@ -865,6 +896,10 @@ func TestWorkspaceShoppingStateRoundTripAndCheckpointRecovery(t *testing.T) {
 	emptyGot := readShoppingState(t, db, "w3")
 	if !reflect.DeepEqual(emptyGot, source) {
 		t.Fatalf("empty workspace apply differs\nwant=%#v\ngot=%#v", source, emptyGot)
+	}
+	manual, err := shopping.NewSQLiteRepository(db, schedule.System()).ManualList(ctx, "w3")
+	if err != nil || len(manual.Active) != 1 || manual.Active[0].ManualFulfilled != "1 bottle" || manual.Active[0].Missing != "1 bottle" {
+		t.Fatalf("restored manual item and fulfillment: %+v, %v", manual, err)
 	}
 	// A native export/import from the empty destination remains semantically identical.
 	reexport, err := Workspace(WorkspaceSnapshot{ID: "w3", Shopping: emptyGot})
@@ -929,9 +964,11 @@ func TestImmutableRecipeHistorySurvivesWorkspaceAndRecipeRoundTrips(t *testing.T
 	}
 	ctx := context.Background()
 	prior := recipe.Recipe{ID: "r-history", Revision: 1, Name: "First", OriginalText: "verbatim ½ cup source", SourceType: "web", SourceURL: "https://example.test/source", Status: "draft", CanonicalYield: "2", ServingUnit: "bowls", Ingredients: []recipe.Ingredient{{ID: "rice", Name: "Rice", Amount: "½", Unit: "cup", Preparation: "rinsed"}}, Methods: []recipe.Method{{ID: "cook", Name: "Cook", Steps: []recipe.MethodStep{{ID: "simmer", Instruction: "Simmer for 12 minutes."}}}}}
+	prior.MealSlots = []string{"breakfast"}
 	current := prior
 	current.Revision = 2
 	current.Name = "Second"
+	current.MealSlots = []string{"lunch", "dinner"}
 	current.OriginalText = "revised verbatim text"
 	current.Ingredients = []recipe.Ingredient{{ID: "rice", Name: "Rice", Amount: "¾", Unit: "cup", Preparation: "rinsed"}}
 	workspaceJSON, err := Workspace(WorkspaceSnapshot{ID: "source-workspace", Recipes: []recipe.Recipe{current}, RecipeHistory: []recipe.Recipe{prior}})

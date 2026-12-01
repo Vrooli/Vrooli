@@ -108,6 +108,9 @@ func (h *connectHandler) RecordEvent(ctx context.Context, req *connect.Request[v
 	if err := h.scope(ctx, req.Msg.WorkspaceId); err != nil {
 		return nil, err
 	}
+	if internal.EventKind(req.Msg.Kind) == internal.PurchaseReversal {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("Undo or correct a recorded purchase from Groceries."))
+	}
 	mode := internal.AmountMode(req.Msg.AmountMode)
 	if mode == "" {
 		mode = internal.AmountExact
@@ -133,7 +136,17 @@ func (h *connectHandler) RecordEvent(ctx context.Context, req *connect.Request[v
 		lotID = req.Msg.Id
 	}
 	event := internal.Event{ID: req.Msg.Id, LotID: lotID, Kind: internal.EventKind(req.Msg.Kind), ItemID: req.Msg.ItemId, BatchID: req.Msg.BatchId, Amount: amount, AmountMode: mode, Expression: req.Msg.Expression, Storage: req.Msg.Storage, BestBeforeDate: req.Msg.BestBeforeDate, UseSoon: req.Msg.UseSoon, Unit: req.Msg.Unit, RecipeID: req.Msg.RecipeId, CreatedAt: created}
-	if err := h.repo.Append(ctx, req.Msg.WorkspaceId, event); err != nil {
+	var err error
+	if base := req.Msg.StockDraftBase; base != nil {
+		repo, ok := h.repo.(internal.StockDraftRepository)
+		if !ok {
+			return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stock draft confirmation is unavailable"))
+		}
+		err = repo.AppendStockDraft(ctx, req.Msg.WorkspaceId, event, internal.StockDraftBase{LatestEventID: base.LatestEventId, MatchingEventIDs: base.MatchingEventIds})
+	} else {
+		err = h.repo.Append(ctx, req.Msg.WorkspaceId, event)
+	}
+	if err != nil {
 		return nil, connect.NewError(connect.CodeAborted, err)
 	}
 	return connect.NewResponse(&v1.RecordEventResponse{Event: toProto(req.Msg.WorkspaceId, event)}), nil

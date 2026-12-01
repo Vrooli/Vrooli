@@ -69,9 +69,39 @@ func (h *connectHandler) SaveProfileDraft(ctx context.Context, q *connect.Reques
 	}
 	p, e := h.s.SaveDraft(ctx, id, q.Msg.DraftJson)
 	if e != nil {
+		if errors.Is(e, internal.ErrStaleRevision) {
+			return nil, connect.NewError(connect.CodeAborted, e)
+		}
 		return nil, connect.NewError(connect.CodeInternal, e)
 	}
 	return connect.NewResponse(&v1.SaveProfileDraftResponse{Profile: toProto(p)}), nil
+}
+
+func (h *connectHandler) SetTemporaryPriorities(ctx context.Context, q *connect.Request[v1.SetTemporaryPrioritiesRequest]) (*connect.Response[v1.SetTemporaryPrioritiesResponse], error) {
+	id, err := workspaceID(ctx, q.Msg.WorkspaceId, h.ws)
+	if err != nil {
+		return nil, err
+	}
+	if q.Msg.ExpectedRevision == nil || *q.Msg.ExpectedRevision < 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a non-negative expected_revision is required"))
+	}
+	var priorities *internal.TemporaryPriorities
+	if input := q.Msg.TemporaryPriorities; input != nil {
+		priorities = &internal.TemporaryPriorities{
+			FromDate: input.FromDate, ThroughDate: input.ThroughDate, SlotName: input.SlotName, TimeZone: input.TimeZone,
+			CostWeight: input.CostWeight, EffortWeight: input.EffortWeight, VarietyWeight: input.VarietyWeight,
+		}
+	}
+	p, err := h.s.SetTemporaryPriorities(ctx, id, *q.Msg.ExpectedRevision, priorities)
+	switch {
+	case errors.Is(err, internal.ErrStaleRevision):
+		return nil, connect.NewError(connect.CodeAborted, err)
+	case errors.Is(err, internal.ErrInvalidTemporaryPriorities):
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	case err != nil:
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&v1.SetTemporaryPrioritiesResponse{Profile: toProto(p)}), nil
 }
 
 func (h *connectHandler) ApplyProfile(ctx context.Context, q *connect.Request[v1.ApplyProfileRequest]) (*connect.Response[v1.ApplyProfileResponse], error) {
@@ -89,8 +119,16 @@ func (h *connectHandler) ApplyProfile(ctx context.Context, q *connect.Request[v1
 			devices = append(devices, internal.KitchenDevice{ID: device.Id, Type: device.Type, Count: device.Count, Capacity: device.Capacity, Capabilities: device.Capabilities})
 		}
 	}
-	p, e := h.s.Apply(ctx, internal.ApplyInput{WorkspaceID: id, Preset: q.Msg.Preset, ExcludedGroups: q.Msg.ExcludedGroups, Allergies: q.Msg.Allergies, Appliances: q.Msg.Appliances, Cookware: q.Msg.Cookware, Tools: q.Msg.Tools, KitchenDevices: devices, CostWeight: q.Msg.CostWeight, EffortWeight: q.Msg.EffortWeight, VarietyWeight: q.Msg.VarietyWeight})
+	p, e := h.s.Apply(ctx, internal.ApplyInput{
+		WorkspaceID: id, ExpectedRevision: q.Msg.ExpectedRevision, HouseholdServings: q.Msg.HouseholdServings, CompleteSetup: q.Msg.CompleteSetup,
+		Preset: q.Msg.Preset, ExcludedGroups: q.Msg.ExcludedGroups, Allergies: q.Msg.Allergies, Appliances: q.Msg.Appliances,
+		Cookware: q.Msg.Cookware, Tools: q.Msg.Tools, KitchenDevices: devices,
+		CostWeight: q.Msg.CostWeight, EffortWeight: q.Msg.EffortWeight, VarietyWeight: q.Msg.VarietyWeight,
+	})
 	if e != nil {
+		if errors.Is(e, internal.ErrStaleRevision) {
+			return nil, connect.NewError(connect.CodeAborted, e)
+		}
 		return nil, connect.NewError(connect.CodeInvalidArgument, e)
 	}
 	matching := int64(0)
@@ -145,5 +183,12 @@ func toProto(p internal.Profile) *v1.Profile {
 	for _, device := range p.KitchenDevices {
 		devices = append(devices, &v1.KitchenDevice{Id: device.ID, Type: device.Type, Count: device.Count, Capacity: device.Capacity, Capabilities: device.Capabilities})
 	}
-	return &v1.Profile{WorkspaceId: p.WorkspaceID, Revision: p.Revision, Preset: p.Preset, PresetVersion: p.PresetVersion, ActiveRules: p.ActiveRules, ExcludedGroups: p.ExcludedGroups, Allergies: p.Allergies, Appliances: p.Appliances, Cookware: p.Cookware, Tools: p.Tools, KitchenDevices: devices, CostWeight: p.CostWeight, EffortWeight: p.EffortWeight, VarietyWeight: p.VarietyWeight, DraftJson: p.DraftJSON}
+	var priorities *v1.TemporaryPriorities
+	if saved := p.TemporaryPriorities; saved != nil {
+		priorities = &v1.TemporaryPriorities{
+			FromDate: saved.FromDate, ThroughDate: saved.ThroughDate, SlotName: saved.SlotName, TimeZone: saved.TimeZone,
+			CostWeight: saved.CostWeight, EffortWeight: saved.EffortWeight, VarietyWeight: saved.VarietyWeight,
+		}
+	}
+	return &v1.Profile{WorkspaceId: p.WorkspaceID, Revision: p.Revision, Preset: p.Preset, PresetVersion: p.PresetVersion, ActiveRules: p.ActiveRules, ExcludedGroups: p.ExcludedGroups, Allergies: p.Allergies, Appliances: p.Appliances, Cookware: p.Cookware, Tools: p.Tools, KitchenDevices: devices, CostWeight: p.CostWeight, EffortWeight: p.EffortWeight, VarietyWeight: p.VarietyWeight, DraftJson: p.DraftJSON, TemporaryPriorities: priorities, HouseholdServings: &p.HouseholdServings}
 }

@@ -1,0 +1,32 @@
+import { screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { mealBlockURL, ScheduleMealLink } from "./ScheduleMealLink";
+import { renderWithProviders } from "../../test-utils";
+
+const meal = {
+  workspaceId: "test-workspace", date: "2026-11-05", slot: "dinner & prep",
+  kind: "cook" as const, title: "Squash & lentils", revision: 4n, minutes: 19.2,
+};
+
+describe("ScheduleMealLink", () => {
+  it("opens an explicit handoff and keeps meal details in the browser fragment", () => {
+    renderWithProviders(<ScheduleMealLink calendarURL="https://planner.example.test/nested/" {...meal} />);
+    const link = screen.getByRole("link", { name: "Schedule cooking in Personal Planner" });
+    expect(link).toHaveAttribute("rel", "noreferrer");
+    const url = new URL(link.getAttribute("href")!);
+    expect(url.pathname).toBe("/nested/plan/meal-block");
+    expect(url.search).toBe("");
+    const proposal = new URLSearchParams(url.hash.slice(1));
+    expect(proposal.get("title")).toBe("Cook Squash & lentils");
+    expect(proposal.get("revision")).toBe("4");
+    expect(proposal.get("slot")).toBe("dinner & prep");
+    expect(proposal.get("minutes")).toBe("20");
+  });
+
+  it("omits a duration without timing evidence and rejects unsafe base URLs", () => {
+    const pending = mealBlockURL("http://localhost:1234", { ...meal, minutes: undefined });
+    expect(new URLSearchParams(new URL(pending!).hash.slice(1)).has("minutes")).toBe(false);
+    expect(mealBlockURL("javascript:alert(1)", meal)).toBeUndefined();
+    expect(mealBlockURL("https://user:pass@planner.example.test", meal)).toBeUndefined();
+  });
+});

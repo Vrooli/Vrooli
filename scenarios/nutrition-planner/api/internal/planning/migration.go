@@ -23,6 +23,15 @@ func MigrateLegacyPlans(ctx context.Context, db *sql.DB) error {
 		return err
 	}
 	defer tx.Rollback()
+	var householdColumn int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM pragma_table_info('plan_occurrences') WHERE name='household_quantity'`).Scan(&householdColumn); err != nil {
+		return fmt.Errorf("inspect plan household quantity: %w", err)
+	}
+	if householdColumn == 0 {
+		if _, err := tx.ExecContext(ctx, `ALTER TABLE plan_occurrences ADD COLUMN household_quantity TEXT NOT NULL DEFAULT ''`); err != nil {
+			return fmt.Errorf("add plan household quantity: %w", err)
+		}
+	}
 	var applied int
 	err = tx.QueryRowContext(ctx, `SELECT 1 FROM plan_migrations WHERE name=?`, legacyPlanMigration).Scan(&applied)
 	if err == nil {

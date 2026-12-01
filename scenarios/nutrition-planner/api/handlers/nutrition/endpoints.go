@@ -12,4 +12,7 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "nutrition_evaluate_scope", Path: connect.NutritionServiceEvaluateScopeProcedure, Method: "POST", Summary: "Evaluate an explicit intake scope", Category: "nutrition"},
 	{ID: "nutrition_list_intakes", Path: connect.NutritionServiceListIntakesProcedure, Method: "POST", Summary: "List recorded intake events", Category: "nutrition"},
 	{ID: "nutrition_record_intake", Path: connect.NutritionServiceRecordIntakeProcedure, Method: "POST", Summary: "Record or correct an intake event", Category: "nutrition"},
+	{ID: "nutrition_get_coverage", Path: connect.NutritionServiceGetCoverageProcedure, Method: "POST", Summary: "Evaluate daily meal and intake coverage", Category: "nutrition"},
+	{ID: "nutrition_get_recipe_coverage", Path: connect.NutritionServiceGetRecipeCoverageProcedure, Method: "POST", Summary: "Evaluate pinned recipe portions", Category: "nutrition"},
+	{ID: "nutrition_set_meal_intake", Path: connect.NutritionServiceSetMealIntakeProcedure, Method: "POST", Summary: "Record, correct, or undo a meal portion", Category: "nutrition"},
 }

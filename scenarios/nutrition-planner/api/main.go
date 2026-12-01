@@ -5,23 +5,30 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"strings"
+	"time"
 
 	"nutrition-planner/internal/capabilities"
 	"nutrition-planner/internal/modules"
 	"nutrition-planner/internal/server"
+	"nutrition-planner/internal/starter"
 
 	"github.com/vrooli/api-core/schedule"
 
 	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
+	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/preflight"
 	apiserver "github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
 	_ "modernc.org/sqlite"
 
+	artworkH "nutrition-planner/handlers/artwork"
 	capsH "nutrition-planner/handlers/capabilities"
+	captureH "nutrition-planner/handlers/capture"
 	catalogH "nutrition-planner/handlers/catalog"
 	cookingH "nutrition-planner/handlers/cooking"
 	costH "nutrition-planner/handlers/cost"
@@ -38,8 +45,11 @@ import (
 	routineH "nutrition-planner/handlers/routine"
 	supplementH "nutrition-planner/handlers/supplement"
 	workspaceH "nutrition-planner/handlers/workspace"
+	internalArtwork "nutrition-planner/internal/artwork"
+	internalCost "nutrition-planner/internal/cost"
 	internalEntitlements "nutrition-planner/internal/entitlements"
 	internalFeedback "nutrition-planner/internal/feedback"
+	internalInventory "nutrition-planner/internal/inventory"
 	internalJobs "nutrition-planner/internal/jobs"
 	internalNutrition "nutrition-planner/internal/nutrition"
 	internalPlanning "nutrition-planner/internal/planning"
@@ -47,7 +57,6 @@ import (
 	internalProfile "nutrition-planner/internal/profile"
 	internalRecipe "nutrition-planner/internal/recipe"
 	internalShopping "nutrition-planner/internal/shopping"
-	internalSupplement "nutrition-planner/internal/supplement"
 	internalWorkspace "nutrition-planner/internal/workspace"
 )
 
@@ -89,6 +98,9 @@ func main() {
 	if err := modules.InitializeDatabase(context.Background(), db.Primary()); err != nil {
 		log.Fatalf("database initialization failed: %v", err)
 	}
+	if err := starter.EnsureDefault(context.Background(), db.Primary(), schedule.System()); err != nil {
+		log.Fatalf("starter library initialization failed: %v", err)
+	}
 	primaryFileRoots, err := scenarioStorageRoots()
 	if err != nil {
 		log.Fatalf("file storage configuration failed: %v", err)
@@ -97,26 +109,45 @@ func main() {
 
 	workspaceService := internalWorkspace.NewService(internalWorkspace.NewSQLiteRepository(db, schedule.System()))
 	recipeService := internalRecipe.NewService(internalRecipe.NewSQLiteRepository(db, schedule.System()))
+	artworkService := internalArtwork.NewService(internalArtwork.NewSQLite(db), internalArtwork.NewImageTools(), schedule.System())
 	profileService := internalProfile.NewService(internalProfile.NewSQLiteRepository(db, schedule.System()))
+	clock := schedule.System()
+	planRepo := internalPlanning.NewSQLiteRepository(db, clock)
+	shoppingRepo := internalShopping.NewSQLiteRepository(db, clock)
+	planningHandler := planningH.NewConnectHandler(workspaceService, recipeService, profileService, planRepo, shoppingRepo, internalFeedback.NewSQLiteRepository(db, clock), log.Default(), internalShopping.Evidence{
+		Inventory: internalInventory.NewSQLiteRepository(db), Costs: internalCost.NewSQLiteRepository(db), Now: clock.Now,
+	})
+	weeklyDrafts := internalJobs.NewWeeklyStore(db)
+	jobHandler := jobsH.NewConnectHandler(internalJobs.NewSQLiteRepository(db, clock), workspaceService, log.Default(), internalEntitlements.NewSQLiteRepository(db))
+	coverageService := internalNutrition.NewSQLiteCoverageService(db, schedule.System(), recipeService)
+	captureConfig := captureH.Config{
+		FoodDataAPIKey: strings.TrimSpace(os.Getenv("NUTRITION_FDC_API_KEY")),
+		AIGatewayURL:   strings.TrimSpace(os.Getenv("AI_GATEWAY_URL")),
+	}
 	srv := server.New(
 		server.Deps{Clock: schedule.System(), Logger: log.Default()},
 		healthH.Module(db, "nutrition-planner-api", "1.0.0"),
 		capsH.Module(capabilities.NewRegistry()),
-		diagnosticsH.Module(db, workspaceService),
+		captureH.Module(db, clock, workspaceService, captureConfig),
+		diagnosticsH.Module(db, workspaceService, artworkService, diagnosticsH.Config{
+			Clock: clock, FoodLookupConfigured: captureConfig.FoodDataAPIKey != "", AIGatewayConfigured: captureConfig.AIGatewayURL != "",
+			PersonalPlannerUIURL: os.Getenv("PERSONAL_PLANNER_UI_URL"), ResolveExternalURL: discovery.ResolveExternalURL,
+		}),
+		artworkH.Module(artworkService, workspaceService),
 		catalogH.Module(db, schedule.System(), log.Default()),
 		costH.Module(db, schedule.System(), log.Default()),
 		cookingH.Module(db, schedule.System(), recipeService, workspaceService, log.Default()),
 		inventoryH.Module(db, schedule.System(), log.Default()),
-		nutritionH.Module(db, schedule.System(), log.Default()),
+		nutritionH.ModuleWithCoverage(coverageService, planRepo, workspaceService, log.Default()),
 		supplementH.Module(db, schedule.System(), log.Default()),
 		routineH.Module(db, schedule.System(), log.Default()),
 		workspaceH.ModuleWithService(workspaceService, log.Default()),
 		recipeH.ModuleWithService(recipeService, workspaceService, log.Default()),
-		portabilityH.ModuleWithSchedules(recipeService, workspaceService, internalPlanning.NewSQLiteRepository(db, schedule.System()), internalShopping.NewSQLiteRepository(db, schedule.System()), internalNutrition.NewSQLiteTargetRepository(db, schedule.System()), profileService, internalNutrition.NewSQLiteIntakeRepository(db), internalSupplement.NewSQLiteRepository(db, schedule.System()), internalPortability.NewSQLiteRestorer(db, schedule.System()), log.Default()),
+		portabilityH.ModuleWithSchedules(recipeService, workspaceService, planRepo, shoppingRepo, coverageService.Targets, profileService, coverageService.Intakes, coverageService.Supplements, internalPortability.NewSQLiteRestorer(db, schedule.System()), log.Default(), coverageService, db),
 		profileH.ModuleWithServices(profileService, workspaceService, recipeService, log.Default()),
 		eligibilityH.ModuleWithWorkspace(workspaceService, log.Default()),
-		jobsH.Module(internalJobs.NewSQLiteRepository(db, schedule.System()), workspaceService, log.Default(), internalEntitlements.NewSQLiteRepository(db)),
-		planningH.ModuleWithServices(workspaceService, recipeService, profileService, internalPlanning.NewSQLiteRepository(db, schedule.System()), internalShopping.NewSQLiteRepository(db, schedule.System()), internalFeedback.NewSQLiteRepository(db, schedule.System()), log.Default()),
+		jobHandler.ModuleWithWeekly(weeklyDrafts, clock),
+		planningHandler.ModuleWithCoverage(coverageService),
 	)
 
 	// Top-level mux that mounts the API handler plus, when in development
@@ -132,9 +163,37 @@ func main() {
 	// installed test pool. Self-disables in production mode.
 	handler := apihttp.TestModeMiddleware(rootMux)
 
+	ctx, stopWeekly := context.WithCancel(context.Background())
+	defer stopWeekly()
+	weeklyDone := make(chan struct{})
+	generator := planningHandler.RecurringGenerator(coverageService.Routines)
+	go func() {
+		defer close(weeklyDone)
+		ticker := clock.NewTicker(time.Minute)
+		defer ticker.Stop()
+		for {
+			if err := weeklyDrafts.RunDue(ctx, clock.Now(), generator); err != nil && ctx.Err() == nil {
+				log.Printf("weekly plan draft: %v", err)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C():
+			}
+		}
+	}()
+
 	if err := apiserver.Run(apiserver.Config{
 		Handler: handler,
-		Cleanup: func(ctx context.Context) error { return db.Close() },
+		Cleanup: func(ctx context.Context) error {
+			stopWeekly()
+			select {
+			case <-weeklyDone:
+				return db.Close()
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		},
 	}); err != nil {
 		log.Fatalf("Server error: %v", err)
 	}

@@ -9,6 +9,7 @@ import { fetchWorkItems, updateWorkEstimate } from "../api/work";
 import { RangeView } from "../components/RangeView";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
+import { useSearchParams } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
@@ -60,6 +61,7 @@ function applyStateAfterError(error: unknown): ApplyState {
 
 export function PlanPage() {
   const { t } = useTranslation();
+  const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { isMobile, isShortLandscape } = useBreakpoint();
   const compactViewControls = isMobile || isShortLandscape;
@@ -72,7 +74,7 @@ export function PlanPage() {
   const forecastHistory = useQuery({ queryKey: ["forecast-history"], queryFn: () => fetchForecastHistory(8) });
   const routines = useQuery({ queryKey: ["routines"], queryFn: fetchRoutines });
   const routineOccurrences = useQuery({ queryKey: ["routine-occurrences", range.start, range.end], queryFn: () => fetchRoutineOccurrences(range.start, range.end) });
-  const [view, setView] = useState<"day" | "week" | "agenda" | "month" | "timeline" | "capacity" | "commitments" | "forecast">("day");
+  const [view, setView] = useState<"day" | "week" | "agenda" | "month" | "timeline" | "capacity" | "commitments" | "forecast">(searchParams.get("view") === "month" ? "month" : "day");
   const [mobilePlacementOpen, setMobilePlacementOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [mobileEstimateOpen, setMobileEstimateOpen] = useState(false);
@@ -230,11 +232,11 @@ export function PlanPage() {
     ? overlayActions(
       { id: "accept-placement", label: placing ? t(strings.overlay.placing) : proposalApplyState === "uncertain" ? t(strings.overlay.retryApply) : t(strings.overlay.accept, { time: clock(proposal.startMinutes) }), onSelect: () => void placeNext(), disabled: placing || (proposalApplyState !== "uncertain" && scheduleApplyState === "uncertain"), primary: true, testId: selectors.planPage.placementApply },
       { id: "preview-placement", label: placing ? t(strings.overlay.checking) : t(strings.overlay.preview), onSelect: () => void previewNext(), disabled: placing || work.isLoading || !duration || proposalApplyState === "uncertain" || scheduleApplyState === "uncertain" },
-      ...(hasBacklog ? [{ id: "preview-backlog", label: placing ? t(strings.overlay.checking) : scheduleApplyState === "stale" ? t(strings.overlay.refreshBacklog) : t(strings.overlay.previewBacklog), onSelect: () => void previewBacklog(), disabled: placing || scheduleApplyState === "uncertain" || proposalApplyState === "uncertain", testId: selectors.planPage.backlogPreview }] : []),
+      ...(hasBacklog ? [{ id: "preview-backlog", label: placing ? t(strings.overlay.checking) : scheduleApplyState === "stale" ? t(strings.overlay.refreshBacklog) : t(strings.overlay.previewBacklog), onSelect: () => void previewBacklog(), disabled: placing || scheduleApplyState === "uncertain" || proposalApplyState === "uncertain", testId: selectors.planPage.backlogPreview }] as const : [] as const),
     )
     : overlayActions(
       { id: "preview-placement", label: placing ? t(strings.overlay.checking) : proposalApplyState === "stale" ? t(strings.overlay.refresh) : t(strings.overlay.preview), onSelect: () => void previewNext(), disabled: placing || work.isLoading || !duration || proposalApplyState === "uncertain" || scheduleApplyState === "uncertain", primary: true, testId: "plan-preview-placement" },
-      ...(hasBacklog ? [{ id: "preview-backlog", label: placing ? t(strings.overlay.checking) : scheduleApplyState === "stale" ? t(strings.overlay.refreshBacklog) : t(strings.overlay.previewBacklog), onSelect: () => void previewBacklog(), disabled: placing || scheduleApplyState === "uncertain" || proposalApplyState === "uncertain", testId: selectors.planPage.backlogPreview }] : []),
+      ...(hasBacklog ? [{ id: "preview-backlog", label: placing ? t(strings.overlay.checking) : scheduleApplyState === "stale" ? t(strings.overlay.refreshBacklog) : t(strings.overlay.previewBacklog), onSelect: () => void previewBacklog(), disabled: placing || scheduleApplyState === "uncertain" || proposalApplyState === "uncertain", testId: selectors.planPage.backlogPreview }] as const : [] as const),
     );
   const mobileEstimateActions = overlayActions({ id: "save-estimate", label: estimateMutation.isPending ? t(strings.overlay.remembering) : t(strings.overlay.saveEstimate), onSelect: submitForm("plan-estimate-form"), disabled: estimateMutation.isPending || estimateMinutes === "", primary: true, testId: "plan-save-estimate" });
   const mobileRoutineActions = overlayActions({ id: "add-routine", label: routineMutation.isPending ? t(strings.overlay.saving) : t(strings.overlay.addRoutine), onSelect: submitForm("plan-routine-form"), disabled: routineMutation.isPending || !routineTitle || routineWeekdays.length === 0, primary: true, testId: "plan-add-routine" });
@@ -282,7 +284,7 @@ export function PlanPage() {
           <PopoverParts.Content className="timeline-detail plan-detail" aria-label="Accepted allocation details" initialFocus="first"><div><strong>{detail.title}</strong><Button type="button" variant="ghost" size="icon" shape="pill" onClick={() => setSelectedAllocation(null)} aria-label="Close allocation details">×</Button></div><p>{detail.start} · {detail.duration} min</p><small>{detail.source}</small></PopoverParts.Content>
         </Popover>;
       })}</div>}
-      {view === "month" && <CalendarMonth />}
+      {view === "month" && <CalendarMonth initialDate={searchParams.get("date")} />}
       {view !== "day" && view !== "month" && view !== "capacity" && view !== "commitments" && view !== "forecast" && <RangeView view={view} query={rangeQuery.data?.allocations ?? []} loading={rangeQuery.isLoading} error={rangeQuery.isError} />}
       {!isMobile && routinePanel()}
       {message && <p role="status" className="plan-message">{message}</p>}

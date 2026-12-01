@@ -85,9 +85,29 @@
       "testId": "page-week",
       "selector": "[data-testid=\"page-week\"]"
     },
+    "pages.recipe": {
+      "testId": "page-recipe",
+      "selector": "[data-testid=\"page-recipe\"]"
+    },
     "pages.transfer": {
       "testId": "page-transfer",
       "selector": "[data-testid=\"page-transfer\"]"
+    },
+    "weekActions.replan": {
+      "testId": "week-replan",
+      "selector": "[data-testid=\"week-replan\"]"
+    },
+    "weekActions.save": {
+      "testId": "week-save",
+      "selector": "[data-testid=\"week-save\"]"
+    },
+    "weekActions.review": {
+      "testId": "week-review",
+      "selector": "[data-testid=\"week-review\"]"
+    },
+    "weekActions.applied": {
+      "testId": "week-applied",
+      "selector": "[data-testid=\"week-applied\"]"
     },
     "transfer.importInput": {
       "testId": "data-transfer-import-input",
@@ -144,6 +164,6 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "b59c9936b32366ad576ac2f7b9f9690194df4834f034ef71efa4836e71883eda",
-    "ui/src/consts/selectors.ts": "27f9dd3b641b4aabfcbeaacdb3f5aabf1d6e7f80426870c3dfb1c46bd0ddb5e7"
+    "ui/src/consts/selectors.ts": "b705a1e46b69b11229086dab4a7f16dc219d56980f6a34d874f4e15cf1bdbdbd"
   }
 }

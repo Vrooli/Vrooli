@@ -7,6 +7,7 @@ type (
 		Get(context.Context, string) (Profile, error)
 		SaveDraft(context.Context, string, string) (Profile, error)
 		Apply(context.Context, ApplyInput) (Profile, error)
+		SetTemporaryPriorities(context.Context, string, int64, *TemporaryPriorities) (Profile, error)
 	}
 	service struct{ repo Repository }
 )
@@ -19,4 +20,8 @@ func (s *service) SaveDraft(ctx context.Context, id, draft string) (Profile, err
 
 func (s *service) Apply(ctx context.Context, in ApplyInput) (Profile, error) {
 	return s.repo.Apply(ctx, in)
+}
+
+func (s *service) SetTemporaryPriorities(ctx context.Context, id string, expected int64, priorities *TemporaryPriorities) (Profile, error) {
+	return s.repo.SetTemporaryPriorities(ctx, id, expected, priorities)
 }

@@ -30,13 +30,15 @@ func (s *service) Create(ctx context.Context, in CreateInput) (Recipe, error) {
 	if in.ServingUnit == "" {
 		in.ServingUnit = "serving"
 	}
-	available := ingredientIDs(in.Ingredients)
-	for _, method := range in.Methods {
-		if err := ValidateMethod(method, available); err != nil {
-			return Recipe{}, err
-		}
+	var err error
+	in.MealSlots, err = NormalizeMealSlots(in.MealSlots)
+	if err != nil {
+		return Recipe{}, err
 	}
-	return s.repo.Create(ctx, Recipe{WorkspaceID: in.WorkspaceID, Name: in.Name, Notes: in.Notes, SourceURL: in.SourceURL, SourceType: in.SourceType, OriginalText: in.OriginalText, CanonicalYield: in.CanonicalYield, ServingUnit: in.ServingUnit, Ingredients: in.Ingredients, IdempotencyKey: strings.TrimSpace(in.IdempotencyKey), RequestHash: RequestHash(in), Methods: in.Methods, Groups: in.Groups, RequiredAppliances: in.RequiredAppliances, AllergenEvidence: in.AllergenEvidence})
+	if err := validateRecipeMethods(in.Methods, in.Ingredients); err != nil {
+		return Recipe{}, err
+	}
+	return s.repo.Create(ctx, Recipe{ID: in.ID, WorkspaceID: in.WorkspaceID, Name: in.Name, Notes: in.Notes, SourceURL: in.SourceURL, SourceType: in.SourceType, OriginalText: in.OriginalText, CanonicalYield: in.CanonicalYield, ServingUnit: in.ServingUnit, Ingredients: in.Ingredients, IdempotencyKey: strings.TrimSpace(in.IdempotencyKey), RequestHash: RequestHash(in), Methods: in.Methods, Groups: in.Groups, RequiredAppliances: in.RequiredAppliances, AllergenEvidence: in.AllergenEvidence, MealSlots: in.MealSlots})
 }
 func (s *service) List(ctx context.Context, w string) ([]Recipe, error) { return s.repo.List(ctx, w) }
 func (s *service) Get(ctx context.Context, id, w string) (Recipe, error) {
@@ -52,7 +54,13 @@ func RequestHash(in CreateInput) string {
 	appliances, _ := json.Marshal(in.RequiredAppliances)
 	evidence, _ := json.Marshal(in.AllergenEvidence)
 	ingredients, _ := json.Marshal(in.Ingredients)
-	h := sha256.Sum256([]byte(strings.Join([]string{strings.TrimSpace(in.WorkspaceID), strings.TrimSpace(in.Name), in.Notes, in.SourceURL, in.SourceType, in.OriginalText, in.CanonicalYield, in.ServingUnit, string(ingredients), string(methods), string(groups), string(appliances), string(evidence)}, "\x00")))
+	fields := []string{strings.TrimSpace(in.WorkspaceID), strings.TrimSpace(in.Name), in.Notes, in.SourceURL, in.SourceType, in.OriginalText, in.CanonicalYield, in.ServingUnit, string(ingredients), string(methods), string(groups), string(appliances), string(evidence)}
+	// Omit the new field for unclassified recipes to retain existing idempotency keys.
+	if len(in.MealSlots) > 0 {
+		slots, _ := json.Marshal(in.MealSlots)
+		fields = append(fields, string(slots))
+	}
+	h := sha256.Sum256([]byte(strings.Join(fields, "\x00")))
 	return hex.EncodeToString(h[:])
 }
 
@@ -64,11 +72,13 @@ func (s *service) Update(ctx context.Context, in UpdateInput) (Recipe, error) {
 	if in.ServingUnit == "" {
 		in.ServingUnit = "serving"
 	}
-	available := ingredientIDs(in.Ingredients)
-	for _, method := range in.Methods {
-		if err := ValidateMethod(method, available); err != nil {
-			return Recipe{}, err
-		}
+	var err error
+	in.MealSlots, err = NormalizeMealSlots(in.MealSlots)
+	if err != nil {
+		return Recipe{}, err
+	}
+	if err := validateRecipeMethods(in.Methods, in.Ingredients); err != nil {
+		return Recipe{}, err
 	}
 	return s.repo.Update(ctx, in)
 }

@@ -30,3 +30,14 @@ CREATE TABLE IF NOT EXISTS nutrition_intake_events (
   PRIMARY KEY(workspace_id, event_id)
 );
 CREATE INDEX IF NOT EXISTS idx_nutrition_intake_workspace_date ON nutrition_intake_events(workspace_id, event_date, recorded_at);
+
+CREATE TABLE IF NOT EXISTS nutrition_meal_intakes (
+  workspace_id TEXT NOT NULL,
+  event_date TEXT NOT NULL,
+  slot_name TEXT NOT NULL,
+  recipe_id TEXT NOT NULL,
+  recipe_revision INTEGER NOT NULL,
+  quantity TEXT NOT NULL,
+  remaining_quantity TEXT NOT NULL,
+  PRIMARY KEY(workspace_id, event_date, slot_name)
+);

@@ -1,7 +1,10 @@
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Moon, Settings, Sun } from "lucide-react";
 import { AppShell as LibraryAppShell } from "@vrooli/react-component-library/AppShell/2";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
+import { hasCachedReads, subscribeCachedReads } from "../api/offlineReads";
+import { ensureWorkspace } from "../api/workspace";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
@@ -10,6 +13,16 @@ import { NAV_ITEMS } from "./navItems";
 
 const primaryNavigation = NAV_ITEMS.filter((item) => item.key !== "settings");
 
+function subscribeConnection(listener: () => void) {
+  window.addEventListener("online", listener);
+  window.addEventListener("offline", listener);
+  return () => {
+    window.removeEventListener("online", listener);
+    window.removeEventListener("offline", listener);
+  };
+}
+const isOnline = () => navigator.onLine;
+
 /** Shared RCL shell for the six-route planner. */
 export function AppShell() {
   const { t } = useTranslation();
@@ -17,13 +30,26 @@ export function AppShell() {
   const navigate = useNavigate();
   const { resolved, setTheme } = useTheme();
   const evening = resolved === "dark";
+  const online = useSyncExternalStore(subscribeConnection, isOnline);
+  const usingCachedReads = useSyncExternalStore(subscribeCachedReads, hasCachedReads);
+  const [demoActive, setDemoActive] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void ensureWorkspace().then(({ id }) => {
+      if (active) setDemoActive(id === "nooch-demo");
+    }).catch(() => { /* The routed screen presents workspace loading failures. */ });
+    return () => { active = false; };
+  }, []);
+  const brand = <span className="nooch-wordmark">{t(strings.layout.brand)}{demoActive && <small>{t(strings.layout.demo)}</small>}</span>;
 
   return (
     <LibraryAppShell
+      className="nooch-shell"
       density="sidebar"
+      header={<NavLink className="nooch-mobile-brand" to="/">{brand}</NavLink>}
       mobileNav="tabs"
       mainMode="scroll"
-      brand={<span>Nooch</span>}
+      brand={brand}
       brandHref="/"
       items={primaryNavigation.map((item) => ({
         id: item.key,
@@ -39,7 +65,7 @@ export function AppShell() {
           <button
             className="app-icon-button"
             type="button"
-            aria-label={`Switch to ${evening ? "Light" : "Evening"} appearance`}
+            aria-label={t(evening ? strings.layout.lightAppearance : strings.layout.eveningAppearance)}
             onClick={() => setTheme(evening ? "light" : "dark")}
           >
             {evening ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
@@ -63,7 +89,10 @@ export function AppShell() {
       mobileNavigationLabel={t(strings.layout.mobileNavigationLabel)}
       testId={selectors.layout.shell}
     >
-      <div className="app-page-frame"><Outlet /></div>
+      <div className="app-page-frame">
+        {(!online || usingCachedReads) && <p role="status" className="app-offline-notice">{t(online ? strings.layout.cachedReadNotice : strings.layout.offlineNotice)}</p>}
+        <Outlet />
+      </div>
     </LibraryAppShell>
   );
 }

@@ -87,27 +87,14 @@ non-API command, force a rebuild:
 make setup   # rebuilds CLI from sources
 ```
 
-### Every page shows an error and every API or CLI call is "unauthenticated"
+### The registered hostname prompts for sign-in
 
-**Symptom:** the scenario starts and `/health` is healthy, but every page
-renders its error state, `nutrition-planner workspace list` fails with an
-"unauthenticated — verified actor required" error, and a direct
-`ListWorkspaces` call returns HTTP 401.
-
-**Cause:** the API installs its authentication middleware only when the
-lifecycle supplies authentication configuration, and
-`.vrooli/service.json` declares no `authentication` block, so no request ever
-carries a principal. This is blocker B1 in
-[`../internal/REDESIGN_PLAN.md`](../internal/REDESIGN_PLAN.md) §3.2 (decision
-D-032), not a transient failure — restarting does not help.
-
-**Fix direction:** declare the platform authentication profile (`hybrid` with
-the default mode `personal_local`) following the repository's
-[identity and authentication concept](../../../../docs/concepts/IDENTITY-AND-AUTHENTICATION.md);
-`scenarios/git-control-tower/.vrooli/service.json` is a working example. Then
-`make restart` and confirm with `nutrition-planner workspace list`. Do not
-hand-set `VROOLI_AUTH_*` variables, hard-code an owner, or add a "skip auth"
-branch in a handler.
+Nooch serves its workspaces without sign-in. Compare a fresh browser session at
+the local UI with the registered hostname. Run `nutrition-planner workspace list`
+to verify the local API reads the existing workspace. If the result only fails
+at the hostname, check that its route points to the current Nooch UI and review
+the Nooch-specific edge configuration. See the
+[deployment access contract](../operations/DEPLOYMENT.md).
 
 ### Settings "data health" shows a parse error
 

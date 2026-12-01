@@ -14,6 +14,10 @@ import (
 )
 
 type Line struct {
+	Manual          bool             `json:"manual,omitempty"`
+	Aisle           string           `json:"aisle,omitempty"`
+	ManualFulfilled string           `json:"manualFulfilled,omitempty"`
+	ManualRemoved   bool             `json:"manualRemoved,omitempty"`
 	Key             string           `json:"key"`
 	Label           string           `json:"label"`
 	Need            string           `json:"need"`
@@ -86,36 +90,52 @@ func sameImpact(a, b Line) bool {
 }
 
 type Repository interface {
+	AddManualItem(context.Context, string, ManualItem) error
+	SetManualItemRemoved(context.Context, string, string, bool) error
+	SetAisles(context.Context, string, []string, string, string) error
+	ManualList(context.Context, string) (ManualList, error)
 	Checked(context.Context, string) (map[string]bool, error)
 	SetChecked(context.Context, string, string, bool) error
 	HaveThis(context.Context, string) (map[string]bool, error)
 	SetHaveThis(context.Context, string, string, bool) error
 	ConfirmPurchases(context.Context, string, string, []PurchaseLine) error
-	LatestPurchaseReview(context.Context, string) (map[string]PurchaseLine, error)
+	LatestPurchaseReview(context.Context, string) (*RecordedReview, error)
+	RecoverPurchase(context.Context, string, string, string, []PurchaseLine) error
 }
 
-// PurchaseLine is the user's reviewed actual for one derived grocery row.
+// RecordedReview is the latest active receipt, including its off-plan and omitted rows.
+type RecordedReview struct {
+	ID, CreatedAt     string
+	Lines             []PurchaseLine
+	RecoveryAvailable bool
+}
+
+// PurchaseLine is the user's reviewed actual for one grocery row.
 // Omitted rows are retained with Omitted=true and never create stock events.
 type PurchaseLine struct {
-	Key, ItemID string
-	Amount      decimalx.Decimal
-	Unit, Price string
-	Omitted     bool
+	Key, ItemID, Label string
+	Amount             decimalx.Decimal
+	Unit, Price        string
+	Omitted            bool
 }
 
 // PersistedState is the user-authored portion of the shopping domain that is
 // safe to include in a workspace backup. It deliberately excludes inventory.
 type PersistedState struct {
-	Checks   map[string]bool   `json:"checks"`
-	HaveThis map[string]bool   `json:"haveThis"`
-	Reviews  []PersistedReview `json:"reviews"`
+	ManualItems []ManualItem      `json:"manualItems,omitempty"`
+	Aisles      Aisles            `json:"aisles,omitzero"`
+	Checks      map[string]bool   `json:"checks"`
+	HaveThis    map[string]bool   `json:"haveThis"`
+	Reviews     []PersistedReview `json:"reviews"`
 }
 
 type PersistedReview struct {
-	ID          string          `json:"id"`
-	PayloadHash string          `json:"payloadHash"`
-	CreatedAt   string          `json:"createdAt"`
-	Lines       []PersistedLine `json:"lines"`
+	ID                  string          `json:"id"`
+	PayloadHash         string          `json:"payloadHash"`
+	CreatedAt           string          `json:"createdAt"`
+	RecoveredAt         string          `json:"recoveredAt,omitempty"`
+	ReplacementReviewID string          `json:"replacementReviewId,omitempty"`
+	Lines               []PersistedLine `json:"lines"`
 }
 
 type PersistedLine struct {
@@ -160,6 +180,7 @@ func Derive(draft planning.Draft, recipes []recipe.Recipe, checked map[string]bo
 			continue
 		}
 		inputs := make(map[string]bool)
+		outputs := make(map[string]bool)
 		ingredients := make(map[string]recipe.Ingredient)
 		for _, ingredient := range item.Ingredients {
 			id := ingredient.ID
@@ -175,11 +196,19 @@ func Derive(draft planning.Draft, recipes []recipe.Recipe, checked map[string]bo
 		}
 		for _, method := range item.Methods {
 			for _, step := range method.Steps {
+				for _, output := range step.Outputs {
+					outputs[output] = true
+				}
 				for _, input := range step.Inputs {
 					if input != "" {
 						inputs[input] = true
 					}
 				}
+			}
+		}
+		for output := range outputs {
+			if _, isIngredient := ingredients[output]; !isIngredient {
+				delete(inputs, output)
 			}
 		}
 		if len(inputs) == 0 {
@@ -196,7 +225,7 @@ func Derive(draft planning.Draft, recipes []recipe.Recipe, checked map[string]bo
 				}
 				amount, amountErr := decimalx.Parse(ingredient.Amount)
 				yield, yieldErr := decimalx.Parse(item.CanonicalYield)
-				quantity, quantityErr := decimalx.Parse(occurrence.Quantity)
+				quantity, quantityErr := decimalx.Parse(occurrence.PrepQuantity())
 				if amountErr == nil && yieldErr == nil && quantityErr == nil && !yield.IsZero() && ingredient.Unit != "" {
 					scaled, _ := decimalx.Mul(amount, quantity)
 					scaled, _ = decimalx.Div(scaled, yield)
@@ -277,33 +306,35 @@ func Enrich(ctx context.Context, workspaceID string, lines []Line, inventoryRepo
 	if err != nil {
 		return nil, err
 	}
-	stockByItem := map[string]cost.Stock{}
-	for _, line := range lines {
-		if line.ItemID == "" || line.Unit == "" {
+	stockByUnit := make(map[stockUnit]decimalx.Decimal)
+	unknownItems := make(map[string]bool)
+	for _, event := range events {
+		delta, stock := event.StockDelta()
+		if !stock {
 			continue
 		}
-		amount, unit, known := decimalx.KnownInt(0), "", true
-		for _, event := range events {
-			if event.ItemID != line.ItemID || event.Kind == inventory.BatchPortion || event.Kind == inventory.PortionUndo || event.Kind == inventory.YieldCorrection {
-				continue
-			}
-			if unit == "" {
-				unit = event.Unit
-			}
-			if unit != event.Unit {
-				known = false
-				break
-			}
-			value := event.Amount
-			if event.Kind == inventory.Waste || event.Kind == inventory.Preparation {
-				value, _ = decimalx.Mul(value, decimalx.KnownInt(-1))
-			}
-			amount, _ = decimalx.Add(amount, value)
+		if delta.IsUnknown() {
+			unknownItems[event.ItemID] = true
+			continue
 		}
-		if known && unit == line.Unit {
-			stockByItem[line.ItemID] = cost.Stock{Amount: amount, Unit: unit}
+		key := stockUnit{event.ItemID, event.Unit}
+		current, exists := stockByUnit[key]
+		if !exists {
+			current = decimalx.KnownInt(0)
+		}
+		stockByUnit[key], _ = decimalx.Add(current, delta)
+	}
+	// Reversing an acquisition can leave its old unit at zero. Only
+	// outstanding balances can make an item ambiguous across units.
+	unitByItem := make(map[string]string)
+	for key, amount := range stockByUnit {
+		if amount.IsZero() {
+			continue
+		}
+		if _, exists := unitByItem[key.item]; exists {
+			unknownItems[key.item] = true
 		} else {
-			stockByItem[line.ItemID] = cost.Stock{Amount: decimalx.Unknown, Unit: line.Unit}
+			unitByItem[key.item] = key.unit
 		}
 	}
 	for i := range lines {
@@ -311,31 +342,19 @@ func Enrich(ctx context.Context, workspaceID string, lines []Line, inventoryRepo
 		if line.Amount.IsUnknown() || line.Unit == "" || line.ItemID == "" {
 			continue
 		}
-		stock, exists := stockByItem[line.ItemID]
-		if !exists {
-			stock = cost.Stock{Amount: decimalx.Unknown, Unit: line.Unit}
+		key := stockUnit{line.ItemID, line.Unit}
+		amount, exists := stockByUnit[key]
+		unit := unitByItem[line.ItemID]
+		if !exists || unknownItems[line.ItemID] || (unit != "" && unit != line.Unit) {
+			amount = decimalx.Unknown
 		}
+		stock := cost.Stock{Amount: amount, Unit: line.Unit}
 		observations, err := costRepo.List(ctx, workspaceID, line.ItemID)
 		if err != nil {
 			return nil, err
 		}
-		var offers []cost.Package
-		currency := ""
-		exponent := -1
-		mixedCurrency := false
-		for _, offer := range observations {
-			if !offer.Available || offer.MembershipRequired || offer.CouponRequired || offer.MinimumBuy != "" || offer.PackageUnit != line.Unit || now.Before(offer.ObservedAt) || now.Sub(offer.ObservedAt) > 30*24*time.Hour || (!offer.ValidThrough.IsZero() && now.After(offer.ValidThrough)) {
-				continue
-			}
-			if currency == "" {
-				currency = offer.Price.Currency
-				exponent = offer.Price.Exponent
-			} else if currency != offer.Price.Currency || exponent != offer.Price.Exponent {
-				mixedCurrency = true
-			}
-			offers = append(offers, cost.Package{ID: offer.ID, ItemID: offer.ItemID, Amount: offer.PackageAmount, Unit: offer.PackageUnit, Price: offer.Price, Observed: offer.ObservedAt.Format(time.RFC3339)})
-		}
-		if mixedCurrency {
+		offers, currencies := currentPriceOffers(line.Unit, observations, now)
+		if len(currencies) > 1 {
 			offers = nil
 		}
 		result, err := cost.Calculate(cost.Requirement{ItemID: line.ItemID, Amount: line.Amount, Unit: line.Unit}, stock, offers)

@@ -23,6 +23,10 @@ func TestMissingEvidenceIsNotAbsence(t *testing.T) {
 	if decision.Status != Eligible {
 		t.Fatalf("absence should be decisive: %#v", decision)
 	}
+	decision = Evaluate(Profile{Allergies: []string{"soy"}}, Candidate{AllergenEvidence: map[string]EvidenceState{"soy": "check-label"}, Methods: ready})
+	if decision.Status != NeedsInformation || len(decision.Reasons) != 1 || decision.Reasons[0].Code != "allergen_evidence_unknown" {
+		t.Fatalf("unrecognized evidence must remain unresolved: %#v", decision)
+	}
 }
 
 func TestEachCompleteMethodIsAssessedAsAnAlternative(t *testing.T) {

@@ -7,7 +7,7 @@ import {
 } from "react-router-dom";
 
 import { AppShell } from "../layout/AppShell";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { SettingsPage } from "../pages/SettingsPage";
 import { OnboardingPage } from "../features/onboarding/OnboardingPage";
 import { TodayPage } from "../features/today/TodayPage";
@@ -21,6 +21,11 @@ import { DataTransferPage } from "../features/transfer/DataTransferPage";
 import { RecipeDetailPage } from "../features/recipe/RecipeDetailPage";
 import { CookSessionPage } from "../features/recipe/CookSessionPage";
 import { ThemeProvider } from "../theme/ThemeProvider";
+
+function LegacyTodayRoute() {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: "/", search, hash }} replace />;
+}
 
 /**
  * Canonical route table. Exported so tests can construct an in-memory router
@@ -36,7 +41,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <TodayPage /> },
       { path: "settings", element: <SettingsPage /> },
       { path: "setup", element: <OnboardingPage /> },
-      { path: "today", element: <Navigate to="/" replace /> },
+      { path: "today", element: <LegacyTodayRoute /> },
       { path: "recipes/:id/revisions/:revision", element: <RecipeDetailPage /> },
       { path: "cook/:sessionId", element: <CookSessionPage /> },
       { path: "week", element: <WeekPage /> },

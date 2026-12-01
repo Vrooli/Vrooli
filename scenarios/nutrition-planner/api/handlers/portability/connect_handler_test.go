@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"nutrition-planner/internal/catalog"
 	"nutrition-planner/internal/decimalx"
 	"nutrition-planner/internal/nutrition"
 	"nutrition-planner/internal/planning"
@@ -58,7 +59,7 @@ func checkpointHandler(t *testing.T) *connectHandler {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	for _, schema := range []string{workspace.Schema(), recipe.Schema(), planning.Schema(), nutrition.Schema(), internalProfile.Schema(), shopping.Schema(), supplement.Schema(), internalPortability.Schema()} {
+	for _, schema := range []string{workspace.Schema(), recipe.Schema(), planning.Schema(), nutrition.Schema(), catalog.Schema(), internalProfile.Schema(), shopping.Schema(), supplement.Schema(), internalPortability.Schema()} {
 		if _, err := db.Exec(schema); err != nil {
 			t.Fatal(err)
 		}
@@ -416,7 +417,7 @@ func TestRecipeAndWorkspaceExportsReadEveryStoredRevision(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	for _, schema := range []string{workspace.Schema(), recipe.Schema(), planning.Schema(), nutrition.Schema(), internalPortability.Schema(), shopping.Schema()} {
+	for _, schema := range []string{workspace.Schema(), recipe.Schema(), planning.Schema(), nutrition.Schema(), catalog.Schema(), internalPortability.Schema(), shopping.Schema()} {
 		if _, err := db.Exec(schema); err != nil {
 			t.Fatal(err)
 		}
@@ -582,7 +583,7 @@ func TestAnonymousWorkspaceTransferReExportAndCheckpointRecovery(t *testing.T) {
 	}
 	db.SetMaxOpenConns(1)
 	t.Cleanup(func() { _ = db.Close() })
-	for _, schema := range []string{workspace.Schema(), recipe.Schema(), planning.Schema(), nutrition.Schema(), internalProfile.Schema(), shopping.Schema(), supplement.Schema(), internalPortability.Schema()} {
+	for _, schema := range []string{workspace.Schema(), recipe.Schema(), planning.Schema(), nutrition.Schema(), catalog.Schema(), internalProfile.Schema(), shopping.Schema(), supplement.Schema(), internalPortability.Schema()} {
 		if _, err := db.Exec(schema); err != nil {
 			t.Fatal(err)
 		}

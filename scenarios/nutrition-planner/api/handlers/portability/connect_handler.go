@@ -4,12 +4,19 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/schedule"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/portability"
+	"nutrition-planner/internal/catalog"
+	"nutrition-planner/internal/decimalx"
 	internalNutrition "nutrition-planner/internal/nutrition"
 	internalPlanning "nutrition-planner/internal/planning"
 	"nutrition-planner/internal/portability"
@@ -31,6 +38,8 @@ type connectHandler struct {
 	intakes     internalNutrition.IntakeRepository
 	supplements internalSupplement.Repository
 	restorer    internalPortability.Restorer
+	coverage    *internalNutrition.CoverageService
+	historyDB   database.SQLTxExecutor
 	logger      *log.Logger
 }
 
@@ -87,9 +96,16 @@ func (h *connectHandler) ExportGroceriesCSV(ctx context.Context, req *connect.Re
 		return nil, connect.NewError(connect.CodeAborted, errors.New("plan revision is stale"))
 	}
 	var draft internalPlanning.Draft
-	if err := json.Unmarshal([]byte(raw), &draft); err != nil {
+	if raw != "" {
+		if err := json.Unmarshal([]byte(raw), &draft); err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+	}
+	demand, err := internalPlanning.FreshCookingDemand(draft.Occurrences)
+	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	draft.Occurrences = demand
 	recipes, err := internalShopping.LoadSelectedRecipes(ctx, h.recipes, req.Msg.WorkspaceId, draft)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -99,9 +115,15 @@ func (h *connectHandler) ExportGroceriesCSV(ctx context.Context, req *connect.Re
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	lines := internalShopping.Derive(draft, recipes, checked)
+	manual, err := h.shopping.ManualList(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	lines = append(lines, manual.Active...)
+	manual.Aisles.Sort(lines)
 	rows := make([]internalPortability.GroceryRow, 0, len(lines))
 	for _, line := range lines {
-		rows = append(rows, internalPortability.GroceryRow{Key: line.Key, Label: line.Label, Need: line.Need, Stock: line.Stock, Missing: line.Missing, PackageCount: line.PackageCount, Price: line.Price, Checked: line.Checked})
+		rows = append(rows, internalPortability.GroceryRow{Key: line.Key, Label: line.Label, Need: line.Need, Stock: line.Stock, Missing: line.Missing, PackageCount: line.PackageCount, Price: line.Price, Checked: checked[line.Key]})
 	}
 	content, err := internalPortability.GroceriesCSV(rows)
 	if err != nil {
@@ -200,7 +222,15 @@ func (h *connectHandler) ExportWorkspace(ctx context.Context, req *connect.Reque
 			}
 		}
 	}
-	if h.shopping != nil {
+	var stock *internalPortability.StockSnapshot
+	var cooking *internalPortability.CookingSnapshot
+	if h.historyDB != nil {
+		native, historyErr := internalPortability.ReadWorkspaceHistory(ctx, h.historyDB, schedule.System(), owned.ID)
+		if historyErr != nil {
+			return nil, connect.NewError(connect.CodeInternal, historyErr)
+		}
+		shoppingState, stock, cooking = native.Shopping, native.Stock, native.Cooking
+	} else if h.shopping != nil {
 		portableShopping, ok := h.shopping.(internalShopping.PortableRepository)
 		if !ok {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("shopping portability is not configured"))
@@ -222,7 +252,21 @@ func (h *connectHandler) ExportWorkspace(ctx context.Context, req *connect.Reque
 			}
 		}
 	}
-	content, err := internalPortability.Workspace(internalPortability.WorkspaceSnapshot{ID: owned.ID, Name: owned.Name, Revision: owned.Revision, Recipes: items, RecipeHistory: history, PlanRevision: planRevision, PlanJSON: planJSON, Shopping: shoppingState, NutritionTargets: targets, Profile: portableProfile, IntakeEvents: intakeEvents, SupplementSchedules: supplementSchedules})
+	var catalogRevisions []catalog.Revision
+	var mealIntakes []internalNutrition.MealIntake
+	if h.coverage != nil {
+		revisions, listErr := h.coverage.Catalog.List(ctx, owned.ID)
+		if listErr != nil {
+			return nil, connect.NewError(connect.CodeInternal, listErr)
+		}
+		logged, listErr := h.coverage.MealIntakes.List(ctx, owned.ID, "0001-01-01", "9999-12-31")
+		if listErr != nil {
+			return nil, connect.NewError(connect.CodeInternal, listErr)
+		}
+		catalogRevisions = append([]catalog.Revision{}, revisions...)
+		mealIntakes = append([]internalNutrition.MealIntake{}, logged...)
+	}
+	content, err := internalPortability.Workspace(internalPortability.WorkspaceSnapshot{ID: owned.ID, Name: owned.Name, Revision: owned.Revision, Recipes: items, RecipeHistory: history, PlanRevision: planRevision, PlanJSON: planJSON, Shopping: shoppingState, NutritionTargets: targets, Profile: portableProfile, IntakeEvents: intakeEvents, SupplementSchedules: supplementSchedules, CatalogRevisions: catalogRevisions, MealIntakes: mealIntakes, Stock: stock, Cooking: cooking})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -345,7 +389,7 @@ func (h *connectHandler) PreviewRecipesImport(ctx context.Context, req *connect.
 	if _, err := h.workspaces.Get(ctx, req.Msg.WorkspaceId, ownerSubject); err != nil {
 		return nil, workspaceError(err)
 	}
-	envelope, err := internalPortability.ImportRecipes([]byte(req.Msg.ContentJson))
+	envelope, legacy, err := recipeImportFile(req.Msg.ContentJson, req.Msg.LegacyPrototype)
 	if err != nil {
 		return connect.NewResponse(&v1.PreviewRecipesImportResponse{Valid: false, Errors: []string{err.Error()}}), nil
 	}
@@ -353,7 +397,30 @@ func (h *connectHandler) PreviewRecipesImport(ctx context.Context, req *connect.
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(&v1.PreviewRecipesImportResponse{Valid: len(preview.Errors) == 0, Format: envelope.Format, SchemaVersion: int32(envelope.SchemaVersion), RecipeCount: int32(preview.RecipeCount), DuplicateCount: int32(preview.DuplicateCount), ConflictCount: int32(preview.ConflictCount), Errors: preview.Errors}), nil
+	result := &v1.PreviewRecipesImportResponse{Valid: len(preview.Errors) == 0, Format: envelope.Format, SchemaVersion: int32(envelope.SchemaVersion), RecipeCount: int32(preview.RecipeCount), DuplicateCount: int32(preview.DuplicateCount), ConflictCount: int32(preview.ConflictCount), Errors: preview.Errors}
+	if legacy != nil {
+		review := &v1.LegacyPrototypeReview{
+			Fingerprint: legacy.Fingerprint,
+			Warnings:    legacy.Warnings,
+			Recipes:     make([]*v1.LegacyRecipeAssertions, 0, len(legacy.Assertions)),
+		}
+		for _, item := range legacy.Assertions {
+			review.Recipes = append(review.Recipes, &v1.LegacyRecipeAssertions{
+				Id: item.ID, Name: item.Name, Reviewed: item.Reviewed, Sample: item.Sample,
+				Servings: item.Servings, CaloriesPerServing: item.Calories, ProteinPerServing: item.Protein,
+				CostPerServing: item.Cost, EffortMinutes: item.Minutes,
+			})
+		}
+		if legacy.Template != nil {
+			content, err := json.MarshalIndent(legacy.Template, "", "  ")
+			if err != nil {
+				return nil, connect.NewError(connect.CodeInternal, err)
+			}
+			review.WeekTemplateJson = string(content)
+		}
+		result.Format, result.SchemaVersion, result.LegacyReview = internalPortability.LegacyFormat, 1, review
+	}
+	return connect.NewResponse(result), nil
 }
 
 func (h *connectHandler) ApplyRecipesImport(ctx context.Context, req *connect.Request[v1.ApplyRecipesImportRequest]) (*connect.Response[v1.ApplyRecipesImportResponse], error) {
@@ -367,9 +434,20 @@ func (h *connectHandler) ApplyRecipesImport(ctx context.Context, req *connect.Re
 	if _, err := h.workspaces.Get(ctx, req.Msg.WorkspaceId, ownerSubject); err != nil {
 		return nil, workspaceError(err)
 	}
-	envelope, err := internalPortability.ImportRecipes([]byte(req.Msg.ContentJson))
+	envelope, legacy, err := recipeImportFile(req.Msg.ContentJson, req.Msg.LegacyPrototype)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	if legacy != nil {
+		if req.Msg.LegacyReviewFingerprint != legacy.Fingerprint {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("review the legacy file before applying it"))
+		}
+		if len(legacy.Recipes) == 0 {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("this legacy workspace has no recipes to add"))
+		}
+		if req.Msg.ConflictPolicy != "" && req.Msg.ConflictPolicy != "copy_incoming" && req.Msg.ConflictPolicy != "keep_existing" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("legacy drafts can be copied or skipped"))
+		}
 	}
 	result, err := h.restorer.ApplyRecipes(ctx, req.Msg.WorkspaceId, req.Msg.ExpectedWorkspaceRevision, req.Msg.IdempotencyKey, req.Msg.ConflictPolicy, envelope)
 	if err != nil {
@@ -382,6 +460,19 @@ func (h *connectHandler) ApplyRecipesImport(ctx context.Context, req *connect.Re
 	return connect.NewResponse(&v1.ApplyRecipesImportResponse{WorkspaceRevision: result.WorkspaceRevision, RecipesApplied: int32(result.RecipesApplied), RecipesSkipped: int32(result.RecipesSkipped), RemappedIds: result.RemappedIDs}), nil
 }
 
+func recipeImportFile(content string, legacyMode bool) (internalPortability.Export, *internalPortability.LegacyImport, error) {
+	if !legacyMode {
+		envelope, err := internalPortability.ImportRecipes([]byte(content))
+		return envelope, nil, err
+	}
+	legacy, err := internalPortability.ImportLegacy([]byte(content))
+	if err != nil {
+		return internalPortability.Export{}, nil, err
+	}
+	envelope, err := internalPortability.ImportRecipesMust(legacy.RecipeEnvelope())
+	return envelope, &legacy, err
+}
+
 func (h *connectHandler) ExportRecipePDF(ctx context.Context, req *connect.Request[v1.ExportRecipePDFRequest]) (*connect.Response[v1.ExportPDFResponse], error) {
 	ownerSubject := internalWorkspace.LocalOwnerSubject
 	if req.Msg.WorkspaceId == "" || req.Msg.RecipeId == "" {
@@ -390,15 +481,52 @@ func (h *connectHandler) ExportRecipePDF(ctx context.Context, req *connect.Reque
 	if _, err := h.workspaces.Get(ctx, req.Msg.WorkspaceId, ownerSubject); err != nil {
 		return nil, workspaceError(err)
 	}
-	item, err := h.recipes.Get(ctx, req.Msg.WorkspaceId, req.Msg.RecipeId)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeNotFound, err)
+	if req.Msg.RecipeRevision < 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("recipe_revision must be positive when provided"))
 	}
-	content, err := internalPortability.RecipePDFWithPageSize(item, req.Msg.PageSize)
+	var item internalRecipe.Recipe
+	var err error
+	if req.Msg.RecipeRevision > 0 {
+		item, err = h.recipes.GetRevision(ctx, req.Msg.RecipeId, req.Msg.WorkspaceId, req.Msg.RecipeRevision)
+	} else {
+		item, err = h.recipes.Get(ctx, req.Msg.RecipeId, req.Msg.WorkspaceId)
+	}
 	if err != nil {
+		var missing internalRecipe.ErrNotFound
+		var forbidden internalRecipe.ErrForbidden
+		switch {
+		case errors.As(err, &missing):
+			return nil, connect.NewError(connect.CodeNotFound, err)
+		case errors.As(err, &forbidden):
+			return nil, connect.NewError(connect.CodePermissionDenied, err)
+		default:
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+	}
+	options := internalPortability.RecipePDFOptions{PageSize: req.Msg.PageSize, MethodID: req.Msg.MethodId, DisplayYield: req.Msg.DisplayYield}
+	if h.coverage != nil {
+		selectedYield := strings.TrimSpace(options.DisplayYield)
+		if selectedYield == "" {
+			selectedYield = item.CanonicalYield
+		}
+		if quantity, err := decimalx.Parse(selectedYield); err == nil && !quantity.IsUnknown() {
+			if coverage, err := h.coverage.RecipeCoverage(ctx, req.Msg.WorkspaceId, item.ID, item.Revision, quantity); err == nil {
+				options.Nutrition = &coverage
+			} else {
+				h.logger.Printf("recipe PDF nutrition evidence: %v", err)
+			}
+		}
+	}
+	content, err := internalPortability.RecipePDFWithOptions(item, options)
+	if err != nil {
+		var invalid internalPortability.InvalidRecipePDFOptions
+		if errors.As(err, &invalid) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(&v1.ExportPDFResponse{Filename: "recipe-" + item.ID + ".pdf", Content: content}), nil
+	filename := fmt.Sprintf("recipe-%s-r%d.pdf", item.ID, item.Revision)
+	return connect.NewResponse(&v1.ExportPDFResponse{Filename: filename, Content: content, Revision: item.Revision}), nil
 }
 
 func (h *connectHandler) ExportWeeklyPDF(ctx context.Context, req *connect.Request[v1.ExportWeeklyPDFRequest]) (*connect.Response[v1.ExportPDFResponse], error) {
@@ -409,6 +537,16 @@ func (h *connectHandler) ExportWeeklyPDF(ctx context.Context, req *connect.Reque
 	if _, err := h.workspaces.Get(ctx, req.Msg.WorkspaceId, ownerSubject); err != nil {
 		return nil, workspaceError(err)
 	}
+	fromDate, toDate := req.Msg.FromDate, req.Msg.ToDate
+	scope := "All saved plan dates"
+	if fromDate != "" || toDate != "" {
+		from, fromErr := time.Parse(time.DateOnly, fromDate)
+		to, toErr := time.Parse(time.DateOnly, toDate)
+		if fromErr != nil || toErr != nil || from.Year() < 1 || to.Before(from) || to.Sub(from) > 6*24*time.Hour {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("the PDF date scope requires valid ordered dates spanning up to seven days"))
+		}
+		scope = fmt.Sprintf("%s through %s", fromDate, toDate)
+	}
 	revision, raw, err := h.plans.Get(ctx, req.Msg.WorkspaceId)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -416,11 +554,25 @@ func (h *connectHandler) ExportWeeklyPDF(ctx context.Context, req *connect.Reque
 	if req.Msg.ExpectedRevision >= 0 && req.Msg.ExpectedRevision != revision {
 		return nil, connect.NewError(connect.CodeAborted, errors.New("plan revision is stale"))
 	}
+	if raw == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("save a plan before exporting the weekly PDF"))
+	}
 	var draft internalPlanning.Draft
 	if err := json.Unmarshal([]byte(raw), &draft); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	items, err := internalShopping.LoadSelectedRecipes(ctx, h.recipes, req.Msg.WorkspaceId, draft)
+	groceryDraft := draft
+	groceryDraft.Occurrences, err = internalPlanning.FreshCookingDemand(draft.Occurrences)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	if fromDate != "" {
+		outsideScope := func(date string) bool { return date < fromDate || date > toDate }
+		draft.Occurrences = slices.DeleteFunc(draft.Occurrences, func(meal internalPlanning.Occurrence) bool { return outsideScope(meal.Date) })
+		draft.Unresolved = slices.DeleteFunc(draft.Unresolved, func(item internalPlanning.Unresolved) bool { return outsideScope(item.Date) })
+		groceryDraft.Occurrences = slices.DeleteFunc(groceryDraft.Occurrences, func(meal internalPlanning.Occurrence) bool { return outsideScope(meal.Date) })
+	}
+	items, err := internalShopping.LoadSelectedRecipes(ctx, h.recipes, req.Msg.WorkspaceId, groceryDraft)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -428,7 +580,7 @@ func (h *connectHandler) ExportWeeklyPDF(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	content, err := internalPortability.WeeklyPDFWithPageSize(draft, internalShopping.Derive(draft, items, checked), req.Msg.PageSize)
+	content, err := internalPortability.WeeklyPDFWithScope(draft, internalShopping.Derive(groceryDraft, items, checked), req.Msg.PageSize, scope)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}

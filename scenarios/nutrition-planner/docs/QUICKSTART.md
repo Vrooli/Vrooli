@@ -51,30 +51,58 @@ Or check the URL directly:
 vrooli scenario port nutrition-planner UI_PORT
 ```
 
-> **Known issue (2026-09-22):** the UI opens, but every page currently shows an
-> error because the local runtime has no authentication profile and every
-> workspace request is rejected as unauthenticated (blocker B1). See
-> [`guides/troubleshooting.md`](guides/troubleshooting.md) → "Every page shows
-> an error". Until that is fixed, only `/health` and the app shell render.
-
-When the app works, the index route is **Today** in the Nooch redesign; the
-five destinations are Today, Week, Meals, Groceries, and Kitchen, with Settings
+The index route opens **Today** without sign-in. The five destinations are Today, Week, Meals, Groceries, and Kitchen, with Settings
 in the header (see [`concepts/EXPERIENCE.md`](concepts/EXPERIENCE.md)).
 
-## 4 — Talk to the API
+## 4 — Try the demo week
 
-Through the scenario CLI (preferred — uses the resolved port and token
-automatically):
+Run `make demo`, then choose **Nooch demo** under **Settings → Active workspace**. On a running instance, `/?workspace=nooch-demo` opens the demo directly.
+The demo includes six starter meals and a saved seven-day plan. It starts with
+example stock, one logged breakfast, illustrative nutrition targets, and three
+meals linked to earlier batches. Running the command again preserves edits.
+
+1. Open **Today** and expand **Your whole day** to compare Planned, Recorded,
+   and Expected nutrition. Select another meal to inspect its actions.
+2. Open **Week → Time & cost** to see the estimated hands-on and elapsed
+   workload. Open a batch source to see its recipe and later uses.
+3. Open **Groceries** to compare needs against Kitchen stock. **Shop** is for
+   marking items picked up. Review actual quantities before confirming a
+   purchase.
+4. Open a pinned recipe and switch between **Reading** and **Recipe map**.
+   Start cooking, complete a step, then reload to verify that progress is
+   retained.
+5. Confirm measured yield to put a batch in Kitchen. Open a later linked
+   meal to serve its planned portion. **Undo portion** returns it to the batch.
+6. In **Week → Meals**, preview a dinner swap and inspect the nutrition,
+   shopping, and prep changes. Use **Keep plan** to leave the saved week as it is.
+7. Print the current shopping list or planned week from its own page. Both
+   support A4 and US Letter. Use **Settings → Open backup and restore** for native JSON
+   backups and restore review.
+
+To bring in an earlier prototype export, open the same Transfer page and choose
+**Import from the earlier prototype**. Review the saved recipe values before
+adding drafts. Prototype workspace files also offer an undated week template
+download with the original completion marks and grocery checks for reference.
+Reopen that template on Transfer or continue from the import. Choose a start
+date and a meal slot, then review which choices fit your current rules and can
+be added to days without a saved plan.
+
+For a personal baseline, time the same menu and quantities from the same
+starting information through a usable grocery list. Planning minutes saved
+equal manual minutes minus Nooch minutes. Record setup separately. The
+Time & cost comparison estimates active minutes for the same portions cooked
+separately versus batch cooking and reheating, and lists work whose duration
+could not be estimated.
+
+## 5 — Talk to the API
+
+The scenario CLI resolves the API port automatically.
 
 ```bash
 nutrition-planner status
 nutrition-planner workspace list
 nutrition-planner recipe list --workspace-id "<workspace-id>"
 ```
-
-The CLI currently exposes only `status`, `workspace list`, `recipe list`, and
-`recipe create`; the workspace and recipe commands fail with an
-unauthenticated error until blocker B1 is fixed.
 
 Or directly via HTTP:
 
@@ -84,7 +112,7 @@ curl -s "http://localhost:${API_PORT}/health"
 # Proto-typed calls hit /vrooli.nutrition_planner.v1.<domain>.<Service>/<Method>
 ```
 
-## 5 — Run the tests
+## 6 — Run the tests
 
 Run the full suite for scaffold validation or when your change warrants it.
 For a focused change, select the relevant phases with
@@ -117,18 +145,16 @@ If anything misbehaves on first boot, check
 [`guides/troubleshooting.md`](guides/troubleshooting.md). The most
 common first-time issues are:
 
-- Every request rejected as unauthenticated — the missing authentication
-  profile (blocker B1); see the troubleshooting guide
+- A sign-in or access error on the registered hostname — verify the host is forwarding to the Nooch UI port.
 - A previous scenario instance still holding ports — `make restart`
 - Stale build artifacts after editing source — `make setup` rebuilds
 - Missing `vrooli` CLI — run workspace-root `make setup`
 
 ## Next steps
 
-- Read [the accepted specification](reference/product-specification.md),
-  [GOAL](internal/goal/GOAL.md), [QUEUE](internal/goal/QUEUE.md) and the admitted
-  [epoch](internal/goal/epochs/) before delivery work. [ACCEPTANCE](internal/goal/ACCEPTANCE.md)
-  owns closure obligations. Historical redesign files preserve earlier evidence.
+- Read the [product specification](reference/product-specification.md)
+  and [selected visual references](reference/selected-2026-10-03/VISUAL-ACCEPTANCE.md)
+  before delivery work.
 - Read [`START-HERE.md`](START-HERE.md) for the template initialization gates.
 - Read [`concepts/ARCHITECTURE.md`](concepts/ARCHITECTURE.md) for the
   mental model: three surfaces, proto bridge, layered API, where to

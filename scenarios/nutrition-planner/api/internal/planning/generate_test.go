@@ -80,3 +80,19 @@ func TestGenerateLeavesOpenAndSocialSlotsUserControlled(t *testing.T) {
 		t.Fatalf("open slots should not be unresolved: %#v", draft.Unresolved)
 	}
 }
+
+func TestGenerateExplainsSlotMismatchWithoutChangingAnExplicitLock(t *testing.T) {
+	draft := Generate(GenerateInput{
+		Slots: []Slot{
+			{Date: "2026-09-21", SlotName: "dinner"},
+			{Date: "2026-09-22", SlotName: "dinner", Locked: true, RecipeID: "oats"},
+		},
+		Candidates: []Candidate{{ID: "oats", Name: "Cinnamon pear oats", Eligible: true, MealSlots: []string{"breakfast"}}},
+	})
+	if len(draft.Unresolved) != 1 || draft.Unresolved[0].Code != "no_meal_slot_match" || draft.Unresolved[0].Date != "2026-09-21" {
+		t.Fatalf("unexpected dinner fit outcome: %#v", draft.Unresolved)
+	}
+	if len(draft.Occurrences) != 1 || !draft.Occurrences[0].Locked || draft.Occurrences[0].RecipeID != "oats" {
+		t.Fatalf("explicit lock changed: %#v", draft.Occurrences)
+	}
+}

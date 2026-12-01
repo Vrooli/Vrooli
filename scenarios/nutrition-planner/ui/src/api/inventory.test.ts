@@ -8,7 +8,7 @@ const prepareBatch = vi.hoisted(() => vi.fn());
 const consumeBatchPortion = vi.hoisted(() => vi.fn());
 const undoBatchPortion = vi.hoisted(() => vi.fn());
 vi.mock("@connectrpc/connect", () => ({ createClient: () => ({ listEvents, listBatches, correctBatchYield, recordEvent, prepareBatch, consumeBatchPortion, undoBatchPortion }) }));
-vi.mock("./client", () => ({ transport: {} }));
+vi.mock("./client", () => ({ transport: {}, freshTransport: {} }));
 
 import { listInventoryEvents, listInventoryBatches, correctInventoryBatchYield, recordInventoryEvent, prepareInventoryBatch, consumeInventoryBatchPortion, undoInventoryBatchPortion } from "./inventory";
 

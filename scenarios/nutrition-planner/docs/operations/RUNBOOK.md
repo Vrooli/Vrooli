@@ -5,7 +5,7 @@ recovering, and maintaining the scenario.
 
 The working product name is **Nooch** (formerly Daily; decision D-042). Scenario id is `nutrition-planner`.
 All state lives in one local SQLite database plus the build artifacts; the
-database is **user-owned, private, and non-regenerable**.
+database is **user-owned and non-regenerable**.
 
 
 Use this document to answer:
@@ -44,17 +44,15 @@ Health endpoints: API `/health` and UI `/health`, as declared in
 treated as the authorization boundary. Today the CLI exposes only `status`,
 `workspace list`, `recipe list`, and `recipe create`.
 
-**Healthy is not usable (2026-09-22).** `/health` reports healthy while every
-workspace RPC returns `401 unauthenticated`, because `.vrooli/service.json`
-declares no authentication profile (blocker B1). Check a real call —
-`nutrition-planner workspace list` — not only the health endpoint.
+Use `nutrition-planner workspace list` to verify the running API reads the
+existing workspace. A health check only proves process and database availability.
 
 ## Common Incidents
 
 | Symptom | Checks | Fix | Escalation |
 |---|---|---|---|
 | Scenario does not start | `make status`, `make logs` | `make restart`, then inspect lifecycle logs | Record recurring failures in [`../internal/PROBLEMS.md`](../internal/PROBLEMS.md). |
-| Every page shows an error; the CLI reports an "unauthenticated — verified actor required" error | `nutrition-planner workspace list`; whether `.vrooli/service.json` has an `authentication` block; whether the API process received authentication configuration | Declare the platform authentication profile (`hybrid`, default mode `personal_local`) per repository `docs/concepts/IDENTITY-AND-AUTHENTICATION.md`, then `make restart`. Never add a handler bypass. | Known blocker B1 (D-032); tracked in `docs/internal/REDESIGN_PLAN.md` §3.2. |
+| A sign-in prompt or access error appears | Compare local and registered-hostname workspace reads | Confirm the hostname routes to the current Nooch UI build and check Nooch-specific edge policy | See [deployment access](DEPLOYMENT.md). |
 | Settings data health shows a parse error | Browser network panel: the request goes to `/diagnostics` and returns HTML | Known defect B6: the client must call `/api/v1/diagnostics` | Fix in `ui/src/api/diagnostics.ts`; do not treat it as a server fault. |
 | A meal image is missing or looks wrong | Asset manifest entry (approval, appearance, recipe revision compatibility); the safe fallback diagnostic in the logs | Expected fallback to editorial or minimal is not an incident. For a wrong or rejected curated asset, regenerate it through the asset procedure below; never hot-swap an unreviewed image. | Record the asset id and reason in `docs/internal/REDESIGN_LEDGER.md`. |
 | API or database unavailable | `/health` payload, SQLite file exists and is writable, API logs | `make setup`; verify the storage path resolves for this scenario id, then `make restart`. If the file is corrupt, go to Backup / Restore. | A lost or unreadable database is data loss, not an incident to retry. Preserve a quarantine copy before any restore. |

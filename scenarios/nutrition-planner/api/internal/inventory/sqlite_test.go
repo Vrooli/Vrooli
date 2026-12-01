@@ -3,12 +3,61 @@ package inventory
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"testing"
 	"time"
 
 	_ "modernc.org/sqlite"
 	"nutrition-planner/internal/decimalx"
 )
+
+func TestStockDraftConfirmationKeepsCurrentEvidenceAndRetriesOnce(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	if _, err := db.Exec(Schema()); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewSQLiteRepository(db)
+	reviewed := repo.(StockDraftRepository)
+	now := time.Date(2026, 10, 10, 0, 0, 0, 0, time.UTC)
+	original := Event{ID: "a1", LotID: "rice-lot", ItemID: "rice", Kind: Assertion, Amount: decimalx.KnownInt(2), AmountMode: AmountExact, Unit: "g", CreatedAt: now}
+	if err := repo.Append(ctx, "w1", original); err != nil {
+		t.Fatal(err)
+	}
+	newer := original
+	newer.ID = "a2"
+	newer.Amount = decimalx.KnownInt(7)
+	newer.CreatedAt = now.Add(time.Nanosecond)
+	if err := repo.Append(ctx, "w1", newer); err != nil {
+		t.Fatal(err)
+	}
+	draft := original
+	draft.ID = "draft"
+	draft.Amount = decimalx.KnownInt(4)
+	draft.CreatedAt = now.Add(time.Second)
+	if err := reviewed.AppendStockDraft(ctx, "w1", draft, StockDraftBase{LatestEventID: original.ID}); !errors.Is(err, ErrStockDraftStale) {
+		t.Fatalf("changed lot allowed a stale draft: %v", err)
+	}
+	newLot := draft
+	newLot.ID, newLot.LotID = "additional-assertion", "additional-lot"
+	if err := reviewed.AppendStockDraft(ctx, "w1", newLot, StockDraftBase{MatchingEventIDs: []string{original.ID}}); !errors.Is(err, ErrStockDraftStale) {
+		t.Fatalf("changed ingredient allowed a stale new lot: %v", err)
+	}
+	for range 2 {
+		if err := reviewed.AppendStockDraft(ctx, "w1", draft, StockDraftBase{LatestEventID: newer.ID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	events, err := repo.List(ctx, "w1")
+	if err != nil || len(events) != 3 || events[2].ID != draft.ID || events[2].Amount.String() != "4" {
+		t.Fatalf("stock draft must add one event: events=%+v err=%v", events, err)
+	}
+}
 
 func TestSQLiteInventoryEventsAreWorkspaceScopedAndIdempotent(t *testing.T) {
 	db, err := sql.Open("sqlite", ":memory:")
@@ -300,5 +349,75 @@ func TestSQLiteInventoryEvidenceColumnsUpgradeLegacyEvents(t *testing.T) {
 	}
 	if items[1].ID != "legacy-safe" || items[1].Storage != "pantry" || items[1].BestBeforeDate != "2026-10-11" || !items[1].UseSoon || items[1].LotID != "lot-rice" {
 		t.Fatalf("new evidence after migration=%#v", items[1])
+	}
+}
+
+func TestPreparationRollsBackAllRawEventsWhenOneRequirementFails(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	if _, err := db.Exec(Schema()); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	repo := NewSQLiteRepository(db)
+	batches := repo.(BatchRepository)
+	raw := []Event{
+		{ItemID: "rice", Amount: decimalx.KnownInt(200), Unit: "g"},
+		{ItemID: "beans", Amount: decimalx.KnownInt(100)},
+	}
+	if _, err := batches.PrepareBatch(ctx, "w1", "prep", "batch", "meal", 1, decimalx.KnownInt(4), "serving", raw); err == nil {
+		t.Fatal("accepted an ingredient without a unit")
+	}
+	events, err := repo.List(ctx, "w1")
+	if err != nil || len(events) != 0 {
+		t.Fatalf("preparation failed but left raw-stock events: %+v, %v", events, err)
+	}
+	raw[1].Unit = "g"
+	for range 2 {
+		if _, err := batches.PrepareBatch(ctx, "w1", "prep", "batch", "meal", 1, decimalx.KnownInt(4), "serving", raw); err != nil {
+			t.Fatal(err)
+		}
+	}
+	events, err = repo.List(ctx, "w1")
+	if err != nil || len(events) != 2 {
+		t.Fatalf("one successful preparation should consume two ingredients exactly once: %+v, %v", events, err)
+	}
+}
+
+func TestConcurrentPortionRetryAppliesStockOnce(t *testing.T) {
+	db, err := sql.Open("sqlite", "file:"+t.TempDir()+"/stock.db?_pragma=busy_timeout(3000)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(Schema()); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	repo := NewSQLiteRepository(db)
+	batches := repo.(BatchRepository)
+	if _, err := batches.PrepareBatch(ctx, "w", "cook", "batch", "recipe", 1, decimalx.KnownInt(3), "serving", nil); err != nil {
+		t.Fatal(err)
+	}
+	errors := make(chan error, 4)
+	for range 4 {
+		go func() {
+			_, err := batches.ConsumeBatchPortion(ctx, "w", "planned-portion", "batch", decimalx.KnownInt(1), "serving", "recipe", false)
+			errors <- err
+		}()
+	}
+	for range 4 {
+		if err := <-errors; err != nil {
+			t.Fatal(err)
+		}
+	}
+	saved, err := batches.ListBatches(ctx, "w")
+	events, eventsErr := repo.List(ctx, "w")
+	if err != nil || eventsErr != nil || len(saved) != 1 || saved[0].Available.String() != "2" || len(events) != 1 {
+		t.Fatalf("retried portion applied more than once: batches=%+v events=%+v errors=%v %v", saved, events, err, eventsErr)
 	}
 }

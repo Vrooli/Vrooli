@@ -23,9 +23,10 @@ type (
 	}
 )
 type NutritionResult struct {
-	SourceID, SourceVersion, ObservedAt string
-	Values                              map[string]string
-	Evidence                            []string
+	SourceID, SourceVersion, ObservedAt    string
+	Name, ProductName, DataType, BasisUnit string
+	Values                                 map[string]string
+	Evidence                               []string
 }
 type (
 	PriceQuery  struct{ ItemID, Retailer, Currency string }

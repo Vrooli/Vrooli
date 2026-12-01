@@ -52,6 +52,10 @@ func ToConnectError(err error) error {
 	if errors.As(err, &proposalApplied) {
 		return connect.NewError(connect.CodeAlreadyExists, err)
 	}
+	var ownerRequired ErrEventOwnerRequired
+	if errors.As(err, &ownerRequired) {
+		return connect.NewError(connect.CodeUnauthenticated, err)
+	}
 	var eventMissing ErrEventNotFound
 	if errors.As(err, &eventMissing) {
 		return connect.NewError(connect.CodeNotFound, err)

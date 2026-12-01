@@ -1,0 +1,59 @@
+.groceries-recorded {
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+.groceries-recorded > summary {
+  min-height: 44px;
+  padding: 12px 16px;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.groceries-recorded time {
+  margin-inline-start: 8px;
+  color: var(--color-muted-foreground);
+  font-size: 0.82rem;
+  font-weight: 400;
+}
+
+.groceries-recorded-body {
+  display: grid;
+  gap: 12px;
+  padding: 0 16px 16px;
+  overflow-wrap: anywhere;
+}
+
+.groceries-recorded-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.groceries-recorded-lines li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.groceries-recorded-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.groceries-recorded-editor {
+  display: grid;
+  min-inline-size: 0;
+  gap: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.groceries-recorded-editor legend {
+  padding-inline-end: 8px;
+  font-weight: 650;
+}

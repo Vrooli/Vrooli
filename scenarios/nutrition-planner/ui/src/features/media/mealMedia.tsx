@@ -1,62 +1,80 @@
-import { useEffect, useState } from "react";
+import { useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { getProxyInfo } from "@vrooli/api-base";
+import { ArtworkAppearance, ArtworkKind } from "@vrooli/proto-types/nutrition-planner/v1/artwork/artwork_pb";
 import { Leaf } from "lucide-react";
-
-export type MealMediaRecord = {
-  id: string;
-  src: string;
-  contentHash: string;
-  source: { kind: "licensed" | "owned"; reference: string; rights: string };
-  approval: { status: "approved"; reviewer: string; reviewedAt: string };
-  compatibility: { recipeId: string; recipeRevision: number; appearance: "light" | "evening" | "any" };
-  crop: { focalPoint: { x: number; y: number }; bounds: { x: number; y: number; width: number; height: number } };
-};
-
-// The admitted inventory is intentionally empty until owner-approved media is supplied.
-export const mealMediaInventory: readonly MealMediaRecord[] = [];
-
-function complete(record: MealMediaRecord, recipeId: string, recipeRevision: number, appearance: "light" | "evening") {
-  const source = record?.source;
-  const approval = record?.approval;
-  const compatibility = record?.compatibility;
-  const crop = record?.crop;
-  if (!source || !approval || !compatibility || !crop || !crop.focalPoint || !crop.bounds) return false;
-  const cropValues = [crop.focalPoint.x, crop.focalPoint.y, crop.bounds.x, crop.bounds.y, crop.bounds.width, crop.bounds.height];
-  return Boolean(
-    record.id?.trim() && /^sha256:[a-f0-9]{64}$/i.test(record.contentHash ?? "") &&
-    (source.kind === "licensed" || source.kind === "owned") && source.reference?.trim() && source.rights?.trim() &&
-    approval.reviewer?.trim() && Number.isFinite(Date.parse(approval.reviewedAt ?? "")) && approval.status === "approved" &&
-    compatibility.recipeId === recipeId && compatibility.recipeRevision === recipeRevision &&
-    (compatibility.appearance === appearance || compatibility.appearance === "any") &&
-    cropValues.every(Number.isFinite) &&
-    crop.focalPoint.x >= 0 && crop.focalPoint.x <= 1 && crop.focalPoint.y >= 0 && crop.focalPoint.y <= 1 &&
-    crop.bounds.x >= 0 && crop.bounds.y >= 0 && crop.bounds.width > 0 && crop.bounds.height > 0 &&
-    crop.bounds.x + crop.bounds.width <= 1 && crop.bounds.y + crop.bounds.height <= 1 &&
-    typeof record.src === "string" && record.src.startsWith("/assets/meal-media/") && !/[\\%]/.test(record.src) && !record.src.includes(".."),
-  );
-}
-
-export function selectMealMedia(records: readonly MealMediaRecord[], recipeId: string, recipeRevision: number, appearance: "light" | "evening") {
-  return records.filter((record) => complete(record, recipeId, recipeRevision, appearance)).slice().sort((a, b) => a.id.localeCompare(b.id))[0];
-}
+import { activeArtworkKey, artworkImageUrl, listActiveArtwork } from "../../api/artwork";
+import { useTheme } from "../../theme/ThemeProvider";
+import { strings } from "../../consts/strings";
+import { useTranslation } from "../../i18n";
+import { mealMediaInventory, selectMealMedia, type Appearance, type MealMediaRecord } from "./mealMediaInventory";
+import "./mealMedia.css";
 
 type MealMediaFrameProps = {
+  workspaceId?: string;
   recipeId?: string;
   recipeRevision?: number;
   label: string;
-  appearance?: "light" | "evening";
+  appearance?: Appearance;
   className: string;
   fallbackText: string;
-  detail?: string;
+  fallbackContent?: ReactNode;
+  decorative?: boolean;
+  showOnlyWhenAvailable?: boolean;
+  thumbnailOnly?: boolean;
+  priority?: boolean;
+  preferScene?: boolean;
   records?: readonly MealMediaRecord[];
 };
 
-export function MealMediaFrame({ recipeId, recipeRevision, label, appearance = "light", className, fallbackText, detail, records = mealMediaInventory }: MealMediaFrameProps) {
-  const record = recipeId && recipeRevision ? selectMealMedia(records, recipeId, recipeRevision, appearance) : undefined;
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [record?.id]);
-  const showImage = Boolean(record && !failed);
-  return <div className={`${className}${showImage ? " has-eligible-media" : ""}`} role="img" aria-label={showImage ? label : fallbackText}>
-    {showImage && record ? <img src={record.src} alt="" style={{ objectPosition: `${record.crop.focalPoint.x * 100}% ${record.crop.focalPoint.y * 100}%` }} onError={() => setFailed(true)} /> : <><Leaf aria-hidden="true" /><span>{fallbackText}</span></>}
-    {detail && <span className="meal-media-detail">{detail}</span>}
+export function MealMediaFrame({ workspaceId = "", recipeId, recipeRevision, label, appearance, className, fallbackText, fallbackContent, decorative, showOnlyWhenAvailable, thumbnailOnly, priority, preferScene, records = mealMediaInventory }: MealMediaFrameProps) {
+  const { resolved } = useTheme();
+  const { t } = useTranslation();
+  const activeAppearance = appearance ?? (resolved === "dark" ? "evening" : "light");
+  const [failedSources, setFailedSources] = useState<ReadonlySet<string>>(() => new Set());
+  const basePath = getProxyInfo()?.primary.path?.replace(/\/$/, "") ?? "";
+  const curatedFailed = (item: MealMediaRecord) => failedSources.has(`${basePath}${thumbnailOnly ? item.thumbnail?.src ?? item.src : item.src}`);
+  const approvedLocal = recipeId && recipeRevision ? selectMealMedia(records, recipeId, recipeRevision, activeAppearance, preferScene) : undefined;
+  const record = approvedLocal && recipeId && recipeRevision && curatedFailed(approvedLocal)
+    ? selectMealMedia(records.filter((item) => !curatedFailed(item)), recipeId, recipeRevision, activeAppearance, preferScene)
+    : approvedLocal;
+  const activeArtwork = useQuery({
+    queryKey: activeArtworkKey(workspaceId),
+    queryFn: () => listActiveArtwork(workspaceId),
+    enabled: Boolean(workspaceId && recipeId && recipeRevision),
+    staleTime: 30_000,
+    retry: false,
+  });
+  const artworkAppearance = activeAppearance === "evening" ? ArtworkAppearance.EVENING : ArtworkAppearance.LIGHT;
+  const compatible = activeArtwork.data?.filter((asset) => asset.target?.recipeId === recipeId &&
+    Number(asset.target?.recipeRevision) === recipeRevision && asset.target?.appearance === artworkAppearance &&
+    (asset.target.kind === ArtworkKind.MEAL || (preferScene && asset.target.kind === ArtworkKind.SCENE)));
+  const generated = compatible?.filter((asset) => !failedSources.has(artworkImageUrl(workspaceId, asset.id)));
+  const selected = (preferScene ? generated?.find((asset) => asset.target?.kind === ArtworkKind.SCENE) : undefined)
+    ?? generated?.find((asset) => asset.target?.kind === ArtworkKind.MEAL);
+  const curated = record && (thumbnailOnly ? record.thumbnail ?? record : record);
+  const curatedSource = curated && `${basePath}${curated.src}`;
+  const rendition = selected ?? curated;
+  const source = selected ? artworkImageUrl(workspaceId, selected.id) : curatedSource;
+  const showImage = rendition && source && !failedSources.has(source);
+  if (showOnlyWhenAvailable && !compatible?.length && !approvedLocal) return null;
+
+  const caption = selected || record?.source.generated ? t(strings.media.servingInspiration) : undefined;
+  const small = selected || thumbnailOnly ? undefined : record?.thumbnail;
+  const srcSet = small?.width && rendition?.width ? `${basePath}${small.src} ${small.width}w, ${source} ${rendition.width}w` : undefined;
+  return <div className={`meal-media-frame ${className}${showImage ? " has-eligible-media" : ""}`} role={decorative ? undefined : "img"} aria-hidden={decorative || undefined} aria-label={decorative ? undefined : showImage ? [label, caption].filter(Boolean).join(" · ") : fallbackText}>
+    {showImage ? <img
+      src={source}
+      srcSet={srcSet}
+      sizes={srcSet ? "(max-width: 767px) 100vw, 50vw" : undefined}
+      width={rendition.width}
+      height={rendition.height}
+      loading={priority ? "eager" : "lazy"}
+      decoding="async"
+      alt=""
+      style={selected || !record ? undefined : { objectPosition: `${record.crop.focalPoint.x * 100}% ${record.crop.focalPoint.y * 100}%` }}
+      onError={() => setFailedSources((previous) => new Set([...previous, source]))}
+    /> : fallbackContent ?? <><Leaf aria-hidden="true" />{!decorative && <span>{fallbackText}</span>}</>}
+    {showImage && caption && !decorative && <span className="meal-media-caption">{caption}</span>}
   </div>;
 }

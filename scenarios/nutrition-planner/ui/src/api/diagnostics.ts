@@ -12,7 +12,7 @@ export type DiagnosticsReport = {
   schemaVersion: number;
   databaseOk: boolean;
   providers: ProviderStatus[];
-  imageGeneration: { capability: "available" | "unavailable" | "unknown"; reason: string; permission: "off"; dispatchAllowed: false; quoteAvailable: false };
+  imageGeneration: { capability: "available" | "unavailable" | "unknown"; reason: string; permission: "off" | "local_only"; dispatchAllowed: boolean; quoteAvailable: boolean };
   findings: HealthFinding[];
 };
 

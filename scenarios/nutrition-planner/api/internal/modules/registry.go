@@ -21,16 +21,20 @@ import (
 	"database/sql"
 	"fmt"
 
+	artworkH "nutrition-planner/handlers/artwork"
 	cookingH "nutrition-planner/handlers/cooking"
 	costH "nutrition-planner/handlers/cost"
 	inventoryH "nutrition-planner/handlers/inventory"
+	artworkDomain "nutrition-planner/internal/artwork"
 	cookingDomain "nutrition-planner/internal/cooking"
 	inventoryDomain "nutrition-planner/internal/inventory"
 	"nutrition-planner/internal/module"
 	internalPlanning "nutrition-planner/internal/planning"
+	"nutrition-planner/internal/starter"
 	supplementDomain "nutrition-planner/internal/supplement"
 
 	capsH "nutrition-planner/handlers/capabilities"
+	captureH "nutrition-planner/handlers/capture"
 	catalogH "nutrition-planner/handlers/catalog"
 	diagnosticsH "nutrition-planner/handlers/diagnostics"
 	eligibilityH "nutrition-planner/handlers/eligibility"
@@ -51,6 +55,8 @@ import (
 	healthH "nutrition-planner/handlers/health"
 	localdb "nutrition-planner/internal/database"
 
+	artworkv1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/artwork"
+	capturev1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/capture"
 	catalogv1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/catalog"
 	cookingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/cooking"
 	costv1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/cost"
@@ -69,7 +75,7 @@ import (
 
 // NativeSchemaVersion is the version exposed by SQLite PRAGMA user_version.
 // Advance it only when the shared startup schema and data migrations succeed.
-const NativeSchemaVersion = 1
+const NativeSchemaVersion = 3
 
 // InitializeDatabase is the single native bootstrap path used by API startup
 // and populated-predecessor tests. The version receipt is committed only
@@ -83,6 +89,9 @@ func InitializeDatabase(ctx context.Context, db *sql.DB) error {
 	}
 	if err := apidb.ReconcileDeclaredColumns(ctx, db, AllSchemas()...); err != nil {
 		return fmt.Errorf("reconcile native schemas: %w", err)
+	}
+	if err := starter.ReconcileMealSlots(ctx, db); err != nil {
+		return fmt.Errorf("reconcile starter recipe slots: %w", err)
 	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -107,9 +116,11 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, healthH.Endpoints...)
 	out = append(out, capsH.Endpoints...)
 	out = append(out, diagnosticsH.Endpoints...)
+	out = append(out, artworkH.Endpoints...)
 	out = append(out, workspaceH.Endpoints...)
 	out = append(out, recipeH.Endpoints...)
 	out = append(out, catalogH.Endpoints...)
+	out = append(out, captureH.Endpoints...)
 	out = append(out, costH.Endpoints...)
 	out = append(out, cookingH.Endpoints...)
 	out = append(out, inventoryH.Endpoints...)
@@ -147,9 +158,11 @@ type ProtoFileEntry struct {
 // Connect-mounted domain module, in registration order.
 func AllProtoFiles() []ProtoFileEntry {
 	return []ProtoFileEntry{
+		{Module: "artwork", File: artworkv1.File_nutrition_planner_v1_artwork_artwork_proto},
 		{Module: "workspace", File: workspacev1.File_nutrition_planner_v1_workspace_workspace_proto},
 		{Module: "recipe", File: recipev1.File_nutrition_planner_v1_recipe_recipe_proto},
 		{Module: "catalog", File: catalogv1.File_nutrition_planner_v1_catalog_catalog_proto},
+		{Module: "capture", File: capturev1.File_nutrition_planner_v1_capture_capture_proto},
 		{Module: "cost", File: costv1.File_nutrition_planner_v1_cost_cost_proto},
 		{Module: "cooking", File: cookingv1.File_nutrition_planner_v1_cooking_cooking_proto},
 		{Module: "inventory", File: inventoryv1.File_nutrition_planner_v1_inventory_inventory_proto},
@@ -177,7 +190,9 @@ func AllSchemas() []apidb.SchemaProvider {
 		apidb.SchemaProviderFunc(healthH.Schema),
 		apidb.SchemaProviderFunc(workspaceH.Schema),
 		apidb.SchemaProviderFunc(recipeH.Schema),
+		apidb.SchemaProviderFunc(artworkDomain.Schema),
 		apidb.SchemaProviderFunc(catalogH.Schema),
+		apidb.SchemaProviderFunc(captureH.Schema),
 		apidb.SchemaProviderFunc(costH.Schema),
 		apidb.SchemaProviderFunc(cookingDomain.Schema),
 		apidb.SchemaProviderFunc(inventoryDomain.Schema),

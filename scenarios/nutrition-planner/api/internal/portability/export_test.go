@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -17,6 +18,38 @@ import (
 	"nutrition-planner/internal/shopping"
 	"nutrition-planner/internal/supplement"
 )
+
+func TestPortableIngredientLimitAppliesToEachRecipe(t *testing.T) {
+	items := make([]recipe.Recipe, 12)
+	for index := range items {
+		items[index] = recipe.Recipe{ID: fmt.Sprintf("meal-%d", index), Name: "Weeknight meal", Revision: 1}
+		for ingredient := range 8 {
+			items[index].Ingredients = append(items[index].Ingredients, recipe.Ingredient{ID: fmt.Sprintf("food-%d", ingredient), Name: "Ingredient"})
+		}
+	}
+	collection, err := Recipes(items)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ImportRecipes(collection); err != nil {
+		t.Fatalf("importing valid recipes with 96 total ingredient uses: %v", err)
+	}
+	backup, err := Workspace(WorkspaceSnapshot{ID: "kitchen", Revision: 1, Recipes: items})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ImportWorkspace(backup); err != nil {
+		t.Fatalf("restoring the same recipes from workspace backup: %v", err)
+	}
+	items[0].Ingredients = make([]recipe.Ingredient, 81)
+	oversized, err := Recipes(items)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ImportRecipes(oversized); err == nil || !strings.Contains(err.Error(), "80 ingredient uses") {
+		t.Fatalf("ingredient limit error = %v", err)
+	}
+}
 
 func TestNativeRecipeExportIsNamespacedAndHonest(t *testing.T) {
 	b, err := Recipes([]recipe.Recipe{{
@@ -215,7 +248,10 @@ func TestWorkspaceProfileValidationRejectsMalformedIdentityRevisionAndPreference
 		{"revision", func(p *profile.Profile) { p.Revision = -1 }},
 		{"preset", func(p *profile.Profile) { p.Preset = "unknown" }},
 		{"weights", func(p *profile.Profile) { p.CostWeight = 1.5 }},
-		{"weight total", func(p *profile.Profile) { p.VarietyWeight = .1 }},
+		{"zero weights", func(p *profile.Profile) { p.CostWeight, p.EffortWeight, p.VarietyWeight = 0, 0, 0 }},
+		{"malformed temporary priority scope", func(p *profile.Profile) {
+			p.TemporaryPriorities = &profile.TemporaryPriorities{FromDate: "2026-11-30", ThroughDate: "2026-12-02", SlotName: "dinner", CostWeight: 1}
+		}},
 		{"draft", func(p *profile.Profile) { p.DraftJSON = `{` }},
 	} {
 		t.Run(mutate.name, func(t *testing.T) {
@@ -645,10 +681,11 @@ func TestImportLegacyWorkspaceDoesNotInventDatesOrConsumption(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result.WeekPlan) != 7 || result.WeekPlan[0] != "r1" || result.WeekPlan[1] != "" {
-		t.Fatalf("plan=%#v", result.WeekPlan)
+	template := result.Template
+	if template == nil || len(template.Plan) != 7 || template.Plan[0] == nil || *template.Plan[0] != "r1" || template.Plan[1] != nil {
+		t.Fatalf("template=%#v", template)
 	}
-	if len(result.Completed) != 1 || result.Completed[0] != 0 || len(result.Checked) != 1 {
+	if len(template.Completed) != 1 || template.Completed[0] != 0 || len(template.Checked) != 1 {
 		t.Fatalf("history was not preserved as legacy metadata: %#v", result)
 	}
 }

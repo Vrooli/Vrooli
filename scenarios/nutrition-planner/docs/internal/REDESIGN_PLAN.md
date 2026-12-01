@@ -1,10 +1,10 @@
 # Nooch redesign — implementation plan and goal notes
 
-## Current delivery authority
+## Redesign references and current evidence
 
-Current outcome and acceptance: [GOAL](goal/GOAL.md) and [ACCEPTANCE](goal/ACCEPTANCE.md). Current progress, findings, capture receipts and directives belong to [QUEUE](goal/QUEUE.md) and the admitted [epoch records](goal/epochs/); new owner feedback belongs to [FEEDBACK](goal/FEEDBACK.md) through the existing orchestrator. Import unresolved assigned historical feedback with its original words and source. The remaining build spine and convergence instructions below are historical reference, not a current dispatch or write procedure.
+Use the [product specification](../reference/product-specification.md) and [selected visual acceptance](../reference/selected-2026-10-03/VISUAL-ACCEPTANCE.md) for the product obligations. The [progress log](PROGRESS.md) records the latest serving and browser results. The inventory in §3 describes the September audit and names the later fixes recorded there. The build spine and convergence instructions capture the original delivery plan.
 
-The 2026-10-03 owner-selected amendments in product-specification.md are operative. Native epochs in docs/internal/goal replace this historical build spine as the current execution ledger. Full product closure remains required; selected core30 + Today v02 replaces the historical fifteen concepts. No product implementation is claimed by this reconciliation. Offline stock/intake drafts require online review/confirmation, launch generation is manual-only Off by default, and NF-010 timer access belongs in the first phone viewport.
+The October 3 amendments select core30 and Today v02 over the historical fifteen concepts. Offline stock and intake drafts require online review and confirmation. In-app artwork generation starts Off. NF-010 requires timer access in the first phone viewport. The later [access decision](SECURITY.md) establishes anonymous access to the serving instance.
 
 
 **Scenario:** `nutrition-planner` (display name **Nooch**) · **Written:** 2026-09-22 ·
@@ -201,7 +201,7 @@ to the ledger with its evidence.
 | B11 | `ensureWorkspace()` mints a random idempotency key per call → duplicate workspaces under concurrent loads | `ui/src/api/workspace.ts` | Resolve the workspace once per session through a query cache with a stable key. |
 | B12 | Recipe create/update is multi-statement without a transaction; the UPDATE ignores `RowsAffected` | `api/internal/recipe/sqlite.go:59-75,141-147` | Transactions for every multi-statement write the specification names (R22, SYS-02). |
 | B13 | No migrations: every schema is `CREATE TABLE IF NOT EXISTS`; `PRAGMA user_version` never set | `api/internal/*/schema.sql` | Versioned per-domain migrations before any column is added (D-034; R25.1, SYS-05). |
-| B14 | PDF export hard-fails without the host DejaVu font | `api/internal/portability/pdf.go:16,121` | Embed the licensed print fonts in the binary or scenario assets (R25.2). |
+| B14 | **Fixed 2026-11-30.** Recipe and weekly PDFs embed licensed DejaVu Regular and Bold fonts from the API binary. | `api/internal/portability/pdf.go`, `api/internal/portability/fonts/LICENSE.txt` | The recipe PDF handler test verifies pinned revision, method and yield. Poppler additionally checks searchable accented text and fractions when installed. |
 
 ### 3.3 Capability gap map
 

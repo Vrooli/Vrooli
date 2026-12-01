@@ -1,0 +1,189 @@
+{
+  "metadata": {
+    "name": "nooch-demo-draft-review-save-reopen",
+    "description": "Generate and review a proposed week, save it through the ordinary UI, and reopen it using isolated demo storage.",
+    "requirement": "PLAN-003",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "purpose": "isolated-plan-review-and-apply",
+      "requires_confirmation": "true",
+      "routed_isolation": "true"
+    },
+    "execution_mode": "mutating"
+  },
+  "settings": {
+    "viewport_width": 1440,
+    "viewport_height": 950
+  },
+  "nodes": [
+    {
+      "id": "open-demo-week",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "nutrition-planner",
+          "scenario_path": "/week?workspace=nooch-demo",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open the isolated saved demo week"
+        }
+      }
+    },
+    {
+      "id": "saved-before",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/pages.week",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "timeout_ms": 10000,
+          "failure_message": "The isolated demo must have a saved plan.",
+          "expected": {
+            "stringValue": "Saved plan"
+          },
+          "case_sensitive": true
+        },
+        "metadata": {
+          "label": "The isolated demo must have a saved plan."
+        }
+      }
+    },
+    {
+      "id": "draft",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/weekActions.replan"
+        },
+        "metadata": {
+          "label": "Generate a draft from the saved week"
+        }
+      }
+    },
+    {
+      "id": "review-draft",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/weekActions.review",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The new draft must be available for review."
+        },
+        "metadata": {
+          "label": "The new draft must be available for review."
+        }
+      }
+    },
+    {
+      "id": "apply",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/weekActions.save"
+        },
+        "metadata": {
+          "label": "Save the reviewed changes"
+        }
+      }
+    },
+    {
+      "id": "saved-result",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/weekActions.applied",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The application must confirm the saved revision."
+        },
+        "metadata": {
+          "label": "The application must confirm the saved revision."
+        }
+      }
+    },
+    {
+      "id": "reopen",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "nutrition-planner",
+          "scenario_path": "/week?workspace=nooch-demo",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Reopen Week from durable state"
+        }
+      }
+    },
+    {
+      "id": "saved-after",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/pages.week",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "timeout_ms": 10000,
+          "failure_message": "The new plan must still be saved after navigation.",
+          "expected": {
+            "stringValue": "Saved plan"
+          },
+          "case_sensitive": true
+        },
+        "metadata": {
+          "label": "The new plan must still be saved after navigation."
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-open-demo-week-saved-before",
+      "source": "open-demo-week",
+      "target": "saved-before",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-saved-before-draft",
+      "source": "saved-before",
+      "target": "draft",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-draft-review-draft",
+      "source": "draft",
+      "target": "review-draft",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-review-draft-apply",
+      "source": "review-draft",
+      "target": "apply",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-apply-saved-result",
+      "source": "apply",
+      "target": "saved-result",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-saved-result-reopen",
+      "source": "saved-result",
+      "target": "reopen",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-reopen-saved-after",
+      "source": "reopen",
+      "target": "saved-after",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    }
+  ]
+}

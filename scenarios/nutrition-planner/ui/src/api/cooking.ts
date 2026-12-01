@@ -1,8 +1,9 @@
 import { createClient } from "@connectrpc/connect";
 import { CookingService, type CookingSession, type Timer } from "@vrooli/proto-types/nutrition-planner/v1/cooking/cooking_pb";
-import { transport } from "./client";
+import { freshTransport, transport, type ReadOptions } from "./client";
 
 const client = createClient(CookingService, transport);
+const freshClient = createClient(CookingService, freshTransport);
 export type { CookingSession, Timer };
 
 export async function startCookingSession(input: { workspaceId: string; sessionId: string; recipeId: string; recipeRevision: bigint; methodId: string; scale: string }): Promise<CookingSession> {
@@ -11,8 +12,8 @@ export async function startCookingSession(input: { workspaceId: string; sessionI
   return response.session;
 }
 
-export async function getCookingSession(workspaceId: string, sessionId: string): Promise<CookingSession> {
-  const response = await client.getSession({ workspaceId, sessionId });
+export async function getCookingSession(workspaceId: string, sessionId: string, options?: ReadOptions): Promise<CookingSession> {
+  const response = await (options?.fresh ? freshClient : client).getSession({ workspaceId, sessionId });
   if (!response.session) throw new Error("The API returned no cooking session.");
   return response.session;
 }

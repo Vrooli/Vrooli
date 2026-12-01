@@ -7,7 +7,7 @@ import type {
 /** Keeps PlannerDialog actions typed and primary-first, including conditional actions. */
 export function overlayActions(
   primary: OverlayPrimaryAction,
-  ...secondary: OverlaySecondaryAction[]
+  ...secondary: [] | [OverlaySecondaryAction] | [OverlaySecondaryAction, OverlaySecondaryAction] | [OverlaySecondaryAction, OverlaySecondaryAction, OverlaySecondaryAction]
 ): OverlayActionList {
   return [primary, ...secondary];
 }

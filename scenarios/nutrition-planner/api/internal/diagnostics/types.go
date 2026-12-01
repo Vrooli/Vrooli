@@ -6,7 +6,10 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"time"
+
+	"nutrition-planner/internal/planning"
 )
 
 type SQLExecutor interface {
@@ -15,12 +18,16 @@ type SQLExecutor interface {
 }
 
 type ProviderStatus struct {
-	Name, State, Reason string `json:"name,state,reason"`
+	Name   string `json:"name"`
+	State  string `json:"state"`
+	Reason string `json:"reason"`
 }
 type Finding struct {
-	Code, Severity  string
-	Count           int    `json:"count"`
-	Message, Action string `json:"message,action"`
+	Code     string `json:"code"`
+	Severity string `json:"severity"`
+	Count    int    `json:"count"`
+	Message  string `json:"message"`
+	Action   string `json:"action"`
 }
 type Report struct {
 	WorkspaceID     string                `json:"workspaceId"`
@@ -42,55 +49,8 @@ type ImageGenerationStatus struct {
 	QuoteAvailable  bool   `json:"quoteAvailable"`
 }
 
-func ImageGeneration(capability, reason string) ImageGenerationStatus {
-	if capability != "available" && capability != "unavailable" {
-		capability = "unknown"
-	}
-	if reason == "" {
-		reason = "A reliable pre-dispatch cost upper bound is unavailable."
-	}
-	return ImageGenerationStatus{Capability: capability, Reason: reason, Permission: "off", DispatchAllowed: false, QuoteAvailable: false}
-}
-
-// ImageGenerationFromCandidates classifies only successful Image Tools reads.
-// An absent service or failed read cannot prove that capability is unavailable.
-func ImageGenerationFromCandidates(serviceFound, readSucceeded bool, readyStates []string) ImageGenerationStatus {
-	if !serviceFound {
-		return ImageGeneration("unknown", "Image Tools service is unavailable or not discoverable.")
-	}
-	if !readSucceeded {
-		return ImageGeneration("unknown", "Image Tools capability could not be read.")
-	}
-	if len(readyStates) == 0 {
-		return ImageGeneration("unavailable", "Image Tools reports no text-to-image model candidates; no pre-dispatch cost quote is available.")
-	}
-
-	unknownState := false
-	for _, state := range readyStates {
-		if state == "ready" {
-			return ImageGeneration("available", "Image Tools reports a ready local text-to-image model; no pre-dispatch cost quote is available.")
-		}
-		if !knownNonReadyState(state) {
-			unknownState = true
-		}
-	}
-	if unknownState {
-		return ImageGeneration("unknown", "Image Tools returned an unrecognized readiness state; no pre-dispatch cost quote is available.")
-	}
-	return ImageGeneration("unavailable", "Image Tools reports no ready local text-to-image model; no pre-dispatch cost quote is available.")
-}
-
-func knownNonReadyState(state string) bool {
-	switch state {
-	case "needs_model_install", "needs_backend", "needs_backend_manual", "needs_both", "insufficient", "unsupported", "disabled", "derived_pipeline_unproven", "env_not_provisioned", "smoke_failed":
-		return true
-	default:
-		return false
-	}
-}
-
 func Build(ctx context.Context, db SQLExecutor, workspaceID string, now time.Time, providers []ProviderStatus) (Report, error) {
-	report := Report{WorkspaceID: workspaceID, GeneratedAt: now.UTC(), DatabaseOK: true, Providers: providers, ImageGeneration: ImageGeneration("unknown", "Image Tools capability has not been checked."), Findings: []Finding{}}
+	report := Report{WorkspaceID: workspaceID, GeneratedAt: now.UTC(), DatabaseOK: true, Providers: providers, ImageGeneration: ImageGenerationStatus{Capability: "unknown", Permission: "off", Reason: "Image Tools capability has not been checked."}, Findings: []Finding{}}
 	if err := db.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&report.SchemaVersion); err != nil {
 		return Report{}, err
 	}
@@ -109,7 +69,8 @@ func Build(ctx context.Context, db SQLExecutor, workspaceID string, now time.Tim
 	if oldPrices > 0 {
 		report.Findings = append(report.Findings, Finding{Code: "old_prices", Severity: "info", Count: oldPrices, Message: "Some price observations are older than 30 days.", Action: "Refresh or confirm prices before relying on checkout estimates."})
 	}
-	unknownTargets, err := count(ctx, db, `SELECT COUNT(*) FROM nutrition_targets WHERE workspace_id=? AND active=1 AND lower_bound='' AND upper_bound=''`, workspaceID)
+	unknownTargets, err := count(ctx, db, `SELECT COUNT(*) FROM nutrition_targets
+		WHERE workspace_id=? AND active=1 AND lower_bound IN ('', 'unknown') AND upper_bound IN ('', 'unknown')`, workspaceID)
 	if err != nil {
 		return Report{}, err
 	}
@@ -123,12 +84,12 @@ func Build(ctx context.Context, db SQLExecutor, workspaceID string, now time.Tim
 	if unresolvedRecipes > 0 {
 		report.Findings = append(report.Findings, Finding{Code: "unresolved_ingredients", Severity: "warning", Count: unresolvedRecipes, Message: "Some recipes contain unresolved or unknown ingredient data.", Action: "Review ingredient mappings before using exact nutrition or cost totals."})
 	}
-	unresolvedPlan, err := unresolvedPlanCount(ctx, db, workspaceID)
+	planFinding, err := currentPlanFinding(ctx, db, workspaceID)
 	if err != nil {
 		return Report{}, err
 	}
-	if unresolvedPlan > 0 {
-		report.Findings = append(report.Findings, Finding{Code: "incomplete_coverage", Severity: "warning", Count: unresolvedPlan, Message: "The current plan contains unresolved slots or evaluations.", Action: "Open the current plan and resolve the highest-priority gap."})
+	if planFinding.Code != "" {
+		report.Findings = append(report.Findings, planFinding)
 	}
 	return report, nil
 }
@@ -159,18 +120,31 @@ func unresolvedRecipeCount(ctx context.Context, db SQLExecutor, workspaceID stri
 	return count, rows.Err()
 }
 
-func unresolvedPlanCount(ctx context.Context, db SQLExecutor, workspaceID string) (int, error) {
-	var raw string
-	err := db.QueryRowContext(ctx, `SELECT unresolved_json FROM plan_state WHERE workspace_id=?`, workspaceID).Scan(&raw)
+func currentPlanFinding(ctx context.Context, db SQLExecutor, workspaceID string) (Finding, error) {
+	var metadata, unresolved string
+	err := db.QueryRowContext(ctx, `SELECT metadata_json, unresolved_json FROM plan_state WHERE workspace_id=?`, workspaceID).Scan(&metadata, &unresolved)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Finding{}, nil
+	}
 	if err != nil {
-		// No current plan is a normal empty-workspace state, not a diagnostic failure.
-		return 0, nil
+		return Finding{}, err
 	}
-	var unresolved []json.RawMessage
-	if err := json.Unmarshal([]byte(raw), &unresolved); err != nil {
-		return 0, err
+	var draft planning.Draft
+	if json.Unmarshal([]byte(metadata), &draft) != nil || json.Unmarshal([]byte(unresolved), &draft.Unresolved) != nil {
+		return Finding{
+			Code: "unreadable_plan", Severity: "warning", Count: 1,
+			Message: "The saved plan contains unreadable data.",
+			Action:  "Restore a workspace export with a readable plan to recover it.",
+		}, nil
 	}
-	return len(unresolved), nil
+	if len(draft.Unresolved) == 0 {
+		return Finding{}, nil
+	}
+	return Finding{
+		Code: "incomplete_coverage", Severity: "warning", Count: len(draft.Unresolved),
+		Message: "The current plan contains unresolved slots or evaluations.",
+		Action:  "Open the current plan and resolve the highest-priority gap.",
+	}, nil
 }
 
 func containsUnknown(value any) bool {

@@ -545,6 +545,8 @@ Review mode emphasizes pantry checks, overrides, substitutions, contributing mea
 
 Checking a row means picked up in the shopping list. It does not itself record payment, pantry acquisition, or intake. Have this creates/updates a stock assertion with quantity or qualitative evidence; it does not check the item as purchased. Confirm purchases previews actual amounts and optionally prices, then creates purchase and inventory events atomically and idempotently.
 
+The latest recorded receipt offers **Correct this purchase** and **Undo this purchase**. Correction records the reviewed replacement and the original reversal in one transaction. Undo appends a reversal for that receipt. Both preserve the original history, target an exact receipt, and reject a reduction that would leave a negative measured stock balance. A blocked undo leaves the receipt available for correction.
+
 Support partial fulfillment. If a row needs two packs and only one was bought, remaining need stays visible. A zero missing quantity based on credible stock may be grouped Already have. A qualitative Have some cannot subtract an invented number of grams; leave a pantry check unless the user explicitly resolves or overrides the purchase quantity.
 
 ### R14.3 Recalculation and plan changes

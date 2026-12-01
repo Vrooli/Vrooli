@@ -9,6 +9,7 @@ import (
 	"log"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/schedule"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/jobs"
 	"nutrition-planner/internal/entitlements"
 	internalJobs "nutrition-planner/internal/jobs"
@@ -20,6 +21,8 @@ type connectHandler struct {
 	workspaces   internalWorkspace.Service
 	logger       *log.Logger
 	entitlements entitlements.Repository
+	weekly       *internalJobs.WeeklyStore
+	clock        schedule.Clock
 }
 
 func NewConnectHandler(repo internalJobs.Repository, workspaces internalWorkspace.Service, logger *log.Logger, entitlementRepos ...entitlements.Repository) *connectHandler {

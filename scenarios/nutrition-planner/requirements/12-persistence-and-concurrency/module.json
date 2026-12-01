@@ -120,7 +120,7 @@
     },
     {
       "id": "SYS-006",
-      "title": "A bounded offline outbox replays without double-applying",
+      "title": "Offline actuals require online review and confirmation",
       "status": "planned",
       "prd_ref": "OT-P0-014",
       "category": "resilience",
@@ -133,6 +133,76 @@
         "privacy"
       ],
       "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "ui/src/features/offline/actualDrafts.test.tsx",
+          "notes": "Workspace partitioning, malformed record recovery, and bounded draft retention."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "ui/src/api/offlineReads.test.ts::Nooch offline snapshots requires a live response for draft review even with a retained snapshot",
+          "notes": "Draft reviews require a live response even when a matching retained read exists."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "ui/src/features/kitchen/KitchenPage.test.tsx",
+          "notes": "Kitchen stock drafts survive reload, reconnect without writing, and require explicit confirmation. A stale lot retains its local draft."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "ui/src/features/today/TodayPage.test.tsx",
+          "notes": "Today portion drafts survive reload, preserve their meal date, and reject outdated portions. A lost receipt resolves against saved intake without a repeated write."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "ui/src/features/groceries/purchaseDraft.test.ts",
+          "notes": "Purchase drafts isolate captured quantities by workspace and list scope and keep existing drafts at the device limit."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "ui/src/features/groceries/GroceriesPage.test.tsx",
+          "notes": "Offline purchase quantities, prices, and omissions survive a reload and require fresh review and explicit confirmation. Changed rows preserve edits, and matching receipts resolve without an extra write."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "ui/src/features/recipe/CookSessionPage.test.tsx",
+          "notes": "Measured yield remains staged across an offline reload, uses an explicitly reviewed live session revision, and reconciles a lost Finish receipt without dispatching stock."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "ui/src/api/offlineReads.test.ts::Nooch offline snapshots retains a confirmed timer save under the exact canonical session read key",
+          "notes": "An immediate offline session reload recovers the timer state from its confirmed save. Related tests reject stale and mismatched receipts, isolate workspaces and sessions, and cover a live restore."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/internal/inventory/sqlite_test.go::TestStockDraftConfirmationKeepsCurrentEvidenceAndRetriesOnce",
+          "notes": "Persisted stock rejects outdated lot and ingredient reviews; the same confirmed event ID adds a single row."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/internal/nutrition/coverage_test.go::TestDailyCoverageUsesPinnedQuantitiesAndReplacesOnlyTheLoggedSlot",
+          "notes": "Offline confirmation guards the previously recorded portion and the saved plan revision within the database write."
+        },
         {
           "type": "test",
           "phase": "integration",

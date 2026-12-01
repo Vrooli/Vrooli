@@ -17,17 +17,22 @@ type Recipe struct {
 	IdempotencyKey, RequestHash                              string
 	Methods                                                  []Method
 	Groups, RequiredAppliances                               []string
+	MealSlots                                                []string
 	AllergenEvidence                                         map[string]string
 }
 type (
 	Ingredient struct {
 		ID, Name, Amount, Unit, Preparation string
 		Discrete                            bool
+		CatalogRevisionID                   string `json:",omitempty"`
+		CatalogRevision                     int64  `json:",omitempty"`
 	}
 	CreateInput struct {
+		ID                                                                                                         string
 		WorkspaceID, Name, Notes, SourceURL, SourceType, OriginalText, IdempotencyKey, CanonicalYield, ServingUnit string
 		Methods                                                                                                    []Method
 		Groups, RequiredAppliances                                                                                 []string
+		MealSlots                                                                                                  []string
 		AllergenEvidence                                                                                           map[string]string
 		Ingredients                                                                                                []Ingredient
 	}
@@ -37,6 +42,7 @@ type (
 		Name, Notes, SourceURL, SourceType, OriginalText, IdempotencyKey, CanonicalYield, ServingUnit string
 		Methods                                                                                       []Method
 		Groups, RequiredAppliances                                                                    []string
+		MealSlots                                                                                     []string
 		AllergenEvidence                                                                              map[string]string
 		Ingredients                                                                                   []Ingredient
 	}
