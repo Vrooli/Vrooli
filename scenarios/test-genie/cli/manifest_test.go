@@ -35,6 +35,36 @@ func TestManifestDeclaresExecuteDurableException(t *testing.T) {
 	t.Fatal("manifest does not declare execute as a durable_run exception")
 }
 
+func TestRunsCostFleetFlagIsDeclaredForPrimitiveContext(t *testing.T) {
+	m, err := cliapp.ParseManifest(manifestBytes)
+	if err != nil {
+		t.Fatalf("parse manifest: %v", err)
+	}
+	group := m.FindGroup("runs")
+	if group == nil {
+		t.Fatal("missing runs command group")
+	}
+	for _, command := range group.Commands {
+		if command.Name != "cost" {
+			continue
+		}
+		args, err := cliapp.ManifestArgs(command)
+		if err != nil {
+			t.Fatalf("resolve runs cost arguments: %v", err)
+		}
+		for _, flag := range args.Flags {
+			if flag.Name == "fleet" {
+				if !flag.Bool || flag.Bind.Field != "fleet" {
+					t.Fatalf("fleet flag = %+v; want bool bound to GetCostReportRequest.fleet", flag)
+				}
+				return
+			}
+		}
+		t.Fatal("runs cost primitive context has no fleet flag")
+	}
+	t.Fatal("missing runs cost command")
+}
+
 func TestManifestCatalogsLocalSubcommandTreesAndArgumentShapes(t *testing.T) {
 	m, err := cliapp.ParseManifest(manifestBytes)
 	if err != nil {

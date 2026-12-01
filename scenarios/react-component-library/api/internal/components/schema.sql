@@ -188,7 +188,9 @@ CREATE TABLE IF NOT EXISTS component_test_reports (
   source_revision TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
   verdict TEXT NOT NULL,
-  results_json TEXT NOT NULL
+  results_json TEXT NOT NULL,
+  -- Gzipped accessibility snapshots of the report's evidence (see componenttests/report_payload.go).
+  accessibility_gz BLOB NOT NULL DEFAULT x''
 );
 CREATE INDEX IF NOT EXISTS idx_component_test_reports_component_created
   ON component_test_reports(component_id, created_at DESC);

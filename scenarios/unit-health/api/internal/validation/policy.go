@@ -141,6 +141,13 @@ func resolveUnitPolicyFindings(scenario string, inv discovery.Inventory, now str
 			roleBySurface[surface.ID] = role.Role
 			continue
 		}
+		// If Code Facts found the role's surface identity but reported a known
+		// framework that cannot use a Unit Health default, the later surface
+		// pass emits the actionable ungoverned-surface finding. Avoid adding a
+		// second, misleading claim that the surface itself is missing.
+		if hasUngovernedRoleFrameworkMismatch(role, inv) {
+			continue
+		}
 		findings = append(findings, Finding{
 			ID:           codeUnitRequiredRoleMissing + "-" + role.Role,
 			Scenario:     scenario,
@@ -148,12 +155,12 @@ func resolveUnitPolicyFindings(scenario string, inv discovery.Inventory, now str
 			Category:     "policy",
 			Severity:     codeSeverity[codeUnitRequiredRoleMissing],
 			FilePath:     path,
-			Message:      fmt.Sprintf("Required unit-test role %q was not observed by Code Facts.", role.Role),
-			Evidence:     fmt.Sprintf("role=%s policy_class=%s", role.Role, role.PolicyClass),
-			Expected:     "Code Facts observes every role required by the unit policy profile.",
-			Observed:     "required role missing from observed surfaces",
-			WhyItMatters: "Template policy cannot protect a surface that is absent from discovery.",
-			Remediation:  "Restore the missing surface or add a valid, time-bounded waiver with accountable ownership and evidence.",
+			Message:      fmt.Sprintf("No observed surface satisfies required unit-test role %q.", role.Role),
+			Evidence:     requiredRoleEvidence(role, profile),
+			Expected:     "At least one observed surface matches the required role criteria in the unit policy profile.",
+			Observed:     "no observed surface matches the configured role criteria",
+			WhyItMatters: "The unit policy cannot govern a role until its required surface and test framework are represented in discovery.",
+			Remediation:  "If the product surface exists, configure the required adapter/framework and scripts listed in the evidence; if it was removed, restore the surface or add a valid, time-bounded waiver with accountable ownership and evidence.",
 			CreatedAt:    now,
 		})
 	}
@@ -191,6 +198,63 @@ func resolveUnitPolicyFindings(scenario string, inv discovery.Inventory, now str
 		})
 	}
 	return findings
+}
+
+func requiredRoleEvidence(role unitPolicyRequiredRole, profile unitPolicyProfile) string {
+	match := role.Match
+	criteria := make([]string, 0, 7)
+	if match.SurfaceID != "" {
+		criteria = append(criteria, "surface_id="+match.SurfaceID)
+	}
+	if match.Kind != "" {
+		criteria = append(criteria, "kind="+match.Kind)
+	}
+	if match.Path != "" {
+		criteria = append(criteria, "path="+match.Path)
+	}
+	if match.Language != "" {
+		criteria = append(criteria, "language="+match.Language)
+	}
+	if match.Framework != "" {
+		criteria = append(criteria, "framework="+match.Framework)
+	}
+	if policyClass, ok := profile.PolicyClasses[role.PolicyClass]; ok {
+		if policyClass.Adapter.ID != "" {
+			adapter := policyClass.Adapter.ID
+			if policyClass.Adapter.Version != "" {
+				adapter += "@" + policyClass.Adapter.Version
+			}
+			criteria = append(criteria, "adapter="+adapter)
+		}
+		if len(policyClass.Projection.RequiredScripts) > 0 {
+			criteria = append(criteria, "required_scripts="+strings.Join(policyClass.Projection.RequiredScripts, ","))
+		}
+	}
+	return fmt.Sprintf("role=%s policy_class=%s match=%s", role.Role, role.PolicyClass, strings.Join(criteria, ","))
+}
+
+func hasUngovernedRoleFrameworkMismatch(role unitPolicyRequiredRole, inv discovery.Inventory) bool {
+	for _, surface := range inv.Surfaces {
+		if strings.EqualFold(surface.Status, "missing") {
+			continue
+		}
+		if role.Match.SurfaceID != "" && !strings.EqualFold(role.Match.SurfaceID, surface.ID) {
+			continue
+		}
+		if role.Match.Kind != "" && !strings.EqualFold(role.Match.Kind, surface.Kind) {
+			continue
+		}
+		if role.Match.Path != "" && !pathMatches(role.Match.Path, surface.RootPath, inv.RootPath) {
+			continue
+		}
+		if role.Match.Framework == "" || frameworkMatches(role.Match.Framework, surface.Framework) {
+			continue
+		}
+		if !hasSupportedUnitDefault(surface) {
+			return true
+		}
+	}
+	return false
 }
 
 func loadUnitPolicyProfile(scenario, root, now string) (unitPolicyProfile, string, bool, []Finding) {

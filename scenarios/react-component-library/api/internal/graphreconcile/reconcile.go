@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"react-component-library/internal/librarywalk"
 	"sort"
 	"strings"
 	"time"
@@ -264,7 +265,7 @@ func loadCatalog(dir string) ([]catalogAsset, error) {
 
 func loadImplementations(dir string) ([]implementation, error) {
 	var out []implementation
-	for _, root := range []string{"foundations", "hooks", "services", "primitives", "components"} {
+	for _, root := range librarywalk.AssetKinds {
 		paths, err := rootedGlob(dir, filepath.Join(dir, root, "*", "component.json"))
 		if err != nil {
 			return nil, err

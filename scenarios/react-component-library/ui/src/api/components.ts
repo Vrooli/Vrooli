@@ -145,6 +145,8 @@ export interface ComponentExperienceEvidence {
   viewport: string;
   viewportWidth: number;
   viewportHeight: number;
+  /** The component version the capture was taken on; empty when unrecorded. */
+  capturedVersion?: string;
   measurement?: ClaimMeasurement;
 }
 
@@ -162,10 +164,20 @@ export interface ComponentExperience {
   evidenceMessage: string;
 }
 
-export async function getComponentExperience(componentId: string): Promise<ComponentExperience> {
+/**
+ * The experience snapshot of one published version or open draft; omit the
+ * version for the component's latest. Evidence captured on another version
+ * reads as stale against the version asked for, so callers showing a pinned
+ * release must pass it.
+ */
+export async function getComponentExperience(
+  componentId: string,
+  version?: string,
+): Promise<ComponentExperience> {
   const response = await baseComponentsClient.getComponent({
     id: componentId,
     includeExperience: true,
+    version,
   });
   if (!response.experience) throw new Error("component experience was not returned");
   return response.experience;
@@ -315,16 +327,30 @@ export interface PublishComponentDraftResult {
 }
 
 export async function initializeComponent(input: {
-  libraryId: string; slug: string; displayName: string; description: string;
-  tags: string[]; initialVersion: string; fileName: string; initialSource: string;
+  libraryId: string;
+  slug: string;
+  displayName: string;
+  description: string;
+  tags: string[];
+  initialVersion: string;
+  fileName: string;
+  initialSource: string;
 }) {
   return authoringComponentsClient.initializeComponent(input);
 }
 
 export async function ingestComponent(input: {
-  scenario: string; sourceFile: string; slug: string; displayName: string;
-  description: string; tags: string[]; slot: string; version: string;
-  sourceFiles: string[]; acceptBehaviorLoss: boolean; experienceContractPath: string;
+  scenario: string;
+  sourceFile: string;
+  slug: string;
+  displayName: string;
+  description: string;
+  tags: string[];
+  slot: string;
+  version: string;
+  sourceFiles: string[];
+  acceptBehaviorLoss: boolean;
+  experienceContractPath: string;
 }) {
   return authoringComponentsClient.ingestComponent(input);
 }

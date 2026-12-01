@@ -3,6 +3,7 @@ package componenttests_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"io"
 	"log"
 	"net/http"
@@ -42,7 +43,7 @@ import (
 type passingExecutor struct{}
 
 func (passingExecutor) ExecuteStory(context.Context, string, string, string) (domain.StoryExecution, error) {
-	return domain.StoryExecution{Passed: true, AccessibilityJSON: `{"contract":"bas-accessibility-snapshot/v1"}`, Artifacts: []domain.Artifact{{Reference: "test://capture"}}}, nil
+	return domain.StoryExecution{Passed: true, AccessibilityJSON: `{"contract":"bas-accessibility-snapshot/v1"}`, Artifacts: []domain.Artifact{{Reference: "test://capture"}}, FixtureChecks: &domain.FixtureChecks{Schema: domain.FixtureChecksSchema, Checks: []domain.FixtureCheck{{ID: "render", Verdict: domain.FixtureCheckPass}}}}, nil
 }
 
 type countingFixture struct{ calls atomic.Int32 }
@@ -375,10 +376,15 @@ func TestSweepResumeTransitionsBlockedRunBackToRunningAndCompletes(t *testing.T)
 	sweep.CompletedAt = time.Now().UTC()
 	require.NoError(t, sweeps.Save(context.Background(), sweep))
 
+	// Starting returns at once with the sweep it resumed; the work finishes on
+	// the server.
 	response := call(router, testsconnect.ComponentTestsServiceSweepComponentTestsProcedure, `{"resume":true}`)
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	_, err = sweeps.LatestOpen(context.Background(), "")
-	require.ErrorIs(t, err, sql.ErrNoRows)
+	require.Contains(t, response.Body.String(), `"id":"resume-test"`)
+	require.Eventually(t, func() bool {
+		_, openErr := sweeps.LatestOpen(context.Background(), "")
+		return errors.Is(openErr, sql.ErrNoRows)
+	}, 5*time.Second, 10*time.Millisecond, "the resumed sweep completes without the request")
 	var persisted string
 	var completed, results string
 	require.NoError(t, database.QueryRowContext(context.Background(), `SELECT status, completed_at, results_json FROM component_test_sweeps WHERE id='resume-test'`).Scan(&persisted, &completed, &results))

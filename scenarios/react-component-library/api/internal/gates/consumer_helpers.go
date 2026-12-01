@@ -176,7 +176,7 @@ func allLibrarySources(scope Scope) ([]string, error) {
 
 func deprecatedLibraryVersions(root string) (map[string][]string, error) {
 	result := map[string][]string{}
-	for _, kind := range []string{"foundations", "hooks", "services", "primitives", "components"} {
+	for _, kind := range librarywalk.AssetKinds {
 		paths, err := librarywalk.Glob(filepath.Join(root, "scenarios", "react-component-library", "library", kind, "*", "component.json"))
 		if err != nil {
 			return nil, err
@@ -235,13 +235,14 @@ var (
 	imperativeRefRE      = regexp.MustCompile(`\buseImperativeHandle\s*\(`)
 	assignRefRE          = regexp.MustCompile(`\bassignRef\s*\(`)
 	classNameBoundaryRE  = regexp.MustCompile(`\bwithClassName\s*\(`)
+	returnsNullRE        = regexp.MustCompile(`\breturn\s+null\s*;`)
 	exportedComponentRE  = regexp.MustCompile(`(?m)(?:^|[;\n])\s*export\s+(?:function|const|class)\s+[A-Z]`)
 	jsxIdentifierStyleRE = regexp.MustCompile(`style\s*=\s*\{\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\}`)
 	moduleObjectRE       = regexp.MustCompile(`(?m)(?:^|[;\n])\s*(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:[:][^=\n]+)?=\s*\{`)
 )
 
 func analyzeRestyleSource(source string) defect {
-	if !exportedComponentRE.MatchString(source) {
+	if !exportedComponentRE.MatchString(source) || rendersNoElement(source) {
 		return ok()
 	}
 	hasClassName := classNamePropRE.MatchString(source) || classNameUseRE.MatchString(source) || strings.Contains(source, "HTMLAttributes<") || strings.Contains(source, "ComponentProps<") || classNameBoundaryRE.MatchString(source)
@@ -278,6 +279,18 @@ func analyzeRestyleSource(source string) defect {
 		}
 	}
 	return ok()
+}
+
+// elementFactoryRE names the calls that create an element without JSX syntax.
+var elementFactoryRE = regexp.MustCompile(`\b(?:createElement|cloneElement|createPortal|jsxs?|jsxDEV)\s*\(`)
+
+// rendersNoElement reports a component that mounts a side effect (a global
+// stylesheet, a listener) and returns null: it has no root element, so there is
+// nothing for className, style or a ref to reach. A file that creates elements
+// anywhere, with JSX or with createElement, has a root to hold the contract even if
+// one branch returns null.
+func rendersNoElement(source string) bool {
+	return returnsNullRE.MatchString(source) && len(jsxOpeningTags(source)) == 0 && !elementFactoryRE.MatchString(source)
 }
 
 func hasOverloadedStyleProp(source string) bool {

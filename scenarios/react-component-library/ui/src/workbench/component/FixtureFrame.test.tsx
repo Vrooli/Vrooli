@@ -411,10 +411,21 @@ describe("FixtureFrame measurement", () => {
   });
 });
 
-describe("FixtureFrame component probe", () => {
-  it("forwards the harness probe with its message", async () => {
+describe("FixtureFrame fixture checks", () => {
+  const fixtureChecks = {
+    schema: "rcl-fixture-checks/v2",
+    reading: "natural",
+    subject: { width: 40, height: 40 },
+    typography: null,
+    checks: [
+      { id: "size", verdict: "pass", value: { width: 40, height: 40 } },
+      { id: "touch", verdict: "warn", value: { small: 1, total: 1, min: 40 } },
+    ],
+  };
+
+  async function mountFrame() {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse("<html></html>", 200)));
-    const onProbe = vi.fn();
+    const onChecks = vi.fn();
     renderWithProviders(
       <FixtureFrame
         assetId="asset-1"
@@ -422,97 +433,168 @@ describe("FixtureFrame component probe", () => {
         version="1.0.0"
         title="Specimen"
         onStatus={vi.fn()}
-        onProbe={onProbe}
+        onChecks={onChecks}
       />,
     );
-
     const frame = await screen.findByTestId<HTMLIFrameElement>("fixture-iframe");
-    act(() => {
-      window.dispatchEvent(
-        new MessageEvent("message", {
-          data: {
-            type: "rcl-story-result",
-            id: "asset-1",
-            story: "default",
-            version: "1.0.0",
-            paintedNodes: 4,
-            renderedX: 0,
-            renderedY: 0,
-            renderedWidth: 40,
-            renderedHeight: 40,
-            probe: {
-              measured: true,
-              targets: { total: 1, small: 1 },
-              typography: null,
+    const post = (type: string, extra: Record<string, unknown>) =>
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            data: {
+              type,
+              id: "asset-1",
+              story: "default",
+              version: "1.0.0",
+              paintedNodes: 4,
+              renderedX: 0,
+              renderedY: 0,
+              renderedWidth: 40,
+              renderedHeight: 40,
+              ...extra,
             },
-          },
-          source: frame.contentWindow,
-        }),
-      );
-    });
+            source: frame.contentWindow,
+          }),
+        );
+      });
+    return { onChecks, post };
+  }
 
-    expect(onProbe).toHaveBeenCalledWith({
-      measured: true,
-      targets: { total: 1, small: 1 },
-      typography: null,
+  it("forwards the parsed harness verdicts with the story result", async () => {
+    const { onChecks, post } = await mountFrame();
+    post("rcl-story-result", { fixtureChecks });
+
+    expect(onChecks).toHaveBeenCalledOnce();
+    expect(onChecks.mock.calls[0]?.[0]).toMatchObject({
+      subject: { width: 40, height: 40 },
+      checks: [
+        { id: "size", verdict: "pass" },
+        { id: "touch", verdict: "warn" },
+      ],
     });
   });
 
-  it("refreshes the probe after the harness remeasures a prop or theme change", async () => {
+  it("refreshes the verdicts after the harness remeasures a prop or theme change", async () => {
+    const { onChecks, post } = await mountFrame();
+    post("rcl-story-measure", {
+      fixtureChecks: {
+        ...fixtureChecks,
+        checks: [{ id: "touch", verdict: "pass", value: { small: 0, total: 1, min: 44 } }],
+      },
+    });
+
+    expect(onChecks.mock.calls[0]?.[0]?.checks).toEqual([
+      { id: "touch", verdict: "pass", reason: "", value: { small: 0, total: 1, min: 44 } },
+    ]);
+  });
+
+  it("reports an unreadable or unknown-schema payload as unmeasured (null), never a pass", async () => {
+    const { onChecks, post } = await mountFrame();
+    post("rcl-story-result", {
+      fixtureChecks: { ...fixtureChecks, schema: "rcl-fixture-checks/v9" },
+    });
+    post("rcl-story-result", {});
+
+    expect(onChecks).toHaveBeenNthCalledWith(1, null);
+    expect(onChecks).toHaveBeenNthCalledWith(2, null);
+  });
+
+  it("no longer reads the legacy probe", async () => {
+    const { onChecks, post } = await mountFrame();
+    post("rcl-story-result", {
+      probe: { measured: true, targets: { total: 1, small: 0 }, typography: null },
+    });
+    expect(onChecks).toHaveBeenCalledWith(null);
+  });
+});
+
+describe("FixtureFrame harness environment", () => {
+  type Env = { direction: "ltr" | "rtl"; reduceMotion: boolean; textScale: 1 | 1.5 | 2 };
+  const LIVE: Env = { direction: "ltr", reduceMotion: false, textScale: 1 };
+
+  const frameParams = async (environment?: Env) => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse("<html></html>", 200)));
-    const onProbe = vi.fn();
     renderWithProviders(
       <FixtureFrame
         assetId="asset-1"
         storyId="default"
         version="1.0.0"
         title="Specimen"
-        onStatus={vi.fn()}
-        onProbe={onProbe}
+        environment={environment}
       />,
     );
-
     const frame = await screen.findByTestId<HTMLIFrameElement>("fixture-iframe");
+    return new URL(frame.src).searchParams;
+  };
+
+  it("loads a new frame under the chosen direction, motion and text size", async () => {
+    const params = await frameParams({ direction: "rtl", reduceMotion: true, textScale: 1.5 });
+    expect(params.get("dir")).toBe("rtl");
+    expect(params.get("motion")).toBe("reduce");
+    expect(params.get("textScale")).toBe("1.5");
+  });
+
+  it("states LTR explicitly instead of leaving it to the browser locale", async () => {
+    const params = await frameParams(LIVE);
+    expect(params.get("dir")).toBe("ltr");
+    expect(params.has("motion")).toBe(false);
+    expect(params.has("textScale")).toBe(false);
+  });
+
+  it("adds no environment parameters when none is given", async () => {
+    const params = await frameParams();
+    expect(params.has("dir")).toBe(false);
+  });
+
+  it("posts a change to the live frame instead of reloading it", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse("<html></html>", 200)));
+    function Harness() {
+      const [environment, setEnvironment] = useState<Env>(LIVE);
+      return (
+        <>
+          <button type="button" onClick={() => setEnvironment({ ...LIVE, direction: "rtl" })}>
+            Go RTL
+          </button>
+          <FixtureFrame
+            assetId="asset-1"
+            storyId="default"
+            version="1.0.0"
+            title="Specimen"
+            environment={environment}
+          />
+        </>
+      );
+    }
+    renderWithProviders(<Harness />);
+    const frame = await screen.findByTestId<HTMLIFrameElement>("fixture-iframe");
+    const posted = vi.fn();
+    Object.defineProperty(frame, "contentWindow", {
+      value: { postMessage: posted },
+      configurable: true,
+    });
+    const source = frame.contentWindow;
+    const src = frame.src;
     act(() => {
       window.dispatchEvent(
         new MessageEvent("message", {
-          data: {
-            type: "rcl-story-measure",
-            id: "asset-1",
-            story: "default",
-            version: "1.0.0",
-            paintedNodes: 2,
-            renderedX: 0,
-            renderedY: 0,
-            renderedWidth: 44,
-            renderedHeight: 44,
-            probe: {
-              measured: true,
-              targets: { total: 1, small: 0 },
-              typography: {
-                fontFamily: "Inter",
-                fontSize: "16px",
-                color: "rgb(255, 255, 255)",
-                backgroundStack: ["rgba(0, 0, 0, 0)", "rgb(12, 14, 18)"],
-                label: "Save",
-              },
-            },
-          },
-          source: frame.contentWindow,
+          data: { type: "preview-ready", id: "asset-1", story: "default", version: "1.0.0" },
+          source,
         }),
       );
     });
+    await waitFor(() => expect(frame).toHaveStyle({ visibility: "visible" }));
+    posted.mockClear();
 
-    expect(onProbe).toHaveBeenCalledWith({
-      measured: true,
-      targets: { total: 1, small: 0 },
-      typography: {
-        fontFamily: "Inter",
-        fontSize: "16px",
-        color: "rgb(255, 255, 255)",
-        backgroundStack: ["rgba(0, 0, 0, 0)", "rgb(12, 14, 18)"],
-        label: "Save",
-      },
-    });
+    fireEvent.click(screen.getByRole("button", { name: /Go RTL/ }));
+
+    await waitFor(() =>
+      expect(posted).toHaveBeenCalledWith(
+        { type: "rcl-preview-environment", dir: "rtl", motion: "normal", textScale: 1 },
+        "*",
+      ),
+    );
+    const frames = document.querySelectorAll("iframe");
+    expect(frames).toHaveLength(1);
+    expect(frames[0]?.src).toBe(src);
   });
 });

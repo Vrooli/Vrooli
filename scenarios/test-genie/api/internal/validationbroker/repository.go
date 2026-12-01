@@ -123,14 +123,15 @@ func (r *Repository) Admit(ctx context.Context, input *validationv1.ValidationIn
 	}
 	now := r.now().UTC()
 	receipt := &validationv1.ValidationReceipt{
-		SchemaVersion: ReceiptSchemaVersion,
-		ReceiptId:     uuid.NewString(),
-		IntentId:      intent.GetIntentId(),
-		State:         validationv1.ReceiptState_RECEIPT_STATE_ADMITTED,
-		ReasonCode:    validationv1.ValidationReasonCode_VALIDATION_REASON_CODE_NONE,
-		CreatedAt:     timestamppb.New(now),
-		UpdatedAt:     timestamppb.New(now),
-		Revision:      1,
+		SchemaVersion:     ReceiptSchemaVersion,
+		ReceiptId:         uuid.NewString(),
+		IntentId:          intent.GetIntentId(),
+		State:             validationv1.ReceiptState_RECEIPT_STATE_ADMITTED,
+		ReasonCode:        validationv1.ValidationReasonCode_VALIDATION_REASON_CODE_NONE,
+		CreatedAt:         timestamppb.New(now),
+		UpdatedAt:         timestamppb.New(now),
+		Revision:          1,
+		CandidateEvidence: cloneCandidateEvidence(intent.GetCandidateEvidence()),
 	}
 	kind, producer := AdmissionNew, true
 	if compatible != nil {
@@ -213,7 +214,7 @@ func (r *Repository) FindEvidenceProductionReplay(ctx context.Context, request *
 	if stored.GetPurpose() != validationv1.ValidationPurpose_VALIDATION_PURPOSE_EVIDENCE_PRODUCTION || pin == nil || pin.GetProvider() != request.GetProvider() || pin.GetProducer() != request.GetProducer() || stored.GetCallerExecutionId() != request.GetCallerExecutionId() || stored.GetPlanId() != request.GetPlanId() || len(targets) != 1 || targets[0].GetId() != request.GetCandidateScenario() {
 		return nil, ErrIdempotencyKey
 	}
-	if !proto.Equal(request.GetExpectedCandidateIdentity(), stored.GetExpectedIdentity()) {
+	if !proto.Equal(request.GetExpectedCandidateIdentity(), stored.GetExpectedIdentity()) || !proto.Equal(request.GetCandidateEvidence(), stored.GetCandidateEvidence()) {
 		return nil, ErrIdempotencyKey
 	}
 	return decodeReceipt(receiptBytes)
@@ -619,6 +620,9 @@ func normalizeIntent(input *validationv1.ValidationIntent) (*validationv1.Valida
 		}
 		seenTargets[key] = struct{}{}
 	}
+	if err := validateIntentCandidateEvidence(intent); err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrInvalidIntent, err)
+	}
 	if intent.GetPurpose() == validationv1.ValidationPurpose_VALIDATION_PURPOSE_UNSPECIFIED || intent.GetRequiredStrength() == validationv1.ValidationStrength_VALIDATION_STRENGTH_UNSPECIFIED {
 		return nil, fmt.Errorf("%w: purpose and required_strength are required", ErrInvalidIntent)
 	}
@@ -640,6 +644,21 @@ func normalizeIntent(input *validationv1.ValidationIntent) (*validationv1.Valida
 		return nil, fmt.Errorf("%w: at least one content input root is required", ErrInvalidIntent)
 	}
 	frozenReplay := intent.GetFrozenReplayExecution()
+	repositoryTest := intent.GetRepositoryTestExecution()
+	if frozenReplay != nil && repositoryTest != nil {
+		return nil, fmt.Errorf("%w: frozen replay and objective repository execution are mutually exclusive", ErrInvalidIntent)
+	}
+	if repositoryTest != nil {
+		if !strings.HasPrefix(repositoryTest.GetCaseId(), "lm22-") || len(repositoryTest.GetCaseId()) == len("lm22-") || repositoryTest.GetBaseTreeDigest() == "" || repositoryTest.GetSuiteId() != repositoryTestSuiteID || repositoryTest.GetSuiteDigest() != repositoryTestSuiteDigest || repositoryTest.GetTimeoutSeconds() == 0 || repositoryTest.GetTimeoutSeconds() > 600 {
+			return nil, fmt.Errorf("%w: objective repository suite pin is incomplete or unsupported", ErrInvalidIntent)
+		}
+		if len(intent.GetTargets()) != 1 || intent.GetTargets()[0].GetKind() != commonv1.ValidationTargetKind_VALIDATION_TARGET_KIND_PROJECT || intent.GetTargets()[0].GetId() != repositoryTest.GetCaseId() || len(intent.GetPhases()) != 0 || intent.GetPinnedEvidenceProducer() != nil || len(intent.GetRetainedEvidenceSets()) != 0 || intent.GetPurpose() == validationv1.ValidationPurpose_VALIDATION_PURPOSE_EVIDENCE_PRODUCTION {
+			return nil, fmt.Errorf("%w: objective repository execution requires one matching project target and no generic phase or producer", ErrInvalidIntent)
+		}
+		if intent.GetExpectedIdentity().GetIdentity() != "sha256:"+strings.ToLower(repositoryTest.GetBaseTreeDigest()) {
+			return nil, fmt.Errorf("%w: objective repository identity must equal the source seal digest", ErrInvalidIntent)
+		}
+	}
 	if frozenReplay != nil {
 		if frozenReplay.GetCaseId() == "" || frozenReplay.GetSealDigest() == "" || frozenReplay.GetEvaluatorBundleId() == "" || frozenReplay.GetEvaluatorDigest() == "" || frozenReplay.GetEvaluatorEntryPoint() == "" {
 			return nil, fmt.Errorf("%w: frozen replay execution identity is incomplete", ErrInvalidIntent)
@@ -660,8 +679,13 @@ func normalizeIntent(input *validationv1.ValidationIntent) (*validationv1.Valida
 		}
 		if seal := root.GetWorkspaceSandboxSeal(); seal != nil {
 			sealRoots++
-			if frozenReplay == nil || root.GetDependency() || root.GetRoot() != "" || seal.GetCaseId() != frozenReplay.GetCaseId() || seal.GetRole() != frozenReplay.GetRole() || seal.GetSealDigest() != frozenReplay.GetSealDigest() || root.GetName() != frozenReplayRootName(frozenReplay.GetRole()) {
-				return nil, fmt.Errorf("%w: workspace seal must match the frozen replay execution as its candidate root", ErrInvalidIntent)
+			matchesReplay := frozenReplay != nil && seal.GetCaseId() == frozenReplay.GetCaseId() && seal.GetRole() == frozenReplay.GetRole() && seal.GetSealDigest() == frozenReplay.GetSealDigest() && root.GetName() == frozenReplayRootName(frozenReplay.GetRole())
+			matchesRepositoryTest := repositoryTest != nil && seal.GetCaseId() == repositoryTest.GetCaseId() && seal.GetRole() == validationv1.WorkspaceSandboxSealRole_WORKSPACE_SANDBOX_SEAL_ROLE_SOURCE && seal.GetSealDigest() == repositoryTest.GetBaseTreeDigest() && root.GetName() == "source"
+			if (frozenReplay == nil && repositoryTest == nil) || root.GetDependency() || root.GetRoot() != "" || (!matchesReplay && !matchesRepositoryTest) {
+				return nil, fmt.Errorf("%w: workspace seal must match the objective execution as its source root", ErrInvalidIntent)
+			}
+			if matchesRepositoryTest && (len(root.GetSelections()) != 1 || root.GetSelections()[0].GetGlob() != "**" || !root.GetSelections()[0].GetRequired()) {
+				return nil, fmt.Errorf("%w: objective repository source must select the exact sealed tree", ErrInvalidIntent)
 			}
 			if err := validateWorkspaceSandboxSealReference(seal); err != nil {
 				return nil, fmt.Errorf("%w: %v", ErrInvalidIntent, err)
@@ -692,7 +716,9 @@ func normalizeIntent(input *validationv1.ValidationIntent) (*validationv1.Valida
 		return nil, fmt.Errorf("%w: frozen replay requires one pinned candidate seal and evaluator identity", ErrInvalidIntent)
 	}
 	if frozenReplay == nil && (sealRoots > 0 || evaluatorRoots > 0) {
-		return nil, fmt.Errorf("%w: owner-sealed inputs require frozen_replay_execution", ErrInvalidIntent)
+		if repositoryTest == nil || sealRoots != 1 || evaluatorRoots != 0 {
+			return nil, fmt.Errorf("%w: owner-sealed inputs require a matching frozen replay or objective repository execution", ErrInvalidIntent)
+		}
 	}
 	if primaryRoots != 1 {
 		return nil, fmt.Errorf("%w: exactly one content input must be primary", ErrInvalidIntent)

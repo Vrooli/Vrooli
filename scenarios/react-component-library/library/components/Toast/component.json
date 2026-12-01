@@ -11,6 +11,7 @@
     "1.0.8",
     "1.0.9"
   ],
+  "description": "The transient notification rendered through the shared toast service, with queueing, deduplication, in-place updates, action affordances, timeout policy, and announcement.",
   "designStyles": [
     {
       "affinity": "native",
@@ -18,6 +19,7 @@
       "styleId": "vrooli-default"
     }
   ],
+  "displayName": "Toast",
   "draft": "",
   "evictedVersions": [
     "1.0.5",
@@ -30,6 +32,7 @@
     "1.0.13",
     "1.0.12"
   ],
-  "latest": "1.0.15",
-  "libraryId": "react-component-library:Toast"
+  "latest": "1.0.19",
+  "libraryId": "react-component-library:Toast",
+  "tags": []
 }

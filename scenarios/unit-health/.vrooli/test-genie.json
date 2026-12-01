@@ -82,7 +82,8 @@
         "dimension": "tests",
         "severity_default": "SEVERITY_ERROR",
         "recommended_skill_ids": [
-          "test"
+          "test",
+          "unit-health"
         ],
         "capability_id": "execution_readiness",
         "clean_requirement": "required"
@@ -292,7 +293,7 @@
         "severity_default": "SEVERITY_WARNING",
         "recommended_skill_ids": [
           "unit-testing-architecture-steer",
-          "seam-discovery-and-enforcement"
+          "architecture-lenses"
         ],
         "capability_id": "test_architecture",
         "clean_requirement": "required"
@@ -304,7 +305,7 @@
         "severity_default": "SEVERITY_ERROR",
         "recommended_skill_ids": [
           "unit-testing-architecture-steer",
-          "seam-discovery-and-enforcement"
+          "architecture-lenses"
         ],
         "capability_id": "test_architecture",
         "clean_requirement": "required"
@@ -316,7 +317,7 @@
         "severity_default": "SEVERITY_ERROR",
         "recommended_skill_ids": [
           "unit-testing-architecture-steer",
-          "seam-discovery-and-enforcement"
+          "architecture-lenses"
         ],
         "capability_id": "test_architecture",
         "clean_requirement": "required"

@@ -15,15 +15,16 @@
     }
   ],
   "displayName": "TimeMention",
-  "draft": "",
+  "draft": "1.0.5-draft.1",
   "entry": "TimeMention.tsx",
   "evictedVersions": [
     "1.0.0",
     "1.0.1",
-    "1.0.2"
+    "1.0.2",
+    "1.0.3"
   ],
   "kind": "control",
-  "latest": "1.0.3",
+  "latest": "1.0.4",
   "libraryId": "react-component-library:TimeMention",
   "slot": "ui-primitive",
   "tags": [

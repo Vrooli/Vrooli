@@ -1,0 +1,438 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "invalid",
+      "reason": "Renamed error; the error prop is what renders the invalid treatment and the story now sits under the state name.",
+      "replacedBy": "error"
+    },
+    {
+      "id": "empty",
+      "reason": "Passed an empty value to the default field, which renders exactly the default story; the unlabelled bare story is the empty-content fixture.",
+      "replacedBy": "bare"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "defaultRevealed": false,
+        "defaultValue": "correct-horse-battery",
+        "description": "Used once to install the agent. Not stored.",
+        "disabled": false,
+        "label": "Password",
+        "revealable": true,
+        "size": "md",
+        "tone": "default"
+      },
+      "description": "A labelled secret with the reveal control inside the field outline.",
+      "expect": [
+        {
+          "attribute": "type",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.password-input']",
+          "value": "password"
+        },
+        {
+          "kind": "role",
+          "name": "Show password",
+          "role": "button"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-input-group] [data-rcl-input]",
+          "value": "1"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-input-group] [data-rcl-input-group-action]",
+          "value": "1"
+        },
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-rcl-input-group]",
+          "value": "default"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Reveal lives inside the field",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "defaultRevealed": false,
+        "defaultValue": "correct-horse-battery",
+        "description": "Used once to install the agent. Not stored.",
+        "disabled": false,
+        "label": "Password",
+        "revealable": true,
+        "size": "md",
+        "tone": "default"
+      },
+      "description": "Pressing the reveal control swaps the field to plain text and reflects it in the button's pressed state.",
+      "expect": [
+        {
+          "attribute": "type",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.password-input']",
+          "value": "text"
+        },
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.password-input-reveal']",
+          "value": "true"
+        },
+        {
+          "kind": "role",
+          "name": "Hide password",
+          "role": "button"
+        }
+      ],
+      "id": "reveal-toggle",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Show password",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Revealing the value",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "defaultRevealed": false,
+        "description": "Pushed sealed to the node. It is never displayed here.",
+        "disabled": false,
+        "label": "Registry token",
+        "revealable": false,
+        "size": "md",
+        "tone": "default"
+      },
+      "description": "A value the operator may replace but never read back renders no reveal control at all.",
+      "expect": [
+        {
+          "attribute": "type",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.password-input']",
+          "value": "password"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-input-group-action]",
+          "value": "0"
+        }
+      ],
+      "id": "write-only",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Sealed value",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "defaultRevealed": false,
+        "defaultValue": "correct-horse-battery",
+        "description": "Used once to install the agent. Not stored.",
+        "disabled": false,
+        "label": "Password",
+        "revealable": true,
+        "size": "sm",
+        "tone": "default"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "sm"
+        ]
+      },
+      "description": "The compact field.",
+      "expect": [
+        {
+          "attribute": "data-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-input-group]",
+          "value": "sm"
+        }
+      ],
+      "id": "size-sm",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Small",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultRevealed": false,
+        "defaultValue": "correct-horse-battery",
+        "description": "Used once to install the agent. Not stored.",
+        "disabled": false,
+        "label": "Password",
+        "revealable": true,
+        "size": "lg",
+        "tone": "default"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "lg"
+        ]
+      },
+      "description": "The large field with a larger reveal control.",
+      "expect": [
+        {
+          "attribute": "data-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-input-group]",
+          "value": "lg"
+        }
+      ],
+      "id": "size-lg",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Large",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultRevealed": false,
+        "defaultValue": "correct-horse-battery",
+        "description": "Used once to install the agent. Not stored.",
+        "disabled": false,
+        "label": "Password",
+        "revealable": true,
+        "size": "md",
+        "tone": "invalid"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "invalid"
+        ]
+      },
+      "description": "The invalid tone recolours the shared border without an error message.",
+      "expect": [
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-rcl-input-group]",
+          "value": "invalid"
+        }
+      ],
+      "id": "tone-invalid",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Invalid tone",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "aria-label": "Password",
+        "defaultValue": "correct-horse-battery",
+        "disabled": false,
+        "revealable": true,
+        "size": "md",
+        "tone": "default"
+      },
+      "description": "No label means no FormField; the caller supplies its own.",
+      "expect": [
+        {
+          "attribute": "type",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.password-input']",
+          "value": "password"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-form-field]",
+          "value": "0"
+        }
+      ],
+      "id": "bare",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Bare control",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "defaultRevealed": false,
+        "description": "Used once to install the agent. Not stored.",
+        "disabled": false,
+        "error": "This machine rejected the password.",
+        "label": "Password",
+        "required": true,
+        "revealable": true,
+        "size": "md"
+      },
+      "description": "An error recolours the border and is announced with the field.",
+      "expect": [
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-rcl-input-group]",
+          "value": "invalid"
+        },
+        {
+          "attribute": "aria-invalid",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.password-input']",
+          "value": "true"
+        },
+        {
+          "kind": "text",
+          "value": "This machine rejected the password."
+        }
+      ],
+      "id": "error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Rejected password",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "defaultRevealed": false,
+        "defaultValue": "correct-horse-battery",
+        "description": "Used once to install the agent. Not stored.",
+        "disabled": true,
+        "label": "Password",
+        "revealable": true,
+        "size": "md",
+        "tone": "default"
+      },
+      "description": "A disabled field cannot be edited or revealed.",
+      "expect": [
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.password-input']",
+          "value": ""
+        },
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.password-input-reveal']",
+          "value": ""
+        }
+      ],
+      "id": "disabled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Disabled",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "defaultRevealed": false,
+        "defaultValue": "correct-horse-battery",
+        "description": "Used once to install the agent. Not stored.",
+        "disabled": false,
+        "label": "Password",
+        "revealable": true,
+        "size": "md",
+        "strength": "Strong: 21 characters, mixed case",
+        "tone": "default"
+      },
+      "description": "The strength indicator slot sits under the field and is wired into aria-describedby.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Strong: 21 characters, mixed case"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-password-strength]",
+          "value": "1"
+        }
+      ],
+      "id": "strength",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Strength slot",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "defaultRevealed": false,
+        "defaultValue": "correct-horse-battery",
+        "description": "Use the credential issued for https://registry.example.com/organizations/acme/projects/deployments/credentials/rotation-2026-11 and nothing older.",
+        "disabled": false,
+        "label": "Password for the production deployment account used by every automated release pipeline in the organization",
+        "revealable": true,
+        "size": "md",
+        "strength": "Weak: reuses a token seen at registry.example.com/acme/credentials/rotation-2026-11-final",
+        "tone": "default"
+      },
+      "description": "A long label, description and strength note, ending in unbroken identifiers, wrap inside the field instead of spilling.",
+      "expect": [
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-form-field]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long label and guidance",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "PasswordInput"
+}

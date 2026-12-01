@@ -12,12 +12,12 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"time"
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/connectx"
 	scenariovalidationconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1/scenariovalidationv1connect"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"react-component-library/internal/adoptions"
@@ -68,63 +68,11 @@ func ModuleWithExecutor(db sqlExecutor, assets components.Service, sourceRoot st
 // ModuleWithExecutorAndFixture keeps both the browser and generated-fixture
 // boundaries explicit for module tests.
 func ModuleWithExecutorAndFixture(db sqlExecutor, assets components.Service, sourceRoot string, executor domain.StoryExecutor, fixture GeneratedFixtureValidator, logger *log.Logger) module.Module {
-	svc := domain.NewService(domain.Runner{Assets: assets, Stories: assets, Executor: executor, Pages: func(ctx context.Context, id string) (components.PageStorySubject, error) {
-		return components.LoadPageStory(ctx, filepath.Dir(sourceRoot), id)
-	}, Revision: func(ctx context.Context, assetID, version string) (string, error) {
-		if _, err := os.Stat(filepath.Join(filepath.Dir(sourceRoot), "catalog")); err != nil {
-			// Module tests and isolated providers may intentionally omit the
-			// catalog projection. In that case the runner retains its legacy
-			// deterministic identity; production always supplies the catalog.
-			return "", nil
-		}
-		// ExpectedReport identifies the root by catalog id, while the
-		// version-revision helper walks library manifests by library id.
-		// Resolve through the shared registry service before hashing so both
-		// identities remain valid at this boundary.
-		revisionID := assetID
-		// A qualified public library id is already the identity required by
-		// CurrentRevisionForVersion. Preserve it even if the registry is still
-		// warming and its lookup cannot resolve the request yet.
-		if strings.Contains(assetID, ":") {
-			revisionID = assetID
-		}
-		if component, lookupErr := assets.Get(ctx, assetID); lookupErr == nil && component.LibraryID != "" {
-			revisionID = component.LibraryID
-		} else if component, lookupErr := assets.GetByLibraryID(ctx, assetID); lookupErr == nil && component.LibraryID != "" {
-			revisionID = component.LibraryID
-		} else if items, listErr := assets.List(ctx, components.SearchQuery{Limit: 2000}); listErr == nil {
-			for _, component := range items {
-				if component.ID == assetID || component.CatalogID == assetID || component.LibraryID == assetID {
-					revisionID = component.LibraryID
-					break
-				}
-			}
-		}
-		if revisionID == assetID {
-			for _, libraryRoot := range []string{sourceRoot, filepath.Join(sourceRoot, "library")} {
-				implementations, loadErr := catalogcoverage.LoadImplementations(libraryRoot)
-				if loadErr != nil {
-					continue
-				}
-				for _, implementation := range implementations {
-					if implementation.CatalogID == assetID && implementation.LibraryID != "" {
-						revisionID = implementation.LibraryID
-						break
-					}
-				}
-				if revisionID != assetID {
-					break
-				}
-			}
-		}
-		if revisionID == assetID && !strings.Contains(assetID, ":") {
-			return "", fmt.Errorf("resolve revision library id for %q from source root %q", assetID, sourceRoot)
-		}
-		// Revision helpers accept the scenario root; sourceRoot is the
-		// scenario's library directory.
-		return catalogcoverage.CurrentRevisionForVersion(filepath.Dir(sourceRoot), revisionID, version)
-	}}, domain.NewSQLiteRepository(db))
-	path, handler := componenttestsconnect.NewComponentTestsServiceHandler(&connectHandler{service: svc, assets: assets, logger: logger, evidence: catalogcoverage.NewEvidenceStore(db), sourceRoot: sourceRoot, sweeps: domain.NewSQLiteSweepRepository(db)})
+	svc := newDomainService(db, assets, sourceRoot, executor)
+	tests := &connectHandler{service: svc, assets: assets, logger: logger, evidence: catalogcoverage.NewEvidenceStore(db), sourceRoot: sourceRoot, sweeps: domain.NewSQLiteSweepRepository(db)}
+	// Sweeps run for the life of the API process, not of any request.
+	tests.sweeper = tests.newSweepRunner(context.Background(), executor)
+	path, handler := componenttestsconnect.NewComponentTestsServiceHandler(tests)
 	var probe func(context.Context) error
 	if prober, ok := executor.(domain.ExecutorProber); ok {
 		probe = prober.Probe
@@ -140,6 +88,26 @@ func ModuleWithExecutorAndFixture(db sqlExecutor, assets components.Service, sou
 	}, Endpoints: Endpoints}
 }
 
+// newDomainService is the one construction of the component-test service: the
+// module's RPCs and the publish-time version prover run the same runner,
+// revision rule and report repository.
+func newDomainService(db sqlExecutor, assets components.Service, sourceRoot string, executor domain.StoryExecutor) *domain.Service {
+	return domain.NewService(domain.Runner{Assets: assets, Stories: assets, Executor: executor, Pages: func(ctx context.Context, id string) (components.PageStorySubject, error) {
+		return components.LoadPageStory(ctx, filepath.Dir(sourceRoot), id)
+	}, Revision: func(_ context.Context, libraryID, version string) (string, error) {
+		if _, err := os.Stat(filepath.Join(filepath.Dir(sourceRoot), "catalog")); err != nil {
+			// Module tests and isolated providers may intentionally omit the
+			// catalog projection. In that case the runner retains its legacy
+			// deterministic identity; production always supplies the catalog.
+			return "", nil
+		}
+		// The runner hands over the asset's library id, which is what the
+		// version-revision helper walks manifests by. Revision helpers accept
+		// the scenario root; sourceRoot is the scenario's library directory.
+		return catalogcoverage.CurrentRevisionForVersion(filepath.Dir(sourceRoot), libraryID, version)
+	}}, domain.NewSQLiteRepository(db))
+}
+
 type connectHandler struct {
 	service    *domain.Service
 	assets     components.Service
@@ -147,6 +115,7 @@ type connectHandler struct {
 	evidence   *catalogcoverage.EvidenceStore
 	sourceRoot string
 	sweeps     domain.SweepRepository
+	sweeper    *sweepRunner
 }
 
 func (h *connectHandler) RunComponentTest(ctx context.Context, req *connect.Request[componenttestsv1.RunComponentTestRequest]) (*connect.Response[componenttestsv1.RunComponentTestResponse], error) {
@@ -161,7 +130,36 @@ func (h *connectHandler) RunComponentTest(ctx context.Context, req *connect.Requ
 	if err := h.recordContractEvidence(ctx, report); err != nil {
 		return nil, h.error(err)
 	}
-	return connect.NewResponse(&componenttestsv1.RunComponentTestResponse{Report: toProto(report), Reused: reused, SourceRevision: report.SourceRevision}), nil
+	return connect.NewResponse(&componenttestsv1.RunComponentTestResponse{Report: toProto(report, h.service.Currency(ctx)), Reused: reused, SourceRevision: report.SourceRevision}), nil
+}
+
+func (h *connectHandler) GetComponentTestQueue(ctx context.Context, req *connect.Request[componenttestsv1.GetComponentTestQueueRequest]) (*connect.Response[componenttestsv1.GetComponentTestQueueResponse], error) {
+	// Entries are labelled "<component>@<version>". With a version, the caller's
+	// own run is that exact label; without one (a publish proves two versions)
+	// every entry for the component is the caller's.
+	isYours := func(string) bool { return false }
+	if requested := strings.TrimSpace(req.Msg.GetComponentId()); requested != "" {
+		componentID, err := h.resolveComponentID(ctx, requested)
+		if err != nil {
+			return nil, h.error(err)
+		}
+		if version := strings.TrimSpace(req.Msg.GetVersion()); version != "" {
+			own := domain.RunLabel(domain.Request{ComponentID: componentID, Version: version})
+			isYours = func(label string) bool { return label == own }
+		} else {
+			isYours = func(label string) bool { return strings.HasPrefix(label, componentID+"@") }
+		}
+	}
+	snapshot := h.service.Queue()
+	out := &componenttestsv1.GetComponentTestQueueResponse{Limit: int32(snapshot.Limit)}
+	for _, entry := range snapshot.Entries {
+		item := &componenttestsv1.ComponentTestQueueEntry{Label: entry.Label, Running: entry.Running, Position: int32(entry.Position), EnqueuedAt: timestamppb.New(entry.EnqueuedAt), Yours: isYours(entry.Label)}
+		if !entry.StartedAt.IsZero() {
+			item.StartedAt = timestamppb.New(entry.StartedAt)
+		}
+		out.Entries = append(out.Entries, item)
+	}
+	return connect.NewResponse(out), nil
 }
 
 func (h *connectHandler) resolveComponentID(ctx context.Context, requested string) (string, error) {
@@ -221,7 +219,7 @@ func (h *connectHandler) RerunComponentTest(ctx context.Context, req *connect.Re
 	if err := h.recordContractEvidence(ctx, report); err != nil {
 		return nil, h.error(err)
 	}
-	return connect.NewResponse(&componenttestsv1.RerunComponentTestResponse{Report: toProto(report)}), nil
+	return connect.NewResponse(&componenttestsv1.RerunComponentTestResponse{Report: toProto(report, h.service.Currency(ctx))}), nil
 }
 
 // recordContractEvidence is the narrow bridge between the durable browser
@@ -319,7 +317,7 @@ func (h *connectHandler) GetComponentTestReport(ctx context.Context, req *connec
 	if err != nil {
 		return nil, h.error(err)
 	}
-	return connect.NewResponse(&componenttestsv1.GetComponentTestReportResponse{Report: toProto(report)}), nil
+	return connect.NewResponse(&componenttestsv1.GetComponentTestReportResponse{Report: toProto(report, h.service.Currency(ctx))}), nil
 }
 
 func (h *connectHandler) ListComponentTestReports(ctx context.Context, req *connect.Request[componenttestsv1.ListComponentTestReportsRequest]) (*connect.Response[componenttestsv1.ListComponentTestReportsResponse], error) {
@@ -328,75 +326,114 @@ func (h *connectHandler) ListComponentTestReports(ctx context.Context, req *conn
 		return nil, h.error(err)
 	}
 	out := make([]*componenttestsv1.ComponentTestReport, 0, len(reports))
+	current := h.service.Currency(ctx)
 	for _, report := range reports {
-		out = append(out, toProto(report))
+		out = append(out, toProto(report, current))
 	}
 	return connect.NewResponse(&componenttestsv1.ListComponentTestReportsResponse{Reports: out}), nil
 }
 
 func (h *connectHandler) SweepComponentTests(ctx context.Context, req *connect.Request[componenttestsv1.SweepComponentTestsRequest]) (*connect.Response[componenttestsv1.SweepComponentTestsResponse], error) {
-	if h.assets == nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("component test sweep is not wired to the component registry"))
+	if err := h.sweepWired(); err != nil {
+		return nil, err
 	}
-	var sweep domain.Sweep
-	resumedSweep := false
-	if h.sweeps != nil {
-		if probeErr := domain.NewBASCaptureExecutor().Probe(ctx); probeErr != nil {
-			return nil, h.error(fmt.Errorf("refusing to start component sweep: %w", probeErr))
-		}
-		filter := strings.TrimSpace(req.Msg.GetComponentId())
-		if req.Msg.GetResume() {
-			resumed, resumeErr := h.sweeps.LatestOpen(ctx, filter)
-			switch {
-			case resumeErr == nil:
-				sweep = resumed
-				resumedSweep = true
-			case errors.Is(resumeErr, sql.ErrNoRows):
-				sweep, resumeErr = h.sweeps.Start(ctx, filter, req.Msg.GetIncludeClosure(), "")
-				if resumeErr != nil {
-					return nil, h.error(resumeErr)
-				}
-			default:
-				return nil, h.error(resumeErr)
-			}
-		} else {
-			var startErr error
-			sweep, startErr = h.sweeps.Start(ctx, filter, req.Msg.GetIncludeClosure(), "")
-			if startErr != nil {
-				return nil, h.error(startErr)
-			}
-		}
-		if resumedSweep {
-			if err := sweep.TransitionStatus(domain.SweepRunning); err != nil {
-				return nil, h.error(err)
-			}
-			sweep.CompletedAt = time.Time{}
-			if err := h.sweeps.Save(ctx, sweep); err != nil {
-				return nil, h.error(err)
-			}
-		}
-	}
-	assets, err := h.assets.List(ctx, components.SearchQuery{Limit: 100000})
+	snapshot, joined, err := h.sweeper.Start(ctx, strings.TrimSpace(req.Msg.GetComponentId()), req.Msg.GetResume(), req.Msg.GetIncludeClosure())
 	if err != nil {
 		return nil, h.error(err)
 	}
-	if requested := strings.TrimSpace(req.Msg.GetComponentId()); requested != "" {
-		filtered := assets[:0]
-		for _, asset := range assets {
-			if asset.ID == requested || asset.LibraryID == requested || asset.CatalogID == requested {
-				filtered = append(filtered, asset)
+	return connect.NewResponse(&componenttestsv1.SweepComponentTestsResponse{Sweep: snapshot.toProto(), Joined: joined}), nil
+}
+
+func (h *connectHandler) GetComponentTestSweep(ctx context.Context, req *connect.Request[componenttestsv1.GetComponentTestSweepRequest]) (*connect.Response[componenttestsv1.GetComponentTestSweepResponse], error) {
+	if err := h.sweepWired(); err != nil {
+		return nil, err
+	}
+	snapshot, err := h.sweeper.Status(ctx, strings.TrimSpace(req.Msg.GetSweepId()))
+	if err != nil {
+		return nil, h.error(err)
+	}
+	return connect.NewResponse(&componenttestsv1.GetComponentTestSweepResponse{Sweep: snapshot.toProto()}), nil
+}
+
+func (h *connectHandler) CancelComponentTestSweep(ctx context.Context, req *connect.Request[componenttestsv1.CancelComponentTestSweepRequest]) (*connect.Response[componenttestsv1.CancelComponentTestSweepResponse], error) {
+	if err := h.sweepWired(); err != nil {
+		return nil, err
+	}
+	id := strings.TrimSpace(req.Msg.GetSweepId())
+	if id == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("sweep_id is required to cancel a sweep"))
+	}
+	snapshot, err := h.sweeper.Cancel(ctx, id)
+	if err != nil {
+		return nil, h.error(err)
+	}
+	return connect.NewResponse(&componenttestsv1.CancelComponentTestSweepResponse{Sweep: snapshot.toProto()}), nil
+}
+
+func (h *connectHandler) sweepWired() error {
+	if h.assets == nil || h.sweeper == nil {
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("component test sweep is not wired to the component registry"))
+	}
+	return nil
+}
+
+// newSweepRunner is the one construction of the server-owned sweep: the
+// production boundaries around the component registry, the test service and
+// the evidence store. ctx is the server's lifetime.
+func (h *connectHandler) newSweepRunner(ctx context.Context, executor domain.StoryExecutor) *sweepRunner {
+	deps := sweepDeps{
+		repo: h.sweeps,
+		plan: h.sweepPlan,
+		run: func(ctx context.Context, target sweepTarget, includeClosure bool) (domain.Report, error) {
+			report, err := h.service.Run(ctx, domain.Request{ComponentID: target.ComponentID, Version: target.Version, IncludeClosure: includeClosure})
+			if err != nil {
+				return report, err
 			}
-		}
-		assets = filtered
+			if evidenceErr := h.recordContractEvidence(ctx, report); evidenceErr != nil {
+				return report, fmt.Errorf("record evidence: %w", evidenceErr)
+			}
+			return report, nil
+		},
+		priorVerdict: func(ctx context.Context, target sweepTarget) (string, bool) {
+			existing, err := h.service.List(ctx, target.ComponentID, target.Version, 1)
+			if err != nil || len(existing) == 0 || existing[0].Verdict == domain.VerdictBlocked {
+				return "", false
+			}
+			versions, err := h.assets.ListVersions(ctx, target.ComponentID, 100000)
+			if err != nil {
+				return "", false
+			}
+			for _, version := range versions {
+				if version.Version == target.Version && h.storyEvidenceFresh(ctx, version) {
+					return string(existing[0].Verdict), true
+				}
+			}
+			return "", false
+		},
+		probe: func(context.Context) error { return nil },
+	}
+	if prober, ok := executor.(domain.ExecutorProber); ok {
+		deps.probe = prober.Probe
+	}
+	return newSweepRunner(ctx, deps)
+}
+
+// sweepPlan lists the versions a sweep covers: every sweepable version of
+// every asset the filter names (all assets when it is empty), in a stable order.
+func (h *connectHandler) sweepPlan(ctx context.Context, filter string) ([]sweepTarget, error) {
+	assets, err := h.assets.List(ctx, components.SearchQuery{Limit: 100000})
+	if err != nil {
+		return nil, err
 	}
 	sort.Slice(assets, func(i, j int) bool { return assets[i].LibraryID < assets[j].LibraryID })
-	response := &componenttestsv1.SweepComponentTestsResponse{}
+	var targets []sweepTarget
 	for _, asset := range assets {
-		versions, versionErr := h.assets.ListVersions(ctx, asset.ID, 100000)
-		if versionErr != nil {
-			response.Errors = append(response.Errors, fmt.Sprintf("%s: list versions: %v", asset.LibraryID, versionErr))
-			response.Complete = false
+		if filter != "" && asset.ID != filter && asset.LibraryID != filter && asset.CatalogID != filter {
 			continue
+		}
+		versions, err := h.assets.ListVersions(ctx, asset.ID, 100000)
+		if err != nil {
+			return nil, fmt.Errorf("%s: list versions: %w", asset.LibraryID, err)
 		}
 		sort.Slice(versions, func(i, j int) bool { return versions[i].Version < versions[j].Version })
 		for _, version := range versions {
@@ -405,81 +442,12 @@ func (h *connectHandler) SweepComponentTests(ctx context.Context, req *connect.R
 			// source-tree story contract are authoring/index records, not
 			// runnable evidence targets; attempting them makes a corpus sweep
 			// wait on a preview that cannot exist and distorts freshness counts.
-			if !h.sweepableVersion(version) {
-				response.Skipped++
-				continue
-			}
-			response.Planned++
-			key := asset.LibraryID + "@" + version.Version
-			if req.Msg.GetResume() {
-				previous := sweep.Results[key]
-				if previous == "" && h.sweeps != nil {
-					existing, listErr := h.service.List(ctx, asset.ID, version.Version, 1)
-					if listErr != nil {
-						response.Errors = append(response.Errors, fmt.Sprintf("%s@%s: read prior report: %v", asset.LibraryID, version.Version, listErr))
-					} else if len(existing) > 0 && existing[0].Verdict != domain.VerdictBlocked && h.storyEvidenceFresh(ctx, version) {
-						previous = string(existing[0].Verdict)
-						sweep.Results[key] = previous
-						if saveErr := h.sweeps.Save(ctx, sweep); saveErr != nil {
-							return nil, h.error(saveErr)
-						}
-					}
-				}
-				if previous != "" && previous != string(domain.VerdictBlocked) {
-					response.Skipped++
-					continue
-				}
-			}
-			response.Started++
-			report, runErr := h.service.Run(ctx, domain.Request{ComponentID: asset.ID, Version: version.Version, IncludeClosure: req.Msg.GetIncludeClosure()})
-			if runErr != nil {
-				response.Blocked++
-				response.Errors = append(response.Errors, fmt.Sprintf("%s@%s: %v", asset.LibraryID, version.Version, runErr))
-				if h.sweeps != nil {
-					sweep.Results[key] = string(domain.VerdictBlocked)
-					if saveErr := h.sweeps.Save(ctx, sweep); saveErr != nil {
-						return nil, h.error(saveErr)
-					}
-				}
-				continue
-			}
-			if evidenceErr := h.recordContractEvidence(ctx, report); evidenceErr != nil {
-				response.Errors = append(response.Errors, fmt.Sprintf("%s@%s: record evidence: %v", asset.LibraryID, version.Version, evidenceErr))
-			}
-			response.Reports = append(response.Reports, toProto(report))
-			if h.sweeps != nil {
-				sweep.Results[key] = string(report.Verdict)
-				if saveErr := h.sweeps.Save(ctx, sweep); saveErr != nil {
-					return nil, h.error(saveErr)
-				}
-			}
-			switch report.Verdict {
-			case domain.VerdictPassed:
-				response.Passed++
-			case domain.VerdictFailed:
-				response.Failed++
-			case domain.VerdictBlocked:
-				response.Blocked++
+			if h.sweepableVersion(version) {
+				targets = append(targets, sweepTarget{ComponentID: asset.ID, LibraryID: asset.LibraryID, Version: version.Version})
 			}
 		}
 	}
-	response.Complete = len(response.Errors) == 0 && response.Blocked == 0
-	if h.sweeps != nil {
-		nextStatus := domain.SweepComplete
-		if response.Blocked > 0 {
-			nextStatus = domain.SweepBlocked
-		} else if len(response.Errors) > 0 || response.Failed > 0 {
-			nextStatus = domain.SweepFailed
-		}
-		if err := sweep.TransitionStatus(nextStatus); err != nil {
-			return nil, h.error(err)
-		}
-		sweep.CompletedAt = time.Now().UTC()
-		if saveErr := h.sweeps.Save(ctx, sweep); saveErr != nil {
-			return nil, h.error(saveErr)
-		}
-	}
-	return connect.NewResponse(response), nil
+	return targets, nil
 }
 
 func (h *connectHandler) storyEvidenceFresh(ctx context.Context, version components.ComponentVersion) bool {
@@ -516,9 +484,13 @@ func (h *connectHandler) storyContractPath(version components.ComponentVersion) 
 
 func (h *connectHandler) error(err error) error {
 	var validation domain.ValidationError
+	var sourceChanged *domain.SourceChangedError
 	switch {
 	case errors.As(err, &validation):
 		return connect.NewError(connect.CodeInvalidArgument, err)
+	case errors.As(err, &sourceChanged):
+		// The caller's own edits kept moving the source; running again is the remedy.
+		return connect.NewError(connect.CodeAborted, err)
 	case errors.Is(err, sql.ErrNoRows):
 		return connect.NewError(connect.CodeNotFound, err)
 	default:
@@ -529,8 +501,11 @@ func (h *connectHandler) error(err error) error {
 	}
 }
 
-func toProto(report domain.Report) *componenttestsv1.ComponentTestReport {
-	out := &componenttestsv1.ComponentTestReport{Id: report.ID, RootLibraryId: report.RootLibraryID, RootVersion: report.RootVersion, IncludeClosure: report.IncludeClosure, CreatedAt: timestamppb.New(report.CreatedAt), Verdict: string(report.Verdict), SourceRevision: report.SourceRevision, Results: make([]*componenttestsv1.ComponentTestResult, 0, len(report.Results)), Artifacts: make([]*componenttestsv1.ComponentTestArtifact, 0, len(report.Artifacts))}
+// toProto renders a report for the wire. `current` reports whether running the
+// test now would reuse it (see Service.Currency); it is computed on read.
+func toProto(report domain.Report, currency func(domain.Report) domain.Currency) *componenttestsv1.ComponentTestReport {
+	verdict := currency(report)
+	out := &componenttestsv1.ComponentTestReport{Current: proto.Bool(verdict.Current), StaleReason: staleReasonToProto(verdict.Reason), Id: report.ID, RootLibraryId: report.RootLibraryID, RootVersion: report.RootVersion, IncludeClosure: report.IncludeClosure, CreatedAt: timestamppb.New(report.CreatedAt), Verdict: string(report.Verdict), SourceRevision: report.SourceRevision, Results: make([]*componenttestsv1.ComponentTestResult, 0, len(report.Results)), Artifacts: make([]*componenttestsv1.ComponentTestArtifact, 0, len(report.Artifacts))}
 	for _, result := range report.Results {
 		protoResult := &componenttestsv1.ComponentTestResult{Stage: string(result.Stage), AssetLibraryId: result.AssetLibraryID, Version: result.Version, Subject: result.Subject, Verdict: string(result.Verdict), Message: result.Message, Remediation: result.Remediation}
 		for _, evidence := range result.Evidence {
@@ -548,13 +523,32 @@ func toProto(report domain.Report) *componenttestsv1.ComponentTestReport {
 	return out
 }
 
+func staleReasonToProto(reason domain.StaleReason) componenttestsv1.ReportStaleReason {
+	switch reason {
+	case domain.StaleSourceChanged:
+		return componenttestsv1.ReportStaleReason_REPORT_STALE_REASON_SOURCE_CHANGED
+	case domain.StaleMeasurementChanged:
+		return componenttestsv1.ReportStaleReason_REPORT_STALE_REASON_MEASUREMENT_CHANGED
+	case domain.StalePolicyChanged:
+		return componenttestsv1.ReportStaleReason_REPORT_STALE_REASON_POLICY_CHANGED
+	case domain.StaleExecutorUnavailable:
+		return componenttestsv1.ReportStaleReason_REPORT_STALE_REASON_EXECUTOR_UNAVAILABLE
+	case domain.StaleNotComparable:
+		return componenttestsv1.ReportStaleReason_REPORT_STALE_REASON_NOT_COMPARABLE
+	}
+	return componenttestsv1.ReportStaleReason_REPORT_STALE_REASON_UNSPECIFIED
+}
+
 var Endpoints = []module.EndpointDescriptor{
 	{ID: "validation_validate_target", Path: scenariovalidationconnect.ScenarioValidationServiceValidateTargetProcedure, Method: "POST", Summary: "Validate a first-class repository target", Category: "validation"},
 	{ID: "component_tests_run", Path: componenttestsconnect.ComponentTestsServiceRunComponentTestProcedure, Method: "POST", Summary: "Run a version-pinned component or hook contract", Category: "component-tests"},
 	{ID: "component_tests_rerun", Path: componenttestsconnect.ComponentTestsServiceRerunComponentTestProcedure, Method: "POST", Summary: "Rerun a durable component test report", Category: "component-tests"},
 	{ID: "component_tests_get", Path: componenttestsconnect.ComponentTestsServiceGetComponentTestReportProcedure, Method: "POST", Summary: "Get a durable component test report", Category: "component-tests"},
 	{ID: "component_tests_list", Path: componenttestsconnect.ComponentTestsServiceListComponentTestReportsProcedure, Method: "POST", Summary: "List durable component test reports", Category: "component-tests"},
-	{ID: "component_tests_sweep", Path: componenttestsconnect.ComponentTestsServiceSweepComponentTestsProcedure, Method: "POST", Summary: "Run the resumable full-corpus component-test sweep", Category: "component-tests"},
+	{ID: "component_tests_queue", Path: componenttestsconnect.ComponentTestsServiceGetComponentTestQueueProcedure, Method: "POST", Summary: "Read the queue in front of the browser: what runs and what waits", Category: "component-tests"},
+	{ID: "component_tests_sweep", Path: componenttestsconnect.ComponentTestsServiceSweepComponentTestsProcedure, Method: "POST", Summary: "Start (or join) the server-owned, resumable full-corpus component-test sweep", Category: "component-tests"},
+	{ID: "component_tests_sweep_status", Path: componenttestsconnect.ComponentTestsServiceGetComponentTestSweepProcedure, Method: "POST", Summary: "Read a sweep's progress: counts, the version in flight, failures", Category: "component-tests"},
+	{ID: "component_tests_sweep_cancel", Path: componenttestsconnect.ComponentTestsServiceCancelComponentTestSweepProcedure, Method: "POST", Summary: "Stop a running sweep after the version in flight; it stays resumable", Category: "component-tests"},
 	{ID: "component_tests_validate_scenario", Path: scenariovalidationconnect.ScenarioValidationServiceValidateScenarioProcedure, Method: "POST", Summary: "Run the catalog component-test suite for Test Genie", Category: "component-tests"},
 	{ID: "component_tests_preview_fix", Path: scenariovalidationconnect.ScenarioValidationServicePreviewFixProcedure, Method: "POST", Summary: "Preview component-test fixes", Category: "component-tests"},
 	{ID: "component_tests_apply_fix", Path: scenariovalidationconnect.ScenarioValidationServiceApplyFixProcedure, Method: "POST", Summary: "Apply component-test fixes", Category: "component-tests"},

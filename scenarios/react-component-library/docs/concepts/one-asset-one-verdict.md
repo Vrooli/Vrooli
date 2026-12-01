@@ -13,6 +13,16 @@ resolution, and returns one aggregate verdict. The authoritative command is:
 react-component-library asset check <asset-id>
 ```
 
+For an asset's open draft, `PUBLISHABLE` means draft-publish will accept it: the
+last stage, `preflight`, runs the publish preflight itself (the code behind
+`components check`: story coverage, story retirement, the experience contract's
+state ids, version shape, dependencies), and every check it refuses is a
+blocking `catalog.preflight.<stage>` finding under the same verdict. A preflight
+that cannot run is `FAULT`. A released version is not published again, so its
+preflight stage is `n/a` and its verdict is the one its gates and tests give it. The
+preflight refreshes the registry index for the draft it checks, as `components check` does, so a check
+leaves files and evidence untouched but is not free of registry writes.
+
 This document records the architecture and the evidence for the
 `react-component-library-one-asset-one-verdict-unwedgeable` plan. The central
 workflow is implemented. The plan-wide completion gates remain open where the

@@ -7,6 +7,7 @@
     "1.0.2",
     "1.0.3"
   ],
+  "description": "The message- or form-oriented attachment with upload progress, retry, cancellation, scanning state, preview, removal, and accessible status for each file independently.",
   "designStyles": [
     {
       "affinity": "native",
@@ -14,12 +15,14 @@
       "styleId": "vrooli-default"
     }
   ],
+  "displayName": "AttachmentPreview",
   "draft": "",
   "evictedVersions": [
     "1.0.1",
     "1.0.2",
     "1.0.3"
   ],
-  "latest": "1.0.5",
-  "libraryId": "react-component-library:AttachmentPreview"
+  "latest": "1.0.6",
+  "libraryId": "react-component-library:AttachmentPreview",
+  "tags": []
 }

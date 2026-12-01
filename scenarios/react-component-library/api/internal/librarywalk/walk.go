@@ -47,6 +47,11 @@ func FullCorpus() Scope { return Scope{} }
 // use it instead of opening a second filesystem-discovery policy in a gate.
 func Glob(pattern string) ([]string, error) { return filepath.Glob(pattern) }
 
+// AssetKinds are the library directories that hold versioned, story-bearing
+// assets. Gates iterate this one list instead of copying it; Kinds below lists
+// what is actually on disk.
+var AssetKinds = []string{"foundations", "hooks", "services", "primitives", "components"}
+
 // Kinds returns live asset-kind directories, including support. Generated and
 // quarantined directories are excluded by the same traversal policy.
 func Kinds(root string) ([]string, error) {

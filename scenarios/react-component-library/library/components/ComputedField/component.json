@@ -7,6 +7,7 @@
     "1.0.1",
     "1.0.2"
   ],
+  "description": "The read-only or overridable field whose value derives from other values through the dependency graph, recalculating only the affected nodes rather than the whole form.",
   "designStyles": [
     {
       "affinity": "native",
@@ -14,12 +15,15 @@
       "styleId": "vrooli-default"
     }
   ],
+  "displayName": "ComputedField",
   "draft": "",
   "evictedVersions": [
     "1.0.0",
     "1.0.1",
-    "1.0.2"
+    "1.0.2",
+    "1.0.3"
   ],
-  "latest": "1.0.4",
-  "libraryId": "react-component-library:ComputedField"
+  "latest": "1.0.7",
+  "libraryId": "react-component-library:ComputedField",
+  "tags": []
 }

@@ -33,14 +33,14 @@ func TestValidateVersionShapeChecksLiveVersionsAndRespectsRetirementAndScope(t *
 		}
 		return versionDir
 	}
-	writeVersion("components", "Healthy", "components.healthy", `{"catalogId":"components.healthy"}`, map[string]string{
+	writeVersion("components", "Healthy", "components.healthy", `{"latest":"1.0.0","catalogId":"components.healthy"}`, map[string]string{
 		"Healthy.tsx": "export const Healthy = () => null;", "story.tsx": "export default {};", "story.json": "{}", "dependencies.json": "{}",
 	})
-	writeVersion("components", "Broken", "components.broken", `{"catalogId":"components.broken"}`, map[string]string{
+	writeVersion("components", "Broken", "components.broken", `{"latest":"1.0.0","catalogId":"components.broken"}`, map[string]string{
 		"Unexpected.md": "not part of a published version", "nested/extra.ts": "forbidden nested file",
 	})
-	writeVersion("primitives", "Uncataloged", "", `{"catalogId":"react-component-library:Uncataloged"}`, map[string]string{"Uncataloged.tsx": "export {};"})
-	writeVersion("hooks", "Retired", "hooks.retired", `{"catalogId":"hooks.retired","deprecatedVersions":["1.0.0"]}`, map[string]string{"Retired.tsx": "export {};"})
+	writeVersion("primitives", "Uncataloged", "", `{"latest":"1.0.0","catalogId":"react-component-library:Uncataloged"}`, map[string]string{"Uncataloged.tsx": "export {};"})
+	writeVersion("hooks", "Retired", "hooks.retired", `{"latest":"1.0.0","catalogId":"hooks.retired","deprecatedVersions":["1.0.0"]}`, map[string]string{"Retired.tsx": "export {};"})
 	retiredFolder := filepath.Join(library, "components", "Broken", "versions", "1.0.0.retired")
 	require.NoError(t, os.MkdirAll(retiredFolder, 0o700))
 

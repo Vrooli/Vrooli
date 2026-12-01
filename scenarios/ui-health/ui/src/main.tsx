@@ -1,6 +1,7 @@
 import { SpatialNavProvider } from "@vrooli/iframe-bridge/react";
 import { i18n } from "./i18n";
 import { LibraryStringsProvider } from "@vrooli/react-component-library/useLocale/1";
+import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1";
 // INTEROP-CRITICAL: interop-sensitive configuration below — do not remove without checking host-frame embedding.
 import React from "react";
 import ReactDOM from "react-dom/client";
@@ -56,6 +57,7 @@ async function bootstrap() {
   ReactDOM.createRoot(appRoot).render(
     // vrooli:library-strings-provider start
     <LibraryStringsProvider translate={(key, fallback) => i18n.t(key, { defaultValue: fallback })}>
+      <BaseStyles />
     <React.StrictMode>
       <SpatialNavProvider controller={spatialNav}>
         <QueryClientProvider client={queryClient}>

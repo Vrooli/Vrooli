@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "react-component-library",
   "generator": "v1.0.0",
-  "manifest_hash": "6c3ad706bb28af1f9386ba958ac903a114a4c44bb6cd561f8b8cbfe18f2311f6",
+  "manifest_hash": "8d63ea27ef4caeae46e195bd483440764cfd1f5f11c027a68b57dc80e0da92ed",
   "commands": [
     {
       "path": "activity events",
@@ -141,6 +141,14 @@
       "observed_primitive": "proto_list"
     },
     {
+      "path": "components content-delete",
+      "group": "components",
+      "command": "content-delete",
+      "binding": "ComponentAuthoringService.DeleteComponentContent",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
       "path": "components content-set",
       "group": "components",
       "command": "content-set",
@@ -153,6 +161,14 @@
       "group": "components",
       "command": "draft-begin",
       "binding": "ComponentAuthoringService.BeginComponentVersion",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "components draft-discard",
+      "group": "components",
+      "command": "draft-discard",
+      "binding": "VersionLifecycleService.CleanupDraft",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
@@ -215,6 +231,22 @@
       "group": "components",
       "command": "sweep",
       "binding": "ComponentTestsService.SweepComponentTests",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "components sweep-cancel",
+      "group": "components",
+      "command": "sweep-cancel",
+      "binding": "ComponentTestsService.CancelComponentTestSweep",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "components sweep-status",
+      "group": "components",
+      "command": "sweep-status",
+      "binding": "ComponentTestsService.GetComponentTestSweep",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },

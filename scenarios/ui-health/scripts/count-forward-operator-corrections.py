@@ -133,6 +133,22 @@ def load_review(path: Path) -> dict:
     if not isinstance(anchors, list) or not anchors:
         raise ValueError("review manifest needs at least one review_evidence anchor")
     review["review_evidence"] = [safe_anchor(anchor, "review_evidence") for anchor in anchors]
+    pages = review.get("reviewed_pages", [])
+    if not isinstance(pages, list) or not pages:
+        raise ValueError("review manifest needs reviewed_pages with a page_id and evidence anchor for every reviewed page")
+    seen_pages = set()
+    normalized_pages = []
+    for page in pages:
+        if not isinstance(page, dict) or not page.get("page_id"):
+            raise ValueError("each reviewed_pages entry needs a page_id")
+        page_id = str(page["page_id"])
+        if page_id in seen_pages:
+            raise ValueError(f"duplicate reviewed page_id {page_id!r}")
+        seen_pages.add(page_id)
+        normalized_pages.append({"page_id": page_id, "route": str(page.get("route", "")),
+                                 "viewport": str(page.get("viewport", "")),
+                                 "evidence": safe_anchor(page.get("evidence", {}), "reviewed page evidence")})
+    review["reviewed_pages"] = normalized_pages
     review["_start"], review["_end"] = start, end
     return review
 
@@ -211,6 +227,9 @@ def read_jsonl(path: Path) -> list[dict]:
 
 def publish(review: dict, candidates: list[dict], decisions: list[dict], discovery_coverage: dict | None = None) -> dict:
     by_id = {item["evidence_id"]: item for item in candidates}
+    if len(by_id) != len(candidates):
+        raise ValueError("candidate evidence_id values must be unique")
+    page_ids = {page["page_id"] for page in review["reviewed_pages"]}
     seen_decisions = set()
     confirmed, ambiguous, excluded = [], [], []
     for decision in decisions:
@@ -229,6 +248,10 @@ def publish(review: dict, candidates: list[dict], decisions: list[dict], discove
         if outcome == "confirmed":
             if not decision.get("defect_key") or not decision.get("defect_class"):
                 raise ValueError(f"confirmed item {ident} needs defect_key and defect_class")
+            linked_pages = decision.get("page_ids")
+            if not isinstance(linked_pages, list) or not linked_pages or not set(map(str, linked_pages)) <= page_ids:
+                raise ValueError(f"confirmed item {ident} needs page_ids linked to reviewed_pages")
+            decision = {**decision, "page_ids": sorted(set(map(str, linked_pages)))}
             confirmed.append((decision, by_id[ident], anchor))
         elif outcome == "ambiguous":
             ambiguous.append((decision, by_id[ident], anchor))
@@ -244,33 +267,42 @@ def publish(review: dict, candidates: list[dict], decisions: list[dict], discove
     for key, group in sorted(grouped.items()):
         first_decision, _, first_anchor = group[0]
         classes = sorted({str(decision["defect_class"]) for decision, _, _ in group})
+        linked_pages = sorted({page_id for decision, _, _ in group for page_id in decision["page_ids"]})
         counted.append({"defect_key": key, "defect_class": classes[0] if len(classes) == 1 else "needs-class-reconciliation",
                         "review_id": review["review_id"], "review_evidence": review["review_evidence"],
+                        "page_ids": linked_pages,
                         "review_anchor": first_anchor,
                         "transcript_anchors": [anchor for _, item, _ in group for anchor in item.get("source_anchors", [])],
                         "deduplicated_source_mentions": len(group)})
     unknown = len(by_id) - len(seen_decisions)
     source_counts = Counter(anchor["source"] for item in candidates for anchor in item.get("source_anchors", []))
     source_state = source_inventory()
+    coverage_sources = (discovery_coverage or {}).get("source_availability", {})
     required_sources = ("claude", "codex", "web-console")
-    degraded_sources = [name for name in required_sources if source_state[name]["state"] != "readable"]
-    if source_state["agent-manager"]["state"] not in ("readable", "unavailable", "empty"):
+    degraded_sources = [name for name in required_sources if coverage_sources.get(name, {}).get("state") != "readable"]
+    if coverage_sources.get("agent-manager", {}).get("state") not in ("readable", "unavailable", "empty"):
         degraded_sources.append("agent-manager")
+    if not discovery_coverage:
+        degraded_sources.append("discovery_coverage_missing")
     class_conflicts = any(len({str(decision["defect_class"]) for decision, _, _ in group}) > 1 for group in grouped.values())
     complete = unknown == 0 and not ambiguous and not degraded_sources and not class_conflicts
     return {
         "schema_version": 1,
-        "metric": "operator_caught_defects_per_ui_review",
+        "metric": "operator_caught_defects_per_reviewed_page",
         "review_id": review["review_id"], "scenario": review["scenario"],
         "review_status": review["status"], "review_started_at": review["review_started_at"],
         "review_ended_at": review["review_ended_at"],
-        "count": len(counted), "count_status": "complete" if complete else "provisional",
+        "count": len(counted), "reviewed_pages": review["reviewed_pages"],
+        "reviewed_page_count": len(page_ids),
+        "defect_page_pairs": sum(len(item["page_ids"]) for item in counted),
+        "defects_per_reviewed_page": round(sum(len(item["page_ids"]) for item in counted) / len(page_ids), 4),
+        "count_status": "complete" if complete else "provisional",
         "counted_defects": counted,
         "coverage": {"candidate_messages": len(candidates), "confirmed_mentions": len(confirmed),
                      "unique_confirmed_defects": len(counted), "ambiguous_mentions": len(ambiguous),
                      "unreviewed_unknown_mentions": unknown, "excluded_mentions": len(excluded),
                      "candidate_messages_by_source": dict(source_counts), "source_availability": source_state,
-                     "degraded_sources": degraded_sources, "defect_class_conflicts": class_conflicts,
+                     "degraded_sources": sorted(set(degraded_sources)), "defect_class_conflicts": class_conflicts,
                      "adjudicated_candidate_fraction": round(len(seen_decisions) / len(by_id), 4) if by_id else 1.0},
         "discovery_coverage": discovery_coverage or {"source_availability_at_discovery": "not-retained"},
         "limitations": [
@@ -293,11 +325,36 @@ def main() -> int:
     publish_parser.add_argument("--candidates", type=Path, required=True)
     publish_parser.add_argument("--adjudications", type=Path, required=True, help="JSONL: evidence_id, review_id, decision; confirmed also needs defect_key/class/review_anchor")
     publish_parser.add_argument("--output", type=Path, default=DEFAULT_PRIVATE / "published-count.json")
+    trend_parser = sub.add_parser("trend", help="summarize per-review adjudicated defects per reviewed page")
+    trend_parser.add_argument("--reports", type=Path, nargs="+", required=True, help="private completed-count JSON reports")
+    trend_parser.add_argument("--output", type=Path, default=DEFAULT_PRIVATE / "trend.json")
     args = parser.parse_args()
     try:
-        for path_arg in (args.review, getattr(args, "candidates", None), getattr(args, "adjudications", None), args.output):
+        for path_arg in (getattr(args, "review", None), getattr(args, "candidates", None), getattr(args, "adjudications", None), *getattr(args, "reports", []), args.output):
             if path_arg is not None:
                 ensure_private_path(path_arg)
+        if args.command == "trend":
+            reports = [read_json(path) for path in args.reports]
+            if not reports:
+                raise ValueError("trend requires at least one review report")
+            ids = [report.get("review_id") for report in reports]
+            if any(not ident for ident in ids) or len(set(ids)) != len(ids):
+                raise ValueError("trend reports must have distinct review_id values")
+            rows = [{"review_id": r["review_id"], "scenario": r.get("scenario"),
+                     "review_ended_at": r.get("review_ended_at"), "count_status": r.get("count_status"),
+                     "operator_caught_defect_page_pairs": r.get("defect_page_pairs"),
+                     "reviewed_page_count": r.get("reviewed_page_count"),
+                     "defects_per_reviewed_page": r.get("defects_per_reviewed_page"),
+                     "coverage": r.get("coverage", {})} for r in reports]
+            complete = [r for r in rows if r["count_status"] == "complete" and isinstance(r["defects_per_reviewed_page"], (int, float)) and r["reviewed_page_count"]]
+            trend = {"schema_version": 1, "metric": "operator_caught_defects_per_reviewed_page",
+                     "review_count": len(rows), "complete_review_count": len(complete), "reviews": rows,
+                     "complete_review_mean": round(sum(r["defects_per_reviewed_page"] for r in complete) / len(complete), 4) if complete else None,
+                     "trend_status": "complete" if len(complete) == len(rows) else "provisional",
+                     "limitations": ["Provisional reviews remain visible and are excluded from the mean; they are not zero.", "Review windows can miss delayed feedback; discovery phrases are candidates only."]}
+            write_private(args.output, trend)
+            print(json.dumps({"review_count": len(rows), "complete_review_count": len(complete), "trend_status": trend["trend_status"], "private_output": str(args.output)}))
+            return 0
         review = load_review(args.review)
         if args.command == "discover":
             candidates, coverage = discover(review)

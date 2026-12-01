@@ -123,19 +123,43 @@ describe("catalog usage-contract coverage", () => {
     );
   });
 
-  it.each([
-    { name: "AppShell", version: "2.1.8", contractTemplateVersion: "2.1.8" },
-    { name: "AsyncBoundary", version: "1.0.12", contractTemplateVersion: "1.0.12" },
-    { name: "BottomNav", version: "1.5.8", contractTemplateVersion: "1.5.8" },
-    { name: "List", version: "1.2.0", contractTemplateVersion: "1.2.0" },
-    { name: "AppNotificationSettings", version: "1.0.6", contractTemplateVersion: "1.0.7-draft.1" },
-    { name: "page-section", version: "0.1.0", contractTemplateVersion: "0.1.1-draft.1" },
-  ])(
-    "fails closed on missing and wrong-version contracts for $name@$version",
-    ({ name, version, contractTemplateVersion }) => {
+  // The real assets whose contracts are checked end to end. The list is data;
+  // each asset's current latest version, source and contract come from the
+  // library, so a draft publishing or a version being evicted never breaks the
+  // test. An asset whose latest has no usage-contract.json is a finding about
+  // that asset, and fails here with its name.
+  const CHECKED_ASSETS = [
+    "AppShell",
+    "AsyncBoundary",
+    "BottomNav",
+    "List",
+    "AppNotificationSettings",
+    "page-section",
+  ];
+
+  it.each(CHECKED_ASSETS)(
+    "fails closed on missing and wrong-version contracts for %s at its latest",
+    (name) => {
+      const sourceLibrary = path.resolve(import.meta.dirname, "../../../library");
+      const manifest = JSON.parse(
+        fs.readFileSync(path.join(sourceLibrary, "components", name, "component.json"), "utf8"),
+      ) as { latest?: string };
+      const version = manifest.latest ?? "";
+      expect(version, `${name} has no latest version`).not.toBe("");
+      const contractTemplatePath = path.join(
+        sourceLibrary,
+        "components",
+        name,
+        "versions",
+        version,
+        "usage-contract.json",
+      );
+      expect(
+        fs.existsSync(contractTemplatePath),
+        `${name}@${version} (latest) has no usage-contract.json`,
+      ).toBe(true);
       const libraryRoot = fs.mkdtempSync(path.join(os.tmpdir(), `rcl-${name}-identity-`));
       tempDirs.push(libraryRoot);
-      const sourceLibrary = path.resolve(import.meta.dirname, "../../../library");
       const sourceVersion = path.join(sourceLibrary, "components", name, "versions", version);
       const componentRoot = path.join(libraryRoot, "components", name);
       const targetVersion = path.join(componentRoot, "versions", version);
@@ -153,14 +177,6 @@ describe("catalog usage-contract coverage", () => {
       if (!sourceName) throw new Error(`No TSX source found for ${name}@${version}`);
       fs.copyFileSync(path.join(sourceVersion, sourceName), path.join(targetVersion, sourceName));
 
-      const contractTemplatePath = path.join(
-        sourceLibrary,
-        "components",
-        name,
-        "versions",
-        contractTemplateVersion,
-        "usage-contract.json",
-      );
       const contractPath = path.join(targetVersion, "usage-contract.json");
       const missing = run({ library: libraryRoot });
       expect(missing.status).toBe(1);

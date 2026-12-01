@@ -102,9 +102,18 @@ func (h *Handler) ReadTestBody(ctx context.Context, req *connect.Request[validat
 	if err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
-	workspaceRoot := filepath.Join(scenarioRoot, filepath.Clean(req.Msg.GetWorkspace()))
+	workspaceRoot, err := workspacePath(scenarioRoot, req.Msg.GetWorkspace())
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, connect.NewError(connect.CodeNotFound, err)
+		}
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
 	if info, statErr := os.Stat(workspaceRoot); statErr != nil || !info.IsDir() {
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("workspace %q not found", req.Msg.GetWorkspace()))
+	}
+	if err := existingPathWithinRoot(workspaceRoot, req.Msg.GetFile()); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	body, err := gotest.ReadTestBody(gotest.BodyRequest{
 		Root: workspaceRoot, Workspace: req.Msg.GetWorkspace(), File: req.Msg.GetFile(), TestID: req.Msg.GetTestId(), MaxBytes: req.Msg.GetMaxBytes(),
@@ -137,6 +146,9 @@ func (h *Handler) RunMutationPilot(ctx context.Context, req *connect.Request[val
 	}
 	workspaceRoot, err := workspacePath(scenarioRoot, req.Msg.GetWorkspace())
 	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, connect.NewError(connect.CodeNotFound, err)
+		}
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	if info, statErr := os.Stat(workspaceRoot); statErr != nil || !info.IsDir() {
@@ -185,11 +197,46 @@ func workspacePath(scenarioRoot, workspace string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	root, err = filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", fmt.Errorf("resolve scenario root: %w", err)
+	}
 	path, err := filepath.Abs(filepath.Join(root, clean))
-	if err != nil || (path != root && !strings.HasPrefix(path, root+string(filepath.Separator))) {
+	if err != nil || !pathWithinRoot(root, path) {
 		return "", fmt.Errorf("workspace must stay inside scenario: %q", workspace)
 	}
-	return path, nil
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", fmt.Errorf("resolve workspace %q: %w", workspace, err)
+	}
+	if !pathWithinRoot(root, resolved) {
+		return "", fmt.Errorf("workspace must stay inside scenario: %q", workspace)
+	}
+	return resolved, nil
+}
+
+func pathWithinRoot(root, path string) bool {
+	rel, err := filepath.Rel(root, path)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
+}
+
+func existingPathWithinRoot(root, relative string) error {
+	if filepath.IsAbs(relative) {
+		return fmt.Errorf("file must be relative: %q", relative)
+	}
+	clean := filepath.Clean(filepath.FromSlash(relative))
+	candidate := filepath.Join(root, clean)
+	if !pathWithinRoot(root, candidate) {
+		return fmt.Errorf("file escapes workspace: %q", relative)
+	}
+	resolved, err := filepath.EvalSymlinks(candidate)
+	if err != nil {
+		return fmt.Errorf("resolve file %q: %w", relative, err)
+	}
+	if !pathWithinRoot(root, resolved) {
+		return fmt.Errorf("file escapes workspace: %q", relative)
+	}
+	return nil
 }
 
 // SharedHandler adapts Unit Health's rich validation RPC to the shared

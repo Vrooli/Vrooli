@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"test-genie/internal/shared/stringmaps"
 )
 
 const ArtifactCatalogSchemaVersion = 1
@@ -150,7 +152,7 @@ func RegisterArtifact(scenarioDir, runID string, registration ArtifactRegistrati
 		ID: artifactID(runID, storageRoot, storagePath), Kind: kind, MediaType: mediaType,
 		Label: label, ProducingPhase: strings.TrimSpace(registration.ProducingPhase), SizeBytes: info.Size(),
 		CreatedAt: info.ModTime().UTC().Format(time.RFC3339Nano), AccessCapability: ArtifactAccessStream,
-		Metadata: cloneMetadata(registration.Metadata), Relationships: append([]ArtifactRelationship(nil), registration.Relationships...),
+		Metadata: stringmaps.CloneNonEmpty(registration.Metadata), Relationships: append([]ArtifactRelationship(nil), registration.Relationships...),
 		Comparison: registration.Comparison, Provenance: artifactProvenanceRuntime,
 		StorageRoot: storageRoot, StoragePath: storagePath,
 	}
@@ -255,17 +257,6 @@ func ensureReferencedStorageRoots(scenarioDir, runID string, artifacts []Artifac
 		}
 	}
 	return nil
-}
-
-func cloneMetadata(input map[string]string) map[string]string {
-	if len(input) == 0 {
-		return nil
-	}
-	out := make(map[string]string, len(input))
-	for key, value := range input {
-		out[key] = value
-	}
-	return out
 }
 
 // DiscoverArtifactCatalog inventories existing run-owned bytes without moving

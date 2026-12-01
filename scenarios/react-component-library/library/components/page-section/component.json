@@ -11,10 +11,10 @@
     }
   ],
   "displayName": "Page Section",
-  "draft": "0.1.1-draft.1",
+  "draft": "",
   "entry": "PageSectionDraftSource.tsx",
   "kind": "control",
-  "latest": "0.1.0",
+  "latest": "0.1.1",
   "libraryId": "react-component-library:page-section",
   "slot": "ui-pattern",
   "tags": [

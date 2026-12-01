@@ -254,7 +254,7 @@ func buildApplicabilityContext(env workspacepkg.Environment, cfg *workspacepkg.C
 		TargetRoot:            env.TargetRoot,
 		ScenarioName:          env.ScenarioName,
 		ScenarioDir:           env.ScenarioDir,
-		HasUI:                 dirExists(filepath.Join(env.ScenarioDir, "ui")),
+		HasUI:                 hasTargetUI(env),
 		HasAPI:                dirExists(filepath.Join(env.ScenarioDir, "api")),
 		Files:                 map[string]bool{},
 		PathGlobs:             map[string][]string{},
@@ -334,6 +334,18 @@ func safePathGlob(scenarioDir, pattern string) ([]string, error) {
 func dirExists(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.IsDir()
+}
+
+func hasTargetUI(env workspacepkg.Environment) bool {
+	if strings.TrimSpace(env.UIURL) != "" || dirExists(filepath.Join(env.ScenarioDir, "ui")) {
+		return true
+	}
+	manifest, err := workspacepkg.LoadServiceManifest(filepath.Join(env.ScenarioDir, ".vrooli", "service.json"))
+	if err != nil {
+		return false
+	}
+	_, declared := manifest.Ports["ui"]
+	return declared
 }
 
 func fileExists(path string) bool {

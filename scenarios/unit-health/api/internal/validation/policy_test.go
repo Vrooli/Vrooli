@@ -159,8 +159,21 @@ func TestResolveUnitPolicyProfileMissingRequiredRole(t *testing.T) {
 	}
 
 	findings := resolveUnitPolicyFindings("demo", inv, fixedNowStr)
-	if _, ok := findingByCode(findings, codeUnitRequiredRoleMissing); !ok {
+	var uiFinding Finding
+	for _, finding := range findings {
+		if finding.ID == codeUnitRequiredRoleMissing+"-ui" {
+			uiFinding = finding
+			break
+		}
+	}
+	if uiFinding.ID == "" {
 		t.Fatalf("expected UNIT_REQUIRED_ROLE_MISSING, got %v", codes(findings))
+	}
+	if !strings.Contains(uiFinding.Message, "No observed surface satisfies") || !strings.Contains(uiFinding.Evidence, "framework=vitest") {
+		t.Fatalf("role finding should identify the unsatisfied policy criteria without claiming the product surface is absent: %+v", uiFinding)
+	}
+	if !strings.Contains(uiFinding.Evidence, "adapter=react-vitest@1.0.0") || !strings.Contains(uiFinding.Evidence, "required_scripts=test,test:coverage") || !strings.Contains(uiFinding.Remediation, "scripts listed in the evidence") {
+		t.Fatalf("role finding should direct an existing surface toward its missing test setup: %+v", uiFinding)
 	}
 }
 
@@ -340,6 +353,29 @@ func TestResolveUnitPolicyProfileUngovernedUnsupportedSurface(t *testing.T) {
 	findings := resolveUnitPolicyFindings("demo", inv, fixedNowStr)
 	if _, ok := findingByCode(findings, codeUnitSurfaceUngoverned); !ok {
 		t.Fatalf("expected UNIT_SURFACE_UNGOVERNED, got %v", codes(findings))
+	}
+}
+
+func TestResolveUnitPolicyProfileAvoidsDuplicateRoleFindingForUnsupportedFramework(t *testing.T) {
+	root := t.TempDir()
+	writeUnitPolicyProfile(t, root, reactViteUnitPolicyProfile())
+	inv := discovery.Inventory{
+		Scenario: "demo",
+		RootPath: root,
+		Surfaces: []discovery.Surface{
+			{ID: "api", Kind: "api", Language: "go", RootPath: filepath.Join(root, "api")},
+			{ID: "cli", Kind: "cli", Language: "go", RootPath: filepath.Join(root, "cli")},
+			{ID: "ui", Kind: "ui", Language: "javascript", Framework: "react-scripts", RootPath: filepath.Join(root, "ui")},
+		},
+	}
+
+	findings := resolveUnitPolicyFindings("demo", inv, fixedNowStr)
+	if _, ok := findingByCode(findings, codeUnitRequiredRoleMissing); ok {
+		t.Fatalf("unsupported observed UI should not also be described as a missing surface role: %+v", findings)
+	}
+	ungoverned, ok := findingByCode(findings, codeUnitSurfaceUngoverned)
+	if !ok || ungoverned.SurfaceID != "ui" {
+		t.Fatalf("expected the specific ungoverned UI finding to remain actionable, got %+v", findings)
 	}
 }
 

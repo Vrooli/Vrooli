@@ -78,6 +78,14 @@ func (f *fakeExperienceReader) Get(_ context.Context, component experience.Compo
 
 func setupModule(t *testing.T, opts ...components.ModuleOption) (*mux.Router, string) {
 	t.Helper()
+	r, root, _ := setupModuleWithRepo(t, opts...)
+	return r, root
+}
+
+// setupModuleWithRepo is setupModule for tests that also change registry state
+// the HTTP surface cannot (for example marking a version evicted).
+func setupModuleWithRepo(t *testing.T, opts ...components.ModuleOption) (*mux.Router, string, internalcomponents.Repository) {
+	t.Helper()
 	d := db.NewSQLite(t)
 	require.NoError(t, apidb.EnsureSchemas(context.Background(), d,
 		apidb.SchemaProviderFunc(localdb.SystemSchema),
@@ -94,7 +102,7 @@ func setupModule(t *testing.T, opts ...components.ModuleOption) (*mux.Router, st
 	m := components.ModuleFromService(svc, repo, root, log.New(io.Discard, "", 0), opts...)
 	r := mux.NewRouter()
 	m.Mount(r)
-	return r, root
+	return r, root, repo
 }
 
 func TestComponentsReadsRequestRoutedDBPool(t *testing.T) {
@@ -165,8 +173,22 @@ func setupIngestModule(t *testing.T, reader internalcomponents.ScenarioSourceRea
 	return r, root
 }
 
+// proverRecorder answers each component-test request from its scripted
+// outcomes and records which versions were proven, in order.
+type proverRecorder struct {
+	failing map[string][]string
+	proven  []string
+}
+
+func (p *proverRecorder) ProveVersion(_ context.Context, libraryID, version string) (internalcomponents.VersionProof, error) {
+	p.proven = append(p.proven, libraryID+"@"+version)
+	failures := p.failing[version]
+	return internalcomponents.VersionProof{Passed: len(failures) == 0, ReportID: "ctr_" + version, Failures: failures}, nil
+}
+
 func TestModule_AuthoringWorkflowUsesLibraryIDAndPublishesOnlyAfterCheck(t *testing.T) {
-	r, root := setupModule(t)
+	prover := &proverRecorder{failing: map[string][]string{"1.1.0-draft.1": {"declared_behavior Opens: expected role button"}}}
+	r, root := setupModule(t, components.WithVersionProver(prover))
 
 	rw := callConnect(r, authoringconnect.ComponentAuthoringServiceInitializeComponentProcedure, `{
 		"slug":"Button",
@@ -192,15 +214,38 @@ func TestModule_AuthoringWorkflowUsesLibraryIDAndPublishesOnlyAfterCheck(t *test
 	require.Contains(t, rw.Body.String(), `"verdict":"passed"`)
 	require.Contains(t, rw.Body.String(), `"stage":"typescript"`)
 
+	// A draft whose component test fails is refused before it is frozen.
+	rw = callConnect(r, authoringconnect.ComponentAuthoringServicePublishComponentVersionProcedure,
+		`{"component":"react-component-library:Button","changelogMd":"Focused authoring workflow"}`)
+	require.Equal(t, http.StatusBadRequest, rw.Code, rw.Body.String())
+	require.Contains(t, rw.Body.String(), "failed_precondition")
+	require.Contains(t, rw.Body.String(), "declared_behavior Opens: expected role button")
+	require.NoDirExists(t, filepath.Join(root, "components", "Button", "versions", "1.1.0"))
+	require.Equal(t, []string{"react-component-library:Button@1.1.0-draft.1"}, prover.proven)
+
+	prover.failing = nil
+	prover.proven = nil
 	rw = callConnect(r, authoringconnect.ComponentAuthoringServicePublishComponentVersionProcedure,
 		`{"component":"react-component-library:Button","changelogMd":"Focused authoring workflow"}`)
 	require.Equal(t, http.StatusOK, rw.Code, rw.Body.String())
 	require.Contains(t, rw.Body.String(), `"version":"1.1.0"`)
+	require.Equal(t, []string{"react-component-library:Button@1.1.0-draft.1", "react-component-library:Button@1.1.0"}, prover.proven,
+		"the draft is proven before it is frozen and the release after, so the release has its own current evidence")
 	require.FileExists(t, filepath.Join(root, "components", "Button", "versions", "1.1.0", "story.json"))
 	manifest, err := os.ReadFile(filepath.Join(root, "components", "Button", "component.json"))
 	require.NoError(t, err)
 	require.Contains(t, string(manifest), `"latest": "1.1.0"`)
 	require.NotContains(t, string(manifest), `1.1.0-draft.1`)
+
+	// A retry of the same call after it succeeded is the same outcome, answered
+	// before any proof runs: nothing is left to publish and nothing to prove.
+	prover.proven = nil
+	rw = callConnect(r, authoringconnect.ComponentAuthoringServicePublishComponentVersionProcedure,
+		`{"component":"react-component-library:Button","changelogMd":"Focused authoring workflow"}`)
+	require.Equal(t, http.StatusOK, rw.Code, rw.Body.String())
+	require.Contains(t, rw.Body.String(), `"version":"1.1.0"`)
+	require.Contains(t, rw.Body.String(), `"alreadyPublished":true`)
+	require.Empty(t, prover.proven, "a retry after success must not rerun browser proofs")
 }
 
 func TestModule_UpdateComponentManifestAppliesGovernedMetadata(t *testing.T) {
@@ -243,9 +288,9 @@ func TestModule_UpdateComponentManifestAppliesGovernedMetadata(t *testing.T) {
 func TestModule_Shape(t *testing.T) {
 	r, _ := setupModule(t)
 	require.NotNil(t, r)
-	require.Len(t, components.Endpoints, 22, "the module documents every registry and authoring endpoint once")
+	require.Len(t, components.Endpoints, 23, "the module documents every registry and authoring endpoint once")
 	require.Equal(t, 12, componentsv1.File_react_component_library_v1_components_components_proto.Services().ByName("ComponentsService").Methods().Len())
-	require.Equal(t, 10, componentauthoringv1.File_react_component_library_v1_componentauthoring_component_authoring_proto.Services().ByName("ComponentAuthoringService").Methods().Len())
+	require.Equal(t, 11, componentauthoringv1.File_react_component_library_v1_componentauthoring_component_authoring_proto.Services().ByName("ComponentAuthoringService").Methods().Len())
 }
 
 func TestModule_IndexComponentsReconcilesUnlessSuppressed(t *testing.T) {
@@ -578,6 +623,42 @@ export const Button = () => null;
 	require.Contains(t, rw.Body.String(), `"evidenceStatus":"available"`)
 	require.Contains(t, rw.Body.String(), `http://captures/button.png`)
 	require.Equal(t, id, reader.component.ID)
+	require.Equal(t, "1.0.0", reader.component.Version, "an unspecified version describes the component's latest")
+}
+
+func TestModule_GetScopesComponentExperienceToTheRequestedVersion(t *testing.T) {
+	reader := &fakeExperienceReader{snapshot: experience.Snapshot{ContractID: "button", EvidenceStatus: "covered"}}
+	r, root, repo := setupModuleWithRepo(t, components.WithExperienceReader(reader))
+	writeButtonManifest(t, root, `/**
+ * @libraryId react-component-library:Button
+ * @version 1.0.0
+ */
+export const Button = () => null;
+`)
+	require.Equal(t, http.StatusOK, callConnect(r, componentsconnect.ComponentsServiceIndexComponentsProcedure, `{}`).Code)
+	body := callConnect(r, componentsconnect.ComponentsServiceGetComponentByLibraryIdProcedure, `{"libraryId":"react-component-library:Button"}`).Body.String()
+	idStart := strings.Index(body, `"id":"`) + len(`"id":"`)
+	id := body[idStart : idStart+strings.Index(body[idStart:], `"`)]
+
+	rw := callConnect(r, componentsconnect.ComponentsServiceGetComponentProcedure, `{"id":"`+id+`","includeExperience":true,"version":"1.0.0"}`)
+	require.Equal(t, http.StatusOK, rw.Code, rw.Body.String())
+	require.Equal(t, "1.0.0", reader.component.Version)
+
+	reader.component = experience.Component{}
+	rw = callConnect(r, componentsconnect.ComponentsServiceGetComponentProcedure, `{"id":"`+id+`","includeExperience":true,"version":"9.9.9"}`)
+	require.Equal(t, http.StatusBadRequest, rw.Code, rw.Body.String())
+	require.Contains(t, rw.Body.String(), "invalid_argument")
+	require.Contains(t, rw.Body.String(), `no version \"9.9.9\"`)
+	require.Empty(t, reader.component.ID, "an unknown version never reaches Experience Manager")
+
+	// An evicted version has no source or story contract on disk: claims cannot
+	// be bound to it, so it is refused rather than read as if it were current.
+	require.NoError(t, repo.SetVersionPresence(context.Background(), id, "1.0.0", "evicted"))
+	rw = callConnect(r, componentsconnect.ComponentsServiceGetComponentProcedure, `{"id":"`+id+`","includeExperience":true,"version":"1.0.0"}`)
+	require.Equal(t, http.StatusBadRequest, rw.Code, rw.Body.String())
+	require.Contains(t, rw.Body.String(), "failed_precondition")
+	require.Contains(t, rw.Body.String(), "evicted")
+	require.Empty(t, reader.component.ID, "an evicted version never reaches Experience Manager")
 }
 
 func TestModule_IndexSurfacesStaleDesignStyleFinding(t *testing.T) {

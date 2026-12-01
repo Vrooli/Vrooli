@@ -166,10 +166,12 @@ claims together. Do not move TSX alone.
    public args schema once, then keep stories data-only; use the `$` vocabulary
    only for allowlisted React nodes,
    icons, handlers, row keys, columns, and filters.
-4. Copy the canonical experience contract into
-   `library/components/<Slug>/versions/<version>/experience-contract.json`.
-   That immutable version directory, not RCL's scenario-level `experience/`
-   folder, is the reusable contract authority.
+4. Declare the component's experience contract at
+   `experience/components/<kebab-slug>.json`. That scenario-level file is the
+   only claims authority: a version directory never carries a copy, because an
+   immutable release cannot own claims that keep changing with the component's
+   states. Its states name stories by id, and evidence is attributed to the
+   version it was captured on.
 5. Replace the origin scenario's full component contract with a direct page
    library pin, or retain a local component only as an explicit additive
    wrapper. A wrapper declares `component.extends` and an extension purpose;

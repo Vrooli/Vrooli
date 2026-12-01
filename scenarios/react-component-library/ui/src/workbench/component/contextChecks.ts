@@ -1,17 +1,36 @@
+import type { Translate } from "../translate";
 import type { Verdict } from "../verdicts";
 import { overflowAt } from "./instruments";
 import type { SlotBox, SlotRoleMatch } from "./placement";
 import { REFERENCE_WIDTHS } from "./viewports";
 
 /**
- * The checks the in-context view reports. They are built from measurements,
- * never from the template's promises: an instrument that has not run, or whose
- * reading is missing or implausible, leaves its row unmeasured rather than
- * showing a pass.
+ * The checks only the in-context view can answer: where the component was
+ * placed, how the page around it behaves, and what a person judges by eye.
+ * They are built from measurements, never from the template's promises: an
+ * instrument that has not run, or whose reading is implausible, leaves its row
+ * unmeasured rather than showing a pass.
+ *
+ * Component fit (size, touch, contrast, clip, contain) is not built here. The
+ * preview harness measures it per fixture and `fixtureChecks.ts` renders it
+ * for both tabs, so no threshold lives in this file.
  */
 
-/** Component fit is separate from the page's own health. */
-export type ContextCheckGroup = "fit" | "page" | "evidence" | "human" | "info";
+/** Component fit, where it was placed, the page's own health, and human judgement. */
+export type ContextCheckGroup =
+  | "fit"
+  | "placement"
+  | "page"
+  | "human"
+  | "info"
+  /** What the last component test read at narrower frame widths; not a live check. */
+  | "responsive"
+  /** What the last component test read with long unbroken text in every text node. */
+  | "stress"
+  /** What the last component test read in a row that gives the fixture half its width. */
+  | "squeeze"
+  /** What the last component test found when each option alias the contract claims was drawn. */
+  | "alias";
 
 export interface ContextCheckRow {
   id: string;
@@ -20,20 +39,10 @@ export interface ContextCheckRow {
   verdict: Verdict;
   /** Squint is a human instrument and is excluded from the pass ratio. */
   scored: boolean;
-  /** Assigned once at the end of building; absent means component fit. */
-  group?: ContextCheckGroup;
+  group: ContextCheckGroup;
+  /** A short form for the header line, on the rows that qualify every other verdict. */
+  summary?: string;
 }
-
-const GROUP_BY_ID: Record<string, ContextCheckGroup> = {
-  slot: "fit",
-  touch: "fit",
-  contrast: "fit",
-  overflow: "page",
-  type: "info",
-  safeArea: "page",
-  states: "evidence",
-  squint: "human",
-};
 
 export interface ContextFacts {
   slot:
@@ -53,30 +62,13 @@ export interface ContextFacts {
    * One row per measured page-only probe. A pass needs all three reference
    * widths and their measured `scrollWidth`; a row without it was not measured.
    */
-  overflow: Array<{ width: number; overflow: boolean; scrollWidth?: number }>;
-  /** Null until the live slot's computed styles have been read. */
-  type: { fontFamily: string; fontSize: string } | null;
-  touch: { on: boolean; small: number; total: number } | null;
-  contrast: {
-    on: boolean;
-    ratio: number | null;
-    label: string;
-    background: string;
-  };
-  states: {
-    total: number;
-    covered: number;
-    status: string;
-    captures?: number;
-    latest?: string;
-    message?: string;
-  } | null;
+  overflow: Array<{ width: number; scrollWidth?: number }>;
   safeArea: {
     on: boolean;
-    /** Offset of the first page content from the frame top. */
-    top: number;
-    /** Inset the frame keeps above the home indicator / edge. */
-    gap: number;
+    /** Space from the frame top to the highest painted content; null when nothing painted. */
+    top: number | null;
+    /** Space from the lowest painted content to the bottom edge; null when nothing painted. */
+    gap: number | null;
     height: number;
     safeTop: number;
     safeBottom: number;
@@ -84,19 +76,28 @@ export interface ContextFacts {
   squint: { on: boolean };
 }
 
-export type Translate = (key: string, options?: Record<string, unknown>) => string;
+type SafeAreaFacts = NonNullable<ContextFacts["safeArea"]>;
 
-const UNKNOWN_SIZE = "—";
-
-function shortFontFamily(value: string): string {
-  return value.split(",")[0]?.replace(/["']/g, "").trim() || value;
+/** The safe-area reading with every figure present and sane, or null when it cannot be scored. */
+function plausibleSafeArea(
+  safe: ContextFacts["safeArea"],
+): (SafeAreaFacts & { top: number; gap: number }) | null {
+  if (!safe || !safe.on || safe.top === null || safe.gap === null) return null;
+  const { top, gap } = safe;
+  const sane =
+    Number.isFinite(top) &&
+    top >= 0 &&
+    safe.height > 0 &&
+    Number.isFinite(gap) &&
+    Number.isFinite(safe.safeTop) &&
+    Number.isFinite(safe.safeBottom);
+  return sane ? { ...safe, top, gap } : null;
 }
 
-function isRatioPlausible(ratio: number | null): ratio is number {
-  return ratio !== null && Number.isFinite(ratio) && ratio >= 1 && ratio <= 21;
-}
-
-function isMeasurableOverflow(row: { width: number; scrollWidth?: number }): boolean {
+function isMeasurableOverflow(row: {
+  width: number;
+  scrollWidth?: number;
+}): row is { width: number; scrollWidth: number } {
   return (
     Number.isFinite(row.width) &&
     row.width > 0 &&
@@ -108,136 +109,9 @@ function isMeasurableOverflow(row: { width: number; scrollWidth?: number }): boo
   );
 }
 
-/** The overflow a row proves. A supplied flag never overrides a measurement. */
-function overflowOf(row: { width: number; overflow: boolean; scrollWidth?: number }): boolean {
-  if (row.scrollWidth === undefined) return row.overflow;
+/** Whether a measured row overflows its page width; the one rule is `overflowAt`. */
+function overflowOf(row: { width: number; scrollWidth: number }): boolean {
   return overflowAt(row.width, row.scrollWidth);
-}
-
-export interface TouchReading {
-  /** False when the instrument is off or the frame has not reported yet. */
-  on: boolean;
-  total: number;
-  small: number;
-  /** The frame is still painting, so the absence of a scan is not a finding. */
-  pending?: boolean;
-}
-
-/** One touch-target row for both tabs. */
-export function buildTouchRow(t: Translate, reading: TouchReading): ContextCheckRow {
-  const plausible =
-    reading.on &&
-    reading.total > 0 &&
-    Number.isFinite(reading.small) &&
-    reading.small >= 0 &&
-    reading.small <= reading.total;
-  return {
-    id: "touch",
-    label: t("workbench.component.ctxCheckTouch", { defaultValue: "Touch targets ≥ 44 px" }),
-    detail: !reading.on
-      ? reading.pending
-        ? t("workbench.component.fixtureCheckMeasuring", { defaultValue: "Measuring this frame…" })
-        : t("workbench.component.ctxCheckTouchOff", {
-            defaultValue: "Turn on Targets to outline every interactive element.",
-          })
-      : reading.total === 0
-        ? t("workbench.component.ctxCheckTouchNone", {
-            defaultValue: "No interactive elements.",
-          })
-        : !plausible
-          ? t("workbench.component.ctxCheckTouchInvalid", {
-              defaultValue: "The target scan was inconsistent, so it was not scored.",
-            })
-          : t("workbench.component.ctxCheckTouchDetail", {
-              defaultValue: "{{small}} of {{total}} interactive elements are under 44 px",
-              small: reading.small,
-              total: reading.total,
-            }),
-    verdict: !plausible ? "unmeasured" : reading.small > 0 ? "warn" : "pass",
-    scored: true,
-    group: "fit",
-  };
-}
-
-export interface ContrastReading {
-  /** False when the instrument is off or the frame has not reported yet. */
-  on: boolean;
-  ratio: number | null;
-  label: string;
-  /** Empty or absent means the background could not be resolved. */
-  background?: string;
-  /** There is no readable text to measure; that is not a failed contrast. */
-  noText?: boolean;
-  pending?: boolean;
-}
-
-/** One contrast row for both tabs. */
-export function buildContrastRow(t: Translate, reading: ContrastReading): ContextCheckRow {
-  const ratio = isRatioPlausible(reading.ratio) ? reading.ratio : null;
-  const backgroundKnown = reading.background === undefined || reading.background.length > 0;
-  let verdict: Verdict = "unmeasured";
-  if (reading.on && ratio !== null && backgroundKnown) {
-    verdict = ratio >= 4.5 ? "pass" : ratio >= 3 ? "warn" : "fail";
-  }
-  return {
-    id: "contrast",
-    label: t("workbench.component.ctxCheckContrast", { defaultValue: "Text contrast" }),
-    detail: !reading.on
-      ? reading.pending
-        ? t("workbench.component.fixtureCheckMeasuring", { defaultValue: "Measuring this frame…" })
-        : t("workbench.component.ctxCheckContrastOff", {
-            defaultValue: "Turn on Contrast, then pick a text node.",
-          })
-      : reading.noText
-        ? t("workbench.component.ctxCheckContrastNoText", {
-            defaultValue:
-              "No readable text in this story, so there is no text contrast to measure.",
-          })
-        : ratio === null
-          ? t("workbench.component.ctxCheckContrastPick", {
-              defaultValue: "Pick a text node inside the frame.",
-            })
-          : t("workbench.component.ctxCheckContrastDetail", {
-              defaultValue: "{{ratio}}:1 · {{label}}",
-              ratio: ratio.toFixed(1),
-              label: reading.label,
-            }),
-    verdict,
-    scored: true,
-    group: "fit",
-  };
-}
-
-export interface TypeReading {
-  measured: boolean;
-  typography: { fontFamily: string; fontSize: string } | null;
-  pending?: boolean;
-}
-
-/** Type is context, not a defect, so it is always an informational footnote. */
-export function buildTypeNote(t: Translate, reading: TypeReading): ContextCheckRow {
-  return {
-    id: "type",
-    label: t("workbench.component.ctxCheckType", { defaultValue: "Inherits page type" }),
-    detail: !reading.measured
-      ? reading.pending
-        ? t("workbench.component.fixtureCheckMeasuring", { defaultValue: "Measuring this frame…" })
-        : t("workbench.component.ctxCheckTypePending", {
-            defaultValue: "Reading the slot's computed styles…",
-          })
-      : !reading.typography
-        ? t("workbench.component.ctxCheckTypeNone", {
-            defaultValue: "Type: no readable text in this story.",
-          })
-        : t("workbench.component.ctxCheckTypeNote", {
-            defaultValue: "Type: {{font}} {{size}} · informational.",
-            font: shortFontFamily(reading.typography.fontFamily),
-            size: reading.typography.fontSize,
-          }),
-    verdict: "unmeasured",
-    scored: false,
-    group: "info",
-  };
 }
 
 export function buildContextChecks(facts: ContextFacts, t: Translate): ContextCheckRow[] {
@@ -257,6 +131,7 @@ export function buildContextChecks(facts: ContextFacts, t: Translate): ContextCh
       }),
       verdict: "fail",
       scored: true,
+      group: "placement",
     });
   } else {
     const declared = Boolean(facts.slot.role) && facts.slot.accepts.length > 0;
@@ -317,18 +192,17 @@ export function buildContextChecks(facts: ContextFacts, t: Translate): ContextCh
           ? "pass"
           : "warn",
       scored: true,
+      group: "placement",
     });
   }
 
   // 2 · no horizontal overflow, measured at the three reference widths. Every
   // width needs a real `scrollWidth`; a partial or unreadable scan is
   // unmeasured, never a pass.
-  const measured = REFERENCE_WIDTHS.map((width) =>
-    facts.overflow.find((row) => row.width === width),
-  ).filter(
-    (row): row is { width: number; overflow: boolean; scrollWidth?: number } =>
-      Boolean(row) && isMeasurableOverflow(row as { width: number; scrollWidth?: number }),
-  );
+  const measured = REFERENCE_WIDTHS.flatMap((width) => {
+    const row = facts.overflow.find((entry) => entry.width === width);
+    return row && isMeasurableOverflow(row) ? [{ width, scrollWidth: row.scrollWidth }] : [];
+  });
   const offenders = measured.filter((row) => overflowOf(row));
   rows.push({
     id: "overflow",
@@ -352,126 +226,16 @@ export function buildContextChecks(facts: ContextFacts, t: Translate): ContextCh
           ? "fail"
           : "pass",
     scored: true,
+    group: "page",
   });
 
-  // 3 · type is context, not a defect. The reading must carry a real family and
-  // size; the placeholder dash means the styles were not readable.
-  const typeReadable =
-    facts.type !== null &&
-    facts.type.fontFamily.length > 0 &&
-    facts.type.fontFamily !== UNKNOWN_SIZE &&
-    facts.type.fontSize.length > 0 &&
-    facts.type.fontSize !== UNKNOWN_SIZE;
-  rows.push(
-    buildTypeNote(t, {
-      measured: facts.type !== null,
-      typography: typeReadable && facts.type ? facts.type : null,
-    }),
-  );
-
-  // 4 · touch targets. A scan that found no interactive element proves
-  // nothing, and a count larger than its own total is not a measurement.
-  rows.push(buildTouchRow(t, facts.touch ?? { on: false, total: 0, small: 0 }));
-
-  // 5 · contrast probe. A ratio is only a measurement when both colours were
-  // readable and the result is inside the WCAG range.
-  rows.push(
-    buildContrastRow(t, {
-      on: facts.contrast.on,
-      ratio: facts.contrast.ratio,
-      label: facts.contrast.label,
-      background: facts.contrast.background,
-      noText: facts.type !== null && !typeReadable,
-    }),
-  );
-
-  // 6 · state coverage from experience evidence.
-  const statesPlausible =
-    facts.states !== null &&
-    facts.states.total > 0 &&
-    Number.isFinite(facts.states.covered) &&
-    facts.states.covered >= 0 &&
-    facts.states.covered <= facts.states.total &&
-    facts.states.covered > 0;
-  const captureNote =
-    facts.states?.captures && facts.states.captures > 0
-      ? t("workbench.component.ctxCheckStatesCaptures", {
-          defaultValue: "Capture records: {{count}}{{latest}}",
-          count: facts.states.captures,
-          latest: facts.states.latest
-            ? t("workbench.component.ctxCheckStatesLatest", {
-                defaultValue: " · last {{date}}",
-                date: facts.states.latest.slice(0, 10),
-              })
-            : "",
-        })
-      : "";
-  const captureMessage = (facts.states?.message ?? "").trim();
-  if (!facts.states || facts.states.total === 0) {
-    rows.push({
-      id: "states",
-      label: t("workbench.component.ctxCheckStates", {
-        defaultValue: "Declared states are covered",
-      }),
-      detail: t("workbench.component.ctxCheckStatesNone", {
-        defaultValue: "No experience contract declares states for this asset.",
-      }),
-      verdict: "unmeasured",
-      scored: true,
-    });
-  } else if (!statesPlausible) {
-    rows.push({
-      id: "states",
-      label:
-        facts.states.status === "unavailable"
-          ? t("workbench.component.ctxCheckStatesUnavailable", {
-              defaultValue: "Capture unavailable",
-            })
-          : t("workbench.component.ctxCheckStatesNoPass", {
-              defaultValue: "No passing capture",
-            }),
-      detail: captureNote
-        ? captureMessage
-          ? `${captureNote} · ${captureMessage}`
-          : captureNote
-        : t("workbench.component.ctxCheckStatesNoEvidence", {
-            defaultValue: "The contract declares {{total}} states but no capture names them.",
-            total: facts.states.total,
-          }),
-      verdict: "unmeasured",
-      scored: true,
-    });
-  } else {
-    rows.push({
-      id: "states",
-      label: t("workbench.component.ctxCheckStates", {
-        defaultValue: "Declared states are covered",
-      }),
-      detail: t("workbench.component.ctxCheckStatesDetail", {
-        defaultValue: "{{covered}}/{{total}} declared states have a passing capture.",
-        covered: facts.states.covered,
-        total: facts.states.total,
-      }),
-      // Complete coverage is a pass. Freshness is a separate question, and the
-      // old "fresh" branch could never run because no producer emitted it.
-      verdict: facts.states.covered === facts.states.total ? "pass" : "warn",
-      scored: true,
-    });
-  }
-
-  // 7 · safe area, measured by the Guides instrument. A reading with a zero
-  // height or a negative offset is not a layout.
+  // 3 · safe area, measured by the Guides instrument from where the painted
+  // content sits at both edges. A reading with a zero height, a negative offset
+  // or no painted content is not a layout.
   const safe = facts.safeArea;
-  const safePlausible =
-    safe !== null &&
-    safe.on &&
-    Number.isFinite(safe.top) &&
-    safe.top >= 0 &&
-    safe.height > 0 &&
-    Number.isFinite(safe.gap) &&
-    Number.isFinite(safe.safeTop) &&
-    Number.isFinite(safe.safeBottom);
-  const safeOk = safe !== null && safe.top >= safe.safeTop - 1 && safe.gap >= safe.safeBottom - 1;
+  const reading = plausibleSafeArea(safe);
+  const safeOk =
+    reading !== null && reading.top >= reading.safeTop - 1 && reading.gap >= reading.safeBottom - 1;
   rows.push({
     id: "safeArea",
     label: t("workbench.component.ctxCheckSafeArea", {
@@ -482,23 +246,24 @@ export function buildContextChecks(facts: ContextFacts, t: Translate): ContextCh
         ? t("workbench.component.ctxCheckSafeAreaOff", {
             defaultValue: "Turn on Guides to measure the safe area and thumb zone.",
           })
-        : !safePlausible
+        : !reading
           ? t("workbench.component.ctxCheckSafeAreaInvalid", {
               defaultValue: "The safe-area reading was incomplete, so it was not scored.",
             })
           : t("workbench.component.ctxCheckSafeAreaDetail", {
               defaultValue:
                 "Content starts {{top}} px (safe {{safeTop}}) · {{gap}} px inset above the edge (safe {{safeBottom}})",
-              top: Math.round(safe.top),
-              safeTop: Math.round(safe.safeTop),
-              gap: Math.round(safe.gap),
-              safeBottom: Math.round(safe.safeBottom),
+              top: Math.round(reading.top),
+              safeTop: Math.round(reading.safeTop),
+              gap: Math.round(reading.gap),
+              safeBottom: Math.round(reading.safeBottom),
             }),
-    verdict: !safePlausible ? "unmeasured" : safeOk ? "pass" : "warn",
+    verdict: !reading ? "unmeasured" : safeOk ? "pass" : "warn",
     scored: true,
+    group: "page",
   });
 
-  // 8 · squint preview is human judgement, not a computed verdict. It uses the
+  // 4 · squint preview is human judgement, not a computed verdict. It uses the
   // same vocabulary as every other check: no capture, so unmeasured. Turning
   // blur on must never move this row out of unmeasured.
   rows.push({
@@ -511,13 +276,13 @@ export function buildContextChecks(facts: ContextFacts, t: Translate): ContextCh
         })
       : t("workbench.component.ctxCheckSquintOff", {
           defaultValue:
-            "Turn on Blur to check hierarchy at a distance. Nothing is measured or scored.",
+            "Raise Blur under Environment to check hierarchy at a distance. Nothing is measured or scored.",
         }),
     verdict: "unmeasured",
     scored: false,
+    group: "human",
   });
 
-  for (const row of rows) row.group = GROUP_BY_ID[row.id] ?? "fit";
   return rows;
 }
 
@@ -526,24 +291,36 @@ export interface CheckSummary {
   warn: number;
   fail: number;
   unmeasured: number;
-  /** Page rows that need attention. Zero for the component-fit summary. */
-  pageIssues: number;
 }
 
-/** Counts one scope. Info and human rows are never part of the fit summary. */
+function scoredRows(rows: readonly ContextCheckRow[], group: ContextCheckGroup) {
+  return rows.filter((row) => row.group === group && row.scored);
+}
+
+/**
+ * Counts one scope. Not-applicable rows are not results and are left out, and
+ * info and human rows are never scored.
+ */
 export function summarizeCheckRows(
-  rows: ContextCheckRow[],
+  rows: readonly ContextCheckRow[],
   group: ContextCheckGroup = "fit",
 ): CheckSummary {
-  const scoped = rows.filter((row) => (row.group ?? "fit") === group && row.scored);
+  const scoped = scoredRows(rows, group);
+  const count = (verdict: ContextCheckRow["verdict"]) =>
+    scoped.filter((row) => row.verdict === verdict).length;
   return {
-    pass: scoped.filter((row) => row.verdict === "pass").length,
-    warn: scoped.filter((row) => row.verdict === "warn").length,
-    fail: scoped.filter((row) => row.verdict === "fail").length,
-    unmeasured: scoped.filter((row) => row.verdict === "unmeasured").length,
-    pageIssues:
-      group === "page"
-        ? scoped.filter((row) => row.verdict === "fail" || row.verdict === "warn").length
-        : 0,
+    pass: count("pass"),
+    warn: count("warn"),
+    fail: count("fail"),
+    unmeasured: count("unmeasured"),
   };
+}
+
+/**
+ * Rows in a scope that need attention. The header and the disclosure both
+ * ask this one question, so their counts cannot drift.
+ */
+export function issueCount(rows: readonly ContextCheckRow[], group: ContextCheckGroup): number {
+  const { warn, fail } = summarizeCheckRows(rows, group);
+  return warn + fail;
 }

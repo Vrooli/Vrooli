@@ -28,6 +28,7 @@ import (
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/preflight"
+	"github.com/vrooli/api-core/retention/sqlitemaintenance"
 	apiserver "github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
 	_ "modernc.org/sqlite"
@@ -166,17 +167,6 @@ func (o *componentsDepsObserver) Observe(ctx context.Context, c componentsIntern
 	})
 }
 
-// sqliteDSN resolves the SQLite database file path and wraps it in a DSN
-// with the canonical pragma string. Resolution order:
-//
-//  1. SQLITE_PATH env — the canonical override.
-//  2. SQLITE_DB env — alias accepted for symmetry with other scenarios.
-//  3. storage.NewResolver(ProfileAuto) — the storage-steer-mandated
-//     filesystem-safe-by-default location.
-//
-// The pragmas mirror agent-inbox; tweak in lockstep with
-// internal/testutil/db.NewSQLite so production and tests open files the
-// same way.
 // fileRootPath is the request-scoped file-store seam. It keeps the primary
 // SQLite file on the normal data root while allowing validation requests to
 // resolve any file-backed path through the leased test root. Every file store
@@ -189,14 +179,10 @@ func fileRootPath(ctx context.Context, roots *filerouting.RoutedRoots, class sto
 	return filepath.Join(root, rel), nil
 }
 
-// sqliteDSN returns the DSN for react-component-library's own database.
-//
-// The path comes from the routed roots rather than from storage.SQLitePath,
-// because Test Genie may lease this scenario an isolated data root for the
-// duration of a run; RoutedRoots.Pick is what honours that lease. The pragmas
-// still come from the one owned seam.
+// sqliteDSN opens the primary database in the same data root as the scenario's
+// file stores. Devrouting installs request-scoped test pools separately.
 func sqliteDSN(roots *filerouting.RoutedRoots) (string, error) {
-	path, err := fileRootPath(context.Background(), roots, storage.ClassData, "react-component-library.db")
+	path, err := fileRootPath(context.Background(), roots, storage.ClassData, sqliteDatabaseFilename)
 	if err != nil {
 		return "", fmt.Errorf("resolve react-component-library db path through routed roots: %w", err)
 	}
@@ -265,7 +251,15 @@ func run(loggers runtimeLoggers) error {
 	if err != nil {
 		return fmt.Errorf("database connection failed: %w", err)
 	}
+	defer func() {
+		if err := db.Close(); err != nil {
+			loggers.structured.Warn("close primary database", "error", err)
+		}
+	}()
 	primaryDB := db.Primary()
+	if err := sqlitemaintenance.Initialize(context.Background(), db); err != nil {
+		return fmt.Errorf("initialize SQLite file maintenance: %w", err)
+	}
 	// Catalog gates and evidence capture are jobs, not serving-path work. Give
 	// them an independent read-mostly pool so a cancelled or long-running gate
 	// cannot occupy the connection used by the workbench and domain RPCs.
@@ -278,6 +272,7 @@ func run(loggers runtimeLoggers) error {
 	if err != nil {
 		return fmt.Errorf("job database connection failed: %w", err)
 	}
+	defer func() { _ = jobDB.Close() }()
 	healthDB, err := database.Open(context.Background(), database.Config{
 		Driver:       database.DriverSQLite,
 		DSN:          dsn,
@@ -287,6 +282,7 @@ func run(loggers runtimeLoggers) error {
 	if err != nil {
 		return fmt.Errorf("health database connection failed: %w", err)
 	}
+	defer func() { _ = healthDB.Close() }()
 
 	if err := database.EnsureSchemas(context.Background(), primaryDB, modules.AllSchemas()...); err != nil {
 		return fmt.Errorf("schema initialization failed: %w", err)
@@ -322,7 +318,7 @@ func run(loggers runtimeLoggers) error {
 	if err := componentsInternal.EnsureMigrations(context.Background(), primaryDB); err != nil {
 		return fmt.Errorf("components schema migration failed: %w", err)
 	}
-	if err := componenttestsInternal.NewSQLiteRepository(primaryDB).EnforcePayloadCeiling(context.Background()); err != nil {
+	if err := componenttestsInternal.NewSQLiteRepository(primaryDB).ApplyRetention(context.Background()); err != nil {
 		return fmt.Errorf("component test payload retention failed: %w", err)
 	}
 
@@ -509,6 +505,7 @@ func run(loggers runtimeLoggers) error {
 		}
 	}()
 	registrationCtx, cancelRegistration := context.WithCancel(context.Background())
+	defer cancelRegistration()
 	go searchregister.Register(registrationCtx, searchregister.Config{
 		ScenarioID:     "react-component-library",
 		SearchFilePath: searchConfigPath,
@@ -594,7 +591,7 @@ func run(loggers runtimeLoggers) error {
 			),
 			adoptionsH.WithSuggestions(componentsSvc, depsSvc, inventoryScanner, scenariosRoot),
 		),
-		componentsH.ModuleFromService(componentsSvc, componentsRepo, sourceRoot, loggers.standard, componentsH.WithIndexObserver(depsObserver), componentsH.WithExperienceReader(experienceInternal.NewReader(filepath.Dir(scenariosRoot))), componentsH.WithVersionLedger(versionLedger), componentsH.WithPreviewService(previewSvc), componentsH.WithPresenceReconciler(presenceReconciler)),
+		componentsH.ModuleFromService(componentsSvc, componentsRepo, sourceRoot, loggers.standard, componentsH.WithIndexObserver(depsObserver), componentsH.WithExperienceReader(experienceInternal.NewReader(filepath.Dir(scenariosRoot))), componentsH.WithVersionLedger(versionLedger), componentsH.WithPreviewService(previewSvc), componentsH.WithVersionProver(componentTestsH.NewVersionProver(db, componentsSvc, sourceRoot)), componentsH.WithPresenceReconciler(presenceReconciler)),
 		componentTestsH.ModuleWithGeneratedFixture(db, componentsSvc, adoptionsSvc, sourceRoot, loggers.standard),
 		catalogH.ModuleWithCaptureAndLogger(filepath.Dir(scenariosRoot), jobDB, componentsSvc, componentTestsH.NewBASCaptureExecutor(), loggers.structured),
 		depsH.ModuleFromService(depsSvc, loggers.standard),
@@ -612,6 +609,12 @@ func run(loggers runtimeLoggers) error {
 	devrouting.RegisterWithFileRoots(rootMux, db, fileRoots)
 	rootMux.Handle("/", srv.Handler())
 	handler := apihttp.TestModeMiddleware(rootMux)
+	maintenanceCtx, cancelMaintenance := context.WithCancel(context.Background())
+	maintenanceDone := startSQLiteMaintenance(maintenanceCtx, jobDB, schedule.System(), loggers.structured)
+	defer func() {
+		cancelMaintenance()
+		<-maintenanceDone
+	}()
 
 	if err := apiserver.Run(apiserver.Config{
 		Handler: handler,
@@ -620,12 +623,6 @@ func run(loggers runtimeLoggers) error {
 		// plus a bounded transport margin so a complete aggregate result is not
 		// truncated into an opaque unexpected EOF.
 		WriteTimeout: 12 * time.Minute,
-		Cleanup: func(ctx context.Context) error {
-			cancelRegistration()
-			_ = healthDB.Close()
-			_ = jobDB.Close()
-			return db.Close()
-		},
 	}); err != nil {
 		return fmt.Errorf("server error: %w", err)
 	}

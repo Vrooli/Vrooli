@@ -1,12 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
-import {
+// server.js refuses to load without the ports the lifecycle supplies, so the
+// module is imported after they are set.
+vi.stubEnv("UI_PORT", "23906");
+vi.stubEnv("API_PORT", "17193");
+const {
   documentForAssetDetail,
   documentForAssetPreview,
   isAssetDetailRoute,
   isAssetPreviewRoute,
+  RPC_UPSTREAM_TIMEOUT_MS,
   shouldProxyToApi,
-} from "./server.js";
+} = await import("./server.js");
+
+afterAll(() => vi.unstubAllEnvs());
 
 describe("ui server route proxying", () => {
   it("forwards preview harness and runtime routes to the API before SPA fallback", () => {
@@ -24,6 +31,10 @@ describe("ui server route proxying", () => {
     expect(shouldProxyToApi("/components")).toBe(false);
     expect(shouldProxyToApi("/previewing")).toBe(false);
     expect(shouldProxyToApi("/assets/index.js")).toBe(false);
+  });
+
+  it("lets an RPC outlast the proxy's default 15 second silence limit", () => {
+    expect(RPC_UPSTREAM_TIMEOUT_MS).toBeGreaterThan(180_000);
   });
 
   it("claims catalog details without intercepting emitted static files", () => {

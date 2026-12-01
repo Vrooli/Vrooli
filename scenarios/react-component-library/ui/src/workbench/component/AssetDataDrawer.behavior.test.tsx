@@ -151,6 +151,7 @@ describe("AssetDataDrawer sections", () => {
       "experience",
       makeBundle({
         experience: {
+          version: "2.0.0",
           evidenceStatus: "stale",
           evidenceMessage: "Evidence needs refresh",
           states: [],
@@ -178,18 +179,33 @@ describe("AssetDataDrawer sections", () => {
             },
           ],
           evidence: [
-            { claimId: "claim-pass", verdict: "pass" },
-            { claimId: "claim-fail", verdict: "fail" },
-            { claimId: "claim-fail", verdict: "unknown" },
+            { claimId: "claim-pass", verdict: "pass", capturedVersion: "2.0.0" },
+            { claimId: "claim-fail", verdict: "fail", capturedVersion: "2.0.0" },
+            // Captured on another version: says nothing about 2.0.0.
+            { claimId: "claim-empty", verdict: "pass", capturedVersion: "1.9.0" },
           ],
         },
       } as unknown as Partial<ComponentBundle>),
     );
-    const verdictLabels = ["pass · 1", "fail · 1", "unmeasured · 1"];
-    verdictLabels.forEach((label) => expect(screen.getByText(label)).toBeInTheDocument());
+    const { verdict } = strings.workbench;
+    for (const key of [verdict.pass, verdict.fail, verdict.unmeasured]) {
+      expect(screen.getByText(new RegExp(`^${i18n.t(key)} · 1$`))).toBeInTheDocument();
+    }
+    expect(screen.getByText(i18n.t(strings.workbench.component.evidenceStale))).toBeInTheDocument();
     expect(screen.getByText(/Evidence needs refresh/)).toBeInTheDocument();
-    expect(screen.getAllByText(/unmeasured/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/no states/)).toHaveLength(2);
+    expect(
+      screen.getAllByText(new RegExp(i18n.t(strings.workbench.component.claimNoStates))),
+    ).toHaveLength(2);
+  });
+
+  it("says the contract could not be loaded instead of saying there is none", () => {
+    renderTab("experience", makeBundle({ partial: ["experience"] }));
+    expect(
+      screen.getByText(i18n.t(strings.workbench.component.experienceUnavailable)),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(i18n.t(strings.workbench.component.noExperience)),
+    ).not.toBeInTheDocument();
   });
 
   it("forwards source version selection and save events", () => {

@@ -125,6 +125,35 @@ func TestFromCodeFactsMapsSurfacesAndLanguages(t *testing.T) {
 	}
 }
 
+func TestFromCodeFactsPreservesExplicitlyMissingSurfaces(t *testing.T) {
+	root := t.TempDir()
+	apiRoot := filepath.Join(root, "api")
+	uiRoot := filepath.Join(root, "ui")
+	report := &factsv1.CodeFactsReport{
+		Target: &factsv1.TargetContext{Scenario: "demo", RootPath: root},
+		Surfaces: []*factsv1.Surface{
+			{Id: "api", Kind: factsv1.SurfaceKind_SURFACE_KIND_API, Path: apiRoot, Status: factsv1.SurfaceStatus_SURFACE_STATUS_KNOWN},
+			{Id: "ui", Kind: factsv1.SurfaceKind_SURFACE_KIND_UI, Path: uiRoot, Status: factsv1.SurfaceStatus_SURFACE_STATUS_MISSING},
+		},
+		ParseUnits: []*factsv1.ParseUnit{{Language: "javascript", RootPath: apiRoot}},
+	}
+
+	inv := fromCodeFacts(report, "demo", "scenario", root)
+	if len(inv.Surfaces) != 2 {
+		t.Fatalf("expected both Code Facts surfaces, got %+v", inv.Surfaces)
+	}
+	byID := map[string]Surface{}
+	for _, surface := range inv.Surfaces {
+		byID[surface.ID] = surface
+	}
+	if got := byID["api"]; got.Status != "known" {
+		t.Fatalf("api surface = %+v, want known", got)
+	}
+	if got := byID["ui"]; got.Status != "missing" {
+		t.Fatalf("ui surface = %+v, want missing", got)
+	}
+}
+
 func TestFromCodeFactsEmptyFallsBackToFilesystem(t *testing.T) {
 	root := t.TempDir()
 	mkdir(t, filepath.Join(root, "api"))

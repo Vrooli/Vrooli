@@ -22,7 +22,7 @@ func catalogAssetMetadataFor(libraryRoot, catalogID string) (*catalogAssetMetada
 	if strings.TrimSpace(catalogID) == "" {
 		return nil, nil
 	}
-	root := repositoryRootFromLibrary(libraryRoot)
+	root := RepositoryRootFromLibrary(libraryRoot)
 	if root == "" {
 		return nil, nil
 	}

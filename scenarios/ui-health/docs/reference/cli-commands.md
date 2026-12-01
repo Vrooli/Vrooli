@@ -36,11 +36,11 @@ The manifest's `governance` block (`effect`, `run_eligible`,
 to derive action certainty automatically; scenarios that adopt the
 manifest don't need hand-classified action-safety lists.
 
-`binding.kind` is currently `connect-rpc` only. REST-exception
-commands (the canonical example is `notes attach`, which uses
-multipart upload) are appended to the loaded group outside the manifest
-path in the domain's `register.go` and documented in the manifest's
-`omitted[]` array.
+`binding.kind` can route a command through a Connect RPC or to a local
+handler registered by name in the domain's `register.go`. REST-exception
+commands (the canonical example is `notes attach`, which uses multipart
+upload) are appended to the loaded group outside the manifest path and
+documented in the manifest's `omitted[]` array.
 
 For environment-variable precedence and CLI config-file shape, see
 [`configuration.md`](configuration.md).
@@ -106,6 +106,40 @@ generated Connect-RPC `VisualHealthService/AnalyzeArtifacts` method.
 ui-health visual analyze-artifacts --request ./visual-request.json
 ui-health visual analyze-artifacts --request ./visual-request.json --json
 ```
+
+### `ui-health visual replay-bundle-set --request <path>`
+
+Replay already-retained, fully redacted EX9 single-bundle manifests through
+the same `AnalyzeArtifacts` rules. The request uses a provisional UI Health
+adapter envelope until EX9 publishes the authoritative `ux-capture-set.v1`
+shape. It verifies each member's scenario, route, build/revision, capture ID,
+redaction, artifact path confinement, size, and SHA-256 before analysis. It
+never captures or starts BAS. Since replay does not prove a fresh run or
+Test Genie maturity, runtime and L0–L6 remain `not-evaluated` in the result.
+
+```json
+{
+  "schema_version": "ui-health.experience-replay-input/v1",
+  "bundle_set_schema_version": "ux-capture-set.v1",
+  "bundle_set_id": "retained-set-42",
+  "scenario": "example-scenario",
+  "run_id": "original-run-42",
+  "provenance": "replay",
+  "members": [
+    {
+      "route": "/",
+      "state": "home",
+      "manifest_path": "bundles/home/manifest.json"
+    }
+  ]
+}
+```
+
+Manifest paths are relative to the request file and must stay inside its
+directory. Artifact paths in each manifest are resolved relative to that
+manifest and must stay inside its bundle directory. This is a reusable
+retained-evidence adapter, not the canonical Test Genie `--phases experience`
+route or proof of a served bundle set.
 
 ### `ui-health visual compare-artifacts --request <path>`
 

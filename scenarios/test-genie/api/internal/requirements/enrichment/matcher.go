@@ -55,9 +55,11 @@ func (m *Matcher) FindBestMatch(val *types.Validation, reqID string, evidence *t
 		candidates = append(candidates, m.matchByWorkflowID(val.WorkflowID, evidence)...)
 	}
 
-	// Strategy 3: Match by phase and requirement ID
-	if val.Phase != "" {
-		candidates = append(candidates, m.matchByPhase(val.Phase, reqID, evidence)...)
+	// A phase verdict cannot prove a particular test. A test with an explicit
+	// locator uses that locator; a legacy test without one needs a record for
+	// its requirement from the declared phase.
+	if val.Phase != "" && (!val.IsTest() || val.Ref == "") {
+		candidates = append(candidates, m.matchByPhase(val.Phase, reqID, evidence, !val.IsTest())...)
 	}
 
 	// Strategy 4: Match by requirement ID directly. A test validation with no
@@ -177,7 +179,7 @@ func (m *Matcher) matchByWorkflowID(workflowID string, evidence *types.EvidenceB
 }
 
 // matchByPhase finds evidence matching a specific phase.
-func (m *Matcher) matchByPhase(phase, reqID string, evidence *types.EvidenceBundle) []types.EvidenceRecord {
+func (m *Matcher) matchByPhase(phase, reqID string, evidence *types.EvidenceBundle, includePhaseSummary bool) []types.EvidenceRecord {
 	var results []types.EvidenceRecord
 	normalizedPhase := strings.ToLower(strings.TrimSpace(phase))
 
@@ -185,18 +187,11 @@ func (m *Matcher) matchByPhase(phase, reqID string, evidence *types.EvidenceBund
 	for _, records := range evidence.PhaseResults {
 		for _, record := range records {
 			if strings.ToLower(record.Phase) == normalizedPhase {
-				// If requirement ID matches or is unset, include it
-				if record.RequirementID == reqID || record.RequirementID == "" {
+				if record.RequirementID == reqID || (includePhaseSummary && record.RequirementID == "") {
 					results = append(results, record)
 				}
 			}
 		}
-	}
-
-	// Check phase-level results
-	phaseKey := "__phase__" + normalizedPhase
-	if records := evidence.PhaseResults.Get(phaseKey); len(records) > 0 {
-		results = append(results, records...)
 	}
 
 	return results

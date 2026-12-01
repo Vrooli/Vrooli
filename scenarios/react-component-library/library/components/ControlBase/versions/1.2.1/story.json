@@ -1,0 +1,831 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "error",
+      "reason": "ControlBase has no invalid prop; the story passed one that was only forwarded to the DOM as an unknown attribute, so it showed nothing."
+    },
+    {
+      "id": "loading",
+      "reason": "ControlBase has no pending prop; consumers such as Button set data-rcl-pending themselves and own the loading story."
+    },
+    {
+      "id": "size-md",
+      "reason": "The md rung does not exist; the default rung is covered by the size-default story.",
+      "replacedBy": "size-default"
+    },
+    {
+      "id": "tap-target-dense",
+      "reason": "Replaced by dense-tap-target, which renders the control directly from args instead of through a specimen.",
+      "replacedBy": "dense-tap-target"
+    },
+    {
+      "id": "variant-primary",
+      "reason": "primary is an alias of the default variant and rendered identically; the default story and variant-default cover it.",
+      "replacedBy": "default"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "shape": "square",
+        "size": "md",
+        "variant": "primary"
+      },
+      "description": "The default control: a primary, medium, comfortable, square button.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-control]",
+          "value": "primary"
+        },
+        {
+          "attribute": "data-control-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-control]",
+          "value": "md"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Primary control",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Secondary",
+        "variant": "secondary"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "secondary"
+        ]
+      },
+      "description": "The secondary variant.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Secondary",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-control]",
+          "value": "secondary"
+        }
+      ],
+      "id": "variant-secondary",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Secondary variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Ghost",
+        "variant": "ghost"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "ghost"
+        ]
+      },
+      "description": "The ghost variant.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Ghost",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-control]",
+          "value": "ghost"
+        }
+      ],
+      "id": "variant-ghost",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Ghost variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Danger",
+        "variant": "danger"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "danger"
+        ]
+      },
+      "description": "The danger variant.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Danger",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-control]",
+          "value": "danger"
+        }
+      ],
+      "id": "variant-danger",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Danger variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Default",
+        "variant": "default"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "default"
+        ]
+      },
+      "description": "The default variant.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Default",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-control]",
+          "value": "default"
+        }
+      ],
+      "id": "variant-default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Default variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Outline",
+        "variant": "outline"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "outline"
+        ]
+      },
+      "description": "The outline variant.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Outline",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-control]",
+          "value": "outline"
+        }
+      ],
+      "id": "variant-outline",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Outline variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Destructive",
+        "variant": "destructive"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "destructive"
+        ]
+      },
+      "description": "The destructive variant.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Destructive",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-control]",
+          "value": "destructive"
+        }
+      ],
+      "id": "variant-destructive",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Destructive variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Info",
+        "variant": "info"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "info"
+        ]
+      },
+      "description": "The info variant.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Info",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-control]",
+          "value": "info"
+        }
+      ],
+      "id": "variant-info",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Info variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Success",
+        "variant": "success"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "success"
+        ]
+      },
+      "description": "The success variant.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Success",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-control]",
+          "value": "success"
+        }
+      ],
+      "id": "variant-success",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Success variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Warning",
+        "variant": "warning"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "warning"
+        ]
+      },
+      "description": "The warning variant.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Warning",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-control]",
+          "value": "warning"
+        }
+      ],
+      "id": "variant-warning",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Warning variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Error",
+        "variant": "error"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "error"
+        ]
+      },
+      "description": "The error variant.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Error",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-control]",
+          "value": "error"
+        }
+      ],
+      "id": "variant-error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Error variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Pipeline",
+        "variant": "pipeline"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "pipeline"
+        ]
+      },
+      "description": "The pipeline variant.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Pipeline",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-control]",
+          "value": "pipeline"
+        }
+      ],
+      "id": "variant-pipeline",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Pipeline variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "XS",
+        "size": "xs"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "xs"
+        ]
+      },
+      "description": "The xs size.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "XS",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-control]",
+          "value": "xs"
+        }
+      ],
+      "id": "size-xs",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Size xs",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "SM",
+        "size": "sm"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "sm"
+        ]
+      },
+      "description": "The sm size.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "SM",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-control]",
+          "value": "sm"
+        }
+      ],
+      "id": "size-sm",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Size sm",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "LG",
+        "size": "lg"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "lg"
+        ]
+      },
+      "description": "The lg size.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "LG",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-control]",
+          "value": "lg"
+        }
+      ],
+      "id": "size-lg",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Size lg",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "XL",
+        "size": "xl"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "xl"
+        ]
+      },
+      "description": "The xl size.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "XL",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-control]",
+          "value": "xl"
+        }
+      ],
+      "id": "size-xl",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Size xl",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "DEFAULT",
+        "size": "default"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "default"
+        ]
+      },
+      "description": "The default size.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "DEFAULT",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-control]",
+          "value": "default"
+        }
+      ],
+      "id": "size-default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Size default",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "aria-label": "Icon action",
+        "children": "•",
+        "size": "icon"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "icon"
+        ]
+      },
+      "description": "The square icon size for a one-glyph action.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Icon action",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-control]",
+          "value": "icon"
+        }
+      ],
+      "id": "size-icon",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Size icon",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Compact",
+        "density": "compact"
+      },
+      "axis": "density",
+      "covers": {
+        "density": [
+          "compact"
+        ]
+      },
+      "description": "The compact density tightens the gap between children.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Compact",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-density",
+          "kind": "attribute",
+          "selector": "[data-rcl-control]",
+          "value": "compact"
+        }
+      ],
+      "id": "density-compact",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Compact density",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Pill",
+        "shape": "pill"
+      },
+      "axis": "shape",
+      "covers": {
+        "shape": [
+          "pill"
+        ]
+      },
+      "description": "The pill shape rounds the corners fully.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Pill",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-shape",
+          "kind": "attribute",
+          "selector": "[data-rcl-control]",
+          "value": "pill"
+        }
+      ],
+      "id": "shape-pill",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Pill shape",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "disabled": true
+      },
+      "description": "A disabled control is announced as disabled and ignores the pointer.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-control]:disabled",
+          "value": "1"
+        }
+      ],
+      "id": "disabled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Disabled",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "children": "Dense",
+        "denseTapTarget": true,
+        "size": "xs"
+      },
+      "description": "A control packed into a dense strip opts out of the coarse-pointer tap-target floor.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Dense",
+          "role": "button"
+        },
+        {
+          "attribute": "data-rcl-tap-target",
+          "kind": "attribute",
+          "selector": "[data-rcl-control]",
+          "value": "dense"
+        }
+      ],
+      "id": "dense-tap-target",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Dense tap target",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": ""
+      },
+      "description": "A control with no label still has its rung's size and is still a button.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-control]",
+          "value": "1"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Empty label",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "Archive every workspace revision before the nightly retention sweep removes it: https://example.test/revisions/0123456789abcdef0123456789abcdef0123456789abcdef"
+      },
+      "description": "A long label stays inside the control instead of spilling out of it.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-control]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long label and unbroken token",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "ControlBase"
+}

@@ -22,7 +22,7 @@ func ValidateDeclarationCoverage(scope Scope) (Result, error) {
 		selected[id] = true
 	}
 	result := Result{}
-	for _, kind := range []string{"foundations", "hooks", "services", "primitives", "components"} {
+	for _, kind := range librarywalk.AssetKinds {
 		manifests, err := librarywalk.Glob(filepath.Join(root, "scenarios", "react-component-library", "library", kind, "*", "component.json"))
 		if err != nil {
 			return Result{}, err

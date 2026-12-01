@@ -16,7 +16,7 @@ import (
 func ValidateVersionShape(scope Scope) (Result, error) {
 	root := scope.Root
 	var dirs []string
-	for _, kind := range []string{"foundations", "hooks", "services", "primitives", "components"} {
+	for _, kind := range librarywalk.AssetKinds {
 		matches, err := librarywalk.Glob(filepath.Join(root, "scenarios", "react-component-library", "library", kind, "*", "versions", "*"))
 		if err != nil {
 			return Result{}, err
@@ -38,6 +38,11 @@ func ValidateVersionShape(scope Scope) (Result, error) {
 			continue
 		}
 		if len(scope.Assets) > 0 && !scopeReportsAsset(scope, implementationName(dir)) {
+			continue
+		}
+		// Only a version that can still change is judged; an earlier release is
+		// history a new version, not an edit, supersedes.
+		if !isAuthoredVersion(filepath.Join(dir, "component.json")) {
 			continue
 		}
 		result.Inspected++

@@ -41,10 +41,11 @@ func TestAdapterExperienceCopiesNestedFields(t *testing.T) {
 		ComponentID: "id", LibraryID: "lib:id", Version: "1.0.0", ContractID: "contract", Title: "Title", Purpose: "Purpose", EvidenceStatus: "verified", EvidenceMessage: "ok",
 		States:   []experience.State{{ID: "empty", ExampleName: "Empty", Description: "No rows"}},
 		Claims:   []experience.Claim{{ID: "keyboard", Type: "accessibility", Statement: "Keyboard works", Tier: "required", States: []string{"empty"}}},
-		Evidence: []experience.Evidence{{ClaimID: "keyboard", Verdict: "pass", StateID: "empty", ExampleName: "Empty", CaptureRef: "capture.png", CheckedAt: "now", Message: "works", Viewport: "desktop", ViewportWidth: 1280, ViewportHeight: 800}},
+		Evidence: []experience.Evidence{{ClaimID: "keyboard", Verdict: "pass", StateID: "empty", ExampleName: "Empty", CaptureRef: "capture.png", CapturedVersion: "0.9.0", CheckedAt: "now", Message: "works", Viewport: "desktop", ViewportWidth: 1280, ViewportHeight: 800}},
 	})
 	require.Equal(t, "verified", got.EvidenceStatus)
 	require.Equal(t, "empty", got.States[0].Id)
 	require.Equal(t, []string{"empty"}, got.Claims[0].States)
 	require.Equal(t, int32(1280), got.Evidence[0].ViewportWidth)
+	require.Equal(t, "0.9.0", got.Evidence[0].CapturedVersion)
 }

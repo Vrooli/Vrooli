@@ -11,11 +11,13 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	healthH "ui-health/handlers/health"
+	regionfeedbackH "ui-health/handlers/regionfeedback"
 	reindexH "ui-health/handlers/reindex"
 	searchH "ui-health/handlers/search"
 	validationH "ui-health/handlers/validation"
 	visualhealthH "ui-health/handlers/visualhealth"
 	localdb "ui-health/internal/database"
+	regionfeedback "ui-health/internal/regionfeedback"
 	"ui-health/internal/visualhealth"
 
 	reindexv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ui-health/v1/reindex"
@@ -32,6 +34,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, searchH.Endpoints...)
 	out = append(out, validationH.Endpoints...)
 	out = append(out, visualhealthH.Endpoints...)
+	out = append(out, regionfeedbackH.Endpoints...)
 	return out
 }
 
@@ -59,5 +62,6 @@ func AllSchemas() []apidb.SchemaProvider {
 		apidb.SchemaProviderFunc(localdb.SystemSchema),
 		apidb.SchemaProviderFunc(healthH.Schema),
 		apidb.SchemaProviderFunc(visualhealth.ObservationSchema),
+		apidb.SchemaProviderFunc(regionfeedback.Schema),
 	}
 }

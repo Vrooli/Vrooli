@@ -267,6 +267,62 @@ func isIdentifierPart(value byte) bool {
 	return value >= 'a' && value <= 'z' || value >= 'A' && value <= 'Z' || value >= '0' && value <= '9' || value == '_'
 }
 
+// releasePointers are the manifest fields that say which versions of an asset
+// can still change: the latest release and the open draft. Every earlier release
+// is immutable.
+type releasePointers struct {
+	Latest string `json:"latest"`
+	Draft  string `json:"draft"`
+}
+
+// authoredVersions lists the versions a finding can still be fixed in. A finding
+// on an earlier release can only be fixed by a new version, so it belongs to the
+// version that supersedes it, not to the release.
+func (p releasePointers) authoredVersions() []string {
+	versions := make([]string, 0, 2)
+	for _, version := range []string{p.Latest, p.Draft} {
+		if strings.TrimSpace(version) != "" && !containsString(versions, version) {
+			versions = append(versions, version)
+		}
+	}
+	return versions
+}
+
+// isAuthoredVersion reports whether the version directory holding path is the
+// latest release or open draft of its asset. An asset with no manifest (a support
+// module) has no release pointers, so every version counts as authored; an
+// unreadable manifest does not.
+func isAuthoredVersion(path string) bool {
+	versionDir := filepath.Dir(filepath.Clean(path))
+	data, err := os.ReadFile(filepath.Join(filepath.Dir(filepath.Dir(versionDir)), "component.json"))
+	if os.IsNotExist(err) {
+		return true
+	}
+	if err != nil {
+		return false
+	}
+	var pointers releasePointers
+	return json.Unmarshal(data, &pointers) == nil && containsString(pointers.authoredVersions(), filepath.Base(versionDir))
+}
+
+// isOpenDraft reports whether the version directory holding path is its asset's
+// open draft, the one version a worker is still editing.
+func isOpenDraft(path string) bool {
+	versionDir := filepath.Dir(filepath.Clean(path))
+	data, err := os.ReadFile(filepath.Join(filepath.Dir(filepath.Dir(versionDir)), "component.json"))
+	var pointers releasePointers
+	return err == nil && json.Unmarshal(data, &pointers) == nil && strings.TrimSpace(pointers.Draft) == filepath.Base(versionDir)
+}
+
+// versionInScope reports whether a version directory is selected by the scope's
+// requested version; an unpinned scope selects every version. A one-asset check
+// pins the version it was asked about so findings on other versions (an
+// immutable release while its draft is being migrated) never reach its verdict.
+func versionInScope(scope Scope, versionDir string) bool {
+	requested := strings.TrimSpace(scope.Version)
+	return requested == "" || filepath.Base(versionDir) == requested
+}
+
 func implementationName(path string) string {
 	path = filepath.Clean(path)
 	if info, err := os.Stat(path); err == nil && !info.IsDir() {
@@ -319,4 +375,13 @@ func compactIdentity(value string) string {
 		}
 	}
 	return out.String()
+}
+
+// versionDirName names the version directory under versionsRoot that holds path.
+func versionDirName(versionsRoot, path string) string {
+	relative, err := filepath.Rel(versionsRoot, path)
+	if err != nil {
+		return ""
+	}
+	return strings.SplitN(filepath.ToSlash(relative), "/", 2)[0]
 }

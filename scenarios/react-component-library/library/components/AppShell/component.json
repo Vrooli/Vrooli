@@ -18,12 +18,15 @@
     }
   ],
   "displayName": "AppShell",
-  "draft": "2.1.9-draft.1",
+  "draft": "",
   "evictedVersions": [
     "2.1.1",
-    "2.1.0"
+    "2.1.0",
+    "2.1.7",
+    "2.1.6",
+    "2.1.4"
   ],
-  "latest": "2.1.8",
+  "latest": "2.1.10",
   "libraryId": "react-component-library:AppShell",
   "tags": []
 }

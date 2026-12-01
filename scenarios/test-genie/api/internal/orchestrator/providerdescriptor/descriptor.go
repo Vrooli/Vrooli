@@ -254,6 +254,7 @@ type Comparison struct {
 
 type Runnability struct {
 	NeedsUI                   bool     `json:"needsUI,omitempty"`
+	NeedsUIWhenPresent        bool     `json:"needsUIWhenPresent,omitempty"`
 	NeedsAPI                  bool     `json:"needsAPI,omitempty"`
 	MutatesLifecycle          bool     `json:"mutatesLifecycle,omitempty"`
 	LifecycleDecisionDeferred bool     `json:"lifecycleDecisionDeferred,omitempty"`

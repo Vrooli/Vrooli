@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/api-core/readinessprofile"
+	"ui-health/internal/services/manifestvalidation"
 )
 
 func TestReadinessSurfaceFindingsEnforcesRequiredSurfaceLifecycle(t *testing.T) {
@@ -40,6 +42,18 @@ func TestReadinessProfilePrefersConcreteStateSetupRoutes(t *testing.T) {
 	var profile readinessProfile
 	require.NoError(t, json.Unmarshal([]byte(`{"pages":[{"routes":["/assets/:id"],"runtimeRoutes":["/assets/Button?tab=preview"],"regions":[]}]}`), &profile))
 	require.Equal(t, []string{"/assets/Button?tab=preview"}, profile.routes())
+}
+
+func TestGeometryOptOutFiltersOnlyWaivedCanonicalFindings(t *testing.T) {
+	findings := []manifestvalidation.Finding{
+		{Code: "visual_touch_target_too_small"},
+		{Code: "visual_viewport_overflow"},
+	}
+	waivers := readinessprofile.GeometryOptOutCodesForRoute([]readinessprofile.Page{
+		{Routes: []string{"/embedded"}, GeometryOptOuts: []string{"tap-target-size", "unknown-floor"}},
+	}, "/embedded")
+	filtered := filterGeometryOptOutFindings(findings, waivers)
+	require.Equal(t, []string{"visual_viewport_overflow"}, []string{filtered[0].Code})
 }
 
 func TestReadinessProfileSkipsUnresolvedTemplatesAndReportsGap(t *testing.T) {

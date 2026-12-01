@@ -32,6 +32,57 @@ type fakeClient struct {
 	err  error
 }
 
+func installProviderFactory(t *testing.T, endpoint string, factory func(time.Duration, string) Client) {
+	t.Helper()
+	previousResolve, previousClient := ResolveBaseURL, NewClient
+	ResolveBaseURL = func(context.Context, string) (string, error) { return endpoint, nil }
+	NewClient = factory
+	t.Cleanup(func() { ResolveBaseURL, NewClient = previousResolve, previousClient })
+}
+
+func installTargetProviderFactory(t *testing.T, endpoint string, factory func(time.Duration, string) TargetClient) {
+	t.Helper()
+	previousResolve, previousClient := ResolveBaseURL, NewTargetClient
+	ResolveBaseURL = func(context.Context, string) (string, error) { return endpoint, nil }
+	NewTargetClient = factory
+	t.Cleanup(func() { ResolveBaseURL, NewTargetClient = previousResolve, previousClient })
+}
+
+func installDurableProviderFactory(t *testing.T, endpoint string, factory func(time.Duration, string) DurableClient) {
+	t.Helper()
+	previousResolve, previousClient := ResolveBaseURL, NewDurableClient
+	ResolveBaseURL = func(context.Context, string) (string, error) { return endpoint, nil }
+	NewDurableClient = factory
+	t.Cleanup(func() { ResolveBaseURL, NewDurableClient = previousResolve, previousClient })
+}
+
+func installProviderClient(t *testing.T, endpoint string, client Client) {
+	t.Helper()
+	installProviderFactory(t, endpoint, func(time.Duration, string) Client { return client })
+}
+
+func installProviderResponse(t *testing.T, endpoint string, response *scenariovalidationv1.ValidateScenarioResponse) {
+	t.Helper()
+	installProviderFactory(t, endpoint, func(time.Duration, string) Client { return fakeClient{resp: response} })
+}
+
+func installTargetClient(t *testing.T, endpoint string, client TargetClient) {
+	t.Helper()
+	installTargetProviderFactory(t, endpoint, func(time.Duration, string) TargetClient { return client })
+}
+
+func installDurableClient(t *testing.T, endpoint string, client DurableClient) {
+	t.Helper()
+	installDurableProviderFactory(t, endpoint, func(time.Duration, string) DurableClient { return client })
+}
+
+func installUnavailableProvider(t *testing.T) {
+	t.Helper()
+	previous := ResolveBaseURL
+	ResolveBaseURL = func(context.Context, string) (string, error) { return "", errors.New("not running") }
+	t.Cleanup(func() { ResolveBaseURL = previous })
+}
+
 func TestTranslatePreservesNativeEvidenceWithoutInferringExecution(t *testing.T) {
 	native := &unitv1.ValidateScenarioResponse{
 		Scenario:       "demo",
@@ -144,15 +195,12 @@ func (*unsupportedEvidenceClient) DescribeProvider(context.Context, *connect.Req
 // ValidateScenarioRequest.path, so providers can validate scenarios that live
 // outside the repo scenarios/ registry (deep template validation's temp dir).
 func TestRunSendsScenarioPath(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewClient
 	cap := &capturingClient{resp: &scenariovalidationv1.ValidateScenarioResponse{
 		Scenario:   "demo",
 		Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED,
 		Assessment: testAssessment(""),
 	}}
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewClient = func(time.Duration, string) Client { return cap }
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
+	installProviderClient(t, "http://provider", cap)
 
 	const wantPath = "/tmp/vrooli-template-deep-123/scenarios/demo"
 	Run(context.Background(), testProvider(false), "demo", wantPath)
@@ -172,13 +220,10 @@ func TestRunSendsScenarioPath(t *testing.T) {
 }
 
 func TestRunSendsOnlyExplicitLoopbackBASOverride(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewClient
 	cap := &capturingClient{resp: &scenariovalidationv1.ValidateScenarioResponse{
 		Scenario: "ui-health", Status: scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED, Assessment: testAssessment(""),
 	}}
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://ui-health", nil }
-	NewClient = func(time.Duration, string) Client { return cap }
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
+	installProviderClient(t, "http://ui-health", cap)
 
 	provider := testProvider(false)
 	provider.Phase = "experience"
@@ -197,13 +242,10 @@ func TestRunSendsOnlyExplicitLoopbackBASOverride(t *testing.T) {
 }
 
 func TestAudioToolsSoakForwardsOnlyRequestScopedVerifiedBearerHeaders(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewClient
 	cap := &capturingClient{resp: &scenariovalidationv1.ValidateScenarioResponse{
 		Scenario: "audio-tools", Status: scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED, Assessment: testAssessment(""),
 	}}
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://audio-tools", nil }
-	NewClient = func(time.Duration, string) Client { return cap }
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
+	installProviderClient(t, "http://audio-tools", cap)
 
 	var initiator context.Context
 	handler := provenance.Middleware(provenance.VerifierFunc(func(token string) (*cliutil.VerifyResult, error) {
@@ -235,13 +277,10 @@ func TestAudioToolsSoakForwardsOnlyRequestScopedVerifiedBearerHeaders(t *testing
 }
 
 func TestRunSendsCapabilitySubset(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewClient
 	cap := &capturingClient{resp: &scenariovalidationv1.ValidateScenarioResponse{
 		Scenario: "demo", Status: scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED, Assessment: testAssessment(""),
 	}}
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewClient = func(time.Duration, string) Client { return cap }
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
+	installProviderClient(t, "http://provider", cap)
 
 	provider := testProvider(false)
 	provider.CapabilitySubset = []string{"architecture", "contracts"}
@@ -256,11 +295,8 @@ func TestRunSendsCapabilitySubset(t *testing.T) {
 }
 
 func TestBoundEvidenceRefusesProviderWithoutExplicitCapability(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewClient
 	cap := &unsupportedEvidenceClient{capturingClient: capturingClient{resp: &scenariovalidationv1.ValidateScenarioResponse{Scenario: "demo", Status: scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED, Assessment: testAssessment("")}}}
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewClient = func(time.Duration, string) Client { return cap }
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
+	installProviderClient(t, "http://provider", cap)
 	provider := testProvider(false)
 	provider.RetainedEvidenceSets = []*scenariovalidationv1.RetainedEvidenceSet{{ProducerReceiptId: "receipt", Producer: "owner", Target: "demo", RunId: "run", CandidateIdentity: "candidate", CatalogDigest: "catalog"}}
 	result := Run(context.Background(), provider, "demo", "/tmp/demo")
@@ -270,14 +306,11 @@ func TestBoundEvidenceRefusesProviderWithoutExplicitCapability(t *testing.T) {
 }
 
 func TestRunTargetSendsContractExcludes(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewTargetClient
 	cap := &capturingTargetClient{resp: &scenariovalidationv1.ValidateTargetResponse{
 		Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED,
 		Assessment: testAssessment(""),
 	}}
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewTargetClient = func(time.Duration, string) TargetClient { return cap }
-	t.Cleanup(func() { ResolveBaseURL, NewTargetClient = prevResolve, prevClient })
+	installTargetClient(t, "http://provider", cap)
 
 	provider := testProvider(false)
 	provider.Exclude = []string{"internal/tools/*", "internal/safeguards/*"}
@@ -299,12 +332,9 @@ func TestRunTargetSendsContractExcludes(t *testing.T) {
 }
 
 func TestRunDurableStartsOnceAndWaitsForSharedTerminalResponse(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewDurableClient
 	terminal := &scenariovalidationv1.ValidateScenarioResponse{Scenario: "demo", Status: scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED, Assessment: testAssessment("")}
 	cap := &capturingDurableClient{run: &scenariovalidationv1.ValidationRun{RunId: "provider-run-1", TerminalResult: terminal}}
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewDurableClient = func(time.Duration, string) DurableClient { return cap }
-	t.Cleanup(func() { ResolveBaseURL, NewDurableClient = prevResolve, prevClient })
+	installDurableClient(t, "http://provider", cap)
 
 	provider := testProvider(false)
 	provider.CapabilitySubset = []string{"contracts"}
@@ -346,11 +376,8 @@ func TestRunDurableStartsOnceAndWaitsForSharedTerminalResponse(t *testing.T) {
 }
 
 func TestRunDurablePropagatesExplicitParentCancellation(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewDurableClient
 	cap := &capturingDurableClient{run: &scenariovalidationv1.ValidationRun{RunId: "provider-run-1"}, waitErr: context.Canceled}
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewDurableClient = func(time.Duration, string) DurableClient { return cap }
-	t.Cleanup(func() { ResolveBaseURL, NewDurableClient = prevResolve, prevClient })
+	installDurableClient(t, "http://provider", cap)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -361,11 +388,8 @@ func TestRunDurablePropagatesExplicitParentCancellation(t *testing.T) {
 }
 
 func TestRunDurablePreservesChildReferenceWhenWaitFails(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewDurableClient
 	cap := &capturingDurableClient{run: &scenariovalidationv1.ValidationRun{RunId: "provider-run-1"}, waitErr: context.DeadlineExceeded}
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewDurableClient = func(time.Duration, string) DurableClient { return cap }
-	t.Cleanup(func() { ResolveBaseURL, NewDurableClient = prevResolve, prevClient })
+	installDurableClient(t, "http://provider", cap)
 
 	result := RunDurable(context.Background(), testProvider(false), "demo", "/tmp/demo", "parent-run-1")
 	if result.Success {
@@ -554,12 +578,7 @@ func testArchitectureResponseWithTypeAndClass(t *testing.T, findingType, severit
 }
 
 func TestArchitectureGateKeepsHeuristicBlockersAdvisory(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewClient
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewClient = func(time.Duration, string) Client {
-		return fakeClient{resp: testArchitectureResponseWithClass(t, "SEVERITY_BLOCKER", auditv1.AuthorityConfidence_AUTHORITY_CONFIDENCE_HIGH, cartosharedv1.FindingClass_FINDING_CLASS_HEURISTIC)}
-	}
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
+	installProviderResponse(t, "http://provider", testArchitectureResponseWithClass(t, "SEVERITY_BLOCKER", auditv1.AuthorityConfidence_AUTHORITY_CONFIDENCE_HIGH, cartosharedv1.FindingClass_FINDING_CLASS_HEURISTIC))
 	t.Setenv("TEST_GENIE_ARCHITECTURE_GATE", "")
 
 	got := Run(context.Background(), testArchitectureProvider(), "demo", "")
@@ -581,18 +600,13 @@ func TestArchitectureGateKeepsHeuristicBlockersAdvisory(t *testing.T) {
 }
 
 func TestRunFailedStatusEmitsFindingAndFails(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewClient
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
 	assessment := testAssessment("SEVERITY_ERROR")
 	assessment.Findings[0].Evidence = []*commonv1.AssessmentEvidence{{Kind: "command.output", Summary: "--- FAIL: TestAPI", Locator: "go test ./..."}}
-	NewClient = func(time.Duration, string) Client {
-		return fakeClient{resp: &scenariovalidationv1.ValidateScenarioResponse{
-			Scenario:   "demo",
-			Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_FAILED,
-			Assessment: assessment,
-		}}
-	}
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
+	installProviderResponse(t, "http://provider", &scenariovalidationv1.ValidateScenarioResponse{
+		Scenario:   "demo",
+		Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_FAILED,
+		Assessment: assessment,
+	})
 
 	got := Run(context.Background(), testProvider(false), "demo", "")
 	if got.Success {
@@ -640,10 +654,7 @@ func TestUIHealthDirectAndDelegatedPresentationsMatch(t *testing.T) {
 		Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED,
 		Assessment: directAssessment,
 	}
-	prevResolve, prevClient := ResolveBaseURL, NewClient
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewClient = func(time.Duration, string) Client { return fakeClient{resp: response} }
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
+	installProviderResponse(t, "http://provider", response)
 
 	got := Run(context.Background(), provider, "demo", "")
 	if got.Error != nil || got.Presentation == nil {
@@ -655,16 +666,11 @@ func TestUIHealthDirectAndDelegatedPresentationsMatch(t *testing.T) {
 }
 
 func TestRunDegradedStatusStaysVisibleWithoutBeingRewrittenAsPassed(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewClient
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewClient = func(time.Duration, string) Client {
-		return fakeClient{resp: &scenariovalidationv1.ValidateScenarioResponse{
-			Scenario:   "demo",
-			Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_DEGRADED,
-			Assessment: testAssessment("SEVERITY_INFO"),
-		}}
-	}
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
+	installProviderResponse(t, "http://provider", &scenariovalidationv1.ValidateScenarioResponse{
+		Scenario:   "demo",
+		Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_DEGRADED,
+		Assessment: testAssessment("SEVERITY_INFO"),
+	})
 
 	got := Run(context.Background(), testProvider(false), "demo", "")
 	if !got.Success {
@@ -676,16 +682,11 @@ func TestRunDegradedStatusStaysVisibleWithoutBeingRewrittenAsPassed(t *testing.T
 }
 
 func TestRunNotEvaluatedNeverPasses(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewClient
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewClient = func(time.Duration, string) Client {
-		return fakeClient{resp: &scenariovalidationv1.ValidateScenarioResponse{
-			Scenario:   "demo",
-			Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_NOT_EVALUATED,
-			Assessment: testAssessment(""),
-		}}
-	}
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
+	installProviderResponse(t, "http://provider", &scenariovalidationv1.ValidateScenarioResponse{
+		Scenario:   "demo",
+		Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_NOT_EVALUATED,
+		Assessment: testAssessment(""),
+	})
 
 	got := Run(context.Background(), testProvider(false), "demo", "")
 	if got.Success {
@@ -849,16 +850,11 @@ func TestMergeCapabilityResultsPreservesNotEvaluatedWithoutAssessment(t *testing
 }
 
 func TestRunSummarizesCapabilityMaturity(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewClient
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewClient = func(time.Duration, string) Client {
-		return fakeClient{resp: &scenariovalidationv1.ValidateScenarioResponse{
-			Scenario:   "demo",
-			Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_DEGRADED,
-			Assessment: testCapabilityAssessment(),
-		}}
-	}
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
+	installProviderResponse(t, "http://provider", &scenariovalidationv1.ValidateScenarioResponse{
+		Scenario:   "demo",
+		Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_DEGRADED,
+		Assessment: testCapabilityAssessment(),
+	})
 
 	got := Run(context.Background(), testProvider(false), "demo", "")
 	if !got.Success {
@@ -898,16 +894,11 @@ func TestRunOmitsCleanCapabilitySpam(t *testing.T) {
 	assessment.HighestPriorityCapability = nil
 	assessment.Presentation = assessmentpkg.BuildPhasePresentation(assessment)
 
-	prevResolve, prevClient := ResolveBaseURL, NewClient
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewClient = func(time.Duration, string) Client {
-		return fakeClient{resp: &scenariovalidationv1.ValidateScenarioResponse{
-			Scenario:   "demo",
-			Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED,
-			Assessment: assessment,
-		}}
-	}
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
+	installProviderResponse(t, "http://provider", &scenariovalidationv1.ValidateScenarioResponse{
+		Scenario:   "demo",
+		Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED,
+		Assessment: assessment,
+	})
 
 	got := Run(context.Background(), testProvider(false), "demo", "")
 	if !got.Success {
@@ -925,16 +916,11 @@ func TestRunOmitsCleanCapabilitySpam(t *testing.T) {
 func TestRunMalformedCapabilityAssessmentIsMaturityContract(t *testing.T) {
 	bad := testCapabilityAssessment()
 	bad.Capabilities[0].CurrentLevel = "L9"
-	prevResolve, prevClient := ResolveBaseURL, NewClient
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewClient = func(time.Duration, string) Client {
-		return fakeClient{resp: &scenariovalidationv1.ValidateScenarioResponse{
-			Scenario:   "demo",
-			Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED,
-			Assessment: bad,
-		}}
-	}
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
+	installProviderResponse(t, "http://provider", &scenariovalidationv1.ValidateScenarioResponse{
+		Scenario:   "demo",
+		Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED,
+		Assessment: bad,
+	})
 
 	got := Run(context.Background(), testProvider(false), "demo", "")
 	if got.FailureClass != shared.FailureClassMaturityContract {
@@ -946,16 +932,11 @@ func TestRunMalformedCapabilityAssessmentIsMaturityContract(t *testing.T) {
 }
 
 func TestRunFailedStatusUsesProviderDetailCommand(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewClient
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewClient = func(time.Duration, string) Client {
-		return fakeClient{resp: &scenariovalidationv1.ValidateScenarioResponse{
-			Scenario:   "demo",
-			Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_FAILED,
-			Assessment: testAssessment("SEVERITY_ERROR"),
-		}}
-	}
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
+	installProviderResponse(t, "http://provider", &scenariovalidationv1.ValidateScenarioResponse{
+		Scenario:   "demo",
+		Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_FAILED,
+		Assessment: testAssessment("SEVERITY_ERROR"),
+	})
 
 	provider := testProvider(false)
 	provider.DetailCommand = "scenario-dependency-analyzer health {{scenario}}"
@@ -966,16 +947,11 @@ func TestRunFailedStatusUsesProviderDetailCommand(t *testing.T) {
 }
 
 func TestRunSummaryCountsFindingSeverityAliases(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewClient
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewClient = func(time.Duration, string) Client {
-		return fakeClient{resp: &scenariovalidationv1.ValidateScenarioResponse{
-			Scenario:   "demo",
-			Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED,
-			Assessment: testAssessment("FINDING_SEVERITY_WARNING"),
-		}}
-	}
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
+	installProviderResponse(t, "http://provider", &scenariovalidationv1.ValidateScenarioResponse{
+		Scenario:   "demo",
+		Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED,
+		Assessment: testAssessment("FINDING_SEVERITY_WARNING"),
+	})
 
 	got := Run(context.Background(), testProvider(false), "demo", "")
 	if got.Summary.Warnings != 1 {
@@ -984,9 +960,7 @@ func TestRunSummaryCountsFindingSeverityAliases(t *testing.T) {
 }
 
 func TestRunOptionalProviderUnavailableSkips(t *testing.T) {
-	prevResolve := ResolveBaseURL
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "", errors.New("not running") }
-	t.Cleanup(func() { ResolveBaseURL = prevResolve })
+	installUnavailableProvider(t)
 
 	got := Run(context.Background(), testProvider(true), "demo", "")
 	if !got.Success || !got.Summary.Skipped {
@@ -998,9 +972,7 @@ func TestRunOptionalProviderUnavailableSkips(t *testing.T) {
 }
 
 func TestRunRequiredProviderUnavailableIsNotEvaluatedAndCannotPass(t *testing.T) {
-	prevResolve := ResolveBaseURL
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "", errors.New("not running") }
-	t.Cleanup(func() { ResolveBaseURL = prevResolve })
+	installUnavailableProvider(t)
 
 	got := Run(context.Background(), testProvider(false), "demo", "")
 	if got.Success || got.Summary.Status != "not_evaluated" {
@@ -1009,15 +981,10 @@ func TestRunRequiredProviderUnavailableIsNotEvaluatedAndCannotPass(t *testing.T)
 }
 
 func TestRunMissingAssessmentIsMaturityContract(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewClient
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewClient = func(time.Duration, string) Client {
-		return fakeClient{resp: &scenariovalidationv1.ValidateScenarioResponse{
-			Scenario: "demo",
-			Status:   scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED,
-		}}
-	}
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
+	installProviderResponse(t, "http://provider", &scenariovalidationv1.ValidateScenarioResponse{
+		Scenario: "demo",
+		Status:   scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED,
+	})
 
 	got := Run(context.Background(), testProvider(false), "demo", "")
 	if got.FailureClass != shared.FailureClassMaturityContract {
@@ -1028,16 +995,11 @@ func TestRunMissingAssessmentIsMaturityContract(t *testing.T) {
 func TestRunMissingPresentationUsesCompatibilityMode(t *testing.T) {
 	assessment := testAssessment("SEVERITY_WARNING")
 	assessment.Presentation = nil
-	prevResolve, prevClient := ResolveBaseURL, NewClient
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewClient = func(time.Duration, string) Client {
-		return fakeClient{resp: &scenariovalidationv1.ValidateScenarioResponse{
-			Scenario:   "demo",
-			Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED,
-			Assessment: assessment,
-		}}
-	}
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
+	installProviderResponse(t, "http://provider", &scenariovalidationv1.ValidateScenarioResponse{
+		Scenario:   "demo",
+		Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED,
+		Assessment: assessment,
+	})
 
 	got := Run(context.Background(), testProvider(false), "demo", "")
 	if !got.Success || got.Error != nil {
@@ -1054,16 +1016,11 @@ func TestRunMissingPresentationUsesCompatibilityMode(t *testing.T) {
 func TestRunMalformedPresentationRemainsMaturityContract(t *testing.T) {
 	assessment := testAssessment("SEVERITY_WARNING")
 	assessment.Presentation.ContractVersion = "v0"
-	prevResolve, prevClient := ResolveBaseURL, NewClient
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewClient = func(time.Duration, string) Client {
-		return fakeClient{resp: &scenariovalidationv1.ValidateScenarioResponse{
-			Scenario:   "demo",
-			Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED,
-			Assessment: assessment,
-		}}
-	}
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
+	installProviderResponse(t, "http://provider", &scenariovalidationv1.ValidateScenarioResponse{
+		Scenario:   "demo",
+		Status:     scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED,
+		Assessment: assessment,
+	})
 
 	got := Run(context.Background(), testProvider(false), "demo", "")
 	if got.FailureClass != shared.FailureClassMaturityContract || got.Error == nil || !strings.Contains(got.Error.Error(), "presentation") {
@@ -1071,46 +1028,76 @@ func TestRunMalformedPresentationRemainsMaturityContract(t *testing.T) {
 	}
 }
 
-func TestArchitectureGateFailsBlockersAtHighConfidence(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewClient
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewClient = func(time.Duration, string) Client {
-		return fakeClient{resp: testArchitectureResponse(t, "SEVERITY_BLOCKER", auditv1.AuthorityConfidence_AUTHORITY_CONFIDENCE_HIGH)}
+func TestArchitectureGatePolicyMatrix(t *testing.T) {
+	const intentType = "intent.req_unowned_domain"
+	tests := []struct {
+		name, gate, intentGate, findingType          string
+		confidence                                   auditv1.AuthorityConfidence
+		class                                        cartosharedv1.FindingClass
+		wantSuccess                                  bool
+		wantMode, wantConfidence                     string
+		wantGated                                    int
+		wantError                                    string
+		wantAdvisory, wantMatrix                     string
+		wantFailureClass                             shared.FailureClass
+		wantErrorObservation, wantNoErrorObservation bool
+	}{
+		{name: "TestArchitectureGateKeepsHeuristicBlockersAdvisory", gate: "", findingType: "", confidence: auditv1.AuthorityConfidence_AUTHORITY_CONFIDENCE_HIGH, class: cartosharedv1.FindingClass_FINDING_CLASS_HEURISTIC, wantSuccess: true, wantMode: "high-confidence", wantConfidence: "high", wantGated: 0, wantAdvisory: "advisory:", wantNoErrorObservation: true},
+		{name: "TestArchitectureGateFailsBlockersAtHighConfidence", gate: "", confidence: auditv1.AuthorityConfidence_AUTHORITY_CONFIDENCE_HIGH, class: cartosharedv1.FindingClass_FINDING_CLASS_DETERMINISTIC, wantSuccess: false, wantMode: "high-confidence", wantConfidence: "high", wantGated: 1, wantError: "TEST_GENIE_ARCHITECTURE_GATE=high-confidence", wantMatrix: "Placement legibility", wantFailureClass: shared.FailureClassTestFailure, wantErrorObservation: true},
+		{name: "TestArchitectureGateKeepsLowConfidenceBlockersAdvisoryByDefault", gate: "", confidence: auditv1.AuthorityConfidence_AUTHORITY_CONFIDENCE_LOW, class: cartosharedv1.FindingClass_FINDING_CLASS_DETERMINISTIC, wantSuccess: true, wantMode: "high-confidence", wantConfidence: "low", wantGated: 1},
+		{name: "TestArchitectureGateKeepsMediumConfidenceBlockersAdvisoryByDefault", gate: "", confidence: auditv1.AuthorityConfidence_AUTHORITY_CONFIDENCE_MEDIUM, class: cartosharedv1.FindingClass_FINDING_CLASS_DETERMINISTIC, wantSuccess: true, wantMode: "high-confidence", wantConfidence: "medium", wantGated: 1},
+		{name: "TestArchitectureGateAllFailsLowConfidenceBlockers", gate: "all", confidence: auditv1.AuthorityConfidence_AUTHORITY_CONFIDENCE_LOW, class: cartosharedv1.FindingClass_FINDING_CLASS_DETERMINISTIC, wantSuccess: false, wantMode: "all", wantConfidence: "low", wantGated: 1},
+		{name: "TestArchitectureGateOffKeepsHighConfidenceBlockersAdvisory", gate: "off", confidence: auditv1.AuthorityConfidence_AUTHORITY_CONFIDENCE_HIGH, class: cartosharedv1.FindingClass_FINDING_CLASS_DETERMINISTIC, wantSuccess: true, wantMode: "off", wantConfidence: "high", wantGated: 1},
+		{name: "TestArchitectureGateKeepsIntentFindingsAdvisoryByDefault", gate: "", intentGate: "", findingType: intentType, confidence: auditv1.AuthorityConfidence_AUTHORITY_CONFIDENCE_HIGH, class: cartosharedv1.FindingClass_FINDING_CLASS_DETERMINISTIC, wantSuccess: true, wantMode: "high-confidence", wantConfidence: "high", wantGated: 0},
+		{name: "TestArchitectureGateStrictIntentFindingsGate", gate: "", intentGate: "strict", findingType: intentType, confidence: auditv1.AuthorityConfidence_AUTHORITY_CONFIDENCE_HIGH, class: cartosharedv1.FindingClass_FINDING_CLASS_DETERMINISTIC, wantSuccess: false, wantMode: "high-confidence", wantConfidence: "high", wantGated: 1},
 	}
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
-	t.Setenv("TEST_GENIE_ARCHITECTURE_GATE", "")
-
-	got := Run(context.Background(), testArchitectureProvider(), "demo", "")
-	if got.Success {
-		t.Fatal("expected high-confidence blocker to fail the architecture phase")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var response *scenariovalidationv1.ValidateScenarioResponse
+			if tt.findingType == intentType {
+				response = testArchitectureResponseWithTypeAndClass(t, tt.findingType, "SEVERITY_BLOCKER", tt.confidence, tt.class)
+			} else if tt.class == cartosharedv1.FindingClass_FINDING_CLASS_HEURISTIC {
+				response = testArchitectureResponseWithClass(t, "SEVERITY_BLOCKER", tt.confidence, tt.class)
+			} else {
+				response = testArchitectureResponse(t, "SEVERITY_BLOCKER", tt.confidence)
+			}
+			installProviderResponse(t, "http://provider", response)
+			t.Setenv("TEST_GENIE_ARCHITECTURE_GATE", tt.gate)
+			t.Setenv("INTENT_ALIGNMENT_GATE", tt.intentGate)
+			got := Run(context.Background(), testArchitectureProvider(), "demo", "")
+			if got.Success != tt.wantSuccess {
+				t.Fatalf("Success = %t, want %t (error %v)", got.Success, tt.wantSuccess, got.Error)
+			}
+			if got.Summary.GateMode != tt.wantMode || got.Summary.AuthorityConfidence != tt.wantConfidence || got.Summary.GatedBlockers != tt.wantGated {
+				t.Fatalf("gate summary = %+v", got.Summary)
+			}
+			if tt.wantError != "" && (got.Error == nil || !strings.Contains(got.Error.Error(), tt.wantError)) {
+				t.Fatalf("error = %v, want substring %q", got.Error, tt.wantError)
+			}
+			messages := strings.Join(observationStrings(got.Observations), "\n")
+			if tt.wantAdvisory != "" && !strings.Contains(messages, tt.wantAdvisory) {
+				t.Fatalf("observations lack %q:\n%s", tt.wantAdvisory, messages)
+			}
+			if tt.wantMatrix != "" && (!strings.Contains(messages, "Architecture Score Matrix") || !strings.Contains(messages, tt.wantMatrix)) {
+				t.Fatalf("architecture matrix not rendered:\n%s", messages)
+			}
+			if tt.wantFailureClass != "" && got.FailureClass != tt.wantFailureClass {
+				t.Fatalf("FailureClass = %q, want %q", got.FailureClass, tt.wantFailureClass)
+			}
+			if tt.wantNoErrorObservation && hasObservationType(got.Observations, shared.ObservationError) {
+				t.Fatalf("heuristic blocker should remain advisory without error observations: %+v", got.Observations)
+			}
+			if tt.wantErrorObservation {
+				found := false
+				for _, observation := range got.Observations {
+					found = found || observation.GetType() == shared.ObservationError
+				}
+				if !found || len(got.Summary.Categories) != 1 || got.Summary.Categories[0].Key != "placement_legibility" {
+					t.Fatalf("error observation/category missing: observations=%+v categories=%+v", got.Observations, got.Summary.Categories)
+				}
+			}
+		})
 	}
-	if got.FailureClass != shared.FailureClassTestFailure {
-		t.Fatalf("FailureClass = %q, want test_failure", got.FailureClass)
-	}
-	if got.Summary.AuthorityConfidence != "high" || got.Summary.GateMode != "high-confidence" || got.Summary.GatedBlockers != 1 {
-		t.Fatalf("summary gate fields = %+v", got.Summary)
-	}
-	if len(got.Summary.Categories) != 1 || got.Summary.Categories[0].Key != "placement_legibility" {
-		t.Fatalf("summary categories = %+v", got.Summary.Categories)
-	}
-	if joined := strings.Join(observationStrings(got.Observations), "\n"); !strings.Contains(joined, "Architecture Score Matrix") || !strings.Contains(joined, "Placement legibility") {
-		t.Fatalf("architecture matrix not rendered in observations:\n%s", joined)
-	}
-	if !hasObservationType(got.Observations, shared.ObservationError) {
-		t.Fatalf("deterministic blocker should render an error observation: %+v", got.Observations)
-	}
-	if !strings.Contains(got.Error.Error(), "TEST_GENIE_ARCHITECTURE_GATE=high-confidence") {
-		t.Fatalf("gate error = %v", got.Error)
-	}
-}
-
-func hasObservationType(observations []shared.Observation, want shared.ObservationType) bool {
-	for _, observation := range observations {
-		if observation.GetType() == want {
-			return true
-		}
-	}
-	return false
 }
 
 func observationStrings(observations []shared.Observation) []string {
@@ -1121,94 +1108,11 @@ func observationStrings(observations []shared.Observation) []string {
 	return out
 }
 
-func TestArchitectureGateKeepsLowConfidenceBlockersAdvisoryByDefault(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewClient
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewClient = func(time.Duration, string) Client {
-		return fakeClient{resp: testArchitectureResponse(t, "SEVERITY_BLOCKER", auditv1.AuthorityConfidence_AUTHORITY_CONFIDENCE_LOW)}
+func hasObservationType(observations []shared.Observation, want shared.ObservationType) bool {
+	for _, observation := range observations {
+		if observation.GetType() == want {
+			return true
+		}
 	}
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
-	t.Setenv("TEST_GENIE_ARCHITECTURE_GATE", "")
-
-	got := Run(context.Background(), testArchitectureProvider(), "demo", "")
-	if !got.Success {
-		t.Fatalf("low-confidence blocker should remain advisory by default: %v", got.Error)
-	}
-	if got.Summary.AuthorityConfidence != "low" || got.Summary.GatedBlockers != 1 {
-		t.Fatalf("summary gate fields = %+v", got.Summary)
-	}
-}
-
-func TestArchitectureGateAllFailsLowConfidenceBlockers(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewClient
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewClient = func(time.Duration, string) Client {
-		return fakeClient{resp: testArchitectureResponse(t, "SEVERITY_BLOCKER", auditv1.AuthorityConfidence_AUTHORITY_CONFIDENCE_LOW)}
-	}
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
-	t.Setenv("TEST_GENIE_ARCHITECTURE_GATE", "all")
-
-	got := Run(context.Background(), testArchitectureProvider(), "demo", "")
-	if got.Success {
-		t.Fatal("TEST_GENIE_ARCHITECTURE_GATE=all should fail low-confidence blockers")
-	}
-	if got.Summary.GateMode != "all" {
-		t.Fatalf("gate mode = %q, want all", got.Summary.GateMode)
-	}
-}
-
-func TestArchitectureGateOffKeepsHighConfidenceBlockersAdvisory(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewClient
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewClient = func(time.Duration, string) Client {
-		return fakeClient{resp: testArchitectureResponse(t, "SEVERITY_BLOCKER", auditv1.AuthorityConfidence_AUTHORITY_CONFIDENCE_HIGH)}
-	}
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
-	t.Setenv("TEST_GENIE_ARCHITECTURE_GATE", "off")
-
-	got := Run(context.Background(), testArchitectureProvider(), "demo", "")
-	if !got.Success {
-		t.Fatalf("TEST_GENIE_ARCHITECTURE_GATE=off should keep blockers advisory: %v", got.Error)
-	}
-	if got.Summary.GateMode != "off" {
-		t.Fatalf("gate mode = %q, want off", got.Summary.GateMode)
-	}
-}
-
-func TestArchitectureGateKeepsIntentFindingsAdvisoryByDefault(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewClient
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewClient = func(time.Duration, string) Client {
-		return fakeClient{resp: testArchitectureResponseWithTypeAndClass(t, "intent.req_unowned_domain", "SEVERITY_BLOCKER", auditv1.AuthorityConfidence_AUTHORITY_CONFIDENCE_HIGH, cartosharedv1.FindingClass_FINDING_CLASS_DETERMINISTIC)}
-	}
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
-	t.Setenv("TEST_GENIE_ARCHITECTURE_GATE", "")
-	t.Setenv("INTENT_ALIGNMENT_GATE", "")
-
-	got := Run(context.Background(), testArchitectureProvider(), "demo", "")
-	if !got.Success {
-		t.Fatalf("default intent gate should keep deterministic intent findings advisory: %v", got.Error)
-	}
-	if got.Summary.GatedBlockers != 0 {
-		t.Fatalf("gated blockers = %d, want 0", got.Summary.GatedBlockers)
-	}
-}
-
-func TestArchitectureGateStrictIntentFindingsGate(t *testing.T) {
-	prevResolve, prevClient := ResolveBaseURL, NewClient
-	ResolveBaseURL = func(context.Context, string) (string, error) { return "http://provider", nil }
-	NewClient = func(time.Duration, string) Client {
-		return fakeClient{resp: testArchitectureResponseWithTypeAndClass(t, "intent.req_unowned_domain", "SEVERITY_BLOCKER", auditv1.AuthorityConfidence_AUTHORITY_CONFIDENCE_HIGH, cartosharedv1.FindingClass_FINDING_CLASS_DETERMINISTIC)}
-	}
-	t.Cleanup(func() { ResolveBaseURL, NewClient = prevResolve, prevClient })
-	t.Setenv("TEST_GENIE_ARCHITECTURE_GATE", "")
-	t.Setenv("INTENT_ALIGNMENT_GATE", "strict")
-
-	got := Run(context.Background(), testArchitectureProvider(), "demo", "")
-	if got.Success {
-		t.Fatal("strict intent gate should fail deterministic intent blockers")
-	}
-	if got.Summary.GatedBlockers != 1 {
-		t.Fatalf("gated blockers = %d, want 1", got.Summary.GatedBlockers)
-	}
+	return false
 }

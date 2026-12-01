@@ -216,18 +216,7 @@ func (s *Service) probeContract(ctx context.Context, report *Report, descriptor 
 		timeout = defaultProbeTimeout
 	}
 	report.Probed = true
-	probeProvider := report.Scenario
-	if variant := strings.TrimSpace(descriptor.Validation.EndpointVariant); variant != "" {
-		probeProvider += "@" + variant
-	}
-	probe := s.Probe
-	if probeProvider != report.Scenario {
-		logicalProbe := probe
-		probe = func(ctx context.Context, _ string, target string, timeout time.Duration) (*scenariovalidationv1.ValidateScenarioResponse, error) {
-			return logicalProbe(ctx, probeProvider, target, timeout)
-		}
-	}
-	conformance, response := selfhealth.CheckProvider(ctx, probe, nil, s.RepoRoot, target, descriptor.Phase, report.Scenario, timeout)
+	conformance, response := selfhealth.CheckProvider(ctx, s.Probe, nil, s.RepoRoot, target, descriptor.Phase, report.Scenario, timeout)
 	if !conformance.Reachable {
 		report.add(Finding{
 			Code:        CodeProviderUnreachable,
@@ -269,7 +258,11 @@ func (s *Service) probeContract(ctx context.Context, report *Report, descriptor 
 			Remediation: "Attach ExecutionMetrics to every validation response, including degraded and error paths.",
 		})
 	}
-	if describe, err := selfhealth.DefaultDescribeProvider(ctx, probeProvider, timeout); err == nil {
+	describeEndpoint := report.Scenario
+	if variant := selfhealth.ResolveProviderEndpointVariant(s.RepoRoot, report.Scenario, descriptor.Phase); variant != "" {
+		describeEndpoint += "@" + variant
+	}
+	if describe, err := selfhealth.DefaultDescribeProvider(ctx, describeEndpoint, timeout); err == nil {
 		declared := map[commonv1.ValidationTargetKind]struct{}{}
 		for _, kind := range descriptor.Targets.EffectiveKinds() {
 			declared[targetKindEnum(kind)] = struct{}{}

@@ -35,11 +35,12 @@ type retainedEvidenceSetOwner interface {
 // suite-run authority. Each attachment blocks on the child; observation errors
 // reattach to that same durable operation rather than restarting its work.
 type RunProducer struct {
-	runs     suiteRunManager
-	identity IdentityResolver
-	gct      GCTEvidenceClient
-	planner  execution.ExecutionPlanner
-	replay   FrozenReplayTestRunner
+	runs           suiteRunManager
+	identity       IdentityResolver
+	gct            GCTEvidenceClient
+	planner        execution.ExecutionPlanner
+	replay         FrozenReplayTestRunner
+	repositoryTest RepositoryTestRunner
 }
 
 const evidenceProducerCleanupReserve = 60 * time.Second
@@ -81,7 +82,15 @@ func (p *RunProducer) WithFrozenReplayTestRunner(runner FrozenReplayTestRunner) 
 	return p
 }
 
+func (p *RunProducer) WithRepositoryTestRunner(runner RepositoryTestRunner) *RunProducer {
+	p.repositoryTest = runner
+	return p
+}
+
 func (p *RunProducer) ExecuteValidation(ctx context.Context, current *validationv1.ValidationReceipt, intent *validationv1.ValidationIntent, transition TransitionFunc) error {
+	if intent.GetRepositoryTestExecution() != nil {
+		return p.executeRepositoryTest(ctx, current, intent, transition)
+	}
 	if intent.GetFrozenReplayExecution() != nil {
 		return p.executeFrozenReplay(ctx, current, intent, transition)
 	}

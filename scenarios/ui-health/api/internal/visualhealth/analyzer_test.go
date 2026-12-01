@@ -2,6 +2,7 @@ package visualhealth
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
@@ -519,6 +520,64 @@ func TestApplicationChromePolicyMatchesSemanticChromeAndSingleLineScope(t *testi
 		if finding.GetCode() == "visual_multiline_chrome_label" && finding.GetLocation() != "nav button" {
 			t.Fatalf("only wrapped navigation control should fail: %+v", finding)
 		}
+	}
+}
+
+func TestGeometryPolicyScopesTapTargetFloorToViewportIntersection(t *testing.T) {
+	step := &visualpb.VisualStepArtifact{
+		StepId:   "offscreen-target",
+		Viewport: &visualpb.Viewport{Width: 390, Height: 844, DeviceProfile: "mobile"},
+		LayoutJson: `{"geometryPolicy":{"touchTargetsViewportOnly":true},"elements":[
+			{"selector":"button.offscreen","tag":"button","role":"button","rect":{"x":400,"y":850,"width":30,"height":30}}
+		]}`,
+	}
+	resp := NewAnalyzer(pixel.DefaultThresholds()).Analyze(&visualpb.AnalyzeArtifactsRequest{Steps: []*visualpb.VisualStepArtifact{step}})
+	for _, finding := range resp.GetFindings() {
+		if finding.GetCode() == "visual_touch_target_too_small" {
+			t.Fatalf("offscreen controls must not fail the EXM viewport-intersection floor: %+v", finding)
+		}
+	}
+	step.LayoutJson = `{"elements":[{"selector":"button.offscreen","tag":"button","role":"button","rect":{"x":400,"y":850,"width":30,"height":30}}]}`
+	resp = NewAnalyzer(pixel.DefaultThresholds()).Analyze(&visualpb.AnalyzeArtifactsRequest{Steps: []*visualpb.VisualStepArtifact{step}})
+	assertFindingCodes(t, resp, "visual_touch_target_too_small")
+}
+
+func TestGeometryArtifactHonorsConvertedClippingEvidence(t *testing.T) {
+	cases := []struct {
+		name           string
+		x              int
+		containerWidth int
+		inScroll       bool
+		wantOverflow   bool
+	}{
+		{name: "inside horizontal scroll strip", x: 324, containerWidth: 390, inScroll: true},
+		{name: "clip shorthand evidence", x: 324, containerWidth: 390, inScroll: true},
+		{name: "nested descendant in clipped region", x: 324, containerWidth: 390, inScroll: true},
+		{name: "ancestor outside viewport cannot hide overflow", x: 324, containerWidth: 700, inScroll: false, wantOverflow: true},
+		{name: "visible overflow remains a failure", x: 324, containerWidth: 390, inScroll: false, wantOverflow: true},
+		{name: "left-side overflow remains a failure", x: -120, containerWidth: 390, inScroll: false, wantOverflow: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			layout, err := json.Marshal(map[string]any{
+				"document": map[string]any{"scrollWidth": 390},
+				"elements": []any{
+					map[string]any{"selector": "body", "tag": "body", "surfaceRoot": true, "rect": map[string]int{"x": 0, "y": 0, "width": 390, "height": 844}},
+					map[string]any{"selector": "strip", "tag": "div", "rect": map[string]int{"x": 0, "y": 200, "width": tc.containerWidth, "height": 56}},
+					map[string]any{"selector": "chip", "tag": "button", "role": "button", "inScrollContainer": tc.inScroll, "rect": map[string]int{"x": tc.x, "y": 212, "width": 99, "height": 44}},
+				},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp := NewAnalyzer(pixel.DefaultThresholds()).Analyze(&visualpb.AnalyzeArtifactsRequest{Steps: []*visualpb.VisualStepArtifact{{
+				StepId: "clipping-evidence", Viewport: &visualpb.Viewport{Width: 390, Height: 844}, LayoutJson: string(layout),
+			}}})
+			got := slices.ContainsFunc(resp.GetFindings(), func(finding *visualpb.VisualFinding) bool { return finding.GetCode() == "visual_viewport_overflow" })
+			if got != tc.wantOverflow {
+				t.Fatalf("overflow finding = %v, want %v: %+v", got, tc.wantOverflow, resp.GetFindings())
+			}
+		})
 	}
 }
 

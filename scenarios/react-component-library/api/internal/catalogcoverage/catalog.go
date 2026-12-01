@@ -14,10 +14,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"react-component-library/internal/librarywalk"
 	"sort"
 	"strings"
 
 	"react-component-library/internal/assetrung"
+	"react-component-library/internal/gatedecl"
 	"react-component-library/internal/gates"
 )
 
@@ -146,7 +148,9 @@ type rawManifest struct {
 	} `json:"dependencies"`
 }
 
-// LoadGateDefinitions reads the catalog gate registry without coupling API
+// LoadGateDefinitions returns the catalog's gates: the tier vocabulary from the
+// catalog config at configPath and the gate declarations from the binary that
+// registers their runners (see internal/gatedecl), without coupling API
 // handlers to the authored JSON shape.
 func LoadGateDefinitions(configPath string) ([]GateDefinition, error) {
 	data, err := os.ReadFile(configPath)
@@ -157,10 +161,15 @@ func LoadGateDefinitions(configPath string) ([]GateDefinition, error) {
 		GateTiers []struct {
 			ID string `json:"id"`
 		} `json:"gateTiers"`
-		Gates []GateDefinition `json:"gates"`
+		// Declared here only to refuse it: a second home for the declarations
+		// could only disagree with the one compiled beside the runners.
+		Gates json.RawMessage `json:"gates"`
 	}
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return nil, fmt.Errorf("parse catalog config: %w", err)
+	}
+	if doc.Gates != nil {
+		return nil, fmt.Errorf("catalog config declares gates; gates are declared in %s", gatedecl.RelativePath)
 	}
 	knownTiers := map[string]bool{}
 	for _, tier := range doc.GateTiers {
@@ -177,23 +186,34 @@ func LoadGateDefinitions(configPath string) ([]GateDefinition, error) {
 	if len(knownTiers) != 3 {
 		return nil, fmt.Errorf("catalog gate config defines %d tiers; exactly three are supported", len(knownTiers))
 	}
-	for i := range doc.Gates {
-		if !knownTiers[doc.Gates[i].Tier] {
-			return nil, fmt.Errorf("gate %q has missing or unknown tier %q", doc.Gates[i].ID, doc.Gates[i].Tier)
+	return resolveGateDefinitions(gatedecl.Raw(), knownTiers)
+}
+
+// resolveGateDefinitions decodes a gate declarations document and joins each
+// gate with what its registered runner declares about its inputs.
+func resolveGateDefinitions(raw []byte, knownTiers map[string]bool) ([]GateDefinition, error) {
+	var declared []GateDefinition
+	if err := json.Unmarshal(raw, &declared); err != nil {
+		return nil, fmt.Errorf("parse gate declarations: %w", err)
+	}
+	for i := range declared {
+		if !knownTiers[declared[i].Tier] {
+			return nil, fmt.Errorf("gate %q has missing or unknown tier %q", declared[i].ID, declared[i].Tier)
 		}
-		if definition, ok := gates.Lookup(doc.Gates[i].ID); ok && definition.Reads == gates.ReadsCorpus {
-			if doc.Gates[i].Reads != "" && doc.Gates[i].Reads != "corpus" {
-				return nil, fmt.Errorf("gate %q reads mismatch: config=%q registry=corpus", doc.Gates[i].ID, doc.Gates[i].Reads)
+		// What a gate reads is declared once, by its registration in the gates
+		// package. A second copy here could only disagree with it.
+		if declared[i].Reads != "" {
+			return nil, fmt.Errorf("gate %q declares reads=%q; reads belongs to the gate registry and is derived from it", declared[i].ID, declared[i].Reads)
+		}
+		declared[i].Attribution = "attributable"
+		if definition, ok := gates.Lookup(declared[i].ID); ok {
+			declared[i].Reads = definition.Reads.String()
+			if definition.Reads == gates.ReadsCorpus {
+				declared[i].Attribution = "corpus"
 			}
-			doc.Gates[i].Attribution = "corpus"
-		} else {
-			if doc.Gates[i].Reads != "" && doc.Gates[i].Reads != "asset" && doc.Gates[i].Reads != "closure" {
-				return nil, fmt.Errorf("gate %q reads mismatch: config=%q", doc.Gates[i].ID, doc.Gates[i].Reads)
-			}
-			doc.Gates[i].Attribution = "attributable"
 		}
 	}
-	return doc.Gates, nil
+	return declared, nil
 }
 
 // LoadCatalog reads every asset document under catalogDir/assets.
@@ -324,7 +344,7 @@ func loadDomainOrders(path string) (map[string]int, error) {
 func LoadImplementations(libraryDir string) ([]Implementation, error) {
 	var out []Implementation
 	experience := loadExperienceStates(filepath.Dir(libraryDir))
-	for _, root := range []string{"foundations", "hooks", "services", "primitives", "components"} {
+	for _, root := range librarywalk.AssetKinds {
 		paths, err := filepath.Glob(filepath.Join(libraryDir, root, "*", "component.json"))
 		if err != nil {
 			return nil, fmt.Errorf("scan %s: %w", root, err)

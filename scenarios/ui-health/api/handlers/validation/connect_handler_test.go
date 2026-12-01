@@ -31,6 +31,8 @@ func TestBuildMaturityAssessmentMapsUIFindings(t *testing.T) {
 			Location:   "scenarios/demo/.vrooli/ui-manifest.json",
 			Message:    "unknown slot",
 			Suggestion: "remove slot",
+			Evidence: []*commonv1.AssessmentEvidence{{Kind: "ui_health_result.v1", Summary: "Screenshot-backed critic result", Locator: "http://localhost:1234/shot.png",
+				Payload: []byte(`{"rank":1,"route":"/","viewport":"phone (390x844)","identity":"vision_ux_touch_target","nextAction":"Enlarge the primary action.","screenshotRef":"http://localhost:1234/shot.png"}`)}},
 		}},
 	}
 	got, err := buildMaturityAssessment(report, spec)
@@ -45,6 +47,9 @@ func TestBuildMaturityAssessmentMapsUIFindings(t *testing.T) {
 	}
 	if got.GetFindings()[0].GetMaturity().GetGlobalImpact() != commonv1.GlobalImpact_GLOBAL_IMPACT_EVOLVABILITY_GAP {
 		t.Fatalf("global impact = %v, want EVOLVABILITY_GAP", got.GetFindings()[0].GetMaturity().GetGlobalImpact())
+	}
+	if len(got.GetFindings()[0].GetEvidence()) != 1 || got.GetFindings()[0].GetEvidence()[0].GetKind() != "ui_health_result.v1" || !strings.Contains(string(got.GetFindings()[0].GetEvidence()[0].GetPayload()), `"viewport":"phone (390x844)"`) {
+		t.Fatalf("screenshot-backed UX evidence must survive the validation assessment mapping: %+v", got.GetFindings()[0].GetEvidence())
 	}
 }
 
@@ -166,6 +171,13 @@ func TestInformationalVisualRulesAreAdvisoryAndRequiredNativeScreenStillFails(t 
 	if status := NewConnectHandler(Deps{}).sharedStatus(infoFindings); status != scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED {
 		t.Fatalf("informational browser limits phase status = %v, want PASSED", status)
 	}
+	basUnavailable := []manifestvalidation.Finding{{
+		Severity: manifestvalidation.SeverityInfo,
+		Code:     "runtime_skipped_bas_unavailable",
+	}}
+	if status := NewConnectHandler(Deps{}).sharedStatus(basUnavailable); status != scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_NOT_EVALUATED {
+		t.Fatalf("unavailable BAS must report NOT_EVALUATED, got %v", status)
+	}
 
 	errorReport := manifestvalidation.Report{Scenario: "demo", Findings: []manifestvalidation.Finding{{
 		Severity: manifestvalidation.SeverityError, Code: nativeScreenCode,
@@ -195,6 +207,13 @@ func TestInformationalVisualRulesAreAdvisoryAndRequiredNativeScreenStillFails(t 
 	}
 	if status := NewConnectHandler(Deps{}).sharedStatus(errorReport.Findings); status != scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_FAILED {
 		t.Fatalf("configured native-screen ERROR phase status = %v, want FAILED", status)
+	}
+	combined := append(append([]manifestvalidation.Finding{}, errorReport.Findings...), manifestvalidation.Finding{
+		Severity: manifestvalidation.SeverityInfo,
+		Code:     "runtime_skipped_ui_unavailable",
+	})
+	if status := NewConnectHandler(Deps{}).sharedStatus(combined); status != scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_FAILED {
+		t.Fatalf("concrete static ERROR must outrank unevaluated runtime status, got %v", status)
 	}
 }
 

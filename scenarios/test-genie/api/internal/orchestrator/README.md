@@ -159,15 +159,16 @@ phase by changing the catalog and its validation provider.
 
 After selection, `request.Skip` filters out unwanted phases.
 
+The `hasUI` applicability predicate recognizes an explicit UI URL, a `ui/`
+directory, or a `ports.ui` declaration in the service manifest. Experience and
+workflow apply to targets that expose a UI. Performance applies to headless
+targets too and requests UI startup only when a UI is present.
+
 ### Presets
 
-Default presets (can be overridden in `.vrooli/testing.json`):
-
-| Preset | Phases |
-|--------|--------|
-| `quick` | structure, unit |
-| `smoke` | structure, integration |
-| `comprehensive` | structure, dependencies, unit, integration, playbooks, business, performance |
+The [preset reference](../../../docs/reference/presets.md) describes selection
+and budgets. The `comprehensive` preset selects all applicable phases, subject
+to target configuration and global phase toggles.
 
 ## Configuration
 

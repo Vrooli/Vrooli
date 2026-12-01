@@ -43,9 +43,9 @@ func validateReleasedVersionHashLedger(root string) (Result, error) {
 		return result, nil
 	}
 	for _, entry := range ledger.Entries {
-		// dependencies.json is generated from authored source and may be
-		// regenerated when a major-line dependency resolves to a new release.
-		// Released immutability protects authored source, not this derived lock.
+		// A ledger from before the rule widened may still list the
+		// tooling-owned dependencies.json or preview.png; they are not
+		// immutability evidence (see components.IsAuthoredReleaseFile).
 		if !components.IsAuthoredReleaseFile(entry.Path) {
 			result.Inspected--
 			continue
@@ -153,7 +153,7 @@ func loadLibraryAssets(scope Scope) ([]assetDoc, error) {
 		byID[asset.Asset.ID] = asset
 	}
 	var result []assetDoc
-	for _, kind := range []string{"foundations", "hooks", "services", "primitives", "components"} {
+	for _, kind := range librarywalk.AssetKinds {
 		manifests, err := librarywalk.Glob(filepath.Join(root, "scenarios", "react-component-library", "library", kind, "*", "component.json"))
 		if err != nil {
 			return nil, err
@@ -260,6 +260,11 @@ func validateNoUtilityClasses(scope Scope, gate string) (Result, error) {
 		if strings.HasPrefix(base, "story.") || strings.Contains(base, ".test.") || strings.Contains(base, ".spec.") {
 			continue
 		}
+		// A superseded release is immutable and already replaced; only the latest
+		// release and the open draft are what a consumer takes and a worker can fix.
+		if !isAuthoredVersion(path) {
+			continue
+		}
 		runtimeSources = append(runtimeSources, path)
 	}
 	result.Inspected = len(runtimeSources)
@@ -332,7 +337,7 @@ func libraryVersionPath(path string) string {
 func consumerPinManifests(root string) (map[string]consumerPinManifest, error) {
 	result := map[string]consumerPinManifest{}
 	libraryRoot := filepath.Join(root, "scenarios", "react-component-library", "library")
-	for _, kind := range []string{"foundations", "hooks", "services", "primitives", "components"} {
+	for _, kind := range librarywalk.AssetKinds {
 		paths, err := librarywalk.Glob(filepath.Join(libraryRoot, kind, "*", "component.json"))
 		if err != nil {
 			return nil, err

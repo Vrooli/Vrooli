@@ -1,11 +1,15 @@
 import glob, json, collections
 
-root = '/home/matthalloran8/Vrooli/scenarios/react-component-library/library'
-contracts = glob.glob(root + '/**/experience-contract.json', recursive=True)
-page_contracts = glob.glob('/home/matthalloran8/Vrooli/scenarios/react-component-library/experience/pages/*.json')
+scenario = '/home/matthalloran8/Vrooli/scenarios/react-component-library'
+root = scenario + '/library'
+# The scenario-level declaration is the only claims authority; version folders
+# carry no contract of their own.
+contracts = glob.glob(scenario + '/experience/components/*.json')
+page_contracts = glob.glob(scenario + '/experience/pages/*.json')
 assets = {path.split('/versions/')[0] for path in glob.glob(root + '/**/versions', recursive=True)}
-print('experience-contract.json files:', len(contracts)); print('asset directories:', len(assets))
-with_contract = {path.split('/versions/')[0] for path in contracts}
+asset_of = lambda path: root + '/*/' + path.rsplit('/', 1)[-1][:-len('.json')]
+print('component experience contracts:', len(contracts)); print('asset directories:', len(assets))
+with_contract = {asset_of(path) for path in contracts}
 print('assets with ANY experience contract:', len(with_contract), '(%.1f%%)' % (100 * len(with_contract) / max(1, len(assets))))
 types = collections.Counter(); total = 0; empty = 0; visual_assets = set()
 visual_types = {'single-dominant-action', 'visible-without-scroll', 'spacing', 'state-contrast', 'size-parity'}
@@ -16,7 +20,7 @@ for path in contracts:
     if not claims: empty += 1
     for claim in claims:
         total += 1; kind = claim.get('type') or claim.get('claimType') or claim.get('kind'); types[kind] += 1
-        if kind in visual_types: visual_assets.add(path.split('/versions/')[0])
+        if kind in visual_types: visual_assets.add(asset_of(path))
 print('\ntotal claims:', total, ' contracts with zero claims:', empty)
 print('assets declaring a claim the *visual* gate can check:', len(visual_assets), '(%.1f%% of all assets)' % (100 * len(visual_assets) / max(1, len(assets))))
 print('\nclaim types:')

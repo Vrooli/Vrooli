@@ -3,9 +3,12 @@ package checks
 import (
 	"bufio"
 	"encoding/json"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"golang.org/x/net/html"
 
 	"ui-health/internal/uiinterop"
 )
@@ -29,6 +32,71 @@ func findMainEntry(scenarioRoot string) (content string, relPath string, data []
 		return string(d), "ui/src/" + name, d, nil
 	}
 	return "", "", nil, os.ErrNotExist
+}
+
+// findUIEntry resolves the browser module entry declared by ui/index.html.
+// Interop checks use this path because the bridge may be initialized by a
+// wrapper before it dynamically imports the React entrypoint.
+func findUIEntry(scenarioRoot string) (content string, relPath string, data []byte, err error) {
+	if p, d, readErr := findHTMLModuleEntry(scenarioRoot); readErr == nil {
+		return string(d), p, d, nil
+	}
+	return findMainEntry(scenarioRoot)
+}
+
+func findHTMLModuleEntry(scenarioRoot string) (string, []byte, error) {
+	uiRoot := filepath.Join(scenarioRoot, "ui")
+	file, err := os.Open(filepath.Join(uiRoot, "index.html"))
+	if err != nil {
+		return "", nil, err
+	}
+	defer file.Close()
+	doc, err := html.Parse(file)
+	if err != nil {
+		return "", nil, err
+	}
+
+	var entries []string
+	var visit func(*html.Node)
+	visit = func(node *html.Node) {
+		if node.Type == html.ElementNode && node.Data == "script" {
+			var module bool
+			var src string
+			for _, attr := range node.Attr {
+				switch strings.ToLower(attr.Key) {
+				case "type":
+					module = strings.EqualFold(strings.TrimSpace(attr.Val), "module")
+				case "src":
+					src = strings.TrimSpace(attr.Val)
+				}
+			}
+			if module && src != "" {
+				entries = append(entries, src)
+			}
+		}
+		for child := node.FirstChild; child != nil; child = child.NextSibling {
+			visit(child)
+		}
+	}
+	visit(doc)
+
+	for _, src := range entries {
+		parsed, parseErr := url.Parse(src)
+		if parseErr != nil || parsed.IsAbs() || parsed.Host != "" || parsed.Path == "" {
+			continue
+		}
+		candidatePath := strings.TrimPrefix(parsed.Path, "/")
+		candidate := filepath.Clean(filepath.Join(uiRoot, filepath.FromSlash(candidatePath)))
+		rel, relErr := filepath.Rel(uiRoot, candidate)
+		if relErr != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			continue
+		}
+		data, readErr := os.ReadFile(candidate)
+		if readErr == nil {
+			return filepath.ToSlash(filepath.Join("ui", rel)), data, nil
+		}
+	}
+	return "", nil, os.ErrNotExist
 }
 
 // lineOf returns the 1-based line number of needle in content, or 0 if not found.

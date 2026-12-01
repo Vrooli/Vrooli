@@ -114,6 +114,18 @@ func dependenciesFromFiles(files []ComponentVersionFile) ([]AssetDependency, boo
 	return nil, false, nil
 }
 
+func (s *sqliteRepository) VersionPresence(ctx context.Context, componentID, version string) (string, error) {
+	var presence string
+	err := s.db.QueryRowContext(ctx, `SELECT presence FROM component_versions WHERE component_id = ? AND version = ?`, componentID, version).Scan(&presence)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrComponentNotFound{IDOrLibraryID: componentID + "@" + version}
+	}
+	if err != nil {
+		return "", fmt.Errorf("probe component version: %w", err)
+	}
+	return presence, nil
+}
+
 func (s *sqliteRepository) SetVersionPresence(ctx context.Context, componentID, version, presence string) error {
 	if presence != "materialized" && presence != "evicted" {
 		return fmt.Errorf("invalid version presence %q", presence)

@@ -15,7 +15,7 @@
     }
   ],
   "displayName": "App notification settings",
-  "draft": "1.0.7-draft.1",
+  "draft": "",
   "entry": "AppNotificationSettings.tsx",
   "evictedVersions": [
     "0.1.0",
@@ -23,10 +23,11 @@
     "1.0.2",
     "1.0.3",
     "1.0.5",
-    "1.0.4"
+    "1.0.4",
+    "1.0.6"
   ],
   "kind": "control",
-  "latest": "1.0.6",
+  "latest": "1.0.7",
   "libraryId": "react-component-library:AppNotificationSettings",
   "retiredMajorAliases": [
     "0"

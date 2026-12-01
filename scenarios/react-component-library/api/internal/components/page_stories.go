@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -89,7 +88,7 @@ func LoadPageStories(ctx context.Context, scenarioRoot string) ([]PageStorySubje
 		if !source.Mode().IsRegular() || source.Size() == 0 {
 			return nil, fmt.Errorf("%s: page source must be a nonempty regular file", id)
 		}
-		stories, err := json.Marshal(contract.Stories)
+		stories, err := StoryReadModelJSON(contract)
 		if err != nil {
 			return nil, err
 		}

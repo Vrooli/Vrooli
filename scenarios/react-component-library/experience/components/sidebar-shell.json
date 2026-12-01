@@ -6,7 +6,7 @@
     "id": "sidebar-shell",
     "title": "SidebarShell",
     "purpose": "A responsive, dismissible navigation container with safe-area and resize affordances.",
-      "storyRef": "../../library/components/SidebarShell/versions/2.7.2/story.json"
+      "storyRef": "../../library/components/SidebarShell/versions/2.7.12/story.json"
   },
   "states": [
     {

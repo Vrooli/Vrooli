@@ -3,7 +3,7 @@
   "name": "unit-health.test-quality-sample",
   "version": "1",
   "helpers": {
-    "program": "1"
+    "program": "2"
   },
   "purpose": "Select and review a bounded test cohort without editing source.",
   "inputs": {
@@ -109,6 +109,7 @@
         "privacy_refused",
         "insufficient_context",
         "body_over_limit",
+        "invalid_response",
         "scenario_unreachable",
         "source_drift",
         "partial_results",

@@ -7,6 +7,6 @@
   "source": "broken.tsx",
   "story": "duplicate-story.json",
   "catalogAsset": "asset.json",
-  "description": "Two sibling frames differ only by their label.",
+  "description": "Two sibling frames render the same thing and differ only in id, name, and expectations.",
   "mutation": "duplicate-story"
 }

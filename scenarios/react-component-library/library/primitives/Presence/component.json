@@ -6,6 +6,7 @@
     "1.0.0",
     "1.0.1"
   ],
+  "description": "The mount and unmount lifecycle primitive letting content animate out before removal, handling interruption, nesting, and reduced-motion collapse.",
   "designStyles": [
     {
       "affinity": "native",
@@ -13,14 +14,15 @@
       "styleId": "vrooli-default"
     }
   ],
+  "displayName": "Presence",
   "draft": "",
   "evictedVersions": [
     "1.0.1",
     "1.0.0",
     "1.0.4",
-    "1.0.3",
-    "1.0.5"
+    "1.0.3"
   ],
-  "latest": "1.0.6",
-  "libraryId": "react-component-library:Presence"
+  "latest": "1.0.7",
+  "libraryId": "react-component-library:Presence",
+  "tags": []
 }

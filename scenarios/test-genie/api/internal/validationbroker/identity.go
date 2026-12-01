@@ -17,6 +17,7 @@ import (
 
 	"test-genie/internal/execution"
 	"test-genie/internal/orchestrator/phases"
+	"test-genie/internal/shared/stringmaps"
 
 	"github.com/vrooli/freshness-go/treedigest"
 	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
@@ -246,7 +247,7 @@ func (r *ContentIdentityResolver) Resolve(ctx context.Context, intent *validatio
 		return nil, fmt.Errorf("primary content root is required")
 	}
 	expected := intent.GetExpectedIdentity()
-	request.Configuration = cloneStringMap(expected.GetConfiguration())
+	request.Configuration = stringmaps.CloneNonEmpty(expected.GetConfiguration())
 	if r.planner != nil && intent.GetPurpose() != validationv1.ValidationPurpose_VALIDATION_PURPOSE_EVIDENCE_PRODUCTION {
 		if request.Configuration == nil {
 			request.Configuration = map[string]string{}
@@ -274,7 +275,7 @@ func (r *ContentIdentityResolver) Resolve(ctx context.Context, intent *validatio
 			request.Configuration["suite/"+target.GetId()+"/phases"] = phases.PhaseSetDigest(suite.ResolvedPhases)
 		}
 	}
-	request.Toolchain = cloneStringMap(expected.GetToolchain())
+	request.Toolchain = stringmaps.CloneNonEmpty(expected.GetToolchain())
 	if r.buildInputs != nil {
 		if request.Toolchain == nil {
 			request.Toolchain = map[string]string{}
@@ -540,15 +541,4 @@ func validateWorkspaceSandboxSealReference(ref *validationv1.WorkspaceSandboxSea
 	default:
 		return fmt.Errorf("workspace sandbox seal role is required")
 	}
-}
-
-func cloneStringMap(input map[string]string) map[string]string {
-	if len(input) == 0 {
-		return nil
-	}
-	output := make(map[string]string, len(input))
-	for key, value := range input {
-		output[key] = value
-	}
-	return output
 }

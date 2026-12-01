@@ -9,6 +9,15 @@
     "1.0.7",
     "1.0.0"
   ],
+  "description": "The router-adaptable navigation link with exact or partial active matching, pending state during navigation, prefetch policy, icons, badges, and disabled semantics.",
+  "designStyles": [
+    {
+      "styleId": "vrooli-default",
+      "affinity": "native",
+      "reason": "token-native operational-console baseline"
+    }
+  ],
+  "displayName": "NavLink",
   "draft": "",
   "evictedVersions": [
     "1.0.6",
@@ -17,6 +26,7 @@
     "1.0.7",
     "1.0.0"
   ],
-  "latest": "1.0.8",
-  "libraryId": "react-component-library:NavLink"
+  "latest": "1.0.9",
+  "libraryId": "react-component-library:NavLink",
+  "tags": []
 }

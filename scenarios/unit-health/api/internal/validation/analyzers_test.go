@@ -219,6 +219,35 @@ func TestAnalyzeArchitectureTestUtilMissing(t *testing.T) {
 	}
 }
 
+func TestAnalyzeArchitectureSharedMainTestHelpersAvoidExtractionAdvice(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "go.mod"), "module demo\n\ngo 1.25\n")
+	writeFile(t, filepath.Join(root, "test_helpers.go"), "package main\n\nfunc makeRequest() {}\n")
+	for _, name := range []string{"a", "b", "c"} {
+		writeFile(t, filepath.Join(root, name+"_test.go"), "package main\n\nfunc Test"+name+"() { makeRequest() }\n")
+	}
+
+	findings := analyzeArchitecture("demo", []Workspace{{ID: "api", Language: "go", RootPath: root}}, fixedNowStr)
+	if f, found := findingByCode(findings, codeTestUtilMissing); found {
+		t.Fatalf("shared package-main test helper already exists; do not recommend extraction: %+v", f)
+	}
+}
+
+func TestAnalyzeArchitectureUnsharedMainHelperDoesNotSuppressExtractionAdvice(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "go.mod"), "module demo\n\ngo 1.25\n")
+	writeFile(t, filepath.Join(root, "test_helpers.go"), "package main\n\nfunc makeRequest() {}\n")
+	writeFile(t, filepath.Join(root, "a_test.go"), "package main\n\nfunc TestA() { makeRequest() }\n")
+	for _, name := range []string{"b", "c"} {
+		writeFile(t, filepath.Join(root, name+"_test.go"), "package main\n\nfunc Test"+name+"() {}\n")
+	}
+
+	findings := analyzeArchitecture("demo", []Workspace{{ID: "api", Language: "go", RootPath: root}}, fixedNowStr)
+	if _, found := findingByCode(findings, codeTestUtilMissing); !found {
+		t.Fatalf("one-file helper use cannot suppress a workspace extraction finding: %v", codes(findings))
+	}
+}
+
 // [REQ:UH-ANALYZE-002]
 func TestAnalyzeArchitectureSharedTestUtilRootWithConsumers(t *testing.T) {
 	root := t.TempDir()

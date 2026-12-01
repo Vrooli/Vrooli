@@ -91,7 +91,8 @@ type successfulCaptureExecutor struct{}
 func (successfulCaptureExecutor) ExecuteStory(context.Context, string, string, string) (componenttests.StoryExecution, error) {
 	return componenttests.StoryExecution{
 		Passed: true, AccessibilityJSON: `{"status":"complete"}`,
-		Artifacts: []componenttests.Artifact{{Kind: "screenshot", Reference: "capture://card/default"}},
+		Artifacts:     []componenttests.Artifact{{Kind: "screenshot", Reference: "capture://card/default"}},
+		FixtureChecks: &componenttests.FixtureChecks{Schema: componenttests.FixtureChecksSchema, Checks: []componenttests.FixtureCheck{{ID: "render", Verdict: componenttests.FixtureCheckPass}}},
 	}, nil
 }
 

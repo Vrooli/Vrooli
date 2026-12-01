@@ -173,7 +173,7 @@ func costReportReport(_ cliapp.OperationContext, msg *runspb.GetCostReportRespon
 	summary := []string{fmt.Sprintf("Measured phase cost: %d phase(s), window=%ds, compare=%ds", len(results), msg.GetWindowSeconds(), msg.GetCompareWindowSeconds())}
 	if totalWall > 0 && totalRepeat > 0 {
 		summary = append(summary, fmt.Sprintf(
-			"Repeat-failure cost: %s of %s (%.1f%%) spent re-deriving failures already produced",
+			"Additional failed phase time: %s of %s (%.1f%%) across subsequent failed executions",
 			formatCostDuration(totalRepeat), formatCostDuration(totalWall),
 			float64(totalRepeat)/float64(totalWall)*100))
 	}
@@ -204,7 +204,7 @@ func formatCostRow(phase *runspb.CostPhaseSummary) string {
 		line += " queue=unknown"
 	}
 	if phase.GetRepeatFailureSampleCount() > 0 {
-		line += fmt.Sprintf(" repeat_failure=%dms over %d sample(s)", phase.GetRepeatFailureWallClockMs(), phase.GetRepeatFailureSampleCount())
+		line += fmt.Sprintf(" additional_failed_phase_time=%dms over %d execution(s)", phase.GetRepeatFailureWallClockMs(), phase.GetRepeatFailureSampleCount())
 	}
 	return line
 }

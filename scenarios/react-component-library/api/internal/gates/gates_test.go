@@ -239,13 +239,13 @@ func TestValidateConsumerPinsNamesEveryDefectAndConsumer(t *testing.T) {
 	}
 }
 
-func TestValidateSelectorCoverageLiveCorpusIsMeasuredAcrossExportedVersions(t *testing.T) {
+func TestValidateSelectorCoverageLiveCorpusIsMeasuredOnTheVersionsThatCanStillChange(t *testing.T) {
 	result, err := ValidateSelectorCoverage(Scope{Root: liveRoot(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Inspected == 0 || result.Inspected != len(result.InspectedAssets) || result.InspectedVersions <= result.Inspected || len(result.Skipped) != 0 || len(result.RunnerError) != 0 {
-		t.Fatalf("selector coverage = %+v, want all active assets and exported versions measured", result)
+	if result.Inspected == 0 || result.Inspected != len(result.InspectedAssets) || result.InspectedVersions < result.Inspected || len(result.Skipped) != 0 || len(result.RunnerError) != 0 {
+		t.Fatalf("selector coverage = %+v, want every active asset measured on its latest release or draft", result)
 	}
 }
 
@@ -286,7 +286,7 @@ func TestVersionLivenessIgnoresRetiredMaterializedVersions(t *testing.T) {
 	require.Contains(t, result.Findings[0].File, "versions/2.0.0/Fixture.tsx")
 }
 
-func TestStoryDistinctnessRejectsOneSpecimenForManyFrames(t *testing.T) {
+func TestStoryDistinctnessRejectsFramesThatRenderOneSpecimen(t *testing.T) {
 	root := t.TempDir()
 	storyDir := filepath.Join(root, "scenarios", "react-component-library", "library", "components", "Fixture", "versions", "1.0.0")
 	if err := os.MkdirAll(storyDir, 0o755); err != nil {
@@ -304,14 +304,13 @@ func TestStoryDistinctnessRejectsOneSpecimenForManyFrames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	foundRepeatedSpecimen := false
-	for _, finding := range result.Findings {
-		if strings.Contains(finding.Message, "reuse specimen") {
-			foundRepeatedSpecimen = true
-		}
+	if len(result.Findings) != 2 {
+		t.Fatalf("findings = %+v, want stories two and three reported as duplicates of one", result.Findings)
 	}
-	if !foundRepeatedSpecimen {
-		t.Fatalf("result = %+v, want repeated-specimen finding", result)
+	for _, finding := range result.Findings {
+		if !strings.Contains(finding.Message, `renders exactly what story "one" renders`) {
+			t.Errorf("finding %q does not name the surviving story", finding.Message)
+		}
 	}
 }
 
@@ -326,6 +325,8 @@ func TestAnalyzeRestyleSourceEnforcesClassRefAndInlineStyleRules(t *testing.T) {
 		{name: "missing ref", source: `export function Sample({ className }: { className?: string }) { return <div className={className} />; }`, want: "ref"},
 		{name: "overloaded style", source: `export function Sample({ className, style }: { className?: string; style?: object }) { return <div className={className} />; }`, want: "style prop"},
 		{name: "clean forward ref", source: `export const Sample = forwardRef<HTMLDivElement, { className?: string }>(function Sample({ className }, ref) { return <div ref={ref} className={cn("sample", className)} />; });`, want: ""},
+		{name: "null-rendering component has no root to restyle", source: "export const baseStyles = `.a { color: red; }`;\nexport function Sample() { useStyles(baseStyles); return null; }", want: ""},
+		{name: "component that sometimes returns null still needs className", source: `export function Sample({ open }: { open: boolean }) { if (!open) return null; return <div />; }`, want: "className"},
 		{name: "hoisted inline token style", source: `const controlStyle = { color: "red" }; export const Sample = forwardRef<HTMLDivElement, { className?: string }>(function Sample({ className }, ref) { return <div ref={ref} className={className} style={controlStyle} />; });`, want: "inline style"},
 	}
 	for _, test := range tests {
@@ -489,7 +490,7 @@ func TestLibraryManifestIdentitiesResolvesVersionedSourceManifest(t *testing.T) 
 	}
 }
 
-func TestValidateRestyleContractLiveCorpusIsMeasuredAcrossExportedVersions(t *testing.T) {
+func TestValidateRestyleContractLiveCorpusIsMeasuredOnTheVersionsThatCanStillChange(t *testing.T) {
 	root, err := filepath.Abs("../../../../../")
 	if err != nil {
 		t.Fatal(err)
@@ -498,8 +499,8 @@ func TestValidateRestyleContractLiveCorpusIsMeasuredAcrossExportedVersions(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Inspected == 0 || result.Inspected != len(result.InspectedAssets) || result.InspectedVersions <= result.Inspected || len(result.Skipped) != 0 || len(result.RunnerError) != 0 {
-		t.Fatalf("restyle contract result = %+v, want all active assets and exported versions measured", result)
+	if result.Inspected == 0 || result.Inspected != len(result.InspectedAssets) || result.InspectedVersions < result.Inspected || len(result.Skipped) != 0 || len(result.RunnerError) != 0 {
+		t.Fatalf("restyle contract result = %+v, want every active asset measured on its latest release or draft", result)
 	}
 }
 
@@ -1316,5 +1317,60 @@ func TestRetirementReferencesIncludeAllBrowserRootsAndOtherAssets(t *testing.T) 
 		if !found {
 			t.Errorf("missing %s", want)
 		}
+	}
+}
+
+// A null branch exempts a component only when it never creates an element: a
+// createElement-based component with a null branch still owns a root.
+func TestRendersNoElementRequiresThatNothingIsEverCreated(t *testing.T) {
+	for name, test := range map[string]struct {
+		source string
+		want   bool
+	}{
+		"a side-effect component":        {`export function Styles() { useInjected(); return null; }`, true},
+		"jsx somewhere":                  {`export function A({ on }) { if (!on) return null; return <div />; }`, false},
+		"createElement with a null path": {`export function A({ on }) { if (!on) return null; return React.createElement("div", null); }`, false},
+		"portal":                         {`export function A() { return createPortal(null, document.body) ?? null; }`, false},
+	} {
+		if got := rendersNoElement(test.source); got != test.want {
+			t.Errorf("%s: rendersNoElement = %v, want %v", name, got, test.want)
+		}
+	}
+}
+
+func TestUtilityClassGateJudgesTheLatestReleaseAndDraftNotSupersededOnes(t *testing.T) {
+	root := t.TempDir()
+	assetRoot := filepath.Join(root, "scenarios", "react-component-library", "library", "components", "X")
+	source := []byte(`export const X = () => <button className="touch-target" />;`)
+	for _, version := range []string{"1.0.0", "1.0.1"} {
+		dir := filepath.Join(assetRoot, "versions", version)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "X.tsx"), source, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	manifest := func(latest string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(assetRoot, "component.json"), []byte(`{"latest":"`+latest+`"}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	manifest("1.0.1")
+	result, err := ValidateNoUtilityClasses(Scope{Root: root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Findings) != 1 || !strings.Contains(result.Findings[0].File, "1.0.1") {
+		t.Fatalf("findings = %+v, want exactly the latest release 1.0.1 (1.0.0 is superseded and immutable)", result.Findings)
+	}
+	manifest("1.0.0")
+	result, err = ValidateNoUtilityClasses(Scope{Root: root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Findings) != 1 || !strings.Contains(result.Findings[0].File, "1.0.0") {
+		t.Fatalf("findings = %+v, want the version that is latest now", result.Findings)
 	}
 }

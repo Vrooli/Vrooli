@@ -8,6 +8,7 @@ package gates
 import (
 	"os"
 	"path/filepath"
+	"react-component-library/internal/librarywalk"
 )
 
 func pruneLibraryOverlay(root string) error {
@@ -16,7 +17,7 @@ func pruneLibraryOverlay(root string) error {
 		return err
 	}
 	defer overlayRoot.Close()
-	for _, kind := range []string{"foundations", "hooks", "services", "primitives", "components"} {
+	for _, kind := range librarywalk.AssetKinds {
 		dir := filepath.Join(root, "scenarios", "react-component-library", "library", kind)
 		entries, err := os.ReadDir(dir)
 		if err != nil {
@@ -73,7 +74,7 @@ func linkScenarioOverlay(root, tmp string) error {
 			return err
 		}
 	}
-	for _, kind := range []string{"foundations", "hooks", "services", "primitives", "components"} {
+	for _, kind := range librarywalk.AssetKinds {
 		destKind := filepath.Join(tmpScenario, "library", kind)
 		if err := overlayMkdirAll(overlayRoot, destKind, 0o755); err != nil {
 			return err

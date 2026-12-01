@@ -2,15 +2,16 @@ import { CircleAlert, FileCode2 } from "lucide-react";
 
 import { ComponentVersionStatus } from "@vrooli/proto-types/react-component-library/v1/components/components_pb";
 import { useTranslation } from "../../i18n";
-import {
-  assetAdoptions,
-  formatRelative,
-  timestampToDate,
-  type ComponentBundle,
-} from "../data";
+import { assetAdoptions, formatRelative, timestampToDate, type ComponentBundle } from "../data";
 import { Banner, Chip, Empty, Tabs } from "../primitives";
-import { evidenceStatusCopy, evidenceStatusFor, evidenceStatusTone } from "../experienceSummary";
-import { asVerdict, verdictTone } from "../verdicts";
+import { useTranslate } from "../translate";
+import {
+  claimVerdicts,
+  evidenceStatusCopy,
+  evidenceStatusFor,
+  evidenceStatusTone,
+} from "../experienceSummary";
+import { verdictLabel, verdictTone, type Verdict } from "../verdicts";
 import { AssetRelationshipsTab } from "./AssetRelationshipsTab";
 import { AssetTestEvidenceTab } from "./AssetTestEvidenceTab";
 import { SourceWorkbench } from "./SourceWorkbench";
@@ -304,9 +305,20 @@ function VersionsTab({
 
 function ExperienceTab({ bundle }: { bundle: ComponentBundle }) {
   const { t } = useTranslation();
+  const tr = useTranslate();
   const experience = bundle.experience;
   if (!experience) {
-    return (
+    return bundle.partial.includes("experience") ? (
+      <Empty
+        title={t("workbench.component.experienceUnavailable", {
+          defaultValue: "Experience contract unavailable",
+        })}
+      >
+        {t("workbench.component.experienceUnavailableBody", {
+          defaultValue: "The contract could not be loaded, so nothing is known about its states.",
+        })}
+      </Empty>
+    ) : (
       <Empty
         title={t("workbench.component.noExperience", { defaultValue: "No experience contract" })}
       >
@@ -318,31 +330,27 @@ function ExperienceTab({ bundle }: { bundle: ComponentBundle }) {
     );
   }
   const status = evidenceStatusFor(experience);
-  const statusCopy = evidenceStatusCopy(status);
-  const verdicts = experience.evidence.reduce<Record<string, number>>((counts, row) => {
-    const verdict = asVerdict(row.verdict);
-    counts[verdict] = (counts[verdict] ?? 0) + 1;
-    return counts;
+  const claims = claimVerdicts(experience);
+  const counts = Object.values(claims).reduce<Partial<Record<Verdict, number>>>((acc, verdict) => {
+    acc[verdict] = (acc[verdict] ?? 0) + 1;
+    return acc;
   }, {});
   return (
     <div className="wb-stack">
       <div className="wb-row" style={{ flexWrap: "wrap" }}>
-        <Chip tone={evidenceStatusTone(status)}>
-          {t(statusCopy.key, { defaultValue: statusCopy.defaultValue })}
-        </Chip>
+        <Chip tone={evidenceStatusTone(status)}>{evidenceStatusCopy(status, tr)}</Chip>
         <span className="wb-small wb-muted">{experience.evidenceMessage}</span>
       </div>
       <div className="wb-row" style={{ flexWrap: "wrap" }}>
-        {Object.entries(verdicts).map(([verdict, count]) => (
-          <Chip key={verdict} tone={verdictTone(asVerdict(verdict))}>
-            {verdict} · {count}
+        {(Object.entries(counts) as [Verdict, number][]).map(([verdict, count]) => (
+          <Chip key={verdict} tone={verdictTone(verdict)}>
+            {verdictLabel(verdict, tr)} · {count}
           </Chip>
         ))}
       </div>
       <div className="wb-stack tight">
         {experience.claims.map((claim) => {
-          const evidence = experience.evidence.filter((row) => row.claimId === claim.id);
-          const verdict = asVerdict(evidence[0]?.verdict);
+          const verdict = claims[claim.id] ?? "unmeasured";
           return (
             <div
               key={claim.id}
@@ -352,10 +360,12 @@ function ExperienceTab({ bundle }: { bundle: ComponentBundle }) {
               <span style={{ minWidth: 0 }}>
                 <b className="wb-small">{claim.statement}</b>
                 <small className="wb-muted-2 wb-small" style={{ display: "block" }}>
-                  {claim.type} · {claim.tier} · {claim.states.join(", ") || "no states"}
+                  {claim.type} · {claim.tier} ·{" "}
+                  {claim.states.join(", ") ||
+                    t("workbench.component.claimNoStates", { defaultValue: "no states" })}
                 </small>
               </span>
-              <Chip tone={verdictTone(verdict)}>{verdict}</Chip>
+              <Chip tone={verdictTone(verdict)}>{verdictLabel(verdict, tr)}</Chip>
             </div>
           );
         })}

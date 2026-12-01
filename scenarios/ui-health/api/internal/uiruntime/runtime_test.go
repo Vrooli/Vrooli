@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+
 	"ui-health/internal/evidence"
 	"ui-health/internal/services/manifestvalidation"
 
@@ -22,6 +24,39 @@ import (
 	bastimeline "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/timeline"
 	commonpb "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 )
+
+func TestRankUXFindingsCreatesOneRunWideOrderWithoutInventingOtherFindings(t *testing.T) {
+	first := manifestvalidation.Finding{Code: "vision_ux_touch_target", Evidence: []*commonpb.AssessmentEvidence{{Kind: "ui_health_result.v1", Payload: []byte(`{"rank":1,"confidence":0.7,"viewport":"phone"}`)}}}
+	second := manifestvalidation.Finding{Code: "vision_ux_navigation_crowding", Evidence: []*commonpb.AssessmentEvidence{{Kind: "ui_health_result.v1", Payload: []byte(`{"rank":1,"confidence":0.9,"viewport":"desktop"}`)}}}
+	static := manifestvalidation.Finding{Code: "runtime_network_failure"}
+	got := rankUXFindings([]manifestvalidation.Finding{first, static, second})
+	if len(got) != 3 || got[1].Code != "runtime_network_failure" {
+		t.Fatalf("non-UX findings must remain in the result without entering the UX rank: %+v", got)
+	}
+	for index, want := range []int{1, 2} {
+		var payload map[string]any
+		if err := json.Unmarshal(got[(1-index)*2].Evidence[0].Payload, &payload); err != nil {
+			t.Fatal(err)
+		}
+		if payload["rank"] != float64(want) {
+			t.Fatalf("run-wide rank = %v, want %d", payload["rank"], want)
+		}
+	}
+}
+
+func TestRankUXFindingsRemovesLocalRankWhenConfidenceIsMissing(t *testing.T) {
+	finding := manifestvalidation.Finding{Code: "vision_ux_spacing_layout", Evidence: []*commonpb.AssessmentEvidence{{
+		Kind: "ui_health_result.v1", Payload: []byte(`{"rank":1,"route":"/","viewport":"phone"}`),
+	}}}
+	got := rankUXFindings([]manifestvalidation.Finding{finding})
+	var payload map[string]any
+	if err := json.Unmarshal(got[0].Evidence[0].Payload, &payload); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := payload["rank"]; ok {
+		t.Fatalf("per-viewport rank without cross-viewport confidence must not leak as a global rank: %v", payload)
+	}
+}
 
 // fakeBAS is a basRunner double returning a canned result or an unavailability error.
 type fakeBAS struct {
@@ -103,6 +138,37 @@ func TestCheckSkipsWhenBASUnavailable(t *testing.T) {
 	}
 	if finds[0].Severity != manifestvalidation.SeverityInfo {
 		t.Fatalf("BAS-down finding should report missing runtime evidence, got %s", finds[0].Severity)
+	}
+}
+
+func TestCheckPublishesTypedSanitizedBASFailureEvidence(t *testing.T) {
+	cause := connect.NewError(connect.CodePermissionDenied, errors.New("https://private.example/path?token=do-not-export"))
+	failure := newRuntimeUnavailable(runtimeUnavailableExecute, testExecutionID, "", cause)
+	r := newRunner("http://localhost:5173", nil, &fakeBAS{err: failure})
+	findings := r.Check(context.Background(), Input{Scenario: "demo"})
+	if len(findings) != 1 || findings[0].Code != "runtime_skipped_bas_unavailable" {
+		t.Fatalf("findings = %+v", findings)
+	}
+	finding := findings[0]
+	if finding.Severity != manifestvalidation.SeverityInfo || len(finding.Evidence) != 1 {
+		t.Fatalf("typed unavailable evidence = %+v", finding)
+	}
+	evidence := finding.Evidence[0]
+	if evidence.Kind != "ui_health_runtime_unavailable.v1" || !strings.Contains(evidence.Summary, "execute_adhoc_workflow") {
+		t.Fatalf("evidence envelope = %+v", evidence)
+	}
+	var diagnostic runtimeUnavailableDiagnostic
+	if err := json.Unmarshal(evidence.Payload, &diagnostic); err != nil {
+		t.Fatal(err)
+	}
+	if diagnostic.SchemaVersion != 1 || diagnostic.Stage != runtimeUnavailableExecute || diagnostic.CorrelationID != testExecutionID || diagnostic.ConnectCode != "permission_denied" {
+		t.Fatalf("diagnostic = %+v", diagnostic)
+	}
+	serialized := string(evidence.Payload) + finding.Message + finding.Suggestion
+	for _, secret := range []string{"private.example", "token=", "do-not-export"} {
+		if strings.Contains(serialized, secret) {
+			t.Fatalf("runtime diagnostic leaked %q: %s", secret, serialized)
+		}
 	}
 }
 

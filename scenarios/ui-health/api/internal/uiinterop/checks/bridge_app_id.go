@@ -78,7 +78,7 @@ func init() {
 func checkBridgeAppID(ctx uiinterop.CheckContext) uiinterop.RuleResult {
 	const ruleID = "interop_bridge_app_id"
 
-	content, relPath, _, err := findMainEntry(ctx.ScenarioRoot)
+	content, relPath, _, err := findUIEntry(ctx.ScenarioRoot)
 	if err != nil {
 		return uiinterop.RuleResult{
 			RuleID:     ruleID,

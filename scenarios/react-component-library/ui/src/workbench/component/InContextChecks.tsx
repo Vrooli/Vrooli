@@ -1,20 +1,17 @@
+import type { ReactNode } from "react";
+
 import { useTranslation } from "../../i18n";
-import { VERDICT_ICON } from "../verdicts";
-import type { ContextCheckGroup, ContextCheckRow } from "./contextChecks";
-import type { Verdict } from "../verdicts";
+import { useTranslate } from "../translate";
+import { contractLine, EVIDENCE_STATUS, type ExperienceSummary } from "../experienceSummary";
+import { VERDICT_ICON, verdictLabel } from "../verdicts";
+import { issueCount, type ContextCheckGroup, type ContextCheckRow } from "./contextChecks";
+import type { FixtureRollup } from "./fixtureEvidence";
+import { FixtureRollupSection } from "./FixtureRollupSection";
 import "./incontext.css";
 
-const VERDICT_LABEL: Record<Verdict, string> = {
-  pass: "PASS",
-  fail: "FAIL",
-  warn: "WARN",
-  unmeasured: "N/M",
-};
-
-function CheckRow({ row, onRunEvidence }: { row: ContextCheckRow; onRunEvidence?: () => void }) {
-  const { t } = useTranslation();
+function CheckRow({ row }: { row: ContextCheckRow }) {
+  const t = useTranslate();
   const Icon = VERDICT_ICON[row.verdict];
-  const runnable = row.group === "evidence" && onRunEvidence;
   return (
     <div className={`ic-check is-${row.verdict}`}>
       <span className="ic-check-icon" aria-hidden>
@@ -23,109 +20,162 @@ function CheckRow({ row, onRunEvidence }: { row: ContextCheckRow; onRunEvidence?
       <div className="ic-check-text">
         <b>{row.label}</b>
         <span>{row.detail}</span>
-        {runnable ? (
-          <button type="button" className="ic-check-action" onClick={onRunEvidence}>
-            {t("workbench.component.ctxRunEvidence", { defaultValue: "Run evidence →" })}
-          </button>
-        ) : null}
       </div>
-      <span className="ic-check-verdict">{VERDICT_LABEL[row.verdict]}</span>
+      <span className="ic-check-verdict">{verdictLabel(row.verdict, t)}</span>
     </div>
   );
 }
 
-export interface ChecksPanelProps {
+function CheckGroup({
+  label,
+  rows,
+  children,
+}: {
+  label: string;
   rows: ContextCheckRow[];
-  /** Fixtures has fit rows plus footnotes; In context adds the secondary disclosure. */
+  children?: ReactNode;
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <section className="ic-check-group" aria-label={label}>
+      <h3>{label}</h3>
+      {rows.map((row) => (
+        <CheckRow key={row.id} row={row} />
+      ))}
+      {children}
+    </section>
+  );
+}
+
+export interface ChecksPanelProps {
+  /** This fixture's rows: component fit always, plus placement/page/human in context. */
+  rows: ContextCheckRow[];
+  /** Fixtures shows the shared fit rows; In context adds placement, page and human. */
   variant?: "context" | "fixture";
-  evidenceNote?: string;
+  /** What the latest component test says about every fixture of this version. */
+  rollup: FixtureRollup;
+  fixtureNames: Record<string, string>;
+  contract: ExperienceSummary;
+  runningTests: boolean;
   templateHref?: string;
   templateName?: string;
-  onRunEvidence?: () => void;
+  onRunTests?: () => void;
   onOpenContext?: () => void;
+  onViewCaptures?: () => void;
+  onSelectFixture?: (storyId: string) => void;
 }
 
 /**
  * One check panel for both tabs.
  *
- * The component fit is the lead. Page, evidence and human rows are one
- * disclosure away in context; fixtures shows the same fit rows with footnotes
- * instead of a second full panel.
+ * The component is the lead, in two visible scopes: this fixture (live harness
+ * checks) and all fixtures (the latest component test). In context adds where
+ * the component was placed. Page health, human judgement and the Experience
+ * Manager contract are one disclosure away; Fixtures says where page health
+ * lives instead of implying it was checked.
  */
 export function InContextChecksPanel({
   rows,
   variant = "context",
-  evidenceNote,
+  rollup,
+  fixtureNames,
+  contract,
+  runningTests,
   templateHref,
   templateName,
-  onRunEvidence,
+  onRunTests,
   onOpenContext,
+  onViewCaptures,
+  onSelectFixture,
 }: ChecksPanelProps) {
   const { t } = useTranslation();
-
-  if (rows.length === 0) {
-    return (
-      <p className="ic-checks-empty" data-testid="checks-empty">
-        {t("workbench.component.ctxChecksEmpty", {
-          defaultValue: "Measurements appear once the frame has rendered.",
-        })}
-      </p>
-    );
-  }
-
-  const groupLabel: Record<Exclude<ContextCheckGroup, "info">, string> = {
-    fit: t("workbench.component.ctxGroupComponent", { defaultValue: "Component" }),
-    page: t("workbench.component.ctxGroupPageShort", { defaultValue: "Page" }),
-    evidence: t("workbench.component.ctxGroupEvidenceShort", { defaultValue: "Evidence" }),
-    human: t("workbench.component.ctxGroupHumanShort", { defaultValue: "Human" }),
-  };
-  const fitRows = rows.filter((row) => (row.group ?? "fit") === "fit");
-  const infoRows = rows.filter((row) => row.group === "info");
-  const pageRows = rows.filter((row) => row.group === "page");
-  const evidenceRows = rows.filter((row) => row.group === "evidence");
-  const humanRows = rows.filter((row) => row.group === "human");
-  const secondaryIssues = [...pageRows, ...evidenceRows].filter(
-    (row) => row.verdict === "fail" || row.verdict === "warn",
-  ).length;
+  const tr = useTranslate();
+  const inGroup = (group: ContextCheckGroup) => rows.filter((row) => row.group === group);
+  const fitRows = inGroup("fit");
+  const pageRows = inGroup("page");
+  const pageIssues = issueCount(rows, "page");
+  const hasContract = contract.status !== EVIDENCE_STATUS.notConfigured;
 
   return (
     <div className="ic-checks" data-testid="checks-panel">
       {fitRows.length > 0 ? (
-        <section className="ic-check-group" aria-label={groupLabel.fit}>
-          <h3>{groupLabel.fit}</h3>
-          {fitRows.map((row) => (
-            <CheckRow key={row.id} row={row} />
-          ))}
-        </section>
-      ) : null}
+        <CheckGroup
+          label={t("workbench.component.ctxGroupFixture", { defaultValue: "This fixture" })}
+          rows={fitRows}
+        />
+      ) : (
+        <p className="ic-checks-empty" data-testid="checks-empty">
+          {t("workbench.component.ctxChecksEmpty", {
+            defaultValue: "Measurements appear once the frame has rendered.",
+          })}
+        </p>
+      )}
 
-      {infoRows.map((row) => (
+      {inGroup("info").map((row) => (
         <p key={row.id} className="ic-type-note">
           {row.detail}
         </p>
       ))}
 
-      {variant === "context" ? (
-        <details className="ic-secondary">
-          <summary>
-            <span className="ic-secondary-label">
-              {t("workbench.component.ctxSecondary", {
-                defaultValue: "Page & evidence",
-              })}
-              {secondaryIssues > 0
-                ? ` · ${t("workbench.component.ctxSecondaryIssues", {
-                    defaultValue: "{{count}} issue",
-                    count: secondaryIssues,
-                  })}`
-                : ""}
-            </span>
-          </summary>
-          {pageRows.length > 0 ? (
-            <section className="ic-check-group" aria-label={groupLabel.page}>
-              <h3>{groupLabel.page}</h3>
-              {pageRows.map((row) => (
-                <CheckRow key={row.id} row={row} />
-              ))}
+      <FixtureRollupSection
+        rollup={rollup}
+        fixtureNames={fixtureNames}
+        running={runningTests}
+        onRunTests={onRunTests}
+        onSelectFixture={onSelectFixture}
+      />
+
+      <CheckGroup
+        label={t("workbench.component.ctxGroupResponsive", {
+          defaultValue: "At narrower widths (last test)",
+        })}
+        rows={inGroup("responsive")}
+      />
+
+      <CheckGroup
+        label={t("workbench.component.ctxGroupStress", {
+          defaultValue: "With long unbroken text (last test)",
+        })}
+        rows={inGroup("stress")}
+      />
+
+      <CheckGroup
+        label={t("workbench.component.ctxGroupSqueeze", {
+          defaultValue: "In a half-width row (last test)",
+        })}
+        rows={inGroup("squeeze")}
+      />
+
+      <CheckGroup
+        label={t("workbench.component.ctxGroupAlias", {
+          defaultValue: "Options claimed to be the same (last test)",
+        })}
+        rows={inGroup("alias")}
+      />
+
+      <CheckGroup
+        label={t("workbench.component.ctxGroupPlacement", { defaultValue: "Placement" })}
+        rows={inGroup("placement")}
+      />
+
+      <details className="ic-secondary">
+        <summary>
+          <span className="ic-secondary-label">
+            {t("workbench.component.ctxSecondary", { defaultValue: "Page & evidence" })}
+            {pageIssues > 0
+              ? ` · ${t("workbench.component.ctxSecondaryIssues", {
+                  defaultValue: "{{count}} issues",
+                  count: pageIssues,
+                })}`
+              : ""}
+          </span>
+        </summary>
+        {variant === "context" ? (
+          <>
+            <CheckGroup
+              label={t("workbench.component.ctxGroupPageShort", { defaultValue: "Page" })}
+              rows={pageRows}
+            >
               {templateHref ? (
                 <a className="ic-check-action" href={templateHref}>
                   {t("workbench.component.ctxOpenTemplate", {
@@ -136,65 +186,44 @@ export function InContextChecksPanel({
                   })}
                 </a>
               ) : null}
-            </section>
-          ) : null}
-          {evidenceRows.length > 0 ? (
-            <section className="ic-check-group" aria-label={groupLabel.evidence}>
-              <h3>{groupLabel.evidence}</h3>
-              {evidenceRows.map((row) => (
-                <CheckRow key={row.id} row={row} onRunEvidence={onRunEvidence} />
-              ))}
-            </section>
-          ) : null}
-          {humanRows.length > 0 ? (
-            <section className="ic-check-group" aria-label={groupLabel.human}>
-              <h3>{groupLabel.human}</h3>
-              {humanRows.map((row) => (
-                <CheckRow key={row.id} row={row} />
-              ))}
-            </section>
-          ) : null}
-        </details>
-      ) : (
-        <>
+            </CheckGroup>
+            <CheckGroup
+              label={t("workbench.component.ctxGroupHumanShort", { defaultValue: "Human" })}
+              rows={inGroup("human")}
+            />
+          </>
+        ) : (
           <p className="ic-note">
-            {t("workbench.component.ctxEvidenceNote", {
-              defaultValue: "Evidence: {{note}}",
-              note:
-                evidenceNote ||
-                t("workbench.component.ctxEvidenceUnavailable", {
-                  defaultValue: "unavailable",
-                }),
-            })}{" "}
-            {onRunEvidence ? (
-              <>
-                <span className="ic-inline-sep" aria-hidden>
-                  ·
-                </span>
-                <button type="button" className="ic-inline-action" onClick={onRunEvidence}>
-                  {t("workbench.component.ctxRetry", { defaultValue: "Retry →" })}
-                </button>
-              </>
-            ) : null}
-          </p>
-          <p className="ic-note">
-            {t("workbench.component.ctxFixturePageNote", {
-              defaultValue: "Page health is not checked here.",
-            })}{" "}
             {onOpenContext ? (
               <button type="button" className="ic-inline-action" onClick={onOpenContext}>
-                {t("workbench.component.ctxOpenContext", {
-                  defaultValue: "Open in context →",
+                {t("workbench.component.ctxPageInContext", {
+                  defaultValue: "Page health is checked in In context →",
                 })}
               </button>
-            ) : null}
+            ) : (
+              t("workbench.component.ctxPageInContextPlain", {
+                defaultValue: "Page health is checked in In context.",
+              })
+            )}
           </p>
-        </>
-      )}
+        )}
+        <p className="ic-note" data-testid="contract-line">
+          {contractLine(contract, tr)}{" "}
+          {hasContract && onViewCaptures ? (
+            <button type="button" className="ic-inline-action" onClick={onViewCaptures}>
+              {t("workbench.component.ctxViewCaptures", { defaultValue: "View captures →" })}
+            </button>
+          ) : null}
+        </p>
+      </details>
 
-      <p className="ic-checks-note" data-testid="checks-note">
-        {t("workbench.component.ctxChecksNoteShort", { defaultValue: "N/M is not a pass." })}
-      </p>
+      {rows.some((row) => row.scored && row.verdict === "unmeasured") ? (
+        <p className="ic-checks-note" data-testid="checks-note">
+          {t("workbench.component.ctxChecksNote", {
+            defaultValue: "N/M means a check did not run. It is not a pass.",
+          })}
+        </p>
+      ) : null}
     </div>
   );
 }

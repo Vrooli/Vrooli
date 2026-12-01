@@ -61,7 +61,7 @@ func previewDesignSystemCSS(repoRoot, kit string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("compiled utility stylesheet missing for %q: %w", kit, err)
 	}
-	key := kit
+	key := repoRoot + "\x00" + kit
 	modified := fmt.Sprintf("%d:%d:%d", baseTokensInfo.ModTime().UnixNano(), tokensInfo.ModTime().UnixNano(), utilitiesInfo.ModTime().UnixNano())
 	previewCSSCache.Lock()
 	defer previewCSSCache.Unlock()

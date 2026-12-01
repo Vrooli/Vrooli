@@ -6,7 +6,7 @@
     "id": "control-base",
     "title": "ControlBase",
     "purpose": "Own the shared control geometry, focus treatment, hover treatment, disabled treatment, size scale, and density contract.",
-    "storyRef": "../../library/components/ControlBase/versions/1.1.5/story.json"
+    "storyRef": "../../library/components/ControlBase/versions/1.2.2/story.json"
   },
   "priorities": [
     {
@@ -15,8 +15,8 @@
   ],
   "states": [
     {
-      "id": "variant-primary",
-      "example": "variant-primary",
+      "id": "default",
+      "example": "default",
       "description": "Primary control."
     },
     {
@@ -33,14 +33,14 @@
     }
   ],
   "claims": [
-    { "id": "review-control-feedback", "type": "manual-review", "statement": "A reviewer confirms the control's visual feedback communicates its current state.", "tier": "manual", "states": ["variant-primary"] },
+    { "id": "review-control-feedback", "type": "manual-review", "statement": "A reviewer confirms the control's visual feedback communicates its current state.", "tier": "manual", "states": ["default"] },
     {
       "id": "hover-state-contrast",
       "type": "state-contrast",
       "statement": "The hover treatment retains readable foreground contrast against the control background.",
       "tier": "machine",
       "elements": ["control"],
-      "states": ["variant-primary"],
+      "states": ["default"],
       "params": {
         "state": "hover",
         "background": "#020617",
@@ -48,5 +48,5 @@
       }
     }
   ],
-  "bindings": { "elements": { "control": { "testid": "control-base-root" } } }
+  "bindings": { "elements": { "control": { "testid": "react-component-library:ControlBase" } } }
 }

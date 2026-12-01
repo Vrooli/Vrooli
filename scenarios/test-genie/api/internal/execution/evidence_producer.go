@@ -20,6 +20,7 @@ import (
 	"test-genie/internal/orchestrator/phases"
 	sharedartifacts "test-genie/internal/shared/artifacts"
 
+	"github.com/google/uuid"
 	"github.com/vrooli/envkit-go"
 )
 
@@ -193,7 +194,7 @@ func (s *SuiteExecutionService) runEvidenceProducer(ctx context.Context, input S
 	if s.executions == nil {
 		return nil, errors.New("suite execution repository is not configured")
 	}
-	if err := s.executions.Create(ctx, &SuiteExecutionRecord{RunID: result.RunID, ScenarioName: result.ScenarioName, Success: true, RequestedAt: result.RequestedAt, StartedAt: started, CompletedAt: completed, Phases: []phases.ExecutionResult{}, PreparationStages: []orchestrator.PreparationStage{}}); err != nil {
+	if err := s.executions.Create(ctx, &SuiteExecutionRecord{ID: uuid.New(), RunID: result.RunID, ScenarioName: result.ScenarioName, Success: true, RequestedAt: result.RequestedAt, StartedAt: started, CompletedAt: completed, Phases: []phases.ExecutionResult{}, PreparationStages: []orchestrator.PreparationStage{}}); err != nil {
 		return nil, err
 	}
 	return result, nil

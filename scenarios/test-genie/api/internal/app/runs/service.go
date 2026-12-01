@@ -30,6 +30,7 @@ import (
 	"test-genie/internal/selfhealthsnapshots"
 	sharedartifacts "test-genie/internal/shared/artifacts"
 	sharedruns "test-genie/internal/shared/runs"
+	"test-genie/internal/shared/stringmaps"
 	"test-genie/internal/targetmodel"
 
 	"github.com/vrooli/freshness-go/treedigest"
@@ -728,7 +729,7 @@ func toArtifactRef(scenario, runID string, artifact sharedartifacts.ArtifactRef)
 		comparison = &runspb.ArtifactComparison{
 			Semantics: artifact.Comparison.Semantics,
 			Analyzer:  artifact.Comparison.Analyzer,
-			Metadata:  cloneStringMap(artifact.Comparison.Metadata),
+			Metadata:  stringmaps.CloneNonEmpty(artifact.Comparison.Metadata),
 		}
 	}
 	provenance := runspb.ArtifactProvenance_ARTIFACT_PROVENANCE_CATALOG
@@ -746,22 +747,11 @@ func toArtifactRef(scenario, runID string, artifact sharedartifacts.ArtifactRef)
 		AccessCapability: runspb.ArtifactAccessCapability_ARTIFACT_ACCESS_CAPABILITY_STREAM,
 		AccessPath: "/api/v1/scenarios/" + url.PathEscape(strings.TrimSpace(scenario)) + "/runs/" +
 			url.PathEscape(runID) + "/artifacts/" + url.PathEscape(artifact.ID),
-		Metadata:      cloneStringMap(artifact.Metadata),
+		Metadata:      stringmaps.CloneNonEmpty(artifact.Metadata),
 		Relationships: relationships,
 		Comparison:    comparison,
 		Provenance:    provenance,
 	}
-}
-
-func cloneStringMap(input map[string]string) map[string]string {
-	if len(input) == 0 {
-		return nil
-	}
-	out := make(map[string]string, len(input))
-	for key, value := range input {
-		out[key] = value
-	}
-	return out
 }
 
 // GetRunFindings returns the bounded phase-summary projection from the evidence

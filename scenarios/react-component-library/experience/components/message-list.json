@@ -6,7 +6,7 @@
     "id": "message-list",
     "title": "MessageList",
     "purpose": "Read and navigate conversation history while preserving scroll and recovery behavior.",
-    "storyRef": "../../library/components/MessageList/versions/1.1.1/story.json"
+    "storyRef": "../../library/components/MessageList/versions/1.1.9/story.json"
   },
   "states": [
     {
@@ -55,13 +55,8 @@
       "description": "Retry specimen."
     },
     {
-      "id": "live-history",
-      "example": "live-history",
-      "description": "History and new messages specimen."
-    },
-    {
-      "id": "transcript",
-      "example": "transcript",
+      "id": "presentation",
+      "example": "presentation",
       "description": "Unframed conversation transcript specimen."
     }
   ],
@@ -79,7 +74,7 @@
       "statement": "Transcript presentation composes the shared unframed message child and preserves history navigation and independent message recovery.",
       "tier": "manual",
       "states": [
-        "transcript"
+        "presentation"
       ]
     }
   ],

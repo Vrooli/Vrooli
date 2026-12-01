@@ -3,7 +3,7 @@
   "name": "test-genie.run-evidence",
   "version": "1",
   "helpers": {"program": "1"},
-  "purpose": "Read bounded Test Genie run evidence or stream one catalog-selected artifact into the admitted workspace through the trusted Program Runtime file effect.",
+  "purpose": "Review a test or validation run summary and findings; inspect its evidence or artifact catalog and save or download a selected evidence file to the admitted workspace through the trusted Program Runtime file effect.",
   "inputs": {
     "view": {"type": "string", "required": true, "enum": ["show", "artifacts", "findings", "artifact", "download"]},
     "scenario": {"type": "string", "required": true},

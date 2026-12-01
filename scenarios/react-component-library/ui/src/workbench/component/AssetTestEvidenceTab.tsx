@@ -1,14 +1,86 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { CircleAlert, Play, RotateCw } from "lucide-react";
 
 import {
   getComponentTestReport,
-  runComponentTest,
   type ComponentTestReport,
+  type ComponentTestResult,
 } from "../../api/componentTests";
 import { useTranslation } from "../../i18n";
-import { formatRelative, timestampToDate, wbKeys, type ComponentBundle } from "../data";
+import { formatRelative, timestampToDate, type ComponentBundle } from "../data";
 import { Banner, Chip, Empty, WbButton } from "../primitives";
+import { useTranslate } from "../translate";
+import { asVerdict, verdictCount, verdictLabel, verdictTone, type Verdict } from "../verdicts";
+import {
+  reportCurrency,
+  resultVerdict,
+  readingLabel,
+  staleLine,
+  unknownCurrencyLine,
+} from "./fixtureEvidence";
+import { RunTestsStatus } from "./RunTestsStatus";
+import { useRunComponentTest } from "./useRunComponentTest";
+
+/** A result's heading: its stage and subject, and the reading it is when that is not the natural one. */
+function resultLabel(result: ComponentTestResult): string {
+  const reading = readingLabel(result);
+  return `${result.stage} · ${result.subject}${reading ? ` · ${reading}` : ""}`;
+}
+
+/** A verdict as every evidence surface shows it: the one label, the one tone. */
+function VerdictChip({ verdict }: { verdict: Verdict }) {
+  const t = useTranslate();
+  return <Chip tone={verdictTone(verdict)}>{verdictLabel(verdict, t)}</Chip>;
+}
+
+/** A stored report that is out of date, or could not be compared, says so beside its verdict. */
+function CurrencyNote({ report }: { report: ComponentTestReport }) {
+  const t = useTranslate();
+  const { currency, reason } = reportCurrency(report);
+  if (currency === "current") return null;
+  return (
+    <p className="wb-small" data-testid="report-currency" style={{ color: "var(--wb-amber)" }}>
+      {currency === "unknown" ? unknownCurrencyLine(t) : staleLine(reason, t)}
+    </p>
+  );
+}
+
+/** Verdict counts in a stage's own words, worst first. */
+const VERDICT_ORDER: readonly Verdict[] = ["fail", "warn", "unmeasured", "pass", "na"];
+
+/** The marker beside a stage: red for a failure, amber for anything unproven, green only when all of it passed. */
+function stageTone(counts: Partial<Record<Verdict, number>>): "red" | "amber" | "green" {
+  if (counts.fail) return "red";
+  if (counts.warn || counts.unmeasured) return "amber";
+  return "green";
+}
+
+/**
+ * A report holds one result per story for some stages, so the history card
+ * lists each stage once with its verdict counts instead of the first eight
+ * rows of whichever stage came first. Fixture results are also counted per
+ * measured width, so a story's 320px and 390px readings are not summed into
+ * its natural-size count. Counts are of each row's one verdict, so a warning or
+ * a missing measurement is never filed under "passed".
+ */
+function stageSummaries(results: ComponentTestReport["results"]) {
+  const byStage = new Map<string, { stage: string; counts: Partial<Record<Verdict, number>> }>();
+  for (const result of results) {
+    const reading = readingLabel(result);
+    const label = reading ? `${result.stage} · ${reading}` : result.stage;
+    const entry = byStage.get(label) ?? { stage: label, counts: {} };
+    const verdict = resultVerdict(result);
+    entry.counts[verdict] = (entry.counts[verdict] ?? 0) + 1;
+    byStage.set(label, entry);
+  }
+  return [...byStage.values()].map(({ stage, counts }) => ({
+    stage,
+    counts: VERDICT_ORDER.filter((verdict) => counts[verdict]).map(
+      (verdict) => [verdict, counts[verdict] as number] as const,
+    ),
+    tone: stageTone(counts),
+  }));
+}
 
 export function AssetTestEvidenceTab({
   bundle,
@@ -22,7 +94,7 @@ export function AssetTestEvidenceTab({
   onSelectReport?: (reportID: string | null) => void;
 }) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
+  const tr = useTranslate();
   const selectedInHistory = bundle.testReports.find((report) => report.id === selectedReportID);
   const selectedQuery = useQuery({
     queryKey: ["wb", "component-test-report", selectedReportID],
@@ -32,25 +104,15 @@ export function AssetTestEvidenceTab({
     retry: 0,
   });
   const selectedReport = selectedInHistory ?? selectedQuery.data;
-  const run = useMutation({
-    mutationFn: () =>
-      runComponentTest({ componentId: bundle.asset.id, version, includeClosure: false }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: wbKeys.component(bundle.asset.id) });
-    },
-  });
-  const rerun = useMutation({
-    mutationFn: (report: ComponentTestReport) =>
-      runComponentTest({
-        componentId: report.rootLibraryId,
-        version: report.rootVersion,
-        includeClosure: report.includeClosure,
-      }),
-    onSuccess: (report) => {
-      void queryClient.invalidateQueries({ queryKey: wbKeys.component(bundle.asset.id) });
-      onSelectReport?.(report.id);
-    },
-  });
+  const tests = useRunComponentTest(bundle.asset.id, version);
+  const rerun = async (report: ComponentTestReport) => {
+    const result = await tests.run({
+      componentId: report.rootLibraryId,
+      version: report.rootVersion,
+      includeClosure: report.includeClosure,
+    });
+    if (result) onSelectReport?.(result.report.id);
+  };
 
   return (
     <div className="wb-stack">
@@ -58,23 +120,19 @@ export function AssetTestEvidenceTab({
         <span className="wb-caption">
           {t("workbench.component.testReports", { defaultValue: "Component test evidence" })}
         </span>
-        <WbButton variant="ghost" size="sm" onClick={() => run.mutate()} disabled={run.isPending}>
-          {run.isPending ? <RotateCw aria-hidden size={13} /> : <Play aria-hidden size={13} />}
-          {run.isPending
+        <WbButton
+          variant="ghost"
+          size="sm"
+          onClick={() => void tests.run()}
+          disabled={tests.isPending}
+        >
+          {tests.isPending ? <RotateCw aria-hidden size={13} /> : <Play aria-hidden size={13} />}
+          {tests.isPending
             ? t("workbench.component.running", { defaultValue: "Running…" })
-            : t("workbench.component.runTest", { defaultValue: "Run test" })}
+            : t("workbench.component.runTests", { defaultValue: "Run tests" })}
         </WbButton>
       </div>
-      {run.isError ? (
-        <Banner tone="red" icon={<CircleAlert aria-hidden size={15} />}>
-          {run.error instanceof Error ? run.error.message : String(run.error)}
-        </Banner>
-      ) : null}
-      {rerun.isError ? (
-        <Banner tone="red" icon={<CircleAlert aria-hidden size={15} />}>
-          {rerun.error instanceof Error ? rerun.error.message : String(rerun.error)}
-        </Banner>
-      ) : null}
+      <RunTestsStatus error={tests.error} outcome={tests.outcome} queue={tests.queue} />
       {selectedReportID && selectedQuery.isError ? (
         <Banner tone="amber" icon={<CircleAlert aria-hidden size={15} />}>
           {t("workbench.component.reportUnavailable", {
@@ -92,31 +150,24 @@ export function AssetTestEvidenceTab({
         >
           <div className="wb-row-between">
             <b className="wb-mono wb-small">{selectedReport.id}</b>
-            <Chip
-              tone={
-                selectedReport.verdict === "passed"
-                  ? "green"
-                  : selectedReport.verdict === "failed"
-                    ? "red"
-                    : "amber"
-              }
-            >
-              {selectedReport.verdict}
-            </Chip>
+            <VerdictChip verdict={asVerdict(selectedReport.verdict)} />
           </div>
           <p className="wb-small wb-muted-2">
-            {selectedReport.rootLibraryId}@{selectedReport.rootVersion}
-            {selectedReport.includeClosure ? " · dependency closure" : " · focused component"}
+            {selectedReport.rootLibraryId}@{selectedReport.rootVersion} ·{" "}
+            {selectedReport.includeClosure
+              ? t("workbench.component.reportScopeClosure", { defaultValue: "dependency closure" })
+              : t("workbench.component.reportScopeFocused", { defaultValue: "focused component" })}
           </p>
+          <CurrencyNote report={selectedReport} />
           <WbButton
             variant="ghost"
             size="sm"
             aria-label={`${t("workbench.component.rerunReport", { defaultValue: "Rerun this report" })} ${selectedReport.id}`}
-            onClick={() => rerun.mutate(selectedReport)}
-            disabled={rerun.isPending}
+            onClick={() => void rerun(selectedReport)}
+            disabled={tests.isPending}
           >
-            {rerun.isPending ? <RotateCw aria-hidden size={13} /> : <Play aria-hidden size={13} />}
-            {rerun.isPending
+            {tests.isPending ? <RotateCw aria-hidden size={13} /> : <Play aria-hidden size={13} />}
+            {tests.isPending
               ? t("workbench.component.rerunningReport", { defaultValue: "Rerunning report…" })
               : t("workbench.component.rerunReport", { defaultValue: "Rerun this report" })}
           </WbButton>
@@ -128,20 +179,8 @@ export function AssetTestEvidenceTab({
                 style={{ padding: 10 }}
               >
                 <div className="wb-row-between">
-                  <b>
-                    {result.stage} · {result.subject}
-                  </b>
-                  <Chip
-                    tone={
-                      result.verdict === "passed"
-                        ? "green"
-                        : result.verdict === "failed"
-                          ? "red"
-                          : "amber"
-                    }
-                  >
-                    {result.verdict}
-                  </Chip>
+                  <b>{resultLabel(result)}</b>
+                  <VerdictChip verdict={resultVerdict(result)} />
                 </div>
                 {result.message ? <p className="wb-small">{result.message}</p> : null}
                 {result.remediation ? (
@@ -171,21 +210,12 @@ export function AssetTestEvidenceTab({
           <div key={report.id} className="wb-panel" style={{ padding: 12 }}>
             <div className="wb-row-between">
               <span className="wb-mono wb-small">{report.id.slice(0, 12)}</span>
-              <Chip
-                tone={
-                  report.verdict === "passed"
-                    ? "green"
-                    : report.verdict === "failed"
-                      ? "red"
-                      : "amber"
-                }
-              >
-                {report.verdict}
-              </Chip>
+              <VerdictChip verdict={asVerdict(report.verdict)} />
               <span className="wb-small wb-muted-2">
                 {formatRelative(timestampToDate(report.createdAt))}
               </span>
             </div>
+            <CurrencyNote report={report} />
             <div className="wb-row" style={{ marginTop: 8 }}>
               <WbButton
                 variant="ghost"
@@ -199,24 +229,20 @@ export function AssetTestEvidenceTab({
                 variant="ghost"
                 size="sm"
                 aria-label={`${t("workbench.component.rerunReport", { defaultValue: "Rerun this report" })} ${report.id}`}
-                onClick={() => rerun.mutate(report)}
-                disabled={rerun.isPending}
+                onClick={() => void rerun(report)}
+                disabled={tests.isPending}
               >
                 {t("workbench.component.rerunReport", { defaultValue: "Rerun this report" })}
               </WbButton>
             </div>
             <div className="wb-stack tight" style={{ marginTop: 8 }}>
-              {report.results.slice(0, 8).map((result) => (
-                <div key={`${result.stage}:${result.subject}`} className="wb-checkrow">
-                  <span
-                    style={{
-                      color: result.verdict === "passed" ? "var(--wb-green)" : "var(--wb-red)",
-                    }}
-                  >
-                    ●
-                  </span>
-                  <span>{result.stage}</span>
-                  <b>{result.verdict}</b>
+              {stageSummaries(report.results).map(({ stage, counts, tone }) => (
+                <div key={stage} className="wb-checkrow">
+                  <span style={{ color: `var(--wb-${tone})` }}>●</span>
+                  <span>{stage}</span>
+                  <b>
+                    {counts.map(([verdict, count]) => verdictCount(verdict, count, tr)).join(" · ")}
+                  </b>
                 </div>
               ))}
             </div>

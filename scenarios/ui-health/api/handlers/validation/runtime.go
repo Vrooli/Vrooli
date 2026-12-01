@@ -39,7 +39,13 @@ func (h *connectHandler) runtimeFindings(ctx context.Context, scenario, scenario
 	}
 	facts := h.describeFacts(ctx, scenario, scenarioDir)
 	if !facts.HasUI {
-		return nil
+		return []manifestvalidation.Finding{{
+			Severity:   manifestvalidation.SeverityInfo,
+			Code:       "runtime_skipped_ui_unavailable",
+			Location:   scenarioDir,
+			Message:    "runtime render was not evaluated because this scenario has no UI surface",
+			Suggestion: "Add a UI surface before requesting runtime render evidence, or treat this phase as not evaluated for this scenario.",
+		}}
 	}
 	return h.deps.Runtime.Check(ctx, uiruntime.Input{
 		Scenario:    scenario,

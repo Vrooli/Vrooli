@@ -78,7 +78,7 @@ class ErrorBoundaryImpl extends Component<ErrorBoundaryImplProps, ErrorBoundaryS
           </span>
         ) : null}
         <span style={{ display: "block" }}>
-          {this.props.message ??
+          {this.props.message ||
             "The surrounding interface is still available. Try again to restore this area."}
         </span>
         {this.props.showDiagnostics ? (

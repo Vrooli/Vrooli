@@ -6,18 +6,23 @@
     "id": "icon",
     "title": "Icon",
     "purpose": "A bounded, token-backed semantic icon renderer.",
-    "storyRef": "../../library/primitives/Icon/versions/1.0.0/story.json"
+    "storyRef": "../../library/primitives/Icon/versions/1.1.8/story.json"
   },
   "states": [
     {
-      "id": "registry",
-      "example": "set",
+      "id": "default",
+      "example": "default",
+      "description": "Meaningful icons expose a name."
+    },
+    {
+      "id": "name-search",
+      "example": "name-search",
       "description": "The named icon registry renders with optical sizing."
     },
     {
-      "id": "accessible",
-      "example": "anatomy",
-      "description": "Meaningful icons expose a name while decorative icons remain hidden."
+      "id": "decorative",
+      "example": "decorative",
+      "description": "Without a label the icon is decorative and hidden from assistive technology."
     }
   ],
   "elements": [
@@ -33,23 +38,39 @@
       "type": "element-present",
       "statement": "The named icon renders as an image-like element.",
       "tier": "machine",
-      "elements": ["icon"],
-      "states": ["accessible", "registry"]
+      "elements": [
+        "icon"
+      ],
+      "states": [
+        "default",
+        "name-search"
+      ]
     },
     {
       "id": "accessible-contract",
       "type": "manual-review",
-      "statement": "Icon distinguishes meaningful named icons from decorative glyphs for assistive technology.",
+      "statement": "Icon exposes a named icon through an image role and its label, and hides an unlabelled icon from assistive technology.",
       "tier": "manual",
-      "states": ["accessible"]
+      "states": [
+        "default",
+        "decorative"
+      ]
     },
     {
       "id": "registry-contract",
       "type": "manual-review",
       "statement": "Icon resolves bounded geometry and optical size from the shared icon registry.",
       "tier": "manual",
-      "states": ["registry"]
+      "states": [
+        "name-search"
+      ]
     }
   ],
-  "bindings": { "elements": { "icon": { "selector": "[data-icon]" } } }
+  "bindings": {
+    "elements": {
+      "icon": {
+        "selector": "[data-icon]"
+      }
+    }
+  }
 }

@@ -200,6 +200,46 @@ func TestLoader_LoadManualValidations_WithFile(t *testing.T) {
 	}
 }
 
+func TestLoader_LoadManualValidations_BusinessHealthLedger(t *testing.T) {
+	const scenarioRoot = "/source/web-search"
+	const artifactRoot = "/runs/web-search"
+	reader := newMemReader()
+	legacyPath := artifactpaths.ManualValidationsPath(artifactRoot)
+	reader.files[legacyPath] = []byte(`{"requirement_id":"REQ-P1-014","status":"passed","validated_at":"2024-01-01T00:00:00Z"}`)
+	loader := &loader{reader: reader, artifactRoot: func(string) (string, error) { return artifactRoot, nil }}
+
+	manifest, err := loader.LoadManualValidations(t.Context(), scenarioRoot)
+	if err != nil || manifest == nil || manifest.ManifestPath != legacyPath {
+		t.Fatalf("legacy ledger when source ledger is absent: %v, %v", manifest, err)
+	}
+
+	sourcePath := artifactpaths.ManualValidationsPath(scenarioRoot)
+	reader.files[sourcePath] = []byte(`{"scenario":"web-search","requirement_id":"REQ-P1-014","attested_by":"reviewer","attested_at":"2025-01-01T00:00:00Z","expires_at":"2100-01-01T00:00:00Z","notes":"Checked exact revisions."}
+{"scenario":"web-search","requirement_id":"REQ-P1-014","attested_by":"older","attested_at":"2024-01-01T00:00:00Z","expires_at":"2024-02-01T00:00:00Z"}
+{"scenario":"web-search","requirement_id":"REQ-P0-010","attested_by":"reviewer","attested_at":"2024-01-01T00:00:00Z","expires_at":"2024-02-01T00:00:00Z"}
+{"scenario":"web-search","requirement_id":"REQ-P0-011","attested_by":"reviewer","attested_at":"2024-01-01T00:00:00Z"}
+{"scenario":"other","requirement_id":"REQ-P0-012","attested_by":"reviewer","attested_at":"2024-01-01T00:00:00Z","expires_at":"2100-01-01T00:00:00Z"}
+{"scenario":"web-search","requirement_id":"REQ-P1-013","attested_by":"reviewer","attested_at":"2024-01-01T00:00:00Z","expires_at":"2100-01-01T00:00:00Z","status":"failed"}`)
+	manifest, err = loader.LoadManualValidations(t.Context(), scenarioRoot)
+	if err != nil || manifest == nil || manifest.ManifestPath != sourcePath {
+		t.Fatalf("Business Health source ledger: %v, %v", manifest, err)
+	}
+	current, ok := manifest.Get("REQ-P1-014")
+	if !ok || current.ToLiveStatus() != types.LivePassed || current.ValidatedBy != "reviewer" ||
+		current.ValidatedAt.Year() != 2025 || current.Notes != "Checked exact revisions." || current.ArtifactPath != sourcePath {
+		t.Fatalf("current attestation: %+v", current)
+	}
+	expired, ok := manifest.Get("REQ-P0-010")
+	if !ok || expired.ToLiveStatus() != types.LiveNotRun {
+		t.Fatalf("expired attestation: %+v", expired)
+	}
+	for _, id := range []string{"REQ-P0-011", "REQ-P0-012", "REQ-P1-013"} {
+		if invalid, ok := manifest.Get(id); ok {
+			t.Errorf("invalid attestation %s was loaded: %+v", id, invalid)
+		}
+	}
+}
+
 func TestLoader_LoadExternalAutomationEvidence_WithProviderReceipt(t *testing.T) {
 	reader := newMemReader()
 	dir := "/test/scenario/bas/evidence"

@@ -170,6 +170,14 @@
       ]
     },
     {
+      "id": "validation_validate_target",
+      "path": "/vrooli.scenario_validation.v1.ScenarioValidationService/ValidateTarget",
+      "method": "POST",
+      "summary": "Validate a first-class repository target",
+      "description": "",
+      "category": "validation"
+    },
+    {
       "id": "validation_validate_scenario",
       "path": "/vrooli.scenario_validation.v1.ScenarioValidationService/ValidateScenario",
       "method": "POST",
@@ -195,6 +203,34 @@
         {
           "name": "Validate scenario",
           "curl": "curl http://localhost:${API_PORT}/vrooli.scenario_validation.v1.ScenarioValidationService/ValidateScenario -H 'Content-Type: application/json' -d '{\"scenario\":\"ui-health\"}'"
+        }
+      ]
+    },
+    {
+      "id": "validation_describe_provider",
+      "path": "/vrooli.scenario_validation.v1.ScenarioValidationService/DescribeProvider",
+      "method": "POST",
+      "summary": "Describe this provider's identity and contract",
+      "description": "Reports provider identity, backed phase, maturity spec version, contract, build provenance, and capabilities. Inspects no target, so readiness consumers can confirm this provider is live and current without paying for a full validation run.",
+      "category": "validation",
+      "request": {
+        "type": "object"
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "build": "scenario_validation.v1.ProviderBuild",
+          "capabilities": "scenario_validation.v1.ProviderCapabilities",
+          "contract": "string",
+          "phase": "string",
+          "provider": "string",
+          "spec_version": "string"
+        }
+      },
+      "examples": [
+        {
+          "name": "Describe provider",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.scenario_validation.v1.ScenarioValidationService/DescribeProvider -H 'Content-Type: application/json' -d '{}'"
         }
       ]
     },
@@ -259,6 +295,218 @@
           "curl": "curl http://localhost:${API_PORT}/vrooli.scenario_validation.v1.ScenarioValidationService/ApplyFix -H 'Content-Type: application/json' -d '{\"scenario\":\"ui-health\"}'"
         }
       ]
+    },
+    {
+      "id": "visualhealth_record_browser_observation",
+      "path": "/vrooli.ui_health.v1.visualhealth.VisualHealthService/RecordBrowserObservation",
+      "method": "POST",
+      "summary": "Retain bounded browser layout measurements",
+      "description": "",
+      "category": "visualhealth"
+    },
+    {
+      "id": "visualhealth_list_browser_observations",
+      "path": "/vrooli.ui_health.v1.visualhealth.VisualHealthService/ListBrowserObservations",
+      "method": "POST",
+      "summary": "Read recent browser layout measurements",
+      "description": "",
+      "category": "visualhealth"
+    },
+    {
+      "id": "visualhealth_analyze_artifacts",
+      "path": "/vrooli.ui_health.v1.visualhealth.VisualHealthService/AnalyzeArtifacts",
+      "method": "POST",
+      "summary": "Analyze browser UI artifacts for generic visual health",
+      "description": "Runs ui-health's visual-health analyzer over screenshots, DOM, layout, console, network, and page-error artifacts.",
+      "category": "visualhealth",
+      "request": {
+        "type": "object",
+        "properties": {
+          "run_id": "string",
+          "scenario": "string",
+          "steps": "VisualStepArtifact[]"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "findings": "VisualFinding[]",
+          "verdict": "string"
+        }
+      },
+      "examples": [
+        {
+          "name": "Analyze artifacts",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.ui_health.v1.visualhealth.VisualHealthService/AnalyzeArtifacts -H 'Content-Type: application/json' -d '{\"scenario\":\"demo\"}'"
+        }
+      ]
+    },
+    {
+      "id": "visualhealth_compare_artifacts",
+      "path": "/vrooli.ui_health.v1.visualhealth.VisualHealthService/CompareArtifacts",
+      "method": "POST",
+      "summary": "Compare two sets of visual artifacts",
+      "description": "Compares baseline and current screenshot artifacts and returns neutral per-page visual deltas.",
+      "category": "visualhealth",
+      "request": {
+        "type": "object",
+        "properties": {
+          "base": "CompareArtifact[]",
+          "base_run_id": "string",
+          "current": "CompareArtifact[]",
+          "current_run_id": "string",
+          "scenario": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "deltas": "VisualDelta[]"
+        }
+      },
+      "examples": [
+        {
+          "name": "Compare artifacts",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.ui_health.v1.visualhealth.VisualHealthService/CompareArtifacts -H 'Content-Type: application/json' -d '{\"scenario\":\"demo\"}'"
+        }
+      ]
+    },
+    {
+      "id": "visualhealth_list_rules",
+      "path": "/vrooli.ui_health.v1.visualhealth.VisualHealthService/ListRules",
+      "method": "POST",
+      "summary": "List visual-health analyzer rules",
+      "description": "Returns the generic visual-health rules owned by ui-health.",
+      "category": "visualhealth",
+      "request": {
+        "type": "object"
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "rules": "VisualRule[]"
+        }
+      },
+      "examples": [
+        {
+          "name": "List rules",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.ui_health.v1.visualhealth.VisualHealthService/ListRules -H 'Content-Type: application/json' -d '{}'"
+        }
+      ]
+    },
+    {
+      "id": "regionfeedback_accept_correction",
+      "path": "/api/v1/ux/region-feedback",
+      "method": "POST",
+      "summary": "Queue a private local UX region correction for its exact owner and EX1",
+      "description": "Validates the shared ux-region-feedback/v1 schema, then persists idempotent owner and private EX1 queue records with a receipt.",
+      "category": "regionfeedback",
+      "response": {
+        "type": "object",
+        "properties": {
+          "corpus": "string",
+          "correction": "object",
+          "correction_id": "string",
+          "event_sha256": "string",
+          "owner_scenario": "string",
+          "received_at": "string",
+          "schema": "string",
+          "status": "string"
+        }
+      },
+      "examples": [
+        {
+          "name": "Submit local correction",
+          "curl": "curl http://localhost:${API_PORT}/api/v1/ux/region-feedback -H 'Content-Type: application/json' --data-binary @correction.json"
+        }
+      ],
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Accepts the shared browser correction contract and returns a durable local receipt."
+      }
+    },
+    {
+      "id": "regionfeedback_list_owner_corrections",
+      "path": "/api/v1/ux/region-feedback/owners/{owner}/corrections",
+      "method": "GET",
+      "summary": "List private corrections for their owning scenario",
+      "description": "Requires the verified caller's exact <owner>:read capability. Returns a bounded keyset-paginated inbox without changing read state.",
+      "category": "regionfeedback",
+      "response": {
+        "type": "object",
+        "properties": {
+          "corrections": "array<OwnerCorrection>",
+          "next_cursor": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Owner-filtered JSON inbox with stable cursor/status semantics for the authenticated local scenario owner client."
+      }
+    },
+    {
+      "id": "regionfeedback_read_owner_correction",
+      "path": "/api/v1/ux/region-feedback/owners/{owner}/corrections/{correctionID}/read",
+      "method": "POST",
+      "summary": "Read a private correction for its owning scenario",
+      "description": "Requires the verified caller's exact <owner>:read capability. Explicitly records the actor's read of the immutable correction and returns the durable receipt.",
+      "category": "regionfeedback",
+      "response": {
+        "type": "object",
+        "properties": {
+          "acknowledged_at": "string",
+          "acknowledged_by": "string",
+          "age_seconds": "integer",
+          "correction": "object",
+          "correction_id": "string",
+          "event_sha256": "string",
+          "owner_scenario": "string",
+          "queued_at": "string",
+          "read_at": "string",
+          "read_by": "string",
+          "schema": "string",
+          "status": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Returns the exact private correction with a durable authenticated owner read receipt."
+      }
+    },
+    {
+      "id": "regionfeedback_ack_owner_correction",
+      "path": "/api/v1/ux/region-feedback/owners/{owner}/corrections/{correctionID}/ack",
+      "method": "POST",
+      "summary": "Acknowledge a correction already read by this owner actor",
+      "description": "Requires the verified caller's exact <owner>:write capability and the digest returned by its read. The idempotent response preserves correction provenance.",
+      "category": "regionfeedback",
+      "request": {
+        "type": "object",
+        "properties": {
+          "event_sha256": "lowercase SHA-256 digest"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "acknowledged_at": "string",
+          "acknowledged_by": "string",
+          "age_seconds": "integer",
+          "correction": "object",
+          "correction_id": "string",
+          "event_sha256": "string",
+          "owner_scenario": "string",
+          "queued_at": "string",
+          "read_at": "string",
+          "read_by": "string",
+          "schema": "string",
+          "status": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Acknowledges an exact owner-read correction through a local JSON endpoint with explicit conflict status."
+      }
     }
   ]
 }

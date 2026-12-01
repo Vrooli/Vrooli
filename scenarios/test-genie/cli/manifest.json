@@ -313,6 +313,14 @@
               "bind": {
                 "field": "compare_window_seconds"
               }
+            },
+            {
+              "name": "fleet",
+              "description": "Aggregate cost by phase across every scenario",
+              "bool": true,
+              "bind": {
+                "field": "fleet"
+              }
             }
           ],
           "binding": {

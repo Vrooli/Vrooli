@@ -1,0 +1,228 @@
+{
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "description": "Appears in navigation and notifications.",
+        "disabled": false,
+        "label": "Workspace name",
+        "optionalLabel": "Optional",
+        "required": false
+      },
+      "composition": {
+        "specimen": {
+          "export": "Field",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace name",
+          "role": "textbox"
+        },
+        {
+          "kind": "text",
+          "value": "Optional"
+        },
+        {
+          "kind": "text",
+          "value": "Appears in navigation and notifications."
+        },
+        {
+          "attribute": "data-invalid",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.form-field']",
+          "value": "false"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Optional field with description",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "description": "Appears in navigation and notifications.",
+        "disabled": false,
+        "label": "Workspace name",
+        "optionalLabel": "Optional",
+        "required": true
+      },
+      "composition": {
+        "specimen": {
+          "export": "Field",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "required",
+          "kind": "attribute",
+          "selector": "[data-rcl-form-field-control]",
+          "value": ""
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-form-field-optional]",
+          "value": "0"
+        }
+      ],
+      "id": "required",
+      "name": "Required field",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "description": "Appears in navigation and notifications.",
+        "disabled": false,
+        "error": "Choose a name that is not already in use.",
+        "label": "Workspace name",
+        "optionalLabel": "Optional",
+        "required": false
+      },
+      "composition": {
+        "specimen": {
+          "export": "Field",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "aria-invalid",
+          "kind": "attribute",
+          "selector": "[data-rcl-form-field-control]",
+          "value": "true"
+        },
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "attribute": "data-invalid",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.form-field']",
+          "value": "true"
+        }
+      ],
+      "id": "error",
+      "name": "Validation error",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "description": "Appears in navigation and notifications.",
+        "disabled": true,
+        "label": "Workspace name",
+        "optionalLabel": "Optional",
+        "required": false
+      },
+      "composition": {
+        "specimen": {
+          "export": "Field",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-form-field-control]",
+          "value": ""
+        },
+        {
+          "attribute": "data-disabled",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.form-field']",
+          "value": "true"
+        }
+      ],
+      "id": "disabled",
+      "name": "Disabled field",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "description": "",
+        "disabled": false,
+        "label": "Workspace name",
+        "optionalLabel": "",
+        "required": false
+      },
+      "composition": {
+        "specimen": {
+          "export": "Field",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace name",
+          "role": "textbox"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-form-field-description]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "Label only",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "description": "Use the organisation slug when in doubt, for example aurora-engineering-production-eu-central-1-integration-credentials-rotation-schedule-2026.",
+        "disabled": false,
+        "label": "Name of the workspace that every member of the organisation will see in navigation, notifications and exported reports",
+        "optionalLabel": "Optional",
+        "required": false
+      },
+      "composition": {
+        "specimen": {
+          "export": "Field",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Name of the workspace that every member"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='forms.form-field']"
+        }
+      ],
+      "geometry": {
+        "width": "320px"
+      },
+      "id": "overflow",
+      "name": "Long label and description",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "FormField"
+}

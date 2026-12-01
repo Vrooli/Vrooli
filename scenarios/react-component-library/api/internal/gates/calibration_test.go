@@ -33,6 +33,7 @@ func TestBlockingStaticCalibrationFixturesDiscriminate(t *testing.T) {
 		"performance":                 ValidatePerformance,
 		"restyle-contract":            ValidateRestyleContract,
 		"manifest-identity":           ValidateManifestIdentity,
+		"manifest-uniqueness":         ValidateManifestUniqueness,
 		"manifest-metadata":           ValidateManifestMetadata,
 		"overlay-surface-composition": ValidateOverlaySurfaceComposition,
 		"shared-style-ownership":      ValidateSharedStyleOwnership,
@@ -44,6 +45,8 @@ func TestBlockingStaticCalibrationFixturesDiscriminate(t *testing.T) {
 		"deprecated-import":           ValidateDeprecatedImports,
 		"provenance-stamp":            ValidateProvenanceStamp,
 		"story-distinctness":          ValidateStoryDistinctness,
+		"raw-tone-text":               ValidateRawToneText,
+		"fixture-checks":              ValidateFixtureChecks,
 	}
 	for gate, runner := range runners {
 		t.Run(gate, func(t *testing.T) {

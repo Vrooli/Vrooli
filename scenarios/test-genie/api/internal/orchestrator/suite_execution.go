@@ -739,7 +739,7 @@ func (o *SuiteOrchestrator) prepareTargetRuntime(
 		env.TargetRuntime = targetruntime.NewNoOp(fmt.Sprintf("target kind %q is source-only; lifecycle operations are not applicable", env.TargetKind))
 		return env, rc, targetruntime.Lease{}, nil, nil
 	}
-	needs := runtimeNeeds(defs)
+	needs := runtimeNeeds(defs, hasTargetUI(env))
 	newRuntime := o.newRuntime
 	if newRuntime == nil {
 		newRuntime = targetruntime.New
@@ -812,14 +812,12 @@ func (o *SuiteOrchestrator) bringUpTargetSurfaces(
 }
 
 // runtimeNeeds derives the union of required target surfaces directly from the
-// per-phase capability manifest in the catalog SSOT. There is no hand-
-// maintained phase→surface switch: a phase declares NeedsUI/NeedsAPI once, in
-// the catalog, and both the runtime-needs computation and the runnability gate
-// read the same field.
-func runtimeNeeds(defs []phases.Definition) targetruntime.Needs {
+// per-phase capability manifest in the catalog. Phases that can run headlessly
+// may request a UI only for targets that have one.
+func runtimeNeeds(defs []phases.Definition, hasUI bool) targetruntime.Needs {
 	var needs targetruntime.Needs
 	for _, def := range defs {
-		if def.Capabilities.NeedsUI {
+		if def.Capabilities.NeedsUI || (def.Capabilities.NeedsUIWhenPresent && hasUI) {
 			needs.UI = true
 		}
 		if def.Capabilities.NeedsAPI {

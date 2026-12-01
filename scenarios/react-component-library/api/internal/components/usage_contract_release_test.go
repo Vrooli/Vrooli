@@ -129,7 +129,7 @@ func TestDraftBeginRefusesNonObjectUsageContractWithoutWriting(t *testing.T) {
 	require.NoDirExists(t, filepath.Join(root, "components", "MalformedContract", "versions", "1.0.1-draft.1"))
 }
 
-func TestLegacyAssetCannotPublishUntilDraftIntroducesUsageContract(t *testing.T) {
+func TestDraftBeginGivesALegacyAssetTheMinimalUsageContract(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
 	svc := components.NewServiceWithContent(mocks.NewFakeRepository(), components.NewFSContentStore(root))
@@ -138,25 +138,25 @@ func TestLegacyAssetCannotPublishUntilDraftIntroducesUsageContract(t *testing.T)
 		InitialVersion: "1.0.0", InitialSource: `export function LegacyPanel() { return <div />; }`, ScaffoldExamples: true,
 	})
 	require.NoError(t, err)
+	require.NoFileExists(t, filepath.Join(root, "components", "LegacyPanel", "versions", "1.0.0", "usage-contract.json"), "the legacy release has no contract")
 	authoring := svc.(components.AuthoringService)
 	draft, err := authoring.BeginComponentVersion(ctx, components.BeginComponentVersionInput{Component: created.Component.LibraryID, Bump: "patch"})
 	require.NoError(t, err)
 
+	// The draft starts with identity only, stamped for this draft, and passes the step.
+	contract, err := os.ReadFile(filepath.Join(root, "components", "LegacyPanel", "versions", draft.Version.Version, "usage-contract.json"))
+	require.NoError(t, err)
+	require.JSONEq(t, `{"componentId":"react-component-library:LegacyPanel","version":"`+draft.Version.Version+`"}`, string(contract))
 	checked, err := authoring.CheckComponentVersion(ctx, created.Component.LibraryID, draft.Version.Version)
 	require.NoError(t, err)
-	require.False(t, checked.Passed)
+	require.Equal(t, "passed", checkByStage(t, checked.Checks, "usage-contract").Verdict)
+
+	// Removing it afterwards is still refused at the check.
+	require.NoError(t, os.Remove(filepath.Join(root, "components", "LegacyPanel", "versions", draft.Version.Version, "usage-contract.json")))
+	checked, err = authoring.CheckComponentVersion(ctx, created.Component.LibraryID, draft.Version.Version)
+	require.NoError(t, err)
 	require.Equal(t, "failed", checkByStage(t, checked.Checks, "usage-contract").Verdict)
 	require.Contains(t, checkByStage(t, checked.Checks, "usage-contract").Message, "usage-contract.json is required")
-
-	_, err = authoring.PublishComponentVersion(ctx, components.PublishComponentVersionInput{Component: created.Component.LibraryID})
-	var failed components.ErrVersionCheckFailed
-	require.ErrorAs(t, err, &failed)
-	require.Equal(t, draft.Version.Version, failed.Version)
-	current, err := svc.Get(ctx, created.Component.LibraryID)
-	require.NoError(t, err)
-	require.Equal(t, "1.0.0", current.LatestVersion)
-	require.Equal(t, draft.Version.Version, current.DraftVersion)
-	require.NoDirExists(t, filepath.Join(root, "components", "LegacyPanel", "versions", "1.0.1"))
 }
 
 // writeValidDraftContract keeps lifecycle success fixtures explicit about the

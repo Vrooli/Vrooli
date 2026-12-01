@@ -1,0 +1,286 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "errors": {
+          "email": "Enter a valid email address.",
+          "name": "Name is required."
+        },
+        "fieldLabels": {
+          "email": "Email",
+          "manager": "Manager",
+          "name": "Full name",
+          "region": "Region",
+          "seats": "Seats",
+          "team": "Team"
+        },
+        "title": "Review these fields"
+      },
+      "description": "The summary announces itself and links each failing field.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Review these fields"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-validation-summary] li",
+          "value": "2"
+        },
+        {
+          "kind": "role",
+          "name": "Full name",
+          "role": "link"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Two problems",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "errors": {},
+        "fieldLabels": {
+          "email": "Email",
+          "manager": "Manager",
+          "name": "Full name",
+          "region": "Region",
+          "seats": "Seats",
+          "team": "Team"
+        },
+        "title": "Review these fields"
+      },
+      "description": "With nothing to report the summary renders nothing.",
+      "expect": [],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No problems",
+      "reason": "The summary exists only to report failures; with no errors it renders no element rather than an empty alert.",
+      "rendersNothing": true,
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "errors": {
+          "name": "Name is required."
+        },
+        "fieldLabels": {
+          "email": "Email",
+          "manager": "Manager",
+          "name": "Full name",
+          "region": "Region",
+          "seats": "Seats",
+          "team": "Team"
+        }
+      },
+      "description": "A single problem is still a list entry with a link.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-validation-summary] li",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "One problem",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "fieldLabels": {
+          "email": "Email",
+          "manager": "Manager",
+          "name": "Full name",
+          "region": "Region",
+          "seats": "Seats",
+          "team": "Team"
+        }
+      },
+      "composition": {
+        "specimen": {
+          "export": "FromStore",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Handed a form store instead of an errors map, the summary lists the fields whose store entry carries an error.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "role",
+          "name": "Region",
+          "role": "link"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-validation-summary] li",
+          "value": "2"
+        }
+      ],
+      "id": "error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Errors read from a form store",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "errors": {
+          "email": "Enter a valid email address.",
+          "manager": "Manager is required.",
+          "name": "Name is required.",
+          "region": "Pick a region.",
+          "seats": "Choose at least one seat.",
+          "team": "Team is required."
+        },
+        "fieldLabels": {
+          "email": "Email",
+          "manager": "Manager",
+          "name": "Full name",
+          "region": "Region",
+          "seats": "Seats",
+          "team": "Team"
+        }
+      },
+      "description": "A long list keeps one entry per failing field.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-validation-summary] li",
+          "value": "6"
+        }
+      ],
+      "id": "many",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Many problems",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "errors": {
+          "region": "Pick a region.",
+          "team": "Team is required."
+        },
+        "fieldLabels": {
+          "email": "Email",
+          "manager": "Manager",
+          "name": "Full name",
+          "region": "Region",
+          "seats": "Seats",
+          "team": "Team"
+        },
+        "title": ""
+      },
+      "description": "A blank title falls back to the localized default heading.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Review these fields",
+          "role": "alert"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-validation-summary] li",
+          "value": "2"
+        }
+      ],
+      "id": "blank-title",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Blank title",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "errors": {
+          "email": "The address https://example.test/records/0123456789abcdef0123456789abcdef0123456789abcdef is not a valid email address.",
+          "name": "The name you entered does not match the delegated administrator agreement on file for this account: https://example.test/records/0123456789abcdef0123456789abcdef0123456789abcdef"
+        },
+        "fieldLabels": {
+          "email": "Email address used for review notices https://example.test/records/0123456789abcdef0123456789abcdef0123456789abcdef",
+          "name": "Full legal name on the delegated administrator agreement"
+        },
+        "title": "Resolve every one of these problems before the regional operations review can be submitted for approval"
+      },
+      "description": "Long text wraps inside the summary instead of spilling out of it.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-validation-summary]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long title and messages",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "ValidationSummary"
+}

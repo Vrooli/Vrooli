@@ -85,7 +85,7 @@ func (h *connectHandler) SearchTestSetup(ctx context.Context, req *connect.Reque
 		wire.InventoryStatus = append(wire.InventoryStatus, &workflowsv1.TestSetupInventoryStatus{Category: status.Category, Status: status.Status, Count: int32(status.Count)})
 	}
 	for _, hit := range response.Results {
-		candidate := &workflowsv1.TestSetupCandidate{Id: hit.ID, Scenario: hit.Scenario, Title: hit.Title, Summary: hit.Summary, Path: hit.Path, Order: hit.Order, Phase: hit.Phase, ExecutionMode: hit.ExecutionMode, Reset: hit.Reset, FixtureRefs: hit.FixtureRefs, SetupDependencies: hit.SetupDependencies, Score: hit.Score, Attestation: hit.Attestation, TestHealth: hit.TestHealth, RuntimeObserved: hit.RuntimeObserved, MockFakeStatus: hit.MockFakeStatus}
+		candidate := &workflowsv1.TestSetupCandidate{Id: hit.ID, Scenario: hit.Scenario, Title: hit.Title, Summary: hit.Summary, Path: hit.Path, Order: hit.Order, Phase: hit.Phase, ExecutionMode: hit.ExecutionMode, Reset_: hit.Reset, FixtureRefs: hit.FixtureRefs, SetupDependencies: hit.SetupDependencies, Score: hit.Score, Attestation: hit.Attestation, TestHealth: hit.TestHealth, RuntimeObserved: hit.RuntimeObserved, MockFakeStatus: hit.MockFakeStatus}
 		for _, e := range hit.Evidence {
 			candidate.Evidence = append(candidate.Evidence, toSetupEvidence(e))
 		}

@@ -1,0 +1,700 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": [
+      {
+        "default": "Maya Chen",
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Name",
+        "minLength": 0,
+        "path": "name",
+        "required": true
+      },
+      {
+        "default": "md",
+        "kind": "enum",
+        "label": "Size",
+        "options": [
+          "xs",
+          "sm",
+          "md",
+          "lg",
+          "xl"
+        ],
+        "path": "size"
+      },
+      {
+        "default": "circle",
+        "kind": "enum",
+        "label": "Shape",
+        "options": [
+          "circle",
+          "rounded",
+          "square"
+        ],
+        "path": "shape"
+      },
+      {
+        "kind": "enum",
+        "label": "Presence",
+        "options": [
+          "online",
+          "away",
+          "busy",
+          "offline"
+        ],
+        "path": "presence"
+      },
+      {
+        "kind": "enum",
+        "label": "Image state",
+        "options": [
+          "loading",
+          "loaded",
+          "error"
+        ],
+        "path": "imageState"
+      }
+    ]
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "imageState": "loaded",
+        "name": "Maya Chen",
+        "presence": "online",
+        "shape": "circle",
+        "size": "md"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Person",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A named person with an image and an accessible presence signal.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Maya Chen",
+          "role": "img"
+        },
+        {
+          "kind": "role",
+          "name": "Maya Chen is online",
+          "role": "status"
+        },
+        {
+          "attribute": "data-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-avatar]",
+          "value": "md"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Named identity",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "imageState": "loaded",
+        "name": "Maya Chen",
+        "presence": "online",
+        "shape": "circle",
+        "size": "xs"
+      },
+      "axis": "size",
+      "composition": {
+        "specimen": {
+          "export": "Person",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "size": [
+          "xs"
+        ]
+      },
+      "description": "The smallest size stays legible in dense lists.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Maya Chen",
+          "role": "img"
+        },
+        {
+          "attribute": "data-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-avatar]",
+          "value": "xs"
+        }
+      ],
+      "id": "size-xs",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Extra small",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "imageState": "loaded",
+        "name": "Maya Chen",
+        "presence": "online",
+        "shape": "circle",
+        "size": "sm"
+      },
+      "axis": "size",
+      "composition": {
+        "specimen": {
+          "export": "Person",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "size": [
+          "sm"
+        ]
+      },
+      "description": "A small size for compact rows.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Maya Chen",
+          "role": "img"
+        },
+        {
+          "attribute": "data-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-avatar]",
+          "value": "sm"
+        }
+      ],
+      "id": "size-sm",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Small",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "imageState": "loaded",
+        "name": "Maya Chen",
+        "presence": "online",
+        "shape": "circle",
+        "size": "lg"
+      },
+      "axis": "size",
+      "composition": {
+        "specimen": {
+          "export": "Person",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "size": [
+          "lg"
+        ]
+      },
+      "description": "A large size for headers.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Maya Chen",
+          "role": "img"
+        },
+        {
+          "attribute": "data-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-avatar]",
+          "value": "lg"
+        }
+      ],
+      "id": "size-lg",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Large",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "imageState": "loaded",
+        "name": "Maya Chen",
+        "presence": "online",
+        "shape": "circle",
+        "size": "xl"
+      },
+      "axis": "size",
+      "composition": {
+        "specimen": {
+          "export": "Person",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "size": [
+          "xl"
+        ]
+      },
+      "description": "The largest size gives image-led profiles room.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Maya Chen",
+          "role": "img"
+        },
+        {
+          "attribute": "data-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-avatar]",
+          "value": "xl"
+        }
+      ],
+      "id": "size-xl",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Extra large",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "imageState": "loaded",
+        "name": "Maya Chen",
+        "presence": "online",
+        "shape": "rounded",
+        "size": "md"
+      },
+      "axis": "shape",
+      "composition": {
+        "specimen": {
+          "export": "Person",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "shape": [
+          "rounded"
+        ]
+      },
+      "description": "A rounded-corner identity.",
+      "expect": [
+        {
+          "attribute": "data-shape",
+          "kind": "attribute",
+          "selector": "[data-rcl-avatar]",
+          "value": "rounded"
+        }
+      ],
+      "id": "shape-rounded",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Rounded",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "imageState": "loaded",
+        "name": "Maya Chen",
+        "presence": "online",
+        "shape": "square",
+        "size": "md"
+      },
+      "axis": "shape",
+      "composition": {
+        "specimen": {
+          "export": "Person",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "shape": [
+          "square"
+        ]
+      },
+      "description": "A square-cornered identity.",
+      "expect": [
+        {
+          "attribute": "data-shape",
+          "kind": "attribute",
+          "selector": "[data-rcl-avatar]",
+          "value": "square"
+        }
+      ],
+      "id": "shape-square",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Square",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "imageState": "loaded",
+        "name": "Maya Chen",
+        "presence": "away",
+        "shape": "circle",
+        "size": "md"
+      },
+      "axis": "presence",
+      "composition": {
+        "specimen": {
+          "export": "Person",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "presence": [
+          "away"
+        ]
+      },
+      "description": "The away indicator keeps its accessible label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Maya Chen is away",
+          "role": "status"
+        },
+        {
+          "attribute": "data-rcl-avatar-presence",
+          "kind": "attribute",
+          "selector": "[data-rcl-avatar-presence]",
+          "value": "away"
+        }
+      ],
+      "id": "presence-away",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Away",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "imageState": "loaded",
+        "name": "Maya Chen",
+        "presence": "busy",
+        "shape": "circle",
+        "size": "md"
+      },
+      "axis": "presence",
+      "composition": {
+        "specimen": {
+          "export": "Person",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "presence": [
+          "busy"
+        ]
+      },
+      "description": "The busy indicator keeps its accessible label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Maya Chen is busy",
+          "role": "status"
+        },
+        {
+          "attribute": "data-rcl-avatar-presence",
+          "kind": "attribute",
+          "selector": "[data-rcl-avatar-presence]",
+          "value": "busy"
+        }
+      ],
+      "id": "presence-busy",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Busy",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "imageState": "loaded",
+        "name": "Maya Chen",
+        "presence": "offline",
+        "shape": "circle",
+        "size": "md"
+      },
+      "axis": "presence",
+      "composition": {
+        "specimen": {
+          "export": "Person",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "presence": [
+          "offline"
+        ]
+      },
+      "description": "The offline indicator is muted but still announced.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Maya Chen is offline",
+          "role": "status"
+        },
+        {
+          "attribute": "data-rcl-avatar-presence",
+          "kind": "attribute",
+          "selector": "[data-rcl-avatar-presence]",
+          "value": "offline"
+        }
+      ],
+      "id": "presence-offline",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Offline",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "imageState": "loading",
+        "name": "Maya Chen",
+        "presence": "online",
+        "shape": "circle",
+        "size": "md"
+      },
+      "axis": "imageState",
+      "composition": {
+        "specimen": {
+          "export": "Person",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "imageState": [
+          "loading"
+        ]
+      },
+      "description": "The reserved image frame stays stable while the image resolves.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Maya Chen",
+          "role": "img"
+        },
+        {
+          "attribute": "aria-busy",
+          "kind": "attribute",
+          "selector": "[data-rcl-progressive-image]",
+          "value": "true"
+        }
+      ],
+      "id": "loading",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Image loading",
+      "role": "axis",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "imageState": "error",
+        "name": "Maya Chen",
+        "presence": "online",
+        "shape": "circle",
+        "size": "md"
+      },
+      "axis": "imageState",
+      "composition": {
+        "specimen": {
+          "export": "Person",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "imageState": [
+          "error"
+        ]
+      },
+      "description": "A failed image falls back to initials and announces the failure.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Maya Chen",
+          "role": "img"
+        },
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "MC"
+        }
+      ],
+      "id": "error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Image failed",
+      "role": "axis",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "imageState": "error",
+        "name": "",
+        "presence": "online",
+        "shape": "circle",
+        "size": "md"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Person",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "With no name the initials degrade to a placeholder mark and the avatar is hidden from assistive technology.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "?"
+        },
+        {
+          "attribute": "aria-hidden",
+          "kind": "attribute",
+          "selector": "[data-rcl-avatar]",
+          "value": "true"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Unnamed identity",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "imageState": "error",
+        "name": "Bartholomew Maximilian Featherstonehaugh",
+        "presence": "online",
+        "shape": "circle",
+        "size": "md"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Person",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A long name still yields two initials and stays inside the avatar.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "BM"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-avatar]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long name",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "imageState": "loaded",
+        "name": "Maya Chen",
+        "presence": "online",
+        "shape": "circle",
+        "size": "md"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Group",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A group of four people shows three and names the remainder.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Reviewers",
+          "role": "group"
+        },
+        {
+          "kind": "role",
+          "name": "+1 more people",
+          "role": "img"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-avatar-group]"
+        }
+      ],
+      "id": "group",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Group with overflow",
+      "role": "boundary"
+    }
+  ],
+  "title": "Avatar"
+}

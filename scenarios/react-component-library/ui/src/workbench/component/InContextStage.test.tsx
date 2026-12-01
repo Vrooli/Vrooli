@@ -1,8 +1,9 @@
 import { create } from "@bufbuild/protobuf";
 import { ComponentSchema } from "@vrooli/proto-types/react-component-library/v1/components/components_pb";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { renderWithProviders } from "../../test-utils";
+import { renderWithProviders, staticEnvironment, WithEnvironment } from "../../test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setLocale } from "../../i18n";
@@ -10,6 +11,7 @@ import type { CatalogAsset, WorkbenchStory } from "../data";
 import { DEFAULT_TEMPLATE } from "../templates/library";
 import { node, slotNode, type Template } from "../templates/spec";
 import { InContextStage, type InContextReport } from "./InContextStage";
+import { paletteScheme } from "./previewEnvironment";
 
 const asset: CatalogAsset = create(ComponentSchema, {
   id: "asset-metric",
@@ -40,29 +42,65 @@ const story: WorkbenchStory = {
 function renderStage(overrides: Partial<Parameters<typeof InContextStage>[0]> = {}) {
   const onReport = vi.fn<(report: InContextReport) => void>();
   const utils = renderWithProviders(
-    <InContextStage
-      asset={asset}
-      story={story}
-      version="1.2.0"
-      template={DEFAULT_TEMPLATE}
-      templates={[
-        { id: DEFAULT_TEMPLATE.id, name: DEFAULT_TEMPLATE.name, summary: DEFAULT_TEMPLATE.tagline },
-      ]}
-      onTemplateChange={vi.fn()}
-      device="desktop"
-      onDeviceChange={vi.fn()}
-      slotChoice={null}
-      onSlotChoice={vi.fn()}
-      onReport={onReport}
-      states={null}
-      {...overrides}
-    />,
+    <WithEnvironment>
+      {(environment) => (
+        <InContextStage
+          asset={asset}
+          story={story}
+          version="1.2.0"
+          template={DEFAULT_TEMPLATE}
+          templates={[
+            {
+              id: DEFAULT_TEMPLATE.id,
+              name: DEFAULT_TEMPLATE.name,
+              summary: DEFAULT_TEMPLATE.tagline,
+            },
+          ]}
+          onTemplateChange={vi.fn()}
+          device="desktop"
+          onDeviceChange={vi.fn()}
+          slotChoice={null}
+          onSlotChoice={vi.fn()}
+          onReport={onReport}
+          environment={environment}
+          {...overrides}
+        />
+      )}
+    </WithEnvironment>,
   );
   return { ...utils, onReport };
 }
 
 const lastReport = (onReport: ReturnType<typeof vi.fn<(report: InContextReport) => void>>) =>
   onReport.mock.calls.at(-1)?.[0];
+
+/** Post a harness measurement carrying `checks` as if the fixture frame sent it. */
+function reportChecks(frame: HTMLIFrameElement, checks: Array<Record<string, unknown>>) {
+  act(() => {
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        data: {
+          type: "rcl-story-result",
+          id: asset.id,
+          story: "default",
+          version: "1.2.0",
+          renderedX: 0,
+          renderedY: 0,
+          renderedWidth: 120,
+          renderedHeight: 40,
+          fixtureChecks: {
+            schema: "rcl-fixture-checks/v2",
+            reading: "natural",
+            subject: { width: 120, height: 40 },
+            typography: null,
+            checks,
+          },
+        },
+        source: frame.contentWindow,
+      }),
+    );
+  });
+}
 
 /**
  * jsdom has no layout, so every probe reports a zero scroll width. Declaring
@@ -83,6 +121,7 @@ function stubProbeLayout(extraWidth = 0): () => void {
 let restores: Array<() => void> = [];
 
 beforeEach(async () => {
+  window.localStorage.clear();
   await setLocale("en");
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("<html></html>", { status: 200 })));
 });
@@ -188,12 +227,35 @@ describe("InContextStage measurements", () => {
     });
 
     act(() => {
-      screen.getByRole("button", { name: "Blur" }).click();
+      screen.getByRole("button", { name: "Environment" }).click();
     });
+    fireEvent.change(screen.getByRole("slider", { name: /Blur/ }), { target: { value: "4" } });
+    expect(screen.getByTestId("in-context-page")).toHaveStyle({ filter: "blur(4px)" });
 
     const squint = lastReport(onReport)?.rows.find((row) => row.id === "squint");
     expect(squint?.verdict).toBe("unmeasured");
     expect(squint?.scored).toBe(false);
+  });
+
+  it("mirrors the page template and its overflow probes when Direction is RTL, and says text size stays on the component", async () => {
+    restores.push(stubProbeLayout());
+    renderStage();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const page = screen.getByTestId("in-context-page");
+    expect(page).toHaveAttribute("dir", "ltr");
+
+    act(() => {
+      screen.getByRole("button", { name: "Environment" }).click();
+    });
+    expect(screen.getByText(/Scales the component only/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "RTL" }));
+
+    expect(page).toHaveAttribute("dir", "rtl");
+    const probes = document.querySelectorAll("[data-ic-probe]");
+    expect(probes.length).toBeGreaterThan(0);
+    for (const probe of probes) expect(probe).toHaveAttribute("dir", "rtl");
   });
 });
 
@@ -215,7 +277,7 @@ describe("InContextStage slot typing", () => {
     expect(lastReport(onReport)?.rows.find((row) => row.id === "slot")?.verdict).toBe("warn");
   });
 
-  it("renders a next action when no slot accepts the component's kind", async () => {
+  it("reports an undeclared slot as an unproven placement, in the check row rather than the panel", async () => {
     const unsupported: Template = {
       ...DEFAULT_TEMPLATE,
       id: "test-unsupported-slot",
@@ -230,12 +292,15 @@ describe("InContextStage slot typing", () => {
         }),
       ]),
     };
-    renderStage({ template: unsupported });
+    const { onReport } = renderStage({ template: unsupported });
     await act(async () => {
       await Promise.resolve();
     });
 
-    expect(screen.getByText(/No slot on this page declares metric/i)).toBeInTheDocument();
+    const slot = lastReport(onReport)?.rows.find((row) => row.id === "slot");
+    expect(slot).toMatchObject({ verdict: "warn", group: "placement" });
+    expect(slot?.detail).toContain("metric");
+    expect(screen.queryByText(/No slot on this page declares metric/i)).not.toBeInTheDocument();
   });
 
   it("passes a typed slot that accepts the component's kind", async () => {
@@ -267,29 +332,129 @@ describe("InContextStage interactions", () => {
     await user.keyboard(" ");
     expect(guides).toHaveAttribute("aria-pressed", "true");
 
+    // Targets draws an overlay on the page; it is not a verdict source, so
+    // switching it never changes a component-fit row.
     await user.click(screen.getByRole("button", { name: "Targets" }));
-    expect(lastReport(onReport)?.rows.find((row) => row.id === "touch")?.detail).toContain(
-      "Turn on Targets",
+    expect(screen.getByRole("button", { name: "Targets" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(screen.queryByRole("button", { name: "Contrast" })).not.toBeInTheDocument();
+    expect(lastReport(onReport)?.rows.some((row) => row.group === "fit")).toBe(false);
+  });
+
+  it("repaints the page template when the theme is chosen", async () => {
+    const user = userEvent.setup();
+    renderStage();
+    const page = screen.getByTestId("in-context-page");
+    const before = page.style.background;
+
+    const opposite = paletteScheme(DEFAULT_TEMPLATE.palette) === "light" ? "Dark" : "Light";
+    await user.click(
+      within(screen.getByRole("group", { name: "Theme" })).getByRole("button", { name: opposite }),
     );
 
-    await user.click(screen.getByRole("button", { name: "Contrast" }));
-    expect(lastReport(onReport)?.rows.find((row) => row.id === "contrast")?.detail).toContain(
-      "Turn on Contrast",
+    expect(page.style.background).not.toBe(before);
+    expect(screen.getByRole("button", { name: opposite }).getAttribute("aria-pressed")).toBe(
+      "true",
     );
   });
 
-  it("updates the contrast probe when a text node in the page is clicked", async () => {
-    const { container, onReport } = renderStage();
-    const heading = container.querySelector<HTMLElement>('[data-node-id="workspace.title"]');
-    expect(heading).not.toBeNull();
+  it("outlines the component's undersized targets from the harness, not from the page", async () => {
+    const user = userEvent.setup();
+    const { container } = renderStage();
+    const frame = await screen.findByTestId<HTMLIFrameElement>("fixture-iframe");
+    const outlines = () =>
+      container.querySelectorAll(".ic-slot-body [data-testid='target-outlines'] .ic-mark");
 
-    fireEvent.click(heading!);
+    reportChecks(frame, [{ id: "touch", verdict: "warn", value: { small: 1, total: 1, min: 40 } }]);
+    expect(outlines()).toHaveLength(0);
+
+    reportChecks(frame, [
+      {
+        id: "touch",
+        verdict: "warn",
+        value: { small: 1, total: 1, min: 30, targets: [{ x: 5, y: 6, width: 30, height: 30 }] },
+      },
+    ]);
+    await waitFor(() => expect(outlines()).toHaveLength(1));
+    expect(outlines()[0]).toHaveStyle({ left: "5px", top: "6px", width: "30px", height: "30px" });
+
+    // The toolbar toggle hides the outline; it never changes a verdict.
+    await user.click(screen.getByRole("button", { name: "Targets" }));
+    expect(outlines()).toHaveLength(0);
+  });
+
+  it("builds component fit from the harness verdicts, the same rows Fixtures shows", async () => {
+    const { onReport } = renderStage();
+    const frame = await screen.findByTestId<HTMLIFrameElement>("fixture-iframe");
+    expect(lastReport(onReport)?.rows.some((row) => row.group === "fit")).toBe(false);
+
+    reportChecks(frame, [
+      { id: "size", verdict: "pass", value: { width: 120, height: 40 } },
+      { id: "touch", verdict: "warn", value: { small: 1, total: 1, min: 40 } },
+      { id: "contrast", verdict: "na", reason: "no-text" },
+      { id: "clip", verdict: "na", reason: "no-text" },
+      { id: "contain", verdict: "pass", value: { overflowX: 0 } },
+    ]);
 
     await waitFor(() => {
-      expect(lastReport(onReport)?.rows.find((row) => row.id === "contrast")?.detail).toContain(
-        "Start with one clear idea.",
-      );
+      const fit = lastReport(onReport)?.rows.filter((row) => row.group === "fit") ?? [];
+      expect(fit.map((row) => `${row.id}:${row.verdict}`)).toEqual([
+        "size:pass",
+        "touch:warn",
+        "contrast:na",
+        "clip:na",
+        "contain:pass",
+      ]);
     });
+    const rows = lastReport(onReport)?.rows ?? [];
+    expect(rows.find((row) => row.id === "slot")?.group).toBe("placement");
+    expect(rows.some((row) => row.id === "type")).toBe(false);
+  });
+
+  it("drops the previous version's fit rows when the version changes, until the new frame measures", async () => {
+    const onReport = vi.fn<(report: InContextReport) => void>();
+    function Harness() {
+      const [version, setVersion] = useState("1.2.0");
+      return (
+        <WithEnvironment>
+          {(environment) => (
+            <>
+              <button type="button" onClick={() => setVersion("1.3.0")}>
+                next version
+              </button>
+              <InContextStage
+                asset={asset}
+                story={story}
+                version={version}
+                template={DEFAULT_TEMPLATE}
+                templates={[]}
+                onTemplateChange={vi.fn()}
+                device="desktop"
+                onDeviceChange={vi.fn()}
+                slotChoice={null}
+                onSlotChoice={vi.fn()}
+                onReport={onReport}
+                environment={environment}
+              />
+            </>
+          )}
+        </WithEnvironment>
+      );
+    }
+    renderWithProviders(<Harness />);
+    const frame = await screen.findByTestId<HTMLIFrameElement>("fixture-iframe");
+    reportChecks(frame, [{ id: "size", verdict: "pass", value: { width: 120, height: 40 } }]);
+    await waitFor(() =>
+      expect(lastReport(onReport)?.rows.some((row) => row.group === "fit")).toBe(true),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "next version" }));
+
+    await waitFor(() =>
+      expect(lastReport(onReport)?.rows.some((row) => row.group === "fit")).toBe(false),
+    );
   });
 
   it("lets a manually pinned slot be changed and reset to automatic placement", async () => {
@@ -402,7 +567,7 @@ describe("InContextStage interactions", () => {
         slotChoice={null}
         onSlotChoice={vi.fn()}
         onReport={view.onReport}
-        states={null}
+        environment={staticEnvironment()}
       />,
     );
 

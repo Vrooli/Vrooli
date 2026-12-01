@@ -487,6 +487,54 @@ func TestConformanceScannerFiltersBySubject(t *testing.T) {
 	}
 }
 
+func TestConformanceScannerUsesDescriptorEndpointVariantWithoutChangingIdentity(t *testing.T) {
+	repo := t.TempDir()
+	writeSpec(t, repo, "audio-tools", "soak")
+	descriptorPath := filepath.Join(repo, "scenarios", "audio-tools", ".vrooli", "test-genie.json")
+	var descriptor map[string]any
+	raw, err := os.ReadFile(descriptorPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &descriptor); err != nil {
+		t.Fatal(err)
+	}
+	validation := descriptor["validation"].(map[string]any)
+	validation["endpointVariant"] = "lab"
+	raw, err = json.Marshal(descriptor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(descriptorPath, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var probeEndpoint, describeEndpoint string
+	report := ConformanceScanner{
+		RepoRoot: repo,
+		Subject:  "audio-tools",
+		Probe: func(_ context.Context, endpoint, _ string, _ time.Duration) (*scenariovalidationv1.ValidateScenarioResponse, error) {
+			probeEndpoint = endpoint
+			return validProbeResponse("audio-tools", "soak", true), nil
+		},
+		DescribeProbe: func(_ context.Context, endpoint string, _ time.Duration) error {
+			describeEndpoint = endpoint
+			return nil
+		},
+	}.Scan(context.Background())
+
+	if probeEndpoint != "audio-tools@lab" || describeEndpoint != "audio-tools@lab" {
+		t.Fatalf("probe endpoints = %q / %q, want audio-tools@lab", probeEndpoint, describeEndpoint)
+	}
+	if len(report.Providers) != 1 {
+		t.Fatalf("providers = %d, want one: %+v", len(report.Providers), report.Providers)
+	}
+	got := report.Providers[0]
+	if got.Provider != "audio-tools" || !got.IdentityOK || !got.Reachable {
+		t.Fatalf("logical provider identity changed by endpoint variant: %+v", got)
+	}
+}
+
 func TestConformanceScannerKeepsDescribeProbesPerInstance(t *testing.T) {
 	repo := t.TempDir()
 	writeSpec(t, repo, "brand-manager", "branding")

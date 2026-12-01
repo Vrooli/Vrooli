@@ -23,7 +23,8 @@
       }
     ]},
   "applicability": {
-    "default": "applies"
+    "default": "not_applicable",
+    "any": [{"hasUI": true}]
   },
   "policy": {
     "selection": "default_when_applicable",
@@ -903,7 +904,7 @@
         "dimension": "ui",
         "severity_default": "SEVERITY_ERROR",
         "recommended_skill_ids": [
-          "failure-topography-and-graceful-degradation",
+          "resilience-lenses",
           "ux"
         ],
         "clean_requirement": "required"
@@ -926,7 +927,7 @@
         "dimension": "ui",
         "severity_default": "SEVERITY_ERROR",
         "recommended_skill_ids": [
-          "failure-topography-and-graceful-degradation",
+          "resilience-lenses",
           "ux"
         ],
         "clean_requirement": "required"
@@ -938,7 +939,7 @@
         "dimension": "ui",
         "severity_default": "SEVERITY_ERROR",
         "recommended_skill_ids": [
-          "failure-topography-and-graceful-degradation",
+          "resilience-lenses",
           "ux"
         ],
         "clean_requirement": "required"
@@ -961,7 +962,7 @@
         "dimension": "ui",
         "severity_default": "SEVERITY_WARNING",
         "recommended_skill_ids": [
-          "failure-topography-and-graceful-degradation",
+          "resilience-lenses",
           "ux"
         ],
         "clean_requirement": "advisory"
@@ -1383,7 +1384,7 @@
         "dimension": "ui",
         "severity_default": "SEVERITY_WARNING",
         "recommended_skill_ids": [
-          "failure-topography-and-graceful-degradation",
+          "resilience-lenses",
           "ux"
         ],
         "clean_requirement": "required"
@@ -1406,7 +1407,7 @@
         "dimension": "ui",
         "severity_default": "SEVERITY_ERROR",
         "recommended_skill_ids": [
-          "failure-topography-and-graceful-degradation"
+          "resilience-lenses"
         ],
         "fix_class": "auto",
         "fixer_status": "implemented",
@@ -1419,7 +1420,7 @@
         "dimension": "ui",
         "severity_default": "SEVERITY_WARNING",
         "recommended_skill_ids": [
-          "failure-topography-and-graceful-degradation"
+          "resilience-lenses"
         ],
         "clean_requirement": "required"
       }

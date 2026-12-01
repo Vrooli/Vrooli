@@ -1,21 +1,14 @@
 import { describe, expect, it } from "vitest";
 
+import { translateStub as t } from "../../test-utils";
 import {
   buildContextChecks,
+  issueCount,
+  summarizeCheckRows,
   type ContextCheckRow,
   type ContextFacts,
-  type Translate,
 } from "./contextChecks";
 import { REFERENCE_WIDTHS } from "./viewports";
-
-const t: Translate = (_key, options) => {
-  const raw = options?.defaultValue;
-  const template = typeof raw === "string" ? raw : _key;
-  return template.replace(/\{\{(\w+)\}\}/g, (_match, key: string) => {
-    const value = options?.[key];
-    return typeof value === "string" || typeof value === "number" ? String(value) : "";
-  });
-};
 
 function facts(overrides: Partial<ContextFacts> = {}): ContextFacts {
   return {
@@ -28,11 +21,7 @@ function facts(overrides: Partial<ContextFacts> = {}): ContextFacts {
       box: { w: 555, h: 40 },
     },
     component: { kind: "metric", size: { w: 248, h: 124 } },
-    overflow: REFERENCE_WIDTHS.map((width) => ({ width, overflow: false, scrollWidth: width })),
-    type: { fontFamily: "Inter", fontSize: "16px" },
-    touch: { on: true, small: 0, total: 6 },
-    contrast: { on: true, ratio: 7.2, label: "Signal", background: "#0c0e12" },
-    states: { total: 4, covered: 4, status: "covered" },
+    overflow: REFERENCE_WIDTHS.map((width) => ({ width, scrollWidth: width })),
     safeArea: {
       on: true,
       top: 54,
@@ -54,32 +43,21 @@ const row = (rows: ContextCheckRow[], id: string): ContextCheckRow => {
   return found;
 };
 
-const SCORED_IDS = ["slot", "overflow", "type", "touch", "contrast", "states", "safeArea"];
+const ROW_IDS = ["slot", "overflow", "safeArea", "squint"];
 
 describe("context checks", () => {
   it("reports measured passes with their evidence", () => {
     const rows = rowsFor();
     expect(row(rows, "slot")).toMatchObject({ verdict: "pass" });
     expect(row(rows, "overflow")).toMatchObject({ verdict: "pass" });
-    expect(row(rows, "type")).toMatchObject({ verdict: "unmeasured", scored: false, group: "info" });
-    expect(row(rows, "touch")).toMatchObject({ verdict: "pass" });
-    expect(row(rows, "contrast")).toMatchObject({ verdict: "pass" });
-    expect(row(rows, "states").verdict).toBe("pass");
     expect(row(rows, "safeArea").verdict).toBe("pass");
-    expect(rows.filter((row) => row.scored && row.verdict === "pass")).toHaveLength(6);
-    expect(rows.filter((row) => row.scored)).toHaveLength(6);
+    expect(rows.filter((row) => row.scored && row.verdict === "pass")).toHaveLength(3);
+    expect(rows.filter((row) => row.scored)).toHaveLength(3);
   });
 
   it("never shows a pass for an instrument that has not run", () => {
-    const rows = rowsFor({
-      overflow: [],
-      type: null,
-      touch: { on: false, small: 0, total: 0 },
-      contrast: { on: false, ratio: null, label: "", background: "" },
-      safeArea: null,
-      states: null,
-    });
-    for (const id of ["overflow", "type", "touch", "contrast", "states", "safeArea"]) {
+    const rows = rowsFor({ overflow: [], safeArea: null });
+    for (const id of ["overflow", "safeArea"]) {
       expect(row(rows, id).verdict).toBe("unmeasured");
     }
     expect(rows.filter((row) => row.scored && row.verdict === "pass")).toHaveLength(1);
@@ -92,57 +70,19 @@ describe("context checks", () => {
    */
   it("withholds every pass whose backing measurement is missing", () => {
     const cases: Array<{ id: string; overrides: Partial<ContextFacts> }> = [
-      { id: "overflow", overrides: { overflow: [{ width: 390, overflow: false, scrollWidth: 390 }] } },
+      {
+        id: "overflow",
+        overrides: { overflow: [{ width: 390, scrollWidth: 390 }] },
+      },
       {
         id: "overflow",
         overrides: {
           overflow: [
-            { width: 390, overflow: false, scrollWidth: 390 },
-            { width: 834, overflow: false, scrollWidth: 834 },
+            { width: 390, scrollWidth: 390 },
+            { width: 834, scrollWidth: 834 },
           ],
         },
       },
-      { id: "type", overrides: { type: null } },
-      {
-        id: "type",
-        overrides: { type: { fontFamily: "", fontSize: "16px" } },
-      },
-      { id: "touch", overrides: { touch: { on: true, small: 0, total: 0 } } },
-      { id: "touch", overrides: { touch: { on: false, small: 0, total: 6 } } },
-      { id: "touch", overrides: { touch: { on: true, small: 9, total: 3 } } },
-      {
-        id: "contrast",
-        overrides: {
-          contrast: { on: true, ratio: null, label: "Body", background: "#fff" },
-        },
-      },
-      {
-        id: "contrast",
-        overrides: {
-          contrast: { on: false, ratio: 12, label: "Body", background: "#fff" },
-        },
-      },
-      {
-        id: "contrast",
-        overrides: {
-          contrast: { on: true, ratio: 0, label: "Body", background: "#fff" },
-        },
-      },
-      {
-        id: "contrast",
-        overrides: {
-          contrast: { on: true, ratio: Number.NaN, label: "Body", background: "#fff" },
-        },
-      },
-      {
-        id: "contrast",
-        overrides: {
-          contrast: { on: true, ratio: 7.2, label: "Body", background: "" },
-        },
-      },
-      { id: "states", overrides: { states: { total: 4, covered: 0, status: "covered" } } },
-      { id: "states", overrides: { states: { total: 4, covered: 5, status: "covered" } } },
-      { id: "states", overrides: { states: null } },
       { id: "safeArea", overrides: { safeArea: null } },
       {
         id: "safeArea",
@@ -157,26 +97,45 @@ describe("context checks", () => {
         },
       },
       {
+        id: "safeArea",
+        overrides: {
+          safeArea: { on: true, top: 54, gap: null, height: 844, safeTop: 54, safeBottom: 22 },
+        },
+      },
+      {
+        id: "safeArea",
+        overrides: {
+          safeArea: { on: true, top: null, gap: 22, height: 844, safeTop: 54, safeBottom: 22 },
+        },
+      },
+      {
         id: "slot",
         overrides: {
-          slot: { label: "Open region", role: undefined, accepts: [], compatible: true, roleMatch: "undeclared", box: { w: 400, h: 40 } },
+          slot: {
+            label: "Open region",
+            role: undefined,
+            accepts: [],
+            compatible: true,
+            roleMatch: "undeclared",
+            box: { w: 400, h: 40 },
+          },
         },
       },
     ];
 
     for (const testCase of cases) {
       const rows = rowsFor(testCase.overrides);
-      expect(row(rows, testCase.id).verdict, `${testCase.id} ${JSON.stringify(testCase.overrides)}`).not.toBe(
-        "pass",
-      );
+      expect(
+        row(rows, testCase.id).verdict,
+        `${testCase.id} ${JSON.stringify(testCase.overrides)}`,
+      ).not.toBe("pass");
     }
   });
 
-  it("derives overflow from the measured scroll width, not a supplied flag", () => {
+  it("derives overflow from the measured scroll width", () => {
     const rows = rowsFor({
       overflow: REFERENCE_WIDTHS.map((width) => ({
         width,
-        overflow: false,
         scrollWidth: width === 390 ? width + 8 : width,
       })),
     });
@@ -184,9 +143,17 @@ describe("context checks", () => {
     expect(row(rows, "overflow").detail).toContain("390 ✗");
 
     const unmeasured = rowsFor({
-      overflow: REFERENCE_WIDTHS.map((width) => ({ width, overflow: false })),
+      overflow: REFERENCE_WIDTHS.map((width) => ({ width })),
     });
     expect(row(unmeasured, "overflow").verdict).toBe("unmeasured");
+  });
+
+  it("warns when painted content comes closer to an edge than the frame keeps clear", () => {
+    const under = { on: true, top: 54, height: 844, safeTop: 54, safeBottom: 22 };
+    expect(row(rowsFor({ safeArea: { ...under, gap: 4 } }), "safeArea").verdict).toBe("warn");
+    expect(row(rowsFor({ safeArea: { ...under, gap: 22, top: 30 } }), "safeArea").verdict).toBe(
+      "warn",
+    );
   });
 
   it("warns instead of passing an open slot that declares no accepted kinds", () => {
@@ -252,51 +219,24 @@ describe("context checks", () => {
     expect(row(rows, "slot").detail).toContain("accepts metric by kind");
   });
 
-  it("groups component fit separately from page health", () => {
+  it("groups placement, page health and human judgement apart from component fit", () => {
     const rows = rowsFor();
-    expect(row(rows, "slot").group).toBe("fit");
-    expect(row(rows, "type").group).toBe("info");
-    expect(row(rows, "type").scored).toBe(false);
+    expect(row(rows, "slot").group).toBe("placement");
     expect(row(rows, "overflow").group).toBe("page");
-    expect(row(rows, "states").group).toBe("evidence");
+    expect(row(rows, "safeArea").group).toBe("page");
     expect(row(rows, "squint").group).toBe("human");
+    expect(rows.some((entry) => entry.group === "fit")).toBe(false);
   });
 
   it("fails overflow when any reference width overflows", () => {
     const rows = rowsFor({
       overflow: REFERENCE_WIDTHS.map((width) => ({
         width,
-        overflow: width === 390,
         scrollWidth: width === 390 ? width + 4 : width,
       })),
     });
     expect(row(rows, "overflow").verdict).toBe("fail");
     expect(row(rows, "overflow").detail).toContain("390 ✗");
-  });
-
-  it("bands contrast and counts small touch targets", () => {
-    const low = rowsFor({
-      contrast: { on: true, ratio: 2.1, label: "Muted", background: "#999" },
-      touch: { on: true, small: 3, total: 8 },
-    });
-    expect(row(low, "contrast").verdict).toBe("fail");
-    expect(row(low, "touch").verdict).toBe("warn");
-
-    const warn = rowsFor({
-      contrast: { on: true, ratio: 3.6, label: "Body", background: "#fff" },
-    });
-    expect(row(warn, "contrast").verdict).toBe("warn");
-  });
-
-  it("passes only complete declared-state coverage", () => {
-    const complete = rowsFor({ states: { total: 4, covered: 4, status: "covered" } });
-    expect(row(complete, "states").verdict).toBe("pass");
-
-    const partial = rowsFor({ states: { total: 4, covered: 2, status: "partial" } });
-    expect(row(partial, "states").verdict).toBe("warn");
-
-    const none = rowsFor({ states: null });
-    expect(row(none, "states").verdict).toBe("unmeasured");
   });
 
   it("keeps the squint preview unmeasured whether blur is on or off", () => {
@@ -305,15 +245,43 @@ describe("context checks", () => {
       expect(row(rows, "squint")).toMatchObject({ verdict: "unmeasured", scored: false });
       expect(row(rows, "squint").detail.length).toBeGreaterThan(0);
     }
-    expect(rowsFor({ squint: { on: true } }).filter((row) => row.scored).some((entry) => entry.id === "squint")).toBe(false);
-    expect(rowsFor({ squint: { on: true } }).filter((row) => row.scored && row.verdict === "pass")).toHaveLength(6);
+    expect(
+      rowsFor({ squint: { on: true } })
+        .filter((row) => row.scored)
+        .some((entry) => entry.id === "squint"),
+    ).toBe(false);
+    expect(
+      rowsFor({ squint: { on: true } }).filter((row) => row.scored && row.verdict === "pass"),
+    ).toHaveLength(3);
   });
 
-  it("only ever emits the four known verdicts", () => {
+  it("emits only the page-level checks; component fit is the harness's", () => {
     const rows = rowsFor();
     for (const entry of rows) {
       expect(["pass", "fail", "warn", "unmeasured"]).toContain(entry.verdict);
     }
-    expect(rows.map((entry) => entry.id)).toEqual([...SCORED_IDS, "squint"]);
+    expect(rows.map((entry) => entry.id)).toEqual(ROW_IDS);
+  });
+});
+
+describe("check summaries", () => {
+  const rows: ContextCheckRow[] = [
+    { id: "a", label: "a", detail: "", verdict: "pass", scored: true, group: "fit" },
+    { id: "b", label: "b", detail: "", verdict: "warn", scored: true, group: "fit" },
+    { id: "c", label: "c", detail: "", verdict: "na", scored: true, group: "fit" },
+    { id: "d", label: "d", detail: "", verdict: "unmeasured", scored: true, group: "fit" },
+    { id: "e", label: "e", detail: "", verdict: "unmeasured", scored: false, group: "info" },
+    { id: "f", label: "f", detail: "", verdict: "fail", scored: true, group: "page" },
+    { id: "g", label: "g", detail: "", verdict: "warn", scored: true, group: "page" },
+  ];
+
+  it("leaves not-applicable and unscored rows out of the fit counts", () => {
+    expect(summarizeCheckRows(rows, "fit")).toEqual({ pass: 1, warn: 1, fail: 0, unmeasured: 1 });
+  });
+
+  it("answers the page-issue question once for the header and the disclosure", () => {
+    expect(issueCount(rows, "page")).toBe(2);
+    expect(issueCount(rows, "fit")).toBe(1);
+    expect(issueCount([], "page")).toBe(0);
   });
 });

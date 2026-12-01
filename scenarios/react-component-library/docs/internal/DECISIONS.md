@@ -304,6 +304,97 @@ Five recent reports plus first-pass/first-fail evidence remain useful, while a
 256 MiB SQLite payload ceiling prevents closure-heavy reports from growing the
 host-local database without bound. Rollup counters remain after payload trim.
 
+### 2026-11-26 — Retention is one rule; the budget spends only on evictable rows
+
+The 2026-08-27 ceiling counted pinned first-pass/first-fail rows against the
+budget and then deleted every unpinned row on each save. With pinned rows alone
+at 343 MiB (over the ceiling) each save wiped other callers' fresh reports, so
+a run's own report vanished within seconds. The rule now lives in
+`componenttests/retention.go`: the newest report per version/closure and the
+first pass and first failure are kept for versions that exist in the library
+(not for drafts their release superseded, nor for vanished versions); the
+128 MiB budget bounds evictable rows only; a log line fires once if kept
+evidence alone passes 256 MiB. Accessibility snapshots (87% of a report) are
+stored gzipped in their own column: the measured live copy went from 343.7 MiB
+to 95.2 MiB. Remaining plain bytes are artifact reference lists duplicated
+between `evidence[].artifacts` and `artifacts[]`.
+
+### 2026-11-27 — The corpus sweep is server-owned, not a long request
+
+`SweepComponentTests` ran every version inside its own request. About 300 versions behind a two-slot browser queue take far longer than any client timeout, so the client's deadline cancelled the sweep partway and left an open sweep record; the operator looped `--resume`. The sweep is now a `sweepRunner` in `api/handlers/componenttests/sweep.go`: the start RPC records the sweep, runs it on the API process's own context and returns its status at once; `GetComponentTestSweep` reads it and `CancelComponentTestSweep` stops it. Alternatives rejected: a longer client timeout (moves the wall, leaves a disconnect fatal) and streaming the response (a dropped stream still cancels the work).
+
+- Progress is derived from the durable results (`component_test_sweeps.results_json`) plus the plan, so it reads the same after a restart. The only in-memory facts are which sweep a live worker owns and the version in flight.
+- A sweep recorded `running` with no worker is reported `interrupted`; it is not resumed automatically, because a restart should not silently queue 300 browser runs behind the people working. `components sweep --resume` continues it. Switching to auto-resume at boot is one call in `ModuleWithExecutorAndFixture`.
+- A cancelled sweep (explicit, or a server shutdown) is `cancelled` and resumable; the version stopped mid-run has no verdict and is tested on resume.
+- One worker per component filter: a second start joins the running sweep instead of doubling the browser load.
+
+### 2026-11-27 — Publish is idempotent, and a draft's tests follow it to the release
+
+A retry wrapper re-ran a successful `draft-publish` and the retry failed with "active
+prerelease draft is required": by then the draft was the release. The release
+provenance ledger already records which draft each release came from and when, so a
+publish that finds no draft asks it: the latest release answers when it was published
+from a draft the request does not contradict (a named release must be it, a named draft
+must be the one it came from). An unnamed request has nothing to match, so it must
+arrive within 30 minutes of the publish (`publishRetryWindow`); a month-old "no draft"
+is a real error, not a retry. The handler asks before it runs the draft and release
+proofs, so a retry costs none, and the response carries `already_published`. Rejected:
+an idempotency token, which a re-run command would not carry.
+
+The same audit found that publish never touched `library/tests/<kind>/<asset>/<draft>/`.
+Those tests import `versions/<draft>/`, which publish deletes, and a draft-named folder
+is owned by no release (retention and the cold-release exclusion key on an exact
+version). Publish now moves the folder to the release version and rewrites those
+imports; a name collision refuses the publish with the draft intact. `draft-discard`
+counts a draft's tests as work and removes them with the draft.
+
+### 2026-11-27 — A report names the revision it measured, or it is not stored
+
+A run folded the source revision into the report id once, before the first story,
+and then rendered each story from the files as they were at render time, minutes
+later. A `content-set` that landed in between left a report claiming one revision
+that held readings of two, and a caller who read it saw measurements of source
+that no longer existed. The preview itself is not the cause: no bundle is cached
+(each request rebuilds from the files, the page and the UI proxy answer
+`no-store`, and every capture is a new BAS bundle), so a render is always as
+current as its request. `Runner.Run` now reads the revision again after the last
+story; a difference returns `SourceChangedError` and nothing is stored. The
+service repeats such a run twice at most (the caller asked for the source as it
+is now); a source that keeps changing fails the call with `aborted`. Rejected: a
+revision in every story URL checked by the preview server, which would hash the
+whole manifest corpus once per story to catch what one comparison per run does.
+
+### 2026-11-26 — Dependents follow a dependency's publish by derivation, not by regeneration
+
+Publishing SelectionControl left Switch, Checkbox and RadioGroup tests on the old
+release. Previews never read the package dist; they resolve library source
+through the importer's `dependencies.json`, and a draft's lock is derived data
+that only a catalog build re-derives. Rather than have a publish rewrite other
+authors' draft locks (cross-draft writes under a multi-asset lock, with a stale
+window anyway), a draft's major import now resolves through
+`components.ActiveReleaseOnMajor` at bundle time and in the report revision, and
+a released version stays frozen on its ledger. The old revision rule followed
+the newest directory on the major for both (lexically, so 1.0.8 outranked
+1.0.12, and drafts counted): 382 of 614 released versions change revision once
+(302 with 454 stored reports, 122 the latest of their asset). A dependent's old
+report reads SOURCE_CHANGED; no separate DEPENDENCY_CHANGED reason, because
+telling the two apart needs a second stored digest per report. The same reading
+is slightly untrue once, for the 302 released versions whose revision changed
+because the rule did, not their source. Telling that case apart (as
+MEASUREMENT_CHANGED) was skipped on purpose: a stored revision carries no rule
+version, so recognising it means keeping the superseded lexical-order rule alive
+to recompute the legacy revision for comparison, a debt this change exists to
+remove. The line is wrong once per report and retesting clears it.
+
+Token drift: a BaseStyles publish left the Tokens release lagging until Tokens
+published, and `tokens:check` inside the ui build failed every restart on it.
+The check now separates repo consumers (design-tokens.css, Tailwind theme, the
+`_base` mirror, the dictionary: regenerated here, so drift is a fault) from the
+Tokens library release (lag is a finding with its next step; `--strict-tokens`
+makes it fatal). Gating BaseStyles' publish on a staged Tokens draft was
+rejected: it couples two authors and two publishes, and the failure only moves
+from the build into the publish.
+
 ### Rejected alternatives
 
 - Age-based eviction was rejected because age does not establish reachability;

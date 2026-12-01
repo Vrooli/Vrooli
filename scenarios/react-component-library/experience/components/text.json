@@ -2,21 +2,103 @@
   "$schema": "../../../.vrooli/schemas/scenario-experience-spec.schema.json",
   "kind": "experience-component",
   "schemaVersion": "1.1.0",
-  "component": { "id": "text", "title": "Text", "purpose": "A token-bound structural typography primitive.", "storyRef": "../../library/primitives/Text/versions/1.2.0/story.json" },
+  "component": {
+    "id": "text",
+    "title": "Text",
+    "purpose": "A token-bound structural typography primitive.",
+    "storyRef": "../../library/primitives/Text/versions/1.2.2/story.json"
+  },
   "states": [
-    { "id": "display", "example": "scale", "description": "Display typography." },
-    { "id": "title", "example": "scale", "description": "Title typography." },
-    { "id": "heading", "example": "scale", "description": "Heading typography." },
-    { "id": "body", "example": "anatomy", "description": "Body typography." },
-    { "id": "label", "example": "scale", "description": "Label typography." },
-    { "id": "caption", "example": "scale", "description": "Caption typography." },
-    { "id": "code", "example": "scale", "description": "Code typography." },
-    { "id": "overline", "example": "scale", "description": "Overline typography." }
+    {
+      "id": "style-display",
+      "example": "style-display",
+      "description": "Display typography."
+    },
+    {
+      "id": "style-title",
+      "example": "style-title",
+      "description": "Title typography."
+    },
+    {
+      "id": "style-heading",
+      "example": "style-heading",
+      "description": "Heading typography."
+    },
+    {
+      "id": "default",
+      "example": "default",
+      "description": "Body typography."
+    },
+    {
+      "id": "style-label",
+      "example": "style-label",
+      "description": "Label typography."
+    },
+    {
+      "id": "style-caption",
+      "example": "style-caption",
+      "description": "Caption typography."
+    },
+    {
+      "id": "style-code",
+      "example": "style-code",
+      "description": "Code typography."
+    },
+    {
+      "id": "style-overline",
+      "example": "style-overline",
+      "description": "Overline typography."
+    }
   ],
-  "elements": [{ "id": "text", "role": "x-text", "description": "The visible text output." }],
+  "elements": [
+    {
+      "id": "text",
+      "role": "x-text",
+      "description": "The visible text output."
+    }
+  ],
   "claims": [
-    { "id": "text-present", "type": "element-present", "statement": "The selected style renders visible text.", "tier": "machine", "elements": ["text"], "states": ["display", "title", "heading", "body", "label", "caption", "code", "overline"] },
-    { "id": "typography-contract", "type": "custom", "statement": "Text exposes bounded typography styles backed by shared tokens.", "tier": "manual", "states": ["display", "title", "heading", "body", "label", "caption", "code", "overline"] }
+    {
+      "id": "text-present",
+      "type": "element-present",
+      "statement": "The selected style renders visible text.",
+      "tier": "machine",
+      "elements": [
+        "text"
+      ],
+      "states": [
+        "style-display",
+        "style-title",
+        "style-heading",
+        "default",
+        "style-label",
+        "style-caption",
+        "style-code",
+        "style-overline"
+      ]
+    },
+    {
+      "id": "typography-contract",
+      "type": "custom",
+      "statement": "Text exposes bounded typography styles backed by shared tokens.",
+      "tier": "manual",
+      "states": [
+        "style-display",
+        "style-title",
+        "style-heading",
+        "default",
+        "style-label",
+        "style-caption",
+        "style-code",
+        "style-overline"
+      ]
+    }
   ],
-  "bindings": { "elements": { "text": { "testid": "rcl-text-sample" } } }
+  "bindings": {
+    "elements": {
+      "text": {
+        "testid": "rcl-text-sample"
+      }
+    }
+  }
 }

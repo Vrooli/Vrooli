@@ -23,7 +23,7 @@
     }
   ],
   "displayName": "AlertDialog",
-  "draft": "2.0.13-draft.1",
+  "draft": "",
   "evictedVersions": [
     "1.0.4",
     "1.0.2",
@@ -36,7 +36,7 @@
     "1.0.0",
     "2.0.9"
   ],
-  "latest": "2.0.12",
+  "latest": "2.0.13",
   "libraryId": "react-component-library:AlertDialog",
   "tags": []
 }

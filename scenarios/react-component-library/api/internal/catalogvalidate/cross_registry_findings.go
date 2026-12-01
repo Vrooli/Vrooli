@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"react-component-library/internal/assetrung"
+	"react-component-library/internal/gatedecl"
 )
 
 type assetDoc struct {
@@ -37,16 +38,8 @@ type assetDoc struct {
 	Satisfies []string `json:"satisfies"`
 }
 
-type gateConfig struct {
-	ID        string   `json:"id"`
-	Rung      string   `json:"rung"`
-	Blocking  bool     `json:"blocking"`
-	AppliesTo []string `json:"appliesTo"`
-}
-
 type catalogConfig struct {
 	Domains []domainConfig `json:"domains"`
-	Gates   []gateConfig   `json:"gates"`
 }
 
 type domainConfig struct {
@@ -116,7 +109,12 @@ func crossRegistryFindings(repoRoot, catalogDir string) []Finding {
 		}
 	}
 	findings = append(findings, cycleFindings(docs, byID)...)
-	findings = append(findings, vacuousFindings(repoRoot, docs)...)
+	declared, err := gatedecl.All()
+	if err != nil {
+		// gateDeclarationFindings reports the unreadable declarations once.
+		return findings
+	}
+	findings = append(findings, vacuousFindings(docs, declared)...)
 	return findings
 }
 
@@ -287,15 +285,7 @@ func loadCapabilityFacets(dir string) map[string]map[string]bool {
 	return out
 }
 
-func vacuousFindings(repoRoot string, docs []assetDoc) []Finding {
-	data, err := os.ReadFile(filepath.Join(repoRoot, "scenarios", "react-component-library", "catalog", "config.json"))
-	if err != nil {
-		return nil
-	}
-	var config catalogConfig
-	if json.Unmarshal(data, &config) != nil {
-		return nil
-	}
+func vacuousFindings(docs []assetDoc, declared []gatedecl.Declaration) []Finding {
 	rungs := []string{"scaffolded", "implemented", "verified", "production-ready"}
 	rankRung := map[string]int{"scaffolded": 0, "implemented": 1, "verified": 2, "production-ready": 3}
 	var out []Finding
@@ -312,7 +302,7 @@ func vacuousFindings(repoRoot string, docs []assetDoc) []Finding {
 				continue
 			}
 			applicable := false
-			for _, gate := range config.Gates {
+			for _, gate := range declared {
 				if !gate.Blocking {
 					continue
 				}
@@ -330,7 +320,7 @@ func vacuousFindings(repoRoot string, docs []assetDoc) []Finding {
 			// production proof is the verified contract plus operational docs;
 			// they do not need a fictitious second copy of the same gate.
 			if !applicable && rung == "production-ready" {
-				for _, gate := range config.Gates {
+				for _, gate := range declared {
 					if gate.Blocking && gate.Rung == "verified" && slices.Contains(gate.AppliesTo, doc.Asset.Kind) {
 						applicable = true
 						break

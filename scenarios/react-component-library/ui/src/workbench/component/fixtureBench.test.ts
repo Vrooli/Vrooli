@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CatalogAsset, WorkbenchStory } from "../data";
-import {
-  buildFixtureBench,
-  fixtureViewportHeight,
-  fixtureViewportWidth,
-  storyVisualKey,
-} from "./fixtureBench";
+import { buildFixtureBench, fixtureViewportHeight, fixtureViewportWidth } from "./fixtureBench";
 
 const asset = {
   id: "asset-1",
@@ -29,38 +24,60 @@ function story(overrides: Partial<WorkbenchStory> & Pick<WorkbenchStory, "id" | 
 }
 
 describe("fixture bench model", () => {
-  it("collapses frames that mount the same specimen and args, preferring the live frame", () => {
+  it("hides the frames the read model marks as duplicates of a survivor on the bench", () => {
     const anatomy = story({
       id: "default",
       name: "Default",
       role: "anatomy",
-      mode: "live",
       specimen: { module: "./story.tsx", export: "Default" },
     });
-    const pinnedDuplicate = story({
+    const duplicate = story({
       id: "empty",
       name: "Empty label",
       role: "boundary",
-      mode: "pinned",
       specimen: { module: "./story.tsx", export: "Default" },
+      duplicateOf: "default",
     });
     const distinct = story({
       id: "danger",
       name: "Danger",
       role: "boundary",
-      mode: "live",
       specimen: { module: "./story.tsx", export: "Danger" },
     });
 
-    expect(storyVisualKey(anatomy)).toBe(storyVisualKey(pinnedDuplicate));
-
-    const model = buildFixtureBench([anatomy, pinnedDuplicate, distinct]);
+    const model = buildFixtureBench([anatomy, duplicate, distinct]);
     expect(model.anatomy?.id).toBe("default");
     expect(model.hidden.map((entry) => entry.id)).toEqual(["empty"]);
     expect(model.visibleCount).toBe(2);
     expect(model.groups.flatMap((group) => group.stories).map((entry) => entry.id)).toEqual([
       "danger",
     ]);
+  });
+
+  it("follows the survivor the read model names, not declaration order", () => {
+    const boundary = story({ id: "first", name: "First", role: "boundary", duplicateOf: "base" });
+    const anatomy = story({ id: "base", name: "Base", role: "anatomy" });
+    const model = buildFixtureBench([boundary, anatomy]);
+    expect(model.anatomy?.id).toBe("base");
+    expect(model.hidden.map((entry) => entry.id)).toEqual(["first"]);
+  });
+
+  it("never recomputes duplicates: identical renders without duplicateOf both stay", () => {
+    const specimen = { module: "./story.tsx", export: "Same" };
+    const model = buildFixtureBench([
+      story({ id: "one", name: "One", role: "axis", axis: "tone", specimen }),
+      story({ id: "two", name: "Two", role: "axis", axis: "tone", specimen }),
+    ]);
+    expect(model.hidden).toEqual([]);
+    expect(model.visibleCount).toBe(2);
+  });
+
+  it("keeps a frame whose named survivor is not on the bench", () => {
+    const orphan = story({ id: "orphan", name: "Orphan", role: "boundary", duplicateOf: "gone" });
+    const selfRef = story({ id: "self", name: "Self", role: "boundary", duplicateOf: "self" });
+    const model = buildFixtureBench([orphan, selfRef]);
+    expect(model.hidden).toEqual([]);
+    expect(model.visibleCount).toBe(2);
   });
 
   it("keeps different args and direct stories distinct", () => {
@@ -79,9 +96,25 @@ describe("fixture bench model", () => {
 
   it("orders anatomy, axes, then boundaries", () => {
     const model = buildFixtureBench([
-      story({ id: "edge", name: "Edge", role: "boundary", specimen: { module: "./story.tsx", export: "Edge" } }),
-      story({ id: "axis", name: "Axis", role: "axis", axis: "surface", specimen: { module: "./story.tsx", export: "Axis" } }),
-      story({ id: "base", name: "Base", role: "anatomy", specimen: { module: "./story.tsx", export: "Base" } }),
+      story({
+        id: "edge",
+        name: "Edge",
+        role: "boundary",
+        specimen: { module: "./story.tsx", export: "Edge" },
+      }),
+      story({
+        id: "axis",
+        name: "Axis",
+        role: "axis",
+        axis: "surface",
+        specimen: { module: "./story.tsx", export: "Axis" },
+      }),
+      story({
+        id: "base",
+        name: "Base",
+        role: "anatomy",
+        specimen: { module: "./story.tsx", export: "Base" },
+      }),
     ]);
     expect(model.anatomy?.id).toBe("base");
     expect(model.groups.map((group) => group.id)).toEqual(["axis:surface", "boundaries"]);
@@ -89,7 +122,12 @@ describe("fixture bench model", () => {
 
   it("brings authored axis values into the axis row", () => {
     const model = buildFixtureBench([
-      story({ id: "default", name: "Ghost, circular", role: "anatomy", specimen: { module: "./story.tsx", export: "Default" } }),
+      story({
+        id: "default",
+        name: "Ghost, circular",
+        role: "anatomy",
+        specimen: { module: "./story.tsx", export: "Default" },
+      }),
       story({
         id: "surface-soft",
         name: "Soft standing surface",
@@ -98,8 +136,18 @@ describe("fixture bench model", () => {
         covers: { surface: ["ghost", "soft", "solid", "danger"] },
         specimen: { module: "./story.tsx", export: "SurfaceSoft" },
       }),
-      story({ id: "surface-solid", name: "Solid", role: "boundary", specimen: { module: "./story.tsx", export: "SurfaceSolid" } }),
-      story({ id: "surface-danger", name: "Danger", role: "boundary", specimen: { module: "./story.tsx", export: "SurfaceDanger" } }),
+      story({
+        id: "surface-solid",
+        name: "Solid",
+        role: "boundary",
+        specimen: { module: "./story.tsx", export: "SurfaceSolid" },
+      }),
+      story({
+        id: "surface-danger",
+        name: "Danger",
+        role: "boundary",
+        specimen: { module: "./story.tsx", export: "SurfaceDanger" },
+      }),
     ]);
     const axis = model.groups.find((group) => group.id === "axis:surface");
     expect(axis?.values).toEqual(["ghost", "soft", "solid", "danger"]);

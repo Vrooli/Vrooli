@@ -94,12 +94,6 @@ func TestPreviewStorySheetIDsIsDeduplicated(t *testing.T) {
 	require.Empty(t, previewStorySheetIDs(req))
 }
 
-func TestStorySheetPublishesTheSharedReadinessMarker(t *testing.T) {
-	require.Contains(t, storySheetJavaScript, `readiness.dataset.previewReadinessMarker`)
-	require.Contains(t, storySheetJavaScript, `readiness.dataset.previewReady`)
-	require.Contains(t, storySheetJavaScript, `setState("ready", "passed")`)
-}
-
 func TestHarnessPublishesConsumerContrastFloor(t *testing.T) {
 	html := renderHarnessHTML("component", internalpreview.Bundle{}, harnessStory{}, "", false, "", "plain-consumer", "light", "4.5")
 	require.Contains(t, html, `<meta name="consumer-contrast-floor" content="4.5" />`)
@@ -116,20 +110,39 @@ func TestHarnessInjectsAxeOnlyForTheIsolatedStoryRunner(t *testing.T) {
 	require.NotContains(t, withoutAxe, marker)
 }
 
+// The runner asks for the widths in the same visit as the natural reading, and
+// the reading is mirrored for the executor beside the natural one.
+func TestIsolatedStoryRunReadsTheRequestedWidthsInTheSameVisit(t *testing.T) {
+	require.Contains(t, harnessJavaScript, `captureMode === "isolated" ? parseReadingWidths(captureParams.get("widths")) : []`)
+	require.Contains(t, harnessJavaScript, `startWidthReadings(window, { widths: readingWidths, probeURL: widthProbeURL })`)
+	require.Contains(t, harnessJavaScript, `await widthReadings.readings(`)
+	require.Contains(t, harnessJavaScript, `if (widthChecks.length > 0) result.widthChecks = widthChecks`)
+	// The stress reading is asked for the same way and mirrored beside them.
+	require.Contains(t, harnessJavaScript, `captureMode === "isolated" && captureParams.get("stress") === "1"`)
+	require.Contains(t, harnessJavaScript, `readUnderStress({`)
+	require.Contains(t, harnessJavaScript, `if (stressCheck) result.stressCheck = stressCheck`)
+	// So is the squeezed reading (each row of the subject at half its width).
+	require.Contains(t, harnessJavaScript, `captureMode === "isolated" && captureParams.get("squeeze") === "1"`)
+	require.Contains(t, harnessJavaScript, `readUnderSqueeze({`)
+	require.Contains(t, harnessJavaScript, `if (squeezeCheck) result.squeezeCheck = squeezeCheck`)
+	// And the option-alias probe, on the story that carries the contract's aliases.
+	require.Contains(t, harnessJavaScript, `captureMode === "isolated" && captureParams.get("aliases") === "1"`)
+	require.Contains(t, harnessJavaScript, `readAliasProbes({`)
+	require.Contains(t, harnessJavaScript, `if (aliasChecks.length > 0) result.aliasChecks = aliasChecks`)
+	require.Contains(t, harnessJavaScript, `aliases: __STORY_ALIASES__`)
+	// A probe frame is this same page, opened as a plain workbench frame at the width.
+	require.Contains(t, harnessJavaScript, `for (const name of ["runner", "widths", "stress", "squeeze", "aliases", "sheet"]) url.searchParams.delete(name)`)
+	require.Contains(t, harnessJavaScript, `url.searchParams.set("viewportWidth", String(width))`)
+	require.Contains(t, harnessJavaScript, `width: Number(captureParams.get("viewportWidth"))`)
+}
+
 func TestIsolatedStoryEnvelopeStoresAxeEvidenceForPersistence(t *testing.T) {
 	require.Contains(t, harnessJavaScript, `captureMode === "isolated"`)
 	require.Contains(t, harnessJavaScript, `window.__rclRunAxeEvidence(captureRoot)`)
-	require.Contains(t, harnessJavaScript, `result.axe = axeEvidence`)
-	require.Contains(t, harnessJavaScript, `storyResultEl.textContent = JSON.stringify(result)`)
-}
-
-func TestLoadAxeCoreJavaScriptUsesTheInstalledRCLDependencyAndFailsClosed(t *testing.T) {
-	repo := t.TempDir()
-	axePath := filepath.Join(repo, "scenarios", "react-component-library", "ui", "node_modules", "axe-core", "axe.min.js")
-	require.NoError(t, os.MkdirAll(filepath.Dir(axePath), 0o755))
-	require.NoError(t, os.WriteFile(axePath, []byte("window.axe = { version: 'test' };"), 0o644))
-	require.Equal(t, "window.axe = { version: 'test' };", loadAxeCoreJavaScript(repo))
-	require.Empty(t, loadAxeCoreJavaScript(t.TempDir()))
+	require.Contains(t, harnessJavaScript, `if (axeEvidence) result.axe = axeEvidence`)
+	// The BAS mirror goes through mirrorJSON so no bare long float reaches
+	// BAS redaction; the decoder side is covered by the componenttests decode tests.
+	require.Contains(t, harnessJavaScript, `storyResultEl.textContent = mirrorJSON(result)`)
 }
 
 const testPreviewCSS = `:root { --color-primary: #2563eb; } .bg-app-primary { background: var(--color-primary); } .rounded-control { border-radius: var(--radius-control); }`
@@ -345,7 +358,7 @@ func TestRenderHarnessHTMLSupportsScopedTemporaryPropsOverrides(t *testing.T) {
 	require.Contains(t, html, `rcl-preview-props-error`)
 	require.Contains(t, html, `rcl-story-result`)
 	require.Contains(t, html, `id="rcl-story-result"`)
-	require.Contains(t, html, `const reportStoryResult = (passed, failures, skipped = [], painted = measurePaintedContent(), axeEvidence = null) =>`)
+	require.Contains(t, html, `const reportStoryResult = (passed, failures, skipped = [], axeEvidence = null, widthChecks = [], stressCheck = null, squeezeCheck = null, aliasChecks = []) =>`)
 	require.Contains(t, html, `export async function runStory(previewStory, modules, env = browserEnv)`)
 	require.Contains(t, html, `void runStory(previewStory, { document, window }`)
 	require.Contains(t, html, `const initialTarget = previewStory.interactions?.[0]?.target || previewStory.expect?.[0]`)
@@ -400,7 +413,7 @@ func TestRenderHarnessHTMLRecordsDeclarativeHandlersAndCustomHarnessEvents(t *te
 	require.Contains(t, html, `return (...args) => log(name, ...args);`)
 	require.Contains(t, html, `type: "rcl-preview-event"`)
 	require.Contains(t, html, `React.createElement(Specimen, { args: props, environment, fixtures: resolveFixtureContext(environment), log: postPreviewEvent })`)
-	require.Less(t, strings.Index(html, `const postPreviewEvent =`), strings.Index(html, `const resolveProps = createNodeFactory`))
+	require.Less(t, strings.Index(html, `const postPreviewEvent =`), strings.Index(html, `resolveStoryProps(React, Icons, postPreviewEvent`))
 }
 
 func TestStoryHarnessModuleURLKeepsBundledModulesInSeparateScopes(t *testing.T) {
@@ -427,3 +440,6 @@ func withPackageRuntimeCandidates(t *testing.T, fn func(string) []string) {
 		packageRuntimeCandidatesFor = prev
 	})
 }
+
+// The context check finds the asset's own root by its catalog id, which is not
+// the library id the preview is requested by.

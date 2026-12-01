@@ -141,6 +141,18 @@
           }
         },
         {
+          "name": "substrate",
+          "description": "Search bounded shared components, hooks, contexts and API clients in one scenario UI",
+          "positionals": [
+            {"name":"query","required":true,"description":"Question about shared UI substrate anatomy"},
+            {"name":"scenario","required":true,"description":"Scenario slug whose ui/src is inspected"}
+          ],
+          "flags": [{"name":"limit","default":"10","description":"Maximum results (1–10)"}],
+          "binding": {"kind":"connect-rpc","service":"UISubstrateService","method":"SearchUISubstrate"},
+          "governance": {"effect":"read","run_eligible":true,"permissions":["network:internal"]},
+          "architecture": {"primitive":"proto_list"}
+        },
+        {
           "name": "status",
           "description": "Report search backend availability (ollama, qdrant, indexed count)",
           "binding": {
@@ -356,6 +368,28 @@
           }
         },
         {
+          "name": "replay-bundle-set",
+          "description": "Replay retained EX9 bundle manifests through the shared VisualHealth AnalyzeArtifacts rules using the provisional UI Health adapter envelope",
+          "flags": [
+            {
+              "name": "request",
+              "required": true,
+              "description": "Path to a read-only ui-health.experience-replay-input/v1 request referencing retained ux-capture.v1 manifests"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read",
+              "network:internal"
+            ]
+          }
+        },
+        {
           "name": "compare-artifacts",
           "description": "Compare a JSON VisualHealthService.CompareArtifacts request file",
           "flags": [
@@ -437,6 +471,16 @@
       "service": "InventoryService",
       "method": "ScanScenario",
       "reason": "Scan is exposed transitively via ReindexService.Reindex (which calls the reconciler that internally runs ScanScenario per scenario). No standalone CLI surface \u2014 UI uses the Connect client directly for ad-hoc per-scenario inventory views."
+    },
+    {
+      "service": "ScenarioValidationService",
+      "method": "DescribeProvider",
+      "reason": "Programmatic readiness clients inspect provider identity and capabilities through the Connect API; this is not a separate operator CLI operation."
+    },
+    {
+      "service": "ScenarioValidationService",
+      "method": "ValidateTarget",
+      "reason": "Typed first-class repository target validation is an API surface for programmatic callers; the operator CLI exposes scenario validation rather than a separate target RPC command."
     },
     {
       "service": "VisualHealthService",

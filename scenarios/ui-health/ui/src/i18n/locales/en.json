@@ -321,7 +321,22 @@
         "summary": "{{count}} result(s) for “{{query}}”"
       },
       "shortQuery": "Type at least 2 characters to search.",
-      "title": "Search"
+      "title": "Search",
+      "substrate": {
+        "title": "Shared UI substrate anatomy",
+        "description": "Inspect source-backed components, hooks, contexts/providers and API clients in one scenario. Static imports do not prove runtime reachability.",
+        "queryLabel": "Anatomy question",
+        "queryPlaceholder": "Which hook handles keyboard dismissal?",
+        "scenarioLabel": "Scenario",
+        "scenarioPlaceholder": "Scenario slug",
+        "submit": "Search anatomy",
+        "loading": "Reading bounded UI source…",
+        "error": "Substrate search failed: {{message}}",
+        "empty": "No matching source anatomy.",
+        "attestation": "Source evidence: {{value}}",
+        "score": "Match: {{score}}",
+        "degraded": "Limited {{code}}: {{message}}"
+      }
     },
     "settings": {
       "localeHeading": "Language",

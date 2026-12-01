@@ -239,7 +239,7 @@ export default defineConfig(({ mode }): UserConfig => {
         isLibrary
           ? "../library/**/*.{test,spec}.{ts,tsx}"
           : "src/**/*.{test,spec}.{ts,tsx}",
-        ...(isLibrary ? [] : ["scripts/vite-plugin-asset-stamp.test.mjs", "scripts/sync-catalog.test.mjs"]),
+        ...(isLibrary ? [] : ["server.test.js", "scripts/vite-plugin-asset-stamp.test.mjs", "scripts/sync-catalog.test.mjs"]),
       ],
       exclude: isLibrary ? [...configDefaults.exclude, ...coldReleaseTestFolders()] : configDefaults.exclude,
     },

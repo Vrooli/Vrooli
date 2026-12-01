@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 import { Badge } from "../components/ui/Badge";
-import { Card, CardBody, CardHeader, CardTitle } from "../components/ui/Card";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
 import { EmptyState } from "../components/ui/EmptyState";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
@@ -172,7 +172,7 @@ export function DashboardPage() {
         <CardHeader>
           <CardTitle>{t(strings.pages.dashboard.apiStatus.heading)}</CardTitle>
         </CardHeader>
-        <CardBody>
+        <CardContent>
           {health.isLoading ? (
             <p
               className="flex items-center gap-2 text-sm text-app-muted-foreground"
@@ -259,7 +259,7 @@ export function DashboardPage() {
               </div>
             </div>
           ) : null}
-        </CardBody>
+        </CardContent>
       </Card>
 
       <section aria-labelledby="dashboard-activity" className="flex flex-col gap-2">

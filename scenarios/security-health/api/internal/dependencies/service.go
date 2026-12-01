@@ -80,6 +80,10 @@ type Service struct {
 	// (serialize, not skip — a triggered reindex must still run, just not
 	// overlapping). Scoped (single-scenario) reindexes do not take it.
 	reconcileMu sync.Mutex
+	// indexMu serializes full-universe index refreshes. Scoped reindexes can run
+	// concurrently with each other or a fleet reconcile, but Qdrant Sync treats
+	// each input as an authoritative full collection snapshot.
+	indexMu sync.Mutex
 
 	// readiness caches the vector-index coverage gate so Search never makes a
 	// network call on the hot path. refreshReadiness recomputes it after each
@@ -476,18 +480,24 @@ func (s *Service) EnsureIndex(ctx context.Context) error {
 // Best-effort: a down embedder/qdrant logs and leaves search on TEXT rather
 // than failing the reconcile that just succeeded against the source of truth.
 //
-// It only runs on a full-corpus reconcile (scenario==""). A scoped reindex
-// holds only one scenario's records, and Sync treats the entire collection as
-// the universe — syncing a scoped set would delete every other scenario's
-// vectors. Scoped reindexes therefore update only the SQLite corpus (the source
-// of truth); the next full reconcile folds the change into the index.
+// It syncs the full package universe after both full and scoped reindexes. The
+// vector collection is keyed by package identity across scenarios, so feeding
+// it only one scenario's records would delete vectors owned by other scenarios.
+// PackageItems is a cheap SQLite projection; Indexer.Sync skips unchanged
+// payload hashes, so a scoped refresh re-embeds only changed package vectors.
 func (s *Service) syncIndex(ctx context.Context, scenario string) {
 	if s.index == nil {
 		return
 	}
-	if scenario != "" {
-		return // scoped reindex: index refresh deferred to the next full reconcile
-	}
+	s.indexMu.Lock()
+	defer s.indexMu.Unlock()
+	// Once the SQLite source has changed, do not serve the previous snapshot
+	// while it is being refreshed. A failure keeps readiness invalidated until
+	// another successful sync calls refreshReadiness.
+	s.readyMu.Lock()
+	s.indexReady = false
+	s.readyCheckedAt = s.clock.Now()
+	s.readyMu.Unlock()
 	// Embed the deduped package universe (one vector per distinct
 	// ecosystem|name|version), not one per scenario row — a CVE belongs to a
 	// package+version, not a scenario-usage, so this cuts the embed/upsert
@@ -503,8 +513,13 @@ func (s *Service) syncIndex(ctx context.Context, scenario string) {
 	}
 	if up, del, err := s.index.Sync(ctx, items); err != nil {
 		log.Printf("[security-health] semantic index sync failed (search stays on TEXT): %v", err)
-	} else if up > 0 || del > 0 {
-		log.Printf("[security-health] semantic index synced: %d upserted, %d deleted", up, del)
+		// Search remains available via TEXT until a later successful refresh
+		// proves the index current again.
+		return
+	} else {
+		if up > 0 || del > 0 {
+			log.Printf("[security-health] semantic index synced: %d upserted, %d deleted", up, del)
+		}
 	}
 	// Recompute the coverage gate against the freshly-synced index.
 	s.refreshReadiness(ctx)

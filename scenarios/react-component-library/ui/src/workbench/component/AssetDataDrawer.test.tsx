@@ -41,7 +41,10 @@ function bundle(reports: ComponentBundle["testReports"]): ComponentBundle {
 
 beforeEach(async () => {
   await setLocale("en");
-  api.runComponentTest.mockResolvedValue({ id: "report-new", verdict: "passed", results: [] });
+  api.runComponentTest.mockResolvedValue({
+    report: { id: "report-new", verdict: "passed", results: [] },
+    reused: false,
+  });
   api.getComponentTestReport.mockResolvedValue(undefined);
 });
 
@@ -78,10 +81,169 @@ describe("AssetDataDrawer test evidence", () => {
     );
 
     expect(screen.getByText(/report-faile/)).toBeInTheDocument();
-    expect(screen.getByText(/report-faile/).nextSibling).toHaveTextContent("failed");
+    expect(screen.getByText(/report-faile/).nextSibling).toHaveTextContent("Fail");
     expect(screen.getByText(/report-passe/)).toBeInTheDocument();
     expect(screen.getByText(/^contract$/)).toBeInTheDocument();
     expect(screen.getByText(/^preview$/)).toBeInTheDocument();
+  });
+
+  const ALIAS = { prop: "tone", option: "primary", sameAs: "default" };
+  const env = { theme: "light", dir: "ltr", motion: "reduce", textScale: 1 };
+
+  /** A stored fixture row the way the backend persists it: its checks and the verdict it decided over them. */
+  const fixtureRow = (
+    subject: string,
+    checks: Record<string, string>,
+    verdict: string | null,
+    environment?: Record<string, unknown>,
+    reading = "natural",
+  ) => ({
+    stage: "fixture_checks",
+    subject,
+    verdict: verdict === "fail" ? "failed" : "passed",
+    evidence: [
+      {
+        kind: "fixture-checks",
+        json: JSON.stringify({
+          fixtureChecks: {
+            schema: "rcl-fixture-checks/v2",
+            reading,
+            subject: { width: 10, height: 10 },
+            typography: null,
+            checks: Object.entries(checks).map(([id, value]) => ({ id, verdict: value })),
+            ...(verdict ? { verdict } : {}),
+            ...(environment ? { environment } : {}),
+          },
+        }),
+      },
+    ],
+  });
+
+  it("lists each stage once with its verdict counts, however many fixtures it covers", () => {
+    const results = [
+      fixtureRow("a", { clip: "pass" }, "pass"),
+      fixtureRow("b", { clip: "pass" }, "pass"),
+      fixtureRow("c", { clip: "fail" }, "fail"),
+    ];
+    const reports = [
+      { id: "report-fixtures", verdict: "failed", createdAt: "2026-11-20T12:00:00Z", results },
+    ] as unknown as ComponentBundle["testReports"];
+
+    renderWithProviders(
+      <AssetDataDrawer
+        bundle={bundle(reports)}
+        tab="tests"
+        onTab={vi.fn()}
+        version="2.1.0"
+        onVersion={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByText(/^fixture_checks$/)).toHaveLength(1);
+    expect(screen.getByText(/^1 fail · 2 pass$/)).toBeInTheDocument();
+  });
+
+  it("never files a warning or a missing measurement under pass, and says when a report is out of date", () => {
+    const results = [
+      fixtureRow("warned", { touch: "warn", size: "pass" }, "warn"),
+      fixtureRow("partial", { size: "pass", contrast: "unmeasured" }, "unmeasured"),
+      fixtureRow("old", { size: "pass" }, null),
+      fixtureRow("clean", { size: "pass" }, "pass"),
+    ];
+    const reports = [
+      {
+        id: "report-stale",
+        verdict: "passed",
+        createdAt: "2026-11-20T12:00:00Z",
+        current: false,
+        staleReason: "REPORT_STALE_REASON_SOURCE_CHANGED",
+        results,
+      },
+    ] as unknown as ComponentBundle["testReports"];
+
+    renderWithProviders(
+      <AssetDataDrawer
+        bundle={bundle(reports)}
+        tab="tests"
+        onTab={vi.fn()}
+        version="2.1.0"
+        onVersion={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/^fixture_checks$/).parentElement).toHaveTextContent(
+      "1 warn · 2 N/M · 1 pass",
+    );
+    expect(screen.getByTestId("report-currency")).toHaveTextContent(
+      "out of date: the component changed since this run",
+    );
+  });
+
+  it("counts a fixture's width readings apart from its natural-size reading", () => {
+    const row = (subject: string, verdict: string, width?: number) =>
+      fixtureRow(
+        subject,
+        { clip: verdict === "passed" ? "pass" : "fail" },
+        verdict === "passed" ? "pass" : "fail",
+        width ? { theme: "light", dir: "ltr", motion: "reduce", textScale: 1, width } : undefined,
+        width ? "width" : "natural",
+      );
+    const results = [
+      row("a", "passed"),
+      row("a", "passed", 320),
+      row("a", "failed", 390),
+      row("b", "passed"),
+      row("b", "passed", 320),
+      row("b", "passed", 390),
+    ];
+    const reports = [
+      { id: "report-widths", verdict: "failed", createdAt: "2026-11-20T12:00:00Z", results },
+    ] as unknown as ComponentBundle["testReports"];
+
+    renderWithProviders(
+      <AssetDataDrawer
+        bundle={bundle(reports)}
+        tab="tests"
+        onTab={vi.fn()}
+        version="2.1.0"
+        onVersion={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/^fixture_checks$/).parentElement).toHaveTextContent("2 pass");
+    expect(screen.getByText(/^fixture_checks · 320px$/).parentElement).toHaveTextContent("2 pass");
+    expect(screen.getByText(/^fixture_checks · 390px$/).parentElement).toHaveTextContent(
+      "1 fail · 1 pass",
+    );
+  });
+
+  it("counts a stress, squeezed or alias reading apart from the fixture's natural reading", () => {
+    const results = [
+      fixtureRow("a", { clip: "pass" }, "pass"),
+      fixtureRow("a", { clip: "fail" }, "fail", env, "stress"),
+      fixtureRow("a", { words: "fail" }, "fail", env, "squeeze"),
+      fixtureRow("a", { alias: "fail" }, "fail", { ...env, alias: ALIAS }, "alias"),
+    ];
+    const reports = [
+      { id: "report-kinds", verdict: "failed", createdAt: "2026-11-20T12:00:00Z", results },
+    ] as unknown as ComponentBundle["testReports"];
+
+    renderWithProviders(
+      <AssetDataDrawer
+        bundle={bundle(reports)}
+        tab="tests"
+        onTab={vi.fn()}
+        version="2.1.0"
+        onVersion={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/^fixture_checks$/).parentElement).toHaveTextContent("1 pass");
+    expect(screen.getByText(/^fixture_checks · stress$/).parentElement).toHaveTextContent("1 fail");
+    expect(screen.getByText(/^fixture_checks · squeeze$/).parentElement).toHaveTextContent(
+      "1 fail",
+    );
+    expect(screen.getByText(/^fixture_checks · alias$/).parentElement).toHaveTextContent("1 fail");
   });
 
   it("runs a focused test for the selected asset version", async () => {
@@ -95,7 +257,7 @@ describe("AssetDataDrawer test evidence", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Run test" }));
+    fireEvent.click(screen.getByRole("button", { name: "Run tests" }));
 
     await waitFor(() =>
       expect(api.runComponentTest).toHaveBeenCalledWith({
@@ -119,7 +281,7 @@ describe("AssetDataDrawer test evidence", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Run test" }));
+    fireEvent.click(screen.getByRole("button", { name: "Run tests" }));
 
     expect(await screen.findByText(/test service unavailable/)).toBeInTheDocument();
   });
@@ -164,7 +326,10 @@ describe("AssetDataDrawer test evidence", () => {
       ],
     } as unknown as ComponentBundle["testReports"][number];
     api.getComponentTestReport.mockResolvedValue(report);
-    api.runComponentTest.mockResolvedValue({ id: "report-rerun", verdict: "failed", results: [] });
+    api.runComponentTest.mockResolvedValue({
+      report: { id: "report-rerun", verdict: "failed", results: [] },
+      reused: false,
+    });
     const onSelectTestReport = vi.fn();
 
     renderWithProviders(

@@ -58,6 +58,9 @@ type PhaseCapabilities struct {
 	// can be brought up without violating the self-host guard.
 	NeedsUI  bool
 	NeedsAPI bool
+	// NeedsUIWhenPresent requests UI startup for a target that exposes a UI.
+	// The phase can still evaluate targets with no UI, or self-test without one.
+	NeedsUIWhenPresent bool
 	// MutatesLifecycle reports that running the phase starts/replaces the target
 	// process as part of its own execution (beyond merely needing the surface
 	// up) — e.g. the playbooks phase may start the target on demand. Combined

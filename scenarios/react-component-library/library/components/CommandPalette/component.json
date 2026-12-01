@@ -35,9 +35,10 @@
     "1.1.8",
     "1.0.0",
     "1.1.7",
-    "1.1.9"
+    "1.1.9",
+    "1.1.10"
   ],
-  "latest": "1.1.12",
+  "latest": "1.1.14",
   "libraryId": "react-component-library:CommandPalette",
   "tags": []
 }

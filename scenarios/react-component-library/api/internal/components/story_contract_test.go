@@ -2,6 +2,7 @@ package components
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -140,13 +141,18 @@ func TestStoryCoverageGapsAcceptsMatrixCovers(t *testing.T) {
   "kind": "component",
   "args": {"fields": [{"path":"style","kind":"enum","options":["default","primary","secondary","danger","success","warning","muted","ghost"]}]},
   "environment": {"fixtures": []},
-  "stories": [{"id":"styles","name":"Style matrix","role":"axis","axis":"style","covers":{"style":["default","primary","secondary","danger","success","warning","muted","ghost"]},"args":{}}]
+  "stories": [{"id":"styles","name":"Style matrix","role":"axis","axis":"style","covers":{"style":["default","primary","secondary","danger","success","warning","muted","ghost"]},"args":{},"composition":{"specimen":{"module":"./story.tsx","export":"Styles"}}}]
 }`))
 	if len(diagnostics) != 0 {
 		t.Fatalf("unexpected diagnostics: %v", diagnostics)
 	}
-	if gaps := StoryCoverageGaps(contract); len(gaps) != 0 {
-		t.Fatalf("matrix covers left enum gaps: %v", gaps)
+	surface := PropSurface{Status: PropSurfaceResolved, Fields: []PropField{{Path: "style", Kind: StoryFieldEnum, Options: []string{"default", "primary", "secondary", "danger", "success", "warning", "muted", "ghost"}}}}
+	storyDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(storyDir, "story.tsx"), []byte("const STYLES = [\"default\", \"primary\", \"secondary\", \"danger\", \"success\", \"warning\", \"muted\", \"ghost\"];\nexport function Styles() { return STYLES.map((style) => <Button key={style} style={style} />); }\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if gaps, err := StoryCoverageGaps(contract, surface, nil, storyDir); err != nil || len(gaps) != 0 {
+		t.Fatalf("matrix covers left enum gaps: %v (err %v)", gaps, err)
 	}
 }
 
@@ -321,5 +327,32 @@ func TestResolveStoryArgsParentDefaultsAndUnsafePaths(t *testing.T) {
 	contract.Args.Fields[0].Path = "__proto__.title"
 	if _, err := ResolveStoryArgs(contract, "ready"); err == nil {
 		t.Fatal("unsafe default path accepted")
+	}
+}
+
+func TestAliasShapeIsValidatedByTheContractParser(t *testing.T) {
+	contractWith := func(aliases string) []StoryDiagnostic {
+		_, diagnostics := ParseStoryContract([]byte(`{"schemaVersion":5,"kind":"component","args":{"fields":[]},"environment":{"fixtures":[]},"aliases":` + aliases + `,"stories":[{"id":"default","name":"Default","role":"anatomy","args":{},"expect":[{"kind":"visible"}]}]}`))
+		return diagnostics
+	}
+	valid := `[{"prop":"tone","options":["destructive"],"sameAs":"danger","reason":"The component maps destructive to danger"}]`
+	if errs := StoryContractErrors(contractWith(valid)); len(errs) != 0 {
+		t.Fatalf("a well-formed alias is accepted, got %v", errs)
+	}
+	for name, test := range map[string]struct{ aliases, rule string }{
+		"chain":      {`[{"prop":"tone","options":["default"],"sameAs":"destructive","reason":"Default draws like destructive here"},{"prop":"tone","options":["destructive"],"sameAs":"danger","reason":"The component maps destructive to danger"}]`, "alias_chain"},
+		"reasonless": {`[{"prop":"tone","options":["destructive"],"sameAs":"danger","reason":"same"}]`, "alias_reason"},
+		"self":       {`[{"prop":"tone","options":["danger"],"sameAs":"danger","reason":"An option cannot alias itself here"}]`, "alias_self"},
+		"duplicate":  {`[{"prop":"tone","options":["destructive"],"sameAs":"danger","reason":"The component maps destructive to danger"},{"prop":"tone","options":["destructive"],"sameAs":"primary","reason":"Mapped twice with a different target"}]`, "alias_duplicate"},
+		"no target":  {`[{"prop":"tone","options":["destructive"],"reason":"The component maps destructive to danger"}]`, "alias_shape"},
+		"no option":  {`[{"prop":"tone","options":[],"sameAs":"danger","reason":"The component maps nothing to danger"}]`, "alias_shape"},
+	} {
+		found := false
+		for _, diagnostic := range StoryContractErrors(contractWith(test.aliases)) {
+			found = found || strings.Contains(fmt.Sprint(diagnostic), test.rule)
+		}
+		if !found {
+			t.Errorf("%s: want a %s diagnostic, got %v", name, test.rule, contractWith(test.aliases))
+		}
 	}
 }

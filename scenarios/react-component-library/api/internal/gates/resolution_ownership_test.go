@@ -115,7 +115,7 @@ func TestValidateFieldOwnership(t *testing.T) {
 		}
 	})
 	t.Run("reports owned manifest fields and description headers", func(t *testing.T) {
-		manifest(`{"catalogId":"controls.button","description":"x","displayName":"Button","tags":[]}`)
+		manifest(`{"catalogId":"controls.button","latest":"v1","description":"x","displayName":"Button","tags":[]}`)
 		putResolutionFixture(t, root, "scenarios/react-component-library/library/components/button/versions/v1/Button.tsx", "/**\n * @description Button\n */")
 		result, err := ValidateFieldOwnership(Scope{Root: root})
 		if err != nil || result.Inspected != 1 || len(result.Findings) != 4 {

@@ -12,6 +12,7 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	h := newHandlers(core)
 	bindings := map[string]func(cliapp.RunContext) error{
 		"VisualHealthService.AnalyzeArtifacts":        h.analyzeArtifacts,
+		"replay-bundle-set":                           h.replayBundleSet,
 		"VisualHealthService.CompareArtifacts":        h.compareArtifacts,
 		"VisualHealthService.ListRules":               h.rules,
 		"VisualHealthService.ListBrowserObservations": h.observations,

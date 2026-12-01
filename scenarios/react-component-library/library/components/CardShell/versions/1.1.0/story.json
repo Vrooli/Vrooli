@@ -1,0 +1,178 @@
+{
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "CardShellStory",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Scenario-owned card content"
+        },
+        {
+          "kind": "role",
+          "name": "Select card",
+          "role": "checkbox"
+        },
+        {
+          "kind": "role",
+          "name": "Card actions",
+          "role": "button"
+        },
+        {
+          "attribute": "data-selected",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.card-shell']",
+          "value": "true"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.card-shell'][role], [data-testid='data-display.card-shell'][tabindex], [data-testid='data-display.card-shell'][aria-pressed]",
+          "value": "0"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Select card",
+            "role": "checkbox"
+          }
+        }
+      ],
+      "name": "Card with selection rail and actions",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": ""
+      },
+      "composition": {
+        "specimen": {
+          "export": "CardShellStory",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-testid='data-display.card-shell']"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.card-shell'] [data-testid='card-shell-story-content']:empty",
+          "value": "1"
+        }
+      ],
+      "id": "empty",
+      "mode": "pinned",
+      "name": "Empty card",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "This card contains deliberately long content so its shell demonstrates wrapping and keeps its hierarchy readable."
+      },
+      "composition": {
+        "specimen": {
+          "export": "CardShellStory",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-testid='data-display.card-shell']"
+        },
+        {
+          "kind": "text",
+          "value": "This card contains deliberately long content so its shell demonstrates wrapping and keeps its hierarchy readable."
+        }
+      ],
+      "id": "overflow",
+      "mode": "pinned",
+      "name": "Long card content",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "PressableCardShellStory",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Pressed 1"
+        },
+        {
+          "attribute": "role",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.card-shell']",
+          "value": "button"
+        },
+        {
+          "attribute": "tabindex",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.card-shell']",
+          "value": "0"
+        }
+      ],
+      "id": "pressable",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "selector": "[data-testid='data-display.card-shell']"
+          }
+        }
+      ],
+      "name": "Pressable card",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "DisabledCardShellStory",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Limit reached"
+        },
+        {
+          "attribute": "data-disabled",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.card-shell']",
+          "value": "true"
+        },
+        {
+          "kind": "count",
+          "selector": "input[type=checkbox]:disabled",
+          "value": "1"
+        }
+      ],
+      "id": "disabled",
+      "name": "Disabled card",
+      "role": "boundary"
+    }
+  ]
+}

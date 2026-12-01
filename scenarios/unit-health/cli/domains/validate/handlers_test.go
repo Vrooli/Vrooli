@@ -26,15 +26,15 @@ func TestValidationSummaryDoesNotZeroFillMissingCounts(t *testing.T) {
 }
 
 func TestSuppressedFindingLinesKeepTotalsAndExceptionDetails(t *testing.T) {
-	lines := suppressedFindingLines([]*validationv1.ValidationFinding{{Code: "RULE", Severity: "error", SuppressionReasons: []*validationv1.SuppressionReason{{Reason: "migration", Owner: "team", Evidence: "record-1", ExpiresAt: "2027-01-01", Revisit: "release"}}}})
+	lines := suppressedFindingLinesWithRecommendations([]*validationv1.ValidationFinding{{Code: "RULE", Severity: "error", SuppressionReasons: []*validationv1.SuppressionReason{{Reason: "migration", Owner: "team", Evidence: "record-1", ExpiresAt: "2027-01-01", Revisit: "release"}}}}, nil)
 	require.Contains(t, lines[0], "Suppressed findings: 1")
 	require.Contains(t, lines[0], "not resolved")
 	require.Contains(t, lines[len(lines)-1], `reason="migration" owner="team" evidence="record-1" expires_at="2027-01-01" revisit="release"`)
-	require.Contains(t, suppressedFindingLines([]*validationv1.ValidationFinding{{Code: "old"}}), "  exception details: unknown (not supplied by historical response)")
+	require.Contains(t, suppressedFindingLinesWithRecommendations([]*validationv1.ValidationFinding{{Code: "old"}}, nil), "  exception details: unknown (not supplied by historical response)")
 }
 
 func TestFindingLinesIncludesPolicyEvidence(t *testing.T) {
-	lines := findingLines([]*validationv1.ValidationFinding{{
+	lines := findingLinesWithRecommendations([]*validationv1.ValidationFinding{{
 		Severity:      "error",
 		Code:          "UNIT_POLICY_PROJECTION_DRIFT",
 		FilePath:      "ui/vite.config.ts",
@@ -45,7 +45,7 @@ func TestFindingLinesIncludesPolicyEvidence(t *testing.T) {
 		WhyItMatters:  "Template policy cannot be trusted when native config is weaker.",
 		Remediation:   "Restore V8 coverage thresholds to the policy baseline.",
 		SourceCommand: "unit-health validate scenario demo --json",
-	}})
+	}}, nil)
 
 	require.Equal(t, []string{
 		"[error] UNIT_POLICY_PROJECTION_DRIFT ui/vite.config.ts: Native test configuration drifts from the unit policy profile.",
@@ -89,5 +89,20 @@ func TestProjectionLinesShowsPolicyNativeAndRemediation(t *testing.T) {
 		"    policy: 85",
 		"    native: 70",
 		"    remediation: Restore the lines threshold.",
+	}, lines)
+}
+
+func TestCoverageLinesRollsUpWorkspaceCoverageWithoutChangingTheObservedDenominator(t *testing.T) {
+	// A live Unit Health CLI execution reported the Network Manager workspace at
+	// 61/408 statements across 21 files (14.95%, 75% threshold). Preserve the
+	// roll-up contract: individual targets combine before percentage rounding.
+	lines := coverageLines([]*validationv1.CoverageTarget{
+		{SurfaceId: "cli", CoveredLines: 39, TotalLines: 260, Threshold: 75},
+		{SurfaceId: "cli", CoveredLines: 22, TotalLines: 148, Threshold: 75},
+	})
+
+	require.Equal(t, []string{
+		"Coverage (2 file target(s)):",
+		"  • cli: 15.0% (61/408 units), threshold 75%",
 	}, lines)
 }

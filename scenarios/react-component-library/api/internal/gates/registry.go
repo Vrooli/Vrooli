@@ -20,7 +20,15 @@ type Scope struct {
 		QueryRowContext(context.Context, string, ...any) *sql.Row
 	}
 	Revision func(string, string) (string, error)
-	Set      librarywalk.Set
+	// debt, when set, replaces the debt list the story gates would load, so
+	// PruneStoryGateDebt can read which entries every gate matched.
+	debt *storyGateDebt
+	// StoryMeasurements returns what the version's current component-test report
+	// measured of each story's natural-size reading, keyed by story id; empty when
+	// no current report measured it. The caller owns what "current" means, so this
+	// package reads no browser-runner types.
+	StoryMeasurements func(libraryID, version string) (map[string]StoryMeasurement, error)
+	Set               librarywalk.Set
 }
 
 func (s Scope) IsFullCorpus() bool { return len(s.Assets) == 0 }
@@ -36,23 +44,14 @@ const (
 	ReadsCorpus
 )
 
-var readOverrides = map[string]Reads{
-	"graph-reconciled": ReadsClosure, "dependency-rank": ReadsClosure, "kit-compatibility": ReadsCorpus,
-	"affinity-compatible": ReadsCorpus, "dist-resolution": ReadsClosure, "deprecated-import": ReadsClosure,
-	"version-liveness": ReadsClosure, "fallback-parity": ReadsClosure, "token-ramp-complete": ReadsClosure,
-	"token-fallback-literal": ReadsCorpus,
-	"types":                  ReadsAsset, "tokens": ReadsAsset, "token-vocabulary": ReadsAsset, "api": ReadsAsset,
-	"story-grammar": ReadsAsset, "conformance": ReadsCorpus, "version-shape": ReadsAsset, "examples": ReadsAsset,
-	"specifier-shape": ReadsAsset, "rtl": ReadsAsset, "reduced-motion": ReadsAsset, "performance": ReadsAsset,
-	"console-clean": ReadsAsset, "surface-discipline": ReadsAsset, "lifecycle": ReadsAsset, "i18n": ReadsAsset,
-	"restyle-contract": ReadsAsset, "manifest-identity": ReadsAsset, "manifest-metadata": ReadsAsset,
-	"style-injection": ReadsAsset, "style-ownership": ReadsAsset, "utility-class": ReadsAsset,
-	"provenance-stamp": ReadsAsset, "evidence-freshness": ReadsAsset, "composition": ReadsAsset,
-	"composition-contract":     ReadsAsset,
-	"usage-contract":           ReadsCorpus,
-	"scenario-canonical-layer": ReadsCorpus,
-	"story-coverage":           ReadsCorpus,
-	"story-args-fields":        ReadsCorpus,
+func (r Reads) String() string {
+	switch r {
+	case ReadsClosure:
+		return "closure"
+	case ReadsCorpus:
+		return "corpus"
+	}
+	return "asset"
 }
 
 // Runner is the compatibility shape used by direct calibration/unit callers.
@@ -78,80 +77,98 @@ type Definition struct {
 	Run               ContextRunner
 	Reads             Reads
 	DeterminismInputs []string
+	// Observational marks a gate whose verdict also depends on the component-test
+	// report store, not only on the files in DeterminismInputs; a cache keyed by
+	// those files would serve a stale verdict.
+	Observational bool
 }
 
 var registry = []Definition{
-	registeredDefinition("graph-reconciled", true, ValidateGraphReconciled, "catalog/assets/**", "library/**"),
-	registeredDefinition("dependency-rank", true, ValidateDependencyRank, "catalog/assets/**", "library/**"),
-	registeredDefinition("self-hosting", true, ValidateSelfHosting, "catalog/assets/**", "library/**"),
-	registeredDefinition("bas-genericity", true, ValidateBASGenericity, "catalog/assets/**", "library/**"),
-	registeredDefinition("token-vocabulary", true, ValidateTokenVocabulary, "catalog/config.json", "library/**"),
-	registeredDefinition("fallback-parity", false, ValidateFallbackParity, "catalog/config.json", "library/**"),
-	registeredDefinition("token-fallback-literal", true, ValidateTokenFallbackLiteral, "catalog/config.json", "library/**"),
-	registeredDefinition("kit-compatibility", true, ValidateKitCompatibility, "catalog/config.json", "library/**"),
-	registeredDefinition("affinity-compatible", true, ValidateAffinityNotBroaderThanCompatibility, "catalog/config.json", "library/**"),
-	registeredDefinition("token-ramp-complete", true, ValidateTokenRampComplete, "catalog/assets/**", "library/**"),
-	registeredDefinition("scenario-token-requirements", true, ValidateScenarioTokenRequirements, "catalog/config.json", "library/**", "ui/src/**"),
-	registeredDefinition("scenario-canonical-layer", true, ValidateScenarioCanonicalLayer, "library/**", "scenarios/*/ui/src/**"),
-	registeredDefinition("released-version-immutable", true, ValidateReleasedVersionImmutable, "library/released-version-hashes.json", "library/**"),
-	registeredDefinition("version-mirror-integrity", true, ValidateVersionMirrorIntegrity, "library/**"),
-	registeredDefinition("specifier-shape", true, ValidateSpecifierShape, "library/**", "catalog/config.json"),
-	registeredDefinition("version-shape", true, ValidateVersionShape, "catalog/version-shape.json", "library/**"),
-	registeredDefinition("usage-contract", true, ValidateUsageContracts, "library/**", "ui/scripts/check-catalog-usage-contracts.mjs"),
-	registeredDefinition("field-ownership", true, ValidateFieldOwnership, "catalog/assets/**", "library/**"),
-	registeredDefinition("release-provenance", true, ValidateReleaseProvenance, "library/release-provenance.json", "library/**"),
-	registeredDefinition("version-liveness", true, ValidateVersionLiveness, "library/**", "library/tests/**"),
-	registeredDefinition("dist-resolution", true, ValidateDistResolution, "package.json", "dist/**"),
-	registeredDefinition("types", false, func(scope Scope) (Result, error) {
+	registeredDefinition("graph-reconciled", ReadsClosure, ValidateGraphReconciled, "catalog/assets/**", "library/**"),
+	registeredDefinition("dependency-rank", ReadsClosure, ValidateDependencyRank, "catalog/assets/**", "library/**"),
+	registeredDefinition("self-hosting", ReadsCorpus, ValidateSelfHosting, "catalog/assets/**", "library/**"),
+	registeredDefinition("bas-genericity", ReadsCorpus, ValidateBASGenericity, "catalog/assets/**", "library/**"),
+	registeredDefinition("token-vocabulary", ReadsAsset, ValidateTokenVocabulary, "catalog/config.json", "library/**"),
+	registeredDefinition("fallback-parity", ReadsClosure, ValidateFallbackParity, "catalog/config.json", "library/**"),
+	registeredDefinition("token-fallback-literal", ReadsCorpus, ValidateTokenFallbackLiteral, "catalog/config.json", "library/**"),
+	registeredDefinition("kit-compatibility", ReadsCorpus, ValidateKitCompatibility, "catalog/config.json", "library/**"),
+	registeredDefinition("affinity-compatible", ReadsCorpus, ValidateAffinityNotBroaderThanCompatibility, "catalog/config.json", "library/**"),
+	registeredDefinition("token-ramp-complete", ReadsClosure, ValidateTokenRampComplete, "catalog/assets/**", "library/**"),
+	registeredDefinition("scenario-token-requirements", ReadsCorpus, ValidateScenarioTokenRequirements, "catalog/config.json", "library/**", "ui/src/**"),
+	registeredDefinition("scenario-canonical-layer", ReadsCorpus, ValidateScenarioCanonicalLayer, "library/**", "scenarios/*/ui/src/**"),
+	observingDefinition("released-version-immutable", ReadsCorpus, ValidateReleasedVersionImmutable, "library/released-version-hashes.json", "library/**"),
+	observingDefinition("version-mirror-integrity", ReadsCorpus, ValidateVersionMirrorIntegrity, "library/**"),
+	registeredDefinition("specifier-shape", ReadsAsset, ValidateSpecifierShape, "library/**", "catalog/config.json"),
+	registeredDefinition("version-shape", ReadsAsset, ValidateVersionShape, "catalog/version-shape.json", "library/**"),
+	registeredDefinition("usage-contract", ReadsCorpus, ValidateUsageContracts, "library/**", "ui/scripts/check-catalog-usage-contracts.mjs"),
+	registeredDefinition("field-ownership", ReadsCorpus, ValidateFieldOwnership, "catalog/assets/**", "library/**"),
+	registeredDefinition("release-provenance", ReadsCorpus, ValidateReleaseProvenance, "library/release-provenance.json", "library/**"),
+	registeredDefinition("version-liveness", ReadsClosure, ValidateVersionLiveness, "library/**", "library/tests/**"),
+	registeredDefinition("dist-resolution", ReadsClosure, ValidateDistResolution, "package.json", "dist/**"),
+	registeredDefinition("types", ReadsAsset, func(scope Scope) (Result, error) {
 		return ValidateTypes(scope)
 	}, "package.json", "pnpm-lock.yaml", "library/**"),
-	registeredDefinition("api", false, ValidateAPI, "catalog/assets/**", "library/**"),
-	registeredDefinition("unit", false, ValidateUnit, "catalog/config.json", "ui/src/**"),
-	registeredDefinition("interaction", false, ValidateInteraction, "catalog/config.json", "ui/src/**"),
-	registeredDefinition("accessibility", false, ValidateAccessibility, "catalog/config.json", "ui/src/**"),
-	registeredDefinition("responsive", false, ValidateResponsive, "catalog/config.json", "ui/src/**"),
-	registeredDefinition("visual", false, ValidateVisual, "catalog/config.json", "ui/src/**"),
-	registeredDefinition("rtl", false, ValidateRTL, "catalog/config.json", "library/**"),
-	registeredDefinition("reduced-motion", false, ValidateReducedMotion, "catalog/config.json", "library/**"),
-	registeredDefinition("performance", true, ValidatePerformance, "catalog/assets/**", "library/**"),
-	registeredDefinition("console-clean", true, ValidateConsoleClean, "catalog/config.json", "library/**"),
-	registeredDefinition("surface-discipline", false, ValidateSurfaceDiscipline, "catalog/config.json", "library/**"),
-	registeredDefinition("composition", false, ValidateComposition, "catalog/assets/**", "library/**"),
-	registeredDefinition("composition-contract", true, ValidateCompositionContract, "catalog/assets/**", "library/**"),
-	registeredDefinition("documentation", false, ValidateDocumentation, "catalog/assets/**", "library/**"),
-	registeredDefinition("examples", true, ValidateExamples, "catalog/assets/**", "library/**"),
-	registeredDefinition("fixture-adversarial", true, ValidateFixtures, "catalog/assets/**", "library/**"),
-	registeredDefinition("tokens", true, ValidateTokens, "catalog/config.json", "library/**"),
-	registeredDefinition("conformance", true, ValidateConformance, "catalog/assets/**", "library/**"),
-	registeredDefinition("lifecycle", true, ValidateLifecycle, "catalog/config.json", "library/**"),
-	registeredDefinition("i18n", false, ValidateI18n, "catalog/config.json", "library/**"),
-	registeredDefinition("selector-coverage", false, ValidateSelectorCoverage, "catalog/config.json", "library/**"),
-	registeredDefinition("restyle-contract", true, ValidateRestyleContract, "catalog/assets/**", "library/**"),
-	registeredDefinition("manifest-identity", true, ValidateManifestIdentity, "catalog/assets/**", "library/**"),
-	registeredDefinition("manifest-metadata", true, ValidateManifestMetadata, "catalog/assets/**", "library/**"),
-	registeredDefinition("declaration-coverage", true, ValidateDeclarationCoverage, "catalog/assets/**", "library/**"),
-	registeredDefinition("overlay-surface-composition", true, ValidateOverlaySurfaceComposition, "catalog/assets/**", "library/**"),
-	registeredDefinition("shared-style-ownership", true, ValidateSharedStyleOwnership, "catalog/assets/**", "library/**"),
-	registeredDefinition("style-injection", true, ValidateStyleInjection, "catalog/assets/**", "library/**"),
-	registeredDefinition("style-ownership", true, ValidateStyleOwnership, "catalog/assets/**", "library/**"),
-	registeredDefinition("stylesheet-key", false, ValidateStylesheetKey, "library/**"),
-	registeredDefinition("stylesheet-key-duplicate", true, ValidateStylesheetKeyUniqueness, "library/**"),
-	registeredDefinition("foreign-token-classes", true, ValidateForeignTokenClasses, "catalog/config.json", "library/**"),
-	registeredDefinition("utility-class", true, ValidateNoUtilityClasses, "catalog/config.json", "library/**"),
-	registeredDefinition("consumer-pin", true, ValidateConsumerPins, "catalog/assets/**", "library/**", "ui/src/**"),
-	registeredDefinition("deprecated-import", true, ValidateDeprecatedImports, "catalog/assets/**", "library/**"),
-	registeredDefinition("provenance-stamp", true, ValidateProvenanceStamp, "catalog/assets/**", "library/**"),
-	registeredDefinition("story-grammar", true, ValidateStoryGrammar, "catalog/assets/**", "library/**"),
-	registeredDefinition("story-coverage", true, ValidateStoryCoverage, "catalog/assets/**", "library/**"),
-	registeredDefinition("story-args-fields", true, ValidateStoryArgsFields, "catalog/assets/**", "library/**"),
-	registeredDefinition("story-distinctness", true, ValidateStoryDistinctness, "catalog/assets/**", "library/**"),
-	registeredDefinition("harness-manifest", true, ValidateHarnessManifest, "harnesses/manifest.json", "harnesses/**", "library/**"),
-	registeredDefinition("evidence-freshness", true, ValidateEvidenceFreshness, "catalog/assets/**", "library/**"),
+	registeredDefinition("api", ReadsAsset, ValidateAPI, "catalog/assets/**", "library/**"),
+	registeredDefinition("unit", ReadsAsset, ValidateUnit, "catalog/config.json", "ui/src/**"),
+	registeredDefinition("interaction", ReadsAsset, ValidateInteraction, "catalog/config.json", "ui/src/**"),
+	registeredDefinition("accessibility", ReadsAsset, ValidateAccessibility, "catalog/config.json", "ui/src/**"),
+	registeredDefinition("responsive", ReadsAsset, ValidateResponsive, "catalog/config.json", "ui/src/**"),
+	registeredDefinition("visual", ReadsAsset, ValidateVisual, "catalog/config.json", "ui/src/**"),
+	registeredDefinition("rtl", ReadsAsset, ValidateRTL, "catalog/config.json", "library/**"),
+	registeredDefinition("reduced-motion", ReadsAsset, ValidateReducedMotion, "catalog/config.json", "library/**"),
+	observingDefinition("performance", ReadsAsset, ValidatePerformance, "catalog/assets/**", "library/**"),
+	observingDefinition("console-clean", ReadsAsset, ValidateConsoleClean, "catalog/config.json", "library/**"),
+	registeredDefinition("surface-discipline", ReadsAsset, ValidateSurfaceDiscipline, "catalog/config.json", "library/**"),
+	registeredDefinition("composition", ReadsAsset, ValidateComposition, "catalog/assets/**", "library/**"),
+	registeredDefinition("composition-contract", ReadsAsset, ValidateCompositionContract, "catalog/assets/**", "library/**"),
+	registeredDefinition("documentation", ReadsAsset, ValidateDocumentation, "catalog/assets/**", "library/**"),
+	registeredDefinition("examples", ReadsAsset, ValidateExamples, "catalog/assets/**", "library/**"),
+	registeredDefinition("fixture-adversarial", ReadsCorpus, ValidateFixtures, "catalog/assets/**", "library/**"),
+	registeredDefinition("tokens", ReadsAsset, ValidateTokens, "catalog/config.json", "library/**"),
+	registeredDefinition("conformance", ReadsCorpus, ValidateConformance, "catalog/assets/**", "library/**"),
+	registeredDefinition("lifecycle", ReadsAsset, ValidateLifecycle, "catalog/config.json", "library/**"),
+	registeredDefinition("i18n", ReadsAsset, ValidateI18n, "catalog/config.json", "library/**"),
+	registeredDefinition("selector-coverage", ReadsAsset, ValidateSelectorCoverage, "catalog/config.json", "library/**"),
+	registeredDefinition("restyle-contract", ReadsAsset, ValidateRestyleContract, "catalog/assets/**", "library/**"),
+	registeredDefinition("manifest-identity", ReadsAsset, ValidateManifestIdentity, "catalog/assets/**", "library/**"),
+	registeredDefinition("manifest-uniqueness", ReadsAsset, ValidateManifestUniqueness, "library/**"),
+	registeredDefinition("manifest-metadata", ReadsAsset, ValidateManifestMetadata, "catalog/assets/**", "library/**"),
+	registeredDefinition("declaration-coverage", ReadsCorpus, ValidateDeclarationCoverage, "catalog/assets/**", "library/**"),
+	registeredDefinition("overlay-surface-composition", ReadsCorpus, ValidateOverlaySurfaceComposition, "catalog/assets/**", "library/**"),
+	registeredDefinition("shared-style-ownership", ReadsCorpus, ValidateSharedStyleOwnership, "catalog/assets/**", "library/**"),
+	registeredDefinition("style-injection", ReadsAsset, ValidateStyleInjection, "catalog/assets/**", "library/**"),
+	registeredDefinition("style-ownership", ReadsAsset, ValidateStyleOwnership, "catalog/assets/**", "library/**"),
+	registeredDefinition("stylesheet-key", ReadsAsset, ValidateStylesheetKey, "library/**"),
+	registeredDefinition("stylesheet-key-duplicate", ReadsCorpus, ValidateStylesheetKeyUniqueness, "library/**"),
+	registeredDefinition("foreign-token-classes", ReadsCorpus, ValidateForeignTokenClasses, "catalog/config.json", "library/**"),
+	registeredDefinition("utility-class", ReadsAsset, ValidateNoUtilityClasses, "catalog/config.json", "library/**"),
+	registeredDefinition("consumer-pin", ReadsCorpus, ValidateConsumerPins, "catalog/assets/**", "library/**", "ui/src/**"),
+	registeredDefinition("deprecated-import", ReadsClosure, ValidateDeprecatedImports, "catalog/assets/**", "library/**"),
+	registeredDefinition("provenance-stamp", ReadsAsset, ValidateProvenanceStamp, "catalog/assets/**", "library/**"),
+	observingDefinition("story-grammar", ReadsAsset, ValidateStoryGrammar, "catalog/assets/**", "library/**"),
+	observingDefinition("story-coverage", ReadsAsset, ValidateStoryCoverage, "catalog/assets/**", "library/**"),
+	registeredDefinition("story-args-fields", ReadsAsset, ValidateStoryArgsFields, "catalog/assets/**", "library/**"),
+	registeredDefinition("raw-tone-text", ReadsAsset, ValidateRawToneText, "catalog/assets/**", "library/**"),
+	observingDefinition("fixture-checks", ReadsAsset, ValidateFixtureChecks, "catalog/assets/**", "library/**"),
+	observingDefinition("story-distinctness", ReadsAsset, ValidateStoryDistinctness, "catalog/assets/**", "library/**"),
+	registeredDefinition("harness-manifest", ReadsCorpus, ValidateHarnessManifest, "harnesses/manifest.json", "harnesses/**", "library/**"),
+	observingDefinition("evidence-freshness", ReadsAsset, ValidateEvidenceFreshness, "catalog/assets/**", "library/**"),
 }
 
-func registeredDefinition(id string, corpus bool, run func(Scope) (Result, error), inputs ...string) Definition {
-	reads := declaredReads(id, corpus)
+// registeredDefinition is the one place a gate declares what it reads. The
+// catalog config deliberately carries no `reads` field: it is derived from this
+// declaration, so rescoping a gate is a single edit that cannot disagree with
+// itself.
+func registeredDefinition(id string, reads Reads, run func(Scope) (Result, error), inputs ...string) Definition {
 	return Definition{ID: id, Reads: reads, Run: legacyRunner(run), DeterminismInputs: append([]string(nil), inputs...)}
+}
+
+// observingDefinition registers a gate that reads the component-test report
+// store as well as files (see Definition.Observational).
+func observingDefinition(id string, reads Reads, run func(Scope) (Result, error), inputs ...string) Definition {
+	definition := registeredDefinition(id, reads, run, inputs...)
+	definition.Observational = true
+	return definition
 }
 
 func legacyRunner(run func(Scope) (Result, error)) ContextRunner {
@@ -159,16 +176,6 @@ func legacyRunner(run func(Scope) (Result, error)) ContextRunner {
 		scope.Context = ctx
 		return run(scope)
 	}
-}
-
-func declaredReads(id string, corpus bool) Reads {
-	if reads, ok := readOverrides[id]; ok {
-		return reads
-	}
-	if corpus {
-		return ReadsCorpus
-	}
-	return ReadsAsset
 }
 
 // Definitions returns a copy so callers cannot mutate the executable order.
@@ -232,9 +239,6 @@ func RunDefinition(definition Definition, scope Scope) (Result, error) {
 	if err != nil {
 		return result, err
 	}
-	if definition.Reads != ReadsCorpus && definition.Reads != ReadsClosure {
-		return filterToScope(result, scope.Assets), nil
-	}
 	return filterToScope(result, scope.Assets), nil
 }
 
@@ -282,12 +286,22 @@ func filterToScope(result Result, assets []string) Result {
 		}
 		return false
 	}
-	filtered := result.Findings[:0]
-	for _, finding := range result.Findings {
+	// A scoped run is judged and reported for its assets only: the advisory list
+	// of a corpus or closure gate is scoped like its verdict-affecting one.
+	result.Findings = keepFindings(result.Findings, keep)
+	result.InformationalFindings = keepFindings(result.InformationalFindings, keep)
+	return result
+}
+
+func keepFindings(findings []Finding, keep func(Finding) bool) []Finding {
+	if findings == nil {
+		return nil
+	}
+	filtered := make([]Finding, 0, len(findings))
+	for _, finding := range findings {
 		if keep(finding) {
 			filtered = append(filtered, finding)
 		}
 	}
-	result.Findings = filtered
-	return result
+	return filtered
 }

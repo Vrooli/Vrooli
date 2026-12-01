@@ -7,12 +7,22 @@
     "1.0.5",
     "1.0.6"
   ],
+  "description": "The structured data viewer with expansion, search, copy, path display, type treatment, truncation, virtualization, and safe handling of large or circular values.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "JSONViewer",
   "draft": "",
   "evictedVersions": [
     "1.0.4",
     "1.0.5",
     "1.0.6"
   ],
-  "latest": "1.0.7",
-  "libraryId": "react-component-library:JsonViewer"
+  "latest": "1.0.8",
+  "libraryId": "react-component-library:JsonViewer",
+  "tags": []
 }

@@ -1,6 +1,6 @@
 import { AlertTriangle, Loader2, Search as SearchIcon, SearchX } from "lucide-react";
 
-import { Card, CardBody } from "../../components/ui/Card";
+import { Card, CardContent } from "@vrooli/react-component-library/Card/1.3.1";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { SearchInput } from "../../components/ui/SearchInput";
 import { selectors } from "../../consts/selectors";
@@ -9,6 +9,7 @@ import { useTranslation } from "../../i18n";
 import { SURFACE_KIND_FILTERS, type SurfaceKindFilter } from "../../api/search";
 
 import { ResultCard } from "./ResultCard";
+import { SubstrateAnatomyPanel } from "./SubstrateAnatomyPanel";
 import { useSearch } from "./useSearch";
 
 const KIND_LABEL_KEY = {
@@ -57,7 +58,7 @@ export function SearchPage() {
       </header>
 
       <Card>
-        <CardBody className="flex flex-col gap-4">
+        <CardContent className="flex flex-col gap-4">
           <SearchInput
             value={query}
             onChange={setQuery}
@@ -99,7 +100,7 @@ export function SearchPage() {
               );
             })}
           </fieldset>
-        </CardBody>
+        </CardContent>
       </Card>
 
       {isLoading ? (
@@ -192,6 +193,8 @@ export function SearchPage() {
           </ol>
         </div>
       ) : null}
+
+      <SubstrateAnatomyPanel />
     </section>
   );
 }

@@ -1,7 +1,7 @@
 package gates
 
 func ValidatePerformance(scope Scope) (Result, error) {
-	result, err := loadStoryEvidence(scope, "performance")
+	result, err := loadStoryEvidence(scope, evidencePerformance)
 	if err != nil {
 		return Result{}, err
 	}

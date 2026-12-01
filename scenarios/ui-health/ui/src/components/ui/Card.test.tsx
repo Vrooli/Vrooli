@@ -10,18 +10,17 @@ import { screen } from "@testing-library/react";
 import { renderWithProviders } from "../../test-utils";
 import { describe, expect, it } from "vitest";
 
-import { Card, CardBody, CardDescription, CardFooter, CardHeader, CardTitle } from "./Card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
 
 describe("Card", () => {
-  it("renders header, title, description, body, and footer slots", () => {
+  it("renders header, title, description, and content slots", () => {
     renderWithProviders(
       <Card data-testid="c">
         <CardHeader data-testid="c-header">
           <CardTitle data-testid="c-title">title-x</CardTitle>
           <CardDescription data-testid="c-desc">desc-x</CardDescription>
         </CardHeader>
-        <CardBody data-testid="c-body">body-x</CardBody>
-        <CardFooter data-testid="c-footer">foot-x</CardFooter>
+        <CardContent data-testid="c-body">body-x</CardContent>
       </Card>,
     );
     expect(screen.getByTestId("c")).toBeInTheDocument();
@@ -31,11 +30,11 @@ describe("Card", () => {
     expect(title).toHaveTextContent("title-x");
     expect(screen.getByTestId("c-desc")).toHaveTextContent("desc-x");
     expect(screen.getByTestId("c-body")).toHaveTextContent("body-x");
-    expect(screen.getByTestId("c-footer")).toHaveTextContent("foot-x");
+    expect(screen.getByTestId("c")).toHaveAttribute("data-rcl-card");
   });
 
   it("applies token-based surface class", () => {
     renderWithProviders(<Card data-testid="c">x</Card>);
-    expect(screen.getByTestId("c").className).toMatch(/bg-app-surface/);
+    expect(screen.getByTestId("c")).toHaveAttribute("data-rcl-surface-elevation", "flat");
   });
 });

@@ -1383,6 +1383,51 @@
       ]
     },
     {
+      "id": "components_content_delete",
+      "path": "/vrooli.react_component_library.v1.componentauthoring.ComponentAuthoringService/DeleteComponentContent",
+      "method": "POST",
+      "summary": "Delete a companion file from a component's open draft",
+      "description": "Removes one companion file (for example selectors.json or a stray probe) from the component's open draft and refreshes the derived catalog and draft index. Fails when the component has no draft (released versions are immutable) and refuses the entry source file. Pass expected_sha256 to guard against deleting a file that changed.",
+      "category": "components",
+      "request": {
+        "type": "object",
+        "properties": {
+          "expected_sha256": "string (optional)",
+          "id": "string",
+          "path": "string (file name in the draft version folder)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "sha256": "string (hex digest of the content removed)",
+          "source_path": "string"
+        }
+      },
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No component with that id, or no such file in the draft"
+        },
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "No open draft, the entry source, or a path outside the draft version folder"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "expected_sha256 did not match the file's current digest"
+        },
+        {
+          "status": 500,
+          "code": "internal",
+          "description": "Filesystem failure"
+        }
+      ]
+    },
+    {
       "id": "components_versions_list",
       "path": "/vrooli.react_component_library.v1.components.ComponentsService/ListComponentVersions",
       "method": "POST",
@@ -1631,10 +1676,34 @@
       "category": "component-tests"
     },
     {
+      "id": "component_tests_queue",
+      "path": "/vrooli.react_component_library.v1.componenttests.ComponentTestsService/GetComponentTestQueue",
+      "method": "POST",
+      "summary": "Read the queue in front of the browser: what runs and what waits",
+      "description": "",
+      "category": "component-tests"
+    },
+    {
       "id": "component_tests_sweep",
       "path": "/vrooli.react_component_library.v1.componenttests.ComponentTestsService/SweepComponentTests",
       "method": "POST",
-      "summary": "Run the resumable full-corpus component-test sweep",
+      "summary": "Start (or join) the server-owned, resumable full-corpus component-test sweep",
+      "description": "",
+      "category": "component-tests"
+    },
+    {
+      "id": "component_tests_sweep_status",
+      "path": "/vrooli.react_component_library.v1.componenttests.ComponentTestsService/GetComponentTestSweep",
+      "method": "POST",
+      "summary": "Read a sweep's progress: counts, the version in flight, failures",
+      "description": "",
+      "category": "component-tests"
+    },
+    {
+      "id": "component_tests_sweep_cancel",
+      "path": "/vrooli.react_component_library.v1.componenttests.ComponentTestsService/CancelComponentTestSweep",
+      "method": "POST",
+      "summary": "Stop a running sweep after the version in flight; it stays resumable",
       "description": "",
       "category": "component-tests"
     },
@@ -2241,6 +2310,14 @@
       "path": "/vrooli.react_component_library.v1.experience.ExperienceService/ListDesignPages",
       "method": "POST",
       "summary": "Discover scenario design pages and contract gaps",
+      "description": "",
+      "category": "sketch"
+    },
+    {
+      "id": "design_adopt",
+      "path": "/vrooli.react_component_library.v1.experience.ExperienceService/AdoptExperiencePage",
+      "method": "POST",
+      "summary": "Import a composition-bearing experience page into a workspace with an immutable recovery receipt",
       "description": "",
       "category": "sketch"
     },

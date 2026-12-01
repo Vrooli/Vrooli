@@ -9,6 +9,15 @@
     "1.0.7",
     "1.0.9"
   ],
+  "description": "A bounded score summary with an explicit threshold and accessible value.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "ScoreGauge",
   "draft": "",
   "evictedVersions": [
     "1.0.8",
@@ -17,6 +26,7 @@
     "1.0.2",
     "1.0.9"
   ],
-  "latest": "1.0.10",
-  "libraryId": "react-component-library:ScoreGauge"
+  "latest": "1.0.11",
+  "libraryId": "react-component-library:ScoreGauge",
+  "tags": []
 }

@@ -15,20 +15,16 @@ package codefacts
 
 import (
 	"context"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"connectrpc.com/connect"
 
-	"github.com/vrooli/api-core/discovery"
+	sharedcodefacts "github.com/vrooli/api-core/codefacts"
 
 	factsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts"
-	factsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts/facts_v1connect"
 )
-
-const codeFactsScenarioID = "code-facts"
 
 // Facts is ui-health's normalized view of a scenario's UI surface.
 type Facts struct {
@@ -76,21 +72,6 @@ func (c *Client) Describe(ctx context.Context, scenario, scenarioDir string) Fac
 	scenario = strings.TrimSpace(scenario)
 	scenarioDir = strings.TrimSpace(scenarioDir)
 
-	res := c.Resolver
-	if res == nil {
-		res = discovery.NewResolver(discovery.ResolverConfig{})
-	}
-	httpClient := c.HTTPClient
-	if httpClient == nil {
-		httpClient = http.DefaultClient
-	}
-
-	baseURL, err := res.ResolveScenarioURLDefault(ctx, codeFactsScenarioID)
-	if err != nil || strings.TrimSpace(baseURL) == "" {
-		return filesystemFacts(scenarioDir, "Code Facts unavailable: "+resolveErr(err))
-	}
-
-	client := factsconnect.NewCodeFactsServiceClient(httpClient, strings.TrimRight(baseURL, "/"))
 	target := &factsv1.CodeTarget{
 		Kind:     factsv1.TargetKind_TARGET_KIND_SCENARIO,
 		Scenario: scenario,
@@ -99,21 +80,11 @@ func (c *Client) Describe(ctx context.Context, scenario, scenarioDir string) Fac
 		target.Kind = factsv1.TargetKind_TARGET_KIND_PATH
 		target.Path = scenarioDir
 	}
-	resp, err := client.DescribeCodeFacts(ctx, connect.NewRequest(&factsv1.DescribeCodeFactsRequest{
-		Target:  target,
-		Include: []factsv1.FactFamily{factsv1.FactFamily_FACT_FAMILY_SURFACES, factsv1.FactFamily_FACT_FAMILY_PARSE_UNITS},
-	}))
+	report, err := (sharedcodefacts.Client{Resolver: c.Resolver, HTTPClient: c.HTTPClient}).Describe(ctx, sharedcodefacts.SurfaceInventoryRequest(target, false))
 	if err != nil {
 		return filesystemFacts(scenarioDir, "Code Facts unavailable: "+err.Error())
 	}
-	return fromReport(resp.Msg, scenarioDir)
-}
-
-func resolveErr(err error) string {
-	if err == nil {
-		return "no base URL"
-	}
-	return err.Error()
+	return fromReport(report, scenarioDir)
 }
 
 // fromReport reduces a CodeFactsReport to UI facts. When the report carries no

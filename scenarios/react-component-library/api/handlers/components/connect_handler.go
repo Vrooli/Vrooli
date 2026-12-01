@@ -40,6 +40,8 @@ type Deps struct {
 	VersionLedger      *versionledger.Repository
 	Preview            previewdomain.Service
 	PresenceReconciler components.PresenceReconciler
+	// Prover component-tests a version in a browser; publishing needs it.
+	Prover components.VersionProver
 }
 
 type connectHandler struct {
@@ -120,7 +122,11 @@ func (h *connectHandler) GetComponent(ctx context.Context, req *connect.Request[
 		if h.deps.ExperienceReader == nil {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("component experience reader is not configured"))
 		}
-		snapshot, err := h.deps.ExperienceReader.Get(ctx, experience.Component{ID: got.ID, LibraryID: got.LibraryID, Slug: got.Slug, Version: got.Version})
+		version, versionErr := h.experienceVersion(ctx, got, req.Msg.GetVersion())
+		if versionErr != nil {
+			return nil, versionErr
+		}
+		snapshot, err := h.deps.ExperienceReader.Get(ctx, experience.Component{ID: got.ID, LibraryID: got.LibraryID, Slug: got.Slug, Version: version})
 		if err != nil {
 			h.deps.Logger.Printf("components.GetComponent(%q) experience: %v", req.Msg.GetId(), err)
 			return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("read component experience: %w", err))
@@ -128,6 +134,30 @@ func (h *connectHandler) GetComponent(ctx context.Context, req *connect.Request[
 		resp.Experience = experienceToProto(snapshot)
 	}
 	return connect.NewResponse(resp), nil
+}
+
+// experienceVersion resolves which version the experience snapshot describes:
+// the component's latest unless the caller names a published version or open
+// draft, which must be a real version of this component whose source is on
+// disk (an evicted version has no story contract to bind claims to). The
+// check is one indexed-row probe, not a version load.
+func (h *connectHandler) experienceVersion(ctx context.Context, got components.Component, requested string) (string, error) {
+	requested = strings.TrimSpace(requested)
+	if requested == "" {
+		return got.Version, nil
+	}
+	presence, err := h.deps.Service.VersionPresence(ctx, got.ID, requested)
+	if err != nil {
+		var missing components.ErrComponentNotFound
+		if errors.As(err, &missing) {
+			return "", connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("component %s has no version %q", got.LibraryID, requested))
+		}
+		return "", components.ToConnectError(err)
+	}
+	if presence == "evicted" {
+		return "", connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("version %q of %s is evicted: its source and story contract are not on disk, so no experience can be read for it", requested, got.LibraryID))
+	}
+	return requested, nil
 }
 
 func (h *connectHandler) GetComponentByLibraryId(ctx context.Context, req *connect.Request[componentsv1.GetComponentByLibraryIdRequest]) (*connect.Response[componentsv1.GetComponentByLibraryIdResponse], error) {
@@ -463,11 +493,7 @@ func (h *connectHandler) PersistPreviewFrame(ctx context.Context, req *connect.R
 	}
 	contract, diagnostics := components.ParseStoryContract([]byte(stories[0].ContractJSON))
 	if len(components.StoryContractErrors(diagnostics)) > 0 || contract == nil {
-		parts := make([]string, 0, len(diagnostics))
-		for _, diagnostic := range diagnostics {
-			parts = append(parts, diagnostic.Error())
-		}
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("story contract is not persistable: %s", strings.Join(parts, "; ")))
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("story contract is not persistable: %s", components.StoryContractErrorSummary(diagnostics)))
 	}
 	found := false
 	for i := range contract.Stories {

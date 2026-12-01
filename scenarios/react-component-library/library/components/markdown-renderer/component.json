@@ -18,7 +18,7 @@
     }
   ],
   "displayName": "markdown-renderer",
-  "draft": "0.5.5-draft.1",
+  "draft": "",
   "entry": "markdown-renderer.tsx",
   "evictedVersions": [
     "0.4.3",
@@ -28,9 +28,11 @@
     "0.5.0",
     "0.5.2",
     "0.5.1",
-    "0.5.3"
+    "0.5.3",
+    "0.5.4",
+    "0.5.5"
   ],
-  "latest": "0.5.4",
+  "latest": "0.5.6",
   "libraryId": "react-component-library:markdown-renderer",
   "tags": []
 }

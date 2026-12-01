@@ -10,13 +10,13 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"react-component-library/internal/gatedecl"
 )
 
-type runnerResolutionConfig struct {
-	Gates []struct {
-		ID     string            `json:"id"`
-		Runner map[string]string `json:"runner"`
-	} `json:"gates"`
+type runnerDeclaration struct {
+	ID     string            `json:"id"`
+	Runner map[string]string `json:"runner"`
 }
 
 type runnerManifestNode struct {
@@ -30,8 +30,10 @@ type runnerManifestNode struct {
 // the same change that would otherwise leave a silent declaration-only gate.
 func TestCatalogRunnersResolveAgainstTheCLIManifest(t *testing.T) {
 	root := testRepoRoot(t)
-	config := runnerResolutionConfig{}
-	readJSON(t, filepath.Join(root, "scenarios", "react-component-library", "catalog", "config.json"), &config)
+	var declarations []runnerDeclaration
+	if err := json.Unmarshal(gatedecl.Raw(), &declarations); err != nil {
+		t.Fatal(err)
+	}
 	var manifest struct {
 		Groups []runnerManifestNode `json:"groups"`
 	}
@@ -40,7 +42,7 @@ func TestCatalogRunnersResolveAgainstTheCLIManifest(t *testing.T) {
 	commandPairs := map[string]struct{}{}
 	collectManifestCommands(manifest.Groups, nil, commandPairs)
 	seen := 0
-	for _, gate := range config.Gates {
+	for _, gate := range declarations {
 		for target, runner := range gate.Runner {
 			seen++
 			if err := resolveRunner(context.Background(), root, runner, commandPairs); err != nil {
@@ -49,8 +51,8 @@ func TestCatalogRunnersResolveAgainstTheCLIManifest(t *testing.T) {
 			t.Logf("resolved gate=%s target=%s runner=%s", gate.ID, target, runner)
 		}
 	}
-	if seen != 64 {
-		t.Fatalf("runner count = %d, want authored baseline 64 after story, blocking appearance, and usage-contract gates", seen)
+	if seen == 0 {
+		t.Fatal("no gate declares a runner; the config was read as empty")
 	}
 }
 

@@ -7,6 +7,7 @@
     "1.0.0",
     "1.0.3"
   ],
+  "description": "The compact status component combining icon, text, shape, and animation policy to express certainty and urgency independently rather than as one flat variant set.",
   "designStyles": [
     {
       "affinity": "native",
@@ -14,12 +15,14 @@
       "styleId": "vrooli-default"
     }
   ],
+  "displayName": "StatusIndicator",
   "draft": "",
   "evictedVersions": [
     "1.0.2",
     "1.0.0",
     "1.0.3"
   ],
-  "latest": "1.0.5",
-  "libraryId": "react-component-library:StatusIndicator"
+  "latest": "1.0.8",
+  "libraryId": "react-component-library:StatusIndicator",
+  "tags": []
 }

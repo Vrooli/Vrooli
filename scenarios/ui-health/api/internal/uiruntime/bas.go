@@ -1,15 +1,25 @@
 package uiruntime
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	"image/png"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
+	"path"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
+
+	_ "image/gif"
+	_ "image/jpeg"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -30,11 +40,63 @@ const (
 	maxRuntimeNetworkEntries      = 200
 	maxRuntimeConsoleEntryBytes   = 4096
 	maxRuntimeNetworkPreviewBytes = 4096
+	maxRuntimeScreenshotBytes     = 16 * 1024 * 1024
+	maxRuntimeScreenshotPixels    = 40_000_000
 )
 
 // errBASUnavailable signals the BAS engine could not be reached or driven. The
 // runner maps it to a skipped (resource unavailable) finding — never a failure.
 var errBASUnavailable = errors.New("browser-automation-studio unavailable")
+
+type runtimeUnavailableStage string
+
+const (
+	runtimeUnavailableDiscovery runtimeUnavailableStage = "discovery"
+	runtimeUnavailableExecute   runtimeUnavailableStage = "execute_adhoc_workflow"
+	runtimeUnavailableNoID      runtimeUnavailableStage = "missing_execution_id"
+	runtimeUnavailableTimeline  runtimeUnavailableStage = "get_execution_timeline"
+)
+
+// runtimeUnavailableError keeps private transport errors inside the process
+// while exposing only a typed stage and safe correlation metadata to findings.
+type runtimeUnavailableError struct {
+	stage         runtimeUnavailableStage
+	attemptID     string
+	executionID   string
+	connectCode   string
+	transportKind string
+	cause         error
+}
+
+func (e *runtimeUnavailableError) Error() string { return errBASUnavailable.Error() }
+func (e *runtimeUnavailableError) Unwrap() error { return e.cause }
+func (e *runtimeUnavailableError) Is(target error) bool {
+	return target == errBASUnavailable
+}
+
+func newRuntimeUnavailable(stage runtimeUnavailableStage, attemptID, executionID string, cause error) error {
+	result := &runtimeUnavailableError{
+		stage: stage, attemptID: attemptID, executionID: safeExecutionID(executionID), cause: cause,
+	}
+	if cause != nil && stage != runtimeUnavailableDiscovery {
+		var connectErr *connect.Error
+		if errors.As(cause, &connectErr) {
+			result.connectCode = connectErr.Code().String()
+			result.transportKind = "connect_error"
+		} else {
+			result.transportKind = "transport_error"
+		}
+	}
+	return result
+}
+
+func safeExecutionID(value string) string {
+	parsed, err := uuid.Parse(strings.TrimSpace(value))
+	if err != nil || parsed == uuid.Nil {
+		return ""
+	}
+	return parsed.String()
+}
 
 // runResult is the thin reduction of a BAS ExecutionTimeline the runtime group
 // needs: the handshake assert outcome, a screenshot-present flag, and
@@ -91,9 +153,14 @@ type connectRunner struct {
 }
 
 func (c *connectRunner) Run(ctx context.Context, def map[string]any) (*runResult, error) {
-	baseURL, err := c.resolveBAS(ctx)
+	attemptID := uuid.NewString()
+	baseURL := testBASUnavailableEndpointFromContext(ctx)
+	var err error
+	if baseURL == "" {
+		baseURL, err = c.resolveBAS(ctx)
+	}
 	if err != nil || strings.TrimSpace(baseURL) == "" {
-		return nil, errBASUnavailable
+		return nil, newRuntimeUnavailable(runtimeUnavailableDiscovery, attemptID, "", err)
 	}
 	baseURL = strings.TrimRight(baseURL, "/")
 
@@ -112,17 +179,20 @@ func (c *connectRunner) Run(ctx context.Context, def map[string]any) (*runResult
 	artifactConfig := runtimeArtifactConfig()
 	resp, err := wf.ExecuteAdhocWorkflow(ctx, connect.NewRequest(&basexec.ExecuteAdhocRequest{
 		FlowDefinition: proto,
-		Metadata:       &basexec.ExecutionMetadata{Name: "ui-health-runtime", Description: "ui-health runtime/render"},
+		Metadata: &basexec.ExecutionMetadata{
+			Name:        "ui-health-runtime",
+			Description: "ui-health runtime/render correlation=" + attemptID,
+		},
 		Parameters: &basexec.ExecutionParameters{
 			ArtifactConfig: artifactConfig,
 		},
 	}))
 	if err != nil {
-		return nil, errBASUnavailable
+		return nil, newRuntimeUnavailable(runtimeUnavailableExecute, attemptID, "", err)
 	}
 	execID := resp.Msg.GetExecutionId()
 	if strings.TrimSpace(execID) == "" {
-		return nil, errBASUnavailable
+		return nil, newRuntimeUnavailable(runtimeUnavailableNoID, attemptID, "", nil)
 	}
 
 	// Poll to terminal. A workflow *failure* (e.g. the handshake assert timing
@@ -132,7 +202,7 @@ func (c *connectRunner) Run(ctx context.Context, def map[string]any) (*runResult
 
 	tlResp, err := ex.GetExecutionTimeline(ctx, connect.NewRequest(&basapi.GetExecutionTimelineRequest{ExecutionId: execID}))
 	if err != nil {
-		return nil, errBASUnavailable
+		return nil, newRuntimeUnavailable(runtimeUnavailableTimeline, attemptID, execID, err)
 	}
 	result := readTimeline(tlResp.Msg)
 	result.executionID = execID
@@ -187,59 +257,115 @@ func (c *connectRunner) downloadExecutionScreenshot(ctx context.Context, ex apic
 	if selectedURL == "" {
 		return nil, ""
 	}
-	selectedURL = absoluteAssetURL(baseURL, selectedURL)
-	data, err := c.downloadAsset(ctx, baseURL, selectedURL)
+	data, err := c.downloadAsset(ctx, baseURL, selectedURL, execID)
 	if err != nil {
-		return nil, selectedURL
+		return nil, ""
 	}
-	return data, selectedURL
+	resolvedURL, err := resolveBASScreenshotURL(baseURL, selectedURL, execID)
+	if err != nil {
+		return nil, ""
+	}
+	return data, resolvedURL
 }
 
-func absoluteAssetURL(baseURL, assetURL string) string {
-	assetURL = strings.TrimSpace(assetURL)
-	if assetURL == "" || strings.HasPrefix(assetURL, "http://") || strings.HasPrefix(assetURL, "https://") {
-		return assetURL
-	}
+func resolveBASScreenshotURL(baseURL, assetURL, executionID string) (string, error) {
 	base, err := url.Parse(strings.TrimSpace(baseURL))
-	if err != nil || base == nil || base.Scheme == "" || base.Host == "" {
-		return assetURL
+	if err != nil || base == nil || (base.Scheme != "http" && base.Scheme != "https") || base.Host == "" || base.User != nil {
+		return "", errors.New("BAS base URL is invalid")
 	}
-	ref, err := url.Parse(assetURL)
-	if err != nil {
-		return assetURL
+	ref, err := url.Parse(strings.TrimSpace(assetURL))
+	if err != nil || ref == nil || ref.User != nil || ref.Fragment != "" || ref.RawQuery != "" {
+		return "", errors.New("BAS screenshot reference is invalid")
 	}
-	return base.ResolveReference(ref).String()
+	resolved := base.ResolveReference(ref)
+	if resolved.Scheme != base.Scheme || !strings.EqualFold(resolved.Host, base.Host) || resolved.User != nil {
+		return "", errors.New("BAS screenshot reference is outside the BAS owner origin")
+	}
+	if resolved.Path == "" || path.Clean(resolved.Path) != resolved.Path || !strings.HasPrefix(resolved.Path, "/api/v1/screenshots/") {
+		return "", errors.New("BAS screenshot reference is outside the screenshot artifact route")
+	}
+	objectName := strings.TrimPrefix(resolved.Path, "/api/v1/screenshots/")
+	parts := strings.Split(objectName, "/")
+	if len(parts) < 4 || parts[0] != executionID || parts[1] != "artifacts" || parts[2] != "screenshots" {
+		return "", errors.New("BAS screenshot reference does not belong to the requested execution")
+	}
+	for _, part := range parts {
+		if part == "" || part == "." || part == ".." {
+			return "", errors.New("BAS screenshot reference contains an unsafe path")
+		}
+	}
+	return resolved.String(), nil
 }
 
-func (c *connectRunner) downloadAsset(ctx context.Context, baseURL, assetURL string) ([]byte, error) {
-	fullURL := strings.TrimSpace(assetURL)
-	if fullURL == "" {
-		return nil, errors.New("asset URL is empty")
-	}
-	if !strings.HasPrefix(fullURL, "http://") && !strings.HasPrefix(fullURL, "https://") {
-		if strings.HasPrefix(fullURL, "/") {
-			fullURL = strings.TrimRight(baseURL, "/") + fullURL
-		} else {
-			fullURL = strings.TrimRight(baseURL, "/") + "/" + fullURL
-		}
+func (c *connectRunner) downloadAsset(ctx context.Context, baseURL, assetURL, executionID string) ([]byte, error) {
+	fullURL, err := resolveBASScreenshotURL(baseURL, assetURL, executionID)
+	if err != nil {
+		return nil, err
 	}
 	httpClient := c.httpClient
 	if httpClient == nil {
 		httpClient = &http.Client{Timeout: 30 * time.Second}
 	}
+	// Screenshot references are owner-scoped. Refuse redirects so a compromised
+	// or stale BAS response cannot turn this authenticated internal fetch into an
+	// arbitrary URL request.
+	client := httpClient
+	if standard, ok := httpClient.(*http.Client); ok {
+		copy := *standard
+		copy.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		client = &copy
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fullURL, nil)
 	if err != nil {
 		return nil, err
 	}
-	resp, err := httpClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("asset download failed: status=%s url=%s", resp.Status, fullURL)
+		return nil, fmt.Errorf("BAS screenshot download failed: status=%s", resp.Status)
 	}
-	return io.ReadAll(resp.Body)
+	if resp.ContentLength > maxRuntimeScreenshotBytes {
+		return nil, fmt.Errorf("BAS screenshot exceeds the %d-byte limit", maxRuntimeScreenshotBytes)
+	}
+	contentType, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	if err != nil || (contentType != "image/png" && contentType != "image/jpeg" && contentType != "image/gif") {
+		return nil, errors.New("BAS screenshot has an unsupported media type")
+	}
+	content, err := io.ReadAll(io.LimitReader(resp.Body, maxRuntimeScreenshotBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(content) == 0 || len(content) > maxRuntimeScreenshotBytes {
+		return nil, fmt.Errorf("BAS screenshot exceeds the %d-byte limit or is empty", maxRuntimeScreenshotBytes)
+	}
+	config, format, err := image.DecodeConfig(bytes.NewReader(content))
+	if err != nil {
+		return nil, fmt.Errorf("inspect BAS screenshot: %w", err)
+	}
+	if config.Width <= 0 || config.Height <= 0 || int64(config.Width)*int64(config.Height) > maxRuntimeScreenshotPixels {
+		return nil, fmt.Errorf("BAS screenshot dimensions exceed the %d-pixel limit", maxRuntimeScreenshotPixels)
+	}
+	img, decodedFormat, err := image.Decode(bytes.NewReader(content))
+	if err != nil {
+		return nil, fmt.Errorf("decode BAS screenshot: %w", err)
+	}
+	if decodedFormat != format {
+		return nil, errors.New("BAS screenshot format changed during decoding")
+	}
+	if (format == "png" && contentType != "image/png") || (format == "jpeg" && contentType != "image/jpeg") || (format == "gif" && contentType != "image/gif") {
+		return nil, errors.New("BAS screenshot bytes do not match the declared media type")
+	}
+	if format == "png" {
+		return content, nil
+	}
+	var encoded bytes.Buffer
+	if err := png.Encode(&encoded, img); err != nil {
+		return nil, fmt.Errorf("convert BAS screenshot to PNG: %w", err)
+	}
+	return encoded.Bytes(), nil
 }
 
 func (c *connectRunner) waitTerminal(ctx context.Context, ex apiconnect.ExecutionsServiceClient, execID string) {

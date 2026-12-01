@@ -48,7 +48,7 @@ func activeLibrarySources(scope Scope) ([]string, error) {
 	}
 	root := scope.Root
 	var sources []string
-	for _, kind := range []string{"foundations", "hooks", "services", "primitives", "components"} {
+	for _, kind := range librarywalk.AssetKinds {
 		manifests, err := librarywalk.Glob(filepath.Join(root, "scenarios", "react-component-library", "library", kind, "*", "component.json"))
 		if err != nil {
 			return nil, err
@@ -58,21 +58,11 @@ func activeLibrarySources(scope Scope) ([]string, error) {
 			if err != nil {
 				return nil, err
 			}
-			var doc struct {
-				Latest string `json:"latest"`
-				Draft  string `json:"draft"`
-			}
-			if err := json.Unmarshal(data, &doc); err != nil {
+			var pointers releasePointers
+			if err := json.Unmarshal(data, &pointers); err != nil {
 				return nil, err
 			}
-			versions := []string{doc.Latest}
-			if doc.Draft != "" && doc.Draft != doc.Latest {
-				versions = append(versions, doc.Draft)
-			}
-			for _, version := range versions {
-				if version == "" {
-					continue
-				}
+			for _, version := range pointers.authoredVersions() {
 				for _, extension := range []string{"*.ts", "*.tsx"} {
 					matches, err := librarywalk.Glob(filepath.Join(filepath.Dir(manifest), "versions", version, extension))
 					if err != nil {
@@ -95,7 +85,7 @@ func activeLibrarySources(scope Scope) ([]string, error) {
 	// Keep the unit-level gate contract useful for isolated fixtures that do
 	// not need a full component manifest. Real repositories always take the
 	// manifest-backed path above.
-	for _, kind := range []string{"foundations", "hooks", "services", "primitives", "components"} {
+	for _, kind := range librarywalk.AssetKinds {
 		for _, extension := range []string{"*.ts", "*.tsx"} {
 			matches, err := librarywalk.Glob(filepath.Join(root, "scenarios", "react-component-library", "library", kind, "*", "versions", "*", extension))
 			if err != nil {
@@ -150,210 +140,114 @@ func implementationSource(root, catalogID string) (string, string, bool, error) 
 	if err != nil || len(sources) == 0 {
 		return "", "", false, err
 	}
-	for _, source := range sources {
-		if source.Version == source.Latest {
-			return source.Manifest, source.Path, true, nil
-		}
-	}
-	source := sources[len(sources)-1]
-	return source.Manifest, source.Path, true, nil
+	return sources[0].Manifest, sources[0].Path, true, nil
 }
 
 type implementationSourceEntry struct {
 	Manifest string
 	Path     string
 	Version  string
-	Latest   string
 }
 
-// implementationSources returns every released version that consumers can
-// reach through the published package exports map. Keeping this lookup next to
-// implementationSource prevents a gate from silently regressing to latest-only
-// coverage when a package publishes an older pinned entry.
-func implementationSources(root, catalogID string) ([]implementationSourceEntry, error) {
-	paths := make([]string, 0)
-	for _, kind := range []string{"foundations", "hooks", "services", "primitives", "components"} {
+// assetManifest is the part of a component manifest the source lookups read.
+type assetManifest struct {
+	Path       string
+	CatalogID  string   `json:"catalogId"`
+	LibraryID  string   `json:"libraryId"`
+	Latest     string   `json:"latest"`
+	Draft      string   `json:"draft"`
+	Deprecated []string `json:"deprecatedVersions"`
+}
+
+// findAssetManifest locates the manifest an asset id (catalog or library id)
+// names, or reports false.
+func findAssetManifest(root, assetID string) (assetManifest, bool, error) {
+	var paths []string
+	for _, kind := range librarywalk.AssetKinds {
 		matches, err := librarywalk.Glob(filepath.Join(root, "scenarios", "react-component-library", "library", kind, "*", "component.json"))
 		if err != nil {
-			return nil, err
+			return assetManifest{}, false, err
 		}
 		paths = append(paths, matches...)
 	}
 	sort.Strings(paths)
-	for _, manifest := range paths {
-		data, err := os.ReadFile(manifest)
+	for _, path := range paths {
+		data, err := os.ReadFile(path)
 		if err != nil {
-			return nil, err
+			return assetManifest{}, false, err
 		}
-		var doc struct {
-			CatalogID  string   `json:"catalogId"`
-			LibraryID  string   `json:"libraryId"`
-			Latest     string   `json:"latest"`
-			Deprecated []string `json:"deprecatedVersions"`
+		manifest := assetManifest{Path: path}
+		if err := json.Unmarshal(data, &manifest); err != nil {
+			return assetManifest{}, false, err
 		}
-		if err := json.Unmarshal(data, &doc); err != nil {
-			return nil, err
+		if manifest.CatalogID == assetID || manifest.LibraryID == assetID {
+			return manifest, true, nil
 		}
-		if doc.CatalogID != catalogID && doc.LibraryID != catalogID {
-			continue
-		}
-		return exportedImplementationSources(root, manifest, doc.Latest, doc.Deprecated), nil
 	}
-	return nil, nil
+	return assetManifest{}, false, nil
 }
 
-// implementationSourcesForScope preserves the package-export projection for
-// corpus checks, but an edit check must inspect the explicit version under
-// test even when that version is the new draft and is not exported yet.
-func implementationSourcesForScope(root, catalogID, version string) ([]implementationSourceEntry, error) {
+// implementationSources returns the one version of an asset the gates built on
+// this lookup judge: its latest release, the version consumers get today (an
+// asset that has never been released has only its draft). An earlier release is
+// immutable history a finding cannot be fixed in, and the open draft of a released
+// asset is reached by pinning it (implementationSourcesForScope), as an edit
+// check does. Whether the package exports map has caught up with a release is the
+// business of the gates that read the map, not a reason to measure some other
+// version in the release's place.
+func implementationSources(root, assetID string) ([]implementationSourceEntry, error) {
+	manifest, found, err := findAssetManifest(root, assetID)
+	if err != nil || !found {
+		return nil, err
+	}
+	version := strings.TrimSpace(manifest.Latest)
+	if version == "" {
+		version = strings.TrimSpace(manifest.Draft)
+	}
+	if version == "" || containsString(manifest.Deprecated, version) {
+		return nil, nil
+	}
+	return implementationEntry(manifest, version), nil
+}
+
+// implementationSourcesForScope is implementationSources for an explicit
+// version: an edit check inspects the version under test even when it is the
+// new draft, which is not the latest release yet.
+func implementationSourcesForScope(root, assetID, version string) ([]implementationSourceEntry, error) {
 	version = strings.TrimSpace(version)
 	if version == "" {
-		return implementationSources(root, catalogID)
+		return implementationSources(root, assetID)
 	}
-	for _, kind := range []string{"foundations", "hooks", "services", "primitives", "components"} {
-		manifests, err := librarywalk.Glob(filepath.Join(root, "scenarios", "react-component-library", "library", kind, "*", "component.json"))
-		if err != nil {
-			return nil, err
-		}
-		for _, manifest := range manifests {
-			data, err := os.ReadFile(manifest)
-			if err != nil {
-				return nil, err
-			}
-			var doc struct {
-				CatalogID string `json:"catalogId"`
-				LibraryID string `json:"libraryId"`
-				Latest    string `json:"latest"`
-			}
-			if err := json.Unmarshal(data, &doc); err != nil {
-				return nil, err
-			}
-			if doc.CatalogID != catalogID && doc.LibraryID != catalogID {
-				continue
-			}
-			versionDir := filepath.Join(filepath.Dir(manifest), "versions", version)
-			if _, err := os.Stat(versionDir); err != nil {
-				return nil, nil
-			}
-			name := filepath.Base(filepath.Dir(manifest))
-			source := filepath.Join(versionDir, name+".tsx")
-			if _, err := os.Stat(source); err != nil {
-				source = filepath.Join(versionDir, name+".ts")
-				if _, err := os.Stat(source); err != nil {
-					matches := versionSources(versionDir)
-					if len(matches) == 0 {
-						return nil, nil
-					}
-					source = matches[0]
-				}
-			}
-			return []implementationSourceEntry{{Manifest: manifest, Path: source, Version: version, Latest: doc.Latest}}, nil
-		}
+	manifest, found, err := findAssetManifest(root, assetID)
+	if err != nil || !found {
+		return nil, err
 	}
-	return nil, nil
+	return implementationEntry(manifest, version), nil
 }
 
-func exportedImplementationSources(root, manifest, latest string, deprecated []string) []implementationSourceEntry {
-	rootDir := filepath.Dir(manifest)
-	name := filepath.Base(rootDir)
-	exported := exportedVersions(root, name)
-	var versions []string
-	entries, _ := os.ReadDir(filepath.Join(rootDir, "versions"))
-	for _, entry := range entries {
-		if !entry.IsDir() || containsString(deprecated, entry.Name()) {
-			continue
-		}
-		if len(exported) > 0 && !exported[entry.Name()] {
-			continue
-		}
-		versions = append(versions, entry.Name())
+// implementationEntry names the public implementation file of one version, or
+// nothing when the version has no directory or no source.
+func implementationEntry(manifest assetManifest, version string) []implementationSourceEntry {
+	assetDir := filepath.Dir(manifest.Path)
+	versionDir := filepath.Join(assetDir, "versions", version)
+	if info, err := os.Stat(versionDir); err != nil || !info.IsDir() {
+		return nil
 	}
-	sort.Slice(versions, func(i, j int) bool { return semverLikeLess(versions[i], versions[j]) })
-	result := make([]implementationSourceEntry, 0, len(versions))
-	for _, version := range versions {
-		versionDir := filepath.Join(rootDir, "versions", version)
-		source := filepath.Join(versionDir, name+".tsx")
+	name := filepath.Base(assetDir)
+	source := filepath.Join(versionDir, name+".tsx")
+	if _, err := os.Stat(source); err != nil {
+		// Hooks and services commonly use a .ts entrypoint while their
+		// story.tsx is also present. Prefer the named implementation before
+		// falling back to any version source; gates must inspect the public
+		// implementation, not the preview specimen.
+		source = filepath.Join(versionDir, name+".ts")
 		if _, err := os.Stat(source); err != nil {
-			// Hooks and services commonly use a .ts entrypoint while their
-			// story.tsx is also present. Prefer the named implementation before
-			// falling back to any version source; gates must inspect the public
-			// implementation, not the preview specimen.
-			source = filepath.Join(versionDir, name+".ts")
-			if _, err := os.Stat(source); err != nil {
-				matches := versionSources(versionDir)
-				if len(matches) == 0 {
-					continue
-				}
-				source = matches[0]
+			matches := versionSources(versionDir)
+			if len(matches) == 0 {
+				return nil
 			}
-		}
-		result = append(result, implementationSourceEntry{Manifest: manifest, Path: source, Version: version, Latest: latest})
-	}
-	return result
-}
-
-func exportedVersions(root, name string) map[string]bool {
-	path := filepath.Join(root, "packages", "react-component-library", "dist", "exports", "resolution.json")
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return exportedVersionsFromPackage(root, name)
-	}
-	var resolutions map[string]struct {
-		Source string `json:"source"`
-	}
-	if json.Unmarshal(data, &resolutions) != nil {
-		return nil
-	}
-	result := map[string]bool{}
-	prefix := "./" + name + "/"
-	for key, resolution := range resolutions {
-		if strings.HasPrefix(key, prefix) {
-			version := strings.TrimPrefix(key, prefix)
-			if isConcreteVersion(version) && resolution.Source != "" {
-				result[version] = true
-			}
+			source = matches[0]
 		}
 	}
-	return result
-}
-
-func exportedVersionsFromPackage(root, name string) map[string]bool {
-	path := filepath.Join(root, "packages", "react-component-library", "package.json")
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	var doc struct {
-		Exports map[string]json.RawMessage `json:"exports"`
-	}
-	if json.Unmarshal(data, &doc) != nil {
-		return nil
-	}
-	result := map[string]bool{}
-	prefix := "./" + name + "/"
-	for key := range doc.Exports {
-		version := strings.TrimPrefix(key, prefix)
-		if strings.HasPrefix(key, prefix) && isConcreteVersion(version) {
-			result[version] = true
-		}
-	}
-	return result
-}
-
-func isConcreteVersion(value string) bool {
-	parts := strings.Split(value, ".")
-	if len(parts) != 3 {
-		return false
-	}
-	for _, part := range parts {
-		if part == "" {
-			return false
-		}
-		for _, character := range part {
-			if character < '0' || character > '9' {
-				return false
-			}
-		}
-	}
-	return true
+	return []implementationSourceEntry{{Manifest: manifest.Path, Path: source, Version: version}}
 }

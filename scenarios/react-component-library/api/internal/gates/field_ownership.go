@@ -21,7 +21,7 @@ func ValidateFieldOwnership(scope Scope) (Result, error) {
 		selected[id] = true
 	}
 	var paths []string
-	for _, kind := range []string{"foundations", "hooks", "services", "primitives", "components"} {
+	for _, kind := range librarywalk.AssetKinds {
 		matches, err := librarywalk.Glob(filepath.Join(root, "scenarios", "react-component-library", "library", kind, "*", "component.json"))
 		if err != nil {
 			return Result{}, err
@@ -62,6 +62,8 @@ func ValidateFieldOwnership(scope Scope) (Result, error) {
 				result.Findings = append(result.Findings, Finding{Code: "catalog.field_ownership", AssetID: assetID, File: repoRel(root, manifest), Message: fmt.Sprintf("manifest carries catalog-owned field %q", field), Remediation: fmt.Sprintf("Remove %q from component.json and derive it from the catalog declaration.", field), DocsRef: "docs/concepts/ASSET-DERIVATION.md"})
 			}
 		}
+		var pointers releasePointers
+		_ = json.Unmarshal(data, &pointers)
 		versionRoot := filepath.Join(filepath.Dir(manifest), "versions")
 		if _, statErr := os.Stat(versionRoot); os.IsNotExist(statErr) {
 			continue
@@ -69,6 +71,9 @@ func ValidateFieldOwnership(scope Scope) (Result, error) {
 		_ = librarywalk.WalkContext(scope.Context, versionRoot, func(path string, entry os.DirEntry, walkErr error) error {
 			if walkErr != nil || entry.IsDir() || (!strings.HasSuffix(path, ".ts") && !strings.HasSuffix(path, ".tsx")) {
 				return walkErr
+			}
+			if !containsString(pointers.authoredVersions(), versionDirName(versionRoot, path)) {
+				return nil
 			}
 			body, readErr := os.ReadFile(path)
 			if readErr != nil {

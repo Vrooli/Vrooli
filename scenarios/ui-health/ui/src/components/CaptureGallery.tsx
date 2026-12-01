@@ -5,7 +5,7 @@ import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { Badge } from "./ui/Badge";
-import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "./ui/Card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
 import { EmptyState } from "./ui/EmptyState";
 import { Select } from "./ui/Select";
 import { StatusPill } from "./ui/StatusPill";
@@ -165,7 +165,7 @@ function CaptureCard({ capture }: { capture: CaptureRecord }) {
           icon={status === "ok" ? CheckCircle2 : AlertTriangle}
         />
       </CardHeader>
-      <CardBody>
+      <CardContent>
         <div className="grid gap-4 lg:grid-cols-[minmax(15rem,22rem)_1fr]">
           <DeviceFrame capture={capture} />
           <div className="flex flex-col gap-4">
@@ -173,7 +173,7 @@ function CaptureCard({ capture }: { capture: CaptureRecord }) {
             <ViolationList violations={capture.violations} />
           </div>
         </div>
-      </CardBody>
+      </CardContent>
     </Card>
   );
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"sort"
 	"strings"
 	"sync"
@@ -11,16 +12,22 @@ import (
 	"connectrpc.com/connect"
 	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/shared"
+	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	"ui-health/internal/services/manifestvalidation"
 )
 
 // ux.visual-critique is the AI Gateway role for screenshot UX findings.
 // locate.visual has a distinct coordinate-grounding contract and normalizes
 // output to bounds, so it cannot serve this findings schema.
-const visionCriticRole = "ux.visual-critique"
+const (
+	visionCriticRole          = "ux.visual-critique"
+	visionCriticPromptVersion = "ui-health.ux-critic.v1"
+	visionMinimumConfidence   = 0.65
+	visionPrivacyProvenance   = "ui_health.served_scenario_screenshot_for_local_ux_review"
+)
 
 type visionJudge interface {
-	Check(context.Context, []byte, int, int, string, string) []manifestvalidation.Finding
+	Check(context.Context, []byte, int, int, string, string, string) []manifestvalidation.Finding
 }
 
 type visionRunClient interface {
@@ -79,17 +86,18 @@ func newGatewayVisionJudge(client func(context.Context) (visionRunClient, error)
 }
 
 type visionFinding struct {
-	Category    string  `json:"category"`
-	Description string  `json:"description"`
-	Confidence  float64 `json:"confidence"`
-	Severity    string  `json:"severity"`
+	Category       string  `json:"category"`
+	Description    string  `json:"description"`
+	Recommendation string  `json:"recommendation"`
+	Confidence     float64 `json:"confidence"`
+	Severity       string  `json:"severity"`
 }
 
 type visionJudgment struct {
 	Findings []visionFinding `json:"findings"`
 }
 
-func (j *gatewayVisionJudge) Check(ctx context.Context, screenshot []byte, width, height int, pageURL, screenshotRef string) []manifestvalidation.Finding {
+func (j *gatewayVisionJudge) Check(ctx context.Context, screenshot []byte, width, height int, pageURL, viewportID, screenshotRef string) []manifestvalidation.Finding {
 	if len(screenshot) == 0 {
 		return nil
 	}
@@ -101,12 +109,13 @@ func (j *gatewayVisionJudge) Check(ctx context.Context, screenshot []byte, width
 		return []manifestvalidation.Finding{visionUnavailableFinding(pageURL, visionRunFailureReason(ctx, "ai-gateway is unavailable"))}
 	}
 	request := connect.NewRequest(&inferencev1.RunRequest{
-		Role:            visionCriticRole,
-		Profile:         sharedv1.Profile_PROFILE_LOCAL_ONLY,
-		PrivacyClass:    sharedv1.PrivacyClass_PRIVACY_CLASS_INTERNAL,
-		Instruction:     "Inspect this screenshot of a locally served Vrooli scenario page at the supplied viewport. Report only visible UX defects that can be identified from this image. Choose each category from: navigation_crowding, touch_target, typography_hierarchy, spacing_layout, safe_area_chrome, color_contrast, visual_polish, functionality_regression, design_system. Look for crowded or inconsistent navigation, overly small touch targets, unsafe edge spacing, poor text hierarchy, excessive or inconsistent typography, low contrast, awkward spacing, visual imbalance, and controls that appear unclear. Do not infer hidden behavior, personal data, or defects that cannot be seen. Return an empty findings list when the page looks sound. Confidence must be 0..1.",
-		SchemaJson:      `{"type":"object","required":["findings"],"properties":{"findings":{"type":"array","items":{"type":"object","required":["category","description","confidence","severity"],"properties":{"category":{"type":"string"},"description":{"type":"string"},"confidence":{"type":"number"},"severity":{"type":"string"}}}}}}`,
-		MaxOutputTokens: 700,
+		Role:              visionCriticRole,
+		Profile:           sharedv1.Profile_PROFILE_LOCAL_ONLY,
+		PrivacyClass:      sharedv1.PrivacyClass_PRIVACY_CLASS_CONFIDENTIAL,
+		PrivacyProvenance: visionPrivacyProvenance,
+		Instruction:       "Inspect this screenshot of a locally served Vrooli scenario page at the supplied viewport. Report only visible UX defects that can be identified from this image. Choose each category from: navigation_crowding, touch_target, typography_hierarchy, spacing_layout, safe_area_chrome, color_contrast, visual_polish, functionality_regression, design_system. Look for crowded or inconsistent navigation, overly small touch targets, unsafe edge spacing, poor text hierarchy, excessive or inconsistent typography, low contrast, awkward spacing, visual imbalance, and controls that appear unclear. Do not infer hidden behavior, personal data, or defects that cannot be seen. Return an empty findings list when the page looks sound. For each finding give one concise, directly useful next action grounded in the visible issue; do not invent hidden behavior. Confidence must be 0..1. This prompt is " + visionCriticPromptVersion + ".",
+		SchemaJson:        `{"type":"object","required":["findings"],"properties":{"findings":{"type":"array","items":{"type":"object","required":["category","description","recommendation","confidence","severity"],"properties":{"category":{"type":"string"},"description":{"type":"string"},"recommendation":{"type":"string"},"confidence":{"type":"number"},"severity":{"type":"string"}}}}}}`,
+		MaxOutputTokens:   700,
 		Attachments: []*sharedv1.Attachment{{
 			Modality:  sharedv1.Modality_MODALITY_IMAGE,
 			MediaType: "image/png",
@@ -147,7 +156,7 @@ func (j *gatewayVisionJudge) Check(ctx context.Context, screenshot []byte, width
 		category := strings.TrimSpace(finding.Category)
 		description := strings.TrimSpace(finding.Description)
 		codeCategory := normalizeUXCategory(category)
-		if category == "" || codeCategory == "" || description == "" || finding.Confidence < 0.65 || finding.Confidence > 1 {
+		if category == "" || codeCategory == "" || description == "" || finding.Confidence < visionMinimumConfidence || finding.Confidence > 1 {
 			continue
 		}
 		// The critic has no measured false-positive/false-negative rate yet.
@@ -156,15 +165,29 @@ func (j *gatewayVisionJudge) Check(ctx context.Context, screenshot []byte, width
 		location := pageURL
 		pageContext := ""
 		if strings.TrimSpace(screenshotRef) != "" {
-			location = strings.TrimSpace(screenshotRef)
-			pageContext = " on served page " + pageURL
+			location = safeScreenshotRef(screenshotRef)
+			pageContext = " on served page " + safePageRoute(pageURL)
 		}
+		nextAction := strings.TrimSpace(finding.Recommendation)
+		if nextAction == "" || len(nextAction) > 400 {
+			nextAction = "Review the linked screenshot and correct the visible issue if confirmed."
+		}
+		shotRef := safeScreenshotRef(screenshotRef)
 		ranked = append(ranked, rankedFinding{finding: manifestvalidation.Finding{
 			Severity:   severity,
 			Code:       "vision_ux_" + codeCategory,
 			Location:   location,
 			Message:    fmt.Sprintf("Vision UX critic (confidence %.2f): %s%s", finding.Confidence, description, pageContext),
-			Suggestion: "Review the linked served screenshot and correct the visible issue if confirmed.",
+			Suggestion: nextAction,
+			Evidence: []*commonv1.AssessmentEvidence{{
+				Kind: "ui_health_result.v1", Summary: "Screenshot-backed UI Health vision finding", Locator: shotRef,
+				Payload: mustJSON(map[string]any{
+					"rank": len(ranked) + 1, "confidence": finding.Confidence, "route": safePageRoute(pageURL), "viewport": fmt.Sprintf("%s (%dx%d)", viewportID, width, height),
+					"identity": "vision_ux_" + codeCategory, "nextAction": nextAction, "screenshotRef": shotRef,
+					"criticRole": visionCriticRole, "criticProfile": "local-only", "promptVersion": visionCriticPromptVersion,
+					"minimumConfidence": visionMinimumConfidence, "provider": response.Msg.GetProvider(), "model": response.Msg.GetModel(),
+				}),
+			}},
 		}, confidence: finding.Confidence})
 	}
 	sort.SliceStable(ranked, func(i, j int) bool {
@@ -177,7 +200,68 @@ func (j *gatewayVisionJudge) Check(ctx context.Context, screenshot []byte, width
 	for _, item := range ranked {
 		out = append(out, item.finding)
 	}
+	// Rank only after confidence sorting. The runtime phase later replaces these
+	// page-local ranks with one run-wide ordering across routes and viewports.
+	for index := range out {
+		for _, evidence := range out[index].Evidence {
+			if evidence == nil || evidence.Kind != "ui_health_result.v1" || len(evidence.Payload) == 0 {
+				continue
+			}
+			var payload map[string]any
+			if err := json.Unmarshal(evidence.Payload, &payload); err != nil || payload == nil {
+				continue
+			}
+			payload["rank"] = index + 1
+			if encoded, err := json.Marshal(payload); err == nil {
+				evidence.Payload = encoded
+			}
+		}
+	}
 	return out
+}
+
+func safePageRoute(raw string) string {
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || parsed == nil {
+		return "/"
+	}
+	path := parsed.EscapedPath()
+	if path == "" {
+		return "/"
+	}
+	return path
+}
+
+func safeScreenshotRef(raw string) string {
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || parsed == nil {
+		return ""
+	}
+	if parsed.Scheme == "" {
+		parsed.RawQuery = ""
+		parsed.Fragment = ""
+		return parsed.String()
+	}
+	if parsed.Scheme != "http" && parsed.Scheme != "https" {
+		return ""
+	}
+	host := strings.ToLower(parsed.Hostname())
+	if host != "localhost" && host != "127.0.0.1" && host != "::1" {
+		parsed.Scheme = ""
+		parsed.Host = ""
+	}
+	parsed.User = nil
+	parsed.RawQuery = ""
+	parsed.Fragment = ""
+	return parsed.String()
+}
+
+func mustJSON(value any) []byte {
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return nil
+	}
+	return encoded
 }
 
 func visionRunFailureReason(ctx context.Context, reason string) string {
@@ -230,7 +314,9 @@ func normalizeUXCategory(value string) string {
 		return "functionality_regression"
 	case strings.Contains(value, "design system"), strings.Contains(value, "component library"), strings.Contains(value, "rcl"):
 		return "design_system"
-	default:
+	case strings.Contains(value, "visual"), strings.Contains(value, "appearance"), strings.Contains(value, "polish"), strings.Contains(value, "style"):
 		return "visual_polish"
+	default:
+		return ""
 	}
 }

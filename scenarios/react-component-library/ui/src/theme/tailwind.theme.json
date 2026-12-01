@@ -1,5 +1,5 @@
 {
-  "_generated": "node ui/scripts/design-token-generate.mjs from library/foundations/BaseStyles/versions/1.3.0/BaseStyles.ts",
+  "_generated": "node ui/scripts/design-token-generate.mjs from @vrooli/react-component-library/BaseStyles/1",
   "colors": {
     "app-background": "var(--color-background)",
     "app-shell": "var(--color-shell)",

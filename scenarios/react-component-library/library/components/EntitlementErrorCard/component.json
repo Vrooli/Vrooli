@@ -10,9 +10,9 @@
   "description": "An explicit recovery-oriented entitlement error surface.",
   "designStyles": [
     {
-      "styleId": "vrooli-default",
       "affinity": "native",
-      "reason": "token-native operational-console baseline"
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
     }
   ],
   "displayName": "EntitlementErrorCard",
@@ -20,9 +20,10 @@
   "evictedVersions": [
     "1.0.2",
     "1.0.3",
-    "1.0.4"
+    "1.0.4",
+    "1.0.6"
   ],
-  "latest": "1.0.7",
+  "latest": "1.0.9",
   "libraryId": "react-component-library:EntitlementErrorCard",
   "tags": []
 }

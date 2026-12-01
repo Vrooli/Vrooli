@@ -518,8 +518,11 @@ type IngestComponentInput struct {
 	// the diff — the losses are still named and persisted as an acknowledged
 	// parity report on the created version.
 	AcceptBehaviorLoss bool
-	// ExperienceContractPath is the scenario-relative source contract promoted
-	// with the component. Empty derives experience/components/<slug>.json.
+	// ExperienceContractPath is a scenario-relative source contract to carry
+	// into the new version. Optional, and only an isolated library root can
+	// carry one: in the real library the scenario-level declaration at
+	// experience/components/<kebab-slug>.json is the only claims authority and
+	// naming a path here is rejected.
 	ExperienceContractPath string
 }
 
@@ -600,6 +603,19 @@ type AuthoringVersionResult struct {
 	Version       ComponentVersion
 	SourcePath    string
 	ArtifactPaths []string
+	// AlreadyPublished marks a publish request that found its release already
+	// published (a retry after success) and changed nothing.
+	AlreadyPublished bool
+}
+
+// ReleaseProvenance is the ledger record of one published release: the draft it
+// was published from and when.
+type ReleaseProvenance struct {
+	LibraryID    string
+	Version      string
+	DraftVersion string
+	PublishedAt  time.Time
+	Backfilled   bool
 }
 
 type ErrVersionCheckFailed struct {

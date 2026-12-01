@@ -6,7 +6,7 @@
     "id": "undoable-destructive-action",
     "title": "UndoableDestructiveAction",
     "purpose": "Make destructive work forgiving through immediate completion and a visible recovery path.",
-    "storyRef": "../../library/components/UndoableDestructiveAction/versions/1.0.8/story.json"
+    "storyRef": "../../library/components/UndoableDestructiveAction/versions/1.0.12/story.json"
   },
   "states": [
     {
@@ -16,17 +16,17 @@
     },
     {
       "id": "submitting",
-      "example": "default",
+      "example": "submitting",
       "description": "The request is in flight without duplicate submission."
     },
     {
       "id": "success",
-      "example": "default",
+      "example": "success",
       "description": "Removal completed with clear closure."
     },
     {
       "id": "request-error",
-      "example": "default",
+      "example": "request-error",
       "description": "Failure includes a useful retry path."
     }
   ],

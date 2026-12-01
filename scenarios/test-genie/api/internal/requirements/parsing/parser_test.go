@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"test-genie/internal/requirements/discovery"
@@ -623,398 +624,209 @@ func TestDeduplicateValidations_EdgeCases(t *testing.T) {
 	}
 }
 
-// --- ModuleIndex tests ---
+// --- ModuleIndex contract tests ---
 
-func TestModuleIndex_GetRequirement_NilIndex(t *testing.T) {
-	var idx *ModuleIndex
-	if idx.GetRequirement("REQ-001") != nil {
-		t.Error("nil index should return nil")
-	}
-}
-
-func TestModuleIndex_GetModule_NilIndex(t *testing.T) {
-	var idx *ModuleIndex
-	if idx.GetModule("/path") != nil {
-		t.Error("nil index should return nil")
-	}
-}
-
-func TestModuleIndex_GetParent(t *testing.T) {
-	idx := NewModuleIndex()
+func newIndexedRequirementTree(t *testing.T) (*ModuleIndex, *types.RequirementModule) {
+	t.Helper()
 	module := &types.RequirementModule{
-		FilePath: "/test.json",
+		FilePath:   "/requirements/core.json",
+		ModuleName: "core",
 		Requirements: []types.Requirement{
-			{ID: "PARENT", Children: []string{"CHILD"}},
-			{ID: "CHILD"},
+			{ID: "ROOT", Status: types.StatusPending, Criticality: types.CriticalityP0, Children: []string{"CHILD", "SIBLING"}},
+			{ID: "CHILD", Status: types.StatusInProgress, Criticality: types.CriticalityP1, Children: []string{"GRANDCHILD"}, DependsOn: []string{"DEP"}, Blocks: []string{"BLOCKED"}, Validations: []types.Validation{{Type: types.ValTypeTest, Ref: "tests/enrichment.test.go"}}},
+			{ID: "GRANDCHILD", Status: types.StatusComplete, Criticality: types.CriticalityP2},
+			{ID: "SIBLING", Status: types.StatusComplete, Criticality: types.CriticalityP1},
+			{ID: "DEP", Status: types.StatusComplete, Criticality: types.CriticalityP0},
+			{ID: "BLOCKED", Status: types.StatusNotImplemented, Criticality: types.CriticalityP2},
 		},
 	}
-	if err := idx.AddModule(module); err != nil {
-		t.Fatalf("add module: %v", err)
-	}
-	idx.BuildHierarchy()
+	index := NewModuleIndex()
+	mustAddModule(t, index, module)
+	index.BuildHierarchy()
+	return index, module
+}
 
-	parent, ok := idx.GetParent("CHILD")
-	if !ok {
-		t.Error("expected to find parent")
+func sortedRequirementIDs(requirements []*types.Requirement) []string {
+	ids := make([]string, 0, len(requirements))
+	for _, requirement := range requirements {
+		ids = append(ids, requirement.ID)
 	}
-	if parent != "PARENT" {
-		t.Errorf("unexpected parent: %s", parent)
-	}
+	slices.Sort(ids)
+	return ids
+}
 
-	_, ok = idx.GetParent("PARENT")
-	if ok {
-		t.Error("PARENT should have no parent")
+func TestModuleIndexLookupsExposeDeclaredRequirementsAndEvidence(t *testing.T) {
+	index, module := newIndexedRequirementTree(t)
+	wantIDs := []string{"BLOCKED", "CHILD", "DEP", "GRANDCHILD", "ROOT", "SIBLING"}
+
+	if got := index.GetRequirement("child"); got == nil || got.ID != "CHILD" {
+		t.Fatalf("normalized lookup = %#v, want CHILD", got)
+	}
+	if got := index.GetModule("/requirements/core.json"); got != module {
+		t.Fatalf("module lookup = %p, want fixture module %p", got, module)
+	}
+	if got := sortedRequirementIDs(index.AllRequirements()); !slices.Equal(got, wantIDs) {
+		t.Errorf("all requirements = %v, want %v", got, wantIDs)
+	}
+	if got := index.AllRequirementIDs(); !slices.Equal(sortedStrings(got), wantIDs) {
+		t.Errorf("all requirement IDs = %v, want %v", got, wantIDs)
+	}
+	if index.RequirementCount() != 6 || index.ModuleCount() != 1 || index.HasErrors() {
+		t.Fatalf("index counts/errors = %d/%d/%v, want 6/1/false", index.RequirementCount(), index.ModuleCount(), index.HasErrors())
+	}
+	refs := index.FindValidationsByRef("tests\\enrichment.test.go")
+	if len(refs) != 1 || refs[0].RequirementID != "CHILD" || refs[0].Validation.Ref != "tests/enrichment.test.go" {
+		t.Errorf("validation lookup = %#v, want CHILD's declared validation", refs)
 	}
 }
 
-func TestModuleIndex_GetChildren(t *testing.T) {
-	idx := NewModuleIndex()
-	module := &types.RequirementModule{
-		FilePath: "/test.json",
-		Requirements: []types.Requirement{
-			{ID: "PARENT", Children: []string{"CHILD1", "CHILD2"}},
-			{ID: "CHILD1"},
-			{ID: "CHILD2"},
-		},
+func TestModuleIndexQueriesPreserveDeclaredGraphRelations(t *testing.T) {
+	index, _ := newIndexedRequirementTree(t)
+	for _, tc := range []struct {
+		name string
+		id   string
+		want string
+	}{
+		{name: "child parent", id: "CHILD", want: "ROOT"},
+		{name: "grandchild parent", id: "GRANDCHILD", want: "CHILD"},
+	} {
+		if parent, ok := index.GetParent("ROOT"); ok || parent != "" {
+			t.Errorf("root parent = %q, %v; want empty, false", parent, ok)
+		}
+		t.Run(tc.name, func(t *testing.T) {
+			if got, ok := index.GetParent(tc.id); !ok || got != tc.want {
+				t.Fatalf("GetParent(%q) = %q, %v; want %q, true", tc.id, got, ok, tc.want)
+			}
+		})
 	}
-	if err := idx.AddModule(module); err != nil {
-		t.Fatalf("add module: %v", err)
+	if got := index.GetChildren("ROOT"); !slices.Equal(got, []string{"CHILD", "SIBLING"}) {
+		t.Errorf("root children = %v, want [CHILD SIBLING]", got)
 	}
-	idx.BuildHierarchy()
-
-	children := idx.GetChildren("PARENT")
-	if len(children) != 2 {
-		t.Errorf("expected 2 children, got: %d", len(children))
+	if got := index.GetChildren("CHILD"); !slices.Equal(got, []string{"GRANDCHILD"}) {
+		t.Errorf("child children = %v, want [GRANDCHILD]", got)
 	}
-}
-
-func TestModuleIndex_GetDependencies(t *testing.T) {
-	idx := NewModuleIndex()
-	module := &types.RequirementModule{
-		FilePath: "/test.json",
-		Requirements: []types.Requirement{
-			{ID: "REQ-001", DependsOn: []string{"DEP-001", "DEP-002"}},
-			{ID: "DEP-001"},
-			{ID: "DEP-002"},
-		},
+	if got := index.GetDependencies("CHILD"); !slices.Equal(got, []string{"DEP"}) {
+		t.Errorf("child dependencies = %v, want [DEP]", got)
 	}
-	if err := idx.AddModule(module); err != nil {
-		t.Fatalf("add module: %v", err)
+	if got := index.GetBlockedBy("CHILD"); !slices.Equal(got, []string{"BLOCKED"}) {
+		t.Errorf("child blocks = %v, want [BLOCKED]", got)
 	}
-	idx.BuildHierarchy()
-
-	deps := idx.GetDependencies("REQ-001")
-	if len(deps) != 2 {
-		t.Errorf("expected 2 dependencies, got: %d", len(deps))
+	for _, tc := range []struct {
+		ancestor, descendant string
+		want                 bool
+	}{
+		{"ROOT", "GRANDCHILD", true}, {"ROOT", "CHILD", true}, {"CHILD", "ROOT", false}, {"SIBLING", "GRANDCHILD", false}, {"ROOT", " root ", false},
+	} {
+		if got := index.IsAncestor(tc.ancestor, tc.descendant); got != tc.want {
+			t.Errorf("IsAncestor(%q, %q) = %v, want %v", tc.ancestor, tc.descendant, got, tc.want)
+		}
 	}
-}
-
-func TestModuleIndex_GetBlockedBy(t *testing.T) {
-	idx := NewModuleIndex()
-	module := &types.RequirementModule{
-		FilePath: "/test.json",
-		Requirements: []types.Requirement{
-			{ID: "BLOCKER", Blocks: []string{"BLOCKED-1", "BLOCKED-2"}},
-			{ID: "BLOCKED-1"},
-			{ID: "BLOCKED-2"},
-		},
+	if got := sortedRequirementIDs(index.GetRootRequirements()); !slices.Equal(got, []string{"BLOCKED", "DEP", "ROOT"}) {
+		t.Errorf("roots = %v, want [BLOCKED DEP ROOT]", got)
 	}
-	if err := idx.AddModule(module); err != nil {
-		t.Fatalf("add module: %v", err)
-	}
-	idx.BuildHierarchy()
-
-	blocked := idx.GetBlockedBy("BLOCKER")
-	if len(blocked) != 2 {
-		t.Errorf("expected 2 blocked, got: %d", len(blocked))
+	if got := sortedRequirementIDs(index.GetLeafRequirements()); !slices.Equal(got, []string{"BLOCKED", "DEP", "GRANDCHILD", "SIBLING"}) {
+		t.Errorf("leaves = %v, want [BLOCKED DEP GRANDCHILD SIBLING]", got)
 	}
 }
 
-func TestModuleIndex_AllRequirements(t *testing.T) {
-	idx := NewModuleIndex()
-	module := &types.RequirementModule{
-		FilePath: "/test.json",
-		Requirements: []types.Requirement{
-			{ID: "REQ-001"},
-			{ID: "REQ-002"},
-		},
-	}
-	if err := idx.AddModule(module); err != nil {
-		t.Fatalf("add module: %v", err)
-	}
-
-	all := idx.AllRequirements()
-	if len(all) != 2 {
-		t.Errorf("expected 2 requirements, got: %d", len(all))
-	}
-}
-
-func TestModuleIndex_AllRequirementIDs(t *testing.T) {
-	idx := NewModuleIndex()
-	module := &types.RequirementModule{
-		FilePath: "/test.json",
-		Requirements: []types.Requirement{
-			{ID: "REQ-001"},
-			{ID: "REQ-002"},
-		},
-	}
-	if err := idx.AddModule(module); err != nil {
-		t.Fatalf("add module: %v", err)
-	}
-
-	ids := idx.AllRequirementIDs()
-	if len(ids) != 2 {
-		t.Errorf("expected 2 IDs, got: %d", len(ids))
+func TestModuleIndexFiltersReturnExactStatusAndCriticalityMatches(t *testing.T) {
+	index, _ := newIndexedRequirementTree(t)
+	for _, tc := range []struct {
+		name string
+		got  []*types.Requirement
+		want []string
+	}{
+		{name: "pending", got: index.FilterByStatus(types.StatusPending), want: []string{"ROOT"}},
+		{name: "complete", got: index.FilterByStatus(types.StatusComplete), want: []string{"DEP", "GRANDCHILD", "SIBLING"}},
+		{name: "P0", got: index.FilterByCriticality(types.CriticalityP0), want: []string{"DEP", "ROOT"}},
+		{name: "critical P0 and P1", got: index.FilterCritical(), want: []string{"CHILD", "DEP", "ROOT", "SIBLING"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := sortedRequirementIDs(tc.got); !slices.Equal(got, tc.want) {
+				t.Errorf("matches = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
 
-func TestModuleIndex_Counts(t *testing.T) {
-	idx := NewModuleIndex()
-	module := &types.RequirementModule{
-		FilePath:   "/test.json",
-		ModuleName: "test",
-		Requirements: []types.Requirement{
-			{ID: "REQ-001"},
-		},
+func TestModuleIndexNilReceiverQueries(t *testing.T) {
+	var index *ModuleIndex
+	if index.GetRequirement("REQ-001") != nil || index.GetModule("/path") != nil {
+		t.Fatal("nil index lookups should return nil")
 	}
-	if err := idx.AddModule(module); err != nil {
-		t.Fatalf("add module: %v", err)
+	if index.GetChildren("ROOT") != nil || index.GetDependencies("ROOT") != nil || index.GetBlockedBy("ROOT") != nil || index.FindValidationsByRef("test.go") != nil {
+		t.Fatal("nil index relation lookups should return nil")
 	}
-
-	if idx.RequirementCount() != 1 {
-		t.Errorf("expected 1 requirement, got: %d", idx.RequirementCount())
+	if index.AllRequirements() != nil || index.AllRequirementIDs() != nil || index.GetRootRequirements() != nil || index.GetLeafRequirements() != nil {
+		t.Fatal("nil index collection queries should return nil")
 	}
-	if idx.ModuleCount() != 1 {
-		t.Errorf("expected 1 module, got: %d", idx.ModuleCount())
+	if parent, _ := index.GetParent("CHILD"); parent != "" {
+		t.Fatal("nil index parent query should return empty ID")
+	}
+	if index.RequirementCount() != 0 || index.ModuleCount() != 0 || index.HasErrors() || index.IsAncestor("ROOT", "CHILD") {
+		t.Fatal("nil index scalar queries should return their zero values")
 	}
 }
 
-func TestModuleIndex_HasErrors(t *testing.T) {
-	idx := NewModuleIndex()
-	if idx.HasErrors() {
-		t.Error("new index should not have errors")
+func TestModuleIndexAddModuleRejectsMissingAndDuplicateIDs(t *testing.T) {
+	index := NewModuleIndex()
+	mustAddModule(t, index, &types.RequirementModule{FilePath: "/test1.json", Requirements: []types.Requirement{{ID: "REQ-001", SourceFile: "/test1.json"}, {}}})
+	mustAddModule(t, index, &types.RequirementModule{FilePath: "/test2.json", Requirements: []types.Requirement{{ID: "req-001", SourceFile: "/test2.json"}}})
+	if !index.HasErrors() || len(index.Errors) != 2 {
+		t.Fatalf("invalid module errors = %v, want missing-ID and duplicate-ID errors", index.Errors)
 	}
-
-	// Add module with missing ID to trigger error
-	module := &types.RequirementModule{
-		FilePath: "/test.json",
-		Requirements: []types.Requirement{
-			{ID: ""},
-		},
-	}
-	if err := idx.AddModule(module); err != nil {
-		t.Fatalf("add module: %v", err)
-	}
-
-	if !idx.HasErrors() {
-		t.Error("index should have errors after adding invalid requirement")
+	if got := index.GetRequirement("REQ-001"); got == nil || got.SourceFile != "/test1.json" {
+		t.Errorf("duplicate ID replaced first declaration: %#v", got)
 	}
 }
 
-func TestModuleIndex_IsAncestor(t *testing.T) {
-	idx := NewModuleIndex()
-	module := &types.RequirementModule{
-		FilePath: "/test.json",
-		Requirements: []types.Requirement{
-			{ID: "ROOT", Children: []string{"CHILD"}},
-			{ID: "CHILD", Children: []string{"GRANDCHILD"}},
-			{ID: "GRANDCHILD"},
-		},
-	}
-	if err := idx.AddModule(module); err != nil {
-		t.Fatalf("add module: %v", err)
-	}
-	idx.BuildHierarchy()
-
-	if !idx.IsAncestor("ROOT", "GRANDCHILD") {
-		t.Error("ROOT should be ancestor of GRANDCHILD")
-	}
-	if !idx.IsAncestor("ROOT", "CHILD") {
-		t.Error("ROOT should be ancestor of CHILD")
-	}
-	if idx.IsAncestor("GRANDCHILD", "ROOT") {
-		t.Error("GRANDCHILD should not be ancestor of ROOT")
-	}
-}
-
-func TestModuleIndex_GetRootRequirements(t *testing.T) {
-	idx := NewModuleIndex()
-	module := &types.RequirementModule{
-		FilePath: "/test.json",
-		Requirements: []types.Requirement{
-			{ID: "ROOT1", Children: []string{"CHILD"}},
-			{ID: "ROOT2"},
-			{ID: "CHILD"},
-		},
-	}
-	if err := idx.AddModule(module); err != nil {
-		t.Fatalf("add module: %v", err)
-	}
-	idx.BuildHierarchy()
-
-	roots := idx.GetRootRequirements()
-	if len(roots) != 2 {
-		t.Errorf("expected 2 roots, got: %d", len(roots))
+func TestModuleIndexDetectsCyclesWithoutReportingAcyclicTrees(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		rows       []types.Requirement
+		wantCycles bool
+	}{
+		{name: "acyclic", rows: []types.Requirement{{ID: "A", Children: []string{"B"}}, {ID: "B", Children: []string{"C"}}, {ID: "C"}}},
+		{name: "cycle", rows: []types.Requirement{{ID: "A", Children: []string{"B"}}, {ID: "B", Children: []string{"C"}}, {ID: "C", Children: []string{"A"}}}, wantCycles: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			index := NewModuleIndex()
+			mustAddModule(t, index, &types.RequirementModule{FilePath: "/graph.json", Requirements: tc.rows})
+			index.BuildHierarchy()
+			cycles := index.DetectCycles()
+			if (len(cycles) > 0) != tc.wantCycles {
+				t.Fatalf("cycles = %v, want cycle present %v", cycles, tc.wantCycles)
+			}
+			if tc.wantCycles {
+				cycle := cycles[0]
+				next := map[string]string{"A": "B", "B": "C", "C": "A"}
+				if len(cycle) != 4 || cycle[0] != cycle[len(cycle)-1] {
+					t.Fatalf("cycle path = %v, want one closed three-node cycle", cycle)
+				}
+				for i, id := range cycle[:len(cycle)-1] {
+					if next[id] != cycle[i+1] {
+						t.Errorf("cycle edge %q -> %q is not declared", id, cycle[i+1])
+					}
+				}
+			}
+		})
 	}
 }
 
-func TestModuleIndex_GetLeafRequirements(t *testing.T) {
-	idx := NewModuleIndex()
-	module := &types.RequirementModule{
-		FilePath: "/test.json",
-		Requirements: []types.Requirement{
-			{ID: "ROOT", Children: []string{"CHILD"}},
-			{ID: "CHILD"},
-			{ID: "LEAF"},
-		},
+func TestModuleIndexAddModuleNil(t *testing.T) {
+	index := NewModuleIndex()
+	if err := index.AddModule(nil); err != nil {
+		t.Fatalf("nil module should not error: %v", err)
 	}
-	if err := idx.AddModule(module); err != nil {
-		t.Fatalf("add module: %v", err)
-	}
-	idx.BuildHierarchy()
-
-	leaves := idx.GetLeafRequirements()
-	if len(leaves) != 2 {
-		t.Errorf("expected 2 leaves, got: %d", len(leaves))
+	if index.ModuleCount() != 0 {
+		t.Errorf("nil module changed module count: %d", index.ModuleCount())
 	}
 }
 
-func TestModuleIndex_DetectCycles(t *testing.T) {
-	idx := NewModuleIndex()
-	module := &types.RequirementModule{
-		FilePath: "/test.json",
-		Requirements: []types.Requirement{
-			{ID: "A", Children: []string{"B"}},
-			{ID: "B", Children: []string{"C"}},
-			{ID: "C", Children: []string{"A"}}, // cycle: A -> B -> C -> A
-		},
-	}
-	if err := idx.AddModule(module); err != nil {
-		t.Fatalf("add module: %v", err)
-	}
-	idx.BuildHierarchy()
-
-	cycles := idx.DetectCycles()
-	if len(cycles) == 0 {
-		t.Error("expected to detect cycle")
-	}
-}
-
-func TestModuleIndex_DetectCycles_NoCycle(t *testing.T) {
-	idx := NewModuleIndex()
-	module := &types.RequirementModule{
-		FilePath: "/test.json",
-		Requirements: []types.Requirement{
-			{ID: "A", Children: []string{"B"}},
-			{ID: "B", Children: []string{"C"}},
-			{ID: "C"},
-		},
-	}
-	mustAddModule(t, idx, module)
-	idx.BuildHierarchy()
-
-	cycles := idx.DetectCycles()
-	if len(cycles) != 0 {
-		t.Error("expected no cycles")
-	}
-}
-
-func TestModuleIndex_FilterByStatus(t *testing.T) {
-	idx := NewModuleIndex()
-	module := &types.RequirementModule{
-		FilePath: "/test.json",
-		Requirements: []types.Requirement{
-			{ID: "REQ-001", Status: types.StatusPending},
-			{ID: "REQ-002", Status: types.StatusComplete},
-			{ID: "REQ-003", Status: types.StatusPending},
-		},
-	}
-	mustAddModule(t, idx, module)
-
-	pending := idx.FilterByStatus(types.StatusPending)
-	if len(pending) != 2 {
-		t.Errorf("expected 2 pending, got: %d", len(pending))
-	}
-}
-
-func TestModuleIndex_FilterByCriticality(t *testing.T) {
-	idx := NewModuleIndex()
-	module := &types.RequirementModule{
-		FilePath: "/test.json",
-		Requirements: []types.Requirement{
-			{ID: "REQ-001", Criticality: types.CriticalityP0},
-			{ID: "REQ-002", Criticality: types.CriticalityP1},
-			{ID: "REQ-003", Criticality: types.CriticalityP0},
-		},
-	}
-	mustAddModule(t, idx, module)
-
-	p0 := idx.FilterByCriticality(types.CriticalityP0)
-	if len(p0) != 2 {
-		t.Errorf("expected 2 P0, got: %d", len(p0))
-	}
-}
-
-func TestModuleIndex_FilterCritical(t *testing.T) {
-	idx := NewModuleIndex()
-	module := &types.RequirementModule{
-		FilePath: "/test.json",
-		Requirements: []types.Requirement{
-			{ID: "REQ-001", Criticality: types.CriticalityP0},
-			{ID: "REQ-002", Criticality: types.CriticalityP1},
-			{ID: "REQ-003", Criticality: types.CriticalityP2},
-		},
-	}
-	mustAddModule(t, idx, module)
-
-	critical := idx.FilterCritical()
-	if len(critical) != 2 {
-		t.Errorf("expected 2 critical (P0+P1), got: %d", len(critical))
-	}
-}
-
-func TestModuleIndex_FindValidationsByRef(t *testing.T) {
-	idx := NewModuleIndex()
-	module := &types.RequirementModule{
-		FilePath: "/test.json",
-		Requirements: []types.Requirement{
-			{
-				ID: "REQ-001",
-				Validations: []types.Validation{
-					{Ref: "test/app.test.ts"},
-				},
-			},
-		},
-	}
-	mustAddModule(t, idx, module)
-
-	refs := idx.FindValidationsByRef("test/app.test.ts")
-	if len(refs) != 1 {
-		t.Errorf("expected 1 validation ref, got: %d", len(refs))
-	}
-}
-
-func TestModuleIndex_DuplicateID_Error(t *testing.T) {
-	idx := NewModuleIndex()
-	module1 := &types.RequirementModule{
-		FilePath: "/test1.json",
-		Requirements: []types.Requirement{
-			{ID: "REQ-001", SourceFile: "/test1.json"},
-		},
-	}
-	module2 := &types.RequirementModule{
-		FilePath: "/test2.json",
-		Requirements: []types.Requirement{
-			{ID: "REQ-001", SourceFile: "/test2.json"}, // duplicate
-		},
-	}
-
-	mustAddModule(t, idx, module1)
-	mustAddModule(t, idx, module2)
-
-	if !idx.HasErrors() {
-		t.Error("expected error for duplicate ID")
-	}
+func sortedStrings(values []string) []string {
+	result := slices.Clone(values)
+	slices.Sort(result)
+	return result
 }
 
 // --- ParseFlexible tests ---

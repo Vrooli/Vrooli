@@ -28,7 +28,7 @@ func ValidateVersionLiveness(scope Scope) (Result, error) {
 			return nil
 		}
 		if ext := strings.ToLower(filepath.Ext(path)); ext == ".ts" || ext == ".tsx" {
-			if !sourceInScope(root, path, scope) {
+			if !sourceInScope(root, path, scope) || !isAuthoredVersion(path) {
 				return nil
 			}
 			sources = append(sources, path)

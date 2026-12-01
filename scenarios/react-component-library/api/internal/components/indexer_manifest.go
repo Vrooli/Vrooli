@@ -252,7 +252,7 @@ func (idx *Indexer) buildManifestInput(path string) (IndexManifestInput, map[str
 			return IndexManifestInput{}, nil, fmt.Errorf("read experience contract %s: %w", contractPath, contractErr)
 		}
 		if experienceContract == "" {
-			if repoRoot := repositoryRootFromLibrary(idx.root); repoRoot != "" {
+			if repoRoot := RepositoryRootFromLibrary(idx.root); repoRoot != "" {
 				canonical := filepath.Join(repoRoot, "scenarios", "react-component-library", "experience", "components", kebabAssetName(slug)+".json")
 				if rawContract, contractErr := os.ReadFile(canonical); contractErr == nil {
 					experienceContract = string(rawContract)
@@ -374,7 +374,11 @@ func (idx *Indexer) buildManifestInput(path string) (IndexManifestInput, map[str
 			ParityReport:          parity,
 			Presence:              "materialized",
 		})
-		story, storyFindings, _ := idx.readVersionStory(filepath.ToSlash(filepath.Join(versionPath, "story.json")), manifest.LibraryID, version, manifest.AssetKind, string(src))
+		surface, surfaceFinding := idx.propSurface(versionPath)
+		if surfaceFinding != nil {
+			findings = append(findings, *surfaceFinding)
+		}
+		story, storyFindings, _ := idx.readVersionStory(filepath.ToSlash(filepath.Join(versionPath, "story.json")), manifest.LibraryID, version, manifest.AssetKind, surface)
 		if story != nil {
 			stories = append(stories, *story)
 		}

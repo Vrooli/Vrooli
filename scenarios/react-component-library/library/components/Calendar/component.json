@@ -9,6 +9,7 @@
     "1.0.6",
     "1.0.7"
   ],
+  "description": "The reusable calendar surface supporting single, multiple, range, week, and month selection with localization, constraints, keyboard navigation, and virtualized month rendering.",
   "designStyles": [
     {
       "affinity": "native",
@@ -16,6 +17,7 @@
       "styleId": "vrooli-default"
     }
   ],
+  "displayName": "Calendar",
   "draft": "",
   "evictedVersions": [
     "1.0.5",
@@ -23,8 +25,10 @@
     "1.0.4",
     "1.0.6",
     "1.0.7",
-    "1.0.8"
+    "1.0.8",
+    "1.0.10"
   ],
-  "latest": "1.0.9",
-  "libraryId": "react-component-library:Calendar"
+  "latest": "1.0.13",
+  "libraryId": "react-component-library:Calendar",
+  "tags": []
 }

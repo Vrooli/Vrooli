@@ -16,6 +16,7 @@ import (
 type fakeIndex struct {
 	available bool
 	queryErr  error
+	syncErr   error
 	ranking   []aisearch.KeyScore
 	points    int // reported by CountPoints; drives the readiness gate
 	queries   int
@@ -26,6 +27,9 @@ type fakeIndex struct {
 func (f *fakeIndex) EnsureCollection(context.Context) error { return nil }
 func (f *fakeIndex) Sync(_ context.Context, items []aisearch.Item) (int, int, error) {
 	f.syncs++
+	if f.syncErr != nil {
+		return 0, 0, f.syncErr
+	}
 	f.lastSync = items
 	f.points = len(items)
 	return len(items), 0, nil
@@ -192,7 +196,7 @@ func TestSearch_AIEmptyIndexFallsBackToText(t *testing.T) {
 	}
 }
 
-func TestSyncIndex_FullCorpusSyncsScopedSkips(t *testing.T) {
+func TestSyncIndex_ScopedRefreshUsesFullPackageUniverse(t *testing.T) {
 	ctx := context.Background()
 	s, recs := seedCorpus(t)
 	idx := &fakeIndex{available: true}
@@ -211,11 +215,73 @@ func TestSyncIndex_FullCorpusSyncsScopedSkips(t *testing.T) {
 	}
 	_ = recs
 
-	// A scoped reindex must NOT sync — Sync would treat the whole collection as
-	// the universe and delete every other scenario's vectors.
+	// Model an alpha-scoped reindex replacing its package. The refresh must
+	// include alpha's new package and preserve packages belonging to other
+	// scenarios, because Sync treats its input as the whole collection.
+	updated := []DependencyRecord{
+		{Scenario: "alpha", Ecosystem: EcosystemGo, Name: "github.com/new/pkg", Version: "v1.0.0"},
+	}
+	if err := s.Apply(ctx, "alpha", updated, "2026-06-02T00:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
 	svc.syncIndex(ctx, "alpha")
-	if idx.syncs != 1 {
-		t.Errorf("scoped reindex must not touch the index, got %d total syncs", idx.syncs)
+	if idx.syncs != 2 {
+		t.Fatalf("scoped reindex should refresh semantic index, got %d syncs", idx.syncs)
+	}
+	if len(idx.lastSync) != 3 {
+		t.Fatalf("scoped refresh must preserve the full package universe, got %d items: %+v", len(idx.lastSync), idx.lastSync)
+	}
+	keys := map[string]bool{}
+	for _, item := range idx.lastSync {
+		keys[item.Key] = true
+	}
+	if !keys["go|github.com/new/pkg|v1.0.0"] || !keys["npm|react|18.0.0"] || !keys["npm|esbuild|0.21.5"] {
+		t.Errorf("scoped refresh omitted updated or unrelated package: %v", keys)
+	}
+	if keys["go|golang.org/x/net|v0.17.0"] {
+		t.Errorf("scoped refresh retained removed package: %v", keys)
+	}
+}
+
+func TestSyncIndex_FailureFallsBackUntilRetrySucceeds(t *testing.T) {
+	ctx := context.Background()
+	s, records := seedCorpus(t)
+	idx := &fakeIndex{available: true, points: 3, ranking: pkgRanking(rankPair{records[1], 0.9})}
+	svc := newSvc(t, s, idx)
+	svc.refreshReadiness(ctx)
+
+	// The authoritative SQLite change lands, but a Qdrant refresh fails.
+	updated := []DependencyRecord{{Scenario: "alpha", Ecosystem: EcosystemGo, Name: "github.com/new/pkg", Version: "v1.0.0"}}
+	if err := s.Apply(ctx, "alpha", updated, "2026-06-02T00:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	idx.syncErr = errors.New("qdrant unavailable")
+	svc.syncIndex(ctx, "alpha")
+	req := SearchRequest{Query: "react", Mode: ModeAI}
+	degraded, err := svc.Search(ctx, req)
+	if err != nil || degraded.ModeUsed != ModeText || len(degraded.Results) != 1 || degraded.Results[0].Record.Name != "react" {
+		t.Fatalf("failed refresh must serve authoritative TEXT corpus: (%+v, %v)", degraded, err)
+	}
+	if idx.queries != 0 {
+		t.Fatalf("stale index queried after refresh failure: %d queries", idx.queries)
+	}
+
+	// A later refresh retry succeeds, reinstates AI readiness, and repeated
+	// searches do not themselves trigger duplicate refreshes.
+	idx.syncErr = nil
+	idx.ranking = pkgRanking(rankPair{records[1], 0.9})
+	svc.syncIndex(ctx, "alpha")
+	if idx.syncs != 2 || len(idx.lastSync) != 3 {
+		t.Fatalf("retry did not sync complete corpus: syncs=%d items=%d", idx.syncs, len(idx.lastSync))
+	}
+	for i := 0; i < 2; i++ {
+		resp, err := svc.Search(ctx, req)
+		if err != nil || resp.ModeUsed != ModeAI || len(resp.Results) != 1 || resp.Results[0].Record.Name != "react" {
+			t.Fatalf("search after retry %d = (%+v, %v)", i, resp, err)
+		}
+	}
+	if idx.queries != 2 || idx.syncs != 2 {
+		t.Fatalf("repeated reads should query, not resync: queries=%d syncs=%d", idx.queries, idx.syncs)
 	}
 }
 

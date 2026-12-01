@@ -82,6 +82,11 @@
   font: 600 10px/1.2 var(--wb-mono);
 }
 
+.wb-measured-under {
+  color: var(--wb-muted);
+  font: 10px/1.2 var(--wb-mono);
+}
+
 .wb-summary-dot {
   width: 6px;
   height: 6px;
@@ -158,30 +163,6 @@
   font-size: 12px;
 }
 
-.wb-bench-surface-toggle {
-  display: inline-flex;
-  overflow: hidden;
-  border: 1px solid var(--wb-line-2);
-  border-radius: 8px;
-  background: var(--wb-panel);
-}
-
-.wb-bench-surface-toggle button {
-  border: 0;
-  background: transparent;
-  color: var(--wb-muted);
-  cursor: pointer;
-  font: 600 10px/1 var(--wb-mono);
-  letter-spacing: 0.06em;
-  padding: 7px 10px;
-  text-transform: uppercase;
-}
-
-.wb-bench-surface-toggle button.is-on {
-  background: var(--wb-signal);
-  color: var(--wb-signal-ink);
-}
-
 .wb-bench-section {
   display: grid;
   gap: 12px;
@@ -211,6 +192,10 @@
 
 .wb-bench-stage {
   display: grid;
+  /* A specimen wider than the room is clipped by its own surface; without a
+     bounded track the tile (and its header and size footer) would grow to the
+     specimen's width and push the stage into sideways scrolling. */
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   min-width: 0;
   overflow: auto;
@@ -236,6 +221,7 @@
 
 .wb-bench-tile {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   width: max-content;
   max-width: 100%;
@@ -391,6 +377,12 @@
   min-width: 0;
   color: var(--wb-muted-2);
   font: 9px/1.4 var(--wb-mono);
+}
+
+.wb-bench-flags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .wb-bench-size {
@@ -626,6 +618,17 @@
 .wb-checkdot.is-fail {
   background: rgba(255, 122, 122, 0.16);
   color: var(--wb-red, #ff7a7a);
+}
+
+.wb-checkdot.is-warn {
+  background: var(--wb-amber-soft, rgba(255, 204, 128, 0.11));
+  color: var(--wb-amber, #ffcc80);
+}
+
+/* Not measured / not applicable: neither a pass nor a miss. */
+.wb-checkdot.is-nm {
+  background: var(--wb-ice-soft, rgba(143, 216, 255, 0.1));
+  color: var(--wb-ice, #8fd8ff);
 }
 
 @media (max-width: 640px) {

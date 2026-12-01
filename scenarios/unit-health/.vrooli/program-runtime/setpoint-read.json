@@ -3,7 +3,7 @@
   "name": "unit-health.setpoint-read",
   "version": "1",
   "helpers": {
-    "program": "1"
+    "program": "2"
   },
   "purpose": "Read every unit-health-improve setpoint row from governed validation and calibration reads; declare rows with no governed sensor by their permanent reason instead of estimating them.",
   "inputs": {
@@ -124,6 +124,7 @@
     "errors": {
       "classes": [
         "invalid_input",
+        "invalid_response",
         "scenario_unreachable",
         "remote_error",
         "binding_error",

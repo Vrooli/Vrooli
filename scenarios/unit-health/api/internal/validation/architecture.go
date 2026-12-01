@@ -41,11 +41,13 @@ func analyzeArchitectureWithClosure(scenario string, workspaces []Workspace, now
 // single walk of the workspace.
 type goWorkspaceScan struct {
 	testFiles      int
+	testPaths      []string
 	hasTestUtilPkg bool
 	hasImportBan   bool
 	testImports    map[string]bool
 	seamBypass     map[string]bool // seam category -> production bypasses it (AST)
 	seamDeclared   map[string]bool // seam category -> a seam interface/pkg exists
+	seamCallSites  []seamCallSite
 	prodHelperUses []helperImport
 	rogueTestDirs  map[string]bool
 }
@@ -53,6 +55,18 @@ type goWorkspaceScan struct {
 type helperImport struct {
 	file       string
 	importPath string
+}
+
+type seamCallSite struct {
+	category string
+	file     string
+	line     int
+	call     string
+}
+
+type sourceRange struct {
+	start token.Pos
+	end   token.Pos
 }
 
 func analyzeGoArchitecture(scenario string, ws Workspace, now string) []Finding {
@@ -74,6 +88,7 @@ func analyzeGoArchitectureWithClosure(scenario string, ws Workspace, now string,
 		switch {
 		case isGoTestFile(path):
 			scan.testFiles++
+			scan.testPaths = append(scan.testPaths, path)
 			for _, imp := range goImports(path) {
 				scan.testImports[imp] = true
 			}
@@ -106,7 +121,7 @@ func analyzeGoArchitectureWithClosure(scenario string, ws Workspace, now string,
 					scan.prodHelperUses = append(scan.prodHelperUses, helperImport{file: path, importPath: imp})
 				}
 			}
-			inspectGoSeams(path, scan.seamBypass, scan.seamDeclared)
+			scan.seamCallSites = append(scan.seamCallSites, inspectGoSeams(path, scan.seamBypass, scan.seamDeclared)...)
 		}
 	})
 
@@ -149,7 +164,7 @@ func analyzeGoArchitectureWithClosure(scenario string, ws Workspace, now string,
 
 	registry, hasRegistry := loadCompanionRegistry(ws.RootPath)
 	hasAdoptedCompanion := hasRegistry && importsRegisteredCompanion(scan.testImports, registry)
-	if scan.testFiles >= 3 && !scan.hasTestUtilPkg && !hasAdoptedCompanion {
+	if scan.testFiles >= 3 && !scan.hasTestUtilPkg && !hasAdoptedCompanion && !hasSharedMainTestHelpers(ws.RootPath, scan.testPaths) {
 		findings = append(findings, mk(codeTestUtilMissing, ws.RootPath,
 			"Workspace has several test files but no shared test-utility package.",
 			fmt.Sprintf("%d test files; no testutil/ package found", scan.testFiles),
@@ -195,13 +210,18 @@ func analyzeGoArchitectureWithClosure(scenario string, ws Workspace, now string,
 			for _, cat := range bypassed {
 				labels = append(labels, seamAmbientLabel[cat])
 			}
-			findings = append(findings, mk(codeMissingInjectableSeam, ws.RootPath,
+			callSites := unseamedCallSites(scan.seamCallSites, scan.seamDeclared)
+			file := ws.RootPath
+			if len(callSites) > 0 {
+				file = callSites[0].file
+			}
+			findings = append(findings, mk(codeMissingInjectableSeam, file,
 				"Production code calls a non-deterministic dependency directly and no injectable seam exists for it.",
-				"bypassed (no seam declared) for: "+strings.Join(labels, ", "),
+				"bypassed (no seam declared) for: "+strings.Join(labels, ", ")+"; call sites: "+formatSeamCallSites(ws.RootPath, callSites),
 				"Time/env/HTTP/logger dependencies injected through a seam (clock, env reader, http.Doer, logger interface) so tests can substitute them.",
 				"direct calls to "+strings.Join(labels, ", ")+" with no matching seam interface or package",
 				"A hard-wired ambient dependency with no seam makes behavior non-deterministic and forces tests to touch the real world; it cannot be substituted.",
-				"Introduce the missing seam (clock, env, http doer, or logger interface) and inject it (see seam-discovery-and-enforcement).",
+				"Introduce the missing seam (clock, env, http doer, or logger interface) and inject it (see architecture-lenses).",
 			))
 		}
 	}
@@ -211,6 +231,62 @@ func analyzeGoArchitectureWithClosure(scenario string, ws Workspace, now string,
 	}
 
 	return findings
+}
+
+// hasSharedMainTestHelpers recognizes a shared test helper file that already
+// serves several tests in one package-main workspace. A separate testutil
+// package is not a safe generic recommendation for this shape: main packages
+// are not importable, and their test helpers often depend on package-local
+// server/request types. Require actual use from at least two test files so an
+// unused conventionally named file cannot suppress the finding.
+func hasSharedMainTestHelpers(root string, testPaths []string) bool {
+	root = filepath.Clean(root)
+	helperPath := filepath.Join(root, "test_helpers.go")
+	helperFile, err := parser.ParseFile(token.NewFileSet(), helperPath, nil, 0)
+	if err != nil || helperFile == nil || helperFile.Name.Name != "main" {
+		return false
+	}
+	helperNames := map[string]bool{}
+	for _, decl := range helperFile.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if ok && fn.Recv == nil && fn.Name.Name != "" && !strings.HasPrefix(fn.Name.Name, "Test") {
+			helperNames[fn.Name.Name] = true
+		}
+	}
+	if len(helperNames) == 0 {
+		return false
+	}
+	usedBy := map[string]map[string]bool{}
+	for _, path := range testPaths {
+		if filepath.Dir(path) != root {
+			return false
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		if err != nil || file == nil || file.Name.Name != "main" {
+			return false
+		}
+		fileName := filepath.Base(path)
+		ast.Inspect(file, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			name, ok := call.Fun.(*ast.Ident)
+			if ok && helperNames[name.Name] {
+				if usedBy[name.Name] == nil {
+					usedBy[name.Name] = map[string]bool{}
+				}
+				usedBy[name.Name][fileName] = true
+			}
+			return true
+		})
+	}
+	for _, files := range usedBy {
+		if len(files) >= 2 {
+			return true
+		}
+	}
+	return false
 }
 
 func isGeneratedFlowReplay(path string) bool {
@@ -235,35 +311,48 @@ var seamAmbientLabel = map[string]string{
 	"logger": "package-level logger (log.*/slog.Default)",
 }
 
-// inspectGoSeams parses a production Go file and records (a) ambient calls that
-// bypass a seam and (b) seam interfaces declared in the file. Using the AST
+// inspectGoSeams parses a production Go file and records (a) direct ambient
+// calls that bypass a seam and (b) seam interfaces declared in the file. A
+// function value such as os.Getenv passed to a resolver is already injected,
+// so it is not a bypass. Using the AST
 // instead of substring matching excludes ambient names that appear only in
 // comments or string literals — the chief false-positive source of the old
 // detector. A file inside a seam package was already excluded by the caller.
-func inspectGoSeams(path string, bypass, declared map[string]bool) {
+func inspectGoSeams(path string, bypass, declared map[string]bool) []seamCallSite {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, path, nil, 0)
 	if err != nil || f == nil {
-		return
+		return nil
 	}
+	var sites []seamCallSite
+	testOnlyBodies := testOnlyFunctionBodies(f)
 	// The composition root (main.go) wires seams and reads config; its direct
 	// ambient use is expected, not a bypass.
 	isMain := filepath.Base(path) == "main.go"
 	ast.Inspect(f, func(n ast.Node) bool {
 		switch x := n.(type) {
-		case *ast.SelectorExpr:
+		case *ast.CallExpr:
 			if isMain {
 				break
 			}
-			if id, ok := x.X.(*ast.Ident); ok {
+			selector, ok := x.Fun.(*ast.SelectorExpr)
+			if !ok {
+				break
+			}
+			if positionInRanges(selector.Pos(), testOnlyBodies) {
+				break
+			}
+			if id, ok := selector.X.(*ast.Ident); ok {
 				if sels, ok := seamAmbientCallers[id.Name]; ok {
-					if cat, ok := sels[x.Sel.Name]; ok {
+					if cat, ok := sels[selector.Sel.Name]; ok {
 						bypass[cat] = true
+						sites = append(sites, seamCallSite{category: cat, file: path, line: fset.Position(selector.Pos()).Line, call: id.Name + "." + selector.Sel.Name})
 					}
 				}
 				// log.Print*/Fatal*/Panic* — package-level logger use.
-				if id.Name == "log" && (strings.HasPrefix(x.Sel.Name, "Print") || strings.HasPrefix(x.Sel.Name, "Fatal") || strings.HasPrefix(x.Sel.Name, "Panic")) {
+				if id.Name == "log" && (strings.HasPrefix(selector.Sel.Name, "Print") || strings.HasPrefix(selector.Sel.Name, "Fatal") || strings.HasPrefix(selector.Sel.Name, "Panic")) {
 					bypass["logger"] = true
+					sites = append(sites, seamCallSite{category: "logger", file: path, line: fset.Position(selector.Pos()).Line, call: id.Name + "." + selector.Sel.Name})
 				}
 			}
 		case *ast.InterfaceType:
@@ -273,6 +362,101 @@ func inspectGoSeams(path string, bypass, declared map[string]bool) {
 		}
 		return true
 	})
+	return sites
+}
+
+func testOnlyFunctionBodies(file *ast.File) []sourceRange {
+	testingPackages := map[string]bool{}
+	for _, imp := range file.Imports {
+		if strings.Trim(imp.Path.Value, `"`) != "testing" {
+			continue
+		}
+		name := "testing"
+		if imp.Name != nil {
+			name = imp.Name.Name
+		}
+		testingPackages[name] = true
+	}
+	if len(testingPackages) == 0 {
+		return nil
+	}
+	var ranges []sourceRange
+	ast.Inspect(file, func(n ast.Node) bool {
+		fn, ok := n.(*ast.FuncDecl)
+		if !ok || fn.Body == nil || fn.Type.Params == nil {
+			return true
+		}
+		for _, field := range fn.Type.Params.List {
+			star, ok := field.Type.(*ast.StarExpr)
+			if ok {
+				fieldType, isSelector := star.X.(*ast.SelectorExpr)
+				if isSelector && testingPackages[selectorQualifier(fieldType)] && isTestingTType(fieldType.Sel.Name) {
+					ranges = append(ranges, sourceRange{start: fn.Body.Pos(), end: fn.Body.End()})
+					break
+				}
+				continue
+			}
+			fieldType, isSelector := field.Type.(*ast.SelectorExpr)
+			if isSelector && testingPackages[selectorQualifier(fieldType)] && isTestingTType(fieldType.Sel.Name) {
+				ranges = append(ranges, sourceRange{start: fn.Body.Pos(), end: fn.Body.End()})
+				break
+			}
+		}
+		return true
+	})
+	return ranges
+}
+
+func selectorQualifier(selector *ast.SelectorExpr) string {
+	if ident, ok := selector.X.(*ast.Ident); ok {
+		return ident.Name
+	}
+	return ""
+}
+
+func isTestingTType(name string) bool {
+	switch name {
+	case "T", "B", "F", "TB":
+		return true
+	default:
+		return false
+	}
+}
+
+func positionInRanges(pos token.Pos, ranges []sourceRange) bool {
+	for _, r := range ranges {
+		if pos >= r.start && pos <= r.end {
+			return true
+		}
+	}
+	return false
+}
+
+func unseamedCallSites(sites []seamCallSite, declared map[string]bool) []seamCallSite {
+	var out []seamCallSite
+	for _, site := range sites {
+		if !declared[site.category] {
+			out = append(out, site)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].file != out[j].file {
+			return out[i].file < out[j].file
+		}
+		if out[i].line != out[j].line {
+			return out[i].line < out[j].line
+		}
+		return out[i].call < out[j].call
+	})
+	return out
+}
+
+func formatSeamCallSites(root string, sites []seamCallSite) string {
+	out := make([]string, 0, len(sites))
+	for _, site := range sites {
+		out = append(out, fmt.Sprintf("%s:%d %s", filepath.ToSlash(relTo(root, site.file)), site.line, site.call))
+	}
+	return strings.Join(out, ", ")
 }
 
 // classifySeamInterface marks a seam category as declared when an interface's

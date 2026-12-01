@@ -1,0 +1,387 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "width-320",
+      "reason": "Fixed-width wrapper with the specimen measuring its own layout and asserting the measurement text; layout is measured by the harness at 320 and 390 px, so the width is no longer a story.",
+      "replacedBy": "default"
+    },
+    {
+      "id": "width-390",
+      "reason": "Fixed-width wrapper with the specimen measuring its own layout and asserting the measurement text; layout is measured by the harness at 320 and 390 px, so the width is no longer a story.",
+      "replacedBy": "default"
+    },
+    {
+      "id": "width-700",
+      "reason": "Fixed-width wrapper with the specimen measuring its own layout and asserting the measurement text; layout is measured by the harness at 320 and 390 px, so the width is no longer a story.",
+      "replacedBy": "default"
+    },
+    {
+      "id": "width-1100",
+      "reason": "Fixed-width wrapper with the specimen measuring its own layout and asserting the measurement text; layout is measured by the harness at 320 and 390 px, so the width is no longer a story.",
+      "replacedBy": "default"
+    },
+    {
+      "id": "navigable-390",
+      "reason": "Specimen measured its own hit-testing and asserted the measurement text; the navigable row structure is asserted directly.",
+      "replacedBy": "navigable"
+    },
+    {
+      "id": "navigable-1100",
+      "reason": "Same specimen as navigable-390 at another width; width is measured by the harness.",
+      "replacedBy": "navigable"
+    },
+    {
+      "id": "aligned-narrow",
+      "reason": "Specimen measured label and control geometry itself; the aligned layout is now an axis story asserting data-layout.",
+      "replacedBy": "layout-aligned"
+    },
+    {
+      "id": "aligned-wide",
+      "reason": "Specimen measured geometry itself at a fixed width; width is measured by the harness.",
+      "replacedBy": "layout-aligned"
+    },
+    {
+      "id": "aligned-block",
+      "reason": "Specimen measured geometry itself; the block control is asserted through data-control.",
+      "replacedBy": "block-control"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Voice",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "The list shows its intro, a labelled group and rows that keep their controls beside the text.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Voice input",
+          "role": "heading"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-settings-list] [data-rcl-settings-row]",
+          "value": "2"
+        },
+        {
+          "kind": "role",
+          "name": "On",
+          "role": "button"
+        },
+        {
+          "attribute": "data-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-settings-list]",
+          "value": "auto"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Intro, group and two rows",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "variant": "card"
+      },
+      "axis": "variant",
+      "composition": {
+        "specimen": {
+          "export": "Voice",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "variant": [
+          "card"
+        ]
+      },
+      "description": "The card variant draws each group on its own bordered surface.",
+      "expect": [
+        {
+          "attribute": "data-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-settings-list]",
+          "value": "card"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-settings-list] [data-rcl-settings-row]",
+          "value": "2"
+        }
+      ],
+      "id": "variant-card",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Card surface",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "variant": "flush"
+      },
+      "axis": "variant",
+      "composition": {
+        "specimen": {
+          "export": "Voice",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "variant": [
+          "flush"
+        ]
+      },
+      "description": "The flush variant drops the surface and the row inset.",
+      "expect": [
+        {
+          "attribute": "data-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-settings-list]",
+          "value": "flush"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-settings-list] [data-rcl-settings-row]",
+          "value": "2"
+        }
+      ],
+      "id": "variant-flush",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Flush surface",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "density": "compact"
+      },
+      "axis": "density",
+      "composition": {
+        "specimen": {
+          "export": "Voice",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "density": [
+          "compact"
+        ]
+      },
+      "description": "Compact density tightens the gaps between groups and rows.",
+      "expect": [
+        {
+          "attribute": "data-density",
+          "kind": "attribute",
+          "selector": "[data-rcl-settings-list]",
+          "value": "compact"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-settings-list] [data-rcl-settings-row]",
+          "value": "2"
+        }
+      ],
+      "id": "density-compact",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Compact density",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "layout": "aligned"
+      },
+      "axis": "layout",
+      "composition": {
+        "specimen": {
+          "export": "Voice",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "layout": [
+          "aligned"
+        ]
+      },
+      "description": "The aligned layout stacks the control under its label and hint.",
+      "expect": [
+        {
+          "attribute": "data-layout",
+          "kind": "attribute",
+          "selector": "[data-rcl-settings-list]",
+          "value": "aligned"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-settings-list] [data-rcl-settings-row]",
+          "value": "2"
+        }
+      ],
+      "id": "layout-aligned",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Aligned layout",
+      "role": "axis"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Navigable",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A row with onSelect makes its label a button with a chevron while controls stay clickable.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-settings-list] [data-rcl-settings-row-select]",
+          "value": "2"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-settings-list] [data-rcl-settings-row-chevron]",
+          "value": "2"
+        },
+        {
+          "kind": "role",
+          "name": "Install",
+          "role": "button"
+        }
+      ],
+      "id": "navigable",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Rows that open something",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Controls",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A block control stays under the label and hint even in a wide container.",
+      "expect": [
+        {
+          "attribute": "data-control",
+          "kind": "attribute",
+          "selector": "[data-rcl-settings-list] [data-rcl-settings-row]",
+          "value": "block"
+        },
+        {
+          "kind": "role",
+          "name": "Left",
+          "role": "button"
+        }
+      ],
+      "id": "block-control",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Control kept below its label",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Bare",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A group with no rows still shows the intro and the group label.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-settings-list] [data-rcl-settings-row]",
+          "value": "0"
+        },
+        {
+          "kind": "role",
+          "name": "Voice input",
+          "role": "heading"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Group without rows",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Verbose",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A long label and hint wrap inside the row instead of spilling out of the list.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Change",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-settings-list]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long label, hint and unbroken tokens",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "SettingsList"
+}

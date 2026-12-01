@@ -85,6 +85,7 @@ react-component-library components index
 react-component-library components list --match header --tags layout,navigation
 react-component-library components get "<component-id>"
 react-component-library components content-set "<component-id>" ./Header.tsx --expected-sha256 "<sha>"
+react-component-library components content-delete "<component-id>" --path selectors.json
 react-component-library versions list "<component-id>"
 react-component-library versions show "<component-id>" 0.1.0
 react-component-library components ingest web-console ui/src/components/DrawerShell.tsx drawer-shell --slot ui-pattern
@@ -98,9 +99,24 @@ newer release. `--slot` must be `ui-primitive`, `ui-pattern` or `layout-nav`;
 anything else is refused before files are written.
 
 Use `draft-begin`, edit a temporary copy of its returned draft source path,
-and submit it through `content-set`; `draft-publish` validates and publishes
-that mutable draft. The Git-tracked library is the canonical source; SQLite
+and submit it through `content-set`; remove a companion file from the draft with
+`content-delete --path <file>` (draft only; it refuses the entry source and
+refreshes the derived catalog like a write); abandon the whole draft with
+`draft-discard <library-id> [--apply] [--force]` (preview by default; refuses a
+draft whose content differs from its release beyond the version stamp unless
+forced). `draft-begin` leaves behind legacy
+files the version-shape rule rejects unless the version imports them, and gives
+a component draft a minimal `usage-contract.json` when its release had none.
+`draft-publish` validates and publishes that mutable draft: the draft check, a browser component test of the draft (refusing on any non-passing result), the publish, then a browser component test of the release (see step 5 of
+[asset-update-flow.md](../guides/asset-update-flow.md)). The Git-tracked library is the canonical source; SQLite
 is the indexed registry and adoption ledger. See the checked edit loop in
+[asset-update-flow.md](../guides/asset-update-flow.md).
+
+`sweep [--resume] [--closure] [--component-id <id>] [--no-wait]` runs the five-stage test
+pipeline over every live library version as a server-owned job: the command starts (or
+joins) it, waits by polling and prints progress, and exits non-zero only for a blocked,
+interrupted, cancelled or errored sweep. `sweep-status [<sweep-id>]` reads its progress and
+failures; `sweep-cancel <sweep-id>` stops it after the version in flight. See
 [asset-update-flow.md](../guides/asset-update-flow.md).
 
 `asset check <catalog-id>` verifies generated catalog projections, runs scoped
@@ -109,6 +125,18 @@ when generated output or test evidence is stale; the result names the required
 write action. `asset record-check <catalog-id>` refreshes generated catalog
 files and records scoped gate evidence. Its appearance gates may start BAS
 capture, so use it only when that exact capture route is cleared.
+
+`asset check` judges only what its asset owns. Its generator stage runs the catalog
+generator scoped to that asset (manifest, story contract, lock and the asset's own
+`package.json` export entries), so another asset's missing export or stale projection
+never fails it; the whole-library `catalog build --check` is where those surface.
+
+`asset check` is about one version. `--version <version>` (an open draft is valid) pins
+every gate to that version in either profile, so findings on the immutable release
+beside a draft never reach its verdict. Without `--version` the edit profile pins the
+latest release and the publish profile leaves the gates unpinned. A fixture migration
+accepts a draft with `asset check <catalog-id> --version <draft> --json`: the `gates`
+stage must pass and carry no `catalog.story_*` finding.
 
 ## Scenario commands — `versions`
 

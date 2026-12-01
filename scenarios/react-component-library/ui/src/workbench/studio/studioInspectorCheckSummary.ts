@@ -13,10 +13,10 @@ import { rankReplacementCandidates } from "./nodeReplacement";
 export interface StudioInspectorCheckSummary {
   overflowFrames: DesignFrame[];
   measuredFrameCount: number;
-  overflowVerdict: Verdict | "unmeasured";
+  overflowVerdict: Verdict;
   targetTotal: number;
   targetUnder: number;
-  targetVerdict: Verdict | "unmeasured";
+  targetVerdict: Verdict;
   stateVerdict: Verdict;
   checks: ReturnType<typeof summarizeChecks>;
   steps: ReturnType<typeof hillClimbSteps>;
@@ -48,10 +48,11 @@ export function buildStudioInspectorCheckSummary({
   );
   const targetTotal = targetAudits.reduce((sum, audit) => sum + (audit?.buttons?.total ?? 0), 0);
   const targetUnder = targetAudits.reduce((sum, audit) => sum + (audit?.buttons?.under ?? 0), 0);
-  const overflowVerdict =
+  const overflowVerdict: Verdict =
     measuredFrameCount === 0 ? "unmeasured" : overflowFrames.length > 0 ? "fail" : "pass";
-  const targetVerdict = targetTotal === 0 ? "unmeasured" : targetUnder > 0 ? "warn" : "pass";
-  const stateVerdict = stateGap.missing.length > 0 ? "warn" : "pass";
+  const targetVerdict: Verdict =
+    targetTotal === 0 ? "unmeasured" : targetUnder > 0 ? "warn" : "pass";
+  const stateVerdict: Verdict = stateGap.missing.length > 0 ? "warn" : "pass";
   const checks = summarizeChecks([
     ...claims.map((claim) => claim.verdict),
     overflowVerdict,

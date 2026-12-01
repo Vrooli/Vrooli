@@ -1,6 +1,14 @@
-// Preview contract exports for ErrorBoundary 1.0.8.
-// The declarative story contract owns expectations; this module supplies the
-// typed specimen seam for versions whose composition is supplied by a harness.
-export function Default() {
-  return null;
+import { ErrorBoundary, type ErrorBoundaryProps } from "./ErrorBoundary";
+
+/** The only way to put a boundary in its error state is a child that throws while rendering. */
+function Broken(): never {
+  throw new Error("Render failed in RunHistory at record-0123456789abcdef");
+}
+
+export function Failing({ args }: { args: Omit<ErrorBoundaryProps, "children"> }) {
+  return (
+    <ErrorBoundary {...args}>
+      <Broken />
+    </ErrorBoundary>
+  );
 }

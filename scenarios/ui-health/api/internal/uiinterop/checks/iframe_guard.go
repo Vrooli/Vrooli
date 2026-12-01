@@ -89,7 +89,7 @@ func init() {
 func checkIframeGuard(ctx uiinterop.CheckContext) uiinterop.RuleResult {
 	const ruleID = "interop_iframe_guard"
 
-	content, relPath, _, err := findMainEntry(ctx.ScenarioRoot)
+	content, relPath, _, err := findUIEntry(ctx.ScenarioRoot)
 	if err != nil {
 		return uiinterop.RuleResult{
 			RuleID:     ruleID,

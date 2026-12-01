@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"react-component-library/internal/gatedecl"
 	"strings"
 	"testing"
 	"time"
@@ -32,8 +33,7 @@ func TestScoreHistoryCarriesForwardEvidenceAndMarksInstrumentMovement(t *testing
 	root := t.TempDir()
 	writeAsset(t, root, "button", "Button", "")
 	scenarioRoot := filepath.Join(root, "scenarios", "react-component-library")
-	config := `{"gateTiers":[{"id":"release-integrity"},{"id":"asset-quality"},{"id":"consumer-use"}],"gates":[{"id":"served-validation","tier":"asset-quality","rung":"verified","blocking":true,"appliesTo":["component"]}]}`
-	require.NoError(t, os.WriteFile(filepath.Join(scenarioRoot, "catalog", "config.json"), []byte(config), 0o644))
+	useGates(t, scenarioRoot, `[{"id":"served-validation","tier":"asset-quality","rung":"verified","blocking":true,"appliesTo":["component"]}]`)
 
 	database := db.NewSQLite(t)
 	require.NoError(t, apidb.EnsureSchemas(ctx, database, apidb.SchemaProviderFunc(Schema)))
@@ -117,7 +117,7 @@ func TestMergedEvidenceTreatsStalePersistedRowsAsAbsent(t *testing.T) {
 	require.NoError(t, os.MkdirAll(assetDir, 0o755))
 	require.NoError(t, os.MkdirAll(versionDir, 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(assetDir, "button.json"), []byte(`{"kind":"catalog-asset","asset":{"id":"controls.button","name":"Button","kind":"component","targets":["react-vite"],"target":{"maturity":"verified"}},"api":{"variants":{}}}`), 0o644))
-	require.NoError(t, os.WriteFile(filepath.Join(root, "scenarios", "react-component-library", "catalog", "config.json"), []byte(`{"gateTiers":[{"id":"release-integrity"},{"id":"asset-quality"},{"id":"consumer-use"}],"gates":[{"id":"api","tier":"release-integrity","rung":"implemented","blocking":true,"appliesTo":["component"]}]}`), 0o644))
+	useGates(t, filepath.Join(root, "scenarios", "react-component-library"), `[{"id":"api","tier":"release-integrity","rung":"implemented","blocking":true,"appliesTo":["component"]}]`)
 	require.NoError(t, os.WriteFile(filepath.Join(componentDir, "component.json"), []byte(`{"catalogId":"controls.button","latest":"1.0.0"}`), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(versionDir, "Button.tsx"), []byte(`export const Button = () => null;`), 0o644))
 	database := db.NewSQLite(t)
@@ -130,7 +130,7 @@ func TestMergedEvidenceTreatsStalePersistedRowsAsAbsent(t *testing.T) {
 	require.NoError(t, err)
 	store := NewEvidenceStore(database)
 	require.NoError(t, store.Save(context.Background(), []GateEvidence{{AssetID: "controls.button", Target: "react-vite", Gate: "visual", Result: "pass", SourceRevision: "stale"}}))
-	evidence, err := MergedEvidence(context.Background(), root, store)
+	evidence, err := MergedEvidence(context.Background(), root, store, GateEnvironment{})
 	require.NoError(t, err)
 	for _, item := range evidence {
 		if item.Gate == "visual" {
@@ -244,6 +244,28 @@ func TestCurrentRevisionForVersionChangesWhenStoryContractChanges(t *testing.T) 
 	second, err := CurrentRevisionForVersion(root, "rcl:Button", "1.0.0")
 	require.NoError(t, err)
 	require.NotEqual(t, first, second, "story contract changes must invalidate browser evidence")
+}
+
+// A version's stylesheet is imported by its module and inlined by the preview
+// bundler, so a CSS-only edit changes what every stored size, contrast and clip
+// verdict measured and must change the revision, in both revision paths.
+func TestRevisionsChangeWhenOnlyTheVersionStylesheetChanges(t *testing.T) {
+	root := t.TempDir()
+	writeAsset(t, root, "button", "Button", "")
+	css := filepath.Join(root, "scenarios", "react-component-library", "library", "components", "button", "versions", "1.0.0", "Button.css")
+	require.NoError(t, os.WriteFile(css, []byte(".button{padding:4px}"), 0o644))
+	firstVersion, err := CurrentRevisionForVersion(root, "rcl:Button", "1.0.0")
+	require.NoError(t, err)
+	firstLatest, err := CurrentRevision(root, "controls.button")
+	require.NoError(t, err)
+
+	require.NoError(t, os.WriteFile(css, []byte(".button{padding:12px}"), 0o644))
+	secondVersion, err := CurrentRevisionForVersion(root, "rcl:Button", "1.0.0")
+	require.NoError(t, err)
+	secondLatest, err := CurrentRevision(root, "controls.button")
+	require.NoError(t, err)
+	require.NotEqual(t, firstVersion, secondVersion, "version-pinned component test reports")
+	require.NotEqual(t, firstLatest, secondLatest, "per-asset gate evidence")
 }
 
 func writeAsset(t *testing.T, root, name, libraryName, dependencies string) {
@@ -369,7 +391,7 @@ func TestRecomputeEvidenceDoesNotFabricateTypesPass(t *testing.T) {
 	require.NoError(t, os.MkdirAll(assetDir, 0o755))
 	require.NoError(t, os.MkdirAll(versionDir, 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(assetDir, "button.json"), []byte(`{"kind":"catalog-asset","asset":{"id":"controls.button","name":"Button","kind":"component","targets":["react-vite"]},"api":{}}`), 0o644))
-	require.NoError(t, os.WriteFile(filepath.Join(root, "scenarios", "react-component-library", "catalog", "config.json"), []byte(`{"gateTiers":[{"id":"release-integrity"},{"id":"asset-quality"},{"id":"consumer-use"}],"gates":[{"id":"types","tier":"release-integrity","rung":"scaffolded","blocking":true,"appliesTo":["component"]}]}`), 0o644))
+	useGates(t, filepath.Join(root, "scenarios", "react-component-library"), `[{"id":"types","tier":"release-integrity","rung":"scaffolded","blocking":true,"appliesTo":["component"]}]`)
 	require.NoError(t, os.WriteFile(filepath.Join(componentDir, "component.json"), []byte(`{"catalogId":"controls.button","latest":"1.0.0"}`), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(versionDir, "Button.tsx"), []byte(`export const Button = () => null;`), 0o644))
 
@@ -441,8 +463,7 @@ func TestWarmPassProducesIdenticalEvidenceToColdPass(t *testing.T) {
 	// A declared asset nobody has built yet.
 	require.NoError(t, os.WriteFile(filepath.Join(scenarioRoot, "catalog", "assets", "controls", "ghost.json"),
 		[]byte(`{"kind":"catalog-asset","asset":{"id":"controls.ghost","kind":"component"}}`), 0o644))
-	require.NoError(t, os.WriteFile(filepath.Join(scenarioRoot, "catalog", "config.json"),
-		[]byte(`{"gateTiers":[{"id":"release-integrity"},{"id":"asset-quality"},{"id":"consumer-use"}],"gates":[{"id":"rtl","tier":"asset-quality","rung":"verified","blocking":true,"attribution":"attributable","appliesTo":["component"]}]}`), 0o644))
+	useGates(t, scenarioRoot, `[{"id":"rtl","tier":"asset-quality","rung":"verified","blocking":true,"attribution":"attributable","appliesTo":["component"]}]`)
 
 	key := func(rows []GateEvidence) map[string]string {
 		out := map[string]string{}
@@ -454,7 +475,7 @@ func TestWarmPassProducesIdenticalEvidenceToColdPass(t *testing.T) {
 
 	revisions, err := BuildRevisionIndex(root)
 	require.NoError(t, err)
-	cold, err := recomputeEvidenceWithSkip(root, nil, nil, revisions)
+	cold, err := recomputeEvidenceWithSkip(root, nil, nil, revisions, GateEnvironment{})
 	require.NoError(t, err)
 	require.NotEmpty(t, cold)
 
@@ -463,7 +484,7 @@ func TestWarmPassProducesIdenticalEvidenceToColdPass(t *testing.T) {
 	stale := staleAssetsByGate(root, cold, definitions, revisions)
 	require.Empty(t, stale["rtl"], "every asset was just measured, so nothing is stale")
 
-	warm, err := recomputeEvidenceWithSkip(root, nil, stale, revisions)
+	warm, err := recomputeEvidenceWithSkip(root, nil, stale, revisions, GateEnvironment{})
 	require.NoError(t, err)
 	require.Empty(t, warm, "a fully warm pass recomputes nothing")
 
@@ -491,4 +512,55 @@ func TestCorpusFindingMatchesNoAssetSoRunnerErrorCarriesTheFailure(t *testing.T)
 		"an attributed finding matches by implementation name")
 	require.False(t, hasFinding(attributed, "controls.button", "Button", "types"),
 		"and only the named asset")
+}
+
+// A dependency's publish reaches exactly the versions that follow it: a
+// dependent draft means the release that is active now, so its revision moves;
+// a dependent release is frozen on what its ledger observed, so its revision
+// does not. (The revision used to follow the newest directory on the major for
+// both, ordering versions as strings, which made 1.0.8 outrank 1.0.12.)
+func TestCurrentRevisionForVersionFollowsDependencyPublishesOnlyForDrafts(t *testing.T) {
+	root := t.TempDir()
+	scenarioRoot := filepath.Join(root, "scenarios", "react-component-library")
+	library := filepath.Join(scenarioRoot, "library", "components")
+	write := func(path, content string) {
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		require.NoError(t, os.WriteFile(path, []byte(content), 0o644))
+	}
+	require.NoError(t, os.MkdirAll(filepath.Join(scenarioRoot, "catalog", "assets"), 0o755))
+	write(filepath.Join(library, "Child", "component.json"), `{"libraryId":"rcl:Child"}`)
+	write(filepath.Join(library, "Parent", "component.json"), `{"libraryId":"rcl:Parent"}`)
+	for _, version := range []string{"1.0.8", "1.0.12"} {
+		write(filepath.Join(library, "Child", "versions", version, "Child.tsx"), "export const Child = '"+version+"';")
+	}
+	lock := `{"dependencies":[{"libraryId":"rcl:Child","major":1,"observed":"1.0.8"}]}`
+	for _, version := range []string{"2.0.0", "2.0.1-draft.1"} {
+		write(filepath.Join(library, "Parent", "versions", version, "Parent.tsx"), "export const Parent = 1;")
+		write(filepath.Join(library, "Parent", "versions", version, "dependencies.json"), lock)
+	}
+	revision := func(version string) string {
+		got, err := CurrentRevisionForVersion(root, "rcl:Parent", version)
+		require.NoError(t, err)
+		return got
+	}
+	releaseBefore, draftBefore := revision("2.0.0"), revision("2.0.1-draft.1")
+
+	// Child publishes 1.0.13.
+	write(filepath.Join(library, "Child", "versions", "1.0.13", "Child.tsx"), "export const Child = '1.0.13';")
+	require.Equal(t, releaseBefore, revision("2.0.0"), "a released parent stays on the child it was released with")
+	require.NotEqual(t, draftBefore, revision("2.0.1-draft.1"), "a parent draft follows the child's new release")
+
+	// A child draft is never a target: it moves nothing.
+	draftAfterPublish := revision("2.0.1-draft.1")
+	write(filepath.Join(library, "Child", "versions", "1.0.14-draft.1", "Child.tsx"), "export const Child = 'draft';")
+	require.Equal(t, draftAfterPublish, revision("2.0.1-draft.1"))
+}
+
+// useGates gives a test a small, known gate set: the catalog config carries the
+// tier vocabulary, and gatesJSON stands in for the compiled-in declarations
+// until the test ends.
+func useGates(t *testing.T, scenarioRoot, gatesJSON string) {
+	t.Helper()
+	require.NoError(t, os.WriteFile(filepath.Join(scenarioRoot, "catalog", "config.json"), []byte(`{"gateTiers":[{"id":"release-integrity"},{"id":"asset-quality"},{"id":"consumer-use"}]}`), 0o644))
+	t.Cleanup(gatedecl.Replace([]byte(gatesJSON)))
 }

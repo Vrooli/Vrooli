@@ -128,123 +128,9 @@ func renderHarnessHTML(id string, b internalpreview.Bundle, ex harnessStory, des
 `)
 	sb.WriteString(designSystemCSS)
 	sb.WriteString(`
-  html, body { margin: 0; padding: 0; min-height: 100vh; background: var(--color-background); color: var(--color-foreground); font-family: var(--font-sans, ui-sans-serif), system-ui, sans-serif; }
-  #root { min-height: 100vh; box-sizing: border-box; background: var(--color-background); }
-  html[data-rcl-capture="deterministic"] *,
-  html[data-rcl-capture="deterministic"] *::before,
-  html[data-rcl-capture="deterministic"] *::after {
-    animation-duration: 0s !important;
-    animation-delay: 0s !important;
-    transition-duration: 0s !important;
-    transition-delay: 0s !important;
-    caret-color: transparent !important;
-  }
-  .rcl-preview-gallery,
-  .rcl-preview-gallery #root { min-height: 100%; height: 100%; overflow: auto; }
-  .rcl-preview-gallery .rcl-preview-specimen { min-height: 100%; height: 100%; padding: 24px; }
-  .rcl-preview-specimen {
-    min-height: 100vh;
-    box-sizing: border-box;
-    display: grid;
-    place-items: center;
-    padding: clamp(24px, 6vw, 80px);
-    background:
-      radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--color-primary) 10%, transparent), transparent 42%),
-      linear-gradient(135deg, color-mix(in srgb, var(--color-surface) 54%, transparent), transparent 58%),
-      var(--color-background);
-  }
-  .rcl-preview-stage {
-    min-height: 100vh;
-    box-sizing: border-box;
-    width: 100%;
-    display: grid;
-    align-content: start;
-    background: var(--color-background);
-  }
-  .rcl-preview-stage--pattern { padding: clamp(24px, 4vw, 64px); }
-  .rcl-preview-stage--page,
-  .rcl-preview-stage--overlay { min-height: 100vh; padding: 0; }
-  /* Stable boundary for component-sheet screenshot evidence. */
-  [data-preview-sheet] { min-height: 100%; box-sizing: border-box; }
-  /* Isolated BAS/component-test evidence should describe the rendered
-     specimen, not a full browser viewport with a small control stranded in
-     the middle. Overlay and frame stories opt back into viewport geometry
-     below because their backdrop/focus context is part of the subject. */
-  html[data-rcl-capture-mode="isolated"] #root,
-  html[data-rcl-capture-mode="isolated"] [data-preview-sheet]:not(:has([role="dialog"])):not(:has([data-rcl-dialog])) {
-    min-height: 0;
-  }
-  html[data-rcl-capture-mode="isolated"] .rcl-preview-specimen,
-  html[data-rcl-capture-mode="isolated"] .rcl-preview-stage {
-    min-height: 0;
-  }
-  /* A fixed/absolute specimen has no in-flow height. Preserve the viewport
-     capture context only after the mounted boundary confirms that geometry. */
-  html[data-rcl-capture-mode="isolated"] [data-preview-sheet][data-preview-positioned="true"] {
-    min-height: 100vh;
-  }
-  [data-preview-sheet]:has([data-preview-harness-density="compact"]) {
-    width: min(100%, 640px);
-    margin-inline: auto;
-  }
-  /* Fixed overlays paint outside a tight content box. Keep the host-owned
-     capture boundary viewport-sized whenever a story contains an overlay so
-     the authoritative screenshot includes the surface, backdrop, and focus
-     context instead of clipping to the trigger's bounds. */
-  [data-preview-sheet]:has([data-rcl-dialog]),
-  [data-preview-sheet]:has([role="dialog"]) {
-    min-height: 100vh;
-    width: 100%;
-  }
-  .rcl-preview-well {
-    width: min(100%, 760px);
-    box-sizing: border-box;
-    padding: clamp(24px, 5vw, 56px);
-    border: var(--border-hairline) solid color-mix(in srgb, var(--color-border) 72%, transparent);
-    border-radius: var(--radius-sheet);
-    background: color-mix(in srgb, var(--color-surface) 88%, transparent);
-    box-shadow: var(--elev-overlay);
-    /*
-      Keep the specimen shell from becoming a containing block. CSS
-      backdrop-filter changes the containing block for fixed descendants,
-      which would trap modal/command-palette previews inside this card rather
-      than showing their real viewport-sized behavior.
-    */
-  }
-  .rcl-preview-well__meta {
-    margin: 0 0 var(--space-md);
-    color: var(--color-muted-foreground);
-    font-size: var(--text-label-size);
-    font-weight: 700;
-    letter-spacing: .08em;
-    line-height: var(--text-label-line);
-    text-transform: uppercase;
-  }
-  .rcl-preview-well__content { display: grid; place-items: center; min-height: 96px; }
-  .rcl-preview-well__content > * { max-width: 100%; }
-  .rcl-preview-fixture {
-    display: grid;
-    gap: var(--space-sm);
-    min-height: 260px;
-    box-sizing: border-box;
-    padding: var(--space-lg);
-    border: var(--border-hairline) solid var(--color-border);
-    border-radius: var(--radius-panel);
-    background: var(--color-surface-raised);
-    color: var(--color-foreground);
-  }
-  .rcl-preview-fixture__heading { color: var(--color-muted-foreground); font-size: var(--text-label-size); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-  .rcl-preview-fixture__rows { display: grid; align-content: start; gap: var(--space-2xs); }
-  .rcl-preview-fixture__row { block-size: var(--space-sm); border-radius: var(--radius-control); background: var(--color-surface-muted); }
-  .rcl-preview-fixture__row:nth-child(1) { inline-size: 88%; }
-  .rcl-preview-fixture__row:nth-child(2) { inline-size: 66%; }
-  .rcl-preview-fixture__row:nth-child(3) { inline-size: 76%; }
-  [data-frame-asset="navigation.page"] { min-height: 100vh; }
-  @media (max-width: 520px) {
-    .rcl-preview-specimen { padding: 24px 16px; }
-  }
-  #preview-importmap-diagnostics,
-  #preview-error { padding: 16px; font-family: ui-monospace, SFMono-Regular, monospace; color: #ff8c8c; white-space: pre-wrap; }
+`)
+	sb.WriteString(harnessCSS)
+	sb.WriteString(`
 </style>
 <script type="importmap">
 `)
@@ -316,15 +202,6 @@ func renderHarnessHTML(id string, b internalpreview.Bundle, ex harnessStory, des
 	return sb.String()
 }
 
-func loadAxeCoreJavaScript(repoRoot string) string {
-	path := filepath.Join(repoRoot, "scenarios", "react-component-library", "ui", "node_modules", "axe-core", "axe.min.js")
-	data, err := os.ReadFile(path)
-	if err != nil || len(data) == 0 || len(data) > 1024*1024 {
-		return ""
-	}
-	return string(data)
-}
-
 func renderHarnessJavaScript(id string, b internalpreview.Bundle, ex harnessStory) string {
 	replacements := map[string]string{
 		"__COMPONENT_MODULE_URL__":         jsString("data:text/javascript;base64," + base64Encode(b.JS)),
@@ -345,17 +222,19 @@ func renderHarnessJavaScript(id string, b internalpreview.Bundle, ex harnessStor
 		"__STORY_EXPECT__":                 jsonArrayLiteral(ex.ExpectJSON),
 		"__STORY_COMPOSITION__":            compositionJSON(ex.Composition),
 		"__STORY_GEOMETRY__":               geometryJSON(ex.Geometry),
-		"__STORY_MODE__":                   jsString(string(ex.Mode)),
 		"__STORY_SLOT__":                   jsString(ex.Slot),
 		"__STORY_ASSET_KIND__":             jsString(string(ex.AssetKind)),
 		"__STORY_ARCHETYPE__":              jsString(ex.Archetype),
+		"__STORY_HOST__":                   hostJSON(ex.Host),
+		"__STORY_ALIASES__":                jsonArrayLiteral(ex.AliasesJSON),
 		"__STORY_FIXTURE__":                fixtureJSON(ex.Fixture, b.FixtureJSON),
 		"__PREVIEW_ID__":                   jsString(id),
 		"__BUNDLE_SHA256__":                jsString(b.SHA256),
 	}
-	// The evaluator is embedded into the same module as the harness so the
-	// browser and jsdom paths execute one implementation.
-	script := storyEvaluatorJavaScript + "\n" + harnessJavaScript
+	// The evaluator and the fixture-check rules are embedded into the same
+	// module as the harness so the browser and jsdom paths execute one
+	// implementation.
+	script := storyEvaluatorJavaScript + "\n" + fixtureChecksJavaScript + "\n" + harnessJavaScript
 	for placeholder, replacement := range replacements {
 		script = strings.ReplaceAll(script, placeholder, replacement)
 	}

@@ -356,6 +356,19 @@ func (f *FakeRepository) GetVersion(ctx context.Context, componentID, version st
 	return components.ComponentVersion{}, components.ErrComponentNotFound{IDOrLibraryID: componentID + "@" + version}
 }
 
+func (f *FakeRepository) VersionPresence(ctx context.Context, componentID, version string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	v, ok := f.versions[componentID][version]
+	if !ok {
+		return "", components.ErrComponentNotFound{IDOrLibraryID: componentID + "@" + version}
+	}
+	if v.Presence == "" {
+		return "materialized", nil
+	}
+	return v.Presence, nil
+}
+
 func (f *FakeRepository) SetVersionPresence(ctx context.Context, componentID, version, presence string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

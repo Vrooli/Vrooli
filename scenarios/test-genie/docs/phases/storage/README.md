@@ -98,6 +98,20 @@ non-failing debt.
 | `STORAGE_ACCOUNTABILITY_UNRECONCILED` | declaration_accountability | L2 | WARNING | No |
 | `STORAGE_ACCOUNTABILITY_UNGOVERNED` | declaration_accountability | L3 | WARNING | No |
 | `STORAGE_BUDGET_BELOW_OBSERVED` | declaration_accountability | L2 | ERROR | Yes |
+| `STORAGE_SQLITE_MAINTENANCE_LEGACY` | declaration_accountability | L2 | WARNING | No |
+| `STORAGE_SQLITE_MAINTENANCE_REQUIRED` | declaration_accountability | L2 | ERROR | Yes |
+| `STORAGE_SQLITE_MAINTENANCE_INVALID` | declaration_accountability | L2 | ERROR | Yes |
+
+New or changed first-party SQLite files require
+`storage.entries.<entry>.sqlite_maintenance` on the main database declaration. Choose
+`incremental` with the repository-relative owner implementation, `reuse`
+with a positive `budget.max_bytes`, or `external` for an upstream-managed
+or read-only database. Explain the choice in `rationale`. WAL and SHM
+sidecars share the main file's policy. Storage Manager measures these files
+and leaves reclamation to the owner, including during parent-directory
+retention. The phase checks declarations and statically resolvable Go SQLite
+openers without opening a database. The checked-in baseline keeps unchanged
+legacy declarations and known legacy openers report-only.
 
 The remaining accountability codes are advisory detail: they explain which rung
 marker fired but do not move the ladder on their own. All are WARNING and none

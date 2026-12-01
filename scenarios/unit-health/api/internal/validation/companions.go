@@ -56,20 +56,22 @@ type companionExport struct {
 }
 
 type companionSymbol struct {
-	Name      string   `json:"name"`
-	Kind      string   `json:"kind"`
-	Signature string   `json:"signature,omitempty"`
-	Methods   []string `json:"methods,omitempty"`
+	Name             string            `json:"name"`
+	Kind             string            `json:"kind"`
+	Signature        string            `json:"signature,omitempty"`
+	Methods          []string          `json:"methods,omitempty"`
+	MethodSignatures map[string]string `json:"method_signatures,omitempty"`
 }
 
 type localDeclaration struct {
-	Name      string
-	Kind      string
-	Signature string
-	Methods   map[string]bool
-	File      string
-	Line      int
-	TestOnly  bool
+	Name             string
+	Kind             string
+	Signature        string
+	Methods          map[string]bool
+	MethodSignatures map[string]string
+	File             string
+	Line             int
+	TestOnly         bool
 }
 
 // companionMatch is the single export a local declaration was resolved to,
@@ -194,8 +196,8 @@ func collectLocalDeclarations(root string) []localDeclaration {
 			return
 		}
 		fset := token.NewFileSet()
-		file, err := parser.ParseFile(fset, path, nil, 0)
-		if err != nil || file == nil {
+		file := parseHandwrittenGoFile(fset, path)
+		if file == nil {
 			return
 		}
 		testOnly := isTestSupportFile(path)
@@ -243,6 +245,17 @@ func collectLocalDeclarations(root string) []localDeclaration {
 	return declarations
 }
 
+// parseHandwrittenGoFile returns source that a scenario owner can maintain.
+// Companion findings are advice to adopt or retire declarations; generated
+// output must be fixed at its generator, not by replacing one emitted symbol.
+func parseHandwrittenGoFile(fset *token.FileSet, path string) *ast.File {
+	file, err := parser.ParseFile(fset, path, nil, parser.ParseComments)
+	if err != nil || file == nil || ast.IsGenerated(file) {
+		return nil
+	}
+	return file
+}
+
 func nodeSignature(node ast.Node) string {
 	var buf strings.Builder
 	if err := format.Node(&buf, token.NewFileSet(), node); err != nil {
@@ -258,13 +271,14 @@ func nodeSignature(node ast.Node) string {
 // both invented methods a type does not have and hid the ones it does.
 func enrichMethodSets(root string, declarations []localDeclaration) {
 	byReceiver := map[string]map[string]bool{}
+	signaturesByReceiver := map[string]map[string]string{}
 	walkSourceFiles(root, func(path string) {
 		if !strings.HasSuffix(path, ".go") {
 			return
 		}
 		fset := token.NewFileSet()
-		file, err := parser.ParseFile(fset, path, nil, 0)
-		if err != nil || file == nil {
+		file := parseHandwrittenGoFile(fset, path)
+		if file == nil {
 			return
 		}
 		for _, decl := range file.Decls {
@@ -282,17 +296,49 @@ func enrichMethodSets(root string, declarations []localDeclaration) {
 			}
 			if ast.IsExported(fn.Name.Name) {
 				byReceiver[key][fn.Name.Name] = true
+				if signaturesByReceiver[key] == nil {
+					signaturesByReceiver[key] = map[string]string{}
+				}
+				signaturesByReceiver[key][fn.Name.Name] = methodShapeSignature(fn.Type)
 			}
 		}
 	})
 	for i := range declarations {
 		if declarations[i].Kind == "type" {
 			declarations[i].Methods = byReceiver[methodSetKey(declarations[i].File, declarations[i].Name)]
+			declarations[i].MethodSignatures = signaturesByReceiver[methodSetKey(declarations[i].File, declarations[i].Name)]
 			if declarations[i].Methods == nil {
 				declarations[i].Methods = map[string]bool{}
 			}
 		}
 	}
+}
+
+// methodShapeSignature records the callable types, excluding parameter names:
+// Go permits callers to choose those names freely, and they do not change a
+// method's contract.
+func methodShapeSignature(function *ast.FuncType) string {
+	if function == nil {
+		return ""
+	}
+	clone := *function
+	clone.Params = cloneFieldList(function.Params)
+	clone.Results = cloneFieldList(function.Results)
+	return nodeSignature(&clone)
+}
+
+func cloneFieldList(fields *ast.FieldList) *ast.FieldList {
+	if fields == nil {
+		return nil
+	}
+	clone := *fields
+	clone.List = make([]*ast.Field, len(fields.List))
+	for i, field := range fields.List {
+		fieldClone := *field
+		fieldClone.Names = nil
+		clone.List[i] = &fieldClone
+	}
+	return &clone
 }
 
 func methodSetKey(file, receiver string) string {
@@ -386,6 +432,9 @@ func companionSymbolMatches(local localDeclaration, symbol companionSymbol) bool
 		if !local.Methods[method] {
 			return false
 		}
+		if expected := symbol.MethodSignatures[method]; expected != "" && normalizeSignature(local.MethodSignatures[method]) != normalizeSignature(expected) {
+			return false
+		}
 	}
 	return true
 }
@@ -477,6 +526,9 @@ func companionSymbolReimplemented(local localDeclaration, symbol companionSymbol
 	}
 	for method := range local.Methods {
 		if !owned[method] {
+			return false
+		}
+		if expected := symbol.MethodSignatures[method]; expected != "" && normalizeSignature(local.MethodSignatures[method]) != normalizeSignature(expected) {
 			return false
 		}
 	}

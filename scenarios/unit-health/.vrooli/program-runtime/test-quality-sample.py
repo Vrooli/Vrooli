@@ -140,10 +140,19 @@ def step_classify():
             if not corpus:
                 raise NameError("no review excerpts available")
             child = lib.ai_gateway.classify_batch(corpus=corpus, labels=sorted(LABELS), instruction="Label only the supplied redacted test excerpts. Return uncertain when context is insufficient.")
-            batch = child.head(1) if hasattr(child, "head") else []
-            payload = batch[0] if batch else {}
+            payload = program.child_envelope(child, invalid_class="invalid_response", where="classify:review")
+            child_errors = payload.get("errors", [])
+            if payload.get("status") == "failed":
+                env["errors"].extend(issue for issue in child_errors if issue.get("class") == "invalid_response")
             available = [candidate for candidate in review_rows if candidate["testIdentity"] not in body_failures]
-            for item in (payload.get("signals", {}).get("results", []) if isinstance(payload, dict) else []):
+            classification_results = (payload.get("signals") or {}).get("results", [])
+            if not isinstance(classification_results, list):
+                classification_results = []
+                env["errors"].append({"class":"invalid_response", "detail":"AI Gateway classification results were not an array", "where":"classify"})
+            for item in classification_results:
+                if not isinstance(item, dict):
+                    env["errors"].append({"class":"invalid_response", "detail":"AI Gateway returned a non-object classification result", "where":"classify"})
+                    continue
                 idx = item.get("index"); label = item.get("label")
                 if isinstance(idx, int) and 0 <= idx < len(available): supplied[available[idx]["testIdentity"]] = {"label": label}
             env["evidence"].append({"binding":"ai-gateway/inference/run-batch", "promptVersion":"test-quality-review/v2", "schemaVersion":"test-quality-labels/v1", "body_excerpts":len(corpus)})

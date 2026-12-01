@@ -2,17 +2,25 @@ import { useEffect, useMemo, useState } from "react";
 
 import { useTranslation } from "../../i18n";
 import type { CatalogAsset, WorkbenchStory } from "../data";
-import { cx } from "../cx";
 import { Empty } from "../primitives";
 import type { FixtureStatus } from "./FixtureFrame";
-import {
-  buildFixtureBench,
-  initialPaint,
-  type FixturePaint,
-} from "./fixtureBench";
+import { buildFixtureBench, initialPaint, type FixturePaint } from "./fixtureBench";
 import { FixtureTile } from "./FixtureTile";
-import type { FixtureSurface } from "./fixtureTheme";
-import type { ComponentProbe } from "./componentProbe";
+import { PreviewEnvironmentControls } from "./PreviewEnvironmentControls";
+import {
+  fixtureSurfaceFor,
+  simulationFilter,
+  type PreviewEnvironmentState,
+} from "./previewEnvironment";
+import type { FixtureChecks, SubjectBox } from "./fixtureChecks";
+import {
+  failingWidths,
+  flagLabel,
+  widthFailureText,
+  type FixtureFlag,
+  type FixtureRollup,
+} from "./fixtureEvidence";
+import { useTranslate } from "../translate";
 
 export interface FixtureBenchProps {
   asset: CatalogAsset;
@@ -27,7 +35,19 @@ export interface FixtureBenchProps {
   onStatus: (storyId: string, status: FixtureStatus, message?: string) => void;
   onRetry: (storyId: string) => void;
   onMeasure?: (storyId: string, paint: FixturePaint) => void;
-  onProbe?: (storyId: string, probe: ComponentProbe) => void;
+  onChecks?: (storyId: string, checks: FixtureChecks | null) => void;
+  /** The component test rollup; fixtures it did not clear carry a quiet marker. */
+  rollup?: FixtureRollup;
+  /** The selected fixture's undersized touch targets, as the harness reported them. */
+  targets?: readonly SubjectBox[];
+  /** The environment shared with the In Context tab. */
+  environment: PreviewEnvironmentState;
+}
+
+/** Only a fixture the test did not clear is marked; a passing one stays quiet. */
+function flagFor(rollup: FixtureRollup | undefined, storyId: string): FixtureFlag | undefined {
+  const verdict = rollup?.stories[storyId];
+  return verdict === "warn" || verdict === "fail" || verdict === "unmeasured" ? verdict : undefined;
 }
 
 export function FixtureBench({
@@ -43,15 +63,26 @@ export function FixtureBench({
   onStatus,
   onRetry,
   onMeasure,
-  onProbe,
+  onChecks,
+  rollup,
+  targets,
+  environment,
 }: FixtureBenchProps) {
   const { t } = useTranslation();
-  const [surface, setSurface] = useState<FixtureSurface>("dark");
+  const tr = useTranslate();
+  const widthFlagText = (current: FixtureRollup, storyId: string): string | undefined => {
+    const widths = failingWidths(current, storyId);
+    return widths.length > 0 ? widthFailureText(widths, tr) : undefined;
+  };
+  const surface = fixtureSurfaceFor(environment.value.theme);
+  const filter = simulationFilter(environment.value);
   const [showHidden, setShowHidden] = useState(false);
   const [measurements, setMeasurements] = useState<Record<string, FixturePaint>>({});
   const [messages, setMessages] = useState<Record<string, string>>({});
   const model = useMemo(() => buildFixtureBench(stories), [stories]);
-  const selectedIsHidden = Boolean(selectedId && model.hidden.some((story) => story.id === selectedId));
+  const selectedIsHidden = Boolean(
+    selectedId && model.hidden.some((story) => story.id === selectedId),
+  );
 
   useEffect(() => {
     if (selectedIsHidden) setShowHidden(true);
@@ -70,8 +101,7 @@ export function FixtureBench({
     );
   }
 
-  const paintFor = (story: WorkbenchStory) =>
-    measurements[story.id] ?? initialPaint(story, asset);
+  const paintFor = (story: WorkbenchStory) => measurements[story.id] ?? initialPaint(story, asset);
 
   const recordMeasure = (storyId: string, next: FixturePaint) => {
     setMeasurements((current) => {
@@ -104,8 +134,14 @@ export function FixtureBench({
       status={statuses[story.id] ?? "loading"}
       paint={paintFor(story)}
       surface={surface}
+      environment={environment.value}
+      filter={filter}
       measured={Boolean(measurements[story.id])}
       message={messages[story.id]}
+      flag={flagFor(rollup, story.id)}
+      flagText={rollup ? flagLabel(rollup, story.id, tr) : undefined}
+      widthFlag={rollup ? widthFlagText(rollup, story.id) : undefined}
+      targets={selectedId === story.id && environment.value.targets ? targets : undefined}
       onSelect={onSelect}
       onStatus={(storyId, status, message) => {
         setMessages((current) =>
@@ -114,7 +150,7 @@ export function FixtureBench({
         onStatus(storyId, status, message);
       }}
       onMeasure={recordMeasure}
-      onProbe={(storyId, probe) => onProbe?.(storyId, probe)}
+      onChecks={(storyId, checks) => onChecks?.(storyId, checks)}
       onRetry={onRetry}
     />
   );
@@ -145,32 +181,12 @@ export function FixtureBench({
               hidden: model.hidden.length,
             })}
           </p>
-          <div
-            className="wb-bench-surface-toggle"
-            role="group"
-            aria-label={t("workbench.component.fixtureSurface", {
-              defaultValue: "Fixture surface",
+          <PreviewEnvironmentControls
+            environment={environment}
+            autoTheme={t("workbench.environment.autoFixtures", {
+              defaultValue: "Auto is the workbench's own dark surface.",
             })}
-          >
-            <button
-              type="button"
-              className={cx(surface === "dark" && "is-on")}
-              aria-pressed={surface === "dark"}
-              data-testid="fixture-surface-dark"
-              onClick={() => setSurface("dark")}
-            >
-              {t("workbench.component.surfaceDark", { defaultValue: "Dark" })}
-            </button>
-            <button
-              type="button"
-              className={cx(surface === "light" && "is-on")}
-              aria-pressed={surface === "light"}
-              data-testid="fixture-surface-light"
-              onClick={() => setSurface("light")}
-            >
-              {t("workbench.component.surfaceLight", { defaultValue: "Light" })}
-            </button>
-          </div>
+          />
         </div>
 
         {model.anatomy ? (
@@ -186,7 +202,8 @@ export function FixtureBench({
         ) : (
           <p className="wb-bench-note" role="status">
             {t("workbench.component.noAnatomy", {
-              defaultValue: "This contract has no anatomy frame. The axes and boundaries are below.",
+              defaultValue:
+                "This contract has no anatomy frame. The axes and boundaries are below.",
             })}
           </p>
         )}

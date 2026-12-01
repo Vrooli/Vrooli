@@ -56,6 +56,12 @@ func (s *service) IngestComponent(ctx context.Context, in IngestComponentInput) 
 	if !strings.HasSuffix(in.SourceFile, ".tsx") {
 		return IngestComponentResult{}, fmt.Errorf("source_file must be a .tsx file")
 	}
+	// A version folder carries a contract only in an isolated library root. In
+	// the real library the scenario-level declaration is the only claims
+	// authority, so asking to carry one is an error rather than a silent drop.
+	if strings.TrimSpace(in.ExperienceContractPath) != "" && !isolatedLibraryRoot(s.source.Root()) {
+		return IngestComponentResult{}, fmt.Errorf("experience contract %q cannot be carried into the library: a version never holds its own contract; declare it at experience/components/%s.json", in.ExperienceContractPath, kebabAssetName(in.Slug))
+	}
 	contract, err := readIngestExperienceContract(ctx, s.ingest, in.Scenario, in.ExperienceContractPath)
 	if err != nil {
 		return IngestComponentResult{}, err

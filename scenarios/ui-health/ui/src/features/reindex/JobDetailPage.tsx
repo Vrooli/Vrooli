@@ -2,8 +2,8 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Loader2 } from "lucide-react";
 
 import { Badge } from "../../components/ui/Badge";
-import { Button } from "../../components/ui/Button";
-import { Card, CardBody, CardHeader, CardTitle } from "../../components/ui/Card";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ProgressBar } from "../../components/ui/ProgressBar";
 import { selectors } from "../../consts/selectors";
@@ -113,7 +113,7 @@ export function JobDetailPage() {
                 <span className="break-all font-mono text-sm">{jobId}</span>
               </CardTitle>
             </CardHeader>
-            <CardBody>
+            <CardContent>
               <dl
                 className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-[max-content_1fr]"
                 data-testid={selectors.reindex.detail.meta}
@@ -149,18 +149,18 @@ export function JobDetailPage() {
                   <span className="tabular-nums font-mono">{total}</span>
                 </DefRow>
               </dl>
-            </CardBody>
+            </CardContent>
           </Card>
 
           <Card>
-            <CardBody>
+            <CardContent>
               <ProgressBar
                 value={pct}
                 label={t(strings.pages.reindex.job.progress)}
                 tone={tone}
                 data-testid={selectors.reindex.detail.progress}
               />
-            </CardBody>
+            </CardContent>
           </Card>
 
           {status.data.error ? (
@@ -178,7 +178,7 @@ export function JobDetailPage() {
               type="button"
               variant="danger"
               onClick={() => cancel.mutate(jobId)}
-              loading={cancel.isPending}
+              pending={cancel.isPending} pendingLabel={t(strings.pages.reindex.job.cancelling)}
               data-testid={selectors.reindex.detail.cancel}
               className="self-start"
             >

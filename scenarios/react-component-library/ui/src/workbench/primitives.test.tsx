@@ -225,3 +225,14 @@ describe("field association", () => {
     expect(document.querySelector(".wb-meter-fill")).toHaveStyle({ width: "100%" });
   });
 });
+
+describe("Skeleton", () => {
+  it("never grows past its container, whatever fixed width it was given", () => {
+    const { container } = renderWithProviders(<Skeleton height={18} width={520} />, {
+      withoutRouter: true,
+    });
+    const skeleton = container.querySelector<HTMLElement>(".wb-skeleton");
+    expect(skeleton?.style.width).toBe("520px");
+    expect(skeleton?.style.maxWidth).toBe("100%");
+  });
+});

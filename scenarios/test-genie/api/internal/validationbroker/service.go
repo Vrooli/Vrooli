@@ -227,11 +227,16 @@ func (s *Service) CreateEvidenceProduction(ctx context.Context, req *connect.Req
 			return connect.NewResponse(&validationv1.CreateEvidenceProductionResponse{Receipt: receipt}), nil
 		}
 	}
+	if request.GetExpectedCandidateIdentity() == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("expected candidate identity is required"))
+	}
+	if request.GetCandidateEvidence() != nil {
+		if err := validateCandidateEvidenceReference(request.GetCandidateEvidence(), request.GetCandidateScenario()); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+	}
 	if s.evidenceDeclarations == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("evidence producer declarations are unavailable"))
-	}
-	if request == nil || request.GetExpectedCandidateIdentity() == nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("expected candidate identity is required"))
 	}
 	pinned, err := s.evidenceDeclarations.ResolveEvidenceProducer(ctx, request.GetProvider(), request.GetProducer(), request.GetCandidateScenario())
 	if err != nil {
@@ -250,6 +255,7 @@ func (s *Service) CreateEvidenceProduction(ctx context.Context, req *connect.Req
 	pinned.SourceIdentity = sourceIdentity.GetIdentity()
 	intent := &validationv1.ValidationIntent{
 		SchemaVersion: ReceiptSchemaVersion, IdempotencyKey: request.GetIdempotencyKey(), CallerScenario: request.GetCallerScenario(), CallerExecutionId: request.GetCallerExecutionId(), PlanId: request.GetPlanId(),
+		CandidateEvidence:      cloneCandidateEvidence(request.GetCandidateEvidence()),
 		Targets:                []*commonv1.ValidationTarget{{Kind: commonv1.ValidationTargetKind_VALIDATION_TARGET_KIND_SCENARIO, Id: request.GetCandidateScenario()}},
 		Purpose:                validationv1.ValidationPurpose_VALIDATION_PURPOSE_EVIDENCE_PRODUCTION,
 		RequiredStrength:       validationv1.ValidationStrength_VALIDATION_STRENGTH_TARGETED,
@@ -471,6 +477,25 @@ func (s *Service) GetValidation(ctx context.Context, req *connect.Request[valida
 		return nil, connectError(err)
 	}
 	return connect.NewResponse(&validationv1.GetValidationResponse{Receipt: receipt}), nil
+}
+
+func (s *Service) GetRepositoryTestEvidence(ctx context.Context, req *connect.Request[validationv1.GetRepositoryTestEvidenceRequest]) (*connect.Response[validationv1.GetRepositoryTestEvidenceResponse], error) {
+	if req == nil || req.Msg == nil || strings.TrimSpace(req.Msg.GetReceiptId()) == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("receipt_id is required"))
+	}
+	evidence, err := GetRepositoryTestEvidence(ctx, s.repo, req.Msg.GetReceiptId())
+	if err != nil {
+		return nil, connectError(err)
+	}
+	return connect.NewResponse(&validationv1.GetRepositoryTestEvidenceResponse{
+		ReceiptId: evidence.ReceiptID, IntentDigest: evidence.IntentDigest, ReceiptDigest: evidence.ReceiptDigest,
+		AdmittedSourceTree: evidence.AdmittedSourceTree, ObservedSourceTree: evidence.ObservedSourceTree,
+		SuiteId: evidence.SuiteID, SuiteDigest: evidence.SuiteDigest, Outcome: evidence.Outcome,
+		WorkspaceSandboxOperationId: evidence.WorkspaceSandboxOperationID, ResultDigest: evidence.ResultDigest,
+		CleanupDigest: evidence.CleanupDigest, SourceIntactBefore: evidence.SourceIntactBefore,
+		SourceIntactAfter: evidence.SourceIntactAfter, CleanupComplete: evidence.CleanupComplete,
+		ReceiptState: evidence.ReceiptState,
+	}), nil
 }
 
 func (s *Service) WaitValidation(ctx context.Context, req *connect.Request[validationv1.WaitValidationRequest]) (*connect.Response[validationv1.WaitValidationResponse], error) {

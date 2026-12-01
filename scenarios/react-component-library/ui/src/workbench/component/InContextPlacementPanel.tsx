@@ -36,16 +36,6 @@ export function InContextPlacementPanel({
     : chosen && !topCandidates.some((candidate) => candidate.slotId === chosen.slotId)
       ? [chosen, ...topCandidates.slice(0, 2)]
       : topCandidates;
-  const roleWarning =
-    chosen && chosen.compatible && chosen.roleMatch !== "exact" && chosen.roleMatch !== "family"
-      ? t("workbench.component.ctxRoleWarning", {
-          defaultValue:
-            "{{slot}} accepts {{kind}} by kind, but its role is {{role}}. A slot whose role names {{kind}} would be a stronger match.",
-          slot: chosen.label,
-          kind: decision.profile.kind,
-          role: chosen.role ?? t("workbench.component.ctxRoleOpen", { defaultValue: "open" }),
-        })
-      : null;
   const why =
     decision.manual && chosen
       ? chosen.slotId === best?.slotId
@@ -112,20 +102,6 @@ export function InContextPlacementPanel({
               })}
             </p>
           </div>
-
-          {!chosen.compatible ? (
-            <p className="ic-note is-warn" role="status">
-              {t("workbench.component.ctxMismatch", {
-                defaultValue:
-                  "No slot on this page declares {{kind}}. It is placed unproven — pick another slot or a different page template.",
-                kind: decision.profile.kind,
-              })}
-            </p>
-          ) : roleWarning ? (
-            <p className="ic-note is-warn" role="status" data-testid="slot-role-warning">
-              {roleWarning}
-            </p>
-          ) : null}
 
           <div
             className="ic-slots"

@@ -28,7 +28,7 @@ uses SQLite as an indexed registry and adoption ledger.
 | Dependency declarations | deps | SQLite `component_dep_declarations` | Version source header `@deps` | Rebuilt by index | Stores one row per component version, dependency name, range, and kind (`runtime`, `peer`, `dev`) for adoption validation. |
 | Adoption suggestions | adoptions | Derived at request time | Inventory surfaces + component registry + validation verdicts + adoption ledger | Not persisted | Suggestions carry their inventory path and human-readable reason strings; existing adoption pairs are excluded. |
 | Catalog gate evidence | catalogcoverage | SQLite `catalog_gate_evidence` | Gate runner result for a resolved asset version | Append-only, newest three repeats retained per asset/target/gate/version | Version-scoped verdict history; the current coverage projection selects the latest version. |
-| Component test reports | componenttests | SQLite `component_test_reports` | Component test runner | Five newest payloads per component/version plus first pass and first failure, bounded by a 256 MiB total payload ceiling | Evicted payloads remain represented by the version rollup counters; the byte ceiling is enforced after every write and at startup. |
+| Component test reports | componenttests | SQLite `component_test_reports` (plain JSON) plus `accessibility_gz` (gzipped axe snapshots) | Component test runner | One rule in `api/internal/componenttests/retention.go`: kept for a version that is in the library are its newest report per closure setting and its first pass and first failure; the rest are evictable (newest five per version, then oldest first within a 128 MiB budget that counts evictable rows only); a draft its release has superseded, and any version no longer in the library, keeps nothing | Evicted payloads remain represented by the version rollup counters; the rule runs after every write and at startup, and startup also moves pre-split rows' snapshots into the compressed column. |
 | Component version test rollups | componenttests | SQLite `component_version_test_rollup` | Component test report writer | Until the version is retired | Lossless pass/fail/blocked totals keyed by stable library id and version. |
 | Version ledger | versionledger | SQLite `version_ledger` | Replayable projection of indexed versions, gate evidence, test rollups, and adoption facts | Durable, including evicted and retired versions | Stable `(library_id, version)` analytical row; source content is never copied into this projection. `versions export-archive` is the portable backup of the identity and file mirror tables. |
 
@@ -115,6 +115,24 @@ SQLite table needs a new column, index, or primary-key shape, apply a
 one-shot `/tmp/react-component-library/migrate-*.sql` migration with the
 scenario stopped. Do not recreate the database just to satisfy schema
 drift.
+
+## SQLite file maintenance
+
+New library databases enable incremental auto-vacuum before domain schemas
+are installed. The API runs a background pass every 15 minutes, starting
+after startup work. When the freelist exceeds 64 MiB, the pass returns excess
+pages in batches while retaining a 16 MiB cushion for reuse. Each pass has a
+one-second work budget and uses the background job pool so the serving pool
+stays available. The component-test domain's own retention rule selects which
+evidence rows may expire.
+
+An existing SQLite file can keep serving in its original mode until its owner
+converts it. The API reports that deferral when the freelist crosses the
+trigger. Conversion requires a full database rewrite and a quiescent window.
+Rehearse against a backup and compare workspace, asset, source baseline, and
+acceptance ordering before applying the rewrite. Those queries use SQLite
+rowids to break ties, and a rewrite can renumber implicit rowids.
+[SQLite `VACUUM` reference](https://sqlite.org/lang_vacuum.html)
 
 ## Preview-session boundary
 

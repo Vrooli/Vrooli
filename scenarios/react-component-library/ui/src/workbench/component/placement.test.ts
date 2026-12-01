@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_TEMPLATE } from "../templates/library";
-import { node, slotAccepts, slotNode, slotRole, slotsOf, type TemplateNode } from "../templates/spec";
 import {
-  assetPlacementProfile,
-  estimateSlotBox,
-  placeComponent,
-  slotLabel,
-} from "./placement";
+  node,
+  slotAccepts,
+  slotNode,
+  slotRole,
+  slotsOf,
+  type TemplateNode,
+} from "../templates/spec";
+import { assetPlacementProfile, estimateSlotBox, placeComponent, slotLabel } from "./placement";
 
 const page = (...children: TemplateNode[]) => node("page", "page", { pad: 28 }, children);
 
@@ -85,7 +87,11 @@ describe("placeComponent", () => {
   );
 
   it("picks the declared slot that accepts the component", () => {
-    const decision = placeComponent({ spec, asset: { displayName: "MetricCard" }, viewportWidth: 1180 });
+    const decision = placeComponent({
+      spec,
+      asset: { displayName: "MetricCard" },
+      viewportWidth: 1180,
+    });
     expect(decision.chosen?.slotId).toBe("metricSlot");
     expect(decision.chosen?.compatible).toBe(true);
     expect(decision.chosen?.roleMatch).toBe("exact");
@@ -95,14 +101,26 @@ describe("placeComponent", () => {
   });
 
   it("is deterministic for the same asset, page and width", () => {
-    const first = placeComponent({ spec, asset: { displayName: "MetricCard" }, viewportWidth: 834 });
-    const second = placeComponent({ spec, asset: { displayName: "MetricCard" }, viewportWidth: 834 });
+    const first = placeComponent({
+      spec,
+      asset: { displayName: "MetricCard" },
+      viewportWidth: 834,
+    });
+    const second = placeComponent({
+      spec,
+      asset: { displayName: "MetricCard" },
+      viewportWidth: 834,
+    });
     expect(second.candidates).toEqual(first.candidates);
     expect(second.chosen).toEqual(first.chosen);
   });
 
   it("ranks a compatible slot above an incompatible one even when later", () => {
-    const decision = placeComponent({ spec, asset: { displayName: "Button" }, viewportWidth: 1180 });
+    const decision = placeComponent({
+      spec,
+      asset: { displayName: "Button" },
+      viewportWidth: 1180,
+    });
     const action = decision.candidates.find((row) => row.slotId === "actionSlot");
     const metric = decision.candidates.find((row) => row.slotId === "metricSlot");
     expect(action?.compatible).toBe(true);
@@ -148,7 +166,11 @@ describe("placeComponent", () => {
 
   it("reports no slot rather than inventing one", () => {
     const empty = page(node("copy", "text", { text: "No slot here" }));
-    const decision = placeComponent({ spec: empty, asset: { displayName: "MetricCard" }, viewportWidth: 1180 });
+    const decision = placeComponent({
+      spec: empty,
+      asset: { displayName: "MetricCard" },
+      viewportWidth: 1180,
+    });
     expect(decision.chosen).toBeUndefined();
     expect(decision.candidates).toEqual([]);
   });

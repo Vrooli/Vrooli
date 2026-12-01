@@ -1,21 +1,20 @@
 import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } from "react";
 
 import type { FixtureStatus } from "./FixtureFrame";
-import {
-  isTouchTargetSmall,
-  measureTouchTargets,
-  overflowAt,
-} from "./instruments";
-import { useInContextContrast } from "./useInContextContrast";
+import { contentInsets } from "./contentInsets";
 import type { Template } from "../templates/spec";
 import type { ViewportPreset } from "./viewports";
+
+/** Two readings agree: both absent, or both within half a pixel. */
+function near(left: number | null, right: number | null): boolean {
+  return left === right || (left !== null && right !== null && Math.abs(left - right) < 0.5);
+}
 
 interface Mark {
   x: number;
   y: number;
   w: number;
   h: number;
-  tone: "red" | "amber";
 }
 
 interface TypographyReading {
@@ -33,8 +32,6 @@ interface InContextMeasurementsOptions {
   safeTop: number;
   safeBottom: number;
   overflowEnabled: boolean;
-  targetsEnabled: boolean;
-  contrastEnabled: boolean;
   renderSpec: Template["spec"];
   templateId: string;
   themeSignature: string;
@@ -42,7 +39,7 @@ interface InContextMeasurementsOptions {
   storyId: string | null;
 }
 
-/** Owns DOM measurement, overlay, and contrast-probe state for the context stage. */
+/** Owns DOM measurement and the page-level overlay state for the context stage. */
 export function useInContextMeasurements({
   pageRef,
   slotWrapRef,
@@ -52,41 +49,24 @@ export function useInContextMeasurements({
   safeTop,
   safeBottom,
   overflowEnabled,
-  targetsEnabled,
-  contrastEnabled,
   renderSpec,
   templateId,
   themeSignature,
   status,
   storyId,
 }: InContextMeasurementsOptions) {
-  const [overflow, setOverflow] = useState<
-    Array<{ width: number; overflow: boolean; scrollWidth: number }>
-  >([]);
+  const [overflow, setOverflow] = useState<Array<{ width: number; scrollWidth: number }>>([]);
   const [marks, setMarks] = useState<Mark[]>([]);
-  const [targets, setTargets] = useState<{ total: number; small: number } | null>(null);
-  const [typeInfo, setTypeInfo] = useState<{
-    fontFamily: string;
-    fontSize: string;
-  } | null>(null);
   const [pageType, setPageType] = useState<TypographyReading | null>(null);
   const [safeArea, setSafeArea] = useState<{
-    top: number;
-    gap: number;
+    /** Space between the frame top and the highest painted content; null when nothing painted. */
+    top: number | null;
+    /** Space between the lowest painted content and the bottom edge; null when nothing painted. */
+    gap: number | null;
     height: number;
     safeTop: number;
     safeBottom: number;
   } | null>(null);
-  const contrast = useInContextContrast({
-    pageRef,
-    scale,
-    enabled: contrastEnabled,
-    renderSpec,
-    templateId,
-    themeSignature,
-    status,
-    storyId,
-  });
 
   /* ── page-only overflow at the three reference widths ──────────────────── */
   useLayoutEffect(() => {
@@ -99,7 +79,7 @@ export function useInContextMeasurements({
           // Overflow is scrollWidth against the logical page width. The probe is
           // never scaled, and a screen rect would describe the probe, not the page.
           const scrollWidth = frame.scrollWidth;
-          return { width, scrollWidth, overflow: overflowAt(width, scrollWidth) };
+          return { width, scrollWidth };
         },
       );
       setOverflow((current) => {
@@ -107,7 +87,7 @@ export function useInContextMeasurements({
           current.length === rows.length &&
           current.every((row) => {
             const next = rows.find((entry) => entry.width === row.width);
-            return next?.overflow === row.overflow && next.scrollWidth === row.scrollWidth;
+            return next?.scrollWidth === row.scrollWidth;
           });
         return same ? current : rows;
       });
@@ -122,7 +102,6 @@ export function useInContextMeasurements({
     const host = pageRef.current;
     const root = host?.querySelector<HTMLElement>(".tpl");
     if (!host || !root) return;
-    const hostRect = host.getBoundingClientRect();
     const rootRect = root.getBoundingClientRect();
     const factor = scale || 1;
     const toLocal = (value: number) => value / factor;
@@ -142,39 +121,10 @@ export function useInContextMeasurements({
             y: toLocal(rect.top - rootRect.top),
             w: toLocal(rect.width),
             h: toLocal(rect.height),
-            tone: "red",
           });
         }
         if (nextMarks.length > 80) break;
       }
-    }
-
-    if (targetsEnabled) {
-      const elements = root.querySelectorAll<HTMLElement>(
-        "button, a[href], input, select, textarea, [role='button'], [role='link'], [role='tab'], [tabindex='0']",
-      );
-      // The frame is zoomed, so the screen rect is not the target's size. The
-      // scan divides by the frame's scale to report logical CSS pixels.
-      const scan = measureTouchTargets(elements, factor);
-      setTargets((current) => {
-        if (!scan) return null;
-        const next = { total: scan.total, small: scan.small };
-        return current && current.total === next.total && current.small === next.small
-          ? current
-          : next;
-      });
-      for (const entry of scan?.targets ?? []) {
-        if (!isTouchTargetSmall(entry.width, entry.height)) continue;
-        nextMarks.push({
-          x: toLocal(entry.rect.left - rootRect.left),
-          y: toLocal(entry.rect.top - rootRect.top),
-          w: entry.width,
-          h: entry.height,
-          tone: "amber",
-        });
-      }
-    } else {
-      setTargets(null);
     }
 
     setMarks((current) => {
@@ -183,7 +133,6 @@ export function useInContextMeasurements({
         const next = nextMarks[index];
         return (
           next &&
-          mark.tone === next.tone &&
           Math.round(mark.x) === Math.round(next.x) &&
           Math.round(mark.y) === Math.round(next.y) &&
           Math.round(mark.w) === Math.round(next.w) &&
@@ -211,30 +160,15 @@ export function useInContextMeasurements({
 
     const typeElement = slotWrapRef.current ?? host.querySelector<HTMLElement>(".tpl-slot");
     if (typeElement) {
-      const slotStyle = getComputedStyle(typeElement);
-      const next = {
-        fontFamily: slotStyle.fontFamily || "—",
-        fontSize: slotStyle.fontSize || "—",
-      };
-      setTypeInfo((current) =>
-        current &&
-        current.fontFamily === next.fontFamily &&
-        current.fontSize === next.fontSize
-          ? current
-          : next,
-      );
-
-      // Safe area: the frame insets the page; the content must start after it.
-      const page = root.querySelector<HTMLElement>(".tpl-page") ?? root;
-      const first = page.firstElementChild as HTMLElement | null;
-      const scroll = host.scrollTop || 0;
-      const top = first ? toLocal(first.getBoundingClientRect().top - hostRect.top) + scroll : 0;
-      const gap = Number.parseFloat(getComputedStyle(host).paddingBottom) || 0;
+      // Safe area: the frame insets the page; the painted content must clear both edges.
+      const insets = contentInsets(host, root, toLocal, viewport.height);
+      const top = insets?.top ?? null;
+      const gap = insets?.bottom ?? null;
       const nextSafe = { top, gap, height: viewport.height, safeTop, safeBottom };
       setSafeArea((current) =>
         current &&
-        Math.abs(current.top - nextSafe.top) < 0.5 &&
-        Math.abs(current.gap - nextSafe.gap) < 0.5 &&
+        near(current.top, nextSafe.top) &&
+        near(current.gap, nextSafe.gap) &&
         current.height === nextSafe.height &&
         current.safeTop === nextSafe.safeTop
           ? current
@@ -248,7 +182,6 @@ export function useInContextMeasurements({
     safeTop,
     scale,
     slotWrapRef,
-    targetsEnabled,
     viewport.height,
     viewport.width,
   ]);
@@ -257,7 +190,7 @@ export function useInContextMeasurements({
     if (typeof window === "undefined") return;
     const raf = window.requestAnimationFrame(measure);
     return () => window.cancelAnimationFrame(raf);
-  }, [measure, pageType, renderSpec, status, storyId, contrast]);
+  }, [measure, pageType, renderSpec, status, storyId, themeSignature]);
 
   useEffect(() => {
     const host = pageRef.current;
@@ -269,5 +202,5 @@ export function useInContextMeasurements({
     return () => observer.disconnect();
   }, [measure, pageRef, renderSpec]);
 
-  return { overflow, marks, targets, typeInfo, pageType, safeArea, contrast };
+  return { overflow, marks, pageType, safeArea };
 }

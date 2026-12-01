@@ -6,16 +6,19 @@ import { appRoutes } from "../../routes";
 import type { CatalogAsset, WorkbenchStory } from "../data";
 import { cx } from "../cx";
 import { Chip } from "../primitives";
+import { verdictLabel, verdictTone } from "../verdicts";
 import { FixtureFrame, type FixtureStatus } from "./FixtureFrame";
 import { fixtureViewportHeight, fixtureViewportWidth, type FixturePaint } from "./fixtureBench";
+import { useTranslate, type Translate } from "../translate";
+import { TargetOutlines } from "./TargetOutlines";
 import { fixtureTheme, type FixtureSurface } from "./fixtureTheme";
-import type { ComponentProbe } from "./componentProbe";
+import type { FixtureChecks, SubjectBox } from "./fixtureChecks";
+import type { FixtureFlag } from "./fixtureEvidence";
+import type { HarnessEnvironment } from "./previewEnvironment";
 
 function previewPath(asset: CatalogAsset, story: WorkbenchStory): string {
   return `${appRoutes.preview.replace(":id", encodeURIComponent(asset.id))}?story=${encodeURIComponent(story.id)}`;
 }
-
-type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 function statusLabel(status: FixtureStatus, t: Translate): string {
   switch (status) {
@@ -42,12 +45,18 @@ export function FixtureTile({
   status,
   paint,
   surface,
+  environment,
+  filter,
   measured,
   message,
+  flag,
+  flagText,
+  widthFlag,
+  targets,
   onSelect,
   onStatus,
   onMeasure,
-  onProbe,
+  onChecks,
   onRetry,
 }: {
   asset: CatalogAsset;
@@ -61,16 +70,27 @@ export function FixtureTile({
   status: FixtureStatus;
   paint: FixturePaint;
   surface: FixtureSurface;
+  environment: HarnessEnvironment;
+  /** Human-only simulation (vision, blur) drawn over the specimen; never measured. */
+  filter: string;
   measured: boolean;
   message?: string;
+  /** The latest component test's verdict for this fixture, when it did not pass. */
+  flag?: FixtureFlag;
+  /** What the marker says; defaults to the verdict's own word. */
+  flagText?: string;
+  /** Names the widths the fixture fails at ("Fails at 320 px"), apart from its natural verdict. */
+  widthFlag?: string;
+  /** The undersized touch targets the harness reported for this fixture. */
+  targets?: readonly SubjectBox[];
   onSelect: (story: WorkbenchStory) => void;
   onStatus: (storyId: string, status: FixtureStatus, message?: string) => void;
   onMeasure: (storyId: string, paint: FixturePaint) => void;
-  onProbe: (storyId: string, probe: ComponentProbe) => void;
+  onChecks: (storyId: string, checks: FixtureChecks | null) => void;
   onRetry: (storyId: string) => void;
 }) {
   const { t } = useTranslation();
-  const tr = t as unknown as Translate;
+  const tr = useTranslate();
   const theme = fixtureTheme(surface);
   const role = story.role || "story";
   const label = story.name || story.id;
@@ -130,7 +150,10 @@ export function FixtureTile({
         ) : null}
         <div
           className="wb-bench-paint"
-          style={{ transform: `translate(${-paint.x}px, ${-paint.y}px)` }}
+          style={{
+            transform: `translate(${-paint.x}px, ${-paint.y}px)`,
+            filter: filter || undefined,
+          }}
         >
           <FixtureFrame
             assetId={asset.id}
@@ -142,6 +165,7 @@ export function FixtureTile({
             frameWidth={fixtureViewportWidth(story, asset)}
             frameHeight={Math.max(fixtureViewportHeight(story), paint.height)}
             theme={theme}
+            environment={environment}
             hideState
             title={t("workbench.component.fixtureTitle", {
               defaultValue: "{{name}} specimen",
@@ -149,15 +173,42 @@ export function FixtureTile({
             })}
             onStatus={(next, message) => onStatus(story.id, next, message)}
             onMeasure={(next) => onMeasure(story.id, next)}
-            onProbe={(next) => onProbe(story.id, next)}
+            onChecks={(next) => onChecks(story.id, next)}
           />
         </div>
+        <TargetOutlines boxes={targets ?? []} />
       </div>
       <div className="wb-bench-meta">
-        <span className="wb-bench-size" data-testid="bench-size">{`${paint.width} × ${paint.height}px`}</span>
-        <Chip tone={status === "error" ? "red" : status === "applied" ? "green" : "ice"}>
-          {statusLabel(status, tr)}
-        </Chip>
+        <span
+          className="wb-bench-size"
+          data-testid="bench-size"
+        >{`${paint.width} × ${paint.height}px`}</span>
+        <span className="wb-bench-flags">
+          {flag ? (
+            <Chip
+              tone={verdictTone(flag)}
+              title={t("workbench.component.benchFlagTitle", {
+                defaultValue: "The latest component test did not clear this fixture.",
+              })}
+            >
+              {flagText ?? verdictLabel(flag, tr)}
+            </Chip>
+          ) : null}
+          {widthFlag ? (
+            <Chip
+              tone="red"
+              title={t("workbench.component.benchWidthFlagTitle", {
+                defaultValue:
+                  "The latest component test found this fixture clipping or spilling at a narrower width.",
+              })}
+            >
+              {widthFlag}
+            </Chip>
+          ) : null}
+          <Chip tone={status === "error" ? "red" : status === "applied" ? "green" : "ice"}>
+            {statusLabel(status, tr)}
+          </Chip>
+        </span>
       </div>
     </article>
   );

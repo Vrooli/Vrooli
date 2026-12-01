@@ -1,6 +1,6 @@
 import json
 
-gates = json.load(open('/home/matthalloran8/Vrooli/scenarios/react-component-library/catalog/config.json'))['gates']
+gates = json.load(open('/home/matthalloran8/Vrooli/scenarios/react-component-library/api/internal/gatedecl/declarations.json'))
 perceptual = {'visual', 'accessibility', 'responsive', 'rtl', 'reduced-motion', 'composition', 'surface-discipline', 'interaction', 'examples', 'documentation', 'performance', 'console-clean'}
 perceptual_gates = [gate for gate in gates if gate['id'] in perceptual]; bookkeeping = [gate for gate in gates if gate['id'] not in perceptual]
 print('total gates:', len(gates))

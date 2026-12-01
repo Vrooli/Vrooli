@@ -15,7 +15,9 @@
   ],
   "displayName": "useLongPress",
   "draft": "",
-  "evictedVersions": [],
+  "evictedVersions": [
+    "1.0.1"
+  ],
   "latest": "1.0.2",
   "libraryId": "react-component-library:useLongPress",
   "tags": []

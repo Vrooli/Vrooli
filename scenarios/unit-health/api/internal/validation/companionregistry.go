@@ -131,6 +131,7 @@ func extractCompanionSymbols(dir string) []companionSymbol {
 			symbol.Signature = declaration.Signature
 		} else {
 			symbol.Methods = sortedMethodNames(declaration.Methods)
+			symbol.MethodSignatures = declaration.MethodSignatures
 		}
 		symbols = append(symbols, symbol)
 	}
@@ -202,6 +203,11 @@ func indexRegistrySymbols(registry companionRegistry) map[string]string {
 			}
 			if len(symbol.Methods) > 0 {
 				shape += " {" + strings.Join(symbol.Methods, ",") + "}"
+			}
+			if len(symbol.MethodSignatures) > 0 {
+				for _, method := range sortedKeys(symbol.MethodSignatures) {
+					shape += " " + method + ":" + normalizeSignature(symbol.MethodSignatures[method])
+				}
 			}
 			index[key] = shape
 		}

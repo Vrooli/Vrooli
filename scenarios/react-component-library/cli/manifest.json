@@ -387,12 +387,12 @@
         },
         {
           "name": "sweep",
-          "description": "Run the durable five-stage test pipeline across every live library version",
+          "description": "Start the server-owned five-stage test sweep over every live library version and wait for it, printing progress",
           "flags": [
             {
               "name": "resume",
               "bool": true,
-              "description": "Skip versions with a prior non-blocked report"
+              "description": "Continue the newest unfinished sweep, skipping versions with a prior non-blocked verdict"
             },
             {
               "name": "closure",
@@ -405,6 +405,11 @@
             {
               "name": "component-id",
               "description": "Run one component batch by UUID or library id"
+            },
+            {
+              "name": "no-wait",
+              "bool": true,
+              "description": "Start (or join) the sweep and return its id at once; read it with sweep-status"
             }
           ],
           "binding": {
@@ -422,6 +427,64 @@
           },
           "architecture": {
             "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "sweep-status",
+          "description": "Read a sweep's progress: done of planned, the version in flight, failures (the newest sweep when no id is given)",
+          "positionals": [
+            {
+              "name": "sweep-id",
+              "required": false,
+              "description": "Sweep id printed by `components sweep`",
+              "bind": {
+                "field": "sweep_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComponentTestsService",
+            "method": "GetComponentTestSweep"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "sweep-cancel",
+          "description": "Stop a running sweep after the version in flight; `components sweep --resume` continues it",
+          "positionals": [
+            {
+              "name": "sweep-id",
+              "required": true,
+              "description": "Sweep id printed by `components sweep`",
+              "bind": {
+                "field": "sweep_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComponentTestsService",
+            "method": "CancelComponentTestSweep"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
           }
         },
         {
@@ -532,6 +595,51 @@
             "kind": "connect-rpc",
             "service": "ComponentAuthoringService",
             "method": "BeginComponentVersion"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "draft-discard",
+          "description": "Preview or apply discarding an open draft; a draft with content changes is refused unless --force",
+          "positionals": [
+            {
+              "name": "component",
+              "required": true,
+              "description": "Stable libraryId or catalog UUID",
+              "bind": {
+                "field": "component_id"
+              }
+            }
+          ],
+          "flags": [
+            {
+              "name": "apply",
+              "bool": true,
+              "description": "Discard the draft; without it the command only reports what would happen",
+              "bind": {
+                "field": "confirm"
+              }
+            },
+            {
+              "name": "force",
+              "bool": true,
+              "description": "Discard even when the draft differs from its release beyond the version stamp"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "VersionLifecycleService",
+            "method": "CleanupDraft"
           },
           "governance": {
             "effect": "write",
@@ -721,6 +829,11 @@
               "name": "no-reconcile",
               "bool": true,
               "description": "Skip version-ledger and presence reconciliation"
+            },
+            {
+              "name": "verbose",
+              "bool": true,
+              "description": "List every indexed library id and each warning, not only the counts and errors"
             }
           ],
           "binding": {
@@ -803,6 +916,43 @@
             "kind": "connect-rpc",
             "service": "ComponentAuthoringService",
             "method": "UpdateComponentContent"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "content-delete",
+          "description": "Delete one companion file from a component's open draft (draft only; released versions are immutable)",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Component id"
+            }
+          ],
+          "flags": [
+            {
+              "name": "path",
+              "description": "File to delete from the draft version folder (for example selectors.json); required"
+            },
+            {
+              "name": "expected-sha256",
+              "description": "Optimistic-concurrency guard; must match the digest of the file being deleted"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComponentAuthoringService",
+            "method": "DeleteComponentContent"
           },
           "governance": {
             "effect": "write",
@@ -943,12 +1093,12 @@
             {
               "name": "from",
               "required": true,
-              "description": "Source \u2014 @version value or adoption:<id>"
+              "description": "Source — @version value or adoption:<id>"
             },
             {
               "name": "to",
               "required": true,
-              "description": "Target \u2014 @version value or adoption:<id>"
+              "description": "Target — @version value or adoption:<id>"
             }
           ],
           "binding": {
@@ -1314,7 +1464,7 @@
           "flags": [
             {
               "name": "version",
-              "description": "Immutable version; defaults to latest"
+              "description": "Version to check, an open draft included. An explicit version pins every gate to it in either profile, so an immutable release beside a draft never reaches the verdict; without it the edit profile pins the latest release and the publish profile does not pin"
             },
             {
               "name": "profile",
@@ -3772,6 +3922,11 @@
     },
     {
       "service": "ComponentTestsService",
+      "method": "GetComponentTestQueue",
+      "reason": "The queue in front of the browser is read by components test and components draft-publish, which print the caller's place on stderr while they wait; it is not a separate verb."
+    },
+    {
+      "service": "ComponentTestsService",
       "method": "ListComponentTestReports",
       "reason": "Reports are durable evidence consumed by read-only asset check and the workbench; the CLI exposes governed test/record-check workflows rather than raw report listing."
     },
@@ -3784,11 +3939,6 @@
       "service": "VersionLifecycleService",
       "method": "ArchiveVersion",
       "reason": "Version archival is an internal lifecycle operation composed by versions doctor/reap."
-    },
-    {
-      "service": "VersionLifecycleService",
-      "method": "CleanupDraft",
-      "reason": "Draft cleanup is composed by the promoted versions reap workflow."
     },
     {
       "service": "VersionLifecycleService",
@@ -3839,6 +3989,16 @@
       "service": "VersionLifecycleService",
       "method": "RetireVersion",
       "reason": "Version retirement is an internal lifecycle operation composed by versions reap/doctor."
+    },
+    {
+      "service": "InventoryService",
+      "method": "Scan",
+      "reason": "Provider-owned inventory contract that ui-health calls to read React subjects across scenarios; it is not an edit-loop verb, and the CLI reads the same adoptions through the adoptions commands."
+    },
+    {
+      "service": "InventoryService",
+      "method": "ScanScenario",
+      "reason": "Provider-owned inventory contract that ui-health calls to scan one scenario's React subjects; the same signal feeds adoption suggestions inside the API, and the CLI reads it through the adoptions commands."
     },
     {
       "service": "ScenarioValidationService",

@@ -159,7 +159,6 @@
   color: var(--wb-muted-2);
   font: 8px/1.5 var(--wb-mono);
   letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 
 .studio-check.is-pass .studio-check-verdict {

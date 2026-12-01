@@ -9,7 +9,7 @@ metadata:
   tags: ["skill","audit-technique","ui-audit","page-layout","mobile","accessibility","a11y","i18n","ui-validation"]
   icon: "monitor-check"
   status: "active"
-  defaultScope: "architecture-scope"
+  defaultScope: "work-scope"
   targetDimensions: ["ui","visual","accessibility"]
   targetToolId: "run-agent"
   programmaticHome: "test-genie:ui-health"
@@ -91,8 +91,8 @@ The manual lenses below are how you reason about and fix each finding the provid
 **Out of scope:**
 - Stylistic / visual-design judgment → `ux`.
 - Proto-first API contracts between services → `interoperability-steer`.
-- Dead links / orphan routes UX correctness → `navigation-integrity-audit`.
-- Shared-package internals (api-base, iframe-bridge themselves) → `platform-scope`; this skill covers *consuming* them.
+- Dead links / orphan routes UX correctness → `architecture-lenses`.
+- Shared-package internals (api-base, iframe-bridge themselves) → `work-scope` (platform mode); this skill covers *consuming* them.
 - Inventing new UI features under the banner of conformance cleanup.
 
 ---

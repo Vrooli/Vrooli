@@ -1,0 +1,201 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "caption": "Work items",
+        "rows": [
+          {
+            "Name": "Alpha",
+            "State": "Ready"
+          },
+          {
+            "Name": "Beta",
+            "State": "Blocked"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Work items",
+          "role": "table"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-table] tbody tr",
+          "value": "2"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-table] th[scope='col']",
+          "value": "2"
+        },
+        {
+          "kind": "text",
+          "value": "Blocked"
+        }
+      ],
+      "id": "default",
+      "name": "Default",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "caption": "No work items yet",
+        "rows": []
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "No work items yet"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-table] tbody tr",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "No rows",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "caption": "Work items",
+        "rows": [
+          {
+            "Name": "Alpha",
+            "State": "Ready"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-table] tbody tr",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "Alpha"
+        }
+      ],
+      "id": "one",
+      "name": "One row",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "caption": "Work items",
+        "rows": [
+          {
+            "Name": "Item 1",
+            "State": "Blocked"
+          },
+          {
+            "Name": "Item 2",
+            "State": "Running"
+          },
+          {
+            "Name": "Item 3",
+            "State": "Ready"
+          },
+          {
+            "Name": "Item 4",
+            "State": "Blocked"
+          },
+          {
+            "Name": "Item 5",
+            "State": "Running"
+          },
+          {
+            "Name": "Item 6",
+            "State": "Ready"
+          },
+          {
+            "Name": "Item 7",
+            "State": "Blocked"
+          },
+          {
+            "Name": "Item 8",
+            "State": "Running"
+          },
+          {
+            "Name": "Item 9",
+            "State": "Ready"
+          },
+          {
+            "Name": "Item 10",
+            "State": "Blocked"
+          },
+          {
+            "Name": "Item 11",
+            "State": "Running"
+          },
+          {
+            "Name": "Item 12",
+            "State": "Ready"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-table] tbody tr",
+          "value": "12"
+        },
+        {
+          "kind": "text",
+          "value": "Item 12"
+        }
+      ],
+      "id": "many",
+      "name": "Many rows",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "caption": "A deliberately long table cell value that must wrap without clipping, because release evidence names often run to full sentences",
+        "rows": [
+          {
+            "Name": "A deliberately long table cell value that must wrap without clipping, because release evidence names often run to full sentences",
+            "State": "A deliberately long table cell value that must wrap without clipping, because release evidence names often run to full sentences"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "deliberately long table cell value"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-table]"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long cells wrap",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Table"
+}

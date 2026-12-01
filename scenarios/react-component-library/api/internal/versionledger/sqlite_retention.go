@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"react-component-library/internal/components"
 	"react-component-library/internal/sqliterows"
 	"strings"
 	"time"
@@ -169,10 +170,25 @@ func (r *Repository) CleanupVersions(ctx context.Context, scope CleanupScope, pl
 	return items, currentHash, retired, nil
 }
 
-func (r *Repository) CleanupDraft(ctx context.Context, componentID string, olderThanDays int, confirm bool) (CleanupItem, error) {
+// CleanupDraft discards a component's open draft. A draft that differs from the
+// release it was begun from beyond its version stamp carries work and is refused
+// unless force is set; olderThanDays > 0 additionally requires the draft to be
+// that old (the abandoned-draft sweep). Without confirm it only reports.
+func (r *Repository) CleanupDraft(ctx context.Context, componentID string, olderThanDays int, confirm, force bool) (CleanupItem, error) {
 	var item CleanupItem
-	var sourcePath, created string
-	if err := r.db.QueryRowContext(ctx, `SELECT c.id, c.library_id, v.version, v.status, v.source_path, v.created_at FROM components c JOIN component_versions v ON v.component_id = c.id WHERE (c.id = ? OR c.library_id = ?) AND v.version = c.draft_version`, componentID, componentID).Scan(&item.Candidate.ComponentID, &item.Candidate.LibraryID, &item.Candidate.Version, &item.Candidate.Status, &sourcePath, &created); err != nil {
+	if confirm {
+		// The comparison and the removal are one decision: an authoring write
+		// between them would be discarded unseen.
+		var release func()
+		var err error
+		ctx, release, err = components.AcquireLibraryMutation(ctx, r.sourceRoot)
+		if err != nil {
+			return item, err
+		}
+		defer release()
+	}
+	var sourcePath, created, latest string
+	if err := r.db.QueryRowContext(ctx, `SELECT c.id, c.library_id, v.version, v.status, v.source_path, v.created_at, c.latest_version FROM components c JOIN component_versions v ON v.component_id = c.id WHERE (c.id = ? OR c.library_id = ?) AND v.version = c.draft_version`, componentID, componentID).Scan(&item.Candidate.ComponentID, &item.Candidate.LibraryID, &item.Candidate.Version, &item.Candidate.Status, &sourcePath, &created, &latest); err != nil {
 		if err == sql.ErrNoRows {
 			return item, fmt.Errorf("no active draft found for %s", componentID)
 		}
@@ -187,9 +203,6 @@ func (r *Repository) CleanupDraft(ctx context.Context, componentID string, older
 		item.Eligible = true
 		item.Reason = "safe to discard draft"
 	}
-	if !item.Eligible || !confirm {
-		return item, nil
-	}
 	root, err := r.openSourceRoot()
 	if err != nil {
 		return item, err
@@ -199,7 +212,34 @@ func (r *Repository) CleanupDraft(ctx context.Context, componentID string, older
 	if err != nil {
 		return item, fmt.Errorf("refusing to discard path outside library root")
 	}
+	if item.Eligible && !force {
+		draftDir := filepath.ToSlash(filepath.Dir(path))
+		releaseDir := ""
+		if latest != "" {
+			releaseDir = filepath.ToSlash(filepath.Join(filepath.Dir(filepath.Dir(path)), latest))
+		}
+		changed, changeErr := draftContentChanges(root, draftDir, releaseDir, item.Candidate.Version, latest)
+		if changeErr == nil {
+			var testChanges []string
+			testChanges, changeErr = draftTestChanges(root, draftTestsDir(draftDir, item.Candidate.Version))
+			changed = append(changed, testChanges...)
+		}
+		switch {
+		case changeErr != nil:
+			item.Eligible = false
+			item.Reason = fmt.Sprintf("cannot compare the draft with release %q (%v); pass force to discard it anyway", latest, changeErr)
+		case len(changed) > 0:
+			item.Eligible = false
+			item.Reason = fmt.Sprintf("draft has content changes (%s); pass force to discard it anyway", describeChanges(changed))
+		}
+	}
+	if !item.Eligible || !confirm {
+		return item, nil
+	}
 	if err := root.RemoveAll(filepath.Dir(path)); err != nil {
+		return item, err
+	}
+	if err := root.RemoveAll(draftTestsDir(filepath.ToSlash(filepath.Dir(path)), item.Candidate.Version)); err != nil {
 		return item, err
 	}
 	manifestPath := ""

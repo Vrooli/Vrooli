@@ -131,7 +131,7 @@ The docs phase performs 8 validation checks:
 | **Bidirectional refs** | Validate `[CODE: ...]` in docs and `// DOC:` in code | Enabled (warn) |
 | **Marked refs** | Validate required `path:` and `doc:` inline refs | Enabled (warn) |
 | **Manifest coverage** | Track docs registered in `docs/manifest.json` | Disabled |
-| **Assertion truth** | Fail on duplicate or contradictory normative assertions in one current document; reject generic purpose headings; warn on cross-document matches for scope review and repeated assertions in explicitly superseded historical records | Enabled |
+| **Assertion truth** | Fail on duplicate or contradictory normative assertions in one current document, generic purpose headings, and source-backed generated blocks whose owner-input or rendered-content hashes are stale; warn on cross-document matches for scope review and repeated assertions in explicitly superseded historical records | Enabled |
 
 ## Bidirectional Reference Validation
 

@@ -29,8 +29,10 @@ import {
 import { listComponentTestReports, type ComponentTestReport } from "../api/componentTests";
 import { API_BASE, boundedFetch } from "../api/client";
 import { getCurrentLocale, i18n } from "../i18n";
+import { parseStories, type WorkbenchStory } from "./stories";
 
 export { timestampToDate } from "../lib/timestamp";
+export type { WorkbenchStory } from "./stories";
 
 export type {
   CatalogAsset,
@@ -49,6 +51,8 @@ export const wbKeys = {
   capabilities: ["wb", "capabilities"] as const,
   designScenarios: ["wb", "design-scenarios"] as const,
   designPages: (scenario: string) => ["wb", "design-pages", scenario] as const,
+  /** Every cached component bundle, whichever name the route used for it. */
+  componentBundles: ["wb", "component"] as const,
   component: (id: string, version?: string) =>
     version ? (["wb", "component", id, version] as const) : (["wb", "component", id] as const),
 };
@@ -177,45 +181,14 @@ export interface ExperienceAdoptionResult {
 }
 
 /** Explicitly imports a composition-bearing page into the native workspace owner. */
-export function adoptExperiencePage(scenario: string, page: string): Promise<ExperienceAdoptionResult> {
+export function adoptExperiencePage(
+  scenario: string,
+  page: string,
+): Promise<ExperienceAdoptionResult> {
   return sketchJSON<ExperienceAdoptionResult>("AdoptExperiencePage", { scenario, page });
 }
 
 /* ── Component bundle ─────────────────────────────────────────────────────── */
-
-/**
- * A declared story, flattened out of a story-contract row. The harness selects
- * stories by their declared id (`primary`, `empty`, …), never by the contract
- * row's UUID. Keeping that distinction here is what makes the fixture iframe
- * resolve instead of 404.
- */
-export interface WorkbenchStory {
-  key: string;
-  id: string;
-  name: string;
-  role: string;
-  args: Record<string, unknown>;
-  fieldsJson: string;
-  version: string;
-  sourcePath: string;
-  contractId: string;
-  /** `pinned` or `live`; omitted in older contracts. */
-  mode?: string;
-  description?: string;
-  axis?: string;
-  covers?: Record<string, unknown[]>;
-  specimen?: { module: string; export: string };
-  /** Raw composition roles, used to distinguish harness/frame stories. */
-  composition?: Record<string, unknown>;
-  geometry?: {
-    archetype?: string;
-    width?: string;
-    height?: string;
-    minHeight?: string;
-  };
-  environment?: Record<string, string>;
-  states?: string[];
-}
 
 export interface ComponentBundle {
   asset: CatalogAsset;
@@ -225,6 +198,9 @@ export interface ComponentBundle {
   testReports: ComponentTestReport[];
   partial: string[];
 }
+
+/** Reports kept in view for one version: its latest, and enough runs behind it to read as history. */
+const TEST_REPORT_HISTORY = 10;
 
 /** Fetch the data required by a component binding outside of a React render. */
 export async function loadComponentBundle(
@@ -238,8 +214,16 @@ export async function loadComponentBundle(
   const [versions, stories, experience, tests] = await Promise.allSettled([
     componentsClient.listComponentVersions({ componentId: id, limit: 0 }),
     listComponentStories({ componentId: id, version: requestedVersion, limit: 200 }),
-    getComponentExperience(id),
-    listComponentTestReports({ componentId: id, limit: 3 }),
+    getComponentExperience(id, requestedVersion),
+    // Reports are stored under the component's own id; a route may name the
+    // component by its library name, which no report is filed under. They are
+    // read for the version on screen (latest when none is pinned): a window over
+    // every version would push this one's report out behind newer drafts.
+    listComponentTestReports({
+      componentId: asset.id,
+      version: requestedVersion || asset.latestVersion || asset.version,
+      limit: TEST_REPORT_HISTORY,
+    }),
   ]);
 
   if (versions.status === "rejected") partial.push("versions");
@@ -265,115 +249,6 @@ export async function loadComponentBundle(
     testReports: tests.status === "fulfilled" ? tests.value : [],
     partial,
   };
-}
-
-function storyRecord(value: unknown): Record<string, unknown> | undefined {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
-
-function storyString(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim() ? value : undefined;
-}
-
-function storyGeometry(value: unknown): WorkbenchStory["geometry"] {
-  const record = storyRecord(value);
-  if (!record) return undefined;
-  const geometry = {
-    archetype: storyString(record.archetype),
-    width: storyString(record.width),
-    height: storyString(record.height),
-    minHeight: storyString(record.minHeight),
-  };
-  return Object.values(geometry).some(Boolean) ? geometry : undefined;
-}
-
-function storySpecimen(value: unknown): WorkbenchStory["specimen"] {
-  const record = storyRecord(value);
-  if (!record) return undefined;
-  const module = storyString(record.module);
-  const exportName = storyString(record.export);
-  return module && exportName ? { module, export: exportName } : undefined;
-}
-
-function storyCovers(value: unknown): Record<string, unknown[]> | undefined {
-  const record = storyRecord(value);
-  if (!record) return undefined;
-  const covers: Record<string, unknown[]> = {};
-  for (const [key, entry] of Object.entries(record)) {
-    if (Array.isArray(entry)) covers[key] = entry;
-  }
-  return Object.keys(covers).length > 0 ? covers : undefined;
-}
-
-function storyEnvironment(value: unknown): Record<string, string> | undefined {
-  const record = storyRecord(value);
-  if (!record) return undefined;
-  const environment: Record<string, string> = {};
-  for (const [key, entry] of Object.entries(record)) {
-    if (typeof entry === "string") environment[key] = entry;
-  }
-  return Object.keys(environment).length > 0 ? environment : undefined;
-}
-
-function parseStories(
-  rows: ComponentStory[],
-  latestVersion: string,
-  requestedVersion?: string,
-): WorkbenchStory[] {
-  const preferred = rows.filter((row) => row.version === (requestedVersion || latestVersion));
-  const source =
-    preferred.length > 0
-      ? preferred
-      : requestedVersion
-        ? []
-        : [...rows].sort((left, right) => right.version.localeCompare(left.version));
-  const seen = new Set<string>();
-  const stories: WorkbenchStory[] = [];
-  for (const row of source) {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(row.storiesJson);
-    } catch {
-      continue;
-    }
-    if (!Array.isArray(parsed)) continue;
-    for (const entry of parsed) {
-      if (!entry || typeof entry !== "object") continue;
-      const record = entry as Record<string, unknown>;
-      const id = typeof record.id === "string" ? record.id : "";
-      if (!id || seen.has(id)) continue;
-      seen.add(id);
-      const composition = storyRecord(record.composition);
-      stories.push({
-        key: `${row.version}:${id}`,
-        id,
-        name: typeof record.name === "string" && record.name ? record.name : id,
-        role: typeof record.role === "string" ? record.role : "story",
-        args:
-          record.args && typeof record.args === "object" && !Array.isArray(record.args)
-            ? (record.args as Record<string, unknown>)
-            : {},
-        fieldsJson: row.argsJson,
-        version: row.version,
-        sourcePath: row.sourcePath,
-        contractId: row.id,
-        mode: storyString(record.mode),
-        description: storyString(record.description),
-        axis: storyString(record.axis),
-        covers: storyCovers(record.covers),
-        specimen: storySpecimen(composition?.specimen),
-        composition,
-        geometry: storyGeometry(record.geometry),
-        environment: storyEnvironment(record.environment),
-        states: Array.isArray(record.states)
-          ? record.states.filter((state): state is string => typeof state === "string")
-          : undefined,
-      });
-    }
-  }
-  return stories;
 }
 
 export function useComponentBundle(id: string, version?: string): UseQueryResult<ComponentBundle> {

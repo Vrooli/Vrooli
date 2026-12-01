@@ -10,22 +10,17 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"react-component-library/internal/gatedecl"
 )
 
 func TestCorpusReportHelpersClassifyDeclarationsAndAllowlist(t *testing.T) {
 	root := t.TempDir()
-	config := filepath.Join(root, "gates.json")
-	require.NoError(t, os.WriteFile(config, []byte(`{"gates":[{"id":"unit","blocking":true},{"id":"visual","blocking":true},{"id":"other","blocking":false}]}`), 0o600))
-	runnerless, blocking := blockingGateCounts(config)
+	runnerless, blocking := blockingGateCounts([]gatedecl.Declaration{{ID: "unit", Blocking: true}, {ID: "visual", Blocking: true}, {ID: "other"}})
 	require.Equal(t, 2, runnerless)
 	require.Equal(t, 2, blocking)
-	missingRunnerless, missingBlocking := blockingGateCounts(filepath.Join(root, "missing"))
-	require.Zero(t, missingRunnerless)
-	require.Zero(t, missingBlocking)
-	require.NoError(t, os.WriteFile(config, []byte(`{`), 0o600))
-	invalidRunnerless, invalidBlocking := blockingGateCounts(config)
-	require.Zero(t, invalidRunnerless)
-	require.Zero(t, invalidBlocking)
+	noneRunnerless, noneBlocking := blockingGateCounts(nil)
+	require.Zero(t, noneRunnerless)
+	require.Zero(t, noneBlocking)
 
 	allowlist := filepath.Join(root, "allowlist.json")
 	require.NoError(t, os.WriteFile(allowlist, []byte(`{"entries":[{},{}]}`), 0o600))
@@ -96,11 +91,13 @@ func TestCountMatrixFailuresReportsUnavailableInputs(t *testing.T) {
 	require.Error(t, err, "missing gate config must be surfaced")
 	config := filepath.Join(root, "scenarios", "react-component-library", "catalog", "config.json")
 	require.NoError(t, os.MkdirAll(filepath.Dir(config), 0o755))
-	require.NoError(t, os.WriteFile(config, []byte(`{"gateTiers":[{"id":"release-integrity"},{"id":"asset-quality"},{"id":"consumer-use"}],"gates":[]}`), 0o600))
+	require.NoError(t, os.WriteFile(config, []byte(`{"gateTiers":[{"id":"release-integrity"},{"id":"asset-quality"},{"id":"consumer-use"}]}`), 0o600))
 	_, err = CountMatrixFailures(context.Background(), root, nil)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "needs a catalog database")
-	count, err := CountMatrixFailures(context.Background(), root, &sql.DB{})
+	// A matrix with no gate has no failure to count; the declared gates are
+	// compiled in, so this seam is where an empty set is exercised.
+	count, err := countMatrixFailures(context.Background(), root, nil, &sql.DB{})
 	require.NoError(t, err)
 	require.Zero(t, count)
 }

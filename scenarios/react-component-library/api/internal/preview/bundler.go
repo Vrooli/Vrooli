@@ -11,7 +11,53 @@ import (
 	"strings"
 
 	esbuild "github.com/evanw/esbuild/pkg/api"
+
+	previewassets "react-component-library/handlers/preview/assets"
+	"react-component-library/internal/components"
+	"react-component-library/internal/pkgexports"
 )
+
+// BundleOption adjusts one build.
+type BundleOption func(*bundleSettings)
+
+type bundleSettings struct {
+	markSubject bool
+}
+
+// MarkSubject builds the sources beside the entry (its version directory and
+// below, except story.tsx and tests) so every host element they create carries
+// data-rcl-owned. The fixture checks find the component by that mark: the
+// subject is whatever the asset's own source rendered, wherever a story put it
+// and with no test id for the story to forge. The entry itself is marked unless
+// it is the story, so the component bundle and the story bundle of one version
+// mark the same elements.
+func MarkSubject() BundleOption {
+	return func(settings *bundleSettings) { settings.markSubject = true }
+}
+
+const (
+	ownedNamespace  = "rcl-owned"
+	ownedJSXPragma  = "/** @jsxImportSource rcl-owned */ "
+	storySourceFile = "story.tsx"
+)
+
+// ownedSource reports whether path is source the subject asset owns: a
+// TypeScript or JavaScript file under dir that is neither the story nor a test.
+func ownedSource(dir, path string) bool {
+	relative, err := filepath.Rel(dir, path)
+	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(os.PathSeparator)) {
+		return false
+	}
+	base := filepath.Base(path)
+	if base == storySourceFile || strings.Contains(base, ".test.") || strings.Contains(base, ".spec.") {
+		return false
+	}
+	switch filepath.Ext(base) {
+	case ".tsx", ".ts", ".jsx", ".js":
+		return true
+	}
+	return false
+}
 
 // Esbuilder is the production Bundler. It uses esbuild's Build API so
 // relative imports are followed and folded into the component module.
@@ -35,15 +81,24 @@ func NewEsbuilderWithRoot(root string) *Esbuilder {
 // as the stdin Sourcefile and to derive ResolveDir, so diagnostics reference
 // the component file and relative imports resolve beside it. Write stays false:
 // a generated-looking sourcePath never materializes source or bundle files.
-func (b Esbuilder) BuildBundle(_ context.Context, tsx string, sourcePath string) (string, []string, error) {
+func (b Esbuilder) BuildBundle(_ context.Context, tsx string, sourcePath string, options ...BundleOption) (string, []string, error) {
+	var settings bundleSettings
+	for _, option := range options {
+		option(&settings)
+	}
 	resolveDir, err := b.resolveDir(sourcePath)
 	if err != nil {
 		return "", nil, ErrBundle{SourcePath: sourcePath, Messages: []string{err.Error()}}
 	}
+	entry := filepath.Join(resolveDir, filepath.Base(sourcePath))
+	owned := func(path string) bool { return settings.markSubject && ownedSource(resolveDir, path) }
+	if owned(entry) && filepath.Ext(entry) == ".tsx" {
+		tsx = ownedJSXPragma + tsx
+	}
 	result := esbuild.Build(esbuild.BuildOptions{
 		Stdin: &esbuild.StdinOptions{
 			Contents:   tsx,
-			Sourcefile: filepath.Join(resolveDir, filepath.Base(sourcePath)),
+			Sourcefile: entry,
 			ResolveDir: resolveDir,
 			Loader:     esbuild.LoaderTSX,
 		},
@@ -93,8 +148,28 @@ export default css;
 					loader := esbuild.LoaderTSX
 					if strings.HasSuffix(args.Path, ".ts") {
 						loader = esbuild.LoaderTS
+					} else if owned(args.Path) {
+						content = ownedJSXPragma + content
 					}
 					return esbuild.OnLoadResult{Contents: &content, Loader: loader}, nil
+				})
+				// The subject's source sees React and the JSX runtime through the
+				// marking modules; everything else sees the real ones.
+				build.OnResolve(esbuild.OnResolveOptions{Filter: `^(?:react|rcl-owned/jsx-(?:dev-)?runtime)$`}, func(args esbuild.OnResolveArgs) (esbuild.OnResolveResult, error) {
+					switch {
+					case args.Path == "react" && args.Namespace == "file" && owned(args.Importer):
+						return esbuild.OnResolveResult{Path: "react", Namespace: ownedNamespace}, nil
+					case strings.HasPrefix(args.Path, ownedNamespace+"/"):
+						return esbuild.OnResolveResult{Path: "jsx-runtime", Namespace: ownedNamespace}, nil
+					}
+					return esbuild.OnResolveResult{}, nil
+				})
+				build.OnLoad(esbuild.OnLoadOptions{Filter: `.*`, Namespace: ownedNamespace}, func(args esbuild.OnLoadArgs) (esbuild.OnLoadResult, error) {
+					module := previewassets.Must("owned-jsx-runtime.js")
+					if args.Path == "react" {
+						module = previewassets.Must("owned-react.js")
+					}
+					return esbuild.OnLoadResult{Contents: &module, Loader: esbuild.LoaderJS}, nil
 				})
 				build.OnResolve(esbuild.OnResolveOptions{Filter: ".*"}, func(args esbuild.OnResolveArgs) (esbuild.OnResolveResult, error) {
 					importPath, err := pinCatalogImport(args.Path, args.Importer)
@@ -187,18 +262,80 @@ func resolveLocalVrooliPackage(importPath, startDir string) (string, bool) {
 	if !strings.HasPrefix(importPath, prefix) {
 		return "", false
 	}
-	packageName := strings.TrimPrefix(importPath, prefix)
-	if packageName == "" || strings.Contains(packageName, "/") || strings.Contains(packageName, "..") {
+	packageName, subpath, ok := splitRepoPackageImport(strings.TrimPrefix(importPath, prefix))
+	if !ok {
 		return "", false
 	}
 	for dir := startDir; dir != ""; dir = filepath.Dir(dir) {
-		candidate := filepath.Join(dir, "packages", packageName, "src", "index.ts")
-		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+		packageDir := filepath.Join(dir, "packages", packageName)
+		if candidate, found := repoPackageSource(packageDir, subpath); found {
 			return candidate, true
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
 			break
+		}
+	}
+	return "", false
+}
+
+// splitRepoPackageImport reads `name` or `name/sub/path` (an import of
+// `@vrooli/` + that) as the package directory name and its export subpath
+// (`.` for the root, `./sub/path` otherwise).
+func splitRepoPackageImport(rest string) (packageName, subpath string, ok bool) {
+	packageName, tail, hasTail := strings.Cut(rest, "/")
+	if packageName == "" || strings.Contains(rest, "..") {
+		return "", "", false
+	}
+	if !hasTail {
+		return packageName, ".", true
+	}
+	if tail == "" {
+		return "", "", false
+	}
+	return packageName, "./" + tail, true
+}
+
+// repoPackageSource finds the source file a repository package's export means.
+// The package root has always been its src/index.ts. A subpath is whatever the
+// package's `exports` names (a built file such as ./dist/client/x.js), taken
+// from the matching file under src/ so the preview bundles the package's source
+// as it does for the root, never its build output. A subpath the package does
+// not export does not resolve, and nothing is guessed.
+func repoPackageSource(packageDir, subpath string) (string, bool) {
+	if subpath == "." {
+		candidate := filepath.Join(packageDir, "src", "index.ts")
+		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+			return candidate, true
+		}
+		return "", false
+	}
+	raw, err := os.ReadFile(filepath.Join(packageDir, "package.json"))
+	if err != nil {
+		return "", false
+	}
+	var manifest struct {
+		Exports json.RawMessage `json:"exports"`
+	}
+	if json.Unmarshal(raw, &manifest) != nil {
+		return "", false
+	}
+	exported, ok := pkgexports.Resolve(manifest.Exports, subpath)
+	if !ok {
+		return "", false
+	}
+	built, ok := pkgexports.Clean(exported)
+	if !ok {
+		return "", false
+	}
+	stem := strings.TrimSuffix(strings.TrimPrefix(built, "dist/"), filepath.Ext(built))
+	if !strings.HasPrefix(built, "dist/") {
+		return "", false // not a build of src/: there is no source to bundle
+	}
+	for _, extension := range []string{".ts", ".tsx", ".js"} {
+		candidate := filepath.Join(packageDir, "src", filepath.FromSlash(stem)+extension)
+		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+			return candidate, true
 		}
 	}
 	return "", false
@@ -277,6 +414,20 @@ func pinCatalogImport(specifier, importer string) (string, error) {
 	}
 	for dir := filepath.Dir(importer); dir != "." && dir != ""; dir = filepath.Dir(dir) {
 		if filepath.Base(filepath.Dir(dir)) == "versions" {
+			// A draft's import means the release that is active now, so its lock
+			// (derived from that same rule, and stale the moment a dependency
+			// publishes) is not consulted. A released version is frozen on its
+			// ledger, below.
+			if !components.IsReleasedVersion(filepath.Base(dir)) {
+				libraryRoot := filepath.Dir(filepath.Dir(filepath.Dir(filepath.Dir(dir))))
+				if assetDirs, globErr := filepath.Glob(filepath.Join(libraryRoot, "*", parts[0])); globErr == nil {
+					for _, assetDir := range assetDirs {
+						if version, ok := components.ActiveReleaseOnMajorAt(assetDir, major); ok {
+							return prefix + parts[0] + "/" + version, nil
+						}
+					}
+				}
+			}
 			raw, err := os.ReadFile(filepath.Join(dir, "dependencies.json"))
 			if os.IsNotExist(err) {
 				return "", fmt.Errorf("dependency ledger missing for %s", importer)

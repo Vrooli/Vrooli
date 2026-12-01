@@ -478,7 +478,7 @@ func (s *FSContentStore) InitializeComponent(_ context.Context, in InitializeCom
 		// experience tree; real library writes must not create a version peer.
 		// A draft-only asset is a harvest: it carries the origin's contract when
 		// one is supplied and otherwise none, exactly as an ingested draft did.
-		if repositoryRootFromLibrary(s.root) == "" && !in.DraftOnly {
+		if isolatedLibraryRoot(s.root) && !in.DraftOnly {
 			if err := scaffoldExperienceContractFile(filepath.Dir(sourceAbs), mf.Kind, libraryID, displayName, version); err != nil {
 				return "", "", err
 			}
@@ -489,12 +489,12 @@ func (s *FSContentStore) InitializeComponent(_ context.Context, in InitializeCom
 		if err := s.formatSourceArtifacts(versionDir); err != nil {
 			return "", "", err
 		}
-		if in.ParityReport != nil && repositoryRootFromLibrary(s.root) == "" {
+		if in.ParityReport != nil && isolatedLibraryRoot(s.root) {
 			if err := s.writeParityReport(filepath.Join(versionDir, "parity.json"), *in.ParityReport); err != nil {
 				return "", "", err
 			}
 		}
-		if strings.TrimSpace(in.ExperienceContract) != "" && repositoryRootFromLibrary(s.root) == "" {
+		if strings.TrimSpace(in.ExperienceContract) != "" && isolatedLibraryRoot(s.root) {
 			formatted, formatErr := canonicalJSON([]byte(in.ExperienceContract))
 			if formatErr != nil {
 				return "", "", fmt.Errorf("format experience contract: %w", formatErr)
@@ -550,6 +550,13 @@ func (s *FSContentStore) CreateVersion(_ context.Context, c Component, in Create
 				if entry.IsDir() {
 					continue
 				}
+				// In the real library the scenario-level experience declaration
+				// is the only claims authority, so a new version never carries
+				// a copy of it. Isolated fixture roots have no such tree and
+				// keep their version-local contract.
+				if entry.Name() == "experience-contract.json" && !isolatedLibraryRoot(s.root) {
+					continue
+				}
 				if entry.Type()&os.ModeSymlink != 0 {
 					return "", fmt.Errorf("copy version artifact %q: symbolic links are not supported", entry.Name())
 				}
@@ -558,6 +565,9 @@ func (s *FSContentStore) CreateVersion(_ context.Context, c Component, in Create
 					return "", fmt.Errorf("read source to copy %q: %w", entry.Name(), err)
 				}
 				files = append(files, ComponentVersionFile{Path: entry.Name(), Content: string(raw), IsEntry: entry.Name() == fileName})
+			}
+			if intent == VersionIntentDraft && versionShapeInForce(s.root) {
+				files = dropUnshapedFiles(files, c.Slug)
 			}
 			if len(files) > 0 {
 				sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
@@ -577,6 +587,13 @@ func (s *FSContentStore) CreateVersion(_ context.Context, c Component, in Create
 				return "", err
 			}
 		}
+	}
+	if intent == VersionIntentDraft && componentAssetRoot(c) == "components" && !hasVersionFile(files, "usage-contract.json") {
+		// A component draft must carry a usage contract or publication refuses
+		// it. A release that had one has already passed it on; an asset that
+		// never had one starts the draft with the minimal contract (identity only,
+		// stamped below) rather than failing at publish.
+		files = append(files, ComponentVersionFile{Path: "usage-contract.json", Content: "{}\n"})
 	}
 	if intent == VersionIntentRelease {
 		files, err = s.freezeReleaseDependencies(c, version, files)
@@ -649,9 +666,9 @@ func (s *FSContentStore) CreateVersion(_ context.Context, c Component, in Create
 			}
 			body = string(append(formatted, '\n'))
 		} else if file.Path == "experience-contract.json" {
-			// Experience contracts travel with a version folder. Keep their
-			// story binding local to the copy being created instead of carrying
-			// the source release's path into a draft or replacement release.
+			// Only isolated fixture roots reach here (see the copy above).
+			// Keep the story binding local to the copy being created instead
+			// of carrying the source release's path into it.
 			body = normalizeExperienceContractStoryRef(body, version)
 			if formatted, formatErr := canonicalJSON([]byte(body)); formatErr != nil {
 				return "", fmt.Errorf("format experience contract: %w", formatErr)
@@ -667,12 +684,12 @@ func (s *FSContentStore) CreateVersion(_ context.Context, c Component, in Create
 	if err := s.formatSourceArtifacts(versionDir); err != nil {
 		return "", err
 	}
-	if in.ParityReport != nil && repositoryRootFromLibrary(s.root) == "" {
+	if in.ParityReport != nil && isolatedLibraryRoot(s.root) {
 		if err := s.writeParityReport(filepath.Join(filepath.Dir(sourceAbs), "parity.json"), *in.ParityReport); err != nil {
 			return "", err
 		}
 	}
-	if strings.TrimSpace(in.ExperienceContract) != "" && repositoryRootFromLibrary(s.root) == "" {
+	if strings.TrimSpace(in.ExperienceContract) != "" && isolatedLibraryRoot(s.root) {
 		contract := []byte(in.ExperienceContract)
 		formatted, formatErr := canonicalJSON(contract)
 		if formatErr != nil {
@@ -939,9 +956,8 @@ func (s *FSContentStore) recordReleasedVersionHashes(versionDir string) (func() 
 		return nil, err
 	}
 	for _, entry := range entries {
-		// dependencies.json is derived from the source graph. It is regenerated
-		// when a major-line dependency resolves differently and is intentionally
-		// outside the released authored-source hash ledger.
+		// Every shipped file is a release byte except the tooling-owned
+		// dependencies.json and preview.png (see IsAuthoredReleaseFile).
 		if entry.IsDir() || !IsAuthoredReleaseFile(entry.Name()) {
 			continue
 		}
@@ -982,6 +998,32 @@ type releaseProvenanceEntry struct {
 	DraftVersion string `json:"draftVersion,omitempty"`
 	PublishedAt  string `json:"publishedAt"`
 	Backfilled   bool   `json:"backfilled,omitempty"`
+}
+
+// ReleaseProvenance returns the ledger entry of one published release, if the
+// ledger holds it.
+func (s *FSContentStore) ReleaseProvenance(libraryID, version string) (ReleaseProvenance, bool, error) {
+	raw, err := os.ReadFile(filepath.Join(s.root, "release-provenance.json"))
+	if os.IsNotExist(err) {
+		return ReleaseProvenance{}, false, nil
+	}
+	if err != nil {
+		return ReleaseProvenance{}, false, fmt.Errorf("read release provenance ledger: %w", err)
+	}
+	var ledger struct {
+		Entries []releaseProvenanceEntry `json:"entries"`
+	}
+	if err := json.Unmarshal(raw, &ledger); err != nil {
+		return ReleaseProvenance{}, false, fmt.Errorf("decode release provenance ledger: %w", err)
+	}
+	for _, entry := range ledger.Entries {
+		if entry.LibraryID != libraryID || entry.Version != version {
+			continue
+		}
+		published, _ := time.Parse(time.RFC3339, entry.PublishedAt)
+		return ReleaseProvenance{LibraryID: entry.LibraryID, Version: entry.Version, DraftVersion: entry.DraftVersion, PublishedAt: published, Backfilled: entry.Backfilled}, true, nil
+	}
+	return ReleaseProvenance{}, false, nil
 }
 
 func (s *FSContentStore) recordReleaseProvenance(c Component, version, draftVersion string) (func() error, error) {
@@ -1160,6 +1202,15 @@ func normalizeExperienceContractStoryRef(body, version string) string {
 		return body
 	}
 	return experienceStoryRefRe.ReplaceAllString(body, `${1}`+version+`${2}`)
+}
+
+func hasVersionFile(files []ComponentVersionFile, path string) bool {
+	for _, file := range files {
+		if file.Path == path {
+			return true
+		}
+	}
+	return false
 }
 
 func hasEntryFile(files []ComponentVersionFile) bool {

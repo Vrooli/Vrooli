@@ -2,7 +2,6 @@ package preview
 
 import (
 	"context"
-	"embed"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -14,28 +13,20 @@ import (
 
 	"github.com/gorilla/mux"
 
+	"react-component-library/handlers/preview/assets"
 	"react-component-library/internal/components"
 	internalpreview "react-component-library/internal/preview"
 )
 
-//go:embed assets/harness.js assets/story-evaluator.js assets/story-sheet.css assets/story-sheet.js assets/axe-evidence.js
-var previewAssets embed.FS
-
 var (
-	harnessJavaScript        = mustPreviewAsset("assets/harness.js")
-	storyEvaluatorJavaScript = mustPreviewAsset("assets/story-evaluator.js")
-	storySheetCSS            = mustPreviewAsset("assets/story-sheet.css")
-	storySheetJavaScript     = mustPreviewAsset("assets/story-sheet.js")
-	axeEvidenceJavaScript    = mustPreviewAsset("assets/axe-evidence.js")
+	harnessJavaScript        = assets.Must("harness.js")
+	storyEvaluatorJavaScript = assets.Must("story-evaluator.js")
+	fixtureChecksJavaScript  = assets.Must("fixture-checks.js")
+	storySheetCSS            = assets.Must("story-sheet.css")
+	harnessCSS               = assets.Must("harness.css")
+	storySheetJavaScript     = assets.Must("story-sheet.js")
+	axeEvidenceJavaScript    = assets.Must("axe-evidence.js")
 )
-
-func mustPreviewAsset(name string) string {
-	data, err := previewAssets.ReadFile(name)
-	if err != nil {
-		panic(err)
-	}
-	return string(data)
-}
 
 func base64Encode(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
 
@@ -78,7 +69,7 @@ func NewHarnessHandlerWithStoriesAtRoot(svc internalpreview.Service, comp compon
 		logger = log.Default()
 	}
 	resolvedRoot := discoverRepoRoot(repoRoot)
-	return &HarnessHandler{service: svc, components: comp, logger: logger, repoRoot: resolvedRoot, axeCoreJavaScript: loadAxeCoreJavaScript(resolvedRoot)}
+	return &HarnessHandler{service: svc, components: comp, logger: logger, repoRoot: resolvedRoot, axeCoreJavaScript: assets.AxeCore(resolvedRoot)}
 }
 
 // ServeHTTP returns the iframe-friendly HTML shell. Status mapping
@@ -305,10 +296,13 @@ type harnessStory struct {
 	Fixture               *components.StoryFixtureRef
 	Frame                 *components.StoryFrame
 	Geometry              *components.StoryGeometry
-	Mode                  components.StoryMode
 	Slot                  string
 	AssetKind             components.AssetKind
 	Archetype             string
+	Host                  *components.StoryHost
+	// AliasesJSON is the contract's option aliases, on the one story that tries
+	// them (see aliasProbeStory); "[]" elsewhere.
+	AliasesJSON string
 }
 
 // resolveStory uses the indexed story contract as the only harness baseline.
@@ -363,11 +357,7 @@ func (h *HarnessHandler) resolveStory(r *http.Request, id string) (harnessStory,
 		}
 		contract, diagnostics := components.ParseStoryContract(contractJSON)
 		if contract == nil || len(components.StoryContractErrors(diagnostics)) > 0 {
-			messages := make([]string, 0, len(diagnostics))
-			for _, diagnostic := range diagnostics {
-				messages = append(messages, diagnostic.Error())
-			}
-			return harnessStory{}, components.StoryContractParseError{ComponentID: id, Version: projected.Version, Detail: strings.Join(messages, "; ")}
+			return harnessStory{}, components.StoryContractParseError{ComponentID: id, Version: projected.Version, Detail: components.StoryContractErrorSummary(diagnostics)}
 		}
 		declaredIDs = make([]string, 0, len(contract.Stories))
 		for _, definition := range contract.Stories {
@@ -411,8 +401,10 @@ func (h *HarnessHandler) resolveStory(r *http.Request, id string) (harnessStory,
 				EnvironmentJSON: string(environment), EnvironmentSchemaJSON: projected.EnvironmentJSON,
 				InteractionsJSON: string(interactions), ExpectJSON: string(expect),
 				Composition: composition, Fixture: fixture, Geometry: definition.Geometry,
-				Mode: definition.Mode, Slot: component.Slot, AssetKind: component.AssetKind,
-				Archetype: resolvePreviewArchetype(component.AssetKind, component.Slot, frame),
+				Slot: component.Slot, AssetKind: component.AssetKind,
+				Archetype:   resolvePreviewArchetype(component.AssetKind, component.Slot, frame),
+				Host:        definition.Host,
+				AliasesJSON: aliasClaimsJSON(contract, definition.ID),
 			}, nil
 		}
 	}

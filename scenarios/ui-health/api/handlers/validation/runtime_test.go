@@ -111,14 +111,37 @@ func TestExecutionRunsRuntimeWhenUIPresent(t *testing.T) {
 	}
 }
 
+func TestUnavailableRuntimeCannotBecomeAPass(t *testing.T) {
+	rt := &spyRuntime{findings: []manifestvalidation.Finding{{
+		Severity: manifestvalidation.SeverityInfo,
+		Code:     "runtime_skipped_bas_unavailable",
+		Message:  "BAS is unavailable; runtime evidence was not collected",
+	}}}
+	h, _ := newGatingHandler(codefacts.Facts{HasUI: true, Framework: "react-vite"}, rt)
+
+	resp, err := h.ValidateScenario(context.Background(), connect.NewRequest(&scenariovalidationv1.ValidateScenarioRequest{
+		Scenario:         "demo",
+		IncludeExecution: true,
+	}))
+	if err != nil {
+		t.Fatalf("ValidateScenario: %v", err)
+	}
+	if !hasAssessmentFinding(resp.Msg, "runtime_skipped_bas_unavailable") {
+		t.Fatal("BAS-unavailable evidence must remain visible in the shared assessment")
+	}
+	if got := resp.Msg.GetStatus(); got != scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_NOT_EVALUATED {
+		t.Fatalf("BAS-unavailable status = %s, want NOT_EVALUATED", got)
+	}
+}
+
 // TestExecutionSkipsRuntimeWhenNoUI: include_execution=true on a non-UI scenario
 // consults Code Facts (to learn there is no UI) but does not run the runtime
-// group — there is nothing to render.
+// group — there is nothing to render, so runtime is explicitly not evaluated.
 func TestExecutionSkipsRuntimeWhenNoUI(t *testing.T) {
 	rt := &spyRuntime{}
 	h, desc := newGatingHandler(codefacts.Facts{HasUI: false}, rt)
 
-	_, err := h.ValidateScenario(context.Background(), connect.NewRequest(&scenariovalidationv1.ValidateScenarioRequest{
+	resp, err := h.ValidateScenario(context.Background(), connect.NewRequest(&scenariovalidationv1.ValidateScenarioRequest{
 		Scenario:         "demo",
 		IncludeExecution: true,
 	}))
@@ -130,6 +153,12 @@ func TestExecutionSkipsRuntimeWhenNoUI(t *testing.T) {
 	}
 	if rt.calls != 0 {
 		t.Fatalf("non-UI scenario must not run the runtime group, got %d call(s)", rt.calls)
+	}
+	if !hasAssessmentFinding(resp.Msg, "runtime_skipped_ui_unavailable") {
+		t.Fatal("non-UI scenario must report runtime as not evaluated")
+	}
+	if got := resp.Msg.GetStatus(); got != scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_NOT_EVALUATED {
+		t.Fatalf("non-UI runtime status = %s, want NOT_EVALUATED", got)
 	}
 }
 

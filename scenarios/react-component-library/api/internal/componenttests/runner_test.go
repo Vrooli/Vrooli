@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -58,17 +60,35 @@ func (s stories) ListStories(_ context.Context, query components.StoryQuery) ([]
 
 type executor struct {
 	results map[string]StoryExecution
-	err     error
+	// err fails every story; errs fails the named ones ("lib@version:story").
+	err  error
+	errs map[string]error
 }
 
 func (e executor) ExecuteStory(_ context.Context, libraryID, version, storyID string) (StoryExecution, error) {
 	if e.err != nil {
 		return StoryExecution{}, e.err
 	}
+	if err, ok := e.errs[libraryID+"@"+version+":"+storyID]; ok {
+		return StoryExecution{}, err
+	}
 	if result, ok := e.results[libraryID+"@"+version+":"+storyID]; ok {
 		return result, nil
 	}
-	return StoryExecution{Passed: true, Duration: time.Millisecond, AccessibilityJSON: `{"contract":"bas-accessibility-snapshot/v1"}`, Artifacts: []Artifact{{Reference: "test://capture"}}}, nil
+	return StoryExecution{Passed: true, Duration: time.Millisecond, AccessibilityJSON: `{"contract":"bas-accessibility-snapshot/v1"}`, Artifacts: []Artifact{{Reference: "test://capture"}}, FixtureChecks: cleanFixtureChecks()}, nil
+}
+
+// resultFor returns the single result a stage recorded for a subject.
+func resultFor(t *testing.T, report Report, stage Stage, subject string) Result {
+	t.Helper()
+	var found []Result
+	for _, result := range report.Results {
+		if result.Stage == stage && result.Subject == subject {
+			found = append(found, result)
+		}
+	}
+	require.Len(t, found, 1, "stage %s subject %q", stage, subject)
+	return found[0]
 }
 
 func componentStory(id string) components.StoryContract {
@@ -87,7 +107,7 @@ func TestRunnerRequiresPinAndReportsEachClosureAsset(t *testing.T) {
 	report, err := runner.Run(context.Background(), Request{ComponentID: "root", Version: "1.0.0", IncludeClosure: true})
 	require.NoError(t, err)
 	require.Equal(t, VerdictPassed, report.Verdict)
-	require.Len(t, report.Results, 10)
+	require.Len(t, report.Results, 12, "closure, source, contract, then declared, evidence and fixture results per story")
 	require.Equal(t, "rcl:hook", report.Results[0].AssetLibraryID)
 	require.Equal(t, StageStatic, report.Results[1].Stage)
 }
@@ -167,9 +187,8 @@ func TestRunnerRecordsRenderedStoryFailure(t *testing.T) {
 	report, err := runner.Run(context.Background(), Request{ComponentID: "root", Version: "1.0.0"})
 	require.NoError(t, err)
 	require.Equal(t, VerdictFailed, report.Verdict)
-	result := report.Results[len(report.Results)-2]
+	result := resultFor(t, report, StageDeclared, "broken")
 	require.Equal(t, VerdictFailed, result.Verdict)
-	require.Equal(t, "broken", result.Subject)
 	require.Contains(t, result.Message, "Missing")
 }
 
@@ -186,12 +205,13 @@ func TestRunnerAttachesConsoleAndPerformanceEvidenceToRenderedStory(t *testing.T
 				Performance:       PerformanceEvidence{MountMS: 12.5, CommitCount: 3, RerenderCount: 2, LongTasks: []float64{55.25}, NodeCount: 17},
 				AccessibilityJSON: `{"contract":"bas-accessibility-snapshot/v1"}`,
 				Artifacts:         []Artifact{{Reference: "test://capture"}},
+				FixtureChecks:     cleanFixtureChecks(),
 			},
 		}},
 	}
 	report, err := runner.Run(context.Background(), Request{ComponentID: "root", Version: "1.0.0"})
 	require.NoError(t, err)
-	result := report.Results[len(report.Results)-1]
+	result := resultFor(t, report, StageEvidence, "measured")
 	require.Equal(t, VerdictPassed, result.Verdict)
 	require.Len(t, result.Evidence, 4)
 	require.Equal(t, "console", result.Evidence[0].Kind)
@@ -240,4 +260,51 @@ func TestReportIDDropsClockMetadata(t *testing.T) {
 	changed := base
 	changed.SourceRevision = "different-folded-revision"
 	require.NotEqual(t, reportID(base), reportID(changed), "a changed folded revision must launch a new evidence run")
+}
+
+// slowStoryExecutor runs each story for a moment and may be run concurrently.
+type slowStoryExecutor struct{ inFlight, peak *atomic.Int32 }
+
+func (e slowStoryExecutor) ConcurrentStories() bool { return true }
+
+func (e slowStoryExecutor) ExecuteStory(_ context.Context, _, _, storyID string) (StoryExecution, error) {
+	now := e.inFlight.Add(1)
+	for p := e.peak.Load(); now > p && !e.peak.CompareAndSwap(p, now); p = e.peak.Load() {
+	}
+	time.Sleep(15 * time.Millisecond)
+	e.inFlight.Add(-1)
+	return StoryExecution{Passed: true, AccessibilityJSON: `{"contract":"bas-accessibility-snapshot/v1"}`, Artifacts: []Artifact{{Reference: "capture:" + storyID}}, FixtureChecks: cleanFixtureChecks()}, nil
+}
+
+// Running a run's stories at the same time changes how long it takes, never
+// what it reports: rows and artifacts keep declaration order, and the browser
+// allowance bounds how many are in flight.
+func TestConcurrentStoriesReportExactlyWhatSequentialStoriesDo(t *testing.T) {
+	root := components.Component{ID: "root", LibraryID: "rcl:root", Slug: "root", AssetKind: components.AssetKindComponent}
+	reader := assets{root: root, versions: map[string]components.ComponentVersion{"root@1.0.0": {ComponentID: "root", Version: "1.0.0", Content: "export const Root = () => null", ContentSHA256: "root"}}}
+	contract := componentStory("s0")
+	contract.Stories = nil
+	for i := 0; i < 9; i++ {
+		id := fmt.Sprintf("s%d", i)
+		contract.Stories = append(contract.Stories, components.StoryDefinition{ID: id, Name: id})
+	}
+	run := func(queue *CaptureQueue, concurrent bool) (Report, int32) {
+		var inFlight, peak atomic.Int32
+		var executor StoryExecutor = slowStoryExecutor{inFlight: &inFlight, peak: &peak}
+		if !concurrent {
+			executor = struct{ StoryExecutor }{executor} // hides ConcurrentStories
+		}
+		runner := Runner{Assets: reader, Stories: stories{"root@1.0.0": contract}, Executor: executor, Now: func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) }}
+		ctx, release, err := queue.Hold(context.Background(), "run")
+		require.NoError(t, err)
+		defer release()
+		report, err := runner.Run(ctx, Request{ComponentID: "root", Version: "1.0.0"})
+		require.NoError(t, err)
+		return report, peak.Load()
+	}
+	sequential, seqPeak := run(NewCaptureQueue(3), false)
+	concurrent, concPeak := run(NewCaptureQueue(3), true)
+	require.Equal(t, int32(1), seqPeak)
+	require.Equal(t, int32(3), concPeak, "the run used its whole allowance")
+	require.Equal(t, sequential, concurrent, "same rows, same artifacts, same order")
 }

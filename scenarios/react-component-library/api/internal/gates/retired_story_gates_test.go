@@ -24,20 +24,31 @@ func TestStoryGrammarSkipsRetiredArchiveButChecksLiveAsset(t *testing.T) {
 	}
 }
 
-func TestStoryDistinctnessSkipsRetiredArchiveAndVersions(t *testing.T) {
+func TestStoryDistinctnessSkipsRetiredArchiveAndSupersededVersions(t *testing.T) {
 	root := t.TempDir()
-	writeStoryGateVersion(t, root, filepath.Join("components", "Card"), `{"id":"anatomy","role":"anatomy","expect":[{"kind":"visible","selector":"[data-testid=card]"}]},{"id":"empty","role":"boundary","expect":[{"kind":"count","selector":"[data-testid=card]","value":0}]}`)
-	writeStoryGateVersion(t, root, filepath.Join(".retired", "archive-card"), `{"id":"legacy-a","expect":[{"kind":"visible","selector":"body"}]},{"id":"legacy-b","expect":[{"kind":"visible","selector":"body"}]}`)
+	duplicates := `{"id":"anatomy","name":"Anatomy","role":"anatomy","args":{"label":"x"},"expect":[{"kind":"visible","selector":"[data-testid=card]"}]},{"id":"empty","name":"Empty","role":"boundary","args":{"label":"x"},"expect":[{"kind":"count","selector":"[data-testid=card]","value":0}]}`
+	distinct := `{"id":"anatomy","name":"Anatomy","role":"anatomy","args":{"label":"x"},"expect":[{"kind":"visible","selector":"[data-testid=card]"}]},{"id":"empty","name":"Empty","role":"boundary","args":{"label":""},"expect":[{"kind":"count","selector":"[data-testid=card]","value":0}]}`
+	// The live asset's latest release is distinct; its superseded 0.9.0 release holds duplicates.
+	writeStoryGateVersion(t, root, filepath.Join("components", "Card"), distinct)
+	oldVersion := filepath.Join(root, "scenarios", "react-component-library", "library", "components", "Card", "versions", "0.9.0")
+	if err := os.MkdirAll(oldVersion, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(oldVersion, "story.json"), []byte(`{"schemaVersion":5,"kind":"component","args":{"fields":[]},"stories":[`+duplicates+`]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// A retired archive holding duplicates is never inspected.
+	writeStoryGateVersion(t, root, filepath.Join(".retired", "archive-card"), duplicates)
 
 	result, err := ValidateStoryDistinctness(Scope{Root: root})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if result.Inspected != 1 {
-		t.Fatalf("inspected %d story files, want only the live asset", result.Inspected)
+		t.Fatalf("inspected %d story files, want only the live latest version", result.Inspected)
 	}
 	if len(result.Findings) != 0 {
-		t.Fatalf("retired story affected live distinctness findings: %+v", result.Findings)
+		t.Fatalf("retired or superseded stories affected live distinctness findings: %+v", result.Findings)
 	}
 }
 

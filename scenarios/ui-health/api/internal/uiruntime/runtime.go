@@ -8,15 +8,15 @@ import (
 	"log"
 	"net/http"
 	urlpkg "net/url"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 
-	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/readinessprofile"
 	inferenceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference/inference_v1connect"
-	readinessv1 "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/readiness"
-	readinessconnect "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/readiness/readinessconnect"
+	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	visualpb "github.com/vrooli/vrooli/packages/proto/gen/go/ui-health/v1/visualhealth"
 
 	"ui-health/internal/evidence"
@@ -82,20 +82,13 @@ func New(logger *log.Logger) *Runner {
 		log:            logger,
 		runtimeTimeout: defaultRuntimeGroupTimeout,
 	}
+	profileReader := readinessprofile.NewClient()
 	runner.readinessProfile = func(ctx context.Context, scenario string) (*readinessProfile, error) {
-		base, err := resolver.ResolveScenarioURLDefault(ctx, basScenarioID)
-		if err != nil {
+		profile, err := profileReader.GetReadinessProfile(ctx, scenario, "")
+		if err != nil || profile == nil {
 			return nil, err
 		}
-		resp, err := readinessconnect.NewReadinessServiceClient(&http.Client{Timeout: 15 * time.Second}, base).GetReadinessProfile(ctx, connect.NewRequest(&readinessv1.GetReadinessProfileRequest{Scenario: scenario}))
-		if err != nil {
-			return nil, err
-		}
-		var profile readinessProfile
-		if err := json.Unmarshal([]byte(resp.Msg.GetProfileJson()), &profile); err != nil {
-			return nil, err
-		}
-		return &profile, nil
+		return (*readinessProfile)(profile), nil
 	}
 	return runner
 }
@@ -137,6 +130,9 @@ func (r *Runner) Check(ctx context.Context, in Input) []manifestvalidation.Findi
 	for _, route := range routes {
 		targetURL := runtimeURLForRoute(url, route)
 		routeFindings, routeCensus := r.checkProfiles(ctx, in.Scenario, route, targetURL, profile.requiredSurfacesForRoute(route))
+		if profile != nil {
+			routeFindings = filterGeometryOptOutFindings(routeFindings, readinessprofile.GeometryOptOutCodesForRoute(profile.Pages, route))
+		}
 		findings = append(findings, routeFindings...)
 		census = append(census, routeCensus...)
 	}
@@ -179,6 +175,49 @@ func (r *Runner) Check(ctx context.Context, in Input) []manifestvalidation.Findi
 		}
 		if finding, ok := pageScreenshotEvidence(page); ok {
 			findings = append(findings, finding)
+		}
+	}
+	return rankUXFindings(findings)
+}
+
+// rankUXFindings gives screenshot-backed critic results one stable rank across
+// every route and viewport examined by this phase. Other findings retain their
+// source order and never receive a fabricated UX identity.
+func rankUXFindings(findings []manifestvalidation.Finding) []manifestvalidation.Finding {
+	type rankedEvidence struct {
+		evidence   *commonv1.AssessmentEvidence
+		confidence float64
+	}
+	var ranked []rankedEvidence
+	for i := range findings {
+		for _, evidence := range findings[i].Evidence {
+			if evidence == nil || evidence.Kind != "ui_health_result.v1" || len(evidence.Payload) == 0 {
+				continue
+			}
+			var payload map[string]any
+			if json.Unmarshal(evidence.Payload, &payload) != nil || payload == nil {
+				continue
+			}
+			confidence, ok := payload["confidence"].(float64)
+			if !ok || confidence < 0 || confidence > 1 {
+				delete(payload, "rank")
+				if encoded, err := json.Marshal(payload); err == nil {
+					evidence.Payload = encoded
+				}
+				continue
+			}
+			ranked = append(ranked, rankedEvidence{evidence: evidence, confidence: confidence})
+		}
+	}
+	sort.SliceStable(ranked, func(i, j int) bool { return ranked[i].confidence > ranked[j].confidence })
+	for index, item := range ranked {
+		var payload map[string]any
+		if json.Unmarshal(item.evidence.Payload, &payload) != nil {
+			continue
+		}
+		payload["rank"] = index + 1
+		if encoded, err := json.Marshal(payload); err == nil {
+			item.evidence.Payload = encoded
 		}
 	}
 	return findings
@@ -331,7 +370,7 @@ func (r *Runner) checkProfile(ctx context.Context, url string, index int, profil
 	}
 	visualFinds := applyVisualHealth(&ev, res.visualStep(url, profile.id))
 	if r.vision != nil {
-		visualFinds = append(visualFinds, r.vision.Check(ctx, res.screenshotPNG, profile.width, profile.height, url, res.screenshotRef)...)
+		visualFinds = append(visualFinds, r.vision.Check(ctx, res.screenshotPNG, profile.width, profile.height, url, profile.id, res.screenshotRef)...)
 	}
 	finds := findingsFromEvidence(ev, profile.id)
 	finds = append(finds, readinessSurfaceFindings(res.layoutJSON, expected, url, profile.id)...)
@@ -391,7 +430,37 @@ func appendRuntimeSkip(findings []manifestvalidation.Finding, location string, e
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 		message = "runtime render skipped: runtime deadline reached before all viewport profiles completed; static checks still ran"
 	}
-	return append(findings, skip("runtime_skipped_bas_unavailable", location, message))
+	finding := skip("runtime_skipped_bas_unavailable", location, message)
+	var unavailable *runtimeUnavailableError
+	if errors.As(err, &unavailable) {
+		diagnostic := runtimeUnavailableDiagnostic{
+			SchemaVersion: 1,
+			Stage:         unavailable.stage,
+			CorrelationID: unavailable.attemptID,
+			ExecutionID:   unavailable.executionID,
+			TransportKind: unavailable.transportKind,
+			ConnectCode:   unavailable.connectCode,
+		}
+		finding.Message = fmt.Sprintf("runtime render could not collect BAS evidence (stage=%s, correlation=%s); static checks still ran", diagnostic.Stage, diagnostic.CorrelationID)
+		finding.Suggestion = "Inspect Browser Automation Studio request logs using the correlation ID and resolve the reported request stage before rerunning execution-enabled validation."
+		if encoded, err := json.Marshal(diagnostic); err == nil {
+			finding.Evidence = []*commonv1.AssessmentEvidence{{
+				Kind:    "ui_health_runtime_unavailable.v1",
+				Summary: "BAS runtime collection stopped at " + string(diagnostic.Stage),
+				Payload: encoded,
+			}}
+		}
+	}
+	return append(findings, finding)
+}
+
+type runtimeUnavailableDiagnostic struct {
+	SchemaVersion int                     `json:"schemaVersion"`
+	Stage         runtimeUnavailableStage `json:"stage"`
+	CorrelationID string                  `json:"correlationId"`
+	ExecutionID   string                  `json:"executionId,omitempty"`
+	TransportKind string                  `json:"transportKind,omitempty"`
+	ConnectCode   string                  `json:"connectCode,omitempty"`
 }
 
 func (r *runResult) visualStep(url, profileID string) *visualpb.VisualStepArtifact {

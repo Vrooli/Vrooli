@@ -6,7 +6,7 @@
     "id": "prompt-composer",
     "title": "Prompt Composer",
     "purpose": "Compose and send messages without losing drafts or attachments when transport fails.",
-    "storyRef": "../../library/components/PromptComposer/versions/1.0.2/story.json"
+    "storyRef": "../../library/components/PromptComposer/versions/1.0.6/story.json"
   },
   "states": [
     {
@@ -45,8 +45,8 @@
       "description": "Activate Send message to exercise retry."
     },
     {
-      "id": "attachments",
-      "example": "attachments",
+      "id": "attachments-one",
+      "example": "attachments-one",
       "description": "Attachments composer."
     }
   ],
@@ -90,7 +90,7 @@
       "tier": "manual",
       "states": [
         "offline",
-        "attachments"
+        "attachments-one"
       ]
     },
     {

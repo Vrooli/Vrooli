@@ -8,6 +8,15 @@
     "1.0.2",
     "1.0.3"
   ],
+  "description": "A bounded numeric field with labelled increment and decrement controls and predictable step rounding.",
+  "designStyles": [
+    {
+      "styleId": "vrooli-default",
+      "affinity": "native",
+      "reason": "token-native operational-console baseline"
+    }
+  ],
+  "displayName": "NumberField",
   "draft": "",
   "evictedVersions": [
     "1.0.1",
@@ -15,6 +24,7 @@
     "1.0.2",
     "1.0.3"
   ],
-  "latest": "1.0.4",
-  "libraryId": "react-component-library:NumberField"
+  "latest": "1.0.7",
+  "libraryId": "react-component-library:NumberField",
+  "tags": []
 }

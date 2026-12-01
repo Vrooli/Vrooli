@@ -32,55 +32,34 @@ func TestDelegatedBrowserQualityGatesReportTheirExecutionBoundary(t *testing.T) 
 	}
 }
 
-func TestValidateConsoleCleanUsesCurrentVersionEvidence(t *testing.T) {
+func TestValidateConsoleCleanReadsTheCurrentReportOfTheLiveVersion(t *testing.T) {
 	for _, test := range []struct {
 		name      string
-		evidence  string
-		wantCode  string
+		errors    []string
 		wantClean bool
 	}{
-		{
-			name:      "clean browser capture",
-			evidence:  `{"kind":"console","console":{"consoleErrors":[],"pageErrors":[],"failedRequests":[]}}`,
-			wantClean: true,
-		},
-		{
-			name:     "console error",
-			evidence: `{"kind":"console","console":{"consoleErrors":["Warning: invalid prop"],"pageErrors":[],"failedRequests":[]}}`,
-			wantCode: "catalog.console_clean",
-		},
-		{
-			name:     "uncaught page error",
-			evidence: `{"kind":"console","console":{"consoleErrors":[],"pageErrors":["TypeError: render failed"],"failedRequests":[]}}`,
-			wantCode: "catalog.console_clean",
-		},
-		{
-			name:     "failed request",
-			evidence: `{"kind":"console","console":{"consoleErrors":[],"pageErrors":[],"failedRequests":["/asset.js"]}}`,
-			wantCode: "catalog.console_clean",
-		},
+		{name: "clean browser capture", wantClean: true},
+		{name: "console error", errors: []string{"consoleError: Warning: invalid prop"}},
+		{name: "uncaught page error", errors: []string{"pageError: TypeError: render failed"}},
+		{name: "failed request", errors: []string{"failedRequest: /asset.js"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			root := t.TempDir()
 			writeQualityFixtureFile(t, filepath.Join(root, "scenarios/react-component-library/library/components/Button/component.json"), `{"libraryId":"react-component-library:Button","catalogId":"controls.button","latest":"1.0.0"}`)
 			writeQualityFixtureFile(t, filepath.Join(root, "scenarios/react-component-library/catalog/assets/components/button.json"), `{"asset":{"id":"controls.button","kind":"component","name":"Button"}}`)
 			writeQualityFixtureFile(t, filepath.Join(root, "scenarios/react-component-library/library/components/Button/versions/1.0.0/story.json"), `{"kind":"component","stories":[]}`)
-			db, err := openGateDB(context.Background(), filepath.Join(root, "reports.db"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer db.Close()
-			if _, err := db.ExecContext(context.Background(), `CREATE TABLE component_test_reports (results_json TEXT, created_at TEXT)`); err != nil {
-				t.Fatal(err)
-			}
-			report := `{"results":[{"stage":"declared_behavior","assetLibraryId":"react-component-library:Button","version":"1.0.0","subject":"default","evidence":[` + test.evidence + `]}]}`
-			if _, err := db.ExecContext(context.Background(), `INSERT INTO component_test_reports(results_json, created_at) VALUES (?, ?)`, report, "2026-01-01T00:00:00Z"); err != nil {
-				t.Fatal(err)
-			}
+			var asked []string
+			scope := Scope{Context: context.Background(), Root: root, StoryMeasurements: func(libraryID, version string) (map[string]StoryMeasurement, error) {
+				asked = append(asked, libraryID+"@"+version)
+				return map[string]StoryMeasurement{"default": {Console: &ConsoleReading{Errors: test.errors}}}, nil
+			}}
 
-			result, err := ValidateConsoleClean(Scope{Context: context.Background(), Root: root, DB: db.Primary()})
+			result, err := ValidateConsoleClean(scope)
 			if err != nil {
 				t.Fatal(err)
+			}
+			if len(asked) != 1 || asked[0] != "react-component-library:Button@1.0.0" {
+				t.Fatalf("only the live version's current report is read, asked %v", asked)
 			}
 			if result.Inspected != 1 {
 				t.Fatalf("inspected = %d, want one story specimen; result: %+v", result.Inspected, result)
@@ -91,10 +70,34 @@ func TestValidateConsoleCleanUsesCurrentVersionEvidence(t *testing.T) {
 				}
 				return
 			}
-			if len(result.Findings) != 1 || result.Findings[0].Code != test.wantCode || result.Findings[0].AssetID != "controls.button" {
-				t.Fatalf("findings = %+v, want %s for controls.button", result.Findings, test.wantCode)
+			if len(result.Findings) != 1 || result.Findings[0].Code != "catalog.console_clean" || result.Findings[0].AssetID != "controls.button" {
+				t.Fatalf("findings = %+v, want catalog.console_clean for controls.button", result.Findings)
 			}
 		})
+	}
+}
+
+// A version with no current report was not measured; it is neither clean nor
+// failing, so the gate reports itself unmeasured instead of passing it.
+func TestConsoleCleanAndPerformanceWithoutAReportAreUnmeasuredNotClean(t *testing.T) {
+	root := t.TempDir()
+	writeQualityFixtureFile(t, filepath.Join(root, "scenarios/react-component-library/library/components/Button/component.json"), `{"libraryId":"react-component-library:Button","catalogId":"controls.button","latest":"1.0.0"}`)
+	writeQualityFixtureFile(t, filepath.Join(root, "scenarios/react-component-library/catalog/assets/components/button.json"), `{"asset":{"id":"controls.button","kind":"component","name":"Button"}}`)
+	writeQualityFixtureFile(t, filepath.Join(root, "scenarios/react-component-library/library/components/Button/versions/1.0.0/story.json"), `{"kind":"component","stories":[]}`)
+	noReport := Scope{Context: context.Background(), Root: root, StoryMeasurements: func(string, string) (map[string]StoryMeasurement, error) { return nil, nil }}
+	result, err := ValidateConsoleClean(noReport)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Findings) != 0 || len(result.InspectedAssets) != 0 || len(result.UnmeasuredAssets) != 1 || result.Status != "unmeasured" {
+		t.Fatalf("a version with no current report is unmeasured, never clean: %+v", result)
+	}
+	performance, err := ValidatePerformance(noReport)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(performance.InspectedAssets) != 0 || len(performance.UnmeasuredAssets) != 1 {
+		t.Fatalf("a version with no current report has no performance verdict: %+v", performance)
 	}
 }
 

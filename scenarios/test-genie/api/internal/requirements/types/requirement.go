@@ -1,6 +1,9 @@
 package types
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // Requirement represents a single requirement with its validations.
 type Requirement struct {
@@ -75,44 +78,17 @@ func (r *Requirement) Clone() *Requirement {
 		return nil
 	}
 
-	clone := &Requirement{
-		ID:            r.ID,
-		Title:         r.Title,
-		Status:        r.Status,
-		PRDRef:        r.PRDRef,
-		Category:      r.Category,
-		Criticality:   r.Criticality,
-		DeliveryScope: r.DeliveryScope,
-		Description:   r.Description,
-		LiveStatus:    r.LiveStatus,
-		SourceFile:    r.SourceFile,
-		SourceModule:  r.SourceModule,
+	clone := *r
+	clone.Tags = slices.Clone(r.Tags)
+	clone.Children = slices.Clone(r.Children)
+	clone.DependsOn = slices.Clone(r.DependsOn)
+	clone.Blocks = slices.Clone(r.Blocks)
+	clone.Validations = slices.Clone(r.Validations)
+	for i, v := range r.Validations {
+		clone.Validations[i] = v.Clone()
 	}
 
-	if len(r.Tags) > 0 {
-		clone.Tags = make([]string, len(r.Tags))
-		copy(clone.Tags, r.Tags)
-	}
-	if len(r.Children) > 0 {
-		clone.Children = make([]string, len(r.Children))
-		copy(clone.Children, r.Children)
-	}
-	if len(r.DependsOn) > 0 {
-		clone.DependsOn = make([]string, len(r.DependsOn))
-		copy(clone.DependsOn, r.DependsOn)
-	}
-	if len(r.Blocks) > 0 {
-		clone.Blocks = make([]string, len(r.Blocks))
-		copy(clone.Blocks, r.Blocks)
-	}
-	if len(r.Validations) > 0 {
-		clone.Validations = make([]Validation, len(r.Validations))
-		for i, v := range r.Validations {
-			clone.Validations[i] = v.Clone()
-		}
-	}
-
-	return clone
+	return &clone
 }
 
 // IsRoadmap reports whether the requirement is intentionally deferred from the

@@ -21,7 +21,51 @@
         "rationale": "Scenario-owned durable data observed in the canonical data directory.",
         "budget": {
           "max_bytes": "768MiB",
-          "rationale": "The canonical data directory measured 531929133 bytes on 2026-11-21; 768MiB leaves roughly 44% headroom for normal component-test evidence growth while retaining a binding ceiling."
+          "rationale": "The canonical data directory measured 598664277 bytes on 2026-11-26. The ceiling leaves about 35% headroom for component-test evidence and release data."
+        }
+      },
+      "database": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "format": "sqlite",
+        "subpath": "react-component-library.db",
+        "regenerable": false,
+        "sensitive": true,
+        "rationale": "The library database holds durable workspaces, adoption records, cold release mirrors, and test evidence.",
+        "budget": {
+          "max_bytes": "640MiB",
+          "rationale": "The primary file measured 573231104 bytes on 2026-11-26. This ceiling leaves room for evidence and the release ledger within the aggregate data budget."
+        },
+        "sqlite_maintenance": {
+          "mode": "incremental",
+          "rationale": "Reuse a working set of free pages and periodically return excess space released by component-test retention and projection refreshes.",
+          "owner": "scenarios/react-component-library/api/sqlite_maintenance.go"
+        }
+      },
+      "database_wal": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "react-component-library.db-wal",
+        "regenerable": false,
+        "sensitive": true,
+        "rationale": "The write-ahead log can hold committed library data awaiting checkpoint.",
+        "budget": {
+          "max_bytes": "64MiB",
+          "rationale": "The WAL measured 15367632 bytes on 2026-11-26. The ceiling detects retained frames during long-running reads or bursts of evidence writes."
+        }
+      },
+      "database_shm": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "react-component-library.db-shm",
+        "regenerable": true,
+        "rationale": "SQLite manages this live WAL index and rebuilds it when needed.",
+        "budget": {
+          "max_bytes": "1MiB",
+          "rationale": "The WAL index was 32768 bytes on 2026-11-26. The ceiling allows index growth with WAL frames while exposing an abnormal footprint."
         }
       },
       "gate_evidence": {

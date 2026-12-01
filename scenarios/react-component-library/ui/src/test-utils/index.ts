@@ -52,6 +52,9 @@ export { chooseOption } from "@vrooli/api-base/testing";
 export type { ProviderRenderOptions, ProviderRenderResult } from "@vrooli/api-base/testing";
 export { renderWithProviders } from "./renderWithProviders";
 export { interp } from "./interp";
+export { translateStub } from "./translateStub";
+export { staticEnvironment } from "./staticEnvironment";
+export { WithEnvironment } from "./WithEnvironment";
 // Note: HealthResponse is the *generated proto type* re-exported by
 // factories.ts. Tests should always import it from here so a future
 // schema change is one-import-update; consuming the proto package

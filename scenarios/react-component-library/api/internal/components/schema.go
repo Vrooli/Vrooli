@@ -42,6 +42,9 @@ func EnsureMigrations(ctx context.Context, db migrationDB) error {
 	if err := ensureColumn(ctx, db, "component_test_reports", "source_revision", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		return err
 	}
+	if err := ensureColumn(ctx, db, "component_test_reports", "accessibility_gz", "BLOB NOT NULL DEFAULT x''"); err != nil {
+		return err
+	}
 	if _, err := db.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_component_versions_component_presence ON component_versions(component_id, presence)`); err != nil {
 		return fmt.Errorf("index component_versions presence: %w", err)
 	}

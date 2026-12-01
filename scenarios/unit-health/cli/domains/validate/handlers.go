@@ -3,12 +3,14 @@ package validate
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
 	maturityreport "github.com/vrooli/maturity-go/report"
+	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	validationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/unit-health/v1/validation"
 	validationconnect "github.com/vrooli/vrooli/packages/proto/gen/go/unit-health/v1/validation/validation_v1connect"
 )
@@ -57,11 +59,12 @@ func (h *handlers) validateScenario(ctx cliapp.RunContext) error {
 	}
 	msg := resp.Msg
 
-	results := findingLines(msg.GetFindings())
+	recommendedSkills := recommendedSkillsByFindingCode(msg.GetAssessment())
+	results := findingLinesWithRecommendations(msg.GetFindings(), recommendedSkills)
 	if len(results) == 0 {
 		results = append(results, "No active test-maturity findings; this is not evidence of executed passing tests.")
 	}
-	results = append(results, suppressedFindingLines(msg.GetSuppressedFindings())...)
+	results = append(results, suppressedFindingLinesWithRecommendations(msg.GetSuppressedFindings(), recommendedSkills)...)
 
 	summary := []string{validationSummaryLine(msg)}
 	if reason := strings.TrimSpace(msg.GetDegradedReason()); reason != "" {
@@ -143,21 +146,53 @@ func validationSummaryLine(msg *validationv1.ValidateScenarioResponse) string {
 	return fmt.Sprintf("%s (%s): %s; maturity %s", msg.GetScenario(), msg.GetStatus(), counts, maturity)
 }
 
-func findingLines(findings []*validationv1.ValidationFinding) []string {
+func findingLinesWithRecommendations(findings []*validationv1.ValidationFinding, recommendations map[string][]string) []string {
 	results := make([]string, 0, len(findings))
 	for _, f := range findings {
 		results = append(results, fmt.Sprintf("[%s] %s %s: %s", f.GetSeverity(), f.GetCode(), f.GetFilePath(), f.GetMessage()))
 		for _, line := range findingDetailLines(f) {
 			results = append(results, "  "+line)
 		}
+		for _, skill := range recommendations[f.GetCode()] {
+			results = append(results, fmt.Sprintf("  recommended skill: %s · read: prompt-manager skill read %s", skill, skill))
+		}
 	}
 	return results
 }
 
-func suppressedFindingLines(findings []*validationv1.ValidationFinding) []string {
+func recommendedSkillsByFindingCode(assessment *commonv1.MaturityAssessment) map[string][]string {
+	result := make(map[string][]string)
+	if assessment == nil {
+		return result
+	}
+	sets := make(map[string]map[string]struct{})
+	for _, finding := range assessment.GetFindings() {
+		if finding == nil || finding.GetMaturity() == nil || strings.TrimSpace(finding.GetCode()) == "" {
+			continue
+		}
+		code := finding.GetCode()
+		if sets[code] == nil {
+			sets[code] = make(map[string]struct{})
+		}
+		for _, skill := range finding.GetMaturity().GetRecommendedSkillIds() {
+			if skill = strings.TrimSpace(skill); skill != "" {
+				sets[code][skill] = struct{}{}
+			}
+		}
+	}
+	for code, skills := range sets {
+		for skill := range skills {
+			result[code] = append(result[code], skill)
+		}
+		sort.Strings(result[code])
+	}
+	return result
+}
+
+func suppressedFindingLinesWithRecommendations(findings []*validationv1.ValidationFinding, recommendations map[string][]string) []string {
 	lines := []string{fmt.Sprintf("Suppressed findings: %d (excluded from active failures, not resolved).", len(findings))}
 	for _, finding := range findings {
-		lines = append(lines, findingLines([]*validationv1.ValidationFinding{finding})...)
+		lines = append(lines, findingLinesWithRecommendations([]*validationv1.ValidationFinding{finding}, recommendations)...)
 		if len(finding.GetSuppressionReasons()) == 0 {
 			lines = append(lines, "  exception details: unknown (not supplied by historical response)")
 		}

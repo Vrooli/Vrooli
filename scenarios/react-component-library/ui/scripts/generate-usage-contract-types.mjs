@@ -12,6 +12,10 @@ const outputPath = path.join(
 );
 const checkOnly = process.argv.includes("--check");
 
+// A contract may describe an identity as an expression ("getItemKey(item, index)")
+// rather than a property. Only plain identifiers are fields an item can be required to carry.
+const propertyNames = (names) => [...new Set(names)].filter((name) => /^[A-Za-z_$][\w$]*$/.test(name));
+
 const contracts = [];
 const activeContracts = [];
 for (const component of fs.readdirSync(componentsRoot).sort()) {
@@ -38,13 +42,11 @@ for (const component of fs.readdirSync(componentsRoot).sort()) {
         : null,
       primaryCount: Number.isInteger(items.primaryCount) ? items.primaryCount : null,
       itemsProperty: typeof items.property === "string" ? items.property : null,
-      requiredFields: [
-        ...new Set([
-          ...(Array.isArray(items.requiredFields) ? items.requiredFields : []),
-          ...(typeof items.stableIdField === "string" ? [items.stableIdField] : []),
-          ...(typeof items.labelField === "string" ? [items.labelField] : []),
-        ]),
-      ],
+      requiredFields: propertyNames([
+        ...(Array.isArray(items.requiredFields) ? items.requiredFields : []),
+        ...(typeof items.stableIdField === "string" ? [items.stableIdField] : []),
+        ...(typeof items.labelField === "string" ? [items.labelField] : []),
+      ]),
       requiredFieldTypes:
         items.requiredFieldTypes && typeof items.requiredFieldTypes === "object"
           ? items.requiredFieldTypes
@@ -65,13 +67,11 @@ for (const component of fs.readdirSync(componentsRoot).sort()) {
         maximumLabelCharacters: Number.isInteger(collection.maximumLabelCharacters)
           ? collection.maximumLabelCharacters
           : null,
-        requiredFields: [
-          ...new Set([
-            ...(Array.isArray(collection.requiredFields) ? collection.requiredFields : []),
-            ...(typeof collection.stableIdField === "string" ? [collection.stableIdField] : []),
-            ...(typeof collection.labelField === "string" ? [collection.labelField] : []),
-          ]),
-        ],
+        requiredFields: propertyNames([
+          ...(Array.isArray(collection.requiredFields) ? collection.requiredFields : []),
+          ...(typeof collection.stableIdField === "string" ? [collection.stableIdField] : []),
+          ...(typeof collection.labelField === "string" ? [collection.labelField] : []),
+        ]),
       })),
     };
     contracts.push(entry);
@@ -90,11 +90,11 @@ const activeBody = activeContracts
   .filter((contract) => Object.keys(contract.optionalFieldEnums).length > 0)
   .map((contract) => contractRecord(contract, contract.key.replace(/@[^@]+$/, "")))
   .join(",\n");
-const generated = `// Generated from versioned usage-contract.json files. Run ui/scripts/generate-usage-contract-types.mjs to update.\nexport const usageContractLimits = {\n${body}\n} as const;\n\n/** Active contract for each asset with optional enum fields. */\nexport const activeUsageContractLimits = {\n${activeBody}\n} as const;\n\nexport type UsageContractId = keyof typeof usageContractLimits;\ntype ContractFor<Id extends UsageContractId> = (typeof usageContractLimits)[Id];\ntype RequiredContractFields<Id extends UsageContractId> = keyof ContractFor<Id>["requiredFieldTypes"] | ContractFor<Id>["requiredFields"][number];\ntype ContractFieldTypes<Id extends UsageContractId> = ContractFor<Id>["requiredFieldTypes"];\ntype RequireContractFields<Id extends UsageContractId, Item> = Item extends object\n  ? Item & { [Field in RequiredContractFields<Id>]: Field extends keyof ContractFieldTypes<Id> ? ContractFieldTypes<Id>[Field] extends "string" ? string : ContractFieldTypes<Id>[Field] extends "function" ? (...args: never[]) => unknown : unknown : unknown }\n  : never;\ntype TupleOfAtMost<Items extends readonly unknown[], Maximum extends number, Count extends unknown[] = []> = Items extends readonly [unknown, ...infer Rest]\n  ? Count["length"] extends Maximum ? never : readonly [Items[0], ...TupleOfAtMost<Rest, Maximum, [...Count, unknown]>]\n  : Items;\n/** Validates literal tuples while keeping dynamic arrays honest: runtime length is unknown. */\nexport type ContractItems<Id extends UsageContractId, Items extends readonly unknown[]> = ContractFor<Id>["maximumItems"] extends number\n  ? number extends Items["length"]\n    ? readonly RequireContractFields<Id, Items[number]>[]\n    : TupleOfAtMost<{ [Index in keyof Items]: RequireContractFields<Id, Items[Index]> }, ContractFor<Id>["maximumItems"]>\n  : readonly RequireContractFields<Id, Items[number]>[];
-type ContractCollectionFor<Id extends UsageContractId, Property extends string> = Extract<ContractFor<Id>["collectionLimits"][number], { property: Property }>;
+const generated = `// Generated from versioned usage-contract.json files. Run ui/scripts/generate-usage-contract-types.mjs to update.\nexport const usageContractLimits = {\n${body}\n} as const;\n\n/** Active contract for each asset with optional enum fields. */\nexport const activeUsageContractLimits = {\n${activeBody}\n} as const;\n\nexport type UsageContractId = keyof typeof usageContractLimits;\ntype ContractFor<Id extends UsageContractId> = (typeof usageContractLimits)[Id];\ntype RequiredContractFields<Id extends UsageContractId> = keyof ContractFor<Id>["requiredFieldTypes"] | ContractFor<Id>["requiredFields"][number];\ntype ContractFieldTypes<Id extends UsageContractId> = ContractFor<Id>["requiredFieldTypes"];\n/** Field requirements describe object items; a string, number or unknown item has no fields to require and passes through. */\ntype RequireContractFields<Id extends UsageContractId, Item> = Item extends object\n  ? Item & { [Field in RequiredContractFields<Id>]: Field extends keyof ContractFieldTypes<Id> ? ContractFieldTypes<Id>[Field] extends "string" ? string : ContractFieldTypes<Id>[Field] extends "function" ? (...args: never[]) => unknown : unknown : unknown }\n  : Item;\ntype TupleOfAtMost<Items extends readonly unknown[], Maximum extends number, Count extends unknown[] = []> = Items extends readonly [unknown, ...infer Rest]\n  ? Count["length"] extends Maximum ? never : readonly [Items[0], ...TupleOfAtMost<Rest, Maximum, [...Count, unknown]>]\n  : Items;\n/** Validates literal tuples while keeping dynamic arrays honest: runtime length is unknown. */\nexport type ContractItems<Id extends UsageContractId, Items extends readonly unknown[]> = ContractFor<Id>["maximumItems"] extends number\n  ? number extends Items["length"]\n    ? readonly RequireContractFields<Id, Items[number]>[]\n    : TupleOfAtMost<{ [Index in keyof Items]: RequireContractFields<Id, Items[Index]> }, ContractFor<Id>["maximumItems"]>\n  : readonly RequireContractFields<Id, Items[number]>[];
+/** The count limit alone, for items whose declared type is unknown (an erased generic): their fields cannot be checked against the contract. */\nexport type ContractItemCount<Id extends UsageContractId, Items extends readonly unknown[]> = ContractFor<Id>["maximumItems"] extends number\n  ? number extends Items["length"]\n    ? Items\n    : TupleOfAtMost<Items, ContractFor<Id>["maximumItems"]>\n  : Items;\ntype ContractCollectionFor<Id extends UsageContractId, Property extends string> = Extract<ContractFor<Id>["collectionLimits"][number], { property: Property }>;
 type RequireCollectionFields<Id extends UsageContractId, Property extends string, Item> = Item extends object
   ? Item & { [Field in ContractCollectionFor<Id, Property>["requiredFields"][number]]: Field extends "label" ? string : unknown }
-  : never;
+  : Item;
 export type ContractCollectionItems<Id extends UsageContractId, Property extends string, Items extends readonly unknown[]> = ContractCollectionFor<Id, Property>["maximumCount"] extends number
   ? number extends Items["length"]
     ? readonly RequireCollectionFields<Id, Property, Items[number]>[]

@@ -81,6 +81,20 @@ Subject, frame, harness and fixture are separate story roles. The parser and com
 
 The [derivation map](ASSET-DERIVATION.md) distinguishes authored inputs, lifecycle metadata, generated projections and immutable history. Package compilation does not hot-update an already built application bundle. Follow the [written rebuild loop](../guides/asset-update-flow.md#edit-rebuild-and-look).
 
+## Gate declarations
+
+A quality gate has two halves: a runner registered in `api/internal/gates/registry.go` and a
+declaration (tier, rung, `appliesTo`, `blocking`, description, per-target runner) in
+`api/internal/gatedecl/declarations.json`. The declarations are compiled into the same binary as the
+runners (`go:embed`), so adding a gate is one change with nothing to edit in `catalog/config.json`
+before or after a restart; the config keeps only the tier vocabulary, domains and policy values, and
+refuses a `gates` key. `TestEveryDeclaredGateIsRegisteredExactlyOnce` requires the two sets to match,
+`catalog validate` checks the declarations against the `GateDeclarations` schema, and a blocking gate
+needs a calibration fixture under `catalog/calibration/<gate>/`. What a gate reads is declared once,
+by its registration, and derived everywhere else. A gate that is not a story gate but has a stricter
+stage than the released library was authored against joins the staging table
+(`gates/story_stages.go`; see `STORY-CONTRACT.md#staging-and-routed-debt`).
+
 ## System Boundaries
 
 BAS owns browser execution. ui-health owns route/capture resolution for its callers. RCL consumes those capabilities and owns library/source attribution. Scenario lifecycle and host remediation belong to the control plane. Credentials and business authorization for consuming applications belong to their APIs, not shared presentation components; the latter is design intent, not a blanket security certification.

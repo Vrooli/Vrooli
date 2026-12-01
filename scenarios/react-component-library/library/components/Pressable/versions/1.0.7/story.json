@@ -1,0 +1,366 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "error",
+      "reason": "Pressable has no error prop; the story rendered the pending specimen under an error name, so it was a duplicate of pending.",
+      "replacedBy": "pending"
+    },
+    {
+      "id": "loading",
+      "reason": "Rendered exactly what the pending story renders; pending is the one loading fixture.",
+      "replacedBy": "pending"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Continue",
+        "density": "comfortable",
+        "shape": "square",
+        "size": "md",
+        "tone": "primary"
+      },
+      "description": "A labelled pressable at rest, in the primary tone.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Continue",
+          "role": "button"
+        },
+        {
+          "attribute": "data-rcl-pending",
+          "kind": "attribute",
+          "selector": "[data-rcl-pressable]",
+          "value": "false"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-pressable]",
+          "value": "primary"
+        }
+      ],
+      "id": "ready",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Primary action",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Continue",
+        "density": "comfortable",
+        "shape": "square",
+        "size": "md",
+        "tone": "secondary"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "secondary"
+        ]
+      },
+      "description": "The secondary tone sits on a raised surface.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Continue",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-pressable]",
+          "value": "secondary"
+        }
+      ],
+      "id": "tone-secondary",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Secondary tone",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Continue",
+        "density": "comfortable",
+        "shape": "square",
+        "size": "md",
+        "tone": "ghost"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "ghost"
+        ]
+      },
+      "description": "The ghost tone has no fill until hovered.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Continue",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-pressable]",
+          "value": "ghost"
+        }
+      ],
+      "id": "tone-ghost",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Ghost tone",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Delete",
+        "density": "comfortable",
+        "shape": "square",
+        "size": "md",
+        "tone": "danger"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "danger"
+        ]
+      },
+      "description": "The danger tone marks a destructive action.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Delete",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-pressable]",
+          "value": "danger"
+        }
+      ],
+      "id": "tone-danger",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Danger tone",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save draft",
+        "density": "comfortable",
+        "pending": true,
+        "pendingLabel": "Saving…",
+        "shape": "square",
+        "size": "md",
+        "tone": "primary"
+      },
+      "description": "While work is in flight the label gives way to a spinner and the pending label is announced; the box keeps its size.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Saving…",
+          "role": "button"
+        },
+        {
+          "attribute": "aria-busy",
+          "kind": "attribute",
+          "selector": "[data-rcl-pressable]",
+          "value": "true"
+        },
+        {
+          "attribute": "data-rcl-pending",
+          "kind": "attribute",
+          "selector": "[data-rcl-pressable]",
+          "value": "true"
+        },
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-pressable]",
+          "value": ""
+        }
+      ],
+      "id": "pending",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Pending",
+      "role": "boundary",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "aria-label": "Voice input",
+        "children": "",
+        "density": "comfortable",
+        "pending": true,
+        "shape": "square",
+        "size": "icon",
+        "tone": "primary"
+      },
+      "description": "An icon-sized pressable shows only the spinner and keeps its own accessible name.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Voice input",
+          "role": "button"
+        },
+        {
+          "attribute": "aria-busy",
+          "kind": "attribute",
+          "selector": "[data-rcl-pressable]",
+          "value": "true"
+        },
+        {
+          "attribute": "data-control-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-pressable]",
+          "value": "icon"
+        }
+      ],
+      "id": "pending-icon",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Pending icon control",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Continue",
+        "density": "comfortable",
+        "disabled": true,
+        "shape": "square",
+        "size": "md",
+        "tone": "primary"
+      },
+      "description": "A disabled pressable cannot be activated and says so to assistive technology.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Continue",
+          "role": "button"
+        },
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-pressable]",
+          "value": ""
+        },
+        {
+          "attribute": "aria-disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-pressable]",
+          "value": "true"
+        }
+      ],
+      "id": "disabled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Disabled",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "aria-label": "Dismiss",
+        "children": "",
+        "density": "comfortable",
+        "shape": "square",
+        "size": "md",
+        "tone": "primary"
+      },
+      "description": "With no visible label the control still has its accessible name.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Dismiss",
+          "role": "button"
+        },
+        {
+          "attribute": "data-rcl-pending",
+          "kind": "attribute",
+          "selector": "[data-rcl-pressable]",
+          "value": "false"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No label",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "Export every workspace report to /var/exports/2026/quarterly-review/workspace-usage-final-v3.csv",
+        "density": "comfortable",
+        "shape": "square",
+        "size": "md",
+        "tone": "primary"
+      },
+      "description": "A label longer than the control, ending in an unbroken path, wraps inside the control instead of spilling.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-pressable]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long label",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Pressable"
+}

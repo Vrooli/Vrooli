@@ -104,7 +104,7 @@ func init() {
 func checkCaptureEnabled(ctx uiinterop.CheckContext) uiinterop.RuleResult {
 	const ruleID = "interop_capture_enabled"
 
-	content, relPath, _, err := findMainEntry(ctx.ScenarioRoot)
+	content, relPath, _, err := findUIEntry(ctx.ScenarioRoot)
 	if err != nil {
 		return uiinterop.RuleResult{
 			RuleID:     ruleID,

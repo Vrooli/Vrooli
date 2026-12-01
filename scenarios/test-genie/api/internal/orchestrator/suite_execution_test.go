@@ -1355,6 +1355,89 @@ func TestSuiteOrchestratorPreviewExecutionAppliesDescriptorApplicability(t *test
 	})
 }
 
+func TestSuiteOrchestratorPlansBrowserPhasesForUISurfaces(t *testing.T) {
+	scenariosRoot := filepath.Join(sourceRepoRoot(), "scenarios")
+	root := filepath.Join(t.TempDir(), "scenarios")
+	for _, provider := range []string{"ui-health", "workflow-health", "performance-health"} {
+		path := filepath.Join(scenariosRoot, provider, ".vrooli", "test-genie.json")
+		body, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeTestGenieDescriptor(t, root, provider, string(body))
+	}
+	const apiOnly = `{"service":{"name":"demo"},"ports":{"api":{"env_var":"API_PORT"}}}`
+	const declaredUI = `{"service":{"name":"demo"},"ports":{"api":{"env_var":"API_PORT"},"ui":{"env_var":"UI_PORT"}}}`
+	for _, tc := range []struct {
+		name     string
+		manifest string
+		uiDir    bool
+		uiURL    string
+		wantUI   bool
+	}{
+		{name: "API only", manifest: apiOnly},
+		{name: "declared UI", manifest: declaredUI, wantUI: true},
+		{name: "UI source", manifest: apiOnly, uiDir: true, wantUI: true},
+		{name: "explicit UI URL", manifest: apiOnly, uiURL: "http://127.0.0.1:1", wantUI: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := createScenarioLayout(t, root, "demo")
+			if err := os.WriteFile(filepath.Join(dir, ".vrooli", "service.json"), []byte(tc.manifest), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if !tc.uiDir {
+				if err := os.Remove(filepath.Join(dir, "ui")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			o, err := NewSuiteOrchestrator(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req := SuiteExecutionRequest{ScenarioName: "demo", Preset: "comprehensive", UIURL: tc.uiURL}
+			preview, err := o.PreviewExecution(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, phase := range []string{"experience", "workflow"} {
+				if hasPlannedPhase(preview.Phases, phase) != tc.wantUI || hasPlannedPhase(preview.NotApplicablePhases, phase) == tc.wantUI {
+					t.Errorf("%s selected or marked not applicable incorrectly for UI presence %t", phase, tc.wantUI)
+				}
+			}
+			if !hasPlannedPhase(preview.Phases, "performance") {
+				t.Fatal("performance should apply with or without a UI")
+			}
+			plan, err := o.loadExecutionPlanContext(SuiteExecutionRequest{ScenarioName: "demo", Phases: []string{"performance"}, UIURL: tc.uiURL})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := runtimeNeeds(plan.plan.Selected, hasTargetUI(plan.env)).UI; got != tc.wantUI {
+				t.Errorf("performance requests UI runtime = %t, want %t", got, tc.wantUI)
+			}
+		})
+	}
+	t.Run("math-research", func(t *testing.T) {
+		o, err := NewSuiteOrchestrator(scenariosRoot)
+		if err != nil {
+			t.Fatal(err)
+		}
+		preview, err := o.PreviewExecution(SuiteExecutionRequest{Target: "scenario:math-research", Preset: "comprehensive"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, phase := range []string{"experience", "workflow"} {
+			if !hasPlannedPhase(preview.NotApplicablePhases, phase) || hasPlannedPhase(preview.Phases, phase) {
+				t.Errorf("%s should be inapplicable to Math Research", phase)
+			}
+		}
+		for _, phase := range []string{"unit", "business", "performance"} {
+			if !hasPlannedPhase(preview.Phases, phase) {
+				t.Errorf("%s should remain selected for Math Research", phase)
+			}
+		}
+	})
+}
+
 func TestSuiteOrchestratorPhasePlanRequiresDescriptorMetadata(t *testing.T) {
 	catalog := phasespkg.NewCatalogFromSpecs(time.Minute, phasespkg.Spec{
 		Name:        phasespkg.Name("search"),

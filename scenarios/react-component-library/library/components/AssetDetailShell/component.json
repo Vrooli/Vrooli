@@ -10,6 +10,15 @@
     "1.1.5",
     "1.1.2"
   ],
+  "description": "Reusable asset detail shell component implementation for the React component library.",
+  "designStyles": [
+    {
+      "styleId": "vrooli-default",
+      "affinity": "native",
+      "reason": "token-native operational-console baseline"
+    }
+  ],
+  "displayName": "Asset Detail Shell",
   "draft": "",
   "evictedVersions": [
     "1.1.0",
@@ -18,6 +27,7 @@
     "1.1.5",
     "1.1.2"
   ],
-  "latest": "1.1.6",
-  "libraryId": "react-component-library:AssetDetailShell"
+  "latest": "1.1.7",
+  "libraryId": "react-component-library:AssetDetailShell",
+  "tags": []
 }

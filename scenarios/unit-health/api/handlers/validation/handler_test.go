@@ -283,6 +283,55 @@ func TestReadTestBodyRejectsInvalidAndUnavailableInputs(t *testing.T) {
 	}
 }
 
+func TestReadTestBodyRejectsWorkspaceEscape(t *testing.T) {
+	base := t.TempDir()
+	scenarioRoot := filepath.Join(base, "scenario")
+	outside := filepath.Join(base, "outside")
+	api := filepath.Join(scenarioRoot, "api")
+	if err := os.MkdirAll(api, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(outside, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(outside, "probe_test.go"), []byte("package outside\nfunc TestProbe() {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	workspaceLink := filepath.Join(scenarioRoot, "linked-api")
+	workspaceLinkErr := os.Symlink(outside, workspaceLink)
+	fileLink := filepath.Join(api, "linked_test.go")
+	fileLinkErr := os.Symlink(filepath.Join(outside, "probe_test.go"), fileLink)
+
+	cases := []struct {
+		name, workspace, file string
+		skip                  error
+	}{
+		{name: "parent traversal", workspace: "../outside", file: "probe_test.go"},
+		{name: "workspace symlink", workspace: "linked-api", file: "probe_test.go", skip: workspaceLinkErr},
+		{name: "file symlink", workspace: "api", file: "linked_test.go", skip: fileLinkErr},
+	}
+	svc := internalvalidation.New()
+	svc.Locator = handlerLocator{root: scenarioRoot}
+	h := NewHandlerWithDeps(Deps{Service: svc})
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.skip != nil {
+				t.Skipf("symlink unavailable: %v", tc.skip)
+			}
+			resp, err := h.ReadTestBody(context.Background(), connect.NewRequest(&validationv1.ReadTestBodyRequest{
+				Scenario: "demo", Workspace: tc.workspace, File: tc.file, TestId: "TestProbe",
+			}))
+			if err == nil {
+				t.Fatalf("escape returned body %q; want InvalidArgument", resp.Msg.GetBodyExcerpt())
+			}
+			if connect.CodeOf(err) != connect.CodeInvalidArgument {
+				t.Fatalf("escape code = %v, want InvalidArgument", connect.CodeOf(err))
+			}
+		})
+	}
+}
+
 func TestRunMutationPilotValidatesOwnerBoundaryBeforeRunning(t *testing.T) {
 	h := NewHandlerWithDeps(Deps{})
 	if _, err := h.RunMutationPilot(context.Background(), connect.NewRequest(&validationv1.RunMutationPilotRequest{})); connect.CodeOf(err) != connect.CodeInvalidArgument {

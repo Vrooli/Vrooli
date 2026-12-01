@@ -9,6 +9,7 @@
     "1.0.3",
     "1.0.4"
   ],
+  "description": "The low-level animated element exposing tokenized transitions and continuous motion values without routing frame-by-frame updates through React state.",
   "designStyles": [
     {
       "affinity": "native",
@@ -16,6 +17,7 @@
       "styleId": "vrooli-default"
     }
   ],
+  "displayName": "MotionPrimitive",
   "draft": "",
   "evictedVersions": [
     "1.0.0",
@@ -26,6 +28,7 @@
     "1.0.5",
     "1.0.6"
   ],
-  "latest": "1.0.7",
-  "libraryId": "react-component-library:MotionPrimitive"
+  "latest": "1.0.8",
+  "libraryId": "react-component-library:MotionPrimitive",
+  "tags": []
 }

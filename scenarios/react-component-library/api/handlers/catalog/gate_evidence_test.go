@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"react-component-library/internal/gatedecl"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -29,11 +30,10 @@ func TestRunGateReadsWithoutChangingEvidenceAndRecordGatePersists(t *testing.T) 
 	    {"id":"release-integrity"},
 	    {"id":"asset-quality"},
 	    {"id":"consumer-use"}
-	  ],
-	  "gates": [
-	    {"id":"release-provenance","tier":"release-integrity","reads":"corpus","blocking":true}
 	  ]
 	}`), 0o600))
+	// The gate set is compiled in; this test runs the catalog against one gate.
+	t.Cleanup(gatedecl.Replace([]byte(`[{"id":"release-provenance","tier":"release-integrity","blocking":true}]`)))
 
 	database := dbtest.NewSQLite(t)
 	require.NoError(t, apidb.EnsureSchemas(ctx, database, apidb.SchemaProviderFunc(catalogcoverage.Schema)))

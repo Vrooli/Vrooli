@@ -6,6 +6,7 @@
     "1.0.0",
     "1.0.1"
   ],
+  "description": "The composition primitive that merges behavior, props, and refs onto a consumer-supplied element instead of introducing a wrapper, so every asset can offer an as-child escape hatch.",
   "designStyles": [
     {
       "affinity": "native",
@@ -13,12 +14,14 @@
       "styleId": "vrooli-default"
     }
   ],
-  "draft": "",
+  "displayName": "Slot",
+  "draft": "1.0.4-draft.1",
   "evictedVersions": [
     "1.0.0",
     "1.0.1",
     "1.0.2"
   ],
   "latest": "1.0.3",
-  "libraryId": "react-component-library:Slot"
+  "libraryId": "react-component-library:Slot",
+  "tags": []
 }

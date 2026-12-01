@@ -1,8 +1,6 @@
 package gates
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,33 +13,35 @@ import (
 
 func ValidateStoryGrammar(scope Scope) (Result, error) {
 	root := scope.Root
-	// The catalog map is needed to classify every implementation path as
-	// renderable before the caller's asset scope is applied. Loading it through
-	// the selected library id would omit the corresponding catalog id
-	// (for example react-component-library:Badge vs primitives.badge).
-	catalog, err := loadAssets(Scope{Root: scope.Root})
+	// Whether an asset is renderable is one answer shared with story-coverage:
+	// the catalog's kind for the asset (storyAssetKinds), loaded for the whole
+	// catalog before the caller's asset scope is applied, since a library id
+	// and its catalog id (react-component-library:Badge vs primitives.badge)
+	// name the same asset.
+	kinds, err := loadStoryAssetKinds(root)
 	if err != nil {
 		return Result{}, err
-	}
-	renderable := map[string]bool{}
-	for _, asset := range catalog {
-		switch asset.Asset.Kind {
-		case "component", "primitive", "pattern", "page-template", "navigation":
-			renderable[asset.Asset.ID] = true
-		}
 	}
 	paths, err := librarywalk.Glob(filepath.Join(root, "scenarios", "react-component-library", "library", "*", "*", "versions", "*", "story.json"))
 	if err != nil {
 		return Result{}, err
 	}
-	result := Result{Inspected: len(paths)}
-	result.Inspected = 0
+	debt, err := scope.storyDebt()
+	if err != nil {
+		return Result{}, err
+	}
+	result := Result{}
+	stage := findingStager{result: &result, debt: debt}
+	measured := map[string]bool{}
 	for _, path := range paths {
 		if isRetiredLibraryPath(path) {
 			continue
 		}
 		assetID := implementationName(path)
 		if !scopeReportsAsset(scope, assetID) {
+			continue
+		}
+		if !versionInScope(scope, filepath.Dir(path)) {
 			continue
 		}
 		retired, err := isRetiredVersion(path)
@@ -52,12 +52,12 @@ func ValidateStoryGrammar(scope Scope) (Result, error) {
 			continue
 		}
 		result.Inspected++
+		measured[assetID] = true
 		raw, readErr := os.ReadFile(path)
 		if readErr != nil {
 			return Result{}, readErr
 		}
-		_, diagnostics := components.ParseStoryContract(raw)
-		contract, _ := components.ParseStoryContract(raw)
+		contract, diagnostics := components.ParseStoryContract(raw)
 		for _, diagnostic := range components.StoryContractErrors(diagnostics) {
 			if diagnostic.Rule != "raw_node_tag_name" {
 				continue
@@ -67,21 +67,53 @@ func ValidateStoryGrammar(scope Scope) (Result, error) {
 				Message: diagnostic.Detail, Remediation: "Replace the tag-name $text value with a $node and meaningful children, or move the React composition into story.tsx.", DocsRef: "docs/guides/asset-preview-composition.md",
 			})
 		}
+		// raw_node_tag_name above guards every version, since a version that
+		// carries it cannot be previewed. The authoring rules below and the
+		// advisory relays apply only to the versions that can still change:
+		// a finding on an immutable release can only be fixed by a new version.
+		if !isAuthoredVersion(path) {
+			continue
+		}
+		stage.placeAll(path, contractInvalidFindings(root, path, assetID, diagnostics))
 		if contract == nil {
 			continue
 		}
-		if !renderable[assetID] {
+		result.InformationalFindings = append(result.InformationalFindings, storyDeprecationFindings(root, path, assetID, diagnostics)...)
+		if contract.Kind == components.StoryKindComponent {
+			result.InformationalFindings = append(result.InformationalFindings, storyContextWrapperFindings(root, path, assetID, contract)...)
+		}
+		measured, err := storyMeasurements(scope, libraryIDOfVersion(filepath.Dir(path)), filepath.Base(filepath.Dir(path)))
+		if err != nil {
+			return Result{}, err
+		}
+		stage.placeAll(path, storyContextMeasuredFindings(root, path, assetID, contract, measured))
+		stage.placeAll(path, storyHostFindings(root, path, assetID, contract))
+		if contract.Kind == components.StoryKindComponent {
+			stage.placeAll(path, storySelfMeasureFindings(root, path, assetID, contract))
+		}
+		manifest, manifestOK := readStoryManifest(filepath.Join(filepath.Dir(filepath.Dir(filepath.Dir(path))), "component.json"))
+		kind := kinds.kindOf(manifest)
+		if kind == "" && manifestOK && !manifest.Supplemental {
+			stage.placeAll(path, unclassifiedAssetFindings(root, path, assetID))
+		}
+		if !renderableStoryAssetKind(kind) {
 			continue
 		}
-		anatomyCount := 0
-		axes := map[string]bool{}
+		// Routed, not blocking: 84 assets were authored before this rule. It moves to
+		// stageRule (blocking on open drafts) once the batch workers have cleared them.
+		result.InformationalFindings = append(result.InformationalFindings, inheritedExpectationFindings(root, path, assetID, contract)...)
+		// "No anatomy" is a coverage requirement (story-coverage owns what a
+		// renderable asset must show); only the structural "more than one" is a
+		// grammar rule.
+		if anatomies := storiesWithRole(contract, "anatomy"); len(anatomies) > 1 {
+			stage.place(path, Finding{
+				Code: "catalog.story_anatomy_duplicate", AssetID: assetID, File: repoRel(root, path),
+				Message:     fmt.Sprintf("%s: contract has %d anatomy frames (%s); exactly one is allowed", filepath.Base(filepath.Dir(path)), len(anatomies), strings.Join(anatomies, ", ")),
+				Remediation: "Keep one default rendered story as role=anatomy; make the others boundary or axis stories with their own state.",
+				DocsRef:     "docs/concepts/STORY-CONTRACT.md#story-roles",
+			}, "anatomy")
+		}
 		for _, story := range contract.Stories {
-			if story.Role == "anatomy" {
-				anatomyCount++
-			}
-			if story.Role == "axis" {
-				axes[story.Axis] = true
-			}
 			if storyNeedsExpectation(story) {
 				result.Findings = append(result.Findings, Finding{
 					Code: "catalog.story_tautological_expectation", AssetID: assetID, File: repoRel(root, path),
@@ -102,81 +134,9 @@ func ValidateStoryGrammar(scope Scope) (Result, error) {
 				}
 			}
 		}
-		if anatomyCount != 1 {
-			result.Findings = append(result.Findings, Finding{
-				Code: "catalog.story_anatomy_missing", AssetID: assetID, File: repoRel(root, path),
-				Message:     fmt.Sprintf("contract has %d anatomy frames; exactly one is required", anatomyCount),
-				Remediation: "Mark exactly one default rendered story with role=anatomy and keep its specimen free of matrix or boundary-only variation.",
-				DocsRef:     "docs/concepts/STORY-CONTRACT.md#story-roles",
-			})
-		}
-		for _, field := range contract.Args.Fields {
-			if field.Kind == components.StoryFieldEnum && !axes[field.Path] {
-				result.Findings = append(result.Findings, Finding{
-					Code: "catalog.story_axis_missing", AssetID: assetID, File: repoRel(root, path),
-					Message:     fmt.Sprintf("enum axis %q has no axis frame", field.Path),
-					Remediation: fmt.Sprintf("Add one story with role=axis, axis=%q, and covers listing the rendered options.", field.Path),
-					DocsRef:     "docs/concepts/STORY-CONTRACT.md#story-roles",
-				})
-			}
-		}
-		for _, boundary := range contract.Stories {
-			if boundary.Role != "boundary" {
-				continue
-			}
-			var boundaryArgs map[string]json.RawMessage
-			if json.Unmarshal(boundary.Args, &boundaryArgs) != nil {
-				continue
-			}
-			// A boundary may use an axis value as part of a meaningful
-			// condition, such as long content with a warning tone. It is
-			// redundant only when its complete argument set consists of axis
-			// values; the coverage gate owns that same axis-only rule for the
-			// latest version.
-			if !storyGrammarBoundaryArgsAreAxisOnly(contract, boundaryArgs) || storyGrammarBoundaryHasExplicitState(boundary) {
-				continue
-			}
-			for _, axis := range contract.Stories {
-				if axis.Role != "axis" {
-					continue
-				}
-				for fieldPath, values := range axis.Covers {
-					value, ok := boundaryArgs[fieldPath]
-					if !ok || !containsRawValue(values, value) {
-						continue
-					}
-					result.Findings = append(result.Findings, Finding{
-						Code: "catalog.story_boundary_redundant", AssetID: assetID, File: repoRel(root, path),
-						Message:     fmt.Sprintf("boundary story %q repeats enum value for axis %q", boundary.ID, fieldPath),
-						Remediation: fmt.Sprintf("Move the %s value into the axis story's covers matrix, or make boundary story %q render a non-enum condition.", fieldPath, boundary.ID),
-						DocsRef:     "docs/concepts/STORY-CONTRACT.md#story-roles",
-					})
-				}
-			}
-		}
 	}
+	result.InformationalFindings = append(result.InformationalFindings, debt.staleFindings("story-grammar", func(asset string) bool { return measured[asset] })...)
 	return nonEmpty(result, "story-grammar"), nil
-}
-
-func isEnumField(contract *components.StoryContract, path string) bool {
-	for _, field := range contract.Args.Fields {
-		if field.Path == path {
-			return field.Kind == components.StoryFieldEnum
-		}
-	}
-	return false
-}
-
-func storyGrammarBoundaryArgsAreAxisOnly(contract *components.StoryContract, args map[string]json.RawMessage) bool {
-	if len(args) == 0 {
-		return false
-	}
-	for path := range args {
-		if !isEnumField(contract, path) {
-			return false
-		}
-	}
-	return true
 }
 
 func storyGrammarBoundaryHasExplicitState(story components.StoryDefinition) bool {
@@ -185,15 +145,6 @@ func storyGrammarBoundaryHasExplicitState(story components.StoryDefinition) bool
 
 func storyNeedsExpectation(story components.StoryDefinition) bool {
 	return len(story.Expect) == 0 && !story.RendersNothing
-}
-
-func containsRawValue(values []json.RawMessage, target json.RawMessage) bool {
-	for _, value := range values {
-		if bytes.Equal(bytes.TrimSpace(value), bytes.TrimSpace(target)) {
-			return true
-		}
-	}
-	return false
 }
 
 func scopeReportsAsset(scope Scope, assetID string) bool {
@@ -218,6 +169,12 @@ func scopeReportsAsset(scope Scope, assetID string) bool {
 	return false
 }
 
-// ValidateStoryDistinctness rejects exact duplicate frames and the old
-// one-specimen-per-option shape. Axis stories are intentionally allowed to
-// share a specimen because their declared covers matrix is the variation.
+func storiesWithRole(contract *components.StoryContract, role string) []string {
+	var ids []string
+	for _, story := range contract.Stories {
+		if story.Role == role {
+			ids = append(ids, story.ID)
+		}
+	}
+	return ids
+}

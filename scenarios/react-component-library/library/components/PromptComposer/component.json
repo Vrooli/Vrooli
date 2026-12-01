@@ -10,12 +10,14 @@
     }
   ],
   "displayName": "PromptComposer",
-  "draft": "",
+  "draft": "1.0.7-draft.1",
   "evictedVersions": [
     "0.1.0",
-    "1.0.3"
+    "1.0.3",
+    "1.0.5",
+    "1.0.2"
   ],
-  "latest": "1.0.5",
+  "latest": "1.0.6",
   "libraryId": "react-component-library:PromptComposer",
   "tags": []
 }

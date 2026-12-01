@@ -3,8 +3,8 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, Info, Loader2, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
 
 import { Badge } from "../../components/ui/Badge";
-import { Button } from "../../components/ui/Button";
-import { Card, CardBody, CardHeader, CardTitle } from "../../components/ui/Card";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { StatusPill } from "../../components/ui/StatusPill";
 import { selectors } from "../../consts/selectors";
@@ -109,7 +109,7 @@ export function ValidationDetailPage() {
             size="sm"
             onClick={() => mutation.mutate(scenarioId)}
             disabled={isLoading || scenarioId.length === 0}
-            loading={mutation.isPending}
+            pending={mutation.isPending} pendingLabel={t(strings.pages.validation.form.submitting)}
             data-testid={selectors.validation.detail.revalidate}
           >
             <RefreshCw aria-hidden className="h-4 w-4" />
@@ -149,7 +149,7 @@ export function ValidationDetailPage() {
             <CardHeader>
               <CardTitle>{t(strings.pages.validation.summary.heading)}</CardTitle>
             </CardHeader>
-            <CardBody>
+            <CardContent>
               <dl
                 data-testid={selectors.validation.detail.summary}
                 className="grid grid-cols-2 gap-4 sm:grid-cols-4"
@@ -181,14 +181,14 @@ export function ValidationDetailPage() {
                   </dd>
                 </div>
               </dl>
-            </CardBody>
+            </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
               <CardTitle>{t(strings.pages.validation.findings.heading)}</CardTitle>
             </CardHeader>
-            <CardBody>
+            <CardContent>
               <fieldset className="flex flex-wrap items-center gap-2 pb-4">
                 <legend className="sr-only">
                   {t(strings.pages.validation.filters.heading)}
@@ -237,7 +237,7 @@ export function ValidationDetailPage() {
                   ))}
                 </ul>
               )}
-            </CardBody>
+            </CardContent>
           </Card>
         </>
       ) : null}
@@ -252,7 +252,7 @@ function PresentationCard({ presentation }: { presentation: ValidationPresentati
       <CardHeader>
         <CardTitle>{t(strings.pages.validation.presentation.heading)}</CardTitle>
       </CardHeader>
-      <CardBody className="flex flex-col gap-4">
+      <CardContent className="flex flex-col gap-4">
         <p className="text-sm text-app-muted-foreground">{t(strings.pages.validation.presentation.contract, { version: presentation.contractVersion })}</p>
         {presentation.northStar ? <p className="text-sm"><strong>{t(strings.pages.validation.presentation.northStar)}</strong> {presentation.northStar}</p> : null}
         {presentation.atMaximum ? (
@@ -278,7 +278,7 @@ function PresentationCard({ presentation }: { presentation: ValidationPresentati
           ))}
         </ul>
         {presentation.documentationTopics.length > 0 ? <p className="text-xs text-app-muted-foreground">{t(strings.pages.validation.presentation.docs, { topics: presentation.documentationTopics.join(" · ") })}</p> : null}
-      </CardBody>
+      </CardContent>
     </Card>
   );
 }

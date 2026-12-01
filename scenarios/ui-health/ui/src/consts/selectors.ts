@@ -109,6 +109,17 @@ const literalSelectors = {
     noResultsForFilter: "search-no-results-filter",
     resultsList: "search-results-list",
     resultsSummary: "search-results-summary",
+    substrate: {
+      card: "search-substrate-card",
+      query: "search-substrate-query",
+      scenario: "search-substrate-scenario",
+      submit: "search-substrate-submit",
+      loading: "search-substrate-loading",
+      error: "search-substrate-error",
+      empty: "search-substrate-empty",
+      result: "search-substrate-result",
+      degradation: "search-substrate-degradation",
+    },
   },
   inventory: {
     form: "inventory-form",

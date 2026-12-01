@@ -3,6 +3,7 @@ package validation
 import (
 	"fmt"
 	"math"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -201,7 +202,7 @@ func analyzeCoverage(scenario, scenarioRoot string, workspaces []Workspace, cove
 					Expected:     fmt.Sprintf("Per-file coverage at or above %.1f%%.", threshold),
 					Observed:     fmt.Sprintf("%.1f%%", bf.percent),
 					WhyItMatters: "An under-covered file hides untested branches where regressions slip through.",
-					Remediation:  "Add tests exercising the uncovered branches of this file.",
+					Remediation:  lowCoverageRemediation(bf.name),
 					CreatedAt:    now,
 				})
 			}
@@ -228,6 +229,13 @@ func analyzeCoverage(scenario, scenarioRoot string, workspaces []Workspace, cove
 		}
 	}
 	return targets, findings
+}
+
+func lowCoverageRemediation(file string) string {
+	if filepath.Base(file) == "handlers.go" {
+		return "Add owner behavior tests for this handler's reachable contracts: request mapping (including empty optional lists/selectors without invented defaults), successful output/state, dependency errors, and applicable nil/empty response cases. When a response has no candidates or results, preserve and assert server-provided messages. For invalid input, assert the specified error and no-effect behavior. Follow docs/testing/UNIT-TEST-AUTHORING.md."
+	}
+	return "Add tests exercising the uncovered branches of this file."
 }
 
 // committedCoverageFindings compares a passing run's workspace totals with the

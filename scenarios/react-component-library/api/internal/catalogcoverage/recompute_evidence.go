@@ -23,7 +23,7 @@ func recomputeEvidence(root string, runtimeDB interface {
 	if err != nil {
 		return nil, err
 	}
-	return recomputeEvidenceWithSkip(root, runtimeDB, nil, revisions)
+	return recomputeEvidenceWithSkip(root, runtimeDB, nil, revisions, GateEnvironment{})
 }
 
 // recomputeEvidenceWithSkip runs the gate corpus. When stale is nil every
@@ -34,7 +34,7 @@ func recomputeEvidence(root string, runtimeDB interface {
 func recomputeEvidenceWithSkip(root string, runtimeDB interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 	QueryRowContext(context.Context, string, ...any) *sql.Row
-}, stale map[string]map[string]bool, revisions map[string]string,
+}, stale map[string]map[string]bool, revisions map[string]string, env GateEnvironment,
 ) ([]GateEvidence, error) {
 	// needed reports whether a runner must execute this pass. A gate the
 	// freshness pass knows nothing about — every corpus gate, and any gate a
@@ -97,7 +97,7 @@ func recomputeEvidenceWithSkip(root string, runtimeDB interface {
 		// Name the gate on the way out. A runner that fails on a filesystem
 		// read used to surface as a bare "open <path>: no such file" with no
 		// indication of which of the sixty-one gates produced it.
-		result, available, runErr := gates.Run(definition.ID, gates.Scope{Root: root, Assets: selected, DB: runtimeDB})
+		result, available, runErr := gates.Run(definition.ID, gateScope(context.Background(), root, selected, runtimeDB, env))
 		if runErr != nil {
 			return nil, fmt.Errorf("gate %s: %w", definition.ID, runErr)
 		}

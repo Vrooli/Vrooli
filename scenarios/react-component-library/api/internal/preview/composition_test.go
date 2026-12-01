@@ -27,6 +27,14 @@ func (c *compositionCatalog) Get(_ context.Context, id string) (components.Compo
 	return a, nil
 }
 
+func (c *compositionCatalog) DeleteContentAt(context.Context, string, string, string) (components.Content, error) {
+	return components.Content{}, nil
+}
+
+func (c *compositionCatalog) VersionPresence(context.Context, string, string) (string, error) {
+	return "materialized", nil
+}
+
 func (c *compositionCatalog) GetVersion(_ context.Context, id, version string) (components.ComponentVersion, error) {
 	v, ok := c.versions[id+"@"+version]
 	if !ok {
@@ -291,8 +299,8 @@ type compositionMutationBundler struct {
 	path string
 }
 
-func (b compositionMutationBundler) BuildBundle(ctx context.Context, source, path string) (string, []string, error) {
-	js, warnings, err := b.Bundler.BuildBundle(ctx, source, path)
+func (b compositionMutationBundler) BuildBundle(ctx context.Context, source, path string, options ...BundleOption) (string, []string, error) {
+	js, warnings, err := b.Bundler.BuildBundle(ctx, source, path, options...)
 	if err == nil && filepath.Base(path) == "Composition.generated.tsx" {
 		err = os.WriteFile(b.path, []byte(`export function Card(){return <p>Changed during compilation</p>}`), 0o600)
 	}

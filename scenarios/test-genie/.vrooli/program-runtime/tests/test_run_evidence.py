@@ -68,6 +68,15 @@ class RunEvidenceTests(unittest.TestCase):
         schema = json.loads((ROOT.parents[2] / "program-runtime/schemas/program-contract.schema.json").read_text())
         jsonschema.validate(json.loads((ROOT / "run-evidence.json").read_text()), schema)
 
+    def test_owner_skill_routes_supported_run_views_and_limits_partial_sequence(self):
+        skill = (ROOT.parents[1] / "skills/test-genie/SKILL.md").read_text()
+        self.assertIn("--input view=<artifacts|show|findings>", skill)
+        for cli in ("runs artifacts", "runs show", "runs findings"):
+            self.assertIn(f"`{cli}`", skill)
+        self.assertIn("only findings are covered", skill)
+        self.assertIn("follow and status still require their owner CLI", skill)
+        self.assertIn("Do not supply provenance or caller fields", skill)
+
 
 if __name__ == "__main__":
     unittest.main()

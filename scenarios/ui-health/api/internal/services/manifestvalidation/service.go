@@ -19,6 +19,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 )
 
 // Severity classifies a Finding.
@@ -73,6 +75,10 @@ type Finding struct {
 	// when a registered fixer can currently remediate this specific finding.
 	FixClass         string
 	AutofixAvailable bool
+	// Evidence is bounded producer-owned context that survives shared
+	// assessment normalization. It must not contain screenshot bytes or private
+	// source text.
+	Evidence []*commonv1.AssessmentEvidence
 }
 
 // Summary counts findings by severity.

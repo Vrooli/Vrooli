@@ -67,6 +67,14 @@ func (f *fakeComponentsService) ListVersions(context.Context, string, int) ([]co
 	panic("not called")
 }
 
+func (f *fakeComponentsService) DeleteContentAt(context.Context, string, string, string) (components.Content, error) {
+	return components.Content{}, nil
+}
+
+func (f *fakeComponentsService) VersionPresence(context.Context, string, string) (string, error) {
+	return "materialized", nil
+}
+
 func (f *fakeComponentsService) GetVersion(ctx context.Context, id, version string) (components.ComponentVersion, error) {
 	if f.getVersionFn != nil {
 		return f.getVersionFn(ctx, id, version)

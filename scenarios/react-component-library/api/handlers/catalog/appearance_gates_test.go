@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"react-component-library/internal/catalogcoverage"
@@ -64,6 +65,14 @@ func TestParseAxeEvidenceRequiresNamedEngineVersionAndResults(t *testing.T) {
 	if !measured || violations == nil || len(violations) != 0 {
 		t.Fatalf("empty axe result should be measured and clean: measured=%t violations=%+v", measured, violations)
 	}
+	// A subject with an empty accessibility tree (a decorative icon) still has a measured axe run.
+	emptyTree := `{"schema":"bas-accessibility-snapshot/v1","snapshot":"","axe":{"schema":"rcl-axe-results/v1","status":"complete","engine":"axe-core","version":"4.11.4","violations":[]}}`
+	if violations, measured = parseAxeEvidence(emptyTree); !measured || len(violations) != 0 {
+		t.Fatalf("an empty tree with a complete axe run should be measured and clean: measured=%t violations=%+v", measured, violations)
+	}
+	if _, measured = parseAxeEvidence(`{"schema":"bas-accessibility-snapshot/v1","snapshot":""}`); measured {
+		t.Fatal("an empty tree without an axe run must not read as measured")
+	}
 	defect := `{"schema":"bas-accessibility-snapshot/v1","snapshot":"main","axe":{"schema":"rcl-axe-results/v1","status":"complete","engine":"axe-core","version":"4.11.4","violations":[{"id":"button-name","impact":"serious","description":"Buttons must have discernible text."}]}}`
 	violations, measured = parseAxeEvidence(defect)
 	if !measured || len(violations) != 1 || violations[0].ID != "button-name" {
@@ -99,41 +108,184 @@ func TestAxeGateParserConsumesVersionedRCLStoryResult(t *testing.T) {
 	}
 }
 
-func TestResponsiveGateUsesExactRequiredViewportWidths(t *testing.T) {
-	for input, expected := range map[string]int{"320": 320, "390px": 390, " 1280 px ": 1280} {
-		if got, ok := widthPixels(input); !ok || got != expected {
-			t.Errorf("widthPixels(%q) = %d, %t; want %d, true", input, got, ok, expected)
-		}
-	}
-	for _, input := range []string{"", "auto", "320rem", "0px", "-1px"} {
-		if _, ok := widthPixels(input); ok {
-			t.Errorf("widthPixels(%q) accepted a non-positive or non-pixel width", input)
-		}
+// fixtureReading is a StageFixture result for one story. width 0 is the
+// fixture's natural-size reading; otherwise it is the reading at that width.
+func fixtureReading(story string, width int, verdict componenttests.Verdict, message string) componenttests.Result {
+	environment := &componenttests.FixtureEnvironment{Theme: "system", Dir: "ltr", Motion: "reduce", TextScale: 1, Width: width}
+	return componenttests.Result{
+		Stage: componenttests.StageFixture, Version: "1.0.0", Subject: story, Verdict: verdict, Message: message,
+		Evidence: []componenttests.Evidence{{Kind: "fixture-checks", FixtureChecks: &componenttests.FixtureChecks{Schema: componenttests.FixtureChecksSchema, Environment: environment}}},
 	}
 }
 
-func TestResponsiveGateNeedsBothRenderedPhoneWidths(t *testing.T) {
-	definition := catalogcoverage.GateDefinition{RunnerConfig: struct {
+func responsiveDefinition() catalogcoverage.GateDefinition {
+	return catalogcoverage.GateDefinition{RunnerConfig: struct {
 		MinimumViewports         int   `json:"minimumViewports"`
 		RequiredViewportWidthsPx []int `json:"requiredViewportWidthsPx"`
 		RequireAxeResults        bool  `json:"requireAxeResults"`
 		RequiresCapture          bool  `json:"requiresCapture"`
 	}{RequiredViewportWidthsPx: []int{320, 390}}}
-	report := componenttests.Report{Results: []componenttests.Result{
-		{Stage: componenttests.StageDeclared, Verdict: componenttests.VerdictPassed, Geometry: &components.StoryGeometry{Width: "320px"}},
-		{Stage: componenttests.StageDeclared, Verdict: componenttests.VerdictPassed, Geometry: &components.StoryGeometry{Width: "390px"}},
-	}}
-	result := gates.Result{Status: "measured"}
-	applyAppearanceStoryEvidence(&result, "responsive", "controls.button", "rcl:Button", report, definition)
-	if result.Status != "measured" || len(result.RunnerError) != 0 || len(result.Findings) != 0 {
-		t.Fatalf("complete passing 320/390 evidence should be measured clean: %+v", result)
-	}
+}
 
-	result = gates.Result{Status: "measured"}
-	report.Results = report.Results[:1]
-	applyAppearanceStoryEvidence(&result, "responsive", "controls.button", "rcl:Button", report, definition)
-	if result.Status != "unmeasured" || len(result.RunnerError) != 1 || result.RunnerError[0].Code != "catalog.responsive.evidence_missing" {
-		t.Fatalf("missing 390 px evidence must be visibly unmeasured: %+v", result)
+func responsiveResult(report componenttests.Report) gates.Result {
+	result := gates.Result{Status: "measured"}
+	applyAppearanceStoryEvidence(&result, "responsive", "controls.button", "rcl:Button", report, responsiveDefinition())
+	return result
+}
+
+// The browser measures every width; the gate must never require a width the
+// test does not take, or no component could ever satisfy it.
+func TestResponsiveGateRequiresOnlyWidthsTheComponentTestMeasures(t *testing.T) {
+	definitions, err := catalogcoverage.LoadGateDefinitions("../../../catalog/config.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	measured := map[int]bool{}
+	for _, width := range componenttests.MeasuredWidthsPx {
+		measured[width] = true
+	}
+	for _, definition := range definitions {
+		if definition.ID != "responsive" {
+			continue
+		}
+		if len(definition.RunnerConfig.RequiredViewportWidthsPx) == 0 {
+			t.Fatal("the responsive gate declares no required widths")
+		}
+		for _, required := range definition.RunnerConfig.RequiredViewportWidthsPx {
+			if !measured[required] {
+				t.Errorf("responsive gate requires %d px but the component test measures only %v", required, componenttests.MeasuredWidthsPx)
+			}
+		}
+	}
+}
+
+func TestResponsiveGatePassesWhenEveryFixtureHoldsAtEveryRequiredWidth(t *testing.T) {
+	report := componenttests.Report{Results: []componenttests.Result{
+		fixtureReading("default", 0, componenttests.VerdictPassed, "fixture checks measured"),
+		fixtureReading("default", 320, componenttests.VerdictPassed, "at 320px: fixture checks measured"),
+		fixtureReading("default", 390, componenttests.VerdictPassed, "at 390px: fixture checks measured"),
+		fixtureReading("icon", 0, componenttests.VerdictPassed, "fixture checks measured"),
+		fixtureReading("icon", 320, componenttests.VerdictPassed, "at 320px: fixture checks measured"),
+		fixtureReading("icon", 390, componenttests.VerdictPassed, "at 390px: fixture checks measured"),
+	}}
+	result := responsiveResult(report)
+	if result.Status != "measured" || len(result.RunnerError) != 0 || len(result.Findings) != 0 {
+		t.Fatalf("complete passing readings should be measured clean: %+v", result)
+	}
+}
+
+// The stress and squeezed readings answer at the fixture's own width, not at a
+// viewport width: the responsive gate neither counts them as another fixture nor
+// reads them as a missing width, whatever they say. The fixture-checks gate
+// judges them.
+func TestResponsiveGateIgnoresTheStressAndSqueezeReadings(t *testing.T) {
+	for name, mark := range map[string]func(*componenttests.FixtureEnvironment){
+		"stress":  func(environment *componenttests.FixtureEnvironment) { environment.Stress = true },
+		"squeeze": func(environment *componenttests.FixtureEnvironment) { environment.Squeeze = true },
+	} {
+		extra := fixtureReading("default", 0, componenttests.VerdictFailed, "cut off")
+		mark(extra.Evidence[0].FixtureChecks.Environment)
+		report := componenttests.Report{Results: []componenttests.Result{
+			fixtureReading("default", 0, componenttests.VerdictPassed, ""),
+			fixtureReading("default", 320, componenttests.VerdictPassed, ""),
+			fixtureReading("default", 390, componenttests.VerdictPassed, ""),
+			extra,
+		}}
+		result := responsiveResult(report)
+		if result.Status != "measured" || len(result.RunnerError) != 0 || len(result.Findings) != 0 {
+			t.Errorf("%s: a stress or squeeze reading must not change the responsive verdict: %+v", name, result)
+		}
+	}
+}
+
+func TestResponsiveGateNeedsNoStoryAtTheRequiredWidth(t *testing.T) {
+	// A story declaring a 320px geometry is an ordinary fixture now: it proves
+	// nothing about widths, and a component without one is not penalised.
+	declared := componenttests.Result{Stage: componenttests.StageDeclared, Verdict: componenttests.VerdictPassed, Geometry: &components.StoryGeometry{Width: "320px"}}
+	report := componenttests.Report{Results: []componenttests.Result{declared, fixtureReading("default", 0, componenttests.VerdictPassed, "")}}
+	result := responsiveResult(report)
+	if result.Status != "unmeasured" || len(result.RunnerError) != 2 {
+		t.Fatalf("a geometry story must not stand in for the width readings: %+v", result)
+	}
+}
+
+func TestResponsiveGateReportsOverflowAtAWidthAsABlockingFinding(t *testing.T) {
+	report := componenttests.Report{Results: []componenttests.Result{
+		fixtureReading("default", 0, componenttests.VerdictPassed, ""),
+		fixtureReading("default", 320, componenttests.VerdictFailed, "at 320px: content spills 48px outside the component"),
+		fixtureReading("default", 390, componenttests.VerdictPassed, ""),
+	}}
+	result := responsiveResult(report)
+	if result.Status != "measured" || len(result.RunnerError) != 0 || len(result.Findings) != 1 {
+		t.Fatalf("overflow at one width is one finding on a measured gate: %+v", result)
+	}
+	finding := result.Findings[0]
+	if finding.Code != "catalog.responsive.layout" || finding.Severity != gates.FindingSeverityBlocking || !strings.Contains(finding.Message, "default") || !strings.Contains(finding.Message, "320px") {
+		t.Fatalf("finding does not name the fixture and width: %+v", finding)
+	}
+}
+
+func TestResponsiveGateTreatsAMissingOrBlockedWidthAsUnmeasured(t *testing.T) {
+	report := componenttests.Report{Results: []componenttests.Result{
+		fixtureReading("default", 0, componenttests.VerdictPassed, ""),
+		fixtureReading("default", 320, componenttests.VerdictPassed, ""),
+		fixtureReading("wide", 0, componenttests.VerdictPassed, ""),
+		fixtureReading("wide", 320, componenttests.VerdictBlocked, "no fixture check could be measured: clip, contain"),
+		fixtureReading("wide", 390, componenttests.VerdictPassed, ""),
+	}}
+	result := responsiveResult(report)
+	if result.Status != "unmeasured" || len(result.RunnerError) != 2 || len(result.Findings) != 0 {
+		t.Fatalf("missing and blocked readings must be visibly unmeasured: %+v", result)
+	}
+	messages := result.RunnerError[0].Message + "|" + result.RunnerError[1].Message
+	if !strings.Contains(messages, "320 px for fixtures: wide") || !strings.Contains(messages, "390 px for fixtures: default") {
+		t.Fatalf("unmeasured widths must name the fixtures: %s", messages)
+	}
+	for _, finding := range result.RunnerError {
+		if finding.Code != "catalog.responsive.evidence_missing" {
+			t.Fatalf("unmeasured code = %q", finding.Code)
+		}
+	}
+}
+
+// A story that never rendered has no width readings. Its failure is reported
+// by the declared-behavior row; the responsive gate must not report it again
+// as "no measurement" at every required width.
+func TestResponsiveGateDoesNotReportAnUnrenderedStoryAgainAtEveryWidth(t *testing.T) {
+	notRendered := fixtureReading("broken", 0, componenttests.VerdictFailed, "story did not render: boom")
+	notRendered.Evidence[0].FixtureChecks.Checks = []componenttests.FixtureCheck{{ID: "render", Verdict: componenttests.FixtureCheckFail, Reason: componenttests.FixtureReasonNotRendered}}
+	noBrowser := fixtureReading("idle", 0, componenttests.VerdictBlocked, "Chrome not found")
+	good := []componenttests.Result{
+		fixtureReading("default", 0, componenttests.VerdictPassed, ""),
+		fixtureReading("default", 320, componenttests.VerdictPassed, ""),
+		fixtureReading("default", 390, componenttests.VerdictPassed, ""),
+	}
+	for name, natural := range map[string]componenttests.Result{"failed to mount": notRendered, "executor unavailable": noBrowser} {
+		t.Run(name, func(t *testing.T) {
+			result := responsiveResult(componenttests.Report{Results: append([]componenttests.Result{natural}, good...)})
+			if result.Status != "measured" || len(result.RunnerError) != 0 || len(result.Findings) != 0 {
+				t.Fatalf("the unrendered story is the declared rows' failure, not a width gap: %+v", result)
+			}
+		})
+	}
+	// A rendered story that failed a measured check still owes its widths.
+	failedButRendered := fixtureReading("clipped", 0, componenttests.VerdictFailed, "1 text element(s) cut off")
+	failedButRendered.Evidence[0].FixtureChecks.Checks = []componenttests.FixtureCheck{{ID: "clip", Verdict: componenttests.FixtureCheckFail}}
+	result := responsiveResult(componenttests.Report{Results: append([]componenttests.Result{failedButRendered}, good...)})
+	if result.Status != "unmeasured" || len(result.RunnerError) != 2 {
+		t.Fatalf("a story that rendered must be measured at every width: %+v", result)
+	}
+	// Only unrendered stories: one finding, not one per width.
+	only := responsiveResult(componenttests.Report{Results: []componenttests.Result{notRendered}})
+	if only.Status != "unmeasured" || len(only.RunnerError) != 1 || !strings.Contains(only.RunnerError[0].Message, "no rendered fixture") {
+		t.Fatalf("a component with nothing rendered gets exactly one finding: %+v", only)
+	}
+}
+
+func TestResponsiveGateWithoutAnyFixtureIsUnmeasured(t *testing.T) {
+	result := responsiveResult(componenttests.Report{Results: []componenttests.Result{{Stage: componenttests.StageDeclared, Verdict: componenttests.VerdictPassed}}})
+	if result.Status != "unmeasured" || len(result.RunnerError) == 0 {
+		t.Fatalf("a report with no fixture readings cannot pass the responsive gate: %+v", result)
 	}
 }
 
@@ -202,5 +354,16 @@ func TestAccessibilityGateConsumesPersistedStoryAxeAndFailsClosedWhenUnavailable
 	applyAppearanceStoryEvidence(&result, "accessibility", "controls.button", "rcl:Button", report, definition)
 	if result.Status != "unmeasured" || len(result.RunnerError) != 1 {
 		t.Fatalf("unavailable persisted axe evidence must stay unmeasured: %+v", result)
+	}
+}
+
+func TestAppearanceGatesReadTheReportOfThePinnedVersion(t *testing.T) {
+	component := components.Component{LatestVersion: "1.0.0"}
+	if got := appearanceVersion(context.Background(), component); got != "1.0.0" {
+		t.Fatalf("unpinned appearance version = %q, want the latest release", got)
+	}
+	pinned := context.WithValue(context.Background(), assetCheckVersionContextKey{}, "1.0.1-draft.1")
+	if got := appearanceVersion(pinned, component); got != "1.0.1-draft.1" {
+		t.Fatalf("pinned appearance version = %q, want the draft the check was pinned to", got)
 	}
 }

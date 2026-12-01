@@ -19,6 +19,8 @@ import (
 	componentsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/components/components_v1connect"
 	componenttestsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/componenttests"
 	componenttestsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/componenttests/componenttests_v1connect"
+	versionsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/versions"
+	versionsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/versions/versions_v1connect"
 
 	"github.com/vrooli/cli-core/cliapp"
 )
@@ -29,7 +31,12 @@ type handlers struct {
 	core            *cliapp.ScenarioApp
 	client          componentsconnect.ComponentsServiceClient
 	authoringClient authoringconnect.ComponentAuthoringServiceClient
+	lifecycleClient versionsconnect.VersionLifecycleServiceClient
 	testClient      componenttestsconnect.ComponentTestsServiceClient
+	// publishClient is the authoring client on the long-running timeout: a
+	// publish proves the draft and the release in a browser, behind the same
+	// queue as every component test.
+	publishClient authoringconnect.ComponentAuthoringServiceClient
 }
 
 func newHandlers(core *cliapp.ScenarioApp) *handlers {
@@ -43,11 +50,14 @@ func newHandlers(core *cliapp.ScenarioApp) *handlers {
 		core:            core,
 		client:          componentsconnect.NewComponentsServiceClient(httpClient, baseURL),
 		authoringClient: authoringconnect.NewComponentAuthoringServiceClient(httpClient, baseURL),
+		lifecycleClient: versionsconnect.NewVersionLifecycleServiceClient(httpClient, baseURL),
 		testClient:      componenttestsconnect.NewComponentTestsServiceClient(testHTTPClient, baseURL),
+		publishClient:   authoringconnect.NewComponentAuthoringServiceClient(testHTTPClient, baseURL),
 	}
 }
 
 func (h *handlers) testCall(ctx cliapp.OperationContext) (*componenttestsv1.RunComponentTestResponse, error) {
+	defer h.reportQueue(ctx.Positional("component-id"), ctx.Flag("version"))()
 	resp, err := h.testClient.RunComponentTest(context.Background(), connect.NewRequest(&componenttestsv1.RunComponentTestRequest{ComponentId: ctx.Positional("component-id"), Version: ctx.Flag("version"), IncludeClosure: ctx.Flag("closure") == "true"}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("run component test", err, nil)
@@ -104,38 +114,6 @@ func shortRevision(revision string) string {
 	return revision
 }
 
-func (h *handlers) sweepCall(ctx cliapp.OperationContext) (*componenttestsv1.SweepComponentTestsResponse, error) {
-	resp, err := h.testClient.SweepComponentTests(context.Background(), connect.NewRequest(&componenttestsv1.SweepComponentTestsRequest{
-		Resume: ctx.BoolFlag("resume"), IncludeClosure: ctx.BoolFlag("closure"), ComponentId: ctx.Flag("component-id"),
-	}))
-	if err != nil {
-		return nil, cliapp.WrapAPIError("sweep component tests", err, nil)
-	}
-	if resp == nil || resp.Msg == nil {
-		return nil, fmt.Errorf("server returned no component test sweep response")
-	}
-	return resp.Msg, nil
-}
-
-func (h *handlers) sweepReport(ctx cliapp.OperationContext, msg *componenttestsv1.SweepComponentTestsResponse) cliapp.ListReport {
-	rows := make([]string, 0, len(msg.Reports))
-	for _, report := range msg.Reports {
-		if report == nil {
-			continue
-		}
-		rows = append(rows, fmt.Sprintf("%s\t%s@%s\t%s", report.Id, report.RootLibraryId, report.RootVersion, report.Verdict))
-	}
-	mode := "fresh"
-	if msg.Skipped > 0 || ctx.BoolFlag("resume") {
-		mode = "resume"
-	}
-	summary := fmt.Sprintf("Component sweep (%s): planned=%d started=%d skipped=%d passed=%d failed=%d blocked=%d complete=%t.", mode, msg.Planned, msg.Started, msg.Skipped, msg.Passed, msg.Failed, msg.Blocked, msg.Complete)
-	if len(msg.Errors) > 0 {
-		rows = append(rows, msg.Errors...)
-	}
-	return cliapp.ListReport{Summary: []string{summary}, ResultsHeading: "Version reports", Results: rows, RetrievalHints: []string{"`components sweep --resume` — retry only untested or blocked versions"}}
-}
-
 // index calls ComponentsService.IndexComponents. The walk runs server-side;
 // the response carries the summary.
 func (h *handlers) index(ctx cliapp.RunContext) error {
@@ -150,23 +128,35 @@ func (h *handlers) index(ctx cliapp.RunContext) error {
 	summary := []string{fmt.Sprintf(
 		"Scanned %d file(s); indexed %d, skipped %d, deleted %d.",
 		msg.Scanned, msg.Indexed, msg.Skipped, msg.Deleted)}
-	results := append([]string{}, msg.LibraryIds...)
+	// The default report is counts plus what needs attention. Every indexed
+	// library id and every non-blocking warning is detail for --verbose (and
+	// the full response is always available through --json).
+	verbose := ctx.BoolFlag("verbose")
+	results := []string{}
+	heading := "Problems"
 	if len(msg.Errors) > 0 {
 		summary = append(summary, fmt.Sprintf("%d error(s) reported.", len(msg.Errors)))
 		results = append(results, msg.Errors...)
 	}
 	if len(msg.Warnings) > 0 {
 		summary = append(summary, fmt.Sprintf("%d warning(s) reported; warnings do not block indexing.", len(msg.Warnings)))
+	}
+	hints := []string{
+		"`components list` — show indexed components",
+		"`components get <libraryId>` — inspect a single entry",
+	}
+	if verbose {
+		heading = "Library IDs"
+		results = append(append([]string{}, msg.LibraryIds...), results...)
 		results = append(results, msg.Warnings...)
+	} else if len(msg.Warnings) > 0 || len(msg.LibraryIds) > 0 {
+		hints = append([]string{"`components index --verbose` — list every indexed library id and each warning"}, hints...)
 	}
 	return cliapp.RenderProtoList(ctx, msg, cliapp.ListReport{
 		Summary:        summary,
-		ResultsHeading: "Library IDs",
+		ResultsHeading: heading,
 		Results:        results,
-		RetrievalHints: []string{
-			"`components list` — show indexed components",
-			"`components get <libraryId>` — inspect a single entry",
-		},
+		RetrievalHints: hints,
 	})
 }
 
@@ -484,7 +474,8 @@ func versionCheckOutcome(msg *componentsv1.CheckComponentVersionResponse) error 
 }
 
 func (h *handlers) versionPublishCall(ctx cliapp.OperationContext) (*componentsv1.PublishComponentVersionResponse, error) {
-	resp, err := h.authoringClient.PublishComponentVersion(context.Background(), connect.NewRequest(&componentsv1.PublishComponentVersionRequest{
+	defer h.reportQueue(ctx.Positional("component"), ctx.Flag("draft-version"))()
+	resp, err := h.publishClient.PublishComponentVersion(context.Background(), connect.NewRequest(&componentsv1.PublishComponentVersionRequest{
 		Component:               ctx.Positional("component"),
 		DraftVersion:            ctx.Flag("draft-version"),
 		Version:                 ctx.Flag("version"),
@@ -501,6 +492,9 @@ func (h *handlers) versionPublishCall(ctx cliapp.OperationContext) (*componentsv
 }
 
 func (h *handlers) versionPublishReport(_ cliapp.OperationContext, msg *componentsv1.PublishComponentVersionResponse) cliapp.MutationReport {
+	if msg.AlreadyPublished {
+		return cliapp.MutationReport{Result: []string{fmt.Sprintf("Already published %s@%s; nothing changed.", msg.Component.LibraryId, msg.Version.Version)}}
+	}
 	results := append([]string(nil), msg.ArtifactPaths...)
 	results = append(results, "Preview: "+msg.PreviewPath)
 	return cliapp.MutationReport{Result: []string{fmt.Sprintf("Published %s@%s.", msg.Component.LibraryId, msg.Version.Version)}, Changes: results}
@@ -696,6 +690,33 @@ func (h *handlers) contentSetReport(_ cliapp.OperationContext, msg *componentsv1
 	}
 }
 
+// contentDelete removes one companion file from the component's open draft
+// through ComponentAuthoringService.DeleteComponentContent. --path names the
+// file; --expected-sha256 forwards the optimistic-concurrency guard.
+func (h *handlers) contentDeleteCall(ctx cliapp.OperationContext) (*componentsv1.DeleteComponentContentResponse, error) {
+	id := ctx.Positional("id")
+	path := strings.TrimSpace(ctx.Flag("path"))
+	if path == "" {
+		return nil, fmt.Errorf("--path is required: name the draft file to delete")
+	}
+	req := &componentsv1.DeleteComponentContentRequest{Id: id, Path: path, ExpectedSha256: ctx.Flag("expected-sha256")}
+	resp, err := h.authoringClient.DeleteComponentContent(context.Background(), connect.NewRequest(req))
+	if err != nil {
+		return nil, cliapp.WrapAPIError(fmt.Sprintf("delete %q from the draft of component %q", path, id), err, nil)
+	}
+	if resp == nil || resp.Msg == nil {
+		return nil, fmt.Errorf("server returned no delete response")
+	}
+	return resp.Msg, nil
+}
+
+func (h *handlers) contentDeleteReport(_ cliapp.OperationContext, msg *componentsv1.DeleteComponentContentResponse) cliapp.MutationReport {
+	return cliapp.MutationReport{
+		Result:      []string{fmt.Sprintf("Deleted %s (sha256=%s).", msg.SourcePath, msg.Sha256)},
+		NextCommand: []string{"`asset check <asset-id> --version <draft>` — the derived catalog was refreshed by the delete"},
+	}
+}
+
 func readAllStdin() ([]byte, error) {
 	return io.ReadAll(os.Stdin)
 }
@@ -817,6 +838,43 @@ func retireOutcome(ctx cliapp.OperationContext, msg *componentsv1.RetireComponen
 	}
 	if !ctx.BoolFlag("apply") && !msg.Ready {
 		return fmt.Errorf("component has retirement blockers")
+	}
+	return nil
+}
+
+// discardCall previews or applies discarding a component's open draft. The
+// server owns the rule (a draft that differs from its release beyond the
+// version stamp is refused unless forced) and the library mutation lock.
+func (h *handlers) discardCall(ctx cliapp.OperationContext) (*versionsv1.CleanupDraftResponse, error) {
+	resp, err := h.lifecycleClient.CleanupDraft(context.Background(), connect.NewRequest(&versionsv1.CleanupDraftRequest{
+		ComponentId: ctx.Positional("component"),
+		Confirm:     ctx.BoolFlag("apply"),
+		Force:       ctx.BoolFlag("force"),
+	}))
+	if err != nil {
+		return nil, cliapp.WrapAPIError("discard draft", err, nil)
+	}
+	if resp == nil || resp.Msg == nil || resp.Msg.Item == nil || resp.Msg.Item.Version == nil {
+		return nil, fmt.Errorf("server returned no draft discard response")
+	}
+	return resp.Msg, nil
+}
+
+func (h *handlers) discardReport(_ cliapp.OperationContext, msg *versionsv1.CleanupDraftResponse) cliapp.MutationReport {
+	version := msg.Item.Version
+	subject := fmt.Sprintf("%s@%s", version.LibraryId, version.Version)
+	if msg.Applied {
+		return cliapp.MutationReport{Result: []string{"Discarded draft " + subject + "."}}
+	}
+	if msg.Item.Eligible {
+		return cliapp.MutationReport{Result: []string{"Draft " + subject + " can be discarded; run again with --apply."}}
+	}
+	return cliapp.MutationReport{Result: []string{"Draft " + subject + " was not discarded: " + msg.Item.Reason + "."}}
+}
+
+func discardOutcome(_ cliapp.OperationContext, msg *versionsv1.CleanupDraftResponse) error {
+	if !msg.Item.Eligible {
+		return fmt.Errorf("draft %s@%s was not discarded: %s", msg.Item.Version.LibraryId, msg.Item.Version.Version, msg.Item.Reason)
 	}
 	return nil
 }

@@ -1,0 +1,441 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "items": [
+          {
+            "id": "bold",
+            "kind": "toggle",
+            "label": "Bold"
+          },
+          {
+            "id": "italic",
+            "kind": "toggle",
+            "label": "Italic"
+          },
+          {
+            "id": "link",
+            "kind": "button",
+            "label": "Insert link",
+            "variant": "ghost"
+          },
+          {
+            "disabled": true,
+            "id": "comment",
+            "kind": "button",
+            "label": "Comment"
+          }
+        ],
+        "label": "Editor toolbar",
+        "orientation": "horizontal",
+        "size": "sm"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Editor toolbar",
+          "role": "toolbar"
+        },
+        {
+          "kind": "role",
+          "name": "Bold",
+          "role": "button"
+        },
+        {
+          "attribute": "aria-orientation",
+          "kind": "attribute",
+          "selector": "[data-rcl-toolbar]",
+          "value": "horizontal"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-toolbar-item]",
+          "value": "4"
+        }
+      ],
+      "id": "default",
+      "name": "Editor toolbar",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "id": "bold",
+            "kind": "toggle",
+            "label": "Bold"
+          },
+          {
+            "id": "italic",
+            "kind": "toggle",
+            "label": "Italic"
+          },
+          {
+            "id": "link",
+            "kind": "button",
+            "label": "Insert link",
+            "variant": "ghost"
+          },
+          {
+            "disabled": true,
+            "id": "comment",
+            "kind": "button",
+            "label": "Comment"
+          }
+        ],
+        "label": "Editor toolbar",
+        "orientation": "vertical",
+        "size": "sm"
+      },
+      "axis": "orientation",
+      "covers": {
+        "orientation": [
+          "vertical"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "aria-orientation",
+          "kind": "attribute",
+          "selector": "[data-rcl-toolbar]",
+          "value": "vertical"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-toolbar-item]",
+          "value": "4"
+        }
+      ],
+      "id": "orientation-vertical",
+      "name": "Vertical",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "id": "bold",
+            "kind": "toggle",
+            "label": "Bold"
+          },
+          {
+            "id": "italic",
+            "kind": "toggle",
+            "label": "Italic"
+          },
+          {
+            "id": "link",
+            "kind": "button",
+            "label": "Insert link",
+            "variant": "ghost"
+          },
+          {
+            "disabled": true,
+            "id": "comment",
+            "kind": "button",
+            "label": "Comment"
+          }
+        ],
+        "label": "Editor toolbar",
+        "orientation": "horizontal",
+        "size": "xs"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "xs"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-toolbar] [data-control-size=\"xs\"]",
+          "value": "4"
+        }
+      ],
+      "id": "size-xs",
+      "name": "Extra small",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "id": "bold",
+            "kind": "toggle",
+            "label": "Bold"
+          },
+          {
+            "id": "italic",
+            "kind": "toggle",
+            "label": "Italic"
+          },
+          {
+            "id": "link",
+            "kind": "button",
+            "label": "Insert link",
+            "variant": "ghost"
+          },
+          {
+            "disabled": true,
+            "id": "comment",
+            "kind": "button",
+            "label": "Comment"
+          }
+        ],
+        "label": "Editor toolbar",
+        "orientation": "horizontal",
+        "size": "md"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "md"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-toolbar] [data-control-size=\"md\"]",
+          "value": "4"
+        }
+      ],
+      "id": "size-md",
+      "name": "Medium",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "id": "bold",
+            "kind": "toggle",
+            "label": "Bold"
+          },
+          {
+            "id": "italic",
+            "kind": "toggle",
+            "label": "Italic"
+          },
+          {
+            "id": "link",
+            "kind": "button",
+            "label": "Insert link",
+            "variant": "ghost"
+          },
+          {
+            "disabled": true,
+            "id": "comment",
+            "kind": "button",
+            "label": "Comment"
+          }
+        ],
+        "label": "Editor toolbar",
+        "orientation": "horizontal",
+        "size": "sm"
+      },
+      "expect": [
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[data-rcl-toolbar-item] button[aria-pressed=\"true\"]",
+          "value": "true"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-toolbar-item] button[aria-pressed=\"true\"]",
+          "value": "1"
+        }
+      ],
+      "id": "toggle-press",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Bold",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Pressing a toggle",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "items": [],
+        "label": "Editor toolbar",
+        "orientation": "horizontal",
+        "size": "sm"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Editor toolbar",
+          "role": "toolbar"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-toolbar-item]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "No actions",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "id": "save",
+            "kind": "button",
+            "label": "Save"
+          }
+        ],
+        "label": "Editor toolbar",
+        "orientation": "horizontal",
+        "size": "sm"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-toolbar-item]",
+          "value": "1"
+        },
+        {
+          "kind": "role",
+          "name": "Save",
+          "role": "button"
+        }
+      ],
+      "id": "one",
+      "name": "One action",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "id": "bold",
+            "kind": "toggle",
+            "label": "Bold"
+          },
+          {
+            "id": "italic",
+            "kind": "toggle",
+            "label": "Italic"
+          },
+          {
+            "id": "link",
+            "kind": "button",
+            "label": "Insert link",
+            "variant": "ghost"
+          },
+          {
+            "disabled": true,
+            "id": "comment",
+            "kind": "button",
+            "label": "Comment"
+          },
+          {
+            "id": "undo",
+            "kind": "button",
+            "label": "Undo"
+          },
+          {
+            "id": "redo",
+            "kind": "button",
+            "label": "Redo"
+          }
+        ],
+        "label": "Editor toolbar",
+        "orientation": "horizontal",
+        "size": "sm"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-toolbar-item]",
+          "value": "6"
+        },
+        {
+          "kind": "role",
+          "name": "Redo",
+          "role": "button"
+        }
+      ],
+      "id": "many",
+      "name": "Many actions",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "id": "a0",
+            "kind": "button",
+            "label": "A deliberately long toolbar action label that must stay on one line"
+          },
+          {
+            "id": "a1",
+            "kind": "button",
+            "label": "Another action with an equally long descriptive label"
+          },
+          {
+            "id": "a2",
+            "kind": "button",
+            "label": "Share with every member of the workspace"
+          },
+          {
+            "id": "a3",
+            "kind": "button",
+            "label": "Export the current selection as a spreadsheet"
+          }
+        ],
+        "label": "Formatting and review actions for the long-form article currently open in the collaborative editor",
+        "orientation": "horizontal",
+        "size": "sm"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Formatting and review actions for the long-form article currently open in the collaborative editor",
+          "role": "toolbar"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-toolbar-item]",
+          "value": "4"
+        }
+      ],
+      "id": "overflow",
+      "name": "Actions wider than the toolbar",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Toolbar"
+}

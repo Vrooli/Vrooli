@@ -5,17 +5,20 @@
     "2.0.1",
     "2.0.2"
   ],
+  "description": "The secure text field with a reveal control, requirement feedback, strength indication, caps-lock warning, autofill compatibility, and guidance that does not leak the value.",
   "designStyles": [
     {
-      "styleId": "vrooli-default",
       "affinity": "native",
-      "reason": "token-native operational-console baseline"
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
     }
   ],
+  "displayName": "PasswordInput",
   "draft": "",
   "evictedVersions": [
     "2.0.0"
   ],
-  "latest": "2.0.3",
-  "libraryId": "react-component-library:PasswordInput"
+  "latest": "2.0.4",
+  "libraryId": "react-component-library:PasswordInput",
+  "tags": []
 }

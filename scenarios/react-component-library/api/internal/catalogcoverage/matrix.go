@@ -22,6 +22,14 @@ func CountMatrixFailures(ctx context.Context, root string, database interface {
 	if err != nil {
 		return 0, err
 	}
+	return countMatrixFailures(ctx, root, definitions, database)
+}
+
+func countMatrixFailures(ctx context.Context, root string, definitions []GateDefinition, database interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+},
+) (int, error) {
 	// Corpus reporting runs the same DB-backed gates as the production matrix.
 	// The caller supplies the catalog database, so evidence-dependent gates are
 	// not classified as zero-input failures merely because this probe is
@@ -50,7 +58,7 @@ func CountMatrixFailures(ctx context.Context, root string, database interface {
 			if !ok || registered.Run == nil {
 				return
 			}
-			result, runErr := gates.RunDefinition(registered, gates.Scope{Context: ctx, Root: root, DB: database})
+			result, runErr := gates.RunDefinition(registered, gateScope(ctx, root, nil, database, GateEnvironment{}))
 			if runErr != nil {
 				mu.Lock()
 				if firstErr == nil {
@@ -84,4 +92,28 @@ func CountMatrixFailures(ctx context.Context, root string, database interface {
 		failures += len(results[index].RunnerError)
 	}
 	return failures, nil
+}
+
+// GateEnvironment is what the caller of an in-process gate run supplies that
+// this package cannot reach itself: what the current component-test report
+// measured of a version's stories. The HTTP handler owns the test service that
+// judges a report current, so it passes the reader in; a run without one (the
+// corpus diagnostics) has no measurement, and a claim that needs one reads as
+// unverified. Every evidence path takes the same environment so the same gate
+// does not give a different verdict per entry point.
+type GateEnvironment struct {
+	StoryMeasurements func(libraryID, version string) (map[string]gates.StoryMeasurement, error)
+}
+
+// gateScope is the scope every in-process gate run in this package is given, so
+// matrix measurement and recomputed evidence judge with the same inputs as the
+// request path: the DB for report-backed gates, the source revision of a version
+// and the environment's story measurements.
+func gateScope(ctx context.Context, root string, assets []string, database interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, env GateEnvironment) gates.Scope {
+	return gates.Scope{Context: ctx, Root: root, Assets: assets, DB: database, StoryMeasurements: env.StoryMeasurements, Revision: func(libraryID, version string) (string, error) {
+		return CurrentRevisionForVersion(root, libraryID, version)
+	}}
 }

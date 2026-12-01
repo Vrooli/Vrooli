@@ -29,6 +29,11 @@ import { i18n } from "./i18n";
 import { configureTestProviders } from "@vrooli/api-base/testing";
 import { ThemeProvider } from "./components/theme/ThemeProvider";
 import { createElement } from "react";
+import {
+  isExpectedConsoleOutput,
+  missingRequiredConsoleOutput,
+  resetExpectedConsoleOutput,
+} from "./test-console-policy";
 
 // jsdom does not implement matchMedia, while the released overlay core uses it
 // to read reduced-motion preference during render. Install a neutral browser
@@ -74,6 +79,17 @@ Object.defineProperty(window, "scrollTo", {
   value: () => undefined,
 });
 
+// jsdom has no layout, so it omits scrollIntoView. Skip links and focus
+// management call it as a fire-and-forget seam; assertions read focus and the
+// DOM, never the scroll position.
+if (typeof Element.prototype.scrollIntoView !== "function") {
+  Object.defineProperty(Element.prototype, "scrollIntoView", {
+    configurable: true,
+    writable: true,
+    value: () => undefined,
+  });
+}
+
 configureTestProviders((children) => createElement(ThemeProvider, null, children));
 
 let consoleError: ReturnType<typeof vi.spyOn>;
@@ -110,21 +126,22 @@ afterEach(() => {
   consoleError.mockRestore();
   consoleWarn.mockRestore();
 
-  // jsdom's CSS parser rejects the modern `color-mix()` expressions shipped
-  // by the released library stylesheet. The browser still receives the
-  // stylesheet unchanged; this is only the diagnostic emitted while jsdom
-  // attaches the style element. Keep the strict console contract for every
-  // other error and warning.
-  const unexpectedErrorCalls = errorCalls.filter(
-    (args) => !args.some((arg) => String(arg).includes("Could not parse CSS stylesheet")),
-  );
+  // Anything a test did not declare fails it, and so does a declared-required
+  // output that never appeared (see test-console-policy.ts).
+  const unexpectedErrorCalls = errorCalls.filter((args) => !isExpectedConsoleOutput(args));
+  const unexpectedWarnCalls = warnCalls.filter((args) => !isExpectedConsoleOutput(args));
+  const missing = missingRequiredConsoleOutput();
+  resetExpectedConsoleOutput();
 
-  if (unexpectedErrorCalls.length > 0 || warnCalls.length > 0) {
+  if (unexpectedErrorCalls.length > 0 || unexpectedWarnCalls.length > 0) {
     const formatted = [
       ...unexpectedErrorCalls.map((args) => `console.error: ${args.map(String).join(" ")}`),
-      ...warnCalls.map((args) => `console.warn: ${args.map(String).join(" ")}`),
+      ...unexpectedWarnCalls.map((args) => `console.warn: ${args.map(String).join(" ")}`),
     ].join("\n");
     throw new Error(`Unexpected console output during test:\n${formatted}`);
+  }
+  if (missing.length > 0) {
+    throw new Error(`Expected console output never appeared: ${missing.join(", ")}`);
   }
 });
 

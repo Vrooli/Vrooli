@@ -10,23 +10,25 @@
     "1.1.0",
     "1.0.0"
   ],
-  "draft": "",
-  "evictedVersions": [],
-  "latest": "1.2.1",
-  "libraryId": "react-component-library:SearchInput",
-  "displayName": "SearchInput",
   "description": "The search field with debouncing, in-flight cancellation, recent queries, clear action, keyboard shortcut binding, loading feedback, and optional suggestions.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "SearchInput",
+  "draft": "",
+  "evictedVersions": [
+    "1.2.0"
+  ],
+  "latest": "1.2.3",
+  "libraryId": "react-component-library:SearchInput",
   "tags": [
     "form",
     "control",
     "token-bound",
     "search"
-  ],
-  "designStyles": [
-    {
-      "styleId": "vrooli-default",
-      "affinity": "native",
-      "reason": "token-native operational-console baseline"
-    }
   ]
 }

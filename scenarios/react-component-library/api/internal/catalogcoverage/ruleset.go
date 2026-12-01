@@ -6,12 +6,24 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"react-component-library/internal/gatedecl"
 	"slices"
 	"sort"
 	"strings"
 
 	"react-component-library/internal/gates"
 )
+
+// ruleConfigBytes is everything authored that decides which rules apply: the
+// catalog config and the gate declarations compiled into the binary. A digest
+// over both changes when either does.
+func ruleConfigBytes(configPath string) ([]byte, error) {
+	config, err := os.ReadFile(configPath)
+	if err != nil {
+		return nil, err
+	}
+	return append(config, gatedecl.Raw()...), nil
+}
 
 // RuleSetDigest is the cache fingerprint for an asset's resolved rules.
 func RuleSetDigest(root, assetID string) (string, error) {
@@ -20,7 +32,7 @@ func RuleSetDigest(root, assetID string) (string, error) {
 		return "", err
 	}
 	inputs := determinismInputs()
-	config, err := os.ReadFile(filepath.Join(root, "scenarios", "react-component-library", "catalog", "config.json"))
+	config, err := ruleConfigBytes(filepath.Join(root, "scenarios", "react-component-library", "catalog", "config.json"))
 	if err != nil {
 		return "", err
 	}
@@ -40,7 +52,7 @@ func RuleSetDigests(root string) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	config, err := os.ReadFile(filepath.Join(catalogRoot, "config.json"))
+	config, err := ruleConfigBytes(filepath.Join(catalogRoot, "config.json"))
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +121,7 @@ func AnnotateFindings(root, gate string, result *gates.Result) error {
 func annotateFinding(root, gate string, finding *gates.Finding) error {
 	if finding.AssetID == "" || isNonCatalogObservation(finding.AssetID) {
 		finding.RuleSource = gates.RuleSourceCorpus
-		finding.RuleDeclaredIn = filepath.ToSlash(filepath.Join("scenarios", "react-component-library", "catalog", "config.json"))
+		finding.RuleDeclaredIn = gatedecl.RelativePath
 		return nil
 	}
 	// Corpus-scoped runners may include the most useful source asset in their
@@ -118,7 +130,7 @@ func annotateFinding(root, gate string, finding *gates.Finding) error {
 	// applicability binding that the corpus gate intentionally does not have.
 	if definition, ok := gates.Lookup(gate); ok && definition.Reads == gates.ReadsCorpus {
 		finding.RuleSource = gates.RuleSourceCorpus
-		finding.RuleDeclaredIn = filepath.ToSlash(filepath.Join("scenarios", "react-component-library", "catalog", "config.json"))
+		finding.RuleDeclaredIn = gatedecl.RelativePath
 		return nil
 	}
 	// Several corpus validators naturally report the stable library id while
@@ -161,7 +173,7 @@ func annotateFinding(root, gate string, finding *gates.Finding) error {
 		if strings.Contains(err.Error(), "catalog asset") {
 			finding.AssetID = ""
 			finding.RuleSource = gates.RuleSourceCorpus
-			finding.RuleDeclaredIn = filepath.ToSlash(filepath.Join(root, "scenarios", "react-component-library", "catalog", "config.json"))
+			finding.RuleDeclaredIn = gatedecl.RelativePath
 			return nil
 		}
 		return err
@@ -178,7 +190,7 @@ func annotateFinding(root, gate string, finding *gates.Finding) error {
 	// aborting the entire gate matrix on annotation bookkeeping.
 	finding.AssetID = ""
 	finding.RuleSource = gates.RuleSourceCorpus
-	finding.RuleDeclaredIn = filepath.ToSlash(filepath.Join(root, "scenarios", "react-component-library", "catalog", "config.json"))
+	finding.RuleDeclaredIn = gatedecl.RelativePath
 	return nil
 }
 
@@ -286,7 +298,7 @@ func ResolveRuleSetFor(catalogRoot string, asset Asset, definitions []GateDefini
 		if definition.Attribution == "corpus" {
 			source = RuleSourceCorpus
 		}
-		bindings = append(bindings, RuleBinding{GateID: definition.ID, Source: source, DeclaredIn: filepath.Join("scenarios", "react-component-library", "catalog", "config.json")})
+		bindings = append(bindings, RuleBinding{GateID: definition.ID, Source: source, DeclaredIn: gatedecl.RelativePath})
 	}
 	sort.Slice(bindings, func(i, j int) bool { return bindings[i].GateID < bindings[j].GateID })
 	return bindings, nil

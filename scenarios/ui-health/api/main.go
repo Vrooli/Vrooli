@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/vrooli/api-core/schedule"
 
 	aisearchpkg "github.com/vrooli/ai-go/search"
+	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/preflight"
 	apiserver "github.com/vrooli/api-core/server"
@@ -21,6 +23,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	healthH "ui-health/handlers/health"
+	regionfeedbackH "ui-health/handlers/regionfeedback"
 	reindexH "ui-health/handlers/reindex"
 	searchH "ui-health/handlers/search"
 	validationH "ui-health/handlers/validation"
@@ -50,6 +53,10 @@ func main() {
 	repoRoot, err := repocontract.ResolveRepoRoot()
 	if err != nil {
 		log.Fatalf("resolve repo root: %v", err)
+	}
+	regionFeedbackSchema, err := regionfeedbackH.LoadSharedSchema(filepath.Join(repoRoot, "scenarios", "ui-health", "docs", "region-feedback-v1.schema.json"))
+	if err != nil {
+		log.Fatalf("load shared region feedback schema: %v", err)
 	}
 
 	// AI search wiring: the scenario-owned `.vrooli/search.json` is the SSOT for
@@ -101,17 +108,24 @@ func main() {
 		Logger:         logger,
 	})
 
+	authConfig, err := authn.FromEnvironment(os.Getenv)
+	if err != nil {
+		log.Fatalf("authentication configuration failed: %v", err)
+	}
+
 	srv := server.New(
 		server.Deps{Clock: schedule.System(), Logger: logger},
 		healthH.Module(db, "ui-health-api", "1.0.0"),
 		validationH.Module(logger, repoRoot),
 		visualhealthH.Module(logger, db),
-		searchH.Module(logger, aiService),
+		regionfeedbackH.Module(db, regionFeedbackSchema),
+		searchH.Module(logger, aiService, repoRoot),
 		reindexH.Module(logger, reindexH.ServiceAdapter{Service: aiService}),
 	)
 
 	if err := apiserver.Run(apiserver.Config{
-		Handler: srv.Handler(),
+		Handler:        srv.Handler(),
+		Authentication: &authConfig,
 		// Execution-enabled validation collects BAS runtime evidence and can take
 		// longer than the platform's 30-second default. The HTTP write deadline
 		// spans handler execution, so keep the response channel alive for the

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readTokenCSS, readBaseTokenDictionary, renderBaseTokenDictionary, buildTheme } from './design-token-generate.mjs';
+import { readTokenCSS, readBaseTokenDictionary, renderBaseTokenDictionary, buildTheme, syncBaseTokens, classifyTokenDrift } from './design-token-generate.mjs';
 
 test('preserves root, dark and media cascade while excluding component state overrides', () => {
   const { css, values } = readTokenCSS('export const baseStyles = `@layer tokens { :root { --color: white; } } .dark { --color: black; } @media (prefers-color-scheme: dark) { :root { --color: navy; } } [data-control] { --color: red; }`;');
@@ -36,4 +36,23 @@ test('generates the shared token dictionary from the authoritative base CSS and 
   assert.equal(renderBaseTokenDictionary(source, rendered, 'templates/design/_base/tokens.css'), rendered);
   assert.throws(() => readBaseTokenDictionary(':root { --untiered: red; }'), /missing its @tier comment/);
   assert.throws(() => readBaseTokenDictionary(':root { /* @tier Expression */ --dup: red; /* @tier Expression */ --dup: blue; }'), /duplicate root token names/);
+});
+
+test('regenerates the _base mirror from BaseStyles, keeping its own keys, comments and order, and names each difference', () => {
+  const mirror = ':root {\n  /* @tier Expression */\n  --color: white;\n  /* @tier Expression */\n  --only-here: 1px;\n  /* @tier Expression */\n  --same: red;\n}\n.dark { --color: black; }\n';
+  const { source, drift } = syncBaseTokens(mirror, { '--color': '#fff', '--same': 'red', '--only-in-base-styles': '2px' });
+  assert.deepEqual(drift, [{ name: '--color', base: 'white', authority: '#fff' }]);
+  assert.match(source, /\/\* @tier Expression \*\/\n  --color: #fff;\n  \/\* @tier Expression \*\/\n  --only-here: 1px;/);
+  assert.doesNotMatch(source, /only-in-base-styles/);
+  assert.match(source, /\.dark \{ --color: black; \}/);
+  assert.deepEqual(syncBaseTokens(source, { '--color': '#fff' }).drift, []);
+});
+
+test('a Tokens release that lags BaseStyles is a finding, not a build fault, unless strict', () => {
+  const tokens = '../library/foundations/Tokens/versions/1.1.1/Tokens.tsx';
+  const drifted = ['src/design-tokens.css', tokens];
+  assert.deepEqual(classifyTokenDrift([tokens], tokens), { faults: [], findings: [`${tokens} lags BaseStyles; release Tokens through the draft ladder (node ui/scripts/design-token-generate.mjs --tokens-out <file>, then content-set and draft-publish).`] });
+  assert.deepEqual(classifyTokenDrift(drifted, tokens).faults, ['src/design-tokens.css'], 'repo consumers stay faults');
+  assert.deepEqual(classifyTokenDrift([tokens], tokens, { strict: true }), { faults: [tokens], findings: [] });
+  assert.deepEqual(classifyTokenDrift([], tokens), { faults: [], findings: [] });
 });

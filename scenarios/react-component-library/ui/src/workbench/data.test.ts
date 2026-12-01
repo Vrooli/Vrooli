@@ -83,8 +83,38 @@ describe("version-pinned component bundles", () => {
       version: "1.4.0",
       limit: 200,
     });
+    expect(apiMocks.getComponentExperience).toHaveBeenCalledWith("cmp-button", "1.4.0");
     expect(bundle.stories).toHaveLength(1);
     expect(bundle.stories[0]).toMatchObject({ id: "primary", version: "1.4.0" });
+  });
+
+  it("looks test reports up by the component's own id, not by the name the route used", async () => {
+    apiMocks.getCatalogAsset.mockResolvedValue({
+      component: {
+        id: "cmp-button",
+        libraryId: "lib:Button",
+        latestVersion: "2.0.0",
+        version: "2.0.0",
+      },
+    });
+
+    await loadComponentBundle("Button", "2.0.0");
+
+    expect(apiMocks.listComponentTestReports).toHaveBeenCalledWith({
+      componentId: "cmp-button",
+      version: "2.0.0",
+      limit: 10,
+    });
+  });
+
+  it("reads the latest version's reports when no version is pinned, so newer drafts cannot push them out", async () => {
+    await loadComponentBundle("cmp-button");
+
+    expect(apiMocks.listComponentTestReports).toHaveBeenCalledWith({
+      componentId: "cmp-button",
+      version: "2.0.0",
+      limit: 10,
+    });
   });
 
   it("keeps an unavailable pinned release empty instead of substituting latest", async () => {

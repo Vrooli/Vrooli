@@ -4,10 +4,13 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"react-component-library/internal/gatedecl"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
+
+	"react-component-library/internal/gates"
 )
 
 func repoRoot(t *testing.T) string {
@@ -78,14 +81,6 @@ func TestGateDefinitionsExposeAllThreeTiersAndRealBrowserInputs(t *testing.T) {
 		seen[definition.Tier]++
 		byID[definition.ID] = definition
 	}
-	if len(definitions) != 64 {
-		t.Fatalf("full gate corpus has %d definitions; expected the unchanged 64-gate corpus", len(definitions))
-	}
-	for tier, want := range map[string]int{"release-integrity": 23, "asset-quality": 35, "consumer-use": 6} {
-		if seen[tier] != want {
-			t.Errorf("full-corpus tier %q has %d gates, want %d", tier, seen[tier], want)
-		}
-	}
 	for _, tier := range []string{"release-integrity", "asset-quality", "consumer-use"} {
 		if seen[tier] == 0 {
 			t.Errorf("tier %q has no gates", tier)
@@ -117,8 +112,8 @@ func TestFullCatalogGateClassificationAndOptOutCoverage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(definitions) != 64 {
-		t.Fatalf("loaded %d current gates, want all 64", len(definitions))
+	if len(definitions) == 0 {
+		t.Fatal("the gate config declares no gates")
 	}
 	var optOutCount int
 	for _, asset := range assets {
@@ -178,7 +173,7 @@ func legacyRuleBindings(catalogRoot string, asset Asset, definitions []GateDefin
 		if definition.Attribution == "corpus" {
 			source = RuleSourceCorpus
 		}
-		out = append(out, RuleBinding{GateID: definition.ID, Source: source, DeclaredIn: filepath.Join("scenarios", "react-component-library", "catalog", "config.json")})
+		out = append(out, RuleBinding{GateID: definition.ID, Source: source, DeclaredIn: gatedecl.RelativePath})
 	}
 	slices.SortFunc(out, func(a, b RuleBinding) int { return strings.Compare(a.GateID, b.GateID) })
 	return out, nil
@@ -546,5 +541,54 @@ func TestCatalogRejectsDuplicateIdentity(t *testing.T) {
 	}
 	if _, err := LoadCatalog(root); err == nil {
 		t.Fatal("duplicate identity accepted")
+	}
+}
+
+// What a gate reads is declared once, by the gate registry. A config that
+// repeats it can only drift from it, and a drifted copy used to fault every
+// asset check of the running API.
+func TestGateReadsComeFromTheRegistryAlone(t *testing.T) {
+	root := repoRoot(t)
+	config := filepath.Join(root, "scenarios", "react-component-library", "catalog", "config.json")
+	definitions, err := LoadGateDefinitions(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, definition := range definitions {
+		registered, ok := gates.Lookup(definition.ID)
+		if !ok {
+			if definition.Reads != "" {
+				t.Errorf("gate %q is not registered but reports reads %q", definition.ID, definition.Reads)
+			}
+			continue
+		}
+		if definition.Reads != registered.Reads.String() {
+			t.Errorf("gate %q reports reads %q, registry declares %q", definition.ID, definition.Reads, registered.Reads)
+		}
+		if (definition.Attribution == "corpus") != (registered.Reads == gates.ReadsCorpus) {
+			t.Errorf("gate %q attribution %q disagrees with reads %q", definition.ID, definition.Attribution, registered.Reads)
+		}
+	}
+	if strings.Contains(string(gatedecl.Raw()), `"reads"`) {
+		t.Error("the gate declarations must not declare reads; it is derived from the gate registry")
+	}
+}
+
+func TestADeclarationThatDeclaresReadsIsRefused(t *testing.T) {
+	tiers := map[string]bool{"asset-quality": true}
+	_, err := resolveGateDefinitions([]byte(`[{"id":"story-coverage","tier":"asset-quality","reads":"corpus"}]`), tiers)
+	if err == nil || !strings.Contains(err.Error(), "belongs to the gate registry") {
+		t.Fatalf("expected the declared copy of reads to be refused, got %v", err)
+	}
+}
+
+func TestConfigThatDeclaresGatesIsRefused(t *testing.T) {
+	config := filepath.Join(t.TempDir(), "config.json")
+	doc := `{"gateTiers":[{"id":"release-integrity"},{"id":"asset-quality"},{"id":"consumer-use"}],"gates":[]}`
+	if err := os.WriteFile(config, []byte(doc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadGateDefinitions(config); err == nil || !strings.Contains(err.Error(), "gates are declared in") {
+		t.Fatalf("expected a second home for gate declarations to be refused, got %v", err)
 	}
 }

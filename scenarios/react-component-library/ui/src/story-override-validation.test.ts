@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import harnessSource from "../../api/handlers/preview/assets/harness.js?raw";
+import { validateOverride } from "../../api/handlers/preview/assets/story-evaluator.js";
 
 type StoryInput = {
   args: {
@@ -12,18 +12,9 @@ type StoryInput = {
 type ValidationError = { path: string; rule: string; message: string };
 type ValidateOverride = (override: Record<string, unknown>) => ValidationError[];
 
+// The harness runs this same function, so the test exercises the real rule.
 function validatorFor(story: StoryInput): ValidateOverride {
-  const start = harnessSource.indexOf("const valueAtPath = ");
-  const end = harnessSource.indexOf("const hookFixture = ", start);
-  expect(start, "harness override validator should exist").not.toBe(-1);
-  expect(end, "harness override validator boundary should exist").not.toBe(-1);
-  const declarations = harnessSource.slice(start, end);
-  // eslint-disable-next-line @typescript-eslint/no-implied-eval -- compiles the actual isolated validation declarations for behavior tests
-  const createValidator = new Function(
-    "previewStory",
-    `${declarations}; return validateOverride;`,
-  ) as (previewStory: StoryInput) => ValidateOverride;
-  return createValidator(story);
+  return (override) => validateOverride(story, override);
 }
 
 const story: StoryInput = {

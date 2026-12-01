@@ -3,14 +3,14 @@ import { renderWithProviders } from "../../test-utils";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { Button } from "./Button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 
 describe("Button", () => {
   it("renders children and applies primary variant by default", () => {
     renderWithProviders(<Button data-testid="b">Save</Button>);
     const el = screen.getByTestId("b");
     expect(el).toHaveTextContent("Save");
-    expect(el.className).toMatch(/bg-app-primary/);
+    expect(el).toHaveAttribute("data-control-variant", "primary");
   });
 
   it("merges custom className", () => {
@@ -20,7 +20,7 @@ describe("Button", () => {
 
   it("applies the requested variant", () => {
     renderWithProviders(<Button data-testid="b" variant="danger">Delete</Button>);
-    expect(screen.getByTestId("b").className).toMatch(/bg-app-danger/);
+    expect(screen.getByTestId("b")).toHaveAttribute("data-control-variant", "danger");
   });
 
   it("invokes onClick when activated", async () => {
@@ -30,8 +30,8 @@ describe("Button", () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
-  it("disables and exposes aria-busy when loading", () => {
-    renderWithProviders(<Button loading data-testid="b">Saving</Button>);
+  it("disables and exposes aria-busy while pending", () => {
+    renderWithProviders(<Button pending pendingLabel="Saving…" data-testid="b">Save</Button>);
     const el = screen.getByTestId("b");
     expect(el).toBeDisabled();
     expect(el).toHaveAttribute("aria-busy", "true");
@@ -43,14 +43,4 @@ describe("Button", () => {
     expect(captured).toBeInstanceOf(HTMLButtonElement);
   });
 
-  it("renders as child when asChild is true", () => {
-    renderWithProviders(
-      <Button asChild>
-        <a href="/x" data-testid="link-btn">link-btn</a>
-      </Button>,
-    );
-    const link = screen.getByTestId("link-btn");
-    expect(link.tagName).toBe("A");
-    expect(link).toHaveAttribute("href", "/x");
-  });
 });

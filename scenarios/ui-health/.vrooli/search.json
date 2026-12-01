@@ -180,6 +180,55 @@
       },
       "config_writable": false,
       "config_pinned_reason": "ui-health surface indexing currently uses fixed provider tuning; Search Hub may reindex but cannot write sweep winners back."
+    },
+    {
+      "provider_id": "ui-health.substrate",
+      "lifecycle": "experimental",
+      "provider_group": "ui-health",
+      "bucket": "BUCKET_REUSE",
+      "type": "ui_substrate_anatomy",
+      "class": "local_live",
+      "scope": "SCOPE_PROJECT",
+      "description": "Bounded source anatomy for shared components, hooks, contexts/providers and API clients within one named scenario UI. Results carry provenance and static import relationships; they do not establish runtime reachability or user-visible behavior.",
+      "routing_profile": {
+        "answer_spaces": ["ui_substrate_anatomy", "component", "frontend_hook"],
+        "intents": ["understand_ui", "identify_ownership", "locate", "reuse"],
+        "positive_examples": ["which hook handles Escape dismissal in ui-health", "where is the theme context provider", "which shared API client configures Connect transport"],
+        "exclusions": ["runtime reachability", "visual behavior", "complete dependency graph"]
+      },
+      "endpoint": {
+        "http_json": {
+          "scenario_id": "ui-health",
+          "path": "/vrooli.ui_health.v1.search.UISubstrateService/SearchUISubstrate",
+          "method": "HTTP_METHOD_POST",
+          "body_template": "{\"query\":\"{{query}}\",\"scenario\":\"{{scenario}}\",\"limit\":{{limit}}}",
+          "headers": {"Content-Type": "application/json"}
+        }
+      },
+      "result_mapping": {
+        "results_path": "results",
+        "id_field": "id",
+        "title_field": "title",
+        "score_field": "score",
+        "snippet_field": "text",
+        "path_field": "path",
+        "attestation_field": "attestation"
+      },
+      "performance": {"p95_ms": 2500, "degraded_rate_max": 0.1, "minimum_samples": 1, "telemetry_required": false},
+      "scoring": {"recall_at": 5, "recall_target": 0.75, "mrr_at": 3, "deep_k": 10},
+      "tests": {
+        "minimum": {"reviewed_positive": 2, "negative": 2},
+        "suite_id": "ui-health.substrate.primary",
+        "name": "Bounded shared UI source anatomy (owner contract examples)",
+        "description": "Owner contracts check source-side hook/context/client anatomy and junk rejection. They do not establish a live provider-direct or federated grade.",
+        "cases": [
+          {"id":"escape-hook-anatomy","query":"which hook handles Escape keyboard dismissal in ui-health","expect_ids":["ui-health:substrate:ui/src/hooks/useEscapeKey.ts"],"expect_within_top_k":5,"status":"reviewed","tags":["reviewed","strong","hook"]},
+          {"id":"theme-context-anatomy","query":"where is the theme context provider and useTheme state","expect_ids":["ui-health:substrate:ui/src/theme/ThemeProvider.tsx"],"expect_within_top_k":5,"status":"reviewed","tags":["reviewed","strong","context"]},
+          {"id":"client-transport-anatomy","query":"where does the shared API client configure Connect transport and API base","expect_ids":["ui-health:substrate:ui/src/api/client.ts"],"expect_within_top_k":5,"status":"reviewed","tags":["reviewed","strong","api-client"]},
+          {"id":"substrate-negative-1","query":"underwater penguin invoice telescope","expect_no_strong_hit":true,"expect_max_score":0.2,"status":"reviewed","tags":["reviewed","negative"]},
+          {"id":"substrate-negative-2","query":"lunar chlorophyll gearbox","expect_no_strong_hit":true,"expect_max_score":0.2,"status":"reviewed","tags":["reviewed","negative"]}
+        ]
+      }
     }
   ]
 }

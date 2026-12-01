@@ -1,16 +1,20 @@
 import { Link } from "react-router-dom";
 import { Layers, Play, RefreshCw, Share2, Sparkles } from "lucide-react";
 import { useTranslation } from "../../i18n";
+import { useTranslate } from "../translate";
 import { assetAdoptions, type WorkbenchStory } from "../data";
 import type { CatalogAsset } from "../../api/components";
 import { appRoutes } from "../../routes";
 import { evidenceStatusCopy, evidenceStatusTone, type EvidenceStatus } from "../experienceSummary";
+import { verdictCount } from "../verdicts";
 import { Chip, Dot, Select, Segmented, WbButton } from "../primitives";
 import type { DrawerTab } from "./AssetDataDrawer";
 import type { CheckSummary } from "./contextChecks";
 type Mode = "fixtures" | "context";
 interface Props {
   asset: CatalogAsset;
+  /** The version every line on the page describes. */
+  version: string;
   latestVersion: string;
   mode: Mode;
   stories: WorkbenchStory[];
@@ -18,39 +22,53 @@ interface Props {
   copied: boolean;
   openingWorkspace: boolean;
   canOpenWorkspace: boolean;
-  runningEvidence: boolean;
+  runningTests: boolean;
   evidenceStatus: EvidenceStatus;
   fitSummary: CheckSummary;
+  /** Set when the fit verdicts were measured under something other than ordinary conditions. */
+  measuredUnderNote?: string;
   pageIssues: number;
   onShare: () => void;
   onOpenWorkspace: () => void;
-  onRunEvidence: () => void;
+  onRunTests: () => void;
   onOpenDrawer: (tab: DrawerTab) => void;
   onChooseMode: (mode: Mode) => void;
   onChooseStory: (story: WorkbenchStory) => void;
   onRerunStory: () => void;
   onToggleDrawer: () => void;
 }
+/**
+ * One fit line for the selected fixture. Not-applicable checks are not
+ * results, so they never appear in it; page health has its own count.
+ */
 function FitSummary({ summary }: { summary: CheckSummary }) {
   const { t } = useTranslation();
+  const tr = useTranslate();
   const parts: string[] = [];
-  if (summary.fail > 0) parts.push(`${summary.fail} fail`);
-  if (summary.warn > 0) parts.push(`${summary.warn} warn`);
-  if (summary.unmeasured > 0) parts.push(`${summary.unmeasured} n/m`);
-  if (summary.fail === 0 && summary.warn === 0) {
-    if (summary.pass > 0) parts.unshift(`${summary.pass} pass`);
-    else if (parts.length === 0) {
-      parts.push(t("workbench.component.noChecks", { defaultValue: "No checks" }));
-    }
+  for (const verdict of ["fail", "warn", "unmeasured"] as const) {
+    if (summary[verdict] > 0) parts.push(verdictCount(verdict, summary[verdict], tr));
   }
+  if (summary.fail === 0 && summary.warn === 0 && summary.pass > 0) {
+    parts.unshift(verdictCount("pass", summary.pass, tr));
+  }
+  if (parts.length === 0) {
+    parts.push(t("workbench.component.noChecks", { defaultValue: "No checks" }));
+  }
+  // "No checks" is the absence of a result, so it gets the neutral dot, not the pass one.
   const tone =
-    summary.fail > 0 ? "fail" : summary.warn > 0 ? "warn" : summary.unmeasured > 0 ? "nm" : "pass";
+    summary.fail > 0
+      ? "fail"
+      : summary.warn > 0
+        ? "warn"
+        : summary.pass > 0 && summary.unmeasured === 0
+          ? "pass"
+          : "nm";
   return (
     <span
       className="wb-fitline"
       data-testid="fit-summary"
       title={t("workbench.component.fitHint", {
-        defaultValue: "Component fit, measured on this component.",
+        defaultValue: "This fixture, measured live by the preview harness.",
       })}
     >
       <i className={`wb-summary-dot is-${tone}`} aria-hidden />
@@ -62,6 +80,7 @@ function FitSummary({ summary }: { summary: CheckSummary }) {
 
 export function ComponentPageHeader({
   asset,
+  version,
   latestVersion,
   mode,
   stories,
@@ -69,13 +88,14 @@ export function ComponentPageHeader({
   copied,
   openingWorkspace,
   canOpenWorkspace,
-  runningEvidence,
+  runningTests,
   evidenceStatus,
   fitSummary,
+  measuredUnderNote,
   pageIssues,
   onShare,
   onOpenWorkspace,
-  onRunEvidence,
+  onRunTests,
   onOpenDrawer,
   onChooseMode,
   onChooseStory,
@@ -83,8 +103,8 @@ export function ComponentPageHeader({
   onToggleDrawer,
 }: Props) {
   const { t } = useTranslation();
+  const tr = useTranslate();
   const breadcrumb = (asset.catalogId || asset.libraryId).split(".").filter(Boolean);
-  const statusCopy = evidenceStatusCopy(evidenceStatus);
   const statusTone = evidenceStatusTone(evidenceStatus);
   return (
     <>
@@ -122,22 +142,25 @@ export function ComponentPageHeader({
               <Sparkles aria-hidden size={14} />
               {t("workbench.component.useInDesign", { defaultValue: "Use in design" })}
             </WbButton>
-            <WbButton
-              variant="primary"
-              size="md"
-              onClick={onRunEvidence}
-              disabled={runningEvidence}
-            >
+            <WbButton variant="primary" size="md" onClick={onRunTests} disabled={runningTests}>
               <Play aria-hidden size={14} />
-              {runningEvidence
+              {runningTests
                 ? t("workbench.component.running", { defaultValue: "Running…" })
-                : t("workbench.component.runEvidence", { defaultValue: "Run evidence" })}
+                : t("workbench.component.runTests", { defaultValue: "Run tests" })}
             </WbButton>
           </div>
         </div>
 
         <div className="wb-comp-meta">
-          <Chip tone="ice">{`v${latestVersion}`}</Chip>
+          <Chip tone="ice">{`v${version}`}</Chip>
+          {version !== latestVersion ? (
+            <Chip tone="amber">
+              {t("workbench.component.notLatest", {
+                defaultValue: "Latest is v{{latest}}",
+                latest: latestVersion,
+              })}
+            </Chip>
+          ) : null}
           <Chip>{asset.slot || t("workbench.component.noSlot", { defaultValue: "no slot" })}</Chip>
           <Chip>
             {t("workbench.component.direct", {
@@ -153,7 +176,7 @@ export function ComponentPageHeader({
           </Chip>
           <Chip tone={statusTone}>
             <Dot tone={statusTone} />
-            {t(statusCopy.key, { defaultValue: statusCopy.defaultValue })}
+            {evidenceStatusCopy(evidenceStatus, tr)}
           </Chip>
           <span className="wb-muted-2">·</span>
           <button type="button" className="wb-link" onClick={() => onOpenDrawer("source")}>
@@ -213,11 +236,16 @@ export function ComponentPageHeader({
           </Select>
           <button type="button" className="wb-btn ghost sm" onClick={onRerunStory}>
             <RefreshCw aria-hidden size={13} />
-            {t("workbench.component.rerun", { defaultValue: "Re-run" })}
+            {t("workbench.component.reloadPreview", { defaultValue: "Reload preview" })}
           </button>
         </div>
         <div className="wb-row" style={{ flexWrap: "wrap" }}>
           <FitSummary summary={fitSummary} />
+          {measuredUnderNote ? (
+            <span className="wb-measured-under" data-testid="fit-measured-under">
+              {measuredUnderNote}
+            </span>
+          ) : null}
           {pageIssues > 0 ? (
             <span
               className="wb-page-issue"
@@ -227,7 +255,7 @@ export function ComponentPageHeader({
             >
               <i className="wb-summary-dot is-fail" aria-hidden />
               {t("workbench.component.pageIssueCount", {
-                defaultValue: "{{count}} page issue",
+                defaultValue: "{{count}} page issues",
                 count: pageIssues,
               })}
             </span>

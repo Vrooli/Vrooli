@@ -8,10 +8,14 @@ import {
   type BottomNavItem,
 } from "../components/BottomNav/versions/1.5.7/BottomNav";
 import { CollectionList } from "../components/CollectionList/versions/1.3.6/CollectionList";
+import { SearchResults } from "../components/SearchResults/versions/1.0.11/SearchResults";
+import { VirtualList } from "../components/VirtualList/versions/1.3.8/VirtualList";
 import type {
   ContractCollectionItems,
+  ContractItemCount,
   ContractItems,
 } from "./generated-contract-limits";
+import type { ContractedComponent } from "./public-contract-types";
 
 const icon: ReactNode = null;
 const navItems = [
@@ -74,7 +78,7 @@ type Repeat<
   : Repeat<Item, Count, [...Items, Item]>;
 type ThirteenOptions = Repeat<{ value: string; label: string }, 13>;
 export type CollectionLimitRejectsThirteen = ContractCollectionItems<
-  "react-component-library:AsyncOptionsField@1.0.10",
+  "react-component-library:AsyncOptionsField@1.0.13",
   "initialOptions",
   ThirteenOptions
 >;
@@ -86,6 +90,60 @@ export type AppShellMaximumIsContractDerived = MustBeNever<
   ContractItems<"react-component-library:AppShell@2.1.5", ThirtyOneNavItems>
 >;
 
+// The public facade must stay usable for components whose items are not
+// objects of a known shape. SearchResults takes string items; VirtualList is
+// generic (its type parameter is erased to unknown by withClassName). Both are
+// the real components, wrapped exactly as the package build wraps them.
+declare const ContractedSearchResults: ContractedComponent<
+  typeof SearchResults,
+  "react-component-library:SearchResults@1.0.11",
+  "items"
+>;
+declare const ContractedVirtualList: ContractedComponent<
+  typeof VirtualList,
+  "react-component-library:VirtualList@1.3.8",
+  "items"
+>;
+const stringItems = ["alpha", "beta", "gamma"] as const;
+const dynamicStrings: string[] = ["alpha"];
+const numbers = [1, 2, 3] as const;
+const validStringResults = (
+  <ContractedSearchResults query="a" items={stringItems} />
+);
+const validDynamicStringResults = (
+  <ContractedSearchResults query="a" items={dynamicStrings} />
+);
+const numberResults = (
+  // @ts-expect-error String items stay strings: numbers are not search results.
+  <ContractedSearchResults query="a" items={numbers} />
+);
+type FortyOneStrings = Repeat<string, 41>;
+export type StringItemMaximumIsContractDerived = MustBeNever<
+  ContractItems<"react-component-library:SearchResults@1.0.11", FortyOneStrings>
+>;
+const messages = [{ id: "m1", body: "Hello" }];
+const renderMessage = (item: unknown) => <p>{String((item as { id: string }).id)}</p>;
+const validGenericList = (
+  <ContractedVirtualList items={messages} renderItem={renderMessage} />
+);
+const validOptionalItems = <ContractedVirtualList renderItem={renderMessage} />;
+// Items of unknown type carry no field requirements: messages have no `title`.
+const dynamicMessages: { id: string; body: string }[] = messages;
+const validDynamicGenericList = (
+  <ContractedVirtualList items={dynamicMessages} renderItem={renderMessage} />
+);
+// The count limit alone still applies to items of unknown type.
+export type UnknownItemMaximumIsContractDerived = MustBeNever<
+  ContractItemCount<
+    "react-component-library:AppShell@2.1.5",
+    Repeat<unknown, 31>
+  >
+>;
+const notAList = (
+  // @ts-expect-error The collection must still be an array.
+  <ContractedVirtualList items="oops" renderItem={renderMessage} />
+);
+
 void [
   validShell,
   validDynamicBottomNav,
@@ -95,4 +153,11 @@ void [
   unknownBottomItems,
   malformedCollection,
   tooManyShellChildren,
+  validStringResults,
+  validDynamicStringResults,
+  numberResults,
+  validGenericList,
+  validOptionalItems,
+  validDynamicGenericList,
+  notAList,
 ];

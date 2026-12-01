@@ -61,6 +61,29 @@ func TestMatcherDoesNotMatchDifferentDirectoryByBasename(t *testing.T) {
 	}
 }
 
+func TestMatcherDoesNotUsePhaseVerdictAsIndividualTestResult(t *testing.T) {
+	const requirementID = "REQ-P0-001"
+	const validationRef = "api/handlers/livesearch/connect_handler_test.go::TestSearchProjectsResultsToProto"
+	matcher := NewMatcher()
+	validation := &types.Validation{Type: types.ValTypeTest, Phase: "business", Ref: validationRef}
+	for _, phaseStatus := range []types.LiveStatus{types.LiveFailed, types.LivePassed} {
+		t.Run(string(phaseStatus), func(t *testing.T) {
+			evidence := types.NewEvidenceBundle()
+			evidence.PhaseResults["__phase__business"] = []types.EvidenceRecord{{Phase: "business", Status: phaseStatus}}
+			if match := matcher.FindBestMatch(validation, requirementID, evidence); match != nil {
+				t.Fatalf("aggregate business verdict became an individual test result: %+v", match)
+			}
+			evidence.PhaseResults.Add(types.EvidenceRecord{
+				RequirementID: requirementID, Phase: "unit", Status: types.LivePassed, ValidationRef: validationRef,
+			})
+			match := matcher.FindBestMatch(validation, requirementID, evidence)
+			if match == nil || match.ValidationRef != validationRef || match.Status != types.LivePassed {
+				t.Fatalf("expected individual passing execution evidence, got %+v", match)
+			}
+		})
+	}
+}
+
 // A disabled child must not contribute synthetic unknown/pending values to an
 // enabled parent's rollup.
 func TestEnricherExcludesDisabledChildFromEnabledParentRollup(t *testing.T) {

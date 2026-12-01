@@ -291,7 +291,7 @@ func nonEmpty(result Result, gate string) Result {
 // and therefore carries an explicit unmeasured status.
 func UnmeasuredGate(root string) (Result, error) {
 	result := Result{}
-	kinds := []string{"foundations", "hooks", "services", "primitives", "components"}
+	kinds := librarywalk.AssetKinds
 	for _, kind := range kinds {
 		manifests, err := librarywalk.Glob(filepath.Join(root, "scenarios", "react-component-library", "library", kind, "*", "component.json"))
 		if err != nil {

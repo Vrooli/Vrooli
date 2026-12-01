@@ -8,6 +8,15 @@
     "1.0.6",
     "1.0.0"
   ],
+  "description": "The structured history distinguishing actor, action, target, result, metadata, and before-and-after state, with filters, pagination, and export.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "AuditTrail",
   "draft": "",
   "evictedVersions": [
     "1.0.4",
@@ -15,6 +24,7 @@
     "1.0.6",
     "1.0.0"
   ],
-  "latest": "1.0.7",
-  "libraryId": "react-component-library:AuditTrail"
+  "latest": "1.0.10",
+  "libraryId": "react-component-library:AuditTrail",
+  "tags": []
 }

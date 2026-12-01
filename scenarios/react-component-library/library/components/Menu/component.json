@@ -20,7 +20,7 @@
     }
   ],
   "displayName": "Menu",
-  "draft": "2.0.3-draft.1",
+  "draft": "",
   "evictedVersions": [
     "1.1.1",
     "1.2.1",
@@ -30,9 +30,10 @@
     "1.2.3",
     "1.2.4",
     "1.2.5",
-    "2.0.0"
+    "2.0.0",
+    "2.0.1"
   ],
-  "latest": "2.0.2",
+  "latest": "2.0.4",
   "libraryId": "react-component-library:Menu",
   "tags": []
 }

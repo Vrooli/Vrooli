@@ -6,7 +6,7 @@
     "id": "measurement-bar",
     "title": "MeasurementBar",
     "purpose": "Make observed and required values comparable in the testing surface.",
-    "storyRef": "../../library/components/MeasurementBar/versions/1.0.14/story.json"
+    "storyRef": "../../library/components/MeasurementBar/versions/1.0.15/story.json"
   },
   "states": [
     {
@@ -16,7 +16,7 @@
     },
     {
       "id": "passing",
-      "example": "default",
+      "example": "passing",
       "description": "A satisfied requirement is explicit."
     }
   ],

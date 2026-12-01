@@ -36,6 +36,10 @@ type Repository interface {
 	ListVersions(ctx context.Context, componentID string, limit int) ([]ComponentVersion, error)
 
 	GetVersion(ctx context.Context, componentID, version string) (ComponentVersion, error)
+	// VersionPresence is the cheap existence probe: one row, no files, tokens or
+	// dependencies. It returns "materialized" or "evicted", or
+	// ErrComponentNotFound when the component has no such version.
+	VersionPresence(ctx context.Context, componentID, version string) (string, error)
 	SetVersionPresence(ctx context.Context, componentID, version, presence string) error
 
 	ListStories(ctx context.Context, q StoryQuery) ([]ComponentStory, error)

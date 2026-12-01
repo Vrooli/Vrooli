@@ -44,14 +44,11 @@ def field(container, snake, camel, default=None):
     return container.get(camel, default)
 
 
-def child_payload(handle):
-    """Library contracts return their envelope as the first bounded Handle row."""
-    if hasattr(handle, "head"):
-        rows = handle.head(1)
-        if rows and isinstance(rows[0], dict):
-            return rows[0]
-    raw = handle.raw() if hasattr(handle, "raw") else None
-    return raw if isinstance(raw, dict) else {}
+def child_payload(handle, where):
+    """Use the shared child boundary and retain a parent error for malformed contracts."""
+    payload = program.child_envelope(handle, invalid_class="invalid_response", where=where)
+    envelope["errors"].extend(issue for issue in payload.get("errors", []) if issue.get("class") == "invalid_response")
+    return payload
 
 
 def row(name, reading, band, in_band, unavailable=False, reason=""):
@@ -154,7 +151,7 @@ def step_collect():
                 fleet["child_failures"].append({"scenario": scenario, "class": klass, "where": "test-genie/validation-digest"})
                 envelope["status"] = "partial"
                 continue
-            digest_payload = child_payload(digest)
+            digest_payload = child_payload(digest, "collect:test-genie-validation-digest")
             digest_status = str(field(digest_payload, "status", "status", "")) if isinstance(digest_payload, dict) else ""
             digest_signals = field(digest_payload, "signals", "signals", {})
             terminal = int(field(digest_signals, "terminal", "terminal", 0) or 0)
@@ -174,7 +171,7 @@ def step_collect():
             envelope["status"] = "partial"
             envelope["errors"].append({"class": klass, "detail": str(friction)[:160], "where": "collect:agent-manager"})
         else:
-            board["friction"] = child_payload(friction)
+            board["friction"] = child_payload(friction, "collect:agent-manager-friction-digest")
     except Exception as exc:
         status, klass = program.classify(exc)
         board["validation_error"] = klass

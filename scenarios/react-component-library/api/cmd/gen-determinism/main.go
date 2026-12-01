@@ -33,7 +33,11 @@ func main() {
 	}
 	capabilities := map[string]any{}
 	for _, definition := range gates.Definitions() {
-		capabilities[definition.ID] = map[string]any{"mode": "file-determined", "inputs": definition.DeterminismInputs}
+		mode := "file-determined"
+		if definition.Observational {
+			mode = "observational"
+		}
+		capabilities[definition.ID] = map[string]any{"mode": mode, "inputs": definition.DeterminismInputs}
 	}
 	document["determinism"] = map[string]any{"default": "observational", "reason": "Generated from the catalog gate registry; edit gate definitions rather than this block.", "capabilities": capabilities}
 	generated, err := json.MarshalIndent(document, "", "  ")

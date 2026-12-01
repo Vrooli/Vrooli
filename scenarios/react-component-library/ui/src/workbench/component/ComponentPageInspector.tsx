@@ -6,8 +6,9 @@ import { useTranslation } from "../../i18n";
 import type { CatalogAsset } from "../../api/components";
 import type { WorkbenchStory } from "../data";
 import { assetAdoptions } from "../data";
-import type { InContextReport } from "./InContextStage";
 import type { ContextCheckRow } from "./contextChecks";
+import type { ExperienceSummary } from "../experienceSummary";
+import type { FixtureRollup } from "./fixtureEvidence";
 import type { Template } from "../templates/spec";
 import { InContextChecksPanel } from "./InContextChecks";
 import { PropsEditor } from "./ComponentInspectorEditors";
@@ -20,9 +21,12 @@ interface Props {
   versionsCount: number;
   mode: Mode;
   selectedStory?: WorkbenchStory;
-  fixtureRows: ContextCheckRow[];
-  contextRows: ContextCheckRow[];
-  contextReport: InContextReport | null;
+  /** This fixture's rows for the active tab. */
+  rows: ContextCheckRow[];
+  rollup: FixtureRollup;
+  fixtureNames: Record<string, string>;
+  contract: ExperienceSummary;
+  runningTests: boolean;
   inspectorTab: InspectorTab;
   setInspectorTab: (tab: InspectorTab) => void;
   overrides: Record<string, Record<string, unknown> | null>;
@@ -32,20 +36,23 @@ interface Props {
   openingWorkspace: boolean;
   canOpenWorkspace: boolean;
   onOpenWorkspace: () => void;
-  evidenceNote?: string;
   templateHref?: string;
   templateName?: string;
-  onRunEvidence?: () => void;
+  onRunTests?: () => void;
   onOpenContext?: () => void;
+  onViewCaptures?: () => void;
+  onSelectFixture?: (storyId: string) => void;
 }
 export function ComponentPageInspector({
   asset,
   versionsCount,
   mode,
   selectedStory,
-  fixtureRows,
-  contextRows,
-  contextReport,
+  rows,
+  rollup,
+  fixtureNames,
+  contract,
+  runningTests,
   inspectorTab,
   setInspectorTab,
   overrides,
@@ -55,11 +62,12 @@ export function ComponentPageInspector({
   openingWorkspace,
   canOpenWorkspace,
   onOpenWorkspace,
-  evidenceNote,
   templateHref,
   templateName,
-  onRunEvidence,
+  onRunTests,
   onOpenContext,
+  onViewCaptures,
+  onSelectFixture,
 }: Props) {
   const { t } = useTranslation();
   return (
@@ -107,13 +115,18 @@ export function ComponentPageInspector({
       <div className="wb-inspector-body">
         {inspectorTab === "checks" ? (
           <InContextChecksPanel
-            rows={mode === "fixtures" ? fixtureRows : contextRows}
+            rows={rows}
             variant={mode === "fixtures" ? "fixture" : "context"}
-            evidenceNote={evidenceNote}
+            rollup={rollup}
+            fixtureNames={fixtureNames}
+            contract={contract}
+            runningTests={runningTests}
             templateHref={templateHref}
             templateName={templateName}
-            onRunEvidence={onRunEvidence}
+            onRunTests={onRunTests}
             onOpenContext={onOpenContext}
+            onViewCaptures={onViewCaptures}
+            onSelectFixture={onSelectFixture}
           />
         ) : null}
 
@@ -174,59 +187,16 @@ export function ComponentPageInspector({
               <span className="wb-caption">
                 {t("workbench.component.templateIdea", { defaultValue: "Design idea" })}
               </span>
-              <p className="wb-small wb-muted">{template?.idea ?? "Loading curated workspace…"}</p>
+              <p className="wb-small wb-muted">
+                {template?.idea ??
+                  t("workbench.component.loadingWorkspaceTemplate", {
+                    defaultValue: "Loading curated workspace…",
+                  })}
+              </p>
               <span className="wb-caption">
                 {t("workbench.component.slotHint", { defaultValue: "Slot" })}
               </span>
               <p className="wb-small wb-muted">{template?.slotHint ?? ""}</p>
-              <div className="wb-divider" />
-              <span className="wb-caption">
-                {t("workbench.component.placement", { defaultValue: "Placement" })}
-              </span>
-              {contextReport?.decision.chosen ? (
-                <>
-                  <div className="wb-row-between">
-                    <span className="wb-small wb-muted">
-                      {t("workbench.component.ctxChosenSlot", { defaultValue: "Chosen slot" })}
-                    </span>
-                    <span className="wb-small">{contextReport.decision.chosen.label}</span>
-                  </div>
-                  <div className="wb-row-between">
-                    <span className="wb-small wb-muted">
-                      {t("workbench.component.ctxSlotRole", { defaultValue: "Role" })}
-                    </span>
-                    <span className="wb-small wb-mono">
-                      {contextReport.decision.chosen.role ?? "open"}
-                    </span>
-                  </div>
-                  <div className="wb-row-between">
-                    <span className="wb-small wb-muted">
-                      {t("workbench.component.ctxAssetKind", { defaultValue: "Asset kind" })}
-                    </span>
-                    <span className="wb-small wb-mono">{contextReport.decision.profile.kind}</span>
-                  </div>
-                  <div className="wb-row-between">
-                    <span className="wb-small wb-muted">
-                      {t("workbench.component.ctxScore", { defaultValue: "Affinity" })}
-                    </span>
-                    <span className="wb-small wb-mono">{contextReport.decision.chosen.score}%</span>
-                  </div>
-                  <div className="wb-row-between">
-                    <span className="wb-small wb-muted">
-                      {t("workbench.component.ctxViewport", { defaultValue: "Viewport" })}
-                    </span>
-                    <span className="wb-small wb-mono">
-                      {contextReport.viewport} · {contextReport.device}
-                    </span>
-                  </div>
-                </>
-              ) : (
-                <p className="wb-small wb-muted">
-                  {t("workbench.component.ctxPlacementPending", {
-                    defaultValue: "Placing the component…",
-                  })}
-                </p>
-              )}
               <div className="wb-divider" />
               <WbButton
                 variant="primary"

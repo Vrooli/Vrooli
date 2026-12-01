@@ -5,6 +5,7 @@
   "deprecatedVersions": [
     "1.0.0"
   ],
+  "description": "Accessible compact trend visualization with a text alternative for version history and adoption signals.",
   "designStyles": [
     {
       "affinity": "native",
@@ -12,11 +13,13 @@
       "styleId": "vrooli-default"
     }
   ],
+  "displayName": "TrendSpark",
   "draft": "",
   "evictedVersions": [
     "1.0.0",
     "1.0.1"
   ],
-  "latest": "1.0.2",
-  "libraryId": "react-component-library:TrendSpark"
+  "latest": "1.0.4",
+  "libraryId": "react-component-library:TrendSpark",
+  "tags": []
 }

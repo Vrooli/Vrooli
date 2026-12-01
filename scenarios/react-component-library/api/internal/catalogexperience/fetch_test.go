@@ -38,11 +38,13 @@ func TestFetcherMapsExactVersionEvidence(t *testing.T) {
 		States:         []experience.State{{ID: "ready", ExampleName: "ReadyExample"}},
 		Claims:         []experience.Claim{{ID: "a11y", Type: "accessibility"}, {ID: "floor"}},
 		Evidence: []experience.Evidence{
-			{ClaimID: "a11y", Verdict: "pass", StateID: "ready", ExampleName: "ReadyExample", Viewport: "desktop", CaptureRef: "capture://one", CheckedAt: "2026-01-02"},
-			{ClaimID: "a11y", ClaimType: "persisted-type", Verdict: "fail", StateID: "ready", ExampleName: "ReadyExample"},
-			{ClaimID: "a11y", Verdict: "fail", StateID: "ready", ExampleName: "OldExample"},
-			{ClaimID: "floor", Verdict: "pass", StateID: "inherited"},
-			{ClaimID: "unknown", Verdict: "pass", StateID: "unknown"},
+			{ClaimID: "a11y", Verdict: "pass", StateID: "ready", ExampleName: "ReadyExample", Viewport: "desktop", CaptureRef: "capture://one", CheckedAt: "2026-01-02", CapturedVersion: "1.2.3"},
+			{ClaimID: "a11y", ClaimType: "persisted-type", Verdict: "fail", StateID: "ready", ExampleName: "ReadyExample", CapturedVersion: "1.2.3"},
+			{ClaimID: "a11y", Verdict: "fail", StateID: "ready", ExampleName: "OldExample", CapturedVersion: "1.2.3"},
+			{ClaimID: "floor", Verdict: "pass", StateID: "inherited", CapturedVersion: "1.2.3"},
+			{ClaimID: "unknown", Verdict: "pass", StateID: "unknown", CapturedVersion: "1.2.3"},
+			{ClaimID: "a11y", Verdict: "pass", StateID: "ready", ExampleName: "ReadyExample", CapturedVersion: "1.2.2"},
+			{ClaimID: "a11y", Verdict: "pass", StateID: "ready", ExampleName: "ReadyExample"},
 		},
 	}}
 	fetch := fetcher(reader)
@@ -54,7 +56,7 @@ func TestFetcherMapsExactVersionEvidence(t *testing.T) {
 		t.Fatalf("reader received component %+v", reader.got)
 	}
 	if len(got) != 4 {
-		t.Fatalf("expected current and unknown-state captures, got %+v", got)
+		t.Fatalf("expected the exact-version current and unknown-state captures, got %+v", got)
 	}
 	if got[0].ClaimType != "accessibility" || got[0].Verdict != "pass" || got[0].CaptureRef != "capture://one" || got[0].CheckedAt != "2026-01-02" {
 		t.Fatalf("legacy capture was not mapped with contract claim type: %+v", got[0])

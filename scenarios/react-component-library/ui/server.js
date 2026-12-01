@@ -8,18 +8,18 @@ import { proxyToApi, startScenarioServer } from "@vrooli/api-base/server";
 // no behaviour: the process still refuses to start. What they change is the
 // message — the library reports "Invalid UI_PORT configuration", which names
 // the symptom, and these name the cause and the fix.
-const uiPort = process.env.UI_PORT
+const uiPort = process.env.UI_PORT;
 if (!uiPort) {
   throw new Error(
-    'UI_PORT is not set. The scenario lifecycle supplies it — start this scenario with `vrooli scenario start react-component-library` rather than running server.js directly.',
-  )
+    "UI_PORT is not set. The scenario lifecycle supplies it — start this scenario with `vrooli scenario start react-component-library` rather than running server.js directly.",
+  );
 }
 
-const apiPort = process.env.API_PORT
+const apiPort = process.env.API_PORT;
 if (!apiPort) {
   throw new Error(
-    'API_PORT is not set. The scenario lifecycle supplies it — start this scenario with `vrooli scenario start react-component-library` rather than running server.js directly.',
-  )
+    "API_PORT is not set. The scenario lifecycle supplies it — start this scenario with `vrooli scenario start react-component-library` rather than running server.js directly.",
+  );
 }
 
 const connectRpcPath = /^\/vrooli\.react_component_library\.v1\./;
@@ -49,6 +49,15 @@ export const STATIC_ASSET_EXTENSIONS = new Set([
 export function shouldProxyToApi(path) {
   return connectRpcPath.test(path) || previewPath.test(path);
 }
+
+// The scenario server's built-in Connect-RPC proxy gives up on an upstream
+// that stays silent for 15 seconds, which is right for a preview asset and
+// wrong for an RPC: a component test visits every story in a browser and
+// answers once, at the end. The API allows a response 12 minutes (its server
+// WriteTimeout); each caller keeps its own, shorter deadline
+// (ui/src/api/client.ts), so this only stops the proxy cutting a run short
+// with a 502 that has no envelope.
+export const RPC_UPSTREAM_TIMEOUT_MS = 12 * 60 * 1000;
 
 export function isAssetDetailRoute(routePath) {
   const match = /^\/assets\/([^/]+)$/.exec(routePath);
@@ -80,6 +89,7 @@ export function startReactComponentLibraryServer() {
     apiPort,
     distDir: "./dist",
     serviceName: "react-component-library",
+    proxyTimeoutMs: RPC_UPSTREAM_TIMEOUT_MS,
     // Design compositions run in opaque-origin sandbox frames that import the
     // versioned React runtime; those modules are public, uncredentialed code.
     publicPaths: ["/preview/runtime/"],

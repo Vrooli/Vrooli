@@ -5,6 +5,7 @@
   "deprecatedVersions": [
     "1.0.0"
   ],
+  "description": "The canonical background and elevation primitive for panels, menus, overlays, and grouped content, pairing surface colour, border, and shadow as one elevation token.",
   "designStyles": [
     {
       "affinity": "native",
@@ -12,8 +13,12 @@
       "styleId": "vrooli-default"
     }
   ],
+  "displayName": "Surface",
   "draft": "",
-  "evictedVersions": [],
-  "latest": "1.0.2",
-  "libraryId": "react-component-library:Surface"
+  "evictedVersions": [
+    "1.0.0"
+  ],
+  "latest": "1.0.3",
+  "libraryId": "react-component-library:Surface",
+  "tags": []
 }

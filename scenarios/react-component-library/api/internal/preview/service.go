@@ -62,7 +62,7 @@ type Bundle struct {
 // Bundler is the seam over esbuild. Production wires Esbuilder; tests
 // inject a fake that returns deterministic strings.
 type Bundler interface {
-	BuildBundle(ctx context.Context, tsx string, sourcePath string) (js string, warnings []string, err error)
+	BuildBundle(ctx context.Context, tsx string, sourcePath string, options ...BundleOption) (js string, warnings []string, err error)
 }
 
 // Service is the application surface. GetBundle resolves the
@@ -452,7 +452,7 @@ func (s *service) GetBundleVersion(ctx context.Context, id, version string) (Bun
 		stampVersion = asset.LatestVersion
 	}
 	stampedSource := stampPreviewSource(content.Body, content.SourcePath, asset.LibraryID, stampVersion, asset.CatalogID)
-	js, warnings, err := s.bundler.BuildBundle(ctx, stampedSource, content.SourcePath)
+	js, warnings, err := s.bundler.BuildBundle(ctx, stampedSource, content.SourcePath, MarkSubject())
 	if err != nil {
 		return Bundle{}, err
 	}
@@ -469,7 +469,7 @@ func (s *service) GetBundleVersion(ctx context.Context, id, version string) (Bun
 				return Bundle{}, err
 			}
 			var storyWarnings []string
-			harnessJS, storyWarnings, storyErr = s.bundler.BuildBundle(ctx, storyContent.Body, storyContent.SourcePath)
+			harnessJS, storyWarnings, storyErr = s.bundler.BuildBundle(ctx, storyContent.Body, storyContent.SourcePath, MarkSubject())
 			warnings = append(warnings, storyWarnings...)
 			if storyErr != nil {
 				return Bundle{}, storyErr

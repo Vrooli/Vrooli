@@ -13,8 +13,8 @@ import { afterEach, describe, it } from "vitest";
 
 import { expectNoA11yViolations } from "@vrooli/api-base/testing";
 import { Badge } from "./Badge";
-import { Button } from "./Button";
-import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "./Card";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
 import { CodeBlock } from "./CodeBlock";
 import { EmptyState } from "./EmptyState";
 import { Icon } from "./Icon";
@@ -52,7 +52,7 @@ describe("ui primitives — axe", () => {
           <CardTitle>Title</CardTitle>
           <CardDescription>Desc</CardDescription>
         </CardHeader>
-        <CardBody>body</CardBody>
+        <CardContent>body</CardContent>
       </Card>,
     );
     await expectNoA11yViolations(container);

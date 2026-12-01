@@ -1,7 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { ComponentSchema } from "@vrooli/proto-types/react-component-library/v1/components/components_pb";
-import { act, cleanup } from "@testing-library/react";
-import { renderWithProviders } from "../../test-utils";
+import { act, cleanup, screen, within } from "@testing-library/react";
+import { renderWithProviders, staticEnvironment } from "../../test-utils";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -62,7 +62,7 @@ function stage(overrides: { story?: WorkbenchStory; device?: "desktop" | "phone"
       slotChoice={null}
       onSlotChoice={vi.fn()}
       onReport={vi.fn()}
-      states={{ total: 3, covered: 3, status: "covered" }}
+      environment={staticEnvironment()}
     />
   );
 }
@@ -108,14 +108,12 @@ describe("InContextStage accessibility", () => {
   it("exposes the state of the device switch and instrument toggles", async () => {
     await settledRender(stage());
 
-    const desktop = document.querySelector<HTMLButtonElement>(
-      ".wb-seg button[aria-pressed='true']",
-    );
-    expect(desktop?.textContent).toBe("Desktop");
-    const pressed = Array.from(document.querySelectorAll(".wb-seg button[aria-pressed]")).map(
-      (button) => button.getAttribute("aria-pressed"),
-    );
-    expect(pressed).toEqual(["true", "false", "false"]);
+    const pressedIn = (group: string) =>
+      within(screen.getByRole("group", { name: group }))
+        .getAllByRole("button")
+        .map((button) => `${button.textContent}:${button.getAttribute("aria-pressed")}`);
+    expect(pressedIn("Frame")).toEqual(["Desktop:true", "Tablet:false", "Phone:false"]);
+    expect(pressedIn("Theme")).toEqual(["Auto:true", "Light:false", "Dark:false"]);
 
     const guides = Array.from(document.querySelectorAll<HTMLButtonElement>(".ic-tool")).find(
       (button) => button.textContent.includes("Guides"),

@@ -65,3 +65,27 @@ export function fixtureTheme(surface: FixtureSurface): FixtureTheme {
     ? { id: "workbench-light", tokens: LIGHT_TOKENS, resolved: "light" }
     : { id: "workbench-dark", tokens: DARK_TOKENS, resolved: "dark" };
 }
+
+/**
+ * The neutral half of a page palette for a surface, read from the same token
+ * tables the harness receives, so the In Context page and the specimen painted
+ * inside it always agree about what "light" and "dark" mean.
+ */
+export function surfacePalette(surface: FixtureSurface): {
+  bg: string;
+  surface: string;
+  surfaceAlt: string;
+  ink: string;
+  muted: string;
+  line: string;
+} {
+  const tokens = fixtureTheme(surface).tokens;
+  return {
+    bg: tokens["--color-background"] ?? "",
+    surface: tokens["--color-surface"] ?? "",
+    surfaceAlt: tokens["--color-surface-alt"] ?? "",
+    ink: tokens["--color-foreground"] ?? "",
+    muted: tokens["--color-muted-foreground"] ?? "",
+    line: tokens["--color-border"] ?? "",
+  };
+}

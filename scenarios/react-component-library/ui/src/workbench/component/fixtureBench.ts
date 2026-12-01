@@ -4,9 +4,9 @@ import type { CatalogAsset, WorkbenchStory } from "../data";
  * The specimen bench groups stories by the question each one answers.
  *
  * The story contract already names the question (`anatomy`, `axis`, `boundary`).
- * The bench preserves that order and only collapses frames that render the same
- * composition with the same arguments. Collapsed frames stay available under a
- * disclosure so a weaker expectation is never silently deleted.
+ * The bench preserves that order and only collapses frames the read model marks
+ * as duplicates of another. Collapsed frames stay available under a disclosure
+ * so a weaker expectation is never silently deleted.
  */
 
 export interface FixtureGroup {
@@ -26,87 +26,32 @@ export interface FixtureBenchModel {
   visibleCount: number;
 }
 
-function stableValue(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(stableValue);
-  if (!value || typeof value !== "object") return value;
-  const record = value as Record<string, unknown>;
-  return Object.fromEntries(
-    Object.keys(record)
-      .sort()
-      .map((key) => [key, stableValue(record[key])]),
-  );
-}
-
-function stableJSON(value: unknown): string {
-  return JSON.stringify(stableValue(value));
-}
-
 /**
- * Two frames render the same thing when they mount the same specimen export
- * with the same args and environment. A frame without a specimen renders the
- * asset directly, so equal args also mean equal rendering. A specimen and a
- * direct frame are never treated as the same thing.
+ * The Go story read model decides which frames render the same thing and names
+ * the survivor in `duplicateOf` (anatomy, then axis, then boundary, then first
+ * declared). The bench only follows it: a frame whose survivor is on the bench
+ * is listed behind the redundancy disclosure, and a frame with no `duplicateOf`
+ * (or one pointing at a story that is not here, as on a row that predates the
+ * field) is its own survivor. Nothing is recomputed on the client, so the two
+ * sides cannot disagree about what a duplicate is.
  */
-export function storyVisualKey(story: WorkbenchStory): string {
-  const args = stableJSON(story.args);
-  const environment = stableJSON(story.environment ?? {});
-  if (story.composition || story.specimen) {
-    const composition = story.composition
-      ? stableJSON(story.composition)
-      : `specimen:${story.specimen?.module}#${story.specimen?.export}`;
-    return `composition:${composition}:${args}:${environment}`;
-  }
-  return `direct:${args}:${environment}`;
-}
-
-function keeperRank(story: WorkbenchStory): number {
-  const pinned = story.mode === "pinned" ? 1 : 0;
-  const role = story.role === "anatomy" ? 0 : story.role === "axis" ? 1 : story.role === "boundary" ? 2 : 3;
-  return pinned * 10 + role;
-}
-
 function collapseDuplicates(stories: WorkbenchStory[]): {
   kept: WorkbenchStory[];
   hidden: WorkbenchStory[];
 } {
-  const buckets = new Map<string, WorkbenchStory[]>();
-  for (const story of stories) {
-    const key = storyVisualKey(story);
-    const bucket = buckets.get(key);
-    if (bucket) bucket.push(story);
-    else buckets.set(key, [story]);
-  }
-
+  const ids = new Set(stories.map((story) => story.id));
   const kept: WorkbenchStory[] = [];
   const hidden: WorkbenchStory[] = [];
-  const keptIds = new Set<string>();
   for (const story of stories) {
-    const bucket = buckets.get(storyVisualKey(story)) ?? [];
-    const ordered = [...bucket].sort(
-      (left, right) =>
-        keeperRank(left) - keeperRank(right) ||
-        stories.indexOf(left) - stories.indexOf(right) ||
-        left.id.localeCompare(right.id),
-    );
-    const keeper = ordered[0] ?? story;
-    if (keeper.id === story.id) {
-      if (!keptIds.has(story.id)) {
-        kept.push(story);
-        keptIds.add(story.id);
-      }
-    } else if (!hidden.some((entry) => entry.id === story.id)) {
-      hidden.push(story);
-    }
+    const survivor = story.duplicateOf;
+    if (survivor && survivor !== story.id && ids.has(survivor)) hidden.push(story);
+    else kept.push(story);
   }
   return { kept, hidden };
 }
 
 function axisLabel(axis: string): string {
-  const words = axis
-    .split(".")
-    .pop()
-    ?.replace(/[-_]+/g, " ")
-    .trim();
+  const words = axis.split(".").pop()?.replace(/[-_]+/g, " ").trim();
   if (!words) return "Axis";
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
@@ -135,12 +80,7 @@ function valueAliases(value: string): string[] {
 
 function storyText(story: WorkbenchStory): string {
   return normalizeWords(
-    [
-      story.id,
-      story.name,
-      story.description ?? "",
-      story.specimen?.export ?? "",
-    ].join(" "),
+    [story.id, story.name, story.description ?? "", story.specimen?.export ?? ""].join(" "),
   );
 }
 
@@ -240,7 +180,10 @@ export function buildFixtureBench(stories: WorkbenchStory[]): FixtureBenchModel 
     } else {
       const group: FixtureGroup = {
         id: `role:${role}`,
-        label: role === "story" ? "Other frames" : `${role.charAt(0).toUpperCase()}${role.slice(1)} frames`,
+        label:
+          role === "story"
+            ? "Other frames"
+            : `${role.charAt(0).toUpperCase()}${role.slice(1)} frames`,
         role,
         stories: [story],
       };
@@ -284,7 +227,9 @@ export function fixtureViewportWidth(story: WorkbenchStory, asset: CatalogAsset)
   const kind = `${asset.assetKind} ${asset.slot} ${asset.catalogId}`.toLowerCase();
   if (kind.includes("page") || kind.includes("navigation")) return 1180;
   const label = `${asset.displayName} ${asset.slot} ${asset.catalogId}`.toLowerCase();
-  if (/(icon|button|chip|badge|avatar|switch|checkbox|radio|toggle|input|select|slider)/.test(label)) {
+  if (
+    /(icon|button|chip|badge|avatar|switch|checkbox|radio|toggle|input|select|slider)/.test(label)
+  ) {
     return 200;
   }
   return 360;

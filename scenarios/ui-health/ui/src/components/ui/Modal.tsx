@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import * as React from "react";
 
 import { cn } from "../../lib/utils";
-import { Button } from "./Button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 
 export interface ModalProps {
   open: boolean;
@@ -152,7 +152,7 @@ export function ConfirmDialog({
           <Button variant="ghost" onClick={onCancel} disabled={loading}>
             {cancelLabel}
           </Button>
-          <Button variant={destructive ? "danger" : "primary"} onClick={onConfirm} loading={loading}>
+          <Button variant={destructive ? "danger" : "primary"} onClick={onConfirm} pending={loading} pendingLabel={confirmLabel}>
             {confirmLabel}
           </Button>
         </>

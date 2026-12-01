@@ -333,7 +333,7 @@ ORDER BY v.version`, []any{componentID}, true, func(row sqliterows.Scanner) (mir
 		if err != nil {
 			return nil, fmt.Errorf("encode evicted story environment %s@%s: %w", libraryID, item.version, err)
 		}
-		storyDefinitions, err := json.Marshal(contract.Stories)
+		storyDefinitions, err := StoryReadModelJSON(contract)
 		if err != nil {
 			return nil, fmt.Errorf("encode evicted story definitions %s@%s: %w", libraryID, item.version, err)
 		}

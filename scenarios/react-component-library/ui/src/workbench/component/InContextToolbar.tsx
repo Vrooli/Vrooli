@@ -1,9 +1,11 @@
-import { Contrast, Eye, Ruler, ScanLine, Target } from "lucide-react";
+import { Ruler, ScanLine } from "lucide-react";
 
 import { useTranslation } from "../../i18n";
 import type { Template } from "../templates/spec";
 import { Chip, Segmented, Select } from "../primitives";
 import type { FixtureStatus } from "./FixtureFrame";
+import { PreviewEnvironmentControls } from "./PreviewEnvironmentControls";
+import type { PreviewEnvironmentState } from "./previewEnvironment";
 import type { Device, InstrumentId, Instruments } from "./InContextStage";
 import { VIEWPORTS, type ViewportPreset } from "./viewports";
 
@@ -19,6 +21,7 @@ export function InContextToolbar({
   onTemplateChange,
   status,
   onReload,
+  environment,
 }: {
   device: Device;
   onDeviceChange: (device: Device) => void;
@@ -31,6 +34,7 @@ export function InContextToolbar({
   onTemplateChange: (id: string) => void;
   status: FixtureStatus;
   onReload: () => void;
+  environment: PreviewEnvironmentState;
 }) {
   const { t } = useTranslation();
   return (
@@ -82,28 +86,17 @@ export function InContextToolbar({
           label={t("workbench.component.instrumentOverflow", { defaultValue: "Overflow" })}
           onClick={onInstrumentToggle}
         />
-        <ToolButton
-          id="targets"
-          active={instruments.targets}
-          icon={<Target aria-hidden size={12} />}
-          label={t("workbench.component.instrumentTargets", { defaultValue: "Targets" })}
-          onClick={onInstrumentToggle}
-        />
-        <ToolButton
-          id="contrast"
-          active={instruments.contrast}
-          icon={<Contrast aria-hidden size={12} />}
-          label={t("workbench.component.instrumentContrast", { defaultValue: "Contrast" })}
-          onClick={onInstrumentToggle}
-        />
-        <ToolButton
-          id="blur"
-          active={instruments.blur}
-          icon={<Eye aria-hidden size={12} />}
-          label={t("workbench.component.instrumentBlur", { defaultValue: "Blur" })}
-          onClick={onInstrumentToggle}
-        />
       </div>
+      <PreviewEnvironmentControls
+        environment={environment}
+        autoTheme={t("workbench.environment.autoContext", {
+          defaultValue: "Auto keeps the page template's own palette.",
+        })}
+        textSizeScope={t("workbench.environment.textSizeComponentOnly", {
+          defaultValue:
+            "Scales the component only. The page template sets its type in fixed sizes.",
+        })}
+      />
       <div className="ic-bar-spacer" />
       <Select
         aria-label={t("workbench.component.template", { defaultValue: "Page template" })}

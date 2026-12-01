@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { CommandResult } from "@vrooli/proto-types/unit-health/v1/validation/validation_pb";
 
-import { Button } from "../../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { selectors } from "../../../consts/selectors";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";

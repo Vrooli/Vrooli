@@ -52,45 +52,47 @@ func TestMigrationDependencyRankUsesSourceLayer(t *testing.T) {
 // componentsService is a hand-written ComponentsServiceHandler used as a fake
 // API behind the Connect mux. Mirrors the notes-domain test stub shape.
 type componentsService struct {
-	retireReq      *componentsv1.RetireComponentRequest
-	retireResp     *componentsv1.RetireComponentResponse
-	mu             sync.Mutex
-	listResp       *componentsv1.ListComponentsResponse
-	getResp        *componentsv1.GetComponentResponse
-	indexResp      *componentsv1.IndexComponentsResponse
-	contentGetResp *componentsv1.GetComponentContentResponse
-	contentSetResp *componentsv1.UpdateComponentContentResponse
-	initResp       *componentsv1.InitializeComponentResponse
-	ingestResp     *componentsv1.IngestComponentResponse
-	versionResp    *componentsv1.CreateComponentVersionResponse
-	beginResp      *componentsv1.BeginComponentVersionResponse
-	checkResp      *componentsv1.CheckComponentVersionResponse
-	checkErr       error
-	checkReqs      []*componentsv1.CheckComponentVersionRequest
-	publishResp    *componentsv1.PublishComponentVersionResponse
-	manifestResp   *componentsv1.UpdateComponentManifestResponse
-	storiesResp    *componentsv1.ListComponentStoriesResponse
-	styleFitResp   *componentsv1.ValidateStyleFitResponse
-	listErr        error
-	getErr         error
-	indexErr       error
-	contentGetErr  error
-	contentSetErr  error
-	initErr        error
-	ingestErr      error
-	versionErr     error
-	manifestErr    error
-	storiesErr     error
-	styleFitErr    error
-	listReqs       []*componentsv1.ListComponentsRequest
-	getReqs        []string
-	contentSetReqs []*componentsv1.UpdateComponentContentRequest
-	initReqs       []*componentsv1.InitializeComponentRequest
-	ingestReqs     []*componentsv1.IngestComponentRequest
-	versionReqs    []*componentsv1.CreateComponentVersionRequest
-	manifestReqs   []*componentsv1.UpdateComponentManifestRequest
-	storiesReqs    []*componentsv1.ListComponentStoriesRequest
-	styleFitReqs   []*componentsv1.ValidateStyleFitRequest
+	retireReq         *componentsv1.RetireComponentRequest
+	retireResp        *componentsv1.RetireComponentResponse
+	mu                sync.Mutex
+	listResp          *componentsv1.ListComponentsResponse
+	getResp           *componentsv1.GetComponentResponse
+	indexResp         *componentsv1.IndexComponentsResponse
+	contentGetResp    *componentsv1.GetComponentContentResponse
+	contentSetResp    *componentsv1.UpdateComponentContentResponse
+	contentDeleteResp *componentsv1.DeleteComponentContentResponse
+	initResp          *componentsv1.InitializeComponentResponse
+	ingestResp        *componentsv1.IngestComponentResponse
+	versionResp       *componentsv1.CreateComponentVersionResponse
+	beginResp         *componentsv1.BeginComponentVersionResponse
+	checkResp         *componentsv1.CheckComponentVersionResponse
+	checkErr          error
+	checkReqs         []*componentsv1.CheckComponentVersionRequest
+	publishResp       *componentsv1.PublishComponentVersionResponse
+	manifestResp      *componentsv1.UpdateComponentManifestResponse
+	storiesResp       *componentsv1.ListComponentStoriesResponse
+	styleFitResp      *componentsv1.ValidateStyleFitResponse
+	listErr           error
+	getErr            error
+	indexErr          error
+	contentGetErr     error
+	contentSetErr     error
+	initErr           error
+	ingestErr         error
+	versionErr        error
+	manifestErr       error
+	storiesErr        error
+	styleFitErr       error
+	listReqs          []*componentsv1.ListComponentsRequest
+	getReqs           []string
+	contentSetReqs    []*componentsv1.UpdateComponentContentRequest
+	contentDeleteReqs []*componentsv1.DeleteComponentContentRequest
+	initReqs          []*componentsv1.InitializeComponentRequest
+	ingestReqs        []*componentsv1.IngestComponentRequest
+	versionReqs       []*componentsv1.CreateComponentVersionRequest
+	manifestReqs      []*componentsv1.UpdateComponentManifestRequest
+	storiesReqs       []*componentsv1.ListComponentStoriesRequest
+	styleFitReqs      []*componentsv1.ValidateStyleFitRequest
 }
 
 func (s *componentsService) IngestComponent(_ context.Context, req *connect.Request[componentsv1.IngestComponentRequest]) (*connect.Response[componentsv1.IngestComponentResponse], error) {
@@ -154,6 +156,14 @@ func (s *componentsService) GetComponentContent(_ context.Context, _ *connect.Re
 		s.contentGetResp = &componentsv1.GetComponentContentResponse{}
 	}
 	return connect.NewResponse(s.contentGetResp), nil
+}
+
+func (s *componentsService) DeleteComponentContent(_ context.Context, req *connect.Request[componentsv1.DeleteComponentContentRequest]) (*connect.Response[componentsv1.DeleteComponentContentResponse], error) {
+	s.contentDeleteReqs = append(s.contentDeleteReqs, req.Msg)
+	if s.contentDeleteResp == nil {
+		s.contentDeleteResp = &componentsv1.DeleteComponentContentResponse{}
+	}
+	return connect.NewResponse(s.contentDeleteResp), nil
 }
 
 func (s *componentsService) UpdateComponentContent(_ context.Context, req *connect.Request[componentsv1.UpdateComponentContentRequest]) (*connect.Response[componentsv1.UpdateComponentContentResponse], error) {
@@ -327,22 +337,43 @@ func sampleComponent() *componentsv1.Component {
 	}
 }
 
-func TestComponentsIndex_HumanReport(t *testing.T) {
-	svc := &componentsService{indexResp: &componentsv1.IndexComponentsResponse{
-		Scanned: 3, Indexed: 2, Skipped: 1, Deleted: 0,
-		LibraryIds: []string{"lib:Button", "lib:Card"},
-	}}
+func indexReport(t *testing.T, resp *componentsv1.IndexComponentsResponse, flags map[string]string) string {
+	t.Helper()
+	svc := &componentsService{indexResp: resp}
 	core := clitest.NewTestApp(t, connectAPI(t, svc))
 	h := newHandlers(core)
-	ctx, out := cliapptest.NewCapturedRunContext(core, cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "no-reconcile"}}}, cliapptest.TestRunContextOptions{})
-
+	ctx, out := cliapptest.NewCapturedRunContext(core, cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "no-reconcile"}, {Name: "verbose"}}}, cliapptest.TestRunContextOptions{Flags: flags})
 	require.NoError(t, h.index(ctx))
-	body := out.String()
+	return out.String()
+}
+
+func TestComponentsIndex_DefaultReportIsCountsAndProblems(t *testing.T) {
+	body := indexReport(t, &componentsv1.IndexComponentsResponse{
+		Scanned: 3, Indexed: 2, Skipped: 1, Deleted: 0,
+		LibraryIds: []string{"lib:Button", "lib:Card"},
+		Warnings:   []string{"lib:Card story uses a legacy field"},
+		Errors:     []string{"lib:Broken component.json is invalid"},
+	}, nil)
 	require.Contains(t, body, "Scanned 3 file(s); indexed 2, skipped 1, deleted 0.")
-	require.Contains(t, body, "lib:Button")
-	require.Contains(t, body, "lib:Card")
+	require.Contains(t, body, "1 error(s) reported.")
+	require.Contains(t, body, "1 warning(s) reported")
+	require.Contains(t, body, "lib:Broken component.json is invalid", "problems are always listed")
+	require.NotContains(t, body, "lib:Button", "per-asset detail belongs to --verbose")
+	require.NotContains(t, body, "legacy field")
+	require.Contains(t, body, "components index --verbose")
 	require.Contains(t, body, "components get <libraryId>")
 	require.NotContains(t, body, "get-by-library-id")
+}
+
+func TestComponentsIndex_VerboseListsEveryLibraryIDAndWarning(t *testing.T) {
+	body := indexReport(t, &componentsv1.IndexComponentsResponse{
+		Scanned: 2, Indexed: 2,
+		LibraryIds: []string{"lib:Button", "lib:Card"},
+		Warnings:   []string{"lib:Card story uses a legacy field"},
+	}, map[string]string{"verbose": "true"})
+	require.Contains(t, body, "lib:Button")
+	require.Contains(t, body, "lib:Card")
+	require.Contains(t, body, "legacy field")
 }
 
 func TestComponentsIngest_ForwardsOriginAndRendersFindings(t *testing.T) {
@@ -622,6 +653,35 @@ func TestComponentsContentSet_FromFile(t *testing.T) {
 	require.Equal(t, "// rewritten\n", svc.contentSetReqs[0].Content)
 	require.Equal(t, "stale", svc.contentSetReqs[0].ExpectedSha256)
 	require.Contains(t, out.String(), "sha256=deadbeef")
+}
+
+func TestComponentsContentDelete_ForwardsPathAndGuard(t *testing.T) {
+	svc := &componentsService{contentDeleteResp: &componentsv1.DeleteComponentContentResponse{Sha256: "cafe", SourcePath: "components/Panel/versions/1.0.1-draft.1/selectors.json"}}
+	core := clitest.NewTestApp(t, connectAPI(t, svc))
+	h := newHandlers(core)
+	schema := cliapp.ArgSchema{
+		Positionals: []cliapp.Positional{{Name: "id", Required: true}},
+		Flags:       []cliapp.Flag{{Name: "path"}, {Name: "expected-sha256"}},
+	}
+
+	ctx, out := cliapptest.NewCapturedRunContext(core, schema, cliapptest.TestRunContextOptions{
+		Positionals: map[string]string{"id": "abc"},
+		Flags:       map[string]string{"path": "selectors.json", "expected-sha256": "cafe"},
+	})
+	msg, err := h.contentDeleteCall(ctx)
+	require.NoError(t, err)
+	require.NoError(t, cliapp.RenderProtoMutation(ctx, msg, h.contentDeleteReport(ctx, msg)))
+	require.Len(t, svc.contentDeleteReqs, 1)
+	require.Equal(t, "abc", svc.contentDeleteReqs[0].Id)
+	require.Equal(t, "selectors.json", svc.contentDeleteReqs[0].Path)
+	require.Equal(t, "cafe", svc.contentDeleteReqs[0].ExpectedSha256)
+	require.Contains(t, out.String(), "Deleted components/Panel/versions/1.0.1-draft.1/selectors.json")
+
+	// Deleting needs a named file: no request is sent without --path.
+	noPath, _ := cliapptest.NewCapturedRunContext(core, schema, cliapptest.TestRunContextOptions{Positionals: map[string]string{"id": "abc"}})
+	_, err = h.contentDeleteCall(noPath)
+	require.ErrorContains(t, err, "--path is required")
+	require.Len(t, svc.contentDeleteReqs, 1)
 }
 
 func TestComponentsInit_ForwardsAuthoringFields(t *testing.T) {

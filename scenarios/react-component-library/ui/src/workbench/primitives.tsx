@@ -228,7 +228,8 @@ export function Skeleton({
   return (
     <RclSkeleton
       className="wb-skeleton"
-      style={{ display: "block", height, width }}
+      // A fixed width is a preference, never wider than the room there is.
+      style={{ display: "block", height, width, maxWidth: "100%" }}
       role="presentation"
       aria-hidden="true"
     />

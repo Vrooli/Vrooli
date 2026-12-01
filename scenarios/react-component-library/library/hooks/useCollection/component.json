@@ -15,8 +15,10 @@
   ],
   "displayName": "useCollection",
   "draft": "",
-  "evictedVersions": [],
-  "latest": "1.1.2",
+  "evictedVersions": [
+    "1.1.1"
+  ],
+  "latest": "1.2.0",
   "libraryId": "react-component-library:useCollection",
   "tags": []
 }

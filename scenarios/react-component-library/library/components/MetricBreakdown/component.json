@@ -9,7 +9,8 @@
   "draft": "",
   "evictedVersions": [
     "1.0.4",
-    "1.0.5"
+    "1.0.5",
+    "1.0.0"
   ],
   "latest": "1.0.6",
   "libraryId": "react-component-library:MetricBreakdown"

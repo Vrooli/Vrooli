@@ -5,6 +5,8 @@ import { ArrowLeft, Copy, Monitor, Smartphone, Tablet } from "lucide-react";
 
 import { useTranslation } from "../../i18n";
 import { assetVersion, useComponentBundle } from "../data";
+import { useTranslate } from "../translate";
+import { evidenceStatusCopy, evidenceStatusTone, evidenceStatusFor } from "../experienceSummary";
 import { DeviceFrame } from "../component/DeviceFrame";
 import { FixtureFrame } from "../component/FixtureFrame";
 import { presetFor, type DeviceKind } from "../component/viewports";
@@ -14,9 +16,11 @@ type Device = DeviceKind;
 
 export function PreviewPage() {
   const { t } = useTranslation();
+  const tr = useTranslate();
   const { id = "" } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const bundle = useComponentBundle(id);
+  const contractStatus = evidenceStatusFor(bundle.data?.experience);
   const [device, setDevice] = useState<Device>(() => {
     const requested = searchParams.get("device");
     if (requested === "desktop" || requested === "tablet" || requested === "phone")
@@ -142,8 +146,8 @@ export function PreviewPage() {
                 },
               ]}
             />
-            <Chip tone={bundle.data?.experience?.evidenceStatus === "fresh" ? "green" : "amber"}>
-              {bundle.data?.experience?.evidenceStatus ?? "unmeasured"}
+            <Chip tone={evidenceStatusTone(contractStatus)}>
+              {evidenceStatusCopy(contractStatus, tr)}
             </Chip>
             <button type="button" className="wb-btn ghost sm" onClick={() => void share()}>
               <Copy aria-hidden size={13} />

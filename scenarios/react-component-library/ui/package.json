@@ -96,9 +96,9 @@
     "tokens:check": "node scripts/design-token-generate.mjs --check",
     "pins:check": "node scripts/library-pins-check.mjs",
     "experience:check": "node scripts/experience-routes-check.mjs",
-    "usage-contracts:check": "node scripts/check-usage-contracts.mjs",
+    "usage-contracts:check": "node scripts/check-usage-contracts.mjs && node scripts/generate-usage-contract-types.mjs --check",
     "usage-contracts:catalog-check": "node scripts/check-catalog-usage-contracts.mjs",
-    "usage-contracts:types": "node scripts/generate-usage-contract-types.mjs --check",
+    "usage-contracts:types": "node scripts/generate-usage-contract-types.mjs",
     "usage-contracts:fleet": "node scripts/check-usage-contracts.mjs --all-react-uis --ratchet-file scenarios/react-component-library/ui/usage-contract-ratchet.json",
     "strings:catalog": "node scripts/sync-catalog.mjs",
     "strings:catalog:check": "node scripts/sync-catalog.mjs --check"

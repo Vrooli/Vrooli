@@ -1,0 +1,252 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "selectedId": "ready",
+        "stories": [
+          {
+            "id": "ready",
+            "label": "Ready"
+          },
+          {
+            "id": "loading",
+            "label": "Loading"
+          },
+          {
+            "id": "empty",
+            "label": "Empty"
+          },
+          {
+            "id": "error",
+            "label": "Error"
+          }
+        ]
+      },
+      "description": "The palette is a named navigation with the selected story marked current.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Preview stories",
+          "role": "navigation"
+        },
+        {
+          "kind": "count",
+          "selector": "button",
+          "value": "4"
+        },
+        {
+          "attribute": "aria-current",
+          "kind": "attribute",
+          "selector": "button[aria-current='true']",
+          "value": "true"
+        },
+        {
+          "kind": "text",
+          "value": "Ready"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Four stories, one selected",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "selectedId": "ready",
+        "stories": [
+          {
+            "id": "ready",
+            "label": "Ready"
+          }
+        ]
+      },
+      "description": "A single story is still a selectable button.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Preview stories",
+          "role": "navigation"
+        },
+        {
+          "kind": "count",
+          "selector": "button",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "One story",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "selectedId": "ready",
+        "stories": [
+          {
+            "id": "ready",
+            "label": "Ready"
+          },
+          {
+            "id": "loading",
+            "label": "Loading"
+          },
+          {
+            "id": "empty",
+            "label": "Empty"
+          },
+          {
+            "id": "error",
+            "label": "Error"
+          },
+          {
+            "id": "disabled",
+            "label": "Disabled"
+          },
+          {
+            "id": "overflow",
+            "label": "Overflow with a long label"
+          },
+          {
+            "id": "narrow",
+            "label": "Narrow viewport"
+          },
+          {
+            "id": "dark",
+            "label": "Dark theme"
+          }
+        ]
+      },
+      "description": "More stories than fit scroll horizontally inside the palette.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "button",
+          "value": "8"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='preview.story-palette']"
+        }
+      ],
+      "id": "many",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Many stories scroll",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "stories": []
+      },
+      "description": "With nothing to choose the palette is an empty navigation.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Preview stories",
+          "role": "navigation"
+        },
+        {
+          "kind": "count",
+          "selector": "button",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No stories",
+      "reason": "With no stories the palette is an empty scroll row with no painted box of its own.",
+      "rendersNothing": true,
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "selectedId": "ready",
+        "stories": [
+          {
+            "id": "ready",
+            "label": "Ready"
+          },
+          {
+            "id": "loading",
+            "label": "Loading"
+          },
+          {
+            "id": "empty",
+            "label": "Empty"
+          },
+          {
+            "id": "error",
+            "label": "Error"
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Selecting",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Choosing a story moves the current mark to it.",
+      "expect": [
+        {
+          "attribute": "aria-current",
+          "kind": "attribute",
+          "selector": "button[aria-current='true']",
+          "value": "true"
+        },
+        {
+          "kind": "count",
+          "selector": "button[aria-current='true']",
+          "value": "1"
+        }
+      ],
+      "id": "select",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Error",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Selecting moves the current mark",
+      "role": "boundary"
+    }
+  ],
+  "title": "StoryPalette"
+}

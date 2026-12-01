@@ -637,7 +637,11 @@ func (h *sharedHandler) validateAsset(ctx context.Context, asset components.Comp
 			return result
 		}
 	}
-	coverageGaps := h.storyCoverageGaps(ctx, asset.ID, version)
+	coverageGaps, coverageErr := h.storyCoverageGaps(ctx, asset, version)
+	if coverageErr != nil {
+		result.failed = true
+		result.detail = "story coverage: " + coverageErr.Error()
+	}
 	if len(coverageGaps) > 0 {
 		result.failed = true
 		result.detail = fmt.Sprintf("story coverage gaps: %v", coverageGaps)
@@ -683,16 +687,16 @@ func shouldSkipGeneratedFixture(selectedVersions, skippedSelectedVersions int, c
 		len(versionListingFailures) == 0
 }
 
-func (h *sharedHandler) storyCoverageGaps(ctx context.Context, componentID, version string) []components.StoryCoverageGap {
-	rows, err := h.assets.ListStories(ctx, components.StoryQuery{ComponentID: componentID, Version: version, Limit: 1})
+func (h *sharedHandler) storyCoverageGaps(ctx context.Context, asset components.Component, version string) ([]components.StoryCoverageGap, error) {
+	rows, err := h.assets.ListStories(ctx, components.StoryQuery{ComponentID: asset.ID, Version: version, Limit: 1})
 	if err != nil || len(rows) != 1 {
-		return nil
+		return nil, nil
 	}
 	var contract components.StoryContract
 	if err := json.Unmarshal([]byte(rows[0].ContractJSON), &contract); err != nil {
-		return nil
+		return nil, nil
 	}
-	return components.StoryCoverageGaps(&contract)
+	return components.EnumCoverageGaps(ctx, h.sourceRoot, asset, version, &contract)
 }
 
 // componentTestsAssessment is the provider contract consumed by Test Genie.

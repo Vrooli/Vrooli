@@ -1,0 +1,243 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": [
+      {
+        "kind": "enum",
+        "label": "Ink",
+        "options": [
+          "solid",
+          "dimmed",
+          "hollow",
+          "dotted",
+          "unavailable"
+        ],
+        "path": "ink"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Chip text",
+        "path": "children"
+      }
+    ]
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "ink": "solid"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Ink",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-ink",
+          "kind": "attribute",
+          "selector": "[data-rcl-ink-mark]",
+          "value": "solid"
+        },
+        {
+          "kind": "text",
+          "value": "measured"
+        }
+      ],
+      "id": "default",
+      "name": "Measured chip",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "ink": "dimmed"
+      },
+      "axis": "ink",
+      "composition": {
+        "specimen": {
+          "export": "Ink",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "ink": [
+          "dimmed"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-ink",
+          "kind": "attribute",
+          "selector": "[data-rcl-ink-mark]",
+          "value": "dimmed"
+        },
+        {
+          "kind": "text",
+          "value": "cached"
+        }
+      ],
+      "id": "ink-dimmed",
+      "name": "Dimmed ink",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "ink": "hollow"
+      },
+      "axis": "ink",
+      "composition": {
+        "specimen": {
+          "export": "Ink",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "ink": [
+          "hollow"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-ink",
+          "kind": "attribute",
+          "selector": "[data-rcl-ink-mark]",
+          "value": "hollow"
+        },
+        {
+          "kind": "text",
+          "value": "illustrative · in reach"
+        }
+      ],
+      "id": "ink-hollow",
+      "name": "Hollow ink",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "ink": "dotted"
+      },
+      "axis": "ink",
+      "composition": {
+        "specimen": {
+          "export": "Ink",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "ink": [
+          "dotted"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-ink",
+          "kind": "attribute",
+          "selector": "[data-rcl-ink-mark]",
+          "value": "dotted"
+        },
+        {
+          "kind": "text",
+          "value": "illustrative · missing"
+        }
+      ],
+      "id": "ink-dotted",
+      "name": "Dotted ink",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "ink": "unavailable"
+      },
+      "axis": "ink",
+      "composition": {
+        "specimen": {
+          "export": "Ink",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "ink": [
+          "unavailable"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-ink",
+          "kind": "attribute",
+          "selector": "[data-rcl-ink-mark]",
+          "value": "unavailable"
+        },
+        {
+          "kind": "text",
+          "value": "not answering"
+        }
+      ],
+      "id": "ink-unavailable",
+      "name": "Unavailable ink",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "in reach",
+        "ink": "hollow"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Ink",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "in reach"
+        },
+        {
+          "attribute": "data-ink",
+          "kind": "attribute",
+          "selector": "[data-rcl-ink-mark]",
+          "value": "hollow"
+        }
+      ],
+      "id": "custom-text",
+      "name": "Custom chip text",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "needs a revenue surface on the monetization instrument and a connected pipeline for every workspace that reports to the board",
+        "ink": "hollow"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Ink",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "needs a revenue surface"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-ink-mark]"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long chip text wraps",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "ProvenanceInk"
+}

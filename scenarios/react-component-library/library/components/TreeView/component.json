@@ -12,9 +12,9 @@
   "description": "The hierarchical collection with lazily loaded nodes, expansion, selection, keyboard traversal, drag reordering, filtering, virtualization, and accessible tree semantics.",
   "designStyles": [
     {
-      "styleId": "vrooli-default",
       "affinity": "native",
-      "reason": "token-native operational-console baseline"
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
     }
   ],
   "displayName": "TreeView",
@@ -26,7 +26,7 @@
     "1.0.6",
     "1.0.0"
   ],
-  "latest": "1.0.8",
+  "latest": "1.0.10",
   "libraryId": "react-component-library:TreeView",
   "tags": []
 }

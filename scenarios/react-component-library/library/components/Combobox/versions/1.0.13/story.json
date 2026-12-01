@@ -1,0 +1,558 @@
+{
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "allowCreate": false,
+        "defaultValue": "grace",
+        "description": "Pick the person responsible.",
+        "disabled": false,
+        "initialOpen": false,
+        "label": "Assignee",
+        "options": [
+          {
+            "description": "Analytical engines",
+            "label": "Ada Lovelace",
+            "value": "ada"
+          },
+          {
+            "description": "Compilers",
+            "label": "Grace Hopper",
+            "value": "grace"
+          },
+          {
+            "description": "Flight software",
+            "label": "Margaret Hamilton",
+            "value": "margaret"
+          },
+          {
+            "description": "Industrial design",
+            "label": "Dieter Rams",
+            "value": "dieter"
+          },
+          {
+            "description": "Identity systems",
+            "label": "Paula Scher",
+            "value": "paula"
+          },
+          {
+            "description": "Orbital mechanics",
+            "label": "Katherine Johnson",
+            "value": "katherine"
+          }
+        ],
+        "placeholder": "Search people",
+        "required": false
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Assignee",
+          "role": "combobox"
+        },
+        {
+          "attribute": "aria-expanded",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.combobox'][role='combobox']",
+          "value": "false"
+        },
+        {
+          "kind": "text",
+          "value": "Pick the person responsible."
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Closed with a selection",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "allowCreate": false,
+        "defaultValue": "",
+        "description": "",
+        "disabled": false,
+        "initialOpen": true,
+        "label": "Assignee",
+        "options": [],
+        "placeholder": "Search people",
+        "required": false
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "No matches yet"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='forms.combobox'][role='option']",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "No options",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "allowCreate": false,
+        "defaultValue": "",
+        "description": "Pick the person responsible.",
+        "disabled": false,
+        "initialOpen": true,
+        "label": "Assignee",
+        "options": [
+          {
+            "description": "Analytical engines",
+            "label": "Ada Lovelace",
+            "value": "ada"
+          }
+        ],
+        "placeholder": "Search people",
+        "required": false
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='forms.combobox'][role='option']",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "Ada Lovelace"
+        }
+      ],
+      "id": "one",
+      "name": "One option",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "allowCreate": false,
+        "defaultValue": "grace",
+        "description": "Pick the person responsible.",
+        "disabled": false,
+        "initialOpen": true,
+        "label": "Assignee",
+        "options": [
+          {
+            "description": "Analytical engines",
+            "label": "Ada Lovelace",
+            "value": "ada"
+          },
+          {
+            "description": "Compilers",
+            "label": "Grace Hopper",
+            "value": "grace"
+          },
+          {
+            "description": "Flight software",
+            "label": "Margaret Hamilton",
+            "value": "margaret"
+          },
+          {
+            "description": "Industrial design",
+            "label": "Dieter Rams",
+            "value": "dieter"
+          },
+          {
+            "description": "Identity systems",
+            "label": "Paula Scher",
+            "value": "paula"
+          },
+          {
+            "description": "Orbital mechanics",
+            "label": "Katherine Johnson",
+            "value": "katherine"
+          }
+        ],
+        "placeholder": "Search people",
+        "required": false
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='forms.combobox'][role='option']",
+          "value": "6"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='forms.combobox'][role='option'][aria-selected='true']",
+          "value": "1"
+        }
+      ],
+      "id": "many",
+      "name": "Six options, one selected",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "allowCreate": false,
+        "defaultValue": "",
+        "description": "Pick the person responsible.",
+        "disabled": false,
+        "initialOpen": true,
+        "label": "Primary contact for escalations raised outside of the regular support rota and business hours",
+        "options": [
+          {
+            "description": "Responsible for regional escalations, vendor reviews and every quarterly compliance audit across all offices",
+            "label": "Alexandria Ocasio-Cortez-Hernandez-Montgomery-Featherstonehaugh the Third of Lower Marsh",
+            "value": "long"
+          }
+        ],
+        "placeholder": "Search people",
+        "required": false
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Responsible for regional escalations"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-combobox]"
+        }
+      ],
+      "geometry": {
+        "width": "320px"
+      },
+      "id": "overflow",
+      "name": "Long label and option",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "allowCreate": false,
+        "defaultValue": "grace",
+        "description": "Pick the person responsible.",
+        "disabled": false,
+        "error": "Choose someone who has access to this workspace.",
+        "initialOpen": false,
+        "label": "Assignee",
+        "options": [
+          {
+            "description": "Analytical engines",
+            "label": "Ada Lovelace",
+            "value": "ada"
+          },
+          {
+            "description": "Compilers",
+            "label": "Grace Hopper",
+            "value": "grace"
+          },
+          {
+            "description": "Flight software",
+            "label": "Margaret Hamilton",
+            "value": "margaret"
+          },
+          {
+            "description": "Industrial design",
+            "label": "Dieter Rams",
+            "value": "dieter"
+          },
+          {
+            "description": "Identity systems",
+            "label": "Paula Scher",
+            "value": "paula"
+          },
+          {
+            "description": "Orbital mechanics",
+            "label": "Katherine Johnson",
+            "value": "katherine"
+          }
+        ],
+        "placeholder": "Search people",
+        "required": false
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "attribute": "aria-invalid",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.combobox'][role='combobox']",
+          "value": "true"
+        }
+      ],
+      "id": "error",
+      "name": "Invalid selection",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "allowCreate": false,
+        "defaultValue": "grace",
+        "description": "Pick the person responsible.",
+        "disabled": true,
+        "initialOpen": false,
+        "label": "Assignee",
+        "options": [
+          {
+            "description": "Analytical engines",
+            "label": "Ada Lovelace",
+            "value": "ada"
+          },
+          {
+            "description": "Compilers",
+            "label": "Grace Hopper",
+            "value": "grace"
+          },
+          {
+            "description": "Flight software",
+            "label": "Margaret Hamilton",
+            "value": "margaret"
+          },
+          {
+            "description": "Industrial design",
+            "label": "Dieter Rams",
+            "value": "dieter"
+          },
+          {
+            "description": "Identity systems",
+            "label": "Paula Scher",
+            "value": "paula"
+          },
+          {
+            "description": "Orbital mechanics",
+            "label": "Katherine Johnson",
+            "value": "katherine"
+          }
+        ],
+        "placeholder": "Search people",
+        "required": false
+      },
+      "expect": [
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.combobox'][role='combobox']",
+          "value": ""
+        }
+      ],
+      "id": "disabled",
+      "name": "Disabled",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "allowCreate": false,
+        "defaultValue": "",
+        "description": "Pick the person responsible.",
+        "disabled": false,
+        "initialOpen": true,
+        "initialQuery": "gra",
+        "label": "Assignee",
+        "options": [
+          {
+            "description": "Analytical engines",
+            "label": "Ada Lovelace",
+            "value": "ada"
+          },
+          {
+            "description": "Compilers",
+            "label": "Grace Hopper",
+            "value": "grace"
+          },
+          {
+            "description": "Flight software",
+            "label": "Margaret Hamilton",
+            "value": "margaret"
+          },
+          {
+            "description": "Industrial design",
+            "label": "Dieter Rams",
+            "value": "dieter"
+          },
+          {
+            "description": "Identity systems",
+            "label": "Paula Scher",
+            "value": "paula"
+          },
+          {
+            "description": "Orbital mechanics",
+            "label": "Katherine Johnson",
+            "value": "katherine"
+          }
+        ],
+        "placeholder": "Search people",
+        "required": false
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='forms.combobox'][role='option']",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "Grace Hopper"
+        },
+        {
+          "kind": "text",
+          "value": "1 matches"
+        }
+      ],
+      "id": "filtered",
+      "name": "Typeahead narrows the list",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "allowCreate": true,
+        "defaultValue": "",
+        "description": "Pick the person responsible.",
+        "disabled": false,
+        "initialOpen": true,
+        "initialQuery": "Zed",
+        "label": "Assignee",
+        "options": [
+          {
+            "description": "Analytical engines",
+            "label": "Ada Lovelace",
+            "value": "ada"
+          },
+          {
+            "description": "Compilers",
+            "label": "Grace Hopper",
+            "value": "grace"
+          },
+          {
+            "description": "Flight software",
+            "label": "Margaret Hamilton",
+            "value": "margaret"
+          },
+          {
+            "description": "Industrial design",
+            "label": "Dieter Rams",
+            "value": "dieter"
+          },
+          {
+            "description": "Identity systems",
+            "label": "Paula Scher",
+            "value": "paula"
+          },
+          {
+            "description": "Orbital mechanics",
+            "label": "Katherine Johnson",
+            "value": "katherine"
+          }
+        ],
+        "placeholder": "Search people",
+        "required": false
+      },
+      "composition": {
+        "specimen": {
+          "export": "Creatable",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Create “Zed”"
+        }
+      ],
+      "id": "create",
+      "name": "Offers to create a new value",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "allowCreate": false,
+        "debounceMs": 0,
+        "defaultValue": "",
+        "description": "Pick the person responsible.",
+        "disabled": false,
+        "initialOpen": true,
+        "label": "Assignee",
+        "maxAttempts": 1,
+        "options": [
+          {
+            "description": "Analytical engines",
+            "label": "Ada Lovelace",
+            "value": "ada"
+          },
+          {
+            "description": "Compilers",
+            "label": "Grace Hopper",
+            "value": "grace"
+          },
+          {
+            "description": "Flight software",
+            "label": "Margaret Hamilton",
+            "value": "margaret"
+          },
+          {
+            "description": "Industrial design",
+            "label": "Dieter Rams",
+            "value": "dieter"
+          },
+          {
+            "description": "Identity systems",
+            "label": "Paula Scher",
+            "value": "paula"
+          },
+          {
+            "description": "Orbital mechanics",
+            "label": "Katherine Johnson",
+            "value": "katherine"
+          }
+        ],
+        "placeholder": "Search people",
+        "required": false
+      },
+      "composition": {
+        "specimen": {
+          "export": "Remote",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[role='option']",
+          "value": "6"
+        }
+      ],
+      "id": "remote",
+      "interactions": [
+        {
+          "kind": "waitFor",
+          "text": "Katherine Johnson"
+        }
+      ],
+      "name": "Options loaded remotely",
+      "role": "boundary"
+    }
+  ],
+  "title": "Combobox"
+}

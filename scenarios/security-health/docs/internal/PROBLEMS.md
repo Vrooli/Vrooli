@@ -207,9 +207,11 @@ no-ops on a scoped reindex (`scenario != ""`) and only does the full sweep on
 updated immediately; only the AI ranking lags by ≤1 reconcile cycle (≤5 min).
 TEXT/structured search reflects the scoped reindex instantly.
 
-**Real fix (optional):** Make `Sync` scope-aware — carry `scenario` in the point
-payload, project it via `ScrollIDs`, and restrict the stale-delete set to the
-synced scenario.
+**Real fix (optional):** Make scoped reindex refresh the complete package
+universe after the SQLite update. This preserves unrelated scenario vectors;
+unchanged payload hashes avoid re-embedding. If the refresh fails, keep search
+on TEXT until a later successful refresh. Implemented in `service.go`; retained
+open pending independent owner readback.
 
 **Owner:** unassigned.
 
@@ -230,8 +232,7 @@ the prod/dev split — it does not gate R1. security-health validates itself cle
 (errors=0).
 
 **Real fix:** Bump the react-vite template (and existing scenarios) to
-vitest ≥ 4.1.0. Cross-cutting — file via `report-bug` against the template, not
-fixed here.
+vitest ≥ 4.1.0. Capture the template defect and evidence with `vrooli-memory remember`.
 
 **Owner:** unassigned (template-wide).
 

@@ -111,6 +111,23 @@ The ID is valid only for its owning run. The handler rejects traversal,
 cross-run reuse, and symlink escape and applies content-type, no-sniff, and
 active-content sandbox headers.
 
+## Candidate source-to-receipt match (Connect-RPC)
+
+`ValidationService.GetCandidateReceiptMatch` takes one durable `receipt_id` and
+one exact Code Facts candidate reference (`candidate_id`, `scenario`,
+scenario-relative `relative_path`, `source_line`, and 64-hex
+`source_file_sha256`). It returns `EXACT_MATCH` only when the durable intent and
+receipt carry the same reference, the receipt succeeded, admitted/expected/
+observed source identities agree, and the observed candidate root contains the
+same file digest. Legacy receipts, absent or unavailable receipts, mismatches,
+nonterminal states, and changed identities return `UNKNOWN`.
+
+`EXACT_MATCH` links source identity to a durable receipt. It does not prove
+invariant enforcement or associate a lexical candidate with a requirement or
+test tag. Consumers must keep enforcement UNKNOWN unless an owner contract
+supplies that evidence. See `packages/proto/schemas/test-genie/v1/validation/validation.proto`
+for the typed request/response.
+
 ## F9 frozen replay receipts
 
 The canonical F9 owner binding is the generated

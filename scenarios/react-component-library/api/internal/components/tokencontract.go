@@ -233,7 +233,9 @@ func loadKitTokenVocabularies(repoRoot string) (map[string][]string, error) {
 	return result, nil
 }
 
-func repositoryRootFromLibrary(libraryRoot string) string {
+// RepositoryRootFromLibrary is the repository root a library directory sits in,
+// or "" when the library is an isolated fixture outside a Vrooli checkout.
+func RepositoryRootFromLibrary(libraryRoot string) string {
 	root := filepath.Clean(filepath.Join(libraryRoot, "..", "..", ".."))
 	if _, err := os.Stat(filepath.Join(root, "templates", "design", "_base", "tokens.css")); err != nil {
 		return ""

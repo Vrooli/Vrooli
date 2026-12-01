@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runComponentTest } from "../../api/componentTests";
 import { getWorkspace, WorkspaceProvenance } from "../../api/workspaces";
+import { strings } from "../../consts/strings";
 import { renderWithProviders } from "../../test-utils";
 import type { ComponentBundle, WorkbenchStory } from "../data";
 import { useComponentBundle } from "../data";
@@ -17,10 +18,10 @@ type HeaderProps = {
   canOpenWorkspace: boolean;
   copied: boolean;
   openingWorkspace: boolean;
-  runningEvidence: boolean;
+  runningTests: boolean;
   onShare: () => void;
   onOpenWorkspace: () => void;
-  onRunEvidence: () => void;
+  onRunTests: () => void;
   onOpenDrawer: (
     tab: "overview" | "source" | "versions" | "experience" | "tests" | "relationships",
   ) => void;
@@ -30,11 +31,9 @@ type HeaderProps = {
   onToggleDrawer: () => void;
 };
 
-vi.mock("../data", () => ({
-  assetVersion: (asset: { latestVersion?: string; version?: string }) =>
-    asset.latestVersion || asset.version || "",
+vi.mock("../data", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../data")>()),
   useComponentBundle: vi.fn(),
-  wbKeys: { component: (id: string) => ["component", id] },
 }));
 vi.mock("../../api/componentTests", () => ({ runComponentTest: vi.fn() }));
 vi.mock("../../api/workspaces", () => ({
@@ -63,7 +62,13 @@ vi.mock("../workspaces/componentContext", () => ({
       type: "page",
       props: {},
       children: [
-        { id: "action-slot", type: "slot", role: "action", accepts: ["button"], props: { minH: 40 } },
+        {
+          id: "action-slot",
+          type: "slot",
+          role: "action",
+          accepts: ["button"],
+          props: { minH: 40 },
+        },
       ],
     },
   }),
@@ -83,8 +88,8 @@ vi.mock("../component/ComponentPageHeader", () => ({
       <button onClick={() => props.onOpenDrawer("versions")}>Open versions</button>
       <button onClick={() => props.onOpenDrawer("tests")}>Open tests</button>
       <button onClick={props.onToggleDrawer}>Toggle drawer</button>
-      <button onClick={props.onRunEvidence} disabled={props.runningEvidence}>
-        Run evidence
+      <button onClick={props.onRunTests} disabled={props.runningTests}>
+        Run tests
       </button>
       <button
         onClick={props.onOpenWorkspace}
@@ -178,22 +183,29 @@ vi.mock("../component/ComponentPageInspector", () => ({
   ComponentPageInspector: (props: {
     mode: string;
     selectedStory?: WorkbenchStory;
-    fixtureRows: unknown[];
-    contextRows: unknown[];
+    rows: unknown[];
+    rollup: { checked: boolean; unavailable?: boolean; reportId?: string };
+    contract: { status: string };
     canOpenWorkspace: boolean;
     statuses: Record<string, "loading" | "ready" | "error" | "applied">;
     onOpenWorkspace: () => void;
+    onViewCaptures: () => void;
+    onSelectFixture: (storyId: string) => void;
   }) => (
     <output
       data-testid="page-inspector"
       data-mode={props.mode}
       data-story={props.selectedStory?.id}
-      data-fixture-rows={props.fixtureRows.length}
-      data-context-rows={props.contextRows.length}
+      data-rows={props.rows.length}
+      data-rollup-report={props.rollup.reportId ?? ""}
+      data-rollup-unavailable={String(Boolean(props.rollup.unavailable))}
+      data-contract={props.contract.status}
       data-can-open={String(props.canOpenWorkspace)}
       data-status-secondary={props.statuses.secondary ?? ""}
     >
       <button onClick={props.onOpenWorkspace}>Inspector opens workspace</button>
+      <button onClick={props.onViewCaptures}>Inspector views captures</button>
+      <button onClick={() => props.onSelectFixture("secondary")}>Inspector selects fixture</button>
     </output>
   ),
 }));
@@ -262,7 +274,7 @@ const bundle: ComponentBundle = {
     contractId: "asset@1",
     title: "Button",
     purpose: "Action",
-    evidenceStatus: "fresh",
+    evidenceStatus: "partial",
     evidenceMessage: "",
     states: [
       { id: "default", exampleName: "Default", description: "Normal" },
@@ -337,7 +349,10 @@ describe("ComponentPage", () => {
     } as never);
     vi.mocked(getWorkspace).mockResolvedValue(curatedWorkspace as never);
     vi.mocked(createComponentWorkspace).mockResolvedValue({ id: "workspace-created" } as never);
-    vi.mocked(runComponentTest).mockResolvedValue({} as never);
+    vi.mocked(runComponentTest).mockResolvedValue({
+      report: { id: "report-new", createdAt: "2026-11-20T12:00:00Z" },
+      reused: false,
+    } as never);
   });
 
   afterEach(() => {
@@ -356,9 +371,18 @@ describe("ComponentPage", () => {
     );
     const calls = vi.mocked(useComponentBundle).mock.calls;
     const firstForNextAsset = calls.find(([assetId]) => assetId === "asset-8");
-    // The first query for the new asset must not name a release version. The
-    // page may select that asset's own latest version after the bundle loads.
+    // The first query for the new asset must not name a release version.
     expect(firstForNextAsset?.[1]).toBeUndefined();
+  });
+
+  it("never pins the latest version once the bundle arrives, so no query is re-keyed and no frame remounts", async () => {
+    renderComponentPage("/assets/asset-7?story=primary");
+    await waitFor(() =>
+      expect(screen.getByTestId("page-header")).toHaveAttribute("data-story", "primary"),
+    );
+    const versionsAsked = vi.mocked(useComponentBundle).mock.calls.map(([, version]) => version);
+    expect(versionsAsked.length).toBeGreaterThan(0);
+    expect(versionsAsked.every((version) => version === undefined)).toBe(true);
   });
 
   it("loads a deep-linked story and keeps unrelated URL parameters while selecting a new mode and story", async () => {
@@ -384,15 +408,15 @@ describe("ComponentPage", () => {
     expect(screen.getByTestId("context-stage")).toHaveAttribute("data-device", "phone");
     expect(screen.getByTestId("location")).toHaveTextContent("device=phone");
     fireEvent.click(screen.getByRole("button", { name: "Report measured context" }));
-    expect(screen.getByTestId("page-inspector")).toHaveAttribute("data-context-rows", "1");
+    expect(screen.getByTestId("page-inspector")).toHaveAttribute("data-rows", "1");
   });
 
-  it("runs evidence and opens the test report drawer, then reflects a selected report in the URL", async () => {
+  it("runs the component test and opens the test report drawer, then reflects a selected report in the URL", async () => {
     renderComponentPage("/assets/asset-7?story=secondary");
     await waitFor(() =>
       expect(screen.getByTestId("page-header")).toHaveAttribute("data-can-open", "true"),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Run evidence" }));
+    fireEvent.click(screen.getByRole("button", { name: "Run tests" }));
 
     await waitFor(() =>
       expect(runComponentTest).toHaveBeenCalledWith({
@@ -402,10 +426,107 @@ describe("ComponentPage", () => {
       }),
     );
     expect(await screen.findByTestId("asset-drawer")).toHaveAttribute("data-tab", "tests");
+    expect(screen.getByTestId("location")).toHaveTextContent("tab=tests");
+    // The drawer opens on the report the run just produced.
+    expect(screen.getByTestId("location")).toHaveTextContent("testReport=report-new");
     fireEvent.click(screen.getByRole("button", { name: "Select saved report" }));
     expect(screen.getByTestId("asset-drawer")).toHaveAttribute("data-report", "report-42");
     expect(screen.getByTestId("location")).toHaveTextContent("tab=tests");
     expect(screen.getByTestId("location")).toHaveTextContent("testReport=report-42");
+  });
+
+  it("hands the inspector the rollup of the latest test for this version and the contract status", async () => {
+    vi.mocked(useComponentBundle).mockReturnValue({
+      data: {
+        ...bundle,
+        testReports: [
+          {
+            id: "report-old",
+            rootLibraryId: "react-component-library:Button",
+            rootVersion: "1.1.0",
+            includeClosure: false,
+            verdict: "passed",
+            createdAt: "2026-11-27T10:00:00Z",
+            results: [
+              {
+                stage: "fixture_checks",
+                assetLibraryId: "react-component-library:Button",
+                version: "1.1.0",
+                subject: "primary",
+                verdict: "passed",
+                message: "",
+                remediation: "",
+              },
+            ],
+          },
+          {
+            id: "report-current",
+            rootLibraryId: "react-component-library:Button",
+            rootVersion: "1.2.0",
+            includeClosure: false,
+            verdict: "passed",
+            createdAt: "2026-11-26T10:00:00Z",
+            results: [
+              {
+                stage: "fixture_checks",
+                assetLibraryId: "react-component-library:Button",
+                version: "1.2.0",
+                subject: "primary",
+                verdict: "passed",
+                message: "",
+                remediation: "",
+              },
+            ],
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    } as never);
+    renderComponentPage();
+
+    await waitFor(() =>
+      expect(screen.getByTestId("page-inspector")).toHaveAttribute(
+        "data-rollup-report",
+        "report-current",
+      ),
+    );
+    // Two declared states, one with a passing capture.
+    expect(screen.getByTestId("page-inspector")).toHaveAttribute("data-contract", "partial");
+  });
+
+  it("calls a failed test or contract read unavailable instead of none", async () => {
+    vi.mocked(useComponentBundle).mockReturnValue({
+      data: { ...bundle, experience: undefined, testReports: [], partial: ["experience", "tests"] },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    } as never);
+    renderComponentPage();
+
+    await waitFor(() =>
+      expect(screen.getByTestId("page-inspector")).toHaveAttribute(
+        "data-rollup-unavailable",
+        "true",
+      ),
+    );
+    expect(screen.getByTestId("page-inspector")).toHaveAttribute("data-contract", "unavailable");
+  });
+
+  it("lets the inspector open the Experience drawer and select a fixture", async () => {
+    renderComponentPage();
+    await waitFor(() =>
+      expect(screen.getByTestId("page-header")).toHaveAttribute("data-can-open", "true"),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Inspector selects fixture" }));
+    expect(screen.getByTestId("page-header")).toHaveAttribute("data-story", "secondary");
+    fireEvent.click(screen.getByRole("button", { name: "Inspector views captures" }));
+    expect(screen.getByTestId("asset-drawer")).toHaveAttribute("data-tab", "experience");
+    expect(screen.getByTestId("location")).toHaveTextContent("tab=experience");
   });
 
   it("updates drawer URL state through page callbacks", async () => {
@@ -534,17 +655,32 @@ describe("ComponentPage", () => {
     expect(screen.getByTestId("location")).toHaveTextContent("template=missing-template");
   });
 
-  it("shows evidence failures while keeping the page usable", async () => {
+  it("shows a failed test run while keeping the page usable", async () => {
     vi.mocked(runComponentTest).mockRejectedValue(new Error("evidence service unavailable"));
     renderComponentPage();
     await waitFor(() =>
       expect(screen.getByTestId("page-header")).toHaveAttribute("data-can-open", "true"),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Run evidence" }));
+    fireEvent.click(screen.getByRole("button", { name: "Run tests" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("evidence service unavailable");
     expect(screen.getByTestId("component-page")).toBeInTheDocument();
+  });
+
+  it("says when a run reused the existing report instead of testing again", async () => {
+    vi.mocked(runComponentTest).mockResolvedValue({
+      report: { id: "report-old", createdAt: "2026-11-20T12:00:00Z" },
+      reused: true,
+    } as never);
+    renderComponentPage();
+    await waitFor(() =>
+      expect(screen.getByTestId("page-header")).toHaveAttribute("data-can-open", "true"),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Run tests" }));
+
+    expect(await screen.findByText(strings.workbench.component.runReused)).toBeInTheDocument();
   });
 
   it("keeps share available when the browser clipboard rejects the write", async () => {

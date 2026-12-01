@@ -233,6 +233,21 @@
         "score": "Score {{score}}",
         "path": "Path",
         "openInInventory": "Open in inventory"
+      },
+      "substrate": {
+        "title": "共有 UI 基盤の構造",
+        "description": "1つのシナリオ内にあるコンポーネント、フック、コンテキスト/プロバイダー、API クライアントをソース証拠から調べます。静的 import は実行時到達性を証明しません。",
+        "queryLabel": "構造についての質問",
+        "queryPlaceholder": "キーボードで閉じるフックはどれですか？",
+        "scenarioLabel": "シナリオ",
+        "scenarioPlaceholder": "シナリオ識別子",
+        "submit": "構造を検索",
+        "loading": "範囲内の UI ソースを読み込み中…",
+        "error": "基盤検索に失敗しました: {{message}}",
+        "empty": "一致するソース構造はありません。",
+        "attestation": "ソース証拠: {{value}}",
+        "score": "一致度: {{score}}",
+        "degraded": "制限 {{code}}: {{message}}"
       }
     },
     "inventory": {

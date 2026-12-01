@@ -1,0 +1,119 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "code": "export function total(prices: number[]): number {\n  return prices.reduce((sum, price) =\u003e sum + price, 0);\n}",
+        "copiedLabel": "Copied",
+        "copyLabel": "Copy",
+        "language": "ts"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "TYPESCRIPT"
+        },
+        {
+          "kind": "role",
+          "name": "Copy",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "prices.reduce"
+        }
+      ],
+      "id": "default",
+      "name": "TypeScript snippet",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "code": "npm run build\nnpm test"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Plain text"
+        },
+        {
+          "kind": "text",
+          "value": "npm run build"
+        }
+      ],
+      "id": "plain-text",
+      "name": "No language",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "code": "{\"ok\": true}",
+        "copiedLabel": "JSON copied",
+        "copyLabel": "Copy JSON",
+        "language": "json"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "JSON"
+        },
+        {
+          "kind": "role",
+          "name": "Copy JSON",
+          "role": "button"
+        }
+      ],
+      "id": "custom-labels",
+      "name": "Custom button labels",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "code": "",
+        "language": "ts"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Copy",
+          "role": "button"
+        }
+      ],
+      "id": "empty",
+      "name": "No code",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "code": "const deliberatelyLongIdentifier = 'This line is intentionally long so the code surface shows how it handles a line wider than its container';",
+        "language": "js"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "deliberatelyLongIdentifier"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='data-display.code-block']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long line",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "code-block"
+}

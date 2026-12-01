@@ -11,10 +11,29 @@ package uiruntime
 
 import (
 	"context"
+	"errors"
 
 	"ui-health/internal/codefacts"
 	"ui-health/internal/services/manifestvalidation"
 )
+
+const testBASUnavailableEndpoint = "http://127.0.0.1:1"
+
+type basUnavailableEndpointContextKey struct{}
+
+// WithTestBASUnavailableEndpoint pins one validation request to a loopback
+// endpoint that cannot reach BAS. Only the exact test-only address is accepted.
+func WithTestBASUnavailableEndpoint(ctx context.Context, endpoint string) (context.Context, error) {
+	if endpoint != testBASUnavailableEndpoint {
+		return nil, errors.New("test-only BAS endpoint must be exactly http://127.0.0.1:1")
+	}
+	return context.WithValue(ctx, basUnavailableEndpointContextKey{}, endpoint), nil
+}
+
+func testBASUnavailableEndpointFromContext(ctx context.Context) string {
+	endpoint, _ := ctx.Value(basUnavailableEndpointContextKey{}).(string)
+	return endpoint
+}
 
 // Input is what the validation handler hands the runtime group. It carries the
 // already-resolved Code Facts so the group need not re-query.

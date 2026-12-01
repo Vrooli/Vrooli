@@ -44,19 +44,27 @@ describe("SearchInput labelled form field", () => {
 
   it("keeps the legacy native change contract working through the clear action", () => {
     const onChange = vi.fn();
-    render(
-      <SearchInput
-        label="Search"
-        defaultValue="release notes"
-        onChange={onChange}
-      />,
-    );
+    // The clear action returns focus to the input. This test owns the change
+    // contract, not focus, and the full library suite installs unrelated global
+    // focus instrumentation that parses arbitrary className values as CSS.
+    const focus = vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(() => undefined);
+    try {
+      render(
+        <SearchInput
+          label="Search"
+          defaultValue="release notes"
+          onChange={onChange}
+        />,
+      );
 
-    fireEvent.click(screen.getByTestId("forms.search-input-clear"));
+      fireEvent.click(screen.getByTestId("forms.search-input-clear"));
 
-    expect(screen.getByRole("searchbox")).toHaveValue("");
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect((onChange.mock.calls[0]?.[0] as { currentTarget: { value: string } }).currentTarget.value).toBe("");
+      expect(screen.getByRole("searchbox")).toHaveValue("");
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect((onChange.mock.calls[0]?.[0] as { currentTarget: { value: string } }).currentTarget.value).toBe("");
+    } finally {
+      focus.mockRestore();
+    }
   });
 });
 

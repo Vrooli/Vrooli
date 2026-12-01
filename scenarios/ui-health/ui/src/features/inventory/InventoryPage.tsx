@@ -3,8 +3,8 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight, Boxes, Loader2, ScanLine, SearchX } from "lucide-react";
 
 import { Badge } from "../../components/ui/Badge";
-import { Button } from "../../components/ui/Button";
-import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "../../components/ui/Card";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Table, type ColumnDef } from "../../components/ui/Table";
 import { selectors } from "../../consts/selectors";
@@ -133,7 +133,7 @@ export function InventoryPage() {
           <CardTitle>{t(strings.pages.inventory.form.heading)}</CardTitle>
           <CardDescription>{t(strings.pages.inventory.form.scenarioHelp)}</CardDescription>
         </CardHeader>
-        <CardBody>
+        <CardContent>
           <form
             onSubmit={onSubmit}
             className="flex flex-col gap-3 sm:flex-row sm:items-end"
@@ -160,7 +160,7 @@ export function InventoryPage() {
             </div>
             <Button
               type="submit"
-              loading={isLoading}
+              pending={isLoading} pendingLabel={t(strings.pages.inventory.form.submitting)}
               disabled={isLoading || trimmed.length === 0}
               data-testid={selectors.inventory.submit}
             >
@@ -178,7 +178,7 @@ export function InventoryPage() {
               {formError}
             </p>
           ) : null}
-        </CardBody>
+        </CardContent>
       </Card>
 
       {hasData && !noSurfaces ? (

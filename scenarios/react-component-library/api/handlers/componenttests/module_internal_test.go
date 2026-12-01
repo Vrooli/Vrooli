@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
 	componenttestsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/componenttests"
+	"google.golang.org/protobuf/encoding/protojson"
 	"react-component-library/internal/components"
 	domain "react-component-library/internal/componenttests"
 )
@@ -44,6 +46,11 @@ func TestErrorMapsValidationAndMissingReportToStableConnectCodes(t *testing.T) {
 	internal := handler.error(os.ErrPermission)
 	require.ErrorAs(t, internal, &connectErr)
 	require.Equal(t, connect.CodeInternal, connectErr.Code())
+
+	// A source that kept changing under a run is the caller's to repeat, not a fault.
+	changed := handler.error(fmt.Errorf("run: %w", &domain.SourceChangedError{LibraryID: "rcl:root", Version: "1.0.0", Before: "a", After: "b"}))
+	require.ErrorAs(t, changed, &connectErr)
+	require.Equal(t, connect.CodeAborted, connectErr.Code())
 }
 
 func TestStoryContractPathRequiresAnExistingContractAndNonDraftVersion(t *testing.T) {
@@ -94,7 +101,9 @@ func TestToProtoPreservesReportEvidenceAndArtifacts(t *testing.T) {
 		Artifacts: []domain.Artifact{{Kind: "screenshot", Label: "Idle state", StoryID: "idle", AssetLibraryID: "rcl:Button", Version: "1.0.0", Reference: "capture.png"}},
 	}
 
-	encoded := toProto(report)
+	encoded := toProto(report, func(domain.Report) domain.Currency { return domain.Currency{Current: true} })
+	require.True(t, encoded.GetCurrent())
+	require.NotNil(t, encoded.Current)
 	require.Equal(t, report.ID, encoded.GetId())
 	require.Equal(t, "abc123", encoded.GetSourceRevision())
 	require.Equal(t, created, encoded.GetCreatedAt().AsTime())
@@ -109,6 +118,23 @@ func TestToProtoPreservesReportEvidenceAndArtifacts(t *testing.T) {
 	require.Equal(t, []any{"capture.png"}, evidence["artifacts"])
 	require.Len(t, encoded.GetArtifacts(), 1)
 	require.Equal(t, "capture.png", encoded.GetArtifacts()[0].GetReference())
+}
+
+func TestToProtoCarriesFixtureChecksAsJSONEvidence(t *testing.T) {
+	checks := &domain.FixtureChecks{
+		Schema: domain.FixtureChecksSchema, Subject: domain.FixtureSubject{Width: 360, Height: 283},
+		Checks: []domain.FixtureCheck{{ID: "contrast", Verdict: domain.FixtureCheckWarn, Value: json.RawMessage(`{"ratio":3.8,"label":"Muted"}`)}},
+	}
+	encoded := toProto(domain.Report{Results: []domain.Result{{Stage: domain.StageFixture, Subject: "empty", Verdict: domain.VerdictPassed, Evidence: []domain.Evidence{{Kind: "fixture-checks", FixtureChecks: checks}}}}}, func(domain.Report) domain.Currency { return domain.Currency{Reason: domain.StaleSourceChanged} })
+
+	result := encoded.GetResults()[0]
+	require.Equal(t, "fixture_checks", result.GetStage())
+	require.Equal(t, "fixture-checks", result.GetEvidence()[0].GetKind())
+	var evidence struct {
+		FixtureChecks domain.FixtureChecks `json:"fixtureChecks"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(result.GetEvidence()[0].GetJson()), &evidence))
+	require.Equal(t, *checks, evidence.FixtureChecks)
 }
 
 type rpcReportRepository struct {
@@ -183,4 +209,35 @@ func TestSweepRPCRequiresRegistryWiring(t *testing.T) {
 	require.ErrorAs(t, err, &connectErr)
 	require.Equal(t, connect.CodeFailedPrecondition, connectErr.Code())
 	require.Contains(t, connectErr.Message(), "not wired to the component registry")
+}
+
+// proto3 JSON omits a plain false, and the workbench reads only an explicit
+// false as "source changed since this run".
+func TestToProtoSendsAnExplicitFalseCurrentOnTheJSONWire(t *testing.T) {
+	for current, want := range map[bool]string{true: `"current":true`, false: `"current":false`} {
+		encoded := toProto(domain.Report{ID: "r"}, func(domain.Report) domain.Currency { return domain.Currency{Current: current} })
+		wire, err := protojson.Marshal(encoded)
+		require.NoError(t, err)
+		require.Contains(t, string(wire), want)
+	}
+}
+
+// Every reason the service can give reaches the wire as its own enum value, and
+// a current report carries none.
+func TestToProtoCarriesTheStaleReasonOnTheWire(t *testing.T) {
+	for reason, want := range map[domain.StaleReason]string{
+		domain.StaleSourceChanged:       `"staleReason":"REPORT_STALE_REASON_SOURCE_CHANGED"`,
+		domain.StaleMeasurementChanged:  `"staleReason":"REPORT_STALE_REASON_MEASUREMENT_CHANGED"`,
+		domain.StalePolicyChanged:       `"staleReason":"REPORT_STALE_REASON_POLICY_CHANGED"`,
+		domain.StaleExecutorUnavailable: `"staleReason":"REPORT_STALE_REASON_EXECUTOR_UNAVAILABLE"`,
+		domain.StaleNotComparable:       `"staleReason":"REPORT_STALE_REASON_NOT_COMPARABLE"`,
+	} {
+		encoded := toProto(domain.Report{ID: "r"}, func(domain.Report) domain.Currency { return domain.Currency{Reason: reason} })
+		wire, err := protojson.Marshal(encoded)
+		require.NoError(t, err)
+		require.Contains(t, string(wire), want)
+	}
+	wire, err := protojson.Marshal(toProto(domain.Report{ID: "r"}, func(domain.Report) domain.Currency { return domain.Currency{Current: true} }))
+	require.NoError(t, err)
+	require.NotContains(t, string(wire), "staleReason")
 }

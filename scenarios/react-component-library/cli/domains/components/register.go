@@ -20,19 +20,25 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		"ComponentsService.GetComponent":                    cliapp.ProtoList(h.getCall, h.getReport),
 		"ComponentAuthoringService.IngestComponent":         cliapp.ProtoMutation(h.ingestCall, h.ingestReport),
 		"ComponentAuthoringService.BeginComponentVersion":   cliapp.ProtoMutation(h.versionBeginCall, h.versionBeginReport),
+		"VersionLifecycleService.CleanupDraft":              cliapp.ProtoMutationOutcome(h.discardCall, h.discardReport, discardOutcome),
 		"ComponentAuthoringService.CheckComponentVersion":   cliapp.ProtoListOutcome(h.versionCheckCall, h.versionCheckReport, versionCheckOutcome),
 		"ComponentAuthoringService.PublishComponentVersion": cliapp.ProtoMutation(h.versionPublishCall, h.versionPublishReport),
 		"ComponentAuthoringService.UpdateComponentContent":  cliapp.ProtoMutation(h.contentSetCall, h.contentSetReport),
+		"ComponentAuthoringService.DeleteComponentContent":  cliapp.ProtoMutation(h.contentDeleteCall, h.contentDeleteReport),
 		"ComponentAuthoringService.UpdateComponentManifest": cliapp.ProtoMutation(h.manifestUpdateCall, h.manifestUpdateReport),
 		"ComponentTestsService.RunComponentTest": cliapp.ProtoMutationOutcome(h.testCall, h.testReport, func(_ cliapp.OperationContext, resp *componenttestsv1.RunComponentTestResponse) error {
 			return testOutcome(resp)
 		}),
 		"index": {Run: h.index},
-		"ComponentTestsService.SweepComponentTests": cliapp.ProtoListOutcome(h.sweepCall, h.sweepReport, func(resp *componenttestsv1.SweepComponentTestsResponse) error {
-			if resp.Blocked > 0 || !resp.Complete {
-				return fmt.Errorf("component sweep is not complete: %d blocked result(s), %d error(s)", resp.Blocked, len(resp.Errors))
-			}
-			return nil
+		"ComponentTestsService.SweepComponentTests": cliapp.ProtoListOutcome(h.sweepCall, func(_ cliapp.OperationContext, msg *componenttestsv1.SweepComponentTestsResponse) cliapp.ListReport {
+			return sweepListReport(msg.GetSweep(), msg.GetJoined())
+		}, func(resp *componenttestsv1.SweepComponentTestsResponse) error { return sweepOutcome(resp.GetSweep()) }),
+		"ComponentTestsService.GetComponentTestSweep": cliapp.ProtoList(h.sweepStatusCall, func(_ cliapp.OperationContext, msg *componenttestsv1.GetComponentTestSweepResponse) cliapp.ListReport {
+			return sweepListReport(msg.GetSweep(), false)
+		}),
+		"ComponentTestsService.CancelComponentTestSweep": cliapp.ProtoMutation(h.sweepCancelCall, func(_ cliapp.OperationContext, msg *componenttestsv1.CancelComponentTestSweepResponse) cliapp.MutationReport {
+			status := msg.GetSweep()
+			return cliapp.MutationReport{Result: []string{sweepProgressLine(status)}, NextCommand: sweepHints(status)}
 		}),
 		// Local binding: the manifest declares this command with
 		// binding.kind "local" and no handler name, so the loader keys it by

@@ -1,0 +1,101 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Save draft",
+        "title": "Saves the draft without publishing"
+      },
+      "composition": {
+        "specimen": {
+          "export": "AsChild",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "The slot adds its props to the one element it is given instead of wrapping it.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save draft",
+          "role": "button"
+        },
+        {
+          "attribute": "title",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.slot']",
+          "value": "Saves the draft without publishing"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Merged onto its child",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "",
+        "title": "Saves the draft without publishing"
+      },
+      "description": "Without an element child the slot has nothing to render.",
+      "expect": [],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No element to merge onto",
+      "reason": "The slot only decorates an element it is given; with no element child it renders nothing rather than a wrapper.",
+      "rendersNothing": true,
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "A deliberately long accessible name that keeps going well past what a button can show on one line, followed by an unbroken token: https://example.test/assets/0123456789abcdef0123456789abcdef0123456789abcdef",
+        "title": "A deliberately long accessible name that keeps going well past what a button can show on one line, followed by an unbroken token: https://example.test/assets/0123456789abcdef0123456789abcdef0123456789abcdef"
+      },
+      "composition": {
+        "specimen": {
+          "export": "AsChild",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A long child label wraps inside the merged element without clipping.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='primitives.slot']"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long label and unbroken token",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Slot"
+}

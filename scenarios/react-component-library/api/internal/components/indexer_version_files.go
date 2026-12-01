@@ -79,7 +79,7 @@ func (idx *Indexer) catalogPorts(catalogID string) ([]string, []string, bool) {
 	return nil, nil, false
 }
 
-func (idx *Indexer) readVersionStory(sourcePath, libraryID, version string, assetKind AssetKind, componentSource string) (*ComponentStory, []IndexFinding, []string) {
+func (idx *Indexer) readVersionStory(sourcePath, libraryID, version string, assetKind AssetKind, surface PropSurface) (*ComponentStory, []IndexFinding, []string) {
 	// Foundations are source-only closure members. The story-contract schema
 	// intentionally has no foundation kind, so legacy story-shaped companions
 	// beside them must not be reported as malformed component contracts.
@@ -150,10 +150,13 @@ func (idx *Indexer) readVersionStory(sourcePath, libraryID, version string, asse
 			}
 		}
 	}
-	derivedArgs := StoryArgsSchema{Fields: DeriveStoryFields(componentSource)}
+	derivedArgs := StoryArgsSchema{Fields: surface.StoryFields()}
 	args, _ := json.Marshal(derivedArgs)
 	environment, _ := json.Marshal(contract.Environment)
-	stories, _ := json.Marshal(contract.Stories)
+	stories, err := StoryReadModelJSON(contract)
+	if err != nil {
+		return nil, []IndexFinding{invalidStoryFinding(sourcePath, "/stories", "encodable stories", "", err.Error())}, nil
+	}
 	normalized, _ := json.Marshal(contract)
 	return &ComponentStory{LibraryID: libraryID, Version: version, SchemaVersion: contract.SchemaVersion, Kind: contract.Kind, Title: contract.Title, ArgsJSON: string(args), EnvironmentJSON: string(environment), StoriesJSON: string(stories), ContractJSON: string(normalized), SourcePath: sourcePath}, findings, nil
 }

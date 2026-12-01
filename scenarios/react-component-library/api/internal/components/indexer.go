@@ -2,6 +2,7 @@ package components
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -51,7 +52,10 @@ type Indexer struct {
 	observer         UpsertObserver
 	assetDirectories []string
 	kitVocabularies  map[string][]string
-	kitVocabularyErr error
+	// setupErr is a fault in what the indexer reads at construction (the gate
+	// declarations, the kit vocabularies); Run and Index report it instead of
+	// indexing against a vocabulary that failed to load.
+	setupErr error
 }
 
 // SetUpsertObserver installs the post-upsert seam. Designed to be
@@ -70,9 +74,12 @@ func NewIndexer(repo Repository, root string, fsys fs.FS) *Indexer {
 		diskMutationRoot = root
 		fsys = os.DirFS(root)
 	}
-	idx := &Indexer{diskMutationRoot: diskMutationRoot, repo: repo, root: root, fs: fsys, assetDirectories: CatalogKindDirectories(root)}
-	if repoRoot := repositoryRootFromLibrary(root); repoRoot != "" {
-		idx.kitVocabularies, idx.kitVocabularyErr = loadKitTokenVocabularies(repoRoot)
+	idx := &Indexer{diskMutationRoot: diskMutationRoot, repo: repo, root: root, fs: fsys}
+	idx.assetDirectories, idx.setupErr = CatalogKindDirectories()
+	if repoRoot := RepositoryRootFromLibrary(root); repoRoot != "" {
+		var kitErr error
+		idx.kitVocabularies, kitErr = loadKitTokenVocabularies(repoRoot)
+		idx.setupErr = errors.Join(idx.setupErr, kitErr)
 	}
 	return idx
 }
@@ -114,8 +121,8 @@ func (idx *Indexer) indexManifest(ctx context.Context, path, targetVersion strin
 		}
 		defer release()
 	}
-	if idx.kitVocabularyErr != nil {
-		return Component{}, idx.kitVocabularyErr
+	if idx.setupErr != nil {
+		return Component{}, idx.setupErr
 	}
 	if idx.fs == nil {
 		return Component{}, fmt.Errorf("indexer has no filesystem configured")
@@ -229,8 +236,8 @@ func (idx *Indexer) Run(ctx context.Context) (IndexResult, error) {
 		defer release()
 	}
 	var result IndexResult
-	if idx.kitVocabularyErr != nil {
-		return result, idx.kitVocabularyErr
+	if idx.setupErr != nil {
+		return result, idx.setupErr
 	}
 	// A manifest that was discovered but failed validation/upsert is still a
 	// live filesystem asset. Protect its last-known registry row from the
@@ -255,6 +262,7 @@ func (idx *Indexer) Run(ctx context.Context) (IndexResult, error) {
 		return result, fmt.Errorf("read released version hash registry: %w", err)
 	}
 
+	idx.prefetchPropSurfaces(ctx)
 	walkErr := fs.WalkDir(idx.fs, ".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err

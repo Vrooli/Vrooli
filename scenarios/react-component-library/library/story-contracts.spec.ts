@@ -4,19 +4,43 @@ import * as Icons from "lucide-react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  hookEntryOf,
+  hookFixture,
+  isRenderableComponent,
   jsdomEnv,
+  resolveFixtures,
+  resolveStoryProps,
   runStory,
 } from "../api/handlers/preview/assets/story-evaluator.js";
+import {
+  applyFieldDefaults,
+  mountingPlan,
+  type StoryField,
+} from "./story-mounting";
+import {
+  isAuthoredVersion,
+  isDeclared,
+  staleDeclarations,
+  versionLocation,
+  type ReleasePointers,
+  type StoryDeclarations,
+} from "./story-scope";
 import { setLocale } from "../ui/src/i18n";
+import browserOnlyStories from "./jsdom-browser-only.json";
+import expectedAdvisories from "./expected-advisories.json";
+import { expectConsoleOutput } from "../ui/src/test-console-policy";
 import { renderWithProviders as render } from "../ui/src/test-utils";
-import { UndoManagerProvider } from "@vrooli/react-component-library/UndoManager/1";
-import { ToastManagerProvider } from "@vrooli/react-component-library/ToastManager/1";
 import App from "../ui/src/App";
-import { pageStoryContracts, installPageAPIState } from "../ui/src/page-stories";
+import {
+  pageStoryContracts,
+  installPageAPIState,
+} from "../ui/src/page-stories";
 
 type StoryContract = {
   kind?: string;
   title?: string;
+  args?: { fields?: StoryField[] };
+  environment?: Parameters<typeof resolveFixtures>[0];
   stories?: Array<Record<string, unknown>>;
 };
 type StoryModule = Record<string, unknown>;
@@ -26,27 +50,34 @@ const previewHarnessModules = import.meta.glob(
   { eager: true },
 ) as Record<string, Record<string, unknown>>;
 
-const previewHarness = (directory: string, exportName: string) => {
-  const entry = Object.entries(previewHarnessModules).find(([path]) =>
-    path.endsWith(`/${directory}/versions/1.0.0/${exportName}.tsx`),
-  );
-  return entry?.[1][exportName] as
-    | React.ComponentType<Record<string, unknown>>
-    | undefined;
-};
+// A story's harness is whichever harness module exports the name it declares,
+// as the preview bundle resolves it.
+const harnessExport = (name: string | undefined) =>
+  Object.values(previewHarnessModules)
+    .map((module) => (name ? module[name] : undefined))
+    .find(isRenderableComponent) as React.ElementType | undefined;
 
-const ControlledState = previewHarness("controlled-state", "ControlledState");
-const Direct = previewHarness("direct", "Direct");
-const Showcase = previewHarness("showcase", "Showcase");
-
-const contracts = import.meta.glob("./**/story.json", {
+const manifests = import.meta.glob("./**/component.json", {
   eager: true,
   import: "default",
-}) as Record<string, StoryContract>;
+}) as Record<string, ReleasePointers>;
+// Only the versions a failure can still be fixed in: latest release and draft.
+const contracts = Object.fromEntries(
+  Object.entries(
+    import.meta.glob("./**/story.json", {
+      eager: true,
+      import: "default",
+    }) as Record<string, StoryContract>,
+  ).filter(([path]) => isAuthoredVersion(path, manifests)),
+);
 const modules = import.meta.glob("./**/versions/**/*.{ts,tsx}") as Record<
   string,
   () => Promise<StoryModule>
 >;
+
+/** Markers a component sets while asynchronous work is still settling. */
+const PENDING_SELECTOR = '[data-highlighted="false"]';
+const PENDING_WAIT_MS = 10_000;
 
 describe("application page story contracts", () => {
   afterEach(() => cleanup());
@@ -57,12 +88,25 @@ describe("application page story contracts", () => {
         const restore = installPageAPIState(story.apiState ?? []);
         try {
           render(React.createElement(App), { route: contract.route });
-          const result = await runStory({ ...story, kind: "page" }, { document, window }, {
-            ...jsdomEnv, browser: true,
-            queries: await import("@testing-library/react"),
-            wait: async milliseconds => { await act(async () => { await new Promise(resolve => setTimeout(resolve, milliseconds)); }); },
-            flush: async () => { await act(async () => {}); },
-          });
+          const result = await runStory(
+            { ...story, kind: "page" },
+            { document, window },
+            {
+              ...jsdomEnv,
+              browser: true,
+              queries: await import("@testing-library/react"),
+              wait: async (milliseconds) => {
+                await act(async () => {
+                  await new Promise((resolve) =>
+                    setTimeout(resolve, milliseconds),
+                  );
+                });
+              },
+              flush: async () => {
+                await act(async () => {});
+              },
+            },
+          );
           expect(result.failures).toEqual([]);
         } finally {
           cleanup();
@@ -73,125 +117,34 @@ describe("application page story contracts", () => {
   }
 });
 
-const isRenderableComponent = (value: unknown): value is React.ElementType =>
-  typeof value === "function" ||
-  Boolean(
-    value &&
-      typeof value === "object" &&
-      typeof (value as { $$typeof?: unknown }).$$typeof === "symbol",
-  );
-
-// Contracts use the same JSON-safe value language as the browser harness.
-const resolveStoryValue = (
-  value: unknown,
-  log: (...args: unknown[]) => void,
-): unknown => {
-  if (Array.isArray(value))
-    return value.map((item) => resolveStoryValue(item, log));
-  if (!value || typeof value !== "object") return value;
-  const structured = value as Record<string, unknown>;
-  if (Object.prototype.hasOwnProperty.call(structured, "$text"))
-    return String(structured.$text ?? "");
-  if (Object.prototype.hasOwnProperty.call(structured, "$handler")) {
-    const name = String(structured.$handler || "handler");
-    return (...args: unknown[]) => log(name, ...args);
-  }
-  if (Object.prototype.hasOwnProperty.call(structured, "$rowKey")) {
-    const field = String(structured.$rowKey || "id");
-    return (row: Record<string, unknown> | null | undefined, index: number) =>
-      String(row?.[field] ?? index);
-  }
-  if (Object.prototype.hasOwnProperty.call(structured, "$icon")) {
-    const icon =
-      (Icons as Record<string, unknown>)[String(structured.$icon)] ??
-      Icons.Circle;
-    return React.createElement(icon as React.ElementType, {
-      "aria-hidden": true,
-      className:
-        typeof structured.className === "string"
-          ? structured.className
-          : "h-4 w-4",
-    });
-  }
-  if (Object.prototype.hasOwnProperty.call(structured, "$node")) {
-    const type = String(structured.$node || "span");
-    const props = resolveStoryValue(structured.props || {}, log) as Record<
-      string,
-      unknown
-    >;
-    const children = resolveStoryValue(structured.children || [], log);
-    return React.createElement(
-      type,
-      props,
-      ...(Array.isArray(children) ? children : [children]),
-    );
-  }
-  if (Object.prototype.hasOwnProperty.call(structured, "$columns")) {
-    return (Array.isArray(structured.$columns) ? structured.$columns : []).map(
-      (column) => {
-        const definition = column as Record<string, unknown>;
-        const field = String(definition.field || "");
-        return {
-          id: definition.id,
-          header: definition.header,
-          className: definition.className,
-          accessor: (row: Record<string, unknown>) =>
-            definition.badge
-              ? React.createElement(
-                  "span",
-                  {
-                    className:
-                      "inline-flex rounded-pill border border-app-border px-2 py-1 text-xs",
-                  },
-                  row[field],
-                )
-              : row[field],
-          sortValue: definition.sortable
-            ? (row: Record<string, unknown>) => row[field]
-            : undefined,
-          searchValue: definition.searchable
-            ? (row: Record<string, unknown>) => String(row[field] ?? "")
-            : undefined,
-        };
-      },
-    );
-  }
-  if (Object.prototype.hasOwnProperty.call(structured, "$filters")) {
-    return (Array.isArray(structured.$filters) ? structured.$filters : []).map(
-      (filter) => {
-        const definition = filter as Record<string, unknown>;
-        const field = String(definition.field || "");
-        return {
-          id: definition.id,
-          label: definition.label,
-          predicate: (row: Record<string, unknown>) =>
-            row[field] === definition.equals,
-        };
-      },
-    );
-  }
-  return Object.fromEntries(
-    Object.entries(structured).map(([key, child]) => [
-      key,
-      resolveStoryValue(child, log),
-    ]),
-  );
-};
-
 const sourceForContract = (contractPath: string) => {
   const versionDirectory = contractPath.slice(0, contractPath.lastIndexOf("/"));
   const candidates = Object.entries(modules).filter(([path]) =>
     path.startsWith(`${versionDirectory}/`),
   );
-  const preferred = componentNameForContract(contractPath)
-    .split(/[-_]/)
-    .map((part) => part.slice(0, 1).toUpperCase() + part.slice(1))
-    .join("");
+  const preferred = pascalComponentName(contractPath);
   return (
     candidates.find(([path]) => path.endsWith(`/${preferred}.tsx`))?.[1] ??
+    // A kebab-case asset (markdown-renderer) keeps its entry in a kebab-case file.
+    candidates.find(
+      ([path]) =>
+        path.endsWith(".tsx") &&
+        !path.endsWith("/story.tsx") &&
+        fileStem(path).toLowerCase() === preferred.toLowerCase(),
+    )?.[1] ??
     candidates.find(([path]) => !path.endsWith("/story.tsx"))?.[1]
   );
 };
+
+const fileStem = (path: string) =>
+  (path.split("/").pop() ?? "").replace(/\.[^.]+$/, "").replace(/[-_]/g, "");
+
+/** The component's export name for a kebab-case or snake_case asset folder. */
+const pascalComponentName = (contractPath: string) =>
+  componentNameForContract(contractPath)
+    .split(/[-_]/)
+    .map((part) => part.slice(0, 1).toUpperCase() + part.slice(1))
+    .join("");
 
 const storyModuleForContract = (contractPath: string) => {
   const versionDirectory = contractPath.slice(0, contractPath.lastIndexOf("/"));
@@ -207,94 +160,33 @@ const componentNameForContract = (contractPath: string) => {
 };
 
 const componentFromModule = (module: StoryModule, contractPath: string) => {
-  const preferredName = componentNameForContract(contractPath);
-  if (isRenderableComponent(module[preferredName]))
-    return module[preferredName];
+  for (const preferredName of [componentNameForContract(contractPath), pascalComponentName(contractPath)]) {
+    if (isRenderableComponent(module[preferredName])) return module[preferredName];
+  }
   if (isRenderableComponent(module.default)) return module.default;
   return Object.values(module).find(isRenderableComponent);
 };
 
-const harnessForStory = (story: Record<string, unknown>) => {
-  const name = (
-    story.composition as { harness?: { export?: string } } | undefined
-  )?.harness?.export;
-  if (name === "Showcase") return Showcase;
-  if (name === "ControlledState") return ControlledState;
-  if (name === "Direct") return Direct;
-  return undefined;
-};
+const browserOnly: StoryDeclarations = browserOnlyStories;
+const advisoryExpected: StoryDeclarations = expectedAdvisories;
 
-const hookFixture = (
-  hook: (...args: any[]) => any,
-  args: Record<string, unknown>,
-  environment: unknown,
-) => {
-  return function HookFixture() {
-    const fixture =
-      (environment as Record<string, unknown>)?.voiceInput || "idle";
-    const media = {
-      acquire: () =>
-        fixture === "permission-denied"
-          ? Promise.reject(new Error("permission denied"))
-          : Promise.resolve({
-              stop() {},
-              onEnded() {
-                return () => undefined;
-              },
-            }),
-    };
-    const adapter = { connect: async () => undefined, stop: () => undefined };
-    const voice = hook({
-      adapter,
-      media,
-      mode: args.mode || (fixture === "timeout" ? "timeout" : "always-on"),
-      timeoutMs: 1,
-    });
-    return React.createElement(
-      "div",
-      { role: "status", "data-rcl-hook-root": true },
-      React.createElement(
-        "button",
-        {
-          type: "button",
-          "data-rcl-hook-action": "start",
-          onClick: () => void voice.start?.(),
-        },
-        "Start",
+describe("story declarations", () => {
+  it("name only authored stories, each with a reason", () => {
+    // A story that cannot be mounted without layout is verified by the browser
+    // harness instead, and a story that provokes the usage-contract advisory on
+    // purpose must still provoke it. A declaration must not outlive the story it
+    // excuses: once a version stops being the latest release or the draft, its
+    // entry is stale and is reported here to be deleted.
+    expect([
+      ...staleDeclarations(browserOnly, contracts).map(
+        (p) => `jsdom-browser-only: ${p}`,
       ),
-      React.createElement(
-        "button",
-        {
-          type: "button",
-          "data-rcl-hook-action": "stop",
-          onClick: () => void voice.stop?.(),
-        },
-        "Stop",
+      ...staleDeclarations(advisoryExpected, contracts).map(
+        (p) => `expected-advisories: ${p}`,
       ),
-      React.createElement(
-        "output",
-        null,
-        voice.state || voice.voiceState || "idle",
-      ),
-    );
-  };
-};
-
-if (typeof window.matchMedia !== "function") {
-  Object.defineProperty(window, "matchMedia", {
-    configurable: true,
-    value: (query: string): MediaQueryList => ({
-      matches: false,
-      media: query,
-      onchange: null,
-      addListener: () => undefined,
-      removeListener: () => undefined,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-      dispatchEvent: () => false,
-    }),
+    ]).toEqual([]);
   });
-}
+});
 
 describe("live library story contracts", () => {
   afterEach(() => cleanup());
@@ -302,7 +194,17 @@ describe("live library story contracts", () => {
   for (const [contractPath, contract] of Object.entries(contracts)) {
     for (const story of contract.stories || []) {
       const storyName = String(story.name || story.id || "unnamed");
-      it(`${contract.title || contractPath} > ${storyName}`, async () => {
+      // Name the version so a failure points at the asset@version to fix.
+      const subject = `${contract.title || componentNameForContract(contractPath)}@${versionLocation(contractPath)?.version ?? "?"}`;
+      const run = isDeclared(browserOnly, contractPath, story.id)
+        ? it.skip
+        : it;
+      run(`${subject} > ${storyName}`, async () => {
+        // Only a story declared to provoke the usage-contract advisory may emit
+        // it, and it must: any other advisory is a misuse to fix in the story.
+        if (isDeclared(advisoryExpected, contractPath, story.id)) {
+          expectConsoleOutput(/\[RCL usage contract\]/, { required: true });
+        }
         const loader = sourceForContract(contractPath);
         expect(
           loader,
@@ -310,296 +212,90 @@ describe("live library story contracts", () => {
         ).toBeDefined();
         const component = componentFromModule(await loader!(), contractPath);
         const log = () => undefined;
-        const args = resolveStoryValue(
-          story.args && typeof story.args === "object" ? story.args : {},
+        const plan = mountingPlan({ ...story, kind: contract.kind });
+        // The same values the harness mounts: the API's field defaults, then the
+        // harness's own value resolution. Nothing is added to make a story mount;
+        // a story the browser cannot mount does not mount here either.
+        const environment = (story.environment ?? {}) as Record<
+          string,
+          unknown
+        >;
+        const args = resolveStoryProps(
+          React,
+          Icons as Record<string, unknown>,
           log,
-        ) as Record<string, unknown>;
-        const componentName = componentNameForContract(contractPath);
-        if (componentName === "ArrayField") {
-          args.store = {
-            subscribe: () => () => undefined,
-            getField: () => ({ value: [] }),
-            setValue: () => undefined,
-          };
-          args.field = "items";
-          args.label = "Items";
-          args.renderItem = () => React.createElement("span", null, "Item");
-          args.createItem = () => ({}) as never;
-        }
-        if (componentName === "Avatar") args.name ??= "Ada Lovelace";
-        if (componentName === "AttachmentPreview") args.name = "attachment.txt";
-        if (componentName === "BottomNav") {
-          args.items ??= [
-            {
-              id: "home",
-              label: "Home",
-              icon: React.createElement(Icons.Circle),
-              href: "#home",
-            },
-          ];
-          args.label ??= "Primary navigation";
-        }
-        if (componentName === "DataTable") {
-          args.rows ??= [];
-          args.columns ??= [];
-          args.getRowKey ??= (_row: unknown, index: number) => String(index);
-          args.caption ??= "Records";
-        }
-        if (componentName === "Chart") {
-          args.data ??= [{ id: "sample", label: "Sample", value: 1 }];
-          args.title ??= "Sample chart";
-        }
-        if (componentName === "CartesianCharts") {
-          args.data ??= [{ id: "sample", label: "Sample", value: 1 }];
-          args.title ??= "Sample chart";
-        }
-        if (componentName === "ConflictResolutionFlow") {
-          args.fields ??= [
-            { id: "sample", label: "Sample", local: "local", remote: "remote" },
-          ];
-        }
-        if (componentName === "Select") args.options ??= [];
-        if (componentName === "markdown-renderer")
-          args.content ??= "# Markdown renderer";
-        if (componentName === "FilePreview") args.name ??= "attachment.txt";
-        if (componentName === "GeneratedForm") {
-          args.fields ??= [{ name: "title", type: "text", label: "Title" }];
-        }
-        if (
-          componentName === "ComputedField" ||
-          componentName === "ConditionalField" ||
-          componentName === "ObjectField"
-        ) {
-          args.store ??= {
-            subscribe: () => () => undefined,
-            getValues: () => ({ enabled: true, title: "Sample" }),
-            getField: () => ({
-              value: "Sample",
-              defaultValue: "Sample",
-              dirty: false,
-            }),
-            setValue: () => undefined,
-          };
-          args.field ??= "title";
-        }
-        if (componentName === "ComputedField") {
-          args.compute ??= (values: Record<string, unknown>) => values.title;
-          args.label ??= "Computed value";
-        }
-        if (componentName === "ConditionalField") {
-          args.when ??= () => true;
-          args.children ??= React.createElement(
-            "span",
-            null,
-            "Conditional content",
-          );
-        }
-        if (componentName === "ObjectField") {
-          args.title ??= "Details";
-          args.children ??= React.createElement("span", null, "Object content");
-        }
-        if (componentName === "GlobalCommandSystem") {
-          args.commands ??= [
-            { id: "help", label: "Help", run: () => undefined },
-          ];
-        }
-        if (componentName === "MasterDetail") {
-          args.items ??= [{ id: "one", title: "One", value: "one" }];
-        }
-        if (componentName === "Message") {
-          args.actor ??= { name: "Assistant" };
-          args.content ??= "A message";
-        }
-        if (componentName === "MonetizationAccount") {
-          args.plan ??= "pro";
-          args.status ??= "active";
-          args.credits ??= 42;
-        }
-        if (componentName === "RadioGroup") {
-          args.options ??= [
-            { value: "one", label: "One" },
-            { value: "two", label: "Two" },
-          ];
-          args.label ??= "Choice";
-        }
-        if (componentName === "ResourceCollection") {
-          args.title ??= "Resources";
-          args.rows ??= [{ id: "one", name: "One" }];
-          args.columns ??= [
-            {
-              id: "name",
-              header: "Name",
-              accessor: (row: Record<string, unknown>) => row.name,
-            },
-          ];
-          args.getRowKey ??= (row: Record<string, unknown>, index: number) =>
-            String(row.id ?? index);
-        }
-        if (componentName === "StoryPalette") {
-          args.stories ??= [{ id: "default", label: "Default" }];
-        }
-        if (componentName === "Toolbar") {
-          args.items ??= [{ id: "action", label: "Action" }];
-          args.label ??= "Toolbar";
-        }
-        if (componentName === "Sortable") {
-          args.items ??= [{ id: "one", value: "One", label: "One" }];
-        }
-        if (componentName === "MorphingIcon") {
-          args.icon ??= "send";
-          args.from ??= "check";
-          args.label ??= "Icon";
-        }
-        if (componentName === "SidebarShell") {
-          Object.defineProperty(window, "innerWidth", {
-            configurable: true,
-            value: 1280,
-          });
-        }
-        const environment =
-          story.environment && typeof story.environment === "object"
-            ? story.environment
-            : {};
-        const fixtures = Object.fromEntries(
-          Object.entries(environment as Record<string, unknown>).map(
-            ([key, value]) => [key, { value }],
+          applyFieldDefaults(
+            (story.args ?? {}) as Record<string, unknown>,
+            contract.args?.fields,
           ),
         );
-        const specimenExport = (
-          story.composition as { specimen?: { export?: string } } | undefined
-        )?.specimen?.export;
+        const fixtures = resolveFixtures(contract.environment, environment);
+        const composition = story.composition as
+          | {
+              harness?: { export?: string; config?: Record<string, unknown> };
+              specimen?: { export?: string };
+            }
+          | undefined;
         const storyLoader = storyModuleForContract(contractPath);
         const storyModule = storyLoader ? await storyLoader() : {};
-        const specimen = specimenExport
-          ? storyModule[specimenExport]
+        const specimen = composition?.specimen?.export
+          ? storyModule[composition.specimen.export]
           : undefined;
-        const harness = harnessForStory(story);
-        expect(
-          specimen || component,
-          `missing renderable export for ${contractPath}`,
-        ).toBeDefined();
         await setLocale("en");
 
-        const directArgs = { ...args };
-        if (componentName === "Icon")
-          directArgs.label ??= String(directArgs.name || "Icon");
-        if (componentName === "Dialog") {
-          directArgs.open ??= true;
-          directArgs.title ??= "Dialog";
-          directArgs.children ??= React.createElement(
-            "p",
-            null,
-            "Dialog content",
-          );
-          directArgs.closeLabel ??= "Close dialog";
-          directArgs.onClose ??= () => undefined;
-        }
-        const renderDirectComponent = () => {
-          if (componentName === "UndoBanner") {
-            render(
-              React.createElement(
-                UndoManagerProvider,
-                null,
-                React.createElement(component as React.ElementType, directArgs),
-              ),
-            );
-          } else if (componentName === "Toast") {
-            render(
-              React.createElement(
-                ToastManagerProvider,
-                null,
-                React.createElement(component as React.ElementType, directArgs),
-              ),
-            );
-          } else {
-            render(
-              React.createElement(component as React.ElementType, directArgs),
-            );
-          }
-        };
-
-        // A version may intentionally reuse another version's specimen. Mount
-        // the contract's own source first so coverage follows the version
-        // under test instead of silently measuring only the reused specimen.
-        // A composed story is the contract's valid construction path. Trying
-        // to mount its raw component with an empty args object first creates a
-        // false failure for components whose required input is supplied by the
-        // specimen (Banner is one example). When the story has real direct
-        // arguments, retain the extra mount so a reused specimen still covers
-        // the version named by this contract.
-        if (
-          contract.kind !== "hook" &&
-          typeof specimen === "function" &&
-          specimen !== component &&
-          Object.keys(directArgs).length > 0
-        ) {
-          await act(async () => {
-            renderDirectComponent();
-          });
-          await act(async () => {
-            await new Promise((resolve) => window.setTimeout(resolve, 20));
-          });
-          cleanup();
-          document.body.replaceChildren();
-        }
-
         await act(async () => {
-          if (harness) {
+          if (plan === "harness") {
+            const harness = harnessExport(composition?.harness?.export);
+            expect(
+              harness,
+              `missing harness export ${composition?.harness?.export}`,
+            ).toBeDefined();
             expect(
               component,
               `missing renderable subject for ${contractPath}`,
             ).toBeDefined();
             render(
-              React.createElement(harness, {
+              React.createElement(harness as React.ElementType, {
                 subject: component,
                 args,
+                config: composition?.harness?.config ?? {},
                 environment,
                 fixtures,
                 log,
-                config: (
-                  story.composition as
-                    | { harness?: { config?: Record<string, unknown> } }
-                    | undefined
-                )?.harness?.config,
               }),
             );
-          } else if (typeof specimen === "function") {
+          } else if (plan === "specimen") {
+            expect(
+              specimen,
+              `missing specimen export ${composition?.specimen?.export} for ${contractPath}`,
+            ).toBeTypeOf("function");
             render(
-              React.createElement(specimen, {
+              React.createElement(specimen as React.ElementType, {
                 args,
                 environment,
                 fixtures,
                 log,
               }),
             );
-          } else if (contract.kind === "hook") {
+          } else if (plan === "hook") {
+            const entry = hookEntryOf(await loader!());
+            expect(entry, `${contractPath} exports no use* hook`).toBeDefined();
             render(
               React.createElement(
                 hookFixture(
-                  component as (...args: any[]) => any,
+                  React,
+                  entry!,
                   args,
                   environment,
-                ),
-              ),
-            );
-          } else if (componentName === "UndoBanner") {
-            render(
-              React.createElement(
-                UndoManagerProvider,
-                null,
-                React.createElement(component as React.ElementType, args),
-              ),
-            );
-          } else if (componentName === "Toast") {
-            render(
-              React.createElement(
-                ToastManagerProvider,
-                null,
-                React.createElement(component as React.ElementType, args),
+                ) as React.ElementType,
               ),
             );
           } else {
-            renderDirectComponent();
+            expect(
+              component,
+              `missing renderable export for ${contractPath}`,
+            ).toBeDefined();
+            render(React.createElement(component as React.ElementType, args));
           }
         });
         // The browser harness gives mounted effects a short settling window
@@ -608,6 +304,14 @@ describe("live library story contracts", () => {
         await act(async () => {
           await new Promise((resolve) => window.setTimeout(resolve, 60));
         });
+        // Components that finish work asynchronously (lazy syntax highlighting)
+        // publish a not-ready marker; wait for it inside act, within a bound.
+        const pendingDeadline = Date.now() + PENDING_WAIT_MS;
+        while (document.querySelector(PENDING_SELECTOR) && Date.now() < pendingDeadline) {
+          await act(async () => {
+            await new Promise((resolve) => window.setTimeout(resolve, 20));
+          });
+        }
 
         const result = await runStory(
           {

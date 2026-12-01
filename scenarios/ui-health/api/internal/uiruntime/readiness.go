@@ -5,23 +5,11 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/vrooli/api-core/readinessprofile"
 	"ui-health/internal/services/manifestvalidation"
 )
 
-type readinessProfile struct {
-	Pages []struct {
-		Routes        []string `json:"routes"`
-		RuntimeRoutes []string `json:"runtimeRoutes"`
-		Regions       []struct {
-			ID        string `json:"id"`
-			Required  bool   `json:"required"`
-			Lifecycle struct {
-				Kind   string   `json:"kind"`
-				States []string `json:"states"`
-			} `json:"lifecycle"`
-		} `json:"regions"`
-	} `json:"pages"`
-}
+type readinessProfile readinessprofile.Profile
 
 type requiredSurface struct {
 	id       string
@@ -38,7 +26,7 @@ func (p *readinessProfile) requiredSurfacesForRoute(route string) []requiredSurf
 	for _, page := range p.Pages {
 		matched := false
 		for _, declared := range append(page.Routes, page.RuntimeRoutes...) {
-			if declared == route || matchesRouteTemplate(declared, route) {
+			if declared == route || readinessprofile.RouteTemplateMatches(declared, route) {
 				matched = true
 				break
 			}
@@ -147,7 +135,7 @@ func (p *readinessProfile) unresolvedRouteTemplates() []string {
 }
 
 func isUnresolvedRouteTemplate(route string) bool {
-	for _, segment := range strings.Split(routePath(route), "/") {
+	for _, segment := range strings.Split(readinessprofile.RoutePath(route), "/") {
 		if strings.HasPrefix(segment, ":") && len(segment) > 1 {
 			return true
 		}
@@ -156,7 +144,7 @@ func isUnresolvedRouteTemplate(route string) bool {
 }
 
 func instantiateRouteTemplate(template string, candidates []string) (string, bool) {
-	templatePath := routePath(template)
+	templatePath := readinessprofile.RoutePath(template)
 	pattern := strings.Split(strings.Trim(templatePath, "/"), "/")
 	lastParam := -1
 	for i, segment := range pattern {
@@ -168,7 +156,7 @@ func instantiateRouteTemplate(template string, candidates []string) (string, boo
 		return template, true
 	}
 	for _, candidate := range candidates {
-		candidatePath := routePath(candidate)
+		candidatePath := readinessprofile.RoutePath(candidate)
 		segments := strings.Split(strings.Trim(candidatePath, "/"), "/")
 		if len(segments) <= lastParam {
 			continue
@@ -192,33 +180,6 @@ func instantiateRouteTemplate(template string, candidates []string) (string, boo
 		}
 	}
 	return "", false
-}
-
-func routePath(route string) string {
-	if i := strings.IndexByte(route, '?'); i >= 0 {
-		return route[:i]
-	}
-	return route
-}
-
-func matchesRouteTemplate(template, route string) bool {
-	pattern := strings.Split(strings.Trim(routePath(template), "/"), "/")
-	actual := strings.Split(strings.Trim(routePath(route), "/"), "/")
-	if len(pattern) != len(actual) || !isUnresolvedRouteTemplate(template) {
-		return false
-	}
-	for i, segment := range pattern {
-		if strings.HasPrefix(segment, ":") {
-			if actual[i] == "" {
-				return false
-			}
-			continue
-		}
-		if segment != actual[i] {
-			return false
-		}
-	}
-	return true
 }
 
 func readinessSurfaceFindings(layoutJSON string, expected []requiredSurface, url, viewport string) []manifestvalidation.Finding {
@@ -286,6 +247,19 @@ func readinessSurfaceFindings(layoutJSON string, expected []requiredSurface, url
 		findings = append(findings, manifestvalidation.Finding{Severity: manifestvalidation.SeverityInfo, Code: "runtime_page_partial", Location: location, Message: "page aggregation is partial because an optional experience surface reported error", Suggestion: "Verify the primary task remains usable and expose partial-state guidance to the user."})
 	}
 	return findings
+}
+
+func filterGeometryOptOutFindings(findings []manifestvalidation.Finding, codes map[string]struct{}) []manifestvalidation.Finding {
+	if len(codes) == 0 {
+		return findings
+	}
+	filtered := findings[:0]
+	for _, finding := range findings {
+		if _, optedOut := codes[finding.Code]; !optedOut {
+			filtered = append(filtered, finding)
+		}
+	}
+	return filtered
 }
 
 func isTerminalSurfaceState(surface requiredSurface, state string) bool {

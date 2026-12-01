@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -47,12 +48,6 @@ func ValidateVersionShape(root, versionDir, assetName string, newOnly bool) ([]s
 	if err != nil {
 		return nil, err
 	}
-	allowed := map[string]bool{
-		"story.tsx": true, "story.json": true, "dependencies.json": true,
-		"experience-contract.json": true, "usage-contract.json": true, "preview.png": true,
-		assetName + ".ts": true, assetName + ".tsx": true,
-		assetName + ".css": true, assetName + ".strings.ts": true,
-	}
 	var problems []string
 	hasEntry := false
 	hasStorySource, hasStoryContract, hasLock := false, false, false
@@ -62,7 +57,7 @@ func ValidateVersionShape(root, versionDir, assetName string, newOnly bool) ([]s
 			continue
 		}
 		name := entry.Name()
-		if !allowed[name] {
+		if !canonicalVersionFile(name, assetName) {
 			problems = append(problems, "./"+name+": file is not part of the canonical version shape")
 			continue
 		}
@@ -93,6 +88,89 @@ func ValidateVersionShape(root, versionDir, assetName string, newOnly bool) ([]s
 	}
 	sort.Strings(problems)
 	return problems, nil
+}
+
+// canonicalVersionFile is the one definition of the files a new version may
+// carry. The shape check rejects the rest; draft-begin leaves them behind.
+func canonicalVersionFile(name, assetName string) bool {
+	switch name {
+	case "story.tsx", "story.json", "dependencies.json", "experience-contract.json", "usage-contract.json", "preview.png",
+		assetName + ".ts", assetName + ".tsx", assetName + ".css", assetName + ".strings.ts":
+		return true
+	}
+	return false
+}
+
+var relativeImport = regexp.MustCompile(`(?:from|import)\s*\(?\s*["']\./([^"'/]+)["']`)
+
+// ValidateLibraryVersionShape applies the repository's version-shape policy to a
+// version directory of the library at libraryRoot (versionDir may be relative to
+// it). The policy lives under the repository root, not the library, so the
+// root is derived from the library; a library outside a repository that carries
+// the policy is not governed and reports nothing.
+func ValidateLibraryVersionShape(libraryRoot, versionDir, assetName string) ([]string, error) {
+	if !versionShapeInForce(libraryRoot) {
+		return nil, nil
+	}
+	if !filepath.IsAbs(versionDir) {
+		versionDir = filepath.Join(libraryRoot, versionDir)
+	}
+	return ValidateVersionShape(RepositoryRootFromLibrary(libraryRoot), versionDir, assetName, false)
+}
+
+// versionShapeInForce reports whether the repository's version-shape policy
+// governs this library. An isolated fixture library carries none, so nothing
+// is rejected there and a draft inherits everything its release had.
+func versionShapeInForce(libraryRoot string) bool {
+	repoRoot := RepositoryRootFromLibrary(libraryRoot)
+	if repoRoot == "" {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(repoRoot, "scenarios", "react-component-library", "catalog", "version-shape.json"))
+	return err == nil
+}
+
+// dropUnshapedFiles removes from a draft's inherited files the legacy artifacts
+// the version-shape rule rejects (selectors.json, vitest *.test.ts) so the new
+// draft starts valid, but keeps any such file the version still imports: a
+// helper module that source depends on is a separate question the shape finding
+// then raises on its own. Imports are followed transitively from the canonical
+// files, so a helper imported only by another kept helper stays too.
+func dropUnshapedFiles(files []ComponentVersionFile, assetName string) []ComponentVersionFile {
+	keep := make(map[string]bool, len(files))
+	var pending []ComponentVersionFile
+	for _, file := range files {
+		if file.IsEntry || canonicalVersionFile(file.Path, assetName) {
+			keep[file.Path] = true
+			pending = append(pending, file)
+		}
+	}
+	byPath := make(map[string]ComponentVersionFile, len(files))
+	for _, file := range files {
+		byPath[file.Path] = file
+	}
+	for len(pending) > 0 {
+		file := pending[0]
+		pending = pending[1:]
+		if !isSourceFile(file.Path) {
+			continue
+		}
+		for _, match := range relativeImport.FindAllStringSubmatch(file.Content, -1) {
+			for _, candidate := range []string{match[1], match[1] + ".ts", match[1] + ".tsx", match[1] + ".js", match[1] + ".json", match[1] + ".css"} {
+				if imported, ok := byPath[candidate]; ok && !keep[candidate] {
+					keep[candidate] = true
+					pending = append(pending, imported)
+				}
+			}
+		}
+	}
+	kept := files[:0:0]
+	for _, file := range files {
+		if keep[file.Path] {
+			kept = append(kept, file)
+		}
+	}
+	return kept
 }
 
 func FormatVersionShapeFindings(problems []string) string { return strings.Join(problems, "; ") }

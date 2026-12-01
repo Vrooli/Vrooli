@@ -826,6 +826,62 @@ func TestAuthoringVersionCopiesRewriteExperienceStoryRef(t *testing.T) {
 	require.NotContains(t, string(releaseContract), "/versions/1.0.1-draft.1/story.json")
 }
 
+// realLibraryRoot lays out a library inside a repository that owns the
+// scenario-level experience tree, the shape of the production library, so a
+// test exercises the real write path rather than the isolated-fixture one.
+func realLibraryRoot(t *testing.T) string {
+	t.Helper()
+	repoRoot := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(repoRoot, "templates", "design", "_base"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(repoRoot, "templates", "design", "_base", "tokens.css"), []byte(":root {}"), 0o644))
+	root := filepath.Join(repoRoot, "scenarios", "react-component-library", "library")
+	require.NoError(t, os.MkdirAll(root, 0o755))
+	return root
+}
+
+func TestIngestInTheRealLibraryRejectsCarryingAVersionLocalExperienceContract(t *testing.T) {
+	root := realLibraryRoot(t)
+	svc := components.NewServiceWithContent(mocks.NewFakeRepository(), components.NewFSContentStore(root))
+	components.SetScenarioSourceReader(svc, scenarioSourceReaderFunc(func(_ context.Context, _, sourceFile string) ([]byte, error) {
+		if sourceFile == "ui/src/components/Panel.tsx" {
+			return []byte(`export default function Panel() { return <div>Panel</div>; }`), nil
+		}
+		return []byte(`{"kind":"experience-component"}`), nil
+	}))
+	input := components.IngestComponentInput{Scenario: "demo", SourceFile: "ui/src/components/Panel.tsx", Slug: "panel", DisplayName: "Panel"}
+
+	input.ExperienceContractPath = "experience/components/panel.json"
+	_, err := svc.IngestComponent(context.Background(), input)
+	require.ErrorContains(t, err, "experience/components/panel.json", "the harvest must say where the contract belongs instead of dropping it")
+	require.NoDirExists(t, filepath.Join(root, "components", "panel"), "a rejected harvest writes nothing")
+
+	input.ExperienceContractPath = ""
+	ingested, err := svc.IngestComponent(context.Background(), input)
+	require.NoError(t, err)
+	require.NoFileExists(t, filepath.Join(root, "components", "panel", "versions", ingested.DraftVersion, "experience-contract.json"))
+}
+
+func TestAuthoringDraftInTheRealLibraryDoesNotCopyAVersionLocalExperienceContract(t *testing.T) {
+	repo := mocks.NewFakeRepository()
+	root := realLibraryRoot(t)
+	svc := components.NewServiceWithContent(repo, components.NewFSContentStore(root))
+	authoring := svc.(components.AuthoringService)
+
+	created, err := svc.InitializeComponent(context.Background(), components.InitializeComponentInput{
+		LibraryID: "react-component-library:Panel", Slug: "Panel", DisplayName: "Panel", InitialVersion: "1.0.0",
+		InitialSource: `export function Panel() { return <section />; }`, ScaffoldExamples: true,
+	})
+	require.NoError(t, err)
+	released := filepath.Join(root, "components", "Panel", "versions", "1.0.0", "experience-contract.json")
+	require.NoError(t, os.WriteFile(released, []byte(`{"kind":"experience-component"}`), 0o600), "a released version may still carry a legacy copy")
+
+	draft, err := authoring.BeginComponentVersion(context.Background(), components.BeginComponentVersionInput{Component: created.Component.LibraryID, Bump: "patch"})
+	require.NoError(t, err)
+
+	require.NoFileExists(t, filepath.Join(root, "components", "Panel", "versions", draft.Version.Version, "experience-contract.json"))
+	require.FileExists(t, released, "releases are immutable; the existing copy is left alone")
+}
+
 func TestAuthoringBeginRollsBackFilesystemAndManifestWhenIndexingFails(t *testing.T) {
 	repo := mocks.NewFakeRepository()
 	root := t.TempDir()

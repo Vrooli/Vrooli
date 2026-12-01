@@ -1,7 +1,8 @@
 import { useTranslation } from "../../i18n";
 import { TOUCH_TARGET_MIN, type StateAudit } from "./checks";
 import { cx } from "../cx";
-import { VERDICT_ICON, VERDICT_KEY, type Verdict } from "../verdicts";
+import { useTranslate } from "../translate";
+import { VERDICT_ICON, verdictLabel, type Verdict } from "../verdicts";
 import type { TemplateNode, TemplateNodeType } from "../templates/spec";
 import type { StudioClaim, InspectorTab } from "./StudioInspector";
 import type { StudioInspectorCheckSummary } from "./studioInspectorCheckSummary";
@@ -15,7 +16,7 @@ function VerdictRow({
   label: string;
   detail: string;
 }) {
-  const { t } = useTranslation();
+  const t = useTranslate();
   const Icon = VERDICT_ICON[verdict];
   return (
     <div className={cx("studio-check", `is-${verdict}`)}>
@@ -26,9 +27,7 @@ function VerdictRow({
         <b>{label}</b>
         <small>{detail}</small>
       </span>
-      <span className="studio-check-verdict">
-        {t(VERDICT_KEY[verdict], { defaultValue: verdict })}
-      </span>
+      <span className="studio-check-verdict">{verdictLabel(verdict, t)}</span>
     </div>
   );
 }

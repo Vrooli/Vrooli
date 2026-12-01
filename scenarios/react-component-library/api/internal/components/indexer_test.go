@@ -16,6 +16,7 @@ import (
 
 	"react-component-library/internal/components"
 	"react-component-library/internal/components/mocks"
+	"react-component-library/internal/gatedecl"
 )
 
 func testDigest(body string) string {
@@ -314,18 +315,13 @@ func TestIndexer_RunIndexesRuntimeServiceFromCanonicalRoot(t *testing.T) {
 
 func TestCanonicalCatalogRootsMatchTestGenieApplicability(t *testing.T) {
 	root := filepath.Clean("../../../")
-	configBytes, err := os.ReadFile(filepath.Join(root, "catalog", "config.json"))
+	declarations, err := gatedecl.All()
 	require.NoError(t, err)
-	var config struct {
-		Gates []struct {
-			AppliesTo []string `json:"appliesTo"`
-		} `json:"gates"`
-	}
-	require.NoError(t, json.Unmarshal(configBytes, &config))
 
-	canonical := components.CatalogKindDirectories(root)
+	canonical, err := components.CatalogKindDirectories()
+	require.NoError(t, err)
 	expected := map[string]struct{}{}
-	for _, gate := range config.Gates {
+	for _, gate := range declarations {
 		for _, kind := range gate.AppliesTo {
 			directory := "components"
 			switch strings.TrimSpace(kind) {
@@ -345,7 +341,7 @@ func TestCanonicalCatalogRootsMatchTestGenieApplicability(t *testing.T) {
 	for _, directory := range canonical {
 		got[directory] = struct{}{}
 	}
-	require.Equal(t, expected, got, "indexer roots must derive from catalog/config.json")
+	require.Equal(t, expected, got, "indexer roots must derive from the gate declarations")
 
 	var descriptor struct {
 		Applicability struct {

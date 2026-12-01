@@ -3,6 +3,7 @@
   "assetKind": "foundation",
   "catalogId": "foundations.tokens",
   "deprecatedVersions": [],
+  "description": "The three-layer semantic design-token system: primitive ramps for spacing, type, radius, elevation, motion, and layering; semantic roles built on them; and component tokens that are the only legal source of a rendered dimension.",
   "designStyles": [
     {
       "affinity": "native",
@@ -10,12 +11,15 @@
       "styleId": "vrooli-default"
     }
   ],
+  "displayName": "Tokens",
   "draft": "",
   "evictedVersions": [
     "1.0.3",
     "1.0.2",
-    "1.0.4"
+    "1.0.4",
+    "1.1.1"
   ],
-  "latest": "1.1.0",
-  "libraryId": "react-component-library:Tokens"
+  "latest": "1.1.2",
+  "libraryId": "react-component-library:Tokens",
+  "tags": []
 }

@@ -120,8 +120,19 @@ func TestModule_HarnessHTML(t *testing.T) {
 	// req TH-003: harness installs a theme-apply listener that sets
 	// each token as a CSS custom property on :root.
 	require.Contains(t, body, `rcl-theme-apply`)
-	require.Contains(t, body, `documentElement.style.setProperty`)
+	require.Contains(t, body, `installThemeBridge(window,`)
+	require.Contains(t, body, `root.style.setProperty(key, tokens[key])`)
 	require.Contains(t, body, `rcl-theme-applied`)
+	// Every story measures its fixture checks with the one embedded rule owner
+	// and reports them on both the result and the re-measure messages.
+	require.Contains(t, body, `rcl-fixture-checks/v1`)
+	require.Contains(t, body, `buildFixtureChecks(facts, previewStory, readEnvironment(document))`)
+	require.Equal(t, 2, strings.Count(body, `fixtureChecks,`), "result and measure messages both carry fixtureChecks")
+	// The workbench changes dir, motion and text size in place; BAS keeps URL params.
+	require.Contains(t, body, `rcl-preview-environment`)
+	require.Contains(t, body, `rcl-preview-environment-applied`)
+	require.Contains(t, body, `installEnvironmentBridge(window,`)
+	require.Contains(t, body, `captureParams.get("textScale")`)
 }
 
 func TestModule_HarnessStoryUsesResolvedLatestVersion(t *testing.T) {

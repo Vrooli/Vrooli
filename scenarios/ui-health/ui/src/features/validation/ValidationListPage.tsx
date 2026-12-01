@@ -3,8 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { History, Loader2 } from "lucide-react";
 
 import { Badge } from "../../components/ui/Badge";
-import { Button } from "../../components/ui/Button";
-import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "../../components/ui/Card";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Table, type ColumnDef } from "../../components/ui/Table";
 import { selectors } from "../../consts/selectors";
@@ -127,7 +127,7 @@ export function ValidationListPage() {
           <CardTitle>{t(strings.pages.validation.form.heading)}</CardTitle>
           <CardDescription>{t(strings.pages.validation.form.scenarioHelp)}</CardDescription>
         </CardHeader>
-        <CardBody>
+        <CardContent>
           <form
             data-testid={selectors.validation.form}
             onSubmit={onSubmit}
@@ -171,14 +171,14 @@ export function ValidationListPage() {
               type="submit"
               data-testid={selectors.validation.submit}
               disabled={mutation.isPending || trimmed.length === 0}
-              loading={mutation.isPending}
+              pending={mutation.isPending} pendingLabel={t(strings.pages.validation.form.submitting)}
             >
               {mutation.isPending
                 ? t(strings.pages.validation.form.submitting)
                 : t(strings.pages.validation.form.submit)}
             </Button>
           </form>
-        </CardBody>
+        </CardContent>
       </Card>
 
       <Card>
@@ -190,7 +190,7 @@ export function ValidationListPage() {
             </Button>
           ) : null}
         </CardHeader>
-        <CardBody>
+        <CardContent>
           {runs.length === 0 ? (
             <EmptyState
               icon={History}
@@ -206,7 +206,7 @@ export function ValidationListPage() {
               emptyTitle={t(strings.pages.validation.recent.empty)}
             />
           )}
-        </CardBody>
+        </CardContent>
       </Card>
 
       {mutation.isPending ? (

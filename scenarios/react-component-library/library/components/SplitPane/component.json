@@ -13,6 +13,15 @@
     "2.0.3",
     "2.0.4"
   ],
+  "description": "The polished resizable-region component with collapse, double-click reset, persistence, keyboard operation, responsive stacking, and coordination between nested panes.",
+  "designStyles": [
+    {
+      "styleId": "vrooli-default",
+      "affinity": "native",
+      "reason": "token-native operational-console baseline"
+    }
+  ],
+  "displayName": "SplitPane",
   "draft": "",
   "evictedVersions": [
     "1.1.5",
@@ -25,6 +34,7 @@
     "2.0.3",
     "2.0.4"
   ],
-  "latest": "2.0.5",
-  "libraryId": "react-component-library:SplitPane"
+  "latest": "2.0.7",
+  "libraryId": "react-component-library:SplitPane",
+  "tags": []
 }

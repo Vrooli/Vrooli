@@ -2,54 +2,41 @@ import "../component.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ComponentPageHeader } from "../component/ComponentPageHeader";
 import { ComponentPageInspector } from "../component/ComponentPageInspector";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert } from "lucide-react";
+import { useParams, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 
-import { runComponentTest } from "../../api/componentTests";
 import { getWorkspace, WorkspaceProvenance } from "../../api/workspaces";
 import { useTranslation } from "../../i18n";
 import { appRoutes, workspacePath } from "../../routes";
-import { assetVersion, useComponentBundle, wbKeys, type WorkbenchStory } from "../data";
+import { assetVersion, useComponentBundle, type WorkbenchStory } from "../data";
 import { cx } from "../cx";
-import { AssetDataDrawer, type DrawerTab } from "../component/AssetDataDrawer";
+import { AssetDataDrawer } from "../component/AssetDataDrawer";
 import { ComponentPageLoadState } from "../component/ComponentPageLoadState";
 import { FixtureBench } from "../component/FixtureBench";
 import { InContextStage, type Device, type InContextReport } from "../component/InContextStage";
-import { placeComponent } from "../component/placement";
+import { usePreviewEnvironment } from "../component/previewEnvironment";
+import { RunTestsStatus } from "../component/RunTestsStatus";
+import { useRunComponentTest } from "../component/useRunComponentTest";
 import { readWorkbenchPreferences } from "../preferences";
 import {
-  createComponentWorkspace,
   curatedWorkspaceIdForTemplate,
   DEFAULT_COMPONENT_WORKSPACE_ID,
   workspaceTemplate,
 } from "../workspaces/componentContext";
 import { useWorkspaces } from "../workspaces/useWorkspaces";
+import { useComponentDrawer } from "./useComponentDrawer";
 import { useComponentPageEvidence } from "./useComponentPageEvidence";
+import { useOpenComponentWorkspace } from "./useOpenComponentWorkspace";
 import { Banner } from "../primitives";
 
 type Mode = "fixtures" | "context";
 type InspectorTab = "checks" | "props" | "usage";
 
-function normalizeDrawerTab(value: string | null): DrawerTab {
-  const tabs: DrawerTab[] = [
-    "overview",
-    "source",
-    "versions",
-    "experience",
-    "tests",
-    "relationships",
-  ];
-  if (value && (tabs as string[]).includes(value)) return value as DrawerTab;
-  return "overview";
-}
-
 export function ComponentPage() {
   const { t } = useTranslation();
   const { id = "" } = useParams();
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const queryClient = useQueryClient();
+  const environment = usePreviewEnvironment();
   const [version, setVersion] = useState("");
   const [versionAssetId, setVersionAssetId] = useState(id);
   const selectVersion = useCallback(
@@ -69,13 +56,6 @@ export function ComponentPage() {
   );
   const [selectedStoryId, setSelectedStoryId] = useState<string | null>(searchParams.get("story"));
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("checks");
-  const initialTestReportID = searchParams.get("testReport");
-  const [drawerOpen, setDrawerOpen] = useState(
-    Boolean(searchParams.get("tab") || initialTestReportID),
-  );
-  const [drawerTab, setDrawerTab] = useState<DrawerTab>(() =>
-    initialTestReportID ? "tests" : normalizeDrawerTab(searchParams.get("tab")),
-  );
   const [templateId, setTemplateId] = useState(() =>
     curatedWorkspaceIdForTemplate(searchParams.get("template") ?? DEFAULT_COMPONENT_WORKSPACE_ID),
   );
@@ -104,8 +84,6 @@ export function ComponentPage() {
   const [contextReport, setContextReport] = useState<InContextReport | null>(null);
   const [contextSlot, setContextSlot] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [openingWorkspace, setOpeningWorkspace] = useState(false);
-  const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const templateWorkspaces = useWorkspaces();
   const templateWorkspaceQuery = useQuery({
     queryKey: ["wb", "workspace", templateId],
@@ -121,6 +99,8 @@ export function ComponentPage() {
   const asset = bundle.data?.asset;
   const stories = useMemo(() => bundle.data?.stories ?? [], [bundle.data?.stories]);
   const latestVersion = asset ? assetVersion(asset) : "";
+  // No pinned version means the latest. Pinning it on arrival would re-key the
+  // bundle query and remount every frame for no change.
   const activeVersion = effectiveVersion || latestVersion;
   const sourceRevision =
     savedSourceRevision?.version === activeVersion
@@ -133,6 +113,17 @@ export function ComponentPage() {
   const curatedTemplates = (templateWorkspaces.data ?? [])
     .filter((entry) => entry.provenance === WorkspaceProvenance.CURATED)
     .map((entry) => ({ id: entry.id, name: entry.name, summary: entry.summary }));
+  // Keyed by the component's own id, as the Tests drawer's hook is, so the two
+  // share one pending state even when the route names it by library name.
+  const tests = useRunComponentTest(asset?.id ?? id, activeVersion, sourceRevision);
+  const { clearError: clearWorkspaceError, ...workspace } = useOpenComponentWorkspace({
+    asset,
+    story: selectedStory,
+    template,
+    curatedWorkspace: templateWorkspaceQuery.data,
+    device,
+    preferredSlot: contextSlot,
+  });
 
   // Remounting the page on an asset change is the first reset. This effect is
   // the second: it also protects the page when a host keeps the same instance.
@@ -148,43 +139,34 @@ export function ComponentPage() {
     setReloads({});
     setStatuses({});
     setSavedSourceRevision(null);
-    setWorkspaceError(null);
-  }, [id, selectVersion]);
+    clearWorkspaceError();
+  }, [id, selectVersion, clearWorkspaceError]);
 
   useEffect(() => {
     if (!selectedStoryId && stories[0]) setSelectedStoryId(stories[0].id);
   }, [selectedStoryId, stories]);
 
-  useEffect(() => {
-    if (!asset || effectiveVersion) return;
-    selectVersion(assetVersion(asset));
-  }, [asset, effectiveVersion, selectVersion]);
-
-  const runEvidence = useMutation({
-    mutationFn: () =>
-      runComponentTest({ componentId: id, version: activeVersion, includeClosure: false }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: wbKeys.component(id) });
-      setDrawerTab("tests");
-      setDrawerOpen(true);
-    },
-  });
-
   const {
-    contextRows,
-    contextStates,
-    evidenceStatus,
-    evidenceNote,
-    fixtureRows,
+    activeRows,
+    contract,
     fitSummary,
+    fixtureNames,
+    measuredUnderNote,
     pageIssues,
-    recordFixturePaint,
-    recordFixtureProbe,
+    recordFixtureChecks,
+    rollup,
+    selectedTargets,
   } = useComponentPageEvidence({
     mode,
+    assetId: id,
+    version: activeVersion,
+    stories,
     selectedStory,
     contextReport,
     experience: bundle.data?.experience,
+    testReports: bundle.data?.testReports ?? [],
+    partial: bundle.data?.partial ?? [],
+    environment: environment.value,
   });
 
   const updateURL = (next: Record<string, string | undefined>) => {
@@ -196,6 +178,8 @@ export function ComponentPage() {
     setSearchParams(params, { replace: true });
   };
 
+  const drawer = useComponentDrawer(searchParams, updateURL);
+
   const chooseMode = (next: Mode) => {
     setMode(next);
     updateURL({ mode: next === "context" ? "context" : undefined });
@@ -206,42 +190,11 @@ export function ComponentPage() {
     updateURL({ story: story.id });
   };
 
-  const openDrawer = (tab: DrawerTab) => {
-    setDrawerTab(tab);
-    setDrawerOpen(true);
-    updateURL({
-      tab,
-      testReport: tab === "tests" ? (searchParams.get("testReport") ?? undefined) : undefined,
-    });
-  };
-
-  const openComponentWorkspace = async () => {
-    if (!asset || !selectedStory || !templateWorkspaceQuery.data || openingWorkspace) return;
-    setOpeningWorkspace(true);
-    setWorkspaceError(null);
-    try {
-      const placement = template
-        ? placeComponent({
-            spec: template.spec,
-            asset,
-            viewportWidth: device === "phone" ? 390 : device === "tablet" ? 834 : 1180,
-            preferredSlotId: contextSlot,
-          })
-        : null;
-      const workspace = await createComponentWorkspace({
-        templateWorkspace: templateWorkspaceQuery.data,
-        componentId: id,
-        storyId: selectedStory.id,
-        componentVersion: selectedStory.version,
-        preferredSlotId: placement?.chosen?.slotId,
-        preferredSlotRole: placement?.chosen?.role,
-      });
-      void navigate(workspacePath(workspace.id));
-    } catch (cause) {
-      setWorkspaceError(cause instanceof Error ? cause.message : "Could not open workspace.");
-    } finally {
-      setOpeningWorkspace(false);
-    }
+  const runTests = async () => {
+    // Opening the drawer after the run shows the new report; a run that failed
+    // or was ignored (already running) leaves the page where it was.
+    const result = await tests.run();
+    if (result) drawer.show("tests", result.report.id);
   };
 
   const share = async () => {
@@ -271,24 +224,26 @@ export function ComponentPage() {
 
   return (
     <div data-experience-surface="component-preview" data-testid="component-page">
-      {workspaceError ? <Banner tone="red">{workspaceError}</Banner> : null}
+      {workspace.error ? <Banner tone="red">{workspace.error}</Banner> : null}
       <ComponentPageHeader
         asset={asset}
+        version={activeVersion}
         latestVersion={latestVersion}
         mode={mode}
         stories={stories}
         selectedStory={selectedStory}
         copied={copied}
-        openingWorkspace={openingWorkspace}
+        openingWorkspace={workspace.opening}
         canOpenWorkspace={Boolean(templateWorkspaceQuery.data)}
-        runningEvidence={runEvidence.isPending}
-        evidenceStatus={evidenceStatus}
+        runningTests={tests.isPending}
+        evidenceStatus={contract.status}
         fitSummary={fitSummary}
+        measuredUnderNote={measuredUnderNote}
         pageIssues={pageIssues}
         onShare={() => void share()}
-        onOpenWorkspace={() => void openComponentWorkspace()}
-        onRunEvidence={() => runEvidence.mutate()}
-        onOpenDrawer={openDrawer}
+        onOpenWorkspace={() => void workspace.open()}
+        onRunTests={() => void runTests()}
+        onOpenDrawer={drawer.show}
         onChooseMode={chooseMode}
         onChooseStory={chooseStory}
         onRerunStory={() => {
@@ -298,17 +253,11 @@ export function ComponentPage() {
               [selectedStory.id]: (current[selectedStory.id] ?? 0) + 1,
             }));
         }}
-        onToggleDrawer={() => setDrawerOpen((open) => !open)}
+        onToggleDrawer={drawer.toggle}
       />
-      {runEvidence.isError ? (
-        <div style={{ padding: "10px 26px" }}>
-          <Banner tone="red" icon={<CircleAlert aria-hidden size={15} />}>
-            {runEvidence.error instanceof Error
-              ? runEvidence.error.message
-              : String(runEvidence.error)}
-          </Banner>
-        </div>
-      ) : null}
+      <div style={{ padding: "0 26px" }}>
+        <RunTestsStatus error={tests.error} outcome={tests.outcome} queue={tests.queue} />
+      </div>
 
       <div className={cx("wb-comp-layout", mode === "context" && "is-context")}>
         {mode === "fixtures" ? (
@@ -331,8 +280,10 @@ export function ComponentPage() {
                 [storyId]: (current[storyId] ?? 0) + 1,
               }))
             }
-            onMeasure={recordFixturePaint}
-            onProbe={recordFixtureProbe}
+            onChecks={recordFixtureChecks}
+            rollup={rollup}
+            targets={selectedTargets}
+            environment={environment}
           />
         ) : template ? (
           <InContextStage
@@ -356,7 +307,7 @@ export function ComponentPage() {
             slotChoice={contextSlot}
             onSlotChoice={setContextSlot}
             onReport={setContextReport}
-            states={contextStates}
+            environment={environment}
           />
         ) : (
           <div className="wb-empty-inline" role="status">
@@ -376,42 +327,43 @@ export function ComponentPage() {
           versionsCount={bundle.data?.versions.length ?? 0}
           mode={mode}
           selectedStory={selectedStory}
-          fixtureRows={fixtureRows}
-          contextRows={contextRows}
-          contextReport={contextReport}
+          rows={activeRows}
+          rollup={rollup}
+          fixtureNames={fixtureNames}
+          contract={contract}
+          runningTests={tests.isPending}
           inspectorTab={inspectorTab}
           setInspectorTab={setInspectorTab}
           overrides={overrides}
           setOverrides={setOverrides}
           statuses={statuses}
           template={template}
-          openingWorkspace={openingWorkspace}
+          openingWorkspace={workspace.opening}
           canOpenWorkspace={Boolean(templateWorkspaceQuery.data)}
-          onOpenWorkspace={() => void openComponentWorkspace()}
-          evidenceNote={evidenceNote}
+          onOpenWorkspace={() => void workspace.open()}
           templateHref={
             templateWorkspaceQuery.data ? workspacePath(templateWorkspaceQuery.data.id) : undefined
           }
           templateName={template?.name}
-          onRunEvidence={() => runEvidence.mutate()}
+          onRunTests={() => void runTests()}
           onOpenContext={() => chooseMode("context")}
+          onViewCaptures={() => drawer.show("experience")}
+          onSelectFixture={(storyId) => {
+            const story = stories.find((entry) => entry.id === storyId);
+            if (story) chooseStory(story);
+          }}
         />
       </div>
 
-      {drawerOpen && bundle.data ? (
+      {drawer.open && bundle.data ? (
         <AssetDataDrawer
           bundle={bundle.data}
-          tab={drawerTab}
-          onTab={(next) => {
-            setDrawerTab(next);
-            updateURL({
-              tab: next,
-              testReport:
-                next === "tests" ? (searchParams.get("testReport") ?? undefined) : undefined,
-            });
-          }}
+          tab={drawer.tab}
+          onTab={drawer.show}
           version={activeVersion}
-          onVersion={selectVersion}
+          // The latest is the unpinned request, so choosing it again keeps the
+          // bundle (and every mounted frame) instead of re-keying the query.
+          onVersion={(next) => selectVersion(next === latestVersion ? "" : next)}
           onSourceSaved={(savedVersion, filePath, sha256) =>
             setSavedSourceRevision((current) =>
               current?.version === savedVersion &&
@@ -421,12 +373,8 @@ export function ComponentPage() {
                 : { version: savedVersion, filePath, sha256 },
             )
           }
-          selectedTestReportID={searchParams.get("testReport")}
-          onSelectTestReport={(reportID) => {
-            setDrawerOpen(true);
-            setDrawerTab("tests");
-            updateURL({ tab: "tests", testReport: reportID ?? undefined });
-          }}
+          selectedTestReportID={drawer.reportId}
+          onSelectTestReport={drawer.selectReport}
         />
       ) : null}
     </div>

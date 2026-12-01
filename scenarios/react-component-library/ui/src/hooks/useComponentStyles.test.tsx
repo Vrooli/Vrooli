@@ -2,8 +2,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup } from "@testing-library/react";
 
 import { COMPONENT_STYLE_ID_ATTRIBUTE, useComponentStyles } from "./useComponentStyles";
-import { StatusBadge } from "../components/StatusBadge";
-import { Card } from "../components/Card";
 import { renderWithProviders as render } from "../test-utils";
 
 const CSS_A = "[data-probe-a] { color: red; }";
@@ -22,10 +20,19 @@ function sheets(id: string): HTMLStyleElement[] {
   );
 }
 
-function librarySheets(name: string): HTMLStyleElement[] {
-  return Array.from(
-    document.head.querySelectorAll<HTMLStyleElement>("style[data-rcl-sheet]"),
-  ).filter((sheet) => sheet.dataset.rclSheet?.startsWith(name));
+/**
+ * Stand-ins for two library components. The published components change with
+ * every release (a new version may add a second sheet), so this file pins the
+ * injector's contract against components it owns.
+ */
+function Badge({ children }: { children: string }) {
+  useComponentStyles("test-badge-1", CSS_A);
+  return <span data-probe-a>{children}</span>;
+}
+
+function Panel({ children }: { children: string }) {
+  useComponentStyles("test-panel-1", CSS_B);
+  return <div data-probe-b>{children}</div>;
 }
 
 describe("useComponentStyles", () => {
@@ -134,34 +141,33 @@ describe("useComponentStyles", () => {
     view.unmount();
   });
 
-  describe("real components", () => {
-    it("emits one sheet for five StatusBadge instances", () => {
+  describe("components that use the injector", () => {
+    it("emits one sheet, none inline, for five instances of one component", () => {
       const { container } = render(
         <div>
-          <StatusBadge>one</StatusBadge>
-          <StatusBadge>two</StatusBadge>
-          <StatusBadge>three</StatusBadge>
-          <StatusBadge>four</StatusBadge>
-          <StatusBadge>five</StatusBadge>
+          {["one", "two", "three", "four", "five"].map((label) => (
+            <Badge key={label}>{label}</Badge>
+          ))}
         </div>,
       );
 
-      // Before the shared injector this rendered five byte-identical <style>
-      // blocks inline in the tree; now it is one sheet in <head>.
       expect(container.querySelectorAll("style")).toHaveLength(0);
-      expect(librarySheets("react-component-library-statusbadge-")).toHaveLength(1);
+      expect(sheets("test-badge-1")).toHaveLength(1);
     });
 
     it("shares nothing between different components", () => {
       render(
         <div>
-          <StatusBadge>badge</StatusBadge>
-          <Card>card</Card>
+          <Badge>badge</Badge>
+          <Panel>panel</Panel>
         </div>,
       );
 
-      expect(librarySheets("react-component-library-statusbadge-")).toHaveLength(1);
-      expect(librarySheets("react-component-library-card-")).toHaveLength(1);
+      expect(sheets("test-badge-1")).toHaveLength(1);
+      expect(sheets("test-panel-1")).toHaveLength(1);
+      expect(sheets("test-badge-1")[0]?.textContent).not.toBe(
+        sheets("test-panel-1")[0]?.textContent,
+      );
     });
   });
 });

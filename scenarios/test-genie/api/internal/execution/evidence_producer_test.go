@@ -17,6 +17,7 @@ import (
 
 	"test-genie/internal/orchestrator"
 	sharedartifacts "test-genie/internal/shared/artifacts"
+	"test-genie/internal/testsqlite"
 )
 
 func TestEvidenceProducerCapsLogsAndMarksTruncation(t *testing.T) {
@@ -61,6 +62,43 @@ func TestEvidenceProducerCapsLogsAndMarksTruncation(t *testing.T) {
 	}
 	if !strings.Contains(string(metadata), `"truncated":true`) || !strings.Contains(string(metadata), `"bytesWritten":5`) {
 		t.Fatalf("truncation metadata = %s", metadata)
+	}
+}
+
+func TestEvidenceProducerPersistsUniqueSuiteExecutionIdentity(t *testing.T) {
+	if _, err := exec.LookPath("bwrap"); err != nil {
+		t.Skip("bubblewrap unavailable")
+	}
+	if err := preflightBubblewrap(context.Background()); err != nil {
+		t.Skipf("PID namespace unsupported here: %v", err)
+	}
+	root, artifacts := t.TempDir(), t.TempDir()
+	work := filepath.Join(root, "work")
+	if err := os.MkdirAll(work, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	db := testsqlite.Open(t)
+	repo := NewSuiteExecutionRepository(db)
+	service := NewSuiteExecutionService(nil, repo)
+	for _, runID := range []string{"producer-run-a", "producer-run-b"} {
+		_, err := service.runEvidenceProducer(context.Background(), SuiteExecutionInput{
+			Request: orchestratorRequest(runID), ArtifactRoot: artifacts,
+			EvidenceProducer: &EvidenceProducerCommand{
+				Provider: "fixture", Name: "unique-record", Argv: []string{"/bin/true"},
+				WorkingDirectory: work, Timeout: time.Second, MaximumOutputBytes: 64,
+				DescriptorDigest: "descriptor", SourceIdentity: "source",
+			},
+		})
+		if err != nil {
+			t.Fatalf("run producer %s: %v", runID, err)
+		}
+	}
+	var count, distinctIDs int
+	if err := db.QueryRow(`SELECT COUNT(*), COUNT(DISTINCT id) FROM suite_executions WHERE run_id IN (?, ?)`, "producer-run-a", "producer-run-b").Scan(&count, &distinctIDs); err != nil {
+		t.Fatal(err)
+	}
+	if count != 2 || distinctIDs != 2 {
+		t.Fatalf("producer execution records = %d rows / %d unique IDs, want 2 / 2", count, distinctIDs)
 	}
 }
 

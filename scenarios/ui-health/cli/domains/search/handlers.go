@@ -14,16 +14,60 @@ import (
 )
 
 type handlers struct {
-	core   *cliapp.ScenarioApp
-	client searchconnect.SearchServiceClient
+	core      *cliapp.ScenarioApp
+	client    searchconnect.SearchServiceClient
+	substrate searchconnect.UISubstrateServiceClient
 }
 
 func newHandlers(core *cliapp.ScenarioApp) *handlers {
 	httpClient, baseURL := cliapp.NewConnectHTTPClient(core)
 	return &handlers{
-		core:   core,
-		client: searchconnect.NewSearchServiceClient(httpClient, baseURL),
+		core:      core,
+		client:    searchconnect.NewSearchServiceClient(httpClient, baseURL),
+		substrate: searchconnect.NewUISubstrateServiceClient(httpClient, baseURL),
 	}
+}
+
+// substrate calls the typed source-anatomy RPC for one scenario.
+func (h *handlers) substrate(ctx cliapp.RunContext) error {
+	query, scenario := strings.TrimSpace(ctx.Positional("query")), strings.TrimSpace(ctx.Positional("scenario"))
+	if query == "" || scenario == "" {
+		return fmt.Errorf("query and scenario are required")
+	}
+	limit := int32(10)
+	if raw := strings.TrimSpace(ctx.Flag("limit")); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+			limit = int32(parsed)
+		}
+	}
+	if limit > 10 {
+		limit = 10
+	}
+	resp, err := h.substrate.SearchUISubstrate(context.Background(), connect.NewRequest(&searchv1.SearchUISubstrateRequest{Query: query, Scenario: scenario, Limit: limit}))
+	if err != nil {
+		return substrateSearchError(err)
+	}
+	if resp == nil || resp.Msg == nil {
+		return fmt.Errorf("server returned no UI substrate response")
+	}
+	lines := make([]string, 0, len(resp.Msg.GetResults())+len(resp.Msg.GetDegradations()))
+	for _, hit := range resp.Msg.GetResults() {
+		lines = append(lines, fmt.Sprintf("%s [%s, %s, %.2f] — %s", hit.GetTitle(), hit.GetCategory(), hit.GetAttestation(), hit.GetScore(), hit.GetText()))
+		for _, e := range hit.GetEvidence() {
+			lines = append(lines, fmt.Sprintf("  %s:%d sha256:%s", e.GetPath(), e.GetLine(), e.GetSha256()))
+		}
+	}
+	for _, d := range resp.Msg.GetDegradations() {
+		lines = append(lines, fmt.Sprintf("degraded %s: %s", d.GetCode(), d.GetMessage()))
+	}
+	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{Summary: []string{fmt.Sprintf("Found %d source anatomy result(s). Static imports do not prove runtime reachability. Scope: %s", len(resp.Msg.GetResults()), resp.Msg.GetScope())}, ResultsHeading: "UI substrate anatomy", Results: lines})
+}
+
+func substrateSearchError(err error) error {
+	if connect.CodeOf(err) == connect.CodeNotFound {
+		return fmt.Errorf("UI substrate API unavailable: the server returned NOT_FOUND for %s; checked-in source declares this procedure, but active route/build parity is unverified (this is not a zero-result response): %w", searchconnect.UISubstrateServiceSearchUISubstrateProcedure, err)
+	}
+	return cliapp.WrapAPIError("search UI substrate anatomy", err, nil)
 }
 
 // query calls the generated Connect SearchService.Search method. Phase 1

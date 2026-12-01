@@ -56,8 +56,8 @@ func TestBASCaptureExecutorUsesCanonicalComponentEvidenceBundle(t *testing.T) {
 	require.Len(t, result.Artifacts, 6)
 	require.Equal(t, uxScenarioCaptureRequest{
 		Scenario:     "react-component-library",
-		Route:        "/preview/rcl:OverlayActionBar/harness.html?motion=reduce&runner=1&story=phone&version=1.0.0",
-		WaitSelector: `[data-preview-readiness-marker][data-preview-ready="true"][data-rcl-story-status="passed"]`,
+		Route:        "/preview/rcl:OverlayActionBar/harness.html?aliases=1&motion=reduce&runner=1&squeeze=1&story=phone&stress=1&version=1.0.0&widths=320%2C390",
+		WaitSelector: `[data-preview-readiness-marker][data-preview-ready="true"]`,
 		Width:        390, Height: 844, EvidenceProfile: "componenttests", RegionSelector: `[data-preview-capture-boundary="component-sheet"]`,
 	}, request)
 	for _, artifact := range result.Artifacts {
@@ -127,6 +127,35 @@ func TestBASCaptureExecutorRequiresCompleteRedactionAndDeclaredArtifactIntegrity
 	})
 	_, err = executor.ExecuteStory(context.Background(), "rcl:Button", "1.0.0", "anatomy")
 	require.ErrorContains(t, err, "incompletely redacted")
+}
+
+// A decorative icon, an aria-hidden subject and a story that renders nothing
+// expose nothing: an empty tree is valid evidence, a missing one is damage.
+func TestBASCaptureExecutorAcceptsAnEmptyAccessibilityTree(t *testing.T) {
+	run := func(accessibility string) (StoryExecution, error) {
+		contents := componentCaptureArtifacts()
+		contents["accessibility/snapshot.json"] = []byte(accessibility)
+		response := componentCaptureResponse(contents)
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodPost {
+				_, _ = fmt.Fprint(w, response)
+				return
+			}
+			_, _ = w.Write(contents[strings.TrimPrefix(r.URL.Path, uxArtifactPathPrefix+"44444444-4444-4444-8444-444444444444/artifacts/")])
+		}))
+		defer server.Close()
+		executor := BASCaptureExecutor{RCLUIBaseURL: "http://rcl.test", BASBaseURL: server.URL, HTTPClient: server.Client()}
+		return executor.ExecuteStory(context.Background(), "rcl:Icon", "1.0.0", "decorative")
+	}
+	result, err := run(`{"schema":"bas-accessibility-snapshot/v1","snapshot":""}`)
+	require.NoError(t, err)
+	require.True(t, result.Passed)
+	require.Equal(t, "", mustJSONField(t, result.AccessibilityJSON, "snapshot"))
+
+	_, err = run(`{"schema":"bas-accessibility-snapshot/v1"}`)
+	require.ErrorContains(t, err, "accessibility snapshot is invalid")
+	_, err = run(`{"schema":"other","snapshot":"main"}`)
+	require.ErrorContains(t, err, "accessibility snapshot is invalid")
 }
 
 func TestBASCaptureExecutorProbeRequiresHealthyBoundary(t *testing.T) {

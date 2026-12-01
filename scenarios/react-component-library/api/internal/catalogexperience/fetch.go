@@ -12,8 +12,8 @@ import (
 	"react-component-library/internal/experience"
 )
 
-// Fetcher returns the latest exact-version reconciliation captures for one
-// library implementation.
+// Fetcher returns the latest reconciliation captures taken on the exact version
+// of one library implementation.
 func Fetcher(repoRoot string) catalogcoverage.ExperienceCaptureFetcher {
 	return fetcher(experience.NewReader(repoRoot))
 }
@@ -37,6 +37,11 @@ func fetcher(reader experience.Reader) catalogcoverage.ExperienceCaptureFetcher 
 		}
 		out := make([]catalogcoverage.ExperienceCapture, 0, len(snapshot.Evidence))
 		for _, item := range snapshot.Evidence {
+			// These captures gate one exact version. A capture of other source
+			// (or one that records no version) says nothing about it.
+			if !item.CapturedOn(strings.TrimSpace(version)) {
+				continue
+			}
 			// Evidence is append-only in Experience Manager. A renamed story
 			// must not let an older specimen with the same state poison the
 			// current contract's gate result (for example, default -> ready).

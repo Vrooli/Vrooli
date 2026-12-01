@@ -1,7 +1,7 @@
 package components
 
 import (
-	"encoding/json"
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -17,10 +17,10 @@ type ErrStoryCoverageRequired struct {
 }
 
 func (e ErrStoryCoverageRequired) Error() string {
-	return fmt.Sprintf("%s@%s has %d story coverage gap(s); add a story for every enum value", e.LibraryID, e.Version, len(e.Gaps))
+	return fmt.Sprintf("%s@%s has %d story coverage gap(s); add a story that renders every enum option", e.LibraryID, e.Version, len(e.Gaps))
 }
 
-func releaseStoryCoverage(root string, c Component, version string) error {
+func releaseStoryCoverage(ctx context.Context, root string, c Component, version string) error {
 	manifestDir := filepath.Dir(c.ManifestPath)
 	if manifestDir == "." || manifestDir == "" {
 		manifestDir = "components"
@@ -40,18 +40,12 @@ func releaseStoryCoverage(root string, c Component, version string) error {
 	if len(StoryContractErrors(diagnostics)) > 0 || contract == nil {
 		return nil
 	}
-	if gaps := StoryCoverageGaps(contract); len(gaps) > 0 {
+	gaps, err := EnumCoverageGaps(ctx, root, c, version, contract)
+	if err != nil {
+		return err
+	}
+	if len(gaps) > 0 {
 		return ErrStoryCoverageRequired{LibraryID: c.LibraryID, Version: version, Gaps: gaps}
 	}
 	return nil
-}
-
-// StoryCoverageFromJSON is the transport-independent check used by the
-// component-tests provider and promotion tests.
-func StoryCoverageFromJSON(raw []byte) ([]StoryCoverageGap, error) {
-	var contract StoryContract
-	if err := json.Unmarshal(raw, &contract); err != nil {
-		return nil, err
-	}
-	return StoryCoverageGaps(&contract), nil
 }

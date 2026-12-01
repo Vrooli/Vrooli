@@ -1,5 +1,6 @@
 import type { DesignFrame } from "../design-types";
 import { walk, type TemplateNode, type TemplateNodeType } from "../templates/spec";
+import type { Verdict } from "../verdicts";
 
 /** Minimum interactive height the studio checks against, in CSS pixels. */
 export const TOUCH_TARGET_MIN = 44;
@@ -139,11 +140,8 @@ export function paintedShare(audits: FrameAuditMap): AreaShare | null {
   return { rcl, total, ratio: Math.min(1, Math.max(0, rcl / total)) };
 }
 
-export interface CheckVerdict {
-  verdict: "pass" | "warn" | "fail" | "unmeasured";
-}
-
 export interface CheckSummary {
+  /** Checks that applied. A not-applicable check is not a result. */
   total: number;
   passed: number;
   needsReview: number;
@@ -151,28 +149,24 @@ export interface CheckSummary {
 }
 
 /** Only a measured `pass` counts as passing; missing evidence stays visible. */
-export function summarizeChecks(verdicts: readonly CheckVerdict["verdict"][]): CheckSummary {
-  const passed = verdicts.filter((verdict) => verdict === "pass").length;
-  const unmeasured = verdicts.filter((verdict) => verdict === "unmeasured").length;
+export function summarizeChecks(verdicts: readonly Verdict[]): CheckSummary {
+  const applicable = verdicts.filter((verdict) => verdict !== "na");
+  const passed = applicable.filter((verdict) => verdict === "pass").length;
+  const unmeasured = applicable.filter((verdict) => verdict === "unmeasured").length;
   return {
-    total: verdicts.length,
+    total: applicable.length,
     passed,
-    needsReview: verdicts.length - passed,
+    needsReview: applicable.length - passed,
     unmeasured,
   };
 }
 
-export function layoutVerdicts(audit: FrameAudit | undefined, missingStates: number): {
-  overflow: CheckVerdict["verdict"];
-  targets: CheckVerdict["verdict"];
-  states: CheckVerdict["verdict"];
-} {
+export function layoutVerdicts(
+  audit: FrameAudit | undefined,
+  missingStates: number,
+): { overflow: Verdict; targets: Verdict; states: Verdict } {
   const overflow = !audit?.measured ? "unmeasured" : audit.overflow > 0 ? "fail" : "pass";
-  const targets = !audit?.buttons
-    ? "unmeasured"
-    : audit.buttons.under > 0
-      ? "warn"
-      : "pass";
+  const targets = !audit?.buttons ? "unmeasured" : audit.buttons.under > 0 ? "warn" : "pass";
   const states = missingStates > 0 ? "warn" : "pass";
   return { overflow, targets, states };
 }
@@ -182,10 +176,10 @@ export function layoutVerdicts(audit: FrameAudit | undefined, missingStates: num
  * not captured evidence. Both keep their honest verdict until the design
  * itself supplies the thing being claimed.
  */
-export function primaryActionVerdict(primaryActions: number): CheckVerdict["verdict"] {
+export function primaryActionVerdict(primaryActions: number): Verdict {
   return primaryActions > 0 ? "pass" : "warn";
 }
 
-export function captureEvidenceVerdict(hasCapture: boolean): CheckVerdict["verdict"] {
+export function captureEvidenceVerdict(hasCapture: boolean): Verdict {
   return hasCapture ? "pass" : "unmeasured";
 }

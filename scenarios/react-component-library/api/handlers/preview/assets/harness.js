@@ -19,11 +19,12 @@ const previewStory = {
   expect: __STORY_EXPECT__,
   composition: __STORY_COMPOSITION__,
   geometry: __STORY_GEOMETRY__,
-  mode: __STORY_MODE__,
   slot: __STORY_SLOT__,
   assetKind: __STORY_ASSET_KIND__,
   archetype: __STORY_ARCHETYPE__,
   fixture: __STORY_FIXTURE__,
+  host: __STORY_HOST__,
+  aliases: __STORY_ALIASES__,
 };
 // Resolved-theme bridge: the host owns the app/system decision and posts
 // {type:"rcl-resolved-theme", theme:"light"|"dark"}. Stamping the root is
@@ -37,35 +38,15 @@ window.addEventListener("message", (ev) => {
   document.documentElement.dataset.resolvedTheme = theme;
   document.documentElement.style.colorScheme = theme;
 });
-// Theme bridge (req TH-003): the host posts
-// {type:"rcl-theme-apply", themeId:"<id>", tokens:{"--color-primary":"#..."}}
-// and we set each token as a CSS custom property on :root so the
-// component re-styles immediately. Tokens with keys missing the
-// canonical "--" prefix are ignored.
-(() => {
-  let appliedTokens = [];
-  window.addEventListener("message", (ev) => {
-    const data = ev && ev.data;
-    if (!data || data.type !== "rcl-theme-apply") return;
-    const tokens = (data && data.tokens) || {};
-    // Clear tokens from a prior theme so switching never leaves stragglers.
-    for (const key of appliedTokens) {
-      document.documentElement.style.removeProperty(key);
-    }
-    appliedTokens = [];
-    for (const key of Object.keys(tokens)) {
-      if (typeof key !== "string" || !key.startsWith("--")) continue;
-      const val = tokens[key];
-      if (typeof val !== "string") continue;
-      document.documentElement.style.setProperty(key, val);
-      appliedTokens.push(key);
-    }
-    try {
-      parent.postMessage({ type: "rcl-theme-applied", themeId: data.themeId || "" }, "*");
-      scheduleMeasurement();
-    } catch (e) {}
-  });
-})();
+// Theme bridge (req TH-003; installThemeBridge in fixture-checks.js): the host
+// posts {type:"rcl-theme-apply", themeId, tokens} and each token becomes a
+// custom property on :root, so the component re-styles immediately.
+installThemeBridge(window, (themeId) => {
+  try {
+    parent.postMessage({ type: "rcl-theme-applied", themeId }, "*");
+    scheduleMeasurement();
+  } catch (e) {}
+});
 // Route isolation: component navigation is part of the specimen, not a
 // request to replace the preview harness with the library application. Keep
 // same-origin links and history updates inside this harness document while
@@ -268,10 +249,36 @@ const captureMode = captureParams.get("runner") === "1" ? "isolated" : "workbenc
 const captureSheet = captureParams.get("sheet") === "1";
 const captureFixtureShape = captureParams.get("fixtureShape") || (String(previewStory.name || "").toLowerCase().includes("failure") ? "failure" : "typical");
 document.documentElement.dataset.rclCaptureMode = captureMode;
-if (captureMotion === "reduce") {
-  document.documentElement.dataset.rclCapture = "deterministic";
-  document.documentElement.style.setProperty("--rcl-capture-motion", "reduced");
-}
+// Environment axes (see applyEnvironment in fixture-checks.js). `motion=reduce`
+// is this harness's deterministic mode for capture; the OS-level
+// prefers-reduced-motion and forced-colors cannot be emulated from inside a
+// frame, so they are not attempted. URL params serve BAS; the
+// rcl-preview-environment message lets the workbench change an axis without
+// reloading the frame.
+applyEnvironment(document, { motion: captureMotion === "reduce" ? "reduce" : undefined, textScale: Number(captureParams.get("textScale")), width: Number(captureParams.get("viewportWidth")) });
+// The runner asks for readings at viewport widths (`widths=320,390`); the
+// frames that take them are this same page opened with `viewportWidth`.
+const readingWidths = captureMode === "isolated" ? parseReadingWidths(captureParams.get("widths")) : [];
+// `stress=1` asks for the reading with an unbroken word appended to every text
+// node (see readUnderStress), taken in the same visit.
+const readingStress = captureMode === "isolated" && captureParams.get("stress") === "1";
+// `squeeze=1` asks for the reading with each row of the subject squeezed to half
+// its width (see readUnderSqueeze), taken in the same visit.
+const readingSqueeze = captureMode === "isolated" && captureParams.get("squeeze") === "1";
+// `aliases=1` asks, on the story that carries the contract's option aliases
+// (previewStory.aliases), for each claim to be tried (see readAliasProbes).
+const readingAliases = captureMode === "isolated" && captureParams.get("aliases") === "1";
+const widthProbeURL = (width) => {
+  const url = new URL(window.location.href);
+  for (const name of ["runner", "widths", "stress", "squeeze", "aliases", "sheet"]) url.searchParams.delete(name);
+  url.searchParams.set("viewportWidth", String(width));
+  return url.toString();
+};
+// The frames that take those readings are whole visits of the story, each
+// waiting on the story's own timers, so they are opened now, while this visit
+// loads and runs, and collected last: their waits overlap this one's instead of
+// adding to it. A visit that never mounts closes them (showPreviewError).
+const widthReadings = readingWidths.length === 0 ? null : startWidthReadings(window, { widths: readingWidths, probeURL: widthProbeURL });
 if (captureSeed) {
   document.documentElement.dataset.rclCaptureSeed = captureSeed;
   window.__RCL_CAPTURE_SEED__ = captureSeed;
@@ -315,7 +322,10 @@ const setHarnessState = (state) => {
     }
     readiness.dataset.experienceState = state;
     if (status) readiness.dataset.rclStoryStatus = status;
-    if (state === "ready" && status === "passed") {
+    // Ready means the story ran to completion, whatever its verdict: a failed
+    // story must still be captured with its measurements. A story that could
+    // not mount ends in the error state and is never ready.
+    if (state === "ready" && (status === "passed" || status === "failed")) {
       readiness.dataset.previewReady = "true";
     } else {
       delete readiness.dataset.previewReady;
@@ -339,6 +349,7 @@ const setHarnessState = (state) => {
   }
 };
 const showPreviewError = (message) => {
+  if (widthReadings) widthReadings.cancel();
   setHarnessState("error");
   errEl.hidden = false;
   errEl.textContent = message;
@@ -369,115 +380,86 @@ const syncPortalCaptureBoundary = () => {
   if (sheet) sheet.dataset.previewCaptureBoundary = "component-sheet";
   return sheet || harnessRoot;
 };
-const measurePaintedContent = () => {
-  const activeBoundary = syncPortalCaptureBoundary();
-  const stage = document.querySelector("[data-preview-stage]") ||
-    activeBoundary ||
-    document.querySelector("[data-preview-sheet]") || harnessRoot;
-  if (!stage) return { paintedNodes: 0, renderedWidth: 0, renderedHeight: 0, renderedX: 0, renderedY: 0 };
-  const isChrome = (element) => [...(element.classList || [])].some((name) => name.startsWith("rcl-preview-"));
-  const visuallyHidden = (element) => [...(element.classList || [])].some((name) => /(?:visually-hidden|sr-only)/i.test(name));
-  let paintedNodes = 0;
-  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-  for (const element of stage.querySelectorAll("*")) {
-    if (element.hasAttribute("data-preview-readiness-marker") || isChrome(element) || visuallyHidden(element) || element.closest("[data-preview-readiness-marker]")) continue;
-    const style = getComputedStyle(element);
-    if (style.display === "none" || style.visibility === "hidden" || Number.parseFloat(style.opacity) === 0) continue;
-    const rect = element.getBoundingClientRect();
-    if (rect.width < 1 || rect.height < 1) continue;
-    const background = style.backgroundColor && style.backgroundColor !== "rgba(0, 0, 0, 0)";
-    const border = ["borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth"].some((key) => Number.parseFloat(style[key]) > 0);
-    const directText = [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim().length > 0);
-    const media = ["IMG", "SVG", "CANVAS", "VIDEO"].includes(element.tagName);
-    if (!background && !border && !directText && !media) continue;
-    paintedNodes += 1;
-    left = Math.min(left, rect.left); top = Math.min(top, rect.top);
-    right = Math.max(right, rect.right); bottom = Math.max(bottom, rect.bottom);
-  }
+// The subject is the mounted stage plus the portal host that dialogs,
+// popovers and tooltips render into. Reading it never changes the DOM.
+const measurementStage = () => document.querySelector("[data-preview-stage]") ||
+  document.querySelector("[data-preview-sheet]") || harnessRoot;
+// A component fixture is the component itself. When the harness mounts the bare
+// component there is nothing authored around it to measure. When a specimen,
+// harness or frame composes the story, the component is whatever the asset's own
+// source rendered (marked by the bundler, see OWNED_ATTRIBUTE), and anything painted
+// outside it except a declared required host is context the story wrapped around it.
+const measurementContext = () => {
+  if (previewStory.assetKind !== "component") return null;
+  const composition = previewStory.composition || {};
+  if (!composition.specimen && !composition.harness && !composition.frame) return { direct: true };
+  return { owned: true, host: previewStory.host ? previewStory.host.element : null };
+};
+const measureSubject = () => measureStage(measurementStage(), document, document.getElementById("rcl-layer-root"), measurementContext());
+// One walk over the rendered subject feeds the painted bounds, the persisted
+// fixture checks and the legacy probe. The rules live in fixture-checks.js.
+const measureStory = () => {
+  const facts = measureSubject();
+  const probe = facts.measured
+    ? {
+        measured: true,
+        targets: { total: facts.targets.total, small: facts.targets.small },
+        typography: facts.typography && {
+          fontFamily: facts.typography.fontFamily,
+          fontSize: facts.typography.fontSize,
+          color: facts.typography.color,
+          backgroundStack: facts.typography.backgroundStack,
+          label: facts.typography.label,
+        },
+      }
+    : { measured: false, targets: { total: 0, small: 0 }, typography: null };
   return {
-    paintedNodes,
-    renderedWidth: paintedNodes ? Math.round(right - left) : 0,
-    renderedHeight: paintedNodes ? Math.round(bottom - top) : 0,
-    renderedX: paintedNodes ? Math.max(0, Math.round(left)) : 0,
-    renderedY: paintedNodes ? Math.max(0, Math.round(top)) : 0,
+    painted: facts.painted,
+    // Deprecated: the workbench reads fixtureChecks. Remove once nothing
+    // consumes probe (componentProbe.ts in the UI).
+    probe,
+    fixtureChecks: buildFixtureChecks(facts, previewStory, readEnvironment(document)),
   };
 };
-// The workbench renders the component in this iframe, so the page DOM cannot
-// see its controls or text. Report a small, declarative probe instead of
-// guessing from the page: target sizes and the first readable type sample.
-const measureComponentProbe = () => {
-  const activeBoundary = syncPortalCaptureBoundary();
-  const stage = document.querySelector("[data-preview-stage]") ||
-    activeBoundary ||
-    document.querySelector("[data-preview-sheet]") || harnessRoot;
-  if (!stage) return { measured: false, targets: { total: 0, small: 0 }, typography: null };
-  const isChrome = (element) => [...(element.classList || [])].some((name) => name.startsWith("rcl-preview-"));
-  const visuallyHidden = (element) => [...(element.classList || [])].some((name) => /(?:visually-hidden|sr-only)/i.test(name));
-  const visible = (element) => {
-    if (element.closest("[hidden], [aria-hidden='true'], [data-preview-readiness-marker]")) return false;
-    if (visuallyHidden(element)) return false;
-    const style = getComputedStyle(element);
-    if (style.display === "none" || style.visibility === "hidden" || Number.parseFloat(style.opacity) === 0) return false;
-    const rect = element.getBoundingClientRect();
-    return rect.width >= 1 && rect.height >= 1;
-  };
-  let total = 0;
-  let small = 0;
-  const interactive = stage.querySelectorAll("button, a[href], input, select, textarea, [role='button'], [role='link'], [role='tab'], [tabindex='0']");
-  for (const element of interactive) {
-    if (isChrome(element) || element.closest("[data-preview-readiness-marker]") || !visible(element)) continue;
-    const rect = element.getBoundingClientRect();
-    if (rect.width < 1 || rect.height < 1) continue;
-    total += 1;
-    if (rect.width < 44 - 0.5 || rect.height < 44 - 0.5) small += 1;
-  }
-  let typography = null;
-  for (const element of stage.querySelectorAll("*")) {
-    if (isChrome(element) || !visible(element)) continue;
-    if (/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(element.tagName)) continue;
-    const text = [...element.childNodes]
-      .filter((node) => node.nodeType === 3)
-      .map((node) => node.textContent || "")
-      .join(" ")
-      .replace(/\s+/g, " ")
-      .trim();
-    if (!text) continue;
-    const style = getComputedStyle(element);
-    // A component may be transparent and inherit the harness surface. Walk
-    // past the stage so the ratio is measured against the surface a person
-    // actually sees, not an absent layer inside the component boundary.
-    const backgroundStack = [];
-    let current = element;
-    while (current) {
-      backgroundStack.push(getComputedStyle(current).backgroundColor);
-      if (current === document.documentElement) break;
-      current = current.parentElement;
-    }
-    typography = {
-      fontFamily: style.fontFamily,
-      fontSize: style.fontSize,
-      color: style.color,
-      backgroundStack,
-      label: text.slice(0, 32),
-    };
-    break;
-  }
-  return { measured: true, targets: { total, small }, typography };
+const measurePaintedContent = () => measureSubject().painted;
+// Layout is final only after webfonts have loaded, a frame has painted and
+// the transitions and animations the mount started have finished (a fade or
+// scale in flight skews every measurement). Endless animations (spinners) are
+// never waited for. The wait is bounded so a throttled or hidden page can
+// never stall readiness.
+const SETTLE_CAP_MS = 1000;
+const settleLayout = async () => {
+  const frames = new Promise((resolve) => {
+    if (typeof window.requestAnimationFrame !== "function") { resolve(); return; }
+    window.requestAnimationFrame(() => window.requestAnimationFrame(resolve));
+  });
+  const fonts = document.fonts && document.fonts.ready ? document.fonts.ready.catch(() => {}) : Promise.resolve();
+  const settled = (async () => {
+    await Promise.all([fonts, frames]);
+    const running = typeof document.getAnimations === "function" ? document.getAnimations() : [];
+    await Promise.all(running
+      .filter((animation) => {
+        try { return Number.isFinite(animation.effect.getComputedTiming().endTime); } catch (_error) { return false; }
+      })
+      .map((animation) => animation.finished.catch(() => {})));
+  })();
+  await Promise.race([settled, new Promise((resolve) => setTimeout(resolve, SETTLE_CAP_MS))]);
 };
 
-const reportStoryResult = (passed, failures, skipped = [], painted = measurePaintedContent(), axeEvidence = null) => {
-  const probe = measureComponentProbe();
+const reportStoryResult = (passed, failures, skipped = [], axeEvidence = null, widthChecks = [], stressCheck = null, squeezeCheck = null, aliasChecks = []) => {
+  const { painted, probe, fixtureChecks } = measureStory();
   performanceEntries.push(...performance.getEntriesByType("measure").map((entry) => ({ name: entry.name, duration: entry.duration })));
   const result = {
     passed,
     failures: Array.isArray(failures) ? failures : [],
     skipped: Array.isArray(skipped) ? skipped : [],
-    paintedNodes: painted.paintedNodes || 0,
-    renderedWidth: painted.renderedWidth || 0,
-    renderedHeight: painted.renderedHeight || 0,
-    renderedX: painted.renderedX || 0,
-    renderedY: painted.renderedY || 0,
+    paintedNodes: painted.paintedNodes,
+    renderedWidth: painted.renderedWidth,
+    renderedHeight: painted.renderedHeight,
+    renderedX: painted.renderedX,
+    renderedY: painted.renderedY,
     probe,
+    fixtureChecks,
     performance: {
       mountMs: mountMs || Math.max(0, performance.now() - mountStartedAt),
       commitCount,
@@ -488,6 +470,10 @@ const reportStoryResult = (passed, failures, skipped = [], painted = measurePain
     },
   };
   if (axeEvidence) result.axe = axeEvidence;
+  if (widthChecks.length > 0) result.widthChecks = widthChecks;
+  if (stressCheck) result.stressCheck = stressCheck;
+  if (squeezeCheck) result.squeezeCheck = squeezeCheck;
+  if (aliasChecks.length > 0) result.aliasChecks = aliasChecks;
   if (harnessRoot) {
     harnessRoot.dataset.rclStoryStatus = passed ? "passed" : "failed";
     harnessRoot.dataset.rclStoryRole = previewStory.role || "";
@@ -501,7 +487,7 @@ const reportStoryResult = (passed, failures, skipped = [], painted = measurePain
   }
   // The DOM mirror is consumed only by the server-owned headless runner; the
   // normal iframe path continues to receive the typed postMessage below.
-  storyResultEl.textContent = JSON.stringify(result);
+  storyResultEl.textContent = mirrorJSON(result);
   storyResultEl.hidden = true;
   parent.postMessage({ type: "rcl-story-result", id: __PREVIEW_ID__, story: previewStory.name || "", version: previewStory.version || "", ...result }, "*");
   return result;
@@ -511,19 +497,19 @@ const reportStoryResult = (passed, failures, skipped = [], painted = measurePain
 // assertions, so they need a measurement-only update or the workbench keeps
 // showing the first paint forever.
 const reportMeasurements = () => {
-  const painted = measurePaintedContent();
-  const probe = measureComponentProbe();
+  const { painted, probe, fixtureChecks } = measureStory();
   parent.postMessage({
     type: "rcl-story-measure",
     id: __PREVIEW_ID__,
     story: previewStory.name || "",
     version: previewStory.version || "",
-    paintedNodes: painted.paintedNodes || 0,
-    renderedWidth: painted.renderedWidth || 0,
-    renderedHeight: painted.renderedHeight || 0,
-    renderedX: painted.renderedX || 0,
-    renderedY: painted.renderedY || 0,
+    paintedNodes: painted.paintedNodes,
+    renderedWidth: painted.renderedWidth,
+    renderedHeight: painted.renderedHeight,
+    renderedX: painted.renderedX,
+    renderedY: painted.renderedY,
     probe,
+    fixtureChecks,
   }, "*");
 };
 const scheduleMeasurement = () => {
@@ -533,64 +519,7 @@ const scheduleMeasurement = () => {
   }
   reportMeasurements();
 };
-const createNodeFactory = (React, Icons, log) => {
-  const resolve = (value) => {
-    if (Array.isArray(value)) return value.map(resolve);
-    if (!value || typeof value !== "object") return value;
-    if (Object.prototype.hasOwnProperty.call(value, "$text")) return String(value.$text ?? "");
-    if (Object.prototype.hasOwnProperty.call(value, "$handler")) {
-      const name = String(value.$handler || "handler");
-      return (...args) => log(name, ...args);
-    }
-    if (Object.prototype.hasOwnProperty.call(value, "$rowKey")) {
-      const field = String(value.$rowKey || "id");
-      return (row, index) => String((row && row[field]) ?? index);
-    }
-    if (Object.prototype.hasOwnProperty.call(value, "$icon")) {
-      const Icon = Icons[String(value.$icon)] || Icons.Circle;
-      return React.createElement(Icon || "span", { "aria-hidden": true, className: value.className || "h-4 w-4" });
-    }
-    if (Object.prototype.hasOwnProperty.call(value, "$node")) {
-      const type = String(value.$node || "span");
-      const props = resolve(value.props || {});
-      const children = resolve(value.children || []);
-      const childValues = Array.isArray(children) ? children : [children];
-      const keyedChildren = childValues.map((child, index) => (
-        React.isValidElement(child) && child.key == null
-          ? React.cloneElement(child, { key: "rcl-" + type + "-" + index })
-          : child
-      ));
-      return React.createElement(type, props, ...keyedChildren);
-    }
-    if (Object.prototype.hasOwnProperty.call(value, "$columns")) {
-      return (Array.isArray(value.$columns) ? value.$columns : []).map((column) => ({
-        id: column.id,
-        header: column.header,
-        className: column.className,
-        accessor: (row) => column.badge
-          ? React.createElement("span", { className: "inline-flex rounded-pill border border-app-border px-2 py-1 text-xs" }, row[column.field])
-          : row[column.field],
-        sortValue: column.sortable ? (row) => row[column.field] : undefined,
-        searchValue: column.searchable ? (row) => String(row[column.field] ?? "") : undefined,
-      }));
-    }
-    if (Object.prototype.hasOwnProperty.call(value, "$filters")) {
-      return (Array.isArray(value.$filters) ? value.$filters : []).map((filter) => ({
-        id: filter.id,
-        label: filter.label,
-        predicate: (row) => row[filter.field] === filter.equals,
-      }));
-    }
-    const out = {};
-    for (const [key, child] of Object.entries(value)) out[key] = resolve(child);
-    return out;
-  };
-  return resolve;
-};
-const isRenderableComponent = (value) => (
-  typeof value === "function" ||
-  (value && typeof value === "object" && typeof value.$$typeof === "symbol")
-);
+installEnvironmentBridge(window, { id: __PREVIEW_ID__, story: previewStory.name || "", version: previewStory.version || "" }, scheduleMeasurement);
 try {
   const [{ createRoot }, Mod, React, Icons, HarnessMod, FrameMod] = await Promise.all([
     import("react-dom/client"),
@@ -603,11 +532,9 @@ try {
   const Cmp = isRenderableComponent(Mod.default)
     ? Mod.default
     : Mod[Object.keys(Mod).find(k => isRenderableComponent(Mod[k]))] ?? null;
-  const hookEntry = Object.entries(Mod).find(([name, value]) => name.startsWith("use") && typeof value === "function");
+  const hookEntry = hookEntryOf(Mod);
   const Frame = Object.values(FrameMod).find((value) => isRenderableComponent(value));
-	if (previewStory.mode === "live" && !previewStory.composition?.specimen && !previewStory.composition?.harness) {
-    showPreviewError("preview: live stories must declare an explicit harness");
-  } else if (previewStory.kind === "hook" && !hookEntry) {
+  if (previewStory.kind === "hook" && !hookEntry) {
     showPreviewError("preview: hook file exports no callable use* hook");
   } else if (previewStory.kind !== "hook" && !Cmp) {
     showPreviewError("preview: component file exports neither a default nor a callable named export");
@@ -648,74 +575,7 @@ try {
       };
       parent.postMessage({ type: "rcl-preview-event", id: __PREVIEW_ID__, story: previewStory.name || "", version: previewStory.version || "", name: String(name), args: args.map((value) => sanitize(value)), ts: Date.now() }, "*");
     };
-    const resolveProps = createNodeFactory(React, Icons, postPreviewEvent);
-    const valueAtPath = (object, path) => path.split(".").reduce((value, key) => value && typeof value === "object" ? value[key] : undefined, object);
-    const mergeStoryProps = (base, override) => {
-      const result = { ...(base && typeof base === "object" && !Array.isArray(base) ? base : {}) };
-      for (const [key, value] of Object.entries(override || {})) {
-        result[key] = value && typeof value === "object" && !Array.isArray(value) && result[key] && typeof result[key] === "object" && !Array.isArray(result[key])
-          ? mergeStoryProps(result[key], value)
-          : value;
-      }
-      return result;
-    };
-    const validateOverride = (override) => {
-      const fields = Array.isArray(previewStory.args && previewStory.args.fields) ? previewStory.args.fields : [];
-      const merged = mergeStoryProps(previewStory.props, override);
-      const errors = [];
-      for (const field of fields) {
-        if (!field || typeof field.path !== "string") continue;
-        const value = valueAtPath(merged, field.path);
-        if (value === undefined) {
-          if (field.required && field.default === undefined) errors.push({ path: field.path, rule: "required", message: "A value is required." });
-          continue;
-        }
-        if (field.kind === "text" && typeof value !== "string") errors.push({ path: field.path, rule: "text", message: "Must be text." });
-        if (field.kind === "number" && (typeof value !== "number" || !Number.isFinite(value))) errors.push({ path: field.path, rule: "number", message: "Must be a finite number." });
-        if (field.kind === "boolean" && typeof value !== "boolean") errors.push({ path: field.path, rule: "boolean", message: "Must be true or false." });
-        if (field.kind === "enum" && !Array.isArray(field.options)) errors.push({ path: field.path, rule: "schema", message: "Enum options are unavailable." });
-        if (field.kind === "enum" && Array.isArray(field.options) && !field.options.some((option) => JSON.stringify(option) === JSON.stringify(value))) errors.push({ path: field.path, rule: "enum", message: "Must be one of the declared options." });
-        if (typeof field.minimum === "number" && typeof value === "number" && value < field.minimum) errors.push({ path: field.path, rule: "minimum", message: "Below the minimum." });
-        if (typeof field.maximum === "number" && typeof value === "number" && value > field.maximum) errors.push({ path: field.path, rule: "maximum", message: "Above the maximum." });
-        if (typeof field.minLength === "number" && typeof value === "string" && value.length < field.minLength) errors.push({ path: field.path, rule: "minLength", message: "Too short." });
-        if (typeof field.maxLength === "number" && typeof value === "string" && value.length > field.maxLength) errors.push({ path: field.path, rule: "maxLength", message: "Too long." });
-      }
-      return errors;
-    };
-    const hookFixture = (hookProps, environment) => {
-      const [hookName, Hook] = hookEntry;
-      if (hookName === "useEscapeKey") return () => {
-        const [outcome, setOutcome] = React.useState("waiting for Escape");
-        Hook(hookProps.active !== false, () => setOutcome("escaped"));
-        return React.createElement("div", { role: "status", tabIndex: -1, "data-rcl-hook-root": true }, outcome);
-      };
-      if (hookName === "useFocusTrap") return () => {
-        const panelRef = React.useRef(null);
-        Hook(hookProps.active !== false, panelRef);
-        return React.createElement("div", { ref: panelRef, role: "status", tabIndex: -1, "data-rcl-hook-root": true }, React.createElement("button", null, "First"), React.createElement("button", null, "Last"));
-      };
-      if (hookName === "useVoiceInput") return () => {
-        const fixture = environment && environment.voiceInput || "idle";
-        const media = { acquire: () => fixture === "permission-denied" ? Promise.reject(new Error("permission denied")) : Promise.resolve({ stop() {}, onEnded() { return () => {}; } }) };
-        const adapter = { connect: async () => {}, stop: () => {} };
-        const voice = Hook({ adapter, media, mode: hookProps.mode || (fixture === "timeout" ? "timeout" : "always-on"), timeoutMs: 1 });
-		const buttonClass = "min-h-11 min-w-11 rounded-control px-2 py-1";
-		return React.createElement("div", { role: "status", "data-rcl-hook-root": true }, React.createElement("button", { type: "button", className: buttonClass, "data-rcl-hook-action": "start", onClick: () => void voice.start() }, "Start"), React.createElement("button", { type: "button", className: buttonClass, "data-rcl-hook-action": "stop", onClick: () => void voice.stop() }, "Stop"), React.createElement("output", null, voice.state));
-      };
-      if (hookName === "useFileAttach" || hookName === "useClipboard" || hookName === "useNetworkStatus") return () => {
-        const key = hookName === "useFileAttach" ? "fileAttach" : hookName === "useClipboard" ? "clipboard" : "network";
-        const state = environment && environment[key] || "idle";
-        return React.createElement("div", { role: "status", "data-rcl-hook-root": true }, hookName + ": " + state);
-      };
-      throw new Error("preview: no registered fixture for hook " + hookName);
-    };
-    const resolveFixtureContext = (environment) => {
-      const declared = Array.isArray(previewStory.environmentSchema && previewStory.environmentSchema.fixtures) ? previewStory.environmentSchema.fixtures : [];
-      return Object.fromEntries(declared.map((fixture) => [fixture.key, {
-        adapter: fixture.adapter,
-        value: environment && environment[fixture.key] || fixture.options && fixture.options[0] || "idle",
-      }]));
-    };
+    const resolveFixtureContext = (environment) => resolveFixtures(previewStory.environmentSchema, environment);
     const validateEnvironment = (environment) => {
       if (!environment || typeof environment !== "object" || Array.isArray(environment)) return ["Environment override must be an object."];
       const declared = Array.isArray(previewStory.environmentSchema && previewStory.environmentSchema.fixtures) ? previewStory.environmentSchema.fixtures : [];
@@ -816,14 +676,14 @@ try {
         renderSheet(React.createElement(CompositionFixture, { rawProps }), "composition-fixture");
         return;
       }
-      const props = resolveProps(rawProps);
-      if (Array.isArray(props.children)) props.children = React.Children.toArray(props.children);
+      const props = resolveStoryProps(React, Icons, postPreviewEvent, rawProps);
       const fixtures = resolveFixtureContext(environment);
-	      const subject = previewStory.composition?.harness
+      const plan = mountingPlan(previewStory);
+	      const subject = plan === "harness"
 	        ? React.createElement(HarnessMod[previewStory.composition.harness.export], { subject: Cmp, args: props, config: previewStory.composition.harness.config || {}, environment, fixtures, log: postPreviewEvent })
-	        : previewStory.composition?.specimen
+	        : plan === "specimen"
 	        ? React.createElement(HarnessMod[previewStory.composition.specimen.export], { args: props, environment, fixtures, log: postPreviewEvent })
-        : previewStory.kind === "hook" ? React.createElement(hookFixture(props, environment)) : React.createElement(Cmp, props);
+        : plan === "hook" ? React.createElement(hookFixture(React, hookEntry, props, environment)) : React.createElement(Cmp, props);
       if (previewStory.composition?.frame && Frame) {
         const fixtureFailure = captureFixtureShape === "failure" && (previewStory.fixture?.dataShapes || []).includes("failure");
         const fixtureRegion = React.createElement(
@@ -849,7 +709,7 @@ try {
         renderSheet(React.createElement(Frame, { ...regions, regions, fixture: previewStory.fixture, children: subject, "data-frame-subject": previewStory.composition.frame.asset }), "frame");
         return;
       }
-	  if (previewStory.composition?.harness) {
+	  if (plan === "harness") {
 		const Harness = HarnessMod[previewStory.composition.harness.export];
 		if (typeof Harness !== "function") throw new Error("preview: composition harness export " + previewStory.composition.harness.export + " was not found");
 		// A local harness owns its own Preview composition. Do not add the
@@ -859,14 +719,14 @@ try {
 		renderSheet(React.createElement(Harness, { subject: Cmp, args: props, config: previewStory.composition.harness.config || {}, environment, fixtures: resolveFixtureContext(environment), log: postPreviewEvent }), "composition-harness");
 		return;
 	  }
-	  if (previewStory.composition?.specimen) {
+	  if (plan === "specimen") {
 		const Specimen = HarnessMod[previewStory.composition.specimen.export];
 		if (typeof Specimen !== "function") throw new Error("preview: specimen export " + previewStory.composition.specimen.export + " was not found");
 		renderSheet(React.createElement(Specimen, { args: props, environment, fixtures: resolveFixtureContext(environment), log: postPreviewEvent }), "specimen");
 		return;
 	  }
-      const standaloneSubject = previewStory.kind === "hook"
-        ? React.createElement(hookFixture(props, environment))
+      const standaloneSubject = plan === "hook"
+        ? React.createElement(hookFixture(React, hookEntry, props, environment))
         : React.createElement(Cmp, props);
       renderSheet(wrapStandalone(standaloneSubject), "standalone");
     };
@@ -875,7 +735,7 @@ try {
       scheduleMeasurement();
     };
     renderPreview({});
-    void runStory(previewStory, { document, window }, { queries: testingLibraryDOM, measure: measurePaintedContent, browser: true }).then(async (storyResult) => {
+    void runStory(previewStory, { document, window }, { queries: testingLibraryDOM, measure: measurePaintedContent, settle: settleLayout, browser: true }).then(async (storyResult) => {
       let axeEvidence = null;
       if (captureMode === "isolated") {
         const captureRoot = document.querySelector('[data-preview-capture-boundary="component-sheet"]') || harnessRoot;
@@ -885,7 +745,41 @@ try {
           axeEvidence = { schema: "rcl-axe-results/v1", status: "unavailable", reason: "axe-runner-not-installed" };
         }
       }
-      const reported = reportStoryResult(storyResult.passed, storyResult.failures, storyResult.skipped, storyResult, axeEvidence);
+      // The BAS mirror is written once, immediately before readiness flips and
+      // BAS freezes the DOM, so the numbers must already be settled.
+      await settleLayout();
+      const natural = readingWidths.length === 0 && !readingStress && !readingSqueeze && !readingAliases ? null : measurePaintedContent();
+      const widthChecks = natural === null || !widthReadings ? [] : await widthReadings.readings(
+        { width: natural.renderedWidth, height: natural.renderedHeight },
+        readEnvironment(document),
+      );
+      const { fixtureChecks: naturalChecks } = measureStory();
+      const stressCheck = natural === null || !readingStress ? null : readUnderStress({
+        containers: [measurementStage(), document.getElementById("rcl-layer-root")],
+        owned: Boolean(measurementContext() && measurementContext().owned),
+        doc: document,
+        measure: measureSubject,
+        story: previewStory,
+        environment: readEnvironment(document),
+        natural: naturalChecks,
+      });
+      const squeezeCheck = natural === null || !readingSqueeze ? null : readUnderSqueeze({
+        containers: [measurementStage(), document.getElementById("rcl-layer-root")],
+        owned: Boolean(measurementContext() && measurementContext().owned),
+        doc: document,
+        environment: readEnvironment(document),
+        natural: naturalChecks,
+      });
+      const aliasChecks = natural === null || !readingAliases || !Array.isArray(previewStory.aliases) || previewStory.aliases.length === 0 ? [] : await readAliasProbes({
+        aliases: previewStory.aliases,
+        render: (override) => renderPreviewCore(override),
+        settle: settleLayout,
+        measure: measureSubject,
+        current: (path) => valueAtPath(previewStory.props, path),
+        environment: readEnvironment(document),
+        natural: naturalChecks,
+      });
+      const reported = reportStoryResult(storyResult.passed, storyResult.failures, storyResult.skipped, axeEvidence, widthChecks, stressCheck, squeezeCheck, aliasChecks);
       setHarnessState("ready");
       parent.postMessage({
         type: "preview-ready",
@@ -915,7 +809,7 @@ try {
           parent.postMessage({ type: "rcl-preview-props-error", id: __PREVIEW_ID__, story: previewStory.name || "", version: previewStory.version || "", message: "Props override must be a JSON object." }, "*");
           return;
         }
-		const validationErrors = [...validateOverride(override), ...validateEnvironment(data.environment || previewStory.environment).map((message) => ({ path: "environment", message }))];
+		const validationErrors = [...validateOverride(previewStory, override), ...validateEnvironment(data.environment || previewStory.environment).map((message) => ({ path: "environment", message }))];
 		if (validationErrors.length > 0) {
 		  parent.postMessage({ type: "rcl-preview-props-error", id: __PREVIEW_ID__, story: previewStory.name || "", version: previewStory.version || "", message: validationErrors.map((error) => error.path + ": " + error.message).join(" "), fields: validationErrors }, "*");
 		  return;

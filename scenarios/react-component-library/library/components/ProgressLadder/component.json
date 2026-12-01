@@ -9,9 +9,9 @@
   "description": "A rung-by-rung maturity ladder showing achieved and target states.",
   "designStyles": [
     {
-      "styleId": "vrooli-command-display",
       "affinity": "compatible",
-      "reason": "The ladder is suitable for readiness and maturity panel beats."
+      "reason": "The ladder is suitable for readiness and maturity panel beats.",
+      "styleId": "vrooli-command-display"
     }
   ],
   "displayName": "ProgressLadder",
@@ -20,9 +20,11 @@
     "1.0.4",
     "1.0.5",
     "1.0.7",
-    "1.0.6"
+    "1.0.6",
+    "1.0.0",
+    "1.0.8"
   ],
-  "latest": "1.0.9",
+  "latest": "1.0.11",
   "libraryId": "react-component-library:ProgressLadder",
   "tags": []
 }

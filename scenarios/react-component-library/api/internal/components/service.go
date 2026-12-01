@@ -55,6 +55,10 @@ type Service interface {
 	GetContentAt(ctx context.Context, id, path string) (Content, error)
 	ListVersions(ctx context.Context, componentID string, limit int) ([]ComponentVersion, error)
 	GetVersion(ctx context.Context, componentID, version string) (ComponentVersion, error)
+	// VersionPresence is GetVersion's cheap cousin for callers that only need to
+	// know whether the version exists and whether its source is on disk
+	// ("materialized") or evicted. componentID is the registry id.
+	VersionPresence(ctx context.Context, componentID, version string) (string, error)
 	ListStories(ctx context.Context, q StoryQuery) ([]ComponentStory, error)
 	GetVersionContent(ctx context.Context, componentID, version string) (Content, error)
 	MaterializeVersion(ctx context.Context, componentID, version, into string) error
@@ -63,6 +67,9 @@ type Service interface {
 	ValidateStyleFit(ctx context.Context, componentID, version, scenario string) (StyleFitVerdict, error)
 	UpdateContent(ctx context.Context, id string, in WriteContentInput) (Content, error)
 	UpdateContentAt(ctx context.Context, id, path string, in WriteContentInput) (Content, error)
+	// DeleteContentAt removes one companion file from the open draft and
+	// returns what was removed.
+	DeleteContentAt(ctx context.Context, id, path, expectedSHA256 string) (Content, error)
 	InitializeComponent(ctx context.Context, in InitializeComponentInput) (InitializeComponentResult, error)
 	IngestComponent(ctx context.Context, in IngestComponentInput) (IngestComponentResult, error)
 	CreateComponentVersion(ctx context.Context, in CreateComponentVersionInput) (CreateComponentVersionResult, error)
@@ -95,6 +102,11 @@ type AuthoringService interface {
 	BeginComponentVersion(ctx context.Context, in BeginComponentVersionInput) (AuthoringVersionResult, error)
 	CheckComponentVersion(ctx context.Context, componentID, version string) (CheckComponentVersionResult, error)
 	PublishComponentVersion(ctx context.Context, in PublishComponentVersionInput) (AuthoringVersionResult, error)
+	// AlreadyPublished reports whether a publish request is the retry of one
+	// that already succeeded (no active draft, and the latest release was
+	// published from the draft the request names or, unnamed, just now). Callers
+	// that run proofs before publishing ask first, so a retry costs none.
+	AlreadyPublished(ctx context.Context, in PublishComponentVersionInput) (AuthoringVersionResult, bool, error)
 }
 
 // TypeScriptCheckResult is the compiler-stage outcome for one active draft.
@@ -141,6 +153,7 @@ type service struct {
 	listener   ContentChangeListener
 	ingest     ScenarioSourceReader
 	typescript TypeScriptChecker
+	debt       ReleaseDebtRetirer
 }
 
 func NewService(repo Repository) Service {
@@ -149,6 +162,19 @@ func NewService(repo Repository) Service {
 
 func NewServiceWithScenarioReader(repo Repository, services ServiceJSONReader) Service {
 	return &service{repo: repo, services: services}
+}
+
+// ReleaseDebtRetirer retires the routed story-gate debt a release pays. It runs
+// in the step that writes the release, under the library mutation lock, so the
+// debt list never lags the library by a publish. Production wiring supplies it;
+// an isolated fixture library has no list and no retirer.
+type ReleaseDebtRetirer func(ctx context.Context, published Component) error
+
+// SetReleaseDebtRetirer installs the retirement a release runs.
+func SetReleaseDebtRetirer(svc Service, retirer ReleaseDebtRetirer) {
+	if target, ok := svc.(*service); ok {
+		target.debt = retirer
+	}
 }
 
 // SetTypeScriptChecker installs the bounded package-tool runner. Production
@@ -364,6 +390,10 @@ func (s *service) GetVersion(ctx context.Context, componentID, version string) (
 	return s.repo.GetVersion(ctx, c.ID, version)
 }
 
+func (s *service) VersionPresence(ctx context.Context, componentID, version string) (string, error) {
+	return s.repo.VersionPresence(ctx, componentID, version)
+}
+
 func (s *service) ListStories(ctx context.Context, q StoryQuery) ([]ComponentStory, error) {
 	if strings.HasPrefix(q.ComponentID, PageStoryPrefix) {
 		if q.Version != "" && q.Version != PageStoryVersion {
@@ -567,6 +597,48 @@ func (s *service) UpdateContent(ctx context.Context, id string, in WriteContentI
 	return s.UpdateContentAt(ctx, id, "", in)
 }
 
+// activeDraft resolves the component and its one mutable draft. Every governed
+// draft write binds to the explicit draft: the component projection points at
+// the latest release for consumers, which authoring must never touch.
+func (s *service) activeDraft(ctx context.Context, id string) (Component, ComponentVersion, error) {
+	c, err := s.Get(ctx, id)
+	if err != nil {
+		return Component{}, ComponentVersion{}, err
+	}
+	draftVersion := strings.TrimSpace(c.DraftVersion)
+	if draftVersion == "" {
+		return Component{}, ComponentVersion{}, ErrInvalidHeader{SourcePath: c.ManifestPath, Field: "draft", Reason: "released component versions are immutable; begin a draft before writing content"}
+	}
+	draft, err := s.repo.GetVersion(ctx, c.ID, draftVersion)
+	if err != nil {
+		return Component{}, ComponentVersion{}, fmt.Errorf("resolve active draft %s@%s: %w", c.LibraryID, draftVersion, err)
+	}
+	if draft.Status != VersionStatusDraft {
+		return Component{}, ComponentVersion{}, ErrInvalidHeader{SourcePath: draft.SourcePath, Field: "draft", Reason: "active draft pointer does not resolve to a mutable draft"}
+	}
+	c.SourcePath = draft.SourcePath
+	return c, draft, nil
+}
+
+// refreshDraft leaves every read model a draft write affects current: the
+// derived catalog artifacts (a source change can change the dependency lock)
+// and the draft's index rows (its story contract, dependency lock and entry
+// source). Only this selected manifest/version is refreshed, so component-test
+// discovery and the preview reader see what was just written with no separate
+// `components index`. Content-only test or embedding stores have no source
+// root; that optional seam stays usable without an index operation.
+func (s *service) refreshDraft(ctx context.Context, c Component, draftVersion string) error {
+	if err := s.deriveCatalog(c, false); err != nil {
+		return err
+	}
+	if s.source != nil {
+		if _, err := NewIndexer(s.repo, s.source.Root(), nil).IndexAuthoringManifest(ctx, c.ManifestPath, draftVersion); err != nil {
+			return fmt.Errorf("refresh active draft index %s@%s: %w", c.LibraryID, draftVersion, err)
+		}
+	}
+	return nil
+}
+
 func (s *service) UpdateContentAt(ctx context.Context, id, path string, in WriteContentInput) (Content, error) {
 	ctx, releaseMutation, mutationErr := s.acquireMutation(ctx)
 	if mutationErr != nil {
@@ -576,24 +648,10 @@ func (s *service) UpdateContentAt(ctx context.Context, id, path string, in Write
 	if s.content == nil {
 		return Content{}, errNoContentStore
 	}
-	c, err := s.Get(ctx, id)
+	c, draft, err := s.activeDraft(ctx, id)
 	if err != nil {
 		return Content{}, err
 	}
-	draftVersion := strings.TrimSpace(c.DraftVersion)
-	if draftVersion == "" {
-		return Content{}, ErrInvalidHeader{SourcePath: c.ManifestPath, Field: "draft", Reason: "released component versions are immutable; begin a draft before writing content"}
-	}
-	draft, err := s.repo.GetVersion(ctx, c.ID, draftVersion)
-	if err != nil {
-		return Content{}, fmt.Errorf("resolve active draft %s@%s: %w", c.LibraryID, draftVersion, err)
-	}
-	if draft.Status != VersionStatusDraft {
-		return Content{}, ErrInvalidHeader{SourcePath: draft.SourcePath, Field: "draft", Reason: "active draft pointer does not resolve to a mutable draft"}
-	}
-	// The component projection intentionally points at latest for consumers.
-	// Authoring writes must instead bind to the explicit mutable draft.
-	c.SourcePath = draft.SourcePath
 	// JSON is a source artifact, not an opaque text blob. Normalize it at the
 	// write boundary so story contracts, experience contracts, and companion
 	// metadata remain deterministic regardless of which authoring surface wrote
@@ -619,15 +677,8 @@ func (s *service) UpdateContentAt(ctx context.Context, id, path string, in Write
 	if err != nil {
 		return Content{}, err
 	}
-	// story.json is the active draft's indexed preview contract. Refresh only
-	// this selected manifest/version after its companion write so component-test
-	// discovery observes the same contract as the draft file and preview reader.
-	// Content-only test or embedding stores have no source root; keep that
-	// optional seam usable without attempting an index operation.
-	if path == "story.json" && s.source != nil {
-		if _, err := NewIndexer(s.repo, s.source.Root(), nil).IndexAuthoringManifest(ctx, c.ManifestPath, draftVersion); err != nil {
-			return Content{}, fmt.Errorf("refresh active draft index %s@%s: %w", c.LibraryID, draftVersion, err)
-		}
+	if err := s.refreshDraft(ctx, c, draft.Version); err != nil {
+		return Content{}, err
 	}
 	if s.listener != nil {
 		// Listener errors are non-fatal — the file is already written.
@@ -635,6 +686,40 @@ func (s *service) UpdateContentAt(ctx context.Context, id, path string, in Write
 		_ = s.listener.OnContentSaved(ctx, c, written)
 	}
 	return written, nil
+}
+
+// DeleteContentAt removes one companion file from the component's open draft
+// and leaves the derived read models current, exactly as a write does. Released
+// versions are immutable, so it fails when there is no draft; the entry source
+// is the component itself and cannot be deleted.
+func (s *service) DeleteContentAt(ctx context.Context, id, path string, expectedSHA256 string) (Content, error) {
+	ctx, releaseMutation, mutationErr := s.acquireMutation(ctx)
+	if mutationErr != nil {
+		return Content{}, mutationErr
+	}
+	defer releaseMutation()
+	store, ok := s.content.(PathContentStore)
+	if !ok {
+		return Content{}, errNoContentStore
+	}
+	if strings.TrimSpace(path) == "" {
+		return Content{}, ErrInvalidHeader{Field: "path", Reason: "the file to delete is required"}
+	}
+	c, draft, err := s.activeDraft(ctx, id)
+	if err != nil {
+		return Content{}, err
+	}
+	if filepath.Base(c.SourcePath) == path {
+		return Content{}, ErrInvalidHeader{SourcePath: c.SourcePath, Field: "path", Reason: "the entry source is the component itself and cannot be deleted from its draft"}
+	}
+	removed, err := store.DeletePath(ctx, c, path, expectedSHA256)
+	if err != nil {
+		return Content{}, err
+	}
+	if err := s.refreshDraft(ctx, c, draft.Version); err != nil {
+		return Content{}, err
+	}
+	return removed, nil
 }
 
 // UpdateVersionContentAt writes a companion artifact in an explicitly named
@@ -686,6 +771,9 @@ func (s *service) UpdateVersionContentAt(ctx context.Context, componentID, versi
 	written, err := store.WritePath(ctx, c, path, in)
 	if err != nil {
 		return Content{}, fmt.Errorf("write version artifact %q from %q: %w", path, c.SourcePath, err)
+	}
+	if err := s.deriveCatalog(c, false); err != nil {
+		return Content{}, err
 	}
 	if _, err := NewIndexer(s.repo, s.source.Root(), nil).IndexAuthoringManifest(ctx, c.ManifestPath, v.Version); err != nil {
 		return Content{}, err
@@ -824,7 +912,7 @@ func (s *service) CheckComponentVersion(ctx context.Context, componentID, versio
 	} else {
 		add("source", "passed", "version entry source is present", "")
 	}
-	shapeProblems, shapeErr := ValidateVersionShape(s.source.Root(), filepath.Dir(v.SourcePath), c.Slug, false)
+	shapeProblems, shapeErr := ValidateLibraryVersionShape(s.source.Root(), filepath.Dir(v.SourcePath), c.Slug)
 	if shapeErr != nil {
 		add("version-shape", "failed", shapeErr.Error(), "repair the version directory before publishing")
 	} else if len(shapeProblems) > 0 {
@@ -876,21 +964,30 @@ func (s *service) CheckComponentVersion(ctx context.Context, componentID, versio
 	}
 	contract, diagnostics := ParseStoryContract(story)
 	if len(StoryContractErrors(diagnostics)) > 0 || contract == nil {
-		messages := make([]string, 0, len(diagnostics))
-		for _, diagnostic := range diagnostics {
-			messages = append(messages, diagnostic.Error())
-		}
-		add("story", "failed", strings.Join(messages, "; "), "repair story.json before publishing")
+		add("story", "failed", StoryContractErrorSummary(diagnostics), "repair story.json before publishing")
 		return result, nil
 	}
-	if gaps := StoryCoverageGaps(contract); len(gaps) > 0 {
+	gaps, gapsErr := EnumCoverageGaps(ctx, s.source.Root(), c, version, contract)
+	switch {
+	case gapsErr != nil:
+		add("story", "failed", gapsErr.Error(), "make the component's props readable by the TypeScript compiler (export a component named for the asset with an explicit props type) so enum coverage can be checked")
+	case len(gaps) > 0:
 		messages := make([]string, 0, len(gaps))
 		for _, gap := range gaps {
 			messages = append(messages, gap.Error())
 		}
-		add("story", "failed", strings.Join(messages, "; "), "add representative stories for the declared enum values")
-	} else {
-		add("story", "passed", "story contract parsed and declared enum coverage is complete", "")
+		add("story", "failed", strings.Join(messages, "; "), "add a story whose args render each missing enum option (one option of an open set is enough), or declare an option the component draws like another in the contract's `aliases`")
+	default:
+		add("story", "passed", "story contract parsed and every enum option is rendered by a story", "")
+	}
+	if version == c.DraftVersion && strings.Contains(version, "-draft.") {
+		if removed := draftStoryRetirement(s.source.Root(), c, contract); len(removed) > 0 {
+			add("story-retirement", "failed",
+				fmt.Sprintf("stories %s carried by %s are gone without a record: %s", c.LatestVersion, version, strings.Join(removed, "; ")),
+				"restore each story, or list it in story.json `retired` with {id, reason, replacedBy?}")
+		} else {
+			add("story-retirement", "passed", "every story that tested something in the previous release is kept or retired with a reason", "")
+		}
 	}
 	contractPath := experienceContractPath(s.source.Root(), c.Slug, componentAssetRoot(c), version)
 	contractBytes, contractErr := os.ReadFile(contractPath)
@@ -910,10 +1007,10 @@ func (s *service) CheckComponentVersion(ctx context.Context, componentID, versio
 }
 
 // validateDraftUsageContract makes one version-owned usage contract mandatory
-// at the draft boundary. The latest release remains immutable; a legacy asset
-// adopts its first contract in the draft, and every subsequent draft inherits
-// and re-stamps that contract. Publishing never silently extends contractless
-// component assets.
+// at the draft boundary. The latest release remains immutable; draft-begin
+// gives a legacy asset the minimal contract (identity only) and every
+// subsequent draft inherits and re-stamps it. Publication still refuses a draft
+// whose contract was removed or names another asset or version.
 func validateDraftUsageContract(root string, component Component, version string) error {
 	draftPath := filepath.Join(root, componentAssetRoot(component), component.Slug, "versions", version, "usage-contract.json")
 	body, err := os.ReadFile(draftPath)
@@ -951,6 +1048,17 @@ func (s *service) PublishComponentVersion(ctx context.Context, in PublishCompone
 	if err != nil {
 		return AuthoringVersionResult{}, err
 	}
+	if published, ok, err := s.alreadyPublished(ctx, c, in); err != nil {
+		return AuthoringVersionResult{}, err
+	} else if ok {
+		// The retry of a publish whose debt retirement failed is where that failure
+		// is finished (retiring is idempotent) or reported again; it is never read
+		// as a clean success.
+		if err := s.retireReleaseDebt(ctx, c, published.Version.Version); err != nil {
+			return AuthoringVersionResult{}, err
+		}
+		return published, nil
+	}
 	draftVersion := firstNonEmpty(strings.TrimSpace(in.DraftVersion), c.DraftVersion)
 	if draftVersion == "" || !strings.Contains(draftVersion, "-") {
 		return AuthoringVersionResult{}, ErrInvalidHeader{SourcePath: c.ManifestPath, Field: "draft", Reason: "an active prerelease draft is required"}
@@ -975,6 +1083,67 @@ func (s *service) PublishComponentVersion(ctx context.Context, in PublishCompone
 		return AuthoringVersionResult{}, err
 	}
 	return s.authoringResult(created)
+}
+
+func (s *service) AlreadyPublished(ctx context.Context, in PublishComponentVersionInput) (AuthoringVersionResult, bool, error) {
+	c, err := s.Get(ctx, strings.TrimSpace(in.Component))
+	if err != nil {
+		return AuthoringVersionResult{}, false, err
+	}
+	return s.alreadyPublished(ctx, c, in)
+}
+
+// publishRetryWindow is how long after a publish an argument-less publish of the
+// same asset, finding no draft, is read as a retry of that publish rather than
+// as a request with nothing to publish. A request that names the draft or the
+// release it expects is matched exactly and has no window.
+const publishRetryWindow = 30 * time.Minute
+
+// alreadyPublished answers a publish that found no active draft. A retry after
+// a success (a transport retry, a re-run command) arrives after the draft became
+// the release, and must read as success, not as "no draft". The latest release
+// answers it when its provenance record shows it was published from a draft and
+// the request does not contradict that: a named release must be this one, a
+// named draft must be the one it was published from, and an unnamed request must
+// arrive within publishRetryWindow of the publish.
+func (s *service) alreadyPublished(ctx context.Context, c Component, in PublishComponentVersionInput) (AuthoringVersionResult, bool, error) {
+	ledger, ok := s.source.(interface {
+		ReleaseProvenance(string, string) (ReleaseProvenance, bool, error)
+	})
+	latest := strings.TrimSpace(c.LatestVersion)
+	if !ok || latest == "" || strings.TrimSpace(c.DraftVersion) != "" {
+		return AuthoringVersionResult{}, false, nil
+	}
+	record, found, err := ledger.ReleaseProvenance(c.LibraryID, latest)
+	if err != nil || !found || record.Backfilled || record.DraftVersion == "" {
+		return AuthoringVersionResult{}, false, err
+	}
+	named := false
+	if v := strings.TrimSpace(in.Version); v != "" {
+		if v != latest {
+			return AuthoringVersionResult{}, false, nil
+		}
+		named = true
+	}
+	if d := strings.TrimSpace(in.DraftVersion); d != "" {
+		if d != record.DraftVersion {
+			return AuthoringVersionResult{}, false, nil
+		}
+		named = true
+	}
+	if !named && time.Since(record.PublishedAt) > publishRetryWindow {
+		return AuthoringVersionResult{}, false, nil
+	}
+	version, err := s.repo.GetVersion(ctx, c.ID, latest)
+	if err != nil {
+		return AuthoringVersionResult{}, false, err
+	}
+	result, err := s.authoringResult(CreateComponentVersionResult{Component: c, Version: version, SourcePath: version.SourcePath})
+	if err != nil {
+		return AuthoringVersionResult{}, false, err
+	}
+	result.AlreadyPublished = true
+	return result, true, nil
 }
 
 func (s *service) authoringResult(created CreateComponentVersionResult) (AuthoringVersionResult, error) {
@@ -1059,7 +1228,7 @@ func (s *service) CreateComponentVersion(ctx context.Context, in CreateComponent
 			return CreateComponentVersionResult{}, ErrVersionCheckFailed{LibraryID: c.LibraryID, Version: check.Version, Checks: check.Checks}
 		}
 		coverageVersion := firstNonEmpty(in.FromVersion, in.Version)
-		if err := releaseStoryCoverage(s.source.Root(), c, coverageVersion); err != nil {
+		if err := releaseStoryCoverage(ctx, s.source.Root(), c, coverageVersion); err != nil {
 			return CreateComponentVersionResult{}, err
 		}
 		from := firstNonEmpty(in.FromVersion, c.DraftVersion)
@@ -1092,6 +1261,15 @@ func (s *service) CreateComponentVersion(ctx context.Context, in CreateComponent
 		}
 		return cause
 	}
+	// A new version's lock, manifest and (for a release) package exports are
+	// derived artifacts: derive them before the index reads them, so the
+	// version starts current and a publication never leaves the export map
+	// stale for the next asset check.
+	if intent == VersionIntentDraft || intent == VersionIntentRelease {
+		if err := s.deriveCatalog(c, intent == VersionIntentRelease); err != nil {
+			return CreateComponentVersionResult{}, rollback(err)
+		}
+	}
 	if _, err := NewIndexer(s.repo, s.source.Root(), nil).IndexAuthoringManifest(ctx, c.ManifestPath, in.Version); err != nil {
 		return CreateComponentVersionResult{}, rollback(err)
 	}
@@ -1104,6 +1282,14 @@ func (s *service) CreateComponentVersion(ctx context.Context, in CreateComponent
 		return CreateComponentVersionResult{}, rollback(err)
 	}
 	if intent == VersionIntentRelease && strings.Contains(strings.TrimSpace(in.FromVersion), "-") {
+		// The draft's own tests become the release's, importing the release.
+		if store, ok := s.source.(interface {
+			AdoptDraftTests(context.Context, Component, string, string) error
+		}); ok {
+			if err := store.AdoptDraftTests(ctx, previous, in.FromVersion, in.Version); err != nil {
+				return CreateComponentVersionResult{}, rollback(err)
+			}
+		}
 		if store, ok := s.source.(interface {
 			RemoveVersion(context.Context, Component, string) error
 		}); ok {
@@ -1112,7 +1298,28 @@ func (s *service) CreateComponentVersion(ctx context.Context, in CreateComponent
 			}
 		}
 	}
+	if intent == VersionIntentRelease {
+		// Last, because the retirement measures the library as the release left it.
+		if err := s.retireReleaseDebt(ctx, c, in.Version); err != nil {
+			return CreateComponentVersionResult{}, err
+		}
+	}
 	return CreateComponentVersionResult{Component: c, Version: v, SourcePath: sourcePath}, nil
+}
+
+// retireReleaseDebt runs the installed ReleaseDebtRetirer for a release that is
+// already written, so a failure is reported with its repair rather than rolled
+// back: the stale-entry test stays red until `go run ./cmd/prune-story-debt` has
+// run. Retiring is idempotent, which is what lets a retry of the publish finish
+// it. Without a retirer (an isolated fixture library) there is nothing to retire.
+func (s *service) retireReleaseDebt(ctx context.Context, c Component, version string) error {
+	if s.debt == nil {
+		return nil
+	}
+	if err := s.debt(ctx, c); err != nil {
+		return fmt.Errorf("%s@%s was released, but its paid story-gate debt was not retired (publish again to retry it, or run `go run ./cmd/prune-story-debt` in the api directory): %w", c.LibraryID, version, err)
+	}
+	return nil
 }
 
 func (s *service) UpdateComponentManifest(ctx context.Context, in UpdateComponentManifestInput) (Component, error) {
@@ -1390,7 +1597,7 @@ func archiveComponentWithHistory(ctx context.Context, repo Repository, store com
 // before it becomes an immutable release, so a disagreeing fallback is fixed
 // in the draft instead of surviving in the corpus.
 func draftFallbackParity(libraryRoot, versionDir string) (verdict, message string) {
-	repoRoot := repositoryRootFromLibrary(libraryRoot)
+	repoRoot := RepositoryRootFromLibrary(libraryRoot)
 	if repoRoot == "" {
 		// Like the token contract, the rule applies only inside a repository
 		// that carries the canonical vocabulary; a standalone library tree has

@@ -4,16 +4,19 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"react-component-library/internal/gatedecl"
 	"testing"
 )
 
+// The declarations are compiled into this binary beside the runners, so the two
+// sets must match exactly: a runner with no declaration never reaches the
+// matrix, and a declaration with no runner is a gate that cannot run.
 func TestEveryDeclaredGateIsRegisteredExactlyOnce(t *testing.T) {
 	root, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)
 	}
-	configPath := filepath.Join(root, "..", "..", "..", "catalog", "config.json")
-	data, err := os.ReadFile(configPath)
+	data, err := os.ReadFile(filepath.Join(root, "..", "..", "..", "catalog", "config.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,10 +24,6 @@ func TestEveryDeclaredGateIsRegisteredExactlyOnce(t *testing.T) {
 		GateTiers []struct {
 			ID string `json:"id"`
 		} `json:"gateTiers"`
-		Gates []struct {
-			ID   string `json:"id"`
-			Tier string `json:"tier"`
-		} `json:"gates"`
 	}
 	if err := json.Unmarshal(data, &config); err != nil {
 		t.Fatal(err)
@@ -45,6 +44,17 @@ func TestEveryDeclaredGateIsRegisteredExactlyOnce(t *testing.T) {
 		t.Fatalf("config declares %d tiers, want exactly three", len(tiers))
 	}
 
+	declarations, err := gatedecl.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	declared := make(map[string]bool, len(declarations))
+	for _, gate := range declarations {
+		declared[gate.ID] = true
+		if !tiers[gate.Tier] {
+			t.Errorf("gate %q has missing or unknown tier %q", gate.ID, gate.Tier)
+		}
+	}
 	registered := Definitions()
 	seen := make(map[string]bool, len(registered))
 	for _, definition := range registered {
@@ -52,28 +62,27 @@ func TestEveryDeclaredGateIsRegisteredExactlyOnce(t *testing.T) {
 			t.Fatalf("gate %q is registered more than once", definition.ID)
 		}
 		seen[definition.ID] = true
-	}
-	if len(config.Gates) != len(registered) {
-		t.Fatalf("config declares %d gates, registry contains %d", len(config.Gates), len(registered))
-	}
-	for _, gate := range config.Gates {
-		if !tiers[gate.Tier] {
-			t.Errorf("gate %q has missing or unknown tier %q", gate.ID, gate.Tier)
+		if !declared[definition.ID] {
+			t.Errorf("registered gate %q has no entry in %s (tier, appliesTo, blocking, description, runner)", definition.ID, gatedecl.RelativePath)
 		}
+	}
+	for _, gate := range declarations {
 		if !seen[gate.ID] {
-			t.Fatalf("declared gate %q is not registered", gate.ID)
+			t.Errorf("declared gate %q is not registered", gate.ID)
 		}
 	}
-	for _, definition := range registered {
-		found := false
-		for _, gate := range config.Gates {
-			if gate.ID == definition.ID {
-				found = true
-				break
-			}
-		}
-		if !found {
-			t.Fatalf("registered gate %q has no catalog declaration", definition.ID)
-		}
+}
+
+func TestFilterToScopeScopesTheAdvisoryFindingsToo(t *testing.T) {
+	result := Result{
+		Findings:              []Finding{{AssetID: "components.card", Code: "a"}, {AssetID: "components.other", Code: "b"}},
+		InformationalFindings: []Finding{{AssetID: "components.card", Code: "c"}, {AssetID: "components.other", Code: "d"}, {Code: "e"}},
+	}
+	scoped := filterToScope(result, []string{"components.card"})
+	if len(scoped.Findings) != 1 || scoped.Findings[0].Code != "a" || len(scoped.InformationalFindings) != 1 || scoped.InformationalFindings[0].Code != "c" {
+		t.Fatalf("a scoped run reports only its asset's findings, blocking and advisory: %+v", scoped)
+	}
+	if everything := filterToScope(result, nil); len(everything.Findings) != 2 || len(everything.InformationalFindings) != 3 {
+		t.Fatalf("an unscoped run keeps everything: %+v", everything)
 	}
 }

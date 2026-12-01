@@ -233,6 +233,21 @@
         "score": "Score {{score}}",
         "path": "Path",
         "openInInventory": "Open in inventory"
+      },
+      "substrate": {
+        "title": "بنية أساس واجهة المستخدم المشتركة",
+        "description": "افحص المكونات والخطافات والسياقات/الموفرين وعملاء API ضمن سيناريو واحد بأدلة من المصدر. لا تثبت الاستيرادات الثابتة إمكانية الوصول وقت التشغيل.",
+        "queryLabel": "سؤال عن البنية",
+        "queryPlaceholder": "أي خطاف يتعامل مع إغلاق لوحة المفاتيح؟",
+        "scenarioLabel": "السيناريو",
+        "scenarioPlaceholder": "معرّف السيناريو",
+        "submit": "ابحث في البنية",
+        "loading": "جارٍ قراءة مصدر UI المحدود…",
+        "error": "فشل بحث البنية: {{message}}",
+        "empty": "لا توجد بنية مصدر مطابقة.",
+        "attestation": "دليل المصدر: {{value}}",
+        "score": "التطابق: {{score}}",
+        "degraded": "محدود {{code}}: {{message}}"
       }
     },
     "inventory": {

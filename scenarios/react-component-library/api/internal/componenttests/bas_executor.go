@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"io"
@@ -45,6 +46,9 @@ type BASCaptureExecutor struct {
 	PageUIBaseURL      string
 	discoverBAS        bool
 	resolveScenarioURL func(context.Context, string, string) (string, error)
+	// Queue bounds this executor's browser captures; nil uses the process's
+	// shared queue (SharedCaptureQueue), which is what production wants.
+	Queue *CaptureQueue
 }
 
 // BASCaptureExecutorOptions are the process and network boundaries used while
@@ -55,12 +59,6 @@ type BASCaptureExecutorOptions struct {
 	LookupEnv          func(string) string
 	ResolveScenarioURL func(context.Context, string, string) (string, error)
 	HTTPClient         *http.Client
-}
-
-// ReportFreshnessKey versions the canonical UX bundle evidence consumed by
-// component reports.
-func (BASCaptureExecutor) ReportFreshnessKey() string {
-	return "ux-capture-componenttests=1;policy=4"
 }
 
 const (
@@ -317,6 +315,11 @@ type URLCapture struct {
 	Artifacts     []Artifact
 }
 
+// ConcurrentStories says a run's stories may be captured at the same time: BAS
+// gives every capture its own browser context, and the shared queue bounds how
+// many are in flight.
+func (BASCaptureExecutor) ConcurrentStories() bool { return true }
+
 func (e BASCaptureExecutor) ExecuteStory(ctx context.Context, libraryID, version, storyID string) (StoryExecution, error) {
 	return e.ExecuteStoryWithGeometry(ctx, libraryID, version, storyID, nil)
 }
@@ -332,21 +335,16 @@ func (e BASCaptureExecutor) ExecuteStoryWithGeometry(ctx context.Context, librar
 	return e.executeScenarioCapture(ctx, storyURL, libraryID, version, storyID, storyViewport(geometry))
 }
 
-var pixelDimension = regexp.MustCompile(`^([1-9][0-9]{0,3})px$`)
-
+// storyViewport is the capture viewport a story's geometry declares, within the
+// bounds the contract enforces (components.StoryViewportPixels).
 func storyViewport(geometry *components.StoryGeometry) basDimensions {
 	dimensions := basDimensions{Width: 1280, Height: 800}
-	if geometry == nil {
-		return dimensions
-	}
-	if match := pixelDimension.FindStringSubmatch(strings.TrimSpace(geometry.Width)); len(match) == 2 {
-		if value, err := strconv.Atoi(match[1]); err == nil && value >= 240 && value <= 1920 {
-			dimensions.Width = value
+	if width, height := components.StoryViewportPixels(geometry); width > 0 || height > 0 {
+		if width > 0 {
+			dimensions.Width = width
 		}
-	}
-	if match := pixelDimension.FindStringSubmatch(strings.TrimSpace(geometry.Height)); len(match) == 2 {
-		if value, err := strconv.Atoi(match[1]); err == nil && value >= 240 && value <= 2160 {
-			dimensions.Height = value
+		if height > 0 {
+			dimensions.Height = height
 		}
 	}
 	return dimensions
@@ -369,16 +367,22 @@ func (e BASCaptureExecutor) ExecuteStorySheet(ctx context.Context, libraryID, ve
 	}
 	query := parsed.Query()
 	query.Del("story")
+	query.Del("widths")
+	query.Del("stress")
+	query.Del("squeeze")
+	query.Del("aliases")
 	query.Set("stories", strings.Join(storyIDs, ","))
 	parsed.RawQuery = query.Encode()
 	return e.executeScenarioCapture(ctx, parsed.String(), libraryID, version, "review-sheet:"+strings.Join(storyIDs, ","), basDimensions{Width: 1280, Height: 800})
 }
 
 func (e BASCaptureExecutor) executeScenarioCapture(ctx context.Context, storyURL, libraryID, version, storyID string, dimensions basDimensions) (StoryExecution, error) {
-	ready := `[data-preview-readiness-marker][data-preview-ready="true"][data-rcl-story-status="passed"]`
+	// Ready means the story ran to completion, passed or failed: a failing
+	// story is captured with its measurements and recorded as failed, not
+	// lost to a readiness timeout. One that could not mount never becomes ready.
+	ready := `[data-preview-readiness-marker][data-preview-ready="true"]`
 	regionSelector := `[data-preview-capture-boundary="component-sheet"]`
 	if strings.HasPrefix(libraryID, components.PageStoryPrefix) {
-		ready = `[data-preview-readiness-marker][data-preview-ready="true"]`
 		regionSelector = `[data-preview-sheet]`
 	}
 	started := time.Now()
@@ -398,10 +402,17 @@ func (e BASCaptureExecutor) executeScenarioCapture(ctx context.Context, storyURL
 	if err != nil {
 		return StoryExecution{}, err
 	}
-	var accessibility componentAccessibility
-	if err := json.Unmarshal(accessibilityBytes, &accessibility); err != nil || accessibility.Schema != "bas-accessibility-snapshot/v1" || strings.TrimSpace(accessibility.Snapshot) == "" {
+	// An empty tree is evidence, not damage: a decorative icon, an aria-hidden
+	// subject or a story that renders nothing has nothing to expose. The
+	// snapshot must be present; it may be empty.
+	var captured struct {
+		Schema   string  `json:"schema"`
+		Snapshot *string `json:"snapshot"`
+	}
+	if err := json.Unmarshal(accessibilityBytes, &captured); err != nil || captured.Schema != "bas-accessibility-snapshot/v1" || captured.Snapshot == nil {
 		return StoryExecution{}, fmt.Errorf("BAS bundle accessibility snapshot is invalid")
 	}
+	accessibility := componentAccessibility{Schema: captured.Schema, Snapshot: *captured.Snapshot}
 	accessibility.Axe = result.AxeResults
 	accessibilityJSON, _ := json.Marshal(accessibility)
 	result.AccessibilityJSON = string(accessibilityJSON)
@@ -505,7 +516,36 @@ func (e BASCaptureExecutor) captureScenarioPage(ctx context.Context, targetURL, 
 	return e.captureScenario(ctx, "react-component-library", parsed.RequestURI(), readinessSelector, regionSelector, dimensions)
 }
 
+// captureScenario is the one place the API starts a BAS browser capture, so it
+// is where the shared queue bounds them: inside a run the slot the run already
+// holds covers it; a lone capture takes a slot for itself.
 func (e BASCaptureExecutor) captureScenario(ctx context.Context, scenario, route, readinessSelector, regionSelector string, dimensions basDimensions) (uxCaptureResponse, error) {
+	var capture uxCaptureResponse
+	err := e.captureQueue().Within(ctx, scenario+" "+redactedRouteLabel(route), func(ctx context.Context) error {
+		var captureErr error
+		capture, captureErr = e.postCapture(ctx, scenario, route, readinessSelector, regionSelector, dimensions)
+		return captureErr
+	})
+	return capture, err
+}
+
+func (e BASCaptureExecutor) captureQueue() *CaptureQueue {
+	if e.Queue != nil {
+		return e.Queue
+	}
+	return SharedCaptureQueue()
+}
+
+// redactedRouteLabel names a capture in the queue by its path alone: a route's
+// query can carry story arguments that do not belong in a queue listing.
+func redactedRouteLabel(route string) string {
+	if path, _, found := strings.Cut(route, "?"); found {
+		return path
+	}
+	return route
+}
+
+func (e BASCaptureExecutor) postCapture(ctx context.Context, scenario, route, readinessSelector, regionSelector string, dimensions basDimensions) (uxCaptureResponse, error) {
 	basBase, err := e.basBaseURL(ctx)
 	if err != nil {
 		return uxCaptureResponse{}, ExecutorUnavailableError{Err: err}
@@ -616,8 +656,24 @@ func (e BASCaptureExecutor) storyURL(ctx context.Context, libraryID, version, st
 	query.Set("story", storyID)
 	query.Set("runner", "1")
 	query.Set("motion", "reduce")
+	// The harness measures the story at each of these viewport widths in this
+	// same visit (see MeasuredWidthsPx); no separate page load per width. The
+	// stress reading (an unbroken word in every text node) and the squeezed
+	// reading (each row of the subject short of room) are taken there too.
+	query.Set("widths", joinWidths(MeasuredWidthsPx))
+	query.Set("stress", "1")
+	query.Set("squeeze", "1")
+	query.Set("aliases", "1")
 	base.RawQuery = query.Encode()
 	return base.String(), nil
+}
+
+func joinWidths(widths []int) string {
+	parts := make([]string, len(widths))
+	for i, width := range widths {
+		parts[i] = strconv.Itoa(width)
+	}
+	return strings.Join(parts, ",")
 }
 
 func (e BASCaptureExecutor) rclUIBaseURL(ctx context.Context) (string, error) {
@@ -652,9 +708,16 @@ func decodeBASStoryResult(dom string) (StoryExecution, error) {
 		Failures    []json.RawMessage   `json:"failures"`
 		Performance PerformanceEvidence `json:"performance"`
 		Axe         *StoryAxeResults    `json:"axe"`
+		// Decoded separately: a bad measurement must not fail the story.
+		FixtureChecks json.RawMessage   `json:"fixtureChecks"`
+		WidthChecks   []json.RawMessage `json:"widthChecks"`
+		StressCheck   json.RawMessage   `json:"stressCheck"`
+		SqueezeCheck  json.RawMessage   `json:"squeezeCheck"`
+		AliasChecks   []json.RawMessage `json:"aliasChecks"`
 	}
-	if err := json.Unmarshal([]byte(html.UnescapeString(match[1])), &result); err != nil {
-		return StoryExecution{}, fmt.Errorf("decode rcl-story-result: %w", err)
+	mirror := html.UnescapeString(match[1])
+	if err := json.Unmarshal([]byte(mirror), &result); err != nil {
+		return StoryExecution{}, fmt.Errorf("decode rcl-story-result: %w (near %q)", err, mirrorExcerpt(mirror, err))
 	}
 	if err := validateStoryAxeResults(result.Axe); err != nil {
 		return StoryExecution{}, err
@@ -675,7 +738,13 @@ func decodeBASStoryResult(dom string) (StoryExecution, error) {
 		}
 		failures = append(failures, string(raw))
 	}
-	return StoryExecution{Passed: result.Passed, Failures: failures, Performance: result.Performance, AxeResults: result.Axe}, nil
+	execution := StoryExecution{Passed: result.Passed, Failures: failures, Performance: result.Performance, AxeResults: result.Axe}
+	execution.FixtureChecks, execution.FixtureChecksNote = decodeFixtureChecks(result.FixtureChecks)
+	execution.WidthChecks = decodeWidthChecks(result.WidthChecks)
+	execution.StressCheck = decodeStressCheck(result.StressCheck)
+	execution.SqueezeCheck = decodeSqueezeCheck(result.SqueezeCheck)
+	execution.AliasChecks = decodeAliasChecks(result.AliasChecks)
+	return execution, nil
 }
 
 func validateStoryAxeResults(result *StoryAxeResults) error {
@@ -823,4 +892,17 @@ func browserVisibleBASArtifactPath(viewURL string) string {
 		}()
 	}
 	return viewURL
+}
+
+// mirrorExcerpt shows the mirror text around a decode failure. BAS redacts the
+// frozen page's text, so the failing token (for example a "[REDACTED]" where a
+// number was) is what explains a decode error, not the start of the payload.
+func mirrorExcerpt(mirror string, err error) string {
+	offset := 0
+	var syntax *json.SyntaxError
+	if errors.As(err, &syntax) {
+		offset = int(syntax.Offset)
+	}
+	start, end := max(0, offset-40), min(len(mirror), offset+40)
+	return mirror[start:end]
 }

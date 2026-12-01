@@ -13,13 +13,18 @@ import (
 
 func TestListWindowFiltersByLibraryAndRecentCreationTime(t *testing.T) {
 	db := databasetest.NewSQLite(t)
-	_, err := db.Exec(Schema() + `
+	// Creation times are relative to now: the window is measured against the
+	// wall clock, so fixed dates silently age out of "last_7d".
+	daysAgo := func(days int) string {
+		return time.Now().UTC().AddDate(0, 0, -days).Format(time.RFC3339)
+	}
+	_, err := db.Exec(Schema()+`
 CREATE TABLE component_versions (library_id TEXT, version TEXT, presence TEXT);
 INSERT INTO version_ledger (library_id, version, created_at, lifecycle_state) VALUES
- ('lib-a', '1.0.0', '2026-11-19T00:00:00Z', 'released'),
- ('lib-a', '1.1.0', '2026-10-01T00:00:00Z', 'archived'),
- ('lib-b', '1.0.0', '2026-11-20T00:00:00Z', 'released');
-INSERT INTO component_versions (library_id, version, presence) VALUES ('lib-a', '1.0.0', 'evicted');`)
+ ('lib-a', '1.0.0', ?, 'released'),
+ ('lib-a', '1.1.0', ?, 'archived'),
+ ('lib-b', '1.0.0', ?, 'released');
+INSERT INTO component_versions (library_id, version, presence) VALUES ('lib-a', '1.0.0', 'evicted');`, daysAgo(2), daysAgo(40), daysAgo(1))
 	if err != nil {
 		t.Fatal(err)
 	}

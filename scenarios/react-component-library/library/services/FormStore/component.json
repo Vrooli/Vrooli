@@ -5,6 +5,7 @@
   "deprecatedVersions": [
     "1.0.0"
   ],
+  "description": "The field-granular store factory owning values, defaults, dirtiness, touched state, validation, dependencies, submission, autosave, and conflict state.",
   "designStyles": [
     {
       "affinity": "native",
@@ -12,11 +13,13 @@
       "styleId": "vrooli-default"
     }
   ],
+  "displayName": "Form Store",
   "draft": "",
   "evictedVersions": [
     "1.0.0",
     "1.0.1"
   ],
   "latest": "1.0.2",
-  "libraryId": "react-component-library:FormStore"
+  "libraryId": "react-component-library:FormStore",
+  "tags": []
 }

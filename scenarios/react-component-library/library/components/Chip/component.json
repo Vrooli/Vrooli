@@ -12,9 +12,9 @@
   "description": "The interactive compact value component supporting selection, removal, leading icons or avatars, keyboard operation, and overflow within a cluster.",
   "designStyles": [
     {
-      "styleId": "vrooli-default",
       "affinity": "native",
-      "reason": "token-native operational-console baseline"
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
     }
   ],
   "displayName": "Chip",
@@ -24,9 +24,10 @@
     "1.0.3",
     "1.0.4",
     "1.0.0",
-    "1.0.5"
+    "1.0.5",
+    "1.0.6"
   ],
-  "latest": "1.0.7",
+  "latest": "1.0.9",
   "libraryId": "react-component-library:Chip",
   "tags": []
 }

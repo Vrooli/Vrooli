@@ -19,6 +19,14 @@ func fixturePath(root, gate string, fixture CalibrationFixture) string {
 	return filepath.Join(root, "scenarios", "react-component-library", "catalog", "calibration", gate, "fixture.json")
 }
 
+// gatesReadingBaseStyles are the gates whose verdict needs the shared BaseStyles
+// foundation (and the design templates) beside the planted asset: they judge it
+// against the token vocabulary the base defines.
+var gatesReadingBaseStyles = map[string]bool{
+	"token-ramp-complete": true, "fallback-parity": true, "kit-compatibility": true,
+	"affinity-compatible": true, "raw-tone-text": true,
+}
+
 func materializeFixture(root, gate string, fixture CalibrationFixture) (string, func(), error) {
 	tmp, parentRoot, err := createCalibrationOverlayTemp()
 	if err != nil {
@@ -50,7 +58,7 @@ func materializeFixture(root, gate string, fixture CalibrationFixture) (string, 
 			cleanup()
 			return "", func() {}, err
 		}
-		if gate == "token-ramp-complete" || gate == "fallback-parity" || gate == "kit-compatibility" || gate == "affinity-compatible" {
+		if gatesReadingBaseStyles[gate] {
 			baseStyles := filepath.Join(tmp, "scenarios", "react-component-library", "library", "foundations", "BaseStyles")
 			if err := overlaySymlink(overlayRoot, filepath.Join(root, "scenarios", "react-component-library", "library", "foundations", "BaseStyles"), baseStyles); err != nil {
 				cleanup()
@@ -116,6 +124,12 @@ func materializeFixture(root, gate string, fixture CalibrationFixture) (string, 
 			}
 			variant := strings.Replace(string(source), "`", "`.calibration-duplicate-variant{} ", 1)
 			if err := overlayWriteFile(overlayRoot, filepath.Join(duplicateDir, name+ext), []byte(variant), 0o644); err != nil {
+				cleanup()
+				return "", func() {}, err
+			}
+		}
+		if fixture.Mutation == "duplicate-catalog-id" {
+			if err := materializeDuplicateCatalogID(overlayRoot, tmp, fixtureDir, fixture, name, ext); err != nil {
 				cleanup()
 				return "", func() {}, err
 			}

@@ -39,6 +39,14 @@ func (f *evictedPreviewCatalog) GetByLibraryID(_ context.Context, libraryID stri
 	return f.assets[id], nil
 }
 
+func (f *evictedPreviewCatalog) DeleteContentAt(context.Context, string, string, string) (components.Content, error) {
+	return components.Content{}, nil
+}
+
+func (f *evictedPreviewCatalog) VersionPresence(context.Context, string, string) (string, error) {
+	return "materialized", nil
+}
+
 func (f *evictedPreviewCatalog) GetVersion(_ context.Context, componentID, version string) (components.ComponentVersion, error) {
 	v, ok := f.versions[componentID+"@"+version]
 	if !ok {

@@ -404,6 +404,42 @@
     "reindex.detail.notFound": {
       "testId": "reindex-detail-not-found",
       "selector": "[data-testid=\"reindex-detail-not-found\"]"
+    },
+    "search.substrate.card": {
+      "testId": "search-substrate-card",
+      "selector": "[data-testid=\"search-substrate-card\"]"
+    },
+    "search.substrate.query": {
+      "testId": "search-substrate-query",
+      "selector": "[data-testid=\"search-substrate-query\"]"
+    },
+    "search.substrate.scenario": {
+      "testId": "search-substrate-scenario",
+      "selector": "[data-testid=\"search-substrate-scenario\"]"
+    },
+    "search.substrate.submit": {
+      "testId": "search-substrate-submit",
+      "selector": "[data-testid=\"search-substrate-submit\"]"
+    },
+    "search.substrate.loading": {
+      "testId": "search-substrate-loading",
+      "selector": "[data-testid=\"search-substrate-loading\"]"
+    },
+    "search.substrate.error": {
+      "testId": "search-substrate-error",
+      "selector": "[data-testid=\"search-substrate-error\"]"
+    },
+    "search.substrate.empty": {
+      "testId": "search-substrate-empty",
+      "selector": "[data-testid=\"search-substrate-empty\"]"
+    },
+    "search.substrate.result": {
+      "testId": "search-substrate-result",
+      "selector": "[data-testid=\"search-substrate-result\"]"
+    },
+    "search.substrate.degradation": {
+      "testId": "search-substrate-degradation",
+      "selector": "[data-testid=\"search-substrate-degradation\"]"
     }
   },
   "dynamicSelectors": {

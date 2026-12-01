@@ -6,7 +6,7 @@
     "id": "data-display-data-table",
     "title": "DataTable",
     "purpose": "Present dense data as a calm, selectable, keyboard-operable surface whose async states and mobile transformation preserve context.",
-    "storyRef": "../../library/components/DataTable/versions/1.4.3/story.json"
+    "storyRef": "../../library/components/DataTable/versions/1.4.10/story.json"
   },
   "states": [
     {
@@ -15,28 +15,28 @@
       "description": "A populated, selectable table with sorting, actions, and pagination."
     },
     {
-      "id": "refreshing",
-      "example": "refreshing",
+      "id": "status-refreshing",
+      "example": "status-refreshing",
       "description": "The existing table remains visible while freshness is announced."
     },
     {
-      "id": "partial",
-      "example": "partial",
+      "id": "status-partial",
+      "example": "status-partial",
       "description": "Available rows remain useful while incomplete refresh is explicit."
     },
     {
-      "id": "empty",
-      "example": "empty",
+      "id": "status-empty",
+      "example": "status-empty",
       "description": "The collection explains what to do next when there are no rows."
     },
     {
-      "id": "request-error",
-      "example": "request-error",
+      "id": "status-request-error",
+      "example": "status-request-error",
       "description": "The error is honest and retryable without discarding controls."
     },
     {
-      "id": "permission-denied",
-      "example": "permission-denied",
+      "id": "status-permission-denied",
+      "example": "status-permission-denied",
       "description": "Access limitations are explicit and actionable."
     }
   ],
@@ -77,7 +77,7 @@
       "statement": "Refreshing keeps the table visible while announcing the update state.",
       "tier": "machine",
       "elements": ["table"],
-      "states": ["refreshing", "partial"],
+      "states": ["status-refreshing", "status-partial"],
       "viewports": ["desktop"]
     },
     {
@@ -86,14 +86,14 @@
       "statement": "Request failure exposes a named retry action and leaves the query controls available.",
       "tier": "machine",
       "elements": ["query", "retry"],
-      "states": ["request-error"]
+      "states": ["status-request-error"]
     },
     {
       "id": "mobile-transformation",
       "type": "manual-review",
       "statement": "Narrow screens transform each row into a labelled card without changing reading order.",
       "tier": "manual",
-      "states": ["default", "partial"]
+      "states": ["default", "status-partial"]
     }
   ],
   "bindings": {

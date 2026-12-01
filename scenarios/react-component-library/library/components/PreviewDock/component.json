@@ -6,11 +6,21 @@
     "1.0.0",
     "1.0.1"
   ],
+  "description": "Reusable preview dock component implementation for the React component library.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "Preview Dock",
   "draft": "",
   "evictedVersions": [
     "1.0.0",
     "1.0.1"
   ],
-  "latest": "1.0.2",
-  "libraryId": "react-component-library:PreviewDock"
+  "latest": "1.0.3",
+  "libraryId": "react-component-library:PreviewDock",
+  "tags": []
 }

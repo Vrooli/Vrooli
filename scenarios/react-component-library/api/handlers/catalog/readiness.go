@@ -15,18 +15,9 @@ import (
 	catalogv1 "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/catalog"
 	"react-component-library/internal/catalogconfig"
 	"react-component-library/internal/catalogcoverage"
+	"react-component-library/internal/gatedecl"
 	"react-component-library/internal/gates"
 )
-
-type readinessConfigFile struct {
-	AdoptionMaturityFloor string `json:"adoptionMaturityFloor"`
-	Gates                 []struct {
-		ID          string   `json:"id"`
-		Blocking    bool     `json:"blocking"`
-		Attribution string   `json:"attribution"`
-		AppliesTo   []string `json:"appliesTo"`
-	} `json:"gates"`
-}
 
 type readinessFindingsFile struct {
 	RunID       string `json:"runId"`
@@ -50,14 +41,6 @@ func (h *handler) GetReadiness(ctx context.Context, req *connect.Request[catalog
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("compute catalog readiness: %w", err))
 	}
 	configPath := filepath.Join(h.repoRoot, "scenarios", "react-component-library", "catalog", "config.json")
-	configData, err := os.ReadFile(configPath)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("read catalog readiness config: %w", err))
-	}
-	var config readinessConfigFile
-	if err := json.Unmarshal(configData, &config); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("parse catalog readiness config: %w", err))
-	}
 	floor, err := catalogconfig.DeclaredMaturityFloor(configPath)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -74,7 +57,7 @@ func (h *handler) GetReadiness(ctx context.Context, req *connect.Request[catalog
 	if !run.Completed || report.Maturity.MandatoryGateCoverage.Ratio < 1 {
 		verdict = "NOT_READY"
 	}
-	configProjection := readinessConfigProjection(config, report, floor)
+	configProjection := readinessConfigProjection(report, floor)
 	h.quarantineMu.RLock()
 	configProjection.QuarantinedGates = int32(len(h.quarantined))
 	h.quarantineMu.RUnlock()
@@ -114,11 +97,7 @@ func (h *handler) readinessReport() (*catalogcoverage.Report, error) {
 	return &report, nil
 }
 
-func readinessConfigProjection(config readinessConfigFile, report *catalogcoverage.Report, floors ...string) *catalogv1.ReadinessConfig {
-	floor := config.AdoptionMaturityFloor
-	if len(floors) > 0 && strings.TrimSpace(floors[0]) != "" {
-		floor = floors[0]
-	}
+func readinessConfigProjection(report *catalogcoverage.Report, floor string) *catalogv1.ReadinessConfig {
 	achieved := achievedRung(report)
 	attributable, corpus := 0, 0
 	for _, definition := range gates.Definitions() {
@@ -131,38 +110,25 @@ func readinessConfigProjection(config readinessConfigFile, report *catalogcovera
 			attributable++
 		}
 	}
+	blocking, advisory := 0, 0
+	declarations, _ := gatedecl.All()
+	for _, gate := range declarations {
+		if gate.Blocking {
+			blocking++
+		} else {
+			advisory++
+		}
+	}
 	return &catalogv1.ReadinessConfig{
 		DeclaredFloor:     floor,
 		AchievedRung:      achieved,
 		RungGap:           rungGap(floor, achieved),
-		BlockingGates:     int32(countGates(config.Gates, func(g readinessConfigFileGate) bool { return g.Blocking })),
-		AdvisoryGates:     int32(countGates(config.Gates, func(g readinessConfigFileGate) bool { return !g.Blocking })),
+		BlockingGates:     int32(blocking),
+		AdvisoryGates:     int32(advisory),
 		QuarantinedGates:  int32(0),
 		AttributableGates: int32(attributable),
 		CorpusGates:       int32(corpus),
 	}
-}
-
-type readinessConfigFileGate struct {
-	ID          string
-	Blocking    bool
-	Attribution string
-}
-
-func countGates(gates []struct {
-	ID          string   `json:"id"`
-	Blocking    bool     `json:"blocking"`
-	Attribution string   `json:"attribution"`
-	AppliesTo   []string `json:"appliesTo"`
-}, predicate func(readinessConfigFileGate) bool,
-) int {
-	n := 0
-	for _, gate := range gates {
-		if predicate(readinessConfigFileGate{ID: gate.ID, Blocking: gate.Blocking, Attribution: gate.Attribution}) {
-			n++
-		}
-	}
-	return n
 }
 
 func achievedRung(report *catalogcoverage.Report) string {

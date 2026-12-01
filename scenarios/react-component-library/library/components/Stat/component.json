@@ -9,6 +9,7 @@
     "1.0.4",
     "1.0.5"
   ],
+  "description": "The focused metric with value, label, comparison, trend, confidence, loading treatment, locale-aware formatting, and accessible context for what the number means.",
   "designStyles": [
     {
       "styleId": "vrooli-command-display",
@@ -16,6 +17,7 @@
       "reason": "Its wall scale and provenance treatment fit the immersive figure contract."
     }
   ],
+  "displayName": "Stat",
   "draft": "",
   "evictedVersions": [
     "1.0.3",
@@ -26,6 +28,7 @@
     "1.0.6",
     "1.0.7"
   ],
-  "latest": "1.0.8",
-  "libraryId": "react-component-library:Stat"
+  "latest": "1.0.9",
+  "libraryId": "react-component-library:Stat",
+  "tags": []
 }

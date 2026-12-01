@@ -323,18 +323,18 @@ func TestCleanupDraftRequiresAgeAndClearsManifest(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Dir(manifest), 0o755))
 	require.NoError(t, os.WriteFile(manifest, []byte(`{"draft":"2.1.0-draft.1"}`), 0o644))
 	_, err := database.ExecContext(context.Background(), `
-CREATE TABLE components (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, draft_version TEXT NOT NULL, manifest_path TEXT NOT NULL);
+CREATE TABLE components (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, draft_version TEXT NOT NULL, manifest_path TEXT NOT NULL, latest_version TEXT NOT NULL DEFAULT '');
 CREATE TABLE component_versions (component_id TEXT NOT NULL, library_id TEXT NOT NULL, version TEXT NOT NULL, status TEXT NOT NULL, source_path TEXT NOT NULL, created_at TEXT NOT NULL);
-INSERT INTO components VALUES ('component-1', 'library-1', '2.1.0-draft.1', 'components/button/component.json');
+INSERT INTO components VALUES ('component-1', 'library-1', '2.1.0-draft.1', 'components/button/component.json', '');
 INSERT INTO component_versions VALUES ('component-1', 'library-1', '2.1.0-draft.1', 'draft', 'components/button/versions/2.1.0-draft.1/button.tsx', '2025-01-01T00:00:00Z');
 `)
 	require.NoError(t, err)
 	repo := NewRepository(database, root)
-	item, err := repo.CleanupDraft(context.Background(), "library-1", 99999, true)
+	item, err := repo.CleanupDraft(context.Background(), "library-1", 99999, true, false)
 	require.NoError(t, err)
 	require.False(t, item.Eligible)
 	require.DirExists(t, draftDir)
-	item, err = repo.CleanupDraft(context.Background(), "library-1", 1, true)
+	item, err = repo.CleanupDraft(context.Background(), "library-1", 1, true, false)
 	require.NoError(t, err)
 	require.True(t, item.Eligible)
 	require.NoDirExists(t, draftDir)

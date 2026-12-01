@@ -3,7 +3,16 @@ import { Play, UploadCloud } from "lucide-react";
 import type { ComponentVersionCheckResult } from "../../api/components";
 import { useTranslation } from "../../i18n";
 import { Chip, Empty, Field, TextArea, WbButton } from "../primitives";
-import { asVerdict, VERDICT_ICON } from "../verdicts";
+import { asVerdict, VERDICT_ICON, type Verdict } from "../verdicts";
+
+/** One dot class per verdict: only a failure is red, and a missing measurement is not a failure. */
+const DOT_TONE: Record<Verdict, "pass" | "fail" | "warn" | "nm"> = {
+  pass: "pass",
+  fail: "fail",
+  warn: "warn",
+  unmeasured: "nm",
+  na: "nm",
+};
 
 type DraftCheck = ComponentVersionCheckResult["checks"][number];
 
@@ -54,7 +63,8 @@ export function DraftReleasePanel({ state, actions }: DraftReleasePanelProps) {
       {state.dirty ? (
         <p className="wb-small wb-muted-2">
           {t("workbench.component.checkDirtyHint", {
-            defaultValue: "Save the draft before checking so the check reads the bytes you can see.",
+            defaultValue:
+              "Save the draft before checking so the check reads the bytes you can see.",
           })}
         </p>
       ) : null}
@@ -65,7 +75,7 @@ export function DraftReleasePanel({ state, actions }: DraftReleasePanelProps) {
             const Icon = VERDICT_ICON[verdict];
             return (
               <li key={`${check.stage}-${index}`}>
-                <span className={`wb-checkdot ${verdict === "pass" ? "is-pass" : "is-fail"}`}>
+                <span className={`wb-checkdot is-${DOT_TONE[verdict]}`}>
                   <Icon aria-hidden size={11} />
                 </span>
                 <span style={{ minWidth: 0 }}>
@@ -81,7 +91,9 @@ export function DraftReleasePanel({ state, actions }: DraftReleasePanelProps) {
         </ul>
       ) : null}
       {state.checks && state.checks.length === 0 ? (
-        <Empty title={t("workbench.component.noChecksTitle", { defaultValue: "No checks declared" })}>
+        <Empty
+          title={t("workbench.component.noChecksTitle", { defaultValue: "No checks declared" })}
+        >
           {t("workbench.component.draftNoChecksBody", {
             defaultValue: "The check owner returned no stages for this draft.",
           })}

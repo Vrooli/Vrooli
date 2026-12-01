@@ -5,7 +5,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setLocale } from "../../i18n";
-import { renderWithProviders } from "../../test-utils";
+import { renderWithProviders, staticEnvironment } from "../../test-utils";
 import type { CatalogAsset, WorkbenchStory } from "../data";
 import { DEFAULT_TEMPLATE } from "../templates/library";
 import { InContextStage, type Device, type InContextReport } from "./InContextStage";
@@ -54,6 +54,7 @@ function ResponsiveStage({ onReport }: { onReport: (report: InContextReport) => 
       slotChoice={null}
       onSlotChoice={vi.fn()}
       onReport={onReport}
+      environment={staticEnvironment()}
     />
   );
 }

@@ -22,26 +22,18 @@ func TestImplementationSourceScopeSeparatesPublishedAndDraftVersions(t *testing.
 	if err := os.WriteFile(filepath.Join(assetDir, "component.json"), []byte(manifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	packagePath := filepath.Join(root, "packages", "react-component-library", "package.json")
-	if err := os.MkdirAll(filepath.Dir(packagePath), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(packagePath, []byte(`{"exports":{"./Card/1.0.0":"./dist/Card.js","./Card/latest":"./dist/Card.js"}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
 	published, err := implementationSources(root, "components.card")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(published) != 1 || published[0].Version != "1.0.0" {
-		t.Fatalf("published sources = %+v, want only the exported release", published)
+		t.Fatalf("published sources = %+v, want only the latest release, with the draft left to a pinned scope", published)
 	}
 	draft, err := implementationSourcesForScope(root, "react-component-library:Card", "1.1.0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(draft) != 1 || draft[0].Version != "1.1.0" || draft[0].Latest != "1.0.0" {
+	if len(draft) != 1 || draft[0].Version != "1.1.0" {
 		t.Fatalf("explicit draft scope = %+v, want the unpublished version", draft)
 	}
 	_, got, found, err := implementationSource(root, "components.card")
@@ -114,23 +106,5 @@ func TestActiveLibrarySourcesFallsBackToVersionFilesWithoutManifest(t *testing.T
 	}
 	if got := countCatalogSources(set); got != 2 {
 		t.Fatalf("fallback source count = %d, want 2", got)
-	}
-}
-
-func TestExportedVersionsPrefersResolutionProjection(t *testing.T) {
-	root := t.TempDir()
-	resolution := filepath.Join(root, "packages", "react-component-library", "dist", "exports", "resolution.json")
-	if err := os.MkdirAll(filepath.Dir(resolution), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(resolution, []byte(`{"./Card/2.0.0":{"source":"./Card/versions/2.0.0/Card.tsx"},"./Card/latest":{"source":"latest"}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	versions := exportedVersions(root, "Card")
-	if !versions["2.0.0"] || len(versions) != 1 {
-		t.Fatalf("exported resolution versions = %v, want only the concrete pinned version", versions)
-	}
-	if got := exportedVersions(t.TempDir(), "Card"); got != nil {
-		t.Fatalf("missing package exports should remain unknown, got %v", got)
 	}
 }

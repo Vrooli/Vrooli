@@ -168,7 +168,7 @@ func writePhaseList(b *strings.Builder, catalog *Catalog, runtime bool) {
 
 func requiresRuntime(spec Spec) bool {
 	caps := spec.Capabilities
-	return caps.NeedsAPI || caps.NeedsUI || caps.MutatesLifecycle || caps.LifecycleDecisionDeferred
+	return caps.NeedsAPI || caps.NeedsUI || caps.NeedsUIWhenPresent || caps.MutatesLifecycle || caps.LifecycleDecisionDeferred
 }
 
 func formatDuration(d time.Duration) string {

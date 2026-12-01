@@ -24,7 +24,43 @@ type StoryContract struct {
 	Args          StoryArgsSchema   `json:"args"`
 	Environment   StoryEnvironment  `json:"environment"`
 	Composition   *StoryComposition `json:"composition,omitempty"`
-	Stories       []StoryDefinition `json:"stories"`
+	// NotApplicable waives a prop-derived story state (see StoryStates) the
+	// component cannot truthfully render, keyed by state with a reason. It is
+	// the honest alternative to a fabricated story that renders something else.
+	NotApplicable map[string]string `json:"notApplicable,omitempty"`
+	// Aliases declares enum options the component draws exactly as another
+	// option, so the contract need not carry a story that renders each (see
+	// StoryAlias).
+	Aliases []StoryAlias `json:"aliases,omitempty"`
+	// Retired records stories that earlier releases carried and this one
+	// deliberately dropped, each with the reason. Publication compares story
+	// ids with the previous release and refuses an unexplained removal of a
+	// story that tested something (see story_retirement.go).
+	Retired []RetiredStory    `json:"retired,omitempty"`
+	Stories []StoryDefinition `json:"stories"`
+}
+
+// StoryAlias declares that the options of an enum prop draw exactly what another
+// option of the same prop draws (a component that accepts `destructive` and
+// `danger` for one style, or `default` for the code default). A story for each
+// would be padding: the options count as rendered when SameAs is. The claim is
+// checked against the compiler's options and, when stories render both options,
+// against what they drew; it never replaces the story for SameAs itself.
+type StoryAlias struct {
+	// Prop is the enum prop path; Options the options that alias SameAs.
+	Prop    string   `json:"prop"`
+	Options []string `json:"options"`
+	SameAs  string   `json:"sameAs"`
+	// Reason says why the component draws them the same way.
+	Reason string `json:"reason"`
+}
+
+// RetiredStory explains one removed story: why it is gone and, when another
+// story now covers the same ground, which one.
+type RetiredStory struct {
+	ID         string `json:"id"`
+	Reason     string `json:"reason"`
+	ReplacedBy string `json:"replacedBy,omitempty"`
 }
 
 type StoryKind string
@@ -131,10 +167,25 @@ type StoryComposition struct {
 	Frame    *StoryFrame       `json:"frame,omitempty"`
 }
 
-// StoryEvidence describes the capture review set without moving executable
-// content or assertions out of the story contract. It is intentionally small:
-// the runner owns the concrete matrix and the author only names the intended
-// review purpose and state coverage.
+// StoryHost declares that a story's specimen renders the smallest semantic
+// host the component requires (a ul for a list item, a table for a row, a
+// provider for a context consumer). A story without a host renders the
+// component itself; page and scene context belong to the In Context tab.
+type StoryHost struct {
+	Element string `json:"element"`
+	Reason  string `json:"reason"`
+}
+
+// StoryHostElements are the semantic hosts a component can genuinely require:
+// a list item needs its list, a term its definition list, a row its table, a
+// field its form, a dialog part its dialog, a menu item its menu, an option its
+// listbox, a context consumer its provider. Any other element (a button, a div, a p, a section) is scene
+// dressing or a compound part of the component itself, and the story-grammar
+// gate refuses it as a host.
+var StoryHostElements = []string{"ul", "ol", "dl", "table", "tbody", "form", "dialog", "menu", "listbox", "provider"}
+
+// StoryEvidence is deprecated: nothing reads it. It stays parseable so
+// published releases, which are immutable, keep validating.
 type StoryEvidence struct {
 	ReviewSet string   `json:"reviewSet,omitempty"`
 	States    []string `json:"states,omitempty"`
@@ -164,10 +215,16 @@ type StoryDefinition struct {
 	Covers               map[string][]json.RawMessage `json:"covers,omitempty"`
 	States               []string                     `json:"states,omitempty"`
 	// Description is optional specimen context shown by the catalog workbench.
-	Description  string             `json:"description,omitempty"`
-	Mode         StoryMode          `json:"mode,omitempty"`
-	Composition  *StoryComposition  `json:"composition,omitempty"`
-	Geometry     *StoryGeometry     `json:"geometry,omitempty"`
+	Description string `json:"description,omitempty"`
+	// Mode is deprecated; see ValidateStoryContract.
+	Mode        StoryMode         `json:"mode,omitempty"`
+	Composition *StoryComposition `json:"composition,omitempty"`
+	// Host declares the required semantic host the specimen renders.
+	Host *StoryHost `json:"host,omitempty"`
+	// Inert declares that the story draws the same DOM as another story.
+	Inert    *StoryInert    `json:"inert,omitempty"`
+	Geometry *StoryGeometry `json:"geometry,omitempty"`
+	// Evidence is deprecated; see ValidateStoryContract.
 	Evidence     *StoryEvidence     `json:"evidence,omitempty"`
 	Args         json.RawMessage    `json:"args"`
 	Environment  map[string]string  `json:"environment,omitempty"`
@@ -204,6 +261,38 @@ func (s *StoryDefinition) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// Story states name the conditions a story can declare in `states`. The
+// derived states are the ones story-coverage requires from a component's public
+// props; they are the only states a contract may waive with NotApplicable.
+const (
+	StoryStateEmpty    = "empty"
+	StoryStateOne      = "one"
+	StoryStateMany     = "many"
+	StoryStateOverflow = "overflow"
+	StoryStateLoading  = "loading"
+	StoryStateError    = "error"
+	StoryStateDisabled = "disabled"
+)
+
+var (
+	// StoryDerivedStates are derivable from public props and may be waived.
+	StoryDerivedStates = []string{StoryStateEmpty, StoryStateOne, StoryStateMany, StoryStateOverflow, StoryStateLoading, StoryStateError, StoryStateDisabled}
+	// StoryStates is the complete vocabulary accepted in a story's `states`.
+	StoryStates = append(slices.Clone(StoryDerivedStates), "truncate", "rtl", "forced-colors")
+)
+
+// Rules of the deprecation warnings, shared with the gates that surface them.
+const (
+	DeprecatedStoryMode     = "deprecated_story_mode"
+	DeprecatedStoryEvidence = "deprecated_story_evidence"
+)
+
+// storyReasonMinLength is the shortest accepted justification for a waiver or a
+// required host; a shorter reason cannot say why.
+const storyReasonMinLength = 20
+
+// StoryMode is deprecated: `pinned` is the only behavior and `live` merely
+// restates that the story declares an explicit specimen or harness.
 type StoryMode string
 
 const (
@@ -454,83 +543,6 @@ func validAssetVersion(value string) bool {
 	return assetVersionPattern.MatchString(strings.TrimSpace(value))
 }
 
-// StoryCoverageGap is a release-readiness finding. Enum options are part of
-// the public preview surface, so every declared option must be represented by
-// at least one named story. Keeping this beside the story contract prevents
-// the component-test provider and promotion paths from inventing different
-// interpretations of coverage.
-type StoryCoverageGap struct {
-	Path  string
-	Value string
-}
-
-func (g StoryCoverageGap) Error() string {
-	return fmt.Sprintf("story coverage missing enum value %q for prop %q", g.Value, g.Path)
-}
-
-// StoryCoverageGaps returns one deterministic finding for every enum option
-// absent from every story args object. Drafts may report these gaps; release
-// callers must reject them.
-func StoryCoverageGaps(contract *StoryContract) []StoryCoverageGap {
-	if contract == nil {
-		return nil
-	}
-	var gaps []StoryCoverageGap
-	for _, field := range contract.Args.Fields {
-		if field.Kind != StoryFieldEnum {
-			continue
-		}
-		seen := map[string]struct{}{}
-		for _, story := range contract.Stories {
-			for path, values := range story.Covers {
-				if path != field.Path {
-					continue
-				}
-				for _, value := range values {
-					var decoded any
-					if json.Unmarshal(value, &decoded) == nil {
-						if raw, err := json.Marshal(decoded); err == nil {
-							seen[string(raw)] = struct{}{}
-						}
-					}
-				}
-			}
-			var args map[string]any
-			if json.Unmarshal(story.Args, &args) != nil {
-				continue
-			}
-			value, ok := valueAtStoryPath(args, field.Path)
-			if !ok {
-				continue
-			}
-			raw, err := json.Marshal(value)
-			if err == nil {
-				seen[string(raw)] = struct{}{}
-			}
-		}
-		for _, option := range field.Options {
-			var value any
-			if json.Unmarshal(option, &value) != nil {
-				continue
-			}
-			raw, err := json.Marshal(value)
-			if err != nil {
-				continue
-			}
-			if _, ok := seen[string(raw)]; !ok {
-				gaps = append(gaps, StoryCoverageGap{Path: field.Path, Value: string(raw)})
-			}
-		}
-	}
-	sort.Slice(gaps, func(i, j int) bool {
-		if gaps[i].Path == gaps[j].Path {
-			return gaps[i].Value < gaps[j].Value
-		}
-		return gaps[i].Path < gaps[j].Path
-	})
-	return gaps
-}
-
 func (d StoryDiagnostic) Error() string {
 	severity := string(d.Severity)
 	if severity == "" {
@@ -671,6 +683,7 @@ func ValidateStoryContract(contract *StoryContract) []StoryDiagnostic {
 	if contract.Composition != nil {
 		diagnostics = append(diagnostics, validateStoryCompositionShape("/composition", contract.Composition)...)
 	}
+	diagnostics = append(diagnostics, validateStoryInerts(contract)...)
 	ids := map[string]struct{}{}
 	for index, story := range contract.Stories {
 		pointer := fmt.Sprintf("/stories/%d", index)
@@ -693,6 +706,7 @@ func ValidateStoryContract(contract *StoryContract) []StoryDiagnostic {
 		if story.Mode != "" && story.Mode != StoryModePinned && story.Mode != StoryModeLive {
 			diagnostics = append(diagnostics, storyDiagnostic(pointer+"/mode", "story_mode", "mode must be pinned or live"))
 		}
+		diagnostics = append(diagnostics, validateStoryDeclarations(pointer, story)...)
 		if story.Composition != nil {
 			diagnostics = append(diagnostics, validateStoryCompositionShape(pointer+"/composition", story.Composition)...)
 		}
@@ -733,6 +747,9 @@ func ValidateStoryContract(contract *StoryContract) []StoryDiagnostic {
 			}
 		}
 	}
+	diagnostics = append(diagnostics, validateStoryNotApplicable(contract.NotApplicable)...)
+	diagnostics = append(diagnostics, validateStoryAliases(contract.Aliases)...)
+	diagnostics = append(diagnostics, validateRetiredStories(contract)...)
 	if len(contract.Stories) == 0 {
 		diagnostics = append(diagnostics, storyDiagnostic("/stories", "required", "at least one named story is required"))
 	}
@@ -858,18 +875,118 @@ func validateStoryHarnessRef(pointer string, harness *StoryHarnessRef) []StoryDi
 	return diagnostics
 }
 
+func validateStoryNotApplicable(waivers map[string]string) []StoryDiagnostic {
+	var diagnostics []StoryDiagnostic
+	for state, reason := range waivers {
+		pointer := "/notApplicable/" + escapeJSONPointer(state)
+		if !slices.Contains(StoryDerivedStates, state) {
+			diagnostics = append(diagnostics, storyDiagnostic(pointer, "not_applicable_state", fmt.Sprintf("only prop-derived states can be waived: %s", strings.Join(StoryDerivedStates, ", "))))
+		}
+		if len(strings.TrimSpace(reason)) < storyReasonMinLength {
+			diagnostics = append(diagnostics, storyDiagnostic(pointer, "not_applicable_reason", fmt.Sprintf("a waiver needs a reason of at least %d characters saying why the state does not apply", storyReasonMinLength)))
+		}
+	}
+	return diagnostics
+}
+
+// validateStoryAliases checks the shape of every alias declaration: a prop, at
+// least one option, a target that is not itself aliased (no chains, so one
+// lookup finds the option that is drawn), no option aliased twice, and a reason.
+func validateStoryAliases(aliases []StoryAlias) []StoryDiagnostic {
+	var diagnostics []StoryDiagnostic
+	aliased := map[string]bool{}
+	for _, alias := range aliases {
+		for _, option := range alias.Options {
+			aliased[alias.Prop+"\x00"+option] = true
+		}
+	}
+	seen := map[string]bool{}
+	for index, alias := range aliases {
+		pointer := fmt.Sprintf("/aliases/%d", index)
+		add := func(rule, detail string) { diagnostics = append(diagnostics, storyDiagnostic(pointer, rule, detail)) }
+		if strings.TrimSpace(alias.Prop) == "" || len(alias.Options) == 0 || strings.TrimSpace(alias.SameAs) == "" {
+			add("alias_shape", "an alias names the enum prop, the options that alias another option, and sameAs, the option they draw")
+			continue
+		}
+		if len(strings.TrimSpace(alias.Reason)) < storyReasonMinLength {
+			add("alias_reason", fmt.Sprintf("an alias needs a reason of at least %d characters saying why the component draws these options the same way", storyReasonMinLength))
+		}
+		if aliased[alias.Prop+"\x00"+alias.SameAs] {
+			add("alias_chain", fmt.Sprintf("sameAs %q is itself aliased; name the option that is drawn", alias.SameAs))
+		}
+		for _, option := range alias.Options {
+			switch key := alias.Prop + "\x00" + option; {
+			case option == alias.SameAs:
+				add("alias_self", fmt.Sprintf("option %q cannot alias itself", option))
+			case seen[key]:
+				add("alias_duplicate", fmt.Sprintf("option %q of %q is aliased more than once", option, alias.Prop))
+			default:
+				seen[key] = true
+			}
+		}
+	}
+	return diagnostics
+}
+
+// AliasTargets returns, per enum prop path, each aliased option mapped to the
+// option it draws as.
+func (c *StoryContract) AliasTargets() map[string]map[string]string {
+	targets := map[string]map[string]string{}
+	if c == nil {
+		return targets
+	}
+	for _, alias := range c.Aliases {
+		if targets[alias.Prop] == nil {
+			targets[alias.Prop] = map[string]string{}
+		}
+		for _, option := range alias.Options {
+			targets[alias.Prop][option] = alias.SameAs
+		}
+	}
+	return targets
+}
+
+// validateStoryDeclarations checks the story fields that declare intent rather
+// than inputs: states, the required host, and the deprecated vocabulary. The
+// deprecated fields stay parseable because published releases are immutable;
+// they produce warnings that name the replacement.
+func validateStoryDeclarations(pointer string, story StoryDefinition) []StoryDiagnostic {
+	var diagnostics []StoryDiagnostic
+	for index, state := range story.States {
+		if !slices.Contains(StoryStates, state) {
+			diagnostics = append(diagnostics, storyDiagnostic(fmt.Sprintf("%s/states/%d", pointer, index), "story_state", fmt.Sprintf("state %q is not one of: %s", state, strings.Join(StoryStates, ", "))))
+		}
+	}
+	if story.Host != nil {
+		if !validStoryID(story.Host.Element) {
+			diagnostics = append(diagnostics, storyDiagnostic(pointer+"/host/element", "host_element", "host element must be a lowercase tag or role name such as ul, table, form, dialog, or provider"))
+		}
+		if len(strings.TrimSpace(story.Host.Reason)) < storyReasonMinLength {
+			diagnostics = append(diagnostics, storyDiagnostic(pointer+"/host/reason", "host_reason", fmt.Sprintf("a required host needs a reason of at least %d characters saying why the component cannot render without it", storyReasonMinLength)))
+		}
+	}
+	if story.Mode != "" {
+		diagnostics = append(diagnostics, storyDiagnosticSeverity(pointer+"/mode", DeprecatedStoryMode, "mode is deprecated: stories render the same either way; delete it. A story that needs React composition declares composition.specimen or composition.harness instead", StoryDiagnosticWarning))
+	}
+	if story.Evidence != nil {
+		diagnostics = append(diagnostics, storyDiagnosticSeverity(pointer+"/evidence", DeprecatedStoryEvidence, "evidence is deprecated: nothing reads reviewSet or states; delete it and name the covered conditions in the story's states", StoryDiagnosticWarning))
+	}
+	return diagnostics
+}
+
 func validateStoryGeometry(pointer string, geometry *StoryGeometry) []StoryDiagnostic {
 	if geometry == nil {
 		return nil
 	}
+	var diagnostics []StoryDiagnostic
 	if geometry.Archetype != "" {
 		switch geometry.Archetype {
 		case "primitive", "pattern", "page", "shell", "frame", "overlay":
 		default:
-			return []StoryDiagnostic{storyDiagnostic(pointer+"/archetype", "geometry_archetype", "geometry archetype is not supported")}
+			diagnostics = append(diagnostics, storyDiagnostic(pointer+"/archetype", "geometry_archetype", "geometry archetype is not supported"))
 		}
 	}
-	return nil
+	return append(diagnostics, validateStoryViewport(pointer, geometry)...)
 }
 
 func validateStoryField(pointer string, field StoryField) []StoryDiagnostic {
@@ -908,17 +1025,23 @@ func ResolveStoryArgs(contract *StoryContract, storyID string) (map[string]any, 
 	if failures := StoryContractErrors(ValidateStoryContract(contract)); len(failures) != 0 {
 		return nil, fmt.Errorf("invalid story contract: %s", failures[0].Error())
 	}
-	var props map[string]any
 	for _, story := range contract.Stories {
 		if story.ID == storyID {
-			if err := json.Unmarshal(story.Args, &props); err != nil {
-				return nil, err
-			}
-			break
+			return resolveStoryArgs(contract, story)
 		}
 	}
+	return nil, fmt.Errorf("published story %s is unavailable", storyID)
+}
+
+// resolveStoryArgs applies the contract's field defaults to one story of an
+// already validated contract.
+func resolveStoryArgs(contract *StoryContract, story StoryDefinition) (map[string]any, error) {
+	var props map[string]any
+	if err := json.Unmarshal(story.Args, &props); err != nil {
+		return nil, err
+	}
 	if props == nil {
-		return nil, fmt.Errorf("published story %s is unavailable", storyID)
+		return nil, fmt.Errorf("published story %s is unavailable", story.ID)
 	}
 	fields := append([]StoryField(nil), contract.Args.Fields...)
 	// Parent defaults precede nested defaults regardless of declaration order.

@@ -1,6 +1,7 @@
 package domains
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -46,6 +47,40 @@ func TestSubcommandGroups(t *testing.T) {
 		names = append(names, g.Name)
 	}
 	testutil.RequireContains(t, strings.Join(names, ","), names...)
+}
+
+func TestSubcommandGroupsFailsClosedWhenAnyRequiredDomainIsMissing(t *testing.T) {
+	manifest := readManifestForTest(t)
+	for _, missing := range []string{"validate", "calibrate", "mutation", "fix"} {
+		t.Run(missing, func(t *testing.T) {
+			got, err := SubcommandGroups(&cliapp.ScenarioApp{}, manifestWithoutGroup(t, manifest, missing))
+			require.Error(t, err, "missing %s command group must fail CLI registration", missing)
+			require.Nil(t, got, "partial command groups must not escape failed registration")
+			require.Contains(t, err.Error(), `group "`+missing+`" not found`)
+		})
+	}
+}
+
+func manifestWithoutGroup(t *testing.T, raw []byte, missing string) []byte {
+	t.Helper()
+	var document map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(raw, &document))
+	var groups []map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(document["groups"], &groups))
+	filtered := make([]map[string]json.RawMessage, 0, len(groups)-1)
+	for _, group := range groups {
+		var name string
+		require.NoError(t, json.Unmarshal(group["name"], &name))
+		if name != missing {
+			filtered = append(filtered, group)
+		}
+	}
+	encodedGroups, err := json.Marshal(filtered)
+	require.NoError(t, err)
+	document["groups"] = encodedGroups
+	result, err := json.Marshal(document)
+	require.NoError(t, err)
+	return result
 }
 
 // readManifestForTest reads cli/manifest.json from the parent cli/ directory

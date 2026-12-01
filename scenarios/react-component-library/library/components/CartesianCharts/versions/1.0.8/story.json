@@ -1,0 +1,1146 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "area",
+      "reason": "Rendered the chart through a hand-built specimen; the kind-area story now shows it from args.",
+      "replacedBy": "kind-area"
+    },
+    {
+      "id": "bar",
+      "reason": "Rendered the chart through a hand-built specimen; the kind-bar story now shows it from args.",
+      "replacedBy": "kind-bar"
+    },
+    {
+      "id": "histogram",
+      "reason": "Rendered the chart through a hand-built specimen; the kind-histogram story now shows it from args.",
+      "replacedBy": "kind-histogram"
+    },
+    {
+      "id": "scatter",
+      "reason": "Rendered the chart through a hand-built specimen; the kind-scatter story now shows it from args.",
+      "replacedBy": "kind-scatter"
+    },
+    {
+      "id": "stacked-bar",
+      "reason": "Rendered the chart through a hand-built specimen; the kind-stacked-bar story now shows it from args.",
+      "replacedBy": "kind-stacked-bar"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "released",
+            "id": "one",
+            "label": "v1.0.0",
+            "value": 42
+          },
+          {
+            "detail": "released",
+            "id": "two",
+            "label": "v1.1.0",
+            "value": 68
+          },
+          {
+            "detail": "latest",
+            "id": "three",
+            "label": "v1.2.0",
+            "value": 84
+          }
+        ],
+        "kind": "line",
+        "title": "Progression"
+      },
+      "description": "A named chart with a keyboard-readable legend and a table of every value.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Progression",
+          "role": "img"
+        },
+        {
+          "kind": "role",
+          "role": "table"
+        },
+        {
+          "kind": "text",
+          "value": "line chart."
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Progression line chart",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "released",
+            "id": "one",
+            "label": "v1.0.0",
+            "value": 42
+          },
+          {
+            "detail": "released",
+            "id": "two",
+            "label": "v1.1.0",
+            "value": 68
+          },
+          {
+            "detail": "latest",
+            "id": "three",
+            "label": "v1.2.0",
+            "value": 84
+          }
+        ],
+        "kind": "area",
+        "title": "Progression"
+      },
+      "axis": "kind",
+      "covers": {
+        "kind": [
+          "area"
+        ]
+      },
+      "description": "The area kind announces itself in the chart description.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Progression",
+          "role": "img"
+        },
+        {
+          "kind": "text",
+          "value": "area chart."
+        }
+      ],
+      "id": "kind-area",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Area chart",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "released",
+            "id": "one",
+            "label": "v1.0.0",
+            "value": 42
+          },
+          {
+            "detail": "released",
+            "id": "two",
+            "label": "v1.1.0",
+            "value": 68
+          },
+          {
+            "detail": "latest",
+            "id": "three",
+            "label": "v1.2.0",
+            "value": 84
+          }
+        ],
+        "kind": "bar",
+        "title": "Progression"
+      },
+      "axis": "kind",
+      "covers": {
+        "kind": [
+          "bar"
+        ]
+      },
+      "description": "The bar kind announces itself in the chart description.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Progression",
+          "role": "img"
+        },
+        {
+          "kind": "text",
+          "value": "bar chart."
+        }
+      ],
+      "id": "kind-bar",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Bar chart",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "released",
+            "id": "one",
+            "label": "v1.0.0",
+            "value": 42
+          },
+          {
+            "detail": "released",
+            "id": "two",
+            "label": "v1.1.0",
+            "value": 68
+          },
+          {
+            "detail": "latest",
+            "id": "three",
+            "label": "v1.2.0",
+            "value": 84
+          }
+        ],
+        "kind": "stacked-bar",
+        "title": "Progression"
+      },
+      "axis": "kind",
+      "covers": {
+        "kind": [
+          "stacked-bar"
+        ]
+      },
+      "description": "The stacked-bar kind announces itself in the chart description.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Progression",
+          "role": "img"
+        },
+        {
+          "kind": "text",
+          "value": "stacked-bar chart."
+        }
+      ],
+      "id": "kind-stacked-bar",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Stacked bar chart",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "released",
+            "id": "one",
+            "label": "v1.0.0",
+            "value": 42
+          },
+          {
+            "detail": "released",
+            "id": "two",
+            "label": "v1.1.0",
+            "value": 68
+          },
+          {
+            "detail": "latest",
+            "id": "three",
+            "label": "v1.2.0",
+            "value": 84
+          }
+        ],
+        "kind": "scatter",
+        "title": "Progression"
+      },
+      "axis": "kind",
+      "covers": {
+        "kind": [
+          "scatter"
+        ]
+      },
+      "description": "The scatter kind announces itself in the chart description.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Progression",
+          "role": "img"
+        },
+        {
+          "kind": "text",
+          "value": "scatter chart."
+        }
+      ],
+      "id": "kind-scatter",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Scatter chart",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "released",
+            "id": "one",
+            "label": "v1.0.0",
+            "value": 42
+          },
+          {
+            "detail": "released",
+            "id": "two",
+            "label": "v1.1.0",
+            "value": 68
+          },
+          {
+            "detail": "latest",
+            "id": "three",
+            "label": "v1.2.0",
+            "value": 84
+          }
+        ],
+        "kind": "histogram",
+        "title": "Progression"
+      },
+      "axis": "kind",
+      "covers": {
+        "kind": [
+          "histogram"
+        ]
+      },
+      "description": "The histogram kind announces itself in the chart description.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Progression",
+          "role": "img"
+        },
+        {
+          "kind": "text",
+          "value": "histogram chart."
+        }
+      ],
+      "id": "kind-histogram",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Histogram chart",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [],
+        "kind": "line",
+        "title": "Progression"
+      },
+      "description": "A chart with no data says so instead of drawing an empty plot.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "text",
+          "value": "No data to chart yet."
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No data",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "released",
+            "id": "one",
+            "label": "v1.0.0",
+            "value": 42
+          }
+        ],
+        "kind": "line",
+        "title": "Progression"
+      },
+      "description": "A single point is still a chart.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Progression",
+          "role": "img"
+        },
+        {
+          "kind": "role",
+          "role": "table"
+        }
+      ],
+      "id": "one",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "One point",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "id": "p0",
+            "label": "v1.0.0",
+            "value": 20
+          },
+          {
+            "id": "p1",
+            "label": "v1.1.0",
+            "value": 57
+          },
+          {
+            "id": "p2",
+            "label": "v1.2.0",
+            "value": 24
+          },
+          {
+            "id": "p3",
+            "label": "v1.3.0",
+            "value": 61
+          },
+          {
+            "id": "p4",
+            "label": "v1.4.0",
+            "value": 28
+          },
+          {
+            "id": "p5",
+            "label": "v1.5.0",
+            "value": 65
+          },
+          {
+            "id": "p6",
+            "label": "v1.6.0",
+            "value": 32
+          },
+          {
+            "id": "p7",
+            "label": "v1.7.0",
+            "value": 69
+          },
+          {
+            "id": "p8",
+            "label": "v1.8.0",
+            "value": 36
+          },
+          {
+            "id": "p9",
+            "label": "v1.9.0",
+            "value": 73
+          },
+          {
+            "id": "p10",
+            "label": "v1.10.0",
+            "value": 40
+          },
+          {
+            "id": "p11",
+            "label": "v1.11.0",
+            "value": 77
+          },
+          {
+            "id": "p12",
+            "label": "v1.12.0",
+            "value": 44
+          },
+          {
+            "id": "p13",
+            "label": "v1.13.0",
+            "value": 81
+          },
+          {
+            "id": "p14",
+            "label": "v1.14.0",
+            "value": 48
+          },
+          {
+            "id": "p15",
+            "label": "v1.15.0",
+            "value": 85
+          },
+          {
+            "id": "p16",
+            "label": "v1.16.0",
+            "value": 52
+          },
+          {
+            "id": "p17",
+            "label": "v1.17.0",
+            "value": 89
+          },
+          {
+            "id": "p18",
+            "label": "v1.18.0",
+            "value": 56
+          },
+          {
+            "id": "p19",
+            "label": "v1.19.0",
+            "value": 23
+          },
+          {
+            "id": "p20",
+            "label": "v1.20.0",
+            "value": 60
+          },
+          {
+            "id": "p21",
+            "label": "v1.21.0",
+            "value": 27
+          },
+          {
+            "id": "p22",
+            "label": "v1.22.0",
+            "value": 64
+          },
+          {
+            "id": "p23",
+            "label": "v1.23.0",
+            "value": 31
+          }
+        ],
+        "kind": "line",
+        "title": "Progression"
+      },
+      "description": "Many points share one plot.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Progression",
+          "role": "img"
+        },
+        {
+          "kind": "role",
+          "role": "table"
+        }
+      ],
+      "id": "many",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Many points",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "released to record-0123456789abcdef",
+            "id": "a",
+            "label": "0123456789abcdef",
+            "value": 42
+          },
+          {
+            "id": "b",
+            "label": "v1.1.0",
+            "value": 68
+          }
+        ],
+        "kind": "line",
+        "title": "Release progression for the regional operations review board across every channel record-0123456789abcdef"
+      },
+      "description": "A long title and long labels wrap inside the chart.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "img"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-chart]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long title and labels",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "released",
+            "id": "one",
+            "label": "v1.0.0",
+            "value": 42
+          },
+          {
+            "detail": "released",
+            "id": "two",
+            "label": "v1.1.0",
+            "value": 68
+          },
+          {
+            "detail": "latest",
+            "id": "three",
+            "label": "v1.2.0",
+            "value": 84
+          }
+        ],
+        "kind": "line",
+        "presentation": "contained",
+        "title": "Progression"
+      },
+      "axis": "presentation",
+      "covers": {
+        "presentation": [
+          "contained"
+        ]
+      },
+      "description": "The contained presentation sets how the chart sits on its surface.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Progression",
+          "role": "img"
+        }
+      ],
+      "id": "presentation-contained",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Contained presentation",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "released",
+            "id": "one",
+            "label": "v1.0.0",
+            "value": 42
+          },
+          {
+            "detail": "released",
+            "id": "two",
+            "label": "v1.1.0",
+            "value": 68
+          },
+          {
+            "detail": "latest",
+            "id": "three",
+            "label": "v1.2.0",
+            "value": 84
+          }
+        ],
+        "kind": "line",
+        "presentation": "immersive",
+        "title": "Progression"
+      },
+      "axis": "presentation",
+      "covers": {
+        "presentation": [
+          "immersive"
+        ]
+      },
+      "description": "The immersive presentation sets how the chart sits on its surface.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Progression",
+          "role": "img"
+        }
+      ],
+      "id": "presentation-immersive",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Immersive presentation",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "released",
+            "id": "one",
+            "label": "v1.0.0",
+            "value": 42
+          },
+          {
+            "detail": "released",
+            "id": "two",
+            "label": "v1.1.0",
+            "value": 68
+          },
+          {
+            "detail": "latest",
+            "id": "three",
+            "label": "v1.2.0",
+            "value": 84
+          }
+        ],
+        "kind": "line",
+        "status": "empty",
+        "title": "Progression"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "empty"
+        ]
+      },
+      "description": "The empty status of the chart, drawn from args.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "1"
+        }
+      ],
+      "id": "status-empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Status: empty",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "released",
+            "id": "one",
+            "label": "v1.0.0",
+            "value": 42
+          },
+          {
+            "detail": "released",
+            "id": "two",
+            "label": "v1.1.0",
+            "value": 68
+          },
+          {
+            "detail": "latest",
+            "id": "three",
+            "label": "v1.2.0",
+            "value": 84
+          }
+        ],
+        "kind": "line",
+        "status": "error",
+        "title": "Progression"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "error"
+        ]
+      },
+      "description": "The error status of the chart, drawn from args.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "1"
+        }
+      ],
+      "id": "status-error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Status: error",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "released",
+            "id": "one",
+            "label": "v1.0.0",
+            "value": 42
+          },
+          {
+            "detail": "released",
+            "id": "two",
+            "label": "v1.1.0",
+            "value": 68
+          },
+          {
+            "detail": "latest",
+            "id": "three",
+            "label": "v1.2.0",
+            "value": 84
+          }
+        ],
+        "kind": "line",
+        "status": "idle",
+        "title": "Progression"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "idle"
+        ]
+      },
+      "description": "The idle status of the chart, drawn from args.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "1"
+        }
+      ],
+      "id": "status-idle",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Status: idle",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "released",
+            "id": "one",
+            "label": "v1.0.0",
+            "value": 42
+          },
+          {
+            "detail": "released",
+            "id": "two",
+            "label": "v1.1.0",
+            "value": 68
+          },
+          {
+            "detail": "latest",
+            "id": "three",
+            "label": "v1.2.0",
+            "value": 84
+          }
+        ],
+        "kind": "line",
+        "status": "offline",
+        "title": "Progression"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "offline"
+        ]
+      },
+      "description": "The offline status of the chart, drawn from args.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "1"
+        }
+      ],
+      "id": "status-offline",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Status: offline",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "released",
+            "id": "one",
+            "label": "v1.0.0",
+            "value": 42
+          },
+          {
+            "detail": "released",
+            "id": "two",
+            "label": "v1.1.0",
+            "value": 68
+          },
+          {
+            "detail": "latest",
+            "id": "three",
+            "label": "v1.2.0",
+            "value": 84
+          }
+        ],
+        "kind": "line",
+        "status": "partial-error",
+        "title": "Progression"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "partial-error"
+        ]
+      },
+      "description": "The partial-error status of the chart, drawn from args.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "1"
+        }
+      ],
+      "id": "status-partial-error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Status: partial-error",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "released",
+            "id": "one",
+            "label": "v1.0.0",
+            "value": 42
+          },
+          {
+            "detail": "released",
+            "id": "two",
+            "label": "v1.1.0",
+            "value": 68
+          },
+          {
+            "detail": "latest",
+            "id": "three",
+            "label": "v1.2.0",
+            "value": 84
+          }
+        ],
+        "kind": "line",
+        "status": "pending",
+        "title": "Progression"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "pending"
+        ]
+      },
+      "description": "The pending status of the chart, drawn from args.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "1"
+        }
+      ],
+      "id": "status-pending",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Status: pending",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "released",
+            "id": "one",
+            "label": "v1.0.0",
+            "value": 42
+          },
+          {
+            "detail": "released",
+            "id": "two",
+            "label": "v1.1.0",
+            "value": 68
+          },
+          {
+            "detail": "latest",
+            "id": "three",
+            "label": "v1.2.0",
+            "value": 84
+          }
+        ],
+        "kind": "line",
+        "status": "refreshing",
+        "title": "Progression"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "refreshing"
+        ]
+      },
+      "description": "The refreshing status of the chart, drawn from args.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "1"
+        }
+      ],
+      "id": "status-refreshing",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Status: refreshing",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "released",
+            "id": "one",
+            "label": "v1.0.0",
+            "value": 42
+          },
+          {
+            "detail": "released",
+            "id": "two",
+            "label": "v1.1.0",
+            "value": 68
+          },
+          {
+            "detail": "latest",
+            "id": "three",
+            "label": "v1.2.0",
+            "value": 84
+          }
+        ],
+        "kind": "line",
+        "status": "stale",
+        "title": "Progression"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "stale"
+        ]
+      },
+      "description": "The stale status of the chart, drawn from args.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "1"
+        }
+      ],
+      "id": "status-stale",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Status: stale",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "data": [
+          {
+            "detail": "released",
+            "id": "one",
+            "label": "v1.0.0",
+            "value": 42
+          },
+          {
+            "detail": "released",
+            "id": "two",
+            "label": "v1.1.0",
+            "value": 68
+          },
+          {
+            "detail": "latest",
+            "id": "three",
+            "label": "v1.2.0",
+            "value": 84
+          }
+        ],
+        "kind": "line",
+        "status": "success",
+        "title": "Progression"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "success"
+        ]
+      },
+      "description": "The success status of the chart, drawn from args.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "1"
+        }
+      ],
+      "id": "status-success",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Status: success",
+      "role": "axis"
+    }
+  ],
+  "title": "CartesianCharts"
+}

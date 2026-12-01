@@ -1,0 +1,543 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": [
+      {
+        "adapter": "network",
+        "key": "transport",
+        "options": [
+          "accepts",
+          "slow",
+          "rejects"
+        ]
+      }
+    ]
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "attachments": [],
+        "context": "Reply to Release assistant",
+        "generating": false,
+        "label": "Message",
+        "offline": false,
+        "value": "Please share the rollout summary."
+      },
+      "composition": {
+        "specimen": {
+          "export": "Composer",
+          "module": "./story.tsx"
+        }
+      },
+      "environment": {
+        "transport": "accepts"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Message",
+          "role": "textbox"
+        },
+        {
+          "kind": "role",
+          "name": "Send message",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "Reply to Release assistant"
+        }
+      ],
+      "id": "default",
+      "name": "Draft ready to send",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "attachments": [],
+        "context": "Reply to Release assistant",
+        "generating": false,
+        "label": "Message",
+        "offline": false,
+        "value": ""
+      },
+      "composition": {
+        "specimen": {
+          "export": "Composer",
+          "module": "./story.tsx"
+        }
+      },
+      "environment": {
+        "transport": "accepts"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Message",
+          "role": "textbox"
+        }
+      ],
+      "id": "empty",
+      "name": "Nothing typed yet",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "attachments": [],
+        "context": "Reply to Release assistant",
+        "generating": false,
+        "label": "Message",
+        "offline": false,
+        "value": "Please share the rollout summary."
+      },
+      "composition": {
+        "specimen": {
+          "export": "Composer",
+          "module": "./story.tsx"
+        }
+      },
+      "environment": {
+        "transport": "slow"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Sending message…"
+        }
+      ],
+      "id": "submitting",
+      "interactions": [
+        {
+          "kind": "settle"
+        },
+        {
+          "kind": "click",
+          "target": {
+            "name": "Send message",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "waitFor",
+          "text": "Sending message…"
+        }
+      ],
+      "name": "Send in flight",
+      "role": "boundary",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "attachments": [],
+        "context": "Reply to Release assistant",
+        "generating": false,
+        "label": "Message",
+        "offline": false,
+        "value": "Please share the rollout summary."
+      },
+      "composition": {
+        "specimen": {
+          "export": "Composer",
+          "module": "./story.tsx"
+        }
+      },
+      "environment": {
+        "transport": "accepts"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Message sent."
+        }
+      ],
+      "id": "success",
+      "interactions": [
+        {
+          "kind": "settle"
+        },
+        {
+          "kind": "click",
+          "target": {
+            "name": "Send message",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "waitFor",
+          "text": "Message sent."
+        }
+      ],
+      "name": "Message accepted",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "attachments": [],
+        "context": "Reply to Release assistant",
+        "generating": false,
+        "label": "Message",
+        "offline": false,
+        "value": "Please share the rollout summary."
+      },
+      "composition": {
+        "specimen": {
+          "export": "Composer",
+          "module": "./story.tsx"
+        }
+      },
+      "environment": {
+        "transport": "rejects"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Couldn’t send. Your draft and attachments are still here. Try again."
+        }
+      ],
+      "id": "request-error",
+      "interactions": [
+        {
+          "kind": "settle"
+        },
+        {
+          "kind": "click",
+          "target": {
+            "name": "Send message",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "waitFor",
+          "text": "Couldn’t send."
+        }
+      ],
+      "name": "Send rejected, draft kept",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "attachments": [
+          {
+            "id": "brief",
+            "mimeType": "application/pdf",
+            "name": "brief.pdf",
+            "sizeBytes": 284000,
+            "status": "success"
+          }
+        ],
+        "context": "Reply to Release assistant",
+        "generating": false,
+        "label": "Message",
+        "offline": false,
+        "value": "Please share the rollout summary."
+      },
+      "composition": {
+        "specimen": {
+          "export": "Composer",
+          "module": "./story.tsx"
+        }
+      },
+      "environment": {
+        "transport": "rejects"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Couldn’t send. Your draft and attachments are still here. Try again."
+        },
+        {
+          "kind": "role",
+          "name": "Retry send",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "brief.pdf"
+        },
+        {
+          "kind": "text",
+          "value": "Please share the rollout summary."
+        }
+      ],
+      "id": "retry",
+      "interactions": [
+        {
+          "kind": "settle"
+        },
+        {
+          "kind": "click",
+          "target": {
+            "name": "Send message",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "waitFor",
+          "text": "Couldn’t send."
+        }
+      ],
+      "name": "A rejected send keeps the draft and offers a retry",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "attachments": [],
+        "context": "Reply to Release assistant",
+        "generating": false,
+        "label": "Message",
+        "maxLength": 20,
+        "offline": false,
+        "value": "This message exceeds the example limit."
+      },
+      "composition": {
+        "specimen": {
+          "export": "Composer",
+          "module": "./story.tsx"
+        }
+      },
+      "environment": {
+        "transport": "accepts"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Message exceeds the 20 character limit."
+        }
+      ],
+      "id": "validation-error",
+      "name": "Draft over the length limit",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "attachments": [],
+        "context": "Reply to Release assistant",
+        "generating": false,
+        "label": "Message",
+        "offline": true,
+        "value": "Please share the rollout summary."
+      },
+      "composition": {
+        "specimen": {
+          "export": "Composer",
+          "module": "./story.tsx"
+        }
+      },
+      "environment": {
+        "transport": "accepts"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "You’re offline. Your draft is saved here; reconnect to send."
+        }
+      ],
+      "id": "offline",
+      "name": "Offline keeps the draft",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "attachments": [],
+        "context": "Reply to Release assistant",
+        "generating": true,
+        "label": "Message",
+        "offline": false,
+        "value": "Please share the rollout summary."
+      },
+      "composition": {
+        "specimen": {
+          "export": "Composer",
+          "module": "./story.tsx"
+        }
+      },
+      "environment": {
+        "transport": "accepts"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Stop response",
+          "role": "button"
+        }
+      ],
+      "id": "generating",
+      "name": "A response is being generated",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "attachments": [],
+        "context": "Reply to Release assistant",
+        "disabledReason": "This conversation is archived.",
+        "generating": false,
+        "label": "Message",
+        "offline": false,
+        "value": "Please share the rollout summary."
+      },
+      "composition": {
+        "specimen": {
+          "export": "Composer",
+          "module": "./story.tsx"
+        }
+      },
+      "environment": {
+        "transport": "accepts"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "This conversation is archived."
+        }
+      ],
+      "id": "disabled",
+      "name": "Composer unavailable",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "attachments": [
+          {
+            "id": "brief",
+            "mimeType": "application/pdf",
+            "name": "brief.pdf",
+            "sizeBytes": 284000,
+            "status": "success"
+          }
+        ],
+        "context": "Reply to Release assistant",
+        "generating": false,
+        "label": "Message",
+        "offline": false,
+        "value": "Please share the rollout summary."
+      },
+      "composition": {
+        "specimen": {
+          "export": "Composer",
+          "module": "./story.tsx"
+        }
+      },
+      "environment": {
+        "transport": "accepts"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "brief.pdf"
+        }
+      ],
+      "id": "attachments-one",
+      "name": "One attachment",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "attachments": [
+          {
+            "id": "brief",
+            "mimeType": "application/pdf",
+            "name": "brief.pdf",
+            "sizeBytes": 284000,
+            "status": "success"
+          },
+          {
+            "id": "diagram",
+            "mimeType": "image/png",
+            "name": "diagram.png",
+            "sizeBytes": 1480000,
+            "status": "success"
+          },
+          {
+            "id": "notes",
+            "mimeType": "text/markdown",
+            "name": "notes.md",
+            "sizeBytes": 12000,
+            "status": "success"
+          }
+        ],
+        "context": "Reply to Release assistant",
+        "generating": false,
+        "label": "Message",
+        "offline": false,
+        "value": "Please share the rollout summary."
+      },
+      "composition": {
+        "specimen": {
+          "export": "Composer",
+          "module": "./story.tsx"
+        }
+      },
+      "environment": {
+        "transport": "accepts"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "diagram.png"
+        },
+        {
+          "kind": "text",
+          "value": "notes.md"
+        }
+      ],
+      "id": "attachments-many",
+      "name": "Three attachments",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "attachments": [],
+        "context": "Reply to Release assistant",
+        "generating": false,
+        "label": "Message",
+        "offline": false,
+        "value": "Please share the rollout summary for every scenario in the portfolio, including the ones that were paused, the ones that were retired, and the reasons each decision was made last quarter. release-2026-11-26-rollout-summary-0123456789abcdef0123456789abcdef"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Composer",
+          "module": "./story.tsx"
+        }
+      },
+      "environment": {
+        "transport": "accepts"
+      },
+      "expect": [
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='ai.prompt-composer']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long draft wraps",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "PromptComposer"
+}

@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"strings"
 
 	"connectrpc.com/connect"
 
@@ -114,6 +115,16 @@ func (h *connectHandler) ValidateScenario(ctx context.Context, req *connect.Requ
 	if h.deps.Validator == nil {
 		return nil, connect.NewError(connect.CodeUnimplemented, fmt.Errorf("validation.ValidateScenario: validator not wired"))
 	}
+	if endpoint := strings.TrimSpace(req.Header().Get("X-Vrooli-Experience-Test-BAS-Unavailable")); endpoint != "" {
+		if req.Msg.GetPhase() != "experience" || !req.Msg.GetIncludeExecution() {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("test-only BAS override is restricted to executed experience validation"))
+		}
+		var err error
+		ctx, err = uiruntime.WithTestBASUnavailableEndpoint(ctx, endpoint)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+	}
 	// When the caller resolved an explicit scenario path (e.g. Test Genie running
 	// deep template validation against a temp scenario outside the repo
 	// scenarios/ tree), thread it so the validator reads from that directory.
@@ -150,17 +161,19 @@ func (h *connectHandler) ValidateScenario(ctx context.Context, req *connect.Requ
 // source failure, but it must never be rendered as a clean validation pass.
 func (h *connectHandler) sharedStatus(findings []manifestvalidation.Finding) scenariovalidationv1.ValidationStatus {
 	notEvaluated := false
+	hasFailure := false
 	for _, finding := range findings {
 		if finding.Severity == manifestvalidation.SeverityError {
-			return scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_FAILED
+			hasFailure = true
 		}
 		switch finding.Code {
 		case "runtime_evidence_incomplete", "runtime_not_evaluated_static_only", "runtime_not_evaluated_unconfigured", "runtime_skipped_ui_unavailable", "runtime_skipped_bas_unavailable":
 			notEvaluated = true
 		}
 	}
-	if notEvaluated {
-		return scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_NOT_EVALUATED
+	status := assessment.ObservedValidationStatus(hasFailure, notEvaluated)
+	if status != scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_UNSPECIFIED {
+		return status
 	}
 	return scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED
 }
@@ -180,6 +193,7 @@ func buildMaturityAssessment(rep manifestvalidation.Report, spec *assessment.Spe
 			Phase:            spec.Phase,
 			FixClass:         f.FixClass,
 			AutofixAvailable: f.AutofixAvailable,
+			Evidence:         f.Evidence,
 		})
 	}
 	return assessment.BuildProtoAssessment(assessment.BuildInput{

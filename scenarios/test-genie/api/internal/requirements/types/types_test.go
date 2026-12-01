@@ -2,6 +2,7 @@ package types
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -393,109 +394,99 @@ func TestIsCritical(t *testing.T) {
 // Requirement Tests
 // =============================================================================
 
-func TestRequirement_Clone(t *testing.T) {
+func TestRequirementClonePreservesValueStateAndDeepCopiesMutableFields(t *testing.T) {
 	t.Run("nil requirement", func(t *testing.T) {
-		var r *Requirement
-		if r.Clone() != nil {
-			t.Error("Clone of nil should return nil")
+		var requirement *Requirement
+		if requirement.Clone() != nil {
+			t.Fatal("Clone of nil should return nil")
 		}
 	})
 
-	t.Run("full requirement", func(t *testing.T) {
+	t.Run("complete state and independent mutable fields", func(t *testing.T) {
+		observedAt := time.Date(2026, time.November, 27, 8, 0, 0, 0, time.UTC)
 		original := &Requirement{
-			ID:           "REQ-001",
-			Title:        "Test Requirement",
-			Status:       StatusInProgress,
-			PRDRef:       "PRD-001",
-			Category:     "core",
-			Criticality:  CriticalityP0,
-			Description:  "A test requirement",
-			Tags:         []string{"tag1", "tag2"},
-			Children:     []string{"REQ-002"},
-			DependsOn:    []string{"REQ-000"},
-			Blocks:       []string{"REQ-003"},
-			LiveStatus:   LivePassed,
-			SourceFile:   "/path/to/file.json",
-			SourceModule: "core",
-			Validations: []Validation{
-				{Type: ValTypeTest, Ref: "TestFunc", Status: ValStatusImplemented},
-			},
-		}
-
-		clone := original.Clone()
-
-		// Verify values are copied
-		if clone.ID != original.ID {
-			t.Errorf("ID mismatch: %v != %v", clone.ID, original.ID)
-		}
-		if clone.Title != original.Title {
-			t.Errorf("Title mismatch: %v != %v", clone.Title, original.Title)
-		}
-		if len(clone.Tags) != len(original.Tags) {
-			t.Errorf("Tags length mismatch: %v != %v", len(clone.Tags), len(original.Tags))
-		}
-		if len(clone.Validations) != len(original.Validations) {
-			t.Errorf("Validations length mismatch: %v != %v", len(clone.Validations), len(original.Validations))
-		}
-
-		// Verify deep copy (modifying clone doesn't affect original)
-		clone.Tags[0] = "modified"
-		if original.Tags[0] == "modified" {
-			t.Error("Clone shares Tags slice with original")
-		}
-	})
-
-	t.Run("empty slices", func(t *testing.T) {
-		original := &Requirement{ID: "REQ-001"}
-		clone := original.Clone()
-
-		if clone.Tags != nil {
-			t.Error("Empty Tags should be nil in clone")
-		}
-		if clone.Children != nil {
-			t.Error("Empty Children should be nil in clone")
-		}
-	})
-}
-
-func TestRequirementCloneDeepCopiesNestedValidationMetadata(t *testing.T) {
-	newRequirement := func() *Requirement {
-		return &Requirement{Validations: []Validation{{
-			Metadata: map[string]any{
-				"config": map[string]any{
+			ID: "REQ-001", Title: "Requirement", Status: StatusInProgress,
+			PRDRef: "PRD-001", Category: "core", Criticality: CriticalityP0,
+			DeliveryScope: ScopeCommitted, Description: "A requirement with derived state",
+			Tags: []string{"operator", "durable"}, Children: []string{"REQ-002"},
+			DependsOn: []string{"REQ-000"}, Blocks: []string{"REQ-003"},
+			Validations: []Validation{{
+				Type: ValTypeTest, Ref: "TestRequirementClone", WorkflowID: "wf-123",
+				Phase: "unit", Status: ValStatusImplemented, Notes: "verified",
+				Scenario: "test-genie", Folder: "api", LiveStatus: LivePassed,
+				Metadata: map[string]any{"config": map[string]any{
 					"labels": []any{"original", map[string]any{"name": "nested"}},
-				},
+				}},
+				LiveDetails: &LiveDetails{Timestamp: observedAt, DurationSeconds: 1.5, Evidence: "evidence.log", SourcePath: "api/types_test.go"},
+			}},
+			LiveStatus: LivePassed,
+			AggregatedStatus: AggregatedStatus{
+				DeclaredRollup: StatusInProgress, LiveRollup: LiveFailed,
+				ValidationSummary: ValidationSummary{Total: 3, Implemented: 1, Failing: 1, Planned: 1},
 			},
-		}}}
-	}
-	mutateNestedMetadata := func(t *testing.T, metadata map[string]any) {
-		t.Helper()
-		config := metadata["config"].(map[string]any)
-		labels := config["labels"].([]any)
+			SourceFile: "requirements/core.json", SourceModule: "core",
+		}
+		want := &Requirement{
+			ID: "REQ-001", Title: "Requirement", Status: StatusInProgress,
+			PRDRef: "PRD-001", Category: "core", Criticality: CriticalityP0,
+			DeliveryScope: ScopeCommitted, Description: "A requirement with derived state",
+			Tags: []string{"operator", "durable"}, Children: []string{"REQ-002"},
+			DependsOn: []string{"REQ-000"}, Blocks: []string{"REQ-003"},
+			Validations: []Validation{{
+				Type: ValTypeTest, Ref: "TestRequirementClone", WorkflowID: "wf-123",
+				Phase: "unit", Status: ValStatusImplemented, Notes: "verified",
+				Scenario: "test-genie", Folder: "api", LiveStatus: LivePassed,
+				Metadata: map[string]any{"config": map[string]any{
+					"labels": []any{"original", map[string]any{"name": "nested"}},
+				}},
+				LiveDetails: &LiveDetails{Timestamp: observedAt, DurationSeconds: 1.5, Evidence: "evidence.log", SourcePath: "api/types_test.go"},
+			}},
+			LiveStatus: LivePassed,
+			AggregatedStatus: AggregatedStatus{
+				DeclaredRollup: StatusInProgress, LiveRollup: LiveFailed,
+				ValidationSummary: ValidationSummary{Total: 3, Implemented: 1, Failing: 1, Planned: 1},
+			},
+			SourceFile: "requirements/core.json", SourceModule: "core",
+		}
+
+		clone := original.Clone()
+		if !reflect.DeepEqual(clone, want) {
+			t.Fatalf("Clone() = %#v, want %#v", clone, want)
+		}
+
+		clone.Tags[0] = "changed"
+		clone.Children[0] = "changed"
+		clone.DependsOn[0] = "changed"
+		clone.Blocks[0] = "changed"
+		metadata := clone.Validations[0].Metadata["config"].(map[string]any)
+		labels := metadata["labels"].([]any)
 		labels[0] = "changed"
 		labels[1].(map[string]any)["name"] = "changed"
-	}
-	assertOriginalNestedMetadata := func(t *testing.T, metadata map[string]any) {
-		t.Helper()
-		config := metadata["config"].(map[string]any)
-		labels := config["labels"].([]any)
-		if labels[0] != "original" || labels[1].(map[string]any)["name"] != "nested" {
-			t.Fatalf("original nested metadata was changed through clone: %#v", metadata)
-		}
-	}
+		clone.Validations[0].LiveDetails.Evidence = "changed"
 
-	t.Run("Validation.Clone", func(t *testing.T) {
-		original := newRequirement().Validations[0]
-		clone := original.Clone()
-		mutateNestedMetadata(t, clone.Metadata)
-		assertOriginalNestedMetadata(t, original.Metadata)
+		if !reflect.DeepEqual(original, want) {
+			t.Fatalf("mutating clone changed original: %#v", original)
+		}
 	})
 
-	t.Run("Requirement.Clone", func(t *testing.T) {
-		original := newRequirement()
-		clone := original.Clone()
-		mutateNestedMetadata(t, clone.Validations[0].Metadata)
-		assertOriginalNestedMetadata(t, original.Validations[0].Metadata)
+	t.Run("nil slices remain nil", func(t *testing.T) {
+		clone := (&Requirement{ID: "REQ-001"}).Clone()
+		if clone.Tags != nil || clone.Children != nil || clone.DependsOn != nil || clone.Blocks != nil || clone.Validations != nil {
+			t.Fatalf("empty slices were allocated: %#v", clone)
+		}
+	})
+	t.Run("non-nil empty slices remain non-nil", func(t *testing.T) {
+		original := &Requirement{
+			Tags: []string{}, Children: []string{}, DependsOn: []string{},
+			Blocks: []string{}, Validations: []Validation{},
+		}
+		want := &Requirement{
+			Tags: []string{}, Children: []string{}, DependsOn: []string{},
+			Blocks: []string{}, Validations: []Validation{},
+		}
+		if clone := original.Clone(); !reflect.DeepEqual(clone, want) {
+			t.Fatalf("Clone() = %#v, want %#v", clone, want)
+		}
 	})
 }
 
@@ -787,9 +778,13 @@ func TestRequirementModule_Clone(t *testing.T) {
 			RelativePath: "core/module.json",
 			IsIndex:      false,
 			ModuleName:   "core",
-			Requirements: []Requirement{
-				{ID: "REQ-001", Title: "Test"},
-			},
+			Requirements: []Requirement{{
+				ID: "REQ-001", Title: "Test",
+				AggregatedStatus: AggregatedStatus{
+					DeclaredRollup: StatusInProgress, LiveRollup: LiveFailed,
+					ValidationSummary: ValidationSummary{Total: 2, Implemented: 1, Failing: 1},
+				},
+			}},
 		}
 
 		clone := original.Clone()
@@ -802,6 +797,9 @@ func TestRequirementModule_Clone(t *testing.T) {
 		}
 		if len(clone.Requirements) != len(original.Requirements) {
 			t.Errorf("Requirements length mismatch: %v != %v", len(clone.Requirements), len(original.Requirements))
+		}
+		if !reflect.DeepEqual(clone.Requirements[0].AggregatedStatus, original.Requirements[0].AggregatedStatus) {
+			t.Fatalf("cloned requirement rollup = %+v, want %+v", clone.Requirements[0].AggregatedStatus, original.Requirements[0].AggregatedStatus)
 		}
 
 		// Verify deep copy

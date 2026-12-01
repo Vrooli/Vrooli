@@ -223,7 +223,8 @@ func BuildDependencies(cfg *Config) (*Bootstrapped, error) {
 	runProducer := validationbroker.NewRunProducer(runManager, identityResolver).
 		WithGCTEvidence(validationbroker.NewLiveGCTEvidenceClient()).
 		WithExecutionPlanner(executionPlanner).
-		WithFrozenReplayTestRunner(validationbroker.LiveFrozenReplayTestRunner{})
+		WithFrozenReplayTestRunner(validationbroker.LiveFrozenReplayTestRunner{}).
+		WithRepositoryTestRunner(validationbroker.LiveRepositoryTestRunner{})
 	receiptRepo := validationbroker.NewRepository(db)
 	receiptService := validationbroker.NewService(receiptRepo, runProducer)
 	receiptService.SetProducer(runProducer)

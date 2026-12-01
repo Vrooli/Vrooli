@@ -106,3 +106,49 @@ func jsonArrayLiteral(raw string) string {
 	}
 	return string(normalized)
 }
+
+// hostJSON is the story's declared required host as a JS literal, or null.
+func hostJSON(host *components.StoryHost) string {
+	if host == nil || strings.TrimSpace(host.Element) == "" {
+		return "null"
+	}
+	return "{\"element\":" + jsString(strings.TrimSpace(host.Element)) + "}"
+}
+
+// aliasProbeStory is the story that tries the contract's option aliases: the
+// first anatomy story (the story with every prop at its default), else the
+// first story. One story carries them so the claims are tried once per run.
+func aliasProbeStory(contract *components.StoryContract) string {
+	for _, definition := range contract.Stories {
+		if definition.Role == "anatomy" {
+			return definition.ID
+		}
+	}
+	if len(contract.Stories) > 0 {
+		return contract.Stories[0].ID
+	}
+	return ""
+}
+
+// aliasClaimsJSON is the option aliases the harness tries on storyID: prop,
+// aliased options and the option they claim to draw as. "[]" when storyID is
+// not the probe story or the contract declares none.
+func aliasClaimsJSON(contract *components.StoryContract, storyID string) string {
+	if contract == nil || len(contract.Aliases) == 0 || aliasProbeStory(contract) != storyID {
+		return "[]"
+	}
+	type claim struct {
+		Prop    string   `json:"prop"`
+		Options []string `json:"options"`
+		SameAs  string   `json:"sameAs"`
+	}
+	claims := make([]claim, 0, len(contract.Aliases))
+	for _, alias := range contract.Aliases {
+		claims = append(claims, claim{Prop: alias.Prop, Options: alias.Options, SameAs: alias.SameAs})
+	}
+	encoded, err := json.Marshal(claims)
+	if err != nil {
+		return "[]"
+	}
+	return string(encoded)
+}

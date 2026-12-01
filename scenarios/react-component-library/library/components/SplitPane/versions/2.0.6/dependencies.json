@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 2,
+  "libraryId": "react-component-library:SplitPane",
+  "version": "2.0.6",
+  "resolvedAt": "2026-11-26T22:03:04Z",
+  "dependencies": [
+    {
+      "libraryId": "react-component-library:Resizable",
+      "major": 2,
+      "observed": "2.0.7",
+      "rank": 4
+    },
+    {
+      "libraryId": "react-component-library:StyleSheet",
+      "major": 1,
+      "observed": "1.0.2",
+      "rank": 1
+    },
+    {
+      "libraryId": "react-component-library:useResizablePanel",
+      "major": 1,
+      "observed": "1.1.3",
+      "rank": 2
+    }
+  ]
+}

@@ -175,16 +175,16 @@ func SearchTestSetup(catalog *workflows.ScenarioWorkflowCatalog, query string, l
 		}
 		resp.Results = append(resp.Results, item.result)
 	}
-	if len(resp.Results) == 0 {
-		resp.Degradations = append(resp.Degradations, SetupDegradation{"no_setup_match", "No test case matched the query in the bounded static BAS scope."})
-	}
 	if len(resp.Inventory) == 0 {
 		resp.Degradations = append(resp.Degradations, SetupDegradation{"setup_inventory_empty", "No fixture, seed, testdata, mock or fake files were found in the scanned BAS directories; this does not rule out setup elsewhere."})
+	}
+	if len(resp.Results) == 0 {
+		resp.Degradations = append(resp.Degradations, SetupDegradation{"no_setup_match", "No test case matched the query in the bounded static BAS scope."})
 	}
 	return resp
 }
 
-func setupSummary(asset workflows.WorkflowAsset, entry workflows.RegistryEntry, hasEntry bool, fixtures, deps []string, phaseStatus, mockStatus string, inventory []SetupInventoryStatus) string {
+func setupSummary(asset workflows.WorkflowCase, entry workflows.RegistryEntry, hasEntry bool, fixtures, deps []string, phaseStatus, mockStatus string, inventory []SetupInventoryStatus) string {
 	parts := []string{"BAS test-case setup declaration"}
 	if hasEntry && entry.Order != "" {
 		parts = append(parts, "registry order "+entry.Order)

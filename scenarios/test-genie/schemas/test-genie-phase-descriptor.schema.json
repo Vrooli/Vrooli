@@ -244,6 +244,7 @@
       "additionalProperties": false,
       "properties": {
         "needsUI": { "type": "boolean" },
+        "needsUIWhenPresent": { "type": "boolean", "description": "Bring up the target UI when one is declared or discoverable. The phase also runs on targets without a UI." },
         "needsAPI": { "type": "boolean" },
         "mutatesLifecycle": { "type": "boolean" },
         "lifecycleDecisionDeferred": { "type": "boolean" },

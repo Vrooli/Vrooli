@@ -5,6 +5,6 @@
   "environment": { "fixtures": [] },
   "stories": [
     { "id": "first", "name": "First", "role": "anatomy", "args": {}, "expect": [{ "kind": "text", "value": "calibration" }] },
-    { "id": "second", "name": "Second", "role": "anatomy", "args": {}, "expect": [{ "kind": "text", "value": "calibration" }] }
+    { "id": "second", "name": "Second", "role": "boundary", "states": ["loading"], "args": {}, "expect": [{ "kind": "role", "role": "status" }] }
   ]
 }

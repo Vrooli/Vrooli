@@ -17,19 +17,20 @@ const (
 )
 
 type layoutSnapshot struct {
-	ViewportWidth   float64
-	ViewportHeight  float64
-	DocumentWidth   float64
-	DocumentHeight  float64
-	Elements        []layoutElement
-	Tokens          []string
-	Chrome          chromeIntent
-	SafeAreaInsets  safeAreaInsets
-	CaptureKind     string
-	KeyboardFocus   keyboardFocusEvidence
-	OverflowSlackPx float64
-	UnsafeEdgeScope string
-	ChromeScope     string
+	ViewportWidth            float64
+	ViewportHeight           float64
+	DocumentWidth            float64
+	DocumentHeight           float64
+	Elements                 []layoutElement
+	Tokens                   []string
+	Chrome                   chromeIntent
+	SafeAreaInsets           safeAreaInsets
+	CaptureKind              string
+	KeyboardFocus            keyboardFocusEvidence
+	OverflowSlackPx          float64
+	UnsafeEdgeScope          string
+	ChromeScope              string
+	TouchTargetsViewportOnly bool
 }
 
 // keyboardFocusEvidence records a post-Tab observation. It only qualifies an
@@ -247,6 +248,7 @@ func parseLayoutSnapshot(step *visualpb.VisualStepArtifact) (layoutSnapshot, err
 	if policy := firstMap(raw, "geometryPolicy", "geometry_policy"); policy != nil {
 		snap.UnsafeEdgeScope = strings.ToLower(firstString(policy, "unsafeEdgeScope", "unsafe_edge_scope"))
 		snap.ChromeScope = strings.ToLower(firstString(policy, "chromeScope", "chrome_scope"))
+		snap.TouchTargetsViewportOnly = boolValue(policy, "touchTargetsViewportOnly", "touch_targets_viewport_only")
 		for _, key := range []string{"overflowSlackPx", "overflow_slack_px"} {
 			if _, exists := policy[key]; exists {
 				if slack := firstNumber(policy, key); slack >= 0 {

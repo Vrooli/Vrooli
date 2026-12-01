@@ -1,6 +1,6 @@
 # Shared
 
-The shared package provides cross-cutting utilities used throughout the Test Genie API. Currently focused on validation error handling.
+The shared package provides cross-cutting utilities used throughout the Test Genie API. The root package owns validation error handling; narrowly scoped subpackages own utilities shared across multiple API domains.
 
 ## Architecture
 
@@ -112,7 +112,10 @@ sequenceDiagram
 ```
 shared/
 ├── validation.go       # ValidationError type and helpers
-└── validation_test.go  # Unit tests
+├── validation_test.go  # Unit tests
+└── stringmaps/
+    ├── clone.go        # Optional string-map copy contract
+    └── clone_test.go   # Nil/empty and mutation-isolation checks
 ```
 
 ## Where to Look
@@ -121,7 +124,8 @@ shared/
 |------|----------|
 | Create a user-facing error | `validation.go` → `NewValidationError()` |
 | Check error type in handler | `validation.go` → `IsValidationError()` |
-| Add new shared utilities | Create new file in `shared/` |
+| Copy an optional `map[string]string` across owners | `stringmaps.CloneNonEmpty()` (nil and empty become nil; non-empty maps are detached) |
+| Add a shared utility | Use a narrowly scoped subpackage under `shared/` when the behavior has its own contract |
 
 ## Related Documentation
 

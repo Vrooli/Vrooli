@@ -1,0 +1,168 @@
+{
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Idle",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "attribute": "data-rcl-command-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-command-button]",
+          "value": "idle"
+        }
+      ],
+      "id": "default",
+      "name": "Default",
+      "role": "anatomy"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Succeeds",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-command-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-command-button]",
+          "value": "success"
+        },
+        {
+          "kind": "role",
+          "name": "Done",
+          "role": "status"
+        }
+      ],
+      "id": "success",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "selector": "[data-rcl-command-button]"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Action succeeds",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Pending",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-command-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-command-button]",
+          "value": "pending"
+        },
+        {
+          "attribute": "aria-busy",
+          "kind": "attribute",
+          "selector": "[data-rcl-command-button]",
+          "value": "true"
+        }
+      ],
+      "id": "loading",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "selector": "[data-rcl-command-button]"
+          }
+        }
+      ],
+      "name": "Action pending",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Fails",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-command-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-command-button]",
+          "value": "error"
+        },
+        {
+          "kind": "role",
+          "name": "Try again",
+          "role": "status"
+        }
+      ],
+      "id": "error",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "selector": "[data-rcl-command-button]"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Action fails",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "label": "Run this deliberately long command label without clipping the action affordance"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Idle",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-rcl-command-button]"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-command-button]"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long command label",
+      "role": "boundary"
+    }
+  ]
+}

@@ -287,6 +287,26 @@ func (s ConformanceScanner) Scan(ctx context.Context) ConformanceReport {
 	return ConformanceReport{Target: target, Providers: results}
 }
 
+// ResolveProviderEndpointVariant reads the endpoint variant declared by the
+// provider's phase descriptor. The scan keeps the logical provider identity
+// separate from the runtime address so lab-only providers remain isolated from
+// their product API while their assessment identity stays canonical.
+func ResolveProviderEndpointVariant(repoRoot, provider, phase string) string {
+	provider = strings.TrimSpace(provider)
+	phase = strings.TrimSpace(phase)
+	if strings.TrimSpace(repoRoot) == "" || provider == "" || phase == "" {
+		return ""
+	}
+	path := filepath.Join(repoRoot, "scenarios", provider, providerdescriptor.RelPath)
+	load := providerdescriptor.Load(providerdescriptor.LoadOptions{Paths: []string{path}})
+	for _, descriptor := range load.Descriptors {
+		if descriptor.Scenario == provider && descriptor.Phase == phase {
+			return strings.TrimSpace(descriptor.Validation.EndpointVariant)
+		}
+	}
+	return ""
+}
+
 // providerConformanceTarget resolves the scan fixture from the provider's
 // descriptor. A missing or unreadable descriptor degrades to the provider
 // scenario itself; it never triggers a named-provider exception.
@@ -362,25 +382,50 @@ func CheckProvider(ctx context.Context, probe ConformanceProbe, fixProbe FixConf
 	}
 
 	// spec_valid is a local check, independent of whether the provider is live.
-	spec := loadProviderDescriptorSpec(&pr, repoRoot, provider, phase)
+	descriptor := loadProviderDescriptor(&pr, repoRoot, provider, phase)
 	switch {
-	case spec == nil:
-	case spec.Provider != provider || spec.Phase != phase:
+	case descriptor == nil:
+	case descriptor.Scenario != provider || descriptor.Phase != phase:
 		pr.Violations = append(pr.Violations, fmt.Sprintf(
 			"descriptor maturity identity mismatch: provider=%q phase=%q, want provider=%q phase=%q",
-			spec.Provider, spec.Phase, provider, phase))
+			descriptor.Scenario, descriptor.Phase, provider, phase))
 	default:
 		pr.SpecValid = true
 	}
 	// Autofix coverage is a declaration property — compute it whenever the spec
 	// parsed, even if its identity mismatched or the provider is unreachable.
-	if spec != nil {
-		pr.Autofix = assessment.ComputeAutofixCoverage(*spec)
-		pr.FixContractRequired = len(implementedFixRuleIDs(*spec)) > 0
+	if descriptor != nil && descriptor.MaturitySpec != nil {
+		pr.Autofix = assessment.ComputeAutofixCoverage(*descriptor.MaturitySpec)
+		pr.FixContractRequired = len(implementedFixRuleIDs(*descriptor.MaturitySpec)) > 0
 	}
 	pr.ConcurrencyDeclared = providerConcurrencyDeclared(repoRoot, provider)
 
-	resp, probeErr := probe(ctx, provider, target, timeout)
+	endpoint := provider
+	if descriptor != nil {
+		if variant := strings.TrimSpace(descriptor.Validation.EndpointVariant); variant != "" {
+			endpoint += "@" + variant
+		}
+	}
+	providerProbe := probe
+	providerFixProbe := fixProbe
+	providerDescribeProbe := describeProbe
+	if endpoint != provider {
+		providerProbe = func(ctx context.Context, _ string, target string, timeout time.Duration) (*scenariovalidationv1.ValidateScenarioResponse, error) {
+			return probe(ctx, endpoint, target, timeout)
+		}
+		if fixProbe != nil {
+			providerFixProbe = func(ctx context.Context, _ string, target, path string, ruleIDs []string, timeout time.Duration) (*scenariovalidationv1.FixResponse, *scenariovalidationv1.FixResponse, error) {
+				return fixProbe(ctx, endpoint, target, path, ruleIDs, timeout)
+			}
+		}
+		if describeProbe != nil {
+			providerDescribeProbe = func(ctx context.Context, _ string, timeout time.Duration) error {
+				return describeProbe(ctx, endpoint, timeout)
+			}
+		}
+	}
+
+	resp, probeErr := providerProbe(ctx, provider, target, timeout)
 	if probeErr != nil {
 		pr.Violations = append(pr.Violations, fmt.Sprintf("unreachable: %v", probeErr))
 		finishConformance(&pr)
@@ -422,8 +467,8 @@ func CheckProvider(ctx context.Context, probe ConformanceProbe, fixProbe FixConf
 	// violation while the fleet is still migrating. Promote it to a reason code
 	// (and into IsHardViolation) once every provider reports it, exactly as
 	// metrics_adopted was promoted.
-	if describeProbe != nil {
-		switch err := describeProbe(ctx, provider, timeout); {
+	if providerDescribeProbe != nil {
+		switch err := providerDescribeProbe(ctx, provider, timeout); {
 		case err == nil:
 			pr.DescribeAdopted = true
 		case connect.CodeOf(err) == connect.CodeUnimplemented:
@@ -434,9 +479,9 @@ func CheckProvider(ctx context.Context, probe ConformanceProbe, fixProbe FixConf
 		}
 	}
 	if pr.FixContractRequired {
-		if fixProbe == nil {
+		if providerFixProbe == nil {
 			pr.Violations = append(pr.Violations, "implemented auto-fixes were not contract-probed")
-		} else if err := probeFixContract(ctx, fixProbe, provider, target, implementedFixRuleIDs(*spec), timeout); err != nil {
+		} else if err := probeFixContract(ctx, providerFixProbe, provider, target, implementedFixRuleIDs(*descriptor.MaturitySpec), timeout); err != nil {
 			pr.Violations = append(pr.Violations, fmt.Sprintf("fix contract invalid: %v", err))
 		} else {
 			pr.FixContractValid = true
@@ -603,7 +648,7 @@ func candidatePathWithin(root, candidatePath string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-func loadProviderDescriptorSpec(pr *ProviderConformance, repoRoot, provider, phase string) *assessment.Spec {
+func loadProviderDescriptor(pr *ProviderConformance, repoRoot, provider, phase string) *providerdescriptor.Descriptor {
 	dir := filepath.Join(repoRoot, "scenarios", provider, ".vrooli")
 	paths, err := filepath.Glob(filepath.Join(dir, "test-genie*.json"))
 	if err != nil {
@@ -641,7 +686,7 @@ func loadProviderDescriptorSpec(pr *ProviderConformance, repoRoot, provider, pha
 	if len(load.Diagnostics) > 0 || len(load.Descriptors) != 1 {
 		return nil
 	}
-	return load.Descriptors[0].MaturitySpec
+	return &load.Descriptors[0]
 }
 
 // adoptionScore is the fraction of the five adoption dimensions satisfied.

@@ -1,28 +1,214 @@
 {
-  "schemaVersion": 5,
-  "kind": "component",
-  "args": {
-    "fields": []
-  },
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
   "environment": {
     "fixtures": []
   },
+  "kind": "component",
+  "schemaVersion": 5,
   "stories": [
     {
-      "id": "default",
-      "name": "Default",
       "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Failing",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A child that throws is replaced by an error state with a retry action.",
       "expect": [
         {
-          "kind": "visible",
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "This area needs a reset"
+        },
+        {
+          "kind": "role",
+          "name": "Try again",
+          "role": "button"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-error-boundary]",
+          "value": "request-error"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Caught render error",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Healthy content"
+      },
+      "description": "Without an error the boundary renders its children untouched.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Healthy content"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-error-boundary]",
+          "value": "0"
+        }
+      ],
+      "id": "healthy",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No error",
+      "reason": "With no error the boundary renders only the children it is given, so it paints nothing of its own.",
+      "rendersNothing": true,
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "contextLabel": "Run history",
+        "showDiagnostics": true,
+        "title": "Run history could not be shown"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Failing",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A context label and technical details help support triage.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Run history"
+        },
+        {
+          "kind": "text",
+          "value": "Show technical details"
+        },
+        {
+          "attribute": "data-context",
+          "kind": "attribute",
+          "selector": "[data-rcl-error-boundary]",
+          "value": "Run history"
+        }
+      ],
+      "id": "contextual",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Context and diagnostics",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "fallback": "Run history is unavailable right now."
+      },
+      "composition": {
+        "specimen": {
+          "export": "Failing",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A caller-supplied fallback replaces the built-in error state.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Run history is unavailable right now."
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-error-boundary]",
+          "value": "0"
+        }
+      ],
+      "id": "custom-fallback",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Custom fallback",
+      "reason": "A caller-supplied fallback is the caller's own content; the boundary adds no box around it.",
+      "rendersNothing": true,
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "message": ""
+      },
+      "composition": {
+        "specimen": {
+          "export": "Failing",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A blank message falls back to the default recovery guidance.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "The surrounding interface is still available."
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Blank message",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "contextLabel": "Run history for the regional operations review board record-0123456789abcdef",
+        "message": "The surrounding interface is still available, and nothing you entered has been lost. Try again to restore this area, or open record-0123456789abcdef",
+        "showDiagnostics": true,
+        "title": "The run history for the regional operations review board could not be shown record-0123456789abcdef"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Failing",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Long text wraps inside the error state instead of spilling out.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
           "selector": "[data-rcl-error-boundary]"
         }
       ],
-      "role": "anatomy"
-    },
-    {"id":"empty","name":"No error details","args":{"message":""},"expect":[{"kind":"visible","selector":"[data-rcl-error-boundary]"}],"role":"boundary","mode":"pinned"},
-    {"id":"loading","name":"Recovering from error","args":{"state":"loading"},"expect":[{"kind":"visible","selector":"[data-rcl-error-boundary]"}],"role":"boundary","mode":"pinned"},
-    {"id":"error","name":"Captured error","args":{"state":"error"},"expect":[{"kind":"visible","selector":"[data-rcl-error-boundary]"}],"role":"boundary","mode":"pinned"},
-    {"id":"overflow","name":"Long error details","args":{"message":"This deliberately long diagnostic explains the failed operation and the recovery path without clipping the boundary surface."},"expect":[{"kind":"visible","selector":"[data-rcl-error-boundary]"}],"role":"boundary","mode":"pinned"}
-  ]
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long title, message and context",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "ErrorBoundary"
 }

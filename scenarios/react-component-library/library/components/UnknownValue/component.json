@@ -13,7 +13,7 @@
   "draft": "",
   "entry": "UnknownValue.tsx",
   "kind": "control",
-  "latest": "0.1.0",
+  "latest": "0.1.1",
   "libraryId": "react-component-library:UnknownValue",
   "slot": "ui-primitive",
   "supplemental": true,

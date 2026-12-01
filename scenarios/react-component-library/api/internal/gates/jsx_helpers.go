@@ -236,7 +236,7 @@ func catalogScopeNames(root string, assets []string) []string {
 		ids[asset] = true
 	}
 	names := make([]string, 0, len(assets))
-	for _, kind := range []string{"foundations", "hooks", "services", "primitives", "components"} {
+	for _, kind := range librarywalk.AssetKinds {
 		manifests, _ := librarywalk.Glob(filepath.Join(root, "scenarios", "react-component-library", "library", kind, "*", "component.json"))
 		for _, manifest := range manifests {
 			data, err := rootedRepoReadFile(root, manifest)

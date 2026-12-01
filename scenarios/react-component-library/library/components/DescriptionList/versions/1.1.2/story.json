@@ -1,0 +1,206 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "appearance": "surface",
+        "entries": [
+          {
+            "description": "Platform",
+            "term": "Owner"
+          },
+          {
+            "description": "12 minutes ago",
+            "term": "Last research write"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Owner"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.description-list'] [data-rcl-description-list-row]",
+          "value": "2"
+        },
+        {
+          "attribute": "data-appearance",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.description-list']",
+          "value": "surface"
+        }
+      ],
+      "id": "default",
+      "name": "Default",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "appearance": "plain",
+        "entries": [
+          {
+            "description": "Platform",
+            "term": "Owner"
+          },
+          {
+            "description": "12 minutes ago",
+            "term": "Last research write"
+          }
+        ]
+      },
+      "axis": "appearance",
+      "covers": {
+        "appearance": [
+          "plain"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-appearance",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.description-list']",
+          "value": "plain"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.description-list'] [data-rcl-description-list-row]",
+          "value": "2"
+        }
+      ],
+      "id": "appearance-plain",
+      "name": "Plain appearance",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "appearance": "surface",
+        "entries": []
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.description-list'] [data-rcl-description-list-row]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "No entries",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "appearance": "surface",
+        "entries": [
+          {
+            "description": "Platform",
+            "term": "Owner"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Platform"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.description-list'] [data-rcl-description-list-row]",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "name": "One entry",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "appearance": "surface",
+        "entries": [
+          {
+            "description": "Platform",
+            "term": "Owner"
+          },
+          {
+            "description": "12 minutes ago",
+            "term": "Last research write"
+          },
+          {
+            "description": "eu-west",
+            "term": "Region"
+          },
+          {
+            "description": "30 days",
+            "term": "Retention"
+          },
+          {
+            "description": "Maya Chen",
+            "term": "On call"
+          },
+          {
+            "description": "Rollback and restore",
+            "term": "Runbook"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Runbook"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.description-list'] [data-rcl-description-list-row]",
+          "value": "6"
+        }
+      ],
+      "id": "many",
+      "name": "Many entries",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "appearance": "surface",
+        "entries": [
+          {
+            "description": "A deliberately long metadata value that names the owning team, the escalation channel and the review cadence without any truncation",
+            "term": "A deliberately long metadata value that names the owning team, the escalation channel and the review cadence without any truncation"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "deliberately long metadata value"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='data-display.description-list']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long values wrap",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "DescriptionList"
+}

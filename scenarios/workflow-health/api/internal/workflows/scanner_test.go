@@ -45,6 +45,14 @@ func TestScanScenarioCatalogsCasesFlowsActionsSeedsAndRegistryFacts(t *testing.T
 			FromPath:    "bas/cases/01-foundation/create-project.json",
 			ToPath:      "actions/open-demo-project.json",
 			ToAssetID:   "sample-scenario:bas/actions/open-demo-project.json",
+			Kind:        "fixture",
+			Source:      "registry.fixtures",
+		},
+		{
+			FromAssetID: "sample-scenario:bas/cases/01-foundation/create-project.json",
+			FromPath:    "bas/cases/01-foundation/create-project.json",
+			ToPath:      "actions/open-demo-project.json",
+			ToAssetID:   "sample-scenario:bas/actions/open-demo-project.json",
 			Kind:        "subflow",
 			Source:      "setup.action.subflow.workflow_path",
 		},
@@ -90,7 +98,7 @@ func TestScanScenarioCatalogsCasesFlowsActionsSeedsAndRegistryFacts(t *testing.T
 	registryOnly := findAsset(t, catalog.Assets, "bas/cases/stale/missing.json")
 	require.Equal(t, AssetRoleRegistryOnly, registryOnly.Role)
 
-	require.Len(t, catalog.DependencyEdges, 2)
+	require.Len(t, catalog.DependencyEdges, 3)
 }
 
 func TestScanScenarioToleratesMissingRegistryAndInvalidWorkflowJSON(t *testing.T) {

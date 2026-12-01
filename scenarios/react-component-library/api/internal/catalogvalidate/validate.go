@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 
+	"react-component-library/internal/gatedecl"
 	"react-component-library/internal/gates"
 
 	"github.com/santhosh-tekuri/jsonschema/v5"
@@ -30,7 +31,9 @@ type Validator struct {
 	RepoRoot string
 	once     sync.Once
 	schema   *jsonschema.Schema
-	err      error
+	// gateSchema checks the gate declarations compiled into the binary.
+	gateSchema *jsonschema.Schema
+	err        error
 }
 
 func New(repoRoot string) *Validator { return &Validator{RepoRoot: repoRoot} }
@@ -60,7 +63,8 @@ func (v *Validator) Validate() ([]Finding, error) {
 		}
 	}
 	findings = append(findings, crossRegistryFindings(v.RepoRoot, catalogDir)...)
-	findings = append(findings, blockingRunnerFindings(v.RepoRoot, catalogDir)...)
+	findings = append(findings, v.gateDeclarationFindings()...)
+	findings = append(findings, blockingRunnerFindings()...)
 	findings = append(findings, implementationIdentityFindings(v.RepoRoot)...)
 	findings = append(findings, vacuousAllowlistFindings(v.RepoRoot)...)
 	findings = append(findings, tautologicalAllowlistFindings(v.RepoRoot)...)
@@ -81,32 +85,60 @@ func (v *Validator) Validate() ([]Finding, error) {
 // boundary where declarations are loaded. A declaration-only gate may remain
 // advisory, but it cannot claim to block a release when the executable gate
 // registry has no in-process runner for it.
-func blockingRunnerFindings(repoRoot, catalogDir string) []Finding {
-	data, err := os.ReadFile(filepath.Join(catalogDir, "config.json"))
+func blockingRunnerFindings() []Finding {
+	declarations, err := gatedecl.All()
 	if err != nil {
-		return nil
-	}
-	var config struct {
-		Gates []struct {
-			ID       string `json:"id"`
-			Blocking bool   `json:"blocking"`
-		} `json:"gates"`
-	}
-	if json.Unmarshal(data, &config) != nil {
-		return nil
+		return []Finding{{Code: "catalog.gate_declarations_unreadable", Severity: "error", Location: gatedecl.RelativePath, Message: err.Error()}}
 	}
 	var findings []Finding
-	for _, gate := range config.Gates {
+	for _, gate := range declarations {
 		definition, ok := gates.Lookup(gate.ID)
 		if gate.Blocking && (!ok || definition.Run == nil) {
 			findings = append(findings, Finding{
 				Code: "catalog.blocking_gate_without_runner", Severity: "error",
-				Location: rel(repoRoot, filepath.Join(catalogDir, "config.json")),
+				Location: gatedecl.RelativePath,
 				Message:  fmt.Sprintf("blocking gate %q has no in-process runner; add one or set blocking to false and document the advisory gate", gate.ID),
 			})
 		}
 	}
 	return findings
+}
+
+// gateDeclarationFindings checks the declarations compiled into the binary
+// against the GateDeclarations schema, and each gate registered with a runner
+// against its declaration, so neither set can drift without a finding.
+func (v *Validator) gateDeclarationFindings() []Finding {
+	findings := v.gateSchemaFindings(gatedecl.Raw())
+	declarations, err := gatedecl.All()
+	if err != nil {
+		return append(findings, Finding{Code: "catalog.gate_declarations_unreadable", Severity: "error", Location: gatedecl.RelativePath, Message: err.Error()})
+	}
+	declared := make(map[string]bool, len(declarations))
+	for _, gate := range declarations {
+		declared[gate.ID] = true
+	}
+	for _, definition := range gates.Definitions() {
+		if !declared[definition.ID] {
+			findings = append(findings, Finding{
+				Code: "catalog.gate_registered_without_declaration", Severity: "error", Location: gatedecl.RelativePath,
+				Message: fmt.Sprintf("gate %q is registered with a runner but not declared; declare its tier, appliesTo, blocking, description and runner in %s", definition.ID, gatedecl.RelativePath),
+			})
+		}
+	}
+	return findings
+}
+
+// gateSchemaFindings checks a gate declarations document against the
+// GateDeclarations schema.
+func (v *Validator) gateSchemaFindings(raw []byte) []Finding {
+	var document any
+	if err := json.Unmarshal(raw, &document); err != nil {
+		return []Finding{{Code: "catalog.document_parse_error", Severity: "error", Location: gatedecl.RelativePath, Message: err.Error()}}
+	}
+	if err := v.gateSchema.Validate(document); err != nil {
+		return schemaFindings(gatedecl.RelativePath, err)
+	}
+	return nil
 }
 
 // implementationIdentityFindings closes the join between authored library
@@ -161,6 +193,11 @@ func (v *Validator) compile() error {
 		v.schema, v.err = compiler.Compile("catalog-asset.schema.json")
 		if v.err != nil {
 			v.err = fmt.Errorf("compile catalog schema: %w", v.err)
+			return
+		}
+		v.gateSchema, v.err = compiler.Compile("catalog-asset.schema.json#/$defs/GateDeclarations")
+		if v.err != nil {
+			v.err = fmt.Errorf("compile gate declaration schema: %w", v.err)
 		}
 	})
 	return v.err

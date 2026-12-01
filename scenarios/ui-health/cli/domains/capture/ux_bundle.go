@@ -10,12 +10,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
+	"net/url"
 	"path/filepath"
 	"strings"
 
 	"connectrpc.com/connect"
-	"github.com/vrooli/repo-contract-go"
 	visualv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ui-health/v1/visualhealth"
 	visualconnect "github.com/vrooli/vrooli/packages/proto/gen/go/ui-health/v1/visualhealth/visualhealth_v1connect"
 )
@@ -47,8 +46,7 @@ type uxManifest struct {
 	Artifacts []uxArtifact `json:"artifacts"`
 }
 type uxResponse struct {
-	BundleDir string     `json:"bundle_dir"`
-	Manifest  uxManifest `json:"manifest"`
+	Manifest uxManifest `json:"manifest"`
 }
 
 // captureUXBundle calls the canonical one-session BAS entry and only reads files
@@ -93,26 +91,34 @@ func (h *handlers) captureUXBundle(ctx context.Context, basURL, scenario, route,
 	if result.Manifest.Privacy.RedactionStatus != "complete" {
 		return result, nil, fmt.Errorf("BAS UX bundle redaction is %q; refusing to analyze it", result.Manifest.Privacy.RedactionStatus)
 	}
-	root, err := captureRoot()
-	if err != nil {
-		return result, nil, err
-	}
-	dir, err := confinedBundleDir(root, result.BundleDir)
-	if err != nil {
-		return result, nil, err
-	}
 	files := map[string][]byte{}
 	for _, a := range result.Manifest.Artifacts {
-		p, err := confinedArtifact(dir, a.Path)
+		artifactURL, err := captureArtifactURL(basURL, result.Manifest.ID, a.Path)
 		if err != nil {
 			return result, nil, err
 		}
-		b, err := os.ReadFile(p)
+		if a.Size < 0 || a.Size > 32*1024*1024 {
+			return result, nil, fmt.Errorf("UX artifact %s exceeds the 32 MiB owner bound", a.Path)
+		}
+		artifactReq, err := http.NewRequestWithContext(ctx, http.MethodGet, artifactURL, nil)
 		if err != nil {
-			return result, nil, fmt.Errorf("read UX artifact %s: %w", a.Path, err)
+			return result, nil, err
+		}
+		artifactResp, err := h.http.Do(artifactReq)
+		if err != nil {
+			return result, nil, fmt.Errorf("fetch BAS UX artifact %s: %w", a.Path, err)
+		}
+		if artifactResp.StatusCode != http.StatusOK {
+			artifactResp.Body.Close()
+			return result, nil, fmt.Errorf("fetch BAS UX artifact %s returned HTTP %d", a.Path, artifactResp.StatusCode)
+		}
+		b, err := io.ReadAll(io.LimitReader(artifactResp.Body, 32*1024*1024+1))
+		artifactResp.Body.Close()
+		if err != nil {
+			return result, nil, fmt.Errorf("read BAS UX artifact %s: %w", a.Path, err)
 		}
 		sum := sha256.Sum256(b)
-		if int64(len(b)) != a.Size || !strings.EqualFold(hex.EncodeToString(sum[:]), a.SHA256) {
+		if int64(len(b)) != a.Size || len(b) > 32*1024*1024 || !strings.EqualFold(hex.EncodeToString(sum[:]), a.SHA256) {
 			return result, nil, fmt.Errorf("UX artifact %s failed manifest integrity check", a.Path)
 		}
 		files[filepath.ToSlash(a.Path)] = b
@@ -120,94 +126,30 @@ func (h *handlers) captureUXBundle(ctx context.Context, basURL, scenario, route,
 	return result, files, nil
 }
 
-func captureRoot() (string, error) {
-	root := strings.TrimSpace(os.Getenv("BAS_CAPTURES_ROOT"))
-	if root == "" {
-		repo, err := repocontract.ResolveRepoRoot()
-		if err != nil {
-			return "", err
+func captureArtifactURL(baseURL, bundleID, artifactPath string) (string, error) {
+	if len(bundleID) != 36 || strings.ToLower(bundleID) != bundleID {
+		return "", errors.New("BAS UX bundle id is not a canonical UUID")
+	}
+	for i, char := range bundleID {
+		if i == 8 || i == 13 || i == 18 || i == 23 {
+			if char != '-' {
+				return "", errors.New("BAS UX bundle id is not a canonical UUID")
+			}
+		} else if !(char >= '0' && char <= '9' || char >= 'a' && char <= 'f') {
+			return "", errors.New("BAS UX bundle id is not a canonical UUID")
 		}
-		root = filepath.Join(repo, "scenarios", "browser-automation-studio", "data", "captures", "ux")
-	} else {
-		root = filepath.Join(root, "ux")
 	}
-	return filepath.Abs(filepath.Clean(root))
-}
-
-func confinedBundleDir(root, bundle string) (string, error) {
-	if !filepath.IsAbs(bundle) {
-		return "", errors.New("BAS bundle_dir must be absolute")
-	}
-	clean := filepath.Clean(bundle)
-	rel, err := filepath.Rel(root, clean)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return "", errors.New("BAS bundle_dir escapes capture root")
-	}
-	if err := rejectSymlinkPath(root, clean); err != nil {
-		return "", err
-	}
-	st, err := os.Stat(clean)
-	if err != nil || !st.IsDir() {
-		return "", errors.New("BAS bundle_dir is not a directory")
-	}
-	return clean, nil
-}
-
-func confinedArtifact(dir, relative string) (string, error) {
-	if relative == "" || filepath.IsAbs(relative) || strings.Contains(relative, `\`) {
+	if artifactPath == "" || strings.ContainsAny(artifactPath, "\\\x00") || strings.HasPrefix(artifactPath, "/") {
 		return "", errors.New("unsafe UX artifact path")
 	}
-	clean := filepath.Clean(filepath.FromSlash(relative))
-	if clean == "." || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
-		return "", errors.New("UX artifact path escapes bundle")
-	}
-	p := filepath.Join(dir, clean)
-	rel, err := filepath.Rel(dir, p)
-	if err != nil || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || rel == ".." {
-		return "", errors.New("UX artifact path escapes bundle")
-	}
-	if err := rejectSymlinkPath(dir, p); err != nil {
-		return "", err
-	}
-	return p, nil
-}
-
-func rejectSymlinkPath(root, target string) error {
-	root = filepath.Clean(root)
-	volume := filepath.VolumeName(root)
-	current := volume + string(filepath.Separator)
-	for _, part := range strings.Split(strings.TrimPrefix(root, current), string(filepath.Separator)) {
-		if part == "" || part == "." {
-			continue
+	parts := strings.Split(artifactPath, "/")
+	for i, part := range parts {
+		if part == "" || part == "." || part == ".." {
+			return "", errors.New("unsafe UX artifact path")
 		}
-		current = filepath.Join(current, part)
-		st, err := os.Lstat(current)
-		if err != nil {
-			return err
-		}
-		if st.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("symlink in UX capture root %s", current)
-		}
+		parts[i] = url.PathEscape(part)
 	}
-	rel, err := filepath.Rel(root, target)
-	if err != nil {
-		return err
-	}
-	current = root
-	for _, part := range strings.Split(rel, string(filepath.Separator)) {
-		if part == "." || part == "" {
-			continue
-		}
-		current = filepath.Join(current, part)
-		st, e := os.Lstat(current)
-		if e != nil {
-			return e
-		}
-		if st.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("symlink in UX bundle path %s", current)
-		}
-	}
-	return nil
+	return strings.TrimRight(baseURL, "/") + "/api/v1/ux-capture/bundles/" + url.PathEscape(bundleID) + "/artifacts/" + strings.Join(parts, "/"), nil
 }
 
 func dimensionsForBundle(viewport string) (int, int) {

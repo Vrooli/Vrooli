@@ -16,6 +16,7 @@ import (
 	"github.com/vrooli/api-core/storage"
 	"react-component-library/internal/capabilities"
 	"react-component-library/internal/catalogbuild"
+	"react-component-library/internal/catalogconfig"
 	"react-component-library/internal/catalogcoverage"
 	"react-component-library/internal/catalogexperience"
 	"react-component-library/internal/components"
@@ -52,9 +53,12 @@ type handler struct {
 	checkGate       func(context.Context, string, string) (*connect.Response[catalogv1.RunGateResponse], error)
 	checkAsset      func(context.Context, string) (components.Component, error)
 	checkTest       func(context.Context, componenttests.Request) (componenttests.Report, bool, error)
-	appearanceMu    sync.Mutex
-	evidenceMu      sync.Mutex
-	logger          interface{ Warn(string, ...any) }
+	// checkVersion is the draft-publish preflight (`components check`); tests
+	// replace it, production asks the component authoring service.
+	checkVersion func(context.Context, string, string) (components.CheckComponentVersionResult, error)
+	appearanceMu sync.Mutex
+	evidenceMu   sync.Mutex
+	logger       interface{ Warn(string, ...any) }
 }
 
 type (
@@ -105,8 +109,8 @@ func ModuleWithCaptureAndLogger(repoRoot string, db sqlExecutor, assets componen
 		evidence:      evidence,
 		quarantined:   map[string]bool{},
 		captureRunner: &componenttests.Runner{Assets: assets, Stories: assets, Executor: executor},
-		testService: componenttests.NewService(componenttests.Runner{Assets: assets, Stories: assets, Executor: executor, Revision: func(ctx context.Context, assetID, version string) (string, error) {
-			return catalogcoverage.CurrentRevisionForVersion(repoRoot, resolveRevisionLibraryID(ctx, assets, repoRoot, assetID), version)
+		testService: componenttests.NewService(componenttests.Runner{Assets: assets, Stories: assets, Executor: executor, Revision: func(_ context.Context, libraryID, version string) (string, error) {
+			return catalogcoverage.CurrentRevisionForVersion(repoRoot, libraryID, version)
 		}}, componenttests.NewSQLiteRepository(db)),
 		assets:     assets,
 		reports:    reportCache{diskPath: coverageCachePath()},
@@ -176,12 +180,15 @@ func (h *handler) CheckAsset(ctx context.Context, req *connect.Request[catalogv1
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("unknown asset check profile %q", profile))
 	}
 	ctx = context.WithValue(ctx, assetCheckProfileContextKey{}, profile)
-	if profile == assetCheckProfileEdit && (h.assets != nil || h.checkAsset != nil) {
-		if component, resolveErr := h.resolveCheckAsset(ctx, assetID); resolveErr == nil {
-			version := textutil.FirstNonBlank(req.Msg.GetVersion(), component.LatestVersion)
-			if version != "" {
-				ctx = context.WithValue(ctx, assetCheckVersionContextKey{}, version)
-			}
+	// A requested version pins the gates to that version in either profile, so a
+	// draft under migration is judged on its own files and not on the immutable
+	// release beside it. The edit profile also pins an unspecified version to the
+	// latest release; the publish profile leaves an unspecified version unpinned.
+	if version := strings.TrimSpace(req.Msg.GetVersion()); version != "" {
+		ctx = context.WithValue(ctx, assetCheckVersionContextKey{}, version)
+	} else if profile == assetCheckProfileEdit && (h.assets != nil || h.checkAsset != nil) {
+		if component, resolveErr := h.resolveCheckAsset(ctx, assetID); resolveErr == nil && component.LatestVersion != "" {
+			ctx = context.WithValue(ctx, assetCheckVersionContextKey{}, component.LatestVersion)
 		}
 	}
 	cacheKey := ""
@@ -193,7 +200,10 @@ func (h *handler) CheckAsset(ctx context.Context, req *connect.Request[catalogv1
 				h.checkMu.RLock()
 				cached := h.checkCache[cacheKey]
 				h.checkMu.RUnlock()
-				if cached != nil && cached.GetVerdict() != "STALE_TESTS" {
+				// The preflight reads files outside the version's revision (the
+				// experience contract, the dependency closure), so a cached
+				// PUBLISHABLE is trusted only while the preflight still accepts.
+				if cached != nil && cached.GetVerdict() != "STALE_TESTS" && h.cachedCheckStillHolds(ctx, cached, component, version) {
 					return connect.NewResponse(proto.Clone(cached).(*catalogv1.CheckAssetResponse)), nil
 				}
 			}
@@ -211,7 +221,17 @@ func (h *handler) CheckAsset(ctx context.Context, req *connect.Request[catalogv1
 	buildStart := time.Now()
 	// Read checks only verify generated output. Repair belongs to the separately
 	// governed asset record-check command.
-	if _, checkErr := h.buildCheckCatalog(catalogbuild.Options{Check: true}); checkErr != nil {
+	// The generator stage judges only what this asset owns (its manifest,
+	// story contracts, locks and package exports): another asset's stale
+	// projection is that asset's finding, and it must not block this one. An
+	// asset that cannot be resolved falls back to the whole-library check.
+	generatorOptions := catalogbuild.Options{Check: true}
+	if h.assets != nil || h.checkAsset != nil {
+		if component, resolveErr := h.resolveCheckAsset(ctx, assetID); resolveErr == nil && component.Slug != "" {
+			generatorOptions.Assets = []string{component.Slug}
+		}
+	}
+	if _, checkErr := h.buildCheckCatalog(generatorOptions); checkErr != nil {
 		addStage("generator", "stale", checkErr.Error(), buildStart)
 		return connect.NewResponse(&catalogv1.CheckAssetResponse{AssetId: assetID, Verdict: "STALE_CATALOG", Stages: stages}), nil
 	}
@@ -278,6 +298,36 @@ func (h *handler) CheckAsset(ctx context.Context, req *connect.Request[catalogv1
 		return connect.NewResponse(response), nil
 	}
 	requestedVersion := textutil.FirstNonBlank(req.Msg.GetVersion(), component.LatestVersion)
+	// PUBLISHABLE means draft-publish will accept the version. The publish
+	// preflight is the code that decides that, so it runs here as itself, not as
+	// a copy of its rules, and its refusals block the verdict. It is the last
+	// stage, run by every path that can end PUBLISHABLE. A released version is
+	// not something draft-publish is asked about (its stories, retirement and
+	// contract rules judge a draft against its predecessor), so it has no
+	// preflight and keeps the verdict its gates and tests give it.
+	preflightStage := func() (ok bool) {
+		start := time.Now()
+		if !publishPreflightApplies(component, requestedVersion) {
+			addStage("preflight", "n/a", "a released version is not published again, so draft-publish has no preflight for it", start)
+			return true
+		}
+		preflight, err := h.runPublishPreflight(ctx, component.ID, requestedVersion)
+		if err != nil {
+			addStage("preflight", "fault", err.Error(), start)
+			response.Verdict = "FAULT"
+			return false
+		}
+		refused := publishPreflightFindings(component, requestedVersion, preflight)
+		findings = append(findings, refused...)
+		response.Findings = append(response.Findings, refused...)
+		blocking += len(refused)
+		status := "passed"
+		if len(refused) > 0 {
+			status = "blocked"
+		}
+		addStage("preflight", status, fmt.Sprintf("%d of %d publish check(s) refused", len(refused), len(preflight.Checks)), start)
+		return true
+	}
 	if component.AssetKind == components.AssetKindHook {
 		addStage("tests", "n/a", "hooks have no browser-backed component-test stage", started)
 		packageStart := time.Now()
@@ -293,6 +343,9 @@ func (h *handler) CheckAsset(ctx context.Context, req *connect.Request[catalogv1
 			if strings.EqualFold(finding.GetSeverity(), "error") || finding.GetSeverity() == "" {
 				blocking++
 			}
+		}
+		if !preflightStage() {
+			return connect.NewResponse(response), nil
 		}
 		if blocking > 0 {
 			response.Verdict = "BLOCKED"
@@ -380,6 +433,9 @@ func (h *handler) CheckAsset(ctx context.Context, req *connect.Request[catalogv1
 	}
 	response.Findings = findings
 	addStage("package", packageStageStatus(packageResp.Msg.Findings), fmt.Sprintf("%d package finding(s)", len(packageResp.Msg.Findings)), packageStart)
+	if !preflightStage() {
+		return connect.NewResponse(response), nil
+	}
 	if blocking > 0 {
 		response.Verdict = "BLOCKED"
 	} else {
@@ -391,6 +447,61 @@ func (h *handler) CheckAsset(ctx context.Context, req *connect.Request[catalogv1
 		h.checkMu.Unlock()
 	}
 	return connect.NewResponse(response), nil
+}
+
+// runPublishPreflight runs the checks draft-publish runs before it accepts a
+// version (`components check`). A handler that cannot run them fails closed: a
+// verdict that promises publishability cannot be given without them.
+func (h *handler) runPublishPreflight(ctx context.Context, componentID, version string) (components.CheckComponentVersionResult, error) {
+	if h.checkVersion != nil {
+		return h.checkVersion(ctx, componentID, version)
+	}
+	if authoring, ok := h.assets.(components.AuthoringService); ok {
+		return authoring.CheckComponentVersion(ctx, componentID, version)
+	}
+	return components.CheckComponentVersionResult{}, errors.New("the component authoring service that runs the publish preflight is not configured")
+}
+
+// publishPreflightApplies reports whether the version is one draft-publish can be
+// asked to accept: the asset's open draft.
+func publishPreflightApplies(component components.Component, version string) bool {
+	return version != "" && version == component.DraftVersion && strings.Contains(version, "-")
+}
+
+// cachedCheckStillHolds reports whether a cached response can be served. A cached
+// PUBLISHABLE for a draft is trusted only while the preflight still accepts it:
+// the preflight reads files outside the version's revision (the experience
+// contract, the dependency closure). Any doubt, a failed run included, is a
+// refusal.
+func (h *handler) cachedCheckStillHolds(ctx context.Context, cached *catalogv1.CheckAssetResponse, component components.Component, version string) bool {
+	if cached.GetVerdict() != "PUBLISHABLE" || !publishPreflightApplies(component, version) {
+		return true
+	}
+	result, err := h.runPublishPreflight(ctx, component.ID, version)
+	return err == nil && result.Passed
+}
+
+// publishPreflightFindings turns every refused preflight check into a blocking
+// finding named for the stage that refused it.
+func publishPreflightFindings(component components.Component, version string, result components.CheckComponentVersionResult) []*catalogv1.GateFinding {
+	var findings []*catalogv1.GateFinding
+	for _, check := range result.Checks {
+		if check.Verdict == "passed" {
+			continue
+		}
+		findings = append(findings, &catalogv1.GateFinding{
+			Code:        "catalog.preflight." + check.Stage,
+			Message:     fmt.Sprintf("%s@%s: the publish preflight (components check) refuses at %s: %s", component.LibraryID, version, check.Stage, check.Message),
+			AssetId:     component.CatalogID,
+			CatalogId:   component.CatalogID,
+			LibraryId:   component.LibraryID,
+			Severity:    "error",
+			Blocking:    true,
+			Remediation: check.Remediation,
+			DocsRef:     "docs/concepts/STORY-CONTRACT.md#coverage",
+		})
+	}
+	return findings
 }
 
 func (h *handler) buildCheckCatalog(options catalogbuild.Options) (catalogbuild.Report, error) {
@@ -450,31 +561,6 @@ func resolveAsset(ctx context.Context, assets components.Service, requested stri
 		}
 	}
 	return components.Component{}, fmt.Errorf("asset %q is not indexed", requested)
-}
-
-func resolveRevisionLibraryID(ctx context.Context, assets components.Service, repoRoot, requested string) string {
-	if component, err := assets.Get(ctx, requested); err == nil && component.LibraryID != "" {
-		return component.LibraryID
-	}
-	if component, err := assets.GetByLibraryID(ctx, requested); err == nil && component.LibraryID != "" {
-		return component.LibraryID
-	}
-	if indexed, err := assets.List(ctx, components.SearchQuery{Limit: 2000}); err == nil {
-		for _, component := range indexed {
-			if component.ID == requested || component.CatalogID == requested || component.LibraryID == requested {
-				return component.LibraryID
-			}
-		}
-	}
-	implementations, err := catalogcoverage.LoadImplementations(filepath.Join(repoRoot, "scenarios", "react-component-library", "library"))
-	if err == nil {
-		for _, implementation := range implementations {
-			if implementation.CatalogID == requested && implementation.LibraryID != "" {
-				return implementation.LibraryID
-			}
-		}
-	}
-	return requested
 }
 
 func packageStageStatus(findings []*catalogv1.GateFinding) string {
@@ -541,7 +627,7 @@ func (h *handler) computeReport(ctx context.Context) (*catalogcoverage.Report, e
 	if err := h.ensureQuarantines(definitions); err != nil {
 		return nil, err
 	}
-	evidence, err := catalogcoverage.MergeExperienceEvidence(ctx, h.repoRoot, h.evidence, catalogexperience.Fetcher(h.repoRoot))
+	evidence, err := catalogcoverage.MergeExperienceEvidence(ctx, h.repoRoot, h.evidence, catalogexperience.Fetcher(h.repoRoot), h.gateEnvironment(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -713,6 +799,7 @@ func (h *handler) executeCatalogGate(ctx context.Context, gate, assetID string, 
 		}
 		return catalogcoverage.CurrentRevisionForVersion(h.repoRoot, libraryID, version)
 	}}
+	scope.StoryMeasurements = h.gateEnvironment(ctx).StoryMeasurements
 	if version, ok := ctx.Value(assetCheckVersionContextKey{}).(string); ok {
 		scope.Version = version
 	}
@@ -1050,14 +1137,11 @@ func (h *handler) GetHealthOverview(ctx context.Context, _ *connect.Request[cata
 	}
 	response := &catalogv1.GetHealthOverviewResponse{Coverage: toProto(report), KindMismatchCount: int32(len(report.KindMismatches))}
 	response.Run = readinessRun(h.repoRoot)
-	if configData, configErr := os.ReadFile(filepath.Join(h.repoRoot, "scenarios", "react-component-library", "catalog", "config.json")); configErr == nil {
-		var config readinessConfigFile
-		if json.Unmarshal(configData, &config) == nil {
-			response.Config = readinessConfigProjection(config, report)
-			h.quarantineMu.RLock()
-			response.Config.QuarantinedGates = int32(len(h.quarantined))
-			h.quarantineMu.RUnlock()
-		}
+	if floor, floorErr := catalogconfig.DeclaredMaturityFloor(filepath.Join(h.repoRoot, "scenarios", "react-component-library", "catalog", "config.json")); floorErr == nil {
+		response.Config = readinessConfigProjection(report, floor)
+		h.quarantineMu.RLock()
+		response.Config.QuarantinedGates = int32(len(h.quarantined))
+		h.quarantineMu.RUnlock()
 	}
 	for _, mismatch := range report.KindMismatches {
 		response.KindMismatches = append(response.KindMismatches, &catalogv1.KindMismatch{AssetId: mismatch.AssetID, DeclaredKind: mismatch.DeclaredKind, DerivedKind: mismatch.DerivedKind, Message: mismatch.Message})

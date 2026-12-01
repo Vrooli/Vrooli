@@ -7,6 +7,7 @@
     "1.0.1",
     "1.0.2"
   ],
+  "description": "The structural layout for two or more adjacent regions with resizable boundaries, collapse, persisted sizes, keyboard resizing, and responsive stacking.",
   "designStyles": [
     {
       "affinity": "native",
@@ -14,6 +15,7 @@
       "styleId": "vrooli-default"
     }
   ],
+  "displayName": "SplitView",
   "draft": "",
   "evictedVersions": [
     "1.0.0",
@@ -21,6 +23,7 @@
     "1.0.2",
     "1.0.3"
   ],
-  "latest": "1.0.4",
-  "libraryId": "react-component-library:SplitView"
+  "latest": "1.0.6",
+  "libraryId": "react-component-library:SplitView",
+  "tags": []
 }

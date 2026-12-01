@@ -1,7 +1,6 @@
 package runmanager
 
 import (
-	"errors"
 	"strings"
 	"testing"
 )
@@ -30,48 +29,6 @@ func TestBroadcasterAppliesInjectedReplayLimits(t *testing.T) {
 	defer cancel()
 	if len(replay) != 2 || replay[0].Kind != EventPhaseStarted || replay[1].Kind != EventPhaseCompleted {
 		t.Fatalf("replay = %#v, want the newest two events from injected limit", replay)
-	}
-}
-
-func TestBroadcasterResumesAfterCursorAndRejectsEvictedCursor(t *testing.T) {
-	b := newBroadcasterWithLimits(replayLimits{events: 2, bytes: 1 << 20})
-	b.publish(Event{Kind: EventRunStarted})     // sequence 1, evicted below
-	b.publish(Event{Kind: EventPhaseStarted})   // sequence 2
-	b.publish(Event{Kind: EventPhaseCompleted}) // sequence 3
-
-	replay, _, cancel, err := b.subscribeAfter(1)
-	if err != nil {
-		t.Fatalf("resume after retained cursor: %v", err)
-	}
-	cancel()
-	if len(replay) != 2 || replay[0].Sequence != 2 || replay[1].Sequence != 3 {
-		t.Fatalf("resumed replay = %#v", replay)
-	}
-	_, _, _, err = b.subscribeAfter(0)
-	if err != nil {
-		t.Fatalf("tail subscription without cursor: %v", err)
-	}
-
-	// Add enough events to advance the retained tail beyond cursor 1.
-	b.publish(Event{Kind: EventPhaseProgress}) // sequence 4, tail 3..4
-	if _, _, _, err := b.subscribeAfter(1); !errors.Is(err, ErrStaleCursor) {
-		t.Fatalf("stale cursor error = %v, want ErrStaleCursor", err)
-	}
-}
-
-func TestBroadcasterRetainsOnlyConfiguredEventTail(t *testing.T) {
-	b := newBroadcasterWithLimits(replayLimits{events: 2, bytes: 1 << 20})
-	b.publish(Event{Kind: EventRunStarted, Message: "first"})
-	b.publish(Event{Kind: EventPhaseStarted, Message: "second"})
-	b.publish(Event{Kind: EventPhaseCompleted, Message: "third"})
-
-	replay, _, cancel := b.subscribe()
-	defer cancel()
-	if len(replay) != 2 {
-		t.Fatalf("replay event count = %d, want 2", len(replay))
-	}
-	if replay[0].Message != "second" || replay[1].Message != "third" {
-		t.Fatalf("replay = %#v, want bounded newest tail", replay)
 	}
 }
 

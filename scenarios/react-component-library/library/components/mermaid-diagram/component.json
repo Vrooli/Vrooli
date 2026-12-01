@@ -7,12 +7,23 @@
     "0.1.1",
     "0.3.2"
   ],
+  "description": "Reusable mermaid-diagram component implementation for the React component library.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "mermaid-diagram",
   "draft": "",
   "evictedVersions": [
     "0.3.1",
     "0.1.1",
-    "0.3.2"
+    "0.3.2",
+    "0.3.4"
   ],
-  "latest": "0.3.3",
-  "libraryId": "react-component-library:mermaid-diagram"
+  "latest": "0.3.6",
+  "libraryId": "react-component-library:mermaid-diagram",
+  "tags": []
 }

@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"react-component-library/internal/gatedecl"
 	"regexp"
 	"strings"
 	"time"
@@ -226,7 +227,8 @@ func BuildCorpusReport(ctx context.Context, root string, catalog CorpusDB) (Corp
 	if totalLines > 0 {
 		share = superseded * 100 / totalLines
 	}
-	runnerless, blocking := blockingGateCounts(filepath.Join(libraryRoot, "..", "catalog", "config.json"))
+	declarations, _ := gatedecl.All()
+	runnerless, blocking := blockingGateCounts(declarations)
 	allowlist := countAllowlistEntries(filepath.Join(libraryRoot, "vacuous-allowlist.json"))
 	warmMatrixSeconds, singleAssetSeconds, timingMeasured := liveTimingMeasurements(root)
 	measurementFailed := !timingMeasured
@@ -397,22 +399,9 @@ func liveBuildFailures(root string) (int, bool) {
 	return 0, true
 }
 
-func blockingGateCounts(configPath string) (runnerless, blocking int) {
-	data, err := os.ReadFile(configPath)
-	if err != nil {
-		return 0, 0
-	}
-	var config struct {
-		Gates []struct {
-			ID       string `json:"id"`
-			Blocking bool   `json:"blocking"`
-		} `json:"gates"`
-	}
-	if json.Unmarshal(data, &config) != nil {
-		return 0, 0
-	}
+func blockingGateCounts(declarations []gatedecl.Declaration) (runnerless, blocking int) {
 	declarationOnly := map[string]bool{"unit": true, "interaction": true, "accessibility": true, "responsive": true, "visual": true}
-	for _, gate := range config.Gates {
+	for _, gate := range declarations {
 		if !gate.Blocking {
 			continue
 		}

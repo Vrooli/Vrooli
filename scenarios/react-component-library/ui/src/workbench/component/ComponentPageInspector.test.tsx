@@ -9,7 +9,9 @@ import { renderWithProviders } from "../../test-utils";
 import type { WorkbenchStory } from "../data";
 import { DEFAULT_TEMPLATE } from "../templates/library";
 import { ComponentPageInspector } from "./ComponentPageInspector";
-import type { InContextReport } from "./InContextStage";
+import { summarizeExperience } from "../experienceSummary";
+import type { ContextCheckRow } from "./contextChecks";
+import { UNCHECKED_ROLLUP } from "./fixtureEvidence";
 
 const asset = create(ComponentSchema, {
   id: "asset-1",
@@ -34,33 +36,42 @@ const story: WorkbenchStory = {
   contractId: "button@1.2.0",
 };
 
-const chosenSlot = {
-  slotId: "actions",
-  label: "Action area",
-  role: "action" as const,
-  accepts: ["button"],
-  compatible: true,
-  score: 92,
-  rolePoints: 45,
-  sizePoints: 25,
-  positionPoints: 15,
-  roleMatch: "exact" as const,
-  index: 0,
-  box: { x: 0, y: 0, w: 180, h: 48 },
-};
-const contextReport: InContextReport = {
-  rows: [],
-  decision: {
-    profile: { kind: "button", kinds: ["button"], size: { w: 140, h: 44 } },
-    authoredId: "actions",
-    auto: chosenSlot,
-    chosen: chosenSlot,
-    manual: false,
-    candidates: [chosenSlot],
+const fixtureRows: ContextCheckRow[] = [
+  {
+    id: "size",
+    label: "Size fits its frame",
+    detail: "360 × 283 px rendered.",
+    verdict: "pass",
+    scored: true,
+    group: "fit",
   },
-  device: "desktop",
-  viewport: 1280,
-};
+  {
+    id: "type",
+    label: "Type",
+    detail: "Type: Inter 18px",
+    verdict: "unmeasured",
+    scored: false,
+    group: "info",
+  },
+];
+const contextRows: ContextCheckRow[] = [
+  {
+    id: "readable",
+    label: "Readable label",
+    detail: "measured at desktop width",
+    verdict: "pass",
+    scored: true,
+    group: "fit",
+  },
+  {
+    id: "slot",
+    label: "Slot accepts this component",
+    detail: "Action area slot names button",
+    verdict: "pass",
+    scored: true,
+    group: "placement",
+  },
+];
 
 function InspectorHarness({ mode = "fixtures" }: { mode?: "fixtures" | "context" }) {
   const [tab, setTab] = useState<"checks" | "props" | "usage">("checks");
@@ -73,35 +84,11 @@ function InspectorHarness({ mode = "fixtures" }: { mode?: "fixtures" | "context"
         versionsCount={3}
         mode={mode}
         selectedStory={story}
-        fixtureRows={[
-          {
-            id: "size",
-            label: "Size fits its frame",
-            detail: "360 × 283 px measured",
-            verdict: "pass",
-            scored: true,
-            group: "fit",
-          },
-          {
-            id: "type",
-            label: "Type",
-            detail: "Type: Inter 18px · informational.",
-            verdict: "unmeasured",
-            scored: false,
-            group: "info",
-          },
-        ]}
-        contextRows={[
-          {
-            id: "readable",
-            label: "Readable label",
-            detail: "measured at desktop width",
-            verdict: "pass",
-            scored: true,
-            group: "fit",
-          },
-        ]}
-        contextReport={contextReport}
+        rows={mode === "fixtures" ? fixtureRows : contextRows}
+        rollup={UNCHECKED_ROLLUP}
+        fixtureNames={{ default: "Default" }}
+        contract={summarizeExperience(undefined)}
+        runningTests={false}
         inspectorTab={tab}
         setInspectorTab={setTab}
         overrides={overrides}
@@ -142,16 +129,24 @@ describe("ComponentPageInspector", () => {
     expect(screen.getByText("3")).toBeInTheDocument();
   });
 
-  it("shows in-context placement guidance and keeps studio access explicit", () => {
+  it("shows the placement verdict once and keeps studio access explicit", () => {
     renderWithProviders(<InspectorHarness mode="context" />);
 
     expect(screen.getByRole("heading", { name: asset.displayName })).toBeInTheDocument();
     expect(document.querySelector(".ic-check")).toHaveClass("is-pass");
     expect(document.querySelector(".ic-check")).toHaveTextContent("measured at desktop width");
+    expect(screen.getByRole("heading", { name: "Placement" })).toBeInTheDocument();
+    expect(document.querySelector(".wb-inspector-body")).toHaveTextContent(
+      "Action area slot names button",
+    );
+
     fireEvent.click(screen.getByRole("tab", { name: "Page" }));
-    expect(document.querySelector(".wb-inspector-body")).toHaveTextContent("Action area");
-    expect(document.querySelector(".wb-inspector-body")).toHaveTextContent("92%");
-    expect(document.querySelector(".wb-inspector-body")).toHaveTextContent("1280 · desktop");
+    // The Page tab keeps the template idea and studio actions; the slot, role
+    // and score live in the Placement panel and the Placement check row.
+    const body = document.querySelector(".wb-inspector-body");
+    expect(body).not.toHaveTextContent("Chosen slot");
+    expect(body).not.toHaveTextContent("Affinity");
+    expect(body).toHaveTextContent(DEFAULT_TEMPLATE.idea);
     expect(screen.getByRole("button", { name: "Take into studio" })).toBeEnabled();
     expect(screen.getByRole("link", { name: "Open design studio" })).toHaveAttribute(
       "href",

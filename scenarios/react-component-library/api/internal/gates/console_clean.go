@@ -1,7 +1,7 @@
 package gates
 
 func ValidateConsoleClean(scope Scope) (Result, error) {
-	result, err := loadStoryEvidence(scope, "console")
+	result, err := loadStoryEvidence(scope, evidenceConsole)
 	if err != nil {
 		return Result{}, err
 	}

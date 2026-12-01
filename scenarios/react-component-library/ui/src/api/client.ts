@@ -21,6 +21,13 @@ export const SLOW_API_TIMEOUT_MS = 60_000;
  * inheriting five seconds and reporting a timeout against a healthy API. */
 export const AUTHORING_TIMEOUT_MS = 180_000;
 
+/** A component test queues behind the API's one browser and then visits every
+ * story, so a run may wait far past the authoring deadline and still be healthy.
+ * Matches the API's own response window (its server WriteTimeout) and the UI
+ * server's proxy (ui/server.js), so the client never calls a queued run failed
+ * before the server would. */
+export const COMPONENT_TEST_TIMEOUT_MS = 12 * 60_000;
+
 /** All Connect requests share a bounded lifetime so a dead API becomes an
  * actionable error state instead of an infinite loading state. The bound is a
  * parameter because it is a floor on responsiveness, not a statement about how

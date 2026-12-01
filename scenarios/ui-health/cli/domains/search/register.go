@@ -16,8 +16,9 @@ const GroupName = "search"
 func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup, error) {
 	h := newHandlers(core)
 	bindings := map[string]func(cliapp.RunContext) error{
-		"SearchService.Search": h.query,
-		"SearchService.Status": h.status,
+		"SearchService.Search":                 h.query,
+		"SearchService.Status":                 h.status,
+		"UISubstrateService.SearchUISubstrate": h.substrate,
 	}
 	group, err := cliapp.LoadFromManifest(manifest, GroupName, bindings)
 	if err != nil {

@@ -1,0 +1,303 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "orientation": "vertical",
+        "rungs": [
+          {
+            "complete": true,
+            "id": "implemented",
+            "label": "Implemented"
+          },
+          {
+            "complete": false,
+            "current": true,
+            "id": "verified",
+            "label": "Verified"
+          },
+          {
+            "complete": false,
+            "id": "released",
+            "label": "Released"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Progress ladder",
+          "role": "list"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.progress-ladder'] [data-rcl-progress-rung]",
+          "value": "3"
+        },
+        {
+          "attribute": "data-orientation",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.progress-ladder']",
+          "value": "vertical"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.progress-ladder'] [data-rcl-progress-rung][aria-current='step']",
+          "value": "active"
+        }
+      ],
+      "id": "default",
+      "name": "Vertical ladder",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "orientation": "horizontal",
+        "rungs": [
+          {
+            "complete": true,
+            "id": "implemented",
+            "label": "Implemented"
+          },
+          {
+            "complete": false,
+            "current": true,
+            "id": "verified",
+            "label": "Verified"
+          },
+          {
+            "complete": false,
+            "id": "released",
+            "label": "Released"
+          }
+        ]
+      },
+      "axis": "orientation",
+      "covers": {
+        "orientation": [
+          "horizontal"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-orientation",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.progress-ladder']",
+          "value": "horizontal"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.progress-ladder'] [data-rcl-progress-rung]",
+          "value": "3"
+        }
+      ],
+      "id": "orientation-horizontal",
+      "name": "Horizontal ladder",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "orientation": "vertical",
+        "rungs": [
+          {
+            "complete": true,
+            "id": "implemented",
+            "label": "Implemented"
+          },
+          {
+            "complete": false,
+            "detail": "2 checks failed",
+            "durationMs": 4200,
+            "id": "verified",
+            "label": "Verified",
+            "state": "failed"
+          },
+          {
+            "complete": false,
+            "id": "released",
+            "label": "Released"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.progress-ladder'] [data-rcl-progress-rung][data-state='failed']",
+          "value": "failed"
+        },
+        {
+          "kind": "text",
+          "value": "2 checks failed"
+        },
+        {
+          "kind": "text",
+          "value": "4200ms"
+        }
+      ],
+      "id": "failed-rung",
+      "name": "Failed rung with detail",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "orientation": "vertical",
+        "rungs": []
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.progress-ladder'] [data-rcl-progress-rung]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "No rungs",
+      "reason": "With no rungs the ordered list has no children, no padding and no border, so there is nothing to paint or measure.",
+      "rendersNothing": true,
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "orientation": "vertical",
+        "rungs": [
+          {
+            "complete": true,
+            "id": "implemented",
+            "label": "Implemented"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.progress-ladder'] [data-rcl-progress-rung]",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "Implemented"
+        }
+      ],
+      "id": "one",
+      "name": "One rung",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "orientation": "vertical",
+        "rungs": [
+          {
+            "complete": true,
+            "current": false,
+            "id": "step-1",
+            "label": "Stage 1"
+          },
+          {
+            "complete": true,
+            "current": false,
+            "id": "step-2",
+            "label": "Stage 2"
+          },
+          {
+            "complete": true,
+            "current": false,
+            "id": "step-3",
+            "label": "Stage 3"
+          },
+          {
+            "complete": true,
+            "current": false,
+            "id": "step-4",
+            "label": "Stage 4"
+          },
+          {
+            "complete": false,
+            "current": true,
+            "id": "step-5",
+            "label": "Stage 5"
+          },
+          {
+            "complete": false,
+            "current": false,
+            "id": "step-6",
+            "label": "Stage 6"
+          },
+          {
+            "complete": false,
+            "current": false,
+            "id": "step-7",
+            "label": "Stage 7"
+          },
+          {
+            "complete": false,
+            "current": false,
+            "id": "step-8",
+            "label": "Stage 8"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.progress-ladder'] [data-rcl-progress-rung]",
+          "value": "8"
+        },
+        {
+          "kind": "text",
+          "value": "Stage 8"
+        }
+      ],
+      "id": "many",
+      "name": "Many rungs",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "orientation": "vertical",
+        "rungs": [
+          {
+            "complete": false,
+            "current": true,
+            "detail": "Verified against every connected workspace, scenario and deployment target before the release is promoted to the shared catalog",
+            "id": "long",
+            "label": "Verified against every connected workspace, scenario and deployment target before the release is promoted to the shared catalog"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Verified against every connected"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='data-display.progress-ladder']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long label wraps",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "ProgressLadder"
+}

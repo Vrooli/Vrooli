@@ -89,6 +89,15 @@ describe("layout checks", () => {
     expect(captureEvidenceVerdict(true)).toBe("pass");
   });
 
+  it("leaves not-applicable checks out of the score entirely", () => {
+    expect(summarizeChecks(["pass", "na", "na", "warn"])).toEqual({
+      total: 2,
+      passed: 1,
+      needsReview: 1,
+      unmeasured: 0,
+    });
+  });
+
   it("keeps unmeasured checks out of the passing score", () => {
     expect(summarizeChecks(["pass", "warn", "unmeasured", "fail"])).toEqual({
       total: 4,

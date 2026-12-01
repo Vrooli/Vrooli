@@ -3,7 +3,7 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 import { Badge } from "../../components/ui/Badge";
-import { Card, CardBody, CardHeader, CardTitle } from "../../components/ui/Card";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
 import { CodeBlock } from "../../components/ui/CodeBlock";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { selectors } from "../../consts/selectors";
@@ -148,7 +148,7 @@ export function SurfaceDetailPage() {
                 <span className="break-all">{surface.displayName || surface.slot || slot}</span>
               </CardTitle>
             </CardHeader>
-            <CardBody>
+            <CardContent>
               <dl
                 className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-[max-content_1fr]"
                 data-testid={selectors.inventory.detail.meta}
@@ -171,14 +171,14 @@ export function SurfaceDetailPage() {
                   </DefRow>
                 ) : null}
               </dl>
-            </CardBody>
+            </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
               <CardTitle>{t(strings.pages.inventory.detail.provenance.heading)}</CardTitle>
             </CardHeader>
-            <CardBody data-testid={selectors.inventory.detail.provenance}>
+            <CardContent data-testid={selectors.inventory.detail.provenance}>
               {provenanceList.length === 0 ? (
                 <p className="text-sm text-app-muted-foreground">
                   {t(strings.pages.inventory.detail.provenance.empty)}
@@ -213,14 +213,14 @@ export function SurfaceDetailPage() {
                   ))}
                 </ul>
               )}
-            </CardBody>
+            </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
               <CardTitle>{t(strings.pages.inventory.detail.widgets.heading)}</CardTitle>
             </CardHeader>
-            <CardBody data-testid={selectors.inventory.detail.widgets}>
+            <CardContent data-testid={selectors.inventory.detail.widgets}>
               {widgets.length === 0 ? (
                 <p className="text-sm text-app-muted-foreground">
                   {t(strings.pages.inventory.detail.widgets.empty)}
@@ -253,7 +253,7 @@ export function SurfaceDetailPage() {
                   ))}
                 </ul>
               )}
-            </CardBody>
+            </CardContent>
           </Card>
         </>
       ) : null}

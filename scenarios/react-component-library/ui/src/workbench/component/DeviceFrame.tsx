@@ -3,6 +3,7 @@ import { BatteryFull, Signal, Wifi } from "lucide-react";
 
 import { useTranslation } from "../../i18n";
 
+import { SAFE_TOP } from "./viewports";
 import "./device-frame.css";
 
 export type DeviceKind = "desktop" | "tablet" | "phone";
@@ -60,7 +61,7 @@ export function DeviceFrame({
   const { t } = useTranslation();
   const displayWidth = Math.round(width * scale);
   const displayHeight = Math.round(height * scale);
-  const safeTop = device === "phone" ? 54 : device === "tablet" ? 24 : 0;
+  const safeTop = SAFE_TOP[device];
 
   const style = {
     "--df-scale": String(scale),

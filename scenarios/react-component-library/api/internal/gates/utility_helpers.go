@@ -305,7 +305,7 @@ var (
 // Package compilation catches the former late; this gate makes the contract
 // visible to catalog evidence and calibration before a consumer build.
 func versionEntryExists(libraryRoot, name, version string) bool {
-	for _, kind := range []string{"foundations", "hooks", "services", "primitives", "components"} {
+	for _, kind := range librarywalk.AssetKinds {
 		versionsRoot := filepath.Join(libraryRoot, kind, name, "versions")
 		candidates := []string{version}
 		if major := strings.Split(version, ".")[0]; major != version || (len(version) > 0 && !strings.Contains(version, ".")) {

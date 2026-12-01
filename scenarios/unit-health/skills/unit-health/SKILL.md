@@ -62,7 +62,10 @@ What question am I answering?
 │     Bounded per workspace (timeout, no-output watchdog, worker caps). A
 │     TEST_EXECUTION_FAILURE, TEST_TIMEOUT_HANG, or TEST_DEPENDENCY_MISSING is the
 │     classified result of the run; read each command result's stdout/stderr excerpts
-│     before touching tests. In Test Genie, use the unfiltered `findings.report`
+│     before touching tests. For TEST_DEPENDENCY_MISSING, inspect
+│     `scenario-dependency-analyzer health <name> --json` before changing test
+│     dependencies; if that service is unavailable, keep the dependency state unknown.
+│     In Test Genie, use the unfiltered `findings.report`
 │     artifact for the typed Unit Health response; `runs findings` is only a summary.
 │     Inside a Test Genie run the unit phase makes this read for you; do not run both.
 ├─ "Is one workspace the problem?"

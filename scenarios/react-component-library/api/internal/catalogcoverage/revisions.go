@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"react-component-library/internal/components"
 )
 
 func fileExists(path string) bool {
@@ -338,8 +340,14 @@ func (r *VersionRevisionResolver) resolve(libraryID, version string, visiting ma
 				if observed == "" {
 					observed = dependency.Version
 				}
+				// A released version is frozen on what its lock observed; a
+				// draft means the release that is active now. The revision
+				// follows the same rule the preview bundles by, so a dependency
+				// publish moves a dependent draft's revision and nothing else's.
 				if dependency.Major > 0 {
-					observed = resolveMajorVersion(r.root, dependency.LibraryID, dependency.Major, observed)
+					if imported, found := r.manifests[dependency.LibraryID]; found {
+						observed = components.ResolveImportedRelease(version, filepath.Dir(imported.path), dependency.Major, observed)
+					}
 				}
 				child, childErr := r.resolve(dependency.LibraryID, observed, visiting)
 				if childErr != nil {
@@ -355,22 +363,6 @@ func (r *VersionRevisionResolver) resolve(libraryID, version string, visiting ma
 	revision := hex.EncodeToString(h.Sum(nil))
 	r.cache[key] = revision
 	return revision, nil
-}
-
-func resolveMajorVersion(root, libraryID string, major int, fallback string) string {
-	name := strings.TrimPrefix(libraryID, "react-component-library:")
-	paths, _ := filepath.Glob(filepath.Join(root, "library", "*", name, "versions", fmt.Sprintf("%d.*", major)))
-	versions := make([]string, 0, len(paths))
-	for _, path := range paths {
-		if info, err := os.Stat(path); err == nil && info.IsDir() {
-			versions = append(versions, filepath.Base(path))
-		}
-	}
-	sort.Strings(versions)
-	if len(versions) == 0 {
-		return fallback
-	}
-	return versions[len(versions)-1]
 }
 
 // resolveScenarioRoot accepts the repository root used by API handlers, the
@@ -393,9 +385,14 @@ func resolveScenarioRoot(root string) string {
 	return clean
 }
 
+// versionSourcePaths are the files of one version that decide what it renders
+// and what its stories assert: its modules, the stylesheets its modules import
+// (the preview bundler inlines every .css into the page), its dependency lock
+// and its story contract. Leaving a stylesheet out would keep every stored
+// verdict "current" through a CSS-only edit.
 func versionSourcePaths(versionDir string) []string {
 	var paths []string
-	for _, extension := range []string{"*.tsx", "*.ts"} {
+	for _, extension := range []string{"*.tsx", "*.ts", "*.css"} {
 		matches, _ := filepath.Glob(filepath.Join(versionDir, extension))
 		paths = append(paths, matches...)
 	}

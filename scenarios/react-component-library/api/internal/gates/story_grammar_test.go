@@ -1,31 +1,10 @@
 package gates
 
 import (
-	"encoding/json"
 	"testing"
 
 	"react-component-library/internal/components"
 )
-
-func TestStoryGrammarBoundaryRedundancyRequiresAxisOnlyArguments(t *testing.T) {
-	contract := &components.StoryContract{Args: components.StoryArgsSchema{Fields: []components.StoryField{
-		{Path: "tone", Kind: components.StoryFieldEnum},
-		{Path: "children", Kind: components.StoryFieldStructured},
-	}}}
-
-	axisOnly := map[string]json.RawMessage{"tone": json.RawMessage(`"warning"`)}
-	if !storyGrammarBoundaryArgsAreAxisOnly(contract, axisOnly) {
-		t.Fatal("an enum-only boundary should be classified as axis-only")
-	}
-
-	meaningfulBoundary := map[string]json.RawMessage{
-		"tone":     json.RawMessage(`"warning"`),
-		"children": json.RawMessage(`"Long content"`),
-	}
-	if storyGrammarBoundaryArgsAreAxisOnly(contract, meaningfulBoundary) {
-		t.Fatal("a boundary with a non-enum condition must not be classified as axis-only")
-	}
-}
 
 func TestStoryGrammarAllowsDocumentedInvisibleStoryWithoutExpectation(t *testing.T) {
 	contract := &components.StoryContract{Stories: []components.StoryDefinition{
@@ -43,5 +22,20 @@ func TestStoryGrammarPreservesBoundaryWithExplicitStateMetadata(t *testing.T) {
 	story := components.StoryDefinition{Role: "boundary", States: []string{"error"}}
 	if !storyGrammarBoundaryHasExplicitState(story) {
 		t.Fatal("boundary state metadata should preserve a meaningful boundary frame")
+	}
+}
+
+func TestStoryGrammarReportsMoreThanOneAnatomy(t *testing.T) {
+	root := t.TempDir()
+	writeStoryGateAsset(t, root)
+	writeStoryVersion(t, root, "Card", "1.0.0", `"latest":"1.0.0"`, map[string]string{"story.json": storyContractJSON("", `
+		{"id":"one","name":"One","role":"anatomy","args":{},"expect":[{"kind":"role","role":"button"}]},
+		{"id":"two","name":"Two","role":"anatomy","args":{},"expect":[{"kind":"role","role":"button"}]}`)})
+	result, err := ValidateStoryGrammar(Scope{Root: root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Findings) != 1 || result.Findings[0].Code != "catalog.story_anatomy_duplicate" {
+		t.Fatalf("findings = %+v, want one story_anatomy_duplicate", result.Findings)
 	}
 }

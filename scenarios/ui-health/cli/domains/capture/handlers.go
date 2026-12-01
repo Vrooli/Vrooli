@@ -92,7 +92,6 @@ type captureArtifact struct {
 	BundleSchema             string         `json:"bundleSchema,omitempty"`
 	BundleID                 string         `json:"bundleId,omitempty"`
 	Lenses                   map[string]any `json:"lenses,omitempty"`
-	BundleDir                string         `json:"bundleDir,omitempty"`
 }
 
 type finding struct {
@@ -380,7 +379,7 @@ func (h *handlers) captureOne(ctx context.Context, basURL, scenario, baseURL str
 	for name, value := range bundle.Manifest.Lenses {
 		lens[name] = map[string]string{"status": value.Status, "reason": value.Reason}
 	}
-	artifact := captureArtifact{Viewport: viewport, Theme: theme, ExecutionID: bundle.Manifest.ID, BundleSchema: bundle.Manifest.SchemaVersion, BundleID: bundle.Manifest.ID, BundleDir: bundle.BundleDir, Lenses: lens}
+	artifact := captureArtifact{Viewport: viewport, Theme: theme, ExecutionID: bundle.Manifest.ID, BundleSchema: bundle.Manifest.SchemaVersion, BundleID: bundle.Manifest.ID, Lenses: lens}
 	if strictTokens {
 		var diagnostic struct {
 			Schema                string `json:"schema"`

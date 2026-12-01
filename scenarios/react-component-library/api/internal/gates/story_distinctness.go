@@ -1,37 +1,50 @@
 package gates
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 
-	"react-component-library/internal/librarywalk"
-
 	"react-component-library/internal/components"
+	"react-component-library/internal/librarywalk"
 )
 
+// ValidateStoryDistinctness reports stories that render the same thing as a
+// sibling. Identity is the render (composition, args, environment, the
+// interactions that change the render, API state, route, geometry), so a
+// duplicate cannot evade the gate by asserting something different or by
+// renaming a specimen export. It checks
+// the versions that can still change: the latest release and the open draft.
 func ValidateStoryDistinctness(scope Scope) (Result, error) {
 	root := scope.Root
 	paths, err := librarywalk.Glob(filepath.Join(root, "scenarios", "react-component-library", "library", "*", "*", "versions", "*", "story.json"))
 	if err != nil {
 		return Result{}, err
 	}
+	type measured struct {
+		path     string
+		assetID  string
+		contract *components.StoryContract
+	}
+	debt, err := scope.storyDebt()
+	if err != nil {
+		return Result{}, err
+	}
+	var versions []measured
+	var targets []storyVersion
+	inspected := map[string]bool{}
 	result := Result{}
+	stage := findingStager{result: &result, debt: debt}
 	for _, path := range paths {
-		if isRetiredLibraryPath(path) {
+		if isRetiredLibraryPath(path) || !isAuthoredVersion(path) || !versionInScope(scope, filepath.Dir(path)) {
 			continue
 		}
-		retired, err := isRetiredVersion(path)
-		if err != nil {
-			return Result{}, err
-		}
-		if retired {
+		assetID := implementationName(path)
+		if !scopeReportsAsset(scope, assetID) {
 			continue
 		}
 		result.Inspected++
+		inspected[assetID] = true
 		raw, readErr := os.ReadFile(path)
 		if readErr != nil {
 			return Result{}, readErr
@@ -40,56 +53,53 @@ func ValidateStoryDistinctness(scope Scope) (Result, error) {
 		if contract == nil || len(components.StoryContractErrors(diagnostics)) > 0 || len(contract.Stories) < 2 {
 			continue
 		}
-		seen := map[string]string{}
-		specimenExports := map[string]int{}
-		for _, story := range contract.Stories {
-			if story.Composition != nil && story.Composition.Specimen != nil {
-				specimenExports[story.Composition.Specimen.Export]++
-			}
-			fingerprintStory := story
-			fingerprintStory.ID = ""
-			fingerprintStory.Name = ""
-			canonical, marshalErr := json.Marshal(fingerprintStory)
-			if marshalErr != nil {
-				return Result{}, marshalErr
-			}
-			hash := sha256.Sum256(canonical)
-			key := hex.EncodeToString(hash[:])
-			if previous, exists := seen[key]; exists {
-				result.Findings = append(result.Findings, Finding{
-					Code: "catalog.story_sibling_duplicate", AssetID: implementationName(path), File: repoRel(root, path),
-					Message:     fmt.Sprintf("story %q duplicates sibling story %q", story.ID, previous),
-					Remediation: "Give each sibling frame a distinct rendered question, or collapse the duplicate into the matrix story that declares its covers.",
-					DocsRef:     "docs/concepts/STORY-CONTRACT.md#story-roles",
-				})
-			} else {
-				seen[key] = story.ID
-			}
-		}
-		if len(contract.Stories) >= 3 && len(specimenExports) == 1 {
-			for exportName, count := range specimenExports {
-				if exportName == "" || count != len(contract.Stories) {
-					continue
-				}
-				result.Findings = append(result.Findings, Finding{
-					Code: "catalog.story_sibling_duplicate", AssetID: implementationName(path), File: repoRel(root, path),
-					Message:     fmt.Sprintf("all %d sibling frames reuse specimen %q", count, exportName),
-					Remediation: "Give anatomy, axis, and boundary questions distinct specimen compositions; an axis matrix may share one specimen only when it is the sole frame for that axis.",
-					DocsRef:     "docs/concepts/STORY-CONTRACT.md#story-roles",
-				})
-			}
-		}
-		if len(seen) == 1 && contract.Stories[0].Role == "" {
-			result.Findings = append(result.Findings, Finding{
-				Code: "catalog.story_sibling_duplicate", AssetID: implementationName(path), File: repoRel(root, path),
-				Message:     "multiple stories render one indistinguishable legacy specimen",
-				Remediation: "Migrate the contract to role=anatomy plus explicit axis or boundary frames with distinct rendered coverage.",
-				DocsRef:     "docs/concepts/STORY-CONTRACT.md#story-roles",
-			})
-		}
+		versions = append(versions, measured{path: path, assetID: assetID, contract: contract})
+		targets = append(targets, storyVersion{AssetID: assetID, VersionDir: filepath.Dir(path)})
 	}
+	surfaces, err := derivePropSurfaces(scope, targets)
+	if err != nil {
+		return Result{}, err
+	}
+	for _, entry := range versions {
+		path, assetID, contract := entry.path, entry.assetID, entry.contract
+		version := filepath.Base(filepath.Dir(path))
+		analysis, err := storyRenderAnalysis(path, contract, surfaces[filepath.Dir(path)])
+		if err != nil {
+			result.Findings = append(result.Findings, unresolvableStoryFinding(root, path, assetID, err))
+			continue
+		}
+		for _, story := range contract.Stories {
+			survivor := analysis.DuplicateOf(story.ID)
+			if survivor == "" {
+				continue
+			}
+			stage.place(path, Finding{
+				Code: "catalog.story_sibling_duplicate", AssetID: assetID, File: repoRel(root, path),
+				Message:     fmt.Sprintf("%s: story %q renders exactly what story %q renders (same composition, args, environment, and interactions)", version, story.ID, survivor),
+				Remediation: fmt.Sprintf("Delete story %q, or change its args or composition so it renders a different condition. If it claimed a state the component cannot render, waive that state with notApplicable and a reason.", story.ID),
+				DocsRef:     "docs/concepts/STORY-CONTRACT.md#distinctness",
+			}, "sibling:"+story.ID)
+		}
+		hashes, err := storyDrawnHashes(scope, libraryIDOfVersion(filepath.Dir(path)), version)
+		if err != nil {
+			return Result{}, err
+		}
+		twins, contradicted, declared := domTwinFindings(root, path, assetID, contract, hashes)
+		result.Findings = append(result.Findings, contradicted...)
+		stage.placeAll(path, twins)
+		result.InformationalFindings = append(result.InformationalFindings, declared...)
+	}
+	result.InformationalFindings = append(result.InformationalFindings, debt.staleFindings("story-distinctness", func(asset string) bool { return inspected[asset] })...)
 	return nonEmpty(result, "story-distinctness"), nil
 }
 
-// Evidence freshness is a filesystem gate so the catalog can distinguish a
-// current story contract from an older component-test observation.
+// unresolvableStoryFinding reports a contract whose story args cannot resolve
+// into props, so no render can be compared or measured.
+func unresolvableStoryFinding(root, storyPath, assetID string, cause error) Finding {
+	return Finding{
+		Code: "catalog.story_args_unresolvable", AssetID: assetID, File: repoRel(root, storyPath),
+		Message:     fmt.Sprintf("%s: story args cannot be resolved into a render: %v", filepath.Base(filepath.Dir(storyPath)), cause),
+		Remediation: "Fix the story args or the field defaults they combine with so every story resolves to valid props.",
+		DocsRef:     "docs/concepts/STORY-CONTRACT.md#distinctness",
+	}
+}

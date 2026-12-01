@@ -8,6 +8,7 @@
     "1.0.2",
     "1.0.4"
   ],
+  "description": "The restrained indeterminate progress indicator with size, accessible label, appearance delay, contrast handling, and reduced-motion behavior.",
   "designStyles": [
     {
       "affinity": "native",
@@ -15,6 +16,7 @@
       "styleId": "vrooli-default"
     }
   ],
+  "displayName": "Spinner",
   "draft": "",
   "evictedVersions": [
     "1.0.3",
@@ -23,6 +25,7 @@
     "1.0.4",
     "1.0.5"
   ],
-  "latest": "1.0.6",
-  "libraryId": "react-component-library:Spinner"
+  "latest": "1.0.7",
+  "libraryId": "react-component-library:Spinner",
+  "tags": []
 }

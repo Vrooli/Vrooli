@@ -10,6 +10,7 @@
     "1.0.0",
     "1.0.7"
   ],
+  "description": "The form-level error summary grouping actionable failures, linking to the fields they concern, taking focus at the right moment, and avoiding duplication of every field message.",
   "designStyles": [
     {
       "affinity": "native",
@@ -17,6 +18,7 @@
       "styleId": "vrooli-default"
     }
   ],
+  "displayName": "ValidationSummary",
   "draft": "",
   "evictedVersions": [
     "1.0.5",
@@ -24,8 +26,10 @@
     "1.0.4",
     "1.0.6",
     "1.0.0",
-    "1.0.7"
+    "1.0.7",
+    "1.0.8"
   ],
-  "latest": "1.0.9",
-  "libraryId": "react-component-library:ValidationSummary"
+  "latest": "1.0.11",
+  "libraryId": "react-component-library:ValidationSummary",
+  "tags": []
 }

@@ -19,7 +19,7 @@
     }
   ],
   "displayName": "Alert",
-  "draft": "1.0.8-draft.1",
+  "draft": "",
   "evictedVersions": [
     "1.0.1",
     "1.0.0",
@@ -28,7 +28,7 @@
     "1.0.5",
     "1.0.2"
   ],
-  "latest": "1.0.7",
+  "latest": "1.0.8",
   "libraryId": "react-component-library:Alert",
   "tags": []
 }

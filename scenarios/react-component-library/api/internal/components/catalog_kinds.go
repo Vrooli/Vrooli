@@ -1,51 +1,28 @@
 package components
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"sort"
 	"strings"
+
+	"react-component-library/internal/gatedecl"
 )
 
-// CatalogKindDirectories reads the catalog vocabulary and returns the
+// CatalogKindDirectories reads the gate declarations' vocabulary and returns the
 // authored library roots that can contain registry manifests. The catalog's
 // semantic kinds intentionally collapse onto the small set of filesystem
 // roots used by the library (for example pattern and navigation assets are
 // component assets, while runtime-service assets live under services).
-func CatalogKindDirectories(root string) []string {
-	var config struct {
-		Gates []struct {
-			AppliesTo []string `json:"appliesTo"`
-		} `json:"gates"`
+func CatalogKindDirectories() ([]string, error) {
+	declarations, err := gatedecl.All()
+	if err != nil {
+		return nil, err
 	}
-	for _, candidate := range []string{
-		filepath.Join(root, "catalog", "config.json"),
-		filepath.Join(root, "..", "catalog", "config.json"),
-		filepath.Join(root, "scenarios", "react-component-library", "catalog", "config.json"),
-	} {
-		data, err := os.ReadFile(filepath.Clean(candidate))
-		if err != nil || json.Unmarshal(data, &config) != nil {
-			continue
-		}
-		break
-	}
-
 	kinds := map[string]struct{}{}
-	for _, gate := range config.Gates {
+	for _, gate := range declarations {
 		for _, kind := range gate.AppliesTo {
 			kinds[strings.TrimSpace(kind)] = struct{}{}
 		}
 	}
-	if len(kinds) == 0 {
-		// Isolated indexer fixtures do not carry the repository catalog config.
-		// Keep their historical vocabulary while production always resolves the
-		// list above from catalog/config.json.
-		kinds = map[string]struct{}{
-			"component": {}, "foundation": {}, "primitive": {}, "runtime-hook": {}, "runtime-service": {},
-		}
-	}
-
 	directories := map[string]struct{}{}
 	for kind := range kinds {
 		directory := "components"
@@ -66,5 +43,5 @@ func CatalogKindDirectories(root string) []string {
 		out = append(out, directory)
 	}
 	sort.Strings(out)
-	return out
+	return out, nil
 }

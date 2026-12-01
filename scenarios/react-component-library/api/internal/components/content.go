@@ -67,6 +67,9 @@ type WriteContentInput struct {
 type PathContentStore interface {
 	ReadPath(ctx context.Context, c Component, path string) (Content, error)
 	WritePath(ctx context.Context, c Component, path string, in WriteContentInput) (Content, error)
+	// DeletePath removes the named companion and returns the content it held.
+	// A non-empty expectedSHA256 must equal that content's digest.
+	DeletePath(ctx context.Context, c Component, path, expectedSHA256 string) (Content, error)
 }
 
 // FSContentStore is the production ContentStore backed by os.* on a
@@ -152,6 +155,53 @@ func (s *FSContentStore) WritePath(_ context.Context, c Component, path string, 
 		SourcePath: c.SourcePath,
 		SHA256:     digest([]byte(in.Body)),
 	}, nil
+}
+
+// DeletePath removes one companion file in the version folder. The file must be
+// a companion kind the store can write, and with ExpectedSHA256 set it must hold
+// exactly the content the caller saw.
+func (s *FSContentStore) DeletePath(_ context.Context, c Component, path, expectedSHA256 string) (Content, error) {
+	if path == "" || filepath.Base(path) != path || !isWritableCompanion(path) {
+		return Content{}, ErrPathEscape{SourcePath: path, Root: s.root}
+	}
+	c.SourcePath = filepath.ToSlash(filepath.Join(filepath.Dir(c.SourcePath), path))
+	abs, err := s.resolve(c.SourcePath)
+	if err != nil {
+		return Content{}, err
+	}
+	existing, err := readFileInRoot(s.root, abs)
+	if err != nil {
+		return Content{}, fmt.Errorf("read component content to delete %q: %w", c.SourcePath, err)
+	}
+	got := digest(existing)
+	if expectedSHA256 != "" && got != expectedSHA256 {
+		return Content{}, ErrContentConflict{Got: got, Expected: expectedSHA256}
+	}
+	if err := removeFileInRoot(s.root, abs); err != nil {
+		if isRootEscapeError(err) || hasSymlinkParent(s.root, abs) {
+			return Content{}, ErrPathEscape{SourcePath: c.SourcePath, Root: s.root}
+		}
+		return Content{}, fmt.Errorf("delete component content %q: %w", c.SourcePath, err)
+	}
+	return Content{Body: string(existing), SourcePath: c.SourcePath, SHA256: got}, nil
+}
+
+// removeFileInRoot deletes a file anchored to the root, like reads and writes.
+func removeFileInRoot(rootPath, absolutePath string) error {
+	rootPath, err := filepath.Abs(rootPath)
+	if err != nil {
+		return fmt.Errorf("resolve component root: %w", err)
+	}
+	relative, err := filepath.Rel(rootPath, absolutePath)
+	if err != nil || relative == "." || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return ErrPathEscape{SourcePath: absolutePath, Root: rootPath}
+	}
+	root, err := os.OpenRoot(rootPath)
+	if err != nil {
+		return fmt.Errorf("open component root: %w", err)
+	}
+	defer root.Close()
+	return root.Remove(filepath.ToSlash(relative))
 }
 
 // Component versions may carry authored, non-code artifacts alongside their

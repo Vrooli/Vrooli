@@ -31,7 +31,7 @@ after execution; it does not by itself prevent arbitrary filesystem writes.
 Workspace-readonly enforcement is a separate host capability. Use temporary
 files/databases for local integration, register cleanup, and avoid primary
 storage. Live mutations require the existing [routed test-storage
-contract](../../../../docs/agent-system/routed-test-db.md); restarting an app or
+contract](../../../test-genie/docs/reference/routed-test-db.md); restarting an app or
 setting a test-mode label is not proof of a lease.
 
 The bounded executor enforces cancellation and process cleanup where supported.

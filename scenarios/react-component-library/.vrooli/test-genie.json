@@ -80,7 +80,8 @@
           "catalog/config.json",
           "library/**"
         ],
-        "mode": "file-determined"
+        "mode": "observational",
+        "reason": "Console cleanliness is observed from a live browser render; a file digest cannot prove the rendered console stayed clean."
       },
       "consumer-pin": {
         "inputs": [
@@ -130,7 +131,8 @@
           "catalog/assets/**",
           "library/**"
         ],
-        "mode": "file-determined"
+        "mode": "observational",
+        "reason": "Freshness compares recorded evidence timestamps with the current clock, so the verdict changes without any library file changing."
       },
       "examples": {
         "inputs": [
@@ -224,6 +226,12 @@
         ],
         "mode": "file-determined"
       },
+      "manifest-uniqueness": {
+        "inputs": [
+          "library/**"
+        ],
+        "mode": "file-determined"
+      },
       "overlay-surface-composition": {
         "inputs": [
           "catalog/assets/**",
@@ -236,9 +244,17 @@
           "catalog/assets/**",
           "library/**"
         ],
-        "mode": "file-determined"
+        "mode": "observational",
+        "reason": "Performance gates measure wall-clock timings that vary with the host and concurrent load."
       },
       "provenance-stamp": {
+        "inputs": [
+          "catalog/assets/**",
+          "library/**"
+        ],
+        "mode": "file-determined"
+      },
+      "raw-tone-text": {
         "inputs": [
           "catalog/assets/**",
           "library/**"
@@ -264,7 +280,8 @@
           "library/released-version-hashes.json",
           "library/**"
         ],
-        "mode": "file-determined"
+        "mode": "observational",
+        "reason": "The check compares released hashes with the live release registry, which can be updated independently of the library tree."
       },
       "responsive": {
         "inputs": [
@@ -342,21 +359,24 @@
           "catalog/assets/**",
           "library/**"
         ],
-        "mode": "file-determined"
+        "mode": "observational",
+        "reason": "Story coverage is measured from rendered stories in a browser, not from library source files."
       },
       "story-distinctness": {
         "inputs": [
           "catalog/assets/**",
           "library/**"
         ],
-        "mode": "file-determined"
+        "mode": "observational",
+        "reason": "Distinctness compares rendered story output in a browser, which a source-file digest cannot capture."
       },
       "story-grammar": {
         "inputs": [
           "catalog/assets/**",
           "library/**"
         ],
-        "mode": "file-determined"
+        "mode": "observational",
+        "reason": "Story grammar is evaluated against rendered stories and their browser output."
       },
       "style-injection": {
         "inputs": [
@@ -459,7 +479,8 @@
         "inputs": [
           "library/**"
         ],
-        "mode": "file-determined"
+        "mode": "observational",
+        "reason": "The check compares version mirrors with the running provider's resolved versions, which can change without library file edits."
       },
       "version-shape": {
         "inputs": [

@@ -392,10 +392,6 @@
   transition: filter 160ms ease;
 }
 
-.ic-page.is-blurred {
-  filter: blur(3px) contrast(0.92);
-}
-
 .ic-page-inner {
   position: relative;
   min-height: 100%;
@@ -449,16 +445,6 @@
   box-shadow: 0 0 0 1px var(--wb-amber-soft);
 }
 
-/* The contrast probe marks the selected text box. The ratio itself lives in
-   the checks panel, so the overlay is a pure outline. */
-.ic-contrast {
-  position: absolute;
-  z-index: 3;
-  border: 1px dashed var(--wb-signal-strong);
-  background: var(--wb-signal-soft);
-  pointer-events: none;
-}
-
 /* Hidden probes: page-only compositions at the reference widths. They are
    clipped to a 1 px box rather than pushed off-canvas, so a 1180 px probe can
    never widen the document at 390. `scrollWidth` still reports the page's real
@@ -493,7 +479,9 @@
   gap: 0;
 }
 
-.ic-check-group + .ic-check-group {
+.ic-check-group + .ic-check-group,
+.ic-type-note + .ic-check-group,
+.ic-checks-empty + .ic-check-group {
   margin-top: 8px;
 }
 
@@ -580,13 +568,6 @@
   color: var(--wb-amber);
 }
 
-.ic-check-verdict em {
-  color: var(--wb-muted-2);
-  font: 8px/1.3 var(--wb-mono);
-  font-style: normal;
-  letter-spacing: 0.04em;
-}
-
 .ic-type-note {
   margin: 9px 0 0;
   color: var(--wb-muted-2);
@@ -607,8 +588,36 @@
   text-decoration: none;
 }
 
-.ic-inline-sep {
-  margin: 0 3px;
+.ic-rollup {
+  margin: 0;
+  color: var(--wb-muted);
+  font: 10px/1.5 var(--wb-mono);
+}
+
+.ic-rollup-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  font: 10px/1.5 var(--wb-mono);
+}
+
+.ic-rollup-list .is-fail .ic-inline-action {
+  color: var(--wb-red);
+}
+
+.ic-rollup-list .is-warn .ic-inline-action {
+  color: var(--wb-amber);
+}
+
+.ic-rollup-verdict {
+  margin-left: 2px;
+  opacity: 0.75;
+}
+
+.ic-rollup-more {
   color: var(--wb-muted-2);
 }
 

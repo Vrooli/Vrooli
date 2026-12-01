@@ -26,6 +26,7 @@ type AuthoringDeps struct {
 	SourceRoot string
 	Logger     *log.Logger
 	Preview    previewdomain.Service
+	Prover     components.VersionProver
 }
 
 type authoringConnectHandler struct{ deps AuthoringDeps }
@@ -209,6 +210,20 @@ func (h *authoringConnectHandler) PublishComponentVersion(ctx context.Context, r
 	if h.deps.Authoring == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("component authoring service is not configured"))
 	}
+	request := components.PublishComponentVersionInput{
+		Component:               req.Msg.GetComponent(),
+		DraftVersion:            req.Msg.GetDraftVersion(),
+		Version:                 req.Msg.GetVersion(),
+		ChangelogMD:             req.Msg.GetChangelogMd(),
+		AcknowledgeParityWaiver: req.Msg.GetAcknowledgeParityWaiver(),
+	}
+	// A retry after a success finds its draft already released. Answer it
+	// before any proof runs: nothing is left to publish and nothing to prove.
+	if published, already, err := h.deps.Authoring.AlreadyPublished(ctx, request); err != nil {
+		return nil, components.ToConnectError(err)
+	} else if already {
+		return connect.NewResponse(publishResponse(published)), nil
+	}
 	checked, err := h.deps.Authoring.CheckComponentVersion(ctx, req.Msg.GetComponent(), req.Msg.GetDraftVersion())
 	if err != nil {
 		return nil, components.ToConnectError(err)
@@ -222,23 +237,44 @@ func (h *authoringConnectHandler) PublishComponentVersion(ctx context.Context, r
 	if _, err := h.deps.Preview.GetBundleVersion(ctx, checked.Component.ID, checked.Version); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("preview check failed for %s@%s: %w", checked.Component.LibraryID, checked.Version, err))
 	}
-	out, err := h.deps.Authoring.PublishComponentVersion(ctx, components.PublishComponentVersionInput{
-		Component:               req.Msg.GetComponent(),
-		DraftVersion:            checked.Version,
-		Version:                 req.Msg.GetVersion(),
-		ChangelogMD:             req.Msg.GetChangelogMd(),
-		AcknowledgeParityWaiver: req.Msg.GetAcknowledgeParityWaiver(),
-	})
+	if h.deps.Prover == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("component test runner is not configured"))
+	}
+	// Prove the draft in a real browser before freezing it: a story that does
+	// not run cannot become an immutable release.
+	draftProof, err := h.deps.Prover.ProveVersion(ctx, checked.Component.LibraryID, checked.Version)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("component test of %s@%s could not run: %w", checked.Component.LibraryID, checked.Version, err))
+	}
+	if !draftProof.Passed {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, components.ErrDraftProofFailed{LibraryID: checked.Component.LibraryID, Version: checked.Version, ReportID: draftProof.ReportID, Failures: draftProof.Failures})
+	}
+	request.DraftVersion = checked.Version
+	out, err := h.deps.Authoring.PublishComponentVersion(ctx, request)
 	if err != nil {
 		return nil, components.ToConnectError(err)
 	}
-	return connect.NewResponse(&componentsv1.PublishComponentVersionResponse{
-		Component:     domainToProto(out.Component),
-		Version:       versionToProto(out.Version),
-		SourcePath:    out.SourcePath,
-		ArtifactPaths: append([]string(nil), out.ArtifactPaths...),
-		PreviewPath:   authoringPreviewPath(out.Component.LibraryID, out.Version.Version),
-	}), nil
+	// The release is immutable now, so a failure here cannot undo it. Prove it
+	// anyway so its evidence is current the moment it exists; if the run cannot
+	// complete, the evidence gate shows the release as untested rather than the
+	// publish pretending it was proven.
+	if releaseProof, proofErr := h.deps.Prover.ProveVersion(ctx, out.Component.LibraryID, out.Version.Version); proofErr != nil {
+		h.deps.Logger.Printf("publish: component test of released %s@%s did not complete: %v", out.Component.LibraryID, out.Version.Version, proofErr)
+	} else if !releaseProof.Passed {
+		h.deps.Logger.Printf("publish: released %s@%s does not pass its component test (report %s): %s", out.Component.LibraryID, out.Version.Version, releaseProof.ReportID, strings.Join(releaseProof.Failures, "; "))
+	}
+	return connect.NewResponse(publishResponse(out)), nil
+}
+
+func publishResponse(out components.AuthoringVersionResult) *componentsv1.PublishComponentVersionResponse {
+	return &componentsv1.PublishComponentVersionResponse{
+		Component:        domainToProto(out.Component),
+		Version:          versionToProto(out.Version),
+		SourcePath:       out.SourcePath,
+		ArtifactPaths:    append([]string(nil), out.ArtifactPaths...),
+		PreviewPath:      authoringPreviewPath(out.Component.LibraryID, out.Version.Version),
+		AlreadyPublished: out.AlreadyPublished,
+	}
 }
 
 func (h *authoringConnectHandler) CreateComponentVersion(ctx context.Context, req *connect.Request[componentsv1.CreateComponentVersionRequest]) (*connect.Response[componentsv1.CreateComponentVersionResponse], error) {
@@ -309,6 +345,21 @@ func (h *authoringConnectHandler) UpdateComponentManifest(ctx context.Context, r
 		return nil, connectErr
 	}
 	return connect.NewResponse(&componentsv1.UpdateComponentManifestResponse{Component: domainToProto(out)}), nil
+}
+
+func (h *authoringConnectHandler) DeleteComponentContent(ctx context.Context, req *connect.Request[componentsv1.DeleteComponentContentRequest]) (*connect.Response[componentsv1.DeleteComponentContentResponse], error) {
+	removed, err := h.deps.Service.DeleteContentAt(ctx, req.Msg.Id, req.Msg.Path, req.Msg.ExpectedSha256)
+	if err != nil {
+		connectErr := components.ToConnectError(err)
+		if connect.CodeOf(connectErr) == connect.CodeInternal {
+			h.deps.Logger.Printf("components.DeleteComponentContent(%q): %v", req.Msg.Id, err)
+		}
+		return nil, connectErr
+	}
+	return connect.NewResponse(&componentsv1.DeleteComponentContentResponse{
+		SourcePath: removed.SourcePath,
+		Sha256:     removed.SHA256,
+	}), nil
 }
 
 func (h *authoringConnectHandler) UpdateComponentContent(ctx context.Context, req *connect.Request[componentsv1.UpdateComponentContentRequest]) (*connect.Response[componentsv1.UpdateComponentContentResponse], error) {

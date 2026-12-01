@@ -1,99 +1,148 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
-import { useTranslation } from "../../i18n";
 import type { ComponentExperience } from "../../api/components";
+import type { ComponentTestReport } from "../../api/componentTests";
 import type { WorkbenchStory } from "../data";
 import { summarizeExperience } from "../experienceSummary";
-import { buildFixtureChecks } from "../component/fixtureChecks";
-import { summarizeCheckRows } from "../component/contextChecks";
-import type { ComponentProbe } from "../component/componentProbe";
+import { issueCount, summarizeCheckRows, type ContextCheckRow } from "../component/contextChecks";
+import { rollupFixtureEvidence, UNAVAILABLE_ROLLUP } from "../component/fixtureEvidence";
+import { aliasRows, responsiveRows, squeezeRows, stressRows } from "../component/responsiveRows";
+import {
+  buildFitRows,
+  smallTargetsOf,
+  type FixtureChecks,
+  type FixtureReading,
+} from "../component/fixtureChecks";
 import type { InContextReport } from "../component/InContextStage";
-import type { FixturePaint } from "../component/fixtureBench";
+import type { PreviewEnvironment } from "../component/previewEnvironment";
+import { useTranslate } from "../translate";
 
 type Mode = "fixtures" | "context";
 
+const NO_ROWS: ContextCheckRow[] = [];
+
 /**
- * One projection from the selected story, its measured frame and the asset's
- * experience evidence to the rows the header and inspector show. Keeping it
- * here stops ComponentPage from owning four parallel derived values and two
- * measurement maps inline.
+ * One projection from the three evidence scopes to what the header and the
+ * inspector show:
+ *
+ *  - this fixture: the harness's live verdicts for the selected story (Fixtures)
+ *    or for the story in its slot (In context), through the same row builder;
+ *  - all fixtures: the rollup of the latest component test for this version;
+ *  - the Experience Manager contract, as one secondary line.
+ *
+ * Keeping it here stops ComponentPage from owning parallel derived values.
  */
 export function useComponentPageEvidence({
   mode,
+  assetId,
+  version,
+  stories,
   selectedStory,
   contextReport,
   experience,
+  testReports,
+  partial,
+  environment,
 }: {
   mode: Mode;
+  assetId: string;
+  version: string;
+  stories: WorkbenchStory[];
   selectedStory?: WorkbenchStory;
   contextReport: InContextReport | null;
   experience?: ComponentExperience;
+  testReports: ComponentTestReport[];
+  /** What the bundle failed to load; a failed read is not the same as nothing there. */
+  partial: readonly string[];
+  /** What the toolbar asks for; a reading measured under another environment says so. */
+  environment: PreviewEnvironment;
 }) {
-  const { t } = useTranslation();
-  const [fixturePaints, setFixturePaints] = useState<Record<string, FixturePaint>>({});
-  const [fixtureProbes, setFixtureProbes] = useState<Record<string, ComponentProbe>>({});
-
-  const evidence = useMemo(() => summarizeExperience(experience), [experience]);
-  const contextRows = contextReport?.rows ?? [];
-  const activeStoryId = selectedStory?.id ?? "";
-
-  const fixtureRows = useMemo(
-    () =>
-      buildFixtureChecks(
-        fixturePaints[activeStoryId] ?? null,
-        fixtureProbes[activeStoryId] ?? null,
-        (key, options) => t(key as never, options as never) as unknown as string,
-      ),
-    [activeStoryId, fixturePaints, fixtureProbes, t],
+  const translate = useTranslate();
+  // Readings belong to one asset, version and story: a reading from another
+  // version's frame must never describe this one.
+  const [readings, setReadings] = useState<Record<string, FixtureChecks | null>>({});
+  const stored = useRef(readings);
+  const readingKey = useCallback(
+    (storyId: string) => `${assetId}@${version}:${storyId}`,
+    [assetId, version],
   );
-  const activeRows = mode === "fixtures" ? fixtureRows : contextRows;
-  const { fitSummary, pageIssues } = useMemo(() => {
-    const fit = summarizeCheckRows(activeRows, "fit");
-    const page = summarizeCheckRows(activeRows, "page");
-    return { fitSummary: fit, pageIssues: page.pageIssues };
-  }, [activeRows]);
 
-  const evidenceNote = useMemo(() => {
-    if (!experience) return "No experience contract";
-    const coverage = evidence.stateCoverage;
-    if (!coverage) return "No declared states";
-    if (coverage.covered < coverage.total) {
-      const last = coverage.latest
-        ? ` · ${t("workbench.component.ctxEvidenceLast", {
-            defaultValue: "last {{date}}",
-            date: coverage.latest.slice(0, 10),
-          })}`
-        : "";
-      return t("workbench.component.ctxEvidenceRecords", {
-        defaultValue: "{{count}} capture record{{plural}}{{last}}",
-        count: coverage.captures,
-        plural: coverage.captures === 1 ? "" : "s",
-        last,
-      });
-    }
-    return t("workbench.component.ctxEvidenceCovered", {
-      defaultValue: "{{covered}}/{{total}} states captured",
-      covered: coverage.covered,
-      total: coverage.total,
-    });
-  }, [evidence.stateCoverage, experience, t]);
+  const experienceFailed = partial.includes("experience");
+  const testsFailed = partial.includes("tests");
+  const contract = useMemo(
+    () => summarizeExperience(experience, { fetchFailed: experienceFailed }),
+    [experience, experienceFailed],
+  );
+  const rollup = useMemo(
+    () =>
+      testsFailed
+        ? UNAVAILABLE_ROLLUP
+        : rollupFixtureEvidence(
+            testReports,
+            version,
+            stories.map((story) => story.id),
+          ),
+    [stories, testReports, testsFailed, version],
+  );
+  const fixtureNames = useMemo(
+    () => Object.fromEntries(stories.map((story) => [story.id, story.name || story.id])),
+    [stories],
+  );
 
-  const recordFixturePaint = useCallback((storyId: string, paint: FixturePaint) => {
-    setFixturePaints((current) => ({ ...current, [storyId]: paint }));
-  }, []);
-  const recordFixtureProbe = useCallback((storyId: string, probe: ComponentProbe) => {
-    setFixtureProbes((current) => ({ ...current, [storyId]: probe }));
-  }, []);
+  const activeKey = selectedStory ? readingKey(selectedStory.id) : "";
+  const reading: FixtureReading = activeKey in readings ? readings[activeKey] : undefined;
+  const selectedTargets = useMemo(() => smallTargetsOf(reading), [reading]);
+  const fixtureRows = useMemo(
+    () => buildFitRows(reading, translate, environment),
+    [reading, translate, environment],
+  );
+  const contextRows = contextReport?.rows ?? NO_ROWS;
+  // What the last test read at narrower widths, with long unbroken text and in a half-width row, for
+  // the fixture on screen. These are persisted rows in their own groups: they
+  // never join the live fit summary.
+  const widthRows = useMemo(
+    () =>
+      selectedStory
+        ? [
+            ...responsiveRows(rollup, selectedStory.id, translate),
+            ...stressRows(rollup, selectedStory.id, translate),
+            ...squeezeRows(rollup, selectedStory.id, translate),
+            ...aliasRows(rollup, selectedStory.id, translate),
+          ]
+        : NO_ROWS,
+    [rollup, selectedStory, translate],
+  );
+  const baseRows = mode === "fixtures" ? fixtureRows : contextRows;
+  const activeRows = useMemo(
+    () => (widthRows.length > 0 ? [...baseRows, ...widthRows] : baseRows),
+    [baseRows, widthRows],
+  );
+  const fitSummary = useMemo(() => summarizeCheckRows(activeRows, "fit"), [activeRows]);
+  const pageIssues = useMemo(() => issueCount(activeRows, "page"), [activeRows]);
+  const measuredUnderNote = activeRows.find((row) => row.id === "environment")?.summary;
+
+  const recordFixtureChecks = useCallback(
+    (storyId: string, checks: FixtureChecks | null) => {
+      const key = readingKey(storyId);
+      const current = stored.current;
+      // Every frame reports on every remeasure; an unchanged reading must not
+      // re-render the page, so it is compared here rather than inside setState.
+      if (key in current && JSON.stringify(current[key]) === JSON.stringify(checks)) return;
+      stored.current = { ...current, [key]: checks };
+      setReadings(stored.current);
+    },
+    [readingKey],
+  );
 
   return {
-    contextRows,
-    contextStates: evidence.stateCoverage,
-    evidenceStatus: evidence.status,
-    evidenceNote,
-    fixtureRows,
+    activeRows,
+    contract,
     fitSummary,
+    fixtureNames,
+    measuredUnderNote,
     pageIssues,
-    recordFixturePaint,
-    recordFixtureProbe,
+    recordFixtureChecks,
+    rollup,
+    selectedTargets,
   };
 }

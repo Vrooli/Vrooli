@@ -1,0 +1,406 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "chrome-match",
+      "reason": "The specimen measured the status-bar colour itself with polling and getComputedStyle; a fixture does not self-measure, and the harness contrast and contain checks cover the rendered colour. Status-bar tint needs real layout and is not asserted in a fixture."
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "ariaLabel": "Notices",
+        "banners": [
+          {
+            "actions": [
+              {
+                "id": "retry",
+                "label": "Retry now",
+                "primary": true
+              }
+            ],
+            "description": "Retrying automatically.",
+            "id": "connection",
+            "priority": 90,
+            "testId": "feedback.banner.connection",
+            "title": "Unable to reach the API",
+            "tone": "danger"
+          }
+        ],
+        "damping": {
+          "enterAfterMs": 0,
+          "exitAfterMs": 0,
+          "minVisibleMs": 0,
+          "primaryDwellMs": 0
+        },
+        "testId": "feedback.banner",
+        "tintStatusBar": true
+      },
+      "composition": {
+        "specimen": {
+          "export": "Region",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "One condition shows the full notice with its action and dismiss control.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Unable to reach the API"
+        },
+        {
+          "kind": "role",
+          "name": "Retry now",
+          "role": "button"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-banner-dismiss]",
+          "value": "1"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Single notice",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "ariaLabel": "Notices",
+        "banners": [
+          {
+            "id": "transcribing",
+            "priority": 25,
+            "spin": true,
+            "testId": "feedback.banner.transcribing",
+            "title": "Transcribing audio",
+            "tone": "info"
+          },
+          {
+            "actions": [
+              {
+                "id": "retry",
+                "label": "Retry now",
+                "primary": true
+              }
+            ],
+            "description": "Retrying automatically.",
+            "id": "connection",
+            "priority": 90,
+            "testId": "feedback.banner.connection",
+            "title": "Unable to reach the API",
+            "tone": "danger"
+          },
+          {
+            "id": "stale-mic",
+            "priority": 42,
+            "testId": "feedback.banner.stale-mic",
+            "title": "Microphone still held",
+            "tone": "warning"
+          }
+        ],
+        "damping": {
+          "enterAfterMs": 0,
+          "exitAfterMs": 0,
+          "minVisibleMs": 0,
+          "primaryDwellMs": 0
+        },
+        "testId": "feedback.banner",
+        "tintStatusBar": true
+      },
+      "composition": {
+        "specimen": {
+          "export": "Region",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Three conditions: the danger notice takes the full slot and the others collapse behind a toggle.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Unable to reach the API"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-banner-overflow-toggle]",
+          "value": "1"
+        },
+        {
+          "kind": "notVisible",
+          "selector": "[data-testid='feedback.banner.transcribing']"
+        }
+      ],
+      "id": "stacked",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Stacked notices",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "ariaLabel": "Notices",
+        "banners": [
+          {
+            "id": "transcribing",
+            "priority": 25,
+            "spin": true,
+            "testId": "feedback.banner.transcribing",
+            "title": "Transcribing audio",
+            "tone": "info"
+          }
+        ],
+        "damping": {
+          "enterAfterMs": 0,
+          "exitAfterMs": 0,
+          "minVisibleMs": 0,
+          "primaryDwellMs": 0
+        },
+        "testId": "feedback.banner",
+        "tintStatusBar": true
+      },
+      "composition": {
+        "specimen": {
+          "export": "Region",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "An info notice with a spinning icon and no actions.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Transcribing audio"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-banner-icon][data-spin='true']",
+          "value": "1"
+        }
+      ],
+      "id": "work-in-flight",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Work in flight",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "ariaLabel": "Notices",
+        "banners": [
+          {
+            "description": "Another tab is recording.",
+            "detail": "Close it to continue.",
+            "id": "mic-held",
+            "priority": 42,
+            "testId": "feedback.banner.mic-held",
+            "title": "Microphone still held",
+            "tone": "warning"
+          }
+        ],
+        "damping": {
+          "enterAfterMs": 0,
+          "exitAfterMs": 0,
+          "minVisibleMs": 0,
+          "primaryDwellMs": 0
+        },
+        "testId": "feedback.banner",
+        "tintStatusBar": true
+      },
+      "composition": {
+        "specimen": {
+          "export": "Region",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A warning carries a description and a third detail line.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Another tab is recording."
+        },
+        {
+          "kind": "text",
+          "value": "Close it to continue."
+        }
+      ],
+      "id": "warning-detail",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Warning with detail",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "ariaLabel": "Notices",
+        "banners": [
+          {
+            "id": "saved",
+            "priority": 10,
+            "testId": "feedback.banner.saved",
+            "title": "Changes saved",
+            "tone": "success"
+          }
+        ],
+        "damping": {
+          "enterAfterMs": 0,
+          "exitAfterMs": 0,
+          "minVisibleMs": 0,
+          "primaryDwellMs": 0
+        },
+        "testId": "feedback.banner",
+        "tintStatusBar": true
+      },
+      "composition": {
+        "specimen": {
+          "export": "Region",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A success notice settles into its own tone.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Changes saved"
+        }
+      ],
+      "id": "success",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Success notice",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "ariaLabel": "Notices",
+        "banners": [
+          {
+            "actions": [
+              {
+                "busy": true,
+                "id": "retry",
+                "label": "Retrying",
+                "primary": true
+              }
+            ],
+            "description": "Retrying automatically.",
+            "id": "connection",
+            "priority": 90,
+            "testId": "feedback.banner.connection",
+            "title": "Unable to reach the API",
+            "tone": "danger"
+          }
+        ],
+        "damping": {
+          "enterAfterMs": 0,
+          "exitAfterMs": 0,
+          "minVisibleMs": 0,
+          "primaryDwellMs": 0
+        },
+        "testId": "feedback.banner",
+        "tintStatusBar": true
+      },
+      "composition": {
+        "specimen": {
+          "export": "Region",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A busy action shows a spinner and blocks re-entry.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Retrying",
+          "role": "button"
+        }
+      ],
+      "id": "action-busy",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Action in flight",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "ariaLabel": "Notices",
+        "banners": [
+          {
+            "description": "A deliberately long description that must also wrap cleanly across several lines inside the banner without widening the region. Trace: req_7f3a9c1e5b2d4a60918e3c7d5f2b8a14c6e0d9f3a7b1c5e2d8f4a60b9c3e7d15",
+            "id": "long",
+            "priority": 90,
+            "testId": "feedback.banner.long",
+            "title": "A deliberately long notice title that must wrap cleanly across several lines inside the banner without widening the region",
+            "tone": "danger"
+          }
+        ],
+        "damping": {
+          "enterAfterMs": 0,
+          "exitAfterMs": 0,
+          "minVisibleMs": 0,
+          "primaryDwellMs": 0
+        },
+        "testId": "feedback.banner",
+        "tintStatusBar": true
+      },
+      "composition": {
+        "specimen": {
+          "export": "Region",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A long title and description wrap inside the notice instead of widening it.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "must wrap cleanly"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='feedback.banner']"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long notice text",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Banner"
+}

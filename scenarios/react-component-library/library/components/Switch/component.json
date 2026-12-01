@@ -13,6 +13,7 @@
     "1.0.9",
     "1.0.11"
   ],
+  "description": "The binary settings control with spring-driven thumb motion, an optional label, description and error, leading or trailing label placement, and a disabled treatment.",
   "designStyles": [
     {
       "affinity": "native",
@@ -20,20 +21,12 @@
       "styleId": "vrooli-default"
     }
   ],
+  "displayName": "Switch",
   "draft": "",
   "evictedVersions": [
-    "1.0.4",
-    "1.0.3",
-    "1.0.2",
-    "1.0.5",
-    "1.0.9",
-    "1.0.8",
-    "1.0.7",
-    "1.0.6",
-    "1.0.10",
-    "1.0.11",
     "1.0.12"
   ],
-  "latest": "1.0.13",
-  "libraryId": "react-component-library:Switch"
+  "latest": "1.0.15",
+  "libraryId": "react-component-library:Switch",
+  "tags": []
 }

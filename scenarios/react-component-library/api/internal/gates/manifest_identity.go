@@ -24,7 +24,7 @@ func ValidateManifestIdentity(scope Scope) (Result, error) {
 	for _, asset := range catalog {
 		knownCatalogIDs[asset.Asset.ID] = true
 	}
-	for _, kind := range []string{"foundations", "hooks", "services", "primitives", "components"} {
+	for _, kind := range librarywalk.AssetKinds {
 		paths, err := librarywalk.Glob(filepath.Join(root, "scenarios", "react-component-library", "library", kind, "*", "component.json"))
 		if err != nil {
 			return Result{}, err

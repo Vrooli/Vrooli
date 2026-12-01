@@ -3,6 +3,7 @@ package catalogcoverage
 import (
 	"os"
 	"path/filepath"
+	"react-component-library/internal/gatedecl"
 	"testing"
 
 	"react-component-library/internal/gates"
@@ -29,7 +30,7 @@ func TestResolveRuleSetIncludesKindAndAssetDeclarations(t *testing.T) {
 	if got, ok := seen["composition"]; !ok || got.Source != RuleSourceKind {
 		t.Fatalf("composition binding = %+v, want kind provenance", got)
 	}
-	if got, ok := seen["graph-reconciled"]; !ok || got.DeclaredIn != "scenarios/react-component-library/catalog/config.json" {
+	if got, ok := seen["graph-reconciled"]; !ok || got.DeclaredIn != gatedecl.RelativePath {
 		t.Fatalf("graph-reconciled binding = %+v, want config declaration", got)
 	}
 }

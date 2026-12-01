@@ -6,11 +6,21 @@ import (
 	"strings"
 )
 
+// isolatedLibraryRoot reports whether the library lives outside the repository
+// that owns the scenario-level `experience/` tree: an isolated fixture root.
+// Only there does a version folder carry its own experience contract and
+// parity report. In the real library the scenario-level declaration is the only
+// claims authority, so a new version never gets a copy of it, whichever way it
+// is created. Every write path asks this one question.
+func isolatedLibraryRoot(libraryRoot string) bool {
+	return RepositoryRootFromLibrary(libraryRoot) == ""
+}
+
 // experienceContractPath makes the scenario-level experience declaration the
 // authority. The version-local fallback exists only for isolated legacy test
 // fixtures and disappears naturally once those fixtures are migrated.
 func experienceContractPath(sourceRoot, slug, assetRoot, version string) string {
-	repoRoot := repositoryRootFromLibrary(sourceRoot)
+	repoRoot := RepositoryRootFromLibrary(sourceRoot)
 	if repoRoot != "" {
 		canonical := filepath.Join(repoRoot, "scenarios", "react-component-library", "experience", "components", kebabAssetName(slug)+".json")
 		if _, err := os.Stat(canonical); err == nil {

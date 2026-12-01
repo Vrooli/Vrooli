@@ -7,8 +7,10 @@ import type { Template } from "../templates/spec";
 import { DeviceFrame } from "./DeviceFrame";
 import { FixtureFrame, type FixtureStatus } from "./FixtureFrame";
 import type { FixturePaint } from "./fixtureBench";
-import type { ComponentProbe } from "./componentProbe";
+import type { FixtureChecks, SubjectBox } from "./fixtureChecks";
 import type { PlacementDecision } from "./placement";
+import type { HarnessEnvironment } from "./previewEnvironment";
+import { TargetOutlines } from "./TargetOutlines";
 import { REFERENCE_WIDTHS, type DeviceKind, type ViewportPreset } from "./viewports";
 
 interface PreviewTheme {
@@ -22,18 +24,12 @@ interface CanvasMark {
   y: number;
   w: number;
   h: number;
-  tone: "red" | "amber";
 }
 
 interface TypographyReading {
   fontFamily: string;
   fontSize: string;
   color: string;
-}
-
-interface ContrastReading {
-  ratio: number | null;
-  rect: { x: number; y: number; w: number; h: number } | null;
 }
 
 interface InContextCanvasProps {
@@ -47,7 +43,15 @@ interface InContextCanvasProps {
   device: DeviceKind;
   viewport: ViewportPreset;
   scale: number;
-  instruments: { guides: boolean; blur: boolean; contrast: boolean };
+  instruments: { guides: boolean };
+  /** The axes the harness reads, so the specimen renders under the chosen environment. */
+  environment: HarnessEnvironment;
+  /** Human-only simulation (vision, blur) over the whole page; never measured. */
+  filter: string;
+  /** Undersized touch targets of the component, from the harness; empty draws nothing. */
+  targets: readonly SubjectBox[];
+  /** The subject's painted box inside the slot frame; targets are relative to its corner. */
+  paint: FixturePaint | null;
   status: FixtureStatus;
   reloadKey: number;
   slotHeight: number;
@@ -55,7 +59,6 @@ interface InContextCanvasProps {
   safeBottom: number;
   pageType: TypographyReading | null;
   marks: CanvasMark[];
-  contrast: ContrastReading | null;
   theme: PreviewTheme;
   canvasRef: RefObject<HTMLDivElement>;
   pageRef: RefObject<HTMLDivElement>;
@@ -63,7 +66,7 @@ interface InContextCanvasProps {
   probeRef: RefObject<HTMLDivElement>;
   onStatus: (status: FixtureStatus) => void;
   onMeasure?: (paint: FixturePaint) => void;
-  onProbe?: (probe: ComponentProbe) => void;
+  onChecks?: (checks: FixtureChecks | null) => void;
   onReload: () => void;
 }
 
@@ -79,6 +82,8 @@ export function InContextCanvas({
   viewport,
   scale,
   instruments,
+  environment,
+  filter,
   status,
   reloadKey,
   slotHeight,
@@ -86,7 +91,8 @@ export function InContextCanvas({
   safeBottom,
   pageType,
   marks,
-  contrast,
+  targets,
+  paint,
   theme,
   canvasRef,
   pageRef,
@@ -94,7 +100,7 @@ export function InContextCanvas({
   probeRef,
   onStatus,
   onMeasure,
-  onProbe,
+  onChecks,
   onReload,
 }: InContextCanvasProps) {
   const { t } = useTranslation();
@@ -117,12 +123,14 @@ export function InContextCanvas({
         statusBar={device !== "desktop"}
       >
         <div
-          className={`ic-page${instruments.blur ? " is-blurred" : ""}`}
+          className="ic-page"
+          dir={environment.direction}
           ref={pageRef}
           style={{
             paddingTop: safeTop,
             paddingBottom: safeBottom,
             background: template.palette.bg,
+            filter: filter || undefined,
           }}
           data-testid="in-context-page"
         >
@@ -154,6 +162,7 @@ export function InContextCanvas({
                       reloadKey={reloadKey}
                       height={slotHeight}
                       theme={theme}
+                      environment={environment}
                       title={t("workbench.component.contextTitle", {
                         defaultValue: "{{name}} in {{template}}",
                         name: story.name || story.id,
@@ -161,8 +170,12 @@ export function InContextCanvas({
                       })}
                       onStatus={onStatus}
                       onMeasure={onMeasure}
-                      onProbe={onProbe}
+                      onChecks={onChecks}
                       onRetry={onReload}
+                    />
+                    <TargetOutlines
+                      boxes={targets}
+                      origin={{ x: paint?.x ?? 0, y: paint?.y ?? 0 }}
                     />
                   </div>
                 ) : (
@@ -192,8 +205,8 @@ export function InContextCanvas({
               <div className="ic-marks" aria-hidden>
                 {marks.map((mark, index) => (
                   <span
-                    key={`${mark.tone}-${index}-${Math.round(mark.x)}-${Math.round(mark.y)}`}
-                    className={`ic-mark is-${mark.tone}`}
+                    key={`${index}-${Math.round(mark.x)}-${Math.round(mark.y)}`}
+                    className="ic-mark"
                     style={{
                       left: Math.round(mark.x),
                       top: Math.round(mark.y),
@@ -203,18 +216,6 @@ export function InContextCanvas({
                   />
                 ))}
               </div>
-            ) : null}
-
-            {instruments.contrast && contrast?.rect && contrast.ratio !== null ? (
-              <div
-                className="ic-contrast"
-                style={{
-                  left: Math.round(contrast.rect.x),
-                  top: Math.round(contrast.rect.y),
-                  width: Math.round(contrast.rect.w),
-                  height: Math.round(contrast.rect.h),
-                }}
-              />
             ) : null}
           </div>
         </div>
@@ -256,7 +257,13 @@ export function InContextCanvas({
           their controls out of the tab order and the accessibility tree. */}
       <div className="ic-probe" ref={probeRef} {...{ inert: "" }}>
         {REFERENCE_WIDTHS.map((width) => (
-          <div key={width} className="ic-probe-frame" style={{ width }} data-ic-probe={width}>
+          <div
+            key={width}
+            className="ic-probe-frame"
+            dir={environment.direction}
+            style={{ width }}
+            data-ic-probe={width}
+          >
             <TemplateRenderer template={template} spec={renderSpec} mode="preview" />
           </div>
         ))}

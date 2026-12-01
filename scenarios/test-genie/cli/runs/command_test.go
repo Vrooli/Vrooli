@@ -49,6 +49,31 @@ func TestRunsListRequiresScenario(t *testing.T) {
 	}
 }
 
+func TestCostReportLabelsSubsequentFailedPhasesWithoutClaimingIdentity(t *testing.T) {
+	phase := &runspb.CostPhaseSummary{
+		Target: "demo", Phase: "unit", ProviderScenario: "unit-health",
+		SampleCount: 2, TotalWallClockMs: 30_000, RepeatFailureWallClockMs: 10_000,
+		RepeatFailureSampleCount: 1,
+	}
+	line := formatCostRow(phase)
+	if !strings.Contains(line, "additional_failed_phase_time=10000ms over 1 execution(s)") {
+		t.Fatalf("row should describe additional failed executions: %q", line)
+	}
+	if strings.Contains(line, "repeat_failure=") {
+		t.Fatalf("row must not imply matching failure identity: %q", line)
+	}
+	report := costReportReport(nil, &runspb.GetCostReportResponse{
+		WindowSeconds: 60,
+		Phases:        []*runspb.CostPhaseSummary{phase},
+	})
+	if len(report.Summary) != 2 || !strings.Contains(report.Summary[1], "across subsequent failed executions") {
+		t.Fatalf("summary should describe additional failed executions: %v", report.Summary)
+	}
+	if strings.Contains(report.Summary[1], "re-deriving") {
+		t.Fatalf("summary must not claim failure identity: %v", report.Summary[1])
+	}
+}
+
 func TestRunsListHumanOutput(t *testing.T) {
 	withFakeClient(t, &fakeClient{list: &runspb.ListRunsResponse{Runs: []*runspb.RunInfo{
 		{RunId: "r2", Status: "passed", StartedAt: "2026-05-26T15:00:00Z"},

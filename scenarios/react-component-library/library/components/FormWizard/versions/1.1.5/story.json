@@ -1,0 +1,342 @@
+{
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "resumable-navigation",
+      "reason": "Rendered the wizard inside a fixed-width wrapper div with story testids; the same footer-of-buttons check now lives on the default story.",
+      "replacedBy": "default"
+    },
+    {
+      "id": "step-advance",
+      "reason": "Same click-Continue behaviour, rebuilt over args without the wrapper div or story-only testids.",
+      "replacedBy": "advance"
+    },
+    {
+      "id": "single-step",
+      "reason": "Same one-step case, rebuilt over args instead of a specimen with a wrapper div.",
+      "replacedBy": "one"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "initialStep": 0,
+        "nextLabel": "Continue",
+        "pending": false,
+        "previousLabel": "Back",
+        "saveLabel": "Save",
+        "steps": [
+          {
+            "content": "Where the machine lives.",
+            "id": "connection",
+            "title": "Connection"
+          },
+          {
+            "content": "What gets installed on it.",
+            "id": "posture",
+            "title": "Posture"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "aria-current",
+          "kind": "attribute",
+          "selector": "[data-rcl-wizard-step]:first-child",
+          "value": "step"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-wizard-step]",
+          "value": "2"
+        },
+        {
+          "kind": "role",
+          "name": "Continue",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "Where the machine lives."
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-wizard-footer] [data-rcl-control]",
+          "value": "2"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Two steps, first active",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "initialStep": 0,
+        "nextLabel": "Continue",
+        "pending": false,
+        "previousLabel": "Back",
+        "saveLabel": "Save",
+        "steps": [
+          {
+            "content": "Where the machine lives.",
+            "id": "connection",
+            "title": "Connection"
+          },
+          {
+            "content": "What gets installed on it.",
+            "id": "posture",
+            "title": "Posture"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save",
+          "role": "button"
+        },
+        {
+          "attribute": "data-complete",
+          "kind": "attribute",
+          "selector": "[data-rcl-wizard-step]:first-child",
+          "value": "true"
+        },
+        {
+          "kind": "text",
+          "value": "What gets installed on it."
+        }
+      ],
+      "id": "advance",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Continue",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Continuing advances to the last step",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "initialStep": 0,
+        "nextLabel": "Continue",
+        "pending": false,
+        "previousLabel": "Back",
+        "saveLabel": "Save",
+        "steps": [
+          {
+            "content": "Where the machine lives.",
+            "id": "connection",
+            "title": "Connection"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-wizard-footer]",
+          "value": "0"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-wizard-steps]",
+          "value": "0"
+        },
+        {
+          "kind": "text",
+          "value": "Where the machine lives."
+        }
+      ],
+      "id": "one",
+      "name": "One step is a form, not a wizard",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "initialStep": 0,
+        "nextLabel": "Continue",
+        "pending": false,
+        "previousLabel": "Back",
+        "saveLabel": "Save",
+        "steps": [
+          {
+            "content": "Where the machine lives.",
+            "id": "connection",
+            "title": "Connection"
+          },
+          {
+            "content": "What gets installed on it.",
+            "id": "posture",
+            "title": "Posture"
+          },
+          {
+            "content": "Who may log in.",
+            "id": "access",
+            "title": "Access"
+          },
+          {
+            "content": "How often it is copied.",
+            "id": "backup",
+            "title": "Backup"
+          },
+          {
+            "content": "Check everything before starting.",
+            "id": "review",
+            "title": "Review"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-wizard-step]",
+          "value": "5"
+        }
+      ],
+      "id": "many",
+      "name": "Five steps",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "initialStep": 1,
+        "nextLabel": "Continue",
+        "pending": true,
+        "previousLabel": "Back",
+        "saveLabel": "Save",
+        "steps": [
+          {
+            "content": "Where the machine lives.",
+            "id": "connection",
+            "title": "Connection"
+          },
+          {
+            "content": "What gets installed on it.",
+            "id": "posture",
+            "title": "Posture"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-wizard-footer] [data-rcl-pending='true']",
+          "value": "1"
+        }
+      ],
+      "id": "loading",
+      "name": "Saving the last step",
+      "role": "boundary",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "footerNote": "Enter an address and a login",
+        "initialStep": 0,
+        "nextLabel": "Continue",
+        "pending": false,
+        "previousLabel": "Back",
+        "saveLabel": "Save",
+        "showFooter": true,
+        "showPrevious": false,
+        "steps": [
+          {
+            "content": "Where the machine lives.",
+            "id": "connection",
+            "title": "Connection"
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "OwnPrimary",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Start onboarding",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "Enter an address and a login"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-wizard-footer] [data-rcl-control]",
+          "value": "0"
+        }
+      ],
+      "id": "own-primary",
+      "name": "Caller's own primary action",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "initialStep": 0,
+        "nextLabel": "Continue",
+        "pending": false,
+        "previousLabel": "Back",
+        "saveLabel": "Save",
+        "steps": [
+          {
+            "content": "Where it lives.",
+            "id": "one",
+            "title": "Connection details for the machine hosting the production database cluster in the primary region"
+          },
+          {
+            "content": "What gets installed.",
+            "id": "two",
+            "title": "https-internal-gateway-eu-central-1-production-cluster-endpoint-identifier-2026"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Connection details for the machine hosting"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='forms.form-wizard']"
+        }
+      ],
+      "geometry": {
+        "width": "320px"
+      },
+      "id": "overflow",
+      "name": "Long step titles and labels",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "FormWizard"
+}

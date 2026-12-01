@@ -12,7 +12,7 @@ import (
 )
 
 // MergedEvidence combines fresh persisted browser outcomes with recomputed catalog gates.
-func MergedEvidence(ctx context.Context, root string, store *EvidenceStore) ([]GateEvidence, error) {
+func MergedEvidence(ctx context.Context, root string, store *EvidenceStore, env GateEnvironment) ([]GateEvidence, error) {
 	var runtimeDB interface {
 		QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 		QueryRowContext(context.Context, string, ...any) *sql.Row
@@ -38,7 +38,7 @@ func MergedEvidence(ctx context.Context, root string, store *EvidenceStore) ([]G
 		}
 		stale = staleAssetsByGate(root, persisted, definitions, revisions)
 	}
-	computed, err := recomputeEvidenceWithSkip(root, runtimeDB, stale, revisions)
+	computed, err := recomputeEvidenceWithSkip(root, runtimeDB, stale, revisions, env)
 	if err != nil {
 		return nil, err
 	}
@@ -181,8 +181,8 @@ func staleAssetsByGate(root string, persisted []GateEvidence, definitions []Gate
 // catalog gate and observed by Experience Manager. A manager outage is
 // intentionally non-fatal: it leaves the gate absent (and therefore below
 // target) instead of converting an unavailable capture into a pass.
-func MergeExperienceEvidence(ctx context.Context, root string, store *EvidenceStore, fetch ExperienceCaptureFetcher) ([]GateEvidence, error) {
-	evidence, err := MergedEvidence(ctx, root, store)
+func MergeExperienceEvidence(ctx context.Context, root string, store *EvidenceStore, fetch ExperienceCaptureFetcher, env GateEnvironment) ([]GateEvidence, error) {
+	evidence, err := MergedEvidence(ctx, root, store, env)
 	if err != nil || fetch == nil {
 		return evidence, err
 	}

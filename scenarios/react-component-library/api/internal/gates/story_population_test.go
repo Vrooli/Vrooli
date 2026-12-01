@@ -1,43 +1,42 @@
 package gates
 
-import (
-	"encoding/json"
-	"testing"
-)
+import "testing"
 
 // The five-stage pipeline asks whether evidence exists, not whether it shows a
 // component. These tests pin the one measurement that separates the two.
-func TestPersistedEvidenceCarriesPopulationCounts(t *testing.T) {
+func TestMountFindingsRejectABlankRenderAndAcceptARenderedStory(t *testing.T) {
 	t.Parallel()
+	asset := assetDoc{}
+	asset.Asset.Kind = "component"
 
-	// Verbatim shape emitted by the harness for react-component-library:Toast 1.0.10,
+	// The reading the harness emitted for react-component-library:Toast 1.0.10,
 	// whose specimen returns null: five stages green, nothing on the page.
-	raw := []byte(`{"kind":"performance","performance":{"mountMs":2110.6,"commitCount":0,"rerenderCount":0,"nodeCount":0}}`)
-
-	var evidence persistedEvidence
-	if err := json.Unmarshal(raw, &evidence); err != nil {
-		t.Fatalf("unmarshal performance evidence: %v", err)
+	blank := mountFindings("/repo", "overlays.toast", "default", "", MountReading{MountMS: 2110.6}, asset)
+	if len(blank) != 1 || blank[0].Code != "catalog.story_rendered" {
+		t.Fatalf("a blank render must be one story_rendered finding, got %+v", blank)
 	}
-	if evidence.Performance.CommitCount != 0 || evidence.Performance.NodeCount != 0 {
-		t.Fatalf("blank render must decode as zero commits and zero nodes, got %+v", evidence.Performance)
-	}
-	if evidence.Performance.MountMS == 0 {
-		t.Fatal("mountMs must still decode alongside the population counts")
+	// The reading for react-component-library:Banner 1.0.13, story "single".
+	if rendered := mountFindings("/repo", "overlays.banner", "single", "", MountReading{MountMS: 2.8, Commits: 4, Nodes: 18}, asset); len(rendered) != 0 {
+		t.Fatalf("a rendered story within budget must pass, got %+v", rendered)
 	}
 }
 
-func TestPersistedEvidenceDecodesARenderedStory(t *testing.T) {
+func TestMountFindingsHoldAStoryToItsKindsBudgetOrItsDeclaredOne(t *testing.T) {
 	t.Parallel()
-
-	// Verbatim shape from react-component-library:Banner 1.0.13, story "single".
-	raw := []byte(`{"kind":"performance","performance":{"mountMs":2.8,"commitCount":4,"rerenderCount":2,"nodeCount":18}}`)
-
-	var evidence persistedEvidence
-	if err := json.Unmarshal(raw, &evidence); err != nil {
-		t.Fatalf("unmarshal performance evidence: %v", err)
+	slow := MountReading{MountMS: 20, Commits: 1, Nodes: 5}
+	primitive := assetDoc{}
+	primitive.Asset.Kind = "primitive"
+	if findings := mountFindings("/repo", "p.a", "default", "", slow, primitive); len(findings) != 1 || findings[0].Code != "catalog.performance_budget" {
+		t.Fatalf("20ms exceeds the primitive default budget: %+v", findings)
 	}
-	if evidence.Performance.CommitCount == 0 || evidence.Performance.NodeCount == 0 {
-		t.Fatalf("a rendered story must not look empty, got %+v", evidence.Performance)
+	component := assetDoc{}
+	component.Asset.Kind = "component"
+	if findings := mountFindings("/repo", "c.a", "default", "", slow, component); len(findings) != 1 {
+		t.Fatalf("20ms exceeds the component default budget: %+v", findings)
+	}
+	component.Budgets.MountMS = 40
+	if findings := mountFindings("/repo", "c.a", "default", "", slow, component); len(findings) != 0 {
+		t.Fatalf("an explicit budget replaces the default: %+v", findings)
 	}
 }
 

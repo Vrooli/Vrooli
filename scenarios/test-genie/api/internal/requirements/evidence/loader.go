@@ -4,6 +4,8 @@ package evidence
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"path/filepath"
 	"time"
 
@@ -168,27 +170,30 @@ func (l *loader) LoadVitestEvidence(ctx context.Context, scenarioRoot string) (m
 
 // LoadManualValidations loads evidence from manual validation logs.
 func (l *loader) LoadManualValidations(ctx context.Context, scenarioRoot string) (*types.ManualManifest, error) {
-	select {
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	default:
+	scenarioName := filepath.Base(filepath.Clean(scenarioRoot))
+	// Business Health owns the source-side ledger. Use the former runtime
+	// location only when the source ledger has not been created.
+	sourcePath := sharedartifacts.ManualValidationsPath(scenarioRoot)
+	manifest, err := loadManualFromFile(ctx, l.reader, sourcePath, scenarioName)
+	if !errors.Is(err, fs.ErrNotExist) {
+		return manifest, err
 	}
 
 	artifactRoot, err := l.artifactRoot(scenarioRoot)
 	if err != nil {
 		return nil, err
 	}
-	path := sharedartifacts.ManualValidationsPath(artifactRoot)
-	if !l.reader.Exists(path) {
+	legacyPath := sharedartifacts.ManualValidationsPath(artifactRoot)
+	if legacyPath == sourcePath {
 		return nil, nil
 	}
 
-	manifest, err := loadManualFromFile(ctx, l.reader, path)
-	if err != nil {
+	manifest, err = loadManualFromFile(ctx, l.reader, legacyPath, scenarioName)
+	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
 
-	return manifest, nil
+	return manifest, err
 }
 
 // LoadExternalAutomationEvidence loads provider receipts from the two

@@ -139,6 +139,7 @@ func ValidationProviderSpecFromDescriptor(descriptor providerdescriptor.Descript
 	spec.Capabilities = runnability.PhaseCapabilities{
 		Phase:                     name.String(),
 		NeedsUI:                   descriptor.Runnability.NeedsUI,
+		NeedsUIWhenPresent:        descriptor.Runnability.NeedsUIWhenPresent,
 		NeedsAPI:                  descriptor.Runnability.NeedsAPI,
 		MutatesLifecycle:          descriptor.Runnability.MutatesLifecycle,
 		LifecycleDecisionDeferred: descriptor.Runnability.LifecycleDecisionDeferred,

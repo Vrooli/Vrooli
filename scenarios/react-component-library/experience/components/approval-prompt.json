@@ -6,7 +6,7 @@
     "id": "approval-prompt",
     "title": "Approval Prompt",
     "purpose": "Review scoped requests and record a decision without implying permission before acknowledgement.",
-    "storyRef": "../../library/components/ApprovalPrompt/versions/1.2.0/story.json"
+    "storyRef": "../../library/components/ApprovalPrompt/versions/1.2.4/story.json"
   },
   "states": [
     {

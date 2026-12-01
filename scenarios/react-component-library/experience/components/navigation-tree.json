@@ -6,7 +6,7 @@
     "id": "navigation-tree",
     "title": "NavigationTree",
     "purpose": "NavigationTree preserves responsive navigation semantics and token ownership.",
-    "storyRef": "../../library/components/NavigationTree/versions/1.1.8/story.json"
+    "storyRef": "../../library/components/NavigationTree/versions/1.1.9/story.json"
   },
   "states": [
     {
@@ -15,8 +15,8 @@
       "description": "The navigation surface is available."
     },
     {
-      "id": "long-content",
-      "example": "long-content",
+      "id": "overflow",
+      "example": "overflow",
       "description": "Long labels remain operable."
     }
   ],
@@ -39,14 +39,14 @@
       "statement": "The asset exposes a named navigation landmark with a stable hierarchical heading and links.",
       "tier": "machine",
       "elements": ["navigation", "link"],
-      "states": ["default", "long-content"]
+      "states": ["default", "overflow"]
     },
     {
       "id": "tree-no-overflow",
       "type": "no-document-horizontal-overflow",
       "statement": "Long navigation labels remain bounded without document-level horizontal overflow.",
       "tier": "machine",
-      "states": ["default", "long-content"]
+      "states": ["default", "overflow"]
     }
   ],
   "bindings": {

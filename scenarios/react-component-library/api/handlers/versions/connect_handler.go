@@ -96,7 +96,7 @@ func (h *connectHandler) CleanupDraft(ctx context.Context, req *connect.Request[
 	if h.deps.Ledger == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("version lifecycle is not configured"))
 	}
-	item, err := h.deps.Ledger.CleanupDraft(ctx, req.Msg.GetComponentId(), int(req.Msg.GetOlderThanDays()), req.Msg.GetConfirm())
+	item, err := h.deps.Ledger.CleanupDraft(ctx, req.Msg.GetComponentId(), int(req.Msg.GetOlderThanDays()), req.Msg.GetConfirm(), req.Msg.GetForce())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}

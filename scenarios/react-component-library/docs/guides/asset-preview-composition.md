@@ -566,9 +566,17 @@ require separate build evidence.
 
 Preview compilation now resolves library imports from authored catalog sources,
 not the installed package distribution. A major import inside a version or its
-companions uses that version's `dependencies.json` recorded version. A missing
-ledger entry or unavailable recorded version fails compilation; a newer release
-does not silently replace it. Generated compositions use exact imports directly.
+companions means different things to a released version and to a draft. A
+released version is frozen: it uses its `dependencies.json` recorded version, a
+missing ledger entry or unavailable recorded version fails compilation, and a
+newer release never silently replaces it. A draft means the newest active
+release on that major now (`components.ActiveReleaseOnMajor`: exact releases
+only, numeric order, not deprecated or evicted); its lock is derived from that
+same rule and is not read, so publishing a dependency reaches its dependents'
+drafts and the revision folded into their test reports (`catalogcoverage`
+`VersionRevisionResolver`) moves with it, with no regeneration step between.
+`library/dependency-resolution-cases.json` pins this rule together with the lock
+generator. Generated compositions use exact imports directly.
 The browser dependency-header scan follows the same recorded imports and omits
 TypeScript-only references and stylesheet files from its runtime module scan.
 

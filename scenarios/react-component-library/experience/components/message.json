@@ -6,7 +6,7 @@
     "id": "message",
     "title": "Message",
     "purpose": "Present an attributed message with accessible content, actions and recovery.",
-    "storyRef": "../../library/components/Message/versions/1.2.0/story.json"
+    "storyRef": "../../library/components/Message/versions/1.2.5/story.json"
   },
   "states": [
     {

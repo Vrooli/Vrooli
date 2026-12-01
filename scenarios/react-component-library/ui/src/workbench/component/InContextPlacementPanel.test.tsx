@@ -25,9 +25,28 @@ function candidate(overrides: Partial<SlotScore> & Pick<SlotScore, "slotId" | "l
 function decision(overrides: Partial<PlacementDecision> = {}): PlacementDecision {
   const candidates = [
     candidate({ slotId: "action", label: "Header action" }),
-    candidate({ slotId: "metric", label: "Metric region", role: "metric", roleMatch: "accepted", index: 1 }),
-    candidate({ slotId: "list", label: "List region", role: "list", roleMatch: "accepted", index: 2 }),
-    candidate({ slotId: "hero", label: "Hero region", role: "hero", roleMatch: "mismatch", compatible: false, index: 3 }),
+    candidate({
+      slotId: "metric",
+      label: "Metric region",
+      role: "metric",
+      roleMatch: "accepted",
+      index: 1,
+    }),
+    candidate({
+      slotId: "list",
+      label: "List region",
+      role: "list",
+      roleMatch: "accepted",
+      index: 2,
+    }),
+    candidate({
+      slotId: "hero",
+      label: "Hero region",
+      role: "hero",
+      roleMatch: "mismatch",
+      compatible: false,
+      index: 3,
+    }),
   ];
   return {
     profile: { kind: "button", kinds: ["button", "action"], size: { w: 140, h: 44 } },
@@ -44,13 +63,15 @@ afterEach(() => cleanup());
 
 describe("InContextPlacementPanel", () => {
   it("shows the top three candidates and reveals the rest on request", () => {
-    render(<InContextPlacementPanel decision={decision()} slotHeight={44} onSlotChoice={vi.fn()} />);
+    render(
+      <InContextPlacementPanel decision={decision()} slotHeight={44} onSlotChoice={vi.fn()} />,
+    );
     expect(screen.queryByTestId("slot-candidate-hero")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "workbench.component.ctxShowAll" }));
     expect(screen.getByTestId("slot-candidate-hero")).toBeInTheDocument();
   });
 
-  it("warns when a slot accepts the kind but is not the natural role", () => {
+  it("names how the slot matched without restating the check verdict", () => {
     const region = candidate({
       slotId: "region",
       label: "Live component",
@@ -64,13 +85,20 @@ describe("InContextPlacementPanel", () => {
         onSlotChoice={vi.fn()}
       />,
     );
-    expect(screen.getByRole("status")).toHaveTextContent("workbench.component.ctxRoleWarning");
-    expect(screen.getAllByTestId("slot-match")[0]).toHaveTextContent("workbench.component.ctxMatchAccepted");
+    // The Placement check row owns the verdict and its reason; the panel owns
+    // the selection and why it won.
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getAllByTestId("slot-match")[0]).toHaveTextContent(
+      "workbench.component.ctxMatchAccepted",
+    );
   });
 
-  it("does not warn when the role is a natural home for the kind", () => {
-    render(<InContextPlacementPanel decision={decision()} slotHeight={44} onSlotChoice={vi.fn()} />);
-    expect(screen.queryByTestId("slot-role-warning")).not.toBeInTheDocument();
-    expect(screen.getAllByTestId("slot-match")[0]).toHaveTextContent("workbench.component.ctxMatchFamily");
+  it("labels a natural role as a family match", () => {
+    render(
+      <InContextPlacementPanel decision={decision()} slotHeight={44} onSlotChoice={vi.fn()} />,
+    );
+    expect(screen.getAllByTestId("slot-match")[0]).toHaveTextContent(
+      "workbench.component.ctxMatchFamily",
+    );
   });
 });

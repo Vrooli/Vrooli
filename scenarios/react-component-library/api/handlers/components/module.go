@@ -31,6 +31,7 @@ import (
 
 	"react-component-library/internal/components"
 	"react-component-library/internal/experience"
+	"react-component-library/internal/gates"
 	"react-component-library/internal/module"
 	previewdomain "react-component-library/internal/preview"
 	"react-component-library/internal/versionledger"
@@ -90,6 +91,12 @@ func WithPreviewService(service previewdomain.Service) ModuleOption {
 	return func(d *Deps) { d.Preview = service }
 }
 
+// WithVersionProver installs the browser component-test runner that publishing
+// uses to prove the draft before it is frozen and the release after.
+func WithVersionProver(prover components.VersionProver) ModuleOption {
+	return func(d *Deps) { d.Prover = prover }
+}
+
 // WithPresenceReconciler makes a completed index converge the working-tree
 // projection with the reachability graph. The request-level no_reconcile flag
 // remains available for diagnostics and controlled migrations.
@@ -114,7 +121,7 @@ func ModuleFromService(svc components.Service, repo components.Repository, sourc
 	connectPath, connectHandler := componentsconnect.NewComponentsServiceHandler(handler)
 	authoringPort := NewAuthoringConnectHandler(AuthoringDeps{
 		Service: d.Service, Authoring: d.Authoring, Repo: d.Repo,
-		SourceRoot: d.SourceRoot, Logger: d.Logger, Preview: d.Preview,
+		SourceRoot: d.SourceRoot, Logger: d.Logger, Preview: d.Preview, Prover: d.Prover,
 	})
 	authoringPath, authoringHandler := authoringconnect.NewComponentAuthoringServiceHandler(authoringPort)
 	return module.Module{
@@ -144,6 +151,9 @@ func BuildService(db sqlExecutor, clk schedule.Clock, sourceRoot string) (compon
 	repo := components.NewSQLiteRepository(db, clk)
 	svc := components.NewServiceWithContent(repo, components.NewFSContentStore(sourceRoot))
 	components.SetTypeScriptChecker(svc, components.NewPackageTypeScriptChecker(sourceRoot))
+	if repoRoot := components.RepositoryRootFromLibrary(sourceRoot); repoRoot != "" {
+		components.SetReleaseDebtRetirer(svc, gates.NewReleaseDebtRetirer(repoRoot))
+	}
 	return svc, repo
 }
 
@@ -552,6 +562,35 @@ var Endpoints = []module.EndpointDescriptor{
 			{Status: 400, Code: "invalid_argument", Description: "Component source_path escapes configured root"},
 			{Status: 412, Code: "failed_precondition", Description: "expected_sha256 did not match on-disk digest"},
 			{Status: 500, Code: "internal", Description: "Filesystem write failure"},
+		},
+	},
+	{
+		ID:          "components_content_delete",
+		Path:        authoringconnect.ComponentAuthoringServiceDeleteComponentContentProcedure,
+		Method:      "POST",
+		Summary:     "Delete a companion file from a component's open draft",
+		Description: "Removes one companion file (for example selectors.json or a stray probe) from the component's open draft and refreshes the derived catalog and draft index. Fails when the component has no draft (released versions are immutable) and refuses the entry source file. Pass expected_sha256 to guard against deleting a file that changed.",
+		Category:    "components",
+		Request: &module.Schema{
+			Type: "object",
+			Properties: map[string]string{
+				"id":              "string",
+				"path":            "string (file name in the draft version folder)",
+				"expected_sha256": "string (optional)",
+			},
+		},
+		Response: &module.Schema{
+			Type: "object",
+			Properties: map[string]string{
+				"sha256":      "string (hex digest of the content removed)",
+				"source_path": "string",
+			},
+		},
+		Errors: []module.ErrorDesc{
+			{Status: 404, Code: "not_found", Description: "No component with that id, or no such file in the draft"},
+			{Status: 400, Code: "invalid_argument", Description: "No open draft, the entry source, or a path outside the draft version folder"},
+			{Status: 412, Code: "failed_precondition", Description: "expected_sha256 did not match the file's current digest"},
+			{Status: 500, Code: "internal", Description: "Filesystem failure"},
 		},
 	},
 	{

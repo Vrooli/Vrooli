@@ -1,17 +1,23 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { useTranslation } from "../../i18n";
 import type { CatalogAsset, WorkbenchStory } from "../data";
 import type { Template } from "../templates/spec";
-import { parseCssColor, relativeLuminance } from "./instruments";
-import { buildContextChecks, type ContextCheckRow, type Translate } from "./contextChecks";
+import { useTranslate } from "../translate";
+import { buildContextChecks, type ContextCheckRow } from "./contextChecks";
 import { InContextCanvas } from "./InContextCanvas";
 import { InContextPlacementPanel } from "./InContextPlacementPanel";
 import { InContextToolbar } from "./InContextToolbar";
 import type { FixtureStatus } from "./FixtureFrame";
 import type { FixturePaint } from "./fixtureBench";
-import { componentProbeContrast, type ComponentProbe } from "./componentProbe";
+import { buildFitRows, smallTargetsOf, type FixtureReading } from "./fixtureChecks";
 import { placeComponent, type PlacementDecision } from "./placement";
+import {
+  applyThemeChoice,
+  paletteScheme,
+  simulationFilter,
+  type PreviewEnvironmentState,
+} from "./previewEnvironment";
 import { useInContextMeasurements } from "./useInContextMeasurements";
 import {
   SAFE_BOTTOM,
@@ -24,7 +30,8 @@ import "./incontext.css";
 
 export type Device = DeviceKind;
 
-export type InstrumentId = "guides" | "overflow" | "targets" | "contrast" | "blur";
+/** Page-level overlays that only exist in context; the shared ones live in the preview environment. */
+export type InstrumentId = "guides" | "overflow";
 
 export type Instruments = Record<InstrumentId, boolean>;
 
@@ -48,23 +55,13 @@ export interface InContextStageProps {
   slotChoice: string | null;
   onSlotChoice: (slotId: string | null) => void;
   onReport: (report: InContextReport) => void;
-  /** State coverage from the experience contract, when the caller has it. */
-  states?: {
-    total: number;
-    covered: number;
-    status: string;
-    captures?: number;
-    latest?: string;
-    message?: string;
-  } | null;
+  /** The environment shared with the Fixtures tab. */
+  environment: PreviewEnvironmentState;
 }
 
 const DEFAULT_INSTRUMENTS: Instruments = {
   guides: true,
   overflow: true,
-  targets: true,
-  contrast: true,
-  blur: false,
 };
 
 function themeFor(template: Template): {
@@ -89,16 +86,14 @@ function themeFor(template: Template): {
     "--color-focus": p.accent,
     "--color-field": p.surfaceAlt,
   };
-  const bg = parseCssColor(p.bg);
-  const resolved = bg && relativeLuminance(bg) > 0.45 ? "light" : "dark";
-  return { id: `template:${template.id}`, tokens, resolved };
+  return { id: `template:${template.id}`, tokens, resolved: paletteScheme(p) };
 }
 
 export function InContextStage({
   asset,
   story,
   version,
-  template,
+  template: pageTemplate,
   templates,
   onTemplateChange,
   device,
@@ -106,9 +101,15 @@ export function InContextStage({
   slotChoice,
   onSlotChoice,
   onReport,
-  states = null,
+  environment,
 }: InContextStageProps) {
   const { t } = useTranslation();
+  // The environment's theme repaints the page template's neutrals, so the page
+  // and the specimen on it change together; everything below reads this one.
+  const template = useMemo(
+    () => applyThemeChoice(pageTemplate, environment.value.theme),
+    [pageTemplate, environment.value.theme],
+  );
 
   const [viewport, setViewport] = useState<ViewportPreset>(() => presetFor(device));
   const [instruments, setInstruments] = useState<Instruments>(DEFAULT_INSTRUMENTS);
@@ -116,7 +117,9 @@ export function InContextStage({
   const [reloadKey, setReloadKey] = useState(0);
   const [scale, setScale] = useState(1);
   const [paint, setPaint] = useState<FixturePaint | null>(null);
-  const [probe, setProbe] = useState<ComponentProbe | null>(null);
+  // The harness's fit verdicts for the specimen as it sits in this slot.
+  // undefined = not reported yet; null = reported but unreadable.
+  const [fixtureChecks, setFixtureChecks] = useState<FixtureReading>(undefined);
 
   const canvasRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -127,8 +130,8 @@ export function InContextStage({
 
   useEffect(() => {
     setPaint(null);
-    setProbe(null);
-  }, [storyId, template.id]);
+    setFixtureChecks(undefined);
+  }, [storyId, template.id, version]);
 
   // The frame is a physical choice; the viewport is what is tested. Switching
   // frames follows the device's natural viewport, but a person can then test
@@ -153,7 +156,7 @@ export function InContextStage({
   const renderSpec = template.spec;
 
   const theme = useMemo(() => themeFor(template), [template]);
-  // A palette edit changes the tokens but not the spec. The contrast probe has
+  // A palette edit changes the tokens but not the spec; the page overlays have
   // to re-read the page when the surface changes, so the tokens are a dep.
   const themeSignature = useMemo(() => `${theme.id}:${JSON.stringify(theme.tokens)}`, [theme]);
 
@@ -166,15 +169,13 @@ export function InContextStage({
     safeTop: SAFE_TOP[device],
     safeBottom: SAFE_BOTTOM[device],
     overflowEnabled: instruments.overflow,
-    targetsEnabled: instruments.targets,
-    contrastEnabled: instruments.contrast,
     renderSpec,
     templateId: template.id,
     themeSignature,
     status,
     storyId,
   });
-  const { overflow, marks, targets, typeInfo, pageType, safeArea, contrast } = measurements;
+  const { overflow, marks, pageType, safeArea } = measurements;
 
   // A real page can be taller than the device viewport. Bring the chosen slot
   // into view instead of leaving the operator looking at the page header while
@@ -231,37 +232,10 @@ export function InContextStage({
   }, [viewport.width]);
 
   /* ── checks + report ────────────────────────────────────────────────────── */
-  const translate = useCallback<Translate>(
-    (key, options) => t(key as never, options as never) as unknown as string,
-    [t],
-  );
-
-  const componentContrast = useMemo(() => {
-    if (!instruments.contrast) {
-      return { on: false, ratio: null, label: "", background: "" };
-    }
-    if (probe?.measured) {
-      return componentProbeContrast(probe);
-    }
-    return {
-      on: true,
-      ratio: contrast?.ratio ?? null,
-      label: contrast?.label ?? "",
-      background: contrast?.background ?? "",
-    };
-  }, [contrast, instruments.contrast, probe]);
-
-  const componentType = useMemo(() => {
-    if (probe?.measured) {
-      const type = probe.typography;
-      if (!type) return { fontFamily: "—", fontSize: "—" };
-      return { fontFamily: type.fontFamily, fontSize: type.fontSize };
-    }
-    return typeInfo ? { fontFamily: typeInfo.fontFamily, fontSize: typeInfo.fontSize } : null;
-  }, [probe, typeInfo]);
+  const translate = useTranslate();
 
   const rows = useMemo(() => {
-    return buildContextChecks(
+    const contextRows = buildContextChecks(
       {
         slot: chosen.chosen
           ? {
@@ -283,38 +257,27 @@ export function InContextStage({
             : chosen.profile.size,
         },
         overflow,
-        type: componentType,
-        touch:
-          instruments.targets && probe?.measured
-            ? { on: true, ...probe.targets }
-            : instruments.targets && targets
-              ? { on: true, ...targets }
-              : { on: false, small: 0, total: 0 },
-        contrast: componentContrast,
-        states,
         safeArea:
           instruments.guides && safeArea
             ? { on: true, ...safeArea }
             : { on: false, top: 0, gap: 0, height: viewport.height, safeTop, safeBottom },
-        squint: { on: instruments.blur },
+        squint: { on: environment.value.blurPx > 0 },
       },
       translate,
     );
+    // Component fit comes from the harness verdicts, the same rows the
+    // Fixtures tab shows. The page instruments above only draw overlays.
+    return [...buildFitRows(fixtureChecks, translate, environment.value), ...contextRows];
   }, [
     chosen,
-    componentContrast,
-    instruments.blur,
+    fixtureChecks,
+    environment.value,
     instruments.guides,
-    instruments.targets,
     overflow,
     safeArea,
     safeBottom,
     safeTop,
-    componentType,
     paint,
-    probe,
-    states,
-    targets,
     translate,
     viewport.height,
   ]);
@@ -346,6 +309,7 @@ export function InContextStage({
         onTemplateChange={onTemplateChange}
         status={status}
         onReload={() => setReloadKey((value) => value + 1)}
+        environment={environment}
       />
 
       <p
@@ -388,6 +352,8 @@ export function InContextStage({
           viewport={viewport}
           scale={scale}
           instruments={instruments}
+          environment={environment.value}
+          filter={simulationFilter(environment.value)}
           status={status}
           reloadKey={reloadKey}
           slotHeight={slotHeight}
@@ -395,7 +361,8 @@ export function InContextStage({
           safeBottom={safeBottom}
           pageType={pageType}
           marks={marks}
-          contrast={contrast}
+          targets={environment.value.targets ? smallTargetsOf(fixtureChecks) : []}
+          paint={paint}
           theme={theme}
           canvasRef={canvasRef}
           pageRef={pageRef}
@@ -403,7 +370,7 @@ export function InContextStage({
           probeRef={probeRef}
           onStatus={setStatus}
           onMeasure={setPaint}
-          onProbe={setProbe}
+          onChecks={setFixtureChecks}
           onReload={() => setReloadKey((value) => value + 1)}
         />
       </div>

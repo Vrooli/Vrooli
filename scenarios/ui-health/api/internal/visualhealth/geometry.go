@@ -73,7 +73,9 @@ func geometryFindings(step *visualpb.VisualStepArtifact, snap layoutSnapshot) []
 				Remediation: "Keep application navigation and chrome inside the captured viewport.", StepId: step.GetStepId(),
 			})
 		}
-		if snap.mobileLike() && el.isInteractive() && !el.Disabled && (el.Width < minMobileTapTargetPx || el.Height < minMobileTapTargetPx) {
+		if snap.mobileLike() && el.isInteractive() && !el.Disabled &&
+			(!snap.TouchTargetsViewportOnly || layoutIntersectsViewport(el, snap)) &&
+			(el.Width < minMobileTapTargetPx || el.Height < minMobileTapTargetPx) {
 			findings = append(findings, &visualpb.VisualFinding{
 				Code: "visual_touch_target_too_small", Severity: severityError, Category: categoryLayout,
 				Message:     "interactive control is smaller than the mobile touch target floor",

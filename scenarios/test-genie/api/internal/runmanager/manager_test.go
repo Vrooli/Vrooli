@@ -78,8 +78,8 @@ func verifiedPairContext(operation string) context.Context {
 
 func TestDurableRunPreservesAndPartitionsSupplementalProof(t *testing.T) {
 	exec := &authorityExecutor{contexts: make(chan context.Context, 1), release: make(chan struct{})}
-	m := New(exec, t.TempDir())
-	defer func() { close(exec.release); m.Shutdown() }()
+	m := managedManagerAt(t, exec, t.TempDir())
+	defer close(exec.release)
 	ctx, cancel := context.WithCancel(verifiedPairContext("proof-a"))
 	input := startInput("demo")
 	input.Request.RunID = "explicit-proof"
@@ -108,8 +108,8 @@ func TestDurableRunPreservesAndPartitionsSupplementalProof(t *testing.T) {
 
 func TestDurableRunCarriesOnlyVerifiedBrowserGrantRequestLocally(t *testing.T) {
 	exec := &authorityExecutor{contexts: make(chan context.Context, 2), release: make(chan struct{})}
-	m := New(exec, t.TempDir())
-	defer func() { close(exec.release); m.Shutdown() }()
+	m := managedManagerAt(t, exec, t.TempDir())
+	defer close(exec.release)
 
 	verifiedInitiator := browsergrant.AttachRequestReceipt(verifiedContext(t, "agent-request-token"), []string{"opaque-browser-grant"})
 	input := startInput("audio-tools")
@@ -139,8 +139,8 @@ func TestDurableRunCarriesOnlyVerifiedBrowserGrantRequestLocally(t *testing.T) {
 
 func TestDurableRunCarriesVerifiedAuthorityAndPartitionsCoalescing(t *testing.T) {
 	exec := &authorityExecutor{contexts: make(chan context.Context, 1), release: make(chan struct{})}
-	m := New(exec, t.TempDir())
-	defer func() { close(exec.release); m.Shutdown() }()
+	m := managedManagerAt(t, exec, t.TempDir())
+	defer close(exec.release)
 	ctx, cancel := context.WithCancel(verifiedContext(t, "agent-a"))
 	input := startInput("demo")
 	started, err := m.Start(StartOptions{Input: input, Initiator: ctx})
@@ -181,8 +181,8 @@ func TestQueuedAndRunningAuthorityIsReverifiedAtDownstreamBoundary(t *testing.T)
 	t.Setenv("TEST_GENIE_MAX_CONCURRENT_RUNS", "1")
 	exec := &authorityExecutor{contexts: make(chan context.Context, 2), release: make(chan struct{}, 2)}
 	root := t.TempDir()
-	m := New(exec, root)
-	defer func() { exec.release <- struct{}{}; exec.release <- struct{}{}; m.Shutdown() }()
+	m := managedManagerAt(t, exec, root)
+	defer func() { exec.release <- struct{}{}; exec.release <- struct{}{} }()
 	var valid atomic.Bool
 	valid.Store(true)
 	verifier := provenance.VerifierFunc(func(token string) (*cliutil.VerifyResult, error) {
@@ -370,6 +370,16 @@ func startInput(scenario string) execution.SuiteExecutionInput {
 	return execution.SuiteExecutionInput{Request: orchestrator.SuiteExecutionRequest{ScenarioName: scenario}}
 }
 
+// managedManagerAt owns Manager cleanup for one test. Executors with a release
+// channel should release it through a test defer; Go defers run before t.Cleanup,
+// so shutdown always happens after the test has let active executions finish.
+func managedManagerAt(t *testing.T, exec Executor, artifactRoot string) *Manager {
+	t.Helper()
+	m := New(exec, artifactRoot)
+	t.Cleanup(m.Shutdown)
+	return m
+}
+
 // startRun starts a run and fails the test on a (non-busy) error, returning the
 // run id. Tests that assert coalescing/rejection call m.Start directly.
 func startRun(t *testing.T, m *Manager, opts StartOptions) string {
@@ -413,8 +423,7 @@ func TestEvidenceProducerUsesDurableRunAdmissionWithoutSuitePlanning(t *testing.
 	root := t.TempDir()
 	exec := newFakeExecutor(root)
 	exec.result = &orchestrator.SuiteExecutionResult{ScenarioName: "provider", Success: true, Verdict: "PRODUCER_COMPLETED"}
-	m := New(exec, root)
-	defer m.Shutdown()
+	m := managedManagerAt(t, exec, root)
 	m.SetCapacityBroker(&shadowTestBroker{lease: &shadowTestLease{}, verdict: sharedcapacity.Verdict{Kind: "grant"}})
 	m.WithSuiteEnvelopeProvider(func(context.Context) ([]execution.SuiteEnvelopeEstimate, error) {
 		t.Fatal("producer entered suite planning")
@@ -694,8 +703,7 @@ func TestEvidenceProducerContainedExecutionPublishesBoundedRunArtifacts(t *testi
 	outputRoot := filepath.Join(providerRoot, ".vrooli", "evidence")
 	recorder := &evidenceExecutionRecorder{}
 	execService := execution.NewSuiteExecutionService(nil, recorder)
-	m := New(execService, providerRoot).WithArtifactRootResolver(func(string) (string, error) { return artifactRoot, nil })
-	defer m.Shutdown()
+	m := managedManagerAt(t, execService, providerRoot).WithArtifactRootResolver(func(string) (string, error) { return artifactRoot, nil })
 	command := &execution.EvidenceProducerCommand{Provider: "provider", Name: "refresh", Argv: []string{"/bin/sh", "-c", "printf producer-output; printf retained-file > /dev/shm/tg-output/receipt.json"}, WorkingDirectory: providerRoot, OutputRoot: outputRoot, Timeout: 2 * time.Second, MaximumOutputBytes: 32, DescriptorDigest: "sha256:descriptor", SourceIdentity: "candidate-id"}
 	started, err := m.Start(StartOptions{Input: execution.SuiteExecutionInput{Request: orchestrator.SuiteExecutionRequest{ScenarioName: "provider", RunID: runID, RetainForEvidence: true}, EvidenceProducer: command}})
 	if err != nil {
@@ -824,8 +832,7 @@ func TestRetainedEvidenceSetUsesPublishedCatalogAndOwnerByteChecksums(t *testing
 
 func TestNewPreservesConcurrentRunFloor(t *testing.T) {
 	t.Setenv("TEST_GENIE_MAX_CONCURRENT_RUNS", "0")
-	m := New(newFakeExecutor(""), "")
-	defer m.Shutdown()
+	m := managedManagerAt(t, newFakeExecutor(""), "")
 
 	if m.maxConcurrentRuns != defaultMaxConcurrentRuns {
 		t.Fatalf("max concurrent runs = %d, want default %d", m.maxConcurrentRuns, defaultMaxConcurrentRuns)
@@ -833,8 +840,7 @@ func TestNewPreservesConcurrentRunFloor(t *testing.T) {
 }
 
 func TestAdaptiveConcurrencyRespectsFloorCeilingAndHoldVerdicts(t *testing.T) {
-	m := New(newFakeExecutor(""), "")
-	defer m.Shutdown()
+	m := managedManagerAt(t, newFakeExecutor(""), "")
 	m.maxConcurrentRuns, m.minConcurrentRuns = 4, 2
 	m.EnableAdaptiveConcurrency()
 	if m.effectiveConcurrent != 2 {
@@ -871,8 +877,7 @@ func TestAdaptiveConcurrencyRespectsFloorCeilingAndHoldVerdicts(t *testing.T) {
 func TestShadowAdmissionDoesNotChangeIntegerAdmission(t *testing.T) {
 	exec := newFakeExecutor("")
 	exec.result = &orchestrator.SuiteExecutionResult{ScenarioName: "demo", Success: true, Verdict: "PASS"}
-	m := New(exec, t.TempDir())
-	defer m.Shutdown()
+	m := managedManagerAt(t, exec, t.TempDir())
 	lease := &shadowTestLease{}
 	broker := &shadowTestBroker{lease: lease, verdict: sharedcapacity.Verdict{Kind: "defer", Reason: "test saturation"}}
 	m.SetCapacityBroker(broker)
@@ -896,8 +901,7 @@ func TestShadowAdmissionDoesNotChangeIntegerAdmission(t *testing.T) {
 func TestShadowBrokerErrorDoesNotFailRun(t *testing.T) {
 	exec := newFakeExecutor("")
 	exec.result = &orchestrator.SuiteExecutionResult{ScenarioName: "demo", Success: true, Verdict: "PASS"}
-	m := New(exec, t.TempDir())
-	defer m.Shutdown()
+	m := managedManagerAt(t, exec, t.TempDir())
 	broker := &shadowTestBroker{err: errors.New("broker unavailable")}
 	m.SetCapacityBroker(broker)
 	m.WithSuiteEnvelopeProvider(func(context.Context) ([]execution.SuiteEnvelopeEstimate, error) {
@@ -915,8 +919,7 @@ func TestShadowBrokerErrorDoesNotFailRun(t *testing.T) {
 
 func TestAdaptiveSuiteLeaseReleasesOnTerminalRun(t *testing.T) {
 	exec := newFakeExecutor("")
-	m := New(exec, t.TempDir())
-	defer m.Shutdown()
+	m := managedManagerAt(t, exec, t.TempDir())
 	lease := &shadowTestLease{}
 	broker := &shadowTestBroker{lease: lease, verdict: sharedcapacity.Verdict{Kind: "grant"}}
 	m.SetCapacityBroker(broker)
@@ -941,8 +944,7 @@ func TestAdaptiveSuiteLeaseReleasesOnTerminalRun(t *testing.T) {
 func TestTwelveMemberReservationUsesItsOwnQueueBucket(t *testing.T) {
 	exec := newFakeExecutor("")
 	exec.blockOnCtx = true
-	m := New(exec, t.TempDir())
-	defer m.Shutdown()
+	m := managedManagerAt(t, exec, t.TempDir())
 	m.maxConcurrentRuns = 1
 	m.effectiveConcurrent = 1
 	const reservationID = "gct:collection:1:agi:sample"
@@ -993,8 +995,7 @@ func TestCompatibleRunCoalescesAcrossCollectionReservations(t *testing.T) {
 func TestReservationExpiresWhenDeclaredMembersTerminate(t *testing.T) {
 	exec := newFakeExecutor("")
 	exec.blockOnCtx = true
-	m := New(exec, t.TempDir())
-	defer m.Shutdown()
+	m := managedManagerAt(t, exec, t.TempDir())
 	input := inputWith("member", "comprehensive")
 	input.Request.CollectionReservationID = "gct:collection:2:agi:sample"
 	input.Request.CollectionReservationMemberCount = 1
@@ -1017,7 +1018,7 @@ func TestReservationExpiresWhenDeclaredMembersTerminate(t *testing.T) {
 func TestStartedRunSurvivesWaiterCancellation(t *testing.T) {
 	exec := newFakeExecutor("")
 	exec.result = &orchestrator.SuiteExecutionResult{ScenarioName: "demo", Success: true, Verdict: "PASS", CompletedAt: time.Now().UTC()}
-	m := New(exec, t.TempDir())
+	m := managedManagerAt(t, exec, t.TempDir())
 
 	runID := startRun(t, m, StartOptions{Input: startInput("demo")})
 	<-exec.started
@@ -1057,7 +1058,7 @@ func TestPreparationProgressIsVisibleBeforeTheFirstPhase(t *testing.T) {
 		Timestamp: time.Now(),
 	}}
 	exec.result = &orchestrator.SuiteExecutionResult{ScenarioName: "demo", Success: true, Verdict: "PASS", CompletedAt: time.Now().UTC()}
-	m := New(exec, t.TempDir())
+	m := managedManagerAt(t, exec, t.TempDir())
 
 	runID := startRun(t, m, StartOptions{Input: startInput("demo")})
 	<-exec.started
@@ -1107,7 +1108,7 @@ func TestMultipleFollowersSeeFullSequence(t *testing.T) {
 		phaseEvent(orchestrator.EventPhaseEnd, "standards", "passed"),
 	}
 	exec.result = &orchestrator.SuiteExecutionResult{ScenarioName: "demo", Success: true, Verdict: "PASS", CompletedAt: time.Now().UTC()}
-	m := New(exec, t.TempDir())
+	m := managedManagerAt(t, exec, t.TempDir())
 
 	runID := startRun(t, m, StartOptions{Input: startInput("demo")})
 	<-exec.started
@@ -1158,8 +1159,7 @@ func TestDurableTerminalReconciliationPreservesNotEvaluatedVerdict(t *testing.T)
 			{Name: "unit", Status: "skipped"},
 		},
 	}
-	m := New(exec, root)
-	defer m.Shutdown()
+	m := managedManagerAt(t, exec, root)
 
 	runID := startRun(t, m, StartOptions{Input: startInput("demo")})
 	<-exec.started
@@ -1223,8 +1223,7 @@ func TestAbortDeadlineReturnsNonterminalStatusAndError(t *testing.T) {
 	// This executor deliberately ignores the run's cancellation and waits for an
 	// external release, so Abort must expose its caller deadline instead of
 	// returning an in-progress snapshot as a successful terminal result.
-	m := New(exec, root)
-	defer m.Shutdown()
+	m := managedManagerAt(t, exec, root)
 	var releaseOnce sync.Once
 	release := func() { releaseOnce.Do(func() { close(exec.release) }) }
 	defer release()
@@ -1255,9 +1254,8 @@ func TestAbortDeadlineReturnsNonterminalStatusAndError(t *testing.T) {
 func TestAbortOwnerBoundReturnsNonterminalStatusForBackgroundCaller(t *testing.T) {
 	root := t.TempDir()
 	exec := newFakeExecutor(root + "/demo")
-	m := New(exec, root)
+	m := managedManagerAt(t, exec, root)
 	m.abortWait = 20 * time.Millisecond
-	defer m.Shutdown()
 	var releaseOnce sync.Once
 	release := func() { releaseOnce.Do(func() { close(exec.release) }) }
 	defer release()
@@ -1483,14 +1481,13 @@ func blockingManager(t *testing.T) (*Manager, *fakeExecutor, func()) {
 	t.Helper()
 	exec := newFakeExecutor("")
 	exec.result = &orchestrator.SuiteExecutionResult{ScenarioName: "demo", Success: true, Verdict: "PASS", CompletedAt: time.Now().UTC()}
-	m := New(exec, t.TempDir())
+	m := managedManagerAt(t, exec, t.TempDir())
 	released := false
 	return m, exec, func() {
 		if !released {
 			released = true
 			close(exec.release)
 		}
-		m.Shutdown()
 	}
 }
 
@@ -1563,8 +1560,7 @@ func TestExplicitRunIDWithUnknownPriorIntentFailsClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	exec := newFakeExecutor(filepath.Join(root, "demo"))
-	m := New(exec, root)
-	defer m.Shutdown()
+	m := managedManagerAt(t, exec, root)
 	input := inputWith("demo", "comprehensive")
 	input.Request.RunID = "legacy-explicit"
 	if _, err := m.Start(StartOptions{Input: input}); err == nil {
@@ -1710,7 +1706,7 @@ func TestStartDifferentScenariosRunConcurrently(t *testing.T) {
 func TestRetireGraceLingererDoesNotBlock(t *testing.T) {
 	exec := newFakeExecutor("")
 	exec.result = &orchestrator.SuiteExecutionResult{ScenarioName: "demo", Success: true, Verdict: "PASS", CompletedAt: time.Now().UTC()}
-	m := New(exec, t.TempDir())
+	m := managedManagerAt(t, exec, t.TempDir())
 
 	first := startRun(t, m, StartOptions{Input: inputWith("demo", "comprehensive")})
 	<-exec.started
@@ -1865,9 +1861,8 @@ func TestGlobalCapQueuesBeyondLimit(t *testing.T) {
 	root := t.TempDir()
 	exec := newFakeExecutor("")
 	exec.blockOnCtx = true
-	m := New(exec, root)
+	m := managedManagerAt(t, exec, root)
 	m.maxConcurrentRuns = 1
-	defer m.Shutdown()
 
 	aID := startRun(t, m, StartOptions{Input: startInput("a")})
 	if st, _ := m.Status("a", aID); st.Status != sharedruns.StatusInProgress {
@@ -1895,9 +1890,8 @@ func TestExclusiveBASResourceQueuesAcrossScenarios(t *testing.T) {
 	root := t.TempDir()
 	exec := newFakeExecutor("")
 	exec.blockOnCtx = true
-	m := New(exec, root)
+	m := managedManagerAt(t, exec, root)
 	m.maxConcurrentRuns = 2
-	defer m.Shutdown()
 
 	firstInput := inputWith("bas-owner", "comprehensive")
 	firstInput.Request.AdmissionResources = []string{"workflow-engine"}
@@ -1928,7 +1922,7 @@ func TestExclusiveBASResourceQueuesAcrossScenarios(t *testing.T) {
 }
 
 func TestPreviewAdmissionIsNonBlockingAndBounded(t *testing.T) {
-	m := New(newFakeExecutor(""), t.TempDir())
+	m := managedManagerAt(t, newFakeExecutor(""), t.TempDir())
 	m.previewTokens = make(chan struct{}, 1)
 	m.maxPreviewPerCaller = 2 // exercise the global gate in this test
 	release, err := m.TryAcquirePreview()
@@ -1953,11 +1947,10 @@ func TestPreviewAdmissionIsNonBlockingAndBounded(t *testing.T) {
 
 func TestAdmissionStatusReportsOccupancyLimitsAndOutcomes(t *testing.T) {
 	fake := newFakeExecutor(t.TempDir())
-	m := New(fake, t.TempDir())
+	m := managedManagerAt(t, fake, t.TempDir())
 	m.maxConcurrentRuns = 1
 	m.maxQueuedRuns = 1
 	m.previewTokens = make(chan struct{}, 1)
-	defer m.Shutdown()
 
 	if _, err := m.Start(StartOptions{Input: inputWith("alpha", "")}); err != nil {
 		t.Fatalf("start alpha: %v", err)
@@ -2004,8 +1997,7 @@ func TestAdmissionStatusAccumulatesSchedulerAdmissionCounters(t *testing.T) {
 		SchedulerPhaseAdmissions:     3,
 		CompletedAt:                  time.Now().UTC(),
 	}
-	m := New(fake, t.TempDir())
-	defer m.Shutdown()
+	m := managedManagerAt(t, fake, t.TempDir())
 
 	runID := startRun(t, m, StartOptions{Input: startInput("demo")})
 	<-fake.started
@@ -2022,10 +2014,9 @@ func TestAdmissionStatusAccumulatesSchedulerAdmissionCounters(t *testing.T) {
 
 func TestQueuedStatusReportsFIFOPositionAndWaitEstimate(t *testing.T) {
 	fake := newFakeExecutor("")
-	m := New(fake, t.TempDir())
+	m := managedManagerAt(t, fake, t.TempDir())
 	m.maxConcurrentRuns = 1
 	m.maxQueuedRuns = 2
-	defer m.Shutdown()
 
 	if _, err := m.Start(StartOptions{Input: startInput("alpha"), EstimatedTotalSeconds: 120}); err != nil {
 		t.Fatalf("start alpha: %v", err)
@@ -2047,10 +2038,9 @@ func TestQueuedStatusReportsFIFOPositionAndWaitEstimate(t *testing.T) {
 
 func TestQueuedStatusReportsUnknownWaitWithoutRunningEstimate(t *testing.T) {
 	fake := newFakeExecutor("")
-	m := New(fake, t.TempDir())
+	m := managedManagerAt(t, fake, t.TempDir())
 	m.maxConcurrentRuns = 1
 	m.maxQueuedRuns = 1
-	defer m.Shutdown()
 
 	if _, err := m.Start(StartOptions{Input: startInput("alpha")}); err != nil {
 		t.Fatalf("start alpha: %v", err)
@@ -2120,11 +2110,10 @@ func TestGlobalQueuedAdmissionIsBounded(t *testing.T) {
 
 func TestCallerQueueLimitDoesNotStarveOtherCallers(t *testing.T) {
 	fake := newFakeExecutor(t.TempDir())
-	m := New(fake, t.TempDir())
+	m := managedManagerAt(t, fake, t.TempDir())
 	m.maxConcurrentRuns = 1
 	m.maxQueuedRuns = 3
 	m.maxQueuedPerCaller = 1
-	defer m.Shutdown()
 
 	if _, err := m.Start(StartOptions{Input: inputWith("running", ""), Caller: "alice"}); err != nil {
 		t.Fatalf("start running: %v", err)
@@ -2148,7 +2137,7 @@ func TestCallerQueueLimitDoesNotStarveOtherCallers(t *testing.T) {
 }
 
 func TestCallerPreviewLimitDoesNotStarveOtherCallers(t *testing.T) {
-	m := New(newFakeExecutor(""), t.TempDir())
+	m := managedManagerAt(t, newFakeExecutor(""), t.TempDir())
 	m.previewTokens = make(chan struct{}, 2)
 	m.maxPreviewPerCaller = 1
 	aliceRelease, err := m.TryAcquirePreviewFor("alice")
@@ -2168,11 +2157,10 @@ func TestCallerPreviewLimitDoesNotStarveOtherCallers(t *testing.T) {
 
 func TestMixedBurstKeepsAdmissionBounded(t *testing.T) {
 	fake := newFakeExecutor(t.TempDir())
-	m := New(fake, t.TempDir())
+	m := managedManagerAt(t, fake, t.TempDir())
 	m.maxConcurrentRuns = 2
 	m.maxQueuedRuns = 16
 	m.maxQueuedPerCaller = 16
-	defer m.Shutdown()
 
 	const requests = 288
 	var wg sync.WaitGroup
@@ -2202,9 +2190,8 @@ func TestQueuedRunPromotedOnSlotFree(t *testing.T) {
 	root := t.TempDir()
 	exec := newFakeExecutor("")
 	exec.blockOnCtx = true
-	m := New(exec, root)
+	m := managedManagerAt(t, exec, root)
 	m.maxConcurrentRuns = 1
-	defer m.Shutdown()
 
 	aID := startRun(t, m, StartOptions{Input: startInput("a")})
 	bID := startRun(t, m, StartOptions{Input: startInput("b")})
@@ -2230,9 +2217,8 @@ func TestQueuedRunPromotedWhenCapacityChangesWithoutTerminalEvent(t *testing.T) 
 	root := t.TempDir()
 	exec := newFakeExecutor("")
 	exec.blockOnCtx = true
-	m := New(exec, root)
+	m := managedManagerAt(t, exec, root)
 	m.maxConcurrentRuns = 1
-	defer m.Shutdown()
 
 	firstID := startRun(t, m, StartOptions{Input: startInput("capacity-owner")})
 	secondID := startRun(t, m, StartOptions{Input: startInput("capacity-waiter")})
@@ -2259,9 +2245,8 @@ func TestAbortQueuedRun(t *testing.T) {
 	root := t.TempDir()
 	exec := newFakeExecutor("")
 	exec.blockOnCtx = true
-	m := New(exec, root)
+	m := managedManagerAt(t, exec, root)
 	m.maxConcurrentRuns = 1
-	defer m.Shutdown()
 
 	_ = startRun(t, m, StartOptions{Input: startInput("a")})
 	bID := startRun(t, m, StartOptions{Input: startInput("b")})
@@ -2351,8 +2336,7 @@ func TestFailedRunReconcilesDurableRecord(t *testing.T) {
 	scenarioDir := root + "/demo"
 	exec := newFakeExecutor(scenarioDir)
 	exec.returnErr = errors.New("timeout waiting for target scenario runtime URLs")
-	m := New(exec, root)
-	defer m.Shutdown()
+	m := managedManagerAt(t, exec, root)
 
 	runID := startRun(t, m, StartOptions{Input: startInput("demo")})
 	// Wait for the run to leave in_progress (drive sets failed, reconciles record).
@@ -2376,8 +2360,7 @@ func TestFailedRunPersistsExecutorErrorForTerminalWaiters(t *testing.T) {
 	scenarioDir := root + "/" + scenario
 	exec := newFakeExecutor(scenarioDir)
 	exec.returnErr = errors.New("start target scenario demo: required host tool secret-tool is unavailable")
-	m := New(exec, root)
-	defer m.Shutdown()
+	m := managedManagerAt(t, exec, root)
 
 	runID := startRun(t, m, StartOptions{Input: startInput(scenario)})
 	status, err := m.Wait(context.Background(), scenario, runID)
@@ -2397,8 +2380,7 @@ func TestImmediateAdmissionPersistsBeforeExecutorPlanning(t *testing.T) {
 	scenario := "demo"
 	exec := newFakeExecutor("") // Fail before the executor can append its own run record.
 	exec.returnErr = errors.New("admission identity changed (source); retry to measure the current validation contract")
-	m := New(exec, root)
-	defer m.Shutdown()
+	m := managedManagerAt(t, exec, root)
 
 	runID := startRun(t, m, StartOptions{Input: startInput(scenario)})
 	status, err := m.Wait(context.Background(), scenario, runID)
@@ -2425,8 +2407,7 @@ func TestImmediateAdmissionPersistsBeforeExecutorPlanning(t *testing.T) {
 func TestEvidenceRunGetsRetentionLeaseBeforeExecutorStarts(t *testing.T) {
 	root := t.TempDir()
 	exec := newFakeExecutor("")
-	m := New(exec, root)
-	defer m.Shutdown()
+	m := managedManagerAt(t, exec, root)
 
 	input := startInput("calibration")
 	input.Request.RetainForEvidence = true
@@ -2631,8 +2612,8 @@ func releaseLifecycleTests(e *lifecycleSuiteExecutor) {
 }
 func TestLifecycleInventoryDrainsAsyncQueueAndPreviewWithoutCanceling(t *testing.T) {
 	e := &lifecycleSuiteExecutor{started: make(chan string, 3), contexts: make(chan context.Context, 3), release: map[string]chan struct{}{"first": make(chan struct{}), "second": make(chan struct{}), "third": make(chan struct{})}}
-	m := New(e, t.TempDir())
-	defer func() { releaseLifecycleTests(e); m.Shutdown() }()
+	m := managedManagerAt(t, e, t.TempDir())
+	defer releaseLifecycleTests(e)
 	m.mu.Lock()
 	m.maxConcurrentRuns = 1
 	m.effectiveConcurrent = 1
@@ -2734,7 +2715,7 @@ func TestLifecycleInventoryCoversAdmissionBeforeRunRegistration(t *testing.T) {
 	var once sync.Once
 	e := newFakeExecutor("")
 	root := t.TempDir()
-	m := New(e, root).WithArtifactRootResolver(func(string) (string, error) { once.Do(func() { close(entered) }); <-resolve; return root, nil })
+	m := managedManagerAt(t, e, root).WithArtifactRootResolver(func(string) (string, error) { once.Do(func() { close(entered) }); <-resolve; return root, nil })
 	defer func() {
 		select {
 		case <-resolve:
@@ -2746,7 +2727,6 @@ func TestLifecycleInventoryCoversAdmissionBeforeRunRegistration(t *testing.T) {
 		default:
 			close(e.release)
 		}
-		m.Shutdown()
 	}()
 	done := make(chan StartResult, 1)
 	errs := make(chan error, 1)
@@ -2780,8 +2760,7 @@ func TestLifecycleInventoryRefusesUnknownAndHonorsDeadline(t *testing.T) {
 		t.Fatal("missing manager implied drain", inv, err)
 	}
 	e := newFakeExecutor("")
-	m := New(e, t.TempDir())
-	defer m.Shutdown()
+	m := managedManagerAt(t, e, t.TempDir())
 	m.mu.Lock()
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
 	start := time.Now()

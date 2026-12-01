@@ -1,0 +1,116 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "label": "Coverage",
+        "observed": 72,
+        "required": 80,
+        "unit": "%"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Coverage"
+        },
+        {
+          "kind": "text",
+          "value": "72% observed · 80% required"
+        },
+        {
+          "kind": "role",
+          "name": "Coverage observed",
+          "role": "meter"
+        }
+      ],
+      "id": "default",
+      "name": "Below threshold",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "label": "Coverage",
+        "observed": 91,
+        "required": 80,
+        "unit": "%"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "91% observed · 80% required"
+        }
+      ],
+      "id": "passing",
+      "name": "Meets threshold",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "label": "Median latency",
+        "observed": 120,
+        "required": 200,
+        "unit": " ms"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "120 ms observed · 200 ms required"
+        }
+      ],
+      "id": "unit",
+      "name": "Custom unit",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "label": "",
+        "observed": 72,
+        "required": 80,
+        "unit": "%"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "72% observed · 80% required"
+        }
+      ],
+      "id": "empty",
+      "name": "Unnamed measurement",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "label": "Statement coverage across every workspace, scenario and shared package that reports to the release evidence panel",
+        "observed": 72,
+        "required": 80,
+        "unit": "%"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Statement coverage across every workspace"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='data-display.measurement-bar']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long label wraps",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "MeasurementBar"
+}

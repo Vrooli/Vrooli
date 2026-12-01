@@ -72,8 +72,9 @@ export function hillClimbSteps(input: {
       detail: `RCL is ${Math.round(input.coverage.ratio * 100)}% of layers and ${Math.round(input.area.ratio * 100)}% of measured painted area. This is descriptive coverage, not an art-quality judgment.`,
       priority: 50,
     });
+  // A claim that does not apply asks for nothing.
   for (const claim of input.claims)
-    if (claim.verdict !== "pass")
+    if (claim.verdict !== "pass" && claim.verdict !== "na")
       steps.push({
         id: `evidence-${claim.id}`,
         title:

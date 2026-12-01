@@ -4,8 +4,8 @@ import { ArrowUpRight, Inbox, Loader2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { Badge } from "../../components/ui/Badge";
-import { Button } from "../../components/ui/Button";
-import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "../../components/ui/Card";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Modal } from "../../components/ui/Modal";
 import { ProgressBar } from "../../components/ui/ProgressBar";
@@ -121,7 +121,7 @@ export function ReindexPage() {
           <CardTitle>{t(strings.pages.reindex.form.heading)}</CardTitle>
           <CardDescription>{t(strings.pages.reindex.form.scenarioHelp)}</CardDescription>
         </CardHeader>
-        <CardBody>
+        <CardContent>
           <form
             onSubmit={onSubmit}
             className="flex flex-col gap-3"
@@ -163,7 +163,7 @@ export function ReindexPage() {
             </div>
             <Button
               type="submit"
-              loading={trigger.isPending}
+              pending={trigger.isPending} pendingLabel={t(strings.pages.reindex.form.submitting)}
               disabled={trigger.isPending}
               data-testid={selectors.reindex.submit}
               className="self-start"
@@ -182,7 +182,7 @@ export function ReindexPage() {
               </p>
             ) : null}
           </form>
-        </CardBody>
+        </CardContent>
       </Card>
 
       <Card>
@@ -212,7 +212,7 @@ export function ReindexPage() {
             </Button>
           ) : null}
         </CardHeader>
-        <CardBody>
+        <CardContent>
           {jobs.length === 0 ? (
             <EmptyState
               icon={Inbox}
@@ -233,7 +233,7 @@ export function ReindexPage() {
               ))}
             </ul>
           )}
-        </CardBody>
+        </CardContent>
       </Card>
 
       <Modal

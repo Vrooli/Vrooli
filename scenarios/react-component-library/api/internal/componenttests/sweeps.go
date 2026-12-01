@@ -14,13 +14,16 @@ const (
 	SweepComplete SweepStatus = "complete"
 	SweepBlocked  SweepStatus = "blocked"
 	SweepFailed   SweepStatus = "failed"
+	// SweepCancelled is a sweep stopped on request. Like blocked and failed it
+	// is unfinished: a resume continues it.
+	SweepCancelled SweepStatus = "cancelled"
 )
 
 type SweepStatus string
 
 func (s SweepStatus) Valid() bool {
 	switch s {
-	case SweepRunning, SweepComplete, SweepBlocked, SweepFailed:
+	case SweepRunning, SweepComplete, SweepBlocked, SweepFailed, SweepCancelled:
 		return true
 	default:
 		return false
@@ -39,8 +42,8 @@ func (s SweepStatus) CanTransitionTo(next SweepStatus) bool {
 	}
 	switch s {
 	case SweepRunning:
-		return next == SweepComplete || next == SweepBlocked || next == SweepFailed
-	case SweepBlocked, SweepFailed:
+		return next == SweepComplete || next == SweepBlocked || next == SweepFailed || next == SweepCancelled
+	case SweepBlocked, SweepFailed, SweepCancelled:
 		return next == SweepRunning
 	default:
 		return false
@@ -84,6 +87,10 @@ func (s *Sweep) TransitionStatus(next SweepStatus) error {
 type SweepRepository interface {
 	Start(context.Context, string, bool, string) (Sweep, error)
 	LatestOpen(context.Context, string) (Sweep, error)
+	// Get reads one sweep by id; Latest reads the newest sweep of any filter.
+	// Both return sql.ErrNoRows when there is none.
+	Get(context.Context, string) (Sweep, error)
+	Latest(context.Context) (Sweep, error)
 	Save(context.Context, Sweep) error
 }
 
@@ -121,6 +128,16 @@ func (r *SQLiteSweepRepository) LatestOpen(ctx context.Context, componentFilter 
 	row := r.db.QueryRowContext(ctx, `SELECT id, component_filter, include_closure, started_at, completed_at, status, results_json, errors_json
 FROM component_test_sweeps WHERE component_filter = ? AND status <> ? ORDER BY started_at DESC LIMIT 1`, componentFilter, SweepComplete)
 	return scanSweep(row)
+}
+
+const sweepColumns = `id, component_filter, include_closure, started_at, completed_at, status, results_json, errors_json`
+
+func (r *SQLiteSweepRepository) Get(ctx context.Context, id string) (Sweep, error) {
+	return scanSweep(r.db.QueryRowContext(ctx, `SELECT `+sweepColumns+` FROM component_test_sweeps WHERE id = ?`, id))
+}
+
+func (r *SQLiteSweepRepository) Latest(ctx context.Context) (Sweep, error) {
+	return scanSweep(r.db.QueryRowContext(ctx, `SELECT `+sweepColumns+` FROM component_test_sweeps ORDER BY started_at DESC LIMIT 1`))
 }
 
 func (r *SQLiteSweepRepository) Save(ctx context.Context, sweep Sweep) error {

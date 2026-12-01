@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -24,6 +25,9 @@ func checkAssetHandler() *handler {
 		},
 		checkGate: func(_ context.Context, gate, assetID string) (*connect.Response[catalogv1.RunGateResponse], error) {
 			return connect.NewResponse(&catalogv1.RunGateResponse{}), nil
+		},
+		checkVersion: func(_ context.Context, _, version string) (components.CheckComponentVersionResult, error) {
+			return components.CheckComponentVersionResult{Version: version, Passed: true, Checks: []components.ComponentVersionCheck{{Stage: "story", Verdict: "passed"}}}, nil
 		},
 	}
 }
@@ -117,6 +121,24 @@ func TestCheckAssetRejectsMissingIdentityAndUnknownProfile(t *testing.T) {
 
 	_, err = h.CheckAsset(context.Background(), connect.NewRequest(&catalogv1.CheckAssetRequest{AssetId: "card", Profile: "preview"}))
 	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+}
+
+// Another asset's stale projection (for example a sibling published since the
+// last full build left the package export map behind) is that asset's finding.
+// The generator stage must judge only the asset being checked.
+func TestCheckAssetGeneratorStageIsScopedToTheAssetItChecks(t *testing.T) {
+	h := checkAssetHandler()
+	h.checkAsset = func(context.Context, string) (components.Component, error) {
+		return components.Component{ID: "component-1", LibraryID: "react-component-library:Card", Slug: "Card", LatestVersion: "2.0.0"}, nil
+	}
+	var got catalogbuild.Options
+	h.checkBuild = func(_ string, options catalogbuild.Options) (catalogbuild.Report, error) {
+		got = options
+		return catalogbuild.Report{}, nil
+	}
+	_, err := h.CheckAsset(context.Background(), connect.NewRequest(&catalogv1.CheckAssetRequest{AssetId: "card"}))
+	require.NoError(t, err)
+	require.Equal(t, catalogbuild.Options{Check: true, Assets: []string{"Card"}}, got)
 }
 
 func TestCheckAssetReportsCatalogBuildFailureWithoutRunningGates(t *testing.T) {
@@ -328,9 +350,13 @@ func TestCheckAssetReusesClonedCacheForCurrentPublishedRevision(t *testing.T) {
 	assets := appearanceAssetsStub{component: components.Component{
 		ID: "notification-badge", CatalogID: "components.notification-badge", LibraryID: "react-component-library:NotificationBadge", LatestVersion: "1.0.5",
 	}}
-	buildCalls, gateCalls, testCalls := 0, 0, 0
+	buildCalls, gateCalls, testCalls, preflightCalls := 0, 0, 0, 0
 	h := &handler{
 		repoRoot: catalogTestRepoRoot(t), assets: assets, checkCache: map[string]*catalogv1.CheckAssetResponse{},
+		checkVersion: func(context.Context, string, string) (components.CheckComponentVersionResult, error) {
+			preflightCalls++
+			return components.CheckComponentVersionResult{Passed: true}, nil
+		},
 		checkBuild: func(string, catalogbuild.Options) (catalogbuild.Report, error) {
 			buildCalls++
 			return catalogbuild.Report{}, nil
@@ -359,4 +385,152 @@ func TestCheckAssetReusesClonedCacheForCurrentPublishedRevision(t *testing.T) {
 	require.Equal(t, 1, buildCalls)
 	require.Equal(t, 2, gateCalls)
 	require.Equal(t, 1, testCalls)
+	require.Zero(t, preflightCalls, "a released version has no publish preflight, so serving its cache asks nothing")
+}
+
+// The experience contract and the dependency closure sit outside a version's
+// revision, so the publish preflight can start refusing a draft whose cached
+// verdict is still PUBLISHABLE: the cache must not keep saying so. A released
+// version has no preflight to ask.
+func TestCachedPublishableHoldsOnlyWhileThePreflightStillAccepts(t *testing.T) {
+	draft := components.Component{ID: "card", LibraryID: "react-component-library:Card", LatestVersion: "2.0.0", DraftVersion: "2.0.1-draft.1"}
+	publishable := &catalogv1.CheckAssetResponse{Verdict: "PUBLISHABLE"}
+	calls := 0
+	h := &handler{checkVersion: func(context.Context, string, string) (components.CheckComponentVersionResult, error) {
+		calls++
+		return components.CheckComponentVersionResult{Passed: true}, nil
+	}}
+	require.True(t, h.cachedCheckStillHolds(context.Background(), publishable, draft, "2.0.1-draft.1"))
+	require.Equal(t, 1, calls)
+
+	h.checkVersion = func(context.Context, string, string) (components.CheckComponentVersionResult, error) {
+		return components.CheckComponentVersionResult{Passed: false}, nil
+	}
+	require.False(t, h.cachedCheckStillHolds(context.Background(), publishable, draft, "2.0.1-draft.1"), "a draft the preflight now refuses is not PUBLISHABLE whatever was cached")
+	h.checkVersion = func(context.Context, string, string) (components.CheckComponentVersionResult, error) {
+		return components.CheckComponentVersionResult{}, errors.New("source store unavailable")
+	}
+	require.False(t, h.cachedCheckStillHolds(context.Background(), publishable, draft, "2.0.1-draft.1"), "a preflight that cannot run is a refusal")
+
+	require.True(t, h.cachedCheckStillHolds(context.Background(), publishable, draft, "2.0.0"), "a released version has no preflight")
+	require.True(t, h.cachedCheckStillHolds(context.Background(), &catalogv1.CheckAssetResponse{Verdict: "BLOCKED"}, draft, "2.0.1-draft.1"), "only PUBLISHABLE needs the preflight's agreement")
+}
+
+// PUBLISHABLE means draft-publish will accept the version: the publish preflight
+// (`components check`) runs inside asset check as itself, and each check it
+// refuses is a blocking finding under the same verdict.
+func TestCheckAssetPublishableMeansThePublishPreflightAccepts(t *testing.T) {
+	draftCardComponent := func(context.Context, string) (components.Component, error) {
+		return components.Component{ID: "component-1", LibraryID: "react-component-library:Card", LatestVersion: "2.0.0", DraftVersion: "2.1.0-draft.1"}, nil
+	}
+	passingTest := func(context.Context, componenttests.Request) (componenttests.Report, bool, error) {
+		return componenttests.Report{ID: "report-1", Verdict: componenttests.VerdictPassed}, true, nil
+	}
+	refusing := func(context.Context, string, string) (components.CheckComponentVersionResult, error) {
+		return components.CheckComponentVersionResult{Passed: false, Checks: []components.ComponentVersionCheck{
+			{Stage: "source", Verdict: "passed"},
+			{Stage: "story", Verdict: "failed", Message: `story coverage missing enum value "danger" for prop "tone"`, Remediation: "add a story"},
+			{Stage: "story-retirement", Verdict: "failed", Message: "stories 1.0.0 carried are gone", Remediation: "retire them"},
+			{Stage: "experience-contract", Verdict: "failed", Message: "state id loading is not in story.json", Remediation: "align the states"},
+		}}, nil
+	}
+	for name, test := range map[string]struct {
+		preflight func(context.Context, string, string) (components.CheckComponentVersionResult, error)
+		verdict   string
+		refused   []string
+	}{
+		"accepting preflight": {checkAssetHandler().checkVersion, "PUBLISHABLE", nil},
+		"refusing preflight":  {refusing, "BLOCKED", []string{"catalog.preflight.story", "catalog.preflight.story-retirement", "catalog.preflight.experience-contract"}},
+		"preflight fails to run": {func(context.Context, string, string) (components.CheckComponentVersionResult, error) {
+			return components.CheckComponentVersionResult{}, errors.New("source store unavailable")
+		}, "FAULT", nil},
+	} {
+		h := checkAssetHandler()
+		h.checkAsset = draftCardComponent
+		h.checkTest = passingTest
+		h.checkVersion = test.preflight
+		response, err := h.CheckAsset(context.Background(), connect.NewRequest(&catalogv1.CheckAssetRequest{AssetId: "card", Version: "2.1.0-draft.1"}))
+		require.NoError(t, err, name)
+		require.Equal(t, test.verdict, response.Msg.GetVerdict(), name)
+		var codes []string
+		for _, finding := range response.Msg.GetFindings() {
+			if strings.HasPrefix(finding.GetCode(), "catalog.preflight.") {
+				require.True(t, finding.GetBlocking(), name)
+				require.Contains(t, finding.GetMessage(), "react-component-library:Card@2.1.0-draft.1", name)
+				codes = append(codes, finding.GetCode())
+			}
+		}
+		require.Equal(t, test.refused, codes, name)
+		last := response.Msg.GetStages()[len(response.Msg.GetStages())-1]
+		require.Equal(t, "preflight", last.GetName(), name)
+	}
+
+	t.Run("a handler with no authoring service cannot call a draft publishable", func(t *testing.T) {
+		h := checkAssetHandler()
+		h.checkAsset = draftCardComponent
+		h.checkVersion = nil
+		h.checkTest = passingTest
+		response, err := h.CheckAsset(context.Background(), connect.NewRequest(&catalogv1.CheckAssetRequest{AssetId: "card", Version: "2.1.0-draft.1"}))
+		require.NoError(t, err)
+		require.Equal(t, "FAULT", response.Msg.GetVerdict())
+	})
+
+	t.Run("a hook is held to the same preflight", func(t *testing.T) {
+		h := checkAssetHandler()
+		h.checkAsset = func(context.Context, string) (components.Component, error) {
+			return components.Component{ID: "hook-1", LibraryID: "react-component-library:useThing", AssetKind: components.AssetKindHook, LatestVersion: "1.0.0", DraftVersion: "1.0.1-draft.1"}, nil
+		}
+		h.checkTest = passingTest
+		h.checkVersion = refusing
+		response, err := h.CheckAsset(context.Background(), connect.NewRequest(&catalogv1.CheckAssetRequest{AssetId: "use-thing", Version: "1.0.1-draft.1"}))
+		require.NoError(t, err)
+		require.Equal(t, "BLOCKED", response.Msg.GetVerdict())
+	})
+
+	t.Run("a released version has no preflight and keeps the verdict its gates and tests give it", func(t *testing.T) {
+		h := checkAssetHandler()
+		h.checkAsset = draftCardComponent
+		h.checkTest = passingTest
+		h.checkVersion = func(context.Context, string, string) (components.CheckComponentVersionResult, error) {
+			t.Fatal("draft-publish is never asked about a released version")
+			return components.CheckComponentVersionResult{}, nil
+		}
+		response, err := h.CheckAsset(context.Background(), connect.NewRequest(&catalogv1.CheckAssetRequest{AssetId: "card", Version: "2.0.0"}))
+		require.NoError(t, err)
+		require.Equal(t, "PUBLISHABLE", response.Msg.GetVerdict())
+		last := response.Msg.GetStages()[len(response.Msg.GetStages())-1]
+		require.Equal(t, "preflight", last.GetName())
+		require.Equal(t, "n/a", last.GetStatus())
+	})
+}
+
+// The version the gates are scoped to is the version the caller asked about, in
+// either profile; only the edit profile also pins an unspecified version.
+func TestCheckAssetPinsGatesToTheVersionItWasAskedAbout(t *testing.T) {
+	cases := []struct {
+		name, profile, version, want string
+	}{
+		{"publish with a version pins that version", assetCheckProfilePublish, "2.1.0-draft.1", "2.1.0-draft.1"},
+		{"edit with a version pins that version", assetCheckProfileEdit, "2.1.0-draft.1", "2.1.0-draft.1"},
+		{"edit without a version pins the latest release", assetCheckProfileEdit, "", "2.0.0"},
+		{"publish without a version stays unpinned", assetCheckProfilePublish, "", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := checkAssetHandler()
+			pinned := "unset"
+			h.checkGate = func(ctx context.Context, gate, _ string) (*connect.Response[catalogv1.RunGateResponse], error) {
+				if gate == "all" {
+					pinned, _ = ctx.Value(assetCheckVersionContextKey{}).(string)
+				}
+				return connect.NewResponse(&catalogv1.RunGateResponse{}), nil
+			}
+			h.checkTest = func(context.Context, componenttests.Request) (componenttests.Report, bool, error) {
+				return componenttests.Report{ID: "r", Verdict: componenttests.VerdictPassed}, true, nil
+			}
+			_, err := h.CheckAsset(context.Background(), connect.NewRequest(&catalogv1.CheckAssetRequest{AssetId: "card", Profile: tc.profile, Version: tc.version}))
+			require.NoError(t, err)
+			require.Equal(t, tc.want, pinned)
+		})
+	}
 }

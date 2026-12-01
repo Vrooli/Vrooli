@@ -1266,8 +1266,10 @@ button.wb-chip[aria-pressed="true"] {
     width: 100%;
   }
 
+  /* Natural width first, so a label is never narrower than its text; the
+     buttons share what is left and wrap when they cannot all fit. */
   .wb-actions .wb-btn {
-    flex: 1;
+    flex: 1 1 auto;
   }
 
   .wb-shell-utility {

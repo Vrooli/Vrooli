@@ -237,13 +237,6 @@ func (d *discoverer) scanAllJSONFiles(ctx context.Context, requirementsDir strin
 	return files, nil
 }
 
-// DiscoverWithScanner performs a full recursive scan without following imports.
-// Useful for finding orphaned files or doing a complete audit.
-func DiscoverWithScanner(ctx context.Context, reader Reader, requirementsDir string) ([]DiscoveredFile, error) {
-	scanner := NewScanner(reader)
-	return scanner.ScanRecursive(ctx, requirementsDir)
-}
-
 // ParseError wraps parsing errors with file context.
 type ParseError struct {
 	FilePath string

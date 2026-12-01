@@ -10,17 +10,18 @@
   "description": "Reusable status badge component implementation for the React component library.",
   "designStyles": [
     {
-      "styleId": "vrooli-default",
       "affinity": "native",
-      "reason": "token-native operational-console baseline"
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
     }
   ],
   "displayName": "Status Badge",
-  "draft": "1.2.6-draft.1",
+  "draft": "",
   "evictedVersions": [
-    "1.2.1"
+    "1.2.1",
+    "1.2.3"
   ],
-  "latest": "1.2.5",
+  "latest": "1.2.8",
   "libraryId": "react-component-library:StatusBadge",
   "tags": []
 }
