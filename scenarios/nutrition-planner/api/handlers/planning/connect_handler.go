@@ -19,6 +19,7 @@ import (
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/planning"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/shared"
 	eligibilityH "nutrition-planner/handlers/eligibility"
+	recipeH "nutrition-planner/handlers/recipe"
 	"nutrition-planner/internal/decimalx"
 	"nutrition-planner/internal/eligibility"
 	feedback "nutrition-planner/internal/feedback"
@@ -29,6 +30,7 @@ import (
 	profile "nutrition-planner/internal/profile"
 	recipe "nutrition-planner/internal/recipe"
 	shopping "nutrition-planner/internal/shopping"
+	"nutrition-planner/internal/starter"
 	workspace "nutrition-planner/internal/workspace"
 )
 
@@ -108,6 +110,8 @@ func (h *connectHandler) GeneratePlan(ctx context.Context, req *connect.Request[
 	weights := internal.ObjectiveWeights{Cost: req.Msg.CostWeight, Effort: req.Msg.EffortWeight, Variety: req.Msg.RepetitionWeight}
 	if req.Msg.UseProfilePriorities {
 		weights = internal.ObjectiveWeights{Cost: .34, Effort: .33, Variety: .33}
+	} else if weights.Cost+weights.Effort+weights.Variety <= 0 {
+		weights = internal.ObjectiveWeights{Cost: 1, Effort: 1, Variety: 1}
 	}
 	if h.profiles != nil {
 		if saved, profileErr := h.profiles.Get(ctx, req.Msg.WorkspaceId); profileErr == nil {
@@ -134,6 +138,9 @@ func (h *connectHandler) GeneratePlan(ctx context.Context, req *connect.Request[
 	recipeRevisions := make(map[string]int64, len(items))
 	prepRecipes := make(map[internal.RecipeVersion]internal.PrepRecipe, len(items))
 	for _, item := range items {
+		if item.Revision == 0 {
+			continue
+		}
 		recipeRevisions[item.ID] = item.Revision
 		prep := prepRecipe(active, item)
 		prepRecipes[internal.RecipeVersion{ID: item.ID, Revision: item.Revision}] = prep
@@ -142,7 +149,7 @@ func (h *connectHandler) GeneratePlan(ctx context.Context, req *connect.Request[
 		candidate.InputRevision = fmt.Sprint(item.Revision)
 		candidate.NotSuggested = preference.Excluded
 		candidate.CooldownUntil = preference.CooldownUntil
-		candidate.InRotation = preference.LearnedSignal == feedback.KeepInRotation
+		candidate.PreferenceRank = recipePreferenceRank(preference)
 		candidates = append(candidates, candidate)
 	}
 	currentRevision, currentPlan, revisionErr := h.plans.Get(ctx, req.Msg.WorkspaceId)
@@ -280,8 +287,8 @@ func (h *connectHandler) GeneratePlan(ctx context.Context, req *connect.Request[
 }
 
 // ExploreRecipes is the read-only discovery query. It shares the exact eligibility
-// evaluator and saved workspace recipe source used by planning; it never invents
-// catalog content or claims facts that have not been evaluated.
+// evaluator used by planning. Bundled originals remain separate from saved candidates
+// until the workspace owner saves a private copy.
 func (h *connectHandler) ExploreRecipes(ctx context.Context, req *connect.Request[v1.ExploreRecipesRequest]) (*connect.Response[v1.ExploreRecipesResponse], error) {
 	ownerSubject := workspace.LocalOwnerSubject
 	if req.Msg.WorkspaceId == "" {
@@ -299,6 +306,7 @@ func (h *connectHandler) ExploreRecipes(ctx context.Context, req *connect.Reques
 	profileRevision := int64(0)
 	householdServings := int32(1)
 	var temporary *profile.TemporaryPriorities
+	var kitchenDevices []profile.KitchenDevice
 	if h.profiles != nil {
 		if saved, profileErr := h.profiles.Get(ctx, req.Msg.WorkspaceId); profileErr == nil {
 			profileConfigured = true
@@ -306,6 +314,7 @@ func (h *connectHandler) ExploreRecipes(ctx context.Context, req *connect.Reques
 			profileState = eligibilityProfile(saved)
 			householdServings = max(1, saved.HouseholdServings)
 			temporary = saved.TemporaryPriorities
+			kitchenDevices = saved.KitchenDevices
 		} else {
 			var notFound profile.ErrNotFound
 			if !errors.As(profileErr, &notFound) {
@@ -330,11 +339,20 @@ func (h *connectHandler) ExploreRecipes(ctx context.Context, req *connect.Reques
 	response := &v1.ExploreRecipesResponse{PlanRevision: planRevision, ProfileRevision: profileRevision, ProfileConfigured: profileConfigured, Candidates: make([]*v1.ExploreRecipeCandidate, 0, len(items)), BlockingReasons: make([]*v1.ExploreFitReason, 0), SavedRecipeCount: int32(len(items)), HouseholdServings: &householdServings}
 	blockingReasonSet := make(map[string]bool)
 	applyTemporary := req.Msg.RecommendationDate != "" && date >= temporary.LocalDate(h.planningNow()) && temporary.Matches(date, req.Msg.RecommendationSlotName)
+	unsaved := starter.Available(req.Msg.WorkspaceId, items)
+	visible := make([]*v1.ExploreRecipeCandidate, 0, len(items)+len(unsaved))
 	var ranking []internal.Candidate
-	for _, item := range items {
+	for index, item := range append(items, unsaved...) {
+		isStarter := index >= len(items)
+		if item.Revision == 0 {
+			continue
+		}
 		candidate := eligibility.Candidate{Revision: item.Revision, Groups: item.Groups, AllergenEvidence: mapEvidence(item.AllergenEvidence), Methods: eligibilityMethods(item.Methods)}
 		decision := eligibility.Evaluate(profileState, candidate)
 		if decision.Status != eligibility.Eligible {
+			if isStarter {
+				continue
+			}
 			for _, reason := range decision.Reasons {
 				key := string(reason.Code) + "\x00" + reason.Rule + "\x00" + reason.Reference + "\x00" + reason.MethodID
 				if blockingReasonSet[key] {
@@ -349,7 +367,9 @@ func (h *connectHandler) ExploreRecipes(ctx context.Context, req *connect.Reques
 		slotReason := &v1.ExploreFitReason{Code: fit.Code, Rule: "Meal time", Reference: "recipe.meal_slots." + item.ID, Message: fit.Message}
 		if !fit.Allowed {
 			slotReason.Message = item.Name + ": " + slotReason.Message
-			response.BlockingReasons = append(response.BlockingReasons, slotReason)
+			if !isStarter {
+				response.BlockingReasons = append(response.BlockingReasons, slotReason)
+			}
 			continue
 		}
 		preference := preferences.Recipes[item.ID]
@@ -369,28 +389,43 @@ func (h *connectHandler) ExploreRecipes(ctx context.Context, req *connect.Reques
 		if fit.Message != "" {
 			fitReasons = append([]*v1.ExploreFitReason{slotReason}, fitReasons...)
 		}
-		if preference.LearnedSignal == feedback.KeepInRotation {
+		preferenceRank := recipePreferenceRank(preference)
+		if preferenceRank == internal.RotationPreferenceRank {
 			fitReasons = append(fitReasons, &v1.ExploreFitReason{Code: "meal_in_rotation", Rule: "Meal preferences", Reference: item.ID, Message: "You kept this meal in rotation."})
+		} else if preferenceRank == internal.ReportedEffortRank {
+			fitReasons = append(fitReasons, &v1.ExploreFitReason{Code: "meal_effort_feedback", Rule: "Meal preferences", Reference: item.ID, Message: "Recent effort feedback moves this meal down when suggestions are otherwise tied."})
 		}
 		if applyTemporary {
 			ranked := planningCandidate(prepRecipe(profileState, item))
-			ranked.InRotation = preference.LearnedSignal == feedback.KeepInRotation
+			ranked.PreferenceRank = preferenceRank
 			ranking = append(ranking, ranked)
 		}
-		response.Candidates = append(response.Candidates, &v1.ExploreRecipeCandidate{RecipeId: item.ID, Name: item.Name, RecipeRevision: item.Revision, FitReasons: fitReasons, Summary: summary, MethodAssessments: exploreMethodAssessments(decision)})
+		ingredientNames, ingredientIDs := exploreIngredients(item)
+		view := &v1.ExploreRecipeCandidate{RecipeId: item.ID, Name: item.Name, RecipeRevision: item.Revision, FitReasons: fitReasons, Summary: summary, MethodAssessments: exploreMethodAssessments(decision, item, kitchenDevices), Favorite: item.Favorite, IngredientNames: ingredientNames, IngredientIds: ingredientIDs}
+		if isStarter {
+			view.CuratedSource = recipeH.CuratedSourceMessage(item.CuratedSource)
+		}
+		visible = append(visible, view)
 	}
 	if applyTemporary {
-		err := h.rankTemporarySuggestions(ctx, req.Msg.WorkspaceId, date, savedRaw, temporaryWeights(temporary), items, ranking, response.Candidates)
+		err := h.rankTemporarySuggestions(ctx, req.Msg.WorkspaceId, date, savedRaw, temporaryWeights(temporary), append(items, unsaved...), ranking, visible)
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
-		return connect.NewResponse(response), nil
+	} else {
+		sort.SliceStable(visible, func(i, j int) bool {
+			a := preferences.Recipes[visible[i].RecipeId]
+			b := preferences.Recipes[visible[j].RecipeId]
+			return recipePreferenceRank(a) < recipePreferenceRank(b)
+		})
 	}
-	sort.SliceStable(response.Candidates, func(i, j int) bool {
-		a := preferences.Recipes[response.Candidates[i].RecipeId]
-		b := preferences.Recipes[response.Candidates[j].RecipeId]
-		return a.LearnedSignal == feedback.KeepInRotation && b.LearnedSignal != feedback.KeepInRotation
-	})
+	for _, item := range visible {
+		if item.CuratedSource == nil {
+			response.Candidates = append(response.Candidates, item)
+		} else {
+			response.StarterCandidates = append(response.StarterCandidates, item)
+		}
+	}
 	return connect.NewResponse(response), nil
 }
 
@@ -425,7 +460,7 @@ func exploreFitReasons(profileState eligibility.Profile, candidate eligibility.C
 	return reasons
 }
 
-func exploreMethodAssessments(decision eligibility.Decision) []*v1.ExploreMethodAssessment {
+func exploreMethodAssessments(decision eligibility.Decision, item recipe.Recipe, devices []profile.KitchenDevice) []*v1.ExploreMethodAssessment {
 	out := make([]*v1.ExploreMethodAssessment, 0, len(decision.Methods))
 	for _, method := range decision.Methods {
 		reasons := make([]*v1.ExploreFitReason, 0, len(method.Reasons)+1)
@@ -439,7 +474,17 @@ func exploreMethodAssessments(decision eligibility.Decision) []*v1.ExploreMethod
 			}
 			reasons = append(reasons, &v1.ExploreFitReason{Code: "method_viable", Rule: name, Reference: "recipe.methods." + method.MethodID, Message: "All explicit requirements for this method are available.", MethodId: method.MethodID})
 		}
-		out = append(out, &v1.ExploreMethodAssessment{MethodId: method.MethodID, MethodName: method.MethodName, Status: string(method.Status), Reasons: reasons})
+		assessment := &v1.ExploreMethodAssessment{MethodId: method.MethodID, MethodName: method.MethodName, Status: string(method.Status), Reasons: reasons}
+		for _, reviewed := range item.Methods {
+			if reviewed.ID == method.MethodID {
+				assessment.RequiredAppliances = reviewed.RequiredAppliances
+				if method.Status == eligibility.Eligible {
+					assessment.ActiveMinutes, assessment.ElapsedMinutes = exploreMethodTiming(item, reviewed, devices)
+				}
+				break
+			}
+		}
+		out = append(out, assessment)
 	}
 	return out
 }
@@ -715,6 +760,9 @@ func (h *connectHandler) PreviewSwap(ctx context.Context, req *connect.Request[v
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
+	if replacement.Revision == 0 {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("review the draft before using it in a plan"))
+	}
 	active, err := h.activeSwapProfile(ctx, req.Msg.WorkspaceId)
 	if err != nil {
 		return nil, err
@@ -759,6 +807,9 @@ func (h *connectHandler) PreviewSwap(ctx context.Context, req *connect.Request[v
 	preview, err := internal.PreviewSwap(draft, internal.SwapRequest{Date: req.Msg.Date, SlotName: req.Msg.SlotName, ReplacementID: replacement.ID, ReplacementRevision: replacement.Revision, ReplacementName: replacement.Name, ReplaceMatchingFuture: req.Msg.ReplaceMatchingFuture, UnlockSelected: unlockSelected, DependentChoices: dependent})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	if err := h.checkLockedFreshCooking(ctx, req.Msg.WorkspaceId, preview, active); err != nil {
+		return nil, err
 	}
 	if unlockSelected {
 		for i, item := range draft.Occurrences {
@@ -848,27 +899,32 @@ func (h *connectHandler) shoppingLines(ctx context.Context, workspaceID string, 
 }
 
 func (h *connectHandler) deriveShoppingLines(ctx context.Context, workspaceID string, draft internal.Draft, checked map[string]bool, fromDate, toDate string) ([]shopping.Line, error) {
-	draft, err := shopping.PurchaseDemand(ctx, workspaceID, draft, h.shoppingEvidence.Inventory)
+	demand, err := shopping.PurchaseDemand(ctx, workspaceID, draft, h.shoppingEvidence.Inventory)
 	if err != nil {
 		return nil, err
 	}
+	demand = scopedShoppingDemand(demand, fromDate, toDate)
+	recipes, err := shopping.LoadSelectedRecipes(ctx, h.recipes, workspaceID, demand)
+	if err != nil {
+		return nil, err
+	}
+	return h.enrichShoppingLines(ctx, workspaceID, shopping.Derive(demand, recipes, checked))
+}
+
+func (h *connectHandler) enrichShoppingLines(ctx context.Context, workspaceID string, lines []shopping.Line) ([]shopping.Line, error) {
+	if h.shoppingEvidence.Inventory != nil && h.shoppingEvidence.Costs != nil && h.shoppingEvidence.Now != nil {
+		return shopping.Enrich(ctx, workspaceID, lines, h.shoppingEvidence.Inventory, h.shoppingEvidence.Costs, h.shoppingEvidence.Now())
+	}
+	return lines, nil
+}
+
+func scopedShoppingDemand(draft internal.Draft, fromDate, toDate string) internal.Draft {
 	if fromDate != "" {
 		draft.Occurrences = slices.DeleteFunc(draft.Occurrences, func(meal internal.Occurrence) bool {
 			return meal.Date < fromDate || meal.Date > toDate
 		})
 	}
-	recipes, err := shopping.LoadSelectedRecipes(ctx, h.recipes, workspaceID, draft)
-	if err != nil {
-		return nil, err
-	}
-	lines := shopping.Derive(draft, recipes, checked)
-	if h.shoppingEvidence.Inventory != nil && h.shoppingEvidence.Costs != nil && h.shoppingEvidence.Now != nil {
-		lines, err = shopping.Enrich(ctx, workspaceID, lines, h.shoppingEvidence.Inventory, h.shoppingEvidence.Costs, h.shoppingEvidence.Now())
-		if err != nil {
-			return nil, err
-		}
-	}
-	return lines, nil
+	return draft
 }
 
 func shoppingImpactReference(lines []shopping.Line) (string, error) {
@@ -1030,7 +1086,7 @@ func (h *connectHandler) GetShoppingPreview(ctx context.Context, req *connect.Re
 	if _, err := h.workspaces.Get(ctx, req.Msg.WorkspaceId, ownerSubject); err != nil {
 		return nil, planningWorkspaceError(err)
 	}
-	revision, raw, err := h.plans.Get(ctx, req.Msg.WorkspaceId)
+	revision, draft, previous, err := h.plans.ShoppingPlan(ctx, req.Msg.WorkspaceId)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -1046,12 +1102,6 @@ func (h *connectHandler) GetShoppingPreview(ctx context.Context, req *connect.Re
 		to, toErr := parseLocalDate(toDate)
 		if fromErr != nil || toErr != nil || to.Before(from) {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("from_date and to_date must be valid dates with from_date on or before to_date"))
-		}
-	}
-	var draft internal.Draft
-	if raw != "" {
-		if err := json.Unmarshal([]byte(raw), &draft); err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err)
 		}
 	}
 	checked := map[string]bool{}
@@ -1099,9 +1149,36 @@ func (h *connectHandler) GetShoppingPreview(ctx context.Context, req *connect.Re
 			actuals[line.Key] = line
 		}
 	}
-	lines, err := h.deriveShoppingLines(ctx, req.Msg.WorkspaceId, draft, checked, fromDate, toDate)
+	plans := []internal.Draft{draft}
+	if previous != nil {
+		plans = append(plans, *previous)
+	}
+	demands, err := shopping.PurchaseDemands(ctx, req.Msg.WorkspaceId, h.shoppingEvidence.Inventory, plans...)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	demand := scopedShoppingDemand(demands[0], fromDate, toDate)
+	recipes, err := shopping.LoadSelectedRecipes(ctx, h.recipes, req.Msg.WorkspaceId, demand)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	lines, err := h.enrichShoppingLines(ctx, req.Msg.WorkspaceId, shopping.Derive(demand, recipes, checked))
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	out := &v1.GetShoppingPreviewResponse{Revision: revision, LatestPurchaseReview: purchaseReviewMessage(receipt), AisleOrder: manual.Aisles.Order}
+	out.Preparations = shoppingPreparationMessages(shopping.DemandPreparations(draft, demand, recipes))
+	if previous != nil {
+		priorDemand := scopedShoppingDemand(demands[1], fromDate, toDate)
+		priorRecipes, err := shopping.LoadSelectedRecipes(ctx, h.recipes, req.Msg.WorkspaceId, priorDemand)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+		for _, addition := range shopping.AddedQuantities(shopping.Derive(priorDemand, priorRecipes, nil), lines) {
+			out.AddedQuantities = append(out.AddedQuantities, &v1.ShoppingAddedQuantity{
+				LineKey: addition.Key, Label: addition.Label, Amount: addition.Amount.String(), Unit: addition.Unit,
+			})
+		}
 	}
 	for i := range lines {
 		lines[i].HaveThis = haveThis[lines[i].Key]
@@ -1118,7 +1195,6 @@ func (h *connectHandler) GetShoppingPreview(ctx context.Context, req *connect.Re
 	}
 	lines = applyPendingPickups(lines, pending)
 	manual.Aisles.Sort(lines)
-	out := &v1.GetShoppingPreviewResponse{Revision: revision, LatestPurchaseReview: purchaseReviewMessage(receipt), AisleOrder: manual.Aisles.Order}
 	if req.Msg.PurchaseReviewId != "" {
 		out.PurchaseLookup = &v1.ShoppingPurchaseLookup{Receipt: purchaseReviewMessage(requestedReceipt)}
 	}
@@ -1186,36 +1262,15 @@ func (h *connectHandler) ConfirmShoppingPurchases(ctx context.Context, req *conn
 	return connect.NewResponse(&v1.ConfirmShoppingPurchasesResponse{Confirmed: true}), nil
 }
 
-func (h *connectHandler) RecoverShoppingPurchase(ctx context.Context, req *connect.Request[v1.RecoverShoppingPurchaseRequest]) (*connect.Response[v1.RecoverShoppingPurchaseResponse], error) {
-	m := req.Msg
-	if m.WorkspaceId == "" || m.ReviewId == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("workspace_id and review_id are required"))
-	}
-	if _, err := h.workspaces.Get(ctx, m.WorkspaceId, workspace.LocalOwnerSubject); err != nil {
-		return nil, planningWorkspaceError(err)
-	}
-	if h.shopping == nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("shopping storage is unavailable"))
-	}
-	lines, err := parsePurchaseActuals(m.Lines)
-	if err != nil {
-		return nil, err
-	}
-	if err := h.shopping.RecoverPurchase(ctx, m.WorkspaceId, m.ReviewId, m.ReplacementReviewId, lines); err != nil {
-		return nil, shoppingPurchaseError(err)
-	}
-	return connect.NewResponse(&v1.RecoverShoppingPurchaseResponse{Recovered: true}), nil
-}
-
 func shoppingPurchaseError(err error) error {
 	switch {
 	case errors.Is(err, shopping.ErrInvalidPurchase), errors.Is(err, shopping.ErrInvalidShoppingItem):
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	case errors.Is(err, shopping.ErrPurchaseNotFound), errors.Is(err, shopping.ErrShoppingItemMissing):
 		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, shopping.ErrPurchaseConflict), errors.Is(err, shopping.ErrShoppingItemChanged), errors.Is(err, shopping.ErrPickupChanged):
+	case errors.Is(err, shopping.ErrPurchaseConflict), errors.Is(err, shopping.ErrShoppingItemChanged), errors.Is(err, shopping.ErrPickupChanged), errors.Is(err, shopping.ErrChecklistPlanChanged):
 		return connect.NewError(connect.CodeAborted, err)
-	case errors.Is(err, shopping.ErrMissingPurchaseStock), errors.Is(err, shopping.ErrPurchaseStockShortfall), errors.Is(err, shopping.ErrPickupUnit):
+	case errors.Is(err, shopping.ErrMissingPurchaseStock), errors.Is(err, shopping.ErrPurchaseStockShortfall), errors.Is(err, shopping.ErrPurchasePreviewChanged), errors.Is(err, shopping.ErrPickupUnit):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	default:
 		return connect.NewError(connect.CodeInternal, err)
@@ -1252,8 +1307,14 @@ func (h *connectHandler) SetShoppingChecked(ctx context.Context, req *connect.Re
 	if h.shopping == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("shopping checklist is unavailable"))
 	}
-	if err := h.shopping.SetChecked(ctx, req.Msg.WorkspaceId, req.Msg.LineKey, req.Msg.Checked); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+	var err error
+	if req.Msg.ExpectedPlanRevision != nil {
+		err = h.shopping.SetCheckedAtRevision(ctx, req.Msg.WorkspaceId, req.Msg.LineKey, req.Msg.Checked, *req.Msg.ExpectedPlanRevision)
+	} else {
+		err = h.shopping.SetChecked(ctx, req.Msg.WorkspaceId, req.Msg.LineKey, req.Msg.Checked)
+	}
+	if err != nil {
+		return nil, shoppingPurchaseError(err)
 	}
 	return connect.NewResponse(&v1.SetShoppingCheckedResponse{Checked: req.Msg.Checked}), nil
 }
@@ -1351,6 +1412,9 @@ func (h *connectHandler) validateDraftInputs(ctx context.Context, workspaceID st
 			active := eligibilityProfile(saved)
 			candidates := make([]internal.Candidate, 0, len(items))
 			for _, item := range items {
+				if item.Revision == 0 {
+					continue
+				}
 				candidates = append(candidates, planningCandidate(prepRecipe(active, item)))
 			}
 			reference, err := h.rankPortionCosts(ctx, workspaceID, items, candidates, now)
@@ -1443,7 +1507,11 @@ func (h *connectHandler) validatePlanWorkspaceReferences(ctx context.Context, wo
 		if occurrence.RecipeRevision > 0 {
 			_, err = h.recipes.GetRevision(ctx, occurrence.RecipeID, workspaceID, occurrence.RecipeRevision)
 		} else {
-			_, err = h.recipes.Get(ctx, occurrence.RecipeID, workspaceID)
+			var item recipe.Recipe
+			item, err = h.recipes.Get(ctx, occurrence.RecipeID, workspaceID)
+			if err == nil && item.Revision == 0 {
+				return connect.NewError(connect.CodeFailedPrecondition, errors.New("review the draft before using it in a plan"))
+			}
 		}
 		if err != nil {
 			return planWorkspaceRecipeReferenceError(err)

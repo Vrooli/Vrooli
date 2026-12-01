@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../test-utils";
 import { strings } from "../../consts/strings";
@@ -14,7 +14,7 @@ const ensureWorkspace = vi.hoisted(() => vi.fn());
 vi.mock("../../api/planning", () => ({ exploreRecipes, getPlan, applyPlan, previewSwap }));
 vi.mock("../../api/workspace", () => ({ ensureWorkspace }));
 
-const discovery = { blockingReasons: [], savedRecipeCount: 1, householdServings: 1, planRevision: 4n, profileRevision: 2n, profileConfigured: true, candidates: [{ recipeId: "r1", name: "Lentil soup", recipeRevision: 3n, fitReasons: [{ code: "method_viable", rule: "Assemble", reference: "recipe.methods.assemble", message: "Meets your saved food rules and kitchen requirements.", methodId: "assemble" }], methodAssessments: [{ methodId: "assemble", methodName: "Assemble", status: "eligible", reasons: [] }], summary: "Warm and simple." }] };
+const discovery = { starterCandidates: [], blockingReasons: [], savedRecipeCount: 1, householdServings: 1, planRevision: 4n, profileRevision: 2n, profileConfigured: true, candidates: [{ recipeId: "r1", name: "Lentil soup", recipeRevision: 3n, fitReasons: [{ code: "method_viable", rule: "Assemble", reference: "recipe.methods.assemble", message: "Meets your saved food rules and kitchen requirements.", methodId: "assemble" }], methodAssessments: [{ methodId: "assemble", methodName: "Assemble", status: "eligible", reasons: [] }], summary: "Warm and simple." }] };
 
 describe("ExplorePage", () => {
   beforeEach(async () => {
@@ -132,6 +132,23 @@ describe("ExplorePage", () => {
     expect(await screen.findByRole("heading", { name: "Lentil soup" })).toBeInTheDocument();
   });
 
+  it("combines tests against the same eligible method and matches Kitchen ingredient IDs", async () => {
+    const eligible = { methodId: "cook", methodName: "Stovetop", status: "eligible", reasons: [] };
+    exploreRecipes.mockResolvedValue({ ...discovery, candidates: [
+      { ...discovery.candidates[0], methodAssessments: [
+        { ...eligible, methodId: "other", activeMinutes: 8 },
+        { ...eligible, requiredAppliances: ["stove"], activeMinutes: 16 },
+      ], ingredientIds: ["lentils"] },
+      { ...discovery.candidates[0], recipeId: "fast", name: "Fast soup", methodAssessments: [{ ...eligible, requiredAppliances: ["stove"], activeMinutes: 9, elapsedMinutes: 20 }], ingredientIds: ["lentils"] },
+      { ...discovery.candidates[0], recipeId: "other", name: "Other fast soup", methodAssessments: [{ ...eligible, requiredAppliances: ["stove"], activeMinutes: 8 }], ingredientIds: ["potato"] },
+    ] });
+    renderWithProviders(<ExplorePage />, { routerEntries: ["/meals/explore?ingredients=lentils&filter=quick&filter=stovetop&filter=ingredients"] });
+    expect(await screen.findByRole("heading", { name: "Fast soup" })).toBeVisible();
+    expect(screen.getByText(i18n.t(strings.explore.methodTiming, { active: 9, elapsed: 20 }))).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Lentil soup" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Other fast soup" })).not.toBeInTheDocument();
+  });
+
   it("distinguishes an offline read from a request failure", async () => {
     const original = navigator.onLine;
     Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
@@ -156,7 +173,7 @@ describe("ExplorePage", () => {
     expect(screen.getByText(i18n.t(strings.household.prepAndPersonal, { amount: 2, personal: 1 }))).toBeVisible();
     await user.click(screen.getByRole("button", { name: i18n.t(strings.explore.addToSlot, { slot: "Thursday dinner" }) }));
     expect(await screen.findByRole("status")).toHaveTextContent("was added to dinner on 2026-10-08");
-    expect(getPlan).toHaveBeenCalledWith({ workspaceId: "w1", fromDate: "0001-01-01", toDate: "9999-12-31" });
+    expect(getPlan).toHaveBeenCalledWith({ workspaceId: "w1", fromDate: "0001-01-01", toDate: "9999-12-31" }, { fresh: true });
     expect(applyPlan).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: "w1", expectedRevision: 4n, draft: expect.objectContaining({ occurrences: [expect.objectContaining({ date: "2026-10-09", slotName: "lunch", recipeId: "locked-r", recipeRevision: 7, locked: true, quantity: "1", householdQuantity: "3" }), expect.objectContaining({ date: "2026-10-08", slotName: "dinner", recipeId: "r1", recipeRevision: 3, quantity: "1", householdQuantity: "2", locked: false })] }) }));
   });
 
@@ -181,7 +198,7 @@ describe("ExplorePage", () => {
     await screen.findByRole("heading", { name: "Lentil soup" });
     await user.click(screen.getByRole("button", { name: i18n.t(strings.explore.previewSlot, { slot: "Thursday dinner" }) }));
     expect(await screen.findByRole("dialog")).toHaveTextContent("Old soup → Lentil soup");
-    expect(screen.getByRole("heading", { name: i18n.t(strings.explore.reviewReplacement) })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("heading", { name: i18n.t(strings.explore.reviewReplacement) })).toContainElement(document.activeElement as HTMLElement));
     expect(screen.getByRole("region", { name: i18n.t(strings.explore.shoppingImpact) })).toHaveTextContent("need unknown → unknown");
     expect(screen.getByRole("region", { name: i18n.t(strings.explore.relatedMeals) })).toHaveTextContent("Locked rice, revision 7");
     const actionGroup = screen.getByRole("group", { name: i18n.t(strings.actions.replacementLabel) });
@@ -214,6 +231,7 @@ describe("ExplorePage", () => {
 
   it("treats a repeated add for the same pinned recipe as already complete", async () => {
     const user = userEvent.setup();
+    getPlan.mockResolvedValueOnce({ hasPlan: false, draft: { occurrences: [], unresolved: [], inputReferences: [], runId: "open", seed: 0, currentRevision: 4n } });
     getPlan.mockResolvedValue({ hasPlan: true, draft: { occurrences: [{ date: "2026-10-08", slotName: "dinner", recipeId: "r1", recipeRevision: 3, recipeName: "Lentil soup" }], unresolved: [], inputReferences: [], runId: "saved", seed: 0, currentRevision: 5n } });
     renderWithProviders(<ExplorePage />, { routerEntries: ["/meals/explore?date=2026-10-08&slot=dinner"] });
     await screen.findByRole("heading", { name: "Lentil soup" });

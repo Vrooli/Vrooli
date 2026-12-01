@@ -1,6 +1,7 @@
 import { useTranslation } from "../../i18n";
 import { strings } from "../../consts/strings";
 import { useEffect, useRef, useState } from "react";
+import { ConnectError } from "@connectrpc/connect";
 import type { ExtractMealResponse } from "@vrooli/proto-types/nutrition-planner/v1/capture/capture_pb";
 import { extractMeal } from "../../api/capture";
 
@@ -55,7 +56,7 @@ export function AssistedCapture({ workspaceId, available, source, title, disable
     } catch (err) {
       if (!request.signal.aborted) {
         setRetry(true);
-        onFailure(source, err instanceof Error ? err.message : t(strings.capture.assistanceUnavailable));
+        onFailure(source, err instanceof ConnectError ? err.rawMessage : err instanceof Error ? err.message : t(strings.capture.assistanceUnavailable));
       }
     } finally {
       if (!request.signal.aborted) setBusy(false);

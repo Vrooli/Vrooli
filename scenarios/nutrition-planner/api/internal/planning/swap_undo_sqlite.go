@@ -179,7 +179,7 @@ func (r *sqliteRepository) Undo(ctx context.Context, workspaceID, undoID string,
 	if err != nil {
 		return 0, err
 	}
-	if err := r.writePlanChange(ctx, tx, workspaceID, transition.CurrentRevision, transition.Restored, change, func(ctx context.Context, q database.SQLExecutor) error {
+	if err := r.writePlanChange(ctx, tx, workspaceID, transition.CurrentRevision, transition.Current, transition.Restored, change, func(ctx context.Context, q database.SQLExecutor) error {
 		if guard != nil {
 			return guard(ctx, q, transition)
 		}

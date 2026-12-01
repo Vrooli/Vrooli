@@ -10,6 +10,7 @@ const addManualShoppingItem = vi.hoisted(() => vi.fn());
 const setShoppingAisles = vi.hoisted(() => vi.fn());
 const getShoppingPreview = vi.hoisted(() => vi.fn());
 const setShoppingChecked = vi.hoisted(() => vi.fn());
+const setShoppingPickup = vi.hoisted(() => vi.fn());
 const setShoppingHaveThis = vi.hoisted(() => vi.fn());
 const confirmShoppingPurchases = vi.hoisted(() => vi.fn());
 const listInventoryEvents = vi.hoisted(() => vi.fn());
@@ -22,7 +23,7 @@ const listRecipes = vi.hoisted(() => vi.fn());
 const getProfile = vi.hoisted(() => vi.fn());
 const exportGroceriesCSV = vi.hoisted(() => vi.fn());
 const exportGroceriesPDF = vi.hoisted(() => vi.fn());
-vi.mock("../../api/planning", () => ({ addManualShoppingItem, setShoppingAisles, getShoppingPreview, setShoppingChecked, setShoppingHaveThis, confirmShoppingPurchases, exportGroceriesPDF }));
+vi.mock("../../api/planning", () => ({ addManualShoppingItem, setShoppingAisles, getShoppingPreview, setShoppingChecked, setShoppingPickup, setShoppingHaveThis, confirmShoppingPurchases, exportGroceriesPDF }));
 vi.mock("../../api/inventory", () => ({ listInventoryEvents, listInventoryBatches, correctInventoryBatchYield, prepareInventoryBatch, consumeInventoryBatchPortion, undoInventoryBatchPortion }));
 vi.mock("../../api/recipes", () => ({ listRecipes }));
 vi.mock("../../api/profile", () => ({ getProfile }));
@@ -160,9 +161,48 @@ describe("GroceriesPage", () => {
       online.mockReturnValue(true);
       fireEvent(window, new Event("online"));
       await waitFor(() => expect(setShoppingChecked).toHaveBeenCalledOnce());
-      expect(setShoppingChecked).toHaveBeenCalledWith({ workspaceId: "w1", lineKey: "ingredient:rice", checked: true });
+      expect(setShoppingChecked).toHaveBeenCalledWith({ workspaceId: "w1", lineKey: "ingredient:rice", checked: true, expectedPlanRevision: 1n });
       await waitFor(() => expect(screen.queryByText(/pending pickup changes/i)).not.toBeInTheDocument());
       expect(screen.getByRole("button", { name: "Undo pickup of rice" })).toBeInTheDocument();
+    } finally {
+      online.mockRestore();
+    }
+  });
+
+  it("preserves the offline measured amount when the live requirement grows", async () => {
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const rice = { key: "ingredient:rice", label: "Rice", need: "800 g", stock: "100 g", missing: "700 g", packageCount: "unknown", price: "unknown",
+      sourceRecipeIds: [], checked: false, haveThis: false, pickupUnit: "g", pickupAmount: "700", remainingToPickUp: "700 g" };
+    let projection: { revision: bigint; lines: Array<typeof rice & { pickup?: { id: string; amount: string; unit: string; stockCompatible: boolean } }> } = { revision: 1n, lines: [rice] };
+    try {
+      localStorage.setItem("nutrition-planner.groceries.mode", "shop");
+      getShoppingPreview.mockImplementation(() => Promise.resolve(projection));
+      const first = renderWithProviders(<GroceriesPage />);
+      await userEvent.click(await screen.findByRole("checkbox", { name: i18n.t(strings.groceries.checkedLabel, { item: rice.label }) }));
+      expect(setShoppingPickup).not.toHaveBeenCalled();
+      first.unmount();
+
+      renderWithProviders(<GroceriesPage />);
+      expect(await screen.findByRole("button", { name: i18n.t(strings.groceries.undoLabel, { item: rice.label }) })).toBeVisible();
+      const changed = { ...rice, need: "1000 g", missing: "900 g", pickupAmount: "900", remainingToPickUp: "900 g" };
+      projection = { revision: 2n, lines: [changed] };
+      online.mockReturnValue(true);
+      fireEvent(window, new Event("online"));
+      const conflict = await screen.findByRole("region", { name: i18n.t(strings.groceries.queueConflictHeading) });
+      expect(conflict).toHaveTextContent(i18n.t(strings.groceries.queueConflictNeed, { need: changed.missing }));
+      expect(conflict).toHaveTextContent(i18n.t(strings.groceries.queueConflictAmount, { amount: "700", unit: "g" }));
+      expect(setShoppingChecked).not.toHaveBeenCalled();
+      expect(setShoppingPickup).not.toHaveBeenCalled();
+      setShoppingPickup.mockImplementation((request: { pickupId: string }) => {
+        const pickup = { id: request.pickupId, amount: "700", unit: "g", stockCompatible: true };
+        projection = { revision: 2n, lines: [{ ...changed, checked: true, remainingToPickUp: "200 g", pickup }] };
+        return Promise.resolve(pickup);
+      });
+      await userEvent.click(within(conflict).getByRole("button", { name: i18n.t(strings.groceries.queueConflictApply) }));
+      await waitFor(() => expect(setShoppingPickup).toHaveBeenCalledOnce());
+      expect(setShoppingPickup).toHaveBeenCalledWith(expect.objectContaining({ amount: "700", unit: "g", expectedPlanRevision: 2n }));
+      await waitFor(() => expect(conflict).not.toBeInTheDocument());
+      expect(confirmShoppingPurchases).not.toHaveBeenCalled();
     } finally {
       online.mockRestore();
     }
@@ -323,6 +363,29 @@ describe("GroceriesPage", () => {
     expect(screen.queryByRole("button", { name: "Preview purchase" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Start a new trip" }));
     expect(screen.getByRole("button", { name: "Preview purchase" })).toBeInTheDocument();
+  });
+
+  it("shows added quantities when returning to Shop while keeping the recorded receipt", async () => {
+    const tofu = {
+      key: "ingredient:tofu", label: "Firm tofu", need: "800 g", stock: "500 g", missing: "300 g",
+      packageCount: "unknown", price: "unknown", sourceRecipeIds: [],
+      actualQuantity: "400", actualUnit: "g", checked: false, haveThis: false,
+    };
+    const receipt = { reviewId: "first-trip", createdAt: "2026-11-30", lines: [
+      { lineKey: tofu.key, itemId: "tofu", label: tofu.label, amount: "400", unit: "g", price: "", omitted: false },
+    ] };
+    getShoppingPreview.mockResolvedValueOnce({ revision: 1n, lines: [tofu], latestPurchaseReview: receipt })
+      .mockResolvedValue({ revision: 2n, lines: [tofu], latestPurchaseReview: receipt,
+        addedQuantities: [{ lineKey: "ingredient:rice", label: "Dry rice", amount: "150", unit: "g" }] });
+    renderWithProviders(<GroceriesPage />);
+    await screen.findByText(i18n.t(strings.groceries.tripConfirmed));
+    fireEvent(window, new Event("focus"));
+    const change = await screen.findByRole("region", { name: i18n.t(strings.shoppingPlanChange.heading) });
+    expect(change).toHaveTextContent("150 g");
+    expect(change).toHaveTextContent("400 g");
+    expect(screen.queryByText(i18n.t(strings.groceries.tripConfirmed))).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: i18n.t(strings.groceries.previewPurchase) })).toBeInTheDocument();
+    expect(confirmShoppingPurchases).not.toHaveBeenCalled();
   });
   it("retains the exact payload through reload and checks for a receipt before enabling retry", async () => {
     const lines = [
@@ -558,5 +621,66 @@ describe("GroceriesPage", () => {
     } finally {
       click.mockRestore();
     }
+  });
+
+  it("keeps partial pickup separate from stock until the reviewed quantity is confirmed", async () => {
+    const line = {
+      key: "ingredient:tofu", label: "Firm tofu", need: "800 g", stock: "100 g", missing: "700 g",
+      pickupAmount: "700", pickupUnit: "g", remainingToPickUp: "700 g",
+      packageCount: "unknown", price: "unknown", sourceRecipeIds: [], checked: false, haveThis: false,
+    };
+    getShoppingPreview.mockResolvedValue({ revision: 1n, lines: [line] });
+    setShoppingPickup.mockImplementationOnce((input: { pickupId: string }) => {
+      const pickup = { id: input.pickupId, amount: "400", unit: "g", stockCompatible: true };
+      getShoppingPreview.mockResolvedValue({ revision: 1n, lines: [{ ...line, pickup, checked: true, remainingToPickUp: "300 g" }] });
+      return Promise.resolve(pickup);
+    });
+    confirmShoppingPurchases.mockImplementationOnce(() => {
+      getShoppingPreview.mockResolvedValue({ revision: 1n, lines: [{ ...line, stock: "500 g", missing: "300 g" }] });
+      return Promise.resolve();
+    });
+
+    renderWithProviders(<GroceriesPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Shop" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Set picked-up amount for Firm tofu" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Picked-up amount for Firm tofu" }), "400");
+    await userEvent.click(screen.getByRole("button", { name: "Save pickup" }));
+    expect(await screen.findByText(i18n.t(strings.pickup.remaining, { quantity: "300 g" }))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t(strings.pickup.queuedAmount, { quantity: "400 g" }))).toBeInTheDocument();
+    expect(screen.getByText(/100 g on hand/)).toBeInTheDocument();
+    expect(setShoppingChecked).not.toHaveBeenCalled();
+    expect(confirmShoppingPurchases).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Review purchases" }));
+    const review = screen.getByRole("region", { name: "Purchase preview" });
+    expect(within(review).getByText(i18n.t(strings.purchasePreview.onHandAfter)).nextElementSibling).toHaveTextContent("500 g");
+    expect(confirmShoppingPurchases).not.toHaveBeenCalled();
+    await userEvent.click(within(review).getByRole("button", { name: "Confirm 1 purchase" }));
+    expect(confirmShoppingPurchases).toHaveBeenCalledWith(expect.objectContaining({ lines: [{
+      lineKey: line.key, itemId: "tofu", amount: "400", unit: "g", price: "", omitted: false,
+      pickupId: setShoppingPickup.mock.calls[0]?.[0].pickupId,
+    }] }));
+  });
+
+  it("returns a legacy draft without a current pickup to Shop instead of enabling another confirmation", async () => {
+    getShoppingPreview.mockResolvedValue({ revision: 1n, lines: [{
+      key: "ingredient:rice", label: "rice", need: "100 g", stock: "40 g", missing: "60 g",
+      pickupAmount: "60", pickupUnit: "g", packageCount: "unknown", price: "unknown",
+      sourceRecipeIds: [], checked: false, haveThis: false,
+    }] });
+    confirmShoppingPurchases.mockRejectedValueOnce(new ConnectError(
+      "The picked-up quantity changed or was already confirmed. Reload Groceries to review the current pickup.", Code.Aborted,
+    ));
+    renderWithProviders(<GroceriesPage />);
+    await userEvent.type(await screen.findByRole("textbox", { name: "Actual quantity rice" }), "40");
+    await userEvent.click(screen.getByRole("button", { name: "Preview purchase" }));
+    await userEvent.click(screen.getByRole("button", { name: "Confirm and record purchase" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(i18n.t(strings.purchasePreview.reviewPriorReceipt));
+    expect(screen.queryByRole("button", { name: "Confirm and record purchase" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: i18n.t(strings.purchasePreview.returnToShop) }));
+    expect(screen.getByRole("button", { name: i18n.t(strings.groceries.shop) })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: i18n.t(strings.pickup.editLabel, { item: "rice" }) })).toBeInTheDocument();
+    expect(confirmShoppingPurchases).toHaveBeenCalledOnce();
+    expect(setShoppingPickup).not.toHaveBeenCalled();
   });
 });

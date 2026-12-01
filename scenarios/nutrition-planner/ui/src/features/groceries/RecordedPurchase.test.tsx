@@ -9,7 +9,8 @@ import { renderWithProviders } from "../../test-utils";
 import { RecordedPurchase } from "./RecordedPurchase";
 
 const recoverShoppingPurchase = vi.hoisted(() => vi.fn());
-vi.mock("../../api/planning", () => ({ recoverShoppingPurchase }));
+const previewShoppingPurchaseCorrection = vi.hoisted(() => vi.fn());
+vi.mock("../../api/planning", () => ({ recoverShoppingPurchase, previewShoppingPurchaseCorrection }));
 
 const review: ShoppingPurchaseReview = {
   reviewId: "confirmed-trip",
@@ -22,6 +23,7 @@ describe("recorded purchase recovery", () => {
   beforeEach(async () => {
     await i18n.changeLanguage("en");
     recoverShoppingPurchase.mockReset();
+    previewShoppingPurchaseCorrection.mockReset().mockResolvedValue({ revision: "receipt-preview", stockImpacts: [] });
     sessionStorage.clear();
   });
 
@@ -47,16 +49,20 @@ describe("recorded purchase recovery", () => {
     expect(recoverShoppingPurchase).toHaveBeenLastCalledWith({ workspaceId: "demo", reviewId: "confirmed-trip" });
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await userEvent.click(screen.getByRole("button", { name: "Correct this purchase" }));
-    expect(screen.getByRole("button", { name: "Save correction" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Preview correction" })).toBeDisabled();
     const price = screen.getByRole("textbox", { name: "Actual price Rice" });
     await userEvent.clear(price);
     await userEvent.type(price, "2.50");
-    await userEvent.click(screen.getByRole("button", { name: "Save correction" }));
+    await userEvent.click(screen.getByRole("button", { name: "Preview correction" }));
+    expect(await screen.findByText(i18n.t(strings.recordedPurchase.noStockChange))).toBeVisible();
+    expect(recoverShoppingPurchase).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole("button", { name: "Apply correction" }));
     await waitFor(() => expect(refreshReceipt).toHaveBeenCalledOnce());
     expect(recoverShoppingPurchase).toHaveBeenLastCalledWith({
       workspaceId: "demo",
       reviewId: "confirmed-trip",
       replacementReviewId: expect.stringMatching(/^shopping-review-/),
+      expectedPreviewRevision: "receipt-preview",
       lines: [{ ...review.lines[0], price: "2.50" }],
     });
   });
@@ -70,9 +76,10 @@ describe("recorded purchase recovery", () => {
     const quantity = screen.getByRole("textbox", { name: "Actual quantity Rice" });
     await userEvent.clear(quantity);
     await userEvent.type(quantity, "90");
-    await userEvent.click(screen.getByRole("button", { name: "Save correction" }));
+    await userEvent.click(screen.getByRole("button", { name: "Preview correction" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Apply correction" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("No confirmation received");
-    expect(quantity).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Edit correction" })).toBeDisabled();
 
     rendered.unmount();
     recoverShoppingPurchase.mockResolvedValueOnce(undefined);
@@ -80,6 +87,37 @@ describe("recorded purchase recovery", () => {
     await userEvent.click(screen.getByRole("button", { name: "Retry this change" }));
     await waitFor(() => expect(refreshReceipt).toHaveBeenCalledOnce());
     expect(recoverShoppingPurchase.mock.calls[1]).toEqual(recoverShoppingPurchase.mock.calls[0]);
+  });
+
+  it("blocks a stock shortfall and requires a fresh preview after the ledger changes", async () => {
+    const stockImpact = { itemId: "rice", label: "", unit: "g", stockBefore: "20", stockAfter: "-10", recordedUse: "80", shortfall: "10" };
+    previewShoppingPurchaseCorrection
+      .mockResolvedValueOnce({ revision: "blocked-preview", stockImpacts: [stockImpact] })
+      .mockResolvedValueOnce({ revision: "safe-preview", stockImpacts: [{ ...stockImpact, stockAfter: "10", shortfall: "" }] });
+    recoverShoppingPurchase.mockRejectedValueOnce(new ConnectError("Preview the correction again.", Code.FailedPrecondition));
+
+    renderWithProviders(receipt(vi.fn()));
+    await userEvent.click(screen.getByText(i18n.t(strings.recordedPurchase.title)));
+    await userEvent.click(screen.getByRole("button", { name: "Correct this purchase" }));
+    const editAmount = async (amount: string) => {
+      const quantity = screen.getByRole("textbox", { name: "Actual quantity Rice" });
+      await userEvent.clear(quantity);
+      await userEvent.type(quantity, amount);
+      await userEvent.click(screen.getByRole("button", { name: "Preview correction" }));
+    };
+    await editAmount("70");
+    expect(await screen.findByText(i18n.t(strings.recordedPurchase.shortfall))).toBeVisible();
+    expect(screen.getByText(/^80 g$/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Apply correction" })).toBeDisabled();
+    expect(recoverShoppingPurchase).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit correction" }));
+    await editAmount("90");
+    await userEvent.click(await screen.findByRole("button", { name: "Apply correction" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Preview the correction again.");
+    expect(screen.queryByRole("button", { name: "Apply correction" })).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Actual quantity Rice" })).toHaveValue("90");
+    expect(screen.getByRole("button", { name: "Preview correction" })).toBeEnabled();
   });
 
   it("refreshes a committed undo without resending it when readback failed", async () => {

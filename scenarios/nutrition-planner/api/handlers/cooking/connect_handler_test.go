@@ -3,6 +3,7 @@ package cooking
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"testing"
 	"time"
 
@@ -191,5 +192,84 @@ func TestCookingTimerRetainsOriginalDurationAcrossExtensionAndReset(t *testing.T
 	}
 	if unaffected.Id != other.Id || unaffected.StartedAt != other.StartedAt || unaffected.DurationSeconds != 600 || unaffected.OriginalDurationSeconds != 600 {
 		t.Fatalf("reset touched a separate timer: %v", unaffected)
+	}
+}
+
+func TestSyncTimersRecordsOneAuthoritativeExpiry(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	if _, err := db.Exec(internal.Schema()); err != nil {
+		t.Fatal(err)
+	}
+	repo := internal.NewSQLiteRepository(db)
+	method := recipe.Method{ID: "stove", Steps: []recipe.MethodStep{{ID: "prep"}, {ID: "simmer"}}}
+	pinned := recipe.Recipe{ID: "r1", WorkspaceID: "w1", Revision: 3, Methods: []recipe.Method{method}}
+	h := NewConnectHandler(repo, testRecipeService{revision: pinned}, testWorkspaceService{}, nil)
+	started, err := h.StartSession(ctx, connect.NewRequest(&cookingv1.StartSessionRequest{
+		WorkspaceId: "w1", SessionId: "s1", RecipeId: "r1", RecipeRevision: 3, MethodId: "stove", Scale: "4",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	startTime := time.Now().UTC().Add(-time.Minute)
+	due := &cookingv1.Timer{Id: "due", StepId: "prep", DurationSeconds: 15, StartedAt: startTime.Format(time.RFC3339Nano)}
+	running := &cookingv1.Timer{Id: "running", StepId: "simmer", DurationSeconds: 600, StartedAt: due.StartedAt}
+	paused := &cookingv1.Timer{Id: "paused", StepId: "prep", DurationSeconds: 15, StartedAt: due.StartedAt, PausedAt: due.StartedAt}
+	state := &cookingv1.SaveSessionRequest{
+		WorkspaceId: "w1", SessionId: "s1", EventId: "timers", ExpectedVersion: started.Msg.Session.Version,
+		CurrentStepIndex: 1, CompletedSteps: []string{"prep"}, Timers: []*cookingv1.Timer{due, running, paused},
+	}
+	before, err := h.SaveSession(ctx, connect.NewRequest(state))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	call := func() error {
+		got, err := h.SyncTimers(ctx, connect.NewRequest(&cookingv1.GetSessionRequest{WorkspaceId: "w1", SessionId: "s1"}))
+		if err != nil {
+			return err
+		}
+		s := got.Msg.Session
+		wantExpiry := startTime.Add(15 * time.Second).Format(time.RFC3339Nano)
+		if s.Version != before.Msg.Session.Version+1 || s.CurrentStepIndex != 1 || len(s.CompletedSteps) != 1 ||
+			s.Status != "active" || s.ActualYield != "" || s.Timers[0].ExpiredAt != wantExpiry ||
+			s.Timers[1].ExpiredAt != "" || s.Timers[2].ExpiredAt != "" || got.Msg.ServerNow == "" {
+			return fmt.Errorf("unexpected expiry response: %v", got.Msg)
+		}
+		return nil
+	}
+	results := make(chan error, 2)
+	for range 2 {
+		go func() { results <- call() }()
+	}
+	for range 2 {
+		if err := <-results; err != nil {
+			t.Fatal(err)
+		}
+	}
+	var events int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM cooking_session_events WHERE event_id LIKE 'timer-expiry:%'`).Scan(&events); err != nil || events != 1 {
+		t.Fatalf("wanted one durable expiry event, got %d (%v)", events, err)
+	}
+
+	state.ExpectedVersion = before.Msg.Session.Version + 1
+	state.EventId = "legacy-progress"
+	state.CurrentStepIndex = 0
+	got, err := h.SaveSession(ctx, connect.NewRequest(state))
+	if err != nil || got.Msg.Session.Timers[0].ExpiredAt == "" {
+		t.Fatalf("legacy client progress erased expiry: %v (%v)", got, err)
+	}
+
+	state.ExpectedVersion = got.Msg.Session.Version
+	state.EventId = "reset"
+	due.StartedAt = time.Now().UTC().Format(time.RFC3339Nano)
+	reset, err := h.SaveSession(ctx, connect.NewRequest(state))
+	if err != nil || reset.Msg.Session.Timers[0].ExpiredAt != "" {
+		t.Fatalf("reset did not start a new run: %v (%v)", reset, err)
 	}
 }

@@ -117,6 +117,7 @@ func readCookingRecord(record Record) (cooking.Session, time.Time, error) {
 		if strings.TrimSpace(timer.ID) == "" || seenTimers[timer.ID] || strings.TrimSpace(timer.StepID) == "" ||
 			timer.DurationSeconds < 1 || timer.OriginalDurationSeconds < 0 || timer.OriginalDurationSeconds > timer.DurationSeconds ||
 			timer.ElapsedSeconds < 0 || timer.StartedAt.IsZero() ||
+			(!timer.ExpiredAt.IsZero() && (timer.ExpiredAt.Before(timer.StartedAt) || !timer.PausedAt.IsZero())) ||
 			(!timer.PausedAt.IsZero() && timer.PausedAt.Before(timer.StartedAt)) {
 			return cooking.Session{}, time.Time{}, errors.New("invalid cooking timer identity, time, elapsed seconds or duration")
 		}
@@ -270,7 +271,7 @@ func pauseRestoredTimers(session *cooking.Session, capturedAt time.Time) {
 	}
 	for i := range session.Timers {
 		timer := &session.Timers[i]
-		if timer.PausedAt.IsZero() {
+		if timer.PausedAt.IsZero() && timer.ExpiredAt.IsZero() {
 			timer.PausedAt = observedAt
 			if timer.PausedAt.Before(timer.StartedAt) {
 				timer.PausedAt = timer.StartedAt

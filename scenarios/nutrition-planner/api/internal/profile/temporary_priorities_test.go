@@ -25,6 +25,10 @@ func TestTemporaryPrioritiesScope(t *testing.T) {
 	require.True(t, dates.Matches("2026-12-30", "brunch"))
 	require.False(t, dates.Matches("2026-11-29", "dinner"))
 	require.False(t, dates.Matches("2026-12-31", "dinner"))
+
+	neutral := TemporaryPriorities{FromDate: "2026-11-30", SlotName: "dinner"}
+	require.NoError(t, neutral.Validate())
+	require.True(t, neutral.Matches("2026-11-30", "dinner"))
 }
 
 func TestTemporaryPrioritiesLocalDateUsesTheSavedTimeZone(t *testing.T) {
@@ -50,7 +54,6 @@ func TestTemporaryPrioritiesRejectsInvalidScopeAndWeights(t *testing.T) {
 		{"negative weight", func(p *TemporaryPriorities) { p.EffortWeight = -.1 }},
 		{"weight too high", func(p *TemporaryPriorities) { p.EffortWeight = 1.1 }},
 		{"nonfinite weight", func(p *TemporaryPriorities) { p.EffortWeight = math.NaN() }},
-		{"all zero", func(p *TemporaryPriorities) { p.CostWeight = 0 }},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			p := TemporaryPriorities{FromDate: "2026-11-30", ThroughDate: "2026-12-03", CostWeight: 1}

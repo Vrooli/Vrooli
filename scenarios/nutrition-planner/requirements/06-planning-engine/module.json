@@ -68,6 +68,13 @@
       "validation": [
         {
           "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/meal_journey_test.go::TestMountedMealJourneyReconcilesPlanStockAndIntake",
+          "notes": "A mounted proposal leaves the saved revision empty until explicit apply. The saved plan then yields the grocery demand for both linked meals."
+        },
+        {
+          "type": "test",
           "phase": "integration",
           "status": "planned",
           "notes": "Planned: applying against a stale input revision returns a structured STALE_INPUTS conflict with the changed entity and a suggested revalidate action (ACT-019)."

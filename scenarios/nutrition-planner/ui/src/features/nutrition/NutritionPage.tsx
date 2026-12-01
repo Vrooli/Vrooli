@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import {
   createTarget,
   listIntakes,
@@ -54,6 +55,7 @@ const priorities = Object.keys(targetPriorities) as Array<keyof typeof targetPri
 
 export function NutritionPage() {
   const { t } = useTranslation();
+  const { hash } = useLocation();
   const [targets, setTargets] = useState<NutritionTarget[]>([]);
   const [workspaceId, setWorkspaceId] = useState("");
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -119,6 +121,10 @@ export function NutritionPage() {
       mounted = false;
     };
   }, []);
+  useEffect(() => {
+    if (state !== "ready" || (hash !== "#nutrition-routine" && hash !== "#nutrition-supplements")) return;
+    document.getElementById(hash.slice(1))?.focus();
+  }, [hash, state]);
   useEffect(() => {
     if (correctingIntake) intakeAmountField.current?.focus();
   }, [correctingIntake]);
@@ -416,7 +422,7 @@ export function NutritionPage() {
             </button>
           </form>
           <section aria-labelledby="nutrition-routine" className="rounded-lg border bg-app-surface p-5">
-            <h2 id="nutrition-routine" className="font-semibold">
+            <h2 id="nutrition-routine" className="font-semibold" tabIndex={-1}>
               {t(strings.nutritionPage.dailyRoutine)}
             </h2>
             <p className="mt-2 text-sm text-app-muted-foreground">{t(strings.nutritionPage.routineDescription)}</p>
@@ -604,7 +610,7 @@ export function NutritionPage() {
             )}
           </div>
           <section aria-labelledby="nutrition-supplements" className="rounded-lg border bg-app-surface p-5">
-            <h2 id="nutrition-supplements" className="font-semibold">
+            <h2 id="nutrition-supplements" className="font-semibold" tabIndex={-1}>
               {t(strings.nutritionPage.supplementSchedule)}
             </h2>
             <p className="mt-2 text-sm text-app-muted-foreground">{t(strings.nutritionPage.scheduleDescription)}</p>

@@ -12,21 +12,36 @@ const recordInventoryEvent = vi.hoisted(() => vi.fn());
 const listRecipes = vi.hoisted(() => vi.fn());
 const getProfile = vi.hoisted(() => vi.fn());
 const applyProfile = vi.hoisted(() => vi.fn());
+const previewProfile = vi.hoisted(() => vi.fn());
 const saveKitchenDevices = vi.hoisted(() => vi.fn());
+const listShoppingAcquisitions = vi.hoisted(() => vi.fn());
 vi.mock("../../api/inventory", () => ({ listInventoryBatches, listInventoryEvents, recordInventoryEvent }));
 vi.mock("../../api/recipes", () => ({ listRecipes }));
-vi.mock("../../api/profile", () => ({ getProfile, applyProfile, saveKitchenDevices }));
+vi.mock("../../api/profile", () => ({ getProfile, applyProfile, previewProfile, saveKitchenDevices }));
 vi.mock("../../api/workspace", () => ({ ensureWorkspace: vi.fn().mockResolvedValue({ id: "w1" }) }));
+vi.mock("../../api/acquisitions", () => ({ listShoppingAcquisitions }));
 
 import { KitchenPage } from "./KitchenPage";
 import { kitchenScene } from "./equipmentArtwork";
 import { strings } from "../../consts/strings";
-import { i18n } from "../../i18n";
+import { i18n, setLocale } from "../../i18n";
 import { localDateString } from "../../lib/dates";
 import { mealPrioritiesPath } from "../../lib/priorityScope";
 
 const t = i18n.t.bind(i18n);
 const kitchen = strings.kitchen;
+
+function acquisition(reviewId: string, time: string, stock: Record<string, string>) {
+  return {
+    receipt: { reviewId, createdAt: `2026-10-05T${time}:00Z`, recoveredAt: "", lines: [
+      { lineKey: "ingredient:tofu", itemId: "tofu", label: "Firm tofu", amount: "400", unit: "g" },
+    ] },
+    stock: [{ lineKey: "ingredient:tofu", label: "Firm tofu", stockEventId: `stock-${reviewId}`, unit: "g",
+      plannedAmount: "800", outstandingAmount: "0", availableAfterPrep: "100", preparationDate: "2026-10-05", ...stock }],
+  };
+}
+
+Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
 
 describe("KitchenPage", () => {
   beforeEach(async () => {
@@ -36,8 +51,10 @@ describe("KitchenPage", () => {
     listInventoryEvents.mockResolvedValue([]);
     recordInventoryEvent.mockImplementation((input) => Promise.resolve({ id: input.id, lotId: input.lotId ?? input.id, workspaceId: input.workspaceId, kind: input.kind, itemId: input.itemId, amount: input.amount, amountMode: input.amountMode, expression: input.expression ?? "", storage: input.storage ?? "pantry", bestBeforeDate: input.bestBeforeDate ?? "", useSoon: input.useSoon ?? false, unit: input.unit, createdAt: new Date().toISOString() }));
     listRecipes.mockResolvedValue([]);
+    listShoppingAcquisitions.mockResolvedValue({ acquisitions: [], nextBeforeReviewId: "" });
     let persistedProfile = { workspaceId: "w1", revision: 1n, preset: "vegan", presetVersion: 1n, activeRules: ["vegan"], excludedGroups: ["meat"], allergies: ["peanut"], appliances: ["stove"], cookware: ["saucepan"], tools: ["chef_knife"], kitchenDevices: [], costWeight: 0.2, effortWeight: 0.4, varietyWeight: 0.4, draftJson: "" };
     getProfile.mockImplementation(() => Promise.resolve(persistedProfile));
+    previewProfile.mockResolvedValue({ savedPlanEligibility: { findings: [], unavailable: false, planRevision: 1n } });
     applyProfile.mockImplementation((input) => {
       persistedProfile = { ...persistedProfile, ...input, revision: persistedProfile.revision + 1n };
       return Promise.resolve({ profile: persistedProfile, matchingMeals: 0n, needsReviewMeals: 0n, excludedMeals: 0n });
@@ -50,6 +67,75 @@ describe("KitchenPage", () => {
     expect(await screen.findByRole("radio", { name: i18n.t(strings.kitchenPreferences.mealScope) })).toBeChecked();
     expect(screen.getByRole("tab", { name: t(strings.kitchenPreferences.heading) })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText(/Applies to family dinner on .* only/)).toBeVisible();
+  });
+
+  it("shows two confirmed acquisitions beside current stock and opens an exact workspace receipt by keyboard", async () => {
+    listShoppingAcquisitions.mockResolvedValue({ acquisitions: [
+      acquisition("receipt-two", "15:00", { beforeAmount: "500", afterAmount: "900", currentAmount: "900" }),
+      acquisition("receipt/one", "14:00", { beforeAmount: "100", afterAmount: "500", currentAmount: "900" }),
+    ], nextBeforeReviewId: "" });
+    const { container } = renderWithProviders(<KitchenPage />);
+    const history = await screen.findByRole("region", { name: t(strings.kitchenAcquisitions.heading) });
+    expect(await within(history).findByText(t(strings.kitchenAcquisitions.stockTransition, { before: "100", after: "500", unit: "g" }))).toBeVisible();
+    expect(within(history).getByText(t(strings.kitchenAcquisitions.stockTransition, { before: "500", after: "900", unit: "g" }))).toBeVisible();
+    const opening = within(history).getByRole("region", { name: t(strings.kitchenAcquisitions.startingStock) });
+    expect(within(opening).getByText(t(kitchen.quantityWithUnit, { amount: "100", unit: "g" }))).toBeVisible();
+    const balance = within(history).getByRole("region", { name: t(strings.kitchenAcquisitions.currentStock) });
+    for (const amount of ["900", "800", "100"]) {
+      expect(within(balance).getByText(t(kitchen.quantityWithUnit, { amount, unit: "g" }))).toBeVisible();
+    }
+    expect(within(history).getByRole("heading", { name: t(strings.kitchenAcquisitions.readyForPrep) })).toBeVisible();
+    expect(within(history).getByRole("link", { name: t(strings.kitchenAcquisitions.reviewPrep) })).toHaveAttribute("href", expect.stringContaining("view=time-cost"));
+    const links = within(history).getAllByRole("link", { name: /View receipt/ });
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAttribute("href", "/groceries?workspace=w1&receipt=receipt%2Fone");
+    expect(links[1]).toHaveAttribute("href", "/groceries?workspace=w1&receipt=receipt-two");
+    links[0]?.focus();
+    await userEvent.tab();
+    expect(links[1]).toHaveFocus();
+    expect(screen.getByRole("heading", { name: t(kitchen.ingredients) })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: t(kitchen.batches) })).toBeInTheDocument();
+    await expectNoA11yViolations(container);
+  });
+
+  it("offers another acquisition first while preparation still has a verified shortage", async () => {
+    listShoppingAcquisitions.mockResolvedValue({ acquisitions: [acquisition("receipt-one", "14:00", {
+      beforeAmount: "100", afterAmount: "500", currentAmount: "500", outstandingAmount: "300", availableAfterPrep: "0",
+    })], nextBeforeReviewId: "" });
+    renderWithProviders(<KitchenPage />);
+    const prep = await screen.findByRole("region", { name: t(strings.kitchenAcquisitions.stillNeededForPrep) });
+    expect(within(prep).getByRole("link", { name: t(strings.kitchenAcquisitions.recordAnother) })).toHaveAttribute("href", "/groceries?workspace=w1");
+    expect(within(prep).getByRole("link", { name: t(strings.kitchenAcquisitions.reviewPrep) })).toBeVisible();
+  });
+
+  it("keeps earlier receipts available without separating recent purchases from their balance", async () => {
+    listShoppingAcquisitions.mockResolvedValue({ acquisitions: [
+      acquisition("recent-two", "15:00", { beforeAmount: "500", afterAmount: "900", currentAmount: "900" }),
+      acquisition("recent-one", "14:00", { beforeAmount: "100", afterAmount: "500", currentAmount: "900" }),
+      acquisition("earlier", "13:00", { beforeAmount: "100", afterAmount: "300", currentAmount: "900" }),
+    ], nextBeforeReviewId: "" });
+    renderWithProviders(<KitchenPage />);
+    await screen.findByRole("heading", { name: t(strings.kitchenAcquisitions.readyForPrep) });
+    expect(screen.getAllByRole("link", { name: /View receipt/ })).toHaveLength(2);
+    await userEvent.click(screen.getByText(t(strings.kitchenAcquisitions.earlierReceipts)));
+    await waitFor(() => expect(screen.getAllByRole("link", { name: /View receipt/ })).toHaveLength(3));
+  });
+
+  it("keeps reversed and unmatched legacy receipts reviewable and focuses the earlier page on load", async () => {
+    const reversed = acquisition("reversed", "16:00", {});
+    reversed.receipt.recoveredAt = "2026-10-06T13:00:00Z";
+    const older = acquisition("legacy", "14:00", { stockEventId: "" });
+    listShoppingAcquisitions.mockImplementation((_workspace: string, cursor: string) => Promise.resolve(cursor
+      ? { acquisitions: [older], nextBeforeReviewId: "" }
+      : { acquisitions: [reversed], nextBeforeReviewId: "reversed" }));
+    renderWithProviders(<KitchenPage />);
+    const earlier = await screen.findByRole("button", { name: t(strings.kitchenAcquisitions.loadOlder) });
+    earlier.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(await screen.findByText(t(strings.kitchenAcquisitions.legacy))).toBeVisible();
+    expect(screen.getByText(t(strings.kitchenAcquisitions.reversed))).toBeVisible();
+    await waitFor(() => expect(screen.getAllByRole("link", { name: /View receipt/ })[0]).toHaveFocus());
+    expect(listShoppingAcquisitions).toHaveBeenLastCalledWith("w1", "reversed", expect.any(AbortSignal));
   });
 
   it("shows saved equipment and groups recorded inventory evidence by storage", async () => {
@@ -214,14 +300,60 @@ describe("KitchenPage", () => {
     expect(screen.queryByText(/Some left g/)).not.toBeInTheDocument();
   });
 
-  it("saves the scene cooktop through the same profile action as the equipment tiles", async () => {
+  it("opens the authoritative Cooktop tile from the scene without changing saved equipment", async () => {
     renderWithProviders(<KitchenPage />);
     await userEvent.click(await screen.findByRole("tab", { name: t(kitchen.equipment) }));
-    const hotspot = screen.getByRole("button", { name: t(strings.kitchenScene.action) });
-    expect(hotspot).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(hotspot);
-    await waitFor(() => expect(applyProfile).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: "w1", appliances: [] })));
-    expect(screen.getByRole("button", { name: t(kitchen.selectEquipment, { equipment: t(kitchen.cooktop) }) })).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(screen.getByRole("tab", { name: t(kitchen.cookware) }));
+    await userEvent.click(screen.getByRole("button", { name: t(strings.kitchenScene.viewTile) }));
+    expect(screen.getByRole("button", { name: t(kitchen.removeEquipment, { equipment: t(kitchen.cooktop) }) })).toHaveFocus();
+    expect(previewProfile).not.toHaveBeenCalled();
+    expect(applyProfile).not.toHaveBeenCalled();
+  });
+
+  it("previews affected meals before a removal and retains the reviewed meals after saving", async () => {
+    const affectedRecipe = "Sesame tofu";
+    const previouslyIneligible = "Already ineligible";
+    previewProfile.mockResolvedValue({ savedPlanEligibility: { unavailable: false, planRevision: 1n, findings: [
+      { recipeId: "tofu", recipeRevision: 1n, recipeName: affectedRecipe, date: "2026-12-07", slotName: "dinner",
+        previousStatus: "eligible", status: "ineligible", reasons: [{ code: "method_requirement_unavailable", rule: "stove" }] },
+      { recipeId: "soup", recipeRevision: 1n, recipeName: previouslyIneligible, date: "2026-12-08", slotName: "dinner",
+        previousStatus: "ineligible", status: "ineligible", reasons: [] },
+    ] } });
+    renderWithProviders(<KitchenPage />);
+    await userEvent.click(await screen.findByRole("tab", { name: t(kitchen.equipment) }));
+    const tile = screen.getByRole("button", { name: t(kitchen.removeEquipment, { equipment: t(kitchen.cooktop) }) });
+    await userEvent.click(tile);
+    const heading = await screen.findByRole("heading", { name: t(kitchen.reviewRemoval, { equipment: t(kitchen.cooktop) }) });
+    expect(heading).toHaveFocus();
+    expect(previewProfile).toHaveBeenLastCalledWith(expect.objectContaining({ expectedRevision: 1n, appliances: [] }));
+    expect(applyProfile).not.toHaveBeenCalled();
+    expect(screen.getByText(affectedRecipe)).toBeVisible();
+    expect(screen.queryByText(previouslyIneligible)).not.toBeInTheDocument();
+    expect(tile).toHaveAttribute("aria-pressed", "true");
+
+    await userEvent.click(screen.getByRole("button", { name: t(strings.actions.cancel) }));
+    expect(tile).toHaveFocus();
+    expect(applyProfile).not.toHaveBeenCalled();
+    await userEvent.click(tile);
+    await userEvent.click(await screen.findByRole("button", { name: t(kitchen.confirmRemoval) }));
+    expect(await screen.findByRole("heading", { name: t(kitchen.equipmentRemoved, { equipment: t(kitchen.cooktop) }) })).toHaveFocus();
+    expect(applyProfile).toHaveBeenCalledOnce();
+    expect(applyProfile).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: "w1", expectedRevision: 1n, appliances: [] }));
+    expect(tile).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("link", { name: t(strings.setupPlanImpact.reviewWeek) })).toHaveAttribute("href", expect.stringContaining("date=2026-12-07"));
+  });
+
+  it("keeps saved equipment when the impact preview fails and recovers on retry", async () => {
+    previewProfile.mockRejectedValueOnce(new Error("connection lost"));
+    renderWithProviders(<KitchenPage />, { route: "/kitchen?tab=equipment" });
+    const tile = await screen.findByRole("button", { name: t(kitchen.removeEquipment, { equipment: t(kitchen.cooktop) }) });
+    await userEvent.click(tile);
+    expect(await screen.findByRole("alert")).toHaveTextContent(t(kitchen.removalReviewError));
+    expect(tile).toHaveAttribute("aria-pressed", "true");
+    expect(applyProfile).not.toHaveBeenCalled();
+    await userEvent.click(tile);
+    expect(await screen.findByText(t(kitchen.noAffectedMeals))).toBeVisible();
+    expect(applyProfile).not.toHaveBeenCalled();
   });
 
   it("retains equipment controls when the scene fails", async () => {
@@ -255,6 +387,7 @@ describe("KitchenPage", () => {
   it("saves range and pressure-only multicooker device details without changing categories, then reloads them", async () => {
     const view = renderWithProviders(<KitchenPage />);
     await userEvent.click(await screen.findByRole("tab", { name: t(kitchen.equipment) }));
+    await userEvent.click(screen.getByText(t(kitchen.devices), { selector: "summary" }));
     await userEvent.type(screen.getByLabelText(t(kitchen.capacity)), "5 burners");
     await userEvent.click(screen.getByLabelText(t(kitchen.cooktop)));
     await userEvent.click(screen.getByLabelText(t(kitchen.oven)));
@@ -294,6 +427,7 @@ describe("KitchenPage", () => {
     await userEvent.click(screen.getByRole("tab", { name: t(kitchen.tools) }));
     expect(screen.getByRole("button", { name: t(kitchen.removeEquipment, { equipment: t(kitchen.chefsKnife) }) })).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(screen.getByRole("button", { name: t(kitchen.removeEquipment, { equipment: t(kitchen.chefsKnife) }) }));
+    await userEvent.click(await screen.findByRole("button", { name: t(kitchen.confirmRemoval) }));
     await waitFor(() => expect(applyProfile).toHaveBeenLastCalledWith(expect.objectContaining({ cookware: ["saucepan", "frying_pan"], tools: [] })));
     await userEvent.click(screen.getByRole("tab", { name: t(kitchen.cookware) }));
     expect(screen.getByRole("button", { name: t(kitchen.removeEquipment, { equipment: t(kitchen.fryingPan) }) })).toHaveAttribute("aria-pressed", "true");
@@ -379,7 +513,7 @@ describe("KitchenPage", () => {
   });
 
   it("opens Kitchen tabs in Arabic and moves keyboard focus in the RTL direction", async () => {
-    await i18n.changeLanguage("ar");
+    await setLocale("ar");
     const { container } = renderWithProviders(<KitchenPage />);
     const start = await screen.findByRole("tab", { name: t(kitchen.onHand) });
     expect(document.documentElement).toHaveAttribute("dir", "rtl");
@@ -392,7 +526,7 @@ describe("KitchenPage", () => {
   });
 
   it("shows the selected food pattern and dated meal scope in Japanese", async () => {
-    await i18n.changeLanguage("ja");
+    await setLocale("ja");
     const date = localDateString();
     renderWithProviders(<KitchenPage />, { route: mealPrioritiesPath({ date, slotName: "dinner" }) });
     expect(await screen.findByRole("radio", { name: t(strings.kitchenPreferences.mealScope) })).toBeChecked();

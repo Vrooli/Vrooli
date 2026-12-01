@@ -53,7 +53,7 @@ it("changes the Settings theme with spatial navigation active", async () => {
   try {
     controller.enterSpatialMode();
     expect(controller.isActive()).toBe(true);
-    const dark = screen.getByTestId(selectors.settingsPage.themeSelect);
+    const dark = await screen.findByTestId(selectors.settingsPage.themeSelect);
     await import("@testing-library/user-event").then(async ({ default: userEvent }) => {
       const user = userEvent.setup();
       await user.click(dark);

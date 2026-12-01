@@ -1,8 +1,10 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useEffect, useId, useRef, useState, type Ref } from "react";
 import {
+  previewShoppingPurchaseCorrection,
   recoverShoppingPurchase,
   type ShoppingPurchaseActual,
+  type ShoppingPurchaseCorrectionPreview,
   type ShoppingPurchaseRecovery,
   type ShoppingPurchaseReview,
 } from "../../api/planning";
@@ -47,14 +49,19 @@ export function RecordedPurchase({ review, labels, workspaceId, online, onRecove
   const [edits, setEdits] = useState(() => pending?.lines ?? review.lines);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<ShoppingPurchaseCorrectionPreview>();
   const [refreshOnly, setRefreshOnly] = useState(false);
   const [open, setOpen] = useState(Boolean(pending) || Boolean(initiallyOpen));
   const fieldset = useRef<HTMLFieldSetElement>(null);
   const firstAction = useRef<HTMLButtonElement>(null);
+  const previewHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     if (mode) fieldset.current?.focus();
   }, [mode]);
+  useEffect(() => {
+    if (preview) previewHeading.current?.focus();
+  }, [preview]);
 
   const ready = edits.every((line) => line.omitted || (line.amount.trim() && line.unit.trim()));
   const changed = edits.some((line, index) => {
@@ -64,6 +71,7 @@ export function RecordedPurchase({ review, labels, workspaceId, online, onRecove
   });
 
   function edit(lineKey: string, patch: Partial<PurchaseEdit>) {
+    setError("");
     setEdits((current) => current.map((line) => line.lineKey === lineKey ? { ...line, ...patch } : line));
   }
 
@@ -75,12 +83,31 @@ export function RecordedPurchase({ review, labels, workspaceId, online, onRecove
   function cancel() {
     setMode(undefined);
     setEdits(review.lines);
+    setPreview(undefined);
     setError("");
     requestAnimationFrame(() => firstAction.current?.focus());
   }
 
+  function correctionLines(): ShoppingPurchaseActual[] {
+    return edits.map((line) => ({
+      ...line,
+      amount: line.omitted ? "" : line.amount.trim(),
+      unit: line.unit.trim(),
+      price: line.omitted ? "" : line.price.trim(),
+    }));
+  }
+
+  const hasShortfall = preview?.stockImpacts.some((row) => Boolean(row.shortfall));
+
   async function submit() {
-    if (!online || busy || (!refreshOnly && !pending && mode === "correct" && (!ready || !changed))) return;
+    if (!online || busy) return;
+    if (!refreshOnly && !pending && mode === "correct") {
+      if (!ready || !changed || hasShortfall) return;
+      if (!preview) {
+        await loadPreview();
+        return;
+      }
+    }
     setError("");
     setBusy(true);
     let mustRefresh = refreshOnly;
@@ -90,12 +117,8 @@ export function RecordedPurchase({ review, labels, workspaceId, online, onRecove
           workspaceId, reviewId: review.reviewId,
           ...(mode === "correct" && {
             replacementReviewId: `shopping-review-${crypto.randomUUID()}`,
-            lines: edits.map((line): ShoppingPurchaseActual => ({
-              ...line,
-              amount: line.omitted ? "" : line.amount.trim(),
-              unit: line.unit.trim(),
-              price: line.omitted ? "" : line.price.trim(),
-            })),
+            expectedPreviewRevision: preview?.revision,
+            lines: correctionLines(),
           }),
         };
         setPending(request);
@@ -114,9 +137,11 @@ export function RecordedPurchase({ review, labels, workspaceId, online, onRecove
       } else if (failure instanceof ConnectError) {
         if (failure.code === Code.InvalidArgument || failure.code === Code.FailedPrecondition) {
           clearPending();
+          setPreview(undefined);
           setError(failure.rawMessage);
         } else if (failure.code === Code.Aborted || failure.code === Code.NotFound) {
           clearPending();
+          setPreview(undefined);
           setRefreshOnly(true);
           setError(failure.rawMessage);
         } else {
@@ -130,12 +155,31 @@ export function RecordedPurchase({ review, labels, workspaceId, online, onRecove
     }
   }
 
+  async function loadPreview() {
+    setError("");
+    setBusy(true);
+    try {
+      setPreview(await previewShoppingPurchaseCorrection({ workspaceId, reviewId: review.reviewId, lines: correctionLines() }));
+    } catch (failure) {
+      if (failure instanceof ConnectError && (failure.code === Code.NotFound || failure.code === Code.Aborted)) {
+        setRefreshOnly(true);
+      }
+      setError(failure instanceof ConnectError && [Code.InvalidArgument, Code.FailedPrecondition, Code.NotFound, Code.Aborted].includes(failure.code)
+        ? failure.rawMessage : t(copy.previewFailed));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const date = new Date(review.createdAt);
   const timestamp = Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: "medium", timeStyle: "short" }).format(date);
   const label = (line: ShoppingPurchaseActual) => line.label || labels.get(line.lineKey) || line.itemId;
-  const onlyManual = review.lines.every((line) => line.lineKey.startsWith("manual:"));
+  const receiptOnly = review.lines.every((line) => line.purchaseOnly || line.omitted || line.lineKey.startsWith("manual:"));
   const locked = busy || Boolean(pending) || refreshOnly;
   const title = t(historical ? copy.earlierTitle : copy.title);
+  const primaryAction = refreshOnly ? copy.refresh : pending ? copy.retry : mode === "undo" ? copy.confirmUndo : preview ? copy.save : copy.preview;
+  const busyAction = mode === "correct" && !pending && !refreshOnly ? copy.previewing : strings.groceries.saving;
+  const quantity = (amount: string, unit: string) => `${amount} ${unit}`;
 
   return <details className="groceries-recorded" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary ref={summaryRef}>{title} {timestamp && <time dateTime={review.createdAt}>{timestamp}</time>}</summary>
@@ -146,6 +190,7 @@ export function RecordedPurchase({ review, labels, workspaceId, online, onRecove
           <strong>{label(line)}</strong>
           <span>{line.omitted ? t(strings.groceries.omitted) : `${line.amount} ${line.unit}`}</span>
           {!line.omitted && line.price && <span>{t(strings.groceries.actualPriceValue, { price: line.price })}</span>}
+          {!line.omitted && line.purchaseOnly && <span className="groceries-recorded-note">{t(strings.kitchenAcquisitions.purchaseOnly)}</span>}
         </li>)}
       </ul>
       {!historical && !review.recoveryAvailable && <p>{t(copy.noStockHistory)}</p>}
@@ -156,16 +201,40 @@ export function RecordedPurchase({ review, labels, workspaceId, online, onRecove
       {mode && <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         <fieldset className="groceries-recorded-editor" ref={fieldset} tabIndex={-1} aria-labelledby={headingId}>
           <legend id={headingId}>{t(mode === "undo" ? copy.undoTitle : copy.correct)}</legend>
-          <p>{t(onlyManual ? strings.manualGroceries.purchaseEffect : mode === "undo" ? copy.undoEffect : copy.correctEffect)}</p>
+          <p>{t(mode === "correct" ? copy.correctEffect : receiptOnly ? copy.undoReceiptOnly : copy.undoEffect)}</p>
           {mode === "correct" && edits.map((line) => <div key={line.lineKey}>
             <strong>{label(line)}</strong>
-            <PurchaseFields label={label(line)} edit={line} locked={locked} unitLocked={line.lineKey.startsWith("manual:")} onEdit={(patch) => edit(line.lineKey, patch)} />
+            {preview ? <p className="groceries-recorded-note">
+              {line.omitted ? t(strings.groceries.omitted) : quantity(line.amount.trim(), line.unit.trim())}
+              {!line.omitted && line.price.trim() && ` · ${t(strings.groceries.actualPriceValue, { price: line.price.trim() })}`}
+            </p> : <PurchaseFields label={label(line)} edit={line} locked={locked} unitLocked={line.lineKey.startsWith("manual:")} onEdit={(patch) => edit(line.lineKey, patch)} />}
           </div>)}
+          {preview && <section className="groceries-correction-impact" aria-labelledby={`${headingId}-preview`}>
+            <h3 ref={previewHeading} id={`${headingId}-preview`} tabIndex={-1}>{t(copy.impactHeading)}</h3>
+            {preview.stockImpacts.length === 0 ? <p>{t(copy.noStockChange)}</p> : <ul>
+              {preview.stockImpacts.map((row) => {
+                const related = review.lines.find((line) => line.itemId === row.itemId);
+                return <li key={JSON.stringify([row.itemId, row.unit])}>
+                  <strong>{row.label || (related ? label(related) : row.itemId)}</strong>
+                  <dl>
+                    <div><dt>{t(copy.measuredBefore)}</dt><dd>{quantity(row.stockBefore, row.unit)}</dd></div>
+                    <div><dt>{t(copy.used)}</dt><dd>{quantity(row.recordedUse, row.unit)}</dd></div>
+                    <div className={row.shortfall ? "groceries-correction-shortfall" : undefined}>
+                      <dt>{t(row.shortfall ? copy.shortfall : copy.measuredAfter)}</dt>
+                      <dd>{quantity(row.shortfall || row.stockAfter, row.unit)}</dd>
+                    </div>
+                  </dl>
+                </li>;
+              })}
+            </ul>}
+            {hasShortfall && <p role="status">{t(copy.resolveShortfall)}</p>}
+          </section>}
           {error && <p role="alert" className="groceries-feedback groceries-feedback-error">{error}</p>}
           <div className="groceries-recorded-actions">
-            <button className="groceries-primary-button" type="submit" disabled={!online || busy || (!locked && mode === "correct" && (!ready || !changed))}>
-              {busy ? t(strings.groceries.saving) : t(refreshOnly ? copy.refresh : pending ? copy.retry : mode === "undo" ? copy.confirmUndo : copy.save)}
+            <button className="groceries-primary-button" type="submit" disabled={!online || busy || (!locked && mode === "correct" && (!ready || !changed || hasShortfall))}>
+              {t(busy ? busyAction : primaryAction)}
             </button>
+            {preview && <button className="groceries-quiet-button" type="button" disabled={locked} onClick={() => { setPreview(undefined); fieldset.current?.focus(); }}>{t(copy.editCorrection)}</button>}
             <button className="groceries-quiet-button" type="button" disabled={locked} onClick={cancel}>{t(copy.cancel)}</button>
           </div>
         </fieldset>

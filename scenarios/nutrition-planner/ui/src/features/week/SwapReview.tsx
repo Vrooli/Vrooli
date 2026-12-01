@@ -1,6 +1,6 @@
 import { ArrowRight, Check, Info, Leaf } from "lucide-react";
 import { useRef } from "react";
-import type { DependentSwapChoice, PlanDraft, PrepSlot, previewSwap } from "../../api/planning";
+import type { DependentSwapChoice, PlanDraft, PrepMeal, PrepSlot, previewSwap } from "../../api/planning";
 import { strings } from "../../consts/strings";
 import { getCurrentLocale, useTranslation } from "../../i18n";
 import { formatList, formatNumber } from "../../i18n/format";
@@ -29,15 +29,20 @@ function swapScope(review: SwapPreview, saved?: PlanDraft) {
   return { changed, unchanged, locked: unchanged.filter((meal) => meal.locked) };
 }
 
-function SwapMealCard({ meal, title, name, workspaceId, proposed = false }: {
-  meal?: Occurrence; title: string; name: string; workspaceId: string; proposed?: boolean;
+function SwapMealCard({ meal, prep, title, name, workspaceId, proposed = false }: {
+  meal?: Occurrence; prep?: PrepMeal; title: string; name: string; workspaceId: string; proposed?: boolean;
 }) {
   const { t } = useTranslation();
+  const portions = meal?.householdQuantity || meal?.quantity;
+  const servingText = (count: string) => t(count === "1" ? copy.portionOne : copy.portionOther, { amount: count });
   return <article className={`week-swap-meal-card${proposed ? " is-proposed" : ""}`}>
     <span>{title}</span>
     <MealMediaFrame workspaceId={workspaceId} recipeId={meal?.recipeId} recipeRevision={meal?.recipeRevision} className="week-swap-meal-art" label={name} fallbackText="" fallbackContent={<><Leaf aria-hidden="true" /><small>{t(strings.recipe.noPhoto)}</small></>} thumbnailOnly decorative />
     <h3>{name}</h3>
-    <p>{t(proposed ? copy.notApplied : copy.savedPlan)}{meal?.quantity && <> · {t(meal.quantity === "1" ? copy.portionOne : copy.portionOther, { amount: meal.quantity })}</>}</p>
+    {prep?.batchYield && portions ? <p>{t(copy.batchAllocation, { yield: servingText(prep.batchYield), amount: portions, slot: mealSlotLabel(meal.slotName ?? "meal") })}</p>
+      : portions && <p>{servingText(portions)}</p>}
+    {prep?.laterUses?.map((slot) => <p className="week-swap-meal-reservation" key={slotKey(slot)}>{t(copy.batchFor, { meal: slotTitle(slot) })}</p>)}
+    {proposed && <p className="week-swap-meal-reservation">{t(copy.notApplied)}</p>}
   </article>;
 }
 
@@ -68,25 +73,16 @@ export function SwapReview({ review, source, saved, workspaceId, fullReview, onB
       <Info aria-hidden="true" />
       <div>
         <h3>{t(copy.leftoverChanges)}</h3>
-        <ul>{leftovers.map(({ meal, formerSource, freshCooking, disposition }) => <li key={slotKey(meal)}>
-          <strong>{slotTitle(meal)}{proposed.get(slotKey(meal))?.recipeName && <> · {proposed.get(slotKey(meal))?.recipeName}</>}</strong>
+        <ul>{leftovers.map(({ meal, formerSource, freshCooking, disposition, locked, quantity }) => <li key={slotKey(meal)}>
+          <strong>{slotTitle(meal)}{proposed.get(slotKey(meal))?.recipeName && <> · {proposed.get(slotKey(meal))?.recipeName}</>}{locked && t(copy.relatedLocked)}</strong>
           <span>{t(disposition === "unresolved" ? copy.unresolvedSwapImpact : freshCooking ? copy.cookFreshImpact : copy.useReplacementImpact, {
             sourceDate: formatShortDate(formerSource.date), sourceSlot: mealSlotLabel(formerSource.slotName),
-          })}</span>
+          })}{quantity && <> · {t(quantity === "1" ? copy.portionOne : copy.portionOther, { amount: quantity })}</>}</span>
         </li>)}</ul>
-        {onChooseDependent && editableLeftovers.length > 0 && <button type="button" className="week-quiet-button week-swap-repair-jump"
-          onClick={focusRepairs}>{t(copy.repairLeftovers)}</button>}
       </div>
     </section>}
     <div className={fullReview ? `week-swap-review-layout${editableLeftovers.length > 1 ? " has-many-repairs" : ""}` : undefined}>
-      <div className="week-swap-review-cards" role="region" aria-label={t(copy.currentAndProposed)}>
-        {preview.changes.filter((change) => slotKey(change) === sourceKey).map((change) => <div className="week-swap-review-pair" key={slotKey(change)}>
-          <SwapMealCard meal={previous.get(slotKey(change))} workspaceId={workspaceId} title={t(copy.currentMeal, { date: formatShortDate(change.date), slot: mealSlotLabel(change.slotName) })} name={change.beforeName || t(copy.unassigned)} />
-          <SwapMealCard meal={proposed.get(slotKey(change))} workspaceId={workspaceId} title={t(copy.proposedMeal, { date: formatShortDate(change.date), slot: mealSlotLabel(change.slotName) })} name={change.afterName || t(copy.unassigned)} proposed />
-        </div>)}
-      </div>
-      {fullReview && <aside className="week-swap-review-sidebar">
-      {onChooseDependent && editableLeftovers.length > 0 && <section className="week-swap-scope week-swap-repairs" aria-label={t(copy.repairLeftovers)}>
+      {fullReview && onChooseDependent && editableLeftovers.length > 0 && <section className="week-swap-scope week-swap-repairs" aria-label={t(copy.repairLeftovers)}>
         <h3 ref={repairHeading} tabIndex={-1}>{t(copy.repairLeftovers)}</h3>
         {editableLeftovers.map((change) => {
           const key = slotKey(change.meal);
@@ -105,7 +101,14 @@ export function SwapReview({ review, source, saved, workspaceId, fullReview, onB
         </div>}
         {refreshing && <p role="status" className="week-swap-refreshing">{t(copy.repairRefreshing)}</p>}
       </section>}
-      <section className="week-swap-scope week-swap-plan-scope" aria-label={t(copy.reviewScope)}>
+      <div className="week-swap-review-cards" role="region" aria-label={t(copy.currentAndProposed)}>
+        {preview.changes.filter((change) => slotKey(change) === sourceKey).map((change) => <div className="week-swap-review-pair" key={slotKey(change)}>
+          <SwapMealCard meal={previous.get(slotKey(change))} prep={saved?.prep?.days.find(({ date }) => date === change.date)?.meals.find(({ slotName }) => slotName === change.slotName)}
+            workspaceId={workspaceId} title={t(copy.currentMeal, { date: formatShortDate(change.date), slot: mealSlotLabel(change.slotName) })} name={change.beforeName || t(copy.unassigned)} />
+          <SwapMealCard meal={proposed.get(slotKey(change))} workspaceId={workspaceId} title={t(copy.proposedMeal, { date: formatShortDate(change.date), slot: mealSlotLabel(change.slotName) })} name={change.afterName || t(copy.unassigned)} proposed />
+        </div>)}
+      </div>
+      {fullReview && <section className="week-swap-scope week-swap-plan-scope" aria-label={t(copy.reviewScope)}>
         <h3>{t(copy.reviewScope)}</h3>
         <p>{t(copy.scopeCounts, { changed: formatNumber(changed.size), unchanged: formatNumber(unchanged.length), locked: formatNumber(locked.length) })}</p>
         {locked.length > 0 && <ul className="week-swap-locked">{locked.map((meal) => <li key={slotKey(meal)}>
@@ -148,8 +151,7 @@ export function SwapReview({ review, source, saved, workspaceId, fullReview, onB
             </li>;
           })}</ul>
         </details>
-      </section>
-      </aside>}
+      </section>}
     </div>
     {!fullReview && <p className="week-swap-compact-note">{t(copy.singleSlotImpact)}</p>}
     <button type="button" className="week-quiet-button week-swap-back" onClick={onBack} disabled={disabled || refreshing}>{t(copy.changeReplacement)}</button>

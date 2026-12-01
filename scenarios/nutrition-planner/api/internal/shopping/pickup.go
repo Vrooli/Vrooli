@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"nutrition-planner/internal/decimalx"
+	"nutrition-planner/internal/planning"
 	"nutrition-planner/internal/units"
 )
 
@@ -18,8 +19,9 @@ const (
 )
 
 var (
-	ErrPickupChanged = errors.New("The picked-up quantity changed or was already confirmed. Reload Groceries to review the current pickup.")
-	ErrPickupUnit    = errors.New("The picked-up unit has no supported conversion for Kitchen stock. Use a compatible unit or record the purchase without changing stock.")
+	ErrPickupChanged        = errors.New("The picked-up quantity changed or was already confirmed. Reload Groceries to review the current pickup.")
+	ErrPickupUnit           = errors.New("The picked-up unit has no supported conversion for Kitchen stock. Use a compatible unit or record the purchase without changing stock.")
+	ErrChecklistPlanChanged = errors.New("The grocery plan changed before the pickup could sync. Review the current requirement.")
 )
 
 type Pickup struct {
@@ -83,6 +85,14 @@ func (r *sqliteRepository) beginPurchaseMutation(ctx context.Context) (*sql.Tx, 
 }
 
 func (r *sqliteRepository) SetPickup(ctx context.Context, workspaceID, expected string, input Pickup, evidence Line) (*Pickup, error) {
+	return r.setPickup(ctx, workspaceID, expected, input, evidence, nil)
+}
+
+func (r *sqliteRepository) SetPickupAtRevision(ctx context.Context, workspaceID, expected string, input Pickup, evidence Line, revision int64) (*Pickup, error) {
+	return r.setPickup(ctx, workspaceID, expected, input, evidence, &revision)
+}
+
+func (r *sqliteRepository) setPickup(ctx context.Context, workspaceID, expected string, input Pickup, evidence Line, revision *int64) (*Pickup, error) {
 	amount, err := pickupInput(input)
 	if err != nil {
 		return nil, err
@@ -101,12 +111,25 @@ func (r *sqliteRepository) SetPickup(ctx context.Context, workspaceID, expected 
 			return nil, ErrPickupChanged
 		}
 		if prior.Status == pickupCleared {
+			var active bool
+			err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM shopping_pickups WHERE workspace_id=? AND line_key=? AND status='pending')", workspaceID, input.Key).Scan(&active)
+			if err != nil {
+				return nil, err
+			}
+			if active {
+				return nil, ErrPickupChanged
+			}
 			return nil, tx.Commit()
 		}
 		return &prior, tx.Commit()
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
+	}
+	if revision != nil {
+		if err := requireChecklistPlan(ctx, tx, workspaceID, *revision); err != nil {
+			return nil, err
+		}
 	}
 	current, err := scanPickup(tx.QueryRowContext(ctx, "SELECT "+pickupColumns+" FROM shopping_pickups WHERE workspace_id=? AND line_key=? AND status='pending'", workspaceID, input.Key))
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -166,6 +189,17 @@ func (r *sqliteRepository) SetPickup(ctx context.Context, workspaceID, expected 
 	return &input, nil
 }
 
+func requireChecklistPlan(ctx context.Context, tx *sql.Tx, workspaceID string, expected int64) error {
+	revision, err := planning.ReadPlanRevisionTx(ctx, tx, workspaceID)
+	if err != nil {
+		return err
+	}
+	if revision != expected {
+		return ErrChecklistPlanChanged
+	}
+	return nil
+}
+
 func pickupInput(input Pickup) (decimalx.Decimal, error) {
 	if !validItemText(input.ID, 128) || !validItemText(input.Key, 256) || len(input.Amount) > 64 {
 		return decimalx.Unknown, invalidPurchase("A valid pickup ID, line and amount are required.")
@@ -204,12 +238,15 @@ func (line *Line) ApplyPickup(p *Pickup) {
 	amount = convertPickupAmount(amount, p.Unit, line.Unit)
 	shortage, _ := decimalx.Parse(line.PickupAmount)
 	remaining, _ := decimalx.Sub(shortage, amount)
-	if compare, err := decimalx.Compare(remaining, decimalx.KnownInt(0)); err == nil {
-		if compare < 0 {
-			remaining = decimalx.KnownInt(0)
-		}
-		line.RemainingToPickUp = remaining.String() + " " + line.Unit
+	compare, err := decimalx.Compare(remaining, decimalx.KnownInt(0))
+	if err != nil {
+		line.RemainingToPickUp = "unknown"
+		return
 	}
+	if compare < 0 {
+		remaining = decimalx.KnownInt(0)
+	}
+	line.RemainingToPickUp = remaining.String() + " " + line.Unit
 }
 
 func claimPickups(ctx context.Context, tx *sql.Tx, workspaceID string, lines []PurchaseLine) error {
@@ -235,6 +272,15 @@ func claimPickups(ctx context.Context, tx *sql.Tx, workspaceID string, lines []P
 		}
 		if err != nil {
 			return err
+		}
+		var posted bool
+		err = tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM inventory_events WHERE workspace_id=? AND event_id=?)",
+			workspaceID, purchaseStockEventID("", *line)).Scan(&posted)
+		if err != nil {
+			return err
+		}
+		if posted {
+			return ErrPickupChanged
 		}
 		if !line.PurchaseOnly && !IsManualKey(line.Key) && !pickup.StockCompatible {
 			return ErrPickupUnit

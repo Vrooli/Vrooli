@@ -27,7 +27,7 @@ func TestPurchaseRecoveryPreservesConsumedStockLaterTripAndChecks(t *testing.T) 
 		ID: "prep-rice", Kind: inventory.Preparation, ItemID: "rice", Amount: decimalx.KnownInt(80), Unit: "g",
 	}))
 
-	require.ErrorIs(t, repo.RecoverPurchase(ctx, "w", "earlier", "", nil), ErrPurchaseStockShortfall)
+	require.ErrorIs(t, repo.RecoverPurchase(ctx, "w", "earlier", "", nil, ""), ErrPurchaseStockShortfall)
 	events, err := stock.List(ctx, "w")
 	require.NoError(t, err)
 	require.Len(t, events, 3)
@@ -35,11 +35,11 @@ func TestPurchaseRecoveryPreservesConsumedStockLaterTripAndChecks(t *testing.T) 
 	corrected := actual("rice", 90, "g")
 	corrected.Price = "2.50"
 	for range 2 {
-		require.NoError(t, repo.RecoverPurchase(ctx, "w", "earlier", "corrected-earlier", []PurchaseLine{corrected}))
+		require.NoError(t, repo.RecoverPurchase(ctx, "w", "earlier", "corrected-earlier", []PurchaseLine{corrected}, ""))
 	}
 	require.NoError(t, repo.ConfirmPurchases(ctx, "w", "earlier", []PurchaseLine{rice}), "a delayed confirmation response cannot recreate stock")
-	require.ErrorIs(t, repo.RecoverPurchase(ctx, "w", "earlier", "", nil), ErrPurchaseConflict)
-	require.ErrorIs(t, repo.RecoverPurchase(ctx, "w", "earlier", "corrected-earlier", []PurchaseLine{rice}), ErrPurchaseConflict)
+	require.ErrorIs(t, repo.RecoverPurchase(ctx, "w", "earlier", "", nil, ""), ErrPurchaseConflict)
+	require.ErrorIs(t, repo.RecoverPurchase(ctx, "w", "earlier", "corrected-earlier", []PurchaseLine{rice}, ""), ErrPurchaseConflict)
 	review, err := repo.LatestPurchaseReview(ctx, "w")
 	require.NoError(t, err)
 	require.Equal(t, "later", review.ID, "correcting an earlier trip cannot replace the newest trip")
@@ -70,7 +70,7 @@ func TestPurchaseRecoveryPreservesConsumedStockLaterTripAndChecks(t *testing.T) 
 	require.Equal(t, "2", state.OnHand["beans"].String())
 
 	for range 2 {
-		require.NoError(t, repo.RecoverPurchase(ctx, "w", "later", "", nil))
+		require.NoError(t, repo.RecoverPurchase(ctx, "w", "later", "", nil, ""))
 	}
 	review, err = repo.LatestPurchaseReview(ctx, "w")
 	require.NoError(t, err)
@@ -96,7 +96,7 @@ func TestPurchaseRecoveryRollsBackAndCanCorrectUnits(t *testing.T) {
 
 	_, err := db.Exec(`CREATE TRIGGER fail_recovery BEFORE INSERT ON shopping_purchase_recoveries BEGIN SELECT RAISE(ABORT,'injected failure'); END;`)
 	require.NoError(t, err)
-	require.ErrorContains(t, repo.RecoverPurchase(ctx, "w", "trip", "corrected", []PurchaseLine{replacement}), "injected failure")
+	require.ErrorContains(t, repo.RecoverPurchase(ctx, "w", "trip", "corrected", []PurchaseLine{replacement}, ""), "injected failure")
 	events, err := stock.List(ctx, "w")
 	require.NoError(t, err)
 	require.Len(t, events, 1)
@@ -107,7 +107,7 @@ func TestPurchaseRecoveryRollsBackAndCanCorrectUnits(t *testing.T) {
 	_, err = db.Exec(`DROP TRIGGER fail_recovery`)
 	require.NoError(t, err)
 
-	require.NoError(t, repo.RecoverPurchase(ctx, "w", "trip", "corrected", []PurchaseLine{replacement}))
+	require.NoError(t, repo.RecoverPurchase(ctx, "w", "trip", "corrected", []PurchaseLine{replacement}, ""))
 	lines, err := Enrich(ctx, "w", []Line{{ItemID: "rice", Amount: decimalx.KnownInt(1000), Unit: "g"}}, stock, testCosts{}, time.Now())
 	require.NoError(t, err)
 	require.Equal(t, "900 g", lines[0].Stock)
@@ -126,8 +126,8 @@ func TestImportedReceiptWithoutStockCanBeReadWithoutChangingInventory(t *testing
 	review, err := repo.LatestPurchaseReview(ctx, "restored")
 	require.NoError(t, err)
 	require.False(t, review.RecoveryAvailable)
-	require.ErrorIs(t, repo.RecoverPurchase(ctx, "restored", "trip", "", nil), ErrMissingPurchaseStock)
-	require.ErrorIs(t, repo.RecoverPurchase(ctx, "restored", "other", "", nil), ErrPurchaseNotFound)
+	require.ErrorIs(t, repo.RecoverPurchase(ctx, "restored", "trip", "", nil, ""), ErrMissingPurchaseStock)
+	require.ErrorIs(t, repo.RecoverPurchase(ctx, "restored", "other", "", nil, ""), ErrPurchaseNotFound)
 }
 
 func recoveryFixture(t *testing.T) (Repository, *sql.DB) {

@@ -8,7 +8,7 @@ import { strings } from "../../consts/strings";
 import { i18n, useTranslation } from "../../i18n";
 import { formatDate, formatNumber } from "../../i18n/format";
 
-import { applyPlan, exploreRecipes, generatePlan, getPlan, getPreparedCoverage, previewSwap, type ExploreFitReason, type ExploreRecipe, type PlanDraft, type PlanOccurrence, type SavedMealEligibility } from "../../api/planning";
+import { applyPlan, exploreRecipes, generatePlan, getPlan, getPreparedCoverage, previewSwap, type ExploreFitReason, type ExploreRecipe, type PlanDraft, type PlanOccurrence, type PreparedCoverageGroup, type SavedMealEligibility } from "../../api/planning";
 import { mealFromSwapChanges, type PreferenceMeal } from "../../api/preferences";
 import { MealDeviationFeedback, SwapFeedback } from "../preferences/MealFeedback";
 import { SwapUndo } from "../week/SwapUndo";
@@ -149,7 +149,7 @@ export function TodayPage() {
     : undefined;
   const intakeDrafts = useActualDrafts(workspaceId, "portion");
   const hasPendingPortion = intakeDrafts.drafts.some((item) => item.date === occurrence?.date && item.slotName === (occurrence.slotName ?? "meal"));
-  const [preparedCheck, setPreparedCheck] = useState<{ key: string; measured: boolean }>();
+  const [preparedCheck, setPreparedCheck] = useState<{ key: string; group?: PreparedCoverageGroup }>();
   const mealDate = occurrence?.date;
   const mealSlot = occurrence?.slotName ?? "meal";
   const recipeId = occurrence?.recipeId;
@@ -158,7 +158,17 @@ export function TodayPage() {
   const preparedKey = !reviewingDraft && mealDate && recipeId && savedRevision !== undefined
     ? JSON.stringify([workspaceId, mealDate, mealSlot, recipeId, recipeRevision, String(savedRevision)])
     : "";
-  const hasPreparedMeal = Boolean(preparedKey && preparedCheck?.key === preparedKey && preparedCheck.measured);
+  const preparedGroup = preparedKey && preparedCheck?.key === preparedKey ? preparedCheck.group : undefined;
+  const hasPreparedMeal = Boolean(preparedGroup?.batchIds.length);
+  const batchPlan = isBatchSource && preparedGroup?.source.date === mealDate && preparedGroup?.source.slotName === mealSlot ? preparedGroup : undefined;
+  const batchAmounts = batchPlan?.reservations.flatMap(({ meal, planned }) => {
+    if (!normalizeQuantity(planned) || Number(planned) <= 0) return [];
+    const slot = localizedMealSlot(meal.slotName);
+    const label = meal.date === mealDate && meal.slotName === mealSlot ? slot : t(strings.today.day.batchLaterMeal, {
+      day: formatWeekday(meal.date, "long"), slot,
+    });
+    return [t(strings.today.day.batchAllocation, { amount: planned, meal: label })];
+  }) ?? [];
   const preparedReceipts = hasPreparedMeal ? daily?.preparedIntakes.filter((entry) => entry.slotName === mealSlot) ?? [] : [];
   const reversedPrepared = new Set(preparedReceipts.map((entry) => entry.correctionOf));
   const eatenFromBatch = preparedReceipts.reduce((amount, entry) =>
@@ -180,12 +190,11 @@ export function TodayPage() {
     let active = true;
     getPreparedCoverage({ workspaceId, fromDate: mealDate, toDate: mealDate }, { fresh: true })
       .then(({ revision, groups }) => {
-        const measured = revision === savedRevision && groups.some((group) =>
-          group.batchIds.length > 0 && group.recipeId === recipeId && group.recipeRevision === recipeRevision &&
-          group.reservations.some(({ meal }) => meal.date === mealDate && meal.slotName === mealSlot));
-        if (active) setPreparedCheck({ key: preparedKey, measured });
+        const group = revision === savedRevision ? groups.find((item) => item.recipeId === recipeId && item.recipeRevision === recipeRevision &&
+          item.reservations.some(({ meal }) => meal.date === mealDate && meal.slotName === mealSlot)) : undefined;
+        if (active) setPreparedCheck({ key: preparedKey, group });
       })
-      .catch(() => { if (active) setPreparedCheck({ key: preparedKey, measured: false }); });
+      .catch(() => { if (active) setPreparedCheck({ key: preparedKey }); });
     return () => { active = false; };
   }, [preparedKey, workspaceId, mealDate, mealSlot, recipeId, recipeRevision, savedRevision, intakeDrafts.online]);
 
@@ -464,10 +473,21 @@ export function TodayPage() {
     finally { setRefreshingSwap(false); }
   }
 
+  function pinnedRecipePath(target: PlanOccurrence, revision: number) {
+    const slotName = target.slotName ?? "meal";
+    const selectedPrep = draft?.prep?.days.find((day) => day.date === target.date)?.meals.find((meal) =>
+      meal.slotName === slotName && meal.recipeId === target.recipeId && meal.revision === revision);
+    const plannedPrep = selectedPrep ?? {
+      slotName, recipeName: target.recipeName, recipeId: target.recipeId, revision,
+      householdPortions: target.householdQuantity, portions: target.quantity,
+    };
+    return prepRecipePath(plannedPrep, { date: target.date, slotName }, "/today", workspaceId);
+  }
+
   async function openRecipe(target = occurrence) {
     if (!workspaceId || !target?.recipeId) return;
     if (target.recipeRevision && target.recipeRevision > 0) {
-      navigate(`/recipes/${encodeURIComponent(target.recipeId)}/revisions/${target.recipeRevision}`);
+      navigate(pinnedRecipePath(target, target.recipeRevision));
       return;
     }
     try { setError(undefined); const recipe = await getRecipe(workspaceId, target.recipeId); navigate(`/recipes/${encodeURIComponent(recipe.id)}/revisions/${recipe.revision.toString()}`); }
@@ -481,13 +501,7 @@ export function TodayPage() {
       return;
     }
     setError(undefined);
-    const selectedPrep = draft?.prep?.days.find((day) => day.date === target.date)?.meals.find((meal) => meal.slotName === (target.slotName ?? "meal"));
-    const plannedPrep = selectedPrep ?? (target.householdQuantity ? {
-      slotName: target.slotName ?? "meal", recipeName: target.recipeName, recipeId: target.recipeId, revision: target.recipeRevision,
-      householdPortions: target.householdQuantity,
-    } : undefined);
-    navigate(plannedPrep ? prepRecipePath(plannedPrep, { date: target.date, slotName: target.slotName ?? "meal" }, "/today")
-      : `/recipes/${encodeURIComponent(target.recipeId)}/revisions/${target.recipeRevision}`);
+    navigate(pinnedRecipePath(target, target.recipeRevision));
   }
 
   return (
@@ -527,7 +541,14 @@ export function TodayPage() {
               : !isBatchSource && !occurrence?.leftoverSourceDate && <p>{occurrence?.recipeName ? occurrence.reason : occurrence ? t(strings.today.day.openSlotDescription) : t(strings.today.day.savedMealsAppear)}</p>}
             {occurrence?.leftoverSourceDate && <p>{t(strings.today.day.leftoversFrom, { date: formatTodayDate(occurrence.leftoverSourceDate), slot: localizedMealSlot(occurrence.leftoverSourceSlot) })}</p>}
             {occurrence?.householdQuantity && !isBatchSource && !occurrence.leftoverSourceDate && <p>{t(strings.household.prepAndPersonal, { amount: occurrence.householdQuantity, personal: occurrence.quantity })}</p>}
-            {!savedMealFinding && isBatchSource && prepMeal && <p>{t(prepMeal.laterUses?.length === 1 ? strings.today.day.batchForOne : strings.today.day.batchForMany, { amount: prepMeal.batchYield, unit: prepMeal.servingUnit || t(strings.today.day.portions) })}</p>}
+            {!savedMealFinding && isBatchSource && prepMeal?.batchYield && <p className="today-hero-batch">
+              {batchAmounts.length > 0 ? <>
+                <strong>{t(strings.today.day.batchCook, { amount: prepMeal.batchYield, unit: batchUnit(prepMeal.servingUnit, prepMeal.batchYield) })}</strong>
+                {batchAmounts.map((amount, index) => <span className="today-batch-allocation" key={index}>{" · "}{amount}</span>)}
+              </> : t(prepMeal.laterUses?.length === 1 ? strings.today.day.batchForOne : strings.today.day.batchForMany, {
+                amount: prepMeal.batchYield, unit: batchUnit(prepMeal.servingUnit, prepMeal.batchYield),
+              })}
+            </p>}
             {elapsedMinutes > 0 && <p className="today-hero-timing">
               <Clock3 aria-hidden="true" size={16} />
               {t(strings.today.timing, { active: activeMinutes, elapsed: elapsedMinutes })}
@@ -791,8 +812,11 @@ function addLocalDays(date: string, amount: number) {
 function formatTodayDate(date: string) {
   return formatDate(new Date(`${date}T12:00:00`), { month: "long", day: "numeric", year: "numeric" });
 }
-function formatWeekday(date: string) {
-  return formatDate(new Date(`${date}T12:00:00Z`), { weekday: "short", timeZone: "UTC" });
+function formatWeekday(date: string, weekday: "short" | "long" = "short") {
+  return formatDate(new Date(`${date}T12:00:00Z`), { weekday, timeZone: "UTC" });
+}
+function batchUnit(unit: string | undefined, amount: string) {
+  return unit && !/^servings?$/i.test(unit) ? unit : i18n.t(strings.kitchen.servingUnit, { count: Number(amount) });
 }
 
 function isStalePlanConflict(err: unknown) {

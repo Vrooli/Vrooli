@@ -126,7 +126,8 @@
   display: flex;
   align-items: flex-start;
   gap: .55rem;
-  padding: .75rem;
+  margin-block-start: .8rem;
+  padding: .65rem .75rem;
   border-radius: .45rem;
   background: var(--color-surface-muted);
 }
@@ -134,8 +135,19 @@
 .kitchen-rules-note svg { flex: none; margin-block-start: .125rem; }
 .kitchen-rules-note p, .kitchen-rule-warning p, .kitchen-preferences-message p { margin: 0; }
 .kitchen-rules-note p { font-size: .875rem; }
-.kitchen-rule-warning { margin-block: .7rem; color: var(--color-foreground); }
-.kitchen-rule-warning > button { margin-block-start: .55rem; }
+.kitchen-rule-warning {
+  display: flex;
+  align-items: start;
+  gap: .55rem;
+  padding: .65rem .75rem;
+  border-inline-start: 2px solid var(--color-primary);
+  border-radius: .45rem;
+  background: var(--color-surface-muted);
+  font-size: .875rem;
+}
+.kitchen-rule-warning svg { flex: none; }
+.kitchen-rule-warning strong { display: block; }
+.kitchen-rule-error { margin: .55rem 0 0; color: var(--color-danger); }
 .kitchen-preferences-message {
   display: grid;
   justify-items: start;
@@ -148,8 +160,9 @@
 .kitchen-preferences-message [role="alert"] { color: var(--color-danger); }
 
 .kitchen-preferences-actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-block-start: 1rem; }
-.kitchen-preferences-actions button, .kitchen-rule-editor button { min-block-size: 44px; }
-.kitchen-priorities .kitchen-preferences-actions > button { inline-size: 100%; }
+.kitchen-priority-actions > button { flex: 1 1 12rem; }
+.kitchen-priority-action-label { display: block; white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
+.kitchen-rule-review .kitchen-preferences-actions { margin-block-start: .25rem; }
 
 .kitchen-rule-values { margin: .6rem 0 .9rem; }
 .kitchen-rule-values > div {
@@ -200,9 +213,37 @@
 
 @media (max-width: 700px) {
   .kitchen-preferences-heading > div > span { display: none; }
-  .kitchen-priorities { display: flex; flex-direction: column; }
-  .kitchen-priorities-presets { margin-block: .7rem .45rem; }
-  .kitchen-priorities-ranges > div { padding-block-start: .35rem; }
+  .kitchen-preferences-layout .kitchen-priorities { padding: .85rem; }
+  .kitchen-priorities .kitchen-preferences-description { margin-block-start: .25rem; }
+  .kitchen-priority-scope { margin-block-start: .7rem; }
+  .kitchen-priority-scope label {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    padding-inline: .35rem;
+    text-align: center;
+    line-height: 1.2;
+  }
+  .kitchen-priority-dates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kitchen-priorities-presets { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-block: .7rem .45rem; }
+  .kitchen-priorities-presets button { padding-inline: .2rem; font-size: .8125rem; overflow-wrap: anywhere; }
+  .kitchen-priorities-ranges > div:not(.kitchen-priority-endpoints) {
+    grid-template-columns: minmax(5.2rem, 1fr) minmax(3rem, 1.4fr) auto;
+    gap: .5rem;
+    min-block-size: 44px;
+    padding-block-start: 0;
+    font-size: .8125rem;
+  }
+  .kitchen-priorities-ranges input { grid-column: 2; grid-row: 1; }
+  .kitchen-priorities-ranges .kitchen-priority-weight { grid-column: 3; grid-row: 1; }
+  .kitchen-priorities-ranges .kitchen-priority-endpoints { display: none; }
+  .kitchen-priority-actions { margin-block-start: .55rem; }
+  .kitchen-priority-actions > button { flex: 1 1 0; min-inline-size: 0; padding-inline: .5rem; font-size: .875rem; }
+  .kitchen-rule-review .kitchen-preferences-actions > button { inline-size: 100%; }
+}
+
+@media (max-width: 360px) {
+  .kitchen-priorities-presets { grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, 1fr)); }
+  .kitchen-priorities-presets button { padding-inline: .1rem; font-size: .75rem; }
 }
 
 @media (min-width: 800px) {

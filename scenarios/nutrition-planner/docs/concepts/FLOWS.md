@@ -210,18 +210,26 @@ stateDiagram-v2
     running --> running: +1 min (targetAt += 60 s)
     paused --> paused: +1 min (remaining += 60 s)
     running --> elapsed: now ≥ targetAt (persisted once)
-    elapsed --> elapsed: Dismiss (acknowledged=true)
-    running --> idle: Reset (explicit intent)
-    paused --> idle: Reset (explicit intent)
-    elapsed --> idle: Reset (explicit intent)
+    elapsed --> dismissed: Dismiss from timer tray
+    running --> running: Confirm reset at original duration
+    paused --> running: Confirm reset at original duration
+    elapsed --> running: Confirm reset at original duration
 ```
 
-Every transition increments the timer revision and carries an operation id. Display is
-derived from absolute timestamps and the current time, never from an in-memory countdown
-alone. Across tabs, expiry is persisted and announced once (AT-028). While active, monotonic
-elapsed time guards against clock jumps; on resume, a documented wall-clock/server
-reconciliation applies (R13.3). Illegal: expiry marking a step or meal complete; an elapsed
-timer silently becoming a new run.
+The cooking session revision protects explicit timer changes. An open tab estimates elapsed
+time from a server-clock sample plus browser monotonic time. Opening, foregrounding,
+reconnecting, and receiving a sibling-tab change prompt a new server sample. A divergence
+of more than five seconds between device wall time and monotonic elapsed time prompts
+another sample. While disconnected, a countdown reaching zero remains provisional.
+The server persists the exact elapsed deadline in the cooking session, and the browser
+retains one announcement claim per timer run (AT-028).
+
+Explicit offline changes remain local until Nooch reads the current revision. Nooch applies
+the saved actions when the revision and clock basis still match. A changed revision or
+uncertain clock preserves the actions for review against the current timers. The person
+chooses whether to apply them again using the current time or discard them. Expiry and
+reconciliation update cooking timer state only. Step completion, stock and intake retain
+their own explicit workflows.
 
 ### Shopping list and rows
 

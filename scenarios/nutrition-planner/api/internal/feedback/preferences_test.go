@@ -108,3 +108,39 @@ func TestPreferenceSignalsRequireMatchingContext(t *testing.T) {
 		})
 	}
 }
+
+func TestEffortInferenceUsesRecentDistinctMealDaysAndExpires(t *testing.T) {
+	ctx := t.Context()
+	db, err := sql.Open("sqlite", ":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	_, err = db.ExecContext(ctx, Schema())
+	require.NoError(t, err)
+	clock := schedule.NewFake(time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC))
+	repository := NewSQLiteRepository(db, clock)
+	report := func(key, date, signal string) {
+		t.Helper()
+		require.NoError(t, repository.RecordPreference(ctx, PreferenceSignal{WorkspaceID: "home", EventKey: key, RecipeID: "soup",
+			Source: "deviation", MealDate: date, SlotName: "dinner", Signal: signal}))
+	}
+	preference := func() RecipePreference {
+		t.Helper()
+		state, err := repository.Preferences(ctx, "home")
+		require.NoError(t, err)
+		return state.Recipes["soup"]
+	}
+	report("today", "2026-11-30", TooMuchWork)
+	report("same-day-new-key", "2026-11-30", TooMuchWork)
+	report("missing", "2026-11-29", MissingItems)
+	report("too-old", "2026-11-02", TooMuchWork)
+	require.Equal(t, RecipePreference{}, preference())
+	report("another-day", "2026-11-29", TooMuchWork)
+	require.Equal(t, RecipePreference{EffortReports: 2, EffortUntil: "2026-12-27"}, preference())
+	clock.Advance(27 * 24 * time.Hour)
+	require.Equal(t, RecipePreference{}, preference())
+	require.NoError(t, repository.UpdatePreferences(ctx, "home", 0, true))
+	report("today", "2026-11-30", TooMuchWork)
+	report("another-day", "2026-11-29", TooMuchWork)
+	report("since-reset", "2026-12-27", TooMuchWork)
+	require.Equal(t, RecipePreference{}, preference())
+}

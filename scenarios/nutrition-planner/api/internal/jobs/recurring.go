@@ -30,6 +30,11 @@ type WeeklyStore struct{ db database.SQLExecutor }
 
 func NewWeeklyStore(db database.SQLExecutor) *WeeklyStore { return &WeeklyStore{db: db} }
 
+const (
+	weeklyDraftAttemptLimit = 3
+	weeklyDraftAttemptTime  = time.Minute
+)
+
 func (s *WeeklyStore) GetSchedule(ctx context.Context, workspaceID string) (WeeklySchedule, error) {
 	cfg, err := scanWeekly(s.db.QueryRowContext(ctx, `SELECT workspace_id,enabled,weekday,local_time,timezone,starts_on,revision FROM recurring_plan_settings WHERE workspace_id=?`, workspaceID))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -110,20 +115,46 @@ func (s *WeeklyStore) runSchedule(ctx context.Context, cfg WeeklySchedule, now t
 	if period == "" {
 		return nil
 	}
-	var exists bool
-	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM recurring_plan_drafts WHERE workspace_id=? AND period=?)`, cfg.WorkspaceID, period).Scan(&exists); err != nil || exists {
+	attempt, err := s.claimAttempt(ctx, cfg, period, now)
+	if err != nil || attempt == 0 {
 		return err
 	}
-	draft, base, err := generate(ctx, cfg.WorkspaceID, dates)
+	generation, cancel := context.WithTimeout(ctx, weeklyDraftAttemptTime)
+	defer cancel()
+	draft, base, err := generate(generation, cfg.WorkspaceID, dates)
 	if err != nil {
 		return err
 	}
-	// Only publish while the configuration that produced the draft is
-	// current. A duplicate worker or repeated local hour cannot publish twice.
+	if err := generation.Err(); err != nil {
+		return err
+	}
+	// Publish only while the configuration and the generation claim are current.
 	_, err = s.db.ExecContext(ctx, `INSERT OR IGNORE INTO recurring_plan_drafts(workspace_id,period,from_date,to_date,base_revision,draft_json)
-		SELECT workspace_id,?,?,?,?,? FROM recurring_plan_settings WHERE workspace_id=? AND enabled=1 AND revision=?`,
-		period, dates[0], dates[len(dates)-1], base, draft, cfg.WorkspaceID, cfg.Revision)
+		SELECT cfg.workspace_id,?,?,?,?,? FROM recurring_plan_settings cfg JOIN recurring_plan_attempts run USING(workspace_id)
+		WHERE cfg.workspace_id=? AND cfg.enabled=1 AND cfg.revision=? AND run.period=? AND run.schedule_revision=cfg.revision AND run.attempts=?`,
+		period, dates[0], dates[len(dates)-1], base, draft, cfg.WorkspaceID, cfg.Revision, period, attempt)
 	return err
+}
+
+func (s *WeeklyStore) claimAttempt(ctx context.Context, cfg WeeklySchedule, period string, now time.Time) (int, error) {
+	// Claim before generation so a restarted or competing worker honors the
+	// same budget and delay. An edit to the schedule can start a fresh attempt.
+	var attempt int
+	err := s.db.QueryRowContext(ctx, `INSERT INTO recurring_plan_attempts(workspace_id,period,schedule_revision,attempts,retry_after_ms)
+		SELECT workspace_id,?,revision,1,? FROM recurring_plan_settings cfg
+		WHERE workspace_id=? AND enabled=1 AND revision=? AND NOT EXISTS(
+			SELECT 1 FROM recurring_plan_drafts WHERE workspace_id=cfg.workspace_id AND period=?
+		) ON CONFLICT(workspace_id,period) DO UPDATE SET
+			attempts=CASE WHEN schedule_revision=excluded.schedule_revision THEN attempts+1 ELSE 1 END,
+			retry_after_ms=excluded.retry_after_ms + CASE WHEN schedule_revision=excluded.schedule_revision THEN ?*attempts ELSE 0 END,
+			schedule_revision=excluded.schedule_revision
+		WHERE schedule_revision<>excluded.schedule_revision OR (attempts<? AND retry_after_ms<=?)
+		RETURNING attempts`, period, now.Add(weeklyDraftAttemptTime).UnixMilli(), cfg.WorkspaceID, cfg.Revision, period,
+		weeklyDraftAttemptTime.Milliseconds(), weeklyDraftAttemptLimit, now.UnixMilli()).Scan(&attempt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return attempt, err
 }
 
 func (s *WeeklyStore) enabledSchedules(ctx context.Context) ([]WeeklySchedule, error) {

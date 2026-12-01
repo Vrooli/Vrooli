@@ -61,6 +61,7 @@ func TestStarterWeekAndExploreUseSavedMealTimes(t *testing.T) {
 	workspaces := workspace.NewService(workspace.NewSQLiteRepository(db, clock))
 	profiles := profile.NewService(profile.NewSQLiteRepository(db, clock))
 	handler := NewConnectHandler(workspaces, recipeService, profiles, plans, nil, nil, nil)
+	handler.shoppingEvidence.Now = clock.Now
 	handler.coverage = nutrition.NewSQLiteCoverageService(db, clock, recipeService)
 
 	request := &v1.GeneratePlanRequest{WorkspaceId: demo, Seed: 0, EffortWeight: 0.33, RepetitionWeight: 0.33}

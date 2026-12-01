@@ -7,8 +7,8 @@
 .coverage-value span, .coverage-nutrient details, .coverage-target { color: var(--color-muted-foreground); font-size: .73rem; }
 .coverage-target { display: grid; justify-items: start; gap: .2rem; margin-top: .35rem; }
 .coverage-status { padding: .12rem .4rem; border-radius: .3rem; background: var(--color-surface-muted); }
-.coverage-status.is-pass { color: var(--color-success); }
-.coverage-status.is-fail { color: var(--color-danger); }
+.coverage-status.is-pass { color: color-mix(in srgb, var(--color-success) 55%, var(--color-foreground)); }
+.coverage-status.is-fail { color: color-mix(in srgb, var(--color-danger) 55%, var(--color-foreground)); }
 .coverage-nutrient summary, .coverage-expand summary { padding-block: .35rem; cursor: pointer; }
 .coverage-expand summary { color: var(--color-foreground); font-size: .85rem; font-weight: 600; }
 .coverage-expand li, .coverage-nutrient li { overflow-wrap: anywhere; margin-top: .25rem; }

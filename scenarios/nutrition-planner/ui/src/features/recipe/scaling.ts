@@ -1,3 +1,9 @@
+import type { PlanOccurrence } from "../../api/planning";
+
+export function plannedPortions(meal?: PlanOccurrence) {
+  return meal?.householdQuantity || meal?.quantity;
+}
+
 function decimal(value: string): { numerator: bigint; denominator: bigint } | undefined {
   const normalized = value.trim();
   if (!/^\d+(\.\d+)?$/.test(normalized)) return undefined;

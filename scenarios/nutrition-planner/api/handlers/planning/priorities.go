@@ -47,7 +47,7 @@ func earliestTemporaryDate(slots map[internal.MealSlotKey]internal.ObjectiveWeig
 
 func usesCost(priorities internal.ObjectivePriorities) bool {
 	baseline := priorities.Default
-	if baseline.Cost > 0 || baseline.Cost+baseline.Effort+baseline.Variety <= 0 {
+	if baseline.Cost > 0 {
 		return true
 	}
 	for _, weights := range priorities.Temporary {

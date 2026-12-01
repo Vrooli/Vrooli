@@ -89,6 +89,7 @@ export function MealPreferenceSettings({ workspaceId }: { workspaceId: string })
           </div>
           <p>{t(strings.mealPreferences.breakExplanation)}</p>
         </form>
+        <p>{t(strings.mealPreferences.effortHelp)}</p>
         {preferences.meals.length === 0 ? <p>{t(strings.mealPreferences.empty)}</p> :
           <ul className="meal-preference-list">
             {preferences.meals.map((meal) => {
@@ -97,8 +98,12 @@ export function MealPreferenceSettings({ workspaceId }: { workspaceId: string })
                 <li key={meal.recipeId}>
                   <div>
                     <strong>{meal.recipeName}</strong>
-                    <p>{meal.excluded ? t(strings.mealPreferences.activeExcluded) : reasonLabel && t(reasonLabel)}</p>
+                    {meal.excluded ? <p>{t(strings.mealPreferences.activeExcluded)}</p> : reasonLabel && <p>{t(reasonLabel)}</p>}
                     {!meal.excluded && meal.cooldownUntil && <p>{t(strings.mealPreferences.backOn, { date: formattedDate(meal.cooldownUntil, i18n.resolvedLanguage) })}</p>}
+                    {meal.recentEffortFeedback && <p>{t(strings.mealPreferences.effortReports, { count: meal.recentEffortFeedback.mealDays })}</p>}
+                    {!meal.excluded && meal.learnedSignal !== "keep_in_rotation" && meal.recentEffortFeedback?.expiresOn && <p>
+                      {t(strings.mealPreferences.effortEffect, { date: formattedDate(meal.recentEffortFeedback.expiresOn, i18n.resolvedLanguage) })}
+                    </p>}
                   </div>
                   {meal.excluded && <button type="button" disabled={busy} onClick={() => void change({ allow: meal.recipeId })}>{t(strings.mealPreferences.allow, { meal: meal.recipeName })}</button>}
                 </li>
@@ -111,7 +116,7 @@ export function MealPreferenceSettings({ workspaceId }: { workspaceId: string })
             <button type="button" disabled={busy} onClick={() => void change({ reset: true })}>{t(strings.mealPreferences.confirmReset)}</button>
             <button type="button" disabled={busy} onClick={() => setConfirmReset(false)}>{t(strings.actions.cancel)}</button>
           </div>
-        </div> : <button className="meal-preference-reset-button" type="button" disabled={busy || !preferences.meals.some((meal) => meal.learnedSignal)} onClick={() => setConfirmReset(true)}>{t(strings.mealPreferences.reset)}</button>}
+        </div> : <button className="meal-preference-reset-button" type="button" disabled={busy || !preferences.meals.some((meal) => meal.learnedSignal || meal.recentEffortFeedback)} onClick={() => setConfirmReset(true)}>{t(strings.mealPreferences.reset)}</button>}
       </>}
       {notice && <p role="status" className="meal-feedback-notice">{notice}</p>}
       {error && <p role="alert" className="text-app-danger">{error}</p>}

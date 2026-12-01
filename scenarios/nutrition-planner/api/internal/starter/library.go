@@ -6,7 +6,6 @@ import (
 	_ "embed"
 	"encoding/csv"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -100,38 +99,9 @@ func installLibrary(ctx context.Context, tx *sql.Tx, clock schedule.Clock, works
 	if err != nil {
 		return err
 	}
-	catalogRepo := catalog.NewSQLiteRepository(tx, clock)
-	used := map[string]bool{}
 	for _, example := range recipes() {
-		in := example.input
-		in.ID = starterRecipeID(workspaceID, example.key)
-		in.WorkspaceID = workspaceID
-		in.SourceType = "starter"
-		in.ServingUnit = "servings"
-		for i := range in.Ingredients {
-			item := &in.Ingredients[i]
-			food, ok := foods[item.ID]
-			if !ok {
-				return fmt.Errorf("starter recipe %s has no food evidence for %s", in.Name, item.ID)
-			}
-			item.CatalogRevisionID = food.ID
-			item.CatalogRevision = food.Revision
-			if used[item.ID] {
-				continue
-			}
-			food.Name = item.Name
-			_, err := catalogRepo.Get(ctx, food.ID, workspaceID, food.Revision)
-			var missing catalog.ErrNotFound
-			if errors.As(err, &missing) {
-				_, err = catalogRepo.Create(ctx, food)
-			}
-			if err != nil {
-				return fmt.Errorf("install starter ingredient %s: %w", item.ID, err)
-			}
-			used[item.ID] = true
-		}
-		if _, err := recipeService.Create(ctx, in); err != nil {
-			return fmt.Errorf("install starter recipe %s: %w", in.Name, err)
+		if _, err := saveRecipe(ctx, tx, clock, workspaceID, example, foods); err != nil {
+			return fmt.Errorf("install starter recipe %s: %w", example.key, err)
 		}
 	}
 	return nil

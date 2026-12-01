@@ -350,6 +350,56 @@ func TestWorkspaceProfileLegacyOmissionPreservesAndDeclaredEmptyClears(t *testin
 	}
 }
 
+func TestWorkspaceImportRecoversAnOlderProfileWithAnEmptyPreset(t *testing.T) {
+	legacy := profile.Profile{WorkspaceID: "source", Revision: 1, PresetVersion: profile.CurrentPresetVersion, Appliances: []string{"stove"}}
+	content, err := Workspace(WorkspaceSnapshot{ID: legacy.WorkspaceID, Profile: &legacy})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var envelope Export
+	if err := json.Unmarshal(content, &envelope); err != nil {
+		t.Fatal(err)
+	}
+	for index, record := range envelope.Records {
+		if record.Kind == "profile" {
+			data := portableProfile(legacy)
+			data.Preset = ""
+			envelope.Records[index].Data = mustJSON(t, data)
+		}
+	}
+	staged, err := ImportWorkspace(mustJSON(t, envelope))
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, ctx := restoreDB(t), context.Background()
+	if _, err := NewSQLiteRestorer(db, schedule.System()).ApplyWorkspace(ctx, "w1", 3, "legacy-profile", staged); err != nil {
+		t.Fatal(err)
+	}
+	got, err := profile.NewSQLiteRepository(db, schedule.System()).Get(ctx, "w1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Preset != profile.DefaultPreset || !reflect.DeepEqual(got.Appliances, legacy.Appliances) {
+		t.Fatalf("legacy profile was restored incorrectly: %#v", got)
+	}
+}
+
+func TestRestorePlanRemapsUnresolvedRecipeCandidates(t *testing.T) {
+	draft := planning.Draft{Unresolved: []planning.Unresolved{{CandidateIDs: []string{"old-recipe", "unchanged-recipe"}}}}
+	raw, err := remapPlan(string(mustJSON(t, draft)), "source", "destination", map[string]string{"old-recipe": "new-recipe"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var restored planning.Draft
+	if err := json.Unmarshal([]byte(raw), &restored); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"new-recipe", "unchanged-recipe"}
+	if !reflect.DeepEqual(restored.Unresolved[0].CandidateIDs, want) {
+		t.Fatalf("candidate recipe IDs = %v, want %v", restored.Unresolved[0].CandidateIDs, want)
+	}
+}
+
 func TestWorkspaceIntakeRoundTripRemapsRecipeAndRecoversCheckpoint(t *testing.T) {
 	db := restoreDB(t)
 	ctx := context.Background()
@@ -1226,5 +1276,35 @@ func TestRecipeImportStagesConflictsAndAppliesIdempotently(t *testing.T) {
 	var count int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM recipes WHERE workspace_id='w1'`).Scan(&count); err != nil || count != 2 {
 		t.Fatalf("recipe count=%d err=%v", count, err)
+	}
+}
+
+func TestUnpublishedDraftRoundTripsThroughNativeBackup(t *testing.T) {
+	ctx := context.Background()
+	db := restoreDB(t)
+	clock := schedule.System()
+	draft := recipe.Recipe{ID: "draft-capture", Name: "Rice bowl", Status: "draft", OriginalText: "Rice and water, quantities unknown.",
+		Ingredients: []recipe.Ingredient{{ID: "rice", Name: "Rice"}}}
+	content, err := Workspace(WorkspaceSnapshot{ID: "source", Recipes: []recipe.Recipe{draft}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	envelope, err := ImportWorkspace(content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewSQLiteRestorer(db, clock).ApplyWorkspace(ctx, "w1", 3, "restore-capture", envelope); err != nil {
+		t.Fatal(err)
+	}
+	recipes := recipe.NewService(recipe.NewSQLiteRepository(db, clock))
+	restored, err := recipes.Get(ctx, draft.ID, "w1")
+	if err != nil || restored.Revision != 0 || restored.OriginalText != draft.OriginalText || !reflect.DeepEqual(restored.Ingredients, draft.Ingredients) {
+		t.Fatalf("restored draft = %#v, %v", restored, err)
+	}
+	first, err := recipes.Update(ctx, recipe.UpdateInput{WorkspaceID: "w1", ID: draft.ID, DraftUpdatedAt: &restored.UpdatedAt,
+		Name: draft.Name, CanonicalYield: "2", PublishDraft: true, Ingredients: restored.Ingredients,
+		Methods: []recipe.Method{{ID: "cook", Steps: []recipe.MethodStep{{ID: "simmer", Instruction: "Simmer rice."}}}}})
+	if err != nil || first.Revision != 1 || first.Status != "ready" || first.OriginalText != draft.OriginalText {
+		t.Fatalf("first revision from restored draft = %#v, %v", first, err)
 	}
 }

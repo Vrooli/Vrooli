@@ -238,6 +238,18 @@ func TestWorkspaceSupplementScheduleRevisionHistoryValidatesAndExports(t *testin
 	}
 }
 
+func TestWorkspaceProfileValidationAcceptsNeutralRanking(t *testing.T) {
+	item := profile.Profile{WorkspaceID: "w1", Revision: 2, Preset: "everything", PresetVersion: profile.CurrentPresetVersion,
+		TemporaryPriorities: &profile.TemporaryPriorities{FromDate: "2026-12-01", SlotName: "dinner"}}
+	content, err := Workspace(WorkspaceSnapshot{ID: item.WorkspaceID, Profile: &item})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ImportWorkspace(content); err != nil {
+		t.Fatalf("neutral default and scoped choices should be importable: %v", err)
+	}
+}
+
 func TestWorkspaceProfileValidationRejectsMalformedIdentityRevisionAndPreferences(t *testing.T) {
 	base := profile.Profile{WorkspaceID: "w1", Revision: 2, Preset: "vegan", PresetVersion: profile.CurrentPresetVersion, ActiveRules: profile.ExpandPreset("vegan"), CostWeight: .2, EffortWeight: .3, VarietyWeight: .5, DraftJSON: `{"draft":true}`}
 	for _, mutate := range []struct {
@@ -248,7 +260,6 @@ func TestWorkspaceProfileValidationRejectsMalformedIdentityRevisionAndPreference
 		{"revision", func(p *profile.Profile) { p.Revision = -1 }},
 		{"preset", func(p *profile.Profile) { p.Preset = "unknown" }},
 		{"weights", func(p *profile.Profile) { p.CostWeight = 1.5 }},
-		{"zero weights", func(p *profile.Profile) { p.CostWeight, p.EffortWeight, p.VarietyWeight = 0, 0, 0 }},
 		{"malformed temporary priority scope", func(p *profile.Profile) {
 			p.TemporaryPriorities = &profile.TemporaryPriorities{FromDate: "2026-11-30", ThroughDate: "2026-12-02", SlotName: "dinner", CostWeight: 1}
 		}},

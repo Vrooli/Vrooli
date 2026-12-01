@@ -350,6 +350,8 @@ func planDayFit(date string, facts []contributor, targets []Target, limited bool
 			result.Status = "required_conflict"
 		case result.Status != "required_conflict" && eval.Status == Unknown:
 			result.Status = "incomplete"
+		case result.Status == "within_bounds" && eval.Status == Pass && !value.Complete:
+			result.Status = "incomplete"
 		case result.Status == "within_bounds" && eval.Status == Fail:
 			result.Status = "outside_bounds"
 		}

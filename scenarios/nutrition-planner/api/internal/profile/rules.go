@@ -3,20 +3,23 @@ package profile
 import "strings"
 
 const CurrentPresetVersion int64 = 1
+const DefaultPreset = "everything"
 
 var presetRules = map[string][]string{
-	"everything": {}, "vegan": {"animal_products", "milk", "eggs", "meat", "fish", "shellfish"},
+	DefaultPreset: {}, "vegan": {"animal_products", "milk", "eggs", "meat", "fish", "shellfish"},
 	"vegetarian": {"meat", "fish", "shellfish"}, "pescatarian": {"meat"},
 	"plant-forward": {"red_meat"}, "my-own-way": {},
 }
 
-func ExpandPreset(preset string) []string {
+// CanonicalPreset names the rule set applied to a stored or requested preset.
+func CanonicalPreset(preset string) string {
 	preset = strings.ToLower(strings.TrimSpace(preset))
-	base, ok := presetRules[preset]
-	if !ok {
-		preset = "everything"
-		base = presetRules[preset]
+	if _, ok := presetRules[preset]; !ok {
+		return DefaultPreset
 	}
-	out := append([]string(nil), base...)
-	return out
+	return preset
+}
+
+func ExpandPreset(preset string) []string {
+	return append([]string(nil), presetRules[CanonicalPreset(preset)]...)
 }

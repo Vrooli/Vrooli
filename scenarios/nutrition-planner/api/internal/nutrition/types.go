@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"nutrition-planner/internal/decimalx"
+	"nutrition-planner/internal/nutrients"
 )
 
 type Contribution struct {
@@ -131,7 +132,8 @@ type IntakeRepository interface {
 // views an explicit intake replaces its plan; an unrecorded past occurrence is
 // unresolved rather than silently counted as planned food.
 func AggregateScope(nutrientID, scope string, intakes []Intake) (Result, error) {
-	result := Result{NutrientID: nutrientID, Known: decimalx.KnownInt(0), Complete: true}
+	result := Result{NutrientID: nutrientID, Known: decimalx.Unknown, Complete: true}
+	_, nonnegative := nutrients.Lookup(nutrientID)
 	for _, intake := range intakes {
 		if intake.NutrientID != nutrientID {
 			continue
@@ -161,8 +163,18 @@ func AggregateScope(nutrientID, scope string, intakes []Intake) (Result, error) 
 			result.Unresolved = append(result.Unresolved, intake.Date)
 			continue
 		}
+		if nonnegative {
+			sign, _ := decimalx.Compare(value, decimalx.KnownInt(0))
+			if sign < 0 {
+				return Result{}, fmt.Errorf("%s amount must be nonnegative", nutrientID)
+			}
+		}
+		if result.Known.IsUnknown() {
+			result.Known = decimalx.KnownInt(0)
+		}
 		result.Known, _ = decimalx.Add(result.Known, value)
 	}
+	result.Complete = result.Complete && !result.Known.IsUnknown()
 	return result, nil
 }
 
@@ -215,6 +227,9 @@ func Evaluate(result Result, target Target) Evaluation {
 	if target.NutrientID == "" || target.NutrientID != result.NutrientID {
 		return Evaluation{Status: NotApplicable, Reason: "target does not apply to this nutrient"}
 	}
+	if result.Known.IsUnknown() {
+		return Evaluation{Status: Unknown, Reason: "no compatible evidence is available"}
+	}
 	if !target.Lower.IsUnknown() {
 		below, _ := decimalx.Compare(result.Known, target.Lower)
 		if below < 0 {
@@ -234,6 +249,11 @@ func Evaluate(result Result, target Target) Evaluation {
 		}
 	}
 	if !result.Complete {
+		// Registered nutrients have nonnegative contributions. Missing evidence
+		// cannot undo an established minimum, but an upper bound still needs it.
+		if _, nonnegative := nutrients.Lookup(target.NutrientID); nonnegative && !target.Lower.IsUnknown() {
+			return Evaluation{Status: Pass, Reason: "known subtotal meets the lower bound; some contributions are unresolved"}
+		}
 		return Evaluation{Status: Unknown, Reason: "target is only partially evaluated"}
 	}
 	return Evaluation{Status: Pass, Reason: "complete total is within the configured bounds"}

@@ -205,7 +205,7 @@ func BuildPrepWorkload(occurrences []Occurrence, recipes map[RecipeVersion]PrepR
 		if method != nil {
 			row.MethodID, row.MethodName, row.PreparationMode = method.ID, method.Name, method.PreparationMode
 		}
-		baseline, problem := cookTasks(row.SlotName, item.Recipe, method, meal.PrepQuantity(), 0)
+		baseline, problem := cookTasks(row.SlotName, item.Recipe, method, meal.PrepQuantity(), 0, true)
 		if method == nil && (row.BatchYield != "" || row.LeftoverFrom != nil) {
 			problem = "No compatible batch method can make the reserved portions in one run."
 		}
@@ -217,7 +217,7 @@ func BuildPrepWorkload(occurrences []Occurrence, recipes map[RecipeVersion]PrepR
 					tasks[0].label = "Reheat and serve reserved portion"
 				}
 			} else {
-				tasks, problem = cookTasks(row.SlotName, item.Recipe, method, target, len(row.LaterUses))
+				tasks, problem = cookTasks(row.SlotName, item.Recipe, method, target, len(row.LaterUses), true)
 			}
 		}
 		if problem != "" {
@@ -306,7 +306,18 @@ type workTask struct {
 	dependencies    []int
 }
 
-func cookTasks(slot string, item recipe.Recipe, method *recipe.Method, target string, leftoverUses int) ([]workTask, string) {
+// RecipeMethodTiming runs the shared scheduler for the recipe's stated
+// yield without Week's added packing and cleanup tasks.
+func RecipeMethodTiming(item recipe.Recipe, method recipe.Method, devices []profile.KitchenDevice) (active, elapsed int, known bool) {
+	tasks, problem := cookTasks("", item, &method, item.CanonicalYield, 0, false)
+	if problem != "" {
+		return 0, 0, false
+	}
+	_, active, elapsed = scheduleTasks(tasks, equipmentResources(devices))
+	return active, elapsed, true
+}
+
+func cookTasks(slot string, item recipe.Recipe, method *recipe.Method, target string, leftoverUses int, includeCleanup bool) ([]workTask, string) {
 	if method == nil {
 		return nil, "No compatible method with the saved kitchen equipment and rules."
 	}
@@ -384,7 +395,7 @@ func cookTasks(slot string, item recipe.Recipe, method *recipe.Method, target st
 		if method.PreparationMode == "ready_to_eat" {
 			cleanup = 0
 		}
-		if cleanup > 0 {
+		if includeCleanup && cleanup > 0 {
 			tasks = append(tasks, workTask{label: "Clean up", slot: slot, active: cleanup, dependencies: dependencies})
 		}
 	}

@@ -1,0 +1,35 @@
+.groceries-preparation {
+  margin-block: 6px 14px;
+}
+
+.groceries-preparation + .groceries-preparation {
+  padding-block-start: 6px;
+}
+
+.groceries-summary .groceries-preparation-recipe {
+  margin-block: 2px 10px;
+}
+
+.groceries-summary .groceries-preparation-allocations > div {
+  align-items: baseline;
+  padding-block: 11px;
+}
+
+.groceries-preparation-allocations dt strong {
+  display: block;
+  color: var(--color-foreground);
+  font-size: 14px;
+}
+
+.groceries-preparation-allocations dt small {
+  display: block;
+  margin-block-start: 3px;
+  font-size: 12px;
+}
+
+.groceries-summary .groceries-preparation-allocations dd {
+  flex-shrink: 0;
+  color: var(--color-muted-foreground);
+  font-weight: 500;
+}
+

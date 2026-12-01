@@ -95,3 +95,14 @@ func TestMethodsRequireEveryCapabilityAndRecipeNeedsAMethod(t *testing.T) {
 		t.Fatalf("methodless legacy recipe was treated as a complete method: %#v", decision)
 	}
 }
+
+func TestCookingMethodCanFitAnEnabledPhysicalDeviceFunction(t *testing.T) {
+	candidate := Candidate{Methods: []Method{
+		{ID: "pressure-cook", PreparationMode: PreparationCooking, RequiredDeviceFunctions: []string{"pressure_cook"}},
+		{ID: "oven", PreparationMode: PreparationCooking, RequiredAppliances: []string{"oven"}},
+	}}
+	decision := Evaluate(Profile{DeviceFunctions: []string{"pressure_cook"}}, candidate)
+	if decision.Status != Eligible || len(decision.ViableMethodIDs) != 1 || decision.ViableMethodIDs[0] != "pressure-cook" {
+		t.Fatalf("expected the enabled physical device function alone to fit: %#v", decision)
+	}
+}

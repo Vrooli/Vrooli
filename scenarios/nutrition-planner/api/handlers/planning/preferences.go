@@ -101,8 +101,12 @@ func (h *connectHandler) loadMealPreferences(ctx context.Context, repository fee
 	result := &v1.GetMealPreferencesResponse{CooldownDays: int32(preferences.CooldownDays)}
 	for _, item := range recipes {
 		value := preferences.Recipes[item.ID]
-		if value.Excluded || value.LearnedSignal != "" {
-			result.Meals = append(result.Meals, &v1.MealPreference{RecipeId: item.ID, RecipeName: item.Name, Excluded: value.Excluded, LearnedSignal: value.LearnedSignal, CooldownUntil: value.CooldownUntil})
+		if value.Excluded || value.LearnedSignal != "" || value.EffortReports != 0 {
+			meal := &v1.MealPreference{RecipeId: item.ID, RecipeName: item.Name, Excluded: value.Excluded, LearnedSignal: value.LearnedSignal, CooldownUntil: value.CooldownUntil}
+			if value.EffortReports != 0 {
+				meal.RecentEffortFeedback = &v1.RecentEffortFeedback{MealDays: int32(value.EffortReports), ExpiresOn: value.EffortUntil}
+			}
+			result.Meals = append(result.Meals, meal)
 		}
 	}
 	sort.Slice(result.Meals, func(i, j int) bool {
@@ -140,9 +144,24 @@ func mealPreferencesReference(state feedback.PreferenceState) (string, error) {
 	for id, preference := range state.Recipes {
 		if preference.Excluded {
 			active[id] = feedback.RecipePreference{Excluded: true}
-		} else if preference.LearnedSignal != "" {
-			active[id] = preference
+		} else if preference.LearnedSignal != "" || preference.EffortReports != 0 {
+			effect := feedback.RecipePreference{LearnedSignal: preference.LearnedSignal, CooldownUntil: preference.CooldownUntil}
+			if recipePreferenceRank(preference) == internal.ReportedEffortRank {
+				effect.EffortReports = 1
+			}
+			active[id] = effect
 		}
 	}
 	return jsonImpactReference("preferences-impact", active)
+}
+
+func recipePreferenceRank(preference feedback.RecipePreference) int {
+	switch {
+	case preference.LearnedSignal == feedback.KeepInRotation:
+		return internal.RotationPreferenceRank
+	case preference.EffortReports != 0:
+		return internal.ReportedEffortRank
+	default:
+		return 0
+	}
 }

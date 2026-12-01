@@ -113,6 +113,13 @@
         {
           "type": "test",
           "phase": "unit",
+          "status": "implemented",
+          "ref": "api/meal_journey_test.go::TestMountedMealJourneyReconcilesPlanStockAndIntake",
+          "notes": "Two separately reviewed partial purchases retry without duplicate stock, preserve the remaining demand between trips, and record no intake."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
           "status": "planned",
           "notes": "Planned: checking a row creates no payment, stock, or intake event (AT-031); Have some rice subtracts no invented grams (AT-036)."
         },

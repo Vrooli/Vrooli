@@ -28,6 +28,10 @@ describe("CoverageTable", () => {
           nutrientId: "protein", unit: "g", known: "86.5", complete: true,
           targets: [{ lower: "80", upper: "90", status: "pass", reason: "Complete total is within the configured bounds" }],
         },
+        {
+          nutrientId: "fiber", unit: "g", known: "8", complete: false,
+          targets: [{ lower: "7", upper: "unknown", status: "pass", reason: "Known subtotal meets the lower bound" }],
+        },
         { nutrientId: "vitamin_d", unit: "ug", known: "0", complete: true },
         { nutrientId: "vitamin_b12", unit: "ug", known: "unknown", complete: false },
       ],
@@ -35,9 +39,10 @@ describe("CoverageTable", () => {
     })} />);
     expect(screen.getByText(i18n.t(strings.nutritionPage.maximum, { amount: "2,300 mg" }))).toBeVisible();
     expect(screen.getByText(i18n.t(strings.nutritionPage.outsideTarget))).toBeVisible();
-    expect(screen.getByText(i18n.t(strings.nutritionPage.subtotal))).toBeVisible();
+    expect(screen.getAllByText(i18n.t(strings.nutritionPage.subtotal))).toHaveLength(2);
     expect(screen.getByText([i18n.t(strings.nutritionPage.minimum, { amount: "80 g" }), i18n.t(strings.nutritionPage.maximum, { amount: "90 g" })].join(" · "))).toBeVisible();
     expect(screen.getByText(i18n.t(strings.nutritionPage.withinTarget))).toBeVisible();
+    expect(screen.getByText([i18n.t(strings.nutritionPage.withinTarget), i18n.t(strings.nutritionPage.incompleteEvidence)].join(" · "))).toBeVisible();
     await user.click(screen.getByText(i18n.t(strings.nutritionPage.evidenceFor, { nutrient: i18n.t(strings.nutritionPage.names.sodium) })));
     expect(screen.getByText(/Known subtotal exceeds the upper bound · user assertion/)).toBeVisible();
     expect(screen.getAllByText(/Lunch: missing food evidence/)).toHaveLength(1);

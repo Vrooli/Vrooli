@@ -21,7 +21,7 @@ export async function getRecipeRevision(workspaceId: string, id: string, revisio
   return response.recipe;
 }
 
-export async function createRecipe(input: { workspaceId: string; name: string; notes?: string; originalText?: string; sourceUrl?: string; sourceType?: string; canonicalYield?: string; ingredients?: Recipe["ingredients"]; methods?: Recipe["methods"]; mealSlots?: string[]; idempotencyKey?: string }): Promise<Recipe> {
+export async function createRecipe(input: { workspaceId: string; name: string; notes?: string; originalText?: string; sourceUrl?: string; sourceType?: string; canonicalYield?: string; ingredients?: Recipe["ingredients"]; methods?: Recipe["methods"]; mealSlots?: string[]; idempotencyKey?: string; saveDraft?: boolean }): Promise<Recipe> {
   const response = await client.createRecipe({
     name: input.name,
     notes: input.notes ?? "",
@@ -32,6 +32,7 @@ export async function createRecipe(input: { workspaceId: string; name: string; n
     canonicalYield: input.canonicalYield ?? "",
     ingredients: input.ingredients ?? [],
     methods: input.methods ?? [],
+    saveDraft: input.saveDraft ?? false,
     ...(input.mealSlots && { mealSlots: input.mealSlots }),
     idempotencyKey: input.idempotencyKey ?? crypto.randomUUID(),
   });
@@ -39,7 +40,7 @@ export async function createRecipe(input: { workspaceId: string; name: string; n
   return response.recipe;
 }
 
-export async function updateRecipe(input: { workspaceId: string; id: string; expectedRevision: bigint; name: string; notes?: string; originalText?: string; sourceUrl?: string; sourceType?: string; methods?: Recipe["methods"]; groups?: string[]; mealSlots?: string[]; requiredAppliances?: string[]; allergenEvidence?: Record<string, string>; canonicalYield?: string; servingUnit?: string; ingredients?: Recipe["ingredients"] }): Promise<Recipe> {
+export async function updateRecipe(input: { workspaceId: string; id: string; expectedRevision: bigint; name: string; notes?: string; originalText?: string; sourceUrl?: string; sourceType?: string; methods?: Recipe["methods"]; groups?: string[]; mealSlots?: string[]; requiredAppliances?: string[]; allergenEvidence?: Record<string, string>; canonicalYield?: string; servingUnit?: string; ingredients?: Recipe["ingredients"]; draftUpdatedAt?: Recipe["updatedAt"]; publishDraft?: boolean; idempotencyKey?: string }): Promise<Recipe> {
   const response = await client.updateRecipe({
     workspaceId: input.workspaceId,
     id: input.id,
@@ -57,8 +58,35 @@ export async function updateRecipe(input: { workspaceId: string; id: string; exp
     canonicalYield: input.canonicalYield ?? "",
     servingUnit: input.servingUnit ?? "",
     ingredients: input.ingredients ?? [],
-    idempotencyKey: crypto.randomUUID(),
+    draftUpdatedAt: input.draftUpdatedAt,
+    publishDraft: input.publishDraft ?? false,
+    idempotencyKey: input.idempotencyKey ?? crypto.randomUUID(),
   });
   if (!response.recipe) throw new Error("The API returned no updated meal.");
   return response.recipe;
+}
+
+export async function setRecipeFavorite(workspaceId: string, id: string, favorite: boolean): Promise<boolean> {
+  const response = await client.setRecipeFavorite({ workspaceId, id, favorite });
+  return response.favorite;
+}
+
+export async function forkRecipeDraft(input: { workspaceId: string; sourceId: string; sourceRevision: bigint; name: string; idempotencyKey: string }): Promise<Recipe> {
+  const response = await client.forkRecipeDraft(input);
+  if (!response.recipe) throw new Error("The API returned no adapted draft.");
+  return response.recipe;
+}
+
+type StarterRecipeInput = { workspaceId: string; sourceKey: string; sourceRevision: bigint };
+
+export async function getStarterRecipe(input: StarterRecipeInput): Promise<Recipe> {
+  const result = await client.getStarterRecipe(input);
+  if (!result.recipe?.curatedSource) throw new Error("The starter recipe is unavailable.");
+  return result.recipe;
+}
+
+export async function saveStarterRecipe(input: StarterRecipeInput): Promise<Recipe> {
+  const result = await client.saveStarterRecipe(input);
+  if (!result.recipe?.curatedSource) throw new Error("The starter recipe was not returned.");
+  return result.recipe;
 }

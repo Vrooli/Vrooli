@@ -163,3 +163,50 @@ func TestMethodsCanReferenceRecipeIngredientsAndEarlierOutputs(t *testing.T) {
 		t.Fatal("method graph with a dangling ingredient reference was accepted")
 	}
 }
+
+func TestUnpublishedDraftBecomesFirstCanonicalRevision(t *testing.T) {
+	ctx := context.Background()
+	s := NewService(repo(t))
+	draft, err := s.Create(ctx, CreateInput{WorkspaceID: "w1", Name: "Sesame bowl", OriginalText: "Tofu and rice, amounts unknown.", SaveDraft: true, IdempotencyKey: "sesame"})
+	if err != nil || draft.Revision != 0 || draft.Status != "draft" {
+		t.Fatalf("unpublished draft = %#v, %v", draft, err)
+	}
+	if _, err := s.GetRevision(ctx, draft.ID, "w1", 0); err == nil {
+		t.Fatal("unpublished draft could be pinned")
+	}
+	update := UpdateInput{WorkspaceID: "w1", ID: draft.ID, DraftUpdatedAt: &draft.UpdatedAt, Name: draft.Name, Notes: "edited", OriginalText: "attempted overwrite"}
+	edited, err := s.Update(ctx, update)
+	if err != nil || edited.Revision != 0 || edited.OriginalText != draft.OriginalText {
+		t.Fatalf("edited draft = %#v, %v", edited, err)
+	}
+	if _, err := s.Update(ctx, update); err == nil {
+		t.Fatal("stale draft edit succeeded")
+	}
+	update.DraftUpdatedAt = &edited.UpdatedAt
+	update.PublishDraft = true
+	if _, err := s.Update(ctx, update); err == nil {
+		t.Fatal("unreviewed recipe published")
+	}
+	update.CanonicalYield = "2"
+	update.IdempotencyKey = "publish-sesame"
+	update.Ingredients = []Ingredient{{ID: "rice", Name: "Rice", Amount: "150", Unit: "g"}, {ID: "water", Name: "Water"}}
+	update.Methods = []Method{{ID: "stovetop", Steps: []MethodStep{
+		{ID: "cook", Instruction: "Cook the rice", Inputs: []string{"rice", "water"}, Outputs: []string{"cooked rice"}},
+		{ID: "serve", Instruction: "Serve", DependsOn: []string{"cook"}, Inputs: []string{"cooked rice"}},
+	}}}
+	published, err := s.Update(ctx, update)
+	if err != nil || published.ID != draft.ID || published.Revision != 1 || published.Status != "ready" || published.OriginalText != draft.OriginalText {
+		t.Fatalf("published = %#v, %v", published, err)
+	}
+	current, err := s.GetRevision(ctx, draft.ID, "w1", 1)
+	if err != nil || current.CanonicalYield != "2" || !reflect.DeepEqual(current.Methods, update.Methods) || !reflect.DeepEqual(current.Ingredients, update.Ingredients) {
+		t.Fatalf("reloaded revision = %#v, %v", current, err)
+	}
+	if retried, err := s.Update(ctx, update); err != nil || retried.ID != published.ID || retried.Revision != 1 {
+		t.Fatalf("retry published = %#v, %v", retried, err)
+	}
+	update.Notes = "different after retry"
+	if _, err := s.Update(ctx, update); err == nil {
+		t.Fatal("a changed replay overwrote the canonical revision")
+	}
+}

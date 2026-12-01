@@ -15,3 +15,11 @@ CREATE TABLE IF NOT EXISTS recipe_idempotency (
   recipe_id TEXT NOT NULL, created_at TEXT NOT NULL,
   PRIMARY KEY(workspace_id, idempotency_key), FOREIGN KEY(recipe_id) REFERENCES recipes(id)
 );
+CREATE TABLE IF NOT EXISTS recipe_collection_metadata (
+  recipe_id TEXT PRIMARY KEY REFERENCES recipes(id) ON DELETE CASCADE,
+  favorite INTEGER NOT NULL DEFAULT 0 CHECK (favorite IN (0,1)),
+  source_recipe_id TEXT NOT NULL DEFAULT '',
+  source_revision INTEGER NOT NULL DEFAULT 0,
+  curated_source_json TEXT NOT NULL DEFAULT '',
+  CHECK ((source_recipe_id = '' AND source_revision = 0) OR (source_recipe_id <> '' AND source_revision > 0))
+);

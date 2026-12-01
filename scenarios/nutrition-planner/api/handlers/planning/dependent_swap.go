@@ -3,6 +3,8 @@ package planning
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 
 	"connectrpc.com/connect"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/planning"
@@ -10,9 +12,30 @@ import (
 	"nutrition-planner/internal/eligibility"
 	"nutrition-planner/internal/feedback"
 	"nutrition-planner/internal/nutrition"
+	"nutrition-planner/internal/planeligibility"
 	internal "nutrition-planner/internal/planning"
 	"nutrition-planner/internal/profile"
 )
+
+func (h *connectHandler) checkLockedFreshCooking(ctx context.Context, workspaceID string, preview internal.SwapPreview, active eligibility.Profile) error {
+	for _, change := range preview.LeftoverChanges {
+		if !change.Locked || !change.FreshCooking {
+			continue
+		}
+		index := slices.IndexFunc(preview.Draft.Occurrences, func(meal internal.Occurrence) bool {
+			return meal.Date == change.Meal.Date && meal.SlotName == change.Meal.SlotName
+		})
+		if index < 0 {
+			return connect.NewError(connect.CodeInternal, errors.New("locked meal missing from swap preview"))
+		}
+		meal := preview.Draft.Occurrences[index]
+		item, err := h.recipes.GetRevision(ctx, meal.RecipeID, workspaceID, meal.RecipeRevision)
+		if err != nil || eligibility.Evaluate(active, planeligibility.CandidateEvidence(item)).Status != eligibility.Eligible {
+			return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("locked meal on %s (%s) cannot be verified for fresh cooking under current rules and equipment", meal.Date, meal.SlotName))
+		}
+	}
+	return nil
+}
 
 func (h *connectHandler) resolveDependentChoices(ctx context.Context, workspaceID string, choices []*v1.DependentSwapChoice, active eligibility.Profile, preferences feedback.PreferenceState) ([]internal.DependentChoice, error) {
 	resolved := make([]internal.DependentChoice, 0, len(choices))

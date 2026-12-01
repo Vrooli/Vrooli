@@ -15,10 +15,26 @@ type Recipe struct {
 	Ingredients                                              []Ingredient
 	CreatedAt, UpdatedAt                                     time.Time
 	IdempotencyKey, RequestHash                              string
+	saveDraft                                                bool
 	Methods                                                  []Method
 	Groups, RequiredAppliances                               []string
 	MealSlots                                                []string
 	AllergenEvidence                                         map[string]string
+	Favorite                                                 bool
+	AdaptedFrom                                              Origin
+	CuratedSource                                            *CuratedSource
+}
+
+type Origin struct {
+	RecipeID string
+	Revision int64
+}
+
+type CuratedSource struct {
+	Key         string `json:"key"`
+	Revision    int64  `json:"revision"`
+	Attribution string `json:"attribution"`
+	Rights      string `json:"rights"`
 }
 type (
 	Ingredient struct {
@@ -35,6 +51,8 @@ type (
 		MealSlots                                                                                                  []string
 		AllergenEvidence                                                                                           map[string]string
 		Ingredients                                                                                                []Ingredient
+		SaveDraft                                                                                                  bool
+		CuratedSource                                                                                              *CuratedSource
 	}
 	UpdateInput struct {
 		WorkspaceID, ID                                                                               string
@@ -45,6 +63,8 @@ type (
 		MealSlots                                                                                     []string
 		AllergenEvidence                                                                              map[string]string
 		Ingredients                                                                                   []Ingredient
+		DraftUpdatedAt                                                                                *time.Time
+		PublishDraft                                                                                  bool
 	}
 )
 
@@ -54,6 +74,8 @@ type Repository interface {
 	Get(context.Context, string, string) (Recipe, error)
 	GetRevision(context.Context, string, string, int64) (Recipe, error)
 	Update(context.Context, UpdateInput) (Recipe, error)
+	SetFavorite(context.Context, string, string, bool) error
+	ForkDraft(context.Context, string, Origin, string, string) (Recipe, error)
 }
 type ErrNotFound struct{ ID string }
 
@@ -70,6 +92,12 @@ type ErrConflict struct {
 
 func (e ErrConflict) Error() string {
 	return fmt.Sprintf("recipe %q revision conflict: expected %d, actual %d", e.ID, e.Expected, e.Actual)
+}
+
+type ErrDraftConflict struct{}
+
+func (ErrDraftConflict) Error() string {
+	return "This draft has changed. Reopen it before saving again."
 }
 
 type ErrInvalid struct{ Field, Reason string }

@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"testing"
 	"time"
 
@@ -74,4 +75,36 @@ func TestWeeklyDraftSpringGapAndScheduleChangedDuringGeneration(t *testing.T) {
 	result, err := store.LatestDraft(ctx, "w")
 	require.NoError(t, err)
 	require.Nil(t, result, "a draft generated under old settings must not publish after disable")
+}
+
+func TestWeeklyDraftRetryBudgetSurvivesStoreReopening(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	_, err = db.Exec(Schema())
+	require.NoError(t, err)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	cfg := WeeklySchedule{WorkspaceID: "w", Enabled: true, Weekday: time.Tuesday, LocalTime: "12:00", Timezone: "UTC"}
+	require.NoError(t, NewWeeklyStore(db).SaveSchedule(ctx, cfg, now))
+	failed := errors.New("planner unavailable")
+	calls := 0
+	generate := func(context.Context, string, []string) (string, int64, error) {
+		calls++
+		return "", 0, failed
+	}
+	for minute := range 30 {
+		store := NewWeeklyStore(db)
+		err := store.RunDue(ctx, now.Add(time.Duration(minute)*time.Minute), generate)
+		if minute == 0 || minute == 1 || minute == 3 {
+			require.ErrorIs(t, err, failed)
+		} else {
+			require.NoError(t, err)
+		}
+	}
+	require.Equal(t, 3, calls)
+	cfg.LocalTime = "12:01"
+	require.NoError(t, NewWeeklyStore(db).SaveSchedule(ctx, cfg, now.Add(time.Hour)))
+	require.ErrorIs(t, NewWeeklyStore(db).RunDue(ctx, now.Add(time.Hour), generate), failed)
+	require.Equal(t, 4, calls, "editing the schedule explicitly starts a new attempt budget")
 }

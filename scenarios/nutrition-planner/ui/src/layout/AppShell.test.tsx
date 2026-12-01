@@ -41,8 +41,9 @@ describe("AppShell structure (cimode)", () => {
     expect(screen.queryByTestId(selectors.settingsPage.themeSelect)).not.toBeInTheDocument();
   });
 
-  it("renders the five core destinations in the RCL shell and Settings as a utility link", () => {
+  it("renders the five core destinations in the RCL shell and Settings as a utility link", async () => {
     renderShell("/settings");
+    await screen.findByTestId(selectors.pages.settings);
     for (const key of [
       "today",
       "week",
@@ -67,13 +68,14 @@ describe("AppShell structure (cimode)", () => {
     }
   });
 
-  it("marks the current route on settings and keeps Today unselected", () => {
+  it("marks the current route on settings and keeps Today unselected", async () => {
     renderShell("/settings");
+    await screen.findByTestId(selectors.pages.settings);
     expect(screen.getByTestId(selectors.layout.navLink({ key: "settings" }))).toHaveAttribute("aria-current", "page");
     expect(screen.getByTestId(selectors.layout.navLink({ key: "today" }))).not.toHaveAttribute("aria-current");
   });
 
-  it("marks each selected destination active in both desktop and phone navigation", () => {
+  it("marks each selected destination active in both desktop and phone navigation", async () => {
     const cases = [
       ["/week", "week"],
       ["/meals", "meals"],
@@ -83,13 +85,14 @@ describe("AppShell structure (cimode)", () => {
     for (const [path, key] of cases) {
       cleanup();
       renderShell(path);
-      expect(screen.getByTestId(selectors.layout.navLink({ key }))).toHaveAttribute("aria-current", "page");
+      expect(await screen.findByTestId(selectors.layout.navLink({ key }))).toHaveAttribute("aria-current", "page");
       expect(screen.getByTestId(selectors.layout.navTab({ key }))).toHaveAttribute("aria-current", "page");
     }
   });
 
-  it("exposes Settings as the active utility link when its route is open", () => {
+  it("exposes Settings as the active utility link when its route is open", async () => {
     renderShell("/settings");
+    await screen.findByTestId(selectors.pages.settings);
     expect(screen.getByTestId(selectors.layout.navLink({ key: "settings" }))).toHaveAttribute("href", "/settings");
     expect(screen.getByTestId(selectors.layout.navLink({ key: "settings" }))).toHaveAttribute("aria-current", "page");
     expect(screen.getByTestId(selectors.pages.settings)).toBeInTheDocument();
@@ -116,7 +119,7 @@ describe("Locale switching through the shell (real locales)", () => {
   it("switches to Japanese when 日本語 is selected", async () => {
     const user = userEvent.setup();
     renderShell("/settings");
-    await user.click(screen.getByTestId(selectors.settingsPage.localeSelect));
+    await user.click(await screen.findByTestId(selectors.settingsPage.localeSelect));
     await user.click(screen.getByRole("option", { name: "日本語" }));
 
     await waitFor(() => {
@@ -128,7 +131,7 @@ describe("Locale switching through the shell (real locales)", () => {
   it("flips <html dir> to rtl when an RTL locale (ar) is chosen", async () => {
     const user = userEvent.setup();
     renderShell("/settings");
-    await user.click(screen.getByTestId(selectors.settingsPage.localeSelect));
+    await user.click(await screen.findByTestId(selectors.settingsPage.localeSelect));
     await user.click(screen.getByRole("option", { name: "العربية" }));
 
     await waitFor(() => {

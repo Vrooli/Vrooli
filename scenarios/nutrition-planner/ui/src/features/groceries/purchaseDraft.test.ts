@@ -40,4 +40,15 @@ describe("local purchase draft", () => {
     clearPendingPurchase(later);
     expect(readPendingPurchase("w1")).toBeUndefined();
   });
+
+  it("restores the reviewed stock separately from the immutable confirmation lines", () => {
+    const line = { lineKey: "ingredient:rice", itemId: "rice", amount: "40", unit: "g", price: "", omitted: false };
+    const stockBefore = { [line.lineKey]: "100 g" };
+    const request = immutablePurchase("w1", "earlier", [line], stockBefore);
+    stockBefore[line.lineKey] = "500 g";
+    expect(storePendingPurchase(request)).toBe(true);
+    const restored = readPendingPurchase("w1");
+    expect(restored?.stockBefore).toEqual({ [line.lineKey]: "100 g" });
+    expect(restored?.lines).toEqual([line]);
+  });
 });

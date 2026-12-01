@@ -165,6 +165,8 @@ Use this shape so entries are scannable. Append newest at the bottom.
 
 **Refs:** D-037; [`REDESIGN_LEDGER.md`](REDESIGN_LEDGER.md) F-015.
 
+**Update 2026-12-01**. Test Genie's `TestMatcherDoesNotUsePhaseVerdictAsIndividualTestResult` and `TestEnricherHonorsIndexAutoSyncOptOut` passed. The current matcher requires evidence for the individual test. The Nooch index still opts out of automatic promotion. The requirements validator passed and reported that the aggregate snapshot predates the latest unit run. The timer and offline grocery modules point to the scoped regressions that ran for this release.
+
 ### 2026-10-22 - Applied public icons are still template placeholders
 
 Operator observed a gray Nooch card on TV. Applied icon-192.png is 591 bytes, SHA256 8a251d975c3484cfc7d6eebb35b2e28360f6f4cdcf18502d2f642b73aad7b602; logo.svg explicitly says Placeholder logo. Running UI serves the same PNG. No approved Nooch mark found in Brand Manager; AppShell uses text wordmark. Portal suppresses explicit template artwork and uses a wordmark card. Owner: nutrition-planner branding through Brand Manager. Apply an approved mark through that owner. The operator chose the existing Nooch wordmark for now in the active conversation. This is a known-owner branding gap, not a native decoding fault.
@@ -178,9 +180,17 @@ a migration handoff with a planned retirement path back into
 | Area | Drift | Maturity Impact | Real Fix |
 |---|---|---|---|
 | Documentation and implementation | The September baseline remains in the [redesign plan](REDESIGN_PLAN.md). Current behavior and build evidence are recorded in the [progress log](PROGRESS.md). | Acceptance depends on the recorded scope and serving artifact of each run. | Link remaining gaps to a current failed or incomplete gate. |
-| Selected designs | Today and Week use the Warm Kitchen composition in both appearances. Independent phone evidence still shows less of the meal ledger above navigation than the approved Week specimen. | The full same-build selected-state matrix remains open. | Follow the [visual acceptance contract](../reference/selected-2026-10-03/VISUAL-ACCEPTANCE.md) for each remaining state and appearance. |
+| Selected designs | The December 1 serving receipts show the first full day above phone navigation in Week Nutrition and Time & cost at 320, 360 and 390 px. The progress log records the evidence and remaining state-specific gaps. | Full selected-state acceptance remains open. | Follow the [visual acceptance contract](../reference/selected-2026-10-03/VISUAL-ACCEPTANCE.md) for each remaining state and appearance. |
 | Experience evidence | The runtime journeys use synthetic workspaces. The comprehensive run reported its managed browser provider unavailable. | Scope-specific receipts establish the covered journeys. The formal provider phase remains open. | Qualify the managed phase with its supported account and bind requirement evidence per journey. |
 
+
+### 2026-12-01 — Cooking timers across tabs and reconnects
+
+Two tabs announced one untouched deadline. Pausing, resetting, or dismissing a timer in one tab left the second tab counting toward the old deadline. Its dismissal returned HTTP 409 and preserved the authoritative revision. After reconnect and focus, the second tab made no session read during the 2.5-second observation and still showed the stale elapsed state. Reload restored the saved timer. The failed offline Pause was never replayed.
+
+Qualification requires an authoritative refresh across tabs and on reconnect, a single in-app expiry announcement for a deadline, and explicit recovery from a stale action. The six-case reproducer used the December 1 UI candidate and the previous serving API in disposable SQLite. Evidence is in `/tmp/nooch-timer-recovery/REPORT.md` and Vrooli Memory observations `669f50ab-b056-4a8f-b1de-e0085c966a96` and `5a9569b8-8bd4-471e-a064-1ca5be5ea256`.
+
+The December 1 serving build repaired the illustrated failures. Nine disposable Chromium runs verified one durable expiry and announcement, sibling timer changes, stale-write refresh, unchanged-base offline replay, changed-base review, and clock-jump recovery. The running UI and API hashes are in [the progress log](PROGRESS.md). Browser evidence and the clock policy are in `/tmp/nooch-offline-shopping/REPORT.md` and [`FLOWS.md`](../concepts/FLOWS.md).
 
 ## Current-state clarification
 

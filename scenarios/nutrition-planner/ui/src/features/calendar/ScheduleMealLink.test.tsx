@@ -7,7 +7,7 @@ import { strings } from "../../consts/strings";
 
 const meal = {
   workspaceId: "test-workspace", date: "2026-11-05", slot: "dinner & prep",
-  kind: "cook" as const, title: "Squash & lentils", revision: 4n, minutes: 19.2,
+  kind: "cook" as const, title: "Squash & lentils", revision: 4n, recipeId: "pinned-tofu", recipeRevision: 2, methodId: "skillet", timezone: "Asia/Kathmandu", minutes: 19.2,
 };
 
 describe("ScheduleMealLink", () => {
@@ -22,6 +22,10 @@ describe("ScheduleMealLink", () => {
     expect(proposal.get("title")).toBe("Cook Squash & lentils");
     expect(proposal.get("revision")).toBe("4");
     expect(proposal.get("slot")).toBe("dinner & prep");
+    expect(proposal.get("recipe")).toBe("pinned-tofu");
+    expect(proposal.get("recipeRevision")).toBe("2");
+    expect(proposal.get("method")).toBe("skillet");
+    expect(proposal.get("timezone")).toBe("Asia/Kathmandu");
     expect(proposal.get("minutes")).toBe("20");
   });
 

@@ -246,7 +246,7 @@ func storePurchase(ctx context.Context, tx *sql.Tx, workspaceID, reviewID, paylo
 		if _, err := tx.ExecContext(ctx, `INSERT INTO shopping_purchase_review_lines(workspace_id,review_id,line_key,item_id,amount,unit,price,omitted) VALUES(?,?,?,?,?,?,?,?)`, workspaceID, reviewID, line.Key, line.ItemID, amount, line.Unit, line.Price, boolInt(line.Omitted)); err != nil {
 			return err
 		}
-		if err := RestorePurchaseLineDetails(ctx, tx, workspaceID, reviewID, PersistedLine{
+		if err := WritePurchaseLineDetails(ctx, tx, workspaceID, reviewID, PersistedLine{
 			Key: line.Key, PickupID: line.PickupID, PurchaseOnly: line.PurchaseOnly, Label: line.Label,
 		}); err != nil {
 			return err
@@ -263,20 +263,30 @@ func storePurchase(ctx context.Context, tx *sql.Tx, workspaceID, reviewID, paylo
 		if line.PurchaseOnly {
 			continue
 		}
-		if err := appendPurchaseStock(ctx, tx, workspaceID, purchaseEventID(reviewID, line.Key), inventory.Purchase, "", line, eventTime); err != nil {
+		if err := appendPurchaseStock(ctx, tx, workspaceID, purchaseStockEventID(reviewID, line), inventory.Purchase, "", line, eventTime); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func RestorePurchaseLineDetails(ctx context.Context, tx *sql.Tx, workspaceID, reviewID string, line PersistedLine) error {
+func WritePurchaseLineDetails(ctx context.Context, tx *sql.Tx, workspaceID, reviewID string, line PersistedLine) error {
 	if line.PickupID == "" && !line.PurchaseOnly && line.Label == "" {
 		return nil
 	}
 	_, err := tx.ExecContext(ctx, `INSERT INTO shopping_purchase_line_details(workspace_id,review_id,line_key,pickup_id,purchase_only,label) VALUES(?,?,?,?,?,?)`,
 		workspaceID, reviewID, line.Key, line.PickupID, line.PurchaseOnly, line.Label)
 	return err
+}
+
+// Typed stock effects are keyed by pickup so restoring an older shopping
+// snapshot cannot post the same physical acquisition under a new review ID.
+func purchaseStockEventID(reviewID string, line PurchaseLine) string {
+	if line.PickupID == "" {
+		return purchaseEventID(reviewID, line.Key)
+	}
+	digest := sha256.Sum256([]byte(line.PickupID))
+	return "shopping-purchase:pickup:" + hex.EncodeToString(digest[:])
 }
 
 func purchaseEventID(reviewID, lineKey string) string {
@@ -324,17 +334,36 @@ func (r *sqliteRepository) Checked(ctx context.Context, workspaceID string) (map
 }
 
 func (r *sqliteRepository) SetChecked(ctx context.Context, workspaceID, key string, checked bool) error {
+	return r.writeCheck(ctx, r.db, workspaceID, key, checked)
+}
+
+func (r *sqliteRepository) SetCheckedAtRevision(ctx context.Context, workspaceID, key string, checked bool, revision int64) error {
+	tx, err := r.beginPurchaseMutation(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := requireChecklistPlan(ctx, tx, workspaceID, revision); err != nil {
+		return err
+	}
+	if err := r.writeCheck(ctx, tx, workspaceID, key, checked); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (r *sqliteRepository) writeCheck(ctx context.Context, db shoppingWrite, workspaceID, key string, checked bool) error {
 	updatedAt := r.clock.Now().UTC().Format(time.RFC3339Nano)
 	if IsManualKey(key) {
 		// A queued pickup can arrive after another device removed the item.
 		// Treat it as already resolved so it does not block the rest of the queue.
-		_, err := r.db.ExecContext(ctx, `INSERT INTO shopping_checks(workspace_id,line_key,checked,updated_at)
+		_, err := db.ExecContext(ctx, `INSERT INTO shopping_checks(workspace_id,line_key,checked,updated_at)
 			SELECT workspace_id, line_key, ?, ? FROM shopping_manual_items
 			WHERE workspace_id=? AND line_key=? AND removed=0
-			ON CONFLICT(workspace_id,line_key) DO UPDATE SET checked=excluded.checked,updated_at=excluded.updated_at`, boolInt(checked), updatedAt, workspaceID, key)
+			ON CONFLICT(workspace_id,line_key) DO UPDATE SET checked=excluded.checked,updated_at=excluded.updated_at WHERE checked != excluded.checked`, boolInt(checked), updatedAt, workspaceID, key)
 		return err
 	}
-	_, err := r.db.ExecContext(ctx, `INSERT INTO shopping_checks(workspace_id,line_key,checked,updated_at)
-		VALUES(?,?,?,?) ON CONFLICT(workspace_id,line_key) DO UPDATE SET checked=excluded.checked,updated_at=excluded.updated_at`, workspaceID, key, boolInt(checked), updatedAt)
+	_, err := db.ExecContext(ctx, `INSERT INTO shopping_checks(workspace_id,line_key,checked,updated_at)
+		VALUES(?,?,?,?) ON CONFLICT(workspace_id,line_key) DO UPDATE SET checked=excluded.checked,updated_at=excluded.updated_at WHERE checked != excluded.checked`, workspaceID, key, boolInt(checked), updatedAt)
 	return err
 }

@@ -52,11 +52,12 @@
     {"service": "NutritionService", "method": "UndoPreparedIntake", "reason": "The meal view identifies the specific immutable intake receipt before undo."},
     {"service": "PlanningService", "method": "ExploreRecipes", "reason": "Explore serves the Meals picker with a visible eligibility review and slot context."},
     {"service": "PlanningService", "method": "ConfirmShoppingPurchases", "reason": "The purchase review shows actual quantities and the retryable confirmation before the stock write."},
+    {"service": "PlanningService", "method": "PreviewShoppingPurchaseCorrection", "reason": "The Groceries receipt review shows dependent stock effects before the user explicitly confirms the correction."},
     {"service": "PlanningService", "method": "RecoverShoppingPurchase", "reason": "Groceries shows the recorded receipt, stock effects, and explicit confirmation before an undo or correction."},
     {"service": "PlanningService", "method": "AddManualShoppingItem", "reason": "The Groceries add-item form handles the workspace list and aisle selection."},
     {"service": "PlanningService", "method": "SetManualShoppingItemRemoved", "reason": "The Groceries list and item history expose removal and restoration."},
     {"service": "PlanningService", "method": "SetShoppingAisles", "reason": "Groceries exposes current aisle assignment and reorder controls."},
-    {"service": "PlanningService", "method": "SetShoppingPickup", "reason": "Shopping CLI parity is scheduled with the shopping preview surface."},
+    {"service": "PlanningService", "method": "SetShoppingPickup", "reason": "Groceries stages an exact cart quantity for purchase review."},
     {"service": "PlanningService", "method": "SetShoppingHaveThis", "reason": "The Groceries review owns plan-scoped on-hand assertions."},
     {"service": "PortabilityService", "method": "GetRestoreCheckpoint", "reason": "The transfer center uses this read to review the recovery checkpoint."},
     {"service": "PortabilityService", "method": "RecoverRestoreCheckpoint", "reason": "The transfer center owns explicit recovery confirmation and result review."},
@@ -64,6 +65,10 @@
     {"service": "WorkspaceService", "method": "GetWorkspace", "reason": "Workspace bootstrap is currently owned by the web flow; CLI parity is added with the workspace collection vertical slice."},
     {"service": "RecipeService", "method": "GetRecipe", "reason": "Recipe CLI get/update parity is scheduled after the name-first collection slice."},
     {"service": "RecipeService", "method": "UpdateRecipe", "reason": "Recipe CLI commands are introduced with the durable meal collection UI slice."},
+    {"service": "RecipeService", "method": "SetRecipeFavorite", "reason": "Meals and recipe reading expose favorites as personal collection metadata through their selection and filter controls."},
+    {"service": "RecipeService", "method": "ForkRecipeDraft", "reason": "Explore creates an editable draft from the selected pinned recipe and opens that draft in Your meals."},
+    {"service": "RecipeService", "method": "GetStarterRecipe", "reason": "Explore lets users inspect the source, ingredients and method before deciding to save a starter recipe."},
+    {"service": "RecipeService", "method": "SaveStarterRecipe", "reason": "Explore confirms a private copy of the reviewed starter revision before enabling planning actions."},
     {"service": "PortabilityService", "method": "ExportRecipes", "reason": "Native export is currently exposed through the web/API surface; CLI export parity is scheduled with the portability phase."},
     {"service": "PortabilityService", "method": "ExportWorkspace", "reason": "Workspace export is currently exposed through the web/API surface; CLI export parity is scheduled with the portability phase."},
     {"service": "PortabilityService", "method": "PreviewWorkspaceImport", "reason": "Workspace import preview is currently exposed through the web/API surface; CLI parity is scheduled with the portability phase."},
@@ -91,10 +96,12 @@
     {"service": "PlanningService", "method": "PreviewSwap", "reason": "Planning CLI parity is scheduled with the weekly planning surface."},
     {"service": "PlanningService", "method": "GetPreparedCoverage", "reason": "Planning CLI parity is scheduled with the weekly planning surface."},
     {"service": "PlanningService", "method": "PreviewPreparedRepair", "reason": "Planning CLI parity is scheduled with the weekly planning surface."},
+    {"service": "PlanningService", "method": "PreviewMealPortions", "reason": "The recipe viewer reviews the portion proposal with its shopping, nutrition and prep projections before calling ApplyPlan."},
     {"service": "PlanningService", "method": "PreviewPlanUndo", "reason": "Week and Today display the undo review. Planning CLI parity is tracked with the weekly planning surface."},
     {"service": "PlanningService", "method": "UndoPlanSwap", "reason": "Week and Today confirm the reviewed undo. Planning CLI parity is tracked with the weekly planning surface."},
     {"service": "PlanningService", "method": "GetPlan", "reason": "The persisted date-range read model is part of E1's Today/Week UI journey; CLI parity remains outside this epoch."},
     {"service": "PlanningService", "method": "GetShoppingPreview", "reason": "Shopping CLI parity is scheduled with the shopping preview surface."},
+    {"service": "PlanningService", "method": "ListShoppingAcquisitions", "reason": "Kitchen presents stock evidence and exact receipt links beside the saved preparation demand."},
     {"service": "PlanningService", "method": "ExportGroceriesPDF", "reason": "Groceries offers the active checklist and paper selection as a browser download."},
     {"service": "PlanningService", "method": "SetShoppingChecked", "reason": "Shopping CLI parity is scheduled with the shopping preview surface."},
     {"service": "PlanningService", "method": "RecordFeedback", "reason": "Feedback CLI parity is scheduled with the feedback surface."},
@@ -147,6 +154,7 @@
     ,{"service": "RecipeService", "method": "GetRecipeRevision", "reason": "Revision-addressed meal review is currently exposed through the app route and API; CLI revision review is not part of the current cooking workflow."}
     ,{"service": "CookingService", "method": "StartSession", "reason": "Persistent cooking is operated through the cooking route; cooking CLI parity is outside this UI-centered E2 slice."}
     ,{"service": "CookingService", "method": "GetSession", "reason": "Persistent cooking is operated through the cooking route; cooking CLI parity is outside this UI-centered E2 slice."}
+    ,{"service": "CookingService", "method": "SyncTimers", "reason": "The interactive cooking view invokes server deadline reconciliation while it owns the foreground timer controls and browser announcements."}
     ,{"service": "CookingService", "method": "ListSessions", "reason": "Persistent cooking is operated through the cooking route; cooking CLI parity is outside this UI-centered E2 slice."}
     ,{"service": "CookingService", "method": "SaveSession", "reason": "Persistent cooking is operated through the cooking route; cooking CLI parity is outside this UI-centered E2 slice."}
     ,{"service": "ArtworkService", "method": "GetArtworkSettings", "reason": "Settings exposes generation policy and job history."}

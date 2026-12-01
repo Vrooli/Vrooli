@@ -1,17 +1,28 @@
 import { createClient } from "@connectrpc/connect";
-import { PlanningService, type GetPlanResponse, type ShoppingPurchaseReview as WirePurchaseReview } from "@vrooli/proto-types/nutrition-planner/v1/planning/planning_pb";
+import { PlanningService, type GetPlanResponse, type GetShoppingPreviewResponse, type ShoppingPurchaseReview as WirePurchaseReview } from "@vrooli/proto-types/nutrition-planner/v1/planning/planning_pb";
 import { freshTransport, transport, type ReadOptions } from "./client";
+import type { CuratedRecipeSource } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
 import type { CoverageSlice } from "./nutrition";
 
 const client = createClient(PlanningService, transport);
 const freshClient = createClient(PlanningService, freshTransport);
 export type ExploreFitReason = { code: string; rule: string; reference: string; message: string; methodId: string };
-export type ExploreMethodAssessment = { methodId: string; methodName: string; status: string; reasons: ExploreFitReason[] };
-export type ExploreRecipe = { recipeId: string; name: string; recipeRevision: bigint; fitReasons: ExploreFitReason[]; methodAssessments: ExploreMethodAssessment[]; summary: string };
-export async function exploreRecipes(workspaceId: string, recommendationDate?: string, recommendationSlotName?: string): Promise<{ planRevision: bigint; profileRevision: bigint; profileConfigured: boolean; householdServings?: number; candidates: ExploreRecipe[]; blockingReasons: ExploreFitReason[]; savedRecipeCount: number }> {
+export type ExploreMethodAssessment = { methodId: string; methodName: string; status: string; reasons: ExploreFitReason[]; requiredAppliances?: string[]; activeMinutes?: number; elapsedMinutes?: number };
+export type ExploreRecipe = { recipeId: string; name: string; recipeRevision: bigint; fitReasons: ExploreFitReason[]; methodAssessments: ExploreMethodAssessment[]; summary: string; favorite?: boolean; ingredientNames?: string[]; ingredientIds?: string[]; curatedSource?: CuratedRecipeSource };
+
+export async function exploreRecipes(workspaceId: string, recommendationDate?: string, recommendationSlotName?: string): Promise<{ planRevision: bigint; profileRevision: bigint; profileConfigured: boolean; householdServings?: number; candidates: ExploreRecipe[]; starterCandidates: ExploreRecipe[]; blockingReasons: ExploreFitReason[]; savedRecipeCount: number }> {
   const response = await client.exploreRecipes({ workspaceId, ...(recommendationDate && { recommendationDate }), ...(recommendationSlotName && { recommendationSlotName }) });
-  const mapReason = (reason: ExploreFitReason) => ({ code: reason.code, rule: reason.rule, reference: reason.reference, message: reason.message, methodId: reason.methodId });
-  return { planRevision: response.planRevision, profileRevision: response.profileRevision, profileConfigured: response.profileConfigured, candidates: response.candidates.map((item) => ({ recipeId: item.recipeId, name: item.name, recipeRevision: item.recipeRevision, fitReasons: item.fitReasons.map(mapReason), methodAssessments: item.methodAssessments.map((method) => ({ methodId: method.methodId, methodName: method.methodName, status: method.status, reasons: method.reasons.map(mapReason) })), summary: item.summary })), blockingReasons: response.blockingReasons.map(mapReason), savedRecipeCount: response.savedRecipeCount, householdServings: response.householdServings };
+  const project = (item: typeof response.candidates[number]): ExploreRecipe => ({
+    recipeId: item.recipeId, name: item.name, recipeRevision: item.recipeRevision, fitReasons: item.fitReasons,
+    methodAssessments: item.methodAssessments, summary: item.summary, favorite: item.favorite,
+    ingredientNames: item.ingredientNames, ingredientIds: item.ingredientIds, curatedSource: item.curatedSource,
+  });
+  return {
+    planRevision: response.planRevision, profileRevision: response.profileRevision,
+    profileConfigured: response.profileConfigured, householdServings: response.householdServings,
+    savedRecipeCount: response.savedRecipeCount, blockingReasons: response.blockingReasons,
+    candidates: response.candidates.map(project), starterCandidates: response.starterCandidates.map(project),
+  };
 }
 export type PlanOccurrence = { date: string; slotName?: string; mode?: string; quantity?: string; householdQuantity?: string; recipeId: string; recipeRevision?: number; recipeName: string; leftoverSourceDate?: string; leftoverSourceSlot?: string; reason: string; locked: boolean; userSelected?: boolean };
 export type PlanNutritionTargetFit = { nutrientId: string; unit: string; known: string; complete: boolean; unresolved: string[]; lower: string; upper: string; status: string; reason: string; provenance: string; enforcement: string };
@@ -163,6 +174,29 @@ export async function applyPlan(input: { workspaceId: string; expectedRevision: 
 }
 
 export type SwapMealChange = { date: string; slotName: string; beforeId?: string; beforeName: string; afterName: string; beforeUnresolved?: boolean; afterUnresolved?: boolean };
+export type MealPortionsReview = {
+  revision: bigint;
+  draft: PlanDraft;
+  before: PlanOccurrence;
+  after: PlanOccurrence;
+  shoppingChanges: SwapShoppingChange[];
+  nutritionChanges?: DayNutritionImpact[];
+  prepChanges?: DayPrepImpact[];
+};
+
+export async function previewMealPortions(input: {
+  workspaceId: string; expectedRevision: bigint; meal: PrepSlot; recipeId: string;
+  recipeRevision: bigint; methodId: string; portions: string;
+}): Promise<MealPortionsReview> {
+  const response = await freshClient.previewMealPortions(input);
+  try {
+    const preview = JSON.parse(response.previewJson) as Omit<MealPortionsReview, "revision" | "draft"> & { draft: WireDraft };
+    return { ...preview, revision: response.revision, draft: decodeDraft(preview.draft, response.revision) };
+  } catch {
+    throw new Error("The API returned an unreadable portion review.");
+  }
+}
+
 export type RelatedOccurrence = { date: string; slotName: string; recipeRevision: number; recipeName: string; locked: boolean };
 export type DayNutritionImpact = { date: string; before: CoverageSlice; after: CoverageSlice; expectedBefore?: CoverageSlice; expectedAfter?: CoverageSlice };
 export type PreparedBatchImpact = { batchId: string; recipeId: string; recipeName: string; recipeRevision: number; available: string; unit: string };
@@ -195,13 +229,30 @@ export async function undoPlanSwap(input: { workspaceId: string; undoId: string;
 }
 
 export type ShoppingPickup = { id: string; amount: string; unit: string; stockCompatible: boolean };
+export type ShoppingAddedQuantity = { lineKey: string; label: string; amount: string; unit: string };
+export type ShoppingMealAllocation = PrepSlot & { quantity: string };
+export type ShoppingPreparation = { recipeId: string; recipeRevision: bigint; recipeName: string; prepQuantity: string; source: ShoppingMealAllocation; leftovers: ShoppingMealAllocation[] };
 export type ShoppingLine = { key: string; label: string; need: string; stock: string; missing: string; packageCount: string; price: string; portionCost?: string; checkoutTotal?: string; actualSpend?: string; sourceRecipeIds: string[]; checked: boolean; haveThis: boolean; actualQuantity: string; actualUnit: string; actualPrice: string; purchaseOmitted: boolean; manual?: boolean; aisle?: string; manualFulfilled?: string; manualRemoved?: boolean; pickup?: ShoppingPickup; pickupAmount?: string; pickupUnit?: string; remainingToPickUp?: string };
 
 export type ShoppingPurchaseActual = { lineKey: string; itemId: string; amount: string; unit: string; price: string; omitted: boolean; label?: string; pickupId?: string; purchaseOnly?: boolean };
 export type ShoppingPurchaseReview = { reviewId: string; createdAt: string; lines: ShoppingPurchaseActual[]; recoveryAvailable: boolean; recoveredAt?: string; replacementReviewId?: string };
-export type ShoppingPurchaseRecovery = { workspaceId: string; reviewId: string; replacementReviewId?: string; lines?: ShoppingPurchaseActual[] };
+export type ShoppingPurchaseRecovery = { workspaceId: string; reviewId: string; replacementReviewId?: string; lines?: ShoppingPurchaseActual[]; expectedPreviewRevision?: string };
+export type ShoppingPurchaseCorrection = { workspaceId: string; reviewId: string; lines: ShoppingPurchaseActual[] };
+export type ShoppingPurchaseCorrectionPreview = {
+  revision: string;
+  stockImpacts: { itemId: string; label: string; unit: string; stockBefore: string; stockAfter: string; recordedUse: string; shortfall: string }[];
+};
 
-type ShoppingPreview = { revision: bigint; lines: ShoppingLine[]; latestPurchaseReview?: ShoppingPurchaseReview; purchaseLookup?: { receipt?: ShoppingPurchaseReview }; aisleOrder: string[]; manualHistory: ShoppingLine[] };
+type ShoppingPreview = { revision: bigint; lines: ShoppingLine[]; latestPurchaseReview?: ShoppingPurchaseReview; purchaseLookup?: { receipt?: ShoppingPurchaseReview }; aisleOrder: string[]; manualHistory: ShoppingLine[]; addedQuantities?: ShoppingAddedQuantity[]; preparations?: ShoppingPreparation[] };
+
+// Previously generated or retained response objects may lack the newer arrays.
+function decodeShoppingProjection({ addedQuantities, preparations }: Partial<Pick<GetShoppingPreviewResponse, "addedQuantities" | "preparations">>) {
+  return {
+    addedQuantities: (addedQuantities ?? []).map(({ lineKey, label, amount, unit }) => ({ lineKey, label, amount, unit })),
+    preparations: (preparations ?? []).flatMap(({ recipeId, recipeRevision, recipeName, prepQuantity, source, leftovers }) =>
+      source ? [{ recipeId, recipeRevision, recipeName, prepQuantity, source, leftovers }] : []),
+  };
+}
 
 export type GroceryPaperSize = "A4" | "LETTER";
 
@@ -224,6 +275,7 @@ export async function getShoppingPreview(input: { workspaceId: string; expectedR
     lines: receipt.lines.map(({ lineKey, itemId, amount, unit, price, omitted, label, pickupId, purchaseOnly }) => ({ lineKey, itemId, amount, unit, price, omitted, label, pickupId, purchaseOnly })),
   });
   return { revision: response.revision, lines: response.lines.map(mapLine), aisleOrder: response.aisleOrder, manualHistory: response.manualHistory.map(mapLine),
+    ...decodeShoppingProjection(response),
     latestPurchaseReview: response.latestPurchaseReview && mapReceipt(response.latestPurchaseReview),
     purchaseLookup: response.purchaseLookup && { receipt: response.purchaseLookup.receipt && mapReceipt(response.purchaseLookup.receipt) },
   };
@@ -243,12 +295,12 @@ export async function setShoppingAisles(workspaceId: string, update: { aisleOrde
   await client.setShoppingAisles({ workspaceId, ...update });
 }
 
-export async function setShoppingChecked(input: { workspaceId: string; lineKey: string; checked: boolean }): Promise<boolean> {
+export async function setShoppingChecked(input: { workspaceId: string; lineKey: string; checked: boolean; expectedPlanRevision?: bigint }): Promise<boolean> {
   const response = await client.setShoppingChecked(input);
   return response.checked;
 }
 
-export type ShoppingPickupInput = { workspaceId: string; lineKey: string; pickupId: string; expectedPickupId: string; amount: string; unit: string };
+export type ShoppingPickupInput = { workspaceId: string; lineKey: string; pickupId: string; expectedPickupId: string; amount: string; unit: string; expectedPlanRevision?: bigint };
 
 export async function setShoppingPickup(input: ShoppingPickupInput): Promise<ShoppingPickup | undefined> {
   return (await client.setShoppingPickup(input)).pickup;
@@ -265,6 +317,10 @@ export async function confirmShoppingPurchases(input: { workspaceId: string; rev
 
 export async function recoverShoppingPurchase(input: ShoppingPurchaseRecovery): Promise<void> {
   await client.recoverShoppingPurchase({ ...input, replacementReviewId: input.replacementReviewId ?? "", lines: input.lines ?? [] });
+}
+
+export async function previewShoppingPurchaseCorrection(input: ShoppingPurchaseCorrection): Promise<ShoppingPurchaseCorrectionPreview> {
+  return client.previewShoppingPurchaseCorrection(input);
 }
 
 export async function recordFeedback(input: { workspaceId: string; expectedRevision: bigint; date: string; recipeId: string; portion?: string; minutes?: number }): Promise<void> {

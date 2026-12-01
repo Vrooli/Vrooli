@@ -121,7 +121,7 @@ func (r *sqliteRepository) getOrDefault(ctx context.Context, id string) (Profile
 	cur, err := r.Get(ctx, id)
 	var missing ErrNotFound
 	if errors.As(err, &missing) {
-		return Profile{WorkspaceID: id, Preset: "everything", PresetVersion: CurrentPresetVersion, HouseholdServings: 1, CostWeight: .34, EffortWeight: .33, VarietyWeight: .33}, nil
+		return Profile{WorkspaceID: id, Preset: DefaultPreset, PresetVersion: CurrentPresetVersion, HouseholdServings: 1, CostWeight: .34, EffortWeight: .33, VarietyWeight: .33}, nil
 	}
 	return cur, err
 }
@@ -173,15 +173,16 @@ func Propose(cur Profile, in ApplyInput) (Profile, error) {
 		}
 		cur.DraftJSON = string(raw)
 	}
-	if in.ExpectedRevision == nil || cur.Revision == 0 || cur.Preset != in.Preset {
+	preset := CanonicalPreset(in.Preset)
+	if in.ExpectedRevision == nil || cur.Revision == 0 || cur.Preset != preset {
 		cur.PresetVersion = CurrentPresetVersion
-		cur.ActiveRules = ExpandPreset(in.Preset)
+		cur.ActiveRules = ExpandPreset(preset)
 	}
 	if in.HouseholdServings != nil {
 		cur.HouseholdServings = *in.HouseholdServings
 	}
 	cur.WorkspaceID = in.WorkspaceID
-	cur.Preset = in.Preset
+	cur.Preset = preset
 	cur.ExcludedGroups = in.ExcludedGroups
 	cur.Allergies = in.Allergies
 	cur.Appliances = in.Appliances
@@ -190,13 +191,20 @@ func Propose(cur Profile, in ApplyInput) (Profile, error) {
 	if in.KitchenDevices != nil {
 		cur.KitchenDevices = in.KitchenDevices
 	}
-	cur.CostWeight = in.CostWeight
-	cur.EffortWeight = in.EffortWeight
-	cur.VarietyWeight = in.VarietyWeight
-	if cur.CostWeight == 0 && cur.EffortWeight == 0 && cur.VarietyWeight == 0 {
+	emptyWeights := in.CostWeight == 0 && in.EffortWeight == 0 && in.VarietyWeight == 0
+	if in.UseNeutralRanking && !emptyWeights {
+		return Profile{}, errors.New("neutral ranking requires all three weights to be zero")
+	}
+	// Preserve an already neutral profile when older clients omit weights.
+	wasNeutral := cur.Revision > 0 && cur.CostWeight == 0 && cur.EffortWeight == 0 && cur.VarietyWeight == 0
+	if emptyWeights && !in.UseNeutralRanking && !wasNeutral {
 		cur.CostWeight = .34
 		cur.EffortWeight = .33
 		cur.VarietyWeight = .33
+	} else {
+		cur.CostWeight = in.CostWeight
+		cur.EffortWeight = in.EffortWeight
+		cur.VarietyWeight = in.VarietyWeight
 	}
 	return cur, nil
 }

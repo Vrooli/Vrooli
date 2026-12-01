@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -51,9 +52,27 @@ func TestScheduledWeekUsesNormalGeneratorAndLeavesAcceptedPlanUntouched(t *testi
 	_, err = profiles.Apply(ctx, profile.ApplyInput{WorkspaceID: w.ID, Preset: "everything", ExpectedRevision: &newProfileRevision, HouseholdServings: &householdServings})
 	require.NoError(t, err)
 	h := NewConnectHandler(workspaces, recipes, profiles, plans, nil, nil, nil)
+	h.shoppingEvidence.Now = clock.Now
 	store := jobs.NewWeeklyStore(db)
 	require.NoError(t, store.SaveSchedule(ctx, jobs.WeeklySchedule{WorkspaceID: w.ID, Weekday: time.Sunday, LocalTime: "09:00", Timezone: "America/New_York", Enabled: true}, now))
-	require.NoError(t, store.RunDue(ctx, now, h.RecurringGenerator(routine.NewSQLiteRepository(db, clock))))
+	temporaryFailure := errors.New("planner temporarily unavailable")
+	generate := h.RecurringGenerator(routine.NewSQLiteRepository(db, clock))
+	require.ErrorIs(t, store.RunDue(ctx, now, func(ctx context.Context, workspace string, dates []string) (string, int64, error) {
+		// A second worker arriving during the first attempt cannot generate twice.
+		require.NoError(t, jobs.NewWeeklyStore(db).RunDue(ctx, now, func(context.Context, string, []string) (string, int64, error) {
+			t.Fatal("concurrent attempt should not run")
+			return "", 0, nil
+		}))
+		return "", 0, temporaryFailure
+	}), temporaryFailure)
+	missing, err := store.LatestDraft(ctx, w.ID)
+	require.NoError(t, err)
+	require.Nil(t, missing)
+	require.NoError(t, store.RunDue(ctx, now.Add(time.Minute-time.Second), generate))
+	missing, err = store.LatestDraft(ctx, w.ID)
+	require.NoError(t, err)
+	require.Nil(t, missing)
+	require.NoError(t, store.RunDue(ctx, now.Add(time.Minute), generate))
 	draft, err := store.LatestDraft(ctx, w.ID)
 	require.NoError(t, err)
 	require.NotNil(t, draft)
@@ -75,4 +94,9 @@ func TestScheduledWeekUsesNormalGeneratorAndLeavesAcceptedPlanUntouched(t *testi
 	require.NoError(t, err)
 	require.Equal(t, originalRevision, currentRevision)
 	require.Equal(t, original, current)
+	require.NoError(t, store.Dismiss(ctx, w.ID, draft.Period))
+	require.NoError(t, store.RunDue(ctx, now.Add(2*time.Minute), generate))
+	missing, err = store.LatestDraft(ctx, w.ID)
+	require.NoError(t, err)
+	require.Nil(t, missing)
 }

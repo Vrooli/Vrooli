@@ -207,7 +207,21 @@
           "type": "test",
           "phase": "integration",
           "status": "planned",
-          "notes": "Planned: checking rows offline and reconnecting after a server change reconciles pending state with a visible conflict and no lost edit, and the same checkbox set true on two devices applies once (AT-035, R22)."
+          "notes": "The disposable service-worker browser replay preserved 700 g through offline reload and a live change to 900 g. Reconnect required explicit review, staged the saved amount and left 200 g. Manual addition replayed a dropped response with one saved row. The managed browser gate remains open (AT-035, R22)."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/handlers/planning/pickup_test.go::TestOfflineShoppingReplayFencesPlanAndOnlyStagesOnePickup",
+          "notes": "Mounted Connect and SQLite reject stale revisions, accept duplicate desired-state requests as one checklist row, and recover a staging receipt without changing stock. The GroceriesPage measured replay regression also preserves the old amount and asks before applying on the changed list."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "ui/src/features/groceries/useManualShoppingOutbox.test.tsx",
+          "notes": "Manual additions persist across offline reload, partition by workspace, replay an immutable line ID, and retain an explicitly rejected item for editing."
         },
         {
           "type": "test",

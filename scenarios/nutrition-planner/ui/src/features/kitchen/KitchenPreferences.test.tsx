@@ -165,7 +165,7 @@ it("checks the saved recipe revision, distinguishes unknown evidence, and saves 
   expect(results.getAllByRole("link")).toHaveLength(3);
   expect(results.getByText(copy.ruleUnknown)).toBeVisible();
   expect(results.getAllByText(copy.ruleConflict)).toHaveLength(2);
-  expect(results.getAllByRole("link")[0]).toHaveAttribute("href", "/week?start=2026-11-30&date=2026-12-02&range=day");
+  expect(results.getAllByRole("link")[0]).toHaveAttribute("href", "/week?start=2026-11-30&date=2026-12-02&range=day#week-meal-2026-12-02-lunch");
   expect(getRecipeRevision.mock.calls).toEqual([["w1", "tofu", 1n]]);
   expect(evaluateFoodRules).toHaveBeenCalledTimes(2);
   expect(evaluateFoodRules).toHaveBeenCalledWith("w1", { allergies: ["peanut", "soy"], activeRules: ["milk"], excludedGroups: ["meat"] }, original, 7n);
@@ -196,17 +196,24 @@ it("halts a stale edit until the new profile is loaded", async () => {
   expect(applyProfile).toHaveBeenLastCalledWith(expect.objectContaining({ expectedRevision: 8n, allergies: ["peanut", "sesame"] }));
 });
 
-it("keeps an empty priority vector out of the profile", async () => {
+it("requires an explicit neutral save or lets the user restore the balanced edit", async () => {
   const user = userEvent.setup();
   renderWithProviders(<PreferencesFixture />);
   for (const label of [copy.lowCost, copy.savingTime, copy.variety]) {
     fireEvent.change(screen.getByRole("slider", { name: label }), { target: { value: "0" } });
   }
-  expect(screen.getByRole("status")).toHaveTextContent(copy.zeroWeights);
-  expect(screen.getByRole("button", { name: copy.savePriorities })).toBeDisabled();
+  expect(screen.getByRole("status")).toHaveTextContent(i18n.t(copy.neutralRanking));
+  expect(screen.getByRole("button", { name: copy.useNeutralRanking })).toBeEnabled();
   await user.click(screen.getByRole("button", { name: copy.restoreBalanced }));
   expect(screen.getByRole("slider", { name: copy.lowCost })).toHaveValue("34");
   expect(applyProfile).not.toHaveBeenCalled();
+  for (const label of [copy.lowCost, copy.savingTime, copy.variety]) {
+    fireEvent.change(screen.getByRole("slider", { name: label }), { target: { value: "0" } });
+  }
+  await user.click(screen.getByRole("button", { name: copy.useNeutralRanking }));
+  expect(applyProfile).toHaveBeenCalledOnce();
+  expect(applyProfile).toHaveBeenCalledWith(expect.objectContaining({ costWeight: 0, effortWeight: 0, varietyWeight: 0, useNeutralRanking: true }));
+  expect(screen.getByRole("button", { name: copy.useNeutralRanking })).toBeDisabled();
 });
 
 it("keeps a proposed group rule pending if the plan check fails or is canceled", async () => {
@@ -218,7 +225,7 @@ it("keeps a proposed group rule pending if the plan check fails or is canceled",
   expect(await screen.findByRole("alert")).toHaveTextContent(copy.reviewError);
   expect(screen.queryByRole("button", { name: copy.saveRule })).not.toBeInTheDocument();
 
-  await user.click(screen.getByRole("button", { name: copy.reviewMeals }));
+  await user.click(screen.getByRole("button", { name: copy.retryReview }));
   expect(await screen.findByText(copy.noPlannedMeals)).toBeVisible();
   await user.click(screen.getByRole("button", { name: copy.keepCurrentRules }));
   expect(screen.getByRole("combobox", { name: copy.addRule })).toHaveValue("");

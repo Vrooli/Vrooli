@@ -98,6 +98,9 @@ type profileRecord struct {
 	ExcludedGroups      []string                     `json:"excludedGroups"`
 	Allergies           []string                     `json:"allergies"`
 	Appliances          []string                     `json:"appliances"`
+	Cookware            []string                     `json:"cookware,omitempty"`
+	Tools               []string                     `json:"tools,omitempty"`
+	KitchenDevices      []profile.KitchenDevice      `json:"kitchenDevices,omitempty"`
 	CostWeight          float64                      `json:"costWeight"`
 	EffortWeight        float64                      `json:"effortWeight"`
 	VarietyWeight       float64                      `json:"varietyWeight"`
@@ -129,11 +132,23 @@ func portableSupplementSchedule(value supplement.Schedule) supplementScheduleRev
 }
 
 func portableProfile(value profile.Profile) profileRecord {
-	return profileRecord{WorkspaceID: value.WorkspaceID, Revision: value.Revision, Preset: value.Preset, PresetVersion: value.PresetVersion, ActiveRules: value.ActiveRules, ExcludedGroups: value.ExcludedGroups, Allergies: value.Allergies, Appliances: value.Appliances, CostWeight: value.CostWeight, EffortWeight: value.EffortWeight, VarietyWeight: value.VarietyWeight, DraftJSON: value.DraftJSON, TemporaryPriorities: value.TemporaryPriorities, HouseholdServings: value.HouseholdServings}
+	return profileRecord{
+		WorkspaceID: value.WorkspaceID, Revision: value.Revision, Preset: profile.CanonicalPreset(value.Preset), PresetVersion: value.PresetVersion,
+		ActiveRules: value.ActiveRules, ExcludedGroups: value.ExcludedGroups, Allergies: value.Allergies, Appliances: value.Appliances,
+		Cookware: value.Cookware, Tools: value.Tools, KitchenDevices: value.KitchenDevices, DraftJSON: value.DraftJSON,
+		CostWeight: value.CostWeight, EffortWeight: value.EffortWeight, VarietyWeight: value.VarietyWeight,
+		TemporaryPriorities: value.TemporaryPriorities, HouseholdServings: value.HouseholdServings,
+	}
 }
 
 func (value profileRecord) domain() profile.Profile {
-	return profile.Profile{WorkspaceID: value.WorkspaceID, Revision: value.Revision, Preset: value.Preset, PresetVersion: value.PresetVersion, ActiveRules: value.ActiveRules, ExcludedGroups: value.ExcludedGroups, Allergies: value.Allergies, Appliances: value.Appliances, CostWeight: value.CostWeight, EffortWeight: value.EffortWeight, VarietyWeight: value.VarietyWeight, DraftJSON: value.DraftJSON, TemporaryPriorities: value.TemporaryPriorities, HouseholdServings: value.HouseholdServings}
+	return profile.Profile{
+		WorkspaceID: value.WorkspaceID, Revision: value.Revision, Preset: profile.CanonicalPreset(value.Preset), PresetVersion: value.PresetVersion,
+		ActiveRules: value.ActiveRules, ExcludedGroups: value.ExcludedGroups, Allergies: value.Allergies, Appliances: value.Appliances,
+		Cookware: value.Cookware, Tools: value.Tools, KitchenDevices: value.KitchenDevices, DraftJSON: value.DraftJSON,
+		CostWeight: value.CostWeight, EffortWeight: value.EffortWeight, VarietyWeight: value.VarietyWeight,
+		TemporaryPriorities: value.TemporaryPriorities, HouseholdServings: value.HouseholdServings,
+	}
 }
 
 // Workspace emits a truthful R0 workspace backup. It includes only domains
@@ -149,7 +164,7 @@ func Workspace(snapshot WorkspaceSnapshot) ([]byte, error) {
 	}
 	workspaceData, _ := json.Marshal(map[string]any{"name": snapshot.Name, "revision": snapshot.Revision})
 	out.Records = append(out.Records, Record{Kind: "workspace", ID: snapshot.ID, Revision: snapshot.Revision, Data: workspaceData})
-	content, err := RecipesWithHistory(snapshot.Recipes, snapshot.RecipeHistory)
+	content, err := recipesWithHistory(snapshot.Recipes, snapshot.RecipeHistory, true)
 	if err != nil {
 		return nil, err
 	}
@@ -327,11 +342,9 @@ func ImportWorkspace(data []byte) (Export, error) {
 			if record.ID != workspaceID || item.WorkspaceID != workspaceID || item.Revision < 0 || item.Revision != record.Revision || item.PresetVersion != profile.CurrentPresetVersion {
 				return Export{}, errors.New("profile identity or revision is invalid")
 			}
-			if item.HouseholdServings < 0 || !validProfilePreset(item.Preset) || !validProfileWeight(item.CostWeight) || !validProfileWeight(item.EffortWeight) || !validProfileWeight(item.VarietyWeight) {
+			// Older Nooch exports could contain an omitted preset when profile setup was partial.
+			if item.HouseholdServings < 0 || (data.Preset != "" && data.Preset != item.Preset) || !validProfileWeight(item.CostWeight) || !validProfileWeight(item.EffortWeight) || !validProfileWeight(item.VarietyWeight) {
 				return Export{}, errors.New("profile preferences are invalid")
-			}
-			if item.CostWeight+item.EffortWeight+item.VarietyWeight == 0 {
-				return Export{}, errors.New("at least one profile weight must be positive")
 			}
 			if err := item.TemporaryPriorities.Validate(); err != nil {
 				return Export{}, err
@@ -339,11 +352,16 @@ func ImportWorkspace(data []byte) (Export, error) {
 			if len(item.DraftJSON) > 256*1024 || (item.DraftJSON != "" && !json.Valid([]byte(item.DraftJSON))) {
 				return Export{}, errors.New("profile draft is invalid JSON or exceeds its size limit")
 			}
-			for _, values := range [][]string{item.ActiveRules, item.ExcludedGroups, item.Allergies, item.Appliances} {
+			for _, values := range [][]string{item.ActiveRules, item.ExcludedGroups, item.Allergies, item.Appliances, item.Cookware, item.Tools} {
 				for _, value := range values {
 					if value == "" || len(value) > 256 {
 						return Export{}, errors.New("profile contains an invalid preference value")
 					}
+				}
+			}
+			for _, device := range item.KitchenDevices {
+				if err := device.Validate(); err != nil {
+					return Export{}, err
 				}
 			}
 		}
@@ -471,15 +489,15 @@ func ImportWorkspace(data []byte) (Export, error) {
 		}
 		if record.Kind == "recipe" {
 			var identity struct {
-				CurrentRevision int64 `json:"currentRevision"`
+				CurrentRevision *int64 `json:"currentRevision"`
 			}
-			if err := json.Unmarshal(record.Data, &identity); err != nil || identity.CurrentRevision < 1 {
+			if err := json.Unmarshal(record.Data, &identity); err != nil || identity.CurrentRevision == nil || *identity.CurrentRevision < 0 {
 				return Export{}, fmt.Errorf("invalid current recipe identity %q", record.ID)
 			}
-			if current[record.ID] != 0 {
+			if _, exists := current[record.ID]; exists {
 				return Export{}, fmt.Errorf("duplicate current recipe identity %q", record.ID)
 			}
-			current[record.ID] = identity.CurrentRevision
+			current[record.ID] = *identity.CurrentRevision
 		}
 	}
 	if shoppingCount > 1 {
@@ -509,10 +527,13 @@ func ImportWorkspace(data []byte) (Export, error) {
 			if !seenRevisions[fmt.Sprintf("%s:%d", id, revision)] {
 				return Export{}, fmt.Errorf("recipe %q current revision %d is missing", id, revision)
 			}
+			if revision > 0 && seenRevisions[fmt.Sprintf("%s:0", id)] {
+				return Export{}, fmt.Errorf("recipe %q contains a draft alongside canonical revisions", id)
+			}
 		}
 	}
 	for id, item := range intakeEvents {
-		if item.RecipeID == "" || current[item.RecipeID] == 0 {
+		if _, exists := current[item.RecipeID]; item.RecipeID == "" || !exists {
 			continue
 		} // Historical references stay opaque when their recipe is not in this export.
 		if !seenRevisions[fmt.Sprintf("%s:%d", item.RecipeID, item.RecipeRevision)] {
@@ -520,7 +541,7 @@ func ImportWorkspace(data []byte) (Export, error) {
 		}
 	}
 	for id, item := range mealIntakes {
-		if current[item.RecipeID] != 0 && !seenRevisions[fmt.Sprintf("%s:%d", item.RecipeID, item.RecipeRevision)] {
+		if _, exists := current[item.RecipeID]; exists && !seenRevisions[fmt.Sprintf("%s:%d", item.RecipeID, item.RecipeRevision)] {
 			return Export{}, fmt.Errorf("meal intake %q references a missing imported recipe revision", id)
 		}
 	}
@@ -582,15 +603,6 @@ func validIntakeUnit(value string) bool {
 	}
 	_, ok := units.Lookup(value)
 	return ok
-}
-
-func validProfilePreset(value string) bool {
-	switch value {
-	case "everything", "vegan", "vegetarian", "pescatarian", "plant-forward", "my-own-way":
-		return true
-	default:
-		return false
-	}
 }
 
 func validProfileWeight(value float64) bool {
@@ -657,6 +669,22 @@ func validateShoppingState(state shopping.PersistedState) error {
 	return shopping.ValidatePortablePickups(state)
 }
 
+type recipeCollectionMetadata struct {
+	Favorite bool                  `json:"favorite,omitempty"`
+	Origin   *recipe.Origin        `json:"adaptedFrom,omitempty"`
+	Curated  *recipe.CuratedSource `json:"curatedSource,omitempty"`
+}
+
+func recipeIdentity(currentRevision int64, status string, metadata recipeCollectionMetadata) []byte {
+	identity := struct {
+		CurrentRevision int64  `json:"currentRevision"`
+		Status          string `json:"status"`
+		recipeCollectionMetadata
+	}{CurrentRevision: currentRevision, Status: status, recipeCollectionMetadata: metadata}
+	raw, _ := json.Marshal(identity)
+	return raw
+}
+
 type Recipe struct {
 	ID                 string              `json:"id"`
 	Revision           int64               `json:"revision"`
@@ -674,6 +702,7 @@ type Recipe struct {
 	AllergenEvidence   map[string]string   `json:"allergenEvidence,omitempty"`
 	Methods            []recipe.Method     `json:"methods,omitempty"`
 	MealSlots          []string            `json:"mealSlots"`
+	recipeCollectionMetadata
 }
 
 func Recipes(items []recipe.Recipe) ([]byte, error) {
@@ -682,6 +711,10 @@ func Recipes(items []recipe.Recipe) ([]byte, error) {
 
 // RecipesWithHistory writes the current identity plus every supported immutable revision.
 func RecipesWithHistory(items, history []recipe.Recipe) ([]byte, error) {
+	return recipesWithHistory(items, history, false)
+}
+
+func recipesWithHistory(items, history []recipe.Recipe, workspaceBackup bool) ([]byte, error) {
 	out := Export{Format: "daily.recipes", SchemaVersion: 2, Manifest: Manifest{
 		RecordKinds: []string{"recipe", "recipe_revision"}, AttachmentsIncluded: false,
 		Omissions: []string{"nutrition", "cost"},
@@ -699,9 +732,17 @@ func RecipesWithHistory(items, history []recipe.Recipe) ([]byte, error) {
 	}
 	for _, r := range items {
 		portable := Recipe{ID: r.ID, Revision: r.Revision, Name: r.Name, Notes: r.Notes, SourceURL: r.SourceURL, SourceType: r.SourceType, OriginalText: r.OriginalText, Status: r.Status, CanonicalYield: r.CanonicalYield, ServingUnit: r.ServingUnit, Ingredients: r.Ingredients, Groups: r.Groups, RequiredAppliances: r.RequiredAppliances, AllergenEvidence: r.AllergenEvidence, Methods: r.Methods, MealSlots: r.MealSlots}
+		portable.Curated = r.CuratedSource
 		out.Recipes = append(out.Recipes, portable)
 		out.Scope.RecipeIDs = append(out.Scope.RecipeIDs, r.ID)
-		identity, _ := json.Marshal(map[string]any{"currentRevision": r.Revision, "status": r.Status})
+		metadata := recipeCollectionMetadata{Curated: r.CuratedSource}
+		if workspaceBackup {
+			metadata.Favorite = r.Favorite
+			if r.AdaptedFrom.RecipeID != "" {
+				metadata.Origin = &r.AdaptedFrom
+			}
+		}
+		identity := recipeIdentity(r.Revision, r.Status, metadata)
 		out.Records = append(out.Records, Record{Kind: "recipe", ID: r.ID, Revision: r.Revision, Data: identity})
 		for _, version := range byID[r.ID] {
 			portableVersion := Recipe{ID: version.ID, Revision: version.Revision, Name: version.Name, Notes: version.Notes, SourceURL: version.SourceURL, SourceType: version.SourceType, OriginalText: version.OriginalText, Status: version.Status, CanonicalYield: version.CanonicalYield, ServingUnit: version.ServingUnit, Ingredients: version.Ingredients, Groups: version.Groups, RequiredAppliances: version.RequiredAppliances, AllergenEvidence: version.AllergenEvidence, Methods: version.Methods, MealSlots: version.MealSlots}
@@ -780,7 +821,7 @@ func ImportRecipes(data []byte) (Export, error) {
 }
 
 func validatePortableRecipe(item Recipe) error {
-	if item.ID == "" || item.Revision < 1 || item.Name == "" {
+	if item.ID == "" || item.Revision < 0 || item.Name == "" || (item.Revision == 0 && item.Status != "draft") {
 		return errors.New("recipe export contains an invalid recipe")
 	}
 	if _, err := recipe.NormalizeMealSlots(item.MealSlots); err != nil {
@@ -809,15 +850,15 @@ func portableRecipeHistory(envelope Export) (map[string][]Recipe, map[string]int
 		switch record.Kind {
 		case "recipe":
 			var identity struct {
-				CurrentRevision int64 `json:"currentRevision"`
+				CurrentRevision *int64 `json:"currentRevision"`
 			}
-			if err := json.Unmarshal(record.Data, &identity); err != nil || identity.CurrentRevision < 1 {
+			if err := json.Unmarshal(record.Data, &identity); err != nil || identity.CurrentRevision == nil || *identity.CurrentRevision < 0 {
 				return nil, nil, fmt.Errorf("invalid current recipe identity %q", record.ID)
 			}
-			if current[record.ID] != 0 {
+			if _, exists := current[record.ID]; exists {
 				return nil, nil, fmt.Errorf("duplicate current recipe identity %q", record.ID)
 			}
-			current[record.ID] = identity.CurrentRevision
+			current[record.ID] = *identity.CurrentRevision
 		case "recipe_revision":
 			var item Recipe
 			if err := json.Unmarshal(record.Data, &item); err != nil {
@@ -833,7 +874,7 @@ func portableRecipeHistory(envelope Export) (map[string][]Recipe, map[string]int
 		}
 	}
 	for _, item := range envelope.Recipes {
-		if current[item.ID] == 0 {
+		if _, exists := current[item.ID]; !exists {
 			current[item.ID] = item.Revision
 		}
 		if len(history[item.ID]) == 0 {
@@ -841,8 +882,13 @@ func portableRecipeHistory(envelope Export) (map[string][]Recipe, map[string]int
 		}
 	}
 	for id, revisions := range history {
-		if current[id] == 0 {
+		if _, exists := current[id]; !exists {
 			current[id] = revisions[len(revisions)-1].Revision
+		}
+		for _, item := range revisions {
+			if item.Revision == 0 && (current[id] != 0 || len(revisions) != 1) {
+				return nil, nil, fmt.Errorf("recipe %q contains a draft alongside canonical revisions", id)
+			}
 		}
 	}
 	return history, current, nil

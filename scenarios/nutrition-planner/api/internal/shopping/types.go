@@ -14,9 +14,9 @@ import (
 )
 
 type Line struct {
-	Pickup            *Pickup `json:"pickup,omitempty"`
-	RemainingToPickUp string  `json:"remainingToPickUp,omitempty"`
-	PickupAmount      string  `json:"pickupAmount,omitempty"`
+	Pickup            *Pickup `json:"-"`
+	RemainingToPickUp string  `json:"-"`
+	PickupAmount      string  `json:"-"`
 
 	Manual          bool             `json:"manual,omitempty"`
 	Aisle           string           `json:"aisle,omitempty"`
@@ -101,14 +101,23 @@ type Repository interface {
 	Checked(context.Context, string) (map[string]bool, error)
 	PendingPickups(context.Context, string) ([]Pickup, error)
 	SetPickup(context.Context, string, string, Pickup, Line) (*Pickup, error)
+	SetPickupAtRevision(context.Context, string, string, Pickup, Line, int64) (*Pickup, error)
 	SetChecked(context.Context, string, string, bool) error
+	SetCheckedAtRevision(context.Context, string, string, bool, int64) error
 	HaveThis(context.Context, string) (map[string]bool, error)
 	SetHaveThis(context.Context, string, string, bool) error
 	ConfirmPurchases(context.Context, string, string, []PurchaseLine) error
 	LatestPurchaseReview(context.Context, string) (*RecordedReview, error)
 	PurchaseReview(context.Context, string, string) (*RecordedReview, error)
-	ListPurchaseReviews(context.Context, string, string) ([]RecordedReview, string, error)
-	RecoverPurchase(context.Context, string, string, string, []PurchaseLine) error
+	PurchaseHistory(context.Context, string, string) (PurchaseHistoryPage, error)
+	PreviewPurchaseCorrection(context.Context, string, string, []PurchaseLine) (PurchaseCorrection, error)
+	RecoverPurchase(context.Context, string, string, string, []PurchaseLine, string) error
+}
+
+type PurchaseHistoryPage struct {
+	Reviews            []RecordedReview
+	NextBeforeReviewID string
+	Stock              []inventory.Event
 }
 
 // RecordedReview retains a confirmation's original details after correction or undo.
@@ -179,6 +188,7 @@ func Derive(draft planning.Draft, recipes []recipe.Recipe, checked map[string]bo
 		byID[recipeRevisionKey(item.ID, item.Revision)] = item
 	}
 	lines := make(map[string]*Line)
+	uncertain := make(map[string]bool)
 	for _, occurrence := range draft.Occurrences {
 		// Open, skipped, and social slots without a selected recipe are agenda
 		// state, not ingredient demand. Keep them out of the grocery checklist.
@@ -257,14 +267,19 @@ func Derive(draft planning.Draft, recipes []recipe.Recipe, checked map[string]bo
 						line.Need = line.Amount.String() + " " + line.Unit
 					}
 				} else {
-					lines[key].Amount = decimalx.Unknown
+					uncertain[key] = true
 				}
+			} else {
+				uncertain[key] = true
 			}
 			lines[key].SourceRecipes = appendUnique(lines[key].SourceRecipes, item.ID)
 		}
 	}
 	out := make([]Line, 0, len(lines))
 	for _, line := range lines {
+		if uncertain[line.Key] || line.Amount.IsUnknown() {
+			line.Amount, line.Need = decimalx.Unknown, "unknown"
+		}
 		line.Checked = checked[line.Key]
 		if line.PortionCost == "" {
 			line.PortionCost = "unknown"
@@ -402,9 +417,6 @@ func Enrich(ctx context.Context, workspaceID string, lines []Line, inventoryRepo
 }
 
 func formatMinor(value decimalx.Decimal, currency string, offers []cost.Package) string {
-	if value.IsUnknown() || currency == "" {
-		return "unknown"
-	}
 	exponent := 0
 	for _, offer := range offers {
 		if offer.Price.Currency == currency {
@@ -412,15 +424,22 @@ func formatMinor(value decimalx.Decimal, currency string, offers []cost.Package)
 			break
 		}
 	}
+	return formatPriceMinor(value, PriceCurrency{Code: currency, Exponent: exponent})
+}
+
+func formatPriceMinor(value decimalx.Decimal, currency PriceCurrency) string {
+	if value.IsUnknown() || currency.Code == "" {
+		return "unknown"
+	}
 	denominator := int64(1)
-	for i := 0; i < exponent; i++ {
+	for i := 0; i < currency.Exponent; i++ {
 		denominator *= 10
 	}
 	major, err := decimalx.Div(value, decimalx.KnownInt(denominator))
 	if err != nil {
 		return "unknown"
 	}
-	return major.String() + " " + currency
+	return major.String() + " " + currency.Code
 }
 
 func recipeRevisionKey(id string, revision int64) string {

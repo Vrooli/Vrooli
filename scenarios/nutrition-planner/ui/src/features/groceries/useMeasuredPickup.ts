@@ -1,6 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useRef, useState } from "react";
-import { setShoppingPickup, type ShoppingLine } from "../../api/planning";
+import { getShoppingPreview, setShoppingPickup, type ShoppingLine } from "../../api/planning";
 import { strings } from "../../consts/strings";
 import { isOnline } from "../offline/actualDrafts";
 
@@ -19,11 +19,13 @@ function pickupIdentity(key: string, signature: string) {
   return crypto.randomUUID();
 }
 
-export function useMeasuredPickup(workspaceId: string, reload: () => Promise<unknown>, onError: (error: PickupError) => void) {
+type FreshShopping = Awaited<ReturnType<typeof getShoppingPreview>>;
+
+export function useMeasuredPickup(workspaceId: string, reload: () => Promise<FreshShopping | undefined>, onError: (error: PickupError) => void) {
   const writing = useRef(new Set<string>());
   const [saving, setSaving] = useState<ReadonlySet<string>>(() => new Set());
 
-  async function stage(line: ShoppingLine, amount: string, unit: string) {
+  async function stage(line: ShoppingLine, amount: string, unit: string, onSaved?: (shopping: FreshShopping) => void) {
     if (!workspaceId || !isOnline() || writing.current.has(line.key)) return false;
     if (line.pickup?.amount === amount && line.pickup.unit === unit) return true;
     const expectedPickupId = line.pickup?.id ?? "";
@@ -36,8 +38,18 @@ export function useMeasuredPickup(workspaceId: string, reload: () => Promise<unk
     setSaving(new Set(writing.current));
     try {
       await setShoppingPickup({ workspaceId, lineKey: line.key, expectedPickupId, pickupId: id, amount, unit });
-      await reload();
+      const shopping = await reload();
+      if (!shopping) {
+        onError(copy.failed);
+        return false;
+      }
       try { sessionStorage.removeItem(key); } catch { /* The live pickup now supplies the saved state. */ }
+      const live = shopping.lines.find(({ key }) => key === line.key)?.pickup;
+      if (amount === "0" ? Boolean(live) : live?.id !== id) {
+        onError(copy.changed);
+        return false;
+      }
+      onSaved?.(shopping);
       return true;
     } catch (error: unknown) {
       if (error instanceof ConnectError && error.code === Code.Aborted) {

@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, NavigationType, useLocation, useNavigationType, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Check, History, List, Timer as TimerIcon } from "lucide-react";
-import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { TimerSchema } from "@vrooli/proto-types/nutrition-planner/v1/cooking/cooking_pb";
 import type { Recipe } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -18,20 +16,22 @@ import { buildMethodGraph, dependencyLabel, isValidYield, servingUnitForAmount, 
 import { RecipeInputs } from "./RecipeMap";
 import { CookBatchReceipt, CookBatchReview, type RawIngredient } from "./CookBatchReview";
 import { useBatchPreparation } from "./useBatchPreparation";
+import { publishCookSession, timerOriginalDuration, timerSecondsElapsed, type TimerIntent } from "./cookTimerIntents";
+import { useCookTimers } from "./useCookTimers";
 import "./recipe.css";
-
-function elapsed(timer: Timer, now: number): number {
-  const started = Date.parse(timer.startedAt);
-  const end = timer.pausedAt ? Date.parse(timer.pausedAt) : now;
-  return Number(timer.elapsedSeconds) + Math.max(0, Math.floor((end - started) / 1000));
-}
-
-function resetDuration(timer: Timer): bigint {
-  return timer.originalDurationSeconds > 0n ? timer.originalDurationSeconds : timer.durationSeconds;
-}
 
 function formatTimerDuration(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function formatTimerExpiry(timer: Timer, now: number, language: string): string | undefined {
+  const target = timer.expiredAt ? Date.parse(timer.expiredAt) : Date.parse(timer.startedAt) + Number(timer.durationSeconds - timer.elapsedSeconds) * 1000;
+  const secondsAgo = Math.floor((now - target) / 1000);
+  if (secondsAgo < 60 || !Number.isFinite(secondsAgo)) return;
+  const format = new Intl.RelativeTimeFormat(language, { style: "short" });
+  if (secondsAgo >= 86400) return format.format(-Math.floor(secondsAgo / 86400), "day");
+  if (secondsAgo >= 3600) return format.format(-Math.floor(secondsAgo / 3600), "hour");
+  return format.format(-Math.floor(secondsAgo / 60), "minute");
 }
 
 const wideCookQuery = "(min-width: 1120px)";
@@ -74,7 +74,7 @@ export function CookSessionPage() {
     "newCookingSessionId" in entryState && entryState.newCookingSessionId === sessionId;
   const wideCook = useSyncExternalStore(subscribeWideCookViewport, isWideCookViewport, () => false);
   const [query] = useSearchParams();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [workspaceId, setWorkspaceId] = useState("");
   const [session, setSession] = useState<CookingSession>();
   const [kitchenBatch, setKitchenBatch] = useState<InventoryBatch>();
@@ -89,12 +89,10 @@ export function CookSessionPage() {
   const submittingFinish = useRef(false);
   const [reviewIndex, setReviewIndex] = useState<number>();
   const [timerMinutes, setTimerMinutes] = useState("");
-  const [now, setNow] = useState(Date.now());
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
   const [finishError, setFinishError] = useState("");
   const [saving, setSaving] = useState(false);
-  const announcedExpiry = useRef(new Set<string>());
   const timersHeading = useRef<HTMLHeadingElement>(null);
   const finishHeading = useRef<HTMLHeadingElement>(null);
   const cookHeading = useRef<HTMLHeadingElement>(null);
@@ -103,20 +101,17 @@ export function CookSessionPage() {
   const focusFinishStatus = useRef(false);
   const focusBatchReceipt = useRef(false);
   const focusedTimerControl = useRef<{ card: HTMLLIElement; control: HTMLElement }>();
-  const [expiryAnnouncements, setExpiryAnnouncements] = useState<{ timerId: string; message: string }[]>([]);
   const [stepListOpen, setStepListOpen] = useState(false);
-  const [resetTimerId, setResetTimerId] = useState<string>();
+  const [resetSelection, setResetSelection] = useState<Timer>();
   const resettingTimer = useRef(false);
   const closeStepList = useCallback(() => setStepListOpen(false), []);
   useDialogFocusTrap(stepListOpen && !wideCook, closeStepList, "[data-cook-step-list]");
   useEffect(() => {
     if (wideCook) closeStepList();
   }, [wideCook, closeStepList]);
-  const resetTimer = session?.timers.find((timer) => timer.id === resetTimerId);
   const closeResetTimer = useCallback(() => {
-    if (!resettingTimer.current) setResetTimerId(undefined);
+    if (!resettingTimer.current) setResetSelection(undefined);
   }, []);
-  useDialogFocusTrap(Boolean(resetTimer), closeResetTimer, "[data-cook-timer-reset]");
 
   useEffect(() => {
     let active = true;
@@ -132,10 +127,7 @@ export function CookSessionPage() {
     setYieldStorageError(undefined);
     setReviewIndex(undefined);
     setTimerMinutes("");
-    setResetTimerId(undefined);
-    announcedExpiry.current.clear();
-    setExpiryAnnouncements([]);
-    const tick = window.setInterval(() => setNow(Date.now()), 1000);
+    setResetSelection(undefined);
     void ensureWorkspace().then(async (workspace) => {
       const localDraft = readCookYieldDraft(workspace.id, sessionId);
       if (active) {
@@ -155,7 +147,7 @@ export function CookSessionPage() {
         setState("ready");
       }
     }).catch((reason: unknown) => { if (active) { setError(reason instanceof Error ? reason.message : t(strings.cook.loadError)); setState("error"); } });
-    return () => { active = false; window.clearInterval(tick); };
+    return () => { active = false; };
   }, [sessionId, sessionReload, t]);
 
   const methodId = session?.methodId;
@@ -174,8 +166,35 @@ export function CookSessionPage() {
   const rawAmounts = useMemo(() => draftedRaw?.length === stockIngredients.length
     ? draftedRaw : stockIngredients.map(({ amount, itemId, unit }) => itemId && unit ? amount : ""), [draftedRaw, stockIngredients]);
   const step = action?.step;
-  const timers = session?.timers;
   const finished = session?.status === "finished";
+  const timerSync = useCookTimers({
+    session: state === "ready" && session?.id === sessionId ? session : undefined,
+    online,
+    onSession: (next, base) => {
+      if (!matchesCookSession(cookSessionIdentity(base), next)) {
+        setSessionReload((counter) => counter + 1);
+        return;
+      }
+      setSession(next);
+      if (yieldDraft && !yieldDraft.awaitingReceipt && yieldDraft.baseVersion === base.version.toString() &&
+        matchesCookSession(yieldDraft, next) && base.status === next.status &&
+        base.currentStepIndex === next.currentStepIndex && base.completedSteps.join("\0") === next.completedSteps.join("\0") &&
+        base.version < next.version) {
+        updateDraft({ ...yieldDraft, baseVersion: next.version.toString() });
+      }
+    },
+  });
+  const { now, timers } = timerSync;
+  const resetTimer = timers?.find((timer) => resetSelection?.id === timer.id && resetSelection.startedAt === timer.startedAt &&
+    resetSelection.pausedAt === timer.pausedAt && resetSelection.durationSeconds === timer.durationSeconds);
+  useDialogFocusTrap(Boolean(resetTimer), closeResetTimer, "[data-cook-timer-reset]");
+  const timerBlocked = saving || timerSync.busy || timerSync.conflict || online && (timerSync.clockUncertain || Boolean(timerSync.draft));
+  const timerCards = (timers ?? []).map((timer) => {
+    const remaining = Math.max(0, Number(timer.durationSeconds) - timerSecondsElapsed(timer, now));
+    const paused = Boolean(timer.pausedAt);
+    const expired = Boolean(timer.expiredAt) || (paused || finished) && remaining === 0;
+    return { timer, remaining, expired, paused, unverified: !expired && remaining === 0 };
+  }).sort((a, b) => Number(a.expired) - Number(b.expired));
   const finishOnly = pane === "finish" || (finished && pane !== "steps");
   const yieldIncompatible = Boolean(yieldDraft && session && !matchesCookSession(yieldDraft, session));
   const yieldVersionChanged = Boolean(yieldDraft && yieldDraft.baseVersion !== session?.version.toString());
@@ -210,24 +229,17 @@ export function CookSessionPage() {
   }, [finished, kitchenBatch, saving]);
   useLayoutEffect(() => {
     const last = focusedTimerControl.current;
-    if (!last || last.control.isConnected) return;
+    if (!last || last.control === document.activeElement || document.activeElement !== document.body) return;
     focusedTimerControl.current = undefined;
-    if (document.activeElement !== document.body) return;
     const dismiss = last.card.isConnected && last.card.querySelector<HTMLButtonElement>("[data-cook-dismiss]");
-    (dismiss || timersHeading.current)?.focus({ preventScroll: true });
+    (last.control.isConnected ? last.control : dismiss || timersHeading.current)?.focus({ preventScroll: true });
   }, [timers, now, finished]);
   const titles = useMemo(() => new Map(graph?.steps.map((item) => [item.step.id, item.title])), [graph]);
-  useEffect(() => {
-    if (finished) return;
-    const newlyExpired = timers?.filter((timer) =>
-      !timer.pausedAt && elapsed(timer, now) >= Number(timer.durationSeconds) && !announcedExpiry.current.has(timer.id)) ?? [];
-    if (!newlyExpired.length) return;
-    newlyExpired.forEach(({ id }) => announcedExpiry.current.add(id));
-    setExpiryAnnouncements((current) => [...current, ...newlyExpired.map(({ id, stepId }) => ({
-      timerId: id, message: t(strings.cook.timerEnded, { step: titles.get(stepId) ?? stepId }),
-    }))]);
-  }, [finished, now, timers, t, titles]);
-
+  function timerTitle(timer: Timer) {
+    const step = titles.get(timer.stepId) ?? timer.stepId;
+    const siblings = timers?.filter((item) => item.stepId === timer.stepId) ?? [];
+    return siblings.length > 1 ? t(strings.cook.numberedTimer, { step, number: siblings.findIndex((item) => item.id === timer.id) + 1 }) : step;
+  }
   useEffect(() => setTimerMinutes(step?.passiveMinutes ? String(step.passiveMinutes) : ""), [step]);
 
   function updateDraft(draft?: CookYieldDraft) {
@@ -249,7 +261,7 @@ export function CookSessionPage() {
   }
 
   async function persist(change: (current: CookingSession) => Partial<CookingSession>) {
-    if (!session || !workspaceId || saving) return false;
+    if (!session || !workspaceId || saving || timerSync.busy) return false;
     setSaving(true);
     try {
       const patch = change(session);
@@ -259,6 +271,7 @@ export function CookSessionPage() {
         timers: patch.timers ?? session.timers, finish: false, actualYield: "", yieldUnit: "",
       });
       setSession(next); setError("");
+      publishCookSession(next);
       if (yieldDraft && !yieldDraft.awaitingReceipt && yieldDraft.baseVersion === session.version.toString() && matchesCookSession(yieldDraft, next)) {
         updateDraft({ ...yieldDraft, baseVersion: next.version.toString() });
       }
@@ -276,7 +289,7 @@ export function CookSessionPage() {
   }
 
   async function verifyOrFinish(reviewOnly: boolean, recordBatch?: (current: CookingSession) => Promise<void>, skipYield = false) {
-    if (!workspaceId || !session || !isOnline() || saving || submittingFinish.current) return;
+    if (!workspaceId || !session || !isOnline() || saving || timerSync.busy || submittingFinish.current) return;
     submittingFinish.current = true;
     setSaving(true);
     setFinishError("");
@@ -316,6 +329,7 @@ export function CookSessionPage() {
       });
       focusFinishStatus.current = true;
       setSession(saved);
+      publishCookSession(saved);
       if (skipYield && saved.status === "finished" && !saved.actualYield) {
         if (yieldDraft) updateDraft();
         if (rawUseDraft) updateRawUseDraft();
@@ -401,6 +415,9 @@ export function CookSessionPage() {
   const recipeQuery = new URLSearchParams(query);
   recipeQuery.set("method", method.id);
   recipeQuery.set("yield", session.scale);
+  const recipePath = `/recipes/${encodeURIComponent(recipe.id)}/revisions/${recipe.revision}?${recipeQuery}`;
+  const requestedExit = query.get("return") ?? "";
+  const exitPath = /^\/(meals|week|today|kitchen)(?:[/?#]|$)/.test(requestedExit) ? requestedExit : "/meals";
   const timerDuration = Math.floor(Number(timerMinutes) * 60);
   const validTimer = Number.isSafeInteger(timerDuration) && timerDuration > 0;
   const validMeasuredYield = yieldAmount.trim() === "" || isValidYield(yieldAmount);
@@ -418,48 +435,38 @@ export function CookSessionPage() {
   }
 
   function startTimer() {
-    if (!validTimer || !step) return;
-    const durationSeconds = BigInt(timerDuration);
-    const timer = create(TimerSchema, {
-      id: crypto.randomUUID(), stepId: step.id, durationSeconds, originalDurationSeconds: durationSeconds, startedAt: new Date().toISOString(),
-    });
-    void persist((current) => ({ timers: [...current.timers, timer] }));
+    if (!validTimer || !step || timerBlocked) return;
+    void timerSync.run({ kind: "start", timerId: crypto.randomUUID(), stepId: step.id, seconds: timerDuration, at: timerSync.at() });
   }
 
-  function updateTimer(id: string, edit: (timer: Timer) => Timer | undefined) {
-    void persist((current) => ({ timers: current.timers.flatMap((timer) => timer.id === id ? edit(timer) ?? [] : timer) }));
-  }
-
-  function toggleTimer(timer: Timer) {
-    const changedAt = Date.now();
-    const stamp = new Date(changedAt).toISOString();
-    updateTimer(timer.id, (current) => ({
-      ...current,
-      elapsedSeconds: BigInt(elapsed(current, changedAt)),
-      startedAt: stamp,
-      pausedAt: current.pausedAt ? "" : stamp,
-    }));
+  function editTimer(timer: Timer, kind: Exclude<TimerIntent["kind"], "start">) {
+    if (timerBlocked) return;
+    void timerSync.run({ kind, timerId: timer.id, stepId: timer.stepId, at: timerSync.at() });
   }
 
   async function confirmTimerReset() {
-    if (!resetTimer || saving || resettingTimer.current) return;
+    if (!resetTimer || timerBlocked || resettingTimer.current) return;
     resettingTimer.current = true;
     try {
-      const startedAt = new Date().toISOString();
-      const saved = await persist((current) => ({
-        timers: current.timers.map((timer) => timer.id === resetTimer.id
-          ? { ...timer, durationSeconds: resetDuration(timer), startedAt, pausedAt: "", elapsedSeconds: 0n }
-          : timer),
-      }));
-      if (!saved) return;
-      announcedExpiry.current.delete(resetTimer.id);
-      setExpiryAnnouncements((entries) => entries.filter((entry) => entry.timerId !== resetTimer.id));
-      setResetTimerId(undefined);
+      if (await timerSync.run({ kind: "reset", timerId: resetTimer.id, stepId: resetTimer.stepId, at: timerSync.at() })) {
+        setResetSelection(undefined);
+      }
     } finally {
       resettingTimer.current = false;
     }
   }
 
+  const timerIssue = timerSync.issue && t({
+    changed: strings.cook.timerChanged,
+    unavailable: strings.cook.saveError,
+    refreshFailed: strings.cook.timerUnavailable,
+    cannotApply: strings.cook.timerCannotApply,
+    storage: strings.cook.timerStorageError,
+  }[timerSync.issue]);
+  const timerActionLabels = {
+    start: strings.cook.startTimer, pause: strings.cook.pause, resume: strings.cook.resume,
+    extend: strings.cook.addMinute, reset: strings.cook.resetTimer, dismiss: strings.cook.dismissTimer,
+  };
   const stepChoices = {
     steps: graph.steps, completed: session.completedSteps, currentIndex: currentStepIndex, disabled: saving,
   };
@@ -471,8 +478,12 @@ export function CookSessionPage() {
 
   return <section aria-labelledby={finishOnly ? "cook-finish-heading" : "cook-heading"}
     className={`recipe-page cook-page${finishOnly ? " cook-page-finish" : ""}`}>
-    <div className="cook-top-links">
-      <Link to={`/recipes/${encodeURIComponent(recipe.id)}/revisions/${recipe.revision}?${recipeQuery}`} className="recipe-back"><ArrowLeft size={16} aria-hidden /> {t(strings.recipe.map)}</Link>
+    <div className={finishOnly ? "cook-top-links" : "cook-top-links cook-focus-links"}>
+      {finishOnly ? <Link to={recipePath} className="recipe-back"><ArrowLeft size={16} aria-hidden /> {t(strings.recipe.map)}</Link>
+        : <div className="cook-navigation-links">
+          <Link to={exitPath} className="recipe-back"><ArrowLeft size={16} aria-hidden /> {t(strings.cook.exitCooking)}</Link>
+          <Link to={recipePath} className="recipe-back">{t(strings.cook.fullRecipe)}</Link>
+        </div>}
       <div className="recipe-actions">
         {finishOnly ? <button type="button" className="recipe-control" onClick={() => {
           focusPane.current = true;
@@ -535,14 +546,33 @@ export function CookSessionPage() {
       </article> : <article className="recipe-panel cook-active-step"><h2>{t(strings.cook.noSteps)}</h2><p>{t(strings.cook.finishStill)}</p></article>}
       <article className="cook-timers-panel">
         <h2 id="cook-timers" ref={timersHeading} tabIndex={-1}>{t(strings.cook.timers)}</h2>
-        <p role="status" aria-live="polite" aria-atomic="false" className="sr-only">{expiryAnnouncements.map(({ message }) => message).join(" ")}</p>
-        {session.timers.length === 0 && <p className="recipe-step-dependency">{t(strings.cook.noTimers)}</p>}
-        {session.timers.length > 0 && <ul className="recipe-step-cards">{session.timers.map((timer) => {
-          const remaining = Math.max(0, Number(timer.durationSeconds) - elapsed(timer, now));
-          const expired = remaining === 0;
-          const paused = Boolean(timer.pausedAt);
-          const duration = formatTimerDuration(remaining);
-          const title = titles.get(timer.stepId) ?? timer.stepId;
+        {!finished && <p className="recipe-step-dependency">{t(strings.cook.timerAvailability)}</p>}
+        {!online && timerSync.clockUncertain && <p className="recipe-step-dependency">{t(strings.cook.timerClockUncertain)}</p>}
+        <p role="status" aria-live="polite" aria-atomic="false" aria-relevant="additions" className="sr-only">
+          {timerSync.announcements.map(({ key, stepId }) => <span key={key}>{t(strings.cook.timerEnded, { step: titles.get(stepId) ?? stepId })} </span>)}
+        </p>
+        {timerIssue && !resetTimer && <p role="alert" className="recipe-warning">{timerIssue}</p>}
+        {timerSync.issue === "refreshFailed" && online && <button type="button" className="recipe-control" onClick={() => void timerSync.refresh()}>{t(strings.cook.checkTimerStatus)}</button>}
+        {timerSync.draft && <section className="recipe-panel cook-timer-draft" aria-label={t(strings.cook.pendingTimerChanges)}>
+          <h3>{t(strings.cook.pendingTimerChanges)}</h3>
+          <p className="recipe-step-dependency">{t(timerSync.conflict ? strings.cook.timerDraftConflict : strings.cook.timerDraftSaved)}</p>
+          <ul>{timerSync.draft.intents.map((intent, index) =>
+            <li key={index}>{t(timerActionLabels[intent.kind])} · {titles.get(intent.stepId) ?? intent.stepId}{intent.kind === "start" && ` · ${formatTimerDuration(intent.seconds)}`}</li>)}</ul>
+          <div className="recipe-actions">
+            {online && timerSync.conflict && !finished && <button type="button" className="recipe-control" disabled={timerSync.busy || saving || timerSync.clockUncertain}
+              onClick={() => void timerSync.retryDraft()}>{t(strings.cook.applyTimerChanges)}</button>}
+            <button type="button" className="recipe-control" disabled={timerSync.busy || saving}
+              onClick={() => void timerSync.discardDraft()}>{t(strings.cook.discardTimerChanges)}</button>
+          </div>
+        </section>}
+        {timerCards.length === 0 && <p className="recipe-step-dependency">{t(strings.cook.noTimers)}</p>}
+        {timerCards.length > 0 && <ul className="recipe-step-cards">{timerCards.map(({ timer, remaining, expired, paused, unverified }) => {
+          const title = timerTitle(timer);
+          const toggle = t(paused ? strings.cook.resume : strings.cook.pause);
+          const addMinute = t(strings.cook.addMinute);
+          const dismiss = t(expired ? strings.cook.dismissExpiry : strings.cook.dismissTimer);
+          const name = (action: string) => t(strings.cook.timerActionFor, { action, step: title });
+          const when = expired ? formatTimerExpiry(timer, now, i18n.resolvedLanguage || i18n.language) : undefined;
           return <li key={timer.id} className="cook-timer"
             onFocusCapture={(event) => { focusedTimerControl.current = { card: event.currentTarget, control: event.target }; }}
             onBlurCapture={(event) => {
@@ -550,27 +580,33 @@ export function CookSessionPage() {
             }}>
             <div className="cook-timer-label">
               <h3>{title}</h3>
-              {(expired || paused) && <span>{t(expired ? strings.cook.elapsed : strings.cook.paused)}</span>}
+              <span>{t(expired ? strings.cook.elapsed : unverified ? strings.cook.timerUnverified : paused ? strings.cook.paused : strings.cook.running)}</span>
             </div>
-            <p className="cook-timer-clock">{duration}</p>
-            {!expired && !finished && <div className="cook-timer-actions">
-              <button type="button" className={paused ? "recipe-control recipe-primary" : "recipe-control"} aria-disabled={saving} onClick={() => toggleTimer(timer)}>{t(paused ? strings.cook.resume : strings.cook.pause)}</button>
-              <button type="button" className="recipe-control" aria-disabled={saving} onClick={() => updateTimer(timer.id, (item) => ({ ...item, durationSeconds: item.durationSeconds + 60n }))}>{t(strings.cook.addMinute)}</button>
+            {expired
+              ? <div className="cook-timer-expiry">
+                <p className="cook-timer-expired-at">{when ? t(strings.cook.timerFinishedAt, { when }) : t(strings.cook.timerJustFinished)}</p>
+                <p className="recipe-step-dependency">{t(strings.cook.timerStepSeparate)}</p>
+              </div>
+              : <p className="cook-timer-clock">{formatTimerDuration(remaining)}</p>}
+            {unverified && <p className="recipe-step-dependency">{t(online ? strings.cook.timerOnlinePending : strings.cook.timerOfflinePending)}</p>}
+            {!expired && !unverified && !finished && <div className="cook-timer-actions">
+              <button type="button" className={paused ? "recipe-control recipe-primary" : "recipe-control"} aria-label={name(toggle)} aria-disabled={timerBlocked} onClick={() => editTimer(timer, paused ? "resume" : "pause")}>{toggle}</button>
+              <button type="button" className="recipe-control" aria-label={name(addMinute)} aria-disabled={timerBlocked} onClick={() => editTimer(timer, "extend")}>{addMinute}</button>
             </div>}
             {!finished && <div className={expired ? "cook-timer-actions" : "cook-timer-actions cook-timer-secondary"}>
-              <button type="button" data-cook-dismiss className={expired ? "recipe-control recipe-primary" : "recipe-control"} aria-disabled={saving} onClick={() => updateTimer(timer.id, () => undefined)}>{t(strings.cook.dismissTimer)}</button>
-              <button type="button" className="recipe-control" aria-disabled={saving} aria-label={t(strings.cook.resetTimerFor, { step: title })} onClick={() => {
-                if (saving) return;
+              <button type="button" data-cook-dismiss className={expired ? "recipe-control recipe-primary" : "recipe-control"} aria-label={name(dismiss)} aria-disabled={timerBlocked} onClick={() => editTimer(timer, "dismiss")}>{dismiss}</button>
+              <button type="button" className="recipe-control" aria-disabled={timerBlocked} aria-label={t(strings.cook.resetTimerFor, { step: title })} onClick={() => {
+                if (timerBlocked) return;
                 setError("");
-                setResetTimerId(timer.id);
+                setResetSelection(timer);
               }}>{t(strings.cook.resetTimer)}</button>
             </div>}
           </li>;
         })}</ul>}
-        {!finished && session.timers.some((timer) => timer.pausedAt && elapsed(timer, now) < Number(timer.durationSeconds)) && <p className="recipe-step-dependency">{t(strings.cook.reviewPaused)}</p>}
+        {!finished && timerCards.some(({ paused, expired }) => paused && !expired) && <p className="recipe-step-dependency">{t(strings.cook.reviewPaused)}</p>}
         {!finished && <form className="recipe-panel cook-timer-start" onSubmit={(event) => { event.preventDefault(); startTimer(); }}>
           <label>{t(strings.cook.timerMinutes)}<input className="recipe-control recipe-yield" inputMode="decimal" value={timerMinutes} onChange={(event) => setTimerMinutes(event.target.value)} /></label>
-          <button className="recipe-control" disabled={!step || !validTimer || saving}>{t(strings.cook.startTimer)}</button>
+          <button className="recipe-control" disabled={!step || !validTimer || timerBlocked}>{t(strings.cook.startTimer)}</button>
         </form>}
       </article>
     </div>
@@ -630,15 +666,15 @@ export function CookSessionPage() {
       </section>
     </div>}
     {resetTimer && <div className="cook-dialog-backdrop" data-cook-timer-reset>
-      <section role="dialog" aria-modal="true" aria-labelledby="cook-timer-reset-title" aria-describedby="cook-timer-reset-description" aria-busy={saving} className="recipe-panel cook-dialog">
-        <h2 id="cook-timer-reset-title">{t(strings.cook.resetTimerTitle, { duration: formatTimerDuration(Number(resetDuration(resetTimer))) })}</h2>
+      <section role="dialog" aria-modal="true" aria-labelledby="cook-timer-reset-title" aria-describedby="cook-timer-reset-description" aria-busy={saving || timerSync.busy} className="recipe-panel cook-dialog">
+        <h2 id="cook-timer-reset-title">{t(strings.cook.resetTimerTitle, { duration: formatTimerDuration(Number(timerOriginalDuration(resetTimer))) })}</h2>
         <p id="cook-timer-reset-description">{t(resetTimer.originalDurationSeconds > 0n ? strings.cook.resetTimerDescription : strings.cook.resetLegacyTimerDescription, {
-          step: titles.get(resetTimer.stepId) ?? resetTimer.stepId,
+          step: timerTitle(resetTimer),
         })}</p>
-        {error && <p role="alert" className="recipe-warning">{error}</p>}
+        {(timerIssue || error) && <p role="alert" className="recipe-warning">{timerIssue || error}</p>}
         <div className="recipe-actions">
-          <button type="button" className="recipe-control" data-dialog-initial-focus disabled={saving} onClick={closeResetTimer}>{t(strings.cook.keepTimer)}</button>
-          <button type="button" className="recipe-control recipe-primary" disabled={saving} onClick={() => void confirmTimerReset()}>{t(saving ? strings.cook.saving : strings.cook.confirmTimerReset)}</button>
+          <button type="button" className="recipe-control" data-dialog-initial-focus disabled={saving || timerSync.busy} onClick={closeResetTimer}>{t(strings.cook.keepTimer)}</button>
+          <button type="button" className="recipe-control recipe-primary" disabled={timerBlocked} onClick={() => void confirmTimerReset()}>{t(saving || timerSync.busy ? strings.cook.saving : strings.cook.confirmTimerReset)}</button>
         </div>
       </section>
     </div>}

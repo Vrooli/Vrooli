@@ -164,16 +164,18 @@ func (h *connectHandler) profileInput(ctx context.Context, msg *v1.ApplyProfileR
 	if msg.ReplaceKitchenDevices {
 		devices = make([]internal.KitchenDevice, 0, len(msg.KitchenDevices))
 		for _, device := range msg.KitchenDevices {
-			if device == nil || device.Id == "" || device.Type == "" || device.Count < 1 || device.Capacity == "" {
-				return internal.ApplyInput{}, connect.NewError(connect.CodeInvalidArgument, errors.New("each kitchen device needs an identity, type, positive count, and capacity"))
+			item := internal.KitchenDevice{ID: device.GetId(), Type: device.GetType(), Count: device.GetCount(), Capacity: device.GetCapacity(), Capabilities: device.GetCapabilities()}
+			if err := item.Validate(); err != nil {
+				return internal.ApplyInput{}, connect.NewError(connect.CodeInvalidArgument, err)
 			}
-			devices = append(devices, internal.KitchenDevice{ID: device.Id, Type: device.Type, Count: device.Count, Capacity: device.Capacity, Capabilities: device.Capabilities})
+			devices = append(devices, item)
 		}
 	}
 	return internal.ApplyInput{
 		WorkspaceID: id, ExpectedRevision: msg.ExpectedRevision, HouseholdServings: msg.HouseholdServings,
 		CompleteSetup: msg.CompleteSetup, SetupDraftJSON: msg.SetupDraftJson,
-		Preset: msg.Preset, ExcludedGroups: msg.ExcludedGroups, Allergies: msg.Allergies, Appliances: msg.Appliances,
+		UseNeutralRanking: msg.UseNeutralRanking,
+		Preset:            msg.Preset, ExcludedGroups: msg.ExcludedGroups, Allergies: msg.Allergies, Appliances: msg.Appliances,
 		Cookware: msg.Cookware, Tools: msg.Tools, KitchenDevices: devices,
 		CostWeight: msg.CostWeight, EffortWeight: msg.EffortWeight, VarietyWeight: msg.VarietyWeight,
 	}, nil
@@ -197,6 +199,10 @@ func (h *connectHandler) countFits(ctx context.Context, p internal.Profile) (*v1
 	}
 	rules := eligibilityProfile(p)
 	for _, item := range items {
+		if item.Revision == 0 {
+			counts.NeedsReviewMeals++
+			continue
+		}
 		decision := eligibility.Evaluate(rules, eligibility.Candidate{Revision: item.Revision, Groups: item.Groups, AllergenEvidence: mapEvidence(item.AllergenEvidence), Methods: eligibilityMethods(item.Methods)})
 		switch decision.Status {
 		case eligibility.Eligible:

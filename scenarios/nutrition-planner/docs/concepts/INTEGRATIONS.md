@@ -120,16 +120,20 @@ evidence remain unknown. See the [configuration reference](../reference/configur
 
 Nooch owns meals, servings, and prep tasks. Personal Planner owns calendar times and requires
 its verified owner identity. From **Week → Time & cost**, a saved prep or cooking task can
-open an editable proposal in Personal Planner. The handoff carries the task, planned date,
-plan revision, and any measured duration estimate in the URL fragment. The user selects a
-local start time and confirms it in Personal Planner. An ambiguous wall time requires an
-earlier or later occurrence.
+open an editable proposal in Personal Planner. The URL fragment carries the workspace,
+planned date and slot, prep or cooking purpose, plan revision, recipe and method pins,
+Nooch browser time zone, and a duration estimate when one is available. The user confirms
+a local start time in Personal Planner. A new ambiguous wall time requires an earlier or
+later occurrence. Reopening a saved block preserves the selected occurrence.
 
-The calendar looks up a stable command key scoped to the verified owner before creating
-an event. Reopening a task returns the current event and revision. A lost response can be
-reconciled by checking the same key. Moving a block across dates prompts review of the Nooch
-meal and leftover dependencies. Unscheduling removes the block from the calendar and keeps
-its command history for recovery or restoration. Neither operation edits the meal plan.
+The calendar looks up a stable workspace/date/slot/purpose command key scoped to the verified
+owner before creating an event. Personal Planner stores the original pins separately from
+editable calendar content. A lost response can be reconciled by checking the same key.
+A different or unverified recipe source opens a review state with a link to the full calendar.
+Failed status checks hide calendar write controls until access is verified again. Moving a
+block across dates prompts review of the Nooch meal and leftover dependencies. Unscheduling
+removes the block from the calendar and keeps its command history for recovery or restoration.
+The calendar leaves the meal plan unchanged.
 
 Set `PERSONAL_PLANNER_UI_URL` to the browser-facing Personal Planner base URL for a remote
 deployment. A same-machine Nooch session can resolve a running Planner through lifecycle
@@ -144,8 +148,9 @@ The worker prepares seven days starting the day after the schedule runs. It catc
 within the current local Monday–Sunday period and runs once in a repeated daylight-saving
 hour. A skipped wall time runs on the first available worker tick after that time. Changing
 the timezone uses the new local schedule while retaining the one-draft-per-period key. Nooch
-shows one dismissible in-app badge and requires normal plan review and revision checks to save
-a proposal. External notification delivery through notification-hub remains optional.
+allows three generation attempts for each period and schedule revision, with retries after
+one and two minutes. The Week screen shows one dismissible badge and requires normal plan
+review and revision checks to save a proposal. This installation path delivers reminders in Week.
 
 ### document-manager
 

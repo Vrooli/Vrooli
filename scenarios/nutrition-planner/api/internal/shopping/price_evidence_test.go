@@ -55,6 +55,11 @@ func TestPriceRecipePortionsUsesShoppingQuantityAndPackageSelection(t *testing.T
 			t.Fatalf("evidence %d = %+v, want %s minor USD", i, evidence[i], want)
 		}
 	}
+	for i, want := range []string{"1.0625 USD", "3.1875 USD"} {
+		if got := evidence[i].AllocatedCost(); got != want {
+			t.Errorf("formatted evidence %d = %q, want %q", i, got, want)
+		}
+	}
 	if evidence[0].Digest == "" || evidence[0].Digest == evidence[1].Digest {
 		t.Fatalf("digest did not track the portion: %+v", evidence)
 	}
@@ -93,6 +98,9 @@ func TestPriceRecipePortionsKeepsIncompleteAndMixedSubtotalsUnknown(t *testing.T
 			}
 			if got := result[0]; got.SubtotalMinor.String() != tt.subtotal || !reflect.DeepEqual(got.Currencies, tt.currencies) {
 				t.Fatalf("evidence=%+v, want subtotal %s and currencies %+v", got, tt.subtotal, tt.currencies)
+			}
+			if tt.subtotal == "unknown" && result[0].AllocatedCost() != "unknown" {
+				t.Errorf("incomplete evidence produced a cost: %q", result[0].AllocatedCost())
 			}
 		})
 	}

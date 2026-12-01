@@ -83,7 +83,10 @@ export function CoverageTable({
                 {target.upper !== "unknown" &&
                   t(strings.nutritionPage.maximum, { amount: amountText(t, target.upper, item.unit) })}
               </span>
-              <span className={`coverage-status is-${target.status}`}>{t(statusLabel(target.status))}</span>
+              <span className={`coverage-status is-${target.status}`}>
+                {t(statusLabel(target.status))}
+                {target.status === "pass" && !item.complete && <> · {t(strings.nutritionPage.incompleteEvidence)}</>}
+              </span>
             </div>
           ))}
           {(gaps.length > 0 || sources.length > 0 || item.targets.length > 0) && (

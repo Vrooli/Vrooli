@@ -92,6 +92,9 @@
 .capture-save {
   flex-wrap: wrap;
 }
+.capture-workspace .meals-capture-actions button {
+  min-block-size: 44px;
+}
 .capture-notice-saved {
   margin-block: .9rem;
   background: var(--color-surface-muted);
@@ -347,4 +350,222 @@
 .capture-import-result ol {
   list-style: decimal;
   margin-inline-start: 1.5rem;
+}
+
+.capture-source-notes:not([hidden]) {
+  display: grid;
+  gap: .4rem;
+}
+
+.capture-step-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .2rem .6rem;
+}
+.capture-step[open] {
+  grid-column: 1 / -1;
+}
+
+.meals-capture .capture-step summary,
+.meals-capture .capture-ingredient summary,
+.meals-capture .capture-review-source > summary {
+  min-block-size: 44px;
+  padding-block: .65rem;
+  color: var(--color-primary);
+  font: 600 .875rem/1.4 var(--font-sans);
+}
+
+.capture-step-fields,
+.capture-step-options {
+  display: grid;
+  min-inline-size: 0;
+  gap: .5rem;
+  margin-block: .3rem .85rem;
+  padding: .75rem;
+  border: 1px solid var(--color-border);
+  border-radius: .5rem;
+  background: var(--color-surface-muted);
+}
+.capture-step-fields label:not(.capture-batch-checkbox),
+.capture-step-times label,
+.capture-step-options > div {
+  display: grid;
+  gap: .3rem;
+}
+.capture-step-fields .capture-batch-checkbox {
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  gap: .5rem;
+}
+.capture-step-fields button {
+  min-block-size: 44px;
+  justify-self: start;
+}
+.capture-step-times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+}
+
+.capture-ingredient {
+  border-block-end: 1px solid var(--color-border);
+}
+.meals-capture .capture-ingredient summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .8rem;
+  color: var(--color-foreground);
+  overflow-wrap: anywhere;
+}
+.meals-capture .capture-ingredient summary small {
+  display: block;
+  color: var(--color-muted-foreground);
+  font-weight: 400;
+}
+.meals-capture .capture-ingredient summary .capture-ingredient-edit {
+  flex: none;
+  margin: 0;
+  color: var(--color-primary);
+}
+.meals-capture .capture-ingredient summary .capture-ingredient-copy {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
+.capture-review-source {
+  min-inline-size: 0;
+}
+.capture-review-source > summary {
+  padding-inline: .75rem;
+  border: 1px solid var(--color-border);
+  border-radius: .5rem;
+  background: var(--color-surface);
+}
+.capture-review-source[open] > summary {
+  margin-block-end: .4rem;
+}
+.capture-evidence {
+  margin-block-start: .5rem;
+  padding-block-start: .65rem;
+  border-block-start: 1px solid var(--color-border);
+}
+.capture-evidence h3 {
+  font: 500 1.15rem/1.25 var(--font-display);
+}
+.capture-evidence p {
+  margin-block-start: .3rem;
+  color: var(--color-muted-foreground);
+  font-size: .875rem;
+}
+
+.meals-capture-actions button.capture-save-secondary[type="submit"] {
+  min-inline-size: auto;
+  background: var(--color-surface);
+  color: var(--color-primary);
+}
+.capture-save button.capture-publish {
+  min-inline-size: min(12rem, 100%);
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+.capture-review-provenance {
+  margin-block-end: .8rem;
+  background: var(--color-surface-muted);
+}
+.meal-card[data-pending-draft] {
+  display: block;
+}
+.meal-card[data-pending-draft] h3 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  overflow-wrap: anywhere;
+}
+.meal-card[data-pending-draft] .meal-card-meta {
+  justify-content: start;
+  margin-block-start: .5rem;
+}
+.meal-card[data-pending-draft] .meal-card-meta span:first-child {
+  padding: .2rem .5rem;
+  border-radius: .25rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+  color: var(--color-foreground);
+  font-weight: 650;
+}
+.meal-card[data-pending-draft] .meal-card-actions button,
+.capture-notice-saved a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+  padding-inline: .85rem;
+  border-radius: .4rem;
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  font-weight: 650;
+}
+.meal-card[data-pending-draft] .meal-card-actions button {
+  flex: 1;
+}
+.capture-notice-saved a {
+  justify-self: start;
+}
+.meals-page[data-capture-selection="true"] {
+  gap: clamp(.8rem, 2vw, 1.5rem);
+}
+.meals-page[data-capture-selection="true"] .meals-heading {
+  padding-block-end: clamp(.75rem, 2vw, 1.3rem);
+}
+.meals-page[data-capture-selection="true"] .meals-collection-heading {
+  margin-block-end: .4rem;
+}
+.meals-page[data-capture-selection="true"] .meals-heading > div:first-child :is(p, span) {
+  display: none;
+}
+.meals-add-link {
+  display: inline-flex;
+  min-block-size: 44px;
+  align-items: center;
+  gap: .5rem;
+  padding-inline: .85rem;
+  border-radius: .4rem;
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  font-weight: 650;
+}
+.meals-filters button {
+  min-block-size: 44px;
+}
+.meals-search:focus-within {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+@media (min-width: 861px) {
+  .capture-workspace[data-draft-review="true"] .capture-review-method {
+    grid-area: 1 / 2 / 2 / 3;
+  }
+  .capture-review-source {
+    grid-area: 2 / 2 / 3 / 3;
+  }
+  .meal-card[data-pending-draft][data-recently-saved] {
+    grid-column: span 2;
+  }
+}
+@media (max-width: 700px) {
+  .meals-page[data-capture-selection="true"] .meals-heading {
+    flex-direction: column;
+    gap: .75rem;
+  }
+  .meals-page[data-capture-selection="true"] .meals-heading h1 {
+    font-size: clamp(2rem, 9vw, 2.6rem);
+  }
+}
+@media (max-width: 350px) {
+  .meals-page[data-capture-selection="true"] .meals-collection-actions a {
+    padding-inline: .7rem;
+    font-size: .875rem;
+  }
 }

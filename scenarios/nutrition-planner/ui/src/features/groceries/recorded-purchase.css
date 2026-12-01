@@ -57,3 +57,62 @@
   padding-inline-end: 8px;
   font-weight: 650;
 }
+
+.groceries-recorded-editor p {
+  margin: 0;
+}
+
+.groceries-recorded-note {
+  color: var(--color-muted-foreground);
+  font-size: 0.875rem;
+}
+
+.groceries-correction-impact {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-background);
+}
+
+.groceries-correction-impact h3 {
+  margin: 0;
+  font: 500 1.25rem/1.2 var(--font-display);
+}
+
+.groceries-correction-impact ul {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.groceries-correction-impact li {
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--color-border);
+}
+
+.groceries-correction-impact dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 88px), 1fr));
+  gap: 8px 12px;
+  margin: 6px 0 0;
+}
+
+.groceries-correction-impact dt {
+  color: var(--color-muted-foreground);
+  font-size: 0.8rem;
+}
+
+.groceries-correction-impact dd {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.groceries-correction-shortfall dt,
+.groceries-correction-shortfall dd {
+  color: var(--color-danger-foreground);
+}

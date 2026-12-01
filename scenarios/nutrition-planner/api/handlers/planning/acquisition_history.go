@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
 
 	"connectrpc.com/connect"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/planning"
@@ -12,6 +11,7 @@ import (
 	"nutrition-planner/internal/inventory"
 	internal "nutrition-planner/internal/planning"
 	"nutrition-planner/internal/shopping"
+	"nutrition-planner/internal/units"
 	"nutrition-planner/internal/workspace"
 )
 
@@ -26,20 +26,13 @@ func (h *connectHandler) ListShoppingAcquisitions(ctx context.Context, req *conn
 	if h.shopping == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("shopping storage is unavailable"))
 	}
-	reviews, next, err := h.shopping.ListPurchaseReviews(ctx, workspaceID, req.Msg.BeforeReviewId)
+	page, err := h.shopping.PurchaseHistory(ctx, workspaceID, req.Msg.BeforeReviewId)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	response := &v1.ListShoppingAcquisitionsResponse{NextBeforeReviewId: next}
-	if len(reviews) == 0 {
+	response := &v1.ListShoppingAcquisitionsResponse{NextBeforeReviewId: page.NextBeforeReviewID}
+	if len(page.Reviews) == 0 {
 		return connect.NewResponse(response), nil
-	}
-	var events []inventory.Event
-	if store := h.shoppingEvidence.Inventory; store != nil {
-		events, err = store.List(ctx, workspaceID)
-		if err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err)
-		}
 	}
 	prepared, err := h.acquisitionPreparation(ctx, workspaceID)
 	if err != nil {
@@ -47,10 +40,10 @@ func (h *connectHandler) ListShoppingAcquisitions(ctx context.Context, req *conn
 		h.logger.Printf("acquisition preparation unavailable: %v", err)
 	}
 	current := make(map[[2]string]decimalx.Decimal)
-	for i := range reviews {
-		review := &reviews[i]
+	for i := range page.Reviews {
+		review := &page.Reviews[i]
 		entry := &v1.ShoppingAcquisition{Receipt: purchaseReviewMessage(review)}
-		history := shopping.AcquisitionStockHistory(*review, events)
+		history := shopping.AcquisitionStockHistory(*review, page.Stock)
 		for _, line := range review.Lines {
 			if line.Omitted || line.PurchaseOnly || shopping.IsManualKey(line.Key) {
 				continue
@@ -59,21 +52,21 @@ func (h *connectHandler) ListShoppingAcquisitions(ctx context.Context, req *conn
 			key := [2]string{line.ItemID, line.Unit}
 			balance, ok := current[key]
 			if !ok {
-				balance = inventory.ExactRawStock(events, line.ItemID, line.Unit)
+				balance = inventory.ExactRawStock(page.Stock, line.ItemID, line.Unit)
 				current[key] = balance
 			}
 			row := &v1.ShoppingAcquisitionStock{LineKey: line.Key, Unit: line.Unit, StockEventId: evidence.EventID,
 				BeforeAmount: exactAmount(evidence.Before), AfterAmount: exactAmount(evidence.After), CurrentAmount: exactAmount(balance)}
 			if demand, ok := prepared[line.ItemID]; ok {
 				row.Label = demand.line.Label
-				if strings.EqualFold(demand.line.Unit, line.Unit) && !demand.line.Amount.IsUnknown() {
-					row.PlannedAmount = demand.line.Amount.String()
+				if required := units.ConvertDecimal(demand.line.Amount, demand.line.Unit, line.Unit); !required.IsUnknown() {
+					row.PlannedAmount = required.String()
 					row.PreparationDate = demand.date
-					remaining, _ := decimalx.Sub(balance, demand.line.Amount)
+					remaining, _ := decimalx.Sub(balance, required)
 					if comparison, err := decimalx.Compare(remaining, decimalx.KnownInt(0)); err == nil {
 						row.OutstandingAmount, row.AvailableAfterPrep = "0", "0"
 						if comparison < 0 {
-							short, _ := decimalx.Sub(demand.line.Amount, balance)
+							short, _ := decimalx.Sub(required, balance)
 							row.OutstandingAmount = short.String()
 						} else {
 							row.AvailableAfterPrep = remaining.String()

@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { currentPageFragment } from "../../lib/currentPageFragment";
 import { Link } from "react-router-dom";
-import { CalendarClock, ShieldCheck } from "lucide-react";
+import { CalendarClock, Info, ShieldCheck } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import type { Profile } from "@vrooli/proto-types/nutrition-planner/v1/profile/profile_pb";
 
@@ -75,6 +75,7 @@ export function PlanningPriorities({ profile, meal, disabled, reviewPath, onEdit
   const [temporaryEdit, setTemporaryEdit] = useState<PriorityWeights>();
   const [editedFrom, setFrom] = useState<string>();
   const [editedThrough, setThrough] = useState<string>();
+  const balancedPreset = useRef<HTMLButtonElement>(null);
 
   const now = useCalendar();
   const today = localDateString(now);
@@ -98,6 +99,7 @@ export function PlanningPriorities({ profile, meal, disabled, reviewPath, onEdit
     : scope === "range" && validRange ? { fromDate: from, throughDate: through, slotName: "" } : undefined;
   const unchanged = temporaryScope && current && sameWeights(weights, current) && current.throughDate === temporaryScope.throughDate
     && current.slotName === temporaryScope.slotName && (current.fromDate < today ? today : current.fromDate) === temporaryScope.fromDate;
+  const cannotSave = disabled || (temporary ? !temporaryScope || Boolean(unchanged) : sameWeights(weights, profile));
   const saveLabel = scope === "meal" ? t(copy.useForMeal)
     : scope === "range" && validRange ? t(copy.useThroughDate, { date: formatDate(through) })
       : temporary ? t(copy.saveTemporary) : t(copy.savePriorities);
@@ -140,6 +142,10 @@ export function PlanningPriorities({ profile, meal, disabled, reviewPath, onEdit
       </div>
       <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={() => void clear()}>{t(copy.clearTemporary)}</Button>
     </div>}
+    {reviewPath && <div className="kitchen-priority-review">
+      <p>{t(copy.affectedDraftHelp)}</p>
+      <Link to={reviewPath}>{t(copy.reviewAffectedDraft)}</Link>
+    </div>}
     <fieldset className="kitchen-priority-scope" disabled={disabled}>
       <legend>{t(copy.chooseScope)}</legend>
       <div>
@@ -163,13 +169,13 @@ export function PlanningPriorities({ profile, meal, disabled, reviewPath, onEdit
     </>}
     {scope === "meal" && scopedMeal && <p className="kitchen-priority-context">{t(copy.expiresAfterMeal, { date: formatDate(scopedMeal.date), slot: mealSlotLabel(t, scopedMeal.slotName) })}</p>}
     <div className="kitchen-priorities-presets" role="group" aria-label={t(copy.presets)}>
-      {presets.map(({ label, weights: preset }) => <button type="button" key={label}
+      {presets.map(({ label, weights: preset }) => <button type="button" key={label} ref={preset === balanced ? balancedPreset : undefined}
         aria-pressed={selectedPreset?.label === label} disabled={disabled} onClick={() => editWeights(preset)}>{t(label)}</button>)}
     </div>
     <div className="kitchen-priorities-ranges">
       {dimensions.map(({ key, label }) => <div key={key}>
         <label htmlFor={`kitchen-priority-${key}`}>{t(label)}</label>
-        <span aria-hidden="true">{t(copy.weight, { value: Math.round(weights[key] * 100) })}</span>
+        <span className="kitchen-priority-weight" aria-hidden="true">{t(copy.weight, { value: Math.round(weights[key] * 100) })}</span>
         <input id={`kitchen-priority-${key}`} type="range" min="0" max="100" step="1" value={Math.round(weights[key] * 100)} disabled={disabled}
           aria-valuetext={t(copy.weight, { value: Math.round(weights[key] * 100) })}
           onChange={(event) => editWeights({ ...weights, [key]: Number(event.target.value) / 100 })} />
@@ -177,22 +183,26 @@ export function PlanningPriorities({ profile, meal, disabled, reviewPath, onEdit
       <div className="kitchen-priority-endpoints" aria-hidden="true"><span>{t(copy.lessImportant)}</span><span>{t(copy.moreImportant)}</span></div>
     </div>
     {!selectedPreset && hasPriorities && <p className="kitchen-priority-custom">{t(copy.customBalance)}</p>}
+    {!hasPriorities && <div className="kitchen-rule-warning">
+      <Info size={20} aria-hidden="true" />
+      <p role="status"><strong>{t(copy.neutralRanking)}</strong>{" "}{t(copy.zeroWeights)}</p>
+    </div>}
+    <div className="kitchen-preferences-actions kitchen-priority-actions">
+      <Button type="button" disabled={cannotSave} onClick={() => void save()}>
+        <span className="kitchen-priority-action-label">{hasPriorities ? saveLabel : t(copy.useNeutralRanking)}</span>
+      </Button>
+      {!hasPriorities && <Button type="button" variant="secondary" disabled={disabled} onClick={() => {
+        editWeights(balanced);
+        balancedPreset.current?.focus();
+      }}>
+        <span className="kitchen-priority-action-label">{t(copy.restoreBalanced)}</span>
+      </Button>}
+    </div>
     <div className="kitchen-rules-note">
       <ShieldCheck aria-hidden="true" size={20} />
       <p>{t(temporary ? copy.temporaryImpact : copy.prioritiesScope)}{" "}
         <a href={currentPageFragment("kitchen-food-rules-heading")}>{t(copy.foodRules)}</a>
       </p>
     </div>
-    {!hasPriorities && <div className="kitchen-rule-warning">
-      <p role="status">{t(copy.zeroWeights)}</p>
-      <Button type="button" variant="outline" disabled={disabled} onClick={() => editWeights(balanced)}>{t(copy.restoreBalanced)}</Button>
-    </div>}
-    <div className="kitchen-preferences-actions">
-      <Button type="button" disabled={disabled || !hasPriorities || (temporary ? !temporaryScope || Boolean(unchanged) : sameWeights(weights, profile))} onClick={() => void save()}>{saveLabel}</Button>
-    </div>
-    {reviewPath && <div className="kitchen-priority-review">
-      <p>{t(copy.affectedDraftHelp)}</p>
-      <Link to={reviewPath}>{t(copy.reviewAffectedDraft)}</Link>
-    </div>}
   </section>;
 }

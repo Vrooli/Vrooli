@@ -25,6 +25,7 @@ type Repository interface {
 	Apply(context.Context, string, int64, string) (int64, error)
 	AppliedRevision(context.Context, string, int64, string) (int64, bool, error)
 	Get(context.Context, string) (int64, string, error)
+	ShoppingPlan(context.Context, string) (int64, Draft, *Draft, error)
 }
 
 // GuardedApplyRepository checks a cross-domain precondition under the same
@@ -129,7 +130,7 @@ func (r *sqliteRepository) apply(ctx context.Context, id string, expected int64,
 	if undoEvidence != nil && len(change.changed) == 0 {
 		return 0, "", errors.New("a swap undo requires a changed meal or gap")
 	}
-	if err := r.writePlanChange(ctx, tx, id, actual, after, change, guard); err != nil {
+	if err := r.writePlanChange(ctx, tx, id, actual, current, after, change, guard); err != nil {
 		return 0, "", err
 	}
 	next := expected + 1
@@ -149,7 +150,7 @@ func (r *sqliteRepository) apply(ctx context.Context, id string, expected int64,
 	return next, undoID, nil
 }
 
-func (r *sqliteRepository) writePlanChange(ctx context.Context, tx *sql.Tx, id string, revision int64, draft Draft, change planChange, guard func(context.Context, database.SQLExecutor) error) error {
+func (r *sqliteRepository) writePlanChange(ctx context.Context, tx *sql.Tx, id string, revision int64, before, draft Draft, change planChange, guard func(context.Context, database.SQLExecutor) error) error {
 	next := revision + 1
 	updated := r.clock.Now().UTC().Format(time.RFC3339Nano)
 	metadataJSON, err := marshalPlanMetadata(draft)
@@ -206,7 +207,7 @@ func (r *sqliteRepository) writePlanChange(ctx context.Context, tx *sql.Tx, id s
 			return err
 		}
 	}
-	return nil
+	return writePriorDemand(ctx, tx, id, revision, before, draft)
 }
 
 func marshalPlanMetadata(draft Draft) ([]byte, error) {
@@ -336,6 +337,16 @@ func ReadPlanTx(ctx context.Context, tx *sql.Tx, workspaceID string) (int64, str
 	return revision, string(encoded), err
 }
 
+// ReadPlanRevisionTx lets related domains fence writes in their transaction.
+func ReadPlanRevisionTx(ctx context.Context, tx *sql.Tx, workspaceID string) (int64, error) {
+	var revision int64
+	err := tx.QueryRowContext(ctx, `SELECT revision FROM plan_state WHERE workspace_id=?`, workspaceID).Scan(&revision)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return revision, err
+}
+
 // ReplacePlanTx replaces a complete workspace plan within the caller's
 // transaction. Workspace restore and initialization can write a complete
 // snapshot; normal edits use Apply
@@ -399,6 +410,7 @@ func clearPlanReceipts(ctx context.Context, tx *sql.Tx, workspaceID string) erro
 		`DELETE FROM plan_apply_receipts WHERE workspace_id=?`,
 		`DELETE FROM plan_swap_undo WHERE workspace_id=?`,
 		`DELETE FROM plan_slot_revisions WHERE workspace_id=?`,
+		`DELETE FROM plan_prior_demand WHERE workspace_id=?`,
 	} {
 		if _, err := tx.ExecContext(ctx, statement, workspaceID); err != nil {
 			return err

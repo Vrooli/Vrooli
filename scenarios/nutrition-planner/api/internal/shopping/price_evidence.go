@@ -33,6 +33,14 @@ type RecipePriceEvidence struct {
 	Digest     string
 }
 
+// AllocatedCost formats the complete ingredient estimate for the requested yield.
+func (e RecipePriceEvidence) AllocatedCost() string {
+	if len(e.Currencies) != 1 {
+		return "unknown"
+	}
+	return formatPriceMinor(e.SubtotalMinor, e.Currencies[0])
+}
+
 // PriceRecipePortions returns evidence in request order, using one workspace
 // observation read for the batch. A subtotal requires every derived ingredient
 // to have a compatible price in the same currency and exponent.

@@ -48,16 +48,20 @@ func TestMealPreferencesAcrossSuggestionsAndReset(t *testing.T) {
 	require.NoError(t, err)
 	history := feedback.NewSQLiteRepository(db, clock)
 	h := NewConnectHandler(workspaces, recipes, profiles, internal.NewSQLiteRepository(db, clock), nil, history, nil)
+	h.shoppingEvidence.Now = clock.Now
 	_, route := planning_v1connect.NewPlanningServiceHandler(h)
 	server := httptest.NewServer(route)
 	t.Cleanup(server.Close)
 	client := planning_v1connect.NewPlanningServiceClient(server.Client(), server.URL)
 
-	record := func(key, id, source, signal string) error {
+	recordOn := func(key, id, source, signal, date string) error {
 		_, err := client.RecordMealPreference(ctx, connect.NewRequest(&v1.RecordMealPreferenceRequest{
-			WorkspaceId: ws.ID, EventKey: key, RecipeId: id, Source: source, Signal: signal, MealDate: "2026-11-30", SlotName: "dinner",
+			WorkspaceId: ws.ID, EventKey: key, RecipeId: id, Source: source, Signal: signal, MealDate: date, SlotName: "dinner",
 		}))
 		return err
+	}
+	record := func(key, id, source, signal string) error {
+		return recordOn(key, id, source, signal, "2026-11-30")
 	}
 	explore := func(date string) []*v1.ExploreRecipeCandidate {
 		got, err := client.ExploreRecipes(ctx, connect.NewRequest(&v1.ExploreRecipesRequest{WorkspaceId: ws.ID, RecommendationDate: date}))
@@ -80,6 +84,25 @@ func TestMealPreferencesAcrossSuggestionsAndReset(t *testing.T) {
 	require.NoError(t, record("missing", bowl, "swap", feedback.MissingItems))
 	require.NoError(t, record("social", bowl, "deviation", feedback.SocialMeal))
 	require.Len(t, explore("2026-11-30"), 2)
+
+	baseline := plan("2026-12-01").Occurrences[0].RecipeID
+	require.NoError(t, record("first-effort", baseline, "deviation", feedback.TooMuchWork))
+	require.NoError(t, record("same-day-effort", baseline, "swap", feedback.TooMuchWork))
+	require.Equal(t, baseline, plan("2026-12-01").Occurrences[0].RecipeID)
+	require.NoError(t, recordOn("repeated-effort", baseline, "deviation", feedback.TooMuchWork, "2026-11-29"))
+	require.NotEqual(t, baseline, plan("2026-12-01").Occurrences[0].RecipeID)
+	learned, err := client.GetMealPreferences(ctx, connect.NewRequest(&v1.GetMealPreferencesRequest{WorkspaceId: ws.ID}))
+	require.NoError(t, err)
+	require.Len(t, learned.Msg.Meals, 1)
+	require.Equal(t, baseline, learned.Msg.Meals[0].RecipeId)
+	require.EqualValues(t, 2, learned.Msg.Meals[0].RecentEffortFeedback.GetMealDays())
+	require.Equal(t, "2026-12-27", learned.Msg.Meals[0].RecentEffortFeedback.GetExpiresOn())
+	require.Equal(t, baseline, explore("2026-12-01")[1].RecipeId)
+	require.NoError(t, record("effort-override", baseline, "meal_choice", feedback.KeepInRotation))
+	require.Equal(t, baseline, plan("2026-12-01").Occurrences[0].RecipeID)
+	_, err = client.UpdateMealPreferences(ctx, connect.NewRequest(&v1.UpdateMealPreferencesRequest{WorkspaceId: ws.ID, ResetLearned: true}))
+	require.NoError(t, err)
+	require.Equal(t, baseline, plan("2026-12-01").Occurrences[0].RecipeID)
 
 	require.NoError(t, record("rotation", bowl, "meal_choice", feedback.KeepInRotation))
 	require.NoError(t, record("rules", pork, "meal_choice", feedback.KeepInRotation))
@@ -123,7 +146,7 @@ func TestMealPreferencesAcrossSuggestionsAndReset(t *testing.T) {
 	require.NoError(t, err)
 	var savedReasons int
 	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM meal_preference_signals WHERE source IN ('swap', 'deviation')`).Scan(&savedReasons))
-	require.Equal(t, 3, savedReasons)
+	require.Equal(t, 6, savedReasons)
 	require.NoError(t, record("less", soup, "meal_choice", feedback.LessOften))
 	require.Equal(t, soup, plan("2026-12-01").Occurrences[0].RecipeID)
 

@@ -112,6 +112,22 @@ export function buildMethodGraph(recipe: Recipe, method: RecipeMethod | undefine
 
 export type MethodGraph = ReturnType<typeof buildMethodGraph>;
 
+export function methodTiming(graph: MethodGraph) {
+  const active = graph.steps.reduce((sum, { step }) => sum + (step.activeMinutes ?? 0), 0);
+  const hasDuration = ({ step }: GraphStep) => step.activeMinutes !== undefined || step.passiveMinutes !== undefined;
+  const complete = graph.steps.length > 0 && graph.steps.every((step) => hasDuration(step) && !step.missingDependencies.length);
+  if (!graph.steps.some(hasDuration)) return { complete: false };
+  if (!complete) return { active, complete };
+  // The longest dependency chain and the single cook's total active work
+  // bound elapsed time without assuming which appliances can run together.
+  const finishes = new Map<number, number>();
+  for (const { number, dependencies, step } of graph.steps) {
+    const start = Math.max(0, ...dependencies.map((dependency) => finishes.get(dependency) ?? 0));
+    finishes.set(number, start + (step.activeMinutes ?? 0) + (step.passiveMinutes ?? 0));
+  }
+  return { active, elapsed: Math.max(active, ...finishes.values()), complete };
+}
+
 export function dependencyLabel(step: GraphStep) {
   if (step.missingDependencies.length) return i18n.t(strings.recipe.unresolvedDependency, { ids: step.missingDependencies.join(", ") });
   if (!step.dependencies.length) return i18n.t(strings.recipe.startAnytime);

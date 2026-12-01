@@ -34,8 +34,11 @@ func (w ObjectiveWeights) repeatPenalty() float64 {
 }
 
 // Score uses fixed normalized loss inputs and normalizes only the configured
-// preference weights. Candidate pools never change the metric scales.
+// preference weights. Neutral weights contribute no preference loss.
 func Score(loss Losses, weights ObjectiveWeights) (float64, error) {
+	if weights == (ObjectiveWeights{}) {
+		return 0, nil
+	}
 	denominator := weights.Cost + weights.Effort + weights.Variety
 	if denominator <= 0 {
 		return 0, errors.New("objective weights must have a positive sum")
@@ -50,9 +53,6 @@ type ScoredCandidate struct {
 }
 
 func RankCandidates(candidates []Candidate, weights ObjectiveWeights) ([]ScoredCandidate, error) {
-	if weights.Cost+weights.Effort+weights.Variety <= 0 {
-		weights = ObjectiveWeights{Cost: 1, Effort: 1, Variety: 1}
-	}
 	out := make([]ScoredCandidate, 0, len(candidates))
 	for _, candidate := range candidates {
 		if !candidate.Eligible {
@@ -66,8 +66,8 @@ func RankCandidates(candidates []Candidate, weights ObjectiveWeights) ([]ScoredC
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Score == out[j].Score {
-			if out[i].Candidate.InRotation != out[j].Candidate.InRotation {
-				return out[i].Candidate.InRotation
+			if out[i].Candidate.PreferenceRank != out[j].Candidate.PreferenceRank {
+				return out[i].Candidate.PreferenceRank < out[j].Candidate.PreferenceRank
 			}
 			return out[i].Candidate.ID < out[j].Candidate.ID
 		}
@@ -106,9 +106,6 @@ func evaluatePlan(draft Draft, metrics map[string]Losses, priorities ObjectivePr
 			continue
 		}
 		weights := priorities.For(occurrence.Key())
-		if weights.Cost+weights.Effort+weights.Variety <= 0 {
-			weights = ObjectiveWeights{Cost: 1, Effort: 1, Variety: 1}
-		}
 		score, err := Score(loss, weights)
 		if err != nil {
 			return PlanEvaluation{}, err

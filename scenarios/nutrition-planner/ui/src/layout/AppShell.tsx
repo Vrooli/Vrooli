@@ -27,6 +27,7 @@ const isOnline = () => navigator.onLine;
 export function AppShell() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  const isCooking = pathname.startsWith("/cook/");
   const navigate = useNavigate();
   const { resolved, setTheme } = useTheme();
   const evening = resolved === "dark";
@@ -44,7 +45,7 @@ export function AppShell() {
 
   return (
     <LibraryAppShell
-      className="nooch-shell"
+      className={isCooking ? "nooch-shell nooch-shell-cooking" : "nooch-shell"}
       density="sidebar"
       header={<NavLink className="nooch-mobile-brand" to="/">{brand}</NavLink>}
       mobileNav="tabs"
@@ -71,7 +72,7 @@ export function AppShell() {
             {evening ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
           </button>
           <NavLink
-            className="app-icon-button"
+            className="app-icon-button nooch-settings-link"
             aria-label={t(strings.layout.nav.settings)}
             to="/settings"
             aria-current={pathname === "/settings" ? "page" : undefined}

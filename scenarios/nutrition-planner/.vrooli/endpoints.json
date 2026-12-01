@@ -242,6 +242,38 @@
       "category": "recipe"
     },
     {
+      "id": "recipe_set_favorite",
+      "path": "/vrooli.nutrition_planner.v1.recipe.RecipeService/SetRecipeFavorite",
+      "method": "POST",
+      "summary": "Set personal recipe favorite",
+      "description": "",
+      "category": "recipe"
+    },
+    {
+      "id": "recipe_fork_draft",
+      "path": "/vrooli.nutrition_planner.v1.recipe.RecipeService/ForkRecipeDraft",
+      "method": "POST",
+      "summary": "Adapt a pinned recipe as a draft",
+      "description": "",
+      "category": "recipe"
+    },
+    {
+      "id": "recipe_get_starter",
+      "path": "/vrooli.nutrition_planner.v1.recipe.RecipeService/GetStarterRecipe",
+      "method": "POST",
+      "summary": "Review a pinned starter recipe",
+      "description": "",
+      "category": "recipe"
+    },
+    {
+      "id": "recipe_save_starter",
+      "path": "/vrooli.nutrition_planner.v1.recipe.RecipeService/SaveStarterRecipe",
+      "method": "POST",
+      "summary": "Save a starter recipe in a private collection",
+      "description": "",
+      "category": "recipe"
+    },
+    {
       "id": "catalog_list",
       "path": "/vrooli.nutrition_planner.v1.catalog.CatalogService/ListCatalog",
       "method": "POST",
@@ -366,6 +398,14 @@
       "path": "/vrooli.nutrition_planner.v1.cooking.CookingService/GetSession",
       "method": "POST",
       "summary": "Resume a saved cooking session",
+      "description": "",
+      "category": "cooking"
+    },
+    {
+      "id": "cooking_sync_timers",
+      "path": "/vrooli.nutrition_planner.v1.cooking.CookingService/SyncTimers",
+      "method": "POST",
+      "summary": "Reconcile cooking timer deadlines with the server clock",
       "description": "",
       "category": "cooking"
     },
@@ -850,6 +890,14 @@
       "category": "planning"
     },
     {
+      "id": "planning_meal_portions_preview",
+      "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/PreviewMealPortions",
+      "method": "POST",
+      "summary": "Review the effects of resizing a saved meal",
+      "description": "",
+      "category": "planning"
+    },
+    {
       "id": "planning_prepared_coverage",
       "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/GetPreparedCoverage",
       "method": "POST",
@@ -878,6 +926,14 @@
       "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/GetShoppingPreview",
       "method": "POST",
       "summary": "Read an honest plan-derived shopping preview",
+      "description": "",
+      "category": "shopping"
+    },
+    {
+      "id": "planning_shopping_acquisitions",
+      "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/ListShoppingAcquisitions",
+      "method": "POST",
+      "summary": "Read confirmed purchase history and linked stock evidence",
       "description": "",
       "category": "shopping"
     },
@@ -926,6 +982,14 @@
       "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/RecoverShoppingPurchase",
       "method": "POST",
       "summary": "Undo or correct a recorded purchase review",
+      "description": "",
+      "category": "shopping"
+    },
+    {
+      "id": "planning_shopping_purchase_correction_preview",
+      "path": "/vrooli.nutrition_planner.v1.planning.PlanningService/PreviewShoppingPurchaseCorrection",
+      "method": "POST",
+      "summary": "Preview stock effects of a purchase correction",
       "description": "",
       "category": "shopping"
     },

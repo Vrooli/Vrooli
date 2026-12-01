@@ -1,10 +1,11 @@
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { strings } from "../../consts/strings";
 import { i18n, useTranslation } from "../../i18n";
-import { ArrowDown, ArrowRight } from "lucide-react";
+import { ArrowDown, ArrowRight, Info } from "lucide-react";
 import { dependencyLabel, ingredientQuantity, timingLabel, type GraphInput, type GraphStep, type MethodGraph } from "./methodGraph";
 
 type MapProps = { graph: MethodGraph; onOpenStep: (index: number) => void; focusedStep?: number };
+type Connection = { key: string; path: string; label: string; x: number; y: number; width: number };
 
 const phoneQuery = "(max-width: 700px)";
 function subscribeToPhoneLayout(listener: () => void) {
@@ -55,7 +56,7 @@ export function IngredientList({ graph, checklist }: { graph: MethodGraph; check
 function MethodDiagram({ graph, onOpenStep, focusedStep }: MapProps) {
   const arrowId = useId();
   const container = useRef<HTMLDivElement>(null);
-  const [connections, setConnections] = useState<string[]>([]);
+  const [connections, setConnections] = useState<Connection[]>([]);
   const stages = Array.from({ length: 1 + Math.max(...graph.steps.map((step) => step.stage)) }, (_, index) => graph.steps.filter((step) => step.stage === index));
   const lanes = new Map<number, number>();
   const laneAverage = (step: GraphStep) => step.dependencies.reduce((sum, id) => sum + (lanes.get(id) ?? 0.5), 0) / Math.max(1, step.dependencies.length);
@@ -75,6 +76,17 @@ function MethodDiagram({ graph, onOpenStep, focusedStep }: MapProps) {
       const vertical = layout.flexDirection === "column";
       const direction = layout.direction === "rtl" ? -1 : 1;
       const bounds = new Map(buttons.map((button) => [Number(button.dataset.stepNumber), button.getBoundingClientRect()]));
+      const phoneLabels = new Map<number, Set<string>>();
+      if (vertical) {
+        for (const step of graph.steps) {
+          for (const input of step.inputs) {
+            if (input.kind !== "component" || !step.dependencies.includes(input.producer)) continue;
+            const names = phoneLabels.get(input.producer) ?? new Set<string>();
+            names.add(input.name);
+            phoneLabels.set(input.producer, names);
+          }
+        }
+      }
       const paths = graph.steps.flatMap((step) => {
         const target = bounds.get(step.number);
         if (!target) return [];
@@ -85,21 +97,31 @@ function MethodDiagram({ graph, onOpenStep, focusedStep }: MapProps) {
           ? a.rect.left + a.rect.width / 2 - b.rect.left - b.rect.width / 2
           : a.rect.top + a.rect.height / 2 - b.rect.top - b.rect.height / 2);
         return sources.map(({ number: dependency, rect: source }, index) => {
+          const key = `${dependency}:${step.number}`;
+          const label = vertical
+            ? Array.from(phoneLabels.get(dependency) ?? []).join(" · ")
+            : step.inputs.flatMap((input) => input.kind === "component" && input.producer === dependency ? [input.name] : []).join(" · ");
           const port = sources.length === 1 ? .5 : .22 + .56 * index / (sources.length - 1);
           const skipsStage = step.stage - (graph.steps[dependency - 1]?.stage ?? 0) > 1;
           if (vertical) {
+            // Keep one label in the producer's own column even when its
+            // components feed more than one destination.
+            phoneLabels.delete(dependency);
             const x1 = source.left - origin.left + source.width / 2;
             const x2 = target.left - origin.left + target.width * port;
             const y1 = source.bottom - origin.top;
             const y2 = target.top - origin.top - 4;
             const bend = y2 - 10 - Math.min(13, index * 4);
+            const labelPosition = { x: x1, y: y1 + Math.min(10, (y2 - y1) / 2), width: Math.min(114, source.width) };
             const sourceStageBottom = byNumber.get(dependency)?.parentElement?.getBoundingClientRect().bottom ?? source.bottom;
             if (skipsStage || source.bottom < sourceStageBottom - 4) {
               const laneOffset = 3 + (index % 3) * 2;
-              const lane = x1 < origin.width / 2 ? laneOffset : origin.width - laneOffset;
-              return `M ${x1} ${y1} V ${y1 + 4} H ${lane} V ${bend} H ${x2} V ${y2}`;
+              const left = x1 < origin.width / 2;
+              const lane = left ? laneOffset : origin.width - laneOffset;
+              return { key, label, ...labelPosition,
+                path: `M ${x1} ${y1} V ${y1 + 4} H ${lane} V ${bend} H ${x2} V ${y2}` };
             }
-            return `M ${x1} ${y1} V ${bend} H ${x2} V ${y2}`;
+            return { key, label, ...labelPosition, path: `M ${x1} ${y1} V ${bend} H ${x2} V ${y2}` };
           }
           const x1 = (direction === 1 ? source.right : source.left) - origin.left;
           const x2 = (direction === 1 ? target.left : target.right) - origin.left - direction * 4;
@@ -107,10 +129,15 @@ function MethodDiagram({ graph, onOpenStep, focusedStep }: MapProps) {
           const y2 = target.top - origin.top + target.height * port;
           const bend = x2 - direction * (8 + 24 * (1 - port));
           if (skipsStage) {
-            const lane = origin.height - 7 - (index % 4) * 5;
-            return `M ${x1} ${y1} H ${x1 + direction * 12} V ${lane} H ${bend} V ${y2} H ${x2}`;
+            const above = y1 < origin.height / 2;
+            const offset = 9 + (index % 3) * 12;
+            const lane = above ? offset : origin.height - offset;
+            const exit = x1 + direction * (10 + (index % 3) * 5);
+            return { key, label, x: (x1 + bend) / 2, y: lane + (above ? 9 : -9), width: Math.abs(bend - x1) - 18,
+              path: `M ${x1} ${y1} H ${exit} V ${lane} H ${bend} V ${y2} H ${x2}` };
           }
-          return `M ${x1} ${y1} H ${bend} V ${y2} H ${x2}`;
+          return { key, label, x: (x1 + x2) / 2, y: Math.min(y1, y2) - 9, width: Math.abs(x2 - x1) - 4,
+            path: `M ${x1} ${y1} H ${bend} V ${y2} H ${x2}` };
         });
       });
       setConnections(paths);
@@ -129,15 +156,22 @@ function MethodDiagram({ graph, onOpenStep, focusedStep }: MapProps) {
         <defs><marker id={arrowId} markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
           <path d="M 0 0 L 7 3.5 L 0 7 Z" fill="currentColor" />
         </marker></defs>
-        {connections.map((path, index) => <path key={index} d={path} stroke="currentColor" strokeWidth="1.5" fill="none" markerEnd={`url(#${arrowId})`} />)}
+        {connections.map(({ key, path }) => <path key={key} d={path} stroke="currentColor" strokeWidth="1.5" fill="none" markerEnd={`url(#${arrowId})`} />)}
       </svg>
-      {stages.map((steps, index) => <div className="recipe-diagram-stage" key={index}>
-        {steps.map((step) => <button type="button" className="recipe-node" key={step.step.id} data-step-number={step.number} aria-current={focusedStep === step.number - 1 ? "step" : undefined} onClick={() => onOpenStep(step.number - 1)}>
-          <strong><span>{step.number}</span> {step.title}</strong>
-          <span className="recipe-node-dependency">{dependencyLabel(step)}</span>
-          {step.outputs.length > 0 && <small><ArrowRight size={13} aria-hidden /> {step.outputs.map((output) => output.name).join(" · ")}</small>}
-        </button>)}
-      </div>)}
+      {stages.map((steps, index) => {
+        const onlyStep = steps.length === 1 ? steps[0] : undefined;
+        const branching = onlyStep?.dependencies.length === 1 && (stages[index - 1]?.length ?? 0) > 1;
+        const lane = branching ? laneAverage(onlyStep) < .5 ? "start" : "end" : undefined;
+        return <div className="recipe-diagram-stage" key={index} data-branch-lane={lane}>
+          {steps.map((step) => <button type="button" className="recipe-node" key={step.step.id} data-step-number={step.number} aria-current={focusedStep === step.number - 1 ? "step" : undefined} onClick={() => onOpenStep(step.number - 1)}>
+            <strong><span>{step.number}</span> {step.title}</strong>
+            <span className="recipe-node-dependency">{dependencyLabel(step)}</span>
+            {step.outputs.length > 0 && <small><ArrowRight size={13} aria-hidden /> {step.outputs.map((output) => output.name).join(" · ")}</small>}
+          </button>)}
+        </div>;
+      })}
+      {connections.filter(({ label, width }) => label && width > 24).map(({ key, label, width, x, y }) =>
+        <span key={key} className="recipe-connector-label" aria-hidden="true" style={{ left: x, top: y, maxWidth: width }}>{label}</span>)}
     </div>
   </div>;
 }
@@ -222,6 +256,7 @@ export function RecipeMap({ graph, onOpenStep, focusedStep }: MapProps) {
       <AllocationMatrix graph={graph} onOpenStep={onOpenStep} />
     </section>}
     <div className="recipe-map-return">
+      <p className="recipe-display-note"><Info size={17} aria-hidden /> {t(strings.recipe.mapScaleNote)}</p>
       <button type="button" className="recipe-control recipe-primary" onClick={() => onOpenStep(readingStep)}>{t(strings.recipe.openReadingStep, { number: readingStep + 1 })} <ArrowRight size={16} aria-hidden /></button>
     </div>
   </>;

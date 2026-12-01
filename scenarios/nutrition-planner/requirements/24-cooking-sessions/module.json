@@ -103,9 +103,23 @@
       "validation": [
         {
           "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/handlers/cooking/connect_handler_test.go::TestSyncTimersRecordsOneAuthoritativeExpiry",
+          "notes": "Concurrent requests persist one authoritative expiry. An explicit reset starts a new timer generation, and the session retains cooking progress and identity."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "ui/src/features/recipe/cookTimerClock.test.ts",
+          "notes": "The display stays anchored to monotonic elapsed time until a foreground server check can replace an uncertain clock."
+        },
+        {
+          "type": "test",
           "phase": "integration",
           "status": "planned",
-          "notes": "Planned: a timer expiring with two tabs open records one expiry and one alert (AT-028); a paused timer changed offline reconciles on reconnect (R22)."
+          "notes": "Nine mounted disposable Chromium cases covered one durable expiry and one in-app announcement across two tabs, sibling actions, reload, offline reconciliation, stale action and a one-hour wall-clock jump. The managed browser gate remains open (AT-028, R22)."
         }
       ]
     },
@@ -146,6 +160,13 @@
         "inventory"
       ],
       "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/meal_journey_test.go::TestMountedMealJourneyReconcilesPlanStockAndIntake",
+          "notes": "Finishing the pinned session records no intake. Repeated batch confirmation applies raw deductions once; a separately recorded portion reduces prepared stock only once."
+        },
         {
           "type": "test",
           "phase": "integration",

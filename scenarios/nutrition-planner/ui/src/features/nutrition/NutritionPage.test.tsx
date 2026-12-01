@@ -31,6 +31,14 @@ import { NutritionPage } from "./NutritionPage";
 
 describe("NutritionPage", () => {
   beforeEach(async () => { await setLocale("en"); vi.clearAllMocks(); listCatalogRevisions.mockResolvedValue([]); listTargets.mockResolvedValue([]); listIntakes.mockResolvedValue([]); listSupplementSchedules.mockResolvedValue([]); listRoutineTemplates.mockResolvedValue([]); getCoverage.mockResolvedValue([]); });
+  it.each([
+    ["nutrition-routine", strings.nutritionPage.dailyRoutine],
+    ["nutrition-supplements", strings.nutritionPage.supplementSchedule],
+  ] as const)("focuses the requested section after loading %s", async (fragment, headingKey) => {
+    renderWithProviders(<NutritionPage />, { routerEntries: [`/nutrition?workspace=w1#${fragment}`] });
+    expect(await screen.findByRole("heading", { name: i18n.t(headingKey) })).toHaveFocus();
+  });
+
   it("offers pinned catalog revisions for evidence-backed supplement schedules", async () => {
     listCatalogRevisions.mockResolvedValue([create(CatalogRevisionSchema, { id: "vitamin-d", revision: 3n, name: "Vitamin D", productName: "D3 softgel", servingQuantity: "1", servingUnit: "capsule", nutrients: [create(NutrientValueSchema, { nutrientId: "vitamin_d", amount: "25", unit: "mcg", basis: "1", basisUnit: "capsule", evidence: "label" })] })]);
     renderWithProviders(<NutritionPage />);

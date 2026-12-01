@@ -74,7 +74,7 @@ func Generate(in GenerateInput) Draft {
 			if err != nil {
 				return result
 			}
-			if len(ranked) > 1 && reverseTie && ranked[0].Score == ranked[1].Score && ranked[0].Candidate.InRotation == ranked[1].Candidate.InRotation {
+			if len(ranked) > 1 && reverseTie && ranked[0].Score == ranked[1].Score && ranked[0].Candidate.PreferenceRank == ranked[1].Candidate.PreferenceRank {
 				ranked[0], ranked[1] = ranked[1], ranked[0]
 			}
 			rankings[weights] = ranked
@@ -98,7 +98,7 @@ func Generate(in GenerateInput) Draft {
 				if used[candidate.ID] {
 					score += weights.repeatPenalty()
 				}
-				if chosen == nil || score < chosenScore {
+				if chosen == nil || score < chosenScore || (score == chosenScore && candidate.PreferenceRank < chosen.PreferenceRank) {
 					chosen, slotFit, chosenScore = candidate, fit, score
 				}
 			} else {
@@ -130,7 +130,7 @@ func Generate(in GenerateInput) Draft {
 		if slotFit.Message != "" {
 			reason = slotFit.Message + " " + reason
 		}
-		if chosen.InRotation {
+		if chosen.PreferenceRank == RotationPreferenceRank {
 			reason += " · Saved in your rotation"
 		}
 		result.Occurrences = append(result.Occurrences, Occurrence{Date: slot.Date, SlotName: slot.SlotName, Mode: slot.Mode, Quantity: slot.Quantity, RecipeID: chosen.ID, RecipeName: chosen.Name, Reason: reason, Locked: false})

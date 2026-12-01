@@ -37,7 +37,7 @@ export async function saveProfileDraft(workspaceId: string, draftJson: string, e
   return response.profile;
 }
 
-export type ProfileEdit = { workspaceId: string; expectedRevision?: bigint; householdServings?: number; completeSetup?: boolean; setupDraftJson?: string; preset: string; excludedGroups: string[]; allergies: string[]; appliances: string[]; cookware?: string[]; tools?: string[]; costWeight: number; effortWeight: number; varietyWeight: number };
+export type ProfileEdit = { workspaceId: string; expectedRevision?: bigint; householdServings?: number; completeSetup?: boolean; setupDraftJson?: string; preset: string; excludedGroups: string[]; allergies: string[]; appliances: string[]; cookware?: string[]; tools?: string[]; costWeight: number; effortWeight: number; varietyWeight: number; useNeutralRanking?: boolean };
 
 export type SavedPlanAssessment = NonNullable<PreviewProfileResponse["savedPlanEligibility"]>;
 

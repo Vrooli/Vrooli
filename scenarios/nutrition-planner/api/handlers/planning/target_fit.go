@@ -64,7 +64,7 @@ func generationTargetChoices(draft internal.Draft, candidates []internal.Candida
 			if fit.Message != "" {
 				next.Reason = fit.Message + " " + next.Reason
 			}
-			if candidate.InRotation {
+			if candidate.PreferenceRank == internal.RotationPreferenceRank {
 				next.Reason += " · Saved in your rotation"
 			}
 			alternatives = append(alternatives, nutrition.PlanMealChoice{Meal: next, Rank: item.Score})

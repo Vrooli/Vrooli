@@ -28,6 +28,8 @@ export function readPurchaseDraft(workspaceId: string, fromDate?: string, toDate
       && "unit" in row && typeof row.unit === "string"
       && "price" in row && typeof row.price === "string"
       && "omitted" in row && typeof row.omitted === "boolean"
+      && (!("pickupId" in row) || typeof row.pickupId === "string")
+      && (!("purchaseOnly" in row) || typeof row.purchaseOnly === "boolean")
     );
     if (rows.length === value.rows.length && new Set(rows.map(({ key }) => key)).size === rows.length) return { reviewId: value.reviewId, baseRevision: value.baseRevision, rows };
   } catch { /* A malformed draft cannot be used for a purchase. */ }
@@ -57,19 +59,49 @@ export function purchaseContext(revision: bigint, lines: ShoppingLine[], draft: 
     revision: revision.toString(),
     items: relevant.map(({ key }) => {
       const line = current.get(key);
-      return line && [line.key, line.label, line.need, line.stock, line.missing, line.manualFulfilled, line.actualQuantity, line.actualUnit, line.purchaseOmitted];
+      return line && [line.key, line.label, line.need, line.stock, line.missing, line.manualFulfilled, line.actualQuantity, line.actualUnit, line.purchaseOmitted, line.pickup?.id];
     }),
   };
   return JSON.stringify(context);
 }
 
-type PurchaseLineRequest = Readonly<{ lineKey: string; itemId: string; amount: string; unit: string; price: string; omitted: boolean }>;
-export type PendingPurchase = Readonly<{ workspaceId: string; reviewId: string; lines: readonly PurchaseLineRequest[] }>;
+export function withCurrentPickups(rows: DraftPurchaseRow[], lines: ShoppingLine[]) {
+  const current = new Map(lines.map((line) => [line.key, line]));
+  const drafts = new Map(rows.map((row) => [row.key, row]));
+  return [
+    ...rows.filter((row) => !row.pickupId && !current.get(row.key)?.pickup),
+    ...lines.flatMap((line) => {
+      const pickup = line.pickup;
+      if (!pickup) return [];
+      const saved = drafts.get(line.key);
+      return [saved?.pickupId === pickup.id ? saved : {
+        key: line.key, label: line.label, amount: pickup.amount, unit: pickup.unit,
+        price: "", omitted: false, pickupId: pickup.id,
+      }];
+    }),
+  ];
+}
+
+export function hasPickupConflict(rows: DraftPurchaseRow[], lines: ShoppingLine[]) {
+  const current = new Map(lines.map((line) => [line.key, line.pickup?.id]));
+  return rows.some((row) => (row.amount.trim() || row.omitted) && row.pickupId !== current.get(row.key));
+}
+
+type PurchaseLineRequest = Readonly<{ lineKey: string; itemId: string; amount: string; unit: string; price: string; omitted: boolean; pickupId?: string; purchaseOnly?: boolean }>;
+export type PendingPurchase = Readonly<{
+  workspaceId: string;
+  reviewId: string;
+  lines: readonly PurchaseLineRequest[];
+  stockBefore?: Readonly<Record<string, string>>;
+}>;
 
 function pendingPurchaseKey(workspaceId: string) { return `nutrition-planner.groceries.pending-purchase:${workspaceId}`; }
 
-export function immutablePurchase(workspaceId: string, reviewId: string, lines: readonly PurchaseLineRequest[]): PendingPurchase {
-  return Object.freeze({ workspaceId, reviewId, lines: Object.freeze(lines.map((line) => Object.freeze({ ...line }))) });
+export function immutablePurchase(workspaceId: string, reviewId: string, lines: readonly PurchaseLineRequest[], stockBefore?: Readonly<Record<string, string>>): PendingPurchase {
+  return Object.freeze({
+    workspaceId, reviewId, lines: Object.freeze(lines.map((line) => Object.freeze({ ...line }))),
+    ...(stockBefore && Object.keys(stockBefore).length > 0 && { stockBefore: Object.freeze({ ...stockBefore }) }),
+  });
 }
 
 export function readPendingPurchase(workspaceId: string): PendingPurchase | undefined {
@@ -87,8 +119,16 @@ export function readPendingPurchase(workspaceId: string): PendingPurchase | unde
       && "unit" in line && typeof line.unit === "string"
       && "price" in line && typeof line.price === "string"
       && "omitted" in line && typeof line.omitted === "boolean"
+      && (!("pickupId" in line) || typeof line.pickupId === "string")
+      && (!("purchaseOnly" in line) || typeof line.purchaseOnly === "boolean")
     );
-    return validLines.length === value.lines.length ? immutablePurchase(workspaceId, value.reviewId, validLines) : undefined;
+    if (validLines.length !== value.lines.length) return undefined;
+    const stock = value.stockBefore;
+    const stockBefore = stock && typeof stock === "object" ? Object.fromEntries(validLines.flatMap(({ lineKey }) => {
+      const quantity = stock[lineKey];
+      return typeof quantity === "string" && /^\d+(?:\.\d+)?\s+\S/.test(quantity) ? [[lineKey, quantity]] : [];
+    })) : undefined;
+    return immutablePurchase(workspaceId, value.reviewId, validLines, stockBefore);
   } catch { return undefined; }
 }
 
@@ -119,6 +159,7 @@ export function hasPurchaseReceipt(pending: PendingPurchase | undefined, receipt
   return pending.lines.every((draft) => {
     const line = recorded.get(draft.lineKey);
     return line && line.itemId === draft.itemId && line.unit === draft.unit && line.price === draft.price && line.omitted === draft.omitted
+      && (line.pickupId || "") === (draft.pickupId || "") && Boolean(line.purchaseOnly) === Boolean(draft.purchaseOnly)
       && normalizeQuantity(line.amount) === normalizeQuantity(draft.amount);
   });
 }

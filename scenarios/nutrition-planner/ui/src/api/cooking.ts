@@ -6,6 +6,12 @@ const client = createClient(CookingService, transport);
 const freshClient = createClient(CookingService, freshTransport);
 export type { CookingSession, Timer };
 
+export async function syncCookingTimers(workspaceId: string, sessionId: string): Promise<{ session: CookingSession; serverNow: string }> {
+  const response = await freshClient.syncTimers({ workspaceId, sessionId });
+  if (!response.session || !response.serverNow) throw new Error("The API returned no timer clock sample.");
+  return { session: response.session, serverNow: response.serverNow };
+}
+
 export async function startCookingSession(input: { workspaceId: string; sessionId: string; recipeId: string; recipeRevision: bigint; methodId: string; scale: string }): Promise<CookingSession> {
   const response = await client.startSession(input);
   if (!response.session) throw new Error("The API returned no cooking session.");

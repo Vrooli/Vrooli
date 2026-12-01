@@ -41,6 +41,36 @@ func TestEvaluateUnknownRules(t *testing.T) {
 	}
 }
 
+func TestEvaluateKnownMinimumDoesNotCompletePartialEvidence(t *testing.T) {
+	target := Target{NutrientID: "protein", Lower: d(t, "40"), Upper: decimalx.Unknown}
+	partial := Result{NutrientID: "protein", Known: d(t, "40.5")}
+	if got := Evaluate(partial, target); got.Status != Pass {
+		t.Fatalf("known minimum: %#v", got)
+	}
+	target.Upper = d(t, "50")
+	if got := Evaluate(partial, target); got.Status != Unknown {
+		t.Fatalf("unresolved range: %#v", got)
+	}
+	partial.NutrientID, target.NutrientID, target.Upper = "signed_measure", "signed_measure", decimalx.Unknown
+	if got := Evaluate(partial, target); got.Status != Unknown {
+		t.Fatalf("unverified nonnegative quantities: %#v", got)
+	}
+}
+
+func TestAggregateScopeDistinguishesMissingEvidenceFromMeasuredZero(t *testing.T) {
+	target := Target{NutrientID: "vitamin_b12", Lower: d(t, "0"), Upper: decimalx.Unknown}
+	intakes := []Intake{{NutrientID: target.NutrientID, Planned: decimalx.Unknown}}
+	missing, err := AggregateScope(target.NutrientID, "planned_day", intakes)
+	if err != nil || !missing.Known.IsUnknown() || missing.Complete || Evaluate(missing, target).Status != Unknown {
+		t.Fatalf("missing evidence = %#v, %v", missing, err)
+	}
+	intakes[0].Planned = d(t, "0")
+	zero, err := AggregateScope(target.NutrientID, "planned_day", intakes)
+	if err != nil || !zero.Known.IsZero() || !zero.Complete || Evaluate(zero, target).Status != Pass {
+		t.Fatalf("measured zero = %#v, %v", zero, err)
+	}
+}
+
 func TestEvaluateCompleteRange(t *testing.T) {
 	result := Result{NutrientID: "protein", Known: d(t, "41.5"), Complete: true}
 	got := Evaluate(result, Target{NutrientID: "protein", Lower: d(t, "40"), Upper: d(t, "50")})

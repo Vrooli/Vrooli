@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, ChefHat, FileDown, Info, Minus, Plus } from "lucide-react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { ArrowLeft, ChefHat, FileDown, Heart, Info, Minus, Plus } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { Recipe, RecipeMethod } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
 import { strings } from "../../consts/strings";
@@ -8,15 +9,15 @@ import { selectors } from "../../consts/selectors";
 import { useTranslation } from "../../i18n";
 import { isPlannedCookSession, plannedCookSessionID } from "../../lib/prepLinks";
 import { ensureWorkspace } from "../../api/workspace";
-import { getRecipeCoverage } from "../../api/nutrition";
-import { CoverageTable } from "../nutrition/CoverageTable";
-import { getRecipeRevision } from "../../api/recipes";
+import { applyPlan, getPlan, previewMealPortions } from "../../api/planning";
+import { getRecipeRevision, setRecipeFavorite } from "../../api/recipes";
 import { exportRecipePDF } from "../../api/portability";
 import { listCookingSessions, startCookingSession, type CookingSession } from "../../api/cooking";
 import { MealMediaFrame } from "../media/mealMedia";
-import { buildMethodGraph, isValidYield, readableName, type MethodGraph } from "./methodGraph";
+import { buildMethodGraph, isValidYield, methodTiming, readableName, type MethodGraph } from "./methodGraph";
 import { IngredientList, RecipeMap, StepDetails } from "./RecipeMap";
-import { exceedsYield } from "./scaling";
+import { exceedsYield, plannedPortions } from "./scaling";
+import { RecipeNutrition, RecipePortionComparison, RecipeScaleReview, RecipeSource } from "./RecipeEvidence";
 import "./recipe.css";
 
 const views = [
@@ -66,46 +67,13 @@ function shiftYield(value: string, delta: number) {
   return [Number(whole) + delta, fraction].filter((part) => part !== undefined).join(".");
 }
 
-function RecipeNotes({ recipe }: { recipe: Recipe }) {
-  const { t } = useTranslation();
-  const source = /^https?:\/\//i.test(recipe.sourceUrl) ? recipe.sourceUrl : "";
-  return <div className="recipe-reading">
-    <section className="recipe-panel"><h2>{t(strings.recipe.notes)}</h2><p className="recipe-prose">{recipe.notes || t(strings.recipe.noNotes)}</p>
-      {source && <a href={source}>{t(strings.recipe.openSource)} <ArrowRight size={14} aria-hidden /></a>}
-    </section>
-    <section className="recipe-panel"><h2>{t(strings.recipe.original)}</h2><p className="recipe-prose">{recipe.originalText || t(strings.recipe.noOriginal)}</p></section>
-  </div>;
-}
-
-function RecipeNutrition({ recipe, workspaceId, quantity }: { recipe: Recipe; workspaceId: string; quantity: string }) {
-  const { t } = useTranslation();
-  const [scope, setScope] = useState<"serving" | "yield">("yield");
-  const selectedQuantity = scope === "serving" ? "1" : quantity;
-  const query = useQuery({
-    queryKey: ["recipe-coverage", workspaceId, recipe.id, recipe.revision.toString(), selectedQuantity],
-    queryFn: () => getRecipeCoverage({ workspaceId, recipeId: recipe.id, recipeRevision: recipe.revision, quantity: selectedQuantity }),
-    enabled: isValidYield(recipe.canonicalYield) && isValidYield(selectedQuantity),
-  });
-  const allergens = Object.entries(recipe.allergenEvidence).sort(([a], [b]) => a.localeCompare(b));
-  return <section className="recipe-panel">
-    <h2>{t(strings.recipe.evidence)}</h2>
-    {isValidYield(recipe.canonicalYield) ? <>
-      <label className="recipe-scope">{t(strings.recipe.nutritionAmount)}
-        <select className="recipe-control" value={scope} onChange={(event) => setScope(event.target.value === "serving" ? "serving" : "yield")}>
-          <option value="yield">{t(strings.recipe.selectedYield, { amount: quantity, unit: recipe.servingUnit || t(strings.recipe.servings) })}</option>
-          <option value="serving">{t(strings.recipe.perServing)}</option>
-        </select>
-      </label>
-      {query.isPending && <p role="status">{t(strings.recipe.loadingEvidence)}</p>}
-      {query.isError && <p role="alert">{t(strings.recipe.evidenceError)} <button type="button" className="recipe-control" onClick={() => void query.refetch()}>{t(strings.recipe.retry)}</button></p>}
-      {query.data && <CoverageTable coverage={query.data} />}
-    </> : <p>{t(strings.recipe.evidenceYield)}</p>}
-    <h3>{t(strings.recipe.allergens)}</h3>
-    {allergens.length ? <ul className="recipe-input-list">{allergens.map(([allergen, status]) => <li key={allergen}><span>{readableName(allergen)}</span><strong>{readableName(status)}</strong></li>)}</ul> : <p>{t(strings.recipe.noAllergens)}</p>}
-  </section>;
-}
-
 export function RecipeDetailPage() {
+  const { id, revision } = useParams();
+  const [query] = useSearchParams();
+  return <RecipeDetail key={`${id}:${revision}:${query}`} />;
+}
+
+function RecipeDetail() {
   const { id = "", revision = "" } = useParams();
   const { t } = useTranslation();
   const [query] = useSearchParams();
@@ -122,6 +90,8 @@ export function RecipeDetailPage() {
   const [recipe, setRecipe] = useState<Recipe>();
   const [selectedMethodId, setSelectedMethodId] = useState("");
   const [view, setView] = useState<View>("map");
+  const [nutritionScope, setNutritionScope] = useState<"serving" | "yield">("serving");
+  const [scaleSaved, setScaleSaved] = useState("");
   const [focusedStep, setFocusedStep] = useState<number>();
   const [checkedIngredients, setCheckedIngredients] = useState<ReadonlySet<string>>(() => new Set());
   const [yieldAmount, setYieldAmount] = useState("");
@@ -179,6 +149,64 @@ export function RecipeDetailPage() {
   const overCapacity = validYield && Boolean(method?.maxBatchServings && exceedsYield(displayYield, method.maxBatchServings));
   const graph = useMemo(() => recipe ? buildMethodGraph(recipe, method, displayYield) : undefined, [recipe, method, displayYield]);
 
+  const plan = useQuery({
+    queryKey: ["recipe-plan-source", workspaceId, sourceDate],
+    queryFn: () => getPlan({ workspaceId, fromDate: sourceDate, toDate: sourceDate }, { fresh: true }),
+    enabled: Boolean(workspaceId && recipe && hasPlannedSource),
+    retry: false,
+  });
+  const savedMeal = plan.data?.draft.occurrences.find((meal) => (meal.slotName || "meal") === sourceSlot &&
+    meal.recipeId === id && meal.recipeRevision !== undefined && BigInt(meal.recipeRevision) === recipe?.revision);
+  const currentPortions = scaleSaved || plannedPortions(savedMeal);
+  const canReview = Boolean(savedMeal && currentPortions && method && hasYield && validYield && !overCapacity
+    && !scaleSaved && Number(displayYield) !== Number(currentPortions));
+  const preview = useMutation({
+    mutationFn: async () => {
+      if (!recipe || !method || !plan.data || !canReview) throw new Error(t(strings.recipe.planUnavailable));
+      return previewMealPortions({ workspaceId, expectedRevision: plan.data.draft.currentRevision,
+        meal: { date: sourceDate, slotName: sourceSlot }, recipeId: recipe.id, recipeRevision: recipe.revision,
+        methodId: method.id, portions: displayYield });
+    },
+    onError: (reason) => {
+      if (ConnectError.from(reason).code === Code.Aborted) void plan.refetch();
+    },
+  });
+  const apply = useMutation({
+    mutationFn: async () => {
+      if (!preview.data) throw new Error(t(strings.recipe.planUnavailable));
+      return applyPlan({ workspaceId, expectedRevision: preview.data.revision, draft: preview.data.draft });
+    },
+    onSuccess: () => {
+      setScaleSaved(plannedPortions(preview.data?.after) || displayYield);
+      preview.reset();
+      void plan.refetch();
+    },
+    onError: (reason) => {
+      if (ConnectError.from(reason).code === Code.Aborted) {
+        preview.reset();
+        void plan.refetch();
+      }
+    },
+  });
+  const favorite = useMutation({
+    mutationFn: async (pinned: Recipe) => {
+      const favorite = await setRecipeFavorite(workspaceId, pinned.id, !pinned.favorite);
+      return { pinned, favorite };
+    },
+    onSuccess: ({ pinned, favorite }) => {
+      setRecipe((current) => current?.id === pinned.id ? { ...current, favorite } : current);
+    },
+  });
+  const planBusy = apply.isPending || preview.isPending;
+  const scaleHeading = useRef<HTMLDivElement>(null);
+  const requestScaleFocus = useRef(false);
+  useEffect(() => {
+    if (view === "nutrition" && requestScaleFocus.current) {
+      scaleHeading.current?.focus();
+      requestScaleFocus.current = false;
+    }
+  }, [view]);
+
   useEffect(() => {
     if (view === "read" && focusStep.current !== undefined) {
       const heading = headings.current.get(focusStep.current);
@@ -202,7 +230,7 @@ export function RecipeDetailPage() {
     cookQuery.set("sourceSlot", sourceSlot);
   }
   const cookPath = (sessionId: string) => `/cook/${encodeURIComponent(sessionId)}${cookQuery.size ? `?${cookQuery}` : ""}`;
-  const activeMinutes = graph.steps.reduce((sum, { step }) => sum + (step.activeMinutes ?? 0), 0);
+  const timing = methodTiming(graph);
   const initialDisplayYield = isValidYield(requestedYield) ? requestedYield : canonicalYield;
   const readyToEat = method?.preparationMode === "ready_to_eat";
   const methodName = method?.name || method?.id;
@@ -250,6 +278,9 @@ export function RecipeDetailPage() {
 
   function updateYield(value: string) {
     setYieldAmount(value);
+    setScaleSaved("");
+    preview.reset();
+    apply.reset();
     setDownload(undefined);
   }
 
@@ -262,6 +293,7 @@ export function RecipeDetailPage() {
     });
   }
 
+  const evidenceView = view === "nutrition";
   const mapView = view === "map";
   const readingView = view === "read";
   const unit = pinned.servingUnit || t(strings.recipe.servings);
@@ -270,16 +302,33 @@ export function RecipeDetailPage() {
   const back = <Link to={returnPath} className="recipe-back"><ArrowLeft size={16} aria-hidden /> {backLabel}</Link>;
   const revisionLabel = <p className="recipe-revision">{pinned.sourceType === "starter" ? t(strings.meals.starterRecipe) : t(strings.recipe.kind)} · {t(strings.recipe.revision, { revision: pinned.revision.toString() })}</p>;
   const media = <MealMediaFrame workspaceId={workspaceId} className="recipe-hero-media" recipeId={pinned.id} recipeRevision={Number(pinned.revision)} label={pinned.name} fallbackText={t(strings.recipe.noPhoto)} showOnlyWhenAvailable />;
+  const weekPath = "/week?" + new URLSearchParams({ workspace: workspaceId, ...(hasPlannedSource ? { date: sourceDate, start: sourceDate, view: "time-cost", range: "day" } : {}) }).toString();
+  function reviewScale() {
+    if (planBusy) return;
+    if (view !== "nutrition") {
+      requestScaleFocus.current = true;
+      setView("nutrition");
+    }
+    apply.reset();
+    if (canReview) preview.mutate();
+  }
+
   const actions = <div className="recipe-actions">
     {resumable
       ? <Link className="recipe-control recipe-primary" to={cookPath(resumable.id)}><ChefHat size={17} aria-hidden /> {t(strings.recipe.resumeCook)}</Link>
       : <button type="button" className="recipe-control recipe-primary" disabled={!method || readyToEat || starting || !validYield || overCapacity} onClick={() => void startCooking()}><ChefHat size={17} aria-hidden /> {starting ? t(strings.recipe.startingCook) : t(strings.recipe.startCook)}</button>}
+    {readingView && hasPlannedSource && <button type="button" className="recipe-control recipe-plan-action" onClick={reviewScale} disabled={planBusy}>{t(strings.recipe.applyToMeal)}</button>}
+    {readingView && <button type="button" className="recipe-control recipe-favorite" aria-pressed={pinned.favorite} disabled={favorite.isPending} onClick={() => favorite.mutate(pinned)}>
+      <Heart size={17} fill={pinned.favorite ? "currentColor" : "none"} aria-hidden /> {t(strings.recipe.favorite)}
+    </button>}
     <details className="recipe-export">
       <summary className="recipe-control"><FileDown size={17} aria-hidden /> {t(strings.recipe.pdf)}</summary>
       <div className="recipe-export-popover">
         <label>{t(strings.recipe.paper)}<select className="recipe-control" value={paper} disabled={exporting} onChange={(event) => { setPaper(event.target.value); setDownload(undefined); }}><option value="LETTER">{t(strings.recipe.letter)}</option><option value="A4">{t(strings.recipe.a4)}</option></select></label>
         <button type="button" className="recipe-control" disabled={exporting || !validYield} onClick={() => void downloadPDF()}>{exporting ? t(strings.recipe.downloading) : t(strings.recipe.download)}</button>
-        {download && <a href={download.url} download={download.filename}>{t(strings.recipe.downloadAgain)}</a>}
+        <div role="status" className="recipe-export-status">
+          {download && <>{t(strings.recipe.pdfReady)} <a href={download.url} download={download.filename}>{t(strings.recipe.downloadAgain)}</a></>}
+        </div>
       </div>
     </details>
   </div>;
@@ -287,16 +336,16 @@ export function RecipeDetailPage() {
     {hasYield && <div className="recipe-serving-control">
       <label htmlFor="recipe-display-yield">{t(strings.recipe.displayedServings)}</label>
       <div className="recipe-serving-input">
-        {readingView && <button type="button" className="recipe-control" aria-label={t(strings.recipe.fewerServings)} disabled={exporting || starting || !validYield || !isValidYield(less)} onClick={() => updateYield(less)}><Minus size={15} aria-hidden /></button>}
-        <input id="recipe-display-yield" className="recipe-control recipe-yield" inputMode="decimal" value={yieldAmount} disabled={exporting || starting} aria-invalid={!validYield} aria-describedby={readingView ? "recipe-base-yield" : undefined} onChange={(event) => updateYield(event.target.value)} />
+        {readingView && <button type="button" className="recipe-control" aria-label={t(strings.recipe.fewerServings)} disabled={exporting || starting || planBusy || !validYield || !isValidYield(less)} onClick={() => updateYield(less)}><Minus size={15} aria-hidden /></button>}
+        <input id="recipe-display-yield" className="recipe-control recipe-yield" inputMode="decimal" value={yieldAmount} disabled={exporting || starting || planBusy} aria-invalid={!validYield} aria-describedby={readingView ? "recipe-base-yield" : undefined} onChange={(event) => updateYield(event.target.value)} />
         {readingView && <>
-          <button type="button" className="recipe-control" aria-label={t(strings.recipe.moreServings)} disabled={exporting || starting || !validYield || !isValidYield(more)} onClick={() => updateYield(more)}><Plus size={15} aria-hidden /></button>
-          <button type="button" className="recipe-control recipe-reset" disabled={exporting || starting || yieldAmount === initialDisplayYield} onClick={() => updateYield(initialDisplayYield)}>{t(strings.recipe.resetServings)}</button>
+          <button type="button" className="recipe-control" aria-label={t(strings.recipe.moreServings)} disabled={exporting || starting || planBusy || !validYield || !isValidYield(more)} onClick={() => updateYield(more)}><Plus size={15} aria-hidden /></button>
+          <button type="button" className="recipe-control recipe-reset" disabled={exporting || starting || planBusy || yieldAmount === initialDisplayYield} onClick={() => updateYield(initialDisplayYield)}>{t(strings.recipe.resetServings)}</button>
         </>}
       </div>
       {readingView && <p id="recipe-base-yield">{t(strings.recipe.baseYield, { amount: canonicalYield, unit })}</p>}
     </div>}
-    {pinned.methods.length > 1 && <label>{t(strings.recipe.preparationMethod)}<select className="recipe-control" value={method?.id ?? ""} disabled={exporting || starting} onChange={(event) => { setSelectedMethodId(event.target.value); setFocusedStep(undefined); setDownload(undefined); }}>
+    {pinned.methods.length > 1 && <label>{t(strings.recipe.preparationMethod)}<select className="recipe-control" value={method?.id ?? ""} disabled={exporting || starting || planBusy} onChange={(event) => { setSelectedMethodId(event.target.value); setFocusedStep(undefined); setDownload(undefined); preview.reset(); apply.reset(); }}>
       {pinned.methods.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name || candidate.id}</option>)}
     </select></label>}
     {!validYield && <p className="recipe-warning" role="status">{t(strings.recipe.positiveYield)}</p>}
@@ -310,17 +359,22 @@ export function RecipeDetailPage() {
       <div className="recipe-hero-copy">
         {!mapView && revisionLabel}
         <h1 id="recipe-detail-heading">{pinned.name}</h1>
-        <p className="recipe-hero-meta">{[methodName, hasYield ? `${displayYield} ${unit}` : t(strings.recipe.yieldUnknown), graph.steps.length > 1 ? t(strings.recipe.stepTotal, { total: graph.steps.length }) : graph.steps.length === 1 ? t(strings.recipe.stepSingle) : "", activeMinutes ? t(strings.recipe.activeMinutes, { minutes: activeMinutes }) : ""].filter(Boolean).join(" · ")}</p>
+        <p className="recipe-hero-meta">{[methodName, hasYield ? `${displayYield} ${unit}` : t(strings.recipe.yieldUnknown), graph.steps.length > 1 ? t(strings.recipe.stepTotal, { total: graph.steps.length }) : graph.steps.length === 1 ? t(strings.recipe.stepSingle) : ""].filter(Boolean).join(" · ")}</p>
       </div>
-      {!mapView && media}
+      {readingView && media}
+      {readingView && <p className="recipe-timing">
+        {timing.active === undefined ? t(strings.recipe.timeUnknown) : <>
+          <strong>{t(timing.complete ? strings.recipe.activeMinutes : strings.recipe.knownActiveMinutes, { minutes: timing.active })}</strong>
+          {timing.elapsed !== undefined && <span>{t(strings.recipe.elapsedMinutes, { minutes: timing.elapsed })}</span>}
+        </>}
+      </p>}
       {readingView && settings}
-      {!mapView && actions}
+      {readingView && actions}
     </header>
-    {!mapView && !readingView && settings}
-    {!mapView && error && <p role="alert" className="recipe-warning">{error}</p>}
+    {!mapView && (error || favorite.isError) && <p role="alert" className="recipe-warning">{error || t(strings.recipe.favoriteError)}</p>}
     <div className="recipe-view-bar">
       <div role="tablist" aria-label={t(strings.recipe.views)} className="recipe-tabs">{views.map((tab, index) => <button type="button" role="tab" id={`recipe-tab-${tab.id}`} key={tab.id} aria-selected={view === tab.id} aria-controls="recipe-tab-panel" tabIndex={view === tab.id ? 0 : -1} onClick={() => setView(tab.id)} onKeyDown={(event) => tabKey(event, index)}>{t(tab.label)}</button>)}</div>
-      {mapView && settings}
+      {(mapView || evidenceView) && settings}
     </div>
     <div className="recipe-tab-panel" id="recipe-tab-panel" role="tabpanel" aria-labelledby={`recipe-tab-${view}`}>
       {mapView && <RecipeMap graph={graph} onOpenStep={openStep} focusedStep={focusedStep} />}
@@ -329,8 +383,33 @@ export function RecipeDetailPage() {
         {!graph.steps.length && <p>{readyToEat ? t(strings.recipe.readyToEat) : t(strings.recipe.noMethod)}</p>}
         {method && <MethodRequirements method={method} />}
       </>}
-      {view === "nutrition" && <RecipeNutrition recipe={pinned} workspaceId={workspaceId} quantity={displayYield} />}
-      {view === "notes" && <RecipeNotes recipe={pinned} />}
+      {evidenceView && <div className="recipe-evidence">
+        <RecipeNutrition recipe={pinned} workspaceId={workspaceId} quantity={displayYield} scope={nutritionScope} onScope={setNutritionScope} />
+        <div className="recipe-evidence-rail">
+          <RecipeSource recipe={pinned} method={method} />
+          <div ref={scaleHeading} tabIndex={-1} className="recipe-scale-focus">
+            <RecipeScaleReview viewing={displayYield} saved={currentPortions} unit={unit}
+              reset={hasYield && Number(displayYield) !== Number(canonicalYield) && !planBusy ? () => updateYield(canonicalYield) : undefined}
+              action={!preview.data && (hasPlannedSource
+                ? canReview ? <button type="button" className="recipe-control recipe-primary" disabled={planBusy} onClick={reviewScale}>{t(preview.isPending ? strings.recipe.loadingScale : strings.recipe.reviewPlanChange)}</button>
+                  : currentPortions && !scaleSaved ? <Link className="recipe-control" to={weekPath}>{t(strings.recipe.openPlannedMeal)}</Link> : null
+                : <Link className="recipe-control" to={weekPath}>{t(strings.recipe.openWeekForScale)}</Link>)}>
+              {hasPlannedSource && plan.isPending && <p role="status">{t(strings.recipe.loadingPlanSource)}</p>}
+              {hasPlannedSource && !plan.isPending && !savedMeal && <p role="status">{t(strings.recipe.planUnavailable)} <Link to={weekPath}>{t(strings.recipe.openPlannedMeal)}</Link></p>}
+              {scaleSaved && <p role="status" className="recipe-display-note">{t(strings.recipe.scaleSaved)} <Link to={weekPath}>{t(strings.recipe.openPlannedMeal)}</Link></p>}
+              {(apply.isError || preview.isError) && <p role="alert" className="recipe-warning">
+                {apply.isError ? t(strings.recipe.applyScaleError)
+                  : ConnectError.from(preview.error).code === Code.FailedPrecondition ? ConnectError.from(preview.error).rawMessage : t(strings.recipe.previewScaleError)}
+                {" "}<Link to={weekPath}>{t(strings.recipe.openPlannedMeal)}</Link>
+              </p>}
+              {preview.data && <RecipePortionComparison review={preview.data} unit={unit} busy={apply.isPending}
+                onCancel={() => { preview.reset(); apply.reset(); scaleHeading.current?.focus(); }} onApply={() => apply.mutate()} />}
+            </RecipeScaleReview>
+          </div>
+        </div>
+      </div>}
+      {view === "notes" && <RecipeSource recipe={pinned} method={method} showSource />}
+
     </div>
     {mapView && <div className="recipe-map-resources">
       {actions}

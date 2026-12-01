@@ -47,11 +47,12 @@ export function PickupEditor({ workspaceId, line, online, busy, locked, onSave }
   }
 
   async function save() {
-    if (!parsed || parsed === "0" || !unitText || locked || busy || !online) return;
+    if (!parsed || parsed === "0" || !unitText || locked || busy) return;
+    const active = document.activeElement;
     if (!await onSave(parsed, unitText)) return;
     try { sessionStorage.removeItem(key); } catch { /* The saved pickup is available from the API. */ }
     setOpen(false);
-    button.current?.focus();
+    if (document.activeElement === active || document.activeElement === document.body) button.current?.focus();
   }
 
   return <div className="groceries-pickup-editor">
@@ -65,11 +66,11 @@ export function PickupEditor({ workspaceId, line, online, busy, locked, onSave }
         <label>{t(copy.amount)}<input aria-label={t(copy.amountLabel, { item: line.label })} inputMode="decimal" maxLength={64}
           aria-invalid={Boolean(amount && (!parsed || parsed === "0"))} disabled={busy || locked} value={amount}
           onChange={(event) => edit(event.target.value, unit)} /></label>
-        <label>{t(copy.unit)}<input aria-label={t(copy.unitLabel, { item: line.label })} maxLength={64}
+        <label>{t(copy.unit)}<input aria-label={t(copy.unitLabel, { item: line.label })} maxLength={24}
           disabled={busy || locked} value={unit} onChange={(event) => edit(amount, event.target.value)} /></label>
       </div>
       {!online && <p>{t(copy.offline)}</p>}
-      <button type="submit" className="groceries-quiet-button" disabled={!parsed || parsed === "0" || !unitText || !online || busy || locked}>
+      <button type="submit" className="groceries-quiet-button" disabled={!parsed || parsed === "0" || !unitText || busy || locked}>
         {t(busy ? copy.saving : copy.save)}
       </button>
     </form>

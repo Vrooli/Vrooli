@@ -4,6 +4,11 @@ import (
 	"strings"
 )
 
+const (
+	RotationPreferenceRank = -1
+	ReportedEffortRank     = 1
+)
+
 type Candidate struct {
 	ID                       string
 	Name                     string
@@ -14,7 +19,7 @@ type Candidate struct {
 	InputRevision            string
 	CooldownUntil            string
 	NotSuggested             bool
-	InRotation               bool
+	PreferenceRank           int
 	MealSlots                []string
 }
 type (

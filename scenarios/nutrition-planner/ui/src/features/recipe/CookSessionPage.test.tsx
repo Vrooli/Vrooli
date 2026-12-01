@@ -11,11 +11,14 @@ import { TestAppRouter } from "../../app/routes";
 import { i18n } from "../../i18n";
 import { strings } from "../../consts/strings";
 import { CookSessionPage } from "./CookSessionPage";
+import { sessionNoticeKey, timerDraftKey } from "./cookTimerIntents";
+import type { CookingSession } from "../../api/cooking";
 import { RecipeDetailPage } from "./RecipeDetailPage";
 
 type SaveCookingInput = Parameters<typeof import("../../api/cooking").saveCookingSession>[0];
 
 const getCookingSession = vi.hoisted(() => vi.fn());
+const syncCookingTimers = vi.hoisted(() => vi.fn());
 const saveCookingSession = vi.hoisted(() => vi.fn());
 const startCookingSession = vi.hoisted(() => vi.fn());
 const listCookingSessions = vi.hoisted(() => vi.fn());
@@ -24,13 +27,15 @@ const listInventoryBatches = vi.hoisted(() => vi.fn());
 const prepareInventoryBatch = vi.hoisted(() => vi.fn());
 const previewBatchPreparation = vi.hoisted(() => vi.fn());
 const getPreparedCoverage = vi.hoisted(() => vi.fn());
-vi.mock("../../api/cooking", () => ({ getCookingSession, saveCookingSession, startCookingSession, listCookingSessions }));
+vi.mock("../../api/cooking", () => ({ getCookingSession, syncCookingTimers, saveCookingSession, startCookingSession, listCookingSessions }));
 vi.mock("../../api/inventory", () => ({ listInventoryBatches, prepareInventoryBatch, previewBatchPreparation }));
 vi.mock("../../api/planning", async (importOriginal) => ({ ...await importOriginal<typeof import("../../api/planning")>(), getPreparedCoverage }));
 vi.mock("../../api/recipes", () => ({ getRecipeRevision }));
 vi.mock("../../api/workspace", () => ({ ensureWorkspace: vi.fn().mockResolvedValue({ id: "w1" }) }));
 
 const recipe = create(RecipeSchema, { id: "r1", revision: 3n, name: "Bean soup", canonicalYield: "4", servingUnit: "bowls", ingredients: [{ id: "beans", name: "Beans", amount: "2", unit: "cup" }], methods: [{ id: "stove", name: "Stovetop", steps: [{ id: "chop", instruction: "Chop vegetables" }, { id: "simmer", instruction: "Simmer for ten minutes" }] }] });
+const firstStepTitle = recipe.methods[0]!.steps[0]!.instruction;
+const timerActionName = (action: string, step = firstStepTitle) => i18n.t(strings.cook.timerActionFor, { action, step });
 const session = create(CookingSessionSchema, { id: "cook-1", workspaceId: "w1", recipeId: "r1", recipeRevision: 3n, methodId: "stove", scale: "4", currentStepIndex: 0, status: "active", version: 1n });
 
 describe("CookSessionPage", () => {
@@ -44,6 +49,21 @@ describe("CookSessionPage", () => {
     previewBatchPreparation.mockReset().mockResolvedValue({ reviewToken: "reviewed-stock", stockChanges: [], alreadyRecorded: false });
   });
   beforeEach(async () => { await i18n.changeLanguage("en"); localStorage.clear(); vi.clearAllMocks(); getCookingSession.mockResolvedValue(session); getRecipeRevision.mockResolvedValue(recipe); listInventoryBatches.mockResolvedValue([]); getPreparedCoverage.mockResolvedValue({ revision: 1n, groups: [] }); prepareInventoryBatch.mockResolvedValue({ id: "cook-session:cook-1", recipeId: "r1", recipeRevision: 3n, yieldAmount: "5", availableAmount: "5", unit: "bowls" }); saveCookingSession.mockImplementation((input: SaveCookingInput) => Promise.resolve(create(CookingSessionSchema, { ...session, currentStepIndex: input.currentStepIndex, completedSteps: input.completedSteps, timers: input.timers, status: input.finish ? "finished" : session.status, actualYield: input.actualYield ?? "", yieldUnit: input.yieldUnit ?? "", version: input.expectedVersion + 1n }))); });
+
+
+  beforeEach(() => {
+    syncCookingTimers.mockImplementation(async () => {
+      const lastRead = await getCookingSession.mock.results.at(-1)?.value as CookingSession | undefined;
+      const lastSave = await Promise.resolve(saveCookingSession.mock.results.at(-1)?.value).catch(() => undefined) as CookingSession | undefined;
+      const observed = lastSave && (!lastRead || lastSave.version > lastRead.version) ? lastSave : lastRead ?? session;
+      const now = Date.now();
+      const timers = observed.timers.map((timer) => {
+        const deadline = Date.parse(timer.startedAt) + Number(timer.durationSeconds - timer.elapsedSeconds) * 1000;
+        return !timer.pausedAt && !timer.expiredAt && deadline <= now ? { ...timer, expiredAt: new Date(deadline).toISOString() } : timer;
+      });
+      return { session: create(CookingSessionSchema, { ...observed, timers }), serverNow: new Date(now).toISOString() };
+    });
+  });
 
   it("shows the resumed cue only when a saved session is reopened", async () => {
     const user = userEvent.setup();
@@ -465,7 +485,7 @@ describe("CookSessionPage", () => {
     renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
     expect(await screen.findByText(/Check the food and equipment/)).toBeInTheDocument();
     expect(screen.getByText("9:00")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Resume" }));
+    await user.click(screen.getByRole("button", { name: timerActionName(i18n.t(strings.cook.resume)) }));
     await waitFor(() => expect(saveCookingSession).toHaveBeenCalledWith(expect.objectContaining({ timers: [expect.objectContaining({ pausedAt: "", elapsedSeconds: 60n })] })));
   });
 
@@ -474,7 +494,7 @@ describe("CookSessionPage", () => {
     const running = create(CookingSessionSchema, { ...session, timers: [create(TimerSchema, { id: "running", stepId: "chop", durationSeconds: 600n, startedAt: new Date().toISOString(), elapsedSeconds: 0n })] });
     getCookingSession.mockResolvedValue(running);
     renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
-    await user.click(await screen.findByRole("button", { name: "Add minute" }));
+    await user.click(await screen.findByRole("button", { name: timerActionName(i18n.t(strings.cook.addMinute)) }));
     await waitFor(() => expect(saveCookingSession).toHaveBeenCalledWith(expect.objectContaining({ timers: [expect.objectContaining({ id: "running", durationSeconds: 660n, startedAt: running.timers[0]?.startedAt })] })));
   });
 
@@ -483,7 +503,7 @@ describe("CookSessionPage", () => {
     const paused = create(CookingSessionSchema, { ...session, timers: [create(TimerSchema, { id: "paused", stepId: "chop", durationSeconds: 600n, startedAt: "2026-10-03T10:00:00Z", pausedAt: "2026-10-03T10:00:30Z", elapsedSeconds: 30n })] });
     getCookingSession.mockResolvedValue(paused);
     renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
-    await user.click(await screen.findByRole("button", { name: "Add minute" }));
+    await user.click(await screen.findByRole("button", { name: timerActionName(i18n.t(strings.cook.addMinute)) }));
     await waitFor(() => expect(saveCookingSession).toHaveBeenCalledWith(expect.objectContaining({ timers: [expect.objectContaining({ id: "paused", durationSeconds: 660n, startedAt: "2026-10-03T10:00:00Z", pausedAt: "2026-10-03T10:00:30Z", elapsedSeconds: 30n })] })));
   });
 
@@ -544,22 +564,27 @@ describe("CookSessionPage", () => {
     const dialog = screen.getByRole("dialog", { name: "Restart timer at 7:00?" });
     expect(dialog).toHaveAccessibleDescription(/restart at its saved duration/);
     await user.click(within(dialog).getByRole("button", { name: "Confirm reset" }));
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Cooking session changed.");
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(i18n.t(strings.cook.saveError));
     expect(saveCookingSession).toHaveBeenCalledWith(expect.objectContaining({ timers: [expect.objectContaining({
       durationSeconds: 420n, originalDurationSeconds: 0n,
     })] }));
     await user.click(within(dialog).getByRole("button", { name: "Keep timer" }));
     expect(screen.getByText("5:00")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Resume" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: timerActionName(i18n.t(strings.cook.resume)) })).toBeEnabled();
   });
 
-  it("dismisses only the selected timer", async () => {
+  it("names individual timer controls and dismisses only the selected timer", async () => {
     const user = userEvent.setup();
     const timers = ["one", "two"].map((id) => create(TimerSchema, { id, stepId: "chop", durationSeconds: 600n, startedAt: new Date().toISOString(), elapsedSeconds: 0n }));
     getCookingSession.mockResolvedValue(create(CookingSessionSchema, { ...session, timers }));
     renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
-    const dismissButtons = await screen.findAllByRole("button", { name: "Dismiss timer" });
-    await user.click(dismissButtons[0]!);
+    const first = i18n.t(strings.cook.numberedTimer, { step: firstStepTitle, number: 1 });
+    const second = i18n.t(strings.cook.numberedTimer, { step: firstStepTitle, number: 2 });
+    const firstDismiss = await screen.findByRole("button", { name: timerActionName(i18n.t(strings.cook.dismissTimer), first) });
+    expect(screen.getByRole("button", { name: timerActionName(i18n.t(strings.cook.dismissTimer), second) })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: timerActionName(i18n.t(strings.cook.pause), first) })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: timerActionName(i18n.t(strings.cook.addMinute), second) })).toBeInTheDocument();
+    await user.click(firstDismiss);
     await waitFor(() => expect(saveCookingSession).toHaveBeenCalledWith(expect.objectContaining({ timers: [expect.objectContaining({ id: "two" })] })));
   });
 
@@ -579,6 +604,11 @@ describe("CookSessionPage", () => {
     expect(screen.getByText(/Step 1 of 2/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Finish cooking" })).toBeInTheDocument();
     view.unmount();
+    const reopened = renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(screen.getByText(i18n.t(strings.cook.elapsed))).toBeInTheDocument();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    reopened.unmount();
     vi.useRealTimers();
   });
 
@@ -589,34 +619,113 @@ describe("CookSessionPage", () => {
     })] });
     getCookingSession.mockResolvedValue(saved);
     renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
-    expect(await screen.findByText("0:00")).toBeInTheDocument();
+    const elapsedCard = (await screen.findByText(i18n.t(strings.cook.elapsed))).closest("li");
+    expect(elapsedCard).toHaveTextContent(i18n.t(strings.cook.timerStepSeparate));
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
-    expect(screen.queryByRole("button", { name: "Resume" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Pause" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add minute" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Dismiss timer" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: timerActionName(i18n.t(strings.cook.resume)) })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: timerActionName(i18n.t(strings.cook.pause)) })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: timerActionName(i18n.t(strings.cook.addMinute)) })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: timerActionName(i18n.t(strings.cook.dismissExpiry)) })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Reset timer for Chop vegetables" })).toBeEnabled();
     expect(saveCookingSession).not.toHaveBeenCalled();
     expect(prepareInventoryBatch).not.toHaveBeenCalled();
   });
 
   it("moves focus to dismissal when the focused timer expires", async () => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ["Date", "performance", "setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
     try {
       vi.setSystemTime(new Date("2026-10-07T12:00:00Z"));
       const timer = create(TimerSchema, {
         id: "expiring", stepId: "chop", durationSeconds: 2n, startedAt: "2026-10-07T12:00:00Z",
       });
-      getCookingSession.mockResolvedValue(create(CookingSessionSchema, { ...session, timers: [timer] }));
+      const running = create(TimerSchema, {
+        id: "running", stepId: "simmer", durationSeconds: 60n, startedAt: "2026-10-07T12:00:00Z",
+      });
+      getCookingSession.mockResolvedValue(create(CookingSessionSchema, { ...session, timers: [timer, running] }));
       const view = renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
       await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-      screen.getByRole("button", { name: "Pause" }).focus();
+      const card = screen.getByRole("heading", { name: recipe.methods[0]?.steps[0]?.instruction, level: 3 }).closest("li")!;
+      within(card).getByRole("button", { name: timerActionName(i18n.t(strings.cook.pause)) }).focus();
       await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
-      expect(screen.getByRole("button", { name: "Dismiss timer" })).toHaveFocus();
+      expect(within(card).getByRole("button", { name: timerActionName(i18n.t(strings.cook.dismissExpiry)) })).toHaveFocus();
+      expect(screen.getByText(i18n.t(strings.cook.running)).closest("li")?.nextElementSibling).toBe(card);
       expect(saveCookingSession).not.toHaveBeenCalled();
       view.unmount();
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it("refreshes a sibling tab change and does not send a write", async () => {
+    const start = new Date().toISOString();
+    const timer = create(TimerSchema, { id: "rice", stepId: "chop", durationSeconds: 60n, startedAt: start });
+    const base = create(CookingSessionSchema, { ...session, timers: [timer] });
+    getCookingSession.mockResolvedValue(base);
+    renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
+    await screen.findByText(i18n.t(strings.cook.running));
+    const paused = create(CookingSessionSchema, { ...base, version: 2n, timers: [{ ...timer, pausedAt: start }] });
+    syncCookingTimers.mockResolvedValue({ session: paused, serverNow: start });
+    const notice = JSON.stringify([timerDraftKey(base.workspaceId, base.id), base.startedAt, "2"]);
+    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: sessionNoticeKey, newValue: notice })); });
+    expect(await screen.findByText(i18n.t(strings.cook.paused))).toBeInTheDocument();
+    expect(saveCookingSession).not.toHaveBeenCalled();
+  });
+
+  it("retains an offline pause locally and reconciles it once on the same revision", async () => {
+    const browser = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+    const user = userEvent.setup();
+    try {
+      const timer = create(TimerSchema, { id: "rice", stepId: "chop", durationSeconds: 60n, startedAt: new Date().toISOString() });
+      const base = create(CookingSessionSchema, { ...session, timers: [timer] });
+      getCookingSession.mockResolvedValue(base);
+      renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
+      await screen.findByText(i18n.t(strings.cook.running));
+      await waitFor(() => expect(screen.getByRole("button", { name: timerActionName(i18n.t(strings.cook.pause)) })).toHaveAttribute("aria-disabled", "false"));
+      browser.mockReturnValue(false);
+      act(() => { window.dispatchEvent(new Event("offline")); });
+      await user.click(screen.getByRole("button", { name: timerActionName(i18n.t(strings.cook.pause)) }));
+      expect(await screen.findByText(i18n.t(strings.cook.timerDraftSaved))).toBeInTheDocument();
+      expect(screen.getByText(i18n.t(strings.cook.paused))).toBeInTheDocument();
+      expect(saveCookingSession).not.toHaveBeenCalled();
+      browser.mockReturnValue(true);
+      act(() => { window.dispatchEvent(new Event("online")); });
+      await waitFor(() => expect(screen.queryByText(i18n.t(strings.cook.timerDraftSaved))).not.toBeInTheDocument());
+      expect(saveCookingSession).toHaveBeenCalledTimes(1);
+      expect(saveCookingSession).toHaveBeenCalledWith(expect.objectContaining({ expectedVersion: base.version, finish: false,
+        completedSteps: [], timers: [expect.objectContaining({ id: timer.id, pausedAt: expect.any(String) })] }));
+    } finally {
+      browser.mockRestore();
+    }
+  });
+
+  it("retains a conflicting offline action until the current timer is explicitly reviewed", async () => {
+    const browser = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+    const user = userEvent.setup();
+    try {
+      const timer = create(TimerSchema, { id: "rice", stepId: "chop", durationSeconds: 60n, startedAt: new Date().toISOString() });
+      const base = create(CookingSessionSchema, { ...session, timers: [timer] });
+      getCookingSession.mockResolvedValue(base);
+      renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
+      await screen.findByText(i18n.t(strings.cook.running));
+      await waitFor(() => expect(screen.getByRole("button", { name: timerActionName(i18n.t(strings.cook.pause)) })).toHaveAttribute("aria-disabled", "false"));
+      browser.mockReturnValue(false);
+      act(() => { window.dispatchEvent(new Event("offline")); });
+      await user.click(screen.getByRole("button", { name: timerActionName(i18n.t(strings.cook.pause)) }));
+      expect(await screen.findByText(i18n.t(strings.cook.timerDraftSaved))).toBeInTheDocument();
+
+      const updated = create(CookingSessionSchema, { ...base, version: 2n, timers: [{ ...timer, durationSeconds: 120n }] });
+      getCookingSession.mockResolvedValue(updated);
+      browser.mockReturnValue(true);
+      act(() => { window.dispatchEvent(new Event("online")); });
+      expect(await screen.findByText(i18n.t(strings.cook.timerDraftConflict))).toBeInTheDocument();
+      expect(screen.getByText(i18n.t(strings.cook.running))).toBeInTheDocument();
+      expect(saveCookingSession).not.toHaveBeenCalled();
+      await user.click(screen.getByRole("button", { name: i18n.t(strings.cook.applyTimerChanges) }));
+      await waitFor(() => expect(saveCookingSession).toHaveBeenCalledTimes(1));
+      expect(saveCookingSession).toHaveBeenCalledWith(expect.objectContaining({ expectedVersion: updated.version,
+        timers: [expect.objectContaining({ durationSeconds: 120n, pausedAt: expect.any(String) })] }));
+    } finally {
+      browser.mockRestore();
     }
   });
 

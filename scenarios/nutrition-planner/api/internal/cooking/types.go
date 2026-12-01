@@ -14,7 +14,26 @@ type Timer struct {
 	OriginalDurationSeconds int64     `json:"original_duration_seconds,omitempty"`
 	StartedAt               time.Time `json:"started_at"`
 	PausedAt                time.Time `json:"paused_at,omitempty"`
+	ExpiredAt               time.Time `json:"expired_at,omitzero"`
 	ElapsedSeconds          int64     `json:"elapsed_seconds"`
+}
+
+func (t Timer) SameRun(other Timer) bool {
+	return t.ID == other.ID && t.StepID == other.StepID && t.DurationSeconds == other.DurationSeconds &&
+		t.ElapsedSeconds == other.ElapsedSeconds && t.StartedAt.Equal(other.StartedAt) && t.PausedAt.Equal(other.PausedAt)
+}
+
+// PersistExpiry records the deadline of a running timer once the server clock reaches it.
+func (t *Timer) PersistExpiry(now time.Time) bool {
+	if !t.ExpiredAt.IsZero() || !t.PausedAt.IsZero() || now.Before(t.StartedAt) {
+		return false
+	}
+	remaining := max(0, t.DurationSeconds-t.ElapsedSeconds)
+	if remaining > int64(now.Sub(t.StartedAt)/time.Second) {
+		return false
+	}
+	t.ExpiredAt = t.StartedAt.Add(time.Duration(remaining) * time.Second)
+	return true
 }
 
 type Session struct {

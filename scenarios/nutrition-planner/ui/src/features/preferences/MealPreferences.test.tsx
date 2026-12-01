@@ -74,6 +74,20 @@ describe("Meal preferences", () => {
     expect(updateMealPreferences).toHaveBeenCalledWith("w1", { cooldownDays: 7 });
   });
 
+  it("shows effort evidence and lets the user reset it without a rotation choice", async () => {
+    const user = userEvent.setup();
+    getMealPreferences.mockResolvedValue({ cooldownDays: 14, meals: [
+      { recipeId: "r1", recipeName: "Bowl", recentEffortFeedback: { mealDays: 2, expiresOn: "2026-12-27" } },
+    ] });
+    updateMealPreferences.mockResolvedValue({ cooldownDays: 14, meals: [] });
+    renderWithProviders(<MealPreferenceSettings workspaceId="w1" />);
+    expect(await screen.findByText(i18n.t(copy.effortReports, { count: 2 }))).toBeVisible();
+    expect(screen.getByText(i18n.t(copy.effortEffect))).toBeVisible();
+    await user.click(screen.getByRole("button", { name: i18n.t(copy.reset) }));
+    await user.click(screen.getByRole("button", { name: i18n.t(copy.confirmReset) }));
+    expect(await screen.findByText(i18n.t(copy.empty))).toBeVisible();
+  });
+
   it("keeps a saved swap dismissible when its optional feedback fails", async () => {
     const user = userEvent.setup();
     const onDismiss = vi.fn();

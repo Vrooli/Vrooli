@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jung-kurt/gofpdf"
+	"nutrition-planner/internal/decimalx"
 	"nutrition-planner/internal/nutrition"
 	"nutrition-planner/internal/planning"
 	"nutrition-planner/internal/recipe"
@@ -35,6 +36,7 @@ func RecipePDFWithPageSize(item recipe.Recipe, pageSize string) ([]byte, error) 
 type RecipePDFOptions struct {
 	PageSize, MethodID, DisplayYield string
 	Nutrition                        *nutrition.CoverageSlice
+	Cost                             string
 }
 
 type InvalidRecipePDFOptions struct{ Reason string }
@@ -73,6 +75,13 @@ func RecipePDFWithOptions(item recipe.Recipe, options RecipePDFOptions) ([]byte,
 		return nil, err
 	}
 	pdf.SetTitle(item.Name, true)
+	pdf.SetHeaderFunc(func() {
+		pdf.SetFont("DejaVu", "B", 9)
+		pdf.SetTextColor(39, 64, 89)
+		pdf.MultiCell(0, 4, fmt.Sprintf("%s  ·  Revision %d", item.Name, item.Revision), "", "L", false)
+		pdf.SetTextColor(0, 0, 0)
+		pdf.Ln(3)
+	})
 	pdf.SetFont("DejaVu", "B", 20)
 	pdf.MultiCell(0, 9, item.Name, "", "L", false)
 	pdf.SetFont("DejaVu", "", 10)
@@ -81,6 +90,9 @@ func RecipePDFWithOptions(item recipe.Recipe, options RecipePDFOptions) ([]byte,
 	pdf.SetTextColor(0, 0, 0)
 	if targetYield != "" || item.ServingUnit != "" {
 		pdf.MultiCell(0, 5, "Yield  ·  "+recipe.UnitAmount(targetYield, item.ServingUnit), "", "L", false)
+	}
+	if targetYield != item.CanonicalYield && item.CanonicalYield != "" {
+		pdf.MultiCell(0, 5, "Base recipe  ·  "+recipe.UnitAmount(item.CanonicalYield, item.ServingUnit), "", "L", false)
 	}
 	pdf.Ln(4)
 
@@ -109,10 +121,10 @@ func RecipePDFWithOptions(item recipe.Recipe, options RecipePDFOptions) ([]byte,
 			name = method.ID
 		}
 		if len(actions) > 0 {
-			recipeSectionTitle(pdf, "Preparation map — "+name)
-			printMethodMap(pdf, actions)
+			printMethodMap(pdf, name, actions)
 		}
-		recipeSectionTitle(pdf, "Method — "+name)
+		recipeSectionTitle(pdf, "Method - "+name)
+		printMethodRequirements(pdf, method, targetYield, item.ServingUnit)
 		if len(actions) == 0 {
 			instruction := "No steps recorded."
 			if method.PreparationMode == "ready_to_eat" {
@@ -121,9 +133,10 @@ func RecipePDFWithOptions(item recipe.Recipe, options RecipePDFOptions) ([]byte,
 			pdf.MultiCell(0, 5, instruction, "", "L", false)
 		}
 		for _, action := range actions {
-			keepRecipeRows(pdf, 14)
+			title := fmt.Sprintf("%d. %s", action.Number, action.Title)
 			pdf.SetFont("DejaVu", "B", 10)
-			pdf.MultiCell(0, 5, fmt.Sprintf("%d. %s", action.Number, action.Title), "", "L", false)
+			keepRecipeRows(pdf, pdfWrappedHeight(pdf, title, 5)+7)
+			pdf.MultiCell(0, 5, title, "", "L", false)
 			pdf.SetFont("DejaVu", "", 10)
 			if instruction := strings.TrimSpace(action.Step.Instruction); instruction != action.Title {
 				pdf.MultiCell(0, 5, unknownIfEmpty(instruction), "", "L", false)
@@ -143,7 +156,11 @@ func RecipePDFWithOptions(item recipe.Recipe, options RecipePDFOptions) ([]byte,
 
 	recipeSectionTitle(pdf, "Nutrition for the selected yield")
 	printRecipeNutrition(pdf, options.Nutrition)
-	pdf.MultiCell(0, 5, "Cost estimate unavailable.", "", "L", false)
+	if options.Cost == "" || options.Cost == "unknown" {
+		pdf.MultiCell(0, 5, "Ingredient cost for the selected yield: unknown.", "", "L", false)
+	} else {
+		pdf.MultiCell(0, 5, "Estimated ingredient cost for the selected yield: "+options.Cost+".", "", "L", false)
+	}
 	if len(item.AllergenEvidence) > 0 {
 		var allergens []string
 		for allergen, evidence := range item.AllergenEvidence {
@@ -153,16 +170,47 @@ func RecipePDFWithOptions(item recipe.Recipe, options RecipePDFOptions) ([]byte,
 		recipeSectionTitle(pdf, "Recorded allergens")
 		pdf.MultiCell(0, 5, strings.Join(allergens, "\n"), "", "L", false)
 	}
-	if item.Notes != "" || item.SourceURL != "" {
+	if item.Notes != "" || item.SourceURL != "" || item.OriginalText != "" || item.SourceType != "" {
 		recipeSectionTitle(pdf, "Notes & source")
 		if item.Notes != "" {
 			pdf.MultiCell(0, 5, item.Notes, "", "L", false)
 		}
+		if item.SourceType != "" {
+			pdf.MultiCell(0, 5, "Source: "+recipe.ComponentName(item.SourceType), "", "L", false)
+		}
 		if item.SourceURL != "" {
 			pdf.MultiCell(0, 5, item.SourceURL, "", "L", false)
 		}
+		if item.OriginalText != "" {
+			if strings.TrimSpace(item.OriginalText) == strings.TrimSpace(item.Notes) {
+				pdf.MultiCell(0, 5, "Original source text appears in the notes above.", "", "L", false)
+			} else {
+				recipeSectionTitle(pdf, "Original source text")
+				pdf.MultiCell(0, 5, item.OriginalText, "", "L", false)
+			}
+		}
 	}
 	return finishPDF(pdf)
+}
+
+func printMethodRequirements(pdf *gofpdf.Fpdf, method recipe.Method, targetYield, unit string) {
+	var requirements []string
+	for _, values := range [][]string{method.RequiredAppliances, method.RequiredCookware, method.RequiredTools, method.RequiredDeviceFunctions} {
+		for _, value := range values {
+			requirements = append(requirements, recipe.ComponentName(value))
+		}
+	}
+	if len(requirements) > 0 {
+		pdf.MultiCell(0, 5, "Method requirements: "+strings.Join(requirements, ", "), "", "L", false)
+	}
+	if method.MaxBatchServings == "" {
+		return
+	}
+	limit := recipe.UnitAmount(method.MaxBatchServings, unit)
+	pdf.MultiCell(0, 5, "Documented capacity per run: "+limit+".", "", "L", false)
+	if amount, err := decimalx.Parse(targetYield); err == nil && !amount.IsUnknown() && !method.FitsOneRun(amount, "") {
+		pdf.MultiCell(0, 5, "The displayed yield exceeds that capacity. Review the batch size before cooking.", "", "L", false)
+	}
 }
 
 func printRecipeNutrition(pdf *gofpdf.Fpdf, evidence *nutrition.CoverageSlice) {
@@ -199,12 +247,18 @@ func keepRecipeRows(pdf *gofpdf.Fpdf, height float64) {
 }
 
 func recipeSectionTitle(pdf *gofpdf.Fpdf, title string) {
-	keepRecipeRows(pdf, 20)
 	pdf.SetFont("DejaVu", "B", 12)
+	keepRecipeRows(pdf, pdfWrappedHeight(pdf, title, 7)+13)
 	pdf.SetTextColor(39, 64, 89)
 	pdf.MultiCell(0, 7, title, "", "L", false)
 	pdf.SetFont("DejaVu", "", 10)
 	pdf.SetTextColor(0, 0, 0)
+}
+
+func pdfWrappedHeight(pdf *gofpdf.Fpdf, text string, lineHeight float64) float64 {
+	left, _, right, _ := pdf.GetMargins()
+	width, _ := pdf.GetPageSize()
+	return float64(len(pdf.SplitText(text, width-left-right))) * lineHeight
 }
 
 func methodTiming(step recipe.MethodStep) string {
@@ -216,64 +270,6 @@ func methodTiming(step recipe.MethodStep) string {
 		values = append(values, fmt.Sprintf("%d min waiting", *step.PassiveMinutes))
 	}
 	return strings.Join(values, " · ")
-}
-
-func printMethodMap(pdf *gofpdf.Fpdf, actions []recipe.MethodAction) {
-	stages := make([][]recipe.MethodAction, 0)
-	for _, action := range actions {
-		for len(stages) <= action.Stage {
-			stages = append(stages, nil)
-		}
-		stages[action.Stage] = append(stages[action.Stage], action)
-	}
-	for stage, actions := range stages {
-		for index, action := range actions {
-			keepRecipeRows(pdf, 18)
-			if index == 0 {
-				pdf.SetFont("DejaVu", "B", 9)
-				pdf.SetFillColor(227, 235, 232)
-				pdf.CellFormat(0, 5, fmt.Sprintf("Stage %d", stage+1), "", 1, "L", true, 0, "")
-			}
-			var prerequisites []string
-			for _, number := range action.Prerequisites {
-				prerequisites = append(prerequisites, fmt.Sprint(number))
-			}
-			dependency := "Start anytime"
-			if len(prerequisites) > 0 {
-				dependency = "After " + strings.Join(prerequisites, " + ")
-			}
-			if len(action.UnresolvedDependencies) > 0 {
-				dependency += " · Unresolved dependency: " + strings.Join(action.UnresolvedDependencies, ", ")
-			}
-			pdf.SetFont("DejaVu", "B", 9)
-			pdf.MultiCell(0, 5, fmt.Sprintf("%d. %s  ·  %s", action.Number, action.Title, dependency), "", "L", false)
-			pdf.SetFont("DejaVu", "", 9)
-			var inputs, outputs []string
-			for _, input := range action.Inputs {
-				value := recipe.UnitAmount(input.Amount, input.Unit)
-				switch {
-				case input.Producer > 0:
-					value = fmt.Sprintf("from step %d", input.Producer)
-				case input.Unresolved:
-					value = "source unknown"
-				case input.Split && input.Amount == "":
-					value = "allocation unknown"
-				}
-				inputs = append(inputs, input.Name+" ("+value+")")
-			}
-			for _, output := range action.Step.Outputs {
-				outputs = append(outputs, recipe.ComponentName(output))
-			}
-			if len(inputs) > 0 {
-				pdf.MultiCell(0, 4.5, "← "+strings.Join(inputs, ", "), "", "L", false)
-			}
-			if len(outputs) > 0 {
-				pdf.MultiCell(0, 4.5, "→ "+strings.Join(outputs, ", "), "", "L", false)
-			}
-			pdf.Ln(2)
-		}
-	}
-	pdf.Ln(3)
 }
 
 // WeeklyPDF renders the generated week and its shopping context. Open/social

@@ -18,6 +18,7 @@ var (
 	ErrPurchaseConflict       = errors.New("This purchase review has conflicting recorded details. Reload Groceries before making another change.")
 	ErrMissingPurchaseStock   = errors.New("This receipt has no matching stock history in this workspace. Review the current stock in Kitchen.")
 	ErrPurchaseStockShortfall = errors.New("The change would leave less stock than has already been used.")
+	ErrPurchasePreviewChanged = errors.New("Stock changed since your preview. Preview the correction again before applying.")
 )
 
 type purchaseValidationError string
@@ -47,10 +48,10 @@ const purchaseReviewSelect = `SELECT r.review_id,r.created_at,COALESCE(c.created
 
 const purchaseReviewHistoryPageSize = 12
 
-func (r *sqliteRepository) ListPurchaseReviews(ctx context.Context, workspaceID, beforeReviewID string) ([]RecordedReview, string, error) {
+func (r *sqliteRepository) PurchaseHistory(ctx context.Context, workspaceID, beforeReviewID string) (PurchaseHistoryPage, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, "", err
+		return PurchaseHistoryPage{}, err
 	}
 	defer tx.Rollback()
 	query := purchaseReviewSelect
@@ -65,23 +66,23 @@ func (r *sqliteRepository) ListPurchaseReviews(ctx context.Context, workspaceID,
 	query += ` ORDER BY RTRIM(r.created_at,'Z') DESC,r.rowid DESC LIMIT ?`
 	rows, err := tx.QueryContext(ctx, query, append(args, purchaseReviewHistoryPageSize+1)...)
 	if err != nil {
-		return nil, "", err
+		return PurchaseHistoryPage{}, err
 	}
 	var reviews []RecordedReview
 	for rows.Next() {
 		var review RecordedReview
 		if err := rows.Scan(&review.ID, &review.CreatedAt, &review.RecoveredAt, &review.ReplacementReviewID); err != nil {
 			rows.Close()
-			return nil, "", err
+			return PurchaseHistoryPage{}, err
 		}
 		reviews = append(reviews, review)
 	}
 	if err := rows.Err(); err != nil {
 		rows.Close()
-		return nil, "", err
+		return PurchaseHistoryPage{}, err
 	}
 	if err := rows.Close(); err != nil {
-		return nil, "", err
+		return PurchaseHistoryPage{}, err
 	}
 	next := ""
 	if len(reviews) > purchaseReviewHistoryPageSize {
@@ -92,10 +93,20 @@ func (r *sqliteRepository) ListPurchaseReviews(ctx context.Context, workspaceID,
 		review := &reviews[i]
 		review.Lines, err = readPurchaseLines(ctx, tx, workspaceID, review.ID)
 		if err != nil {
-			return nil, "", err
+			return PurchaseHistoryPage{}, err
 		}
 	}
-	return reviews, next, tx.Commit()
+	page := PurchaseHistoryPage{Reviews: reviews, NextBeforeReviewID: next}
+	if len(reviews) > 0 {
+		// A correction changes its receipt and stock together. Read both in the
+		// same snapshot so the history never pairs an earlier receipt state
+		// with stock recorded after that state changed.
+		page.Stock, err = inventory.NewSQLiteRepository(tx).List(ctx, workspaceID)
+		if err != nil {
+			return PurchaseHistoryPage{}, err
+		}
+	}
+	return page, tx.Commit()
 }
 
 func (r *sqliteRepository) readPurchaseReview(ctx context.Context, workspaceID, reviewID string) (*RecordedReview, error) {
@@ -132,7 +143,7 @@ func (r *sqliteRepository) readPurchaseReview(ctx context.Context, workspaceID, 
 	return &review, tx.Commit()
 }
 
-func (r *sqliteRepository) RecoverPurchase(ctx context.Context, workspaceID, reviewID, replacementID string, replacement []PurchaseLine) error {
+func (r *sqliteRepository) RecoverPurchase(ctx context.Context, workspaceID, reviewID, replacementID string, replacement []PurchaseLine, expectedRevision string) error {
 	if workspaceID == "" || reviewID == "" {
 		return invalidPurchase("workspace and review id are required")
 	}
@@ -140,15 +151,11 @@ func (r *sqliteRepository) RecoverPurchase(ctx context.Context, workspaceID, rev
 	switch {
 	case replacementID == reviewID:
 		return invalidPurchase("Corrected purchase requires a new review ID.")
-	case replacementID == "" && len(replacement) > 0:
+	case replacementID == "" && (len(replacement) > 0 || expectedRevision != ""):
 		return invalidPurchase("Corrected purchase details require a replacement review ID.")
 	case replacementID != "":
 		var err error
-		replacement = append([]PurchaseLine(nil), replacement...)
-		for i := range replacement {
-			replacement[i].PickupID = ""
-		}
-		replacement, replacementHash, err = canonicalPurchase(replacement)
+		replacement, replacementHash, err = canonicalCorrection(replacement)
 		if err != nil {
 			return err
 		}
@@ -179,20 +186,11 @@ func (r *sqliteRepository) RecoverPurchase(ctx context.Context, workspaceID, rev
 		return ErrPurchaseConflict
 	}
 
-	original, err := readPurchaseLines(ctx, tx, workspaceID, reviewID)
+	original, err := readRecoveryLines(ctx, tx, workspaceID, reviewID, replacement)
 	if err != nil {
 		return err
 	}
-	if err := checkOriginalPurchaseStock(ctx, tx, workspaceID, reviewID, original); err != nil {
-		return err
-	}
 	if replacementID != "" {
-		if err := validateReplacement(original, replacement); err != nil {
-			return err
-		}
-		if err := validateManualPurchases(ctx, tx, workspaceID, replacement, true); err != nil {
-			return err
-		}
 		var exists bool
 		err = tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM shopping_purchase_reviews WHERE workspace_id=? AND review_id=?)`, workspaceID, replacementID).Scan(&exists)
 		if err != nil {
@@ -202,8 +200,23 @@ func (r *sqliteRepository) RecoverPurchase(ctx context.Context, workspaceID, rev
 			return ErrPurchaseConflict
 		}
 	}
-	if err := checkRecoveryBalance(ctx, tx, workspaceID, original, replacement); err != nil {
+	impacts, err := recoveryStockImpacts(ctx, tx, workspaceID, original, replacement)
+	if err != nil {
 		return err
+	}
+	if expectedRevision != "" {
+		revision, err := correctionRevision(workspaceID, reviewID, replacementHash, impacts)
+		if err != nil {
+			return err
+		}
+		if revision != expectedRevision {
+			return ErrPurchasePreviewChanged
+		}
+	}
+	for _, impact := range impacts {
+		if impact.Shortfall != "" {
+			return fmt.Errorf("%w Keep %s more %s of %s in the corrected receipt, or review its stock in Kitchen.", ErrPurchaseStockShortfall, impact.Shortfall, impact.Unit, impact.ItemID)
+		}
 	}
 
 	created := r.clock.Now().UTC().Format(time.RFC3339Nano)
@@ -216,7 +229,7 @@ func (r *sqliteRepository) RecoverPurchase(ctx context.Context, workspaceID, rev
 		if line.Omitted || line.PurchaseOnly || IsManualKey(line.Key) {
 			continue
 		}
-		originalID := purchaseEventID(reviewID, line.Key)
+		originalID := purchaseStockEventID(reviewID, line)
 		if err := appendPurchaseStock(ctx, tx, workspaceID, reversalEventID(originalID), inventory.PurchaseReversal, originalID, line, created); err != nil {
 			return err
 		}
@@ -268,7 +281,7 @@ func checkOriginalPurchaseStock(ctx context.Context, tx *sql.Tx, workspaceID, re
 			continue
 		}
 		var exists bool
-		originalID := purchaseEventID(reviewID, line.Key)
+		originalID := purchaseStockEventID(reviewID, line)
 		err := tx.QueryRowContext(ctx, `
 			SELECT EXISTS (SELECT 1 FROM inventory_events
 			WHERE workspace_id=? AND event_id=? AND kind=? AND item_id=? AND unit=? AND amount=?)
@@ -295,79 +308,12 @@ func validateReplacement(original, replacement []PurchaseLine) error {
 		if row.PurchaseOnly != replacement[i].PurchaseOnly && !replacement[i].Omitted {
 			return invalidPurchase("Keep the same Kitchen stock choice as the recorded receipt.")
 		}
+		if next := replacement[i]; !next.Omitted && !next.PurchaseOnly && !IsManualKey(next.Key) && convertPickupAmount(next.Amount, next.Unit, row.Unit).IsUnknown() {
+			return invalidPurchase("Enter a quantity in %s or a compatible unit for this Kitchen item.", row.Unit)
+		}
 		replacement[i].Label = row.Label
 	}
 	return nil
 }
 
 type stockUnit struct{ item, unit string }
-
-// Compare each reduced stock pool with the ledger balance measured in its own
-// unit. Both the reversal and its replacement count toward the final balance.
-func checkRecoveryBalance(ctx context.Context, tx *sql.Tx, workspaceID string, original, replacement []PurchaseLine) error {
-	delta := map[stockUnit]decimalx.Decimal{}
-	var affected []stockUnit
-	for _, row := range original {
-		if row.Omitted || row.PurchaseOnly || IsManualKey(row.Key) {
-			continue
-		}
-		key := stockUnit{row.ItemID, row.Unit}
-		amount, exists := delta[key]
-		if !exists {
-			affected = append(affected, key)
-			amount = decimalx.KnownInt(0)
-		}
-		delta[key], _ = decimalx.Sub(amount, row.Amount)
-	}
-	for _, row := range replacement {
-		key := stockUnit{row.ItemID, row.Unit}
-		if current, exists := delta[key]; exists && !row.Omitted && !row.PurchaseOnly {
-			delta[key], _ = decimalx.Add(current, row.Amount)
-		}
-	}
-	zero := decimalx.KnownInt(0)
-	for _, key := range affected {
-		if change, _ := decimalx.Compare(delta[key], zero); change >= 0 {
-			continue
-		}
-		balance, err := currentNumericStock(ctx, tx, workspaceID, key)
-		if err != nil {
-			return err
-		}
-		adjusted, _ := decimalx.Add(balance, delta[key])
-		if comparison, _ := decimalx.Compare(adjusted, zero); comparison < 0 {
-			shortfall, _ := decimalx.Sub(zero, adjusted)
-			return fmt.Errorf("%w Keep %s more %s of %s in the corrected receipt, or review its stock in Kitchen.", ErrPurchaseStockShortfall, shortfall.String(), key.unit, key.item)
-		}
-	}
-	return nil
-}
-
-func currentNumericStock(ctx context.Context, tx *sql.Tx, workspaceID string, key stockUnit) (decimalx.Decimal, error) {
-	rows, err := tx.QueryContext(ctx, `
-		SELECT kind,amount FROM inventory_events
-		WHERE workspace_id=? AND item_id=? AND unit=? AND amount_mode IN ('exact','estimated') AND kind IN (?,?,?,?,?,?)`,
-		workspaceID, key.item, key.unit, inventory.Purchase, inventory.Assertion, inventory.Correction, inventory.Waste, inventory.Preparation, inventory.PurchaseReversal)
-	if err != nil {
-		return decimalx.Unknown, err
-	}
-	defer rows.Close()
-	balance := decimalx.KnownInt(0)
-	for rows.Next() {
-		var kind inventory.EventKind
-		var rawAmount string
-		if err := rows.Scan(&kind, &rawAmount); err != nil {
-			return decimalx.Unknown, err
-		}
-		amount, err := decimalx.Parse(rawAmount)
-		if err != nil {
-			return decimalx.Unknown, err
-		}
-		if amount.IsUnknown() {
-			return decimalx.Unknown, ErrMissingPurchaseStock
-		}
-		delta, _ := (inventory.Event{Kind: kind, Amount: amount}).StockDelta()
-		balance, _ = decimalx.Add(balance, delta)
-	}
-	return balance, rows.Err()
-}

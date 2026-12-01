@@ -7,7 +7,7 @@ import { nutrientName } from "../nutrition/nutrients";
 
 const copy = strings.week;
 type WeekKey = Extract<typeof copy[keyof typeof copy], string>;
-export type WeekChange = { date: string; label: string };
+export type WeekChange = { date: string; slotName: string; label: string };
 type UnresolvedMeal = PlanDraft["unresolved"][number];
 
 const mealSlotLabels = new Map<string, WeekKey>([
@@ -119,7 +119,7 @@ export function formatDay(date: string) { return formatDate(new Date(`${date}T12
 export function formatLongDate(date: string) { return formatDate(new Date(`${date}T12:00:00Z`), { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }); }
 export function formatShortDate(date: string) { return formatDate(new Date(`${date}T12:00:00Z`), { month: "short", day: "numeric", timeZone: "UTC" }); }
 
-export function describeWeekChanges(before: PlanDraft | undefined, after: PlanDraft | undefined): WeekChange[] {
+export function describeWeekChanges(before: PlanDraft | undefined, after: PlanDraft | undefined, dateLabel = reviewDate): WeekChange[] {
   if (!before || !after) return [];
   const keyOf = (item: Pick<PlanDraft["occurrences"][number], "date" | "slotName">) => `${item.date}|${item.slotName ?? "meal"}`;
   const previous = new Map(before.occurrences.map((item) => [keyOf(item), item]));
@@ -129,33 +129,40 @@ export function describeWeekChanges(before: PlanDraft | undefined, after: PlanDr
   const openSlot = i18n.t(copy.changeOpenSlot);
   for (const [key, item] of current) {
     const { date } = item;
-    const slot = `${reviewDate(date)} · ${mealSlotLabel(item.slotName ?? "meal")}`;
+    const slotName = item.slotName ?? "meal";
+    const slot = `${dateLabel(date)} · ${mealSlotLabel(slotName)}`;
     const prior = previous.get(key);
-    if (!prior) output.push({ date, label: i18n.t(copy.changeAdded, { slot, recipe: item.recipeName || openSlot }) });
+    if (!prior) output.push({ date, slotName, label: i18n.t(copy.changeAdded, { slot, recipe: item.recipeName || openSlot }) });
     if (item.recipeId && (item.householdQuantity || prior?.householdQuantity) && (prior?.householdQuantity ?? prior?.quantity) !== (item.householdQuantity ?? item.quantity)) {
-      output.push({ date, label: i18n.t(strings.household.review, { slot, amount: item.householdQuantity ?? item.quantity }) });
+      output.push({ date, slotName, label: i18n.t(strings.household.review, { slot, amount: item.householdQuantity ?? item.quantity }) });
     }
     if (!prior) continue;
     if (prior.leftoverSourceDate !== item.leftoverSourceDate || prior.leftoverSourceSlot !== item.leftoverSourceSlot) {
       const label = item.leftoverSourceDate
-        ? i18n.t(copy.changeLeftover, { slot, date: reviewDate(item.leftoverSourceDate), sourceSlot: mealSlotLabel(item.leftoverSourceSlot ?? "meal") })
+        ? i18n.t(copy.changeLeftover, { slot, date: dateLabel(item.leftoverSourceDate), sourceSlot: mealSlotLabel(item.leftoverSourceSlot ?? "meal") })
         : item.recipeId === prior.recipeId && item.recipeName && i18n.t(copy.changeCookFresh, { slot, recipe: item.recipeName });
-      if (label) output.push({ date, label });
+      if (label) output.push({ date, slotName, label });
     }
-    if (prior.recipeId !== item.recipeId || prior.recipeRevision !== item.recipeRevision || prior.locked !== item.locked || prior.mode !== item.mode || prior.quantity !== item.quantity) {
+    const mealChanged = prior.recipeId !== item.recipeId || prior.recipeRevision !== item.recipeRevision || prior.mode !== item.mode || prior.quantity !== item.quantity;
+    if (mealChanged || prior.locked !== item.locked) {
       const lock = prior.locked === item.locked ? "" : i18n.t(item.locked ? copy.changeLocked : copy.changeUnlocked);
-      output.push({ date, label: i18n.t(copy.changeMeal, { slot, before: prior.recipeName || openSlot, after: item.recipeName || openSlot, lock }) });
+      const afterName = item.recipeName || openSlot;
+      const label = mealChanged
+        ? i18n.t(copy.changeMeal, { slot, before: prior.recipeName || openSlot, after: afterName, lock })
+        : i18n.t(copy.changeLockOnly, { slot, recipe: afterName, lock });
+      output.push({ date, slotName, label });
     }
   }
   for (const [key, item] of previous) {
     if (current.has(key)) continue;
-    const slot = `${reviewDate(item.date)} · ${mealSlotLabel(item.slotName ?? "meal")}`;
+    const slotName = item.slotName ?? "meal";
+    const slot = `${dateLabel(item.date)} · ${mealSlotLabel(slotName)}`;
     const gap = unresolvedDependents.get(key);
     const quantity = gap?.householdQuantity || gap?.quantity;
     const label = quantity
       ? i18n.t(copy.changeLeaveUnresolved, { slot, portions: i18n.t(quantity === "1" ? copy.portionOne : copy.portionOther, { amount: quantity }) })
       : i18n.t(copy.changeRemoved, { slot, recipe: item.recipeName || openSlot });
-    output.push({ date: item.date, label });
+    output.push({ date: item.date, slotName, label });
   }
   return output;
 }

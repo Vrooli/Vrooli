@@ -11,6 +11,7 @@ const (
 	DefaultCooldownDays = 14
 	MaxCooldownDays     = 60
 	boredCooldownDays   = 3
+	effortWindowDays    = 28
 
 	Bored            = "bored"
 	TooMuchWork      = "too_much_work"
@@ -47,6 +48,8 @@ type RecipePreference struct {
 	Excluded      bool
 	LearnedSignal string
 	CooldownUntil string
+	EffortReports int    `json:",omitempty"`
+	EffortUntil   string `json:",omitempty"`
 }
 
 func (p RecipePreference) CoolingOn(date string) bool {
@@ -105,16 +108,29 @@ func (r *sqliteRepository) Preferences(ctx context.Context, workspaceID string) 
 		FROM meal_preference_signals, settings
 		WHERE workspace_id=?1 AND (signal IN ('exclude', 'allow')
 			OR (sequence > reset_sequence AND signal IN ('bored', 'less_often', 'keep_in_rotation')))
+	), effort_days AS (
+		SELECT DISTINCT recipe_id, meal_date FROM meal_preference_signals, settings
+		WHERE workspace_id=?1 AND sequence > reset_sequence AND signal='too_much_work'
+			AND meal_date > date(?3, '-' || ?4 || ' days') AND meal_date <= ?3
+	), effort_history AS (
+		SELECT recipe_id, meal_date, ROW_NUMBER() OVER (PARTITION BY recipe_id ORDER BY meal_date DESC) AS position
+		FROM effort_days
 	)
-	SELECT settings.days, ranked.recipe_id, ranked.signal, ranked.cooldown_until
-	FROM settings LEFT JOIN ranked ON ranked.position=1`, workspaceID, DefaultCooldownDays)
+	SELECT settings.days, ranked.recipe_id, ranked.signal, ranked.cooldown_until, 0, ''
+	FROM settings LEFT JOIN ranked ON ranked.position=1
+	UNION ALL
+	SELECT settings.days, recipe_id, '', '', COUNT(*),
+		date(MAX(CASE WHEN position=2 THEN meal_date END), '+' || ?4 || ' days')
+	FROM settings, effort_history GROUP BY recipe_id HAVING COUNT(*) >= 2`, workspaceID, DefaultCooldownDays, state.Today, effortWindowDays)
 	if err != nil {
 		return PreferenceState{}, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var recipeID, signal, until sql.NullString
-		if err := rows.Scan(&state.CooldownDays, &recipeID, &signal, &until); err != nil {
+		var effortReports int
+		var effortUntil string
+		if err := rows.Scan(&state.CooldownDays, &recipeID, &signal, &until, &effortReports, &effortUntil); err != nil {
 			return PreferenceState{}, err
 		}
 		if !recipeID.Valid {
@@ -122,6 +138,8 @@ func (r *sqliteRepository) Preferences(ctx context.Context, workspaceID string) 
 		}
 		current := state.Recipes[recipeID.String]
 		switch signal.String {
+		case "":
+			current.EffortReports, current.EffortUntil = effortReports, effortUntil
 		case Exclude:
 			current.Excluded = true
 		case Allow:

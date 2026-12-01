@@ -58,9 +58,6 @@ func (p *TemporaryPriorities) Validate() error {
 			return fmt.Errorf("%w: each weight must be between 0 and 1", ErrInvalidTemporaryPriorities)
 		}
 	}
-	if p.CostWeight+p.EffortWeight+p.VarietyWeight == 0 {
-		return fmt.Errorf("%w: at least one weight must be positive", ErrInvalidTemporaryPriorities)
-	}
 	return nil
 }
 

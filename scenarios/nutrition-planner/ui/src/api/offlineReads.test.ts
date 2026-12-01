@@ -140,6 +140,24 @@ describe("Nooch offline snapshots", () => {
     expect(stored.size).toBe(1);
   });
 
+  it("retains server-confirmed expiry under the read key without treating SyncTimers as an offline read", async () => {
+    const expiredAt = "2026-10-03T10:01:00Z";
+    const completed = await sessionResponse(2).json() as { session: { timers: { expiredAt?: string }[] } };
+    completed.session.timers[0]!.expiredAt = expiredAt;
+    network.mockResolvedValueOnce(sessionResponse(1)).mockResolvedValueOnce(new Response(JSON.stringify(completed), {
+      status: 200, headers: { "Content-Type": "application/json" },
+    }));
+    await cooking.getSession(session);
+    await cooking.syncTimers(session);
+    network.mockRejectedValue(new TypeError("disconnected"));
+
+    const restored = await cooking.getSession(session);
+    expect(restored.session?.version).toBe(2n);
+    expect(restored.session?.timers[0]?.expiredAt).toBe(expiredAt);
+    await expect(cooking.syncTimers(session)).rejects.toThrow("disconnected");
+    expect(stored.size).toBe(1);
+  });
+
   it("keeps newer session facts when an earlier read or save responds late", async () => {
     network.mockResolvedValueOnce(sessionResponse(1));
     await cooking.getSession(session);

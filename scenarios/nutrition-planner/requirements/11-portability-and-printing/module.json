@@ -46,6 +46,13 @@
       "validation": [
         {
           "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/meal_journey_test.go::TestMountedMealJourneyReconcilesPlanStockAndIntake",
+          "notes": "A mounted preview writes nothing. Applying against the reviewed destination revision restores a readable plan and remaps the pinned recipe to the destination."
+        },
+        {
+          "type": "test",
           "phase": "integration",
           "status": "planned",
           "notes": "Planned: staging or cancelling changes nothing, exact canonical duplicates are skipped, and same-ID different-content conflicts use the chosen policy with references remapped (ACT-026, ACT-027)."
@@ -159,6 +166,13 @@
         "completeness"
       ],
       "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/meal_journey_test.go::TestMountedMealJourneyReconcilesPlanStockAndIntake",
+          "notes": "The mounted restore preserves profile equipment, linked portions, measured prepared intake and all five stock events in a second workspace."
+        },
         {
           "type": "test",
           "phase": "unit",

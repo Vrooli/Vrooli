@@ -15,8 +15,8 @@ function offlineWorker(): Plugin {
         .filter((entry) => entry.isFile() && /\.[a-f0-9]{12}\.webp$/.test(entry.name))
         .map((entry) => `assets/meal-media/${entry.name}`);
       const assets = [...Object.keys(bundle).filter((file) => file.startsWith("assets/")), ...mealMedia].sort();
-      const version = createHash("sha256").update(assets.join("\n")).digest("hex").slice(0, 16);
       const worker = readFileSync(new URL("./scripts/service-worker.js", import.meta.url), "utf8");
+      const version = createHash("sha256").update(worker).update("\n").update(assets.join("\n")).digest("hex").slice(0, 16);
       this.emitFile({
         type: "asset",
         fileName: "sw.js",

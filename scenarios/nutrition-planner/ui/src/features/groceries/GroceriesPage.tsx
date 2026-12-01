@@ -2,7 +2,7 @@ import { useTranslation } from "../../i18n";
 import { strings } from "../../consts/strings";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronRight, Download } from "lucide-react";
-import { addManualShoppingItem, confirmShoppingPurchases, exportGroceriesPDF, getShoppingPreview, setManualShoppingItemRemoved, setShoppingAisles, setShoppingHaveThis, type GroceryPaperSize, type ShoppingLine, type ShoppingPurchaseReview } from "../../api/planning";
+import { confirmShoppingPurchases, exportGroceriesPDF, getShoppingPreview, setManualShoppingItemRemoved, setShoppingAisles, setShoppingHaveThis, type GroceryPaperSize, type ShoppingAddedQuantity, type ShoppingLine, type ShoppingPreparation, type ShoppingPurchaseReview } from "../../api/planning";
 import { ensureWorkspace } from "../../api/workspace";
 import { consumeInventoryBatchPortion, correctInventoryBatchYield, listInventoryBatches, prepareInventoryBatch, undoInventoryBatchPortion, type InventoryBatch } from "../../api/inventory";
 import { listRecipes } from "../../api/recipes";
@@ -15,12 +15,15 @@ import { ManualGroceries, ManualHistory } from "./ManualGroceries";
 import { LeftoverReview } from "./LeftoverReview";
 import { RecordedPurchase } from "./RecordedPurchase";
 import { ShoppingList, type PurchaseEdit, type ShoppingMode } from "./ShoppingList";
+import { ShoppingPlanChange } from "./ShoppingPlanChange";
 import { PurchaseRecovery, PurchaseReview, ShoppingSummary, TripActions } from "./ShoppingTrip";
-import { isOnHand } from "./shoppingLine";
+import { isOnHand, purchaseQuantityImpact, stillToPickUp } from "./shoppingLine";
+import { useMeasuredPickup } from "./useMeasuredPickup";
 import { useShoppingChecks } from "./useShoppingChecks";
+import { useManualShoppingOutbox } from "./useManualShoppingOutbox";
 import {
   clearPendingPurchase, hasPurchaseReceipt, immutablePurchase, purchaseContext, readPendingPurchase,
-  readPurchaseDraft, storePendingPurchase, storePurchaseDraft, type PendingPurchase, type PurchaseDraft,
+  readPurchaseDraft, storePendingPurchase, storePurchaseDraft, hasPickupConflict, withCurrentPickups, type PendingPurchase, type PurchaseDraft,
 } from "./purchaseDraft";
 import "./groceries.css";
 
@@ -32,12 +35,13 @@ function subscribeCompact(notify: () => void) {
   return () => query.removeEventListener("change", notify);
 }
 
-function hasRecordedPurchase(preview?: { lines: ShoppingLine[]; latestPurchaseReview?: ShoppingPurchaseReview }) {
+function hasRecordedPurchase(preview?: Awaited<ReturnType<typeof getShoppingPreview>>) {
+  if (preview?.addedQuantities?.length || preview?.lines.some((line) => line.pickup)) return false;
   return Boolean(preview?.latestPurchaseReview || preview?.lines.some((line) => line.actualQuantity || line.actualPrice || line.purchaseOmitted));
 }
 
 function defaultPurchaseUnit(line: ShoppingLine) {
-  return /^(?:\d+(?:\.\d+)?)\s+(.+)$/.exec(line.need)?.[1] ?? "";
+  return line.pickupUnit || /^(?:\d+(?:\.\d+)?)\s+(.+)$/.exec(line.need)?.[1] || "";
 }
 
 function isCorrectablePurchaseValidation(err: unknown): boolean {
@@ -54,7 +58,7 @@ export function GroceriesPage() {
   const back = params.get("return");
   if (date && slot) return <LeftoverReview key={JSON.stringify([params.get("workspace"), date, slot])} date={date} slot={slot}
     returnPath={back && (back === "/today" || back.startsWith("/today?") || back === "/week" || back.startsWith("/week?") || back === "/week#prepared-shortfall") ? back : "/week?view=time-cost"} />;
-  return <ShoppingWorkspace key={JSON.stringify([params.get("fromDate"), params.get("toDate")])} />;
+  return <ShoppingWorkspace key={JSON.stringify([params.get("workspace"), params.get("fromDate"), params.get("toDate"), params.get("receipt")])} />;
 }
 
 function ShoppingWorkspace() {
@@ -62,8 +66,11 @@ function ShoppingWorkspace() {
   const [searchParams] = useSearchParams();
   const fromDate = searchParams.get("fromDate") ?? undefined;
   const toDate = searchParams.get("toDate") ?? undefined;
+  const requestedReceipt = searchParams.get("receipt") || undefined;
   const weekScoped = Boolean(fromDate && toDate);
   const [lines, setLines] = useState<ShoppingLine[]>([]);
+  const [addedQuantities, setAddedQuantities] = useState<ShoppingAddedQuantity[]>([]);
+  const [shoppingPreparations, setShoppingPreparations] = useState<ShoppingPreparation[]>([]);
   const [aisles, setAisles] = useState<string[]>([]);
   const [manualHistory, setManualHistory] = useState<ShoppingLine[]>([]);
   const [savingManual, setSavingManual] = useState(false);
@@ -82,8 +89,9 @@ function ShoppingWorkspace() {
   const [purchaseDraft, setPurchaseDraft] = useState<PurchaseDraft>();
   const [purchaseDraftStored, setPurchaseDraftStored] = useState(false);
   const [requiresLiveReview, setRequiresLiveReview] = useState(false);
+  const [needsPickupRestaging, setNeedsPickupRestaging] = useState(false);
   const [reviewedPurchaseContext, setReviewedPurchaseContext] = useState("");
-  const [purchaseReviewNotice, setPurchaseReviewNotice] = useState<"" | typeof strings.groceries.purchaseListUpdated>("");
+  const [purchaseReviewNotice, setPurchaseReviewNotice] = useState<"" | typeof strings.groceries.purchaseListUpdated | typeof strings.pickup.claimChanged>("");
   const [pendingPurchase, setPendingPurchase] = useState<PendingPurchase>();
   const [pendingPurchaseStored, setPendingPurchaseStored] = useState(false);
   const [receiptCheck, setReceiptCheck] = useState<"unchecked" | "missing" | "conflict">("unchecked");
@@ -98,7 +106,7 @@ function ShoppingWorkspace() {
   });
   const [searchQuery, setSearchQuery] = useState("");
   const [quickPickupKey, setQuickPickupKey] = useState<string>();
-  const [pendingPickupFocus, setPendingPickupFocus] = useState<{ key: string; action: "check" | "undo" }>();
+  const [pendingPickupFocus, setPendingPickupFocus] = useState<{ key: string; action: "check" | "undo" | "quantity" }>();
 
   const compact = useSyncExternalStore(subscribeCompact, isCompact, () => false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -111,17 +119,45 @@ function ShoppingWorkspace() {
     : strings.groceries.heading;
   const [pantrySaving, setPantrySaving] = useState<ReadonlySet<string>>(() => new Set());
   const applyCheck = useCallback((key: string, checked: boolean) => {
-    setLines((current) => current.map((line) => line.key === key ? { ...line, checked } : line));
+    setLines((current) => current.map((line) => line.key === key && !line.pickup ? { ...line, checked } : line));
   }, []);
-  const checks = useShoppingChecks(workspaceId, applyCheck);
+  const measuredPickups = useMeasuredPickup(workspaceId, () => freshPurchaseList(), (key) => setError(t(key)));
 
   const applyShoppingPreview = useCallback((preview?: Awaited<ReturnType<typeof getShoppingPreview>>) => {
     setLines(preview?.lines ?? []);
+    setAddedQuantities(preview?.addedQuantities ?? []);
+    setShoppingPreparations(preview?.preparations ?? []);
     setAisles(preview?.aisleOrder ?? []);
     setManualHistory(preview?.manualHistory ?? []);
     setPlanRevision(preview?.revision ?? -1n);
     setLatestReview(preview?.latestPurchaseReview);
   }, []);
+  const checks = useShoppingChecks({ workspaceId, fromDate, toDate, applyCheck, applyPreview: applyShoppingPreview });
+  const needsReconnectRefresh = useRef(false);
+
+  useEffect(() => {
+    if (!checks.online) {
+      needsReconnectRefresh.current = true;
+      return;
+    }
+    if (!workspaceId || !needsReconnectRefresh.current) return;
+    needsReconnectRefresh.current = false;
+    let active = true;
+    void ensureWorkspace({ fresh: true }).catch(() => undefined);
+    void Promise.allSettled([listRecipes(workspaceId), listInventoryBatches(workspaceId), getProfile(workspaceId)]).then(([recipes, batches, profile]) => {
+      if (!active) return;
+      if (recipes.status === "fulfilled") setRecipes(recipes.value);
+      if (batches.status === "fulfilled") setBatches(batches.value);
+      if (profile.status === "fulfilled") setProfile(profile.value);
+    });
+    return () => { active = false; };
+  }, [checks.online, workspaceId]);
+
+  const refreshManualList = useCallback(async () => {
+    const preview = await getShoppingPreview({ workspaceId, expectedRevision: -1n, fromDate, toDate }, { fresh: true });
+    applyShoppingPreview(preview);
+  }, [workspaceId, fromDate, toDate, applyShoppingPreview]);
+  const manualOutbox = useManualShoppingOutbox(workspaceId, checks.online, state === "ready" && !purchasePreviewOpen, refreshManualList);
 
   function changeShoppingMode(mode: ShoppingMode) {
     setShoppingMode(mode);
@@ -140,15 +176,16 @@ function ShoppingWorkspace() {
         setPurchaseDraft(savedDraft);
         setPurchaseDraftStored(Boolean(savedDraft));
         setRequiresLiveReview(Boolean(savedDraft) || !isOnline());
-        setPurchasePreviewOpen(true);
+        setPurchasePreviewOpen(!requestedReceipt);
         setShoppingMode("review");
         try { localStorage.setItem("nutrition-planner.groceries.mode", "review"); } catch { /* Recovery remains available without mode storage. */ }
       }
       const query = { workspaceId: workspace.id, expectedRevision: -1n, fromDate, toDate };
       async function loadShopping() {
-        if (savedPendingPurchase && isOnline()) {
+        const lookupId = requestedReceipt ?? savedPendingPurchase?.reviewId;
+        if (lookupId && isOnline()) {
           try {
-            const data = await getShoppingPreview({ ...query, purchaseReviewId: savedPendingPurchase.reviewId }, { fresh: true });
+            const data = await getShoppingPreview({ ...query, purchaseReviewId: lookupId }, { fresh: true });
             return { data, checkedReceipt: true };
           } catch { /* Preserve the pending confirmation and load any retained shopping list. */ }
         }
@@ -165,6 +202,11 @@ function ShoppingWorkspace() {
         const receipt = "data" in shopping && shopping.checkedReceipt
           ? (shopping.data.purchaseLookup ? shopping.data.purchaseLookup.receipt : shopping.data.latestPurchaseReview) : undefined;
         const recoveredReceipt = savedPendingPurchase && hasPurchaseReceipt(savedPendingPurchase, receipt);
+        if (requestedReceipt) {
+          setShoppingMode("review");
+          if (receipt?.reviewId === requestedReceipt) setMatchedReceipt(receipt);
+          else setError(t(strings.pickup.receiptNotFound));
+        }
         const resumeDraft = Boolean(savedDraft && savedDraft.reviewId !== savedPendingPurchase?.reviewId);
         if (recoveredReceipt) {
           setMatchedReceipt(receipt);
@@ -175,18 +217,48 @@ function ShoppingWorkspace() {
             storePurchaseDraft(workspace.id, fromDate, toDate);
             setPurchaseDraft(undefined);
           }
-          setPurchasePreviewOpen(resumeDraft);
+          setPurchasePreviewOpen(resumeDraft && !requestedReceipt);
         }
         setWorkspaceId(workspace.id);
         applyShoppingPreview(recoveredShopping);
-        setTripConfirmed(recoveredReceipt && !resumeDraft && (!receipt?.recoveredAt || hasRecordedPurchase(recoveredShopping))
+        setTripConfirmed(recoveredReceipt && !resumeDraft && !recoveredShopping?.lines.some((line) => line.pickup)
+          && (!receipt?.recoveredAt || hasRecordedPurchase(recoveredShopping))
           || !savedPendingPurchase && !savedDraft && hasRecordedPurchase(recoveredShopping));
         if (!recoveredShopping && "error" in shopping) setError(shopping.error instanceof Error ? shopping.error.message : t(strings.groceries.pendingPreviewError));
         setRecipes(recipeList); setBatches(savedBatches); setProfile(savedProfile); setState("ready");
       }
     }).catch((err: unknown) => { if (mounted) { setError(err instanceof Error ? err.message : t(strings.groceries.loadError)); setState("error"); } });
     return () => { mounted = false; };
-  }, [fromDate, toDate, t, applyShoppingPreview]);
+  }, [fromDate, toDate, requestedReceipt, t, applyShoppingPreview]);
+
+  useEffect(() => {
+    if (requestedReceipt && matchedReceipt?.reviewId === requestedReceipt) matchedReceiptSummary.current?.focus();
+  }, [requestedReceipt, matchedReceipt?.reviewId]);
+
+  useEffect(() => {
+    if (state !== "ready" || !workspaceId || !checks.online || purchasePreviewOpen || pendingPurchase ||
+        measuredPickups.saving.size || checks.saving.size || savingManual || manualOutbox.syncing || pantrySaving.size) return;
+
+    let active = true;
+    let request = 0;
+    function refreshVisibleList() {
+      if (document.visibilityState !== "visible" || purchaseBusy.current) return;
+      const observed = ++request;
+      void getShoppingPreview({ workspaceId, expectedRevision: -1n, fromDate, toDate }, { fresh: true }).then((preview) => {
+        if (!active || observed !== request || purchaseBusy.current) return;
+        applyShoppingPreview(preview);
+        setTripConfirmed((confirmed) => confirmed && hasRecordedPurchase(preview));
+      }).catch(() => undefined);
+    }
+    window.addEventListener("focus", refreshVisibleList);
+    document.addEventListener("visibilitychange", refreshVisibleList);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refreshVisibleList);
+      document.removeEventListener("visibilitychange", refreshVisibleList);
+    };
+  }, [state, workspaceId, checks.online, checks.saving.size, purchasePreviewOpen, pendingPurchase,
+    measuredPickups.saving.size, savingManual, manualOutbox.syncing, pantrySaving.size, fromDate, toDate, applyShoppingPreview]);
 
   useEffect(() => {
     if (!checks.online) {
@@ -211,9 +283,52 @@ function ShoppingWorkspace() {
     setPendingPickupFocus(undefined);
   }, [lines, pendingPickupFocus]);
 
-  async function toggle(line: ShoppingLine, origin: HTMLElement) {
-    const checked = await checks.setChecked(line.key, !line.checked);
-    if (shoppingMode !== "shop" || checked === undefined || checked === line.checked) return;
+  async function stagePickup(line: ShoppingLine, amount: string, unit: string) {
+    if (pendingPurchase || batchAction === "working" || tripConfirmed) return false;
+    setError("");
+    if (!checks.online || checks.queued.has(line.key)) {
+      return checks.queueCheck(line, amount !== "0", planRevision, { amount, unit }) !== undefined;
+    }
+    const saved = await measuredPickups.stage(line, amount, unit, () => {
+      if (amount !== "0" && purchaseDraft?.rows.some(({ key }) => key === line.key)) setNeedsPickupRestaging(false);
+    });
+    if (!saved && !isOnline()) return checks.queueCheck(line, amount !== "0", planRevision, { amount, unit }) !== undefined;
+    return saved;
+  }
+
+  async function resolvePurchaseUnit(line: ShoppingLine, amount: string) {
+    if (!line.pickupUnit || pendingPurchase || purchaseBusy.current || !purchaseDraft) return false;
+    purchaseBusy.current = true;
+    setBatchAction("working");
+    setError("");
+    try {
+      return await measuredPickups.stage(line, amount, line.pickupUnit, (current) => {
+        const pickup = current.lines.find(({ key }) => key === line.key)?.pickup;
+        if (!pickup) return;
+        const rows = purchaseDraft.rows.map((draft) => draft.key === line.key
+          ? { ...draft, amount: pickup.amount, unit: pickup.unit, pickupId: pickup.id, purchaseOnly: false }
+          : draft);
+        savePurchaseDraft({ ...purchaseDraft, rows });
+        setReviewedPurchaseContext("");
+      });
+    } finally {
+      purchaseBusy.current = false;
+      setBatchAction("idle");
+    }
+  }
+
+  async function toggle(line: ShoppingLine, origin: HTMLElement, undo = false) {
+    const clear = undo || line.checked && !stillToPickUp(line);
+    let checked: boolean | undefined;
+    const pending = checks.queued.get(line.key);
+    if (line.pickup || pending?.pickup || line.pickupAmount && line.pickupAmount !== "0" && line.pickupUnit && !clear) {
+      const amount = clear ? "0" : line.pickupAmount;
+      if (!amount || amount === "0" && !clear) return;
+      checked = await stagePickup(line, amount, line.pickupUnit || line.pickup?.unit || pending?.pickup?.unit || "") ? !clear : undefined;
+    } else {
+      checked = await checks.setChecked(line, !clear, planRevision);
+    }
+    if (shoppingMode !== "shop" || checked === undefined || checked === line.checked && !stillToPickUp(line)) return;
     if (compact) setQuickPickupKey((current) => checked ? line.key : current === line.key ? undefined : current);
     if (document.activeElement === origin || document.activeElement === document.body) {
       setPendingPickupFocus({ key: line.key, action: checked ? "undo" : "check" });
@@ -239,7 +354,10 @@ function ShoppingWorkspace() {
   }
 
   function purchaseEdit(line: ShoppingLine): PurchaseEdit {
-    return purchaseDraft?.rows.find((row) => row.key === line.key) ?? { amount: "", unit: defaultPurchaseUnit(line), price: "", omitted: false };
+    return purchaseDraft?.rows.find((row) => row.key === line.key) ?? {
+      amount: line.pickup?.amount ?? "", unit: line.pickup?.unit ?? defaultPurchaseUnit(line), price: "", omitted: false,
+      ...(line.pickup && { pickupId: line.pickup.id }),
+    };
   }
 
   function savePurchaseDraft(draft?: PurchaseDraft) {
@@ -250,7 +368,12 @@ function ShoppingWorkspace() {
   function editPurchase(line: ShoppingLine, patch: Partial<PurchaseEdit>) {
     if (pendingPurchase) return;
     if (!isOnline()) setRequiresLiveReview(true);
-    const row = { ...purchaseEdit(line), ...patch, key: line.key, label: line.label };
+    const current = purchaseEdit(line);
+    const row = { ...current, ...patch, key: line.key, label: line.label };
+    if (current.pickupId) {
+      row.amount = current.amount;
+      row.unit = current.unit;
+    }
     const remaining = purchaseDraft?.rows.filter(({ key }) => key !== line.key) ?? [];
     savePurchaseDraft({
       reviewId: purchaseDraft?.reviewId ?? `shopping-review-${crypto.randomUUID()}`,
@@ -262,6 +385,13 @@ function ShoppingWorkspace() {
 
   function openPurchaseReview() {
     if (shoppingMode === "shop") changeShoppingMode("review");
+    if (!pendingPurchase && lines.some((line) => line.pickup) && !hasPickupConflict(purchaseDraft?.rows ?? [], lines)) {
+      savePurchaseDraft({
+        reviewId: purchaseDraft?.reviewId ?? `shopping-review-${crypto.randomUUID()}`,
+        baseRevision: purchaseDraft?.baseRevision ?? planRevision.toString(),
+        rows: withCurrentPickups(purchaseDraft?.rows ?? [], lines),
+      });
+    }
     setError("");
     setPurchasePreviewOpen(true);
   }
@@ -290,8 +420,16 @@ function ShoppingWorkspace() {
     try {
       const current = await freshPurchaseList();
       if (!current) return;
-      setReviewedPurchaseContext(purchaseContext(current.revision, current.lines, purchaseDraft));
-      setPurchaseReviewNotice(current.revision.toString() === purchaseDraft.baseRevision ? "" : strings.groceries.purchaseListUpdated);
+      const pickupChanged = hasPickupConflict(purchaseDraft.rows, current.lines);
+      const next = pickupChanged ? {
+        reviewId: `shopping-review-${crypto.randomUUID()}`,
+        baseRevision: current.revision.toString(),
+        rows: withCurrentPickups(purchaseDraft.rows, current.lines),
+      } : purchaseDraft;
+      if (pickupChanged) savePurchaseDraft(next);
+      setReviewedPurchaseContext(purchaseContext(current.revision, current.lines, next));
+      setPurchaseReviewNotice(pickupChanged ? strings.pickup.claimChanged
+        : current.revision.toString() === purchaseDraft.baseRevision ? "" : strings.groceries.purchaseListUpdated);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : t(strings.actualDrafts.workspaceUnavailable));
     } finally { purchaseBusy.current = false; setBatchAction("idle"); }
@@ -336,6 +474,7 @@ function ShoppingWorkspace() {
     setPendingPurchaseStored(false);
     setReceiptCheck("unchecked");
     setRequiresLiveReview(Boolean(nextDraft));
+    setNeedsPickupRestaging(false);
     setReviewedPurchaseContext("");
     setPurchaseReviewNotice("");
     setTripConfirmed(!nextDraft && activePurchase);
@@ -354,7 +493,7 @@ function ShoppingWorkspace() {
       const receipt = current.purchaseLookup ? current.purchaseLookup.receipt : current.latestPurchaseReview;
       if (hasPurchaseReceipt(pendingPurchase, receipt)) {
         setMatchedReceipt(receipt);
-        finishPurchase(pendingPurchase, !receipt?.recoveredAt || hasRecordedPurchase(current));
+        finishPurchase(pendingPurchase, !current.lines.some((line) => line.pickup) && (!receipt?.recoveredAt || hasRecordedPurchase(current)));
       } else if (receipt?.reviewId === pendingPurchase.reviewId) {
         setReceiptCheck("conflict");
       } else if (current.purchaseLookup && !receipt) {
@@ -373,17 +512,24 @@ function ShoppingWorkspace() {
   async function confirmTrip() {
     if (purchaseBusy.current || batchAction === "working" || !isOnline()) return;
     if (pendingPurchase && receiptCheck !== "missing") return;
-    if (!pendingPurchase && requiresLiveReview && !reviewedPurchaseContext) return;
-    const reviewed = (purchaseDraft?.rows ?? []).flatMap(({ key, amount, unit, price, omitted }) => {
+    if (!pendingPurchase && (needsPickupRestaging || pickupConflict || requiresLiveReview && !reviewedPurchaseContext)) return;
+    const reviewed = (purchaseDraft?.rows ?? []).flatMap(({ key, amount, unit, price, omitted, pickupId, purchaseOnly }) => {
       if (!omitted && !amount.trim()) return [];
       return [{
         lineKey: key, itemId: key.replace(/^ingredient:/, ""),
         amount: omitted ? "" : amount.trim(), unit: unit.trim() || (omitted ? "item" : ""), price: omitted ? "" : price.trim(), omitted,
+        ...(pickupId && !omitted && { pickupId }), ...(purchaseOnly !== undefined && { purchaseOnly }),
       }];
     });
     if (!pendingPurchase && (!purchaseDraft || reviewed.length === 0
       || reviewed.some((row) => !row.unit || !lines.some((line) => line.key === row.lineKey)))) return;
-    const request = pendingPurchase ?? immutablePurchase(workspaceId, purchaseDraft?.reviewId ?? "", reviewed);
+    const request = pendingPurchase ?? immutablePurchase(workspaceId, purchaseDraft?.reviewId ?? "", reviewed,
+      Object.fromEntries(reviewed.flatMap(({ lineKey, amount, unit, omitted, purchaseOnly }) => {
+        const line = lines.find(({ key }) => key === lineKey);
+        const impact = line && !omitted && !purchaseOnly && purchaseQuantityImpact(line, amount, unit);
+        return impact && !impact.differentUnit && impact.before ? [[lineKey, impact.before]] : [];
+      })),
+    );
     purchaseBusy.current = true;
     setPurchasePreviewOpen(true);
     setBatchAction("working");
@@ -410,25 +556,31 @@ function ShoppingWorkspace() {
       submitted = true;
       await confirmShoppingPurchases({ workspaceId: request.workspaceId, reviewId: request.reviewId, lines: request.lines.map((line) => ({ ...line })) });
       commitConfirmed = true;
-      await refreshShopping();
-      finishPurchase(request);
+      const refreshed = await refreshShopping();
+      finishPurchase(request, !refreshed.lines.some((line) => line.pickup));
     } catch (err: unknown) {
-      const manualChanged = err instanceof ConnectError && err.code === Code.Aborted && err.rawMessage.startsWith("the manual item changed.");
-      if (!commitConfirmed && (isCorrectablePurchaseValidation(err) || manualChanged)) {
+      const message = err instanceof ConnectError ? err.rawMessage : "";
+      const manualChanged = err instanceof ConnectError && err.code === Code.Aborted && message.startsWith("the manual item changed.");
+      const pickupChanged = err instanceof ConnectError && err.code === Code.Aborted && message.startsWith("The picked-up quantity changed");
+      const pickupUnitInvalid = err instanceof ConnectError && err.code === Code.FailedPrecondition && message.startsWith("The picked-up unit");
+      const missingPickupIdentity = pickupChanged && request.lines.every(({ pickupId }) => !pickupId);
+      if (!commitConfirmed && (isCorrectablePurchaseValidation(err) || manualChanged || pickupChanged || pickupUnitInvalid)) {
         savePurchaseDraft({
           reviewId: `shopping-review-${crypto.randomUUID()}`, baseRevision: planRevision.toString(),
-          rows: request.lines.map(({ lineKey, amount, unit, price, omitted, itemId }) => ({
-            key: lineKey, label: lines.find((line) => line.key === lineKey)?.label ?? itemId, amount, unit, price, omitted,
+          rows: purchaseDraft?.rows ?? request.lines.map(({ lineKey, itemId, ...row }) => ({
+            ...row, key: lineKey, label: lines.find((line) => line.key === lineKey)?.label ?? itemId,
           })),
         });
         setPendingPurchase(undefined);
         clearPendingPurchase(request);
         setPendingPurchaseStored(false);
         setReviewedPurchaseContext("");
-        if (manualChanged) {
-          try { await refreshShopping(); } catch { /* The request was rejected and the user can reload. */ }
+        if (manualChanged || pickupChanged || pickupUnitInvalid) {
+          if (pickupChanged || pickupUnitInvalid) setRequiresLiveReview(true);
+          await freshPurchaseList().catch(() => undefined);
         }
-        setError(err instanceof Error ? err.message : t(strings.groceries.confirmError));
+        setNeedsPickupRestaging(missingPickupIdentity);
+        if (!missingPickupIdentity) setError(pickupChanged ? t(strings.pickup.claimChanged) : err instanceof Error ? err.message : t(strings.groceries.confirmError));
       } else if (commitConfirmed || !submitted) {
         setError(t(commitConfirmed ? strings.groceries.pendingPreviewError : strings.groceries.confirmError));
       }
@@ -496,16 +648,24 @@ function ShoppingWorkspace() {
     }
   }
 
-  const displayedLines = lines.map((line) => ({ ...line, checked: checks.queued.get(line.key) ?? line.checked }));
+  const displayedLines = lines.map((line) => ({ ...line, checked: checks.queued.get(line.key)?.checked ?? (line.pickup ? true : line.checked) }));
+  const waitingChecks = Math.max(0, checks.queued.size - checks.conflicts.length);
+  const purchaseOnlyAcquisitions = new Map(latestReview?.lines
+    .filter((line) => line.purchaseOnly && !line.omitted)
+    .map((line) => [line.lineKey, line]));
   const contributionCounts = new Map<string, number>();
   for (const line of lines) {
     for (const id of line.sourceRecipeIds) contributionCounts.set(id, (contributionCounts.get(id) ?? 0) + 1);
   }
   const meals = recipes.filter((item) => contributionCounts.has(item.id))
     .sort((left, right) => (contributionCounts.get(right.id) ?? 0) - (contributionCounts.get(left.id) ?? 0));
+  const [firstPreparation] = shoppingPreparations;
+  const sharedPreparation = shoppingPreparations.length === 1 && firstPreparation?.leftovers.length ? firstPreparation : undefined;
   const picked = displayedLines.filter((line) => line.checked).length;
   const quickPickup = shoppingMode === "shop" && displayedLines.find((line) => line.checked && line.key === quickPickupKey);
-  const remaining = displayedLines.filter((line) => (!line.checked || (Boolean(line.actualQuantity) && !line.manual)) && !isOnHand(line)).length;
+  const remaining = displayedLines.filter((line) => stillToPickUp(line)
+    || (!line.pickup && line.checked && Boolean(line.actualQuantity) && !line.manual && !isOnHand(line))).length;
+  const pickupConflict = hasPickupConflict(purchaseDraft?.rows ?? [], lines);
   const missingDraftRows = purchaseDraft?.rows.filter(({ key }) => !lines.some((line) => line.key === key)) ?? [];
   const purchaseRows = pendingPurchase
     ? pendingPurchase.lines.map((purchase) => {
@@ -516,7 +676,7 @@ function ShoppingWorkspace() {
       ...missingDraftRows.map((row) => ({ ...row, line: undefined }))];
   const actions = {
     confirmed: tripConfirmed, enabled: lines.length > 0 || Boolean(purchaseDraft) || Boolean(pendingPurchase), reviewing: shoppingMode === "review",
-    canPreview: Boolean(purchaseDraft?.rows.some(({ amount, omitted }) => amount.trim() || omitted)),
+    canPreview: lines.some((line) => line.pickup) || Boolean(purchaseDraft?.rows.some(({ amount, omitted }) => amount.trim() || omitted)),
     pending: Boolean(pendingPurchase),
     onNewTrip: () => { setTripConfirmed(false); setMatchedReceipt(undefined); savePurchaseDraft(); },
     onPreview: openPurchaseReview,
@@ -595,21 +755,28 @@ function ShoppingWorkspace() {
     {recoveryApplied && !purchasePreviewOpen && <p className="groceries-feedback" role="status">{t(strings.groceries.recoveryApplied)}</p>}
     {!purchasePreviewOpen && !checks.online && purchaseDraft && <p className="groceries-feedback" role="status">{t(purchaseDraftStored ? strings.actualDrafts.savedOnDevice : strings.actualDrafts.saveFailed)}</p>}
     {state === "ready" && purchasePreviewOpen && (pendingPurchase ? <PurchaseRecovery
-      rows={purchaseRows} working={batchAction === "working"} online={checks.online} receiptCheck={receiptCheck}
+      rows={purchaseRows} stockBefore={pendingPurchase.stockBefore} working={batchAction === "working"} online={checks.online} receiptCheck={receiptCheck}
       stored={pendingPurchaseStored} onLookup={() => void checkPurchaseReceipt()} onRetry={() => void confirmTrip()}
       onBack={() => { setError(""); setReceiptCheck("unchecked"); setPurchasePreviewOpen(false); }}
     /> : <PurchaseReview rows={purchaseRows} working={batchAction === "working"} online={checks.online}
       draftText={purchaseDraft ? t(purchaseDraftStored ? strings.actualDrafts.savedOnDevice : strings.actualDrafts.saveFailed) : undefined}
-      requiresLiveReview={requiresLiveReview && !reviewedPurchaseContext}
+      requiresLiveReview={pickupConflict || requiresLiveReview && !reviewedPurchaseContext}
       draftConflict={(!requiresLiveReview || Boolean(reviewedPurchaseContext)) && missingDraftRows.some(({ amount, omitted }) => amount.trim() || omitted)}
       updatedList={purchaseReviewNotice ? t(purchaseReviewNotice) : undefined}
       onReview={() => void reviewCurrentPurchases()}
-      onDiscard={() => { savePurchaseDraft(); setReviewedPurchaseContext(""); setPurchaseReviewNotice(""); setError(""); setPurchasePreviewOpen(false); }}
+      onDiscard={() => { savePurchaseDraft(); setNeedsPickupRestaging(false); setReviewedPurchaseContext(""); setPurchaseReviewNotice(""); setError(""); setPurchasePreviewOpen(false); }}
       onRemoveDraftLine={(key) => {
         if (purchaseDraft) savePurchaseDraft({ ...purchaseDraft, rows: purchaseDraft.rows.filter((row) => row.key !== key) });
         setReviewedPurchaseContext("");
       }}
-      onEdit={editPurchase} onBack={() => { setError(""); setPurchasePreviewOpen(false); }} onConfirm={() => void confirmTrip()} />)}
+      onEdit={editPurchase} onResolvePickup={resolvePurchaseUnit}
+      onRestagePickup={needsPickupRestaging ? () => {
+        setError("");
+        setTripConfirmed(false);
+        setPurchasePreviewOpen(false);
+        changeShoppingMode("shop");
+      } : undefined}
+      onBack={() => { setError(""); setPurchasePreviewOpen(false); }} onConfirm={() => void confirmTrip()} />)}
     {state === "ready" && !purchasePreviewOpen && <div className="groceries-workspace" ref={workspace}>
       <div className="groceries-toolbar">
         <div className="groceries-modebar" role="group" aria-label={t(strings.groceries.mode)}>
@@ -618,13 +785,24 @@ function ShoppingWorkspace() {
         </div>
         <p className="groceries-progress" aria-live="polite">{t(strings.groceries.progress, { remaining, picked })}</p>
       </div>
-      {aisles.length > 0 && <ManualGroceries aisles={aisles} disabled={!checks.online || savingManual}
-        onAdd={(item) => saveManual(() => addManualShoppingItem(workspaceId, item))}
+      {aisles.length > 0 && <ManualGroceries aisles={aisles} online={checks.online} orderDisabled={!checks.online || savingManual} outbox={manualOutbox}
         onOrder={(aisleOrder) => saveManual(() => setShoppingAisles(workspaceId, { aisleOrder }))} />}
-      {checks.queued.size > 0 && <div className="groceries-feedback" role="status">{t(checks.queued.size === 1 ? strings.groceries.queueStatusOne : strings.groceries.queueStatus, { count: checks.queued.size, syncStatus: t(checks.online ? strings.groceries.queueWaiting : strings.groceries.queueSaved) })}
+      {waitingChecks > 0 && <div className="groceries-feedback" role="status">{t(waitingChecks === 1 ? strings.groceries.queueStatusOne : strings.groceries.queueStatus, { count: waitingChecks, syncStatus: t(checks.online ? strings.groceries.queueWaiting : strings.groceries.queueSaved) })}
         {checks.online && checks.error && <button className="groceries-text-button" type="button" onClick={() => void checks.sync()}>{t(strings.groceries.queueRetry)}</button>}
       </div>}
       {checks.error && <p className="groceries-feedback groceries-feedback-error" role="alert">{t(checks.error)}</p>}
+      {checks.conflicts.length > 0 && <section className="groceries-feedback groceries-check-conflicts" aria-labelledby="groceries-check-conflicts-title">
+        <h2 id="groceries-check-conflicts-title">{t(strings.groceries.queueConflictHeading)}</h2>
+        <ul>{checks.conflicts.map((conflict) => <li key={conflict.entry.id}>
+          <strong>{conflict.current?.label || conflict.entry.label}</strong>
+          <p>{conflict.current ? t(strings.groceries.queueConflictNeed, { need: conflict.current.remainingToPickUp || conflict.current.missing }) : t(strings.groceries.queueConflictMissing)}</p>
+          <p>{conflict.entry.pickup && conflict.entry.checked
+            ? t(strings.groceries.queueConflictAmount, conflict.entry.pickup)
+            : t(conflict.entry.checked ? strings.groceries.queueConflictChecked : strings.groceries.queueConflictUnchecked)}</p>
+          <button type="button" className="groceries-quiet-button" disabled={!checks.online || !conflict.current} onClick={() => checks.resolve(conflict, true)}>{t(strings.groceries.queueConflictApply)}</button>
+          <button type="button" className="groceries-text-button" onClick={() => checks.resolve(conflict, false)}>{t(strings.groceries.queueConflictDiscard)}</button>
+        </li>)}</ul>
+      </section>}
       {shoppingMode === "review" && matchedReceipt && matchedReceipt.reviewId !== latestReview?.reviewId &&
         <RecordedPurchase key={`earlier:${matchedReceipt.reviewId}`} review={matchedReceipt} labels={new Map(lines.map((line) => [line.key, line.label]))}
           workspaceId={workspaceId} online={checks.online} onRecovered={refreshAfterRecovery} summaryRef={matchedReceiptSummary} initiallyOpen historical />}
@@ -632,23 +810,29 @@ function ShoppingWorkspace() {
         <RecordedPurchase key={latestReview.reviewId} review={latestReview} labels={new Map(lines.map((line) => [line.key, line.label]))}
           workspaceId={workspaceId} online={checks.online} onRecovered={refreshAfterRecovery} initiallyOpen={matchedReceipt?.reviewId === latestReview.reviewId}
           summaryRef={matchedReceipt?.reviewId === latestReview.reviewId ? matchedReceiptSummary : undefined} />}
+      <ShoppingPlanChange additions={addedQuantities} lines={lines} />
       <div className="groceries-columns">
-        <ShoppingList mode={shoppingMode} lines={displayedLines} query={searchQuery} setQuery={setSearchQuery} saving={checks.saving}
-          pantrySaving={pantrySaving} online={checks.online} onCheck={(line, origin) => void toggle(line, origin)} onPantry={(line) => void toggleHaveThis(line)}
+        <ShoppingList workspaceId={workspaceId} mode={shoppingMode} lines={displayedLines} query={searchQuery} setQuery={setSearchQuery}
+          purchaseOnlyAcquisitions={purchaseOnlyAcquisitions}
+          sharedPreparationQuantity={sharedPreparation?.prepQuantity}
+          saving={new Set([...checks.saving, ...measuredPickups.saving])} pantrySaving={pantrySaving} online={checks.online}
+          onCheck={(line, origin, undo) => void toggle(line, origin, undo)} onPantry={(line) => void toggleHaveThis(line)}
+          onPickup={stagePickup}
           purchaseFor={purchaseEdit} onEdit={editPurchase} purchaseLocked={tripConfirmed || Boolean(pendingPurchase) || batchAction === "working"} aisleOrder={aisles} manualSaving={savingManual}
           onAisle={(line, aisle) => void saveManual(() => setShoppingAisles(workspaceId, { lineKey: line.key, aisle }))}
           onRemove={(line) => changeManualAvailability(line, true)} quickPickupKey={quickPickup ? quickPickup.key : undefined} />
-        <ShoppingSummary meals={meals} lines={lines} actions={actions} compact={compact} />
-        {compact && <div className="groceries-phone-actions">
-          <TripActions {...actions} />
-          {quickPickup && <button type="button" className="groceries-quiet-button groceries-quick-undo" data-quick-pickup
-            data-groceries-focus="undo" data-line-key={quickPickup.key} aria-disabled={checks.saving.has(quickPickup.key)}
-            aria-label={t(strings.groceries.undoLabel, { item: quickPickup.label })}
-            onClick={(event) => void toggle(quickPickup, event.currentTarget)}>{t(strings.groceries.undo)}</button>}
-        </div>}
+        <ShoppingSummary workspaceId={workspaceId} meals={meals} preparations={shoppingPreparations} lines={lines} actions={actions} compact={compact} />
       </div>
       {shoppingMode === "review" && <ManualHistory lines={manualHistory} disabled={savingManual || !checks.online}
         onRestore={(line) => changeManualAvailability(line, false)} />}
+      {compact && <div className="groceries-phone-actions">
+        <TripActions {...actions} />
+        {quickPickup && <button type="button" className="groceries-quiet-button groceries-quick-undo" data-quick-pickup
+          data-groceries-focus="undo" data-line-key={quickPickup.key}
+          aria-disabled={checks.saving.has(quickPickup.key) || measuredPickups.saving.has(quickPickup.key)}
+          aria-label={t(strings.groceries.undoLabel, { item: quickPickup.label })}
+          onClick={(event) => void toggle(quickPickup, event.currentTarget, true)}>{t(strings.groceries.undo)}</button>}
+      </div>}
     </div>}
 
     {state === "ready" && !purchasePreviewOpen && (compact || shoppingMode === "shop"

@@ -17,6 +17,7 @@ func TestRecipePDFExportPinsRevisionMethodAndServingScale(t *testing.T) {
 	ctx := context.Background()
 	first, err := h.recipes.Create(ctx, recipe.CreateInput{
 		ID: "pdf-recipe", WorkspaceID: "w1", Name: "Café soup", CanonicalYield: "3", ServingUnit: "bowls",
+		Notes: "Keep the pot covered.", OriginalText: "Original capture of the r1 soup.",
 		Ingredients: []recipe.Ingredient{{ID: "oil", Name: "Olive oil", Amount: "30", Unit: "g"}},
 		Methods: []recipe.Method{
 			{ID: "oven", Name: "Oven version", Steps: []recipe.MethodStep{{ID: "bake", Instruction: "Bake it."}}},
@@ -62,7 +63,12 @@ func TestRecipePDFExportPinsRevisionMethodAndServingScale(t *testing.T) {
 			t.Fatal(err)
 		}
 		content := string(raw)
-		for _, required := range []string{"Café soup", "Yield · 2 bowls", "20 g · Olive oil", "Stovetop version", "13.333333 g", "6.666666 g", "mixed base (from step 1)", "Stir for ½ minute.", "Page 1 of"} {
+		for _, required := range []string{
+			"Café soup", "Yield · 2 bowls", "Base recipe · 3 bowls", "20 g · Olive oil", "Stovetop version",
+			"Step & dependencies", "Ingredient allocations / inputs", "Named outputs", "After 1",
+			"13.333333 g", "6.666666 g", "mixed base (from step 1)", "Stir for ½ minute.", "Page 1 of",
+			"Keep the pot covered.", "Original source text", "Original capture of the r1 soup.",
+		} {
 			if !strings.Contains(content, required) {
 				t.Errorf("PDF is missing %q", required)
 			}

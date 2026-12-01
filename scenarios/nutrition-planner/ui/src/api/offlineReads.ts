@@ -4,6 +4,7 @@ import { GetSessionRequestSchema, SaveSessionRequestSchema, SessionResponseSchem
 const snapshots = "nooch-read-snapshots-v1";
 const getSessionProcedure = "cooking.CookingService/GetSession";
 const saveSessionProcedure = "cooking.CookingService/SaveSession";
+const syncTimersProcedure = "cooking.CookingService/SyncTimers";
 const retained = new Set([
   "workspace.WorkspaceService/ListWorkspaces",
   "recipe.RecipeService/GetRecipeRevision",
@@ -13,6 +14,7 @@ const retained = new Set([
   "cooking.CookingService/ListSessions",
   "planning.PlanningService/GetPlan",
   "planning.PlanningService/GetShoppingPreview",
+  "planning.PlanningService/ListShoppingAcquisitions",
   "profile.ProfileService/GetProfile",
   "nutrition.NutritionService/GetCoverage",
   "nutrition.NutritionService/GetRecipeCoverage",
@@ -80,7 +82,7 @@ async function retainCookingSession(url: URL, procedure: string, body: Uint8Arra
   const readBody = confirmedWrite
     ? new TextEncoder().encode(toJsonString(GetSessionRequestSchema, create(GetSessionRequestSchema, { workspaceId, sessionId })))
     : body;
-  if (confirmedWrite) readUrl.pathname = readUrl.pathname.replace(/\/SaveSession$/, "/GetSession");
+  if (procedure !== getSessionProcedure) readUrl.pathname = readUrl.pathname.replace(/\/(?:SaveSession|SyncTimers)$/, "/GetSession");
   const key = await snapshotKey(readUrl, readBody);
   setCachedRead(key, false);
   const observedAt = time();
@@ -128,7 +130,8 @@ async function fetchRetainedRead(input: RequestInfo | URL, init: RequestInit | u
   const url = new URL(input, window.location.href);
   const procedure = url.pathname.split("/vrooli.nutrition_planner.v1.").at(-1);
   const isRead = procedure !== undefined && retained.has(procedure);
-  if ((!isRead && procedure !== saveSessionProcedure) || url.origin !== window.location.origin) {
+  const retainsSession = procedure === getSessionProcedure || procedure === saveSessionProcedure || procedure === syncTimersProcedure;
+  if ((!isRead && !retainsSession) || url.origin !== window.location.origin) {
     return fetch(input, init);
   }
 
@@ -154,7 +157,7 @@ async function fetchRetainedRead(input: RequestInfo | URL, init: RequestInit | u
 
   if (response.ok && response.headers.get("Content-Type")?.includes("application/json")) {
     try {
-      if (procedure === getSessionProcedure || procedure === saveSessionProcedure) {
+      if (retainsSession) {
         await retainCookingSession(url, procedure, bytes, response, startedAt);
         return response;
       }

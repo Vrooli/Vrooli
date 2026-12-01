@@ -125,6 +125,13 @@
         {
           "type": "test",
           "phase": "unit",
+          "status": "implemented",
+          "ref": "api/meal_journey_test.go::TestMountedMealJourneyReconcilesPlanStockAndIntake",
+          "notes": "Mounted coverage uses the measured three-serving yield for one eaten portion. Planned coverage and prepared intake remain independently observable after backup restore."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
           "status": "planned",
           "notes": "Planned: a dinner-only plan reports dinner totals with rest of day not covered and never claims full-day compliance (FIX-04, ACT-041)."
         }

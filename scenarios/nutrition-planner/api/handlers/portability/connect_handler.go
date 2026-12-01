@@ -16,6 +16,7 @@ import (
 	"github.com/vrooli/api-core/schedule"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/portability"
 	"nutrition-planner/internal/catalog"
+	internalCost "nutrition-planner/internal/cost"
 	"nutrition-planner/internal/decimalx"
 	"nutrition-planner/internal/inventory"
 	internalNutrition "nutrition-planner/internal/nutrition"
@@ -40,6 +41,7 @@ type connectHandler struct {
 	supplements internalSupplement.Repository
 	restorer    internalPortability.Restorer
 	coverage    *internalNutrition.CoverageService
+	costs       internalCost.Repository
 	historyDB   database.SQLTxExecutor
 	logger      *log.Logger
 }
@@ -526,16 +528,25 @@ func (h *connectHandler) ExportRecipePDF(ctx context.Context, req *connect.Reque
 		}
 	}
 	options := internalPortability.RecipePDFOptions{PageSize: req.Msg.PageSize, MethodID: req.Msg.MethodId, DisplayYield: req.Msg.DisplayYield}
-	if h.coverage != nil {
-		selectedYield := strings.TrimSpace(options.DisplayYield)
-		if selectedYield == "" {
-			selectedYield = item.CanonicalYield
-		}
-		if quantity, err := decimalx.Parse(selectedYield); err == nil && !quantity.IsUnknown() {
+	selectedYield := strings.TrimSpace(options.DisplayYield)
+	if selectedYield == "" {
+		selectedYield = item.CanonicalYield
+	}
+	if quantity, err := decimalx.Parse(selectedYield); err == nil && !quantity.IsUnknown() {
+		if h.coverage != nil {
 			if coverage, err := h.coverage.RecipeCoverage(ctx, req.Msg.WorkspaceId, item.ID, item.Revision, quantity); err == nil {
 				options.Nutrition = &coverage
 			} else {
 				h.logger.Printf("recipe PDF nutrition evidence: %v", err)
+			}
+		}
+		if h.costs != nil {
+			evidence, err := internalShopping.PriceRecipePortions(ctx, req.Msg.WorkspaceId,
+				[]internalShopping.RecipePortion{{Recipe: item, Portions: selectedYield}}, h.costs, time.Now())
+			if err != nil {
+				h.logger.Printf("recipe PDF cost evidence: %v", err)
+			} else {
+				options.Cost = evidence[0].AllocatedCost()
 			}
 		}
 	}

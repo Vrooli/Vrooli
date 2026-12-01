@@ -23,6 +23,24 @@
  * easier to follow.
  */
 import "@testing-library/jest-dom/vitest";
+import { transferableAbortController } from "node:util";
+
+// React Router's jsdom AbortSignal must be forwarded to Node's fetch realm.
+// Keep cancellation observable in tests that interrupt a navigation or read.
+const NodeRequest = Request;
+globalThis.Request = class extends NodeRequest {
+  constructor(input: RequestInfo | URL, init?: RequestInit) {
+    const signal = init?.signal;
+    if (!signal) {
+      super(input, init);
+      return;
+    }
+    const controller = transferableAbortController();
+    if (signal.aborted) controller.abort(signal.reason);
+    else signal.addEventListener("abort", () => controller.abort(signal.reason), { once: true });
+    super(input, { ...init, signal: controller.signal });
+  }
+};
 
 // jsdom ships no matchMedia. The library shell, its overlays and the
 // ThemeProvider query it at render, so give tests a stable "desktop, light,
@@ -47,12 +65,13 @@ if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
   });
 }
 import { afterEach, beforeEach, vi } from "vitest";
-import { i18n } from "./i18n";
+import { i18n, localeReady } from "./i18n";
 import { installConsoleGuard } from "./test-utils/console";
 
 let finishConsoleGuard: () => void;
 
 beforeEach(async () => {
+  await localeReady;
   window.localStorage.clear();
   await i18n.changeLanguage("cimode");
   finishConsoleGuard = installConsoleGuard();

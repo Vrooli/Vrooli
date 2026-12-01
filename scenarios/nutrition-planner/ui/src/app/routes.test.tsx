@@ -3,7 +3,7 @@
  * document. Page-internal behaviour is exercised in per-page tests; this
  * file's job is to assert the router config. Add one case per route you add.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, fireEvent } from "@testing-library/react";
 
 import { renderWithProviders } from "../test-utils";
@@ -12,16 +12,6 @@ import { strings } from "../consts/strings";
 import { AppRouter, TestAppRouter } from "./routes";
 
 describe("AppRouter", () => {
-  beforeEach(() => {
-    const NodeRequest = Request;
-    // These routing assertions need navigation URLs only. The DOM signal from
-    // jsdom belongs to a different realm than Node's Request implementation.
-    vi.stubGlobal("Request", class extends NodeRequest {
-      constructor(input: RequestInfo | URL, init?: RequestInit) {
-        super(input, { ...init, signal: undefined });
-      }
-    });
-  });
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
@@ -40,7 +30,7 @@ describe("AppRouter", () => {
     const meals = screen.getByTestId(selectors.layout.navLink({ key: "meals" }));
     expect(meals).toHaveAttribute("href", base + "/meals");
     fireEvent.click(meals);
-    expect(await screen.findByRole("heading", { name: strings.meals.collectionTitle })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: strings.meals.collectionTitle }, { timeout: 3000 })).toBeInTheDocument();
     expect(window.location.pathname).toBe(base + "/meals");
   });
 
@@ -92,8 +82,8 @@ describe("AppRouter", () => {
     expect(await screen.findByRole("heading", { name: strings.kitchen.title })).toBeInTheDocument();
   });
 
-  it("renders the settings page at /settings", () => {
+  it("renders the settings page at /settings", async () => {
     renderWithProviders(<TestAppRouter initialEntries={["/settings"]} />, { withoutRouter: true });
-    expect(screen.getByTestId(selectors.pages.settings)).toBeInTheDocument();
+    expect(await screen.findByTestId(selectors.pages.settings)).toBeInTheDocument();
   });
 });

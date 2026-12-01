@@ -24,6 +24,13 @@ CREATE TABLE IF NOT EXISTS plan_occurrences (
 );
 CREATE INDEX IF NOT EXISTS idx_plan_occurrences_date ON plan_occurrences(workspace_id, date);
 
+CREATE TABLE IF NOT EXISTS plan_prior_demand (
+  workspace_id TEXT PRIMARY KEY,
+  current_revision INTEGER NOT NULL,
+  prior_occurrences_json TEXT NOT NULL,
+  FOREIGN KEY (workspace_id) REFERENCES plan_state(workspace_id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS plan_leftover_links (
   workspace_id TEXT NOT NULL,
   date TEXT NOT NULL,

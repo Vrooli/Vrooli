@@ -6,8 +6,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"slices"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -30,6 +32,8 @@ type connectHandler struct {
 	workspaces workspace.Service
 	logger     *log.Logger
 }
+
+const expiryEventPrefix = "timer-expiry:"
 
 func NewConnectHandler(repo internal.Repository, recipes recipe.Service, workspaces workspace.Service, logger *log.Logger) *connectHandler {
 	if logger == nil {
@@ -135,6 +139,45 @@ func (h *connectHandler) GetSession(ctx context.Context, req *connect.Request[v1
 	return connect.NewResponse(&v1.SessionResponse{Session: toProto(s)}), nil
 }
 
+// SyncTimers uses the server clock to record elapsed timers. Concurrent
+// requests converge through the same session version and event receipt.
+func (h *connectHandler) SyncTimers(ctx context.Context, req *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.SessionResponse], error) {
+	m := req.Msg
+	if err := h.scope(ctx, m.WorkspaceId); err != nil {
+		return nil, err
+	}
+	for range 3 {
+		s, err := h.repo.Get(ctx, m.WorkspaceId, m.SessionId)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeNotFound, err)
+		}
+		now := time.Now().UTC()
+		changed := false
+		if s.Status == "active" {
+			for i := range s.Timers {
+				if s.Timers[i].PersistExpiry(now) {
+					changed = true
+				}
+			}
+		}
+		if !changed {
+			return connect.NewResponse(&v1.SessionResponse{Session: toProto(s), ServerNow: now.Format(time.RFC3339Nano)}), nil
+		}
+		event := fmt.Sprintf("%s%d", expiryEventPrefix, s.Version)
+		receipt, _ := json.Marshal(s.Timers)
+		sum := sha256.Sum256(receipt)
+		saved, err := h.repo.Save(ctx, m.WorkspaceId, event, hex.EncodeToString(sum[:]), s, s.Version)
+		if err == nil {
+			return connect.NewResponse(&v1.SessionResponse{Session: toProto(saved), ServerNow: now.Format(time.RFC3339Nano)}), nil
+		}
+		var conflict internal.ErrConflict
+		if !errors.As(err, &conflict) {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+	}
+	return nil, connect.NewError(connect.CodeAborted, internal.ErrConflict{ID: m.SessionId})
+}
+
 func (h *connectHandler) ListSessions(ctx context.Context, req *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error) {
 	if err := h.scope(ctx, req.Msg.WorkspaceId); err != nil {
 		return nil, err
@@ -154,6 +197,9 @@ func (h *connectHandler) SaveSession(ctx context.Context, req *connect.Request[v
 	m := req.Msg
 	if err := h.scope(ctx, m.WorkspaceId); err != nil {
 		return nil, err
+	}
+	if strings.HasPrefix(m.EventId, expiryEventPrefix) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("timer expiry events are assigned by the server"))
 	}
 	s, err := h.repo.Get(ctx, m.WorkspaceId, m.SessionId)
 	if err != nil {
@@ -184,9 +230,9 @@ func (h *connectHandler) SaveSession(ctx context.Context, req *connect.Request[v
 	}
 	s.CurrentStepIndex = int(m.CurrentStepIndex)
 	s.CompletedSteps = append([]string(nil), m.CompletedSteps...)
-	originalDurations := make(map[string]int64, len(s.Timers))
+	priorTimers := make(map[string]internal.Timer, len(s.Timers))
 	for _, timer := range s.Timers {
-		originalDurations[timer.ID] = timer.OriginalDurationSeconds
+		priorTimers[timer.ID] = timer
 	}
 	s.Timers = make([]internal.Timer, 0, len(m.Timers))
 	seenTimers := make(map[string]bool, len(m.Timers))
@@ -195,7 +241,8 @@ func (h *connectHandler) SaveSession(ctx context.Context, req *connect.Request[v
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("timer must reference a pinned step and have a positive duration"))
 		}
 		seenTimers[t.Id] = true
-		original, exists := originalDurations[t.Id]
+		prior, exists := priorTimers[t.Id]
+		original := prior.OriginalDurationSeconds
 		if !exists {
 			original = t.DurationSeconds
 		}
@@ -212,6 +259,9 @@ func (h *connectHandler) SaveSession(ctx context.Context, req *connect.Request[v
 			if e != nil {
 				return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("timer paused_at must be RFC3339"))
 			}
+		}
+		if exists && timer.SameRun(prior) {
+			timer.ExpiredAt = prior.ExpiredAt
 		}
 		s.Timers = append(s.Timers, timer)
 	}
@@ -251,7 +301,11 @@ func toProto(s internal.Session) *v1.CookingSession {
 		if !t.PausedAt.IsZero() {
 			pt = t.PausedAt.UTC().Format(time.RFC3339Nano)
 		}
-		out.Timers = append(out.Timers, &v1.Timer{Id: t.ID, StepId: t.StepID, DurationSeconds: t.DurationSeconds, OriginalDurationSeconds: t.OriginalDurationSeconds, StartedAt: t.StartedAt.UTC().Format(time.RFC3339Nano), PausedAt: pt, ElapsedSeconds: t.ElapsedSeconds})
+		timer := &v1.Timer{Id: t.ID, StepId: t.StepID, DurationSeconds: t.DurationSeconds, OriginalDurationSeconds: t.OriginalDurationSeconds, StartedAt: t.StartedAt.UTC().Format(time.RFC3339Nano), PausedAt: pt, ElapsedSeconds: t.ElapsedSeconds}
+		if !t.ExpiredAt.IsZero() {
+			timer.ExpiredAt = t.ExpiredAt.UTC().Format(time.RFC3339Nano)
+		}
+		out.Timers = append(out.Timers, timer)
 	}
 	return out
 }

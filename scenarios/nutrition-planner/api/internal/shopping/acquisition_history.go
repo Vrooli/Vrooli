@@ -9,8 +9,8 @@ import (
 
 // AcquisitionStock identifies the original stock posting and its historical balances.
 type AcquisitionStock struct {
-	EventID        string
-	Before, After  decimalx.Decimal
+	EventID       string
+	Before, After decimalx.Decimal
 }
 
 func AcquisitionStockHistory(review RecordedReview, events []inventory.Event) map[string]AcquisitionStock {
@@ -18,7 +18,7 @@ func AcquisitionStockHistory(review RecordedReview, events []inventory.Event) ma
 	posted := make(map[string]PurchaseLine)
 	for _, line := range review.Lines {
 		if !line.Omitted && !line.PurchaseOnly && !IsManualKey(line.Key) {
-			posted[purchaseEventID(review.ID, line.Key)] = line
+			posted[purchaseStockEventID(review.ID, line)] = line
 		}
 	}
 	stamp, _ := time.Parse(time.RFC3339Nano, review.CreatedAt)

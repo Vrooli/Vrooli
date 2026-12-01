@@ -114,6 +114,22 @@ func TestGetMissingProfileReturnsDomainErrorAndApplyCreatesFirstProfile(t *testi
 	}
 }
 
+func TestProposeNeutralRankingKeepsLegacyDefaultAndPreservesExplicitChoice(t *testing.T) {
+	implicit, err := Propose(Profile{}, ApplyInput{})
+	if err != nil || implicit.CostWeight != .34 || implicit.EffortWeight != .33 || implicit.VarietyWeight != .33 {
+		t.Fatalf("omitted weights should use the established default: %+v (%v)", implicit, err)
+	}
+	implicit.Revision = 1
+	neutral, err := Propose(implicit, ApplyInput{UseNeutralRanking: true})
+	if err != nil || neutral.CostWeight != 0 || neutral.EffortWeight != 0 || neutral.VarietyWeight != 0 {
+		t.Fatalf("an explicit neutral edit should save zero weights: %+v (%v)", neutral, err)
+	}
+	kept, err := Propose(neutral, ApplyInput{Allergies: []string{"soy"}})
+	if err != nil || kept.CostWeight != 0 || kept.EffortWeight != 0 || kept.VarietyWeight != 0 {
+		t.Fatalf("a legacy food rule edit should retain neutral weights: %+v (%v)", kept, err)
+	}
+}
+
 func TestSQLiteRepositoryAddsOptionalColumnsToExistingProfiles(t *testing.T) {
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {

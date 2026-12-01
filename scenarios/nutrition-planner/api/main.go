@@ -115,8 +115,9 @@ func main() {
 	clock := schedule.System()
 	planRepo := internalPlanning.NewSQLiteRepository(db, clock)
 	shoppingRepo := internalShopping.NewSQLiteRepository(db, clock)
+	costRepo := internalCost.NewSQLiteRepository(db)
 	planningHandler := planningH.NewConnectHandler(workspaceService, recipeService, profileService, planRepo, shoppingRepo, internalFeedback.NewSQLiteRepository(db, clock), log.Default(), internalShopping.Evidence{
-		Inventory: internalInventory.NewSQLiteRepository(db), Costs: internalCost.NewSQLiteRepository(db), Now: clock.Now,
+		Inventory: internalInventory.NewSQLiteRepository(db), Costs: costRepo, Now: clock.Now,
 	})
 	weeklyDrafts := internalJobs.NewWeeklyStore(db)
 	jobHandler := jobsH.NewConnectHandler(internalJobs.NewSQLiteRepository(db, clock), workspaceService, log.Default(), internalEntitlements.NewSQLiteRepository(db))
@@ -147,8 +148,8 @@ func main() {
 		supplementH.Module(db, schedule.System(), log.Default()),
 		routineH.Module(db, schedule.System(), log.Default()),
 		workspaceH.ModuleWithService(workspaceService, log.Default()),
-		recipeH.ModuleWithService(recipeService, workspaceService, log.Default()),
-		portabilityH.ModuleWithSchedules(recipeService, workspaceService, planRepo, shoppingRepo, coverageService.Targets, profileService, coverageService.Intakes, coverageService.Supplements, internalPortability.NewSQLiteRestorer(db, schedule.System()), log.Default(), coverageService, db),
+		recipeH.ModuleWithService(recipeService, workspaceService, log.Default(), db, clock),
+		portabilityH.ModuleWithSchedules(recipeService, workspaceService, planRepo, shoppingRepo, coverageService.Targets, profileService, coverageService.Intakes, coverageService.Supplements, internalPortability.NewSQLiteRestorer(db, schedule.System()), log.Default(), coverageService, db, costRepo),
 		profileH.ModuleWithServices(profileService, workspaceService, recipeService, log.Default(), planReviews),
 		eligibilityH.ModuleWithWorkspace(workspaceService, log.Default()),
 		jobHandler.ModuleWithWeekly(weeklyDrafts, clock),

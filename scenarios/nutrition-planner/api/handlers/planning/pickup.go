@@ -35,13 +35,23 @@ func (h *connectHandler) SetShoppingPickup(ctx context.Context, req *connect.Req
 		for _, line := range shopping.Derive(draft, recipes, nil) {
 			if line.Key == m.LineKey {
 				evidence = line
+				if line.Amount.IsUnknown() {
+					evidence.Unit = ""
+				}
 				break
 			}
 		}
 	}
-	pickup, err := h.shopping.SetPickup(ctx, m.WorkspaceId, m.ExpectedPickupId, shopping.Pickup{
+	input := shopping.Pickup{
 		ID: m.PickupId, Key: m.LineKey, Amount: m.Amount, Unit: m.Unit,
-	}, evidence)
+	}
+	var pickup *shopping.Pickup
+	var err error
+	if m.ExpectedPlanRevision != nil {
+		pickup, err = h.shopping.SetPickupAtRevision(ctx, m.WorkspaceId, m.ExpectedPickupId, input, evidence, *m.ExpectedPlanRevision)
+	} else {
+		pickup, err = h.shopping.SetPickup(ctx, m.WorkspaceId, m.ExpectedPickupId, input, evidence)
+	}
 	if err != nil {
 		return nil, shoppingPurchaseError(err)
 	}

@@ -2,7 +2,7 @@ import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
 import { Select } from "@vrooli/react-component-library/Select/1";
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";
 import { Link } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
@@ -33,6 +33,8 @@ export function SettingsPage() {
   const { choice, setTheme } = useTheme();
   const [diagnostics, setDiagnostics] = useState<DiagnosticsReport>();
   const [diagnosticsError, setDiagnosticsError] = useState("");
+  const [localeError, setLocaleError] = useState(false);
+  const localeRequest = useRef(0);
   const [workspaces, setWorkspaces] = useState<{ id: string; name: string }[]>([]);
   const [workspaceId, setWorkspaceId] = useState("");
 
@@ -51,6 +53,16 @@ export function SettingsPage() {
     });
     return () => { active = false; };
   }, []);
+
+  async function changeLocale(lng: Locale) {
+    const request = ++localeRequest.current;
+    setLocaleError(false);
+    try {
+      await setLocale(lng);
+    } catch {
+      if (request === localeRequest.current) setLocaleError(true);
+    }
+  }
 
   return (
     <section data-testid={selectors.pages.settings} aria-labelledby="settings-heading" className="flex flex-col gap-space-md">
@@ -71,9 +83,10 @@ export function SettingsPage() {
               aria-label={t(strings.locale.switcherLabel)}
               data-testid={selectors.settingsPage.localeSelect}
               value={currentLocale}
-              onChange={(event) => void setLocale(event.target.value as Locale)}
+              onChange={(event) => void changeLocale(event.target.value as Locale)}
               options={SUPPORTED_LOCALES.map((lng) => ({ value: lng, label: getLocaleConfig(lng).nativeLabel }))}
             />
+            {localeError && <p role="alert">{t(strings.pages.settings.localeLoadError)}</p>}
           </SettingsList.Row>
         </SettingsList.Group>
         {workspaces.length > 1 && <SettingsList.Group label={t(strings.pages.settings.workspaceHeading)}>

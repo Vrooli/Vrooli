@@ -31,6 +31,7 @@ type (
 		ExpectedRevision                                       *int64
 		HouseholdServings                                      *int32
 		CompleteSetup                                          bool
+		UseNeutralRanking                                      bool
 		SetupDraftJSON                                         *string
 		ExcludedGroups, Allergies, Appliances, Cookware, Tools []string
 		KitchenDevices                                         []KitchenDevice
@@ -47,4 +48,11 @@ type (
 
 func (e ErrNotFound) Error() string {
 	return fmt.Sprintf("profile for workspace %q not found", e.WorkspaceID)
+}
+
+func (d KitchenDevice) Validate() error {
+	if d.ID == "" || d.Type == "" || d.Count < 1 || d.Capacity == "" {
+		return errors.New("each kitchen device needs an identity, type, positive count, and capacity")
+	}
+	return nil
 }

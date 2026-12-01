@@ -82,7 +82,7 @@ func assessMethod(profile Profile, method Method) MethodDecision {
 
 	switch method.PreparationMode {
 	case PreparationCooking:
-		if len(profile.Appliances) == 0 {
+		if len(profile.Appliances)+len(profile.DeviceFunctions) == 0 {
 			add("appliance_free_method_not_supported", method.PreparationMode, "recipe.methods."+method.ID+".preparation_mode", "without a selected appliance capability, only explicit assembly or ready-to-eat methods can qualify", Ineligible)
 		}
 		if len(method.RequiredAppliances)+len(method.RequiredDeviceFunctions) == 0 {

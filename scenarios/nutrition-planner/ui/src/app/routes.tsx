@@ -2,24 +2,18 @@ import { getProxyInfo } from "@vrooli/api-base";
 import {
   createBrowserRouter,
   createMemoryRouter,
+  Link,
+  Navigate,
   RouterProvider,
+  useLocation,
   type RouteObject,
 } from "react-router-dom";
 
 import { AppShell } from "../layout/AppShell";
-import { Navigate, useLocation } from "react-router-dom";
-import { SettingsPage } from "../pages/SettingsPage";
-import { OnboardingPage } from "../features/onboarding/OnboardingPage";
 import { TodayPage } from "../features/today/TodayPage";
-import { WeekPage } from "../features/week/WeekPage";
-import { GroceriesPage } from "../features/groceries/GroceriesPage";
-import { NutritionPage } from "../features/nutrition/NutritionPage";
-import { MealsPage } from "../features/meals/MealsPage";
-import { ExplorePage } from "../features/explore/ExplorePage";
-import { KitchenPage } from "../features/kitchen/KitchenPage";
-import { DataTransferPage } from "../features/transfer/DataTransferPage";
-import { RecipeDetailPage } from "../features/recipe/RecipeDetailPage";
-import { CookSessionPage } from "../features/recipe/CookSessionPage";
+import { strings } from "../consts/strings";
+import { useTranslation } from "../i18n";
+import { useOnline } from "../features/offline/actualDrafts";
 import { ThemeProvider } from "../theme/ThemeProvider";
 
 function LegacyTodayRoute() {
@@ -27,32 +21,52 @@ function LegacyTodayRoute() {
   return <Navigate to={{ pathname: "/", search, hash }} replace />;
 }
 
+function RouteLoading() {
+  const { t } = useTranslation();
+  return <p className="app-route-loading" role="status">{t(strings.layout.loadingPage)}</p>;
+}
+
+function RouteUnavailable() {
+  const { t } = useTranslation();
+  const { search } = useLocation();
+  const online = useOnline();
+  const selected = new URLSearchParams(search).get("workspace");
+  return <section className="app-route-error" aria-labelledby="route-error-title">
+    <h1 id="route-error-title">{t(strings.layout.pageUnavailable)}</h1>
+    <p>{t(online ? strings.errorBoundary.message : strings.layout.pageUnavailableOffline)}</p>
+    <button type="button" onClick={() => window.location.reload()}>{t(strings.errorBoundary.retry)}</button>
+    <Link to={{ pathname: "/", search: selected ? new URLSearchParams({ workspace: selected }).toString() : "" }}>
+      {t(strings.layout.nav.today)}
+    </Link>
+  </section>;
+}
+
 /**
  * Canonical route table shared by the production and test routers.
  *
- * Add new pages by appending to the `children` array.
+ * Today stays with the shell so the default entry has no route-module waterfall.
  */
-const routes: RouteObject[] = [
-  {
-    path: "/",
-    element: <AppShell />,
-    children: [
-      { index: true, element: <TodayPage /> },
-      { path: "settings", element: <SettingsPage /> },
-      { path: "setup", element: <OnboardingPage /> },
-      { path: "today", element: <LegacyTodayRoute /> },
-      { path: "recipes/:id/revisions/:revision", element: <RecipeDetailPage /> },
-      { path: "cook/:sessionId", element: <CookSessionPage /> },
-      { path: "week", element: <WeekPage /> },
-      { path: "groceries", element: <GroceriesPage /> },
-      { path: "meals", element: <MealsPage /> },
-      { path: "meals/explore", element: <ExplorePage /> },
-      { path: "kitchen", element: <KitchenPage /> },
-      { path: "nutrition", element: <NutritionPage /> },
-      { path: "transfer", element: <DataTransferPage /> },
-    ],
-  },
+const pages: RouteObject[] = [
+  { index: true, element: <TodayPage /> },
+  { path: "settings", lazy: async () => ({ Component: (await import("../pages/SettingsPage")).SettingsPage }) },
+  { path: "setup", lazy: async () => ({ Component: (await import("../features/onboarding/OnboardingPage")).OnboardingPage }) },
+  { path: "today", element: <LegacyTodayRoute /> },
+  { path: "recipes/:id/revisions/:revision", lazy: async () => ({ Component: (await import("../features/recipe/RecipeDetailPage")).RecipeDetailPage }) },
+  { path: "cook/:sessionId", lazy: async () => ({ Component: (await import("../features/recipe/CookSessionPage")).CookSessionPage }) },
+  { path: "week", lazy: async () => ({ Component: (await import("../features/week/WeekPage")).WeekPage }) },
+  { path: "groceries", lazy: async () => ({ Component: (await import("../features/groceries/GroceriesPage")).GroceriesPage }) },
+  { path: "meals", lazy: async () => ({ Component: (await import("../features/meals/MealsPage")).MealsPage }) },
+  { path: "meals/explore", lazy: async () => ({ Component: (await import("../features/explore/ExplorePage")).ExplorePage }) },
+  { path: "kitchen", lazy: async () => ({ Component: (await import("../features/kitchen/KitchenPage")).KitchenPage }) },
+  { path: "nutrition", lazy: async () => ({ Component: (await import("../features/nutrition/NutritionPage")).NutritionPage }) },
+  { path: "transfer", lazy: async () => ({ Component: (await import("../features/transfer/DataTransferPage")).DataTransferPage }) },
 ];
+
+const routes: RouteObject[] = [{
+  path: "/",
+  element: <AppShell />,
+  children: [{ errorElement: <RouteUnavailable />, children: pages }],
+}];
 
 // Opt in before React Router v7 makes these behaviors the defaults. Data
 // routers own both flags; RouterProvider owns transition scheduling only.
@@ -76,7 +90,7 @@ export function AppRouter() {
     // alone do not give React Router the application mount path.
     basename: getProxyInfo()?.primary.path || "/",
   });
-  return <RouterProvider router={router} future={routerProviderFuture} />;
+  return <RouterProvider router={router} future={routerProviderFuture} fallbackElement={<RouteLoading />} />;
 }
 
 /**
@@ -87,7 +101,7 @@ export function TestAppRouter({ initialEntries }: { initialEntries: string[] }) 
   const router = createMemoryRouter(routes, { initialEntries, future: dataRouterFuture });
   return (
     <ThemeProvider>
-      <RouterProvider router={router} future={routerProviderFuture} />
+      <RouterProvider router={router} future={routerProviderFuture} fallbackElement={<RouteLoading />} />
     </ThemeProvider>
   );
 }

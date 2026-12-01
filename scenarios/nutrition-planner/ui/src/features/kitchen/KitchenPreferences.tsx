@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ShieldAlert } from "lucide-react";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import type { Profile } from "@vrooli/proto-types/nutrition-planner/v1/profile/profile_pb";
@@ -14,6 +16,7 @@ import { getCurrentLocale, useTranslation } from "../../i18n";
 import { localDateString } from "../../lib/dates";
 import { isFlexibleMeal, planningDateInZone, type PriorityMeal } from "../../lib/priorityScope";
 import { mealSlotLabel } from "../meals/mealSlot";
+import { weekMealId } from "../week/weekAllocations";
 import { PlanningPriorities, type PriorityWeights } from "./PlanningPriorities";
 import "./kitchen-preferences.css";
 
@@ -38,10 +41,11 @@ function proposedRules(profile: Profile, rule?: Rule): FoodRules {
   };
 }
 
-function planLink(date: string) {
+function planLink(date: string, slotName?: string) {
   const monday = new Date(`${date}T12:00:00`);
   monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
-  return `/week?start=${localDateString(monday)}&date=${date}&range=day`;
+  const fragment = slotName ? `#${weekMealId({ date, slotName })}` : "";
+  return `/week?start=${localDateString(monday)}&date=${date}&range=day${fragment}`;
 }
 
 async function reviewPlannedMeals(profile: Profile, rules: FoodRules, recipes: Recipe[]): Promise<Review> {
@@ -105,12 +109,26 @@ export function KitchenPreferences({ profile, recipes, meal, onSaved }: { profil
   const [selection, setSelection] = useState("");
   const [servingsInput, setServingsInput] = useState<string>();
   const [review, setReview] = useState<Review>();
-  const [priorityReview, setPriorityReview] = useState<string>();
+  const [reviewFailed, setReviewFailed] = useState(false);
+  const [ruleSaved, setRuleSaved] = useState(false);
+  const [clearedScope, setClearedScope] = useState<TemporaryPriorityInput>();
   const [reloadCount, setReloadCount] = useState(0);
   const [activity, setActivity] = useState<"reviewing" | "saving" | "reloading">();
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [stale, setStale] = useState(false);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (review) reviewHeading.current?.focus();
+  }, [review]);
+  const reviewScope = profile?.temporaryPriorities ?? clearedScope;
+  const workspaceId = profile?.workspaceId ?? "";
+  const { data: priorityReview } = useQuery({
+    queryKey: ["affectedPriorityReview", workspaceId, profile?.revision.toString(), reviewScope],
+    enabled: Boolean(workspaceId && reviewScope),
+    queryFn: async () => (await findAffectedReviewPath(workspaceId, reviewScope)) ?? null,
+    retry: false,
+  });
 
   if (!profile) {
     return <article className="kitchen-card kitchen-preferences-empty">
@@ -138,7 +156,6 @@ export function KitchenPreferences({ profile, recipes, meal, onSaved }: { profil
     setActivity("saving");
     setError("");
     setMessage("");
-    setPriorityReview(undefined);
     try {
       await operation();
       return true;
@@ -162,6 +179,7 @@ export function KitchenPreferences({ profile, recipes, meal, onSaved }: { profil
         workspaceId: saved.workspaceId, expectedRevision: saved.revision, preset: saved.preset, householdServings: next.householdServings,
         allergies, excludedGroups, appliances: saved.appliances, cookware: saved.cookware, tools: saved.tools,
         ...(next.weights ?? getWeights(saved)),
+        ...(next.weights && Object.values(next.weights).every((weight) => weight === 0) ? { useNeutralRanking: true } : {}),
       });
       onSaved(response.profile);
       if (next.householdServings !== undefined) {
@@ -171,7 +189,8 @@ export function KitchenPreferences({ profile, recipes, meal, onSaved }: { profil
         setMessage(t(copy.prioritiesSaved));
       } else {
         setSelection("");
-        setMessage(t(copy.ruleSaved));
+        setRuleSaved(true);
+        reviewHeading.current?.focus();
       }
     });
   }
@@ -181,7 +200,7 @@ export function KitchenPreferences({ profile, recipes, meal, onSaved }: { profil
       const next = await setTemporaryPriorities({ workspaceId: saved.workspaceId, expectedRevision: saved.revision, temporaryPriorities });
       onSaved(next);
       setMessage(t(temporaryPriorities ? copy.temporaryApplied : copy.temporaryCleared));
-      setPriorityReview(await findAffectedReviewPath(saved.workspaceId, next.temporaryPriorities ?? saved.temporaryPriorities));
+      setClearedScope(temporaryPriorities ? undefined : saved.temporaryPriorities);
     });
   }
 
@@ -192,7 +211,9 @@ export function KitchenPreferences({ profile, recipes, meal, onSaved }: { profil
       if (!latest) throw new Error("Missing profile");
       setReloadCount((count) => count + 1);
       setReview(undefined);
-      setPriorityReview(undefined);
+      setReviewFailed(false);
+      setRuleSaved(false);
+      setClearedScope(undefined);
       setSelection("");
       setServingsInput(undefined);
       setStale(false);
@@ -209,11 +230,12 @@ export function KitchenPreferences({ profile, recipes, meal, onSaved }: { profil
     setActivity("reviewing");
     setError("");
     setMessage("");
-    setReview(undefined);
+    setReviewFailed(false);
+    setRuleSaved(false);
     try {
       setReview(await reviewPlannedMeals(saved, proposedRules(saved, rule), recipes));
     } catch {
-      setError(t(copy.reviewError));
+      setReviewFailed(true);
     } finally {
       setActivity(undefined);
     }
@@ -226,7 +248,7 @@ export function KitchenPreferences({ profile, recipes, meal, onSaved }: { profil
       {stale && <Button type="button" variant="outline" disabled={working} onClick={() => void reload()}>{t(copy.reload)}</Button>}
     </div>}
     <PlanningPriorities key={`${reloadCount}:${meal?.date ?? ""}:${meal?.slotName ?? ""}`} profile={saved} meal={meal}
-      disabled={working || stale} reviewPath={priorityReview} onEdit={() => setMessage("")}
+      disabled={working || stale} reviewPath={priorityReview ?? undefined} onEdit={() => setMessage("")}
       onSaveBaseline={(weights) => update({ weights })} onSaveTemporary={updateTemporary} />
     <section className="kitchen-card kitchen-food-rules" aria-labelledby="kitchen-food-rules-heading">
       <h2 id="kitchen-food-rules-heading" tabIndex={-1}>{t(copy.foodRules)}</h2>
@@ -239,19 +261,27 @@ export function KitchenPreferences({ profile, recipes, meal, onSaved }: { profil
       <div className="kitchen-rule-editor">
         <label htmlFor="kitchen-proposed-rule">{t(copy.addRule)}</label>
         <select id="kitchen-proposed-rule" value={selection} disabled={working || stale}
-          onChange={(event) => { setSelection(event.target.value); setReview(undefined); setMessage(""); }}>
+          onChange={(event) => { setSelection(event.target.value); setReview(undefined); setReviewFailed(false); setRuleSaved(false); setMessage(""); }}>
           <option value="">{t(copy.chooseRule)}</option>
           {options.map(({ kind, id }) => <option key={`${kind}:${id}`} value={`${kind}:${id}`}>{t(kind === "allergy" ? copy.allergyOption : copy.groupOption, { food: foodName(id) })}</option>)}
         </select>
-        <Button type="button" variant="outline" disabled={working || stale || (!hasRules && !rule)} onClick={() => void checkMeals()}>{t(copy.reviewMeals)}</Button>
+        <Button type="button" variant="outline" disabled={working || stale || (!hasRules && !rule)} onClick={() => void checkMeals()}>
+          {t(reviewFailed ? copy.retryReview : review ? copy.reviewAgain : copy.reviewMeals)}
+        </Button>
       </div>
       {activity === "reviewing" && <p role="status">{t(copy.reviewing)}</p>}
+      {reviewFailed && <p className="kitchen-rule-error" role="alert">{t(copy.reviewError)}</p>}
       {review && <div className="kitchen-rule-review">
-        <h3>{t(copy.ruleReview)}</h3>
+        <h3 ref={reviewHeading} tabIndex={-1}>{t(copy.ruleReview)}</h3>
+        {ruleSaved && <p role="status">{t(copy.ruleSaved)}</p>}
         {review.checkedMeals === 0 && <p>{t(copy.noPlannedMeals)}</p>}
         {review.checkedMeals > 0 && review.findings.length === 0 && <p>{t(copy.noRuleConflicts)}</p>}
+        {review.findings.length > 0 && <div className="kitchen-rule-warning">
+          <ShieldAlert size={20} aria-hidden="true" />
+          <p><strong>{t(copy.ruleReviewNeeded)}</strong>{" "}{t(copy.ruleReviewHelp)}</p>
+        </div>}
         {review.findings.length > 0 && <ul aria-label={t(copy.ruleFindings)}>{review.findings.map((meal) => <li key={`${meal.date}/${meal.slot}`}>
-          <Link to={planLink(meal.date)}>{meal.name}</Link>
+          <Link to={planLink(meal.date, meal.slot)}>{meal.name}</Link>
           <p>{t(copy.mealDate, { date: new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(new Date(`${meal.date}T12:00:00`)), slot: mealSlotLabel(t, meal.slot) })}</p>
           {meal.evidenceUnavailable && <p>{t(copy.recipeEvidenceUnavailable)}</p>}
           {meal.reasons.map((reason) => <p key={`${reason.code}:${reason.rule}`}>
@@ -259,7 +289,7 @@ export function KitchenPreferences({ profile, recipes, meal, onSaved }: { profil
           </p>)}
         </li>)}</ul>}
         {rule && <div className="kitchen-preferences-actions">
-          <Button type="button" disabled={working || stale} onClick={() => void update({ rule })}>{t(copy.saveRule)}</Button>
+          <Button type="button" disabled={working || stale || reviewFailed} onClick={() => void update({ rule })}>{t(copy.saveRule)}</Button>
           <Button type="button" variant="outline" disabled={working} onClick={() => { setSelection(""); setReview(undefined); }}>{t(copy.keepCurrentRules)}</Button>
         </div>}
       </div>}

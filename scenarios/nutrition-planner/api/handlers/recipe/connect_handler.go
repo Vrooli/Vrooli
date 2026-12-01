@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -15,12 +16,13 @@ import (
 )
 
 type connectHandler struct {
-	s      internal.Service
-	ws     workspace.Service
-	logger *log.Logger
+	s           internal.CollectionService
+	ws          workspace.Service
+	logger      *log.Logger
+	saveStarter saveStarterRecipe
 }
 
-func NewConnectHandler(s internal.Service, ws workspace.Service, l *log.Logger) *connectHandler {
+func NewConnectHandler(s internal.CollectionService, ws workspace.Service, l *log.Logger) *connectHandler {
 	if l == nil {
 		l = log.Default()
 	}
@@ -76,7 +78,7 @@ func (h *connectHandler) CreateRecipe(ctx context.Context, q *connect.Request[v1
 	if e != nil {
 		return nil, e
 	}
-	r, e := h.s.Create(ctx, internal.CreateInput{WorkspaceID: w, Name: q.Msg.Name, Notes: q.Msg.Notes, SourceURL: q.Msg.SourceUrl, SourceType: q.Msg.SourceType, OriginalText: q.Msg.OriginalText, IdempotencyKey: q.Msg.IdempotencyKey, Methods: fromProtoMethods(q.Msg.Methods), Groups: q.Msg.Groups, RequiredAppliances: q.Msg.RequiredAppliances, AllergenEvidence: q.Msg.AllergenEvidence, CanonicalYield: q.Msg.CanonicalYield, ServingUnit: q.Msg.ServingUnit, Ingredients: fromProtoIngredients(q.Msg.Ingredients), MealSlots: q.Msg.MealSlots})
+	r, e := h.s.Create(ctx, internal.CreateInput{WorkspaceID: w, Name: q.Msg.Name, Notes: q.Msg.Notes, SourceURL: q.Msg.SourceUrl, SourceType: q.Msg.SourceType, OriginalText: q.Msg.OriginalText, IdempotencyKey: q.Msg.IdempotencyKey, Methods: fromProtoMethods(q.Msg.Methods), Groups: q.Msg.Groups, RequiredAppliances: q.Msg.RequiredAppliances, AllergenEvidence: q.Msg.AllergenEvidence, CanonicalYield: q.Msg.CanonicalYield, ServingUnit: q.Msg.ServingUnit, Ingredients: fromProtoIngredients(q.Msg.Ingredients), MealSlots: q.Msg.MealSlots, SaveDraft: q.Msg.SaveDraft})
 	if e != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, e)
 	}
@@ -135,10 +137,19 @@ func (h *connectHandler) UpdateRecipe(ctx context.Context, q *connect.Request[v1
 	if q.Msg.MealSlots != nil {
 		mealSlots = append([]string{}, q.Msg.MealSlots.Values...)
 	}
-	r, e := h.s.Update(ctx, internal.UpdateInput{WorkspaceID: w, ID: q.Msg.Id, ExpectedRevision: q.Msg.ExpectedRevision, Name: q.Msg.Name, Notes: q.Msg.Notes, SourceURL: q.Msg.SourceUrl, SourceType: q.Msg.SourceType, OriginalText: q.Msg.OriginalText, IdempotencyKey: q.Msg.IdempotencyKey, Methods: fromProtoMethods(q.Msg.Methods), Groups: q.Msg.Groups, RequiredAppliances: q.Msg.RequiredAppliances, AllergenEvidence: q.Msg.AllergenEvidence, CanonicalYield: q.Msg.CanonicalYield, ServingUnit: q.Msg.ServingUnit, Ingredients: fromProtoIngredients(q.Msg.Ingredients), MealSlots: mealSlots})
+	var draftUpdatedAt *time.Time
+	if q.Msg.DraftUpdatedAt != nil {
+		if err := q.Msg.DraftUpdatedAt.CheckValid(); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+		value := q.Msg.DraftUpdatedAt.AsTime()
+		draftUpdatedAt = &value
+	}
+	r, e := h.s.Update(ctx, internal.UpdateInput{WorkspaceID: w, ID: q.Msg.Id, ExpectedRevision: q.Msg.ExpectedRevision, Name: q.Msg.Name, Notes: q.Msg.Notes, SourceURL: q.Msg.SourceUrl, SourceType: q.Msg.SourceType, OriginalText: q.Msg.OriginalText, IdempotencyKey: q.Msg.IdempotencyKey, Methods: fromProtoMethods(q.Msg.Methods), Groups: q.Msg.Groups, RequiredAppliances: q.Msg.RequiredAppliances, AllergenEvidence: q.Msg.AllergenEvidence, CanonicalYield: q.Msg.CanonicalYield, ServingUnit: q.Msg.ServingUnit, Ingredients: fromProtoIngredients(q.Msg.Ingredients), MealSlots: mealSlots, DraftUpdatedAt: draftUpdatedAt, PublishDraft: q.Msg.PublishDraft})
 	if e != nil {
 		var c internal.ErrConflict
-		if errors.As(e, &c) {
+		var draftConflict internal.ErrDraftConflict
+		if errors.As(e, &c) || errors.As(e, &draftConflict) {
 			return nil, connect.NewError(connect.CodeAborted, e)
 		}
 		return nil, connect.NewError(connect.CodeInvalidArgument, e)
@@ -146,8 +157,19 @@ func (h *connectHandler) UpdateRecipe(ctx context.Context, q *connect.Request[v1
 	return connect.NewResponse(&v1.UpdateRecipeResponse{Recipe: toProto(r)}), nil
 }
 
+func CuratedSourceMessage(source *internal.CuratedSource) *v1.CuratedRecipeSource {
+	if source == nil {
+		return nil
+	}
+	return &v1.CuratedRecipeSource{Key: source.Key, Revision: source.Revision, Attribution: source.Attribution, Rights: source.Rights}
+}
+
 func toProto(r internal.Recipe) *v1.Recipe {
-	return &v1.Recipe{Id: r.ID, Revision: r.Revision, Name: r.Name, Notes: r.Notes, SourceUrl: r.SourceURL, SourceType: r.SourceType, OriginalText: r.OriginalText, Status: r.Status, CreatedAt: timestamppb.New(r.CreatedAt), UpdatedAt: timestamppb.New(r.UpdatedAt), Methods: toProtoMethods(r.Methods), Groups: r.Groups, RequiredAppliances: r.RequiredAppliances, AllergenEvidence: r.AllergenEvidence, CanonicalYield: r.CanonicalYield, ServingUnit: r.ServingUnit, Ingredients: toProtoIngredients(r.Ingredients), MealSlots: r.MealSlots}
+	var origin *v1.RecipeOrigin
+	if r.AdaptedFrom.RecipeID != "" {
+		origin = &v1.RecipeOrigin{RecipeId: r.AdaptedFrom.RecipeID, Revision: r.AdaptedFrom.Revision}
+	}
+	return &v1.Recipe{Favorite: r.Favorite, AdaptedFrom: origin, CuratedSource: CuratedSourceMessage(r.CuratedSource), Id: r.ID, Revision: r.Revision, Name: r.Name, Notes: r.Notes, SourceUrl: r.SourceURL, SourceType: r.SourceType, OriginalText: r.OriginalText, Status: r.Status, CreatedAt: timestamppb.New(r.CreatedAt), UpdatedAt: timestamppb.New(r.UpdatedAt), Methods: toProtoMethods(r.Methods), Groups: r.Groups, RequiredAppliances: r.RequiredAppliances, AllergenEvidence: r.AllergenEvidence, CanonicalYield: r.CanonicalYield, ServingUnit: r.ServingUnit, Ingredients: toProtoIngredients(r.Ingredients), MealSlots: r.MealSlots}
 }
 
 func fromProtoIngredients(items []*v1.RecipeIngredient) []internal.Ingredient {

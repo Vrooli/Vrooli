@@ -32,6 +32,52 @@ import (
 	"nutrition-planner/internal/workspace"
 )
 
+func TestPreviewSwapNeedsAnEligibleFreshMethodForALockedDependent(t *testing.T) {
+	f := newPickupFixture(t)
+	recipes := recipe.NewService(recipe.NewSQLiteRepository(f.db, schedule.System()))
+	stovetop, err := recipes.Create(f.ctx, recipe.CreateInput{WorkspaceID: f.workspaceID, Name: "Stovetop bowl",
+		Methods: []recipe.Method{{ID: "stovetop", Name: "Cook", PreparationMode: "cooking", RequiredAppliances: []string{"stove"}}},
+	})
+	require.NoError(t, err)
+	const monday, tuesday = "2026-10-05", "2026-10-06"
+	for _, tc := range []struct {
+		name string
+		meal recipe.Recipe
+		code connect.Code
+	}{
+		{name: "missing required appliance", meal: stovetop, code: connect.CodeFailedPrecondition},
+		{name: "ready to eat", meal: f.recipe},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := internal.Occurrence{Date: monday, SlotName: "dinner", RecipeID: tc.meal.ID, RecipeRevision: tc.meal.Revision, RecipeName: tc.meal.Name, Quantity: "2"}
+			lunch := source
+			lunch.Date, lunch.SlotName, lunch.Locked = tuesday, "lunch", true
+			lunch.LeftoverSourceDate, lunch.LeftoverSourceSlot = monday, "dinner"
+			raw, err := json.Marshal(internal.Draft{Occurrences: []internal.Occurrence{source, lunch}})
+			require.NoError(t, err)
+			f.revision, err = f.plans.Apply(f.ctx, f.workspaceID, f.revision, string(raw))
+			require.NoError(t, err)
+			replacement, err := recipes.Create(f.ctx, recipe.CreateInput{WorkspaceID: f.workspaceID, Name: "Toast"})
+			require.NoError(t, err)
+			reply, err := f.client.PreviewSwap(f.ctx, connect.NewRequest(&v1.PreviewSwapRequest{
+				WorkspaceId: f.workspaceID, ExpectedRevision: f.revision, Date: monday, SlotName: "dinner", ReplacementRecipeId: replacement.ID,
+			}))
+			if tc.code != 0 {
+				require.Equal(t, tc.code, connect.CodeOf(err), "%v", err)
+				require.ErrorContains(t, err, "cannot be verified for fresh cooking")
+				return
+			}
+			require.NoError(t, err)
+			var preview internal.SwapPreview
+			require.NoError(t, json.Unmarshal([]byte(reply.Msg.PreviewJson), &preview))
+			require.Len(t, preview.LeftoverChanges, 1)
+			require.True(t, preview.LeftoverChanges[0].Locked && preview.LeftoverChanges[0].FreshCooking)
+			lunch.LeftoverSourceDate, lunch.LeftoverSourceSlot = "", ""
+			require.Equal(t, lunch, draftOccurrenceForTest(preview.Draft, tuesday, "lunch"))
+		})
+	}
+}
+
 func TestReviewedDependentSwapAndUndoFencePreserveUnrelatedPlan(t *testing.T) {
 	ctx := context.Background()
 	clock := schedule.NewFake(time.Date(2026, 11, 30, 16, 0, 0, 0, time.UTC))

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -208,6 +209,9 @@ func (r *sqliteRestorer) ApplyReviewedWorkspace(ctx context.Context, workspaceID
 	if _, err := tx.ExecContext(ctx, `DELETE FROM recipe_idempotency WHERE workspace_id=?`, workspaceID); err != nil {
 		return RestoreResult{}, err
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM recipe_collection_metadata WHERE recipe_id IN (SELECT id FROM recipes WHERE workspace_id=?)`, workspaceID); err != nil {
+		return RestoreResult{}, err
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM recipe_revisions WHERE workspace_id=?`, workspaceID); err != nil {
 		return RestoreResult{}, err
 	}
@@ -231,7 +235,7 @@ func (r *sqliteRestorer) ApplyReviewedWorkspace(ctx context.Context, workspaceID
 		if len(versions) == 0 {
 			continue
 		}
-		if current[id] < 1 {
+		if _, exists := current[id]; !exists {
 			return RestoreResult{}, fmt.Errorf("recipe %q has no current revision", id)
 		}
 		foundCurrent := false
@@ -270,6 +274,10 @@ func (r *sqliteRestorer) ApplyReviewedWorkspace(ctx context.Context, workspaceID
 				return RestoreResult{}, err
 			}
 		}
+	}
+
+	if err := restoreRecipeCollection(ctx, tx, envelope, history, remap); err != nil {
+		return RestoreResult{}, err
 	}
 
 	var planRecord *Record
@@ -315,7 +323,7 @@ func (r *sqliteRestorer) ApplyReviewedWorkspace(ctx context.Context, workspaceID
 		if err := json.Unmarshal(planRecord.Data, &data); err != nil {
 			return RestoreResult{}, errors.New("invalid imported plan record")
 		}
-		planJSON, err := remapPlan(data.PlanJSON, remap)
+		planJSON, err := remapPlan(data.PlanJSON, sourceWorkspace, workspaceID, remap)
 		if err != nil {
 			return RestoreResult{}, err
 		}
@@ -562,7 +570,7 @@ func (r *sqliteRestorer) RecoverReviewedCheckpoint(ctx context.Context, workspac
 	workspaceData, _ := json.Marshal(map[string]any{"revision": checkpointRevision})
 	envelope.Records = append(envelope.Records, Record{Kind: "workspace", ID: workspaceID, Revision: checkpointRevision, Data: workspaceData})
 	for _, item := range previous.Recipes {
-		identity, _ := json.Marshal(map[string]any{"currentRevision": item.Revision, "status": item.Status})
+		identity := recipeIdentity(item.Revision, item.Status, item.recipeCollectionMetadata)
 		envelope.Records = append(envelope.Records, Record{Kind: "recipe", ID: item.ID, Revision: item.Revision, Data: identity})
 	}
 	if len(previous.RecipeHistory) == 0 { // Checkpoints created before history was retained contain current revisions only.
@@ -897,28 +905,25 @@ func replaceProfile(ctx context.Context, tx *sql.Tx, workspaceID string, envelop
 		}
 		item := data.domain()
 		item.WorkspaceID = workspaceID // Imported identity is data, never restore authority.
-		encode := func(values []string) (string, error) { b, err := json.Marshal(values); return string(b), err }
-		rules, err := encode(item.ActiveRules)
-		if err != nil {
-			return err
-		}
-		excluded, err := encode(item.ExcludedGroups)
-		if err != nil {
-			return err
-		}
-		allergies, err := encode(item.Allergies)
-		if err != nil {
-			return err
-		}
-		appliances, err := encode(item.Appliances)
-		if err != nil {
-			return err
+		values := []any{item.ActiveRules, item.ExcludedGroups, item.Allergies, item.Appliances, item.Cookware, item.Tools, item.KitchenDevices}
+		fields := make([]string, len(values))
+		for index, value := range values {
+			field, err := json.Marshal(value)
+			if err != nil {
+				return err
+			}
+			fields[index] = string(field)
 		}
 		priorities, err := json.Marshal(item.TemporaryPriorities)
 		if err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO profiles(workspace_id,revision,preset,preset_version,active_rules_json,excluded_groups_json,allergies_json,appliances_json,cost_weight,effort_weight,variety_weight,draft_json,updated_at,temporary_priorities_json,household_servings) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, item.WorkspaceID, item.Revision, item.Preset, item.PresetVersion, rules, excluded, allergies, appliances, strconv.FormatFloat(item.CostWeight, 'f', -1, 64), strconv.FormatFloat(item.EffortWeight, 'f', -1, 64), strconv.FormatFloat(item.VarietyWeight, 'f', -1, 64), item.DraftJSON, now, string(priorities), max(1, item.HouseholdServings))
+		_, err = tx.ExecContext(ctx, `INSERT INTO profiles
+			(workspace_id,revision,preset,preset_version,active_rules_json,excluded_groups_json,allergies_json,appliances_json,cookware_json,tools_json,kitchen_devices_json,cost_weight,effort_weight,variety_weight,draft_json,updated_at,temporary_priorities_json,household_servings)
+			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, item.WorkspaceID, item.Revision, item.Preset, item.PresetVersion,
+			fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], fields[6],
+			strconv.FormatFloat(item.CostWeight, 'f', -1, 64), strconv.FormatFloat(item.EffortWeight, 'f', -1, 64), strconv.FormatFloat(item.VarietyWeight, 'f', -1, 64),
+			item.DraftJSON, now, string(priorities), max(1, item.HouseholdServings))
 		return err
 	}
 	return nil // A declared family with no record means the destination uses defaults.
@@ -1012,7 +1017,7 @@ func replaceShoppingState(ctx context.Context, tx *sql.Tx, workspaceID string, s
 			if _, err := tx.ExecContext(ctx, `INSERT INTO shopping_purchase_review_lines(workspace_id,review_id,line_key,item_id,amount,unit,price,omitted) VALUES(?,?,?,?,?,?,?,?)`, workspaceID, review.ID, line.Key, line.ItemID, line.Amount, line.Unit, line.Price, n); err != nil {
 				return err
 			}
-			if err := shopping.RestorePurchaseLineDetails(ctx, tx, workspaceID, review.ID, line); err != nil {
+			if err := shopping.WritePurchaseLineDetails(ctx, tx, workspaceID, review.ID, line); err != nil {
 				return err
 			}
 		}
@@ -1134,7 +1139,17 @@ func (r *sqliteRestorer) ApplyRecipes(ctx context.Context, workspaceID string, e
 				item.ID = uuid.NewString()
 				result.RemappedIDs = append(result.RemappedIDs, incoming.ID+"="+item.ID)
 			case "replace":
-				item.Revision = current.Revision + 1
+				if current.Revision > 0 && incoming.Revision == 0 {
+					return RecipeImportResult{}, fmt.Errorf("recipe %q has canonical revisions; import the draft as a separate copy", incoming.ID)
+				}
+				if incoming.Revision > 0 {
+					item.Revision = current.Revision + 1
+				}
+				if current.Revision == 0 {
+					if _, err := tx.ExecContext(ctx, `DELETE FROM recipe_revisions WHERE workspace_id=? AND recipe_id=? AND revision=0`, workspaceID, current.ID); err != nil {
+						return RecipeImportResult{}, err
+					}
+				}
 			}
 		} else {
 			var owner string
@@ -1155,6 +1170,11 @@ func (r *sqliteRestorer) ApplyRecipes(ctx context.Context, workspaceID string, e
 				versions[i].ID = item.ID
 			}
 			if err := insertPortableHistory(ctx, tx, workspaceID, versions, item.Revision, now); err != nil {
+				return RecipeImportResult{}, err
+			}
+		}
+		if item.Curated != nil && !(found && policy == "replace") {
+			if err := storeCuratedRecipeSource(ctx, tx, item.ID, item.Curated); err != nil {
 				return RecipeImportResult{}, err
 			}
 		}
@@ -1270,6 +1290,7 @@ func insertPortableRevision(ctx context.Context, tx *sql.Tx, workspaceID string,
 }
 
 func canonicalRecipe(item Recipe) string {
+	item.recipeCollectionMetadata = recipeCollectionMetadata{}
 	b, _ := json.Marshal(item)
 	return string(b)
 }
@@ -1283,7 +1304,7 @@ func ImportWorkspaceMust(envelope Export) (Export, error) {
 }
 
 func snapshotCurrent(ctx context.Context, tx *sql.Tx, workspaceID string) ([]Recipe, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT r.id,r.current_revision,v.name,v.notes,v.source_url,v.source_type,v.original_text,v.status,v.methods_json,v.groups_json,v.required_appliances_json,v.allergen_evidence_json,v.canonical_yield,v.serving_unit,v.ingredients_json,v.meal_slots_json FROM recipes r JOIN recipe_revisions v ON v.recipe_id=r.id AND v.revision=r.current_revision WHERE r.workspace_id=? ORDER BY r.id`, workspaceID)
+	rows, err := tx.QueryContext(ctx, `SELECT r.id,r.current_revision,v.name,v.notes,v.source_url,v.source_type,v.original_text,v.status,v.methods_json,v.groups_json,v.required_appliances_json,v.allergen_evidence_json,v.canonical_yield,v.serving_unit,v.ingredients_json,v.meal_slots_json,COALESCE(m.favorite,0),COALESCE(m.source_recipe_id,''),COALESCE(m.source_revision,0),COALESCE(m.curated_source_json,'') FROM recipes r LEFT JOIN recipe_collection_metadata m ON m.recipe_id=r.id JOIN recipe_revisions v ON v.recipe_id=r.id AND v.revision=r.current_revision WHERE r.workspace_id=? ORDER BY r.id`, workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -1291,8 +1312,9 @@ func snapshotCurrent(ctx context.Context, tx *sql.Tx, workspaceID string) ([]Rec
 	var out []Recipe
 	for rows.Next() {
 		var item Recipe
-		var methods, groups, appliances, evidence, ingredientsJSON, mealSlotsJSON string
-		if err := rows.Scan(&item.ID, &item.Revision, &item.Name, &item.Notes, &item.SourceURL, &item.SourceType, &item.OriginalText, &item.Status, &methods, &groups, &appliances, &evidence, &item.CanonicalYield, &item.ServingUnit, &ingredientsJSON, &mealSlotsJSON); err != nil {
+		var methods, groups, appliances, evidence, ingredientsJSON, mealSlotsJSON, curatedSourceJSON string
+		var origin recipe.Origin
+		if err := rows.Scan(&item.ID, &item.Revision, &item.Name, &item.Notes, &item.SourceURL, &item.SourceType, &item.OriginalText, &item.Status, &methods, &groups, &appliances, &evidence, &item.CanonicalYield, &item.ServingUnit, &ingredientsJSON, &mealSlotsJSON, &item.Favorite, &origin.RecipeID, &origin.Revision, &curatedSourceJSON); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(methods), &item.Methods); err != nil {
@@ -1314,6 +1336,14 @@ func snapshotCurrent(ctx context.Context, tx *sql.Tx, workspaceID string) ([]Rec
 			if err := json.Unmarshal([]byte(ingredientsJSON), &item.Ingredients); err != nil {
 				return nil, err
 			}
+		}
+		if curatedSourceJSON != "" {
+			if err := json.Unmarshal([]byte(curatedSourceJSON), &item.Curated); err != nil {
+				return nil, err
+			}
+		}
+		if origin.RecipeID != "" {
+			item.Origin = &origin
 		}
 		out = append(out, item)
 	}
@@ -1345,7 +1375,7 @@ func readPlan(ctx context.Context, tx *sql.Tx, workspaceID string) (int64, strin
 	return planning.ReadPlanTx(ctx, tx, workspaceID)
 }
 
-func remapPlan(raw string, remap map[string]string) (string, error) {
+func remapPlan(raw, sourceWorkspace, destinationWorkspace string, remap map[string]string) (string, error) {
 	if raw == "" {
 		return raw, nil
 	}
@@ -1356,6 +1386,25 @@ func remapPlan(raw string, remap map[string]string) (string, error) {
 	for i := range draft.Occurrences {
 		if replacement := remap[draft.Occurrences[i].RecipeID]; replacement != "" {
 			draft.Occurrences[i].RecipeID = replacement
+		}
+	}
+	for _, unresolved := range draft.Unresolved {
+		for i, id := range unresolved.CandidateIDs {
+			if replacement := remap[id]; replacement != "" {
+				unresolved.CandidateIDs[i] = replacement
+			}
+		}
+	}
+	for i, ref := range draft.InputReferences {
+		if ref == "workspace:"+sourceWorkspace {
+			draft.InputReferences[i] = "workspace:" + destinationWorkspace
+			continue
+		}
+		parts := strings.Split(ref, ":")
+		if len(parts) == 3 && parts[0] == "recipe" {
+			if replacement := remap[parts[1]]; replacement != "" {
+				draft.InputReferences[i] = "recipe:" + replacement + ":" + parts[2]
+			}
 		}
 	}
 	return stringMustJSON(draft)

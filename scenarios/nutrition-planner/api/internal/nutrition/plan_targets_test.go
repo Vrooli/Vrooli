@@ -40,4 +40,9 @@ func TestTargetSearchDistinguishesConfirmedExcessFromMissingEvidence(t *testing.
 	if day.Status != "required_conflict" || day.Targets[0].Known != "45" || day.Targets[0].Complete {
 		t.Fatalf("known excess must remain a conflict with missing evidence: %#v", day)
 	}
+	required.Upper = decimalx.Unknown
+	day = planDayFit("2026-12-01", totalKnown, []Target{required}, false)
+	if day.Status != "incomplete" || day.Targets[0].Status != Pass || day.Targets[0].Complete {
+		t.Fatalf("a met minimum must preserve incomplete day evidence: %#v", day)
+	}
 }

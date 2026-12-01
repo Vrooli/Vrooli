@@ -37,3 +37,12 @@ CREATE TABLE IF NOT EXISTS recurring_plan_drafts (
   dismissed INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (workspace_id, period)
 );
+
+CREATE TABLE IF NOT EXISTS recurring_plan_attempts (
+  workspace_id TEXT NOT NULL,
+  period TEXT NOT NULL,
+  schedule_revision INTEGER NOT NULL,
+  attempts INTEGER NOT NULL,
+  retry_after_ms INTEGER NOT NULL,
+  PRIMARY KEY (workspace_id, period)
+);

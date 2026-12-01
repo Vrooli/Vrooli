@@ -1,9 +1,11 @@
 import { ArrowDown, ArrowUp, ListOrdered, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { ManualShoppingInput, ShoppingLine } from "../../api/planning";
+import type { ShoppingLine } from "../../api/planning";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { aisleLabel, otherAisle } from "./shoppingLine";
+import { manualQuantity, type useManualShoppingOutbox } from "./useManualShoppingOutbox";
+import "./manual-outbox.css";
 
 const copy = strings.manualGroceries;
 
@@ -22,10 +24,11 @@ export function AisleSelect({ order, value, disabled, onChange, label }: {
   </label>;
 }
 
-export function ManualGroceries({ aisles, disabled, onAdd, onOrder }: {
+export function ManualGroceries({ aisles, online, orderDisabled, outbox, onOrder }: {
   aisles: string[];
-  disabled: boolean;
-  onAdd: (item: ManualShoppingInput) => Promise<boolean>;
+  online: boolean;
+  orderDisabled: boolean;
+  outbox: ReturnType<typeof useManualShoppingOutbox>;
   onOrder: (order: string[]) => Promise<boolean>;
 }) {
   const { t } = useTranslation();
@@ -35,8 +38,11 @@ export function ManualGroceries({ aisles, disabled, onAdd, onOrder }: {
   const [unit, setUnit] = useState("item");
   const [aisle, setAisle] = useState(otherAisle);
   const [order, setOrder] = useState(aisles);
+  const [editing, setEditing] = useState<string>();
+  const [invalid, setInvalid] = useState(false);
   const requestKey = useRef<string>();
   const nameInput = useRef<HTMLInputElement>(null);
+  const amountInput = useRef<HTMLInputElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const orderButton = useRef<HTMLButtonElement>(null);
 
@@ -44,7 +50,11 @@ export function ManualGroceries({ aisles, disabled, onAdd, onOrder }: {
     if (panel === "add") nameInput.current?.focus();
   }, [panel]);
 
-  function close() {
+  function close(clearForm = false) {
+    if (panel === "add" && (clearForm || editing)) {
+      requestKey.current = undefined;
+      setName(""); setAmount("1"); setUnit("item"); setAisle(otherAisle); setEditing(undefined); setInvalid(false);
+    }
     setPanel(undefined);
     (panel === "add" ? addButton : orderButton).current?.focus();
   }
@@ -58,12 +68,16 @@ export function ManualGroceries({ aisles, disabled, onAdd, onOrder }: {
     setOrder(next);
   }
 
-  async function saveItem() {
+  function saveItem() {
+    const quantity = manualQuantity(amount);
+    if (!quantity) {
+      setInvalid(true);
+      amountInput.current?.focus();
+      return;
+    }
     requestKey.current ??= `manual:${crypto.randomUUID()}`;
-    if (await onAdd({ lineKey: requestKey.current, label: name.trim(), amount: amount.trim(), unit: unit.trim(), aisle })) {
-      requestKey.current = undefined;
-      setName(""); setAmount("1"); setUnit("item"); setAisle(otherAisle);
-      close();
+    if (outbox.add({ lineKey: requestKey.current, label: name.trim(), amount: quantity, unit: unit.trim(), aisle }, editing)) {
+      close(true);
     }
   }
 
@@ -83,16 +97,18 @@ export function ManualGroceries({ aisles, disabled, onAdd, onOrder }: {
         <ListOrdered size={17} aria-hidden="true" />{t(copy.order)}
       </button>
     </div>
-    {panel === "add" && <form className="groceries-manual-panel" onSubmit={(event) => { event.preventDefault(); void saveItem(); }}>
+    {panel === "add" && <form className="groceries-manual-panel" onSubmit={(event) => { event.preventDefault(); saveItem(); }}>
       <div className="groceries-manual-fields">
         <label>{t(copy.name)}<input ref={nameInput} required maxLength={120} value={name} onChange={(event) => { requestKey.current = undefined; setName(event.target.value); }} /></label>
-        <label>{t(copy.quantity)}<input required inputMode="decimal" maxLength={24} value={amount} onChange={(event) => { requestKey.current = undefined; setAmount(event.target.value); }} /></label>
+        <label>{t(copy.quantity)}<input ref={amountInput} required inputMode="decimal" maxLength={24} value={amount} aria-invalid={invalid}
+          onChange={(event) => { requestKey.current = undefined; setAmount(event.target.value); setInvalid(false); }} /></label>
         <label>{t(copy.unit)}<input required maxLength={24} value={unit} onChange={(event) => { requestKey.current = undefined; setUnit(event.target.value); }} /></label>
         <AisleSelect order={aisles} value={aisle} onChange={(value) => { requestKey.current = undefined; setAisle(value); }} />
       </div>
+      {invalid && <p role="alert">{t(copy.invalidQuantity)}</p>}
       <div className="groceries-manual-buttons">
-        <button type="submit" className="groceries-primary-button" disabled={disabled || !name.trim() || !unit.trim()}>{t(copy.save)}</button>
-        <button type="button" className="groceries-text-button" onClick={close}>{t(copy.cancel)}</button>
+        <button type="submit" className="groceries-primary-button" disabled={!name.trim() || !unit.trim()}>{t(online ? copy.save : copy.saveOnDevice)}</button>
+        <button type="button" className="groceries-text-button" onClick={() => close()}>{t(copy.cancel)}</button>
       </div>
     </form>}
     {panel === "order" && <form className="groceries-manual-panel" onSubmit={(event) => { event.preventDefault(); void saveOrder(); }}>
@@ -105,10 +121,39 @@ export function ManualGroceries({ aisles, disabled, onAdd, onOrder }: {
         </li>)}
       </ol>
       <div className="groceries-manual-buttons">
-        <button type="submit" className="groceries-primary-button" disabled={disabled || order.every((aisle, index) => aisle === aisles[index])}>{t(copy.saveOrder)}</button>
-        <button type="button" className="groceries-text-button" onClick={close}>{t(copy.cancel)}</button>
+        <button type="submit" className="groceries-primary-button" disabled={orderDisabled || order.every((aisle, index) => aisle === aisles[index])}>{t(copy.saveOrder)}</button>
+        <button type="button" className="groceries-text-button" onClick={() => close()}>{t(copy.cancel)}</button>
       </div>
     </form>}
+    <span className="sr-only" role="status">{!online && outbox.entries.length > 0 &&
+      t(outbox.entries.length === 1 ? copy.outboxLocalOne : copy.outboxLocalCount, { count: outbox.entries.length })}</span>
+    {outbox.error && <p className="groceries-feedback groceries-feedback-error" role="alert">{t(outbox.error)}</p>}
+    {outbox.entries.length > 0 && <section className="groceries-manual-outbox" aria-label={t(copy.outboxHeading)}>
+      <header><h3>{t(copy.outboxHeading)}</h3>
+        {outbox.syncing && <span role="status">{t(copy.outboxSyncing)}</span>}
+        {online && outbox.error && outbox.entries.some(({ status }) => status !== "rejected") &&
+          <button className="groceries-quiet-button" type="button" disabled={outbox.syncing} onClick={(event) => {
+            const trigger = event.currentTarget;
+            void outbox.sync().then(() => requestAnimationFrame(() => {
+              if (!trigger.isConnected && document.activeElement === document.body) addButton.current?.focus();
+            }));
+          }}>{t(copy.outboxRetry)}</button>}
+      </header>
+      <ul>{outbox.entries.map(({ item, status }) => <li key={item.lineKey}>
+        <div><strong>{item.label}</strong><span>{t(strings.kitchen.quantityWithUnit, item)} · {t(aisleLabel(item.aisle))}</span></div>
+        <div>
+          <span>{t(status === "rejected" ? copy.outboxRejected : status === "acknowledged" ? copy.outboxAcknowledged : copy.outboxSaved)}</span>
+          {status === "rejected" && panel !== "add" && <button type="button" className="groceries-text-button" onClick={() => {
+            requestKey.current = undefined;
+            setEditing(item.lineKey); setName(item.label); setAmount(item.amount); setUnit(item.unit); setAisle(item.aisle); setInvalid(false); setPanel("add");
+          }}>{t(copy.outboxEdit, { item: item.label })}</button>}
+          {(status === "queued" || status === "rejected") && editing !== item.lineKey && <button type="button" className="groceries-text-button" onClick={() => {
+            outbox.discard(item.lineKey);
+            addButton.current?.focus();
+          }}>{t(copy.outboxDiscard, { item: item.label })}</button>}
+        </div>
+      </li>)}</ul>
+    </section>}
   </div>;
 }
 

@@ -88,7 +88,18 @@ describe("MealsPage", () => {
     expect(screen.queryByRole("heading", { name: /Sunday pantry casserole|Winter oats/ })).not.toBeInTheDocument();
   });
   it("keeps an empty collection honest", async () => { renderMeals(); await waitFor(() => expect(screen.getByText(i18n.t(strings.meals.emptyTitle))).toBeInTheDocument()); expect(screen.queryByText(/^0 kcal$/)).not.toBeInTheDocument(); });
-  it("persists a name-only draft and links to its exact revision", async () => { const user = userEvent.setup(); const recipe = create(RecipeSchema, { id: "r1", name: "Lentil salad", revision: 1n, status: "draft" }); createRecipe.mockResolvedValue(recipe); renderMeals(); await user.type(screen.getByLabelText(i18n.t(strings.meals.mealName)), "Lentil salad"); await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.saveDraft) })); await waitFor(() => expect(screen.getByText(/^Lentil salad$/)).toBeInTheDocument()); expect(screen.getByText(i18n.t(strings.meals.noIngredients))).toBeInTheDocument(); expect(screen.getByRole("link", { name: i18n.t(strings.meals.openRecipe) })).toHaveAttribute("href", "/recipes/r1/revisions/1"); });
+  it("persists and focuses a name-only draft before it has a canonical revision", async () => {
+    const user = userEvent.setup();
+    const draft = create(RecipeSchema, { id: "draft-1", name: "Lentil salad", status: "draft" });
+    createRecipe.mockResolvedValue(draft);
+    renderMeals();
+    await user.type(screen.getByLabelText(i18n.t(strings.meals.mealName)), draft.name);
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.saveDraft) }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: draft.name })).toHaveFocus());
+    expect(screen.getByText(i18n.t(strings.meals.noIngredients))).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: i18n.t(strings.meals.openRecipe) })).not.toBeInTheDocument();
+    expect(createRecipe).toHaveBeenCalledWith(expect.objectContaining({ saveDraft: true }));
+  });
   it("preserves structured recipe evidence through a quick edit and returned revision", async () => {
     const user = userEvent.setup();
     const instruction = "Roast until tender";
@@ -108,7 +119,7 @@ describe("MealsPage", () => {
     await user.click(await screen.findByRole("button", { name: i18n.t(strings.meals.editRecipe, { name: recipe.name }) }));
     expect(screen.getByRole("heading", { level: 1, name: i18n.t(strings.capture.reviewRecipe) })).toHaveFocus();
     expect(screen.getByText(recipe.originalText)).toBeVisible();
-    expect(screen.getByText(instruction)).toBeVisible();
+    expect(screen.getByText(instruction, { selector: "p" })).toBeVisible();
     await user.click(screen.getByText(i18n.t(strings.capture.methodBatch), { selector: "summary" }));
     await user.type(screen.getByLabelText(i18n.t(strings.capture.methodCapacity)), "6");
     await user.click(screen.getByRole("checkbox", { name: i18n.t(strings.capture.methodLeftovers) }));
@@ -198,11 +209,11 @@ describe("MealsPage", () => {
 
 describe("Meals collection organization", () => {
   beforeEach(() => { vi.clearAllMocks(); });
-  it("searches truthful ingredient and saved group fields and filters drafts", async () => {
+  it("searches truthful ingredient and saved group fields and filters drafts and personal favorites", async () => {
     const user = userEvent.setup();
     listRecipes.mockResolvedValue([
       create(RecipeSchema, { id: "r1", name: "Weeknight bowl", ingredients: [{ name: "Chickpeas" }], groups: ["Dinner"], status: "draft", revision: 1n }),
-      create(RecipeSchema, { id: "r2", name: "Saved soup", status: "ready", revision: 1n }),
+      create(RecipeSchema, { id: "r2", name: "Saved soup", status: "ready", revision: 1n, favorite: true }),
     ]);
     renderMeals();
     await screen.findByRole("heading", { name: "Weeknight bowl" });
@@ -214,7 +225,10 @@ describe("Meals collection organization", () => {
     await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.filterDrafts) }));
     expect(screen.getByRole("heading", { name: "Weeknight bowl" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Saved soup" })).not.toBeInTheDocument();
-    expect(screen.queryByText(/minutes|kcal|favorite/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.explore.filter.favorites) }));
+    expect(screen.getByRole("heading", { name: "Saved soup" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Weeknight bowl" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/minutes|kcal/i)).not.toBeInTheDocument();
   });
 });
 

@@ -25,6 +25,10 @@ export type MealBlock = {
   kind: "prep" | "cook";
   title: string;
   revision: string | number | bigint;
+  recipeId: string;
+  recipeRevision: string | number | bigint;
+  methodId?: string;
+  timezone?: string;
   minutes?: number;
 };
 
@@ -44,8 +48,12 @@ export function mealBlockURL(base: string, input: MealBlock): string | undefined
     kind: input.kind,
     title: input.kind === "cook" ? `Cook ${input.title}` : `Prep ${input.title}`,
     revision: String(input.revision),
+    recipe: input.recipeId,
+    recipeRevision: String(input.recipeRevision),
+    timezone: input.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
   });
-  if (input.minutes && Number.isFinite(input.minutes)) {
+  if (input.methodId) params.set("method", input.methodId);
+  if (input.minutes !== undefined && input.minutes > 0 && Number.isFinite(input.minutes)) {
     params.set("minutes", String(Math.min(720, Math.ceil(input.minutes))));
   }
   url.hash = params.toString();
